@@ -5,7 +5,7 @@ import {page, userEvent as browserUserEvent, userEvent as browserInput} from 'vi
 import {cleanup, screen, within} from '@solidjs/testing-library'
 import {createMemoryHistory} from '@tanstack/solid-router'
 import userEvent, {type UserEvent} from '@testing-library/user-event'
-import {createFakeEngine, FakeLLM} from '@internal/test-utils'
+import {FakeLLM} from '@internal/test-utils'
 import {SessionId} from '@conciv/types/chat-types'
 import {memoryDrafts, mountShell, shellEngine} from '../utils/mount-shell.js'
 import {browserTabsOnceAnyShown, browserTabsOnceCounted} from '../utils/engine-client.js'
@@ -17,7 +17,7 @@ import {boardEngine} from '../utils/sample-engines.js'
 describe('the panel size', () => {
   test('the user resizes the panel from the keyboard, and a drag below the floor closes it', async () => {
     const user = userEvent.setup()
-    await mountShell({engine: shellEngine()})
+    await mountShell({engine: await shellEngine()})
 
     const panel = await screen.findByRole('dialog', {name: 'conciv chat agent'})
     expect(await screen.findByRole('separator', {name: 'Resize chat height', value: {now: 680}})).toBeVisible()
@@ -51,7 +51,7 @@ describe('the panel size', () => {
   test('the panel opens at the height and width the user left it', async () => {
     localStorage.setItem('conciv-modal-height', '500')
     localStorage.setItem('conciv-modal-width', '600')
-    await mountShell({engine: shellEngine()})
+    await mountShell({engine: await shellEngine()})
 
     expect(await screen.findByRole('separator', {name: 'Resize chat height', value: {now: 500}})).toBeVisible()
     expect(screen.getByRole('separator', {name: 'Resize chat width', value: {now: 600}})).toBeVisible()
@@ -69,7 +69,7 @@ describe('the launcher corner sets where the panel grows', () => {
   ])('a launcher in $corner opens a panel that grows from that corner', async ({seed, grow}) => {
     const user = userEvent.setup()
     Object.entries(seed.storage).forEach(([key, value]) => localStorage.setItem(key, value))
-    await mountShell({engine: shellEngine(), settings: {modal: {position: 'top-left'}}})
+    await mountShell({engine: await shellEngine(), settings: {modal: {position: 'top-left'}}})
 
     await user.click(await screen.findByRole('dialog', {name: 'conciv chat agent'}))
     await user.tab()
@@ -84,7 +84,7 @@ describe('the launcher corner sets where the panel grows', () => {
 
   test('Shift and an arrow on the launcher send it to that corner', async () => {
     const user = userEvent.setup()
-    await mountShell({engine: shellEngine(), initialEntries: ['/']})
+    await mountShell({engine: await shellEngine(), initialEntries: ['/']})
 
     const launcher = await screen.findByRole('button', {name: 'Open conciv chat'})
     await user.tab()
@@ -104,7 +104,7 @@ describe('the launcher corner sets where the panel grows', () => {
 describe('settings inside the session', () => {
   test('a Shift-click on the board tab leaves the chat on screen, settings keep the session header and the session tabs with the view they were opened from selected, Tab reaches it and Enter on it returns to that view, the pressed Settings button or Escape return to the board, and settings a plugin opens from the board return to the board too', async () => {
     const user = userEvent.setup()
-    await mountShell({engine: boardEngine()})
+    await mountShell({engine: await boardEngine()})
     expect(await screen.findByRole('link', {name: 'Settings', current: false})).toBeVisible()
     await browserInput.keyboard('{Shift>}')
     await browserInput.click(await screen.findByRole('tab', {name: 'Board'}))
@@ -150,7 +150,7 @@ describe('settings inside the session', () => {
 
 describe('a toolbar tooltip', () => {
   test('a composer toolbar button shows its TooltipGroup label on hover and on Tab focus, and the label goes away when the member closes while the docked chat stays', async () => {
-    await mountShell({engine: shellEngine(), settings: {surface: 'dock'}, initialEntries: ['/panel']})
+    await mountShell({engine: await shellEngine(), settings: {surface: 'dock'}, initialEntries: ['/panel']})
 
     const attach = await screen.findByRole('button', {name: 'Add an attachment'})
     await browserUserEvent.hover(attach)
@@ -173,7 +173,7 @@ describe('a toolbar tooltip', () => {
 describe('notices', () => {
   test('the three newest notices show and older ones wait behind them, an error reads as an alert, a dismissed one brings the next back, and an action runs', async () => {
     const user = userEvent.setup()
-    await mountShell({engine: boardEngine()})
+    await mountShell({engine: await boardEngine()})
 
     await user.click(await screen.findByRole('tab', {name: 'Board'}))
     const board = await screen.findByRole('tabpanel', {name: 'Board'})
@@ -199,7 +199,7 @@ describe('phone width', () => {
   test('the panel opens as a sheet with no resize handles and no launcher, and closing brings the launcher back', async () => {
     await page.viewport(375, 800)
     const user = userEvent.setup()
-    await mountShell({engine: shellEngine(), initialEntries: ['/']})
+    await mountShell({engine: await shellEngine(), initialEntries: ['/']})
 
     await user.click(await screen.findByRole('button', {name: 'Open conciv chat'}))
     const panel = await screen.findByRole('dialog', {name: 'conciv chat agent'})
@@ -228,7 +228,7 @@ describe('phone width', () => {
       },
     })
     await mountShell({
-      engine: boardEngine(),
+      engine: await boardEngine(),
       plugins: [{id: 'shelf', plugin: shelf}],
       initialEntries: ['/panel/ses_phone/shell-board:desk?open=true'],
     })
@@ -266,7 +266,7 @@ describe('phone width', () => {
 describe('tucking the launcher away', () => {
   test('the user drags the launcher past the left edge into a tab, and the tab brings it back with focus', async () => {
     const user = userEvent.setup()
-    await mountShell({engine: shellEngine(), initialEntries: ['/']})
+    await mountShell({engine: await shellEngine(), initialEntries: ['/']})
 
     const launcher = await screen.findByRole('button', {name: 'Open conciv chat'})
     await browserUserEvent.pointer([
@@ -287,21 +287,19 @@ describe('tucking the launcher away', () => {
 
 describe('a link to a past harness session', () => {
   test('the address of the harness session id opens that session under its conciv id with its saved thread', async () => {
-    const engine = shellEngine(
-      createFakeEngine({
-        sessions: [
-          {id: 'ses_release', title: 'Plan the release'},
-          {
-            id: 'ses_past-1',
-            title: 'Fix the login form',
-            messages: [{id: 'm1', role: 'user', parts: [{type: 'text', content: 'why does login fail'}]}],
-          },
-        ],
-        handlers: {
-          sessions: {resolve: ({id}) => ({sessionId: SessionId.parse(id === 'past-1' ? 'ses_past-1' : id)})},
+    const engine = await shellEngine({
+      sessions: [
+        {id: 'ses_release', title: 'Plan the release'},
+        {
+          id: 'ses_past-1',
+          title: 'Fix the login form',
+          messages: [{id: 'm1', role: 'user', parts: [{type: 'text', content: 'why does login fail'}]}],
         },
-      }),
-    )
+      ],
+      handlers: {
+        sessions: {resolve: ({id}) => ({sessionId: SessionId.parse(id === 'past-1' ? 'ses_past-1' : id)})},
+      },
+    })
     await mountShell({engine, initialEntries: ['/panel/past-1?open=true']})
 
     expect(await screen.findByRole('dialog', {name: 'conciv chat agent'})).toBeVisible()
@@ -315,7 +313,7 @@ describe('a link to a past harness session', () => {
 describe('opening and closing the panel', () => {
   test('a page on an engine with no sessions is a browser tab the agent lists before the panel opens, the user opens the panel from the launcher, Tab stays inside it, and the user closes it every way the shell offers', async () => {
     const user = userEvent.setup()
-    const engine = shellEngine()
+    const engine = await shellEngine()
     await mountShell({engine, initialEntries: ['/']})
 
     expect((await browserTabsOnceAnyShown(engine)).tabs.map((tab) => tab.title)).toEqual([document.title])
@@ -371,7 +369,7 @@ describe('where the app opens', () => {
   it.each(['/?open=true', '/panel?open=true'])(
     'the address %s opens the newest session, and /panel opens a session started on the engine outside this widget',
     async (address) => {
-      const engine = shellEngine(createFakeEngine({sessions: [{id: 'ses_release', title: 'Plan the release'}]}))
+      const engine = await shellEngine({sessions: [{id: 'ses_release', title: 'Plan the release'}]})
       const history = createMemoryHistory({initialEntries: [address]})
       await mountShell({engine, history})
 
@@ -389,16 +387,14 @@ describe('where the app opens', () => {
 
   test('the address of a session this engine never saw opens that session empty, not the newest one, a rebind to another engine waits for its token and leaves for that engine’s session, and a widget unmounted as it mounts asks its engine for nothing', async () => {
     const user = userEvent.setup()
-    const left = shellEngine()
+    const left = await shellEngine()
     void mountShell({engine: left})
     cleanup()
-    const engine = shellEngine(createFakeEngine({sessions: [{id: 'ses_release', title: 'Plan the release'}]}))
-    const second = shellEngine(
-      createFakeEngine({
-        token: 'second-token',
-        sessions: [{id: 'ses_second', title: 'Work on the second engine'}, {id: 'ses_second_fresh'}],
-      }),
-    )
+    const engine = await shellEngine({sessions: [{id: 'ses_release', title: 'Plan the release'}]})
+    const second = await shellEngine({
+      token: 'second-token',
+      sessions: [{id: 'ses_second', title: 'Work on the second engine'}, {id: 'ses_second_fresh'}],
+    })
     const asked = Promise.withResolvers<void>()
     const secondToken = Promise.withResolvers<string>()
     const widget = await mountShell({
@@ -436,7 +432,7 @@ describe('where the app opens', () => {
 describe('a named widget across a remount', () => {
   test('a named widget comes back where it was with the way back, even when it opens on load, a tab opened from it starts there, a rebind starts over on the other engine, a rebind to an engine that kept this tab’s place opens there even when it answers while the rebind’s own move is still resolving, and the first engine still opens where the user left it, nothing shows until the engine answers and then it opens where it was and one click closes it, a draft this browser kept for a session deleted while it was away still moves when the widget reopens on its quick pane over a connection the host already trusted, and an unnamed one starts over', async () => {
     const user = userEvent.setup()
-    const engine = boardEngine()
+    const engine = await boardEngine()
     const browserTab = BrowserTabId.parse('tab_00000000-0000-4000-8000-000000000001')
     await mountShell({engine, browserTab, navigation: {widget: 'docs'}})
     await user.click(await screen.findByRole('button', {name: 'Open conciv chat'}))
@@ -452,41 +448,37 @@ describe('a named widget across a remount', () => {
     cleanup()
 
     const writtenToSecond = Promise.withResolvers<string>()
-    const second = shellEngine(
-      createFakeEngine({
-        token: 'second-token',
-        handlers: {
-          history: {
-            write: ({value}) => {
-              writtenToSecond.resolve(value)
-              return 'written'
-            },
+    const second = await shellEngine({
+      token: 'second-token',
+      handlers: {
+        history: {
+          write: ({value}) => {
+            writtenToSecond.resolve(value)
+            return 'written'
           },
         },
-      }),
-    )
+      },
+    })
     const latestAskedOfThird = Promise.withResolvers<void>()
     const latestOnThird = Promise.withResolvers<void>()
-    const third = shellEngine(
-      createFakeEngine({
-        token: 'second-token',
-        sessions: [
-          {id: 'ses_newest', title: 'Newest on the third engine'},
-          {id: 'ses_saved', title: 'Left open on the third engine'},
-        ],
-        handlers: {
-          sessions: {
-            resolve: async ({id}) => {
-              if (id === 'ses_newest') {
-                latestAskedOfThird.resolve()
-                await latestOnThird.promise
-              }
-              return {sessionId: id ?? 'ses_newest'}
-            },
+    const third = await shellEngine({
+      token: 'second-token',
+      sessions: [
+        {id: 'ses_newest', title: 'Newest on the third engine'},
+        {id: 'ses_saved', title: 'Left open on the third engine'},
+      ],
+      handlers: {
+        sessions: {
+          resolve: async ({id}) => {
+            if (id === 'ses_newest') {
+              latestAskedOfThird.resolve()
+              await latestOnThird.promise
+            }
+            return {sessionId: id ?? 'ses_newest'}
           },
         },
-      }),
-    )
+      },
+    })
     const thirdHistory = createORPCClient<EngineClient>(third.connect({token: 'second-token'}).link).history
     const seeded = {widget: 'docs', tab: browserTab, writer: crypto.randomUUID()}
     await thirdHistory.read(seeded)
@@ -549,23 +541,21 @@ describe('a named widget across a remount', () => {
 
     const asked = Promise.withResolvers<void>()
     const answer = Promise.withResolvers<void>()
-    const slow = shellEngine(
-      createFakeEngine({
-        sessions: [{id: 'ses_release', title: 'Plan the release'}],
-        handlers: {
-          history: {
-            read: async () => {
-              asked.resolve()
-              await answer.promise
-              return {
-                value: JSON.stringify({entries: [{href: '/panel/ses_release?open=true'}], index: 0}),
-                created: false,
-              }
-            },
+    const slow = await shellEngine({
+      sessions: [{id: 'ses_release', title: 'Plan the release'}],
+      handlers: {
+        history: {
+          read: async () => {
+            asked.resolve()
+            await answer.promise
+            return {
+              value: JSON.stringify({entries: [{href: '/panel/ses_release?open=true'}], index: 0}),
+              created: false,
+            }
           },
         },
-      }),
-    )
+      },
+    })
     const mounted = mountShell({engine: slow, browserTab, navigation: {widget: 'docs'}})
     await asked.promise
     expect(screen.queryByRole('button', {name: /conciv chat$/})).not.toBeInTheDocument()
@@ -585,22 +575,20 @@ describe('a named widget across a remount', () => {
       selectionEnd: 17,
       attachments: [],
     })
-    const away = shellEngine(
-      createFakeEngine({
-        sessions: [{id: 'ses_away', title: 'Work done elsewhere'}],
-        handlers: {
-          history: {
-            read: () => ({
-              value: JSON.stringify({
-                entries: [{href: `/quick?panes=${JSON.stringify(['ses_away'])}&focus=0`}],
-                index: 0,
-              }),
-              created: false,
+    const away = await shellEngine({
+      sessions: [{id: 'ses_away', title: 'Work done elsewhere'}],
+      handlers: {
+        history: {
+          read: () => ({
+            value: JSON.stringify({
+              entries: [{href: `/quick?panes=${JSON.stringify(['ses_away'])}&focus=0`}],
+              index: 0,
             }),
-          },
+            created: false,
+          }),
         },
-      }),
-    )
+      },
+    })
     await createORPCClient<EngineClient>(away.connect().link).sessions.delete({sessionId: 'ses_away'})
     await away.connection.trust.requestTrust()
     await mountShell({engine: away, drafts, browserTab, navigation: {widget: 'docs'}})
@@ -618,7 +606,7 @@ describe('a named widget across a remount', () => {
 
 describe('a page that docks the chat', () => {
   test('the docked chat opens on load with no close control', async () => {
-    await mountShell({engine: shellEngine(), settings: {surface: 'dock'}, initialEntries: ['/panel']})
+    await mountShell({engine: await shellEngine(), settings: {surface: 'dock'}, initialEntries: ['/panel']})
 
     expect(await screen.findByRole('dialog', {name: 'conciv chat agent'})).toBeVisible()
     expect(await screen.findByRole('textbox', {name: 'Message the conciv agent'})).toBeVisible()
@@ -631,7 +619,7 @@ describe('the engine asks for a restart or an update', () => {
     'Engine is running outdated code: the server code on disk is newer than the running engine. Restart the dev server.'
 
   test('an engine running code older than the disk asks the user to restart the dev server', async () => {
-    const engine = shellEngine()
+    const engine = await shellEngine()
     engine.stale({
       stale: true,
       changed: ['src/app.ts'],
@@ -646,7 +634,7 @@ describe('the engine asks for a restart or an update', () => {
   })
 
   test('an engine older than the widget asks the user to update the conciv packages', async () => {
-    const engine = shellEngine()
+    const engine = await shellEngine()
     engine.version('0.0.1')
     await mountShell({engine})
 
@@ -658,7 +646,7 @@ describe('the engine asks for a restart or an update', () => {
 describe('logging in', () => {
   test('a sign-in link already spent opens the code entry and says so, a browser with no token logs in with the code the dev server prints, is told when the engine revokes it with the composer locked and focus on Log in, and logging in again gives the composer its focus back', async () => {
     const user = userEvent.setup()
-    const engine = shellEngine(createFakeEngine({loggedIn: false}))
+    const engine = await shellEngine({loggedIn: false})
     const history = createMemoryHistory({initialEntries: ['/']})
     window.history.replaceState(window.history.state, '', '#conciv_otp=123456')
     await mountShell({engine, history})
@@ -737,7 +725,7 @@ describe('logging in', () => {
 describe('a plugin tab, its dialogs and its overlay', () => {
   test('a lazy plugin tab shows the shell loader only after a short wait and until its chunk loads, and a failed chunk crashes it, a plugin tab that crashes says so and comes back on Retry, while the page plugin the config turns off stays off in the engine and the page', async () => {
     const user = userEvent.setup()
-    const engine = boardEngine({crash: true})
+    const engine = await boardEngine({crash: true})
     const shelfChunk = Promise.withResolvers<{default: Component}>()
     const brokenChunk = Promise.withResolvers<{default: Component}>()
     const Shelf = lazy(() => shelfChunk.promise)
@@ -833,7 +821,7 @@ describe('a plugin tab, its dialogs and its overlay', () => {
     'the plugin button $opens opens the $dialog dialog and the tab gets its answer',
     async ({opens, dialog, answer, shown}) => {
       const user = userEvent.setup()
-      await mountShell({engine: boardEngine()})
+      await mountShell({engine: await boardEngine()})
       await user.click(await screen.findByRole('tab', {name: 'Desk'}))
       const desk = await screen.findByRole('tabpanel', {name: 'Desk'})
 
@@ -845,7 +833,7 @@ describe('a plugin tab, its dialogs and its overlay', () => {
 
   test('a plugin overlay hides the panel until the user closes it', async () => {
     const user = userEvent.setup()
-    await mountShell({engine: boardEngine()})
+    await mountShell({engine: await boardEngine()})
     await user.click(await screen.findByRole('tab', {name: 'Desk'}))
     const desk = await screen.findByRole('tabpanel', {name: 'Desk'})
 
@@ -860,7 +848,7 @@ describe('a plugin tab, its dialogs and its overlay', () => {
 describe('a plugin opens local files from a reply', () => {
   test('a path the plugin knows is a link that opens on a click and on Enter, and a path it says is missing stays plain', async () => {
     const user = userEvent.setup()
-    const engine = boardEngine()
+    const engine = await boardEngine()
     engine.reply(FakeLLM.text('Read `src/board.ts`, then `src/desk.ts`. The old `src/gone.ts` is gone.'))
     await mountShell({engine})
 

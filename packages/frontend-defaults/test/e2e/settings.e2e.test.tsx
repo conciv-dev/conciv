@@ -3,7 +3,7 @@ import {cleanup, screen, within, render} from '@solidjs/testing-library'
 import userEvent from '@testing-library/user-event'
 import {createORPCClient} from '@orpc/client'
 import {log} from 'evlog'
-import {createFakeEngine, type FakePluginInfo} from '@internal/test-utils'
+import {type FakePluginInfo} from '@internal/test-utils'
 import type {EngineClient} from '@conciv/client'
 import {Plugin} from '@conciv/frontend-plugin-api'
 import {mountShell, shellEngine} from '../utils/mount-shell.js'
@@ -18,7 +18,7 @@ import {createMemoryHistory} from '@tanstack/solid-router'
 describe('moving around settings', () => {
   test('settings open on General, also after the user left another section and when an agent opens them, and only what the agent changed is logged as info', async () => {
     const user = userEvent.setup()
-    const engine = shellEngine()
+    const engine = await shellEngine()
     const client = createORPCClient<EngineClient>(engine.connect().link)
     const componentChanges = async () =>
       (await client.logs.query({text: 'a component changed', limit: 50})).events.map(({level, data}) => ({
@@ -75,7 +75,7 @@ describe('moving around settings', () => {
 describe('settings for this project and for all projects', () => {
   test('a value saved for all projects shows here until this project overrides it, also when another client writes it, and that client turns the widget logs on and reads them back after a reconnect, with a file path and an email as written', async () => {
     const user = userEvent.setup()
-    const engine = shellEngine(createFakeEngine({settings: {'global:conciv': {colorScheme: 'dark'}}}))
+    const engine = await shellEngine({settings: {'global:conciv': {colorScheme: 'dark'}}})
     const otherClient = createORPCClient<EngineClient>(engine.connect().link)
     await mountShell({engine})
     await user.click(await screen.findByRole('link', {name: 'Settings'}))
@@ -132,11 +132,9 @@ describe('settings for this project and for all projects', () => {
 describe('resetting settings', () => {
   test('the user resets the shortcuts, then every setting of this project', async () => {
     const user = userEvent.setup()
-    const engine = shellEngine(
-      createFakeEngine({
-        settings: {'project:conciv': {commandShortcuts: {togglePanel: ['Mod+K']}, colorScheme: 'dark'}},
-      }),
-    )
+    const engine = await shellEngine({
+      settings: {'project:conciv': {commandShortcuts: {togglePanel: ['Mod+K']}, colorScheme: 'dark'}},
+    })
     const sessionId = await addSession(engine, 'Reset')
     await mountShell({engine, initialEntries: [`/panel/${sessionId}/settings/general?open=true`]})
     expect(await screen.findByRole('radio', {name: 'Dark', checked: true})).toBeVisible()
@@ -169,7 +167,7 @@ describe('resetting settings', () => {
 describe('letting the agent inspect conciv', () => {
   test('the user turns the switch on and the panel says so, off again, then on, and Reset all turns it off', async () => {
     const user = userEvent.setup()
-    const engine = shellEngine(createFakeEngine())
+    const engine = await shellEngine()
     const sessionId = await addSession(engine, 'Inspect')
     await mountShell({engine, initialEntries: [`/panel/${sessionId}/settings/advanced?open=true`]})
     const toggle = await screen.findByRole('switch', {name: 'Let the agent inspect conciv', checked: false})
@@ -197,12 +195,10 @@ describe('plugins in settings', () => {
   test('a server plugin turned off elsewhere shows off in its settings row, and the user turns it on', async () => {
     const user = userEvent.setup()
     await mountShell({
-      engine: shellEngine(
-        createFakeEngine({
-          settings: {'global:plugin-enable': {'release-train': false}},
-          bundles: [localBundle('release-train', releaseTrain, {server: true})],
-        }),
-      ),
+      engine: await shellEngine({
+        settings: {'global:plugin-enable': {'release-train': false}},
+        bundles: [localBundle('release-train', releaseTrain, {server: true})],
+      }),
     })
     await user.click(await screen.findByRole('link', {name: 'Settings'}))
     await user.click(await screen.findByRole('tab', {name: 'Plugins'}))
@@ -222,7 +218,7 @@ describe('plugins in settings', () => {
   test('a plugin added to the project while the Plugins section is open joins the list', async () => {
     const user = userEvent.setup()
     const releaseTrainBundle = localBundle('release-train', releaseTrain, {server: true})
-    const engine = shellEngine(createFakeEngine({bundles: [releaseTrainBundle]}))
+    const engine = await shellEngine({bundles: [releaseTrainBundle]})
     await mountShell({engine})
     await user.click(await screen.findByRole('link', {name: 'Settings'}))
     await user.click(await screen.findByRole('tab', {name: 'Plugins'}))
@@ -244,12 +240,10 @@ describe('plugins in settings', () => {
       options: {bundlerWaitMs: 0},
     }
     await mountShell({
-      engine: shellEngine(
-        createFakeEngine({
-          sessions: [{id: 'ses_desk', title: 'Desk'}],
-          bundles: [localBundle('shell-board', shellBoard), localBundle('terminal', terminal), {info: tanstack}],
-        }),
-      ),
+      engine: await shellEngine({
+        sessions: [{id: 'ses_desk', title: 'Desk'}],
+        bundles: [localBundle('shell-board', shellBoard), localBundle('terminal', terminal), {info: tanstack}],
+      }),
       plugins: [{id: 'terminal', plugin: Plugin.define({setup: () => undefined}), builtin: true}],
       initialEntries: ['/panel/ses_desk/settings/plugins/nowhere?open=true&from=shell-board:gone'],
     })
@@ -274,7 +268,7 @@ describe('the general settings change the panel', () => {
   test('the user picks a colour mode, a skin, a chat width, hides the launcher and brings it back, and closes the panel with a page click, and the host closes it while it opens, and the chat width stays after a reload', async () => {
     const user = userEvent.setup()
     const history = createMemoryHistory({initialEntries: ['/panel?open=true']})
-    const engine = shellEngine()
+    const engine = await shellEngine()
     const widget = await mountShell({engine, history})
     const panel = await screen.findByRole('dialog', {name: 'conciv chat agent'})
     await user.click(await screen.findByRole('link', {name: 'Settings'}))
@@ -323,7 +317,7 @@ describe('the general settings change the panel', () => {
 
   test('a project that chose to open on page load shows the panel when the page loads', async () => {
     await mountShell({
-      engine: shellEngine(createFakeEngine({settings: {'project:conciv': {openOnLoad: true}}})),
+      engine: await shellEngine({settings: {'project:conciv': {openOnLoad: true}}}),
       initialEntries: ['/'],
     })
 
@@ -332,7 +326,11 @@ describe('the general settings change the panel', () => {
 
   test('a launcher and an open on load set by the page are shown locked in settings', async () => {
     const user = userEvent.setup()
-    await mountShell({engine: shellEngine(), settings: {launcher: 'native', defaultOpen: true}, initialEntries: ['/']})
+    await mountShell({
+      engine: await shellEngine(),
+      settings: {launcher: 'native', defaultOpen: true},
+      initialEntries: ['/'],
+    })
 
     expect(await screen.findByRole('dialog', {name: 'conciv chat agent'})).toBeVisible()
     await user.click(await screen.findByRole('link', {name: 'Settings'}))
@@ -346,7 +344,7 @@ describe('dragging a settings switch', () => {
   test('a drag cancelled with Escape leaves the switch as it was, and a drag past the middle turns the setting on', async () => {
     const user = userEvent.setup()
     render(() => <p>The host page</p>)
-    await mountShell({engine: shellEngine()})
+    await mountShell({engine: await shellEngine()})
     const panel = await screen.findByRole('dialog', {name: 'conciv chat agent'})
     await user.click(await screen.findByRole('link', {name: 'Settings'}))
     const outsideClick = await screen.findByRole<HTMLInputElement>('switch', {name: 'Close on outside click'})
@@ -379,7 +377,7 @@ describe('the host page declares a skin in --conciv-skin', () => {
   test('a skin conciv ships is taken from the page and the Skin row says the page set it', async () => {
     const user = userEvent.setup()
     render(() => <style>{'body { --conciv-skin: terminal; }'}</style>)
-    await mountShell({engine: shellEngine()})
+    await mountShell({engine: await shellEngine()})
     await user.click(await screen.findByRole('link', {name: 'Settings'}))
 
     expect(await screen.findByText('Set by the page in --conciv-skin')).toBeVisible()
@@ -389,7 +387,7 @@ describe('the host page declares a skin in --conciv-skin', () => {
   test('a page skin neon that conciv does not ship is not taken, and the Skin row keeps the user choice', async () => {
     const user = userEvent.setup()
     render(() => <style>{'body { --conciv-skin: neon; }'}</style>)
-    await mountShell({engine: shellEngine()})
+    await mountShell({engine: await shellEngine()})
     await user.click(await screen.findByRole('link', {name: 'Settings'}))
 
     expect(await screen.findByRole('radio', {name: 'Conciv'})).toBeChecked()
@@ -400,7 +398,7 @@ describe('the host page declares a skin in --conciv-skin', () => {
 describe('recording keyboard shortcuts', () => {
   test('the user records a new panel key that then works, clears one, cancels one and moves a clashing one', async () => {
     const user = userEvent.setup()
-    await mountShell({engine: shellEngine()})
+    await mountShell({engine: await shellEngine()})
     const panel = await screen.findByRole('dialog', {name: 'conciv chat agent'})
     await user.click(await screen.findByRole('link', {name: 'Settings'}))
     await user.click(await screen.findByRole('tab', {name: 'Shortcuts'}))
@@ -446,7 +444,7 @@ describe('recording keyboard shortcuts', () => {
 
   test('a page that turns the quick terminal off locks its shortcut rows', async () => {
     const user = userEvent.setup()
-    await mountShell({engine: shellEngine(), settings: {quickTerminal: false}})
+    await mountShell({engine: await shellEngine(), settings: {quickTerminal: false}})
     await user.click(await screen.findByRole('link', {name: 'Settings'}))
     await user.click(await screen.findByRole('tab', {name: 'Shortcuts'}))
 

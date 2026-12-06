@@ -8,7 +8,7 @@ Private, never published: renders a plugin's browser part on the fake engine of 
   notes they claim, one fake session, an in-memory composer and in-memory storage. It resolves once every plugin has
   started or failed.
 - `createExtensionTester({engine, plugins}).renderToolCards(...props)` renders the tool cards the plugins contribute, alone.
-- `useFakeEngine(engine?)` disposes the engine when the test ends and fails the test if it was asked for anything no
+- `useFakeEngine(engine)` disposes the engine when the test ends and fails the test if it was asked for anything no
   handler answers.
 - `renderTestApp({engine, plugins, initialEntries, settings})` from `./app` mounts the real shell
   (`@internal/frontend-defaults`) with the given plugins (`builtin: true` passes one as a built-in) on the given engine,

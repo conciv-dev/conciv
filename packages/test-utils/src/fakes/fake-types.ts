@@ -4,6 +4,7 @@ import type {ChatMessage} from '@conciv/types/chat-message-types'
 import type {ChatCommand, ChatModels} from '@conciv/types/chat-types'
 import type {UsageSnapshot} from '@conciv/types/usage-types'
 import type {EngineConnection, EngineTokenSource} from '@conciv/client'
+import type {Plugin, Services} from '@conciv/backend-plugin-api/effect/plugin'
 
 export type Promisable<T> = T | Promise<T>
 
@@ -37,13 +38,6 @@ export type FakeBundle = {
   readonly experimental?: () => Promise<FakeBundleBuild>
   readonly chunk?: (file: string) => Promise<FakeBundleChunks>
 }
-
-export type FakePluginCall = {
-  readonly emit: (type: `rpc.${string}`, data: Record<string, unknown>) => void
-  readonly signal?: AbortSignal | undefined
-}
-
-export type FakePluginHandler = (input: unknown, call: FakePluginCall) => unknown
 
 export type FakeReply =
   | {readonly kind: 'text'; readonly text: string; readonly ends: boolean}
@@ -107,7 +101,7 @@ export type FakeEngineOptions = {
   readonly pastSessions?: readonly FakePastSession[]
   readonly harnesses?: readonly FakeHarness[]
   readonly settings?: Readonly<Record<string, Readonly<Record<string, unknown>>>>
-  readonly plugins?: Readonly<Record<string, Readonly<Record<string, FakePluginHandler>>>>
+  readonly plugins?: readonly Plugin<Services>[]
   readonly bundles?: readonly FakeBundle[]
   readonly tools?: Readonly<Record<string, FakeTool>>
   readonly tokensPerSecond?: number | (() => number | Promise<number>)
@@ -147,5 +141,5 @@ export type FakeEngine = {
   sent(): readonly FakeSend[]
   drafts(): readonly DraftRow[]
   unanswered(): readonly string[]
-  dispose(): void
+  dispose(): Promise<void>
 }
