@@ -1,6 +1,7 @@
 import {describe, expect, test} from 'vitest'
 import {render, screen, within} from '@solidjs/testing-library'
 import userEvent from '@testing-library/user-event'
+import {makeEngineRpcClient} from '@conciv/client'
 import {createFakeEngine, FakeLLM} from '@internal/test-utils'
 import {useFakeEngine} from '@internal/frontend-test-utils'
 import {renderTestApp} from '@internal/frontend-test-utils/app'
@@ -33,8 +34,21 @@ describe('the scripted agent works the page through the page plugin on the fake 
 
     const reply = await screen.findByRole('article', {name: 'Reply to: Explain this page'})
     expect(await within(reply).findByText('Saved your draft.')).toBeVisible()
+    expect(within(reply).getByText('Edited the page')).toBeVisible()
+    expect(within(reply).getByText('Captured a snapshot')).toBeVisible()
+    expect(within(reply).getByText('1 action')).toBeVisible()
     expect(within(reply).getByText('Clicked')).toBeVisible()
     expect(await within(reply).findByText('button “Save draft”')).toBeVisible()
     expect(screen.getByRole('button', {name: 'Saved'})).toBeVisible()
+
+    const [sent] = engine.sent()
+    const {messages} = await makeEngineRpcClient(() => engine.connection).chat.hydrate({
+      sessionId: sent?.sessionId ?? '',
+    })
+    const answers = messages.flatMap((message) =>
+      message.parts.flatMap((part) => (part.type === 'tool-result' ? [part] : [])),
+    )
+    expect(answers.map((answer) => answer.state)).toEqual(['complete', 'complete'])
+    expect(answers[0]?.content).toContain('Save draft')
   })
 })
