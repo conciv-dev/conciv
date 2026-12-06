@@ -423,7 +423,7 @@ describe('a named widget across a remount', () => {
           history: {
             write: ({value}) => {
               writtenToSecond.resolve(value)
-              return {applied: true}
+              return 'written'
             },
           },
         },

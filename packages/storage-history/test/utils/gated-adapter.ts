@@ -1,9 +1,10 @@
 import {Effect} from 'effect'
 import type {EvlogError} from 'evlog'
 import {persistenceErrors} from '@conciv/errors'
+import type {WidgetHistoryWriteOutcome} from '@conciv/protocol/schema/browser-tab'
 import {memoryHistoryAdapter, type HistoryAdapter} from '../../src/adapter.js'
 
-type Outcome = 'applied' | 'stale' | 'failed'
+type Outcome = 'written' | 'taken' | 'failed'
 
 type GatedWrite = {readonly value: string; readonly answer: (outcome: Outcome) => Promise<void>}
 
@@ -33,9 +34,9 @@ export function gatedHistoryAdapter(saved: string) {
   const writes = gate<GatedWrite>()
   const reads = gate<GatedRead>()
   const open = {reads: 0}
-  const answered = (value: string, outcome: Outcome): Effect.Effect<{readonly applied: boolean}, EvlogError> => {
+  const answered = (value: string, outcome: Outcome): Effect.Effect<WidgetHistoryWriteOutcome, EvlogError> => {
     if (outcome === 'failed') return Effect.fail(persistenceErrors.HISTORY_NOT_STORED({widget: 'docs'}))
-    if (outcome === 'stale') return Effect.succeed({applied: false})
+    if (outcome === 'taken') return Effect.succeed(outcome)
     return memory.write(value)
   }
   const adapter: HistoryAdapter = {

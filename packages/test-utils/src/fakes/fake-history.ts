@@ -29,9 +29,10 @@ export function createHistory(): NonNullable<FakeEngineHandlers['history']> {
     },
     write: ({widget, tab, writer, value}: WidgetHistoryWrite) => {
       const row = rows.get(rowKey(widget, tab))
-      if (row === undefined || row.writer !== writer) return {applied: false}
+      if (row === undefined) return 'gone'
+      if (row.writer !== writer) return 'taken'
       row.value = value
-      return {applied: true}
+      return 'written'
     },
   }
 }

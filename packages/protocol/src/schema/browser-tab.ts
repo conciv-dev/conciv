@@ -23,6 +23,9 @@ export const WidgetHistoryValue = z
 export const WidgetHistoryWrite = WidgetHistoryKey.extend({value: WidgetHistoryValue})
 export type WidgetHistoryWrite = z.infer<typeof WidgetHistoryWrite>
 
+export const WidgetHistoryWriteOutcome = z.enum(['written', 'taken', 'gone'])
+export type WidgetHistoryWriteOutcome = z.infer<typeof WidgetHistoryWriteOutcome>
+
 export const BrowserTab = z.object({
   id: BrowserTabId,
   url: z.string().max(16_384),

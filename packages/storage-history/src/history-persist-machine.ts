@@ -1,4 +1,5 @@
 import type {EvlogError} from 'evlog'
+import type {WidgetHistoryWriteOutcome} from '@conciv/protocol/schema/browser-tab'
 import type {Stack} from './stack.js'
 
 type Unread = {
@@ -24,7 +25,7 @@ export type HistoryPersistEvent =
   | {readonly type: 'read-done'; readonly stack: Stack | undefined}
   | {readonly type: 'read-failed'; readonly error: EvlogError}
   | {readonly type: 'changed'; readonly stack: Stack; readonly user: boolean}
-  | {readonly type: 'write-done'; readonly applied: boolean}
+  | {readonly type: 'write-done'; readonly outcome: WidgetHistoryWriteOutcome}
   | {readonly type: 'write-failed'; readonly error: EvlogError}
   | {readonly type: 'left'}
   | {readonly type: 'disposed'}
@@ -121,12 +122,18 @@ function afterIdle(state: IdleState, event: HistoryPersistEvent): HistoryPersist
   return {state, effects: []}
 }
 
+function afterWritten(state: WritingState, outcome: WidgetHistoryWriteOutcome): HistoryPersistTransition {
+  if (outcome === 'written') return send(state.trusted, state.pending)
+  if (outcome === 'taken') return {state: {type: 'stale'}, effects: []}
+  const gone: Unread = {trusted: state.trusted, latest: state.pending ?? state.sending, user: false, settled: true}
+  return gone.trusted ? read(gone) : {state: {type: 'waiting-trust', ...gone}, effects: []}
+}
+
 function afterWriting(state: WritingState, event: HistoryPersistEvent): HistoryPersistTransition {
   if (event.type === 'changed') return {state: {...state, pending: event.stack}, effects: []}
   if (event.type === 'trusted' || distrusted(event))
     return {state: {...state, trusted: event.type === 'trusted'}, effects: []}
-  if (event.type === 'write-done')
-    return event.applied ? send(state.trusted, state.pending) : {state: {type: 'stale'}, effects: []}
+  if (event.type === 'write-done') return afterWritten(state, event.outcome)
   if (event.type === 'write-failed')
     return {
       state: {type: 'idle', trusted: state.trusted, pending: state.pending ?? state.sending},
@@ -146,7 +153,7 @@ function dispose(state: HistoryPersistState): HistoryPersistTransition {
 }
 
 function afterClosing(state: ClosingState, event: HistoryPersistEvent): HistoryPersistTransition {
-  if (event.type === 'write-done') return close(event.applied ? state.pending : undefined)
+  if (event.type === 'write-done') return close(event.outcome === 'written' ? state.pending : undefined)
   if (event.type === 'write-failed') return close(state.pending)
   return {state, effects: []}
 }

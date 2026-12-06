@@ -16,18 +16,18 @@ adapter's read and writes are async (Effect).
   is dropped from the kept state; every other move (back, forward and go included) is the user's. `restore(stack)`
   swaps the whole stack and notifies the router, with no report; `reset()` is `restore(emptyStack())`. `settled` is a
   promise its owner resolves once with `settle()`. `history.destroy()` drops every listener.
-- `HistoryAdapter` (`adapter.ts`): `read(): Effect<{value, created}, EvlogError>`, `write(value): Effect<{applied},
-  EvlogError>`. `engineHistoryAdapter(rpc, {widget, tab})` makes its `writer` uuid when made and calls `history.read` (with the
+- `HistoryAdapter` (`adapter.ts`): `read(): Effect<{value, created}, EvlogError>`, `write(value): Effect<'written' |
+  'taken' | 'gone', EvlogError>`. `engineHistoryAdapter(rpc, {widget, tab})` makes its `writer` uuid when made and calls `history.read` (with the
   read's abort signal, so an interrupted read cancels the call) / `history.write`; a failed call is `persistence.HISTORY_NOT_READ` / `HISTORY_NOT_STORED`. `memoryHistoryAdapter()`
   answers the last written value (`created: false`), or the empty stack (`created: true`) before any write, and
-  always applies.
+  always answers `written`.
 - `persistHistory({adapter, changes, restore, settled, trust})` (`history-persist.ts`, `Effect.fn('History.persist')`, needs a
   `Scope`): feeds the machine the history's changes, the trust changes (`'trusted' | 'checking' | 'untrusted'`) and `left` (`pagehide`, `visibilitychange`
   hidden), and runs its effects (`settled` for the machine's `settled`); closing the scope unsubscribes, sends `disposed` and
   interrupts a pending read.
 - `transitionHistoryPersist(state, event)` (`history-persist-machine.ts`): states `waiting-trust`, `reading`, `idle`,
   `writing`, `stale`, `closing`, `closed`; events `trusted`, `checking`, `untrusted`, `read-done {stack}`, `read-failed`, `changed {stack,
-  user}`, `write-done {applied}`, `write-failed`, `left`, `disposed`; effects `read`, `restore`, `write`, `log`, `settled`.
+  user}`, `write-done {outcome}`, `write-failed`, `left`, `disposed`; effects `read`, `restore`, `write`, `log`, `settled`.
 - `step(stack, event)` (`stack.ts`): `{type: 'push', href, state}`, `{type: 'replace', href, state}`,
   `{type: 'go', delta}`. `emptyStack()` is `/` at index 0.
 - `decodeStack(raw)` / `encodeStack(stack)` (`codec.ts`): `null` decodes to the empty stack; bad JSON or a value that
@@ -40,13 +40,19 @@ adapter's read and writes are async (Effect).
 - The machine reads only once trusted, and restores only when no `user` change came before `read-done`, the history had
   not settled before it, and the row decoded and was not fresh (`read-done` carries no stack otherwise); else it writes
   the latest stack.
-- One write in flight; a newer change replaces the pending one. `applied: false` (a newer mount read the row) moves to
-  `stale`, which writes nothing more. A failed write keeps the latest stack pending and sends it on the next change, on
+- One write in flight; a newer change replaces the pending one. `taken` (a newer mount read the row) moves to `stale`,
+  which writes nothing more. `gone` (the engine evicted the row: unseen for the retention, or past the widget's 200 rows)
+  reads the row again (waiting for trust first when the engine does not trust the browser), keeping the stack it sent
+  or the newer one pending as the latest: the read makes the row and this
+  mount its writer, and since the history has settled the read writes that stack instead of restoring, so the live
+  widget keeps saving with no move the user sees. A write never makes a row, so only a live mount brings an evicted row
+  back. A re-read never takes a row from a live writer: one live mount per (widget, tab) exists, since the tab id is
+  claimed with a Web Lock (`claimBrowserTab`, frontend-defaults). A failed write keeps the latest stack pending and sends it on the next change, on
   `trusted` again and on `left`; a failed read reads again on the same three. Changes while untrusted wait for trust.
   The first of `read-done`, `read-failed` and `untrusted` (while waiting for trust) emits `settled`, once per machine
   (after `restore` when it restores, after the write when it writes); `checking` does not. `disposed` closes: from `idle` it sends the pending write without waiting; from `writing` with a stack pending it
-  goes to `closing`, which sends that stack once the write in flight lands applied or fails (one last try) and sends
-  nothing when it lands stale; from `writing` with nothing pending it closes at once.
+  goes to `closing`, which sends that stack once the write in flight lands `written` or fails (one last try) and sends
+  nothing when it lands `taken` or `gone` (a disposed mount never reads again); from `writing` with nothing pending it closes at once.
 - The runtime forks reads into the caller's scope (`Effect.forkIn`), so closing it interrupts a pending read and that
   read dispatches nothing; it runs writes with `Effect.runFork`, outside the scope, so the writes sent at and after
   `disposed` are not interrupted when the scope closes and their results still reach the machine.

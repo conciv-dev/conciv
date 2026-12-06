@@ -70,7 +70,8 @@ engine's SQLite, keyed by (widget id, browser tab id); `sessionStorage` holds on
   (`history-persist-machine.ts`, run by `persistHistory` in the binding's scope) waits for the connection's trust,
   reads the tab's row (`history.read`, which makes this mount the row's only writer), restores it if no user move came
   first and the row is not fresh (`created: false`), and then writes every change, one write at a time with the latest
-  pending. A write the engine refuses (`applied: false`, a newer mount read the row) stops the writing; a failed write
+  pending. A write the engine refuses as `taken` (a newer mount read the row) stops the writing; one it answers `gone` (the row
+  was evicted) reads the row again, which makes it and this mount its writer, and writes the current stack over it; a failed write
   is sent again on the next change, on trust again and when the page is left; disposing sends the pending write
   without waiting.
 - The engine adapter is used for a named widget whose tab id is held exclusively (`persist`); the memory adapter

@@ -1,7 +1,11 @@
 import {and, eq, inArray, lt, sql} from 'drizzle-orm'
 import {Clock, Context, Effect, Layer} from 'effect'
 import type {Retention} from '@conciv/types/config-types'
-import type {WidgetHistoryRead, WidgetHistoryWrite} from '@conciv/protocol/schema/browser-tab'
+import {
+  WidgetHistoryWriteOutcome,
+  type WidgetHistoryRead,
+  type WidgetHistoryWrite,
+} from '@conciv/protocol/schema/browser-tab'
 import * as Database from '@conciv/backend-app-api/core/database/database'
 import {widgetHistory} from '../../db/schema.js'
 import {forkRetentionCleanup} from '../../util/retention.js'
@@ -12,7 +16,7 @@ const EMPTY_HISTORY = JSON.stringify({entries: [{href: '/'}], index: 0})
 
 export interface Interface {
   readonly read: (input: WidgetHistoryRead) => Effect.Effect<{value: string; created: boolean}>
-  readonly write: (input: WidgetHistoryWrite) => Effect.Effect<{applied: boolean}>
+  readonly write: (input: WidgetHistoryWrite) => Effect.Effect<WidgetHistoryWriteOutcome>
 }
 
 export const Service = Context.Service<Interface>('@conciv/WidgetHistory')
@@ -75,13 +79,20 @@ export function layer(retention: Retention) {
       const write = (input: WidgetHistoryWrite) =>
         Clock.currentTimeMillis.pipe(
           Effect.flatMap((now) =>
-            db
-              .update(widgetHistory)
-              .set({value: input.value, seenAt: now})
-              .where(and(rowKey(input), eq(widgetHistory.writer, input.writer)))
-              .returning({tab: widgetHistory.tab}),
+            db.transaction((tx) =>
+              Effect.gen(function* () {
+                const updated = yield* tx
+                  .update(widgetHistory)
+                  .set({value: input.value, seenAt: now})
+                  .where(and(rowKey(input), eq(widgetHistory.writer, input.writer)))
+                  .returning({tab: widgetHistory.tab})
+                const outcome = WidgetHistoryWriteOutcome.enum
+                if (updated.length > 0) return outcome.written
+                const [row] = yield* tx.select({tab: widgetHistory.tab}).from(widgetHistory).where(rowKey(input))
+                return row === undefined ? outcome.gone : outcome.taken
+              }),
+            ),
           ),
-          Effect.map((updated) => ({applied: updated.length > 0})),
           Effect.orDie,
           Effect.withSpan('core.history.write'),
         )

@@ -39,7 +39,7 @@ function readEvent(adapter: HistoryAdapter): Effect.Effect<HistoryPersistEvent> 
 
 function writeEvent(adapter: HistoryAdapter, stack: Stack): Effect.Effect<HistoryPersistEvent> {
   return adapter.write(encodeStack(stack)).pipe(
-    Effect.map(({applied}): HistoryPersistEvent => ({type: 'write-done', applied})),
+    Effect.map((outcome): HistoryPersistEvent => ({type: 'write-done', outcome})),
     Effect.catch((error) => Effect.succeed<HistoryPersistEvent>({type: 'write-failed', error})),
   )
 }

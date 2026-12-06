@@ -30,6 +30,7 @@ import {
   WidgetHistoryRead,
   WidgetHistoryValue,
   WidgetHistoryWrite,
+  WidgetHistoryWriteOutcome,
 } from './schema/browser-tab.js'
 import {Schema as EffectSchema} from 'effect'
 import * as Job from './schema/job.js'
@@ -491,7 +492,7 @@ export const contract = {
   },
   history: {
     read: oc.input(WidgetHistoryRead).output(z.object({value: WidgetHistoryValue, created: z.boolean()})),
-    write: oc.input(WidgetHistoryWrite).output(z.object({applied: z.boolean()})),
+    write: oc.input(WidgetHistoryWrite).output(WidgetHistoryWriteOutcome),
   },
   jobs: {
     list: oc.input(JobListInput).output(JobList),

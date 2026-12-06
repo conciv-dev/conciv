@@ -49,7 +49,7 @@ describe('a mounted widget keeps its history in the adapter', () => {
     changes.emit({stack: at('/third'), user: false})
     expect(gated.queued()).toBe(0)
 
-    await first.answer('applied')
+    await first.answer('written')
     const third = await gated.nextWrite()
     expect(current(third.value)).toBe('/third')
     expect(current(gated.saved())).toBe('/first')
@@ -59,11 +59,11 @@ describe('a mounted widget keeps its history in the adapter', () => {
     trust.emit('trusted')
     const retried = await gated.nextWrite()
     expect(current(retried.value)).toBe('/third')
-    await retried.answer('applied')
+    await retried.answer('written')
     expect(current(gated.saved())).toBe('/third')
 
     changes.emit({stack: at('/fourth'), user: true})
-    await (await gated.nextWrite()).answer('stale')
+    await (await gated.nextWrite()).answer('taken')
     changes.emit({stack: at('/fifth'), user: true})
     await Effect.runPromise(Scope.close(scope, Exit.void))
     expect(gated.queued()).toBe(0)
