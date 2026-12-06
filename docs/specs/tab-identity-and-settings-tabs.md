@@ -63,7 +63,7 @@ engine's SQLite, keyed by (widget id, browser tab id); `sessionStorage` holds on
   `{widget: WidgetId | undefined; persist: boolean}`; `{history}` (servers mode, hosts, tests) and `'browser'`
   (standalone) are unchanged.
 - A move is the user's unless its router state carries `SYSTEM_MOVE` (`{conciv: 'system'}`), which every `beforeLoad`
-  redirect of the shell passes (login, the `/login` guard, `/panel/latest`, the session and view canonical redirects,
+  redirect of the shell passes (login, the `/login` guard, the `/panel` index, the session and view canonical redirects,
   the settings index, `/quick`). The marker is stripped before the stack is kept. An unmarked move counts as the
   user's, so a missed site only means no restore.
 - The router loads its first location once the stored history settles: the first read lands (and restores) or fails,
