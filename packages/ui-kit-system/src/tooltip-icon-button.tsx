@@ -196,6 +196,7 @@ export type TooltipIconButtonSlotProps = {
   size?: TooltipIconButtonSize
   class?: string
   wrapperClass?: string
+  disabled?: boolean
   children: (buttonProps: () => JSX.ButtonHTMLAttributes<HTMLButtonElement>) => JSX.Element
 }
 
@@ -208,6 +209,7 @@ export function TooltipIconButtonSlot(props: TooltipIconButtonSlotProps): JSX.El
     'size',
     'class',
     'wrapperClass',
+    'disabled',
     'children',
   ])
   const buttonProps = (describedBy: string | undefined): JSX.ButtonHTMLAttributes<HTMLButtonElement> => ({
@@ -217,7 +219,10 @@ export function TooltipIconButtonSlot(props: TooltipIconButtonSlotProps): JSX.El
     'aria-describedby': describedBy,
   })
   return (
-    <Tooltip.Root positioning={{strategy: 'fixed', placement: local.side ?? 'top', gutter: 6}}>
+    <Tooltip.Root
+      positioning={{strategy: 'fixed', placement: local.side ?? 'top', gutter: 6}}
+      disabled={local.disabled}
+    >
       <Tooltip.Context>
         {(api) => (
           <Tooltip.Trigger

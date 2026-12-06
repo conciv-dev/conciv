@@ -10,12 +10,21 @@ export interface ToolContext extends Omit<Tool.Context, 'progress' | 'cancel'> {
   readonly progress: (update: Tool.Metadata) => Promise<void>
 }
 
+export interface TabToolContext extends ToolContext {
+  readonly tab: NonNullable<ToolContext['tab']>
+}
+
 export type Info<
   Input extends Tool.ValueSchema = Tool.ValueSchema,
   Output extends Tool.ValueSchema | undefined = Tool.ValueSchema | undefined,
-> = Omit<Tool.Info<Input, Output>, 'execute'> & {
-  execute(input: Parameters<Tool.Info<Input, Output>['execute']>[0], context: ToolContext): Promise<Tool.Result<Output>>
-}
+  InTab extends boolean = boolean,
+> = Omit<Tool.Info<Input, Output>, 'execute' | 'options'> &
+  Tool.Placement<InTab> & {
+    execute(
+      input: Parameters<Tool.Info<Input, Output>['execute']>[0],
+      context: [InTab] extends [true] ? TabToolContext : ToolContext,
+    ): Promise<Tool.Result<Output>>
+  }
 
 type Mutable<Value> = {-readonly [Key in keyof Value]: Value[Key]}
 
@@ -23,7 +32,9 @@ export interface ToolEditor {
   list(): readonly (Info & {readonly id: string})[]
   get(id: string): (Info & {readonly id: string}) | undefined
   namespace(namespace: Tool.Namespace): void
-  add<Input extends Tool.ValueSchema, Output extends Tool.ValueSchema | undefined>(tool: Info<Input, Output>): void
+  add<Input extends Tool.ValueSchema, Output extends Tool.ValueSchema | undefined, InTab extends boolean = false>(
+    tool: Info<Input, Output, InTab>,
+  ): void
   update(id: string, update: (tool: Mutable<Info>) => void): void
   remove(id: string): void
 }

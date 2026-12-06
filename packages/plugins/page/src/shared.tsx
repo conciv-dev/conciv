@@ -32,7 +32,6 @@ type StepView = {
 }
 
 const STEP_VIEWS: Readonly<Record<Method, StepView>> = {
-  'tabs.list': {icon: ScanSearch, label: {running: 'Listing the tabs', done: 'Listed the tabs'}},
   route: {icon: ScanSearch, label: {running: 'Reading the route', done: 'Read the route'}},
   dom: {icon: ScanSearch, label: {running: 'Reading the DOM', done: 'Read the DOM'}},
   query: {icon: ScanSearch, label: {running: 'Querying the page', done: 'Queried the page'}},

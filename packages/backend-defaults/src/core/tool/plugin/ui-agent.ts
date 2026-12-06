@@ -337,9 +337,7 @@ export const Plugin = {
 
     const exchange = ({tool, request, context}: {tool: string; request: AgentRequest; context: Tool.Context}) =>
       Effect.gen(function* () {
-        const listed = yield* ctx.browserTabs.list(context.sessionId)
-        const tab = listed.tabs.find((entry) => entry.id === listed.focusedTabId) ?? listed.tabs[0]
-        if (tab === undefined) return yield* catalogFailure(toolErrors.WIDGET_MISSING())
+        const tab = yield* ctx.browserTabs.resolve(context.sessionId).pipe(Effect.catch(catalogFailure))
         const call: PendingCall = {
           requestId: crypto.randomUUID(),
           tabId: tab.id,

@@ -28,7 +28,7 @@ export interface DesignPageShape {
   readonly route: (sessionId: Session.Id) => Effect.Effect<RouteOutput, EvlogError>
 }
 
-const NO_PAGE_CODES = ['disconnected', 'no-widget', 'tab_unavailable']
+const NO_PAGE_CODES = ['disconnected']
 
 type PageError = Effect.Error<ReturnType<RpcClient<typeof PageDefinition, SystemError>['operate']>>
 
@@ -39,15 +39,20 @@ function noPage(cause: PageError): boolean {
 
 export const DesignPage = Context.Service<DesignPageShape>('@conciv/plugin-design/DesignPage')
 
-export const designPageLayer = (ctx: Pick<PluginContext, 'rpc'>) =>
+export const designPageLayer = (ctx: Pick<PluginContext, 'rpc' | 'browserTabs'>) =>
   Layer.sync(DesignPage)(() => {
     const page = ctx.rpc(PageDefinition)
     const failed = (cause: {readonly message: string}) => designErrors.PAGE({detail: cause.message})
     const operateFailed = (cause: PageError) => (noPage(cause) ? designErrors.NO_PAGE() : failed(cause))
+    const served = (sessionId: Session.Id) =>
+      ctx.browserTabs.resolve(sessionId).pipe(Effect.mapError(() => designErrors.NO_PAGE()))
     type Payload = Parameters<typeof page.operate>[0]['input']
     const operate = <A, I>(sessionId: Session.Id, name: string, input: Payload, output: Schema.Codec<A, I>) =>
       Effect.gen(function* () {
-        const value = yield* page.operate({sessionId, name, input, reading: true}).pipe(Effect.mapError(operateFailed))
+        const tab = yield* served(sessionId)
+        const value = yield* page
+          .operate({sessionId, tabId: tab.id, name, input, reading: true})
+          .pipe(Effect.mapError(operateFailed))
         return yield* Schema.decodeUnknownEffect(output)(value).pipe(
           Effect.mapError((cause) =>
             designErrors.PAGE({detail: `the page answered ${name} with an unexpected shape: ${cause.message}`}),
@@ -55,7 +60,10 @@ export const designPageLayer = (ctx: Pick<PluginContext, 'rpc'>) =>
         )
       })
     const service: DesignPageShape = {
-      settle: (sessionId, timeout) => page['hmr.wait']({sessionId, timeout}).pipe(Effect.mapError(failed)),
+      settle: (sessionId, timeout) =>
+        served(sessionId).pipe(
+          Effect.flatMap((tab) => page['hmr.wait']({sessionId, tabId: tab.id, timeout}).pipe(Effect.mapError(failed))),
+        ),
       measure: (sessionId, input) => operate(sessionId, MEASURE_OPERATION, input, Measured),
       shots: (sessionId, input) =>
         operate(sessionId, SHOTS_OPERATION, {...input, nodes: input.nodes.map((node) => ({...node}))}, ShotsOutput),

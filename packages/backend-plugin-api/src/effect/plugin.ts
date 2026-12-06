@@ -19,7 +19,8 @@ import type {SkillDomain} from './skill.js'
 import type {StorageDomain} from './storage.js'
 import type {ToolDomain} from './tool.js'
 import type {SessionId} from '@conciv/types/chat-types'
-import type {BrowserTabList} from '@conciv/protocol/schema/browser-tab'
+import type {BrowserTab, BrowserTabList} from '@conciv/protocol/schema/browser-tab'
+import type {EvlogError} from 'evlog'
 
 export type {BundlerCode, BundlerDomain, BundlerEditor, BundlerHooks, SourceMap} from './bundler.js'
 export type {IntegrationMethodRegistration} from './integration.js'
@@ -60,6 +61,8 @@ export interface Context {
 
 export interface BrowserTabDomain {
   readonly list: (sessionId: SessionId) => Effect.Effect<BrowserTabList>
+  /** @remarks The tab a call runs in: the one named, else the first `list` lists; fails `tab.NONE_OPEN` or `tab.UNKNOWN`. */
+  readonly resolve: (sessionId: SessionId, tabId?: string) => Effect.Effect<BrowserTab, EvlogError>
   readonly sessions: () => Effect.Effect<SessionId[]>
 }
 

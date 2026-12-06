@@ -1,6 +1,5 @@
 import {FSUtil} from '../util/fs-util.js'
-import path from 'path'
-import {Context, Effect, Layer, Types} from 'effect'
+import {Context, Effect, Layer, Path, Types} from 'effect'
 import * as Skill from '@conciv/protocol/schema/skill'
 import * as Bus from './bus.js'
 import * as Permission from './permission.js'
@@ -34,9 +33,8 @@ export const uri = (id: string, file?: string) => (file ? `skill://${id}/${file}
 
 export const isUri = (value: string) => value.startsWith('skill://')
 
-export const toModelOutput = (skill: Info, files: ReadonlyArray<string>) => {
-  const directory = isUri(skill.path) ? uri(skill.id) : path.dirname(skill.path)
-  return [
+export const toModelOutput = (skill: Info, directory: string, files: ReadonlyArray<string>) =>
+  [
     `<skill_content name="${skill.name}">`,
     `# Skill: ${skill.name}`,
     '',
@@ -51,10 +49,10 @@ export const toModelOutput = (skill: Info, files: ReadonlyArray<string>) => {
     '</skill_files>',
     '</skill_content>',
   ].join('\n')
-}
 
 export const prepare = Effect.fn('Skill.prepare')(function* (
   fs: FSUtil.Interface,
+  path: Path.Path,
   skill: Info,
   virtualFiles?: ReadonlyMap<string, string>,
 ) {
@@ -67,26 +65,22 @@ export const prepare = Effect.fn('Skill.prepare')(function* (
       .map((file) => uri(skill.id, file))
     return {
       directory,
-      output: toModelOutput(skill, files),
+      output: toModelOutput(skill, directory, files),
     }
   }
   const directory = path.dirname(skill.path)
-  const files =
-    path.basename(skill.path) === 'SKILL.md'
-      ? (yield* fs.scan('**/*', {
-          cwd: directory,
-          absolute: true,
-          include: 'file',
-          dot: true,
-          ignore: FSUtil.ignoreGlobs,
-        }))
-          .filter((file) => path.basename(file) !== 'SKILL.md')
-          .toSorted()
-          .slice(0, 10)
-      : []
+  if (path.basename(skill.path) !== 'SKILL.md') return {directory, output: toModelOutput(skill, directory, [])}
+  const listed = yield* fs.glob('**/*', {root: directory, exclude: FSUtil.ignoreGlobs, dot: true})
+  const files = (yield* Effect.filter(
+    listed.map((file) => path.join(directory, file)),
+    fs.isFile,
+  ))
+    .filter((file) => path.basename(file) !== 'SKILL.md')
+    .toSorted()
+    .slice(0, 10)
   return {
     directory,
-    output: toModelOutput(skill, files),
+    output: toModelOutput(skill, directory, files),
   }
 })
 

@@ -20,7 +20,8 @@ import {
   type UseDrawerReturn,
 } from '@ark-ui/solid/drawer'
 import * as zagDrawer from '@zag-js/drawer'
-import {whenNode} from '@zag-js/dom-query'
+import {getActiveElement, whenNode} from '@zag-js/dom-query'
+import {useEnvironmentContext} from '@ark-ui/solid/environment'
 import {mergeProps as mergePartProps, normalizeProps} from '@zag-js/solid'
 import {useMachine, type ChangeDetails} from './agent/use-machine.js'
 import X from 'lucide-solid/icons/x'
@@ -236,9 +237,7 @@ function Place(props: {contained: boolean; children: JSX.Element}): JSX.Element 
 type DrawerName = {title: string; label?: never} | {label: string; title?: never}
 
 function fractionsOfContent(snapPoints: zagDrawer.SnapPoint[], contentSize: number): zagDrawer.SnapPoint[] {
-  return snapPoints.map((point) =>
-    typeof point === 'number' && point <= 1 ? `${Math.round(point * contentSize)}px` : point,
-  )
+  return snapPoints.map((point) => (typeof point === 'number' && point <= 1 ? `${point * contentSize}px` : point))
 }
 
 function ReadyMadeDrawer(
@@ -264,17 +263,20 @@ function ReadyMadeDrawer(
     if (props.contained !== true || props.snapPoints === undefined || size === null) return props.snapPoints
     return fractionsOfContent(props.snapPoints, size)
   })
-  const active = createMemo(
-    on(
-      () => props.open,
-      () => createSignal(0),
+  const isOpen = createMemo(() => props.open)
+  const active = createMemo(on(isOpen, () => createSignal(0)))
+  const environment = useEnvironmentContext()
+  const opener = createMemo(
+    on(isOpen, (open, _wasOpen, opened: HTMLElement | null = null) =>
+      open ? getActiveElement(environment().getDocument()) : opened,
     ),
   )
   const api = useDrawer({
     get open() {
-      return props.open
+      return isOpen()
     },
     onOpenChange: (details) => props.onOpenChange?.(details.open),
+    finalFocusEl: opener,
     onInteractOutside: (event) => props.onInteractOutside?.(event),
     get swipeDirection() {
       return SWIPE_DIRECTION[placement()]

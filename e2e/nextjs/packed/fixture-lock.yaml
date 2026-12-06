@@ -1578,6 +1578,11 @@ packages:
     peerDependencies:
       solid-js: ^1.6.12
 
+  '@solid-primitives/lifecycle@0.1.2':
+    resolution: {integrity: sha512-+K0T10kZXqorocFj0coIqt8NYm2UqoZfpF3nm2RwrDMZMV+C+SC0Oi3N6Dnq2i7W/n1cHAnfpoV4CBLsW21lJw==}
+    peerDependencies:
+      solid-js: ^1.6.12
+
   '@solid-primitives/map@0.7.4':
     resolution: {integrity: sha512-zHWjQpcqxiXCuHb08GXJm3KnCTXOQNGMQu07CBOwtj9qCgjNUmwm5/UG+M2txQIPCbpY9rleAoOmEaQW4iaXMQ==}
     peerDependencies:
@@ -8087,6 +8092,7 @@ snapshots:
       '@solid-primitives/clipboard': 1.6.6(solid-js@1.9.20)
       '@solid-primitives/event-listener': 2.4.6(solid-js@1.9.20)
       '@solid-primitives/keyed': 1.5.3(solid-js@1.9.20)
+      '@solid-primitives/lifecycle': 0.1.2(solid-js@1.9.20)
       '@solid-primitives/map': 0.7.4(solid-js@1.9.20)
       '@solid-primitives/media': 2.3.6(solid-js@1.9.20)
       '@solid-primitives/resize-observer': 2.2.0(solid-js@1.9.20)
@@ -8158,6 +8164,7 @@ snapshots:
       '@solid-primitives/clipboard': 1.6.6(solid-js@1.9.20)
       '@solid-primitives/event-listener': 2.4.6(solid-js@1.9.20)
       '@solid-primitives/keyed': 1.5.3(solid-js@1.9.20)
+      '@solid-primitives/lifecycle': 0.1.2(solid-js@1.9.20)
       '@solid-primitives/map': 0.7.4(solid-js@1.9.20)
       '@solid-primitives/media': 2.3.6(solid-js@1.9.20)
       '@solid-primitives/resize-observer': 2.2.0(solid-js@1.9.20)
@@ -8229,6 +8236,7 @@ snapshots:
       '@solid-primitives/clipboard': 1.6.6(solid-js@1.9.20)
       '@solid-primitives/event-listener': 2.4.6(solid-js@1.9.20)
       '@solid-primitives/keyed': 1.5.3(solid-js@1.9.20)
+      '@solid-primitives/lifecycle': 0.1.2(solid-js@1.9.20)
       '@solid-primitives/map': 0.7.4(solid-js@1.9.20)
       '@solid-primitives/media': 2.3.6(solid-js@1.9.20)
       '@solid-primitives/resize-observer': 2.2.0(solid-js@1.9.20)
@@ -9852,6 +9860,10 @@ snapshots:
       solid-js: 1.9.20
 
   '@solid-primitives/keyed@1.5.3(solid-js@1.9.20)':
+    dependencies:
+      solid-js: 1.9.20
+
+  '@solid-primitives/lifecycle@0.1.2(solid-js@1.9.20)':
     dependencies:
       solid-js: 1.9.20
 

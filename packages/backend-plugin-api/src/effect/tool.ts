@@ -9,7 +9,9 @@ export interface ToolEditor {
   list(): readonly (Tool.Info & {readonly id: string})[]
   get(id: string): (Tool.Info & {readonly id: string}) | undefined
   namespace(namespace: Tool.Namespace): void
-  add<Input extends Tool.ValueSchema, Output extends Tool.ValueSchema | undefined>(tool: Tool.Info<Input, Output>): void
+  add<Input extends Tool.ValueSchema, Output extends Tool.ValueSchema | undefined, InTab extends boolean = false>(
+    tool: Tool.Info<Input, Output, InTab>,
+  ): void
   update(id: string, update: (tool: Types.Mutable<Tool.Info>) => void): void
   remove(id: string): void
 }

@@ -18,6 +18,18 @@ export const tabErrors = /* @__PURE__ */ defineErrorCatalog('tab', {
     why: 'The tab closed, or it is open on another engine.',
     fix: 'Open the tab on this engine and try again.',
   },
+  NONE_OPEN: {
+    status: 409,
+    message: 'No browser tab of this session is open.',
+    why: 'The call runs in a browser tab, and no page with the conciv panel is connected to this session.',
+    fix: 'Ask the user to open the page with the conciv panel and wait for it to connect, then call browser_tabs.list. Repeating the call while no tab is open will not help.',
+  },
+  UNKNOWN: {
+    status: 404,
+    message: ({tabId}: {tabId: string}) => `The browser tab ${tabId} is closed or does not belong to this session.`,
+    why: 'The tab id names no open browser tab of this session.',
+    fix: 'Call browser_tabs.list and pass an exact returned id as tabId, or leave tabId out. Never pass an element ref as tabId.',
+  },
 })
 
 declare module 'evlog' {
