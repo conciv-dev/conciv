@@ -1,4 +1,4 @@
-import {createMemo, observable, untrack} from 'solid-js'
+import {createMemo, observable} from 'solid-js'
 import {Effect, FiberMap, Option, Queue, Ref, Stream, SubscriptionRef} from 'effect'
 import {z} from 'zod'
 import type {Context, IconName, PanelState} from '@conciv/frontend-plugin-api'
@@ -110,21 +110,16 @@ export function addDevtoolsFlight(ctx: Context, targets: FlightTargets, logo: Ic
   }
   const layout = observableStream(observable(() => ({router: tabState('router'), query: tabState('query')})))
   const fly = addFliers(ctx, targets)
-  const server = createMemo(() => ctx.servers.list().find((id) => ctx.servers.get(id)?.builtin === true))
-  const saved = createMemo(() => {
-    const id = server()
-    return id === undefined
+  const server = ctx.servers.list().find((id) => ctx.servers.get(id)?.builtin === true)
+  const saved =
+    server === undefined
       ? undefined
       : ctx.storage.store('devtools-buttons', {
           schema: SavedButtons,
           initial: {buttons: FlightMachine.unseen},
-          scope: {server: id},
+          scope: {server},
         })
-  })
-  const storedButtons = createMemo(() => {
-    const store = saved()
-    return store?.ready() ? store.value?.buttons : undefined
-  })
+  const storedButtons = createMemo(() => (saved?.ready() ? saved.value?.buttons : undefined))
   const storedEvents = observableStream(observable(storedButtons)).pipe(
     Stream.filter((buttons) => buttons !== undefined),
     Stream.map((buttons): FlightMachine.Event => ({type: 'loaded', buttons})),
@@ -180,7 +175,7 @@ export function addDevtoolsFlight(ctx: Context, targets: FlightTargets, logo: Ic
             )
           case 'persist':
             return Effect.sync(() =>
-              untrack(saved)?.update((draft) => {
+              saved?.update((draft) => {
                 draft.buttons[action.id] = action.saved
               }),
             )
