@@ -37,7 +37,7 @@ export function shellEngine(engine: FakeEngine = createFakeEngine()): FakeEngine
   return engine
 }
 
-function memoryDrafts(): DraftStore {
+export function memoryDrafts(): DraftStore {
   const documents = new Map<string, string>()
   const blobs = new Map<string, Blob>()
   return createDraftStore({
@@ -86,6 +86,7 @@ type MountShellOptions = {
   readonly browserTab?: BrowserTabId
   readonly rebinds?: readonly FakeEngine[]
   readonly engineToken?: () => Promise<string>
+  readonly drafts?: DraftStore
 }
 
 function noEngineAt(apiBase: string): never {
@@ -157,7 +158,7 @@ export async function mountShell(options: MountShellOptions): Promise<WidgetApi>
       serverBuiltins: builtins.flatMap((plugin) => (plugin.server === true ? [plugin.id] : [])),
     },
     timings: TIMINGS,
-    draftStore: memoryDrafts,
+    draftStore: () => options.drafts ?? memoryDrafts(),
     widget,
   }
   const container = document.createElement('div')

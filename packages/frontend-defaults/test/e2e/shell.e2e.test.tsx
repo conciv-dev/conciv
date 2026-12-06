@@ -7,7 +7,7 @@ import {createMemoryHistory} from '@tanstack/solid-router'
 import userEvent, {type UserEvent} from '@testing-library/user-event'
 import {createFakeEngine, FakeLLM} from '@internal/test-utils'
 import {SessionId} from '@conciv/types/chat-types'
-import {mountShell, shellEngine} from '../utils/mount-shell.js'
+import {memoryDrafts, mountShell, shellEngine} from '../utils/mount-shell.js'
 import {browserTabsOnceCounted} from '../utils/engine-client.js'
 import {createORPCClient} from '@orpc/client'
 import type {EngineClient} from '@conciv/client'
@@ -398,7 +398,7 @@ describe('where the app opens', () => {
 })
 
 describe('a named widget across a remount', () => {
-  test('a named widget comes back where it was with the way back, even when it opens on load, a tab opened from it starts there, a rebind starts over on the other engine and the first engine still opens where the user left it, nothing shows until the engine answers and then it opens where it was and one click closes it, and an unnamed one starts over', async () => {
+  test('a named widget comes back where it was with the way back, even when it opens on load, a tab opened from it starts there, a rebind starts over on the other engine and the first engine still opens where the user left it, nothing shows until the engine answers and then it opens where it was and one click closes it, a draft this browser kept for a session deleted while it was away still moves when the widget reopens on its quick pane over a connection the host already trusted, and an unnamed one starts over', async () => {
     const user = userEvent.setup()
     const engine = boardEngine()
     const browserTab = BrowserTabId.parse('tab_00000000-0000-4000-8000-000000000001')
@@ -498,6 +498,35 @@ describe('a named widget across a remount', () => {
     await user.click(screen.getByRole('button', {name: 'Minimize conciv chat'}))
     expect(await screen.findByRole('button', {name: 'Open conciv chat'})).toBeVisible()
     expect(screen.queryByRole('dialog', {name: 'conciv chat agent'})).not.toBeInTheDocument()
+    cleanup()
+
+    const drafts = memoryDrafts()
+    await drafts.setDocument('ses_away', {
+      text: 'Finish this later',
+      selectionStart: 17,
+      selectionEnd: 17,
+      attachments: [],
+    })
+    const away = shellEngine(
+      createFakeEngine({
+        sessions: [{id: 'ses_away', title: 'Work done elsewhere'}],
+        handlers: {
+          history: {
+            read: () => ({
+              value: JSON.stringify({entries: [{href: '/quick?panes=ses_away&focus=0'}], index: 0}),
+              created: false,
+            }),
+          },
+        },
+      }),
+    )
+    await createORPCClient<EngineClient>(away.connect().link).sessions.delete({sessionId: 'ses_away'})
+    await away.connection.trust.requestTrust()
+    await mountShell({engine: away, drafts, browserTab, navigation: {widget: 'docs'}})
+    expect(await screen.findByText('This session was deleted')).toBeVisible()
+    await user.click(screen.getByRole('button', {name: 'New session'}))
+    const carried = await screen.findByRole('textbox', {name: 'Message the conciv agent'})
+    expect(await within(carried).findByText('Finish this later')).toBeVisible()
     cleanup()
 
     await mountShell({engine, navigation: {widget: undefined}})

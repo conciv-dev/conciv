@@ -241,7 +241,7 @@ export function createConcivRouter(config: ConcivRouterConfig) {
       .catch((error: unknown) => log.error({action: 'login', message: 'the boot login failed', error}))
   const shownSessions = (): string[] =>
     uniq(
-      router.matchRoutes(router.latestLocation).flatMap((match) => {
+      router.matchRoutes(router.parseLocation(router.history.location)).flatMap((match) => {
         const shown = match.routeId === '/quick' ? quickPaneIds(QuickSearchSchema.parse(match.search)) : []
         const opened = PaneParamsSchema.safeParse(match.params).data?.sessionId
         return opened === undefined ? shown : [opened, ...shown]
