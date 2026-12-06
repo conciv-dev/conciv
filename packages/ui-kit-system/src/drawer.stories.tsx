@@ -172,7 +172,7 @@ function IndentBackgroundExample() {
         <Drawer.Indent class="flex min-h-80 items-center justify-center">
           <Drawer.Root lazyMount unmountOnExit>
             <Opener label="Open Drawer" />
-            <SheetParts title="Stacked Drawer" contained class="!h-auto !max-h-[85%]">
+            <SheetParts title="Stacked Drawer" contained class="!max-h-[85%] !h-auto">
               <p class="m-0">This drawer uses indent background and indent effects when swiped.</p>
             </SheetParts>
           </Drawer.Root>
@@ -270,18 +270,36 @@ function ReadyMadeExample() {
 }
 
 function ContainedExample() {
-  const [state, setState] = createStore({open: false, picked: '', pinned: false})
+  const [state, setState] = createStore({open: false, user: USERS[0], pinned: false})
+  let list: HTMLUListElement | undefined
+  const show = (user: (typeof USERS)[number]) => setState({open: true, user})
   return (
-    <div class="p-4 border border-chat-line rounded-chat-surface-lg bg-chat-panel-sunk h-100 w-90 relative overflow-hidden">
-      <div class="flex flex-col gap-2 items-start">
-        <Button onClick={() => setState('open', true)}>Open in this box</Button>
-        <For each={USERS}>{(user) => <Button onClick={() => setState('picked', user.name)}>{user.name}</Button>}</For>
-        <Show when={state.picked}>{(picked) => <p class="m-0">{`Picked ${picked()}`}</p>}</Show>
-      </div>
+    <div class="p-4 border border-chat-line rounded-chat-surface-lg bg-chat-panel-sunk flex flex-col gap-2 h-100 w-90 relative overflow-hidden">
+      <p class="m-0">Pick a teammate to read their details.</p>
+      <ul
+        ref={(node) => {
+          list = node
+        }}
+        aria-label="Team"
+        class="m-0 p-0 list-none flex flex-col gap-2 items-start"
+      >
+        <For each={USERS}>
+          {(user) => (
+            <li>
+              <Button variant="outline" onClick={() => show(user)}>
+                {user.name}
+              </Button>
+            </li>
+          )}
+        </For>
+      </ul>
       <Drawer
         open={state.open}
         onOpenChange={(open) => setState('open', open)}
-        title="Contained drawer"
+        onInteractOutside={(event) => {
+          if (event.detail.target instanceof Node && list?.contains(event.detail.target)) event.preventDefault()
+        }}
+        title="Teammate"
         actions={
           <Button size="sm" variant="ghost" onClick={() => setState('pinned', !state.pinned)}>
             {state.pinned ? 'Unpin' : 'Pin'}
@@ -289,9 +307,10 @@ function ContainedExample() {
         }
         snapPoints={['10rem', 1]}
         modal={false}
+        trapFocus
         contained
       >
-        <p class="m-0">It sits inside its nearest positioned box, not the viewport.</p>
+        <p class="m-0">{state.user?.email}</p>
       </Drawer>
     </div>
   )
@@ -346,13 +365,23 @@ export const Contained: Story = {
   render: () => <ContainedExample />,
   play: async ({canvasElement}) => {
     const canvas = within(canvasElement)
-    await userEvent.click(canvas.getByRole('button', {name: 'Open in this box'}))
-    const drawer = await canvas.findByRole('dialog', {name: 'Contained drawer'})
-    const pin = within(drawer).getByRole('button', {name: 'Pin'})
-    await userEvent.click(pin)
+    const team = within(canvas.getByRole('list', {name: 'Team'}))
+    const alice = team.getByRole('button', {name: 'Alice Johnson'})
+    await userEvent.click(alice)
+    const drawer = await canvas.findByRole('dialog', {name: 'Teammate'})
+    await expect(within(drawer).getByText('alice@example.com')).toBeVisible()
+    await userEvent.click(within(drawer).getByRole('button', {name: 'Pin'}))
     await expect(within(drawer).getByRole('button', {name: 'Unpin'})).toBeVisible()
-    await userEvent.click(canvas.getByRole('button', {name: 'Bob Smith'}))
-    await expect(await canvas.findByText('Picked Bob Smith')).toBeVisible()
+    await userEvent.click(team.getByRole('button', {name: 'Bob Smith'}))
+    await expect(await within(drawer).findByText('bob@example.com')).toBeVisible()
+    await expect(canvas.getByRole('dialog', {name: 'Teammate'})).toBe(drawer)
+    await userEvent.click(canvas.getByText('Pick a teammate to read their details.'))
     await waitFor(() => expect(canvas.queryByRole('dialog')).toBeNull())
+    await waitFor(() => expect(alice).toHaveFocus())
+    await userEvent.click(team.getByRole('button', {name: 'Carol Davis'}))
+    await expect(await canvas.findByText('carol@example.com')).toBeVisible()
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(canvas.queryByRole('dialog')).toBeNull())
+    await waitFor(() => expect(team.getByRole('button', {name: 'Carol Davis'})).toHaveFocus())
   },
 }
