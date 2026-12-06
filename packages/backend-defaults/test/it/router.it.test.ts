@@ -361,11 +361,11 @@ describe.concurrent('outside agent CLIs', () => {
 })
 
 describe.concurrent('terminal access', () => {
-  test('a terminal opened from one origin answers that origin and is unknown to another', async ({
+  test('a terminal opened from one origin answers that origin and is unknown to another, and its session that never ran stays listed once', async ({
     createEngine,
     expect,
   }) => {
-    const engine = await createEngine()
+    const engine = await createEngine({}, {harnesses: [{id: 'claude', sessions: [], terminal: true}]})
     const opener = makeRpcClient(engine.address.apiBase, {
       token: engine.address.token,
       headers: {origin: 'http://localhost:5173'},
@@ -389,5 +389,9 @@ describe.concurrent('terminal access', () => {
     await expect(stranger.experimental.persistentPty.resize({ptyId: pty.id, cols: 100, rows: 30})).resolves.toEqual({
       ok: true,
     })
+    const listed = await opener.sessions.list({})
+    expect(listed.sessions.filter((session) => session.id === engine.session.id)).toEqual([
+      expect.objectContaining({id: engine.session.id, lastRunAt: null}),
+    ])
   })
 })

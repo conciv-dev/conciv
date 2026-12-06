@@ -1,7 +1,7 @@
 import {Effect} from 'effect'
 import type {Maker} from '@conciv/protocol/schema/identifier'
-import {and, desc, eq, getTableColumns, inArray, isNull, lt, max, ne, notExists, notInArray, or, sql} from 'drizzle-orm'
-import {keyBy, mapValues, uniqBy} from 'es-toolkit'
+import {and, desc, eq, getTableColumns, inArray, isNull, lt, max, ne, notExists, or, sql} from 'drizzle-orm'
+import {filterAsync, keyBy, mapValues, uniqBy} from 'es-toolkit'
 import {z} from 'zod'
 import type {SessionHit, SessionMeta} from '@conciv/protocol'
 import type {
@@ -410,6 +410,7 @@ export type SessionListInput = MetaContext & {
   includeHidden: boolean
   search: string | null
   runtime: EngineRuntime
+  transcriptExists: (row: SessionRecord) => Promise<boolean>
 }
 
 type NativeSession = {harnessKind: string; meta: HarnessSessionMeta; found: Found}
@@ -425,8 +426,9 @@ type ListedHit = ListedSession & {found: Found; preview: NativeSessionRef | null
 export async function listSessionMetas(
   input: SessionListInput,
 ): Promise<{sessions: Omit<SessionHit, 'resume'>[]; next: HarnessListCursor | null}> {
-  const frontier = sourcesFrontier(input.nativePages)
-  const entries = [...nativeEntries(input.nativePages), ...(await concivOnlyEntries(input))]
+  const rows = await concivOnlyEntries(input)
+  const frontier = sourcesFrontier([...input.nativePages.map(({page}) => page.next), rows.next])
+  const entries = [...nativeEntries(input.nativePages), ...rows.entries]
   const covered = frontier === null ? entries : entries.filter((entry) => !olderThan(entry.cursor, frontier))
   const merged = pageAfter(covered, input.page, (entry) => entry.cursor)
   const listed = await listedSessions(merged.items, input)
@@ -476,9 +478,10 @@ function nativeEntries(pages: NativePage[]): PageEntry[] {
   )
 }
 
-async function concivOnlyEntries(input: SessionListInput): Promise<PageEntry[]> {
+async function concivOnlyEntries(
+  input: SessionListInput,
+): Promise<{entries: PageEntry[]; next: HarnessListCursor | null}> {
   const after = input.page.after
-  const listingKinds = input.nativePages.map(({harnessKind}) => harnessKind)
   const rows = await Effect.runPromise(
     input.db
       .select(sessionColumns)
@@ -486,7 +489,6 @@ async function concivOnlyEntries(input: SessionListInput): Promise<PageEntry[]> 
       .where(
         and(
           inArray(sessions.cwd, cwdSpellings(input.cwd)),
-          or(isNull(sessions.harnessSessionId), notInArray(sessions.harnessKind, listingKinds)),
           input.includeHidden ? undefined : isNull(sessions.deletedAt),
           input.search === null ? undefined : sql`${sessions.title} like ${likePattern(input.search)} escape '\\'`,
           after === null
@@ -500,11 +502,20 @@ async function concivOnlyEntries(input: SessionListInput): Promise<PageEntry[]> 
       .orderBy(desc(sessions.updatedAt), desc(sessions.id))
       .limit(input.page.limit + 1),
   )
-  return rowsInCwd(rows, input.cwd, input.runtime).map((row) => ({
-    kind: 'row',
-    row,
-    cursor: {updatedAt: row.updatedAt, id: row.id},
-  }))
+  const read = rowsInCwd(rows, input.cwd, input.runtime)
+  const unlisted = await filterAsync(read, async (row) => !(await listedNatively(row, input)))
+  const last = read.at(-1)
+  return {
+    entries: unlisted.map((row) => ({kind: 'row', row, cursor: {updatedAt: row.updatedAt, id: row.id}})),
+    next: rows.length > input.page.limit && last !== undefined ? {updatedAt: last.updatedAt, id: last.id} : null,
+  }
+}
+
+async function listedNatively(row: SessionRecord, input: SessionListInput): Promise<boolean> {
+  const nativeId = row.harnessSessionId
+  const page = input.nativePages.find(({harnessKind}) => harnessKind === row.harnessKind)?.page
+  if (nativeId === null || page === undefined) return false
+  return page.sessions.some((meta) => meta.id === nativeId) || input.transcriptExists(row)
 }
 
 function likePattern(search: string): string {
@@ -536,12 +547,13 @@ async function listedSessions(entries: PageEntry[], input: SessionListInput): Pr
   )
 }
 
-function sourcesFrontier(pages: NativePage[]): HarnessListCursor | null {
-  const nexts = pages.flatMap(({page}) => (page.next === null ? [] : [page.next]))
-  return nexts.reduce<HarnessListCursor | null>(
-    (newest, next) => (newest === null || olderThan(newest, next) ? next : newest),
-    null,
-  )
+function sourcesFrontier(cursors: (HarnessListCursor | null)[]): HarnessListCursor | null {
+  return cursors
+    .filter((cursor) => cursor !== null)
+    .reduce<HarnessListCursor | null>(
+      (newest, next) => (newest === null || olderThan(newest, next) ? next : newest),
+      null,
+    )
 }
 
 function olderThan(cursor: HarnessListCursor, other: HarnessListCursor): boolean {
