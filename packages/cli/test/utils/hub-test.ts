@@ -10,6 +10,7 @@ import {stdioTransport} from '@tanstack/ai-mcp/stdio'
 type RawHub = {
   request: (method: string, params: Record<string, unknown>) => Promise<unknown>
   notify: (method: string, params: Record<string, unknown>) => void
+  write: (message: Record<string, unknown>) => void
   heard: () => unknown[]
 }
 
@@ -44,13 +45,16 @@ function rawHub(child: ChildProcessWithoutNullStreams): RawHub {
     notify: (method, params) => {
       child.stdin.write(`${JSON.stringify({jsonrpc: '2.0', method, params})}\n`)
     },
+    write: (message) => {
+      child.stdin.write(`${JSON.stringify(message)}\n`)
+    },
     heard: () => [...heard],
   }
 }
 
 export const test = base.extend<{
   hub: (home: string, agent?: string, env?: Record<string, string>) => Promise<MCPClient>
-  rawHub: (home: string) => RawHub
+  rawHub: (home: string, agent?: string) => RawHub
 }>({
   hub: async ({task: _task}, use) => {
     const clients: MCPClient[] = []
@@ -69,8 +73,8 @@ export const test = base.extend<{
   },
   rawHub: async ({task: _task}, use) => {
     const children: ChildProcessWithoutNullStreams[] = []
-    await use((home) => {
-      const child = spawn(process.execPath, hubArgs(), {
+    await use((home, agent) => {
+      const child = spawn(process.execPath, hubArgs(agent), {
         env: {CONCIV_HOME: home, HOME: home, PATH: process.env.PATH ?? ''},
       })
       children.push(child)
