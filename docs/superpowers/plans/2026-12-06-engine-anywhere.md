@@ -172,7 +172,7 @@ Memory journal semantics: one `Ref` holding `{sequences: Map, events: Map<aggreg
     - a projector registered with `bus.project` that dies on the third publish: the publish fails, `latestSequence` is still 1 and `bus.log` still has two events (Review Focus 1);
     - `bus.claim(aggregate, 'owner-a')`, then a strict-owner replay from `'owner-b'` dies with "Replay owner mismatch";
     - `bus.remove(aggregate)`: the log is empty and the next publish gets seq 0.
-    - two aggregates: a publish on aggregate B succeeds while a publish on aggregate A runs a projector that fails after B's commit was started; A rolls back and B's event is still in `bus.log` for B (the rollback drops only A's writes).
+    - two aggregates: a publish on aggregate A whose projector waits on a `Deferred` is forked; a publish on aggregate B is forked; the `Deferred` is completed with a failure so A's projector dies; both fibers are joined: A failed, and B's event is in `bus.log` for B with seq 0 (a rollback of A never drops B's write). No sleeps: the order comes from the `Deferred`.
   - `describe('plugin storage on the %s KV layer')`, one `it`, table-driven with `it.for` over scan inputs where useful:
     - `set`/`get`/`remove` round trip;
     - keys `a`, `a/1`, `a/2`, `ab`, `b`, `\u{10FFFF}x`: `scan({prefix: 'a/'})` returns `a/1`, `a/2`; `scan({prefix: '', limit: 2})` returns the first two in code-point order and `next` = the second key; `scan({prefix: '', after: next})` continues; `scan({prefix: '', limit: 0})` returns one entry (clamp to 1); `scan({prefix: '', limit: 5000})` returns all (clamp to 1000) (Review Focus 2).
