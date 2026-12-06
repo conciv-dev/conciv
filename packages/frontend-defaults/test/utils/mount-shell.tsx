@@ -5,7 +5,7 @@ import {Deferred, Effect} from 'effect'
 import type {WidgetApi} from '@conciv/protocol/widget'
 import type {BrowserTabId} from '@conciv/protocol/schema/browser-tab'
 import {createMemoryHistory, type RouterHistory} from '@tanstack/solid-router'
-import {createFakeEngine, type FakeEngine} from '@internal/test-utils'
+import {createFakeEngine, type FakeEngine, type FakeEngineOptions} from '@internal/test-utils'
 import type {ConcivSettingsInit} from '@conciv/types/config-types'
 import type {EngineConnectionTimings} from '@conciv/client'
 import type {Plugin, PluginOptions} from '@conciv/frontend-plugin-api'
@@ -27,9 +27,10 @@ const TIMINGS: NonNullable<Platform['timings']> = {
   logBatchMs: 1,
 }
 
-export function shellEngine(engine: FakeEngine = createFakeEngine()): FakeEngine {
-  onTestFinished(() => {
-    engine.dispose()
+export async function shellEngine(options: FakeEngineOptions = {}): Promise<FakeEngine> {
+  const engine = await createFakeEngine(options)
+  onTestFinished(async () => {
+    await engine.dispose()
     const unanswered = engine.unanswered()
     if (unanswered.length > 0)
       throw new Error(`the fake engine was asked for what no test gave it: ${unanswered.join(', ')}`)

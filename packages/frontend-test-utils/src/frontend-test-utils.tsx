@@ -92,9 +92,9 @@ function scopeKey(scope: StorageScope | undefined): string {
   return `session:${scope.session.id}`
 }
 
-export function useFakeEngine(engine: FakeEngine = createFakeEngine()): FakeEngine {
-  onTestFinished(() => {
-    engine.dispose()
+export function useFakeEngine(engine: FakeEngine): FakeEngine {
+  onTestFinished(async () => {
+    await engine.dispose()
     const unanswered = engine.unanswered()
     if (unanswered.length > 0) throw testKitErrors.UNANSWERED({procedures: unanswered.join(', ')})
   })
@@ -422,7 +422,7 @@ export function renderInTestApp(options: RenderInTestAppOptions): Promise<TestAp
 
 async function renderPlugins(options: RenderInTestAppOptions & AppElement): Promise<TestApp> {
   const plugins = options.plugins
-  const engine = bindEngine(options.engine ?? useFakeEngine())
+  const engine = bindEngine(options.engine ?? useFakeEngine(await createFakeEngine()))
   await trusted(engine)
   const rpc = makeEngineRpcClient(() => engine.connection)
   const client = Conciv.make(rpc, {server: () => engine.apiBase})
