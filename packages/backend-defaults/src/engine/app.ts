@@ -553,6 +553,7 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
       throw error
     },
   )
+  earlyRuntime.runFork(appEnv.hub.refresh)
   const engineLife = new AbortController()
   const registry = opts.harnessRegistry ?? harnessRegistry(configProvider)
   const boot = await withSavedModels(

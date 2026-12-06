@@ -126,6 +126,7 @@
     "@tanstack/ai-sandbox-local-process": "catalog:",
     "effect": "catalog:",
     "evlog": "catalog:",
+    "semver": "catalog:",
     "smol-toml": "catalog:",
     "zod": "catalog:"
   },
@@ -133,6 +134,7 @@
     "@internal/tsconfig": "workspace:*",
     "@internal/vitest-config": "workspace:*",
     "@types/node": "catalog:",
+    "@types/semver": "catalog:",
     "tsdown": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:",

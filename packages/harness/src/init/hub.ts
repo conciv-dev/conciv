@@ -18,6 +18,7 @@ import {
 } from '@conciv/home'
 import {INIT_HARNESS_IDS, type InitHarnessId} from '@conciv/types/harness-types'
 import {initContributions} from './registry.js'
+import {installedHubBin, updateHub, type HubUpdate} from './hub-install.js'
 
 const RUN_TIMEOUT_MS = 30_000
 const LEASE_CEILING_MS = 10 * 60_000
@@ -42,11 +43,13 @@ type Hub = {remove?: string[]}
 
 const NPX_PREFIX_DIR = 'npx'
 
-function hubServeArgv(home: string, harness: InitHarnessId): string[] {
-  return ['npx', '--prefix', join(home, NPX_PREFIX_DIR), '-y', '@conciv/cli@latest', 'mcp', 'serve', '--agent', harness]
+function hubServeArgv(home: string, harness: InitHarnessId, bin: string | null): string[] {
+  const serve = ['mcp', 'serve', '--agent', harness]
+  if (bin !== null) return ['node', bin, ...serve]
+  return ['npx', '--prefix', join(home, NPX_PREFIX_DIR), '-y', '@conciv/cli@latest', ...serve]
 }
 
-export function createHubConnections(home: string, run: Run = makeChildRun()) {
+export function createHubConnections(home: string, run: Run = makeChildRun(), env?: NodeJS.ProcessEnv) {
   const list = async (): Promise<HubConnection[]> =>
     ((await readHomeDb(home, hubConnections)) ?? []).flatMap((row) => {
       const parsed = HarnessIdSchema.safeParse(row.harness)
@@ -63,13 +66,22 @@ export function createHubConnections(home: string, run: Run = makeChildRun()) {
       if (!prepared.ok) return prepared
       const current = readGeneration(prepared.home)
       if (!current.ok) return current
+      const updated = await updateHub(home, env)
+      const bin = await installedHubBin(home)
       const install = (leased: LeasedRun) =>
-        installHub(hub, hub.add(hubServeArgv(home, harness), {CONCIV_HOME: home}), leased, () =>
+        installHub(hub, hub.add(hubServeArgv(home, harness, bin), {CONCIV_HOME: home}), leased, () =>
           recordSince(prepared.home, harness, hub.name, current.generation),
         )
       const outcome = await underLease(prepared.home, harness, run, install)
-      return outcome === BUSY ? {ok: false, message: `${busy(hub.name)}; try again in a moment`} : outcome
+      if (outcome === BUSY) return {ok: false, message: `${busy(hub.name)}; try again in a moment`}
+      if (!outcome.ok || updated.ok || bin !== null) return outcome
+      return {
+        ok: true,
+        note: `${hub.name} starts conciv through npx, which is slower, because conciv could not install it: ${updated.message}`,
+      }
     },
+    refresh: async (): Promise<HubUpdate> =>
+      (await installedHubBin(home)) === null ? {ok: true} : updateHub(home, env),
     disconnect: async (harness: InitHarnessId): Promise<HubOutcome> => {
       const hub = initContributions[harness].hub
       if (hub === undefined) return {ok: false, message: `${harness} cannot connect to the conciv hub`}

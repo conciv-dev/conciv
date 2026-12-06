@@ -1,4 +1,4 @@
-import {writeFileSync} from 'node:fs'
+import {readlinkSync, writeFileSync} from 'node:fs'
 import {delimiter, join} from 'node:path'
 import {ConfigProvider, Duration} from 'effect'
 import {UNREAD_HUB_JOB_KEEP} from '@conciv/backend-app-api/core/job/deliver'
@@ -458,13 +458,29 @@ describe.concurrent('tool registry', () => {
 })
 
 describe.concurrent('outside agent CLIs', () => {
-  test("an agent CLI on the engine's PATH is offered, connects to conciv, and disconnects", async ({
+  test("an agent CLI on the engine's PATH is offered, connects to conciv with the newest published CLI installed into the conciv home, and disconnects; an engine started while it is connected installs a newer published CLI in the background", async ({
     createEngine,
     connect,
     agentPath,
     expect,
   }) => {
-    const engine = await createEngine({}, {env: {PATH: agentPath(['claude'])}})
+    const path = agentPath(['claude'])
+    const latest = join(path, 'latest')
+    writeFileSync(latest, '0.0.1\n')
+    writeFileSync(
+      join(path, 'npm'),
+      [
+        '#!/bin/sh',
+        'for spec; do :; done',
+        `if [ "$1" = view ]; then /bin/cat '${latest}'; exit 0; fi`,
+        'while [ "$1" != --prefix ]; do shift; done',
+        '/bin/mkdir -p "$2/node_modules/@conciv/cli"',
+        `printf '{"bin":{"conciv":"./dist/bin.js"}}' > "$2/node_modules/@conciv/cli/package.json"`,
+      ].join('\n'),
+      {mode: 0o755},
+    )
+    const engine = await createEngine({}, {env: {PATH: path}})
+    const current = join(engine.home, 'hub', 'current')
     const rpc = connect(engine)
     const listings = (await rpc.meta.hubAgents())[Symbol.asyncIterator]()
 
@@ -473,10 +489,14 @@ describe.concurrent('outside agent CLIs', () => {
       connections: [],
     })
     await expect(rpc.meta.connectHub({harness: 'claude'})).resolves.toMatchObject({ok: true})
+    expect(readlinkSync(current)).toBe('0.0.1')
     expect((await listings.next()).value).toMatchObject({
       installs: [],
       connections: [expect.objectContaining({harnessId: 'claude'})],
     })
+    writeFileSync(latest, '0.0.2\n')
+    await createEngine({}, {env: {PATH: path}, home: engine.home})
+    await expect.poll(() => readlinkSync(current)).toBe('0.0.2')
     await expect(rpc.meta.disconnectHub({harness: 'claude'})).resolves.toMatchObject({ok: true})
     expect((await listings.next()).value).toMatchObject({
       installs: [expect.objectContaining({harnessId: 'claude'})],

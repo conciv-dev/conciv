@@ -30,7 +30,7 @@ export function createHubInstaller(
   childEnv: NodeJS.ProcessEnv,
   runtime: EngineRuntime,
 ) {
-  const connections = (): HubConnections => createHubConnections(home, makeChildRun(childEnv))
+  const connections = (): HubConnections => createHubConnections(home, makeChildRun(childEnv), childEnv)
   const connected = async (): ReturnType<HubConnections['list']> => {
     try {
       return await connections().list()
@@ -51,7 +51,15 @@ export function createHubInstaller(
       connections: present.map((connection) => ({harnessId: connection.harness, name: connection.name})),
     }
   }
+  const refreshConnected = async (): ReturnType<HubConnections['refresh']> =>
+    (await connected()).length === 0 ? {ok: true} : connections().refresh()
   return {
+    refresh: Effect.tryPromise({try: refreshConnected, catch: (error) => error}).pipe(
+      Effect.flatMap((updated) =>
+        updated.ok ? Effect.void : Effect.logWarning('[core] the conciv hub could not be updated', {home, ...updated}),
+      ),
+      Effect.catch((error) => Effect.logError('[core] the conciv hub could not be updated', {home, error})),
+    ),
     agents: (signal: AbortSignal | undefined): AsyncGenerator<HubAgents, void, void> =>
       homeDbReads(home, signal, agents),
     connect: (harness: InitHarnessId) => connections().connect(harness),
