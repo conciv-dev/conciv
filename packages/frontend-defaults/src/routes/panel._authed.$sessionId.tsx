@@ -1,30 +1,25 @@
 import {log} from 'evlog'
 import {createFileRoute, redirect} from '@tanstack/solid-router'
 import {SYSTEM_MOVE} from '@internal/storage-history'
-import {z} from 'zod'
 import {ORPCError} from '@orpc/client'
-
-const panelSessionSearchSchema = z.object({
-  popOut: z.literal('lost').optional().catch(undefined),
-})
+import {panelSessionSearchSchema} from '../lib/session-search-schemas.js'
 
 export const Route = createFileRoute('/panel/_authed/$sessionId')({
   validateSearch: panelSessionSearchSchema,
   beforeLoad: async ({context, params}) => {
     const resolved = await context.queryClient
-      .ensureQueryData(context.data.utils.sessions.resolve.queryOptions({input: {id: params.sessionId}}))
+      .ensureQueryData({
+        ...context.data.utils.sessions.resolve.queryOptions({input: {id: params.sessionId}}),
+        networkMode: 'always',
+        retry: false,
+      })
       .catch((error: unknown) => {
         if (error instanceof ORPCError && error.code === 'NOT_FOUND')
-          throw redirect({state: SYSTEM_MOVE, to: '/panel/latest', search: true, replace: true})
+          throw redirect({state: SYSTEM_MOVE, to: '/panel', search: true})
         throw error
       })
     if (resolved.sessionId === params.sessionId) return
-    throw redirect({
-      state: SYSTEM_MOVE,
-      to: '/panel/$sessionId',
-      params: {sessionId: resolved.sessionId},
-      replace: true,
-    })
+    throw redirect({state: SYSTEM_MOVE, to: '/panel/$sessionId', params: {sessionId: resolved.sessionId}})
   },
   loader: async ({context, params}) => {
     await context.queryClient

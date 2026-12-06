@@ -108,6 +108,58 @@ export const layer = Layer.effect(
   }),
 )
 
+export const layerMemory = Layer.effect(
+  Service,
+  Effect.gen(function* () {
+    const ids = yield* Identifier.Service
+    const rules = new Map<Id, Info>()
+
+    const findRule = (projectId: Project.Id, action: string, resource: string) =>
+      [...rules.values()].find(
+        (rule) => rule.projectId === projectId && rule.action === action && rule.resource === resource,
+      )
+
+    const list = (input?: ListInput) =>
+      Effect.sync(() => [...rules.values()].filter((rule) => !input?.projectId || rule.projectId === input.projectId))
+
+    const add = Effect.fn('PermissionSaved.add')(function* (input: AddInput) {
+      if (!input.resources.length) return
+      const now = yield* DateTime.now
+      for (const resource of input.resources) {
+        if (findRule(input.projectId, input.action, resource)) continue
+        const id = Id.create(ids)
+        rules.set(id, {
+          id,
+          projectId: input.projectId,
+          action: input.action,
+          resource,
+          time: {created: now, updated: now},
+        })
+      }
+    })
+
+    const update = Effect.fn('PermissionSaved.update')(function* (input: UpdateInput) {
+      const current = rules.get(input.id)
+      if (!current) return yield* Effect.fail(permissionErrors.SAVED_NOT_FOUND({id: input.id}))
+      const action = input.action ?? current.action
+      const resource = input.resource ?? current.resource
+      const taken = findRule(current.projectId, action, resource)
+      if (taken && taken.id !== input.id)
+        return yield* Effect.fail(permissionErrors.SAVED_CONFLICT({action, resource, internal: {id: input.id}}))
+      const updated = {...current, action, resource, time: {...current.time, updated: yield* DateTime.now}}
+      rules.set(input.id, updated)
+      return updated
+    })
+
+    const remove = (id: Id) =>
+      Effect.sync(() => {
+        rules.delete(id)
+      })
+
+    return Service.of({list, add, update, remove})
+  }),
+)
+
 const isUniqueViolation = (error: EffectDrizzleQueryError) => {
   const sql = Cause.isCause(error.cause) ? Cause.squash(error.cause) : error.cause
   if (!isSqlError(sql)) return false

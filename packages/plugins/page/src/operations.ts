@@ -52,7 +52,7 @@ import {createEventListener} from '@solid-primitives/event-listener'
 import type {BaseContext} from '@conciv/frontend-plugin-api'
 import {onCLS, onFCP, onINP, onLCP, onTTFB, type MetricType} from 'web-vitals'
 
-type Locator = Omit<Extract<Action, {type: 'dom'}>, 'type' | 'tabId'>
+type Locator = Omit<Extract<Action, {type: 'dom'}>, 'type'>
 
 type Queued = NonNullable<PageCommand['queued']>
 

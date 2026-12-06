@@ -1,6 +1,4 @@
-import fs from 'fs'
-import {Context, Effect, Layer} from 'effect'
-import {Flock} from './flock.js'
+import {Context, Effect, FileSystem, Layer} from 'effect'
 
 export const Service = Context.Service<Interface>('@conciv/Global')
 
@@ -13,16 +11,13 @@ export interface Interface {
 
 const acquire = (input: Interface) =>
   Effect.gen(function* () {
-    const service = Service.of(input)
-    yield* Effect.promise(() =>
-      Promise.all(
-        [service.cache, service.config, service.state, service.log].map((directory) =>
-          fs.promises.mkdir(directory, {recursive: true}),
-        ),
-      ),
-    )
-    Flock.setGlobal({state: service.state})
-    return service
+    const fs = yield* FileSystem.FileSystem
+    yield* Effect.forEach(
+      [input.cache, input.config, input.state, input.log],
+      (directory) => fs.makeDirectory(directory, {recursive: true}),
+      {concurrency: 'unbounded', discard: true},
+    ).pipe(Effect.orDie)
+    return Service.of(input)
   })
 
 export const layerWith = (input: Interface) => Layer.effect(Service, acquire(input))

@@ -1,6 +1,7 @@
 import {Config, ConfigProvider, Effect, Option} from 'effect'
 import type {HarnessInit, HarnessInitCard, HarnessInitCommand, HarnessInitPlan} from '@conciv/types/harness-types'
 import {claudeConfigDir, claudeConnectServesProject} from './install-state.js'
+import {CONCIV_MCP_SERVER} from './names.js'
 import {claudeConnectDir, claudeConnectPluginFiles, CLAUDE_CONNECT_INSTALL_TARGET} from './plugin-files.js'
 
 const ClaudeConfigDirConfig = Config.option(Config.String('CLAUDE_CONFIG_DIR')).pipe(Config.map(Option.getOrUndefined))
@@ -47,18 +48,19 @@ export const claudeInit: HarnessInit<'claude'> = {
   hub: {
     name: 'Claude',
     shellEnv: 'CLAUDECODE',
+    sessionEnv: 'CLAUDE_CODE_SESSION_ID',
     add: (command, env) => [
       'claude',
       'mcp',
       'add',
       '-s',
       'user',
-      'conciv-hub',
+      CONCIV_MCP_SERVER,
       ...Object.entries(env).flatMap(([name, value]) => ['-e', `${name}=${value}`]),
       '--',
       ...command,
     ],
-    remove: ['claude', 'mcp', 'remove', '-s', 'user', 'conciv-hub'],
+    remove: ['claude', 'mcp', 'remove', '-s', 'user', CONCIV_MCP_SERVER],
   },
   init: 'files',
   title: 'Install the conciv claude plugin',

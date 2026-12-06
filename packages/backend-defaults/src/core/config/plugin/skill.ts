@@ -1,8 +1,7 @@
 import {define} from '@conciv/backend-plugin-api/effect/plugin'
 import {FSUtil} from '@conciv/backend-app-api/util/fs-util'
 import * as Global from '@conciv/backend-app-api/util/global'
-import path from 'path'
-import {Effect, FiberMap, PubSub, Semaphore, Stream} from 'effect'
+import {Effect, FiberMap, Path, PubSub, Semaphore, Stream} from 'effect'
 import * as Watcher from '@conciv/backend-app-api/core/filesystem/watcher'
 import * as Location from '@conciv/backend-app-api/core/location'
 import {AbsolutePath} from '@conciv/protocol/schema/schema'
@@ -16,6 +15,7 @@ export const Plugin = define({
   id: 'conciv.config.skill',
   effect: Effect.fn(function* (ctx) {
     const fs = yield* FSUtil.Service
+    const path = yield* Path.Path
     const global = yield* Global.Service
     const location = yield* Location.Service
     const watcher = yield* Watcher.Service
@@ -88,7 +88,7 @@ export const Plugin = define({
       for (const directory of directories) {
         for (const filepath of yield* SkillScan.scan(directory)) {
           const resolved = yield* fs.realPath(filepath).pipe(Effect.orElseSucceed(() => filepath))
-          if (!roots.some((root) => FSUtil.contains(root, resolved))) yield* watch(resolved, 'file')
+          if (!roots.some((root) => FSUtil.contains(path, root, resolved))) yield* watch(resolved, 'file')
           const content = yield* fs.readFileStringSafe(filepath).pipe(Effect.orElseSucceed(() => undefined))
           if (!content) continue
           const parsed = SkillFile.parse(directory, filepath, content)

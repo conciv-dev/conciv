@@ -8,10 +8,10 @@ import {LayerPortal} from './layer-portal.js'
 
 const TOP_LAYER = 'z-2147483647'
 const LAYER = `fixed ${TOP_LAYER}`
-const BACKDROP = 'fixed inset-0 z-2147483646 bg-chat-backdrop'
+const BACKDROP = 'fixed inset-0 z-2147483646 bg-chat-backdrop data-open:anim-backdrop-in data-closed:anim-backdrop-out'
 const POSITIONER = `fixed inset-0 ${TOP_LAYER} flex items-start justify-center p-4 overflow-y-auto`
 const CONTENT_BASE =
-  'my-auto max-w-viewport rounded-chat-surface-lg bg-chat-panel text-chat-text font-chat font-normal text-chat-body leading-chat border border-chat-line shadow-chat-lg overflow-hidden focus-visible:outline-none data-open:anim-rise data-closed:anim-presence-out'
+  'my-auto max-w-viewport rounded-chat-surface-lg bg-chat-panel text-chat-text font-chat font-normal text-chat-body leading-chat border border-chat-line shadow-chat-lg overflow-hidden focus-visible:outline-none data-open:anim-presence-in data-closed:anim-presence-out'
 const SHELL = 'flex flex-col min-h-0 max-h-viewport'
 const HEADER = 'shrink-0 px-4 pt-4 flex items-center gap-2'
 const TITLE = 'text-chat-text-hi text-sm font-semibold margin-reset flex-1 min-w-0'

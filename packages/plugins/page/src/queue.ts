@@ -30,14 +30,29 @@ export type RequestSettlement =
 
 type Queueing = Extract<Action, {readonly type: 'queue' | 'queue_async'}>
 
-export type QueueStart = {agentId: string; action: Queueing; toolCallId: string; origin: Tool.Origin}
+export type QueueStart = {
+  tabId: string
+  agentId: string
+  action: Queueing
+  toolCallId: string
+  origin: Tool.Origin
+  client: string | null
+  clientSession: string | null
+}
 
 type Play = (
   sessionId: SessionId,
-  play: {action: Action; agentId: string; toolCallId: string; queueId: string; actions: readonly Action[]},
+  play: {
+    tabId: string
+    action: Action
+    agentId: string
+    toolCallId: string
+    queueId: string
+    actions: readonly Action[]
+  },
 ) => Effect.Effect<readonly Deferred.Deferred<RequestSettlement>[], unknown>
 
-const Unconfirmed = /^\[page\.(timeout|disconnected|tab_unavailable)\]/
+const Unconfirmed = /^\[page\.(timeout|disconnected)\]/
 
 const NotDispatched = /^\[page\.not_dispatched\]/
 
@@ -127,6 +142,7 @@ export const makeQueues = Effect.fn('PageQueue.makeQueues')(function* (deps: {
     })
     const played = yield* deps.play(sessionId, {
       ...parsed,
+      tabId: given.tabId,
       agentId: given.agentId,
       toolCallId: given.toolCallId,
       queueId,

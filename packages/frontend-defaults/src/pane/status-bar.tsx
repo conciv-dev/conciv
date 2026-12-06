@@ -1,9 +1,9 @@
-import {Show, createEffect, untrack, type JSX} from 'solid-js'
-import {Key} from '@solid-primitives/keyed'
+import {Show, createEffect, createMemo, mergeProps, untrack, type ComponentProps, type JSX} from 'solid-js'
 import {ScrollArea, TabsPrimitive as Tabs, TruncatedText} from '@conciv/ui-kit-system'
 import type {IconName} from '@conciv/frontend-plugin-api'
 import {Icon, type SessionStatus, type SessionStatusKind} from '@conciv/ui-kit-chat'
 import {viewTabId, viewTabPanelId} from '@internal/frontend-app-api/lib/view-tab-ids'
+import {opensElsewhere} from '../lib/modified-click.js'
 
 export type StatusBarView = {
   id: string
@@ -13,13 +13,21 @@ export type StatusBarView = {
   missing?: boolean
 }
 
+type TabRender = NonNullable<ComponentProps<typeof Tabs.Trigger>['asChild']>
+
+type StatusBarTabProps = {
+  view: StatusBarView
+  index: number
+  asChild?: TabRender
+}
+
 type StatusBarProps = {
   status: SessionStatus
   elapsedLabel: string
   diff: {files: number; adds: number; dels: number}
-  views: readonly StatusBarView[]
-  activeView: string | null
-  onSelectView: (id: string) => void
+  activeView: string
+  onSelectView: (view: string) => void
+  children: JSX.Element
 }
 
 const BAR =
@@ -74,6 +82,44 @@ function chipStatus(status: SessionStatus): ChipStatus | undefined {
   return {...status, kind: status.kind}
 }
 
+export function StatusBarTab(props: StatusBarTabProps): JSX.Element {
+  const content = untrack(() => props.view.content)
+  const render = (reveal: (element: HTMLElement) => void): TabRender | undefined => {
+    const asChild = props.asChild
+    if (asChild === undefined) return undefined
+    return (trigger) => asChild((own) => trigger(mergeProps(own, {ref: reveal})))
+  }
+  return (
+    <Tabs.Context>
+      {(tabs) => {
+        const shown = createMemo(() => tabs().value === props.view.id)
+        const reveal = (element: HTMLElement) => revealWhenShown(element, shown)
+        return (
+          <Tabs.Trigger
+            ref={reveal}
+            class={VIEW_BTN}
+            value={props.view.id}
+            aria-label={content ? (props.view.missing ? props.view.label : undefined) : props.view.label}
+            asChild={render(reveal)}
+          >
+            <span class={VIEW_LINE}>
+              <Show when={props.view.icon}>{(icon) => <Icon name={icon()} class={VIEW_ICON} />}</Show>
+              {content ? (
+                <span class={PLUGIN_LABEL}>{content()}</span>
+              ) : (
+                <TruncatedText class={VIEW_LABEL} text={props.view.label} />
+              )}
+              <span class={VIEW_HINT} aria-hidden="true">
+                <span class={VIEW_HINT_DIGIT}>{props.index + 1}</span>
+              </span>
+            </span>
+          </Tabs.Trigger>
+        )
+      }}
+    </Tabs.Context>
+  )
+}
+
 export function StatusBar(props: StatusBarProps): JSX.Element {
   return (
     <div class={BAR} role="toolbar" aria-label="Session status">
@@ -102,41 +148,18 @@ export function StatusBar(props: StatusBarProps): JSX.Element {
       <Tabs.Root
         class={VIEW_GROUP}
         value={props.activeView}
-        onValueChange={(details) => props.onSelectView(details.value)}
-        activationMode="manual"
+        onValueChange={(details, change) => {
+          if (opensElsewhere(change.event)) return
+          props.onSelectView(details.value)
+        }}
         ids={{trigger: viewTabId, content: viewTabPanelId}}
       >
         <ScrollArea.Root class={VIEW_SCROLL}>
           <ScrollArea.Viewport class={VIEW_VIEWPORT}>
             <ScrollArea.Content class={VIEW_CONTENT}>
               <Tabs.List class={VIEW_LIST} aria-label="Session views">
-                <Key each={props.views} by="id">
-                  {(view, index) => {
-                    const content = untrack(view).content
-                    return (
-                      <Tabs.Trigger
-                        ref={(element) => revealWhenShown(element, () => props.activeView === view().id)}
-                        class={VIEW_BTN}
-                        value={view().id}
-                        tabIndex={props.activeView === null && index() === 0 ? 0 : undefined}
-                        aria-label={content ? (view().missing ? view().label : undefined) : view().label}
-                      >
-                        <span class={VIEW_LINE}>
-                          <Show when={view().icon}>{(icon) => <Icon name={icon()} class={VIEW_ICON} />}</Show>
-                          {content ? (
-                            <span class={PLUGIN_LABEL}>{content()}</span>
-                          ) : (
-                            <TruncatedText class={VIEW_LABEL} text={view().label} />
-                          )}
-                          <span class={VIEW_HINT} aria-hidden="true">
-                            <span class={VIEW_HINT_DIGIT}>{index() + 1}</span>
-                          </span>
-                        </span>
-                      </Tabs.Trigger>
-                    )
-                  }}
-                </Key>
-                <Tabs.Indicator class={VIEW_INDICATOR} hidden={props.activeView === null} />
+                {props.children}
+                <Tabs.Indicator class={VIEW_INDICATOR} />
               </Tabs.List>
             </ScrollArea.Content>
           </ScrollArea.Viewport>

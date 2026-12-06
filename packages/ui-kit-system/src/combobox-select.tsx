@@ -17,7 +17,7 @@ const INPUT =
 const TRIGGER =
   'flex items-center justify-center shrink-0 pad-optical-1.5 svg:icon-line bg-transparent border-none text-chat-text-3 cursor-pointer hover:text-chat-text-hi disabled:cursor-not-allowed'
 const CONTENT =
-  'hidden data-open:flex data-open:anim-combo flex-col gap-0.5 z-2147483647 min-w-$reference-width max-h-60 overflow-y-auto rounded-chat-surface-md bg-chat-panel text-chat-text border border-chat-line shadow-chat-lg p-1 text-chat-md optical-inset-2 font-chat focus-visible:outline-none'
+  'hidden data-open:flex data-open:anim-popup-in flex-col gap-0.5 z-2147483647 min-w-$reference-width max-h-60 overflow-y-auto rounded-chat-surface-md bg-chat-panel text-chat-text border border-chat-line shadow-chat-lg p-1 text-chat-md optical-inset-2 font-chat focus-visible:outline-none'
 const ITEM =
   'flex items-center justify-between pad-optical-2 svg:icon-line rounded-chat-surface-sm text-chat-md text-chat-text cursor-pointer select-none data-highlighted:bg-chat-fill-strong data-highlighted:text-chat-text-hi data-disabled:opacity-50 data-disabled:cursor-not-allowed'
 const META = 'text-cap-box font-chat-mono text-chat-xs text-chat-text-3'

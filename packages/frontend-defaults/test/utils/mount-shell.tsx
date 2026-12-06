@@ -127,8 +127,7 @@ function shellNavigation(options: MountShellOptions): Platform['navigation'] {
   if (navigation === undefined)
     return {
       history:
-        options.history ??
-        createMemoryHistory({initialEntries: [...(options.initialEntries ?? ['/panel/latest?open=true'])]}),
+        options.history ?? createMemoryHistory({initialEntries: [...(options.initialEntries ?? ['/panel?open=true'])]}),
     }
   return {widget: navigation.widget, persist: navigation.persist ?? true}
 }

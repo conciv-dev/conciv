@@ -73,10 +73,6 @@
       "types": "./dist/init/claude/init.d.ts",
       "import": "./dist/init/claude/init.js"
     },
-    "./init/claude/endpoint": {
-      "types": "./dist/init/claude/endpoint.d.ts",
-      "import": "./dist/init/claude/endpoint.js"
-    },
     "./init/claude/files": {
       "types": "./dist/init/claude/plugin-files.d.ts",
       "import": "./dist/init/claude/plugin-files.js"

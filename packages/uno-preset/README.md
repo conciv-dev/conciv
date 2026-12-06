@@ -89,6 +89,11 @@ What to write instead of a bracket. presetWind4 already gives most of it; the pr
 | `[box-shadow:inset_0_1px_0_var(--chat-line-soft)]`, `0_0_0_1px_var(--chat-accent)`, `inset_2px_0_0_var(--chat-accent)`                             | `shadow-chat-hairline-top`, `shadow-chat-ring-accent`, `shadow-chat-rule-left-accent`             | `shadow.ts`                                                           |
 | Ark's tabs indicator `[--transition-duration:..]`, the toast stack's `[translate:var(--x)_var(--y)]`..., `[transform:translateY(8px)_scale(0.98)]` | `indicator-motion` / `indicator-motion-slow`, `toast-stacked`, `transform-pop-from`               | `motion.ts`                                                           |
 | the FAB's reveal (pointer-fine hover, focus-visible, touch)                                                                                        | `fab-lift`, `fab-press`, `fab-lock-*`, `fab-unauthorized-*`                                       | `fab.ts`                                                              |
+| `data-[pass-through]:`, `aria-[current=true]:`                                                                                                     | `data-pass-through:`, `aria-current:`                                                             | `variants.ts` `dataStates`, `ariaStates`                              |
+| `[&>[data-part=header]+*]:`, `[&>[data-part=grabber]]:` (a drawer's parts)                                                                         | `after-header:` on the later sibling, `child-grabber:` on the content                             | `controls.ts`                                                         |
+| `[padding-block-end:max(0px,var(--drawer-translate-y))]`                                                                                           | `pad-drawer-translate` (a bottom drawer's body ends at the sheet's visible edge during a drag)    | `controls.ts`                                                         |
+| `grid-cols-[auto_minmax(0,1fr)]`, `grid-rows-[auto_auto]`                                                                                          | `grid-cols-label-value`, `grid-rows-label-value`                                                  | `controls.ts`                                                         |
+| `leading-[1.2]`                                                                                                                                    | `leading-chat-tight` (1.2)                                                                        | `type-scale.ts`                                                       |
 
 Code surfaces and sibling selectors (`code-surface.ts`, `variants.ts`):
 
@@ -101,12 +106,11 @@ Code surfaces and sibling selectors (`code-surface.ts`, `variants.ts`):
 
 ## Invariants
 
-- `exports['.']` (`package.json`): `types` from `./src/uno-preset.ts`, `import` from `./dist/uno-preset.js`; private; peer `unocss`.
-- The `package.json` description still says presetMini; the code uses presetWind4 (`src/uno-preset.ts`).
+- `exports` (`package.json`): `.` and `./build-shadow-css`, each `types` from `./src/<name>.ts`, `import` from `./dist/<name>.js`; private; peer `unocss`.
 
 ## Side Effects
 
-- `build` script (`tsdown`, `tsdown.config.ts`): writes `dist/uno-preset.js`, which plain `node` scripts and tsdown configs import (the
+- `build` script (`tsdown`, `tsdown.config.ts`): writes `dist/uno-preset.js` and `dist/build-shadow-css.js`, which plain `node` scripts and tsdown configs import (the
   source's `./x.js` specifiers do not resolve to `.ts` without a bundler)
 
 ## Verification

@@ -28,6 +28,10 @@ function byLastFocused(left: Row, right: Row) {
   return (right.focused_at ?? -1) - (left.focused_at ?? -1)
 }
 
+function byServing(left: Row, right: Row) {
+  return Number(right.visible) - Number(left.visible) || byLastFocused(left, right)
+}
+
 function isOwner(entry: Option.Option<Live>, input: BrowserTabOpen) {
   return (
     Option.isSome(entry) && entry.value.sessionId === input.sessionId && entry.value.connectionId === input.connectionId
@@ -100,6 +104,19 @@ export const layer = Layer.effect(
       ),
     )
 
+    const list = Effect.fn('Tab.list')(function* (sessionId: SessionId) {
+      const rows = yield* db
+        .select()
+        .from(TabTable)
+        .where(and(eq(TabTable.session_id, sessionId), eq(TabTable.open, true)))
+        .orderBy(desc(TabTable.updated_at))
+        .all()
+        .pipe(Effect.orDie)
+      const [last] = rows.toSorted(byLastFocused)
+      const focusedTabId = last === undefined || last.focused_at === null ? null : last.id
+      return {tabs: rows.toSorted(byServing).map((row) => readTab(row, focusedTabId)), focusedTabId}
+    })
+
     return Service.of({
       open: Effect.fn('Tab.open')(function* (input) {
         const entry: Live = {
@@ -149,18 +166,21 @@ export const layer = Layer.effect(
           }),
         )
       }),
-      list: Effect.fn('Tab.list')(function* (sessionId) {
-        const rows = yield* db
-          .select()
-          .from(TabTable)
-          .where(and(eq(TabTable.session_id, sessionId), eq(TabTable.open, true)))
-          .orderBy(desc(TabTable.updated_at))
-          .all()
-          .pipe(Effect.orDie)
-        const ordered = rows.toSorted(byLastFocused)
-        const first = ordered[0]
-        const focusedTabId = first === undefined || first.focused_at === null ? null : first.id
-        return {tabs: ordered.map((row) => readTab(row, focusedTabId)), focusedTabId}
+      list,
+      resolve: Effect.fn('Tab.resolve')(function* (sessionId, tabId) {
+        const {tabs} = yield* list(sessionId)
+        const chosen = tabId === undefined ? tabs[0] : tabs.find((tab) => tab.id === tabId)
+        if (chosen === undefined) {
+          const refused = tabId === undefined || tabs.length === 0 ? tabErrors.NONE_OPEN() : tabErrors.UNKNOWN({tabId})
+          yield* Effect.logInfo('Browser tab refused').pipe(
+            Effect.annotateLogs({sessionId, tabId: tabId ?? null, reason: refused.code}),
+          )
+          return yield* Effect.fail(refused)
+        }
+        yield* Effect.logDebug('Browser tab resolved').pipe(
+          Effect.annotateLogs({sessionId, tabId: chosen.id, reason: tabId === undefined ? 'first listed' : 'named'}),
+        )
+        return chosen
       }),
       sessions: Effect.fn('Tab.sessions')(function* () {
         const rows = yield* db

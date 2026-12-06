@@ -1,9 +1,9 @@
-import {createLazyFileRoute} from '@tanstack/solid-router'
+import {createLazyFileRoute, linkOptions} from '@tanstack/solid-router'
 import {Show, createSignal, onCleanup, onMount, type JSX} from 'solid-js'
 import {makeEventListener} from '@solid-primitives/event-listener'
 import {Portal} from 'solid-js/web'
 import {Icon} from '@conciv/ui-kit-chat'
-import {Button, Empty, EnvironmentProvider} from '@conciv/ui-kit-system'
+import {ButtonLabel, Empty, EnvironmentProvider, buttonClass} from '@conciv/ui-kit-system'
 import {useConnectionGeneration, useHostTheme, useSettings} from '../app/context.js'
 import {PaneProvider} from '../app/pane-provider.js'
 import {ChatPane} from '../pane/chat-pane.js'
@@ -13,6 +13,7 @@ import {NoticeSurface} from '../shell/notice-context.js'
 import {EngineStaleNotice, EngineUnreachableNotice} from '../shell/engine-notice.js'
 import {PluginSession} from '../shell/plugin-surfaces.js'
 import {PluginStyles} from '@internal/frontend-app-api/plugin/render'
+import {Link} from '../lib/link.js'
 
 const PIP_ACTION =
   'text-chat-text-2 text-sm leading-3.5 pad-optical-2.5 svg:icon-line hover:text-chat-text hover:bg-chat-fill-strong'
@@ -31,13 +32,13 @@ function PipSession(): JSX.Element {
     const sessionId = params().sessionId
     return sessionId ? {sessionId, generation: generation()} : undefined
   }
-  const returnInline = (search: {popOut?: 'lost'}) =>
-    void navigate({
+  const inline = (search: {popOut?: 'lost'}) =>
+    linkOptions({
       to: '/panel/$sessionId',
       params: {sessionId: params().sessionId},
       search: {...search, open: true},
-      replace: true,
     })
+  const returnInline = (search: {popOut?: 'lost'}) => void navigate({...inline(search), replace: true})
 
   onMount(() => {
     const opened = openPipWindow({title: 'conciv', theme})
@@ -68,9 +69,9 @@ function PipSession(): JSX.Element {
             <Empty.Description>Keep chatting in the popped-out window, or bring it back here.</Empty.Description>
           </Empty.Header>
           <Empty.Content>
-            <Button variant="outline" class="min-h-11" onClick={() => returnInline({})}>
-              Bring it back
-            </Button>
+            <Link {...inline({})} class={buttonClass({variant: 'outline', class: 'min-h-11'})}>
+              <ButtonLabel>Bring it back</ButtonLabel>
+            </Link>
           </Empty.Content>
         </Empty.Root>
       </Show>

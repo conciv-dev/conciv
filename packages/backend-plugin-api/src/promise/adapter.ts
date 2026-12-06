@@ -453,6 +453,7 @@ export function fromPromise(plugin: Plugin.Plugin) {
           },
           browserTabs: {
             list: (sessionId) => run(host.browserTabs.list(sessionId)),
+            resolve: (sessionId, tabId) => run(host.browserTabs.resolve(sessionId, tabId)),
             sessions: () => run(host.browserTabs.sessions()),
           },
           job: {
@@ -470,6 +471,8 @@ export function fromPromise(plugin: Plugin.Plugin) {
             background: (id) => run(host.job.background(id)),
             cancel: (id) => run(host.job.cancel(id)),
             completeBackground: (notificationID) => run(host.job.completeBackground(notificationID)),
+            deliver: ({notice, ...input}) =>
+              run(host.job.deliver({...input, notice: (info) => Effect.promise(() => notice(info))})),
           },
           session: {
             hook: (name, callback) =>

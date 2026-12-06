@@ -126,7 +126,7 @@ export function toolClients(apiBase: string, token: string): ToolClients {
       const direct = await isDirect(open, name)
       const deadline = AbortSignal.timeout(DEADLINE_MS)
       const call = direct
-        ? {name, arguments: z.record(z.string(), z.unknown()).parse(input ?? {})}
+        ? {name, arguments: {input: z.record(z.string(), z.unknown()).parse(input ?? {})}}
         : {name: 'execute_typescript', arguments: {typescriptCode: externalCallProgram(name, input)}}
       const raw = await open.client.callTool(call, undefined, {signal: deadline}).catch((error: unknown) => {
         if (!deadline.aborted) throw error

@@ -14,7 +14,9 @@ adapter's read and writes are async (Effect).
   starts at `/`; each TanStack callback applies `step` and reports `{stack, user}` to every `changes` listener. A push or
   replace whose router state carries `SYSTEM_MOVE` (`{conciv: 'system'}`) is reported with `user: false` and the marker
   is dropped from the kept state; every other move (back, forward and go included) is the user's. `restore(stack)`
-  swaps the whole stack and notifies the router, with no report; `reset()` is `restore(emptyStack())`. `settled` is a
+  swaps the whole stack and notifies the router, with no report; `reset()` is `restore(emptyStack())`. `createHref` returns `#` plus the widget path, so a Link's
+  `href` is in-page to the host page: a host router that prefetches anchors (as SvelteKit does)
+  or an open in a new tab never asks the host for a widget route; navigation goes through the router as before. `settled` is a
   promise its owner resolves once with `settle()`. `history.destroy()` drops every listener.
 - `HistoryAdapter` (`adapter.ts`): `read(): Effect<{value, created}, EvlogError>`, `write(value): Effect<'written' |
   'taken' | 'gone', EvlogError>`. `engineHistoryAdapter(rpc, {widget, tab})` makes its `writer` uuid when made and calls `history.read` (with the

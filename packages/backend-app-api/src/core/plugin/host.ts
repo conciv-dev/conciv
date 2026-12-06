@@ -1,4 +1,3 @@
-import path from 'node:path'
 import {Plugin} from '@conciv/backend-plugin-api/effect'
 import * as Bundler from '@conciv/protocol/schema/bundler'
 import * as EventManifest from '@conciv/protocol/schema/event-manifest'
@@ -6,7 +5,7 @@ import * as Event from '@conciv/protocol/schema/event'
 import * as Identifier from '@conciv/protocol/schema/identifier'
 import * as SessionMessage from '@conciv/protocol/schema/session-message'
 import * as App from '../app.js'
-import {Context, Effect, Option, Schema, Stream} from 'effect'
+import {Context, Effect, Option, Path, Schema, Stream} from 'effect'
 import type {Servers} from '@conciv/client'
 import type {BundlerHooks} from '@conciv/backend-plugin-api/effect/plugin'
 import * as Agent from '../agent.js'
@@ -17,7 +16,8 @@ import * as Model from '../model.js'
 import * as Session from '../session.js'
 import * as Tab from '../tab.js'
 import * as Job from '../job.js'
-import * as Credential from '../credential.js'
+import {deliver} from '../job/deliver.js'
+import * as Credential from '@conciv/protocol/schema/credential'
 import * as Integration from '../integration.js'
 import type {IntegrationMethodRegistration, LogsDomain} from '@conciv/backend-plugin-api/effect/plugin'
 import * as InstructionEntry from '../session/instruction-entry.js'
@@ -103,6 +103,7 @@ export const make = Effect.fn('PluginHost.make')(function* (
   const logs = yield* LogsSource
   const global = yield* Global.Service
   const fs = yield* FSUtil.Service
+  const path = yield* Path.Path
   const storageDirectory = path.join(global.state, 'plugin-storage', encodePluginId(pluginId))
   yield* fs.ensureDir(storageDirectory)
   const locationInfo = (current: Location.Interface = location) =>
@@ -305,7 +306,7 @@ export const make = Effect.fn('PluginHost.make')(function* (
       list: tools.list,
       hook: (name, callback) => hooks.register('tool', name, callback),
     },
-    browserTabs: {list: browserTabs.list, sessions: browserTabs.sessions},
+    browserTabs: {list: browserTabs.list, resolve: browserTabs.resolve, sessions: browserTabs.sessions},
     job: {
       start: jobs.start,
       get: jobs.get,
@@ -317,6 +318,12 @@ export const make = Effect.fn('PluginHost.make')(function* (
         Schema.decodeUnknownEffect(SessionMessage.Id)(notificationID).pipe(
           Effect.flatMap(jobs.completeBackground),
           Effect.catchTag('SchemaError', () => Effect.void),
+        ),
+      deliver: (input) =>
+        deliver(input.id, input.sessionID, input.notice).pipe(
+          Effect.provideService(Job.Service, jobs),
+          Effect.provideService(Session.Service, sessions),
+          Effect.catchCause((cause) => Effect.logWarning(`Job ${input.id} could not reach its session`, cause)),
         ),
     },
     session: {

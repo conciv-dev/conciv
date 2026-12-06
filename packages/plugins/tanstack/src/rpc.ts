@@ -93,14 +93,8 @@ export const ServerFnTraces = z.object({
 export type ServerFnTraces = z.infer<typeof ServerFnTraces>
 export type ServerFnTrace = ServerFnTraces['traces'][number]
 
-const TabId = Rpc.BrowserTabId
 export const SHORT_MAX = 2_048
 const short = z.string().max(SHORT_MAX)
-const tab = {
-  tabId: TabId.optional().describe(
-    'Tab ID returned by tanstack.tabs.list, the same IDs page.tabs.list returns. Omit it for the tab the user focused last, which serves the call.',
-  ),
-}
 
 const RouteNodeTransport = z.object({
   id: z.string(),
@@ -134,71 +128,64 @@ export const Operations = [
   operation(
     'detect',
     'Detect the TanStack app running on the page: framework name, version, and router style, read off the live React tree. Use it to confirm the page really is a TanStack app before reaching for the other tanstack tools.',
-    tab,
+    {},
     FrameworkInfo,
   ),
   operation(
     'router_state',
     "Read the running app's current TanStack Router state: matched routes, params, search, loader status. Use it to see what the user is looking at before acting.",
-    tab,
+    {},
     RouterCurrent,
   ),
   operation(
     'route_tree',
     "Read the running app's TanStack Router route tree: the nested route definitions, their paths, kinds, and which routes declare a loader. Use it to understand the app's routing structure.",
-    tab,
+    {},
     RouteNodeTransport,
   ),
   operation(
     'data_entries',
     'List one cache entry per matched TanStack route: its route id, freshness, and dehydrated loader data. Use it to see every piece of loader data behind the current screen at once.',
-    tab,
+    {},
     z.object({entries: z.array(CacheEntry)}),
   ),
   operation(
     'loader_data',
     'Read the dehydrated loader data for the current (or a named) TanStack route: the server/loader-fetched data the route is rendering. Use it to see the data behind what the user sees.',
-    {...tab, routeId: z.string().optional()},
+    {routeId: z.string().optional()},
     z.object({routeId: z.string(), data: z.unknown()}),
   ),
   operation(
     'data_invalidate',
     'Invalidate the loader data of one TanStack route by its route id, so the router re-runs that loader. Nothing is deleted; the route refetches.',
-    {...tab, routeId: z.string()},
+    {routeId: z.string()},
     OkResult,
     true,
   ),
   operation(
     'errors_snapshot',
     'Read the runtime errors and unhandled rejections the page has buffered since it loaded. Use it when the app misbehaves in the browser rather than at build time.',
-    tab,
+    {},
     z.object({errors: z.array(AppError)}),
   ),
   operation(
     'query_cache',
     "Read the running app's TanStack Query cache: each query's key, status (fresh/stale/fetching/error), observer count, and dehydrated data. Use it to see what data the app has fetched and cached.",
-    tab,
+    {},
     z.object({queries: z.array(CacheEntry), mutations: z.array(CacheEntry)}),
   ),
   operation(
     'query_invalidate',
     'Invalidate a specific TanStack Query by its serialized key (JSON of the queryKey). Unknown keys are a no-op.',
-    {...tab, ...key},
+    key,
     OkResult,
     true,
   ),
-  operation(
-    'query_refetch',
-    'Refetch a specific TanStack Query by its serialized key.',
-    {...tab, ...key},
-    OkResult,
-    true,
-  ),
+  operation('query_refetch', 'Refetch a specific TanStack Query by its serialized key.', key, OkResult, true),
   operation(
     'navigate',
     "Navigate the running app's TanStack Router to a path. This changes what the user is currently viewing but destroys nothing: no data is deleted and you can navigate back.",
     {
-      ...tab,
       to: z.string(),
       params: z.record(z.string(), z.string()).optional(),
       search: z.record(z.string(), z.unknown()).optional(),
@@ -207,11 +194,11 @@ export const Operations = [
     z.object({ok: z.literal(true), to: z.string()}),
     true,
   ),
-  operation('router_invalidate', 'Invalidate the TanStack Router (re-run active loaders).', tab, OkResult, true),
+  operation('router_invalidate', 'Invalidate the TanStack Router (re-run active loaders).', {}, OkResult, true),
   operation(
     'back',
     "Navigate the running app's TanStack Router history back one entry. Navigational.",
-    tab,
+    {},
     OkResult,
     true,
   ),
@@ -227,7 +214,6 @@ export const Action = z.discriminatedUnion('type', [
 export type Action = z.infer<typeof Action>
 const ENGINE_CODES: readonly string[] = [
   'disconnected',
-  'tab_unavailable',
   'disconnected_before_dispatch',
   'disconnected_after_dispatch',
   'dispatch_failed',

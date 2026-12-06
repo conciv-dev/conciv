@@ -632,7 +632,8 @@
     "@conciv/backend-test-utils",
     "@conciv/protocol",
     "@conciv/frontend-plugin-api",
-    "@conciv/errors"
+    "@conciv/errors",
+    "@conciv/plugin-insights"
   ],
   "ignoreExports": [
     {
@@ -861,6 +862,10 @@
     {
       "file": "packages/backend-defaults/src/core/tool/plugin/skill.ts",
       "exports": ["toModelOutput", "Plugin"]
+    },
+    {
+      "file": "packages/backend-defaults/src/core/tool/plugin/tabs.ts",
+      "exports": ["Plugin"]
     },
     {
       "file": "packages/backend-app-api/src/core/util/wildcard.ts",

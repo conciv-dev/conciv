@@ -22,6 +22,7 @@ import {EvlogError} from 'evlog'
 import type {BundlerCode} from '@conciv/backend-plugin-api/effect/plugin'
 import {
   Cause,
+  Clock,
   Context,
   Effect,
   Exit,
@@ -187,6 +188,7 @@ export const layer = Layer.effect(
             Context.merge(platform),
             Context.add(Logger.CurrentLoggers, Context.get(context, Logger.CurrentLoggers)),
             Context.add(References.MinimumLogLevel, Context.get(context, References.MinimumLogLevel)),
+            Context.add(Clock.Clock, Context.get(context, Clock.Clock)),
           ),
         ),
         Effect.withSpan('Plugin.load', {attributes: {'plugin.id': plugin.id}}),

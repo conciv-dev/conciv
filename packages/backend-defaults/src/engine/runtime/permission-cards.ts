@@ -4,7 +4,18 @@ import type {ConcivDb} from '../../db/connection.js'
 import type {HarnessPermissionAsk, HarnessPermissionVerdict} from '@conciv/types/harness-types'
 import {approvalRequestedEvent, approvalSettledEvent, type ChatEvent} from '@conciv/types/chat-event-types'
 import {SessionId, type PermissionRule} from '@conciv/types/chat-types'
-import {Agent, Bus, Database, Instructions, KV, Permission, Plugin, SessionSchema, Tool} from '@conciv/backend-app-api'
+import {
+  Agent,
+  Bus,
+  Database,
+  EventJournal,
+  Instructions,
+  KV,
+  Permission,
+  Plugin,
+  SessionSchema,
+  Tool,
+} from '@conciv/backend-app-api'
 import {CodeModeCatalog, CodeModeInstructions, InstructionState, SkillInstructions} from '../../backend-defaults.js'
 import {Effect, Layer, Option, Ref, Schema} from 'effect'
 import * as Identifier from '@conciv/protocol/schema/identifier'
@@ -102,6 +113,17 @@ export const currentToolDomain = Effect.fn('core.permissions.currentToolDomain')
   return yield* sessionToolDomain(sessionId)
 })
 
+export const defaultToolDomain = Effect.fn('core.permissions.defaultToolDomain')(function* (): Effect.fn.Return<
+  ToolDomain,
+  never,
+  Plugin.Interface | Tool.Interface | Agent.Interface | Identifier.Maker
+> {
+  yield* Plugin.awaitActivation
+  const agent = yield* (yield* Agent.Service).select()
+  const snapshot = yield* (yield* Tool.Service).snapshot(Permission.merge(agent.info?.permissions ?? [], []))
+  return {snapshot, agent: agent.id, ids: yield* Identifier.Service}
+})
+
 function isMarker(value: unknown): value is Instructions.Unavailable | Instructions.Removed {
   return value === Instructions.unavailable || value === Instructions.removed
 }
@@ -118,6 +140,7 @@ export const pluginInstructions = Effect.fn('core.instructions.load')(function* 
   yield* Effect.annotateCurrentSpan({sessionId})
   const db = (yield* Database.Service).db
   const bus = yield* Bus.Service
+  const journal = yield* EventJournal.Service
   const context = yield* Effect.context()
   const id = SessionSchema.Id.make(sessionId)
   const skills = yield* (yield* SkillInstructions.Service).load((yield* sessionRules(sessionId)).rules)
@@ -142,7 +165,7 @@ export const pluginInstructions = Effect.fn('core.instructions.load')(function* 
   const commit = db.transaction(() =>
     Effect.gen(function* () {
       yield* InstructionState.commit(db, bus, instructions, observation)
-      if (reset === 'reset') yield* InstructionState.advanceEpoch(db, id, yield* Bus.latestSequence(db, id))
+      if (reset === 'reset') yield* InstructionState.advanceEpoch(db, id, yield* journal.latestSequence(id))
     }),
   )
   return {

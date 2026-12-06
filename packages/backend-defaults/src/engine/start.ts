@@ -2,7 +2,7 @@ import type {EvlogError} from 'evlog'
 import type {HomeDatabase} from '../core/database/home.js'
 import {randomUUID} from 'node:crypto'
 import {serveHono, type ServeFetch} from '@conciv/serve'
-import {checkEngines, registerEngine, retireEngine, type EngineRow} from '@conciv/home'
+import {checkEngines, HUB_PROTOCOL, registerEngine, retireEngine, type EngineRow} from '@conciv/home'
 import {type ConfigProvider, Effect, type Layer, Schedule, Stream} from 'effect'
 import {z} from 'zod'
 import {context, ROOT_CONTEXT} from '@opentelemetry/api'
@@ -30,7 +30,6 @@ import {defaultConfigProvider} from './lib/default-config-provider.js'
 import {readConcivHome, readProcessEnv, runWithProvider} from './lib/engine-env.js'
 import {runInOrder, type ShutdownStep} from './lib/shutdown.js'
 import {defaultDevEndpointDir, removeDevEndpoint, writeDevEndpoint, writePrivateFile} from './lib/dev-endpoint.js'
-import {claudeConnectEndpointFile} from '@conciv/harness/init/claude/endpoint'
 import type {SessionId} from '@conciv/types/chat-types'
 import type {BrowserRequester} from '@conciv/types/engine-trust'
 import {mkdir, readFile, rm, writeFile} from 'node:fs/promises'
@@ -453,10 +452,6 @@ async function startEngine(engine: EngineStart): Promise<Engine> {
   const endpointDir = opts.devEndpointDir ?? defaultDevEndpointDir()
   const origin = boundOrigin()
   try {
-    if (origin) {
-      const endpoint = claudeConnectEndpointFile({stateDir: paths.dir, mcpUrl: engineMcpUrl(origin, agentToken)})
-      await writePrivateFile(endpoint.path, endpoint.contents)
-    }
     if (opts.widgetPageDir && origin) {
       await writeDevEndpoint(endpointDir, {apiBase: origin, token: agentToken, pid: process.pid})
     }
@@ -473,6 +468,8 @@ async function startEngine(engine: EngineStart): Promise<Engine> {
           root: opts.root,
           apiBase: origin,
           token: agentToken,
+          mcpUrl: engineMcpUrl(origin, agentToken),
+          hubProtocol: HUB_PROTOCOL,
         },
         made.pluginHost,
       )

@@ -140,8 +140,12 @@ Serves conciv to an outside agent over MCP on stdio, not JSON. `mcp connect` wri
 You rarely run it yourself.
 
 ```bash title="Terminal"
-npx @conciv/cli mcp serve --agent claude
+npx -y @conciv/cli@latest mcp serve --agent claude
 ```
+
+It offers four tools: `list_tabs`, `execute_typescript`, `discover_tools` and `wait_jobs`. It reads the running dev
+servers from the conciv home folder and passes each call to the dev server that holds the call's `tab`, as that dev
+server's own MCP tools. So any version of it works with any dev server, and the agent's config needs no version.
 
 ## --version
 

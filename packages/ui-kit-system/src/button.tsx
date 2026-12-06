@@ -18,7 +18,7 @@ export type ButtonVariant =
 export type ButtonSize = 'xs' | 'sm' | 'md' | 'lg' | 'icon-xs' | 'icon-sm' | 'icon' | 'icon-lg' | 'bare' | 'none'
 
 export const buttonClass = cva(
-  'inline-flex items-center justify-center svg:block svg:shrink-0 cursor-pointer trans-btn border border-solid disabled:opacity-50 disabled:cursor-not-allowed press-scale',
+  'inline-flex items-center justify-center svg:block svg:shrink-0 cursor-pointer trans-press border border-solid disabled:opacity-50 disabled:cursor-not-allowed press-scale',
   {
     variants: {
       variant: {
@@ -30,7 +30,7 @@ export const buttonClass = cva(
         'outline-danger':
           'border-chat-line-2 bg-transparent text-chat-text hover:border-chat-danger hover:text-chat-danger hover:bg-transparent',
         panel: 'border-chat-line bg-chat-panel text-chat-text hover:bg-chat-fill-strong',
-        link: 'border-transparent bg-transparent text-chat-accent-link underline underline-offset-2 hover:text-chat-accent-hi',
+        link: 'border-transparent bg-transparent text-chat-accent-link underline underline-offset-3 hover:text-chat-accent-hi',
         plain: 'border-transparent bg-transparent',
       },
       size: {

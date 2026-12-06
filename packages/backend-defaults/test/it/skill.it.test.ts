@@ -38,7 +38,7 @@ describe.concurrent('skills', () => {
     })
   })
 
-  test('a skill written into the project while the engine runs is found after the rescan', async ({
+  test('a skill written into the project while the engine runs is found after the rescan, listing its dot files but not its node_modules', async ({
     createEngine,
     expect,
   }) => {
@@ -48,6 +48,8 @@ describe.concurrent('skills', () => {
     expect(JSON.parse(before.message)).toEqual({
       error: {message: expect.stringContaining('Unable to load skill fresh')},
     })
+    await engine.write('conciv/skills/fresh/.hidden', 'hidden')
+    await engine.write('conciv/skills/fresh/node_modules/x.js', 'export {}')
     const updated = await engine.event('skill.updated')
     await engine.write(
       'conciv/skills/fresh/SKILL.md',
@@ -55,11 +57,13 @@ describe.concurrent('skills', () => {
     )
     await updated.arrived
 
-    expect(await engine.session.tool('skill').call({id: 'fresh'})).toEqual({
+    const fresh = await engine.session.tool('skill').call({id: 'fresh'})
+    expect(fresh).toEqual({
       name: 'Fresh',
       directory: expect.stringContaining('/conciv/skills/fresh'),
-      output: expect.stringContaining('Keep it fresh.'),
+      output: expect.stringMatching(/Keep it fresh\.[\s\S]*<file>[^<]*\/conciv\/skills\/fresh\/\.hidden<\/file>/),
     })
+    expect(fresh).toEqual(expect.objectContaining({output: expect.not.stringContaining('node_modules')}))
   })
 
   test("skills the model may invoke on its own are listed in its system prompt, the others are not, and the skill tool loads one from the project's conciv/skills folder", async ({

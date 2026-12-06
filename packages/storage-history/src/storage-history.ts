@@ -53,7 +53,7 @@ export function createStoredHistory(): StoredHistory {
     back: () => apply({type: 'go', delta: -1}, true),
     forward: () => apply({type: 'go', delta: 1}, true),
     go: (delta) => apply({type: 'go', delta}, true),
-    createHref: (path) => path,
+    createHref: (path) => `#${path}`,
     getBlockers: () => current.blockers,
     setBlockers: (next) => {
       current.blockers = next

@@ -4,12 +4,13 @@ import {createLocalPersistence, type LocalPersistence} from '@internal/frontend-
 import {once, uniq} from 'es-toolkit'
 import {z} from 'zod'
 import type {RouterHistory} from '@tanstack/solid-router'
+import type {IconName} from '@conciv/frontend-plugin-api'
 import {QueryClient, QueryClientProvider, setupEngineReachability} from '@conciv/client'
 import {MIN_DELAY} from '@conciv/types/min-delay'
 import {createRoot, getOwner, onCleanup, runWithOwner, untrack, type JSX, createMemo, onMount} from 'solid-js'
 import type {EngineConnection, EngineTrust, EngineClient, TrustListener} from '@conciv/client'
 import {routeTree} from './routeTree.gen'
-import {QuickSearchSchema, quickPaneIds} from './lib/quick-search.js'
+import {quickSearchSchema} from './lib/quick-search-schemas.js'
 import {makeAppData, type AppData} from './data/app-data.js'
 import type {ConcivSettings} from './data/settings.js'
 import {PendingPane} from './shell/pending.js'
@@ -242,7 +243,7 @@ export function createConcivRouter(config: ConcivRouterConfig) {
   const shownSessions = (): string[] =>
     uniq(
       router.matchRoutes(router.parseLocation(router.history.location)).flatMap((match) => {
-        const shown = match.routeId === '/quick' ? quickPaneIds(QuickSearchSchema.parse(match.search)) : []
+        const shown = match.routeId === '/quick' ? quickSearchSchema.parse(match.search).panes : []
         const opened = PaneParamsSchema.safeParse(match.params).data?.sessionId
         return opened === undefined ? shown : [opened, ...shown]
       }),
@@ -272,5 +273,8 @@ declare module '@tanstack/solid-router' {
   }
   interface HistoryState {
     sessionMenuOpened?: true
+  }
+  interface StaticDataRouteOption {
+    settingsTab?: {label: string; icon: IconName; order: number; pinned?: true}
   }
 }

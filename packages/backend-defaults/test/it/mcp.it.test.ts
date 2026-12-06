@@ -1,6 +1,7 @@
 import {describe} from 'vitest'
+import {z} from 'zod'
 import {test} from '../utils/engine-test.js'
-import {aiErrors} from '@conciv/errors'
+import {aiErrors, toolErrors} from '@conciv/errors'
 
 describe.concurrent('agent tools', () => {
   test('a capability answers, an oversized answer is truncated, a photo comes back as an image, and a direct tool is called by name', async ({
@@ -26,19 +27,31 @@ describe.concurrent('agent tools', () => {
     expect(await engine.session.tool('shelf_reset').call({})).toEqual({reset: true})
   })
 
-  test('the outside agent reads the tool description and catalog, discovers a capability, and a call with no tab fails with its declared code', async ({
+  test('the outside agent lists the tools of the engine without a session row being written, reads the tool description and catalog, discovers a capability, and a call with no tab fails with its declared code; a direct tool acts in the tab it names, and only an open one, and its input is checked against its schema; a tool whose definition is invalid is left out of the list, and discover_tools and a call by its name answer its declared error', async ({
     createEngine,
+    connect,
+    openTab,
+    mcpAgent,
     expect,
   }) => {
     const engine = await createEngine({plugins: ['./test/fixtures/plugins/shelf'], hubAccess: 'open'})
+    const widget = connect(engine)
+    const before = await widget.sessions.list({includeHidden: true})
     const outside = engine.outside()
 
+    const listed = (await (await mcpAgent(engine)).listTools()).tools.map((tool) => tool.name)
+    expect(listed).toEqual(
+      expect.arrayContaining(['execute_typescript', 'discover_tools', 'wait_jobs', 'list_tabs', 'shelf_reset']),
+    )
+    expect(listed).not.toContain('shelf_stamp_direct')
     const described = await outside.describe()
+    expect(await widget.sessions.list({includeHidden: true})).toEqual(before)
     expect(described.execute).toMatch(
       /^Run TypeScript in a secure sandbox wired to this project\. Every capability is an async external_\* function; call discover_tools first for their typed signatures\./,
     )
     expect(described.execute).toContain('shelf_count')
     expect(described.execute).not.toContain('shelf_reset')
+    expect(described.execute).not.toContain('shelf_stamp')
     expect(described.discover).toMatch(
       /^Return the full TypeScript signature, description and declared errors of named sandbox capabilities\./,
     )
@@ -60,6 +73,53 @@ describe.concurrent('agent tools', () => {
         text: expect.stringContaining(`${aiErrors.NO_TAB.code}: ${aiErrors.NO_TAB.message}`),
       }),
     )
+
+    await openTab(engine)
+    const hub = await mcpAgent(engine)
+    const leftOut = (tool: string) =>
+      `${toolErrors.DEFINITION_INVALID.code}: ${toolErrors.DEFINITION_INVALID({id: tool, reason: 'BigInt cannot be represented in JSON Schema'}).message}`
+    const told = await hub.callTool({
+      name: 'discover_tools',
+      arguments: {toolNames: ['shelf_count', 'shelf_stamp'], tab: engine.session.id},
+    })
+    expect(told).toEqual({
+      content: [
+        {type: 'text', text: expect.stringContaining('Count the books on a shelf')},
+        {type: 'text', text: expect.stringContaining('"unavailable"')},
+      ],
+    })
+    const [, unavailablePart] = z
+      .object({content: z.tuple([z.unknown(), z.object({text: z.string()})])})
+      .parse(told).content
+    expect(JSON.parse(unavailablePart.text)).toEqual({
+      unavailable: [{name: 'shelf_stamp', error: leftOut('shelf_stamp')}],
+    })
+    expect(await hub.callTool({name: 'shelf_stamp_direct', arguments: {tab: engine.session.id, input: {}}})).toEqual({
+      content: [{type: 'text', text: leftOut('shelf_stamp_direct')}],
+      isError: true,
+    })
+    const stamped = await engine.outside({tab: engine.session.id}).call('shelf_stamp', {serial: 1})
+    expect(stamped).toMatchObject({isError: true})
+    expect(JSON.stringify(stamped)).toContain(JSON.stringify(leftOut('shelf_stamp')).slice(1, -1))
+    expect(await hub.callTool({name: 'shelf_reset', arguments: {tab: engine.session.id, input: {}}})).toEqual({
+      content: [{type: 'text', text: '{"reset":true}'}],
+    })
+    expect(
+      await hub.callTool({name: 'shelf_reset', arguments: {tab: engine.session.id, input: {shelf: 'poetry'}}}),
+    ).toEqual({
+      content: [
+        {
+          type: 'text',
+          text: 'Input validation error: Invalid arguments for tool shelf_reset: data/input/shelf must be integer',
+        },
+      ],
+      isError: true,
+    })
+    const {sessionId: closed} = await widget.sessions.create()
+    expect(await hub.callTool({name: 'shelf_reset', arguments: {tab: closed, input: {}}})).toEqual({
+      content: [{type: 'text', text: `${aiErrors.TAB_NOT_OPEN.code}: ${aiErrors.TAB_NOT_OPEN({tab: closed}).message}`}],
+      isError: true,
+    })
   })
 
   test('a malformed session header is refused', async ({createEngine, expect}) => {

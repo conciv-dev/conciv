@@ -11,20 +11,29 @@ function selectorVariant(name: string, suffix: string): VariantObject {
   }
 }
 
-const AFTER_GRABBER = 'after-grabber:'
+function followsPartVariant(name: string, part: string): VariantObject {
+  const prefix = `${name}:`
+  return {
+    name,
+    match: (matcher) =>
+      matcher.startsWith(prefix)
+        ? {matcher: matcher.slice(prefix.length), selector: (selector) => `[data-part=${part}] + ${selector}`}
+        : undefined,
+  }
+}
 
 export const controlVariants: VariantObject[] = [
-  {
-    name: 'after-grabber',
-    match: (matcher) =>
-      matcher.startsWith(AFTER_GRABBER)
-        ? {matcher: matcher.slice(AFTER_GRABBER.length), selector: (selector) => `[data-part=grabber] + ${selector}`}
-        : undefined,
-  },
+  followsPartVariant('after-grabber', 'grabber'),
+  followsPartVariant('after-header', 'header'),
+  selectorVariant('child-grabber', ' > [data-part=grabber]'),
   selectorVariant('is-hidden', '[hidden]'),
   selectorVariant('has-readonly', ':has([readonly])'),
   selectorVariant('has-field-focus', ':has(:is(input, textarea):focus-visible)'),
   selectorVariant('has-field-disabled', ':has(:is(input, textarea):disabled)'),
+  selectorVariant(
+    'hover-editable',
+    ':hover:not(:focus-visible, :disabled, [readonly], [aria-invalid="true"], :has(:is(input, textarea):is(:focus-visible, :disabled, [readonly]), [aria-invalid="true"]))',
+  ),
 ]
 
 export const controls = {
@@ -32,11 +41,13 @@ export const controls = {
   'baseline-centre': "before:content-['\\200b'] before:w-0 before:self-center before:text-chat-md before:leading-snug",
   'font-inherit-all': 'font-inherit text-size-inherit fw-inherit leading-inherit',
   'press-scale': 'active:not-disabled:[transform:scale(0.97)]',
+  'trans-press':
+    '[transition:background-color_120ms_var(--chat-ease),border-color_120ms_var(--chat-ease),color_120ms_var(--chat-ease),opacity_120ms_var(--chat-ease),transform_160ms_var(--chat-ease)] motion-reduce:[transition-property:background-color,border-color,color,opacity]',
   'grid-icon-body': 'grid grid-cols-[auto_minmax(0,1fr)] [&>:not([data-part=icon])]:col-start-2',
   'trans-op': '[transition:opacity_150ms_var(--chat-ease)]',
   'trans-op-scale': '[transition:opacity_150ms_var(--chat-ease),scale_150ms_var(--chat-ease)]',
   'trans-tf-expo': '[transition:transform_var(--chat-duration-fast)_var(--chat-ease-expo)]',
-  'trans-visibility-out': '[transition:visibility_0s_linear_200ms]',
+  'trans-visibility-out': '[transition:visibility_0s_linear_150ms]',
   'trans-switch': '[transition:background-color_320ms_ease,border-color_320ms_ease] motion-reduce:duration-1',
   'trans-switch-thumb': '[transition:background-color_320ms_ease] motion-reduce:duration-1',
   'trans-toast':
@@ -59,4 +70,7 @@ export const controls = {
   'drawer-indent':
     'transition-[transform,border-radius] [transition-duration:calc(400ms*(1-clamp(0,calc(var(--drawer-swipe-progress,0)*100000),1))),calc(250ms*(1-clamp(0,calc(var(--drawer-swipe-progress,0)*100000),1)))] data-[active]:[transform:scale(calc(0.97+(0.03*var(--drawer-swipe-progress,0))))_translateY(calc(0.5rem*(1-var(--drawer-swipe-progress,0))))] data-[active]:[border-start-start-radius:calc(var(--chat-radius-surface-lg)*(1-var(--drawer-swipe-progress,0)))] data-[active]:[border-start-end-radius:calc(var(--chat-radius-surface-lg)*(1-var(--drawer-swipe-progress,0)))]',
   'w-dialog-xl': 'w-[min(75rem,calc(100vw-2rem))]',
+  'pad-drawer-translate': '[padding-block-end:max(0px,var(--drawer-translate-y))]',
+  'grid-cols-label-value': 'grid-cols-[auto_minmax(0,1fr)]',
+  'grid-rows-label-value': 'grid-rows-[auto_auto]',
 } satisfies StaticShortcutMap

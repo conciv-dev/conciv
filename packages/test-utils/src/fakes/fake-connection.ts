@@ -1,5 +1,5 @@
 import {call as callProcedure, ORPCError, Procedure, type AnyProcedure, type AnyRouter} from '@orpc/server'
-import {createORPCClient, type ClientLink} from '@orpc/client'
+import {createORPCClient, type ClientLink, type ClientOptions} from '@orpc/client'
 import {getAsyncIteratorObjectSchemasDetails, reconcileORPCError} from '@orpc/contract'
 import {
   createConnectionState,
@@ -13,6 +13,9 @@ import type {EngineConnection, EngineTrust, ReachabilityListener, RpcClientConte
 import type {EngineClient} from '@conciv/client'
 import {lookup} from './fake-router.js'
 import type {FakeConnectOptions} from './fake-types.js'
+
+const SOCKET_NOT_OPEN_MESSAGE = 'Cannot send message, WebSocket is not open.'
+const CONNECTION_CLOSED_MESSAGE = 'The engine connection closed before the call was answered.'
 
 function makeLoginCode(): string {
   return String(crypto.getRandomValues(new Uint32Array(1))[0] ?? 0)
@@ -61,7 +64,7 @@ async function reachEngine(access: Access, procedure: AnyProcedure, path: readon
   if (dropped === undefined) return
   const held =
     path[0] === 'auth' || getAsyncIteratorObjectSchemasDetails(procedure['~orpc'].outputSchemas) !== undefined
-  if (!held) throw engineUnreachable('Cannot send message, WebSocket is not open.')
+  if (!held) throw engineUnreachable(SOCKET_NOT_OPEN_MESSAGE)
   await dropped.promise
 }
 
@@ -108,8 +111,24 @@ export function fakeConnection(
       throw error instanceof ORPCError ? await reconcileORPCError(procedure['~orpc'].errorMap, error) : error
     }
   }
+  const retried = async (
+    path: readonly string[],
+    input: unknown,
+    callOptions: ClientOptions<RpcClientContext>,
+    attempt: number,
+  ): Promise<unknown> =>
+    invoke(path, input, callOptions.signal).catch(async (error: unknown) => {
+      const asked = callOptions.context.shouldRetry
+      const again =
+        typeof asked === 'function'
+          ? await asked({...callOptions, path: [...path], input, attempt, error, lastEventRetry: undefined})
+          : asked === true
+      if (!again) throw error
+      await new Promise((next) => setTimeout(next))
+      return retried(path, input, callOptions, attempt + 1)
+    })
   const link: ClientLink<RpcClientContext> = {
-    call: (path, input, callOptions) => invoke(path, input, callOptions.signal),
+    call: (path, input, callOptions) => retried(path, input, callOptions, 1),
   }
   const auth = createORPCClient<EngineClient>(link).auth
   const trustWithToken = async (token: string): Promise<boolean> => {
@@ -172,7 +191,7 @@ function isAsyncIterable(value: unknown): boolean {
 export function endLinks(access: Access): void {
   const links = [...access.links]
   access.links.clear()
-  links.forEach((lifetime) => lifetime.abort())
+  links.forEach((lifetime) => lifetime.abort(engineUnreachable(CONNECTION_CLOSED_MESSAGE)))
 }
 
 export function authHandlers(access: Access) {

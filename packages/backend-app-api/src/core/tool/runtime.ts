@@ -1,10 +1,13 @@
 import {emptyInputJsonSchema, type ToolDefinition} from '../../ai/effect.js'
 import {isRecord} from '../../util/record.js'
 import {toolErrors} from '@conciv/errors'
+import {BrowserTabId} from '@conciv/protocol/schema/browser-tab'
 import * as Tool from '@conciv/protocol/schema/tool'
 import type {StandardJSONSchemaV1, StandardSchemaV1} from '@standard-schema/spec'
 import {Effect, JsonPointer, JsonSchema, Result, Schema, SchemaIssue, SchemaRepresentation} from 'effect'
+import {z} from 'zod'
 import {$ZodType, toJSONSchema} from 'zod/v4/core'
+import {TAB_ID_DESCRIPTION} from '../tab.js'
 
 type StandardValueSchema = Extract<Tool.ValueSchema, {readonly '~standard': unknown}>
 
@@ -16,7 +19,10 @@ export const definition = (tool: Tool.Info<Tool.ValueSchema, Tool.ValueSchema | 
   type: 'tool',
   name: effectiveName(tool),
   description: tool.description,
-  inputSchema: inputJsonSchema(tool.input),
+  inputSchema:
+    tool.options?.inTab === true
+      ? inTabInputJsonSchema(tool, inputJsonSchema(tool.input))
+      : inputJsonSchema(tool.input),
   ...(tool.output === undefined ? {} : {outputSchema: outputJsonSchema(tool.output)}),
 })
 
@@ -53,6 +59,17 @@ export const execute = (
       ...(result.metadata === undefined ? {} : {metadata: result.metadata}),
     }
   })
+
+const Placed = z.looseObject({tabId: BrowserTabId.optional()})
+
+export const placement = (tool: Pick<Tool.Info, 'name' | 'options'>, value: unknown) => {
+  if (!isRecord(value)) return Effect.succeed({tabId: undefined, input: value})
+  const parsed = Placed.safeParse(value)
+  if (!parsed.success)
+    return Effect.fail(Tool.makeError({message: formatInputIssues(effectiveName(tool), parsed.error.issues, value)}))
+  const {tabId, ...input} = parsed.data
+  return Effect.succeed({tabId, input})
+}
 
 const decodeInput = (tool: Tool.Info<Tool.ValueSchema, Tool.ValueSchema | undefined>, value: unknown) =>
   Effect.gen(function* () {
@@ -146,6 +163,19 @@ const inputJsonSchema = (schema: Tool.ValueSchema): JsonSchema.JsonSchema => {
   if (isStandardSchema(schema)) return standardJsonSchema(schema, 'input')
   if (!Schema.isSchema(schema)) return schema
   return emptyInputJsonSchema(schema) ?? toJsonSchema(schema)
+}
+
+const inTabInputJsonSchema = (
+  tool: Pick<Tool.Info, 'name' | 'options'>,
+  schema: JsonSchema.JsonSchema,
+): JsonSchema.JsonSchema => {
+  if (schema.type !== 'object') throw toolErrors.IN_TAB_INPUT_NOT_OBJECT({id: effectiveName(tool)})
+  const {$schema: _, ...tabId} = toJSONSchema(BrowserTabId.describe(TAB_ID_DESCRIPTION), {target: 'draft-2020-12'})
+  return {
+    ...schema,
+    properties: {...(isRecord(schema.properties) ? schema.properties : {}), tabId},
+    ...(typeof schema.maxProperties === 'number' ? {maxProperties: schema.maxProperties + 1} : {}),
+  }
 }
 
 const outputJsonSchema = (schema: Tool.ValueSchema): JsonSchema.JsonSchema => {

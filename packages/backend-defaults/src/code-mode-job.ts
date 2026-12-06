@@ -9,6 +9,7 @@ import {
   Option,
   Queue,
   Ref,
+  Scope,
   Stream,
   SubscriptionRef,
 } from 'effect'
@@ -18,7 +19,8 @@ import type {SessionId} from '@conciv/types/chat-types'
 import type {CodeModeProgram} from '@conciv/types/chat-event-types'
 import type {Maker} from '@conciv/protocol/schema/identifier'
 import * as Job from '@conciv/backend-app-api/core/job'
-import {Session} from '@conciv/backend-app-api'
+import {deliver, ownedBy} from '@conciv/backend-app-api/core/job/deliver'
+import type {Caller} from '@conciv/protocol/schema/tool'
 import {
   isProgramEventName,
   readProgramEvent,
@@ -55,18 +57,17 @@ export type ProgramEmit = (program: CodeModeProgram) => void
 export type CodeModeWait = (
   sessionID: SessionId,
   ids: readonly string[] | undefined,
+  caller: Caller,
   emit: ProgramEmit | null,
 ) => Promise<WaitedJob[]>
 
 export type ProgramSink = (name: string, value: unknown) => boolean
 
-export type CodeModeOrigin = 'chat' | 'mcp' | 'hub'
-
 export type CodeModeOutcome = {text: string; failed: boolean}
 
 export type CodeModeJobInput<Value> = {
   sessionID: SessionId
-  origin: CodeModeOrigin
+  caller: Caller
   callId: string | null
   signal?: AbortSignal
   run: (signal: AbortSignal, report: ProgramSink) => Promise<Value>
@@ -79,15 +80,19 @@ export type CodeModeJobInput<Value> = {
 
 export type CodeModeJob = <Value>(input: CodeModeJobInput<Value>) => Promise<Value>
 
-export function handedOffReply(id: string) {
-  return {job: id, status: 'running', wait: {tool: WAIT_JOBS_TOOL_NAME, input: {jobs: [id]}}}
+function waitInput(id: string, tab: SessionId | null) {
+  return {tool: WAIT_JOBS_TOOL_NAME, input: tab === null ? {jobs: [id]} : {jobs: [id], tab}}
 }
 
-export function waitedReply(waited: readonly WaitedJob[]) {
+export function handedOffReply(id: string, tab: SessionId | null = null) {
+  return {job: id, status: 'running', wait: waitInput(id, tab)}
+}
+
+export function waitedReply(waited: readonly WaitedJob[], tab: SessionId | null = null) {
   return {
     jobs: waited.map((job) =>
       job.status === 'running'
-        ? {job: job.id, status: job.status, wait: {tool: WAIT_JOBS_TOOL_NAME, input: {jobs: [job.id]}}}
+        ? {job: job.id, status: job.status, wait: waitInput(job.id, tab)}
         : {
             job: job.id,
             status: job.status,
@@ -96,10 +101,6 @@ export function waitedReply(waited: readonly WaitedJob[]) {
           },
     ),
   }
-}
-
-export function handedOffText(id: string): string {
-  return `Script ${id} is still running, likely waiting for the user to approve it in the tab. Its result is not lost: call wait_jobs with the same tab to get it.`
 }
 
 function notice(job: Job.Info) {
@@ -133,6 +134,7 @@ export type CodeModePrograms = {
   readonly live: Ref.Ref<Readonly<Record<string, LiveProgram>>>
   readonly save: ProgramSave
   readonly stop: Effect.Effect<void>
+  readonly scope: Scope.Scope
 }
 
 const storeStopped = (store: ProgramSave, at: number) => (live: LiveProgram) =>
@@ -159,7 +161,7 @@ export const makeCodeModePrograms = Effect.fn('CodeModePrograms.make')(function*
     ),
   )
   yield* Effect.addFinalizer(() => stop)
-  return {live, save, stop} satisfies CodeModePrograms
+  return {live, save, stop, scope: yield* Scope.Scope} satisfies CodeModePrograms
 })
 
 export const liveProgramJobs = (programs: CodeModePrograms) =>
@@ -179,7 +181,7 @@ const emitSettled = Effect.fnUntraced(function* (programs: CodeModePrograms, id:
   yield* Effect.flatMap(SubscriptionRef.get(program), emitted(emit))
 })
 
-export const waitJob = Effect.fn('CodeModeJob.waitJob')(function* (jobs: Job.Interface, id: string, waitMs: number) {
+const waitJob = Effect.fn('CodeModeJob.waitJob')(function* (jobs: Job.Interface, id: string, waitMs: number) {
   const live = yield* jobs.get(id)
   if (live !== undefined) {
     const {info} = yield* jobs.wait({id, timeout: waitMs})
@@ -220,34 +222,23 @@ export const waitSessionJobs = Effect.fn('CodeModeJob.waitSession')(function* (
   sessionID: SessionId,
   ids: readonly string[] | undefined,
   waitMs: number,
+  caller: Caller,
   programs: CodeModePrograms,
   emit: ProgramEmit | null,
 ) {
   const jobs = yield* Job.Service
   const owned = (yield* jobs.pendingBackground).flatMap((row) =>
-    row.recovery.kind === 'codemode' && row.recovery.sessionID === sessionID ? [row.id] : [],
+    (row.recovery.kind === 'codemode' || row.recovery.kind === 'page-queue') &&
+    row.recovery.sessionID === sessionID &&
+    ownedBy(row.recovery, caller)
+      ? [row.id]
+      : [],
   )
   const asked = ids === undefined ? owned : ids.filter((id) => owned.includes(id))
   const waited = yield* Effect.forEach(asked, (id) => waitFollowing(jobs, programs, id, waitMs, emit), {
     concurrency: 'unbounded',
   })
   return waited.flat()
-})
-
-const pending = Effect.fn('CodeModeJob.pending')(function* (notificationID: string) {
-  const jobs = yield* Job.Service
-  return (yield* jobs.pendingBackground).some((row) => row.notificationID === notificationID)
-})
-
-const reportInSession = Effect.fn('CodeModeJob.report')(function* (id: string, sessionID: SessionId) {
-  const jobs = yield* Job.Service
-  const sessions = yield* Session.Service
-  const {info} = yield* jobs.wait({id})
-  if (info === undefined || info.status === 'cancelled' || info.notificationID === undefined) return
-  yield* sessions.wait(sessionID)
-  if (!(yield* pending(info.notificationID))) return
-  yield* sessions.synthetic({id: info.notificationID, sessionID, ...notice(info)})
-  yield* jobs.completeBackground(info.notificationID)
 })
 
 function exitEnd<Value>(exit: Exit.Exit<Value>, outcome: (value: Value) => CodeModeOutcome): ProgramEnd {
@@ -270,7 +261,7 @@ export function runCodeModeJob<Value>(ids: Maker, programs: CodeModePrograms, in
     const id = `cm_${ids.ascending()}`
     const sessionID = input.sessionID
     const result = yield* Deferred.make<Value>()
-    const program = yield* SubscriptionRef.make(startProgram(id, input.callId, input.origin))
+    const program = yield* SubscriptionRef.make(startProgram(id, input.callId, input.caller.origin))
     const ended = yield* Deferred.make<void>()
     const saveRow = (row: CodeModeProgram) =>
       Effect.promise(() => programs.save(sessionID, row)).pipe(
@@ -336,8 +327,8 @@ export function runCodeModeJob<Value>(ids: Maker, programs: CodeModePrograms, in
           id,
           type: 'codemode',
           title: 'Code Mode script',
-          metadata: {toolCallId: input.callId, origin: input.origin},
-          recovery: {kind: 'codemode', sessionID, jobID: id},
+          metadata: {toolCallId: input.callId, origin: input.caller.origin},
+          recovery: {kind: 'codemode', sessionID, jobID: id, caller: input.caller},
           run,
           cancel: Deferred.interrupt(result).pipe(Effect.asVoid),
         })
@@ -348,13 +339,10 @@ export function runCodeModeJob<Value>(ids: Maker, programs: CodeModePrograms, in
         if (Option.isSome(blocked)) return yield* restore(settled).pipe(Effect.onInterrupt(() => jobs.cancel(id)))
         const job = yield* jobs.background(id)
         if (job?.notificationID === undefined) return yield* settled
-        if (input.origin !== 'hub')
-          yield* reportInSession(id, sessionID).pipe(
-            Effect.catchCause((cause) =>
-              Effect.logWarning(`Code Mode script ${id} could not reach its session`, cause),
-            ),
-            Effect.forkDetach,
-          )
+        yield* deliver(id, sessionID, (info) => Effect.succeed(notice(info))).pipe(
+          Effect.catchCause((cause) => Effect.logWarning(`Code Mode script ${id} could not reach its session`, cause)),
+          Effect.forkIn(programs.scope),
+        )
         return input.handedOff(id)
       }),
     ).pipe(Effect.ensuring(emitLast(input.emit)), Effect.scoped)

@@ -25,9 +25,12 @@ describe('waiting on a queue', () => {
           journal: () => Effect.void,
         })
         const {queueId} = yield* queues.start(sessionId, {
+          tabId: 'tab_11111111-1111-4111-8111-111111111111',
           agentId: 'agent',
           toolCallId: 'c1',
           origin: 'chat',
+          client: null,
+          clientSession: null,
           action: {
             type: 'queue_async',
             actions: [{tool: 'page_click', selector: '#buy'}],

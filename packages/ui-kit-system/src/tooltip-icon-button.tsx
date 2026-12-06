@@ -15,7 +15,7 @@ export type TooltipIconButtonSide = 'top' | 'bottom' | 'left' | 'right'
 export type TooltipIconButtonSize = 'icon-xs' | 'icon-sm' | 'icon' | 'icon-lg'
 
 const BASE =
-  'inline-flex items-center justify-center svg:block svg:shrink-0 cursor-pointer trans-btn focus-ring disabled:opacity-50 disabled:cursor-not-allowed press-scale'
+  'inline-flex items-center justify-center svg:block svg:shrink-0 cursor-pointer trans-press focus-ring disabled:opacity-50 disabled:cursor-not-allowed press-scale'
 
 const VARIANT: Record<TooltipIconButtonVariant, string> = {
   ghost: 'rounded-chat-surface-md bg-transparent text-chat-text-2 hover:text-chat-text hover:bg-chat-fill-strong',
@@ -196,6 +196,7 @@ export type TooltipIconButtonSlotProps = {
   size?: TooltipIconButtonSize
   class?: string
   wrapperClass?: string
+  disabled?: boolean
   children: (buttonProps: () => JSX.ButtonHTMLAttributes<HTMLButtonElement>) => JSX.Element
 }
 
@@ -208,6 +209,7 @@ export function TooltipIconButtonSlot(props: TooltipIconButtonSlotProps): JSX.El
     'size',
     'class',
     'wrapperClass',
+    'disabled',
     'children',
   ])
   const buttonProps = (describedBy: string | undefined): JSX.ButtonHTMLAttributes<HTMLButtonElement> => ({
@@ -217,7 +219,10 @@ export function TooltipIconButtonSlot(props: TooltipIconButtonSlotProps): JSX.El
     'aria-describedby': describedBy,
   })
   return (
-    <Tooltip.Root positioning={{strategy: 'fixed', placement: local.side ?? 'top', gutter: 6}}>
+    <Tooltip.Root
+      positioning={{strategy: 'fixed', placement: local.side ?? 'top', gutter: 6}}
+      disabled={local.disabled}
+    >
       <Tooltip.Context>
         {(api) => (
           <Tooltip.Trigger

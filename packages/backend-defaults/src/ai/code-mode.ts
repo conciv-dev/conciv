@@ -10,6 +10,7 @@ import {
   parseWithStandardSchema,
   type Capability,
   type DebugConfig,
+  type JSONSchema,
   type SchemaInput,
   type ToolExecutionContext,
   type ToolResultOutcome,
@@ -37,7 +38,7 @@ import {CODE_MODE_EXTERNAL_PREFIX, CODE_MODE_TIMEOUT_MS} from '@conciv/types/cha
 import {quickJSThreadDriver, type CodeDriver} from './quickjs-thread.js'
 import type {EngineRuntime} from '../engine/lib/logging.js'
 import {isApprovalDenied} from './approval-denied.js'
-import {causeFrom, aiErrors, SECRET_REFUSAL} from '@conciv/errors'
+import {causeFrom, aiErrors, declaredText, SECRET_REFUSAL} from '@conciv/errors'
 import {inSpan, type Tracer} from './spans.js'
 import {safeStringify} from '@conciv/protocol'
 import type {SessionId} from '@conciv/types/chat-types'
@@ -221,7 +222,7 @@ function asJob(tool: ChatTool, job: CodeModeJobBinding | null): ChatTool {
     execute: (args: unknown, context?: ToolContext) =>
       job.run({
         sessionID: job.sessionID,
-        origin: 'chat',
+        caller: {origin: 'chat', client: null, clientSession: null},
         callId: readCallId(context),
         signal: context?.abortSignal,
         run: (signal, report) => execute(args, reporting(context, signal, report)),
@@ -239,7 +240,16 @@ function waitJobsTool(job: CodeModeJobBinding): ChatTool {
     name: WAIT_JOBS_TOOL_NAME,
     description: WAIT_JOBS_DESCRIPTION,
     inputSchema: WaitJobsInputSchema,
-  }).server(async (input, context) => waitedReply(await job.wait(job.sessionID, input.jobs, programEmit(context))))
+  }).server(async (input, context) =>
+    waitedReply(
+      await job.wait(
+        job.sessionID,
+        input.jobs,
+        {origin: 'chat', client: null, clientSession: null},
+        programEmit(context),
+      ),
+    ),
+  )
 }
 
 const FailedRunSchema = z.object({success: z.literal(false), error: z.object({message: z.string()})})
@@ -253,6 +263,11 @@ function typeText(schema: Record<string, unknown>, name: string): string {
   const rendered = jsonSchemaToTypeScript(schema, name)
   const prefix = `interface ${rendered.name} `
   return rendered.declaration.startsWith(prefix) ? rendered.declaration.slice(prefix.length) : rendered.name
+}
+
+export function nestedInput(schema: SchemaInput, tab: JSONSchema): JSONSchema {
+  const input = convertSchemaToJsonSchema(schema) ?? {type: 'object', properties: {}}
+  return {type: 'object', properties: {tab, input}, required: ['input']}
 }
 
 export function describeSchemas(
@@ -382,12 +397,17 @@ function validated(schema: SchemaInput | undefined, value: unknown, failure: str
   }
 }
 
-const DISCOVER_DESCRIPTION =
+export const DISCOVER_DESCRIPTION =
   'Return the full TypeScript signature, description and declared errors of named sandbox capabilities. Pass toolNames: the external_* capability names listed for execute_typescript (the external_ prefix is optional). Call this as its own tool call before writing execute_typescript code that uses those capabilities; it is not available inside the sandbox.'
 
 const SEARCH_DESCRIPTION = 'Search available tools'
 
 const ProgramInputSchema = z.object({typescriptCode: z.string()})
+
+const OWN_TAB_DESCRIPTION =
+  'Leave it out: this call acts in your own session. Only your own session id is accepted; another tab is refused.'
+
+const ProgramTabSchema = z.object({tab: z.string().optional()})
 
 const ExecuteResultSchema = z.object({
   success: z.boolean(),
@@ -455,11 +475,18 @@ export function codeModeTools({
     tools: serverTools.map((tool) => childCall(tool, secrets, [], tracer, ids)),
     lazyToolsConfig: {includeDescription: 'first-sentence'},
   })
+  const ownTab = job?.sessionID ?? null
   const program: ChatTool = {
     ...codeMode.tool,
+    ...(ownTab !== null && codeMode.tool.inputSchema instanceof z.ZodObject
+      ? {inputSchema: codeMode.tool.inputSchema.extend({tab: z.string().optional().describe(OWN_TAB_DESCRIPTION)})}
+      : {}),
     outputSchema: ExecuteResultSchema,
     execute: (args: unknown, context?: ToolContext) =>
       inSpan(tracer, 'CodeMode.execute', {'conciv.tool.call.id': context?.toolCallId ?? ''}, async () => {
+        const tab = ProgramTabSchema.parse(args).tab
+        if (tab !== undefined && tab !== ownTab)
+          return {success: false, error: {message: declaredText(aiErrors.TAB_NOT_YOURS({tab}))}, logs: []}
         const run: CallParts[] = []
         const {execute} = createCodeModeTool({
           ...config,

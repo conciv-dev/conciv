@@ -5,6 +5,7 @@ import * as Identifier from '@conciv/protocol/schema/identifier'
 import type {createChatPlane} from '../../backend-defaults.js'
 import type {ConcivDb} from '../../db/connection.js'
 import {dirname, join} from 'node:path'
+import {hostname} from 'node:os'
 import * as NodeChildProcessSpawner from '@effect/platform-node/NodeChildProcessSpawner'
 import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
 import * as NodePath from '@effect/platform-node/NodePath'
@@ -17,6 +18,7 @@ import {
   EffectFlock,
   Form,
   Integration,
+  EventJournalDrizzle,
   FSUtil,
   InstancePlugins,
   KV,
@@ -274,6 +276,7 @@ function locationLayer(cwd: string) {
 }
 
 function pluginHostLayer(input: PluginRuntimeInput) {
+  const engineFlock = EffectFlock.layer({pid: process.pid, hostname: hostname()})
   return Layer.mergeAll(
     Plugin.layer,
     SdkPlugins.layer,
@@ -299,7 +302,7 @@ function pluginHostLayer(input: PluginRuntimeInput) {
         Form.layer,
         Integration.layer.pipe(
           Layer.provideMerge(DatabaseHome.credentialLayer(input.homeDatabase)),
-          Layer.provide(EffectFlock.layer),
+          Layer.provide(engineFlock),
         ),
       ),
     ),
@@ -323,6 +326,7 @@ function pluginHostLayer(input: PluginRuntimeInput) {
     Layer.provideMerge(provideSessions(input.sessions)),
     Layer.provideMerge(SessionInbox.layer),
     Layer.provideMerge(Bus.configured()),
+    Layer.provideMerge(EventJournalDrizzle.layerDrizzle),
     Layer.provideMerge(
       Layer.mergeAll(
         locationLayer(input.cwd),
@@ -337,7 +341,7 @@ function pluginHostLayer(input: PluginRuntimeInput) {
         Layer.succeed(ConfigPluginSource.ConfiguredPlugins, input.config.plugins),
         provideHarnessModels(input.harness),
         Watcher.layer().pipe(Layer.orDie, Layer.provide(Watcher.nativeLayer)),
-        Npm.layer.pipe(Layer.provide(EffectFlock.layer)),
+        Npm.layer.pipe(Layer.provide(engineFlock)),
       ),
     ),
     Layer.provideMerge(FSUtil.layer),
@@ -345,6 +349,7 @@ function pluginHostLayer(input: PluginRuntimeInput) {
       Layer.mergeAll(
         DatabaseLayer.configuredClient(input.db),
         NodeFileSystem.layer,
+        NodePath.layer,
         NodeChildProcessSpawner.layer.pipe(Layer.provide(Layer.mergeAll(NodeFileSystem.layer, NodePath.layer))),
         input.httpClient ?? FetchHttpClient.layer,
         ConfigProvider.layer(input.configProvider),

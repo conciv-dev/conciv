@@ -63,6 +63,7 @@ export function presetConciv(options: PresetConcivOptions = {}): Preset {
     variants: [inThread, ...controlVariants, ...deviceVariants],
     preflights: plugin ? [] : [loaderPreflight],
     separators: [':'],
+    postprocess: (util) => ({...util, noMerge: true}),
     blocklist: options.blocklist === false ? [] : blocklist,
     theme: {
       colors,

@@ -47,7 +47,10 @@ const ROW = 'absolute top-0 start-0 w-full flex flex-col'
 
 type DivProps = JSX.HTMLAttributes<HTMLDivElement> & Slottable<JSX.HTMLAttributes<HTMLDivElement>>
 
-function Root(props: DivProps): JSX.Element {
+type RootProps = DivProps & {onNearStart?: () => void}
+
+function Root(props: RootProps): JSX.Element {
+  const [local, rest] = splitProps(props, ['onNearStart'])
   const [scroller, setScroller] = createSignal<ThreadScroller>()
   const landOnEnd = () => scroller()?.landOnEnd()
   return (
@@ -56,6 +59,7 @@ function Root(props: DivProps): JSX.Element {
         isAtBottom: () => scroller()?.atEnd() ?? true,
         isNearTop: () => scroller()?.nearStart() ?? false,
         scrollToBottom: () => scroller()?.glideToEnd(),
+        onNearStart: () => local.onNearStart?.(),
         sendFromUser: (deliver) => {
           landOnEnd()
           return deliver()
@@ -63,7 +67,7 @@ function Root(props: DivProps): JSX.Element {
         setScroller,
       }}
     >
-      <Primitive.div {...props} />
+      <Primitive.div {...rest} />
     </ViewportProvider>
   )
 }
@@ -195,6 +199,7 @@ function VirtualMessages(props: {
     exactAt: (index) => settledEstimate(index)?.exact === true,
     scrollMargin: () => metrics.scrollMargin,
     overscan: () => (turnCount() < VIRTUALIZE_THRESHOLD ? turnCount() : EVICTING_OVERSCAN),
+    onNearStart: () => props.viewport.onNearStart(),
   })
   onMount(() => {
     props.viewport.setScroller({

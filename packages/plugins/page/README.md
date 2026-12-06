@@ -17,7 +17,7 @@ imports. The page error catalog (`src/errors/errors.ts`) stays private.
 
 The engine part, the plugin `conciv.page` (`.`), registers the RPC `experimental.page` (`@conciv/protocol/page`) and answers it: the
 commands it sends a tab, page operations, live changes, captures, action queues and `symbolicate`.
-The engine reaches the plugin only through the plugin API: `@conciv/backend` passes the plugin's engine built-ins list (`./engine-builtins`) and `@conciv/backend-defaults` imports no plugin, so without it the engine answers no tabs and no page tools. A queue starts a core job (`ctx.job.start`, type `page-queue`, recovery `{kind: 'page-queue', sessionID, queueId}`, metadata `toolCallId` and `origin`) whose output is the queue's notice: a chat-started queue's notice is posted into its session as a `session.synthetic` once the job ends (description `Queued page actions <status>`), which wakes the chat agent; a hub-started queue's job is read by the hub.
+The engine reaches the plugin only through the plugin API: `@conciv/backend` passes the plugin's engine built-ins list (`./engine-builtins`) and `@conciv/backend-defaults` imports no plugin, so without it the engine answers no tabs and no page tools. A queue starts a core job (`ctx.job.start`, type `page-queue`, recovery `{kind: 'page-queue', sessionID, queueId, caller}` with the calling tool's `{origin, client, clientSession}`, metadata `toolCallId` and `origin`) whose output is the queue's notice. Once it is backgrounded the plugin hands it to `ctx.job.deliver`, which decides delivery from the job's owner: a queue the chat or the session's own agent started is posted into its session as a `session.synthetic` once the job ends and the session is idle (description `Queued page actions <status>`), which wakes the chat agent; a queue an outside agent started through the hub is kept for that agent's `wait_jobs` and never posted in the chat.
 
 The widget's entry (`src/client.ts`), inlined into the widget by `@conciv/app` through `./builtins`: the React bridge install, the element
 picker, the grab preview fit, a toast, the session cards and the page tool names. They hold no
@@ -50,7 +50,9 @@ an input, textarea or contenteditable shows the inspector too, until Alt is rele
 
 Open tabs are core (`tabs.*` in `@conciv/protocol`): the shell opens a browser tab for its mounted session
 (`frontend-defaults/src/runtime/browser-tab/open-browser-tab.ts`) and the engine lists it whether or not this plugin
-is installed. The page plugin holds no tab data. Its engine half reads `ctx.browserTabs.list`, and its widget half
+is installed. The page plugin holds no tab data and picks no tab: its tools declare `inTab`, so the platform adds
+`tabId`, resolves the tab and hands it on `context.tab`; `page.operate` and `hmr.wait` take the resolved `tabId` from
+their caller. Its engine half reads `ctx.browserTabs.list` only to grant the page permission, and its widget half
 answers the commands addressed to `session.browserTab.id` (`answerCommands` in `attachment.ts`) while the routed
 session's server is compatible and connected.
 
@@ -63,11 +65,11 @@ tool for the session `--tab` or `CONCIV_SESSION_ID` names; `eval` from there ask
 says. Inside a chat turn the `eval` tool asks the user first.
 
 A queue hands its work to the core job service: `runQueue` (`src/connection.ts`) starts a job (`ctx.job.start`, id
-`pq_<queueId>`, recovery `{kind: 'page-queue', sessionID, queueId}`) whose run waits for the queue to finish. A
+`pq_<queueId>`, recovery `{kind: 'page-queue', sessionID, queueId, caller}`) whose run waits for the queue to finish. A
 blocking queue waits on `ctx.job.block` for up to `PAGE_QUEUE_SYNC_MS` and answers the result if the job finished;
-otherwise the job is backgrounded (`ctx.job.background`), the call answers the queue's progress, and for a queue the
-hub did not start the result is posted into the session as a `session.synthetic` once `ctx.job.wait` sees the job end
-(nothing is posted for a cancelled job), then `ctx.job.completeBackground` marks it delivered.
+otherwise the job is backgrounded (`ctx.job.background`), the call answers the queue's progress, and the queue's
+result goes to `ctx.job.deliver`: the engine posts it into the session when the session started the queue (nothing
+for a cancelled job or a deleted session), and keeps it for the hub client's `wait_jobs` when an outside agent did (that agent in that session of its own, `clientSession`), also after the page closed, until it is read or `UNREAD_HUB_JOB_KEEP` after it ended.
 `conciv plugin call experimental.page queue.wait` is a peek: it waits up to `waitMs` for the result and otherwise
 answers the progress (`{status: 'playing', done, of}`). A caller who leaves (Ctrl-C) as the queue finishes may not see
 that result in their terminal; it stays in the queue's journal and card and can be read again with
@@ -94,7 +96,8 @@ outside agent is offered a page tool, and they are gone again once the last tab 
 
 A page failure is the plugin's own error, a `[page.<code>]` message:
 
-- no tab to reach: `[page.disconnected]`; a tab that does not answer in time: `[page.timeout]`.
+- no tab open, or a `tabId` that names none: the platform's `tab.NONE_OPEN` / `tab.UNKNOWN`; a tab that went away
+  during the call: `[page.disconnected]`; a tab that does not answer in time: `[page.timeout]`.
 - a missing target: `[page.invalid-args] <the page's message>`. Input that fails the schema is the tool runtime's own
   failure in a chat turn or code mode (`Invalid arguments for tool "page_<name>":`, one `- <field>: <message>` line
   per failing field, the arguments provided, then `Update the arguments and call the tool again.`), and a user error

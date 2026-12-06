@@ -27,7 +27,7 @@ export {engineCommands} from './browser-commands.js'
 
 export type {BackendStart, StartedBackend} from './harness-engine.js'
 
-export type {Outside, OutsideAgent, OutsideReply} from './outside.js'
+export type {Outside, OutsideAgent, OutsideCallOptions, OutsideReply} from './outside.js'
 
 export type {EngineDrive} from './drive.js'
 

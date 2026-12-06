@@ -16,6 +16,7 @@ import * as SkillPlugin from './skill.js'
 import * as UiAgentTools from '../tool/plugin/ui-agent.js'
 import * as ServerTools from '../tool/plugin/server.js'
 import * as SkillTool from '../tool/plugin/skill.js'
+import * as TabsTool from '../tool/plugin/tabs.js'
 import * as Tool from '@conciv/backend-app-api/core/tool'
 
 const services = [
@@ -40,6 +41,7 @@ const pre = [
   SkillPlugin.Plugin,
   SkillTool.Plugin,
   ServerTools.Plugin,
+  TabsTool.Plugin,
   UiAgentTools.Plugin,
 ] as const satisfies readonly InternalPlugin[]
 
