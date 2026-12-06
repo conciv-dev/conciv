@@ -2,7 +2,7 @@ import type {ParsedHistoryState} from '@tanstack/history'
 
 export const MAX_ENTRIES = 100
 
-type StackEntry = {readonly href: string; readonly state: ParsedHistoryState}
+export type StackEntry = {readonly href: string; readonly state: ParsedHistoryState}
 
 export type Stack = {readonly entries: readonly StackEntry[]; readonly index: number}
 
@@ -19,7 +19,7 @@ export function emptyStack(): Stack {
   return {entries: [{href: '/', state: freshState(0)}], index: 0}
 }
 
-function renumbered(entries: readonly StackEntry[]): StackEntry[] {
+export function renumbered(entries: readonly StackEntry[]): StackEntry[] {
   return entries.map((entry, position) => ({href: entry.href, state: {...entry.state, __TSR_index: position}}))
 }
 
