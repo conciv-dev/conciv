@@ -27,6 +27,23 @@ The plan, one PR each, off main:
 
 Not used: `@conciv/simulation`'s `driver`/`frontend`, a `MessagePort` link, the fake engine serving the simulation contracts.
 
+## Next PR (2026-12-06): one demo end to end on the real page plugin
+
+Status on main and the engine-anywhere stack:
+
+- Step 1 of the in-page ruling (`EngineRef`) is done: `ConcivInit.engine?: Engine` (`@conciv/protocol/widget`), made with `OpaqueEngine.createInstance` (`@internal/frontend-app-api`), bound by `app/src/mount-impl.tsx:148` with no socket (#1355).
+- The page plugin's `root` option is on main (`plugins/page/src/renderer.tsx:38`).
+- The fake engine runs plugins' real engine parts in the browser and answers every call through the engine's own handler and error mapping (#1440, stacked on #1437). This PR stacks on #1440.
+
+This PR is step 2: `getting-started/ask-about-page` only. Every other demo stays on today's path until step 3.
+
+- The docs page mounts the built widget (`createConciv` from `@conciv/app`, as `apps/site/src/lib/mount-live-widget.ts` does) with `engine` set to an `OpaqueEngine` over `await createFakeEngine({plugins: [page]})`, where `page` is the page plugin's real engine part. The page plugin's browser part is the widget's own built-in. Its options are `{root}`, a selector for the demo app the stage renders (`src/playground/pages/vite-react/vite-react-page.tsx`, a real React page with source annotations), and they reach the built-in through the engine's plugin list (`builtinOptions`), as the spec says. If the fake engine's plugin list cannot carry options, make it carry them the way the real engine's list does: no site-only path.
+- The model is scripted with `FakeLLM` (`text`, `toolCall`, `execute`, `thinking`). The page tools run for real on the demo app. The script asks only for what the real tools return on that page, and its reply text states only what those results say: rewrite the old script's invented results (`page_find` answering `src/App.tsx` line 7) from what the real tools return.
+- UI steps (typing the prompt, sending) call `createWidgetDom` on the widget's shadow root. Export `./drive/widget-dom` from `@internal/frontend-defaults` (maintainer yes, 2026-12-03).
+- Pacing and the stage's existing look stay. The script is the only fake part.
+- Nothing is deleted in this PR except what only this demo used.
+- Stop after this PR: screenshots and a short recording in Chromium and Firefox go to the maintainer before step 3.
+
 ## Why #1291 is slop
 
 - **It skipped the spec's own gate.** The spec says to build one demo end to end (`getting-started/ask-about-page`), show it to the maintainer in Chromium and Firefox, then the rest, then delete the old playground. #1291 converted every demo at once. Its body still says "in progress: tool rows compared with the real engine, pacing, and the full frame".
