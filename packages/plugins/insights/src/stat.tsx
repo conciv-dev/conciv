@@ -5,14 +5,14 @@ function Group(props: ComponentProps<'div'>): JSX.Element {
   return (
     <div
       {...rest}
-      class={`gap-x-6 gap-y-1 grid auto-cols-fr grid-flow-col grid-rows-[auto_auto] items-start ${local.class ?? ''}`}
+      class={`gap-x-6 gap-y-1 grid auto-cols-fr grid-flow-col grid-rows-label-value items-start ${local.class ?? ''}`}
     />
   )
 }
 
 function Root(props: ComponentProps<'dl'>): JSX.Element {
   const [local, rest] = splitProps(props, ['class'])
-  return <dl {...rest} class={`m-0 grid row-span-2 grid-rows-subgrid min-w-0 ${local.class ?? ''}`} />
+  return <dl {...rest} class={`margin-reset grid row-span-2 grid-rows-subgrid min-w-0 ${local.class ?? ''}`} />
 }
 
 function Label(props: ComponentProps<'dt'>): JSX.Element {
@@ -22,7 +22,9 @@ function Label(props: ComponentProps<'dt'>): JSX.Element {
 
 function ValueText(props: ComponentProps<'dd'>): JSX.Element {
   const [local, rest] = splitProps(props, ['class'])
-  return <dd {...rest} class={`text-chat-lg text-chat-text-hi m-0 truncate tabular-nums ${local.class ?? ''}`} />
+  return (
+    <dd {...rest} class={`text-chat-lg text-chat-text-hi margin-reset truncate tabular-nums ${local.class ?? ''}`} />
+  )
 }
 
 export const Stat = {Group, Root, Label, ValueText}

@@ -3,7 +3,7 @@ import {splitProps, type ComponentProps, type JSX} from 'solid-js'
 function Root(props: ComponentProps<'dl'>): JSX.Element {
   const [local, rest] = splitProps(props, ['class'])
   return (
-    <dl {...rest} class={`text-chat-sm m-0 gap-x-4 gap-y-2 grid grid-cols-[auto_minmax(0,1fr)] ${local.class ?? ''}`} />
+    <dl {...rest} class={`text-chat-sm margin-reset gap-x-4 gap-y-2 grid grid-cols-label-value ${local.class ?? ''}`} />
   )
 }
 
@@ -21,7 +21,7 @@ function ItemLabel(props: ComponentProps<'dt'>): JSX.Element {
 
 function ItemValue(props: ComponentProps<'dd'>): JSX.Element {
   const [local, rest] = splitProps(props, ['class'])
-  return <dd {...rest} class={`text-chat-text m-0 flex gap-1 min-w-0 items-center ${local.class ?? ''}`} />
+  return <dd {...rest} class={`text-chat-text margin-reset flex gap-1 min-w-0 items-center ${local.class ?? ''}`} />
 }
 
 export const DataList = {Root, Item, ItemLabel, ItemValue}

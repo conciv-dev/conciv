@@ -33,11 +33,11 @@ const BACKDROP =
   'inset-0 z-2147483646 is-hidden:hidden bg-chat-backdrop data-open:anim-drawer-backdrop-in data-closed:anim-drawer-backdrop-out'
 const POSITIONER = `inset-0 ${TOP_LAYER} flex is-hidden:hidden pointer-events-none items-end justify-center data-swipe-up:items-start data-swipe-left:items-stretch data-swipe-left:justify-start data-swipe-right:items-stretch data-swipe-right:justify-end`
 const CONTENT =
-  'relative flex is-hidden:hidden pointer-events-auto flex-col min-h-0 min-w-0 bg-chat-panel text-chat-text font-chat font-normal text-chat-body leading-chat border-chat-line data-[pass-through]:border-chat-line-2 data-[pass-through]:isolate data-[pass-through]:before:content-empty data-[pass-through]:before:absolute data-[pass-through]:before:inset-0 data-[pass-through]:before:-z-1 data-[pass-through]:before:rounded-inherit data-[pass-through]:before:bg-chat-fill-soft data-[pass-through]:before:pointer-events-none shadow-chat-lg focus-visible:outline-none trans-drawer after:content-empty after:absolute after:bg-inherit after:pointer-events-none [&>[data-part=header]+*]:pt-2'
+  'relative flex is-hidden:hidden pointer-events-auto flex-col min-h-0 min-w-0 bg-chat-panel text-chat-text font-chat font-normal text-chat-body leading-chat border-chat-line data-pass-through:border-chat-line-2 data-pass-through:isolate data-pass-through:before:content-empty data-pass-through:before:absolute data-pass-through:before:inset-0 data-pass-through:before:-z-1 data-pass-through:before:rounded-inherit data-pass-through:before:bg-chat-fill-soft data-pass-through:before:pointer-events-none shadow-chat-lg focus-visible:outline-none trans-drawer after:content-empty after:absolute after:bg-inherit after:pointer-events-none'
 const BOTTOM =
-  'data-swipe-down:w-full data-swipe-down:h-full data-swipe-down:max-h-96% data-swipe-down:border-t data-swipe-down:[padding-block-end:max(0px,var(--drawer-translate-y))] data-swipe-down:rounded-t-chat-surface-lg data-swipe-down:after:inset-x-0 data-swipe-down:after:top-full data-swipe-down:after:h-12 data-swipe-down:data-open:anim-drawer-in-bottom data-swipe-down:data-closed:anim-drawer-out-bottom'
+  'data-swipe-down:w-full data-swipe-down:h-full data-swipe-down:max-h-96% data-swipe-down:border-t data-swipe-down:pad-drawer-translate data-swipe-down:rounded-t-chat-surface-lg data-swipe-down:after:inset-x-0 data-swipe-down:after:top-full data-swipe-down:after:h-12 data-swipe-down:data-open:anim-drawer-in-bottom data-swipe-down:data-closed:anim-drawer-out-bottom'
 const TOP =
-  'data-swipe-up:w-full data-swipe-up:h-full data-swipe-up:max-h-96% data-swipe-up:border-b data-swipe-up:rounded-b-chat-surface-lg data-swipe-up:after:inset-x-0 data-swipe-up:after:bottom-full data-swipe-up:after:h-12 data-swipe-up:data-open:anim-drawer-in-top data-swipe-up:data-closed:anim-drawer-out-top [&[data-swipe-direction=up]>[data-part=grabber]]:items-start'
+  'data-swipe-up:w-full data-swipe-up:h-full data-swipe-up:max-h-96% data-swipe-up:border-b data-swipe-up:rounded-b-chat-surface-lg data-swipe-up:after:inset-x-0 data-swipe-up:after:bottom-full data-swipe-up:after:h-12 data-swipe-up:data-open:anim-drawer-in-top data-swipe-up:data-closed:anim-drawer-out-top child-grabber:data-swipe-up:items-start'
 const LEFT =
   'data-swipe-left:w-full data-swipe-left:max-w-100 data-swipe-left:border-r data-swipe-left:rounded-r-chat-surface-lg data-swipe-left:after:inset-y-0 data-swipe-left:after:right-full data-swipe-left:after:w-12 data-swipe-left:data-open:anim-drawer-in-left data-swipe-left:data-closed:anim-drawer-out-left'
 const RIGHT =
@@ -53,7 +53,8 @@ const INDENT =
 const HEADER = 'shrink-0 px-4 pt-4 after-grabber:pt-2 flex items-center gap-2'
 const TITLE = 'text-chat-text-hi text-sm font-semibold margin-reset flex-1 min-w-0'
 const DESCRIPTION = 'text-chat-text-2 text-chat-xs margin-reset'
-const BODY = 'flex-1 min-h-0 min-w-0 p-4 after-grabber:pt-2 overflow-x-auto overflow-y-auto overscroll-contain'
+const BODY =
+  'flex-1 min-h-0 min-w-0 p-4 after-grabber:pt-2 after-header:pt-2 overflow-x-auto overflow-y-auto overscroll-contain'
 const SWIPE_DIRECTION = {bottom: 'down', top: 'up', start: 'start', end: 'end'} as const
 
 type Placement = keyof typeof SWIPE_DIRECTION

@@ -62,7 +62,7 @@ function Title(props: {ui: InternalUi; text: string; focus: boolean}): JSX.Eleme
       }}
       tabIndex={-1}
       data-autofocus
-      class="text-chat-lg text-chat-text-hi font-medium m-0 outline-none min-w-0 break-anywhere line-clamp-3"
+      class="text-chat-lg text-chat-text-hi font-medium margin-reset outline-none min-w-0 break-anywhere line-clamp-3"
     >
       {props.text}
     </h3>
@@ -81,7 +81,7 @@ export function Details(props: DetailsProps): JSX.Element {
   return (
     <div class="flex flex-col gap-4 min-w-0">
       <div class="flex flex-col gap-1.5 min-w-0">
-        <p class="text-chat-sm text-chat-text-2 m-0 flex flex-wrap gap-x-1.5 gap-y-0.5 min-w-0 items-center">
+        <p class="text-chat-sm text-chat-text-2 margin-reset flex flex-wrap gap-x-1.5 gap-y-0.5 min-w-0 items-center">
           <props.ui.StatusDot tone={props.tone} />
           <For each={props.status}>
             {(part, index) => (
@@ -132,7 +132,12 @@ export function IdFact(props: {ui: InternalUi; label: string; id: string}): JSX.
 export function LinkFact(props: {ui: InternalUi; label: string; text: string; onOpen: () => void}): JSX.Element {
   return (
     <Fact label={props.label}>
-      <props.ui.Button size="small" variant="ghost" class="max-w-full min-w-0 -ms-2.5" onClick={() => props.onOpen()}>
+      <props.ui.Button
+        size="small"
+        variant="ghost"
+        class="ghost-bleed-start max-w-full min-w-0"
+        onClick={() => props.onOpen()}
+      >
         <span class="min-w-0 truncate">{props.text}</span>
         <span aria-hidden="true" class="text-chat-text-3">
           ›
@@ -147,7 +152,7 @@ export function DetailsSection(props: {title: string; action?: JSX.Element; chil
   return (
     <section aria-labelledby={id} class="flex flex-col gap-2 min-w-0">
       <div class="flex gap-2 min-h-7 items-center justify-between">
-        <h4 id={id} class="text-chat-sm text-chat-text font-medium m-0">
+        <h4 id={id} class="text-chat-sm text-chat-text font-medium margin-reset">
           {props.title}
         </h4>
         {props.action}

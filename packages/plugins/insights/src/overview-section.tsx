@@ -76,8 +76,8 @@ function bucketTicks(buckets: readonly Bucket[], width: number): number[] {
 }
 
 const TIP =
-  'relative px-2.5 py-1.5 w-max max-w-56 rounded-[8px] bg-chat-panel text-chat-text text-[12.5px] font-medium leading-[1.2] tracking-[-0.01em] [box-shadow:0_1px_2px_rgba(0,0,0,0.12),0_8px_24px_-8px_rgba(0,0,0,0.45)] flex flex-col gap-0.5 origin-bottom anim-presence-in'
-const TIP_ARROW = 'absolute bottom-px left-1/2 size-2 -m-1 rotate-45 rounded-[2px] bg-chat-panel'
+  'relative px-2.5 py-1.5 w-max max-w-56 rounded-lg bg-chat-panel text-chat-text text-chat-base font-medium leading-chat-tight tracking-chat-tight shadow-tooltip flex flex-col gap-0.5 origin-bottom anim-presence-in'
+const TIP_ARROW = 'absolute bottom-px left-1/2 size-2 -translate-x-1 translate-y-1 rotate-45 rounded-xs bg-chat-panel'
 const TIP_PLACEMENT = {use: tooltip, placement: 'top', offset: 6} as const
 
 function TipCard(props: {title: string; children?: JSX.Element}): JSX.Element {
@@ -161,7 +161,7 @@ function ChartBox(props: {
   const id = createUniqueId()
   return (
     <section aria-labelledby={id} class="flex flex-col gap-2 min-w-0">
-      <h3 id={id} class="text-chat-md text-chat-text font-normal m-0">
+      <h3 id={id} class="text-chat-md text-chat-text font-normal margin-reset">
         {props.title}
       </h3>
       <Show when={props.empty} fallback={<div class="min-w-0">{props.children}</div>}>

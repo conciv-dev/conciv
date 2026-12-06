@@ -46,7 +46,7 @@ const HEADER_CELL = 'text-chat-text-2 font-medium px-1.5 py-0.5 text-start bg-ch
 const CELL = 'px-1.5 py-0.5 truncate'
 const ROW = 'border-b border-chat-line'
 const ACTION_ROW =
-  'border-b border-chat-line cursor-pointer trans-bg hover:bg-chat-fill aria-[current=true]:bg-chat-fill-strong outline-none focus-visible:[outline:0.125rem_solid_var(--chat-accent)] focus-visible:[outline-offset:-0.125rem]'
+  'border-b border-chat-line cursor-pointer trans-bg hover:bg-chat-fill aria-current:bg-chat-fill-strong outline-none focus-visible:outline-focus focus-visible:-outline-offset-2'
 
 function readShownClass<Row>(column: Column<Row>, classes: Record<Size, string>): string {
   return column.shownFrom === undefined ? '' : classes[column.shownFrom]

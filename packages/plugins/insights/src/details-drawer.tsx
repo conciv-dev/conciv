@@ -114,7 +114,7 @@ function Header(props: {
           size="small"
           variant="ghost"
           icon="chevron-left"
-          class="shrink-0 max-w-[45%] -ms-2.5"
+          class="ghost-bleed-start shrink-0 max-w-45%"
           onClick={props.onBack}
         >
           <span class="sr-only">Back to </span>
