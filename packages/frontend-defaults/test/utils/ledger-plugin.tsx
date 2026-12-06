@@ -24,6 +24,9 @@ export const ledgerPlugin: ShellPlugin = {
                 <button type="button" onClick={() => ctx.layout.toggle(key, session())}>
                   Toggle ledger
                 </button>
+                <button type="button" onClick={() => ctx.layout.draft('Set up the project')}>
+                  Draft the setup
+                </button>
               </div>
             )}
           </Show>

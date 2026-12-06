@@ -356,17 +356,16 @@ export interface Layout {
    */
   settings(page: string): void
   /**
-   * Opens a new draft session in a directory on a server with its prompt filled in, for the user to review and send.
-   * Does nothing when the app does not list the server.
+   * Opens a new draft session in the app's project with the prompt filled in, for the user to review and send.
    *
-   * @param input - Where the draft runs and what it asks.
+   * @param prompt - What the draft asks.
    *
    * @example
    * ```ts
-   * ctx.layout.draft({ server: session.server.id, directory: session.directory, prompt: "Set up the project" })
+   * ctx.layout.draft('Set up the project')
    * ```
    */
-  draft(input: {readonly server: string; readonly directory: string; readonly prompt: string}): void
+  draft(prompt: string): void
 }
 
 export type StorageScope =

@@ -1,5 +1,5 @@
 import {call as callProcedure, ORPCError, Procedure, type AnyProcedure, type AnyRouter} from '@orpc/server'
-import {createORPCClient, type ClientLink} from '@orpc/client'
+import {createORPCClient, type ClientLink, type ClientOptions} from '@orpc/client'
 import {getAsyncIteratorObjectSchemasDetails, reconcileORPCError} from '@orpc/contract'
 import {
   createConnectionState,
@@ -111,8 +111,24 @@ export function fakeConnection(
       throw error instanceof ORPCError ? await reconcileORPCError(procedure['~orpc'].errorMap, error) : error
     }
   }
+  const retried = async (
+    path: readonly string[],
+    input: unknown,
+    callOptions: ClientOptions<RpcClientContext>,
+    attempt: number,
+  ): Promise<unknown> =>
+    invoke(path, input, callOptions.signal).catch(async (error: unknown) => {
+      const asked = callOptions.context.shouldRetry
+      const again =
+        typeof asked === 'function'
+          ? await asked({...callOptions, path: [...path], input, attempt, error, lastEventRetry: undefined})
+          : asked === true
+      if (!again) throw error
+      await new Promise((next) => setTimeout(next))
+      return retried(path, input, callOptions, attempt + 1)
+    })
   const link: ClientLink<RpcClientContext> = {
-    call: (path, input, callOptions) => invoke(path, input, callOptions.signal),
+    call: (path, input, callOptions) => retried(path, input, callOptions, 1),
   }
   const auth = createORPCClient<EngineClient>(link).auth
   const trustWithToken = async (token: string): Promise<boolean> => {
