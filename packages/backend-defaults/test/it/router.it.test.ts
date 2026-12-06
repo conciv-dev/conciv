@@ -171,7 +171,7 @@ describe.concurrent('outside agents', () => {
     await expect(outside.logs.write({events: []})).rejects.toMatchObject(
       refused("outside agents can't write the widget's logs"),
     )
-    const historyKey = {widget: 'host', tab: crypto.randomUUID(), writer: crypto.randomUUID()}
+    const historyKey = {widget: 'host', tab: `tab_${crypto.randomUUID()}`, writer: crypto.randomUUID()}
     await expect(outside.history.read(historyKey)).rejects.toMatchObject(
       refused("outside agents can't read or write the widget's history"),
     )
