@@ -45,7 +45,7 @@ The panel is about 480px wide; every wireframe is drawn at that width.
 ```
 
 1. **Header**:
-   - Above it, the drawer's drag handle.
+   - Above it, the drawer's drag handle, kept small as shadcn's: a 12px strip at the sheet's top with the bar at its bottom edge, then 8px to the header row, and 8px from the header row to the body's first line. The chrome above the first detail line is about 60px (it was about 95px: a 44px handle strip and 16px body padding), so at half height the details, not the header, fill the sheet. The handle is a cue, not the drag target: the whole sheet drags. While the sheet is dragged, its content follows the sheet's edge on every frame: dragging up from half shows more details as the sheet rises, never an empty area that fills in on release.
    - On the left, only after following a link inside the drawer: a back step naming the previous details ("‹ Error log"), then the current one's short name. With no steps, the left shows the current details' short name alone.
    - On the right, Previous and Next icon buttons that step to the neighbouring row of the list you came from without going back. They are disabled at the ends. ArrowUp and ArrowDown do the same while focus is in the header.
    - Then a ⋯ menu with the row's secondary actions (copy id, copy as JSON), and Close.
