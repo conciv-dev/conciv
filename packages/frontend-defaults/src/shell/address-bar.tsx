@@ -14,7 +14,7 @@ import {
   LIST_PANEL_GROUP_LABEL,
   LIST_PANEL_ITEM,
   TooltipIconButton,
-  TooltipIconButtonSlot,
+  Swap,
 } from '@conciv/ui-kit-system'
 import {useEngineReachability} from '../app/reachability.js'
 import {useAnnounce, useAppData} from '../app/context.js'
@@ -31,9 +31,8 @@ const RENAME_ROW = 'absolute inset-0 flex items-center min-w-0 text-chat-md lead
 const RENAME_ROOT = 'contents'
 const RENAME_INPUT =
   'flex-1 min-w-0 h-full bg-transparent border-none p-0 text-chat-md leading-inherit text-chat-text-hi font-medium focus:outline-none shadow-none focus-visible:shadow-none'
-const SWAP = 'inline-grid *:col-start-1 *:row-start-1'
-const SWAP_BUTTON = 'size-8 rounded-chat-surface-md focus-ring pointer-events-auto is-hidden:invisible'
-const SWAP_ICON = 'size-4 block trans-op-scale'
+const RENAME_BUTTON = 'size-8 rounded-chat-surface-md focus-ring'
+const RENAME_ICON = 'size-4 block'
 const EMPTY = 'py-1.5 px-optical-inset text-chat-md text-chat-text-3'
 const FIELD = 'relative flex-1 min-w-0 h-full flex items-center'
 const INPUT =
@@ -195,48 +194,30 @@ function keepsOpen(reason: string | undefined, matches: number): boolean {
   return matches === 0 && reason !== 'escape-key' && reason !== 'interact-outside'
 }
 
-function swapIcon(shown: boolean): string {
-  return shown ? SWAP_ICON : `${SWAP_ICON} opacity-0 scale-92`
-}
-
-function RenameButton(props: {saved: string}): JSX.Element {
+function RenameButton(props: {saved: string; ref: (element: HTMLButtonElement) => void}): JSX.Element {
   return (
     <Editable.Context>
       {(editor) => (
-        <span class={SWAP}>
-          <TooltipIconButtonSlot
-            tooltip="Rename session"
-            side="bottom"
-            class={SWAP_BUTTON}
-            wrapperClass="pointer-events-none"
-          >
-            {(buttonProps) => (
-              <Editable.EditTrigger
-                asChild={(triggerProps) => (
-                  <button {...buttonProps()} {...triggerProps({onClick: () => editor().setValue(props.saved)})}>
-                    <Pencil class={swapIcon(!editor().editing)} strokeWidth={1.75} aria-hidden="true" />
-                  </button>
-                )}
-              />
-            )}
-          </TooltipIconButtonSlot>
-          <TooltipIconButtonSlot
-            tooltip="Save name"
-            side="bottom"
-            class={SWAP_BUTTON}
-            wrapperClass="pointer-events-none"
-          >
-            {(buttonProps) => (
-              <Editable.SubmitTrigger
-                asChild={(triggerProps) => (
-                  <button {...buttonProps()} {...triggerProps()}>
-                    <Check class={swapIcon(editor().editing)} strokeWidth={2} aria-hidden="true" />
-                  </button>
-                )}
-              />
-            )}
-          </TooltipIconButtonSlot>
-        </span>
+        <TooltipIconButton
+          ref={props.ref}
+          tooltip={editor().editing ? 'Save name' : 'Rename session'}
+          side="bottom"
+          class={RENAME_BUTTON}
+          onClick={() => {
+            if (editor().editing) return editor().submit()
+            editor().setValue(props.saved)
+            editor().edit()
+          }}
+        >
+          <Swap.Root swap={editor().editing}>
+            <Swap.Indicator type="on">
+              <Check class={RENAME_ICON} strokeWidth={2} aria-hidden="true" />
+            </Swap.Indicator>
+            <Swap.Indicator type="off">
+              <Pencil class={RENAME_ICON} strokeWidth={1.75} aria-hidden="true" />
+            </Swap.Indicator>
+          </Swap.Root>
+        </TooltipIconButton>
       )}
     </Editable.Context>
   )
@@ -347,6 +328,7 @@ export function AddressBar(props: {
     onFocus: () => setField('typed', address()),
     onBlur: () => setField('typed', null),
   })
+  let renameButton: HTMLButtonElement | undefined
   const act = (item: AddressItem | undefined) => {
     setField('typed', null)
     requestAnimationFrame(input.blur)
@@ -388,6 +370,9 @@ export function AddressBar(props: {
           translations={{edit: 'Rename session', input: 'Session name', submit: 'Save name'}}
           onEditChange={(details) => setField('naming', details.edit)}
           onValueCommit={(details) => session.save(details.value)}
+          onInteractOutside={(event) => {
+            if (renameButton && event.detail.originalEvent.composedPath().includes(renameButton)) event.preventDefault()
+          }}
         >
           <span class={FIELD}>
             <Combobox.Label class="sr-only">Widget URL</Combobox.Label>
@@ -402,7 +387,7 @@ export function AddressBar(props: {
             <NameField parent={readParent(projectName(), tail())} shown={field.naming} />
           </span>
           <Show when={places.current()?.value === 'view:chat' && session.ready()}>
-            <RenameButton saved={session.saved()} />
+            <RenameButton saved={session.saved()} ref={(element) => (renameButton = element)} />
           </Show>
         </Editable.Root>
         {props.actions}
