@@ -11,8 +11,8 @@ type RawHub = {request: (method: string, params: Record<string, unknown>) => Pro
 
 const AnswerSchema = z.object({id: z.number(), result: z.unknown().optional(), error: z.unknown().optional()})
 
-function hubArgs(): string[] {
-  return [createRequire(import.meta.url).resolve('@conciv/cli/bin'), 'mcp', 'serve', '--agent', 'claude']
+function hubArgs(agent = 'claude'): string[] {
+  return [createRequire(import.meta.url).resolve('@conciv/cli/bin'), 'mcp', 'serve', '--agent', agent]
 }
 
 function rawHub(child: ChildProcessWithoutNullStreams): RawHub {
@@ -39,16 +39,16 @@ function rawHub(child: ChildProcessWithoutNullStreams): RawHub {
 }
 
 export const test = base.extend<{
-  hub: (home: string) => Promise<MCPClient>
+  hub: (home: string, agent?: string) => Promise<MCPClient>
   rawHub: (home: string) => RawHub
 }>({
   hub: async ({task: _task}, use) => {
     const clients: MCPClient[] = []
-    await use(async (home) => {
+    await use(async (home, agent) => {
       const client = await createMCPClient({
         transport: stdioTransport({
           command: process.execPath,
-          args: hubArgs(),
+          args: hubArgs(agent),
           env: {CONCIV_HOME: home, HOME: home},
         }),
       })

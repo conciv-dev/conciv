@@ -30,7 +30,13 @@ export type RequestSettlement =
 
 type Queueing = Extract<Action, {readonly type: 'queue' | 'queue_async'}>
 
-export type QueueStart = {agentId: string; action: Queueing; toolCallId: string; origin: Tool.Origin}
+export type QueueStart = {
+  agentId: string
+  action: Queueing
+  toolCallId: string
+  origin: Tool.Origin
+  client: string | null
+}
 
 type Play = (
   sessionId: SessionId,

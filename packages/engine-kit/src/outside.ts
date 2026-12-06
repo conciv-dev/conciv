@@ -27,6 +27,7 @@ export type Outside = {
   discover: (toolNames: string[]) => Promise<OutsideReply>
   call: (name: string, input?: unknown) => Promise<OutsideReply>
   execute: (typescriptCode: string) => Promise<OutsideReply>
+  wait: (jobs?: string[]) => Promise<OutsideReply>
 }
 
 async function connected<Value>(
@@ -76,5 +77,6 @@ export function outsideAgent(apiBase: string, token: string, agent: OutsideAgent
         .then(() => externalCallProgram(name, input))
         .then(execute),
     execute,
+    wait: (jobs) => callTool('wait_jobs', jobs === undefined ? {} : {jobs}),
   }
 }

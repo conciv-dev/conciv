@@ -64,6 +64,35 @@ export default Plugin.define({
         },
       })
       tools.add({
+        name: 'shelf_water_later',
+        description: 'Start watering a plant on the shelf; the caller is told when it is watered',
+        input: Plant,
+        output: z.object({plant: z.string(), watering: z.boolean()}),
+        execute: async ({plant}, tool) => {
+          const finished = Promise.withResolvers<string>()
+          watering.push(finished.resolve)
+          await ctx.job.start({
+            id: tool.id,
+            type: 'page-queue',
+            background: true,
+            recovery: {
+              kind: 'page-queue',
+              sessionID: tool.sessionId,
+              queueId: tool.id,
+              caller: {origin: tool.origin, client: tool.client},
+            },
+            metadata: {toolCallId: tool.id, origin: tool.origin},
+            run: () => finished.promise,
+          })
+          void ctx.job.deliver({
+            id: tool.id,
+            sessionID: tool.sessionId,
+            notice: async (info) => ({description: 'Watering finished', text: info.output ?? '', metadata: {}}),
+          })
+          return {output: {plant, watering: true}}
+        },
+      })
+      tools.add({
         name: 'shelf_caller',
         description: 'Say whose agent a call on the shelf runs as',
         input: z.object({}),

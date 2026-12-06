@@ -1,4 +1,4 @@
-import type {Origin as ToolOrigin} from '@conciv/protocol/schema/tool'
+import type {Caller} from '@conciv/protocol/schema/tool'
 import {Cause, Effect, Exit} from 'effect'
 import type {Maker} from '@conciv/protocol/schema/identifier'
 import {codeModeActivity, codeModeCallEvent, codeModeRowId, type ChatEvent} from '@conciv/types/chat-event-types'
@@ -36,7 +36,7 @@ export type CallDeps = {
   codeRunner: (
     sessionId: SessionId,
     publish: (chunk: ChatEvent) => void,
-    origin: ToolOrigin,
+    caller: Caller,
     capabilities?: readonly CodeCapability[],
   ) => Promise<CodeRunner | null>
   outsideCapabilities: (sessionId: SessionId) => Promise<CodeCapability[]>
@@ -142,8 +142,8 @@ async function allowedRun(admitted: Admitted, signal: AbortSignal, run: () => Pr
 
 export async function openCodeSession(deps: CallDeps, admitted: Admitted, request: CallRequest): Promise<CodeSession> {
   const {scope, tab} = admitted
-  const hub = request.trace.hub !== null
-  const origin = hub ? 'hub' : 'mcp'
+  const hub = request.trace.hub
+  const caller: Caller = hub === null ? {origin: 'mcp', client: null} : {origin: 'hub', client: hub.client}
   const run = {threadId: scope.id, live: await scope.run.live()}
   const mirror = request.trace.mirror(run, {
     publish: scope.stream.publish,
@@ -158,7 +158,7 @@ export async function openCodeSession(deps: CallDeps, admitted: Admitted, reques
     void mirror.show([codeModeActivity.snapshot(codeModeRowId(program.job), program)])
   }
   const capabilities = admitted.outside ? await deps.outsideCapabilities(scope.id) : undefined
-  const runner = await deps.codeRunner(scope.id, publish, origin, capabilities)
+  const runner = await deps.codeRunner(scope.id, publish, caller, capabilities)
   const calls: CallPublisher = {
     publish: mirror.publish,
     settle: mirror.settle,
@@ -181,7 +181,7 @@ export async function openCodeSession(deps: CallDeps, admitted: Admitted, reques
       if (sandbox === null) return missing(EXECUTE_TOOL_NAME)
       const result = await deps.codeModeJob<CodeExecuteResult>({
         sessionID: scope.id,
-        origin,
+        caller,
         callId,
         signal: request.signal,
         run: async (signal, report) => {
@@ -215,7 +215,7 @@ export async function openCodeSession(deps: CallDeps, admitted: Admitted, reques
         return runDirect(tool, input, calls)
       }),
     wait: async (jobs) => {
-      const waited = cappedValue(waitedReply(await deps.codeModeWait(scope.id, jobs, origin, emit), tab))
+      const waited = cappedValue(waitedReply(await deps.codeModeWait(scope.id, jobs, caller, emit), tab))
       return {content: [{type: 'text', text: safeStringify(waited)}]}
     },
   }

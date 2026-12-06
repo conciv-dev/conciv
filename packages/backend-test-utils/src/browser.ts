@@ -108,6 +108,7 @@ function engineOn(handle: EngineHandle, options: EngineStart): Engine {
       discover: (toolNames) => commands.concivOutsideDiscover(id, agent, toolNames),
       call: (name, input) => commands.concivOutsideCall(id, agent, name, input),
       execute: (typescriptCode) => commands.concivOutsideExecute(id, agent, typescriptCode),
+      wait: (jobs) => commands.concivOutsideWait(id, agent, jobs),
     }),
     reply: async (...replies) => {
       await commands.concivReply(id, replies.map(crossing))

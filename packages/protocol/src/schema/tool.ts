@@ -11,12 +11,15 @@ export type CallId = typeof CallId.Type
 
 export type Origin = 'hub' | 'mcp' | 'chat'
 
+export type Caller = {readonly origin: Origin; readonly client: string | null}
+
 export interface Context {
   readonly sessionId: Session.Id
   readonly agent: Agent.Id
   readonly messageId: SessionMessage.Id | undefined
   readonly id: CallId
   readonly origin: Origin
+  readonly client: string | null
   readonly progress: (update: Metadata) => Effect.Effect<void>
   readonly cancel?: Effect.Effect<void>
 }

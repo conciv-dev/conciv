@@ -74,6 +74,7 @@ export function callPluginTool(
         messageId: undefined,
         id: Tool.CallId.make(call.id),
         origin: call.widget || call.own ? 'chat' : 'mcp',
+        client: null,
         progress: () => Effect.void,
       }
       return (

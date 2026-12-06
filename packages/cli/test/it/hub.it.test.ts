@@ -15,7 +15,7 @@ describe('the hub', () => {
     return JSON.parse(TextReplySchema.parse(reply).content[0].text)
   }
 
-  test("an outside agent lists the open tabs with the project's instructions, runs a script on one, and reads a script still running after 10 s with wait_jobs, and a spec 2025 agent with no session still gets its answers (nothing can expire while it idles)", async ({
+  test("an outside agent lists the open tabs with the project's instructions, runs a script on one, and reads a script still running after 10 s with wait_jobs; a background job it starts is its own: wait_jobs returns it to that agent alone and never to the chat, and still answers it after the engine restarts; and a spec 2025 agent with no session still gets its answers (nothing can expire while it idles)", async ({
     createEngine,
     hub,
     rawHub,
@@ -24,21 +24,30 @@ describe('the hub', () => {
       {plugins: ['./test/fixtures/plugins/plant-shelf'], hubAccess: 'open', systemPrompt: 'Water plants before noon.'},
       {clock: 'test'},
     )
-    withHomeDb(await prepareHome(engine.home), (db) => recordHubConnection(db, 'claude', Date.now()))
+    withHomeDb(await prepareHome(engine.home), (db) => {
+      recordHubConnection(db, 'claude', Date.now())
+      recordHubConnection(db, 'codex', Date.now())
+    })
     const widget = makeRpcClient(engine.address.apiBase, {token: engine.address.token})
     const {sessionId: tab} = await widget.sessions.create()
-    const changes = (await widget.tabs.changes())[Symbol.asyncIterator]()
-    await changes.next()
-    const widgetGone = new AbortController()
-    const open = widget.tabs.open(
-      {
-        sessionId: tab,
-        connectionId: 'widget-1',
-        tab: {id: BROWSER_TAB, url: SHELF_URL, title: 'Plant shelf', focused: true, visible: true},
-      },
-      {signal: widgetGone.signal},
-    )
-    await changes.next()
+    await widget.sessions.rename({sessionId: tab, title: 'Plant shelf'})
+    const openWidget = async () => {
+      const changes = (await widget.tabs.changes())[Symbol.asyncIterator]()
+      await changes.next()
+      const gone = new AbortController()
+      const open = widget.tabs.open(
+        {
+          sessionId: tab,
+          connectionId: 'widget-1',
+          tab: {id: BROWSER_TAB, url: SHELF_URL, title: 'Plant shelf', focused: true, visible: true},
+        },
+        {signal: gone.signal},
+      )
+      await changes.next()
+      await changes.return?.()
+      return {gone, open}
+    }
+    const first = await openWidget()
     const agent = await hub(engine.home)
 
     const tools = await agent.tools()
@@ -83,13 +92,36 @@ describe('the hub', () => {
       jobs: [{job: result.job, status: 'completed', output: expect.stringContaining('fern is watered')}],
     })
 
+    const waterLater = (plant: string) =>
+      agent.callTool('execute_typescript', {
+        typescriptCode: `return await external_shelf_water_later({plant: '${plant}'})`,
+        tab,
+      })
+    expect(readText(await waterLater('ivy'))).toEqual({result: {plant: 'ivy', watering: true}, logs: []})
+    await expect(engine.rpc.call('plant-shelf', 'watered', {plant: 'ivy'})).resolves.toEqual({plant: 'ivy', told: 1})
+    const codex = await hub(engine.home, 'codex')
+    expect(readText(await codex.callTool('wait_jobs', {tab}))).toEqual({jobs: []})
+    expect(readText(await agent.callTool('wait_jobs', {tab}))).toEqual({
+      jobs: [{job: expect.any(String), status: 'completed', output: 'ivy is watered'}],
+    })
+    expect(JSON.stringify((await widget.chat.hydrate({sessionId: tab})).messages)).not.toContain('ivy is watered')
+
+    expect(readText(await waterLater('moss'))).toEqual({result: {plant: 'moss', watering: true}, logs: []})
+    first.gone.abort()
+    await expect(first.open).rejects.toThrow()
+    await engine.restart()
+    const second = await openWidget()
+    expect(readText(await agent.callTool('wait_jobs', {tab}))).toEqual({
+      jobs: [{job: expect.any(String), status: 'cancelled', error: 'Interrupted by server restart.'}],
+    })
+
     expect(readText(await rawHub(engine.home).request('tools/call', {name: 'list_tabs', arguments: {}}))).toEqual({
       tabs: [expect.objectContaining({tab})],
       unreachable: [],
     })
 
-    widgetGone.abort()
-    await expect(open).rejects.toThrow()
+    second.gone.abort()
+    await expect(second.open).rejects.toThrow()
   })
 
   test('an engine the hub cannot use is listed as unreachable: one that speaks a newer hub protocol, and one whose MCP address is off this machine', async ({

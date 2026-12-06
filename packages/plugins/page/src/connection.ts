@@ -429,7 +429,12 @@ export const make = Effect.fn('PageConnection.make')(function* (
           type: 'page-queue',
           title: 'Queued page actions',
           metadata: {toolCallId: given.toolCallId, origin: given.origin},
-          recovery: {kind: 'page-queue', sessionID: sessionId, queueId: started.queueId},
+          recovery: {
+            kind: 'page-queue',
+            sessionID: sessionId,
+            queueId: started.queueId,
+            caller: {origin: given.origin, client: given.client},
+          },
           run: Deferred.await(started.done).pipe(Effect.map(queueNotice)),
         })
         if (mode === 'block') {
@@ -440,22 +445,13 @@ export const make = Effect.fn('PageConnection.make')(function* (
         }
         const job = yield* ctx.job.background(id)
         if (!job?.notificationID) return yield* Effect.interrupt
-        const notificationID = job.notificationID
-        if (given.origin !== 'hub')
-          yield* Effect.gen(function* () {
-            const {info} = yield* ctx.job.wait({id})
-            if (!info || info.status === 'cancelled') return
-            const result = yield* Deferred.await(started.done)
-            yield* ctx.session
-              .synthetic({id: notificationID, sessionID: sessionId, ...queueJobNotice(id, result)})
-              .pipe(Effect.catchIf(sessionNotFound, () => Effect.void))
-            yield* ctx.job.completeBackground(notificationID)
-          }).pipe(
-            Effect.catchCause((cause) =>
-              Effect.logWarning(`Queue ${started.queueId} could not reach its session`, cause),
-            ),
-            Effect.forkIn(work),
-          )
+        yield* ctx.job
+          .deliver({
+            id,
+            sessionID: sessionId,
+            notice: () => Deferred.await(started.done).pipe(Effect.map((result) => queueJobNotice(id, result))),
+          })
+          .pipe(Effect.forkIn(work))
         if (mode === 'background') {
           const handle: PageQueueHandle = {queueId: started.queueId, actions: started.actions}
           return handle

@@ -872,8 +872,8 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
   )
   const codeModeJob: CodeModeJob = (input) =>
     pluginHost.runPromise(runCodeModeJob(opts.ids, programs, input), {signal: input.signal})
-  const codeModeWait: CodeModeWait = (sessionID, ids, origin, emit) =>
-    pluginHost.runPromise(waitSessionJobs(sessionID, ids, WAIT_JOBS_MS, origin, programs, emit))
+  const codeModeWait: CodeModeWait = (sessionID, ids, caller, emit) =>
+    pluginHost.runPromise(waitSessionJobs(sessionID, ids, WAIT_JOBS_MS, caller, programs, emit))
   const plane = await inSpan(tracer, 'Engine.createChatPlane', {}, () =>
     createChatPlane({
       cwd: opts.cwd,
@@ -984,8 +984,8 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
   }
   const tabRowDeps: TabRowDeps = {chat: chatDeps, project, pluginHost}
   const mcp: McpVars['mcp'] = {
-    codeRunner: (sessionId, publish, origin, capabilities) =>
-      plane.codeRunner(sessionId, publish, origin, capabilities),
+    codeRunner: (sessionId, publish, caller, capabilities) =>
+      plane.codeRunner(sessionId, publish, caller, capabilities),
     driving: (sessionId) => plane.driving(sessionId),
     outsideCapabilities: async (sessionId) =>
       outsideRunCapabilities(await withPluginTools(sessionId, offeredCapabilities(sessionId))),

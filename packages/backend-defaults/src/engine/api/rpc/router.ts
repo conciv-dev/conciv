@@ -29,7 +29,6 @@ import {rowById} from '../../sessions/session-rows.js'
 import {buildHarnessMenuEntry, buildHarnessMeta, sessionsRouter, streamHarnessMenu} from './sessions.js'
 import {relayEvents} from './relay-events.js'
 import {tabsRouter} from './tabs.js'
-import {jobsRouter} from './jobs.js'
 import {credentialRouter} from './credential.js'
 import {integrationRouter} from './integration.js'
 import {logsRouter} from './logs.js'
@@ -382,7 +381,6 @@ export function makeRpcRouter(deps: RpcDeps): ContractedRouter<typeof contract, 
     auth: deps.auth,
     sessions: sessionsRouter(deps),
     tabs: tabsRouter(),
-    jobs: jobsRouter(),
     credential: credentialRouter(),
     integration: integrationRouter(),
     logs: logsRouter(),

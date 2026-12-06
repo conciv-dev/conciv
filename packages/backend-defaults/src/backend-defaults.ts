@@ -1,4 +1,4 @@
-import type {Origin as ToolOrigin} from '@conciv/protocol/schema/tool'
+import type {Caller} from '@conciv/protocol/schema/tool'
 import {and, eq, isNotNull} from 'drizzle-orm'
 import {Effect} from 'effect'
 import {
@@ -115,7 +115,7 @@ export type ChatPlane = {
   codeRunner: (
     sessionId: SessionId,
     publish: (chunk: ChatEvent) => void,
-    origin: ToolOrigin,
+    caller: Caller,
     capabilities?: readonly CodeCapability[],
   ) => Promise<CodeRunner | null>
   wake: (sessionId: SessionId) => Promise<void>
@@ -259,12 +259,12 @@ export async function createChatPlane(deps: ChatPlaneDeps): Promise<ChatPlane> {
   const buildCodeRunner = async (
     sessionId: SessionId,
     publish: (chunk: ChatEvent) => void,
-    origin: ToolOrigin,
+    caller: Caller,
     given: readonly CodeCapability[] | undefined,
   ): Promise<CodeRunner | null> => {
     const model = (await deps.sessions.row(sessionId))?.model ?? null
     const capabilities = given ?? (await deps.capabilities(sessionId))
-    const toolSet = chatToolSet(capabilities, {sessionId, agentId: sessionId, model, origin}, deps.driver !== null)
+    const toolSet = chatToolSet(capabilities, {sessionId, agentId: sessionId, model, ...caller}, deps.driver !== null)
     const runner = server.codeRunner(toolSet.codeMode, toolSet.search)
     if (runner === null && toolSet.direct.length === 0) return null
     const emit = (name: string, value: Record<string, unknown>) =>
@@ -339,9 +339,9 @@ export async function createChatPlane(deps: ChatPlaneDeps): Promise<ChatPlane> {
       wake(sessionId).catch((error: unknown) => {
         deps.runtime.runFork(Effect.logError('[chat] waking a session for its inbox failed', {sessionId, error}))
       }),
-    codeRunner: (sessionId, publish, origin, given) =>
+    codeRunner: (sessionId, publish, caller, given) =>
       inSpan(deps.tracer, 'ChatPlane.codeRunner', {'conciv.session.id': sessionId}, () =>
-        buildCodeRunner(sessionId, publish, origin, given),
+        buildCodeRunner(sessionId, publish, caller, given),
       ),
   }
 }

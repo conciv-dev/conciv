@@ -318,7 +318,7 @@ export function turnHooks(
       const toolSet = async () =>
         chatToolSet(
           await deps.capabilities(sessionId),
-          {sessionId, agentId: sessionId, model, origin: 'chat'},
+          {sessionId, agentId: sessionId, model, origin: 'chat', client: null},
           context.codeMode,
         )
       const config = await harness.chatConfig({

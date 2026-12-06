@@ -1,0 +1,43 @@
+import {Effect} from 'effect'
+import type {SessionId} from '@conciv/protocol/schema/session-id'
+import * as Job from '../job.js'
+import * as Session from '../session.js'
+import type {Caller, Recovery} from './recovery.js'
+
+type Notice = {readonly description: string; readonly text: string; readonly metadata: Record<string, unknown>}
+
+const CHAT: Caller = {origin: 'chat', client: null}
+
+function readOwner(recovery: Recovery): Caller {
+  return (recovery.kind === 'codemode' || recovery.kind === 'page-queue') && recovery.caller !== undefined
+    ? recovery.caller
+    : CHAT
+}
+
+export function ownedBy(recovery: Recovery, caller: Caller): boolean {
+  const owner = readOwner(recovery)
+  return owner.origin === caller.origin && owner.client === caller.client
+}
+
+const pendingRow = Effect.fn('Job.pendingRow')(function* (notificationID: string) {
+  const jobs = yield* Job.Service
+  return (yield* jobs.pendingBackground).find((row) => row.notificationID === notificationID)
+})
+
+export const deliver = Effect.fn('Job.deliver')(function* (
+  id: string,
+  sessionID: SessionId,
+  notice: (info: Job.Info) => Effect.Effect<Notice>,
+) {
+  const jobs = yield* Job.Service
+  const sessions = yield* Session.Service
+  const {info} = yield* jobs.wait({id})
+  if (info === undefined || info.status === 'cancelled' || info.notificationID === undefined) return
+  const notificationID = info.notificationID
+  const row = yield* pendingRow(notificationID)
+  if (row === undefined || readOwner(row.recovery).origin === 'hub') return
+  yield* sessions.wait(sessionID)
+  if ((yield* pendingRow(notificationID)) === undefined) return
+  yield* sessions.synthetic({id: notificationID, sessionID, ...(yield* notice(info))})
+  yield* jobs.completeBackground(notificationID)
+})
