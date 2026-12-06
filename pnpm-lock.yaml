@@ -162,9 +162,6 @@ catalogs:
     '@sentry/tanstackstart-react':
       specifier: 11.18.0
       version: 11.18.0
-    '@shikijs/langs-precompiled':
-      specifier: 4.5.0
-      version: 4.5.0
     '@shikijs/magic-move':
       specifier: ^4.5.0
       version: 4.5.0
@@ -1278,9 +1275,6 @@ importers:
       '@internal/vitest-config':
         specifier: workspace:*
         version: link:../../packages/vitest-config
-      '@shikijs/langs-precompiled':
-        specifier: 'catalog:'
-        version: 4.5.0
       '@storybook/addon-a11y':
         specifier: ^10.6.4
         version: 10.6.5(storybook@10.6.5(@types/react@19.3.0)(prettier@3.9.10)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))
@@ -1368,9 +1362,6 @@ importers:
       remend:
         specifier: 'catalog:'
         version: 1.4.0
-      shiki:
-        specifier: 'catalog:'
-        version: 4.6.0
       solid-js:
         specifier: 1.9.20
         version: 1.9.20
@@ -5888,18 +5879,12 @@ importers:
       '@fontsource/source-sans-3':
         specifier: ^5.3.1
         version: 5.3.1
-      '@shikijs/langs-precompiled':
-        specifier: 'catalog:'
-        version: 4.5.0
       '@solid-primitives/event-listener':
         specifier: 'catalog:'
         version: 2.4.6(solid-js@1.9.20)
       '@solid-primitives/keyed':
         specifier: 'catalog:'
         version: 1.5.3(solid-js@1.9.20)
-      '@solid-primitives/map':
-        specifier: 'catalog:'
-        version: 0.7.4(solid-js@1.9.20)
       '@solid-primitives/media':
         specifier: 'catalog:'
         version: 2.3.6(solid-js@1.9.20)
@@ -5930,9 +5915,6 @@ importers:
       pele:
         specifier: 'catalog:'
         version: 1.13.0
-      shiki:
-        specifier: 'catalog:'
-        version: 4.6.0
       zod:
         specifier: 'catalog:'
         version: 4.6.7
@@ -12290,10 +12272,6 @@ packages:
     resolution: {integrity: sha512-aggd6Q7SuJOXNnsUbfG2XesxBJKBMAw/PDTUo9PyRjMaaJJ2dNrI+q0C+25ARXAK9yLHAlwxc9oRT2u68YKZ7w==}
     engines: {node: '>=20'}
 
-  '@shikijs/langs-precompiled@4.5.0':
-    resolution: {integrity: sha512-l6x3sNA4qvSQPtFogjhVj9IjjYhQ6Z4zy+E2vP5/PteFYCtT7GR7xZIjUT8QQKgA7k6glMDQXI0265qmIkJXLg==}
-    engines: {node: '>=20'}
-
   '@shikijs/langs@3.23.0':
     resolution: {integrity: sha512-2Ep4W3Re5aB1/62RSYQInK9mM3HsLeB91cHqznAJMuylqjzNVAVCMnNWRHFtcNHXsoNRayP9z1qj4Sq3nMqYXg==}
 
@@ -12335,10 +12313,6 @@ packages:
 
   '@shikijs/types@3.23.0':
     resolution: {integrity: sha512-3JZ5HXOZfYjsYSk0yPwBrkupyYSLpAE26Qc0HLghhZNGTZg/SKxXIIgoxOpmmeQP0RRSDJTk1/vPfw9tbw+jSQ==}
-
-  '@shikijs/types@4.5.0':
-    resolution: {integrity: sha512-drtPrtD8N0DENyD2cyt6Ajy+IWsiCLgMxODwLTpvH1UsN6a9jf90tNTPjqwHvA+0Lzu9e0txk8DjfqH1p9UJRw==}
-    engines: {node: '>=20'}
 
   '@shikijs/types@4.6.0':
     resolution: {integrity: sha512-+ENG1adsKt/X7cRYw1Nl7BEpBmPOjmQ7bR/eGmHuMlT8gtOFf3KEi5l31DJYyAWhW6Y6bjP1plU7FmaxWGENFw==}
@@ -27052,11 +27026,6 @@ snapshots:
       '@shikijs/types': 4.6.0
       '@shikijs/vscode-textmate': 10.1.0
 
-  '@shikijs/langs-precompiled@4.5.0':
-    dependencies:
-      '@shikijs/types': 4.5.0
-      oniguruma-to-es: 4.3.6
-
   '@shikijs/langs@3.23.0':
     dependencies:
       '@shikijs/types': 3.23.0
@@ -27090,11 +27059,6 @@ snapshots:
       '@shikijs/types': 4.6.0
 
   '@shikijs/types@3.23.0':
-    dependencies:
-      '@shikijs/vscode-textmate': 10.1.0
-      '@types/hast': 3.0.5
-
-  '@shikijs/types@4.5.0':
     dependencies:
       '@shikijs/vscode-textmate': 10.1.0
       '@types/hast': 3.0.5
