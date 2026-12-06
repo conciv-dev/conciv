@@ -288,7 +288,7 @@ and adds it with `ctx.add(Style, css)` (`packages/plugins/whiteboard/src/plugin-
 
 A mounted session's `browserTab` (`packages/frontend-plugin-api/src/host-apis.ts:213`) is the browser tab this
 widget opened for it, the id the engine lists in `tabs.list`; the engine part reads the list with
-`ctx.browserTabs` (`packages/backend-plugin-api/src/effect/plugin.ts:51`).
+`ctx.browserTabs` (`packages/backend-plugin-api/src/effect/plugin.ts:52`).
 
 `experimental()` from `@conciv/frontend-plugin-api/vite` builds `src/plugin-experimental.tsx` into
 `dist/plugin-experimental.cjs` by default; `entry` and `outFile` change both

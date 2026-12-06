@@ -102,6 +102,7 @@ catalog:
   '@solid-primitives/date': '^2.1.8'
   '@solid-primitives/event-listener': '^2.4.6'
   '@solid-primitives/keyed': '^1.5.3'
+  '@solid-primitives/lifecycle': '^0.1.2'
   '@solid-primitives/map': '^0.7.4'
   '@solid-primitives/media': '^2.3.6'
   '@solid-primitives/resize-observer': '^2.2.0'

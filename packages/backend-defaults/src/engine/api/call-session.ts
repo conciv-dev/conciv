@@ -17,6 +17,7 @@ import {
 import type {HarnessSessionId, SessionId} from '@conciv/types/chat-types'
 import {EXECUTE_TOOL_NAME, ExecuteResultSchema, type ExecuteResult} from '@conciv/protocol/execute-schemas'
 import {aiErrors, declaredText} from '@conciv/errors'
+import {EvlogError} from 'evlog'
 import type {SessionScope} from '../runtime/scope-types.js'
 import type {EngineRuntime} from '../lib/logging.js'
 import {
@@ -277,7 +278,9 @@ function stoppedText(name: string): string {
 
 function readFailure(exit: Exit.Exit<unknown, unknown>, name: string): string {
   if (Exit.isSuccess(exit)) return ''
-  return Exit.hasInterrupts(exit) ? stoppedText(name) : failureText(Cause.squash(exit.cause))
+  if (Exit.hasInterrupts(exit)) return stoppedText(name)
+  const failure = Cause.squash(exit.cause)
+  return EvlogError.isEvlogError(failure) ? failure.message : failureText(failure)
 }
 
 function readExecuted(exit: Exit.Exit<unknown, unknown>): ExecuteResult {

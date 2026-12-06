@@ -1,6 +1,7 @@
 import {Effect, JsonSchema, Schema} from 'effect'
 import type {StandardSchemaV1} from '@standard-schema/spec'
 import type * as Agent from './agent.js'
+import type {BrowserTab} from './browser-tab.js'
 import type * as Session from './session.js'
 import type * as SessionMessage from './session-message.js'
 
@@ -23,6 +24,12 @@ export interface Context {
   readonly clientSession: string | null
   readonly progress: (update: Metadata) => Effect.Effect<void>
   readonly cancel?: Effect.Effect<void>
+  /** @remarks The browser tab the call runs in, resolved by the platform; set only for a tool whose options declare `inTab`. */
+  readonly tab?: BrowserTab
+}
+
+export interface TabContext extends Context {
+  readonly tab: BrowserTab
 }
 
 export interface Namespace {
@@ -33,6 +40,12 @@ export interface Namespace {
 interface BaseOptions {
   readonly namespace?: string
   readonly permission?: string
+  /**
+   * @remarks The tool runs in one of the session's browser tabs. The platform adds an optional `tabId` to the input the agent
+   * sees, picks the tab (the one named, else the first `browser_tabs.list` lists), fails the call when there is none, and calls
+   * `execute` with the input without `tabId` and the tab on `context.tab`.
+   */
+  readonly inTab?: boolean
 }
 
 export type Options = BaseOptions &
@@ -106,14 +119,20 @@ export interface Result<Output extends ValueSchema<any> | undefined = ValueSchem
   readonly metadata?: Metadata
 }
 
+export type ExecuteContext<InTab extends boolean> = [InTab] extends [true] ? TabContext : Context
+
 export type Info<
   Input extends ValueSchema<any> = ValueSchema<any>,
   Output extends ValueSchema<any> | undefined = ValueSchema<any> | undefined,
+  InTab extends boolean = boolean,
 > = {
   readonly name: string
   readonly input: Input
   readonly description: string
-  readonly execute: (input: InputValue<Input>, context: Context) => Effect.Effect<Result<Output>, Error>
+  execute(input: InputValue<Input>, context: ExecuteContext<InTab>): Effect.Effect<Result<Output>, Error>
   readonly output?: Output
-  readonly options?: Options
-}
+} & Placement<InTab>
+
+export type Placement<InTab extends boolean> = [InTab] extends [true]
+  ? {readonly options: Options & {readonly inTab: true}}
+  : {readonly options?: Options & {readonly inTab?: InTab}}

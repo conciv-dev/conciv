@@ -1,11 +1,21 @@
 import {join} from 'node:path'
 import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
+import * as NodePath from '@effect/platform-node/NodePath'
 import {SqliteClient} from '@effect/sql-sqlite-node'
 import {tempDir} from '@internal/vitest-config/temp-dir'
 import {sql} from 'drizzle-orm'
 import {makeWithDefaults} from 'drizzle-orm/effect-sqlite-node'
 import {Effect, Layer, Redacted, type Scope} from 'effect'
-import {Bus, Credential, Database, EffectFlock, FSUtil, Global, Identifier} from '../../src/backend-app-api.js'
+import {
+  Bus,
+  Credential,
+  Database,
+  EffectFlock,
+  EventJournalDrizzle,
+  FSUtil,
+  Global,
+  Identifier,
+} from '../../src/backend-app-api.js'
 import * as IntegrationSchema from '@conciv/protocol/schema/integration'
 
 export const integrationId = IntegrationSchema.Id.make('figma')
@@ -46,12 +56,13 @@ const store = Layer.unwrap(
     const root = tempDir('conciv-credential-')
     const roots = {cache: join(root, 'cache'), config: root, state: join(root, 'state'), log: join(root, 'log')}
     return Credential.layer.pipe(
-      Layer.provide(EffectFlock.layer),
+      Layer.provide(EffectFlock.layer({pid: process.pid, hostname: 'credential-test'})),
       Layer.provide(Global.layerWith(roots)),
       Layer.provide(FSUtil.layer),
       Layer.provide(Bus.configured()),
+      Layer.provide(EventJournalDrizzle.layerDrizzle),
       Layer.provide(memoryDatabase),
-      Layer.provide(NodeFileSystem.layer),
+      Layer.provide(Layer.merge(NodeFileSystem.layer, NodePath.layer)),
       Layer.provide(Layer.succeed(Identifier.Service, Identifier.makeMaker())),
     )
   }),

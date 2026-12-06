@@ -4,13 +4,20 @@ import {useNotices} from '../shell/notice-context.js'
 
 const START_FAILED = 'Could not start a new session. Check that the engine is running, then try again.'
 
+export function useStartFailed(): (error: unknown) => void {
+  const notices = useNotices()
+  return (error) => {
+    log.error({action: 'sessions', message: 'could not start a new session', error})
+    notices.notify(START_FAILED, {tone: 'danger'})
+  }
+}
+
 export function useStartSession(): () => Promise<{sessionId: string}> {
   const appData = useAppData()
-  const notices = useNotices()
+  const startFailed = useStartFailed()
   return () =>
     appData.createSession().catch((error: unknown) => {
-      log.error({action: 'sessions', message: 'could not start a new session', error})
-      notices.notify(START_FAILED, {tone: 'danger'})
+      startFailed(error)
       throw error
     })
 }

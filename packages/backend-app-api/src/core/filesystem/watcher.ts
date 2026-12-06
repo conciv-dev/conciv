@@ -2,7 +2,7 @@ import {hasMagic} from 'glob'
 import picomatch from 'picomatch'
 import {FSUtil} from '../../util/fs-util.js'
 import {isRecord} from '../../util/record.js'
-import {Cause, Config, Context, Effect, Exit, Layer, Option, PubSub, RcMap, Scope, Stream} from 'effect'
+import {Cause, Config, Context, Effect, Exit, Layer, Option, Path, PubSub, RcMap, Scope, Stream} from 'effect'
 import {lazy} from '../util/lazy.js'
 import {watch} from 'node:fs'
 import path from 'path'
@@ -167,6 +167,7 @@ export const layer = () =>
 
 export const testLayer = Layer.effectContext(
   Effect.gen(function* () {
+    const platformPath = yield* Path.Path
     const subscriptions: WatchInput[] = []
     const active = new Map<(update: Update) => void, (path: string) => boolean>()
     const native = Native.of({
@@ -186,7 +187,10 @@ export const testLayer = Layer.effectContext(
             if (input.type === 'file') return target === input.target
             if (input.type === 'entries')
               return path.dirname(target) === input.target && input.names.includes(path.basename(target))
-            return FSUtil.contains(input.target, target) && !ignored.some((entry) => FSUtil.contains(entry, target))
+            return (
+              FSUtil.contains(platformPath, input.target, target) &&
+              !ignored.some((entry) => FSUtil.contains(platformPath, entry, target))
+            )
           })
           return {
             unsubscribe: () => {

@@ -19,8 +19,7 @@ import {BrowserTabUrl} from '@conciv/frontend-plugin-api/page'
 import {openBrowserTab} from '../browser-tab/open-browser-tab'
 import type {StandardSchemaV1} from '@standard-schema/spec'
 import {createORPCClient} from '@orpc/client'
-import {z} from 'zod'
-import {useParams, useRouteContext, useRouter, useRouterState, useSearch} from '@tanstack/solid-router'
+import {useMatch, useParams, useRouteContext, useRouter, useRouterState, useSearch} from '@tanstack/solid-router'
 import {formatForDisplay} from '@tanstack/solid-hotkeys'
 import {useQuery} from '@conciv/client'
 import type {EngineClient} from '@conciv/client'
@@ -64,7 +63,7 @@ import {
 import {createSessionRun} from '../../app/live-sessions.js'
 import {createMediaQuery, createPrefersDark} from '@solid-primitives/media'
 import {PHONE_MEDIA_QUERY} from '@internal/frontend-app-api/lib/media-query'
-import {quickPaneIds, quickSearchFor} from '../../lib/quick-search'
+import {quickSearchFor} from '../../lib/quick-search'
 import type {ComposerInputHandle} from '../../pane/composer-input-adapter'
 import {appendDraft, settleKeptSave} from '../../pane/draft-storage'
 import {engineOlderThanWidget, engineVersionQueryOptions} from '../../shell/engine-notice'
@@ -107,8 +106,8 @@ type Attached = {
   layout: Pick<Layout, 'open' | 'close' | 'toggle' | 'hide' | 'state'> & {
     stored(plugin: string, session: SessionRef): readonly string[]
   }
-  settings: (plugin: string, page?: string) => void
-  draft: (plugin: string, input: Parameters<Layout['draft']>[0]) => void
+  settings: (plugin: string, page: string) => void
+  draft: (plugin: string, prompt: string) => void
   mode: Accessor<'light' | 'dark'>
   routing: Accessor<boolean>
   directory: string
@@ -135,8 +134,6 @@ const TOAST_TONE: Record<NonNullable<ToastOptions['variant']>, NoticeTone> = {
   error: 'danger',
   loading: 'info',
 }
-
-const HostSettingsTab = z.enum(['general', 'shortcuts', 'plugins', 'advanced'])
 
 function openInput(file: string, position: {line: number; column?: number} | undefined) {
   if (position === undefined) return {file}
@@ -434,7 +431,7 @@ export function createHostApis() {
       stored: (session) => current()?.layout.stored(plugin, session) ?? [],
       scroll: undefined,
       settings: (page) => write((value) => value.settings(plugin, page)),
-      draft: (input) => write((value) => value.draft(plugin, input)),
+      draft: (prompt) => write((value) => value.draft(plugin, prompt)),
     }),
     ui: () => ui,
   }
@@ -468,10 +465,9 @@ function useRoutedSessions() {
     const id = params().sessionId
 
     if (id !== undefined) return {shown: [id], routed: id, view: params().view, quick: false}
-    const panes = search().panes
+    const shown: string[] | undefined = search().panes
 
-    if (panes === undefined) return {shown: [], routed: undefined, view: undefined, quick: false}
-    const shown = quickPaneIds({panes, focus: search().focus ?? 0})
+    if (shown === undefined) return {shown: [], routed: undefined, view: undefined, quick: false}
 
     return {shown, routed: shown[search().focus ?? 0], view: undefined, quick: true}
   })
@@ -483,11 +479,11 @@ export function createPluginAttachment(apis: HostApis) {
   const appData = useAppData()
   const liveSessions = useLiveSessions()
   const {keepDraft} = liveSessions
-  const queryClient = useAppQueryClient()
   const connection = useConnected()
   const theme = useHostTheme()
   const router = useRouter()
   const route = useRoutedSessions()
+  const inSettings = useMatch({from: '/panel/_authed/$sessionId/settings', shouldThrow: false, select: () => true})
   const active = useActiveSession()
   const engine = apis.engine
   const [screen, setScreen] = createSignal<SessionScreen>()
@@ -678,27 +674,22 @@ export function createPluginAttachment(apis: HostApis) {
       if (index === -1) return
 
       if (!shown.quick) return void router.navigate({to: '/panel/$sessionId', params: {sessionId: key}})
-      void router.navigate({to: '/quick', search: quickSearchFor(shown.shown, index), replace: true})
+      void router.navigate({to: '/quick', search: quickSearchFor(shown.shown, index)})
     },
     close: () => undefined,
   }
 
-  const draft = (plugin: string, input: Parameters<Layout['draft']>[0]) =>
-    void queryClient
-      .ensureQueryData(appData.utils.meta.project.queryOptions())
-      .then(async (listed) => {
-        if (input.server !== engine.id || input.directory !== listed.root)
-          return log.error({
-            action: 'plugin',
-            message: `a draft runs in ${listed.root} on the server "${engine.id}", not in ${input.directory} on "${input.server}"`,
-            plugin,
-          })
-        const {sessionId} = await rpc.sessions.create(undefined)
-        settleKeptSave(appData, keepDraft, sessionId, await appendDraft(appData, keepDraft, sessionId, input.prompt))
-        void appData.invalidateSession(sessionId)
-        await router.navigate({to: '/panel/$sessionId', params: {sessionId}})
-      })
-      .catch((cause: unknown) => log.error({action: 'plugin', message: 'the draft did not open', plugin, error: cause}))
+  const openDraft = async (prompt: string) => {
+    const {sessionId} = await rpc.sessions.create(undefined)
+    settleKeptSave(appData, keepDraft, sessionId, await appendDraft(appData, keepDraft, sessionId, prompt))
+    void appData.invalidateSession(sessionId)
+    await router.navigate({to: '/panel/$sessionId', params: {sessionId}})
+  }
+
+  const draft = (plugin: string, prompt: string) =>
+    void openDraft(prompt).catch((cause: unknown) =>
+      log.error({action: 'plugin', message: 'the draft did not open', plugin, error: cause}),
+    )
 
   const mounted: Omit<Attached, 'directory'> = {
     sessions,
@@ -713,23 +704,15 @@ export function createPluginAttachment(apis: HostApis) {
       const sessionId = untrack(route).routed
 
       if (sessionId === undefined) return
-      const requested = page ?? 'general'
-      const tab = HostSettingsTab.safeParse(requested)
-      const replace =
-        router.matchRoute({to: '/panel/$sessionId/settings', params: {sessionId}}, {fuzzy: true}) !== false
-      const state = replace ? true : undefined
-      const navigated = tab.success
-        ? router.navigate({to: `/panel/$sessionId/settings/${tab.data}`, params: {sessionId}, replace, state})
-        : router.navigate({
-            to: '/panel/$sessionId/settings/plugins/$page',
-            params: {sessionId, page: panelKey(plugin, requested)},
-            replace,
-            state,
-          })
-
-      void navigated.catch((cause: unknown) =>
-        log.error({action: 'plugin', message: 'settings did not open', plugin, error: cause}),
-      )
+      void router
+        .navigate({
+          to: '/panel/$sessionId/settings/plugins/$page',
+          params: {sessionId, page: panelKey(plugin, page)},
+          search: untrack(inSettings) ? true : {from: untrack(route).view ?? 'chat'},
+        })
+        .catch((cause: unknown) =>
+          log.error({action: 'plugin', message: 'settings did not open', plugin, error: cause}),
+        )
     },
     layout: {
       open,

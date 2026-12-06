@@ -132,6 +132,7 @@ export type FakeEngine = {
   connect(options?: FakeConnectOptions): EngineConnection
   reply(...replies: FakeReply[]): void
   gate(): FakeGate
+  hold(path: string): FakeGate
   outside(agent?: FakeOutsideAgent): FakeOutside
   synthetic(sessionId: string, notice: FakeSynthetic): Promise<void>
   setBundles(bundles: readonly FakeBundle[]): void

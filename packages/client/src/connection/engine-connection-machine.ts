@@ -11,6 +11,7 @@ export type EngineConnectionTimings = {
   readonly openTimeoutMs: number
   readonly callDeadlineMs: number
   readonly connectionLossRetryDelayMs: number
+  readonly engineErrorRetryMaxDelayMs: number
   readonly authTimeoutMs: number
   readonly offlineGraceMs: number
   readonly idleTimeoutMs: number
@@ -23,6 +24,7 @@ export const defaultEngineConnectionTimings: EngineConnectionTimings = {
   openTimeoutMs: 5_000,
   callDeadlineMs: 3000,
   connectionLossRetryDelayMs: 250,
+  engineErrorRetryMaxDelayMs: 10_000,
   authTimeoutMs: 3000,
   offlineGraceMs: 1000,
   idleTimeoutMs: 45_000,

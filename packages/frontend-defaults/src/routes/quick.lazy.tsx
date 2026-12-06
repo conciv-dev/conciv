@@ -2,17 +2,16 @@ import {createLazyFileRoute, useRouter} from '@tanstack/solid-router'
 import {useQuery, useMutation} from '@conciv/client'
 import {createHotkeys, formatForDisplay} from '@tanstack/solid-hotkeys'
 import {makeEventListener} from '@solid-primitives/event-listener'
-import {For, Show, Suspense, createEffect, createUniqueId, on, onCleanup, onMount, type JSX} from 'solid-js'
-import {Button, TooltipIconButton, createResizable} from '@conciv/ui-kit-system'
+import {For, Show, Suspense, createMemo, createUniqueId, on, onCleanup, onMount, type JSX} from 'solid-js'
+import {TooltipIconButton, TooltipIconButtonSlot, createResizable} from '@conciv/ui-kit-system'
 import ChevronUp from 'lucide-solid/icons/chevron-up'
 import Columns2 from 'lucide-solid/icons/columns-2'
 import PictureInPicture2 from 'lucide-solid/icons/picture-in-picture-2'
 import X from 'lucide-solid/icons/x'
-import {useAppData, useConnectionGeneration, usePreferences, useRpc, useSuppressed} from '../app/context.js'
+import {useAppData, useConnectionGeneration, usePreferences, useSuppressed} from '../app/context.js'
 import {toRawHotkey} from '../lib/hotkey.js'
-import {useEngineReachability} from '../app/reachability.js'
 import {PaneProvider} from '../app/pane-provider.js'
-import {useStartSession} from '../app/start-session.js'
+import {useStartFailed} from '../app/start-session.js'
 import {ChatPane} from '../pane/chat-pane.js'
 import {RefreshButton} from '../shell/refresh-button.js'
 import {ContextTracker} from '../pane/context-tracker.js'
@@ -20,19 +19,15 @@ import {SessionSelector} from '../composer/session-selector.js'
 import {SessionPillPending, UsagePending} from '../shell/pending.js'
 import {NoticeSurface} from '../shell/notice-context.js'
 import {EngineStaleNotice, EngineUnreachableNotice} from '../shell/engine-notice.js'
-import {quickPaneIds, quickSearchFor} from '../lib/quick-search.js'
-import {openPipTarget} from '../shell/pip.js'
-import {leaveScreen} from '../lib/leave-screen.js'
+import {quickExitOptions, quickSearchFor} from '../lib/quick-search.js'
+import {usePopOut} from '../shell/pop-out.js'
+import {Link} from '../lib/link.js'
 import {PluginSession} from '../shell/plugin-surfaces.js'
 
 const CLOSE =
   'bg-transparent border-none text-chat-text-2 text-chat-xl leading-inherit cursor-pointer inline-flex items-center justify-center size-8 rounded-chat-surface-sm trans-color-bg hover:text-chat-text hover:bg-chat-fill-strong'
 
 const PANE_ACTION = 'text-chat-text-3 text-xs leading-3.5 pad-optical-1.75 svg:icon-line'
-
-const ADD_PANE_FAILED_MESSAGE = 'conciv could not start a pane. Check the engine connection and retry.'
-
-type StartSession = () => Promise<{sessionId: string}>
 
 export const Route = createLazyFileRoute('/quick')({component: QuickLayer})
 
@@ -72,11 +67,30 @@ function createGutterDrag(): (e: PointerEvent) => void {
   }
 }
 
+function PopOutLink(props: {sessionId: string}): JSX.Element {
+  const popOut = usePopOut(() => props.sessionId)
+  return (
+    <TooltipIconButtonSlot tooltip="Pop out to a window" class={CLOSE}>
+      {(buttonProps) => (
+        <Link
+          {...popOut.link()}
+          class={buttonProps().class}
+          aria-label={buttonProps()['aria-label']}
+          aria-describedby={buttonProps()['aria-describedby']}
+          onClick={popOut.click}
+        >
+          <PictureInPicture2 class="size-5 block" aria-hidden="true" />
+        </Link>
+      )}
+    </TooltipIconButtonSlot>
+  )
+}
+
 function QuickTerminalHeader(props: {
   splitShortcut: string | undefined
-  onPip: () => void
+  focusedPane: string | undefined
   onSplit: () => void
-  onClose: () => void
+  exit: ReturnType<typeof quickExitOptions>
 }): JSX.Element {
   return (
     <header class="pad-optical-3.5 border-b border-b-chat-line-soft flex shrink-0 items-center">
@@ -90,15 +104,22 @@ function QuickTerminalHeader(props: {
         <span class="block text-cap-box">quick terminal</span>
       </span>
       <span class="flex-1" />
-      <TooltipIconButton tooltip="Pop out to a window" class={CLOSE} onClick={props.onPip}>
-        <PictureInPicture2 class="size-5 block" aria-hidden="true" />
-      </TooltipIconButton>
+      <Show when={props.focusedPane}>{(sessionId) => <PopOutLink sessionId={sessionId()} />}</Show>
       <TooltipIconButton tooltip="Split pane" shortcut={props.splitShortcut} class={CLOSE} onClick={props.onSplit}>
         <Columns2 class="size-5 block" aria-hidden="true" />
       </TooltipIconButton>
-      <TooltipIconButton tooltip="Close quick terminal" class={CLOSE} onClick={props.onClose}>
-        <ChevronUp class="size-1em block" aria-hidden="true" />
-      </TooltipIconButton>
+      <TooltipIconButtonSlot tooltip="Close quick terminal" class={CLOSE}>
+        {(buttonProps) => (
+          <Link
+            {...props.exit}
+            class={buttonProps().class}
+            aria-label={buttonProps()['aria-label']}
+            aria-describedby={buttonProps()['aria-describedby']}
+          >
+            <ChevronUp class="size-1em block" aria-hidden="true" />
+          </Link>
+        )}
+      </TooltipIconButtonSlot>
     </header>
   )
 }
@@ -111,22 +132,26 @@ function PaneUsage(props: {sessionId: string}): JSX.Element {
 
 function QuickLayer(): JSX.Element {
   const appData = useAppData()
-  const rpc = useRpc()
   const suppressed = useSuppressed()
   const preferences = usePreferences()
   const router = useRouter()
   const generation = useConnectionGeneration()
   const search = Route.useSearch()
   const onGutterDown = createGutterDrag()
-  const paneIds = () => quickPaneIds(search())
+  const paneIds = createMemo(
+    on(
+      () => search().panes,
+      () => search().panes.filter((sessionId) => !appData.sessionDeleted(sessionId)),
+    ),
+  )
   const focusedIndex = () => Math.min(search().focus, Math.max(0, paneIds().length - 1))
 
   let rowEl: HTMLDivElement | undefined
 
-  const reachability = useEngineReachability()
-
+  const exit = () => quickExitOptions(search().from)
+  const leave = () => void router.navigate(exit())
   const navigateSearch = (ids: string[], focus: number) =>
-    router.navigate({to: '/quick', search: quickSearchFor(ids, focus), replace: true})
+    router.navigate({to: '/quick', search: quickSearchFor(ids, focus)})
   const setSearch = (ids: string[], focus: number) => void navigateSearch(ids, focus)
 
   const openPane = (sessionId: string): void => {
@@ -136,43 +161,19 @@ function QuickLayer(): JSX.Element {
     resetPaneFlex(rowEl)
   }
 
-  const paneStartOptions = (startSession: StartSession) => ({
-    scope: PANE_SESSIONS_SCOPE,
-    mutationFn: startSession,
-  })
-  const openStartedPane = {onSuccess: ({sessionId}: {sessionId: string}) => openPane(sessionId)}
-
-  const startSession = useStartSession()
-  const resumeLatestPane = useMutation(() => paneStartOptions(() => rpc.sessions.resolve({})))
+  const startFailed = useStartFailed()
   const createFreshPane = useMutation(() =>
-    paneStartOptions(() => (paneIds().length === 0 ? appData.createSession() : startSession())),
-  )
-
-  const lastPaneStart = () =>
-    createFreshPane.submittedAt > resumeLatestPane.submittedAt ? createFreshPane : resumeLatestPane
-  const paneStartPending = () => resumeLatestPane.isPending || createFreshPane.isPending
-  const paneStartFailed = () => lastPaneStart().isError
-
-  const bootstrapPane = (): void => {
-    if (paneStartPending() || paneIds().length > 0) return
-    resumeLatestPane.mutate(undefined, openStartedPane)
-  }
-
-  const addFreshPane = (): void => {
-    if (paneStartPending()) return
-    createFreshPane.mutate(undefined, openStartedPane)
-  }
-
-  const retryPaneStart = (): void => {
-    if (paneStartPending()) return
-    lastPaneStart().mutate(undefined, openStartedPane)
-  }
-
-  createEffect(
-    on(reachability.online, (online, wasOnline) => {
-      if (online && wasOnline === false) bootstrapPane()
+    appData.utils.sessions.create.mutationOptions({
+      scope: PANE_SESSIONS_SCOPE,
+      onSuccess: appData.sessionCreated,
+      onError: startFailed,
     }),
   )
+
+  const addFreshPane = (): void => {
+    if (createFreshPane.isPending) return
+    createFreshPane.mutate(undefined, {onSuccess: ({sessionId}) => openPane(sessionId)})
+  }
 
   const deletePaneSession = useMutation(() =>
     appData.utils.sessions.delete.mutationOptions({
@@ -187,7 +188,7 @@ function QuickLayer(): JSX.Element {
     if (closed) deletePaneSession.mutate({sessionId: closed})
     const remaining = ids.filter((_, i) => i !== index)
     if (remaining.length === 0) {
-      leaveScreen(router, closed)
+      leave()
       return
     }
     setSearch(remaining, Math.min(focusedIndex(), remaining.length - 1))
@@ -199,7 +200,7 @@ function QuickLayer(): JSX.Element {
   }
 
   const activatePane = (index: number, id: string) => {
-    const ids = [...paneIds()]
+    const ids: string[] = [...paneIds()]
     ids[index] = id
     return navigateSearch(ids, index)
   }
@@ -210,7 +211,7 @@ function QuickLayer(): JSX.Element {
     collapseAt: 120,
     storageKey: 'conciv-qt-height',
     grow: () => 'down',
-    onCollapse: () => leaveScreen(router, paneIds()[focusedIndex()]),
+    onCollapse: leave,
   })
 
   createHotkeys(() =>
@@ -227,7 +228,6 @@ function QuickLayer(): JSX.Element {
   let restoreFocus: HTMLElement | null = null
   onMount(() => {
     restoreFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null
-    bootstrapPane()
   })
   onCleanup(() => restoreFocus?.focus())
 
@@ -246,22 +246,9 @@ function QuickLayer(): JSX.Element {
       <EngineUnreachableNotice />
       <QuickTerminalHeader
         splitShortcut={splitBinding()}
-        onPip={() => {
-          const id = paneIds()[focusedIndex()]
-          if (!id) return
-          if (openPipTarget()) {
-            void router.navigate({to: '/pip/$sessionId', params: {sessionId: id}})
-            return
-          }
-          void router.navigate({
-            to: '/panel/$sessionId',
-            params: {sessionId: id},
-            search: {popOut: 'lost', open: true},
-            replace: true,
-          })
-        }}
+        focusedPane={paneIds()[focusedIndex()]}
         onSplit={() => addFreshPane()}
-        onClose={() => leaveScreen(router, paneIds()[focusedIndex()])}
+        exit={exit()}
       />
       <NoticeSurface />
       <div
@@ -270,87 +257,70 @@ function QuickLayer(): JSX.Element {
           rowEl = el
         }}
       >
-        <Show
-          when={paneIds().length > 0}
-          fallback={
-            <div
-              class="flex flex-1 flex-col items-center justify-center gap-2 p-6 text-center text-chat-text-2 text-chat-md leading-inherit"
-              role="status"
-            >
-              <p>{paneStartFailed() ? ADD_PANE_FAILED_MESSAGE : 'Starting a pane…'}</p>
-              <Show when={paneStartFailed()}>
-                <Button variant="outline-danger" onClick={retryPaneStart} disabled={paneStartPending()}>
-                  Retry
-                </Button>
-              </Show>
-            </div>
-          }
-        >
-          <For each={paneIds()}>
-            {(id, index) => {
-              const sessionPillId = createUniqueId()
-              return (
-                <>
-                  <Show when={index() > 0}>
-                    <div
-                      class="shrink-0 grow-0 basis-1.75 cursor-col-resize relative before:bg-chat-line before:content-empty before:transition-colors before:duration-120 before:ease-chat before:inset-x-0.75 before:inset-y-0 before:absolute hover:before:bg-chat-accent-line"
-                      aria-hidden="true"
-                      onPointerDown={onGutterDown}
-                    />
+        <For each={paneIds()}>
+          {(id, index) => {
+            const sessionPillId = createUniqueId()
+            return (
+              <>
+                <Show when={index() > 0}>
+                  <div
+                    class="shrink-0 grow-0 basis-1.75 cursor-col-resize relative before:bg-chat-line before:content-empty before:transition-colors before:duration-120 before:ease-chat before:inset-x-0.75 before:inset-y-0 before:absolute hover:before:bg-chat-accent-line"
+                    aria-hidden="true"
+                    onPointerDown={onGutterDown}
+                  />
+                </Show>
+                <PaneProvider
+                  sessionId={id}
+                  onNewSession={addFreshPane}
+                  onReplaceSession={(next) => activatePane(index(), next)}
+                >
+                  <Show when={focusedIndex() === index()}>
+                    <PluginSession sessionId={id} />
                   </Show>
-                  <PaneProvider
-                    sessionId={id}
-                    onNewSession={addFreshPane}
-                    onReplaceSession={(next) => activatePane(index(), next)}
+                  <section
+                    aria-labelledby={sessionPillId}
+                    data-conciv-qt-pane
+                    data-agent-hidden={focusedIndex() === index() ? undefined : ''}
+                    class={`flex flex-1 flex-col min-h-0 min-w-55 transition-opacity duration-160 ease-chat relative ${focusedIndex() === index() ? 'before:content-empty before:absolute before:inset-x-0 before:top-0 before:h-0.5 before:bg-chat-accent before:opacity-90' : 'opacity-62'}`}
+                    onPointerDown={() => focusPane(index())}
+                    on:focusin={() => {
+                      if (focusedIndex() !== index()) focusPane(index())
+                    }}
                   >
-                    <Show when={focusedIndex() === index()}>
-                      <PluginSession sessionId={id} />
+                    <div class="text-xs text-chat-text-3 font-chat-mono pad-optical-2.25 border-b border-b-chat-line-soft flex shrink-0 items-center">
+                      <Suspense fallback={<SessionPillPending />}>
+                        <SessionSelector
+                          activeId={() => id}
+                          onActivate={(next) => activatePane(index(), next)}
+                          onNewSession={addFreshPane}
+                          triggerId={sessionPillId}
+                        />
+                      </Suspense>
+                      <Suspense fallback={<UsagePending />}>
+                        <PaneUsage sessionId={id} />
+                      </Suspense>
+                      <span class="flex-1" />
+                      <RefreshButton class={PANE_ACTION} />
+                      <TooltipIconButton
+                        tooltip="Close pane"
+                        class={PANE_ACTION}
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          closePane(index())
+                        }}
+                      >
+                        <X size={14} aria-hidden="true" />
+                      </TooltipIconButton>
+                    </div>
+                    <Show when={{sessionId: id, generation: generation()}} keyed>
+                      {(paneKey) => <ChatPane sessionId={paneKey.sessionId} />}
                     </Show>
-                    <section
-                      aria-labelledby={sessionPillId}
-                      data-conciv-qt-pane
-                      data-agent-hidden={focusedIndex() === index() ? undefined : ''}
-                      class={`flex flex-1 flex-col min-h-0 min-w-55 transition-opacity duration-160 ease-chat relative ${focusedIndex() === index() ? 'before:content-empty before:absolute before:inset-x-0 before:top-0 before:h-0.5 before:bg-chat-accent before:opacity-90' : 'opacity-62'}`}
-                      onPointerDown={() => focusPane(index())}
-                      on:focusin={() => {
-                        if (focusedIndex() !== index()) focusPane(index())
-                      }}
-                    >
-                      <div class="text-xs text-chat-text-3 font-chat-mono pad-optical-2.25 border-b border-b-chat-line-soft flex shrink-0 items-center">
-                        <Suspense fallback={<SessionPillPending />}>
-                          <SessionSelector
-                            activeId={() => id}
-                            onActivate={(next) => activatePane(index(), next)}
-                            onNewSession={addFreshPane}
-                            triggerId={sessionPillId}
-                          />
-                        </Suspense>
-                        <Suspense fallback={<UsagePending />}>
-                          <PaneUsage sessionId={id} />
-                        </Suspense>
-                        <span class="flex-1" />
-                        <RefreshButton class={PANE_ACTION} />
-                        <TooltipIconButton
-                          tooltip="Close pane"
-                          class={PANE_ACTION}
-                          onClick={(e) => {
-                            e.stopPropagation()
-                            closePane(index())
-                          }}
-                        >
-                          <X size={14} aria-hidden="true" />
-                        </TooltipIconButton>
-                      </div>
-                      <Show when={{sessionId: id, generation: generation()}} keyed>
-                        {(paneKey) => <ChatPane sessionId={paneKey.sessionId} />}
-                      </Show>
-                    </section>
-                  </PaneProvider>
-                </>
-              )
-            }}
-          </For>
-        </Show>
+                  </section>
+                </PaneProvider>
+              </>
+            )
+          }}
+        </For>
       </div>
       <div
         class="rounded-full bg-chat-line-2 h-2 w-11.5 cursor-ns-resize bottom-1.25 left-1/2 absolute z-2 focus-visible:outline-none focus-visible:bg-chat-accent hover:bg-chat-text-3 -translate-x-1/2"
