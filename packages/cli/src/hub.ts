@@ -1,5 +1,6 @@
 import {once} from 'node:events'
 import {z} from 'zod'
+import {log} from 'evlog'
 import {createMCPClient, type MCPClient} from '@tanstack/ai-mcp'
 import {McpServer} from '@modelcontextprotocol/server'
 import {serveStdio} from '@modelcontextprotocol/server/stdio'
@@ -138,7 +139,7 @@ export async function runHub(env: NodeJS.ProcessEnv, agent: InitHarnessId): Prom
     try {
       return await run(client)
     } finally {
-      await client.close().catch(() => undefined)
+      await client.close().catch(reportOffWire)
     }
   }
 
@@ -288,13 +289,18 @@ export async function runHub(env: NodeJS.ProcessEnv, agent: InitHarnessId): Prom
     )
     server.server.setRequestHandler('tools/list', () => ({tools: [...HUB_TOOLS]}))
     server.server.setRequestHandler('tools/call', (request, context) => callTool(request.params, context))
+    server.server.onerror = reportOffWire
     return server
   }
 
-  const served = serveStdio(hubServer)
+  const served = serveStdio(hubServer, {onerror: reportOffWire})
   await once(process.stdin, 'end')
   await served.close()
   return {report: 'none', code: 0}
+}
+
+function reportOffWire(error: unknown): void {
+  log.error({action: 'hub', message: 'the hub hit an error no call answers', error})
 }
 
 function fetchUntil(signal: AbortSignal): typeof fetch {
