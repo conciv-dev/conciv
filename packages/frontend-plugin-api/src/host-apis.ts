@@ -350,11 +350,11 @@ export interface Layout {
       }
     | undefined
   /**
-   * Opens Settings.
+   * Opens Settings on one of your plugin's own settings pages.
    *
-   * @param page - A `SettingsPage` id you contributed, or a host page tab; defaults to `general`.
+   * @param page - The id of a `SettingsPage` you contributed.
    */
-  settings(page?: string): void
+  settings(page: string): void
   /**
    * Opens a new draft session in the app's project with the prompt filled in, for the user to review and send.
    *

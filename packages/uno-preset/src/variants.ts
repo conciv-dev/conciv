@@ -77,5 +77,5 @@ export const dataStates = {
 
 export const ariaStates = {
   invalid: 'invalid="true"',
-  current: 'current="true"',
+  current: 'current',
 }

@@ -492,7 +492,7 @@ describe('the agent reaches only the focused quick terminal pane', () => {
     const otherShown = await engine.event('tab.opened', {data: {sessionID: other.id}})
     await mountShell({
       engine: {address: engine.address},
-      initialEntries: [`/quick?panes=${other.id},${engine.session.id}&focus=0`],
+      initialEntries: [`/quick?panes=${JSON.stringify([other.id, engine.session.id])}&focus=0`],
     })
     await otherShown.arrived
     const [otherComposer, ownComposer] = await screen.findAllByRole('textbox', {name: 'Message the conciv agent'})

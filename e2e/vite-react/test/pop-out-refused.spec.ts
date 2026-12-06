@@ -5,10 +5,10 @@ test.describe('popping the chat out in a browser that refuses new windows', () =
     page,
   }) => {
     await page.getByRole('button', {name: 'Session options', exact: true}).click()
-    await page.getByRole('button', {name: 'Pop out to a window'}).click()
+    await page.getByRole('link', {name: 'Pop out to a window'}).click()
 
     await expect(page.getByText('The pop-out window could not be reopened.')).toBeVisible()
-    await expect(page.getByRole('button', {name: 'Pop out again'})).toBeVisible()
+    await expect(page.getByRole('link', {name: 'Pop out again'})).toBeVisible()
     await expect(page.getByRole('textbox', {name: 'Message the conciv agent'})).toBeVisible()
   })
 })

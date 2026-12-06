@@ -34,11 +34,14 @@ export function lookup(handlers: unknown, path: readonly string[]): unknown {
   )
 }
 
+export type FakeHolds = Map<string, {readonly arrived: () => void; readonly released: Promise<void>}>
+
 export function buildRouter(
   node: RouterContract,
   path: readonly string[],
   layers: readonly unknown[],
   unanswered: string[],
+  holds: FakeHolds,
 ): AnyRouter {
   if (node instanceof ProcedureContract) {
     const name = path.join('.')
@@ -47,7 +50,12 @@ export function buildRouter(
         const handler = layers.map((layer) => lookup(layer, path)).find((found) => typeof found === 'function')
         if (typeof handler !== 'function') return notImplemented(name, unanswered)
         const answer: unknown = yield* Effect.tryPromise({
-          try: async () => handler(input, {signal}),
+          try: async () => {
+            const held = holds.get(name)
+            held?.arrived()
+            await held?.released
+            return handler(input, {signal})
+          },
           catch: (error) => error,
         })
         return answer
@@ -55,6 +63,6 @@ export function buildRouter(
     )
   }
   return Object.fromEntries(
-    Object.entries(node).map(([key, child]) => [key, buildRouter(child, [...path, key], layers, unanswered)]),
+    Object.entries(node).map(([key, child]) => [key, buildRouter(child, [...path, key], layers, unanswered, holds)]),
   )
 }

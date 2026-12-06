@@ -38,7 +38,7 @@ export {
   type QueryKey,
   type UseQueryResult,
 } from '@tanstack/solid-query'
-import {safe} from '@orpc/client'
+import {safe, type AnyNestedClient} from '@orpc/client'
 import {createChatSession, type ChatSession} from './chat.js'
 import type {EngineClient} from './connection/rpc-client.js'
 import {chatConnection, type ChatConnectionOptions} from './chat/chat-connection.js'
@@ -51,10 +51,10 @@ import {minDelay} from './min-delay.js'
 
 export type QueryUtilsOptions = {readonly minDelay?: MinDelayTiming}
 
-export function makeQueryUtils(
-  client: Omit<EngineClient, 'event'>,
+export function makeRouterUtils<Router extends AnyNestedClient>(
+  client: Router,
   options: QueryUtilsOptions = {},
-): RouterUtils<Omit<EngineClient, 'event'>> {
+): RouterUtils<Router> {
   const timing = options.minDelay ?? MIN_DELAY
   return createTanstackQueryUtils(client, {
     queryInterceptors: [
@@ -63,6 +63,13 @@ export function makeQueryUtils(
     ],
     mutationInterceptors: [({next}) => minDelay(next(), timing)],
   })
+}
+
+export function makeQueryUtils(
+  client: Omit<EngineClient, 'event'>,
+  options: QueryUtilsOptions = {},
+): RouterUtils<Omit<EngineClient, 'event'>> {
+  return makeRouterUtils(client, options)
 }
 
 export type QueryUtils = ReturnType<typeof makeQueryUtils>

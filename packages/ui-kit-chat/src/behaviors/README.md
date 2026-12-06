@@ -6,7 +6,7 @@ DOM-level behaviors used by primitives: the thread virtualizer with end-followin
 
 ## Interface
 
-- `create-thread-virtualizer.ts`: the thread virtualizer, with end-following scroll and an early `nearStart` so older history loads before the reader reaches the top.
+- `create-thread-virtualizer.ts`: the thread virtualizer, with end-following scroll and an early `nearStart` so older history loads before the reader reaches the top; `onNearStart` is called on each arrival there (the first row's key it arrived at is kept, so a new first row while near the start is a new arrival).
 - `composer-draft-storage.ts`, `use-composer-draft.ts`: the composer draft's persistence to a `DraftStorage` (`Pick<Storage, 'getItem' | 'setItem'>`), or to a host `writer`.
 - `use-scroll-lock.ts`, `use-size-handle.ts`: a scroll lock for animations and a size observer.
 
