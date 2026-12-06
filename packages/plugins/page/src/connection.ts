@@ -36,7 +36,7 @@ import {
   type SessionCaptures,
 } from '@conciv/protocol/page'
 import {PageChangeEntrySchema, type PageChangeEntry, queueNotice} from './page-helpers.js'
-import {ACCESS, disconnectedBeforeDispatch, reconcilePagePermissions, selectTarget} from './machine.js'
+import {ACCESS, disconnectedBeforeDispatch, reconcilePagePermissions} from './machine.js'
 import {PageQueue} from './queue.js'
 import type {GrabStore} from './grabs.js'
 import type {Symbolicator} from './symbolicate.js'
@@ -54,7 +54,7 @@ const Windows = z.object({
   permissionSyncTimeoutMs: z.number().int().positive().default(10_000),
 })
 
-const TRANSPORT_CODES = ['disconnected', 'timeout', 'tab_unavailable']
+const TRANSPORT_CODES = ['disconnected', 'timeout']
 
 const PAGE_CODE = /^\[page\.([\w-]+)\]/u
 
@@ -79,7 +79,7 @@ type Target = {readonly sessionId: SessionId; readonly tabId: string}
 
 export type Call = {
   readonly sessionId: SessionId
-  readonly tabId: string | undefined
+  readonly tabId: string
   readonly action: Work
   readonly reading: boolean
   readonly agentId: string
@@ -144,17 +144,17 @@ function workName(action: Work): string {
 function disconnectedAfterDispatch() {
   return Tool.toolError({
     message:
-      '[page.disconnected] The page connection closed; the action may already have run. Call page.tabs.list({}) once the page is open again and inspect it with page.snapshot({}). Do not repeat clicks, fills or evaluations until their outcome is known.',
+      '[page.disconnected] The page connection closed; the action may already have run. Call tabs.list once the page is open again and inspect it with page.snapshot({}). Do not repeat clicks, fills or evaluations until their outcome is known.',
   })
 }
 
 function dispatchFailed(action: Work, error: unknown) {
-  const message = `[page.not_dispatched] Could not dispatch page.${workName(action)}; it did not run. Check that the page is open and call page.tabs.list({}) before deciding whether to retry.`
+  const message = `[page.not_dispatched] Could not dispatch page.${workName(action)}; it did not run. Check that the page is open and call tabs.list before deciding whether to retry.`
   return Tool.toolError({message, metadata: {code: 'not_dispatched', message}, error})
 }
 
 function timedOut(action: Work, timeoutMs: number) {
-  const message = `[page.timeout] page.${workName(action)} did not finish within ${timeoutMs / 1000} seconds; its outcome is unknown. Call page.tabs.list({}) and inspect the page before you repeat a changing action.`
+  const message = `[page.timeout] page.${workName(action)} did not finish within ${timeoutMs / 1000} seconds; its outcome is unknown. Call tabs.list and inspect the page before you repeat a changing action.`
   return Tool.toolError({message, metadata: {code: 'timeout', message}})
 }
 
@@ -305,16 +305,19 @@ export const make = Effect.fn('PageConnection.make')(function* (
     )
   }
 
-  const selected = (sessionId: SessionId, tabId: string | undefined): Effect.Effect<Target, Tool.Error> =>
-    ctx.browserTabs.list(sessionId).pipe(
-      Effect.flatMap((list) => {
-        const chosen = selectTarget(list, tabId)
-        return chosen.ok ? Effect.succeed({sessionId, tabId: chosen.tab.id}) : Effect.fail(chosen.error)
-      }),
-    )
+  const listed = (target: Target) =>
+    ctx.browserTabs
+      .list(target.sessionId)
+      .pipe(
+        Effect.flatMap((list) =>
+          list.tabs.some((tab) => tab.id === target.tabId)
+            ? Effect.succeed(target)
+            : Effect.fail(pageErrors.TAB_GONE_BEFORE_DISPATCH()),
+        ),
+      )
 
-  const servingAgain = (sessionId: SessionId, tabId: string | undefined, remainingMs: number) =>
-    selected(sessionId, tabId).pipe(
+  const servingAgain = (target: Target, remainingMs: number) =>
+    listed(target).pipe(
       Effect.retry({schedule: TAB_RETURN_POLL}),
       Effect.timeoutOption(Duration.millis(remainingMs)),
       Effect.map(Option.getOrUndefined),
@@ -326,14 +329,14 @@ export const make = Effect.fn('PageConnection.make')(function* (
   const resent = (call: Call, command: Command, deadline: number, first: PageError) =>
     Effect.gen(function* () {
       const remaining = Math.max(Math.min(TAB_RETURN_MS, deadline - Date.now()), 0)
-      const returned = yield* servingAgain(call.sessionId, call.tabId, remaining)
+      const returned = yield* servingAgain({sessionId: call.sessionId, tabId: call.tabId}, remaining)
       if (!returned) return yield* Effect.fail(first)
       return yield* deliver(returned, {...command, timeoutMs: Math.max(deadline - Date.now(), 1)})
     })
 
   const run = (call: Call): Effect.Effect<Result, PageError> =>
     Effect.gen(function* () {
-      const target = yield* selected(call.sessionId, call.tabId)
+      const target = {sessionId: call.sessionId, tabId: call.tabId}
       const command: Command = {
         action: call.action,
         agentId: call.agentId,
@@ -349,6 +352,7 @@ export const make = Effect.fn('PageConnection.make')(function* (
   const playQueue = Effect.fn('PageConnection.playQueue')(function* (
     sessionId: SessionId,
     play: {
+      readonly tabId: string
       readonly action: Action
       readonly agentId: string
       readonly toolCallId: string
@@ -356,8 +360,7 @@ export const make = Effect.fn('PageConnection.make')(function* (
       readonly actions: readonly Action[]
     },
   ) {
-    const tabId = play.action.type === 'tabs.list' ? undefined : play.action.tabId
-    yield* selected(sessionId, tabId)
+    const target = {sessionId, tabId: play.tabId}
     const of = play.actions.length
     const played = yield* Effect.forEach(play.actions, (action) =>
       Deferred.make<PageQueue.RequestSettlement>().pipe(Effect.map((reply) => ({action, reply}))),
@@ -365,7 +368,6 @@ export const make = Effect.fn('PageConnection.make')(function* (
     const settleAll = (landed: PageQueue.RequestSettlement) =>
       Effect.forEach(played, ({reply}) => Deferred.succeed(reply, landed), {discard: true})
     const playing = Effect.gen(function* () {
-      const target = yield* selected(sessionId, tabId)
       const send = (action: Action, index: number, timeoutMs: number) =>
         deliver(target, {
           action,
@@ -390,7 +392,7 @@ export const make = Effect.fn('PageConnection.make')(function* (
       )
     })
     yield* Effect.forkIn(
-      serialized(sessionId, playing.pipe(Effect.catch((error) => settleAll(refused(error))))).pipe(
+      serialized(sessionId, playing).pipe(
         Effect.onExit((exit) => (Exit.isSuccess(exit) ? Effect.void : settleAll(stopped()))),
       ),
       work,
@@ -504,7 +506,7 @@ export const make = Effect.fn('PageConnection.make')(function* (
       'hmr.wait': (input, call) =>
         run({
           sessionId: input.sessionId,
-          tabId: undefined,
+          tabId: input.tabId,
           action: {type: 'hmr', timeout: input.timeout},
           reading: true,
           agentId: 'engine',

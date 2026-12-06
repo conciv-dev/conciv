@@ -1,4 +1,5 @@
 import {describe} from 'vitest'
+import {makeRpcClient} from '@conciv/client'
 import {test} from '../utils/engine-test.js'
 import {TestLLM} from '../utils/engine.js'
 
@@ -20,7 +21,7 @@ describe.concurrent('plugin tools', () => {
     )
   })
 
-  test('a tool with an invalid name or the reserved name execute is refused at load and the other tools still answer', async ({
+  test('a tool with an invalid name or the reserved name execute is refused at load and the other tools still answer; a tool that runs in a browser tab is offered with tabId, refused with no tab open, runs in the visible tab focused last or in the tab named, refuses an unknown tab, and never sees tabId', async ({
     createEngine,
     expect,
   }) => {
@@ -37,6 +38,47 @@ describe.concurrent('plugin tools', () => {
         expect.objectContaining({name: 'bad-name'}),
         expect.objectContaining({name: 'execute'}),
       ]),
+    )
+    expect(offered?.find((tool) => tool.name === 'measure_in_tab')?.inputSchema).toMatchObject({
+      properties: {
+        length: {type: 'number'},
+        tabId: {type: 'string', description: expect.stringContaining('A tab id from tabs.list.')},
+      },
+      required: ['length'],
+    })
+
+    const measure = engine.session.tool('measure_in_tab')
+    expect((await measure.failure({length: 2})).message).toContain(
+      'No browser tab of this session is open. Ask the user to open the page with the conciv panel',
+    )
+    const VISIBLE = 'tab_00000000-0000-4000-8000-000000000001'
+    const HIDDEN = 'tab_00000000-0000-4000-8000-000000000002'
+    const UNKNOWN = 'tab_00000000-0000-4000-8000-000000000003'
+    const widget = makeRpcClient(engine.address.apiBase, {token: engine.address.token})
+    const open = async (id: string, visible: boolean) => {
+      const opened = await engine.event('tab.opened', {data: {tabId: id}})
+      void widget.tabs
+        .open({
+          sessionId: engine.session.id,
+          connectionId: `connection-${id}`,
+          tab: {id, url: `http://localhost:5173/${id}`, title: 'Plant shelf', focused: true, visible},
+        })
+        .catch(() => undefined)
+      await opened.arrived
+    }
+    await open(VISIBLE, true)
+    await open(HIDDEN, false)
+
+    expect(await engine.session.tool('tabs_list').call({})).toMatchObject({
+      tabs: [
+        {id: VISIBLE, visible: true},
+        {id: HIDDEN, visible: false},
+      ],
+    })
+    expect(await measure.call({length: 2})).toEqual({tab: VISIBLE, input: {length: 2}})
+    expect(await measure.call({length: 3, tabId: HIDDEN})).toEqual({tab: HIDDEN, input: {length: 3}})
+    expect((await measure.failure({length: 4, tabId: UNKNOWN})).message).toContain(
+      `The browser tab ${UNKNOWN} is closed or does not belong to this session. Call tabs.list`,
     )
   })
 

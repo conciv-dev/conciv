@@ -12,6 +12,8 @@ import * as PluginHooks from './plugin/hooks.js'
 import * as SessionMessage from '@conciv/protocol/schema/session-message'
 import * as SessionSchema from '@conciv/protocol/schema/session'
 import * as State from './state.js'
+import * as Tab from './tab.js'
+import {isRecord} from '../util/record.js'
 import {definition, effectiveName, execute, normalizedName, normalizeContent} from './tool/runtime.js'
 import * as Wildcard from './util/wildcard.js'
 import {imageErrors, toolErrors} from '@conciv/errors'
@@ -76,6 +78,22 @@ export const layer = Layer.effect(
   Effect.gen(function* () {
     const hooks = yield* PluginHooks.Service
     const image = yield* Image.Service
+    const tabs = yield* Tab.Service
+
+    const placed = Effect.fn('Tool.placed')(function* (tool: Tool.Info, input: unknown, context: Tool.Context) {
+      if (tool.options?.inTab !== true) return {input, context}
+      const tab = yield* tabs.resolve(context.sessionId, namedTab(input)).pipe(
+        Effect.mapError((error) =>
+          Tool.makeError({
+            message: error.fix === undefined ? error.message : `${error.message} ${error.fix}`,
+            error,
+            metadata: {code: error.code},
+          }),
+        ),
+      )
+      const inTab: Tool.TabContext = {...context, tab}
+      return {input: withoutTabId(input), context: inTab}
+    })
 
     type NormalizedItem = Tool.Content | 'decode' | 'size'
     const normalizeImages = Effect.fnUntraced(function* (content: ReadonlyArray<Tool.Content>) {
@@ -131,7 +149,8 @@ export const layer = Layer.effect(
         'session.id': context.sessionId,
         'gen_ai.agent.name': context.agent,
       })
-      const execution = yield* execute(tool, input, context).pipe(
+      const execution = yield* placed(tool, input, context).pipe(
+        Effect.flatMap((call) => execute(tool, call.input, call.context)),
         Effect.map((value) => ({value})),
         Effect.catchTag('Tool.Error', (failure) => Effect.succeed({failure})),
       )
@@ -316,6 +335,17 @@ function commit(editor: Data, id: string, input: Registered) {
   }
   editor.tools.set(id, tool)
   editor.definitions.set(id, registered.success)
+}
+
+function namedTab(input: unknown) {
+  if (!isRecord(input) || input.tabId === undefined) return undefined
+  return typeof input.tabId === 'string' ? input.tabId : JSON.stringify(input.tabId)
+}
+
+function withoutTabId(input: unknown) {
+  if (!isRecord(input)) return input
+  const {tabId: _, ...rest} = input
+  return rest
 }
 
 const whollyDisabled = (action: string, rules: Permission.Ruleset) => {

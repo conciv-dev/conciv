@@ -3,6 +3,7 @@ import {page, userEvent as realInput} from 'vitest/browser'
 import {render, screen, within} from '@solidjs/testing-library'
 import userEvent from '@testing-library/user-event'
 import {Dynamic} from 'solid-js/web'
+import {BrowserTabList} from '@conciv/protocol/schema/browser-tab'
 import {test, TestLLM} from '@conciv/backend-test-utils'
 import {renderTestApp} from '@internal/frontend-test-utils/app'
 import {pageTestPlugin} from '../../src/test-utils.js'
@@ -643,7 +644,7 @@ describe('the page plugin in the widget', () => {
       expect(await screen.findByRole('button', {name: 'Open conciv chat', expanded: false})).toBeVisible()
       const redacted = `${address.origin}${address.pathname}?plant=fern&token=%5Bredacted%5D#jwt=%5Bredacted%5D`
 
-      expect(await engine.session.tool('page_tabs_list').call({})).toMatchObject({
+      expect(await engine.session.tool('tabs_list').call({})).toMatchObject({
         tabs: [{url: redacted, focused: true, visible: true}],
       })
       expect(await engine.session.tool('page_route').call({})).toEqual({
@@ -667,7 +668,8 @@ describe('the page plugin in the widget', () => {
         </ul>
       ))
 
-      const basket = {sessionId: engine.session.id, input: {}, reading: true}
+      const listed = BrowserTabList.parse(await engine.session.tool('tabs_list').call({}))
+      const basket = {sessionId: engine.session.id, tabId: listed.tabs[0]?.id, input: {}, reading: true}
       expect(await engine.rpc.call('experimental.page', 'operate', {...basket, name: 'basket.read'})).toEqual({
         plants: ['Boston fern', 'Snake plant'],
       })

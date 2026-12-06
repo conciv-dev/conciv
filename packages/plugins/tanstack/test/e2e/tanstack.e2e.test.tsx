@@ -3,6 +3,7 @@ import {page} from 'vitest/browser'
 import {createElement} from 'react'
 import type {AnyRouter} from '@tanstack/react-router'
 import {test} from '@conciv/backend-test-utils'
+import {BrowserTabList} from '@conciv/protocol/schema/browser-tab'
 import {cleanup, screen, within} from '@solidjs/testing-library'
 import userEvent from '@testing-library/user-event'
 import {createFakeEngine, type FakeBundle} from '@internal/test-utils'
@@ -44,8 +45,10 @@ describe('the TanStack cards', () => {
   })
 })
 
-describe('the agent finds the tab through the TanStack plugin', () => {
-  test('the TanStack tab list names the focused tab', async ({createEngine}) => {
+describe('a TanStack page operation runs in the tab the platform picks', () => {
+  test('with no tab id the operation is sent to the first tab tabs.list lists, the focused one', async ({
+    createEngine,
+  }) => {
     const engine = await createEngine({plugins: ['@conciv/plugin-tanstack']}, {plugins: ['@internal/plugin-page']})
     const served = await engine.event('rpc.experimental.page.permissions.synced', {
       data: {sessionId: engine.session.id, allow: true},
@@ -60,9 +63,12 @@ describe('the agent finds the tab through the TanStack plugin', () => {
     await served.arrived
     await Promise.race([openedFocused.arrived, updatedFocused.arrived])
 
-    expect(await engine.session.tool('tanstack_tabs_list').call({})).toMatchObject({
-      tabs: [{focused: true, visible: true}],
-    })
+    const [first] = BrowserTabList.parse(await engine.session.tool('tabs_list').call({})).tabs
+    expect(first).toMatchObject({focused: true, visible: true})
+    const sent = await engine.event('rpc.experimental.page.control', {data: {type: 'command', tabId: first?.id}})
+    const asked = Promise.allSettled([engine.session.tool('tanstack_router_state').call({})])
+    expect((await sent.arrived).data).toMatchObject({tabId: first?.id})
+    await asked
   })
 })
 

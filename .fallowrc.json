@@ -864,6 +864,10 @@
       "exports": ["toModelOutput", "Plugin"]
     },
     {
+      "file": "packages/backend-defaults/src/core/tool/plugin/tabs.ts",
+      "exports": ["Plugin"]
+    },
+    {
       "file": "packages/backend-app-api/src/core/util/wildcard.ts",
       "exports": ["match"]
     },

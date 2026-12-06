@@ -1,12 +1,10 @@
 import {z} from 'zod'
-import {omit} from 'es-toolkit'
 import {Effect, FileSystem, Option, Path, Stream, SubscriptionRef} from 'effect'
 import type {Context} from '@conciv/backend-plugin-api/effect/plugin'
 import type {RpcClient} from '@conciv/backend-plugin-api/effect/rpc'
 import type * as Bundler from '@conciv/protocol/schema/bundler'
 import type {SystemError} from '@conciv/protocol/schema/rpc'
 import * as Tool from '@conciv/protocol/schema/tool'
-import {BrowserTabId, BrowserTabList} from '@conciv/protocol/schema/browser-tab'
 import {Definition as PageDefinition} from '@conciv/protocol/page'
 import {DiagnosticsService} from './diagnostics.js'
 import type {EvlogError} from 'evlog'
@@ -18,7 +16,6 @@ import {
   dispatchFailed,
   pageFailed,
   passedThrough,
-  tabUnavailable,
 } from './failures.js'
 import {Action, Definition, Operations, Reply, type Operation} from './rpc.js'
 import {readRouteManifest} from './route-manifest.js'
@@ -27,11 +24,9 @@ import {info} from './skill.js'
 
 const options = {namespace: 'tanstack', codemode: true}
 
-const pageOptions = {...options, permission: 'page'}
+const pageOptions = {...options, permission: 'page', inTab: true} as const
 
 const JsonObject = z.record(z.string(), z.json())
-
-const Targeted = z.object({tabId: BrowserTabId.optional()})
 
 type Page = RpcClient<typeof PageDefinition, SystemError>
 
@@ -84,7 +79,6 @@ function manifestFailure(failure: EvlogError) {
 }
 
 function failedFailure(name: string, error: Extract<PageError, {readonly type: 'failed'}>): Tool.Error {
-  if (error.data.code === 'tab_unavailable') return tabUnavailable()
   if (error.data.code === 'not_dispatched') return dispatchFailed(name, error)
   return passedThrough(error.data.code, error.message)
 }
@@ -104,14 +98,14 @@ function invalidResult(operation: Operation, error: z.ZodError) {
 }
 
 export const register = Effect.fn('TanstackTools.register')(function* (
-  ctx: Pick<Context, 'tool' | 'skill' | 'rpc' | 'browserTabs'>,
+  ctx: Pick<Context, 'tool' | 'skill' | 'rpc'>,
   tanstack: Capabilities,
 ) {
   const page = ctx.rpc(PageDefinition)
   const execute = Effect.fn('TanstackTools.execute')(function* (
     operation: Operation,
     input: unknown,
-    tool: Tool.Context,
+    tool: Tool.TabContext,
   ) {
     const fields = yield* Effect.try({
       try: () => {
@@ -124,9 +118,9 @@ export const register = Effect.fn('TanstackTools.register')(function* (
     const value = yield* page
       .operate({
         sessionId: tool.sessionId,
-        tabId: Targeted.parse(fields).tabId,
+        tabId: tool.tab.id,
         name: `tanstack.${operation.name}`,
-        input: omit(fields, ['tabId']),
+        input: fields,
         reading: !operation.mutating,
       })
       .pipe(Effect.mapError(pageFailure(operation.name)))
@@ -180,16 +174,6 @@ export const register = Effect.fn('TanstackTools.register')(function* (
       output: Definition.methods.serverFnTrace.output,
       options,
       execute: ({count}) => tanstack.serverFnTrace(count).pipe(Effect.map((output) => ({output}))),
-    })
-    editor.add({
-      name: 'list',
-      description:
-        "List this session's browser tabs, each with id and visible. A call without a tabId goes to the first listed: the visible tab the user focused last, else the tab focused last.",
-      input: z.object({}),
-      output: BrowserTabList,
-      options: {...pageOptions, namespace: 'tanstack.tabs'},
-      execute: (_input, tool) =>
-        ctx.browserTabs.list(tool.sessionId).pipe(Effect.map((output) => ({output, content: [UNTRUSTED]}))),
     })
     Operations.forEach((operation) => {
       editor.add({

@@ -154,36 +154,8 @@ A call with no tab named goes to the visible tab you focused last, or the tab yo
 - `--tab` takes a `tab` id from `tools tabs`. That is a chat session, on whichever dev server holds it.
 - `--tab-id` takes a browser tab id inside that session. Every browser tab with the panel open joins the session.
 
-List the browser tabs of a session, the one that answers first:
-
-```bash title="Terminal"
-npx @conciv/cli tools page tabs_list
-```
-
-```json title="Output"
-{
-  "ok": true,
-  "data": {
-    "tabs": [
-      {
-        "id": "tab_c75a6695-69ee-4969-9d82-3af3463c4346",
-        "url": "http://localhost:3462/about",
-        "title": "TanStack Start Starter",
-        "focused": true,
-        "visible": true
-      },
-      {
-        "id": "tab_a1f66e90-cd99-46b1-a5af-a1b2fe44d54f",
-        "url": "http://localhost:3462/",
-        "title": "TanStack Start Starter",
-        "focused": false,
-        "visible": true
-      }
-    ],
-    "focusedTabId": "tab_c75a6695-69ee-4969-9d82-3af3463c4346"
-  }
-}
-```
+`npx @conciv/cli tools tabs` lists the browser tabs of each session under `browserTabs`, the one that answers first at
+the top.
 
 Then point a call at the tab you want:
 

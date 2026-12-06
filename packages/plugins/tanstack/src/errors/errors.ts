@@ -24,15 +24,15 @@ export const tanstackErrors = /* @__PURE__ */ defineErrorCatalog('tanstack', {
   },
   PAGE_PENDING: {
     message: 'The page plugin is still starting in this tab; no action ran.',
-    fix: 'Call tanstack.tabs.list({}) once it finishes starting, then retry.',
+    fix: 'Call tabs.list once it finishes starting, then retry.',
   },
   PAGE_DISABLED: {
     message: 'The page plugin is disabled in this tab, so TanStack cannot read the React tree; no action ran.',
-    fix: 'Ask the user to enable the page plugin, then call tanstack.tabs.list({}).',
+    fix: 'Ask the user to enable the page plugin, then call tabs.list.',
   },
   PAGE_FAILED: {
     message: 'The page plugin failed to start in this tab, so TanStack cannot read the React tree; no action ran.',
-    fix: 'Ask the user to reload the page, then call tanstack.tabs.list({}).',
+    fix: 'Ask the user to reload the page, then call tabs.list.',
   },
   ROUTER_NOT_FOUND: {message: 'TanStack router not found on page'},
   QUERY_CLIENT_NOT_FOUND: {message: 'TanStack QueryClient not found on page'},
