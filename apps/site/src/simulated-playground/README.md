@@ -1,0 +1,32 @@
+# simulated-playground
+
+## Overview
+
+Playgrounds that run the real widget on the fake engine, in the docs page itself (no iframe, no playground shell
+build). Only the model is scripted: each script is a prompt and `FakeLLM` replies (`@internal/test-utils`), and its
+page tools run for real on the demo app the stage renders. Today only `getting-started/ask-about-page` plays this way;
+every other playground still plays through `src/playground` and the playground shell.
+
+## Invariants
+
+- `simulated-playgrounds.ts`: an id listed here is played by `components/simulated-playground.tsx`
+  (`components/playground.tsx` picks it); the rest go to the iframe playground.
+- `start-simulated-playground.ts:startSimulatedPlayground`: the fake engine gets the page plugin's real engine part as
+  `[page, {root}]`, so the engine lists the `root` option and the widget's built-in page plugin reads it through the
+  engine's plugin list (`builtinOptions`), as a config entry `[name, options]` does on the real engine. `root` is the
+  `[data-demo-app]` element the stage renders around the demo app.
+- The widget is `createConciv` from `@conciv/app` (the built widget) with `engine` set to an `OpaqueEngine` over the
+  fake engine's connection, docked (`surface: 'dock'`) in the stage's panel pane.
+- UI steps (typing the prompt, pressing Enter, starting a new session on Restart) go through `createWidgetDom`
+  (`@internal/frontend-defaults/drive/widget-dom`) on the widget's shadow root.
+- Pacing: each step waits its `holdMs` (divided by the speed) before its reply plays, the first step starts 200 ms
+  after play, text streams at 25 tokens a second times the speed, and Pause holds both. A finished run stays on its
+  final state until Restart, which stops any running run, starts a new session in the same widget and resets the demo
+  app's counter.
+- `simulated-runs.ts`: a failure to start (the fake engine, a plugin's activation, the mount) sets `failure`, which
+  shows the playground's error card; unmounting the panel pane disposes the widget and the fake engine.
+
+## Verification
+
+- Run: `pnpm exec turbo run typecheck build --filter=site` from the repo root, then open `/docs/getting-started` and
+  `/docs/playground` and watch the demo play to the end.

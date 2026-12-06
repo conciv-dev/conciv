@@ -6,7 +6,8 @@ Router factory, TanStack Start instance with request middleware, generated route
 
 ## Subdirectories & Boundaries
 
-- [components](./components/README.md), [lib](./lib/README.md), [routes](./routes/README.md)
+- [components](./components/README.md), [lib](./lib/README.md), [routes](./routes/README.md),
+  [simulated-playground](./simulated-playground/README.md)
 
 ## Invariants
 

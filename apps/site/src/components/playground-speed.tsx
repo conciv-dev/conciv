@@ -3,15 +3,17 @@ import {Button} from './ui/button'
 import {FRAME_BUTTON} from './demo-frame'
 import {cn} from 'cn'
 
-function nextSpeed(speed: PlaygroundSpeed): PlaygroundSpeed {
-  return PLAYGROUND_SPEEDS[(PLAYGROUND_SPEEDS.indexOf(speed) + 1) % PLAYGROUND_SPEEDS.length] ?? speed
+function nextSpeed(speeds: readonly PlaygroundSpeed[], speed: PlaygroundSpeed): PlaygroundSpeed {
+  return speeds[(speeds.indexOf(speed) + 1) % speeds.length] ?? speed
 }
 
 export function PlaygroundSpeedButton({
   speed,
+  speeds = PLAYGROUND_SPEEDS,
   onSpeed,
 }: {
   speed: PlaygroundSpeed
+  speeds?: readonly PlaygroundSpeed[]
   onSpeed: (speed: PlaygroundSpeed) => void
 }) {
   return (
@@ -20,7 +22,7 @@ export function PlaygroundSpeedButton({
       size="xs"
       aria-label={`Playback speed, ${speed}x`}
       className={cn(FRAME_BUTTON, 'font-mono text-[11px] tabular-nums')}
-      onClick={() => onSpeed(nextSpeed(speed))}
+      onClick={() => onSpeed(nextSpeed(speeds, speed))}
     >
       {speed}x
     </Button>

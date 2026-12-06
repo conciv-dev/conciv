@@ -1,11 +1,10 @@
 import {useCallback, useState} from 'react'
 import {createFileRoute, notFound} from '@tanstack/react-router'
-import {RotateCcw} from 'lucide-react'
 import {App} from '@/playground/pages/vite-react/vite-react-page'
-import {isPlaygroundPage, isPlaygroundScriptId} from '@/playground/playground-scripts'
+import {isPlaygroundPage, isPlaygroundScriptId, playgroundScripts} from '@/playground/playground-scripts'
 import {PlaygroundPanes} from '@/components/playground-panes'
-import {INITIAL_PAGE, type PageEdit, type PageState} from '@/playground/script'
-import {Button} from '@/components/ui/button'
+import {INITIAL_PAGE, PLAYGROUND_LABELS, type PageEdit, type PageState} from '@/playground/script'
+import {PlaygroundFailure} from '@/components/playground-failure'
 import {createFrameWidgets} from '@/playground/frame-widgets'
 
 export const Route = createFileRoute('/playground/$page/$')({
@@ -44,24 +43,16 @@ function PlaygroundFrame() {
     <div className="h-svh">
       <PlaygroundPanes
         page={page}
-        script={script}
+        notes={playgroundScripts[script].notes}
+        session={(playgroundScripts[script].labels ?? PLAYGROUND_LABELS).session}
         app={<App page={state} onCount={count} />}
         panel={failure === undefined && <div ref={mount} className="absolute inset-0" />}
       />
       {failure !== undefined && (
-        <div className="fixed inset-0 flex items-center justify-center bg-fd-background/80 p-4">
-          <div
-            role="alert"
-            className="flex max-w-md flex-col items-start gap-3 rounded-xl border bg-fd-card p-4 text-sm"
-          >
-            <p className="font-medium text-fd-foreground">The playground did not start.</p>
-            <p className="text-fd-muted-foreground">{failure}</p>
-            <Button type="button" variant="outline" onClick={() => location.reload()}>
-              <RotateCcw aria-hidden="true" />
-              Try again
-            </Button>
-          </div>
-        </div>
+        <PlaygroundFailure
+          failure={failure}
+          className="fixed inset-0 flex items-center justify-center bg-fd-background/80 p-4"
+        />
       )}
     </div>
   )

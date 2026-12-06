@@ -1,12 +1,6 @@
 import type {ReactNode} from 'react'
 import {CircleCheck, PenLine, type LucideIcon} from 'lucide-react'
-import {
-  playgroundHosts,
-  playgroundScripts,
-  type PlaygroundPage,
-  type PlaygroundScriptId,
-} from '@/playground/playground-scripts'
-import {PLAYGROUND_LABELS} from '@/playground/script'
+import {playgroundHosts, type PlaygroundPage} from '@/playground/playground-scripts'
 import {cn} from 'cn'
 
 const LABEL_ROW =
@@ -48,17 +42,18 @@ function Pane({
 
 export function PlaygroundPanes({
   page,
-  script,
+  notes,
+  session,
   app,
   panel,
 }: {
   page: PlaygroundPage
-  script: PlaygroundScriptId
+  notes: {readonly app: string; readonly panel: string}
+  session: string
   app: ReactNode
   panel: ReactNode
 }) {
   const site = playgroundHosts[page]
-  const {notes, labels = PLAYGROUND_LABELS} = playgroundScripts[script]
   return (
     <div className="@container size-full">
       <div className="grid size-full grid-cols-1 gap-px overflow-clip bg-border @2xl:grid-cols-[minmax(0,1fr)_380px]">
@@ -79,7 +74,7 @@ export function PlaygroundPanes({
         </Pane>
         <Pane
           label={<span>conciv panel</span>}
-          aside={labels.session}
+          aside={session}
           note={notes.panel}
           icon={CircleCheck}
           iconClass="text-(--od-pass)"

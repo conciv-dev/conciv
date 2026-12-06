@@ -1,0 +1,244 @@
+import {createConciv} from '@conciv/app'
+import {makeEngineRpcClient} from '@conciv/client'
+import {widgetErrors} from '@conciv/errors'
+import type {SemanticNode} from '@conciv/protocol/simulation'
+import {OpaqueEngine} from '@internal/frontend-app-api'
+import {createWidgetDom, type WidgetDom} from '@internal/frontend-defaults/drive/widget-dom'
+import page from '@internal/plugin-page'
+import {createFakeEngine, type FakeGate, type FakeReply} from '@internal/test-utils'
+
+type SimulatedStep = {readonly label: string; readonly reply: FakeReply; readonly holdMs: number}
+
+export type SimulatedScript = {readonly prompt: string; readonly steps: readonly SimulatedStep[]}
+
+export type SimulatedStepLabel = {readonly label: string; readonly tool: boolean}
+
+export type SimulatedPlayback = {
+  readonly steps: readonly SimulatedStepLabel[]
+  readonly play: (signal: AbortSignal) => Promise<void>
+  readonly reset: () => Promise<void>
+  readonly hold: () => void
+  readonly resume: () => void
+  readonly setSpeed: (speed: number) => void
+  readonly dispose: () => void
+}
+
+type StartOptions = {
+  readonly host: HTMLElement
+  readonly script: SimulatedScript
+  readonly session: string
+  readonly root: string
+  readonly reducedMotion: boolean
+  readonly onStep: (step: number) => void
+}
+
+const MODEL = 'Playground script'
+
+const COMPOSER = 'Message the conciv agent'
+
+const MORE_ACTIONS = 'More composer actions'
+
+const NEW_SESSION = 'Start a new session'
+
+const READING_TOKENS_PER_SECOND = 25
+
+const FIRST_STEP_MS = 200
+
+const TYPED_MS = 900
+
+const WATCHED: MutationObserverInit = {subtree: true, childList: true, attributes: true, characterData: true}
+
+function aborted(signal: AbortSignal): Promise<void> {
+  if (signal.aborted) return Promise.resolve()
+  return new Promise((resolve) => signal.addEventListener('abort', () => resolve(), {once: true}))
+}
+
+function pause(milliseconds: number, signal: AbortSignal): Promise<void> {
+  return new Promise((resolve) => {
+    const timer = setTimeout(resolve, milliseconds)
+    void aborted(signal).then(() => {
+      clearTimeout(timer)
+      resolve()
+    })
+  })
+}
+
+function createClock(reducedMotion: boolean) {
+  const state: {speed: number; held: PromiseWithResolvers<void> | undefined} = {speed: 1, held: undefined}
+  const resumed = (): Promise<void> => state.held?.promise ?? Promise.resolve()
+  const wait = async (milliseconds: number, signal: AbortSignal): Promise<void> => {
+    await Promise.race([resumed(), aborted(signal)])
+    if (!reducedMotion) await pause(milliseconds / state.speed, signal)
+    await Promise.race([resumed(), aborted(signal)])
+  }
+  return {
+    wait,
+    tokensPerSecond: async (): Promise<number> => {
+      await resumed()
+      return READING_TOKENS_PER_SECOND * state.speed
+    },
+    hold: (): void => {
+      state.held ??= Promise.withResolvers<void>()
+    },
+    resume: (): void => {
+      state.held?.resolve()
+      state.held = undefined
+    },
+    setSpeed: (speed: number): void => {
+      state.speed = speed
+    },
+  }
+}
+
+function widgetRoot(host: HTMLElement): ShadowRoot {
+  const root = host.querySelector('[data-conciv-root]')?.shadowRoot
+  if (root === null || root === undefined) throw widgetErrors.NOT_MOUNTED()
+  return root
+}
+
+function untilShown(
+  root: ShadowRoot,
+  find: () => SemanticNode | undefined,
+  signal: AbortSignal,
+): Promise<SemanticNode | undefined> {
+  const found = find()
+  if (found !== undefined || signal.aborted) return Promise.resolve(found)
+  return new Promise((resolve) => {
+    const observer = new MutationObserver(() => {
+      const shown = find()
+      if (shown === undefined) return
+      observer.disconnect()
+      resolve(shown)
+    })
+    observer.observe(root, WATCHED)
+    void aborted(signal).then(() => {
+      observer.disconnect()
+      resolve(undefined)
+    })
+  })
+}
+
+async function drain(events: AsyncIterator<unknown>): Promise<void> {
+  const next = await events.next()
+  if (next.done !== true) return drain(events)
+}
+
+function named(dom: WidgetDom, role: string, label: string): SemanticNode | undefined {
+  return dom.snapshot().nodes.find((node) => node.role === role && node.label === label && node.disabled !== true)
+}
+
+export async function startSimulatedPlayground({
+  host,
+  script,
+  session,
+  root: demoApp,
+  reducedMotion,
+  onStep,
+}: StartOptions): Promise<SimulatedPlayback> {
+  const clock = createClock(reducedMotion)
+  const engine = await createFakeEngine({
+    harnesses: [
+      {
+        models: [{id: 'playground', name: MODEL}],
+        defaultModel: 'playground',
+        modelsFailed: false,
+        harness: {id: 'playground', name: session, imageInput: false, persistentPty: false},
+        login: {loggedIn: true},
+      },
+    ],
+    plugins: [[page, {root: demoApp}]],
+    ...(reducedMotion ? {} : {tokensPerSecond: clock.tokensPerSecond}),
+  })
+  const conciv = createConciv({
+    engine: OpaqueEngine.createInstance('v1', {connection: engine.connection, apiBase: engine.apiBase}),
+    settings: {surface: 'dock', launcher: false, defaultOpen: true},
+  })
+  const lifetime = new AbortController()
+  const dispose = (): void => {
+    lifetime.abort()
+    clock.resume()
+    conciv.unmount()
+    engine.dispose().catch((error: unknown) => console.error('the playground engine did not stop', error))
+  }
+  try {
+    await conciv.mount(host)
+  } catch (error) {
+    dispose()
+    throw error
+  }
+  const root = widgetRoot(host)
+  const dom = createWidgetDom(root)
+  const client = makeEngineRpcClient(() => engine.connection)
+  const queued: {gate: FakeGate | undefined} = {gate: undefined}
+  const nextGate = (): FakeGate => {
+    const gate = queued.gate ?? engine.gate()
+    queued.gate = gate
+    return gate
+  }
+  const runEnded = async (signal: AbortSignal): Promise<void> => {
+    const {runs} = await client.runs.list({limit: 1})
+    const runId = runs[0]?.runId
+    if (runId === undefined) return
+    const events = await client.chat.join({runId}, {signal})
+    await drain(events[Symbol.asyncIterator]())
+  }
+  const ask = async (signal: AbortSignal): Promise<FakeGate | undefined> => {
+    onStep(0)
+    await clock.wait(FIRST_STEP_MS, signal)
+    const composer = await untilShown(root, () => named(dom, 'textbox', COMPOSER), signal)
+    if (composer === undefined) return undefined
+    dom.focus(composer.element)
+    dom.type(script.prompt)
+    await clock.wait(TYPED_MS, signal)
+    if (signal.aborted) return undefined
+    const gate = nextGate()
+    dom.press('enter')
+    return gate
+  }
+  const playStep = async (
+    step: SimulatedStep,
+    index: number,
+    gate: FakeGate,
+    signal: AbortSignal,
+  ): Promise<FakeGate | undefined> => {
+    await Promise.race([gate.started, aborted(signal)])
+    if (signal.aborted) return undefined
+    queued.gate = undefined
+    onStep(index + 1)
+    await clock.wait(step.holdMs, signal)
+    if (signal.aborted) return undefined
+    engine.reply(step.reply)
+    const next = index < script.steps.length - 1 ? nextGate() : undefined
+    gate.release()
+    return next
+  }
+  const play = async (signal: AbortSignal): Promise<void> => {
+    await script.steps.reduce<Promise<FakeGate | undefined>>(async (previous, step, index) => {
+      const gate = await previous
+      return gate === undefined ? undefined : playStep(step, index, gate, signal)
+    }, ask(signal))
+    if (!signal.aborted) await runEnded(signal)
+  }
+  const clickNamed = async (role: string, label: string): Promise<void> => {
+    const node = await untilShown(root, () => named(dom, role, label), lifetime.signal)
+    if (node !== undefined) dom.click({target: node.element, x: 1, y: 1})
+  }
+  const reset = async (): Promise<void> => {
+    const {runs} = await client.runs.list({status: ['running']})
+    await Promise.all(runs.map((run) => client.chat.stop({sessionId: run.sessionId, runIds: [run.runId]})))
+    await clickNamed('button', MORE_ACTIONS)
+    await clickNamed('menuitem', NEW_SESSION)
+  }
+  return {
+    steps: [
+      {label: 'You ask', tool: false},
+      ...script.steps.map((step) => ({label: step.label, tool: step.reply.kind === 'execute'})),
+    ],
+    play,
+    reset,
+    hold: clock.hold,
+    resume: clock.resume,
+    setSpeed: clock.setSpeed,
+    dispose,
+  }
+}

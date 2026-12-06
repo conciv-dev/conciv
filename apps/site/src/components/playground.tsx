@@ -11,13 +11,15 @@ import {
 } from '@/playground/playground-scripts'
 import {readPlaygroundStats} from '@/playground/stats'
 import {DemoStats} from './demo-stats'
-import {INITIAL_PAGE} from '@/playground/script'
+import {INITIAL_PAGE, PLAYGROUND_LABELS} from '@/playground/script'
 import {App} from '@/playground/pages/vite-react/vite-react-page'
 import {PlaygroundPanes} from './playground-panes'
 import {DemoFrame} from './demo-frame'
 import {PlaygroundSpeedButton} from './playground-speed'
 import {createPlaygroundRuns, type RunsState} from './playground-runs'
 import {PlaygroundStage} from './playground-stage'
+import {SimulatedPlayground} from './simulated-playground'
+import {isSimulatedPlaygroundId} from '@/simulated-playground/simulated-playgrounds'
 
 function readPlayground(page: string, script: string): {page: PlaygroundPage; script: PlaygroundScriptId} {
   if (!isPlaygroundPage(page)) throw new Error(`no playground page ${page}`)
@@ -48,6 +50,11 @@ const PANEL_WAIT = 'flex h-full items-center justify-center font-mono text-[11px
 function ignoreCount(): void {}
 
 export function Playground(props: {page: string; script: string}) {
+  if (isSimulatedPlaygroundId(props.script)) return <SimulatedPlayground id={props.script} />
+  return <ScriptedPlayground page={props.page} script={props.script} />
+}
+
+function ScriptedPlayground(props: {page: string; script: string}) {
   const {page, script} = readPlayground(props.page, props.script)
   const [runs] = useState(() => createPlaygroundRuns(playgroundScripts[script]))
   const state = useSyncExternalStore(runs.subscribe, runs.read, runs.read)
@@ -71,7 +78,8 @@ export function Playground(props: {page: string; script: string}) {
           <div aria-hidden="true" inert className="absolute inset-0">
             <PlaygroundPanes
               page={page}
-              script={script}
+              notes={playgroundScripts[script].notes}
+              session={(playgroundScripts[script].labels ?? PLAYGROUND_LABELS).session}
               app={<App page={INITIAL_PAGE} onCount={ignoreCount} />}
               panel={<p className={PANEL_WAIT}>Starting the panel…</p>}
             />

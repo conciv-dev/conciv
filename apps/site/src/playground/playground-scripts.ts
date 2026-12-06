@@ -3,7 +3,6 @@ import approvalsAllowOnce from './scripts/approvals/allow-once'
 import chatSendAndQueue from './scripts/chat/send-and-queue'
 import devServerBuildErrors from './scripts/dev-server/build-errors'
 import docsAsk from './scripts/docs/ask'
-import gettingStartedAskAboutPage from './scripts/getting-started/ask-about-page'
 import introFirstSession from './scripts/intro/first-session'
 import liveTestsRun from './scripts/live-tests/run'
 import pageControlPointAndChange from './scripts/page-control/point-and-change'
@@ -15,7 +14,6 @@ import quickTerminalCommand from './scripts/quick-terminal/command'
 
 const scripts = {
   'intro/first-session': introFirstSession,
-  'getting-started/ask-about-page': gettingStartedAskAboutPage,
   'chat/send-and-queue': chatSendAndQueue,
   'page-control/point-and-change': pageControlPointAndChange,
   'approvals/allow-once': approvalsAllowOnce,

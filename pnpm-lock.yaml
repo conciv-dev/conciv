@@ -1105,6 +1105,9 @@ importers:
       '@conciv/react':
         specifier: workspace:*
         version: link:../../packages/react
+      '@internal/frontend-app-api':
+        specifier: workspace:*
+        version: link:../../packages/frontend-app-api
       '@internal/frontend-defaults':
         specifier: workspace:*
         version: link:../../packages/frontend-defaults

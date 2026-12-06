@@ -76,6 +76,7 @@
     "@conciv/preact": "workspace:*",
     "@conciv/protocol": "workspace:*",
     "@conciv/react": "workspace:*",
+    "@internal/frontend-app-api": "workspace:*",
     "@internal/frontend-defaults": "workspace:*",
     "@internal/frontend-test-utils": "workspace:*",
     "@internal/plugin-page": "workspace:*",
