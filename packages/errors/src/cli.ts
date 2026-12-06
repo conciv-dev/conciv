@@ -128,6 +128,20 @@ export const cliErrors = /* @__PURE__ */ defineErrorCatalog('cli', {
     message: ({tab, first, second}: {tab: string; first: string; second: string}) =>
       `tab ${tab} is open on two conciv engines (${first} and ${second}); ask the user to close one of the browser tabs`,
   },
+  TAB_LOOKUP_FAILED: {
+    status: 502,
+    message: ({tab, root, reason}: {tab: string; root: string; reason: string}) =>
+      `could not tell whether tab ${tab} is open: the conciv engine at ${root} failed to answer (${reason})`,
+    why: 'No running engine has the tab, and one engine did not answer, so the tab may be open there.',
+    fix: 'Check that dev server, then call list_tabs again.',
+  },
+  TAB_NEEDED: {
+    status: 409,
+    message: ({roots}: {roots: string}) =>
+      `more than one conciv dev server is running (${roots}); call list_tabs and pass the tab to act in`,
+    why: 'A call with no tab runs outside any tab, and with several dev servers the hub cannot pick one.',
+    fix: 'Call list_tabs and pass one of its tabs as tab.',
+  },
   HUB_TAB_NOT_OPEN: {
     status: 404,
     message: ({tab}: {tab: string}) => `TAB_NOT_OPEN: tab ${tab} is not open; call list_tabs`,

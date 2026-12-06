@@ -27,17 +27,23 @@ envelope with a suggested fix.
   headers: the terminal calls as the owner.
 - `conciv mcp serve --agent <agent>` is the stdio MCP server each harness's `hub.add` installs, as
   `npx -y @conciv/cli@latest mcp serve --agent <agent>` (`hubServeArgv`, `@conciv/harness/init/hub`). It is a
-  pass-through (`hub.ts`): it offers four tools, `list_tabs`, `execute_typescript`, `discover_tools` and `wait_jobs`,
-  each with the description and input schema the running engines' own `/api/mcp` `tools/list` gives (merged by name;
-  one fixed sentence and a loose `{tab}` schema when no engine runs). A call goes, arguments unchanged, to the engine
-  that holds its `tab` (found by `list_tabs` with that `tab` on each usable engine), or to the first usable engine
-  when it has no `tab`, and the engine's result comes back unchanged; progress and cancellation travel through the MCP
-  client's own `onprogress` and `signal`. `list_tabs` with no `tab` asks every usable engine and concatenates their
-  `structuredContent.tabs` (each row as the engine wrote it, the project's `instructions` included), plus the engines it cannot use under `unreachable`. The hub validates only `tab`.
+  pass-through (`hub.ts`): it offers four fixed tools, `list_tabs`, `execute_typescript`, `discover_tools` and
+  `wait_jobs` (`HUB_TOOLS`, its own descriptions and input schemas; `tools/list` reads no engine). A call goes,
+  arguments unchanged, to the engine that holds its `tab` (found by `list_tabs` with that `tab` on each usable engine:
+  `HUB_TAB_NOT_OPEN` when none holds it, `TAB_LOOKUP_FAILED` when none holds it and one could not be asked,
+  `TAB_ON_TWO_ENGINES` when two do). With no `tab` it goes to the only usable engine, to act outside any tab;
+  `TAB_NEEDED` when more than one runs. The engine's result comes back unchanged. Each call opens its own MCP client
+  and closes it after; it has no timeout (an Allow may take any time), progress comes back through the client's
+  `onprogress`, and the agent's cancel (`notifications/cancelled`, which the stateless server routes back to the
+  call by request id) aborts the call's engine request, so the engine stops it and takes its Allow card away.
+  `list_tabs` with no `tab` asks every usable engine and concatenates their `structuredContent.tabs` (each row as the
+  engine wrote it, the project's `instructions` included), plus under `unreachable` the engines it cannot use and
+  each engine whose answer was not a tab list, with that answer's text (an agent the engine refuses, such as a
+  disconnected one). The hub validates only `tab`.
 - An engine is usable when `/health` answers its row id (`checkEngines`), its row records a loopback `mcpUrl` and its
   `hubProtocol` is not above the hub's (`HUB_PROTOCOL`, `@conciv/home`); otherwise it is listed as unreachable with the
-  reason (`NO_MCP_URL`, `MCP_NOT_LOOPBACK`, `HUB_PROTOCOL_NEWER` naming both numbers and the update command). MCP
-  clients live in an Effect `RcMap` keyed by `mcpUrl`, released after 5 idle minutes or a failed call.
+  reason (`NO_MCP_URL`, `MCP_NOT_LOOPBACK`, `HUB_PROTOCOL_NEWER` naming both numbers and the update command), and a
+  call with no usable engine is answered `NO_USABLE_RUNNER` naming each one and why.
 - The hub re-sends a call only when it never ran: a connection refused (`ECONNREFUSED`) or a `401` (an engine
   restarted with a new token) is sent once more after the engines are read again; any other failure is answered as
   `CALL_FAILED` and never re-sent, since the block may already have acted on a page.

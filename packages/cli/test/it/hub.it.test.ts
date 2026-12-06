@@ -3,6 +3,8 @@ import {z} from 'zod'
 import {makeRpcClient} from '@conciv/client'
 import {HUB_PROTOCOL, listEngines, prepareHome, recordHubConnection, registerEngine, withHomeDb} from '@conciv/home'
 import {test} from '../utils/hub-test.js'
+import {cliErrors} from '@conciv/errors'
+import {approvalSettledEvent} from '@conciv/types/chat-event-types'
 
 describe('the hub', () => {
   const BROWSER_TAB = 'tab_00000000-0000-4000-8000-000000000001'
@@ -52,7 +54,7 @@ describe('the hub', () => {
 
     const tools = await agent.tools()
     expect(tools.map((tool) => tool.name)).toEqual(['list_tabs', 'execute_typescript', 'discover_tools', 'wait_jobs'])
-    expect(tools.find((tool) => tool.name === 'execute_typescript')?.description).toContain('shelf_label')
+    expect(tools.find((tool) => tool.name === 'execute_typescript')?.description).toContain('call discover_tools first')
 
     expect(readText(await agent.callTool('list_tabs', {}))).toEqual({
       tabs: [
@@ -124,7 +126,7 @@ describe('the hub', () => {
     await expect(second.open).rejects.toThrow()
   })
 
-  test('an engine the hub cannot use is listed as unreachable: one that speaks a newer hub protocol, and one whose MCP address is off this machine', async ({
+  test('an engine the hub cannot use is listed as unreachable and a call is refused with why: one that speaks a newer hub protocol, one too old to record an MCP address, and one whose MCP address is off this machine', async ({
     createEngine,
     hub,
   }) => {
@@ -145,7 +147,25 @@ describe('the hub', () => {
       ],
     })
 
-    withHomeDb(home, (db) => registerEngine(db, {...row, mcpUrl: 'http://192.0.2.1:4100/api/mcp'}))
+    withHomeDb(home, (db) => registerEngine(db, {...row, hubProtocol: HUB_PROTOCOL, mcpUrl: null}))
+    expect(readText(await agent.callTool('list_tabs', {}))).toEqual({
+      tabs: [],
+      unreachable: [{root: row.root, error: cliErrors.NO_MCP_URL({root: row.root}).message}],
+    })
+    expect(await agent.callTool('execute_typescript', {typescriptCode: 'return 1'})).toMatchObject({
+      content: [
+        {
+          type: 'text',
+          text: cliErrors.NO_USABLE_RUNNER({named: `${row.root} (${cliErrors.NO_MCP_URL({root: row.root}).message})`})
+            .message,
+        },
+      ],
+      isError: true,
+    })
+
+    withHomeDb(home, (db) =>
+      registerEngine(db, {...row, hubProtocol: HUB_PROTOCOL, mcpUrl: 'http://192.0.2.1:4100/api/mcp'}),
+    )
     expect(readText(await agent.callTool('list_tabs', {}))).toEqual({
       tabs: [],
       unreachable: [
@@ -154,6 +174,86 @@ describe('the hub', () => {
           error: `the conciv engine at ${row.root} records an MCP address that is not on this machine; the hub refuses to send to it`,
         },
       ],
+    })
+  })
+
+  test('with project access an Allow the user gives answers the agent, an agent that cancels its call while the Allow card waits takes the card away, a call with no tab runs outside any tab while one dev server runs and is refused once two do, a tab no engine has open is not open, and a disconnected agent is told so', async ({
+    createEngine,
+    hub,
+  }) => {
+    const engine = await createEngine({plugins: ['./test/fixtures/plugins/plant-shelf'], hubAccess: 'project'})
+    withHomeDb(await prepareHome(engine.home), (db) => recordHubConnection(db, 'claude', Date.now()))
+    const widget = makeRpcClient(engine.address.apiBase, {token: engine.address.token})
+    const tab = engine.session.id
+    const changes = (await widget.tabs.changes())[Symbol.asyncIterator]()
+    await changes.next()
+    void widget.tabs
+      .open({
+        sessionId: tab,
+        connectionId: 'widget-1',
+        tab: {id: BROWSER_TAB, url: SHELF_URL, title: 'Plant shelf', focused: true, visible: true},
+      })
+      .catch(() => undefined)
+    await changes.next()
+    await changes.return?.()
+    const agent = await hub(engine.home)
+
+    expect(readText(await agent.callTool('execute_typescript', {typescriptCode: "return 'outside'"}))).toEqual({
+      result: 'outside',
+      logs: [],
+    })
+    const {sessionId: closed} = await widget.sessions.create()
+    expect(await agent.callTool('discover_tools', {toolNames: ['shelf_label'], tab: closed})).toMatchObject({
+      content: [{type: 'text', text: cliErrors.HUB_TAB_NOT_OPEN({tab: closed}).message}],
+      isError: true,
+    })
+
+    const asked = await engine.event('permission.asked')
+    const discovering = agent.callTool('discover_tools', {toolNames: ['shelf_label'], tab})
+    await asked.arrived
+    await engine.session.approve()
+    expect(await discovering).toMatchObject({
+      content: [{type: 'text', text: expect.stringContaining('shelf_label')}],
+    })
+
+    const askedAgain = await engine.event('permission.asked')
+    const cancel = new AbortController()
+    const watering = agent.callTool(
+      'execute_typescript',
+      {typescriptCode: "return await external_shelf_water({plant: 'fern'})", tab},
+      {signal: cancel.signal},
+    )
+    await askedAgain.arrived
+    expect((await widget.chat.hydrate({sessionId: tab})).pendingApprovals).toHaveLength(1)
+    const events = (await widget.chat.events({sessionId: tab}))[Symbol.asyncIterator]()
+    const settled = async (): Promise<void> => {
+      const next = await events.next()
+      if (next.done === true) throw new Error('the chat events ended before the Allow card was taken away')
+      if (approvalSettledEvent.parse(next.value) !== null) return
+      return settled()
+    }
+    cancel.abort()
+    await expect(watering).rejects.toThrow()
+    await settled()
+    await events.return?.()
+    expect((await widget.chat.hydrate({sessionId: tab})).pendingApprovals).toEqual([])
+
+    const codex = await hub(engine.home, 'codex')
+    const disconnected = expect.stringContaining('Codex is disconnected from conciv')
+    expect(readText(await codex.callTool('list_tabs', {}))).toEqual({
+      tabs: [],
+      unreachable: [{root: expect.any(String), error: disconnected}],
+    })
+    expect(await codex.callTool('discover_tools', {toolNames: ['shelf_label'], tab})).toMatchObject({
+      content: [{type: 'text', text: disconnected}],
+      isError: true,
+    })
+
+    const second = await createEngine({}, {home: engine.home})
+    expect(second.home).toBe(engine.home)
+    expect(await agent.callTool('execute_typescript', {typescriptCode: 'return 1'})).toMatchObject({
+      content: [{type: 'text', text: expect.stringMatching(/^more than one conciv dev server is running \(/)}],
+      isError: true,
     })
   })
 })
