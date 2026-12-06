@@ -136,12 +136,15 @@ npx @conciv/cli mcp list
 
 ## mcp serve
 
-Serves conciv to an outside agent over MCP on stdio, not JSON. `mcp connect` writes this command into the agent's config.
-You rarely run it yourself.
+Serves conciv to an outside agent over MCP on stdio, not JSON. `mcp connect` installs the CLI into the conciv home
+folder and writes this command into the agent's config. You rarely run it yourself.
 
 ```bash title="Terminal"
-npx -y @conciv/cli@latest mcp serve --agent claude
+node <conciv home>/hub/current/node_modules/@conciv/cli/dist/bin.js mcp serve --agent claude
 ```
+
+When the install fails (offline, no `npm`) and on Windows, `mcp connect` writes
+`npx --prefix <conciv home>/npx -y @conciv/cli@latest mcp serve --agent claude` instead.
 
 It offers four tools: `list_tabs`, `execute_typescript`, `discover_tools` and `wait_jobs`. It reads the running dev
 servers from the conciv home folder and passes each call to the dev server that holds the call's `tab`, as that dev
