@@ -35,17 +35,19 @@ function RunStartFrame(): JSX.Element {
   })
   return (
     <ChatProvider chat={chat}>
-      <button type="button" onClick={() => void chat.sendMessage('go')}>
-        start run
-      </button>
-      <AssistantModal.Root openOnRunStart>
-        <AssistantModal.Trigger class="text-chat-on-accent rounded-chat-pill bg-chat-accent size-10">
-          AI
-        </AssistantModal.Trigger>
-        <AssistantModal.Content class="p-3 w-72">
-          <div class="text-[0.8125rem] text-chat-text">Panel opened by the run.</div>
-        </AssistantModal.Content>
-      </AssistantModal.Root>
+      <div class="flex flex-wrap gap-2 items-center">
+        <button type="button" onClick={() => void chat.sendMessage('go')}>
+          start run
+        </button>
+        <AssistantModal.Root openOnRunStart>
+          <AssistantModal.Trigger class="text-chat-on-accent rounded-chat-pill bg-chat-accent size-10">
+            AI
+          </AssistantModal.Trigger>
+          <AssistantModal.Content class="p-3 w-72">
+            <div class="text-[0.8125rem] text-chat-text">Panel opened by the run.</div>
+          </AssistantModal.Content>
+        </AssistantModal.Root>
+      </div>
     </ChatProvider>
   )
 }
