@@ -345,6 +345,8 @@ describe('opening and closing the panel', () => {
       .element(screen.getByRole('button', {name: 'Session options', description: 'New session'}))
       .toHaveFocus()
     await user.keyboard('{Escape}')
+    expect(layered).toBeVisible()
+    await user.keyboard('{Escape}')
     expect(await screen.findByRole('button', {name: 'Open conciv chat'})).toBeVisible()
     await expect.element(layered).not.toBeVisible()
 

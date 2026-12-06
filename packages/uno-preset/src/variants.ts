@@ -58,6 +58,7 @@ export const dataStates = {
   highlighted: 'highlighted',
   selected: 'selected',
   active: 'active',
+  focus: 'focus',
   'focus-visible': 'focus-visible',
   dragging: 'dragging',
   recording: 'recording',

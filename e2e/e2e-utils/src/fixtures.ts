@@ -16,8 +16,6 @@ async function signIn(page: Page): Promise<void> {
 async function startNewSession(page: Page): Promise<void> {
   const launcher = page.getByRole('button', {name: /conciv chat$/})
   if ((await launcher.getAttribute('aria-expanded')) !== 'true') await launcher.click()
-  await page.getByRole('button', {name: 'Session options', exact: true}).click()
-  await page.getByRole('button', {name: /^Session: /}).click()
   await page.getByRole('button', {name: 'New session', exact: true}).click()
   await expect(page.getByText('Started a new session')).toBeVisible()
 }

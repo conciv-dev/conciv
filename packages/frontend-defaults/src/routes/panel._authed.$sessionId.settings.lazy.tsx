@@ -37,7 +37,6 @@ const BODY =
 const TAB_PAGE = 'flex shrink-0 flex-col gap-3.5 anim-rise *:shrink-0'
 const FOOTER = 'flex shrink-0 items-center justify-between py-2.5 ps-chat-inset pe-3 border-bs border-chat-line-soft'
 const SAVED_DOT = 'inline-block size-1.5 rounded-chat-pill bg-chat-success'
-const ROUTE = `${MICRO} min-w-0 ps-3 truncate`
 
 type SettingsTab = {
   id: string
@@ -159,7 +158,6 @@ function SettingsLayout(): JSX.Element {
           <span class={SAVED_DOT} aria-hidden="true" />
           <span class="ps-1.5">Saved automatically</span>
         </span>
-        <span class={ROUTE}>{`${SettingsRoute.fullPath}/${current()}`}</span>
       </footer>
     </div>
   )
