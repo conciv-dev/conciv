@@ -46,6 +46,14 @@ export default Plugin.define({
         description: 'Measure a length in centimetres on the page open in a browser tab',
         input: z.object({length: z.number()}),
         output: z.object({tab: z.string(), input: z.record(z.string(), z.unknown())}),
+        options: {inTab: true},
+        execute: async (input, context) => ({output: {tab: context.tab.id, input}}),
+      })
+      tools.add({
+        name: 'measure_in_tab_direct',
+        description: 'Measure a length in centimetres on the page open in a browser tab, called by its own name',
+        input: z.object({length: z.number()}),
+        output: z.object({tab: z.string(), input: z.record(z.string(), z.unknown())}),
         options: {codemode: false, inTab: true},
         execute: async (input, context) => ({output: {tab: context.tab.id, input}}),
       })

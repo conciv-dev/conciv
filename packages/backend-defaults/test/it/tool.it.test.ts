@@ -39,7 +39,7 @@ describe.concurrent('plugin tools', () => {
         expect.objectContaining({name: 'execute'}),
       ]),
     )
-    expect(offered?.find((tool) => tool.name === 'measure_in_tab')?.inputSchema).toMatchObject({
+    expect(offered?.find((tool) => tool.name === 'measure_in_tab_direct')?.inputSchema).toMatchObject({
       properties: {
         length: {type: 'number'},
         tabId: {type: 'string', description: expect.stringContaining('A tab id from browser_tabs.list.')},
@@ -47,7 +47,8 @@ describe.concurrent('plugin tools', () => {
       required: ['length'],
     })
 
-    const measure = engine.session.tool('measure_in_tab')
+    const measure = engine.session.tool('measure_in_tab_direct')
+    const coded = engine.session.tool('measure_in_tab')
     expect((await measure.failure({length: 2})).message).toContain(
       'No browser tab of this session is open. Ask the user to open the page with the conciv panel',
     )
@@ -77,8 +78,16 @@ describe.concurrent('plugin tools', () => {
     })
     expect(await measure.call({length: 2})).toEqual({tab: VISIBLE, input: {length: 2}})
     expect(await measure.call({length: 3, tabId: HIDDEN})).toEqual({tab: HIDDEN, input: {length: 3}})
+    expect(JSON.parse((await coded.failure({length: 4, tabId: 'e12'})).message)).toEqual(
+      expect.objectContaining({
+        error: expect.objectContaining({
+          message: expect.stringContaining('Invalid arguments for tool "measure_in_tab":\n- tabId: '),
+        }),
+      }),
+    )
+    expect(await coded.call({length: 5})).toEqual({tab: VISIBLE, input: {length: 5}})
     expect((await measure.failure({length: 4, tabId: 'e12'})).message).toContain(
-      'Invalid arguments for tool measure_in_tab: data/input/tabId must match pattern',
+      'Invalid arguments for tool measure_in_tab_direct: data/input/tabId must match pattern',
     )
     expect((await measure.failure({length: 4, tabId: UNKNOWN})).message).toContain(
       `The browser tab ${UNKNOWN} is closed or does not belong to this session. Call browser_tabs.list`,
