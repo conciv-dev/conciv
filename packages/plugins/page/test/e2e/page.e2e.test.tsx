@@ -7,7 +7,7 @@ import {z} from 'zod'
 import {BrowserTabList} from '@conciv/protocol/schema/browser-tab'
 import {test, TestLLM} from '@conciv/backend-test-utils'
 import {renderTestApp} from '@internal/frontend-test-utils/app'
-import {pageTestPlugin} from '../../src/test-utils.js'
+import {builtins} from '../../src/builtins.js'
 import {openPage, pageServes} from '../utils/widget-page.js'
 import basketReader from '../fixtures/plugins/basket-reader.js'
 import pageComment from '../fixtures/plugins/page-comment.js'
@@ -170,7 +170,7 @@ describe('the page plugin in the widget', () => {
       createEngine,
     }) => {
       const user = userEvent.setup()
-      const engine = await openPage(createEngine, {page: {...pageTestPlugin, options: {taskTimeoutMs: 50}}})
+      const engine = await openPage(createEngine, {page: {...builtins[0], options: {taskTimeoutMs: 50}}})
       const click = await engine.gate()
       await engine.reply(pageCall('c1', 'click', {selector: '#buy'}), TestLLM.text('The fern is in the cart'))
       render(() => (
@@ -497,7 +497,7 @@ describe('the page plugin in the widget', () => {
       const alpha = await engine.newSession('Alpha')
       const bravo = await engine.newSession('Bravo')
       const onBravo = await pageServes(engine, bravo.id)
-      await renderTestApp({engine, plugins: [pageTestPlugin], initialEntries: [`/panel/${bravo.id}?open=true`]})
+      await renderTestApp({engine, plugins: [builtins[0]], initialEntries: [`/panel/${bravo.id}?open=true`]})
       await onBravo.arrived
       expect(await bravo.tool('page_route').call({})).toMatchObject({pathname: '/'})
 

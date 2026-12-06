@@ -94,10 +94,10 @@ maintainer's yes.
   servers, bundler, logs, child processes) fails `test-kit.FAKE_UNSUPPORTED`: that step runs on the real engine with
   `createEngine`. When the fake cannot do something else a test needs, extend the fake to match the real engine;
   never drop the step.
-- A plugin's own fakes ship from the plugin
-  as a `./test-utils` subpath, e.g. `@internal/plugin-page/test-utils` (`pageTestPlugin`, the page
-  built-in as the test app renders it) and `@conciv/plugin-test-runner/test-utils` (`createTestRunState`). Other
-  plugins' tests import them; nothing re-creates them.
+- No plugin exports test utils. A test takes the real plugin entry: another plugin's tests render the page built-in
+  as `builtins[0]` from `@internal/plugin-page/builtins` (the kit passes options to any built-in), and give the fake
+  engine its engine part (`page`). A helper only one package's tests use lives in that package's `test/utils/`, like
+  test-runner's `createTestRunState`.
 - `@internal/vitest-config`: `concivTest({environment?, browser?})` in the package's `vitest.config.ts`, or in its
   `vite.config.ts` when the package has a Vite app config (then no `vitest.config.ts`), adds the `unit` and `it` projects, and with `browser: true` the `browser` and `perf` ones.
   `conciv()` (`@conciv/unplugin`) adds nothing under vitest. `test/unit` runs in node unless the package passes
