@@ -553,7 +553,6 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
       throw error
     },
   )
-  earlyRuntime.runFork(appEnv.hub.refresh)
   const engineLife = new AbortController()
   const registry = opts.harnessRegistry ?? harnessRegistry(configProvider)
   const boot = await withSavedModels(
@@ -589,11 +588,13 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
           }),
       }),
     )
+  const hubRefreshed = Effect.runPromiseWith(observability.context)(appEnv.hub.refresh(engineLife.signal))
   const endListings = async (): Promise<void> => {
     engineLife.abort(engineRuntimeErrors.ENGINE_STOPPED())
     await Effect.runPromiseWith(observability.context)(
       Effect.forEach(listings, endListing, {concurrency: 'unbounded', discard: true}),
     )
+    await hubRefreshed
   }
   const staleness = async (): Promise<EngineStaleness> => opts.staleness?.() ?? engineStaleness()
   const home = await Effect.runPromiseWith(observability.context)(

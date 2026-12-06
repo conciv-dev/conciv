@@ -34,7 +34,7 @@ type HubConnection = {harness: InitHarnessId; name: string; connectedAt: number}
 
 type RunOutcome = {ok: boolean; output: string; message: string}
 
-type RunOptions = {timeout: number; started: (pid: number) => string | null}
+type RunOptions = {timeout: number; started: (pid: number) => string | null; signal?: AbortSignal}
 
 type Run = (argv: string[], options: RunOptions) => Promise<RunOutcome>
 
@@ -52,9 +52,9 @@ function hubBin(home: string): string | null {
   return existsSync(bin) ? bin : null
 }
 
-async function installHubCli(home: string, run: Run): Promise<HubOutcome> {
+async function installHubCli(home: string, run: Run, signal?: AbortSignal): Promise<HubOutcome> {
   const argv = ['npm', 'install', '-g', '--prefix', join(home, HUB_DIR), HUB_CLI, '--no-audit', '--no-fund']
-  const installed = await run(argv, {timeout: HUB_INSTALL_TIMEOUT_MS, started: () => null})
+  const installed = await run(argv, {timeout: HUB_INSTALL_TIMEOUT_MS, started: () => null, signal})
   return installed.ok ? {ok: true} : {ok: false, message: installed.message}
 }
 
@@ -95,7 +95,8 @@ export function createHubConnections(home: string, run: Run = makeChildRun()) {
         note: `${hub.name} starts conciv through npx, which is slower, because conciv could not install it: ${installed.message}`,
       }
     },
-    refresh: async (): Promise<HubOutcome> => (hubBin(home) === null ? {ok: true} : installHubCli(home, run)),
+    refresh: async (signal: AbortSignal): Promise<HubOutcome> =>
+      hubBin(home) === null ? {ok: true} : installHubCli(home, run, signal),
     disconnect: async (harness: InitHarnessId): Promise<HubOutcome> => {
       const hub = initContributions[harness].hub
       if (hub === undefined) return {ok: false, message: `${harness} cannot connect to the conciv hub`}
@@ -245,6 +246,7 @@ async function runFile(argv: string[], options: RunOptions, env: NodeJS.ProcessE
   if (bin === undefined) return {ok: false, output: '', message: 'the harness gave no command to run'}
   const child = execa(bin, args, {
     timeout: options.timeout,
+    cancelSignal: options.signal,
     killSignal: 'SIGKILL',
     env: env ?? process.env,
     extendEnv: false,
