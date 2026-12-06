@@ -133,15 +133,16 @@ export async function runHub(env: NodeJS.ProcessEnv, agent: InitHarnessId): Prom
     }
   }
 
-  function callEngine(engine: Usable, params: CallParams, context?: CallContext) {
-    const progressToken = context?.mcpReq._meta?.progressToken
-    return withClient(engine.mcpUrl, context?.mcpReq.signal, (client) =>
+  function callEngine(engine: Usable, params: CallParams, context: CallContext, timeout = NO_TIMEOUT_MS) {
+    const progressToken = context.mcpReq._meta?.progressToken
+    const signal = AbortSignal.any([context.mcpReq.signal, AbortSignal.timeout(timeout)])
+    return withClient(engine.mcpUrl, signal, (client) =>
       client.request(
         {method: 'tools/call', params},
         {
-          timeout: NO_TIMEOUT_MS,
-          ...(context === undefined ? {} : {signal: context.mcpReq.signal}),
-          ...(progressToken === undefined || context === undefined
+          timeout,
+          signal,
+          ...(progressToken === undefined
             ? {}
             : {
                 onprogress: (progress) =>
@@ -169,13 +170,22 @@ export async function runHub(env: NodeJS.ProcessEnv, agent: InitHarnessId): Prom
     }
   }
 
-  async function listAllTabs() {
+  function readTabs(engine: Usable, args: Record<string, unknown>, context: CallContext) {
+    return callEngine(
+      engine,
+      {name: 'list_tabs', arguments: args},
+      {mcpReq: {...context.mcpReq, _meta: {}}},
+      ENGINE_READ_MS,
+    )
+  }
+
+  async function listAllTabs(context: CallContext) {
     const engines = await readEngines()
     if (engines.usable.length === 0 && engines.unreachable.length === 0)
       return failed(cliErrors.NO_ENGINE_RUNNING({home}).message)
     const answers = await Promise.all(
       engines.usable.map((engine) =>
-        callEngine(engine, {name: 'list_tabs', arguments: {}}).then(
+        readTabs(engine, {}, context).then(
           (answer) => {
             const tabs = TabsAnswerSchema.safeParse(answer)
             if (!tabs.success) return {tabs: [], failure: {root: engine.row.root, error: answerText(answer)}}
@@ -192,8 +202,8 @@ export async function runHub(env: NodeJS.ProcessEnv, agent: InitHarnessId): Prom
     return {content: [{type: 'text' as const, text: JSON.stringify(listing)}], structuredContent: listing}
   }
 
-  function lookUp(engine: Usable, tab: SessionId): Promise<Lookup> {
-    return callEngine(engine, {name: 'list_tabs', arguments: {tab}}).then(
+  function lookUp(engine: Usable, tab: SessionId, context: CallContext): Promise<Lookup> {
+    return readTabs(engine, {tab}, context).then(
       (answer) => {
         const tabs = TabsAnswerSchema.safeParse(answer)
         if (!tabs.success) return {owner: null, failure: {root: engine.row.root, error: answerText(answer)}}
@@ -203,8 +213,8 @@ export async function runHub(env: NodeJS.ProcessEnv, agent: InitHarnessId): Prom
     )
   }
 
-  async function tabOwner(engines: Engines, tab: SessionId): Promise<Target> {
-    const lookups = await Promise.all(engines.usable.map((engine) => lookUp(engine, tab)))
+  async function tabOwner(engines: Engines, tab: SessionId, context: CallContext): Promise<Target> {
+    const lookups = await Promise.all(engines.usable.map((engine) => lookUp(engine, tab, context)))
     const [owner, other] = lookups.flatMap((lookup) => lookup.owner ?? [])
     const [failure] = lookups.flatMap((lookup) => lookup.failure ?? [])
     if (owner === undefined && failure !== undefined)
@@ -221,9 +231,9 @@ export async function runHub(env: NodeJS.ProcessEnv, agent: InitHarnessId): Prom
     return {engine: owner, failure: null}
   }
 
-  async function target(tab: SessionId | undefined): Promise<Target> {
+  async function target(tab: SessionId | undefined, context: CallContext): Promise<Target> {
     const engines = await readEngines()
-    if (tab !== undefined) return tabOwner(engines, tab)
+    if (tab !== undefined) return tabOwner(engines, tab, context)
     const [only, second] = engines.usable
     if (only !== undefined && second === undefined) return {engine: only, failure: null}
     if (only !== undefined)
@@ -242,7 +252,7 @@ export async function runHub(env: NodeJS.ProcessEnv, agent: InitHarnessId): Prom
     context: CallContext,
     resent = false,
   ): Promise<CallAnswer> {
-    const picked = await target(tab)
+    const picked = await target(tab, context)
     if (picked.engine === null) return failed(picked.failure)
     const engine = picked.engine
     return callEngine(engine, params, context).catch((error: unknown): Promise<CallAnswer> | CallAnswer => {
@@ -256,13 +266,14 @@ export async function runHub(env: NodeJS.ProcessEnv, agent: InitHarnessId): Prom
       return failed(cliErrors.HUB_TOOL_UNKNOWN({name: params.name}).message)
     const args = ArgumentsSchema.safeParse(params.arguments ?? {})
     if (!args.success) return failed(cliErrors.HUB_TAB_INVALID().message)
-    if (params.name === 'list_tabs' && args.data.tab === undefined) return listAllTabs()
     const cancel = new AbortController()
     cancels.set(context.mcpReq.id, cancel)
-    const signal = AbortSignal.any([context.mcpReq.signal, cancel.signal])
-    return forward(params, args.data.tab, {mcpReq: {...context.mcpReq, signal}}).finally(() =>
-      cancels.delete(context.mcpReq.id),
-    )
+    const call = {mcpReq: {...context.mcpReq, signal: AbortSignal.any([context.mcpReq.signal, cancel.signal])}}
+    const answer =
+      params.name === 'list_tabs' && args.data.tab === undefined
+        ? listAllTabs(call)
+        : forward(params, args.data.tab, call)
+    return answer.finally(() => cancels.delete(context.mcpReq.id))
   }
 
   function serveTools(server: McpServer): void {

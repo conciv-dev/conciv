@@ -1,3 +1,5 @@
+import {once} from 'node:events'
+import {createServer} from 'node:http'
 import {describe, expect} from 'vitest'
 import {z} from 'zod'
 import {makeRpcClient} from '@conciv/client'
@@ -194,7 +196,7 @@ describe('the hub', () => {
     await expect(second.open).rejects.toThrow()
   })
 
-  test('an engine the hub cannot use is listed as unreachable and a call is refused with why: one that speaks a newer hub protocol, one too old to record an MCP address, and one whose MCP address is off this machine', async ({
+  test('an engine the hub cannot use is listed as unreachable and a call is refused with why: one that speaks a newer hub protocol, one too old to record an MCP address, one whose MCP address is off this machine, and one that never answers its MCP, which a listing and a tab lookup give up on', async ({
     createEngine,
     hub,
   }) => {
@@ -243,5 +245,29 @@ describe('the hub', () => {
         },
       ],
     })
+    const stalled = createServer(() => undefined)
+    stalled.listen(0, '127.0.0.1')
+    await once(stalled, 'listening')
+    const stalledAddress = z.object({port: z.number()}).parse(stalled.address())
+    withHomeDb(home, (db) =>
+      registerEngine(db, {
+        ...row,
+        hubProtocol: HUB_PROTOCOL,
+        mcpUrl: `http://127.0.0.1:${stalledAddress.port}/api/mcp`,
+      }),
+    )
+    expect(readText(await agent.callTool('list_tabs', {}))).toEqual({
+      tabs: [],
+      unreachable: [{root: row.root, error: expect.any(String)}],
+    })
+    const {sessionId: tab} = await makeRpcClient(engine.address.apiBase, {
+      token: engine.address.token,
+    }).sessions.create()
+    expect(await agent.callTool('discover_tools', {toolNames: ['shelf_label'], tab})).toMatchObject({
+      content: [{type: 'text', text: expect.stringMatching(new RegExp(`^could not tell whether tab ${tab} is open`))}],
+      isError: true,
+    })
+    stalled.closeAllConnections()
+    stalled.close()
   })
 })
