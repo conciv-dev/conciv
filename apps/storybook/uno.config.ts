@@ -9,6 +9,7 @@ export default defineConfig({
       '../../packages/ui-kit-chat/src/**/*.{ts,tsx}',
       '../../packages/ui-kit-chat-tools/src/**/*.{ts,tsx}',
       '../../packages/ui-kit-tap/src/**/*.{ts,tsx}',
+      '../../packages/frontend-defaults/src/**/*.{ts,tsx}',
     ],
   },
   presets: [presetConciv({blocklist: false})],
