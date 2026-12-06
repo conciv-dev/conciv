@@ -15,6 +15,7 @@ export const text = {
 
 export const lineHeight = {
   chat: '1.45',
+  'chat-tight': '1.2',
   'chat-gutter': 'var(--chat-trace-gutter)',
 } satisfies Theme['leading']
 

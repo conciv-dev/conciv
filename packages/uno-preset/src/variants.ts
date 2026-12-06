@@ -72,8 +72,10 @@ export const dataStates = {
   'code-header': 'code-header',
   'code-corner': 'code-corner',
   'code-surface': 'code-surface',
+  'pass-through': 'pass-through',
 }
 
 export const ariaStates = {
   invalid: 'invalid="true"',
+  current: 'current="true"',
 }
