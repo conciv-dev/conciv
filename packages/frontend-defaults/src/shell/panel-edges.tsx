@@ -1,11 +1,6 @@
 import {createResizable} from '@conciv/ui-kit-system'
 import type {Accessor, JSX} from 'solid-js'
-
-const PANEL_HEIGHT_INSET_REM = 7.5
-const PANEL_DEFAULT_HEIGHT_PX = 750
-const PANEL_MIN_HEIGHT = 400
-const PANEL_MIN_WIDTH = 448
-const PANEL_DEFAULT_WIDTH = 500
+import {PANEL} from '@internal/uno-preset/panel'
 
 const PANEL_TICK_TOP = 'absolute inset-inline-0 top-0 h-1.25 pointer-events-none bg-perforation-x'
 const PANEL_TICK_LEFT = 'absolute inset-block-0 left-0 w-1 -z-1 pointer-events-none bg-perforation-y'
@@ -14,11 +9,15 @@ const RESIZE_Y = 'left-0 right-0 h-2 cursor-ns-resize'
 const RESIZE_X = 'top-0 bottom-0 w-2 cursor-ew-resize'
 
 function panelHeightCap(viewportHeightPx: number, fontSizePx: number): number {
-  return viewportHeightPx - PANEL_HEIGHT_INSET_REM * fontSizePx
+  return viewportHeightPx - PANEL.heightInsetRem * fontSizePx
 }
 
 function defaultPanelHeight(viewportHeightPx: number, fontSizePx: number): number {
-  return Math.min(PANEL_DEFAULT_HEIGHT_PX, viewportHeightPx * 0.9, panelHeightCap(viewportHeightPx, fontSizePx))
+  return Math.min(
+    PANEL.defaultHeight,
+    viewportHeightPx * PANEL.defaultHeightShare,
+    panelHeightCap(viewportHeightPx, fontSizePx),
+  )
 }
 
 function rootFontSizePx(): number {
@@ -40,7 +39,7 @@ export function createPanelResize(options: PanelAnchor & {close: () => void}): P
   return {
     height: createResizable({
       initial: defaultPanelHeight(window.innerHeight, rootFontSizePx()),
-      min: PANEL_MIN_HEIGHT,
+      min: PANEL.minHeight,
       max: () => panelHeightCap(window.innerHeight, rootFontSizePx()),
       collapseAt: 140,
       storageKey: 'conciv-modal-height',
@@ -48,8 +47,8 @@ export function createPanelResize(options: PanelAnchor & {close: () => void}): P
       onCollapse: options.close,
     }),
     width: createResizable({
-      initial: PANEL_DEFAULT_WIDTH,
-      min: PANEL_MIN_WIDTH,
+      initial: PANEL.defaultWidth,
+      min: PANEL.minWidth,
       max: options.widthCap,
       storageKey: 'conciv-modal-width',
       grow: () => (options.anchoredRight() ? 'left' : 'right'),
@@ -67,7 +66,7 @@ export function PanelEdges(props: PanelAnchor & {resize: PanelResize}): JSX.Elem
         role="separator"
         aria-orientation="horizontal"
         aria-label="Resize chat height"
-        aria-valuemin={PANEL_MIN_HEIGHT}
+        aria-valuemin={PANEL.minHeight}
         aria-valuenow={Math.round(props.resize.height.size())}
         tabindex={0}
         onPointerDown={(event) => props.resize.height.onPointerDown(event)}
@@ -78,7 +77,7 @@ export function PanelEdges(props: PanelAnchor & {resize: PanelResize}): JSX.Elem
         role="separator"
         aria-orientation="vertical"
         aria-label="Resize chat width"
-        aria-valuemin={PANEL_MIN_WIDTH}
+        aria-valuemin={PANEL.minWidth}
         aria-valuemax={Math.round(props.widthCap())}
         aria-valuenow={Math.round(props.resize.width.size())}
         tabindex={0}

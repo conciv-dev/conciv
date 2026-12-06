@@ -3158,6 +3158,9 @@ importers:
       '@internal/tsconfig':
         specifier: workspace:*
         version: link:../tsconfig
+      '@internal/uno-preset':
+        specifier: workspace:*
+        version: link:../uno-preset
       '@internal/vitest-config':
         specifier: workspace:*
         version: link:../vitest-config

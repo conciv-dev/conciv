@@ -27,6 +27,7 @@ import {trace} from './trace.js'
 import {chat, chatRules} from './chat.js'
 import {loaderShortcuts, loaderRules, loaderPreflight} from './loader.js'
 import {blocklist} from './blocklist.js'
+import {container} from './panel.js'
 
 export {DENSITY_CLASS} from './density.js'
 export {colors as chatColors} from './colors.js'
@@ -77,6 +78,7 @@ export function presetConciv(options: PresetConcivOptions = {}): Preset {
       duration,
       data: dataStates,
       aria: ariaStates,
+      container,
     },
     shortcuts: {
       ...shortcuts,

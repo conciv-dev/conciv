@@ -69,6 +69,7 @@
   },
   "devDependencies": {
     "@internal/tsconfig": "workspace:*",
+    "@internal/uno-preset": "workspace:*",
     "@internal/vitest-config": "workspace:*",
     "solid-js": "catalog:",
     "typescript": "catalog:",
