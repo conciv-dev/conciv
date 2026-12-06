@@ -43,7 +43,7 @@ const SHOWN_TEXT = 'flex items-center min-w-0 overflow-hidden whitespace-nowrap 
 const PATH = 'shrink-0 text-chat-text-3'
 const HERE = 'min-w-0 truncate text-chat-text-hi font-medium'
 const SITE =
-  'inline-flex items-center justify-center size-7 shrink-0 me-1 rounded-chat-sm bg-transparent border border-transparent cursor-pointer trans-chip hover:bg-chat-fill-strong aria-expanded:bg-chat-fill-strong'
+  'inline-flex items-center justify-center size-7 shrink-0 rounded-chat-sm bg-transparent border border-transparent cursor-pointer trans-chip hover:bg-chat-fill-strong aria-expanded:bg-chat-fill-strong'
 const INFO = 'p-1.5 w-80 flex flex-col'
 const INFO_ROW = 'flex items-baseline gap-3 px-2.5 py-2'
 const INFO_STACK = 'flex-1 min-w-0 flex flex-col gap-1'
@@ -51,7 +51,8 @@ const INFO_LINE = 'min-w-0 truncate text-chat-sm text-chat-text-3'
 const INFO_KEY = 'w-20 shrink-0 text-chat-sm text-chat-text-3'
 const INFO_VALUE = 'flex-1 min-w-0 truncate text-chat-md text-chat-text-hi'
 const INFO_SUB = 'text-chat-text-3'
-const INFO_SEPARATOR = 'mx-2.5 my-1 border-chat-line-soft'
+const INFO_SEPARATOR = 'px-2.5 py-1'
+const INFO_RULE = 'w-full border-chat-line-soft'
 const CONTENT = `hidden data-open:flex flex-col max-h-90 overflow-y-auto data-open:anim-combo ${LIST_PANEL}`
 const ITEM = `${LIST_PANEL_ITEM} gap-3 data-highlighted:bg-chat-fill-strong data-highlighted:text-chat-text-hi`
 const ITEM_HINT = 'flex-1 min-w-0 truncate text-chat-sm text-chat-text-3'
@@ -108,7 +109,9 @@ function SiteInfo(props: {
               <span class={INFO_VALUE}>{props.branch}</span>
             </div>
           </Show>
-          <hr class={INFO_SEPARATOR} />
+          <div class={INFO_SEPARATOR}>
+            <hr class={INFO_RULE} />
+          </div>
           <div class={INFO_ROW}>
             <span class={INFO_KEY}>Agent</span>
             <span class={INFO_VALUE}>
