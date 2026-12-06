@@ -195,7 +195,7 @@ async function performStep(
   await drive.shown('button', GRABBED, signal)
 }
 
-export async function createPlaygroundEngine(options: PlaygroundEngineOptions): Promise<PlaygroundEngine> {
+export function createPlaygroundEngine(options: PlaygroundEngineOptions): PlaygroundEngine {
   const director = new AbortController()
   const {signal} = director
   const {turns} = options.script
@@ -241,7 +241,7 @@ export async function createPlaygroundEngine(options: PlaygroundEngineOptions): 
         .register(WidgetDrive, {result: (input) => Effect.sync(() => drive.answer(input))})
         .pipe(Effect.asVoid, Effect.orDie),
   })
-  const engine = await createFakeEngine({
+  const engine = createFakeEngine({
     sessions: [{id: `ses_${crypto.randomUUID().replaceAll('-', '')}`, title: labels.session}],
     harnesses: [harness(labels)],
     bundles: options.bundles,

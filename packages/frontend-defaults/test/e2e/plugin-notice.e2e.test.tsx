@@ -9,7 +9,7 @@ import {mountShell} from '../utils/mount-shell.js'
 describe('a notice from a plugin', () => {
   test('a notice shows in the thread: one with a description is its own row under that label and its turn answers, not a message from the user; one with no description, or only spaces, shows no row; and a failed one with no description shows its text as its row', async () => {
     const user = userEvent.setup()
-    const engine = await paneEngine()
+    const engine = paneEngine()
     engine.reply(FakeLLM.text('The build is green'), FakeLLM.text('Shipping it'), FakeLLM.text('Looking into it'))
     await mountShell({engine, initialEntries: [SESSION_ADDRESS]})
     expect(await screen.findByRole('textbox', {name: 'Message the conciv agent'})).toBeVisible()

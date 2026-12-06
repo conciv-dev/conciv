@@ -101,7 +101,7 @@ export type FakeEngineOptions = {
   readonly pastSessions?: readonly FakePastSession[]
   readonly harnesses?: readonly FakeHarness[]
   readonly settings?: Readonly<Record<string, Readonly<Record<string, unknown>>>>
-  readonly plugins?: readonly Plugin<Services>[]
+  readonly plugins?: readonly Plugin<Services, Error>[]
   readonly bundles?: readonly FakeBundle[]
   readonly tools?: Readonly<Record<string, FakeTool>>
   readonly tokensPerSecond?: number | (() => number | Promise<number>)

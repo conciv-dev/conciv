@@ -14,7 +14,7 @@ import {PANE_SESSION} from '../utils/sample-data.js'
 describe('a plugin works the layout', () => {
   test('its tab is closed while the widget is closed, open while listed, and visible while active in the open widget, and a draft it opens starts a new session whose composer holds the prompt, unsent', async () => {
     const user = userEvent.setup()
-    const engine = await paneEngine()
+    const engine = paneEngine()
     await mountShell({engine, initialEntries: ['/'], plugins: [ledgerPlugin]})
 
     expect(await screen.findByText('Ledger: closed')).toBeVisible()
@@ -49,7 +49,7 @@ describe('a plugin works the layout', () => {
     const preferMotion = async (value: 'reduce' | 'no-preference') => {
       await cdp().send('Emulation.setEmulatedMedia', {features: [{name: 'prefers-reduced-motion', value}]})
     }
-    await mountShell({engine: await paneEngine(), initialEntries: ['/'], plugins: [ledgerPlugin]})
+    await mountShell({engine: paneEngine(), initialEntries: ['/'], plugins: [ledgerPlugin]})
     await user.click(await screen.findByRole('button', {name: 'Open conciv chat'}))
     expect(await screen.findByText('Ledger: open')).toBeVisible()
 
@@ -89,7 +89,7 @@ describe('a plugin store the engine keeps', () => {
         })
       },
     })
-    const engine = await paneEngine({
+    const engine = paneEngine({
       handlers: {
         settings: {
           all: () => {

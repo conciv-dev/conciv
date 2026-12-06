@@ -1,6 +1,6 @@
 import {describe, expect, test} from 'vitest'
 import {page, userEvent} from 'vitest/browser'
-import {FakeLLM} from '@internal/test-utils'
+import {createFakeEngine, FakeLLM} from '@internal/test-utils'
 import {watchCalm} from '../fixtures/calm-watch.js'
 import {mountShell, shellEngine} from '../utils/mount-shell.js'
 import {seededSession} from '../utils/sample-data.js'
@@ -39,7 +39,7 @@ describe('the calm chat plane', () => {
       'Read',
     ]
     const steps = [...twenty, ...twenty, ...twenty]
-    const engine = await shellEngine()
+    const engine = shellEngine()
     const held = engine.gate()
     engine.reply(
       ...steps.map((name, index) => FakeLLM.toolCall(`step-${index}`, name, inputs[name](index))),
@@ -63,7 +63,7 @@ describe('the calm chat plane', () => {
   })
 
   test('a long thread at the virtualization boundary streams a run without dropped frames', async ({task}) => {
-    const engine = await shellEngine({sessions: [seededSession([0, 1, 2, 3, 4])], tokensPerSecond: 20})
+    const engine = shellEngine(createFakeEngine({sessions: [seededSession([0, 1, 2, 3, 4])], tokensPerSecond: 20}))
     const held = engine.gate()
     engine.reply(
       FakeLLM.toolCall('fill', 'Edit', {file_path: 'form.tsx', old_string: 'name', new_string: 'Ada'}),
@@ -94,7 +94,7 @@ describe('the calm chat plane', () => {
       {length: 40},
       (_, index) => `  const step${index} = await resolve(input.steps[${index}], {retries: ${index % 4}})`,
     )
-    const engine = await shellEngine({tokensPerSecond: 100})
+    const engine = shellEngine(createFakeEngine({tokensPerSecond: 100}))
     const held = engine.gate()
     engine.reply(
       FakeLLM.text(
@@ -141,7 +141,7 @@ describe('the calm chat plane', () => {
   test('Latest from far up in a long chat glides to the end without dropped frames', async ({task}) => {
     const exchanges = Array.from({length: 25}, (_, index) => index)
     await mountShell({
-      engine: await shellEngine({sessions: [seededSession(exchanges)]}),
+      engine: shellEngine(createFakeEngine({sessions: [seededSession(exchanges)]})),
       initialEntries: ['/panel/ses_seeded?open=true'],
     })
     const last = page.getByRole('article', {name: 'You: seeded exchange 24'})
