@@ -70,16 +70,6 @@ describe('a widget keeps the navigation of each browser tab in the engine', () =
     expect(await history.append({...docs(long, writer), commands: at('/rebuilt'), truncate: true})).toBe('written')
     expect(await history.read(docs(long, writer))).toEqual({commands: at('/rebuilt')})
 
-    const revisited = newTab()
-    await history.read({widget: 'crowd', tab: revisited, writer})
-    await elapse(2)
-    const evicted = newTab()
-    const kept = newTab()
-    for (const tab of [evicted, kept, ...Array.from({length: 197}, () => newTab())])
-      await history.read({widget: 'crowd', tab, writer})
-    await elapse(2)
-    await history.read({widget: 'crowd', tab: revisited, writer})
-    await history.read({widget: 'crowd', tab: newTab(), writer})
     const crowd = (tab: string, commands: HistoryCommand[]) => ({
       widget: 'crowd',
       tab,
@@ -87,6 +77,18 @@ describe('a widget keeps the navigation of each browser tab in the engine', () =
       commands,
       truncate: true,
     })
+    const revisited = newTab()
+    await history.read({widget: 'crowd', tab: revisited, writer})
+    await elapse(2)
+    const evicted = newTab()
+    const kept = newTab()
+    await history.read({widget: 'crowd', tab: evicted, writer})
+    expect(await history.append(crowd(evicted, at('/early')))).toBe('written')
+    for (const tab of [kept, ...Array.from({length: 197}, () => newTab())])
+      await history.read({widget: 'crowd', tab, writer})
+    await elapse(2)
+    await history.read({widget: 'crowd', tab: revisited, writer})
+    await history.read({widget: 'crowd', tab: newTab(), writer})
     expect(await history.append(crowd(revisited, at('/kept')))).toBe('written')
     expect(await history.append(crowd(evicted, at('/late')))).toBe('gone')
     expect(await history.append(crowd(kept, at('/kept')))).toBe('written')

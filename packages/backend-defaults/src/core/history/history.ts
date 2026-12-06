@@ -104,13 +104,14 @@ export function layer(retention: Retention) {
                 const [row] = yield* tx.select({writer: widgetHistory.writer}).from(widgetHistory).where(rowKey(input))
                 if (row === undefined) return outcome.gone
                 if (row.writer !== input.writer) return outcome.taken
-                if (input.truncate) yield* tx.delete(widgetHistoryCommand).where(commandsKey(input))
                 const [held = {count: 0, last: null}] = yield* tx
                   .select({count: count(), last: max(widgetHistoryCommand.seq)})
                   .from(widgetHistoryCommand)
                   .where(commandsKey(input))
-                if (held.count + input.commands.length > COMMANDS_PER_TAB) return outcome.full
-                const first = (held.last ?? -1) + 1
+                const kept = input.truncate ? {count: 0, last: null} : held
+                if (kept.count + input.commands.length > COMMANDS_PER_TAB) return outcome.full
+                if (input.truncate) yield* tx.delete(widgetHistoryCommand).where(commandsKey(input))
+                const first = (kept.last ?? -1) + 1
                 if (input.commands.length > 0)
                   yield* tx.insert(widgetHistoryCommand).values(
                     input.commands.map((command, offset) => ({
