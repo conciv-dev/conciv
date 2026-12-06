@@ -1,8 +1,8 @@
 import {once} from 'node:events'
 import {z} from 'zod'
 import {createMCPClient, type MCPClient} from '@tanstack/ai-mcp'
-import {createMCPServer, type McpServer} from '@tanstack/ai-mcp/server'
-import {serveMCPStdio} from '@tanstack/ai-mcp/server/stdio'
+import {McpServer} from '@modelcontextprotocol/server'
+import {serveStdio} from '@modelcontextprotocol/server/stdio'
 import {checkEngines, concivHome, HUB_PROTOCOL, type EngineRow} from '@conciv/home'
 import {
   CONCIV_CLAUDE_SESSION_HEADER,
@@ -77,6 +77,9 @@ const HUB_TOOLS: readonly HubTool[] = [
     _meta: ALWAYS_LOAD,
   },
 ]
+
+const HUB_INSTRUCTIONS =
+  "Use these conciv tools to see and drive the running app: its live pages with the conciv widget (conciv browser tabs), and the conciv dev server's logs, runs and background jobs. Use them instead of the conciv CLI or a scripted browser. Order: call list_tabs first to find the tab; it also returns each project's instructions. Then call discover_tools with that tab for the typed signatures of the sandbox capabilities you need, and execute_typescript with that tab to run a script that calls them. A script that is still running comes back as a job; read it with wait_jobs. Pass tab on every call when more than one conciv dev server runs."
 
 const LOOPBACK_HOSTS: readonly string[] = ['127.0.0.1', '[::1]', 'localhost']
 
@@ -285,23 +288,21 @@ export async function runHub(env: NodeJS.ProcessEnv, agent: InitHarnessId): Prom
     return answer.finally(() => cancels.delete(context.mcpReq.id))
   }
 
-  function serveTools(server: McpServer): void {
-    server.server.registerCapabilities({tools: {}})
+  function hubServer(): McpServer {
+    const server = new McpServer(
+      {name: 'conciv', version: cliManifest.version},
+      {capabilities: {tools: {listChanged: false}}, instructions: HUB_INSTRUCTIONS},
+    )
     server.server.setRequestHandler('tools/list', () => ({tools: [...HUB_TOOLS]}))
     server.server.setRequestHandler('tools/call', (request, context) => callTool(request.params, context))
     server.server.setNotificationHandler('notifications/cancelled', (notification) => {
       const requestId = notification.params.requestId
       if (requestId !== undefined) cancels.get(requestId)?.abort()
     })
+    return server
   }
 
-  const server = createMCPServer({
-    name: 'conciv',
-    version: cliManifest.version,
-    sessions: 'stateless',
-    setup: serveTools,
-  })
-  const served = serveMCPStdio(server)
+  const served = serveStdio(hubServer)
   await once(process.stdin, 'end')
   await served.close()
   return {report: 'none', code: 0}

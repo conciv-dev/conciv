@@ -79,6 +79,7 @@ describe('the hub', () => {
     const tools = await agent.tools()
     expect(tools.map((tool) => tool.name)).toEqual(['list_tabs', 'execute_typescript', 'discover_tools', 'wait_jobs'])
     expect(tools.find((tool) => tool.name === 'execute_typescript')?.description).toContain('call discover_tools first')
+    expect(agent.instructions?.length).toBeLessThan(1500)
     const alwaysLoaded = {'anthropic/alwaysLoad': true}
     expect(await rawHub(engine.home).request('tools/list', {})).toMatchObject({
       tools: tools.map((tool) => ({name: tool.name, _meta: alwaysLoaded})),
@@ -206,7 +207,10 @@ describe('the hub', () => {
     ])
 
     const serverInfo = {name: 'conciv', version: cliManifest.version}
-    const fixedLists = {tools: {listChanged: false}, resources: {listChanged: false}, prompts: {listChanged: false}}
+    const fixedLists = {tools: {listChanged: false}}
+    const instructions = expect.stringMatching(
+      /^Use these conciv tools to see and drive the running app: [^.]*conciv browser tabs[\s\S]*list_tabs first[\s\S]*discover_tools[\s\S]*execute_typescript[\s\S]*wait_jobs/,
+    )
     const methodNotFound = {code: -32601, message: 'Method not found'}
     const noSuchTool = {content: [{type: 'text', text: 'conciv has no tool no_such_tool'}], isError: true}
     const legacy = rawHub(engine.home)
@@ -223,7 +227,11 @@ describe('the hub', () => {
     await legacy.request('subscriptions/listen', {})
     await legacy.request('ping', {})
     expect(legacy.heard()).toEqual([
-      {jsonrpc: '2.0', id: 1, result: {protocolVersion: '2025-11-25', capabilities: fixedLists, serverInfo}},
+      {
+        jsonrpc: '2.0',
+        id: 1,
+        result: {protocolVersion: '2025-11-25', capabilities: fixedLists, serverInfo, instructions},
+      },
       {jsonrpc: '2.0', id: 2, result: {}},
       {jsonrpc: '2.0', id: 3, error: methodNotFound},
       {jsonrpc: '2.0', id: 4, result: noSuchTool},
@@ -244,7 +252,8 @@ describe('the hub', () => {
     await modern.request('ping', envelope)
     await modern.request('no/such_method', envelope)
     await modern.request('tools/call', {...envelope, name: 'no_such_tool', arguments: {}})
-    await modern.request('subscriptions/listen', {...envelope, notifications: {toolsListChanged: true}})
+    void modern.request('subscriptions/listen', {...envelope, notifications: {toolsListChanged: true}})
+    await modern.request('ping', envelope)
     expect(modern.heard()).toEqual([
       {
         jsonrpc: '2.0',
@@ -253,6 +262,7 @@ describe('the hub', () => {
           _meta: stamped,
           supportedVersions: ['2026-07-28'],
           capabilities: fixedLists,
+          instructions,
           resultType: 'complete',
           ttlMs: 0,
           cacheScope: 'private',
@@ -261,7 +271,12 @@ describe('the hub', () => {
       {jsonrpc: '2.0', id: 2, error: methodNotFound},
       {jsonrpc: '2.0', id: 3, error: methodNotFound},
       {jsonrpc: '2.0', id: 4, result: {_meta: stamped, ...noSuchTool, resultType: 'complete'}},
-      {jsonrpc: '2.0', id: 5, error: methodNotFound},
+      {
+        jsonrpc: '2.0',
+        method: 'notifications/subscriptions/acknowledged',
+        params: {notifications: {}, _meta: {'io.modelcontextprotocol/subscriptionId': 5}},
+      },
+      {jsonrpc: '2.0', id: 6, error: methodNotFound},
     ])
 
     const otherServer = await createEngine({}, {home: engine.home})
