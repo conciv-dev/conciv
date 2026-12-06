@@ -3,7 +3,7 @@ import ChevronDown from 'lucide-solid/icons/chevron-down'
 import {Collapsible} from '@conciv/ui-kit-system'
 import {FOCUS} from '../../styled/classes.js'
 
-const TRIGGER = `group w-full flex items-center gap-1.5 text-start text-chat-sm text-chat-text-2 rounded-chat-sm cursor-pointer select-none bg-transparent transition-colors duration-120 ease-chat hover:text-chat-text ${FOCUS}`
+const TRIGGER = `group w-full flex items-center pad-optical-0 text-start text-chat-sm text-chat-text-2 rounded-chat-sm cursor-pointer select-none bg-transparent transition-colors duration-120 ease-chat hover:text-chat-text ${FOCUS}`
 const CHEVRON =
   'icon-line shrink-0 text-chat-text-3 transition-transform duration-150 ease-chat group-data-closed:-rotate-90 group-data-open:rotate-0'
 const HEADER_SLOT = 'text-cap-box flex-1 min-w-0'
