@@ -42,7 +42,7 @@ export const controls = {
   'trans-op': '[transition:opacity_150ms_var(--chat-ease)]',
   'trans-op-scale': '[transition:opacity_150ms_var(--chat-ease),scale_150ms_var(--chat-ease)]',
   'trans-tf-expo': '[transition:transform_var(--chat-duration-fast)_var(--chat-ease-expo)]',
-  'trans-visibility-out': '[transition:visibility_0s_linear_200ms]',
+  'trans-visibility-out': '[transition:visibility_0s_linear_150ms]',
   'trans-switch': '[transition:background-color_320ms_ease,border-color_320ms_ease] motion-reduce:duration-1',
   'trans-switch-thumb': '[transition:background-color_320ms_ease] motion-reduce:duration-1',
   'trans-toast':
