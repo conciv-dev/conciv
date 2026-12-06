@@ -1,0 +1,409 @@
+import * as Activate from '@conciv/backend-app-api/core/plugin/activate'
+import * as Agent from '@conciv/backend-app-api/core/agent'
+import * as App from '@conciv/backend-app-api/core/app'
+import * as Bus from '@conciv/backend-app-api/core/bus'
+import * as EventJournalMemory from '@conciv/backend-app-api/core/event/journal-memory'
+import * as Image from '@conciv/backend-app-api/core/image'
+import * as Integration from '@conciv/backend-app-api/core/integration'
+import * as Job from '@conciv/backend-app-api/core/job'
+import * as KV from '@conciv/backend-app-api/core/kv'
+import * as Location from '@conciv/backend-app-api/core/location'
+import * as Model from '@conciv/backend-app-api/core/model'
+import * as Permission from '@conciv/backend-app-api/core/permission'
+import * as PermissionSaved from '@conciv/backend-app-api/core/permission/saved'
+import * as PluginHooks from '@conciv/backend-app-api/core/plugin/hooks'
+import * as PluginHost from '@conciv/backend-app-api/core/plugin/host'
+import type {BundlerRegistration, BundlerRegistry} from '@conciv/backend-app-api/core/plugin/service'
+import * as Rpc from '@conciv/backend-app-api/core/rpc'
+import * as Session from '@conciv/backend-app-api/core/session'
+import * as InstructionEntry from '@conciv/backend-app-api/core/session/instruction-entry'
+import * as Skill from '@conciv/backend-app-api/core/skill'
+import * as State from '@conciv/backend-app-api/core/state'
+import * as Tab from '@conciv/backend-app-api/core/tab'
+import * as Tool from '@conciv/backend-app-api/core/tool'
+import * as Global from '@conciv/backend-app-api/util/global'
+import {FSUtil} from '@conciv/backend-app-api/util/fs-util'
+import type {Plugin, Services} from '@conciv/backend-plugin-api/effect/plugin'
+import type {SessionPrompt} from '@conciv/backend-plugin-api/effect/session'
+import {pluginRpcError, type SessionMeta} from '@conciv/protocol'
+import type {BrowserTabList} from '@conciv/protocol/schema/browser-tab'
+import * as EventManifest from '@conciv/protocol/schema/event-manifest'
+import * as Identifier from '@conciv/protocol/schema/identifier'
+import * as PluginSchema from '@conciv/protocol/schema/plugin'
+import type {Ruleset} from '@conciv/protocol/schema/permission'
+import * as SessionSchema from '@conciv/protocol/schema/session'
+import * as ToolSchema from '@conciv/protocol/schema/tool'
+import {SessionId} from '@conciv/types/chat-types'
+import {sessionErrors, tabErrors, testKitErrors} from '@conciv/errors'
+import {Cause, Context, Effect, Exit, Layer, Path, Predicate, Schema, Scope, Stream} from 'effect'
+import {ChildProcessSpawner} from 'effect/process'
+import {memoryFileSystem} from './fake-file-system.js'
+import {fakeUiAgent} from './fake-ui-agent.js'
+import type {ExecuteOutcome} from './fake-execute.js'
+
+const ROOT = '/conciv'
+
+type FakeHostInput = {
+  readonly directory: string
+  readonly plugins: readonly Plugin<Services>[]
+  readonly sessions: ReadonlyMap<string, SessionMeta>
+  readonly tabs: {readonly list: (sessionId: string) => BrowserTabList; readonly sessions: () => readonly string[]}
+  readonly publish: (type: string, data: Record<string, unknown>) => void
+}
+
+type FakeHostCall = {
+  readonly sessionId: string
+  readonly toolCallId: string
+  readonly name: string
+  readonly input: unknown
+}
+
+export type FakeHost = {
+  readonly listed: readonly PluginSchema.Info[]
+  readonly invoke: (rpcId: string, method: string, input: unknown, signal: AbortSignal | undefined) => Promise<unknown>
+  readonly execute: (call: FakeHostCall, signal: AbortSignal) => Promise<ExecuteOutcome>
+  readonly prompt: (sessionId: string, messageId: string, text: string, signal: AbortSignal) => Promise<void>
+  readonly idle: (sessionId: string) => void
+  readonly publish: (type: string, data: Record<string, unknown>) => void
+  readonly close: () => Promise<void>
+}
+
+function unsupported(domain: string) {
+  return testKitErrors.FAKE_UNSUPPORTED({domain})
+}
+
+function refuse(domain: string) {
+  return () => Effect.fail(unsupported(domain))
+}
+
+function crash(domain: string) {
+  return () => Effect.die(unsupported(domain))
+}
+
+function sessionInfo(meta: SessionMeta, location: Location.Info, permissions: Ruleset | undefined) {
+  return {
+    id: meta.id,
+    projectId: undefined,
+    cost: 0,
+    tokens: {input: 0, output: 0, reasoning: 0, cache: {read: 0, write: 0}},
+    time: {created: meta.updatedAt, updated: meta.updatedAt},
+    title: meta.title,
+    location: {directory: location.directory},
+    ...(permissions === undefined ? {} : {permissions}),
+  }
+}
+
+function fakeSessions(input: FakeHostInput, location: Location.Info, permissions: Map<string, Ruleset>) {
+  const found = (sessionId: string) =>
+    Effect.fromNullishOr(input.sessions.get(sessionId)).pipe(
+      Effect.mapError(() => sessionErrors.NOT_FOUND({sessionId})),
+    )
+  const session = Session.Service.of({
+    list: () =>
+      Effect.sync(() => ({
+        data: [...input.sessions.values()].map((meta) => sessionInfo(meta, location, permissions.get(meta.id))),
+        cursor: {},
+      })),
+    create: refuse('session.create'),
+    get: (sessionId) =>
+      found(sessionId).pipe(Effect.map((meta) => sessionInfo(meta, location, permissions.get(sessionId)))),
+    remove: refuse('session.remove'),
+    switchAgent: refuse('session.switchAgent'),
+    switchModel: refuse('session.switchModel'),
+    rename: refuse('session.rename'),
+    setMetadata: refuse('session.setMetadata'),
+    setPermissions: ({sessionId, permissions: rules}) =>
+      found(sessionId).pipe(Effect.andThen(Effect.sync(() => permissions.set(sessionId, rules)))),
+    compact: refuse('session.compact'),
+    synthetic: refuse('session.synthetic'),
+    wait: refuse('session.wait'),
+    interrupt: crash('session.interrupt'),
+    runs: {list: refuse('session.runs')},
+  })
+  const rules = Permission.PermissionSessions.of({
+    get: (sessionId) =>
+      Effect.sync(() => (input.sessions.has(sessionId) ? {permissions: permissions.get(sessionId)} : undefined)),
+  })
+  return Layer.mergeAll(Layer.succeed(Session.Service, session), Layer.succeed(Permission.PermissionSessions, rules))
+}
+
+function fakeTabs(input: FakeHostInput) {
+  const list = (sessionId: string) => Effect.sync(() => input.tabs.list(sessionId))
+  return Layer.succeed(
+    Tab.Service,
+    Tab.Service.of({
+      open: crash('tabs.open'),
+      update: refuse('tabs.update'),
+      list,
+      resolve: (sessionId, tabId) =>
+        list(sessionId).pipe(
+          Effect.flatMap(({tabs}) => {
+            const chosen = tabId === undefined ? tabs[0] : tabs.find((tab) => tab.id === tabId)
+            if (chosen !== undefined) return Effect.succeed(chosen)
+            return Effect.fail(
+              tabId === undefined || tabs.length === 0 ? tabErrors.NONE_OPEN() : tabErrors.UNKNOWN({tabId}),
+            )
+          }),
+        ),
+      sessions: () => Effect.sync(() => input.tabs.sessions().map((sessionId) => SessionId.parse(sessionId))),
+      changes: Stream.die(unsupported('tabs.changes')),
+    }),
+  )
+}
+
+function fakeInstructionEntries() {
+  const entries = new Map<string, Map<string, InstructionEntry.Info>>()
+  const forSession = (sessionId: string) => entries.get(sessionId) ?? new Map<string, InstructionEntry.Info>()
+  return Layer.succeed(
+    InstructionEntry.Service,
+    InstructionEntry.Service.of({
+      list: (sessionId) => Effect.sync(() => [...forSession(sessionId).values()]),
+      put: ({sessionId, key, value}) =>
+        Effect.sync(() => {
+          entries.set(sessionId, forSession(sessionId).set(key, {key, value}))
+        }),
+      remove: ({sessionId, key}) =>
+        Effect.sync(() => {
+          forSession(sessionId).delete(key)
+        }),
+    }),
+  )
+}
+
+function unsupportedServices() {
+  return Layer.mergeAll(
+    Layer.succeed(
+      Image.Service,
+      Image.Service.of({transform: crash('image'), reload: crash('image'), normalize: refuse('image')}),
+    ),
+    Layer.succeed(
+      Job.Service,
+      Job.Service.of({
+        get: crash('job'),
+        start: crash('job'),
+        wait: crash('job'),
+        block: crash('job'),
+        background: crash('job'),
+        backgroundAll: crash('job'),
+        cancel: crash('job'),
+        cancelSession: crash('job'),
+        pendingBackground: Effect.die(unsupported('job')),
+        runningBackground: Effect.die(unsupported('job')),
+        backgroundJobs: Effect.die(unsupported('job')),
+        completeBackground: crash('job'),
+        isCancelled: crash('job'),
+        currentGeneration: crash('job'),
+        prepareSubagentReport: crash('job'),
+        recordSubagentReport: crash('job'),
+        deleteBackgroundRow: crash('job'),
+      }),
+    ),
+    Layer.succeed(
+      Integration.Service,
+      Integration.Service.of({
+        transform: crash('integration'),
+        reload: crash('integration'),
+        revision: () => 0,
+        get: refuse('integration'),
+        list: refuse('integration'),
+        connection: {
+          active: refuse('integration'),
+          resolve: refuse('integration'),
+          key: refuse('integration'),
+          external: refuse('integration'),
+          activate: refuse('integration'),
+          update: refuse('integration'),
+          remove: refuse('integration'),
+          status: crash('integration'),
+        },
+        oauth: {
+          connect: refuse('integration'),
+          status: refuse('integration'),
+          complete: refuse('integration'),
+          cancel: crash('integration'),
+        },
+        command: {connect: refuse('integration'), status: refuse('integration'), cancel: crash('integration')},
+      }),
+    ),
+    Layer.succeed(PluginHost.ServersSource, {list: () => [], get: () => undefined}),
+    Layer.succeed(PluginHost.BundlerSource, undefined),
+    Layer.succeed(PluginHost.LogsSource, {
+      query: refuse('logs'),
+      attributes: refuse('logs'),
+      tail: Stream.die(unsupported('logs')),
+      level: Stream.die(unsupported('logs')),
+    }),
+    Layer.succeed(ChildProcessSpawner.ChildProcessSpawner, ChildProcessSpawner.make(crash('child processes'))),
+  )
+}
+
+function hostLayer(input: FakeHostInput) {
+  const permissions = new Map<string, Ruleset>()
+  const location = Schema.decodeSync(Location.Info)({
+    directory: input.directory,
+    project: {id: input.directory, directory: input.directory, canonical: input.directory},
+  })
+  return Layer.mergeAll(Tool.layer, Permission.layer).pipe(
+    Layer.provideMerge(Layer.mergeAll(Agent.layer, Skill.layer, PermissionSaved.layerMemory, fakeTabs(input))),
+    Layer.provideMerge(Layer.mergeAll(Rpc.layer, PluginHooks.layer, KV.layerMemory, fakeInstructionEntries())),
+    Layer.provideMerge(Bus.configured()),
+    Layer.provideMerge(
+      EventJournalMemory.layerMemory({sessionAlive: (sessionId) => Effect.sync(() => input.sessions.has(sessionId))}),
+    ),
+    Layer.provideMerge(
+      Layer.mergeAll(
+        Layer.succeed(Location.Service, location),
+        Layer.succeed(App.Service, App.make({name: 'conciv', version: 'fake', channel: 'fake'})),
+        Layer.succeed(Model.Service, {available: () => Effect.succeed([]), default: () => Effect.succeed(undefined)}),
+        Layer.sync(Identifier.Service, Identifier.makeMaker),
+        fakeSessions(input, location, permissions),
+        unsupportedServices(),
+        Global.layerWith({
+          cache: `${ROOT}/cache`,
+          config: `${ROOT}/config`,
+          state: `${ROOT}/state`,
+          log: `${ROOT}/log`,
+        }),
+        FSUtil.layer,
+      ),
+    ),
+    Layer.provideMerge(Layer.mergeAll(memoryFileSystem(), Path.layer)),
+  )
+}
+
+function listed(plugins: readonly Plugin<Services>[]): PluginSchema.Info[] {
+  return plugins.map((plugin) => ({
+    id: PluginSchema.Id.make(plugin.id),
+    source: {type: 'builtin'},
+    state: {status: 'active'},
+    features: {server: true},
+  }))
+}
+
+function toolOutcome(exit: Exit.Exit<Tool.NormalizedResult, ToolSchema.Error>): ExecuteOutcome {
+  if (Exit.isSuccess(exit)) {
+    const text = exit.value.content.flatMap((part) => (part.type === 'text' ? [part.text] : [])).join('\n')
+    return {kind: 'done', value: exit.value.output ?? (text === '' ? null : text)}
+  }
+  if (Cause.hasInterruptsOnly(exit.cause)) return {kind: 'stopped'}
+  const error = Cause.squash(exit.cause)
+  return {kind: 'failed', message: error instanceof Error ? error.message : String(error)}
+}
+
+export async function startFakeHost(input: FakeHostInput): Promise<FakeHost> {
+  const scope = Scope.makeUnsafe()
+  const plugins = listed(input.plugins)
+  const bundler = State.create<BundlerRegistration[], BundlerRegistry>({
+    name: 'bundler',
+    initial: () => [],
+    editor: (registrations) => ({add: (hooks, plugin) => registrations.push({plugin, hooks})}),
+  })
+  const start = Effect.gen(function* () {
+    const context = yield* Layer.buildWithScope(hostLayer(input), scope)
+    const bus = Context.get(context, Bus.Service)
+    yield* bus.listen((event) => {
+      const data: unknown = event.data
+      return event.type.startsWith('rpc.') && Predicate.isObject(data)
+        ? Effect.sync(() => input.publish(event.type, {...data}))
+        : Effect.void
+    })
+    yield* Effect.forEach(
+      [fakeUiAgent, ...input.plugins],
+      (plugin) =>
+        Activate.activate({plugin, list: () => Effect.succeed(plugins), bundler: bundler.transform, scope}).pipe(
+          Effect.provideContext(context),
+        ),
+      {discard: true},
+    )
+    return context
+  }).pipe(Effect.onError((cause) => Scope.close(scope, Exit.failCause(cause))))
+  const started = await Effect.runPromiseExit(start)
+  if (Exit.isFailure(started)) throw Cause.squash(started.cause)
+  const context = started.value
+  const runWith = Effect.runPromiseExitWith(context)
+  const run = <A, E>(effect: Effect.Effect<A, E, Layer.Success<ReturnType<typeof hostLayer>>>, signal?: AbortSignal) =>
+    runWith(effect, signal === undefined ? undefined : {signal})
+  const forkWith = Effect.runForkWith(context)
+  const background = <A, E>(name: string, effect: Effect.Effect<A, E, Layer.Success<ReturnType<typeof hostLayer>>>) => {
+    forkWith(
+      effect.pipe(
+        Effect.tapCause((cause) =>
+          Cause.hasInterruptsOnly(cause) ? Effect.void : Effect.logError(`the fake engine's ${name} failed`, cause),
+        ),
+        Effect.forkIn(scope),
+      ),
+    )
+  }
+  return {
+    listed: plugins,
+    invoke: async (rpcId, method, value, signal) => {
+      const exit = await run(
+        Rpc.Service.use((rpc) => rpc.call(rpcId, method, value)).pipe(
+          Effect.mapError(pluginRpcError),
+          Effect.catchDefect(() => Effect.fail(pluginRpcError({type: 'rpc.internal', message: 'RPC call failed'}))),
+        ),
+        signal,
+      )
+      if (Exit.isSuccess(exit)) return exit.value
+      throw Cause.squash(exit.cause)
+    },
+    execute: async (call, signal) =>
+      toolOutcome(
+        await run(
+          Tool.Service.use((tools) => tools.snapshot()).pipe(
+            Effect.flatMap(({codeMode}) =>
+              codeMode === undefined
+                ? Effect.fail(ToolSchema.makeError({message: `Unknown tool: ${call.name}`}))
+                : codeMode.execute(call.name, call.input, {
+                    sessionId: SessionSchema.Id.make(call.sessionId),
+                    agent: Agent.defaultId,
+                    messageId: undefined,
+                    id: ToolSchema.CallId.make(call.toolCallId),
+                    origin: 'chat',
+                    client: null,
+                    clientSession: null,
+                    progress: () => Effect.void,
+                  }),
+            ),
+          ),
+          signal,
+        ),
+      ),
+    prompt: async (sessionId, messageId, text, signal) => {
+      const exit = await run(
+        PluginHooks.Service.use((hooks) =>
+          hooks.trigger('session', 'prompt', {
+            sessionId: SessionId.parse(sessionId),
+            messageId,
+            prompt: {text},
+            delivery: 'queue',
+          } satisfies SessionPrompt),
+        ),
+        signal,
+      )
+      if (Exit.isFailure(exit) && !Cause.hasInterruptsOnly(exit.cause)) throw Cause.squash(exit.cause)
+    },
+    idle: (sessionId) =>
+      background(
+        'idle hook',
+        PluginHooks.Service.use((hooks) =>
+          hooks.trigger('session', 'experimental.idle', {sessionId: SessionSchema.Id.make(sessionId), background: []}),
+        ),
+      ),
+    publish: (type, data) => {
+      const definition = EventManifest.Server.get(type)
+      if (definition === undefined) return
+      background(
+        `${type} event`,
+        Bus.Service.use((bus) =>
+          Schema.decodeUnknownEffect(definition.data)(data).pipe(
+            Effect.flatMap((decoded) => bus.publish(definition, decoded)),
+          ),
+        ),
+      )
+    },
+    close: async () => {
+      await Effect.runPromise(Scope.close(scope, Exit.void))
+    },
+  }
+}

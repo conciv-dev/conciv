@@ -42,6 +42,7 @@ import {persistedHandle, storeName, type StoreLoads} from '@internal/frontend-ap
 import {ui} from '@internal/frontend-app-api/plugin/ui'
 import {viewTabId, viewTabPanelId} from '@internal/frontend-app-api/lib/view-tab-ids'
 import {testKitErrors} from '@conciv/errors'
+import {pluginIdAvailable} from '@internal/frontend-app-api/plugin/installed'
 
 export type TestPlugin = {
   readonly id: string
@@ -80,9 +81,13 @@ function withOptions(setup: Plugin.Setup, options: PluginOptions | undefined): P
     setup(new Proxy(ctx, {get: (target, key) => (key === 'options' ? options : Reflect.get(target, key))}))
 }
 
+export function isBuiltin(plugin: TestPlugin): boolean {
+  return plugin.builtin === true || !pluginIdAvailable(plugin.id, [])
+}
+
 export function testEntry(plugin: TestPlugin): Entry {
   const {setup, ...declarations} = plugin.plugin
-  const options = plugin.builtin === true ? plugin.options : undefined
+  const options = isBuiltin(plugin) ? plugin.options : undefined
   return {...declarations, id: plugin.id, windowEntry: setup && (async () => ({default: withOptions(setup, options)}))}
 }
 
@@ -91,9 +96,9 @@ function scopeKey(scope: StorageScope | undefined): string {
   return `session:${scope.session.id}`
 }
 
-export function useFakeEngine(engine: FakeEngine = createFakeEngine()): FakeEngine {
-  onTestFinished(() => {
-    engine.dispose()
+export function useFakeEngine(engine: FakeEngine): FakeEngine {
+  onTestFinished(async () => {
+    await engine.dispose()
     const unanswered = engine.unanswered()
     if (unanswered.length > 0) throw testKitErrors.UNANSWERED({procedures: unanswered.join(', ')})
   })
@@ -421,7 +426,7 @@ export function renderInTestApp(options: RenderInTestAppOptions): Promise<TestAp
 
 async function renderPlugins(options: RenderInTestAppOptions & AppElement): Promise<TestApp> {
   const plugins = options.plugins
-  const engine = bindEngine(options.engine ?? useFakeEngine())
+  const engine = bindEngine(options.engine ?? useFakeEngine(await createFakeEngine()))
   await trusted(engine)
   const rpc = makeEngineRpcClient(() => engine.connection)
   const client = Conciv.make(rpc, {server: () => engine.apiBase})

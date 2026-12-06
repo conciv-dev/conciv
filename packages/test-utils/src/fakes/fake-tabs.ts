@@ -1,4 +1,4 @@
-import {ORPCError} from '@orpc/server'
+import {sessionErrors, tabErrors} from '@conciv/errors'
 import type {BrowserTab, BrowserTabList, BrowserTabOpen} from '@conciv/protocol/schema/browser-tab'
 import {aborted, channel} from './fake-channel.js'
 import type {FakeEngineHandlers} from './fake-types.js'
@@ -40,9 +40,10 @@ export function createTabs(input: TabsInput) {
     )
     return {tabs: serving.map((entry) => ({...entry.tab, focused: entry.tab.id === focusedTabId})), focusedTabId}
   }
+  const sessions = () => [...new Set([...open.values()].map((entry) => entry.sessionId))]
   const handlers: FakeEngineHandlers['tabs'] = {
     open: async (request, call) => {
-      if (!input.exists(request.sessionId)) throw new ORPCError('NOT_FOUND', {message: 'session not found'})
+      if (!input.exists(request.sessionId)) throw sessionErrors.NOT_FOUND({sessionId: request.sessionId})
       const previous = open.get(request.tab.id)
       const entry: OpenTab = {
         sessionId: request.sessionId,
@@ -70,14 +71,13 @@ export function createTabs(input: TabsInput) {
     },
     state: (request) => {
       const entry = open.get(request.tab.id)
-      if (entry === undefined || !owns(entry, request))
-        throw new ORPCError('UNAVAILABLE', {message: 'The browser tab is not open on this engine.'})
+      if (entry === undefined || !owns(entry, request)) throw tabErrors.NOT_OPEN()
       open.set(request.tab.id, {...entry, tab: request.tab, focusedAt: focusedAt(request.tab, entry)})
       changed('tab.updated', {sessionID: request.sessionId, tabId: request.tab.id, tab: request.tab})
       return {ok: true as const}
     },
     list: ({sessionId}) => list(sessionId),
-    sessions: () => [...new Set([...open.values()].map((entry) => entry.sessionId))],
+    sessions: () => sessions(),
     changes: async function* (_request, call) {
       const later = changes.read(call.signal)
       yield {version: version.current}
@@ -90,5 +90,5 @@ export function createTabs(input: TabsInput) {
       open.delete(tabId)
       entry.ended.resolve('closed')
     })
-  return {handlers, forget}
+  return {handlers, forget, list, sessions}
 }

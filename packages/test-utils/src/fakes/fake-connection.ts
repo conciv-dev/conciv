@@ -1,6 +1,10 @@
-import {call as callProcedure, ORPCError, Procedure, type AnyProcedure, type AnyRouter} from '@orpc/server'
-import {createORPCClient, type ClientLink, type ClientOptions} from '@orpc/client'
-import {getAsyncIteratorObjectSchemasDetails, reconcileORPCError} from '@orpc/contract'
+import {Procedure, type AnyProcedure, type AnyRouter} from '@orpc/server'
+import {RPCHandler} from '@orpc/server/fetch'
+import {createORPCClient, ORPCError, type ClientLink, type ClientOptions} from '@orpc/client'
+import {RPCLink} from '@orpc/client/fetch'
+import {getAsyncIteratorObjectSchemasDetails} from '@orpc/contract'
+import {wrapEngineEffect} from '@conciv/protocol/engine-errors'
+import {RPC_PREFIX, rpcHandlerOptions, type ServeContext} from '@conciv/serve/rpc-handler-options'
 import {
   createConnectionState,
   engineUnreachable,
@@ -14,6 +18,8 @@ import type {EngineClient} from '@conciv/client'
 import {lookup} from './fake-router.js'
 import type {FakeConnectOptions} from './fake-types.js'
 
+const FAKE_ORIGIN = 'http://fake.engine'
+const EVENT_STREAM = 'text/event-stream'
 const SOCKET_NOT_OPEN_MESSAGE = 'Cannot send message, WebSocket is not open.'
 const CONNECTION_CLOSED_MESSAGE = 'The engine connection closed before the call was answered.'
 
@@ -30,10 +36,6 @@ export function issueCode(access: Access): string {
   access.code = code
   access.failures = 0
   return code
-}
-
-function unauthorizedCall(): never {
-  throw new ORPCError('UNAUTHORIZED', {message: 'this browser is not authorized'})
 }
 
 function refusedTrust(error: unknown): boolean {
@@ -87,29 +89,48 @@ export function fakeConnection(
       else reachabilityListeners.forEach((listener) => listener(signal.reachable))
     }
   }
-  const invoke = async (path: readonly string[], input: unknown, signal: AbortSignal | undefined): Promise<unknown> => {
-    const procedure = lookup(router, path)
-    if (!(procedure instanceof Procedure))
-      throw new ORPCError('NOT_FOUND', {message: `no procedure at ${path.join('.')}`})
-    await reachEngine(access, procedure, path)
+  const handler = new RPCHandler<ServeContext>(
+    router,
+    rpcHandlerOptions({callContext: async () => ({'effect/wrap': wrapEngineEffect})}),
+  )
+  const socket = {
+    allows: (path: readonly string[]) => path[0] === 'auth' || accepts(access, state.current.token),
+    admit: (token: string) => accepts(access, token),
+  }
+  const served = async (request: Request, lifetime: AbortController): Promise<Response> => {
+    const {matched, response} = await handler.handle(request, {
+      prefix: RPC_PREFIX,
+      context: {origin: FAKE_ORIGIN, callerOrigin: null, engineCaller: false, headers: {}, socket},
+    })
+    request.signal.throwIfAborted()
+    const streamed = response?.headers.get('content-type')?.startsWith(EVENT_STREAM) === true
+    if (!streamed) access.links.delete(lifetime)
+    return matched && response !== undefined ? response : new Response(null, {status: 404})
+  }
+  const wire = new RPCLink<RpcClientContext>({
+    origin: FAKE_ORIGIN,
+    url: RPC_PREFIX,
+    fetch: async (url, init, callOptions, path) => {
+      const procedure = lookup(router, path)
+      if (procedure instanceof Procedure) await reachEngine(access, procedure, path)
+      const lifetime = new AbortController()
+      access.links.add(lifetime)
+      const ended =
+        callOptions.signal === undefined ? lifetime.signal : AbortSignal.any([callOptions.signal, lifetime.signal])
+      ended.addEventListener('abort', () => access.links.delete(lifetime), {once: true})
+      return served(new Request(url, {...init, signal: ended}), lifetime)
+    },
+  })
+  const invoke = async (
+    path: readonly string[],
+    input: unknown,
+    callOptions: ClientOptions<RpcClientContext>,
+  ): Promise<unknown> => {
     const sent = state.current.token
-    if (path[0] !== 'auth' && !accepts(access, sent)) {
-      dispatch({type: 'unauthorized', token: sent})
-      unauthorizedCall()
-    }
-    const lifetime = new AbortController()
-    access.links.add(lifetime)
-    const ended = signal === undefined ? lifetime.signal : AbortSignal.any([signal, lifetime.signal])
-    ended.addEventListener('abort', () => access.links.delete(lifetime), {once: true})
-    try {
-      const result: unknown = await callProcedure(procedure, input, {signal: ended})
-      if (!isAsyncIterable(result)) access.links.delete(lifetime)
-      return result
-    } catch (error) {
-      access.links.delete(lifetime)
+    return wire.call([...path], input, callOptions).catch((error: unknown) => {
       if (refusedTrust(error)) dispatch({type: 'unauthorized', token: sent})
-      throw error instanceof ORPCError ? await reconcileORPCError(procedure['~orpc'].errorMap, error) : error
-    }
+      throw error
+    })
   }
   const retried = async (
     path: readonly string[],
@@ -117,7 +138,7 @@ export function fakeConnection(
     callOptions: ClientOptions<RpcClientContext>,
     attempt: number,
   ): Promise<unknown> =>
-    invoke(path, input, callOptions.signal).catch(async (error: unknown) => {
+    invoke(path, input, callOptions).catch(async (error: unknown) => {
       const asked = callOptions.context.shouldRetry
       const again =
         typeof asked === 'function'
@@ -182,10 +203,6 @@ export function fakeConnection(
     revoke: () => dispatch({type: 'socket-closed', attempt: state.current.attempt, code: REVOKED_SOCKET_CLOSE_CODE}),
     reachable: (reachable) => reachabilityListeners.forEach((listener) => listener(reachable)),
   }
-}
-
-function isAsyncIterable(value: unknown): boolean {
-  return typeof value === 'object' && value !== null && Symbol.asyncIterator in value
 }
 
 export function endLinks(access: Access): void {

@@ -7,7 +7,7 @@ import {test} from '@conciv/backend-test-utils'
 import {useFakeEngine} from '@internal/frontend-test-utils'
 import {renderTestApp} from '@internal/frontend-test-utils/app'
 import type {ChatModels} from '@conciv/types/chat-types'
-import {pageTestPlugin} from '@internal/plugin-page/test-utils'
+import {builtins} from '@internal/plugin-page/builtins'
 import terminal from '../../src/client.js'
 
 describe('view tabs', () => {
@@ -22,7 +22,7 @@ describe('view tabs', () => {
       login: {loggedIn: true},
     }
     const engine = useFakeEngine(
-      createFakeEngine({
+      await createFakeEngine({
         harnesses: [models],
         handlers: {
           experimental: {
@@ -207,7 +207,7 @@ describe('the terminal', () => {
     })
     await renderTestApp({
       engine,
-      plugins: [{id: 'terminal', plugin: terminal, builtin: true}, pageTestPlugin],
+      plugins: [{id: 'terminal', plugin: terminal, builtin: true}, builtins[0]],
       initialEntries: ['/panel?open=true'],
     })
     await served.arrived

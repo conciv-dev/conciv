@@ -1,5 +1,4 @@
-import {testKitErrors} from '@conciv/errors'
-import {ORPCError} from '@orpc/server'
+import {engineErrors, testKitErrors} from '@conciv/errors'
 import type {ChatHydration, SessionMeta} from '@conciv/protocol'
 import {
   approvalRequestedEvent,
@@ -17,6 +16,7 @@ import type {PermissionReply} from '@conciv/types/chat-types'
 import type {UiAnswerValue} from '@conciv/types/ui-types'
 import type {UsageSnapshot} from '@conciv/types/usage-types'
 import {aborted, channel, type Channel} from './fake-channel.js'
+import type {FakeHost} from './fake-host.js'
 import {
   executeTool,
   NOT_APPROVED,
@@ -113,6 +113,10 @@ const OUTSIDE_PHASE: Record<ExecuteOutcome['kind'], Exclude<OutsideCallPhase, 'r
 const STOPPED_METADATA = {tanstack: {stopReason: 'aborted'}}
 
 const COMPACTION = {conciv: {compaction: true}}
+
+function promptText(message: ChatMessage): string {
+  return message.parts.flatMap((part) => (part.type === 'text' ? [part.content] : [])).join('\n')
+}
 
 function wake(run: Run): void {
   const waiting = [...run.waiting]
@@ -274,6 +278,7 @@ export function createChat(
   store: ChatStore,
   options: Pick<FakeEngineOptions, 'tools' | 'tokensPerSecond'>,
   readTurn: (messages: readonly unknown[]) => ChatMessage[],
+  host: Pick<FakeHost, 'execute' | 'prompt' | 'idle'>,
 ) {
   const script: Held[] = []
   const runs = new Map<string, Run>()
@@ -352,6 +357,7 @@ export function createChat(
   }
   const executeDeps = (sessionId: string): ExecuteDeps => ({
     tools: options.tools,
+    host: (call, signal) => host.execute({...call, sessionId}, signal),
     ask: (call, request, signal) => ask(sessionId, call, request, signal),
     answer,
   })
@@ -381,6 +387,7 @@ export function createChat(
     run.ended = {status: phase, finishedAt: Date.now(), error, errorCode}
     wake(run)
     setRunning(run.sessionId, false)
+    if (phase === 'completed') host.idle(run.sessionId)
     return true
   }
   const result = (turn: Turn, toolCallId: string, content: string, metadata?: Record<string, unknown>): void =>
@@ -517,11 +524,19 @@ export function createChat(
     }
     return callTool(turn, reply)
   }
-  const play = async (run: Run): Promise<void> => {
+  const play = async (run: Run, prepare: (signal: AbortSignal) => Promise<void>): Promise<void> => {
     const turn: Turn = {run, messageId: `msg_${crypto.randomUUID()}`, parts: []}
     record(run, {type: ChatEventType.RUN_STARTED, threadId: run.sessionId, runId: run.id})
     record(run, lifecycle(run, 'running', null))
     setRunning(run.sessionId, true)
+    const refused = await prepare(run.stopped.signal).then(
+      () => undefined,
+      (error: unknown) => (error instanceof Error ? error.message : String(error)),
+    )
+    if (refused !== undefined) {
+      finish(turn, 'failed', {type: ChatEventType.RUN_ERROR, message: refused}, refused)
+      return
+    }
     for (;;) {
       const reply = await Promise.race([next(), aborted(run.stopped.signal).then(() => undefined)])
       if (reply === undefined || run.stopped.signal.aborted) {
@@ -531,7 +546,12 @@ export function createChat(
       if (await playReply(turn, reply)) return
     }
   }
-  const start = (sessionId: string, runId: string, kind: RunKind): Run => {
+  const start = (
+    sessionId: string,
+    runId: string,
+    kind: RunKind,
+    prepare: (signal: AbortSignal) => Promise<void> = async () => undefined,
+  ): Run => {
     const session = store.sessions.get(sessionId)
     const run: Run = {
       id: runId,
@@ -547,7 +567,7 @@ export function createChat(
       ended: null,
     }
     runs.set(runId, run)
-    void play(run)
+    void play(run, prepare)
     sessionPush(sessionId).push(sessionRunEvent.create({runId}))
     return run
   }
@@ -652,7 +672,10 @@ export function createChat(
         const history = store.history.get(sessionId) ?? []
         const ids = new Set(history.map((message) => message.id))
         store.history.set(sessionId, [...history, ...turn.filter((message) => !ids.has(message.id))])
-        return follow(start(sessionId, runId, 'turn'), call.signal)
+        const prompt = turn.findLast((message) => message.role === 'user')
+        const prepare = (signal: AbortSignal) =>
+          prompt === undefined ? Promise.resolve() : host.prompt(sessionId, prompt.id, promptText(prompt), signal)
+        return follow(start(sessionId, runId, 'turn', prepare), call.signal)
       },
       join: ({runId}: {runId: string}, call: Call) => {
         const run = runs.get(runId)
@@ -698,13 +721,13 @@ export function createChat(
       },
       permissionDecision: ({approvalId, reply}: {approvalId: string; reply: PermissionReply}) => {
         const card = pending.find((found) => found.approvalId === approvalId)
-        if (card === undefined) throw new ORPCError('UNKNOWN_REQUEST', {message: 'no pending approval'})
+        if (card === undefined) throw engineErrors.UNKNOWN_REQUEST()
         card.settle(reply)
         return {ok: true as const}
       },
       uiReply: ({toolCallId, value}: {toolCallId: string; value: UiAnswerValue}) => {
         const waiting = questions.get(toolCallId)
-        if (waiting === undefined) throw new ORPCError('UNKNOWN_REQUEST', {message: 'no pending ui question'})
+        if (waiting === undefined) throw engineErrors.UNKNOWN_REQUEST({message: 'no pending ui question'})
         questions.delete(toolCallId)
         waiting(value)
         return {ok: true as const}

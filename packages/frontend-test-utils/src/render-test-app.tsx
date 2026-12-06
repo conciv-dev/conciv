@@ -5,7 +5,7 @@ import type {WidgetApi} from '@conciv/protocol/widget'
 import {createMemoryHistory} from '@tanstack/solid-router'
 import {z} from 'zod'
 import type {PluginOptions} from '@conciv/frontend-plugin-api'
-import type {FakeBundle, FakeEngine, FakeEngineOptions} from '@internal/test-utils'
+import {createFakeEngine, type FakeBundle, type FakeEngine, type FakeEngineOptions} from '@internal/test-utils'
 import type {ConcivSettingsInit} from '@conciv/types/config-types'
 import {
   ConcivApp,
@@ -15,8 +15,14 @@ import {
   type DraftStore,
   type Platform,
 } from '@internal/frontend-defaults'
-import {pluginIdAvailable} from '@internal/frontend-app-api/plugin/installed'
-import {engineToken, testEntry, useFakeEngine, type RealEngine, type TestPlugin} from './frontend-test-utils.js'
+import {
+  engineToken,
+  isBuiltin,
+  testEntry,
+  useFakeEngine,
+  type RealEngine,
+  type TestPlugin,
+} from './frontend-test-utils.js'
 import {testKitErrors} from '@conciv/errors'
 
 const SHELL_TIMINGS: NonNullable<Platform['timings']> = {
@@ -58,10 +64,6 @@ export type RenderTestAppOptions = {
   readonly settings?: ConcivSettingsInit
 }
 
-function isBuiltin(plugin: TestPlugin): boolean {
-  return plugin.builtin === true || !pluginIdAvailable(plugin.id, [])
-}
-
 function shellEngine(engine: FakeEngine | RealEngine | undefined): Pick<Platform, 'engine' | 'connect'> {
   if (engine !== undefined && 'connection' in engine) {
     const bound: ReturnType<Platform['engine']> = {
@@ -80,7 +82,7 @@ function shellEngine(engine: FakeEngine | RealEngine | undefined): Pick<Platform
 }
 
 export async function renderTestApp(options: RenderTestAppOptions = {}): Promise<void> {
-  const engine = options.engine === 'none' ? undefined : (options.engine ?? useFakeEngine())
+  const engine = options.engine === 'none' ? undefined : (options.engine ?? useFakeEngine(await createFakeEngine()))
   const start = engine === undefined ? CONNECT_START : SHELL_START
   const widget = Deferred.makeUnsafe<WidgetApi>()
   const plugins = options.plugins ?? []
