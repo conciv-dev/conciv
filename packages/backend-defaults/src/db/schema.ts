@@ -1,4 +1,4 @@
-import {index, integer, sqliteTable, text, uniqueIndex} from 'drizzle-orm/sqlite-core'
+import {index, integer, primaryKey, sqliteTable, text, uniqueIndex} from 'drizzle-orm/sqlite-core'
 import type {DraftItem, SessionId} from '@conciv/types/chat-types'
 import {sessions} from '@conciv/backend-app-api/core/session/sql'
 
@@ -73,5 +73,21 @@ export const logEvents = sqliteTable(
     index('log_events_request_id_idx').on(table.requestId),
     index('log_events_session_id_idx').on(table.sessionId),
     index('log_events_created_at_idx').on(table.createdAt),
+  ],
+)
+
+export const widgetHistory = sqliteTable(
+  'widget_history',
+  {
+    widget: text('widget').notNull(),
+    tab: text('tab').notNull(),
+    value: text('value').notNull(),
+    writer: text('writer').notNull(),
+    seenAt: integer('seen_at').notNull(),
+  },
+  (table) => [
+    primaryKey({columns: [table.widget, table.tab]}),
+    index('widget_history_widget_seen_idx').on(table.widget, table.seenAt),
+    index('widget_history_seen_idx').on(table.seenAt),
   ],
 )

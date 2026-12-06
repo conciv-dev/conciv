@@ -91,6 +91,7 @@ export type ConcivRouterContext = {
 export type ConcivRouterConfig = {
   rpc: EngineClient
   history: RouterHistory
+  historySettled: Promise<void>
   environment: ConcivEnvironment
   settings: ConcivSettings
   connected?: () => boolean
@@ -241,7 +242,7 @@ export function createConcivRouter(config: ConcivRouterConfig) {
       .catch((error: unknown) => log.error({action: 'login', message: 'the boot login failed', error}))
   const shownSessions = (): string[] =>
     uniq(
-      router.matchRoutes(router.latestLocation).flatMap((match) => {
+      router.matchRoutes(router.parseLocation(router.history.location)).flatMap((match) => {
         const shown = match.routeId === '/quick' ? quickSearchSchema.parse(match.search).panes : []
         const opened = PaneParamsSchema.safeParse(match.params).data?.sessionId
         return opened === undefined ? shown : [opened, ...shown]
@@ -253,7 +254,7 @@ export function createConcivRouter(config: ConcivRouterConfig) {
       void router.invalidate()
     },
     trusted: once(() => {
-      void data.forgetGoneDrafts(shownSessions())
+      void config.historySettled.then(() => data.forgetGoneDrafts(shownSessions()))
     }),
     revoked: () => {
       void data.forgetLocalDrafts()

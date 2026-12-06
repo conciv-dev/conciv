@@ -37,7 +37,7 @@ export function shellEngine(engine: FakeEngine = createFakeEngine()): FakeEngine
   return engine
 }
 
-function memoryDrafts(): DraftStore {
+export function memoryDrafts(): DraftStore {
   const documents = new Map<string, string>()
   const blobs = new Map<string, Blob>()
   return createDraftStore({
@@ -82,10 +82,11 @@ type MountShellOptions = {
   readonly initialEntries?: readonly string[]
   readonly settings?: ConcivSettingsInit
   readonly history?: RouterHistory
-  readonly navigation?: {readonly widget: string | undefined}
+  readonly navigation?: {readonly widget: string | undefined; readonly persist?: boolean}
   readonly browserTab?: BrowserTabId
   readonly rebinds?: readonly FakeEngine[]
   readonly engineToken?: () => Promise<string>
+  readonly drafts?: DraftStore
 }
 
 function noEngineAt(apiBase: string): never {
@@ -128,10 +129,7 @@ function shellNavigation(options: MountShellOptions): Platform['navigation'] {
       history:
         options.history ?? createMemoryHistory({initialEntries: [...(options.initialEntries ?? ['/panel?open=true'])]}),
     }
-  if (navigation.widget === undefined) return navigation
-  const key = `conciv-history:${navigation.widget}`
-  onTestFinished(() => sessionStorage.removeItem(key))
-  return navigation
+  return {widget: navigation.widget, persist: navigation.persist ?? true}
 }
 
 function shellEntry(plugin: ShellPlugin): Entry {
@@ -159,7 +157,7 @@ export async function mountShell(options: MountShellOptions): Promise<WidgetApi>
       serverBuiltins: builtins.flatMap((plugin) => (plugin.server === true ? [plugin.id] : [])),
     },
     timings: TIMINGS,
-    draftStore: memoryDrafts,
+    draftStore: () => options.drafts ?? memoryDrafts(),
     widget,
   }
   const container = document.createElement('div')

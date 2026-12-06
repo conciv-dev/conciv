@@ -7,7 +7,7 @@ import {createMemoryHistory} from '@tanstack/solid-router'
 import userEvent, {type UserEvent} from '@testing-library/user-event'
 import {createFakeEngine, FakeLLM} from '@internal/test-utils'
 import {SessionId} from '@conciv/types/chat-types'
-import {mountShell, shellEngine} from '../utils/mount-shell.js'
+import {memoryDrafts, mountShell, shellEngine} from '../utils/mount-shell.js'
 import {browserTabsOnceCounted} from '../utils/engine-client.js'
 import {createORPCClient} from '@orpc/client'
 import type {EngineClient} from '@conciv/client'
@@ -385,8 +385,11 @@ describe('where the app opens', () => {
     },
   )
 
-  test('the address of a session this engine never saw opens that session empty, not the newest one, and a rebind to another engine waits for its token and leaves for that engine’s session', async () => {
+  test('the address of a session this engine never saw opens that session empty, not the newest one, a rebind to another engine waits for its token and leaves for that engine’s session, and a widget unmounted as it mounts asks its engine for nothing', async () => {
     const user = userEvent.setup()
+    const left = shellEngine()
+    void mountShell({engine: left})
+    cleanup()
     const engine = shellEngine(createFakeEngine({sessions: [{id: 'ses_release', title: 'Plan the release'}]}))
     const second = shellEngine(
       createFakeEngine({
@@ -424,11 +427,12 @@ describe('where the app opens', () => {
     await user.click(await screen.findByRole('button', {name: 'Session: Work on the second engine'}))
     await expect.element(page.getByRole('option', {name: /^Work on the second engine, /})).toBeVisible()
     expect(page.getByRole('option', {name: /^New session, /}).elements()).toHaveLength(1)
+    expect((await createORPCClient<EngineClient>(left.connection.link).sessions.list()).sessions).toEqual([])
   })
 })
 
 describe('a named widget across a remount', () => {
-  test('a named widget comes back where it was with the way back, and an unnamed one starts over', async () => {
+  test('a named widget comes back where it was with the way back, even when it opens on load, a tab opened from it starts there, a rebind starts over on the other engine, a rebind to an engine that kept this tab’s place opens there even when it answers while the rebind’s own move is still resolving, and the first engine still opens where the user left it, nothing shows until the engine answers and then it opens where it was and one click closes it, a draft this browser kept for a session deleted while it was away still moves when the widget reopens on its quick pane over a connection the host already trusted, and an unnamed one starts over', async () => {
     const user = userEvent.setup()
     const engine = boardEngine()
     const browserTab = BrowserTabId.parse('tab_00000000-0000-4000-8000-000000000001')
@@ -440,18 +444,168 @@ describe('a named widget across a remount', () => {
     expect(await screen.findByRole('tab', {name: 'Shortcuts', selected: true})).toBeVisible()
     cleanup()
 
-    const second = shellEngine()
-    const widget = await mountShell({engine, browserTab, navigation: {widget: 'docs'}, rebinds: [second]})
+    const opened = BrowserTabId.parse(`${browserTab}.00000000-0000-4000-8000-000000000002`)
+    await mountShell({engine, browserTab: opened, navigation: {widget: 'docs'}})
+    expect(await screen.findByRole('tab', {name: 'Shortcuts', selected: true})).toBeVisible()
+    cleanup()
+
+    const writtenToSecond = Promise.withResolvers<string>()
+    const second = shellEngine(
+      createFakeEngine({
+        token: 'second-token',
+        handlers: {
+          history: {
+            write: ({value}) => {
+              writtenToSecond.resolve(value)
+              return 'written'
+            },
+          },
+        },
+      }),
+    )
+    const latestAskedOfThird = Promise.withResolvers<void>()
+    const latestOnThird = Promise.withResolvers<void>()
+    const third = shellEngine(
+      createFakeEngine({
+        token: 'second-token',
+        sessions: [
+          {id: 'ses_newest', title: 'Newest on the third engine'},
+          {id: 'ses_saved', title: 'Left open on the third engine'},
+        ],
+        handlers: {
+          sessions: {
+            resolve: async ({id}) => {
+              if (id === 'ses_newest') {
+                latestAskedOfThird.resolve()
+                await latestOnThird.promise
+              }
+              return {sessionId: id ?? 'ses_newest'}
+            },
+          },
+        },
+      }),
+    )
+    const thirdHistory = createORPCClient<EngineClient>(third.connect({token: 'second-token'}).link).history
+    const seeded = {widget: 'docs', tab: browserTab, writer: crypto.randomUUID()}
+    await thirdHistory.read(seeded)
+    await thirdHistory.write({
+      ...seeded,
+      value: JSON.stringify({entries: [{href: '/panel/ses_saved?open=true'}], index: 0}),
+    })
+    const secondAsked = Promise.withResolvers<void>()
+    const secondToken = Promise.withResolvers<string>()
+    const widget = await mountShell({
+      engine,
+      browserTab,
+      navigation: {widget: 'docs'},
+      rebinds: [second, third],
+      engineToken: () => {
+        secondAsked.resolve()
+        return secondToken.promise
+      },
+      settings: {defaultOpen: true},
+    })
     expect(await screen.findByRole('tab', {name: 'Shortcuts', selected: true})).toBeVisible()
     const {sessionId} = await createORPCClient<EngineClient>(engine.connect().link).sessions.resolve({})
     expect((await browserTabsOnceCounted(engine, sessionId, 1)).tabs[0]?.id).toBe(browserTab)
     await user.click(screen.getByRole('link', {name: 'Settings', current: 'page'}))
     expect(await screen.findByRole('tab', {name: 'Board', selected: true})).toBeVisible()
-    await widget.engine.rebind({apiBase: second.apiBase})
+    const rebinding = widget.engine.rebind({apiBase: second.apiBase})
+    expect(screen.getByRole('dialog', {name: 'conciv chat agent'})).toBeVisible()
+    await secondAsked.promise
+    expect(screen.getByRole('dialog', {name: 'conciv chat agent'})).toBeVisible()
+    secondToken.resolve('second-token')
+    await rebinding
+    expect(screen.getByRole('dialog', {name: 'conciv chat agent'})).toBeVisible()
     await user.click(await screen.findByRole('link', {name: 'Settings'}))
     await user.click(await screen.findByRole('link', {name: 'Settings', current: 'page'}))
     expect(await screen.findByRole('textbox', {name: 'Message the conciv agent'})).toBeVisible()
     expect(screen.queryByRole('tab', {name: 'Board', selected: true})).not.toBeInTheDocument()
+    expect(await writtenToSecond.promise).not.toContain(sessionId)
+    const secondSessions = await createORPCClient<EngineClient>(
+      second.connect({token: 'second-token'}).link,
+    ).sessions.list()
+    expect(secondSessions.sessions.map((session) => session.id)).not.toContain(sessionId)
+    const rebindingThird = widget.engine.rebind({apiBase: third.apiBase})
+    await latestAskedOfThird.promise
+    expect(
+      await screen.findByRole('button', {name: 'Session options', description: 'Left open on the third engine'}),
+    ).toBeVisible()
+    latestOnThird.resolve()
+    await rebindingThird
+    expect(
+      await screen.findByRole('button', {name: 'Session options', description: 'Left open on the third engine'}),
+    ).toBeVisible()
+    expect((await thirdHistory.read({widget: 'docs', tab: browserTab, writer: crypto.randomUUID()})).value).toContain(
+      'ses_saved',
+    )
+    cleanup()
+
+    await mountShell({engine, browserTab, navigation: {widget: 'docs'}})
+    expect(await screen.findByRole('tab', {name: 'Board', selected: true})).toBeVisible()
+    cleanup()
+
+    const asked = Promise.withResolvers<void>()
+    const answer = Promise.withResolvers<void>()
+    const slow = shellEngine(
+      createFakeEngine({
+        sessions: [{id: 'ses_release', title: 'Plan the release'}],
+        handlers: {
+          history: {
+            read: async () => {
+              asked.resolve()
+              await answer.promise
+              return {
+                value: JSON.stringify({entries: [{href: '/panel/ses_release?open=true'}], index: 0}),
+                created: false,
+              }
+            },
+          },
+        },
+      }),
+    )
+    const mounted = mountShell({engine: slow, browserTab, navigation: {widget: 'docs'}})
+    await asked.promise
+    expect(screen.queryByRole('button', {name: /conciv chat$/})).not.toBeInTheDocument()
+    answer.resolve()
+    await mounted
+    expect(await screen.findByRole('button', {name: 'Session options', description: 'Plan the release'})).toBeVisible()
+    expect(screen.getByRole('dialog', {name: 'conciv chat agent'})).toBeVisible()
+    await user.click(screen.getByRole('button', {name: 'Minimize conciv chat'}))
+    expect(await screen.findByRole('button', {name: 'Open conciv chat'})).toBeVisible()
+    expect(screen.queryByRole('dialog', {name: 'conciv chat agent'})).not.toBeInTheDocument()
+    cleanup()
+
+    const drafts = memoryDrafts()
+    await drafts.setDocument('ses_away', {
+      text: 'Finish this later',
+      selectionStart: 17,
+      selectionEnd: 17,
+      attachments: [],
+    })
+    const away = shellEngine(
+      createFakeEngine({
+        sessions: [{id: 'ses_away', title: 'Work done elsewhere'}],
+        handlers: {
+          history: {
+            read: () => ({
+              value: JSON.stringify({
+                entries: [{href: `/quick?panes=${JSON.stringify(['ses_away'])}&focus=0`}],
+                index: 0,
+              }),
+              created: false,
+            }),
+          },
+        },
+      }),
+    )
+    await createORPCClient<EngineClient>(away.connect().link).sessions.delete({sessionId: 'ses_away'})
+    await away.connection.trust.requestTrust()
+    await mountShell({engine: away, drafts, browserTab, navigation: {widget: 'docs'}})
+    expect(await screen.findByText('This session was deleted')).toBeVisible()
+    await user.click(screen.getByRole('button', {name: 'New session'}))
+    const carried = await screen.findByRole('textbox', {name: 'Message the conciv agent'})
+    expect(await within(carried).findByText('Finish this later')).toBeVisible()
     cleanup()
 
     await mountShell({engine, navigation: {widget: undefined}})

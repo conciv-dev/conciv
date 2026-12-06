@@ -9,6 +9,7 @@ export const RAIL_RESET = 'rail-reset'
 export const RAIL_JOIN_ABOVE = 'rail-join-above'
 export const RAIL_CARD_ELBOW = 'rail-card-elbow'
 export const RAIL_CARD_TEE = 'rail-card-tee'
+export const RAIL_CARD_HEAD = 'rail-card-head'
 
 const SVG_CLASS = 'rail-run-svg'
 const RUN_FADE_CLASS = 'rail-run-fade'
