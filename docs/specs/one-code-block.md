@@ -63,7 +63,7 @@ Compact markdown renders a code block with the code block component's content (`
 ### Language names
 
 `shiki/langs` goes. Neither `@pierre/diffs` nor `@pierre/highlights` has display names for languages, so the header label is the
-fence's language as written (`ts`, `python`), and `Text` when there is none. There is no known-language check: Highlights
+fence's language as written, lowercased (`ts`, `python`), and `text` when there is none. There is no known-language check: Highlights
 renders an unknown language as plain text by itself.
 
 ### What is deleted
