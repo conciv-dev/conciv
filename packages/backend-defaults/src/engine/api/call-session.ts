@@ -98,6 +98,10 @@ function allowed(): Promise<string | null> {
   return Promise.resolve(null)
 }
 
+function declaredText(error: {code?: string; message: string}): string {
+  return error.code === undefined ? error.message : `${error.code}: ${error.message}`
+}
+
 export function admitCaller(deps: CallDeps, request: CallRequest): Promise<string | null> {
   const origin = request.trace.hub
   return origin === null ? Promise.resolve(null) : deps.hubRefusal(origin.client)
@@ -114,16 +118,17 @@ export async function admit(
   const hub = request.trace.hub
   if (request.header !== null || request.nativeId !== null) {
     const scope = await deps.sessionFor(request.header, request.nativeId)
-    if (tab !== undefined && tab !== scope.id) return aiErrors.TAB_NOT_YOURS({tab}).message
+    if (tab !== undefined && tab !== scope.id) return declaredText(aiErrors.TAB_NOT_YOURS({tab}))
     return {scope, tab: tab ?? null, outside: false, allow: allowed}
   }
   if (tab === undefined) {
     return {scope: await deps.sessionFor(null, null), tab: null, outside: hub !== null, allow: allowed}
   }
-  if (hub === null) return aiErrors.TAB_NOT_YOURS({tab}).message
-  if (!(await deps.tabOpen(tab))) return aiErrors.TAB_NOT_OPEN({tab}).message
+  if (hub === null) return declaredText(aiErrors.TAB_NOT_YOURS({tab}))
+  if (!(await deps.tabOpen(tab))) return declaredText(aiErrors.TAB_NOT_OPEN({tab}))
   const scope = deps.forSession(tab)
-  const allow = (signal: AbortSignal) => deps.admitOutside(scope, hub.client, signal)
+  const allow = async (signal: AbortSignal) =>
+    (await deps.admitOutside(scope, hub.client, signal)) ?? (await deps.hubRefusal(hub.client))
   return {scope, tab, outside: false, allow: kind === 'act' ? allow : allowed}
 }
 

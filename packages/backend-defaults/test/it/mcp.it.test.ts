@@ -26,7 +26,7 @@ describe.concurrent('agent tools', () => {
     expect(await engine.session.tool('shelf_reset').call({})).toEqual({reset: true})
   })
 
-  test('the outside agent lists the tools of the engine without a session row being written, reads the tool description and catalog, discovers a capability, and a call with no tab fails with its declared code; a direct tool acts in the tab it names, and only an open one', async ({
+  test('the outside agent lists the tools of the engine without a session row being written, reads the tool description and catalog, discovers a capability, and a call with no tab fails with its declared code; a direct tool acts in the tab it names, and only an open one, and its input is checked against its schema', async ({
     createEngine,
     connect,
     openTab,
@@ -75,9 +75,18 @@ describe.concurrent('agent tools', () => {
     expect(await hub.callTool({name: 'shelf_reset', arguments: {tab: engine.session.id}})).toEqual({
       content: [{type: 'text', text: '{"reset":true}'}],
     })
+    expect(await hub.callTool({name: 'shelf_reset', arguments: {tab: engine.session.id, shelf: 'poetry'}})).toEqual({
+      content: [
+        {
+          type: 'text',
+          text: 'Input validation error: Invalid arguments for tool shelf_reset: data/shelf must be integer',
+        },
+      ],
+      isError: true,
+    })
     const {sessionId: closed} = await widget.sessions.create()
     expect(await hub.callTool({name: 'shelf_reset', arguments: {tab: closed}})).toEqual({
-      content: [{type: 'text', text: aiErrors.TAB_NOT_OPEN({tab: closed}).message}],
+      content: [{type: 'text', text: `${aiErrors.TAB_NOT_OPEN.code}: ${aiErrors.TAB_NOT_OPEN({tab: closed}).message}`}],
       isError: true,
     })
   })

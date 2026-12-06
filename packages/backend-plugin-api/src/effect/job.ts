@@ -1,6 +1,7 @@
 import type {Effect} from 'effect'
 import type * as Job from '@conciv/protocol/schema/job'
 import type {SessionId} from '@conciv/protocol/schema/session-id'
+import type {Caller} from '@conciv/protocol/schema/tool'
 
 export type JobInfo = {
   readonly id: string
@@ -15,13 +16,11 @@ export type JobInfo = {
   readonly notificationID?: string
 }
 
-export type JobCaller = {readonly origin: 'chat' | 'mcp' | 'hub'; readonly client: string | null}
-
 export type JobRecovery = {
   readonly kind: 'page-queue'
   readonly sessionID: SessionId
   readonly queueId: string
-  readonly caller?: JobCaller
+  readonly caller?: Caller
 }
 
 export type JobNotice = {

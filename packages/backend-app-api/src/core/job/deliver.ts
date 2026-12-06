@@ -1,4 +1,6 @@
 import {Effect} from 'effect'
+import {EvlogError} from 'evlog'
+import {sessionErrors} from '@conciv/errors'
 import type {SessionId} from '@conciv/protocol/schema/session-id'
 import * as Job from '../job.js'
 import * as Session from '../session.js'
@@ -14,9 +16,17 @@ function readOwner(recovery: Recovery): Caller {
     : CHAT
 }
 
+function ownerKey(caller: Caller): string | null {
+  return caller.origin === 'hub' ? caller.client : null
+}
+
 export function ownedBy(recovery: Recovery, caller: Caller): boolean {
   const owner = readOwner(recovery)
-  return owner.origin === caller.origin && owner.client === caller.client
+  return (owner.origin === 'hub') === (caller.origin === 'hub') && ownerKey(owner) === ownerKey(caller)
+}
+
+function sessionGone(error: unknown): boolean {
+  return EvlogError.isEvlogError(error) && error.code === sessionErrors.NOT_FOUND.code
 }
 
 const pendingRow = Effect.fn('Job.pendingRow')(function* (notificationID: string) {
@@ -24,20 +34,19 @@ const pendingRow = Effect.fn('Job.pendingRow')(function* (notificationID: string
   return (yield* jobs.pendingBackground).find((row) => row.notificationID === notificationID)
 })
 
-export const deliver = Effect.fn('Job.deliver')(function* (
-  id: string,
-  sessionID: SessionId,
-  notice: (info: Job.Info) => Effect.Effect<Notice>,
-) {
-  const jobs = yield* Job.Service
-  const sessions = yield* Session.Service
-  const {info} = yield* jobs.wait({id})
-  if (info === undefined || info.status === 'cancelled' || info.notificationID === undefined) return
-  const notificationID = info.notificationID
-  const row = yield* pendingRow(notificationID)
-  if (row === undefined || readOwner(row.recovery).origin === 'hub') return
-  yield* sessions.wait(sessionID)
-  if ((yield* pendingRow(notificationID)) === undefined) return
-  yield* sessions.synthetic({id: notificationID, sessionID, ...(yield* notice(info))})
-  yield* jobs.completeBackground(notificationID)
-})
+export const deliver = Effect.fn('Job.deliver')(
+  function* (id: string, sessionID: SessionId, notice: (info: Job.Info) => Effect.Effect<Notice>) {
+    const jobs = yield* Job.Service
+    const sessions = yield* Session.Service
+    const {info} = yield* jobs.wait({id})
+    if (info === undefined || info.status === 'cancelled' || info.notificationID === undefined) return
+    const notificationID = info.notificationID
+    const row = yield* pendingRow(notificationID)
+    if (row === undefined || readOwner(row.recovery).origin === 'hub') return
+    yield* sessions.wait(sessionID)
+    if ((yield* pendingRow(notificationID)) === undefined) return
+    yield* sessions.synthetic({id: notificationID, sessionID, ...(yield* notice(info))})
+    yield* jobs.completeBackground(notificationID)
+  },
+  Effect.catchIf(sessionGone, () => Effect.void),
+)

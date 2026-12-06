@@ -15,6 +15,8 @@ import {
   type ChatEvent,
 } from '@conciv/types/chat-event-types'
 import {TestLLM} from '../utils/engine.js'
+import {aiErrors} from '@conciv/errors'
+import {prepareHome, recordHubConnection, withHomeDb} from '@conciv/home'
 import {CONCIV_CLIENT_HEADER, CONCIV_ORIGIN_HEADER, CONCIV_SESSION_HEADER} from '@conciv/types/chat-types'
 
 describe.concurrent('outside agents', () => {
@@ -219,7 +221,7 @@ describe.concurrent('outside agents', () => {
     await levels.return()
   })
 
-  test("with project access a hub caller finds the open tab, its call into the session waits until the user allows it, and one still waiting after 10 s becomes a job it reads with wait_jobs and the user can still allow or stop; the chat's own script running in that tab is not the hub's to read, and its notice still reaches the chat; a first act in the tab asks once, and a caller bound to another session can't act in it", async ({
+  test("with project access a hub caller finds the open tab, its call into the session waits until the user allows it, and one still waiting after 10 s becomes a job it reads with wait_jobs and the user can still allow or stop; the chat's own script running in that tab is not the hub's to read, and its notice still reaches the chat, while the session's own agent reads it with wait_jobs over MCP; a first act in the tab asks once, an agent disconnected while its card waits is refused after the Allow, and a caller bound to another session can't act in it", async ({
     createEngine,
     connect,
     openTab,
@@ -269,8 +271,23 @@ describe.concurrent('outside agents', () => {
     const bound = await mcpAgent(engine, {[CONCIV_SESSION_HEADER]: other.sessionId})
     expect(await bound.callTool({name: 'discover_tools', arguments: {toolNames: ['desk_echo'], tab}})).toEqual({
       content: [
-        {type: 'text', text: `tab ${tab} is not yours to act in: a call acts in its own session; leave tab out`},
+        {
+          type: 'text',
+          text: `${aiErrors.TAB_NOT_YOURS.code}: tab ${tab} is not yours to act in: a call acts in its own session; leave tab out`,
+        },
       ],
+      isError: true,
+    })
+
+    withHomeDb(await prepareHome(engine.home), (db) => recordHubConnection(db, 'codex', Date.now()))
+    const codex = await mcpAgent(engine, {[CONCIV_ORIGIN_HEADER]: 'hub', [CONCIV_CLIENT_HEADER]: 'codex'})
+    const codexAsk = await engine.event('permission.asked')
+    const codexDiscover = codex.callTool({name: 'discover_tools', arguments: {toolNames: ['desk_echo'], tab}})
+    await codexAsk.arrived
+    await connect(engine).meta.disconnectHub({harness: 'codex'})
+    await engine.session.approve()
+    expect(await codexDiscover).toEqual({
+      content: [{type: 'text', text: expect.stringContaining('Codex is disconnected from conciv')}],
       isError: true,
     })
 
@@ -306,6 +323,23 @@ describe.concurrent('outside agents', () => {
     expect(JSON.stringify((await engine.requests()).at(-1)?.messages)).toMatch(
       /<codemode id=\\"cm_\w+\\" state=\\"completed\\">\\n\{\\"result\\":\{\\"published\\":\\"Chat notes\\"/,
     )
+
+    await engine.reply(
+      TestLLM.toolCall('own-notes', 'execute_typescript', {
+        typescriptCode: "return await external_notes_publish({title: 'Own notes'})",
+      }),
+      TestLLM.text('Publishing these too once you allow it'),
+    )
+    await engine.clock.advance(engine.session.send('Publish the own notes'))
+    expect(readText(await engine.clock.advance(hub.callTool({name: 'wait_jobs', arguments: {tab}})))).toEqual({
+      jobs: [],
+    })
+    const own = await mcpAgent(engine, {[CONCIV_SESSION_HEADER]: tab})
+    const ownWait = own.callTool({name: 'wait_jobs', arguments: {}})
+    await engine.session.approve()
+    expect(readText(await ownWait)).toEqual({
+      jobs: [expect.objectContaining({status: 'completed', output: expect.stringContaining('Own notes')})],
+    })
 
     const asked = await engine.event('permission.asked')
     const early = execute('Early')

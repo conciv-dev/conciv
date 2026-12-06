@@ -65,9 +65,9 @@ says. Inside a chat turn the `eval` tool asks the user first.
 A queue hands its work to the core job service: `runQueue` (`src/connection.ts`) starts a job (`ctx.job.start`, id
 `pq_<queueId>`, recovery `{kind: 'page-queue', sessionID, queueId}`) whose run waits for the queue to finish. A
 blocking queue waits on `ctx.job.block` for up to `PAGE_QUEUE_SYNC_MS` and answers the result if the job finished;
-otherwise the job is backgrounded (`ctx.job.background`), the call answers the queue's progress, and for a queue the
-hub did not start the result is posted into the session as a `session.synthetic` once `ctx.job.wait` sees the job end
-(nothing is posted for a cancelled job), then `ctx.job.completeBackground` marks it delivered.
+otherwise the job is backgrounded (`ctx.job.background`), the call answers the queue's progress, and the queue's
+result goes to `ctx.job.deliver`: the engine posts it into the session when the session started the queue (nothing
+for a cancelled job or a deleted session), and keeps it for the hub client's `wait_jobs` when an outside agent did.
 `conciv plugin call experimental.page queue.wait` is a peek: it waits up to `waitMs` for the result and otherwise
 answers the progress (`{status: 'playing', done, of}`). A caller who leaves (Ctrl-C) as the queue finishes may not see
 that result in their terminal; it stays in the queue's journal and card and can be read again with

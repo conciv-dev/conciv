@@ -38,7 +38,7 @@ export default Plugin.define({
       tools.add({
         name: 'shelf_reset',
         description: 'Put every book back in order',
-        input: z.object({}),
+        input: z.object({shelf: z.number().int().optional()}),
         output: z.object({reset: z.boolean()}),
         options: {codemode: false},
         execute: () => Effect.succeed({output: {reset: true}}),

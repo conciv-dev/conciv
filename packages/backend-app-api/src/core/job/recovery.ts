@@ -1,5 +1,6 @@
 import {Schema} from 'effect'
 import {SessionId} from '@conciv/protocol/schema/session-id'
+import type {Caller as ToolCaller} from '@conciv/protocol/schema/tool'
 
 const Shell = Schema.Struct({
   kind: Schema.Literal('shell'),
@@ -20,11 +21,11 @@ const subagent = {
   description: Schema.String,
 }
 
-export const Caller = Schema.Struct({
+export const Caller: Schema.Codec<ToolCaller> = Schema.Struct({
   origin: Schema.Literals(['chat', 'mcp', 'hub']),
   client: Schema.NullOr(Schema.String),
 })
-export type Caller = typeof Caller.Type
+export type Caller = ToolCaller
 
 const CodeMode = Schema.Struct({
   kind: Schema.Literal('codemode'),

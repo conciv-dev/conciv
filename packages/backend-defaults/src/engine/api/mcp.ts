@@ -114,7 +114,10 @@ function engineTools(deps: CallDeps, catalog: ToolCatalog, staleness: EngineStal
     defineTool({
       name: capability.name,
       description: capability.description,
-      inputSchema: withProperty(capability.inputSchema, 'tab', {type: 'string', description: TAB_DESCRIPTION}),
+      inputSchema: withProperty(capability.name, capability.inputSchema, 'tab', {
+        type: 'string',
+        description: TAB_DESCRIPTION,
+      }),
     }).server((args) => {
       const parsed = DirectArgsSchema.safeParse(args)
       if (!parsed.success) return failedReply(parsed.error)
