@@ -9,7 +9,7 @@
   --chat-text: light-dark(#1d2127, #d8d2ce);
   --chat-text-hi: light-dark(#0b0d10, #f0ebe8);
   --chat-text-2: light-dark(#565b63, #a29c9c);
-  --chat-text-3: light-dark(#6b717a, #7d787d);
+  --chat-text-3: light-dark(#6b717a, #868186);
   --chat-fill: light-dark(rgba(15, 18, 24, 0.04), rgba(255, 255, 255, 0.05));
   --chat-fill-soft: light-dark(rgba(15, 18, 24, 0.03), rgba(255, 255, 255, 0.03));
   --chat-fill-strong: light-dark(rgba(15, 18, 24, 0.08), rgba(255, 255, 255, 0.1));
@@ -73,7 +73,7 @@
   --chat-text: light-dark(#1b201d, #cfd6d0);
   --chat-text-hi: light-dark(#080b0a, #f2f7f2);
   --chat-text-2: light-dark(#4c554f, #98a39b);
-  --chat-text-3: light-dark(#69736c, #6f7a73);
+  --chat-text-3: light-dark(#646e67, #77827b);
   --chat-fill: light-dark(rgba(20, 24, 22, 0.05), rgba(190, 255, 214, 0.05));
   --chat-fill-soft: light-dark(rgba(20, 24, 22, 0.03), rgba(190, 255, 214, 0.03));
   --chat-fill-strong: light-dark(rgba(20, 24, 22, 0.1), rgba(190, 255, 214, 0.1));

@@ -18,7 +18,7 @@ export const concivSkin: Skin = {
     'chat-text': {light: '#1d2127', dark: '#d8d2ce'},
     'chat-text-hi': {light: '#0b0d10', dark: '#f0ebe8'},
     'chat-text-2': {light: '#565b63', dark: '#a29c9c'},
-    'chat-text-3': {light: '#6b717a', dark: '#7d787d'},
+    'chat-text-3': {light: '#6b717a', dark: '#868186'},
     'chat-fill': {light: 'rgba(15, 18, 24, 0.04)', dark: 'rgba(255, 255, 255, 0.05)'},
     'chat-fill-soft': {light: 'rgba(15, 18, 24, 0.03)', dark: 'rgba(255, 255, 255, 0.03)'},
     'chat-fill-strong': {light: 'rgba(15, 18, 24, 0.08)', dark: 'rgba(255, 255, 255, 0.1)'},
