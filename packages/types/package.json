@@ -86,6 +86,10 @@
       "types": "./dist/state-types.d.ts",
       "import": "./dist/state-types.js"
     },
+    "./state-dir": {
+      "types": "./dist/state-dir.d.ts",
+      "import": "./dist/state-dir.js"
+    },
     "./migration-lock": {
       "types": "./dist/migration-lock.d.ts",
       "import": "./dist/migration-lock.js"

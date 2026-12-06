@@ -1,6 +1,6 @@
 import {join} from 'node:path'
 import {SqliteClient} from '@effect/sql-sqlite-node'
-import {concivStateDir, createConcivStateDir} from '@conciv/types/state-types'
+import {concivStateDir, createConcivStateDir} from '@conciv/types/state-dir'
 import {sql} from 'drizzle-orm'
 import {makeWithDefaults} from 'drizzle-orm/effect-sqlite-node'
 import {migrate} from 'drizzle-orm/sqlite-core/effect/session'

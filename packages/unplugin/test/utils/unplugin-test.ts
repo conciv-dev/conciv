@@ -15,7 +15,7 @@ import {z} from 'zod'
 import {tempDir} from '@internal/vitest-config/temp-dir'
 import {ChatEventType, type ChatEvent} from '@conciv/types/chat-event-types'
 import type {ConcivConfig} from '@conciv/types/config-types'
-import {concivStateDir} from '@conciv/types/state-types'
+import {concivStateDir} from '@conciv/types/state-dir'
 import {makeBrowserEngineConnection, makeEngineRpcClient, type EngineClient} from '@conciv/client'
 
 type BrowserRpcClient = {rpc: EngineClient; close: () => void}

@@ -9,7 +9,7 @@ import {REVOKED_SOCKET_CLOSE_CODE} from '@conciv/client'
 import {type ExchangeRefusal} from '@conciv/protocol'
 import {RPC_PREFIX, type RpcSocketGate} from '@conciv/serve/rpc'
 import {CONCIV_AUTH_TOKEN_QUERY_PARAM, rpcHeader, type RpcContext} from '@conciv/types/rpc-types'
-import {createConcivStateDir} from '@conciv/types/state-types'
+import {createConcivStateDir} from '@conciv/types/state-dir'
 import {
   TRUSTED_BROWSERS_FILE,
   grantBrowser,

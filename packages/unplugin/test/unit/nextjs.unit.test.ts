@@ -4,7 +4,7 @@ import {describe, expect} from 'vitest'
 import {z} from 'zod'
 import {tempDir} from '@internal/vitest-config/temp-dir'
 import type {ConcivConfig} from '@conciv/types/config-types'
-import {concivStateDir} from '@conciv/types/state-types'
+import {concivStateDir} from '@conciv/types/state-dir'
 import {withConciv} from '../../src/core/nextjs.js'
 import {test} from '../utils/unplugin-test.js'
 

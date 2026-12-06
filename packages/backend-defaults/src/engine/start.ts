@@ -22,7 +22,7 @@ import {engineMcpUrl} from './engine-login.js'
 import {carryEngineRouter, readEngineRouter, type EngineRouterBrand} from './api/rpc/engine-router.js'
 import {makeEditorOpener} from './editor/open.js'
 import {resolveConfig, type ConcivConfig, type ResolvedConcivConfig} from './config.js'
-import {createConcivStateDir, concivStateDir} from '@conciv/types/state-types'
+import {createConcivStateDir, concivStateDir} from '@conciv/types/state-dir'
 import {requireHarness} from './lib/require-harness.js'
 import type {Simulation, StartSimulation} from './lib/simulation.js'
 import ownPackage from '../../package.json' with {type: 'json'}

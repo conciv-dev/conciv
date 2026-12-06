@@ -1,6 +1,6 @@
 import {join} from 'node:path'
 import {DatabaseSync} from 'node:sqlite'
-import {concivStateDir} from '@conciv/types/state-types'
+import {concivStateDir} from '@conciv/types/state-dir'
 import {tempDir} from '@internal/vitest-config/temp-dir'
 import {it} from '@effect/vitest'
 import {Effect} from 'effect'

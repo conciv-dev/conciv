@@ -3,11 +3,11 @@ import {join} from 'node:path'
 import {test} from '@playwright/test'
 import {z} from 'zod'
 import {makeRpcClient} from '@conciv/client'
-import {concivStateDir} from '@conciv/types/state-types'
+import {concivStateDir} from '@conciv/types/state-dir'
 
 const RecordedEngineSchema = z.object({port: z.number().int().min(1).max(65535), token: z.string().min(1)})
 
-export type RecordedEngine = {base: string; token: string}
+type RecordedEngine = {base: string; token: string}
 
 async function issuedCode(engine: RecordedEngine): Promise<string> {
   return (await makeRpcClient(engine.base, {token: engine.token}).auth.issueCode()).code

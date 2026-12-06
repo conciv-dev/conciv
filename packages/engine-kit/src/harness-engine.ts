@@ -16,7 +16,7 @@ import type {ChatMessage} from '@conciv/types/chat-message-types'
 import {ConcivConfigSchema, type ConcivConfig} from '@conciv/types/config-types'
 import {CONNECT_FIRST_PORT, CONNECT_LAST_PORT} from '@conciv/types/connect-ports'
 import {revokeBrowsers} from '@conciv/types/engine-trust'
-import {concivStateDir} from '@conciv/types/state-types'
+import {concivStateDir} from '@conciv/types/state-dir'
 import {z} from 'zod'
 import {toolClients, type ToolClients} from './call-tool.js'
 import {holdTestClock, realClock, type HarnessEngineClock, type HeldClock} from './clock.js'
@@ -40,7 +40,7 @@ type EngineTimeouts = {
 
 export type HarnessEngineSetting = {scope: 'project' | 'global'; namespace: string; key: string; value: unknown}
 
-export type EngineStart = {
+type EngineStart = {
   directory?: string
   timeouts?: EngineTimeouts
   harnesses?: ScriptedHarness[]
