@@ -104,7 +104,7 @@ export const HostDropsAnsweredAsks: Story = {
     await expect(args.respond).toHaveBeenCalledWith('approval-1', 'reject')
     await waitFor(() => expect(canvas.getAllByRole('group', {name: 'Permission request'})).toHaveLength(1))
     await expect(canvas.getByText('release_ship next')).toBeVisible()
-    await expect(canvas.queryByText('release_ship main')).toBeNull()
+    await waitFor(() => expect(canvas.queryByText('release_ship main')).toBeNull())
     await userEvent.click(canvas.getByRole('button', {name: 'Allow always'}))
     await expect(args.respond).toHaveBeenCalledWith('approval-2', 'always')
     await waitFor(() => expect(canvas.queryByRole('list', {name: 'Permission requests'})).toBeNull())

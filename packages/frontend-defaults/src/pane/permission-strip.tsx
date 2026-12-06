@@ -1,14 +1,21 @@
-import {For, Show, splitProps, type JSX} from 'solid-js'
+import {createMemo, For, splitProps, type JSX} from 'solid-js'
+import {createStore} from 'solid-js/store'
+import {differenceBy} from 'es-toolkit'
 import type {ApprovalAsk} from '@conciv/types/chat-event-types'
 import type {ToolCallPart} from '@conciv/types/chat-message-types'
 import type {ToolViewCtx} from '@conciv/types/tool-view-types'
 import {TracePermissionBlock} from '@conciv/ui-kit-chat/tools'
-import {ScrollArea} from '@conciv/ui-kit-system'
+import {Presence, ScrollArea} from '@conciv/ui-kit-system'
 
-const STRIP = 'flex flex-col max-h-30cqh bg-chat-bg border-bs border-chat-line-soft'
+const HEIGHT_MOTION = 'grid grid-rows-1 data-open:anim-collapse-open data-closed:anim-collapse-closed'
+const STRIP_MOTION = `${HEIGHT_MOTION} overflow-hidden`
+const ITEM_MOTION = `group list-none min-w-0 ${HEIGHT_MOTION}`
+const CARD_MOTION = 'group-data-open:anim-presence-in group-data-closed:anim-presence-out'
+const STRIP = 'flex flex-col min-h-0 max-h-30cqh overflow-hidden bg-chat-bg border-bs border-chat-line-soft'
 const VIEWPORT =
-  'flex-1 min-h-0 scrollbar-hidden overflow-y-auto overscroll-contain scroll-py-2 py-2 pe-chat-inset ps-chat-inset'
-const LIST = 'flex flex-col gap-1.5 min-w-0 p-0 list-none'
+  'flex-1 min-h-0 scrollbar-hidden overflow-y-auto overscroll-contain scroll-py-2 py-1.25 pe-chat-inset ps-chat-inset'
+const LIST = 'flex flex-col min-w-0 p-0 list-none'
+const ITEM_BODY = `min-h-0 min-w-0 overflow-y-clip py-0.75 list-none ${CARD_MOTION}`
 
 function askPart(ask: ApprovalAsk): ToolCallPart {
   const part: ToolCallPart = {
@@ -22,26 +29,68 @@ function askPart(ask: ApprovalAsk): ToolCallPart {
   return ask.permission === undefined ? part : {...part, metadata: {permission: ask.permission}}
 }
 
+function shownAsks(
+  previous: readonly ApprovalAsk[],
+  waiting: readonly ApprovalAsk[],
+  waitingIds: ReadonlySet<string>,
+  exited: Readonly<Record<string, boolean>>,
+): readonly ApprovalAsk[] {
+  const staying = previous.filter((ask) => waitingIds.has(ask.approvalId) || exited[ask.approvalId] !== true)
+  return [...staying, ...differenceBy(waiting, staying, (ask) => ask.approvalId)]
+}
+
+function StripCard(props: {ask: ApprovalAsk; waiting: boolean; ctx: ToolViewCtx; onExited: () => void}): JSX.Element {
+  const [local] = splitProps(props, ['ask', 'waiting', 'ctx', 'onExited'])
+  const part = createMemo(() => askPart(local.ask))
+  return (
+    <Presence
+      present={local.waiting}
+      lazyMount
+      unmountOnExit
+      motion={ITEM_MOTION}
+      role="none"
+      inert={!local.waiting}
+      aria-hidden={local.waiting ? undefined : 'true'}
+      onExitComplete={() => local.onExited()}
+      asChild={(itemProps) => (
+        <li {...itemProps()}>
+          <ul role="none" class={ITEM_BODY}>
+            <TracePermissionBlock
+              part={part()}
+              ctx={local.ctx}
+              target={local.ask.toolName}
+              explanation={local.ctx.catalog.meta(part().name)?.summary}
+            />
+          </ul>
+        </li>
+      )}
+    />
+  )
+}
+
 export function PermissionStrip(props: {asks: readonly ApprovalAsk[]; ctx: ToolViewCtx}): JSX.Element {
   const [local] = splitProps(props, ['asks', 'ctx'])
+  const [exited, setExited] = createStore<Record<string, boolean>>({})
+  const waitingIds = createMemo(() => new Set(local.asks.map((ask) => ask.approvalId)))
+  const shown = createMemo<readonly ApprovalAsk[]>(
+    (previous) => shownAsks(previous, local.asks, waitingIds(), exited),
+    [],
+  )
   return (
-    <Show when={local.asks.length > 0}>
+    <Presence present={shown().length > 0} lazyMount unmountOnExit motion={STRIP_MOTION}>
       <ScrollArea.Root class={STRIP}>
         <ScrollArea.Viewport class={VIEWPORT}>
           <ScrollArea.Content>
             <ul class={LIST} aria-label="Permission requests" data-agent-hidden="">
-              <For each={local.asks}>
-                {(ask) => {
-                  const part = askPart(ask)
-                  return (
-                    <TracePermissionBlock
-                      part={part}
-                      ctx={local.ctx}
-                      target={ask.toolName}
-                      explanation={local.ctx.catalog.meta(part.name)?.summary}
-                    />
-                  )
-                }}
+              <For each={shown()}>
+                {(ask) => (
+                  <StripCard
+                    ask={ask}
+                    waiting={waitingIds().has(ask.approvalId)}
+                    ctx={local.ctx}
+                    onExited={() => setExited(ask.approvalId, true)}
+                  />
+                )}
               </For>
             </ul>
           </ScrollArea.Content>
@@ -50,6 +99,6 @@ export function PermissionStrip(props: {asks: readonly ApprovalAsk[]; ctx: ToolV
           <ScrollArea.Thumb />
         </ScrollArea.Scrollbar>
       </ScrollArea.Root>
-    </Show>
+    </Presence>
   )
 }
