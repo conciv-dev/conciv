@@ -48,9 +48,11 @@ Rules that hold the layout:
   per-page state installed once per document, disabled per declaration line.
 - No code exists for tests. A test reaches the product through what a user or host has (the rpc, the plugin API, the
   config); a test-only option, export or branch in product code is refused.
-- Code depends on Effect services (`FileSystem`, `Path`, `ChildProcessSpawner`, ours), never on Node modules, `glob`
-  or `process`: only the engine's assembly (`backend-defaults` `engine/runtime/plugin-runtime.ts`) provides the
-  `@effect/platform-node` layers, the browser memory layers. Use Effect's `FileSystem.glob`, `Path`, `Equal.equals`.
+- Code that runs a plugin (the plugin host and what it loads) depends on Effect services (`FileSystem`, `Path`,
+  `ChildProcessSpawner`, ours), never on Node modules, `glob` or `process`: Effect's `FileSystem.glob`, `Path` and
+  `Equal.equals` do that work. Only the engine's assembly (`backend-defaults` `engine/runtime/plugin-runtime.ts`) provides
+  the `@effect/platform-node` layers; a browser provides memory layers. Engine-only services that are Node by nature
+  (the native file watcher, the npm installer) stay Node and are provided by the assembly.
 
 ## Untrusted input
 
