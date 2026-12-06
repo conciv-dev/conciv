@@ -1,4 +1,4 @@
-import {createRenderEffect, createResource, on, onCleanup, Show, untrack, type JSX} from 'solid-js'
+import {createMemo, createRenderEffect, createResource, on, onCleanup, Show, untrack, type JSX} from 'solid-js'
 import {
   FileStream,
   getFiletypeFromFileName,
@@ -19,8 +19,9 @@ export type SolidCodeStreamProps = {
 
 type Feed = {
   stream: ReadableStream<string>
-  write: (contents: string) => boolean
+  write: (contents: string) => void
   close: () => void
+  isOpen: () => boolean
 }
 
 function openFeed(contents: string): Feed {
@@ -37,15 +38,15 @@ function openFeed(contents: string): Feed {
   return {
     stream,
     write: (next) => {
-      if (!next.startsWith(state.sent)) return false
+      if (next === state.sent || !next.startsWith(state.sent)) return
       state.controller?.enqueue(next.slice(state.sent.length))
       state.sent = next
-      return true
     },
     close: () => {
       state.controller?.close()
       state.controller = undefined
     },
+    isOpen: () => state.controller !== undefined,
   }
 }
 
@@ -53,40 +54,40 @@ export function SolidCodeStream(props: SolidCodeStreamProps): JSX.Element {
   const lang = untrack(() => props.file.lang ?? getFiletypeFromFileName(props.file.name))
   const options = untrack(() => withHighlights({...props.options, lang}))
   const wrapper = Promise.withResolvers<HTMLDivElement>()
-  let feed = openFeed(untrack(() => props.file.contents))
-  let fileStream: FileStream | undefined = new FileStream(options)
-  let setUp: {stream: FileStream; done: Promise<void>} | undefined
-  const [started, {refetch}] = createResource(async () => {
+  const lineage = createMemo(
+    (previous: {run: number; last: string}) => {
+      const next = props.file.contents
+      return {run: next.startsWith(previous.last) ? previous.run : previous.run + 1, last: next}
+    },
+    {run: 0, last: untrack(() => props.file.contents)},
+  )
+  const run = createMemo(() => lineage().run)
+  const current = createMemo(
+    on(run, () => {
+      const feed = openFeed(props.file.contents)
+      const fileStream = new FileStream(options)
+      onCleanup(() => {
+        feed.close()
+        fileStream.cleanUp()
+      })
+      return {feed, fileStream}
+    }),
+  )
+  const [started] = createResource(current, async ({feed, fileStream}) => {
     const element = await wrapper.promise
     await getSharedHighlighter(getHighlighterOptions(lang, options))
-    const current = fileStream
-    if (current === undefined) return
-    if (current === setUp?.stream) return setUp.done
+    if (!feed.isOpen()) return
     element.replaceChildren()
-    setUp = {stream: current, done: current.setup(feed.stream, element)}
-    return setUp.done
+    return fileStream.setup(feed.stream, element)
   })
 
   createRenderEffect(
     on(
       () => props.file.contents,
-      (contents) => {
-        if (feed.write(contents)) return
-        feed.close()
-        fileStream?.cleanUp()
-        fileStream = new FileStream(options)
-        feed = openFeed(contents)
-        void refetch()
-      },
+      (contents) => current().feed.write(contents),
       {defer: true},
     ),
   )
-
-  onCleanup(() => {
-    feed.close()
-    fileStream?.cleanUp()
-    fileStream = undefined
-  })
 
   return (
     <>
