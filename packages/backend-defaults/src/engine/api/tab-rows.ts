@@ -17,7 +17,7 @@ export type TabRow = {
   root: string
   href?: string
   pageTitle?: string
-  state?: TabState
+  state: TabState | 'closed'
   sessionTitle: string
   lastActive: string
   running: boolean
@@ -35,8 +35,8 @@ export async function tabOpen(deps: TabRowDeps, sessionId: SessionId): Promise<b
 }
 
 export async function readTabRows(deps: TabRowDeps, only: SessionId | undefined): Promise<TabRow[]> {
-  const sessions = await deps.pluginHost.runPromise(Tab.Service.use((tabs) => tabs.sessions()))
-  const listed = only === undefined ? sessions : sessions.filter((sessionId) => sessionId === only)
+  const listed =
+    only === undefined ? await deps.pluginHost.runPromise(Tab.Service.use((tabs) => tabs.sessions())) : [only]
   if (listed.length === 0) return []
   const project = await readProject(deps.project)
   const rows = await Promise.all(listed.map((sessionId) => sessionRow(deps, project, sessionId)))
@@ -59,7 +59,8 @@ async function sessionRow(deps: TabRowDeps, project: Project, sessionId: Session
       ...(project.name === null ? {} : {project: project.name}),
       ...(project.branch === null ? {} : {branch: project.branch}),
       root: project.root,
-      ...(first === undefined ? {} : {href: first.href, pageTitle: first.pageTitle, state: first.state}),
+      ...(first === undefined ? {} : {href: first.href, pageTitle: first.pageTitle}),
+      state: first?.state ?? 'closed',
       sessionTitle: meta.title,
       lastActive: new Date(meta.updatedAt).toISOString(),
       running: meta.running,

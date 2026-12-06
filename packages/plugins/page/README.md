@@ -67,7 +67,7 @@ A queue hands its work to the core job service: `runQueue` (`src/connection.ts`)
 blocking queue waits on `ctx.job.block` for up to `PAGE_QUEUE_SYNC_MS` and answers the result if the job finished;
 otherwise the job is backgrounded (`ctx.job.background`), the call answers the queue's progress, and the queue's
 result goes to `ctx.job.deliver`: the engine posts it into the session when the session started the queue (nothing
-for a cancelled job or a deleted session), and keeps it for the hub client's `wait_jobs` when an outside agent did (that agent in that session of its own, `clientSession`).
+for a cancelled job or a deleted session), and keeps it for the hub client's `wait_jobs` when an outside agent did (that agent in that session of its own, `clientSession`), also after the page closed, until it is read or `UNREAD_HUB_JOB_KEEP` after it ended.
 `conciv plugin call experimental.page queue.wait` is a peek: it waits up to `waitMs` for the result and otherwise
 answers the progress (`{status: 'playing', done, of}`). A caller who leaves (Ctrl-C) as the queue finishes may not see
 that result in their terminal; it stays in the queue's journal and card and can be read again with

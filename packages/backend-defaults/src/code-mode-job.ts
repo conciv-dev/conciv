@@ -9,6 +9,7 @@ import {
   Option,
   Queue,
   Ref,
+  Scope,
   Stream,
   SubscriptionRef,
 } from 'effect'
@@ -133,6 +134,7 @@ export type CodeModePrograms = {
   readonly live: Ref.Ref<Readonly<Record<string, LiveProgram>>>
   readonly save: ProgramSave
   readonly stop: Effect.Effect<void>
+  readonly scope: Scope.Scope
 }
 
 const storeStopped = (store: ProgramSave, at: number) => (live: LiveProgram) =>
@@ -159,7 +161,7 @@ export const makeCodeModePrograms = Effect.fn('CodeModePrograms.make')(function*
     ),
   )
   yield* Effect.addFinalizer(() => stop)
-  return {live, save, stop} satisfies CodeModePrograms
+  return {live, save, stop, scope: yield* Scope.Scope} satisfies CodeModePrograms
 })
 
 export const liveProgramJobs = (programs: CodeModePrograms) =>
@@ -339,7 +341,7 @@ export function runCodeModeJob<Value>(ids: Maker, programs: CodeModePrograms, in
         if (job?.notificationID === undefined) return yield* settled
         yield* deliver(id, sessionID, (info) => Effect.succeed(notice(info))).pipe(
           Effect.catchCause((cause) => Effect.logWarning(`Code Mode script ${id} could not reach its session`, cause)),
-          Effect.forkDetach,
+          Effect.forkIn(programs.scope),
         )
         return input.handedOff(id)
       }),

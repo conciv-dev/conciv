@@ -1,10 +1,12 @@
-import {Effect} from 'effect'
+import {Duration, Effect} from 'effect'
 import {EvlogError} from 'evlog'
 import {sessionErrors} from '@conciv/errors'
 import type {SessionId} from '@conciv/protocol/schema/session-id'
 import * as Job from '../job.js'
 import * as Session from '../session.js'
 import type {Caller, Recovery} from './recovery.js'
+
+export const UNREAD_HUB_JOB_KEEP = Duration.minutes(10)
 
 type Notice = {readonly description: string; readonly text: string; readonly metadata: Record<string, unknown>}
 
@@ -36,10 +38,13 @@ export const deliver = Effect.fn('Job.deliver')(
     const jobs = yield* Job.Service
     const sessions = yield* Session.Service
     const {info} = yield* jobs.wait({id})
-    if (info === undefined || info.status === 'cancelled' || info.notificationID === undefined) return
+    if (info === undefined || info.notificationID === undefined) return
     const notificationID = info.notificationID
     const row = yield* pendingRow(notificationID)
-    if (row === undefined || readOwner(row.recovery).origin === 'hub') return
+    if (row === undefined) return
+    if (readOwner(row.recovery).origin === 'hub')
+      return yield* Effect.sleep(UNREAD_HUB_JOB_KEEP).pipe(Effect.andThen(jobs.completeBackground(notificationID)))
+    if (info.status === 'cancelled') return
     yield* sessions.wait(sessionID)
     if ((yield* pendingRow(notificationID)) === undefined) return
     yield* sessions.synthetic({id: notificationID, sessionID, ...(yield* notice(info))})

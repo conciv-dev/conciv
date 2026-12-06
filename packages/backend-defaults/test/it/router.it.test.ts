@@ -1,6 +1,7 @@
 import {writeFileSync} from 'node:fs'
 import {delimiter, join} from 'node:path'
-import {ConfigProvider} from 'effect'
+import {ConfigProvider, Duration} from 'effect'
+import {UNREAD_HUB_JOB_KEEP} from '@conciv/backend-app-api/core/job/deliver'
 import {describe} from 'vitest'
 import {z} from 'zod'
 import {test} from '../utils/engine-test.js'
@@ -25,6 +26,7 @@ import {
 } from '@conciv/types/chat-types'
 
 describe.concurrent('outside agents', () => {
+  const ENGINE_DRAIN = Duration.seconds(2)
   const readThrough = async (
     events: AsyncIterator<ChatEvent>,
     last: (chunk: ChatEvent) => boolean,
@@ -226,7 +228,7 @@ describe.concurrent('outside agents', () => {
     await levels.return()
   })
 
-  test("with project access a hub caller finds the open tab, its call into the session waits until the user allows it, and one still waiting after 10 s becomes a job it reads with wait_jobs, a sibling session of the same agent reading only its own, and the user can still allow or stop; the chat's own script running in that tab is not the hub's to read, and its notice still reaches the chat, while the session's own agent reads it with wait_jobs over MCP; a first act in the tab asks once, an agent disconnected while its card waits is refused after the Allow, and a caller bound to another session can't act in it", async ({
+  test("with project access a hub caller finds the open tab, its call into the session waits until the user allows it, and one still waiting after 10 s becomes a job it reads with wait_jobs, a sibling session of the same agent reading only its own, one left unread dropped after the keep time, and the user can still allow or stop; the chat's own script running in that tab is not the hub's to read, and its notice still reaches the chat, while the session's own agent reads it with wait_jobs over MCP; a first act in the tab asks once, an agent disconnected while its card waits is refused after the Allow, and a caller bound to another session can't act in it", async ({
     createEngine,
     connect,
     openTab,
@@ -256,6 +258,11 @@ describe.concurrent('outside agents', () => {
         name: 'execute_typescript',
         arguments: {typescriptCode: `return await external_desk_echo({text: '${text}'})`, tab},
       })
+    const drainPast = async (left: Duration.Duration): Promise<void> => {
+      if (Duration.isLessThanOrEqualTo(left, Duration.zero)) return
+      await engine.clock.drain()
+      return drainPast(Duration.subtract(left, ENGINE_DRAIN))
+    }
     const handedOffJob = (reply: unknown): string => {
       const {result} = z.object({result: z.object({job: z.string()})}).parse(reply)
       expect(reply).toEqual({
@@ -313,6 +320,11 @@ describe.concurrent('outside agents', () => {
     expect(readText(await sibling.callTool({name: 'wait_jobs', arguments: {tab}}))).toEqual({
       jobs: [{job: siblingJob, status: 'completed', output: expect.stringContaining('Sibling')}],
     })
+
+    const unreadJob = handedOffJob(readText(await engine.clock.advance(execute('Unread'))))
+    await engine.session.approve()
+    await drainPast(Duration.sum(UNREAD_HUB_JOB_KEEP, Duration.seconds(10)))
+    expect(readText(await hub.callTool({name: 'wait_jobs', arguments: {jobs: [unreadJob], tab}}))).toEqual({jobs: []})
 
     const stoppedJob = handedOffJob(readText(await engine.clock.advance(execute('Again'))))
     await engine.session.stop()

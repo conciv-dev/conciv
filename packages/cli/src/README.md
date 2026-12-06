@@ -31,8 +31,10 @@ envelope with a suggested fix.
   `hub.sessionEnv` is set (Claude Code's `CLAUDE_CODE_SESSION_ID`, as `conciv-claude-session-id`); the engine keeps it on every job a call starts, so each Claude Code session's `wait_jobs` reads only its own jobs, while an agent with no session id owns its jobs per agent. It is a
   pass-through (`hub.ts`): it offers four fixed tools, `list_tabs`, `execute_typescript`, `discover_tools` and
   `wait_jobs` (`HUB_TOOLS`, its own descriptions and input schemas; `tools/list` reads no engine). A call goes,
-  arguments unchanged, to the engine that holds its `tab` (found by `list_tabs` with that `tab` on each usable engine:
-  `HUB_TAB_NOT_OPEN` when none holds it, `TAB_LOOKUP_FAILED` naming every engine it could not ask (unreachable, unusable, or failing the lookup) when none it asked holds it, `NO_ENGINE_RUNNING` when no engine runs,
+  arguments unchanged, to the engine that holds its `tab` (found by `list_tabs` with that `tab` on each usable engine,
+  which answers a row for a session it holds even after its page closed, `state: 'closed'`; that engine still refuses
+  an act there with `ai.TAB_NOT_OPEN` and answers `wait_jobs`, so an agent reads its jobs after the user closed the
+  tab: `HUB_TAB_NOT_OPEN` when none holds it, `TAB_LOOKUP_FAILED` naming every engine it could not ask (unreachable, unusable, or failing the lookup) when none it asked holds it, `NO_ENGINE_RUNNING` when no engine runs,
   `TAB_ON_TWO_ENGINES` when two do). With no `tab` it goes to the only usable engine, to act outside any tab;
   `TAB_NEEDED` when more than one runs. The engine's result comes back unchanged. Each call opens its own MCP client
   and closes it after; it has no timeout (an Allow may take any time), progress comes back through the client's

@@ -6,7 +6,7 @@ import {makeRpcClient} from '@conciv/client'
 import {HUB_PROTOCOL, listEngines, prepareHome, recordHubConnection, registerEngine, withHomeDb} from '@conciv/home'
 import {test} from '../utils/hub-test.js'
 import {tempDir} from '@internal/vitest-config/temp-dir'
-import {cliErrors} from '@conciv/errors'
+import {aiErrors, cliErrors} from '@conciv/errors'
 import {approvalSettledEvent} from '@conciv/types/chat-event-types'
 import {CONCIV_SESSION_HEADER} from '@conciv/types/chat-types'
 
@@ -23,7 +23,7 @@ describe('the hub', () => {
     return JSON.parse(TextReplySchema.parse(reply).content[0].text)
   }
 
-  test("an outside agent lists the open tabs with the project's instructions, runs a script on one once the user allows it even though its Claude session id came with it, runs one outside any tab in its own agent session, is told a tab no engine has open is not open, and reads a script still running after 10 s with wait_jobs; an agent that cancels its call while the Allow card waits takes the card away, and a disconnected agent is told so; a background job it starts is its own: wait_jobs returns it to that agent alone and never to the chat, and still answers it after the engine restarts; a spec 2025 agent with no session still gets its answers (nothing can expire while it idles); and a call with no tab is refused once two dev servers run", async ({
+  test("an outside agent lists the open tabs with the project's instructions, runs a script on one once the user allows it even though its Claude session id came with it, runs one outside any tab in its own agent session, is told a tab no engine has open is not open, and reads a script still running after 10 s with wait_jobs; an agent that cancels its call while the Allow card waits takes the card away, and a disconnected agent is told so; a background job it starts is its own: wait_jobs returns it to that agent alone and never to the chat, even after the widget tab closed, and still answers it after the engine restarts; a spec 2025 agent with no session still gets its answers (nothing can expire while it idles); and a call with no tab is refused once two dev servers run", async ({
     createEngine,
     hub,
     rawHub,
@@ -105,7 +105,7 @@ describe('the hub', () => {
     )
     const {sessionId: closed} = await widget.sessions.create()
     expect(await agent.callTool('discover_tools', {toolNames: ['shelf_label'], tab: closed})).toMatchObject({
-      content: [{type: 'text', text: cliErrors.HUB_TAB_NOT_OPEN({tab: closed}).message}],
+      content: [{type: 'text', text: `${aiErrors.TAB_NOT_OPEN.code}: ${aiErrors.TAB_NOT_OPEN({tab: closed}).message}`}],
       isError: true,
     })
 
@@ -165,6 +165,8 @@ describe('the hub', () => {
       })
     expect(readText(await waterLater('ivy'))).toEqual({result: {plant: 'ivy', watering: true}, logs: []})
     await expect(engine.rpc.call('plant-shelf', 'watered', {plant: 'ivy'})).resolves.toEqual({plant: 'ivy', told: 1})
+    first.gone.abort()
+    await expect(first.open).rejects.toThrow()
     const codex = await hub(engine.home, 'codex')
     expect(readText(await codex.callTool('wait_jobs', {tab}))).toEqual({jobs: []})
     expect(readText(await agent.callTool('wait_jobs', {tab}))).toEqual({
@@ -172,9 +174,10 @@ describe('the hub', () => {
     })
     expect(JSON.stringify((await widget.chat.hydrate({sessionId: tab})).messages)).not.toContain('ivy is watered')
 
+    const reopened = await openWidget()
     expect(readText(await waterLater('moss'))).toEqual({result: {plant: 'moss', watering: true}, logs: []})
-    first.gone.abort()
-    await expect(first.open).rejects.toThrow()
+    reopened.gone.abort()
+    await expect(reopened.open).rejects.toThrow()
     await engine.restart()
     const second = await openWidget()
     expect(readText(await agent.callTool('wait_jobs', {tab}))).toEqual({
