@@ -187,7 +187,7 @@
   --pele-radius: var(--chat-radius-sm);
 }
 
-.prose-chat .chat-diagram svg {
+.prose-chat .chat-diagram > svg {
   display: block;
   max-width: 100%;
   height: auto;
