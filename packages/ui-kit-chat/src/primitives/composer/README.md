@@ -23,6 +23,7 @@ Headless `Composer` compound: input, send/cancel, attachments with adapters, quo
 ## Side Effects
 
 - Pasting files into the input adds them as attachments and calls `preventDefault` (`composer.tsx:pastedFiles`).
+- `AddAttachment` runs a caller's `onClick` first, then opens the file picker unless that handler called `preventDefault`, so a tooltip trigger's click handler spread on it keeps the picker working (`composer.tsx:AddAttachment`).
 - `composer.tsx:Root` reads and writes the draft through `readComposerDraft` and `useComposerDraftPersistence` (see behaviors).
 - `composer-actions.tsx:ComposerActionsHost` observes region widths with `makeResizeObserver`.
 
