@@ -4,16 +4,63 @@ import type {WebSocket} from '@playwright/test'
 import {expect, test} from '@internal/e2e-utils/fixtures'
 import {collectFailures, expectWidgetBoots, loginWidget} from '@internal/e2e-utils/widget'
 
-function historyCommitted(socket: WebSocket, href: string): Promise<void> {
-  const written = {sent: false}
-  return new Promise((resolve) => {
-    socket.on('framesent', (frame) => {
-      if (String(frame.payload).includes(href)) written.sent = true
-    })
-    socket.on('framereceived', (frame) => {
-      if (written.sent && /applied\\?":true/.test(String(frame.payload))) resolve()
-    })
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null
+}
+
+function parseJson(text: string): unknown {
+  try {
+    return JSON.parse(text)
+  } catch {
+    return undefined
+  }
+}
+
+function currentHref(value: string): string | undefined {
+  const stack = parseJson(value)
+  if (!isRecord(stack) || !Array.isArray(stack.entries) || typeof stack.index !== 'number') return undefined
+  const entry: unknown = stack.entries[stack.index]
+  return isRecord(entry) && typeof entry.href === 'string' ? entry.href : undefined
+}
+
+function writtenHref(node: unknown): string | undefined {
+  if (!isRecord(node)) return undefined
+  const href = typeof node.value === 'string' ? currentHref(node.value) : undefined
+  return (
+    href ??
+    Object.values(node)
+      .map(writtenHref)
+      .find((found) => found !== undefined)
+  )
+}
+
+function historyWrites(socket: WebSocket): (current: (href: string) => boolean) => Promise<void> {
+  const last: {id: unknown; href: string; applied: boolean} = {id: undefined, href: '', applied: false}
+  const waiting = new Set<() => void>()
+  const changed = () => {
+    for (const check of waiting) check()
+  }
+  socket.on('framesent', (frame) => {
+    const message = parseJson(String(frame.payload))
+    const href = writtenHref(message)
+    if (!isRecord(message) || href === undefined) return
+    Object.assign(last, {id: message.id, href, applied: false})
+    changed()
   })
+  socket.on('framereceived', (frame) => {
+    const message = parseJson(String(frame.payload))
+    if (!isRecord(message) || message.id !== last.id || !/applied\\?":true/.test(String(frame.payload))) return
+    last.applied = true
+    changed()
+  })
+  return (current) =>
+    new Promise((resolve) => {
+      const check = () => {
+        if (last.applied && current(last.href)) resolve()
+      }
+      waiting.add(check)
+      check()
+    })
 }
 
 test.describe('a reload', () => {
@@ -25,7 +72,7 @@ test.describe('a reload', () => {
     const rpcSocket = page.waitForEvent('websocket', (socket) => new URL(socket.url()).pathname === '/rpc-ws')
     const failures = collectFailures(page)
     await loginWidget(page)
-    const socket = await rpcSocket
+    const committed = historyWrites(await rpcSocket)
     const launcher = page.getByRole('button', {name: /conciv chat$/})
     if ((await launcher.getAttribute('aria-expanded')) !== 'true') await launcher.click()
     await page.getByRole('button', {name: 'Session options', exact: true}).click()
@@ -48,12 +95,13 @@ test.describe('a reload', () => {
     await expectWidgetBoots(page, failures)
     await composer.fill('a draft that outlives the reload')
     await page.getByRole('button', {name: 'Settings', exact: true}).click()
-    const committed = historyCommitted(socket, 'settings/shortcuts')
     await page.getByRole('tab', {name: 'Shortcuts'}).click()
     await expect(page.getByRole('tab', {name: 'Shortcuts', selected: true})).toBeVisible()
-    await committed
+    await committed((href) => href.includes('/settings/shortcuts'))
 
+    const reloadedSocket = page.waitForEvent('websocket', (socket) => new URL(socket.url()).pathname === '/rpc-ws')
     await page.reload()
+    const committedAfterReload = historyWrites(await reloadedSocket)
 
     await expect(page.getByRole('heading', {name: 'Settings'})).toBeVisible()
     await expect(page.getByRole('tab', {name: 'Shortcuts', selected: true})).toBeVisible()
@@ -66,6 +114,7 @@ test.describe('a reload', () => {
     await separator.press('ControlOrMeta+Backquote')
     await expect(page.getByRole('dialog', {name: 'conciv quick terminal'})).not.toBeVisible()
     await expect(composer).toBeVisible()
+    await committedAfterReload((href) => href.includes('/panel/') && !href.includes('/settings'))
 
     const app = join(import.meta.dirname, '..')
     const enginePort = async () =>
