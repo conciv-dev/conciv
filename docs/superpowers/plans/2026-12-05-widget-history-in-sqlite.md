@@ -4,7 +4,7 @@
 
 **Goal:** A named widget's router history is stored in the engine's SQLite database, keyed by the widget id and the browser tab id; `sessionStorage` holds only the tab id.
 
-**Architecture:** The tab id is claimed as #1363 does (`sessionStorage` `conciv-tab-id:<widget>`, Web Lock), as a machine; a tab opened from another gets `<parent id>.<new segment>`. The widget boots exactly as today. Once the engine trusts the browser, a persistence machine reads the tab's row (the engine copies the parent's row on a derived id's first read, and makes the read mount the row's only writer), restores it into the history if the user has not navigated yet, and then writes every change, one write at a time.
+**Architecture:** The tab id is claimed as #1363 does (`sessionStorage` `conciv-tab-id:<widget>`, Web Lock), as a machine; a tab opened from another gets `<parent id>.<new segment>`. The router loads its first location only once the stored history settles (the first read lands or fails, or the engine does not trust the browser). Once the engine trusts the browser, a persistence machine reads the tab's row (the engine copies the parent's row on a derived id's first read, and makes the read mount the row's only writer), restores it into the history if the user has not navigated yet, and then writes every change, one write at a time.
 
 **Tech Stack:** drizzle-orm SQLite + drizzle-kit (`packages/backend-defaults`), oRPC (`packages/protocol/src/contract.ts`), `@tanstack/history` `createHistory`, Effect, zod, `@internal/storage-history`.
 
@@ -21,7 +21,7 @@
 
 ## Choices this plan makes (say if any is wrong)
 
-1. **Boot is unchanged; the saved history arrives late.** The router boots as today (closed screen or `/`, login reachable). When the engine trusts the browser, the row is read and, if the user has not navigated since boot (login redirects and automatic opens do not count), the whole stack is swapped in (Back/Forward included). If the user already navigated, their stack wins and is written. Cost: on a reload the widget shows its boot screen for one read before it jumps to the saved one.
+1. **Boot waits for the saved history.** The router loads its first location only once the stored history settles: the row is read and, if the user has not navigated (login redirects and automatic opens do not count), the whole stack is swapped in (Back/Forward included); or the read fails; or the engine does not trust the browser, so login is reachable at once. If the user already navigated, their stack wins and is written. Once settled, nothing is restored again: a later read (after login, or after an evicted row) writes the current stack over the row. Cost: the first screen waits for one read; nothing shows a boot screen and then jumps.
 2. **The engine orders writes, not the client.** A read makes the reading mount the row's writer (`writer` = a per-mount uuid). A write from any other writer is refused as stale. So a delayed write from the page before a reload can never overwrite what the reloaded page writes. Within a mount the persistence machine sends one write at a time, latest wins.
 3. **The parent comes from the id itself.** A derived id's parent is the id without its last segment, so it survives reloads and is checked by the engine (no caller-supplied parent). The first read of an id with no row copies the nearest ancestor's row (or an empty stack if none has one) into a new row, in one transaction. "Starts from the original's history" means the original's last saved state at that first read.
 4. **Lineage:** at most 8 segments; a fork of an 8-segment id gets a fresh root id and starts empty. No truncation.
@@ -43,7 +43,7 @@
 
 - Table `widget_history`: `widget`, `tab`, `value` (the codec value), `writer`, `seen_at` (last read or write), all not null; primary key `(widget, tab)`. drizzle-kit SQL and snapshot committed.
 - `history.read({widget, tab, writer})` -> `{value}`: in one transaction, take the row, or create it from the nearest ancestor's row (parent = id minus last segment, walking up), or from an empty stack; set its `writer` and `seen_at`; answer the value.
-- `history.write({widget, tab, writer, value})` -> `{applied: boolean}`: update only where `writer` matches; `applied: false` means a newer mount owns the row (stale, not an error).
+- `history.write({widget, tab, writer, value})` -> `'written' | 'taken' | 'gone'`: update only where `writer` matches, never insert; `taken` means a newer mount owns the row (stale, not an error), `gone` means the row was evicted.
 - Retention per choice 7.
 
 ### Tab claim (machine)
@@ -54,8 +54,8 @@
 ### History and persistence (`@internal/storage-history`)
 
 - `createStoredHistory()`: `createHistory` over the in-memory stack (`stack.ts` `step`, a pure reducer with no effects), all callbacks synchronous; it emits each change with a flag `user` (true for push/replace/go from the app, false for system moves: see choice 1) and exposes `restore(stack)` (swap the whole stack, `notify`, no change emitted) and a `destroy` callback for its owner. `WebStorage` stays exported for the tab claim and the drafts.
-- `HistoryAdapter = {read: () => Effect<string, PersistenceError>; write: (value: string) => Effect<{applied: boolean}, PersistenceError>}`, bound to one key, one writer and one engine binding when it is made. Engine adapter over `history.read/write`; memory adapter for no persistence.
-- `history-persist-machine.ts` (new, small; the draft persist machine does not fit, per the reviews): states `waiting-trust`, `reading`, `idle`, `writing` (with the latest pending stack), `stale`, `closed`; events `trusted`, `untrusted`, `read-done`/`read-failed`, `changed {stack, user}`, `write-done {applied}`/`write-failed`, `left`, `disposed`; effects `read`, `restore`, `write`, `log`. Rules: restore only if no `user` change happened before `read-done`; one write in flight, a newer stack replaces the pending one; `applied: false` -> `stale` (stop writing); failure keeps the latest pending and retries on the next change, on `trusted` again, and on `left`; `disposed` sends the pending write without waiting.
+- `HistoryAdapter = {read: () => Effect<string, PersistenceError>; write: (value: string) => Effect<WidgetHistoryWriteOutcome, PersistenceError>}`, bound to one key, one writer and one engine binding when it is made. Engine adapter over `history.read/write`; memory adapter for no persistence.
+- `history-persist-machine.ts` (new, small; the draft persist machine does not fit, per the reviews): states `waiting-trust`, `reading`, `idle`, `writing` (with the latest pending stack), `stale`, `closed`; events `trusted`, `untrusted`, `read-done`/`read-failed`, `changed {stack, user}`, `write-done {outcome}`/`write-failed`, `left`, `disposed`; effects `read`, `restore`, `write`, `log`. Rules: restore only if no `user` change happened before `read-done`; one write in flight, a newer stack replaces the pending one; `taken` -> `stale` (stop writing); `gone` -> read again (the read recreates the row with this mount as writer) and write the latest stack over it, never restore; failure keeps the latest pending and retries on the next change, on `trusted` again, and on `left`; `disposed` sends the pending write without waiting.
 - The runtime (Effect, mount scope) feeds it the connection's trust changes and runs its effects through the adapter. On rebind the old runtime is closed and a new one starts for the new binding (choice 5).
 
 ## Global Constraints
@@ -68,10 +68,10 @@
 
 ## Review Focus
 
-1. A delayed write from the page before a reload arrives after the reloaded page's read: refused (`applied: false`).
+1. A delayed write from the page before a reload arrives after the reloaded page's read: refused (`taken`).
 2. Duplicate A to B, B reloads before its first trusted read: B still inherits (parent from the id).
 3. The user navigates before the read lands: their stack wins and is written; nothing jumps.
-4. Untrusted boot, login, then trust: the row restores if the user did nothing but log in.
+4. Untrusted boot, login, then trust: login shows at once; after trust the row is read and the current stack written over it, nothing jumps.
 5. Rebind A to B to A: no write crosses engines; each engine's own row is used.
 
 ---
@@ -80,7 +80,7 @@
 
 **Files:** `packages/backend-defaults/src/db/schema.ts`; `packages/backend-defaults/drizzle/<ts>_widget_history/`; `packages/protocol/src/contract.ts` (`history.read/write`); `packages/protocol/src/schema/browser-tab.ts`; `packages/plugins/tanstack/src/rpc.ts`; `packages/backend-defaults/src/engine/api/rpc/router.ts`; eviction through the log store's retention helpers (`retentionToCron`, the cleanup fork), shared, not copied.
 
-- [ ] it test (real uuids): read creates an empty row; write then read answers it; another tab/widget is separate; a write from a superseded writer answers `applied: false` and changes nothing; a derived id's first read copies the nearest ancestor (parent missing, grandparent present); a later parent write leaves the child's copy unchanged; eviction with the engine clock: a row read recently survives, an unseen aged row is deleted, the 201st row evicts the least recently seen; a late write to an evicted row answers `applied: false`.
+- [ ] it test (real uuids): read creates an empty row; write then read answers it; another tab/widget is separate; a write from a superseded writer answers `taken` and changes nothing; a derived id's first read copies the nearest ancestor (parent missing, grandparent present); a later parent write leaves the child's copy unchanged; eviction with the engine clock: a row read recently survives, an unseen aged row is deleted, the 201st row evicts the least recently seen; a late write to an evicted row answers `gone` and creates no row.
 - [ ] Run, fail; implement; run, pass; gates (backend-defaults, protocol, plugin-tanstack); commit.
 
 ### Task 2: Tab claim machine
@@ -101,7 +101,7 @@
 
 **Files:** `packages/frontend-defaults/src/frontend-defaults.tsx` (named widget: `createStoredHistory` + the runtime; rebind per choice 5; `history.destroy` on teardown for the owned history only), `packages/app/src/mount-impl.tsx` (passes `{tab, persist}`), `packages/test-utils/src/fakes/fake-engine.ts` (`history.read/write` like the real engine), `packages/frontend-defaults/test/e2e/shell.e2e.test.tsx` and `test/utils/mount-shell.tsx`.
 
-- [ ] Shell journey: navigate to settings and a plugin view, remount with the same widget and tab, the stack restores and Back walks it; a derived tab opens on its parent's location; the user navigating before the read keeps their stack; untrusted boot, login, trust restores.
+- [ ] Shell journey: navigate to settings and a plugin view, remount with the same widget and tab, the stack restores and Back walks it; a derived tab opens on its parent's location; the user navigating before the read keeps their stack; nothing shows until the read settles, then the saved screen; a widget unmounted before its read settles loads nothing.
 - [ ] Real-host `e2e/vite-react/test/reload.spec.ts` against the rebuilt widget, its reload made after an observable committed write.
 - [ ] Run, fail; implement; run, pass; gates (app, frontend-defaults, test-utils, packages whose tests render the shell); commit.
 
