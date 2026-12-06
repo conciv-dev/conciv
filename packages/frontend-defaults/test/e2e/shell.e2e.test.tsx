@@ -355,8 +355,11 @@ describe('where the app opens', () => {
     expect(await screen.findByRole('button', {name: 'Session options', description: 'Plan the release'})).toBeVisible()
   })
 
-  test('the address of a session this engine never saw opens that session empty, not the newest one, and a rebind to another engine waits for its token and leaves for that engine’s session', async () => {
+  test('the address of a session this engine never saw opens that session empty, not the newest one, a rebind to another engine waits for its token and leaves for that engine’s session, and a widget unmounted as it mounts asks its engine for nothing', async () => {
     const user = userEvent.setup()
+    const left = shellEngine()
+    void mountShell({engine: left})
+    cleanup()
     const engine = shellEngine(createFakeEngine({sessions: [{id: 'ses_release', title: 'Plan the release'}]}))
     const second = shellEngine(
       createFakeEngine({
@@ -394,6 +397,7 @@ describe('where the app opens', () => {
     await user.click(await screen.findByRole('button', {name: 'Session: Work on the second engine'}))
     await expect.element(page.getByRole('option', {name: /^Work on the second engine, /})).toBeVisible()
     expect(page.getByRole('option', {name: /^New session, /}).elements()).toHaveLength(1)
+    expect((await createORPCClient<EngineClient>(left.connection.link).sessions.list()).sessions).toEqual([])
   })
 })
 

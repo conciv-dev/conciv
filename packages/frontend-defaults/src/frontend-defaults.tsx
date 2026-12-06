@@ -121,8 +121,13 @@ function routerConfig(
   } satisfies Partial<ConcivRouterConfig>
 }
 
-function loadKnownLocation(router: ConcivRouter, navigation: Pick<Navigation, 'settled'>): Promise<void> {
+function loadKnownLocation(
+  router: ConcivRouter,
+  navigation: Pick<Navigation, 'settled'>,
+  unmounted: AbortSignal,
+): Promise<void> {
   return navigation.settled.then(() => {
+    if (unmounted.aborted) return
     router.load().catch((error: unknown) => {
       log.error({action: 'widget', message: 'the router did not load the widget’s first location', error})
     })
@@ -131,7 +136,9 @@ function loadKnownLocation(router: ConcivRouter, navigation: Pick<Navigation, 's
 
 function renderRouter(router: ConcivRouter, navigation: Navigation): JSX.Element {
   const tree = createRoot((disposeTree) => {
-    const [known] = createResource(() => loadKnownLocation(router, navigation))
+    const unmounted = new AbortController()
+    onCleanup(() => unmounted.abort())
+    const [known] = createResource(() => loadKnownLocation(router, navigation, unmounted.signal))
     return {
       disposeTree,
       view: (
