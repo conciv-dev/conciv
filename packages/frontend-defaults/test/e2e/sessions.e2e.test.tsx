@@ -505,7 +505,7 @@ describe('a run fails with a message queued', () => {
 })
 
 describe('quick terminal', () => {
-  test('the user opens the quick terminal on the latest session with the hotkey, splits it with Mod+D, closes one of the two panes, closes it with the hotkey, reopens it to split it, goes back through its panes to where it was opened and forward again to close it with the button, and opened from the panel it closes back to the panel', async () => {
+  test('the user opens the quick terminal on the latest session with the hotkey, splits it with Mod+D, closes one of the two panes, closes it with the hotkey, reopens it to split it, goes back through its panes to where it was opened and forward again to close it with the button, opened from the panel it closes back to the panel, and Escape while it is still opening goes back to the panel so the next one closes back to the panel too', async () => {
     const mod = resolveModifier('Mod')
     const user = userEvent.setup()
     const engine = shellEngine()
@@ -567,37 +567,15 @@ describe('quick terminal', () => {
     await user.keyboard(`{${mod}>}\`{/${mod}}`)
     await expect.element(page.getByRole('dialog', {name: 'conciv quick terminal', exact: true})).not.toBeInTheDocument()
     expect(await screen.findByRole('textbox', {name: 'Message the conciv agent'})).toBeVisible()
-  })
-})
 
-describe('leaving the quick terminal while it opens', () => {
-  test('Escape while the quick terminal is still opening goes back to the panel it was opened from, so the next quick terminal closes back to the panel too', async () => {
-    const mod = resolveModifier('Mod')
-    const user = userEvent.setup()
-    const listed = Promise.withResolvers<void>()
-    const engine = shellEngine(
-      createFakeEngine({
-        sessions: [{id: 'ses_opened'}],
-        handlers: {
-          sessions: {
-            list: async () => {
-              await listed.promise
-              return {sessions: [], next: null}
-            },
-          },
-        },
-      }),
-    )
-    await mountShell({engine, initialEntries: ['/panel/ses_opened?open=true']})
-
-    expect(await screen.findByRole('textbox', {name: 'Message the conciv agent'})).toBeVisible()
+    const opening = engine.hold('sessions.list')
     await user.keyboard(`{${mod}>}\`{/${mod}}`)
+    await opening.started
     await user.keyboard('{Escape}')
-    listed.resolve()
-
+    opening.release()
     await user.keyboard(`{${mod}>}\`{/${mod}}`)
-    const terminal = await screen.findByRole('dialog', {name: 'conciv quick terminal'})
-    await user.click(within(terminal).getByRole('link', {name: 'Close quick terminal'}))
+    const afterEscape = await screen.findByRole('dialog', {name: 'conciv quick terminal'})
+    await user.click(within(afterEscape).getByRole('link', {name: 'Close quick terminal'}))
     await expect.element(page.getByRole('dialog', {name: 'conciv quick terminal', exact: true})).not.toBeInTheDocument()
     expect(await screen.findByRole('textbox', {name: 'Message the conciv agent'})).toBeVisible()
   })
