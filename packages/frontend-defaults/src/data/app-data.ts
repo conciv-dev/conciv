@@ -24,7 +24,7 @@ const PendingAttachmentSchema = z.object({
   file: z.instanceof(File),
 })
 
-export type DraftSave = z.input<typeof DraftRowSchema>
+type DraftSave = z.input<typeof DraftRowSchema>
 
 export type PendingDraftAttachment = z.infer<typeof PendingAttachmentSchema>
 
@@ -204,7 +204,7 @@ export function makeAppData(
     forgetDraftSaves(sessionId, SETTLED)
   }
   const sessionGone = (sessionId: string): Promise<boolean> =>
-    rpc.sessions.get({sessionId}).then(
+    queryClient.fetchQuery({...utils.sessions.get.queryOptions({input: {sessionId}}), staleTime: 0}).then(
       (meta) => meta.hidden,
       (error: unknown) => {
         log.error({

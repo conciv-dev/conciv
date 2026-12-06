@@ -36,7 +36,7 @@ Solid contexts and hooks for app-wide and per-pane state: app context accessors,
 - `pane-provider.tsx:openNewSession`: `rpc.sessions.create` through `useStartSession`, invalidates the sessions cache, navigates to `/panel/$sessionId`
 - `start-session.ts:useStartSession`: on a failed create, `console.error` and a danger notice
 - `warm-session.ts:createWarmSession`: queries the first `sessions.list` page with `limit: 1` (the newest session) and `sessions.resolve`
-- `warm-session.ts:newestSessionId`: `ensureQueryData` on the same two queries, for `/panel/`, the quick terminal's first pane and the connect flow
+- `warm-session.ts:newestSessionId`: `fetchQuery` with `staleTime: 0` on the same `sessions.list` query, so each call asks the engine (a session started outside this widget is not in the cached list), then `ensureQueryData` on `sessions.resolve`, for `/panel/`, the quick terminal's first pane and the connect flow
 - `live-sessions.ts:makeLiveSessions`: opens chat sessions through `useChatSession` (`@conciv/client`) against `apiBase`; a terminal run lifecycle (streamed, or hydrated for the watched run) invalidates `sessions.list`, `sessions.search` and, for that session only, `sessions.get` and `markers.list` (`invalidateSession` in `data/app-data.ts`) and, for `completed`, announces the reply, whichever tab or session is showing
 
 ## Verification

@@ -358,13 +358,24 @@ describe('opening and closing the panel', () => {
 })
 
 describe('where the app opens', () => {
-  it.each(['/?open=true', '/panel?open=true'])('the address %s opens the newest session', async (address) => {
-    const engine = shellEngine(createFakeEngine({sessions: [{id: 'ses_release', title: 'Plan the release'}]}))
-    await mountShell({engine, initialEntries: [address]})
+  it.each(['/?open=true', '/panel?open=true'])(
+    'the address %s opens the newest session, and /panel opens a session started on the engine outside this widget',
+    async (address) => {
+      const engine = shellEngine(createFakeEngine({sessions: [{id: 'ses_release', title: 'Plan the release'}]}))
+      const history = createMemoryHistory({initialEntries: [address]})
+      await mountShell({engine, history})
 
-    expect(await screen.findByRole('dialog', {name: 'conciv chat agent'})).toBeVisible()
-    expect(await screen.findByRole('button', {name: 'Session options', description: 'Plan the release'})).toBeVisible()
-  })
+      expect(await screen.findByRole('dialog', {name: 'conciv chat agent'})).toBeVisible()
+      expect(
+        await screen.findByRole('button', {name: 'Session options', description: 'Plan the release'}),
+      ).toBeVisible()
+
+      const {sessionId} = await createORPCClient<EngineClient>(engine.connect().link).sessions.create(undefined)
+      history.push('/panel?open=true')
+      expect(await screen.findByRole('button', {name: 'Session options', description: 'New session'})).toBeVisible()
+      expect(history.location.pathname).toBe(`/panel/${sessionId}`)
+    },
+  )
 
   test('the address of a session this engine never saw opens that session empty, not the newest one, and a rebind to another engine waits for its token and leaves for that engine’s session', async () => {
     const user = userEvent.setup()
