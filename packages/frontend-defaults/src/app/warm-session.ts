@@ -24,3 +24,11 @@ export function createWarmSession(data: AppData, connected: () => boolean, query
   )
   return {sessionId: () => (resolved.isSuccess ? resolved.data.sessionId : undefined)}
 }
+
+export async function newestSessionId(queryClient: QueryClient, data: AppData): Promise<string> {
+  const newest = await queryClient.ensureQueryData(data.utils.sessions.list.queryOptions({input: {limit: 1}}))
+  const resolved = await queryClient.ensureQueryData(
+    data.utils.sessions.resolve.queryOptions({input: {id: newest.sessions[0]?.id}}),
+  )
+  return resolved.sessionId
+}

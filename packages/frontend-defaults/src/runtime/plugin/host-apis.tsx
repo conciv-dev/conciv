@@ -63,7 +63,7 @@ import {
 import {createSessionRun} from '../../app/live-sessions.js'
 import {createMediaQuery, createPrefersDark} from '@solid-primitives/media'
 import {PHONE_MEDIA_QUERY} from '@internal/frontend-app-api/lib/media-query'
-import {quickPaneIds, quickSearchFor} from '../../lib/quick-search'
+import {quickSearchFor} from '../../lib/quick-search'
 import type {ComposerInputHandle} from '../../pane/composer-input-adapter'
 import {appendDraft, settleKeptSave} from '../../pane/draft-storage'
 import {engineOlderThanWidget, engineVersionQueryOptions} from '../../shell/engine-notice'
@@ -476,10 +476,9 @@ function useRoutedSessions() {
     const id = params().sessionId
 
     if (id !== undefined) return {shown: [id], routed: id, view: params().view, quick: false}
-    const panes = search().panes
+    const shown: string[] | undefined = search().panes
 
-    if (panes === undefined) return {shown: [], routed: undefined, view: undefined, quick: false}
-    const shown = quickPaneIds({panes, focus: search().focus ?? 0})
+    if (shown === undefined) return {shown: [], routed: undefined, view: undefined, quick: false}
 
     return {shown, routed: shown[search().focus ?? 0], view: undefined, quick: true}
   })

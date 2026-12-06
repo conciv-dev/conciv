@@ -1,14 +1,7 @@
 import {linkOptions} from '@tanstack/solid-router'
-import {isSessionId} from '@conciv/types/chat-types'
 
-type QuickPanes = {panes: string; focus: number}
-
-export function quickPaneIds(search: QuickPanes): string[] {
-  return search.panes.split(',').filter(isSessionId)
-}
-
-export function quickSearchFor(paneIds: string[], focus: number): QuickPanes {
-  return {panes: paneIds.join(','), focus}
+export function quickSearchFor(paneIds: string[], focus: number): {panes: string[]; focus: number} {
+  return {panes: paneIds, focus}
 }
 
 export function quickExitOptions(from: string | undefined) {

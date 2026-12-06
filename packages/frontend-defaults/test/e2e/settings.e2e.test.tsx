@@ -260,7 +260,7 @@ describe('plugins in settings', () => {
 describe('the general settings change the panel', () => {
   test('the user picks a colour mode, a skin, a chat width, hides the launcher and brings it back, and closes the panel with a page click, and the host closes it while it opens, and the chat width stays after a reload', async () => {
     const user = userEvent.setup()
-    const history = createMemoryHistory({initialEntries: ['/panel/latest?open=true']})
+    const history = createMemoryHistory({initialEntries: ['/panel?open=true']})
     const engine = shellEngine()
     const widget = await mountShell({engine, history})
     const panel = await screen.findByRole('dialog', {name: 'conciv chat agent'})
@@ -303,7 +303,7 @@ describe('the general settings change the panel', () => {
     await expect.element(panel).not.toBeVisible()
     cleanup()
 
-    await mountShell({engine, history: createMemoryHistory({initialEntries: ['/panel/latest?open=true']})})
+    await mountShell({engine, history: createMemoryHistory({initialEntries: ['/panel?open=true']})})
     await user.click(await screen.findByRole('link', {name: 'Settings'}))
     expect(await screen.findByRole('radio', {name: 'Wide'})).toBeChecked()
   })

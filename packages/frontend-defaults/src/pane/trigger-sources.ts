@@ -18,12 +18,11 @@ import type {RichTextFieldTriggerItem} from '@conciv/ui-kit-tap'
 import {useAppData, useAppQueryClient} from '../app/context.js'
 import {usePluginHost, type Item} from '@internal/frontend-app-api/plugin/host'
 import type {ComposerTriggerSources} from './composer-input-adapter.js'
-import {quickPaneIds} from '../lib/quick-search.js'
 import {rankSessionTitle} from './session-title-rank.js'
 
-export type PaneCommandProps = {sessionId: string; openModelMenu: () => void}
+type PaneCommandProps = {sessionId: string; openModelMenu: () => void}
 
-export type PaneCommandSources = {triggers: ComposerTriggerSources; runTyped: (text: string) => boolean}
+type PaneCommandSources = {triggers: ComposerTriggerSources; runTyped: (text: string) => boolean}
 
 const SOURCE_LABEL: Record<ChatCommand['source'], string> = {harness: 'Commands', mcp: 'MCP', plugin: 'Plugins'}
 
@@ -247,10 +246,7 @@ export function useComposerTriggerSources(props: PaneCommandProps): PaneCommandS
   const appData = useAppData()
   const queryClient = useAppQueryClient()
   const search = useSearch({strict: false})
-  const openIds = (): string[] => {
-    const panes = search().panes
-    return panes === undefined ? [] : quickPaneIds({panes, focus: search().focus ?? 0})
-  }
+  const openIds = (): string[] => search().panes ?? []
   const sessionCandidates = (query: string): Promise<SessionCandidate[]> => {
     return query
       ? queryClient

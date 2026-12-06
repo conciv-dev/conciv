@@ -142,7 +142,7 @@ describe('settings inside the session', () => {
 
 describe('a toolbar tooltip', () => {
   test('a composer toolbar button shows its TooltipGroup label on hover and on Tab focus, and the label goes away when the member closes while the docked chat stays', async () => {
-    await mountShell({engine: shellEngine(), settings: {surface: 'dock'}, initialEntries: ['/panel/latest']})
+    await mountShell({engine: shellEngine(), settings: {surface: 'dock'}, initialEntries: ['/panel']})
 
     const attach = await screen.findByRole('button', {name: 'Add an attachment'})
     await browserUserEvent.hover(attach)
@@ -358,7 +358,7 @@ describe('opening and closing the panel', () => {
 })
 
 describe('where the app opens', () => {
-  it.each(['/?open=true', '/panel/latest?open=true'])('the address %s opens the newest session', async (address) => {
+  it.each(['/?open=true', '/panel?open=true'])('the address %s opens the newest session', async (address) => {
     const engine = shellEngine(createFakeEngine({sessions: [{id: 'ses_release', title: 'Plan the release'}]}))
     await mountShell({engine, initialEntries: [address]})
 
@@ -443,7 +443,7 @@ describe('a named widget across a remount', () => {
 
 describe('a page that docks the chat', () => {
   test('the docked chat opens on load with no close control', async () => {
-    await mountShell({engine: shellEngine(), settings: {surface: 'dock'}, initialEntries: ['/panel/latest']})
+    await mountShell({engine: shellEngine(), settings: {surface: 'dock'}, initialEntries: ['/panel']})
 
     expect(await screen.findByRole('dialog', {name: 'conciv chat agent'})).toBeVisible()
     expect(await screen.findByRole('textbox', {name: 'Message the conciv agent'})).toBeVisible()

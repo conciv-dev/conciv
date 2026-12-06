@@ -13,14 +13,14 @@ DOM and browser helpers: shadow root styling with fonts, host theme detection, d
 - `link.tsx`: `Link`, TanStack Router's `createLink` over the kit `Anchor`, the one element for every control a user clicks to go somewhere; a `Link` takes a kit button's look from the kit's `buttonClass`.
 - `view-link.ts`: `viewLinkOptions(sessionId, view)`, the link to a session view (`/panel/$sessionId` for `chat`, else `/panel/$sessionId/$view`, both pushing a history entry), and `useSettingsExitLink()`, the link out of settings while the settings route matches (`viewLinkOptions` of its `sessionId` and its `from`, or `chat`).
 - `session-search-schemas.ts`, `quick-search-schemas.ts`: the root route's search params (`open`, `sessionSearch`, `allProjects`) and the quick terminal's (`panes`, `focus`, `from`).
-- `quick-search.ts`: the quick terminal's pane ids, the search for a pane layout, and `quickExitOptions(from)`, the link out of the quick terminal (`{href: from}`, or `/` with the panel closed).
+- `quick-search.ts`: the search for a pane layout, and `quickExitOptions(from)`, the link out of the quick terminal (`{href: from}`, or `/` with the panel closed).
 - Media queries use `createMediaQuery` and `createPrefersDark` from `@solid-primitives/media`; the phone query is
   `PHONE_MEDIA_QUERY` in `@internal/frontend-app-api/lib/media-query`.
 
 ## Invariants
 
 - `widget-styles.ts:widgetSheet`: es-toolkit `once`, so the page's `document` gets one sheet, made on first call; every widget root in it (widget, plugin overlays) adopts the same object; the picture-in-picture window makes and holds its own (`shell/pip.ts`) and no root carries the CSS text in a `<style>`; `@property` and `@font-face` stay in `document.head` (`registerWind4Properties`, `registerFonts`)
-- `quick-search.ts:quickPaneIds`: only values passing `isSessionId` are kept; invalid `panes`/`focus` fall back to `''`/`0`
+- `quick-search-schemas.ts:quickSearchSchema`: `panes` is a JSON array of `SessionId`s (the router's default search serializer); a malformed `panes` or `focus` falls back to `[]`/`0`
 - `quick-search-schemas.ts:quickSearchSchema`: `from` is kept only as a same-origin path (`/` not followed by `/` or `\`), so a crafted URL can never send closing to another origin
 - `../routes/__root.tsx:setShutter`: closed is represented by an absent `open` param, never `open=false`
 - `draggable-physics.ts:parsePlacement`: anything that is not a preset string or a valid placement reads as `undefined`, so the configured position wins; percents outside 0 to 100 are rejected

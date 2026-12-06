@@ -35,7 +35,7 @@ import {
   type AppContextValue,
 } from '../app/context.js'
 import {makeLiveSessions} from '../app/live-sessions.js'
-import {createWarmSession} from '../app/warm-session.js'
+import {createWarmSession, newestSessionId} from '../app/warm-session.js'
 import {createAttention} from '../app/attention.js'
 import {followCoreAttention} from '../app/attention-sources.js'
 import {EngineReachabilityContext, makeEngineReachability} from '../app/reachability.js'
@@ -47,7 +47,7 @@ import {createDraggablePosition, type PanelFrame} from '../lib/draggable-positio
 import {createElementSize} from '@solid-primitives/resize-observer'
 import {toRawHotkey} from '../lib/hotkey.js'
 import {hostFocusTarget} from '../lib/host-focus.js'
-import {quickExitOptions, quickPaneIds} from '../lib/quick-search.js'
+import {quickExitOptions} from '../lib/quick-search.js'
 import {leaveScreen} from '../lib/leave-screen.js'
 import {useSettingsExitLink} from '../lib/view-link.js'
 import {sessionPickerSearchSchema} from '../lib/session-search-schemas.js'
@@ -80,7 +80,7 @@ function openPanelOn(
   const sessionId = input.waitingOn ?? input.warm
   if (sessionId)
     return router.navigate({to: '/panel/$sessionId', params: {sessionId}, search: {open: true}, replace: input.replace})
-  return router.navigate({to: '/panel/latest', search: {open: true}, replace: input.replace})
+  return router.navigate({to: '/panel', search: {open: true}, replace: input.replace})
 }
 
 export const Route = createRootRouteWithContext<ConcivRouterContext>()({
@@ -122,7 +122,7 @@ function AppRoot() {
   const [arrivedFromConnect, setArrivedFromConnect] = createSignal(false)
   const connectBind = async (server: ServerBinding): Promise<string> => {
     if (app.apiBase() !== server.apiBase) app.bindApiBase?.(server.apiBase, server.token)
-    const {sessionId} = await app.rpc.sessions.resolve({})
+    const sessionId = await newestSessionId(app.queryClient, app.data)
     setArrivedFromConnect(true)
     return sessionId
   }
@@ -134,8 +134,7 @@ function AppRoot() {
     if (pip) return pip.sessionId
     const quick = quickSearch()
     if (!quick) return null
-    const ids = quickPaneIds(quick)
-    return ids[Math.min(quick.focus, ids.length - 1)] ?? null
+    return quick.panes[Math.min(quick.focus, quick.panes.length - 1)] ?? null
   }
   const warm = createWarmSession(app.data, app.connected, app.queryClient)
   const activeSession = createMemo<string | null>(
@@ -435,7 +434,7 @@ function RootChrome(props: {
       if (!revealed) leaveQuick()
       return
     }
-    void router.navigate({to: '/quick', search: {panes: '', focus: 0, from: href()}})
+    void router.navigate({to: '/quick', search: {panes: [], focus: 0, from: href()}})
   }
   createHotkeys(() => [
     ...preferences

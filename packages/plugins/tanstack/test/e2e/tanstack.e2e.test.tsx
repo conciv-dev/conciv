@@ -128,7 +128,7 @@ describe("the app's own floating TanStack devtools", () => {
   test("with the widget minimized the Router and Query buttons stay with no toast, opening the widget hides both with one toast each, the Router toast brings its button back, TanStack's settings page hides it again and shows the Query one, and a new shell with an empty localStorage keeps those choices from the engine and flies nothing", async () => {
     const user = userEvent.setup()
     const engine = devtoolsEngine()
-    await renderTestApp({engine, plugins: [pageTestPlugin], initialEntries: ['/panel/latest?open=true']})
+    await renderTestApp({engine, plugins: [pageTestPlugin], initialEntries: ['/panel?open=true']})
     const {
       router: {TanStackRouterDevtools},
       query: {ReactQueryDevtools},
@@ -175,7 +175,7 @@ describe("the app's own floating TanStack devtools", () => {
     await expect.element(QUERY_BUTTON).not.toBeInTheDocument()
     cleanup()
     localStorage.clear()
-    await renderTestApp({engine, plugins: [pageTestPlugin], initialEntries: ['/panel/latest?open=true']})
+    await renderTestApp({engine, plugins: [pageTestPlugin], initialEntries: ['/panel?open=true']})
     expect(await screen.findByRole('tab', {name: 'Router'})).toBeVisible()
     shop.render(devtools)
     await expect.element(QUERY_BUTTON).toBeVisible()
@@ -224,7 +224,7 @@ describe("the app's own floating TanStack devtools", () => {
     await renderTestApp({
       engine: devtoolsEngine(),
       plugins: [pageTestPlugin],
-      initialEntries: ['/panel/latest?open=true'],
+      initialEntries: ['/panel?open=true'],
     })
     const {
       router: {TanStackRouterDevtools},
@@ -252,7 +252,7 @@ describe("the app's own floating TanStack devtools", () => {
     await renderTestApp({
       engine: devtoolsEngine(),
       plugins: [pageTestPlugin],
-      initialEntries: ['/panel/latest?open=true'],
+      initialEntries: ['/panel?open=true'],
     })
     const {
       query: {ReactQueryDevtools},

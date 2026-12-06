@@ -9,7 +9,7 @@ import {paneEngine} from '../utils/sample-engines.js'
 import {mountShell} from '../utils/mount-shell.js'
 
 describe('the engine goes away for a moment', () => {
-  test('a trusted page whose engine comes back before the page has drawn shows its session, a page it sends to the latest session while the engine is away says it cannot reach it and loads by itself once it is back, while the engine restarts Refresh waits and a failed reply hides its error, and once it is back the error and its Retry return and Retry gets the new reply', async () => {
+  test('a trusted page whose engine comes back before the page has drawn shows its session, a session it has not read yet, opened while the engine is away, waits for it and loads by itself once it is back, while the engine restarts Refresh waits and a failed reply hides its error, and once it is back the error and its Retry return and Retry gets the new reply', async () => {
     const user = userEvent.setup()
     const engine = paneEngine()
     engine.reply(
@@ -29,12 +29,11 @@ describe('the engine goes away for a moment', () => {
     expect(await screen.findByRole('textbox', {name: 'Message the conciv agent'})).toBeVisible()
     await mounted
 
-    const unreachable = "conciv couldn't reach the engine. Check that the dev server is still running."
     engine.drop()
-    history.push('/panel/latest?open=true')
-    expect(await screen.findByText(unreachable)).toBeVisible()
+    history.push('/panel/ses_elsewhere?open=true')
+    expect(await screen.findByRole('progressbar', {name: 'Loading conciv'})).toBeVisible()
     engine.recover()
-    await expect.element(page.getByText(unreachable)).not.toBeInTheDocument()
+    await expect.element(page.getByRole('progressbar', {name: 'Loading conciv'})).not.toBeInTheDocument()
 
     await user.type(await screen.findByRole('textbox', {name: 'Message the conciv agent'}), 'Read the page')
     await user.click(screen.getByRole('button', {name: 'Send message'}))

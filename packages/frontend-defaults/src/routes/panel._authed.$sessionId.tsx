@@ -9,8 +9,7 @@ export const Route = createFileRoute('/panel/_authed/$sessionId')({
     const resolved = await context.queryClient
       .ensureQueryData(context.data.utils.sessions.resolve.queryOptions({input: {id: params.sessionId}}))
       .catch((error: unknown) => {
-        if (error instanceof ORPCError && error.code === 'NOT_FOUND')
-          throw redirect({to: '/panel/latest', search: true})
+        if (error instanceof ORPCError && error.code === 'NOT_FOUND') throw redirect({to: '/panel', search: true})
         throw error
       })
     if (resolved.sessionId === params.sessionId) return

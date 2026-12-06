@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event'
 import {resolveModifier} from '@tanstack/hotkeys'
 import {ORPCError} from '@orpc/client'
 import {createMemoryHistory} from '@tanstack/solid-router'
+import {SessionId} from '@conciv/types/chat-types'
 import {createFakeEngine, FakeLLM, type FakeSession} from '@internal/test-utils'
 import {pastSessions} from '../fixtures/past-sessions.js'
 import {addSession, browserTabsOnceCounted, renameFromElsewhere, titleSentSession} from '../utils/engine-client.js'
@@ -133,11 +134,16 @@ describe('paging the list', () => {
 })
 
 describe('swap a quick pane’s session', () => {
-  test('the user picks another session from a quick pane’s pill, and a pane whose session the user closed stays gone when the user comes back to it through history', async () => {
+  test('the user picks another session from a quick pane’s pill, a pane whose session the user closed stays gone when the user comes back to it through history, and coming back to a layout whose panes were all closed keeps the shown panes until the newest session opens in its place', async () => {
     const user = userEvent.setup()
-    const engine = shellEngine()
+    const asked = Promise.withResolvers<void>()
+    const released = Promise.withResolvers<void>()
+    const resolving = {
+      answer: async (id: string | undefined) => ({sessionId: SessionId.parse(id ?? betaId)}),
+    }
+    const engine = shellEngine(createFakeEngine({handlers: {sessions: {resolve: ({id}) => resolving.answer(id)}}}))
     await addSession(engine, 'Alpha')
-    await addSession(engine, 'Beta')
+    const betaId = await addSession(engine, 'Beta')
     const history = createMemoryHistory({initialEntries: ['/quick']})
     await mountShell({engine, history})
 
@@ -164,6 +170,21 @@ describe('swap a quick pane’s session', () => {
     expect(within(terminal).getAllByRole('button', {name: 'Close pane'})).toHaveLength(1)
     expect(screen.queryByText('This session was deleted')).not.toBeInTheDocument()
     expect(screen.getByRole('region', {name: 'Session: Alpha'})).toBeVisible()
+
+    resolving.answer = async (id) => {
+      asked.resolve()
+      await released.promise
+      return {sessionId: SessionId.parse(id ?? betaId)}
+    }
+    history.go(-3)
+    await asked.promise
+    expect(screen.getByRole('region', {name: 'Session: Alpha'})).toBeVisible()
+    released.resolve()
+    expect(await within(terminal).findByRole('region', {name: 'Session: New session'})).toBeVisible()
+    expect(within(terminal).getAllByRole('button', {name: 'Close pane'})).toHaveLength(1)
+    history.forward()
+    expect(await within(terminal).findByRole('region', {name: 'Session: Alpha'})).toBeVisible()
+    await expect.element(page.getByRole('region', {name: 'Session: New session', exact: true})).not.toBeInTheDocument()
   })
 })
 
@@ -250,7 +271,7 @@ describe('past sessions the CLI started', () => {
       vi.useRealTimers()
     })
     const engine = shellEngine(createFakeEngine(pastSessions()))
-    await mountShell({engine, initialEntries: ['/panel/latest?open=true&sessionSearch=checkout&allProjects=true']})
+    await mountShell({engine, initialEntries: ['/panel?open=true&sessionSearch=checkout&allProjects=true']})
 
     await user.click(await screen.findByRole('button', {name: 'Session options', description: 'Alpha'}))
     await user.click(await screen.findByRole('button', {name: 'Session: Alpha'}))

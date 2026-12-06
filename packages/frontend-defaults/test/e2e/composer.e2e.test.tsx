@@ -360,7 +360,7 @@ describe('the mention list', () => {
         {id: 'ses_open', title: 'Open beside'},
       ],
     })
-    await mountShell({engine, initialEntries: ['/quick?panes=ses_typing,ses_open&focus=0']})
+    await mountShell({engine, initialEntries: [`/quick?panes=${JSON.stringify(['ses_typing', 'ses_open'])}&focus=0`]})
 
     const pane = await screen.findByRole('region', {name: 'Session: Typing here'})
     await user.type(within(pane).getByRole('textbox', {name: 'Message the conciv agent'}), '@')
@@ -605,7 +605,9 @@ describe('a deleted session with a draft', () => {
     const engine = composerEngine({sessions: [{id: 'ses_doomed', title: 'Doomed work'}]})
     await mountShell({
       engine,
-      initialEntries: ['/quick?panes=ses_doomed&focus=0&from=%2Fpanel%2Fses_doomed%3Fopen%3Dtrue'],
+      initialEntries: [
+        `/quick?panes=${JSON.stringify(['ses_doomed'])}&focus=0&from=%2Fpanel%2Fses_doomed%3Fopen%3Dtrue`,
+      ],
     })
 
     const pane = await screen.findByRole('region', {name: 'Session: Doomed work'})

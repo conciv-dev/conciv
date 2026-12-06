@@ -12,3 +12,5 @@ The settings sections are the settings route's child routes, each with its tab i
 Every control a user clicks to go somewhere is a link (the Settings toggle, Pop out, Bring it back, Log in, the login dialog's Close, Reset all's Cancel, the pop-out notice's Pop out again, Close quick terminal), and moving between screens adds a history entry, so the browser's Back returns through them. The quick terminal closes back to where it was opened from, and each pane change in it is its own Back step.
 
 `ctx.layout.settings(page)` opens one of the plugin's own settings pages; `page` is required, and built-in sections are no longer opened through it.
+
+`/panel` opens the newest session (it replaces `/panel/latest`), read through the same cached session queries the widget already holds, as do the quick terminal's first pane and the connect flow. The quick terminal's first pane starts in the route, so an empty layout never shows: going back to a layout whose panes were all closed opens the newest session in its place. The quick terminal's `panes` search param is now a JSON array of session ids.
