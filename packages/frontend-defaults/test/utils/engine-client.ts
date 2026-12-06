@@ -4,6 +4,7 @@ import type {EngineClient} from '@conciv/client'
 import type {FakeEngine} from '@internal/test-utils'
 import type {SessionMeta} from '@conciv/protocol'
 import {SessionId} from '@conciv/types/chat-types'
+import {foldCodeModeRows} from '@conciv/types/code-mode-rows'
 import {PANE_SESSION} from './sample-data.js'
 
 const AnsweredSchema = z.object({answered: z.literal(true), value: z.json()})
@@ -30,7 +31,7 @@ export async function approveFromElsewhere(engine: FakeEngine): Promise<void> {
 
 export async function uiAnswers(engine: FakeEngine): Promise<unknown[]> {
   const {messages} = await engineClient(engine).chat.hydrate({sessionId: PANE_SESSION})
-  const parts = messages.flatMap((message) => message.parts)
+  const parts = foldCodeModeRows(messages).flatMap((message) => message.parts)
   const asked = parts.flatMap((part) => (part.type === 'tool-call' && part.name === 'conciv_ui' ? [part.id] : []))
   return parts.flatMap((part) =>
     part.type === 'tool-result' && asked.includes(part.toolCallId) && typeof part.content === 'string'

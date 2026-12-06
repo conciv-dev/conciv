@@ -786,11 +786,7 @@ function ThreadTurn(props: ThreadTurnProps): JSX.Element {
 }
 
 function ThreadComposer(props: ParentProps): JSX.Element {
-  return (
-    <div class="flex flex-col min-h-0 items-center">
-      <div class="chat-column flex flex-col min-h-0">{props.children}</div>
-    </div>
-  )
+  return <div class="flex flex-col min-h-0">{props.children}</div>
 }
 
 export const Thread = Object.assign(ThreadRoot, {

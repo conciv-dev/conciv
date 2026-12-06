@@ -38,6 +38,10 @@
       "types": "./dist/chat-event-types.d.ts",
       "import": "./dist/chat-event-types.js"
     },
+    "./code-mode-rows": {
+      "types": "./dist/code-mode-rows.d.ts",
+      "import": "./dist/code-mode-rows.js"
+    },
     "./chat-tool-types": {
       "types": "./dist/chat-tool-types.d.ts",
       "import": "./dist/chat-tool-types.js"

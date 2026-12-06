@@ -76,7 +76,7 @@ user, not hung.
   `permissionMode: 'auto'` (`packages/harness/src/claude/chat.ts:129`) plus the ask rules
   `CLAUDE_ASK_RULES` (`packages/harness/src/claude/chat.ts:35`), so its classifier decides. What it escalates reaches
   conciv's tool bridge as a permission prompt (`answerPrompt`,
-  `packages/backend-defaults/src/ai/image-tool-results.ts:43-53`); an ACP CLI (Gemini) asks through
+  `packages/backend-defaults/src/ai/tool-bridge-server.ts:43-53`); an ACP CLI (Gemini) asks through
   `onPermissionRequest` (`askPermission`, `packages/harness/src/gemini-cli/gemini-cli.ts:41-51`, wired at
   `packages/harness/src/gemini-cli/gemini-cli.ts:58`). Both land in `askForHarness`
   (`packages/backend-defaults/src/engine/runtime/permission-cards.ts:243-267`), which calls `permission.assert` and waits
@@ -174,7 +174,7 @@ Two consequences:
 - `packages/backend-defaults/src/ai/chat-server.ts`
 - `packages/backend-defaults/src/ai/run-guard.ts`
 - `packages/backend-defaults/src/ai/approval-denied.ts`
-- `packages/backend-defaults/src/ai/image-tool-results.ts`
+- `packages/backend-defaults/src/ai/tool-bridge-server.ts`
 - `packages/backend-defaults/src/backend-defaults.ts`
 - `packages/backend-defaults/src/code-mode.ts`
 - `packages/backend-defaults/src/engine/app.ts`

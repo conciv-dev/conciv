@@ -14,6 +14,8 @@ import {z} from 'zod'
 
 export {generateMessageId} from '@tanstack/ai'
 
+export type {ActivityRecord} from '@tanstack/ai'
+
 export type ChatMessage = UIMessage
 
 export type ChatPart = MessagePart

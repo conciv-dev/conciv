@@ -152,6 +152,7 @@ async function sessionPage(
     running: await chat.plane.running(),
     includeHidden: input.includeHidden ?? false,
     runtime: chat.runtime,
+    transcriptExists: async (row) => (await loadNativeMeta(chat, row)) !== undefined,
   })
   const counted = uniqBy([...returned, ...listed.sessions], (session) => session.id)
   if (counted.length >= input.limit || listed.next === null) return {sessions: counted, next: listed.next}
