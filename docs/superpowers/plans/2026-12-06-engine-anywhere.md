@@ -27,7 +27,7 @@
 1. A projector that dies inside a durable publish on the memory journal leaves the aggregate's sequence and events unchanged, as the drizzle transaction does. Pinned in Task 4.
 2. `KV.scan` on the memory layer orders keys by code point and honours `prefix`, `after`, the limit clamp (1..1000, default 100) and `next` exactly as the drizzle layer does. Pinned in Task 4.
 3. `symbolicate` still refuses a source path that resolves outside the project root (`PATH_OUTSIDE_ROOT`) after moving to `FileSystem.realPath`. Pinned in Task 5.
-4. An image tool result's data URI is byte-identical after replacing `Buffer` with Effect's `Encoding.encodeBase64`. Pinned in Task 5.
+4. An image tool result's data URI is byte-identical after replacing `Buffer` with Effect's `Base64.encode` (`effect/encoding`). Pinned in Task 5.
 5. The skill file listing on `FileSystem.glob` drops `.hidden` files or lists `node_modules` (the `glob` package's `dot`/`ignore` semantics vs Effect's `dot`/`exclude`). Pinned in Task 2 Step 1. A Node import creeping back is checked by the browser-bundle command in Tasks 2, 3 and 7 and by the browser journey in Task 8.
 
 ## The browser-bundle check (used by several tasks)
