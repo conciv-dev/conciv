@@ -13,30 +13,13 @@ import {readFile} from 'node:fs/promises'
 import path from 'node:path'
 import {fileURLToPath} from 'node:url'
 import * as Plugin from '@conciv/protocol/schema/plugin'
-import * as NodeChildProcessSpawner from '@effect/platform-node/NodeChildProcessSpawner'
-import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
-import * as NodePath from '@effect/platform-node/NodePath'
 import {Hash} from '../util/hash.js'
 import {causeFrom, pluginHostErrors} from '@conciv/errors'
 import {EvlogError} from 'evlog'
 import type {BundlerCode} from '@conciv/backend-plugin-api/effect/plugin'
-import {
-  Cause,
-  Clock,
-  Context,
-  Effect,
-  Exit,
-  Latch,
-  Layer,
-  Option,
-  PubSub,
-  Queue,
-  Scope,
-  Semaphore,
-  Stream,
-} from 'effect'
+import {Cause, Context, Effect, Exit, Latch, Layer, Option, PubSub, Queue, Scope, Semaphore, Stream} from 'effect'
 import * as Bus from './bus.js'
-import * as PluginHost from './plugin/host.js'
+import * as Activate from './plugin/activate.js'
 import {
   type BundlerHook,
   type BundlerRegistration,
@@ -157,11 +140,10 @@ export const layer = Layer.effect(
         chunks: yield* servedChunks(fileURLToPath(part.file), part.chunks, [file]),
       } satisfies Plugin.ExperimentalChunks
     })
-    const hostContext = yield* Effect.context<Effect.Services<ReturnType<typeof PluginHost.make>>>()
+    const hostContext = yield* Effect.context<Activate.Requirements>()
     const logSettings = yield* LogSettings.Service
-    const platform = yield* Layer.build(
-      NodeChildProcessSpawner.layer.pipe(Layer.provideMerge(Layer.merge(NodeFileSystem.layer, NodePath.layer))),
-    )
+    const logs = (context: Context.Context<never>, owner: string) =>
+      logContext(Context.add(context, LogSettings.Service, logSettings), owner)
     const load = Effect.fnUntraced(function* (plugin: Generation) {
       const activation: Activation = {plugin, scope: yield* Scope.fork(scope)}
       const inherit = yield* State.inherit()
@@ -179,19 +161,14 @@ export const layer = Layer.effect(
           release: holdUnsafe(),
         })
       })
-      const exit = yield* PluginHost.make({list, bundler: bundler.transform}, plugin.id).pipe(
+      const exit = yield* Activate.activate({
+        plugin: {id: plugin.id, effect: (host) => plugin.effect(host).pipe(grouped, inherit)},
+        list,
+        bundler: bundler.transform,
+        scope: activation.scope,
+        logs,
+      }).pipe(
         Effect.provideContext(hostContext),
-        Effect.flatMap((host) => plugin.effect(host)),
-        grouped,
-        inherit,
-        Effect.updateContext((context: Context.Context<LogSettings.Interface>) =>
-          Context.make(Scope.Scope, activation.scope).pipe(
-            Context.merge(platform),
-            Context.merge(logContext(context, plugin.id)),
-            Context.add(Clock.Clock, Context.get(context, Clock.Clock)),
-          ),
-        ),
-        Effect.provideService(LogSettings.Service, logSettings),
         Effect.withSpan('Plugin.load', {attributes: {'plugin.id': plugin.id}}),
         Effect.onExit((exit) =>
           Exit.isFailure(exit) && !activation.failure ? Scope.close(activation.scope, exit) : Effect.void,
