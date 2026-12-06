@@ -140,7 +140,7 @@ export interface Interface {
 export const Service = Context.Service<Interface>('@conciv/EventJournal')
 ```
 
-Mapping from `bus.ts` today: `sequence` = :269-274; `latestSequence` = `latestSequence` :21-31; `advance` = :353-364 (upsert, `seq = max(old, new)`, owner set only when the row had none and `ownerID` is given); `setSequence` = :568-574 (batch upsert to `finalSeq`); `claim` = :643-650 and :301-306; `eventAt` = :288-293; `locate` = :330-335 and :535-540; `append` = :366-379 and :576; `read` = :716-727 (`seq > after AND seq <= through`, ascending, `limit`); `remove` = :629-636; `sessionAlive` = :202-207 (session row exists and `deletedAt` is null). `transaction` wraps exactly what `db.transaction` wraps today (:266, :506, :630).
+Mapping from `bus.ts` (line numbers as of the plan; after #1432 removed one import they are one lower, so find each by its query): `sequence` = :269-274; `latestSequence` = `latestSequence` :21-31; `advance` = :353-364 (upsert, `seq = max(old, new)`, owner set only when the row had none and `ownerID` is given); `setSequence` = :568-574 (batch upsert to `finalSeq`); `claim` = :643-650 and :301-306; `eventAt` = :288-293; `locate` = :330-335 and :535-540; `append` = :366-379 and :576; `read` = :716-727 (`seq > after AND seq <= through`, ascending, `limit`); `remove` = :629-636; `sessionAlive` = :202-207 (session row exists and `deletedAt` is null). `transaction` wraps exactly what `db.transaction` wraps today (:266, :506, :630).
 
 - [ ] **Step 1:** Write `journal.ts` and `journal-drizzle.ts` with the queries moved verbatim.
 - [ ] **Step 2:** Rewrite the `db` uses in `bus.ts` through the service. Behaviour must be identical, including which reads happen only when `persist` is on.
@@ -162,7 +162,7 @@ Mapping from `bus.ts` today: `sequence` = :269-274; `latestSequence` = `latestSe
 - Consumes: Task 3's `EventJournal.Interface`.
 - Produces: `EventJournalMemory.layerMemory`, `KV.layerMemory`, `PermissionSaved.layerMemory` (exported from the barrel), used by Task 8.
 
-Memory journal semantics: one `Ref` holding `{sequences: Map, events: Map<aggregateID, StoredEvent[]>, byId: Map}`. `transaction(effect)` snapshots the state, runs the effect, and restores the snapshot if it fails or is interrupted (`Effect.onExit`). No other locking: the bus already serializes an aggregate with `durableLocks`.
+Memory journal semantics: one `Ref` holding `{sequences: Map, events: Map<aggregateID, StoredEvent[]>, byId: Map}`, and one `Semaphore` of 1, as the engine's SQLite client has (`@effect/sql-sqlite-node` `SqliteClient.js:213-222`: one connection, `Semaphore.make(1)`, a transaction holds it). `transaction(effect)` takes the semaphore, snapshots the state, runs the effect, and restores the snapshot if it fails or is interrupted (`Effect.onExit`); a call made inside a transaction does not take the semaphore again (the transaction marks its fiber, for example with a `Context.Reference`), and a write outside any transaction takes it for that one write. So a rollback never drops another aggregate's writes. `durableLocks` in `bus.ts` still serializes each aggregate.
 
 - [ ] **Step 1: Write the failing journeys** (both `describe`s run over `[['drizzle', drizzleLayers], ['memory', memoryLayers]]` with `describe.for`; `drizzleLayers` uses `openDb(tempDir(...))` and `DatabaseLayer.configuredClient`, `memoryLayers` uses the memory layers)
   - `describe('a durable aggregate on the %s journal')`, one `it` with consecutive steps, publishing a durable event definition declared in the test through the real `Bus.configured({persist: true})`:
@@ -172,6 +172,7 @@ Memory journal semantics: one `Ref` holding `{sequences: Map, events: Map<aggreg
     - a projector registered with `bus.project` that dies on the third publish: the publish fails, `latestSequence` is still 1 and `bus.log` still has two events (Review Focus 1);
     - `bus.claim(aggregate, 'owner-a')`, then a strict-owner replay from `'owner-b'` dies with "Replay owner mismatch";
     - `bus.remove(aggregate)`: the log is empty and the next publish gets seq 0.
+    - two aggregates: a publish on aggregate B succeeds while a publish on aggregate A runs a projector that fails after B's commit was started; A rolls back and B's event is still in `bus.log` for B (the rollback drops only A's writes).
   - `describe('plugin storage on the %s KV layer')`, one `it`, table-driven with `it.for` over scan inputs where useful:
     - `set`/`get`/`remove` round trip;
     - keys `a`, `a/1`, `a/2`, `ab`, `b`, `\u{10FFFF}x`: `scan({prefix: 'a/'})` returns `a/1`, `a/2`; `scan({prefix: '', limit: 2})` returns the first two in code-point order and `next` = the second key; `scan({prefix: '', after: next})` continues; `scan({prefix: '', limit: 0})` returns one entry (clamp to 1); `scan({prefix: '', limit: 5000})` returns all (clamp to 1000) (Review Focus 2).
