@@ -35,7 +35,7 @@ function writtenHref(node: unknown): string | undefined {
 }
 
 function historyWrites(socket: WebSocket): (current: (href: string) => boolean) => Promise<void> {
-  const last: {id: unknown; href: string; applied: boolean} = {id: undefined, href: '', applied: false}
+  const last: {id: unknown; href: string; written: boolean} = {id: undefined, href: '', written: false}
   const waiting = new Set<() => void>()
   const changed = () => {
     for (const check of waiting) check()
@@ -44,19 +44,19 @@ function historyWrites(socket: WebSocket): (current: (href: string) => boolean) 
     const message = parseJson(String(frame.payload))
     const href = writtenHref(message)
     if (!isRecord(message) || href === undefined) return
-    Object.assign(last, {id: message.id, href, applied: false})
+    Object.assign(last, {id: message.id, href, written: false})
     changed()
   })
   socket.on('framereceived', (frame) => {
     const message = parseJson(String(frame.payload))
-    if (!isRecord(message) || message.id !== last.id || !/applied\\?":true/.test(String(frame.payload))) return
-    last.applied = true
+    if (!isRecord(message) || message.id !== last.id || !/\\?"written\\?"/.test(String(frame.payload))) return
+    last.written = true
     changed()
   })
   return (current) =>
     new Promise((resolve) => {
       const check = () => {
-        if (last.applied && current(last.href)) resolve()
+        if (last.written && current(last.href)) resolve()
       }
       waiting.add(check)
       check()
