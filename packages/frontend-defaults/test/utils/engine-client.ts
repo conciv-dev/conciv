@@ -39,6 +39,10 @@ export async function uiAnswers(engine: FakeEngine): Promise<unknown[]> {
   )
 }
 
+export async function startSessionElsewhere(engine: FakeEngine): Promise<void> {
+  await engineClient(engine).sessions.create()
+}
+
 export async function addSession(engine: FakeEngine, title: string): Promise<SessionId> {
   const client = engineClient(engine)
   const {sessionId} = await client.sessions.create()

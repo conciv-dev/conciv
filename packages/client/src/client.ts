@@ -35,8 +35,6 @@ export {
   useQuery,
   useQueryClient,
   type CreateMutationResult,
-  type InfiniteData,
-  type QueryFunctionContext,
   type QueryKey,
   type UseQueryResult,
 } from '@tanstack/solid-query'

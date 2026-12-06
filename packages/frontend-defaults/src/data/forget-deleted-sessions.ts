@@ -8,10 +8,11 @@ type SessionDeletedEvent = Extract<EngineEvent, {type: 'session.deleted'}>
 
 const SessionEventsFailed = Schema.TaggedStruct('SessionEventsFailed', {cause: Schema.Unknown})
 
-type DeletedSessionsInput = {
+type EngineSessionsInput = {
   readonly client: ConcivClient
   readonly server: Accessor<string>
   readonly forget: (sessionId: string) => void
+  readonly refreshSearch: () => void
 }
 
 function followServer(server: Accessor<string>): Stream.Stream<string> {
@@ -48,8 +49,7 @@ const subscriptionSignal = Effect.acquireRelease(
 )
 
 const readDeletedSessions = Effect.fn('app.sessions.readDeleted')(
-  function* (input: DeletedSessionsInput) {
-    yield* awaitEngineBound(input.server)
+  function* (input: EngineSessionsInput) {
     const subscription = yield* subscriptionSignal
     yield* Stream.fromAsyncIterable(input.client.event.subscribe({signal: subscription.signal}), (cause) =>
       SessionEventsFailed.make({cause}),
@@ -65,8 +65,34 @@ const readDeletedSessions = Effect.fn('app.sessions.readDeleted')(
   ),
 )
 
-export function forgetDeletedSessions(input: DeletedSessionsInput): () => void {
-  const reader = Effect.runFork(readDeletedSessions(input))
+const readIndexChanges = Effect.fn('app.sessions.readIndexChanges')(
+  function* (input: EngineSessionsInput) {
+    const subscription = yield* subscriptionSignal
+    const changes = yield* Effect.tryPromise({
+      try: () => input.client.sessions.changes(undefined, {signal: subscription.signal}),
+      catch: (cause) => SessionEventsFailed.make({cause}),
+    })
+    yield* Stream.fromAsyncIterable(changes, (cause) => SessionEventsFailed.make({cause})).pipe(
+      Stream.map((change) => change.version),
+      Stream.changes,
+      Stream.drop(1),
+      Stream.runForEach(() => Effect.sync(input.refreshSearch)),
+    )
+  },
+  Effect.scoped,
+  Effect.catchCauseIf(
+    (cause) => !Cause.hasInterruptsOnly(cause),
+    (cause) => Effect.logError('[conciv] stopped following the session search index', cause),
+  ),
+)
+
+const followSessions = Effect.fn('app.sessions.follow')(function* (input: EngineSessionsInput) {
+  yield* awaitEngineBound(input.server)
+  yield* Effect.all([readDeletedSessions(input), readIndexChanges(input)], {concurrency: 'unbounded', discard: true})
+})
+
+export function followEngineSessions(input: EngineSessionsInput): () => void {
+  const reader = Effect.runFork(followSessions(input))
 
   return () => {
     Effect.runFork(Fiber.interrupt(reader))

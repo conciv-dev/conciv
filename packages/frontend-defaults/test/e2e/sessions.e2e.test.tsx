@@ -8,7 +8,13 @@ import {createMemoryHistory} from '@tanstack/solid-router'
 import {SessionId} from '@conciv/types/chat-types'
 import {createFakeEngine, FakeLLM, type FakeSession} from '@internal/test-utils'
 import {pastSessions} from '../fixtures/past-sessions.js'
-import {addSession, browserTabsOnceCounted, renameFromElsewhere, titleSentSession} from '../utils/engine-client.js'
+import {
+  addSession,
+  browserTabsOnceCounted,
+  renameFromElsewhere,
+  startSessionElsewhere,
+  titleSentSession,
+} from '../utils/engine-client.js'
 import {forgetQuickHeight, mountShell, shellEngine} from '../utils/mount-shell.js'
 import {harness, MODEL, textMessage} from '../utils/sample-data.js'
 import {deployWatchPlugin, sessionBadgePlugin} from '../utils/sample-plugins.js'
@@ -36,6 +42,11 @@ describe('find and switch sessions', () => {
     await user.keyboard('Alp')
     expect(await screen.findByRole('option', {name: /^Alpha, Edited/})).toBeVisible()
     await expect.element(page.getByRole('option', {name: /^Beta, Edited/})).not.toBeInTheDocument()
+    await user.tripleClick(search)
+    await user.keyboard('New')
+    expect(await screen.findByText('No sessions match')).toBeVisible()
+    await startSessionElsewhere(engine)
+    expect(await screen.findByRole('option', {name: /^New session, Edited/})).toBeVisible()
 
     await user.tripleClick(search)
     await user.keyboard('x'.repeat(201))

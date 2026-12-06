@@ -13,7 +13,7 @@ import {
 import {Conciv, type ConcivClient} from '@conciv/client'
 import type {DraftStore} from '../runtime/persistence/drafts.js'
 import {dropLeavingCopies} from '../runtime/persistence/leaving-copy.js'
-import {forgetDeletedSessions} from './forget-deleted-sessions.js'
+import {followEngineSessions} from './forget-deleted-sessions.js'
 import {DraftRowSchema, SessionMetaSchema, type DraftRow, type SessionMeta} from '@conciv/protocol'
 import type {EngineClient} from '@conciv/client'
 
@@ -269,7 +269,12 @@ export function makeAppData(
       (data) => withoutSessionInPages(data, sessionId),
     )
   }
-  const stopReadingDeletions = forgetDeletedSessions({client, server, forget: forgetDeletedSession})
+  const stopFollowingSessions = followEngineSessions({
+    client,
+    server,
+    forget: forgetDeletedSession,
+    refreshSearch: () => void queryClient.invalidateQueries({queryKey: utils.sessions.search.key()}),
+  })
   return {
     utils,
     client,
@@ -288,7 +293,7 @@ export function makeAppData(
     sessionDeleted: (sessionId) => queryClient.getQueryData(sessionKey(sessionId))?.hidden === true,
     dispose: () => {
       reading.abort()
-      stopReadingDeletions()
+      stopFollowingSessions()
     },
   }
 }
