@@ -58,6 +58,7 @@ describe('a reply with a diagram', () => {
     expect(screen.getByText('Responding…')).toBeVisible()
     fenceClosed.release()
     expect(await within(reply).findByText('One of them draws.')).toBeVisible()
+    await expect.element(page.getByText('Responding…')).not.toBeInTheDocument()
     expect(await within(reply).findByRole('graphics-document')).toBeVisible()
     expect(within(reply).getByText('Start')).toBeVisible()
     expect(within(reply).getByText('Done')).toBeVisible()
