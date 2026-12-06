@@ -88,7 +88,7 @@ export function testEntry(plugin: TestPlugin): Entry {
 
 function scopeKey(scope: StorageScope | undefined): string {
   if (scope === undefined || typeof scope === 'string') return scope ?? 'global'
-  return 'session' in scope ? `session:${scope.session.id}` : `server:${scope.server}`
+  return `session:${scope.session.id}`
 }
 
 export function useFakeEngine(engine: FakeEngine = createFakeEngine()): FakeEngine {

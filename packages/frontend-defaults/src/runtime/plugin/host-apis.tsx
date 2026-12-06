@@ -236,17 +236,11 @@ export function createHostApis() {
 
     if (scope === 'project') return projectStoreTarget(plugin, key, from, connected.directory)
 
-    if ('session' in scope) {
-      const location = scope.session.location
+    if (scope === 'server') return {...Persist.server(name), copyFrom: storeImports(from)}
 
-      if (!location) throw widgetPluginErrors.SESSION_LOCATION_MISSING()
+    if (!scope.session.location) throw widgetPluginErrors.SESSION_LOCATION_MISSING()
 
-      return {...Persist.session(scope.session.id, name), copyFrom: storeImports(from)}
-    }
-
-    if (scope.server !== engine.id) throw widgetPluginErrors.NAMED_SERVER_UNAVAILABLE({server: scope.server})
-
-    return {...Persist.server(name), copyFrom: storeImports(from)}
+    return {...Persist.session(scope.session.id, name), copyFrom: storeImports(from)}
   }
 
   const apis: HostApiFactories = {
@@ -266,8 +260,7 @@ export function createHostApis() {
           const scoped = (connected: Attached | undefined) =>
             connected && open(target(plugin, key, scope, options.from, connected))
 
-          if (scope === 'project' || !('session' in scope))
-            return deferredHandle(createMemo(on(attached, scoped)), storeLoads)
+          if (typeof scope === 'string') return deferredHandle(createMemo(on(attached, scoped)), storeLoads)
 
           const directory = createMemo(() => scope.session.location?.directory)
 
@@ -304,11 +297,7 @@ export function createHostApis() {
           removePersisted(target(plugin, key, scope, options?.from, connected), rpc, localPersistence)
 
         write((connected) => {
-          if (
-            scope === 'project' ||
-            !('session' in scope) ||
-            (scope.session.location && !located.pending(scope.session.key))
-          )
+          if (typeof scope === 'string' || (scope.session.location && !located.pending(scope.session.key)))
             return run(connected)
           located.hold(scope.session, () => write(run))
         })
