@@ -500,10 +500,15 @@ export const makeEngineConnection = Effect.fn('EngineConnection.make')(function*
     return !disposed() && options.signal?.aborted !== true
   }
 
+  const callRetryDelayMs = (options: RetryLinkPluginAttemptOptions<RetryLinkPluginContext>): number =>
+    options.error instanceof ORPCError && !unauthorized(options.error)
+      ? Math.min(timings.connectionLossRetryDelayMs * 2 ** (options.attempt - 1), timings.engineErrorRetryMaxDelayMs)
+      : timings.connectionLossRetryDelayMs
+
   const retryDelay = async (options: RetryLinkPluginAttemptOptions<RetryLinkPluginContext>): Promise<number> => {
-    if (!isStreamingCall(options.path))
-      return run(Effect.sleep(Duration.millis(timings.connectionLossRetryDelayMs)).pipe(Effect.as(0)))
     if (unauthorized(options.error)) await trustedAgain(trust, options.signal)
+    if (!isStreamingCall(options.path))
+      return run(Effect.sleep(Duration.millis(callRetryDelayMs(options))).pipe(Effect.as(0)))
     return run(reopened(options.signal).pipe(Effect.as(0)))
   }
 
@@ -593,8 +598,11 @@ export const makeEngineConnection = Effect.fn('EngineConnection.make')(function*
         if (asked === undefined) return now() < deadline && retriable(attempt)
         return typeof asked === 'function' ? asked(attempt) : asked
       }
-      const shouldRetry = async (attempt: RetryLinkPluginAttemptOptions<RetryLinkPluginContext>): Promise<boolean> =>
-        !disposed() && (await callerRetries(attempt))
+      const shouldRetry = async (attempt: RetryLinkPluginAttemptOptions<RetryLinkPluginContext>): Promise<boolean> => {
+        if (disposed() || !(await callerRetries(attempt))) return false
+        if (unauthorized(attempt.error)) await refused(attempt.error, current().token)
+        return true
+      }
       return rpc.call(path, input, {...options, context: {...options.context, shouldRetry}})
     },
   }
