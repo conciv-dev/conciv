@@ -2,7 +2,7 @@ import {once} from 'node:events'
 import {z} from 'zod'
 import {log} from 'evlog'
 import {createMCPClient, type MCPClient} from '@tanstack/ai-mcp'
-import {McpServer} from '@modelcontextprotocol/server'
+import {McpServer, type ServerContext, type Tool} from '@modelcontextprotocol/server'
 import {serveStdio} from '@modelcontextprotocol/server/stdio'
 import {checkEngines, concivHome, HUB_PROTOCOL, type EngineRow} from '@conciv/home'
 import {
@@ -20,30 +20,18 @@ import {cliErrors} from '@conciv/errors'
 
 const NO_TIMEOUT_MS = 2 ** 31 - 1
 
-type Json = string | number | boolean | null | Json[] | {[key: string]: Json}
-
-type HubTool = {
-  name: string
-  description: string
-  inputSchema: {type: 'object'; properties: Record<string, {[key: string]: Json}>; required?: string[]}
-  _meta: {'anthropic/alwaysLoad': true}
-}
-
-const ALWAYS_LOAD: HubTool['_meta'] = {'anthropic/alwaysLoad': true}
-
-const TAB_INPUT: {[key: string]: Json} = {
+const TAB_INPUT = {
   type: 'string',
   description:
     'The tab to act in: a tab id list_tabs listed. Leave it out when one conciv dev server is running, to act outside any tab.',
 }
 
-const HUB_TOOLS: readonly HubTool[] = [
+const HUB_TOOLS: readonly Tool[] = [
   {
     name: 'list_tabs',
     description:
       "List the conciv browser tabs of the running app: the live pages running the conciv widget, on every conciv dev server on this machine, each with its project's instructions, and the servers this hub cannot reach with why.",
     inputSchema: {type: 'object', properties: {tab: {type: 'string', description: 'List only this tab.'}}},
-    _meta: ALWAYS_LOAD,
   },
   {
     name: 'execute_typescript',
@@ -54,7 +42,6 @@ const HUB_TOOLS: readonly HubTool[] = [
       properties: {typescriptCode: {type: 'string', description: 'The script; return its result.'}, tab: TAB_INPUT},
       required: ['typescriptCode'],
     },
-    _meta: ALWAYS_LOAD,
   },
   {
     name: 'discover_tools',
@@ -65,7 +52,6 @@ const HUB_TOOLS: readonly HubTool[] = [
       properties: {toolNames: {type: 'array', items: {type: 'string'}}, tab: TAB_INPUT},
       required: ['toolNames'],
     },
-    _meta: ALWAYS_LOAD,
   },
   {
     name: 'wait_jobs',
@@ -75,7 +61,6 @@ const HUB_TOOLS: readonly HubTool[] = [
       type: 'object',
       properties: {jobs: {type: 'array', items: {type: 'string'}}, tab: TAB_INPUT},
     },
-    _meta: ALWAYS_LOAD,
   },
 ]
 
@@ -110,15 +95,6 @@ type Lookup = {owner: Usable | null; failure: Unreachable | null}
 
 type CallParams = {name: string; arguments?: Record<string, unknown>}
 
-type CallContext = {
-  mcpReq: {
-    id: string | number
-    signal: AbortSignal
-    _meta?: {progressToken?: string | number}
-    notify: (notification: {method: 'notifications/progress'; params: Record<string, unknown>}) => Promise<void>
-  }
-}
-
 export async function runHub(env: NodeJS.ProcessEnv, agent: InitHarnessId): Promise<CliOutcome> {
   const home = concivHome({env})
   const sessionVariable = initContributions[agent].hub?.sessionEnv
@@ -143,7 +119,7 @@ export async function runHub(env: NodeJS.ProcessEnv, agent: InitHarnessId): Prom
     }
   }
 
-  function callEngine(engine: Usable, params: CallParams, context: CallContext, timeout = NO_TIMEOUT_MS) {
+  function callEngine(engine: Usable, params: CallParams, context: ServerContext, timeout = NO_TIMEOUT_MS) {
     const progressToken = context.mcpReq._meta?.progressToken
     const signal = AbortSignal.any([context.mcpReq.signal, AbortSignal.timeout(timeout)])
     return withClient(engine.mcpUrl, signal, (client) =>
@@ -180,16 +156,16 @@ export async function runHub(env: NodeJS.ProcessEnv, agent: InitHarnessId): Prom
     }
   }
 
-  function readTabs(engine: Usable, args: Record<string, unknown>, context: CallContext) {
+  function readTabs(engine: Usable, args: Record<string, unknown>, context: ServerContext) {
     return callEngine(
       engine,
       {name: 'list_tabs', arguments: args},
-      {mcpReq: {...context.mcpReq, _meta: {}}},
+      {...context, mcpReq: {...context.mcpReq, _meta: {}}},
       ENGINE_READ_MS,
     )
   }
 
-  async function listAllTabs(context: CallContext) {
+  async function listAllTabs(context: ServerContext) {
     const engines = await readEngines()
     if (engines.usable.length === 0 && engines.unreachable.length === 0)
       return failed(cliErrors.NO_ENGINE_RUNNING({home}).message)
@@ -212,7 +188,7 @@ export async function runHub(env: NodeJS.ProcessEnv, agent: InitHarnessId): Prom
     return {content: [{type: 'text' as const, text: JSON.stringify(listing)}], structuredContent: listing}
   }
 
-  function lookUp(engine: Usable, tab: SessionId, context: CallContext): Promise<Lookup> {
+  function lookUp(engine: Usable, tab: SessionId, context: ServerContext): Promise<Lookup> {
     return readTabs(engine, {tab}, context).then(
       (answer) => {
         const tabs = TabsAnswerSchema.safeParse(answer)
@@ -223,7 +199,7 @@ export async function runHub(env: NodeJS.ProcessEnv, agent: InitHarnessId): Prom
     )
   }
 
-  async function tabOwner(engines: Engines, tab: SessionId, context: CallContext): Promise<Target> {
+  async function tabOwner(engines: Engines, tab: SessionId, context: ServerContext): Promise<Target> {
     const lookups = await Promise.all(engines.usable.map((engine) => lookUp(engine, tab, context)))
     const [owner, other] = lookups.flatMap((lookup) => lookup.owner ?? [])
     const missed = [...engines.unreachable, ...lookups.flatMap((lookup) => lookup.failure ?? [])]
@@ -242,7 +218,7 @@ export async function runHub(env: NodeJS.ProcessEnv, agent: InitHarnessId): Prom
     return {engine: owner, failure: null}
   }
 
-  async function target(tab: SessionId | undefined, context: CallContext): Promise<Target> {
+  async function target(tab: SessionId | undefined, context: ServerContext): Promise<Target> {
     const engines = await readEngines()
     if (tab !== undefined) return tabOwner(engines, tab, context)
     const [only, second] = engines.usable
@@ -260,7 +236,7 @@ export async function runHub(env: NodeJS.ProcessEnv, agent: InitHarnessId): Prom
   async function forward(
     params: CallParams,
     tab: SessionId | undefined,
-    context: CallContext,
+    context: ServerContext,
     resent = false,
   ): Promise<CallAnswer> {
     const picked = await target(tab, context)
@@ -273,7 +249,7 @@ export async function runHub(env: NodeJS.ProcessEnv, agent: InitHarnessId): Prom
     })
   }
 
-  async function callTool(params: CallParams, context: CallContext) {
+  async function callTool(params: CallParams, context: ServerContext) {
     if (!HUB_TOOLS.some((tool) => tool.name === params.name))
       return failed(cliErrors.HUB_TOOL_UNKNOWN({name: params.name}).message)
     const args = ArgumentsSchema.safeParse(params.arguments ?? {})
@@ -287,7 +263,9 @@ export async function runHub(env: NodeJS.ProcessEnv, agent: InitHarnessId): Prom
       {name: 'conciv', version: cliManifest.version},
       {capabilities: {tools: {listChanged: false}}, instructions: HUB_INSTRUCTIONS},
     )
-    server.server.setRequestHandler('tools/list', () => ({tools: [...HUB_TOOLS]}))
+    server.server.setRequestHandler('tools/list', () => ({
+      tools: HUB_TOOLS.map((tool) => ({...tool, _meta: {'anthropic/alwaysLoad': true}})),
+    }))
     server.server.setRequestHandler('tools/call', (request, context) => callTool(request.params, context))
     server.server.onerror = reportOffWire
     return server
