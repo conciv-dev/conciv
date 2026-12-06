@@ -272,9 +272,15 @@ function AssistantTurn(props: {
     if (joinsAbove()) return joinsBelow() ? RAIL_CARD_TEE : RAIL_CARD_ELBOW
     return joinsBelow() ? RAIL_CARD_HEAD : undefined
   })
+  const aboveEndsInChain = createMemo(() => {
+    const above = thread.turns[message.index() - 1]?.turn()
+    if (above === undefined) return false
+    const last = groupParts(above.parts, grouping().grouper, grouping().context).at(-1)
+    return last !== undefined && asGroupNode(last)?.key === CHAIN_GROUP_KEY
+  })
   const railContinues = createMemo(() => {
     const first = nodes()[0]
-    return joinsAbove() && first !== undefined && asGroupNode(first)?.key === CHAIN_GROUP_KEY
+    return joinsAbove() && first !== undefined && asGroupNode(first)?.key === CHAIN_GROUP_KEY && aboveEndsInChain()
   })
   const taggedCallId = createMemo(() => {
     const first = firstToolCall(parts())
@@ -365,7 +371,7 @@ function AssistantTurn(props: {
           items={items()}
           folded={folded()}
           headless={outside()}
-          joinsAbove={joinsAbove()}
+          joinsAbove={joinsAbove() && !(railContinues() && nodes()[0] === groupProps.node)}
           joinsBelow={joinsBelow()}
         />
       </Show>

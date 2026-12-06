@@ -24,7 +24,7 @@ export const trace = {
   'rail-reset': '[--rail-tick:none] [--rail-elbow:none]',
   'rail-at-half-gutter': `[--rail-at:${HALF_GUTTER}]`,
   'rail-join-above':
-    'not-first:before:content-empty not-first:before:absolute not-first:before:bottom-full not-first:before:h-chat-turn not-first:before:start-chat-mark not-first:before:w-px not-first:before:bg-chat-glyph not-first:before:pointer-events-none',
+    'before:content-empty before:absolute before:bottom-full before:h-chat-turn before:start-chat-mark before:w-px before:bg-chat-glyph before:pointer-events-none',
   'rail-card-elbow': `${RAIL_CARD_JOINED} before:w-[calc(var(--chat-trace-content)-var(--chat-trace-gutter)/2)] before:h-[calc(var(--chat-turn-gap)+var(--rail-at)+1px)] before:border-b before:rounded-es-xs`,
   'rail-card-tee': `${RAIL_CARD_JOINED} before:bottom-0 ${RAIL_CARD_TICK}`,
   'rail-card-head': `${RAIL_CARD} before:inset-y-0 ${RAIL_CARD_TICK}`,
