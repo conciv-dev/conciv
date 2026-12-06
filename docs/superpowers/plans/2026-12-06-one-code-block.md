@@ -16,6 +16,7 @@
 - No `shiki` or `@shikijs/*` import or dependency remains in `packages/` or `apps/storybook` (`apps/site` and `apps/site-snippets` are out of scope).
 - No `Worker`, `?worker`, `?worker&inline` or worker pool remains for code highlighting.
 - The code colours do not change: the theme keeps the name `conciv-code`, the prefix `--shiki-`, and the defaults in `ui-kit-chat/src/theme/code-theme-tokens.ts`; the `--shiki-token-*` values in `ui-kit-chat/src/theme/tokens.css` and the `shiki-paintless` rule in `uno-preset/src/code-surface.ts` stay.
+- Executors and their subagents never run tests (no vitest, e2e, storybook tests, browser checks): they run typecheck, build, lint and format only. The orchestrator runs every test, every fails-without-the-change check, and the browser video after reading the full diff. Steps below that say "run" a test are the orchestrator's.
 - Repo rules (AGENTS.md): functions not classes, no IIFEs, no module-level state in new code, no raw `createSignal`/`createEffect` in new Solid code unless no primitive fits (say why in the PR), no `as`/`any`, UnoCSS classes only, no code comments.
 - Test budgets do not grow: `@conciv/ui-kit-chat` 2, `@internal/frontend-defaults` 138; extend existing journeys.
 - Every commit: local only, no push, no PR. Gates before each commit: `env TURBO_CONCURRENCY=70% turbo run typecheck --filter=<pkg>` and `turbo run test --filter=<pkg>` for each touched package, `pnpm lint`, `pnpm format`, `fallow audit --format json --quiet --explain --gate-marker agent`.
@@ -33,6 +34,7 @@
 ### Task 1: solid-diffs uses Highlights, with no pool
 
 **Files:**
+
 - Create: `packages/solid-diffs/src/highlighter.ts`
 - Modify: `packages/solid-diffs/src/code-block.tsx`, `file-diff.tsx`, `patch-diff.tsx`, `solid-diffs.tsx`
 - Delete: `packages/solid-diffs/src/worker-pool.ts`
@@ -40,6 +42,7 @@
 - Test: `packages/frontend-defaults/test/e2e/pane.e2e.test.tsx` (journey "a reply with a diagram")
 
 **Interfaces:**
+
 - Produces, from `@conciv/solid-diffs`:
   - `withHighlights<Options extends {preferredHighlighter?: HighlighterTypes}>(options: Options | undefined): Options & {preferredHighlighter: 'highlights'}` (internal, in `highlighter.ts`)
   - `preloadCodeHighlighter(theme: string): void`, calling pierre's `preloadHighlighter({themes: [theme], langs: [], preferredHighlighter: 'highlights'})` and ignoring a rejection
@@ -59,6 +62,7 @@
 ### Task 2: a streaming code block streams through FileStream; conciv's Shiki highlighter goes
 
 **Files:**
+
 - Create: `packages/solid-diffs/src/code-stream.tsx`
 - Modify: `packages/solid-diffs/src/solid-diffs.tsx` (export it)
 - Modify: `packages/ui-kit-chat/src/tools/styled/code-diff-view.tsx`, `packages/ui-kit-chat/src/tools/styled/code-block.tsx`
@@ -67,6 +71,7 @@
 - Test: `packages/frontend-defaults/test/e2e/pane.e2e.test.tsx` (journey "stopping and sending again", first test)
 
 **Interfaces:**
+
 - Consumes: `withHighlights` (Task 1).
 - Produces:
   - `SolidCodeStream(props: {file: FileContents; options?: FileOptions<undefined, undefined>; class?: string; style?: JSX.CSSProperties}): JSX.Element` from `@conciv/solid-diffs`.
@@ -91,13 +96,26 @@
 - [ ] **Step 6: Run the tests and the gates.** `turbo run test --filter=@internal/frontend-defaults` and `--filter=@conciv/ui-kit-chat`: PASS. `pnpm --filter @internal/storybook test` (or the repo's storybook test command): the `markdown.stories.tsx` and tool card stories PASS.
 - [ ] **Step 7: Commit.** `feat(ui-kit-chat): a streaming code block streams through pierre's FileStream, and conciv's own Shiki highlighter is gone`
 
+### Task 2b: bump @pierre/diffs to 1.7.2 (Highlights 0.6.0)
+
+Decided with the maintainer: the latest Highlights. `@pierre/diffs` pins it, so the bump is `@pierre/diffs` 1.6.2 to 1.7.2, which brings `@pierre/highlights` 0.6.0. The APIs this plan uses (`FileStream`, `createCSSVariablesTheme`, `registerCustomTheme`, `preloadHighlighter`, `getSharedHighlighter`) are unchanged between the two; `File` and `FileDiff` gained options, and patch parsing moved to `@pierre/patches`.
+
+**Files:** every `package.json` that names `@pierre/diffs` (`packages/solid-diffs`, and any other `grep -rln '"@pierre/diffs"' packages apps --include=package.json` finds), `pnpm-lock.yaml`.
+
+- [ ] **Step 1:** set `@pierre/diffs` to `1.7.2` in each; `pnpm install`; check `pnpm why @pierre/highlights` shows only `0.6.0`.
+- [ ] **Step 2:** typecheck and build every package that imports `@pierre/diffs` or `@conciv/solid-diffs`; fix type breaks at their call sites.
+- [ ] **Step 3:** the orchestrator runs the tests of `@conciv/solid-diffs`, `@conciv/ui-kit-chat`, `@conciv/ui-kit-chat-tools`, `@internal/frontend-defaults` and the storybook stories with diffs (`file-diff.stories.tsx`, `code-block.stories.tsx`, the tool card stories).
+- [ ] **Step 4: Commit.** `chore(solid-diffs): @pierre/diffs 1.7.2, so code highlights with @pierre/highlights 0.6.0`
+
 ### Task 3: compact snippets and mermaid fallbacks use the code block; Shiki's language list goes
 
 **Files:**
+
 - Modify: `packages/ui-kit-chat/src/styled/markdown-renderer.tsx` (`MermaidDiagram`, `MarkdownRenderer` compact branch, `highlightableLanguage`, `languageName`)
 - Test: `packages/frontend-defaults/test/e2e/pane.e2e.test.tsx` ("a reply with a diagram"), `packages/frontend-defaults/test/e2e/sessions.e2e.test.tsx` ("past sessions the CLI started"), `packages/frontend-defaults/test/fixtures/past-sessions.ts:28`
 
 **Interfaces:**
+
 - Consumes: `CodeBlockContent` (existing), `FenceCard` (existing).
 
 - [ ] **Step 1: Change the tests.**
@@ -109,8 +127,8 @@
   - `MermaidDiagram`: when there is no drawing (loading or failed), render `<FenceCard language="mermaid" code={props.code} />` in place of the `<pre aria-busy>`; keep `aria-busy` on the wrapper while `busy()`.
   - Compact `MarkdownRenderer`: pass a `highlightCode` that returns a view rendering `CodeBlockContent` with `file={{name: language || 'text', lang: language, contents}}` and no `CodeBlock` wrapper, so the snippet has no header and no Copy button (a button inside a combobox option is not allowed).
   - `highlightableLanguage`: delete; pass the fence language through (Highlights renders an unknown language as plain text).
-  - `languageName`: the header label is the fence's language as written, `'Text'` when empty. Delete the `shiki/langs` import. (Decision recorded with the maintainer; see the handoff.)
-  - Update every test and story that names a code group by the Shiki display name: `pane.e2e.test.tsx:61,211` (`'TypeScript'` becomes `'ts'`), `ui-kit-chat/src/styled/markdown.stories.tsx:142-143`, `ui-kit-chat-tools/src/styled/tools/discovered-apis-card.stories.tsx:91`.
+  - `languageName`: the header label is the fence's language as written, lowercased, and `'text'` when empty, with no name map (decided with the maintainer; TanStack, streamdown and `@pierre/words` do the same). Delete the `shiki/langs` import.
+  - Update every test and story that names a code group by the Shiki display name: `pane.e2e.test.tsx:61,211` (`'TypeScript'` becomes `'ts'`; the streamed `'JavaScript'` group of the rewritten-fence assertion becomes `'js'`), `ui-kit-chat/src/styled/markdown.stories.tsx:142-143`, `ui-kit-chat-tools/src/styled/tools/discovered-apis-card.stories.tsx:91`.
 - [ ] **Step 4: Unknown language, complete (Focus 2).** In the diagram journey's complete reply, add a ` ```foo ` fence and assert its text is visible inside `group` `'foo'`.
 - [ ] **Step 5: Run the tests and the gates.** PASS.
 - [ ] **Step 6: Commit.** `feat(ui-kit-chat): a compact snippet and a mermaid fallback show the code block, and code blocks need no Shiki language list`
@@ -118,6 +136,7 @@
 ### Task 4: Shiki leaves the build; proof
 
 **Files:**
+
 - Modify: `packages/ui-kit-chat/package.json` (drop `shiki`, `@shikijs/langs-precompiled`), `apps/storybook/package.json` (same, if nothing else imports them), `apps/storybook/src/storybook/main.ts:59-78`, `packages/unplugin/src/core/vite.ts:372-390` (`EMBED_LATE_DISCOVERED_DEPENDENCIES`), `pnpm-lock.yaml`
 - Create: `.changeset/one-code-block.md`
 
@@ -125,15 +144,26 @@
 - [ ] **Step 2: Late-discovered dependencies.** Run the tanstack-start example in dev (`pnpm turbo run build --filter=@conciv/app` first per AGENTS.md if needed), open a reply with a code block, and watch the Vite log. If Vite reports new dependencies optimized and reloads, add the reported entries (for example `'@conciv/solid-diffs > @pierre/diffs > @pierre/highlights'`) to `EMBED_LATE_DISCOVERED_DEPENDENCIES`. Expected after: no reload.
 - [ ] **Step 3: Check nothing is left.** `grep -rn "shiki\|@shikijs" packages apps/storybook --include='*.ts' --include='*.tsx' --include='package.json' | grep -v node_modules | grep -v /dist/` prints only the `--shiki-*` CSS variable names and `shiki-paintless`. `grep -rn "worker" packages/solid-diffs/src packages/ui-kit-chat/src` prints nothing about highlighting.
 - [ ] **Step 4: Changeset** `.changeset/one-code-block.md`, patch for `@conciv/app` (and any other published `@conciv/*` package touched: `@conciv/solid-diffs`, `@conciv/ui-kit-chat`, `@conciv/unplugin`): "Every code block, streaming or complete, renders with @pierre/diffs on the Highlights backend; no highlight worker is downloaded." Check: `pnpm conciv-publish check-changesets --require-coverage --base origin/main`.
-- [ ] **Step 5: Browser proof** (playwright-cli), saved under `/private/tmp/claude-501/s/343446125706/scratchpad/one-code-block/`:
-  - tanstack-start example and the root e2e `nextjs` app: a reply with a TypeScript and a Python block, screenshots while streaming and after; light and dark (Focus 5).
-  - A diff card and a tool card with code are coloured.
-  - A session picker search snippet with a code block.
-  - `performance.getEntriesByType('resource')` and DevTools show no worker; bytes transferred for the reply on `origin/main` and after.
+- [ ] **Step 5: Leftovers from Tasks 1–2.**
+  - `SolidCodeStream`: keep the setup promise with the `setUp` marker and return it, so an overlapping fetch does not read `ready` while the setup it skipped later rejects.
+  - The plain `<pre>` fallback gets the same padding as the highlighted layout.
+  - `preloadCodeHighlighter` logs a rejection instead of dropping it.
+  - The double space in `CodeStreamView`'s and `CodeBlockStream`'s class strings.
+  - `packages/solid-diffs/tsconfig.json`: drop the `vite/client` types if nothing needs them now.
+- [ ] **Step 6: Browser proof, as a video** (the orchestrator; `playwright-cli video-start`, one `video-chapter` per case), saved under `/private/tmp/claude-501/s/343446125706/scratchpad/one-code-block/`. Screenshots are not enough. On the tanstack-start example with a real agent reply streaming:
+  - a TypeScript and a Python block coloured while streaming and the same when complete;
+  - a fence in an unknown language and one with no language, as plain text;
+  - a fence rewritten mid-stream showing only the new text;
+  - Stop pressed inside a code block, the block intact and no console error;
+  - a failing mermaid diagram falling back to the code block next to one that draws;
+  - a tool card with code and a diff card, coloured;
+  - the session picker search with a code snippet;
+  - light and dark (Focus 5);
+  - DevTools with no worker; bytes transferred for the reply on `origin/main` and after.
   - The perf gate: `pnpm --filter @internal/frontend-defaults test:perf` PASS (Focus 4).
-- [ ] **Step 6: Gates and commit.** All gates; `pnpm build:affected`. Commit `chore: shiki leaves the widget build and storybook`.
+- [ ] **Step 7: Gates and commit.** All gates; `pnpm build:affected`. Commit `chore: shiki leaves the widget build and storybook`.
 
 ## Execution notes
 
-- Order matters: Task 1 before 2 (`withHighlights`), Task 2 before 3 (the renderer file is rewritten in 2).
-- The executor reports, per task: the diff, the test output, and for Tasks 2–3 the browser screenshots.
+- Order matters: Task 1 before 2 (`withHighlights`), Task 2 before 2b, 2b before 3 (the renderer file is rewritten in 2).
+- The executor reports, per task: the diff, the gates it ran, and why each new assertion fails without the change. The orchestrator runs the tests and records the video.
