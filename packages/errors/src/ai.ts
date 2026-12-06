@@ -36,6 +36,13 @@ export const aiErrors = /* @__PURE__ */ defineErrorCatalog('ai', {
     why: 'A caller bound to a conciv session acts only in that session, and only the conciv hub names a tab to act in.',
     fix: 'Leave tab out to act in your own session.',
   },
+  TOOL_SCHEMA_UNREADABLE: {
+    status: 500,
+    message: ({tool, reason}: {tool: string; reason: string}) =>
+      `tool ${tool} is left out of the tool list: its schema cannot be read (${reason})`,
+    why: 'Its input or output schema cannot be turned into JSON Schema or a TypeScript signature.',
+    fix: 'Fix the schema the tool declares.',
+  },
   TOOL_NOT_IN_SESSION: {
     status: 404,
     message: ({name, session}: {name: string; session: string}) =>

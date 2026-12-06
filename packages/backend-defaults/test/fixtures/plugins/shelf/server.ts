@@ -36,6 +36,21 @@ export default Plugin.define({
           }),
       })
       tools.add({
+        name: 'shelf_stamp',
+        description: 'Stamp a shelf with a big serial number',
+        input: z.object({serial: z.bigint()}),
+        output: z.object({stamped: z.boolean()}),
+        execute: () => Effect.succeed({output: {stamped: true}}),
+      })
+      tools.add({
+        name: 'shelf_stamp_direct',
+        description: 'Stamp a shelf with a big serial number, called by its own name',
+        input: z.object({serial: z.bigint()}),
+        output: z.object({stamped: z.boolean()}),
+        options: {codemode: false},
+        execute: () => Effect.succeed({output: {stamped: true}}),
+      })
+      tools.add({
         name: 'shelf_reset',
         description: 'Put every book back in order',
         input: z.object({shelf: z.number().int().optional()}),

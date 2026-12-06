@@ -38,9 +38,11 @@ describe.concurrent('agent tools', () => {
     const before = await widget.sessions.list({includeHidden: true})
     const outside = engine.outside()
 
-    expect((await (await mcpAgent(engine)).listTools()).tools.map((tool) => tool.name)).toEqual(
-      expect.arrayContaining(['execute_typescript', 'discover_tools', 'wait_jobs', 'list_tabs']),
+    const listed = (await (await mcpAgent(engine)).listTools()).tools.map((tool) => tool.name)
+    expect(listed).toEqual(
+      expect.arrayContaining(['execute_typescript', 'discover_tools', 'wait_jobs', 'list_tabs', 'shelf_reset']),
     )
+    expect(listed).not.toContain('shelf_stamp_direct')
     const described = await outside.describe()
     expect(await widget.sessions.list({includeHidden: true})).toEqual(before)
     expect(described.execute).toMatch(
@@ -48,6 +50,7 @@ describe.concurrent('agent tools', () => {
     )
     expect(described.execute).toContain('shelf_count')
     expect(described.execute).not.toContain('shelf_reset')
+    expect(described.execute).not.toContain('shelf_stamp')
     expect(described.discover).toMatch(
       /^Return the full TypeScript signature, description and declared errors of named sandbox capabilities\./,
     )
@@ -72,20 +75,22 @@ describe.concurrent('agent tools', () => {
 
     await openTab(engine)
     const hub = await mcpAgent(engine)
-    expect(await hub.callTool({name: 'shelf_reset', arguments: {tab: engine.session.id}})).toEqual({
+    expect(await hub.callTool({name: 'shelf_reset', arguments: {tab: engine.session.id, input: {}}})).toEqual({
       content: [{type: 'text', text: '{"reset":true}'}],
     })
-    expect(await hub.callTool({name: 'shelf_reset', arguments: {tab: engine.session.id, shelf: 'poetry'}})).toEqual({
+    expect(
+      await hub.callTool({name: 'shelf_reset', arguments: {tab: engine.session.id, input: {shelf: 'poetry'}}}),
+    ).toEqual({
       content: [
         {
           type: 'text',
-          text: 'Input validation error: Invalid arguments for tool shelf_reset: data/shelf must be integer',
+          text: 'Input validation error: Invalid arguments for tool shelf_reset: data/input/shelf must be integer',
         },
       ],
       isError: true,
     })
     const {sessionId: closed} = await widget.sessions.create()
-    expect(await hub.callTool({name: 'shelf_reset', arguments: {tab: closed}})).toEqual({
+    expect(await hub.callTool({name: 'shelf_reset', arguments: {tab: closed, input: {}}})).toEqual({
       content: [{type: 'text', text: `${aiErrors.TAB_NOT_OPEN.code}: ${aiErrors.TAB_NOT_OPEN({tab: closed}).message}`}],
       isError: true,
     })

@@ -22,13 +22,21 @@ export type OutsideAgent = {client?: string; tab?: string}
 
 export type OutsideReply = CodeReply
 
+export type OutsideCallOptions = {waitJob?: boolean}
+
 export type Outside = {
   describe: () => Promise<{execute: string; discover: string | null}>
-  discover: (toolNames: string[]) => Promise<OutsideReply>
-  call: (name: string, input?: unknown) => Promise<OutsideReply>
-  execute: (typescriptCode: string) => Promise<OutsideReply>
+  discover: (toolNames: string[], options?: OutsideCallOptions) => Promise<OutsideReply>
+  call: (name: string, input?: unknown, options?: OutsideCallOptions) => Promise<OutsideReply>
+  execute: (typescriptCode: string, options?: OutsideCallOptions) => Promise<OutsideReply>
   wait: (jobs?: string[]) => Promise<OutsideReply>
 }
+
+const RunningSchema = z.object({job: z.string(), status: z.literal('running')})
+
+const HandedOffSchema = z.union([RunningSchema, z.object({result: RunningSchema})])
+
+const WaitedSchema = z.object({jobs: z.array(z.object({job: z.string(), status: z.string()}))})
 
 async function connected<Value>(
   apiBase: string,
@@ -51,6 +59,32 @@ async function connected<Value>(
   }
 }
 
+function replyJson(reply: OutsideReply): unknown {
+  const text = reply.content.map((part) => (part.type === 'text' ? part.text : '')).join('')
+  try {
+    return JSON.parse(text)
+  } catch {
+    return null
+  }
+}
+
+function handedOffJob(reply: OutsideReply): string | null {
+  const parsed = HandedOffSchema.safeParse(replyJson(reply))
+  if (!parsed.success) return null
+  return 'result' in parsed.data ? parsed.data.result.job : parsed.data.job
+}
+
+async function followJob(
+  reply: OutsideReply,
+  waitJobs: (jobs: string[]) => Promise<OutsideReply>,
+): Promise<OutsideReply> {
+  const job = handedOffJob(reply)
+  if (job === null) return reply
+  const waited = await waitJobs([job])
+  const entry = WaitedSchema.safeParse(replyJson(waited)).data?.jobs.find((each) => each.job === job)
+  return entry?.status === 'running' ? followJob(reply, waitJobs) : waited
+}
+
 function readReply(raw: unknown): OutsideReply {
   const reply = ReplySchema.parse(raw)
   return reply.isError === true ? {content: reply.content, isError: true} : {content: reply.content}
@@ -63,7 +97,11 @@ export function outsideAgent(apiBase: string, token: string, agent: OutsideAgent
     connected(apiBase, token, client, async (mcp) =>
       readReply(await mcp.callTool({name, arguments: {...args, ...tab}})),
     )
-  const execute = (typescriptCode: string): Promise<OutsideReply> => callTool('execute_typescript', {typescriptCode})
+  const waitJobs = (jobs?: string[]) => callTool('wait_jobs', jobs === undefined ? {} : {jobs})
+  const followed = async (reply: Promise<OutsideReply>, options: OutsideCallOptions = {}): Promise<OutsideReply> =>
+    options.waitJob === true ? followJob(await reply, waitJobs) : reply
+  const execute = (typescriptCode: string, options?: OutsideCallOptions): Promise<OutsideReply> =>
+    followed(callTool('execute_typescript', {typescriptCode}), options)
   return {
     describe: () =>
       connected(apiBase, token, client, async (mcp) => {
@@ -71,12 +109,12 @@ export function outsideAgent(apiBase: string, token: string, agent: OutsideAgent
         const described = (name: string) => tools.find((tool) => tool.name === name)?.description ?? null
         return {execute: described('execute_typescript') ?? '', discover: described('discover_tools')}
       }),
-    discover: (toolNames) => callTool('discover_tools', {toolNames}),
-    call: (name, input) =>
+    discover: (toolNames, options) => followed(callTool('discover_tools', {toolNames}), options),
+    call: (name, input, options) =>
       Promise.resolve()
         .then(() => externalCallProgram(name, input))
-        .then(execute),
+        .then((program) => execute(program, options)),
     execute,
-    wait: (jobs) => callTool('wait_jobs', jobs === undefined ? {} : {jobs}),
+    wait: waitJobs,
   }
 }

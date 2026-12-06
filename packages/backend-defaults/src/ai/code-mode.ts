@@ -258,11 +258,9 @@ function typeText(schema: Record<string, unknown>, name: string): string {
   return rendered.declaration.startsWith(prefix) ? rendered.declaration.slice(prefix.length) : rendered.name
 }
 
-export function withProperty(tool: string, schema: SchemaInput, name: string, property: JSONSchema): JSONSchema {
-  const json = convertSchemaToJsonSchema(schema) ?? {type: 'object', properties: {}}
-  if (json.properties?.[name] !== undefined)
-    throw new Error(`tool ${tool} already takes an input named ${name}, which conciv's MCP adds to every tool`)
-  return {...json, properties: {...json.properties, [name]: property}}
+export function nestedInput(schema: SchemaInput, tab: JSONSchema): JSONSchema {
+  const input = convertSchemaToJsonSchema(schema) ?? {type: 'object', properties: {}}
+  return {type: 'object', properties: {tab, input}, required: ['input']}
 }
 
 export function describeSchemas(

@@ -5,7 +5,7 @@ import type {Maker} from '@conciv/protocol/schema/identifier'
 import {EvlogError} from 'evlog'
 import {approvalDenied, CodeFilesCapability, describeSchemas} from './ai.js'
 import {aiErrors, causeFrom} from '@conciv/errors'
-import {cappedValue, safeStringify} from '@conciv/protocol'
+import {cappedValue, failureText, safeStringify} from '@conciv/protocol'
 import {Agent, Permission, SessionSchema, Tool, ToolRuntime} from '@conciv/backend-app-api'
 import * as CodeMode from './codemode/codemode.js'
 import * as CodeModeCatalog from './core/codemode/catalog.js'
@@ -425,11 +425,23 @@ function valueParts(value: unknown): ChatContentPart[] {
 export type ToolCatalog = {
   inventory: CodeModeCatalog.Inventory | null
   direct: CodeCapability[]
+  leftOut: EvlogError[]
+}
+
+function readableSchemas(capability: CodeCapability): Effect.Effect<CodeCapability, EvlogError> {
+  return Effect.try({
+    try: () => {
+      describeSchemas(capability.inputSchema, capability.outputSchema)
+      return capability
+    },
+    catch: (cause) => aiErrors.TOOL_SCHEMA_UNREADABLE({tool: capability.name, reason: failureText(cause)}),
+  })
 }
 
 export function toolCatalog(capabilities: readonly CodeCapability[], codeMode: boolean): ToolCatalog {
   const [sandboxed, direct] = partition(capabilities, (capability) => codeMode && capability.direct !== true)
-  return {inventory: sandboxed.length === 0 ? null : sandboxDiscovery(sandboxed).inventory, direct}
+  const [readable, leftOut] = Effect.runSync(Effect.partition(sandboxed, readableSchemas))
+  return {inventory: readable.length === 0 ? null : sandboxDiscovery(readable).inventory, direct, leftOut}
 }
 
 export function chatToolSet(

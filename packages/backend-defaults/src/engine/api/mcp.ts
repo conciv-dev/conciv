@@ -1,8 +1,9 @@
 import {Effect} from 'effect'
+import {aiErrors} from '@conciv/errors'
 import {Hono} from 'hono'
 import {z} from 'zod'
 import {defineTool} from '@conciv/types/chat-tool-types'
-import {safeStringify, type CodeReply, type EngineStaleness} from '@conciv/protocol'
+import {failureText, safeStringify, type CodeReply, type EngineStaleness} from '@conciv/protocol'
 import {HTTPException} from 'hono/http-exception'
 import {
   CONCIV_CLAUDE_SESSION_HEADER,
@@ -13,8 +14,8 @@ import {
   type HarnessSessionId,
 } from '@conciv/types/chat-types'
 import corePackage from '../../../package.json' with {type: 'json'}
-import type {ToolCatalog} from '../../backend-defaults.js'
-import {createMCPServer, DISCOVER_DESCRIPTION, withProperty} from '../../ai.js'
+import type {CodeCapability, ToolCatalog} from '../../backend-defaults.js'
+import {createMCPServer, DISCOVER_DESCRIPTION, nestedInput} from '../../ai.js'
 import {loopbackHostAllowlist} from '../lib/cors.js'
 import {callTrace} from './call-trace.js'
 import {
@@ -60,7 +61,7 @@ const WaitJobsToolSchema = WaitJobsInputSchema.extend({tab: TabSchema})
 
 const ListTabsToolSchema = z.object({tab: TabSchema})
 
-const DirectArgsSchema = z.looseObject({tab: TabSchema})
+const DirectArgsSchema = z.object({tab: TabSchema, input: z.unknown()})
 
 export type McpVars = {mcp: CallDeps}
 
@@ -110,20 +111,25 @@ function engineTools(deps: CallDeps, catalog: ToolCatalog, staleness: EngineStal
         deps.runtime.runFork(Effect.logWarning('[mcp] a tool call failed outside its tool', {error}))
         return failedReply(error)
       })
-  const directTools = catalog.direct.map((capability) =>
-    defineTool({
-      name: capability.name,
-      description: capability.description,
-      inputSchema: withProperty(capability.name, capability.inputSchema, 'tab', {
-        type: 'string',
-        description: TAB_DESCRIPTION,
-      }),
-    }).server((args) => {
-      const parsed = DirectArgsSchema.safeParse(args)
-      if (!parsed.success) return failedReply(parsed.error)
-      const {tab, ...input} = parsed.data
-      return inSession(tab, 'act', (code) => code.direct(capability.name, input))
-    }),
+  const directTool = (capability: CodeCapability) =>
+    Effect.try({
+      try: () =>
+        defineTool({
+          name: capability.name,
+          description: capability.description,
+          inputSchema: nestedInput(capability.inputSchema, {type: 'string', description: TAB_DESCRIPTION}),
+        }).server((args) => {
+          const parsed = DirectArgsSchema.safeParse(args)
+          if (!parsed.success) return failedReply(parsed.error)
+          return inSession(parsed.data.tab, 'act', (code) => code.direct(capability.name, parsed.data.input))
+        }),
+      catch: (cause) => aiErrors.TOOL_SCHEMA_UNREADABLE({tool: capability.name, reason: failureText(cause)}),
+    })
+  const [directTools, leftOut] = Effect.runSync(Effect.partition(catalog.direct, directTool))
+  deps.runtime.runFork(
+    Effect.forEach([...catalog.leftOut, ...leftOut], (error) =>
+      Effect.logError('[mcp] a tool is left out of the tool list', {code: error.code, error}),
+    ),
   )
   return [...sandboxTools(catalog, staleness, inSession), ...directTools, listTabsTool(deps, request)]
 }
