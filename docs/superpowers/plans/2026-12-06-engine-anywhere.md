@@ -211,13 +211,12 @@ Memory journal semantics: one `Ref` holding `{sequences: Map, events: Map<aggreg
 - Create: `packages/oxlint-plugin/src/no-node-import.js` (reports an `ImportDeclaration`, `ExportNamedDeclaration`/`ExportAllDeclaration` with a source, or a dynamic `import()` of a literal, whose specifier satisfies `isBuiltin` from `node:module` or is in `['glob']`; message names the specifier and says to use an Effect service from the plugin context)
 - Modify: `packages/oxlint-plugin/src/plugin.js` (register it), `packages/oxlint-plugin/src/README.md`
 - Modify: `packages/backend-plugin-api/src/README.md` (a plugin's engine part takes `FileSystem`, `Path` and `ChildProcessSpawner` from its context and imports no Node module; `conciv/no-node-import` enforces it)
-- Modify: `.oxlintrc.json`: an override for `packages/plugins/*/src/**` turning `conciv/no-node-import` to `error`, and a later override turning it `off` for `packages/plugins/{design,ios,whiteboard,tanstack,recorder}/src/**` (that list only shrinks)
+- Modify: `.oxlintrc.json`: one override turning `conciv/no-node-import` to `error` for the browser-ready plugins by name, today only `packages/plugins/page/src/**` (the playground decides which plugins join; the others stay on Node, maintainer 2026-12-06)
 
 - [ ] **Step 1:** Write the rule; follow the shape of an existing rule in the plugin (e.g. `no-inner-html.js`) and its tests if the plugin has them.
-- [ ] **Step 2:** `pnpm lint`. Expected: exit 0 (page is clean after Task 5, the five others are off).
+- [ ] **Step 2:** `pnpm lint`. Expected: exit 0 (page is clean after Task 5; the rule covers only page).
 - [ ] **Step 3:** Check it bites: add `import {join} from 'node:path'` to `packages/plugins/page/src/page.ts`, run `pnpm lint`, expect one `conciv/no-node-import` error, then revert that line.
-- [ ] **Step 4:** File one GitHub issue per plugin still off the rule (design, ios, whiteboard, tanstack, recorder), each listing that plugin's Node imports (`git grep -n "from 'node:" packages/plugins/<name>/src`) and the services that replace them; link them in the PR body.
-- [ ] **Step 5:** Commit `feat(oxlint-plugin): no-node-import, a plugin's code imports no Node module`.
+- [ ] **Step 4:** Commit `feat(oxlint-plugin): no-node-import, a plugin's code imports no Node module`.
 
 ---
 

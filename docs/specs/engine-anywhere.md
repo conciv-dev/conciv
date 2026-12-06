@@ -100,8 +100,10 @@ Plugins (non-test sources) that import Node: page (`files.ts`, `grabs.ts`, `symb
   for the inline source map, not `Buffer`.
 - `tools.ts`: Effect's base64 encoding for the image data URI, not `Buffer`.
 - A lint rule, `conciv/no-node-import` (our oxlint plugin), errors on a Node import in a plugin's `src` (tests excluded).
-  It is on for page in this change. Design, ios, whiteboard, tanstack and recorder move one plugin per PR afterwards;
-  until then the rule is off for those packages by name in the oxlint config, and that list only shrinks.
+  Not every plugin has to run in a browser (maintainer, 2026-12-06): the playground names the plugins it needs, and
+  only those are browser-ready. The rule is on by name for those plugins (page in this change); a plugin the
+  playground adds later is moved onto services and added to the list in the same PR. Design, ios, whiteboard,
+  tanstack and recorder stay as they are and run only on the Node engine.
   A plugin that runs processes (ios builds, git) uses Effect's `ChildProcessSpawner` service, which the Node engine
   provides and the browser layer fails with a clear error.
 
@@ -173,7 +175,7 @@ This lands in PR 4, with the fake engine change.
 
 ## Outside this spec
 
-- The five plugins still on Node imports get one issue each, filed with PR 3.
+- Which plugins the playground needs beyond page is decided in the playground plan, per demo.
 - #1422 (open) changes `packages/plugins/page/src/tools.ts`, which PR 3 also changes; whichever lands second rebases.
 - The playground will load the plugin host, Effect and drizzle's table definitions into the docs page. Its bundle cost
   is measured in the playground's step 2, not here.
