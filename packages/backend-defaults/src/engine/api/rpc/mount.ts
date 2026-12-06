@@ -34,6 +34,7 @@ import type {
   Integration,
   ConfigPolicy,
   Database,
+  EventJournal,
   InstructionEntry,
   KV,
   Location,
@@ -68,6 +69,7 @@ export type EngineServices =
   | Skill.Interface
   | SkillInstructions.Interface
   | Bus.Interface
+  | EventJournal.Interface
   | Location.Interface
   | Plugin.Interface
   | Database.Interface

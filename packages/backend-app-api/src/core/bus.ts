@@ -2,10 +2,7 @@ import {Cause, Clock, Context, Effect, Equal, Layer, Option, PubSub, Schema, Str
 import * as Event from '@conciv/protocol/schema/event'
 import * as Identifier from '@conciv/protocol/schema/identifier'
 import type * as EventLog from '../schema/event-log.js'
-import {and, asc, eq, gt, isNull, lte, sql} from 'drizzle-orm'
-import * as Database from './database/database.js'
-import {EventSequenceTable, EventTable} from './event/sql.js'
-import {sessions as SessionTable} from './session/sql.js'
+import * as EventJournal from './event/journal.js'
 import type * as Location from '@conciv/protocol/schema/location'
 import * as KeyedMutex from './effect/keyed-mutex.js'
 import {coreErrors} from '@conciv/errors'
@@ -16,35 +13,6 @@ import type {SessionId} from '@conciv/protocol/schema/session-id'
 
 export type Subscriber<D extends Event.Definition = Event.Definition> = (event: Event.Payload<D>) => Effect.Effect<void>
 export type Unsubscribe = Effect.Effect<void>
-
-export const latestSequence = Effect.fn('Bus.latestSequence')(function* (
-  db: Database.Interface['db'],
-  aggregateId: string,
-) {
-  const row = yield* db
-    .select({seq: EventSequenceTable.seq})
-    .from(EventSequenceTable)
-    .where(eq(EventSequenceTable.aggregate_id, aggregateId))
-    .get()
-    .pipe(Effect.orDie)
-  return row?.seq ?? -1
-})
-
-export const reserveSequence = Effect.fn('Bus.reserveSequence')(function* (
-  db: Database.Interface['db'],
-  aggregateId: string,
-  seq: number,
-) {
-  yield* db
-    .insert(EventSequenceTable)
-    .values([{aggregate_id: aggregateId, seq}])
-    .onConflictDoUpdate({
-      target: EventSequenceTable.aggregate_id,
-      set: {seq: sql`max(${EventSequenceTable.seq}, ${seq})`},
-    })
-    .run()
-    .pipe(Effect.orDie)
-})
 
 export type SerializedEvent = {
   readonly id: Event.Id
@@ -175,7 +143,7 @@ export function configured(options?: Options) {
       const projectors = new Map<string, Subscriber[]>()
       const listeners = new Array<Subscriber>()
       const durableLocks = KeyedMutex.makeUnsafe<string>()
-      const {db} = yield* Database.Service
+      const journal = yield* EventJournal.Service
       const logReadPageSize = options?.logReadPageSize ?? 512
       const persist = options?.persist ?? false
       const sessions = new Map<SessionId, Location.Ref>()
@@ -198,13 +166,8 @@ export function configured(options?: Options) {
           let ref = updates.has(owner) ? updates.get(owner) : sessions.get(owner)
           if (!ref && !updates.has(owner)) {
             if (engine) {
-              const row = yield* db
-                .select({id: SessionTable.id})
-                .from(SessionTable)
-                .where(and(eq(SessionTable.id, owner), isNull(SessionTable.deletedAt)))
-                .get()
-                .pipe(Effect.orDie)
-              ref = row ? {directory: engine.directory, workspaceId: engine.workspaceId} : undefined
+              const alive = yield* journal.sessionAlive(owner)
+              ref = alive ? {directory: engine.directory, workspaceId: engine.workspaceId} : undefined
             }
             updates.set(owner, ref)
           }
@@ -262,15 +225,10 @@ export function configured(options?: Options) {
           const list = projectors.get(versionedType(definition.type, durable.version)) ?? []
           return yield* Effect.uninterruptible(
             Effect.gen(function* () {
-              const committed = yield* db
-                .transaction(() =>
+              const committed = yield* journal
+                .transaction(
                   Effect.gen(function* () {
-                    const row = yield* db
-                      .select({seq: EventSequenceTable.seq, ownerID: EventSequenceTable.owner_id})
-                      .from(EventSequenceTable)
-                      .where(eq(EventSequenceTable.aggregate_id, aggregateId))
-                      .get()
-                      .pipe(Effect.orDie)
+                    const row = yield* journal.sequence(aggregateId)
                     const latest = row?.seq ?? -1
                     const encode = () =>
                       Schema.encodeUnknownSync(definition.data)(event.data) as Record<string, unknown>
@@ -284,12 +242,7 @@ export function configured(options?: Options) {
                     }
                     if (input && input.seq <= latest) {
                       if (!persist) return
-                      const stored = yield* db
-                        .select()
-                        .from(EventTable)
-                        .where(and(eq(EventTable.aggregate_id, aggregateId), eq(EventTable.seq, input.seq)))
-                        .get()
-                        .pipe(Effect.orDie)
+                      const stored = yield* journal.eventAt(aggregateId, input.seq)
                       if (
                         stored?.id === event.id &&
                         stored.type === versionedType(definition.type, durable.version) &&
@@ -297,12 +250,7 @@ export function configured(options?: Options) {
                         Equal.equals(SessionLegacy.event(definition.type, stored.data), encode())
                       ) {
                         if (input.ownerID && row?.ownerID == null) {
-                          yield* db
-                            .update(EventSequenceTable)
-                            .set({owner_id: input.ownerID})
-                            .where(eq(EventSequenceTable.aggregate_id, aggregateId))
-                            .run()
-                            .pipe(Effect.orDie)
+                          yield* journal.claim(aggregateId, input.ownerID)
                         }
                         return
                       }
@@ -326,12 +274,7 @@ export function configured(options?: Options) {
                       )
                     }
                     if (persist) {
-                      const stored = yield* db
-                        .select({aggregateID: EventTable.aggregate_id, seq: EventTable.seq})
-                        .from(EventTable)
-                        .where(eq(EventTable.id, event.id))
-                        .get()
-                        .pipe(Effect.orDie)
+                      const stored = yield* journal.locate(event.id)
                       if (stored)
                         yield* Effect.die(
                           coreErrors.INVALID_DURABLE_EVENT({
@@ -349,33 +292,18 @@ export function configured(options?: Options) {
                       yield* projector(committed)
                     }
                     if (commit) yield* commit(seq)
-                    yield* db
-                      .insert(EventSequenceTable)
-                      .values([{aggregate_id: aggregateId, seq, owner_id: input?.ownerID}])
-                      .onConflictDoUpdate({
-                        target: EventSequenceTable.aggregate_id,
-                        set: {
-                          seq: sql`max(${EventSequenceTable.seq}, ${seq})`,
-                          ...(input?.ownerID && row?.ownerID == null ? {owner_id: input.ownerID} : {}),
-                        },
-                      })
-                      .run()
-                      .pipe(Effect.orDie)
+                    yield* journal.advance(aggregateId, seq, row?.ownerID == null ? input?.ownerID : undefined)
                     if (persist)
-                      yield* db
-                        .insert(EventTable)
-                        .values([
-                          {
-                            id: event.id,
-                            aggregate_id: aggregateId,
-                            seq,
-                            created: event.created ?? 0,
-                            type: versionedType(definition.type, durable.version),
-                            data: encode(),
-                          },
-                        ])
-                        .run()
-                        .pipe(Effect.orDie)
+                      yield* journal.append([
+                        {
+                          id: event.id,
+                          aggregateID: aggregateId,
+                          seq,
+                          created: event.created ?? 0,
+                          type: versionedType(definition.type, durable.version),
+                          data: encode(),
+                        },
+                      ])
                     return {aggregateID: aggregateId, seq, event: committed, route}
                   }),
                 )
@@ -502,15 +430,10 @@ export function configured(options?: Options) {
           return yield* durableLocks.withLock(aggregateId)(
             Effect.uninterruptible(
               Effect.gen(function* () {
-                const committed = yield* db
-                  .transaction(() =>
+                const committed = yield* journal
+                  .transaction(
                     Effect.gen(function* () {
-                      const row = yield* db
-                        .select({seq: EventSequenceTable.seq})
-                        .from(EventSequenceTable)
-                        .where(eq(EventSequenceTable.aggregate_id, aggregateId))
-                        .get()
-                        .pipe(Effect.orDie)
+                      const row = yield* journal.sequence(aggregateId)
                       const firstSeq = (row?.seq ?? -1) + 1
                       const finalSeq = firstSeq + payloads.length - 1
                       const queued = payloads.map((item, index) => ({
@@ -518,7 +441,7 @@ export function configured(options?: Options) {
                         durable: envelope(aggregateId, firstSeq + index, item.definition.durable.version),
                       }))
                       const route = yield* prepareRoutes(queued)
-                      const rows = new Array<typeof EventTable.$inferInsert>()
+                      const rows = new Array<EventJournal.StoredEvent>()
                       const ids = new Set<Event.Id>()
                       for (const [index, item] of payloads.entries()) {
                         const seq = firstSeq + index
@@ -531,12 +454,7 @@ export function configured(options?: Options) {
                               }),
                             )
                           ids.add(item.event.id)
-                          const stored = yield* db
-                            .select({aggregateID: EventTable.aggregate_id, seq: EventTable.seq})
-                            .from(EventTable)
-                            .where(eq(EventTable.id, item.event.id))
-                            .get()
-                            .pipe(Effect.orDie)
+                          const stored = yield* journal.locate(item.event.id)
                           if (stored)
                             yield* Effect.die(
                               coreErrors.INVALID_DURABLE_EVENT({
@@ -556,7 +474,7 @@ export function configured(options?: Options) {
                         if (persist)
                           rows.push({
                             id: event.id,
-                            aggregate_id: aggregateId,
+                            aggregateID: aggregateId,
                             seq,
                             created: event.created,
                             type: versionedType(item.definition.type, item.definition.durable.version),
@@ -566,13 +484,8 @@ export function configured(options?: Options) {
                             >,
                           })
                       }
-                      yield* db
-                        .insert(EventSequenceTable)
-                        .values([{aggregate_id: aggregateId, seq: finalSeq}])
-                        .onConflictDoUpdate({target: EventSequenceTable.aggregate_id, set: {seq: finalSeq}})
-                        .run()
-                        .pipe(Effect.orDie)
-                      if (persist) yield* db.insert(EventTable).values(rows).run().pipe(Effect.orDie)
+                      yield* journal.setSequence(aggregateId, finalSeq)
+                      if (persist) yield* journal.append(rows)
                       return {events: queued, route}
                     }),
                   )
@@ -626,26 +539,13 @@ export function configured(options?: Options) {
       }
 
       function remove(aggregateId: string) {
-        return db
-          .transaction(() =>
-            Effect.gen(function* () {
-              yield* db.delete(EventSequenceTable).where(eq(EventSequenceTable.aggregate_id, aggregateId)).run()
-              yield* db.delete(EventTable).where(eq(EventTable.aggregate_id, aggregateId)).run()
-            }),
-          )
-          .pipe(
-            Effect.tap(() => Effect.sync(() => sessions.delete(aggregateId as SessionId))),
-            Effect.orDie,
-          )
+        return journal
+          .transaction(journal.remove(aggregateId))
+          .pipe(Effect.tap(() => Effect.sync(() => sessions.delete(aggregateId as SessionId))))
       }
 
       function claim(aggregateId: string, ownerId: string) {
-        return db
-          .update(EventSequenceTable)
-          .set({owner_id: ownerId})
-          .where(eq(EventSequenceTable.aggregate_id, aggregateId))
-          .run()
-          .pipe(Effect.orDie)
+        return journal.claim(aggregateId, ownerId)
       }
 
       const local = <A extends Event.Payload>(stream: Stream.Stream<A>) =>
@@ -710,22 +610,7 @@ export function configured(options?: Options) {
         input: {readonly through: number; readonly limit: number},
       ) =>
         (options?.beforeAggregateRead?.(aggregateId) ?? Effect.void).pipe(
-          Effect.andThen(
-            Effect.suspend(() => {
-              const query = db
-                .select()
-                .from(EventTable)
-                .where(
-                  and(
-                    eq(EventTable.aggregate_id, aggregateId),
-                    gt(EventTable.seq, after),
-                    lte(EventTable.seq, input.through),
-                  ),
-                )
-                .orderBy(asc(EventTable.seq))
-              return query.limit(input.limit).all()
-            }),
-          ),
+          Effect.andThen(Effect.suspend(() => journal.read(aggregateId, after, input.through, input.limit))),
           Effect.orDie,
           Effect.map((rows) => ({
             seq: rows.at(-1)?.seq,
@@ -735,7 +620,7 @@ export function configured(options?: Options) {
                 decodeSerializedEvent({
                   id: event.id,
                   created: event.created,
-                  aggregateID: event.aggregate_id,
+                  aggregateID: event.aggregateID,
                   seq: event.seq,
                   type: event.type,
                   data: event.data,
@@ -791,7 +676,7 @@ export function configured(options?: Options) {
                 ),
               )
             const wakes = input.follow ? yield* subscribeDurable(input.aggregateID) : undefined
-            const target = yield* latestSequence(db, input.aggregateID)
+            const target = yield* journal.latestSequence(input.aggregateID)
             const marker: EventLog.Synced = {
               type: 'log.synced',
               aggregateID: input.aggregateID,
@@ -800,7 +685,7 @@ export function configured(options?: Options) {
             const replay: Stream.Stream<LogItem> = readThrough(target).pipe(Stream.concat(Stream.make(marker)))
             if (!wakes) return replay
             const live: Stream.Stream<LogItem> = Stream.fromSubscription(wakes).pipe(
-              Stream.mapEffect(() => latestSequence(db, input.aggregateID)),
+              Stream.mapEffect(() => journal.latestSequence(input.aggregateID)),
               Stream.filter((target) => target > sequence),
               Stream.flatMap((target) => readThrough(target)),
             )

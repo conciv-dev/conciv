@@ -18,6 +18,7 @@ import {
   EffectFlock,
   Form,
   Integration,
+  EventJournalDrizzle,
   FSUtil,
   InstancePlugins,
   KV,
@@ -323,6 +324,7 @@ function pluginHostLayer(input: PluginRuntimeInput) {
     Layer.provideMerge(provideSessions(input.sessions)),
     Layer.provideMerge(SessionInbox.layer),
     Layer.provideMerge(Bus.configured()),
+    Layer.provideMerge(EventJournalDrizzle.layerDrizzle),
     Layer.provideMerge(
       Layer.mergeAll(
         locationLayer(input.cwd),
