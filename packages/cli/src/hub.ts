@@ -127,7 +127,6 @@ export async function runHub(env: NodeJS.ProcessEnv, agent: InitHarnessId): Prom
     [CONCIV_CLIENT_HEADER]: agent,
     ...(nativeId === '' ? {} : {[CONCIV_CLAUDE_SESSION_HEADER]: nativeId}),
   }
-  const cancels = new Map<string | number, AbortController>()
 
   async function withClient<Value>(
     url: string,
@@ -278,14 +277,8 @@ export async function runHub(env: NodeJS.ProcessEnv, agent: InitHarnessId): Prom
       return failed(cliErrors.HUB_TOOL_UNKNOWN({name: params.name}).message)
     const args = ArgumentsSchema.safeParse(params.arguments ?? {})
     if (!args.success) return failed(cliErrors.HUB_TAB_INVALID().message)
-    const cancel = new AbortController()
-    cancels.set(context.mcpReq.id, cancel)
-    const call = {mcpReq: {...context.mcpReq, signal: AbortSignal.any([context.mcpReq.signal, cancel.signal])}}
-    const answer =
-      params.name === 'list_tabs' && args.data.tab === undefined
-        ? listAllTabs(call)
-        : forward(params, args.data.tab, call)
-    return answer.finally(() => cancels.delete(context.mcpReq.id))
+    if (params.name === 'list_tabs' && args.data.tab === undefined) return listAllTabs(context)
+    return forward(params, args.data.tab, context)
   }
 
   function hubServer(): McpServer {
@@ -295,10 +288,6 @@ export async function runHub(env: NodeJS.ProcessEnv, agent: InitHarnessId): Prom
     )
     server.server.setRequestHandler('tools/list', () => ({tools: [...HUB_TOOLS]}))
     server.server.setRequestHandler('tools/call', (request, context) => callTool(request.params, context))
-    server.server.setNotificationHandler('notifications/cancelled', (notification) => {
-      const requestId = notification.params.requestId
-      if (requestId !== undefined) cancels.get(requestId)?.abort()
-    })
     return server
   }
 
