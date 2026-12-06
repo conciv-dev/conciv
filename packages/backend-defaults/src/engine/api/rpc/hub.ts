@@ -53,16 +53,23 @@ export function createHubInstaller(
   }
   const refreshConnected = async (signal: AbortSignal): ReturnType<HubConnections['refresh']> =>
     (await connected()).length === 0 ? {ok: true} : connections().refresh(signal)
+  const refreshUntilExited = Effect.callback<Awaited<ReturnType<HubConnections['refresh']>>, unknown>(
+    (resume, signal) => {
+      const refreshing = refreshConnected(signal)
+      refreshing.then(
+        (updated) => resume(Effect.succeed(updated)),
+        (error: unknown) => resume(Effect.fail(error)),
+      )
+      return Effect.promise(() => Promise.allSettled([refreshing]))
+    },
+  )
   return {
-    refresh: (signal: AbortSignal) =>
-      Effect.tryPromise({try: () => refreshConnected(signal), catch: (error) => error}).pipe(
-        Effect.flatMap((updated) =>
-          updated.ok || signal.aborted
-            ? Effect.void
-            : Effect.logWarning('[core] the conciv hub could not be updated', {home, ...updated}),
-        ),
-        Effect.catch((error) => Effect.logError('[core] the conciv hub could not be updated', {home, error})),
+    refresh: refreshUntilExited.pipe(
+      Effect.flatMap((updated) =>
+        updated.ok ? Effect.void : Effect.logWarning('[core] the conciv hub could not be updated', {home, ...updated}),
       ),
+      Effect.catch((error) => Effect.logError('[core] the conciv hub could not be updated', {home, error})),
+    ),
     agents: (signal: AbortSignal | undefined): AsyncGenerator<HubAgents, void, void> =>
       homeDbReads(home, signal, agents),
     connect: (harness: InitHarnessId) => connections().connect(harness),
