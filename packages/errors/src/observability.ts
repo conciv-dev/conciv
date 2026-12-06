@@ -1,7 +1,20 @@
-import {defineErrorCatalog, initLogger, type LoggerConfig, type LogLevel} from 'evlog'
+import {defineErrorCatalog, initLogger, type LoggerConfig, type LogLevel, type RedactConfig} from 'evlog'
+
+const EMAIL_ADDRESS =
+  /(?<![\w.+@/-])[\w.+-]{1,64}@[A-Za-z0-9-]{1,63}(?:\.[A-Za-z0-9-]{1,63})*\.[A-Za-z]{2,63}(?![\w@-])/g
+
+const REDACTION: RedactConfig = {
+  builtins: ['bearer', 'iban', 'creditCard', 'ipv4', 'phone', 'jwt', 'secrets'],
+  patterns: [EMAIL_ADDRESS],
+}
 
 export function startLogger(level: LogLevel | 'off', options: Omit<LoggerConfig, 'enabled' | 'minLevel'>): void {
-  initLogger({...options, enabled: level !== 'off', ...(level === 'off' ? {} : {minLevel: level})})
+  initLogger({
+    ...options,
+    redact: options.redact === true ? REDACTION : options.redact,
+    enabled: level !== 'off',
+    ...(level === 'off' ? {} : {minLevel: level}),
+  })
 }
 
 export const observabilityErrors = /* @__PURE__ */ defineErrorCatalog('observability', {

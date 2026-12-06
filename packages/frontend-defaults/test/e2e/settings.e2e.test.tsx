@@ -2,6 +2,7 @@ import {describe, expect, test} from 'vitest'
 import {cleanup, screen, within, render} from '@solidjs/testing-library'
 import userEvent from '@testing-library/user-event'
 import {createORPCClient} from '@orpc/client'
+import {log} from 'evlog'
 import {createFakeEngine, type FakePluginInfo} from '@internal/test-utils'
 import type {EngineClient} from '@conciv/client'
 import {Plugin} from '@conciv/frontend-plugin-api'
@@ -72,7 +73,7 @@ describe('moving around settings', () => {
 })
 
 describe('settings for this project and for all projects', () => {
-  test('a value saved for all projects shows here until this project overrides it, also when another client writes it, and that client turns the widget logs on and reads them back after a reconnect', async () => {
+  test('a value saved for all projects shows here until this project overrides it, also when another client writes it, and that client turns the widget logs on and reads them back after a reconnect, a file path intact and an email masked', async () => {
     const user = userEvent.setup()
     const engine = shellEngine(createFakeEngine({settings: {'global:conciv': {colorScheme: 'dark'}}}))
     const otherClient = createORPCClient<EngineClient>(engine.connect().link)
@@ -113,6 +114,18 @@ describe('settings for this project and for all projects', () => {
     await expect
       .poll(async () => (await afterReconnect.logs.query({text: 'the widget log level is in force', limit: 10})).events)
       .toHaveLength(2)
+
+    const failedImport =
+      'http://localhost:5173/node_modules/.vite/deps/@conciv_it_n_@conciv_protocol_n_@conciv_types.js'
+    log.warn({
+      action: 'module load',
+      message: 'a module failed to load',
+      url: failedImport,
+      reporter: 'ada@example.com',
+    })
+    await expect
+      .poll(async () => (await afterReconnect.logs.query({text: 'a module failed to load', limit: 1})).events[0]?.data)
+      .toMatchObject({url: failedImport, reporter: '[REDACTED]'})
   })
 })
 
