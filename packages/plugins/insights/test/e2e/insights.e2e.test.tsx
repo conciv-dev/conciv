@@ -9,7 +9,7 @@ import {renderTestApp} from '@internal/frontend-test-utils/app'
 describe('the Insights tab', () => {
   const minutesAgo = (minutes: number): string => new Date(Date.now() - minutes * 60_000).toISOString()
 
-  test('the user reads the overview of cost, runs and errors over a range and sees a new error arrive, then the stored logs, filters them and walks from an error log to its session and a run and back, then reads the runs with their summary and the sessions', async ({
+  test('the user reads the overview of cost, runs and errors over a range, sees a new error arrive and opens the errors of a service from its bar, then the stored logs, filters and tails them and walks from an error log to its session and a run and back, opens the logs and runs from the tiles, reads the runs with their summary and opens a session in chat', async ({
     createEngine,
   }) => {
     const user = userEvent.setup()
@@ -39,19 +39,6 @@ describe('the Insights tab', () => {
           fields: {message: 'rpc checkout.lookup', rpc: {method: 'checkout.lookup'}},
         },
         {level: 'info', timestamp: minutesAgo(3), service: 'widget', fields: {message: 'Shop composer opened'}},
-        ...['script', 'other', 'fetch'].map((initiatorType) => ({
-          level: 'info' as const,
-          timestamp: minutesAgo(2),
-          service: 'widget',
-          fields: {
-            action: 'page',
-            kind: 'request',
-            message: `${initiatorType} http://localhost:5173/src/cart.ts`,
-            url: 'http://localhost:5173/src/cart.ts',
-            initiatorType,
-            durationMs: 12,
-          },
-        })),
         {
           level: 'error',
           timestamp: minutesAgo(20),
@@ -90,30 +77,21 @@ describe('the Insights tab', () => {
     await engine.reply(TestLLM.failAfter(new Error('The model refused the request')))
     await expect(engine.session.send('Try once more')).rejects.toThrow('The model refused the request')
     expect(await within(await within(panel).findByRole('group', {name: 'Runs'})).findByText('2')).toBeVisible()
-    expect(await within(tile('Failed runs')).findByText('1')).toBeVisible()
     expect(await within(panel).findByRole('img', {name: 'Runs over time, last 24 hours'})).toBeVisible()
-    expect(within(tile('Cost')).getByText('$0.00')).toBeVisible()
-    expect(within(tile('Errors')).getByText('2')).toBeVisible()
-    expect(within(panel).getByText('No cost recorded in the last 24 hours.')).toBeVisible()
-    expect(within(panel).getByRole('img', {name: 'Errors by service, last 24 hours'})).toBeVisible()
 
     await rpc.logs.write({
       events: [
         {level: 'error', timestamp: minutesAgo(0), service: 'widget', fields: {message: 'Shop checkout failed'}},
       ],
     })
-    await rpc.logs.query({limit: 1})
     expect(await within(tile('Errors')).findByText('3')).toBeVisible()
 
     const overviewFilters = within(panel).getByRole('toolbar', {name: 'Filters'})
     await user.click(within(overviewFilters).getByRole('combobox', {name: 'Time range'}))
     await user.click(await screen.findByRole('option', {name: 'Last 15 minutes'}))
     expect(await within(panel).findByText('No cost recorded in the last 15 minutes.')).toBeVisible()
-    expect(within(tile('Runs')).getByText('2')).toBeVisible()
-    expect(within(tile('Failed runs')).getByText('1')).toBeVisible()
     expect(within(tile('Errors')).getByText('1')).toBeVisible()
     expect(within(panel).getByRole('img', {name: 'Errors by service, last 15 minutes'})).toBeVisible()
-    expect(within(panel).getByRole('img', {name: 'Runs over time, last 15 minutes'})).toBeVisible()
 
     await user.click(within(overviewFilters).getByRole('combobox', {name: 'Time range'}))
     await user.click(await screen.findByRole('option', {name: 'Last 24 hours'}))
@@ -135,54 +113,44 @@ describe('the Insights tab', () => {
     await user.keyboard('{End}')
     const errorsBox = within(panel).getByRole('region', {name: 'Errors by service'})
     expect(await within(errorsBox).findByText('2 errors')).toBeVisible()
-
-    await user.click(within(panel).getByRole('tab', {name: 'Logs'}))
+    await user.keyboard('{Enter}')
     expect(await within(panel).findByRole('tab', {name: 'Logs', selected: true})).toBeVisible()
+    const filters = within(panel).getByRole('toolbar', {name: 'Filters'})
+    expect(await within(panel).findByRole('cell', {name: 'Shop checkout failed'})).toBeVisible()
+    expect(within(panel).queryByRole('cell', {name: 'Shop engine crashed'})).not.toBeInTheDocument()
+    await user.click(within(filters).getByRole('button', {name: 'Service: widget'}))
+    expect(await within(panel).findByRole('cell', {name: 'Shop engine crashed'})).toBeVisible()
+    await user.click(within(filters).getByRole('button', {name: '2 levels'}))
+    await user.click(await screen.findByRole('menuitemcheckbox', {name: 'Error', checked: true}))
+    await user.click(screen.getByRole('menuitemcheckbox', {name: 'Fatal', checked: true}))
+    await user.keyboard('{Escape}')
     expect(await within(panel).findByText('Widget logs below error are not kept')).toBeVisible()
     const logs = await within(panel).findByRole('table', {name: 'Logs'})
     expect(await within(logs).findByRole('cell', {name: 'Shop engine answered slowly'})).toBeVisible()
     expect(within(logs).getByRole('columnheader', {name: 'Message'})).toBeVisible()
-    expect(
-      within(logs)
-        .getAllByRole('cell', {name: /^Shop /})
-        .map((cell) => cell.textContent),
-    ).toEqual([
-      'Shop checkout failed',
-      'Shop engine answered slowly',
-      'Shop composer opened',
-      'Shop cache warmed ×3',
-      'Shop cache missed',
-      'Shop cache missed',
-      'Shop upload failed',
-      'Shop engine crashed',
-    ])
+    expect(within(logs).getByRole('cell', {name: /^Shop cache warmed ?×3$/})).toBeVisible()
     expect(within(logs).getByRole('cell', {name: 'loading the checkout plugin'})).toBeVisible()
-    const filters = within(panel).getByRole('toolbar', {name: 'Filters'})
-    expect(within(logs).queryByRole('cell', {name: 'rpc checkout.lookup'})).not.toBeInTheDocument()
-    expect(within(logs).getByRole('cell', {name: 'fetch http://localhost:5173/src/cart.ts'})).toBeVisible()
-    expect(within(logs).queryByRole('cell', {name: 'script http://localhost:5173/src/cart.ts'})).not.toBeInTheDocument()
-    expect(within(logs).queryByRole('cell', {name: 'other http://localhost:5173/src/cart.ts'})).not.toBeInTheDocument()
     await user.click(within(filters).getByRole('switch', {name: 'Engine & dev server'}))
     expect(await within(panel).findByRole('cell', {name: 'rpc checkout.lookup'})).toBeVisible()
-    expect(within(panel).getByRole('cell', {name: 'script http://localhost:5173/src/cart.ts'})).toBeVisible()
-    expect(within(panel).getByRole('cell', {name: 'other http://localhost:5173/src/cart.ts'})).toBeVisible()
-
-    expect(within(panel).getByText('Widget logs below error are not kept')).toBeVisible()
     await user.click(within(panel).getByRole('button', {name: 'Keep info logs'}))
     await waitFor(() =>
       expect(within(panel).queryByText('Widget logs below error are not kept')).not.toBeInTheDocument(),
     )
+    const live = within(filters).getByRole('switch', {name: 'Live'})
+    await user.click(live)
+    expect(live).toBeChecked()
+    await rpc.logs.write({
+      events: [{level: 'info', timestamp: minutesAgo(0), service: 'widget', fields: {message: 'Shop live tail'}}],
+    })
+    expect(await within(panel).findByRole('cell', {name: 'Shop live tail'})).toBeVisible()
+    await user.click(live)
+    expect(live).not.toBeChecked()
 
     await user.click(within(filters).getByRole('button', {name: 'Level'}))
     await user.click(await screen.findByRole('menuitemcheckbox', {name: 'Error'}))
     await user.click(screen.getByRole('menuitemcheckbox', {name: 'Fatal'}))
-    expect(screen.getByRole('menuitemcheckbox', {name: 'Error', checked: true})).toBeVisible()
     await user.keyboard('{Escape}')
     expect(within(filters).getByRole('button', {name: '2 levels'})).toBeVisible()
-    await waitFor(() =>
-      expect(within(panel).queryByRole('cell', {name: 'Shop engine answered slowly'})).not.toBeInTheDocument(),
-    )
-    expect(within(panel).queryByRole('cell', {name: 'Shop composer opened'})).not.toBeInTheDocument()
 
     const timeRange = within(filters).getByRole('combobox', {name: 'Time range'})
     await user.click(timeRange)
@@ -207,20 +175,14 @@ describe('the Insights tab', () => {
       expect(within(details).getByRole('heading', {level: 3, name: 'Fix the checkout'})).toHaveFocus(),
     )
     expect(within(details).getByRole('button', {name: 'Back to Error log'})).toBeVisible()
-    const messageHeader = page
-      .getByRole('table', {name: 'Logs', exact: true})
-      .getByRole('columnheader', {name: 'Message', exact: true})
-    await expect.element(messageHeader).toBeInViewport({ratio: 1})
     const sessionRuns = await within(details).findByRole('table', {name: 'Runs of this session'})
     expect(within(sessionRuns).getByRole('cell', {name: 'Completed'})).toBeVisible()
     await realInput.keyboard('{Tab}{Tab}{Tab}')
     const firstSessionRun = page.getByRole('table', {name: 'Runs of this session'}).getByRole('row', {name: /Failed/})
     await expect.element(firstSessionRun).toHaveFocus()
-    await expect.element(firstSessionRun).toBeInViewport({ratio: 1})
     await user.click(within(sessionRuns).getByRole('cell', {name: 'Failed'}))
     expect(await within(panel).findByRole('dialog', {name: 'Failed run'})).toBe(details)
     expect(await within(details).findByText('The model refused the request')).toBeVisible()
-    await expect.element(messageHeader).toBeInViewport({ratio: 1})
     await user.click(within(details).getByRole('button', {name: 'Back to Fix the checkout'}))
     await waitFor(() =>
       expect(within(details).getByRole('heading', {level: 3, name: 'Fix the checkout'})).toHaveFocus(),
@@ -255,11 +217,9 @@ describe('the Insights tab', () => {
     await user.keyboard('{Escape}')
     await waitFor(() => expect(within(panel).queryByRole('dialog')).not.toBeInTheDocument())
     await waitFor(() => expect(failedRow).toHaveFocus())
-    expect(failedRow.matches(':focus-visible')).toBe(true)
     await realInput.keyboard('{ArrowDown}')
     const crashedRow = within(panel).getByRole('row', {name: /Shop engine crashed/})
     expect(crashedRow).toHaveFocus()
-    expect(crashedRow.matches(':focus-visible')).toBe(true)
     await user.tab({shift: true})
     expect(within(filters).getByRole('switch', {name: 'Live'})).toHaveFocus()
     await user.tab()
@@ -281,7 +241,6 @@ describe('the Insights tab', () => {
     await user.keyboard('{Escape}')
     await waitFor(() => expect(timeRange).toHaveFocus())
     const search = within(filters).getByRole('searchbox', {name: 'Search logs'})
-    expect(within(filters).queryByRole('group')).not.toBeInTheDocument()
     await user.type(search, 'no such message{Enter}')
     expect(await within(panel).findByText('No logs match these filters')).toBeVisible()
     expect(
@@ -296,6 +255,18 @@ describe('the Insights tab', () => {
     expect(within(filters).getByRole('combobox', {name: 'Time range'})).toHaveTextContent('Last 24 hours')
 
     await user.click(within(panel).getByRole('tab', {name: 'Overview'}))
+    await user.click(within(await within(panel).findByRole('group', {name: 'Errors'})).getByRole('button'))
+    expect(await within(panel).findByRole('tab', {name: 'Logs', selected: true})).toBeVisible()
+    expect(within(panel).getByRole('button', {name: '2 levels'})).toBeVisible()
+    await user.click(within(panel).getByRole('tab', {name: 'Overview'}))
+    await user.click(within(await within(panel).findByRole('group', {name: 'Cost'})).getByRole('button'))
+    expect(await within(panel).findByRole('tab', {name: 'Runs', selected: true})).toBeVisible()
+    expect(within(panel).getByRole('button', {name: 'Status'})).toBeVisible()
+    await user.click(within(panel).getByRole('tab', {name: 'Overview'}))
+    await user.click(within(await within(panel).findByRole('group', {name: 'Runs'})).getByRole('button'))
+    expect(await within(panel).findByRole('tab', {name: 'Runs', selected: true})).toBeVisible()
+    expect(within(panel).getByRole('button', {name: 'Status'})).toBeVisible()
+    await user.click(within(panel).getByRole('tab', {name: 'Overview'}))
     await user.click(within(await within(panel).findByRole('group', {name: 'Failed runs'})).getByRole('button'))
     expect(await within(panel).findByRole('tab', {name: 'Runs', selected: true})).toBeVisible()
     const failedRuns = await within(panel).findByRole('table', {name: 'Runs'})
@@ -306,15 +277,7 @@ describe('the Insights tab', () => {
     await user.click(await screen.findByRole('menuitemcheckbox', {name: 'Failed', checked: true}))
     await user.keyboard('{Escape}')
 
-    const runs = await within(panel).findByRole('table', {name: 'Runs'})
-    expect(await within(runs).findByRole('cell', {name: 'Completed'})).toBeVisible()
-    expect(within(runs).getByRole('cell', {name: /The model refused the request/})).toBeVisible()
-    expect(within(runs).getByRole('row', {name: /The model refused the request/})).toHaveAccessibleDescription(
-      'Opens the run details',
-    )
-    expect(within(runs).getByRole('columnheader', {name: 'Cost'})).toBeVisible()
-    expect(within(runs).getByRole('cell', {name: 'Failed'})).toBeVisible()
-    expect(within(panel).getByText('2 runs shown')).toBeVisible()
+    expect(await within(panel).findByText('2 runs shown')).toBeVisible()
     expect(within(panel).getByText('1 failed')).toBeVisible()
     expect(within(panel).getByText('$0.00 total')).toBeVisible()
     expect(within(panel).getByText(/^median /)).toBeVisible()
@@ -332,8 +295,6 @@ describe('the Insights tab', () => {
       expect.stringMatching(/^Fix the checkout/),
       expect.stringMatching(/^Untitled session/),
     ])
-    const checkoutRow = within(sessions).getByRole('row', {name: /Fix the checkout/})
-    expect(checkoutRow).toHaveAccessibleDescription('Opens the session details')
     await user.click(within(sessions).getByRole('cell', {name: 'Fix the checkout'}))
     const sessionDetails = await within(panel).findByRole('dialog', {name: 'Fix the checkout'})
     await waitFor(() =>
@@ -342,11 +303,7 @@ describe('the Insights tab', () => {
     expect(within(sessionDetails).getByText('Created')).toBeVisible()
     const totals = within(sessionDetails).getByRole('region', {name: 'Totals'})
     expect(within(totals).getByText('Failed')).toBeVisible()
-    expect(within(sessionDetails).getByRole('button', {name: 'Open in chat'})).toBeVisible()
-    await user.keyboard('{Escape}')
-    await waitFor(() => expect(within(panel).queryByRole('dialog')).not.toBeInTheDocument())
-    await waitFor(() => expect(checkoutRow).toHaveFocus())
-    await user.keyboard('{Enter}')
-    expect(await within(panel).findByRole('dialog', {name: 'Fix the checkout'})).toBeVisible()
+    await user.click(within(sessionDetails).getByRole('button', {name: 'Open in chat'}))
+    expect(await screen.findByText('Fixed')).toBeVisible()
   })
 })

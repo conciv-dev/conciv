@@ -7,7 +7,7 @@ import {z} from 'zod'
 import {logsWhere} from '../../src/logs-where.js'
 
 describe('the insights engine part answers from the store and keeps watched views live', () => {
-  test('totals equal their buckets, rows page once, a written error upserts only the open bucket, identical watches share a key, run and session changes arrive as rows, the session the user is in stays listed after its terminal opens, an unrenewed lease is dropped while a renewed one is kept, and a TanStack DB where reaches the engine as one CEL where', async ({
+  test('totals equal their buckets, rows page once, a written error upserts only the open bucket, identical watches share a key, run and session changes arrive as rows, a session that never ran is left out titled or not while the session the user is in stays listed after its terminal opens, an unrenewed lease is dropped while a renewed one is kept, and a TanStack DB where reaches the engine as one CEL where that hides the engine and dev server plumbing unless asked', async ({
     createEngine,
     expect,
   }) => {
@@ -88,6 +88,18 @@ describe('the insights engine part answers from the store and keeps watched view
         errorEvent(now - 40 * MINUTE, 'search', 'index missing'),
         {level: 'info', timestamp: iso(now - 10 * MINUTE), service: 'checkout', fields: {message: 'charged'}},
         {level: 'info', timestamp: iso(now - 10 * MINUTE), service: 'search', fields: {message: QUOTED}},
+        {
+          level: 'info',
+          timestamp: iso(now - 5 * MINUTE),
+          service: 'vite',
+          fields: {message: 'rpc checkout.lookup', rpc: {method: 'checkout.lookup'}},
+        },
+        ...['script', 'other', 'fetch'].map((initiatorType) => ({
+          level: 'info' as const,
+          timestamp: iso(now - 5 * MINUTE),
+          service: 'vite',
+          fields: {kind: 'request', message: `${initiatorType} /src/cart.ts`, initiatorType},
+        })),
       ],
     })
 
@@ -157,6 +169,14 @@ describe('the insights engine part answers from the store and keeps watched view
       'index missing',
       QUOTED,
     ])
+    const devServer = call('eq', field('service'), value('vite'))
+    expect(await readMessages(devServer, false)).toEqual(['fetch /src/cart.ts'])
+    expect(await readMessages(devServer, true)).toEqual([
+      'fetch /src/cart.ts',
+      'other /src/cart.ts',
+      'rpc checkout.lookup',
+      'script /src/cart.ts',
+    ])
     const firstRun = RunsPage.parse(await engine.rpc.call('insights', 'runs', {scope, limit: 1}))
     const secondRun = RunsPage.parse(
       await engine.rpc.call('insights', 'runs', {scope, limit: 1, cursor: firstRun.next ?? undefined}),
@@ -200,6 +220,10 @@ describe('the insights engine part answers from the store and keeps watched view
       table: 'sessions',
       upsert: {id: engine.session.id, title: 'Checkout errors'},
     })
+    await engine.newSession('Never ran')
+    await engine.newSession()
+    const active = SessionsPage.parse(await engine.rpc.call('insights', 'sessions', {limit: 10}))
+    expect(active.sessions.map((session) => session.id).toSorted()).toEqual([engine.session.id, other.id].toSorted())
 
     const held = await createEngine(
       {logLevel: 'info'},
@@ -207,9 +231,6 @@ describe('the insights engine part answers from the store and keeps watched view
     )
     const heldClient = makeRpcClient(held.address.apiBase, {token: held.address.token})
     await heldClient.experimental.persistentPty.create({sessionId: held.session.id})
-    expect((await heldClient.sessions.list({limit: 10})).sessions.map((session) => session.id)).toEqual([
-      held.session.id,
-    ])
     const inSession = SessionsPage.parse(
       await held.rpc.call('insights', 'sessions', {limit: 10, current: held.session.id}),
     )
