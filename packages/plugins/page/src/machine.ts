@@ -27,10 +27,6 @@ export function reconcilePagePermissions(current: readonly Rule[] | undefined, a
   return unchanged ? undefined : next
 }
 
-function lastFocused(list: BrowserTabList) {
-  return list.tabs.find((tab) => tab.id === list.focusedTabId) ?? list.tabs.find((tab) => tab.visible) ?? list.tabs[0]
-}
-
 export function selectTarget(
   list: BrowserTabList,
   tabId: string | undefined,
@@ -53,13 +49,13 @@ export function selectTarget(
         ok: false,
         error: Tool.toolError({
           message:
-            '[page.tab_unavailable] This tab is closed or does not belong to this session. Call page.tabs.list({}) and use an exact returned tabId, or omit tabId for the tab the user focused last. Never substitute an element ref for tabId.',
+            '[page.tab_unavailable] This tab is closed or does not belong to this session. Call page.tabs.list({}) and use an exact returned tabId, or omit tabId for the visible tab the user focused last. Never substitute an element ref for tabId.',
         }),
       }
 
     return {ok: true, tab: named}
   }
-  const chosen = lastFocused(list)
+  const [chosen] = list.tabs
 
   if (!chosen) return {ok: false, error: disconnectedBeforeDispatch()}
 

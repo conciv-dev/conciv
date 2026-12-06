@@ -98,7 +98,7 @@ export const SHORT_MAX = 2_048
 const short = z.string().max(SHORT_MAX)
 const tab = {
   tabId: TabId.optional().describe(
-    'Tab ID returned by tanstack.tabs.list, the same IDs page.tabs.list returns. Omit it for the tab the user focused last, which serves the call.',
+    'Tab ID returned by tanstack.tabs.list, the same IDs page.tabs.list returns. Omit it for the visible tab the user focused last (else the tab focused last); pass one when the user means another tab.',
   ),
 }
 

@@ -114,7 +114,7 @@ export const FileId = z.string().regex(/^file_[a-f0-9-]{36}$/u)
 export type FileId = z.infer<typeof FileId>
 const tab = {
   tabId: BrowserTabId.optional().describe(
-    'Tab ID returned by page.tabs.list. Omit it for the tab the user focused last, which serves the call.',
+    'Tab ID returned by page.tabs.list. Omit it for the visible tab the user focused last (else the tab focused last); pass one when the user means another tab.',
   ),
 }
 
@@ -245,7 +245,7 @@ function operation<const Name extends string, const Fields extends z.ZodRawShape
 export const Operations = [
   operation(
     'tabs.list',
-    "List this session's browser tabs and the tab the user focused last. A call without a tabId goes to that tab.",
+    "List this session's browser tabs, each with id and visible. A call without a tabId goes to the first listed: the visible tab the user focused last, else the tab focused last.",
     {},
     BrowserTabList,
     reading,

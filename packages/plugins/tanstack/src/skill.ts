@@ -29,7 +29,7 @@ export const info: Skill.Info = {
     '',
     "While the user's page is attached, the `external_tanstack_*` page tools, such as `external_tanstack_router_state`, read the TanStack Router and TanStack Query objects of the app the user has open with conciv's panel, so the user sees what you do. They are offered exactly when the page tools are.",
     '',
-    '- A session can have several tabs open. Every page operation takes an optional `tabId` from `tanstack.tabs.list`, the same IDs the page tools use; without one, the tab the user focused last serves the call.',
+    '- A session can have several tabs open. Every page operation takes an optional `tabId` from `tanstack.tabs.list`, the same IDs the page tools use; without one, the visible tab the user focused last serves the call (else the tab focused last). `tanstack.tabs.list` returns each tab with `id` and `visible`; pass a `tabId` when the user means another tab.',
     '- Read the router state before you navigate, and again after, instead of assuming where the app went.',
     '- `[page.disconnected]`: no page of this session is attached, or it is still connecting, and no action ran. Ask the user to open the app with the conciv panel; repeating the call will not help.',
     '- `[tanstack.disconnected_before_dispatch]`: the page went away before the action was sent; no action ran. `[page.timeout]` and `[tanstack.disconnected_after_dispatch]`: a navigation or an invalidation may already have run. Read the router state before you repeat it.',
@@ -38,7 +38,7 @@ export const info: Skill.Info = {
     '',
     '## Page operations',
     '',
-    "- `tanstack.tabs.list`: List this session's browser tabs and the tab the user focused last. A call without a tabId goes to that tab.",
+    "- `tanstack.tabs.list`: List this session's browser tabs, each with id and visible. A call without a tabId goes to the first listed: the visible tab the user focused last, else the tab focused last.",
     ...Operations.map((operation) => `- \`tanstack.${operation.name}\`: ${operation.description}`),
   ].join('\n'),
 }

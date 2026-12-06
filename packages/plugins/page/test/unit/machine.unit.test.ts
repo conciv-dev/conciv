@@ -18,7 +18,7 @@ describe('a page that opens is offered to the agent', () => {
   })
 })
 
-describe('with several tabs open, a call goes to the tab the user focused last', () => {
+describe('with several tabs open, a call goes to the first tab the engine lists', () => {
   it('serves the focused tab, a named tab, refuses an unknown tab and falls back when the focused tab closes', () => {
     const checkout = {
       id: 'tab_11111111-1111-4111-8111-111111111111',
@@ -43,7 +43,7 @@ describe('with several tabs open, a call goes to the tab the user focused last',
       ok: false,
       error: {
         message:
-          '[page.tab_unavailable] This tab is closed or does not belong to this session. Call page.tabs.list({}) and use an exact returned tabId, or omit tabId for the tab the user focused last. Never substitute an element ref for tabId.',
+          '[page.tab_unavailable] This tab is closed or does not belong to this session. Call page.tabs.list({}) and use an exact returned tabId, or omit tabId for the visible tab the user focused last. Never substitute an element ref for tabId.',
       },
     })
     expect(selectTarget({tabs: [cart], focusedTabId: null}, undefined)).toEqual({ok: true, tab: cart})

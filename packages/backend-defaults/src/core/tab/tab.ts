@@ -28,6 +28,10 @@ function byLastFocused(left: Row, right: Row) {
   return (right.focused_at ?? -1) - (left.focused_at ?? -1)
 }
 
+function byServing(left: Row, right: Row) {
+  return Number(right.visible) - Number(left.visible) || byLastFocused(left, right)
+}
+
 function isOwner(entry: Option.Option<Live>, input: BrowserTabOpen) {
   return (
     Option.isSome(entry) && entry.value.sessionId === input.sessionId && entry.value.connectionId === input.connectionId
@@ -157,10 +161,9 @@ export const layer = Layer.effect(
           .orderBy(desc(TabTable.updated_at))
           .all()
           .pipe(Effect.orDie)
-        const ordered = rows.toSorted(byLastFocused)
-        const first = ordered[0]
-        const focusedTabId = first === undefined || first.focused_at === null ? null : first.id
-        return {tabs: ordered.map((row) => readTab(row, focusedTabId)), focusedTabId}
+        const [last] = rows.toSorted(byLastFocused)
+        const focusedTabId = last === undefined || last.focused_at === null ? null : last.id
+        return {tabs: rows.toSorted(byServing).map((row) => readTab(row, focusedTabId)), focusedTabId}
       }),
       sessions: Effect.fn('Tab.sessions')(function* () {
         const rows = yield* db

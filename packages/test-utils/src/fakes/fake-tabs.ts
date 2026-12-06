@@ -31,13 +31,14 @@ export function createTabs(input: TabsInput) {
   const owns = (entry: OpenTab | undefined, request: BrowserTabOpen) =>
     entry !== undefined && entry.sessionId === request.sessionId && entry.connectionId === request.connectionId
   const list = (sessionId: string): BrowserTabList => {
-    const ordered = [...open.values()]
-      .filter((entry) => entry.sessionId === sessionId)
-      .toReversed()
-      .toSorted((left, right) => (right.focusedAt ?? -1) - (left.focusedAt ?? -1))
-    const first = ordered[0]
-    const focusedTabId = first === undefined || first.focusedAt === null ? null : first.tab.id
-    return {tabs: ordered.map((entry) => ({...entry.tab, focused: entry.tab.id === focusedTabId})), focusedTabId}
+    const byLastFocused = (left: OpenTab, right: OpenTab) => (right.focusedAt ?? -1) - (left.focusedAt ?? -1)
+    const ordered = [...open.values()].filter((entry) => entry.sessionId === sessionId).toReversed()
+    const [last] = ordered.toSorted(byLastFocused)
+    const focusedTabId = last === undefined || last.focusedAt === null ? null : last.tab.id
+    const serving = ordered.toSorted(
+      (left, right) => Number(right.tab.visible) - Number(left.tab.visible) || byLastFocused(left, right),
+    )
+    return {tabs: serving.map((entry) => ({...entry.tab, focused: entry.tab.id === focusedTabId})), focusedTabId}
   }
   const handlers: FakeEngineHandlers['tabs'] = {
     open: async (request, call) => {

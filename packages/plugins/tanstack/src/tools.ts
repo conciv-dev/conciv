@@ -184,7 +184,7 @@ export const register = Effect.fn('TanstackTools.register')(function* (
     editor.add({
       name: 'list',
       description:
-        "List this session's browser tabs and the tab the user focused last. A call without a tabId goes to that tab.",
+        "List this session's browser tabs, each with id and visible. A call without a tabId goes to the first listed: the visible tab the user focused last, else the tab focused last.",
       input: z.object({}),
       output: BrowserTabList,
       options: {...pageOptions, namespace: 'tanstack.tabs'},
