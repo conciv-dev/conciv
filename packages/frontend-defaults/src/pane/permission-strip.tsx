@@ -10,7 +10,8 @@ import {Presence, ScrollArea} from '@conciv/ui-kit-system'
 const HEIGHT_MOTION =
   'grid grid-rows-1 motion-safe:data-open:anim-collapse-open motion-safe:data-closed:anim-collapse-closed'
 const STRIP_MOTION = `${HEIGHT_MOTION} overflow-hidden`
-const ITEM_MOTION = `group list-none min-w-0 ${HEIGHT_MOTION}`
+const ITEM = 'list-none min-w-0'
+const ITEM_MOTION = `group min-w-0 ${HEIGHT_MOTION}`
 const CARD_MOTION = 'group-data-open:anim-presence-in group-data-closed:anim-presence-out'
 const STRIP = 'flex flex-col min-h-0 max-h-30cqh overflow-hidden bg-chat-bg border-bs border-chat-line-soft'
 const VIEWPORT =
@@ -44,28 +45,26 @@ function StripCard(props: {ask: ApprovalAsk; waiting: boolean; ctx: ToolViewCtx;
   const [local] = splitProps(props, ['ask', 'waiting', 'ctx', 'onExited'])
   const part = createMemo(() => askPart(local.ask))
   return (
-    <Presence
-      present={local.waiting}
-      lazyMount
-      unmountOnExit
-      motion={ITEM_MOTION}
-      role="none"
-      inert={!local.waiting}
-      aria-hidden={local.waiting ? undefined : 'true'}
-      onExitComplete={() => local.onExited()}
-      asChild={(itemProps) => (
-        <li {...itemProps()}>
-          <ul role="none" class={ITEM_BODY}>
-            <TracePermissionBlock
-              part={part()}
-              ctx={local.ctx}
-              target={local.ask.toolName}
-              explanation={local.ctx.catalog.meta(part().name)?.summary}
-            />
-          </ul>
-        </li>
-      )}
-    />
+    <li role="none" class={ITEM}>
+      <Presence
+        present={local.waiting}
+        lazyMount
+        unmountOnExit
+        motion={ITEM_MOTION}
+        inert={!local.waiting}
+        aria-hidden={local.waiting ? undefined : 'true'}
+        onExitComplete={() => local.onExited()}
+      >
+        <ul role="none" class={ITEM_BODY}>
+          <TracePermissionBlock
+            part={part()}
+            ctx={local.ctx}
+            target={local.ask.toolName}
+            explanation={local.ctx.catalog.meta(part().name)?.summary}
+          />
+        </ul>
+      </Presence>
+    </li>
   )
 }
 
