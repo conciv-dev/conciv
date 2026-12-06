@@ -1,8 +1,8 @@
 import {execFile} from 'node:child_process'
 import {randomUUID} from 'node:crypto'
-import {mkdir, mkdtemp, readFile, readdir, readlink, rename, rm, symlink} from 'node:fs/promises'
+import {lstat, mkdir, mkdtemp, readFile, readdir, readlink, rename, rm, symlink} from 'node:fs/promises'
 import {basename, join} from 'node:path'
-import {gt, valid} from 'semver'
+import {valid} from 'semver'
 import {z} from 'zod'
 
 const HUB_DIR = 'hub'
@@ -10,6 +10,7 @@ const CURRENT = 'current'
 const CLI_PACKAGE = '@conciv/cli'
 const VIEW_TIMEOUT_MS = 30_000
 const INSTALL_TIMEOUT_MS = 180_000
+const LEFTOVER = /^\.(staging|current)-/
 
 const VersionSchema = z
   .string()
@@ -30,8 +31,10 @@ export async function installedHubBin(home: string): Promise<string | null> {
 
 export async function updateHub(home: string, env: NodeJS.ProcessEnv | undefined): Promise<HubUpdate> {
   if (process.platform === 'win32') return {ok: true}
+  const hub = join(home, HUB_DIR)
   try {
-    return await installNewest(join(home, HUB_DIR), env)
+    await sweepLeftovers(hub)
+    return await installNewest(hub, env)
   } catch (error) {
     return {ok: false, message: error instanceof Error ? error.message : String(error)}
   }
@@ -43,7 +46,7 @@ async function installNewest(hub: string, env: NodeJS.ProcessEnv | undefined): P
   const version = VersionSchema.safeParse(latest.stdout)
   if (!version.success) return {ok: false, message: `npm named no version of ${CLI_PACKAGE}: ${latest.stdout.trim()}`}
   const previous = await currentVersion(hub)
-  if (previous !== null && !gt(version.data, previous)) return {ok: true}
+  if (version.data === previous) return {ok: true}
   const placed = await place(hub, version.data, env)
   if (!placed.ok) return placed
   const link = join(hub, `.${CURRENT}-${randomUUID()}`)
@@ -80,6 +83,16 @@ async function place(hub: string, version: string, env: NodeJS.ProcessEnv | unde
 async function prune(hub: string, keep: Array<string | null>): Promise<void> {
   const stale = (await readdir(hub)).filter((name) => !name.startsWith('.') && name !== CURRENT && !keep.includes(name))
   await Promise.allSettled(stale.map((name) => rm(join(hub, name), {recursive: true, force: true})))
+}
+
+async function sweepLeftovers(hub: string): Promise<void> {
+  const cutoff = Date.now() - INSTALL_TIMEOUT_MS
+  const leftovers = (await readdir(hub).catch((): string[] => [])).filter((name) => LEFTOVER.test(name))
+  await Promise.allSettled(
+    leftovers.map(async (name) => {
+      if ((await lstat(join(hub, name))).mtimeMs < cutoff) await rm(join(hub, name), {recursive: true, force: true})
+    }),
+  )
 }
 
 async function currentVersion(hub: string): Promise<string | null> {

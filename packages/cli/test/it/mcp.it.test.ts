@@ -1,11 +1,21 @@
-import {chmodSync, readFileSync, readdirSync, readlinkSync, writeFileSync} from 'node:fs'
+import {
+  chmodSync,
+  lutimesSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  readlinkSync,
+  symlinkSync,
+  utimesSync,
+  writeFileSync,
+} from 'node:fs'
 import {join} from 'node:path'
 import {describe, expect, it} from 'vitest'
 import {cli} from '../utils/cli.js'
 import {tempDir} from '@internal/vitest-config/temp-dir'
 
 describe('mcp', () => {
-  it('on a machine with no claude CLI, connect claude says why it failed, list stays empty, and disconnect claude notes the entry it could not remove; once claude is installed, connect adds the conciv server run through npx from an empty folder in the conciv home while npm cannot reach the registry, then installs the newest published CLI into the conciv home and adds it run by node from the current link, keeping only the current and previous versions, and disconnect removes it', async () => {
+  it('on a machine with no claude CLI, connect claude says why it failed, list stays empty, and disconnect claude notes the entry it could not remove; once claude is installed, connect adds the conciv server run through npx from an empty folder in the conciv home while npm cannot reach the registry, then installs the newest published CLI into the conciv home and adds it run by node from the current link, follows the latest tag back to a previous version it still keeps, keeps only the current and previous versions and no leftover of a crashed install, and disconnect removes it', async () => {
     const env = {PATH: '/usr/bin:/bin', CONCIV_HOME: tempDir('mcp-home-')}
 
     expect(JSON.parse((await cli(['mcp', 'list'], {env})).stdout)).toMatchObject({ok: true, data: []})
@@ -47,7 +57,12 @@ describe('mcp', () => {
       ok: true,
       data: {connected: 'claude', note: expect.stringContaining('network request to the registry failed')},
     })
-    for (const version of ['0.0.1', '0.0.2', '0.0.3', '0.0.3']) {
+    const hourAgo = new Date(Date.now() - 3_600_000)
+    for (const leftover of ['.staging-crashed', '.staging-running']) mkdirSync(join(hub, leftover), {recursive: true})
+    utimesSync(join(hub, '.staging-crashed'), hourAgo, hourAgo)
+    symlinkSync('0.0.0', join(hub, '.current-crashed'))
+    lutimesSync(join(hub, '.current-crashed'), hourAgo, hourAgo)
+    for (const version of ['0.0.1', '0.0.2', '0.0.3', '0.0.3', '0.0.2']) {
       writeFileSync(latest, `${version}\n`)
       expect(JSON.parse((await cli(['mcp', 'connect', 'claude'], {env: installed})).stdout)).toEqual({
         ok: true,
@@ -55,7 +70,7 @@ describe('mcp', () => {
       })
       expect(readlinkSync(join(hub, 'current'))).toBe(version)
     }
-    expect(readdirSync(hub).toSorted()).toEqual(['0.0.2', '0.0.3', 'current'])
+    expect(readdirSync(hub).toSorted()).toEqual(['.staging-running', '0.0.2', '0.0.3', 'current'])
     expect(JSON.parse((await cli(['mcp', 'list'], {env: installed})).stdout)).toMatchObject({
       ok: true,
       data: [{harness: 'claude'}],
@@ -78,6 +93,8 @@ describe('mcp', () => {
       viaNode,
       view,
       'npm install @conciv/cli@0.0.3',
+      viaNode,
+      view,
       viaNode,
       view,
       viaNode,
