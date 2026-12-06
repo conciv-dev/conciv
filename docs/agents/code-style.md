@@ -7,8 +7,8 @@ repeats only what they do not catch.
   in `packages/harness/src/adapters/adapters.ts`, which the library's typing forces.)
 - No IIFEs unless explicitly required.
 - No identifier ending in "Of" (`conciv/no-of-suffix`): name a function with a verb first that says what its body does,
-  e.g. `readApprovalAsk`, not `approvalAskOf`. Files copied from opencode in `packages/backend-app-api/src`,
-  `packages/frontend-plugin-api/src` and `packages/frontend-defaults/src/runtime/{plugin,persistence}` keep the source's names, as do the files ported from ui-sdk in `packages/ui-kit-system/src/agent`.
+  e.g. `readApprovalAsk`, not `approvalAskOf`. The files in `packages/backend-app-api/src`,
+  `packages/frontend-plugin-api/src`, `packages/frontend-defaults/src/runtime/{plugin,persistence}` and `packages/ui-kit-system/src/agent` keep the names they have.
 - Zero code comments in TS/JS (only tool directives like `@ts-`/`eslint-` survive). The
   `conciv/no-comments` lint rule autofix-DELETES anything else, so don't write comments and let lint
   strip them; write self-explanatory code.

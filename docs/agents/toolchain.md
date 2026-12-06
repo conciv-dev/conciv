@@ -15,15 +15,15 @@
 - Build: `pnpm build`. Typecheck: `pnpm typecheck`. Test: `pnpm test`. Lint: `pnpm lint` / `pnpm lint:fix`
   (oxlint). Format: `pnpm format` (check) / `pnpm format:fix` (oxfmt). Both: `turbo run quality` /
   `turbo run quality:fix`.
-- Libraries build with tsdown, as devframe (`_ref/devframe-main`) builds its packages: each has one small
+- Libraries build with tsdown: each has one small
   `tsdown.config.ts` (entry, platform, tsconfig, `dts`; `fixedExtension: false` on a node build, so its files keep the
-  `.js` names `exports` points at; no source or declaration maps, as devframe; `unbundle: true` for a
+  `.js` names `exports` points at; no source or declaration maps; `unbundle: true` for a
   library with several entries, so no hashed `.d.ts` chunk sits outside `exports`; Solid libraries add
   `unplugin-solid/rolldown`). Types come from tsdown's `dts` (rolldown-plugin-dts, tsgo on TS 7); no `tsc` in a build
   script. Externals are tsdown's defaults (`dependencies` and `peerDependencies` stay external); an exception goes
   through tsdown's `deps` (`alwaysBundle`, `neverBundle`, `onlyImport`), never a hand-written list. A library that
   bundles dependencies on purpose builds its JS bundled and its declarations in a second `dts: {dtsOnly: true}` config.
-  A plugin's UnoCSS sheet is generated before tsdown, as devframe's `build:css`: `scripts/build-css.ts` is one line,
+  A plugin's UnoCSS sheet is generated before tsdown, by its `build:css` script: `scripts/build-css.ts` is one line,
   `console.log(await buildPluginSheet(import.meta.url))` (`@internal/uno-preset/build-shadow-css`), which runs
   `pluginSheetConfig` over the plugin's `src` and
   writes `src/.generated/css.ts` (`export default "<css>"`, gitignored); `build` runs `build:css` first, the browser

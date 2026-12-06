@@ -1,6 +1,6 @@
 # Testing
 
-Tests are laid out as Backstage's and run as opencode's. The rules are this section; where the old tests are and the
+The rules are this section; where the old tests are and the
 rulings the rewrite still carries are in `docs/specs/test-rewrite-after-port.md`.
 
 ## Where a test lives
@@ -19,8 +19,8 @@ rulings the rewrite still carries are in `docs/specs/test-rewrite-after-port.md`
   behaviour in `frontend-defaults`, a plugin's tools and screens in that plugin's package. Nothing tests another
   package's internals.
 - A behaviour lives in the cheapest place that proves it, and only there: unit, then it, then e2e (browser mode), then
-  the root `e2e/` host app. Happy-dom is for code that mounts nothing, as opencode (`_ref/opencode/packages/app/happydom.ts`).
-- Only `packages/cli`'s own tests and the root `e2e/init` suite spawn the CLI, as opencode's `packages/cli`. The one
+  the root `e2e/` host app. Happy-dom is for code that mounts nothing.
+- Only `packages/cli`'s own tests and the root `e2e/init` suite spawn the CLI. The one
   package that depends on `@conciv/cli` is `@conciv/unplugin`, and it never runs it: `bin-shim.ts` links the CLI's bin
   into the engine's `PATH` so the agent the engine starts can run `conciv`.
 - A framework app under `e2e/` holds ONE test: the user signs in and the widget opens with no error in that framework.
@@ -34,14 +34,14 @@ rulings the rewrite still carries are in `docs/specs/test-rewrite-after-port.md`
 
 ## The test utilities
 
-The point of the test utilities, as Backstage's: a plugin tests EVERYTHING about itself from its own package, against
+The point of the test utilities: a plugin tests EVERYTHING about itself from its own package, against
 the real engine or the fake one, in node or the browser, with the same calls. The utilities provide every fake a
-plugin needs (as Backstage's `mockApis`); a plugin's `test/utils` holds only that plugin's own sample data, never a
+plugin needs; a plugin's `test/utils` holds only that plugin's own sample data, never a
 re-implementation of engine or shell behaviour. If a plugin's test has to live anywhere else, the utilities are
 missing something: add it there. Nothing else is exported; a new export or option on any of them needs the
 maintainer's yes.
 
-- `@conciv/backend-test-utils` (published, as `@backstage/backend-test-utils`): `test`, `TestLLM`, `pluginDirectory`.
+- `@conciv/backend-test-utils` (published): `test`, `TestLLM`, `pluginDirectory`.
   `test` is vitest's `test` extended with a `createEngine` fixture:
 
   ```ts
@@ -56,7 +56,7 @@ maintainer's yes.
   ```
 
   `createEngine(config, start)` starts the REAL engine (`createBackend` from `@conciv/backend-defaults/backend`) on a
-  free port, as Backstage's `startTestBackend`, with the simulation's scripted model. `config` is the product's own
+  free port, with the simulation's scripted model. `config` is the product's own
   `ConcivConfig`; `start` is only what is not product config (`plugins`, `directory`, `timeouts`, `harnesses`, `env`,
   `fs`, `clock`, `tokensPerSecond`). The engine ships no plugin: a test passes the plugins it needs in
   `start.plugins`. Replies are scripted with `engine.reply(...)`, which takes only `TestLLM` replies (`text`,
@@ -72,8 +72,8 @@ maintainer's yes.
 - `@internal/engine-kit` (private): the engine kit itself, taking `createBackend` as an argument so it depends on
   neither backend-defaults nor backend-test-utils. `backend-test-utils` bundles it; `backend-defaults` uses it from its
   own `test/utils` (it cannot depend on backend-test-utils, which depends on it). Nobody else imports it.
-- `@internal/frontend-test-utils` (private, as `@backstage/frontend-test-utils`): it depends on
-  `@internal/frontend-defaults`, the real shell, as Backstage's depends on `plugin-app`.
+- `@internal/frontend-test-utils` (private): it depends on
+  `@internal/frontend-defaults`, the real shell, so a test renders the shell users get.
   - `renderInTestApp({plugins, engine})`: a minimal host with one plugin's parts and the shell's chrome off, for a
     plugin's own screens.
   - `renderTestApp({plugins, engine})` (`@internal/frontend-test-utils/app`): the full shell from frontend-defaults
@@ -89,8 +89,8 @@ maintainer's yes.
   engine does, so the shell loads it through its real loader). Per-procedure handlers can be overridden for one test,
   and `plugins: {<id>: handlers}` answers a plugin's own rpc. When the fake cannot do something a test needs, extend
   the fake to match the real engine; never drop the step.
-- A plugin's own fakes ship from the plugin, as Backstage's `@backstage/plugin-catalog-react/testUtils`
-  (`catalogApiMock`): a `./test-utils` subpath, e.g. `@internal/plugin-page/test-utils` (`pageTestPlugin`, the page
+- A plugin's own fakes ship from the plugin
+  as a `./test-utils` subpath, e.g. `@internal/plugin-page/test-utils` (`pageTestPlugin`, the page
   built-in as the test app renders it) and `@conciv/plugin-test-runner/test-utils` (`createTestRunState`). Other
   plugins' tests import them; nothing re-creates them.
 - `@internal/vitest-config`: `concivTest({environment?, browser?})` in the package's `vitest.config.ts`, or in its
