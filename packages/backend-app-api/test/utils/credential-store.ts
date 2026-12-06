@@ -6,7 +6,16 @@ import {tempDir} from '@internal/vitest-config/temp-dir'
 import {sql} from 'drizzle-orm'
 import {makeWithDefaults} from 'drizzle-orm/effect-sqlite-node'
 import {Effect, Layer, Redacted, type Scope} from 'effect'
-import {Bus, Credential, Database, EffectFlock, FSUtil, Global, Identifier} from '../../src/backend-app-api.js'
+import {
+  Bus,
+  Credential,
+  Database,
+  EffectFlock,
+  EventJournalDrizzle,
+  FSUtil,
+  Global,
+  Identifier,
+} from '../../src/backend-app-api.js'
 import * as IntegrationSchema from '@conciv/protocol/schema/integration'
 
 export const integrationId = IntegrationSchema.Id.make('figma')
@@ -51,6 +60,7 @@ const store = Layer.unwrap(
       Layer.provide(Global.layerWith(roots)),
       Layer.provide(FSUtil.layer),
       Layer.provide(Bus.configured()),
+      Layer.provide(EventJournalDrizzle.layerDrizzle),
       Layer.provide(memoryDatabase),
       Layer.provide(Layer.merge(NodeFileSystem.layer, NodePath.layer)),
       Layer.provide(Layer.succeed(Identifier.Service, Identifier.makeMaker())),
