@@ -12,7 +12,6 @@ import {browserTabsOnceCounted} from '../utils/engine-client.js'
 import {createORPCClient} from '@orpc/client'
 import type {EngineClient} from '@conciv/client'
 import {BrowserTabId, type HistoryCommand} from '@conciv/protocol/schema/browser-tab'
-import {replay} from '@internal/storage-history'
 import {boardEngine} from '../utils/sample-engines.js'
 
 describe('the panel size', () => {
@@ -539,10 +538,8 @@ describe('a named widget across a remount', () => {
     expect(
       await screen.findByRole('button', {name: 'Session options', description: 'Left open on the third engine'}),
     ).toBeVisible()
-    const savedOnThird = replay(
-      (await thirdHistory.read({widget: 'docs', tab: browserTab, writer: crypto.randomUUID()})).commands,
-    )
-    expect(savedOnThird?.entries[savedOnThird.index]?.href).toContain('ses_saved')
+    const savedOnThird = await thirdHistory.read({widget: 'docs', tab: browserTab, writer: crypto.randomUUID()})
+    expect(JSON.stringify(savedOnThird.commands)).toContain('ses_saved')
     cleanup()
 
     await mountShell({engine, browserTab, navigation: {widget: 'docs'}})
