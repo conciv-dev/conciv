@@ -434,6 +434,12 @@ export type ToolCatalog = {
   unavailable: UnavailableTool[]
 }
 
+const SANDBOX_IDENTIFIER = /^[A-Za-z_$][A-Za-z0-9_$]*$/
+
+function bindable(tool: UnavailableTool): boolean {
+  return SANDBOX_IDENTIFIER.test(tool.name)
+}
+
 function rejectedCapability({name, error}: UnavailableTool): CodeCapability {
   return {
     name,
@@ -483,7 +489,9 @@ export function chatToolSet(
   const [sandboxed, directed] = partition(readable, (capability) => codeMode && capability.direct !== true)
   return {
     unavailable,
-    refusing: codeMode ? unavailable.map((tool) => chatTool(rejectedCapability(tool), request, true)) : [],
+    refusing: codeMode
+      ? unavailable.filter(bindable).map((tool) => chatTool(rejectedCapability(tool), request, true))
+      : [],
     ...(codeMode ? sandboxDiscovery(sandboxed) : {inventory: undefined, search: null}),
     codeMode: sandboxed.map((capability) => chatTool(capability, request, true)),
     direct: directed.map((capability) => chatTool(capability, request, false)),
