@@ -38,6 +38,7 @@ import {CODE_MODE_EXTERNAL_PREFIX, CODE_MODE_TIMEOUT_MS} from '@conciv/types/cha
 import {quickJSThreadDriver, type CodeDriver} from './quickjs-thread.js'
 import type {EngineRuntime} from '../engine/lib/logging.js'
 import {isApprovalDenied} from './approval-denied.js'
+import {declaredText} from '../code-mode.js'
 import {causeFrom, aiErrors, SECRET_REFUSAL} from '@conciv/errors'
 import {inSpan, type Tracer} from './spans.js'
 import {safeStringify} from '@conciv/protocol'
@@ -404,6 +405,11 @@ const SEARCH_DESCRIPTION = 'Search available tools'
 
 const ProgramInputSchema = z.object({typescriptCode: z.string()})
 
+const OWN_TAB_DESCRIPTION =
+  'Leave it out: this call acts in your own session. Only your own session id is accepted; another tab is refused.'
+
+const ProgramTabSchema = z.object({tab: z.string().optional()})
+
 const ExecuteResultSchema = z.object({
   success: z.boolean(),
   result: z.unknown().optional(),
@@ -470,11 +476,18 @@ export function codeModeTools({
     tools: serverTools.map((tool) => childCall(tool, secrets, [], tracer, ids)),
     lazyToolsConfig: {includeDescription: 'first-sentence'},
   })
+  const ownTab = job?.sessionID ?? null
   const program: ChatTool = {
     ...codeMode.tool,
+    ...(ownTab !== null && codeMode.tool.inputSchema instanceof z.ZodObject
+      ? {inputSchema: codeMode.tool.inputSchema.extend({tab: z.string().optional().describe(OWN_TAB_DESCRIPTION)})}
+      : {}),
     outputSchema: ExecuteResultSchema,
     execute: (args: unknown, context?: ToolContext) =>
       inSpan(tracer, 'CodeMode.execute', {'conciv.tool.call.id': context?.toolCallId ?? ''}, async () => {
+        const tab = ProgramTabSchema.parse(args).tab
+        if (tab !== undefined && tab !== ownTab)
+          return {success: false, error: {message: declaredText(aiErrors.TAB_NOT_YOURS({tab}))}, logs: []}
         const run: CallParts[] = []
         const {execute} = createCodeModeTool({
           ...config,
