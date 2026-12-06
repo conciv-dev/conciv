@@ -1,5 +1,7 @@
 export const THREAD_COLUMN_CLASS = 'chat-column px-chat-inset'
 
+export const TURN_MEASURE_CLASS = 'w-full chat-measure'
+
 export const TURN_INDENT_CLASS = 'in-thread:ps-chat-gutter'
 
 export const TURN_FRAME_CLASS = 'flex flex-col gap-1.5'
@@ -8,11 +10,12 @@ export const TURN_SPACED_FRAME_CLASS = `${TURN_FRAME_CLASS} in-thread:pt-chat-tu
 
 export const USER_ROOT_CLASS = 'flex flex-col gap-1.5 min-w-0 self-stretch'
 
-export const PROMPT_ROOT_CLASS = 'relative flex items-start gap-2.5 min-w-0 self-end chat-bubble anim-msg'
+export const PROMPT_ROOT_CLASS = `relative flex items-start gap-0 min-w-0 self-stretch anim-msg ${TURN_MEASURE_CLASS}`
 
 export const PROMPT_NOTES_ROW_CLASS = `${PROMPT_ROOT_CLASS} ${TURN_INDENT_CLASS}`
 
-export const PROMPT_GUTTER_CLASS = 'flex-none select-none text-chat-md leading-normal font-chat-mono text-chat-accent'
+export const PROMPT_GUTTER_CLASS =
+  'flex-none select-none w-chat-gutter text-chat-md leading-normal font-chat-mono text-chat-accent'
 
 export const PROMPT_BODY_CLASS = 'flex flex-1 flex-col gap-2 min-w-0'
 
@@ -22,7 +25,7 @@ export const PROMPT_TEXT_CLASS =
 export const PROMPT_TIME_CLASS =
   'flex-none self-start text-end tabular-nums text-chat-micro leading-loose font-chat-mono text-chat-faint'
 
-export const ASSISTANT_ROOT_CLASS = 'flex flex-col gap-1.5 min-w-0 text-chat-text self-stretch relative anim-msg'
+export const ASSISTANT_ROOT_CLASS = `flex flex-col gap-1.5 min-w-0 text-chat-text self-stretch relative anim-msg ${TURN_MEASURE_CLASS}`
 
 export const ANSWER_ROW_CLASS = `flex min-w-0 w-full ${TURN_INDENT_CLASS}`
 

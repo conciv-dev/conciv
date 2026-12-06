@@ -17,6 +17,7 @@ const SIDES = [
 
 export const gutterRules: Rule[] = [
   ...SIDES.map(([prefix, property]): Rule => [`${prefix}-chat-gutter`, {[property]: CHAT_GUTTER}]),
+  ['w-chat-gutter', {width: CHAT_GUTTER}],
   ['ps-chat-trace-content', {'padding-inline-start': TRACE_CONTENT}],
   ['w-chat-mark', {width: MARK}],
   ['size-chat-mark', {width: MARK, height: MARK}],
