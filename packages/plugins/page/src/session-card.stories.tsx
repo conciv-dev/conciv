@@ -67,23 +67,25 @@ const meta: Meta = {
 export default meta
 type Story = StoryObj
 
-function fieldCapture(accessibleName: string, value?: string): ToolCaptureView {
+function fieldCapture(role: string, nameBefore: string, nameAfter = nameBefore): ToolCaptureView {
   const base: ElementCapture = ELEMENT_CAPTURE_FIXTURE_FULL
+  const descriptor = (accessibleName: string) => ({...base.descriptor, role, accessibleName, value: undefined})
   return {
-    after: {...base, descriptor: {...base.descriptor, accessibleName, value}},
+    before: {kind: 'before', ts: base.ts, descriptor: descriptor(nameBefore)},
+    after: {...base, descriptor: descriptor(nameAfter)},
     css: ELEMENT_CAPTURE_FIXTURE_CSS,
   }
 }
 
 const DONE_CAPTURES: Record<string, ToolCaptureView> = {
-  c1: fieldCapture('Full name'),
-  c3: fieldCapture('Email'),
-  c4: fieldCapture('Role'),
+  c1: fieldCapture('textbox', 'Full name'),
+  c3: fieldCapture('textbox', 'Email'),
+  c4: fieldCapture('combobox', 'Role'),
 }
 
 const SESSION_CAPTURES: Record<string, ToolCaptureView> = {
   ...DONE_CAPTURES,
-  c5: fieldCapture('Accept the terms of service'),
+  c5: fieldCapture('checkbox', 'Accept the terms of service'),
 }
 
 const ROUTE_RESULT = {pathname: '/form', search: '', href: 'http://localhost:3000/form'}
@@ -144,7 +146,7 @@ export const Streaming: Story = {
     await expect(canvas.getByText('Editing the page')).toBeVisible()
     await expect(canvas.getByText('acting')).toBeVisible()
     await expect(canvas.getByText('localhost:3000/form')).toBeVisible()
-    await expect(canvas.getByText('Full name')).toBeVisible()
+    await expect(canvas.getByText('textbox “Full name”')).toBeVisible()
     await expect(canvas.getByText('Checking #terms…')).toBeVisible()
     await expect(canvas.getAllByRole('listitem')).toHaveLength(4)
   },
@@ -162,7 +164,7 @@ export const Settled: Story = {
     const canvas = within(canvasElement)
     await expect(canvas.getByText('Edited the page')).toBeVisible()
     await expect(canvas.getByText('4 actions')).toBeVisible()
-    await expect(canvas.getByText('Full name')).toBeVisible()
+    await expect(canvas.getByText('textbox “Full name”')).toBeVisible()
     await expect(canvas.getByText('localhost:3000/form')).toBeVisible()
     const header = canvas.getByRole('button', {name: /Edited the page/})
     await expect(header).toHaveAttribute('aria-expanded', 'true')
@@ -185,14 +187,18 @@ export const BornOpen: Story = {
   play: async ({canvasElement}) => {
     const canvas = within(canvasElement)
     await expect(canvas.getByRole('button', {name: /Edited the page/})).toHaveAttribute('aria-expanded', 'true')
-    await expect(canvas.getByText('Accept the terms of service')).toBeVisible()
     await expect(canvas.getByText('localhost:3000/form')).toBeVisible()
+    const [name, email, role, terms] = canvas.getAllByRole('listitem')
     await expect(canvas.getAllByRole('listitem')).toHaveLength(4)
-    await expect(canvas.getAllByText('Typed')).toHaveLength(2)
-    await expect(canvas.getByText('Selected')).toBeVisible()
-    await expect(canvas.getByText('Checked a box')).toBeVisible()
+    await expect(canvas.getAllByText('Typed into')).toHaveLength(2)
+    await expect(canvas.getByText('textbox “Email”')).toBeVisible()
+    await expect(canvas.getByText('combobox “Role”')).toBeVisible()
+    await expect(canvas.getByText('checkbox “Accept the terms of service”')).toBeVisible()
     await expect(canvas.getByText('“Ada Lovelace”')).toBeVisible()
-    await expect(canvas.getByText('“ada@example.com”')).toBeVisible()
+    await expect(name).toHaveTextContent(/Typed into\s*textbox “Full name”\s*“Ada Lovelace”/)
+    await expect(email).toHaveTextContent(/Typed into\s*textbox “Email”\s*“ada@example\.com”/)
+    await expect(role).toHaveTextContent(/Selected\s*combobox “Role”\s*“Full Stack”/)
+    await expect(terms).toHaveTextContent(/Checked\s*checkbox “Accept the terms of service”/)
   },
 }
 
@@ -270,6 +276,93 @@ export const Scripted: Story = {
   },
 }
 
+const SCRIPT_ROW_STEPS = [
+  storyPart('execute_typescript', {typescriptCode: "await page.click('#count')"}, 'complete', 'x1'),
+  storyPart('page_click', {selector: '#count'}, 'complete', 'c1'),
+]
+
+const SCRIPT_ROW_RESULTS: Record<string, ToolResultPart> = {
+  x1: storyResult({ok: true}, 'complete', 'x1'),
+  c1: storyResult({ok: true}, 'complete', 'c1'),
+}
+
+export const OneActionWithScript: Story = {
+  render: () =>
+    sessionFrame(SCRIPT_ROW_STEPS, SCRIPT_ROW_RESULTS, {c1: fieldCapture('button', 'Count is 0', 'Count is 1')}, false),
+  play: async ({canvasElement}) => {
+    const canvas = within(canvasElement)
+    await expect(canvas.getByRole('button', {name: /Edited the page/})).toHaveAttribute('aria-expanded', 'true')
+    await expect(canvas.getByText('1 action')).toBeVisible()
+    await expect(canvas.getByText('Clicked')).toBeVisible()
+    await expect(canvas.getByText('button “Count is 0”')).toBeVisible()
+    await expect(canvas.getByRole('listitem')).toHaveTextContent(/Clicked\s*button “Count is 0”/)
+    await expect(canvas.queryByText(/Count is 1/)).toBeNull()
+    await expect(await canvas.findByRole('button', {name: 'session.ts'})).toHaveAttribute('aria-expanded', 'false')
+  },
+}
+
+const STOPPED_STEPS = [
+  storyPart(
+    'execute_typescript',
+    {typescriptCode: "return await external_page_eval({code: 'return document.title'})"},
+    'complete',
+    'x1',
+  ),
+  storyPart('page_eval', {code: 'return document.title'}, 'complete', 'e1'),
+]
+
+const STOPPED_RESULTS: Record<string, ToolResultPart> = {
+  x1: {...storyResult({error: 'stopped'}, 'error', 'x1'), outcome: 'cancelled'},
+  e1: {...storyResult({error: 'stopped'}, 'error', 'e1'), outcome: 'cancelled'},
+}
+
+const PARTLY_STOPPED_STEPS = [
+  storyPart(
+    'execute_typescript',
+    {
+      typescriptCode:
+        "await external_page_click({selector: '#save'})\nreturn await external_page_eval({code: 'return 1'})",
+    },
+    'complete',
+    'x2',
+  ),
+  storyPart('page_click', {selector: '#save'}, 'complete', 'c2'),
+  storyPart('page_eval', {code: 'return 1'}, 'complete', 'e2'),
+]
+
+const PARTLY_STOPPED_RESULTS: Record<string, ToolResultPart> = {
+  x2: {...storyResult({error: 'stopped'}, 'error', 'x2'), outcome: 'cancelled'},
+  c2: storyResult({ok: true}, 'complete', 'c2'),
+  e2: {...storyResult({error: 'stopped'}, 'error', 'e2'), outcome: 'cancelled'},
+}
+
+export const StoppedScript: Story = {
+  render: () => (
+    <div class="flex flex-col gap-3">
+      <section aria-label="Stopped before any step">{sessionFrame(STOPPED_STEPS, STOPPED_RESULTS, {}, false)}</section>
+      <section aria-label="Stopped after a step">
+        {sessionFrame(PARTLY_STOPPED_STEPS, PARTLY_STOPPED_RESULTS, {c2: fieldCapture('button', 'Save')}, false)}
+      </section>
+    </div>
+  ),
+  play: async ({canvasElement}) => {
+    const canvas = within(canvasElement)
+    const none = within(canvas.getByRole('region', {name: 'Stopped before any step'}))
+    await expect(none.getByRole('button', {name: /Page script cancelled/})).toHaveAttribute('aria-expanded', 'true')
+    await expect(none.queryByText('Ran script on the page')).toBeNull()
+    await expect(none.getAllByRole('img', {name: 'cancelled'})).toHaveLength(2)
+    await expect(none.getByText('Cancelled')).toBeVisible()
+    await expect(none.queryByText('Running a script')).toBeNull()
+    const partly = within(canvas.getByRole('region', {name: 'Stopped after a step'}))
+    await expect(partly.getByRole('button', {name: /Edited the page/})).toHaveAttribute('aria-expanded', 'true')
+    await expect(partly.queryByText(/Page edit cancelled/)).toBeNull()
+    await expect(partly.getByText('Clicked')).toBeVisible()
+    await expect(partly.getByText('button “Save”')).toBeVisible()
+    await expect(partly.getAllByRole('img', {name: 'cancelled'})).toHaveLength(2)
+    await expect(partly.getByText('Cancelled')).toBeVisible()
+  },
+}
+
 export const ScriptedNarrow: Story = {
   parameters: {cardSplit: [68, 32]},
   render: () => sessionFrame(SCRIPT_STEPS, SCRIPT_RESULTS, {}, false),
@@ -301,7 +394,7 @@ export const Narrow: Story = {
     await waitFor(() => expect(canvas.queryByText('localhost:3000/form')).not.toBeVisible())
     await expect(canvas.queryByText('4 actions')).not.toBeVisible()
     await expect(canvas.queryByText('“Ada Lovelace”')).not.toBeVisible()
-    await expect(canvas.getByText('Full name')).toBeVisible()
+    await expect(canvas.getByText('textbox “Full name”')).toBeVisible()
   },
 }
 

@@ -1,14 +1,12 @@
 import {log} from 'evlog'
 import {createResource, Show, type JSX} from 'solid-js'
 import {useMutation} from '@conciv/client'
-import {Button} from '@conciv/ui-kit-system'
+import {Icon} from '@conciv/ui-kit-chat'
+import {Button, Empty} from '@conciv/ui-kit-system'
 import {useAnnounce, useAppData, useLiveSessions} from '../app/context.js'
 import {carryMovedDraft, clearMovedDraft, movesNothing, readMovedDraft, type MovedDraft} from './draft-storage.js'
 import {useStartSession} from '../app/start-session.js'
 import {usePane} from '../app/pane-context.js'
-
-const PANEL =
-  'flex flex-1 flex-col items-center justify-center gap-3 p-6 min-h-0 text-center text-chat-text text-chat-sm'
 
 export function DeletedSessionPanel(props: {sessionId: string}): JSX.Element {
   const appData = useAppData()
@@ -46,22 +44,27 @@ export function DeletedSessionPanel(props: {sessionId: string}): JSX.Element {
   }))
 
   return (
-    <section class={PANEL} aria-label="Deleted session">
-      <p class="font-semibold" role="status">
-        This session was deleted.
-      </p>
-      <Show when={carried.state === 'ready' && !movesNothing(carried())}>
-        <p class="text-chat-text-2">Your draft moves to the new session.</p>
-      </Show>
-      <Button
-        variant="outline"
-        class="min-h-11"
-        disabled={move.isPending}
-        aria-busy={move.isPending}
-        onClick={() => move.mutate()}
-      >
-        New session
-      </Button>
-    </section>
+    <Empty.Root asChild={(rootProps) => <section {...rootProps({'aria-label': 'Deleted session'})} />}>
+      <Empty.Header>
+        <Empty.Media variant="icon">
+          <Icon name="trash" />
+        </Empty.Media>
+        <Empty.Title role="status">This session was deleted</Empty.Title>
+        <Show when={carried.state === 'ready' && !movesNothing(carried())}>
+          <Empty.Description>Your draft moves to the new session.</Empty.Description>
+        </Show>
+      </Empty.Header>
+      <Empty.Content>
+        <Button
+          variant="outline"
+          class="min-h-11"
+          disabled={move.isPending}
+          aria-busy={move.isPending}
+          onClick={() => move.mutate()}
+        >
+          New session
+        </Button>
+      </Empty.Content>
+    </Empty.Root>
   )
 }

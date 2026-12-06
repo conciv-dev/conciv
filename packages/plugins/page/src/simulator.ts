@@ -82,7 +82,6 @@ type Aimed = {element: Element; agent: string}
 type SimulatorOptions = {
   session: () => string | null
   onStop: (sessionId: string) => void
-  running: (sessionId: string) => boolean
   taskTimeoutMs: () => number | undefined
   log: BaseContext['log']
 }
@@ -91,7 +90,7 @@ export type Simulator = {
   mount: (root: ParentNode) => () => void
   startTask: (agent: string) => void
   touchTask: () => void
-  endRun: (sessionId: string) => void
+  hold: (sessionId: string) => Effect.Effect<void, never, Scope.Scope>
   acceptQueue: (queueId: string, plane: AbortSignal | undefined) => void
   queueStopped: (queueId: string) => boolean
   finishQueue: (queueId: string) => void
@@ -288,10 +287,7 @@ export function makeSimulator(options: SimulatorOptions): Effect.Effect<Simulato
 
     yield* Effect.addFinalizer(() => Effect.sync(detach))
 
-    const finishQueue = (queueId: string): void => {
-      const session = machine.state.taskSession
-      dispatch({type: 'queue.finished', queueId, running: session !== null && options.running(session)})
-    }
+    const finishQueue = (queueId: string): void => dispatch({type: 'queue.finished', queueId})
 
     const moveTo = (aimed: Aimed) => moveCursor({...aimed, cursors, layer: handles.run?.layer})
 
@@ -318,7 +314,11 @@ export function makeSimulator(options: SimulatorOptions): Effect.Effect<Simulato
       },
       startTask: (agent) => dispatch({type: 'task.started', agent, session: options.session()}),
       touchTask: () => dispatch({type: 'task.touched'}),
-      endRun: (sessionId) => dispatch({type: 'run.ended', sessionId}),
+      hold: (sessionId) =>
+        Effect.acquireRelease(
+          Effect.sync(() => dispatch({type: 'run.held', sessionId})),
+          () => Effect.sync(() => dispatch({type: 'run.released', sessionId})),
+        ),
       acceptQueue: (queueId, plane) => {
         dispatch({type: 'queue.accepted', queueId})
         runQueue(queueId, aborted(plane).pipe(Effect.andThen(Effect.sync(() => finishQueue(queueId)))))

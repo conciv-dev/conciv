@@ -103,10 +103,12 @@ function IncompatibleBridgeAlert(props: {view: BridgeView}): JSX.Element {
       {(info) => (
         <div
           role="alert"
-          class="text-chat-sm text-chat-on-accent font-chat px-4 py-3 text-center bg-chat-danger pointer-events-auto inset-x-0 top-0 fixed z-50"
+          class="pad-optical-4 text-chat-sm text-chat-on-accent font-chat text-center bg-chat-danger pointer-events-auto inset-x-0 top-0 fixed z-50"
         >
-          Update the conciv widget or the app SDK: the native app speaks bridge versions {info().nativeMinV} to{' '}
-          {info().nativeMaxV}, which this widget does not support.
+          <span class="text-cap-box block">
+            Update the conciv widget or the app SDK: the native app speaks bridge versions {info().nativeMinV} to{' '}
+            {info().nativeMaxV}, which this widget does not support.
+          </span>
         </div>
       )}
     </Show>

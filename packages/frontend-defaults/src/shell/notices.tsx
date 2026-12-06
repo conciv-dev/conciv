@@ -6,11 +6,11 @@ import {Button, Loader, Toast, ToastGroup, TooltipIconButton, createToaster} fro
 
 export type NoticeTone = 'info' | 'success' | 'warn' | 'danger'
 
-export type NoticeAction = {label: string; run: () => void}
+type NoticeAction = {label: string; run: () => void}
 
-export type NoticeIcon = IconName
+type NoticeIcon = IconName
 
-export type NoticeOptions = {
+type NoticeOptions = {
   key?: string
   tone?: NoticeTone
   description?: string
@@ -22,7 +22,7 @@ export type NoticeOptions = {
   persist?: boolean
 }
 
-export type NoticeHandle = {dismiss: () => void}
+type NoticeHandle = {dismiss: () => void}
 
 export type Notify = (message: string, options?: NoticeOptions) => NoticeHandle
 
@@ -35,16 +35,16 @@ export type NoticeStore = {
 type NoticeExtras = {icon?: NoticeIcon; actions: readonly NoticeAction[]}
 
 const FUSE_MS = 6_000
-const STANDING_LIMIT = 3
 
 const TOAST_TYPE: Record<NoticeTone, string> = {info: 'info', success: 'success', warn: 'warning', danger: 'error'}
 
 const NOTICE =
-  'w-full flex items-center gap-2 text-[0.75rem] leading-[1.4] font-medium font-chat px-2.5 py-2 border rounded-chat-surface-md shadow-chat-lg [word-break:break-word] anim-msg'
-const ICON_SLOT = 'shrink-0 flex items-center h-1lh'
-const ICON = 'size-3.5 block'
-const DESCRIPTION = 'font-normal text-chat-text-3'
-const ACTION_ROW = 'flex flex-wrap gap-x-3 gap-y-1 pt-1'
+  'w-full flex items-center text-chat-sm leading-snug font-medium font-chat pad-optical-2.5 border rounded-chat-surface-md shadow-chat-lg wrap-anywhere'
+const STACKED = 'w-full overflow-hidden rounded-chat-surface-md bg-chat-panel toast-stacked'
+const ICON_SLOT = 'shrink-0 flex'
+const ICON = 'icon-line block'
+const DESCRIPTION = 'text-cap-box font-normal text-chat-text-3'
+const ACTION_ROW = 'flex flex-wrap gap-x-3 gap-y-1'
 const ACTION = 'shrink-0 font-semibold'
 const DISMISS = 'shrink-0 size-5 rounded-chat-pill'
 
@@ -105,7 +105,7 @@ export function StandingNotice(props: {
   return (
     <div class="p-2.5">
       <div class={`${NOTICE} ${warn() ? TONE_WARN : TONE_DANGER}`} role={warn() ? 'status' : 'alert'}>
-        <p class="flex-1 min-w-0 m-0">{props.message}</p>
+        <p class="flex-1 min-w-0 text-cap-box">{props.message}</p>
         <Show when={props.action}>
           {(action) => (
             <Button
@@ -125,7 +125,7 @@ export function StandingNotice(props: {
 }
 
 export function createNoticeStore(): NoticeStore {
-  const toaster = createToaster({placement: 'bottom', gap: 8, max: STANDING_LIMIT})
+  const toaster = createToaster({placement: 'top', gap: 8, offsets: '0.625rem', overlap: true})
 
   const notify: Notify = (message, options = {}) => {
     const actions = noticeActions(options)
@@ -147,56 +147,54 @@ export function createNoticeStore(): NoticeStore {
 
   function Toaster(): JSX.Element {
     return (
-      <ToastGroup toaster={toaster} class="p-2.5 empty:p-0" style={{position: 'static'}}>
+      <ToastGroup toaster={toaster} style={{position: 'absolute'}}>
         {(toast) => {
           const extras = (): NoticeExtras | undefined => toast().meta?.notice
           return (
-            <Toast.Root
-              class={`${NOTICE} ${toneClass(toast().type)}`}
-              style={{position: 'relative'}}
-              role={toast().type === 'error' ? 'alert' : 'status'}
-            >
-              <NoticeIconSlot type={toast().type} icon={extras()?.icon} />
-              <div class="flex-1 min-w-0">
-                <Toast.Title>{toast().title}</Toast.Title>
-                <Show when={toast().description}>
-                  {(description) => <Toast.Description class={DESCRIPTION}>{description()}</Toast.Description>}
-                </Show>
-                <Show when={extras()?.actions.length}>
-                  <div class={ACTION_ROW}>
-                    <For each={extras()?.actions}>
-                      {(action) => (
-                        <Toast.ActionTrigger
-                          onClick={() => action.run()}
-                          asChild={(triggerProps) => (
-                            <Button variant="link" size="bare" class={ACTION} {...triggerProps()}>
-                              {action.label}
-                            </Button>
-                          )}
-                        />
+            <Toast.Root class={STACKED} role={toast().type === 'error' ? 'alert' : 'status'}>
+              <div class={`${NOTICE} h-full ${toneClass(toast().type)}`}>
+                <NoticeIconSlot type={toast().type} icon={extras()?.icon} />
+                <div class="flex-1 min-w-0 flex flex-col gap-2">
+                  <Toast.Title class="text-cap-box">{toast().title}</Toast.Title>
+                  <Show when={toast().description}>
+                    {(description) => <Toast.Description class={DESCRIPTION}>{description()}</Toast.Description>}
+                  </Show>
+                  <Show when={extras()?.actions.length}>
+                    <div class={ACTION_ROW}>
+                      <For each={extras()?.actions}>
+                        {(action) => (
+                          <Toast.ActionTrigger
+                            onClick={() => action.run()}
+                            asChild={(triggerProps) => (
+                              <Button variant="link" size="bare" class={ACTION} {...triggerProps()}>
+                                {action.label}
+                              </Button>
+                            )}
+                          />
+                        )}
+                      </For>
+                    </div>
+                  </Show>
+                </div>
+                <Show when={toast().action}>
+                  {(action) => (
+                    <Toast.ActionTrigger
+                      asChild={(triggerProps) => (
+                        <Button variant="link" size="bare" class={ACTION} {...triggerProps()}>
+                          {action().label}
+                        </Button>
                       )}
-                    </For>
-                  </div>
+                    />
+                  )}
                 </Show>
+                <Toast.CloseTrigger
+                  asChild={(triggerProps) => (
+                    <TooltipIconButton tooltip="Dismiss" class={DISMISS} {...triggerProps()}>
+                      <X class="size-3.5 block" aria-hidden="true" />
+                    </TooltipIconButton>
+                  )}
+                />
               </div>
-              <Show when={toast().action}>
-                {(action) => (
-                  <Toast.ActionTrigger
-                    asChild={(triggerProps) => (
-                      <Button variant="link" size="bare" class={ACTION} {...triggerProps()}>
-                        {action().label}
-                      </Button>
-                    )}
-                  />
-                )}
-              </Show>
-              <Toast.CloseTrigger
-                asChild={(triggerProps) => (
-                  <TooltipIconButton tooltip="Dismiss" class={DISMISS} {...triggerProps()}>
-                    <X class="size-3.5 block" aria-hidden="true" />
-                  </TooltipIconButton>
-                )}
-              />
             </Toast.Root>
           )
         }}

@@ -2,26 +2,26 @@ import {For, Show, type JSX} from 'solid-js'
 import type {QueuedMessage} from '@conciv/ui-kit-chat'
 import {QueueItem, QueueItemProvider} from '@conciv/ui-kit-chat'
 
-export type QueueStripProps = {queue: readonly QueuedMessage[]}
+type QueueStripProps = {queue: readonly QueuedMessage[]}
 
 const VISIBLE_LIMIT = 3
 
-const STRIP =
-  'flex flex-col gap-[3px] pt-[9px] pe-5 pb-[10px] ps-5 [background:var(--chat-queue-bg)] [border-block-start:1px_solid_var(--chat-line-soft)]'
-const HEADER = 'flex items-center gap-[9px]'
-const HEADER_LABEL =
-  '[font-family:var(--chat-mono)] text-[9.5px] uppercase tracking-[0.13em] [color:var(--chat-microlabel)]'
-const HEADER_META = '[font-family:var(--chat-mono)] text-[11px] [color:var(--chat-text-3)]'
+const STRIP = 'flex flex-col gap-0.75 py-2 pe-chat-inset ps-chat-inset bg-chat-queue-bg border-bs border-chat-line-soft'
+const HEADER = 'flex items-center gap-2.25'
+const CAP = 'block text-cap-box'
+const HEADER_LABEL = `${CAP} font-chat-mono text-chat-micro leading-inherit uppercase tracking-chat-caps text-chat-microlabel`
+const HEADER_META = `${CAP} font-chat-mono text-chat-xs leading-inherit text-chat-text-3`
 const ROW = 'flex items-center gap-1.5 min-w-0'
-const BRANCH = 'flex-none [font-family:var(--chat-mono)] text-[12px] [color:var(--chat-glyph)]'
-const MARK = 'flex-none text-[11px] [color:var(--chat-faint)]'
-const TEXT = 'flex-1 min-w-0 truncate text-[12.5px] [font-family:var(--chat-font)] [color:var(--chat-text-2)]'
-const STATE = '[font-family:var(--chat-mono)] text-[9.5px] uppercase tracking-[0.1em] [color:var(--chat-faint)]'
+const BRANCH = `${CAP} flex-none font-chat-mono text-chat-sm leading-inherit text-chat-glyph`
+const MARK = `${CAP} flex-none text-chat-xs leading-inherit text-chat-faint`
+const TEXT = `${CAP} flex-1 min-w-0 truncate text-chat-base leading-inherit font-chat text-chat-text-2`
+const STATE_TYPE = 'font-chat-mono text-chat-micro leading-inherit uppercase tracking-widest text-chat-faint'
+const STATE = `${CAP} ${STATE_TYPE}`
 const ACTION =
-  'flex-none px-1.5 py-0.5 rounded-chat-sm bg-transparent [border:none] cursor-pointer text-[10.5px] [transition:color_120ms_var(--chat-ease),background-color_120ms_var(--chat-ease)] hover:[background:var(--chat-fill)] focus-visible:[outline:var(--chat-focus)] focus-visible:[outline-offset:0.125rem]'
-const REMOVE = `${ACTION} [color:var(--chat-text-3)] hover:[color:var(--chat-danger)]`
-const STEER = `${ACTION} [color:var(--chat-accent)]`
-const MORE_ROW = `${ROW} ${STATE}`
+  'flex-none pad-optical-1 rounded-chat-sm bg-transparent border-none cursor-pointer text-chat-2xs leading-inherit trans-color-bg hover:bg-chat-fill focus-visible:outline-focus focus-visible:outline-offset-2'
+const REMOVE = `${ACTION} text-chat-text-3 hover:text-chat-danger`
+const STEER = `${ACTION} text-chat-accent`
+const MORE_ROW = `${ROW} ${STATE_TYPE}`
 
 function branchGlyph(last: boolean): string {
   return last ? '└─' : '├─'
@@ -38,7 +38,7 @@ export function QueueStrip(props: QueueStripProps): JSX.Element {
           <span class={HEADER_LABEL}>Queue</span>
           <span class={HEADER_META}>{props.queue.length} waiting · runs in order</span>
         </div>
-        <ul class="flex flex-col m-0 p-0 list-none">
+        <ul class="flex flex-col p-0 list-none">
           <For each={visible()}>
             {(item, index) => (
               <QueueItemProvider value={item}>
@@ -50,8 +50,12 @@ export function QueueStrip(props: QueueStripProps): JSX.Element {
                     ◦
                   </span>
                   <QueueItem.Text class={TEXT} />
-                  <QueueItem.Steer class={STEER}>Steer</QueueItem.Steer>
-                  <QueueItem.Remove class={REMOVE}>Remove</QueueItem.Remove>
+                  <QueueItem.Steer class={STEER}>
+                    <span class={CAP}>Steer</span>
+                  </QueueItem.Steer>
+                  <QueueItem.Remove class={REMOVE}>
+                    <span class={CAP}>Remove</span>
+                  </QueueItem.Remove>
                   <span class={STATE}>queued</span>
                 </li>
               </QueueItemProvider>
@@ -62,7 +66,7 @@ export function QueueStrip(props: QueueStripProps): JSX.Element {
               <span class={BRANCH} aria-hidden="true">
                 └─
               </span>
-              <span>+{overflow()} more</span>
+              <span class={CAP}>+{overflow()} more</span>
             </li>
           </Show>
         </ul>

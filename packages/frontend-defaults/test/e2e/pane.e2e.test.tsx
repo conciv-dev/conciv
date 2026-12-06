@@ -576,7 +576,7 @@ describe('the agent asks a choice', () => {
 })
 
 describe('the user stops while the agent asks', () => {
-  test('the open question ends as interrupted at once and stays so after the next reply', async () => {
+  test('the open question ends as interrupted at once and stays so after the next reply, and Escape with its trace open closes the panel', async () => {
     const user = userEvent.setup()
     const engine = paneEngine()
     engine.reply(
@@ -602,6 +602,8 @@ describe('the user stops while the agent asks', () => {
     await expect.element(page.getByText('Tool execution interrupted', {exact: true})).toBeVisible()
     expect(screen.queryByRole('button', {name: 'Red'})).not.toBeInTheDocument()
     expect(screen.queryByRole('img', {name: 'running'})).not.toBeInTheDocument()
+    await user.keyboard('{Escape}')
+    expect(await screen.findByRole('button', {name: 'Open conciv chat'})).toBeVisible()
   })
 })
 
@@ -643,7 +645,7 @@ describe('a plugin draws its own tool cards', () => {
     expect(document.querySelector(`symbol${href}`)).toHaveAttribute('viewBox', '0 0 16 16')
     const sprite = document.querySelector(`symbol${href}`)?.parentElement
 
-    await user.click(screen.getByRole('link', {name: 'Settings'}))
+    await user.click(screen.getByRole('button', {name: 'Settings'}))
     const schedule = await screen.findByRole('tab', {name: 'Release schedule'})
     expect(schedule.querySelector('use')).toHaveAttribute('href', href)
     await user.click(screen.getByRole('tab', {name: 'Plugins'}))
@@ -846,7 +848,7 @@ describe('the agent runs a program', () => {
     expect(within(passed).getByText('ok')).toBeVisible()
     const failed = within(reply).getByRole('button', {name: /throw new Error\('The cart is empty'\)/})
     expect(within(failed).getByRole('img', {name: 'failed'})).toBeVisible()
-    expect(within(failed).getByText('error')).toBeVisible()
+    expect(within(failed).getByText('failed')).toBeVisible()
     await expect.element(page.getByRole('group', {name: 'Output'}).getByText('counting the items')).toBeVisible()
     await expect.element(page.getByRole('group', {name: 'result.json'}).getByText('5')).toBeVisible()
     await expect.element(page.getByRole('group', {name: 'Error output'}).getByText(/The cart is empty/)).toBeVisible()
@@ -854,7 +856,7 @@ describe('the agent runs a program', () => {
 })
 
 describe('an outside agent calls a tool', () => {
-  test('a panel opened while an outside call waits on its ask shows the running call tagged with the agent, its result once allowed, and a later call in the open panel too, and each agent gets its result', async () => {
+  test('a panel opened while an outside call waits on its ask shows the running call, its result once allowed, and later calls in the open panel too; the agent tag shows once per run of calls from one agent, and each agent gets its result', async () => {
     const user = userEvent.setup()
     const engine = shellEngine(
       createFakeEngine({
@@ -868,26 +870,66 @@ describe('an outside agent calls a tool', () => {
     const outside = engine.outside({client: 'conciv-test', session: PANE_SESSION})
     const shipReply = outside.call('release_ship', {branch: 'main'})
     await mountShell({engine, initialEntries: [SESSION_ADDRESS]})
-
     expect(await screen.findByRole('textbox', {name: 'Message the conciv agent'})).toBeVisible()
     expect((await screen.findAllByText('from conciv-test')).at(0)).toBeVisible()
     expect(screen.getByRole('img', {name: 'running'})).toBeVisible()
     expect(screen.queryByText('ok')).not.toBeInTheDocument()
     await user.click(await screen.findByRole('button', {name: 'Allow once'}))
-
     expect(await shipReply).toMatchObject({content: [{type: 'text', text: expect.stringContaining('shipped')}]})
     expect(await screen.findByText('ok')).toBeVisible()
-    expect(screen.getAllByText('from conciv-test')).toHaveLength(2)
-
+    expect(screen.getByText('from conciv-test')).toBeVisible()
     const windowReply = await outside.call('release_window', {branch: 'main'})
-
     expect(windowReply).toMatchObject({content: [{type: 'text', text: expect.stringContaining('noon to two')}]})
-    expect(await screen.findByRole('button', {name: /Called release_window/})).toBeVisible()
-    const windowCall = screen.getByRole('button', {name: /external_release_window/})
+    const windowCall = await screen.findByRole('button', {name: /external_release_window/})
     expect(await within(windowCall).findByText('ok')).toBeVisible()
     expect(screen.getAllByText('ok')).toHaveLength(2)
-    expect(screen.getAllByText('from conciv-test')).toHaveLength(4)
+    const codexReply = await engine.outside({client: 'codex', session: PANE_SESSION}).call('release_window', {})
+    expect(codexReply).toMatchObject({content: [{type: 'text', text: expect.stringContaining('noon to two')}]})
+    expect(await screen.findByText('from codex')).toBeVisible()
+    await expect.element(page.getByText('ok', {exact: true}).nth(2)).toBeVisible()
+    expect(screen.getByText('from conciv-test')).toBeVisible()
     expect(screen.queryByRole('article', {name: /^You:/})).not.toBeInTheDocument()
+  })
+
+  test("a connected agent's chip says what it is; while that agent's outside call runs the chip works, its hover card shows the call's whole turn as the chat draws it, the person's own agent still answers, and the chip's Stop stops only that call, which then reads cancelled, before the × comes back", async () => {
+    const user = userEvent.setup()
+    const engine = paneEngine({
+      handlers: {
+        meta: {
+          hubAgents: async function* (_input, call) {
+            yield {installs: [], connections: [{harnessId: 'claude', name: 'Claude'}]}
+            await new Promise((resolve) => call.signal?.addEventListener('abort', resolve))
+          },
+        },
+      },
+    })
+    await mountShell({engine, initialEntries: [SESSION_ADDRESS]})
+    const agents = await screen.findByRole('group', {name: 'Connected agents'})
+    await user.hover(within(agents).getByText('Claude'))
+    const idle = await screen.findByRole('group', {name: 'Claude'})
+    expect(within(idle).getByText('Claude can work in this tab from outside conciv')).toBeVisible()
+    expect(within(agents).getByRole('button', {name: 'Disconnect Claude'})).toBeVisible()
+    const shipReply = engine.outside({client: 'claude', session: PANE_SESSION}).call('release_ship', {branch: 'main'})
+    const stop = await within(agents).findByRole('button', {name: 'Stop Claude'})
+    expect(within(agents).queryByRole('button', {name: 'Disconnect Claude'})).not.toBeInTheDocument()
+    expect(screen.getByRole('button', {name: 'Send message'})).toBeVisible()
+    const reply = engine.gate()
+    engine.reply(FakeLLM.text('Your own agent still answers'))
+    await user.type(screen.getByRole('textbox', {name: 'Message the conciv agent'}), 'Is the release on track?')
+    await user.keyboard('{Enter}')
+    await reply.started
+    expect(within(agents).getByRole('button', {name: 'Stop Claude'})).toBeVisible()
+    await reply.release()
+    await expect.element(page.getByText('Your own agent still answers')).toBeVisible()
+    within(agents).getByRole('button', {name: 'Claude'}).focus()
+    const working = await screen.findByRole('group', {name: 'Claude'})
+    expect(await within(working).findByRole('button', {name: /external_release_ship/})).toBeVisible()
+    expect(within(working).getByText('Called release_ship')).toBeVisible()
+    expect(within(working).getAllByRole('img', {name: 'running'})[0]).toBeVisible()
+    await user.click(stop)
+    expect(await shipReply).toMatchObject({isError: true, content: [{type: 'text', text: 'the run was stopped'}]})
+    expect(await within(agents).findByRole('button', {name: 'Disconnect Claude'})).toBeVisible()
+    expect((await screen.findAllByRole('img', {name: 'cancelled'}))[0]).toBeVisible()
   })
 })
 

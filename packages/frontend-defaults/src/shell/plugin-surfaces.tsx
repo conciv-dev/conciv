@@ -1,10 +1,11 @@
 import {log} from 'evlog'
 import {createMemo, For, onCleanup, Show, untrack, type Accessor} from 'solid-js'
-import {Navigate, getRouteApi, useRouter} from '@tanstack/solid-router'
+import {Navigate, getRouteApi, useRouter, useSearch} from '@tanstack/solid-router'
 import {Panel, Slot, type MountedSession, type SessionScreen} from '@conciv/frontend-plugin-api'
 import {FocusTrap} from '@conciv/ui-kit-system'
 import {useLayers} from '../app/context'
-import {createMediaQuery, PHONE_MEDIA_QUERY} from '@internal/frontend-app-api/lib/media-query'
+import {createMediaQuery} from '@solid-primitives/media'
+import {PHONE_MEDIA_QUERY} from '@internal/frontend-app-api/lib/media-query'
 import {usePluginAttachment} from '../runtime/plugin/attachment'
 import {usePluginHost} from '@internal/frontend-app-api/plugin/host'
 import {createMobileViews, MobileViewContent, type MobileViews} from '../runtime/plugin/mobile'
@@ -18,21 +19,25 @@ import {usePluginsKnown} from '../runtime/plugin/root'
 
 type RouteTabs = Parameters<typeof createRegion>[0]['tabs']
 
-const viewRoute = getRouteApi('/panel/$sessionId/$view')
+const viewRoute = getRouteApi('/panel/_authed/$sessionId/$view')
 
-export function createPluginTabs(input: {view: Accessor<string>; chat: () => void; show: (view: string) => void}) {
+export function createPluginTabs(input: {
+  view: Accessor<string | null>
+  chat: () => void
+  show: (view: string) => void
+}) {
   const attachment = usePluginAttachment()
   const router = useRouter()
   const pendingView = () =>
     router
       .matchRoutes(router.latestLocation)
-      .flatMap((match) => (match.routeId === '/panel/$sessionId/$view' ? [match.params.view] : []))
+      .flatMap((match) => (match.routeId === '/panel/_authed/$sessionId/$view' ? [match.params.view] : []))
       .at(0)
 
   const routed = () => {
     const view = input.view()
 
-    return isPluginView(view) ? view : undefined
+    return view !== null && isPluginView(view) ? view : undefined
   }
 
   const tabs = {
@@ -270,6 +275,7 @@ export function PluginTabContent() {
   const providers = createMemo(() => paneProviders(host))
   const phone = createMediaQuery(PHONE_MEDIA_QUERY)
   const mobile = createMobileViews()
+  const widgetOpen = useSearch({strict: false, select: (search) => search.open === true})
 
   return (
     <Show when={host.ready() && known() === 'known' ? attachment.shownRegion() : undefined}>
@@ -300,7 +306,7 @@ export function PluginTabContent() {
                       role="group"
                       aria-label={region().entry(params().view)?.tab.title ?? params().view}
                       tabindex={-1}
-                      class="relative flex flex-1 flex-col min-h-0 focus-visible:[outline:var(--chat-focus)] focus-visible:[outline-offset:-2px]"
+                      class="relative flex flex-1 flex-col min-h-0 focus-visible:outline-focus focus-visible:-outline-offset-2"
                     >
                       <RegionContent
                         pane={region().pane}
@@ -311,7 +317,7 @@ export function PluginTabContent() {
                           placement: () => 'pane',
                           present: () => true,
                           animate: () => false,
-                          shown: () => true,
+                          shown: widgetOpen,
                         }}
                       />
                     </div>

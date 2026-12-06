@@ -636,6 +636,22 @@
   ],
   "ignoreExports": [
     {
+      "file": "packages/plugins/page/src/cards.tsx",
+      "exports": [
+        "ActCard",
+        "ConsoleCard",
+        "EffectCard",
+        "ReactCard",
+        "ReadBulkCard",
+        "ReadValueCard",
+        "EditLiveCard",
+        "A11yNodeList",
+        "PageHtmlBlock",
+        "PageValueChip",
+        "pageToolCards"
+      ]
+    },
+    {
       "file": "apps/site/src/components/ui/**",
       "exports": ["*"]
     },
@@ -1043,7 +1059,8 @@
     "packages/home/drizzle.config.ts",
     "packages/backend-defaults/drizzle.config.ts",
     "packages/publish/turbo/generators/config.ts",
-    "packages/*/test/utils/warm-lazy-chunks.{ts,tsx}"
+    "packages/*/test/utils/warm-lazy-chunks.{ts,tsx}",
+    "packages/plugins/tanstack/src/devtools-wrapper/{router,query,unified}.ts"
   ],
   "framework": [
     {

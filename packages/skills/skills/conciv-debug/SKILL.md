@@ -21,12 +21,12 @@ Every claim below cites the file it came from.
 
 Symptom → cause → fix:
 
-| Symptom                                    | Cause                                                                                                                                                                                                                                                                                                                                                                          | Fix                                                                                                                                                                                                                                                                                                                                                                     |
-| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| No button in a Vite production build       | The Vite plugin only runs during `vite dev` (`apply: 'serve'`, `packages/unplugin/src/core/vite.ts:314`), so neither the engine boot nor the `<script>` injection ever happens at `vite build` time                                                                                                                                                                            | expected, not a bug: conciv is dev-only for Vite by construction and never ships to a Vite production build, `enabled` or not                                                                                                                                                                                                                                           |
-| No button, webpack/Rspack                  | A production build (`mode: 'production'` or no `mode`) gets no widget entry and no engine, or `enabled: false`; `mode: 'development'` and `mode: 'none'` get both                                                                                                                                                                                                              | run a development build (`mode: 'development'`) in watch mode or a dev server                                                                                                                                                                                                                                                                                           |
-| No button, custom host (no bundler plugin) | `createConciv(...).mount(el)` (from `@conciv/app`) never called, or called on an element removed before `mount()` resolves                                                                                                                                                                                                                                                     | call `mount` on an element that stays in the DOM; `mount()` is a no-op while a widget is mounted or mounting, so a second call while mounting is silently dropped (`packages/app/src/mount.ts:83-84`)                                                                                                                                                                   |
-| Button appears, panel never opens          | `rpc(Panel).open()` goes only to the widget its own handle mounted: it waits for that widget to fill its box (`Deferred.succeed(platform.widget, ...)`, `packages/frontend-defaults/src/routes/__root.tsx:399`) and then calls the root chrome's one panel API (`packages/frontend-defaults/src/routes/__root.tsx:359`), the same one the launcher, the hotkey and Escape call | read the promise `open()` returns: `widget.NOT_MOUNTED` means that handle has no widget (called before `mount()` or after `unmount()`, or on another handle than the one that mounted), `widget.UNMOUNTED` means the widget was unmounted while the call waited; a call that never settles means the widget never finished mounting (`mount()` has not resolved either) |
+| Symptom                                    | Cause                                                                                                                                                                                                                                                                                                                                                                                    | Fix                                                                                                                                                                                                                                                                                                                                                                     |
+| ------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| No button in a Vite production build       | The Vite plugin only runs during `vite dev` (`apply: 'serve'`, `packages/unplugin/src/core/vite.ts:314`), so neither the engine boot nor the `<script>` injection ever happens at `vite build` time                                                                                                                                                                                      | expected, not a bug: conciv is dev-only for Vite by construction and never ships to a Vite production build, `enabled` or not                                                                                                                                                                                                                                           |
+| No button, webpack/Rspack                  | A production build (`mode: 'production'` or no `mode`) gets no widget entry and no engine, or `enabled: false`; `mode: 'development'` and `mode: 'none'` get both                                                                                                                                                                                                                        | run a development build (`mode: 'development'`) in watch mode or a dev server                                                                                                                                                                                                                                                                                           |
+| No button, custom host (no bundler plugin) | `createConciv(...).mount(el)` (from `@conciv/app`) never called, or called on an element removed before `mount()` resolves                                                                                                                                                                                                                                                               | call `mount` on an element that stays in the DOM; `mount()` is a no-op while a widget is mounted or mounting, so a second call while mounting is silently dropped (`packages/app/src/mount.ts:83-84`)                                                                                                                                                                   |
+| Button appears, panel never opens          | `rpc(PanelDefinition).open()` goes only to the widget its own handle mounted: it waits for that widget to fill its box (`Deferred.succeed(platform.widget, ...)`, `packages/frontend-defaults/src/routes/__root.tsx:399`) and then calls the root chrome's one panel API (`packages/frontend-defaults/src/routes/__root.tsx:359`), the same one the launcher, the hotkey and Escape call | read the promise `open()` returns: `widget.NOT_MOUNTED` means that handle has no widget (called before `mount()` or after `unmount()`, or on another handle than the one that mounted), `widget.UNMOUNTED` means the widget was unmounted while the call waited; a call that never settles means the widget never finished mounting (`mount()` has not resolved either) |
 
 ## Failure scenario 2: widget renders but never connects to the engine
 
@@ -50,7 +50,7 @@ running engine, or the engine rejects the origin.
   served from any other host (a tunnel, a container hostname) fails CORS in the browser console before
   the widget renders a chat: open the app on a loopback URL or a URL the dev server prints.
 - **Manual mount pointed at the wrong `apiBase`.** `createConciv({apiBase})` sets the first engine;
-  `rpc(Engine).rebind({apiBase})` moves a mounted widget to another one. A rebind sent while the widget
+  `rpc(EngineDefinition).rebind({apiBase})` moves a mounted widget to another one. A rebind sent while the widget
   mounts waits for it; one sent before `mount()` or after `unmount()` rejects `widget.NOT_MOUNTED`, and
   one sent to a widget in servers mode rejects `widget.NO_ENGINE_TO_REBIND` (`packages/app/src/mount.ts:102-117`).
 
@@ -65,7 +65,7 @@ stream and every `Replied` event into a settled card (`followPermissionCards`,
 user, not hung.
 
 - **Plugin tools** ask through their own `ctx.permission.assert`. In a chat turn the call runs
-  inside `settlingAsks` (`packages/backend-defaults/src/engine/app.ts:728`); from outside a turn (external MCP, the
+  inside `settlingAsks` (`packages/backend-defaults/src/engine/app.ts:832`); from outside a turn (external MCP, the
   `conciv` CLI, raw RPC) `registry.invoke` runs it the same way (`runPluginTool`,
   `packages/backend-defaults/src/engine/api/rpc/router.ts:222-235`). Either way the call waits on the card: allow runs
   the tool. A reject in a chat turn becomes the tool result `The user denied running tool "<name>".
@@ -76,7 +76,7 @@ user, not hung.
   `permissionMode: 'auto'` (`packages/harness/src/claude/chat.ts:129`) plus the ask rules
   `CLAUDE_ASK_RULES` (`packages/harness/src/claude/chat.ts:35`), so its classifier decides. What it escalates reaches
   conciv's tool bridge as a permission prompt (`answerPrompt`,
-  `packages/backend-defaults/src/ai/image-tool-results.ts:43-53`); an ACP CLI (Gemini) asks through
+  `packages/backend-defaults/src/ai/tool-bridge-server.ts:43-53`); an ACP CLI (Gemini) asks through
   `onPermissionRequest` (`askPermission`, `packages/harness/src/gemini-cli/gemini-cli.ts:41-51`, wired at
   `packages/harness/src/gemini-cli/gemini-cli.ts:58`). Both land in `askForHarness`
   (`packages/backend-defaults/src/engine/runtime/permission-cards.ts:243-267`), which calls `permission.assert` and waits
@@ -110,7 +110,7 @@ user, not hung.
   surfaces as "no pending approval", not silence.
 - **A card lives exactly as long as its ask.** Pending cards are read from the permission service's
   pending list (`pendingPermissionCards`, `packages/backend-defaults/src/engine/runtime/permission-cards.ts:204-212`),
-  which a reload hydrates through `pendingPermissions` (`packages/backend-defaults/src/engine/app.ts:790`). An ask ends
+  which a reload hydrates through `pendingPermissions` (`packages/backend-defaults/src/engine/app.ts:900`). An ask ends
   with its run: the waiting `assert` removes its request when it is interrupted
   (`packages/backend-app-api/src/core/permission.ts:281-285`), and `settlingAsks` then settles every card of
   that run left unanswered (`packages/backend-defaults/src/engine/runtime/permission-cards.ts:214-237`). A card that
@@ -127,12 +127,12 @@ user, not hung.
 The chat runtime deliberately has no single "settled" moment, and it is split across three surfaces
 rather than one subscribe call:
 
-- **The one-shot snapshot is `chat.hydrate`** (`packages/protocol/src/contract.ts:471-474`), served by
+- **The one-shot snapshot is `chat.hydrate`** (`packages/protocol/src/contract.ts:506-509`), served by
   the chat plane's `hydrate` (`packages/backend-defaults/src/backend-defaults.ts:145-154`). It resolves once with messages, the
   active run, the last run lifecycle, and any pending approvals; it never streams.
 - **The turn itself streams over the rpc socket**: `chat.send` starts a run and streams it, and
   `chat.join` streams a run again from a `lastEventId` (`ChatJoinInput`,
-  `packages/protocol/src/contract.ts:74`, used at `packages/protocol/src/contract.ts:469-470`), which is
+  `packages/protocol/src/contract.ts:109`, used at `packages/protocol/src/contract.ts:505`), which is
   how a reload rejoins a run already in flight.
 - **Out-of-band session events** ride the `chat.events` iterator: the session scope yields a catch-up and
   then the session bus's `events` generator (`packages/backend-defaults/src/engine/runtime/core-runtime.ts:32`), which lives
@@ -174,7 +174,7 @@ Two consequences:
 - `packages/backend-defaults/src/ai/chat-server.ts`
 - `packages/backend-defaults/src/ai/run-guard.ts`
 - `packages/backend-defaults/src/ai/approval-denied.ts`
-- `packages/backend-defaults/src/ai/image-tool-results.ts`
+- `packages/backend-defaults/src/ai/tool-bridge-server.ts`
 - `packages/backend-defaults/src/backend-defaults.ts`
 - `packages/backend-defaults/src/code-mode.ts`
 - `packages/backend-defaults/src/engine/app.ts`

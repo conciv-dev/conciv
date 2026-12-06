@@ -26,6 +26,7 @@ export type Outside = {
   describe: () => Promise<{execute: string; discover: string | null}>
   discover: (toolNames: string[]) => Promise<OutsideReply>
   call: (name: string, input?: unknown) => Promise<OutsideReply>
+  execute: (typescriptCode: string) => Promise<OutsideReply>
 }
 
 async function connected<Value>(
@@ -61,6 +62,7 @@ export function outsideAgent(apiBase: string, token: string, agent: OutsideAgent
     connected(apiBase, token, client, async (mcp) =>
       readReply(await mcp.callTool({name, arguments: {...args, ...tab}})),
     )
+  const execute = (typescriptCode: string): Promise<OutsideReply> => callTool('execute_typescript', {typescriptCode})
   return {
     describe: () =>
       connected(apiBase, token, client, async (mcp) => {
@@ -72,6 +74,7 @@ export function outsideAgent(apiBase: string, token: string, agent: OutsideAgent
     call: (name, input) =>
       Promise.resolve()
         .then(() => externalCallProgram(name, input))
-        .then((typescriptCode) => callTool('execute_typescript', {typescriptCode})),
+        .then(execute),
+    execute,
   }
 }

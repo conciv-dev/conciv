@@ -1,4 +1,4 @@
-import {children, createUniqueId, For, onCleanup, Show, splitProps, type JSX} from 'solid-js'
+import {children, createUniqueId, For, mergeProps, onCleanup, Show, splitProps, type JSX} from 'solid-js'
 import {
   type Ui,
   type UiIconProps,
@@ -31,6 +31,8 @@ import {
   Collapsible,
   createListCollection,
   Dialog,
+  Drawer,
+  Empty,
   Kbd,
   LIST_PANEL_ITEM,
   Loader,
@@ -40,6 +42,7 @@ import {
   Select,
   StatusDot,
   Switch,
+  Tabs,
   TextField,
   Tooltip,
   TruncatedText,
@@ -49,6 +52,7 @@ import {
   type LoaderSize,
 } from '@conciv/ui-kit-system'
 import {ActionRow, Group, SettingsHeader} from './settings-layout'
+import {LoadingState} from './plugin-loader'
 import {useLayers} from '../lib/layers'
 
 const iconSize = {small: 'size-3.5', normal: 'size-4', large: 'size-5'}
@@ -83,14 +87,14 @@ const dialogSize: Record<'fit' | 'normal' | 'large' | 'x-large', 'md' | 'lg' | '
   'x-large': 'xl',
 }
 
-const MENU_ITEM = `${LIST_PANEL_ITEM} data-[highlighted]:bg-chat-fill-strong data-[highlighted]:text-chat-text data-[disabled]:opacity-50 data-[disabled]:cursor-not-allowed`
+const MENU_ITEM = `${LIST_PANEL_ITEM} data-highlighted:bg-chat-fill-strong data-highlighted:text-chat-text data-disabled:opacity-50 data-disabled:cursor-not-allowed`
 
 const MUTED_ICON = 'shrink-0 text-chat-text-3'
 
-const MENU_CONTENT = 'w-max max-w-[calc(100vw-2rem)]'
+const MENU_CONTENT = 'w-max max-w-viewport-inset'
 
 const COLLAPSIBLE_TRIGGER =
-  'text-[12px] text-chat-text-3 w-fit cursor-pointer focus-ring trans-color-bg hover:text-chat-text-2'
+  'text-chat-sm leading-inherit text-chat-text-3 w-fit cursor-pointer focus-ring trans-color-bg hover:text-chat-text-2'
 
 const subtitleTone = {default: '', muted: 'text-chat-text-3', warning: 'text-chat-warn', danger: 'text-chat-danger'}
 
@@ -193,7 +197,7 @@ const publicUi: Ui = {
       </Show>
       <Menu.Positioner>
         <Menu.Content class={MENU_CONTENT}>
-          <For each={props.items}>
+          <For each={props.items} fallback={<MenuItem label="Nothing here" disabled onSelect={() => undefined} />}>
             {(entry) => {
               if (entry.type === 'separator') return <Menu.Separator />
 
@@ -262,7 +266,7 @@ const publicUi: Ui = {
           <div class="flex min-w-0 flex-1 flex-col gap-1">
             <Dialog.Title>{props.title}</Dialog.Title>
             <Show when={props.description}>
-              <Dialog.Description class="m-0 text-chat-xs text-chat-text-2">{props.description}</Dialog.Description>
+              <Dialog.Description class="text-chat-xs text-chat-text-2">{props.description}</Dialog.Description>
             </Show>
           </div>
           <Show when={props.closable !== false}>
@@ -350,7 +354,7 @@ const publicUi: Ui = {
     <Select.Root
       collection={createListCollection({items: [...props.options]})}
       value={props.value === undefined ? [] : [props.value]}
-      disabled={props.disabled}
+      disabled={props.disabled || props.options.length === 0}
       invalid={props.invalid}
       positioning={{placement: props.placement ?? 'bottom-end', gutter: 6}}
       class={props.class}
@@ -361,7 +365,7 @@ const publicUi: Ui = {
     >
       <Select.Control>
         <Select.Trigger aria-label={props.label}>
-          <Select.ValueText placeholder={props.placeholder} />
+          <Select.ValueText placeholder={props.options.length === 0 ? 'No options' : props.placeholder} />
           <Select.Indicator>
             <Icon name="chevron-down" size="small" class={MUTED_ICON} />
           </Select.Indicator>
@@ -403,6 +407,23 @@ const publicUi: Ui = {
       </Show>
     </Callout.Root>
   ),
+  Empty: (props) => (
+    <Empty.Root class={props.class}>
+      <Empty.Header>
+        <Show when={props.icon}>
+          <Empty.Media variant="icon">{props.icon}</Empty.Media>
+        </Show>
+        <Empty.Title>{props.title}</Empty.Title>
+        <Show when={props.description}>
+          <Empty.Description>{props.description}</Empty.Description>
+        </Show>
+      </Empty.Header>
+      <Show when={props.children}>
+        <Empty.Content>{props.children}</Empty.Content>
+      </Show>
+    </Empty.Root>
+  ),
+  Loading: (props) => <LoadingState title={props.title} />,
   Keybind: (props) => (
     <Show when={props.keys.length > 0}>
       <Keys keys={props.keys} class={props.class} />
@@ -500,6 +521,41 @@ export const ui = OpaqueUi.createInstance('v1', {
       <Collapsible.Content>{props.children}</Collapsible.Content>
     </Collapsible.Root>
   ),
+  Drawer: (props) => (
+    <>
+      <Show when={props.open}>
+        <OpenLayer />
+      </Show>
+      <Drawer trapFocus {...props} modal={props.contained !== true} />
+    </>
+  ),
+  Tabs: (props) => {
+    const [local, kit] = splitProps(props, ['label', 'value', 'onValueChange', 'tabs'])
+    const root = mergeProps({class: 'flex flex-1 flex-col min-h-0', lazyMount: true, unmountOnExit: true}, kit)
+
+    return (
+      <Tabs.Root
+        {...root}
+        value={local.value}
+        onValueChange={(details) => {
+          const picked = local.tabs.find((tab) => tab.value === details.value)
+          if (picked !== undefined) local.onValueChange(picked.value)
+        }}
+      >
+        <Tabs.List aria-label={local.label}>
+          <For each={local.tabs}>{(tab) => <Tabs.Trigger value={tab.value}>{tab.label}</Tabs.Trigger>}</For>
+          <Tabs.Indicator />
+        </Tabs.List>
+        <For each={local.tabs}>
+          {(tab) => (
+            <Tabs.Content class="flex flex-1 flex-col min-h-0" value={tab.value}>
+              {tab.content()}
+            </Tabs.Content>
+          )}
+        </For>
+      </Tabs.Root>
+    )
+  },
 })
 
 function treeable(value: unknown): object | undefined {
@@ -587,6 +643,7 @@ function MenuCheckbox(props: UiMenuCheckbox): JSX.Element {
       valueText={props.label}
       checked={props.checked}
       disabled={props.disabled}
+      closeOnSelect={props.closeOnSelect}
       onCheckedChange={(checked) => props.onCheckedChange(checked)}
       class={MENU_ITEM}
     >

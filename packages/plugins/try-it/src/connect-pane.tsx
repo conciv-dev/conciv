@@ -22,12 +22,11 @@ const STEP_TITLES: Record<TryStep, string> = {
 
 function CopyRow(props: {ui: InternalUi; label: string; text: string; onCopy: () => void}): JSX.Element {
   return (
-    <div class="py-1.5 pl-3 pr-1.5 border border-chat-line rounded-chat-surface-md bg-chat-fill flex gap-2 items-center">
-      <props.ui.TruncatedText
-        class="text-[12px] text-chat-text-2 font-mono text-start flex-1 min-w-0"
-        text={props.text}
-      />
-      <props.ui.CopyButton text={props.text} label={props.label} onCopied={() => props.onCopy()} />
+    <div class="pad-optical-3.75 text-chat-sm leading-inherit font-mono border border-chat-line rounded-chat-surface-md bg-chat-fill flex items-center">
+      <props.ui.TruncatedText class="text-cap-box text-chat-text-2 text-start flex-1 min-w-0" text={props.text} />
+      <span class="icon-line flex items-center justify-center">
+        <props.ui.CopyButton text={props.text} label={props.label} onCopied={() => props.onCopy()} />
+      </span>
     </div>
   )
 }
@@ -39,14 +38,16 @@ function StepMarker(props: {ui: InternalUi; index: number; state: StepState}): J
       fallback={
         <span
           data-state={props.state}
-          class="text-[11px] text-chat-text-3 border border-chat-line rounded-chat-pill shrink-0 grid size-5 trans-cbb place-items-center data-[state=active]:text-chat-accent data-[state=active]:border-chat-accent"
+          class="pad-optical-0.25 text-chat-xs text-chat-text-3 leading-inherit border border-chat-line rounded-chat-pill shrink-0 grid trans-cbb place-items-center data-current:text-chat-accent data-current:border-chat-accent"
         >
-          {props.index}
+          <span class="icon-line grid place-items-center">
+            <span class="text-cap-box">{props.index}</span>
+          </span>
         </span>
       }
     >
-      <span class="text-chat-on-accent rounded-chat-pill bg-chat-accent shrink-0 grid size-5 place-items-center anim-pop">
-        <props.ui.Icon name="check" size="small" />
+      <span class="pad-optical-0.25 text-chat-xs text-chat-on-accent leading-inherit border border-chat-accent rounded-chat-pill bg-chat-accent shrink-0 grid place-items-center anim-pop">
+        <props.ui.Icon name="check" class="icon-line" />
       </span>
     </Show>
   )
@@ -60,10 +61,10 @@ function Step(props: {
   children?: JSX.Element
 }): JSX.Element {
   return (
-    <li data-state={props.state} class="group flex gap-3">
+    <li data-state={props.state} class="group flex gap-3 items-start">
       <StepMarker ui={props.ui} index={props.index} state={props.state} />
-      <div class="pt-px flex flex-1 flex-col gap-2 min-w-0">
-        <p class="text-[13px] text-chat-text font-semibold trans-color-bg group-data-[state=pending]:text-chat-text-3">
+      <div class="flex flex-1 flex-col gap-2 min-w-0">
+        <p class="text-cap-box text-chat-md text-chat-text leading-inherit font-semibold trans-color-bg group-data-pending:text-chat-text-3">
           {props.title}
         </p>
         {props.children}
@@ -110,38 +111,38 @@ function Pane(props: ConnectPaneProps & {ui: InternalUi}): JSX.Element {
   return (
     <div ref={autofocus} autofocus tabindex={-1} class="p-5 outline-none flex flex-col gap-3.5 h-full">
       <div class="flex shrink-0 flex-col gap-1.5 anim-rise">
-        <h2 class="text-[15px] text-chat-text-hi font-semibold">Drive this page with your agent.</h2>
-        <p class="text-[13px] text-chat-text-2 leading-relaxed">
+        <h2 class="text-chat-body text-chat-text-hi leading-inherit font-semibold">Drive this page with your agent.</h2>
+        <p class="text-chat-md text-chat-text-2 leading-relaxed">
           Your coding agent connects from <span class="text-chat-text font-medium">your</span> machine and takes the
           wheel. Nothing to sign up for.
         </p>
       </div>
 
-      <ol class="m-0 p-0 list-none flex flex-1 flex-col gap-3.5 min-h-0 overflow-y-auto anim-rise-d">
+      <ol class="p-0 list-none flex flex-1 flex-col gap-3.5 min-h-0 overflow-y-auto anim-rise-d">
         <Step ui={props.ui} index={1} state={states().copy} title={STEP_TITLES.copy}>
           <CopyRow ui={props.ui} label="Copy connect command" text={npxText()} onCopy={props.onCopied} />
           <props.ui.Collapsible trigger="or hand it to your coding agent">
             <div class="pt-2 flex flex-col gap-1.5">
               <CopyRow ui={props.ui} label="Copy agent prompt" text={promptText()} onCopy={props.onCopied} />
-              <p class="text-[11.5px] text-chat-text-3">
+              <p class="text-chat-sm text-chat-text-3 leading-inherit">
                 Some agents will ask you to run the command yourself, and that works too.
               </p>
             </div>
           </props.ui.Collapsible>
         </Step>
         <Step ui={props.ui} index={2} state={states().run} title={STEP_TITLES.run}>
-          <p class="text-[12px] text-chat-text-3">First run installs the package (~30s).</p>
+          <p class="text-chat-sm text-chat-text-3 leading-inherit">First run installs the package (~30s).</p>
         </Step>
         <Step ui={props.ui} index={3} state={states().approve} title={STEP_TITLES.approve}>
           <Show
             when={localNetworkBlocked()}
             fallback={
-              <p class="text-[12px] text-chat-text-3 leading-relaxed">
+              <p class="text-chat-sm text-chat-text-3 leading-relaxed">
                 Chrome asks to allow local network access. That's your agent connecting. Approve it.
               </p>
             }
           >
-            <p role="alert" class="text-[12px] text-chat-danger leading-relaxed">
+            <p role="alert" class="text-chat-sm text-chat-danger leading-relaxed">
               Local network access was blocked. Click the site icon in the address bar, allow local network access, and
               reload.
             </p>
@@ -156,26 +157,29 @@ function Pane(props: ConnectPaneProps & {ui: InternalUi}): JSX.Element {
             <Show
               when={localNetworkBlocked()}
               fallback={
-                <p class="text-[12.5px] text-chat-text-2 flex gap-2 items-center">
+                <p class="text-chat-base text-chat-text-2 leading-inherit flex gap-2 items-center">
                   <span class="rounded-chat-pill bg-chat-accent size-1.5 anim-pulse" aria-hidden="true" />
                   Waiting for your agent…
                 </p>
               }
             >
-              <p role="status" class="text-[12.5px] text-chat-danger flex gap-2 items-center">
+              <p role="status" class="text-chat-base text-chat-danger leading-inherit flex gap-2 items-center">
                 <props.ui.Icon name="triangle-alert" />
                 Local network access is blocked, so your agent can't reach this tab.
               </p>
             </Show>
           }
         >
-          <p role="status" class="text-[13px] text-chat-accent font-semibold flex gap-2 items-center anim-rise">
+          <p
+            role="status"
+            class="text-chat-md text-chat-accent leading-inherit font-semibold flex gap-2 items-center anim-rise"
+          >
             <props.ui.Icon name="check" />
             Agent connected
           </p>
         </Show>
         <Show when={slow() && !connected() && !localNetworkBlocked()}>
-          <p class="text-[12px] text-chat-text-3">
+          <p class="text-chat-sm text-chat-text-3 leading-inherit">
             Taking a while? See the{' '}
             <a href="/docs" class="text-chat-accent-link underline underline-offset-2">
               quickstart
@@ -183,7 +187,7 @@ function Pane(props: ConnectPaneProps & {ui: InternalUi}): JSX.Element {
             for setup help.
           </p>
         </Show>
-        <p class="text-[11.5px] text-chat-text-3 leading-relaxed">
+        <p class="text-chat-sm text-chat-text-3 leading-relaxed">
           Everything stays on your machine: prompts, code, and page snapshots never touch our servers.
         </p>
       </div>

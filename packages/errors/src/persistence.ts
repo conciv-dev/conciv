@@ -7,6 +7,11 @@ export const persistenceErrors = /* @__PURE__ */ defineErrorCatalog('persistence
     why: 'The browser storage is full or refused the write.',
     fix: 'Free some browser storage for this site and try again.',
   },
+  NOT_READ: {
+    message: ({key}: {key: string}) => `${key} could not be read from this browser`,
+    why: 'The browser refused to read its storage.',
+    fix: 'Allow site storage for this page.',
+  },
   ASYNC_SCHEMA: {
     message: ({name}: {name: string}) => `The store ${name} has a schema that validates asynchronously`,
     fix: 'Give the store a schema that validates synchronously.',

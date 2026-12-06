@@ -26,9 +26,9 @@ import {leaveScreen} from '../lib/leave-screen.js'
 import {PluginSession} from '../shell/plugin-surfaces.js'
 
 const CLOSE =
-  'bg-transparent [border:none] text-chat-text-2 text-[1.375rem] cursor-pointer inline-flex items-center justify-center size-8 rounded-chat-surface-sm trans-color-bg hover:text-chat-text hover:bg-chat-fill-strong'
+  'bg-transparent border-none text-chat-text-2 text-chat-xl leading-inherit cursor-pointer inline-flex items-center justify-center size-8 rounded-chat-surface-sm trans-color-bg hover:text-chat-text hover:bg-chat-fill-strong'
 
-const PANE_ACTION = 'text-chat-text-3 leading-none size-6'
+const PANE_ACTION = 'text-chat-text-3 text-xs leading-3.5 pad-optical-1.75 svg:icon-line'
 
 const ADD_PANE_FAILED_MESSAGE = 'conciv could not start a pane. Check the engine connection and retry.'
 
@@ -37,7 +37,7 @@ type StartSession = () => Promise<{sessionId: string}>
 export const Route = createLazyFileRoute('/quick')({component: QuickLayer})
 
 function qtShellClass(): string {
-  return "text-sm text-chat-text leading-[1.45] font-normal font-chat border-b border-b-chat-line rounded-b-chat-surface-lg bg-chat-glass flex flex-col pointer-events-auto transition-transform duration-300 ease-chat-expo shadow-chat-lg left-0 right-0 top-0 fixed backdrop-blur-[20px] backdrop-saturate-[1.4] after:accent-sweep after:opacity-55 after:h-px after:content-[''] after:inset-x-0 after:absolute after:-bottom-px translate-y-0 starting:-translate-y-full"
+  return 'text-sm text-chat-text leading-chat font-normal font-chat border-b border-b-chat-line rounded-b-chat-surface-lg bg-chat-glass flex flex-col pointer-events-auto transition-transform duration-300 ease-chat-expo shadow-chat-lg left-0 right-0 top-0 fixed backdrop-blur-20 backdrop-saturate-140 after:accent-sweep after:opacity-55 after:h-px after:content-empty after:inset-x-0 after:absolute after:-bottom-px translate-y-0 starting:-translate-y-full'
 }
 
 function resetPaneFlex(row: HTMLDivElement | undefined): void {
@@ -79,15 +79,15 @@ function QuickTerminalHeader(props: {
   onClose: () => void
 }): JSX.Element {
   return (
-    <header class="px-4.5 py-3 border-b border-b-chat-line-soft flex shrink-0 gap-3 items-center">
-      <span class="tracking-[-0.01em] font-semibold flex gap-2 items-center">
+    <header class="pad-optical-3.5 border-b border-b-chat-line-soft flex shrink-0 items-center">
+      <span class="tracking-chat-tight font-semibold flex gap-2 items-center">
         <span class="text-base text-chat-accent" aria-hidden="true">
           ✦
         </span>
-        conciv
+        <span class="block text-cap-box">conciv</span>
       </span>
-      <span class="text-[0.6875rem] text-chat-text-3 leading-none tracking-[0.08em] font-medium font-chat-mono px-2.25 py-1 border border-chat-line-2 rounded-chat-pill uppercase">
-        quick terminal
+      <span class="text-chat-xs text-chat-text-3 leading-4 tracking-widest font-medium font-chat-mono pad-optical-1 border border-chat-line-2 rounded-chat-pill uppercase">
+        <span class="block text-cap-box">quick terminal</span>
       </span>
       <span class="flex-1" />
       <TooltipIconButton tooltip="Pop out to a window" class={CLOSE} onClick={props.onPip}>
@@ -97,7 +97,7 @@ function QuickTerminalHeader(props: {
         <Columns2 class="size-5 block" aria-hidden="true" />
       </TooltipIconButton>
       <TooltipIconButton tooltip="Close quick terminal" class={CLOSE} onClick={props.onClose}>
-        <ChevronUp class="size-[1em] block" aria-hidden="true" />
+        <ChevronUp class="size-1em block" aria-hidden="true" />
       </TooltipIconButton>
     </header>
   )
@@ -174,16 +174,17 @@ function QuickLayer(): JSX.Element {
     }),
   )
 
-  const deletePaneSession = useMutation(() => ({
-    scope: PANE_SESSIONS_SCOPE,
-    mutationFn: (sessionId: string) => rpc.sessions.delete({sessionId}),
-    onSettled: (_outcome: unknown, _error: unknown, sessionId: string) => appData.invalidateSession(sessionId),
-  }))
+  const deletePaneSession = useMutation(() =>
+    appData.utils.sessions.delete.mutationOptions({
+      scope: PANE_SESSIONS_SCOPE,
+      onSettled: (_outcome, _error, input) => appData.invalidateSession(input.sessionId),
+    }),
+  )
 
   const closePane = (index: number) => {
     const ids = paneIds()
     const closed = ids[index]
-    if (closed) deletePaneSession.mutate(closed)
+    if (closed) deletePaneSession.mutate({sessionId: closed})
     const remaining = ids.filter((_, i) => i !== index)
     if (remaining.length === 0) {
       leaveScreen(router, closed)
@@ -241,7 +242,6 @@ function QuickLayer(): JSX.Element {
       role="dialog"
       aria-label="conciv quick terminal"
     >
-      <NoticeSurface />
       <EngineStaleNotice />
       <EngineUnreachableNotice />
       <QuickTerminalHeader
@@ -263,6 +263,7 @@ function QuickLayer(): JSX.Element {
         onSplit={() => addFreshPane()}
         onClose={() => leaveScreen(router, paneIds()[focusedIndex()])}
       />
+      <NoticeSurface />
       <div
         class="flex flex-1 min-h-0 overflow-x-auto"
         ref={(el) => {
@@ -273,7 +274,7 @@ function QuickLayer(): JSX.Element {
           when={paneIds().length > 0}
           fallback={
             <div
-              class="flex flex-1 flex-col items-center justify-center gap-2 p-6 text-center text-chat-text-2 text-[0.8125rem]"
+              class="flex flex-1 flex-col items-center justify-center gap-2 p-6 text-center text-chat-text-2 text-chat-md leading-inherit"
               role="status"
             >
               <p>{paneStartFailed() ? ADD_PANE_FAILED_MESSAGE : 'Starting a pane…'}</p>
@@ -292,7 +293,7 @@ function QuickLayer(): JSX.Element {
                 <>
                   <Show when={index() > 0}>
                     <div
-                      class="flex-[0_0_0.4375rem] cursor-col-resize relative before:bg-chat-line before:content-[''] before:transition-[background-color] before:duration-[120ms] before:ease-chat before:inset-x-[0.1875rem] before:inset-y-0 before:absolute hover:before:bg-chat-accent-line"
+                      class="shrink-0 grow-0 basis-1.75 cursor-col-resize relative before:bg-chat-line before:content-empty before:transition-colors before:duration-120 before:ease-chat before:inset-x-0.75 before:inset-y-0 before:absolute hover:before:bg-chat-accent-line"
                       aria-hidden="true"
                       onPointerDown={onGutterDown}
                     />
@@ -309,13 +310,13 @@ function QuickLayer(): JSX.Element {
                       aria-labelledby={sessionPillId}
                       data-conciv-qt-pane
                       data-agent-hidden={focusedIndex() === index() ? undefined : ''}
-                      class={`flex flex-1 flex-col min-h-0 min-w-55 transition-opacity duration-[160ms] ease-chat relative ${focusedIndex() === index() ? "before:content-[''] before:absolute before:inset-x-0 before:top-0 before:h-0.5 before:bg-chat-accent before:opacity-90" : 'opacity-[0.62]'}`}
+                      class={`flex flex-1 flex-col min-h-0 min-w-55 transition-opacity duration-160 ease-chat relative ${focusedIndex() === index() ? 'before:content-empty before:absolute before:inset-x-0 before:top-0 before:h-0.5 before:bg-chat-accent before:opacity-90' : 'opacity-62'}`}
                       onPointerDown={() => focusPane(index())}
                       on:focusin={() => {
                         if (focusedIndex() !== index()) focusPane(index())
                       }}
                     >
-                      <div class="text-xs text-chat-text-3 leading-none font-chat-mono px-3 py-2 border-b border-b-chat-line-soft flex shrink-0 gap-2 items-center">
+                      <div class="text-xs text-chat-text-3 font-chat-mono pad-optical-2.25 border-b border-b-chat-line-soft flex shrink-0 items-center">
                         <Suspense fallback={<SessionPillPending />}>
                           <SessionSelector
                             activeId={() => id}
@@ -352,7 +353,7 @@ function QuickLayer(): JSX.Element {
         </Show>
       </div>
       <div
-        class="rounded-full bg-chat-line-2 h-2 w-11.5 cursor-ns-resize bottom-[0.3125rem] left-1/2 absolute z-[2] focus-visible:outline-none focus-visible:bg-chat-accent hover:bg-chat-text-3 -translate-x-1/2"
+        class="rounded-full bg-chat-line-2 h-2 w-11.5 cursor-ns-resize bottom-1.25 left-1/2 absolute z-2 focus-visible:outline-none focus-visible:bg-chat-accent hover:bg-chat-text-3 -translate-x-1/2"
         role="separator"
         aria-orientation="horizontal"
         aria-label="Resize quick terminal height"

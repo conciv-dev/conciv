@@ -8,6 +8,7 @@ import {
   type ToolResultPart,
   type ChatMessage,
 } from '@conciv/types/chat-message-types'
+import {foldCodeModeRows} from '@conciv/types/code-mode-rows'
 import type {ToolCardEntry} from '../tools/primitives/define-toolkit.js'
 import {partIsModelOnly} from '../primitives/message-part/part-visibility.js'
 
@@ -40,6 +41,10 @@ export function coalesceTurns(messages: ReadonlyArray<ChatMessage>): Turn[] {
   return diffTurns([], [], messages)
 }
 
+function turnMessages(messages: ReadonlyArray<ChatMessage>): ChatMessage[] {
+  return foldCodeModeRows(messages).filter((message) => message.role !== 'activity')
+}
+
 type TurnBounds = {first: ChatMessage; start: number; end: number}
 
 function turnBounds(messages: ReadonlyArray<ChatMessage>): TurnBounds[] {
@@ -65,7 +70,11 @@ function opensTurn(message: ChatMessage, previous: ChatMessage | undefined): boo
 }
 
 export function isOutsideTurn(turn: Turn | undefined): boolean {
-  return outsideRun(turn?.messages[0]) !== undefined
+  return readOutsideRun(turn) !== undefined
+}
+
+export function readOutsideRun(turn: Turn | undefined): string | undefined {
+  return outsideRun(turn?.messages[0])
 }
 
 function outsideRun(message: ChatMessage | undefined): string | undefined {
@@ -116,9 +125,11 @@ function buildTurn(messages: ReadonlyArray<ChatMessage>, bound: TurnBounds, key:
 
 export function diffTurns(
   prevTurns: ReadonlyArray<Turn>,
-  prevMessages: ReadonlyArray<ChatMessage>,
-  messages: ReadonlyArray<ChatMessage>,
+  prevAll: ReadonlyArray<ChatMessage>,
+  all: ReadonlyArray<ChatMessage>,
 ): Turn[] {
+  const prevMessages = turnMessages(prevAll)
+  const messages = turnMessages(all)
   return turnBounds(messages).map((bound, index) => {
     const prev = prevTurns[index]
     if (prev && prev.start === bound.start && prev.end === bound.end && sourceUnchanged(bound, prevMessages, messages))

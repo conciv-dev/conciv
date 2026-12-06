@@ -2,8 +2,8 @@ import {createEffect, createSignal, For, on, splitProps, untrack, type JSX} from
 import {Presence, prefersReducedMotion} from '@conciv/ui-kit-system'
 
 const BOX = 'relative grid overflow-hidden'
-const CELL = '[grid-area:1/1] block min-w-0 truncate tabular-nums'
-const CELL_MOTION = 'data-[state=open]:anim-word-in data-[state=closed]:anim-word-out'
+const CELL = 'row-start-1 col-start-1 block min-w-0 truncate tabular-nums'
+const CELL_MOTION = 'data-open:anim-word-in data-closed:anim-word-out'
 
 type Line = {id: number; text: string}
 

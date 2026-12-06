@@ -171,7 +171,7 @@ function createTestApp(engine: BoundEngine, client: ConcivClient, open: readonly
     visit: {},
     directory: engine.directory,
     local: undefined,
-    run: {status: () => 'idle', interrupt: async () => ({interrupted: false})},
+    run: {status: () => 'idle', outside: () => 'idle', interrupt: async () => ({interrupted: false})},
   }
   const screen: SessionScreen = {
     composer: {
@@ -246,14 +246,21 @@ function createTestApp(engine: BoundEngine, client: ConcivClient, open: readonly
       openExternal: () => undefined,
     }),
     desktop: () => undefined,
-    app: () => ({name: 'conciv', version: '0.0.0', channel: 'dev', platform: 'web', packaged: false}),
+    app: () => ({
+      name: 'conciv',
+      version: '0.0.0',
+      channel: 'dev',
+      platform: 'web',
+      packaged: false,
+      inspectable: () => false,
+    }),
     appearance: () => ({font: () => 'monospace', mode: () => 'light'}),
     overlay: (_plugin, _owner, _context, register) => () => {
       const element = document.createElement('div')
       document.body.append(element)
       return {element, dispose: register(() => element.remove())}
     },
-    router: () => ({routing: () => false, path: () => '/'}),
+    router: () => ({routing: () => false}),
     keybinds: () => ({keybind: () => [], keys: (bind) => (bind === 'none' ? [] : [bind]), matches: () => false}),
     servers: () => ({list: () => [server.id], get: (id) => (id === server.id ? server : undefined)}),
     sessions: () => ({list: () => [session], current: () => session, attached: () => session}),

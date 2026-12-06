@@ -14,6 +14,7 @@ import {tempDir} from '@internal/vitest-config/temp-dir'
 import {ChatEventType} from '@conciv/types/chat-event-types'
 import {concivStateDir} from '@conciv/types/state-types'
 import {makeViteHook} from '../../src/core/vite.js'
+import conciv from '../../src/vite.js'
 import {
   adapterFiles,
   agentStarted,
@@ -70,7 +71,7 @@ describe.concurrent('the vite dev server', () => {
     const agent = Number(readFileSync(pidFile, 'utf8'))
     started.push(agent)
     expect(adapterFiles(project)).toHaveLength(3)
-    const stored = (query: string) => browser.rpc.logs.query({text: query, source: 'engine', limit: 10})
+    const stored = (query: string) => browser.rpc.logs.query({text: query, where: 'source == "engine"', limit: 10})
     await expect
       .poll(async () => (await stored('watcher started')).events)
       .toContainEqual(expect.objectContaining({level: 'info', message: 'watcher started'}))
@@ -162,6 +163,32 @@ describe.concurrent('the vite dev server', () => {
     expect((await served('/src/app.jsx')).match(/export const stamper\w+ = true/g)).toEqual([
       'export const stamperReloaded = true',
     ])
+  })
+  test("a dependency of the project that a plugin's bundler part claims is inlined in every server environment, served from the plugin in a server render, and pre-bundled by the client's optimizer", async ({
+    project,
+    serve,
+    expect,
+  }) => {
+    const root = realpathSync(project('app'))
+    writeFileSync(join(root, 'package.json'), JSON.stringify({name: 'app', dependencies: {'stamped-package': '1.0.0'}}))
+    const dependency = join(root, 'node_modules', 'stamped-package')
+    mkdirSync(dependency, {recursive: true})
+    writeFileSync(
+      join(dependency, 'package.json'),
+      JSON.stringify({name: 'stamped-package', type: 'module', main: 'index.js'}),
+    )
+    writeFileSync(join(dependency, 'index.js'), "export const virtualGreeting = 'from node_modules'\n")
+    const entry = join(root, 'src', 'server.js')
+    writeFileSync(entry, "export {virtualGreeting} from 'stamped-package'\n")
+    const stamper = join(import.meta.dirname, '..', 'fixtures', 'plugins', 'stamper')
+    const server = await serve({
+      root,
+      plugins: [conciv({homeDir: join(root, 'home'), widget: false, plugins: [stamper]})],
+    })
+
+    expect(server.environments.ssr.config.resolve.noExternal).toContain('stamped-package')
+    expect(server.environments.client.config.optimizeDeps.include).toContain('stamped-package')
+    expect(await server.ssrLoadModule(entry)).toMatchObject({virtualGreeting: 'from the stamper'})
   })
   test.for([
     {name: 'a plain folder', folder: 'widget'},

@@ -68,7 +68,6 @@ export type ThreadVirtualizerConfig = {
   keyAt: (index: number) => string | undefined
   estimateSizeAt: (index: number) => number
   exactAt: (index: number) => boolean
-  gap: Accessor<number>
   scrollMargin: Accessor<number>
   overscan: Accessor<number>
 }
@@ -257,7 +256,6 @@ export function createThreadVirtualizer(config: ThreadVirtualizerConfig): Thread
     },
     estimateSize: (index) => untrack(() => Math.round(config.estimateSizeAt(index))),
     getItemKey: (index) => untrack(() => config.keyAt(index) ?? index),
-    gap: config.gap(),
     scrollMargin: config.scrollMargin(),
     overscan: config.overscan(),
     anchorTo: 'end',

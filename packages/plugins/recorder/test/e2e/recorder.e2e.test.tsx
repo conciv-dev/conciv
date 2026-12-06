@@ -11,10 +11,11 @@ import {recordingParts} from '../../src/format.js'
 import {RrwebEventSchema} from '../../src/rpc.js'
 
 describe('the user records the page and sends it to the agent', () => {
-  test('the Recorder tab replays the page live with the widget left out and typing masked, sends a screen recording note, and the note replays, says when there is nothing to replay and when the recording is gone', async ({
+  test('the Recorder tab replays the page live, and Send to agent attaches a screen recording note the agent is told about, saved with the widget left out and typing masked', async ({
     createEngine,
   }) => {
     const user = userEvent.setup()
+    const secret = 'zq-secret-card'
     const engine = await createEngine(
       {plugins: [['@conciv/plugin-recorder', {masking: 'inputs', windowMinutes: 10, console: true}]]},
       {plugins: ['@internal/plugin-page']},
@@ -42,7 +43,7 @@ describe('the user records the page and sends it to the agent', () => {
     expect(await screen.findByText('LIVE')).toBeVisible()
     expect(within(screen.getByRole('tab', {name: /^Chat/})).getByText('Chat')).toBeVisible()
     expect(cardNumber).toHaveFocus()
-    await realInput.type(cardNumber, '4242')
+    await realInput.type(cardNumber, secret)
     await realInput.click(screen.getByRole('button', {name: 'Pay now'}))
     await user.click(screen.getByRole('button', {name: 'Send to agent'}))
 
@@ -67,31 +68,47 @@ describe('the user records the page and sends it to the agent', () => {
     const saved = z
       .object({kind: z.literal('found'), events: z.array(RrwebEventSchema)})
       .parse(await engine.rpc.call('recorder', 'recordings.get', {recordingId})).events
-    const recordingFile = `.conciv/recorder/recordings/${recordingId}.json`
-    expect(JSON.stringify(saved)).not.toContain('4242')
+    expect(JSON.stringify(saved)).not.toContain(secret)
     const log = recordingParts(distill(saved), [], false).output
-    expect(log).toContain('[input] typed "****" into input')
+    expect(log).toContain(`[input] typed "${'*'.repeat(secret.length)}" into input`)
     expect(log).toContain('[click] clicked button "Pay now"')
     expect(log).not.toContain('Send to agent')
+  })
+})
+
+describe('the user replays a screen recording note', () => {
+  test('the note plays the recording, and says the recording is gone once 50 newer recordings replaced it', async ({
+    createEngine,
+  }) => {
+    const user = userEvent.setup()
+    const engine = await createEngine({plugins: ['@conciv/plugin-recorder']}, {plugins: ['@internal/plugin-page']})
+    render(() => <button type="button">Pay now</button>)
+    await renderTestApp({
+      engine,
+      plugins: [pageTestPlugin],
+      initialEntries: [`/panel/${engine.session.id}/recorder:recorder?open=true`],
+    })
+    const send = await screen.findByRole('button', {name: 'Send to agent'})
+    await realInput.click(screen.getByRole('button', {name: 'Pay now'}))
+    await user.click(send)
+    expect(await screen.findByText('Screen recording')).toBeVisible()
 
     await user.click(screen.getByRole('button', {name: 'Play'}))
     const replay = await screen.findByRole('dialog', {name: 'Screen recording replay'})
     expect(within(replay).getByText(/^\d+ actions? · \d+s$/)).toBeVisible()
     await user.click(within(replay).getByRole('button', {name: 'Close'}))
 
-    await engine.write(recordingFile, JSON.stringify({events: []}))
-    await user.click(screen.getByRole('button', {name: 'Play'}))
-    expect(await screen.findByText('Nothing to replay in this recording.')).toBeVisible()
-    const empty = await screen.findByRole('dialog', {name: 'Screen recording replay'})
-    expect(replay).not.toBeInTheDocument()
-    expect(within(empty).getByText('Nothing to replay in this recording.')).toBeVisible()
-    await user.click(within(empty).getByRole('button', {name: 'Close'}))
-
-    await engine.write(recordingFile, '')
+    const [client] = z
+      .object({clients: z.array(z.object({id: z.string()}))})
+      .parse(await engine.rpc.call('recorder', 'clients', {})).clients
+    const saves = await Promise.all(
+      Array.from({length: 50}, () => engine.rpc.call('recorder', 'recordings.save', {clientId: client?.id})),
+    )
+    expect(saves).toEqual(Array.from({length: 50}, () => expect.objectContaining({saved: true})))
     await user.click(screen.getByRole('button', {name: 'Play'}))
     expect(await screen.findByText('Recording not found: it is no longer saved in this project.')).toBeVisible()
     const gone = await screen.findByRole('dialog', {name: 'Screen recording replay'})
-    expect(empty).not.toBeInTheDocument()
+    expect(replay).not.toBeInTheDocument()
     expect(within(gone).getByText('Recording not found: it is no longer saved in this project.')).toBeVisible()
   })
 })

@@ -1,11 +1,36 @@
-import {Cause, Deferred, Duration, Effect, Option} from 'effect'
+import {
+  Cause,
+  Clock,
+  Deferred,
+  Duration,
+  Effect,
+  Exit,
+  Fiber,
+  Option,
+  Queue,
+  Ref,
+  Stream,
+  SubscriptionRef,
+} from 'effect'
+import {noop, omit} from 'es-toolkit'
 import {z} from 'zod'
 import type {SessionId} from '@conciv/types/chat-types'
+import type {CodeModeProgram} from '@conciv/types/chat-event-types'
 import type {Maker} from '@conciv/protocol/schema/identifier'
 import * as Job from '@conciv/backend-app-api/core/job'
 import {Session} from '@conciv/backend-app-api'
+import {
+  isProgramEventName,
+  readProgramEvent,
+  startProgram,
+  transitionCalls,
+  type ProgramEnd,
+  type ProgramEvent,
+} from './codemode/program.js'
 
 export const CODE_MODE_HAND_OFF = Duration.seconds(10)
+
+const STOP_SETTLE = Duration.seconds(2)
 
 export const WAIT_JOBS_TOOL_NAME = 'wait_jobs'
 
@@ -25,11 +50,16 @@ const RESTARTED = 'Interrupted by server restart.'
 
 export type WaitedJob = {id: string; status: Job.Status; output?: string; error?: string}
 
+export type ProgramEmit = (program: CodeModeProgram) => void
+
 export type CodeModeWait = (
   sessionID: SessionId,
   ids: readonly string[] | undefined,
   origin: CodeModeOrigin,
+  emit: ProgramEmit | null,
 ) => Promise<WaitedJob[]>
+
+export type ProgramSink = (name: string, value: unknown) => boolean
 
 export type CodeModeOrigin = 'chat' | 'mcp' | 'hub'
 
@@ -38,12 +68,14 @@ export type CodeModeOutcome = {text: string; failed: boolean}
 export type CodeModeJobInput<Value> = {
   sessionID: SessionId
   origin: CodeModeOrigin
-  callId: string
+  callId: string | null
   signal?: AbortSignal
-  run: (signal: AbortSignal) => Promise<Value>
+  run: (signal: AbortSignal, report: ProgramSink) => Promise<Value>
   outcome: (value: Value) => CodeModeOutcome
   handedOff: (id: string) => Value
   stopped: () => Value
+  named: (value: Value, id: string) => Value
+  emit: ProgramEmit | null
 }
 
 export type CodeModeJob = <Value>(input: CodeModeJobInput<Value>) => Promise<Value>
@@ -90,6 +122,64 @@ function readWaited(info: Job.Info): WaitedJob {
   }
 }
 
+type LiveProgram = {
+  readonly sessionID: SessionId
+  readonly program: SubscriptionRef.SubscriptionRef<CodeModeProgram>
+  readonly saver: Fiber.Fiber<void>
+}
+
+type ProgramSave = (sessionID: SessionId, program: CodeModeProgram) => Promise<void>
+
+export type CodeModePrograms = {
+  readonly live: Ref.Ref<Readonly<Record<string, LiveProgram>>>
+  readonly save: ProgramSave
+  readonly stop: Effect.Effect<void>
+}
+
+const storeStopped = (store: ProgramSave, at: number) => (live: LiveProgram) =>
+  Fiber.interrupt(live.saver).pipe(
+    Effect.andThen(
+      SubscriptionRef.updateAndGet(live.program, (row) =>
+        transitionCalls(row, {type: 'ended', status: 'cancelled', at}),
+      ),
+    ),
+    Effect.flatMap((row) => Effect.promise(() => store(live.sessionID, row))),
+    Effect.catchCause((cause) =>
+      Effect.logWarning('A Code Mode program could not store its row at engine stop', cause),
+    ),
+  )
+
+export const makeCodeModePrograms = Effect.fn('CodeModePrograms.make')(function* (
+  save: ProgramSave,
+  store: ProgramSave,
+) {
+  const live = yield* Ref.make<Readonly<Record<string, LiveProgram>>>({})
+  const stop = Effect.all([Ref.get(live), Clock.currentTimeMillis]).pipe(
+    Effect.flatMap(([programs, at]) =>
+      Effect.forEach(Object.values(programs), storeStopped(store, at), {concurrency: 'unbounded', discard: true}),
+    ),
+  )
+  yield* Effect.addFinalizer(() => stop)
+  return {live, save, stop} satisfies CodeModePrograms
+})
+
+export const liveProgramJobs = (programs: CodeModePrograms) =>
+  Ref.get(programs.live).pipe(Effect.map((live): ReadonlySet<string> => new Set(Object.keys(live))))
+
+const emitted = (emit: ProgramEmit) => (program: CodeModeProgram) => Effect.sync(() => emit(program))
+
+const followProgram = Effect.fnUntraced(function* (programs: CodeModePrograms, id: string, emit: ProgramEmit | null) {
+  const program = (yield* Ref.get(programs.live))[id]?.program
+  if (emit === null || program === undefined) return
+  yield* SubscriptionRef.changes(program).pipe(Stream.runForEach(emitted(emit)), Effect.forkScoped)
+})
+
+const emitSettled = Effect.fnUntraced(function* (programs: CodeModePrograms, id: string, emit: ProgramEmit | null) {
+  const program = (yield* Ref.get(programs.live))[id]?.program
+  if (emit === null || program === undefined) return
+  yield* Effect.flatMap(SubscriptionRef.get(program), emitted(emit))
+})
+
 export const waitJob = Effect.fn('CodeModeJob.waitJob')(function* (jobs: Job.Interface, id: string, waitMs: number) {
   const live = yield* jobs.get(id)
   if (live !== undefined) {
@@ -113,11 +203,27 @@ export const waitJob = Effect.fn('CodeModeJob.waitJob')(function* (jobs: Job.Int
   ]
 })
 
+const waitFollowing = (
+  jobs: Job.Interface,
+  programs: CodeModePrograms,
+  id: string,
+  waitMs: number,
+  emit: ProgramEmit | null,
+) =>
+  Effect.scoped(
+    followProgram(programs, id, emit).pipe(
+      Effect.andThen(waitJob(jobs, id, waitMs)),
+      Effect.tap(() => emitSettled(programs, id, emit)),
+    ),
+  )
+
 export const waitSessionJobs = Effect.fn('CodeModeJob.waitSession')(function* (
   sessionID: SessionId,
   ids: readonly string[] | undefined,
   waitMs: number,
   origin: CodeModeOrigin,
+  programs: CodeModePrograms,
+  emit: ProgramEmit | null,
 ) {
   const jobs = yield* Job.Service
   const pending = (yield* jobs.pendingBackground).flatMap((row) =>
@@ -128,7 +234,9 @@ export const waitSessionJobs = Effect.fn('CodeModeJob.waitSession')(function* (
   )
   const owned = origin === 'hub' ? hubStarted.flat() : pending
   const asked = ids === undefined ? owned : ids.filter((id) => owned.includes(id))
-  const waited = yield* Effect.forEach(asked, (id) => waitJob(jobs, id, waitMs), {concurrency: 'unbounded'})
+  const waited = yield* Effect.forEach(asked, (id) => waitFollowing(jobs, programs, id, waitMs, emit), {
+    concurrency: 'unbounded',
+  })
   return waited.flat()
 })
 
@@ -148,26 +256,87 @@ const reportInSession = Effect.fn('CodeModeJob.report')(function* (id: string, s
   yield* jobs.completeBackground(info.notificationID)
 })
 
-export function runCodeModeJob<Value>(ids: Maker, input: CodeModeJobInput<Value>) {
+function exitEnd<Value>(exit: Exit.Exit<Value>, outcome: (value: Value) => CodeModeOutcome): ProgramEnd {
+  if (Exit.isSuccess(exit)) return outcome(exit.value).failed ? 'failed' : 'succeeded'
+  return Cause.hasInterruptsOnly(exit.cause) ? 'cancelled' : 'failed'
+}
+
+function programSink(events: Queue.Queue<ProgramEvent, Cause.Done>, clock: Clock.Clock): ProgramSink {
+  return (name, value) => {
+    if (!isProgramEventName(name)) return false
+    const event = readProgramEvent(name, value, clock.currentTimeMillisUnsafe())
+    if (event !== null) Queue.offerUnsafe(events, event)
+    return true
+  }
+}
+
+export function runCodeModeJob<Value>(ids: Maker, programs: CodeModePrograms, input: CodeModeJobInput<Value>) {
   return Effect.gen(function* () {
     const jobs = yield* Job.Service
     const id = `cm_${ids.ascending()}`
     const sessionID = input.sessionID
     const result = yield* Deferred.make<Value>()
+    const program = yield* SubscriptionRef.make(startProgram(id, input.callId, input.origin))
+    const ended = yield* Deferred.make<void>()
+    const saveRow = (row: CodeModeProgram) =>
+      Effect.promise(() => programs.save(sessionID, row)).pipe(
+        Effect.uninterruptible,
+        Effect.catchCause((cause) => Effect.logWarning(`Code Mode script ${id} could not save its row`, cause)),
+      )
+    const saver = yield* SubscriptionRef.changes(program).pipe(
+      Stream.buffer({capacity: 1, strategy: 'sliding'}),
+      Stream.interruptWhen(Deferred.await(ended)),
+      Stream.runForEach(saveRow),
+      Effect.andThen(SubscriptionRef.get(program)),
+      Effect.flatMap(saveRow),
+      Effect.ensuring(Ref.update(programs.live, (live) => omit(live, [id]))),
+      Effect.forkDetach,
+    )
+    yield* Ref.update(programs.live, (live) => ({...live, [id]: {sessionID, program, saver}}))
+    const events = yield* Queue.unbounded<ProgramEvent, Cause.Done>()
     const settled = Deferred.await(result).pipe(
       Effect.catchCause((cause) =>
         Cause.hasInterruptsOnly(cause) ? Effect.succeed(input.stopped()) : Effect.failCause(cause),
       ),
     )
-    const run = Effect.promise((signal) => input.run(signal)).pipe(
-      Effect.interruptible,
-      Effect.onExit((exit) => Deferred.done(result, exit)),
+    const folded = (fold: Fiber.Fiber<void>, exit: Exit.Exit<Value>) =>
+      Clock.currentTimeMillis.pipe(
+        Effect.flatMap((at) => Queue.offer(events, {type: 'ended', status: exitEnd(exit, input.outcome), at})),
+        Effect.andThen(Queue.end(events)),
+        Effect.andThen(Fiber.join(fold)),
+        Effect.andThen(Deferred.succeed(ended, undefined)),
+        Effect.andThen(Deferred.done(result, exit)),
+      )
+    const run = Effect.gen(function* () {
+      const fold = yield* Stream.fromQueue(events).pipe(
+        Stream.runForEach((event) => SubscriptionRef.update(program, (current) => transitionCalls(current, event))),
+        Effect.forkChild,
+      )
+      const clock = yield* Clock.Clock
+      const controller = new AbortController()
+      const running = input.run(controller.signal, programSink(events, clock))
+      const stopping = Effect.sync(() => controller.abort()).pipe(
+        Effect.andThen(Effect.promise(() => running.then(noop, noop))),
+        Effect.timeoutOption(STOP_SETTLE),
+      )
+      return yield* Effect.promise(() => running).pipe(
+        Effect.onInterrupt(() => stopping),
+        Effect.interruptible,
+        Effect.onExit((exit) => folded(fold, exit)),
+      )
+    }).pipe(
       Effect.flatMap((value) => {
         const outcome = input.outcome(value)
         return outcome.failed ? Effect.fail(new Error(outcome.text)) : Effect.succeed(outcome.text)
       }),
     )
-    return yield* Effect.uninterruptibleMask((restore) =>
+    const emitLive = (emit: ProgramEmit | null) =>
+      emit === null
+        ? Effect.void
+        : SubscriptionRef.changes(program).pipe(Stream.runForEach(emitted(emit)), Effect.forkScoped, Effect.asVoid)
+    const emitLast = (emit: ProgramEmit | null) =>
+      emit === null ? Effect.void : Effect.flatMap(SubscriptionRef.get(program), emitted(emit))
+    const answered = yield* Effect.uninterruptibleMask((restore) =>
       Effect.gen(function* () {
         yield* jobs.start({
           id,
@@ -178,6 +347,7 @@ export function runCodeModeJob<Value>(ids: Maker, input: CodeModeJobInput<Value>
           run,
           cancel: Deferred.interrupt(result).pipe(Effect.asVoid),
         })
+        yield* emitLive(input.emit)
         const blocked = yield* restore(jobs.block({id, sessionID}).pipe(Effect.timeoutOption(CODE_MODE_HAND_OFF))).pipe(
           Effect.onInterrupt(() => jobs.cancel(id)),
         )
@@ -193,7 +363,8 @@ export function runCodeModeJob<Value>(ids: Maker, input: CodeModeJobInput<Value>
           )
         return input.handedOff(id)
       }),
-    )
+    ).pipe(Effect.ensuring(emitLast(input.emit)), Effect.scoped)
+    return input.named(answered, id)
   }).pipe(Effect.withSpan('CodeModeJob.execute'))
 }
 

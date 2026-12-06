@@ -59,14 +59,14 @@ export const capabilities = Effect.fn('tanstack.capabilities')(function* (
     }),
     Effect.forkScoped({startImmediately: true}),
   )
+  const connected = SubscriptionRef.changes(status).pipe(
+    Stream.filter((value) => value !== undefined),
+    Stream.runHead,
+    Effect.timeoutOption(config.bundlerWaitMs),
+    Effect.map((latest) => Option.getOrUndefined(Option.flatten(latest)) === 'connected'),
+  )
   const buildErrors = Effect.fn('tanstack.buildErrors')(function* () {
-    const latest = yield* SubscriptionRef.changes(status).pipe(
-      Stream.filter((value) => value !== undefined),
-      Stream.runHead,
-      Effect.timeoutOption(config.bundlerWaitMs),
-    )
-    if (Option.getOrUndefined(Option.flatten(latest)) !== 'connected')
-      return yield* Effect.fail(tanstackErrors.BUNDLER_UNAVAILABLE())
+    if (!(yield* connected)) return yield* Effect.fail(tanstackErrors.BUNDLER_UNAVAILABLE())
     return [...(yield* diagnostics.list)]
   })
   const routeManifest = Effect.fn('tanstack.routeManifest')(function* () {

@@ -131,7 +131,7 @@ describe("the user works the agent's comments on the canvas", () => {
     await user.clear(search)
     expect(await within(inbox).findByRole('button', {name: /The price wraps on small screens/})).toBeVisible()
     await user.type(search, 'checkout')
-    expect(await within(inbox).findByText('No comments match “checkout”.')).toBeVisible()
+    expect(await within(inbox).findByText('No comments match “checkout”')).toBeVisible()
     await user.clear(search)
 
     await user.click(await within(inbox).findByRole('button', {name: /The hero image is blurry/}))
@@ -208,6 +208,11 @@ describe("the user works the agent's comments on the canvas", () => {
       .element(inboxRows.getByRole('button', {name: /The price wraps on small screens/}))
       .not.toBeInTheDocument()
     await expect.element(page.getByRole('button', {name: /^AI comment, open/})).not.toBeInTheDocument()
+    await user.click(within(inbox).getByRole('button', {name: 'Filter comments'}))
+    await user.click(await screen.findByRole('menuitemcheckbox', {name: 'Show resolved comments'}))
+    expect(await within(inbox).findByText('No open comments')).toBeVisible()
+    await user.click(within(inbox).getByRole('button', {name: 'Show resolved'}))
+    expect(await within(inbox).findByRole('button', {name: /The hero image is blurry/})).toBeVisible()
     await user.click(within(inbox).getByRole('button', {name: 'Close inbox'}))
 
     const input = await screen.findByRole('textbox', {name: 'Message the conciv agent'})
@@ -353,7 +358,7 @@ describe('the whiteboard settings', () => {
     const engine = await createEngine(WHITEBOARD)
     await showBoard(engine)
 
-    await user.click(await screen.findByRole('link', {name: 'Settings'}))
+    await user.click(await screen.findByRole('button', {name: 'Settings'}))
     const general = await screen.findByRole('tab', {name: 'General', selected: true})
     const background = await screen.findByRole('switch', {name: 'Canvas background: see the page through the canvas'})
     expect(background).toBeChecked()
@@ -363,7 +368,7 @@ describe('the whiteboard settings', () => {
     await user.click(general)
     await expect.element(general).toHaveFocus()
     await user.keyboard('{Escape}')
-    await user.click(await screen.findByRole('link', {name: 'Settings'}))
+    await user.click(await screen.findByRole('button', {name: 'Settings'}))
     expect(await screen.findByRole('tab', {name: 'General', selected: true})).toBeVisible()
     expect(
       await screen.findByRole('switch', {name: 'Canvas background: see the page through the canvas'}),
@@ -421,7 +426,7 @@ describe('the user comments on an element of the page', () => {
     await user.type(comment, 'Make this button green')
     await user.click(within(compose).getByRole('button', {name: 'Add comment'}))
 
-    expect(await screen.findByText('Comment added to the whiteboard')).toBeVisible()
+    await expect.element(page.getByText('Comment added to the whiteboard')).toBeVisible()
     expect(screen.queryByRole('dialog', {name: 'New comment'})).not.toBeInTheDocument()
     await expect
       .poll(() => engine.rpc.call('whiteboard', 'comments.list', {room}))
@@ -472,7 +477,7 @@ describe('the user draws on the canvas', () => {
     const reply = screen.getByRole('article', {name: 'Reply to: What did I draw?'})
     expect(within(reply).getByRole('button', {name: /whiteboard_canvas_read\s*1 element/})).toBeVisible()
 
-    await realInput.click(page.getByRole('link', {name: 'Settings'}))
+    await realInput.click(page.getByRole('button', {name: 'Settings'}))
     await expect.element(page.getByRole('heading', {name: 'Settings'})).toBeVisible()
   })
 })

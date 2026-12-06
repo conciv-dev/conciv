@@ -1,6 +1,7 @@
 import type {Origin as ToolOrigin} from '@conciv/protocol/schema/tool'
+import {Cause, Effect, Exit} from 'effect'
 import type {Maker} from '@conciv/protocol/schema/identifier'
-import {ChatEventType, type ChatEvent} from '@conciv/types/chat-event-types'
+import {codeModeActivity, codeModeCallEvent, codeModeRowId, type ChatEvent} from '@conciv/types/chat-event-types'
 import {
   cappedText,
   cappedValue,
@@ -19,8 +20,16 @@ import {aiErrors} from '@conciv/errors'
 import type {SessionScope} from '../runtime/scope-types.js'
 import type {EngineRuntime} from '../lib/logging.js'
 import type {ChatPlane, CodeCapability, CodeRunner, CodeSandbox, CodeTool, ToolCatalog} from '../../backend-defaults.js'
-import {handedOffReply, waitedReply, type CodeModeJob, type CodeModeWait} from '../../code-mode-job.js'
-import type {callTrace} from './call-trace.js'
+import {
+  handedOffReply,
+  waitedReply,
+  type CodeModeJob,
+  type CodeModeWait,
+  type ProgramEmit,
+  type ProgramSink,
+} from '../../code-mode-job.js'
+import type {callTrace, CallEnd} from './call-trace.js'
+import {runOutsideCall, type OutsideCalls} from '../runtime/outside-calls.js'
 import type {TabRow} from './tab-rows.js'
 
 export type CallDeps = {
@@ -44,6 +53,7 @@ export type CallDeps = {
   ids: Maker
   codeModeJob: CodeModeJob
   codeModeWait: CodeModeWait
+  outsideCalls: OutsideCalls
 }
 
 type CallTrace = ReturnType<typeof callTrace>
@@ -70,7 +80,7 @@ type CallPublisher = {
   trace: CallTrace
   run: {threadId: string; live: boolean}
   signal: AbortSignal
-  children: () => string[]
+  runOutside: <A, E>(call: Effect.Effect<A, E>, signal: AbortSignal) => Promise<Exit.Exit<A, E>>
 }
 
 type Refusal = (signal: AbortSignal) => Promise<string | null>
@@ -150,20 +160,11 @@ async function openCodeSession(
     driving: () => deps.driving(scope.id),
     runtime: deps.runtime,
   })
-  const childStarts = new Map<string, number>()
-  const timed = (chunk: ChatEvent): ChatEvent => {
-    if (chunk.type === ChatEventType.TOOL_CALL_START) {
-      const start = Date.now()
-      childStarts.set(chunk.toolCallId, start)
-      return {...chunk, metadata: {...chunk.metadata, time: {start}}}
-    }
-    if (chunk.type !== ChatEventType.TOOL_CALL_RESULT) return chunk
-    const start = childStarts.get(chunk.toolCallId)
-    const time = start === undefined ? {end: Date.now()} : {start, end: Date.now()}
-    return {...chunk, metadata: {...chunk.metadata, time}}
-  }
   const publish = (chunk: ChatEvent): void => {
-    void mirror.publish([request.trace.mark(timed(chunk))])
+    void mirror.publish([request.trace.mark(chunk)])
+  }
+  const emit: ProgramEmit = (program) => {
+    void mirror.show([codeModeActivity.snapshot(codeModeRowId(program.job), program)])
   }
   const capabilities = session.outside ? await deps.outsideCapabilities(scope.id) : undefined
   const runner = await deps.codeRunner(scope.id, publish, origin, capabilities)
@@ -173,7 +174,13 @@ async function openCodeSession(
     trace: request.trace,
     run,
     signal: request.signal,
-    children: () => [...childStarts.keys()],
+    runOutside: (call, signal) =>
+      runOutsideCall(
+        deps.outsideCalls,
+        {sessionId: scope.id, callId: request.trace.callId, running: request.trace.running},
+        call,
+        signal,
+      ),
   }
   const missing = (name: string): CodeReply => failedReply(aiErrors.TOOL_NOT_IN_SESSION({name, session: scope.id}))
   const sandbox = runner?.code ?? null
@@ -186,10 +193,10 @@ async function openCodeSession(
         origin,
         callId,
         signal: request.signal,
-        run: async (signal) => {
+        run: async (signal, report) => {
           const refused = await admit.session(signal)
           if (refused !== null) return {ok: false, error: {message: refused}, logs: [], calls: []}
-          return runExecute(sandbox, typescriptCode, {...calls, signal})
+          return runExecute(sandbox, typescriptCode, {...calls, signal}, report)
         },
         outcome: (done) => ({text: replyText(codeExecuteReply(done)), failed: !done.ok}),
         handedOff: (id) => ({ok: true, result: handedOffReply(id, tab), logs: [], calls: [callId]}),
@@ -199,6 +206,8 @@ async function openCodeSession(
           logs: [],
           calls: [callId],
         }),
+        named: (done) => done,
+        emit,
       })
       return codeExecuteReply(result)
     },
@@ -216,7 +225,7 @@ async function openCodeSession(
       }),
     wait: (jobs) =>
       admitted(admit.caller, request.signal, async () => {
-        const waited = cappedValue(waitedReply(await deps.codeModeWait(scope.id, jobs, origin), tab))
+        const waited = cappedValue(waitedReply(await deps.codeModeWait(scope.id, jobs, origin, emit), tab))
         return {content: [{type: 'text', text: safeStringify(waited)}]}
       }),
   }
@@ -226,39 +235,70 @@ function replyText(reply: CodeReply): string {
   return reply.content.flatMap((part) => (part.type === 'text' ? [part.text] : [])).join('\n')
 }
 
-async function publishResult(calls: CallPublisher, reply: CodeReply): Promise<void> {
-  await calls.publish(calls.trace.result(calls.run, replyText(reply), reply.isError === true))
+function readCallEnd(exit: Exit.Exit<unknown, unknown>, reply: CodeReply): CallEnd {
+  if (Exit.hasInterrupts(exit)) return 'aborted'
+  return reply.isError === true ? 'failed' : 'completed'
+}
+
+async function publishResult(calls: CallPublisher, reply: CodeReply, ended: CallEnd): Promise<void> {
+  await calls.publish(calls.trace.result(calls.run, replyText(reply), ended))
   await calls.settle()
+}
+
+function stoppedText(name: string): string {
+  return aiErrors.TOOL_STOPPED({name}).message
+}
+
+function readFailure(exit: Exit.Exit<unknown, unknown>, name: string): string {
+  if (Exit.isSuccess(exit)) return ''
+  return Exit.hasInterrupts(exit) ? stoppedText(name) : failureText(Cause.squash(exit.cause))
+}
+
+function readExecuted(exit: Exit.Exit<unknown, unknown>): ExecuteResult {
+  if (Exit.isFailure(exit)) return {success: false, error: {message: readFailure(exit, EXECUTE_TOOL_NAME)}}
+  const parsed = ExecuteResultSchema.safeParse(exit.value)
+  return parsed.success ? parsed.data : {success: false, error: {message: 'the sandbox returned an unreadable result'}}
 }
 
 async function runExecute(
   sandbox: CodeSandbox,
   typescriptCode: string,
   calls: CallPublisher,
+  report: ProgramSink,
 ): Promise<CodeExecuteResult> {
   await calls.publish(calls.trace.start(calls.run, EXECUTE_TOOL_NAME, {typescriptCode}))
-  const raw = await sandbox
-    .run(typescriptCode, calls.trace.callId, calls.signal)
-    .catch((error: unknown) => ({success: false, error: {message: failureText(error)}}))
-  const parsed = ExecuteResultSchema.safeParse(raw)
-  const result = parsed.success
-    ? parsed.data
-    : {success: false, error: {message: 'the sandbox returned an unreadable result'}}
-  const typed = typedResult(result, sandbox.declaredCodes, calls.children())
-  await publishResult(calls, codeExecuteReply(typed))
+  const children: string[] = []
+  const reported: ProgramSink = (name, value) => {
+    const call = codeModeCallEvent.read(name, value)
+    if (call !== null) children.push(call.callId)
+    return report(name, value)
+  }
+  const exit = await calls.runOutside(
+    Effect.tryPromise({
+      try: (signal) => sandbox.run(typescriptCode, reported, signal),
+      catch: (error) => error,
+    }),
+    calls.signal,
+  )
+  const typed = typedResult(readExecuted(exit), sandbox.declaredCodes, children)
+  const reply = codeExecuteReply(typed)
+  await publishResult(calls, reply, readCallEnd(exit, reply))
   return typed
 }
 
 async function runDirect(tool: CodeTool, input: unknown, calls: CallPublisher): Promise<CodeReply> {
   await calls.publish(calls.trace.start(calls.run, tool.name, input))
-  const reply: CodeReply = await tool.run(input, calls.trace.callId, calls.signal).then(
-    (value) => toolValueReply(value),
-    (error: unknown) => ({
-      content: [{type: 'text', text: cappedText(safeStringify({error: {message: failureText(error)}}))}],
-      isError: true,
-    }),
+  const exit = await calls.runOutside(
+    Effect.tryPromise({try: (signal) => tool.run(input, calls.trace.callId, signal), catch: (error) => error}),
+    calls.signal,
   )
-  await publishResult(calls, reply)
+  const reply: CodeReply = Exit.isSuccess(exit)
+    ? toolValueReply(exit.value)
+    : {
+        content: [{type: 'text', text: cappedText(safeStringify({error: {message: readFailure(exit, tool.name)}}))}],
+        isError: true,
+      }
+  await publishResult(calls, reply, readCallEnd(exit, reply))
   return reply
 }
 

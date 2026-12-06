@@ -1,34 +1,35 @@
 import {Show, children, createUniqueId, type JSX} from 'solid-js'
 
 const CARD =
-  'flex flex-col rounded-chat-surface-md [border:1px_solid_var(--chat-line)] bg-chat-fill-soft [&>*+*]:[border-block-start:1px_solid_var(--chat-line-soft)]'
-export const LABEL = 'flex items-center gap-2 text-[0.8125rem] font-medium text-chat-text-hi'
-export const HINT = 'text-[0.75rem] leading-[1.35] text-chat-text-2'
+  'flex flex-col rounded-chat-surface-md border border-chat-line bg-chat-fill-soft *:not-first:border-bs *:not-first:border-chat-line-soft'
+export const LABEL = 'flex items-center gap-2 text-chat-md leading-inherit font-medium text-chat-text-hi'
+export const HINT = 'text-chat-sm leading-snug text-chat-text-2'
 export const ROW = 'flex items-center gap-3 min-h-11.5 py-2.5 px-3'
 export const TEXT = 'flex flex-1 min-w-0 flex-col gap-0.5'
 export const HEADLINE = 'flex min-w-0 items-baseline gap-x-2'
 const SECTION = `${CARD} overflow-hidden`
-const SECTION_DANGER = '[border-color:color-mix(in_oklch,var(--chat-danger)_35%,transparent)]'
+const SECTION_DANGER = 'border-chat-danger/35'
 const SECTION_HEAD = 'flex items-start gap-2.5 pt-3 px-3 pb-2.5'
 const SECTION_TEXT = 'flex flex-1 min-w-0 flex-col gap-0.5'
 const SECTION_TITLE =
-  'flex items-center gap-1.75 m-0 font-chat-display text-[0.84375rem] font-semibold text-chat-text-hi'
-const SECTION_DESCRIPTION = 'm-0 text-[0.71875rem] leading-[1.35] text-chat-text-2'
-const HEADER = 'flex h-13 shrink-0 items-center gap-1.5 px-2 [border-block-end:1px_solid_var(--chat-line-soft)]'
+  'flex items-center gap-1.75 font-chat-display text-chat-md leading-inherit font-semibold text-chat-text-hi'
+const SECTION_DESCRIPTION = 'text-chat-sm leading-snug text-chat-text-2'
+const HEADER = 'flex h-13 shrink-0 items-center gap-1.5 border-be border-chat-line-soft'
 const HEADER_TEXT = 'flex flex-1 min-w-0 flex-col gap-0.5'
-const HEADER_TITLE = 'm-0 font-chat-display text-[0.9375rem] font-semibold text-chat-text-hi leading-[1.25]'
+const HEADER_TITLE = 'font-chat-display text-chat-body font-semibold text-chat-text-hi leading-tight'
 
 type SettingsHeaderProps = {
   title: JSX.Element
   description?: JSX.Element
   leading?: JSX.Element
   actions?: JSX.Element
+  class?: string
 }
 
 export function SettingsHeader(props: SettingsHeaderProps): JSX.Element {
   const description = children(() => props.description)
   return (
-    <header class={HEADER}>
+    <header class={props.class === undefined ? HEADER : `${HEADER} ${props.class}`}>
       {props.leading}
       <div class={HEADER_TEXT}>
         <h2 class={HEADER_TITLE}>{props.title}</h2>

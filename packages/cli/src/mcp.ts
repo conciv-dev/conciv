@@ -11,20 +11,20 @@ const HUB_AGENT_IDS = INIT_HARNESS_IDS.filter((id) => initContributions[id].hub 
 
 const HubAgentSchema = z.enum(HUB_AGENT_IDS)
 
-const AgentModelSchema = z.object({agent: HubAgentSchema})
-
-const serveCommand = command(
-  name('serve'),
-  description('Serve conciv to an outside agent over MCP stdio, through the running conciv dev server.'),
-  option(
-    name('agent'),
-    description('the agent this server answers for (claude, codex, gemini-cli, opencode)'),
-    schema(HubAgentSchema),
+const serveCommand = handler(
+  command(
+    name('serve'),
+    description('Serve conciv to an outside agent over MCP stdio, through the running conciv dev server.'),
+    option(
+      name('agent'),
+      description('the agent this server answers for (claude, codex, gemini-cli, opencode)'),
+      schema(HubAgentSchema),
+    ),
   ),
-  handler(async (model) => {
+  async (model) => {
     const {runHub} = await import('./hub.js')
-    return runHub(process.env, AgentModelSchema.parse(model).agent)
-  }),
+    return runHub(process.env, model.agent)
+  },
 )
 
 const agentArgument = argument(
@@ -33,33 +33,29 @@ const agentArgument = argument(
   schema(HubAgentSchema),
 )
 
-const connectCommand = command(
-  name('connect'),
-  description('Add conciv to an agent CLI, so that agent can find and drive your open conciv tabs.'),
-  agentArgument,
-  envelopeFlag,
-  handler(async (model) => {
-    const {agent} = AgentModelSchema.parse(model)
-    return settled(await (await connections()).connect(agent), {connected: agent})
-  }),
+const connectCommand = handler(
+  command(
+    name('connect'),
+    description('Add conciv to an agent CLI, so that agent can find and drive your open conciv tabs.'),
+    agentArgument,
+    envelopeFlag,
+  ),
+  async ({agent}) => settled(await (await connections()).connect(agent), {connected: agent}),
 )
 
-const disconnectCommand = command(
-  name('disconnect'),
-  description('Stop conciv answering an agent and remove conciv from that agent CLI.'),
-  agentArgument,
-  envelopeFlag,
-  handler(async (model) => {
-    const {agent} = AgentModelSchema.parse(model)
-    return settled(await (await connections()).disconnect(agent), {disconnected: agent})
-  }),
+const disconnectCommand = handler(
+  command(
+    name('disconnect'),
+    description('Stop conciv answering an agent and remove conciv from that agent CLI.'),
+    agentArgument,
+    envelopeFlag,
+  ),
+  async ({agent}) => settled(await (await connections()).disconnect(agent), {disconnected: agent}),
 )
 
-const listCommand = command(
-  name('list'),
-  description('The agents connected to conciv.'),
-  envelopeFlag,
-  handler(async () => ({report: 'json', data: await (await connections()).list()})),
+const listCommand = handler(
+  command(name('list'), description('The agents connected to conciv.'), envelopeFlag),
+  async () => ({report: 'json', data: await (await connections()).list()}),
 )
 
 export const mcpRoute = route(

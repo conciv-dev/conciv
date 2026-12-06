@@ -1,5 +1,5 @@
 import {CONCIV_UI_SELECTOR} from './conciv-ui.js'
-import {isField, isHtml, isInput, isShadowRoot} from './elements.js'
+import {isElement, isField, isHtml, isInput, isLabel, isShadowRoot} from './elements.js'
 
 export type Refs = {map: Map<string, WeakRef<Element>>; n: number}
 export type RefAdder = (el: Element) => string
@@ -59,12 +59,19 @@ function labelName(el: Element): string | undefined {
   return label === undefined ? undefined : (label.textContent ?? '').trim()
 }
 
+function spokenText(node: Node): string {
+  if (isElement(node)) {
+    return node.getAttribute('aria-hidden') === 'true' ? '' : Array.from(node.childNodes, spokenText).join('')
+  }
+  return node.nodeType === node.TEXT_NODE ? (node.textContent ?? '') : ''
+}
+
 export function readAccessibleName(el: Element): string {
   const aria = el.getAttribute('aria-label')
   if (aria) return aria.trim()
   const fromLabel = labelName(el)
   if (fromLabel !== undefined) return fromLabel
-  const text = (el.textContent ?? '').replace(/\s+/g, ' ').trim()
+  const text = spokenText(el).replace(/\s+/g, ' ').trim()
   return text.slice(0, 80)
 }
 
@@ -123,14 +130,21 @@ function snapNode(el: Element, addRef: RefAdder): SnapNode {
   }
 }
 
-export function buildSnapshot(root: Element, addRef: RefAdder): SnapNode[] {
-  const out: SnapNode[] = []
-  const walk = (el: Element): void => {
-    if (isInteresting(el)) out.push(snapNode(el, addRef))
-    for (const child of [...Array.from(pageShadowRoot(el)?.children ?? []), ...Array.from(el.children)]) walk(child)
-  }
-  walk(root)
-  return out
+function collectInteresting(el: Element, hidden: Hidden): Element[] {
+  if (hidden(el)) return []
+  const children = [...Array.from(pageShadowRoot(el, hidden)?.children ?? []), ...Array.from(el.children)]
+  return [...(isInteresting(el) ? [el] : []), ...children.flatMap((child) => collectInteresting(child, hidden))]
+}
+
+function standsForListedControl(el: Element, listed: ReadonlySet<Element>): boolean {
+  const control = isLabel(el) ? el.control : null
+  return control !== null && listed.has(control)
+}
+
+export function buildSnapshot(root: Element, addRef: RefAdder, hidden: Hidden): SnapNode[] {
+  const elements = collectInteresting(root, hidden)
+  const listed = new Set(elements)
+  return elements.filter((el) => !standsForListedControl(el, listed)).map((el) => snapNode(el, addRef))
 }
 
 export function addRef(el: Element, refs: Refs): string {
@@ -142,24 +156,36 @@ export function addRef(el: Element, refs: Refs): string {
 
 export {DOM_CAP}
 
-export function selectDeep(scope: ParentNode, selector: string): Element[] {
-  return [scope, ...openShadowRoots(scope)].flatMap((root) => Array.from(root.querySelectorAll(selector)))
+export type Hidden = (element: Element) => boolean
+
+export function nothingHidden(): boolean {
+  return false
 }
 
-function pageShadowRoot(element: Element): ShadowRoot | null {
+export function readHidden(inspectable: boolean): Hidden {
+  return inspectable ? nothingHidden : insideConciv
+}
+
+export function selectDeep(scope: ParentNode, selector: string, hidden: Hidden): Element[] {
+  return [scope, ...openShadowRoots(scope, hidden)]
+    .flatMap((root) => Array.from(root.querySelectorAll(selector)))
+    .filter((element) => !hidden(element))
+}
+
+function pageShadowRoot(element: Element, hidden: Hidden): ShadowRoot | null {
   if (element.shadowRoot === null) return null
-  return isOurs(element) ? null : element.shadowRoot
+  return hidden(element) ? null : element.shadowRoot
 }
 
-export function isOurs(element: Element): boolean {
+export function insideConciv(element: Element): boolean {
   if (element.closest(CONCIV_UI_SELECTOR) !== null) return true
   const root = element.getRootNode()
-  return isShadowRoot(root) && isOurs(root.host)
+  return isShadowRoot(root) && insideConciv(root.host)
 }
 
-function openShadowRoots(root: ParentNode): ShadowRoot[] {
+function openShadowRoots(root: ParentNode, hidden: Hidden): ShadowRoot[] {
   return Array.from(root.querySelectorAll('*')).flatMap((element) => {
-    const shadow = pageShadowRoot(element)
-    return shadow === null ? [] : [shadow, ...openShadowRoots(shadow)]
+    const shadow = pageShadowRoot(element, hidden)
+    return shadow === null ? [] : [shadow, ...openShadowRoots(shadow, hidden)]
   })
 }

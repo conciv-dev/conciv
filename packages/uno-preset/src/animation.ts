@@ -4,6 +4,7 @@ export const animation = {
   keyframes: {
     'chat-fab-ring': '{0%{opacity:0.7;transform:scale(1)}70%,100%{opacity:0;transform:scale(1.5)}}',
     'chat-dot': '{0%,60%,100%{transform:translateY(0);opacity:0.4}30%{transform:translateY(-6px);opacity:1}}',
+    'chat-show': '{from{visibility:hidden}to{visibility:visible}}',
     'chat-run-pulse': '{0%,100%{opacity:1;transform:scale(1)}50%{opacity:0.35;transform:scale(0.6)}}',
 
     'chat-collapse-open': '{from{grid-template-rows:0fr}to{grid-template-rows:1fr}}',
@@ -23,5 +24,24 @@ export const animation = {
     'chat-fade-in-up': '{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}',
     'chat-mark-in': '{from{background-color:transparent;box-shadow:none}}',
     'chat-zoom-in': '{from{opacity:0;transform:scale(0.9)}to{opacity:1;transform:scale(1)}}',
+    'chat-shake':
+      '{0%,100%{transform:translateX(0)}20%{transform:translateX(-6px)}40%{transform:translateX(5px)}60%{transform:translateX(-3px)}80%{transform:translateX(2px)}}',
+
+    'chat-drawer-in-bottom':
+      '{from{transform:translate3d(0,100%,0)}to{transform:translate3d(var(--drawer-translate-x,0),var(--drawer-translate-y,0),0)}}',
+    'chat-drawer-out-bottom':
+      '{from{transform:translate3d(var(--drawer-translate-x,0),var(--drawer-translate-y,0),0)}to{transform:translate3d(0,100%,0)}}',
+    'chat-drawer-in-top':
+      '{from{transform:translate3d(0,-100%,0)}to{transform:translate3d(var(--drawer-translate-x,0),var(--drawer-translate-y,0),0)}}',
+    'chat-drawer-out-top':
+      '{from{transform:translate3d(var(--drawer-translate-x,0),var(--drawer-translate-y,0),0)}to{transform:translate3d(0,-100%,0)}}',
+    'chat-drawer-in-left':
+      '{from{transform:translate3d(-100%,0,0)}to{transform:translate3d(var(--drawer-translate-x,0),var(--drawer-translate-y,0),0)}}',
+    'chat-drawer-out-left':
+      '{from{transform:translate3d(var(--drawer-translate-x,0),var(--drawer-translate-y,0),0)}to{transform:translate3d(-100%,0,0)}}',
+    'chat-drawer-in-right':
+      '{from{transform:translate3d(100%,0,0)}to{transform:translate3d(var(--drawer-translate-x,0),var(--drawer-translate-y,0),0)}}',
+    'chat-drawer-out-right':
+      '{from{transform:translate3d(var(--drawer-translate-x,0),var(--drawer-translate-y,0),0)}to{transform:translate3d(100%,0,0)}}',
   },
 } satisfies Theme['animation']

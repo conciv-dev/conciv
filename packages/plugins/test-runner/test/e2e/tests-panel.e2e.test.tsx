@@ -1,6 +1,7 @@
 import {assert, describe, expect} from 'vitest'
 import {screen, within} from '@solidjs/testing-library'
 import userEvent from '@testing-library/user-event'
+import {page} from 'vitest/browser'
 import {test, type EngineFixtures} from '@conciv/backend-test-utils'
 import {createFakeEngine, FakeLLM} from '@internal/test-utils'
 import {renderInTestApp, useFakeEngine} from '@internal/frontend-test-utils'
@@ -78,11 +79,12 @@ describe('the Tests tab', () => {
     expect(within(failing).getByText('the pruned rose blooms')).toBeVisible()
   })
 
-  test('after the engine connection drops and comes back, the tab reads the status again, and a project with no vitest says the runner could not start and why', async ({
+  test('after the engine restarts and Retry connects again, the tab reads the status again, and a project with no vitest says the runner could not start and why', async ({
     createEngine,
   }) => {
     const user = userEvent.setup()
-    const {engine} = await testsTab(createEngine)
+    const engine = await createEngine(RUNNER, {directory: 'test/fixtures/greenhouse'})
+    await renderTestApp({engine})
 
     await user.click(await screen.findByRole('tab', {name: 'Tests'}))
     const panel = await screen.findByRole('tabpanel', {name: 'Tests'})
@@ -91,8 +93,10 @@ describe('the Tests tab', () => {
     expect(await engine.rpc.call('test-runner', 'stop')).toEqual({ok: true})
     await run
     await engine.restart()
-    expect(await within(panel).findByText('No test run yet')).toBeVisible()
-    expect(within(panel).queryByText(/^Running tests/)).not.toBeInTheDocument()
+    await expect.element(page.getByText('conciv lost connection to the engine.', {exact: true})).toBeVisible()
+    await user.click(screen.getByRole('button', {name: 'Retry'}))
+    expect(await screen.findByText('No test run yet')).toBeVisible()
+    expect(screen.queryByText(/^Running tests/)).not.toBeInTheDocument()
 
     const bare = await createEngine(RUNNER)
     await renderInTestApp({engine: bare, plugins: [TEST_RUNNER]})
@@ -102,8 +106,8 @@ describe('the Tests tab', () => {
     expect(await bare.rpc.failure('test-runner', 'run', {})).toMatchObject({type: 'UNAVAILABLE'})
     const barePanel = (await screen.findAllByRole('tabpanel', {name: 'Tests'})).at(-1)
     assert(barePanel !== undefined)
-    expect(await within(barePanel).findByText("The project's test runner could not start")).toBeVisible()
-    expect(within(barePanel).getByText('The test runner is unavailable')).toBeVisible()
+    expect(await within(barePanel).findByText('The test runner could not start')).toBeVisible()
+    expect(within(barePanel).getByRole('status')).toHaveTextContent('The test runner could not start')
     expect(within(barePanel).getByText(/vitest unavailable: Cannot find module 'vitest\/node'/)).toBeVisible()
   })
 })

@@ -2,10 +2,10 @@ import {randomUUID} from 'node:crypto'
 import {closeHomeDatabase, openHomeDatabase, type HomeDatabase} from '../core/database/home.js'
 import {access, readFile} from 'node:fs/promises'
 import {join} from 'node:path'
-import {setTimeout as delay} from 'node:timers/promises'
 import {Hono, type MiddlewareHandler} from 'hono'
 import {z} from 'zod'
-import {EngineStalenessSchema, type EngineStaleness} from '@conciv/protocol'
+import {EngineStalenessSchema, LogsQueryInput, type EngineStaleness} from '@conciv/protocol'
+import {parseInput} from './runtime/plugin-sessions.js'
 import {upgradeWebSocket, type ServeFetch} from '@conciv/serve'
 import {HTTPException} from 'hono/http-exception'
 import {type HarnessAdapter, resolveHarnessModels} from '@conciv/harness'
@@ -70,6 +70,7 @@ import {sessions} from '@conciv/backend-app-api/core/session/sql'
 import {createSettingsStorage, settingsOnDisk} from './settings/settings-storage.js'
 import type {UsageSnapshot} from '@conciv/types/usage-types'
 import mcpApp, {type McpVars} from './api/mcp.js'
+import {makeOutsideCalls} from './runtime/outside-calls.js'
 import {readTabRows, tabOpen, type TabRowDeps} from './api/tab-rows.js'
 import {engineCatalog, outsideRunCapabilities} from './runtime/tool-catalog.js'
 import {makeHubInstaller} from './api/rpc/hub.js'
@@ -125,6 +126,8 @@ import {
   cancelCodeModeJobs,
   runCodeModeJob,
   waitSessionJobs,
+  makeCodeModePrograms,
+  liveProgramJobs,
   WAIT_JOBS_MS,
   type CodeModeJob,
   type CodeModeWait,
@@ -574,18 +577,21 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
     earlyRuntime,
   )
   const harnesses = listings.map((listing) => listing.harness)
-  const endListing = async (listing: SavedModelsHarness): Promise<void> => {
-    const ended = listing.settled().then(() => true)
-    if (await Promise.race([ended, delay(opts.stopGraceMs ?? GROUP_EXIT_TIMEOUT_MS, false, {ref: false})])) return
-    earlyRuntime.runFork(
-      Effect.logWarning('[core] the model listing did not end when the engine stopped; closing without it', {
-        harness: listing.harness.id,
+  const endListing = (listing: SavedModelsHarness) =>
+    Effect.promise(listing.settled).pipe(
+      Effect.timeoutOrElse({
+        duration: opts.stopGraceMs ?? GROUP_EXIT_TIMEOUT_MS,
+        orElse: () =>
+          Effect.logWarning('[core] the model listing did not end when the engine stopped; closing without it', {
+            harness: listing.harness.id,
+          }),
       }),
     )
-  }
   const endListings = async (): Promise<void> => {
     engineLife.abort(engineRuntimeErrors.ENGINE_STOPPED())
-    await Promise.all(listings.map(endListing))
+    await Effect.runPromiseWith(observability.context)(
+      Effect.forEach(listings, endListing, {concurrency: 'unbounded', discard: true}),
+    )
   }
   const staleness = async (): Promise<EngineStaleness> => opts.staleness?.() ?? engineStaleness()
   const home = await Effect.runPromiseWith(observability.context)(
@@ -742,13 +748,14 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
     queryLogs: (input) =>
       pluginHost.runPromise(
         Effect.gen(function* () {
-          const {engine, widget} = yield* LogLevel.Service.use((levels) => levels.get)
-          if (engine === 'off' && widget === 'off') return {level: engine, events: []}
-          return {level: engine, events: yield* LogStore.Service.use((store) => store.query(input))}
+          const parsed = yield* parseInput(LogsQueryInput, input)
+          const found = yield* LogStore.queryStored(yield* LogStore.Service, yield* LogLevel.Service, parsed)
+          return {level: found.level, events: found.events}
         }),
       ),
   })
 
+  const inspectable = await settings.inspectable().catch(failedStart([settings.close]))
   const startPlugins = (): PluginRuntime => {
     assertUniqueCapabilityNames([['a conciv assist tool', concivSandboxToolNames()]])
     return makePluginRuntime({
@@ -765,10 +772,10 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
       plugins: [...(opts.plugins ?? []), ...(opts.simulation?.plugins ?? [])],
       httpClient: opts.simulation?.httpClient,
       harness,
-      signal: engineLife.signal,
       bundler: opts.bridge,
       openInEditor: opts.openInEditor,
       sessions: () => ({chat: chatDeps, runtime, search, pluginHost}),
+      inspectable,
     })
   }
   const plugins = await Promise.resolve()
@@ -852,10 +859,21 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
       )
     return {allowed: false, message: 'The ask ended before the user answered it.'}
   }
+  const programsScope = await pluginHost.runPromise(Scope.fork(pluginHost.scope, 'sequential'))
+  const programs = await pluginHost.runPromise(
+    makeCodeModePrograms(
+      async (sessionID, program) => {
+        await planeRef.current?.saveProgram(sessionID, program)
+      },
+      async (sessionID, program) => {
+        await planeRef.current?.storeProgram(sessionID, program)
+      },
+    ).pipe(Scope.provide(programsScope)),
+  )
   const codeModeJob: CodeModeJob = (input) =>
-    pluginHost.runPromise(runCodeModeJob(opts.ids, input), {signal: input.signal})
-  const codeModeWait: CodeModeWait = (sessionID, ids, origin) =>
-    pluginHost.runPromise(waitSessionJobs(sessionID, ids, WAIT_JOBS_MS, origin))
+    pluginHost.runPromise(runCodeModeJob(opts.ids, programs, input), {signal: input.signal})
+  const codeModeWait: CodeModeWait = (sessionID, ids, origin, emit) =>
+    pluginHost.runPromise(waitSessionJobs(sessionID, ids, WAIT_JOBS_MS, origin, programs, emit))
   const plane = await inSpan(tracer, 'Engine.createChatPlane', {}, () =>
     createChatPlane({
       cwd: opts.cwd,
@@ -891,6 +909,7 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
       ids: opts.ids,
       codeModeJob,
       codeModeWait,
+      livePrograms: () => pluginHost.runPromise(liveProgramJobs(programs)),
       inbox: {
         promote: (sessionId) =>
           pluginHost.runPromise(
@@ -921,6 +940,10 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
     tracer,
   }
 
+  const outsideScope = await pluginHost.runPromise(Scope.fork(pluginHost.scope, 'sequential')).catch(startFailed([]))
+  const outsideCalls = await pluginHost
+    .runPromise(makeOutsideCalls.pipe(Scope.provide(outsideScope)))
+    .catch(startFailed([]))
   const runtime = makeCoreRuntime({
     primitives,
     plane,
@@ -928,6 +951,7 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
     staleness,
     interruptIdle,
     cancelCodeModeJobs: (sessionId) => pluginHost.runPromise(cancelCodeModeJobs(sessionId)),
+    outsideCalls,
     runtime: pluginHost,
   })
 
@@ -977,6 +1001,7 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
     ids: opts.ids,
     codeModeJob,
     codeModeWait,
+    outsideCalls,
   }
   const ptys = createPersistentPtys({
     harness: serverHarness,
@@ -1050,6 +1075,8 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
           disposeStep('closeRpc', plugins.closeRpc),
           disposeStep('closePlugins', plugins.closePlugins),
           disposeStep('closeIdleTriggers', () => pluginHost.runPromise(Scope.close(idleScope, Exit.void))),
+          disposeStep('stopPrograms', () => pluginHost.runPromise(programs.stop)),
+          disposeStep('stopOutsideCalls', () => pluginHost.runPromise(Scope.close(outsideScope, Exit.void))),
           disposeStep('closePermissions', plugins.closePermissions),
           disposeStep('endAllRuns', () => plane.endAllRuns()),
           disposeStep('shutdownPtys', ptys.shutdown),

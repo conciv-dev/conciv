@@ -1,9 +1,11 @@
 import {createRouter, useRouteContext, useRouter, type ErrorComponentProps} from '@tanstack/solid-router'
+import {log} from 'evlog'
 import {createLocalPersistence, type LocalPersistence} from '@internal/frontend-app-api/persistence/storage'
 import {once, uniq} from 'es-toolkit'
 import {z} from 'zod'
 import type {RouterHistory} from '@tanstack/solid-router'
 import {QueryClient, QueryClientProvider, setupEngineReachability} from '@conciv/client'
+import {MIN_DELAY} from '@conciv/types/min-delay'
 import {createRoot, getOwner, onCleanup, runWithOwner, untrack, type JSX, createMemo, onMount} from 'solid-js'
 import type {EngineConnection, EngineTrust, EngineClient, TrustListener} from '@conciv/client'
 import {routeTree} from './routeTree.gen'
@@ -11,11 +13,12 @@ import {QuickSearchSchema, quickPaneIds} from './lib/quick-search.js'
 import {makeAppData, type AppData} from './data/app-data.js'
 import type {ConcivSettings} from './data/settings.js'
 import {PendingPane} from './shell/pending.js'
-import {becameTrusted, engineLock, engineLocked, type EngineLogin} from './app/engine-login.js'
+import {becameTrusted, engineLock, engineLocked, engineLoginQueryOptions, type EngineLogin} from './app/engine-login.js'
 import type {ConcivTimings, Platform} from './app/platform.js'
 import type {ComposedPlugin} from './runtime/plugin/root.js'
 import {withShellBuiltins, type BuiltinPlugins} from './runtime/plugin/builtins.js'
 import {ErrorScreen} from './shell/error-screen.js'
+import {loginSearchSchema} from './lib/login-search-schemas.js'
 import {classifyRpcError, rpcErrorCode, type RpcErrorClassification} from './shell/rpc-error-message.js'
 
 const ENGINE_UNREACHABLE_MESSAGE = "conciv couldn't reach the engine. Check that the dev server is still running."
@@ -191,8 +194,8 @@ export function createConcivRouter(config: ConcivRouterConfig) {
     history: config.history,
     scrollRestoration: () => false,
     defaultPendingComponent: PendingPane,
-    defaultPendingMs: 300,
-    defaultPendingMinMs: 500,
+    defaultPendingMs: MIN_DELAY.ms,
+    defaultPendingMinMs: MIN_DELAY.minMs,
     defaultErrorComponent,
     Wrap: ConcivRouterWrap,
     context: {
@@ -219,6 +222,22 @@ export function createConcivRouter(config: ConcivRouterConfig) {
       localPersistence: createLocalPersistence(),
     },
   })
+  const openRefusedLinkLogin = (): Promise<void> => {
+    const location = router.latestLocation
+    const leaf = router.matchRoutes(location).at(-1)
+    const atLogin = leaf?.routeId === '/login'
+    const redirect = atLogin ? loginSearchSchema.parse(leaf.search).redirect : location.href
+    return router.navigate({
+      to: '/login',
+      search: {redirect: leaf?.routeId === '/' ? undefined : redirect, notice: 'linkRefused'},
+      replace: atLogin,
+    })
+  }
+  if (config.login !== undefined)
+    void queryClient
+      .fetchQuery(engineLoginQueryOptions(apiBase(), config.login))
+      .then((outcome) => (outcome === 'linkRefused' ? openRefusedLinkLogin() : undefined))
+      .catch((error: unknown) => log.error({action: 'login', message: 'the boot login failed', error}))
   const shownSessions = (): string[] =>
     uniq(
       router.matchRoutes(router.latestLocation).flatMap((match) => {
@@ -230,6 +249,7 @@ export function createConcivRouter(config: ConcivRouterConfig) {
   engine.watch({
     rerunRefused: () => {
       void queryClient.invalidateQueries({predicate: (query) => query.state.status === 'error'})
+      void router.invalidate()
     },
     trusted: once(() => {
       void data.forgetGoneDrafts(shownSessions())
@@ -251,6 +271,5 @@ declare module '@tanstack/solid-router' {
   }
   interface HistoryState {
     sessionMenuOpened?: true
-    restoreFocus?: 'settings'
   }
 }

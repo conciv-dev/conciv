@@ -18,6 +18,7 @@ export {
   isReplyText,
   pairResults,
   readParentToolCallId,
+  readOutsideRun,
   standaloneToolNames,
   CHAIN_GROUP_KEY,
   stickyGrouper,
@@ -156,17 +157,18 @@ export {
   type ComposerDraftPersistenceOptions,
   type ComposerDraftWriter,
 } from './behaviors/use-composer-draft.js'
-export {useSizeHandle} from './behaviors/use-size-handle.js'
 
 export {
   Thread,
   type ThreadComponents,
   type ThreadMessagesProps,
   type ThreadRootProps,
+  type ThreadTurnProps,
   type TurnPrefixSource,
 } from './styled/thread.js'
 export {Composer, ComposerAttachment, type ComposerProps} from './styled/composer.js'
 export {
+  CodeFence,
   Markdown,
   MarkdownHighlightProvider,
   MarkdownProvider,
@@ -187,7 +189,6 @@ export {AttachmentByMime, createDocumentAttachmentAdapter} from './styled/attach
 export type {AttachmentCardProps, AttachmentCardSlot} from './styled/attachment-dispatch.js'
 export {HarnessModelSelector, type HarnessModelSelectorProps} from './styled/harness-model-selector.js'
 export {NowLine} from './styled/now-line.js'
-export {TURN_MEASURE_CLASS} from './styled/turn-classes.js'
 export {MorphLabel} from './styled/morph-label.js'
 export {VirtualLines, type VirtualLinesProps} from './styled/virtual-lines.js'
 export {isIconName} from './icons/catalog.js'

@@ -80,6 +80,7 @@ These resolve under every skin. Colour tokens follow the active colour scheme on
 | `--chat-agent` | fixed agent hue (teal), darkened toward the ink anchor on light |
 | `--chat-danger-line` | error border |
 | `--chat-duration-fast` | quick feedback duration for hover and press, three fifths of the normal duration |
+| `--chat-show-delay` | how long a loader waits before it shows, so work that settles sooner shows none |
 | `--chat-shadow` | elevation |
 | `--chat-shadow-hover` | elevation hover |
 
@@ -155,6 +156,9 @@ Used as `bg-*`, `text-*`, `border-*`.
 | `chat-rail-bg` | `var(--chat-rail-bg)` |
 | `chat-statusbar-bg` | `var(--chat-statusbar-bg)` |
 | `chat-ground` | `var(--chat-ground)` |
+| `chat-bg` | `var(--chat-bg)` |
+| `chat-backdrop` | `var(--chat-backdrop)` |
+| `chat-perforation` | `var(--chat-perforation)` |
 | `chat-selection-bg` | `var(--chat-selection-bg)` |
 
 ### radii
@@ -169,6 +173,8 @@ Used as `rounded-*`.
 | `chat-pill` | `var(--chat-radius-pill)` |
 | `chat-chip` | `var(--chat-radius-chip)` |
 | `chat-sm` | `var(--chat-radius-sm)` |
+| `chat-md` | `var(--chat-radius-md)` |
+| `chat-lg` | `var(--chat-radius-lg)` |
 
 ### fonts
 
@@ -188,6 +194,8 @@ Used as `ease-*`.
 | --- | --- |
 | `chat` | `var(--chat-ease)` |
 | `chat-expo` | `var(--chat-ease-expo)` |
+| `chat-in-out` | `var(--chat-ease-in-out)` |
+| `chat-drawer` | `cubic-bezier(0.32, 0.72, 0, 1)` |
 
 ## Spacing
 

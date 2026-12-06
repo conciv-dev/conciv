@@ -24,15 +24,19 @@ function LoaderArcs(): JSX.Element {
 }
 
 function Root(
-  props: Omit<ComponentProps<typeof Ark.Root>, 'value' | 'defaultValue'> & {size?: LoaderSize; bare?: boolean},
+  props: Omit<ComponentProps<typeof Ark.Root>, 'value' | 'defaultValue'> & {
+    size?: LoaderSize
+    bare?: boolean
+    immediate?: boolean
+  },
 ): JSX.Element {
-  const [local, rest] = splitProps(props, ['class', 'size', 'bare'])
+  const [local, rest] = splitProps(props, ['class', 'size', 'bare', 'immediate'])
   return (
     <Ark.Root
       translations={DEFAULT_TRANSLATIONS}
       {...rest}
       value={null}
-      class={`${ROOT}  ${local.bare ? '' : ROOT_PADDING}  ${local.class ?? ''}`}
+      class={`${ROOT}  ${local.immediate ? '' : 'anim-show-delayed'}  ${local.bare ? '' : ROOT_PADDING}  ${local.class ?? ''}`}
       data-size={local.size ?? 'md'}
     />
   )

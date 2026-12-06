@@ -8,11 +8,12 @@ import {
   type SessionId,
 } from '@conciv/types/chat-types'
 import {makeRpcClient, type EngineClient} from '@conciv/client'
-import {contractCode, ENGINE_ERROR_STATUS, ErrorDetailSchema} from '@conciv/protocol'
+import {contractCode, ENGINE_ERROR_STATUS, ErrorDetailSchema, WherePositionSchema} from '@conciv/protocol'
 import {initContributions} from '@conciv/harness/init/registry'
 import {INIT_HARNESS_IDS} from '@conciv/types/harness-types'
-import type {CliOutcome} from './envelope.js'
+import type {JsonOutcome} from './envelope.js'
 import {engineOrigin} from './engine-origin.js'
+import type {Rejection, RpcFields} from './failure.js'
 import {cliErrors, engineErrors} from '@conciv/errors'
 
 const OFFLINE_CODES = [
@@ -63,11 +64,11 @@ async function sessionId(origin: string, token: string | undefined): Promise<Ses
 
 export type CliTarget = {tab: SessionId | null}
 
-type RpcCall = (rpc: EngineClient, sessionId: SessionId) => Promise<unknown>
+type RpcCall<Answer> = (rpc: EngineClient, sessionId: SessionId) => Promise<Answer>
 
 type EngineOrigin = Awaited<ReturnType<typeof engineOrigin>>
 
-async function withSession(engine: EngineOrigin, target: CliTarget, call: RpcCall): Promise<unknown> {
+async function withSession<Answer>(engine: EngineOrigin, target: CliTarget, call: RpcCall<Answer>): Promise<Answer> {
   const id = target.tab ?? (await sessionId(engine.origin, engine.token))
   const session = {[CONCIV_SESSION_HEADER]: id}
   const hub = {[CONCIV_ORIGIN_HEADER]: 'hub', [CONCIV_CLIENT_HEADER]: callingAgent(process.env)}
@@ -77,17 +78,21 @@ async function withSession(engine: EngineOrigin, target: CliTarget, call: RpcCal
   )
 }
 
-export async function engineAnswer<Answer>(origin: string, pending: Promise<Answer>): Promise<Answer> {
+export async function engineAnswer<Answer>(origin: string, pending: Promise<Answer>, where?: string): Promise<Answer> {
   const result = await safe(pending)
   if (result.isSuccess) return result.data
-  if (rejectedByServer(result.error)) throw rpcFailure(result.error)
+  if (rejectedByServer(result.error)) throw rpcFailure(result.error, where)
   if (offline(result.error, 0)) throw offlineFailure(origin)
   throw result.error
 }
 
-export async function runRpc(target: CliTarget, call: RpcCall): Promise<CliOutcome> {
+export async function runRpc<Answer>(
+  target: CliTarget,
+  call: RpcCall<Answer>,
+  where?: string,
+): Promise<JsonOutcome<Answer>> {
   const engine = await engineOrigin(process.cwd(), process.env, target.tab)
-  return {report: 'json', data: await engineAnswer(engine.origin, withSession(engine, target, call))}
+  return {report: 'json', data: await engineAnswer(engine.origin, withSession(engine, target, call), where)}
 }
 
 function callingAgent(env: NodeJS.ProcessEnv): string {
@@ -109,15 +114,21 @@ function clientError(status: number | undefined): boolean {
   return status !== undefined && status >= 400 && status < 500
 }
 
-function rpcFields(error: ORPCError<string, unknown>): {code: string; type?: string; data?: unknown} {
-  if (!PLUGIN_RPC_CODES.includes(error.code)) return {code: error.code}
+function rpcFields(error: ORPCError<string, unknown>): RpcFields {
+  if (!PLUGIN_RPC_CODES.includes(error.code))
+    return {code: error.code, ...WherePositionSchema.safeParse(error.data).data}
   const plugin = PluginFailureSchema.safeParse(error.data)
   return plugin.success ? {code: error.code, type: plugin.data.type, data: plugin.data.data} : {code: error.code}
 }
 
-function rpcFailure(error: ORPCError<string, unknown>): Error {
-  const fix = ErrorDetailSchema.safeParse(error.data).data?.fix
-  return cliErrors.RPC_REJECTED({message: error.message, fix, internal: rpcFields(error), cause: error})
+function rpcFailure(error: ORPCError<string, unknown>, where: string | undefined): Error {
+  const detail = ErrorDetailSchema.safeParse(error.data).data
+  return cliErrors.RPC_REJECTED({
+    message: error.message,
+    why: detail?.why,
+    fix: detail?.fix,
+    internal: {rpc: rpcFields(error), where} satisfies Rejection,
+  })
 }
 
 function offlineFailure(origin: string): Error {

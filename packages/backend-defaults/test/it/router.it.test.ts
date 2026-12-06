@@ -7,7 +7,13 @@ import {test} from '../utils/engine-test.js'
 import {makeRpcClient} from '@conciv/client'
 import {claude} from '@conciv/harness/claude'
 import {tempDir} from '@internal/vitest-config/temp-dir'
-import {approvalRequestedEvent, ChatEventType, type ChatEvent} from '@conciv/types/chat-event-types'
+import {
+  approvalRequestedEvent,
+  ChatEventType,
+  outsideCallEvent,
+  runLifecycleEvent,
+  type ChatEvent,
+} from '@conciv/types/chat-event-types'
 import {TestLLM} from '../utils/engine.js'
 import {CONCIV_CLIENT_HEADER, CONCIV_ORIGIN_HEADER, CONCIV_SESSION_HEADER} from '@conciv/types/chat-types'
 
@@ -22,6 +28,8 @@ describe.concurrent('outside agents', () => {
     if (last(next.value)) return [...read, next.value]
     return readThrough(events, last, [...read, next.value])
   }
+  const transcript = <Message extends {role: string}>(messages: readonly Message[]) =>
+    messages.filter((message) => message.role !== 'activity')
 
   test('a panel that opens while an outside call runs, or while a reply waits on an ask, finds the work so far in history and the rest live, as one message', async ({
     createEngine,
@@ -31,6 +39,11 @@ describe.concurrent('outside agents', () => {
   }) => {
     const engine = await createEngine({plugins: ['./test/fixtures/plugins/asking-notes'], hubAccess: 'open'})
     await openTab(engine)
+    const programRow = (status: string) =>
+      expect.objectContaining({
+        role: 'activity',
+        parts: [expect.objectContaining({activityType: 'code-mode.calls', content: expect.objectContaining({status})})],
+      })
     const rpc = connect(engine)
     const early = (await rpc.chat.events({sessionId: engine.session.id}))[Symbol.asyncIterator]()
 
@@ -43,13 +56,15 @@ describe.concurrent('outside agents', () => {
     const seen = await readThrough(late, (chunk) => chunk.type === ChatEventType.RUN_FINISHED)
     const after = await rpc.chat.hydrate({sessionId: engine.session.id})
 
-    expect(during.messages).toEqual([
+    expect(during.messages).toContainEqual(programRow('running'))
+    expect(transcript(during.messages)).toEqual([
       expect.objectContaining({
-        id: after.messages[0]?.id,
+        id: transcript(after.messages)[0]?.id,
         parts: expect.arrayContaining([expect.objectContaining({type: 'tool-call', name: 'execute_typescript'})]),
       }),
     ])
-    expect(after.messages).toEqual([expect.objectContaining({role: 'assistant'})])
+    expect(transcript(after.messages)).toEqual([expect.objectContaining({role: 'assistant'})])
+    expect(after.messages).toContainEqual(programRow('succeeded'))
     expect(seen).toContainEqual(
       expect.objectContaining({type: ChatEventType.TOOL_CALL_RESULT, content: expect.stringContaining('Launch plan')}),
     )
@@ -68,7 +83,7 @@ describe.concurrent('outside agents', () => {
     const turned = await rpc.chat.hydrate({sessionId: engine.session.id})
     const replies = turned.messages.filter((message) => message.role === 'assistant')
 
-    expect(midTurn.messages.at(-1)).toEqual(
+    expect(transcript(midTurn.messages).at(-1)).toEqual(
       expect.objectContaining({
         id: replies.at(-1)?.id,
         parts: expect.arrayContaining([expect.objectContaining({type: 'tool-call', name: 'execute_typescript'})]),
@@ -80,7 +95,58 @@ describe.concurrent('outside agents', () => {
     )
   })
 
-  test("an outside agent that is disconnected from conciv is refused, and a connected one can't answer an ask, connect agents, read the event stream, use plugin routes, the session terminal or the widget's logs, and it can switch the log levels, clean and read the stored logs", async ({
+  test("an outside call reaches the session as an outside call of its agent, not as the panel's run, a subscriber that comes mid-call learns of it, and stopping it by its run ends that call and not the panel's reply", async ({
+    createEngine,
+    connect,
+    expect,
+  }) => {
+    const engine = await createEngine({plugins: ['./test/fixtures/plugins/asking-notes'], hubAccess: 'open'})
+    const rpc = connect(engine)
+    const events = (await rpc.chat.events({sessionId: engine.session.id}))[Symbol.asyncIterator]()
+    const outside = engine.outside({tab: engine.session.id})
+    const outsideCalls = (chunks: ChatEvent[]) => chunks.flatMap((chunk) => outsideCallEvent.parse(chunk) ?? [])
+
+    const publishing = outside.call('notes_publish', {title: 'Launch plan'})
+    const asked = await readThrough(events, (chunk) => approvalRequestedEvent.parse(chunk) !== null)
+    await engine.session.approve()
+    await publishing
+    const published = await readThrough(events, (chunk) => chunk.type === ChatEventType.RUN_FINISHED)
+
+    expect(outsideCalls([...asked, ...published])).toEqual([
+      expect.objectContaining({client: 'terminal', phase: 'running', runId: expect.stringMatching(/^mirror-/)}),
+      expect.objectContaining({client: 'terminal', phase: 'completed', finishedAt: expect.any(Number)}),
+    ])
+    expect([...asked, ...published].flatMap((chunk) => runLifecycleEvent.parse(chunk) ?? [])).toEqual([])
+
+    const reply = await engine.gate()
+    await engine.reply(TestLLM.text('The panel reply still lands'))
+    const replied = engine.session.send('Keep going')
+    await reply.started
+    const stopping = outside.call('notes_publish', {title: 'Draft'})
+    const running = outsideCalls(await readThrough(events, (chunk) => approvalRequestedEvent.parse(chunk) !== null))
+    const runId = running[0]?.runId ?? ''
+    const late = (await rpc.chat.events({sessionId: engine.session.id}))[Symbol.asyncIterator]()
+    const caughtUp = await readThrough(late, (chunk) => outsideCallEvent.parse(chunk) !== null)
+    expect(outsideCalls(caughtUp)).toEqual([expect.objectContaining({runId, phase: 'running'})])
+    expect(await rpc.chat.stop({sessionId: engine.session.id, runIds: [runId]})).toEqual({ok: true})
+
+    expect(await stopping).toEqual(
+      expect.objectContaining({
+        isError: true,
+        content: [expect.objectContaining({text: expect.stringContaining('was stopped before it finished')})],
+      }),
+    )
+    const ended = await readThrough(events, (chunk) => outsideCallEvent.parse(chunk)?.phase === 'aborted')
+    expect(outsideCalls(ended)).toEqual([expect.objectContaining({runId, phase: 'aborted'})])
+    await reply.release()
+    await replied
+    const history = await rpc.chat.hydrate({sessionId: engine.session.id})
+    expect(history.messages.flatMap((message) => message.parts)).toEqual(
+      expect.arrayContaining([expect.objectContaining({type: 'text', content: 'The panel reply still lands'})]),
+    )
+  })
+
+  test("an outside agent that is disconnected from conciv is refused, and a connected one can't answer an ask, connect agents, read the event stream, use plugin routes, the session terminal or the widget's logs, and it can switch the log levels, clean and read the stored logs, still read with both levels off", async ({
     createEngine,
     expect,
   }) => {
@@ -131,7 +197,9 @@ describe.concurrent('outside agents', () => {
       expect.objectContaining({
         source: 'engine',
         message: 'rpc logs.cleanup',
-        data: expect.stringContaining('[logs] cleanup deleted the logs older than the retention'),
+        data: expect.objectContaining({
+          requestLogs: [expect.objectContaining({message: '[logs] cleanup deleted the logs older than the retention'})],
+        }),
       }),
     )
     expect(await outside.logs.setLevel({level: 'off', scope: 'all'})).toEqual({
@@ -139,7 +207,9 @@ describe.concurrent('outside agents', () => {
       widget: 'off',
       dropped: 0,
     })
-    expect(await outside.logs.query({text: 'cleanup deleted'})).toEqual({level: 'off', events: []})
+    const offWithHistory = await outside.logs.query({text: 'cleanup deleted'})
+    expect(offWithHistory.level).toBe('off')
+    expect(offWithHistory.events).toContainEqual(expect.objectContaining({message: 'rpc logs.cleanup'}))
     await levels.return()
   })
 
@@ -235,7 +305,7 @@ describe.concurrent('outside agents', () => {
 })
 
 describe.concurrent('harness listing', () => {
-  test('the harness menu lists every harness of the engine with its models, the default first', async ({
+  test('the harness menu answers the engine’s harnesses, ending with the complete snapshot, the default first', async ({
     createEngine,
     connect,
     expect,
@@ -250,7 +320,10 @@ describe.concurrent('harness listing', () => {
       },
     )
 
-    await expect(connect(engine).meta.harnesses()).resolves.toMatchObject({
+    const snapshots: unknown[] = []
+    for await (const snapshot of await connect(engine).meta.harnesses()) snapshots.push(snapshot)
+
+    expect(snapshots.at(-1)).toMatchObject({
       defaultHarness: 'claude',
       harnesses: [
         {id: 'claude', models: [expect.objectContaining({id: 'opus'})], modelsFailed: false},
@@ -277,7 +350,9 @@ describe('a harness whose CLI fails its model list', () => {
       modelsFailed: true,
       harness: {id: 'claude', persistentPty: true},
     })
-    await expect(rpc.meta.harnesses()).resolves.toMatchObject({
+    const snapshots: unknown[] = []
+    for await (const snapshot of await rpc.meta.harnesses()) snapshots.push(snapshot)
+    expect(snapshots.at(-1)).toMatchObject({
       harnesses: [{id: 'claude', models: [], modelsFailed: true}],
     })
   })
@@ -324,11 +399,11 @@ describe.concurrent('outside agent CLIs', () => {
 })
 
 describe.concurrent('terminal access', () => {
-  test('a terminal opened from one origin answers that origin and is unknown to another', async ({
+  test('a terminal opened from one origin answers that origin and is unknown to another, and its session that never ran stays listed once', async ({
     createEngine,
     expect,
   }) => {
-    const engine = await createEngine()
+    const engine = await createEngine({}, {harnesses: [{id: 'claude', sessions: [], terminal: true}]})
     const opener = makeRpcClient(engine.address.apiBase, {
       token: engine.address.token,
       headers: {origin: 'http://localhost:5173'},
@@ -352,5 +427,9 @@ describe.concurrent('terminal access', () => {
     await expect(stranger.experimental.persistentPty.resize({ptyId: pty.id, cols: 100, rows: 30})).resolves.toEqual({
       ok: true,
     })
+    const listed = await opener.sessions.list({})
+    expect(listed.sessions.filter((session) => session.id === engine.session.id)).toEqual([
+      expect.objectContaining({id: engine.session.id, lastRunAt: null}),
+    ])
   })
 })

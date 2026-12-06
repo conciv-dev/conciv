@@ -19,7 +19,7 @@ const DELEGATED = [
 ]
 
 const PIP_WRAP =
-  'fixed inset-0 flex [&>*]:!static [&>*]:!inset-auto [&>*]:!w-full [&>*]:!h-full [&>*]:!max-h-none [&>*]:!transform-none [&>*]:!opacity-100 [&>*]:!visible [&>*]:!pointer-events-auto [&>*]:!border-none [&>*]:!rounded-none [&>*]:!shadow-none [&_[role=separator]]:hidden'
+  'fixed inset-0 flex *:!static *:!inset-auto *:!w-full *:!h-full *:!max-h-none *:!transform-none *:!opacity-100 *:!visible *:!pointer-events-auto *:!border-none *:!rounded-none *:!shadow-none hide-separators'
 
 const FALLBACK_THEME: HostTheme = {scheme: 'dark', skin: 'conciv', skinFromPage: false}
 

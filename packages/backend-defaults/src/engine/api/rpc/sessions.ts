@@ -1,6 +1,6 @@
 import {platform} from 'node:os'
 import {handlerGen} from '@orpc/effect'
-import {Effect} from 'effect'
+import {Effect, Stream} from 'effect'
 import {and, eq, isNull} from 'drizzle-orm'
 import {uniqBy} from 'es-toolkit'
 import type {ContractedRouter} from '@orpc/server'
@@ -21,7 +21,7 @@ import type {
   TranscriptPage,
   TranscriptTailOptions,
 } from '@conciv/types/harness-types'
-import {resolveHarnessLogin, resolveHarnessModels, type HarnessAdapter} from '@conciv/harness'
+import {resolveHarnessModels, type HarnessAdapter} from '@conciv/harness'
 import {sessions} from '@conciv/backend-app-api/core/session/sql'
 import {
   ensureRow,
@@ -35,12 +35,12 @@ import {
   switchRowHarness,
   type NativePage,
 } from '../../sessions/session-rows.js'
-import type {EngineRuntime} from '../../lib/logging.js'
 import {createChatSession, deleteSession, renameSession} from '../../sessions/session-actions.js'
 import type {createSessionSearch} from '../../sessions/session-search.js'
 import {os, type ChatContext, type EngineRpcContext, type RpcDeps} from './mount.js'
 import {inSpan} from '../../../ai.js'
-import {engineErrors} from '@conciv/errors'
+import {causeFrom, engineErrors, harnessErrors} from '@conciv/errors'
+import type {EvlogError} from 'evlog'
 
 async function loadNativePage(
   chat: ChatContext,
@@ -152,6 +152,7 @@ async function sessionPage(
     running: await chat.plane.running(),
     includeHidden: input.includeHidden ?? false,
     runtime: chat.runtime,
+    transcriptExists: async (row) => (await loadNativeMeta(chat, row)) !== undefined,
   })
   const counted = uniqBy([...returned, ...listed.sessions], (session) => session.id)
   if (counted.length >= input.limit || listed.next === null) return {sessions: counted, next: listed.next}
@@ -184,46 +185,64 @@ export function buildHarnessMeta(harness: HarnessAdapter): HarnessMeta {
   }
 }
 
-function readHarnessLogin(
-  harness: HarnessAdapter,
-  signal: AbortSignal,
-  runtime: EngineRuntime,
-): Promise<HarnessLoginStatus> {
-  return resolveHarnessLogin(harness, {
-    signal,
-    refresh: true,
-    onError: (error) => {
-      if (!signal.aborted)
-        runtime.runFork(Effect.logError('[core] checking the login failed', {harness: harness.id, error}))
-    },
+function recoverWith<A>(harness: HarnessAdapter, fallback: A) {
+  return (error: EvlogError) =>
+    Effect.logWarning(`[core] ${error.message}`).pipe(
+      Effect.annotateLogs({harness: harness.id, error}),
+      Effect.as(fallback),
+    )
+}
+
+function listMenuModels(harness: HarnessAdapter) {
+  return Effect.tryPromise({
+    try: (signal) => resolveHarnessModels(harness, {signal}),
+    catch: (error) => harnessErrors.MODELS_NOT_LISTED({harness: harness.id, ...causeFrom(error)}),
+  }).pipe(
+    Effect.map((models) => ({models, modelsFailed: false})),
+    Effect.catch(recoverWith(harness, {models: [], modelsFailed: true})),
+  )
+}
+
+function readDefaultModel(harness: HarnessAdapter) {
+  return Effect.tryPromise({
+    try: async () => (await harness.defaultModel?.()) ?? null,
+    catch: (error) => harnessErrors.DEFAULT_MODEL_NOT_READ({harness: harness.id, ...causeFrom(error)}),
+  }).pipe(Effect.catch(recoverWith(harness, null)))
+}
+
+function checkHarnessLogin(harness: HarnessAdapter) {
+  const loggedIn: HarnessLoginStatus = {loggedIn: true}
+  const login = harness.login
+  if (login === undefined) return Effect.succeed(loggedIn)
+  return Effect.tryPromise({
+    try: (signal) => login({signal, refresh: true}),
+    catch: (error) => harnessErrors.LOGIN_NOT_CHECKED({harness: harness.id, ...causeFrom(error)}),
+  }).pipe(Effect.catch(recoverWith(harness, loggedIn)))
+}
+
+export const buildHarnessMenuEntry = Effect.fn('core.rpc.harnessMenuEntry')(function* (harness: HarnessAdapter) {
+  const [{models, modelsFailed}, login] = yield* Effect.all([listMenuModels(harness), checkHarnessLogin(harness)], {
+    concurrency: 'unbounded',
   })
-}
+  const defaultModel = (yield* readDefaultModel(harness)) ?? (modelsFailed ? null : (models[0]?.id ?? null))
+  const entry: HarnessMenuEntry = {...buildHarnessMeta(harness), models, defaultModel, modelsFailed, login}
+  return entry
+})
 
-async function listMenuModels(
-  harness: HarnessAdapter,
-  signal: AbortSignal,
-  runtime: EngineRuntime,
-): Promise<Pick<HarnessMenuEntry, 'models' | 'defaultModel' | 'modelsFailed'>> {
-  try {
-    const models = await resolveHarnessModels(harness, {signal})
-    return {models, defaultModel: (await harness.defaultModel?.()) ?? models[0]?.id ?? null, modelsFailed: false}
-  } catch (error) {
-    if (!signal.aborted)
-      runtime.runFork(Effect.logError('[core] listing the models failed', {harness: harness.id, error}))
-    return {models: [], defaultModel: (await harness.defaultModel?.()) ?? null, modelsFailed: true}
-  }
-}
-
-export async function buildHarnessMenuEntry(
-  harness: HarnessAdapter,
-  signal: AbortSignal,
-  runtime: EngineRuntime,
-): Promise<HarnessMenuEntry> {
-  const [listed, login] = await Promise.all([
-    listMenuModels(harness, signal, runtime),
-    readHarnessLogin(harness, signal, runtime),
-  ])
-  return {...buildHarnessMeta(harness), ...listed, login}
+export function streamHarnessMenu(harnesses: readonly HarnessAdapter[]) {
+  return Stream.fromIterable(harnesses.map((harness, index) => [index, harness] as const)).pipe(
+    Stream.mapEffect(
+      ([index, harness]) => buildHarnessMenuEntry(harness).pipe(Effect.map((entry) => ({index, entry}))),
+      {concurrency: 'unbounded', unordered: true},
+    ),
+    Stream.mapAccum(
+      () => harnesses.map((): HarnessMenuEntry | undefined => undefined),
+      (settled, {index, entry}) => {
+        const next = settled.with(index, entry)
+        return [next, [next.filter((listed) => listed !== undefined)]] as const
+      },
+    ),
+  )
 }
 
 const sameModel = (model: string | null) => (model === null ? isNull(sessions.model) : eq(sessions.model, model))

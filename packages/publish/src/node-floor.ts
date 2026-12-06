@@ -31,6 +31,9 @@ console.log(JSON.stringify({created: created.sessionId, sessions: page.sessions.
 
 const EngineProofSchema = z.object({created: z.string(), sessions: z.array(z.string())})
 const CatalogSchema = z.object({catalog: z.record(z.string(), z.string()).default({})})
+const BinManifestSchema = z.object({bin: z.union([z.string(), z.record(z.string(), z.string())])})
+
+const CLI_PACKAGE = '@conciv/cli'
 
 type Published = WorkspacePackage & {name: string; version: string}
 
@@ -112,9 +115,18 @@ async function writeNpmApp(cwd: string, app: string, tarballs: string, published
   await writeFile(join(app, 'engine-proof.mjs'), ENGINE_PROOF)
 }
 
+async function readInstalledBins(consumer: string, name: string): Promise<string[]> {
+  const installed = join(consumer, 'node_modules', name)
+  const {bin} = BinManifestSchema.parse(JSON.parse(await readFile(join(installed, 'package.json'), 'utf8')))
+  return (typeof bin === 'string' ? [bin] : Object.values(bin)).map((file) => join(installed, file))
+}
+
 async function cliFailures(node: string, consumer: string): Promise<string[]> {
-  const cli = await execa(node, [join(consumer, 'node_modules/@conciv/cli/dist/bin.js'), '--help'], {reject: false})
-  return cli.exitCode === 0 ? [] : [`cli --help: ${cli.stderr.split('\n').slice(0, 3).join(' | ')}`]
+  const bins = await readInstalledBins(consumer, CLI_PACKAGE)
+  const results = await Promise.all(bins.map((bin) => execa(node, [bin, '--help'], {reject: false})))
+  return results.flatMap((cli) =>
+    cli.exitCode === 0 ? [] : [`cli --help: ${cli.stderr.split('\n').slice(0, 3).join(' | ')}`],
+  )
 }
 
 async function importFailures(node: string, consumer: string, specifiers: string[]): Promise<string[]> {

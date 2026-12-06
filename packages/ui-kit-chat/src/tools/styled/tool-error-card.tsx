@@ -18,13 +18,13 @@ export interface ToolErrorCardProps {
 
 const ROW = `${TRACE_LINE} ${TRACE_HOVER_INDENT} ${FOLD_ROW}`
 const ICON = `flex-none inline-flex w-chat-mark justify-center ${OUTCOME_TONE.error.text}`
-const TITLE = 'flex-none min-w-0 truncate text-chat-sm leading-none [font-family:var(--chat-mono)] text-chat-target'
+const TITLE = 'text-cap-box flex-none min-w-0 truncate text-chat-sm leading-none font-chat-mono text-chat-target'
 const SUBTITLE =
-  'flex-initial min-w-0 max-w-1/2 truncate text-chat-sm leading-none [font-family:var(--chat-mono)] text-chat-text-2'
-const SUMMARY = `flex-1 min-w-0 truncate text-chat-sm leading-none [font-family:var(--chat-mono)] ${OUTCOME_TONE.error.text}`
+  'text-cap-box flex-initial min-w-0 max-w-1/2 truncate text-chat-sm leading-none font-chat-mono text-chat-text-2'
+const SUMMARY = `text-cap-box flex-1 min-w-0 truncate text-chat-sm leading-none font-chat-mono ${OUTCOME_TONE.error.text}`
 const CONTENT = 'relative pe-8'
 const COPY =
-  'absolute top-0 end-0 [transition:opacity_150ms_var(--chat-ease)] motion-reduce:[transition:none] [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:pointer-events-none [@media(hover:hover)]:group-hover/error:opacity-100 [@media(hover:hover)]:group-hover/error:pointer-events-auto [@media(hover:hover)]:group-focus-within/error:opacity-100 [@media(hover:hover)]:group-focus-within/error:pointer-events-auto'
+  'absolute top-0 end-0 transition-opacity duration-150 ease-chat motion-reduce:transition-none can-hover:opacity-0 can-hover:pointer-events-none can-hover:group-hover/error:opacity-100 can-hover:group-hover/error:pointer-events-auto can-hover:group-focus-within/error:opacity-100 can-hover:group-focus-within/error:pointer-events-auto'
 const COPY_RESET_MS = 3000
 const COPY_LABELS = {copied: 'Copied the error', failed: 'Could not copy the error'}
 const COPY_TOOLTIPS = {idle: 'Copy error'}
@@ -48,7 +48,7 @@ export function ToolErrorCard(props: ToolErrorCardProps): JSX.Element {
       onOpenChange={(details) => props.onOpenChange?.(details.open)}
       class="group/error min-w-0 w-full"
     >
-      <Collapsible.Trigger class={ROW}>
+      <Collapsible.Trigger class={ROW} data-rail-line="">
         <span class={ICON} role="img" aria-label="error">
           <OctagonAlert class="size-3" aria-hidden="true" />
         </span>
@@ -76,13 +76,13 @@ export function ToolErrorCard(props: ToolErrorCardProps): JSX.Element {
                         resetMs={COPY_RESET_MS}
                         labels={COPY_LABELS}
                         tooltips={COPY_TOOLTIPS}
-                        class="shrink-0 size-6"
+                        size="icon-xs"
                       />
                     </div>
                   </Show>
                 )}
               </Collapsible.Context>
-              <p class="m-0 whitespace-pre-wrap [overflow-wrap:anywhere]">{cleaned()}</p>
+              <p class="whitespace-pre-wrap wrap-anywhere">{cleaned()}</p>
             </div>
           </TraceBodyFrame>
         </div>

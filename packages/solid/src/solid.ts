@@ -13,11 +13,13 @@ export function ConcivWidget(props: ConcivWidgetProps): JSX.Element {
   let handle: ConcivHandle | undefined
   createEffect(() => {
     const init: ConcivInit = {
+      id: props.id,
       apiBase: props.apiBase,
       settings: props.settings,
       plugins: props.plugins,
       grabProvider: props.grabProvider,
       engineToken: props.engineToken,
+      engine: props.engine,
       logLevel: props.logLevel,
     }
     handle?.unmount()

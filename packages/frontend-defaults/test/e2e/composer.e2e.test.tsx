@@ -444,10 +444,36 @@ describe('picking a model and an effort', () => {
 })
 
 describe('switching the harness', () => {
-  test('while a reply runs the other harness’s models are disabled, a model of another harness asks first when the chat has history, the next reply runs on it, and each reply then names its harness', async () => {
+  test('the menu shows each harness as the engine sends it, while another is still listing, with the notice of one that is not logged in; while a reply runs the other harness’s models are disabled, a model of another harness asks first when the chat has history, the next reply runs on it, and each reply then names its harness', async () => {
     const user = userEvent.setup({delay: null})
-    const secondHarness = harness('second', 'second', [{id: 'second-fast', name: 'Fast 1', group: 'Second'}])
-    const engine: FakeEngine = composerEngine({harnesses: [ENGINE_HARNESS, secondHarness]})
+    const secondHarness = {
+      ...harness('second', 'second', [{id: 'second-fast', name: 'Fast 1', group: 'Second'}]),
+      login: {loggedIn: false as const, message: 'second is not logged in. Run `second login` in a terminal.'},
+    }
+    const listed = [ENGINE_HARNESS, secondHarness].map(
+      ({harness: meta, models, defaultModel, modelsFailed, login}) => ({
+        ...meta,
+        models,
+        defaultModel,
+        modelsFailed,
+        login,
+      }),
+    )
+    const secondListed = Promise.withResolvers<void>()
+    const engine: FakeEngine = composerEngine({
+      harnesses: [ENGINE_HARNESS, secondHarness],
+      handlers: {
+        meta: {
+          harnesses: async function* (_input, call) {
+            const aborted = new Promise<void>((resolve) => call.signal?.addEventListener('abort', () => resolve()))
+            yield {harnesses: listed.slice(0, 1), defaultHarness: ENGINE_HARNESS.harness.id}
+            await Promise.race([secondListed.promise, aborted])
+            yield {harnesses: listed, defaultHarness: ENGINE_HARNESS.harness.id}
+            await aborted
+          },
+        },
+      },
+    })
     const gate = engine.gate()
     engine.reply(FakeLLM.text('First answer'), FakeLLM.text('Second answer'))
     await mountShell({engine})
@@ -458,9 +484,13 @@ describe('switching the harness', () => {
     await user.keyboard('{Enter}')
     await gate.started
     expect(await screen.findByRole('button', {name: 'Stop generating'})).toBeVisible()
-    await user.click(screen.getByRole('button', {name: 'Model: Opus 5.5 (engine)'}))
-    await expect.element(page.getByRole('option', {name: 'Fast 1 (second)', disabled: true})).toBeVisible()
+    await user.click(screen.getByRole('button', {name: 'Model: Opus 5.5'}))
     await expect.element(page.getByRole('option', {name: /^Sonnet 5\.5/, disabled: false})).toBeVisible()
+    expect(screen.queryByRole('option', {name: 'Fast 1 (second)'})).not.toBeInTheDocument()
+    expect(screen.queryByText('second is not logged in. Run `second login` in a terminal.')).not.toBeInTheDocument()
+    secondListed.resolve()
+    await expect.element(page.getByRole('option', {name: 'Fast 1 (second)', disabled: true})).toBeVisible()
+    expect(screen.getByText('second is not logged in. Run `second login` in a terminal.')).toBeVisible()
     const search = await screen.findByRole('textbox', {name: 'Search models'})
     await expect.element(search).toHaveFocus()
     await user.keyboard('{Escape}')
@@ -579,11 +609,11 @@ describe('a deleted session with a draft', () => {
     await user.type(within(pane).getByRole('textbox', {name: 'Message the conciv agent'}), 'Keep this thought')
     await user.click(within(pane).getByRole('button', {name: 'Close pane'}))
 
-    expect(await screen.findByText('This session was deleted.')).toBeVisible()
+    expect(await screen.findByText('This session was deleted')).toBeVisible()
     expect(await screen.findByText('Your draft moves to the new session.')).toBeVisible()
     await user.click(screen.getByRole('button', {name: 'New session'}))
     expect(await screen.findByText('Started a new session')).toBeVisible()
-    expect(screen.queryByText('This session was deleted.')).not.toBeInTheDocument()
+    expect(screen.queryByText('This session was deleted')).not.toBeInTheDocument()
     const moved = await screen.findByRole('textbox', {name: 'Message the conciv agent'})
     expect(await within(moved).findByText('Keep this thought')).toBeVisible()
   })
@@ -660,7 +690,7 @@ describe('the send caps', () => {
     expect(input).toHaveFocus()
     await user.keyboard('{Enter}')
 
-    expect(await screen.findByText(notice)).toBeVisible()
+    await expect.element(page.getByText(notice, {exact: true})).toBeVisible()
     expect(input).toHaveTextContent('Look at these')
     expect(screen.getByRole('button', {name: files.at(0)?.name})).toBeVisible()
     expect(engine.sent()).toHaveLength(0)
@@ -840,7 +870,7 @@ describe('plugin slash commands', () => {
     expect(listed[2]).toHaveAccessibleName('/review')
 
     await user.click(within(commands).getByRole('option', {name: '/summary'}))
-    expect(await screen.findByText('Summary ready')).toBeVisible()
+    await expect.element(page.getByText('Summary ready', {exact: true})).toBeVisible()
 
     await user.type(input, '/rev')
     await user.click(await screen.findByRole('option', {name: '/review'}))
@@ -848,7 +878,7 @@ describe('plugin slash commands', () => {
     expect(input).toHaveFocus()
     await user.keyboard('{Enter}')
 
-    expect(await screen.findByText('Reviewing the header')).toBeVisible()
+    await expect.element(page.getByText('Reviewing the header', {exact: true})).toBeVisible()
     await user.type(input, 'Thanks')
     expect(input).toHaveFocus()
     await user.keyboard('{Enter}')

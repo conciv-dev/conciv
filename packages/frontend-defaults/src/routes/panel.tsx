@@ -2,12 +2,14 @@ import {Outlet, createFileRoute} from '@tanstack/solid-router'
 import {Show, createEffect, createMemo, createSignal, type JSX, type ParentProps} from 'solid-js'
 import {useFabAnchor, usePanelWidthCap, useSettings, useSuppressed} from '../app/context.js'
 import {usePanelChrome} from '../app/panel-chrome.js'
-import {createMediaQuery, PHONE_MEDIA_QUERY} from '@internal/frontend-app-api/lib/media-query'
+import {createMediaQuery} from '@solid-primitives/media'
+import {PHONE_MEDIA_QUERY} from '@internal/frontend-app-api/lib/media-query'
 import {Contribution} from '@internal/frontend-app-api/plugin/render'
 import {usePluginServers} from '@internal/frontend-app-api/plugin/servers'
 import {createPanelResize, PanelEdges} from '../shell/panel-edges.js'
 import {PanelFocusTrap} from '../shell/panel-focus-trap.js'
 import {PanelNotices} from '../shell/panel-notices.js'
+import {usePanelMotion} from '../shell/panel-motion.js'
 import {panelClass, panelStyle} from '../shell/panel-placement.js'
 
 function PluginServerCover(props: ParentProps) {
@@ -65,6 +67,7 @@ function PanelLayout(): JSX.Element {
     widthCap: usePanelWidthCap(),
   }
   const resize = createPanelResize({...anchor, close: () => panelChrome.close()})
+  usePanelMotion(open, panelChrome.panel)
 
   const [mounted, setMounted] = createSignal(false)
   createEffect(() => {

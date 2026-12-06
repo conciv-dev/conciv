@@ -3,7 +3,7 @@ import {useQuery} from '@conciv/client'
 import type {ChatModels} from '@conciv/types/chat-types'
 import {useAppData, useAppQueryClient} from '../app/context.js'
 
-export type HarnessMeta = ChatModels['harness']
+type HarnessMeta = ChatModels['harness']
 
 export function useSessionModels(sessionId: Accessor<string>) {
   const appData = useAppData()
@@ -15,7 +15,7 @@ export function useSessionHarness(sessionId: Accessor<string>): Accessor<Harness
   return createMemo(() => (models.isSuccess ? models.data.harness : undefined))
 }
 
-export type Harnesses = {
+type Harnesses = {
   list: Accessor<HarnessMeta[]>
   switchable: Accessor<boolean>
   resolveName: (harnessId: string) => string
@@ -23,7 +23,7 @@ export type Harnesses = {
 
 export function useHarnesses(): Harnesses {
   const appData = useAppData()
-  const harnesses = useQuery(() => appData.utils.meta.harnesses.queryOptions())
+  const harnesses = useQuery(() => appData.utils.meta.harnesses.liveOptions())
   const list = () => (harnesses.isSuccess ? harnesses.data.harnesses : [])
   return {
     list,

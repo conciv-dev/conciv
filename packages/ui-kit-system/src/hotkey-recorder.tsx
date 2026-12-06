@@ -16,22 +16,22 @@ import {
 } from '@tanstack/solid-hotkeys'
 import TriangleAlert from 'lucide-solid/icons/triangle-alert'
 import X from 'lucide-solid/icons/x'
-import {Button} from './button.js'
+import {Button, ButtonLabel} from './button.js'
 import {TooltipIconButton} from './tooltip-icon-button.js'
+import {CAP_TEXT} from './cap-text.js'
 
 const ROW = 'flex items-center gap-2'
 const KEYS = 'flex items-center gap-1'
 const KBD =
-  'inline-grid place-items-center min-w-5.5 h-5.5 px-1.5 rounded-[0.25rem] bg-chat-fill font-chat-mono text-[0.6875rem] text-chat-text-hi [border:1px_solid_var(--chat-line-2)] [border-block-end-width:2px]'
-const EMPTY = 'text-[0.75rem] text-chat-text-3'
-const PANEL =
-  'flex flex-col gap-2.5 p-3 rounded-chat-surface-md [border:1px_solid_var(--chat-accent)] bg-chat-accent-08 anim-pop'
+  'inline-grid place-items-center min-w-5.5 pad-optical-0.5 rounded-sm bg-chat-fill font-chat-mono text-chat-xs text-chat-text-hi border border-chat-line-2 border-b-2 leading-normal'
+const EMPTY = 'text-cap-box text-chat-sm text-chat-text-3'
+const PANEL = 'flex flex-col gap-2.5 p-3 rounded-chat-surface-md border border-chat-accent bg-chat-accent-08 anim-pop'
 const CAPTURE =
-  'grid place-items-center min-h-10 px-2 rounded-chat-surface-sm [border:1px_dashed_var(--chat-line-2)] font-chat-mono text-[0.75rem] text-chat-text-hi focus-ring'
+  'grid place-items-center pad-optical-3.25 rounded-chat-surface-sm border border-dashed border-chat-line-2 font-chat-mono text-chat-sm text-chat-text-hi focus-ring'
 const MODIFIERS = 'flex items-center gap-1'
 const MODIFIER =
-  'inline-grid place-items-center min-w-8 h-7 px-2 rounded-chat-surface-sm bg-transparent [border:1px_solid_var(--chat-line-2)] font-chat-mono text-[0.6875rem] text-chat-text-2 cursor-pointer trans-cbb focus-ring data-[state=on]:bg-chat-accent data-[state=on]:border-chat-accent data-[state=on]:text-chat-on-accent'
-const WARNING = 'flex items-start gap-1.5 text-[0.75rem] leading-snug text-chat-warn'
+  'inline-grid place-items-center min-w-8 pad-optical-1.75 rounded-chat-surface-sm bg-transparent border border-chat-line-2 font-chat-mono text-chat-xs text-chat-text-2 cursor-pointer trans-cbb focus-ring data-on:bg-chat-accent data-on:border-chat-accent data-on:text-chat-on-accent'
+const WARNING = 'flex items-start gap-1.5 text-chat-sm leading-snug text-chat-warn'
 const ACTIONS = 'flex items-center justify-end gap-1.5'
 
 const MODIFIER_ORDER: CanonicalModifier[] = ['Meta', 'Control', 'Alt', 'Shift']
@@ -126,11 +126,11 @@ export function HotkeyRecorder(props: HotkeyRecorderProps): JSX.Element {
             aria-expanded={editing()}
             onClick={start}
           >
-            <span id={recordTextId}>{local.value ? 'Change' : 'Record'}</span>
+            <ButtonLabel id={recordTextId}>{local.value ? 'Change' : 'Record'}</ButtonLabel>
           </Button>
           <Show when={local.value}>
-            <TooltipIconButton tooltip="Clear shortcut" class="size-7" onClick={() => finish(null)}>
-              <X class="size-3.5" aria-hidden="true" />
+            <TooltipIconButton tooltip="Clear shortcut" size="icon-sm" onClick={() => finish(null)}>
+              <X aria-hidden="true" />
             </TooltipIconButton>
           </Show>
         </Show>
@@ -145,7 +145,10 @@ export function HotkeyRecorder(props: HotkeyRecorderProps): JSX.Element {
             class={CAPTURE}
             aria-live="polite"
           >
-            <Show when={state.draft} fallback={<span class="text-chat-text-2">Press a shortcut. Esc cancels.</span>}>
+            <Show
+              when={state.draft}
+              fallback={<span class="text-cap-box text-chat-text-2">Press a shortcut. Esc cancels.</span>}
+            >
               {(draft) => <Keys hotkey={draft()} />}
             </Show>
           </div>
@@ -160,7 +163,7 @@ export function HotkeyRecorder(props: HotkeyRecorderProps): JSX.Element {
                       onPressedChange={() => toggle(modifier)}
                       aria-label={modifierName(modifier)}
                     >
-                      {modifierLabel(modifier)}
+                      <span class={CAP_TEXT}>{modifierLabel(modifier)}</span>
                     </Toggle.Root>
                   )}
                 </For>
@@ -170,7 +173,7 @@ export function HotkeyRecorder(props: HotkeyRecorderProps): JSX.Element {
           <Show when={warning()}>
             {(message) => (
               <p class={WARNING} role="status">
-                <TriangleAlert class="mt-px shrink-0 size-3.5" aria-hidden="true" />
+                <TriangleAlert class="icon-line shrink-0" aria-hidden="true" />
                 <span>{message()}</span>
               </p>
             )}
@@ -197,7 +200,7 @@ function Keys(props: {hotkey: string}): JSX.Element {
       <For each={parts()}>
         {(part) => (
           <kbd class={KBD} aria-hidden="true">
-            {part}
+            <span class={CAP_TEXT}>{part}</span>
           </kbd>
         )}
       </For>

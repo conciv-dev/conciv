@@ -4,15 +4,12 @@ import {ToolCommandSignatureSchema} from '@conciv/protocol'
 import {SessionId} from '@conciv/types/chat-types'
 import {readLogLevel, type LogLevel} from '@conciv/types/config-types'
 import {routeFailure} from './arguments.js'
-import {writeFailure, writeOutcome} from './envelope.js'
-import {readFailure} from './failure.js'
+import {readableOutput, writeFailure, writeOutcome} from './envelope.js'
 import {startCliLog} from './log.js'
 import {readHandler} from './router/handler.js'
 import type {main} from './main.js'
 import {runRpc, type CliTarget} from './request.js'
 import {cliErrors} from '@conciv/errors'
-
-const ModelSchema = z.record(z.string(), z.unknown())
 
 const CatalogSchema = z.array(ToolCommandSignatureSchema)
 
@@ -22,13 +19,13 @@ const LOG_LEVEL_FLAG = '--log-level'
 
 const VERBOSE_FLAG = '--verbose'
 
+const JSON_FLAG = '--json'
+
 const TabModelSchema = z.object({tab: SessionId.optional()}).loose()
 
 const ModelsSchema = z.record(z.string(), TabModelSchema)
 
 type Parsed = ReturnType<typeof parse<typeof main>>
-
-type Settled = Exclude<Parsed, {resume: unknown}>
 
 export async function runCli(app: typeof main, argv: string[]): Promise<number> {
   try {
@@ -46,20 +43,19 @@ export async function runCli(app: typeof main, argv: string[]): Promise<number> 
     }
     const run = readHandler(result.definition)
     if (run === null) throw cliErrors.NO_HANDLER({route: result.route})
-    const model = ModelSchema.parse(result.model)
     const tabs = Object.values(ModelsSchema.parse(result.models)).flatMap((routeModel) => routeModel.tab ?? [])
     if ((tabs[0] ?? null) !== tab || tabs.some((each) => each !== tab)) {
       throw cliErrors.TAB_REPEATED()
     }
-    return await writeOutcome(Promise.resolve().then(() => run(model, {tab})))
+    return await writeOutcome(Promise.resolve().then(() => run(result.model, {tab})))
   } catch (error) {
-    return writeFailure(readFailure(error))
+    return writeFailure(error, readableFailures(argv))
   }
 }
 
-async function settle(parsed: Parsed, target: CliTarget): Promise<Settled> {
+async function settle(parsed: Parsed, target: CliTarget) {
   if (!('resume' in parsed)) return parsed
-  return settle(parsed.resume(CatalogSchema.parse(await liveCatalog(target))), target)
+  return parsed.resume(CatalogSchema.parse(await liveCatalog(target)))
 }
 
 async function liveCatalog(target: CliTarget): Promise<unknown> {
@@ -78,6 +74,10 @@ function readFlag(argv: string[], name: string): string | undefined {
   const index = flags.findIndex((arg) => arg === name || arg.startsWith(`${name}=`))
   const flag = flags[index]
   return flag === name ? flags[index + 1] : flag?.slice(name.length + 1)
+}
+
+function readableFailures(argv: string[]): boolean {
+  return readableOutput(readFlags(argv).includes(JSON_FLAG))
 }
 
 function flaggedLogLevel(argv: string[]): LogLevel {

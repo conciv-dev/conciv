@@ -125,6 +125,24 @@ export const Unrecognized: Story = {
   },
 }
 
+export const Waiting: Story = {
+  render: () =>
+    frame(
+      <DiscoveredApisCard
+        part={part('input-complete')}
+        result={undefined}
+        ctx={INERT_TOOL_CTX}
+        addResult={INERT_ADD_RESULT}
+      />,
+    ),
+  play: async ({canvasElement}) => {
+    const c = within(canvasElement)
+    await userEvent.click(c.getByRole('button', {name: /Capability catalog/}))
+    await waitFor(() => expect(c.getByText('waiting for the catalog')).toBeVisible())
+    await expect(c.queryByText('no APIs returned')).not.toBeInTheDocument()
+  },
+}
+
 export const Terminal: Story = {
   render: () =>
     frame(<DiscoveredApisCard part={part()} result={listResult} ctx={INERT_TOOL_CTX} addResult={INERT_ADD_RESULT} />),

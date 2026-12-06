@@ -10,7 +10,7 @@ Styled Solid tool cards. Each card wraps a primitive Root, renders a `ToolCard` 
 
 ## Invariants
 
-- `hasEmbeddedBody`: true for every entry except `applyPatchTool`, which is true only when the patch has parsed blocks
+- `hasEmbeddedBody`: true for every entry except `applyPatchTool`, which is true only when the patch has parsed blocks. A predicate may answer `'folded'` (`EmbeddedBody`): the row has a body but starts closed, as `codeRunTool` (`core-cards/code-run-card.tsx`) does when its only body is its script, a collapsed code block (`CodeFence collapsed`: only the `script.ts` header shows until it is opened); a trace row opens by default only on `true`
 - `BashCard` (`bash-card.tsx`): status forced to 'error' when `isError()`
 - `DiscoveredApisCard` (`discovered-apis-card.tsx`): validates with zod `CatalogList`, then `CatalogDetail`, then falls back to `ShellCard`
 - `SearchCard` (`search-card.tsx`): grouped results only when `useEmbeddedCard()` is true; raw text when no records parse

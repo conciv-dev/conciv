@@ -6,18 +6,18 @@ import {SettingNote} from './setting-note.js'
 import {HEADLINE, HINT, LABEL, ROW, TEXT} from '@internal/frontend-app-api/plugin/settings-layout'
 
 export const MICRO =
-  'm-0 font-chat-mono text-[0.59375rem] leading-[1.2] font-normal uppercase tracking-[0.14em] text-chat-dim whitespace-nowrap'
+  'block text-cap-box font-chat-mono text-chat-micro leading-inherit font-normal uppercase tracking-chat-caps text-chat-dim whitespace-nowrap'
 const BUTTON =
-  'inline-flex shrink-0 items-center gap-1.5 h-7 px-2.5 rounded-chat-sm bg-transparent [border:1px_solid_var(--chat-line-2)] font-chat text-[0.75rem] text-chat-text cursor-pointer focus-ring trans-bg hover:bg-chat-fill-strong disabled:opacity-50 disabled:cursor-not-allowed'
-export const BUTTON_WARN = `${BUTTON} [border-color:color-mix(in_oklch,var(--chat-warn)_42%,transparent)] !text-chat-warn hover:!bg-[color-mix(in_oklch,var(--chat-warn)_10%,transparent)]`
-export const BUTTON_DANGER_FILL = `${BUTTON} !bg-chat-danger [border-color:var(--chat-danger)] !text-chat-on-accent`
+  'inline-flex shrink-0 items-center pad-optical-1.5 rounded-chat-sm bg-transparent border border-chat-line-2 font-chat text-chat-sm leading-inherit text-chat-text cursor-pointer focus-ring trans-bg hover:bg-chat-fill-strong disabled:opacity-50 disabled:cursor-not-allowed'
+export const BUTTON_WARN = `${BUTTON} border-chat-warn/42 !text-chat-warn hover:!bg-chat-warn/10`
+export const BUTTON_DANGER_FILL = `${BUTTON} !bg-chat-danger border-chat-danger !text-chat-on-accent`
 const BADGE =
-  'min-w-0 truncate ms-0.5 py-px px-1.25 rounded-[var(--chat-radius-chip)] [border:1px_solid_var(--chat-line-2)] font-chat-mono text-[0.5625rem] font-normal uppercase tracking-[0.1em] text-chat-text-2'
+  'min-w-0 truncate py-px px-1.25 rounded-chat-chip border border-chat-line-2 font-chat-mono text-chat-micro leading-inherit font-normal uppercase tracking-widest text-chat-text-2'
 const STACK = 'flex flex-col gap-2.5 p-3'
-export const NOTE_TEXT = 'font-chat-mono text-[0.65625rem] text-chat-dim'
+export const NOTE_TEXT = 'font-chat-mono text-chat-2xs leading-inherit text-chat-dim'
 export const LOCK = `inline-flex items-center gap-1.25 ${NOTE_TEXT}`
 const NOTE = `flex-1 min-w-0 truncate ${NOTE_TEXT}`
-const ERROR = 'text-[0.75rem] leading-[1.35] text-chat-danger'
+const ERROR = 'text-chat-sm leading-snug text-chat-danger'
 
 type RowTextProps = {label: JSX.Element; hint?: JSX.Element; lock?: string; note?: string; error?: string}
 
@@ -80,7 +80,7 @@ export function Badge(props: {children: JSX.Element}): JSX.Element {
   return <span class={BADGE}>{props.children}</span>
 }
 
-const FAILED = 'flex flex-col items-start gap-2 text-[0.8125rem] text-chat-text-2'
+const FAILED = 'flex flex-col items-start gap-2 text-chat-md leading-inherit text-chat-text-2'
 
 type SettingsLoadProps = {status: 'pending' | 'error' | 'success'; retry: () => void; children: JSX.Element}
 
@@ -90,7 +90,7 @@ export function SettingsLoad(props: SettingsLoadProps): JSX.Element {
       <Match when={props.status === 'success'}>{props.children}</Match>
       <Match when={props.status === 'error'}>
         <div class={FAILED} role="alert">
-          <p class="m-0">Your conciv settings could not be loaded.</p>
+          <p>Your conciv settings could not be loaded.</p>
           <Button variant="outline" size="sm" onClick={() => props.retry()}>
             Retry
           </Button>

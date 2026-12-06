@@ -3,13 +3,14 @@ import {Menu as Ark, type MenuOpenChangeDetails} from '@ark-ui/solid/menu'
 import * as menu from '@zag-js/menu'
 import {useMachine, type ChangeDetails} from './agent/use-machine.js'
 import {nativeFocusPart} from './native-focus.js'
+import {CAP_TEXT, CapText} from './cap-text.js'
 import {LIST_PANEL, LIST_PANEL_GROUP_LABEL, LIST_PANEL_ITEM} from './list-panel.js'
 
 const POSITIONER = 'flex flex-col'
-const CONTENT = `hidden data-[state=open]:flex flex-col min-h-0 data-[state=open]:anim-combo ${LIST_PANEL}`
-const ITEM = `${LIST_PANEL_ITEM} data-[highlighted]:bg-chat-fill-strong data-[highlighted]:text-chat-text data-[disabled]:opacity-50 data-[disabled]:cursor-not-allowed`
+const CONTENT = `hidden data-open:flex flex-col min-h-0 data-open:anim-combo ${LIST_PANEL}`
+const ITEM = `${LIST_PANEL_ITEM} data-highlighted:bg-chat-fill-strong data-highlighted:text-chat-text data-disabled:opacity-50 data-disabled:cursor-not-allowed`
 const ITEM_GROUP_LABEL = LIST_PANEL_GROUP_LABEL
-const SEPARATOR = 'h-px my-1 border-0 bg-chat-line'
+const SEPARATOR = 'box-content h-px py-1 margin-reset border-0 bg-clip-content bg-chat-line'
 
 const Trigger = nativeFocusPart(Ark.Trigger, 'button')
 
@@ -40,8 +41,17 @@ function Content(props: ComponentProps<typeof Ark.Content>) {
 }
 
 function Item(props: ComponentProps<typeof Ark.Item>) {
+  const [local, rest] = splitProps(props, ['class', 'children'])
+  return (
+    <Ark.Item {...rest} class={[ITEM, local.class].filter(Boolean).join(' ')}>
+      <CapText>{local.children}</CapText>
+    </Ark.Item>
+  )
+}
+
+function ItemText(props: ComponentProps<typeof Ark.ItemText>) {
   const [local, rest] = splitProps(props, ['class'])
-  return <Ark.Item {...rest} class={[ITEM, local.class].filter(Boolean).join(' ')} />
+  return <Ark.ItemText {...rest} class={[CAP_TEXT, local.class].filter(Boolean).join(' ')} />
 }
 
 function ItemGroupLabel(props: ComponentProps<typeof Ark.ItemGroupLabel>) {
@@ -54,4 +64,4 @@ function Separator(props: ComponentProps<typeof Ark.Separator>) {
   return <Ark.Separator {...rest} class={[SEPARATOR, local.class].filter(Boolean).join(' ')} />
 }
 
-export const Menu = {...Ark, Root, Trigger, Positioner, Content, Item, ItemGroupLabel, Separator}
+export const Menu = {...Ark, Root, Trigger, Positioner, Content, Item, ItemText, ItemGroupLabel, Separator}

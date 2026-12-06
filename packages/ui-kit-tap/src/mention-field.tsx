@@ -25,8 +25,9 @@ export type MentionFieldApi = {focus: () => void; clear: () => void; submit: () 
 type JsonNode = {type?: string; text?: string; attrs?: Record<string, unknown>; content?: JsonNode[]}
 
 const EDITOR =
-  'min-h-7 max-h-32 overflow-auto bg-chat-sunken text-[0.8125rem] text-chat-text rounded-chat-surface-md [border:1px_solid_var(--chat-line)] px-2 py-1.5 [outline:none] focus-within:[border-color:var(--chat-accent-line)] [&_.tiptap]:[outline:none] [&_[data-mention]]:text-chat-accent-hi [&_[data-mention]]:bg-chat-accent-08 [&_[data-mention]]:rounded-chat-surface-sm [&_[data-mention]]:px-0.5'
-const PLACEHOLDER = 'pointer-events-none absolute left-2 top-1.5 text-[0.8125rem] text-chat-text-3 select-none'
+  'min-h-7 max-h-32 overflow-auto bg-chat-sunken text-chat-md text-chat-text rounded-chat-surface-md border border-chat-line px-2 py-1.5 outline-none focus-within:border-chat-accent-line'
+const MENTION = 'text-chat-accent-hi bg-chat-accent-08 rounded-chat-surface-sm px-0.5'
+const PLACEHOLDER = 'pointer-events-none absolute left-2 top-1.5 text-chat-md text-chat-text-3 select-none'
 const OPTION_ROW = 'flex items-center gap-2 min-w-0'
 
 const avatarInitial = (label: string): string => label.trim().charAt(0).toUpperCase() || '?'
@@ -105,6 +106,7 @@ export function MentionField(props: {
     role: 'textbox',
     'aria-label': props.ariaLabel ?? 'Message',
     'aria-multiline': 'true',
+    class: 'outline-none',
     ...triggerPopupAttributes(menu),
   })
 
@@ -147,7 +149,7 @@ export function MentionField(props: {
         Text,
         HardBreak,
         Mention.configure({
-          HTMLAttributes: {'data-mention': ''},
+          HTMLAttributes: {'data-mention': '', class: MENTION},
           suggestions,
         }),
       ],

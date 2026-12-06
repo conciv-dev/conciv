@@ -59,22 +59,28 @@
     "effect": "catalog:",
     "es-toolkit": "catalog:",
     "evlog": "catalog:",
+    "lucide-solid": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {
     "@conciv/backend-plugin-api": "workspace:^",
     "@conciv/backend-test-utils": "workspace:*",
+    "@conciv/client": "workspace:^",
     "@conciv/frontend-plugin-api": "workspace:^",
     "@internal/engine-kit": "workspace:*",
     "@internal/frontend-app-api": "workspace:*",
     "@internal/frontend-test-utils": "workspace:*",
     "@internal/plugin-page": "workspace:*",
+    "@internal/test-utils": "workspace:*",
     "@internal/tsconfig": "workspace:*",
     "@internal/uno-preset": "workspace:*",
     "@internal/vitest-config": "workspace:*",
     "@solidjs/testing-library": "catalog:",
+    "@tanstack/react-devtools": "catalog:",
     "@tanstack/react-query": "catalog:",
+    "@tanstack/react-query-devtools": "catalog:",
     "@tanstack/react-router": "catalog:",
+    "@tanstack/react-router-devtools": "catalog:",
     "@testing-library/user-event": "catalog:",
     "@types/node": "catalog:",
     "@types/react": "catalog:",
@@ -94,12 +100,26 @@
   "peerDependencies": {
     "@conciv/backend-plugin-api": "workspace:^",
     "@conciv/frontend-plugin-api": "workspace:^",
-    "@tanstack/react-router": ">=1.170.0"
+    "@tanstack/react-devtools": ">=0.10.13",
+    "@tanstack/react-query-devtools": ">=5.107.1",
+    "@tanstack/react-router": ">=1.170.0",
+    "@tanstack/react-router-devtools": ">=1.167.2"
+  },
+  "peerDependenciesMeta": {
+    "@tanstack/react-devtools": {
+      "optional": true
+    },
+    "@tanstack/react-query-devtools": {
+      "optional": true
+    },
+    "@tanstack/react-router-devtools": {
+      "optional": true
+    }
   },
   "engines": {
     "node": ">=22.19.0"
   },
   "conciv": {
-    "testBudget": 6
+    "testBudget": 13
   }
 }

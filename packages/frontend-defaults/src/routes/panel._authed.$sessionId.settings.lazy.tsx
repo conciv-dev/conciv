@@ -1,0 +1,171 @@
+import {Outlet, createLazyFileRoute, useMatch, useRouter} from '@tanstack/solid-router'
+import {For, Show, createMemo, type JSX} from 'solid-js'
+import {Switch, TabsPrimitive as Tabs} from '@conciv/ui-kit-system'
+import {SettingsHeader} from '@internal/frontend-app-api/plugin/settings-layout'
+import {MICRO} from '../settings/settings-ui.js'
+import type {SettingsTabId} from '../settings/last-tab.js'
+import type {SettingsScope} from '@conciv/protocol'
+import {useAppData, useAppQueryClient} from '../app/context.js'
+import {usePluginListChange} from '../runtime/plugin/root.js'
+import {createSettingsPages} from '@internal/frontend-app-api/plugin/settings-pages'
+import {panelKey} from '@internal/frontend-app-api/plugin/panel-keys'
+import type {IconName} from '@conciv/frontend-plugin-api'
+import {Icon} from '@conciv/ui-kit-chat'
+import {Route as SettingsRoute} from './panel._authed.$sessionId.settings'
+
+const PAGE = 'flex flex-1 flex-col min-h-0'
+const SCOPE = 'min-h-11 px-1.5'
+const SPLIT = 'flex flex-1 min-h-0 flex-row'
+const RAIL =
+  'relative flex flex-col shrink-0 gap-0.5 w-37.5 py-2.5 ps-chat-inset pe-2 overflow-x-hidden overflow-y-auto scrollbar-none border-e border-chat-line-soft'
+const TAB =
+  'group relative z-1 flex shrink-0 items-center pad-optical-2.5 rounded-chat-sm bg-transparent border-none font-chat text-chat-base leading-inherit font-medium whitespace-nowrap text-start text-chat-text-2 cursor-pointer trans-color hover:text-chat-text-hi data-selected:text-chat-text-hi data-focus-visible:outline-focus data-focus-visible:-outline-offset-2'
+const TAB_ICON = 'icon-line shrink-0 group-data-selected:text-chat-accent'
+const INDICATOR =
+  'rounded-chat-sm bg-chat-fill-strong left-$left top-$top w-$width h-$height indicator-motion-slow before:content-empty before:absolute before:start-0 before:top-1.25 before:bottom-1.25 before:w-0.5 before:rounded-chat-pill before:bg-chat-accent'
+const SPACER = 'flex-1 min-h-3'
+const BODY =
+  'flex flex-1 min-h-0 min-w-0 flex-col overflow-y-auto py-3.5 ps-3.5 pe-chat-inset focus-visible:outline-none'
+const TAB_PAGE = 'flex shrink-0 flex-col gap-3.5 anim-rise *:shrink-0'
+const FOOTER = 'flex shrink-0 items-center justify-between py-2.5 ps-chat-inset pe-3 border-bs border-chat-line-soft'
+const SAVED_DOT = 'inline-block size-1.5 rounded-chat-pill bg-chat-success'
+const ROUTE = `${MICRO} min-w-0 ps-3 truncate`
+
+type TabFace = {
+  label: string
+  icon: IconName
+}
+
+type BuiltinTab = TabFace & {id: SettingsTabId; route: (typeof SECTION_ROUTE_IDS)[number]}
+
+type SettingsTab = TabFace & {id: string; selected: () => unknown; open: () => void}
+
+const SECTION_ROUTE_IDS = [
+  '/panel/_authed/$sessionId/settings/general',
+  '/panel/_authed/$sessionId/settings/shortcuts',
+  '/panel/_authed/$sessionId/settings/plugins/',
+  '/panel/_authed/$sessionId/settings/plugins/$page',
+  '/panel/_authed/$sessionId/settings/advanced',
+  '/panel/_authed/$sessionId/settings/advanced/reset',
+] as const
+
+const MAIN_TABS: BuiltinTab[] = [
+  {id: 'general', label: 'General', icon: 'sliders-horizontal', route: '/panel/_authed/$sessionId/settings/general'},
+  {id: 'shortcuts', label: 'Shortcuts', icon: 'keyboard', route: '/panel/_authed/$sessionId/settings/shortcuts'},
+  {id: 'plugins', label: 'Plugins', icon: 'box', route: '/panel/_authed/$sessionId/settings/plugins/'},
+]
+const ADVANCED_TAB: BuiltinTab = {
+  id: 'advanced',
+  label: 'Advanced',
+  icon: 'shield',
+  route: '/panel/_authed/$sessionId/settings/advanced',
+}
+
+export const Route = createLazyFileRoute('/panel/_authed/$sessionId/settings')({component: SettingsLayout})
+
+function TabTrigger(props: {tab: SettingsTab}): JSX.Element {
+  return (
+    <Tabs.Trigger class={TAB} value={props.tab.id}>
+      <Icon name={props.tab.icon} class={TAB_ICON} />
+      <span class="block text-cap-box">{props.tab.label}</span>
+    </Tabs.Trigger>
+  )
+}
+
+function SettingsLayout(): JSX.Element {
+  const params = Route.useParams()
+  const navigate = Route.useNavigate()
+  const router = useRouter()
+  for (const id of SECTION_ROUTE_IDS) void router.loadRouteChunk(router.routesById[id])
+  const search = Route.useSearch()
+  const builtin = (tab: BuiltinTab): SettingsTab => ({
+    ...tab,
+    selected: useMatch({from: tab.route, shouldThrow: false, select: () => true}),
+    open: () => void navigate({to: `./${tab.id}`, replace: true, state: true}),
+  })
+  const mainTabs = MAIN_TABS.map(builtin)
+  const appData = useAppData()
+  const queryClient = useAppQueryClient()
+  usePluginListChange(() => void queryClient.invalidateQueries({queryKey: appData.utils.plugin.list.key()}))
+  const advancedTab = builtin(ADVANCED_TAB)
+  const settingsPages = createSettingsPages()
+  const openPage = useMatch({
+    from: '/panel/_authed/$sessionId/settings/plugins/$page',
+    shouldThrow: false,
+    select: (match) => match.params.page,
+  })
+  const pageTabs = createMemo(() =>
+    settingsPages.pages().map((item): SettingsTab => {
+      const page = panelKey(item.plugin, item.value.id)
+      return {
+        id: `plugins/${page}`,
+        label: item.value.title,
+        icon: item.value.icon ?? 'puzzle',
+        selected: () => openPage() === page,
+        open: () =>
+          void navigate({
+            to: '/panel/$sessionId/settings/plugins/$page',
+            params: {sessionId: params().sessionId, page},
+            replace: true,
+            state: true,
+          }),
+      }
+    }),
+  )
+  const tabs = () => [...mainTabs, ...pageTabs(), advancedTab]
+  const current = () => tabs().find((tab) => tab.selected())?.id ?? 'general'
+  const select = (id: string) =>
+    tabs()
+      .find((tab) => tab.id === id)
+      ?.open()
+  const changeScope = (scope: SettingsScope) =>
+    void router.navigate({to: '.', search: (previous) => ({...previous, scope}), replace: true, state: true})
+  return (
+    <div class={PAGE}>
+      <SettingsHeader
+        class="ps-chat-inset pe-3"
+        title="Settings"
+        actions={
+          <Switch.Root
+            class={SCOPE}
+            checked={search().scope === 'global'}
+            onCheckedChange={(details) => changeScope(details.checked ? 'global' : 'project')}
+          >
+            <Switch.Label>All projects</Switch.Label>
+            <Switch.Control>
+              <Switch.Thumb />
+            </Switch.Control>
+            <Switch.HiddenInput />
+          </Switch.Root>
+        }
+      />
+      <Tabs.Root
+        class={SPLIT}
+        value={current()}
+        orientation="vertical"
+        onValueChange={(details) => select(details.value)}
+      >
+        <Tabs.List class={RAIL} aria-label="Settings sections">
+          <Tabs.Indicator class={INDICATOR} />
+          <For each={[...mainTabs, ...pageTabs()]}>{(tab) => <TabTrigger tab={tab} />}</For>
+          <span class={SPACER} aria-hidden="true" />
+          <TabTrigger tab={advancedTab} />
+        </Tabs.List>
+        <Tabs.Content class={BODY} value={current()}>
+          <Show when={current()} keyed>
+            <div class={TAB_PAGE}>
+              <Outlet />
+            </div>
+          </Show>
+        </Tabs.Content>
+      </Tabs.Root>
+      <footer class={FOOTER}>
+        <span class={MICRO}>
+          <span class={SAVED_DOT} aria-hidden="true" />
+          <span class="ps-1.5">Saved automatically</span>
+        </span>
+        <span class={ROUTE}>{`${SettingsRoute.fullPath}/${current()}`}</span>
+      </footer>
+    </div>
+  )
+}

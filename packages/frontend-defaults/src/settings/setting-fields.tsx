@@ -17,11 +17,9 @@ type Option = {value: string; label: string}
 
 type FieldProps = {label: string; hint?: string; lock?: string}
 
-const SEGMENT_ROOT =
-  '!grid w-full !gap-0.5 !p-0.5 !bg-chat-sunken ![border-color:var(--chat-line-soft)] !rounded-chat-sm'
-const SEGMENT_ITEM = '!min-h-7.5 !px-2 !text-[0.75rem] !rounded-[var(--chat-radius-chip)]'
-const SEGMENT_INDICATOR =
-  '!rounded-[var(--chat-radius-chip)] !bg-chat-fill-strong ![border-color:var(--chat-line-2)] !shadow-none'
+const SEGMENT_ROOT = '!grid w-full !gap-0.5 !p-0.5 !bg-chat-sunken !border-chat-line-soft !rounded-chat-sm'
+const SEGMENT_ITEM = '!text-chat-sm !leading-inherit !rounded-chat-chip'
+const SEGMENT_INDICATOR = '!rounded-chat-chip !bg-chat-fill-strong !border-chat-line-2 !shadow-none'
 
 export function SegmentField(props: FieldProps & {options: readonly Option[]}): JSX.Element {
   const [local] = splitProps(props, ['label', 'hint', 'lock', 'options'])
@@ -38,7 +36,6 @@ export function SegmentField(props: FieldProps & {options: readonly Option[]}): 
         onValueChange={(details) => {
           if (details.value) field().handleChange(details.value)
         }}
-        on:focusout={() => field().handleBlur()}
       >
         <SegmentGroup.Indicator class={SEGMENT_INDICATOR} />
         <For each={local.options}>
@@ -57,11 +54,11 @@ export function SegmentField(props: FieldProps & {options: readonly Option[]}): 
 
 const SKINS = 'grid grid-cols-2 gap-2'
 const SKIN =
-  'flex flex-col overflow-hidden rounded-chat-sm [border:1px_solid_var(--chat-line)] cursor-pointer trans-border data-[state=checked]:[border-color:var(--chat-accent)] data-[state=checked]:[box-shadow:0_0_0_1px_var(--chat-accent)] data-[focus-visible]:[outline:0.125rem_solid_var(--chat-accent)] data-[focus-visible]:[outline-offset:0.125rem] data-[readonly]:cursor-default'
+  'flex flex-col overflow-hidden rounded-chat-sm border border-chat-line cursor-pointer trans-border data-checked:border-chat-accent data-checked:shadow-chat-ring-accent data-focus-visible:outline-focus data-focus-visible:outline-offset-2 data-readonly:cursor-default'
 const SKIN_PREVIEW = 'flex flex-col gap-1.25 h-14.5 p-2'
 const SKIN_BAR = 'h-1.25'
 const SKIN_CAPTION =
-  'flex items-center justify-between py-1.75 px-2.25 [border-block-start:1px_solid_var(--chat-line-soft)] text-[0.75rem] text-chat-text-hi'
+  'flex items-center justify-between py-1.75 px-2.25 border-bs border-chat-line-soft text-chat-sm leading-inherit text-chat-text-hi'
 const SKIN_TAG: Record<SkinName, string> = {conciv: 'default', terminal: 'mono'}
 
 function schemeColor(pair: SchemePair): string {
@@ -104,14 +101,13 @@ export function SkinField(props: FieldProps & {skins: readonly SkinName[]; shown
           const next = local.skins.find((name) => name === details.value)
           if (next) field().handleChange(next)
         }}
-        on:focusout={() => field().handleBlur()}
       >
         <For each={local.skins}>
           {(name) => (
             <RadioGroup.Item class={SKIN} value={name}>
               <SkinPreview name={name} />
               <span class={SKIN_CAPTION}>
-                <RadioGroup.ItemText>{skinDefinition(name).label}</RadioGroup.ItemText>
+                <RadioGroup.ItemText class="block text-cap-box">{skinDefinition(name).label}</RadioGroup.ItemText>
                 <span class={MICRO}>{SKIN_TAG[name]}</span>
               </span>
               <RadioGroup.ItemControl class="hidden" />
@@ -141,7 +137,6 @@ export function SelectField(props: FieldProps & {options: readonly Option[]}): J
           const next = details.value.at(0)
           if (next) field().handleChange(next)
         }}
-        on:focusout={() => field().handleBlur()}
       >
         <Select.Control>
           <Select.Trigger class={SELECT_TRIGGER}>
@@ -179,7 +174,6 @@ export function SwitchField(props: FieldProps): JSX.Element {
         checked={field().state.value}
         readOnly={Boolean(local.lock)}
         onCheckedChange={(details) => field().handleChange(details.checked)}
-        on:focusout={() => field().handleBlur()}
       >
         <Switch.Control>
           <Switch.Thumb />

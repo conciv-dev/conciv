@@ -17,23 +17,31 @@ type Portal = {
   readonly node: ReactNode
 }
 
-const REFERENCE_FIELDS: ReadonlyArray<'plugins' | 'grabProvider' | 'engineToken'> = [
+const REFERENCE_FIELDS: ReadonlyArray<'plugins' | 'grabProvider' | 'engineToken' | 'engine'> = [
   'plugins',
   'grabProvider',
   'engineToken',
+  'engine',
 ]
 
 export function ConcivWidget(props: ConcivWidgetProps): ReactElement {
   const [host, setHost] = useState<HTMLDivElement | null>(null)
   const [portals, setPortals] = useState<readonly Portal[]>([])
   const nextKey = useRef(0)
-  const configKey = JSON.stringify({apiBase: props.apiBase, settings: props.settings, logLevel: props.logLevel})
+  const configKey = JSON.stringify({
+    id: props.id,
+    apiBase: props.apiBase,
+    settings: props.settings,
+    logLevel: props.logLevel,
+  })
   const init: ConcivInit = {
+    id: props.id,
     apiBase: props.apiBase,
     settings: props.settings,
     plugins: props.plugins,
     grabProvider: props.grabProvider,
     engineToken: props.engineToken,
+    engine: props.engine,
     logLevel: props.logLevel,
   }
   const [config, setConfig] = useState({key: configKey, init})

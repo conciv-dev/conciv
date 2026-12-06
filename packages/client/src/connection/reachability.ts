@@ -8,37 +8,11 @@ export function isReachabilityError(error: unknown): boolean {
   return isEngineUnreachable(error)
 }
 
-function defaultBrowserSetup(setOnline: (online: boolean) => void): (() => void) | undefined {
-  if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') return undefined
-  const goOnline = (): void => setOnline(true)
-  const goOffline = (): void => setOnline(false)
-  window.addEventListener('online', goOnline)
-  window.addEventListener('offline', goOffline)
-  return () => {
-    window.removeEventListener('online', goOnline)
-    window.removeEventListener('offline', goOffline)
-  }
-}
-
-function browserOnline(): boolean {
-  return typeof navigator === 'undefined' || navigator.onLine !== false
-}
-
 export function setupEngineReachability(connection: EngineConnection): () => void {
-  onlineManager.setEventListener((setOnline) => {
-    const detachNative = defaultBrowserSetup(setOnline)
-    const unsubscribe = connection.subscribeReachability(setOnline)
-    return () => {
-      detachNative?.()
-      unsubscribe()
-    }
-  })
-  const state = {disposed: false}
+  const unsubscribe = connection.subscribeReachability((online) => onlineManager.setOnline(online))
   return () => {
-    if (state.disposed) return
-    state.disposed = true
-    onlineManager.setEventListener(defaultBrowserSetup)
-    onlineManager.setOnline(browserOnline())
+    unsubscribe()
+    onlineManager.setOnline(navigator.onLine)
   }
 }
 

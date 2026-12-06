@@ -454,7 +454,7 @@ describe('a run fails with a message queued', () => {
 })
 
 describe('quick terminal', () => {
-  test('the user opens the quick terminal on the latest session with the hotkey, splits it with Mod+D, closes one of the two panes, closes it with the hotkey, and reopens it to split and close it with the buttons', async () => {
+  test('the user opens the quick terminal on the latest session with the hotkey, splits it with Mod+D, closes one of the two panes, closes it with the hotkey, reopens it to split and close it with the buttons, and opened from the panel it closes back to the panel', async () => {
     const mod = resolveModifier('Mod')
     const user = userEvent.setup()
     const engine = shellEngine()
@@ -495,6 +495,15 @@ describe('quick terminal', () => {
 
     await user.click(within(reopened).getByRole('button', {name: 'Close quick terminal'}))
     await expect.element(page.getByRole('dialog', {name: 'conciv quick terminal', exact: true})).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', {name: 'Open conciv chat'}))
+    const composer = await screen.findByRole('textbox', {name: 'Message the conciv agent'})
+    await user.click(composer)
+    await user.keyboard(`{${mod}>}\`{/${mod}}`)
+    expect(await screen.findByRole('dialog', {name: 'conciv quick terminal'})).toBeVisible()
+    await user.keyboard(`{${mod}>}\`{/${mod}}`)
+    await expect.element(page.getByRole('dialog', {name: 'conciv quick terminal', exact: true})).not.toBeInTheDocument()
+    expect(await screen.findByRole('textbox', {name: 'Message the conciv agent'})).toBeVisible()
   })
 })
 
@@ -656,7 +665,7 @@ describe('pop out', () => {
       initialEntries: ['/panel/ses_popout?open=true&popOut=lost'],
     })
 
-    expect(await screen.findByText('The pop-out window could not be reopened.')).toBeVisible()
+    await expect.element(page.getByText('The pop-out window could not be reopened.', {exact: true})).toBeVisible()
     expect(screen.getByRole('button', {name: 'Pop out again'})).toBeVisible()
   })
 })

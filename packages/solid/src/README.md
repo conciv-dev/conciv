@@ -2,7 +2,7 @@
 
 ## Overview
 
-Exports the `ConcivWidget` Solid component (`solid.ts`). It creates a detached div, creates and mounts a `createConciv` handle from `@conciv/app` into it, and remounts whenever any `ConcivInit` field (apiBase, settings, plugins, grabProvider, engineToken) changes. It re-exports the `ConcivInit` and `ConcivSettingsInit` types.
+Exports the `ConcivWidget` Solid component (`solid.ts`). It creates a detached div, creates and mounts a `createConciv` handle from `@conciv/app` into it, and remounts whenever any `ConcivInit` field (id, apiBase, settings, plugins, grabProvider, engineToken, engine) changes. It re-exports the `ConcivInit` and `ConcivSettingsInit` types.
 
 ## Invariants
 

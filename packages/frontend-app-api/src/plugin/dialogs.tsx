@@ -21,7 +21,7 @@ function TitleGroup(props: {title: string; description?: string}) {
       <div class="flex min-w-0 flex-1 flex-col gap-1">
         <Dialog.Title>{props.title}</Dialog.Title>
         <Show when={props.description}>
-          <Dialog.Description class="m-0 text-chat-xs text-chat-text-2">{props.description}</Dialog.Description>
+          <Dialog.Description class="text-chat-xs text-chat-text-2">{props.description}</Dialog.Description>
         </Show>
       </div>
     </Dialog.Header>
@@ -178,7 +178,7 @@ export function PluginSelectDialog<T>(props: {options: SelectOptions<T>; done: (
                               item={row}
                               highlightOnHover
                               data-active={listbox().highlightedValue === row.key ? '' : undefined}
-                              class="data-[active]:bg-chat-fill-strong"
+                              class="data-active:bg-chat-fill-strong"
                             >
                               <span class="flex min-w-0 flex-1 flex-col">
                                 <Listbox.ItemText class="truncate text-chat-text-hi" dir="auto">
@@ -201,7 +201,7 @@ export function PluginSelectDialog<T>(props: {options: SelectOptions<T>; done: (
                 </Listbox.Content>
                 <Show when={collection().size === 0}>
                   <p role="status" class={LIST_PANEL_MESSAGE}>
-                    No results found
+                    {store.query.trim() === '' ? 'Nothing to pick from' : `No results for “${store.query.trim()}”`}
                   </p>
                 </Show>
               </>

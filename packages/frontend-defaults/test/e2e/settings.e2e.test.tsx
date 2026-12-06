@@ -1,41 +1,52 @@
 import {describe, expect, test} from 'vitest'
-import {screen, within, render} from '@solidjs/testing-library'
+import {cleanup, screen, within, render} from '@solidjs/testing-library'
 import userEvent from '@testing-library/user-event'
 import {createORPCClient} from '@orpc/client'
 import {createFakeEngine, type FakePluginInfo} from '@internal/test-utils'
 import type {EngineClient} from '@conciv/client'
 import {Plugin} from '@conciv/frontend-plugin-api'
 import {mountShell, shellEngine} from '../utils/mount-shell.js'
+import {addSession} from '../utils/engine-client.js'
 import {localBundle} from '../utils/sample-plugins.js'
 import releaseTrain from '../fixtures/plugins/release-train/plugin-experimental.js?raw'
 import shellBoard from '../fixtures/plugins/shell-board/plugin-experimental.js?raw'
 import terminal from '../fixtures/plugins/terminal/plugin-experimental.js?raw'
-import {userEvent as browserInput, userEvent as browserUserEvent} from 'vitest/browser'
+import {page, userEvent as browserInput, userEvent as browserUserEvent} from 'vitest/browser'
 import {createMemoryHistory} from '@tanstack/solid-router'
 
 describe('moving around settings', () => {
-  test('settings open on General, then on the last section the user left, also when an agent opens them', async () => {
+  test('settings open on General, then on the last section the user left, also when an agent opens them, and only what the agent changed is logged as info', async () => {
     const user = userEvent.setup()
     const engine = shellEngine()
+    const client = createORPCClient<EngineClient>(engine.connect().link)
+    const componentChanges = async () =>
+      (await client.logs.query({text: 'a component changed', limit: 50})).events.map(({level, data}) => ({
+        level,
+        label: data?.label,
+        source: data?.source,
+      }))
     await mountShell({engine})
+    await client.logs.setLevel({level: 'debug', scope: 'widget'})
+    await expect
+      .poll(async () => (await client.logs.query({text: 'the widget log level is in force', limit: 10})).events)
+      .toHaveLength(1)
 
-    await user.click(await screen.findByRole('link', {name: 'Settings'}))
+    await user.click(await screen.findByRole('button', {name: 'Settings'}))
     expect(await screen.findByRole('tab', {name: 'General', selected: true})).toBeVisible()
     expect(await screen.findByRole('radio', {name: 'Auto'})).toBeChecked()
 
-    await user.click(screen.getByRole('tab', {name: 'Shortcuts'}))
+    await browserInput.click(screen.getByRole('tab', {name: 'Shortcuts'}))
     expect(await screen.findByRole('button', {name: 'Open or close conciv'})).toBeVisible()
     expect(screen.getByRole('tab', {name: 'Shortcuts', selected: true})).toBeVisible()
-    await user.click(screen.getByRole('button', {name: 'Back to chat'}))
+    await user.click(screen.getByRole('button', {name: 'Settings', pressed: true}))
     expect(await screen.findByRole('textbox', {name: 'Message the conciv agent'})).toBeVisible()
     expect(screen.queryByRole('tablist', {name: 'Settings sections'})).not.toBeInTheDocument()
 
-    await user.click(screen.getByRole('link', {name: 'Settings'}))
+    await user.click(screen.getByRole('button', {name: 'Settings'}))
     expect(await screen.findByRole('tab', {name: 'Shortcuts', selected: true})).toBeVisible()
 
-    await user.click(screen.getByRole('button', {name: 'Back to chat'}))
+    await user.click(screen.getByRole('button', {name: 'Settings', pressed: true}))
     expect(await screen.findByRole('textbox', {name: 'Message the conciv agent'})).toBeVisible()
-    const client = createORPCClient<EngineClient>(engine.connect().link)
     const [sessionId] = await client.tabs.sessions()
     const [tab] = sessionId === undefined ? [] : (await client.tabs.list({sessionId})).tabs
     engine.emit('rpc.conciv.ui-agent.call', {
@@ -44,6 +55,19 @@ describe('moving around settings', () => {
       request: {type: 'act', steps: [{ref: 'Settings', action: 'press', args: []}], callId: 'agent-call'},
     })
     expect(await screen.findByRole('tab', {name: 'Shortcuts', selected: true})).toBeVisible()
+
+    engine.emit('rpc.conciv.ui-agent.call', {
+      requestId: 'agent-goes-back-to-general',
+      tabId: tab?.id,
+      request: {
+        type: 'act',
+        steps: [{ref: 'Settings sections', action: 'setValue', args: ['General']}],
+        callId: 'agent-call',
+      },
+    })
+    expect(await screen.findByRole('tab', {name: 'General', selected: true})).toBeVisible()
+    await expect.poll(componentChanges).toContainEqual({level: 'info', label: 'Settings sections', source: 'agent'})
+    expect(await componentChanges()).toContainEqual({level: 'debug', label: 'Settings sections', source: 'mouse'})
   })
 })
 
@@ -53,7 +77,7 @@ describe('settings for this project and for all projects', () => {
     const engine = shellEngine(createFakeEngine({settings: {'global:conciv': {colorScheme: 'dark'}}}))
     const otherClient = createORPCClient<EngineClient>(engine.connect().link)
     await mountShell({engine})
-    await user.click(await screen.findByRole('link', {name: 'Settings'}))
+    await user.click(await screen.findByRole('button', {name: 'Settings'}))
 
     expect(await screen.findByRole('radio', {name: 'Dark'})).toBeChecked()
     expect(screen.getByText('From all projects')).toBeVisible()
@@ -95,14 +119,13 @@ describe('settings for this project and for all projects', () => {
 describe('resetting settings', () => {
   test('the user resets the shortcuts, then every setting of this project', async () => {
     const user = userEvent.setup()
-    await mountShell({
-      engine: shellEngine(
-        createFakeEngine({
-          settings: {'project:conciv': {commandShortcuts: {togglePanel: ['Mod+K']}, colorScheme: 'dark'}},
-        }),
-      ),
-    })
-    await user.click(await screen.findByRole('link', {name: 'Settings'}))
+    const engine = shellEngine(
+      createFakeEngine({
+        settings: {'project:conciv': {commandShortcuts: {togglePanel: ['Mod+K']}, colorScheme: 'dark'}},
+      }),
+    )
+    const sessionId = await addSession(engine, 'Reset')
+    await mountShell({engine, initialEntries: [`/panel/${sessionId}/settings/general?open=true`]})
     expect(await screen.findByRole('radio', {name: 'Dark', checked: true})).toBeVisible()
 
     await user.click(screen.getByRole('tab', {name: 'Advanced'}))
@@ -114,12 +137,46 @@ describe('resetting settings', () => {
 
     await user.click(screen.getByRole('tab', {name: 'Advanced'}))
     await user.click(await screen.findByRole('link', {name: 'Reset all'}))
+    const dialog = await screen.findByRole('alertdialog', {name: 'Reset all settings?'})
+    await user.keyboard('{Escape}')
+    await expect.element(dialog).not.toBeInTheDocument()
+    expect(screen.getByRole('tab', {name: 'Advanced', selected: true})).toBeVisible()
+    await user.click(screen.getByRole('link', {name: 'Reset all'}))
     const confirm = await screen.findByRole('alertdialog', {name: 'Reset all settings?'})
     await user.click(within(confirm).getByRole('button', {name: 'Reset everything'}))
     expect(await screen.findByRole('link', {name: 'Reset all'})).toBeVisible()
     await user.click(screen.getByRole('tab', {name: 'General'}))
     expect(await screen.findByRole('radio', {name: 'Auto', checked: true})).toBeVisible()
     expect(screen.queryByRole('alertdialog', {name: 'Reset all settings?'})).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', {name: 'Settings', pressed: true}))
+    expect(await screen.findByRole('textbox', {name: 'Message the conciv agent'})).toBeVisible()
+  })
+})
+
+describe('letting the agent inspect conciv', () => {
+  test('the user turns the switch on and the panel says so, off again, then on, and Reset all turns it off', async () => {
+    const user = userEvent.setup()
+    const engine = shellEngine(createFakeEngine())
+    const sessionId = await addSession(engine, 'Inspect')
+    await mountShell({engine, initialEntries: [`/panel/${sessionId}/settings/advanced?open=true`]})
+    const toggle = await screen.findByRole('switch', {name: 'Let the agent inspect conciv', checked: false})
+    expect(screen.queryByText('The agent can inspect conciv')).not.toBeInTheDocument()
+
+    await user.click(toggle)
+    expect(await screen.findByRole('switch', {name: 'Let the agent inspect conciv', checked: true})).toBeVisible()
+    expect(await screen.findByText('The agent can inspect conciv')).toBeVisible()
+
+    await user.click(screen.getByRole('switch', {name: 'Let the agent inspect conciv'}))
+    expect(await screen.findByRole('switch', {name: 'Let the agent inspect conciv', checked: false})).toBeVisible()
+    await expect.element(page.getByText('The agent can inspect conciv')).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('switch', {name: 'Let the agent inspect conciv'}))
+    expect(await screen.findByText('The agent can inspect conciv')).toBeVisible()
+    await user.click(screen.getByRole('link', {name: 'Reset all'}))
+    const confirm = await screen.findByRole('alertdialog', {name: 'Reset all settings?'})
+    await user.click(within(confirm).getByRole('button', {name: 'Reset everything'}))
+    expect(await screen.findByRole('switch', {name: 'Let the agent inspect conciv', checked: false})).toBeVisible()
+    await expect.element(page.getByText('The agent can inspect conciv')).not.toBeInTheDocument()
   })
 })
 
@@ -134,7 +191,7 @@ describe('plugins in settings', () => {
         }),
       ),
     })
-    await user.click(await screen.findByRole('link', {name: 'Settings'}))
+    await user.click(await screen.findByRole('button', {name: 'Settings'}))
     await user.click(await screen.findByRole('tab', {name: 'Plugins'}))
     expect(await screen.findByRole('switch', {name: 'release-train', checked: false})).toBeVisible()
     expect(screen.getByText('Server')).toBeVisible()
@@ -145,7 +202,7 @@ describe('plugins in settings', () => {
     ).toBeVisible()
 
     await user.click(screen.getByRole('switch', {name: 'release-train'}))
-    await user.click(screen.getByRole('button', {name: 'Back to chat'}))
+    await user.click(screen.getByRole('button', {name: 'Settings', pressed: true}))
     expect(await screen.findByText('Next train at noon')).toBeVisible()
   })
 
@@ -154,7 +211,7 @@ describe('plugins in settings', () => {
     const releaseTrainBundle = localBundle('release-train', releaseTrain, {server: true})
     const engine = shellEngine(createFakeEngine({bundles: [releaseTrainBundle]}))
     await mountShell({engine})
-    await user.click(await screen.findByRole('link', {name: 'Settings'}))
+    await user.click(await screen.findByRole('button', {name: 'Settings'}))
     await user.click(await screen.findByRole('tab', {name: 'Plugins'}))
     expect(await screen.findByRole('switch', {name: 'release-train'})).toBeVisible()
     expect(screen.queryByText('desk-notes')).not.toBeInTheDocument()
@@ -199,23 +256,26 @@ describe('plugins in settings', () => {
 })
 
 describe('the general settings change the panel', () => {
-  test('the user picks a colour mode, a skin, hides the launcher and brings it back, and closes the panel with a page click, and the host closes it while it opens', async () => {
+  test('the user picks a colour mode, a skin, a chat width, hides the launcher and brings it back, and closes the panel with a page click, and the host closes it while it opens, and the chat width stays after a reload', async () => {
     const user = userEvent.setup()
     const history = createMemoryHistory({initialEntries: ['/panel/latest?open=true']})
-    const widget = await mountShell({engine: shellEngine(), history})
+    const engine = shellEngine()
+    const widget = await mountShell({engine, history})
     const panel = await screen.findByRole('dialog', {name: 'conciv chat agent'})
-    await user.click(await screen.findByRole('link', {name: 'Settings'}))
+    await user.click(await screen.findByRole('button', {name: 'Settings'}))
 
     await user.click(await screen.findByRole('radio', {name: 'Dark'}))
     await user.click(screen.getByRole('radio', {name: 'Terminal'}))
+    await user.click(screen.getByRole('radio', {name: 'Wide'}))
     await user.click(screen.getByRole('combobox', {name: 'Launcher'}))
     await user.click(await screen.findByRole('option', {name: 'Hidden'}))
     await user.click(screen.getByRole('switch', {name: 'Close on outside click'}))
-    await user.click(screen.getByRole('button', {name: 'Back to chat'}))
-    await user.click(await screen.findByRole('link', {name: 'Settings'}))
+    await user.click(screen.getByRole('button', {name: 'Settings', pressed: true}))
+    await user.click(await screen.findByRole('button', {name: 'Settings'}))
     expect(await screen.findByRole('switch', {name: 'Close on outside click', checked: true})).toBeVisible()
     expect(screen.getByRole('radio', {name: 'Dark'})).toBeChecked()
     expect(screen.getByRole('radio', {name: 'Terminal'})).toBeChecked()
+    expect(screen.getByRole('radio', {name: 'Wide'})).toBeChecked()
     expect(screen.getByRole('combobox', {name: 'Launcher'})).toHaveTextContent('Hidden')
     expect(screen.queryByRole('button', {name: 'Minimize conciv chat'})).not.toBeInTheDocument()
 
@@ -239,6 +299,11 @@ describe('the general settings change the panel', () => {
     unsubscribe()
     expect(screen.getByRole('button', {name: 'Open conciv chat'})).toBeVisible()
     await expect.element(panel).not.toBeVisible()
+    cleanup()
+
+    await mountShell({engine, history: createMemoryHistory({initialEntries: ['/panel/latest?open=true']})})
+    await user.click(await screen.findByRole('button', {name: 'Settings'}))
+    expect(await screen.findByRole('radio', {name: 'Wide'})).toBeChecked()
   })
 
   test('a project that chose to open on page load shows the panel when the page loads', async () => {
@@ -255,7 +320,7 @@ describe('the general settings change the panel', () => {
     await mountShell({engine: shellEngine(), settings: {launcher: 'native', defaultOpen: true}, initialEntries: ['/']})
 
     expect(await screen.findByRole('dialog', {name: 'conciv chat agent'})).toBeVisible()
-    await user.click(await screen.findByRole('link', {name: 'Settings'}))
+    await user.click(await screen.findByRole('button', {name: 'Settings'}))
     expect(await screen.findByRole('combobox', {name: 'Launcher'})).toHaveTextContent('Native')
     expect(screen.getByText('Set in conciv({launcher}) by this project.')).toBeVisible()
     expect(screen.getByText('Set in conciv({defaultOpen}) by this project.')).toBeVisible()
@@ -268,7 +333,7 @@ describe('dragging a settings switch', () => {
     render(() => <p>The host page</p>)
     await mountShell({engine: shellEngine()})
     const panel = await screen.findByRole('dialog', {name: 'conciv chat agent'})
-    await user.click(await screen.findByRole('link', {name: 'Settings'}))
+    await user.click(await screen.findByRole('button', {name: 'Settings'}))
     const outsideClick = await screen.findByRole<HTMLInputElement>('switch', {name: 'Close on outside click'})
     const control = outsideClick.closest('label') ?? outsideClick
 
@@ -300,7 +365,7 @@ describe('the host page declares a skin in --conciv-skin', () => {
     const user = userEvent.setup()
     render(() => <style>{'body { --conciv-skin: terminal; }'}</style>)
     await mountShell({engine: shellEngine()})
-    await user.click(await screen.findByRole('link', {name: 'Settings'}))
+    await user.click(await screen.findByRole('button', {name: 'Settings'}))
 
     expect(await screen.findByText('Set by the page in --conciv-skin')).toBeVisible()
     expect(screen.getByRole('radio', {name: 'Terminal'})).toBeChecked()
@@ -310,7 +375,7 @@ describe('the host page declares a skin in --conciv-skin', () => {
     const user = userEvent.setup()
     render(() => <style>{'body { --conciv-skin: neon; }'}</style>)
     await mountShell({engine: shellEngine()})
-    await user.click(await screen.findByRole('link', {name: 'Settings'}))
+    await user.click(await screen.findByRole('button', {name: 'Settings'}))
 
     expect(await screen.findByRole('radio', {name: 'Conciv'})).toBeChecked()
     expect(screen.queryByText('Set by the page in --conciv-skin')).not.toBeInTheDocument()
@@ -322,7 +387,7 @@ describe('recording keyboard shortcuts', () => {
     const user = userEvent.setup()
     await mountShell({engine: shellEngine()})
     const panel = await screen.findByRole('dialog', {name: 'conciv chat agent'})
-    await user.click(await screen.findByRole('link', {name: 'Settings'}))
+    await user.click(await screen.findByRole('button', {name: 'Settings'}))
     await user.click(await screen.findByRole('tab', {name: 'Shortcuts'}))
 
     await user.click(await screen.findByRole('button', {name: 'Open or close conciv'}))
@@ -331,7 +396,7 @@ describe('recording keyboard shortcuts', () => {
     expect(await screen.findByRole('button', {name: 'Open or close conciv', pressed: false})).toBeVisible()
     expect(await screen.findByText(/^(Ctrl|Control)\+K$/)).toBeVisible()
 
-    await user.click(screen.getByRole('button', {name: 'Back to chat'}))
+    await user.click(screen.getByRole('button', {name: 'Settings', pressed: true}))
     await user.click(await screen.findByRole('textbox', {name: 'Message the conciv agent'}))
     expect(screen.getByRole('textbox', {name: 'Message the conciv agent'})).toHaveFocus()
     await browserUserEvent.keyboard('{ControlOrMeta>}.{/ControlOrMeta}')
@@ -340,7 +405,7 @@ describe('recording keyboard shortcuts', () => {
     await expect.element(panel).not.toBeVisible()
 
     await user.click(screen.getByRole('button', {name: 'Open conciv chat'}))
-    await user.click(await screen.findByRole('link', {name: 'Settings'}))
+    await user.click(await screen.findByRole('button', {name: 'Settings'}))
     await user.click(await screen.findByRole('button', {name: 'Clear Quick terminal'}))
     expect(await screen.findByText('Add shortcut')).toBeVisible()
     expect(screen.queryByRole('button', {name: 'Clear Quick terminal'})).not.toBeInTheDocument()
@@ -366,7 +431,7 @@ describe('recording keyboard shortcuts', () => {
   test('a page that turns the quick terminal off locks its shortcut rows', async () => {
     const user = userEvent.setup()
     await mountShell({engine: shellEngine(), settings: {quickTerminal: false}})
-    await user.click(await screen.findByRole('link', {name: 'Settings'}))
+    await user.click(await screen.findByRole('button', {name: 'Settings'}))
     await user.click(await screen.findByRole('tab', {name: 'Shortcuts'}))
 
     expect(

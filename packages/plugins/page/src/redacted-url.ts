@@ -66,13 +66,21 @@ function redactedPairs(text: string): string {
   return new URLSearchParams(redacted).toString()
 }
 
-export function redactedUrl(href: string): string {
-  const url = new URL(href)
-
+function redactedQuery(url: URL): URL {
   url.username = ''
   url.password = ''
-  url.pathname = redactedPathname(url.pathname)
   url.search = redactedPairs(url.search)
   url.hash = redactedPairs(url.hash)
+  return url
+}
+
+export function redactedResourceUrl(url: URL): string {
+  return redactedQuery(new URL(url)).href
+}
+
+export function redactedUrl(href: string): string {
+  const url = redactedQuery(new URL(href))
+
+  url.pathname = redactedPathname(url.pathname)
   return url.href
 }

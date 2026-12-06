@@ -38,6 +38,10 @@
       "types": "./dist/chat-event-types.d.ts",
       "import": "./dist/chat-event-types.js"
     },
+    "./code-mode-rows": {
+      "types": "./dist/code-mode-rows.d.ts",
+      "import": "./dist/code-mode-rows.js"
+    },
     "./chat-tool-types": {
       "types": "./dist/chat-tool-types.d.ts",
       "import": "./dist/chat-tool-types.js"
@@ -105,6 +109,10 @@
     "./secret-key": {
       "types": "./dist/secret-key.d.ts",
       "import": "./dist/secret-key.js"
+    },
+    "./min-delay": {
+      "types": "./dist/min-delay.d.ts",
+      "import": "./dist/min-delay.js"
     }
   },
   "publishConfig": {

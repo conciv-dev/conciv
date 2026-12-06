@@ -606,6 +606,7 @@ export const Command = z.object({
   timeoutMs: z.number().int().positive().describe("the call's own timeout: its input timeout plus a second, else 5 s"),
   inspect: z.boolean().optional(),
   target: Target.optional(),
+  toolCallId: z.string().min(1).optional().describe('the tool call the command runs for'),
   queued: z
     .object({id: z.string().min(1), index: z.number().int().min(-1), of: z.number().int().min(0)})
     .optional()

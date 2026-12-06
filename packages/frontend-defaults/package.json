@@ -30,19 +30,20 @@
     "@conciv/mascot": "workspace:^",
     "@conciv/protocol": "workspace:^",
     "@conciv/solid-streamdown": "workspace:^",
-    "@conciv/storage-history": "workspace:^",
     "@conciv/types": "workspace:^",
     "@conciv/ui-kit-chat": "workspace:^",
     "@conciv/ui-kit-chat-tools": "workspace:^",
     "@conciv/ui-kit-system": "workspace:^",
     "@conciv/ui-kit-tap": "workspace:^",
     "@internal/frontend-app-api": "workspace:*",
+    "@internal/storage-history": "workspace:*",
     "@orpc/client": "catalog:",
     "@orpc/effect": "catalog:",
     "@solid-primitives/active-element": "^2.1.6",
     "@solid-primitives/date": "catalog:",
     "@solid-primitives/event-listener": "catalog:",
     "@solid-primitives/keyed": "catalog:",
+    "@solid-primitives/media": "catalog:",
     "@solid-primitives/mutation-observer": "^1.2.4",
     "@solid-primitives/resize-observer": "catalog:",
     "@solid-primitives/storage": "catalog:",
@@ -90,6 +91,6 @@
     "vitest": "catalog:"
   },
   "conciv": {
-    "testBudget": 129
+    "testBudget": 136
   }
 }

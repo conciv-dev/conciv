@@ -1,6 +1,7 @@
 import {Effect, Layer} from 'effect'
 import {z} from 'zod'
 import {Plugin} from '@conciv/backend-plugin-api/effect'
+import {devtoolsHooks} from './devtools.js'
 import {diagnosticsLayer} from './diagnostics.js'
 import {causeFrom, tanstackErrors} from './errors/errors.js'
 import {Definition} from './rpc.js'
@@ -48,5 +49,6 @@ export default Plugin.define({
           ),
         )
       yield* register(ctx, tanstack)
+      yield* ctx.bundler.transform((editor) => editor.add(devtoolsHooks(ctx.location.directory)))
     }),
 })

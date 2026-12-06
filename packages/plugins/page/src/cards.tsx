@@ -44,14 +44,14 @@ const ConsolePayload = pageOperation('console').output
 
 const TIME_FORMAT = new Intl.DateTimeFormat(undefined, {hour: '2-digit', minute: '2-digit', second: '2-digit'})
 
-const CONSOLE_LIST = `m-0 p-0 list-none block w-full max-h-[13.75rem] overflow-auto text-[length:var(--chat-text-xs)] ${SUNKEN_SURFACE}`
-const LEVEL = 'text-[length:var(--chat-text-xs)] flex-none w-10 uppercase [font-family:var(--chat-mono)]'
+const CONSOLE_LIST = `p-0 list-none block w-full max-h-55 overflow-auto text-chat-xs leading-inherit ${SUNKEN_SURFACE}`
+const LEVEL = 'text-cap-box text-chat-xs leading-inherit flex-none w-10 uppercase font-chat-mono'
 const LEVEL_QUIET = `${LEVEL} text-chat-text-3`
 const LEVEL_DANGER = `${LEVEL} text-chat-danger`
-const TIME = 'text-[length:var(--chat-text-xs)] flex-none text-chat-text-3 [font-family:var(--chat-mono)] tabular-nums'
+const TIME = 'text-cap-box text-chat-xs leading-inherit flex-none text-chat-text-3 font-chat-mono tabular-nums'
 const TEXT =
-  'text-[length:var(--chat-text-sm)] flex-1 min-w-0 whitespace-pre-wrap [color:var(--chat-text)] [font-family:var(--chat-mono)] [overflow-wrap:anywhere]'
-const TEXT_DANGER = `${DANGER_TEXT_CLASS} flex-1 min-w-0 [overflow-wrap:anywhere]`
+  'text-cap-box text-chat-sm leading-inherit flex-1 min-w-0 whitespace-pre-wrap text-chat-text font-chat-mono wrap-anywhere'
+const TEXT_DANGER = `text-cap-box ${DANGER_TEXT_CLASS} flex-1 min-w-0 wrap-anywhere`
 
 const ERROR_LEVELS: readonly string[] = ['error', 'uncaught', 'unhandled']
 
@@ -92,7 +92,7 @@ export function ConsoleCard(props: ToolProps): JSX.Element {
                 when={entries().length > 0}
                 fallback={<p class={QUIET_TEXT_CLASS}>the page logged nothing to the console</p>}
               >
-                <p class="m-0">
+                <p>
                   <PageValueChip value={lineLabel(entries().length)} />
                 </p>
                 <ul class={CONSOLE_LIST}>
@@ -122,11 +122,11 @@ const [SingleEffect, EffectList] = pageOperation('effect').output.options
 
 const EFFECT_NAME_KEYS: readonly string[] = ['effect']
 
-const EFFECT_LIST = 'm-0 p-0 list-none flex flex-col gap-1.5'
-const ROW = 'text-[length:var(--chat-text-sm)] m-0 flex gap-2 items-center'
-const EFFECT_NAME = '[color:var(--chat-text)] [font-family:var(--chat-mono)] min-w-0 [overflow-wrap:anywhere]'
-const DESCRIPTION = 'text-[length:var(--chat-text-xs)] flex-1 min-w-0 text-chat-text-3'
-const STATE = 'text-[length:var(--chat-text-xs)] flex-none text-chat-text-2'
+const EFFECT_LIST = 'p-0 list-none flex flex-col gap-1.5'
+const ROW = 'text-chat-sm leading-inherit flex gap-2 items-center'
+const EFFECT_NAME = 'text-chat-text font-chat-mono min-w-0 wrap-anywhere'
+const DESCRIPTION = 'text-chat-xs leading-inherit flex-1 min-w-0 text-chat-text-3'
+const STATE = 'text-chat-xs leading-inherit flex-none text-chat-text-2'
 
 type EffectRow = {name: string; description: string | undefined; enabled: boolean}
 
@@ -200,10 +200,9 @@ const TrackPayload: z.ZodType<Pick<TrackReport, 'components' | 'note'>> = z.loos
   note: z.string().optional(),
 })
 
-const HEADLINE = 'text-[length:var(--chat-text-sm)] m-0 flex flex-wrap gap-x-2 gap-y-0.5 items-baseline'
-const COMPONENT_NAME = '[color:var(--chat-text-hi)] [font-family:var(--chat-mono)] min-w-0 [overflow-wrap:anywhere]'
-const SOURCE_LOCATION =
-  'text-[length:var(--chat-text-xs)] text-chat-text-3 [font-family:var(--chat-mono)] min-w-0 [overflow-wrap:anywhere]'
+const HEADLINE = 'text-chat-sm leading-inherit flex flex-wrap gap-x-2 gap-y-0.5 items-baseline'
+const COMPONENT_NAME = 'text-chat-text-hi font-chat-mono min-w-0 wrap-anywhere'
+const SOURCE_LOCATION = 'text-chat-xs leading-inherit text-chat-text-3 font-chat-mono min-w-0 wrap-anywhere'
 
 function renderLabel(renders: number): string {
   return countLabel(renders, 'render', 'renders')
@@ -352,7 +351,7 @@ export function ReadBulkCard(props: ToolProps): JSX.Element {
           <Match when={matches()}>
             {(found) => (
               <>
-                <p class="m-0">
+                <p>
                   <PageValueChip value={matchLabel(found().count)} />
                 </p>
                 <Show when={found().elements.length > 0}>
@@ -442,12 +441,11 @@ export function EditLiveCard(props: ToolProps): JSX.Element {
 }
 
 const HTML_CLASS = 'max-w-full'
-const A11Y_LIST = `m-0 p-0 list-none max-h-[13.75rem] w-full ${SUNKEN_SURFACE} overflow-auto`
-const LIST_ITEM = `text-[length:var(--chat-text-xs)] ${LIST_ROW_CLASS}`
-const ROLE =
-  'text-[length:var(--chat-text-xs)] flex-none [color:var(--chat-accent-link)] [font-family:var(--chat-mono)]'
-const A11Y_NAME = 'flex-1 min-w-0 whitespace-nowrap text-ellipsis [color:var(--chat-text)] overflow-hidden'
-const REF = 'text-[length:var(--chat-text-xs)] flex-none text-chat-text-3 [font-family:var(--chat-mono)]'
+const A11Y_LIST = `p-0 list-none max-h-55 w-full ${SUNKEN_SURFACE} overflow-auto`
+const LIST_ITEM = `text-chat-xs ${LIST_ROW_CLASS}`
+const ROLE = 'text-cap-box text-chat-xs leading-inherit flex-none text-chat-accent-link font-chat-mono'
+const A11Y_NAME = 'text-cap-box flex-1 min-w-0 whitespace-nowrap text-ellipsis text-chat-text overflow-hidden'
+const REF = 'text-cap-box text-chat-xs leading-inherit flex-none text-chat-text-3 font-chat-mono'
 
 export type A11yNode = Partial<ReturnType<typeof buildSnapshot>[number]>
 
@@ -489,7 +487,7 @@ export function PageValueChip(props: {value: string}): JSX.Element {
   return <Chip kind="pill" tone="accent" value={props.value} />
 }
 
-export function formatHtml(src: string): string {
+function formatHtml(src: string): string {
   try {
     return html(src, {indent_size: 2, wrap_line_length: 0, preserve_newlines: false})
   } catch {

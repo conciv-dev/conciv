@@ -38,6 +38,8 @@ export interface SessionRef {
   readonly server: ServerRef
   readonly pending: boolean
   readonly location: LocationRef | undefined
+  /** @remarks The session's run, the same for every ref of the session: listed, current or attached. Reactive. */
+  readonly run: SessionRun
 }
 
 export interface ComposerFile {
@@ -218,11 +220,12 @@ export interface MountedSession extends SessionRef {
   readonly directory: string
   /** @remarks Not implemented yet. Always undefined in this version. */
   readonly local: boolean | undefined
-  readonly run: SessionRun
 }
 
 export interface SessionRun {
   status(): 'idle' | 'running'
+  /** @remarks Whether an outside agent's call into the session is going. It is not the session's own run. Reactive. */
+  outside(): 'idle' | 'running'
   interrupt(): Promise<{interrupted: boolean}>
 }
 
@@ -247,7 +250,7 @@ export interface Sessions {
   attached(): AttachedSession | undefined
 }
 
-export type PanelState = 'closed' | 'open' | 'active' | 'visible'
+export type PanelState = 'closed' | 'opening' | 'open' | 'active' | 'visible' | 'closing'
 
 export interface OpenOptions {
   readonly tab?: 'open' | 'preview' | 'append' | 'select'
@@ -276,23 +279,28 @@ export interface Layout {
    */
   close(key: string, session: SessionRef): void
   /**
-   * Closes a visible tab, else opens it.
+   * Closes the tab when it is the session's active tab, else opens it. Reads the session's active tab whether or not the
+   * widget is open, so it closes the active tab of a closed widget rather than opening it.
    *
    * @param key - `${plugin}:${tab id}`.
    * @param session - The session whose strip changes.
    */
   toggle(key: string, session: SessionRef): void
   /**
-   * Hides the pane that shows a visible tab without closing the tab. Does nothing unless `state` is "visible". Opening
-   * the tab again shows its pane.
+   * Hides the pane that shows the tab when it is the session's active tab, without closing the tab, whether or not the
+   * widget is open. Does nothing when another tab is active. Opening the tab again shows its pane.
    *
    * @param key - `${plugin}:${tab id}`.
    * @param session - The session whose pane hides.
    */
   hide(key: string, session: SessionRef): void
   /**
-   * Where a key stands. "closed" while the session's location is unknown and before the app interface mounts.
-   * Reactive.
+   * Where a key stands. "visible" while the widget is open, shows the session, and the tab is active; "open" while
+   * the widget is open, shows the session, and lists the tab but another is active; "opening" while the widget's open
+   * animation still runs for a tab that is then "visible" or "open"; "closing" while the widget's close animation runs
+   * for a tab that was "visible" or "open"; "closed" otherwise: once the widget is closed, the session is not the one
+   * shown, the tab is not in its pane strip, or before the app interface mounts. With reduced motion there is no
+   * animation, so never "opening" or "closing". Never "active". Reactive.
    *
    * @param key - `${plugin}:${tab id}`.
    * @param session - Any session.
@@ -501,7 +509,6 @@ export interface Appearance {
 
 export interface Router {
   routing(): boolean
-  path(): string
 }
 
 export interface Keybinds {
@@ -885,7 +892,8 @@ export interface UiMenuRadioGroup {
 
 /**
  * A menu row that is on or off, as a checkbox is: it shows a check while `checked`, and picking it calls
- * `onCheckedChange` with the other state. The menu closes on a pick.
+ * `onCheckedChange` with the other state. The menu closes on a pick, unless `closeOnSelect` is `false`: then it stays
+ * open, so several rows can be turned on or off in one visit.
  *
  * @example
  * ```tsx
@@ -900,6 +908,7 @@ export interface UiMenuCheckbox {
   readonly label: string
   readonly checked: boolean
   readonly disabled?: boolean
+  readonly closeOnSelect?: boolean
   onCheckedChange(checked: boolean): void
 }
 
@@ -1012,6 +1021,18 @@ export interface UiCalloutProps {
   readonly icon?: JSX.Element
   readonly children?: JSX.Element
   readonly class?: string
+}
+
+export interface UiEmptyProps {
+  readonly title: string
+  readonly icon?: JSX.Element
+  readonly description?: JSX.Element
+  readonly children?: JSX.Element
+  readonly class?: string
+}
+
+export interface UiLoadingProps {
+  readonly title: string
 }
 
 export interface UiKeybindProps {
@@ -1313,6 +1334,42 @@ export interface Ui {
    * ```
    */
   Callout(props: UiCalloutProps): JSX.Element
+  /**
+   * What a place shows when it has nothing in it: an icon tile, a title, an optional description and the actions
+   * that fill it, centred in the space it is given. The title carries the meaning; the icon is decoration.
+   *
+   * @param props - The title, an icon (shown in a tile), the description, the actions as children, and a class for the
+   * frame it sits in, such as a fixed height or a dashed border.
+   *
+   * @example
+   * ```tsx
+   * <ctx.ui.Empty
+   *   icon={<ctx.ui.Icon name="search" />}
+   *   title="No logs match these filters"
+   *   description="Try a wider time range or fewer levels."
+   * >
+   *   <ctx.ui.Button size="small" variant="neutral" onClick={clear}>
+   *     Clear filters
+   *   </ctx.ui.Button>
+   * </ctx.ui.Empty>
+   * ```
+   */
+  Empty(props: UiEmptyProps): JSX.Element
+  /**
+   * What a place shows while it loads: the app's loading indicator in an icon tile above the title, centred in the
+   * space it fills, announced as a status. Nothing of it shows for the first moment, so a load that finishes quickly
+   * never flashes it.
+   *
+   * @param props - The title, saying what is loading.
+   *
+   * @example
+   * ```tsx
+   * <Suspense fallback={<ctx.ui.Loading title="Loading the report" />}>
+   *   <Report />
+   * </Suspense>
+   * ```
+   */
+  Loading(props: UiLoadingProps): JSX.Element
   /**
    * Keys shown as chips, as menus and tooltips show shortcuts.
    *

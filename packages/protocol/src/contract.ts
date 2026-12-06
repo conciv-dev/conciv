@@ -30,6 +30,8 @@ import {credentialContract, integrationContract} from './integration-contract.js
 import {
   LogEvent,
   LogLevels,
+  LogsAttributesInput,
+  LogsAttributesOutput,
   LogsCleanupOutput,
   LogsQueryInput,
   LogsQueryOutput,
@@ -39,6 +41,37 @@ import {
 } from './schema/logs.js'
 import {RunsListInput, RunsListOutput} from './schema/runs.js'
 import {engineErrorEntries} from '@conciv/errors'
+
+export {
+  EventLevel,
+  LogBucket,
+  LogData,
+  LogEvent,
+  LogField,
+  LogLevels,
+  LogLevelScope,
+  LogOrder,
+  LogsAttributesInput,
+  LogsAttributesOutput,
+  LogsCleanupOutput,
+  LogSource,
+  LogsQueryInput,
+  LogsQueryOutput,
+  LogWhere,
+  ROW_ORDER,
+  isRowField,
+} from './schema/logs.js'
+export type {
+  ClientLogEvent,
+  LogGroup,
+  LogsAttributes,
+  LogsQuery,
+  LogsTailInput,
+  LogsWriteInput,
+  RowField,
+  SetLogLevelInput,
+} from './schema/logs.js'
+export {RunsListInput, RunsListOutput} from './schema/runs.js'
 
 const StreamChunkSchema = z.custom<ChatEvent>((value) => typeof value === 'object' && value !== null)
 
@@ -496,7 +529,7 @@ export const contract = {
   },
   meta: {
     models: oc.errors(engineContractErrors('APPROVAL_DENIED')).input(SessionIdInput).output(ChatModelsSchema),
-    harnesses: oc.output(ChatHarnessesSchema),
+    harnesses: oc.output(asyncIteratorObject(ChatHarnessesSchema)),
     commands: oc.errors(engineContractErrors('APPROVAL_DENIED')).input(SessionIdInput).output(ChatCommandsSchema),
     tools: oc.input(SessionIdInput).output(ChatToolsSchema),
     engine: oc.output(EngineStalenessSchema),
@@ -566,7 +599,14 @@ export const contract = {
     level: oc.output(asyncIteratorObject(LogLevels)),
     setLevel: oc.input(SetLogLevelInput).output(LogLevels),
     write: oc.input(LogsWriteInput).output(Ok),
-    query: oc.input(LogsQueryInput).output(LogsQueryOutput),
+    query: oc
+      .errors(engineContractErrors('LOGS_WHERE', 'LOGS_TOO_BROAD'))
+      .input(LogsQueryInput)
+      .output(LogsQueryOutput),
+    attributes: oc
+      .errors(engineContractErrors('LOGS_WHERE', 'LOGS_TOO_BROAD'))
+      .input(LogsAttributesInput)
+      .output(LogsAttributesOutput),
     tail: oc.input(LogsTailInput).output(asyncIteratorObject(LogEvent)),
     cleanup: oc.output(LogsCleanupOutput),
   },

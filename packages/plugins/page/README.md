@@ -115,7 +115,9 @@ Each card draws a `BasicTool` row (through `PageTool` in `shared.tsx`) titled wi
 card reads its element captures through the plugin's own captures query (`captures.tsx`), keyed exactly as the app
 invalidates it. An errored call never reaches a card: `PageFailedTool` is each name's `errorComponent`.
 `SessionCard` (`session-card.tsx`) is the group entry for `PAGE_SESSION_GROUP_KEY` groups and turns a run of page tool
-calls into steps.
+calls into steps. A step names the element it acted on by role and name as it was before the action: every capturing
+operation takes a `before` capture when it resolves its target (`operations.ts:capturingCall`; an acting one keeps only
+the descriptor), so a click that renames its button still reads `Clicked  button “Count is 0”`.
 
 ## Invariants
 

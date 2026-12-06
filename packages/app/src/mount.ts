@@ -1,29 +1,39 @@
 import {causeFrom, startLogger, widgetErrors} from '@conciv/errors'
+import {z} from 'zod'
 import {Cause, Deferred, Effect, Exit, Fiber, Option, Ref, Scope} from 'effect'
 import type {EngineConnectionTimings} from '@conciv/client'
 import type {GrabProvider} from '@conciv/grab'
 import type {PluginOptions} from '@conciv/frontend-plugin-api'
 import type {Entry} from '@conciv/frontend-plugin-api/host'
-import type {Engine as EngineApi, Panel as PanelApi, WidgetApi, WidgetRpc} from '@conciv/protocol/widget'
+import type {
+  Engine,
+  EngineDefinition as EngineDefinitionApi,
+  PanelDefinition as PanelDefinitionApi,
+  WidgetApi,
+  WidgetRpc,
+} from '@conciv/protocol/widget'
 import {readLogLevel, type ConcivSettingsInit, type LogLevel} from '@conciv/types/config-types'
 
 export type {ConcivSettingsInit} from '@conciv/types/config-types'
-export type {WidgetRpc} from '@conciv/protocol/widget'
+export type {Engine, WidgetRpc} from '@conciv/protocol/widget'
 
-export const Panel = 'panel' satisfies keyof WidgetApi
-export type Panel = PanelApi
+export const PanelDefinition = 'panel' satisfies keyof WidgetApi
+export type PanelDefinition = PanelDefinitionApi
 
-export const Engine = 'engine' satisfies keyof WidgetApi
-export type Engine = EngineApi
+export const EngineDefinition = 'engine' satisfies keyof WidgetApi
+export type EngineDefinition = EngineDefinitionApi
 
 export type PluginEntry = readonly [plugin: Entry, options: PluginOptions]
 
 export type ConcivInit = {
+  id?: string
   plugins?: readonly PluginEntry[]
   settings?: ConcivSettingsInit
   apiBase?: string
   grabProvider?: GrabProvider
   engineToken?: () => Promise<string>
+  /** @internal */
+  engine?: Engine
   timings?: {
     engine?: Partial<EngineConnectionTimings>
     queryRetryDelayMs?: number
@@ -36,6 +46,11 @@ export type ConcivHandle = {
   unmount: () => void
   rpc: WidgetRpc
 }
+
+const WidgetId = z
+  .string()
+  .regex(/^[A-Za-z0-9_-]{1,64}$/)
+  .optional()
 
 type Mounted = {readonly scope: Scope.Closeable; readonly widget: Deferred.Deferred<WidgetApi>}
 
@@ -55,13 +70,17 @@ function renderWidget(init: ConcivInit, el: HTMLElement, widget: Deferred.Deferr
     try: () => import('./mount-impl.js'),
     catch: (cause) => widgetErrors.MOUNT_FAILED(causeFrom(cause)),
   }).pipe(
-    Effect.flatMap(({mountImpl}) =>
-      Effect.acquireRelease(
-        Effect.try({
-          try: () => mountImpl(init, el, widget),
-          catch: (cause) => widgetErrors.MOUNT_FAILED(causeFrom(cause)),
-        }),
-        (teardown) => Effect.sync(teardown),
+    Effect.flatMap(({mountImpl, claimWidgetTab}) =>
+      claimWidgetTab(init.id).pipe(
+        Effect.flatMap((browserTab) =>
+          Effect.acquireRelease(
+            Effect.try({
+              try: () => mountImpl(init, el, widget, browserTab),
+              catch: (cause) => widgetErrors.MOUNT_FAILED(causeFrom(cause)),
+            }),
+            (teardown) => Effect.sync(teardown),
+          ),
+        ),
       ),
     ),
   )
@@ -81,6 +100,8 @@ export function createConciv(init: ConcivInit = {}): ConcivHandle {
     )
 
   const mountWidget = Effect.fn('conciv.mount')(function* (el: HTMLElement) {
+    yield* Effect.annotateCurrentSpan('widget', init.id)
+    if (!WidgetId.safeParse(init.id).success) return yield* Effect.fail(widgetErrors.INVALID_ID())
     if (Option.isSome(yield* Ref.get(mounted))) return
     const scope = yield* Scope.make()
     const widget = yield* Deferred.make<WidgetApi>()
@@ -151,7 +172,7 @@ export function mountConciv(plugins: readonly PluginEntry[] = [], logLevel?: Log
   const el = document.createElement('div')
   el.setAttribute('data-conciv-script-root', '')
   document.body.appendChild(el)
-  return createConciv({plugins, logLevel})
+  return createConciv({id: 'conciv', plugins, logLevel})
     .mount(el)
     .catch((error: unknown) => {
       el.remove()

@@ -19,10 +19,10 @@ import * as Tab from '../tab.js'
 import * as Job from '../job.js'
 import * as Credential from '../credential.js'
 import * as Integration from '../integration.js'
-import type {IntegrationMethodRegistration} from '@conciv/backend-plugin-api/effect/plugin'
+import type {IntegrationMethodRegistration, LogsDomain} from '@conciv/backend-plugin-api/effect/plugin'
 import * as InstructionEntry from '../session/instruction-entry.js'
 import * as Rpc from '../rpc.js'
-import {engineErrors, permissionErrors, pluginHostErrors} from '@conciv/errors'
+import {causeFrom, engineErrors, permissionErrors, pluginHostErrors, toolErrors} from '@conciv/errors'
 import type {DeepMutable} from '../schema.js'
 import * as Skill from '../skill.js'
 import * as Tool from '../tool.js'
@@ -62,6 +62,19 @@ export const ServersSource = Context.Service<Servers>('@conciv/ServersSource')
 export const BundlerSource = Context.Service<Bundler.BundlerBridge | undefined>('@conciv/BundlerSource')
 export const EditorSource =
   Context.Service<(file: string, line?: number, column?: number) => void>('@conciv/EditorSource')
+export const LogsSource = Context.Service<LogsDomain>('@conciv/LogsSource')
+
+export const readBundler = <A>(
+  bundler: Bundler.BundlerBridge | undefined,
+  action: string,
+  read: (current: Bundler.BundlerBridge) => A | Promise<A>,
+) =>
+  bundler === undefined
+    ? Effect.fail(toolErrors.BUNDLER_UNAVAILABLE())
+    : Effect.tryPromise({
+        try: async () => read(bundler),
+        catch: (error) => toolErrors.BUNDLER_FAILED({action, ...causeFrom(error)}),
+      })
 
 export const make = Effect.fn('PluginHost.make')(function* (
   plugin: Pick<Interface, 'list'> & {readonly bundler: State.Transform<BundlerRegistry>},
@@ -87,6 +100,7 @@ export const make = Effect.fn('PluginHost.make')(function* (
   const integration = yield* Integration.Service
   const servers = yield* ServersSource
   const bundler = yield* BundlerSource
+  const logs = yield* LogsSource
   const global = yield* Global.Service
   const fs = yield* FSUtil.Service
   const storageDirectory = path.join(global.state, 'plugin-storage', encodePluginId(pluginId))
@@ -133,6 +147,9 @@ export const make = Effect.fn('PluginHost.make')(function* (
         plugin.bundler((editor) => {
           callback({add: (part) => editor.add(decodeBundlerPart(part, pluginId), pluginId)})
         }),
+      config: () => readBundler(bundler, 'Unable to read the dev server config', (current) => current.config()),
+      resolve: (spec, importer) =>
+        readBundler(bundler, `Unable to resolve ${spec}`, (current) => current.resolve(spec, importer)),
     },
     credential: {
       activate: (input) => integration.connection.activate(Credential.Id.make(input.credentialId)),
@@ -278,6 +295,7 @@ export const make = Effect.fn('PluginHost.make')(function* (
         }),
     },
     storage: storage(kv, pluginId, storageDirectory),
+    logs,
     tool: {
       transform: (callback) =>
         tools.transform((editor) => {
@@ -351,6 +369,7 @@ export const make = Effect.fn('PluginHost.make')(function* (
       interrupt: (input) =>
         sessions.interrupt(input.sessionId, {resume: input.resume}).pipe(Effect.map((interrupted) => ({interrupted}))),
       wait: (input) => sessions.wait(input.sessionId),
+      runs: sessions.runs,
       instructions: {
         entry: {
           list: Effect.fn(function* (input) {

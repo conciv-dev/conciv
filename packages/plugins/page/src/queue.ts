@@ -34,7 +34,7 @@ export type QueueStart = {agentId: string; action: Queueing; toolCallId: string;
 
 type Play = (
   sessionId: SessionId,
-  play: {action: Action; agentId: string; queueId: string; actions: readonly Action[]},
+  play: {action: Action; agentId: string; toolCallId: string; queueId: string; actions: readonly Action[]},
 ) => Effect.Effect<readonly Deferred.Deferred<RequestSettlement>[], unknown>
 
 const Unconfirmed = /^\[page\.(timeout|disconnected|tab_unavailable)\]/
@@ -125,7 +125,12 @@ export const makeQueues = Effect.fn('PageQueue.makeQueues')(function* (deps: {
       try: () => ({action: Action.parse({...given.action, type: 'queue'}), actions: actions.map(toAction)}),
       catch: (error) => error,
     })
-    const played = yield* deps.play(sessionId, {...parsed, agentId: given.agentId, queueId})
+    const played = yield* deps.play(sessionId, {
+      ...parsed,
+      agentId: given.agentId,
+      toolCallId: given.toolCallId,
+      queueId,
+    })
     const entry: QueueEntry = {
       queueId,
       sessionId,

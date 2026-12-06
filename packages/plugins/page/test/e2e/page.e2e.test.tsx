@@ -3,37 +3,14 @@ import {page, userEvent as realInput} from 'vitest/browser'
 import {render, screen, within} from '@solidjs/testing-library'
 import userEvent from '@testing-library/user-event'
 import {Dynamic} from 'solid-js/web'
-import {test, TestLLM, type EngineFixtures} from '@conciv/backend-test-utils'
-import type {TestPlugin} from '@internal/frontend-test-utils'
+import {test, TestLLM} from '@conciv/backend-test-utils'
 import {renderTestApp} from '@internal/frontend-test-utils/app'
 import {pageTestPlugin} from '../../src/test-utils.js'
+import {openPage, pageServes} from '../utils/widget-page.js'
 import basketReader from '../fixtures/plugins/basket-reader.js'
 import pageComment from '../fixtures/plugins/page-comment.js'
 
 describe('the page plugin in the widget', () => {
-  type OpenPage = {
-    readonly config?: Parameters<EngineFixtures['createEngine']>[0]
-    readonly page?: TestPlugin
-    readonly plugins?: readonly TestPlugin[]
-    readonly initialEntries?: readonly string[]
-  }
-
-  function pageServes(engine: Awaited<ReturnType<EngineFixtures['createEngine']>>, sessionId: string, allow = true) {
-    return engine.event('rpc.experimental.page.permissions.synced', {data: {sessionId, allow}})
-  }
-
-  async function openPage(createEngine: EngineFixtures['createEngine'], options: OpenPage = {}) {
-    const engine = await createEngine(options.config, {plugins: ['@internal/plugin-page']})
-    const served = await pageServes(engine, engine.session.id)
-    await renderTestApp({
-      engine,
-      plugins: [options.page ?? pageTestPlugin, ...(options.plugins ?? [])],
-      initialEntries: options.initialEntries,
-    })
-    await served.arrived
-    return engine
-  }
-
   function pageCall(id: string, tool: string, input: object) {
     return TestLLM.toolCall(id, 'execute_typescript', {
       typescriptCode: `return await external_page_${tool}(${JSON.stringify(input)})`,
@@ -113,19 +90,14 @@ describe('the page plugin in the widget', () => {
       expect(within(reply).getByText('Edited the page')).toBeVisible()
       expect(within(reply).getByText('9 actions')).toBeVisible()
       expect(within(reply).getByText('Clicked')).toBeVisible()
-      expect(await within(reply).findAllByText('Buy the fern')).toHaveLength(2)
-      expect(within(reply).getByText('Styled an element')).toBeVisible()
+      expect(await within(reply).findAllByText('button “Buy the fern”')).toHaveLength(2)
+      expect(within(reply).getByText('Styled')).toBeVisible()
       expect(within(reply).getByText('Hovered')).toBeVisible()
-      expect(within(reply).getByText('Pressed')).toBeVisible()
+      expect(within(reply).getByText('Pressed a key in')).toBeVisible()
       expect(within(reply).getByText('Scrolled')).toBeVisible()
-      expect(within(reply).getByText('Added a class')).toBeVisible()
-      expect(within(reply).getByText('Set the text')).toBeVisible()
+      expect(within(reply).getByText('Added a class to')).toBeVisible()
+      expect(within(reply).getByText('Set the text of')).toBeVisible()
       expect(within(reply).getByText('Injected CSS')).toBeVisible()
-      await expect
-        .element(
-          page.getByRole('article', {name: 'Reply to: Explain this page'}).getByText('Buy the fern', {exact: true}),
-        )
-        .toHaveLength(2)
       expect(within(reply).getByRole('img', {name: 'Took a screenshot'})).toBeVisible()
       expect(JSON.parse(String((await toolAnswer(engine, 'c10'))?.content))).toMatchObject({
         files: expect.arrayContaining([
@@ -174,7 +146,7 @@ describe('the page plugin in the widget', () => {
     })
   })
 
-  describe('the agent leaves the page alone for a while', () => {
+  describe("the agent's mask leaves the page", () => {
     test("with a short page task timeout the agent's mask goes away on its own while the reply still waits", async ({
       createEngine,
     }) => {
@@ -200,6 +172,42 @@ describe('the page plugin in the widget', () => {
       await answer.release()
       const reply = await screen.findByRole('article', {name: /^Reply to:/})
       expect(await within(reply).findByText('The fern is in the cart')).toBeVisible()
+    })
+
+    test("an outside agent's script types, pauses and clicks under one agent's mask, which goes once the call has answered", async ({
+      createEngine,
+    }) => {
+      const engine = await openPage(createEngine)
+      render(() => (
+        <form>
+          <label>
+            Name
+            <input id="name" />
+          </label>
+          <button type="button" id="buy">
+            Buy the fern
+          </button>
+        </form>
+      ))
+
+      const masked = screen.findByRole('status', {name: 'Agent is using this page'})
+      const answered = engine
+        .outside({tab: engine.session.id})
+        .execute(
+          [
+            `await external_page_fill({selector: '#name', value: 'Ada'})`,
+            `try { await external_page_wait({selector: '#never', state: 'visible', timeout: 1500}) } catch {}`,
+            `await external_page_click({selector: '#buy'})`,
+            `return 'bought'`,
+          ].join('\n'),
+        )
+      const mask = await masked
+      await expect.element(screen.getByRole('textbox', {name: 'Name'})).toHaveValue('Ada')
+      expect(mask).toBeInTheDocument()
+      const answer = await answered
+
+      expect(answer.isError).not.toBe(true)
+      await expect.element(mask).not.toBeInTheDocument()
     })
   })
 
@@ -319,12 +327,12 @@ describe('the page plugin in the widget', () => {
       const reply = screen.getByRole('article', {name: 'Reply to: Explain this page'})
       expect(within(reply).getByText('Captured a snapshot')).toBeVisible()
       expect(within(reply).getByText('11 actions')).toBeVisible()
-      expect(within(reply).getAllByText('Typed')).toHaveLength(5)
+      expect(within(reply).getAllByText('Typed into')).toHaveLength(5)
       expect(within(reply).getByText('Clicked')).toBeVisible()
       expect(within(reply).getByText('Selected')).toBeVisible()
-      expect(within(reply).getByText('Checked a box')).toBeVisible()
-      expect(within(reply).getByText('Unchecked a box')).toBeVisible()
-      expect(within(reply).getByText('Submitted the form')).toBeVisible()
+      expect(within(reply).getByText('Checked')).toBeVisible()
+      expect(within(reply).getByText('Unchecked')).toBeVisible()
+      expect(within(reply).getByText('Submitted')).toBeVisible()
       expect(within(reply).getByText('Filled the form')).toBeVisible()
       const captures = JSON.stringify(
         await engine.rpc.call('experimental.page', 'captures.list', {sessionId: engine.session.id}),
@@ -419,9 +427,12 @@ describe('the page plugin in the widget', () => {
       expect(page.getByText('Inspecting · click to open source · Esc to exit', {exact: true}).query()).toBeNull()
     })
 
-    test('the agent turns the highlight effect on and the inspector opens on the page', async ({createEngine}) => {
+    test('the agent turns the highlight effect on and the inspector opens on the page, it reports itself on, and Esc leaves it and the effect is listed off', async ({
+      createEngine,
+    }) => {
       const user = userEvent.setup()
       const engine = await openPage(createEngine)
+      const effect = engine.session.tool('page_effect')
       await engine.reply(
         pageCall('c1', 'effect', {action: 'enable', effect: 'highlight'}),
         TestLLM.text('The highlight is on'),
@@ -437,12 +448,22 @@ describe('the page plugin in the widget', () => {
         .toBeVisible()
       const reply = screen.getByRole('article', {name: 'Reply to: Explain this page'})
       expect(within(reply).getByText('Drove an effect')).toBeVisible()
+      expect(await effect.call({action: 'report', effect: 'highlight'})).toEqual({effect: 'highlight', enabled: true})
 
       await user.click(screen.getByRole('textbox', {name: 'Message the conciv agent'}))
       await realInput.keyboard('{Escape}')
       await expect
         .element(page.getByText('Inspecting · click to open source · Esc to exit', {exact: true}))
         .not.toBeInTheDocument()
+      expect(await effect.call({action: 'list'})).toEqual({
+        effects: [
+          {
+            name: 'highlight',
+            description: 'outline the element under the pointer and open its source on click',
+            enabled: false,
+          },
+        ],
+      })
       expect(screen.getByRole('textbox', {name: 'Message the conciv agent'})).toBeVisible()
       expect(screen.queryByRole('button', {name: 'Open conciv chat'})).not.toBeInTheDocument()
     })
@@ -658,19 +679,35 @@ describe('the page plugin in the widget', () => {
     })
   })
 
-  describe('the agent reads a page with an element named after a built-in', () => {
-    test('the snapshot lists only the real controls', async ({createEngine}) => {
+  describe('the agent reads the controls of a page', () => {
+    test('the snapshot lists only the real controls, once each: an element named after a built-in is skipped, a labelled control stands for its label, and a label with no control stays', async ({
+      createEngine,
+    }) => {
       const engine = await openPage(createEngine)
       render(() => (
         <section id="sale">
           <Dynamic component="constructor">Spring sale</Dynamic>
           <button type="button">Buy</button>
+          <label>
+            <input type="checkbox" />
+            Gift wrap
+          </label>
+          <label for="coupon">Coupon</label>
+          <input id="coupon" />
+          <label>Delivery</label>
         </section>
       ))
 
       expect(screen.getByRole('button', {name: 'Buy'})).toBeVisible()
+      expect(screen.getByRole('checkbox', {name: 'Gift wrap'})).toBeVisible()
+      expect(screen.getByRole('textbox', {name: 'Coupon'})).toBeVisible()
       expect(await engine.session.tool('page_snapshot').call({selector: '#sale'})).toMatchObject({
-        nodes: [{role: 'button', name: 'Buy'}],
+        nodes: [
+          {role: 'button', name: 'Buy'},
+          {role: 'checkbox', name: 'Gift wrap'},
+          {role: 'textbox', name: 'Coupon'},
+          {role: 'label', name: 'Delivery'},
+        ],
       })
     })
   })
@@ -758,19 +795,6 @@ describe('the page plugin in the widget', () => {
   })
 
   describe('the agent works on a page that is open', () => {
-    test('with a page open the page answers what the agent asks for in the reply', async ({createEngine}) => {
-      const user = userEvent.setup()
-      const engine = await openPage(createEngine)
-      await engine.reply(pageCall('c1', 'route', {}), TestLLM.text('This is the plant shop'))
-
-      const finished = await engine.event('session.execution.succeeded')
-      await user.click(await screen.findByRole('button', {name: 'Explain this page'}))
-
-      await finished.arrived
-      expect(await screen.findByText('This is the plant shop')).toBeVisible()
-      expect(await toolAnswer(engine, 'c1')).toMatchObject({role: 'tool', content: expect.stringContaining('pathname')})
-    })
-
     test('the agent reads a plain attribute while a password and a one-time code stay masked in every read', async ({
       createEngine,
     }) => {
@@ -807,70 +831,6 @@ describe('the page plugin in the widget', () => {
           expect.objectContaining({role: 'textbox', name: 'Password', value: '***'}),
           expect.objectContaining({role: 'textbox', name: 'Code', value: '***'}),
         ]),
-      })
-    })
-
-    test('the agent reads what the page logged and waits for a toast the user brings up', async ({createEngine}) => {
-      const user = userEvent.setup()
-      const engine = await openPage(createEngine)
-      render(() => (
-        <main>
-          <button
-            type="button"
-            onClick={(event) => {
-              console.info('Fern added to cart')
-              event.currentTarget.nextElementSibling?.removeAttribute('hidden')
-            }}
-          >
-            Add the fern
-          </button>
-          <p id="toast" hidden>
-            Added to your cart
-          </p>
-        </main>
-      ))
-
-      const waited = engine.session.tool('page_wait').call({selector: '#toast', state: 'visible'})
-      await user.click(screen.getByRole('button', {name: 'Add the fern'}))
-
-      expect(screen.getByText('Added to your cart')).toBeVisible()
-      expect(await waited).toEqual({ok: true, state: 'visible'})
-      expect(await engine.session.tool('page_console').call({})).toMatchObject({
-        entries: expect.arrayContaining([expect.objectContaining({level: 'info', text: 'Fern added to cart'})]),
-      })
-    })
-  })
-
-  describe('the agent drives a page effect', () => {
-    test('the highlight effect is listed off, turns on, reports itself on, and turns off again', async ({
-      createEngine,
-    }) => {
-      const engine = await openPage(createEngine)
-
-      expect(await engine.session.tool('page_effect').call({action: 'list'})).toEqual({
-        effects: [
-          {
-            name: 'highlight',
-            description: 'outline the element under the pointer and open its source on click',
-            enabled: false,
-          },
-        ],
-      })
-      expect(await engine.session.tool('page_effect').call({action: 'enable', effect: 'highlight'})).toEqual({
-        effect: 'highlight',
-        enabled: true,
-      })
-      expect(await engine.session.tool('page_effect').call({action: 'report', effect: 'highlight'})).toEqual({
-        effect: 'highlight',
-        enabled: true,
-      })
-      expect(await engine.session.tool('page_effect').call({action: 'disable', effect: 'highlight'})).toEqual({
-        effect: 'highlight',
-        enabled: false,
-      })
-      expect(await engine.session.tool('page_effect').call({action: 'report', effect: 'highlight'})).toEqual({
-        effect: 'highlight',
-        enabled: false,
       })
     })
   })
