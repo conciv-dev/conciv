@@ -3,7 +3,8 @@ import {ScrollArea as Ark} from '@ark-ui/solid/scroll-area'
 
 const SCROLLBAR =
   'flex p-0.5 opacity-0 pointer-events-none trans-op data-hover:opacity-100 data-scrolling:opacity-100 data-hover:pointer-events-auto data-scrolling:pointer-events-auto data-vertical:w-2 data-horizontal:h-2 data-vertical:not-data-overflow-y:hidden data-horizontal:not-data-overflow-x:hidden'
-const THUMB = 'w-full rounded-chat-pill bg-chat-accent-link data-horizontal:w-auto data-horizontal:h-full'
+const THUMB =
+  'w-full rounded-chat-pill bg-chat-text/32 hover:bg-chat-text/50 trans-bg data-horizontal:w-auto data-horizontal:h-full'
 
 function Scrollbar(props: ComponentProps<typeof Ark.Scrollbar>) {
   const [local, rest] = splitProps(props, ['class'])
