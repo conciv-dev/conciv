@@ -71,9 +71,9 @@ zod, `@tanstack/history`.
   - `snapshotCommands(stack: Stack): HistoryCommand[]`
   - `replay(commands: readonly HistoryCommand[]): Stack | undefined`
 
-- [ ] **Step 1: Write the failing test** `history-log.unit.test.ts`. Use one `test.each` with the name
-  `'$name: the engine’s snapshot plus the diff replays to the live stack'`. Each row is a list of events from
-  `test/utils/stack-events.ts`, cut at a `base` position. The rows:
+- [ ] **Step 1: Write the failing test** `history-log.unit.test.ts`. Write one `test` (one budget case), named
+  `'the engine’s snapshot plus the diff replays to the live stack, past the cap too, and a log that does not fit replays to what fits'`.
+  Loop inside it over these rows of events from `test/utils/stack-events.ts`, each cut at a `base` position:
   1. push one;
   2. replace;
   3. go back two;
@@ -87,10 +87,12 @@ zod, `@tanstack/history`.
   const next = after.reduce(step, base)
   expect(replay([...snapshotCommands(base), ...commandsBetween(base, next)])).toEqual(next)
   ```
-  Then two direct assertions:
+  Then these assertions:
   ```ts
   expect(replay([])).toBeUndefined()
   expect(replay([{type: 'entry', index: 3, href: '/x', state: {}}, {type: 'index', index: 9}])).toBeUndefined()
+  const keyless = replay([{type: 'entry', index: 0, href: '/a', state: {}}, {type: 'index', index: 0}])
+  expect(keyless?.entries[0]?.state).toEqual({key: expect.any(String), __TSR_index: 0})
   ```
 - [ ] **Step 2: Run** `pnpm vitest run test/unit/history-log.unit.test.ts` in `packages/storage-history`. It should
   FAIL because the module is missing.
@@ -98,7 +100,8 @@ zod, `@tanstack/history`.
   - Two entries match when their `href` and `state.key` are equal. An entry without a key matches nothing.
   - `entry` commands carry the state without `__TSR_index`.
   - `replay` skips an `entry` past the end and an `index` out of range, keeps the last 100 entries, renumbers them
-    (`renumbered`) and clamps the index.
+    (`renumbered`) and clamps the index. An entry whose state has no `key` gets `freshState(position)`, as
+    `decodeStack` does today. The fakes and the tests seed entries with only an `href`.
 - [ ] **Step 4: Run** the same command. Expected: PASS. Then run the gates for `@conciv/protocol` and
   `@internal/storage-history`.
 - [ ] **Step 5: Commit** `feat(storage-history): a history change as commands, and their replay`.
@@ -223,7 +226,12 @@ zod, `@tanstack/history`.
 ### Task 4: Docs and changeset
 
 **Files:**
-- **storage-history:** `packages/storage-history/src/README.md`, and the `package.json` `description`.
+- **storage-history:** `packages/storage-history/src/README.md` and the `package.json` `description`. The README
+  changes:
+  - Overview and Interface: `history-log.ts` replaces `codec.ts`, and the adapter is `read` / `append`;
+  - Invariants: "decoded and was not fresh" becomes "the log replayed to a stack"; the write invariants describe
+    `base` and the rebuild triggers;
+  - Verification lists the test files.
 - **frontend-defaults:** `packages/frontend-defaults/src/README.md:13,30` (`history.append`).
 - **engine:**
   - `packages/backend-defaults/src/db/README.md:10`: the two tables and the migration name;

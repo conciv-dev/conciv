@@ -48,7 +48,8 @@ today. `index`, `from` and `count` are integers from 0 to 100; `href` is at most
 - `snapshotCommands(stack: Stack): HistoryCommand[]`: an `entry` for each entry, then `index`.
 - `replay(commands: readonly HistoryCommand[]): Stack | undefined`: applies the commands to an empty list, numbers
   the entries, keeps the last 100, and clamps the index. It never throws. A command that does not fit (an `entry` past
-  the end, an `index` out of range) is skipped. No entries left answers `undefined`: nothing to restore.
+  the end, an `index` out of range) is skipped. An entry whose state has no `key` gets a fresh one, as `codec.ts` does
+  today. No entries left answers `undefined`: nothing to restore.
 - The rule the tests hold: `replay([...snapshotCommands(base), ...commandsBetween(base, next)])` equals `next`, for
   `next` one step from `base` and several steps from it, past the cap too.
 
