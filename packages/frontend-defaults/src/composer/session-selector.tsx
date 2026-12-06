@@ -140,11 +140,13 @@ export function SessionSelector(props: {
   const navigate = useNavigate()
   const search = () => (routeSearch().sessionSearch ?? '').trim()
   const allProjects = () => routeSearch().allProjects ?? false
-  const writeSearch = (patch: {sessionSearch?: string; allProjects?: boolean}) =>
-    void navigate({to: '.', search: (previous) => ({...previous, ...patch}), replace: true})
-  const searchWriter = createDebouncer((sessionSearch: string) => writeSearch({sessionSearch}), {
-    wait: waits().searchWaitMs,
-  })
+  const searchWriter = createDebouncer(
+    (sessionSearch: string) =>
+      void navigate({to: '.', search: (previous) => ({...previous, sessionSearch}), replace: true}),
+    {
+      wait: waits().searchWaitMs,
+    },
+  )
   const typed = (details: {inputValue: string; reason?: string}) => {
     if (details.reason !== 'input-change' && details.reason !== 'clear-trigger' && details.reason !== 'script') return
     setPicker('typed', details.inputValue)
@@ -382,7 +384,9 @@ export function SessionSelector(props: {
             <Switch.Root
               class="px-optical-inset min-h-11"
               checked={allProjects()}
-              onCheckedChange={(details) => writeSearch({allProjects: details.checked})}
+              onCheckedChange={(details) =>
+                void navigate({to: '.', search: (previous) => ({...previous, allProjects: details.checked})})
+              }
             >
               <Switch.Control>
                 <Switch.Thumb />

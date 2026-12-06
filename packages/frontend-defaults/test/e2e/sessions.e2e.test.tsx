@@ -520,7 +520,7 @@ describe('a run fails with a message queued', () => {
 })
 
 describe('quick terminal', () => {
-  test('the user opens the quick terminal on the latest session with the hotkey, splits it with Mod+D, closes one of the two panes, closes it with the hotkey, reopens it to split it, goes back through its panes to where it was opened and forward again to close it with the button, opened from the panel it closes back to the panel, and Escape while it is still opening goes back to the panel so the next one closes back to the panel too', async () => {
+  test('the user opens the quick terminal on the latest session with the hotkey, splits it with Mod+D, closes one of the two panes, closes it with the hotkey, reopens it to split it, goes back through its panes to where it was opened and forward again to close it with the button, opened from the panel it closes back to the panel, Escape while it is still opening goes back to the panel so the next one closes back to the panel too, and the panel opened from the quick terminal goes Back to it', async () => {
     const mod = resolveModifier('Mod')
     const user = userEvent.setup()
     const engine = shellEngine()
@@ -593,6 +593,14 @@ describe('quick terminal', () => {
     await user.click(within(afterEscape).getByRole('link', {name: 'Close quick terminal'}))
     await expect.element(page.getByRole('dialog', {name: 'conciv quick terminal', exact: true})).not.toBeInTheDocument()
     expect(await screen.findByRole('textbox', {name: 'Message the conciv agent'})).toBeVisible()
+
+    await user.keyboard(`{${mod}>}\`{/${mod}}`)
+    expect(await screen.findByRole('dialog', {name: 'conciv quick terminal'})).toBeVisible()
+    await user.keyboard(`{${mod}>}.{/${mod}}`)
+    await expect.element(page.getByRole('dialog', {name: 'conciv quick terminal', exact: true})).not.toBeInTheDocument()
+    const chat = await screen.findByRole('dialog', {name: 'conciv chat agent'})
+    await user.click(within(chat).getByRole('button', {name: 'Back'}))
+    expect(await screen.findByRole('dialog', {name: 'conciv quick terminal'})).toBeVisible()
   })
 })
 
