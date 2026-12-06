@@ -149,7 +149,7 @@ started. The script keeps running. The agent reads its result with `wait_jobs`, 
 
 ## Pick the tab
 
-A call with no tab named goes to the visible tab you focused last, or the tab you focused last when none is visible. Two ids pick another one:
+A call with no tab named goes to a visible tab first, the one you focused last among them; else the tab you focused last. Two ids pick another one:
 
 - `--tab` takes a `tab` id from `tools tabs`. That is a chat session, on whichever dev server holds it.
 - `--tab-id` takes a browser tab id inside that session. Every browser tab with the panel open joins the session.

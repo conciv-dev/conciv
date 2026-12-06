@@ -131,5 +131,8 @@ export type Info<
   readonly description: string
   execute(input: InputValue<Input>, context: ExecuteContext<InTab>): Effect.Effect<Result<Output>, Error>
   readonly output?: Output
-  readonly options?: Options & {readonly inTab?: InTab}
-}
+} & Placement<InTab>
+
+export type Placement<InTab extends boolean> = [InTab] extends [true]
+  ? {readonly options: Options & {readonly inTab: true}}
+  : {readonly options?: Options & {readonly inTab?: InTab}}

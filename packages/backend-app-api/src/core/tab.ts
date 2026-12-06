@@ -5,7 +5,7 @@ import type {BrowserTab, BrowserTabOpen, BrowserTabList, BrowserTabsChange} from
 
 export type Outcome = 'closed' | 'replaced'
 
-const SERVING = 'the visible tab the user focused last, else the tab focused last'
+const SERVING = 'a visible tab first, the one the user focused last among them; else the tab focused last'
 
 export const TAB_ID_DESCRIPTION = `A tab id from browser_tabs.list. Leave it out for the first tab listed: ${SERVING}.`
 

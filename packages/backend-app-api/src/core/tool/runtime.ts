@@ -171,7 +171,11 @@ const inTabInputJsonSchema = (
 ): JsonSchema.JsonSchema => {
   if (schema.type !== 'object') throw toolErrors.IN_TAB_INPUT_NOT_OBJECT({id: effectiveName(tool)})
   const {$schema: _, ...tabId} = toJSONSchema(BrowserTabId.describe(TAB_ID_DESCRIPTION), {target: 'draft-2020-12'})
-  return {...schema, properties: {...(isRecord(schema.properties) ? schema.properties : {}), tabId}}
+  return {
+    ...schema,
+    properties: {...(isRecord(schema.properties) ? schema.properties : {}), tabId},
+    ...(typeof schema.maxProperties === 'number' ? {maxProperties: schema.maxProperties + 1} : {}),
+  }
 }
 
 const outputJsonSchema = (schema: Tool.ValueSchema): JsonSchema.JsonSchema => {

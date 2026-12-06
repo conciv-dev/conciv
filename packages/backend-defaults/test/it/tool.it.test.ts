@@ -21,7 +21,7 @@ describe.concurrent('plugin tools', () => {
     )
   })
 
-  test('a tool with an invalid name or the reserved name execute is refused at load and the other tools still answer; a tool that runs in a browser tab is offered with tabId, refused with no tab open, runs in the visible tab focused last or in the tab named, refuses a malformed or unknown tab id, and never sees tabId', async ({
+  test('a tool with an invalid name or the reserved name execute is refused at load and the other tools still answer; a tool that runs in a browser tab is offered with tabId, refused with no tab open, runs in a visible tab first or in the tab named, refuses a malformed or unknown tab id, and never sees tabId', async ({
     createEngine,
     expect,
   }) => {
@@ -45,6 +45,7 @@ describe.concurrent('plugin tools', () => {
         tabId: {type: 'string', description: expect.stringContaining('A tab id from browser_tabs.list.')},
       },
       required: ['length'],
+      maxProperties: 2,
     })
 
     const measure = engine.session.tool('measure_in_tab_direct')
@@ -56,16 +57,25 @@ describe.concurrent('plugin tools', () => {
     const HIDDEN = 'tab_00000000-0000-4000-8000-000000000002'
     const UNKNOWN = 'tab_00000000-0000-4000-8000-000000000003'
     const widget = makeRpcClient(engine.address.apiBase, {token: engine.address.token})
+    const tabsGone = new AbortController()
+    const held: Promise<unknown>[] = []
     const open = async (id: string, visible: boolean) => {
       const opened = await engine.event('tab.opened', {data: {tabId: id}})
-      void widget.tabs
-        .open({
+      const holding = widget.tabs.open(
+        {
           sessionId: engine.session.id,
           connectionId: `connection-${id}`,
           tab: {id, url: `http://localhost:5173/${id}`, title: 'Plant shelf', focused: true, visible},
-        })
-        .catch(() => undefined)
-      await opened.arrived
+        },
+        {signal: tabsGone.signal},
+      )
+      held.push(holding)
+      await Promise.race([
+        opened.arrived,
+        holding.then((outcome) => {
+          throw new Error(`The tab ${id} ended ${String(outcome)} before it opened`)
+        }),
+      ])
     }
     await open(VISIBLE, true)
     await open(HIDDEN, false)
@@ -91,6 +101,14 @@ describe.concurrent('plugin tools', () => {
     )
     expect((await measure.failure({length: 4, tabId: UNKNOWN})).message).toContain(
       `The browser tab ${UNKNOWN} is closed or does not belong to this session. Call browser_tabs.list`,
+    )
+    tabsGone.abort()
+    await Promise.all(
+      held.map((holding) =>
+        holding.catch((error: unknown) => {
+          if (error !== tabsGone.signal.reason) throw error
+        }),
+      ),
     )
   })
 

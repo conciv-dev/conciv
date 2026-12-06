@@ -18,12 +18,13 @@ export type Info<
   Input extends Tool.ValueSchema = Tool.ValueSchema,
   Output extends Tool.ValueSchema | undefined = Tool.ValueSchema | undefined,
   InTab extends boolean = boolean,
-> = Omit<Tool.Info<Input, Output, InTab>, 'execute'> & {
-  execute(
-    input: Parameters<Tool.Info<Input, Output>['execute']>[0],
-    context: [InTab] extends [true] ? TabToolContext : ToolContext,
-  ): Promise<Tool.Result<Output>>
-}
+> = Omit<Tool.Info<Input, Output>, 'execute' | 'options'> &
+  Tool.Placement<InTab> & {
+    execute(
+      input: Parameters<Tool.Info<Input, Output>['execute']>[0],
+      context: [InTab] extends [true] ? TabToolContext : ToolContext,
+    ): Promise<Tool.Result<Output>>
+  }
 
 type Mutable<Value> = {-readonly [Key in keyof Value]: Value[Key]}
 
