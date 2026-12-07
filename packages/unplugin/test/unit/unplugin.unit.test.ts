@@ -120,13 +120,15 @@ describe.concurrent('bundler builds', () => {
 })
 
 describe('a webpack development watch build', () => {
-  test('boots the engine on a free port when the asked one is held, builds every entry with a widget client for that same port, and puts no conciv loader on a non-script module', async ({
+  test('boots the engine on a free port when the asked one is held, builds every entry with a widget client for that same port that starts the page logs at the log level and redaction saved for all projects, and puts no conciv loader on a non-script module', async ({
     project,
     webpackWatch,
     holdPort,
     expect,
   }) => {
     const root = project('app')
+    mkdirSync(join(root, 'home', 'settings'), {recursive: true})
+    writeFileSync(join(root, 'home', 'settings', 'conciv.json'), JSON.stringify({logLevel: 'debug', logRedact: true}))
     const asked = await holdPort()
     const stats = await webpackWatch({
       mode: 'development',
@@ -139,7 +141,7 @@ describe('a webpack development watch build', () => {
     })
 
     const client = join(concivStateDir(realpathSync(root)), `widget-client.${asked}.gen.js`)
-    const builtPort = Number(/startConcivWidget\((\d+), "error", false\)/.exec(readFileSync(client, 'utf8'))?.[1])
+    const builtPort = Number(/startConcivWidget\((\d+), "debug", true\)/.exec(readFileSync(client, 'utf8'))?.[1])
     expect(builtPort).not.toBe(asked)
     expect((await fetch(`http://127.0.0.1:${builtPort}/health`)).status).toBe(200)
 

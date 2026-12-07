@@ -7,15 +7,10 @@ import {crawlFrameworkPkgs} from 'vitefu'
 import {readPackageJSON} from 'pkg-types'
 import {concivStateDir, createConcivStateDir} from '@conciv/home/state-dir'
 import type {Engine, LogEntry} from '@conciv/backend/start'
-import {
-  readLogLevel,
-  readLogRedact,
-  type ConcivConfig,
-  type ConcivSettingsInit,
-  type LogLevel,
-} from '@conciv/types/config-types'
+import type {ConcivConfig, ConcivSettingsInit} from '@conciv/types/config-types'
 import {installConcivBinShim} from './bin-shim.js'
 import {readEngineLine} from './engine-log.js'
+import {readHostLogs, type HostLog} from './host-log.js'
 import {htmlTags, makeWidgetInject, type Middleware} from './widget-middleware.js'
 import {
   WIDGET_DOCK_ROUTE,
@@ -438,8 +433,7 @@ function widgetSettings(widget: ConcivConfig['widget'], docked: boolean): Conciv
 export function makeViteHook(
   options: ConcivConfig = {},
   builtins: Builtins = {},
-  logLevel?: LogLevel,
-  logRedact?: boolean,
+  hostLog?: HostLog,
 ): [DevToolsPlugin, Plugin] {
   const shutdown = createShutdownTracker()
   let engineScope = makeEngineScope()
@@ -556,11 +550,12 @@ export function makeViteHook(
     async load(id) {
       if (!isWidgetModule(id)) return null
       const engine = await runningEngine()
+      const logs = engine?.logs.current() ?? readHostLogs(options, projectRoot)
       return loadWidgetModule(id, {
         apiBase: engine === undefined ? undefined : engineApiBase(engine),
         embedEntry: builtins.embedEntry ?? '@conciv/app',
-        logLevel: readLogLevel({flag: logLevel, env: process.env.CONCIV_LOG_LEVEL, config: options.logLevel}),
-        logRedact: readLogRedact({flag: logRedact, env: process.env.CONCIV_LOG_REDACT, config: options.logRedact}),
+        logLevel: logs.level,
+        logRedact: logs.redact,
       })
     },
     transform: {
@@ -589,7 +584,11 @@ export function makeViteHook(
       const cfg = resolveConfig(options, server.config.root)
       if (!cfg.enabled) return
       const agentPath = await installConcivBinShim(concivStateDir(cfg.stateRoot))
-      const boot = () => bootEngine(server, options, agentPath, builtins.widgetPageDir)
+      const boot = async (): Promise<Engine> => {
+        const started = await bootEngine(server, options, agentPath, builtins.widgetPageDir)
+        hostLog?.follow(started)
+        return started
+      }
       const acquire = acquireEngine(server, boot, shutdown)
       const engine = Effect.runSync(Effect.cached(Effect.suspend(() => acquire.pipe(Scope.provide(engineScope.scope)))))
       booting = {engine, server}

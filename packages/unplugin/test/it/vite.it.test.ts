@@ -27,7 +27,7 @@ import {
 } from '../utils/unplugin-test.js'
 
 describe.concurrent('the vite dev server', () => {
-  test("stops the engine on Ctrl+C mid-run: no adapter file stays in the project, no agent CLI outlives it, and with logLevel info the engine's logs are stored in its database, none printed to the terminal", async ({
+  test("stops the engine on Ctrl+C mid-run: no adapter file stays in the project, no agent CLI outlives it, with logLevel info the engine's logs are stored in its database, none printed to the terminal, and with Redact logs saved for all projects the dev server's own line about a conciv command it cannot link is masked from the first line", async ({
     started,
     browser: openBrowser,
     expect,
@@ -36,10 +36,14 @@ describe.concurrent('the vite dev server', () => {
     const viteBin = join(dirname(createRequire(import.meta.url).resolve('vite/package.json')), 'bin', 'vite.js')
     const pluginEntry = pathToFileURL(join(import.meta.dirname, '..', '..', 'dist', 'vite.js')).href
     const root = tempDir('ctrl-c-')
-    const project = join(root, 'project')
+    const project = join(root, 'ada@example.com')
     const home = join(root, 'home')
     const bin = join(root, 'bin')
     for (const folder of [project, home, bin]) mkdirSync(folder)
+    mkdirSync(join(home, 'settings'))
+    writeFileSync(join(home, 'settings', 'conciv.json'), JSON.stringify({logRedact: true}))
+    mkdirSync(concivStateDir(project))
+    writeFileSync(join(concivStateDir(project), 'bin'), '')
     const pidFile = join(root, 'agent.pid')
     fakeClaude(bin, pidFile)
     writeFileSync(
@@ -87,6 +91,12 @@ describe.concurrent('the vite dev server', () => {
     const printed = [await printedErrors]
     for await (const line of lines) printed.push(line)
     expect(printed.join('\n')).not.toMatch(/watcher started|the engine started/)
+    const unlinked = printed
+      .join('\n')
+      .split('\n')
+      .find((line) => line.includes('could not link the conciv command'))
+    expect(unlinked).toContain('[REDACTED]')
+    expect(unlinked).not.toContain('ada@example.com')
   })
 
   test("a dev server whose engine port is taken still boots, with its engine on another port, a dev server started with CONCIV_SIMULATE runs its engine in simulation, and that server's plugin bundler part transforms a served module after the source stamp, serves a virtual module, and swaps its transform when its file is rewritten, while the server with widget false stamps no source", async ({
