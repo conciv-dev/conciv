@@ -3278,6 +3278,15 @@ importers:
       '@tanstack/solid-router':
         specifier: 'catalog:'
         version: 1.170.43(solid-js@1.9.20)
+      '@zag-js/anatomy':
+        specifier: 'catalog:'
+        version: 1.47.0
+      '@zag-js/core':
+        specifier: 'catalog:'
+        version: 1.47.0
+      '@zag-js/solid':
+        specifier: 1.47.0
+        version: 1.47.0(solid-js@1.9.20)
       dom-accessibility-api:
         specifier: 'catalog:'
         version: 0.6.3

@@ -27,7 +27,7 @@ const PANEL_MIN_REM: Size = {width: 22.5, height: 22.5}
 
 export type Placed = Box & Side
 type PartBox = {box: Box; shown: boolean}
-type Boxes = {
+export type Boxes = {
   launcher: PartBox & {foot: boolean}
   panel: PartBox & {side: Side}
   tab: (PartBox & {edge: TriggerEdge}) | null
@@ -114,7 +114,7 @@ export function launcherUnder(options: {panel: Box; launcher: Size; viewport: Si
   }
 }
 
-function launcherBounds(options: {viewport: Size; launcher: Size}): Bounds {
+export function launcherBounds(options: {viewport: Size; launcher: Size}): Bounds {
   const {viewport, launcher} = options
   return {
     minX: VIEWPORT_MARGIN,
