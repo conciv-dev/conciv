@@ -37,6 +37,10 @@ const WEB_LAUNCHERS = [
   {value: 'hidden', label: 'Hidden'},
 ]
 
+function sharedLevel(levels: {engine: LogLevel; widget: LogLevel} | undefined): LogLevel | undefined {
+  return levels === undefined || levels.engine !== levels.widget ? undefined : levels.engine
+}
+
 function saveError(change: {isError: boolean}): string | undefined {
   return change.isError ? SAVE_FAILED : undefined
 }
@@ -58,7 +62,7 @@ function LogsGroup(): JSX.Element {
         <SelectInput
           name="logLevel"
           options={LOG_LEVELS}
-          value={levels.data?.engine}
+          value={sharedLevel(levels.data)}
           readOnly={!levels.isSuccess}
           onChange={(level) => setLevel.mutate({level, scope: 'all'})}
         />

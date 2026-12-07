@@ -73,7 +73,7 @@ describe('moving around settings', () => {
 })
 
 describe('settings for this project and for all projects', () => {
-  test('a value saved for all projects shows here until this project overrides it, also when another client writes it, and that client turns the widget logs on and reads them back after a reconnect, with a file path and an email as written, and masked once the user turns Redact logs on in Settings, and the Log level the user picks there sets both the engine and the widget, and tabbing on to Redact logs keeps the Settings heading in the panel', async () => {
+  test('a value saved for all projects shows here until this project overrides it, also when another client writes it, and that client turns the widget logs on and reads them back after a reconnect, with a file path and an email as written, and masked once the user turns Redact logs on in Settings, and the Log level shows no level while the engine and the widget differ, and the one the user picks there sets both, even the one the engine already has, and tabbing on to Redact logs keeps the Settings heading in the panel', async () => {
     const user = userEvent.setup()
     const engine = shellEngine(createFakeEngine({settings: {'global:conciv': {colorScheme: 'dark'}}}))
     const otherClient = createORPCClient<EngineClient>(engine.connect().link)
@@ -153,8 +153,9 @@ describe('settings for this project and for all projects', () => {
         context: {reporter: '[REDACTED]'},
       })
 
+    expect(screen.getByRole('combobox', {name: 'Log level'}).textContent?.trim()).toBe('')
     await user.click(screen.getByRole('combobox', {name: 'Log level'}))
-    await user.click(await screen.findByRole('option', {name: 'Info'}))
+    await user.click(await screen.findByRole('option', {name: 'Error'}))
     await expect
       .poll(async () => {
         const levels = await afterReconnect.logs.level()
@@ -162,7 +163,7 @@ describe('settings for this project and for all projects', () => {
         await levels.return()
         return first.value
       })
-      .toMatchObject({engine: 'info', widget: 'info', redact: true})
+      .toMatchObject({engine: 'error', widget: 'error', redact: true})
 
     await user.tab()
     expect(screen.getByRole('switch', {name: 'Redact logs'})).toHaveFocus()
