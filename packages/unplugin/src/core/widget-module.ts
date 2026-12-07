@@ -101,6 +101,8 @@ export function resolveWidgetModule(id: string): string | null {
   return bareId === WIDGET_ROUTE ? WIDGET_RESOLVED_ID : null
 }
 
+export const WIDGET_RESOLVED_IDS: readonly string[] = [WIDGET_RESOLVED_ID, WIDGET_DOCK_RESOLVED_ID]
+
 export function isWidgetModule(id: string): boolean {
   return id === WIDGET_RESOLVED_ID || id === WIDGET_DOCK_RESOLVED_ID
 }

@@ -145,9 +145,9 @@ export async function register(): Promise<void> {
   if (process.env.NEXT_RUNTIME !== 'nodejs') return
   const options = readConcivOptions(process.env.CONCIV_OPTIONS ?? '{}')
   if (options.enabled === false) return
-  const hostLog = startHostLog(options, process.cwd())
+  startHostLog(options, process.cwd())
   const boot: typeof Boot = await importBesideEntry(BOOT_FILE)
-  hostLog.follow(await boot.makeEngineBooter(options, process.cwd(), {})())
+  await boot.makeEngineBooter(options, process.cwd(), {})()
 }
 
 function importBesideEntry(file: string) {

@@ -10,12 +10,13 @@ import type {Engine, LogEntry} from '@conciv/backend/start'
 import type {ConcivConfig, ConcivSettingsInit} from '@conciv/types/config-types'
 import {installConcivBinShim} from './bin-shim.js'
 import {readEngineLine} from './engine-log.js'
-import {readHostLogs, type HostLog} from './host-log.js'
+import {readHostLogs} from './host-log.js'
 import {htmlTags, makeWidgetInject, type Middleware} from './widget-middleware.js'
 import {
   WIDGET_DOCK_ROUTE,
   WIDGET_ROUTE,
   isWidgetModule,
+  WIDGET_RESOLVED_IDS,
   loadWidgetModule,
   resolveWidgetModule,
 } from './widget-module.js'
@@ -324,6 +325,14 @@ async function followBundlerChange(server: ViteDevServer, engine: Engine): Promi
 
 type EngineScope = {scope: Scope.Closeable; close: () => Promise<void>}
 
+function invalidateWidgetModules(server: ViteDevServer): void {
+  const graph = server.environments.client.moduleGraph
+  for (const id of WIDGET_RESOLVED_IDS) {
+    const loaded = graph.getModuleById(id)
+    if (loaded !== undefined) graph.invalidateModule(loaded)
+  }
+}
+
 function makeEngineScope(): EngineScope {
   const scope = Scope.makeUnsafe()
   const closed = Effect.runSync(Effect.cached(Scope.close(scope, Exit.void)))
@@ -344,6 +353,7 @@ function acquireEngine(
           logClaimFailure,
         )
         engine.bundler.changes(() => void followBundlerChange(server, engine).catch(logClaimFailure))
+        engine.logs.follow(() => invalidateWidgetModules(server))
         const deadline = server.config.server.middlewareMode ? () => {} : installShutdownDeadline(shutdown)
         return {engine, deadline}
       },
@@ -430,11 +440,7 @@ function widgetSettings(widget: ConcivConfig['widget'], docked: boolean): Conciv
   return {...widget, launcher: false, defaultOpen: true, surface: 'dock'}
 }
 
-export function makeViteHook(
-  options: ConcivConfig = {},
-  builtins: Builtins = {},
-  hostLog?: HostLog,
-): [DevToolsPlugin, Plugin] {
+export function makeViteHook(options: ConcivConfig = {}, builtins: Builtins = {}): [DevToolsPlugin, Plugin] {
   const shutdown = createShutdownTracker()
   let engineScope = makeEngineScope()
   let booting: {engine: Effect.Effect<Engine, EvlogError>; server: ViteDevServer} | undefined
@@ -584,11 +590,7 @@ export function makeViteHook(
       const cfg = resolveConfig(options, server.config.root)
       if (!cfg.enabled) return
       const agentPath = await installConcivBinShim(concivStateDir(cfg.stateRoot))
-      const boot = async (): Promise<Engine> => {
-        const started = await bootEngine(server, options, agentPath, builtins.widgetPageDir)
-        hostLog?.follow(started)
-        return started
-      }
+      const boot = () => bootEngine(server, options, agentPath, builtins.widgetPageDir)
       const acquire = acquireEngine(server, boot, shutdown)
       const engine = Effect.runSync(Effect.cached(Effect.suspend(() => acquire.pipe(Scope.provide(engineScope.scope)))))
       booting = {engine, server}

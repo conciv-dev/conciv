@@ -76,11 +76,12 @@ it is on the engine's store, host or stderr and OTLP sinks each redact the event
 (`util/observability/redact.ts`), read per event (OTLP when the record is logged, before it is buffered and encoded), and the widget's and the page's loggers redact before they send. Every other
 Node logger takes its level and redaction by the same rule from `projectLogs` in `@conciv/home/log-settings` (the
 environment read in exact case with `readLogEnv`, then the project's and the home's saved `conciv` settings, then the
-config): the bundler host's logger (`@conciv/unplugin`, which then follows the engine it started through
-`engine.logs.follow`), the widget's first values the bundler writes into the page, `conciv-try`'s (the global settings,
+config): the bundler host's logger (`@conciv/unplugin`, read once before the engine starts, since evlog's logger is
+process-wide and the engine takes it over), the widget's first values the bundler writes into the page, `conciv-try`'s (the global settings,
 and the current folder's with `--workspace .`) and the CLI's (`--log-level`, `--verbose` and `--log-redact` first, then
 the folder it runs in; it loads no conciv config). `engine.logs` (`current`, `follow`) is the engine's effective value
-for the host that started it.
+for the host that started it; the Vite plugin reads `current` for the widget module and invalidates that module on each
+`follow` value.
 
 To look at a slow turn locally, run a viewer that accepts OTLP over HTTP, for example Jaeger:
 

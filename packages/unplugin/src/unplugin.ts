@@ -117,10 +117,6 @@ export function createConcivUnplugin(builtins: Builtins = {}): UnpluginInstance<
           onPort(port)
           return makeEngineBooter({...options, port}, process.cwd(), builtins)()
         })
-        .then((started) => {
-          hostLog.follow(started)
-          return started
-        })
         .catch(reportStartFailure)
       state.slot = {stage: 'running', engine}
       return engine
@@ -168,7 +164,7 @@ export function createConcivUnplugin(builtins: Builtins = {}): UnpluginInstance<
       new compiler.webpack.EntryPlugin(compiler.context, client, {name: undefined}).apply(compiler)
     }
 
-    const [vite, serverGate] = makeViteHook(options, builtins, hostLog)
+    const [vite, serverGate] = makeViteHook(options, builtins)
     const claims = (id: string) => state.slot.stage === 'running' && isScriptModule(id)
     return [
       {
