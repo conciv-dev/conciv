@@ -9,7 +9,7 @@ import {renderTestApp} from '@internal/frontend-test-utils/app'
 describe('the Insights tab', () => {
   const minutesAgo = (minutes: number): string => new Date(Date.now() - minutes * 60_000).toISOString()
 
-  test('the user reads the overview of cost, runs and errors over a range, sees a new error arrive and opens the errors of a service from its bar, then the stored logs, filters and tails them, switches their redaction on and walks from an error log to its session and a run and back, opens the logs and runs from the tiles, reads the runs with their summary and opens a session in chat', async ({
+  test('the user reads the overview of cost, runs and errors over a range, sees a new error arrive and opens the errors of a service from its bar, then the stored logs, filters and tails them and walks from an error log to its session and a run and back, opens the logs and runs from the tiles, reads the runs with their summary and opens a session in chat', async ({
     createEngine,
   }) => {
     const user = userEvent.setup()
@@ -145,13 +145,6 @@ describe('the Insights tab', () => {
     expect(await within(panel).findByRole('cell', {name: 'Shop live tail'})).toBeVisible()
     await user.click(live)
     expect(live).not.toBeChecked()
-    const redact = await within(filters).findByRole('switch', {name: 'Redact'})
-    expect(redact).not.toBeChecked()
-    await user.click(redact)
-    await waitFor(() => expect(redact).toBeChecked())
-    const levels = await rpc.logs.level()
-    expect((await levels.next()).value).toMatchObject({redact: true})
-    await levels.return()
 
     await user.click(within(filters).getByRole('button', {name: 'Level'}))
     await user.click(await screen.findByRole('menuitemcheckbox', {name: 'Error'}))

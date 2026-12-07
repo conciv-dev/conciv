@@ -175,22 +175,6 @@ function KeptCallout(props: {ui: InternalUi; utils: () => QueryUtils}): JSX.Elem
   )
 }
 
-function RedactSwitch(props: {ui: InternalUi; utils: () => QueryUtils}): JSX.Element {
-  const queryClient = useQueryClient()
-  const levels = useQuery(() => props.utils().logs.level.liveOptions())
-  const setRedact = useMutation(() => ({
-    ...props.utils().logs.setRedact.mutationOptions(),
-    onSuccess: () => queryClient.invalidateQueries({queryKey: props.utils().logs.key()}),
-  }))
-  return (
-    <props.ui.Switch
-      label="Redact"
-      checked={levels.data?.redact ?? false}
-      onChange={(redact) => setRedact.mutate({redact})}
-    />
-  )
-}
-
 export function LogsSection(props: SectionProps): JSX.Element {
   const chosen = () => props.view.state.chosen.logs
   const {pending, refilter} = useRefilter(() => props.view)
@@ -258,9 +242,6 @@ export function LogsSection(props: SectionProps): JSX.Element {
             checked={chosen().plumbing}
             onChange={(plumbing) => refilter('logs', {plumbing})}
           />
-          <Suspense>
-            <RedactSwitch ui={props.ui} utils={props.utils} />
-          </Suspense>
           <props.ui.Switch
             label="Live"
             checked={props.view.state.logs.live}
