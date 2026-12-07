@@ -17,6 +17,15 @@ every other playground still plays through `src/playground` and the playground s
   `[data-demo-app]` element the stage renders around the demo app.
 - The widget is `createConciv` from `@conciv/app` (the built widget) with `engine` set to an `OpaqueEngine` over the
   fake engine's connection, docked (`surface: 'dock'`) in the stage's panel pane.
+- Stage size (`components/playground-stage.tsx`, `components/playground-panes.tsx`, shared with the iframe
+  playgrounds): nothing is scaled, the widget renders at its real size. The card is as wide as the docs article
+  (`w-[100cqw]` against the `@container` on `DocsPage` in `routes/docs/$.tsx`), not the 700px text column. From the
+  `@2xl` container width the panes sit side by side: the chat pane is `PANEL.narrowWidth` (400px, from
+  `@internal/uno-preset/panel`, the width under which the widget switches to its narrow layout), passed as
+  `--chat-pane-width`, and the app pane takes the rest. The stage is as tall as the viewport below fumadocs' sticky
+  rows (`--fd-docs-row-3`) and the card header (`--spacing(12)`, the header's `min-h-12`), capped at 38rem
+  (`WIDE_STAGE_HEIGHT`, a design choice with no token). Below `@2xl` the panes stack in fixed rows, 18rem for the app
+  and 30rem for the chat (`STACKED_ROWS`, also a design choice).
 - UI steps (typing the prompt, pressing Enter, starting a new session on Restart) go through `createWidgetDom`
   (`@internal/frontend-defaults/drive/widget-dom`) on the widget's shadow root.
 - Pacing: each step waits its `holdMs` (divided by the speed) before its reply plays, the first step starts 200 ms

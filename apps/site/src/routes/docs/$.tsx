@@ -73,7 +73,7 @@ const clientLoader = browserCollections.docs.createClientLoader({
     return (
       <DocsPage
         toc={toc}
-        className="*:max-w-175 md:max-xl:pe-20 xl:pt-8"
+        className="@container *:max-w-175 md:max-xl:pe-20 xl:pt-8"
         tableOfContent={{
           style: 'clerk',
           single: true,

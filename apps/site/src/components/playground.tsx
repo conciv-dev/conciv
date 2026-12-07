@@ -17,7 +17,7 @@ import {PlaygroundPanes} from './playground-panes'
 import {DemoFrame} from './demo-frame'
 import {PlaygroundSpeedButton} from './playground-speed'
 import {createPlaygroundRuns, type RunsState} from './playground-runs'
-import {PlaygroundStage} from './playground-stage'
+import {PlaygroundCard, PlaygroundStage} from './playground-stage'
 import {SimulatedPlayground} from './simulated-playground'
 import {isSimulatedPlaygroundId} from '@/simulated-playground/simulated-playgrounds'
 
@@ -61,7 +61,7 @@ function ScriptedPlayground(props: {page: string; script: string}) {
   const view = readFrame(script, state)
   const title = playgroundScripts[script].title
   return (
-    <div className="not-prose my-8">
+    <PlaygroundCard>
       <DemoFrame
         title={title}
         icon={SquareTerminal}
@@ -75,7 +75,7 @@ function ScriptedPlayground(props: {page: string; script: string}) {
         className="my-0"
       >
         <PlaygroundStage>
-          <div aria-hidden="true" inert className="absolute inset-0">
+          <div aria-hidden="true" inert className="size-full">
             <PlaygroundPanes
               page={page}
               notes={playgroundScripts[script].notes}
@@ -102,6 +102,6 @@ function ScriptedPlayground(props: {page: string; script: string}) {
         </PlaygroundStage>
         <DemoStats stats={view.stats} />
       </DemoFrame>
-    </div>
+    </PlaygroundCard>
   )
 }

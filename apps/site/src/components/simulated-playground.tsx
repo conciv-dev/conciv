@@ -11,7 +11,7 @@ import {DemoStats, type DemoStat} from './demo-stats'
 import {PlaygroundFailure} from './playground-failure'
 import {PlaygroundPanes} from './playground-panes'
 import {PlaygroundSpeedButton} from './playground-speed'
-import {PlaygroundStage} from './playground-stage'
+import {PlaygroundCard, PlaygroundStage} from './playground-stage'
 
 const FASTER_SPEEDS = [1, 2] as const
 
@@ -49,7 +49,7 @@ export function SimulatedPlayground({id}: {id: SimulatedPlaygroundId}) {
   )
   const state = useSyncExternalStore(subscribe, read, () => SIMULATED_START)
   return (
-    <div className="not-prose my-8">
+    <PlaygroundCard>
       <DemoFrame
         title={playground.title}
         icon={SquareTerminal}
@@ -88,6 +88,6 @@ export function SimulatedPlayground({id}: {id: SimulatedPlaygroundId}) {
         </PlaygroundStage>
         <DemoStats stats={readStats(state)} />
       </DemoFrame>
-    </div>
+    </PlaygroundCard>
   )
 }
