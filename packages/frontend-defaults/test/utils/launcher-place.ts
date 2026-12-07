@@ -1,3 +1,4 @@
+import {expect} from 'vitest'
 import {userEvent as browserUserEvent} from 'vitest/browser'
 import {cleanup, screen} from '@solidjs/testing-library'
 import type {UserEvent} from '@testing-library/user-event'
@@ -44,6 +45,16 @@ export async function pressAndMove(target: Element, ...path: Point[]): Promise<v
 
 export async function letGo(): Promise<void> {
   await browserUserEvent.pointer([{keys: '[/MouseLeft]'}])
+}
+
+export async function pointAway(): Promise<void> {
+  await browserUserEvent.pointer([{coords: {x: 640, y: 400}}])
+}
+
+export function expectNoNotice(): void {
+  expect(screen.getByRole('alert', {name: 'conciv alerts'}).textContent).toBe('')
+  expect(screen.getAllByRole('alert')).toHaveLength(1)
+  expect(screen.getAllByRole('status')).toEqual([screen.getByRole('status', {name: 'conciv announcements'})])
 }
 
 export async function reload(entries?: string[]): Promise<void> {

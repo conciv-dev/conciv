@@ -21,6 +21,7 @@ const TAB_LENGTH = 44
 const TAB_THICKNESS = 18
 const TAB_PAD = 8
 const FOOT_HEIGHT = 54
+const DRAWER_HANDLE_REM = 0.375
 const DOCK_MAX_FRACTION = 0.9
 const PULL_RESISTANCE = 1 / 3
 const PANEL_MIN_REM: Size = {width: 22.5, height: 22.5}
@@ -162,8 +163,18 @@ function drawerBox(options: {edge: TriggerEdge; input: BoxesInput}): Box {
   return {left: 0, top: edge === 'top' ? 0 : viewport.height - height, width: viewport.width, height}
 }
 
-function footBox(drawer: Box): Box {
-  return {left: drawer.left, top: drawer.top + drawer.height - FOOT_HEIGHT, width: drawer.width, height: FOOT_HEIGHT}
+export function footPad(options: {edge: TriggerEdge; rem: number}): number {
+  return FOOT_HEIGHT + (options.edge === 'top' ? DRAWER_HANDLE_REM * options.rem : 0)
+}
+
+function footBox(options: {drawer: Box; edge: TriggerEdge; rem: number}): Box {
+  const {drawer} = options
+  return {
+    left: drawer.left,
+    top: drawer.top + drawer.height - footPad(options),
+    width: drawer.width,
+    height: FOOT_HEIGHT,
+  }
 }
 
 function sheetBox(input: BoxesInput): Box {
@@ -277,7 +288,7 @@ function dockedBoxes(options: {input: BoxesInput; place: Docked; pull: Gesture |
     }
   }
   const drawer = drawerBox({edge, input})
-  const foot = footBox(drawer)
+  const foot = footBox({drawer, edge, rem: input.rem})
   return {
     launcher: {box: foot, shown: true, foot: true},
     panel: {box: pulled({box: drawer, pull}), shown: true, side: readSide({launcher: foot, viewport})},

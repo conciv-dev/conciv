@@ -124,14 +124,14 @@ describe('an agent reaches the widget that shows its session', () => {
       await engine.session.tool('agent_act').call({steps: [{ref: 'Open conciv chat', action: 'dock', args: ['left']}]}),
     ).toEqual(expect.objectContaining({ok: true}))
     await expect
-      .poll(() => screen.getByRole('button', {name: 'Show conciv launcher'}).getBoundingClientRect().left)
+      .poll(() => screen.getByRole('button', {name: /^Show conciv launcher/}).getBoundingClientRect().left)
       .toBe(0)
-    expect(screen.queryByRole('button', {name: 'Open conciv chat'})).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', {name: /^Open conciv chat/})).not.toBeInTheDocument()
     expect(await engine.session.tool('agent_act').call({steps: [{ref: 'Open conciv chat', action: 'float'}]})).toEqual(
       expect.objectContaining({ok: true}),
     )
-    expect(await screen.findByRole('button', {name: 'Open conciv chat'})).toBeVisible()
-    expect(screen.queryByRole('button', {name: 'Show conciv launcher'})).not.toBeInTheDocument()
+    expect(await screen.findByRole('button', {name: /^Open conciv chat/})).toBeVisible()
+    expect(screen.queryByRole('button', {name: /^Show conciv launcher/})).not.toBeInTheDocument()
   })
 })
 

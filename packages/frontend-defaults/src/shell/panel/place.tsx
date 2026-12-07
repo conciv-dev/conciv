@@ -1,9 +1,9 @@
 import {For, Match, Show, Switch, type Accessor, type JSX} from 'solid-js'
 import {FloatingPanel} from '@conciv/ui-kit-system'
-import type {LauncherLayout} from '../launcher/layout.js'
+import {remToPx, type LauncherLayout} from '../launcher/layout.js'
 import {isSideEdge, type TriggerEdge} from '../launcher/geometry.js'
 import type {DockHost, MorphRefs} from './dock.js'
-import {GUTTER, type Boxes} from '../launcher/boxes.js'
+import {GUTTER, footPad, type Boxes} from '../launcher/boxes.js'
 import type {Side} from '../launcher/place.js'
 import type {PlaceApi} from '../launcher/place/place.types.js'
 import {panelMin, type Axis, type PanelSize} from './size.js'
@@ -116,12 +116,15 @@ function placeStyle(options: {place: PanelPlace; look: PanelLook}): JSX.CSSPrope
       'transform-origin': 'bottom center',
     }
   const {box, side} = panel
+  const edge = place.dock.drawer()
   return {
     left: `${box.left}px`,
     top: `${box.top}px`,
     width: `${box.width}px`,
     height: `${box.height}px`,
-    ...(launcher.foot ? {'padding-bottom': `${launcher.box.height}px`} : {'transform-origin': readOrigin(side)}),
+    ...(launcher.foot && edge
+      ? {'padding-bottom': `${footPad({edge, rem: remToPx(1)})}px`}
+      : {'transform-origin': readOrigin(side)}),
   }
 }
 
