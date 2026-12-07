@@ -56,9 +56,13 @@ function magicLinkFragment(url: URL): URLSearchParams {
   return new URLSearchParams(url.hash.replace(/^#/, ''))
 }
 
+function linkedCode(): string | undefined {
+  return magicLinkFragment(new URL(location.href)).get(MAGIC_LINK_PARAM) ?? undefined
+}
+
 export function readMagicLinkCode(): string | undefined {
   if (typeof location === 'undefined') return undefined
-  return magicLinkFragment(new URL(location.href)).get(MAGIC_LINK_PARAM) ?? undefined
+  return linkedCode() ?? window.__CONCIV_LOGIN_CODE__
 }
 
 function stateNextRouterSyncs(state: unknown): unknown {
@@ -68,7 +72,9 @@ function stateNextRouterSyncs(state: unknown): unknown {
 }
 
 export function forgetMagicLinkCode(): void {
-  if (readMagicLinkCode() === undefined) return
+  if (typeof location === 'undefined') return
+  delete window.__CONCIV_LOGIN_CODE__
+  if (linkedCode() === undefined) return
   const url = new URL(location.href)
   const fragment = magicLinkFragment(url)
   fragment.delete(MAGIC_LINK_PARAM)
@@ -101,5 +107,11 @@ export function makeBrowserEngineConnection(
     dispose: () => {
       Effect.runFork(Scope.close(scope, Exit.void))
     },
+  }
+}
+
+declare global {
+  interface Window {
+    __CONCIV_LOGIN_CODE__?: string
   }
 }
