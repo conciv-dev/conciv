@@ -79,7 +79,7 @@ const ROW_DELAYS = [
 ] as const
 const GLYPH_BOX =
   'flex-none pad-optical-0.75 inline-flex items-center justify-center rounded-md border text-chat-xs leading-inherit font-chat-mono tabular-nums text-chat-text-3'
-const ROW_GLYPH = `${GLYPH_BOX} border-transparent`
+const ROW_GLYPH = `${GLYPH_BOX} border-chat-line`
 const ROW_GLYPH_DONE = `${GLYPH_BOX} border-chat-success`
 const ROW_GLYPH_ERROR = `${GLYPH_BOX} border-chat-danger-line`
 const ROW_GLYPH_ACTIVE = `${GLYPH_BOX} border-chat-accent/50`
