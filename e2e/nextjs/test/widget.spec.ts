@@ -10,11 +10,9 @@ test.describe('the widget on a next page', () => {
   }) => {
     const failures = collectFailures(page)
     const pageCode = Promise.withResolvers<void>()
-    await page.route('**/_next/static/chunks/**', async (route) => {
-      const response = await route.fetch()
-      const body = await response.text()
-      if (body.includes('Page hydrated')) await pageCode.promise
-      await route.fulfill({response, body})
+    await page.route('**/_next/static/chunks/*hydration-mark*', async (route) => {
+      await pageCode.promise
+      await route.continue()
     })
     await loginWidget(page)
 
