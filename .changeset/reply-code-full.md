@@ -3,4 +3,4 @@
 '@conciv/app': patch
 ---
 
-A code block in an agent reply shows the whole code: no capped height and no `N more lines` button. A tool card's collapsed script (a code run, a page session) keeps its cap once opened.
+A code block in an agent reply keeps its capped height and scrolls its code in the kit scroll area instead of showing an `N more lines` button. The scroll area is reachable by keyboard and named for the block (`ts code`), and the wheel carries on to the chat at its ends. A tool card's collapsed script (a code run, a page session) keeps its expand control once opened.

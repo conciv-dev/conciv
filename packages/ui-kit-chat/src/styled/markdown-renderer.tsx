@@ -153,7 +153,7 @@ export function FenceCard(props: {language: string; code: string; title?: string
     <CodeBlock
       label={title()}
       text={file().contents}
-      maxHeight={props.collapsed ? 'log' : 'none'}
+      maxHeight={props.collapsed ? 'log' : 'scroll'}
       collapsed={props.collapsed}
     >
       <CodeBlockHeader>

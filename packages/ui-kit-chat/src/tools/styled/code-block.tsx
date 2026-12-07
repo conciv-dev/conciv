@@ -9,6 +9,7 @@ import {
   Button,
   ClipboardCopyButton,
   Collapsible,
+  ScrollArea,
   TooltipIconButton,
   TruncatedText,
   type ClipboardCopyLabels,
@@ -95,13 +96,13 @@ type CodeBlockTone = 'normal' | 'error'
 
 type CodeSize = 'xs' | 'sm'
 
-type HeightCap = 'result' | 'log' | 'none'
+type HeightCap = 'result' | 'log' | 'scroll' | 'none'
 
 type CodeFile = {name: string; lang?: string; contents: string}
 
 type OverflowLabel = (hiddenLines: number) => string
 
-const CLAMP_SIZE: Record<Exclude<HeightCap, 'none'>, TraceClampSize> = {result: 'default', log: 'tall'}
+const CLAMP_SIZE: Record<Exclude<HeightCap, 'none'>, TraceClampSize> = {result: 'default', log: 'tall', scroll: 'tall'}
 
 const diffBlock = cva(`block w-full min-w-0 ${PAINTLESS_HIGHLIGHT} ${HEADED_GAP} font-chat-mono`, {
   variants: {size: CODE_TEXT_SIZE},
@@ -110,6 +111,7 @@ const diffBlock = cva(`block w-full min-w-0 ${PAINTLESS_HIGHLIGHT} ${HEADED_GAP}
 
 type CodeBlockContextValue = {
   clamp: Clamp
+  label: () => string
   text: () => string
   tone: () => CodeBlockTone
   size: () => CodeSize
@@ -202,11 +204,12 @@ export function CodeBlock(props: CodeBlockProps): JSX.Element {
     return current === 'none' ? 'default' : CLAMP_SIZE[current]
   }
   const clamp = createClamp({
-    lines: () => (cap() === 'none' ? 0 : (local.lines ?? local.text.split('\n').length)),
+    lines: () => (cap() === 'none' || cap() === 'scroll' ? 0 : (local.lines ?? local.text.split('\n').length)),
     shownLines: () => CLAMP_LINES[clampSize()],
   })
   const block: CodeBlockContextValue = {
     clamp,
+    label: () => local.label,
     text: () => local.text,
     tone: () => local.tone ?? 'normal',
     size: () => local.size ?? 'xs',
@@ -311,7 +314,7 @@ export function CodeBlockViewport(props: {headed?: boolean; children: JSX.Elemen
   const capClass = () => CAP[props.headed === true ? 'headed' : 'plain'][block.clampSize()]
   const base = () => (block.collapsed() ? VIEWPORT_UNDER_HEADER : VIEWPORT)
   const viewportClass = () => (block.cap() === 'none' || block.clamp.expanded() ? base() : `${base()} ${capClass()}`)
-  const viewport = () => (
+  const clampedViewport = () => (
     <div ref={block.clamp.mountViewport} class={viewportClass()} data-code-viewport="">
       <div ref={block.clamp.observeContent} class="min-w-0">
         {props.children}
@@ -319,6 +322,23 @@ export function CodeBlockViewport(props: {headed?: boolean; children: JSX.Elemen
       <ClampFade clamp={block.clamp} />
     </div>
   )
+  const scrollViewport = () => (
+    <ScrollArea.Root class={base()}>
+      <ScrollArea.Viewport
+        class={`${capClass()} w-full scrollbar-hidden ${FOCUS_INSET}`}
+        role="region"
+        tabIndex={0}
+        aria-label={`${block.label()} code`}
+        data-code-viewport=""
+      >
+        <ScrollArea.Content>{props.children}</ScrollArea.Content>
+      </ScrollArea.Viewport>
+      <ScrollArea.Scrollbar>
+        <ScrollArea.Thumb />
+      </ScrollArea.Scrollbar>
+    </ScrollArea.Root>
+  )
+  const viewport = () => (block.cap() === 'scroll' ? scrollViewport() : clampedViewport())
   return (
     <Show when={block.collapsed()} fallback={viewport()}>
       <Collapsible.Content>{viewport()}</Collapsible.Content>
