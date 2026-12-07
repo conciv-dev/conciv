@@ -2,7 +2,6 @@ import type {Caller} from '@conciv/protocol/schema/tool'
 import {and, eq, isNotNull} from 'drizzle-orm'
 import {Effect} from 'effect'
 import {
-  approvalRequestedEvent,
   ChatEventType,
   codeModeActivity,
   codeModeRowId,
@@ -20,7 +19,7 @@ import {
   type ChatSend,
   type CodeDriver,
 } from './ai.js'
-import {cappedValue, type ChatHistoryWindow, type ChatHydration, type ChatPendingApproval} from '@conciv/protocol'
+import {cappedValue, type ChatHistoryWindow, type ChatHydration} from '@conciv/protocol'
 import {chatRuns} from './db/run-schema.js'
 import {markers} from './db/schema.js'
 import {sessions} from '@conciv/backend-app-api/core/session/sql'
@@ -65,7 +64,6 @@ type ChatPlaneDeps = TurnDeps & {
   uiAnswerWaitMs?: number
   groupExitTimeoutMs?: number
   driver: CodeDriver | null
-  pendingPermissions: (sessionId: SessionId) => Promise<ChatPendingApproval[]>
   openPermissions: (sessionId: SessionId) => Promise<ReadonlySet<string>>
   tracer: Tracer | undefined
   inbox: {promote: (sessionId: SessionId) => Promise<number | undefined>}
@@ -142,7 +140,6 @@ export async function createChatPlane(deps: ChatPlaneDeps): Promise<ChatPlane> {
       }
     },
   })
-  const pendingCards = (sessionId: SessionId): Promise<ChatPendingApproval[]> => deps.pendingPermissions(sessionId)
   const ui = createUiChannel({callWaitMs: deps.uiCallWaitMs, answerWaitMs: deps.uiAnswerWaitMs})
   const transcripts = createTranscriptImporter({
     harnessFor: deps.harnessFor,
@@ -214,7 +211,6 @@ export async function createChatPlane(deps: ChatPlaneDeps): Promise<ChatPlane> {
       messageHarness: messageHarnesses(messages, Object.fromEntries(runs.map((run) => [run.runId, run.harnessId]))),
       activeRun: thread.activeRun,
       lastRun: thread.lastRun,
-      pendingApprovals: await pendingCards(sessionId),
       interrupts: null,
       page: thread.page,
     }
@@ -352,15 +348,11 @@ export async function createChatPlane(deps: ChatPlaneDeps): Promise<ChatPlane> {
     answerUi: (sessionId, toolCallId, value) => ui.answer(sessionId, toolCallId, value),
     askUi: (sessionId) => ui.ask(sessionId),
     catchUp: async (sessionId) => {
-      const asks: ChatEvent[] = (await pendingCards(sessionId)).map(({toolName, runId: _runId, ...ask}) => ({
-        ...approvalRequestedEvent.create({...ask, title: toolName}),
-        timestamp: Date.now(),
-      }))
       const active = await stores.runs.findActiveRun(sessionId).catch((error: unknown) => {
         deps.runtime.runFork(Effect.logError('[chat] reading the active run for a new subscriber failed', {error}))
         return null
       })
-      return active === null ? asks : [...asks, sessionRunEvent.create({runId: active.runId})]
+      return active === null ? [] : [sessionRunEvent.create({runId: active.runId})]
     },
     wake: (sessionId) =>
       wake(sessionId).catch((error: unknown) => {

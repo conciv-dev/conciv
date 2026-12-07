@@ -5,6 +5,7 @@ import type {FakeEngine} from '@internal/test-utils'
 import type {SessionMeta} from '@conciv/protocol'
 import {SessionId} from '@conciv/types/chat-types'
 import {foldCodeModeRows} from '@conciv/types/code-mode-rows'
+import {pendingAsks} from '@conciv/types/permission-rows'
 import {PANE_SESSION} from './sample-data.js'
 
 const AnsweredSchema = z.object({answered: z.literal(true), value: z.json()})
@@ -23,8 +24,8 @@ export async function sendFromElsewhere(engine: FakeEngine, text: string): Promi
 
 export async function approveFromElsewhere(engine: FakeEngine): Promise<void> {
   const client = engineClient(engine)
-  const {pendingApprovals} = await client.chat.hydrate({sessionId: PANE_SESSION})
-  const approvalId = pendingApprovals[0]?.approvalId
+  const {messages} = await client.chat.hydrate({sessionId: PANE_SESSION})
+  const approvalId = pendingAsks(messages)[0]?.approvalId
   if (approvalId === undefined) throw new Error('no ask is waiting to be approved')
   await client.chat.permissionDecision({approvalId, reply: 'once'})
 }

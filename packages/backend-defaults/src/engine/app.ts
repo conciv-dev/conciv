@@ -10,7 +10,7 @@ import {upgradeWebSocket, type ServeFetch} from '@conciv/serve'
 import {HTTPException} from 'hono/http-exception'
 import {type HarnessAdapter, resolveHarnessModels} from '@conciv/harness'
 import {concivStateDir} from '@conciv/home/state-dir'
-import {idleFailedEvent, type ChatEvent, type RunLifecycle} from '@conciv/types/chat-event-types'
+import {idleFailedEvent, type RunLifecycle} from '@conciv/types/chat-event-types'
 import {RPC_WS_PATH} from '@conciv/types/rpc-types'
 import type * as Bundler from '@conciv/protocol/schema/bundler'
 import type {
@@ -96,10 +96,7 @@ import {
   answerPermission,
   askForHarness,
   assertOutsideAgent,
-  followPermissionCards,
-  pendingPermissionCards,
   pluginInstructions,
-  settlingAsks,
   currentToolDomain,
 } from './runtime/permission-cards.js'
 import {followPermissionRows} from './runtime/permission-rows.js'
@@ -837,7 +834,6 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
         ),
       ),
     )
-  const publishCard = (sessionId: SessionId, chunk: ChatEvent): void => stream.publish(sessionId, chunk)
   const reportToolCollision = memoize((name: string) =>
     pluginHost.runFork(
       Effect.logError('[core] a plugin tool is left out: a built-in capability already has that name', {name}),
@@ -859,7 +855,7 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
       capabilities,
       await pluginHost.runPromise(currentToolDomain(sessionId)),
       currentToolDomain(sessionId),
-      (effect, signal) => pluginHost.runPromiseExit(settlingAsks(sessionId, effect, publishCard), {signal}),
+      (effect, signal) => pluginHost.runPromiseExit(effect, {signal}),
       reportToolCollision,
     )
 
@@ -885,7 +881,7 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
     ask: HarnessPermissionAsk,
     signal: AbortSignal,
   ): Promise<HarnessPermissionVerdict> => {
-    const asked = await pluginHost.runPromiseExit(askForHarness(sessionId, ask, publishCard), {signal})
+    const asked = await pluginHost.runPromiseExit(askForHarness(sessionId, ask), {signal})
     if (Exit.isSuccess(asked)) return asked.value
     if (!Cause.hasInterruptsOnly(asked.cause))
       pluginHost.runFork(
@@ -938,7 +934,6 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
       runtime: pluginHost,
       driver,
       askPermission,
-      pendingPermissions: (sessionId) => pluginHost.runPromise(pendingPermissionCards(sessionId)),
       openPermissions: (sessionId) =>
         pluginHost.runPromise(
           Permission.Service.use((permission) => permission.forSession(SessionSchema.Id.make(sessionId))).pipe(
@@ -963,9 +958,6 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
     }),
   ).catch(startFailed([]))
   planeRef.current = plane
-  await pluginHost
-    .runPromise(followPermissionCards({publish: publishCard}))
-    .catch(startFailed([() => plane.endAllRuns()]))
   await pluginHost
     .runPromise(
       followPermissionRows({
@@ -1012,10 +1004,7 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
     const deleted = (row?.deletedAt ?? null) !== null
     if (opts.cfg.hubAccess === 'open' && !deleted) return null
     if (row === null || deleted) return `session "${scope.id}" does not exist`
-    const exit = await pluginHost.runPromiseExit(
-      settlingAsks(scope.id, assertOutsideAgent(scope.id, client ?? UNNAMED_CLIENT), publishCard),
-      {signal},
-    )
+    const exit = await pluginHost.runPromiseExit(assertOutsideAgent(scope.id, client ?? UNNAMED_CLIENT), {signal})
     return readOutsideRefusal(exit, client)
   }
 

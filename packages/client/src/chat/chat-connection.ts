@@ -7,12 +7,9 @@ import {
   runLifecycleEvent,
   sessionRunEvent,
   type RunLifecycle,
-  readApprovalAsk,
-  readApprovalSettled,
   outsideCallEvent,
   type OutsideCall,
 } from '@conciv/types/chat-event-types'
-import type {ApprovalAsk} from '@conciv/types/permission-rows'
 import {CHAT_HISTORY_PAGE_SIZE} from '@conciv/types/chat-types'
 import type {RpcClientContext} from '../connection/engine-connection.js'
 import {type EngineClient} from '../connection/rpc-client.js'
@@ -67,8 +64,6 @@ function relayedValues<T>(subscribe: (sink: RelaySink<T>) => () => void, abortSi
 export type ChatConnectionOptions = {
   onLifecycle?: (lifecycle: RunLifecycle) => void
   onHydrated?: (hydration: ChatHydration) => void
-  onApprovalAsk?: (ask: ApprovalAsk) => void
-  onApprovalSettled?: (approvalId: string) => void
   onRunError?: () => void
   onRunEnded?: (runId: string | undefined) => void
   onLiveAgain?: () => void
@@ -318,10 +313,6 @@ function notice(chunk: ChatEvent, options: ChatConnectionOptions): void {
   if (lifecycle) options.onLifecycle?.(lifecycle)
   const outside = outsideCallEvent.parse(chunk)
   if (outside) options.onOutsideCall?.(outside)
-  const ask = readApprovalAsk(chunk)
-  if (ask) options.onApprovalAsk?.(ask)
-  const settled = readApprovalSettled(chunk)
-  if (settled) options.onApprovalSettled?.(settled)
   if (chunk.type === ChatEventType.RUN_ERROR || idleFailedEvent.parse(chunk) !== null) options.onRunError?.()
   if (chunk.type === ChatEventType.RUN_FINISHED || chunk.type === ChatEventType.RUN_ERROR)
     options.onRunEnded?.(chunk.runId)

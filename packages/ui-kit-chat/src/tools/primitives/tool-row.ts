@@ -1,5 +1,6 @@
 import type {ToolViewCtx} from '@conciv/types/tool-view-types'
 import type {ToolCallPart, ToolResultPart} from '@conciv/types/chat-message-types'
+import {allowedReply} from '@conciv/types/permission-rows'
 import type {JSX} from 'solid-js'
 import {toolStatus, type ToolStatus} from './tool-status.js'
 
@@ -30,6 +31,13 @@ const MARK_OF_STATUS: Record<ToolStatus, ToolRowMark> = {
 
 export function resolveRowMark(part: ToolCallPart, result: Parameters<typeof toolStatus>[1]): ToolRowMark {
   return MARK_OF_STATUS[toolStatus(part, result)]
+}
+
+const ALLOWED_META: Record<'once' | 'always', string> = {once: 'allowed', always: 'allowed always'}
+
+function allowedMeta(part: ToolCallPart, mark: ToolRowMark): string | undefined {
+  const reply = mark === 'pass' ? allowedReply(part) : undefined
+  return reply === undefined ? undefined : ALLOWED_META[reply]
 }
 
 const PLURAL_RULES = new Intl.PluralRules('en')
@@ -170,11 +178,12 @@ export function primaryArgument(part: ToolCallPart): string {
 }
 
 export function genericRowProjection(source: ToolRowProps): ToolRowProjection {
+  const mark = resolveRowMark(source.part, source.result)
   return {
-    mark: resolveRowMark(source.part, source.result),
+    mark,
     label: shortToolLabel(source.part.name),
     target: primaryArgument(source.part) || source.part.name,
-    meta: source.result?.outcome,
+    meta: source.result?.outcome ?? allowedMeta(source.part, mark),
   }
 }
 
@@ -192,12 +201,13 @@ function filled(value: string | undefined): string | undefined {
 export function headerRowProjection(header: EmbeddedCardHeader, source: ToolRowProps): ToolRowProjection {
   const title = filled(header.title)
   if (title === undefined) return genericRowProjection(source)
+  const mark =
+    source.result?.outcome ??
+    (header.status === undefined ? resolveRowMark(source.part, source.result) : MARK_OF_STATUS[header.status])
   return {
-    mark:
-      source.result?.outcome ??
-      (header.status === undefined ? resolveRowMark(source.part, source.result) : MARK_OF_STATUS[header.status]),
+    mark,
     label: shortToolLabel(source.part.name),
     target: namedArgument(source.part) ?? clipTarget(title),
-    meta: source.result?.outcome ?? filled(header.meta),
+    meta: source.result?.outcome ?? filled(header.meta) ?? allowedMeta(source.part, mark),
   }
 }

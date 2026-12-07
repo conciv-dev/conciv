@@ -33,8 +33,7 @@ describe('a refresh racing a send', () => {
             await engine.write({type: ChatEventType.RUN_FINISHED, ...ids, finishReason: 'stop'})
           },
           refresh: () =>
-            refreshes.shift() ??
-            Promise.resolve({messages: [...saved], messageHarness: {}, lastRun: null, pendingApprovals: []}),
+            refreshes.shift() ?? Promise.resolve({messages: [...saved], messageHarness: {}, lastRun: null}),
           close: () => undefined,
         }),
         stop: async () => undefined,
@@ -48,7 +47,7 @@ describe('a refresh racing a send', () => {
 
     const refreshed = session.refresh()
     const sent = session.sendMessage('Be quick')
-    fetched.resolve({messages: [], messageHarness: {}, lastRun: null, pendingApprovals: []})
+    fetched.resolve({messages: [], messageHarness: {}, lastRun: null})
     await refreshed
     await sent
 
@@ -97,7 +96,7 @@ describe('a burst of streamed chunks', () => {
             await engine.write({type: ChatEventType.TEXT_MESSAGE_END, messageId: 'reply'})
             await engine.write({type: ChatEventType.RUN_FINISHED, ...ids, finishReason: 'stop'})
           },
-          refresh: async () => ({messages: [], messageHarness: {}, lastRun: null, pendingApprovals: []}),
+          refresh: async () => ({messages: [], messageHarness: {}, lastRun: null}),
           close: () => undefined,
         }),
         stop: async () => undefined,

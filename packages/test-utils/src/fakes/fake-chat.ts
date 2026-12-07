@@ -2,8 +2,6 @@ import {testKitErrors} from '@conciv/errors'
 import {ORPCError} from '@orpc/server'
 import type {ChatHydration, SessionMeta} from '@conciv/protocol'
 import {
-  approvalRequestedEvent,
-  approvalSettledEvent,
   ChatEventType,
   runLifecycleEvent,
   sessionRunEvent,
@@ -14,6 +12,7 @@ import {
 } from '@conciv/types/chat-event-types'
 import {outsideCallMessageId, type ChatMessage, type ChatPart} from '@conciv/types/chat-message-types'
 import type {PermissionReply} from '@conciv/types/chat-types'
+import {transitionPermission, type PermissionEvent, type PermissionRows} from '@conciv/types/permission-rows'
 import type {UiAnswerValue} from '@conciv/types/ui-types'
 import type {UsageSnapshot} from '@conciv/types/usage-types'
 import {aborted, channel, type Channel} from './fake-channel.js'
@@ -77,12 +76,6 @@ type Held = {readonly reply: FakeReply} | {readonly gate: PromiseWithResolvers<v
 
 type Pending = {
   readonly approvalId: string
-  readonly sessionId: string
-  readonly toolCallId: string
-  readonly toolName: string
-  readonly input: unknown
-  readonly runId: string | null
-  readonly always: boolean
   readonly settle: (reply: PermissionReply) => void
 }
 
@@ -113,6 +106,10 @@ const OUTSIDE_PHASE: Record<ExecuteOutcome['kind'], Exclude<OutsideCallPhase, 'r
 const STOPPED_METADATA = {tanstack: {stopReason: 'aborted'}}
 
 const COMPACTION = {conciv: {compaction: true}}
+
+function inputRecord(input: unknown): Record<string, unknown> {
+  return typeof input === 'object' && input !== null && !Array.isArray(input) ? {...input} : {}
+}
 
 function wake(run: Run): void {
   const waiting = [...run.waiting]
@@ -280,6 +277,7 @@ export function createChat(
   const outsideStops = new Map<string, AbortController>()
   const sent: FakeSend[] = []
   const pending: Pending[] = []
+  const permissionRows: {open: PermissionRows} = {open: {}}
   const harnesses = new Map<string, string>()
   const pushes = new Map<string, Channel<ChatEvent>>()
   const lastRuns = new Map<string, RunLifecycle>()
@@ -323,26 +321,45 @@ export function createChat(
     sent.push({sessionId, messages: turn})
     return turn
   }
+  const permissionEvent = (event: PermissionEvent): void => {
+    const next = transitionPermission(permissionRows.open, event)
+    permissionRows.open = next.state
+    next.rows.forEach(({sessionId, chunk}) => {
+      sessionPush(sessionId).push(chunk)
+      if (chunk.type !== ChatEventType.ACTIVITY_SNAPSHOT) return
+      saveMessage(sessionId, {
+        id: chunk.messageId,
+        role: 'activity',
+        parts: [{type: 'activity', activityType: chunk.activityType, content: chunk.content}],
+      })
+    })
+  }
   const ask = (sessionId: string, call: AskedCall, request: FakeAsk, signal: AbortSignal): Promise<PermissionReply> => {
     const approvalId = `per_${crypto.randomUUID()}`
     const settled = Promise.withResolvers<PermissionReply>()
-    const always = request.always ?? false
-    pending.push({...call, approvalId, sessionId, always, settle: settled.resolve})
-    sessionPush(sessionId).push(
-      approvalRequestedEvent.create({
-        approvalId,
-        toolCallId: call.toolCallId,
+    pending.push({approvalId, settle: settled.resolve})
+    permissionEvent({
+      type: 'asked',
+      ask: {
+        requestId: approvalId,
+        sessionId,
         title: call.toolName,
-        input: call.input,
-        permission: {always},
-      }),
-    )
-    const drop = (): void => {
+        toolCallId: call.toolCallId,
+        input: inputRecord(call.input),
+        always: request.always ?? false,
+      },
+    })
+    const stopped = aborted(signal).then((): 'stopped' => 'stopped')
+    return Promise.race([settled.promise, stopped]).then((reply): PermissionReply => {
       const index = pending.findIndex((card) => card.approvalId === approvalId)
       if (index >= 0) pending.splice(index, 1)
-      sessionPush(sessionId).push(approvalSettledEvent.create({approvalId}))
-    }
-    return Promise.race([settled.promise, aborted(signal).then((): PermissionReply => 'reject')]).finally(drop)
+      if (reply === 'stopped') {
+        permissionEvent({type: 'cancelled', requestId: approvalId})
+        return 'reject'
+      }
+      permissionEvent({type: 'replied', requestId: approvalId, reply})
+      return reply
+    })
   }
   const answer = (toolCallId: string, signal: AbortSignal): Promise<UiAnswerValue> => {
     const answered = Promise.withResolvers<UiAnswerValue>()
@@ -673,16 +690,6 @@ export function createChat(
           ),
           activeRun: active === undefined ? null : {runId: active.id},
           lastRun: lastRuns.get(sessionId) ?? null,
-          pendingApprovals: pending
-            .filter((card) => card.sessionId === sessionId)
-            .map((card) => ({
-              approvalId: card.approvalId,
-              toolCallId: card.toolCallId,
-              toolName: card.toolName,
-              input: card.input,
-              runId: card.runId,
-              permission: {always: card.always},
-            })),
           interrupts: null,
         }
       },

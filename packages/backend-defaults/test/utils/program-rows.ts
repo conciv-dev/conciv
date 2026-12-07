@@ -47,3 +47,11 @@ export async function approvalRows(rpc: EngineClient, sessionId: string) {
       : [],
   )
 }
+
+export function isPendingAskRow(event: ChatEvent): boolean {
+  return (
+    event.type === ChatEventType.ACTIVITY_SNAPSHOT &&
+    event.activityType === permissionActivity.activityType &&
+    PermissionRowContentSchema.safeParse(event.content).data?.status === 'pending'
+  )
+}

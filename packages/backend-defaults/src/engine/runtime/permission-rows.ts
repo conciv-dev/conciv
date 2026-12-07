@@ -24,7 +24,7 @@ type RowDeps = {
   store: (sessionId: SessionId, chunk: ChatEvent) => Promise<void>
 }
 
-export function formatCardTitle(request: Permission.Request): string {
+function formatCardTitle(request: Permission.Request): string {
   const confirm = request.metadata?.confirm
   const title = typeof confirm === 'string' ? confirm : `${request.action} ${request.resources.join(', ')}`
   return title.length > TITLE_LIMIT ? `${title.slice(0, TITLE_LIMIT - 1)}…` : title

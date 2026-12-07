@@ -120,6 +120,12 @@ export function pendingAsks(messages: readonly ChatMessage[]): ApprovalAsk[] {
 }
 
 const MetadataSchema = z.record(z.string(), z.unknown())
+const AnsweredMetadataSchema = z.object({permission: z.object({reply: z.enum(['once', 'always'])})})
+
+export function allowedReply(part: ToolCallPart): 'once' | 'always' | undefined {
+  if (part.approval?.approved !== true) return undefined
+  return AnsweredMetadataSchema.safeParse(part.metadata).data?.permission.reply ?? 'once'
+}
 
 function answeredPart(part: ToolCallPart, row: PermissionRowContent): ToolCallPart {
   const metadata = MetadataSchema.safeParse(part.metadata).data ?? {}
