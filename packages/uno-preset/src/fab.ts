@@ -17,4 +17,8 @@ export const fab = {
   'fab-unauthorized-motion':
     'invisible opacity-0 [transition:opacity_120ms_var(--chat-ease),visibility_0s_linear_120ms] pointer-fine:group-hover:visible group-focus-visible:visible touch:visible pointer-fine:group-hover:opacity-100 group-focus-visible:opacity-100 touch:opacity-100 pointer-fine:group-hover:[transition:opacity_200ms_var(--chat-ease)_120ms,visibility_0s] group-focus-visible:[transition:opacity_200ms_var(--chat-ease)_120ms,visibility_0s] touch:[transition:opacity_200ms_var(--chat-ease)_120ms,visibility_0s]',
   'fab-press': 'active:[transform:translateY(0)_scale(0.94)]',
+  'edge-lock-track':
+    'grid place-items-center [transition:grid-template-rows_240ms_var(--chat-ease-expo),grid-template-columns_240ms_var(--chat-ease-expo),opacity_120ms_var(--chat-ease)] motion-reduce:transition-none',
+  'edge-lock-shown': 'grid-rows-[1fr] grid-cols-[1fr] opacity-100',
+  'edge-lock-gone': 'grid-rows-[0fr] grid-cols-[0fr] opacity-0',
 } satisfies StaticShortcutMap

@@ -780,16 +780,15 @@ describe('logging in', () => {
     await mountShell({engine, history})
 
     const spent = await screen.findByRole('dialog', {name: 'Authorize conciv'})
-    expect(
-      await within(spent).findByText(
-        'That sign-in link was already used or has expired. Enter the code your terminal prints.',
-      ),
-    ).toBeVisible()
+    const spentNotice = 'That sign-in link was already used or has expired. Enter the code your terminal prints.'
+    expect(await within(spent).findByText(spentNotice)).toBeVisible()
     expect(within(spent).getByRole('textbox', {name: 'Digit 1 of 6'})).toBeVisible()
     expect(window.location.hash).toBe('')
     await user.click(within(spent).getByRole('link', {name: 'Close'}))
     await expect.element(page.getByRole('dialog', {name: 'Authorize conciv'})).not.toBeInTheDocument()
 
+    const fab = await screen.findByRole('button', {name: 'Unauthorized. Authorize conciv'})
+    await browserInput.pointer([{target: fab, keys: '[MouseLeft>]'}, {coords: {x: 20, y: 400}}, {keys: '[/MouseLeft]'}])
     await user.click(await screen.findByRole('button', {name: 'Unauthorized. Authorize conciv'}))
     const dialog = await screen.findByRole('dialog', {name: 'Authorize conciv'})
     expect(dialog).toBeVisible()

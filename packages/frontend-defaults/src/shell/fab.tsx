@@ -4,7 +4,7 @@ import {Tooltip} from '@conciv/ui-kit-system'
 import type {LayerStack} from '@internal/frontend-app-api/lib/layers'
 import {Mascot, type EmitterRect} from '@conciv/mascot/solid'
 import type {AttentionNotice} from '../app/attention.js'
-import {DraggableLauncher, activateOnClick, type LauncherDrag} from './launcher/drag.js'
+import {DraggableLauncher, LOCKED_LABEL, activateOnClick, type LauncherDrag} from './launcher/drag.js'
 import type {LauncherLayout} from './launcher/layout.js'
 import type {Kept} from './launcher/kept.js'
 import type {LauncherDock, Spot} from './launcher/spot.js'
@@ -68,7 +68,7 @@ function labelSpacing(locked: boolean, towardStart: boolean): string {
 }
 
 function fabLabel(open: boolean, badge: string | null): string {
-  if (badge === UNAUTHORIZED_BADGE) return 'Unauthorized. Authorize conciv'
+  if (badge === UNAUTHORIZED_BADGE) return LOCKED_LABEL
   const action = open ? 'Minimize conciv chat' : 'Open conciv chat'
   return badge === null ? action : `${action}, ${badge}`
 }
@@ -123,6 +123,7 @@ export function ShellFab(props: {
       open={props.open}
       layers={props.layers}
       suppressed={props.suppressed}
+      locked={props.locked}
       togglePanel={props.onToggle}
       onRestore={() => launcher.element?.focus()}
       tabRef={props.tabRef}

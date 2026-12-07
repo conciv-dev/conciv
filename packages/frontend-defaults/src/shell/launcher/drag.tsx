@@ -2,6 +2,7 @@ import {Show, createEffect, createSignal, on, onCleanup, onMount, untrack, type 
 import {makeEventListener} from '@solid-primitives/event-listener'
 import {createResizeObserver} from '@solid-primitives/resize-observer'
 import ChevronRight from 'lucide-solid/icons/chevron-right'
+import TriangleAlert from 'lucide-solid/icons/triangle-alert'
 import {clamp} from 'es-toolkit'
 import {TooltipIconButton, prefersReducedMotion} from '@conciv/ui-kit-system'
 import type {LayerStack} from '@internal/frontend-app-api/lib/layers'
@@ -51,8 +52,8 @@ const DOCK_MARK_AT: Record<DockSide, string> = {
 }
 const EDGE_TAB = 'fixed z-2147483647 shadow-chat-lg touch-none select-none before:content-empty before:absolute'
 const EDGE_TAB_AT: Record<TriggerEdge, string> = {
-  left: 'left-0 w-4.5 h-11 rounded-l-none before:inset-y-0 before:left-0 before:w-11',
-  right: 'right-0 w-4.5 h-11 rounded-r-none before:inset-y-0 before:right-0 before:w-11',
+  left: 'left-0 w-4.5 h-11 flex-col rounded-l-none before:inset-y-0 before:left-0 before:w-11',
+  right: 'right-0 w-4.5 h-11 flex-col rounded-r-none before:inset-y-0 before:right-0 before:w-11',
   top: 'top-0 w-11 h-4.5 rounded-t-none before:inset-x-0 before:top-0 before:h-11',
   bottom: 'bottom-0 w-11 h-4.5 rounded-b-none before:inset-x-0 before:bottom-0 before:h-11',
 }
@@ -65,6 +66,17 @@ const EDGE_CHEVRON: Record<TriggerEdge, string> = {
   right: 'size-3 rotate-180',
   bottom: 'size-3 -rotate-90',
 }
+const EDGE_LOCK_SHOWN = 'edge-lock-track edge-lock-shown'
+const EDGE_LOCK_GONE = 'edge-lock-track edge-lock-gone'
+const EDGE_LOCK_CELL = 'min-h-0 min-w-0 overflow-hidden'
+const EDGE_LOCK_BADGE = 'flex size-4 items-center justify-center rounded-chat-pill bg-chat-panel text-chat-warn'
+const EDGE_LOCK_GAP: Record<TriggerEdge, string> = {
+  left: 'block pb-1',
+  right: 'block pb-1',
+  top: 'block pe-1',
+  bottom: 'block pe-1',
+}
+export const LOCKED_LABEL = 'Unauthorized. Authorize conciv'
 const EDGE_TOOLTIP_SIDE: Record<TriggerEdge, TriggerEdge> = {
   left: 'right',
   right: 'left',
@@ -136,6 +148,7 @@ export function DraggableLauncher(props: {
   open: Accessor<boolean>
   layers: LayerStack
   suppressed: () => '' | undefined
+  locked: () => boolean
   togglePanel: () => void
   onRestore: () => void
   tabRef: (element: HTMLButtonElement) => void
@@ -389,12 +402,13 @@ export function DraggableLauncher(props: {
       <Show when={spot.shownEdge()}>
         {(edge) => (
           <TooltipIconButton
-            tooltip="Show conciv launcher"
+            tooltip={props.locked() ? LOCKED_LABEL : 'Show conciv launcher'}
             variant="solid"
             side={EDGE_TOOLTIP_SIDE[edge()]}
             class={`${EDGE_TAB} ${EDGE_TAB_AT[edge()]} ${edgeTabState({live: spot.docked(), onSide: spot.side() === edge()})}`}
             style={spot.edgeTabStyle(edge())}
             aria-hidden={!spot.docked() || props.suppressed() !== undefined ? true : undefined}
+            aria-haspopup={props.locked() ? 'dialog' : undefined}
             tabIndex={spot.docked() ? undefined : -1}
             data-conciv-fab
             data-conciv-suppressed={props.suppressed()}
@@ -409,6 +423,15 @@ export function DraggableLauncher(props: {
             onPointerUp={onTabPointerUp}
             onPointerCancel={onTabPointerUp}
           >
+            <span class={props.locked() ? EDGE_LOCK_SHOWN : EDGE_LOCK_GONE} aria-hidden="true">
+              <span class={EDGE_LOCK_CELL}>
+                <span class={EDGE_LOCK_GAP[edge()]}>
+                  <span class={EDGE_LOCK_BADGE}>
+                    <TriangleAlert class="size-3" />
+                  </span>
+                </span>
+              </span>
+            </span>
             <ChevronRight class={EDGE_CHEVRON[edge()]} aria-hidden="true" />
           </TooltipIconButton>
         )}
