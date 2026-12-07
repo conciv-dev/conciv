@@ -2,7 +2,7 @@ import {createContext, onMount, useContext, type JSX, type ParentProps} from 'so
 import {makeEventListener} from '@solid-primitives/event-listener'
 import {makeResizeObserver} from '@solid-primitives/resize-observer'
 
-const ROW = '[data-rail-line]:not(:disabled)'
+const ROW = 'button[data-rail-line]:not(:disabled)'
 
 const GlideAreaContext = createContext(false)
 
@@ -56,16 +56,12 @@ function followRows(area: HTMLElement, block: HTMLElement): void {
     watched.forEach((element) => observer.observe(element))
   }
   const show = (row: Element | undefined): void => {
-    if (row === current) return
     block.style.transitionProperty = current ? '' : 'opacity'
+    block.style.opacity = row ? '1' : '0'
+    if (row === current) return
     current = row
     watch(row)
-    if (!row) {
-      block.style.opacity = '0'
-      return
-    }
-    place(measure(row))
-    block.style.opacity = '1'
+    if (row) place(measure(row))
   }
   makeEventListener(area, 'pointerover', (event) => {
     if (event.pointerType !== 'mouse') return
@@ -74,7 +70,12 @@ function followRows(area: HTMLElement, block: HTMLElement): void {
       show(row)
       return
     }
-    if (event.target instanceof Element && event.target.querySelector(ROW)) return
+    if (!(event.target instanceof Element)) return
+    if (event.target.hasAttribute('data-row-gap')) return
+    if (event.target.closest('[data-rail-line]')) {
+      block.style.opacity = '0'
+      return
+    }
     show(undefined)
   })
   makeEventListener(area, 'pointerleave', () => show(undefined))

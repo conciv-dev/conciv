@@ -154,6 +154,7 @@ export function BasicTool(props: BasicToolProps): JSX.Element {
       onOpenChange={(details) => props.onOpenChange?.(details.open)}
       disabled={!showToggle()}
       class={FOLD_STACK}
+      data-row-gap=""
       data-compact={props.compact ? 'true' : undefined}
       data-rail={props.rail === false ? 'false' : undefined}
     >

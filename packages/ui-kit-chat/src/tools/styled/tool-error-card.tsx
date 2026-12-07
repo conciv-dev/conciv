@@ -54,6 +54,7 @@ export function ToolErrorCard(props: ToolErrorCardProps): JSX.Element {
       defaultOpen={props.defaultOpen}
       onOpenChange={(details) => props.onOpenChange?.(details.open)}
       class={`group/error ${FOLD_STACK}`}
+      data-row-gap=""
     >
       <Collapsible.Trigger class={ROW} data-rail-line="">
         <span class={ICON} role="img" aria-label="error">

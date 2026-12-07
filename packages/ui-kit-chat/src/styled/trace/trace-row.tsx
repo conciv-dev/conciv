@@ -130,13 +130,14 @@ export function TraceFoldableRow(props: {
   const fold = createSettleFold({revealed: () => local.defaultOpen ?? true})
   const open = () => !foldable() || fold.open()
   return (
-    <li class={ROW_ITEM} data-trace-live={local.ring ? '' : undefined}>
+    <li class={ROW_ITEM} data-trace-live={local.ring ? '' : undefined} data-row-gap="">
       <Collapsible.Root
         open={open()}
         onOpenChange={(details) => fold.setOpen(details.open)}
         disabled={!foldable()}
         lazyMount={false}
         class={foldable() ? FOLD_STACK : 'min-w-0 w-full'}
+        data-row-gap=""
       >
         <Show
           when={foldable()}
