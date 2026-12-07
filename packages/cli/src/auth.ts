@@ -7,8 +7,7 @@ import {discoveredEngine, scopedOrigin} from './engine-origin.js'
 import {engineAnswer} from './request.js'
 import {handler} from './router/handler.js'
 import {cliErrors} from '@conciv/errors'
-
-const LOGIN_LINK_PARAM = 'conciv_otp'
+import {magicLinkUrl} from '@conciv/protocol/magic-link'
 
 const PageUrlSchema = z
   .string()
@@ -35,11 +34,7 @@ export async function runLink(options: LinkOptions): Promise<CliOutcome> {
   }
   const {origin, token} = scopedOrigin(engine.port, engine.token)
   const issued = await engineAnswer(origin, makeRpcClient(origin, {token}).auth.issueCode())
-  const link = new URL(options.url)
-  const fragment = new URLSearchParams(link.hash.replace(/^#/, ''))
-  fragment.set(LOGIN_LINK_PARAM, issued.code)
-  link.hash = fragment.toString()
-  return {report: 'json', data: {link: link.href, expiresAt: issued.expiresAt}}
+  return {report: 'json', data: {link: magicLinkUrl(options.url, issued.code), expiresAt: issued.expiresAt}}
 }
 
 export async function runRevoke(options: RevokeOptions): Promise<CliOutcome> {

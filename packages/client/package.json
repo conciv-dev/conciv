@@ -30,6 +30,10 @@
     "./chat": {
       "types": "./dist/chat.d.ts",
       "import": "./dist/chat.js"
+    },
+    "./magic-link": {
+      "types": "./dist/magic-link.d.ts",
+      "import": "./dist/magic-link.js"
     }
   },
   "publishConfig": {
@@ -80,6 +84,6 @@
     "node": ">=22.19.0"
   },
   "conciv": {
-    "testBudget": 11
+    "testBudget": 12
   }
 }

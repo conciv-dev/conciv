@@ -7,6 +7,7 @@ import {Hono} from 'hono'
 import type {WSContext} from 'hono/ws'
 import {REVOKED_SOCKET_CLOSE_CODE} from '@conciv/client'
 import {type ExchangeRefusal, type SocketPage, type SocketTrustFrame} from '@conciv/protocol'
+import {magicLinkUrl} from '@conciv/protocol/magic-link'
 import {RPC_PREFIX, type RpcSocketGate} from '@conciv/serve/rpc'
 import {CONCIV_AUTH_TOKEN_QUERY_PARAM, rpcHeader, type RpcContext} from '@conciv/types/rpc-types'
 import {SessionId} from '@conciv/types/chat-types'
@@ -91,7 +92,7 @@ export function loginBanner(code: string, expiresAt: number, requester: BrowserR
     'conciv: a browser asks to connect to this engine',
     `From:    ${requester.browser} at ${requester.origin}`,
     `Code:    ${code}`,
-    `Link:    ${requester.origin}/#conciv_otp=${code}`,
+    `Link:    ${magicLinkUrl(requester.origin, code)}`,
     `Expires: ${new Date(expiresAt).toLocaleTimeString()}`,
   ])
 }

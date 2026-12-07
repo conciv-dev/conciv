@@ -1,5 +1,6 @@
 import Image from 'next/image'
 import styles from './page.module.css'
+import {RefreshButton} from './refresh-button'
 
 export default function Home() {
   return (
@@ -8,6 +9,7 @@ export default function Home() {
         <Image className={styles.logo} src="/next.svg" alt="Next.js logo" width={100} height={20} priority />
         <div className={styles.intro}>
           <h1>To get started, edit the page.tsx file.</h1>
+          <RefreshButton />
           <p>
             Looking for a starting point or more instructions? Head over to{' '}
             <a

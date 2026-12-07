@@ -33,8 +33,6 @@ export {
   type TrustListener,
 } from './engine-connection.js'
 
-const MAGIC_LINK_PARAM = 'conciv_otp'
-
 export type BrowserEngineConnection = EngineConnection & {readonly dispose: () => void}
 
 export type BrowserEngineConnectionOptions = {
@@ -50,30 +48,6 @@ function currentPage(): SocketPage | undefined {
     href: `${location.origin}${location.pathname}`.slice(0, SOCKET_PAGE_HREF_MAX_LENGTH),
     title: document.title.slice(0, SOCKET_PAGE_TITLE_MAX_LENGTH),
   }
-}
-
-function magicLinkFragment(url: URL): URLSearchParams {
-  return new URLSearchParams(url.hash.replace(/^#/, ''))
-}
-
-export function readMagicLinkCode(): string | undefined {
-  if (typeof location === 'undefined') return undefined
-  return magicLinkFragment(new URL(location.href)).get(MAGIC_LINK_PARAM) ?? undefined
-}
-
-function stateNextRouterSyncs(state: unknown): unknown {
-  if (typeof state !== 'object' || state === null || !('__NA' in state)) return state
-  const {__NA: _routerMark, ...rest} = state
-  return rest
-}
-
-export function forgetMagicLinkCode(): void {
-  if (readMagicLinkCode() === undefined) return
-  const url = new URL(location.href)
-  const fragment = magicLinkFragment(url)
-  fragment.delete(MAGIC_LINK_PARAM)
-  url.hash = fragment.toString()
-  history.replaceState(stateNextRouterSyncs(history.state), '', url.href)
 }
 
 export function normalizeApiBase(apiBase: string): string {

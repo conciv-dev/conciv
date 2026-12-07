@@ -31,6 +31,7 @@ export type Platform = {
   plugins?: readonly ComposedPlugin[]
   builtins?: BuiltinPlugins
   grabProvider?: GrabProvider
+  loginCode?: string
   widget: Deferred.Deferred<WidgetApi>
   timings?: ConcivTimings
   draftStore?: (writable: () => boolean) => DraftStore | undefined
