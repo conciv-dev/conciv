@@ -38,6 +38,7 @@ export type PanelPlace = {
   dock: DockHost
   size: PanelSize
   refs: MorphRefs
+  movable: Accessor<boolean>
   dragFromHeader: (event: PointerEvent) => void
   reset: () => void
 }
@@ -63,7 +64,15 @@ export function createPanelPlace(options: {
     const panel = refs.place
     if (panel) drag.dragLauncherFrom({event, panel: panel.getBoundingClientRect()})
   }
-  return {layout: options.layout, dock, size: options.size, refs, dragFromHeader, reset: options.reset}
+  return {
+    layout: options.layout,
+    dock,
+    size: options.size,
+    refs,
+    movable: options.movable,
+    dragFromHeader,
+    reset: options.reset,
+  }
 }
 
 function readOrigin(placed: Placed): string {

@@ -44,6 +44,7 @@ import {PositionMenu} from './panel/position-menu.js'
 const sessionRoute = getRouteApi('/panel/_authed/$sessionId')
 
 const RAIL = 'flex flex-col shrink-0 gap-2.5 p-3 border-be border-chat-line-soft'
+const RAIL_MOVABLE = 'cursor-grab active:cursor-grabbing'
 const TOOLBAR = 'flex items-center gap-1 h-8 pe-1.5'
 const LIGHTS = 'flex items-center gap-2 ps-2.5 pe-2.5'
 const LIGHT =
@@ -52,7 +53,7 @@ const TOOLBAR_FILL = 'flex-1 min-w-0 flex justify-center'
 const ROW_FAILED = 'Couldn’t load this session'
 const PRESSED = 'aria-expanded:bg-chat-fill-strong aria-expanded:text-chat-text-hi'
 const CURRENT = 'aria-current:bg-chat-fill-strong aria-current:text-chat-text-hi'
-const RAIL_MENU_CONTENT = 'p-2 w-72 optical-inset-1.25'
+const RAIL_MENU_CONTENT = 'p-2 w-72 optical-inset-1.25 cursor-auto'
 const RAIL_MENU_CONTENT_STYLE = {
   background: 'var(--chat-bg)',
   'border-color': 'var(--chat-line)',
@@ -205,7 +206,10 @@ export function SessionHeader(props: {views: readonly StatusBarView[]}): JSX.Ele
   }
 
   return (
-    <header class={RAIL} onPointerDown={(event) => panelChrome.place.dragFromHeader(event)}>
+    <header
+      class={`${RAIL}  ${panelChrome.place.movable() ? RAIL_MOVABLE : ''}`}
+      onPointerDown={(event) => panelChrome.place.dragFromHeader(event)}
+    >
       <Popover.Root
         ids={{trigger: optionsId}}
         positioning={{placement: 'bottom-start'}}
