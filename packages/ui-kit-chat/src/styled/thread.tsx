@@ -3,6 +3,7 @@ import {
   createMemo,
   mapArray,
   Match,
+  onCleanup,
   onMount,
   Show,
   Switch,
@@ -656,14 +657,21 @@ const MESSAGES_COMPONENTS = {
   SystemMessage: SystemMessageView,
 }
 
-function warmCodeHighlighter(): void {
-  preloadCodeHighlighter(codeTheme().dark)
+function warmCodeHighlighterWhenIdle(): void {
+  const warm = () => preloadCodeHighlighter(codeTheme().dark)
+  if (typeof requestIdleCallback !== 'function') {
+    const timer = setTimeout(warm)
+    onCleanup(() => clearTimeout(timer))
+    return
+  }
+  const idle = requestIdleCallback(warm, {timeout: 2000})
+  onCleanup(() => cancelIdleCallback(idle))
 }
 
 function ThreadRoot(props: ThreadRootProps): JSX.Element {
   preloadMarkdownRenderer()
   preloadCodeViews()
-  onMount(warmCodeHighlighter)
+  onMount(warmCodeHighlighterWhenIdle)
   return (
     <ThreadPrimitive.Root
       class={`text-chat-text font-chat flex flex-col h-full min-h-0 ${props.class ?? ''}`}
