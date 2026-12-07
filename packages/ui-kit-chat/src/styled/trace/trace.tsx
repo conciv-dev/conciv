@@ -3,7 +3,9 @@ import {Collapsible, TruncatedText} from '@conciv/ui-kit-system'
 import {AgentRegistryProvider, createRegistry} from '@conciv/ui-kit-system/agent'
 import {createSettleFold} from '../../primitives/util/create-settle-fold.js'
 import {
+  FOLD_BODY,
   FOLD_ROW,
+  FOLD_STACK,
   FoldIndicator,
   TRACE_CONTENT_INDENT,
   TRACE_LABEL_COLUMN,
@@ -27,7 +29,7 @@ const ARM =
 const HEADER_LABEL = `${TRACE_MICROLABEL} ${TRACE_LABEL_COLUMN} text-chat-microlabel`
 const SUMMARY = 'text-cap-box flex-1 min-w-0 truncate text-chat-md leading-none font-chat text-chat-summary'
 const COMPACT_LINE = 'text-cap-box flex-1 min-w-0 truncate text-chat-xs leading-none font-chat-mono text-chat-text-3'
-const ROOT = 'relative flex flex-col gap-trace-row min-w-0 w-full'
+const ROOT = `relative ${FOLD_STACK}`
 const ROWS = `relative flex flex-col gap-trace-row min-w-0 p-0 list-none ${RAIL_ROWS}`
 
 export function Trace(props: {
@@ -108,7 +110,7 @@ export function Trace(props: {
             </Collapsible.Trigger>
           </div>
         </Show>
-        <Collapsible.Content class="respect-hidden">
+        <Collapsible.Content class={FOLD_BODY}>
           <ul
             ref={setListEl}
             class={local.joinsBelow ? ROWS : `${ROWS} ${RAIL_END}`}

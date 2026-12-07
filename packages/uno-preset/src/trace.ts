@@ -1,4 +1,5 @@
 import type {StaticShortcutMap} from 'unocss'
+import {COLLAPSE_CLOSE_DURATION, COLLAPSE_OPEN_DURATION} from './motion.js'
 
 const HALF_GUTTER = 'calc(var(--chat-trace-gutter)/2)'
 
@@ -30,6 +31,7 @@ export const trace = {
   'rail-mark': `before:content-empty before:absolute before:top-[var(--rail-at,50%)] before:start-[calc(var(--chat-trace-gutter)/2+1px)] before:w-[calc(var(--chat-trace-gutter)/2-1px)] before:h-px before:bg-chat-glyph before:pointer-events-none before:[display:var(--rail-tick,none)] after:content-empty after:absolute after:top-0 after:start-[${HALF_GUTTER}] after:w-[${HALF_GUTTER}] after:h-[calc(var(--rail-at,50%)+1px)] after:border-solid after:border-s after:border-b after:border-chat-glyph after:rounded-es-xs after:pointer-events-none after:[display:var(--rail-elbow,none)]`,
   'gap-trace-row': `[gap:${ROW_GAP}]`,
   'pt-trace-row': `[padding-top:${ROW_GAP}]`,
+  'trace-fold': `flex flex-col [row-gap:0] [transition:row-gap_${COLLAPSE_CLOSE_DURATION}_var(--chat-ease)] data-open:[row-gap:${ROW_GAP}] data-open:[transition-duration:${COLLAPSE_OPEN_DURATION}] motion-reduce:transition-none`,
   'rail-reset': '[--rail-tick:none] [--rail-elbow:none]',
   'rail-at-half-gutter': `[--rail-at:${HALF_GUTTER}]`,
   'rail-join-above': `${JOIN_ABOVE} before:h-chat-turn`,
