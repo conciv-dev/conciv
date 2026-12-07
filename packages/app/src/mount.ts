@@ -32,6 +32,7 @@ export type ConcivInit = {
   apiBase?: string
   grabProvider?: GrabProvider
   engineToken?: () => Promise<string>
+  loginCode?: string
   /** @internal */
   engine?: Engine
   timings?: {
@@ -163,9 +164,7 @@ function insideCaptureFrame(): boolean {
 }
 
 export function mountConciv(
-  plugins: readonly PluginEntry[] = [],
-  logLevel?: LogLevel,
-  logRedact?: boolean,
+  init: Pick<ConcivInit, 'plugins' | 'logLevel' | 'logRedact' | 'loginCode'> = {},
 ): Promise<void> {
   if (typeof document === 'undefined') return Promise.resolve()
   if (insideCaptureFrame()) return Promise.resolve()
@@ -173,7 +172,7 @@ export function mountConciv(
   const el = document.createElement('div')
   el.setAttribute('data-conciv-script-root', '')
   document.body.appendChild(el)
-  return createConciv({id: 'conciv', plugins, logLevel, logRedact})
+  return createConciv({...init, id: 'conciv'})
     .mount(el)
     .catch((error: unknown) => {
       el.remove()

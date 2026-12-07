@@ -40,6 +40,7 @@ export default defineConfig({
     'src/page.ts',
     'src/ui-agent.ts',
     'src/widget.ts',
+    'src/magic-link.ts',
   ],
   platform: 'node',
   tsconfig: 'tsconfig.build.json',

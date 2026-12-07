@@ -652,8 +652,7 @@ describe('logging in', () => {
     const user = userEvent.setup()
     const engine = shellEngine(createFakeEngine({loggedIn: false}))
     const history = createMemoryHistory({initialEntries: ['/']})
-    window.history.replaceState(window.history.state, '', '#conciv_otp=123456')
-    await mountShell({engine, history})
+    await mountShell({engine, history, loginCode: '123456'})
 
     const spent = await screen.findByRole('dialog', {name: 'Authorize conciv'})
     expect(
@@ -662,7 +661,6 @@ describe('logging in', () => {
       ),
     ).toBeVisible()
     expect(within(spent).getByRole('textbox', {name: 'Digit 1 of 6'})).toBeVisible()
-    expect(window.location.hash).toBe('')
     await user.click(within(spent).getByRole('link', {name: 'Close'}))
     await expect.element(page.getByRole('dialog', {name: 'Authorize conciv'})).not.toBeInTheDocument()
 

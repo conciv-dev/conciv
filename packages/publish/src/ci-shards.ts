@@ -52,7 +52,10 @@ const E2E_APPS_CONCURRENCY = '50%'
 
 const TASKS: Record<string, TaskConfig> = {
   test: {
-    turboRuns: [['typecheck', 'test', '--continue=dependencies-successful']],
+    turboRuns: [
+      ['build', 'typecheck', '--continue=dependencies-successful'],
+      ['test', '--continue=dependencies-successful'],
+    ],
     render: {},
     affectedTasks: ['typecheck', 'test'],
     candidates: plannedPackages,

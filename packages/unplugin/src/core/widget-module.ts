@@ -28,7 +28,7 @@ const HOST_WIDGET_SETTINGS = [
 function pageMount(logLevel: LogLevel, logRedact: boolean): string[] {
   return [
     `if (typeof document !== 'undefined' && !document.querySelector(${JSON.stringify(DOCK_SCRIPT_SELECTOR)}))`,
-    `  mountConciv([], ${JSON.stringify(logLevel)}, ${JSON.stringify(logRedact)}).catch(logWidgetFailure)`,
+    `  mountConciv({logLevel: ${JSON.stringify(logLevel)}, logRedact: ${JSON.stringify(logRedact)}}).catch(logWidgetFailure)`,
   ]
 }
 

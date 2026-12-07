@@ -2,6 +2,7 @@
 import {startLogger} from '@conciv/errors'
 import {log} from 'evlog'
 import {readLogLevel, readLogRedact, type LogLevel} from '@conciv/types/config-types'
+import {consumeMagicLinkCode} from '@conciv/client/magic-link'
 
 export function startPageLog(level: LogLevel, redact: boolean): void {
   startLogger(level, {
@@ -15,9 +16,9 @@ export function logWidgetFailure(error: unknown): void {
   log.error({action: 'widget', message: 'the widget failed to start', error})
 }
 
-async function mountWidget(level: LogLevel, redact: boolean): Promise<void> {
+async function mountWidget(logLevel: LogLevel, logRedact: boolean, loginCode: string | undefined): Promise<void> {
   const {mountConciv} = await import('@conciv/app')
-  await mountConciv([], level, redact)
+  await mountConciv({logLevel, logRedact, loginCode})
 }
 
 export function isEnginePort(port: number): boolean {
@@ -34,8 +35,9 @@ export function startConcivWidget(port: number, chosen?: LogLevel, redact?: bool
   const redacting = readLogRedact({config: redact})
   startPageLog(level, redacting)
   window.__CONCIV_API_BASE__ ??= `http://127.0.0.1:${port}`
+  const loginCode = consumeMagicLinkCode()
   const startWhenReady = (): void => {
-    mountWidget(level, redacting).catch(logWidgetFailure)
+    mountWidget(level, redacting, loginCode).catch(logWidgetFailure)
   }
   if (document.readyState !== 'loading') return startWhenReady()
   document.addEventListener('DOMContentLoaded', startWhenReady, {once: true})

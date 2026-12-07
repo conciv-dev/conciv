@@ -61,6 +61,7 @@ function testDefaults(test: AuthorTest = {}): AuthorTest {
     expect: {poll: pollDefaults(test.expect)},
     maxWorkers: test.maxWorkers ?? workerCap(),
     globalSetup: [ISOLATED_HOME],
+    env: {CONCIV_TEST: 'true'},
   }
 }
 

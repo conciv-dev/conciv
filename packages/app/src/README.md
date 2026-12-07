@@ -17,7 +17,8 @@ Mounts the conciv widget into a shadow root on the host page. `createConciv` (`m
 - `mount.ts:createConciv.rpc` - every failure is a `widget` catalog error: before any `mount()` (or after `unmount()`) a call rejects `NOT_MOUNTED`; while mounting it waits for the box; a call waiting or running at `unmount()` rejects `UNMOUNTED` (the scope's interruption) and never hangs. A widget's own rejection (`NO_ENGINE_TO_REBIND`, `CANNOT_BIND`) passes through unchanged.
 - `mount-impl.tsx:mountImpl` - an `init.engine` our code did not make (`OpaqueEngine.createInstance`) is refused before anything is attached (`OPAQUE_WRONG_TYPE` / `OPAQUE_WRONG_VERSION`), so the mount rejects `widget.MOUNT_FAILED` with it as the cause.
 - `mount.ts:createConciv` - two handles on one page are two widgets: a call reaches only the widget its own handle mounted.
-- `mount.ts:mountConciv` - does nothing inside a `data-conciv-capture` frame or when a `[data-conciv-script-root]` already exists; removes its element if the mount fails.
+- `mount.ts:mountConciv({plugins, logLevel, logRedact, loginCode})` - does nothing inside a `data-conciv-capture` frame or when a `[data-conciv-script-root]` already exists; removes its element if the mount fails.
+- `mount.ts:ConcivInit.loginCode` - a magic-link code the host already took from the URL (the unplugin's `startConcivWidget` does, before Next creates its router). `mountImpl` passes it on as `Platform.loginCode`; without it, the widget takes the code from the URL itself as it renders (`ConcivApp`, `@internal/frontend-defaults`).
 - `native-entry.ts:readLauncher` - the launcher is `mascot` only when the `launcher` query parameter says so, otherwise `native`.
 - `native-entry.ts` - on a `pagehide` that is not kept in the back-forward cache it unmounts the widget and closes the native service's scope.
 

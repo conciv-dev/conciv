@@ -11,8 +11,6 @@ const BUTTON =
   'inline-flex shrink-0 items-center pad-optical-1.5 rounded-chat-sm bg-transparent border border-chat-line-2 font-chat text-chat-sm leading-inherit text-chat-text cursor-pointer focus-ring trans-bg hover:bg-chat-fill-strong disabled:opacity-50 disabled:cursor-not-allowed'
 export const BUTTON_WARN = `${BUTTON} border-chat-warn/42 !text-chat-warn hover:!bg-chat-warn/10`
 export const BUTTON_DANGER_FILL = `${BUTTON} !bg-chat-danger border-chat-danger !text-chat-on-accent`
-const BADGE =
-  'min-w-0 truncate py-px px-1.25 rounded-chat-chip border border-chat-line-2 font-chat-mono text-chat-micro leading-inherit font-normal uppercase tracking-widest text-chat-text-2'
 const STACK = 'flex flex-col gap-2.5 p-3'
 export const NOTE_TEXT = 'font-chat-mono text-chat-2xs leading-inherit text-chat-dim'
 export const LOCK = `inline-flex items-center gap-1.25 ${NOTE_TEXT}`
@@ -78,10 +76,6 @@ export function SettingRow(props: SettingRowProps): JSX.Element {
     return first === undefined || first === null ? undefined : String(first)
   }
   return <SettingRowView {...props} note={readNote(field().name)} error={error()} />
-}
-
-export function Badge(props: {children: JSX.Element}): JSX.Element {
-  return <span class={BADGE}>{props.children}</span>
 }
 
 const FAILED = 'flex flex-col items-start gap-2 text-chat-md leading-inherit text-chat-text-2'
