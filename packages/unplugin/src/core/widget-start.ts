@@ -1,15 +1,8 @@
 /// <reference lib="dom" />
-import {startLogger} from '@conciv/errors'
+import {startPageLog} from '@conciv/errors'
 import {log} from 'evlog'
 import {readLogLevel, type LogLevel} from '@conciv/types/config-types'
 import {consumeMagicLinkCode} from '@conciv/client/magic-link'
-
-export function startPageLog(level: LogLevel): void {
-  startLogger(level, {
-    env: {service: 'conciv-page'},
-    _suppressDrainWarning: true,
-  })
-}
 
 export function logWidgetFailure(error: unknown): void {
   log.error({action: 'widget', message: 'the widget failed to start', error})

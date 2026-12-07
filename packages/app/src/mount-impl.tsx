@@ -195,6 +195,7 @@ export function mountImpl(
     builtins,
     grabProvider: init.grabProvider,
     loginCode: init.loginCode,
+    logLevel: init.logLevel,
     widget,
     timings: init.timings,
     draftStore: openBrowserDraftStore,

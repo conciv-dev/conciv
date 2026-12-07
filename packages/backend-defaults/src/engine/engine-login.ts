@@ -136,8 +136,9 @@ export function makeCodeStore(deps: {now: () => number; runtime: EngineRuntime; 
         return 'trusted'
       }
       state.failures += 1
-      if (state.failures >= MAX_CODE_FAILURES) discard()
-      return 'mismatch'
+      if (state.failures < MAX_CODE_FAILURES) return 'mismatch'
+      discard()
+      return 'expired'
     },
   }
 }
@@ -350,6 +351,15 @@ export function makeAuthRouter(deps: {
     exchange: os.auth.exchange.handler(
       handlerGen(function* ({input, context}) {
         const outcome = deps.codes.exchange(input.code)
+        if (outcome === 'expired')
+          yield* Effect.try({
+            try: () => deps.codes.request(describeRequester(context), true),
+            catch: (error) => error,
+          }).pipe(
+            Effect.catch((error) =>
+              Effect.logError('[core] the login code that replaces an expired one could not be printed', {error}),
+            ),
+          )
         if (outcome !== 'trusted') return {refused: outcome}
         const token = yield* Effect.promise(() => deps.browsers.grant(describeRequester(context), deps.now()))
         context.socket?.admit(token)
@@ -358,7 +368,10 @@ export function makeAuthRouter(deps: {
     ),
     requestCode: os.auth.requestCode.handler(
       handlerGen(function* ({input, context}) {
-        return yield* Effect.sync(() => deps.codes.request(describeRequester(context), input.reissue ?? false))
+        return yield* Effect.try({
+          try: () => deps.codes.request(describeRequester(context), input.reissue ?? false),
+          catch: (error) => error,
+        }).pipe(Effect.tapError((error) => Effect.logError('[core] a login code could not be printed', {error})))
       }),
     ),
     issueCode: os.auth.issueCode.handler(
