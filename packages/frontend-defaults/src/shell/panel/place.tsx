@@ -57,6 +57,7 @@ export function createPanelPlace(options: {
     if (!options.movable() || event.button !== 0) return
     const target = event.target
     if (!(target instanceof Element) || target.closest(NO_DRAG)) return
+    event.preventDefault()
     if (dock.dockedAt()) {
       drag.dragFromDock(event)
       return
