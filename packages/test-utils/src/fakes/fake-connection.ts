@@ -143,6 +143,10 @@ export function fakeConnection(
     options.tokenSource === undefined ? undefined : options.tokenSource().catch(() => undefined)
   const requestTrust = async (storedOnly: boolean): Promise<boolean> => {
     if (state.current.trust === 'trusted') return true
+    if (access.up !== undefined) {
+      dispatch({type: 'trust-unanswered'})
+      return false
+    }
     const held = state.current.token ?? ''
     if (options.tokenSource === undefined) return trustWithToken(held)
     const {trusted} = await auth.trust({token: held})
@@ -188,7 +192,10 @@ export function fakeConnection(
       version: async () => version(),
     },
     revoke: () => dispatch({type: 'socket-closed', attempt: state.current.attempt, code: REVOKED_SOCKET_CLOSE_CODE}),
-    reachable: (reachable) => reachabilityListeners.forEach((listener) => listener(reachable)),
+    reachable: (reachable) => {
+      reachabilityListeners.forEach((listener) => listener(reachable))
+      if (reachable && state.current.trust === 'unreachable') void requestTrust(false)
+    },
   }
 }
 

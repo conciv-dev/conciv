@@ -9,7 +9,7 @@ import {paneEngine} from '../utils/sample-engines.js'
 import {mountShell} from '../utils/mount-shell.js'
 
 describe('the engine goes away for a moment', () => {
-  test('a trusted page whose engine comes back before the page has drawn shows its session, a page it sends to the newest session while the engine is away says it cannot reach it and loads by itself once it is back, while the engine restarts Refresh waits and a failed reply hides its error, and once it is back the error and its Retry return and Retry gets the new reply', async () => {
+  test('a trust check while the engine is away answers no at once and the connection is trusted once it is back, a trusted page whose engine comes back before the page has drawn shows its session, a page it sends to the newest session while the engine is away says it cannot reach it and loads by itself once it is back, while the engine restarts Refresh waits and a failed reply hides its error, and once it is back the error and its Retry return and Retry gets the new reply', async () => {
     const user = userEvent.setup()
     const engine = paneEngine()
     engine.reply(
@@ -18,6 +18,11 @@ describe('the engine goes away for a moment', () => {
       FakeLLM.text('I am back'),
     )
     const history = createMemoryHistory({initialEntries: [SESSION_ADDRESS]})
+    engine.drop()
+    expect(await engine.connection.trust.requestTrust()).toBe(false)
+    expect(engine.connection.trust.status()).toBe('unreachable')
+    engine.recover()
+    await expect.poll(() => engine.connection.trust.status()).toBe('trusted')
     expect(await engine.connection.trust.requestTrust()).toBe(true)
     engine.drop()
     const mounted = mountShell({engine, history})
