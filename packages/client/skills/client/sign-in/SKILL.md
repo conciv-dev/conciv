@@ -34,7 +34,7 @@ token must win over a link, and a spent link must fall through to code entry, ne
 | `requestAuthCode({reissue?})`      | resolves once the engine printed a code; `reissue: true` replaces the live one                                       |
 | `status()` / `subscribe(listener)` | `'checking' \| 'trusted' \| 'untrusted' \| 'revoked' \| 'unreachable'`                                               |
 
-Calls go through `answered(...)` (`engine-connection.ts:623`), which fails after `authTimeoutMs`, 3 s by default
+Calls go through `answered(...)` (`packages/client/src/connection/engine-connection.ts:623`), which fails after `authTimeoutMs`, 3 s by default
 (`packages/client/src/connection/engine-connection-machine.ts:28`).
 
 ## Rules
@@ -51,9 +51,9 @@ Calls go through `answered(...)` (`engine-connection.ts:623`), which fails after
 3. **Only the one-time code rides a URL.** Never put the bearer token in a URL, a log, or build output.
 4. **Login calls are mutations with `networkMode: 'always'`.** The connection feeds engine reachability into
    TanStack's `onlineManager`, so a mutation with the default `networkMode: 'online'` pauses forever while the engine
-   is down and the user sees nothing. See `engine-login.tsx:134` and `:140`; the `solid-query` skill covers the rest.
+   is down and the user sees nothing. See `packages/frontend-defaults/src/app/engine-login.tsx:134` and `:140`; the `solid-query` skill covers the rest.
 5. **Derive the dialog's message from the mutations' state.** No store, no signal, no route param holds "the notice":
-   the latest mutation's error or refusal is the message (`engine-login.tsx`, `current`). Typing a digit resets both
+   the latest mutation's error or refusal is the message (`current` in `packages/frontend-defaults/src/app/engine-login.tsx`). Typing a digit resets both
    mutations so the message clears.
 6. **The engine owns the code's life.** A code lives 5 minutes and is single use (`CODE_LIFETIME_MS`,
    `MAX_CODE_FAILURES`, `packages/backend-defaults/src/engine/engine-login.ts:42`); the 5th wrong try discards it and
