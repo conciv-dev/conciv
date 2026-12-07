@@ -18,7 +18,6 @@ import {
 } from '@conciv/ui-kit-system'
 import {Markdown} from '@conciv/ui-kit-chat'
 import type {ConcivTimings} from '../app/platform.js'
-import {carrySessionMenuDepth} from '../router.js'
 import {createDateNow} from '@solid-primitives/date'
 import {createDebouncer} from '@tanstack/solid-pacer'
 import {useLocation, useNavigate, useRouteContext, useSearch} from '@tanstack/solid-router'
@@ -143,12 +142,7 @@ export function SessionSelector(props: {
   const allProjects = useLocation({select: (location) => location.search.allProjects ?? false})
   const searchWriter = createDebouncer(
     (sessionSearch: string) =>
-      void navigate({
-        to: '.',
-        search: (previous) => ({...previous, sessionSearch}),
-        state: (previous) => carrySessionMenuDepth(previous, 'replace'),
-        replace: true,
-      }),
+      void navigate({to: '.', search: (previous) => ({...previous, sessionSearch}), replace: true}),
     {
       wait: waits().searchWaitMs,
     },
@@ -391,11 +385,7 @@ export function SessionSelector(props: {
               class="px-optical-inset min-h-11"
               checked={allProjects()}
               onCheckedChange={(details) =>
-                void navigate({
-                  to: '.',
-                  search: (previous) => ({...previous, allProjects: details.checked}),
-                  state: (previous) => carrySessionMenuDepth(previous, 'push'),
-                })
+                void navigate({to: '.', search: (previous) => ({...previous, allProjects: details.checked})})
               }
             >
               <Switch.Control>
