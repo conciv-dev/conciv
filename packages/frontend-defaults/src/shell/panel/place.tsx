@@ -6,7 +6,7 @@ import type {DockSide} from '../launcher/spot.js'
 import type {DockHost, MorphRefs} from './dock.js'
 import {GUTTER, panelMin, type Axis, type PanelSize, type Placed} from './size.js'
 
-const NO_DRAG = 'button, a, input, textarea, [role=button], [data-no-drag]'
+const NO_DRAG = 'button, a, input, textarea, [role=button], [data-no-drag], [data-part=content], [data-part=positioner]'
 
 const PANEL_BASE =
   'fixed flex flex-col text-chat-text font-normal text-chat-body leading-chat font-chat overflow-hidden container-size'

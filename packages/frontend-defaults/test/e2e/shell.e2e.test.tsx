@@ -296,7 +296,7 @@ describe('phone width', () => {
 })
 
 describe('tucking and docking the launcher', () => {
-  test('the launcher dragged past the top edge tucks into a tab that brings it back with focus, the launcher of an open panel dragged past the top edge tucks and closes the panel, dragged past the left edge it docks the panel there with one width separator, the Panel position menu floats it and docks it again, a short pull on the grip atop the header leaves it docked and a long one past the top edge carries it out open with no tab, Escape closes it, the Position setting moves it to the right, and resetting the position and size floats it at its default size', async () => {
+  test('the launcher dragged past the top edge tucks into a tab that brings it back with focus, the launcher of an open panel dragged past the top edge tucks and closes the panel, dragged past the left edge it docks the panel there with one width separator, the Panel position menu floats it and docks it again, a drag inside the session options leaves it docked, a short pull on the grip atop the header leaves it docked and a long one past the top edge carries it out open with no tab, Escape closes it, the Position setting moves it to the right, and resetting the position and size floats it at its default size', async () => {
     const user = userEvent.setup()
     await mountShell({engine: placedEngine(SIZE), initialEntries: ['/']})
 
@@ -344,6 +344,16 @@ describe('tucking and docking the launcher', () => {
     await browserUserEvent.click(screen.getByRole('button', {name: 'Panel position'}))
     await user.click(await screen.findByRole('menuitemradio', {name: 'Left'}))
     await expect.element(page.getByRole('separator', {name: 'Resize chat height'})).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', {name: 'Session options'}))
+    const options = await screen.findByRole('dialog', {name: 'Session options'})
+    await browserUserEvent.pointer([
+      {target: within(options).getByText('Context'), keys: '[MouseLeft>]'},
+      {coords: {x: 640, y: 300}},
+      {keys: '[/MouseLeft]'},
+    ])
+    await expect.element(page.getByRole('separator', {name: 'Resize chat height'})).not.toBeInTheDocument()
+    await user.keyboard('{Escape}')
+    await expect.element(options).not.toBeVisible()
     await browserUserEvent.pointer([
       {target: panel, coords: {x: 200, y: 10}, keys: '[MouseLeft>]'},
       {coords: {x: 240, y: 50}},
