@@ -44,6 +44,7 @@ export function createLauncherGesture(options: {
   dock: LauncherDock
   shared: LauncherDrag
   layers: LayerStack
+  onTuck: () => void
 }) {
   const {spot, dock, shared} = options
   const {element, coords, setCoords, setPinnedCorner, hotCorner, setHotCorner, setHoverEdge, setHotSide} = spot
@@ -345,6 +346,7 @@ export function createLauncherGesture(options: {
     if (edge) {
       dropEscape()
       spot.hideToEdge(edge)
+      options.onTuck()
       return
     }
     const corner = hotCorner()

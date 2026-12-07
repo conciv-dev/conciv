@@ -149,7 +149,15 @@ export function DraggableLauncher(props: {
     magnetic: owned.magnetic.value,
     open: () => props.open(),
   })
-  const gesture = createLauncherGesture({spot, dock: owned.dock, shared: owned.drag, layers: owned.layers})
+  const gesture = createLauncherGesture({
+    spot,
+    dock: owned.dock,
+    shared: owned.drag,
+    layers: owned.layers,
+    onTuck: () => {
+      if (props.open()) props.togglePanel()
+    },
+  })
 
   const press = (input: {event: PointerEvent; carry: DOMRect | null}): void => {
     const {event, carry} = input

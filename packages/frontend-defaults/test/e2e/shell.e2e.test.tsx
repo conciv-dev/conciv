@@ -296,7 +296,7 @@ describe('phone width', () => {
 })
 
 describe('tucking and docking the launcher', () => {
-  test('the launcher dragged past the top edge tucks into a tab that brings it back with focus, dragged past the left edge it docks the panel there with one width separator, the Panel position menu floats it and docks it again, Escape closes it, the Position setting moves it to the right, and resetting the position and size floats it at its default size', async () => {
+  test('the launcher dragged past the top edge tucks into a tab that brings it back with focus, the launcher of an open panel dragged past the top edge tucks and closes the panel, dragged past the left edge it docks the panel there with one width separator, the Panel position menu floats it and docks it again, Escape closes it, the Position setting moves it to the right, and resetting the position and size floats it at its default size', async () => {
     const user = userEvent.setup()
     await mountShell({engine: placedEngine(SIZE), initialEntries: ['/']})
 
@@ -314,8 +314,21 @@ describe('tucking and docking the launcher', () => {
     await expect.element(restored).toHaveFocus()
     expect(screen.queryByRole('button', {name: 'Show conciv launcher'})).not.toBeInTheDocument()
 
+    await user.click(restored)
+    const opened = await screen.findByRole('dialog', {name: 'conciv chat agent'})
+    await expect.element(opened).toBeVisible()
     await browserUserEvent.pointer([
-      {target: restored, keys: '[MouseLeft>]'},
+      {target: screen.getByRole('button', {name: 'Minimize conciv chat'}), keys: '[MouseLeft>]'},
+      {coords: {x: 640, y: -40}},
+      {keys: '[/MouseLeft]'},
+    ])
+    await expect.element(opened).not.toBeVisible()
+    await user.click(await screen.findByRole('button', {name: 'Show conciv launcher'}))
+    const back = await screen.findByRole('button', {name: 'Open conciv chat'})
+    await expect.element(back).toHaveFocus()
+
+    await browserUserEvent.pointer([
+      {target: back, keys: '[MouseLeft>]'},
       {coords: {x: -40, y: 400}},
       {keys: '[/MouseLeft]'},
     ])
