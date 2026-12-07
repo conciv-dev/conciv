@@ -47,11 +47,6 @@ export function seedPlace(position: TriggerPosition): Settled {
   return {kind: 'floating', spot: {kind: 'corner', corner: position}}
 }
 
-export function readPlace(stored: unknown, seed: Settled): Settled {
-  const parsed = SettledSchema.safeParse(stored)
-  return parsed.success ? parsed.data : seed
-}
-
 export function readHome(place: Settled): Spot {
   return place.kind === 'docked' ? place.home : place.spot
 }

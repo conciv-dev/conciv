@@ -60,6 +60,7 @@ function connect(service: PlaceService, normalize: typeof normalizeProps): Place
         ...parts.tab.attrs,
         id: dom.getTabId(scope),
         type: 'button',
+        'data-ownedby': scope.id,
         'data-phase': phase,
         'data-place': place.kind,
       })

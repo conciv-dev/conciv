@@ -33,7 +33,7 @@ export type Boxes = {
   tab: (PartBox & {edge: TriggerEdge}) | null
   marks: {corner: TriggerCorner | null; edge: TriggerEdge | null}
 }
-export type BoxesInput = {
+type BoxesInput = {
   state: PlaceState
   open: boolean
   viewport: Size
@@ -54,7 +54,7 @@ export function panelMinSize(rem: number): Size {
   return {width: PANEL_MIN_REM.width * rem, height: PANEL_MIN_REM.height * rem}
 }
 
-export function readSide(options: {launcher: Box | null; viewport: Size}): Side {
+function readSide(options: {launcher: Box | null; viewport: Size}): Side {
   const {launcher, viewport} = options
   if (!launcher) return {vertical: 'above', horizontal: 'right'}
   const spaceAbove = launcher.top
@@ -72,7 +72,7 @@ export function freeHeight(options: {launcher: Box | null; viewport: Size; verti
   return viewport.height - launcher.top - launcher.height - GAP - GUTTER
 }
 
-export function clampSize(options: {size: Size; max: Size; min: Size}): Size {
+function clampSize(options: {size: Size; max: Size; min: Size}): Size {
   const {size, max, min} = options
   return {
     width: clamp(size.width, Math.min(min.width, max.width), max.width),
@@ -80,7 +80,7 @@ export function clampSize(options: {size: Size; max: Size; min: Size}): Size {
   }
 }
 
-export function placePanel(options: {launcher: Box | null; size: Size; viewport: Size; side: Side}): Placed {
+function placePanel(options: {launcher: Box | null; size: Size; viewport: Size; side: Side}): Placed {
   const {launcher, size, viewport, side} = options
   const anchor = launcher ?? {left: viewport.width - GUTTER, top: viewport.height - GUTTER, width: 0, height: 0}
   const top = side.vertical === 'above' ? anchor.top - GAP - size.height : anchor.top + anchor.height + GAP

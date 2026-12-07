@@ -5,12 +5,9 @@ import {useFloatingPanel, type FloatingPanelAxis} from '@conciv/ui-kit-system'
 import {clamp} from 'es-toolkit'
 import {PANEL} from '@internal/uno-preset/panel'
 import type {Kept} from '../launcher/kept.js'
-import {remToPx, viewportHeight, type Box, type LauncherLayout, type Size} from '../launcher/layout.js'
-import type {LauncherDrag} from '../launcher/drag.js'
-import {GUTTER, clampSize, freeHeight, panelMinSize, placePanel, readSide, type Placed} from '../launcher/boxes.js'
-import type {Side} from '../launcher/place.js'
+import {remToPx, viewportHeight, type LauncherLayout, type Size} from '../launcher/layout.js'
+import {GUTTER, freeHeight, panelMinSize, type Boxes, type Placed} from '../launcher/boxes.js'
 
-const COLLAPSE_BELOW: number | null = null
 export const SHEET_DEFAULT = 0.7
 
 export const PanelSizeSchema = z.object({width: z.number(), height: z.number()})
@@ -39,22 +36,11 @@ function moves(options: {length: number; min: number; most: number}): boolean {
   return length < most - HALF_PIXEL || length > min + HALF_PIXEL
 }
 
-function sameCorner(options: {from: Box; to: Box; side: Side}): boolean {
-  const {from, to, side} = options
-  const x = (box: Box): number => (side.horizontal === 'right' ? box.left + box.width : box.left)
-  const y = (box: Box): number => (side.vertical === 'above' ? box.top : box.top + box.height)
-  return x(from) === x(to) && y(from) === y(to)
-}
-
 function keyStep(options: {key: string; grow: string; shrink: string}): number {
   if (options.key === options.grow) return 1
   if (options.key === options.shrink) return -1
   return 0
 }
-
-type Carried = {drags: number; carrying: boolean; side: Side | null; height: number}
-
-type CollapsePress = {y: number; height: number; away: 'n' | 's'}
 
 type SheetPress = {y: number; height: number}
 
@@ -64,75 +50,20 @@ function isArrow(key: string): boolean {
 
 export function createPanelSize(options: {
   layout: LauncherLayout
-  drag: LauncherDrag
-  open: Accessor<boolean>
-  close: () => void
+  boxes: Accessor<Boxes>
   stored: {size: Kept<Size>; sheet: Kept<number>}
 }) {
-  const {layout, drag, open} = options
+  const {layout, boxes} = options
   const stored = options.stored.size
 
-  const anchor = createMemo<{launcher: Box | null; viewport: Size; seen: Box | null}>(
-    (held) => {
-      const launcher = layout.launcher()
-      const viewport = layout.viewport()
-      const seen = held.seen
-      const unmoved =
-        open() &&
-        held.launcher !== null &&
-        launcher !== null &&
-        seen !== null &&
-        viewport === held.viewport &&
-        sameCorner({from: seen, to: launcher, side: readSide({launcher: seen, viewport})})
-      return unmoved ? {...held, seen: launcher} : {launcher, viewport, seen: launcher}
-    },
-    {launcher: null, viewport: untrack(layout.viewport), seen: null},
-  )
-  const anchorLauncher = (): Box | null => anchor().launcher
-
-  const carried: Accessor<Carried> = createMemo<Carried>(
-    (previous) => {
-      const drags = drag.plainDrags()
-      if (!open() || drags !== previous.drags) return {drags, carrying: false, side: null, height: 0}
-      if (!drag.carriedFrom()) return previous.carrying ? {...previous, carrying: false} : previous
-      if (previous.carrying) return previous
-      const at: Placed = untrack(anchored)
-      return {drags, carrying: true, side: {vertical: at.vertical, horizontal: at.horizontal}, height: at.height}
-    },
-    {drags: 0, carrying: false, side: null, height: 0},
-  )
-  const side = createMemo((): Side => {
-    const launcher = anchorLauncher()
-    const viewport = layout.viewport()
-    const natural = readSide({launcher, viewport})
-    const wanted = carried().side
-    if (!wanted || !launcher) return natural
-    const room = freeHeight({launcher, viewport, vertical: wanted.vertical})
-    return room >= carried().height ? wanted : {...wanted, vertical: natural.vertical}
-  })
+  const placed = (): Placed => ({...boxes().panel.box, ...boxes().panel.side})
   const max = createMemo((): Size => ({
     width: Math.max(0, layout.viewport().width - GUTTER * 2),
     height: Math.max(
       0,
-      freeHeight({launcher: anchorLauncher(), viewport: layout.viewport(), vertical: side().vertical}),
+      freeHeight({launcher: boxes().launcher.box, viewport: layout.viewport(), vertical: placed().vertical}),
     ),
   }))
-  const size = createMemo((): Size => {
-    const fitted = clampSize({size: stored.value(), max: max(), min: panelMin()})
-    const held = carried()
-    return held.side && !held.carrying ? {...fitted, height: Math.min(fitted.height, held.height)} : fitted
-  })
-  const anchored = createMemo((): Placed =>
-    placePanel({launcher: anchorLauncher(), size: size(), viewport: layout.viewport(), side: side()}),
-  )
-  const carryStart = createMemo<Placed | null>((held) => (drag.carriedFrom() ? (held ?? untrack(anchored)) : null))
-  const placed = (): Placed => {
-    const start = carryStart()
-    const from = drag.carriedFrom()
-    const launcher = layout.launcher()
-    if (!start || !from || !launcher) return anchored()
-    return {...start, left: start.left + launcher.left - from.x, top: start.top + launcher.top - from.y}
-  }
 
   const room = createMemo((): Size => ({
     width:
@@ -147,7 +78,7 @@ export function createPanelSize(options: {
     open: true,
     draggable: false,
     get size() {
-      return size()
+      return {width: placed().width, height: placed().height}
     },
     get minSize() {
       return panelMin()
@@ -250,25 +181,6 @@ export function createPanelSize(options: {
     sheet.save()
   }
 
-  const press: {current: CollapsePress | null} = {current: null}
-  const startHeightPress = (event: PointerEvent): void => {
-    if (COLLAPSE_BELOW === null || event.button !== 0) return
-    press.current = {y: event.clientY, height: placed().height, away: awayAxis()}
-  }
-  makeEventListener(window, 'pointermove', (event: PointerEvent) => {
-    const current = press.current
-    if (!current) return
-    const travelled = current.away === 'n' ? current.y - event.clientY : event.clientY - current.y
-    if (COLLAPSE_BELOW === null || current.height + travelled >= COLLAPSE_BELOW) return
-    press.current = null
-    options.close()
-  })
-  const stopHeightPress = (): void => {
-    press.current = null
-  }
-  makeEventListener(window, 'pointerup', stopHeightPress)
-  makeEventListener(window, 'pointercancel', stopHeightPress)
-
   return {
     placed,
     room,
@@ -279,7 +191,6 @@ export function createPanelSize(options: {
     heightKeys,
     widthKeys,
     sizeKeysUp,
-    startHeightPress,
     resetSize: () => {
       stored.set(panelDefault())
       stored.save()

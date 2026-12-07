@@ -1,75 +1,82 @@
-import {createSignal, untrack, type Accessor, type JSX} from 'solid-js'
+import {createSignal, untrack, type Accessor} from 'solid-js'
 import {z} from 'zod'
 import {makeEventListener} from '@solid-primitives/event-listener'
+import {clamp} from 'es-toolkit'
 import {playMorph, type MorphPart} from '../../lib/morph.js'
 import type {Kept} from '../launcher/kept.js'
-import {remToPx, viewportWidth, type Box, type Size} from '../launcher/layout.js'
-import type {DockSide, LauncherDock} from '../launcher/spot.js'
-import {GUTTER} from '../launcher/boxes.js'
+import {remToPx, type Box, type Size} from '../launcher/layout.js'
+import {isSideEdge, type TriggerEdge} from '../launcher/geometry.js'
+import type {Boxes} from '../launcher/boxes.js'
 
-export const DockSchema = z.enum(['float', 'left', 'right'])
-export const PanelDockSchema = z.object({dock: DockSchema, tab: z.number().min(0).max(100).optional().catch(undefined)})
 export const DockWidthSchema = z.object({width: z.number()})
-export type Dock = z.infer<typeof DockSchema>
-export type PanelDock = z.infer<typeof PanelDockSchema>
+export const DockHeightSchema = z.object({height: z.number()})
 
 export const DOCK_DEFAULT_WIDTH = 500
+export const DOCK_DEFAULT_HEIGHT = 400
 const DOCK_KEY_STEP = 10
 const DOCK_MIN_REM = 12
 const DOCK_MAX_FRACTION = 0.9
-const DOCK_MAX = `${DOCK_MAX_FRACTION * 100}%`
 
 export type MorphRefs = {place?: HTMLElement; launcher?: HTMLElement; tab?: HTMLElement}
 
-type DockPress = {at: DockSide; startX: number; width: number; min: number; element: HTMLElement}
+type DockPress = {edge: TriggerEdge; start: number; size: number}
 
-function dockMinWidth(): number {
-  return remToPx(DOCK_MIN_REM)
+const GROW_KEY: Record<TriggerEdge, string> = {
+  left: 'ArrowRight',
+  right: 'ArrowLeft',
+  top: 'ArrowDown',
+  bottom: 'ArrowUp',
+}
+const SHRINK_KEY: Record<TriggerEdge, string> = {
+  left: 'ArrowLeft',
+  right: 'ArrowRight',
+  top: 'ArrowUp',
+  bottom: 'ArrowDown',
 }
 
 function morphItems(element: HTMLElement): HTMLElement[] {
   return [...element.children].filter((child) => child instanceof HTMLElement)
 }
 
+function tabRect(options: {tab: {box: Box; edge: TriggerEdge}; viewport: Size; outside: boolean}): DOMRect {
+  const {tab, viewport, outside} = options
+  const {box, edge} = tab
+  const flush = {left: 0, right: viewport.width - box.width, top: 0, bottom: viewport.height - box.height}
+  const beyond = {left: -box.width, right: viewport.width, top: -box.height, bottom: viewport.height}
+  const at = (outside ? beyond : flush)[edge]
+  return isSideEdge(edge)
+    ? new DOMRect(at, box.top, box.width, box.height)
+    : new DOMRect(box.left, at, box.width, box.height)
+}
+
 export function createDock(options: {
   refs: MorphRefs
-  allowed: Accessor<boolean>
-  stored: {dock: Kept<PanelDock>; width: Kept<number>}
+  drawer: Accessor<TriggerEdge | null>
+  boxes: Accessor<Boxes>
+  viewport: Accessor<Size>
+  stored: {width: Kept<number>; height: Kept<number>}
 }) {
-  const {refs, stored} = options
+  const {refs, drawer, boxes, viewport, stored} = options
   const [press, setPress] = createSignal<DockPress | null>(null)
 
-  const side = (): DockSide | null => {
-    const at = stored.dock.value().dock
-    return at === 'float' ? null : at
-  }
-  const write = (value: PanelDock): void => {
-    stored.dock.set(value)
-    stored.dock.save()
-  }
-  const dockedAt = (): DockSide | null => (options.allowed() ? side() : null)
+  const kept = (edge: TriggerEdge): Kept<number> => (isSideEdge(edge) ? stored.width : stored.height)
+  const room = (edge: TriggerEdge): number =>
+    (isSideEdge(edge) ? viewport().width : viewport().height) * DOCK_MAX_FRACTION
+  const minSize = (): number => remToPx(DOCK_MIN_REM)
+  const size = (edge: TriggerEdge): number => Math.min(kept(edge).value(), room(edge))
+  const fit = (edge: TriggerEdge, value: number): number =>
+    Math.round(clamp(value, Math.min(minSize(), room(edge)), room(edge)))
 
-  const box = (input: {at: DockSide; viewport: Size}): Box => {
-    const {at, viewport} = input
-    const width = Math.min(stored.width.value(), viewport.width * DOCK_MAX_FRACTION)
-    return {left: at === 'left' ? 0 : viewport.width - width, top: 0, width, height: viewport.height}
-  }
-
-  const tabSpot = (input: {outside: boolean}): DOMRect | undefined => {
-    const at = dockedAt()
-    const tab = refs.tab
-    if (!at || !tab?.isConnected) return undefined
-    const rect = tab.getBoundingClientRect()
-    const edge = at === 'left' ? 0 : viewportWidth() - rect.width
-    const beyond = at === 'left' ? -rect.width : viewportWidth()
-    return new DOMRect(input.outside ? beyond : edge, rect.top, rect.width, rect.height)
+  const tabSpot = (outside: boolean): DOMRect | undefined => {
+    const tab = boxes().tab
+    return tab ? tabRect({tab, viewport: viewport(), outside}) : undefined
   }
 
   const parts = (input?: {launcher?: boolean}): MorphPart[] => {
     const place = refs.place
     const launcher = input?.launcher === false || !refs.launcher?.isConnected ? undefined : refs.launcher
-    const tab = dockedAt() && refs.tab?.isConnected ? refs.tab : undefined
-    const intoTab = () => tabSpot({outside: false})
+    const tab = refs.tab?.isConnected ? refs.tab : undefined
+    const intoTab = () => tabSpot(false)
     return [
       ...(place?.isConnected
         ? [{box: place, contents: morphItems(place), origin: '0 0', hidden: intoTab} satisfies MorphPart]
@@ -77,9 +84,7 @@ export function createDock(options: {
       ...(launcher
         ? [{box: launcher, contents: morphItems(launcher), origin: 'center', hidden: intoTab} satisfies MorphPart]
         : []),
-      ...(tab
-        ? [{box: tab, contents: [], origin: '0 0', hidden: () => tabSpot({outside: true})} satisfies MorphPart]
-        : []),
+      ...(tab ? [{box: tab, contents: [], origin: '0 0', hidden: () => tabSpot(true)} satisfies MorphPart] : []),
     ]
   }
 
@@ -89,76 +94,56 @@ export function createDock(options: {
       parts().filter((part) => part.box === element),
     )
 
+  const along = (edge: TriggerEdge, event: PointerEvent): number => (isSideEdge(edge) ? event.clientX : event.clientY)
+
   const startDrag = (event: PointerEvent): void => {
-    const at = dockedAt()
-    const element = refs.place
-    if (event.button !== 0 || !at || !element || !(event.currentTarget instanceof Element)) return
+    const edge = drawer()
+    if (event.button !== 0 || !edge || !(event.currentTarget instanceof Element)) return
     event.currentTarget.setPointerCapture(event.pointerId)
     event.preventDefault()
-    setPress({at, startX: event.clientX, width: element.getBoundingClientRect().width, min: dockMinWidth(), element})
+    setPress({edge, start: along(edge, event), size: size(edge)})
   }
 
   makeEventListener(window, 'pointermove', (event: PointerEvent) => {
     const current = untrack(press)
     if (!current) return
     event.preventDefault()
-    const added = current.at === 'right' ? current.startX - event.clientX : event.clientX - current.startX
-    stored.width.set(Math.max(current.min, Math.round(current.width + added)))
-    const shown = current.element.getBoundingClientRect().width
-    if (stored.width.value() < shown) stored.width.set(shown)
+    const moved = along(current.edge, event) - current.start
+    const added = current.edge === 'right' || current.edge === 'bottom' ? -moved : moved
+    kept(current.edge).set(fit(current.edge, current.size + added))
   })
   const stopDrag = (): void => {
-    if (!untrack(press)) return
+    const current = untrack(press)
+    if (!current) return
     setPress(null)
-    stored.width.save()
+    kept(current.edge).save()
   }
   makeEventListener(window, 'pointerup', stopDrag)
   makeEventListener(window, 'pointercancel', stopDrag)
 
   const keys = (event: KeyboardEvent): void => {
-    const at = dockedAt()
-    if (!at || (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight')) return
+    const edge = drawer()
+    if (!edge) return
+    const step = event.key === GROW_KEY[edge] ? 1 : event.key === SHRINK_KEY[edge] ? -1 : 0
+    if (step === 0) return
     event.preventDefault()
-    const grows = at === 'right' ? event.key === 'ArrowLeft' : event.key === 'ArrowRight'
-    stored.width.set(Math.max(dockMinWidth(), stored.width.value() + (grows ? DOCK_KEY_STEP : -DOCK_KEY_STEP)))
+    kept(edge).set(fit(edge, size(edge) + step * DOCK_KEY_STEP))
   }
   const keysUp = (event: KeyboardEvent): void => {
-    if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') stored.width.save()
-  }
-
-  const style = (input: {at: DockSide; foot: number}): JSX.CSSProperties => ({
-    top: '0',
-    bottom: '0',
-    'padding-bottom': `${input.foot}px`,
-    [input.at]: '0',
-    width: `${stored.width.value()}px`,
-    'max-width': DOCK_MAX,
-  })
-
-  const launcher: LauncherDock = {
-    side,
-    allowed: options.allowed,
-    tab: () => stored.dock.value().tab,
-    set: (at) => write({dock: at, tab: undefined}),
-    drop: (input) => write({dock: input.at, tab: input.tab}),
-    box,
-    gutter: GUTTER,
-    parts,
-    arrive,
+    const edge = drawer()
+    if (edge && (event.key === GROW_KEY[edge] || event.key === SHRINK_KEY[edge])) kept(edge).save()
   }
 
   return {
-    side,
-    dockedAt,
-    width: stored.width.value,
-    minWidth: dockMinWidth,
+    drawer,
+    size,
+    minSize,
     resizing: () => press() !== null,
     parts,
+    arrive,
     startDrag,
     keys,
     keysUp,
-    style,
-    launcher,
   }
 }
 

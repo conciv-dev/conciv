@@ -1,31 +1,43 @@
 import {For, createUniqueId, type Component, type JSX} from 'solid-js'
 import AppWindow from 'lucide-solid/icons/app-window'
+import ArrowDown from 'lucide-solid/icons/arrow-down'
 import ArrowLeft from 'lucide-solid/icons/arrow-left'
 import ArrowRight from 'lucide-solid/icons/arrow-right'
+import ArrowUp from 'lucide-solid/icons/arrow-up'
 import Check from 'lucide-solid/icons/check'
 import PanelsTopLeft from 'lucide-solid/icons/panels-top-left'
 import {Button, LIST_PANEL_ITEM, Menu, TooltipIconButtonSlot} from '@conciv/ui-kit-system'
-import {morph} from '../../lib/morph.js'
-import {DockSchema, type Dock, type DockHost} from './dock.js'
+import {z} from 'zod'
+import type {PanelPlace} from './place.js'
 
 const MENU_LABEL = 'Panel position'
 const ITEM = `${LIST_PANEL_ITEM} gap-2 data-highlighted:bg-chat-fill-strong data-highlighted:text-chat-text`
 const ITEM_ICON = 'ms-auto inline-flex text-chat-text-3'
 const ITEM_CHECK = 'inline-flex text-chat-accent'
 
-export const POSITIONS: {value: Dock; label: string; icon: Component<{class?: string}>}[] = [
+const PositionSchema = z.enum(['float', 'top', 'bottom', 'left', 'right'])
+type Position = z.infer<typeof PositionSchema>
+
+export const POSITIONS: {value: Position; label: string; icon: Component<{class?: string}>}[] = [
   {value: 'float', label: 'Floating', icon: AppWindow},
+  {value: 'top', label: 'Top', icon: ArrowUp},
+  {value: 'bottom', label: 'Bottom', icon: ArrowDown},
   {value: 'left', label: 'Left', icon: ArrowLeft},
   {value: 'right', label: 'Right', icon: ArrowRight},
 ]
 
-export function chooseDock(options: {dock: DockHost; value: string}): void {
-  const parsed = DockSchema.safeParse(options.value)
-  if (!parsed.success) return
-  morph({parts: options.dock.parts(), change: () => options.dock.launcher.set(parsed.data)})
+export function readPosition(place: PanelPlace): Position {
+  const settled = place.api().place
+  return settled.kind === 'docked' ? settled.edge : 'float'
 }
 
-export function PositionMenu(props: {dock: DockHost; class: string}): JSX.Element {
+export function chooseDock(options: {place: PanelPlace; value: string}): void {
+  const parsed = PositionSchema.safeParse(options.value)
+  if (!parsed.success) return
+  options.place.api().send({type: 'choose', at: parsed.data})
+}
+
+export function PositionMenu(props: {place: PanelPlace; class: string}): JSX.Element {
   const triggerId = createUniqueId()
   return (
     <Menu.Root ids={{trigger: triggerId}} positioning={{placement: 'bottom-end'}}>
@@ -43,8 +55,8 @@ export function PositionMenu(props: {dock: DockHost; class: string}): JSX.Elemen
       <Menu.Positioner>
         <Menu.Content aria-label={MENU_LABEL}>
           <Menu.RadioItemGroup
-            value={props.dock.side() ?? 'float'}
-            onValueChange={(details) => chooseDock({dock: props.dock, value: details.value})}
+            value={readPosition(props.place)}
+            onValueChange={(details) => chooseDock({place: props.place, value: details.value})}
           >
             <Menu.ItemGroupLabel>Position</Menu.ItemGroupLabel>
             <For each={POSITIONS}>

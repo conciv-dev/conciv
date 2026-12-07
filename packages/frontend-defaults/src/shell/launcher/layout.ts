@@ -10,7 +10,6 @@ export type Size = {width: number; height: number}
 export type Box = {left: number; top: number; width: number; height: number}
 type InputMode = 'pointer' | 'key'
 type Input = {mode: InputMode; key: string}
-type LayoutSide = {vertical: 'above' | 'below'; horizontal: 'left' | 'right'}
 
 const RELEASE_MS = 150
 const FOCUS_CHECK_MS = 250
@@ -20,7 +19,7 @@ const INPUT_ATTRIBUTE = 'data-input'
 type HoldAt = {launcher: Element; pointerInside: boolean; holds: (active: Element) => boolean}
 type PanelWatch = {element: HTMLElement; watch: () => void; fills: () => boolean}
 
-export function viewportWidth(): number {
+function viewportWidth(): number {
   return document.documentElement.clientWidth || window.innerWidth
 }
 
@@ -76,21 +75,12 @@ export function createLauncherLayout(options: {panelMinWidth: () => number}) {
   }
   makeEventListener(document.fonts, 'loading', readFonts)
   makeEventListener(document.fonts, 'loadingdone', readFonts)
-  const [launcher, setLauncher] = createSignal<Box | null>(null)
   const [held, setHeld] = createSignal(false)
   const [input, setInput] = createSignal<Input>({mode: 'pointer', key: ''}, {equals: sameInput})
   const [typing, setTyping] = createSignal(false)
   const [panel, setPanel] = createSignal<PanelWatch | undefined>()
   const [focusCheck, setFocusCheck] = createSignal<HoldAt | null>(null)
   const hosts: {main: HTMLElement | null; frames: Set<HTMLElement>} = {main: null, frames: new Set()}
-
-  const side = createMemo((): LayoutSide => {
-    const box = launcher()
-    const window = viewport()
-    const below = !!box && box.top + box.height / 2 < window.height / 2
-    const right = !box || box.left + box.width / 2 >= window.width / 2
-    return {vertical: below ? 'below' : 'above', horizontal: right ? 'left' : 'right'}
-  })
 
   const everyHost = (): HTMLElement[] => (hosts.main ? [hosts.main, ...hosts.frames] : [...hosts.frames])
 
@@ -193,15 +183,12 @@ export function createLauncherLayout(options: {panelMinWidth: () => number}) {
   return {
     viewport,
     narrow,
-    side,
     visible,
     fontsReady,
     held,
     typing,
     input,
     animateNext: markPointer,
-    launcher,
-    setLauncher,
     hold,
     host,
     addHost,

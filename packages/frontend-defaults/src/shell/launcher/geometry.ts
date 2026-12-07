@@ -9,7 +9,7 @@ export type TriggerCorner = z.infer<typeof TriggerCornerSchema>
 export type TriggerEdge = z.infer<typeof TriggerEdgeSchema>
 export type TriggerCoords = {x: number; y: number}
 export type Bounds = {minX: number; minY: number; maxX: number; maxY: number}
-export type DockSide = 'left' | 'right'
+export type SideEdge = Extract<TriggerEdge, 'left' | 'right'>
 
 const HOT_CORNER_SNAP = 72
 const FRICTION = 0.95
@@ -86,6 +86,6 @@ export function toPixels(options: {percent: number; min: number; max: number}): 
   return min + (Math.max(max, min) - min) * (clamp(percent, 0, FULL_PERCENT) / FULL_PERCENT)
 }
 
-export function isSideEdge(edge: TriggerEdge | null): edge is DockSide {
+export function isSideEdge(edge: TriggerEdge | null): edge is SideEdge {
   return edge === 'left' || edge === 'right'
 }

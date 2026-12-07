@@ -175,7 +175,7 @@ export async function mountShell(options: MountShellOptions): Promise<WidgetApi>
 
 const QUICK_HEIGHT_KEY = 'conciv-qt-height'
 
-const PLACE_KEYS = ['launcher-spot', 'panel-size', 'sheet-height', 'panel-dock', 'dock-width', 'magnetic']
+const PLACE_KEYS = ['launcher-spot', 'panel-size', 'sheet-height', 'dock-width', 'dock-height', 'magnetic']
 
 export function forgetPlace(stored: Record<string, unknown> = {}): void {
   onTestFinished(() => {

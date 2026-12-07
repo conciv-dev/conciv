@@ -2,7 +2,7 @@ import {Match, Show, Switch, type JSX} from 'solid-js'
 import ChevronRight from 'lucide-solid/icons/chevron-right'
 import LoaderCircle from 'lucide-solid/icons/loader-circle'
 import TriangleAlert from 'lucide-solid/icons/triangle-alert'
-import {isSideEdge, type DockSide, type TriggerEdge} from './spot.js'
+import {isSideEdge, type SideEdge, type TriggerEdge} from './geometry.js'
 
 export const LOCKED_LABEL = 'Unauthorized. Authorize conciv'
 const IDLE_LABEL = 'Show conciv launcher'
@@ -39,7 +39,7 @@ const EDGE_LOCK_GAP: Record<TriggerEdge, string> = {
 }
 const EDGE_LABEL =
   'absolute inset-y-0 flex w-max items-center rounded-chat-surface-md bg-chat-accent pointer-events-none pointer-fine:group-hover:bg-chat-accent-hi pointer-fine:group-hover:shadow-chat-lg group-focus-visible:shadow-chat-lg edge-label-ring'
-const EDGE_LABEL_AT: Record<DockSide, string> = {left: 'left-0', right: 'right-0'}
+const EDGE_LABEL_AT: Record<SideEdge, string> = {left: 'left-0', right: 'right-0'}
 const EDGE_LABEL_GLYPH = 'flex w-4.5 shrink-0 items-center justify-center'
 const EDGE_LABEL_CELL = 'min-w-0 overflow-hidden'
 const EDGE_LABEL_TEXT = 'block text-cap-box whitespace-nowrap pe-2.5 font-chat text-chat-sm font-medium'
@@ -87,7 +87,7 @@ function EdgeSignal(props: {edge: TriggerEdge; state: EdgeTabState}): JSX.Elemen
 
 export function EdgeTabFace(props: {edge: TriggerEdge; state: EdgeTabState}): JSX.Element {
   const signal = () => edgeTabSignal(props.state)
-  const side = (): DockSide | null => (isSideEdge(props.edge) ? props.edge : null)
+  const side = (): SideEdge | null => (isSideEdge(props.edge) ? props.edge : null)
   return (
     <>
       <span class={signal() === 'locked' ? EDGE_LOCK_SHOWN : EDGE_LOCK_GONE} aria-hidden="true">

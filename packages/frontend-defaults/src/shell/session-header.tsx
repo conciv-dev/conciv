@@ -256,8 +256,8 @@ export function SessionHeader(props: {views: readonly StatusBarView[]}): JSX.Ele
           <TooltipIconButton tooltip="New session" side="bottom" size="icon" onClick={() => void newSession()}>
             <Plus class="size-4 block" strokeWidth={1.75} aria-hidden="true" />
           </TooltipIconButton>
-          <Show when={panelChrome.place.dock.launcher.allowed()}>
-            <PositionMenu dock={panelChrome.place.dock} class={PRESSED} />
+          <Show when={panelChrome.place.positionable()}>
+            <PositionMenu place={panelChrome.place} class={PRESSED} />
           </Show>
           <span class={TOOLBAR_FILL}>
             <Show when={session.isError}>

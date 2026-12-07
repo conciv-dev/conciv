@@ -60,7 +60,7 @@ function PanelLayout(): JSX.Element {
     if (docked) return 'fill'
     return place.layout.narrow() ? 'sheet' : 'float'
   }
-  usePanelMotion({open, panel: panelChrome.panel, still: () => place.dock.dockedAt() !== null})
+  usePanelMotion({open, panel: panelChrome.panel, still: () => place.dock.drawer() !== null})
 
   const mounted = createMemo((was: boolean) => was || open(), false)
 
@@ -68,7 +68,8 @@ function PanelLayout(): JSX.Element {
     <Show when={mounted()}>
       <PanelFocusTrap open={open()} docked={docked}>
         <section
-          class={panelClass({look: look(), open: open(), docked: place.dock.dockedAt()})}
+          {...place.api().getPanelProps()}
+          class={panelClass({look: look(), open: open(), docked: place.dock.drawer()})}
           data-conciv-panel
           data-conciv-suppressed={suppressed()}
           inert={suppressed() !== undefined}
@@ -83,7 +84,7 @@ function PanelLayout(): JSX.Element {
                 panelStyle({place, look: look()})
                 open()
               },
-              fills: () => look() !== 'float' || place.dock.dockedAt() !== null,
+              fills: () => look() !== 'float' || place.dock.drawer() !== null,
             })
           }}
           role="dialog"

@@ -1,0 +1,57 @@
+import {userEvent as browserUserEvent} from 'vitest/browser'
+import {cleanup, screen} from '@solidjs/testing-library'
+import type {UserEvent} from '@testing-library/user-event'
+import type {ConcivSettingsInit} from '@conciv/types/config-types'
+import {mountShell} from './mount-shell.js'
+import {placedEngine} from './placed-engine.js'
+
+type Point = {x: number; y: number}
+
+export const SETTINGS: ConcivSettingsInit = {modal: {position: 'bottom-right'}}
+export const PANEL = {name: 'conciv chat agent'}
+export const DOCKED_LEFT = {kind: 'docked', edge: 'left', tab: 50, home: {kind: 'corner', corner: 'bottom-right'}}
+export const LEFT_TAB = {left: 0, top: 378, width: 18, height: 44}
+export const TOP_TAB = {left: 618, top: 0, width: 44, height: 18}
+
+export function boxOn(element: Element) {
+  const {left, top, width, height} = element.getBoundingClientRect()
+  return {left: Math.round(left), top: Math.round(top), width: Math.round(width), height: Math.round(height)}
+}
+
+export function edgesOn(element: Element) {
+  const {left, top, right, bottom} = element.getBoundingClientRect()
+  return {left: Math.round(left), top: Math.round(top), right: Math.round(right), bottom: Math.round(bottom)}
+}
+
+export function centreOn(element: Element): Point {
+  const {left, top, width, height} = element.getBoundingClientRect()
+  return {x: Math.round(left + width / 2), y: Math.round(top + height / 2)}
+}
+
+export const button = (name: string) => screen.getByRole('button', {name})
+
+export async function dragTo(target: Element, ...path: Point[]): Promise<void> {
+  await browserUserEvent.pointer([
+    {target, keys: '[MouseLeft>]'},
+    ...path.map((coords) => ({coords})),
+    {keys: '[/MouseLeft]'},
+  ])
+}
+
+export async function pressAndMove(target: Element, ...path: Point[]): Promise<void> {
+  await browserUserEvent.pointer([{target, keys: '[MouseLeft>]'}, ...path.map((coords) => ({coords}))])
+}
+
+export async function letGo(): Promise<void> {
+  await browserUserEvent.pointer([{keys: '[/MouseLeft]'}])
+}
+
+export async function reload(entries?: string[]): Promise<void> {
+  cleanup()
+  await mountShell({engine: placedEngine({}), settings: SETTINGS, ...(entries ? {initialEntries: entries} : {})})
+}
+
+export async function choosePlace(user: UserEvent, name: string): Promise<void> {
+  await browserUserEvent.click(screen.getByRole('button', {name: 'Panel position'}))
+  await user.click(await screen.findByRole('menuitemradio', {name}))
+}

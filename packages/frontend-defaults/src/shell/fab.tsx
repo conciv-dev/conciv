@@ -1,14 +1,14 @@
-import {Show, Suspense, createMemo, untrack, type JSX} from 'solid-js'
+import {Show, Suspense, createMemo, createUniqueId, untrack, type Accessor, type JSX} from 'solid-js'
 import TriangleAlert from 'lucide-solid/icons/triangle-alert'
 import {Tooltip} from '@conciv/ui-kit-system'
-import type {LayerStack} from '@internal/frontend-app-api/lib/layers'
 import {Mascot, type EmitterRect} from '@conciv/mascot/solid'
 import type {AttentionNotice} from '../app/attention.js'
-import {DraggableLauncher, activateOnClick, type LauncherDrag} from './launcher/drag.js'
+import {DraggableLauncher, activateOnClick} from './launcher/drag.js'
 import {LOCKED_LABEL} from './launcher/edge-tab.js'
 import type {LauncherLayout} from './launcher/layout.js'
-import type {Kept} from './launcher/kept.js'
-import type {LauncherDock, Spot} from './launcher/spot.js'
+import type {Boxes} from './launcher/boxes.js'
+import type {PlaceApi} from './launcher/place/place.types.js'
+import type {DockHost} from './panel/dock.js'
 
 function FabRobot(props: {
   open: () => boolean
@@ -97,13 +97,12 @@ export function ShellFab(props: {
   waiting: () => readonly AttentionNotice[]
   onToggle: () => void
   layout: LauncherLayout
-  dock: LauncherDock
-  drag: LauncherDrag
-  spot: Kept<Spot>
-  seed: Spot
-  magnetic: Kept<boolean>
-  layers: LayerStack
+  api: Accessor<PlaceApi>
+  boxes: Accessor<Boxes>
+  dock: DockHost
+  magnetic: Accessor<boolean>
 }): JSX.Element {
+  const fabId = createUniqueId()
   const waitingLabel = createMemo(() => waitingSummary(props.waiting()))
   const heldWaiting = createMemo<string | null>(
     (shown) => (props.layout.held() ? shown : waitingLabel()),
@@ -112,24 +111,21 @@ export function ShellFab(props: {
   const badge = (): string | null => (props.locked() ? UNAUTHORIZED_BADGE : heldWaiting())
   const attending = () => props.working() || (!props.locked() && waitingLabel() !== null)
   const rightHalf = createMemo(() => {
-    const box = props.layout.launcher()
-    return box !== null && box.left + box.width / 2 >= props.layout.viewport().width / 2
+    const box = props.boxes().launcher.box
+    return box.left + box.width / 2 >= props.layout.viewport().width / 2
   })
   return (
     <DraggableLauncher
-      layout={props.layout}
+      api={props.api}
+      boxes={props.boxes}
       dock={props.dock}
-      drag={props.drag}
-      spot={props.spot}
-      seed={props.seed}
       magnetic={props.magnetic}
-      open={props.open}
-      layers={props.layers}
+      layout={props.layout}
+      labelledBy={fabId}
       suppressed={props.suppressed}
       locked={props.locked}
       working={props.working}
       waiting={() => props.waiting().length}
-      togglePanel={props.onToggle}
       tabRef={props.tabRef}
       placeRef={props.placeRef}
     >
@@ -137,6 +133,7 @@ export function ShellFab(props: {
         const towardStart = () => badge() !== null && rightHalf() && !place.footer()
         return (
           <Tooltip.Root
+            ids={{trigger: fabId}}
             disabled={badge() !== null}
             positioning={{strategy: 'fixed', placement: footPlacement(place.footer(), rightHalf()), gutter: 8}}
           >

@@ -1,10 +1,11 @@
 import {For, Match, Show, Switch, type Accessor, type JSX} from 'solid-js'
 import {FloatingPanel} from '@conciv/ui-kit-system'
-import type {LauncherDrag} from '../launcher/drag.js'
 import type {LauncherLayout} from '../launcher/layout.js'
-import type {DockSide} from '../launcher/spot.js'
+import {isSideEdge, type TriggerEdge} from '../launcher/geometry.js'
 import type {DockHost, MorphRefs} from './dock.js'
-import {GUTTER, type Placed} from '../launcher/boxes.js'
+import {GUTTER, type Boxes} from '../launcher/boxes.js'
+import type {Side} from '../launcher/place.js'
+import type {PlaceApi} from '../launcher/place/place.types.js'
 import {panelMin, type Axis, type PanelSize} from './size.js'
 
 const NO_DRAG = 'button, a, input, textarea, [role=button], [data-no-drag], [data-part=content], [data-part=positioner]'
@@ -12,9 +13,11 @@ const NO_DRAG = 'button, a, input, textarea, [role=button], [data-no-drag], [dat
 const PANEL_BASE =
   'fixed flex flex-col text-chat-text font-normal text-chat-body leading-chat font-chat overflow-hidden container-size'
 const PANEL_CARD = 'bg-chat-bg border border-chat-line rounded-chat-lg shadow-chat-lg'
-const PANEL_DOCKED: Record<DockSide, string> = {
+const PANEL_DOCKED: Record<TriggerEdge, string> = {
   left: 'bg-chat-bg border-e border-chat-line shadow-chat-lg rounded-none',
   right: 'bg-chat-bg border-s border-chat-line shadow-chat-lg rounded-none',
+  top: 'bg-chat-bg border-b border-chat-line shadow-chat-lg rounded-none',
+  bottom: 'bg-chat-bg border-t border-chat-line shadow-chat-lg rounded-none',
 }
 const PANEL_FILL = 'bg-chat-bg inset-0 w-full h-full rounded-none pad-safe'
 const PANEL_SHEET = 'bg-chat-bg border-t border-chat-line shadow-chat-lg rounded-t-chat-lg rounded-b-none pad-safe'
@@ -28,8 +31,13 @@ const PANEL_TICK_TOP = 'absolute inset-inline-0 top-0 h-1.25 pointer-events-none
 const PANEL_TICK_LEFT = 'absolute inset-block-0 left-0 w-1 -z-1 pointer-events-none bg-perforation-y'
 const RESIZE = '!z-3 focus-visible:outline-none focus-visible:bg-chat-accent-20 focus-visible:ring-inset-accent'
 const DOCK_HANDLE =
-  'absolute inset-y-0 z-3 w-1.5 cursor-ew-resize trans-color-bg hover:bg-chat-accent focus-visible:outline-none focus-visible:bg-chat-accent'
-const DOCK_HANDLE_AT: Record<DockSide, string> = {left: 'right-0', right: 'left-0'}
+  'absolute z-3 trans-color-bg hover:bg-chat-accent focus-visible:outline-none focus-visible:bg-chat-accent'
+const DOCK_HANDLE_AT: Record<TriggerEdge, string> = {
+  left: 'inset-y-0 right-0 w-1.5 cursor-ew-resize',
+  right: 'inset-y-0 left-0 w-1.5 cursor-ew-resize',
+  top: 'inset-x-0 bottom-0 h-1.5 cursor-ns-resize',
+  bottom: 'inset-x-0 top-0 h-1.5 cursor-ns-resize',
+}
 const SHEET_GRABBER =
   'absolute top-0 inset-x-0 z-3 h-4 grid place-items-center cursor-ns-resize select-none touch-none focus-visible:outline-none focus-visible:bg-chat-accent-20'
 export const SHEET_GRABBER_BAR = 'w-10 h-1 rounded-chat-pill bg-chat-line'
@@ -41,60 +49,51 @@ export type PanelPlace = {
   dock: DockHost
   size: PanelSize
   refs: MorphRefs
+  api: Accessor<PlaceApi>
+  boxes: Accessor<Boxes>
+  positionable: Accessor<boolean>
   movable: Accessor<boolean>
   dragFromHeader: (event: PointerEvent) => void
   reset: () => void
 }
 
-export function createPanelPlace(options: {
-  layout: LauncherLayout
-  dock: DockHost
-  drag: LauncherDrag
-  size: PanelSize
-  refs: MorphRefs
-  movable: Accessor<boolean>
-  reset: () => void
-}): PanelPlace {
-  const {dock, drag, refs} = options
+export function createPanelPlace(options: Omit<PanelPlace, 'dragFromHeader'>): PanelPlace {
   const dragFromHeader = (event: PointerEvent): void => {
     if (!options.movable() || event.button !== 0) return
     const target = event.target
     if (!(target instanceof Element) || target.closest(NO_DRAG)) return
     event.preventDefault()
-    if (dock.dockedAt()) {
-      drag.dragFromDock(event)
-      return
-    }
-    const panel = refs.place
-    if (panel) drag.dragLauncherFrom({event, panel: panel.getBoundingClientRect()})
+    const {panel} = options.boxes()
+    options.api().send({
+      type: 'press',
+      on: 'header',
+      x: event.clientX,
+      y: event.clientY,
+      t: event.timeStamp,
+      pointer: event.pointerId,
+      shift: event.shiftKey,
+      carry: options.dock.drawer() ? null : {side: panel.side, height: panel.box.height},
+    })
   }
-  return {
-    layout: options.layout,
-    dock,
-    size: options.size,
-    refs,
-    movable: options.movable,
-    dragFromHeader,
-    reset: options.reset,
-  }
+  return {...options, dragFromHeader}
 }
 
-function readOrigin(placed: Placed): string {
-  return `${placed.vertical === 'above' ? 'bottom' : 'top'} ${placed.horizontal}`
+function readOrigin(side: Side): string {
+  return `${side.vertical === 'above' ? 'bottom' : 'top'} ${side.horizontal}`
 }
 
-function lookClass(options: {look: PanelLook; docked: DockSide | null}): string {
+function lookClass(options: {look: PanelLook; docked: TriggerEdge | null}): string {
   if (options.look === 'fill') return PANEL_FILL
   if (options.look === 'sheet') return PANEL_SHEET
   return options.docked ? PANEL_DOCKED[options.docked] : PANEL_CARD
 }
 
-function shownClass(options: {look: PanelLook; open: boolean; docked: DockSide | null}): string {
+function shownClass(options: {look: PanelLook; open: boolean; docked: TriggerEdge | null}): string {
   if (options.look === 'float' && options.docked) return options.open ? PANEL_DOCKED_OPEN : PANEL_DOCKED_CLOSED
   return options.open ? PANEL_OPEN : PANEL_CLOSING
 }
 
-export function panelClass(options: {look: PanelLook; open: boolean; docked: DockSide | null}): string {
+export function panelClass(options: {look: PanelLook; open: boolean; docked: TriggerEdge | null}): string {
   return `${PANEL_BASE} ${lookClass(options)} ${shownClass(options)}`
 }
 
@@ -105,7 +104,7 @@ function panelResizing(place: PanelPlace): boolean {
 function placeStyle(options: {place: PanelPlace; look: PanelLook}): JSX.CSSProperties | undefined {
   const {place, look} = options
   if (look === 'fill') return undefined
-  const foot = place.layout.launcher()?.height ?? 0
+  const {launcher, panel} = place.boxes()
   if (look === 'sheet')
     return {
       left: '0',
@@ -113,18 +112,16 @@ function placeStyle(options: {place: PanelPlace; look: PanelLook}): JSX.CSSPrope
       bottom: '0',
       width: '100%',
       height: `${place.size.sheetPx()}px`,
-      'padding-bottom': `${foot + GUTTER}px`,
+      'padding-bottom': `${launcher.box.height + GUTTER}px`,
       'transform-origin': 'bottom center',
     }
-  const at = place.dock.dockedAt()
-  if (at) return place.dock.style({at, foot})
-  const placed = place.size.placed()
+  const {box, side} = panel
   return {
-    left: `${placed.left}px`,
-    top: `${placed.top}px`,
-    width: `${placed.width}px`,
-    height: `${placed.height}px`,
-    'transform-origin': readOrigin(placed),
+    left: `${box.left}px`,
+    top: `${box.top}px`,
+    width: `${box.width}px`,
+    height: `${box.height}px`,
+    ...(launcher.foot ? {'padding-bottom': `${launcher.box.height}px`} : {'transform-origin': readOrigin(side)}),
   }
 }
 
@@ -156,7 +153,6 @@ function heightProps(size: PanelSize): HandleProps {
     tabIndex: 0,
     onKeyDown: (event) => size.heightKeys(event),
     onKeyUp: (event) => size.sizeKeysUp(event),
-    onPointerDown: (event) => size.startHeightPress(event),
     onDblClick: () => size.resetSize(),
   }
 }
@@ -232,15 +228,15 @@ export function PanelHandles(props: {
             <span class={SHEET_GRABBER_BAR} aria-hidden="true" />
           </div>
         </Match>
-        <Match when={props.place.dock.dockedAt()}>
-          {(at) => (
+        <Match when={props.place.dock.drawer()}>
+          {(edge) => (
             <div
-              class={`${DOCK_HANDLE} ${DOCK_HANDLE_AT[at()]}`}
+              class={`${DOCK_HANDLE} ${DOCK_HANDLE_AT[edge()]}`}
               role="separator"
-              aria-orientation="vertical"
-              aria-label="Resize chat width"
-              aria-valuemin={Math.round(props.place.dock.minWidth())}
-              aria-valuenow={Math.round(props.place.dock.width())}
+              aria-orientation={isSideEdge(edge()) ? 'vertical' : 'horizontal'}
+              aria-label={isSideEdge(edge()) ? 'Resize chat width' : 'Resize chat height'}
+              aria-valuemin={Math.round(props.place.dock.minSize())}
+              aria-valuenow={Math.round(props.place.dock.size(edge()))}
               tabIndex={0}
               onPointerDown={(event) => props.place.dock.startDrag(event)}
               onKeyDown={(event) => props.place.dock.keys(event)}

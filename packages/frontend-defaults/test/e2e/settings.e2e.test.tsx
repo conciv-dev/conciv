@@ -271,7 +271,7 @@ describe('plugins in settings', () => {
 })
 
 describe('the general settings change the panel', () => {
-  test('the user picks a colour mode, a skin, a chat width, hides the launcher and brings it back, and closes the panel with a page click, and the host closes it while it opens, and the chat width stays after a reload', async () => {
+  test('the user picks a colour mode, a skin, a chat width, hides the launcher and brings it back, docks the panel on the top edge from the Position setting and floats it again, and closes the panel with a page click, and the host closes it while it opens, and the chat width stays after a reload', async () => {
     const user = userEvent.setup()
     const history = createMemoryHistory({initialEntries: ['/panel?open=true']})
     const engine = shellEngine()
@@ -299,6 +299,20 @@ describe('the general settings change the panel', () => {
     await user.click(await screen.findByRole('option', {name: 'Mascot'}))
     expect(await screen.findByRole('button', {name: 'Minimize conciv chat'})).toBeVisible()
     expect(await screen.findByRole('combobox', {name: 'Position'})).toBeVisible()
+    await user.click(screen.getByRole('combobox', {name: 'Position'}))
+    const places = await screen.findAllByRole('option')
+    expect(places.map((place) => place.textContent)).toEqual(['Floating', 'Top', 'Bottom', 'Left', 'Right'])
+    await user.click(screen.getByRole('option', {name: 'Top'}))
+    await expect.element(page.getByRole('combobox', {name: 'Position'})).toHaveTextContent('Top')
+    await expect
+      .poll(() => {
+        const {left, top, width, height} = panel.getBoundingClientRect()
+        return [left, top, width, height].map(Math.round)
+      })
+      .toEqual([0, 0, document.documentElement.clientWidth, 400])
+    await user.click(screen.getByRole('combobox', {name: 'Position'}))
+    await user.click(await screen.findByRole('option', {name: 'Floating'}))
+    await expect.element(page.getByRole('combobox', {name: 'Position'})).toHaveTextContent('Floating')
 
     render(() => <p>The host page</p>)
     await user.click(screen.getByText('The host page'))

@@ -3,7 +3,7 @@ import {Show, type JSX} from 'solid-js'
 import {SKIN_NAMES} from '@conciv/ui-kit-system'
 import {useHostTheme, usePreferences} from '../app/context.js'
 import {usePanelChrome} from '../app/panel-chrome.js'
-import {POSITIONS, chooseDock} from '../shell/panel/position-menu.js'
+import {POSITIONS, chooseDock, readPosition} from '../shell/panel/position-menu.js'
 import {SelectRow} from '../settings/setting-fields.js'
 import {PreferencesForm} from '../settings/preferences-form.js'
 import {Group} from '@internal/frontend-app-api/plugin/settings-layout'
@@ -91,12 +91,12 @@ function GeneralSettings(): JSX.Element {
                 <field.SwitchField label="Close on outside click" hint="Clicking the page closes the panel." />
               )}
             </form.AppField>
-            <Show when={place.dock.launcher.allowed()}>
+            <Show when={place.positionable()}>
               <SelectRow
                 label="Position"
                 options={PANEL_POSITIONS}
-                value={place.dock.side() ?? 'float'}
-                onValueChange={(value) => chooseDock({dock: place.dock, value})}
+                value={readPosition(place)}
+                onValueChange={(value) => chooseDock({place, value})}
               />
             </Show>
           </Group>

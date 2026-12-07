@@ -17,6 +17,7 @@ import {createHotkeys} from '@tanstack/solid-hotkeys'
 import {Show, createEffect, createMemo, createReaction, createSignal, on, onCleanup, onMount} from 'solid-js'
 import {createEventListener, makeEventListener} from '@solid-primitives/event-listener'
 import {Deferred, Effect} from 'effect'
+import {isEqual} from 'es-toolkit'
 import {SYSTEM_MOVE} from '@internal/storage-history'
 import type {EngineDefinition, PanelDefinition} from '@conciv/protocol/widget'
 import {CONNECTION_CHANGED_EVENT, DOCK_REVEAL_EVENT, PANEL_TOGGLED_EVENT} from '@conciv/types/event-bus'
@@ -47,11 +48,13 @@ import {ShellFab} from '../shell/fab.js'
 import {engineLocked} from '../app/engine-login.js'
 import {NoticeContextProvider, useNotices} from '../shell/notice-context.js'
 import type {EmitterRect} from '@conciv/mascot/solid'
-import {createLauncherLayout, type Box} from '../shell/launcher/layout.js'
-import {createLauncherDrag} from '../shell/launcher/drag.js'
-import {seedSpot} from '../shell/launcher/spot.js'
+import {createResizeObserver} from '@solid-primitives/resize-observer'
+import {createLauncherLayout, type Size} from '../shell/launcher/layout.js'
+import {seedPlace} from '../shell/launcher/place.js'
+import {createPlace} from '../shell/launcher/place-runner.js'
 import {createPlaceStores} from '../shell/place-stores.js'
 import {createDock, type MorphRefs} from '../shell/panel/dock.js'
+import type {TriggerEdge} from '../shell/launcher/geometry.js'
 import {createPanelSize, panelMin} from '../shell/panel/size.js'
 import {createPanelPlace} from '../shell/panel/place.js'
 import {captureMorph, playMorph, type Morph} from '../lib/morph.js'
@@ -72,6 +75,8 @@ import '../styles.css'
 import 'virtual:uno.css'
 
 type MoveState = typeof SYSTEM_MOVE | undefined
+
+const LAUNCHER_SIZE: Size = {width: 52, height: 52}
 
 function setShutter(router: AnyRouter, open: boolean, state?: MoveState): Promise<void> {
   const value: true | undefined = open ? true : undefined
@@ -293,30 +298,57 @@ function RootChrome(props: {
   const launcherShown = () => preferences.launcher() === 'mascot' && settings.modal.enabled
   const [panelElement, setPanelElement] = createSignal<HTMLElement>()
   const refs: MorphRefs = {}
-  const drag = createLauncherDrag()
   const rpc = useRpc()
   const localPersistence = useLocalPersistence()
-  const kept = createPlaceStores({rpc, local: localPersistence})
+  const seed = seedPlace(settings.modal.position)
+  const kept = createPlaceStores({rpc, local: localPersistence, seed})
+  const dockAllowed = () => launcherShown() && settings.surface !== 'dock'
+  const [launcherSize, setLauncherSize] = createSignal<Size>(LAUNCHER_SIZE, {equals: isEqual})
+  const launcherPlace = createPlace({
+    stored: kept.place,
+    seed,
+    open: panelOpen,
+    dockAllowed,
+    magnetic: kept.magnetic.value,
+    sizes: () => ({
+      viewport: layout.viewport(),
+      launcher: launcherSize(),
+      panel: kept.size.value(),
+      sheet: kept.sheet.value(),
+      dockWidth: kept.dockWidth.value(),
+      dockHeight: kept.dockHeight.value(),
+      phone: phone(),
+    }),
+    onOpenRequest: () => void panel.open(),
+    onCloseRequest: () => void panel.close(),
+    onFocusRequest: (target) => queueMicrotask(() => (target === 'tab' ? tabEl : fabEl)?.focus()),
+  })
+  const drawer = (): TriggerEdge | null => {
+    const {phase, place: settled} = launcherPlace.api()
+    const gesturing = phase === 'dragging' || phase === 'throwing'
+    return !gesturing && settled.kind === 'docked' && dockAllowed() && !phone() ? settled.edge : null
+  }
   const dock = createDock({
     refs,
-    allowed: () => launcherShown() && !phone() && settings.surface !== 'dock',
-    stored: {dock: kept.dock, width: kept.dockWidth},
+    drawer,
+    boxes: launcherPlace.boxes,
+    viewport: layout.viewport,
+    stored: {width: kept.dockWidth, height: kept.dockHeight},
   })
-  const panelSize = createPanelSize({
-    layout,
-    drag,
-    open: panelOpen,
-    close: () => void panel.close(),
-    stored: {size: kept.size, sheet: kept.sheet},
-  })
+  const panelSize = createPanelSize({layout, boxes: launcherPlace.boxes, stored: {size: kept.size, sheet: kept.sheet}})
   const place = createPanelPlace({
     layout,
     dock,
-    drag,
     size: panelSize,
     refs,
+    api: launcherPlace.api,
+    boxes: launcherPlace.boxes,
+    positionable: () => dockAllowed() && !phone(),
     movable: () => panelOpen() && !phone() && settings.surface !== 'dock',
-    reset: kept.reset,
+    reset: () => {
+      kept.reset()
+      launcherPlace.api().reset()
+    },
   })
   const openMorph: {before: Morph} = {before: []}
   onCleanup(
@@ -334,16 +366,9 @@ function RootChrome(props: {
       {defer: true},
     ),
   )
-  const panelBox = (): Box => {
-    const viewport = layout.viewport()
-    if (phone())
-      return {left: 0, top: viewport.height - panelSize.sheetPx(), width: viewport.width, height: panelSize.sheetPx()}
-    const at = dock.dockedAt()
-    return at ? dock.launcher.box({at, viewport}) : panelSize.placed()
-  }
   const digitObstacle = createMemo((): EmitterRect | undefined => {
     if (!panelOpen() || settings.surface === 'dock') return undefined
-    const box = panelBox()
+    const box = launcherPlace.boxes().panel.box
     return {top: box.top, left: box.left, right: box.left + box.width, bottom: box.top + box.height}
   })
 
@@ -439,7 +464,7 @@ function RootChrome(props: {
     panelOpen()
     connected()
     launcherShown()
-    layout.launcher()
+    launcherPlace.boxes()
     let lastKey = ''
     let stableFrames = 0
     let frame = 0
@@ -548,6 +573,7 @@ function RootChrome(props: {
         <ShellFab
           ref={(el) => {
             fabEl = el
+            createResizeObserver(el, () => setLauncherSize({width: el.offsetWidth, height: el.offsetHeight}))
             if (!pendingFabFocus) return
             pendingFabFocus = false
             el.focus()
@@ -565,12 +591,10 @@ function RootChrome(props: {
           waiting={waiting}
           onToggle={() => void panel.toggle()}
           layout={layout}
-          dock={dock.launcher}
-          drag={drag}
-          spot={kept.spot}
-          seed={seedSpot(settings.modal.position)}
-          magnetic={kept.magnetic}
-          layers={layers}
+          api={launcherPlace.api}
+          boxes={launcherPlace.boxes}
+          dock={dock}
+          magnetic={kept.magnetic.value}
         />
       </Show>
       <div class="sr-only" role="status" aria-live="polite" aria-label="conciv announcements">
