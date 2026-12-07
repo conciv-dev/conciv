@@ -8,6 +8,7 @@ import type {Entry} from '@conciv/frontend-plugin-api/host'
 import type {
   Engine,
   EngineDefinition as EngineDefinitionApi,
+  GrabDefinition as GrabDefinitionApi,
   PanelDefinition as PanelDefinitionApi,
   WidgetApi,
   WidgetRpc,
@@ -23,6 +24,9 @@ export type PanelDefinition = PanelDefinitionApi
 
 export const EngineDefinition = 'engine' satisfies keyof WidgetApi
 export type EngineDefinition = EngineDefinitionApi
+
+export const GrabDefinition = 'grab' satisfies keyof WidgetApi
+export type GrabDefinition = GrabDefinitionApi
 
 export type PluginEntry = readonly [plugin: Entry, options: PluginOptions]
 
@@ -143,6 +147,9 @@ export function createConciv(init: ConcivInit = {}): ConcivHandle {
     },
     engine: {
       rebind: (input) => call((widget) => widget.engine.rebind(input)),
+    },
+    grab: {
+      pickElement: (element) => call((widget) => widget.grab.pickElement(element)),
     },
   }
 

@@ -2,8 +2,16 @@ import {describe, expect, test as baseTest} from 'vitest'
 import {cdp, page, userEvent} from 'vitest/browser'
 import {widgetErrors} from '@conciv/errors'
 import {OpaqueEngine} from '@internal/frontend-app-api'
+import pagePlugin from '@internal/plugin-page'
 import {createFakeEngine, FakeLLM, type FakeEngine} from '@internal/test-utils'
-import {EngineDefinition, PanelDefinition, createConciv, mountConciv, type ConcivHandle} from '../../src/mount.js'
+import {
+  EngineDefinition,
+  GrabDefinition,
+  PanelDefinition,
+  createConciv,
+  mountConciv,
+  type ConcivHandle,
+} from '../../src/mount.js'
 
 describe('the host page drives the widget through its handle', () => {
   const test = baseTest.extend<{
@@ -214,5 +222,92 @@ describe('the host page hands the widget an engine', () => {
     await expect
       .element(page.elementLocator(element).getByRole('button', {name: 'Open conciv chat'}))
       .not.toBeInTheDocument()
+  })
+})
+
+describe('a host picks a page element', () => {
+  const test = baseTest.extend<{
+    element: HTMLElement
+    heading: HTMLHeadingElement
+    engines: FakeEngine[]
+    handles: ConcivHandle[]
+  }>({
+    element: async ({task: _task}, use) => {
+      const element = document.createElement('div')
+      document.body.append(element)
+      await use(element)
+      element.remove()
+    },
+    heading: async ({task: _task}, use) => {
+      const main = document.createElement('main')
+      const heading = document.createElement('h1')
+      heading.textContent = 'Plant shop'
+      const button = document.createElement('button')
+      button.type = 'button'
+      button.textContent = 'Host focus'
+      main.append(heading, button)
+      document.body.append(main)
+      await use(heading)
+      main.remove()
+    },
+    engines: async ({task: _task}, use) => {
+      const engines: FakeEngine[] = []
+      await use(engines)
+      for (const engine of engines) await engine.dispose()
+    },
+    handles: async ({task: _task}, use) => {
+      const handles: ConcivHandle[] = []
+      await use(handles)
+      for (const handle of handles) handle.unmount()
+    },
+  })
+
+  test('pickElement pins the heading note in the composer without taking focus, and rejects NOTHING_PICKED without the page plugin', async ({
+    element,
+    heading,
+    engines,
+    handles,
+  }) => {
+    const withPage = createFakeEngine({plugins: [pagePlugin]})
+    engines.push(withPage)
+    const conciv = createConciv({
+      engine: OpaqueEngine.createInstance('v1', {connection: withPage.connection, apiBase: withPage.apiBase}),
+    })
+    handles.push(conciv)
+    await conciv.mount(element)
+    await conciv.rpc(PanelDefinition).open()
+    await expect.element(page.getByRole('textbox', {name: 'Message the conciv agent'})).toBeVisible()
+    await userEvent.click(page.getByRole('button', {name: 'More composer actions'}))
+    await expect.element(page.getByRole('menuitem', {name: 'Select an element from the page'})).toBeVisible()
+    await userEvent.keyboard('{Escape}')
+    const hostButton = page.getByRole('button', {name: 'Host focus'})
+    await userEvent.click(hostButton)
+    await expect.element(hostButton).toHaveFocus()
+
+    await conciv.rpc(GrabDefinition).pickElement(heading)
+
+    const notes = page.getByRole('list', {name: 'Notes'})
+    await expect.element(notes.getByRole('button', {name: 'Open grabbed element'})).toBeVisible()
+    await expect.element(hostButton).toHaveFocus()
+    await userEvent.click(notes.getByRole('button', {name: 'Open grabbed element'}))
+    await userEvent.click(page.getByRole('button', {name: 'What the agent sees'}))
+    await expect.element(page.getByText('<h1>Plant shop</h1>')).toBeVisible()
+    conciv.unmount()
+    await expect.element(page.getByRole('dialog', {name: 'conciv chat agent'})).not.toBeInTheDocument()
+
+    const withoutPage = createFakeEngine()
+    engines.push(withoutPage)
+    const bare = createConciv({
+      engine: OpaqueEngine.createInstance('v1', {connection: withoutPage.connection, apiBase: withoutPage.apiBase}),
+    })
+    handles.push(bare)
+    await bare.mount(element)
+    await bare.rpc(PanelDefinition).open()
+    await expect.element(page.getByRole('textbox', {name: 'Message the conciv agent'})).toBeVisible()
+    await expect(bare.rpc(GrabDefinition).pickElement(heading)).rejects.toMatchObject({
+      name: 'EvlogError',
+      code: 'widget.NOTHING_PICKED',
+      message: widgetErrors.NOTHING_PICKED().message,
+    })
   })
 })

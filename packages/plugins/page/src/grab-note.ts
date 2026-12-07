@@ -1,5 +1,6 @@
 import {composeGrabText, sourceLabel, type Grab, type GrabActions} from '@conciv/grab'
-import type {ComposerNote, MountedSession, Screen} from '@conciv/frontend-plugin-api'
+import {widgetErrors} from '@conciv/errors'
+import type {Composer, ComposerNote, MountedSession, Screen} from '@conciv/frontend-plugin-api'
 import type {GrabPicker} from '@conciv/frontend-plugin-api/grab'
 import type {Page} from '@conciv/frontend-plugin-api/page'
 import {fitImagePreview} from './grab-preview.js'
@@ -9,6 +10,7 @@ import {GRAB_NOTE_ORIGIN, grabHref} from './page-helpers.js'
 const PREVIEW_BYTES = 750_000
 
 type Deps = {
+  capture: (element: Element) => Promise<Grab>
   session: () => MountedSession | undefined
   screen: Screen
   symbolicate: Page['symbolicate']
@@ -55,20 +57,30 @@ function grabNote(id: GrabId, grab: StoredGrab): ComposerNote {
 }
 
 export function makeGrabNotePicker(actions: GrabActions, deps: Deps): GrabPicker {
-  const pickAsNote = async (picking: () => Promise<Grab | null>): Promise<Grab | null> => {
-    const grab = await picking()
-    const session = deps.session()
-    const composer = deps.screen.current()?.composer
-    if (!grab || !session || !composer) return grab
+  const pinGrab = async (grab: Grab, session: MountedSession, composer: Composer): Promise<Grab> => {
     const ready = await grounded(grab, deps.symbolicate)
     const stored = await fitted(ready)
     const {id} = await session.server.client.rpc(Definition)['grabs.save']({grab: stored})
     composer.attach(grabNote(id, stored))
     return ready
   }
+  const pickAsNote = async (picking: () => Promise<Grab | null>): Promise<Grab | null> => {
+    const grab = await picking()
+    const session = deps.session()
+    const composer = deps.screen.current()?.composer
+    if (!grab || !session || !composer) return grab
+    return pinGrab(grab, session, composer)
+  }
+  const pickElement = async (element: Element): Promise<void> => {
+    const session = deps.session()
+    const composer = deps.screen.current()?.composer
+    if (!session || !composer) throw widgetErrors.NOTHING_PICKED()
+    await pinGrab(await deps.capture(element), session, composer)
+  }
   return {
     pick: () => pickAsNote(actions.pick),
     comment: () => pickAsNote(actions.comment),
+    pickElement,
     cancel: actions.cancel,
     isActive: actions.isActive,
     ...(actions.grabbable ? {grabbable: actions.grabbable} : {}),

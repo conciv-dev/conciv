@@ -6,7 +6,7 @@ import {framesForElement, sourceFromAttr} from './react.js'
 import type {SourceLoc} from '@conciv/frontend-plugin-api/page'
 import type {BaseContext} from '@conciv/frontend-plugin-api'
 
-export type ReactGrab = {api: GrabActions; dispose: () => void}
+export type ReactGrab = {api: GrabActions; capture: (element: Element) => Promise<Grab>; dispose: () => void}
 
 type PendingPick = {resolve: (grab: Grab | null | Promise<Grab>) => void; grab: Promise<Grab> | null}
 
@@ -99,6 +99,7 @@ export function createReactGrab(log: BaseContext['log']): ReactGrab {
       isActive: picking,
       grabbable: pickerReady,
     },
+    capture: (element) => getReactGrabAdapter().then((adapter) => adapter.capture(element)),
     dispose,
   }
 }
@@ -135,6 +136,7 @@ async function unresolvedFrames(
 export type ReactGrabAdapter = {
   activate: (onGrab: GrabSink) => void
   comment: (onGrab: GrabSink) => void
+  capture: (element: Element) => Promise<Grab>
   deactivate: () => void
   isActive: () => boolean
   dispose: () => void
@@ -228,6 +230,7 @@ async function createAdapter(
       register(true)
       api.activate()
     },
+    capture: (element) => capture(element, elementSnippet(element)),
     deactivate: () => api.deactivate(),
     isActive: () => api.isActive(),
     dispose: () => {

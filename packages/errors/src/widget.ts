@@ -63,6 +63,11 @@ export const widgetErrors = /* @__PURE__ */ defineErrorCatalog('widget', {
     message: 'The message was not sent',
     why: 'The send was withdrawn, empty, or waited on another step.',
   },
+  NOTHING_PICKED: {
+    message: 'the element was not pinned to the composer',
+    why: 'No page plugin can pick an element here, or no chat is open to take the note.',
+    fix: 'Add the page plugin and open a chat, then pick the element again.',
+  },
   NOT_MOUNTED: {
     message: 'the conciv widget is not mounted',
     why: 'The handle was called before mount() or after unmount().',

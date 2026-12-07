@@ -50,6 +50,7 @@ export interface GrabPicker {
   cancel(): void
   isActive(): boolean
   grabbable?(): boolean
+  pickElement?(element: Element): Promise<void>
 }
 
 export const GrabPicker = Registry.define<GrabPicker>('grab.picker')

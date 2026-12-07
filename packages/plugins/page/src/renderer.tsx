@@ -146,6 +146,7 @@ export default Plugin.define({
     ctx.add(
       GrabPicker,
       makeGrabNotePicker(grab.api, {
+        capture: grab.capture,
         session: routed,
         screen: ctx.screen,
         symbolicate: (input) => symbolicate(input.frames),

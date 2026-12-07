@@ -19,7 +19,9 @@ import {Show, createEffect, createMemo, createReaction, createSignal, on, onClea
 import {createEventListener, makeEventListener} from '@solid-primitives/event-listener'
 import {Deferred, Effect} from 'effect'
 import {SYSTEM_MOVE} from '@internal/storage-history'
-import type {EngineDefinition, PanelDefinition} from '@conciv/protocol/widget'
+import type {EngineDefinition, GrabDefinition, PanelDefinition} from '@conciv/protocol/widget'
+import {GrabPicker} from '@conciv/frontend-plugin-api/grab'
+import {usePluginHost} from '@internal/frontend-app-api/plugin/host'
 import {CONNECTION_CHANGED_EVENT, DOCK_REVEAL_EVENT, PANEL_TOGGLED_EVENT} from '@conciv/types/event-bus'
 import type {ConcivRouterContext} from '../router.js'
 import {
@@ -265,6 +267,7 @@ function RootChrome(props: {
   const connected = useConnected()
   const liveSessions = useLiveSessions()
   const preferences = usePreferences()
+  const pluginHost = usePluginHost()
   const router = useRouter()
   const matchRoute = useMatchRoute()
   const routerPending = useRouterState({select: (state) => state.status === 'pending'})
@@ -475,6 +478,13 @@ function RootChrome(props: {
     },
   }
   const engine: EngineDefinition = {rebind: ({apiBase}) => context.rebind(apiBase)}
+  const grab: GrabDefinition = {
+    pickElement: async (element) => {
+      const picker = pluginHost.list(GrabPicker).at(0)
+      if (picker?.pickElement === undefined) throw widgetErrors.NOTHING_PICKED()
+      await picker.pickElement(element)
+    },
+  }
 
   createEffect(() => {
     panelOpen()
@@ -506,7 +516,7 @@ function RootChrome(props: {
       (settings.surface === 'dock' && panelMatch() && !shutterOpen()) || (settings.defaultOpen && closedMatch())
     if (opensOnLoad()) void showPanel(SYSTEM_MOVE)
     makeEventListener(window, 'resize', reportPanelState)
-    Effect.runSync(Deferred.succeed(context.platform.widget, {panel, engine}))
+    Effect.runSync(Deferred.succeed(context.platform.widget, {panel, engine, grab}))
   })
 
   let layerTookEscape = false
