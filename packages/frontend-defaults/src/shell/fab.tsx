@@ -105,8 +105,11 @@ export function ShellFab(props: {
   layers: LayerStack
 }): JSX.Element {
   const waitingLabel = createMemo(() => waitingSummary(props.waiting()))
-  const liveBadge = (): string | null => (props.locked() ? UNAUTHORIZED_BADGE : waitingLabel())
-  const badge = createMemo<string | null>((shown) => (props.layout.held() ? shown : liveBadge()), untrack(liveBadge))
+  const heldWaiting = createMemo<string | null>(
+    (shown) => (props.layout.held() ? shown : waitingLabel()),
+    untrack(waitingLabel),
+  )
+  const badge = (): string | null => (props.locked() ? UNAUTHORIZED_BADGE : heldWaiting())
   const attending = () => props.working() || (!props.locked() && waitingLabel() !== null)
   const rightHalf = createMemo(() => {
     const box = props.layout.launcher()
