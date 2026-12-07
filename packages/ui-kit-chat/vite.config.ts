@@ -9,7 +9,7 @@ const external = Object.keys({...manifest.dependencies, ...manifest.peerDependen
 )
 
 export default defineConfig({
-  plugins: [solid(), concivTest()],
+  plugins: [solid(), concivTest({browser: true})],
   build: {
     lib: {
       entry: {
