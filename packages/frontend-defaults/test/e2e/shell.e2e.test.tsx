@@ -296,7 +296,7 @@ describe('phone width', () => {
 })
 
 describe('tucking and docking the launcher', () => {
-  test('the launcher dragged past the top edge tucks into a tab that brings it back with focus, the launcher of an open panel dragged past the top edge tucks and closes the panel, dragged past the left edge it docks the panel there with one width separator, the Panel position menu floats it and docks it again, a drag inside the session options leaves it docked, a short pull on the grip atop the header leaves it docked and a long one past the top edge carries it out open with no tab, Escape closes it, the Position setting moves it to the right, and resetting the position and size floats it at its default size', async () => {
+  test('the launcher dragged past the top edge tucks into a tab that brings it back with focus, the launcher of an open panel dragged past the top edge tucks and closes the panel, dragged past the left edge it docks the panel there with one width separator, the Panel position menu floats it and docks it again, a drag inside the session options leaves it docked, a short pull on the grip atop the header leaves it docked and a long one carries it out with the grabbed point of the header under the pointer and, released past the top edge, open with no tab, Escape closes it, the Position setting moves it to the right, and resetting the position and size floats it at its default size', async () => {
     const user = userEvent.setup()
     await mountShell({engine: placedEngine(SIZE), initialEntries: ['/']})
 
@@ -363,11 +363,12 @@ describe('tucking and docking the launcher', () => {
     expect(screen.getByRole('separator', {name: 'Resize chat width'})).toBeVisible()
     await browserUserEvent.pointer([
       {target: panel, coords: {x: 200, y: 10}, keys: '[MouseLeft>]'},
-      {coords: {x: 640, y: 300}},
-      {coords: {x: 700, y: -60}},
-      {keys: '[/MouseLeft]'},
+      {coords: {x: 640, y: 60}},
     ])
     expect(await screen.findByRole('separator', {name: 'Resize chat height'})).toBeVisible()
+    expect(document.elementFromPoint(640, 60)?.closest('header')?.closest('[role=dialog]')).toBe(panel)
+    expect(panel.contains(document.elementFromPoint(640, 48))).toBe(false)
+    await browserUserEvent.pointer([{coords: {x: 700, y: -60}}, {keys: '[/MouseLeft]'}])
     await expect.element(panel).toBeVisible()
     expect(screen.queryByRole('button', {name: 'Show conciv launcher'})).not.toBeInTheDocument()
     await browserUserEvent.click(screen.getByRole('button', {name: 'Panel position'}))

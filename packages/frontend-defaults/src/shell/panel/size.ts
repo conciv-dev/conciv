@@ -84,6 +84,26 @@ function placePanel(options: {launcher: Box | null; size: Size; viewport: Size; 
   }
 }
 
+export function launcherUnder(options: {panel: Box; launcher: Size; viewport: Size}): {launcher: Box; panel: Box} {
+  const {panel, launcher, viewport} = options
+  const right = panel.left + panel.width - launcher.width
+  const above = panel.top + panel.height + GAP
+  const left = right >= (viewport.width - launcher.width) / 2 ? right : panel.left
+  const top = above >= (viewport.height - launcher.height) / 2 ? above : panel.top - GAP - launcher.height
+  const outer = {
+    left: Math.min(panel.left, left),
+    top: Math.min(panel.top, top),
+    right: Math.max(panel.left + panel.width, left + launcher.width),
+    bottom: Math.max(panel.top + panel.height, top + launcher.height),
+  }
+  const dx = clamp(0, GUTTER - outer.left, viewport.width - GUTTER - outer.right)
+  const dy = clamp(0, GUTTER - outer.top, viewport.height - GUTTER - outer.bottom)
+  return {
+    launcher: {...launcher, left: left + dx, top: top + dy},
+    panel: {...panel, left: panel.left + dx, top: panel.top + dy},
+  }
+}
+
 function moves(options: {length: number; min: number; most: number}): boolean {
   const {length, min, most} = options
   return length < most - HALF_PIXEL || length > min + HALF_PIXEL
