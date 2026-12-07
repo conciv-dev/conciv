@@ -22,7 +22,7 @@ export function readLogLevel(sources: {
   readonly config?: LogLevel | undefined
 }): LogLevel {
   const named = [sources.flag, sources.env, sources.config].find((value) => value !== undefined && value !== '')
-  const parsed = LogLevelSchema.safeParse(named?.toLowerCase())
+  const parsed = LogLevelSchema.safeParse(named)
   return parsed.success ? parsed.data : 'error'
 }
 
