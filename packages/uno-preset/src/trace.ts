@@ -32,6 +32,9 @@ export const trace = {
   'gap-trace-row': `[gap:${ROW_GAP}]`,
   'pt-trace-row': `[padding-top:${ROW_GAP}]`,
   'trace-fold': `flex flex-col [row-gap:0] [transition:row-gap_${COLLAPSE_CLOSE_DURATION}_var(--chat-ease)] data-open:[row-gap:${ROW_GAP}] data-open:[transition-duration:${COLLAPSE_OPEN_DURATION}] motion-reduce:transition-none`,
+  'trace-glide':
+    'absolute top-0 left-0 rounded-chat-sm bg-chat-accent-08 opacity-0 pointer-events-none [transition-property:opacity] [transition-duration:var(--chat-duration-normal)] ease-chat-expo motion-safe:[transition-property:translate,width,height,opacity]',
+  'trace-glide-area': '[&_[data-rail-line]:hover]:bg-transparent',
   'rail-reset': '[--rail-tick:none] [--rail-elbow:none]',
   'rail-at-half-gutter': `[--rail-at:${HALF_GUTTER}]`,
   'rail-join-above': `${JOIN_ABOVE} before:h-chat-turn`,
