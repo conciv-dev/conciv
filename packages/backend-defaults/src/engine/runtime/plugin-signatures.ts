@@ -64,19 +64,28 @@ export function callPluginTool(
 ): Effect.Effect<
   Tool.NormalizedResult,
   Tool.Error,
-  Plugin.Interface | Tool.Interface | Agent.Interface | Permission.SessionsInterface | Identifier.Maker
+  | Plugin.Interface
+  | Tool.Interface
+  | Agent.Interface
+  | Permission.Interface
+  | Permission.SessionsInterface
+  | Identifier.Maker
 > {
   const run = currentToolDomain(sessionId).pipe(
-    Effect.flatMap(({snapshot, agent}) => {
-      const context: Tool.Context = {
+    Effect.flatMap(({snapshot, agent, permission}) => {
+      const ids = {
         sessionId: SessionSchema.Id.make(sessionId),
         agent,
         messageId: undefined,
         id: Tool.CallId.make(call.id),
+      }
+      const context: Tool.Context = {
+        ...ids,
         origin: call.widget || call.own ? 'chat' : 'mcp',
         client: null,
         clientSession: null,
         progress: () => Effect.void,
+        permission: Permission.forCall(permission, ids),
       }
       return (
         snapshot.codeMode?.execute(name, input, context) ??

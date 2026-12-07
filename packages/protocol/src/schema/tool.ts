@@ -1,6 +1,7 @@
 import {Effect, JsonSchema, Schema} from 'effect'
 import type {StandardSchemaV1} from '@standard-schema/spec'
 import type * as Agent from './agent.js'
+import type * as Permission from './permission.js'
 import type {BrowserTab} from './browser-tab.js'
 import type * as Session from './session.js'
 import type * as SessionMessage from './session-message.js'
@@ -23,9 +24,14 @@ export interface Context {
   readonly client: string | null
   readonly clientSession: string | null
   readonly progress: (update: Metadata) => Effect.Effect<void>
+  readonly permission: CallPermission
   readonly cancel?: Effect.Effect<void>
   /** @remarks The browser tab the call runs in, resolved by the platform; set only for a tool whose options declare `inTab`. */
   readonly tab?: BrowserTab
+}
+
+export interface CallPermission {
+  readonly assert: (input: Permission.Ask) => Effect.Effect<void, Error>
 }
 
 export interface TabContext extends Context {

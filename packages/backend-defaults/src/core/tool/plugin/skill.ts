@@ -3,7 +3,6 @@ import * as Tool from '@conciv/protocol/schema/tool'
 import {Effect, Path, Schema} from 'effect'
 import {FSUtil} from '@conciv/backend-app-api/util/fs-util'
 import * as Skill from '@conciv/backend-app-api/core/skill'
-import * as Permission from '@conciv/backend-app-api/core/permission'
 
 export const name = 'skill'
 
@@ -32,7 +31,6 @@ export const Plugin = {
     const fs = yield* FSUtil.Service
     const path = yield* Path.Path
     const skills = yield* Skill.Service
-    const permission = yield* Permission.Service
     yield* ctx.tool
       .transform((editor) =>
         editor.add({
@@ -46,12 +44,7 @@ export const Plugin = {
               const skill = yield* skills.get(input.id)
               if (!skill) return yield* Effect.fail(unableToLoad(input.id))
               return yield* Effect.gen(function* () {
-                yield* permission.assert({
-                  action: name,
-                  resources: [skill.id],
-                  save: [skill.id],
-                  ...Permission.invocation(context),
-                })
+                yield* context.permission.assert({action: name, resources: [skill.id], save: [skill.id]})
                 const files = yield* skills.files(skill.id)
                 return {name: skill.name, ...(yield* Skill.prepare(fs, path, skill, files))}
               }).pipe(Effect.mapError((error) => unableToLoad(input.id, error)))

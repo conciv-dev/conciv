@@ -93,9 +93,10 @@ becomes a `Tool.Error` with its message.
 ## Approvals
 
 A tool that changes real state asks first. Push an `ask` rule for its action to every agent, then assert
-inside `execute`; the assert succeeds once the user allows and fails the call on a deny. The iOS plugin,
-`ASKING_RULES` and `confirmed` from `packages/plugins/ios/src/tools.ts:58-62` and
-`packages/plugins/ios/src/tools.ts:167-177`:
+inside `execute` through the call's own context (`tool.permission.assert`, the second argument of `execute`); the
+engine fills in the session, agent and call; the assert succeeds once the user allows and fails the call on a
+deny. The iOS plugin, `ASKING_RULES` and `confirmed` from
+`packages/plugins/ios/src/tools.ts:58-62` and `packages/plugins/ios/src/tools.ts:167-169`:
 
 ```ts
 const ASKING_RULES: Permission.Rule[] = ['ios_build', 'ios_run'].map((action) => ({
@@ -106,20 +107,12 @@ const ASKING_RULES: Permission.Rule[] = ['ios_build', 'ios_run'].map((action) =>
 ```
 
 ```ts
-function confirmed(permission: Context['permission'], action: string, tool: Tool.Context) {
-  return permission.assert({
-    action,
-    resources: ['*'],
-    save: ['*'],
-    metadata: {},
-    sessionId: tool.sessionId,
-    agent: tool.agent,
-    source: {type: 'tool', messageId: tool.messageId, id: tool.id},
-  })
+function confirmed(action: string, tool: Tool.Context) {
+  return tool.permission.assert({action, resources: ['*'], save: ['*'], metadata: {}})
 }
 ```
 
-The rules go to every agent with `ctx.agent.transform` (`packages/plugins/ios/src/tools.ts:203`):
+The rules go to every agent with `ctx.agent.transform` (`packages/plugins/ios/src/tools.ts:195`):
 
 ```ts
 yield * ctx.agent.transform((editor) => editor.list().forEach((agent) => agent.permissions.push(...ASKING_RULES)))

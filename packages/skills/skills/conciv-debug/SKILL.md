@@ -64,7 +64,7 @@ stream and every `Replied` event into a settled card (`followPermissionCards`,
 `packages/backend-defaults/src/engine/runtime/permission-cards.ts:189-202`). A call stuck on a card is waiting on the
 user, not hung.
 
-- **Plugin tools** ask through their own `ctx.permission.assert`. In a chat turn the call runs
+- **Plugin tools** ask through their call's own `tool.permission.assert`. In a chat turn the call runs
   inside `settlingAsks` (`packages/backend-defaults/src/engine/app.ts:832`); from outside a turn (external MCP, the
   `conciv` CLI, raw RPC) `registry.invoke` runs it the same way (`runPluginTool`,
   `packages/backend-defaults/src/engine/api/rpc/router.ts:222-235`). Either way the call waits on the card: allow runs

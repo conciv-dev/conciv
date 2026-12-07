@@ -94,11 +94,16 @@ export const sessionToolDomain = Effect.fn('core.permissions.toolDomain')(functi
 ): Effect.fn.Return<
   ToolDomain,
   never,
-  Tool.Interface | Agent.Interface | Permission.SessionsInterface | Identifier.Maker
+  Tool.Interface | Agent.Interface | Permission.Interface | Permission.SessionsInterface | Identifier.Maker
 > {
   yield* Effect.annotateCurrentSpan({sessionId})
   const {agent, rules} = yield* sessionRules(sessionId)
-  return {snapshot: yield* (yield* Tool.Service).snapshot(rules), agent, ids: yield* Identifier.Service}
+  return {
+    snapshot: yield* (yield* Tool.Service).snapshot(rules),
+    agent,
+    ids: yield* Identifier.Service,
+    permission: yield* Permission.Service,
+  }
 })
 
 export const currentToolDomain = Effect.fn('core.permissions.currentToolDomain')(function* (
@@ -106,7 +111,12 @@ export const currentToolDomain = Effect.fn('core.permissions.currentToolDomain')
 ): Effect.fn.Return<
   ToolDomain,
   never,
-  Plugin.Interface | Tool.Interface | Agent.Interface | Permission.SessionsInterface | Identifier.Maker
+  | Plugin.Interface
+  | Tool.Interface
+  | Agent.Interface
+  | Permission.Interface
+  | Permission.SessionsInterface
+  | Identifier.Maker
 > {
   yield* Effect.annotateCurrentSpan({sessionId})
   yield* Plugin.awaitActivation
@@ -116,12 +126,12 @@ export const currentToolDomain = Effect.fn('core.permissions.currentToolDomain')
 export const defaultToolDomain = Effect.fn('core.permissions.defaultToolDomain')(function* (): Effect.fn.Return<
   ToolDomain,
   never,
-  Plugin.Interface | Tool.Interface | Agent.Interface | Identifier.Maker
+  Plugin.Interface | Tool.Interface | Agent.Interface | Permission.Interface | Identifier.Maker
 > {
   yield* Plugin.awaitActivation
   const agent = yield* (yield* Agent.Service).select()
   const snapshot = yield* (yield* Tool.Service).snapshot(Permission.merge(agent.info?.permissions ?? [], []))
-  return {snapshot, agent: agent.id, ids: yield* Identifier.Service}
+  return {snapshot, agent: agent.id, ids: yield* Identifier.Service, permission: yield* Permission.Service}
 })
 
 function isMarker(value: unknown): value is Instructions.Unavailable | Instructions.Removed {

@@ -51,7 +51,7 @@ function asToolError(message: string) {
 }
 
 export const register = Effect.fn('PageTools.register')(function* (
-  ctx: Pick<Context, 'tool' | 'skill' | 'location' | 'permission'>,
+  ctx: Pick<Context, 'tool' | 'skill' | 'location'>,
   connection: Connection,
   symbolicator: Symbolicator,
 ) {
@@ -121,15 +121,7 @@ export const register = Effect.fn('PageTools.register')(function* (
     })
     const permission = CliTools[operation.name]?.asks?.(action)
     if (permission !== undefined)
-      yield* ctx.permission.assert({
-        ...permission,
-        save: [],
-        fallback: 'ask',
-        metadata: action,
-        sessionId: tool.sessionId,
-        agent: tool.agent,
-        source: {type: 'tool', messageId: tool.messageId, id: tool.id},
-      })
+      yield* tool.permission.assert({...permission, save: [], fallback: 'ask', metadata: action})
     return yield* execute(operation, action, tool)
   })
 

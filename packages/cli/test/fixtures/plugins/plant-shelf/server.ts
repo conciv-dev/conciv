@@ -105,14 +105,11 @@ export default Plugin.define({
         input: Plant,
         output: z.object({plant: z.string(), restocked: z.boolean()}),
         execute: async ({plant}, tool) => {
-          await ctx.permission.assert({
-            sessionId: tool.sessionId,
-            agent: tool.agent,
+          await tool.permission.assert({
             action: 'shelf_restock',
             resources: [plant],
             save: [plant],
             metadata: {},
-            source: {type: 'tool', messageId: tool.messageId, id: tool.id},
             fallback: 'ask',
           })
           return {output: {plant, restocked: true}}

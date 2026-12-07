@@ -1,13 +1,19 @@
 import type {SessionId} from '@conciv/types/chat-types'
+import type * as Permission from '@conciv/protocol/schema/permission'
 import type * as Tool from '@conciv/protocol/schema/tool'
 import type {Hooks, Transform} from './registration.js'
 
 export type {CallId, Error, Metadata, Options, Result} from '@conciv/protocol/schema/tool'
 export {isToolError, toolError} from '@conciv/protocol/schema/tool'
 
-export interface ToolContext extends Omit<Tool.Context, 'progress' | 'cancel'> {
+export interface CallPermission {
+  readonly assert: (input: typeof Permission.Ask.Encoded) => Promise<void>
+}
+
+export interface ToolContext extends Omit<Tool.Context, 'progress' | 'cancel' | 'permission'> {
   readonly signal: AbortSignal
   readonly progress: (update: Tool.Metadata) => Promise<void>
+  readonly permission: CallPermission
 }
 
 export interface TabToolContext extends ToolContext {

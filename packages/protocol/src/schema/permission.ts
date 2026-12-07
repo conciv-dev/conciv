@@ -40,6 +40,15 @@ export interface Request extends Schema.Schema.Type<typeof Request> {}
 export const Reply = Schema.Literals(['once', 'always', 'reject']).annotate({identifier: 'Permission.Reply'})
 export type Reply = typeof Reply.Type
 
+export const Ask = Schema.Struct({
+  action: RequestFields.action,
+  resources: RequestFields.resources,
+  save: RequestFields.save,
+  metadata: RequestFields.metadata,
+  fallback: Schema.Literal('ask').pipe(Schema.optional),
+}).annotate({identifier: 'Permission.Ask'})
+export interface Ask extends Schema.Schema.Type<typeof Ask> {}
+
 const Asked = ephemeral({type: 'permission.asked', schema: Request.fields})
 const Replied = ephemeral({
   type: 'permission.replied',

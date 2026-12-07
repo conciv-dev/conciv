@@ -3,7 +3,7 @@ import {EvlogError} from 'evlog'
 import * as Permission from '@conciv/protocol/schema/permission'
 import * as Identifier from '@conciv/protocol/schema/identifier'
 import type * as Session from '@conciv/protocol/schema/session'
-import type * as Tool from '@conciv/protocol/schema/tool'
+import * as Tool from '@conciv/protocol/schema/tool'
 import * as Bus from './bus.js'
 import * as Location from './location.js'
 import * as Agent from './agent.js'
@@ -35,11 +35,22 @@ export interface AssertInput extends Omit<Request, 'id' | 'message'> {
   readonly fallback?: 'ask'
 }
 
-export const invocation = (context: Pick<Tool.Context, 'sessionId' | 'agent' | 'messageId' | 'id'>) => ({
-  sessionId: context.sessionId,
-  agent: context.agent,
-  source: {type: 'tool' as const, messageId: context.messageId, id: context.id},
-})
+export function forCall(
+  permission: Pick<Interface, 'assert'>,
+  call: Pick<Tool.Context, 'sessionId' | 'agent' | 'messageId' | 'id'>,
+): Tool.CallPermission {
+  return {
+    assert: (input) =>
+      permission
+        .assert({
+          ...input,
+          sessionId: call.sessionId,
+          agent: call.agent,
+          source: {type: 'tool', messageId: call.messageId, id: call.id},
+        })
+        .pipe(Effect.mapError((error) => Tool.makeError({message: error.message, error}))),
+  }
+}
 
 export interface ReplyInput {
   readonly requestId: Id

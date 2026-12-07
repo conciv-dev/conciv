@@ -165,4 +165,23 @@ describe.concurrent('asks', () => {
     expect(await rejected).toEqual(expect.objectContaining({tool: 'guarded_write'}))
     expect(await engine.rpc.call('asks', 'list', {sessionId})).toEqual([])
   })
+
+  test('an Effect plugin tool asks through its call: the ask names that call, and once lets the call finish', async ({
+    createEngine,
+    connect,
+    expect,
+  }) => {
+    const engine = await createEngine({plugins: ['./test/fixtures/plugins/asking-notes']})
+    const asked = await engine.event('permission.asked')
+
+    const published = engine.session.tool('notes_publish').call({title: 'Launch plan'})
+    await engine.session.approve()
+    expect(await published).toEqual({published: 'Launch plan'})
+
+    const request = z.object({source: z.object({id: z.string()})}).parse((await asked.arrived).data)
+    const calls = (await hydratedRows(connect(engine), engine.session.id)).flatMap((row) => row.program.calls)
+    expect(calls.map(({id, args, status}) => ({id, args, status}))).toEqual([
+      {id: request.source.id, args: {title: 'Launch plan'}, status: 'succeeded'},
+    ])
+  })
 })
