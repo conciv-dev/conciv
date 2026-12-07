@@ -2,7 +2,7 @@ import {createContext, onMount, useContext, type JSX, type ParentProps} from 'so
 import {makeEventListener} from '@solid-primitives/event-listener'
 import {makeResizeObserver} from '@solid-primitives/resize-observer'
 
-const ROW = 'button[data-rail-line]:not(:disabled)'
+const ROW = '[data-rail-line]:not(:disabled)'
 
 const GlideAreaContext = createContext(false)
 
@@ -74,11 +74,7 @@ function followRows(area: HTMLElement, block: HTMLElement): void {
       show(row)
       return
     }
-    if (
-      event.target instanceof Element &&
-      (event.target.closest('[data-rail-line]') || event.target.querySelector(ROW))
-    )
-      return
+    if (event.target instanceof Element && event.target.querySelector(ROW)) return
     show(undefined)
   })
   makeEventListener(area, 'pointerleave', () => show(undefined))
