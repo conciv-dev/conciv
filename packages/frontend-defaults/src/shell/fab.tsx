@@ -48,7 +48,7 @@ const FAB_UNAUTHORIZED_TOWARD_END = 'ps-6.5 pe-2 text-chat-warn'
 const FAB_UNAUTHORIZED_TOWARD_START = 'ps-7.5 pe-1 text-chat-warn'
 const FAB_NOTICE_TOWARD_END = 'ps-2 pe-3 text-chat-text-hi'
 const FAB_NOTICE_TOWARD_START = 'ps-3 pe-2 text-chat-text-hi'
-const FAB_FOOT = '!w-full !rounded-none !shadow-none'
+const FAB_FOOT = '!shadow-none !border-transparent !bg-transparent'
 
 const UNAUTHORIZED_BADGE = 'Unauthorized'
 const FAB_ROBOT = 'conciv-fab-rig relative inline-flex'
@@ -71,6 +71,11 @@ function fabLabel(open: boolean, badge: string | null): string {
   if (badge === UNAUTHORIZED_BADGE) return 'Unauthorized. Authorize conciv'
   const action = open ? 'Minimize conciv chat' : 'Open conciv chat'
   return badge === null ? action : `${action}, ${badge}`
+}
+
+function footPlacement(footer: boolean, rightHalf: boolean): 'top-start' | 'left' | 'right' {
+  if (footer) return 'top-start'
+  return rightHalf ? 'left' : 'right'
 }
 
 function fabClass(options: {towardStart: boolean; footer: boolean}): string {
@@ -128,7 +133,7 @@ export function ShellFab(props: {
         return (
           <Tooltip.Root
             disabled={badge() !== null}
-            positioning={{strategy: 'fixed', placement: rightHalf() ? 'left' : 'right', gutter: 8}}
+            positioning={{strategy: 'fixed', placement: footPlacement(place.footer(), rightHalf()), gutter: 8}}
           >
             <Tooltip.Trigger
               type="button"

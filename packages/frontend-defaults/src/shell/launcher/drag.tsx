@@ -33,7 +33,7 @@ function holds(active: Element): boolean {
 }
 
 const LAUNCHER_PLACE = 'fixed right-4 bottom-4 w-max pointer-events-auto touch-none select-none rounded-chat-pill'
-const LAUNCHER_FOOT = 'flex'
+const LAUNCHER_FOOT = 'flex !rounded-none border border-chat-line bg-chat-panel cursor-grab active:cursor-grabbing'
 const LAUNCHER_MAGNETIC = 'ring-2 ring-chat-accent'
 const LAUNCHER_PREVIEWING = 'opacity-0 pointer-events-none'
 const MARK =
