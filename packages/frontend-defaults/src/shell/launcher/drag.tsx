@@ -1,13 +1,12 @@
 import {Show, createEffect, createSignal, on, onCleanup, onMount, untrack, type Accessor, type JSX} from 'solid-js'
 import {makeEventListener} from '@solid-primitives/event-listener'
 import {createResizeObserver} from '@solid-primitives/resize-observer'
-import ChevronRight from 'lucide-solid/icons/chevron-right'
-import TriangleAlert from 'lucide-solid/icons/triangle-alert'
 import {clamp} from 'es-toolkit'
-import {TooltipIconButton, prefersReducedMotion} from '@conciv/ui-kit-system'
+import {Tooltip, prefersReducedMotion} from '@conciv/ui-kit-system'
 import type {LayerStack} from '@internal/frontend-app-api/lib/layers'
 import {morph} from '../../lib/morph.js'
 import {launcherUnder} from '../panel/size.js'
+import {EDGE_TAB_BUTTON, EDGE_TAB_RING, EdgeTabFace, edgeTabName, edgeTabSlides, type EdgeTabState} from './edge-tab.js'
 import {createLauncherGesture} from './gesture.js'
 import {viewportHeight, viewportWidth, type Box, type LauncherLayout} from './layout.js'
 import type {Kept} from './kept.js'
@@ -60,23 +59,6 @@ const EDGE_TAB_AT: Record<TriggerEdge, string> = {
 const EDGE_TAB_PREVIEW = 'opacity-60 pointer-events-none'
 const EDGE_TAB_LIVE = 'pointer-events-auto'
 const EDGE_TAB_HIDDEN = 'invisible pointer-events-none'
-const EDGE_CHEVRON: Record<TriggerEdge, string> = {
-  left: 'size-3',
-  top: 'size-3 rotate-90',
-  right: 'size-3 rotate-180',
-  bottom: 'size-3 -rotate-90',
-}
-const EDGE_LOCK_SHOWN = 'edge-lock-track edge-lock-shown'
-const EDGE_LOCK_GONE = 'edge-lock-track edge-lock-gone'
-const EDGE_LOCK_CELL = 'min-h-0 min-w-0 overflow-hidden'
-const EDGE_LOCK_BADGE = 'flex size-4 items-center justify-center rounded-chat-pill bg-chat-panel text-chat-warn'
-const EDGE_LOCK_GAP: Record<TriggerEdge, string> = {
-  left: 'block pb-1',
-  right: 'block pb-1',
-  top: 'block pe-1',
-  bottom: 'block pe-1',
-}
-export const LOCKED_LABEL = 'Unauthorized. Authorize conciv'
 const EDGE_TOOLTIP_SIDE: Record<TriggerEdge, TriggerEdge> = {
   left: 'right',
   right: 'left',
@@ -144,6 +126,8 @@ export function DraggableLauncher(props: {
   layers: LayerStack
   suppressed: () => '' | undefined
   locked: () => boolean
+  working: () => boolean
+  waiting: () => number
   togglePanel: () => void
   onRestore: () => void
   tabRef: (element: HTMLButtonElement) => void
@@ -385,43 +369,43 @@ export function DraggableLauncher(props: {
     return spot.footer() ? {...placed, ...spot.footerStyle()} : placed
   }
 
+  const tabState = (): EdgeTabState => ({locked: props.locked(), working: props.working(), waiting: props.waiting()})
+
   return (
     <>
       <Show when={spot.shownEdge()}>
         {(edge) => (
-          <TooltipIconButton
-            tooltip={props.locked() ? LOCKED_LABEL : 'Show conciv launcher'}
-            variant="solid"
-            side={EDGE_TOOLTIP_SIDE[edge()]}
-            class={`${EDGE_TAB} ${EDGE_TAB_AT[edge()]} ${edgeTabState({live: spot.docked(), onSide: spot.side() === edge()})}`}
-            style={spot.edgeTabStyle(edge())}
-            aria-hidden={!spot.docked() || props.suppressed() !== undefined ? true : undefined}
-            aria-haspopup={props.locked() ? 'dialog' : undefined}
-            tabIndex={spot.docked() ? undefined : -1}
-            data-conciv-fab
-            data-conciv-suppressed={props.suppressed()}
-            inert={props.suppressed() !== undefined}
-            ref={(element: HTMLButtonElement) => {
-              props.tabRef(element)
-              activateOnClick(element, onTabClick)
-              onMount(() => props.dock.arrive(element))
-            }}
-            onPointerDown={onTabPointerDown}
-            onPointerMove={onTabPointerMove}
-            onPointerUp={onTabPointerUp}
-            onPointerCancel={onTabPointerUp}
+          <Tooltip.Root
+            disabled={edgeTabSlides({edge: edge(), state: tabState()})}
+            positioning={{strategy: 'fixed', placement: EDGE_TOOLTIP_SIDE[edge()], gutter: 6}}
           >
-            <span class={props.locked() ? EDGE_LOCK_SHOWN : EDGE_LOCK_GONE} aria-hidden="true">
-              <span class={EDGE_LOCK_CELL}>
-                <span class={EDGE_LOCK_GAP[edge()]}>
-                  <span class={EDGE_LOCK_BADGE}>
-                    <TriangleAlert class="size-3" />
-                  </span>
-                </span>
-              </span>
-            </span>
-            <ChevronRight class={EDGE_CHEVRON[edge()]} aria-hidden="true" />
-          </TooltipIconButton>
+            <Tooltip.Trigger
+              type="button"
+              class={`${EDGE_TAB_BUTTON} ${edgeTabSlides({edge: edge(), state: tabState()}) ? EDGE_TAB_RING.onLabel : EDGE_TAB_RING.own} ${EDGE_TAB} ${EDGE_TAB_AT[edge()]} ${edgeTabState({live: spot.docked(), onSide: spot.side() === edge()})}`}
+              style={spot.edgeTabStyle(edge())}
+              aria-label={edgeTabName(tabState())}
+              aria-hidden={!spot.docked() || props.suppressed() !== undefined ? true : undefined}
+              aria-haspopup={props.locked() ? 'dialog' : undefined}
+              tabIndex={spot.docked() ? undefined : -1}
+              data-conciv-fab
+              data-conciv-suppressed={props.suppressed()}
+              inert={props.suppressed() !== undefined}
+              ref={(element: HTMLButtonElement) => {
+                props.tabRef(element)
+                activateOnClick(element, onTabClick)
+                onMount(() => props.dock.arrive(element))
+              }}
+              onPointerDown={onTabPointerDown}
+              onPointerMove={onTabPointerMove}
+              onPointerUp={onTabPointerUp}
+              onPointerCancel={onTabPointerUp}
+            >
+              <EdgeTabFace edge={edge()} state={tabState()} />
+            </Tooltip.Trigger>
+            <Tooltip.Positioner>
+              <Tooltip.Content>{edgeTabName(tabState())}</Tooltip.Content>
+            </Tooltip.Positioner>
+          </Tooltip.Root>
         )}
       </Show>
       <Show when={spot.tucked() === null}>

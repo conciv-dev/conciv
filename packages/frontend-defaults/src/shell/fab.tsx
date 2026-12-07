@@ -4,7 +4,8 @@ import {Tooltip} from '@conciv/ui-kit-system'
 import type {LayerStack} from '@internal/frontend-app-api/lib/layers'
 import {Mascot, type EmitterRect} from '@conciv/mascot/solid'
 import type {AttentionNotice} from '../app/attention.js'
-import {DraggableLauncher, LOCKED_LABEL, activateOnClick, type LauncherDrag} from './launcher/drag.js'
+import {DraggableLauncher, activateOnClick, type LauncherDrag} from './launcher/drag.js'
+import {LOCKED_LABEL} from './launcher/edge-tab.js'
 import type {LauncherLayout} from './launcher/layout.js'
 import type {Kept} from './launcher/kept.js'
 import type {LauncherDock, Spot} from './launcher/spot.js'
@@ -124,6 +125,8 @@ export function ShellFab(props: {
       layers={props.layers}
       suppressed={props.suppressed}
       locked={props.locked}
+      working={props.working}
+      waiting={() => props.waiting().length}
       togglePanel={props.onToggle}
       onRestore={() => launcher.element?.focus()}
       tabRef={props.tabRef}

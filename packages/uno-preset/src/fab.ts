@@ -21,4 +21,8 @@ export const fab = {
     'grid place-items-center [transition:grid-template-rows_240ms_var(--chat-ease-expo),grid-template-columns_240ms_var(--chat-ease-expo),opacity_120ms_var(--chat-ease)] motion-reduce:transition-none',
   'edge-lock-shown': 'grid-rows-[1fr] grid-cols-[1fr] opacity-100',
   'edge-lock-gone': 'grid-rows-[0fr] grid-cols-[0fr] opacity-0',
+  'edge-label-ring':
+    'group-focus-visible:[outline:0.125rem_solid_var(--chat-accent)] group-focus-visible:[outline-offset:0.125rem]',
+  'edge-label-motion':
+    'grid grid-cols-[0fr] [transition:grid-template-columns_240ms_var(--chat-ease-expo)] pointer-fine:group-hover:grid-cols-[1fr] group-focus-visible:grid-cols-[1fr] motion-reduce:transition-none',
 } satisfies StaticShortcutMap

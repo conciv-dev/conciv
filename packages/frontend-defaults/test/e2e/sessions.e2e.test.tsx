@@ -437,7 +437,7 @@ describe('open the chat', () => {
 })
 
 describe('the launcher while a run works', () => {
-  test('the launcher says it is busy until the reply finishes', async () => {
+  test('the launcher says it is busy until the reply finishes, and docked and closed its edge tab names the reply waiting and the next run working', async () => {
     const user = userEvent.setup()
     const engine = shellEngine()
     const gate = engine.gate()
@@ -454,10 +454,28 @@ describe('the launcher while a run works', () => {
     expect(screen.queryByRole('button', {name: 'Open conciv chat', busy: false})).not.toBeInTheDocument()
 
     gate.release()
-    expect(
-      await screen.findByRole('button', {name: 'Open conciv chat, conciv finished its reply', busy: false}),
-    ).toBeVisible()
+    const finished = await screen.findByRole('button', {
+      name: 'Open conciv chat, conciv finished its reply',
+      busy: false,
+    })
+    expect(finished).toBeVisible()
     expect(screen.queryByRole('button', {name: /^Open conciv chat/, busy: true})).not.toBeInTheDocument()
+
+    await browserInput.pointer([
+      {target: finished, keys: '[MouseLeft>]'},
+      {coords: {x: 20, y: 400}},
+      {keys: '[/MouseLeft]'},
+    ])
+    await browserInput.click(await screen.findByRole('button', {name: 'Show conciv launcher, 1 waiting'}))
+    const again = engine.gate()
+    engine.reply(FakeLLM.text('Finished again'))
+    await user.type(await screen.findByRole('textbox', {name: 'Message the conciv agent'}), 'Run it again')
+    await user.click(screen.getByRole('button', {name: 'Send message'}))
+    await again.started
+    await user.click(await screen.findByRole('button', {name: 'Minimize conciv chat'}))
+    expect(await screen.findByRole('button', {name: 'Show conciv launcher, working'})).toBeVisible()
+    again.release()
+    expect(await screen.findByRole('button', {name: 'Show conciv launcher, 1 waiting'})).toBeVisible()
   })
 })
 
