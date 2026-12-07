@@ -11,7 +11,7 @@ import {
   type SkinName,
 } from '@conciv/ui-kit-system'
 import {useFieldContext} from './form-context.js'
-import {MICRO, SettingRow} from './settings-ui.js'
+import {FieldRow, MICRO, SettingRow, useFieldStatus} from './settings-ui.js'
 
 type Option = {value: string; label: string}
 
@@ -25,7 +25,7 @@ export function SegmentField(props: FieldProps & {options: readonly Option[]}): 
   const [local] = splitProps(props, ['label', 'hint', 'lock', 'options'])
   const field = useFieldContext<string>()
   return (
-    <SettingRow label={local.label} hint={local.hint} lock={local.lock} layout="stack">
+    <FieldRow label={local.label} hint={local.hint} lock={local.lock} layout="stack">
       <SegmentGroup.Root
         class={SEGMENT_ROOT}
         aria-label={local.label}
@@ -48,7 +48,7 @@ export function SegmentField(props: FieldProps & {options: readonly Option[]}): 
           )}
         </For>
       </SegmentGroup.Root>
-    </SettingRow>
+    </FieldRow>
   )
 }
 
@@ -90,7 +90,7 @@ export function SkinField(props: FieldProps & {skins: readonly SkinName[]; shown
   const [local] = splitProps(props, ['label', 'hint', 'lock', 'skins', 'shown'])
   const field = useFieldContext<SkinName>()
   return (
-    <SettingRow label={local.label} hint={local.hint} lock={local.lock} layout="stack">
+    <FieldRow label={local.label} hint={local.hint} lock={local.lock} layout="stack">
       <RadioGroup.Root
         class={SKINS}
         aria-label={local.label}
@@ -116,7 +116,7 @@ export function SkinField(props: FieldProps & {skins: readonly SkinName[]; shown
           )}
         </For>
       </RadioGroup.Root>
-    </SettingRow>
+    </FieldRow>
   )
 }
 
@@ -128,12 +128,24 @@ export function SelectRow(
     name?: string
     value: string
     onValueChange: (value: string) => void
+    error?: string
+    note?: string
   },
 ): JSX.Element {
-  const [local] = splitProps(props, ['label', 'hint', 'lock', 'options', 'name', 'value', 'onValueChange'])
+  const [local] = splitProps(props, [
+    'label',
+    'hint',
+    'lock',
+    'options',
+    'name',
+    'value',
+    'onValueChange',
+    'error',
+    'note',
+  ])
   const collection = () => createListCollection({items: [...local.options]})
   return (
-    <SettingRow label={local.label} hint={local.hint} lock={local.lock}>
+    <SettingRow label={local.label} hint={local.hint} lock={local.lock} error={local.error} note={local.note}>
       <Select.Root
         collection={collection()}
         name={local.name}
@@ -172,6 +184,7 @@ export function SelectRow(
 export function SelectField(props: FieldProps & {options: readonly Option[]}): JSX.Element {
   const [local] = splitProps(props, ['label', 'hint', 'lock', 'options'])
   const field = useFieldContext<string>()
+  const status = useFieldStatus()
   return (
     <SelectRow
       label={local.label}
@@ -181,6 +194,8 @@ export function SelectField(props: FieldProps & {options: readonly Option[]}): J
       name={field().name}
       value={field().state.value}
       onValueChange={(next) => field().handleChange(next)}
+      error={status.error()}
+      note={status.note()}
     />
   )
 }
@@ -189,7 +204,7 @@ export function SwitchField(props: FieldProps): JSX.Element {
   const [local] = splitProps(props, ['label', 'hint', 'lock'])
   const field = useFieldContext<boolean>()
   return (
-    <SettingRow label={local.label} hint={local.hint} lock={local.lock}>
+    <FieldRow label={local.label} hint={local.hint} lock={local.lock}>
       <Switch.Root
         aria-label={local.label}
         name={field().name}
@@ -202,6 +217,6 @@ export function SwitchField(props: FieldProps): JSX.Element {
         </Switch.Control>
         <Switch.HiddenInput />
       </Switch.Root>
-    </SettingRow>
+    </FieldRow>
   )
 }
