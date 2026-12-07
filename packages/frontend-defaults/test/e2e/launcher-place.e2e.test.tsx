@@ -1,6 +1,6 @@
 import {describe, expect, test} from 'vitest'
 import {page, userEvent as browserUserEvent} from 'vitest/browser'
-import {cleanup, screen, within} from '@solidjs/testing-library'
+import {cleanup, render, screen, within} from '@solidjs/testing-library'
 import userEvent from '@testing-library/user-event'
 import {mountShell} from '../utils/mount-shell.js'
 import {PLACED_SIZE as SIZE, placedEngine} from '../utils/placed-engine.js'
@@ -133,8 +133,10 @@ describe('docking on every edge and leaving the dock', () => {
     await user.keyboard('{ArrowDown}{ArrowDown}')
     expect(await screen.findByRole('separator', {name: 'Resize chat height', value: {now: 420}})).toHaveFocus()
     await expect.poll(() => boxOn(reloaded)).toEqual({left: 0, top: 0, width: 1280, height: 420})
+    render(() => <p style={{position: 'fixed', left: '600px', top: '430px'}}>The host page text</p>)
     const topSeparator = screen.getByRole('separator', {name: 'Resize chat height'})
     await dragTo(topSeparator, {x: 640, y: centreOn(topSeparator).y + 40})
+    expect(document.getSelection()?.toString()).toBe('')
     expect(await screen.findByRole('separator', {name: 'Resize chat height', value: {now: 460}})).toBeVisible()
     await expect.poll(() => boxOn(reloaded)).toEqual({left: 0, top: 0, width: 1280, height: 460})
 

@@ -339,7 +339,13 @@ function RootChrome(props: {
     viewport: layout.viewport,
     stored: {width: kept.dockWidth, height: kept.dockHeight},
   })
-  const panelSize = createPanelSize({layout, boxes: launcherPlace.boxes, stored: {size: kept.size, sheet: kept.sheet}})
+  const panelSize = createPanelSize({
+    layout,
+    boxes: launcherPlace.boxes,
+    sheet,
+    dock,
+    stored: {size: kept.size, sheet: kept.sheet, dockWidth: kept.dockWidth, dockHeight: kept.dockHeight},
+  })
   const place: PanelPlace = {
     layout,
     dock,
@@ -505,8 +511,12 @@ function RootChrome(props: {
     (event) => (layerTookEscape = event.defaultPrevented),
     {capture: true},
   )
-  const onKeyDown = (event: KeyboardEvent) => {
+  const onKeyDown = (event: KeyboardEvent & {currentTarget: HTMLDivElement; target: Element}) => {
     if (event.key !== 'Escape' || layerTookEscape || layers.anyOpen()) return
+    if (panelSize.api().resizing) {
+      panelSize.cancelResize(event)
+      return
+    }
     const settingsExit = latestSettingsExitLink(router)
     if (settingsExit) {
       event.preventDefault()

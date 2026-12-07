@@ -1,12 +1,13 @@
-import {For, Match, Show, Switch, type Accessor, type JSX} from 'solid-js'
+import {For, onCleanup, onMount, Show, type Accessor, type JSX} from 'solid-js'
+import {disableTextSelection} from '@zag-js/dom-query'
 import {FloatingPanel} from '@conciv/ui-kit-system'
 import {remToPx, type LauncherLayout} from '../launcher/layout.js'
-import {isSideEdge, type TriggerEdge} from '../launcher/geometry.js'
+import type {TriggerEdge} from '../launcher/geometry.js'
 import type {DockHost, MorphRefs} from './dock.js'
 import {GUTTER, footPad, type Boxes} from '../launcher/boxes.js'
 import type {Side} from '../launcher/place.js'
 import type {PlaceApi} from '../launcher/place/place.types.js'
-import {panelMin, type Axis, type PanelSize} from './size.js'
+import type {Axis, PanelSize} from './size.js'
 
 const PANEL_BASE =
   'fixed flex flex-col text-chat-text font-normal text-chat-body leading-chat font-chat overflow-hidden container-size'
@@ -29,15 +30,9 @@ const PANEL_TICK_TOP = 'absolute inset-inline-0 top-0 h-1.25 pointer-events-none
 const PANEL_TICK_LEFT = 'absolute inset-block-0 left-0 w-1 -z-1 pointer-events-none bg-perforation-y'
 const RESIZE = '!z-3 focus-visible:outline-none focus-visible:bg-chat-accent-20 focus-visible:ring-inset-accent'
 const DOCK_HANDLE =
-  'absolute z-3 trans-color-bg hover:bg-chat-accent focus-visible:outline-none focus-visible:bg-chat-accent'
-const DOCK_HANDLE_AT: Record<TriggerEdge, string> = {
-  left: 'inset-y-0 right-0 w-1.5 cursor-ew-resize',
-  right: 'inset-y-0 left-0 w-1.5 cursor-ew-resize',
-  top: 'inset-x-0 bottom-0 h-1.5 cursor-ns-resize',
-  bottom: 'inset-x-0 top-0 h-1.5 cursor-ns-resize',
-}
+  '!z-3 data-axis-e:!w-1.5 data-axis-w:!w-1.5 data-axis-n:!h-1.5 data-axis-s:!h-1.5 trans-color-bg hover:bg-chat-accent focus-visible:outline-none focus-visible:bg-chat-accent'
 const SHEET_GRABBER =
-  'absolute top-0 inset-x-0 z-3 h-4 grid place-items-center cursor-ns-resize select-none touch-none focus-visible:outline-none focus-visible:bg-chat-accent-20'
+  '!z-3 !h-4 grid place-items-center select-none focus-visible:outline-none focus-visible:bg-chat-accent-20'
 export const SHEET_GRABBER_BAR = 'w-10 h-1 rounded-chat-pill bg-chat-line'
 
 export type PanelLook = 'fill' | 'sheet' | 'float'
@@ -74,10 +69,6 @@ export function panelClass(options: {look: PanelLook; open: boolean; docked: Tri
   return `${PANEL_BASE} ${lookClass(options)} ${shownClass(options)}`
 }
 
-function panelResizing(place: PanelPlace): boolean {
-  return place.size.sheetResizing() || place.dock.resizing() || place.size.api().resizing
-}
-
 function placeStyle(options: {place: PanelPlace; look: PanelLook}): JSX.CSSProperties | undefined {
   const {place, look} = options
   if (look === 'fill') return undefined
@@ -107,61 +98,51 @@ function placeStyle(options: {place: PanelPlace; look: PanelLook}): JSX.CSSPrope
 
 export function panelStyle(options: {place: PanelPlace; look: PanelLook}): JSX.CSSProperties | undefined {
   const style = placeStyle(options)
-  return panelResizing(options.place) ? {...style, transition: 'none'} : style
+  return options.place.size.api().resizing ? {...style, transition: 'none'} : style
 }
 
 type HandleProps = JSX.HTMLAttributes<HTMLDivElement>
 
-function cornerProps(size: PanelSize): HandleProps {
-  return {'aria-label': 'Resize chat corner', onDblClick: () => size.resetSize()}
-}
+function handleProps({
+  axis,
+  size,
+  sheet,
+  drawer,
+}: {
+  axis: Axis
+  size: PanelSize
+  sheet: boolean
+  drawer: boolean
+}): HandleProps {
+  const width = axis === 'e' || axis === 'w'
+  if (!width && axis !== 'n' && axis !== 's') return {'aria-label': 'Resize chat corner', onDblClick: size.resetSize}
 
-function heightProps(size: PanelSize): HandleProps {
+  const dimension = width ? 'width' : 'height'
   return {
     role: 'separator',
-    'aria-orientation': 'horizontal',
-    'aria-label': 'Resize chat height',
+    'aria-orientation': width ? 'vertical' : 'horizontal',
+    'aria-label': sheet ? 'Resize chat sheet' : width ? 'Resize chat width' : 'Resize chat height',
     get 'aria-valuemin'() {
-      return Math.min(panelMin().height, Math.round(size.max().height))
+      return Math.round(size.min()[dimension])
     },
     get 'aria-valuemax'() {
-      return Math.round(size.max().height)
+      return Math.round(size.max()[dimension])
     },
     get 'aria-valuenow'() {
-      return Math.round(size.placed().height)
+      return Math.round(size.api().size[dimension])
     },
     tabIndex: 0,
-    onKeyDown: (event) => size.heightKeys(event),
-    onKeyUp: (event) => size.sizeKeysUp(event),
-    onDblClick: () => size.resetSize(),
+    onKeyDown: (event) => size.resizeByKey({axis, event}),
+    onDblClick: sheet ? size.resetSheet : drawer ? undefined : size.resetSize,
   }
 }
 
-function widthProps(size: PanelSize): HandleProps {
-  return {
-    role: 'separator',
-    'aria-orientation': 'vertical',
-    'aria-label': 'Resize chat width',
-    get 'aria-valuemin'() {
-      return Math.min(panelMin().width, Math.round(size.max().width))
-    },
-    get 'aria-valuemax'() {
-      return Math.round(size.max().width)
-    },
-    get 'aria-valuenow'() {
-      return Math.round(size.placed().width)
-    },
-    tabIndex: 0,
-    onKeyDown: (event) => size.widthKeys(event),
-    onKeyUp: (event) => size.sizeKeysUp(event),
-    onDblClick: () => size.resetSize(),
-  }
-}
-
-function handleProps(options: {axis: Axis; size: PanelSize}): HandleProps {
-  if (options.axis === 'n' || options.axis === 's') return heightProps(options.size)
-  if (options.axis === 'e' || options.axis === 'w') return widthProps(options.size)
-  return cornerProps(options.size)
+function ResizeSelectionLock(props: {panel: () => HTMLElement | undefined}): undefined {
+  onMount(() => {
+    const doc = props.panel()?.ownerDocument
+    if (doc) onCleanup(disableTextSelection({doc, target: doc.documentElement}))
+  })
+  return undefined
 }
 
 export function PanelHandles(props: {
@@ -169,62 +150,32 @@ export function PanelHandles(props: {
   look: PanelLook
   panel: () => HTMLElement | undefined
 }): JSX.Element {
+  const drawer = () => props.place.dock.drawer() !== null
+  const sheet = () => props.look === 'sheet'
   return (
     <>
       <Show when={props.look === 'float'}>
         <div class={PANEL_TICK_TOP} aria-hidden="true" />
         <div class={PANEL_TICK_LEFT} aria-hidden="true" />
       </Show>
-      <Switch
-        fallback={
-          <FloatingPanel.RootProvider value={props.place.size.api}>
-            <For each={props.place.size.offered()}>
-              {(axis) => (
-                <FloatingPanel.ResizeTrigger
-                  axis={axis}
-                  class={RESIZE}
-                  {...handleProps({axis, size: props.place.size})}
-                />
-              )}
-            </For>
-          </FloatingPanel.RootProvider>
-        }
-      >
-        <Match when={props.look === 'sheet'}>
-          <div
-            class={SHEET_GRABBER}
-            role="separator"
-            aria-orientation="horizontal"
-            aria-label="Resize chat sheet"
-            aria-valuemin={panelMin().height}
-            aria-valuemax={Math.round(props.place.layout.viewport().height - GUTTER)}
-            aria-valuenow={Math.round(props.place.size.sheetPx())}
-            tabIndex={0}
-            onPointerDown={(event) => props.place.size.startSheetDrag({panelElement: props.panel(), event})}
-            onKeyDown={(event) => props.place.size.sheetKeys(event)}
-            onKeyUp={(event) => props.place.size.sheetKeysUp(event)}
-            onDblClick={() => props.place.size.resetSheet()}
-          >
-            <span class={SHEET_GRABBER_BAR} aria-hidden="true" />
-          </div>
-        </Match>
-        <Match when={props.place.dock.drawer()}>
-          {(edge) => (
-            <div
-              class={`${DOCK_HANDLE} ${DOCK_HANDLE_AT[edge()]}`}
-              role="separator"
-              aria-orientation={isSideEdge(edge()) ? 'vertical' : 'horizontal'}
-              aria-label={isSideEdge(edge()) ? 'Resize chat width' : 'Resize chat height'}
-              aria-valuemin={Math.round(props.place.dock.minSize())}
-              aria-valuenow={Math.round(props.place.dock.size(edge()))}
-              tabIndex={0}
-              onPointerDown={(event) => props.place.dock.startDrag(event)}
-              onKeyDown={(event) => props.place.dock.keys(event)}
-              onKeyUp={(event) => props.place.dock.keysUp(event)}
-            />
+      <Show when={props.place.size.api().resizing}>
+        <ResizeSelectionLock panel={props.panel} />
+      </Show>
+      <FloatingPanel.RootProvider value={props.place.size.api}>
+        <For each={props.place.size.offered()}>
+          {(axis) => (
+            <FloatingPanel.ResizeTrigger
+              axis={axis}
+              class={sheet() ? SHEET_GRABBER : drawer() ? DOCK_HANDLE : RESIZE}
+              {...handleProps({axis, size: props.place.size, sheet: sheet(), drawer: drawer()})}
+            >
+              <Show when={sheet()}>
+                <span class={SHEET_GRABBER_BAR} aria-hidden="true" />
+              </Show>
+            </FloatingPanel.ResizeTrigger>
           )}
-        </Match>
-      </Switch>
+        </For>
+      </FloatingPanel.RootProvider>
     </>
   )
 }

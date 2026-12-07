@@ -53,15 +53,15 @@ describe('the panel size', () => {
     await user.keyboard('{ArrowDown>20/}')
     expect(await screen.findByRole('separator', {name: 'Resize chat height', value: {now: 360}})).toBeVisible()
 
-    await browserUserEvent.pointer([
-      {target: heightHandle, keys: '[MouseLeft>]'},
-      {coords: {x: 900, y: 780}},
-      {keys: '[/MouseLeft]'},
-    ])
-    await expect
-      .element(page.getByRole('separator', {name: 'Resize chat height'}))
-      .toHaveAttribute('aria-valuenow', '360')
+    await dragTo(heightHandle, {x: 900, y: 780})
+    expect(await screen.findByRole('separator', {name: 'Resize chat height', value: {now: 360}})).toBeVisible()
+    const {x, y} = centreOn(widthHandle)
+    await pressAndMove(widthHandle, {x: x - 100, y})
+    expect(await screen.findByRole('separator', {name: 'Resize chat width', value: {now: 460}})).toBeVisible()
+    await browserUserEvent.keyboard('{Escape}')
     await expect.element(panel).toBeVisible()
+    await letGo()
+    expect(await screen.findByRole('separator', {name: 'Resize chat width', value: {now: 360}})).toBeVisible()
   })
 
   test('the panel opens at the height and width the user left it, and dragging its free corner changes both', async () => {
@@ -338,11 +338,7 @@ describe('phone width', () => {
     const launcher = await screen.findByRole('button', {name: 'Open conciv chat'})
     await expect.element(panel).not.toBeVisible()
 
-    await browserUserEvent.pointer([
-      {target: launcher, keys: '[MouseLeft>]'},
-      {coords: {x: -40, y: 400}},
-      {keys: '[/MouseLeft]'},
-    ])
+    await dragTo(launcher, {x: -40, y: 400})
     await user.click(await screen.findByRole('button', {name: 'Show conciv launcher'}))
     await expect.element(panel).toBeVisible()
 
@@ -351,6 +347,9 @@ describe('phone width', () => {
     await expect.poll(() => boxOn(panel)).toEqual({left: 0, top: 0, width: 500, height: 800})
     await page.viewport(375, 800)
     expect(await screen.findByRole('separator', {name: 'Resize chat sheet', value: {now: 512}})).toBeVisible()
+    const sheetHandle = screen.getByRole('separator', {name: 'Resize chat sheet'})
+    await dragTo(sheetHandle, {x: centreOn(sheetHandle).x, y: centreOn(sheetHandle).y - 80})
+    expect(await screen.findByRole('separator', {name: 'Resize chat sheet', value: {now: 592}})).toBeVisible()
     expect(screen.queryByRole('separator', {name: 'Resize chat width'})).not.toBeInTheDocument()
     await page.viewport(1280, 800)
     expect(await screen.findByRole('separator', {name: 'Resize chat width', value: {now: 500}})).toBeVisible()

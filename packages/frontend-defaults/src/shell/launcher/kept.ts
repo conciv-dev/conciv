@@ -7,6 +7,7 @@ export type Kept<T> = {
   stored: Accessor<T>
   set: (value: T) => void
   save: () => void
+  discard: () => void
 }
 
 type PersistedPair<T> = readonly [Store<T>, SetStoreFunction<T>, ...unknown[]]
@@ -27,6 +28,7 @@ export function keep<T extends object>(pair: PersistedPair<T>): KeptStore<T> {
     stored,
     set: (next) => setDraft({value: next}),
     save: () => write(untrack(value)),
+    discard: () => setDraft(null),
     reset: write,
   }
 }
@@ -38,5 +40,6 @@ export function field<W, T>(options: {kept: Kept<W>; get: (whole: W) => T; put: 
     stored: () => get(kept.stored()),
     set: (next) => kept.set(put(next)),
     save: kept.save,
+    discard: kept.discard,
   }
 }

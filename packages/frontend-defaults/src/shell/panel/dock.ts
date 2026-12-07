@@ -1,7 +1,5 @@
-import {createSignal, untrack, type Accessor} from 'solid-js'
+import type {Accessor} from 'solid-js'
 import {z} from 'zod'
-import {makeEventListener} from '@solid-primitives/event-listener'
-import {clamp} from 'es-toolkit'
 import {playMorph, type MorphPart} from '../../lib/morph.js'
 import type {Kept} from '../launcher/kept.js'
 import {remToPx, type Box, type Size} from '../launcher/layout.js'
@@ -13,25 +11,9 @@ export const DockHeightSchema = z.object({height: z.number()})
 
 export const DOCK_DEFAULT_WIDTH = 500
 export const DOCK_DEFAULT_HEIGHT = 400
-const DOCK_KEY_STEP = 10
 const DOCK_MIN_REM = 12
 
 export type MorphRefs = {place?: HTMLElement; launcher?: HTMLElement; tab?: HTMLElement}
-
-type DockPress = {edge: TriggerEdge; start: number; size: number}
-
-const GROW_KEY: Record<TriggerEdge, string> = {
-  left: 'ArrowRight',
-  right: 'ArrowLeft',
-  top: 'ArrowDown',
-  bottom: 'ArrowUp',
-}
-const SHRINK_KEY: Record<TriggerEdge, string> = {
-  left: 'ArrowLeft',
-  right: 'ArrowRight',
-  top: 'ArrowUp',
-  bottom: 'ArrowDown',
-}
 
 function morphItems(element: HTMLElement): HTMLElement[] {
   return [...element.children].filter((child) => child instanceof HTMLElement)
@@ -56,16 +38,12 @@ export function createDock(options: {
   stored: {width: Kept<number>; height: Kept<number>}
 }) {
   const {refs, drawer, boxes, viewport, stored} = options
-  const [press, setPress] = createSignal<DockPress | null>(null)
 
   const kept = (edge: TriggerEdge): Kept<number> => (isSideEdge(edge) ? stored.width : stored.height)
-  const room = (edge: TriggerEdge): number =>
+  const limit = (edge: TriggerEdge): number =>
     (isSideEdge(edge) ? viewport().width : viewport().height) * DOCK_MAX_FRACTION
   const minSize = (): number => remToPx(DOCK_MIN_REM)
-  const size = (edge: TriggerEdge): number => Math.min(kept(edge).value(), room(edge))
-  const fit = (edge: TriggerEdge, value: number): number =>
-    Math.round(clamp(value, Math.min(minSize(), room(edge)), room(edge)))
-
+  const size = (edge: TriggerEdge): number => Math.min(kept(edge).value(), limit(edge))
   const tabSpot = (outside: boolean): DOMRect | undefined => {
     const tab = boxes().tab
     return tab ? tabRect({tab, viewport: viewport(), outside}) : undefined
@@ -93,56 +71,12 @@ export function createDock(options: {
       parts().filter((part) => part.box === element),
     )
 
-  const along = (edge: TriggerEdge, event: PointerEvent): number => (isSideEdge(edge) ? event.clientX : event.clientY)
-
-  const startDrag = (event: PointerEvent): void => {
-    const edge = drawer()
-    if (event.button !== 0 || !edge || !(event.currentTarget instanceof Element)) return
-    event.currentTarget.setPointerCapture(event.pointerId)
-    event.preventDefault()
-    setPress({edge, start: along(edge, event), size: size(edge)})
-  }
-
-  makeEventListener(window, 'pointermove', (event: PointerEvent) => {
-    const current = untrack(press)
-    if (!current) return
-    event.preventDefault()
-    const moved = along(current.edge, event) - current.start
-    const added = current.edge === 'right' || current.edge === 'bottom' ? -moved : moved
-    kept(current.edge).set(fit(current.edge, current.size + added))
-  })
-  const stopDrag = (): void => {
-    const current = untrack(press)
-    if (!current) return
-    setPress(null)
-    kept(current.edge).save()
-  }
-  makeEventListener(window, 'pointerup', stopDrag)
-  makeEventListener(window, 'pointercancel', stopDrag)
-
-  const keys = (event: KeyboardEvent): void => {
-    const edge = drawer()
-    if (!edge) return
-    const step = event.key === GROW_KEY[edge] ? 1 : event.key === SHRINK_KEY[edge] ? -1 : 0
-    if (step === 0) return
-    event.preventDefault()
-    kept(edge).set(fit(edge, size(edge) + step * DOCK_KEY_STEP))
-  }
-  const keysUp = (event: KeyboardEvent): void => {
-    const edge = drawer()
-    if (edge && (event.key === GROW_KEY[edge] || event.key === SHRINK_KEY[edge])) kept(edge).save()
-  }
-
   return {
     drawer,
     size,
     minSize,
-    resizing: () => press() !== null,
     parts,
     arrive,
-    startDrag,
-    keys,
-    keysUp,
   }
 }
 

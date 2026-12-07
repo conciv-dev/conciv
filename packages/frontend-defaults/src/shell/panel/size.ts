@@ -1,18 +1,20 @@
-import {createMemo, createSignal, untrack, type Accessor} from 'solid-js'
-import {makeEventListener} from '@solid-primitives/event-listener'
+import {createMemo, type Accessor} from 'solid-js'
 import {z} from 'zod'
 import {useFloatingPanel, type FloatingPanelAxis} from '@conciv/ui-kit-system'
 import {clamp} from 'es-toolkit'
 import {PANEL} from '@internal/uno-preset/panel'
+import {isSideEdge, type TriggerEdge} from '../launcher/geometry.js'
+import type {DockHost} from './dock.js'
 import type {Kept} from '../launcher/kept.js'
 import {remToPx, viewportHeight, type LauncherLayout, type Size} from '../launcher/layout.js'
-import {GUTTER, panelMinSize, type Boxes} from '../launcher/boxes.js'
+import {DOCK_MAX_FRACTION, GUTTER, panelMinSize, type Boxes} from '../launcher/boxes.js'
 
 export const SHEET_DEFAULT = 0.7
 
 export const PanelSizeSchema = z.object({width: z.number(), height: z.number()})
 export const SheetSchema = z.object({height: z.number()})
 const KEY_STEP = 24
+const DOCK_KEY_STEP = 10
 const SHEET_KEY_STEP = 16
 const SHEET_KEY_STEP_LARGE = 64
 const HALF_PIXEL = 0.5
@@ -42,49 +44,107 @@ function keyStep(options: {key: string; grow: string; shrink: string}): number {
   return 0
 }
 
-type SheetPress = {y: number; height: number}
+type ResizeMode = 'float' | 'sheet' | TriggerEdge
 
-function isArrow(key: string): boolean {
-  return key === 'ArrowUp' || key === 'ArrowDown' || key === 'ArrowLeft' || key === 'ArrowRight'
+const DRAWER_AXIS: Record<TriggerEdge, Axis> = {left: 'e', right: 'w', top: 's', bottom: 'n'}
+
+const ARROWS = {
+  n: {grow: 'ArrowUp', shrink: 'ArrowDown'},
+  s: {grow: 'ArrowDown', shrink: 'ArrowUp'},
+  w: {grow: 'ArrowLeft', shrink: 'ArrowRight'},
+  e: {grow: 'ArrowRight', shrink: 'ArrowLeft'},
 }
 
 export function createPanelSize(options: {
   layout: LauncherLayout
   boxes: Accessor<Boxes>
-  stored: {size: Kept<Size>; sheet: Kept<number>}
+  sheet: Accessor<boolean>
+  dock: Pick<DockHost, 'drawer' | 'size' | 'minSize'>
+  stored: {size: Kept<Size>; sheet: Kept<number>; dockWidth: Kept<number>; dockHeight: Kept<number>}
 }) {
-  const {layout, boxes} = options
-  const stored = options.stored.size
-
+  const {layout, boxes, dock, stored} = options
+  const mode = (): ResizeMode => (options.sheet() ? 'sheet' : (dock.drawer() ?? 'float'))
+  const viewport = layout.viewport
+  const sheetPx = (): number =>
+    Math.max(panelMin().height, Math.min(viewport().height - GUTTER, stored.sheet.value() * viewport().height))
   const placed = () => ({...boxes().panel.box, ...boxes().panel.side})
-  const max = createMemo((): Size => ({
-    width: Math.max(0, layout.viewport().width - GUTTER * 2),
-    height: Math.max(0, layout.viewport().height - GUTTER * 2),
-  }))
+
+  const size = (): Size => {
+    const look = mode()
+    if (look === 'float') {
+      const {width, height} = placed()
+      return {width, height}
+    }
+    if (look === 'sheet') return {width: viewport().width, height: sheetPx()}
+    return isSideEdge(look)
+      ? {width: dock.size(look), height: viewport().height}
+      : {width: viewport().width, height: dock.size(look)}
+  }
+
+  const max = createMemo((): Size => {
+    const look = mode()
+    const {width, height} = viewport()
+    if (look === 'sheet') return {width, height: Math.max(0, height - GUTTER)}
+    if (look === 'float') return {width: Math.max(0, width - GUTTER * 2), height: Math.max(0, height - GUTTER * 2)}
+    return isSideEdge(look) ? {width: width * DOCK_MAX_FRACTION, height} : {width, height: height * DOCK_MAX_FRACTION}
+  })
+
+  const min = createMemo((): Size => {
+    const look = mode()
+    const limits = max()
+    const float = panelMin()
+    if (look === 'float')
+      return {width: Math.min(float.width, limits.width), height: Math.min(float.height, limits.height)}
+    if (look === 'sheet') return {width: limits.width, height: Math.min(float.height, limits.height)}
+    const minimum = dock.minSize()
+    return isSideEdge(look)
+      ? {width: Math.min(minimum, limits.width), height: limits.height}
+      : {width: limits.width, height: Math.min(minimum, limits.height)}
+  })
+
+  function currentStore(look: ResizeMode) {
+    if (look === 'float') return stored.size
+    if (look === 'sheet') return stored.sheet
+    return isSideEdge(look) ? stored.dockWidth : stored.dockHeight
+  }
+
+  function setSize(look: ResizeMode, next: Size) {
+    if (look === 'float') {
+      const visible = size()
+      const saved = stored.size.value()
+      stored.size.set({
+        width: next.width === visible.width ? saved.width : next.width,
+        height: next.height === visible.height ? saved.height : next.height,
+      })
+    } else if (look === 'sheet') {
+      const height = viewport().height
+      if (height > 0) stored.sheet.set(next.height / height)
+    } else if (isSideEdge(look)) stored.dockWidth.set(Math.round(next.width))
+    else stored.dockHeight.set(Math.round(next.height))
+  }
 
   const api = useFloatingPanel({
     ids: {content: 'conciv-chat-panel'},
     open: true,
     draggable: false,
     get size() {
-      return {width: placed().width, height: placed().height}
+      return size()
     },
     get minSize() {
-      return panelMin()
+      return min()
     },
     get maxSize() {
       return max()
     },
     onSizeChange(details, change) {
-      if (change.source === 'agent') {
-        stored.set({width: details.size.width, height: details.size.height})
-        stored.save()
-        return
-      }
-      if (api().resizing) stored.set({width: details.size.width, height: details.size.height})
+      const save = change.source === 'agent'
+      if (!save && !api().resizing) return
+      const look = mode()
+      setSize(look, details.size)
+      if (save) currentStore(look).save()
     },
     onSizeChangeEnd() {
-      stored.save()
+      currentStore(mode()).save()
     },
   })
 
@@ -92,8 +152,10 @@ export function createPanelSize(options: {
   const towardAxis = (): 'w' | 'e' => (placed().horizontal === 'right' ? 'w' : 'e')
   const offered = createMemo<Axis[]>((held) => {
     if (api().resizing) return held
-    const width = moves({length: placed().width, min: panelMin().width, most: max().width})
-    const height = moves({length: placed().height, min: panelMin().height, most: max().height})
+    const look = mode()
+    if (look !== 'float') return [look === 'sheet' ? 'n' : DRAWER_AXIS[look]]
+    const width = moves({length: placed().width, min: min().width, most: max().width})
+    const height = moves({length: placed().height, min: min().height, most: max().height})
     const triggers: {axis: Axis; moves: boolean}[] = [
       {axis: towardAxis(), moves: width},
       {axis: awayAxis(), moves: height},
@@ -102,93 +164,57 @@ export function createPanelSize(options: {
     return triggers.filter((trigger) => trigger.moves).map((trigger) => trigger.axis)
   }, [])
 
-  const heightKeys = (event: KeyboardEvent): void => {
-    const above = placed().vertical === 'above'
-    const step = keyStep({
-      key: event.key,
-      grow: above ? 'ArrowUp' : 'ArrowDown',
-      shrink: above ? 'ArrowDown' : 'ArrowUp',
-    })
-    if (step === 0) return
+  function resizeByKey({axis, event}: {axis: Axis; event: KeyboardEvent}): void {
+    if (!(axis === 'n' || axis === 's' || axis === 'e' || axis === 'w') || api().resizing) return
+    const keys = ARROWS[axis]
+    const direction = keyStep({key: event.key, ...keys})
+    if (!direction) return
     event.preventDefault()
-    const height = clamp(placed().height + step * KEY_STEP, Math.min(panelMin().height, max().height), max().height)
-    stored.set({width: placed().width, height})
-  }
-  const widthKeys = (event: KeyboardEvent): void => {
-    const right = placed().horizontal === 'right'
-    const step = keyStep({
-      key: event.key,
-      grow: right ? 'ArrowLeft' : 'ArrowRight',
-      shrink: right ? 'ArrowRight' : 'ArrowLeft',
-    })
-    if (step === 0) return
-    event.preventDefault()
-    const width = clamp(placed().width + step * KEY_STEP, Math.min(panelMin().width, max().width), max().width)
-    stored.set({width, height: placed().height})
-  }
-  const sizeKeysUp = (event: KeyboardEvent): void => {
-    if (isArrow(event.key)) stored.save()
+    const look = mode()
+    const step =
+      direction *
+      (look === 'float'
+        ? KEY_STEP
+        : look === 'sheet'
+          ? event.shiftKey
+            ? SHEET_KEY_STEP_LARGE
+            : SHEET_KEY_STEP
+          : DOCK_KEY_STEP)
+    const dimension = axis === 'n' || axis === 's' ? 'height' : 'width'
+    const current = size()
+    const next = clamp(current[dimension] + step, min()[dimension], max()[dimension])
+    setSize(look, {...current, [dimension]: next})
+    currentStore(look).save()
   }
 
-  const sheet = options.stored.sheet
-  const sheetPx = (): number =>
-    Math.max(panelMin().height, Math.min(layout.viewport().height - GUTTER, sheet.value() * layout.viewport().height))
-  const sheetFraction = (height: number): number =>
-    clamp(height, panelMin().height, layout.viewport().height - GUTTER) / layout.viewport().height
-  const [sheetPress, setSheetPress] = createSignal<SheetPress | null>(null)
-  const startSheetDrag = (input: {panelElement: HTMLElement | undefined; event: PointerEvent}): void => {
-    const {panelElement, event} = input
-    if (event.button !== 0 || !panelElement || !(event.currentTarget instanceof Element)) return
-    event.preventDefault()
-    event.currentTarget.setPointerCapture(event.pointerId)
-    setSheetPress({y: event.clientY, height: panelElement.getBoundingClientRect().height})
+  function cancelResize(event: KeyboardEvent & {currentTarget: HTMLElement; target: Element}): void {
+    const keydown = api().getContentProps().onKeyDown
+    if (typeof keydown !== 'function') return
+    keydown(event)
+    queueMicrotask(() => currentStore(mode()).discard())
   }
-  makeEventListener(window, 'pointermove', (event: PointerEvent) => {
-    const current = untrack(sheetPress)
-    if (!current) return
-    event.preventDefault()
-    sheet.set(sheetFraction(current.height + current.y - event.clientY))
-  })
-  const stopSheetDrag = (): void => {
-    if (!untrack(sheetPress)) return
-    setSheetPress(null)
-    sheet.save()
-  }
-  makeEventListener(window, 'pointerup', stopSheetDrag)
-  makeEventListener(window, 'pointercancel', stopSheetDrag)
-  const sheetKeys = (event: KeyboardEvent): void => {
-    if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return
-    event.preventDefault()
-    const step = (event.shiftKey ? SHEET_KEY_STEP_LARGE : SHEET_KEY_STEP) * (event.key === 'ArrowUp' ? 1 : -1)
-    sheet.set(sheetFraction(sheetPx() + step))
-  }
-  const sheetKeysUp = (event: KeyboardEvent): void => {
-    if (event.key === 'ArrowUp' || event.key === 'ArrowDown') sheet.save()
+
+  const resetSize = (): void => {
+    stored.size.set(panelDefault())
+    stored.size.save()
   }
   const resetSheet = (): void => {
-    sheet.set(SHEET_DEFAULT)
-    sheet.save()
+    stored.sheet.set(SHEET_DEFAULT)
+    stored.sheet.save()
   }
 
   return {
     placed,
+    min,
     max,
     api,
     offered,
     awayAxis,
     towardAxis,
-    heightKeys,
-    widthKeys,
-    sizeKeysUp,
-    resetSize: () => {
-      stored.set(panelDefault())
-      stored.save()
-    },
+    resizeByKey,
+    cancelResize,
+    resetSize,
     sheetPx,
-    sheetResizing: () => sheetPress() !== null,
-    startSheetDrag,
-    sheetKeys,
-    sheetKeysUp,
     resetSheet,
   }
 }
