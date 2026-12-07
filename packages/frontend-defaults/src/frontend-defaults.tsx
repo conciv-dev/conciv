@@ -211,7 +211,7 @@ function BoundApp(props: AppParts & {binding: EngineBinding}): JSX.Element {
   const session = {read: (): string | null => null}
   const client = makeEngineRpcClient(callsOnceConnected(connection), () => session.read())
   followWidgetLog(client, connection(), platform.timings)
-  const login = createEngineLogin(connection)
+  const login = createEngineLogin(connection, platform.loginCode)
   const navigation = navigationHistory(platform.navigation)
   const leaveHistory = followWidgetHistory(navigation.stored, connection, widgetHistoryKey(platform))
   const connectionGeneration = createMemo(

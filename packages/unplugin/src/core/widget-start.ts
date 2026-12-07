@@ -2,6 +2,7 @@
 import {startLogger} from '@conciv/errors'
 import {log} from 'evlog'
 import {readLogLevel, type LogLevel} from '@conciv/types/config-types'
+import {consumeMagicLinkCode} from '@conciv/client/magic-link'
 
 export function startPageLog(level: LogLevel): void {
   startLogger(level, {
@@ -14,9 +15,9 @@ export function logWidgetFailure(error: unknown): void {
   log.error({action: 'widget', message: 'the widget failed to start', error})
 }
 
-async function mountWidget(level: LogLevel): Promise<void> {
+async function mountWidget(logLevel: LogLevel, loginCode: string | undefined): Promise<void> {
   const {mountConciv} = await import('@conciv/app')
-  await mountConciv([], level)
+  await mountConciv({logLevel, loginCode})
 }
 
 export function isEnginePort(port: number): boolean {
@@ -27,27 +28,14 @@ function canMount(port: number): boolean {
   return typeof window !== 'undefined' && process.env.NODE_ENV !== 'production' && isEnginePort(port)
 }
 
-const LOGIN_CODE_PARAM = 'conciv_otp'
-
-function takeLoginCode(): void {
-  const url = new URL(location.href)
-  const fragment = new URLSearchParams(url.hash.replace(/^#/, ''))
-  const code = fragment.get(LOGIN_CODE_PARAM)
-  if (code === null) return
-  window.__CONCIV_LOGIN_CODE__ = code
-  fragment.delete(LOGIN_CODE_PARAM)
-  url.hash = fragment.toString()
-  history.replaceState(history.state, '', url.href)
-}
-
 export function startConcivWidget(port: number, chosen?: LogLevel): void {
   if (!canMount(port)) return
   const level = readLogLevel({config: chosen})
   startPageLog(level)
   window.__CONCIV_API_BASE__ ??= `http://127.0.0.1:${port}`
-  takeLoginCode()
+  const loginCode = consumeMagicLinkCode()
   const startWhenReady = (): void => {
-    mountWidget(level).catch(logWidgetFailure)
+    mountWidget(level, loginCode).catch(logWidgetFailure)
   }
   if (document.readyState !== 'loading') return startWhenReady()
   document.addEventListener('DOMContentLoaded', startWhenReady, {once: true})
@@ -56,6 +44,5 @@ export function startConcivWidget(port: number, chosen?: LogLevel): void {
 declare global {
   interface Window {
     __CONCIV_API_BASE__?: string
-    __CONCIV_LOGIN_CODE__?: string
   }
 }

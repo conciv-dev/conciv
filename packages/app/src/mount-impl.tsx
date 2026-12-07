@@ -16,6 +16,7 @@ import {
   type Platform,
 } from '@internal/frontend-defaults'
 import {OpaqueEngine} from '@internal/frontend-app-api'
+import {consumeMagicLinkCode} from '@conciv/client/magic-link'
 import type {ConcivSettingsInit, ConcivSurface} from '@conciv/types/config-types'
 import type {ConcivInit} from './mount.js'
 import {builtins} from './builtins.js'
@@ -194,6 +195,7 @@ export function mountImpl(
     plugins: init.plugins,
     builtins,
     grabProvider: init.grabProvider,
+    loginCode: init.loginCode ?? consumeMagicLinkCode(),
     widget,
     timings: init.timings,
     draftStore: openBrowserDraftStore,

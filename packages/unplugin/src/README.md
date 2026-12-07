@@ -17,7 +17,7 @@ The unplugin factory and its per-bundler entries. Vite gets the full hook; webpa
 
 ## Side Effects
 
-- `core/widget-start.ts:startConcivWidget(port)` - in a browser, outside `production` and for an integer `port` in 1..65535 (any other value mounts nothing), sets `window.__CONCIV_API_BASE__` to `http://127.0.0.1:<port>` unless the page already set it, moves a magic-link code (`#conciv_otp=`) from the URL into `window.__CONCIV_LOGIN_CODE__` at once, so a router that reads the URL before the widget mounts (Next's) never holds it, waits for `DOMContentLoaded`, dynamically imports `@conciv/app` and calls its `mountConciv()`; a failed mount is logged by the widget's own logger, and the rejection is dropped.
+- `core/widget-start.ts:startConcivWidget(port)` - in a browser, outside `production` and for an integer `port` in 1..65535 (any other value mounts nothing), sets `window.__CONCIV_API_BASE__` to `http://127.0.0.1:<port>` unless the page already set it, consumes a magic-link code (`#conciv_otp=`) from the URL at once, before a host router reads the URL (`consumeMagicLinkCode` of `@conciv/client/magic-link`), waits for `DOMContentLoaded`, dynamically imports `@conciv/app` and calls its `mountConciv({logLevel, loginCode})` with that code; a failed mount is logged by the widget's own logger, and the rejection is dropped.
 - `unplugin.ts` - the webpack and rspack hooks write `.conciv/widget-client.<port>.gen.js` and change `compiler.options.resolve.alias`.
 - `unplugin.ts` - booting reads `process.cwd()` as the project root.
 
