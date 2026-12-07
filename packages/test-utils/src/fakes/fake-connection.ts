@@ -110,7 +110,7 @@ export function fakeConnection(
       return heldOpen(result, path, {
         link: lifetime.signal,
         caller: signal,
-        up: () => access.up?.promise,
+        back: () => backAndTrusted(signal),
         reopen: () => invoke(path, input, signal),
       })
     } catch (error) {
@@ -118,6 +118,26 @@ export function fakeConnection(
       if (refusedTrust(error)) dispatch({type: 'unauthorized', token: sent})
       throw error instanceof ORPCError ? await reconcileORPCError(procedure['~orpc'].errorMap, error) : error
     }
+  }
+  const backAndTrusted = async (caller: AbortSignal | undefined): Promise<void> => {
+    await Promise.race([access.up?.promise, ...(caller === undefined ? [] : [aborted(caller)])])
+    await new Promise<void>((resolve) => {
+      if (state.current.trust === 'trusted' || caller?.aborted === true) {
+        resolve()
+        return
+      }
+      const stopTrust = trust.subscribe((status) => {
+        if (status !== 'trusted') return
+        stopTrust()
+        caller?.removeEventListener('abort', resolveOnAbort)
+        resolve()
+      })
+      const resolveOnAbort = (): void => {
+        stopTrust()
+        resolve()
+      }
+      caller?.addEventListener('abort', resolveOnAbort, {once: true})
+    })
   }
   const retried = async (
     path: readonly string[],
@@ -204,7 +224,7 @@ function heldOpen(result: unknown, path: readonly string[], dropped: DroppedStre
 type DroppedStream = {
   readonly link: AbortSignal
   readonly caller: AbortSignal | undefined
-  readonly up: () => Promise<void> | undefined
+  readonly back: () => Promise<void>
   readonly reopen: () => Promise<unknown>
 }
 
@@ -216,7 +236,7 @@ async function* reopenedAfterDrop(stream: AsyncIterable<unknown>, dropped: Dropp
     if (!droppedByLink()) throw error
   }
   if (!droppedByLink()) return
-  await Promise.race([dropped.up(), ...(dropped.caller === undefined ? [] : [aborted(dropped.caller)])])
+  await dropped.back()
   if (dropped.caller?.aborted === true) return
   const reopened = await dropped.reopen()
   if (isAsyncIterable(reopened)) yield* reopened
