@@ -131,11 +131,13 @@ export function EngineLoginDialog(props: {
   const router = useRouter()
   onCleanup(useLayers().register(() => true, false))
   const ask = useMutation(() => ({
+    networkMode: 'always',
     mutationFn: (reissue: boolean) => props.trust.requestAuthCode({reissue}),
     onError: (error: unknown) =>
       log.error({action: 'login', message: 'could not ask the dev server for a login code', error}),
   }))
   const exchange = useMutation(() => ({
+    networkMode: 'always',
     mutationFn: (code: string) => props.trust.requestTrustWithCode(code),
     onSuccess: (result) => {
       if ('refused' in result)

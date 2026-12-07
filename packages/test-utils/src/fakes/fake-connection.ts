@@ -11,6 +11,7 @@ import {
 } from '@conciv/client'
 import type {EngineConnection, EngineTrust, ReachabilityListener, RpcClientContext, TrustListener} from '@conciv/client'
 import type {EngineClient} from '@conciv/client'
+import {Cause} from 'effect'
 import {lookup} from './fake-router.js'
 import type {FakeConnectOptions} from './fake-types.js'
 
@@ -151,6 +152,9 @@ export function fakeConnection(
     if (token === undefined) return trustWithToken(held)
     return trustWithToken(token)
   }
+  const failWhileDropped = (): void => {
+    if (access.up !== undefined) throw new Cause.TimeoutError()
+  }
   const trust: EngineTrust = {
     isTrusted: () => state.current.trust === 'trusted',
     status: () => state.current.trust,
@@ -161,11 +165,13 @@ export function fakeConnection(
     requestTrust: (requested = {}) => requestTrust(requested.storedOnly ?? false),
     requestTrustWithToken: trustWithToken,
     requestTrustWithCode: async (code) => {
+      failWhileDropped()
       const result = await auth.exchange({code})
       if ('token' in result) dispatch({type: 'trusted', token: result.token})
       return result
     },
     requestAuthCode: async (requested = {}) => {
+      failWhileDropped()
       await auth.requestCode({reissue: requested.reissue ?? false})
     },
   }

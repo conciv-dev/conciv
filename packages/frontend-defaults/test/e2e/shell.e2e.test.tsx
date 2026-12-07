@@ -689,6 +689,13 @@ describe('logging in', () => {
     await user.click(within(dialog).getByRole('textbox', {name: 'Digit 1 of 6'}))
     await user.keyboard('000000')
     expect(await within(dialog).findByText('That code expired. A new code was printed in your terminal.')).toBeVisible()
+    engine.drop()
+    await user.click(within(dialog).getByRole('textbox', {name: 'Digit 1 of 6'}))
+    await user.keyboard('000000')
+    expect(await within(dialog).findByText('Something went wrong while authorizing. Please try again.')).toBeVisible()
+    await user.click(within(dialog).getByRole('button', {name: 'Send a new code'}))
+    expect(await within(dialog).findByText('Could not ask the dev server for a code. Please try again.')).toBeVisible()
+    engine.recover()
     await user.click(within(dialog).getByRole('textbox', {name: 'Digit 1 of 6'}))
     await user.keyboard(engine.loginCode())
 
