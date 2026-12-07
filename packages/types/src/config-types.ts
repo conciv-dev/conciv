@@ -26,7 +26,7 @@ export function readLogLevel(sources: {
   return parsed.success ? parsed.data : 'error'
 }
 
-const LogRedactSchema = z.stringbool({truthy: ['1', 'true', 'on'], falsy: ['0', 'false', 'off']})
+export const LogRedactSchema = z.stringbool({truthy: ['1', 'true', 'on'], falsy: ['0', 'false', 'off']})
 
 export function readLogRedact(sources: {
   readonly flag?: boolean | undefined

@@ -22,6 +22,7 @@ import type {
 } from '@conciv/types/harness-types'
 import {assertToolName} from '@conciv/types/tool-call-types'
 import {LogLevelEnvConfig, LogRedactEnvConfig, type ResolvedConcivConfig} from './config.js'
+import {LogRedactSchema} from '@conciv/types/config-types'
 import {harnessRegistry, type HarnessRegistry, onPath, transcriptPathWithin} from '@conciv/harness'
 import {EngineId} from './lib/engine-id.js'
 import type {Maker} from '@conciv/protocol/schema/identifier'
@@ -283,7 +284,7 @@ const readAppEnv = Effect.fn('core.app.readEnv')(function* (homeDir: string | un
     env,
     hub: yield* makeHubInstaller(home, env, runtime),
     logLevelPinned: ((yield* LogLevelEnvConfig) ?? '') !== '',
-    logRedactPinned: ((yield* LogRedactEnvConfig) ?? '') !== '',
+    logRedactPinned: LogRedactSchema.safeParse(yield* LogRedactEnvConfig).success,
   }
 })
 
