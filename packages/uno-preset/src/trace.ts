@@ -2,6 +2,13 @@ import type {StaticShortcutMap} from 'unocss'
 
 const HALF_GUTTER = 'calc(var(--chat-trace-gutter)/2)'
 
+const ROW_GAP = 'var(--spacing)'
+
+const BELOW_ROW_GAP = `bottom-[calc(-1*${ROW_GAP})]`
+
+const JOIN_ABOVE =
+  'before:content-empty before:absolute before:bottom-full before:start-chat-mark before:w-px before:bg-chat-glyph before:pointer-events-none'
+
 const RAIL_LINE = 'before:w-px before:bg-chat-glyph before:pointer-events-none'
 
 const RAIL_CARD = `relative [--rail-at:calc(var(--chat-trace-gutter)/2+var(--chat-text-md)*0.625*var(--optical-scale,1)+1px)] before:content-empty before:absolute before:start-[${HALF_GUTTER}] before:border-solid before:border-s before:border-chat-glyph before:pointer-events-none`
@@ -16,15 +23,17 @@ const RUN_TRAVEL =
 const RUN_WINDOW = 'absolute start-0 w-[var(--chat-trace-gutter)] h-[var(--rail-height,0px)] overflow-hidden'
 
 export const trace = {
-  'rail-spine': `relative [--rail-tick:block] [--rail-elbow:none] before:content-empty before:absolute before:inset-y-0 before:start-[${HALF_GUTTER}] ${RAIL_LINE}`,
-  'rail-rows': `[&>li]:relative [&>li]:[--rail-tick:block] [&>li]:[--rail-elbow:none] [&>li]:before:content-empty [&>li]:before:absolute [&>li]:before:inset-y-0 [&>li]:before:start-[${HALF_GUTTER}] [&>li]:before:w-px [&>li]:before:bg-chat-glyph [&>li]:before:pointer-events-none`,
+  'rail-spine': `relative [--rail-tick:block] [--rail-elbow:none] before:content-empty before:absolute before:top-0 before:${BELOW_ROW_GAP} before:start-[${HALF_GUTTER}] ${RAIL_LINE}`,
+  'rail-rows': `[&>li]:relative [&>li]:[--rail-tick:block] [&>li]:[--rail-elbow:none] [&>li]:before:content-empty [&>li]:before:absolute [&>li]:before:top-0 [&>li]:before:${BELOW_ROW_GAP} [&>li]:before:start-[${HALF_GUTTER}] [&>li]:before:w-px [&>li]:before:bg-chat-glyph [&>li]:before:pointer-events-none`,
   'rail-end':
     '[&>li:last-child]:before:hidden [&>li:last-child]:[--rail-tick:none] [&>li:last-child]:[--rail-elbow:block]',
   'rail-mark': `before:content-empty before:absolute before:top-[var(--rail-at,50%)] before:start-[calc(var(--chat-trace-gutter)/2+1px)] before:w-[calc(var(--chat-trace-gutter)/2-1px)] before:h-px before:bg-chat-glyph before:pointer-events-none before:[display:var(--rail-tick,none)] after:content-empty after:absolute after:top-0 after:start-[${HALF_GUTTER}] after:w-[${HALF_GUTTER}] after:h-[calc(var(--rail-at,50%)+1px)] after:border-solid after:border-s after:border-b after:border-chat-glyph after:rounded-es-xs after:pointer-events-none after:[display:var(--rail-elbow,none)]`,
+  'gap-trace-row': `[gap:${ROW_GAP}]`,
+  'pt-trace-row': `[padding-top:${ROW_GAP}]`,
   'rail-reset': '[--rail-tick:none] [--rail-elbow:none]',
   'rail-at-half-gutter': `[--rail-at:${HALF_GUTTER}]`,
-  'rail-join-above':
-    'before:content-empty before:absolute before:bottom-full before:h-chat-turn before:start-chat-mark before:w-px before:bg-chat-glyph before:pointer-events-none',
+  'rail-join-above': `${JOIN_ABOVE} before:h-chat-turn`,
+  'rail-join-row': `${JOIN_ABOVE} before:h-[${ROW_GAP}]`,
   'rail-card-elbow': `${RAIL_CARD_JOINED} before:w-[calc(var(--chat-trace-content)-var(--chat-trace-gutter)/2)] before:h-[calc(var(--chat-turn-gap)+var(--rail-at)+1px)] before:border-b before:rounded-es-xs`,
   'rail-card-tee': `${RAIL_CARD_JOINED} before:bottom-0 ${RAIL_CARD_TICK}`,
   'rail-card-head': `${RAIL_CARD} before:inset-y-0 ${RAIL_CARD_TICK}`,

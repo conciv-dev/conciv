@@ -74,6 +74,7 @@ import {
   PROMPT_TEXT_CLASS,
   PROMPT_TIME_CLASS,
   TURN_FRAME_CLASS,
+  TURN_JOINED_FRAME_CLASS,
   TURN_SPACED_FRAME_CLASS,
   THREAD_COLUMN_CLASS,
   USER_ROOT_CLASS,
@@ -87,7 +88,7 @@ import {preloadCodeViews} from '../tools/styled/code-block.js'
 import {codeTheme} from '../theme/code-theme.js'
 import {ToolPartRow, type ToolDisclosure, type ToolRender} from './tool-part-row.js'
 import {outsideTag} from '../tools/styled/tool-call-card.js'
-import {Trace, type TraceBranch, type TraceItem} from './trace/trace.js'
+import {Trace, type TraceBranch, type TraceItem, type TraceJoin} from './trace/trace.js'
 import {TraceRunRow} from './trace/trace-row.js'
 import {TraceBodyFrame} from './trace/output-block.js'
 import {RAIL_CARD_ELBOW, RAIL_CARD_HEAD, RAIL_CARD_TEE} from './trace/rail.js'
@@ -220,11 +221,11 @@ function firstToolCall(parts: readonly ChatPart[]): ToolCallPart | undefined {
 
 function TurnFrame(props: ParentProps<{railContinues?: boolean}>): JSX.Element {
   const message = useMessage()
-  return (
-    <div class={message.index() > 0 && !props.railContinues ? TURN_SPACED_FRAME_CLASS : TURN_FRAME_CLASS}>
-      {props.children}
-    </div>
-  )
+  const frameClass = (): string => {
+    if (props.railContinues) return TURN_JOINED_FRAME_CLASS
+    return message.index() > 0 ? TURN_SPACED_FRAME_CLASS : TURN_FRAME_CLASS
+  }
+  return <div class={frameClass()}>{props.children}</div>
 }
 
 function AssistantTurn(props: {
@@ -364,6 +365,10 @@ function AssistantTurn(props: {
       const call = segmentActive() ? activeCall() : null
       return call ? nowTitle(call) : summary()
     }
+    const join = (): TraceJoin | undefined => {
+      if (!joinsAbove()) return undefined
+      return railContinues() && nodes()[0] === groupProps.node ? 'row' : 'turn'
+    }
     return (
       <Show when={segmentRollup().toolCalls > 0 || reasoned()}>
         <Trace
@@ -372,7 +377,7 @@ function AssistantTurn(props: {
           items={items()}
           folded={folded()}
           headless={outside()}
-          joinsAbove={joinsAbove() && !(railContinues() && nodes()[0] === groupProps.node)}
+          joinsAbove={join()}
           joinsBelow={joinsBelow()}
         />
       </Show>

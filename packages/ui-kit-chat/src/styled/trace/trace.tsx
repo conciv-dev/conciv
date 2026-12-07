@@ -10,9 +10,13 @@ import {
   TRACE_LINE,
   TRACE_MICROLABEL,
 } from './trace-row.js'
-import {RAIL_END, RAIL_JOIN_ABOVE, RAIL_ROWS, RAIL_SPINE, TraceRail} from './rail.js'
+import {RAIL_END, RAIL_JOIN_ABOVE, RAIL_JOIN_ROW, RAIL_ROWS, RAIL_SPINE, TraceRail} from './rail.js'
 
 export type TraceBranch = {readonly ring: boolean}
+
+export type TraceJoin = 'turn' | 'row'
+
+const JOIN_CLASS: Record<TraceJoin, string> = {turn: RAIL_JOIN_ABOVE, row: RAIL_JOIN_ROW}
 
 export type TraceItem = {key: string; live?: boolean; render: (branch: TraceBranch) => JSX.Element}
 
@@ -23,8 +27,8 @@ const ARM =
 const HEADER_LABEL = `${TRACE_MICROLABEL} ${TRACE_LABEL_COLUMN} text-chat-microlabel`
 const SUMMARY = 'text-cap-box flex-1 min-w-0 truncate text-chat-md leading-none font-chat text-chat-summary'
 const COMPACT_LINE = 'text-cap-box flex-1 min-w-0 truncate text-chat-xs leading-none font-chat-mono text-chat-text-3'
-const ROOT = 'min-w-0 w-full relative'
-const ROWS = `relative flex flex-col min-w-0 p-0 list-none ${RAIL_ROWS}`
+const ROOT = 'relative flex flex-col gap-trace-row min-w-0 w-full'
+const ROWS = `relative flex flex-col gap-trace-row min-w-0 p-0 list-none ${RAIL_ROWS}`
 
 export function Trace(props: {
   summary: string
@@ -33,7 +37,7 @@ export function Trace(props: {
   label?: string
   folded?: boolean
   headless?: boolean
-  joinsAbove?: boolean
+  joinsAbove?: TraceJoin
   joinsBelow?: boolean
   defaultOpen?: boolean
   open?: boolean
@@ -79,7 +83,7 @@ export function Trace(props: {
         open={open()}
         onOpenChange={(details) => change(details.open)}
         ref={setRootEl}
-        class={local.joinsAbove ? `${ROOT} ${RAIL_JOIN_ABOVE}` : ROOT}
+        class={local.joinsAbove ? `${ROOT} ${JOIN_CLASS[local.joinsAbove]}` : ROOT}
         data-agent-hidden=""
       >
         <TraceRail root={rootEl} header={headerEl} list={listEl} liveKey={lastLiveKey} open={open} />
@@ -104,7 +108,7 @@ export function Trace(props: {
             </Collapsible.Trigger>
           </div>
         </Show>
-        <Collapsible.Content>
+        <Collapsible.Content class="respect-hidden">
           <ul
             ref={setListEl}
             class={local.joinsBelow ? ROWS : `${ROWS} ${RAIL_END}`}

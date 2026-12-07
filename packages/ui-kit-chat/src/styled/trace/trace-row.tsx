@@ -11,7 +11,7 @@ import {RAIL_MARK, RAIL_RESET} from './rail.js'
 
 export const TRACE_MICROLABEL =
   'text-cap-box uppercase text-chat-micro leading-none tracking-widest font-chat-mono flex-none'
-export const TRACE_LINE = `relative flex items-center gap-2 min-w-0 py-1.5 ${RAIL_MARK}`
+export const TRACE_LINE = `relative flex items-center gap-2 min-w-0 py-1 ${RAIL_MARK}`
 export const TRACE_INDENT = 'ps-chat-gutter'
 const TRACE_END = 'pe-2'
 export const TRACE_HOVER_INDENT = `ps-chat-gutter ${TRACE_END}`
@@ -30,7 +30,7 @@ const RUN_TEXT = 'text-cap-box flex-1 min-w-0 truncate text-chat-md leading-none
 const TAIL = 'flex-none ms-auto flex items-center gap-2'
 const META_SLOT = 'flex-none flex justify-end min-w-20 max-w-1/2 empty:hidden'
 const META = 'text-cap-box min-w-0 truncate text-chat-xs leading-none font-chat-mono'
-export const BLOCK = `flex flex-col gap-1 min-w-0 pb-1.5 ${TRACE_CONTENT_INDENT} ${RAIL_RESET}`
+export const BLOCK = `flex flex-col gap-1 min-w-0 ${TRACE_CONTENT_INDENT} ${RAIL_RESET}`
 export const ROW_ITEM = 'relative list-none min-w-0'
 const FOLD_SLOT = 'flex-none inline-flex w-3 justify-center'
 const FOLD_TURN = `${FOLD_SLOT} text-chat-affordance data-closed:-rotate-90 trans-op-rotate motion-reduce:transition-none`
