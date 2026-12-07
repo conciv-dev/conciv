@@ -55,6 +55,7 @@ import {summaryLine, turnRollup, type TurnRollup} from '../store/turn-rollup.js'
 import {resolveRowMark} from '../tools/primitives/tool-row.js'
 import {activeCallInParts} from '../store/active-call.js'
 import {nowTitle} from '../tools/primitives/now-title.js'
+import {RowGlide} from './row-glide.js'
 import {useViewportInternal} from '../primitives/thread/viewport-internal.js'
 import {useThreadViewport} from '../primitives/thread/viewport-context.js'
 import {TurnEstimateProvider} from '../primitives/thread/turn-estimate.js'
@@ -687,7 +688,7 @@ function ThreadRoot(props: ThreadRootProps): JSX.Element {
   )
 }
 
-const THREAD_COLUMN_CONTENT = `${THREAD_COLUMN_CLASS} flex grow shrink-0 flex-col gap-chat-turn`
+const THREAD_COLUMN_CONTENT = `${THREAD_COLUMN_CLASS} relative trace-glide-area flex grow shrink-0 flex-col gap-chat-turn`
 
 const LATEST_STRIP =
   'absolute inset-inline-0 bottom-1.5 flex justify-center pointer-events-none opacity-0 translate-y-1 trans-tf-op motion-reduce:transition-none data-shown:opacity-100 data-shown:translate-y-0'
@@ -721,7 +722,10 @@ function ThreadViewport(props: ParentProps<{ref?: (element: HTMLElement) => void
         aria-live="off"
         footer={<LatestStrip />}
       >
-        <div class={THREAD_COLUMN_CONTENT}>{props.children}</div>
+        <div class={THREAD_COLUMN_CONTENT}>
+          <RowGlide />
+          {props.children}
+        </div>
       </ThreadPrimitive.Viewport>
     </div>
   )

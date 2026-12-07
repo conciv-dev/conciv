@@ -11,7 +11,6 @@ import {
   TRACE_LINE,
   TRACE_MICROLABEL,
 } from './trace-row.js'
-import {TraceGlide} from './glide.js'
 import {RAIL_END, RAIL_JOIN_ABOVE, RAIL_JOIN_ROW, RAIL_ROWS, RAIL_SPINE, TraceRail} from './rail.js'
 
 export type TraceBranch = {readonly ring: boolean}
@@ -29,7 +28,7 @@ const ARM =
 const HEADER_LABEL = `${TRACE_MICROLABEL} ${TRACE_LABEL_COLUMN} text-chat-microlabel`
 const SUMMARY = 'text-cap-box flex-1 min-w-0 truncate text-chat-md leading-none font-chat text-chat-summary'
 const COMPACT_LINE = 'text-cap-box flex-1 min-w-0 truncate text-chat-xs leading-none font-chat-mono text-chat-text-3'
-const ROOT = `relative trace-glide-area ${FOLD_STACK}`
+const ROOT = `relative ${FOLD_STACK}`
 const ROWS = `relative flex flex-col gap-trace-row min-w-0 p-0 list-none ${RAIL_ROWS}`
 
 export function Trace(props: {
@@ -87,9 +86,7 @@ export function Trace(props: {
         ref={setRootEl}
         class={local.joinsAbove ? `${ROOT} ${JOIN_CLASS[local.joinsAbove]}` : ROOT}
         data-agent-hidden=""
-        data-trace-area=""
       >
-        <TraceGlide area={rootEl} />
         <TraceRail root={rootEl} header={headerEl} list={listEl} liveKey={lastLiveKey} open={open} />
         <Show when={!local.headless}>
           <div ref={setHeaderEl} class={open() ? `${HEADER_ITEM} ${RAIL_SPINE}` : HEADER_ITEM}>
