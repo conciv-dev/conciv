@@ -8,7 +8,7 @@ import {TestLLM} from '../utils/engine.js'
 import {CONTEXT_OVERFLOW_CODE} from '@conciv/types/chat-event-types'
 
 describe('start', () => {
-  test('a malformed access token is refused at start, a started engine answers its token on http and the socket only, keeps the engine and widget logs at error by default, and with logLevel info its Effect logs are stored and still read back after a restart, where a level set while it ran beats the config and CONCIV_LOG_LEVEL beats both, and with the widget level raised each widget event it writes is stored as its own row; redaction switched on at runtime masks an email a caller sent and keeps a Vite dep path intact, survives a restart, and CONCIV_LOG_REDACT beats it and the config, while a CONCIV_LOG_REDACT that does not parse pins nothing', async ({
+  test('a malformed access token is refused at start, a started engine answers its token on http and the socket only, keeps the engine and widget logs at error by default, and with logLevel info its Effect logs are stored and still read back after a restart, where a level set while it ran beats the config and CONCIV_LOG_LEVEL beats both, and with the widget level raised each widget event it writes is stored as its own row; redaction switched on at runtime masks an email a caller sent and keeps a Vite dep path intact, survives a restart, stores a widget event written while it is on masked, and CONCIV_LOG_REDACT beats it and the config, while a CONCIV_LOG_REDACT that does not parse pins nothing', async ({
     createEngine,
   }) => {
     await expect(createEngine({}, {port: 'connect', token: 'not-a-uuid'})).rejects.toThrow(
@@ -102,7 +102,7 @@ describe('start', () => {
           level: 'warn',
           timestamp: '2026-01-01T00:00:01.000Z',
           service: 'conciv-widget',
-          fields: {message: 'page fetch failed', url: 'https://example.test/widget-page'},
+          fields: {message: 'page fetch failed', url: 'https://example.test/widget-page', reporter: 'ada@example.com'},
         },
       ],
     })
@@ -120,7 +120,7 @@ describe('start', () => {
           source: 'client',
           level: 'warn',
           message: 'page fetch failed',
-          data: {url: 'https://example.test/widget-page'},
+          data: {url: 'https://example.test/widget-page', reporter: '[REDACTED]'},
         }),
       ]),
     )
