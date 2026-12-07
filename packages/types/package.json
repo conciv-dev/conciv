@@ -42,6 +42,10 @@
       "types": "./dist/code-mode-rows.d.ts",
       "import": "./dist/code-mode-rows.js"
     },
+    "./permission-rows": {
+      "types": "./dist/permission-rows.d.ts",
+      "import": "./dist/permission-rows.js"
+    },
     "./chat-tool-types": {
       "types": "./dist/chat-tool-types.d.ts",
       "import": "./dist/chat-tool-types.js"
@@ -113,6 +117,7 @@
   "scripts": {
     "build": "tsdown",
     "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
     "publint": "publint",
     "attw": "attw --pack . --profile esm-only"
   },
@@ -124,12 +129,17 @@
   },
   "devDependencies": {
     "@internal/tsconfig": "workspace:*",
+    "@internal/vitest-config": "workspace:*",
     "@types/node": "catalog:",
     "tsdown": "catalog:",
     "typescript": "catalog:",
-    "vite": "catalog:"
+    "vite": "catalog:",
+    "vitest": "catalog:"
   },
   "engines": {
     "node": ">=22.19.0"
+  },
+  "conciv": {
+    "testBudget": 3
   }
 }

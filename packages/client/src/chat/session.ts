@@ -6,11 +6,11 @@ import {makeEventListener} from '@solid-primitives/event-listener'
 import {createScheduled, throttle} from '@solid-primitives/scheduled'
 import {
   isRunPhaseTerminal,
-  type ApprovalAsk,
   type RunClockSource,
   type RunLifecycle,
   type OutsideCall,
 } from '@conciv/types/chat-event-types'
+import type {ApprovalAsk} from '@conciv/types/permission-rows'
 import type {ChatMessage, ToolCallPart} from '@conciv/types/chat-message-types'
 import {chatBusy} from '@conciv/types/chat-busy'
 import {CHAT_HISTORY_PAGE_SIZE, type PermissionReply} from '@conciv/types/chat-types'

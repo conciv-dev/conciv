@@ -9,6 +9,7 @@ import {
   type ToolResultOutcome,
 } from '@tanstack/ai'
 import type {ToolCallPart} from './chat-message-types.js'
+import type {ApprovalAsk} from './permission-rows.js'
 
 export type ChatEvent = StreamChunk
 
@@ -77,16 +78,6 @@ export const approvalRequestedEvent = defineChatEvent(
     permission: z.object({always: z.boolean()}).optional(),
   }),
 )
-
-const ApprovalAskSchema = z.object({
-  approvalId: z.string().min(1),
-  toolCallId: z.string().min(1),
-  toolName: z.string().min(1),
-  input: z.unknown(),
-  permission: z.object({always: z.boolean()}).optional(),
-})
-
-export type ApprovalAsk = z.infer<typeof ApprovalAskSchema>
 
 export function readApprovalAsk(event: ChatEvent): ApprovalAsk | null {
   const value = approvalRequestedEvent.parse(event)

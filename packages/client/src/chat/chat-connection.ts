@@ -9,10 +9,10 @@ import {
   type RunLifecycle,
   readApprovalAsk,
   readApprovalSettled,
-  type ApprovalAsk,
   outsideCallEvent,
   type OutsideCall,
 } from '@conciv/types/chat-event-types'
+import type {ApprovalAsk} from '@conciv/types/permission-rows'
 import {CHAT_HISTORY_PAGE_SIZE} from '@conciv/types/chat-types'
 import type {RpcClientContext} from '../connection/engine-connection.js'
 import {type EngineClient} from '../connection/rpc-client.js'
