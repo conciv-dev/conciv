@@ -193,11 +193,15 @@ export function createLauncherSpot(options: {
   const shownEdge = createMemo(() => dockedEdge() ?? (isSideEdge(hoverEdge()) ? null : hoverEdge()))
   const magneticActive = createMemo(() => options.magnetic() || shiftMagnetic())
 
+  const floatingBox = (el: HTMLElement): HTMLElement => {
+    const mascot = el.firstElementChild
+    return footer() && mascot instanceof HTMLElement ? mascot : el
+  }
   const bounds = (el: HTMLElement): Bounds => ({
     minX: VIEWPORT_MARGIN,
     minY: VIEWPORT_MARGIN,
-    maxX: viewportWidth() - el.offsetWidth - VIEWPORT_MARGIN,
-    maxY: viewportHeight() - el.offsetHeight - VIEWPORT_MARGIN,
+    maxX: viewportWidth() - floatingBox(el).offsetWidth - VIEWPORT_MARGIN,
+    maxY: viewportHeight() - floatingBox(el).offsetHeight - VIEWPORT_MARGIN,
   })
 
   const hold: {snoozed: TriggerCorner | null} = {snoozed: null}
@@ -304,7 +308,6 @@ export function createLauncherSpot(options: {
     const edges = bounds(el)
     const edge = tuckedEdge()
     if (isSideEdge(edge) && !noSideDock() && dock.side() === null) dock.set(edge)
-    if (footer()) return
     const corner = pinnedCorner()
     if (corner) {
       setCoords(cornerCoords({corner, bounds: edges}))
