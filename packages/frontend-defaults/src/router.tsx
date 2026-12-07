@@ -3,7 +3,7 @@ import {log} from 'evlog'
 import {createLocalPersistence, type LocalPersistence} from '@internal/frontend-app-api/persistence/storage'
 import {once, uniq} from 'es-toolkit'
 import {z} from 'zod'
-import type {RouterHistory} from '@tanstack/solid-router'
+import type {HistoryState, RouterHistory} from '@tanstack/solid-router'
 import type {IconName} from '@conciv/frontend-plugin-api'
 import {QueryClient, QueryClientProvider, setupEngineReachability} from '@conciv/client'
 import {MIN_DELAY} from '@conciv/types/min-delay'
@@ -263,6 +263,11 @@ export function createConcivRouter(config: ConcivRouterConfig) {
   return router
 }
 
+export function carrySessionMenuDepth(previous: HistoryState, move: 'push' | 'replace'): HistoryState {
+  if (previous.sessionMenuDepth === undefined) return {}
+  return {sessionMenuDepth: move === 'push' ? previous.sessionMenuDepth + 1 : previous.sessionMenuDepth}
+}
+
 export function disposeConcivRouter(router: ReturnType<typeof createConcivRouter>): void {
   router.options.context.dispose()
 }
@@ -272,7 +277,7 @@ declare module '@tanstack/solid-router' {
     router: ReturnType<typeof createConcivRouter>
   }
   interface HistoryState {
-    sessionMenuOpened?: true
+    sessionMenuDepth?: number
   }
   interface StaticDataRouteOption {
     settingsTab?: {label: string; icon: IconName; order: number; pinned?: true}

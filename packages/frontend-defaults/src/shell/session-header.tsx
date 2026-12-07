@@ -330,7 +330,6 @@ function useSessionMenu(sessionId: () => string): {
 } {
   const router = useRouter()
   const matchRoute = useMatchRoute()
-  const canGoBack = useCanGoBack()
   const view = useMatch({
     from: '/panel/_authed/$sessionId/$view',
     shouldThrow: false,
@@ -339,7 +338,6 @@ function useSessionMenu(sessionId: () => string): {
   const chatOptionsMatch = matchRoute({to: '/panel/$sessionId/options', includeSearch: false})
   const viewOptionsMatch = matchRoute({to: '/panel/$sessionId/$view/options', includeSearch: false})
   const open = () => [chatOptionsMatch(), viewOptionsMatch()].some(Boolean)
-  const openedInApp = () => open() && canGoBack() && router.state.location.state.sessionMenuOpened === true
   const show = () => {
     const activeView = view()
     if (activeView === undefined) {
@@ -347,7 +345,7 @@ function useSessionMenu(sessionId: () => string): {
         to: '/panel/$sessionId/options',
         params: {sessionId: sessionId()},
         search: true,
-        state: {sessionMenuOpened: true},
+        state: {sessionMenuDepth: 1},
       })
       return
     }
@@ -355,11 +353,12 @@ function useSessionMenu(sessionId: () => string): {
       to: '/panel/$sessionId/$view/options',
       params: {sessionId: sessionId(), view: activeView},
       search: true,
-      state: {sessionMenuOpened: true},
+      state: {sessionMenuDepth: 1},
     })
   }
   const hide = () => {
-    if (openedInApp()) return router.history.back()
+    const {sessionMenuDepth, __TSR_index} = router.latestLocation.state
+    if (sessionMenuDepth !== undefined && __TSR_index >= sessionMenuDepth) return router.history.go(-sessionMenuDepth)
     const activeView = view()
     if (activeView === undefined) {
       void router.navigate({to: '/panel/$sessionId', params: {sessionId: sessionId()}, search: true})
