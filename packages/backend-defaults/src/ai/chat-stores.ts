@@ -7,7 +7,7 @@ import {chatActivities, chatMessages, chatMetadata, chatRuns} from '../db/run-sc
 import {sessions} from '@conciv/backend-app-api/core/session/sql'
 import type {ConcivDb} from '../db/connection.js'
 import {aiErrors} from '@conciv/errors'
-import {programRowsAtReplyStart} from './reply.js'
+import {callRowsAtReplyStart} from './reply.js'
 import {permissionActivity} from '@conciv/types/permission-rows'
 
 type ActivityRecords = Parameters<ChatStores['activities']['saveActivities']>[1]
@@ -281,7 +281,7 @@ export function drizzleChatStores(db: ConcivDb, opts: StoreOptions): ChatStores 
                 .from(chatActivities)
                 .where(eq(chatActivities.threadId, threadId))
                 .orderBy(asc(chatActivities.position))
-              const placed = programRowsAtReplyStart(
+              const placed = callRowsAtReplyStart(
                 thread,
                 withKeptApprovals(
                   stored.map((row) => row.recordJson),
