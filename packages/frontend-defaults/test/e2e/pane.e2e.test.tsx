@@ -447,15 +447,15 @@ describe('the agent asks for permission', () => {
 
     expect(await screen.findByText('Beta is shipped')).toBeVisible()
     expect(screen.queryByRole('group', {name: 'Permission request'})).not.toBeInTheDocument()
-    const reply = page.getByRole('article', {name: 'Reply to: Ship a branch'})
-    await browserInput.click(reply.getByRole('button', {name: '1 tool call'}).nth(2))
-    await expect.element(reply.getByText('allowed', {exact: true})).toBeVisible()
+    const beta = page
+      .getByRole('article', {name: 'Reply to: Ship a branch'})
+      .getByRole('button', {name: /Called release_ship.*branch=beta/})
+    await expect.element(beta.getByText('allowed', {exact: true})).toBeVisible()
     expect(screen.queryByRole('button', {name: 'Allow once'})).not.toBeInTheDocument()
 
     cleanup()
     await mountShell({engine})
-    await browserInput.click(reply.getByRole('button', {name: '1 tool call'}).nth(2))
-    await expect.element(reply.getByText('allowed', {exact: true})).toBeVisible()
+    await expect.element(beta.getByText('allowed', {exact: true})).toBeVisible()
     expect(screen.queryByRole('group', {name: 'Permission request'})).not.toBeInTheDocument()
   })
 

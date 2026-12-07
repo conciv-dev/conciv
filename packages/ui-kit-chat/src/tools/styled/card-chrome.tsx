@@ -12,6 +12,7 @@ type CardChromeValue = {
   duration: Accessor<number | undefined>
   callId: Accessor<string | undefined>
   tag: Accessor<string | undefined>
+  answer: Accessor<string | undefined>
 }
 
 const defaultValue: CardChromeValue = {
@@ -21,6 +22,7 @@ const defaultValue: CardChromeValue = {
   duration: () => undefined,
   callId: () => undefined,
   tag: () => undefined,
+  answer: () => undefined,
 }
 
 const CardChromeContext = createContext<CardChromeValue>(defaultValue)
@@ -39,6 +41,7 @@ export function CardChromeProvider(props: {
     duration: () => props.duration?.(),
     callId: () => undefined,
     tag: () => undefined,
+    answer: () => undefined,
   }
   return <CardChromeContext.Provider value={value}>{props.children}</CardChromeContext.Provider>
 }
@@ -46,6 +49,7 @@ export function CardChromeProvider(props: {
 export function ToolPartProvider(props: {
   callId?: string
   tag?: string
+  answer?: string
   duration: Accessor<number | undefined>
   children: JSX.Element
 }): JSX.Element {
@@ -54,6 +58,7 @@ export function ToolPartProvider(props: {
     duration: () => props.duration(),
     callId: () => props.callId,
     tag: () => props.tag,
+    answer: () => props.answer,
   }
   return <CardChromeContext.Provider value={value}>{props.children}</CardChromeContext.Provider>
 }
@@ -89,6 +94,10 @@ export function useToolCallId(): Accessor<string | undefined> {
 
 export function useToolCallTag(): Accessor<string | undefined> {
   return useCardChromeValue().tag
+}
+
+export function useToolCallAnswer(): Accessor<string | undefined> {
+  return useCardChromeValue().answer
 }
 
 export function publishCardHeader(read: () => EmbeddedCardHeader): void {

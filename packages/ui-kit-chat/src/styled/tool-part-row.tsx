@@ -7,6 +7,7 @@ import type {ToolViewCtx} from '@conciv/types/tool-view-types'
 import type {ToolCardEntry} from '../tools/primitives/define-toolkit.js'
 import {findToolEntry} from '../tools/primitives/define-toolkit.js'
 import {toolStatus, type ToolStatus} from '../tools/primitives/tool-status.js'
+import {allowedMeta, resolveRowMark} from '../tools/primitives/tool-row.js'
 import {parseInput, resultText} from '../tools/primitives/tool-util.js'
 import {ToolDisplay} from '../tools/styled/tool-display.js'
 import {outsideTag, ToolCallCard, ToolTraceRow} from '../tools/styled/tool-call-card.js'
@@ -73,6 +74,7 @@ export function ToolPartRow(props: {
       output={output()}
       error={status() === 'error' ? props.result?.error || output() : undefined}
       tag={props.tagged ? outsideTag(props.part) : undefined}
+      answer={allowedMeta(props.part, resolveRowMark(props.part, props.result))}
       status={status()}
       sessionID={props.sessionID}
       defaultOpen={startsOpen()}

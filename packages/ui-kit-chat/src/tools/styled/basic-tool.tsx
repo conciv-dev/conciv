@@ -16,7 +16,7 @@ import {TraceBodyFrame} from '../../styled/trace/output-block.js'
 import {SHIMMER} from '../../styled/shimmer.js'
 import {formatDuration} from '../primitives/tool-util.js'
 import type {ToolRowMark} from '../primitives/tool-row.js'
-import {useToolCallDuration, useToolCallTag} from './card-chrome.js'
+import {useToolCallAnswer, useToolCallDuration, useToolCallTag} from './card-chrome.js'
 import type {IconProps} from '../../icons/icon.js'
 import {ShapedText} from './shaped-content.js'
 import {QUIET_TEXT_CLASS} from '../primitives/tool-presentation.js'
@@ -61,6 +61,7 @@ const SUBTITLE = 'text-cap-box flex-1 min-w-0 truncate text-chat-sm leading-none
 const ARG =
   'text-cap-box flex-initial min-w-0 max-w-1/3 truncate text-chat-xs leading-none font-chat-mono text-chat-dim'
 const DURATION = 'text-cap-box min-w-0 truncate text-chat-xs leading-none font-chat-mono text-chat-dim'
+const ANSWER = `${DURATION} me-2`
 const ACTION = 'flex-none inline-flex items-center'
 
 function isTriggerTitle(value: unknown): value is TriggerTitle {
@@ -86,6 +87,7 @@ export function BasicTool(props: BasicToolProps): JSX.Element {
   const controlled = () => props.forceOpen === true || props.open !== undefined || !canToggle()
   const duration = useToolCallDuration()
   const tag = useToolCallTag()
+  const answer = useToolCallAnswer()
   const durationText = () => (pending() ? undefined : formatDuration(duration()))
   const triggerContent = createMemo(() => {
     const value = props.trigger
@@ -135,6 +137,7 @@ export function BasicTool(props: BasicToolProps): JSX.Element {
         <Match when={true}>{triggerElement()}</Match>
       </Switch>
       <TraceTail tag={tag()}>
+        <Show when={answer()}>{(text) => <span class={ANSWER}>{text()}</span>}</Show>
         <Show when={durationText()}>{(text) => <span class={DURATION}>{text()}</span>}</Show>
       </TraceTail>
     </>

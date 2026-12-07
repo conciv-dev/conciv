@@ -35,7 +35,7 @@ export function resolveRowMark(part: ToolCallPart, result: Parameters<typeof too
 
 const ALLOWED_META: Record<'once' | 'always', string> = {once: 'allowed', always: 'allowed always'}
 
-function allowedMeta(part: ToolCallPart, mark: ToolRowMark): string | undefined {
+export function allowedMeta(part: ToolCallPart, mark: ToolRowMark): string | undefined {
   const reply = mark === 'pass' ? allowedReply(part) : undefined
   return reply === undefined ? undefined : ALLOWED_META[reply]
 }
