@@ -150,7 +150,12 @@ export function FenceCard(props: {language: string; code: string; title?: string
   const file = () => codeFile(props.language, props.code)
   const title = () => props.title ?? file().name
   return (
-    <CodeBlock label={title()} text={file().contents} maxHeight="log" collapsed={props.collapsed}>
+    <CodeBlock
+      label={title()}
+      text={file().contents}
+      maxHeight={props.collapsed ? 'log' : 'scroll'}
+      collapsed={props.collapsed}
+    >
       <CodeBlockHeader>
         <CodeBlockTitle icon={<CodeXml class="shrink-0 size-3.5" aria-hidden="true" />}>{title()}</CodeBlockTitle>
         <CodeBlockActions>
