@@ -11,6 +11,7 @@ import type {Maker} from '@conciv/protocol/schema/identifier'
 import {statics} from '@conciv/protocol/schema/schema'
 import {SettingsNamespaceSchema, type SettingsScope, type SettingsSnapshot} from '@conciv/protocol'
 import {mergeSettings, type SettingsState} from '@conciv/client'
+import {effectiveLogs, type EffectiveLogs, type LogChoice} from '@conciv/types/config-types'
 import type {EngineRuntime} from '../lib/logging.js'
 import {engineRuntimeErrors} from '@conciv/errors'
 
@@ -70,10 +71,33 @@ export function createSettingsStorage(storages: SettingsStorages, runtime: Engin
       const [project, global] = await Promise.all([file('project', 'conciv'), file('global', 'conciv')])
       return () => InspectableSchema.parse(mergeSettings(project.current().value, global.current().value).inspectable)
     },
+    followLogs: async (
+      logs: LogSources,
+      apply: (effective: EffectiveLogs) => void,
+    ): Promise<{readonly current: () => EffectiveLogs; readonly stop: () => void}> => {
+      const [project, global] = await Promise.all([file('project', 'conciv'), file('global', 'conciv')])
+      const current = () => effectiveLogs({...logs, project: project.current().value, global: global.current().value})
+      const stops = await Promise.all([
+        project.subscribe(() => apply(current())),
+        global.subscribe(() => apply(current())),
+      ])
+      apply(current())
+      return {current, stop: () => stops.forEach((stop) => stop())}
+    },
     close: async (): Promise<void> => {
       await Promise.all([...files.values()].map(async (opened) => (await opened).flush()))
     },
   }
+}
+
+type LogSources = {readonly env: LogChoice; readonly config: LogChoice}
+
+export async function savedLogs(logs: LogSources, storages: SettingsStorages): Promise<EffectiveLogs> {
+  const key = settingsKey('conciv')
+  const [project, global] = await Promise.all(
+    [storages.project, storages.global].map((storage) => readSaved(storage, key).catch(() => ({}))),
+  )
+  return effectiveLogs({...logs, project: project ?? {}, global: global ?? {}})
 }
 
 function settingsKey(namespace: string): string {

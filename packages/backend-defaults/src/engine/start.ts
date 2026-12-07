@@ -23,6 +23,7 @@ import {carryEngineRouter, readEngineRouter, type EngineRouterBrand} from './api
 import {makeEditorOpener} from './editor/open.js'
 import {resolveConfig, type ConcivConfig, type ResolvedConcivConfig} from './config.js'
 import {createConcivStateDir, concivStateDir} from '@conciv/home/state-dir'
+import {savedLogs, settingsOnDisk} from './settings/settings-storage.js'
 import {requireHarness} from './lib/require-harness.js'
 import type {Simulation, StartSimulation} from './lib/simulation.js'
 import ownPackage from '../../package.json' with {type: 'json'}
@@ -312,8 +313,7 @@ export async function createBackend(opts: BackendOptions): Promise<Engine> {
     configProvider,
     engineId,
     log: opts.log,
-    logLevel: cfg.logLevel,
-    logRedact: cfg.logRedact,
+    logs: await savedLogs(cfg.logs, settingsOnDisk({global: home, project: paths.dir})),
     logRetention: cfg.logRetention,
   })
   return inSpan(

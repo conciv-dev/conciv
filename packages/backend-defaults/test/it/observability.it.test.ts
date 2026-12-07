@@ -8,6 +8,7 @@ import {askingToolProvisioner} from '../../src/ai.js'
 import type {LogEntry} from '../../src/util/observability/host-sink.js'
 import {startObservability} from '../../src/engine/runtime/observability.js'
 import * as LogLevel from '../../src/util/observability/log-level.js'
+import {effectiveLogs, type LogLevel as Level} from '@conciv/types/config-types'
 import {test} from '../utils/engine-parts.js'
 import {startCollector} from '../utils/otlp-collector.js'
 
@@ -25,6 +26,8 @@ describe('engine spans', () => {
   test('without an OTLP endpoint the engine has no tracer, a log level set before the engine database is open applies at once, an Error logged while redaction is on reaches the host with its email masked, also nested in an array inside an object, a circular value reaches it with the cycle marked, a nested secret logged while redaction is on leaves over OTLP masked even when redaction is off by the flush, and a traced tool bridge answers a body that is not an object with a JSON-RPC error', async ({
     otlpEndpoint,
   }) => {
+    const project = (level: Level, redact: boolean) =>
+      effectiveLogs({env: {}, project: {logLevel: level, logRedact: redact}, global: {}, config: {}})
     const emitted: LogEntry[] = []
     const loop: Record<string, unknown> = {owner: 'ada@example.com'}
     loop['self'] = loop
@@ -37,10 +40,10 @@ describe('engine spans', () => {
     })
     const untracedTracer = untraced.tracer
     const levels = await Effect.runPromiseWith(untraced.context)(
-      LogLevel.Service.use((service) => service.set('debug', 'engine').pipe(Effect.andThen(service.get))),
+      LogLevel.Service.use((service) => service.set(project('debug', false)).pipe(Effect.andThen(service.get))),
     )
     await Effect.runPromiseWith(untraced.context)(
-      LogLevel.Service.use((service) => service.setRedact(true)).pipe(
+      LogLevel.Service.use((service) => service.set(project('debug', true))).pipe(
         Effect.andThen(Effect.logError('engine failed', {failure: new Error('sent by ada@example.com')})),
         Effect.andThen(Effect.logWarning('looped', {loop})),
         Effect.andThen(
@@ -49,7 +52,12 @@ describe('engine spans', () => {
       ),
     )
     await untraced.dispose()
-    expect(levels).toEqual({engine: 'debug', widget: 'error', redact: false})
+    expect(levels).toEqual({
+      level: 'debug',
+      redact: false,
+      from: {level: 'project', redact: 'project'},
+      config: {},
+    })
     const failure = emitted.find((entry) => entry.message === 'engine failed')?.attributes?.['failure']
     expect(failure).toBeInstanceOf(Error)
     expect(inspect(failure)).toContain('Error: sent by [REDACTED]')
@@ -98,14 +106,14 @@ describe('engine spans', () => {
       await Effect.runPromiseWith(exported.context)(
         LogLevel.Service.use((service) =>
           service
-            .setRedact(true)
+            .set(project('error', true))
             .pipe(
               Effect.andThen(
                 Effect.logError('sign-in refused').pipe(
                   Effect.annotateLogs({request: {password: 'hunter2', owner: 'ada@example.com'}}),
                 ),
               ),
-              Effect.andThen(service.setRedact(false)),
+              Effect.andThen(service.set(project('error', false))),
             ),
         ),
       )

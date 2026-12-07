@@ -6,7 +6,7 @@ import {Cause, Config, ConfigProvider, Effect, Layer, ManagedRuntime, Option, ty
 import corePackage from '../../../package.json' with {type: 'json'}
 import {provideGlobalRoots} from './plugin-runtime.js'
 import {initLoggerLayer, loggerLayer} from 'evlog/effect'
-import type {LogLevel, Retention} from '@conciv/types/config-types'
+import type {EffectiveLogs, Retention} from '@conciv/types/config-types'
 import type {LogOptions} from '../../util/observability/host-sink.js'
 import type {Interface as LogLevelInterface} from '../../util/observability/log-level.js'
 import type {Interface as LogStoreInterface} from '../../util/observability/log-store.js'
@@ -26,9 +26,8 @@ function provideObservability(input: ObservabilityInput) {
             headers: Option.getOrUndefined(headers),
             version: corePackage.version,
             instance: input.engineId,
-            level: input.logLevel,
-            redact: input.logRedact,
           },
+          input.logs,
           input.log?.emit,
           input.logRetention,
         ),
@@ -57,8 +56,7 @@ export type ObservabilityInput = {
   configProvider: ConfigProvider.ConfigProvider
   engineId: string
   log?: LogOptions
-  logLevel?: LogLevel
-  logRedact?: boolean
+  logs?: EffectiveLogs
   logRetention?: Retention
 }
 

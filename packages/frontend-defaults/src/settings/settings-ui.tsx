@@ -54,28 +54,24 @@ type SettingRowProps = {
   children: JSX.Element
 }
 
-export function SettingRowView(props: SettingRowProps & {note?: string; error?: string}): JSX.Element {
-  const [local] = splitProps(props, ['label', 'hint', 'lock', 'layout', 'note', 'error', 'children'])
-  return (
-    <Field.Root
-      class={local.layout === 'stack' ? STACK : ROW}
-      invalid={local.error !== undefined}
-      readOnly={Boolean(local.lock)}
-    >
-      <RowText label={local.label} hint={local.hint} lock={local.lock} note={local.note} error={local.error} />
-      {local.children}
-    </Field.Root>
-  )
-}
-
 export function SettingRow(props: SettingRowProps): JSX.Element {
+  const [local] = splitProps(props, ['label', 'hint', 'lock', 'layout', 'children'])
   const field = useFieldContext<unknown>()
   const readNote = useContext(SettingNote)
   const error = () => {
     const first = field().state.meta.errors.at(0)
     return first === undefined || first === null ? undefined : String(first)
   }
-  return <SettingRowView {...props} note={readNote(field().name)} error={error()} />
+  return (
+    <Field.Root
+      class={local.layout === 'stack' ? STACK : ROW}
+      invalid={error() !== undefined}
+      readOnly={Boolean(local.lock)}
+    >
+      <RowText label={local.label} hint={local.hint} lock={local.lock} note={readNote(field().name)} error={error()} />
+      {local.children}
+    </Field.Root>
+  )
 }
 
 const FAILED = 'flex flex-col items-start gap-2 text-chat-md leading-inherit text-chat-text-2'

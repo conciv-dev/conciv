@@ -157,7 +157,7 @@ describe.concurrent('outside agents', () => {
     )
   })
 
-  test("an outside agent that is disconnected from conciv is refused before it writes a session row, and a connected one can't answer an ask, connect agents, read the event stream, use plugin routes, the session terminal, the widget's logs or the widget's history, and it can switch the log levels and redaction, clean and read the stored logs, still read with both levels off", async ({
+  test("an outside agent that is disconnected from conciv is refused before it writes a session row, and a connected one can't answer an ask, connect agents, read the event stream, use plugin routes, the session terminal, the widget's logs or the widget's history, and it can change the logLevel and logRedact settings, which the engine follows live, clean and read the stored logs, still read with the level off", async ({
     createEngine,
     connect,
     expect,
@@ -207,15 +207,23 @@ describe.concurrent('outside agents', () => {
     )
 
     const levels = await outside.logs.level()
-    expect((await levels.next()).value).toEqual({engine: 'error', widget: 'error', redact: false, dropped: 0})
-    expect(await outside.logs.setLevel({level: 'debug', scope: 'engine'})).toEqual({
-      engine: 'debug',
-      widget: 'error',
+    expect((await levels.next()).value).toEqual({
+      level: 'error',
       redact: false,
+      from: {level: 'default', redact: 'default'},
+      config: {},
       dropped: 0,
     })
-    expect((await levels.next()).value).toEqual({engine: 'debug', widget: 'error', redact: false, dropped: 0})
-    expect(await outside.logs.setRedact({redact: true})).toMatchObject({redact: true})
+    await outside.settings.set({scope: 'global', namespace: 'conciv', key: 'logLevel', value: 'debug'})
+    expect((await levels.next()).value).toEqual({
+      level: 'debug',
+      redact: false,
+      from: {level: 'global', redact: 'default'},
+      config: {},
+      dropped: 0,
+    })
+    await outside.settings.set({scope: 'global', namespace: 'conciv', key: 'logRedact', value: true})
+    expect((await levels.next()).value).toMatchObject({redact: true, from: {redact: 'global'}})
     expect(await outside.logs.cleanup()).toEqual({result: 'success', deleted: 0})
     expect((await outside.logs.query({text: 'cleanup deleted'})).events).toContainEqual(
       expect.objectContaining({
@@ -226,12 +234,8 @@ describe.concurrent('outside agents', () => {
         }),
       }),
     )
-    expect(await outside.logs.setLevel({level: 'off', scope: 'all'})).toEqual({
-      engine: 'off',
-      widget: 'off',
-      redact: true,
-      dropped: 0,
-    })
+    await outside.settings.set({scope: 'global', namespace: 'conciv', key: 'logLevel', value: 'off'})
+    expect((await levels.next()).value).toMatchObject({level: 'off', redact: true})
     const offWithHistory = await outside.logs.query({text: 'cleanup deleted'})
     expect(offWithHistory.level).toBe('off')
     expect(offWithHistory.events).toContainEqual(expect.objectContaining({message: 'rpc logs.cleanup'}))

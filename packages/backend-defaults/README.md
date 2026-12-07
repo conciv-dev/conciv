@@ -25,10 +25,15 @@ The engine's Effect spans (`Effect.fn` and `Effect.withSpan`) and Effect logs ar
 - `OTEL_EXPORTER_OTLP_HEADERS`: `key=value` pairs, comma separated, sent with every export (for example an auth header).
 - `OTEL_RESOURCE_ATTRIBUTES`: `key=value` pairs, comma separated and URI encoded, added to the resource. The `conciv.*` and `service.instance.id` attributes cannot be overridden.
 
-The engine and widget log levels are `error` by default. At start each is, first found: `CONCIV_LOG_LEVEL`, the level
-last set with `conciv logs level` (`logs.setLevel`, saved per side in the engine database's `kv` table, so it outlives a
-restart), the config's `logLevel`, then `error`. It can change while the engine runs
-(`src/util/observability/log-level.ts`); a line below it is dropped before it is formatted. At any level other than
+The log level and redaction are core settings in the `conciv` namespace, `logLevel` and `logRedact`, one value each for
+the engine and the widget. Each is, first found: the environment (`CONCIV_LOG_LEVEL`, `CONCIV_LOG_REDACT`), the setting
+saved for this project, then for all projects (Settings > General > Logs, `conciv logs level` and `conciv logs redact`,
+or any `settings.set`), the config's `logLevel` and `logRedact`, then `error` and off (`effectiveLogs` in
+`@conciv/types/config-types`). The environment is read once with the rest of the engine's env (`engine/config.ts`), and a
+value that does not decode fails the start with a config error naming the variable. The engine reads the two settings
+files before observability starts (`savedLogs` in `engine/settings/settings-storage.ts`), so a saved setting applies
+from the first log line, and follows every later change to either file without a restart (`followLogs`, into
+`src/util/observability/log-level.ts`); a line below the level is dropped before it is formatted. At any level other than
 `off`, every engine Effect log line, and every widget event the widget sends through `logs.write` (`source: 'client'`,
 redacted in the widget only while redaction is on), is stored in the engine database's `log_events` table (`src/util/observability/log-store.ts`,
 shaped as `@evlog/nuxthub`'s `evlog_events`, batched by evlog's drain pipeline into one insert, retried on
@@ -58,16 +63,15 @@ ahead, or unreadable, becomes the write time), `level` and `service` win over th
 fills its column only when it has that column's type, else it stays in `data`. The login code a browser asks for
 is not a log: it always reaches the host sink.
 
-- `CONCIV_LOG_LEVEL`: `off`, `error` (the default), `warn`, `info`, `debug` or `trace`, in any case.
-- `CONCIV_LOG_REDACT`: `1`, `true` or `on` turns log redaction on, `0`, `false` or `off` turns it off, in any case.
+- `CONCIV_LOG_LEVEL`: `off`, `error` (the default), `warn`, `info`, `debug` or `trace`, in lower case.
+- `CONCIV_LOG_REDACT`: Effect's `Config.Boolean`: `true`, `yes`, `on`, `1` or `y` turns log redaction on, `false`, `no`, `off`, `0` or `n` turns it off.
 
 Logs are written as they are by default: conciv is a devtool, so emails, paths and tokens stay. Redaction is off unless
 turned on, and then every conciv logger masks with one rule set, `LOG_REDACTION` in `@conciv/errors` (evlog's `bearer`,
 `iban`, `creditCard`, `ipv4`, `phone`, `jwt` and `secrets`, plus an email pattern that masks an email in a URL or path segment
-but leaves a Vite dep path or a pnpm store path intact), each match replaced by `[REDACTED]`. At start it is, first found: `CONCIV_LOG_REDACT`, the value last
-set with `conciv logs redact on|off` or the widget's Settings > General > Logs (`logs.setRedact`, saved in the `kv` table as `conciv:log-redact`), the config's
-`logRedact`, then off. `logs.level` answers it as `redact`. A value set in Settings or with `conciv logs redact` applies
-once the engine database is open; to mask from the first line, set `logRedact` in config or `CONCIV_LOG_REDACT`. While
+but leaves a Vite dep path or a pnpm store path intact), each match replaced by `[REDACTED]`. `logs.level` streams the
+effective `{level, redact}`, with where each comes from (`from`: `env`, `project`, `global`, `config` or `default`), the
+config's values (`config`) and `dropped`, its current value first; the widget follows it. While
 it is on the engine's store, host or stderr and OTLP sinks each redact the event they write with `redactLogFields`
 (`util/observability/redact.ts`), read per event (OTLP when the record is logged, before it is buffered and encoded), and the widget's and the page's loggers redact before they send. The CLI's own
 logger follows `--log-redact` or `CONCIV_LOG_REDACT`, and the bundler host's and `conciv-try`'s follow

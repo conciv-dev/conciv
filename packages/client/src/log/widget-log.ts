@@ -29,8 +29,8 @@ function applyLevel(level: LogLevel, redact: boolean, drain: (context: DrainCont
 function followLevels(rpc: EngineClient, drain: (context: DrainContext) => void, signal: AbortSignal): Promise<void> {
   return rpc.logs.level(undefined, {signal}).then(async (levels) => {
     for await (const current of levels) {
-      applyLevel(current.widget, current.redact, drain)
-      log.debug({action: 'widget log level', message: 'the widget log level is in force', level: current.widget})
+      applyLevel(current.level, current.redact, drain)
+      log.debug({action: 'widget log level', message: 'the widget log level is in force', level: current.level})
     }
   })
 }

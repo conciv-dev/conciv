@@ -2,7 +2,7 @@ import * as OtelTracer from '@effect/opentelemetry/OtelTracer'
 import {Effect, Layer, Logger, Option, References, Result, Schema} from 'effect'
 import {FetchHttpClient} from 'effect/http'
 import {OtlpExporter, OtlpSerialization} from 'effect/observability'
-import {LogLevelSchema, parseRetention, readLogLevel, type Retention} from '@conciv/types/config-types'
+import {effectiveLogs, parseRetention, type EffectiveLogs, type Retention} from '@conciv/types/config-types'
 import {hostLogger, storeLogger, type LogWriter} from './observability/host-sink.js'
 import * as LogStore from './observability/log-store.js'
 import * as LogLevel from './observability/log-level.js'
@@ -18,8 +18,6 @@ export const Options = Schema.Struct({
   version: Schema.optional(Schema.String),
   channel: Schema.optional(Schema.String),
   instance: Schema.optional(Schema.String),
-  level: Schema.optional(Schema.Literals(LogLevelSchema.options)),
-  redact: Schema.optional(Schema.Boolean),
 })
 export type Options = typeof Options.Type
 
@@ -47,7 +45,9 @@ function defaultRetention(): Retention {
   return parsed.success
 }
 
-export function layer(options: Options, emit?: LogWriter, retention?: Retention) {
+const UNSET = effectiveLogs({env: {}, project: {}, global: {}, config: {}})
+
+export function layer(options: Options, logs: EffectiveLogs = UNSET, emit?: LogWriter, retention?: Retention) {
   const app = {
     client: options.client ?? 'conciv',
     version: options.version ?? 'unknown',
@@ -55,9 +55,8 @@ export function layer(options: Options, emit?: LogWriter, retention?: Retention)
     instance: options.instance,
   }
   const run = makeRunId()
-  const level = readLogLevel({config: options.level})
   const tracing = Layer.unwrap(Otlp.tracingLayer(options, app, run)).pipe(Layer.catchCause(() => Layer.empty))
-  const levels = LogLevel.layer({engine: level, widget: level, redact: options.redact ?? false}).pipe(
+  const levels = LogLevel.layer(logs).pipe(
     Layer.merge(LogStore.layer(retention ?? defaultRetention(), app.channel)),
     Layer.provideMerge(tracing),
   )

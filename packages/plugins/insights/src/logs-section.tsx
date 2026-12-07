@@ -147,14 +147,14 @@ function KeptCallout(props: {ui: InternalUi; utils: () => QueryUtils}): JSX.Elem
   const queryClient = useQueryClient()
   const levels = useQuery(() => props.utils().logs.level.liveOptions())
   const keep = useMutation(() => ({
-    ...props.utils().logs.setLevel.mutationOptions(),
+    ...props.utils().settings.set.mutationOptions(),
     onSuccess: () => queryClient.invalidateQueries({queryKey: props.utils().logs.key()}),
   }))
   const notice = createMemo(() => {
     const current = levels.data
     if (current === undefined) return undefined
-    if (current.engine === 'off' && current.widget === 'off') return 'No logs are being kept'
-    if (current.widget === 'off' || current.widget === 'error') return 'Widget logs below error are not kept'
+    if (current.level === 'off') return 'No logs are being kept'
+    if (current.level === 'error') return 'Logs below error are not kept'
     return undefined
   })
   return (
@@ -165,7 +165,7 @@ function KeptCallout(props: {ui: InternalUi; utils: () => QueryUtils}): JSX.Elem
             size="small"
             variant="neutral"
             busy={keep.isPending}
-            onClick={() => keep.mutate({level: 'info', scope: 'all'})}
+            onClick={() => keep.mutate({scope: 'global', namespace: 'conciv', key: 'logLevel', value: 'info'})}
           >
             Keep info logs
           </props.ui.Button>

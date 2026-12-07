@@ -7,7 +7,7 @@ import {renderFields, renderQuery} from '../../src/logs-view.js'
 import {cli, cliInTerminal} from '../utils/cli.js'
 
 describe('reading the stored logs from the terminal', () => {
-  it("conciv logs query passes its predicate, --grep, --since, --sort, --limit and --cursor to the engine, counts with --group-by and --bucket, lists a field's top values with fields --key, points at a bad predicate, prints JSON off a terminal and a table on one, and a predicate cannot be followed, and logs redact switches and prints redaction", async ({
+  it("conciv logs query passes its predicate, --grep, --since, --sort, --limit and --cursor to the engine, counts with --group-by and --bucket, lists a field's top values with fields --key, points at a bad predicate, prints JSON off a terminal and a table on one, and a predicate cannot be followed, and logs level and logs redact save the setting for all projects and print the effective value with where it comes from", async ({
     createEngine,
   }) => {
     const plain = (text: string) => stripVTControlCharacters(text).trimEnd().split('\n')
@@ -179,9 +179,16 @@ describe('reading the stored logs from the terminal', () => {
       error: expect.objectContaining({kind: 'user', message: 'Unknown flag --follow for conciv logs query.'}),
     })
 
+    const before = await cli(['logs', 'level'], {engine})
+    expect(JSON.parse(before.stdout)).toMatchObject({ok: true, data: {level: 'info', from: {level: 'config'}}})
+    const raised = await cli(['logs', 'level', 'debug'], {engine})
+    expect(JSON.parse(raised.stdout)).toMatchObject({ok: true, data: {level: 'debug', from: {level: 'global'}}})
     const switched = await cli(['logs', 'redact', 'on'], {engine})
-    expect(JSON.parse(switched.stdout)).toMatchObject({ok: true, data: {redact: true}})
+    expect(JSON.parse(switched.stdout)).toMatchObject({ok: true, data: {redact: true, from: {redact: 'global'}}})
     const printed = await cli(['logs', 'redact'], {engine})
-    expect(JSON.parse(printed.stdout)).toMatchObject({ok: true, data: {redact: true}})
+    expect(JSON.parse(printed.stdout)).toMatchObject({ok: true, data: {redact: true, from: {redact: 'global'}}})
+    expect(await rpc.settings.all({scope: 'global', namespace: 'conciv'})).toMatchObject({
+      value: {logLevel: 'debug', logRedact: true},
+    })
   })
 })

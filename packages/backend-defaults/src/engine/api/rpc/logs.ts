@@ -30,27 +30,11 @@ export function logsRouter(): ContractedRouter<typeof contract.logs, EngineRpcCo
         return relayEvents(changes[Symbol.asyncIterator](), signal)
       }),
     ),
-    setLevel: os.logs.setLevel.handler(
-      handlerGen(function* ({input}) {
-        const levels = yield* LogLevel.Service
-        const store = yield* LogStore.Service
-        yield* levels.set(input.level, input.scope)
-        return {...(yield* levels.get), dropped: yield* store.dropped}
-      }),
-    ),
-    setRedact: os.logs.setRedact.handler(
-      handlerGen(function* ({input}) {
-        const levels = yield* LogLevel.Service
-        const store = yield* LogStore.Service
-        yield* levels.setRedact(input.redact)
-        return {...(yield* levels.get), dropped: yield* store.dropped}
-      }),
-    ),
     write: os.logs.write.handler(
       handlerGen(function* ({input}) {
         const levels = yield* LogLevel.Service
-        const {widget} = yield* levels.get
-        const kept = input.events.filter((event) => keptAtLevel(widget, event))
+        const {level} = yield* levels.get
+        const kept = input.events.filter((event) => keptAtLevel(level, event))
         const stored = levels.redacting()
           ? kept.map((event) => ({...event, fields: redactLogFields(event.fields)}))
           : kept

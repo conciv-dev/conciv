@@ -1,10 +1,9 @@
 import {CHAT_SYSTEM_PROMPT} from './lib/chat-system-prompt.js'
 import {
+  LogLevelSchema,
   parseRetention,
-  readLogLevel,
-  readLogRedact,
   type ConcivConfig,
-  type LogLevel,
+  type LogChoice,
   type Retention,
 } from '@conciv/types/config-types'
 import {
@@ -32,8 +31,7 @@ export interface ResolvedConcivConfig {
   plugins: NonNullable<ConcivConfig['plugins']>
   policies: NonNullable<ConcivConfig['policies']>
   permissions: NonNullable<ConcivConfig['permissions']>
-  logLevel: LogLevel
-  logRedact: boolean
+  logs: {readonly env: LogChoice; readonly config: LogChoice}
   logRetention: Retention
   historyRetention: Retention
   simulate: boolean
@@ -91,9 +89,11 @@ function envValue(name: string): Config.Config<string | undefined> {
   return Config.option(Config.String(name)).pipe(Config.map(Option.getOrUndefined))
 }
 
-export const LogLevelEnvConfig = envValue('CONCIV_LOG_LEVEL')
+const LogLevelEnvConfig = Config.option(Config.Literals(LogLevelSchema.options, 'CONCIV_LOG_LEVEL')).pipe(
+  Config.map(Option.getOrUndefined),
+)
 
-export const LogRedactEnvConfig = envValue('CONCIV_LOG_REDACT')
+const LogRedactEnvConfig = Config.option(Config.Boolean('CONCIV_LOG_REDACT')).pipe(Config.map(Option.getOrUndefined))
 
 const EnvFallbacksConfig = Config.all({
   CONCIV_STATE_ROOT: envValue('CONCIV_STATE_ROOT'),
@@ -122,8 +122,10 @@ export function resolveConfig(
     plugins: options.plugins ?? [],
     policies: options.policies ?? [],
     permissions: [...shortPermissions(options.permission), ...(options.permissions ?? [])],
-    logLevel: readLogLevel({env: env.CONCIV_LOG_LEVEL, config: options.logLevel}),
-    logRedact: readLogRedact({env: env.CONCIV_LOG_REDACT, config: options.logRedact}),
+    logs: {
+      env: {level: env.CONCIV_LOG_LEVEL, redact: env.CONCIV_LOG_REDACT},
+      config: {level: options.logLevel, redact: options.logRedact},
+    },
     logRetention: resolveRetention(options.logRetention, '7d', observabilityErrors.LOG_RETENTION_INVALID),
     historyRetention: resolveRetention(options.historyRetention, '30d', persistenceErrors.HISTORY_RETENTION_INVALID),
     simulate: env.CONCIV_SIMULATE,

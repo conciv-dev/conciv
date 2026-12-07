@@ -1,12 +1,11 @@
 import {once} from 'node:events'
 import {z} from 'zod'
 import {argument, command, description, name, option, schema, toggle, type ModelOf} from '@bomb.sh/router'
-import {LogLevelSchema, type LogLevel} from '@conciv/types/config-types'
+import {LogLevelSchema} from '@conciv/types/config-types'
 import type {EngineClient} from '@conciv/client'
 import {
   EventLevel,
   LogBucket,
-  LogLevelScope,
   LogOrder,
   LogsAttributesInput,
   LogSource,
@@ -26,8 +25,9 @@ async function currentLevels(rpc: EngineClient): Promise<unknown> {
   return first.value
 }
 
-function setLevel(rpc: EngineClient, level: LogLevel, scope: LogLevelScope): Promise<unknown> {
-  return rpc.logs.setLevel({level, scope})
+async function saveForAllProjects(rpc: EngineClient, key: 'logLevel' | 'logRedact', value: unknown): Promise<unknown> {
+  await rpc.settings.set({scope: 'global', namespace: 'conciv', key, value})
+  return currentLevels(rpc)
 }
 
 const RedactSwitchSchema = z.enum(['on', 'off'])
@@ -35,33 +35,32 @@ const RedactSwitchSchema = z.enum(['on', 'off'])
 const levelCommand = handler(
   command(
     name('level'),
-    description('Print the engine and widget log levels, or set them.'),
+    description(
+      'Print the log level the engine and the widget keep and where it comes from, or save it for all projects (the logLevel setting).',
+    ),
     argument(
       name('level'),
-      description('off, error, warn, info, debug or trace; omit it to print the levels'),
+      description('off, error, warn, info, debug or trace; omit it to print the level'),
       schema(LogLevelSchema.optional()),
-    ),
-    option(
-      name('scope'),
-      description(`${either(LogLevelScope.options)} (the default)`),
-      schema(LogLevelScope.optional()),
     ),
     envelopeFlag,
   ),
-  ({level, scope}, target) =>
-    runRpc(target, (rpc) => (level === undefined ? currentLevels(rpc) : setLevel(rpc, level, scope ?? 'all'))),
+  ({level}, target) =>
+    runRpc(target, (rpc) => (level === undefined ? currentLevels(rpc) : saveForAllProjects(rpc, 'logLevel', level))),
 )
 
 const redactCommand = handler(
   command(
     name('redact'),
-    description('Print whether conciv masks values in its logs, or switch it: on or off.'),
+    description(
+      'Print whether conciv masks values in its logs and where that comes from, or save it for all projects (the logRedact setting): on or off.',
+    ),
     argument(name('redact'), description('on or off; omit it to print it'), schema(RedactSwitchSchema.optional())),
     envelopeFlag,
   ),
   ({redact}, target) =>
     runRpc(target, (rpc) =>
-      redact === undefined ? currentLevels(rpc) : rpc.logs.setRedact({redact: redact === 'on'}),
+      redact === undefined ? currentLevels(rpc) : saveForAllProjects(rpc, 'logRedact', redact === 'on'),
     ),
 )
 
