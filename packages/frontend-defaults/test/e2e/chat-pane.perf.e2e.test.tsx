@@ -125,10 +125,12 @@ describe('the calm chat plane', () => {
     await watch.checkpoint()
     const end = watch.endWhenDrawn('That is the whole helper.')
     held.release()
-    await expect.element(page.getByRole('button', {name: /^\d+ more lines?$/})).toBeVisible()
-    await expect.element(page.getByRole('button', {name: /^[2-9]\d more lines$/})).toBeVisible()
     await end
     await expect.element(page.getByText('That is the whole helper.', {exact: true})).toBeVisible()
+    await expect
+      .element(page.getByRole('group', {name: 'ts', exact: true}).getByText('return [step0]'))
+      .toBeInViewport()
+    await expect.element(page.getByRole('button', {name: /^\d+ more lines?$/})).not.toBeInTheDocument()
 
     watch.expectSmooth()
   })
