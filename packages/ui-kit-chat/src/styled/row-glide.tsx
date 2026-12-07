@@ -1,8 +1,10 @@
-import {onMount, type JSX} from 'solid-js'
+import {createContext, onMount, useContext, type JSX, type ParentProps} from 'solid-js'
 import {makeEventListener} from '@solid-primitives/event-listener'
 import {makeResizeObserver} from '@solid-primitives/resize-observer'
 
 const ROW = 'button[data-rail-line]:not(:disabled)'
+
+const GlideAreaContext = createContext(false)
 
 type Box = {left: number; top: number; width: number; height: number}
 
@@ -68,7 +70,12 @@ function followRows(area: HTMLElement, block: HTMLElement): void {
   makeEventListener(area, 'pointerover', (event) => {
     if (event.pointerType !== 'mouse') return
     const row = findRow(event.target)
-    if (row) show(row)
+    if (row) {
+      show(row)
+      return
+    }
+    if (event.target instanceof Element && event.target.querySelector(ROW)) return
+    show(undefined)
   })
   makeEventListener(area, 'pointerleave', () => show(undefined))
   makeEventListener(area, 'focusin', (event) => {
@@ -87,4 +94,12 @@ export function RowGlide(): JSX.Element {
     if (area && block) followRows(area, block)
   })
   return <div ref={(element) => (block = element)} aria-hidden="true" class="trace-glide" />
+}
+
+export function GlideArea(props: ParentProps): JSX.Element {
+  return <GlideAreaContext.Provider value={true}>{props.children}</GlideAreaContext.Provider>
+}
+
+export function useInGlideArea(): boolean {
+  return useContext(GlideAreaContext)
 }

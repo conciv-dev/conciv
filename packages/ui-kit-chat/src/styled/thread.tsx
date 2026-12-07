@@ -55,7 +55,7 @@ import {summaryLine, turnRollup, type TurnRollup} from '../store/turn-rollup.js'
 import {resolveRowMark} from '../tools/primitives/tool-row.js'
 import {activeCallInParts} from '../store/active-call.js'
 import {nowTitle} from '../tools/primitives/now-title.js'
-import {RowGlide} from './row-glide.js'
+import {GlideArea, RowGlide} from './row-glide.js'
 import {useViewportInternal} from '../primitives/thread/viewport-internal.js'
 import {useThreadViewport} from '../primitives/thread/viewport-context.js'
 import {TurnEstimateProvider} from '../primitives/thread/turn-estimate.js'
@@ -724,7 +724,7 @@ function ThreadViewport(props: ParentProps<{ref?: (element: HTMLElement) => void
       >
         <div class={THREAD_COLUMN_CONTENT}>
           <RowGlide />
-          {props.children}
+          <GlideArea>{props.children}</GlideArea>
         </div>
       </ThreadPrimitive.Viewport>
     </div>

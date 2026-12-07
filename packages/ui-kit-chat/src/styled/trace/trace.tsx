@@ -11,6 +11,7 @@ import {
   TRACE_LINE,
   TRACE_MICROLABEL,
 } from './trace-row.js'
+import {GlideArea, RowGlide, useInGlideArea} from '../row-glide.js'
 import {RAIL_END, RAIL_JOIN_ABOVE, RAIL_JOIN_ROW, RAIL_ROWS, RAIL_SPINE, TraceRail} from './rail.js'
 
 export type TraceBranch = {readonly ring: boolean}
@@ -29,6 +30,7 @@ const HEADER_LABEL = `${TRACE_MICROLABEL} ${TRACE_LABEL_COLUMN} text-chat-microl
 const SUMMARY = 'text-cap-box flex-1 min-w-0 truncate text-chat-md leading-none font-chat text-chat-summary'
 const COMPACT_LINE = 'text-cap-box flex-1 min-w-0 truncate text-chat-xs leading-none font-chat-mono text-chat-text-3'
 const ROOT = `relative ${FOLD_STACK}`
+const AREA_ROOT = `${ROOT} trace-glide-area`
 const ROWS = `relative flex flex-col gap-trace-row min-w-0 p-0 list-none ${RAIL_ROWS}`
 
 export function Trace(props: {
@@ -78,47 +80,54 @@ export function Trace(props: {
     },
   })
   const unreachable = createRegistry()
+  const inArea = useInGlideArea()
+  const root = inArea ? ROOT : AREA_ROOT
   return (
     <AgentRegistryProvider registry={unreachable}>
-      <Collapsible.Root
-        open={open()}
-        onOpenChange={(details) => change(details.open)}
-        ref={setRootEl}
-        class={local.joinsAbove ? `${ROOT} ${JOIN_CLASS[local.joinsAbove]}` : ROOT}
-        data-agent-hidden=""
-      >
-        <TraceRail root={rootEl} header={headerEl} list={listEl} liveKey={lastLiveKey} open={open} />
-        <Show when={!local.headless}>
-          <div ref={setHeaderEl} class={open() ? `${HEADER_ITEM} ${RAIL_SPINE}` : HEADER_ITEM}>
-            <Collapsible.Trigger class={HEADER_ROW} data-rail-line="">
-              <Show
-                when={open()}
-                fallback={
-                  <>
-                    <TruncatedText class={COMPACT_LINE} text={local.compactLine} />
-                    <span class="sr-only">Show trace</span>
-                  </>
-                }
-              >
-                <span aria-hidden="true" class={ARM} />
-                <span class={HEADER_LABEL}>Trace</span>
-                <TruncatedText class={SUMMARY} text={local.summary} />
-                <span class="sr-only">Hide trace</span>
-              </Show>
-              <FoldIndicator shown />
-            </Collapsible.Trigger>
-          </div>
-        </Show>
-        <Collapsible.Content>
-          <ul
-            ref={setListEl}
-            class={local.joinsBelow ? ROWS : `${ROWS} ${RAIL_END}`}
-            aria-label={local.label ?? 'Execution trace'}
-          >
-            <For each={local.items}>{(item) => item.render(branchFor(item))}</For>
-          </ul>
-        </Collapsible.Content>
-      </Collapsible.Root>
+      <GlideArea>
+        <Collapsible.Root
+          open={open()}
+          onOpenChange={(details) => change(details.open)}
+          ref={setRootEl}
+          class={local.joinsAbove ? `${root} ${JOIN_CLASS[local.joinsAbove]}` : root}
+          data-agent-hidden=""
+        >
+          <Show when={!inArea}>
+            <RowGlide />
+          </Show>
+          <TraceRail root={rootEl} header={headerEl} list={listEl} liveKey={lastLiveKey} open={open} />
+          <Show when={!local.headless}>
+            <div ref={setHeaderEl} class={open() ? `${HEADER_ITEM} ${RAIL_SPINE}` : HEADER_ITEM}>
+              <Collapsible.Trigger class={HEADER_ROW} data-rail-line="">
+                <Show
+                  when={open()}
+                  fallback={
+                    <>
+                      <TruncatedText class={COMPACT_LINE} text={local.compactLine} />
+                      <span class="sr-only">Show trace</span>
+                    </>
+                  }
+                >
+                  <span aria-hidden="true" class={ARM} />
+                  <span class={HEADER_LABEL}>Trace</span>
+                  <TruncatedText class={SUMMARY} text={local.summary} />
+                  <span class="sr-only">Hide trace</span>
+                </Show>
+                <FoldIndicator shown />
+              </Collapsible.Trigger>
+            </div>
+          </Show>
+          <Collapsible.Content>
+            <ul
+              ref={setListEl}
+              class={local.joinsBelow ? ROWS : `${ROWS} ${RAIL_END}`}
+              aria-label={local.label ?? 'Execution trace'}
+            >
+              <For each={local.items}>{(item) => item.render(branchFor(item))}</For>
+            </ul>
+          </Collapsible.Content>
+        </Collapsible.Root>
+      </GlideArea>
     </AgentRegistryProvider>
   )
 }
