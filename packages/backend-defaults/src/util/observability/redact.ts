@@ -1,8 +1,15 @@
-import {LOG_REDACTION} from '@conciv/errors'
+import {LOG_REDACTION, observabilityErrors} from '@conciv/errors'
+import type {RedactConfig} from 'evlog'
 import {redactEvent, resolveRedactConfig} from 'evlog/toolkit'
 
-const RESOLVED_LOG_REDACTION = resolveRedactConfig(LOG_REDACTION) ?? LOG_REDACTION
+function resolvedLogRedaction(): RedactConfig {
+  const resolved = resolveRedactConfig(LOG_REDACTION)
+  if (resolved === undefined) throw observabilityErrors.LOG_REDACTION_UNRESOLVED()
+  return resolved
+}
 
-export function redactLogFields(fields: Readonly<Record<string, unknown>>): Record<string, unknown> {
-  return redactEvent(fields, RESOLVED_LOG_REDACTION)
+const RESOLVED_LOG_REDACTION = resolvedLogRedaction()
+
+export function redactLogFields<Fields extends Readonly<Record<string, unknown>>>(fields: Fields): Fields {
+  return Object.assign({}, fields, redactEvent(fields, RESOLVED_LOG_REDACTION))
 }

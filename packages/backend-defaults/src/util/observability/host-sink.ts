@@ -71,20 +71,6 @@ function readEntry(options: Logger.Options<unknown>, level: LogLevel): LogEntry 
   }
 }
 
-function redactEntry(entry: LogEntry): LogEntry {
-  const {message, attributes, cause} = redactLogFields({
-    message: entry.message,
-    attributes: entry.attributes ?? {},
-    cause: entry.cause === undefined ? undefined : describeError(entry.cause),
-  })
-  return {
-    ...entry,
-    message: typeof message === 'string' ? message : '',
-    ...(entry.attributes === undefined || !isRecord(attributes) ? {} : {attributes}),
-    ...(entry.cause === undefined ? {} : {cause}),
-  }
-}
-
 function emitSafely(emit: LogWriter, entry: LogEntry): void {
   try {
     emit(entry)
@@ -126,6 +112,6 @@ export function hostLogger(emit: LogWriter, redacting: () => boolean) {
     const level = levelNames[options.logLevel]
     if (!level) return
     const entry = readEntry(options, level)
-    emitSafely(emit, redacting() ? redactEntry(entry) : entry)
+    emitSafely(emit, redacting() ? redactLogFields({...entry, cause: describeError(entry.cause)}) : entry)
   })
 }

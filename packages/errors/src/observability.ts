@@ -28,6 +28,9 @@ export const observabilityErrors = /* @__PURE__ */ defineErrorCatalog('observabi
   RESOURCE_ATTRIBUTE_INVALID: {
     message: 'Invalid OTEL_RESOURCE_ATTRIBUTES entry',
   },
+  LOG_REDACTION_UNRESOLVED: {
+    message: 'evlog resolved no redaction rules for LOG_REDACTION',
+  },
 })
 
 declare module 'evlog' {

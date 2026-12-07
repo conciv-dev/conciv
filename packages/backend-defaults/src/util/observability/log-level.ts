@@ -45,25 +45,13 @@ type Saved = {readonly key: string; readonly value: LogLevel | boolean}
 
 type SaveState = {readonly kv: KV.Interface | undefined; readonly pending: readonly Saved[]}
 
-type Restorable = {readonly key: string; readonly restore: (levels: Levels, value: unknown) => Levels}
-
-function restoredLevel(side: Side): Restorable {
-  return {
-    key: savedKey(side),
-    restore: (levels, value) => {
-      const parsed = LogLevelSchema.safeParse(value)
-      return parsed.success ? {...levels, [side]: parsed.data} : levels
-    },
-  }
+function save(kv: KV.Interface, entries: readonly Saved[]) {
+  return Effect.forEach(entries, (entry) => kv.set(entry.key, entry.value), {discard: true})
 }
 
-const restoredRedact: Restorable = {
-  key: REDACT_KEY,
-  restore: (levels, value) => (typeof value === 'boolean' ? {...levels, redact: value} : levels),
-}
-
-function restorables(restore: Restore): readonly Restorable[] {
-  return [...(restore.levels ? sides.map(restoredLevel) : []), ...(restore.redact ? [restoredRedact] : [])]
+function restored(levels: Levels, side: Side, value: unknown): Levels {
+  const parsed = LogLevelSchema.safeParse(value)
+  return parsed.success ? {...levels, [side]: parsed.data} : levels
 }
 
 function apply(levels: Levels, level: LogLevel, scope: LevelScope): Levels {
@@ -77,25 +65,19 @@ export function layer(initial: Levels) {
     Effect.gen(function* () {
       const ref = yield* SubscriptionRef.make(initial)
       const store = yield* Ref.make<SaveState>({kv: undefined, pending: []})
-      const save = (entries: readonly Saved[]) =>
+      const persist = (entries: readonly Saved[]) =>
         Ref.modify(store, (state): [KV.Interface | undefined, SaveState] =>
           state.kv === undefined ? [undefined, {...state, pending: [...state.pending, ...entries]}] : [state.kv, state],
-        ).pipe(
-          Effect.flatMap((kv) =>
-            kv === undefined
-              ? Effect.void
-              : Effect.forEach(entries, (entry) => kv.set(entry.key, entry.value), {discard: true}),
-          ),
-        )
+        ).pipe(Effect.flatMap((kv) => (kv === undefined ? Effect.void : save(kv, entries))))
       return Service.of({
         get: SubscriptionRef.get(ref),
         set: (level, scope) =>
           SubscriptionRef.update(ref, (levels) => apply(levels, level, scope)).pipe(
-            Effect.andThen(save(sidesIn(scope).map((side) => ({key: savedKey(side), value: level})))),
+            Effect.andThen(persist(sidesIn(scope).map((side) => ({key: savedKey(side), value: level})))),
           ),
         setRedact: (redact) =>
           SubscriptionRef.update(ref, (levels) => ({...levels, redact})).pipe(
-            Effect.andThen(save([{key: REDACT_KEY, value: redact}])),
+            Effect.andThen(persist([{key: REDACT_KEY, value: redact}])),
           ),
         changes: SubscriptionRef.changes(ref),
         enabled: (severity, side) =>
@@ -107,13 +89,21 @@ export function layer(initial: Levels) {
               state.pending,
               {kv, pending: []},
             ])
-            const unset = restorables(restore).filter((entry) => !pending.some((saved) => saved.key === entry.key))
-            yield* Effect.forEach(unset, (entry) =>
-              kv
-                .get(entry.key)
-                .pipe(Effect.flatMap((value) => SubscriptionRef.update(ref, (levels) => entry.restore(levels, value)))),
-            )
-            yield* Effect.forEach(pending, (entry) => kv.set(entry.key, entry.value), {discard: true})
+            const unset = sides.filter((side) => !pending.some((entry) => entry.key === savedKey(side)))
+            if (restore.levels)
+              yield* Effect.forEach(unset, (side) =>
+                kv
+                  .get(savedKey(side))
+                  .pipe(
+                    Effect.flatMap((value) => SubscriptionRef.update(ref, (levels) => restored(levels, side, value))),
+                  ),
+              )
+            const redact =
+              restore.redact && !pending.some((entry) => entry.key === REDACT_KEY)
+                ? yield* kv.get(REDACT_KEY)
+                : undefined
+            if (typeof redact === 'boolean') yield* SubscriptionRef.update(ref, (levels) => ({...levels, redact}))
+            yield* save(kv, pending)
           }),
       })
     }),

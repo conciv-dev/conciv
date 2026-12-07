@@ -81,39 +81,22 @@ function isAnyValue(value: unknown): value is OtlpResource.AnyValue {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-function readAnyValue(value: unknown): OtlpResource.AnyValue {
-  if (typeof value === 'string') return {stringValue: value}
-  return isAnyValue(value) ? value : {}
-}
-
-function isFields(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
+function readAnyValue(redacted: unknown, original: OtlpResource.AnyValue): OtlpResource.AnyValue {
+  if (typeof redacted === 'string') return {stringValue: redacted}
+  return isAnyValue(redacted) ? redacted : original
 }
 
 function redactRecord<
-  LogRecord extends {readonly body?: OtlpResource.AnyValue; readonly attributes: Array<OtlpResource.KeyValue>},
+  LogRecord extends {readonly body?: OtlpResource.AnyValue; readonly attributes: OtlpResource.KeyValue[]},
 >(record: LogRecord): LogRecord {
-  const redacted = redactLogFields({
+  const {body, attributes} = redactLogFields({
     body: record.body,
     attributes: Object.fromEntries(record.attributes.map(({key, value}) => [key, value])),
   })
-  const attributes = isFields(redacted['attributes']) ? redacted['attributes'] : {}
   return {
     ...record,
-    ...(record.body === undefined ? {} : {body: readAnyValue(redacted['body'])}),
-    attributes: record.attributes.map(({key}) => ({key, value: readAnyValue(attributes[key])})),
-  }
-}
-
-function redactLogs(data: OtlpLogger.LogsData): OtlpLogger.LogsData {
-  return {
-    resourceLogs: data.resourceLogs.map((resourceLogs) => ({
-      ...resourceLogs,
-      scopeLogs: resourceLogs.scopeLogs.map((scopeLogs) => ({
-        ...scopeLogs,
-        ...(scopeLogs.logRecords === undefined ? {} : {logRecords: scopeLogs.logRecords.map(redactRecord)}),
-      })),
-    })),
+    ...(record.body === undefined ? {} : {body: readAnyValue(body, record.body)}),
+    attributes: record.attributes.map(({key, value}) => ({key, value: readAnyValue(attributes[key], value)})),
   }
 }
 
@@ -123,7 +106,22 @@ export function serialization(redacting: () => boolean) {
     Effect.map(Effect.service(OtlpSerialization.OtlpSerialization), (json) =>
       OtlpSerialization.OtlpSerialization.of({
         ...json,
-        logs: (data) => json.logs(redacting() ? redactLogs(data) : data),
+        logs: (data) =>
+          json.logs(
+            redacting()
+              ? {
+                  resourceLogs: data.resourceLogs.map((resourceLogs) => ({
+                    ...resourceLogs,
+                    scopeLogs: resourceLogs.scopeLogs.map((scopeLogs) => ({
+                      ...scopeLogs,
+                      ...(scopeLogs.logRecords === undefined
+                        ? {}
+                        : {logRecords: scopeLogs.logRecords.map(redactRecord)}),
+                    })),
+                  })),
+                }
+              : data,
+          ),
       }),
     ),
   ).pipe(Layer.provide(OtlpSerialization.layerJson))

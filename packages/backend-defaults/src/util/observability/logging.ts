@@ -1,25 +1,10 @@
 import {Formatter, Logger} from 'effect'
 import {redactLogFields} from './redact.js'
 
-type Structured = ReturnType<typeof Logger.formatStructured.log>
-
-function redactStructured(output: Structured): Structured {
-  const {message, annotations, cause} = redactLogFields({
-    message: output.message,
-    annotations: output.annotations,
-    cause: output.cause,
-  })
-  return {
-    ...output,
-    message,
-    annotations: plain(annotations) ? annotations : {},
-    cause: typeof cause === 'string' ? cause : undefined,
-  }
-}
-
 function formatter(id: string, redacting: () => boolean) {
   return Logger.map(Logger.formatStructured, (structured) => {
-    const output = redacting() ? redactStructured(structured) : structured
+    const {message, cause, annotations} = structured
+    const output = redacting() ? {...structured, ...redactLogFields({message, cause, annotations})} : structured
     const messages = Array.isArray(output.message) ? output.message : [output.message]
     return [
       ['timestamp', output.timestamp],
