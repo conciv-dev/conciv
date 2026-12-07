@@ -1,4 +1,15 @@
-import {Context, Effect, Layer, Logger, LogLevel as Severity, Ref, References, Stream, SubscriptionRef} from 'effect'
+import {
+  Context,
+  Effect,
+  Layer,
+  Logger,
+  LogLevel as Severity,
+  Ref,
+  References,
+  Semaphore,
+  Stream,
+  SubscriptionRef,
+} from 'effect'
 import type {KV} from '@conciv/backend-app-api'
 import {LogLevelSchema, type LogLevel} from '@conciv/types/config-types'
 
@@ -65,6 +76,7 @@ export function layer(initial: Levels) {
     Effect.gen(function* () {
       const ref = yield* SubscriptionRef.make(initial)
       const store = yield* Ref.make<SaveState>({kv: undefined, pending: []})
+      const serial = yield* Semaphore.make(1)
       const persist = (entries: readonly Saved[]) =>
         Ref.modify(store, (state): [KV.Interface | undefined, SaveState] =>
           state.kv === undefined ? [undefined, {...state, pending: [...state.pending, ...entries]}] : [state.kv, state],
@@ -74,10 +86,12 @@ export function layer(initial: Levels) {
         set: (level, scope) =>
           SubscriptionRef.update(ref, (levels) => apply(levels, level, scope)).pipe(
             Effect.andThen(persist(sidesIn(scope).map((side) => ({key: savedKey(side), value: level})))),
+            serial.withPermit,
           ),
         setRedact: (redact) =>
           SubscriptionRef.update(ref, (levels) => ({...levels, redact})).pipe(
             Effect.andThen(persist([{key: REDACT_KEY, value: redact}])),
+            serial.withPermit,
           ),
         changes: SubscriptionRef.changes(ref),
         enabled: (severity, side) =>
@@ -104,7 +118,7 @@ export function layer(initial: Levels) {
                 : undefined
             if (typeof redact === 'boolean') yield* SubscriptionRef.update(ref, (levels) => ({...levels, redact}))
             yield* save(kv, pending)
-          }),
+          }).pipe(serial.withPermit),
       })
     }),
   )
