@@ -26,6 +26,19 @@ export function readLogLevel(sources: {
   return parsed.success ? parsed.data : 'error'
 }
 
+const LogRedactSchema = z.stringbool({truthy: ['1', 'true', 'on'], falsy: ['0', 'false', 'off']})
+
+export function readLogRedact(sources: {
+  readonly flag?: boolean | undefined
+  readonly env?: string | undefined
+  readonly config?: boolean | undefined
+}): boolean {
+  if (sources.flag !== undefined) return sources.flag
+  const fromEnv = LogRedactSchema.safeParse(sources.env)
+  if (fromEnv.success) return fromEnv.data
+  return sources.config ?? false
+}
+
 export type Retention = {
   readonly value: number
   readonly unit: 'd' | 'h' | 'm'
@@ -195,6 +208,12 @@ export const ConcivConfigSchema = z.object({
   logLevel: LogLevelSchema.optional().describe(
     'The lowest engine and widget log level kept: error, warn, info, debug or trace, or off. Default: error. CONCIV_LOG_LEVEL and a level set with conciv logs level win over it.',
   ),
+  logRedact: z
+    .boolean()
+    .optional()
+    .describe(
+      'Whether conciv masks emails, tokens, card numbers and similar values in every log it writes. Default: false. CONCIV_LOG_REDACT and conciv logs redact win over it.',
+    ),
 })
 
 export type ConcivConfig = z.infer<typeof ConcivConfigSchema>
