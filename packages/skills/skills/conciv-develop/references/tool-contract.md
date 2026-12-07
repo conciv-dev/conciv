@@ -126,7 +126,7 @@ action is a catch-all `*` rule.
 `ctx.skill.transform((editor) => editor.add(info))` adds a `Skill.Info` (`id`, `name`, `description`,
 `path`, `content`); see `info` in `packages/plugins/recorder/src/skill.ts:4-9`. A session `context` hook
 adds text to the system prompt before every request. The iOS plugin, from
-`packages/plugins/ios/src/tools.ts:258`:
+`packages/plugins/ios/src/tools.ts:250`:
 
 ```ts
 yield * ctx.session.hook('context', (event) => Effect.sync(() => event.system.push({type: 'text', text: rules})))

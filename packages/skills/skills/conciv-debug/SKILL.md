@@ -115,11 +115,11 @@ not hung.
   hydrates (`deadRows`, `packages/backend-defaults/src/engine/runtime/permission-rows.ts`). A pending row after a reload
   is still answerable.
 - **Approving resumes the waiting call.** `reply` completes the ask the tool call is waiting on, so the
-  tool runs at the click (`packages/backend-app-api/src/core/permission.ts:305-359`). The Claude harness
+  tool runs at the click (`packages/backend-app-api/src/core/permission.ts:312-368`). The Claude harness
   waits up to `MCP_TOOL_TIMEOUT` for that answer (`packages/harness/src/claude/chat.ts:55`).
 - **Deny ends every ask of the session.** A `reject` fails the request and every other pending request
-  of the same session (`packages/backend-app-api/src/core/permission.ts:316-329`), and the harness answers
-  the call with `The user rejected ...` (`packages/backend-defaults/src/engine/runtime/permission-cards.ts:263`).
+  of the same session (`packages/backend-app-api/src/core/permission.ts:323-338`), and the harness answers
+  the call with `The user rejected ...` (`packages/backend-defaults/src/engine/runtime/permission-cards.ts:177`).
 
 ## Failure scenario 5: the streams never settle, tests hang
 
@@ -127,8 +127,8 @@ The chat runtime deliberately has no single "settled" moment, and it is split ac
 rather than one subscribe call:
 
 - **The one-shot snapshot is `chat.hydrate`** (`packages/protocol/src/contract.ts:506-509`), served by
-  the chat plane's `hydrate` (`packages/backend-defaults/src/backend-defaults.ts:145-154`). It resolves once with messages, the
-  active run, the last run lifecycle, and any pending approvals; it never streams.
+  the chat plane's `hydrate` (`packages/backend-defaults/src/backend-defaults.ts:189-217`). It resolves once with messages, the
+  active run, the last run lifecycle, and the permission rows (a waiting ask is a pending `sandbox.approval` row); it never streams.
 - **The turn itself streams over the rpc socket**: `chat.send` starts a run and streams it, and
   `chat.join` streams a run again from a `lastEventId` (`ChatJoinInput`,
   `packages/protocol/src/contract.ts:109`, used at `packages/protocol/src/contract.ts:505`), which is
