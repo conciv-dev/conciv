@@ -11,7 +11,8 @@ import type {Maker} from '@conciv/protocol/schema/identifier'
 import {statics} from '@conciv/protocol/schema/schema'
 import {SettingsNamespaceSchema, type SettingsScope, type SettingsSnapshot} from '@conciv/protocol'
 import {mergeSettings, type SettingsState} from '@conciv/client'
-import {effectiveLogs, type EffectiveLogs, type LogChoice} from '@conciv/types/config-types'
+import {effectiveLogs, type EffectiveLogs} from '@conciv/types/config-types'
+import type {LogSources} from '@conciv/home/log-settings'
 import type {EngineRuntime} from '../lib/logging.js'
 import {engineRuntimeErrors} from '@conciv/errors'
 
@@ -88,16 +89,6 @@ export function createSettingsStorage(storages: SettingsStorages, runtime: Engin
       await Promise.all([...files.values()].map(async (opened) => (await opened).flush()))
     },
   }
-}
-
-type LogSources = {readonly env: LogChoice; readonly config: LogChoice}
-
-export async function savedLogs(logs: LogSources, storages: SettingsStorages): Promise<EffectiveLogs> {
-  const key = settingsKey('conciv')
-  const [project, global] = await Promise.all(
-    [storages.project, storages.global].map((storage) => readSaved(storage, key).catch(() => ({}))),
-  )
-  return effectiveLogs({...logs, project: project ?? {}, global: global ?? {}})
 }
 
 function settingsKey(namespace: string): string {

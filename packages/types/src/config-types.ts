@@ -26,7 +26,11 @@ export function readLogLevel(sources: {
   return parsed.success ? parsed.data : 'error'
 }
 
-export const LogRedactSchema = z.stringbool({truthy: ['1', 'true', 'on'], falsy: ['0', 'false', 'off']})
+export const LogRedactSchema = z.stringbool({
+  truthy: ['true', 'yes', 'on', '1', 'y'],
+  falsy: ['false', 'no', 'off', '0', 'n'],
+  case: 'sensitive',
+})
 
 export function readLogRedact(sources: {
   readonly flag?: boolean | undefined
@@ -37,6 +41,16 @@ export function readLogRedact(sources: {
   const fromEnv = LogRedactSchema.safeParse(sources.env)
   if (fromEnv.success) return fromEnv.data
   return sources.config ?? false
+}
+
+export function readLogEnv(env: {
+  readonly CONCIV_LOG_LEVEL?: string | undefined
+  readonly CONCIV_LOG_REDACT?: string | undefined
+}): LogChoice {
+  return {
+    level: LogLevelSchema.safeParse(env.CONCIV_LOG_LEVEL).data,
+    redact: LogRedactSchema.safeParse(env.CONCIV_LOG_REDACT).data,
+  }
 }
 
 export const LogSettingSourceSchema = z.enum(['env', 'project', 'global', 'config', 'default'])

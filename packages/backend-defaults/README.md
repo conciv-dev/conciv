@@ -31,7 +31,7 @@ saved for this project, then for all projects (Settings > General > Logs, `conci
 or any `settings.set`), the config's `logLevel` and `logRedact`, then `error` and off (`effectiveLogs` in
 `@conciv/types/config-types`). The environment is read once with the rest of the engine's env (`engine/config.ts`), and a
 value that does not decode fails the start with a config error naming the variable. The engine reads the two settings
-files before observability starts (`savedLogs` in `engine/settings/settings-storage.ts`), so a saved setting applies
+files before observability starts (`savedLogs` in `@conciv/home/log-settings`, the one reader every Node logger uses), so a saved setting applies
 from the first log line, and follows every later change to either file without a restart (`followLogs`, into
 `src/util/observability/log-level.ts`); a line below the level is dropped before it is formatted. At any level other than
 `off`, every engine Effect log line, and every widget event the widget sends through `logs.write` (`source: 'client'`,
@@ -73,9 +73,14 @@ but leaves a Vite dep path or a pnpm store path intact), each match replaced by 
 effective `{level, redact}`, with where each comes from (`from`: `env`, `project`, `global`, `config` or `default`), the
 config's values (`config`) and `dropped`, its current value first; the widget follows it. While
 it is on the engine's store, host or stderr and OTLP sinks each redact the event they write with `redactLogFields`
-(`util/observability/redact.ts`), read per event (OTLP when the record is logged, before it is buffered and encoded), and the widget's and the page's loggers redact before they send. The CLI's own
-logger follows `--log-redact` or `CONCIV_LOG_REDACT`, and the bundler host's and `conciv-try`'s follow
-`CONCIV_LOG_REDACT` and the config.
+(`util/observability/redact.ts`), read per event (OTLP when the record is logged, before it is buffered and encoded), and the widget's and the page's loggers redact before they send. Every other
+Node logger takes its level and redaction by the same rule from `projectLogs` in `@conciv/home/log-settings` (the
+environment read in exact case with `readLogEnv`, then the project's and the home's saved `conciv` settings, then the
+config): the bundler host's logger (`@conciv/unplugin`, which then follows the engine it started through
+`engine.logs.follow`), the widget's first values the bundler writes into the page, `conciv-try`'s (the global settings,
+and the current folder's with `--workspace .`) and the CLI's (`--log-level`, `--verbose` and `--log-redact` first, then
+the folder it runs in; it loads no conciv config). `engine.logs` (`current`, `follow`) is the engine's effective value
+for the host that started it.
 
 To look at a slow turn locally, run a viewer that accepts OTLP over HTTP, for example Jaeger:
 

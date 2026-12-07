@@ -11,7 +11,7 @@ import {harnessRegistry, type HarnessAdapter} from '@conciv/harness'
 import type {Plugin, Services} from '@conciv/backend-plugin-api/effect/plugin'
 import {Plugin as PluginRegistry} from '@conciv/backend-app-api'
 import type {EngineStaleness} from '@conciv/protocol'
-import {makeApp, type MadeApp, type MakeAppOpts} from './app.js'
+import {makeApp, type EngineLogs, type MadeApp, type MakeAppOpts} from './app.js'
 import {EngineId} from './lib/engine-id.js'
 import {makeMaker, type Maker} from '@conciv/protocol/schema/identifier'
 import type {EngineRuntime} from './lib/logging.js'
@@ -23,7 +23,7 @@ import {carryEngineRouter, readEngineRouter, type EngineRouterBrand} from './api
 import {makeEditorOpener} from './editor/open.js'
 import {resolveConfig, type ConcivConfig, type ResolvedConcivConfig} from './config.js'
 import {createConcivStateDir, concivStateDir} from '@conciv/home/state-dir'
-import {savedLogs, settingsOnDisk} from './settings/settings-storage.js'
+import {savedLogs} from '@conciv/home/log-settings'
 import {requireHarness} from './lib/require-harness.js'
 import type {Simulation, StartSimulation} from './lib/simulation.js'
 import ownPackage from '../../package.json' with {type: 'json'}
@@ -166,6 +166,7 @@ export type Engine = {
     ) => Promise<Effect.Success<ReturnType<PluginBundlerHooks[Hook]>>>
   } & {changes: (listener: () => void) => void}
   cfg: ResolvedConcivConfig
+  logs: EngineLogs
 } & EngineRouterBrand
 
 export type {LogEntry, LogOptions}
@@ -313,7 +314,7 @@ export async function createBackend(opts: BackendOptions): Promise<Engine> {
     configProvider,
     engineId,
     log: opts.log,
-    logs: await savedLogs(cfg.logs, settingsOnDisk({global: home, project: paths.dir})),
+    logs: savedLogs(cfg.logs, {home, stateDir: paths.dir}),
     logRetention: cfg.logRetention,
   })
   return inSpan(
@@ -497,6 +498,7 @@ async function startEngine(engine: EngineStart): Promise<Engine> {
       agentToken,
       cfg,
       trustBrowser,
+      logs: made.logs,
       bundler: {
         transform: (code: string, id: string) => runBundlerHook(made, (plugins) => plugins.transform(code, id)),
         resolveId: (id: string, importer: string | undefined) =>

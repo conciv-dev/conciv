@@ -22,6 +22,7 @@ import type {
 } from '@conciv/types/harness-types'
 import {assertToolName} from '@conciv/types/tool-call-types'
 import type {ResolvedConcivConfig} from './config.js'
+import type {EffectiveLogs} from '@conciv/types/config-types'
 import {harnessRegistry, type HarnessRegistry, onPath, transcriptPathWithin} from '@conciv/harness'
 import {EngineId} from './lib/engine-id.js'
 import type {Maker} from '@conciv/protocol/schema/identifier'
@@ -80,7 +81,8 @@ import {makeCallContext, type ChatContext, type PluginHost, type RpcDeps} from '
 import {readModel} from '../db/read-model.js'
 import {openDb, type ConcivDb} from '../db/connection.js'
 import {sessions} from '@conciv/backend-app-api/core/session/sql'
-import {createSettingsStorage, savedLogs, settingsOnDisk} from './settings/settings-storage.js'
+import {createSettingsStorage, settingsOnDisk} from './settings/settings-storage.js'
+import {savedLogs} from '@conciv/home/log-settings'
 import type {UsageSnapshot} from '@conciv/types/usage-types'
 import mcpApp, {type McpVars} from './api/mcp.js'
 import {makeOutsideCalls} from './runtime/outside-calls.js'
@@ -481,7 +483,13 @@ export type MadeApp = {
   pluginHost: PluginHost
   home: HomeDatabase
   awaitActivation: () => Promise<void>
+  logs: EngineLogs
 } & EngineRouterBrand
+
+export type EngineLogs = {
+  readonly current: () => EffectiveLogs
+  readonly follow: (follower: (logs: EffectiveLogs) => void) => () => void
+}
 
 function makeServerHarness(harness: HarnessAdapter, cwd: string): ServerHarness {
   const history = harness.history
@@ -551,7 +559,7 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
       configProvider,
       engineId,
       log: opts.log,
-      logs: await savedLogs(opts.cfg.logs, settingsOnDisk({global: home, project: stateDir})),
+      logs: savedLogs(opts.cfg.logs, {home, stateDir}),
       logRetention: opts.cfg.logRetention,
     })
   }
@@ -750,7 +758,11 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
       if (exposesPageData(input)) {
         const answer = await askPermission(
           sessionId,
-          {action: 'logs.setLevel', resources: ['global'], metadata: {level: input.level}},
+          {
+            action: 'settings.set',
+            resources: ['global'],
+            metadata: {namespace: 'conciv', key: 'logLevel', value: input.level},
+          },
           engineLife.signal,
         )
         if (!answer.allowed) return {refused: answer.message}
@@ -769,10 +781,12 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
   })
 
   const inspectable = await settings.inspectable().catch(failedStart([settings.close]))
+  const logFollowers = new Set<(logs: EffectiveLogs) => void>()
   const logSettings = await settings
-    .followLogs(opts.cfg.logs, (logs) =>
-      Effect.runSyncWith(observability.context)(LogLevel.Service.use((levels) => levels.set(logs))),
-    )
+    .followLogs(opts.cfg.logs, (logs) => {
+      Effect.runSyncWith(observability.context)(LogLevel.Service.use((levels) => levels.set(logs)))
+      logFollowers.forEach((follower) => follower(logs))
+    })
     .catch(failedStart([settings.close]))
   const closeSettings = async (): Promise<void> => {
     logSettings.stop()
@@ -1178,6 +1192,14 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
       pluginHost,
       home,
       awaitActivation: plugins.awaitActivation,
+      logs: {
+        current: logSettings.current,
+        follow: (follower: (logs: EffectiveLogs) => void) => {
+          follower(logSettings.current())
+          logFollowers.add(follower)
+          return () => void logFollowers.delete(follower)
+        },
+      },
     },
     rpc,
   )

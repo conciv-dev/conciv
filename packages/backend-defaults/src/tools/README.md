@@ -8,7 +8,7 @@ The engine's own agent tools, `conciv_ui`, `set_log_level` and `logs_query`. `co
 
 ## Invariants
 
-- `set_log_level` asks the user through the permission flow (`logs.setLevel` on `global`) before it raises the level to `info`, `debug` or `trace`, since widget logs can carry page data (`exposesPageData`); a refusal answers `{refused}` and changes nothing.
+- `set_log_level` asks the user through the permission flow (`settings.set` on `global`, with the `conciv` namespace, the `logLevel` key and the level as metadata) before it raises the level to `info`, `debug` or `trace`, since widget logs can carry page data (`exposesPageData`); a refusal answers `{refused}` and changes nothing.
 
 - The sandbox wrapper throws `conciv_ui: server tool has no execute` when `.server()` returns no execute, and parses input with `UiInputSchema.parse` first (`server.ts`).
 
