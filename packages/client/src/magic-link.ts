@@ -6,14 +6,30 @@ function stateNextRouterSeesAsOutsideChange(state: unknown): unknown {
   return rest
 }
 
+function linkFragment(url: URL): URLSearchParams {
+  return new URLSearchParams(url.hash.replace(/^#/, ''))
+}
+
+function readMagicLinkCode(): string | undefined {
+  try {
+    return linkFragment(new URL(location.href)).get(MAGIC_LINK_PARAM) || undefined
+  } catch {
+    return undefined
+  }
+}
+
+function stripMagicLinkCode(): void {
+  try {
+    const url = new URL(location.href)
+    const fragment = linkFragment(url)
+    fragment.delete(MAGIC_LINK_PARAM)
+    url.hash = fragment.toString()
+    history.replaceState(stateNextRouterSeesAsOutsideChange(history.state), '', url.href)
+  } catch {}
+}
+
 export function consumeMagicLinkCode(): string | undefined {
-  if (typeof location === 'undefined') return undefined
-  const url = new URL(location.href)
-  const fragment = new URLSearchParams(url.hash.replace(/^#/, ''))
-  const code = fragment.get(MAGIC_LINK_PARAM)
-  if (code === null) return undefined
-  fragment.delete(MAGIC_LINK_PARAM)
-  url.hash = fragment.toString()
-  history.replaceState(stateNextRouterSeesAsOutsideChange(history.state), '', url.href)
+  const code = readMagicLinkCode()
+  if (code !== undefined) stripMagicLinkCode()
   return code
 }
