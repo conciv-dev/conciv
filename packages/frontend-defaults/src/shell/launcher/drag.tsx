@@ -189,13 +189,13 @@ export function DraggableLauncher(props: {
     el.setPointerCapture(event.pointerId)
   }
 
-  const dockedPanel = (): HTMLElement | undefined => props.dock.parts({launcher: false})[0]?.box
+  const panelBox = (): HTMLElement | undefined => props.dock.parts({launcher: false})[0]?.box
 
   const onDockPressMove = (event: PointerEvent): void => {
     const from = pressStart.dock
     if (!from) return
     if (travelled({from, event}) <= DOCK_BREAKAWAY) {
-      const panel = dockedPanel()
+      const panel = panelBox()
       if (panel && !prefersReducedMotion())
         panel.style.transform = `translate(${(event.clientX - from.x) * DOCK_PULL_RESISTANCE}px, ${(event.clientY - from.y) * DOCK_PULL_RESISTANCE}px)`
       return
@@ -204,10 +204,16 @@ export function DraggableLauncher(props: {
     morph({
       parts: props.dock.parts({launcher: false}),
       change: () => {
-        dockedPanel()?.style.removeProperty('transform')
+        panelBox()?.style.removeProperty('transform')
         spot.setDockedEdge(null)
       },
     })
+    const panel = props.open() ? panelBox() : undefined
+    if (panel) {
+      gesture.beginDrag({event, carry: panel.getBoundingClientRect()})
+      spot.element()?.setPointerCapture(event.pointerId)
+      return
+    }
     pullOffEdge(event)
   }
   const stopDockPress = (): void => {
@@ -215,7 +221,7 @@ export function DraggableLauncher(props: {
     pressStart.dock = null
     morph({
       parts: props.dock.parts({launcher: false}),
-      change: () => dockedPanel()?.style.removeProperty('transform'),
+      change: () => panelBox()?.style.removeProperty('transform'),
     })
   }
   makeEventListener(window, 'pointermove', onDockPressMove)
