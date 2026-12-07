@@ -4,7 +4,7 @@ import {readFile} from 'node:fs/promises'
 import {join, resolve} from 'node:path'
 import getPort from 'get-port'
 import {z} from 'zod'
-import {ConcivConfigSchema, readLogLevel, type ConcivConfig} from '@conciv/types/config-types'
+import {ConcivConfigSchema, readLogLevel, readLogRedact, type ConcivConfig} from '@conciv/types/config-types'
 import {startHostLog} from './host-log.js'
 import {concivStateDir} from '@conciv/home/state-dir'
 import type * as Boot from './boot.js'
@@ -16,6 +16,8 @@ export const WIDGET_START_SPECIFIER = '@conciv/widget-start'
 const WIDGET_PORT_KEY = 'NEXT_PUBLIC_CONCIV_PORT'
 
 const WIDGET_LOG_LEVEL_KEY = 'NEXT_PUBLIC_CONCIV_LOG_LEVEL'
+
+const WIDGET_LOG_REDACT_KEY = 'NEXT_PUBLIC_CONCIV_LOG_REDACT'
 
 type TurbopackConfig = {resolveAlias?: Record<string, unknown>; [key: string]: unknown}
 type WebpackEntry = () => Promise<Record<string, unknown>>
@@ -104,7 +106,10 @@ export async function withConciv<T extends object>(
   const resolved: ConcivConfig = {...options, port}
   const widgetOff = options.widget === false
   const logLevel = readLogLevel({env: process.env.CONCIV_LOG_LEVEL, config: options.logLevel})
-  const widgetEnv = widgetOff ? {} : {[WIDGET_PORT_KEY]: String(port), [WIDGET_LOG_LEVEL_KEY]: logLevel}
+  const logRedact = readLogRedact({env: process.env.CONCIV_LOG_REDACT, config: options.logRedact})
+  const widgetEnv = widgetOff
+    ? {}
+    : {[WIDGET_PORT_KEY]: String(port), [WIDGET_LOG_LEVEL_KEY]: logLevel, [WIDGET_LOG_REDACT_KEY]: String(logRedact)}
   const concivEnv = {...widgetEnv, CONCIV_OPTIONS: JSON.stringify(resolved)}
   const userEnv = widgetOff
     ? Object.fromEntries(Object.entries(baseEnv).filter(([key]) => key !== WIDGET_PORT_KEY))

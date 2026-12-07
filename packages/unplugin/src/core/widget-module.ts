@@ -25,20 +25,20 @@ const HOST_WIDGET_SETTINGS = [
   `}`,
 ]
 
-function pageMount(logLevel: LogLevel): string[] {
+function pageMount(logLevel: LogLevel, logRedact: boolean): string[] {
   return [
     `if (typeof document !== 'undefined' && !document.querySelector(${JSON.stringify(DOCK_SCRIPT_SELECTOR)}))`,
-    `  mountConciv([], ${JSON.stringify(logLevel)}).catch(logWidgetFailure)`,
+    `  mountConciv([], ${JSON.stringify(logLevel)}, ${JSON.stringify(logRedact)}).catch(logWidgetFailure)`,
   ]
 }
 
-function dockRenderer(logLevel: LogLevel): string[] {
+function dockRenderer(logLevel: LogLevel, logRedact: boolean): string[] {
   return [
     `export default function concivDockRenderer(context) {`,
     `  const entry = context.current`,
     `  const settings = {...hostWidgetSettings(), launcher: false, defaultOpen: true, surface: 'dock'}`,
     `  const engineToken = () => context.rpc.call('conciv:engine-token')`,
-    `  const conciv = createConciv({id: 'conciv', settings, engineToken, logLevel: ${JSON.stringify(logLevel)}})`,
+    `  const conciv = createConciv({id: 'conciv', settings, engineToken, logLevel: ${JSON.stringify(logLevel)}, logRedact: ${JSON.stringify(logRedact)}})`,
     `  const setInert = (inert) => {`,
     `    if (entry.domElements.panel) entry.domElements.panel.inert = inert`,
     `  }`,
@@ -63,6 +63,7 @@ export type WidgetModuleOptions = {
   readonly apiBase: string | undefined
   readonly embedEntry: string
   readonly logLevel: LogLevel
+  readonly logRedact: boolean
 }
 
 function widgetModuleSource(surface: 'page' | 'dock', options: WidgetModuleOptions): string {
@@ -75,8 +76,8 @@ function widgetModuleSource(surface: 'page' | 'dock', options: WidgetModuleOptio
     `import {logWidgetFailure} from ${JSON.stringify(WIDGET_START_SPECIFIER)}`,
     ...apiBaseLine,
     ...(surface === 'dock'
-      ? [...HOST_WIDGET_SETTINGS, ...dockRenderer(options.logLevel)]
-      : pageMount(options.logLevel)),
+      ? [...HOST_WIDGET_SETTINGS, ...dockRenderer(options.logLevel, options.logRedact)]
+      : pageMount(options.logLevel, options.logRedact)),
     '',
   ].join('\n')
 }

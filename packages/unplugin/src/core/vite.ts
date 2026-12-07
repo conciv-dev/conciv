@@ -7,7 +7,13 @@ import {crawlFrameworkPkgs} from 'vitefu'
 import {readPackageJSON} from 'pkg-types'
 import {concivStateDir, createConcivStateDir} from '@conciv/home/state-dir'
 import type {Engine, LogEntry} from '@conciv/backend/start'
-import {readLogLevel, type ConcivConfig, type ConcivSettingsInit, type LogLevel} from '@conciv/types/config-types'
+import {
+  readLogLevel,
+  readLogRedact,
+  type ConcivConfig,
+  type ConcivSettingsInit,
+  type LogLevel,
+} from '@conciv/types/config-types'
 import {installConcivBinShim} from './bin-shim.js'
 import {readEngineLine} from './engine-log.js'
 import {htmlTags, makeWidgetInject, type Middleware} from './widget-middleware.js'
@@ -433,6 +439,7 @@ export function makeViteHook(
   options: ConcivConfig = {},
   builtins: Builtins = {},
   logLevel?: LogLevel,
+  logRedact?: boolean,
 ): [DevToolsPlugin, Plugin] {
   const shutdown = createShutdownTracker()
   let engineScope = makeEngineScope()
@@ -553,6 +560,7 @@ export function makeViteHook(
         apiBase: engine === undefined ? undefined : engineApiBase(engine),
         embedEntry: builtins.embedEntry ?? '@conciv/app',
         logLevel: readLogLevel({flag: logLevel, env: process.env.CONCIV_LOG_LEVEL, config: options.logLevel}),
+        logRedact: readLogRedact({flag: logRedact, env: process.env.CONCIV_LOG_REDACT, config: options.logRedact}),
       })
     },
     transform: {

@@ -11,7 +11,7 @@ import type {
   WidgetApi,
   WidgetRpc,
 } from '@conciv/protocol/widget'
-import {readLogLevel, type ConcivSettingsInit, type LogLevel} from '@conciv/types/config-types'
+import {readLogLevel, readLogRedact, type ConcivSettingsInit, type LogLevel} from '@conciv/types/config-types'
 import {WidgetId} from '@conciv/protocol/schema/browser-tab'
 
 export type {ConcivSettingsInit} from '@conciv/types/config-types'
@@ -39,6 +39,7 @@ export type ConcivInit = {
     queryRetryDelayMs?: number
   }
   logLevel?: LogLevel
+  logRedact?: boolean
 }
 
 export type ConcivHandle = {
@@ -49,10 +50,10 @@ export type ConcivHandle = {
 
 type Mounted = {readonly scope: Scope.Closeable; readonly widget: Deferred.Deferred<WidgetApi>}
 
-function startPageLog(level: LogLevel): void {
+function startPageLog(level: LogLevel, redact: boolean): void {
   startLogger(level, {
     env: {service: 'conciv-page'},
-    redact: false,
+    redact,
     _suppressDrainWarning: true,
   })
 }
@@ -83,7 +84,7 @@ function renderWidget(init: ConcivInit, el: HTMLElement, widget: Deferred.Deferr
 }
 
 export function createConciv(init: ConcivInit = {}): ConcivHandle {
-  startPageLog(readLogLevel({config: init.logLevel}))
+  startPageLog(readLogLevel({config: init.logLevel}), readLogRedact({config: init.logRedact}))
   const mounted = Ref.makeUnsafe(Option.none<Mounted>())
 
   const release = (scope?: Scope.Closeable) =>
@@ -161,14 +162,18 @@ function insideCaptureFrame(): boolean {
   }
 }
 
-export function mountConciv(plugins: readonly PluginEntry[] = [], logLevel?: LogLevel): Promise<void> {
+export function mountConciv(
+  plugins: readonly PluginEntry[] = [],
+  logLevel?: LogLevel,
+  logRedact?: boolean,
+): Promise<void> {
   if (typeof document === 'undefined') return Promise.resolve()
   if (insideCaptureFrame()) return Promise.resolve()
   if (document.querySelector('[data-conciv-script-root]')) return Promise.resolve()
   const el = document.createElement('div')
   el.setAttribute('data-conciv-script-root', '')
   document.body.appendChild(el)
-  return createConciv({id: 'conciv', plugins, logLevel})
+  return createConciv({id: 'conciv', plugins, logLevel, logRedact})
     .mount(el)
     .catch((error: unknown) => {
       el.remove()

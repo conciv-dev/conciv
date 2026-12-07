@@ -73,7 +73,7 @@ describe('moving around settings', () => {
 })
 
 describe('settings for this project and for all projects', () => {
-  test('a value saved for all projects shows here until this project overrides it, also when another client writes it, and that client turns the widget logs on and reads them back after a reconnect, with a file path and an email as written', async () => {
+  test('a value saved for all projects shows here until this project overrides it, also when another client writes it, and that client turns the widget logs on and reads them back after a reconnect, with a file path and an email as written, and masked once another client turns redaction on', async () => {
     const user = userEvent.setup()
     const engine = shellEngine(createFakeEngine({settings: {'global:conciv': {colorScheme: 'dark'}}}))
     const otherClient = createORPCClient<EngineClient>(engine.connect().link)
@@ -100,6 +100,7 @@ describe('settings for this project and for all projects', () => {
     expect(await otherClient.logs.setLevel({level: 'debug', scope: 'widget'})).toEqual({
       engine: 'error',
       widget: 'debug',
+      redact: false,
       dropped: 0,
     })
     expect((await stored.next()).value).toMatchObject({
@@ -126,6 +127,29 @@ describe('settings for this project and for all projects', () => {
     await expect
       .poll(async () => (await afterReconnect.logs.query({text: 'a module failed to load', limit: 1})).events[0]?.data)
       .toMatchObject({url: failedImport, reporter: 'ada@example.com'})
+
+    expect(await afterReconnect.logs.setRedact({redact: true})).toEqual({
+      engine: 'error',
+      widget: 'debug',
+      redact: true,
+      dropped: 0,
+    })
+    await expect
+      .poll(async () => (await afterReconnect.logs.query({text: 'the widget log level is in force', limit: 10})).events)
+      .toHaveLength(3)
+    log.warn({
+      action: 'module load',
+      message: 'a module failed to load again',
+      url: failedImport,
+      cwd: '/Users/ada@example.com/app',
+      context: {reporter: 'ada@example.com'},
+    })
+    await expect
+      .poll(
+        async () =>
+          (await afterReconnect.logs.query({text: 'a module failed to load again', limit: 1})).events[0]?.data,
+      )
+      .toMatchObject({url: failedImport, cwd: '/Users/ada@example.com/app', context: {reporter: '[REDACTED]'}})
   })
 })
 

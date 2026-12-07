@@ -16,10 +16,10 @@ function readEvents(batch: readonly DrainContext[]) {
   })
 }
 
-function applyLevel(level: LogLevel, drain: (context: DrainContext) => void): void {
+function applyLevel(level: LogLevel, redact: boolean, drain: (context: DrainContext) => void): void {
   startLogger(level, {
     env: {service: 'conciv-widget'},
-    redact: false,
+    redact,
     pretty: false,
     silent: true,
     drain,
@@ -29,7 +29,7 @@ function applyLevel(level: LogLevel, drain: (context: DrainContext) => void): vo
 function followLevels(rpc: EngineClient, drain: (context: DrainContext) => void, signal: AbortSignal): Promise<void> {
   return rpc.logs.level(undefined, {signal}).then(async (levels) => {
     for await (const current of levels) {
-      applyLevel(current.widget, drain)
+      applyLevel(current.widget, current.redact, drain)
       log.debug({action: 'widget log level', message: 'the widget log level is in force', level: current.widget})
     }
   })
@@ -51,7 +51,7 @@ export function startWidgetLog(
   })(async (batch) => {
     await rpc.logs.write({events: readEvents(batch)}, {signal})
   })
-  applyLevel('off', drain)
+  applyLevel('off', false, drain)
   const live: {following: AbortController | undefined} = {following: undefined}
   const stopFollowing = (): void => {
     live.following?.abort()
@@ -77,7 +77,7 @@ export function startWidgetLog(
     () => {
       unsubscribe?.()
       stopFollowing()
-      applyLevel('off', drain)
+      applyLevel('off', false, drain)
     },
     {once: true},
   )
