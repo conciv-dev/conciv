@@ -59,15 +59,16 @@ running engine, or the engine rejects the origin.
 Every ask goes through one place: the engine's permission service, in `@conciv/backend-app-api`. `permission.assert`
 (`packages/backend-app-api/src/core/permission.ts:268-290`) checks the session's rules; `deny` fails at
 once with a blocked error, `allow` runs, and `ask` publishes `Permission.Event.Asked` and waits on
-the user's reply with no timeout. The engine turns every `Asked` event into a card in the session's chat
-stream and every `Replied` event into a settled card (`followPermissionCards`,
-`packages/backend-defaults/src/engine/runtime/permission-cards.ts:189-202`). A call stuck on a card is waiting on the
-user, not hung.
+the user's reply with no timeout. The engine turns every `Asked`, `Replied` and `Cancelled` event into TanStack's
+`sandbox.approval` activity row in the session's thread, shown live and saved (`followPermissionRows`,
+`packages/backend-defaults/src/engine/runtime/permission-rows.ts`): `pending` while the ask waits, then `granted` or
+`denied` (`detail.ended: 'cancelled'` when its run ended first). A call stuck on a pending row is waiting on the user,
+not hung.
 
-- **Plugin tools** ask through their call's own `tool.permission.assert`. In a chat turn the call runs
-  inside `settlingAsks` (`packages/backend-defaults/src/engine/app.ts:832`); from outside a turn (external MCP, the
+- **Plugin tools** ask through their call's own `tool.permission.assert`, so the ask names that call. In a chat turn
+  the call runs in the code-mode program; from outside a turn (external MCP, the
   `conciv` CLI, raw RPC) `registry.invoke` runs it the same way (`runPluginTool`,
-  `packages/backend-defaults/src/engine/api/rpc/router.ts:222-235`). Either way the call waits on the card: allow runs
+  `packages/backend-defaults/src/engine/api/rpc/router.ts`). Either way the call waits on the ask: allow runs
   the tool. A reject in a chat turn becomes the tool result `The user denied running tool "<name>".
   Do not retry it; continue without it.` (`approvalDenied`, `packages/backend-defaults/src/ai/approval-denied.ts:4-6`,
   mapped in `packages/backend-defaults/src/code-mode.ts:102-107`); through `registry.invoke` it answers
@@ -79,10 +80,10 @@ user, not hung.
   `packages/backend-defaults/src/ai/tool-bridge-server.ts:43-53`); an ACP CLI (Gemini) asks through
   `onPermissionRequest` (`askPermission`, `packages/harness/src/gemini-cli/gemini-cli.ts:41-51`, wired at
   `packages/harness/src/gemini-cli/gemini-cli.ts:58`). Both land in `askForHarness`
-  (`packages/backend-defaults/src/engine/runtime/permission-cards.ts:243-267`), which calls `permission.assert` and waits
-  on the card: allow lets the CLI run the command, reject answers the CLI with
+  (`packages/backend-defaults/src/engine/runtime/permission-cards.ts`), which calls `permission.assert` with the
+  CLI's tool call id and waits on the ask: allow lets the CLI run the command, reject answers the CLI with
   `The user rejected <action> <resources>.` Conciv keeps no allow, ask or deny list of its own; a
-  command stuck on a card is the CLI asking.
+  command stuck on a pending row is the CLI asking.
 - **The same command asked twice.** Only `always` is remembered: replying `always` to a request that
   carries `save` patterns stores them and releases every other pending ask they now allow
   (`reply`, `packages/backend-app-api/src/core/permission.ts:305-361`). `once` lets this call through and
@@ -99,22 +100,20 @@ user, not hung.
   its own prompt). Either is a harness/CLI problem, not an ask; see the conciv-harness skill if
   you're debugging a specific adapter.
 
-## Failure scenario 4: a permission card never resolves
+## Failure scenario 4: a permission ask never resolves
 
 - **The request is already gone when the click lands.** `answerPermission` answers `gone` for an id the
   permission service no longer holds and `foreign` for one owned by another session
-  (`packages/backend-defaults/src/engine/runtime/permission-cards.ts:269-290`). `decidePermissionCard` drops a `gone` card
-  and returns `false` for anything but `replied`
-  (`packages/backend-defaults/src/engine/runtime/permission-cards.ts:308-316`), and the RPC turns that into
-  `UNKNOWN_REQUEST` (`packages/backend-defaults/src/engine/api/rpc/router.ts:96-110`), so a second click on an answered card
-  surfaces as "no pending approval", not silence.
-- **A card lives exactly as long as its ask.** Pending cards are read from the permission service's
-  pending list (`pendingPermissionCards`, `packages/backend-defaults/src/engine/runtime/permission-cards.ts:204-212`),
-  which a reload hydrates through `pendingPermissions` (`packages/backend-defaults/src/engine/app.ts:900`). An ask ends
-  with its run: the waiting `assert` removes its request when it is interrupted
-  (`packages/backend-app-api/src/core/permission.ts:281-285`), and `settlingAsks` then settles every card of
-  that run left unanswered (`packages/backend-defaults/src/engine/runtime/permission-cards.ts:214-237`). A card that
-  survives a reload is still answerable; one whose run stopped is gone.
+  (`packages/backend-defaults/src/engine/runtime/permission-cards.ts`). `decidePermissionCard` marks the saved row of a
+  `gone` ask cancelled and returns `false` for anything but `replied`, and the RPC turns that into `UNKNOWN_REQUEST`
+  (`packages/backend-defaults/src/engine/api/rpc/router.ts`), so a second click on an answered ask surfaces as
+  "no pending approval", not silence.
+- **A pending row lives exactly as long as its ask.** The widget lists the thread's pending `sandbox.approval` rows
+  (`pendingAsks`, `packages/types/src/permission-rows.ts`). An ask ends with its run: the waiting `assert` removes its
+  request when it is interrupted and publishes `permission.cancelled`, and its row reads cancelled. A row still pending
+  in the saved thread whose ask the engine no longer holds (the engine restarted) is marked cancelled when the thread
+  hydrates (`deadRows`, `packages/backend-defaults/src/engine/runtime/permission-rows.ts`). A pending row after a reload
+  is still answerable.
 - **Approving resumes the waiting call.** `reply` completes the ask the tool call is waiting on, so the
   tool runs at the click (`packages/backend-app-api/src/core/permission.ts:305-359`). The Claude harness
   waits up to `MCP_TOOL_TIMEOUT` for that answer (`packages/harness/src/claude/chat.ts:55`).

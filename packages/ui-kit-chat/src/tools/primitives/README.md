@@ -17,6 +17,7 @@ Headless pieces for tool-call rendering: status derivation, toolkit definition, 
 - `tool-status.ts:toolStatus` precedence: `approval-requested` part, error result, complete (result, part state or output), else running.
 - `tool-util.ts:parseInput` tries `part.input`, then JSON-parsed `part.arguments`, and returns `undefined` on any failure.
 - `tool-row.ts` caps labels at `MAX_LABEL_LENGTH` (12) and targets at `MAX_TARGET_LENGTH` (160).
+- `tool-row.ts`: a passed call the user allowed (`approval.approved`, from its `sandbox.approval` row) reads `allowed`, or `allowed always` when the answer was always; a result outcome, or an embedded card's own meta, comes first.
 - `usePermission` and `useToolFallback` throw outside their roots.
 
 ## Side Effects
