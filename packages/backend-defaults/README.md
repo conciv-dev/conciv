@@ -30,7 +30,7 @@ last set with `conciv logs level` (`logs.setLevel`, saved per side in the engine
 restart), the config's `logLevel`, then `error`. It can change while the engine runs
 (`src/util/observability/log-level.ts`); a line below it is dropped before it is formatted. At any level other than
 `off`, every engine Effect log line, and every widget event the widget sends through `logs.write` (`source: 'client'`,
-not redacted), is stored in the engine database's `log_events` table (`src/util/observability/log-store.ts`,
+redacted in the widget only while redaction is on), is stored in the engine database's `log_events` table (`src/util/observability/log-store.ts`,
 shaped as `@evlog/nuxthub`'s `evlog_events`, batched by evlog's drain pipeline into one insert, retried on
 `SQLITE_BUSY`); it also goes to the host's `log.emit` sink when the host gave one (the dev server and `conciv-try`
 print warnings and errors from it), or to stderr when it gave none, and to OTLP when an endpoint is set. An insert that
@@ -59,6 +59,18 @@ fills its column only when it has that column's type, else it stays in `data`. T
 is not a log: it always reaches the host sink.
 
 - `CONCIV_LOG_LEVEL`: `off`, `error` (the default), `warn`, `info`, `debug` or `trace`, in any case.
+- `CONCIV_LOG_REDACT`: `1`, `true` or `on` turns log redaction on, `0`, `false` or `off` turns it off, in any case.
+
+Logs are written as they are by default: conciv is a devtool, so emails, paths and tokens stay. Redaction is off unless
+turned on, and then every conciv logger masks with one rule set, `LOG_REDACTION` in `@conciv/errors` (evlog's `bearer`,
+`iban`, `creditCard`, `ipv4`, `phone`, `jwt` and `secrets`, plus an email pattern that leaves a file path such as a Vite
+dep path intact), each match replaced by `[REDACTED]`. At start it is, first found: `CONCIV_LOG_REDACT`, the value last
+set with `conciv logs redact on|off` (`logs.setRedact`, saved in the `kv` table as `conciv:log-redact`), the config's
+`logRedact`, then off; the Insights Logs toolbar has a Redact switch for it. `logs.level` answers it as `redact`. While
+it is on the engine's store, host or stderr and OTLP sinks each redact the event they write with `redactLogFields`
+(`@conciv/errors`), read per event, and the widget's and the page's loggers redact before they send. The CLI's own
+logger follows `--log-redact` or `CONCIV_LOG_REDACT`, and the bundler host's and `conciv-try`'s follow
+`CONCIV_LOG_REDACT` and the config.
 
 To look at a slow turn locally, run a viewer that accepts OTLP over HTTP, for example Jaeger:
 
