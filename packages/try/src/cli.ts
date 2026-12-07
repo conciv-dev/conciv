@@ -74,6 +74,7 @@ const main = defineCommand({
     origin: {type: 'string', description: 'override the allowed browser origin (testing only)'},
   },
   run: async ({args}) => {
+    if (args.workspace === '.') startTryLog(process.cwd())
     const interactive = process.stdout.isTTY === true
     const onEvent = interactive ? clackUi(args.token) : plainUi(args.token)
     const engine = await runConnect({
@@ -95,8 +96,8 @@ const main = defineCommand({
 })
 
 export function runCli(): void {
-  startTryLog()
   const rawArgs = process.argv.slice(2)
+  startTryLog(undefined)
   if (rawArgs.includes('--help') || rawArgs.includes('-h')) {
     void runMain(main)
     return

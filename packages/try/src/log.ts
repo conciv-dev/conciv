@@ -1,11 +1,11 @@
 import {startLogger} from '@conciv/errors'
-import {readLogLevel, readLogRedact} from '@conciv/types/config-types'
+import {projectLogs} from '@conciv/home/log-settings'
 
-export function startTryLog(): void {
-  const level = readLogLevel({env: process.env.CONCIV_LOG_LEVEL})
-  startLogger(level, {
+export function startTryLog(workspace: string | undefined): void {
+  const logs = projectLogs({root: workspace, env: process.env})
+  startLogger(logs.level, {
     env: {service: 'conciv-try'},
-    redact: readLogRedact({env: process.env.CONCIV_LOG_REDACT}),
+    redact: logs.redact,
     pretty: false,
     silent: true,
     _suppressDrainWarning: true,

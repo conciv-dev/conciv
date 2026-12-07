@@ -2,7 +2,8 @@ import {parse, printHelp, printVersion} from '@bomb.sh/router'
 import {z} from 'zod'
 import {ToolCommandSignatureSchema} from '@conciv/protocol'
 import {SessionId} from '@conciv/types/chat-types'
-import {readLogLevel, readLogRedact, type LogLevel} from '@conciv/types/config-types'
+import {LogLevelSchema, type EffectiveLogs} from '@conciv/types/config-types'
+import {projectLogs} from '@conciv/home/log-settings'
 import {routeFailure} from './arguments.js'
 import {readableOutput, writeFailure, writeOutcome} from './envelope.js'
 import {startCliLog} from './log.js'
@@ -31,7 +32,8 @@ type Parsed = ReturnType<typeof parse<typeof main>>
 
 export async function runCli(app: typeof main, argv: string[]): Promise<number> {
   try {
-    startCliLog(flaggedLogLevel(argv), flaggedLogRedact(argv))
+    const logs = flaggedLogs(argv, projectLogs({root: process.cwd(), env: process.env}))
+    startCliLog(logs.level, logs.redact)
     const tab = SessionId.safeParse(readFlag(argv, TAB_FLAG)).data ?? null
     const result = await settle(parse(app, {argv}), {tab})
     if (!result.ok) throw await routeFailure(result)
@@ -82,12 +84,13 @@ function readableFailures(argv: string[]): boolean {
   return readableOutput(readFlags(argv).includes(JSON_FLAG))
 }
 
-function flaggedLogLevel(argv: string[]): LogLevel {
-  const verbose = readFlags(argv).includes(VERBOSE_FLAG) ? 'debug' : undefined
-  return readLogLevel({flag: readFlag(argv, LOG_LEVEL_FLAG) ?? verbose, env: process.env.CONCIV_LOG_LEVEL})
+function flaggedLevel(argv: string[]): string | undefined {
+  return readFlag(argv, LOG_LEVEL_FLAG) ?? (readFlags(argv).includes(VERBOSE_FLAG) ? 'debug' : undefined)
 }
 
-function flaggedLogRedact(argv: string[]): boolean {
-  const flag = readFlags(argv).includes(LOG_REDACT_FLAG) ? true : undefined
-  return readLogRedact({flag, env: process.env.CONCIV_LOG_REDACT})
+function flaggedLogs(argv: string[], saved: EffectiveLogs): Pick<EffectiveLogs, 'level' | 'redact'> {
+  return {
+    level: LogLevelSchema.safeParse(flaggedLevel(argv)).data ?? saved.level,
+    redact: readFlags(argv).includes(LOG_REDACT_FLAG) || saved.redact,
+  }
 }

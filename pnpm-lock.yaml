@@ -5776,6 +5776,9 @@ importers:
       '@conciv/harness':
         specifier: workspace:^
         version: link:../harness
+      '@conciv/home':
+        specifier: workspace:^
+        version: link:../home
       '@conciv/types':
         specifier: workspace:^
         version: link:../types
