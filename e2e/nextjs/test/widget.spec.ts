@@ -20,8 +20,8 @@ test.describe('the widget on a next page', () => {
 
     pageCode.resolve()
     await expect(page.getByText('Page hydrated')).toBeVisible()
+    await page.unrouteAll({behavior: 'wait'})
     await expect(page).not.toHaveURL(/conciv_otp=/)
     await expectWidgetBoots(page, failures)
-    await page.unrouteAll({behavior: 'wait'})
   })
 })
