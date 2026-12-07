@@ -129,7 +129,6 @@ export function DraggableLauncher(props: {
   working: () => boolean
   waiting: () => number
   togglePanel: () => void
-  onRestore: () => void
   tabRef: (element: HTMLButtonElement) => void
   placeRef: (element: HTMLElement) => void
   children: (launcher: {footer: Accessor<boolean>; consumeClick: () => boolean}) => JSX.Element
@@ -298,7 +297,7 @@ export function DraggableLauncher(props: {
     }
     spot.setDockedEdge(null)
     spot.persist()
-    props.onRestore()
+    props.togglePanel()
   }
 
   const onKeyDown = (event: KeyboardEvent): void => {

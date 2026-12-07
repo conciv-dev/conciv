@@ -104,7 +104,6 @@ export function ShellFab(props: {
   magnetic: Kept<boolean>
   layers: LayerStack
 }): JSX.Element {
-  const launcher: {element: HTMLButtonElement | undefined} = {element: undefined}
   const waitingLabel = createMemo(() => waitingSummary(props.waiting()))
   const liveBadge = (): string | null => (props.locked() ? UNAUTHORIZED_BADGE : waitingLabel())
   const badge = createMemo<string | null>((shown) => (props.layout.held() ? shown : liveBadge()), untrack(liveBadge))
@@ -128,7 +127,6 @@ export function ShellFab(props: {
       working={props.working}
       waiting={() => props.waiting().length}
       togglePanel={props.onToggle}
-      onRestore={() => launcher.element?.focus()}
       tabRef={props.tabRef}
       placeRef={props.placeRef}
     >
@@ -142,7 +140,6 @@ export function ShellFab(props: {
             <Tooltip.Trigger
               type="button"
               ref={(element) => {
-                launcher.element = element
                 props.ref(element)
                 activateOnClick(element, () => {
                   if (!place.consumeClick()) props.onToggle()

@@ -209,7 +209,7 @@ describe('notices', () => {
 })
 
 describe('phone width', () => {
-  test('the panel opens as a bottom sheet the grabber resizes from the keyboard, the launcher floats over it, and the edges tuck the launcher instead of docking', async () => {
+  test('the panel opens as a bottom sheet the grabber resizes from the keyboard, the launcher floats over it, and the edges tuck the launcher instead of docking into a tab that opens the panel', async () => {
     await page.viewport(375, 800)
     const user = userEvent.setup()
     await mountShell({engine: shellEngine(), initialEntries: ['/']})
@@ -241,8 +241,8 @@ describe('phone width', () => {
       {keys: '[/MouseLeft]'},
     ])
     await user.click(await screen.findByRole('button', {name: 'Show conciv launcher'}))
-    await expect.element(await screen.findByRole('button', {name: 'Open conciv chat'})).toHaveFocus()
-    await expect.element(panel).not.toBeVisible()
+    await expect.element(panel).toBeVisible()
+    expect(screen.queryByRole('button', {name: 'Show conciv launcher'})).not.toBeInTheDocument()
   })
 
   test('a plugin view is a status bar tab that keeps what the user typed, its drawer goes back to where it opened, and the last tab of a full bar comes into view when it is shown and when it takes the focus', async () => {
@@ -296,7 +296,7 @@ describe('phone width', () => {
 })
 
 describe('tucking and docking the launcher', () => {
-  test('the launcher dragged past the top edge tucks into a tab that brings it back with focus, the launcher of an open panel dragged past the top edge tucks and closes the panel, released on the left strip it docks the closed panel into a tab at that height that opens it docked with one width separator and takes the focus at the same height after a minimize, the Panel position menu floats it and docks it again, a drag inside the session options leaves it docked, a short pull on the grip atop the header leaves it docked and a long one carries it out with the grabbed point of the header under the pointer and, released past the top edge, open with no tab, the foot mascot shows its tooltip and minimizes it while a click on the empty foot bar does not, Escape closes it, a pull up from the empty foot bar drags the mascot out under the pointer, the Position setting shows it floating and moves it to the right, resetting the position and size floats it at its default size, and released on the right strip it docks there the same way', async () => {
+  test('the launcher dragged past the top edge tucks into a tab whose click brings it back and opens the panel, the launcher of an open panel dragged past the top edge tucks and closes the panel, released on the left strip it docks the closed panel into a tab at that height that opens it docked with one width separator and takes the focus at the same height after a minimize, the Panel position menu floats it and docks it again, a drag inside the session options leaves it docked, a short pull on the grip atop the header leaves it docked and a long one carries it out with the grabbed point of the header under the pointer and, released past the top edge, open with no tab, the foot mascot shows its tooltip and minimizes it while a click on the empty foot bar does not, Escape closes it, a pull up from the empty foot bar drags the mascot out under the pointer, the Position setting shows it floating and moves it to the right, resetting the position and size floats it at its default size, and released on the right strip it docks there the same way', async () => {
     const user = userEvent.setup()
     await mountShell({engine: placedEngine(SIZE), initialEntries: ['/']})
     const dragLauncher = async (name: string, coords: {x: number; y: number}) =>
@@ -311,16 +311,16 @@ describe('tucking and docking the launcher', () => {
     expect(tab).toBeVisible()
     expect(screen.queryByRole('button', {name: 'Open conciv chat'})).not.toBeInTheDocument()
     await user.click(tab)
-    const restored = await screen.findByRole('button', {name: 'Open conciv chat'})
-    await expect.element(restored).toHaveFocus()
+    const panel = await screen.findByRole('dialog', {name: 'conciv chat agent'})
+    await expect.element(panel).toBeVisible()
     expect(screen.queryByRole('button', {name: 'Show conciv launcher'})).not.toBeInTheDocument()
 
-    await user.click(restored)
-    const panel = await screen.findByRole('dialog', {name: 'conciv chat agent'})
     await dragLauncher('Minimize conciv chat', {x: 640, y: -40})
     await expect.element(panel).not.toBeVisible()
     await user.click(await screen.findByRole('button', {name: 'Show conciv launcher'}))
-    await expect.element(page.getByRole('button', {name: 'Open conciv chat'})).toHaveFocus()
+    await expect.element(panel).toBeVisible()
+    await user.click(await screen.findByRole('button', {name: 'Minimize conciv chat'}))
+    await expect.element(panel).not.toBeVisible()
 
     await dragLauncher('Open conciv chat', {x: 20, y: 400})
     expect(tabAt(4)).toBe(await screen.findByRole('button', {name: 'Show conciv launcher'}))
