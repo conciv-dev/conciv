@@ -7,10 +7,9 @@ import {PANEL} from '@internal/uno-preset/panel'
 import type {Kept} from '../launcher/kept.js'
 import {remToPx, viewportHeight, type Box, type LauncherLayout, type Size} from '../launcher/layout.js'
 import type {LauncherDrag} from '../launcher/drag.js'
-import {GUTTER, clampSize, freeHeight, placePanel, readSide, type Placed} from '../launcher/boxes.js'
+import {GUTTER, clampSize, freeHeight, panelMinSize, placePanel, readSide, type Placed} from '../launcher/boxes.js'
 import type {Side} from '../launcher/place.js'
 
-const PANEL_MIN_REM: Size = {width: 22.5, height: 22.5}
 const COLLAPSE_BELOW: number | null = null
 export const SHEET_DEFAULT = 0.7
 
@@ -24,7 +23,7 @@ const HALF_PIXEL = 0.5
 export type Axis = FloatingPanelAxis
 
 export function panelMin(): Size {
-  return {width: remToPx(PANEL_MIN_REM.width), height: remToPx(PANEL_MIN_REM.height)}
+  return panelMinSize(remToPx(1))
 }
 
 export function panelDefault(): Size {

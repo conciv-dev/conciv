@@ -23,6 +23,7 @@ const TAB_PAD = 8
 const FOOT_HEIGHT = 54
 const DOCK_MAX_FRACTION = 0.9
 const PULL_RESISTANCE = 1 / 3
+const PANEL_MIN_REM: Size = {width: 22.5, height: 22.5}
 
 export type Placed = Box & Side
 type PartBox = {box: Box; shown: boolean}
@@ -43,10 +44,15 @@ export type BoxesInput = {
   dockHeight: number
   phone: boolean
   dockAllowed: boolean
+  rem: number
 }
 
 type Docked = Extract<Settled, {kind: 'docked'}>
 type Marks = Boxes['marks']
+
+export function panelMinSize(rem: number): Size {
+  return {width: PANEL_MIN_REM.width * rem, height: PANEL_MIN_REM.height * rem}
+}
 
 export function readSide(options: {launcher: Box | null; viewport: Size}): Side {
   const {launcher, viewport} = options
@@ -162,7 +168,10 @@ function footBox(drawer: Box): Box {
 
 function sheetBox(input: BoxesInput): Box {
   const {viewport} = input
-  const height = Math.min(viewport.height - GUTTER, input.sheet * viewport.height)
+  const height = Math.max(
+    panelMinSize(input.rem).height,
+    Math.min(viewport.height - GUTTER, input.sheet * viewport.height),
+  )
   return {left: 0, top: viewport.height - height, width: viewport.width, height}
 }
 
@@ -189,15 +198,16 @@ function carriedSide(options: {launcher: Box; viewport: Size; carry: Carry | nul
   return fits ? carry.side : {...carry.side, vertical: natural.vertical}
 }
 
-function floatingPanel(options: {launcher: Box; input: BoxesInput; carry: Carry | null}): Placed {
-  const {launcher, input, carry} = options
+function floatingPanel(options: {launcher: Box; input: BoxesInput; carry: Carry | null; held: boolean}): Placed {
+  const {launcher, input, carry, held} = options
   const {viewport} = input
   const side = carriedSide({launcher, viewport, carry})
   const max = {
     width: Math.max(0, viewport.width - GUTTER * 2),
     height: Math.max(0, freeHeight({launcher, viewport, vertical: side.vertical})),
   }
-  const size = clampSize({size: input.panel, max, min: {width: 0, height: 0}})
+  const fitted = clampSize({size: input.panel, max, min: panelMinSize(input.rem)})
+  const size = held && carry ? {...fitted, height: Math.min(fitted.height, carry.height)} : fitted
   return placePanel({launcher, size, viewport, side})
 }
 
@@ -227,9 +237,15 @@ function marksAt(options: {input: BoxesInput; gesture: Gesture; edges: boolean})
   return {corner, edge: off ?? nearEdge({pointer: readPointer(gesture), viewport})}
 }
 
-function floatingBoxes(options: {input: BoxesInput; launcher: Box; carry: Carry | null; marks: Marks}): Boxes {
-  const {input, launcher, carry, marks} = options
-  const {vertical, horizontal, ...placed} = floatingPanel({launcher, input, carry})
+function floatingBoxes(options: {
+  input: BoxesInput
+  launcher: Box
+  carry: Carry | null
+  held: boolean
+  marks: Marks
+}): Boxes {
+  const {input, launcher, carry, held, marks} = options
+  const {vertical, horizontal, ...placed} = floatingPanel({launcher, input, carry, held})
   return {
     launcher: {box: launcher, shown: true, foot: false},
     panel: {box: input.phone ? sheetBox(input) : placed, shown: input.open, side: {vertical, horizontal}},
@@ -279,6 +295,7 @@ export function layoutBoxes(input: BoxesInput): Boxes {
       input,
       launcher: {left: gesture.at.x, top: gesture.at.y, ...input.launcher},
       carry: gesture.carry,
+      held: false,
       marks: marksAt({input, gesture, edges: state.phase === 'dragging'}),
     })
   }
@@ -286,5 +303,6 @@ export function layoutBoxes(input: BoxesInput): Boxes {
   if (place.kind === 'docked' && input.dockAllowed)
     return dockedBoxes({input, place, pull: state.phase === 'pulling' ? state.gesture : null, marks: none})
   const launcher = spotBox({spot: readHome(place), viewport, launcher: input.launcher})
-  return floatingBoxes({input, launcher, carry: null, marks: none})
+  const carry = state.phase === 'idle' && input.open && place.kind === 'floating' ? state.carry : null
+  return floatingBoxes({input, launcher, carry, held: true, marks: none})
 }

@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest'
 import {layoutBoxes, type BoxesInput} from '../../src/shell/launcher/boxes.js'
-import type {Gesture, PlaceState, Settled, Spot} from '../../src/shell/launcher/place.js'
+import type {Carry, Gesture, PlaceState, Settled, Spot} from '../../src/shell/launcher/place.js'
 
 describe('every box comes from the place', () => {
   const home: Spot = {kind: 'corner', corner: 'bottom-right'}
@@ -11,7 +11,7 @@ describe('every box comes from the place', () => {
     tab: 50,
     home,
   })
-  const idle = (place: Settled): PlaceState => ({phase: 'idle', place})
+  const idle = (place: Settled): PlaceState => ({phase: 'idle', place, carry: null})
   const input = (state: PlaceState, change: Partial<BoxesInput> = {}): BoxesInput => ({
     state,
     open: false,
@@ -23,6 +23,7 @@ describe('every box comes from the place', () => {
     dockHeight: 400,
     phone: false,
     dockAllowed: true,
+    rem: 16,
     ...change,
   })
   const gesture = (change: Partial<Gesture>): Gesture => ({
@@ -116,6 +117,26 @@ describe('every box comes from the place', () => {
     expect(refused.launcher.box).toEqual({left: 1212, top: 732, width: 52, height: 52})
     expect(refused.launcher.shown).toBe(true)
     expect(refused.tab).toBeNull()
+  })
+
+  it('the phone sheet keeps the panel minimum in a short window', () => {
+    const short = layoutBoxes(input(idle(corner), {phone: true, open: true, viewport: {width: 600, height: 450}}))
+    expect(short.panel.box).toEqual({left: 0, top: 90, width: 600, height: 360})
+  })
+
+  it('an open floating panel keeps the side and height it was carried at after the drop', () => {
+    const place: Settled = {kind: 'floating', spot: {kind: 'point', x: 50, y: 50}}
+    const carry = {side: {vertical: 'below', horizontal: 'left'}, height: 300} satisfies Carry
+    const natural = layoutBoxes(input(idle(place), {open: true}))
+    expect(natural.panel.side).toEqual({vertical: 'above', horizontal: 'right'})
+
+    const kept = layoutBoxes(input({phase: 'idle', place, carry}, {open: true}))
+    expect(kept.launcher.box).toEqual({left: 614, top: 374, width: 52, height: 52})
+    expect(kept.panel).toEqual({
+      box: {left: 614, top: 434, width: 500, height: 300},
+      shown: true,
+      side: {vertical: 'below', horizontal: 'left'},
+    })
   })
 
   it('dragging puts the launcher at the gesture and marks the hot edge', () => {

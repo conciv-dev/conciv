@@ -25,7 +25,7 @@ export type Gesture = {
   on: 'launcher' | 'tab' | 'header' | 'foot'
 }
 export type PlaceState =
-  | {phase: 'idle'; place: Settled}
+  | {phase: 'idle'; place: Settled; carry: Carry | null}
   | {phase: 'pressed' | 'dragging' | 'throwing'; place: Settled; gesture: Gesture}
   | {phase: 'pulling'; place: Extract<Settled, {kind: 'docked'}>; gesture: Gesture}
 
