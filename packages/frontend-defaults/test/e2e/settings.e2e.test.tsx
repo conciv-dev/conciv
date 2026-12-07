@@ -293,10 +293,12 @@ describe('the general settings change the panel', () => {
     expect(screen.getByRole('radio', {name: 'Wide'})).toBeChecked()
     expect(screen.getByRole('combobox', {name: 'Launcher'})).toHaveTextContent('Hidden')
     expect(screen.queryByRole('button', {name: 'Minimize conciv chat'})).not.toBeInTheDocument()
+    expect(screen.queryByRole('combobox', {name: 'Position'})).not.toBeInTheDocument()
 
     await user.click(screen.getByRole('combobox', {name: 'Launcher'}))
     await user.click(await screen.findByRole('option', {name: 'Mascot'}))
     expect(await screen.findByRole('button', {name: 'Minimize conciv chat'})).toBeVisible()
+    expect(await screen.findByRole('combobox', {name: 'Position'})).toBeVisible()
 
     render(() => <p>The host page</p>)
     await user.click(screen.getByText('The host page'))

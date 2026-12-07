@@ -1,5 +1,5 @@
 import {createLazyFileRoute} from '@tanstack/solid-router'
-import type {JSX} from 'solid-js'
+import {Show, type JSX} from 'solid-js'
 import {SKIN_NAMES} from '@conciv/ui-kit-system'
 import {useHostTheme, usePreferences} from '../app/context.js'
 import {usePanelChrome} from '../app/panel-chrome.js'
@@ -91,12 +91,14 @@ function GeneralSettings(): JSX.Element {
                 <field.SwitchField label="Close on outside click" hint="Clicking the page closes the panel." />
               )}
             </form.AppField>
-            <SelectRow
-              label="Position"
-              options={PANEL_POSITIONS}
-              value={place.dock.side() ?? 'float'}
-              onValueChange={(value) => chooseDock({dock: place.dock, value})}
-            />
+            <Show when={place.dock.launcher.allowed()}>
+              <SelectRow
+                label="Position"
+                options={PANEL_POSITIONS}
+                value={place.dock.side() ?? 'float'}
+                onValueChange={(value) => chooseDock({dock: place.dock, value})}
+              />
+            </Show>
           </Group>
           <PluginSettingsSections page="general" section="general" />
           <PluginSettingsSections page="general" />
