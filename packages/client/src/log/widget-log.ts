@@ -73,14 +73,17 @@ export function startWidgetLog(
         if (live.following === following) live.following = undefined
       })
   }
+  const backToPage = (): void => {
+    stopFollowing()
+    startPageLog(pageLevel)
+  }
   follow()
-  const unsubscribe = connection?.subscribeReachability((reachable) => (reachable ? follow() : stopFollowing()))
+  const unsubscribe = connection?.subscribeReachability((reachable) => (reachable ? follow() : backToPage()))
   signal.addEventListener(
     'abort',
     () => {
       unsubscribe?.()
-      stopFollowing()
-      startPageLog(pageLevel)
+      backToPage()
     },
     {once: true},
   )
