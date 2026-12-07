@@ -1,5 +1,5 @@
 import {Formatter, Logger} from 'effect'
-import {redactLogFields} from '@conciv/errors'
+import {redactLogFields} from './redact.js'
 
 type Structured = ReturnType<typeof Logger.formatStructured.log>
 

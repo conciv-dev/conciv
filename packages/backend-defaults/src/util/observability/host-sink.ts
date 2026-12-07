@@ -2,7 +2,7 @@ import {Effect, Formatter, Logger} from 'effect'
 import {invert} from 'es-toolkit'
 import type {WideEvent} from 'evlog'
 import type {EventLevel} from '@conciv/protocol'
-import {redactLogFields} from '@conciv/errors'
+import {redactLogFields} from './redact.js'
 
 export type LogLevel = EventLevel
 

@@ -2,7 +2,8 @@ import {Effect, Layer, Scope} from 'effect'
 import {OtlpLogger, OtlpSerialization, type OtlpResource} from 'effect/observability'
 import {gate, type Enabled} from './log-level.js'
 import {makeRunId} from './shared.js'
-import {observabilityErrors, redactLogFields} from '@conciv/errors'
+import {observabilityErrors} from '@conciv/errors'
+import {redactLogFields} from './redact.js'
 
 export interface Options {
   readonly endpoint?: string
