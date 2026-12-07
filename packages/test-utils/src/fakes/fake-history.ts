@@ -1,9 +1,9 @@
-import type {WidgetHistoryRead, WidgetHistoryWrite} from '@conciv/protocol/schema/browser-tab'
+import type {HistoryCommand, WidgetHistoryAppend, WidgetHistoryRead} from '@conciv/protocol/schema/browser-tab'
 import type {FakeEngineHandlers} from './fake-types.js'
 
-type Row = {value: string; writer: string}
+type Row = {commands: HistoryCommand[]; writer: string}
 
-const EMPTY_HISTORY = JSON.stringify({entries: [{href: '/'}], index: 0})
+const COMMANDS_PER_TAB = 1000
 
 function ancestorTabs(tab: string): string[] {
   const segments = tab.split('.')
@@ -18,20 +18,22 @@ export function createHistory(): NonNullable<FakeEngineHandlers['history']> {
       const own = rows.get(rowKey(widget, tab))
       if (own !== undefined) {
         own.writer = writer
-        return {value: own.value, created: false}
+        return {commands: [...own.commands]}
       }
       const inherited = ancestorTabs(tab)
         .map((ancestor) => rows.get(rowKey(widget, ancestor)))
-        .find((row) => row !== undefined)?.value
-      const value = inherited ?? EMPTY_HISTORY
-      rows.set(rowKey(widget, tab), {value, writer})
-      return {value, created: inherited === undefined}
+        .find((row) => row !== undefined)
+      const commands = [...(inherited?.commands ?? [])]
+      rows.set(rowKey(widget, tab), {commands, writer})
+      return {commands: [...commands]}
     },
-    write: ({widget, tab, writer, value}: WidgetHistoryWrite) => {
+    append: ({widget, tab, writer, commands, truncate}: WidgetHistoryAppend) => {
       const row = rows.get(rowKey(widget, tab))
       if (row === undefined) return 'gone'
       if (row.writer !== writer) return 'taken'
-      row.value = value
+      const kept = truncate ? [] : row.commands
+      if (kept.length + commands.length > COMMANDS_PER_TAB) return 'full'
+      row.commands = [...kept, ...commands]
       return 'written'
     },
   }

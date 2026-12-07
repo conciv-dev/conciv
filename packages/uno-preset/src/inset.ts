@@ -1,6 +1,6 @@
 import type {Rule} from 'unocss'
 
-const CHAT_INSET = 'calc(var(--spacing) * 5)'
+const CHAT_INSET = 'calc(var(--spacing) * var(--chat-inset-step))'
 
 const SIDES = [
   ['px', 'padding-inline'],

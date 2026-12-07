@@ -3,16 +3,13 @@ import {makeEventListener} from '@solid-primitives/event-listener'
 import {z} from 'zod'
 import {useFloatingPanel, type FloatingPanelAxis} from '@conciv/ui-kit-system'
 import {clamp} from 'es-toolkit'
+import {PANEL} from '@internal/uno-preset/panel'
 import type {Kept} from '../launcher/kept.js'
 import {remToPx, viewportHeight, type Box, type LauncherLayout, type Size} from '../launcher/layout.js'
 import type {LauncherDrag} from '../launcher/drag.js'
 
 const PANEL_MIN_REM: Size = {width: 22.5, height: 22.5}
 const COLLAPSE_BELOW: number | null = null
-const PANEL_DEFAULT_WIDTH = 500
-const PANEL_DEFAULT_HEIGHT = 750
-const PANEL_DEFAULT_HEIGHT_FRACTION = 0.9
-const PANEL_HEIGHT_INSET_REM = 7.5
 export const SHEET_DEFAULT = 0.7
 
 export const PanelSizeSchema = z.object({width: z.number(), height: z.number()})
@@ -35,12 +32,8 @@ export function panelMin(): Size {
 export function panelDefault(): Size {
   const height = viewportHeight()
   return {
-    width: PANEL_DEFAULT_WIDTH,
-    height: Math.min(
-      PANEL_DEFAULT_HEIGHT,
-      height * PANEL_DEFAULT_HEIGHT_FRACTION,
-      height - remToPx(PANEL_HEIGHT_INSET_REM),
-    ),
+    width: PANEL.defaultWidth,
+    height: Math.min(PANEL.defaultHeight, height * PANEL.defaultHeightShare, height - remToPx(PANEL.heightInsetRem)),
   }
 }
 

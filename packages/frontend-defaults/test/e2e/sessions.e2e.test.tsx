@@ -78,6 +78,15 @@ describe('find and switch sessions', () => {
     await user.click(await screen.findByRole('button', {name: 'Session options', description: 'New session'}))
     await user.click(await screen.findByRole('button', {name: 'Session: New session'}))
     expect(await screen.findByRole('option', {name: /^Gamma, Edited/})).toBeVisible()
+
+    await user.click(screen.getByRole('switch', {name: 'All projects', checked: false}))
+    expect(await screen.findByRole('switch', {name: 'All projects', checked: true})).toBeVisible()
+    await user.click(screen.getByRole('button', {name: 'Back'}))
+    expect(await screen.findByRole('dialog', {name: 'Session options'})).toBeVisible()
+    expect(await screen.findByRole('switch', {name: 'All projects', checked: false})).toBeVisible()
+    await user.click(screen.getByRole('button', {name: 'Back'}))
+    await expect.element(page.getByRole('dialog', {name: 'Session options', exact: true})).not.toBeInTheDocument()
+    expect(screen.getByRole('button', {name: 'Session options', description: 'New session'})).toBeVisible()
   })
 })
 
@@ -247,19 +256,23 @@ describe('preview a session', () => {
 })
 
 describe('preview a session that has no messages', () => {
-  test('the user highlights a session nobody wrote in and the preview says it couldn’t load the session, with a Retry', async () => {
+  test('the user highlights a session nobody wrote in and the preview says it has no messages yet, then highlights one the engine can’t read and gets a Retry', async () => {
     const user = userEvent.setup()
+    const unreadable = new Set<string>()
     const engine = shellEngine(
       createFakeEngine({
         handlers: {
           sessions: {
-            preview: () => {
-              throw new ORPCError('NOT_FOUND', {message: 'session not found'})
+            preview: (input) => {
+              if ('sessionId' in input && unreadable.has(input.sessionId))
+                throw new ORPCError('NOT_FOUND', {message: 'session not found'})
+              return {messages: [], earlier: null}
             },
           },
         },
       }),
     )
+    unreadable.add(await addSession(engine, 'Gone'))
     await addSession(engine, 'Alpha')
     await addSession(engine, 'Beta')
     await mountShell({engine})
@@ -271,8 +284,13 @@ describe('preview a session that has no messages', () => {
     await user.click(search)
     expect(search).toHaveFocus()
     await user.keyboard('{ArrowDown}')
-    const preview = await screen.findByRole('dialog', {name: 'Preview of Alpha'})
-    const failed = await within(preview).findByRole('alert')
+    const empty = await screen.findByRole('dialog', {name: 'Preview of Alpha'})
+    expect(await within(empty).findByText('No messages yet')).toBeVisible()
+    expect(within(empty).queryByRole('alert')).not.toBeInTheDocument()
+
+    await user.keyboard('{ArrowDown}')
+    const gone = await screen.findByRole('dialog', {name: 'Preview of Gone'})
+    const failed = await within(gone).findByRole('alert')
     expect(within(failed).getByText('Couldn’t load this session.')).toBeVisible()
     expect(within(failed).getByRole('button', {name: 'Retry'})).toBeVisible()
   })
@@ -511,7 +529,7 @@ describe('a run fails with a message queued', () => {
 })
 
 describe('quick terminal', () => {
-  test('the user opens the quick terminal on the latest session with the hotkey, splits it with Mod+D, closes one of the two panes, closes it with the hotkey, reopens it to split it, goes back through its panes to where it was opened and forward again to close it with the button, opened from the panel it closes back to the panel, and Escape while it is still opening goes back to the panel so the next one closes back to the panel too', async () => {
+  test('the user opens the quick terminal on the latest session with the hotkey, splits it with Mod+D, closes one of the two panes, closes it with the hotkey, reopens it to split it, goes back through its panes to where it was opened and forward again to close it with the button, opened from the panel it closes back to the panel, Escape while it is still opening goes back to the panel so the next one closes back to the panel too, and the panel opened from the quick terminal goes Back to it', async () => {
     const mod = resolveModifier('Mod')
     const user = userEvent.setup()
     const engine = shellEngine()
@@ -584,6 +602,14 @@ describe('quick terminal', () => {
     await user.click(within(afterEscape).getByRole('link', {name: 'Close quick terminal'}))
     await expect.element(page.getByRole('dialog', {name: 'conciv quick terminal', exact: true})).not.toBeInTheDocument()
     expect(await screen.findByRole('textbox', {name: 'Message the conciv agent'})).toBeVisible()
+
+    await user.keyboard(`{${mod}>}\`{/${mod}}`)
+    expect(await screen.findByRole('dialog', {name: 'conciv quick terminal'})).toBeVisible()
+    await user.keyboard(`{${mod}>}.{/${mod}}`)
+    await expect.element(page.getByRole('dialog', {name: 'conciv quick terminal', exact: true})).not.toBeInTheDocument()
+    const chat = await screen.findByRole('dialog', {name: 'conciv chat agent'})
+    await user.click(within(chat).getByRole('button', {name: 'Back'}))
+    expect(await screen.findByRole('dialog', {name: 'conciv quick terminal'})).toBeVisible()
   })
 })
 

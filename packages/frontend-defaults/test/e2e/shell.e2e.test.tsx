@@ -12,7 +12,7 @@ import {PLACED_SIZE as SIZE, placedEngine} from '../utils/placed-engine.js'
 import {browserTabsOnceAnyShown, browserTabsOnceCounted} from '../utils/engine-client.js'
 import {createORPCClient} from '@orpc/client'
 import type {EngineClient} from '@conciv/client'
-import {BrowserTabId} from '@conciv/protocol/schema/browser-tab'
+import {BrowserTabId, type HistoryCommand} from '@conciv/protocol/schema/browser-tab'
 import {boardEngine} from '../utils/sample-engines.js'
 
 describe('the panel size', () => {
@@ -549,6 +549,11 @@ describe('where the app opens', () => {
 })
 
 describe('a named widget across a remount', () => {
+  const openedOn = (href: string): HistoryCommand[] => [
+    {type: 'entry', index: 0, href, state: {}},
+    {type: 'index', index: 0},
+  ]
+
   test('a named widget comes back where it was with the way back, even when it opens on load, a tab opened from it starts there, a rebind starts over on the other engine, a rebind to an engine that kept this tab’s place opens there even when it answers while the rebind’s own move is still resolving, and the first engine still opens where the user left it, nothing shows until the engine answers and then it opens where it was and one click closes it, a draft this browser kept for a session deleted while it was away still moves when the widget reopens on its quick pane over a connection the host already trusted, and an unnamed one starts over', async () => {
     const user = userEvent.setup()
     const engine = boardEngine()
@@ -572,8 +577,8 @@ describe('a named widget across a remount', () => {
         token: 'second-token',
         handlers: {
           history: {
-            write: ({value}) => {
-              writtenToSecond.resolve(value)
+            append: ({commands}) => {
+              writtenToSecond.resolve(JSON.stringify(commands))
               return 'written'
             },
           },
@@ -605,10 +610,7 @@ describe('a named widget across a remount', () => {
     const thirdHistory = createORPCClient<EngineClient>(third.connect({token: 'second-token'}).link).history
     const seeded = {widget: 'docs', tab: browserTab, writer: crypto.randomUUID()}
     await thirdHistory.read(seeded)
-    await thirdHistory.write({
-      ...seeded,
-      value: JSON.stringify({entries: [{href: '/panel/ses_saved?open=true'}], index: 0}),
-    })
+    await thirdHistory.append({...seeded, commands: openedOn('/panel/ses_saved?open=true'), truncate: true})
     const secondAsked = Promise.withResolvers<void>()
     const secondToken = Promise.withResolvers<string>()
     const widget = await mountShell({
@@ -653,9 +655,8 @@ describe('a named widget across a remount', () => {
     expect(
       await screen.findByRole('button', {name: 'Session options', description: 'Left open on the third engine'}),
     ).toBeVisible()
-    expect((await thirdHistory.read({widget: 'docs', tab: browserTab, writer: crypto.randomUUID()})).value).toContain(
-      'ses_saved',
-    )
+    const savedOnThird = await thirdHistory.read({widget: 'docs', tab: browserTab, writer: crypto.randomUUID()})
+    expect(JSON.stringify(savedOnThird.commands)).toContain('ses_saved')
     cleanup()
 
     await mountShell({engine, browserTab, navigation: {widget: 'docs'}})
@@ -672,10 +673,7 @@ describe('a named widget across a remount', () => {
             read: async () => {
               asked.resolve()
               await answer.promise
-              return {
-                value: JSON.stringify({entries: [{href: '/panel/ses_release?open=true'}], index: 0}),
-                created: false,
-              }
+              return {commands: openedOn('/panel/ses_release?open=true')}
             },
           },
         },
@@ -705,13 +703,7 @@ describe('a named widget across a remount', () => {
         sessions: [{id: 'ses_away', title: 'Work done elsewhere'}],
         handlers: {
           history: {
-            read: () => ({
-              value: JSON.stringify({
-                entries: [{href: `/quick?panes=${JSON.stringify(['ses_away'])}&focus=0`}],
-                index: 0,
-              }),
-              created: false,
-            }),
+            read: () => ({commands: openedOn(`/quick?panes=${JSON.stringify(['ses_away'])}&focus=0`)}),
           },
         },
       }),

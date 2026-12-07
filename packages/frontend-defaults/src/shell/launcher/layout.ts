@@ -4,7 +4,7 @@ import {createMediaQuery} from '@solid-primitives/media'
 import {createWindowSize} from '@solid-primitives/resize-observer'
 import {createTimer} from '@solid-primitives/timer'
 import {Debouncer} from '@tanstack/pacer'
-import {PHONE_MEDIA_QUERY} from '@internal/frontend-app-api/lib/media-query'
+import {SHEET_MEDIA_QUERY} from '@internal/frontend-app-api/lib/media-query'
 
 export type Size = {width: number; height: number}
 export type Box = {left: number; top: number; width: number; height: number}
@@ -67,7 +67,7 @@ export function createLauncherLayout(options: {panelMinWidth: () => number}) {
     undefined,
     {equals: sameSize},
   )
-  const narrow = createMediaQuery(PHONE_MEDIA_QUERY)
+  const narrow = createMediaQuery(SHEET_MEDIA_QUERY)
   const [visible, setVisible] = createSignal(document.visibilityState === 'visible')
   makeEventListener(document, 'visibilitychange', () => setVisible(document.visibilityState === 'visible'))
   const [fontsReady, setFontsReady] = createSignal(document.fonts.status === 'loaded')

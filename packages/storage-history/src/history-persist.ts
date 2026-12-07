@@ -1,7 +1,7 @@
 import {Effect, Scope} from 'effect'
 import {log} from 'evlog'
 import type {HistoryAdapter} from './adapter.js'
-import {decodeStack, encodeStack} from './codec.js'
+import {commandsBetween, replay, snapshotCommands} from './history-log.js'
 import {
   startHistoryPersist,
   transitionHistoryPersist,
@@ -24,21 +24,21 @@ type PersistHistoryInput = {
 
 function readEvent(adapter: HistoryAdapter): Effect.Effect<HistoryPersistEvent> {
   return adapter.read().pipe(
-    Effect.flatMap(({value, created}) => {
-      if (created) return Effect.succeed<HistoryPersistEvent>({type: 'read-done', stack: undefined})
-      const decoded = decodeStack(value)
-      if (decoded.ok) return Effect.succeed<HistoryPersistEvent>({type: 'read-done', stack: decoded.stack})
-      return Effect.sync((): HistoryPersistEvent => {
-        log.warn({action: 'persistence', message: 'the saved widget history does not decode', error: decoded.cause})
-        return {type: 'read-done', stack: undefined}
-      })
-    }),
+    Effect.map((commands): HistoryPersistEvent => ({type: 'read-done', stack: replay(commands)})),
     Effect.catch((error) => Effect.succeed<HistoryPersistEvent>({type: 'read-failed', error})),
   )
 }
 
-function writeEvent(adapter: HistoryAdapter, stack: Stack): Effect.Effect<HistoryPersistEvent> {
-  return adapter.write(encodeStack(stack)).pipe(
+function writeEvent(
+  adapter: HistoryAdapter,
+  stack: Stack,
+  base: Stack | undefined,
+): Effect.Effect<HistoryPersistEvent> {
+  const batch =
+    base === undefined
+      ? {commands: snapshotCommands(stack), truncate: true}
+      : {commands: commandsBetween(base, stack), truncate: false}
+  return adapter.append(batch).pipe(
     Effect.map((outcome): HistoryPersistEvent => ({type: 'write-done', outcome})),
     Effect.catch((error) => Effect.succeed<HistoryPersistEvent>({type: 'write-failed', error})),
   )
@@ -71,7 +71,7 @@ export const persistHistory = Effect.fn('History.persist')(function* (input: Per
       })
     if (effect.type === 'read')
       return void Effect.runFork(readEvent(input.adapter).pipe(Effect.map(dispatch), Effect.forkIn(scope)))
-    Effect.runFork(writeEvent(input.adapter, effect.stack).pipe(Effect.map(dispatch)))
+    Effect.runFork(writeEvent(input.adapter, effect.stack, effect.base).pipe(Effect.map(dispatch)))
   }
   const dispatch = (event: HistoryPersistEvent): void => {
     const next = transitionHistoryPersist(machine.state, event)

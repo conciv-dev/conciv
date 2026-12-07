@@ -388,9 +388,9 @@ export function makeRpcRouter(deps: RpcDeps): ContractedRouter<typeof contract, 
           return yield* History.Service.use((history) => history.read(input))
         }),
       ),
-      write: os.history.write.handler(
+      append: os.history.append.handler(
         handlerGen(function* ({input}) {
-          return yield* History.Service.use((history) => history.write(input))
+          return yield* History.Service.use((history) => history.append(input))
         }),
       ),
     },

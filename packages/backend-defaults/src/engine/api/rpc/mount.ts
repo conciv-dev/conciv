@@ -270,7 +270,7 @@ const WIDGET_LOG_PROCEDURES: readonly string[] = ['logs.write']
 
 const OUTSIDE_WIDGET_LOG_REFUSAL = "outside agents can't write the widget's logs"
 
-const WIDGET_HISTORY_PROCEDURES: readonly string[] = ['history.read', 'history.write']
+const WIDGET_HISTORY_PROCEDURES: readonly string[] = ['history.read', 'history.append']
 
 const OUTSIDE_WIDGET_HISTORY_REFUSAL = "outside agents can't read or write the widget's history"
 
