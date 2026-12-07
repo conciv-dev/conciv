@@ -4,7 +4,8 @@ import type {LauncherDrag} from '../launcher/drag.js'
 import type {LauncherLayout} from '../launcher/layout.js'
 import type {DockSide} from '../launcher/spot.js'
 import type {DockHost, MorphRefs} from './dock.js'
-import {GUTTER, panelMin, type Axis, type PanelSize, type Placed} from './size.js'
+import {GUTTER, type Placed} from '../launcher/boxes.js'
+import {panelMin, type Axis, type PanelSize} from './size.js'
 
 const NO_DRAG = 'button, a, input, textarea, [role=button], [data-no-drag], [data-part=content], [data-part=positioner]'
 

@@ -7,6 +7,8 @@ import {PANEL} from '@internal/uno-preset/panel'
 import type {Kept} from '../launcher/kept.js'
 import {remToPx, viewportHeight, type Box, type LauncherLayout, type Size} from '../launcher/layout.js'
 import type {LauncherDrag} from '../launcher/drag.js'
+import {GUTTER, clampSize, freeHeight, placePanel, readSide, type Placed} from '../launcher/boxes.js'
+import type {Side} from '../launcher/place.js'
 
 const PANEL_MIN_REM: Size = {width: 22.5, height: 22.5}
 const COLLAPSE_BELOW: number | null = null
@@ -14,16 +16,12 @@ export const SHEET_DEFAULT = 0.7
 
 export const PanelSizeSchema = z.object({width: z.number(), height: z.number()})
 export const SheetSchema = z.object({height: z.number()})
-export const GUTTER = 16
-const GAP = 8
 const KEY_STEP = 24
 const SHEET_KEY_STEP = 16
 const SHEET_KEY_STEP_LARGE = 64
 const HALF_PIXEL = 0.5
 
-type Side = {vertical: 'above' | 'below'; horizontal: 'left' | 'right'}
 export type Axis = FloatingPanelAxis
-export type Placed = Box & Side
 
 export function panelMin(): Size {
   return {width: remToPx(PANEL_MIN_REM.width), height: remToPx(PANEL_MIN_REM.height)}
@@ -34,66 +32,6 @@ export function panelDefault(): Size {
   return {
     width: PANEL.defaultWidth,
     height: Math.min(PANEL.defaultHeight, height * PANEL.defaultHeightShare, height - remToPx(PANEL.heightInsetRem)),
-  }
-}
-
-function readSide(options: {launcher: Box | null; viewport: Size}): Side {
-  const {launcher, viewport} = options
-  if (!launcher) return {vertical: 'above', horizontal: 'right'}
-  const spaceAbove = launcher.top
-  const spaceBelow = viewport.height - launcher.top - launcher.height
-  return {
-    vertical: spaceAbove >= spaceBelow ? 'above' : 'below',
-    horizontal: launcher.left + launcher.width / 2 >= viewport.width / 2 ? 'right' : 'left',
-  }
-}
-
-function freeHeight(options: {launcher: Box | null; viewport: Size; vertical: Side['vertical']}): number {
-  const {launcher, viewport, vertical} = options
-  if (!launcher) return viewport.height - GUTTER * 2
-  if (vertical === 'above') return launcher.top - GAP - GUTTER
-  return viewport.height - launcher.top - launcher.height - GAP - GUTTER
-}
-
-function clampSize(options: {size: Size; max: Size; min: Size}): Size {
-  const {size, max, min} = options
-  return {
-    width: clamp(size.width, Math.min(min.width, max.width), max.width),
-    height: clamp(size.height, Math.min(min.height, max.height), max.height),
-  }
-}
-
-function placePanel(options: {launcher: Box | null; size: Size; viewport: Size; side: Side}): Placed {
-  const {launcher, size, viewport, side} = options
-  const anchor = launcher ?? {left: viewport.width - GUTTER, top: viewport.height - GUTTER, width: 0, height: 0}
-  const top = side.vertical === 'above' ? anchor.top - GAP - size.height : anchor.top + anchor.height + GAP
-  const left = side.horizontal === 'right' ? anchor.left + anchor.width - size.width : anchor.left
-  return {
-    ...side,
-    width: size.width,
-    height: size.height,
-    left: clamp(left, GUTTER, Math.max(GUTTER, viewport.width - GUTTER - size.width)),
-    top: clamp(top, GUTTER, Math.max(GUTTER, viewport.height - GUTTER - size.height)),
-  }
-}
-
-export function launcherUnder(options: {panel: Box; launcher: Size; viewport: Size}): {launcher: Box; panel: Box} {
-  const {panel, launcher, viewport} = options
-  const right = panel.left + panel.width - launcher.width
-  const above = panel.top + panel.height + GAP
-  const left = right >= (viewport.width - launcher.width) / 2 ? right : panel.left
-  const top = above >= (viewport.height - launcher.height) / 2 ? above : panel.top - GAP - launcher.height
-  const outer = {
-    left: Math.min(panel.left, left),
-    top: Math.min(panel.top, top),
-    right: Math.max(panel.left + panel.width, left + launcher.width),
-    bottom: Math.max(panel.top + panel.height, top + launcher.height),
-  }
-  const dx = clamp(0, GUTTER - outer.left, viewport.width - GUTTER - outer.right)
-  const dy = clamp(0, GUTTER - outer.top, viewport.height - GUTTER - outer.bottom)
-  return {
-    launcher: {...launcher, left: left + dx, top: top + dy},
-    panel: {...panel, left: panel.left + dx, top: panel.top + dy},
   }
 }
 

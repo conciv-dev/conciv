@@ -1,9 +1,33 @@
 import type {TriggerPosition} from '@conciv/types/config-types'
 import {z} from 'zod'
-import {TriggerCornerSchema, TriggerEdgeSchema, type TriggerCorner, type TriggerEdge} from './geometry.js'
+import {
+  TriggerCornerSchema,
+  TriggerEdgeSchema,
+  type TriggerCoords,
+  type TriggerCorner,
+  type TriggerEdge,
+} from './geometry.js'
 
 export type Spot = {kind: 'point'; x: number; y: number} | {kind: 'corner'; corner: TriggerCorner}
 export type Settled = {kind: 'floating'; spot: Spot} | {kind: 'docked'; edge: TriggerEdge; tab: number; home: Spot}
+export type Side = {vertical: 'above' | 'below'; horizontal: 'left' | 'right'}
+export type Carry = {side: Side; height: number}
+export type Gesture = {
+  start: TriggerCoords
+  at: TriggerCoords
+  grab: TriggerCoords
+  moved: boolean
+  carry: Carry | null
+  snoozed: TriggerCorner | null
+  velocity: TriggerCoords
+  lastT: number
+  pointer: number
+  on: 'launcher' | 'tab' | 'header' | 'foot'
+}
+export type PlaceState =
+  | {phase: 'idle'; place: Settled}
+  | {phase: 'pressed' | 'dragging' | 'throwing'; place: Settled; gesture: Gesture}
+  | {phase: 'pulling'; place: Extract<Settled, {kind: 'docked'}>; gesture: Gesture}
 
 const PercentSchema = z.number().min(0).max(100)
 

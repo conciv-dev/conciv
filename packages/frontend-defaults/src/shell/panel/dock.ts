@@ -5,7 +5,7 @@ import {playMorph, type MorphPart} from '../../lib/morph.js'
 import type {Kept} from '../launcher/kept.js'
 import {remToPx, viewportWidth, type Box, type Size} from '../launcher/layout.js'
 import type {DockSide, LauncherDock} from '../launcher/spot.js'
-import {GUTTER} from './size.js'
+import {GUTTER} from '../launcher/boxes.js'
 
 export const DockSchema = z.enum(['float', 'left', 'right'])
 export const PanelDockSchema = z.object({dock: DockSchema, tab: z.number().min(0).max(100).optional().catch(undefined)})
