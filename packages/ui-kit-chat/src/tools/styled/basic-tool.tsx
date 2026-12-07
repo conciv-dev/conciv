@@ -61,7 +61,7 @@ const SUBTITLE = 'text-cap-box flex-1 min-w-0 truncate text-chat-sm leading-none
 const ARG =
   'text-cap-box flex-initial min-w-0 max-w-1/3 truncate text-chat-xs leading-none font-chat-mono text-chat-dim'
 const DURATION = 'text-cap-box min-w-0 truncate text-chat-xs leading-none font-chat-mono text-chat-dim'
-const ANSWER = `${DURATION} me-2`
+const TAIL_TEXT = 'flex items-center gap-2 min-w-0'
 const ACTION = 'flex-none inline-flex items-center'
 
 function isTriggerTitle(value: unknown): value is TriggerTitle {
@@ -137,8 +137,12 @@ export function BasicTool(props: BasicToolProps): JSX.Element {
         <Match when={true}>{triggerElement()}</Match>
       </Switch>
       <TraceTail tag={tag()}>
-        <Show when={answer()}>{(text) => <span class={ANSWER}>{text()}</span>}</Show>
-        <Show when={durationText()}>{(text) => <span class={DURATION}>{text()}</span>}</Show>
+        <Show when={answer() || durationText()}>
+          <span class={TAIL_TEXT}>
+            <Show when={answer()}>{(text) => <span class={DURATION}>{text()}</span>}</Show>
+            <Show when={durationText()}>{(text) => <span class={DURATION}>{text()}</span>}</Show>
+          </span>
+        </Show>
       </TraceTail>
     </>
   )
