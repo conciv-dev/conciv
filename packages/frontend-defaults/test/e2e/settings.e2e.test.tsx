@@ -73,7 +73,7 @@ describe('moving around settings', () => {
 })
 
 describe('settings for this project and for all projects', () => {
-  test('a value saved for all projects shows here until this project overrides it, also when another client writes it, and that client turns the widget logs on and reads them back after a reconnect, with a file path and an email as written, and masked once the user turns Redact logs on in Settings, and the Log level the user picks there sets both the engine and the widget', async () => {
+  test('a value saved for all projects shows here until this project overrides it, also when another client writes it, and that client turns the widget logs on and reads them back after a reconnect, with a file path and an email as written, and masked once the user turns Redact logs on in Settings, and the Log level the user picks there sets both the engine and the widget, and tabbing on to Redact logs keeps the Settings heading in the panel', async () => {
     const user = userEvent.setup()
     const engine = shellEngine(createFakeEngine({settings: {'global:conciv': {colorScheme: 'dark'}}}))
     const otherClient = createORPCClient<EngineClient>(engine.connect().link)
@@ -157,6 +157,13 @@ describe('settings for this project and for all projects', () => {
         return first.value
       })
       .toMatchObject({engine: 'info', widget: 'info', redact: true})
+
+    await user.tab()
+    expect(screen.getByRole('switch', {name: 'Redact logs'})).toHaveFocus()
+    const panel = screen.getByRole('dialog', {name: 'conciv chat agent'}).getBoundingClientRect()
+    expect(screen.getByRole('heading', {name: 'Settings'}).getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      panel.top,
+    )
   })
 })
 
