@@ -1,7 +1,7 @@
 import {describe, expect} from 'vitest'
 import {z} from 'zod'
 import {page, userEvent} from 'vitest/browser'
-import {screen, within} from '@solidjs/testing-library'
+import {cleanup, screen, within} from '@solidjs/testing-library'
 import {makeRpcClient} from '@conciv/client'
 import {test, TestLLM} from '@conciv/backend-test-utils'
 import {mountShell} from '../utils/mount-shell.js'
@@ -453,6 +453,23 @@ describe('the agent moves to another session on the same widget', () => {
         expect.objectContaining({component: 'switch', label: 'Close on outside click'}),
       ]),
     )
+
+    const listed = z
+      .array(z.object({ref: z.string(), component: z.string(), label: z.string().optional()}))
+      .parse(await unwatched.tool('agent_snapshot').call({}))
+    const chatPanel = listed.find((component) => component.component === 'floating-panel')
+    expect(chatPanel).toEqual(expect.objectContaining({label: 'conciv chat agent'}))
+    expect(
+      await unwatched.tool('agent_act').call({
+        steps: [{ref: chatPanel?.ref ?? 'conciv chat agent', action: 'setSize', args: [{width: 420, height: 380}]}],
+      }),
+    ).toEqual(expect.objectContaining({ok: true}))
+    expect(await screen.findByRole('separator', {name: 'Resize chat width', value: {now: 420}})).toBeVisible()
+    expect(screen.getByRole('separator', {name: 'Resize chat height', value: {now: 380}})).toBeVisible()
+    cleanup()
+    await mountShell({engine: {address: engine.address}, initialEntries: [`/panel/${unwatched.id}?open=true`]})
+    expect(await screen.findByRole('separator', {name: 'Resize chat width', value: {now: 420}})).toBeVisible()
+    expect(screen.getByRole('separator', {name: 'Resize chat height', value: {now: 380}})).toBeVisible()
   })
 })
 

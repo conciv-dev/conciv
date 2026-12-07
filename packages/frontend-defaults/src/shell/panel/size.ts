@@ -193,6 +193,7 @@ export function createPanelSize(options: {
   }))
 
   const api = useFloatingPanel({
+    ids: {content: 'conciv-chat-panel'},
     open: true,
     draggable: false,
     get size() {
