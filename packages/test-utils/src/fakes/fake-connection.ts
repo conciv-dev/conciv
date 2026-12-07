@@ -208,14 +208,17 @@ export function authHandlers(access: Access) {
       return {expiresAt: Date.now() + 60_000}
     },
     exchange: ({code}: {code: string}) => {
-      if (access.code === undefined) return {refused: 'expired' as const}
+      if (access.code === undefined) {
+        issueCode(access)
+        return {refused: 'expired' as const}
+      }
       if (code === access.code) {
         access.code = undefined
         return {token: issuedToken()}
       }
       access.failures += 1
       if (access.failures < MAX_CODE_FAILURES) return {refused: 'mismatch' as const}
-      access.code = undefined
+      issueCode(access)
       return {refused: 'expired' as const}
     },
   }

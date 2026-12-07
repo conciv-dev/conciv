@@ -1,31 +1,31 @@
-import {describe, expect, test} from 'vitest'
+import {describe, expect} from 'vitest'
+import {test} from '../utils/engine-test.js'
 import {CODE_LIFETIME_MS, makeCodeStore} from '../../src/engine/engine-login.js'
 
 describe('login code', () => {
-  test('the fifth wrong code voids the code and is refused as expired, the right code is refused after that, and the next request prints a new code that is trusted', () => {
+  test('the fifth wrong code voids the code and is refused as expired, the engine prints a new code at once, and that code is trusted', async ({
+    hostLogged,
+    untrusted,
+  }) => {
     const printed: string[] = []
-    const store = makeCodeStore({
-      now: () => 0,
-      runtime: {runFork: () => undefined},
-      announce: ({attributes}) => printed.push(String(attributes?.code)),
+    const engine = await hostLogged(({attributes}) => {
+      if (typeof attributes?.code === 'string') printed.push(attributes.code)
     })
-    const requester = {browser: 'Chrome 140 on macOS', origin: 'http://localhost:5173'}
-    store.request(requester, false)
-    const [code] = printed
+    const browser = untrusted(engine)
+    await browser.rpc.auth.requestCode({})
+    const [first] = printed
+    const wrong = String((Number(first) + 1) % 1_000_000).padStart(6, '0')
 
-    expect([1, 2, 3, 4, 5].map(() => store.exchange('wrong'))).toEqual([
-      'mismatch',
-      'mismatch',
-      'mismatch',
-      'mismatch',
-      'expired',
-    ])
-    expect(store.exchange(code ?? '')).toBe('expired')
-
-    store.request(requester, false)
+    const tryWrong = () => browser.rpc.auth.exchange({code: wrong})
+    expect(await tryWrong()).toEqual({refused: 'mismatch'})
+    expect(await tryWrong()).toEqual({refused: 'mismatch'})
+    expect(await tryWrong()).toEqual({refused: 'mismatch'})
+    expect(await tryWrong()).toEqual({refused: 'mismatch'})
+    expect(printed).toHaveLength(1)
+    expect(await tryWrong()).toEqual({refused: 'expired'})
     expect(printed).toHaveLength(2)
-    expect(printed[1]).not.toBe(code)
-    expect(store.exchange(printed[1] ?? '')).toBe('trusted')
+    expect(printed[1]).not.toBe(first)
+    expect(await browser.rpc.auth.exchange({code: printed[1] ?? ''})).toEqual({token: expect.any(String)})
   })
 
   test('a code is trusted once inside its lifetime and refused after it', () => {

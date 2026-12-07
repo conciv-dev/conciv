@@ -351,6 +351,15 @@ export function makeAuthRouter(deps: {
     exchange: os.auth.exchange.handler(
       handlerGen(function* ({input, context}) {
         const outcome = deps.codes.exchange(input.code)
+        if (outcome === 'expired')
+          yield* Effect.try({
+            try: () => deps.codes.request(describeRequester(context), true),
+            catch: (error) => error,
+          }).pipe(
+            Effect.catch((error) =>
+              Effect.logError('[core] the login code that replaces an expired one could not be printed', {error}),
+            ),
+          )
         if (outcome !== 'trusted') return {refused: outcome}
         const token = yield* Effect.promise(() => deps.browsers.grant(describeRequester(context), deps.now()))
         context.socket?.admit(token)
