@@ -3,7 +3,7 @@ import type {PropTypes} from '@zag-js/solid'
 import type {Boxes} from '../boxes.js'
 import type {TriggerCoords, TriggerCorner, TriggerEdge} from '../geometry.js'
 import type {Size} from '../layout.js'
-import type {Carry, Gesture, PlaceState, Settled} from '../place.js'
+import type {Gesture, PlaceState, Settled} from '../place.js'
 import type {PlaceEvent} from './place.rules.js'
 
 type PlacePhase = PlaceState['phase']
@@ -32,15 +32,13 @@ interface PlaceProps {
   onFocusRequest?: ((details: {target: 'tab' | 'launcher'}) => void) | undefined
 }
 
-type PlaceMachineEvent = PlaceEvent | {type: 'place.set'; place: Settled}
-
 interface PlaceSchema {
   props: PlaceProps
-  context: {place: Settled; gesture: Gesture | null; carry: Carry | null}
-  refs: {handled: object | null; hold: number | undefined; frame: number | undefined}
+  context: {current: PlaceState}
+  refs: {hold: number | undefined; frame: number | undefined}
   state: PlacePhase
-  event: PlaceMachineEvent
-  action: 'apply' | 'setPlace'
+  event: PlaceEvent
+  action: 'apply'
   effect: 'clearHold' | 'clearFrame'
   guard: string
 }

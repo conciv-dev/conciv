@@ -45,6 +45,7 @@ export type PlaceEvent =
   | {type: 'nudge'; dx: -1 | 0 | 1; dy: -1 | 0 | 1}
   | {type: 'pin'; dx: -1 | 0 | 1; dy: -1 | 0 | 1}
   | {type: 'reset'}
+  | {type: 'place.set'; place: Settled}
 
 export type PlaceEffect =
   | {type: 'save'}
@@ -243,11 +244,7 @@ function pullOff(options: {place: Settled; gesture: Gesture; event: Move; env: P
   const {place, gesture, event, env} = options
   const at = {x: event.x - env.launcher.width / 2, y: event.y - env.launcher.height / 2}
   return {
-    state: {
-      phase: 'dragging',
-      place: {kind: 'floating', spot: readHome(place)},
-      gesture: restart({gesture, event, at, carry: null}),
-    },
+    state: {phase: 'dragging', place, gesture: restart({gesture, event, at, carry: null})},
     effects: [capture(gesture)],
   }
 }
@@ -278,7 +275,7 @@ function breakOut(options: {state: Pulling; event: Move; env: PlaceEnv}): PlaceS
   }
   const at = {x: under.launcher.left, y: under.launcher.top}
   return {
-    state: {phase: 'dragging', place: floating, gesture: restart({gesture, event, at, carry})},
+    state: {phase: 'dragging', place: state.place, gesture: restart({gesture, event, at, carry})},
     effects: [capture(gesture)],
   }
 }
@@ -360,6 +357,8 @@ function fromIdle(state: Idle, event: PlaceEvent, env: PlaceEnv): PlaceStep {
       return pin(state, event, env)
     case 'reset':
       return settle(env.seed, [SAVE, ...refocus({from: state.place, to: env.seed, env})])
+    case 'place.set':
+      return settle(event.place, [SAVE, ...refocus({from: state.place, to: event.place, env})])
     default:
       return still(state)
   }

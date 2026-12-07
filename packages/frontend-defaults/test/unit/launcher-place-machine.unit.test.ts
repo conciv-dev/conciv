@@ -207,7 +207,7 @@ describe('the launcher place moves by pure rules', () => {
         phase: 'dragging',
         gesture: {carry: {side: {vertical: 'above', horizontal: 'left'}, height: 680}},
       })
-      expect(long.state.place).toEqual({kind: 'floating', spot: home})
+      expect(long.state.place).toEqual(docked('left'))
       const dropped = fold(long.state, [release(370, 100, 30)], open)
       expect(dropped.state).toMatchObject({phase: 'idle', place: {kind: 'floating', spot: {kind: 'point'}}})
       expect(types(dropped.effects)).toContain('save')
@@ -229,7 +229,7 @@ describe('the launcher place moves by pure rules', () => {
     it('floats the launcher centred on the pointer', () => {
       const walked = fold(idle(docked('top')), [press(640, 9, 'tab'), move(640, 19, 10)])
       expect(walked.state.phase).toBe('dragging')
-      expect(walked.state.place).toEqual({kind: 'floating', spot: home})
+      expect(walked.state.place).toEqual(docked('top'))
       const at = 'gesture' in walked.state ? walked.state.gesture.at : {x: 0, y: 0}
       expect({x: at.x + 26, y: at.y + 26}).toEqual({x: 640, y: 19})
     })

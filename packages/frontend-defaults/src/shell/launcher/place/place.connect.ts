@@ -7,9 +7,9 @@ import type {PlaceApi, PlaceService} from './place.types.js'
 const FULL_PERCENT = 100
 
 function connect(service: PlaceService, normalize: typeof normalizeProps): PlaceApi {
-  const {context, prop, scope, send, state} = service
-  const phase = state.get()
-  const place = context.get('place')
+  const {context, prop, scope, send} = service
+  const current = context.get('current')
+  const {phase, place} = current
 
   const getLauncherProps = () =>
     normalize.element({
@@ -22,7 +22,7 @@ function connect(service: PlaceService, normalize: typeof normalizeProps): Place
   return {
     place,
     phase,
-    gesture: context.get('gesture'),
+    gesture: current.phase === 'idle' ? null : current.gesture,
     dock(edge) {
       send({type: 'choose', at: edge})
     },

@@ -1,23 +1,15 @@
-import {createMachine, type Params} from '@zag-js/core'
+import {createMachine, type Params, type Transition} from '@zag-js/core'
 import {isEqual} from 'es-toolkit'
-import type {Carry, Gesture, PlaceState, Settled} from '../place.js'
+import type {PlaceState} from '../place.js'
 import * as dom from './place.dom.js'
-import {transitionPlace, type PlaceEffect, type PlaceEnv} from './place.rules.js'
+import {startPlace, transitionPlace, type PlaceEffect, type PlaceEnv, type PlaceStep} from './place.rules.js'
 import type {PlaceSchema} from './place.types.js'
 
 const HOT_CORNER_HOLD_MS = 2000
 
-type PlaceParams = Params<PlaceSchema>
+const PHASES: readonly PlaceState['phase'][] = ['idle', 'pressed', 'pulling', 'dragging', 'throwing']
 
-function readView({state, context}: PlaceParams): PlaceState {
-  const phase = state.get()
-  const place = context.get('place')
-  const gesture = context.get('gesture')
-  if (phase === 'idle' || !gesture) return {phase: 'idle', place, carry: context.get('carry')}
-  if (phase === 'pulling')
-    return place.kind === 'docked' ? {phase, place, gesture} : {phase: 'idle', place, carry: null}
-  return {phase, place, gesture}
-}
+type PlaceParams = Params<PlaceSchema>
 
 function readEnv({prop}: PlaceParams): PlaceEnv {
   return {
@@ -31,12 +23,16 @@ function readEnv({prop}: PlaceParams): PlaceEnv {
   }
 }
 
+function step(params: PlaceParams): PlaceStep {
+  return transitionPlace(params.context.get('current'), params.event.current(), readEnv(params))
+}
+
 function perform(effect: PlaceEffect, params: PlaceParams): void {
   const {context, prop, refs, scope, send} = params
   const win = scope.getWin()
   switch (effect.type) {
     case 'save':
-      prop('onPlaceChangeEnd')?.({place: context.get('place')})
+      prop('onPlaceChangeEnd')?.({place: context.get('current').place})
       return
     case 'open':
       prop('onOpenRequest')?.()
@@ -72,13 +68,11 @@ function perform(effect: PlaceEffect, params: PlaceParams): void {
   }
 }
 
-function write(next: PlaceState, params: PlaceParams): void {
-  const {context, state} = params
-  context.set('place', next.place)
-  context.set('gesture', next.phase === 'idle' ? null : next.gesture)
-  context.set('carry', next.phase === 'idle' ? next.carry : null)
-  if (!state.matches(next.phase)) state.set(next.phase)
-}
+const transitions: Transition<PlaceSchema>[] = PHASES.map((phase) => ({
+  guard: (params: PlaceParams) => step(params).state.phase === phase,
+  target: phase,
+  actions: ['apply'],
+}))
 
 const machine = createMachine<PlaceSchema>({
   initialState() {
@@ -86,34 +80,35 @@ const machine = createMachine<PlaceSchema>({
   },
   context({prop, bindable}) {
     return {
-      place: bindable<Settled>(() => ({
-        defaultValue: prop('defaultPlace') ?? prop('seed'),
-        value: prop('place'),
-        isEqual,
-        onChange(place) {
-          prop('onPlaceChange')?.({place})
-        },
+      current: bindable<PlaceState>(() => ({
+        defaultValue: startPlace(prop('place') ?? prop('defaultPlace') ?? prop('seed')).state,
       })),
-      gesture: bindable<Gesture | null>(() => ({defaultValue: null})),
-      carry: bindable<Carry | null>(() => ({defaultValue: null})),
     }
   },
   refs() {
-    return {handled: null, hold: undefined, frame: undefined}
+    return {hold: undefined, frame: undefined}
+  },
+  watch({track, prop, context}) {
+    track([() => JSON.stringify(prop('place') ?? null)], () => {
+      const place = prop('place')
+      const current = context.get('current')
+      if (place && current.phase === 'idle' && !isEqual(place, current.place))
+        context.set('current', startPlace(place).state)
+    })
   },
   on: {
-    press: {actions: ['apply']},
-    move: {actions: ['apply']},
-    release: {actions: ['apply']},
-    cancel: {actions: ['apply']},
-    'throw-step': {actions: ['apply']},
-    'hold-elapsed': {actions: ['apply']},
-    'tab-click': {actions: ['apply']},
-    choose: {actions: ['apply']},
-    nudge: {actions: ['apply']},
-    pin: {actions: ['apply']},
-    reset: {actions: ['apply']},
-    'place.set': {actions: ['setPlace']},
+    press: transitions,
+    move: transitions,
+    release: transitions,
+    cancel: transitions,
+    'throw-step': transitions,
+    'hold-elapsed': transitions,
+    'tab-click': transitions,
+    choose: transitions,
+    nudge: transitions,
+    pin: transitions,
+    reset: transitions,
+    'place.set': transitions,
   },
   states: {
     idle: {},
@@ -125,18 +120,11 @@ const machine = createMachine<PlaceSchema>({
   implementations: {
     actions: {
       apply(params) {
-        const event = params.event.current()
-        if (event.type === 'place.set' || params.refs.get('handled') === event) return
-        params.refs.set('handled', event)
-        const step = transitionPlace(readView(params), event, readEnv(params))
-        write(step.state, params)
-        step.effects.forEach((effect) => perform(effect, params))
-      },
-      setPlace({context, event, prop, state}) {
-        if (event.type !== 'place.set' || !state.matches('idle')) return
-        context.set('place', event.place)
-        context.set('carry', null)
-        prop('onPlaceChangeEnd')?.({place: event.place})
+        const before = params.context.get('current').place
+        const {state, effects} = step(params)
+        params.context.set('current', state)
+        if (!isEqual(before, state.place)) params.prop('onPlaceChange')?.({place: state.place})
+        effects.forEach((effect) => perform(effect, params))
       },
     },
     effects: {
