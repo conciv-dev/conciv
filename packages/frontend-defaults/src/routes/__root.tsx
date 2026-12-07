@@ -461,6 +461,7 @@ function RootChrome(props: {
     quickTerminal: {
       open: async () => {
         if (!settings.quickTerminal.enabled) throw widgetErrors.QUICK_TERMINAL_OFF()
+        revealDock()
         if (!quickMatch()) await enterQuick()
       },
       close: async () => {
