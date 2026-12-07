@@ -22,33 +22,31 @@ function maskedError(error: Error): Error {
 
 const CIRCULAR = '[Circular]'
 
-function acyclic(value: unknown, ancestors: readonly object[]): unknown {
-  if (typeof value !== 'object' || value === null || value instanceof Error || ArrayBuffer.isView(value)) return value
+function loggable(value: unknown, ancestors: readonly object[]): unknown {
+  if (value instanceof Error) return maskedError(value)
+  if (typeof value !== 'object' || value === null || ArrayBuffer.isView(value)) return value
   if (ancestors.includes(value)) return CIRCULAR
   const inner = [...ancestors, value]
-  if (Array.isArray(value)) return value.map((item) => acyclic(item, inner))
+  if (Array.isArray(value)) return value.map((item) => loggable(item, inner))
   const entries = Object.entries(value)
   if (entries.length === 0) return value
-  return Object.fromEntries(entries.map(([key, item]) => [key, acyclic(item, inner)]))
+  return Object.fromEntries(entries.map(([key, item]) => [key, loggable(item, inner)]))
 }
 
-function maskErrors(original: unknown, redacted: unknown): unknown {
-  if (original instanceof Error) return maskedError(original)
-  if (!isPlainObject(original) || !isPlainObject(redacted)) return redacted
-  return Object.fromEntries(
-    Object.entries(redacted).map(([key, value]) => {
-      const inner = original[key]
-      return [key, inner instanceof Error ? maskedError(inner) : value]
-    }),
-  )
+function restoreErrors(safe: unknown, redacted: unknown): unknown {
+  if (safe instanceof Error) return typeof redacted === 'string' ? redacted : safe
+  if (Array.isArray(safe) && Array.isArray(redacted))
+    return redacted.map((item, index) => restoreErrors(safe[index], item))
+  if (!isPlainObject(safe) || !isPlainObject(redacted)) return redacted
+  return Object.fromEntries(Object.entries(redacted).map(([key, value]) => [key, restoreErrors(safe[key], value)]))
 }
 
 export function redactLogFields<Fields extends Readonly<Record<string, unknown>>>(fields: Fields): Fields {
-  const safe = Object.fromEntries(Object.entries(fields).map(([key, value]) => [key, acyclic(value, [fields])]))
+  const safe = Object.fromEntries(Object.entries(fields).map(([key, value]) => [key, loggable(value, [fields])]))
   const redacted = Object.entries(redactEvent(safe, RESOLVED_LOG_REDACTION))
   return Object.assign(
     {},
     fields,
-    Object.fromEntries(redacted.map(([key, value]) => [key, maskErrors(safe[key], value)])),
+    Object.fromEntries(redacted.map(([key, value]) => [key, restoreErrors(safe[key], value)])),
   )
 }

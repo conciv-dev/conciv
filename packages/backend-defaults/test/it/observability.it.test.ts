@@ -21,7 +21,7 @@ describe('engine spans', () => {
     })
   }
 
-  test('without an OTLP endpoint the engine has no tracer, a log level set before the engine database is open applies at once, an Error logged while redaction is on reaches the host with its email masked, a circular value reaches it with the cycle marked, and a traced tool bridge answers a body that is not an object with a JSON-RPC error', async ({
+  test('without an OTLP endpoint the engine has no tracer, a log level set before the engine database is open applies at once, an Error logged while redaction is on reaches the host with its email masked, also nested in an array inside an object, a circular value reaches it with the cycle marked, and a traced tool bridge answers a body that is not an object with a JSON-RPC error', async ({
     otlpEndpoint,
   }) => {
     const emitted: LogEntry[] = []
@@ -42,6 +42,9 @@ describe('engine spans', () => {
       LogLevel.Service.use((service) => service.setRedact(true)).pipe(
         Effect.andThen(Effect.logError('engine failed', {failure: new Error('sent by ada@example.com')})),
         Effect.andThen(Effect.logWarning('looped', {loop})),
+        Effect.andThen(
+          Effect.logError('retries failed', {request: {attempts: [new Error('retry for ada@example.com')]}}),
+        ),
       ),
     )
     await untraced.dispose()
@@ -50,6 +53,10 @@ describe('engine spans', () => {
     expect(failure).toBeInstanceOf(Error)
     expect(inspect(failure)).toContain('Error: sent by [REDACTED]')
     expect(inspect(failure)).not.toContain('ada@example.com')
+    const attempts = emitted.find((entry) => entry.message === 'retries failed')?.attributes?.['request']
+    expect(attempts).toMatchObject({attempts: [expect.any(Error)]})
+    expect(inspect(attempts)).toContain('Error: retry for [REDACTED]')
+    expect(inspect(attempts)).not.toContain('ada@example.com')
     expect(emitted.find((entry) => entry.message === 'looped')?.attributes).toMatchObject({
       loop: {owner: '[REDACTED]', self: '[Circular]'},
     })
