@@ -7,6 +7,11 @@ export interface PanelDefinition {
   open(): Promise<void>
   close(): Promise<void>
   toggle(): Promise<void>
+  quickTerminal: {
+    open(): Promise<void>
+    close(): Promise<void>
+    toggle(): Promise<void>
+  }
 }
 
 export interface EngineDefinition {

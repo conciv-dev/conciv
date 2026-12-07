@@ -135,6 +135,11 @@ export function createConciv(init: ConcivInit = {}): ConcivHandle {
       open: () => call((widget) => widget.panel.open()),
       close: () => call((widget) => widget.panel.close()),
       toggle: () => call((widget) => widget.panel.toggle()),
+      quickTerminal: {
+        open: () => call((widget) => widget.panel.quickTerminal.open()),
+        close: () => call((widget) => widget.panel.quickTerminal.close()),
+        toggle: () => call((widget) => widget.panel.quickTerminal.toggle()),
+      },
     },
     engine: {
       rebind: (input) => call((widget) => widget.engine.rebind(input)),

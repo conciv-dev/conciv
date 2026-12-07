@@ -68,6 +68,11 @@ export const widgetErrors = /* @__PURE__ */ defineErrorCatalog('widget', {
     why: 'The handle was called before mount() or after unmount().',
     fix: 'Call mount() on the handle first, then call it again.',
   },
+  QUICK_TERMINAL_OFF: {
+    message: 'the quick terminal is turned off',
+    why: 'The host mounted the widget with quickTerminal turned off.',
+    fix: 'Mount with quickTerminal on, or do not open it.',
+  },
   UNMOUNTED: {
     message: 'the conciv widget was unmounted before the call finished',
     why: 'unmount() closed the widget while the call waited for it or ran.',

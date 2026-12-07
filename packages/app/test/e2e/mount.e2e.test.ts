@@ -71,9 +71,12 @@ describe('the host page drives the widget through its handle', () => {
     await panel.toggle()
     await expect.element(dialog).not.toBeVisible()
 
-    const other = createConciv({plugins: [[{id: 'servers-mode-host'}, {}]]})
+    const other = createConciv({plugins: [[{id: 'servers-mode-host'}, {}]], settings: {quickTerminal: false}})
     handles.push(other)
     await other.mount(otherElement)
+    await expect(other.rpc(PanelDefinition).quickTerminal.open()).rejects.toMatchObject({
+      code: 'widget.QUICK_TERMINAL_OFF',
+    })
     await expect(other.rpc(EngineDefinition).rebind({apiBase: 'http://127.0.0.1:10'})).rejects.toMatchObject({
       name: 'EvlogError',
       code: 'widget.NO_ENGINE_TO_REBIND',
@@ -116,8 +119,22 @@ describe('the host page drives the widget through its handle', () => {
     })
     handles.push(trusted)
     await trusted.mount(element)
-    await trusted.rpc(PanelDefinition).open()
-    await expect.element(page.getByRole('dialog', {name: 'conciv chat agent'})).toBeVisible()
+    const trustedPanel = trusted.rpc(PanelDefinition)
+    await trustedPanel.open()
+    await expect.element(openPanel).toBeVisible()
+    const quickTerminal = page.getByRole('dialog', {name: 'conciv quick terminal'})
+    await trustedPanel.quickTerminal.open()
+    await expect.element(quickTerminal).toBeVisible()
+    await trustedPanel.quickTerminal.open()
+    await expect.element(quickTerminal).toBeVisible()
+    await trustedPanel.quickTerminal.close()
+    await expect.element(quickTerminal).not.toBeInTheDocument()
+    await expect.element(openPanel).toBeVisible()
+    await trustedPanel.quickTerminal.toggle()
+    await expect.element(quickTerminal).toBeVisible()
+    await trustedPanel.quickTerminal.toggle()
+    await expect.element(quickTerminal).not.toBeInTheDocument()
+    await expect.element(openPanel).toBeVisible()
     trusted.unmount()
     await expect.element(page.getByRole('dialog', {name: 'conciv chat agent'})).not.toBeInTheDocument()
     await trusted.mount(element)

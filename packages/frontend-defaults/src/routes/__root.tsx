@@ -11,6 +11,7 @@ import {
   type AnyRouter,
 } from '@tanstack/solid-router'
 import {useQuery} from '@conciv/client'
+import {widgetErrors} from '@conciv/errors'
 import {EnvironmentProvider} from '@conciv/ui-kit-system'
 import {createClientSettings} from '@conciv/client'
 import {createHotkeys} from '@tanstack/solid-hotkeys'
@@ -286,7 +287,8 @@ function RootChrome(props: {
   const sheet = () => settings.surface !== 'dock' && phone()
   const shutterOpen = useLocation({select: (location) => location.search.open === true})
   const href = useLocation({select: (location) => location.href})
-  const leaveQuick = () => void router.navigate(latestQuickExitOptions(router))
+  const leaveQuick = () => router.navigate(latestQuickExitOptions(router))
+  const enterQuick = () => router.navigate({to: '/quick', search: {panes: [], focus: 0, from: href()}})
   const locked = () => login !== undefined && engineLocked(login.status())
   const panelOpen = () => (Boolean(panelMatch()) || Boolean(connectMatch())) && shutterOpen()
   const launcherShown = () => preferences.launcher() === 'mascot' && settings.modal.enabled
@@ -441,6 +443,11 @@ function RootChrome(props: {
   })
   const revealDock = (): boolean =>
     settings.surface === 'dock' && !window.dispatchEvent(new CustomEvent(DOCK_REVEAL_EVENT, {cancelable: true}))
+  const switchQuick = async () => {
+    const revealed = revealDock()
+    if (!quickMatch()) return enterQuick()
+    if (!revealed) return leaveQuick()
+  }
   const panel: PanelDefinition = {
     open: () => {
       revealDock()
@@ -451,6 +458,20 @@ function RootChrome(props: {
       return panelOpen() || (closedMatch() && shutterOpen()) ? closePanel() : Promise.resolve()
     },
     toggle: () => (revealDock() || !panelOpen() ? showPanel() : closePanel()),
+    quickTerminal: {
+      open: async () => {
+        if (!settings.quickTerminal.enabled) throw widgetErrors.QUICK_TERMINAL_OFF()
+        if (!quickMatch()) await enterQuick()
+      },
+      close: async () => {
+        if (!settings.quickTerminal.enabled) throw widgetErrors.QUICK_TERMINAL_OFF()
+        if (quickMatch()) await leaveQuick()
+      },
+      toggle: async () => {
+        if (!settings.quickTerminal.enabled) throw widgetErrors.QUICK_TERMINAL_OFF()
+        await switchQuick()
+      },
+    },
   }
   const engine: EngineDefinition = {rebind: ({apiBase}) => context.rebind(apiBase)}
 
@@ -514,18 +535,10 @@ function RootChrome(props: {
     }
     if (closedMatch()) return
     event.preventDefault()
-    if (quickMatch()) return leaveQuick()
+    if (quickMatch()) return void leaveQuick()
     leaveScreen(router, props.activeSession())
   }
 
-  const switchQuick = () => {
-    const revealed = revealDock()
-    if (quickMatch()) {
-      if (!revealed) leaveQuick()
-      return
-    }
-    void router.navigate({to: '/quick', search: {panes: [], focus: 0, from: href()}})
-  }
   const toggleMagnetic = () => {
     kept.magnetic.set(!kept.magnetic.value())
     kept.magnetic.save()
@@ -535,7 +548,9 @@ function RootChrome(props: {
       .shortcut('togglePanel')
       .map((binding) => ({hotkey: toRawHotkey(binding), callback: () => void panel.toggle()})),
     ...(settings.quickTerminal.enabled
-      ? preferences.shortcut('quickTerminal').map((binding) => ({hotkey: toRawHotkey(binding), callback: switchQuick}))
+      ? preferences
+          .shortcut('quickTerminal')
+          .map((binding) => ({hotkey: toRawHotkey(binding), callback: () => void switchQuick()}))
       : []),
     ...(launcherShown()
       ? preferences.shortcut('toggleMagnetic').map((binding) => ({
