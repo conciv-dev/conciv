@@ -9,6 +9,7 @@ import type {LogEntry} from '../../src/util/observability/host-sink.js'
 import {startObservability} from '../../src/engine/runtime/observability.js'
 import * as LogLevel from '../../src/util/observability/log-level.js'
 import {test} from '../utils/engine-parts.js'
+import {startCollector} from '../utils/otlp-collector.js'
 
 describe('engine spans', () => {
   const JsonRpcErrorSchema = z.object({error: z.object({code: z.number()})})
@@ -21,7 +22,7 @@ describe('engine spans', () => {
     })
   }
 
-  test('without an OTLP endpoint the engine has no tracer, a log level set before the engine database is open applies at once, an Error logged while redaction is on reaches the host with its email masked, also nested in an array inside an object, a circular value reaches it with the cycle marked, and a traced tool bridge answers a body that is not an object with a JSON-RPC error', async ({
+  test('without an OTLP endpoint the engine has no tracer, a log level set before the engine database is open applies at once, an Error logged while redaction is on reaches the host with its email masked, also nested in an array inside an object, a circular value reaches it with the cycle marked, a nested secret logged while redaction is on leaves over OTLP masked even when redaction is off by the flush, and a traced tool bridge answers a body that is not an object with a JSON-RPC error', async ({
     otlpEndpoint,
   }) => {
     const emitted: LogEntry[] = []
@@ -85,5 +86,36 @@ describe('engine spans', () => {
     } finally {
       await observability.dispose()
     }
+
+    const collector = startCollector()
+    const exported = await startObservability({
+      home: tempDir('conciv-spans-home-'),
+      fallbackRoots: join(tempDir('conciv-spans-'), 'plugin-host'),
+      configProvider: ConfigProvider.fromEnv({env: {OTEL_EXPORTER_OTLP_ENDPOINT: await collector.endpoint()}}),
+      engineId: 'spans-otlp-logs-engine',
+    })
+    try {
+      await Effect.runPromiseWith(exported.context)(
+        LogLevel.Service.use((service) =>
+          service
+            .setRedact(true)
+            .pipe(
+              Effect.andThen(
+                Effect.logError('sign-in refused').pipe(
+                  Effect.annotateLogs({request: {password: 'hunter2', owner: 'ada@example.com'}}),
+                ),
+              ),
+              Effect.andThen(service.setRedact(false)),
+            ),
+        ),
+      )
+    } finally {
+      await exported.dispose()
+      await collector.close()
+    }
+    const logs = collector.logBodies().join('\n')
+    expect(logs).toContain('sign-in refused')
+    expect(logs).not.toContain('hunter2')
+    expect(logs).not.toContain('ada@example.com')
   })
 })

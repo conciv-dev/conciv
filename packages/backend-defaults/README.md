@@ -68,7 +68,7 @@ but leaves a Vite dep path or a pnpm store path intact), each match replaced by 
 set with `conciv logs redact on|off` or the widget's Settings > General > Logs (`logs.setRedact`, saved in the `kv` table as `conciv:log-redact`), the config's
 `logRedact`, then off. `logs.level` answers it as `redact`. While
 it is on the engine's store, host or stderr and OTLP sinks each redact the event they write with `redactLogFields`
-(`@conciv/errors`), read per event, and the widget's and the page's loggers redact before they send. The CLI's own
+(`util/observability/redact.ts`), read per event (OTLP when the record is logged, before it is buffered and encoded), and the widget's and the page's loggers redact before they send. The CLI's own
 logger follows `--log-redact` or `CONCIV_LOG_REDACT`, and the bundler host's and `conciv-try`'s follow
 `CONCIV_LOG_REDACT` and the config.
 

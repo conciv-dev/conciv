@@ -1,7 +1,7 @@
 import * as OtelTracer from '@effect/opentelemetry/OtelTracer'
 import {Effect, Layer, Logger, Option, References, Result, Schema} from 'effect'
 import {FetchHttpClient} from 'effect/http'
-import {OtlpExporter} from 'effect/observability'
+import {OtlpExporter, OtlpSerialization} from 'effect/observability'
 import {LogLevelSchema, parseRetention, readLogLevel, type Retention} from '@conciv/types/config-types'
 import {hostLogger, storeLogger, type LogWriter} from './observability/host-sink.js'
 import * as LogStore from './observability/log-store.js'
@@ -72,9 +72,12 @@ export function layer(options: Options, emit?: LogWriter, retention?: Retention)
     Effect.gen(function* () {
       const levels = yield* LogLevel.Service
       const store = yield* LogStore.Service
-      const made = [...sinks(run, app, emit, levels, store), ...Otlp.loggers(options, app, run, levels.enabled)]
+      const made = [
+        ...sinks(run, app, emit, levels, store),
+        ...Otlp.loggers(options, app, run, levels.enabled, levels.redacting),
+      ]
       return Logger.layer(made, {mergeWithExisting: false}).pipe(
-        Layer.provide(Otlp.serialization(levels.redacting)),
+        Layer.provide(OtlpSerialization.layerJson),
         Layer.provide(FetchHttpClient.layer),
         Layer.provide(OtlpExporter.layerFlusher),
         Layer.orDie,
