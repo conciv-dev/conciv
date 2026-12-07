@@ -157,7 +157,7 @@ export async function startSimulatedPlayground({
   mounting,
 }: StartOptions): Promise<SimulatedPlayback> {
   const clock = createClock(reducedMotion)
-  const engine = await createFakeEngine({
+  const engine = createFakeEngine({
     harnesses: [
       {
         models: [{id: 'playground', name: MODEL}],
@@ -184,7 +184,11 @@ export async function startSimulatedPlayground({
     element.remove()
     engine.dispose().catch((error: unknown) => console.error('the playground engine did not stop', error))
   }
+  const client = makeEngineRpcClient(() => engine.connection)
   try {
+    const plugins = await client.plugin.list(undefined, {signal: mounting})
+    const [failed] = plugins.data.flatMap((plugin) => (plugin.state.status === 'failed' ? [plugin.state.error] : []))
+    if (failed !== undefined) throw new Error(failed)
     mounting.throwIfAborted()
     await conciv.mount(element)
   } catch (error) {
@@ -193,7 +197,6 @@ export async function startSimulatedPlayground({
   }
   const root = widgetRoot(element)
   const dom = createWidgetDom(root)
-  const client = makeEngineRpcClient(() => engine.connection)
   const queued: {gate: FakeGate | undefined} = {gate: undefined}
   const nextGate = (): FakeGate => {
     if (queued.gate !== undefined) return queued.gate
