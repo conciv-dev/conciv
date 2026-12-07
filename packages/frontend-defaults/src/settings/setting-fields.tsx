@@ -122,44 +122,91 @@ export function SkinField(props: FieldProps & {skins: readonly SkinName[]; shown
 
 const SELECT_TRIGGER = '!w-37.5'
 
+type Choice<Value extends string> = {value: Value; label: string}
+
+type SelectInputProps<Value extends string> = {
+  name: string
+  options: readonly Choice<Value>[]
+  value: Value | undefined
+  readOnly: boolean
+  onChange: (value: Value) => void
+}
+
+export function SelectInput<Value extends string>(props: SelectInputProps<Value>): JSX.Element {
+  const collection = () => createListCollection({items: [...props.options]})
+  return (
+    <Select.Root
+      collection={collection()}
+      name={props.name}
+      value={props.value === undefined ? [] : [props.value]}
+      readOnly={props.readOnly}
+      onValueChange={(details) => {
+        const next = props.options.find((option) => option.value === details.value.at(0))
+        if (next) props.onChange(next.value)
+      }}
+    >
+      <Select.Control>
+        <Select.Trigger class={SELECT_TRIGGER}>
+          <Select.ValueText />
+          <Select.Indicator>
+            <ChevronDown class="size-3 text-chat-dim" aria-hidden="true" />
+          </Select.Indicator>
+        </Select.Trigger>
+      </Select.Control>
+      <Select.Positioner>
+        <Select.Content>
+          <For each={props.options}>
+            {(option) => (
+              <Select.Item item={option}>
+                <Select.ItemText>{option.label}</Select.ItemText>
+              </Select.Item>
+            )}
+          </For>
+        </Select.Content>
+      </Select.Positioner>
+      <Select.HiddenSelect />
+    </Select.Root>
+  )
+}
+
 export function SelectField(props: FieldProps & {options: readonly Option[]}): JSX.Element {
   const [local] = splitProps(props, ['label', 'hint', 'lock', 'options'])
   const field = useFieldContext<string>()
-  const collection = () => createListCollection({items: [...local.options]})
   return (
     <SettingRow label={local.label} hint={local.hint} lock={local.lock}>
-      <Select.Root
-        collection={collection()}
+      <SelectInput
         name={field().name}
-        value={[field().state.value]}
+        options={local.options}
+        value={field().state.value}
         readOnly={Boolean(local.lock)}
-        onValueChange={(details) => {
-          const next = details.value.at(0)
-          if (next) field().handleChange(next)
-        }}
-      >
-        <Select.Control>
-          <Select.Trigger class={SELECT_TRIGGER}>
-            <Select.ValueText />
-            <Select.Indicator>
-              <ChevronDown class="size-3 text-chat-dim" aria-hidden="true" />
-            </Select.Indicator>
-          </Select.Trigger>
-        </Select.Control>
-        <Select.Positioner>
-          <Select.Content>
-            <For each={local.options}>
-              {(option) => (
-                <Select.Item item={option}>
-                  <Select.ItemText>{option.label}</Select.ItemText>
-                </Select.Item>
-              )}
-            </For>
-          </Select.Content>
-        </Select.Positioner>
-        <Select.HiddenSelect />
-      </Select.Root>
+        onChange={(value) => field().handleChange(value)}
+      />
     </SettingRow>
+  )
+}
+
+type SwitchInputProps = {
+  label: string
+  name: string
+  checked: boolean
+  readOnly: boolean
+  onChange: (checked: boolean) => void
+}
+
+export function SwitchInput(props: SwitchInputProps): JSX.Element {
+  return (
+    <Switch.Root
+      aria-label={props.label}
+      name={props.name}
+      checked={props.checked}
+      readOnly={props.readOnly}
+      onCheckedChange={(details) => props.onChange(details.checked)}
+    >
+      <Switch.Control>
+        <Switch.Thumb />
+      </Switch.Control>
+      <Switch.HiddenInput />
+    </Switch.Root>
   )
 }
 
@@ -168,18 +215,13 @@ export function SwitchField(props: FieldProps): JSX.Element {
   const field = useFieldContext<boolean>()
   return (
     <SettingRow label={local.label} hint={local.hint} lock={local.lock}>
-      <Switch.Root
-        aria-label={local.label}
+      <SwitchInput
+        label={local.label}
         name={field().name}
         checked={field().state.value}
         readOnly={Boolean(local.lock)}
-        onCheckedChange={(details) => field().handleChange(details.checked)}
-      >
-        <Switch.Control>
-          <Switch.Thumb />
-        </Switch.Control>
-        <Switch.HiddenInput />
-      </Switch.Root>
+        onChange={(checked) => field().handleChange(checked)}
+      />
     </SettingRow>
   )
 }

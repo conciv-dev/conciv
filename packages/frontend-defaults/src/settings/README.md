@@ -8,7 +8,7 @@ The conciv preferences a user changes on the settings page: their schema, the tw
 
 - `preferences-schema.ts`: the preferences schema (`colorScheme`, `skin`, `launcher`, `openOnLoad`, `closeOnOutsideClick`, `commandShortcuts`, Devframe's hub user settings shapes; a command missing from `commandShortcuts` keeps its default, an empty list turns it off).
 - `create-preferences.ts`: both scopes of the `conciv` namespace as live `settings.changes` queries, applied with `mergeSettings(project, global)` of `@conciv/client`, and the writes to the selected scope.
-- `preferences-form.tsx`, `form-context.ts`, `setting-fields.tsx`, `settings-ui.tsx`, `setting-note.ts`, `shortcuts-list.tsx`: the TanStack Form form, one per scope, and its fields over the kit controls; every change saves to the form's scope, and a failed save shows on the field.
+- `preferences-form.tsx`, `form-context.ts`, `setting-fields.tsx`, `settings-ui.tsx`, `setting-note.ts`, `shortcuts-list.tsx`: the TanStack Form form, one per scope, and its fields over the kit controls; every change saves to the form's scope, and a failed save shows on the field. `SettingRowView`, `SelectInput` and `SwitchInput` are the same row and controls without the form, for General's Logs group, which reads the live `logs.level` and changes the engine through `logs.setLevel` (scope `all`) and `logs.setRedact`, never the preferences.
 - `settings-search-schemas.ts`, `scope-names.ts`: the layout's search params, `scope` (`project` by default, stripped from the URL, or `global`) and `from` (the screen to return to: `chat` or a plugin view id; optional), and each scope as a phrase.
 
 ## Invariants

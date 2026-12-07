@@ -11,4 +11,4 @@
 '@conciv/plugin-design': minor
 ---
 
-A logRedact setting (CONCIV_LOG_REDACT, conciv logs redact) masks emails, tokens and similar values in every conciv log; off by default.
+A logRedact setting (CONCIV_LOG_REDACT, conciv logs redact, Settings > General > Logs, which also sets the log level) masks emails, tokens and similar values in every conciv log; off by default.

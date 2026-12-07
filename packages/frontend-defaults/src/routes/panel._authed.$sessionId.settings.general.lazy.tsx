@@ -1,8 +1,12 @@
 import {createLazyFileRoute} from '@tanstack/solid-router'
 import type {JSX} from 'solid-js'
+import {useMutation, useQuery} from '@conciv/client'
 import {SKIN_NAMES} from '@conciv/ui-kit-system'
-import {useHostTheme, usePreferences} from '../app/context.js'
+import type {LogLevel} from '@conciv/types/config-types'
+import {useAppData, useHostTheme, usePreferences} from '../app/context.js'
 import {PreferencesForm} from '../settings/preferences-form.js'
+import {SelectInput, SwitchInput} from '../settings/setting-fields.js'
+import {SettingRowView} from '../settings/settings-ui.js'
 import {Group} from '@internal/frontend-app-api/plugin/settings-layout'
 import {PluginSettingsSections} from '../runtime/plugin/settings-page-view.js'
 
@@ -19,12 +23,50 @@ const CHAT_WIDTHS = [
   {value: 'focused', label: 'Focused'},
 ]
 
+const LOG_LEVELS: readonly {value: LogLevel; label: string}[] = [
+  {value: 'off', label: 'Off'},
+  {value: 'error', label: 'Error'},
+  {value: 'warn', label: 'Warn'},
+  {value: 'info', label: 'Info'},
+  {value: 'debug', label: 'Debug'},
+  {value: 'trace', label: 'Trace'},
+]
+
 const WEB_LAUNCHERS = [
   {value: 'mascot', label: 'Mascot'},
   {value: 'hidden', label: 'Hidden'},
 ]
 
 export const Route = createLazyFileRoute('/panel/_authed/$sessionId/settings/general')({component: GeneralSettings})
+
+function LogsGroup(): JSX.Element {
+  const appData = useAppData()
+  const levels = useQuery(() => appData.utils.logs.level.liveOptions())
+  const setLevel = useMutation(() => appData.utils.logs.setLevel.mutationOptions())
+  const setRedact = useMutation(() => appData.utils.logs.setRedact.mutationOptions())
+  return (
+    <Group title="Logs" description="What conciv records while it runs">
+      <SettingRowView label="Log level" hint="What the engine and the widget record. Read it with conciv logs.">
+        <SelectInput
+          name="logLevel"
+          options={LOG_LEVELS}
+          value={levels.data?.engine}
+          readOnly={!levels.isSuccess}
+          onChange={(level) => setLevel.mutate({level, scope: 'all'})}
+        />
+      </SettingRowView>
+      <SettingRowView label="Redact logs" hint="Masks emails, tokens, card numbers and keys in the logs conciv writes.">
+        <SwitchInput
+          label="Redact logs"
+          name="logRedact"
+          checked={levels.data?.redact ?? false}
+          readOnly={!levels.isSuccess}
+          onChange={(redact) => setRedact.mutate({redact})}
+        />
+      </SettingRowView>
+    </Group>
+  )
+}
 
 function GeneralSettings(): JSX.Element {
   const theme = useHostTheme()
@@ -86,6 +128,7 @@ function GeneralSettings(): JSX.Element {
               )}
             </form.AppField>
           </Group>
+          <LogsGroup />
           <PluginSettingsSections page="general" section="general" />
           <PluginSettingsSections page="general" />
         </>

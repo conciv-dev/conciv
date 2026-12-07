@@ -65,7 +65,7 @@ Logs are written as they are by default: conciv is a devtool, so emails, paths a
 turned on, and then every conciv logger masks with one rule set, `LOG_REDACTION` in `@conciv/errors` (evlog's `bearer`,
 `iban`, `creditCard`, `ipv4`, `phone`, `jwt` and `secrets`, plus an email pattern that leaves a file path such as a Vite
 dep path intact), each match replaced by `[REDACTED]`. At start it is, first found: `CONCIV_LOG_REDACT`, the value last
-set with `conciv logs redact on|off` (`logs.setRedact`, saved in the `kv` table as `conciv:log-redact`), the config's
+set with `conciv logs redact on|off` or the widget's Settings > General > Logs (`logs.setRedact`, saved in the `kv` table as `conciv:log-redact`), the config's
 `logRedact`, then off. `logs.level` answers it as `redact`. While
 it is on the engine's store, host or stderr and OTLP sinks each redact the event they write with `redactLogFields`
 (`@conciv/errors`), read per event, and the widget's and the page's loggers redact before they send. The CLI's own

@@ -73,7 +73,7 @@ describe('moving around settings', () => {
 })
 
 describe('settings for this project and for all projects', () => {
-  test('a value saved for all projects shows here until this project overrides it, also when another client writes it, and that client turns the widget logs on and reads them back after a reconnect, with a file path and an email as written, and masked once another client turns redaction on', async () => {
+  test('a value saved for all projects shows here until this project overrides it, also when another client writes it, and that client turns the widget logs on and reads them back after a reconnect, with a file path and an email as written, and masked once the user turns Redact logs on in Settings, and the Log level the user picks there sets both the engine and the widget', async () => {
     const user = userEvent.setup()
     const engine = shellEngine(createFakeEngine({settings: {'global:conciv': {colorScheme: 'dark'}}}))
     const otherClient = createORPCClient<EngineClient>(engine.connect().link)
@@ -128,12 +128,8 @@ describe('settings for this project and for all projects', () => {
       .poll(async () => (await afterReconnect.logs.query({text: 'a module failed to load', limit: 1})).events[0]?.data)
       .toMatchObject({url: failedImport, reporter: 'ada@example.com'})
 
-    expect(await afterReconnect.logs.setRedact({redact: true})).toEqual({
-      engine: 'error',
-      widget: 'debug',
-      redact: true,
-      dropped: 0,
-    })
+    await user.click(screen.getByRole('switch', {name: 'Redact logs'}))
+    expect(await screen.findByRole('switch', {name: 'Redact logs', checked: true})).toBeChecked()
     await expect
       .poll(async () => (await afterReconnect.logs.query({text: 'the widget log level is in force', limit: 10})).events)
       .toHaveLength(3)
@@ -150,6 +146,17 @@ describe('settings for this project and for all projects', () => {
           (await afterReconnect.logs.query({text: 'a module failed to load again', limit: 1})).events[0]?.data,
       )
       .toMatchObject({url: failedImport, cwd: '/Users/ada@example.com/app', context: {reporter: '[REDACTED]'}})
+
+    await user.click(screen.getByRole('combobox', {name: 'Log level'}))
+    await user.click(await screen.findByRole('option', {name: 'Info'}))
+    await expect
+      .poll(async () => {
+        const levels = await afterReconnect.logs.level()
+        const first = await levels.next()
+        await levels.return()
+        return first.value
+      })
+      .toMatchObject({engine: 'info', widget: 'info', redact: true})
   })
 })
 
