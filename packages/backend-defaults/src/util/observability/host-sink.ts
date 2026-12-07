@@ -72,11 +72,16 @@ function readEntry(options: Logger.Options<unknown>, level: LogLevel): LogEntry 
 }
 
 function redactEntry(entry: LogEntry): LogEntry {
-  const {message, attributes} = redactLogFields({message: entry.message, attributes: entry.attributes ?? {}})
+  const {message, attributes, cause} = redactLogFields({
+    message: entry.message,
+    attributes: entry.attributes ?? {},
+    cause: entry.cause === undefined ? undefined : describeError(entry.cause),
+  })
   return {
     ...entry,
     message: typeof message === 'string' ? message : '',
     ...(entry.attributes === undefined || !isRecord(attributes) ? {} : {attributes}),
+    ...(entry.cause === undefined ? {} : {cause}),
   }
 }
 
