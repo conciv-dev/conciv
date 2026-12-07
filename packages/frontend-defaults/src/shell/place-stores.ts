@@ -4,7 +4,7 @@ import {field, keep, type Kept} from './launcher/kept.js'
 import {MagneticSchema, SpotSchema, type Spot} from './launcher/spot.js'
 import type {Size} from './launcher/layout.js'
 import {PanelSizeSchema, SHEET_DEFAULT, SheetSchema, panelDefault} from './panel/size.js'
-import {DOCK_DEFAULT_WIDTH, DockWidthSchema, PanelDockSchema, type Dock} from './panel/dock.js'
+import {DOCK_DEFAULT_WIDTH, DockWidthSchema, PanelDockSchema, type PanelDock} from './panel/dock.js'
 
 export function createPlaceStores(options: {rpc: EngineClient; local: LocalPersistence}) {
   const {rpc, local} = options
@@ -20,7 +20,7 @@ export function createPlaceStores(options: {rpc: EngineClient; local: LocalPersi
     spot: spot satisfies Kept<Spot>,
     size: size satisfies Kept<Size>,
     sheet: field({kept: sheet, get: (whole) => whole.height, put: (height) => ({height})}),
-    dock: field({kept: dock, get: (whole): Dock => whole.dock, put: (at) => ({dock: at})}),
+    dock: dock satisfies Kept<PanelDock>,
     dockWidth: field({kept: dockWidth, get: (whole) => whole.width, put: (width) => ({width})}),
     magnetic: field({kept: magnetic, get: (whole) => whole.on, put: (on) => ({on})}),
     reset: (): void => {

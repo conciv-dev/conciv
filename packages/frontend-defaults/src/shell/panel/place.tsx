@@ -20,15 +20,8 @@ const PANEL_SHEET = 'bg-chat-bg border-t border-chat-line shadow-chat-lg rounded
 const PANEL_OPEN =
   'pointer-events-auto visible trans-pop-in opacity-100 transform-none starting:opacity-0 starting:transform-pop-from'
 const PANEL_CLOSING = 'pointer-events-none invisible trans-pop-out opacity-0 transform-pop-from'
-const DOCKED_OPEN: Record<DockSide, string> = {
-  left: 'pointer-events-auto visible trans-pop-in motion-reduce:transition-none transform-none starting:transform-out-left',
-  right:
-    'pointer-events-auto visible trans-pop-in motion-reduce:transition-none transform-none starting:transform-out-right',
-}
-const DOCKED_CLOSING: Record<DockSide, string> = {
-  left: 'pointer-events-none invisible trans-pop-out motion-reduce:transition-none transform-out-left',
-  right: 'pointer-events-none invisible trans-pop-out motion-reduce:transition-none transform-out-right',
-}
+const PANEL_DOCKED_OPEN = 'pointer-events-auto visible'
+const PANEL_DOCKED_CLOSED = 'pointer-events-none invisible'
 
 const PANEL_TICK_TOP = 'absolute inset-inline-0 top-0 h-1.25 pointer-events-none bg-perforation-x'
 const PANEL_TICK_LEFT = 'absolute inset-block-0 left-0 w-1 -z-1 pointer-events-none bg-perforation-y'
@@ -95,14 +88,13 @@ function lookClass(options: {look: PanelLook; docked: DockSide | null}): string 
   return options.docked ? PANEL_DOCKED[options.docked] : PANEL_CARD
 }
 
-function motionClass(options: {look: PanelLook; open: boolean; docked: DockSide | null}): string {
-  const {look, open, docked} = options
-  if (look === 'float' && docked) return open ? DOCKED_OPEN[docked] : DOCKED_CLOSING[docked]
-  return open ? PANEL_OPEN : PANEL_CLOSING
+function shownClass(options: {look: PanelLook; open: boolean; docked: DockSide | null}): string {
+  if (options.look === 'float' && options.docked) return options.open ? PANEL_DOCKED_OPEN : PANEL_DOCKED_CLOSED
+  return options.open ? PANEL_OPEN : PANEL_CLOSING
 }
 
 export function panelClass(options: {look: PanelLook; open: boolean; docked: DockSide | null}): string {
-  return `${PANEL_BASE} ${lookClass(options)} ${motionClass(options)}`
+  return `${PANEL_BASE} ${lookClass(options)} ${shownClass(options)}`
 }
 
 function panelResizing(place: PanelPlace): boolean {

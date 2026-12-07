@@ -36,6 +36,7 @@ const LAUNCHER_PLACE = 'fixed right-4 bottom-4 w-max pointer-events-auto touch-n
 const LAUNCHER_FOOT = 'flex !rounded-none border border-chat-line bg-chat-panel cursor-grab active:cursor-grabbing'
 const LAUNCHER_MAGNETIC = 'ring-2 ring-chat-accent'
 const LAUNCHER_PREVIEWING = 'opacity-0 pointer-events-none'
+const LAUNCHER_STOWED = 'invisible'
 const MARK =
   'fixed pointer-events-none z-2147483646 border-chat-accent bg-chat-accent opacity-32 transition-opacity duration-150 ease-chat starting:opacity-0 motion-reduce:transition-none'
 const HOT_CORNER_AT: Record<TriggerCorner, string> = {
@@ -57,6 +58,7 @@ const EDGE_TAB_AT: Record<TriggerEdge, string> = {
 }
 const EDGE_TAB_PREVIEW = 'opacity-60 pointer-events-none'
 const EDGE_TAB_LIVE = 'pointer-events-auto'
+const EDGE_TAB_HIDDEN = 'invisible pointer-events-none'
 const EDGE_CHEVRON: Record<TriggerEdge, string> = {
   left: 'size-3',
   top: 'size-3 rotate-90',
@@ -68,6 +70,11 @@ const EDGE_TOOLTIP_SIDE: Record<TriggerEdge, TriggerEdge> = {
   right: 'left',
   top: 'bottom',
   bottom: 'top',
+}
+
+function edgeTabState(options: {live: boolean; onSide: boolean}): string {
+  if (options.live) return EDGE_TAB_LIVE
+  return options.onSide ? EDGE_TAB_HIDDEN : EDGE_TAB_PREVIEW
 }
 
 export function createLauncherDrag() {
@@ -276,7 +283,7 @@ export function DraggableLauncher(props: {
   makeEventListener(window, 'pointercancel', stopDockPress)
 
   const onTabPointerDown = (event: PointerEvent): void => {
-    if (!spot.tucked() || event.button !== 0 || !(event.currentTarget instanceof HTMLElement)) return
+    if (!spot.docked() || event.button !== 0 || !(event.currentTarget instanceof HTMLElement)) return
     pressStart.tab = {x: event.clientX, y: event.clientY}
     event.currentTarget.setPointerCapture(event.pointerId)
     event.preventDefault()
@@ -292,7 +299,11 @@ export function DraggableLauncher(props: {
     pressStart.tab = null
   }
   const onTabClick = (): void => {
-    if (!spot.tucked()) return
+    if (!spot.docked()) return
+    if (spot.side()) {
+      props.togglePanel()
+      return
+    }
     spot.setDockedEdge(null)
     spot.persist()
     props.onRestore()
@@ -355,7 +366,6 @@ export function DraggableLauncher(props: {
     }
     onMount(place)
     createEffect(on(owned.spot.stored, place, {defer: true}))
-    createEffect(on(spot.cornered, place, {defer: true}))
     makeEventListener(window, 'resize', place)
     createResizeObserver([el, document.documentElement], place)
     onCleanup(() => props.layout.setLauncher(null))
@@ -382,16 +392,17 @@ export function DraggableLauncher(props: {
             tooltip="Show conciv launcher"
             variant="solid"
             side={EDGE_TOOLTIP_SIDE[edge()]}
-            class={`${EDGE_TAB} ${EDGE_TAB_AT[edge()]} ${spot.tucked() ? EDGE_TAB_LIVE : EDGE_TAB_PREVIEW}`}
+            class={`${EDGE_TAB} ${EDGE_TAB_AT[edge()]} ${edgeTabState({live: spot.docked(), onSide: spot.side() === edge()})}`}
             style={spot.edgeTabStyle(edge())}
-            aria-hidden={!spot.tucked() || props.suppressed() !== undefined ? true : undefined}
-            tabIndex={spot.tucked() ? undefined : -1}
+            aria-hidden={!spot.docked() || props.suppressed() !== undefined ? true : undefined}
+            tabIndex={spot.docked() ? undefined : -1}
             data-conciv-fab
             data-conciv-suppressed={props.suppressed()}
             inert={props.suppressed() !== undefined}
             ref={(element: HTMLButtonElement) => {
               props.tabRef(element)
               activateOnClick(element, onTabClick)
+              onMount(() => props.dock.arrive(element))
             }}
             onPointerDown={onTabPointerDown}
             onPointerMove={onTabPointerMove}
@@ -402,7 +413,7 @@ export function DraggableLauncher(props: {
           </TooltipIconButton>
         )}
       </Show>
-      <Show when={!spot.docked()}>
+      <Show when={spot.tucked() === null}>
         <Show when={spot.hotCorner()}>
           {(corner) => <div class={`${MARK} ${HOT_CORNER_AT[corner()]}`} aria-hidden="true" />}
         </Show>
@@ -417,7 +428,7 @@ export function DraggableLauncher(props: {
         </Show>
         <div
           ref={(element) => mountLauncher(element)}
-          class={`${LAUNCHER_PLACE}${spot.footer() ? ` ${LAUNCHER_FOOT}` : ''}${spot.magneticActive() ? ` ${LAUNCHER_MAGNETIC}` : ''}${spot.hoverEdge() ? ` ${LAUNCHER_PREVIEWING}` : ''}`}
+          class={`${LAUNCHER_PLACE}${spot.footer() ? ` ${LAUNCHER_FOOT}` : ''}${spot.magneticActive() ? ` ${LAUNCHER_MAGNETIC}` : ''}${spot.hoverEdge() ? ` ${LAUNCHER_PREVIEWING}` : ''}${spot.stowed() ? ` ${LAUNCHER_STOWED}` : ''}`}
           style={placeStyle()}
           data-side={props.layout.side().vertical}
           data-footer={spot.footer() ? '' : undefined}

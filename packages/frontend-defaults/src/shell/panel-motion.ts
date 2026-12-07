@@ -5,10 +5,13 @@ import {usePluginAttachment} from '../runtime/plugin/attachment.js'
 
 const TRANSITION_EVENTS = ['transitionrun', 'transitionend', 'transitioncancel']
 
-function createPanelMotion(open: Accessor<boolean>, panel: Accessor<HTMLElement | undefined>): Accessor<boolean> {
+type PanelMotionInput = {open: Accessor<boolean>; panel: Accessor<HTMLElement | undefined>; still: Accessor<boolean>}
+
+function createPanelMotion(input: PanelMotionInput): Accessor<boolean> {
+  const {open, panel, still} = input
   const transition = createEventSignal(() => panel() ?? [], TRANSITION_EVENTS)
   const resting = createMemo((previous: boolean | undefined) => {
-    if (prefersReducedMotion()) return open()
+    if (prefersReducedMotion() || still()) return open()
     const element = panel()
     if (element === undefined || transition()?.target !== element) return previous
     return element.getAnimations().length > 0 ? undefined : untrack(open)
@@ -17,6 +20,6 @@ function createPanelMotion(open: Accessor<boolean>, panel: Accessor<HTMLElement 
   return () => panel() !== undefined && !prefersReducedMotion() && open() !== resting()
 }
 
-export function usePanelMotion(open: Accessor<boolean>, panel: Accessor<HTMLElement | undefined>): void {
-  onCleanup(usePluginAttachment().motion(createPanelMotion(open, panel)))
+export function usePanelMotion(input: PanelMotionInput): void {
+  onCleanup(usePluginAttachment().motion(createPanelMotion(input)))
 }

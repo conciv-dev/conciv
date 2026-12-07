@@ -1,5 +1,5 @@
 import {Outlet, createFileRoute} from '@tanstack/solid-router'
-import {Show, createEffect, createMemo, createSignal, type JSX, type ParentProps} from 'solid-js'
+import {Show, createMemo, type JSX, type ParentProps} from 'solid-js'
 import {useSettings, useSuppressed} from '../app/context.js'
 import {usePanelChrome} from '../app/panel-chrome.js'
 import {Contribution} from '@internal/frontend-app-api/plugin/render'
@@ -60,12 +60,9 @@ function PanelLayout(): JSX.Element {
     if (docked) return 'fill'
     return place.layout.narrow() ? 'sheet' : 'float'
   }
-  usePanelMotion(open, panelChrome.panel)
+  usePanelMotion({open, panel: panelChrome.panel, still: () => place.dock.dockedAt() !== null})
 
-  const [mounted, setMounted] = createSignal(false)
-  createEffect(() => {
-    if (open()) setMounted(true)
-  })
+  const mounted = createMemo((was: boolean) => was || open(), false)
 
   return (
     <Show when={mounted()}>

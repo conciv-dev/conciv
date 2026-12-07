@@ -75,8 +75,6 @@ export const motion = {
   'toast-stacked':
     '[translate:var(--x)_var(--y)] [scale:var(--scale)] [z-index:var(--z-index)] [height:var(--height)] [opacity:var(--opacity)] data-[overlap]:[opacity:calc(var(--opacity)*clamp(0,3_-_var(--index),1))] [transition:translate_400ms_var(--chat-ease),scale_400ms_var(--chat-ease),opacity_240ms_var(--chat-ease),height_400ms_var(--chat-ease)] motion-reduce:[transition:opacity_240ms_var(--chat-ease)]',
   'transform-pop-from': '[transform:translateY(8px)_scale(0.98)]',
-  'transform-out-left': '[transform:translateX(-100%)]',
-  'transform-out-right': '[transform:translateX(100%)]',
   'indicator-motion':
     '[--transition-duration:var(--chat-duration-normal)] [--transition-timing-function:var(--chat-ease-expo)] motion-reduce:[--transition-duration:0ms]',
   'indicator-motion-slow':

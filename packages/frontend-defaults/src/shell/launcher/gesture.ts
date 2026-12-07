@@ -78,8 +78,8 @@ export function createLauncherGesture(options: {
     morph({
       parts: dock.parts(),
       change: () => {
-        spot.setDockedEdge(at)
-        if (!spot.cornered()) setCoords({x: drag.startPosX, y: drag.startPosY})
+        spot.dockOn(at)
+        setCoords({x: drag.startPosX, y: drag.startPosY})
       },
     })
     spot.persist()
@@ -348,10 +348,6 @@ export function createLauncherGesture(options: {
       spot.hideToEdge(edge)
       options.onTuck()
       return
-    }
-    if (drag.moved && spot.side()) {
-      spot.persist()
-      spot.setDockedEdge(null)
     }
     const corner = hotCorner()
     if (corner && el) {

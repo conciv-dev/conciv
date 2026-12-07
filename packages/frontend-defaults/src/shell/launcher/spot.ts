@@ -115,6 +115,10 @@ function isUnset(spot: Spot): boolean {
   return !spot.triggerCoords && !spot.triggerCorner && !spot.triggerEdge
 }
 
+function alongEdge(options: {at: TriggerCoords | null; vertical: boolean}): number | undefined {
+  return options.vertical ? options.at?.y : options.at?.x
+}
+
 export function seedSpot(position: TriggerPosition): Spot {
   if (position === 'middle-left') return {triggerCoords: {x: 0, y: CENTER_PERCENT}}
   if (position === 'middle-right') return {triggerCoords: {x: FULL_PERCENT, y: CENTER_PERCENT}}
@@ -124,10 +128,13 @@ export function seedSpot(position: TriggerPosition): Spot {
 export type LauncherDock = {
   side: Accessor<DockSide | null>
   allowed: Accessor<boolean>
+  tab: Accessor<number | undefined>
   set: (at: DockSide | 'float') => void
+  drop: (input: {at: DockSide; tab: number}) => void
   box: (options: {at: DockSide; viewport: Size}) => Box
   gutter: number
   parts: (options?: {launcher?: boolean}) => MorphPart[]
+  arrive: (element: HTMLElement) => void
 }
 
 export function dockMarkStyle(width: number): JSX.CSSProperties {
@@ -165,6 +172,7 @@ export function createLauncherSpot(options: {
     const edge = tuckedEdge()
     return isSideEdge(edge) && !noSideDock() ? null : edge
   }
+  const dockedEdge = (): TriggerEdge | null => side() ?? tucked()
   const setDockedEdge = (edge: TriggerEdge | null): void => {
     setTuckedEdge(isSideEdge(edge) && !noSideDock() ? null : edge)
     dock.set(isSideEdge(edge) && !noSideDock() ? edge : 'float')
@@ -180,9 +188,9 @@ export function createLauncherSpot(options: {
     const box = dock.box({at, viewport: layout.viewport()})
     return {left: `${box.left}px`, width: `${box.width}px`, top: 'auto', bottom: '0'}
   }
-  const cornered = createMemo(() => side() !== null && !options.open())
-  const docked = createMemo(() => tucked() !== null)
-  const shownEdge = createMemo(() => tucked() ?? (isSideEdge(hoverEdge()) ? null : hoverEdge()))
+  const stowed = createMemo(() => side() !== null && !options.open())
+  const docked = createMemo(() => tucked() !== null || stowed())
+  const shownEdge = createMemo(() => dockedEdge() ?? (isSideEdge(hoverEdge()) ? null : hoverEdge()))
   const magneticActive = createMemo(() => options.magnetic() || shiftMagnetic())
 
   const bounds = (el: HTMLElement): Bounds => ({
@@ -239,17 +247,34 @@ export function createLauncherSpot(options: {
     })
   }
 
+  const edgeTabMax = (length: number): number =>
+    Math.max(TRIGGER_EDGE_TAB_PAD, length - TRIGGER_EDGE_TAB_LENGTH - TRIGGER_EDGE_TAB_PAD)
+
+  const tabAcross = (at: TriggerCoords | null): number | undefined => {
+    if (!at) return undefined
+    const height = element()?.offsetHeight ?? TRIGGER_EDGE_TAB_LENGTH
+    return at.y + (height - TRIGGER_EDGE_TAB_LENGTH) / 2
+  }
+
   const edgeTabStyle = (edge: TriggerEdge): JSX.CSSProperties => {
     const vertical = isSideEdge(edge)
+    const max = edgeTabMax(vertical ? layout.viewport().height : layout.viewport().width)
+    const onSide = side() === edge
+    const kept = onSide ? dock.tab() : undefined
     const at = coords()
-    const length = vertical ? layout.viewport().height : layout.viewport().width
-    const max = Math.max(TRIGGER_EDGE_TAB_PAD, length - TRIGGER_EDGE_TAB_LENGTH - TRIGGER_EDGE_TAB_PAD)
     const stored = current().triggerCoords
     const along =
-      (vertical ? at?.y : at?.x) ??
+      (kept === undefined ? undefined : toPixels({percent: kept, min: TRIGGER_EDGE_TAB_PAD, max})) ??
+      (onSide ? tabAcross(at) : alongEdge({at, vertical})) ??
       toPixels({percent: (vertical ? stored?.y : stored?.x) ?? CENTER_PERCENT, min: TRIGGER_EDGE_TAB_PAD, max})
     const position = clamp(along, TRIGGER_EDGE_TAB_PAD, max)
     return vertical ? {top: `${position}px`} : {left: `${position}px`}
+  }
+
+  const dockOn = (at: DockSide): void => {
+    const top = tabAcross(coords()) ?? TRIGGER_EDGE_TAB_PAD
+    setTuckedEdge(null)
+    dock.drop({at, tab: toPercent({pos: top, min: TRIGGER_EDGE_TAB_PAD, max: edgeTabMax(layout.viewport().height)})})
   }
 
   const cornerFor = (input: {
@@ -279,11 +304,6 @@ export function createLauncherSpot(options: {
     const edges = bounds(el)
     const edge = tuckedEdge()
     if (isSideEdge(edge) && !noSideDock() && dock.side() === null) dock.set(edge)
-    const at = side()
-    if (at && !options.open()) {
-      setCoords({x: dock.box({at, viewport: layout.viewport()}).left, y: viewportHeight() - el.offsetHeight})
-      return
-    }
     const corner = pinnedCorner()
     if (corner) {
       setCoords(cornerCoords({corner, bounds: edges}))
@@ -308,6 +328,8 @@ export function createLauncherSpot(options: {
     noSideDock,
     side,
     tucked,
+    stowed,
+    dockedEdge,
     setDockedEdge,
     hoverEdge,
     setHoverEdge,
@@ -316,7 +338,6 @@ export function createLauncherSpot(options: {
     setShiftMagnetic,
     footer,
     footerStyle,
-    cornered,
     docked,
     shownEdge,
     magneticActive,
@@ -328,6 +349,7 @@ export function createLauncherSpot(options: {
     hideToEdge,
     edgeOffScreen,
     edgeTabStyle,
+    dockOn,
     cornerFor,
     pinTo,
     pointerSide,

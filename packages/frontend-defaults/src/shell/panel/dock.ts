@@ -1,16 +1,17 @@
 import {createSignal, untrack, type Accessor, type JSX} from 'solid-js'
 import {z} from 'zod'
 import {makeEventListener} from '@solid-primitives/event-listener'
-import type {MorphPart} from '../../lib/morph.js'
+import {playMorph, type MorphPart} from '../../lib/morph.js'
 import type {Kept} from '../launcher/kept.js'
-import {remToPx, type Box, type Size} from '../launcher/layout.js'
+import {remToPx, viewportWidth, type Box, type Size} from '../launcher/layout.js'
 import type {DockSide, LauncherDock} from '../launcher/spot.js'
 import {GUTTER} from './size.js'
 
 export const DockSchema = z.enum(['float', 'left', 'right'])
-export const PanelDockSchema = z.object({dock: DockSchema})
+export const PanelDockSchema = z.object({dock: DockSchema, tab: z.number().min(0).max(100).optional().catch(undefined)})
 export const DockWidthSchema = z.object({width: z.number()})
 export type Dock = z.infer<typeof DockSchema>
+export type PanelDock = z.infer<typeof PanelDockSchema>
 
 export const DOCK_DEFAULT_WIDTH = 500
 const DOCK_KEY_STEP = 10
@@ -18,7 +19,7 @@ const DOCK_MIN_REM = 12
 const DOCK_MAX_FRACTION = 0.9
 const DOCK_MAX = `${DOCK_MAX_FRACTION * 100}%`
 
-export type MorphRefs = {place?: HTMLElement; launcher?: HTMLElement}
+export type MorphRefs = {place?: HTMLElement; launcher?: HTMLElement; tab?: HTMLElement}
 
 type DockPress = {at: DockSide; startX: number; width: number; min: number; element: HTMLElement}
 
@@ -33,14 +34,18 @@ function morphItems(element: HTMLElement): HTMLElement[] {
 export function createDock(options: {
   refs: MorphRefs
   allowed: Accessor<boolean>
-  stored: {dock: Kept<Dock>; width: Kept<number>}
+  stored: {dock: Kept<PanelDock>; width: Kept<number>}
 }) {
   const {refs, stored} = options
   const [press, setPress] = createSignal<DockPress | null>(null)
 
   const side = (): DockSide | null => {
-    const at = stored.dock.value()
+    const at = stored.dock.value().dock
     return at === 'float' ? null : at
+  }
+  const write = (value: PanelDock): void => {
+    stored.dock.set(value)
+    stored.dock.save()
   }
   const dockedAt = (): DockSide | null => (options.allowed() ? side() : null)
 
@@ -50,14 +55,33 @@ export function createDock(options: {
     return {left: at === 'left' ? 0 : viewport.width - width, top: 0, width, height: viewport.height}
   }
 
+  const tabSpot = (input: {outside: boolean}): DOMRect | undefined => {
+    const at = dockedAt()
+    const tab = refs.tab
+    if (!at || !tab?.isConnected) return undefined
+    const rect = tab.getBoundingClientRect()
+    const edge = at === 'left' ? 0 : viewportWidth() - rect.width
+    const beyond = at === 'left' ? -rect.width : viewportWidth()
+    return new DOMRect(input.outside ? beyond : edge, rect.top, rect.width, rect.height)
+  }
+
   const parts = (input?: {launcher?: boolean}): MorphPart[] => {
     const place = refs.place
     const launcher = input?.launcher === false || !refs.launcher?.isConnected ? undefined : refs.launcher
+    const tab = dockedAt() && refs.tab?.isConnected ? refs.tab : undefined
+    const intoTab = () => tabSpot({outside: false})
     return [
-      ...(place?.isConnected ? [{box: place, contents: morphItems(place), origin: '0 0'}] : []),
-      ...(launcher ? [{box: launcher, contents: morphItems(launcher), origin: 'center'}] : []),
+      ...(place?.isConnected ? [{box: place, contents: morphItems(place), origin: '0 0', hidden: intoTab}] : []),
+      ...(launcher ? [{box: launcher, contents: morphItems(launcher), origin: 'center', hidden: intoTab}] : []),
+      ...(tab ? [{box: tab, contents: [], origin: '0 0', hidden: () => tabSpot({outside: true})}] : []),
     ]
   }
+
+  const arrive = (element: HTMLElement): void =>
+    playMorph(
+      [],
+      parts().filter((part) => part.box === element),
+    )
 
   const startDrag = (event: PointerEvent): void => {
     const at = dockedAt()
@@ -108,13 +132,13 @@ export function createDock(options: {
   const launcher: LauncherDock = {
     side,
     allowed: options.allowed,
-    set: (at) => {
-      stored.dock.set(at)
-      stored.dock.save()
-    },
+    tab: () => stored.dock.value().tab,
+    set: (at) => write({dock: at, tab: undefined}),
+    drop: (input) => write({dock: input.at, tab: input.tab}),
     box,
     gutter: GUTTER,
     parts,
+    arrive,
   }
 
   return {

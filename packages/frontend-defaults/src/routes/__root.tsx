@@ -284,10 +284,12 @@ function RootChrome(props: {
   const layout = createLauncherLayout({panelMinWidth: () => panelMin().width})
   const phone = layout.narrow
   const shutterOpen = useLocation({select: (location) => location.search.open === true})
+  const shutterSettled = Route.useSearch({select: (search) => search.open === true})
   const href = useLocation({select: (location) => location.href})
   const leaveQuick = () => void router.navigate(latestQuickExitOptions(router))
   const locked = () => login !== undefined && engineLocked(login.status())
   const panelOpen = () => (Boolean(panelMatch()) || Boolean(connectMatch())) && shutterOpen()
+  const panelShown = createMemo(() => (Boolean(panelMatch()) || Boolean(connectMatch())) && shutterSettled())
   const launcherShown = () => preferences.launcher() === 'mascot' && settings.modal.enabled
   const [panelElement, setPanelElement] = createSignal<HTMLElement>()
   const refs: MorphRefs = {}
@@ -324,9 +326,9 @@ function RootChrome(props: {
   )
   createEffect(
     on(
-      panelOpen,
+      panelShown,
       () => {
-        playMorph(openMorph.before)
+        playMorph(openMorph.before, dock.parts())
         openMorph.before = []
       },
       {defer: true},
@@ -366,7 +368,7 @@ function RootChrome(props: {
   let hostRestoreTarget: HTMLElement | null = null
 
   const mascotRect = (): {x: number; y: number; width: number; height: number} | null => {
-    if (preferences.launcher() !== 'mascot') return null
+    if (preferences.launcher() !== 'mascot' || (fabEl && getComputedStyle(fabEl).visibility === 'hidden')) return null
     const rect = fabEl?.getBoundingClientRect()
     return rect ? {x: rect.x, y: rect.y, width: rect.width, height: rect.height} : null
   }
@@ -397,12 +399,12 @@ function RootChrome(props: {
         captured.focus()
         return
       }
-      if (fabEl?.isConnected) {
-        fabEl.focus()
-        return
-      }
       if (tabEl?.isConnected) {
         tabEl.focus()
+        return
+      }
+      if (fabEl?.isConnected) {
+        fabEl.focus()
         return
       }
       pendingFabFocus = true
@@ -539,7 +541,10 @@ function RootChrome(props: {
             pendingFabFocus = false
             el.focus()
           }}
-          tabRef={(el) => (tabEl = el)}
+          tabRef={(el) => {
+            tabEl = el
+            refs.tab = el
+          }}
           placeRef={(el) => (refs.launcher = el)}
           open={panelOpen}
           working={working}
