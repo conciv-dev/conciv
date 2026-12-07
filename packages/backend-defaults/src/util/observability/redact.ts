@@ -1,3 +1,4 @@
+import {isPlainObject} from 'es-toolkit'
 import {LOG_REDACTION, observabilityErrors} from '@conciv/errors'
 import type {RedactConfig} from 'evlog'
 import {redactEvent, resolveRedactConfig} from 'evlog/toolkit'
@@ -10,6 +11,31 @@ function resolvedLogRedaction(): RedactConfig {
 
 const RESOLVED_LOG_REDACTION = resolvedLogRedaction()
 
-export function redactLogFields<Fields extends Readonly<Record<string, unknown>>>(fields: Fields): Fields {
+function redactValues<Fields extends Readonly<Record<string, unknown>>>(fields: Fields): Fields {
   return Object.assign({}, fields, redactEvent(fields, RESOLVED_LOG_REDACTION))
+}
+
+function maskedError(error: Error): Error {
+  const {message, stack} = redactValues({message: error.message, stack: error.stack})
+  return Object.assign(new Error(message), {name: error.name, stack})
+}
+
+function maskErrors(original: unknown, redacted: unknown): unknown {
+  if (original instanceof Error) return maskedError(original)
+  if (!isPlainObject(original) || !isPlainObject(redacted)) return redacted
+  return Object.fromEntries(
+    Object.entries(redacted).map(([key, value]) => {
+      const inner = original[key]
+      return [key, inner instanceof Error ? maskedError(inner) : value]
+    }),
+  )
+}
+
+export function redactLogFields<Fields extends Readonly<Record<string, unknown>>>(fields: Fields): Fields {
+  const redacted = Object.entries(redactEvent(fields, RESOLVED_LOG_REDACTION))
+  return Object.assign(
+    {},
+    fields,
+    Object.fromEntries(redacted.map(([key, value]) => [key, maskErrors(fields[key], value)])),
+  )
 }

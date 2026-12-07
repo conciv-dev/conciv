@@ -1,9 +1,11 @@
 import {join} from 'node:path'
+import {inspect} from 'node:util'
 import {ConfigProvider, Effect} from 'effect'
 import {describe, expect} from 'vitest'
 import {z} from 'zod'
 import {tempDir} from '@internal/vitest-config/temp-dir'
 import {askingToolProvisioner} from '../../src/ai.js'
+import type {LogEntry} from '../../src/util/observability/host-sink.js'
 import {startObservability} from '../../src/engine/runtime/observability.js'
 import * as LogLevel from '../../src/util/observability/log-level.js'
 import {test} from '../utils/engine-parts.js'
@@ -19,21 +21,32 @@ describe('engine spans', () => {
     })
   }
 
-  test('without an OTLP endpoint the engine has no tracer, a log level set before the engine database is open applies at once, and a traced tool bridge answers a body that is not an object with a JSON-RPC error', async ({
+  test('without an OTLP endpoint the engine has no tracer, a log level set before the engine database is open applies at once, an Error logged while redaction is on reaches the host with its email masked, and a traced tool bridge answers a body that is not an object with a JSON-RPC error', async ({
     otlpEndpoint,
   }) => {
+    const emitted: LogEntry[] = []
     const untraced = await startObservability({
       home: tempDir('conciv-spans-home-'),
       fallbackRoots: join(tempDir('conciv-spans-'), 'plugin-host'),
       configProvider: ConfigProvider.fromEnv({env: {}}),
       engineId: 'spans-untraced-engine',
+      log: {emit: (entry) => emitted.push(entry)},
     })
     const untracedTracer = untraced.tracer
     const levels = await Effect.runPromiseWith(untraced.context)(
       LogLevel.Service.use((service) => service.set('debug', 'engine').pipe(Effect.andThen(service.get))),
     )
+    await Effect.runPromiseWith(untraced.context)(
+      LogLevel.Service.use((service) => service.setRedact(true)).pipe(
+        Effect.andThen(Effect.logError('engine failed', {failure: new Error('sent by ada@example.com')})),
+      ),
+    )
     await untraced.dispose()
     expect(levels).toEqual({engine: 'debug', widget: 'error', redact: false})
+    const failure = emitted.find((entry) => entry.message === 'engine failed')?.attributes?.['failure']
+    expect(failure).toBeInstanceOf(Error)
+    expect(inspect(failure)).toContain('Error: sent by [REDACTED]')
+    expect(inspect(failure)).not.toContain('ada@example.com')
     expect(untracedTracer).toBeUndefined()
 
     const observability = await startObservability({
