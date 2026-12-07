@@ -138,6 +138,7 @@ describe('settings for this project and for all projects', () => {
       message: 'a module failed to load again',
       url: failedImport,
       cwd: '/Users/ada@example.com/app',
+      store: '/app/node_modules/.pnpm/evlog@2.39.0_@orpc+server@2.0.0/node_modules/@types+node@26.6.6',
       context: {reporter: 'ada@example.com'},
     })
     await expect
@@ -145,7 +146,12 @@ describe('settings for this project and for all projects', () => {
         async () =>
           (await afterReconnect.logs.query({text: 'a module failed to load again', limit: 1})).events[0]?.data,
       )
-      .toMatchObject({url: failedImport, cwd: '/Users/ada@example.com/app', context: {reporter: '[REDACTED]'}})
+      .toMatchObject({
+        url: failedImport,
+        cwd: '/Users/[REDACTED]/app',
+        store: '/app/node_modules/.pnpm/evlog@2.39.0_@orpc+server@2.0.0/node_modules/@types+node@26.6.6',
+        context: {reporter: '[REDACTED]'},
+      })
 
     await user.click(screen.getByRole('combobox', {name: 'Log level'}))
     await user.click(await screen.findByRole('option', {name: 'Info'}))
