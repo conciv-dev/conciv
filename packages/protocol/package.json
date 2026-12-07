@@ -176,6 +176,10 @@
     "./widget": {
       "types": "./dist/widget.d.ts",
       "import": "./dist/widget.js"
+    },
+    "./magic-link": {
+      "types": "./dist/magic-link.d.ts",
+      "import": "./dist/magic-link.js"
     }
   },
   "publishConfig": {
@@ -212,6 +216,6 @@
     "node": ">=22.19.0"
   },
   "conciv": {
-    "testBudget": 3
+    "testBudget": 4
   }
 }
