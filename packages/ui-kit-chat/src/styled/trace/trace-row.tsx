@@ -11,7 +11,7 @@ import {RAIL_MARK, RAIL_RESET} from './rail.js'
 
 export const TRACE_MICROLABEL =
   'text-cap-box uppercase text-chat-micro leading-none tracking-widest font-chat-mono flex-none'
-export const TRACE_LINE = `relative flex items-center gap-2 min-w-0 py-1 ${RAIL_MARK}`
+export const TRACE_LINE = `relative flex items-center gap-2 min-w-0 py-1.5 ${RAIL_MARK}`
 export const TRACE_INDENT = 'ps-chat-gutter'
 const TRACE_END = 'pe-2'
 export const TRACE_HOVER_INDENT = `ps-chat-gutter ${TRACE_END}`
