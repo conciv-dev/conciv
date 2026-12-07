@@ -14,7 +14,7 @@ function parsedData(data: string | undefined): unknown {
   try {
     return JSON.parse(data)
   } catch {
-    throw cliErrors.DATA_NOT_JSON({data})
+    throw cliErrors.DATA_NOT_JSON({given: data})
   }
 }
 

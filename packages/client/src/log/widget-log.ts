@@ -19,6 +19,7 @@ function readEvents(batch: readonly DrainContext[]) {
 function applyLevel(level: LogLevel, drain: (context: DrainContext) => void): void {
   startLogger(level, {
     env: {service: 'conciv-widget'},
+    redact: false,
     pretty: false,
     silent: true,
     drain,

@@ -61,7 +61,7 @@ export const cliErrors = /* @__PURE__ */ defineErrorCatalog('cli', {
   HUB_REFUSED: {status: 409, message: 'the agent hub refused the change'},
   DATA_NOT_JSON: {
     status: 400,
-    message: ({data}: {data: string}) => `--data is not JSON: ${data}`,
+    message: ({given}: {given: string}) => `--data is not JSON: ${given}`,
     fix: `pass the method's input as JSON, for example --data '{}'`,
   },
   SESSION_ID_INVALID: {

@@ -52,6 +52,7 @@ type Mounted = {readonly scope: Scope.Closeable; readonly widget: Deferred.Defer
 function startPageLog(level: LogLevel): void {
   startLogger(level, {
     env: {service: 'conciv-page'},
+    redact: false,
     _suppressDrainWarning: true,
   })
 }

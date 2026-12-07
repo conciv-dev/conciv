@@ -4,6 +4,7 @@ import type {LogLevel} from '@conciv/types/config-types'
 export function startCliLog(level: LogLevel): void {
   startLogger(level, {
     env: {service: 'conciv-cli'},
+    redact: false,
     pretty: false,
     silent: true,
     _suppressDrainWarning: true,

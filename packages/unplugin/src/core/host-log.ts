@@ -5,6 +5,7 @@ export function startHostLog(config: LogLevel | undefined): LogLevel {
   const level = readLogLevel({env: process.env.CONCIV_LOG_LEVEL, config})
   startLogger(level, {
     env: {service: 'conciv-unplugin'},
+    redact: false,
     pretty: false,
     silent: true,
     _suppressDrainWarning: true,

@@ -6,6 +6,7 @@ import {readLogLevel, type LogLevel} from '@conciv/types/config-types'
 export function startPageLog(level: LogLevel): void {
   startLogger(level, {
     env: {service: 'conciv-page'},
+    redact: false,
     _suppressDrainWarning: true,
   })
 }
