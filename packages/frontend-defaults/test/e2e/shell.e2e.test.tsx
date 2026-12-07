@@ -296,7 +296,7 @@ describe('phone width', () => {
 })
 
 describe('tucking and docking the launcher', () => {
-  test('the launcher dragged past the top edge tucks into a tab that brings it back with focus, the launcher of an open panel dragged past the top edge tucks and closes the panel, dragged past the left edge it docks the panel there with one width separator, the Panel position menu floats it and docks it again, a drag inside the session options leaves it docked, a short pull on the grip atop the header leaves it docked and a long one carries it out with the grabbed point of the header under the pointer and, released past the top edge, open with no tab, the foot mascot shows its tooltip and minimizes it while a click on the empty foot bar does not, Escape closes it, a pull from the empty foot bar carries it out with the mascot under the pointer, the Position setting shows it floating and moves it to the right, and resetting the position and size floats it at its default size', async () => {
+  test('the launcher dragged past the top edge tucks into a tab that brings it back with focus, the launcher of an open panel dragged past the top edge tucks and closes the panel, dragged past the left edge it docks the panel there with one width separator, the Panel position menu floats it and docks it again, a drag inside the session options leaves it docked, a short pull on the grip atop the header leaves it docked and a long one carries it out with the grabbed point of the header under the pointer and, released past the top edge, open with no tab, the foot mascot shows its tooltip and minimizes it while a click on the empty foot bar does not, Escape closes it, a pull up from the empty foot bar drags the mascot out under the pointer, the Position setting shows it floating and moves it to the right, and resetting the position and size floats it at its default size', async () => {
     const user = userEvent.setup()
     await mountShell({engine: placedEngine(SIZE), initialEntries: ['/']})
 
@@ -379,11 +379,10 @@ describe('tucking and docking the launcher', () => {
     await expect.element(panel).not.toBeVisible()
     await user.click(await screen.findByRole('button', {name: 'Show conciv launcher'}))
     await expect.element(panel).toBeVisible()
-    await browserUserEvent.pointer([{coords: {x: 300, y: 780}, keys: '[MouseLeft>]'}, {coords: {x: 640, y: 300}}])
+    await browserUserEvent.pointer([{coords: {x: 300, y: 780}, keys: '[MouseLeft>]'}, {coords: {x: 320, y: 690}}])
+    await browserUserEvent.pointer([{coords: {x: 360, y: 560}}, {coords: {x: 400, y: 430}}, {coords: {x: 420, y: 300}}])
     expect(await screen.findByRole('separator', {name: 'Resize chat height'})).toBeVisible()
-    expect(
-      screen.getByRole('button', {name: 'Minimize conciv chat'}).contains(document.elementFromPoint(640, 300)),
-    ).toBe(true)
+    expect(document.elementFromPoint(420, 300)?.closest('button')).toHaveAccessibleName('Minimize conciv chat')
     await browserUserEvent.pointer([{keys: '[/MouseLeft]'}])
 
     await user.click(await screen.findByRole('link', {name: 'Settings'}))

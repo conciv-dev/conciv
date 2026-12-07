@@ -6,7 +6,7 @@ import {clamp} from 'es-toolkit'
 import {TooltipIconButton, prefersReducedMotion} from '@conciv/ui-kit-system'
 import type {LayerStack} from '@internal/frontend-app-api/lib/layers'
 import {morph} from '../../lib/morph.js'
-import {launcherUnder, panelOver} from '../panel/size.js'
+import {launcherUnder} from '../panel/size.js'
 import {createLauncherGesture} from './gesture.js'
 import {viewportHeight, viewportWidth, type Box, type LauncherLayout} from './layout.js'
 import type {Kept} from './kept.js'
@@ -181,16 +181,23 @@ export function DraggableLauncher(props: {
     pressStart.dock = {x: event.clientX, y: event.clientY}
   }
 
+  const dragLauncher = (event: PointerEvent): void => {
+    gesture.beginDrag({event})
+    gesture.drag.moved = true
+    spot.element()?.setPointerCapture(event.pointerId)
+  }
+
   const pullOffEdge = (event: PointerEvent): void => {
     const el = spot.element()
     if (!el) return
     spot.setCoords({x: event.clientX - el.offsetWidth / 2, y: event.clientY - el.offsetHeight / 2})
-    gesture.beginDrag({event})
-    gesture.drag.moved = true
-    el.setPointerCapture(event.pointerId)
+    dragLauncher(event)
   }
 
-  const grabOffset = (offset: number, length: number): number => (offset >= 0 && offset <= length ? offset : length / 2)
+  const grabOffset = (options: {point: number; start: number; length: number}): number => {
+    const {point, start, length} = options
+    return point >= start && point <= start + length ? point - start : length / 2
+  }
 
   const panelBox = (): HTMLElement | undefined => props.dock.parts({launcher: false})[0]?.box
 
@@ -209,7 +216,10 @@ export function DraggableLauncher(props: {
     const viewport = {width: viewportWidth(), height: viewportHeight()}
     const docked = props.open() && panel && at ? props.dock.box({at, viewport}) : null
     const bar = spot.footer() ? spot.element()?.getBoundingClientRect() : undefined
-    const foot = bar && from.y >= bar.top && from.y <= bar.bottom ? bar : undefined
+    const mascot =
+      bar && from.y >= bar.top && from.y <= bar.bottom
+        ? spot.element()?.querySelector('[data-conciv-fab]')?.getBoundingClientRect()
+        : undefined
     const floating: {panel: Box | null} = {panel: null}
     morph({
       parts: props.dock.parts({launcher: false}),
@@ -218,24 +228,25 @@ export function DraggableLauncher(props: {
         spot.setDockedEdge(null)
         const el = spot.element()
         if (!docked || !panel || !el) return
-        const launcher = {width: el.offsetWidth, height: el.offsetHeight}
-        const size = {width: panel.offsetWidth, height: panel.offsetHeight}
+        if (mascot) {
+          spot.setCoords({
+            x: event.clientX - grabOffset({point: from.x, start: mascot.left, length: mascot.width}),
+            y: event.clientY - grabOffset({point: from.y, start: mascot.top, length: mascot.height}),
+          })
+          return
+        }
+        const width = panel.offsetWidth
         const fraction = clamp((from.x - docked.left) / docked.width, 0, 1)
-        const under = foot
-          ? panelOver({
-              launcher: {
-                ...launcher,
-                left: event.clientX - grabOffset(from.x - foot.left, launcher.width),
-                top: event.clientY - grabOffset(from.y - foot.top, launcher.height),
-              },
-              panel: size,
-              viewport,
-            })
-          : launcherUnder({
-              panel: {...size, left: event.clientX - fraction * size.width, top: event.clientY - (from.y - docked.top)},
-              launcher,
-              viewport,
-            })
+        const under = launcherUnder({
+          panel: {
+            left: event.clientX - fraction * width,
+            top: event.clientY - (from.y - docked.top),
+            width,
+            height: panel.offsetHeight,
+          },
+          launcher: {width: el.offsetWidth, height: el.offsetHeight},
+          viewport,
+        })
         spot.setCoords({x: under.launcher.left, y: under.launcher.top})
         floating.panel = under.panel
       },
@@ -244,6 +255,10 @@ export function DraggableLauncher(props: {
       const {left, top, width, height} = floating.panel
       gesture.beginDrag({event, carry: DOMRect.fromRect({x: left, y: top, width, height})})
       spot.element()?.setPointerCapture(event.pointerId)
+      return
+    }
+    if (mascot && docked) {
+      dragLauncher(event)
       return
     }
     pullOffEdge(event)

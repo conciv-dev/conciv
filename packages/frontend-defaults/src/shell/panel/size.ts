@@ -90,28 +90,17 @@ export function launcherUnder(options: {panel: Box; launcher: Size; viewport: Si
   const above = panel.top + panel.height + GAP
   const left = right >= (viewport.width - launcher.width) / 2 ? right : panel.left
   const top = above >= (viewport.height - launcher.height) / 2 ? above : panel.top - GAP - launcher.height
-  return onScreen({launcher: {...launcher, left, top}, panel, viewport})
-}
-
-export function panelOver(options: {launcher: Box; panel: Size; viewport: Size}): {launcher: Box; panel: Box} {
-  const {launcher, panel, viewport} = options
-  const placed = placePanel({launcher, size: panel, viewport, side: readSide({launcher, viewport})})
-  return onScreen({launcher, panel: placed, viewport})
-}
-
-function onScreen(options: {launcher: Box; panel: Box; viewport: Size}): {launcher: Box; panel: Box} {
-  const {launcher, panel, viewport} = options
   const outer = {
-    left: Math.min(panel.left, launcher.left),
-    top: Math.min(panel.top, launcher.top),
-    right: Math.max(panel.left + panel.width, launcher.left + launcher.width),
-    bottom: Math.max(panel.top + panel.height, launcher.top + launcher.height),
+    left: Math.min(panel.left, left),
+    top: Math.min(panel.top, top),
+    right: Math.max(panel.left + panel.width, left + launcher.width),
+    bottom: Math.max(panel.top + panel.height, top + launcher.height),
   }
   const dx = clamp(0, GUTTER - outer.left, viewport.width - GUTTER - outer.right)
   const dy = clamp(0, GUTTER - outer.top, viewport.height - GUTTER - outer.bottom)
   return {
-    launcher: {...launcher, left: launcher.left + dx, top: launcher.top + dy},
-    panel: {left: panel.left + dx, top: panel.top + dy, width: panel.width, height: panel.height},
+    launcher: {...launcher, left: left + dx, top: top + dy},
+    panel: {...panel, left: panel.left + dx, top: panel.top + dy},
   }
 }
 
