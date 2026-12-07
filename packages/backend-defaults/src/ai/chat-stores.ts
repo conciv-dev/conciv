@@ -8,6 +8,17 @@ import {sessions} from '@conciv/backend-app-api/core/session/sql'
 import type {ConcivDb} from '../db/connection.js'
 import {aiErrors} from '@conciv/errors'
 import {programRowsAtReplyStart} from './reply.js'
+import {permissionActivity} from '@conciv/types/permission-rows'
+
+type ActivityRecords = Parameters<ChatStores['activities']['saveActivities']>[1]
+
+function withKeptApprovals(stored: ActivityRecords, records: ActivityRecords): ActivityRecords {
+  const given = new Set(records.map((record) => record.id))
+  const kept = stored.filter(
+    (record) => record.activityType === permissionActivity.activityType && !given.has(record.id),
+  )
+  return [...records, ...kept]
+}
 
 type RunRecord = NonNullable<Awaited<ReturnType<ChatStores['runs']['get']>>>
 
@@ -261,12 +272,24 @@ export function drizzleChatStores(db: ConcivDb, opts: StoreOptions): ChatStores 
         return rows.map((row) => row.recordJson)
       },
       saveActivities: async (threadId, records) => {
-        const placed = programRowsAtReplyStart(await wholeThread(threadId), records)
+        const thread = await wholeThread(threadId)
         await Effect.runPromise(
           db.transaction((tx) =>
             Effect.gen(function* () {
+              const stored = yield* tx
+                .select({recordJson: chatActivities.recordJson})
+                .from(chatActivities)
+                .where(eq(chatActivities.threadId, threadId))
+                .orderBy(asc(chatActivities.position))
+              const placed = programRowsAtReplyStart(
+                thread,
+                withKeptApprovals(
+                  stored.map((row) => row.recordJson),
+                  records,
+                ),
+              )
               yield* tx.delete(chatActivities).where(eq(chatActivities.threadId, threadId))
-              if (records.length === 0) return
+              if (placed.length === 0) return
               yield* tx
                 .insert(chatActivities)
                 .values(placed.map((recordJson, position) => ({threadId, position, recordJson})))
