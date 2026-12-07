@@ -57,10 +57,6 @@ export function preloadMarkdownRenderer(): void {
   void MarkdownRenderer.preload()
 }
 
-export function warmHighlighter(): void {
-  void loadRenderer().then((renderer) => renderer.warmHighlighter())
-}
-
 export function Markdown(props: MarkdownProps): JSX.Element {
   const plainText = useContext(PlainTextFallbackContext)
   return (

@@ -3,6 +3,7 @@ import {
   createMemo,
   mapArray,
   Match,
+  onCleanup,
   onMount,
   Show,
   Switch,
@@ -79,8 +80,8 @@ import {
 } from './turn-classes.js'
 import {AttachmentByMime, type AttachmentCardSlot} from './attachment-dispatch.js'
 import {partIsModelOnly} from '../primitives/message-part/part-visibility.js'
-import {primeHighlightWorkerPool} from '@conciv/solid-diffs'
-import {HighlightedText, Markdown, preloadMarkdownRenderer, warmHighlighter} from './markdown.js'
+import {preloadCodeHighlighter} from '@conciv/solid-diffs'
+import {HighlightedText, Markdown, preloadMarkdownRenderer} from './markdown.js'
 import {PlainTextFallbackContext} from './markdown-context.js'
 import {preloadCodeViews} from '../tools/styled/code-block.js'
 import {codeTheme} from '../theme/code-theme.js'
@@ -656,15 +657,21 @@ const MESSAGES_COMPONENTS = {
   SystemMessage: SystemMessageView,
 }
 
-function warmHighlightBackends(): void {
-  warmHighlighter()
-  primeHighlightWorkerPool({theme: codeTheme()})
+function warmCodeHighlighterWhenIdle(): void {
+  const warm = () => preloadCodeHighlighter(codeTheme().dark)
+  if (typeof requestIdleCallback !== 'function') {
+    const timer = setTimeout(warm)
+    onCleanup(() => clearTimeout(timer))
+    return
+  }
+  const idle = requestIdleCallback(warm, {timeout: 2000})
+  onCleanup(() => cancelIdleCallback(idle))
 }
 
 function ThreadRoot(props: ThreadRootProps): JSX.Element {
   preloadMarkdownRenderer()
   preloadCodeViews()
-  onMount(warmHighlightBackends)
+  onMount(warmCodeHighlighterWhenIdle)
   return (
     <ThreadPrimitive.Root
       class={`text-chat-text font-chat flex flex-col h-full min-h-0 ${props.class ?? ''}`}

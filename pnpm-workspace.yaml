@@ -95,7 +95,6 @@ catalog:
   '@rrweb/rrweb-plugin-console-record': 2.2.0
   '@rrweb/types': '^2.2.0'
   '@rspack/core': 2.3.2
-  '@shikijs/langs-precompiled': 4.5.0
   '@shikijs/magic-move': '^4.5.0'
   '@silvia-odwyer/photon-node': 0.3.4
   '@solid-primitives/autofocus': '^0.1.5'

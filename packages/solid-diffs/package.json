@@ -37,8 +37,9 @@
     "attw": "attw --pack . --profile esm-only"
   },
   "dependencies": {
-    "@pierre/diffs": "1.6.2",
-    "@tanstack/solid-pacer": "catalog:"
+    "@pierre/diffs": "1.7.2",
+    "@tanstack/solid-pacer": "catalog:",
+    "evlog": "catalog:"
   },
   "devDependencies": {
     "@internal/tsconfig": "workspace:*",

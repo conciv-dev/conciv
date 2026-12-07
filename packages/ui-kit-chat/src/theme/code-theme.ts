@@ -8,7 +8,7 @@ const registration = {done: false}
 function ensureRegistered(): void {
   if (registration.done) return
   registration.done = true
-  registerCustomTheme(CODE_THEME_NAME, () => Promise.resolve(concivCodeTheme()))
+  registerCustomTheme(CODE_THEME_NAME, () => Promise.resolve(concivCodeTheme()), 'diffs')
 }
 
 export function codeTheme(): {light: string; dark: string} {

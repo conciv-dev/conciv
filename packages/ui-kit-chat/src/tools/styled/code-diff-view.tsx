@@ -1,9 +1,19 @@
 import type {JSX} from 'solid-js'
-import {SolidCodeBlock, SolidFileDiff, type FileDiffOptions, type FileOptions} from '@conciv/solid-diffs'
+import {
+  SolidCodeBlock,
+  SolidCodeStream,
+  SolidFileDiff,
+  type FileDiffOptions,
+  type FileOptions,
+} from '@conciv/solid-diffs'
 import {FILE_HEADER_CSS} from '../primitives/tool-presentation.js'
 import {codeTheme} from '../../theme/code-theme.js'
 
 type CodeFile = {name: string; lang?: string; contents: string}
+
+const STREAM_HOST_FONT = '*:font-inherit-all'
+
+const STREAM_PLAIN_TEXT = 'not-prose whitespace-pre-wrap margin-reset py-$diffs-gap-block px-1ch'
 
 function codeOptions(view: {wrap: boolean; lineNumbers: boolean}): FileOptions<undefined, undefined> {
   return {
@@ -30,6 +40,17 @@ export function CodeView(props: {class: string; file: CodeFile; wrap: boolean; l
     <SolidCodeBlock
       class={props.class}
       options={codeOptions({wrap: props.wrap, lineNumbers: props.lineNumbers})}
+      file={props.file}
+    />
+  )
+}
+
+export function CodeStreamView(props: {class: string; file: CodeFile}): JSX.Element {
+  return (
+    <SolidCodeStream
+      class={`${props.class}  ${STREAM_HOST_FONT}`}
+      plainClass={`${props.class} ${STREAM_PLAIN_TEXT}`}
+      options={codeOptions({wrap: true, lineNumbers: false})}
       file={props.file}
     />
   )

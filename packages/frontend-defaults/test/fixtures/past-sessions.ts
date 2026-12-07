@@ -25,7 +25,7 @@ export function pastSessions(): FakeEngineOptions {
         updatedAt: startOfToday - 30 * DAY_MS,
         messages: [
           textMessage('footer-1', 'user', 'make the footer smaller'),
-          textMessage('footer-2', 'assistant', 'Moved the links into one row'),
+          textMessage('footer-2', 'assistant', 'Moved the links into one row\n```css\nfooter { display: flex }\n```'),
         ],
       },
       {

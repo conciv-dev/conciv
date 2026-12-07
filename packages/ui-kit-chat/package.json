@@ -71,10 +71,8 @@
     "@fontsource/archivo": "^5.3.0",
     "@fontsource/jetbrains-mono": "^5.3.0",
     "@fontsource/source-sans-3": "^5.3.1",
-    "@shikijs/langs-precompiled": "catalog:",
     "@solid-primitives/event-listener": "catalog:",
     "@solid-primitives/keyed": "catalog:",
-    "@solid-primitives/map": "catalog:",
     "@solid-primitives/media": "catalog:",
     "@solid-primitives/resize-observer": "catalog:",
     "@solid-primitives/timer": "catalog:",
@@ -85,7 +83,6 @@
     "evlog": "catalog:",
     "lucide-solid": "catalog:",
     "pele": "catalog:",
-    "shiki": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {

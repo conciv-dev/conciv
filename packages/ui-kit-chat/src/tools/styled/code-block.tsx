@@ -25,10 +25,13 @@ function loadCodeDiffView() {
 
 const CodeView = lazy(() => loadCodeDiffView().then((view) => ({default: view.CodeView})))
 
+const CodeStreamView = lazy(() => loadCodeDiffView().then((view) => ({default: view.CodeStreamView})))
+
 const FileDiffView = lazy(() => loadCodeDiffView().then((view) => ({default: view.FileDiffView})))
 
 export function preloadCodeViews(): void {
   void CodeView.preload()
+  void CodeStreamView.preload()
   void FileDiffView.preload()
 }
 
@@ -336,11 +339,23 @@ export function CodeBlockContent(props: {file: CodeFile; wrap?: boolean; lineNum
     </Suspense>
   )
   return (
-    <Show when={block} fallback={view(`${CODE_CONTENT}  ${CODE_TEXT_SIZE.xs}  ${STANDALONE_LINE}`)}>
+    <Show when={block} fallback={view(`${CODE_CONTENT} ${CODE_TEXT_SIZE.xs} ${STANDALONE_LINE}`)}>
       {(current) => (
-        <CodeBlockViewport>{view(`${CODE_CONTENT}  ${CODE_TEXT_SIZE[current().size()]}`)}</CodeBlockViewport>
+        <CodeBlockViewport>{view(`${CODE_CONTENT} ${CODE_TEXT_SIZE[current().size()]}`)}</CodeBlockViewport>
       )}
     </Show>
+  )
+}
+
+export function CodeBlockStream(props: {file: CodeFile}): JSX.Element {
+  const block = useCodeBlock()
+  const contentClass = () => `${CODE_CONTENT} ${CODE_TEXT_SIZE[block.size()]}`
+  return (
+    <CodeBlockViewport>
+      <Suspense fallback={<PlainCode class={contentClass()} text={props.file.contents} />}>
+        <CodeStreamView class={contentClass()} file={props.file} />
+      </Suspense>
+    </CodeBlockViewport>
   )
 }
 
