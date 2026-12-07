@@ -1,10 +1,10 @@
 import {For, Match, Show, Switch, type Accessor, type JSX} from 'solid-js'
-import {mergeProps as mergePartProps} from '@zag-js/solid'
+import {FloatingPanel} from '@conciv/ui-kit-system'
 import type {LauncherDrag} from '../launcher/drag.js'
 import type {LauncherLayout} from '../launcher/layout.js'
 import type {DockSide} from '../launcher/spot.js'
 import type {DockHost, MorphRefs} from './dock.js'
-import {GUTTER, PANEL_MIN, type Axis, type PanelSize, type Placed} from './size.js'
+import {GUTTER, panelMin, type Axis, type PanelSize, type Placed} from './size.js'
 
 const NO_DRAG = 'button, a, input, textarea, [role=button], [data-no-drag]'
 
@@ -23,17 +23,7 @@ const PANEL_CLOSING = 'pointer-events-none invisible trans-pop-out opacity-0 tra
 
 const PANEL_TICK_TOP = 'absolute inset-inline-0 top-0 h-1.25 pointer-events-none bg-perforation-x'
 const PANEL_TICK_LEFT = 'absolute inset-block-0 left-0 w-1 -z-1 pointer-events-none bg-perforation-y'
-const RESIZE = 'z-3 focus-visible:outline-none focus-visible:bg-chat-accent-20 focus-visible:ring-inset-accent'
-const RESIZE_HIT: Record<Axis, string> = {
-  n: 'h-2',
-  s: 'h-2',
-  e: 'w-2',
-  w: 'w-2',
-  ne: 'size-3.5',
-  nw: 'size-3.5',
-  se: 'size-3.5',
-  sw: 'size-3.5',
-}
+const RESIZE = '!z-3 focus-visible:outline-none focus-visible:bg-chat-accent-20 focus-visible:ring-inset-accent'
 const DOCK_HANDLE =
   'absolute inset-y-0 z-3 w-1.5 cursor-ew-resize trans-color-bg hover:bg-chat-accent focus-visible:outline-none focus-visible:bg-chat-accent'
 const DOCK_HANDLE_AT: Record<DockSide, string> = {left: 'right-0', right: 'left-0'}
@@ -49,6 +39,7 @@ export type PanelPlace = {
   size: PanelSize
   refs: MorphRefs
   dragFromHeader: (event: PointerEvent) => void
+  reset: () => void
 }
 
 export function createPanelPlace(options: {
@@ -58,6 +49,7 @@ export function createPanelPlace(options: {
   size: PanelSize
   refs: MorphRefs
   movable: Accessor<boolean>
+  reset: () => void
 }): PanelPlace {
   const {dock, drag, refs} = options
   const dragFromHeader = (event: PointerEvent): void => {
@@ -71,7 +63,7 @@ export function createPanelPlace(options: {
     const panel = refs.place
     if (panel) drag.dragLauncherFrom({event, panel: panel.getBoundingClientRect()})
   }
-  return {layout: options.layout, dock, size: options.size, refs, dragFromHeader}
+  return {layout: options.layout, dock, size: options.size, refs, dragFromHeader, reset: options.reset}
 }
 
 function readOrigin(placed: Placed): string {
@@ -135,7 +127,7 @@ function heightProps(size: PanelSize): HandleProps {
     'aria-orientation': 'horizontal',
     'aria-label': 'Resize chat height',
     get 'aria-valuemin'() {
-      return Math.min(PANEL_MIN.height, Math.round(size.room().height))
+      return Math.min(panelMin().height, Math.round(size.room().height))
     },
     get 'aria-valuemax'() {
       return Math.round(size.room().height)
@@ -157,7 +149,7 @@ function widthProps(size: PanelSize): HandleProps {
     'aria-orientation': 'vertical',
     'aria-label': 'Resize chat width',
     get 'aria-valuemin'() {
-      return Math.min(PANEL_MIN.width, Math.round(size.room().width))
+      return Math.min(panelMin().width, Math.round(size.room().width))
     },
     get 'aria-valuemax'() {
       return Math.round(size.room().width)
@@ -178,18 +170,6 @@ function handleProps(options: {axis: Axis; size: PanelSize}): HandleProps {
   return cornerProps(options.size)
 }
 
-function ResizeHandle(props: {axis: Axis; size: PanelSize}): JSX.Element {
-  return (
-    <div
-      {...mergePartProps(
-        props.size.api().getResizeTriggerProps({axis: props.axis}),
-        handleProps({axis: props.axis, size: props.size}),
-        {class: `${RESIZE} ${RESIZE_HIT[props.axis]}`},
-      )}
-    />
-  )
-}
-
 export function PanelHandles(props: {
   place: PanelPlace
   look: PanelLook
@@ -203,7 +183,17 @@ export function PanelHandles(props: {
       </Show>
       <Switch
         fallback={
-          <For each={props.place.size.offered()}>{(axis) => <ResizeHandle axis={axis} size={props.place.size} />}</For>
+          <FloatingPanel.RootProvider value={props.place.size.api}>
+            <For each={props.place.size.offered()}>
+              {(axis) => (
+                <FloatingPanel.ResizeTrigger
+                  axis={axis}
+                  class={RESIZE}
+                  {...handleProps({axis, size: props.place.size})}
+                />
+              )}
+            </For>
+          </FloatingPanel.RootProvider>
         }
       >
         <Match when={props.look === 'sheet'}>
@@ -212,7 +202,7 @@ export function PanelHandles(props: {
             role="separator"
             aria-orientation="horizontal"
             aria-label="Resize chat sheet"
-            aria-valuemin={PANEL_MIN.height}
+            aria-valuemin={panelMin().height}
             aria-valuemax={Math.round(props.place.layout.viewport().height - GUTTER)}
             aria-valuenow={Math.round(props.place.size.sheetPx())}
             tabIndex={0}

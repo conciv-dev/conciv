@@ -93,7 +93,7 @@ export function ShellFab(props: {
   layout: LauncherLayout
   dock: LauncherDock
   drag: LauncherDrag
-  spot: Kept<Spot | undefined>
+  spot: Kept<Spot>
   seed: Spot
   magnetic: Kept<boolean>
   layers: LayerStack

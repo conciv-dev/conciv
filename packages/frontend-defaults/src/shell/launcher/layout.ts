@@ -28,6 +28,10 @@ export function viewportHeight(): number {
   return document.documentElement.clientHeight || window.innerHeight
 }
 
+export function remToPx(rem: number): number {
+  return rem * (Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16)
+}
+
 function sameSize(a: Size, b: Size): boolean {
   return a.width === b.width && a.height === b.height
 }

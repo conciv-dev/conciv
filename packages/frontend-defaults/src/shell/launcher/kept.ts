@@ -1,11 +1,6 @@
 import {createMemo, createSignal, untrack, type Accessor} from 'solid-js'
-import {isEqual, noop} from 'es-toolkit'
-import type {SettingsScope} from '@conciv/protocol'
-import type {Preferences, PreferencesApi} from '../../settings/preferences-schema.js'
-
-const PLACE_SCOPE: SettingsScope = 'project'
-
-type PlaceKey = 'launcherSpot' | 'panelSize' | 'sheetHeight' | 'dock' | 'dockWidth' | 'magnetic'
+import {reconcile, type SetStoreFunction, type Store} from 'solid-js/store'
+import {cloneDeep, isEqual} from 'es-toolkit'
 
 export type Kept<T> = {
   value: Accessor<T>
@@ -14,23 +9,34 @@ export type Kept<T> = {
   save: () => void
 }
 
-type Draft<T> = {value: T; from: T}
+type PersistedPair<T> = readonly [Store<T>, SetStoreFunction<T>, ...unknown[]]
 
-export function createKept<K extends PlaceKey>(options: {preferences: PreferencesApi; key: K}): Kept<Preferences[K]> {
-  const {preferences, key} = options
-  const stored = createMemo(() => preferences.stored()[key], undefined, {equals: isEqual})
-  const [draft, setDraft] = createSignal<Draft<Preferences[K]> | null>(null)
-  const live = (): Draft<Preferences[K]> | null => {
-    const held = draft()
-    return held && isEqual(held.from, stored()) ? held : null
+type KeptStore<T> = Kept<T> & {reset: (initial: T) => void}
+
+export function keep<T extends object>(pair: PersistedPair<T>): KeptStore<T> {
+  const [store, setStore] = pair
+  const stored = createMemo(() => cloneDeep(store), undefined, {equals: isEqual})
+  const [draft, setDraft] = createSignal<{value: T} | null>(null)
+  const value = createMemo(() => draft()?.value ?? stored())
+  const write = (next: T): void => {
+    setStore(reconcile(next))
+    setDraft(null)
   }
-  const value = createMemo(() => live()?.value ?? stored())
   return {
     value,
     stored,
-    set: (next) => setDraft({value: next, from: untrack(live)?.from ?? untrack(stored)}),
-    save: () => {
-      preferences.write(PLACE_SCOPE, key, untrack(value)).catch(noop)
-    },
+    set: (next) => setDraft({value: next}),
+    save: () => write(untrack(value)),
+    reset: write,
+  }
+}
+
+export function field<W, T>(options: {kept: Kept<W>; get: (whole: W) => T; put: (value: T) => W}): Kept<T> {
+  const {kept, get, put} = options
+  return {
+    value: () => get(kept.value()),
+    stored: () => get(kept.stored()),
+    set: (next) => kept.set(put(next)),
+    save: kept.save,
   }
 }

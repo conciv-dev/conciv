@@ -2,13 +2,25 @@ import {createMemo, createSignal, onCleanup, untrack, type Accessor, type JSX} f
 import {Debouncer} from '@tanstack/pacer'
 import {clamp} from 'es-toolkit'
 import type {TriggerPosition} from '@conciv/types/config-types'
-import type {SpotPreference} from '../../settings/preferences-schema.js'
+import {z} from 'zod'
 import type {Kept} from './kept.js'
 import type {MorphPart} from '../../lib/morph.js'
 import {viewportHeight, viewportWidth, type Box, type LauncherLayout, type Size} from './layout.js'
 
-export type TriggerCorner = 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right'
-export type TriggerEdge = 'top' | 'bottom' | 'left' | 'right'
+const TriggerCornerSchema = z.enum(['top-left', 'top-right', 'bottom-left', 'bottom-right'])
+const TriggerEdgeSchema = z.enum(['top', 'bottom', 'left', 'right'])
+
+export const SpotSchema = z.object({
+  triggerCoords: z.object({x: z.number(), y: z.number()}).optional(),
+  triggerCorner: TriggerCornerSchema.optional(),
+  triggerEdge: TriggerEdgeSchema.optional(),
+})
+
+export const MagneticSchema = z.object({on: z.boolean()})
+
+export type TriggerCorner = z.infer<typeof TriggerCornerSchema>
+export type TriggerEdge = z.infer<typeof TriggerEdgeSchema>
+export type Spot = z.infer<typeof SpotSchema>
 export type TriggerCoords = {x: number; y: number}
 type Bounds = {minX: number; minY: number; maxX: number; maxY: number}
 export type DockSide = 'left' | 'right'
@@ -99,7 +111,9 @@ export function isSideEdge(edge: TriggerEdge | null): edge is DockSide {
   return edge === 'left' || edge === 'right'
 }
 
-export type Spot = SpotPreference
+function isUnset(spot: Spot): boolean {
+  return !spot.triggerCoords && !spot.triggerCorner && !spot.triggerEdge
+}
 
 export function seedSpot(position: TriggerPosition): Spot {
   if (position === 'middle-left') return {triggerCoords: {x: 0, y: CENTER_PERCENT}}
@@ -123,13 +137,13 @@ export function dockMarkStyle(width: number): JSX.CSSProperties {
 export function createLauncherSpot(options: {
   layout: LauncherLayout
   dock: LauncherDock
-  spot: Kept<Spot | undefined>
+  spot: Kept<Spot>
   seed: Spot
   magnetic: Accessor<boolean>
   open: Accessor<boolean>
 }) {
   const {layout, dock} = options
-  const current = (): Spot => options.spot.value() ?? options.seed
+  const current = (): Spot => (isUnset(options.spot.value()) ? options.seed : options.spot.value())
   const keep = (change: Partial<Spot>): void => options.spot.set({...untrack(current), ...change})
   const [element, setElement] = createSignal<HTMLElement>()
   const [coords, setCoordsSignal] = createSignal<TriggerCoords | null>(null)

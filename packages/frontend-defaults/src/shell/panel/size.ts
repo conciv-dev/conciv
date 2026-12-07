@@ -1,25 +1,48 @@
-import {createMemo, createSignal, createUniqueId, untrack, type Accessor} from 'solid-js'
+import {createMemo, createSignal, untrack, type Accessor} from 'solid-js'
 import {makeEventListener} from '@solid-primitives/event-listener'
-import * as floatingPanel from '@zag-js/floating-panel'
-import {useMachine} from '@conciv/ui-kit-system/agent'
+import {z} from 'zod'
+import {useFloatingPanel, type FloatingPanelAxis} from '@conciv/ui-kit-system'
 import {clamp} from 'es-toolkit'
-import {PANEL_DEFAULT, SHEET_DEFAULT} from '../../settings/preferences-schema.js'
 import type {Kept} from '../launcher/kept.js'
-import type {Box, LauncherLayout, Size} from '../launcher/layout.js'
+import {remToPx, viewportHeight, type Box, type LauncherLayout, type Size} from '../launcher/layout.js'
 import type {LauncherDrag} from '../launcher/drag.js'
 
-export const PANEL_MIN: Size = {width: 448, height: 400}
+const PANEL_MIN_REM: Size = {width: 22.5, height: 22.5}
+const COLLAPSE_BELOW: number | null = null
+const PANEL_DEFAULT_WIDTH = 500
+const PANEL_DEFAULT_HEIGHT = 750
+const PANEL_DEFAULT_HEIGHT_FRACTION = 0.9
+const PANEL_HEIGHT_INSET_REM = 7.5
+export const SHEET_DEFAULT = 0.7
+
+export const PanelSizeSchema = z.object({width: z.number(), height: z.number()})
+export const SheetSchema = z.object({height: z.number()})
 export const GUTTER = 16
 const GAP = 8
 const KEY_STEP = 24
 const SHEET_KEY_STEP = 16
 const SHEET_KEY_STEP_LARGE = 64
-const COLLAPSE_AT = 140
 const HALF_PIXEL = 0.5
 
 type Side = {vertical: 'above' | 'below'; horizontal: 'left' | 'right'}
-export type Axis = floatingPanel.ResizeTriggerAxis
+export type Axis = FloatingPanelAxis
 export type Placed = Box & Side
+
+export function panelMin(): Size {
+  return {width: remToPx(PANEL_MIN_REM.width), height: remToPx(PANEL_MIN_REM.height)}
+}
+
+export function panelDefault(): Size {
+  const height = viewportHeight()
+  return {
+    width: PANEL_DEFAULT_WIDTH,
+    height: Math.min(
+      PANEL_DEFAULT_HEIGHT,
+      height * PANEL_DEFAULT_HEIGHT_FRACTION,
+      height - remToPx(PANEL_HEIGHT_INSET_REM),
+    ),
+  }
+}
 
 function readSide(options: {launcher: Box | null; viewport: Size}): Side {
   const {launcher, viewport} = options
@@ -145,7 +168,7 @@ export function createPanelSize(options: {
     ),
   }))
   const size = createMemo((): Size => {
-    const fitted = clampSize({size: stored.value(), max: max(), min: PANEL_MIN})
+    const fitted = clampSize({size: stored.value(), max: max(), min: panelMin()})
     const held = carried()
     return held.side && !held.carrying ? {...fitted, height: Math.min(fitted.height, held.height)} : fitted
   })
@@ -169,35 +192,37 @@ export function createPanelSize(options: {
     height: max().height,
   }))
 
-  const service = useMachine({
-    machine: floatingPanel,
-    props: {
-      id: createUniqueId(),
-      open: true,
-      draggable: false,
-      get size() {
-        return size()
-      },
-      minSize: PANEL_MIN,
-      get maxSize() {
-        return room()
-      },
-      onSizeChange(details: floatingPanel.SizeChangeDetails) {
-        if (api().resizing) stored.set({width: details.size.width, height: details.size.height})
-      },
-      onSizeChangeEnd() {
+  const api = useFloatingPanel({
+    open: true,
+    draggable: false,
+    get size() {
+      return size()
+    },
+    get minSize() {
+      return panelMin()
+    },
+    get maxSize() {
+      return room()
+    },
+    onSizeChange(details, change) {
+      if (change.source === 'agent') {
+        stored.set({width: details.size.width, height: details.size.height})
         stored.save()
-      },
+        return
+      }
+      if (api().resizing) stored.set({width: details.size.width, height: details.size.height})
+    },
+    onSizeChangeEnd() {
+      stored.save()
     },
   })
-  const api = createMemo(() => floatingPanel.connect(service, service.normalize))
 
   const awayAxis = (): 'n' | 's' => (placed().vertical === 'above' ? 'n' : 's')
   const towardAxis = (): 'w' | 'e' => (placed().horizontal === 'right' ? 'w' : 'e')
   const offered = createMemo<Axis[]>((held) => {
     if (api().resizing) return held
-    const width = moves({length: placed().width, min: PANEL_MIN.width, most: room().width})
-    const height = moves({length: placed().height, min: PANEL_MIN.height, most: room().height})
+    const width = moves({length: placed().width, min: panelMin().width, most: room().width})
+    const height = moves({length: placed().height, min: panelMin().height, most: room().height})
     const triggers: {axis: Axis; moves: boolean}[] = [
       {axis: towardAxis(), moves: width},
       {axis: awayAxis(), moves: height},
@@ -215,7 +240,7 @@ export function createPanelSize(options: {
     })
     if (step === 0) return
     event.preventDefault()
-    const height = clamp(placed().height + step * KEY_STEP, Math.min(PANEL_MIN.height, room().height), room().height)
+    const height = clamp(placed().height + step * KEY_STEP, Math.min(panelMin().height, room().height), room().height)
     stored.set({width: placed().width, height})
   }
   const widthKeys = (event: KeyboardEvent): void => {
@@ -227,7 +252,7 @@ export function createPanelSize(options: {
     })
     if (step === 0) return
     event.preventDefault()
-    const width = clamp(placed().width + step * KEY_STEP, Math.min(PANEL_MIN.width, room().width), room().width)
+    const width = clamp(placed().width + step * KEY_STEP, Math.min(panelMin().width, room().width), room().width)
     stored.set({width, height: placed().height})
   }
   const sizeKeysUp = (event: KeyboardEvent): void => {
@@ -236,9 +261,9 @@ export function createPanelSize(options: {
 
   const sheet = options.stored.sheet
   const sheetPx = (): number =>
-    Math.max(PANEL_MIN.height, Math.min(layout.viewport().height - GUTTER, sheet.value() * layout.viewport().height))
+    Math.max(panelMin().height, Math.min(layout.viewport().height - GUTTER, sheet.value() * layout.viewport().height))
   const sheetFraction = (height: number): number =>
-    clamp(height, PANEL_MIN.height, layout.viewport().height - GUTTER) / layout.viewport().height
+    clamp(height, panelMin().height, layout.viewport().height - GUTTER) / layout.viewport().height
   const [sheetPress, setSheetPress] = createSignal<SheetPress | null>(null)
   const startSheetDrag = (input: {panelElement: HTMLElement | undefined; event: PointerEvent}): void => {
     const {panelElement, event} = input
@@ -276,14 +301,14 @@ export function createPanelSize(options: {
 
   const press: {current: CollapsePress | null} = {current: null}
   const startHeightPress = (event: PointerEvent): void => {
-    if (event.button !== 0) return
+    if (COLLAPSE_BELOW === null || event.button !== 0) return
     press.current = {y: event.clientY, height: placed().height, away: awayAxis()}
   }
   makeEventListener(window, 'pointermove', (event: PointerEvent) => {
     const current = press.current
     if (!current) return
     const travelled = current.away === 'n' ? current.y - event.clientY : event.clientY - current.y
-    if (current.height + travelled >= COLLAPSE_AT) return
+    if (COLLAPSE_BELOW === null || current.height + travelled >= COLLAPSE_BELOW) return
     press.current = null
     options.close()
   })
@@ -305,7 +330,7 @@ export function createPanelSize(options: {
     sizeKeysUp,
     startHeightPress,
     resetSize: () => {
-      stored.set(PANEL_DEFAULT)
+      stored.set(panelDefault())
       stored.save()
     },
     sheetPx,

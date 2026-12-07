@@ -1,12 +1,18 @@
 import {createSignal, untrack, type Accessor, type JSX} from 'solid-js'
+import {z} from 'zod'
 import {makeEventListener} from '@solid-primitives/event-listener'
 import type {MorphPart} from '../../lib/morph.js'
-import type {Dock} from '../../settings/preferences-schema.js'
 import type {Kept} from '../launcher/kept.js'
-import type {Box, Size} from '../launcher/layout.js'
+import {remToPx, type Box, type Size} from '../launcher/layout.js'
 import type {DockSide, LauncherDock} from '../launcher/spot.js'
 import {GUTTER} from './size.js'
 
+export const DockSchema = z.enum(['float', 'left', 'right'])
+export const PanelDockSchema = z.object({dock: DockSchema})
+export const DockWidthSchema = z.object({width: z.number()})
+export type Dock = z.infer<typeof DockSchema>
+
+export const DOCK_DEFAULT_WIDTH = 500
 const DOCK_KEY_STEP = 10
 const DOCK_MIN_REM = 12
 const DOCK_MAX_FRACTION = 0.9
@@ -17,7 +23,7 @@ export type MorphRefs = {place?: HTMLElement; launcher?: HTMLElement}
 type DockPress = {at: DockSide; startX: number; width: number; min: number; element: HTMLElement}
 
 function dockMinWidth(): number {
-  return DOCK_MIN_REM * (Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16)
+  return remToPx(DOCK_MIN_REM)
 }
 
 function morphItems(element: HTMLElement): HTMLElement[] {

@@ -74,6 +74,16 @@ export const dataStates = {
   'code-corner': 'code-corner',
   'code-surface': 'code-surface',
   'pass-through': 'pass-through',
+  topmost: 'topmost',
+  behind: 'behind',
+  'axis-n': 'axis="n"',
+  'axis-s': 'axis="s"',
+  'axis-e': 'axis="e"',
+  'axis-w': 'axis="w"',
+  'axis-ne': 'axis="ne"',
+  'axis-nw': 'axis="nw"',
+  'axis-se': 'axis="se"',
+  'axis-sw': 'axis="sw"',
 }
 
 export const ariaStates = {

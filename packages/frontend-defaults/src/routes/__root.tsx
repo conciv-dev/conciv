@@ -27,7 +27,9 @@ import {
   useLayers,
   useLiveSessions,
   useHostTheme,
+  useLocalPersistence,
   usePreferences,
+  useRpc,
   useSettings,
   useSuppressed,
   useWarmSession,
@@ -48,9 +50,9 @@ import type {EmitterRect} from '@conciv/mascot/solid'
 import {createLauncherLayout, type Box} from '../shell/launcher/layout.js'
 import {createLauncherDrag} from '../shell/launcher/drag.js'
 import {seedSpot} from '../shell/launcher/spot.js'
-import {createKept} from '../shell/launcher/kept.js'
+import {createPlaceStores} from '../shell/place-stores.js'
 import {createDock, type MorphRefs} from '../shell/panel/dock.js'
-import {PANEL_MIN, createPanelSize} from '../shell/panel/size.js'
+import {createPanelSize, panelMin} from '../shell/panel/size.js'
 import {createPanelPlace} from '../shell/panel/place.js'
 import {captureMorph, playMorph, type Morph} from '../lib/morph.js'
 import {toRawHotkey} from '../lib/hotkey.js'
@@ -281,7 +283,7 @@ function RootChrome(props: {
   const quickMatch = latest(matchRoute({to: '/quick', pending: true}), matchRoute({to: '/quick'}))
   const closedMatch = latest(matchRoute({to: '/', pending: true}), matchRoute({to: '/'}))
   const loginMatch = latest(matchRoute({to: '/login', pending: true}), matchRoute({to: '/login'}))
-  const layout = createLauncherLayout({panelMinWidth: () => PANEL_MIN.width})
+  const layout = createLauncherLayout({panelMinWidth: () => panelMin().width})
   const phone = layout.narrow
   const shutterOpen = useLocation({select: (location) => location.search.open === true})
   const href = useLocation({select: (location) => location.href})
@@ -292,14 +294,9 @@ function RootChrome(props: {
   const [panelElement, setPanelElement] = createSignal<HTMLElement>()
   const refs: MorphRefs = {}
   const drag = createLauncherDrag()
-  const kept = {
-    spot: createKept({preferences, key: 'launcherSpot'}),
-    size: createKept({preferences, key: 'panelSize'}),
-    sheet: createKept({preferences, key: 'sheetHeight'}),
-    dock: createKept({preferences, key: 'dock'}),
-    dockWidth: createKept({preferences, key: 'dockWidth'}),
-    magnetic: createKept({preferences, key: 'magnetic'}),
-  }
+  const rpc = useRpc()
+  const localPersistence = useLocalPersistence()
+  const kept = createPlaceStores({rpc, local: localPersistence})
   const dock = createDock({
     refs,
     allowed: () => launcherShown() && !phone() && settings.surface !== 'dock',
@@ -319,6 +316,7 @@ function RootChrome(props: {
     size: panelSize,
     refs,
     movable: () => panelOpen() && !phone() && settings.surface !== 'dock',
+    reset: kept.reset,
   })
   const openMorph: {before: Morph} = {before: []}
   onCleanup(

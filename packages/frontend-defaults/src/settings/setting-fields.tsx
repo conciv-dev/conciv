@@ -122,20 +122,26 @@ export function SkinField(props: FieldProps & {skins: readonly SkinName[]; shown
 
 const SELECT_TRIGGER = '!w-37.5'
 
-export function SelectField(props: FieldProps & {options: readonly Option[]}): JSX.Element {
-  const [local] = splitProps(props, ['label', 'hint', 'lock', 'options'])
-  const field = useFieldContext<string>()
+export function SelectRow(
+  props: FieldProps & {
+    options: readonly Option[]
+    name?: string
+    value: string
+    onValueChange: (value: string) => void
+  },
+): JSX.Element {
+  const [local] = splitProps(props, ['label', 'hint', 'lock', 'options', 'name', 'value', 'onValueChange'])
   const collection = () => createListCollection({items: [...local.options]})
   return (
     <SettingRow label={local.label} hint={local.hint} lock={local.lock}>
       <Select.Root
         collection={collection()}
-        name={field().name}
-        value={[field().state.value]}
+        name={local.name}
+        value={[local.value]}
         readOnly={Boolean(local.lock)}
         onValueChange={(details) => {
           const next = details.value.at(0)
-          if (next) field().handleChange(next)
+          if (next) local.onValueChange(next)
         }}
       >
         <Select.Control>
@@ -160,6 +166,22 @@ export function SelectField(props: FieldProps & {options: readonly Option[]}): J
         <Select.HiddenSelect />
       </Select.Root>
     </SettingRow>
+  )
+}
+
+export function SelectField(props: FieldProps & {options: readonly Option[]}): JSX.Element {
+  const [local] = splitProps(props, ['label', 'hint', 'lock', 'options'])
+  const field = useFieldContext<string>()
+  return (
+    <SelectRow
+      label={local.label}
+      hint={local.hint}
+      lock={local.lock}
+      options={local.options}
+      name={field().name}
+      value={field().state.value}
+      onValueChange={(next) => field().handleChange(next)}
+    />
   )
 }
 
