@@ -55,6 +55,8 @@ const TRAILING_SEND_IDLE = 'bg-chat-fill-strong text-chat-text-2 disabled:opacit
 const TRAILING_STOP = 'bg-chat-fill-strong text-chat-text-hi hover:bg-chat-fill'
 const CAP = 'block text-cap-box'
 const SEND_TEXT = 'hidden @narrow:block text-cap-box'
+const SEND_HIT_AREA =
+  'relative after:content-empty after:absolute after:-inset-x-3 after:-inset-y-1.5 @narrow:after:hidden'
 const TRAILING_HINT = `${CAP} font-chat-mono text-chat-micro leading-inherit tracking-normal opacity-65`
 
 const ENGINE_UNREACHABLE_LABEL = 'conciv lost connection to the engine'
@@ -85,7 +87,7 @@ function ComposerSendControl(): JSX.Element {
       when={composer.isRunning()}
       fallback={
         <ComposerPrimitive.Send
-          class={`${TRAILING_BTN} ${idle() ? TRAILING_SEND_IDLE : TRAILING_SEND_ACTIVE}`}
+          class={`${TRAILING_BTN} ${SEND_HIT_AREA} ${idle() ? TRAILING_SEND_IDLE : TRAILING_SEND_ACTIVE}`}
           disabled={blocked()}
           aria-label={sendLabel()}
           data-agent-confirm={SENDS_AS_YOU}
