@@ -20,7 +20,7 @@ export const TRACE_LABEL_COLUMN = 'min-w-trace-label'
 
 const ROW = `${TRACE_LINE} ${TRACE_HOVER_INDENT}`
 export const PLAIN_ROW = `${ROW} w-full`
-export const FOLD_ROW = `group/row w-full text-start select-text cursor-pointer rounded-chat-sm trans-bg motion-reduce:transition-none hover:bg-chat-accent-08 disabled:cursor-default disabled:hover:bg-transparent ${FOCUS_INSET}`
+export const FOLD_ROW = `group/row w-full text-start select-text cursor-pointer rounded-chat-sm trans-bg motion-reduce:transition-none hover:bg-chat-accent-08 hover:transition-none disabled:cursor-default disabled:hover:bg-transparent ${FOCUS_INSET}`
 const MARK = 'text-cap-box select-none flex-none w-chat-mark text-center text-chat-xs leading-none font-chat-mono'
 const LABEL = `${TRACE_MICROLABEL} ${TRACE_LABEL_COLUMN} text-chat-microlabel`
 const RUN_LABEL = `${TRACE_MICROLABEL} ${TRACE_LABEL_COLUMN} text-chat-accent`
