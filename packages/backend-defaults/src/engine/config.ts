@@ -2,6 +2,7 @@ import {CHAT_SYSTEM_PROMPT} from './lib/chat-system-prompt.js'
 import {
   parseRetention,
   readLogLevel,
+  readLogRedact,
   type ConcivConfig,
   type LogLevel,
   type Retention,
@@ -32,6 +33,7 @@ export interface ResolvedConcivConfig {
   policies: NonNullable<ConcivConfig['policies']>
   permissions: NonNullable<ConcivConfig['permissions']>
   logLevel: LogLevel
+  logRedact: boolean
   logRetention: Retention
   historyRetention: Retention
   simulate: boolean
@@ -91,12 +93,15 @@ function envValue(name: string): Config.Config<string | undefined> {
 
 export const LogLevelEnvConfig = envValue('CONCIV_LOG_LEVEL')
 
+export const LogRedactEnvConfig = envValue('CONCIV_LOG_REDACT')
+
 const EnvFallbacksConfig = Config.all({
   CONCIV_STATE_ROOT: envValue('CONCIV_STATE_ROOT'),
   CONCIV_HARNESS: envValue('CONCIV_HARNESS'),
   CONCIV_SESSION_ID: envValue('CONCIV_SESSION_ID'),
   CONCIV_CLAUDE_SESSION_ID: envValue('CONCIV_CLAUDE_SESSION_ID'),
   CONCIV_LOG_LEVEL: LogLevelEnvConfig,
+  CONCIV_LOG_REDACT: LogRedactEnvConfig,
   CONCIV_SIMULATE: Config.Boolean('CONCIV_SIMULATE').pipe(Config.withDefault(false)),
 })
 
@@ -118,6 +123,7 @@ export function resolveConfig(
     policies: options.policies ?? [],
     permissions: [...shortPermissions(options.permission), ...(options.permissions ?? [])],
     logLevel: readLogLevel({env: env.CONCIV_LOG_LEVEL, config: options.logLevel}),
+    logRedact: readLogRedact({env: env.CONCIV_LOG_REDACT, config: options.logRedact}),
     logRetention: resolveRetention(options.logRetention, '7d', observabilityErrors.LOG_RETENTION_INVALID),
     historyRetention: resolveRetention(options.historyRetention, '30d', persistenceErrors.HISTORY_RETENTION_INVALID),
     simulate: env.CONCIV_SIMULATE,

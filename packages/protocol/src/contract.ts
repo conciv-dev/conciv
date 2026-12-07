@@ -44,6 +44,7 @@ import {
   LogsTailInput,
   LogsWriteInput,
   SetLogLevelInput,
+  SetLogRedactInput,
 } from './schema/logs.js'
 import {RunsListInput, RunsListOutput} from './schema/runs.js'
 import {engineErrorEntries} from '@conciv/errors'
@@ -76,6 +77,7 @@ export type {
   LogsWriteInput,
   RowField,
   SetLogLevelInput,
+  SetLogRedactInput,
 } from './schema/logs.js'
 export {RunsListInput, RunsListOutput} from './schema/runs.js'
 
@@ -600,6 +602,7 @@ export const contract = {
   logs: {
     level: oc.output(asyncIteratorObject(LogLevels)),
     setLevel: oc.input(SetLogLevelInput).output(LogLevels),
+    setRedact: oc.input(SetLogRedactInput).output(LogLevels),
     write: oc.input(LogsWriteInput).output(Ok),
     query: oc
       .errors(engineContractErrors('LOGS_WHERE', 'LOGS_TOO_BROAD'))

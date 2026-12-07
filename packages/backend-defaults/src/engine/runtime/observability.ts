@@ -27,6 +27,7 @@ function provideObservability(input: ObservabilityInput) {
             version: corePackage.version,
             instance: input.engineId,
             level: input.logLevel,
+            redact: input.logRedact,
           },
           input.log?.emit,
           input.logRetention,
@@ -57,6 +58,7 @@ export type ObservabilityInput = {
   engineId: string
   log?: LogOptions
   logLevel?: LogLevel
+  logRedact?: boolean
   logRetention?: Retention
 }
 

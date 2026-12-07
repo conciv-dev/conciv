@@ -313,6 +313,7 @@ export async function createBackend(opts: BackendOptions): Promise<Engine> {
     engineId,
     log: opts.log,
     logLevel: cfg.logLevel,
+    logRedact: cfg.logRedact,
     logRetention: cfg.logRetention,
   })
   return inSpan(

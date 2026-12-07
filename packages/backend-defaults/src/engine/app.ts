@@ -21,7 +21,7 @@ import type {
   HarnessModel,
 } from '@conciv/types/harness-types'
 import {assertToolName} from '@conciv/types/tool-call-types'
-import {LogLevelEnvConfig, type ResolvedConcivConfig} from './config.js'
+import {LogLevelEnvConfig, LogRedactEnvConfig, type ResolvedConcivConfig} from './config.js'
 import {harnessRegistry, type HarnessRegistry, onPath, transcriptPathWithin} from '@conciv/harness'
 import {EngineId} from './lib/engine-id.js'
 import type {Maker} from '@conciv/protocol/schema/identifier'
@@ -283,6 +283,7 @@ const readAppEnv = Effect.fn('core.app.readEnv')(function* (homeDir: string | un
     env,
     hub: yield* makeHubInstaller(home, env, runtime),
     logLevelPinned: ((yield* LogLevelEnvConfig) ?? '') !== '',
+    logRedactPinned: ((yield* LogRedactEnvConfig) ?? '') !== '',
   }
 })
 
@@ -553,6 +554,7 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
       engineId,
       log: opts.log,
       logLevel: opts.cfg.logLevel,
+      logRedact: opts.cfg.logRedact,
       logRetention: opts.cfg.logRetention,
     }))
   const releaseObservability = (): Promise<void> | undefined =>
@@ -806,7 +808,13 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
     ])
   await inSpan(tracer, 'Engine.buildPluginHost', {}, () => pluginHost.context()).catch(startFailed([]))
   await pluginHost
-    .runPromise(KV.Service.use((kv) => LogLevel.Service.use((levels) => levels.bind(kv, !appEnv.logLevelPinned))))
+    .runPromise(
+      KV.Service.use((kv) =>
+        LogLevel.Service.use((levels) =>
+          levels.bind(kv, {levels: !appEnv.logLevelPinned, redact: !appEnv.logRedactPinned}),
+        ),
+      ),
+    )
     .catch(startFailed([]))
   const hubScope = await pluginHost.runPromise(Scope.fork(pluginHost.scope, 'sequential')).catch(startFailed([]))
   await pluginHost

@@ -1,7 +1,25 @@
 import {Formatter, Logger} from 'effect'
+import {redactLogFields} from '@conciv/errors'
 
-function formatter(id: string) {
-  return Logger.map(Logger.formatStructured, (output) => {
+type Structured = ReturnType<typeof Logger.formatStructured.log>
+
+function redactStructured(output: Structured): Structured {
+  const {message, annotations, cause} = redactLogFields({
+    message: output.message,
+    annotations: output.annotations,
+    cause: output.cause,
+  })
+  return {
+    ...output,
+    message,
+    annotations: plain(annotations) ? annotations : {},
+    cause: typeof cause === 'string' ? cause : undefined,
+  }
+}
+
+function formatter(id: string, redacting: () => boolean) {
+  return Logger.map(Logger.formatStructured, (structured) => {
+    const output = redacting() ? redactStructured(structured) : structured
     const messages = Array.isArray(output.message) ? output.message : [output.message]
     return [
       ['timestamp', output.timestamp],
@@ -43,8 +61,8 @@ function format(input: unknown) {
   return /^[^\s="\\]+$/.test(value) ? value : JSON.stringify(value)
 }
 
-export function stderrLogger(id: string) {
+export function stderrLogger(id: string, redacting: () => boolean) {
   return Logger.make((options) => {
-    process.stderr.write(formatter(id).log(options) + '\n')
+    process.stderr.write(formatter(id, redacting).log(options) + '\n')
   })
 }

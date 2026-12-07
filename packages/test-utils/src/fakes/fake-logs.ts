@@ -9,6 +9,7 @@ import {
   type LogsTailInput,
   type LogsWriteInput,
   type SetLogLevelInput,
+  type SetLogRedactInput,
 } from '@conciv/protocol'
 import {keptAtLevel} from '@internal/logs-query/client-event'
 import {toLogEvent, type StoredLogEvent} from '@internal/logs-query/rows'
@@ -21,7 +22,7 @@ import type {Call} from './fake-types.js'
 const LOGS_ERRORS = engineContractErrors('BAD_REQUEST', 'LOGS_WHERE', 'LOGS_TOO_BROAD')
 
 export function createLogs() {
-  const levels: LogLevels = {engine: 'error', widget: 'error', dropped: 0}
+  const levels: LogLevels = {engine: 'error', widget: 'error', redact: false, dropped: 0}
   const changes = channel<LogLevels>()
   const inserted = channel<StoredLogEvent>()
   const rows = Layer.effect(
@@ -46,6 +47,11 @@ export function createLogs() {
     setLevel: (input: SetLogLevelInput) => {
       if (input.scope !== 'widget') levels.engine = input.level
       if (input.scope !== 'engine') levels.widget = input.level
+      changes.push({...levels})
+      return {...levels}
+    },
+    setRedact: (input: SetLogRedactInput) => {
+      levels.redact = input.redact
       changes.push({...levels})
       return {...levels}
     },

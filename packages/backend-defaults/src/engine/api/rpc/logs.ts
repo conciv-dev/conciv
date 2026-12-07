@@ -37,6 +37,14 @@ export function logsRouter(): ContractedRouter<typeof contract.logs, EngineRpcCo
         return {...(yield* levels.get), dropped: yield* store.dropped}
       }),
     ),
+    setRedact: os.logs.setRedact.handler(
+      handlerGen(function* ({input}) {
+        const levels = yield* LogLevel.Service
+        const store = yield* LogStore.Service
+        yield* levels.setRedact(input.redact)
+        return {...(yield* levels.get), dropped: yield* store.dropped}
+      }),
+    ),
     write: os.logs.write.handler(
       handlerGen(function* ({input}) {
         const levels = yield* LogLevel.Service

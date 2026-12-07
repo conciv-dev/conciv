@@ -2,6 +2,7 @@ import {Effect, Formatter, Logger} from 'effect'
 import {invert} from 'es-toolkit'
 import type {WideEvent} from 'evlog'
 import type {EventLevel} from '@conciv/protocol'
+import {redactLogFields} from '@conciv/errors'
 
 export type LogLevel = EventLevel
 
@@ -70,6 +71,15 @@ function readEntry(options: Logger.Options<unknown>, level: LogLevel): LogEntry 
   }
 }
 
+function redactEntry(entry: LogEntry): LogEntry {
+  const {message, attributes} = redactLogFields({message: entry.message, attributes: entry.attributes ?? {}})
+  return {
+    ...entry,
+    message: typeof message === 'string' ? message : '',
+    ...(entry.attributes === undefined || !isRecord(attributes) ? {} : {attributes}),
+  }
+}
+
 function emitSafely(emit: LogWriter, entry: LogEntry): void {
   try {
     emit(entry)
@@ -82,7 +92,7 @@ function describeError(value: unknown): unknown {
   return value instanceof Error ? `${value.name}: ${value.message}${value.stack ? `\n${value.stack}` : ''}` : value
 }
 
-export function storeLogger(drain: (event: WideEvent) => void, environment: string) {
+export function storeLogger(drain: (event: WideEvent) => void, environment: string, redacting: () => boolean) {
   return Logger.make((options) => {
     const level = levelNames[options.logLevel]
     if (!level) return
@@ -90,22 +100,27 @@ export function storeLogger(drain: (event: WideEvent) => void, environment: stri
     if (entry.attributes?.['source'] === 'client') return
     const {error, ...attributes} = entry.attributes ?? {}
     const failure = error ?? entry.cause
+    const fields = {
+      message: entry.message,
+      ...attributes,
+      ...(failure === undefined ? {} : {error: describeError(failure)}),
+    }
     drain({
       timestamp: options.date.toISOString(),
       level,
       service: 'conciv-engine',
       environment,
       source: 'engine',
-      message: entry.message,
-      ...attributes,
-      ...(failure === undefined ? {} : {error: describeError(failure)}),
+      ...(redacting() ? redactLogFields(fields) : fields),
     })
   })
 }
 
-export function hostLogger(emit: LogWriter) {
+export function hostLogger(emit: LogWriter, redacting: () => boolean) {
   return Logger.make((options) => {
     const level = levelNames[options.logLevel]
-    if (level) emitSafely(emit, readEntry(options, level))
+    if (!level) return
+    const entry = readEntry(options, level)
+    emitSafely(emit, redacting() ? redactEntry(entry) : entry)
   })
 }
