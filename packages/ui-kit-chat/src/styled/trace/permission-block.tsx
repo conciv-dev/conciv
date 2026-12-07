@@ -25,8 +25,6 @@ const ALWAYS = `${BUTTON_BASE} border !border-chat-line text-chat-text-2 hover:b
 const HINT = 'text-cap-box select-none text-chat-micro leading-none font-chat-mono opacity-70'
 const REQUEST_ITEM = 'list-none min-w-0 relative'
 
-const DECISION_MESSAGE = {approved: 'Allowed the request', denied: 'Denied the request'} as const
-
 const DECIDED = `${BUTTON_SHAPE} bg-transparent border border-transparent`
 
 const DECISION_CHIP = {
@@ -112,9 +110,6 @@ function Block(props: {target: string; explanation?: string}): JSX.Element {
             </Show>
           </div>
         </div>
-        <p role="status" aria-live="polite" class="sr-only">
-          <Show when={decision()}>{(settled) => DECISION_MESSAGE[settled()]}</Show>
-        </p>
       </li>
     </Show>
   )
