@@ -194,6 +194,7 @@ export function mountImpl(
     plugins: init.plugins,
     builtins,
     grabProvider: init.grabProvider,
+    loginCode: init.loginCode,
     widget,
     timings: init.timings,
     draftStore: openBrowserDraftStore,

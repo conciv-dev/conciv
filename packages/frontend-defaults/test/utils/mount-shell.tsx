@@ -87,6 +87,7 @@ type MountShellOptions = {
   readonly rebinds?: readonly FakeEngine[]
   readonly engineToken?: () => Promise<string>
   readonly drafts?: DraftStore
+  readonly loginCode?: string
 }
 
 function noEngineAt(apiBase: string): never {
@@ -158,6 +159,7 @@ export async function mountShell(options: MountShellOptions): Promise<WidgetApi>
     },
     timings: TIMINGS,
     draftStore: () => options.drafts ?? memoryDrafts(),
+    loginCode: options.loginCode,
     widget,
   }
   const container = document.createElement('div')
