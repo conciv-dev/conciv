@@ -154,7 +154,7 @@ export function EngineLoginDialog(props: {
   }
   const current = createMemo((): LoginNotice => {
     const latest = exchange.submittedAt > ask.submittedAt ? exchangeNotice() : askNotice()
-    const untouched = exchange.isIdle && ask.variables !== true
+    const untouched = exchange.isIdle && ask.variables === false
     return latest ?? (untouched ? props.notice : undefined) ?? 'none'
   })
   const notice = (): string => {
@@ -192,6 +192,11 @@ export function EngineLoginDialog(props: {
             length={CODE_LENGTH}
             invalid={current() === 'mismatch'}
             digitLabel={(position, length) => `Digit ${position} of ${length}`}
+            onValueChange={(value) => {
+              if (current() === 'none' || value.every((digit) => digit === '')) return
+              exchange.reset()
+              ask.reset()
+            }}
             onValueComplete={(code, controls) =>
               exchange.mutate(code, {
                 onSettled: (result) => {

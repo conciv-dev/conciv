@@ -368,7 +368,10 @@ export function makeAuthRouter(deps: {
     ),
     requestCode: os.auth.requestCode.handler(
       handlerGen(function* ({input, context}) {
-        return yield* Effect.sync(() => deps.codes.request(describeRequester(context), input.reissue ?? false))
+        return yield* Effect.try({
+          try: () => deps.codes.request(describeRequester(context), input.reissue ?? false),
+          catch: (error) => error,
+        }).pipe(Effect.tapError((error) => Effect.logError('[core] a login code could not be printed', {error})))
       }),
     ),
     issueCode: os.auth.issueCode.handler(

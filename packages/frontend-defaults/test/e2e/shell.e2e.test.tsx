@@ -674,7 +674,11 @@ describe('logging in', () => {
     await user.keyboard('000000')
     expect(await within(dialog).findByText("That code didn't match. Check your terminal and try again.")).toBeVisible()
     await user.click(within(dialog).getByRole('textbox', {name: 'Digit 1 of 6'}))
-    await user.keyboard('000000')
+    await user.keyboard('0')
+    await expect
+      .poll(() => within(dialog).queryByText("That code didn't match. Check your terminal and try again."))
+      .toBeNull()
+    await user.keyboard('00000')
     expect(await within(dialog).findByText("That code didn't match. Check your terminal and try again.")).toBeVisible()
     await user.click(within(dialog).getByRole('textbox', {name: 'Digit 1 of 6'}))
     await user.keyboard('000000')
