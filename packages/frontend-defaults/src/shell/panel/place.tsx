@@ -29,7 +29,7 @@ const DOCK_HANDLE =
 const DOCK_HANDLE_AT: Record<DockSide, string> = {left: 'right-0', right: 'left-0'}
 const SHEET_GRABBER =
   'absolute top-0 inset-x-0 z-3 h-4 grid place-items-center cursor-ns-resize select-none touch-none focus-visible:outline-none focus-visible:bg-chat-accent-20'
-const SHEET_GRABBER_BAR = 'w-10 h-1 rounded-chat-pill bg-chat-line'
+export const SHEET_GRABBER_BAR = 'w-10 h-1 rounded-chat-pill bg-chat-line'
 
 export type PanelLook = 'fill' | 'sheet' | 'float'
 
