@@ -121,6 +121,10 @@ invalidates it. An errored call never reaches a card: `PageFailedTool` is each n
 calls into steps. A step names the element it acted on by role and name as it was before the action: every capturing
 operation takes a `before` capture when it resolves its target (`operations.ts:capturingCall`; an acting one keeps only
 the descriptor), so a click that renames its button still reads `Clicked  button “Count is 0”`.
+The session card is raised (`shadow-chat-sm`) over the trace. Its header is the title, the action count, the page
+address and the status; its body has an `Actions` section, the numbered steps on a `bg-chat-sunken` well in aligned
+grid columns whose rows start at the trace gutter (`ps-chat-gutter`, narrower in a narrow panel), and a `Source`
+section with each script as a collapsed code fence, numbered when there is more than one.
 
 ## Invariants
 

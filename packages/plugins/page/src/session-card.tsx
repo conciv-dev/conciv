@@ -4,7 +4,7 @@ import {Dynamic} from 'solid-js/web'
 import type {ToolCallPart, ToolResultPart} from '@conciv/types/chat-message-types'
 import {CodeFence, MorphLabel, ReasoningText, type GroupRenderProps} from '@conciv/ui-kit-chat'
 import {pageSessionCallParts, pageSessionThinkingParts} from './page-session.js'
-import {StatusDot, TruncatedText} from '@conciv/ui-kit-system'
+import {TruncatedText} from '@conciv/ui-kit-system'
 import {
   CARD_HEADLINE_TEXT,
   CardHeadline,
@@ -48,7 +48,6 @@ const ENDED_SESSION: Partial<Record<ToolStatus, string>> = {
 const SESSION_SUMMARY = 'the AI drove the live page'
 
 const HEAD = 'flex flex-1 items-center gap-2 min-w-0'
-const HEAD_DOTS = 'flex gap-2 flex-none'
 const HEAD_TITLE = 'flex-initial min-w-9ch text-chat-md text-chat-text leading-chat-gutter'
 const HEAD_COUNT = `hidden @sm:inline flex-none min-w-9ch text-end whitespace-nowrap font-chat-mono text-chat-xs text-chat-text-3 tabular-nums ${CARD_HEADLINE_TEXT}`
 const HEAD_SPACER = 'flex-1 min-w-0 flex items-center max-h-1lh'
@@ -60,10 +59,13 @@ const HEAD_STATE_SETTLED = 'text-cap-box text-chat-text-3'
 const ACTING_LABEL = 'acting'
 const RAIL_COLUMNS = {'grid-template-columns': 'auto minmax(5rem, max-content) 1fr minmax(0, max-content)'}
 
-const RAIL =
-  'p-0 list-none grid gap-x-2.5 w-full border border-chat-line rounded-chat-sm divide-y divide-chat-line overflow-hidden'
+const BODY = 'flex flex-col gap-3 min-w-0'
+const SECTION = 'flex flex-col gap-1.5 min-w-0'
+const SECTION_LABEL =
+  'text-cap-box uppercase text-chat-micro leading-none tracking-widest font-chat-mono text-chat-microlabel'
+const RAIL = 'p-0 list-none grid gap-x-2.5 w-full py-1 rounded-chat-sm bg-chat-sunken overflow-hidden'
 const ROW =
-  'group pad-optical-1.75 grid grid-cols-subgrid col-span-4 items-center min-w-0 transition-background-color duration-140 ease-chat hover:bg-chat-accent-08'
+  'group ps-chat-gutter pe-2.5 py-1.5 grid grid-cols-subgrid col-span-4 items-center min-w-0 transition-background-color duration-140 ease-chat hover:bg-chat-accent-08'
 const ROW_ENTRANCE = 'in-data-open:anim-msg animate-fill-backwards'
 const ROW_DELAYS = [
   'animate-delay-0',
@@ -77,7 +79,7 @@ const ROW_DELAYS = [
 ] as const
 const GLYPH_BOX =
   'flex-none pad-optical-0.75 inline-flex items-center justify-center rounded-md border text-chat-xs leading-inherit font-chat-mono tabular-nums text-chat-text-3'
-const ROW_GLYPH = `${GLYPH_BOX} border-chat-line`
+const ROW_GLYPH = `${GLYPH_BOX} border-transparent`
 const ROW_GLYPH_DONE = `${GLYPH_BOX} border-chat-success`
 const ROW_GLYPH_ERROR = `${GLYPH_BOX} border-chat-danger-line`
 const ROW_GLYPH_ACTIVE = `${GLYPH_BOX} border-chat-accent/50`
@@ -96,6 +98,10 @@ const ROW_TARGET_ACTIVE = `${TARGET} ${SHIMMER}`
 const ROW_VALUE = 'hidden @sm:inline-flex anim-combo min-w-0 leading-none'
 
 const RoutePayload = pageOperation('route').output.pick({href: true})
+
+function scriptTitle(index: number, count: number): string {
+  return count > 1 ? `session-${index + 1}.ts` : 'session.ts'
+}
 
 function actionsLabel(count: number): string {
   return countLabel(count, 'action', 'actions')
@@ -274,11 +280,6 @@ function SessionHeader(props: {
 }): JSX.Element {
   return (
     <span class={HEAD}>
-      <span class={HEAD_DOTS} aria-hidden="true">
-        <StatusDot tone="danger" />
-        <StatusDot tone="warn" />
-        <StatusDot tone="success" />
-      </span>
       <CardHeadline class="flex-initial">
         <MorphLabel text={props.title} boxClass={HEAD_TITLE} class="text-cap-box" />
         <span class={HEAD_COUNT}>{props.count}</span>
@@ -337,7 +338,7 @@ export function SessionCard(props: GroupRenderProps): JSX.Element {
           autoOpen
           folded={props.folded}
           flushHeader
-          class="@container"
+          class="@container shadow-chat-sm"
           header={
             <SessionHeader
               title={title()}
@@ -348,22 +349,34 @@ export function SessionCard(props: GroupRenderProps): JSX.Element {
             />
           }
         >
-          <ul class={RAIL} style={RAIL_COLUMNS}>
-            <Index each={steps()}>
-              {(step, index) => <StepRow step={step()} index={index} streaming={props.streaming} />}
-            </Index>
-          </ul>
-          <Show when={thinking().length > 0}>
-            <CollapsibleSection header={<span class="text-cap-box">Reasoning</span>}>
-              <div class="flex flex-col gap-2 min-w-0">
-                <Index each={thinking()}>{(part) => <ReasoningText text={part().content} />}</Index>
-              </div>
-            </CollapsibleSection>
-          </Show>
-          <Index each={scripts()}>
-            {(script) => <CodeFence language="ts" title="session.ts" code={script()} collapsed />}
-          </Index>
-          <Show when={errorMessage()}>{(message) => <ErrorBlock message={message()} />}</Show>
+          <div class={BODY}>
+            <section class={SECTION}>
+              <h4 class={SECTION_LABEL}>Actions</h4>
+              <ol class={RAIL} style={RAIL_COLUMNS}>
+                <Index each={steps()}>
+                  {(step, index) => <StepRow step={step()} index={index} streaming={props.streaming} />}
+                </Index>
+              </ol>
+            </section>
+            <Show when={thinking().length > 0}>
+              <CollapsibleSection header={<span class="text-cap-box">Reasoning</span>}>
+                <div class="flex flex-col gap-2 min-w-0">
+                  <Index each={thinking()}>{(part) => <ReasoningText text={part().content} />}</Index>
+                </div>
+              </CollapsibleSection>
+            </Show>
+            <Show when={scripts().length > 0}>
+              <section class={SECTION}>
+                <h4 class={SECTION_LABEL}>Source</h4>
+                <Index each={scripts()}>
+                  {(script, index) => (
+                    <CodeFence language="ts" title={scriptTitle(index, scripts().length)} code={script()} collapsed />
+                  )}
+                </Index>
+              </section>
+            </Show>
+            <Show when={errorMessage()}>{(message) => <ErrorBlock message={message()} />}</Show>
+          </div>
         </ToolCard>
       )}
     </Show>
