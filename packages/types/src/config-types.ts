@@ -212,7 +212,7 @@ export const ConcivConfigSchema = z.object({
     .boolean()
     .optional()
     .describe(
-      'Whether conciv masks emails, tokens, card numbers and similar values in every log it writes. Default: false. CONCIV_LOG_REDACT and conciv logs redact win over it.',
+      'Whether conciv masks emails, tokens, card numbers and similar values in every log it writes. Default: false. CONCIV_LOG_REDACT and conciv logs redact win over it. A value set in Settings or with conciv logs redact applies once the engine database is open; to mask from the first line, set logRedact here or CONCIV_LOG_REDACT.',
     ),
 })
 
