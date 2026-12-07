@@ -117,12 +117,18 @@ function TrafficLights(props: {popOut: ReturnType<typeof usePopOut>}): JSX.Eleme
   )
 }
 
-function HistoryButtons(props: {onReload: () => void; working: boolean; onStop: () => void}): JSX.Element {
+function HistoryButtons(props: {
+  backRef: (element: HTMLButtonElement) => void
+  onReload: () => void
+  working: boolean
+  onStop: () => void
+}): JSX.Element {
   const router = useRouter()
   const canGoBack = useCanGoBack()
   return (
     <>
       <TooltipIconButton
+        ref={props.backRef}
         tooltip="Back"
         side="bottom"
         size="icon"
@@ -195,6 +201,7 @@ export function SessionHeader(props: {views: readonly StatusBarView[]}): JSX.Ele
     pane.isRefreshing() ? `${sessionName()}, refreshing the conversation` : sessionName()
   const sessionDescriptionId = createUniqueId()
   const optionsId = createUniqueId()
+  let backButton: HTMLButtonElement | null = null
 
   const working = () => pane.chat().runInProgress()
   const reload = () => {
@@ -209,6 +216,7 @@ export function SessionHeader(props: {views: readonly StatusBarView[]}): JSX.Ele
         positioning={{placement: 'bottom-start'}}
         open={sessionMenu.open()}
         onOpenChange={(details) => sessionMenu.setOpen(details.open)}
+        persistentElements={[() => backButton]}
       >
         <div class={TOOLBAR}>
           <TrafficLights popOut={popOut} />
@@ -240,7 +248,14 @@ export function SessionHeader(props: {views: readonly StatusBarView[]}): JSX.Ele
               <PaneAlert message={ROW_FAILED} busy={session.isFetching} onRetry={() => void session.refetch()} />
             </Show>
           </span>
-          <HistoryButtons onReload={reload} working={working()} onStop={() => void pane.chat().stop()} />
+          <HistoryButtons
+            backRef={(element) => {
+              backButton = element
+            }}
+            onReload={reload}
+            working={working()}
+            onStop={() => void pane.chat().stop()}
+          />
         </div>
         <Popover.Positioner>
           <Popover.Content aria-label="Session options" class={RAIL_MENU_CONTENT} style={RAIL_MENU_CONTENT_STYLE}>
