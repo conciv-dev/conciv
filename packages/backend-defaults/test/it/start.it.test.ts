@@ -8,7 +8,7 @@ import {TestLLM} from '../utils/engine.js'
 import {CONTEXT_OVERFLOW_CODE} from '@conciv/types/chat-event-types'
 
 describe('start', () => {
-  test('a malformed access token is refused at start, a started engine answers its token on http and the socket only, keeps the engine and widget logs at error by default, and with logLevel info its Effect logs are stored and still read back after a restart, where a level set while it ran beats the config and CONCIV_LOG_LEVEL beats both, and with the widget level raised each widget event it writes is stored as its own row; redaction switched on at runtime masks an email a caller sent and keeps a Vite dep path intact, survives a restart, stores a widget event written while it is on masked, and CONCIV_LOG_REDACT beats it and the config, while a CONCIV_LOG_REDACT that does not parse pins nothing', async ({
+  test('a malformed access token is refused at start, a started engine answers its token on http and the socket only, keeps the engine and widget logs at error by default, and with logLevel info its Effect logs are stored and still read back after a restart, where a level set while it ran beats the config and CONCIV_LOG_LEVEL beats both, and with the widget level raised each widget event it writes is stored as its own row; redaction switched on at runtime masks an email a caller sent and keeps a Vite dep path intact, survives a restart, stores a widget event written while it is on masked, and CONCIV_LOG_REDACT beats it and the config, while a CONCIV_LOG_LEVEL or CONCIV_LOG_REDACT that does not parse pins nothing', async ({
     createEngine,
   }) => {
     await expect(createEngine({}, {port: 'connect', token: 'not-a-uuid'})).rejects.toThrow(
@@ -150,11 +150,12 @@ describe('start', () => {
     await pinned.restart()
     expect(await readLevels(pinnedRpc)).toEqual({engine: 'warn', widget: 'warn', redact: false, dropped: 0})
 
-    const misspelt = await createEngine({}, {env: {CONCIV_LOG_REDACT: 'ture'}})
+    const misspelt = await createEngine({}, {env: {CONCIV_LOG_LEVEL: 'verbose', CONCIV_LOG_REDACT: 'ture'}})
     const misspeltRpc = makeRpcClient(misspelt.address.apiBase, {token: misspelt.address.token})
+    await misspeltRpc.logs.setLevel({level: 'debug', scope: 'all'})
     expect(await misspeltRpc.logs.setRedact({redact: true})).toMatchObject({redact: true})
     await misspelt.restart()
-    expect(await readLevels(misspeltRpc)).toMatchObject({redact: true})
+    expect(await readLevels(misspeltRpc)).toEqual({engine: 'debug', widget: 'debug', redact: true, dropped: 0})
   })
 })
 describe('the test engine kit', () => {
