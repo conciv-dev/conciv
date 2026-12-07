@@ -28,7 +28,7 @@ DOM and browser helpers: shadow root styling with fonts, host theme detection, t
 
 ## Side Effects
 
-- `morph.ts:playMorph`: Web Animations on each part (`translate`, `scale`, `visibility` while it travels from or into its hidden box) and a counter-`scale` on its children
+- `morph.ts:playMorph`: Web Animations on each part (`translate`, `scale`, `visibility` while it travels from or into its hidden box) and a counter-`scale` on its children, plus a `translate` that starts each child where it was seen before the change and runs out to none, so a child that keeps its size while its box changes shape (the mascot in the 500px foot bar) leaves from where it was instead of from the box's middle
 - `shadow.ts:styleRoot`: adds the fonts to the document for any root; for a shadow root it also sets `adoptedStyleSheets` to the widget sheet and adds the CSS properties to the document
 - `color-scheme.ts:createHostTheme`: `MutationObserver` on `document.body` and `documentElement` class changes
 - `../routes/__root.tsx:setShutter`: router navigation that replaces the history entry

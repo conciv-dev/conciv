@@ -1,14 +1,17 @@
 import {prefersReducedMotion} from '@conciv/ui-kit-system'
 
+type MorphOrigin = '0 0' | 'center'
+
 export type MorphPart = {
   box: HTMLElement
   contents: HTMLElement[]
-  origin: string
+  origin: MorphOrigin
   hidden?: () => DOMRect | undefined
 }
-type Capture = {part: MorphPart; from: DOMRect; shown: boolean}
+type Capture = {part: MorphPart; from: DOMRect; shown: boolean; contents: Map<HTMLElement, DOMRect>}
 export type Morph = Capture[]
-type Travel = {from: DOMRect; to: DOMRect; layout: DOMRect; reveal: boolean}
+type Travel = {from: DOMRect; to: DOMRect; layout: DOMRect; reveal: boolean; contents: Map<HTMLElement, DOMRect>}
+type Point = {x: number; y: number}
 
 const MORPH_ID = 'conciv-morph'
 const DURATION_TOKEN = '--chat-duration-slow'
@@ -23,7 +26,12 @@ function isShown(box: HTMLElement): boolean {
 }
 
 export function captureMorph(parts: MorphPart[]): Morph {
-  return parts.map((part) => ({part, from: part.box.getBoundingClientRect(), shown: isShown(part.box)}))
+  return parts.map((part) => ({
+    part,
+    from: part.box.getBoundingClientRect(),
+    shown: isShown(part.box),
+    contents: new Map(part.contents.map((content) => [content, content.getBoundingClientRect()])),
+  }))
 }
 
 function sameBox(options: {a: DOMRect; b: DOMRect}): boolean {
@@ -61,10 +69,11 @@ function planTravel(options: {part: MorphPart; capture: Capture | undefined}): T
   const shown = isShown(part.box)
   const seen = capture?.shown ? capture : undefined
   if (!seen && !shown) return null
-  if (seen && shown) return {from: seen.from, to: layout, layout, reveal: false}
+  const contents = seen?.contents ?? new Map<HTMLElement, DOMRect>()
+  if (seen && shown) return {from: seen.from, to: layout, layout, reveal: false, contents}
   const spot = part.hidden?.()
   if (!spot) return null
-  return {from: seen ? seen.from : spot, to: shown ? layout : spot, layout, reveal: true}
+  return {from: seen ? seen.from : spot, to: shown ? layout : spot, layout, reveal: true, contents}
 }
 
 function scaleAt(options: {travel: Travel; progress: number}): {x: number; y: number} {
@@ -73,6 +82,25 @@ function scaleAt(options: {travel: Travel; progress: number}): {x: number; y: nu
   return {
     x: (from.width + (to.width - from.width) * progress) / layout.width,
     y: (from.height + (to.height - from.height) * progress) / layout.height,
+  }
+}
+
+function readAnchor(options: {rect: DOMRect; origin: MorphOrigin}): Point {
+  const {rect, origin} = options
+  const share = origin === 'center' ? 0.5 : 0
+  return {x: rect.left + rect.width * share, y: rect.top + rect.height * share}
+}
+
+function contentDrift(options: {travel: Travel; content: HTMLElement; origin: MorphOrigin}): Point {
+  const {travel, content, origin} = options
+  const seen = travel.contents.get(content)
+  if (!seen) return {x: 0, y: 0}
+  const {from, layout} = travel
+  const at = readAnchor({rect: content.getBoundingClientRect(), origin})
+  const was = readAnchor({rect: seen, origin})
+  return {
+    x: was.x - (from.left + ((at.x - layout.left) * from.width) / layout.width),
+    y: was.y - (from.top + ((at.y - layout.top) * from.height) / layout.height),
   }
 }
 
@@ -92,17 +120,27 @@ function play(options: {part: MorphPart; travel: Travel; timing: {ms: number; ea
   const {part, travel, timing} = options
   const easing = travel.reveal ? timing.reveal : timing.ease
   const effect = {id: MORPH_ID, duration: timing.ms, easing}
-  part.box.animate([placeAt({travel, rect: travel.from}), placeAt({travel, rect: travel.to})], effect)
   const steps = Array.from({length: CONTENT_STEPS + 1}, (_, step) => step / CONTENT_STEPS)
-  part.contents.forEach((content) =>
+  const drifting = part.contents.map((content) => ({
+    content,
+    drift: contentDrift({travel, content, origin: part.origin}),
+  }))
+  part.box.animate([placeAt({travel, rect: travel.from}), placeAt({travel, rect: travel.to})], effect)
+  drifting.forEach(({content, drift}) => {
     content.animate(
       steps.map((offset) => {
         const scale = scaleAt({travel, progress: offset})
-        return {offset, scale: `${1 / scale.x} ${1 / scale.y}`, transformOrigin: part.origin}
+        const left = 1 - offset
+        return {
+          offset,
+          translate: `${(drift.x * left) / scale.x}px ${(drift.y * left) / scale.y}px`,
+          scale: `${1 / scale.x} ${1 / scale.y}`,
+          transformOrigin: part.origin,
+        }
       }),
       effect,
-    ),
-  )
+    )
+  })
 }
 
 export function playMorph(before: Morph, parts: MorphPart[] = before.map((capture) => capture.part)): void {

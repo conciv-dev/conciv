@@ -304,6 +304,7 @@ export function createLauncherSpot(options: {
     const edges = bounds(el)
     const edge = tuckedEdge()
     if (isSideEdge(edge) && !noSideDock() && dock.side() === null) dock.set(edge)
+    if (footer()) return
     const corner = pinnedCorner()
     if (corner) {
       setCoords(cornerCoords({corner, bounds: edges}))

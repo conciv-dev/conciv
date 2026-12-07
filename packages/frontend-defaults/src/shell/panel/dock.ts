@@ -71,9 +71,15 @@ export function createDock(options: {
     const tab = dockedAt() && refs.tab?.isConnected ? refs.tab : undefined
     const intoTab = () => tabSpot({outside: false})
     return [
-      ...(place?.isConnected ? [{box: place, contents: morphItems(place), origin: '0 0', hidden: intoTab}] : []),
-      ...(launcher ? [{box: launcher, contents: morphItems(launcher), origin: 'center', hidden: intoTab}] : []),
-      ...(tab ? [{box: tab, contents: [], origin: '0 0', hidden: () => tabSpot({outside: true})}] : []),
+      ...(place?.isConnected
+        ? [{box: place, contents: morphItems(place), origin: '0 0', hidden: intoTab} satisfies MorphPart]
+        : []),
+      ...(launcher
+        ? [{box: launcher, contents: morphItems(launcher), origin: 'center', hidden: intoTab} satisfies MorphPart]
+        : []),
+      ...(tab
+        ? [{box: tab, contents: [], origin: '0 0', hidden: () => tabSpot({outside: true})} satisfies MorphPart]
+        : []),
     ]
   }
 
