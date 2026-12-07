@@ -3,7 +3,7 @@ import {makeEventListener} from '@solid-primitives/event-listener'
 import {createResizeObserver} from '@solid-primitives/resize-observer'
 import ChevronRight from 'lucide-solid/icons/chevron-right'
 import {clamp} from 'es-toolkit'
-import {TooltipIconButton} from '@conciv/ui-kit-system'
+import {TooltipIconButton, prefersReducedMotion} from '@conciv/ui-kit-system'
 import type {LayerStack} from '@internal/frontend-app-api/lib/layers'
 import {morph} from '../../lib/morph.js'
 import {createLauncherGesture} from './gesture.js'
@@ -23,6 +23,8 @@ import {
   type TriggerEdge,
 } from './spot.js'
 
+const DOCK_PULL_RESISTANCE = 1 / 3
+const DOCK_BREAKAWAY = 80
 const NUDGE = 16
 
 function holds(active: Element): boolean {
@@ -187,15 +189,34 @@ export function DraggableLauncher(props: {
     el.setPointerCapture(event.pointerId)
   }
 
+  const dockedPanel = (): HTMLElement | undefined => props.dock.parts({launcher: false})[0]?.box
+
   const onDockPressMove = (event: PointerEvent): void => {
     const from = pressStart.dock
-    if (!from || travelled({from, event}) <= DRAG_THRESHOLD) return
+    if (!from) return
+    if (travelled({from, event}) <= DOCK_BREAKAWAY) {
+      const panel = dockedPanel()
+      if (panel && !prefersReducedMotion())
+        panel.style.transform = `translate(${(event.clientX - from.x) * DOCK_PULL_RESISTANCE}px, ${(event.clientY - from.y) * DOCK_PULL_RESISTANCE}px)`
+      return
+    }
     pressStart.dock = null
-    morph({parts: props.dock.parts({launcher: false}), change: () => spot.setDockedEdge(null)})
+    morph({
+      parts: props.dock.parts({launcher: false}),
+      change: () => {
+        dockedPanel()?.style.removeProperty('transform')
+        spot.setDockedEdge(null)
+      },
+    })
     pullOffEdge(event)
   }
   const stopDockPress = (): void => {
+    if (!pressStart.dock) return
     pressStart.dock = null
+    morph({
+      parts: props.dock.parts({launcher: false}),
+      change: () => dockedPanel()?.style.removeProperty('transform'),
+    })
   }
   makeEventListener(window, 'pointermove', onDockPressMove)
   makeEventListener(window, 'pointerup', stopDockPress)
