@@ -88,7 +88,7 @@ export const widgetErrors = /* @__PURE__ */ defineErrorCatalog('widget', {
   },
   LOGIN_CODE_EXPIRED: {
     status: 401,
-    message: 'That code expired. Send a new code and use the one your terminal prints.',
+    message: 'That code expired. A new code was printed in your terminal.',
   },
   LOGIN_FAILED: {
     message: 'Something went wrong while authorizing. Please try again.',

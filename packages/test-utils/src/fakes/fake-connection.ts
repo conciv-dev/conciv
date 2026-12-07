@@ -25,7 +25,7 @@ function makeLoginCode(): string {
 
 const MAX_CODE_FAILURES = 5
 
-export function issueCode(access: Access): string {
+function issueCode(access: Access): string {
   const code = makeLoginCode()
   access.code = code
   access.failures = 0
@@ -214,8 +214,9 @@ export function authHandlers(access: Access) {
         return {token: issuedToken()}
       }
       access.failures += 1
-      if (access.failures >= MAX_CODE_FAILURES) access.code = undefined
-      return {refused: 'mismatch' as const}
+      if (access.failures < MAX_CODE_FAILURES) return {refused: 'mismatch' as const}
+      access.code = undefined
+      return {refused: 'expired' as const}
     },
   }
 }

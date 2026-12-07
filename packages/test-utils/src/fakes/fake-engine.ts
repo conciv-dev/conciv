@@ -6,7 +6,7 @@ import manifest from '../../package.json' with {type: 'json'}
 import type {EngineConnection} from '@conciv/client'
 import {aborted, channel} from './fake-channel.js'
 import {createChat} from './fake-chat.js'
-import {authHandlers, endLinks, fakeConnection, issueCode, type Access} from './fake-connection.js'
+import {authHandlers, endLinks, fakeConnection, type Access} from './fake-connection.js'
 import {createPlugins} from './fake-plugins.js'
 import {buildRouter, withSendRecorded, type FakeHolds} from './fake-router.js'
 import {createSessions} from './fake-sessions.js'
@@ -205,7 +205,10 @@ export function createFakeEngine(options: FakeEngineOptions = {}): FakeEngine {
     version: (version) => {
       reading.version = version
     },
-    loginCode: () => access.code ?? issueCode(access),
+    loginCode: () => {
+      if (access.code === undefined) throw new Error('the engine has printed no login code')
+      return access.code
+    },
     revokeBrowsers: () => {
       access.required = crypto.randomUUID()
       access.connections.forEach((made) => made.revoke())

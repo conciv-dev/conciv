@@ -132,11 +132,11 @@ export function EngineLoginDialog(props: {
   const router = useRouter()
   const [view, setView] = createStore<{notice: LoginNotice}>({notice: untrack(() => props.notice) ?? 'none'})
   onCleanup(useLayers().register(() => true, false))
-  const requestCode = (reissue: boolean): void => {
+  const requestCode = (reissue: boolean, printed: LoginNotice = 'newCode'): void => {
     props.trust
       .requestAuthCode({reissue})
       .then(() => {
-        if (reissue) setView('notice', 'newCode')
+        if (reissue) setView('notice', printed)
       })
       .catch((error: unknown) => {
         log.error({action: 'login', message: 'could not ask the dev server for a login code', error})
@@ -150,8 +150,9 @@ export function EngineLoginDialog(props: {
       .requestTrustWithCode(code)
       .then((result) => {
         if ('token' in result) return
-        setView('notice', result.refused)
         clear()
+        if (result.refused === 'expired') requestCode(true, 'expired')
+        else setView('notice', result.refused)
       })
       .catch((error: unknown) => {
         log.error({action: 'login', message: 'the code exchange failed', error})

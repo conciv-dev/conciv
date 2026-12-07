@@ -136,8 +136,9 @@ export function makeCodeStore(deps: {now: () => number; runtime: EngineRuntime; 
         return 'trusted'
       }
       state.failures += 1
-      if (state.failures >= MAX_CODE_FAILURES) discard()
-      return 'mismatch'
+      if (state.failures < MAX_CODE_FAILURES) return 'mismatch'
+      discard()
+      return 'expired'
     },
   }
 }
