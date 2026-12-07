@@ -83,7 +83,6 @@ describe('find and switch sessions', () => {
     expect(await screen.findByRole('switch', {name: 'All projects', checked: true})).toBeVisible()
     await user.click(screen.getByRole('button', {name: 'Back'}))
     expect(await screen.findByRole('dialog', {name: 'Session options'})).toBeVisible()
-    await user.click(screen.getByRole('button', {name: 'Session: New session'}))
     expect(await screen.findByRole('switch', {name: 'All projects', checked: false})).toBeVisible()
     await user.click(screen.getByRole('button', {name: 'Back'}))
     await expect.element(page.getByRole('dialog', {name: 'Session options', exact: true})).not.toBeInTheDocument()

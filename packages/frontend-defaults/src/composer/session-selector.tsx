@@ -20,7 +20,7 @@ import {Markdown} from '@conciv/ui-kit-chat'
 import type {ConcivTimings} from '../app/platform.js'
 import {createDateNow} from '@solid-primitives/date'
 import {createDebouncer} from '@tanstack/solid-pacer'
-import {useNavigate, useRouteContext, useSearch} from '@tanstack/solid-router'
+import {useLocation, useNavigate, useRouteContext, useSearch} from '@tanstack/solid-router'
 import {keepPreviousData, useInfiniteQuery, useQuery} from '@conciv/client'
 import {groupBy, isEqual, uniqBy} from 'es-toolkit'
 import Check from 'lucide-solid/icons/check'
@@ -139,7 +139,7 @@ export function SessionSelector(props: {
   const routeSearch = useSearch({strict: false})
   const navigate = useNavigate()
   const search = () => (routeSearch().sessionSearch ?? '').trim()
-  const allProjects = () => routeSearch().allProjects ?? false
+  const allProjects = useLocation({select: (location) => location.search.allProjects ?? false})
   const searchWriter = createDebouncer(
     (sessionSearch: string) =>
       void navigate({to: '.', search: (previous) => ({...previous, sessionSearch}), replace: true}),
