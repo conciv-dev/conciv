@@ -101,7 +101,14 @@ export const UiAgent = defineRpc({
     },
   },
   events: {
-    call: {schema: z.object({requestId: z.string(), tabId: BrowserTabId, request: AgentRequestSchema})},
+    call: {
+      schema: z.object({
+        requestId: z.string(),
+        tabId: BrowserTabId,
+        request: AgentRequestSchema,
+        by: z.enum(['agent', 'person']).optional(),
+      }),
+    },
     cancel: {schema: z.object({requestId: z.string(), tabId: BrowserTabId})},
   },
 })

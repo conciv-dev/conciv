@@ -55,6 +55,7 @@ one the shell registers for the session it shows) and replies with `result`. A `
   that draft; a starter press reads the mark directly. A message sent so carries `{conciv: {origin: 'ui-agent'}}`
   (`UiAgentOriginMetadataSchema`); the thread draws it as a normal prompt row with a "Sent by the agent" label, and the
   engine treats it as typed, so it can title the session. A person's send while a later step waits for approval is
-  theirs.
+  theirs. When the engine sets `by: 'person'` on a `call` event, the call never sets the sending mark, so its sends
+  carry no origin and read "You". The event carries `by` because the model's tool input supplies the request.
 - Each act, query, change and history operation is logged with evlog, `action: 'agent'`; secret values are logged as
   `[redacted]`.

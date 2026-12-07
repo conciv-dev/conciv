@@ -1,10 +1,15 @@
 import {describe, expect} from 'vitest'
 import {z} from 'zod'
+import {Effect} from 'effect'
 import {page, userEvent} from 'vitest/browser'
 import {cleanup, screen, within} from '@solidjs/testing-library'
 import {makeRpcClient} from '@conciv/client'
+import {Plugin} from '@conciv/backend-plugin-api/effect'
+import {UiAgent, type AgentAllowAnswer, type AgentOutcome} from '@conciv/protocol/ui-agent'
 import {test, TestLLM} from '@conciv/backend-test-utils'
-import {mountShell} from '../utils/mount-shell.js'
+import {createFakeEngine, FakeLLM} from '@internal/test-utils'
+import {browserTabsOnceAnyShown} from '../utils/engine-client.js'
+import {mountShell, shellEngine} from '../utils/mount-shell.js'
 import {releaseDesk, shipSentence, showWidget, startEngine} from '../utils/agent-widget.js'
 
 describe('an agent reaches the widget that shows its session', () => {
@@ -301,7 +306,7 @@ describe('the chat agent hears what changed and what it ran', () => {
 })
 
 describe('the agent writes in the composer', () => {
-  test('a change an MCP caller makes reaches the next turn as another agent change; the composer refuses a value that is not text; every step the agent takes on the composer during its own turn asks the person, a no to its submit comes back, a submit the composer cannot send fails, a submit the person allows shows its prompt row marked sent by the agent while their own send is not, even while a later step waits; an agent-sent first message titles a fresh session; a submit whose send fails after it started fails its step', async ({
+  test('a change an MCP caller makes reaches the next turn as another agent change; the composer refuses a value that is not text; every step the agent takes on the composer during its own turn asks the person, a no to its submit comes back, a submit the composer cannot send fails, a submit the person allows shows its prompt row marked sent by the agent while their own send is not, even while a later step waits; an agent-sent first message titles a fresh session; a submit whose send fails after it started fails its step; a call event with by: "person" sends without the agent label while one without by shows it', async ({
     createEngine,
   }) => {
     const engine = await startEngine(createEngine)
@@ -384,6 +389,20 @@ describe('the agent writes in the composer', () => {
       }),
     )
 
+    const beforeSpoofedSend = screen.getAllByRole('article').length
+    const spoofedSend = await engine.session.tool('agent_act').failure({
+      by: 'person',
+      steps: [{ref: 'Message the conciv agent', action: 'submit'}],
+    })
+    expect(JSON.parse(spoofedSend.message)).toEqual(
+      expect.objectContaining({
+        error: expect.objectContaining({
+          message: expect.stringContaining('act takes "steps" and nothing else, not "by".'),
+        }),
+      }),
+    )
+    expect(screen.getAllByRole('article')).toHaveLength(beforeSpoofedSend)
+
     await engine.reply(TestLLM.text('Shipping'))
     const submitting = engine.session
       .tool('agent_act')
@@ -442,6 +461,71 @@ describe('the agent writes in the composer', () => {
       within(await screen.findByRole('group', {name: 'Permission request'})).getByRole('button', {name: 'Allow once'}),
     )
     expect(JSON.stringify(await failedSend)).toContain('failed: The message could not be sent')
+
+    cleanup()
+    const outcomes = new Map<string, PromiseWithResolvers<AgentOutcome>>()
+    const uiAgent = Plugin.define({
+      id: 'test.ui-agent-by',
+      effect: (ctx) =>
+        ctx.rpc
+          .register(UiAgent, {
+            result: ({requestId, outcome}) =>
+              Effect.sync(() => {
+                outcomes.get(requestId)?.resolve(outcome)
+                outcomes.delete(requestId)
+              }),
+            allow: () => Effect.succeed<AgentAllowAnswer>({answer: 'yes'}),
+            changed: () => Effect.void,
+          })
+          .pipe(Effect.asVoid, Effect.orDie),
+    })
+    const fake = shellEngine(createFakeEngine({plugins: [uiAgent]}))
+    fake.reply(FakeLLM.text('Packed'))
+    fake.reply(FakeLLM.text('Sealed'))
+    await mountShell({engine: fake})
+    await expect.element(page.getByRole('textbox', {name: 'Message the conciv agent'})).toBeVisible()
+    const [fakeTab] = (await browserTabsOnceAnyShown(fake)).tabs
+    expect(fakeTab).toEqual(expect.objectContaining({id: expect.any(String)}))
+
+    const sendViaCall = (requestId: string, text: string, by?: 'agent' | 'person') => {
+      const pending = Promise.withResolvers<AgentOutcome>()
+      outcomes.set(requestId, pending)
+      fake.emit(
+        'rpc.conciv.ui-agent.call',
+        UiAgent.events.call.schema.parse({
+          requestId,
+          tabId: fakeTab?.id,
+          request: {
+            type: 'act',
+            callId: requestId,
+            steps: [
+              {ref: 'Message the conciv agent', action: 'setValue', args: [text]},
+              {ref: 'Message the conciv agent', action: 'submit'},
+            ],
+          },
+          ...(by === undefined ? {} : {by}),
+        }),
+      )
+      return pending.promise
+    }
+
+    expect(await sendViaCall('person-send', 'Pack the crates', 'person')).toEqual({
+      type: 'success',
+      value: expect.objectContaining({ok: true}),
+    })
+    await expect.element(page.getByText('Packed')).toBeVisible()
+    const personCallSent = screen.getByRole('article', {name: 'You: Pack the crates'})
+    expect(personCallSent).toBeVisible()
+    expect(within(personCallSent).queryByText('Sent by the agent')).not.toBeInTheDocument()
+
+    expect(await sendViaCall('agent-send', 'Seal the crates')).toEqual({
+      type: 'success',
+      value: expect.objectContaining({ok: true}),
+    })
+    await expect.element(page.getByText('Sealed')).toBeVisible()
+    const agentCallSent = screen.getByRole('article', {name: 'Sent by the agent: Seal the crates'})
+    expect(agentCallSent).toBeVisible()
+    expect(within(agentCallSent).getByText('Sent by the agent')).toBeVisible()
   })
 })
 

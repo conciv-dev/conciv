@@ -21,7 +21,11 @@ type HistoryRequest = Extract<AgentRequest, {type: 'history'}>
 
 type QueryRequest = Extract<AgentRequest, {type: 'query'}>
 
-type OpenCall = {readonly controller: AbortController; readonly callId: string | undefined}
+type OpenCall = {
+  readonly controller: AbortController
+  readonly callId: string | undefined
+  readonly by: 'agent' | 'person'
+}
 
 type UiAgentHostContext = {
   serve: (input: {tabId: string}) => () => void
@@ -115,18 +119,23 @@ export function UiAgentHost(props: ParentProps) {
 
   const sending = () => sendingCalls.size > 0
 
-  const requestFor = (callId: string | undefined) =>
-    [...calls].find(([, call]) => callId !== undefined && call.callId === callId)?.[0]
+  const openCallFor = (callId: string | undefined) =>
+    [...calls].find(([, call]) => callId !== undefined && call.callId === callId)
+
+  const markSending = (call: OpenCall, ref: string) => {
+    if (call.callId !== undefined && call.by !== 'person' && onOwnComposer({ref})) sendingCalls.add(call.callId)
+  }
 
   const {agent, guarded} = createAgent({
     registry: heard,
     allow: async (action, {signal, callId}) => {
       if (callId !== undefined) sendingCalls.delete(callId)
-      const requestId = requestFor(callId)
-      if (requestId === undefined) {
+      const open = openCallFor(callId)
+      if (open === undefined) {
         log.warn('an agent step asked to run outside a call, so it did not', {action: 'agent', ref: action.ref})
         throw agentErrors.OUTSIDE_CALL({action: action.action, ref: action.ref})
       }
+      const [requestId, call] = open
       const answer = await rpc
         .allow({requestId, action: AgentActionSchema.parse({...action, args: action.args.map(toJson)})}, {signal})
         .catch((error: unknown) => {
@@ -134,7 +143,7 @@ export function UiAgentHost(props: ParentProps) {
           throw agentErrors.ENGINE_SILENT({action: action.action, ref: action.ref})
         })
       if (answer.answer === 'yes') {
-        if (callId !== undefined && onOwnComposer({ref: action.ref})) sendingCalls.add(callId)
+        markSending(call, action.ref)
         return true
       }
       if (answer.answer === 'no' && answer.by === 'person') return false
@@ -251,11 +260,12 @@ export function UiAgentHost(props: ParentProps) {
     }
   }
 
-  const answer = async ({requestId, request}: {requestId: string; request: AgentRequest}) => {
+  const answer = async ({requestId, request, by = 'agent'}: z.infer<typeof UiAgent.events.call.schema>) => {
     const controller = new AbortController()
     calls.set(requestId, {
       controller,
       callId: request.type === 'snapshot' ? undefined : request.callId,
+      by,
     })
     const outcome = await outcomeFor({request, signal: controller.signal})
     calls.delete(requestId)
@@ -282,7 +292,7 @@ export function UiAgentHost(props: ParentProps) {
     const stopCalls = rpc.events.on('call', (event) => {
       const call = UiAgent.events.call.schema.safeParse(event.data)
       if (!call.success || call.data.tabId !== tabId) return
-      void answer({requestId: call.data.requestId, request: call.data.request})
+      void answer(call.data)
     })
     const stopCancels = rpc.events.on('cancel', (event) => {
       const cancel = UiAgent.events.cancel.schema.safeParse(event.data)
