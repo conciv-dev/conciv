@@ -33,7 +33,6 @@ const META = 'text-cap-box min-w-0 truncate text-chat-xs leading-none font-chat-
 export const BLOCK = `flex flex-col gap-1 min-w-0 ${TRACE_CONTENT_INDENT} ${RAIL_RESET}`
 export const ROW_ITEM = 'relative list-none min-w-0'
 export const FOLD_STACK = 'trace-fold min-w-0 w-full'
-export const FOLD_BODY = 'respect-hidden'
 const FOLD_SLOT = 'flex-none inline-flex w-3 justify-center'
 const FOLD_TURN = `${FOLD_SLOT} text-chat-affordance data-closed:-rotate-90 trans-op-rotate motion-reduce:transition-none`
 const FOLD = `${FOLD_TURN} opacity-0 group-hover/row:opacity-70 group-focus-visible/row:opacity-100 data-closed:opacity-70`
@@ -153,9 +152,7 @@ export function TraceFoldableRow(props: {
             <FoldIndicator />
           </Collapsible.Trigger>
         </Show>
-        <Collapsible.Content class={FOLD_BODY}>
-          {body() ? <div class={BLOCK}>{body()?.()}</div> : undefined}
-        </Collapsible.Content>
+        <Collapsible.Content>{body() ? <div class={BLOCK}>{body()?.()}</div> : undefined}</Collapsible.Content>
       </Collapsible.Root>
     </li>
   )

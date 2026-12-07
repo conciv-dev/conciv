@@ -3,7 +3,6 @@ import {z} from 'zod'
 import {Collapsible, TruncatedText} from '@conciv/ui-kit-system'
 import {
   BLOCK,
-  FOLD_BODY,
   FOLD_ROW,
   FOLD_STACK,
   FoldIndicator,
@@ -179,7 +178,7 @@ export function BasicTool(props: BasicToolProps): JSX.Element {
       </Show>
       <Show when={props.action}>{(action) => <span class={ACTION}>{action()}</span>}</Show>
       <Show when={hasBody() && !props.hideDetails}>
-        <Collapsible.Content class={FOLD_BODY}>
+        <Collapsible.Content>
           <div class={BLOCK}>
             <TraceBodyFrame tone={props.status === 'error' ? 'error' : 'normal'}>
               {hasChildren() ? props.children : undefined}

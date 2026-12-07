@@ -3,7 +3,6 @@ import {Collapsible, TruncatedText} from '@conciv/ui-kit-system'
 import {AgentRegistryProvider, createRegistry} from '@conciv/ui-kit-system/agent'
 import {createSettleFold} from '../../primitives/util/create-settle-fold.js'
 import {
-  FOLD_BODY,
   FOLD_ROW,
   FOLD_STACK,
   FoldIndicator,
@@ -110,7 +109,7 @@ export function Trace(props: {
             </Collapsible.Trigger>
           </div>
         </Show>
-        <Collapsible.Content class={FOLD_BODY}>
+        <Collapsible.Content>
           <ul
             ref={setListEl}
             class={local.joinsBelow ? ROWS : `${ROWS} ${RAIL_END}`}

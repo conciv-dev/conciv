@@ -3,7 +3,6 @@ import OctagonAlert from 'lucide-solid/icons/octagon-alert'
 import {ClipboardCopyButton, Collapsible, TruncatedText} from '@conciv/ui-kit-system'
 import {
   BLOCK,
-  FOLD_BODY,
   FOLD_ROW,
   FOLD_STACK,
   FoldIndicator,
@@ -71,7 +70,7 @@ export function ToolErrorCard(props: ToolErrorCardProps): JSX.Element {
         </Collapsible.Context>
         <FoldIndicator />
       </Collapsible.Trigger>
-      <Collapsible.Content class={FOLD_BODY}>
+      <Collapsible.Content>
         <div class={BLOCK}>
           <TraceBodyFrame tone="error">
             <div class={CONTENT}>
