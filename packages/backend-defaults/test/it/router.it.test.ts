@@ -10,7 +10,7 @@ import {claude} from '@conciv/harness/claude'
 import {tempDir} from '@internal/vitest-config/temp-dir'
 import {ChatEventType, outsideCallEvent, runLifecycleEvent, type ChatEvent} from '@conciv/types/chat-event-types'
 import {TestLLM} from '../utils/engine.js'
-import {isPendingAskRow} from '../utils/program-rows.js'
+import {askedCallIds, hydratedRows, isPendingAskRow} from '../utils/program-rows.js'
 import {pendingAsks} from '@conciv/types/permission-rows'
 import {aiErrors} from '@conciv/errors'
 import {prepareHome, recordHubConnection, withHomeDb} from '@conciv/home'
@@ -36,7 +36,7 @@ describe.concurrent('outside agents', () => {
   const transcript = <Message extends {role: string}>(messages: readonly Message[]) =>
     messages.filter((message) => message.role !== 'activity')
 
-  test('a panel that opens while an outside call runs, or while a reply waits on an ask, finds the work so far in history and the rest live, as one message', async ({
+  test("a panel that opens while an outside call runs, or while a reply waits on an ask, finds the work so far in history and the rest live, as one message, and an Effect plugin tool's ask names the program call it asks for", async ({
     createEngine,
     connect,
     openTab,
@@ -53,7 +53,7 @@ describe.concurrent('outside agents', () => {
     const early = (await rpc.chat.events({sessionId: engine.session.id}))[Symbol.asyncIterator]()
 
     const called = engine.outside({tab: engine.session.id}).call('notes_publish', {title: 'Launch plan'})
-    await readThrough(early, isPendingAskRow)
+    const asking = await readThrough(early, isPendingAskRow)
     const late = (await rpc.chat.events({sessionId: engine.session.id}))[Symbol.asyncIterator]()
     const during = await rpc.chat.hydrate({sessionId: engine.session.id})
     await engine.session.approve()
@@ -70,6 +70,9 @@ describe.concurrent('outside agents', () => {
     ])
     expect(transcript(after.messages)).toEqual([expect.objectContaining({role: 'assistant'})])
     expect(after.messages).toContainEqual(programRow('succeeded'))
+    expect(
+      (await hydratedRows(rpc, engine.session.id)).flatMap((row) => row.program.calls.map((call) => call.id)),
+    ).toEqual(askedCallIds(asking))
     expect(seen).toContainEqual(
       expect.objectContaining({type: ChatEventType.TOOL_CALL_RESULT, content: expect.stringContaining('Launch plan')}),
     )

@@ -55,3 +55,12 @@ export function isPendingAskRow(event: ChatEvent): boolean {
     PermissionRowContentSchema.safeParse(event.content).data?.status === 'pending'
   )
 }
+
+export function askedCallIds(events: readonly ChatEvent[]): string[] {
+  return events.flatMap((event) => {
+    if (event.type !== ChatEventType.ACTIVITY_SNAPSHOT || event.activityType !== permissionActivity.activityType)
+      return []
+    const row = PermissionRowContentSchema.safeParse(event.content).data
+    return row?.status === 'pending' && row.detail.toolCallId !== undefined ? [row.detail.toolCallId] : []
+  })
+}

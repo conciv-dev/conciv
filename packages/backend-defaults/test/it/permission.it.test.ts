@@ -129,15 +129,15 @@ describe.concurrent('asks', () => {
     expect(JSON.stringify(await engine.requests())).not.toContain('The user answered your approval requests')
   })
 
-  test("a plugin lists, reads and answers the session's pending ask, another session can neither read nor answer it: once lets the call finish, always is saved for that file and answers the other ask it covers so the next call does not ask, and reject fails the call, each answer read back from a reload on the asking call's approval row", async ({
+  test("a plugin lists, reads and answers the session's pending ask, another session can neither read nor answer it: once lets the call finish, always is saved for that file and answers the other ask it covers so the next call does not ask, and reject fails the call, each answer read back from a reload on the asking call's approval row; an ask still open when the engine restarts reads cancelled on its row after the restart, and an answer to it is refused and leaves the row cancelled", async ({
     createEngine,
     connect,
     expect,
   }) => {
-    const engine = await createEngine({
-      plugins: ['./test/fixtures/plugins/guarded'],
-      permission: {'guarded.write': 'ask'},
-    })
+    const engine = await createEngine(
+      {plugins: ['./test/fixtures/plugins/guarded'], permission: {'guarded.write': 'ask'}},
+      {clock: 'test'},
+    )
     const sessionId = engine.session.id
     const asked = z.object({id: z.string(), source: z.object({id: z.string()})})
     const reloaded = async (requestId: string) =>
@@ -201,49 +201,18 @@ describe.concurrent('asks', () => {
       status: 'denied',
       detail: {toolCallId: rejectCall.id, input: {}, always: true},
     })
-  })
 
-  test('an ask still open when the engine restarts reads cancelled on its row after the restart, and an answer to it is refused and leaves the row cancelled', async ({
-    createEngine,
-    connect,
-    expect,
-  }) => {
-    const engine = await createEngine(
-      {plugins: ['./test/fixtures/plugins/guarded'], permission: {'guarded.write': 'ask'}},
-      {clock: 'test'},
-    )
-    const asked = await engine.event('permission.asked')
-    await engine.clock.advance(engine.session.tool('guarded_write').call({file: 'notes.txt'}))
-    const {id} = z.object({id: z.string()}).parse((await asked.arrived).data)
-
+    const openAsk = await engine.event('permission.asked')
+    await engine.clock.advance(engine.session.tool('guarded_write').call({file: 'draft.txt'}))
+    const {id: openId} = asked.parse((await openAsk.arrived).data)
     await engine.restart()
-
     const cancelled = expect.objectContaining({
-      approvalId: id,
+      approvalId: openId,
       status: 'denied',
       detail: expect.objectContaining({ended: 'cancelled'}),
     })
-    expect(await approvalRows(connect(engine), engine.session.id)).toContainEqual(cancelled)
-    await expect(connect(engine).chat.permissionDecision({approvalId: id, reply: 'once'})).rejects.toThrow()
-    expect(await approvalRows(connect(engine), engine.session.id)).toContainEqual(cancelled)
-  })
-
-  test('an Effect plugin tool asks through its call: the ask names that call, and once lets the call finish', async ({
-    createEngine,
-    connect,
-    expect,
-  }) => {
-    const engine = await createEngine({plugins: ['./test/fixtures/plugins/asking-notes']})
-    const asked = await engine.event('permission.asked')
-
-    const published = engine.session.tool('notes_publish').call({title: 'Launch plan'})
-    await engine.session.approve()
-    expect(await published).toEqual({published: 'Launch plan'})
-
-    const request = z.object({source: z.object({id: z.string()})}).parse((await asked.arrived).data)
-    const calls = (await hydratedRows(connect(engine), engine.session.id)).flatMap((row) => row.program.calls)
-    expect(calls.map(({id, args, status}) => ({id, args, status}))).toEqual([
-      {id: request.source.id, args: {title: 'Launch plan'}, status: 'succeeded'},
-    ])
+    expect(await reloaded(openId)).toEqual(cancelled)
+    await expect(connect(engine).chat.permissionDecision({approvalId: openId, reply: 'once'})).rejects.toThrow()
+    expect(await reloaded(openId)).toEqual(cancelled)
   })
 })
