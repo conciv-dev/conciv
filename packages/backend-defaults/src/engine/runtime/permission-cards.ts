@@ -48,6 +48,7 @@ type CardDecision = {approvalId: string; reply: Permission.Reply}
 const isAsked = Schema.is(Permission.Event.Asked.data)
 
 const isReplied = Schema.is(Permission.Event.Replied.data)
+const isCancelled = Schema.is(Permission.Event.Cancelled.data)
 
 const decodeRequestId = Schema.decodeUnknownOption(Permission.Id)
 
@@ -218,6 +219,8 @@ function dropCard(publish: CardPublish, sessionId: string, requestId: string): v
 function cardWork(cards: PermissionCards, type: string, data: unknown): void {
   if (type === Permission.Event.Asked.type && isAsked(data)) showCard(cards, data)
   if (type === Permission.Event.Replied.type && isReplied(data)) dropCard(cards.publish, data.sessionId, data.requestId)
+  if (type === Permission.Event.Cancelled.type && isCancelled(data))
+    dropCard(cards.publish, data.sessionId, data.requestId)
 }
 
 export const followPermissionCards = Effect.fn('core.permissions.followCards')(function* (
