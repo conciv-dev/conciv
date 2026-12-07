@@ -165,7 +165,6 @@ export function createLauncherSpot(options: {
     const edge = tuckedEdge()
     return isSideEdge(edge) && !noSideDock() ? null : edge
   }
-  const dockedEdge = (): TriggerEdge | null => side() ?? tucked()
   const setDockedEdge = (edge: TriggerEdge | null): void => {
     setTuckedEdge(isSideEdge(edge) && !noSideDock() ? null : edge)
     dock.set(isSideEdge(edge) && !noSideDock() ? edge : 'float')
@@ -181,8 +180,9 @@ export function createLauncherSpot(options: {
     const box = dock.box({at, viewport: layout.viewport()})
     return {left: `${box.left}px`, width: `${box.width}px`, top: 'auto', bottom: '0'}
   }
-  const docked = createMemo(() => tucked() !== null || (side() !== null && !footer()))
-  const shownEdge = createMemo(() => (docked() ? dockedEdge() : null) ?? (isSideEdge(hoverEdge()) ? null : hoverEdge()))
+  const cornered = createMemo(() => side() !== null && !options.open())
+  const docked = createMemo(() => tucked() !== null)
+  const shownEdge = createMemo(() => tucked() ?? (isSideEdge(hoverEdge()) ? null : hoverEdge()))
   const magneticActive = createMemo(() => options.magnetic() || shiftMagnetic())
 
   const bounds = (el: HTMLElement): Bounds => ({
@@ -279,6 +279,11 @@ export function createLauncherSpot(options: {
     const edges = bounds(el)
     const edge = tuckedEdge()
     if (isSideEdge(edge) && !noSideDock() && dock.side() === null) dock.set(edge)
+    const at = side()
+    if (at && !options.open()) {
+      setCoords({x: dock.box({at, viewport: layout.viewport()}).left, y: viewportHeight() - el.offsetHeight})
+      return
+    }
     const corner = pinnedCorner()
     if (corner) {
       setCoords(cornerCoords({corner, bounds: edges}))
@@ -302,7 +307,7 @@ export function createLauncherSpot(options: {
     setHotCorner,
     noSideDock,
     side,
-    dockedEdge,
+    tucked,
     setDockedEdge,
     hoverEdge,
     setHoverEdge,
@@ -311,6 +316,7 @@ export function createLauncherSpot(options: {
     setShiftMagnetic,
     footer,
     footerStyle,
+    cornered,
     docked,
     shownEdge,
     magneticActive,

@@ -276,7 +276,7 @@ export function DraggableLauncher(props: {
   makeEventListener(window, 'pointercancel', stopDockPress)
 
   const onTabPointerDown = (event: PointerEvent): void => {
-    if (!spot.dockedEdge() || event.button !== 0 || !(event.currentTarget instanceof HTMLElement)) return
+    if (!spot.tucked() || event.button !== 0 || !(event.currentTarget instanceof HTMLElement)) return
     pressStart.tab = {x: event.clientX, y: event.clientY}
     event.currentTarget.setPointerCapture(event.pointerId)
     event.preventDefault()
@@ -292,11 +292,7 @@ export function DraggableLauncher(props: {
     pressStart.tab = null
   }
   const onTabClick = (): void => {
-    if (!spot.dockedEdge()) return
-    if (spot.side()) {
-      props.togglePanel()
-      return
-    }
+    if (!spot.tucked()) return
     spot.setDockedEdge(null)
     spot.persist()
     props.onRestore()
@@ -359,6 +355,7 @@ export function DraggableLauncher(props: {
     }
     onMount(place)
     createEffect(on(owned.spot.stored, place, {defer: true}))
+    createEffect(on(spot.cornered, place, {defer: true}))
     makeEventListener(window, 'resize', place)
     createResizeObserver([el, document.documentElement], place)
     onCleanup(() => props.layout.setLauncher(null))
@@ -385,10 +382,10 @@ export function DraggableLauncher(props: {
             tooltip="Show conciv launcher"
             variant="solid"
             side={EDGE_TOOLTIP_SIDE[edge()]}
-            class={`${EDGE_TAB} ${EDGE_TAB_AT[edge()]} ${spot.dockedEdge() ? EDGE_TAB_LIVE : EDGE_TAB_PREVIEW}`}
+            class={`${EDGE_TAB} ${EDGE_TAB_AT[edge()]} ${spot.tucked() ? EDGE_TAB_LIVE : EDGE_TAB_PREVIEW}`}
             style={spot.edgeTabStyle(edge())}
-            aria-hidden={!spot.dockedEdge() || props.suppressed() !== undefined ? true : undefined}
-            tabIndex={spot.dockedEdge() ? undefined : -1}
+            aria-hidden={!spot.tucked() || props.suppressed() !== undefined ? true : undefined}
+            tabIndex={spot.tucked() ? undefined : -1}
             data-conciv-fab
             data-conciv-suppressed={props.suppressed()}
             inert={props.suppressed() !== undefined}
