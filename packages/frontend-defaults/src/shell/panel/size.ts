@@ -6,7 +6,7 @@ import {clamp} from 'es-toolkit'
 import {PANEL} from '@internal/uno-preset/panel'
 import type {Kept} from '../launcher/kept.js'
 import {remToPx, viewportHeight, type LauncherLayout, type Size} from '../launcher/layout.js'
-import {GUTTER, freeHeight, panelMinSize, type Boxes, type Placed} from '../launcher/boxes.js'
+import {GUTTER, panelMinSize, type Boxes} from '../launcher/boxes.js'
 
 export const SHEET_DEFAULT = 0.7
 
@@ -56,21 +56,10 @@ export function createPanelSize(options: {
   const {layout, boxes} = options
   const stored = options.stored.size
 
-  const placed = (): Placed => ({...boxes().panel.box, ...boxes().panel.side})
+  const placed = () => ({...boxes().panel.box, ...boxes().panel.side})
   const max = createMemo((): Size => ({
     width: Math.max(0, layout.viewport().width - GUTTER * 2),
-    height: Math.max(
-      0,
-      freeHeight({launcher: boxes().launcher.box, viewport: layout.viewport(), vertical: placed().vertical}),
-    ),
-  }))
-
-  const room = createMemo((): Size => ({
-    width:
-      placed().horizontal === 'right'
-        ? placed().left + placed().width - GUTTER
-        : layout.viewport().width - GUTTER - placed().left,
-    height: max().height,
+    height: Math.max(0, layout.viewport().height - GUTTER * 2),
   }))
 
   const api = useFloatingPanel({
@@ -84,7 +73,7 @@ export function createPanelSize(options: {
       return panelMin()
     },
     get maxSize() {
-      return room()
+      return max()
     },
     onSizeChange(details, change) {
       if (change.source === 'agent') {
@@ -103,8 +92,8 @@ export function createPanelSize(options: {
   const towardAxis = (): 'w' | 'e' => (placed().horizontal === 'right' ? 'w' : 'e')
   const offered = createMemo<Axis[]>((held) => {
     if (api().resizing) return held
-    const width = moves({length: placed().width, min: panelMin().width, most: room().width})
-    const height = moves({length: placed().height, min: panelMin().height, most: room().height})
+    const width = moves({length: placed().width, min: panelMin().width, most: max().width})
+    const height = moves({length: placed().height, min: panelMin().height, most: max().height})
     const triggers: {axis: Axis; moves: boolean}[] = [
       {axis: towardAxis(), moves: width},
       {axis: awayAxis(), moves: height},
@@ -122,7 +111,7 @@ export function createPanelSize(options: {
     })
     if (step === 0) return
     event.preventDefault()
-    const height = clamp(placed().height + step * KEY_STEP, Math.min(panelMin().height, room().height), room().height)
+    const height = clamp(placed().height + step * KEY_STEP, Math.min(panelMin().height, max().height), max().height)
     stored.set({width: placed().width, height})
   }
   const widthKeys = (event: KeyboardEvent): void => {
@@ -134,7 +123,7 @@ export function createPanelSize(options: {
     })
     if (step === 0) return
     event.preventDefault()
-    const width = clamp(placed().width + step * KEY_STEP, Math.min(panelMin().width, room().width), room().width)
+    const width = clamp(placed().width + step * KEY_STEP, Math.min(panelMin().width, max().width), max().width)
     stored.set({width, height: placed().height})
   }
   const sizeKeysUp = (event: KeyboardEvent): void => {
@@ -183,7 +172,7 @@ export function createPanelSize(options: {
 
   return {
     placed,
-    room,
+    max,
     api,
     offered,
     awayAxis,

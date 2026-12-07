@@ -116,7 +116,7 @@ describe('an agent reaches the widget that shows its session', () => {
       expect.arrayContaining([
         expect.objectContaining({
           label: 'conciv launcher',
-          actions: expect.arrayContaining(['dock', 'float', 'moveTo', 'pin', 'openPanel', 'closePanel', 'reset']),
+          actions: expect.arrayContaining(['dock', 'float', 'moveTo', 'pin', 'setOpen', 'setValue', 'reset']),
         }),
       ]),
     )

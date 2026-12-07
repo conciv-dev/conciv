@@ -17,7 +17,6 @@ import {createHotkeys} from '@tanstack/solid-hotkeys'
 import {Show, createEffect, createMemo, createReaction, createSignal, on, onCleanup, onMount} from 'solid-js'
 import {createEventListener, makeEventListener} from '@solid-primitives/event-listener'
 import {Deferred, Effect} from 'effect'
-import {isEqual} from 'es-toolkit'
 import {SYSTEM_MOVE} from '@internal/storage-history'
 import type {EngineDefinition, PanelDefinition} from '@conciv/protocol/widget'
 import {CONNECTION_CHANGED_EVENT, DOCK_REVEAL_EVENT, PANEL_TOGGLED_EVENT} from '@conciv/types/event-bus'
@@ -48,15 +47,15 @@ import {ShellFab} from '../shell/fab.js'
 import {engineLocked} from '../app/engine-login.js'
 import {NoticeContextProvider, useNotices} from '../shell/notice-context.js'
 import type {EmitterRect} from '@conciv/mascot/solid'
-import {createResizeObserver} from '@solid-primitives/resize-observer'
-import {createLauncherLayout, type Size} from '../shell/launcher/layout.js'
+import {createLauncherLayout} from '../shell/launcher/layout.js'
+import {LAUNCHER_SIZE} from '../shell/launcher/geometry.js'
 import {seedPlace} from '../shell/launcher/place.js'
 import {createPlace} from '../shell/launcher/place-runner.js'
 import {createPlaceStores} from '../shell/place-stores.js'
 import {createDock, type MorphRefs} from '../shell/panel/dock.js'
 import type {TriggerEdge} from '../shell/launcher/geometry.js'
 import {createPanelSize, panelMin} from '../shell/panel/size.js'
-import {createPanelPlace} from '../shell/panel/place.js'
+import {type PanelPlace} from '../shell/panel/place.js'
 import {captureMorph, playMorph, type Morph} from '../lib/morph.js'
 import {toRawHotkey} from '../lib/hotkey.js'
 import {hostFocusTarget} from '../lib/host-focus.js'
@@ -75,8 +74,6 @@ import '../styles.css'
 import 'virtual:uno.css'
 
 type MoveState = typeof SYSTEM_MOVE | undefined
-
-const LAUNCHER_SIZE: Size = {width: 52, height: 52}
 
 function setShutter(router: AnyRouter, open: boolean, state?: MoveState): Promise<void> {
   const value: true | undefined = open ? true : undefined
@@ -288,6 +285,7 @@ function RootChrome(props: {
   const loginMatch = latest(matchRoute({to: '/login', pending: true}), matchRoute({to: '/login'}))
   const layout = createLauncherLayout({panelMinWidth: () => panelMin().width})
   const phone = layout.narrow
+  const sheet = () => settings.surface !== 'dock' && phone()
   const shutterOpen = useLocation({select: (location) => location.search.open === true})
   const shutterSettled = Route.useSearch({select: (search) => search.open === true})
   const href = useLocation({select: (location) => location.href})
@@ -300,33 +298,39 @@ function RootChrome(props: {
   const refs: MorphRefs = {}
   const rpc = useRpc()
   const localPersistence = useLocalPersistence()
-  const seed = seedPlace(settings.modal.position)
+  const seed = seedPlace({position: settings.modal.position, viewport: layout.viewport(), launcher: LAUNCHER_SIZE})
   const kept = createPlaceStores({rpc, local: localPersistence, seed})
   const dockAllowed = () => launcherShown() && settings.surface !== 'dock'
-  const [launcherSize, setLauncherSize] = createSignal<Size>(LAUNCHER_SIZE, {equals: isEqual})
   const launcherPlace = createPlace({
-    stored: kept.place,
+    stored: {
+      value: kept.place.value,
+      save: (value) => {
+        const prior = kept.place.value()
+        kept.place.save(value)
+        if (!panelOpen() && dockAllowed() && prior.kind !== value.kind) {
+          queueMicrotask(() => (value.kind === 'docked' ? tabEl : fabEl)?.focus())
+        }
+      },
+    },
     seed,
     open: panelOpen,
+    sheet,
+    launcherShown,
     dockAllowed,
     magnetic: kept.magnetic.value,
     sizes: () => ({
       viewport: layout.viewport(),
-      launcher: launcherSize(),
       panel: kept.size.value(),
       sheet: kept.sheet.value(),
       dockWidth: kept.dockWidth.value(),
       dockHeight: kept.dockHeight.value(),
       phone: phone(),
     }),
-    onOpenRequest: () => void panel.open(),
-    onCloseRequest: () => void panel.close(),
-    onFocusRequest: (target) => queueMicrotask(() => (target === 'tab' ? tabEl : fabEl)?.focus()),
+    setOpen: (open) => void (open ? panel.open() : panel.close()),
   })
   const drawer = (): TriggerEdge | null => {
-    const {phase, place: settled} = launcherPlace.api()
-    const gesturing = phase === 'dragging' || phase === 'throwing'
-    return !gesturing && settled.kind === 'docked' && dockAllowed() && !phone() ? settled.edge : null
+    const {drag, value} = launcherPlace.api()
+    return !drag?.broke && value.kind === 'docked' && dockAllowed() && !phone() ? value.edge : null
   }
   const dock = createDock({
     refs,
@@ -336,20 +340,21 @@ function RootChrome(props: {
     stored: {width: kept.dockWidth, height: kept.dockHeight},
   })
   const panelSize = createPanelSize({layout, boxes: launcherPlace.boxes, stored: {size: kept.size, sheet: kept.sheet}})
-  const place = createPanelPlace({
+  const place: PanelPlace = {
     layout,
     dock,
     size: panelSize,
     refs,
     api: launcherPlace.api,
     boxes: launcherPlace.boxes,
+    sheet,
     positionable: () => dockAllowed() && !phone(),
     movable: () => panelOpen() && !phone() && settings.surface !== 'dock',
     reset: () => {
       kept.reset()
       launcherPlace.api().reset()
     },
-  })
+  }
   const openMorph: {before: Morph} = {before: []}
   onCleanup(
     router.subscribe('onBeforeNavigate', () => {
@@ -573,7 +578,6 @@ function RootChrome(props: {
         <ShellFab
           ref={(el) => {
             fabEl = el
-            createResizeObserver(el, () => setLauncherSize({width: el.offsetWidth, height: el.offsetHeight}))
             if (!pendingFabFocus) return
             pendingFabFocus = false
             el.focus()

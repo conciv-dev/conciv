@@ -1,40 +1,34 @@
 import {createMemo, type Accessor} from 'solid-js'
 import {useMachine} from '@conciv/ui-kit-system/agent'
-import {layoutBoxes, type Boxes} from './boxes.js'
+import {layoutBoxes, panelMinSize, type Boxes} from './boxes.js'
 import {remToPx, type Size} from './layout.js'
-import type {PlaceState, Settled} from './place.js'
+import type {Place} from './place.js'
 import * as place from './place/place.js'
 import type {PlaceApi} from './place/place.types.js'
 
-type PlaceSizes = {
-  viewport: Size
-  launcher: Size
-  panel: Size
-  sheet: number
-  dockWidth: number
-  dockHeight: number
-  phone: boolean
-}
-
 export function createPlace(options: {
-  stored: {value: Accessor<Settled>; save: (place: Settled) => void}
-  seed: Settled
+  stored: {value: Accessor<Place>; save: (place: Place) => void}
+  seed: Place
   open: Accessor<boolean>
+  sheet: Accessor<boolean>
+  launcherShown: Accessor<boolean>
+  setOpen: (open: boolean) => void
   dockAllowed: Accessor<boolean>
   magnetic: Accessor<boolean>
-  sizes: Accessor<PlaceSizes>
-  onOpenRequest: () => void
-  onCloseRequest: () => void
-  onFocusRequest: (target: 'tab' | 'launcher') => void
+  sizes: Accessor<{viewport: Size; panel: Size; sheet: number; dockWidth: number; dockHeight: number; phone: boolean}>
 }): {api: Accessor<PlaceApi>; boxes: Accessor<Boxes>} {
   const rem = remToPx(1)
-  const layout = (state: PlaceState): Boxes =>
-    layoutBoxes({state, open: options.open(), ...options.sizes(), rem, dockAllowed: options.dockAllowed()})
   const service = useMachine({
     machine: place,
     props: {
       get open() {
         return options.open()
+      },
+      get sheet() {
+        return options.sheet()
+      },
+      get launcherShown() {
+        return options.launcherShown()
       },
       get dockAllowed() {
         return options.dockAllowed()
@@ -43,24 +37,33 @@ export function createPlace(options: {
         return options.magnetic()
       },
       seed: options.seed,
-      get place() {
+      get value() {
         return options.stored.value()
       },
       get viewport() {
         return options.sizes().viewport
       },
-      get launcher() {
-        return options.sizes().launcher
+      get panelSize() {
+        const {width, height} = options.sizes().panel
+        const min = panelMinSize(rem)
+        return {width: Math.max(min.width, width), height: Math.max(min.height, height)}
       },
-      boxes: layout,
-      onPlaceChangeEnd: (details: {place: Settled}) => options.stored.save(details.place),
-      onOpenRequest: options.onOpenRequest,
-      onCloseRequest: options.onCloseRequest,
-      onFocusRequest: (details: {target: 'tab' | 'launcher'}) => options.onFocusRequest(details.target),
+      onValueChangeEnd: ({value}: {value: Place}) => options.stored.save(value),
+      onOpenChange: ({open}: {open: boolean}) => options.setOpen(open),
     },
-    agent: {actions: ['dock', 'float', 'moveTo', 'pin', 'openPanel', 'closePanel', 'reset']},
+    agent: {actions: ['dock', 'float', 'moveTo', 'pin', 'setOpen', 'setValue', 'reset']},
   })
   const api = createMemo(() => place.connect(service, service.normalize))
-  const boxes = createMemo(() => layout(service.context.get('current')))
+  const boxes = createMemo(() =>
+    layoutBoxes({
+      value: api().value,
+      drag: api().drag,
+      launcher: api().launcherSize,
+      open: options.open(),
+      ...options.sizes(),
+      dockAllowed: options.dockAllowed(),
+      rem,
+    }),
+  )
   return {api, boxes}
 }

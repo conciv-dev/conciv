@@ -6,7 +6,7 @@ import {playMorph, type MorphPart} from '../../lib/morph.js'
 import type {Kept} from '../launcher/kept.js'
 import {remToPx, type Box, type Size} from '../launcher/layout.js'
 import {isSideEdge, type TriggerEdge} from '../launcher/geometry.js'
-import type {Boxes} from '../launcher/boxes.js'
+import {DOCK_MAX_FRACTION, type Boxes} from '../launcher/boxes.js'
 
 export const DockWidthSchema = z.object({width: z.number()})
 export const DockHeightSchema = z.object({height: z.number()})
@@ -15,7 +15,6 @@ export const DOCK_DEFAULT_WIDTH = 500
 export const DOCK_DEFAULT_HEIGHT = 400
 const DOCK_KEY_STEP = 10
 const DOCK_MIN_REM = 12
-const DOCK_MAX_FRACTION = 0.9
 
 export type MorphRefs = {place?: HTMLElement; launcher?: HTMLElement; tab?: HTMLElement}
 

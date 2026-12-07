@@ -1,0 +1,255 @@
+import {clamp} from 'es-toolkit'
+import {
+  cornerAt,
+  directionCorner,
+  launcherBeside,
+  launcherBounds,
+  panelBeside,
+  pointSpot,
+  quadrantCorner,
+  readSide,
+  spotBox,
+  tabPercent,
+  throwPath,
+  thrownCorner,
+  touchedEdge,
+  type Point,
+  type TriggerCorner,
+  type TriggerEdge,
+} from '../geometry.js'
+import type {Box, Size} from '../layout.js'
+import {readHome, type Floating, type Place} from '../place.js'
+
+const DRAG_THRESHOLD = 4
+const BREAKAWAY = 80
+const PULL_RESISTANCE = 1 / 3
+const STALE_RELEASE_MS = 50
+const VELOCITY_FRAME_MS = 16
+
+export type Drag = {
+  from: 'launcher' | 'tab' | 'header' | 'foot'
+  start: Point
+  grab: Point
+  box: Box
+  launcher: Point
+  panel: Point | null
+  moved: boolean
+  broke: boolean
+  snoozed: TriggerCorner | null
+  velocity: Point
+  last: {x: number; y: number; t: number}
+}
+
+export function startDrag({
+  from,
+  point,
+  t,
+  launcher,
+  panel,
+}: {
+  from: Drag['from']
+  point: Point
+  t: number
+  launcher: Box
+  panel: Box | null
+}): Drag {
+  const left = Math.min(launcher.left, panel?.left ?? launcher.left)
+  const top = Math.min(launcher.top, panel?.top ?? launcher.top)
+  const right = Math.max(launcher.left + launcher.width, panel ? panel.left + panel.width : left)
+  const bottom = Math.max(launcher.top + launcher.height, panel ? panel.top + panel.height : top)
+  return {
+    from,
+    start: point,
+    grab: {x: point.x - left, y: point.y - top},
+    box: {left, top, width: right - left, height: bottom - top},
+    launcher: {x: launcher.left - left, y: launcher.top - top},
+    panel: panel ? {x: panel.left - left, y: panel.top - top} : null,
+    moved: false,
+    broke: false,
+    snoozed: null,
+    velocity: {x: 0, y: 0},
+    last: {...point, t},
+  }
+}
+
+export function isDrawerPull(drag: Drag, value: Place): boolean {
+  return (
+    value.kind === 'docked' && drag.panel !== null && (drag.from === 'header' || drag.from === 'foot') && !drag.broke
+  )
+}
+
+export function moveDrag({
+  drag,
+  point,
+  t,
+  value,
+  viewport,
+  launcher,
+  panel,
+}: {
+  drag: Drag
+  point: Point
+  t: number
+  value: Place
+  viewport: Size
+  launcher: Size
+  panel: Size
+}): Drag {
+  const dx = point.x - drag.start.x
+  const dy = point.y - drag.start.y
+  const distance = Math.hypot(dx, dy)
+  const elapsed = t - drag.last.t
+  const velocity =
+    elapsed > 0
+      ? {
+          x: ((point.x - drag.last.x) * VELOCITY_FRAME_MS) / elapsed,
+          y: ((point.y - drag.last.y) * VELOCITY_FRAME_MS) / elapsed,
+        }
+      : drag.velocity
+  const last = {...point, t}
+  if (!drag.moved && distance <= DRAG_THRESHOLD) return {...drag, velocity, last}
+
+  let next = drag
+  if (isDrawerPull(drag, value)) {
+    if (distance < BREAKAWAY) {
+      return {
+        ...drag,
+        moved: true,
+        velocity,
+        last,
+        box: {
+          ...drag.box,
+          left: drag.start.x - drag.grab.x + dx * PULL_RESISTANCE,
+          top: drag.start.y - drag.grab.y + dy * PULL_RESISTANCE,
+        },
+      }
+    }
+
+    const {side, spot} = readHome(value)
+    const anchor = spotBox({spot, viewport, launcher})
+    const floatingPanel = panelBeside({launcher: anchor, panel, side, viewport})
+    const floatingLauncher = launcherBeside({panel: floatingPanel, launcher, side})
+    const panelGrab = {
+      x: clamp(drag.grab.x - (drag.panel?.x ?? 0), 0, floatingPanel.width),
+      y: clamp(drag.grab.y - (drag.panel?.y ?? 0), 0, floatingPanel.height),
+    }
+    const grabAt =
+      drag.from === 'foot'
+        ? {x: floatingLauncher.left + launcher.width / 2, y: floatingLauncher.top + launcher.height / 2}
+        : {x: floatingPanel.left + panelGrab.x, y: floatingPanel.top + panelGrab.y}
+    next = {
+      ...startDrag({from: drag.from, point: grabAt, t, launcher: floatingLauncher, panel: floatingPanel}),
+      start: drag.start,
+      broke: true,
+    }
+  } else if (drag.from === 'tab') {
+    next = {...drag, box: {...drag.box, ...launcher}, grab: {x: launcher.width / 2, y: launcher.height / 2}}
+  }
+
+  const {box, grab} = next
+  return {
+    ...next,
+    moved: true,
+    velocity,
+    last,
+    box: {
+      ...box,
+      left: clamp(point.x - grab.x, 0, Math.max(0, viewport.width - box.width)),
+      top: clamp(point.y - grab.y, 0, Math.max(0, viewport.height - box.height)),
+    },
+  }
+}
+
+export function hotEdge({
+  drag,
+  viewport,
+  dockAllowed,
+}: {
+  drag: Drag
+  viewport: Size
+  dockAllowed: boolean
+}): TriggerEdge | null {
+  return drag.moved && dockAllowed ? touchedEdge({box: drag.box, viewport}) : null
+}
+
+function launcherAt(drag: Drag): Point {
+  return {x: drag.box.left + drag.launcher.x, y: drag.box.top + drag.launcher.y}
+}
+
+export function hotCorner({
+  drag,
+  viewport,
+  launcher,
+  magnetic,
+}: {
+  drag: Drag
+  viewport: Size
+  launcher: Size
+  magnetic: boolean
+}): TriggerCorner | null {
+  if (!drag.moved) return null
+  const at = launcherAt(drag)
+  const corner = magnetic
+    ? directionCorner({
+        dx: drag.last.x - drag.start.x,
+        dy: drag.last.y - drag.start.y,
+        fallback: quadrantCorner({at, size: launcher, viewport}),
+      })
+    : cornerAt({at, bounds: launcherBounds({viewport, launcher})})
+  return corner === drag.snoozed ? null : corner
+}
+
+export function releasePlace({
+  drag,
+  value,
+  viewport,
+  launcher,
+  open,
+  dockAllowed,
+  magnetic,
+  t,
+}: {
+  drag: Drag
+  value: Place
+  viewport: Size
+  launcher: Size
+  open: boolean
+  dockAllowed: boolean
+  magnetic: boolean
+  t: number
+}): {value: Place; path: Point[]} {
+  if (!drag.moved || isDrawerPull(drag, value)) return {value, path: []}
+
+  const at = launcherAt(drag)
+  const box = {left: at.x, top: at.y, ...launcher}
+  const home = readHome(value)
+  const side = drag.panel ? home.side : readSide({launcher: box, viewport})
+  const corner = hotCorner({drag, viewport, launcher, magnetic})
+  if (corner) return {value: {kind: 'floating', spot: {kind: 'corner', corner}, side}, path: []}
+
+  const edge = hotEdge({drag, viewport, dockAllowed})
+  if (edge) return {value: {kind: 'docked', edge, tab: tabPercent({edge, launcher: box, viewport}), home}, path: []}
+
+  const bounds = launcherBounds({viewport, launcher})
+  const resting = {x: clamp(at.x, bounds.minX, bounds.maxX), y: clamp(at.y, bounds.minY, bounds.maxY)}
+  const path =
+    drag.from === 'launcher' && !open && t - drag.last.t <= STALE_RELEASE_MS
+      ? throwPath({from: resting, velocity: drag.velocity, bounds})
+      : []
+  const end = path.at(-1) ?? resting
+  const pinned = path.length
+    ? thrownCorner({
+        velocity: drag.velocity,
+        end,
+        bounds,
+        magnetic,
+        fallback: quadrantCorner({at, size: launcher, viewport}),
+      })
+    : null
+  const floating: Floating = {
+    kind: 'floating',
+    spot: pinned ? {kind: 'corner', corner: pinned} : pointSpot({at: end, bounds}),
+    side,
+  }
+  return {value: floating, path}
+}

@@ -140,9 +140,7 @@ export function ShellFab(props: {
               type="button"
               ref={(element) => {
                 props.ref(element)
-                activateOnClick(element, () => {
-                  if (!place.consumeClick()) props.onToggle()
-                })
+                activateOnClick(element, props.onToggle)
               }}
               class={fabClass({towardStart: towardStart(), footer: place.footer()})}
               data-conciv-fab

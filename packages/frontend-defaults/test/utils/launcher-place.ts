@@ -10,9 +10,18 @@ type Point = {x: number; y: number}
 
 export const SETTINGS: ConcivSettingsInit = {modal: {position: 'bottom-right'}}
 export const PANEL = {name: 'conciv chat agent'}
-export const DOCKED_LEFT = {kind: 'docked', edge: 'left', tab: 50, home: {kind: 'corner', corner: 'bottom-right'}}
+export const DOCKED_LEFT = {
+  kind: 'docked',
+  edge: 'left',
+  tab: 50,
+  home: {
+    kind: 'floating',
+    spot: {kind: 'corner', corner: 'bottom-right'},
+    side: {vertical: 'above', horizontal: 'right'},
+  },
+}
 export const LEFT_TAB = {left: 0, top: 378, width: 18, height: 44}
-export const TOP_TAB = {left: 618, top: 0, width: 44, height: 18}
+export const TOP_TAB = {left: 772, top: 0, width: 44, height: 18}
 
 export function boxOn(element: Element) {
   const {left, top, width, height} = element.getBoundingClientRect()

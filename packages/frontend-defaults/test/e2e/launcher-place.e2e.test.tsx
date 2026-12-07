@@ -17,6 +17,7 @@ import {
   dragTo,
   edgesOn,
   letGo,
+  pointAway,
   pressAndMove,
   reload,
 } from '../utils/launcher-place.js'
@@ -33,7 +34,19 @@ describe('docking on every edge and leaving the dock', () => {
     const launcher = await screen.findByRole('button', {name: 'Open conciv chat'})
     await expect.poll(() => edgesOn(launcher)).toMatchObject({right: 1264, bottom: 784})
 
-    await dragTo(launcher, {x: 20, y: 400})
+    await pressAndMove(launcher, {x: 60, y: 400})
+    await expect.poll(() => boxOn(launcher)).toEqual({left: 34, top: 372, width: 52, height: 52})
+    await letGo()
+    expect(screen.queryByRole('button', {name: 'Show conciv launcher'})).not.toBeInTheDocument()
+    expect(screen.queryByRole('dialog', PANEL)).not.toBeInTheDocument()
+
+    cleanup()
+    await mountShell({
+      engine: placedEngine({...SIZE, 'launcher-spot': DOCKED_LEFT.home}),
+      initialEntries: ['/'],
+      settings: SETTINGS,
+    })
+    await dragTo(await screen.findByRole('button', {name: 'Open conciv chat'}), {x: 0, y: 400})
     const leftTab = await screen.findByRole('button', {name: 'Show conciv launcher'})
     await expect.poll(() => boxOn(leftTab)).toEqual(LEFT_TAB)
     expect(screen.queryByRole('button', {name: 'Open conciv chat'})).not.toBeInTheDocument()
@@ -84,7 +97,33 @@ describe('docking on every edge and leaving the dock', () => {
     expect(screen.getByRole('separator', {name: 'Resize chat width', value: {now: 500}})).toBeVisible()
     await expect.poll(() => edgesOn(button('Minimize conciv chat'))).toMatchObject({right: 1264, bottom: 784})
 
-    await dragTo(button('Minimize conciv chat'), {x: 640, y: -40})
+    await expect.poll(() => boxOn(reloaded)).toEqual({left: 764, top: 124, width: 500, height: 600})
+    await pressAndMove(button('Minimize conciv chat'), {x: 1238, y: 658})
+    await expect.poll(() => boxOn(reloaded)).toEqual({left: 764, top: 24, width: 500, height: 600})
+    await letGo()
+    await expect.poll(() => boxOn(reloaded)).toEqual({left: 764, top: 24, width: 500, height: 600})
+
+    await browserUserEvent.pointer([{coords: {x: 1044, y: 52}, keys: '[MouseLeft>]'}, {coords: {x: 600, y: 0}}])
+    await expect.poll(() => boxOn(reloaded)).toEqual({left: 320, top: 0, width: 500, height: 600})
+    await letGo()
+    await expect.poll(() => boxOn(reloaded)).toEqual({left: 0, top: 0, width: 1280, height: 400})
+    await choosePlace(user, 'Floating')
+    await expect.poll(() => boxOn(reloaded)).toEqual({left: 764, top: 24, width: 500, height: 600})
+
+    await browserUserEvent.pointer([{coords: {x: 1044, y: 52}, keys: '[MouseLeft>]'}, {coords: {x: 1044, y: 400}}])
+    await expect.poll(() => boxOn(reloaded)).toEqual({left: 764, top: 140, width: 500, height: 600})
+    await expect.poll(() => edgesOn(button('Minimize conciv chat')).bottom).toBe(800)
+    await browserUserEvent.pointer([{coords: {x: 1044, y: 72}}])
+    await letGo()
+    await expect.poll(() => boxOn(reloaded)).toEqual({left: 764, top: 44, width: 500, height: 600})
+    await user.click(button('Minimize conciv chat'))
+    await expect.element(reloaded).not.toBeVisible()
+    expect(screen.queryByRole('button', {name: 'Show conciv launcher'})).not.toBeInTheDocument()
+
+    await user.click(button('Open conciv chat'))
+    await expect.poll(() => boxOn(reloaded)).toEqual({left: 764, top: 44, width: 500, height: 600})
+    await browserUserEvent.pointer([{coords: {x: 1044, y: 72}, keys: '[MouseLeft>]'}, {coords: {x: 600, y: 0}}])
+    await letGo()
     await expect.poll(() => boxOn(reloaded)).toEqual({left: 0, top: 0, width: 1280, height: 400})
     await browserUserEvent.click(screen.getByRole('textbox', {name: 'Message the conciv agent'}))
     await user.click(reloaded)
@@ -134,7 +173,7 @@ describe('docking on every edge and leaving the dock', () => {
     await user.click(button('Minimize conciv chat'))
     await expect
       .poll(() => boxOn(button('Show conciv launcher')))
-      .toEqual({left: 1262, top: 378, width: 18, height: 44})
+      .toEqual({left: 1262, top: 612, width: 18, height: 44})
 
     cleanup()
     await mountShell({
@@ -169,9 +208,9 @@ describe('docking on every edge and leaving the dock', () => {
     expect(screen.queryByRole('separator', {name: 'Resize chat height'})).not.toBeInTheDocument()
 
     await browserUserEvent.pointer([{coords: {x: 300, y: 780}, keys: '[MouseLeft>]'}, {coords: {x: 320, y: 690}}])
-    await browserUserEvent.pointer([{coords: {x: 360, y: 560}}, {coords: {x: 420, y: 300}}])
+    await browserUserEvent.pointer([{coords: {x: 500, y: 680}}, {coords: {x: 650, y: 690}}])
     await expect
-      .poll(() => document.elementFromPoint(420, 300)?.closest('button'))
+      .poll(() => document.elementFromPoint(650, 690)?.closest('button'))
       .toHaveAccessibleName('Minimize conciv chat')
     await browserUserEvent.keyboard('{Escape}')
     await expect.poll(() => boxOn(drawer)).toEqual(docked)
@@ -197,12 +236,27 @@ describe('docking on every edge and leaving the dock', () => {
     await browserUserEvent.pointer([
       {target: reopened, coords: {x: 200, y: 10}, keys: '[MouseLeft>]'},
       {coords: {x: 640, y: 60}},
-      {coords: {x: 640, y: 200}},
+      {coords: {x: 640, y: 110}},
       {keys: '[/MouseLeft]'},
     ])
     expect(await screen.findByRole('separator', {name: 'Resize chat height'})).toBeVisible()
     expect(screen.queryByRole('button', {name: 'Show conciv launcher'})).not.toBeInTheDocument()
     await reload()
     expect(await screen.findByRole('separator', {name: 'Resize chat height'})).toBeVisible()
+
+    cleanup()
+    await mountShell({
+      engine: placedEngine({...SIZE, 'launcher-spot': {...DOCKED_LEFT, tab: 100}}),
+      initialEntries: ['/'],
+      settings: SETTINGS,
+    })
+    const lowTab = await screen.findByRole('button', {name: 'Show conciv launcher'})
+    await expect.poll(() => boxOn(lowTab)).toEqual({left: 0, top: 748, width: 18, height: 44})
+    await pressAndMove(lowTab, {x: 200, y: 760})
+    await letGo()
+    await pointAway()
+    expect(screen.queryByRole('button', {name: 'Show conciv launcher'})).not.toBeInTheDocument()
+    expect(screen.queryByRole('dialog', PANEL)).not.toBeInTheDocument()
+    await expect.poll(() => boxOn(button('Open conciv chat'))).toMatchObject({left: 174, top: 732})
   })
 })

@@ -58,7 +58,7 @@ function PanelLayout(): JSX.Element {
   const docked = useSettings().surface === 'dock'
   const look = (): PanelLook => {
     if (docked) return 'fill'
-    return place.layout.narrow() ? 'sheet' : 'float'
+    return place.sheet() ? 'sheet' : 'float'
   }
   usePanelMotion({open, panel: panelChrome.panel, still: () => place.dock.drawer() !== null})
 
@@ -68,7 +68,6 @@ function PanelLayout(): JSX.Element {
     <Show when={mounted()}>
       <PanelFocusTrap open={open()} docked={docked}>
         <section
-          {...place.api().getPanelProps()}
           class={panelClass({look: look(), open: open(), docked: place.dock.drawer()})}
           data-conciv-panel
           data-conciv-suppressed={suppressed()}

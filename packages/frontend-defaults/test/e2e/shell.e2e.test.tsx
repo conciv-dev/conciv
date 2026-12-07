@@ -2,7 +2,7 @@ import {describe, expect, test, it} from 'vitest'
 import {lazy, type Component} from 'solid-js'
 import {Panel, Plugin} from '@conciv/frontend-plugin-api'
 import {page, userEvent as browserUserEvent, userEvent as browserInput} from 'vitest/browser'
-import {cleanup, screen, within} from '@solidjs/testing-library'
+import {cleanup, render, screen, within} from '@solidjs/testing-library'
 import {createMemoryHistory} from '@tanstack/solid-router'
 import userEvent, {type UserEvent} from '@testing-library/user-event'
 import {createFakeEngine, FakeLLM} from '@internal/test-utils'
@@ -88,7 +88,14 @@ describe('the launcher corner sets where the panel grows', () => {
     {corner: 'the host top left corner', preferences: SIZE, grow: '{ArrowDown}'},
     {
       corner: 'the bottom left corner the user left it in, over the host top left corner',
-      preferences: {...SIZE, 'launcher-spot': {kind: 'floating', spot: {kind: 'corner', corner: 'bottom-left'}}},
+      preferences: {
+        ...SIZE,
+        'launcher-spot': {
+          kind: 'floating',
+          spot: {kind: 'corner', corner: 'bottom-left'},
+          side: {vertical: 'above', horizontal: 'left'},
+        },
+      },
       grow: '{ArrowUp}',
     },
   ])('a launcher in $corner opens a panel that grows from that corner', async ({preferences, grow}) => {
@@ -130,7 +137,31 @@ describe('the launcher corner sets where the panel grows', () => {
     await expect.poll(() => edgesOn(launcher)).toMatchObject({right: 1264, bottom: 784})
     expectNoNotice()
 
+    render(() => <p style={{position: 'fixed', left: '1100px', top: '735px'}}>The host page text</p>)
+    const start = centreOn(launcher)
+    await dragTo(launcher, {x: start.x - 100, y: start.y})
+    expect(screen.queryByRole('dialog', PANEL)).not.toBeInTheDocument()
+    expect(document.getSelection()?.toString()).toBe('')
+
     await user.tab()
+    expect(launcher).toHaveFocus()
+    await user.keyboard('{Shift>}{ArrowDown}{ArrowRight}{/Shift}')
+    await user.keyboard('{Enter}')
+    const shortPanel = await screen.findByRole('dialog', PANEL)
+    await page.viewport(1280, 560)
+    await expect.poll(() => boxOn(shortPanel).height).toBe(528)
+    await pointAway()
+    await expect.poll(() => boxOn(button('Minimize conciv chat')).top).toBe(492)
+    expect(edgesOn(shortPanel).top).toBeGreaterThanOrEqual(16)
+    expect(edgesOn(shortPanel).bottom).toBeLessThanOrEqual(544)
+    await user.click(button('Minimize conciv chat'))
+    await expect.element(shortPanel).not.toBeVisible()
+    await page.viewport(1280, 800)
+    await user.click(button('Open conciv chat'))
+    await expect.poll(() => boxOn(shortPanel).height).toBe(600)
+    await user.click(button('Minimize conciv chat'))
+    await expect.element(shortPanel).not.toBeVisible()
+
     expect(launcher).toHaveFocus()
     await user.keyboard('{Shift>}{ArrowUp}{/Shift}')
     await user.keyboard('{Enter}')
@@ -169,7 +200,7 @@ describe('the launcher corner sets where the panel grows', () => {
     await expect.poll(() => edgesOn(button('Open conciv chat'))).toMatchObject({left: 32, top: 16})
 
     await pressAndMove(button('Open conciv chat'), {x: 640, y: 400})
-    await expect.poll(() => centreOn(button('Open conciv chat'))).toEqual({x: 640, y: 400})
+    await expect.poll(() => centreOn(button('Open conciv chat'))).toEqual({x: 640, y: 398})
     await browserUserEvent.keyboard('{Escape}')
     await letGo()
     await pointAway()

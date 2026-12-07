@@ -3284,6 +3284,9 @@ importers:
       '@zag-js/core':
         specifier: 'catalog:'
         version: 1.47.0
+      '@zag-js/dom-query':
+        specifier: 1.47.0
+        version: 1.47.0
       '@zag-js/solid':
         specifier: 1.47.0
         version: 1.47.0(solid-js@1.9.20)

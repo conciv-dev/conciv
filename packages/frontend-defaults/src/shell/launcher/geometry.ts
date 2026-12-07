@@ -1,16 +1,26 @@
 import {clamp} from 'es-toolkit'
 import {z} from 'zod'
-import type {Size} from './layout.js'
+import type {Side, Spot} from './place.js'
+import type {Box, Size} from './layout.js'
 
 export const TriggerCornerSchema = z.enum(['top-left', 'top-right', 'bottom-left', 'bottom-right'])
 export const TriggerEdgeSchema = z.enum(['top', 'bottom', 'left', 'right'])
 
 export type TriggerCorner = z.infer<typeof TriggerCornerSchema>
 export type TriggerEdge = z.infer<typeof TriggerEdgeSchema>
-export type TriggerCoords = {x: number; y: number}
-export type Bounds = {minX: number; minY: number; maxX: number; maxY: number}
+type TriggerCoords = {x: number; y: number}
+export type Point = TriggerCoords
+type Bounds = {minX: number; minY: number; maxX: number; maxY: number}
 export type SideEdge = Extract<TriggerEdge, 'left' | 'right'>
 
+export const GUTTER = 16
+export const LAUNCHER_SIZE: Size = {width: 52, height: 52}
+const GAP = 8
+const TAB_LENGTH = 44
+const TAB_THICKNESS = 18
+const TAB_PAD = 8
+const MIN_SPEED = 0.1
+const THROW_FRAME_CAP = 600
 const HOT_CORNER_SNAP = 72
 const FRICTION = 0.95
 const RESTITUTION = 0.5
@@ -26,7 +36,7 @@ export function cornerAt(options: {at: TriggerCoords; bounds: Bounds; snap?: num
   return `${at.y - bounds.minY <= snap ? 'top' : 'bottom'}-${at.x - bounds.minX <= snap ? 'left' : 'right'}`
 }
 
-export function cornerCoords(options: {corner: TriggerCorner; bounds: Bounds}): TriggerCoords {
+function cornerCoords(options: {corner: TriggerCorner; bounds: Bounds}): TriggerCoords {
   const {corner, bounds} = options
   return {
     x: clamp(corner.endsWith('left') ? bounds.minX : bounds.maxX, bounds.minX, Math.max(bounds.minX, bounds.maxX)),
@@ -56,18 +66,15 @@ export function quadrantCorner(options: {at: TriggerCoords; size: Size; viewport
   return `${vertical}-${horizontal}`
 }
 
-export function offScreenEdge(options: {at: TriggerCoords; size: Size; viewport: Size}): TriggerEdge | null {
-  const {at, size, viewport} = options
-  const centerX = at.x + size.width / 2
-  const centerY = at.y + size.height / 2
-  if (centerX <= 0) return 'left'
-  if (centerX >= viewport.width) return 'right'
-  if (centerY <= 0) return 'top'
-  if (centerY >= viewport.height) return 'bottom'
+export function touchedEdge({box, viewport}: {box: Box; viewport: Size}): TriggerEdge | null {
+  if (box.left <= 0) return 'left'
+  if (box.left + box.width >= viewport.width) return 'right'
+  if (box.top <= 0) return 'top'
+  if (box.top + box.height >= viewport.height) return 'bottom'
   return null
 }
 
-export function stepAxis(options: {pos: number; vel: number; min: number; max: number}): {pos: number; vel: number} {
+function stepAxis(options: {pos: number; vel: number; min: number; max: number}): {pos: number; vel: number} {
   const {pos, vel, min, max} = options
   const next = pos + vel
   const slowed = vel * FRICTION
@@ -76,16 +83,136 @@ export function stepAxis(options: {pos: number; vel: number; min: number; max: n
   return {pos: next, vel: slowed}
 }
 
-export function toPercent(options: {pos: number; min: number; max: number}): number {
+function toPercent(options: {pos: number; min: number; max: number}): number {
   const {pos, min, max} = options
   return max > min ? clamp(((pos - min) / (max - min)) * FULL_PERCENT, 0, FULL_PERCENT) : 0
 }
 
-export function toPixels(options: {percent: number; min: number; max: number}): number {
+function toPixels(options: {percent: number; min: number; max: number}): number {
   const {percent, min, max} = options
   return min + (Math.max(max, min) - min) * (clamp(percent, 0, FULL_PERCENT) / FULL_PERCENT)
 }
 
 export function isSideEdge(edge: TriggerEdge | null): edge is SideEdge {
   return edge === 'left' || edge === 'right'
+}
+
+export function launcherBounds(options: {viewport: Size; launcher: Size}): Bounds {
+  const {viewport, launcher} = options
+  return {
+    minX: GUTTER,
+    minY: GUTTER,
+    maxX: Math.max(GUTTER, viewport.width - launcher.width - GUTTER),
+    maxY: Math.max(GUTTER, viewport.height - launcher.height - GUTTER),
+  }
+}
+
+export function spotBox(options: {spot: Spot; viewport: Size; launcher: Size}): Box {
+  const {spot, launcher} = options
+  const bounds = launcherBounds(options)
+  const at =
+    spot.kind === 'corner'
+      ? cornerCoords({corner: spot.corner, bounds})
+      : {
+          x: toPixels({percent: spot.x, min: bounds.minX, max: bounds.maxX}),
+          y: toPixels({percent: spot.y, min: bounds.minY, max: bounds.maxY}),
+        }
+  return {left: at.x, top: at.y, ...launcher}
+}
+
+export function tabBox(options: {edge: TriggerEdge; tab: number; viewport: Size; outside: boolean}): Box {
+  const {edge, tab, viewport, outside} = options
+  if (isSideEdge(edge)) {
+    const top = toPixels({percent: tab, min: TAB_PAD, max: viewport.height - TAB_LENGTH - TAB_PAD})
+    const flush = edge === 'left' ? 0 : viewport.width - TAB_THICKNESS
+    const beyond = edge === 'left' ? -TAB_THICKNESS : viewport.width
+    return {left: outside ? beyond : flush, top, width: TAB_THICKNESS, height: TAB_LENGTH}
+  }
+  const left = toPixels({percent: tab, min: TAB_PAD, max: viewport.width - TAB_LENGTH - TAB_PAD})
+  const flush = edge === 'top' ? 0 : viewport.height - TAB_THICKNESS
+  const beyond = edge === 'top' ? -TAB_THICKNESS : viewport.height
+  return {left, top: outside ? beyond : flush, width: TAB_LENGTH, height: TAB_THICKNESS}
+}
+
+export function tabPercent({edge, launcher, viewport}: {edge: TriggerEdge; launcher: Box; viewport: Size}): number {
+  const side = isSideEdge(edge)
+  const center = side ? launcher.top + launcher.height / 2 : launcher.left + launcher.width / 2
+  const length = side ? viewport.height : viewport.width
+  return toPercent({pos: center - TAB_LENGTH / 2, min: TAB_PAD, max: length - TAB_LENGTH - TAB_PAD})
+}
+
+export function readSide({launcher, viewport}: {launcher: Box; viewport: Size}): Side {
+  return {
+    vertical: launcher.top + launcher.height / 2 >= viewport.height / 2 ? 'above' : 'below',
+    horizontal: launcher.left + launcher.width / 2 >= viewport.width / 2 ? 'right' : 'left',
+  }
+}
+
+export function panelBeside({
+  launcher,
+  panel,
+  side,
+  viewport,
+}: {
+  launcher: Box
+  panel: Size
+  side: Side
+  viewport: Size
+}): Box {
+  const width = Math.min(panel.width, Math.max(0, viewport.width - GUTTER * 2))
+  const height = Math.min(panel.height, Math.max(0, viewport.height - GUTTER * 2))
+  const top = side.vertical === 'above' ? launcher.top - GAP - height : launcher.top + launcher.height + GAP
+  const left = side.horizontal === 'right' ? launcher.left + launcher.width - width : launcher.left
+  return {
+    width,
+    height,
+    left: clamp(left, GUTTER, viewport.width - GUTTER - width),
+    top: clamp(top, GUTTER, viewport.height - GUTTER - height),
+  }
+}
+
+export function launcherBeside({panel, launcher, side}: {panel: Box; launcher: Size; side: Side}): Box {
+  return {
+    ...launcher,
+    left: side.horizontal === 'right' ? panel.left + panel.width - launcher.width : panel.left,
+    top: side.vertical === 'above' ? panel.top + panel.height + GAP : panel.top - launcher.height - GAP,
+  }
+}
+
+export function pointSpot({at, bounds}: {at: Point; bounds: Bounds}): Spot {
+  return {
+    kind: 'point',
+    x: toPercent({pos: at.x, min: bounds.minX, max: bounds.maxX}),
+    y: toPercent({pos: at.y, min: bounds.minY, max: bounds.maxY}),
+  }
+}
+
+export function throwPath({from, velocity, bounds}: {from: Point; velocity: Point; bounds: Bounds}): Point[] {
+  const path: Point[] = []
+  let x = {pos: from.x, vel: velocity.x}
+  let y = {pos: from.y, vel: velocity.y}
+  while (Math.hypot(x.vel, y.vel) > MIN_SPEED && path.length < THROW_FRAME_CAP) {
+    x = stepAxis({...x, min: bounds.minX, max: bounds.maxX})
+    y = stepAxis({...y, min: bounds.minY, max: bounds.maxY})
+    path.push({x: x.pos, y: y.pos})
+  }
+  return path
+}
+
+export function thrownCorner({
+  velocity,
+  end,
+  bounds,
+  magnetic,
+  fallback,
+}: {
+  velocity: Point
+  end: Point
+  bounds: Bounds
+  magnetic: boolean
+  fallback: TriggerCorner
+}): TriggerCorner | null {
+  return magnetic
+    ? directionCorner({dx: velocity.x, dy: velocity.y, fallback, deadzone: 0})
+    : cornerAt({at: end, bounds})
 }

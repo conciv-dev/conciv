@@ -8,8 +8,6 @@ import type {Side} from '../launcher/place.js'
 import type {PlaceApi} from '../launcher/place/place.types.js'
 import {panelMin, type Axis, type PanelSize} from './size.js'
 
-const NO_DRAG = 'button, a, input, textarea, [role=button], [data-no-drag], [data-part=content], [data-part=positioner]'
-
 const PANEL_BASE =
   'fixed flex flex-col text-chat-text font-normal text-chat-body leading-chat font-chat overflow-hidden container-size'
 const PANEL_CARD = 'bg-chat-bg border border-chat-line rounded-chat-lg shadow-chat-lg'
@@ -51,31 +49,10 @@ export type PanelPlace = {
   refs: MorphRefs
   api: Accessor<PlaceApi>
   boxes: Accessor<Boxes>
+  sheet: Accessor<boolean>
   positionable: Accessor<boolean>
   movable: Accessor<boolean>
-  dragFromHeader: (event: PointerEvent) => void
   reset: () => void
-}
-
-export function createPanelPlace(options: Omit<PanelPlace, 'dragFromHeader'>): PanelPlace {
-  const dragFromHeader = (event: PointerEvent): void => {
-    if (!options.movable() || event.button !== 0) return
-    const target = event.target
-    if (!(target instanceof Element) || target.closest(NO_DRAG)) return
-    event.preventDefault()
-    const {panel} = options.boxes()
-    options.api().send({
-      type: 'press',
-      on: 'header',
-      x: event.clientX,
-      y: event.clientY,
-      t: event.timeStamp,
-      pointer: event.pointerId,
-      shift: event.shiftKey,
-      carry: options.dock.drawer() ? null : {side: panel.side, height: panel.box.height},
-    })
-  }
-  return {...options, dragFromHeader}
 }
 
 function readOrigin(side: Side): string {
@@ -145,10 +122,10 @@ function heightProps(size: PanelSize): HandleProps {
     'aria-orientation': 'horizontal',
     'aria-label': 'Resize chat height',
     get 'aria-valuemin'() {
-      return Math.min(panelMin().height, Math.round(size.room().height))
+      return Math.min(panelMin().height, Math.round(size.max().height))
     },
     get 'aria-valuemax'() {
-      return Math.round(size.room().height)
+      return Math.round(size.max().height)
     },
     get 'aria-valuenow'() {
       return Math.round(size.placed().height)
@@ -166,10 +143,10 @@ function widthProps(size: PanelSize): HandleProps {
     'aria-orientation': 'vertical',
     'aria-label': 'Resize chat width',
     get 'aria-valuemin'() {
-      return Math.min(panelMin().width, Math.round(size.room().width))
+      return Math.min(panelMin().width, Math.round(size.max().width))
     },
     get 'aria-valuemax'() {
-      return Math.round(size.room().width)
+      return Math.round(size.max().width)
     },
     get 'aria-valuenow'() {
       return Math.round(size.placed().width)

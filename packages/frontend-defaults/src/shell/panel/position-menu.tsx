@@ -27,14 +27,16 @@ export const POSITIONS: {value: Position; label: string; icon: Component<{class?
 ]
 
 export function readPosition(place: PanelPlace): Position {
-  const settled = place.api().place
+  const settled = place.api().value
   return settled.kind === 'docked' ? settled.edge : 'float'
 }
 
 export function chooseDock(options: {place: PanelPlace; value: string}): void {
   const parsed = PositionSchema.safeParse(options.value)
   if (!parsed.success) return
-  options.place.api().send({type: 'choose', at: parsed.data})
+  const api = options.place.api()
+  if (parsed.data === 'float') api.float()
+  else api.dock(parsed.data)
 }
 
 export function PositionMenu(props: {place: PanelPlace; class: string}): JSX.Element {

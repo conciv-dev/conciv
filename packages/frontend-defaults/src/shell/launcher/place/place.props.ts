@@ -1,23 +1,22 @@
 import type {PlaceProps} from './place.types.js'
 
 const props: (keyof PlaceProps)[] = [
-  'boxes',
-  'defaultPlace',
-  'dockAllowed',
-  'getRootNode',
   'id',
   'ids',
-  'launcher',
-  'magnetic',
-  'onCloseRequest',
-  'onFocusRequest',
-  'onOpenRequest',
-  'onPlaceChange',
-  'onPlaceChangeEnd',
+  'getRootNode',
+  'value',
+  'defaultValue',
+  'onValueChange',
+  'onValueChangeEnd',
   'open',
-  'place',
+  'sheet',
+  'launcherShown',
+  'onOpenChange',
   'seed',
+  'dockAllowed',
+  'magnetic',
   'viewport',
+  'panelSize',
 ]
 
 export {props}

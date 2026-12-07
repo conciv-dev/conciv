@@ -217,7 +217,7 @@ export function SessionHeader(props: {views: readonly StatusBarView[]}): JSX.Ele
   return (
     <header
       class={`${RAIL}  ${panelChrome.place.movable() ? RAIL_MOVABLE : ''}`}
-      onPointerDown={(event) => panelChrome.place.dragFromHeader(event)}
+      {...(panelChrome.place.movable() ? panelChrome.place.api().getDragHandleProps({from: 'header'}) : {})}
     >
       <Show when={panelChrome.place.movable()}>
         <div class={GRIP} aria-hidden="true">
