@@ -101,6 +101,7 @@ function chatRouter(deps: RpcDeps, sessionOs: SessionOs): ContractedRouter<typeo
             {
               answer: deps.answerPermission,
               publish: (sessionId, chunk) => deps.runtime.forSession(sessionId).stream.publish(chunk),
+              cancelDead: (sessionId) => deps.chat.plane.cancelDeadAsks(sessionId),
             },
             context.session.id,
             input,

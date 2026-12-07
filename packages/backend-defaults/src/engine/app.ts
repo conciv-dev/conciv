@@ -102,6 +102,7 @@ import {
   settlingAsks,
   currentToolDomain,
 } from './runtime/permission-cards.js'
+import {followPermissionRows} from './runtime/permission-rows.js'
 import {makePluginRuntime, type PluginRuntime} from './runtime/plugin-runtime.js'
 import {startObservability, type EngineObservability} from './runtime/observability.js'
 import type {CoreRuntime, SessionScope} from './runtime/scope-types.js'
@@ -938,6 +939,12 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
       driver,
       askPermission,
       pendingPermissions: (sessionId) => pluginHost.runPromise(pendingPermissionCards(sessionId)),
+      openPermissions: (sessionId) =>
+        pluginHost.runPromise(
+          Permission.Service.use((permission) => permission.forSession(SessionSchema.Id.make(sessionId))).pipe(
+            Effect.map((requests) => new Set<string>(requests.map((request) => request.id))),
+          ),
+        ),
       tracer,
       ids: opts.ids,
       codeModeJob,
@@ -958,6 +965,14 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
   planeRef.current = plane
   await pluginHost
     .runPromise(followPermissionCards({publish: publishCard}))
+    .catch(startFailed([() => plane.endAllRuns()]))
+  await pluginHost
+    .runPromise(
+      followPermissionRows({
+        show: (sessionId, chunk) => stream.publish(sessionId, chunk),
+        store: (sessionId, chunk) => plane.storeActivity(sessionId, chunk),
+      }),
+    )
     .catch(startFailed([() => plane.endAllRuns()]))
   const chatDeps: ChatContext = {
     defaultHarness: harness,

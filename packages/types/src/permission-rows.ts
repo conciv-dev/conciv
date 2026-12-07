@@ -43,10 +43,12 @@ export const PermissionRowContentSchema = z.object({
 
 export type PermissionRowContent = z.infer<typeof PermissionRowContentSchema>
 
+export const permissionActivity = sandboxApprovalActivity
+
 type Settled = Pick<PermissionRowContent['detail'], 'reply' | 'ended'>
 
 export function permissionRowId(requestId: string): string {
-  return `${sandboxApprovalActivity.activityType}:${requestId}`
+  return `${permissionActivity.activityType}:${requestId}`
 }
 
 function snapshot(ask: PermissionAsked, status: PermissionRowContent['status'], settled: Settled): PermissionRow {
@@ -58,7 +60,7 @@ function snapshot(ask: PermissionAsked, status: PermissionRowContent['status'], 
   }
   return {
     sessionId: ask.sessionId,
-    chunk: sandboxApprovalActivity.snapshot(permissionRowId(ask.requestId), {
+    chunk: permissionActivity.snapshot(permissionRowId(ask.requestId), {
       approvalId: ask.requestId,
       title: ask.title,
       status,
@@ -96,7 +98,7 @@ export function transitionPermission(
 }
 
 function readRowContent(part: ChatPart): PermissionRowContent[] {
-  if (part.type !== 'activity' || part.activityType !== sandboxApprovalActivity.activityType) return []
+  if (part.type !== 'activity' || part.activityType !== permissionActivity.activityType) return []
   const content = PermissionRowContentSchema.safeParse(part.content)
   return content.success ? [content.data] : []
 }

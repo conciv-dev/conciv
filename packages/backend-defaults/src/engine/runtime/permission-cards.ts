@@ -24,8 +24,7 @@ import {EvlogError} from 'evlog'
 import {once} from 'es-toolkit'
 import {storedSessionRules, type StoredRules} from '../sessions/session-rows.js'
 import {loadInstructionEntries} from './instruction-entries.js'
-
-const TITLE_LIMIT = 200
+import {formatCardTitle} from './permission-rows.js'
 
 const OUTSIDE_AGENT = 'outside-agent'
 
@@ -189,12 +188,6 @@ export const pluginInstructions = Effect.fn('core.instructions.load')(function* 
   }
 })
 
-function formatCardTitle(request: Permission.Request): string {
-  const confirm = request.metadata?.confirm
-  const title = typeof confirm === 'string' ? confirm : `${request.action} ${request.resources.join(', ')}`
-  return title.length > TITLE_LIMIT ? `${title.slice(0, TITLE_LIMIT - 1)}…` : title
-}
-
 function buildCard(request: Permission.Request): ChatPendingApproval {
   return {
     approvalId: request.id,
@@ -343,11 +336,14 @@ export const assertOutsideAgent = Effect.fn('core.permissions.assertOutsideAgent
 })
 
 export async function decidePermissionCard(
-  deps: {answer: PermissionAnswer; publish: CardPublish},
+  deps: {answer: PermissionAnswer; publish: CardPublish; cancelDead: (sessionId: SessionId) => Promise<void>},
   sessionId: SessionId,
   decision: CardDecision,
 ): Promise<boolean> {
   const outcome = await deps.answer(sessionId, decision.approvalId, decision.reply)
-  if (outcome === 'gone') dropCard(deps.publish, sessionId, decision.approvalId)
+  if (outcome === 'gone') {
+    dropCard(deps.publish, sessionId, decision.approvalId)
+    await deps.cancelDead(sessionId)
+  }
   return outcome === 'replied'
 }
