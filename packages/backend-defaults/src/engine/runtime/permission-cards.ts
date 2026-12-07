@@ -285,6 +285,7 @@ export const askForHarness = Effect.fn('core.permissions.askForHarness')(functio
       save: [],
       fallback: 'ask',
       metadata: ask.metadata,
+      ...(ask.toolCallId === undefined ? {} : {source: {type: 'tool', messageId: undefined, id: ask.toolCallId}}),
     }),
   ).pipe(
     Effect.as<HarnessPermissionVerdict>({allowed: true}),

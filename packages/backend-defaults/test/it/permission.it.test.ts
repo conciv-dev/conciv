@@ -126,6 +126,7 @@ describe.concurrent('asks', () => {
     expect(JSON.stringify(waited?.messages.at(-1))).toContain('third.txt')
     expect(JSON.stringify(waited?.messages.at(-1))).toContain('conciv:truncated')
     expect(JSON.stringify(waited?.messages.at(-1)).length).toBeLessThan(20_000)
+    expect(JSON.stringify(await engine.requests())).not.toContain('The user answered your approval requests')
   })
 
   test("a plugin lists, reads and answers the session's pending ask, another session can neither read nor answer it: once lets the call finish, always is saved for that file and answers the other ask it covers so the next call does not ask, and reject fails the call, each answer read back from a reload on the asking call's approval row", async ({

@@ -58,7 +58,7 @@ describe('preparing a turn', () => {
     expect(Reflect.get((await claudeChatConfig(deps)).adapter, 'adapterConfig')).toMatchObject({
       allowedTools: ['mcp__tanstack'],
       disallowedTools: ['AskUserQuestion'],
-      env: {MCP_TOOL_TIMEOUT: '3600000'},
+      env: {MCP_TOOL_TIMEOUT: '3600000', CLAUDE_CODE_MCP_TOOL_IDLE_TIMEOUT: '0'},
     })
     expect(
       Reflect.get((await claudeChatConfig({...deps, env: {MCP_TOOL_TIMEOUT: '999000'}})).adapter, 'adapterConfig'),
