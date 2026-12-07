@@ -1,6 +1,6 @@
-const MAGIC_LINK_PARAM = 'conciv_otp'
+import {MAGIC_LINK_PARAM} from '@conciv/protocol/magic-link'
 
-function stateNextRouterSeesAsOutsideChange(state: unknown): unknown {
+function stateForNextRouterSync(state: unknown): unknown {
   if (typeof state !== 'object' || state === null || !('__NA' in state)) return state
   const {__NA: _routerMark, ...rest} = state
   return rest
@@ -24,7 +24,7 @@ function stripMagicLinkCode(): void {
     const fragment = linkFragment(url)
     fragment.delete(MAGIC_LINK_PARAM)
     url.hash = fragment.toString()
-    history.replaceState(stateNextRouterSeesAsOutsideChange(history.state), '', url.href)
+    history.replaceState(stateForNextRouterSync(history.state), '', url.href)
   } catch {}
 }
 
