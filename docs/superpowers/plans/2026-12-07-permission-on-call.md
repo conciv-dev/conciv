@@ -52,6 +52,7 @@ live: `Permission.assert` waits, the click goes through `permissionDecision`.
 ### Task 1: Asks go through their call (port of 2f274f45a2, without the grant)
 
 **Files** (2f274f45a2 in `/Users/omri/Public/web/aidx-allowed-mark`, 34 files):
+
 - `protocol/src/schema/{permission,tool}.ts`, `backend-app-api/src/core/{permission,tool}.ts`,
   `backend-plugin-api/src/{permission.ts,effect/permission.ts,promise/adapter.ts,promise/permission.ts,promise/tool.ts}`,
   `backend-defaults/src/code-mode.ts`, `backend-defaults/src/core/tool/plugin/{server,skill,ui-agent}.ts`,
@@ -61,6 +62,7 @@ live: `Permission.assert` waits, the click goes through `permissionDecision`.
 - Test: `packages/backend-defaults/test/it/permission.it.test.ts`
 
 **Interfaces:**
+
 - Produces: `Tool.Context.permission.assert(ask: Permission.Ask): Effect<void, EvlogError>`;
   `Permission.forCall(permission, call)` fills `sessionId`, `agent` and `source: {type: 'tool', messageId, id:
   call.id}`. `Permission.assert` returns `void` as on `main`. `Permission.invocation` is gone.
@@ -68,41 +70,45 @@ live: `Permission.assert` waits, the click goes through `permissionDecision`.
   `.changeset/allowed-call-mark.md` text about labels, and all of dcfeada314.
 
 - [ ] **Step 1:** `git cherry-pick -n 2f274f45a2`; resolve toward `main`; remove everything under "Not ported".
-  `grep -rn "Grant\b\|granted\|readToolApproval\|programApproval" packages --include='*.ts'` (outside
-  `node_modules`/`dist`) shows nothing that `main` does not have.
+      `grep -rn "Grant\b\|granted\|readToolApproval\|programApproval" packages --include='*.ts'` (outside
+      `node_modules`/`dist`) shows nothing that `main` does not have.
 - [ ] **Step 2: Test** Keep the test 2f274f45a2 added to `permission.it.test.ts` (an Effect plugin asks through its
-  call, `asking-notes`), changed to assert `request.source?.id` equals the asking call's id and that `once` lets the
-  call finish, instead of reading an approval.
+      call, `asking-notes`), changed to assert `request.source?.id` equals the asking call's id and that `once` lets the
+      call finish, instead of reading an approval.
 - [ ] **Step 3:** Orchestrator runs `turbo run test` and `typecheck` for every package touched. Expected: PASS.
 - [ ] **Step 4: Commit** `feat(protocol, backend-app-api, backend-plugin-api, backend-defaults): a tool asks through its call`.
 
 ### Task 2: `permission.cancelled`
 
 **Files:**
+
 - Modify: `packages/protocol/src/schema/permission.ts`, `packages/backend-app-api/src/core/permission.ts`
 - Test: the `backend-app-api` permission test (`grep -rln "Permission.Service" packages/backend-app-api/test`)
 
 **Interfaces:**
+
 - Produces: `Permission.Event.Cancelled`, type `'permission.cancelled'`, schema `{sessionId: SessionId, requestId:
   Id}`, added to `Event.Definitions`.
 
 - [ ] **Step 1: Test** `test('an ask interrupted before an answer, and an ask open when the service closes, each publish permission.cancelled once and no replied', …)`:
-  listen on the bus; run `assert` with `fallback: 'ask'` and interrupt its fiber → one `permission.cancelled` with
-  its `requestId`; run another and call `close` → one `permission.cancelled`; no `permission.replied` for either.
+      listen on the bus; run `assert` with `fallback: 'ask'` and interrupt its fiber → one `permission.cancelled` with
+      its `requestId`; run another and call `close` → one `permission.cancelled`; no `permission.replied` for either.
 - [ ] **Step 2:** Orchestrator runs it. Expected: FAIL (no such event).
 - [ ] **Step 3:** In `permission.ts`: publish `Cancelled` where an interrupted assert deletes its pending entry
-  (the `ensuring` after `Deferred.await`), and in `close` in place of `Replied` `'reject'`.
+      (the `ensuring` after `Deferred.await`), and in `close` in place of `Replied` `'reject'`.
 - [ ] **Step 4:** Orchestrator runs `turbo run test --filter=@conciv/backend-app-api`. Expected: PASS.
 - [ ] **Step 5: Commit** `feat(protocol, backend-app-api): an ask that ends unanswered publishes permission.cancelled`.
 
 ### Task 3: The row machine and readers
 
 **Files:**
+
 - Create: `packages/types/src/permission-rows.ts`; export `./permission-rows` in `types/package.json`
 - Modify: move `ApprovalAsk` from `types/src/chat-event-types.ts` into `permission-rows.ts`; update its importers
 - Test: `packages/types/test/permission-rows.test.ts`
 
 **Interfaces:**
+
 - Produces:
   - `type PermissionAsked = {requestId: string; sessionId: string; title: string; toolCallId?: string; input:
     Record<string, unknown>; always: boolean}`
@@ -133,19 +139,21 @@ live: `Permission.assert` waits, the click goes through `permissionDecision`.
     matches no part changes nothing (Review Focus 5); a `pending` row changes nothing.
 - [ ] **Step 2:** Orchestrator runs `pnpm vitest run test/permission-rows.test.ts` in `packages/types`. Expected: FAIL.
 - [ ] **Step 3:** Implement with `sandboxApprovalActivity` from `@tanstack/ai`. Rows are the `role: 'activity'`
-  messages with `activityType === 'sandbox.approval'`.
+      messages with `activityType === 'sandbox.approval'`.
 - [ ] **Step 4:** Orchestrator runs it. Expected: PASS.
 - [ ] **Step 5: Commit** `feat(types): one machine turns permission events into TanStack approval rows`.
 
 ### Task 4: The engine saves rows; dead rows are cancelled
 
 **Files:**
+
 - Create: `packages/backend-defaults/src/engine/runtime/permission-rows.ts`
 - Modify: `engine/app.ts` (start the runner next to `followPermissionCards`, line 960 on `main`; the cards stay until
   Task 6), `backend-defaults.ts` (hydrate), `engine/runtime/permission-cards.ts` (`decidePermissionCard` on `'gone'`)
 - Test: `packages/backend-defaults/test/it/permission.it.test.ts`
 
 **Interfaces:**
+
 - Consumes: Task 2's `Cancelled`; Task 3's `transitionPermission`, `pendingAsks`, `permissionRowId`.
 - Produces:
   - `followPermissionRows(deps: {show: (sessionId: SessionId, chunk: ChatEvent) => void; store: (sessionId:
@@ -160,7 +168,7 @@ live: `Permission.assert` waits, the click goes through `permissionDecision`.
     on `'gone'` stores the cancelled snapshot for that id.
 
 - [ ] **Step 1: Tests** (extend the test at line 124 on `main`, `a plugin lists, reads and answers…`, and the stop
-  test at line 26):
+      test at line 26):
   - after each answer, read the thread from a fresh hydrate: `once` → row `granted`, `reply: 'once'`; `always` →
     `reply: 'always'`, and a second pending ask the new rule covers is `granted` with `reply: 'always'` (Review Focus
     3); `reject` → `denied`; each row's `detail.toolCallId` is the asking call's id;
@@ -176,6 +184,7 @@ live: `Permission.assert` waits, the click goes through `permissionDecision`.
 ### Task 5: CLI asks name their call; Claude waits past 5 minutes
 
 **Files:**
+
 - Modify: `types/src/harness-types.ts:113` (`HarnessPermissionAsk.toolCallId?: string`),
   `backend-defaults/src/ai/tool-bridge-server.ts:32-43` (`PromptRequestSchema` reads `tool_use_id:
   z.string().optional()` into `toolCallId`), `harness/src/gemini-cli/gemini-cli.ts:41-50` (`toolCallId:
@@ -200,12 +209,13 @@ live: `Permission.assert` waits, the click goes through `permissionDecision`.
 - [ ] **Step 2:** Orchestrator runs them. Expected: FAIL.
 - [ ] **Step 3:** Implement.
 - [ ] **Step 4:** Orchestrator runs `turbo run test --filter=@conciv/backend-defaults --filter=@conciv/harness`.
-  Expected: PASS.
+      Expected: PASS.
 - [ ] **Step 5: Commit** `fix(harness, backend-defaults): a CLI's ask names its tool call, and Claude waits for the answer past 5 minutes`.
 
 ### Task 6: The client reads rows; the card events are deleted
 
 **Files:**
+
 - Modify:
   - `client/src/chat/session.ts`: `pendingApprovals: () => pendingAsks(messages())`; delete `buildAsk`, `arrived`,
     `served.pending`.
@@ -234,23 +244,24 @@ live: `Permission.assert` waits, the click goes through `permissionDecision`.
   - a call that needed no ask reads `ok`.
 - [ ] **Step 2:** Orchestrator runs `pnpm vitest run test/e2e/pane.e2e.test.tsx` in `frontend-defaults`. Expected: FAIL.
 - [ ] **Step 3:** Implement and delete. Then `grep -rn "approvalRequestedEvent\|approvalSettledEvent\|readApprovalAsk\|readApprovalSettled\|settlingAsks\|followPermissionCards\|pendingPermissionCards\|ChatPendingApproval\|pendingCards" packages --include='*.ts' --include='*.tsx'`
-  outside `node_modules`/`dist` returns nothing.
+      outside `node_modules`/`dist` returns nothing.
 - [ ] **Step 4:** Orchestrator runs `pnpm test:affected` and `pnpm typecheck:affected` with `TURBO_CONCURRENCY=70%`.
-  Expected: PASS.
+      Expected: PASS.
 - [ ] **Step 5: Commit** `feat(client, ui-kit-chat, frontend-defaults, test-utils): the chat reads asks and answers from the approval rows; the card events are gone`.
 
 ### Task 7: Docs, changeset, real run
 
 **Files:**
+
 - Modify: docs that name the card events or `pendingApprovals`
   (`grep -rln "approval-requested\|approval-settled\|pendingApprovals" packages apps docs --include='*.md' --include='*.mdx'`).
 - Create: `.changeset/permission-rows.md` naming the changed `@conciv/*` packages (`@conciv/app` for
   frontend-defaults).
 
 - [ ] **Step 1:** Update the docs; add the changeset; `pnpm conciv-publish check-changesets --require-coverage --base origin/main`,
-  `pnpm lint`, `pnpm format` and fallow pass.
+      `pnpm lint`, `pnpm format` and fallow pass.
 - [ ] **Step 2: Commit** `docs: permission asks are TanStack approval rows`.
 - [ ] **Step 3 (orchestrator, Firefox):** build the widget (`pnpm turbo run build --filter=@conciv/app`), start the
-  dev app; create `/tmp/conciv-ask-check`, have Claude run `rm -r /tmp/conciv-ask-check`, wait more than 5 minutes,
-  click Allow once: the folder is gone and the Bash row reads `allowed`; reload: still `allowed`. Then a whiteboard
-  or page tool ask answered Allow always reads `allowed always` after a reload. Record a short video for the PR.
+      dev app; create `/tmp/conciv-ask-check`, have Claude run `rm -r /tmp/conciv-ask-check`, wait more than 5 minutes,
+      click Allow once: the folder is gone and the Bash row reads `allowed`; reload: still `allowed`. Then a whiteboard
+      or page tool ask answered Allow always reads `allowed always` after a reload. Record a short video for the PR.
