@@ -503,12 +503,23 @@ function RootChrome(props: {
     }
     void router.navigate({to: '/quick', search: {panes: [], focus: 0, from: href()}})
   }
+  const toggleMagnetic = () => {
+    kept.magnetic.set(!kept.magnetic.value())
+    kept.magnetic.save()
+  }
   createHotkeys(() => [
     ...preferences
       .shortcut('togglePanel')
       .map((binding) => ({hotkey: toRawHotkey(binding), callback: () => void panel.toggle()})),
     ...(settings.quickTerminal.enabled
       ? preferences.shortcut('quickTerminal').map((binding) => ({hotkey: toRawHotkey(binding), callback: switchQuick}))
+      : []),
+    ...(launcherShown()
+      ? preferences.shortcut('toggleMagnetic').map((binding) => ({
+          hotkey: toRawHotkey(binding),
+          callback: toggleMagnetic,
+          options: {ignoreInputs: true},
+        }))
       : []),
   ])
 

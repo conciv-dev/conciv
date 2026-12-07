@@ -1,14 +1,8 @@
 import {createLazyFileRoute} from '@tanstack/solid-router'
-import type {JSX} from 'solid-js'
 import {PreferencesForm} from '../settings/preferences-form.js'
 import {Group} from '@internal/frontend-app-api/plugin/settings-layout'
-import {ShortcutsList, type ShortcutEntry} from '../settings/shortcuts-list.js'
-
-const COMMANDS: ShortcutEntry[] = [
-  {command: 'togglePanel', label: 'Open or close conciv'},
-  {command: 'quickTerminal', label: 'Quick terminal'},
-  {command: 'quickNewPane', label: 'New quick terminal pane'},
-]
+import {For, type JSX} from 'solid-js'
+import {SHORTCUT_SECTIONS, ShortcutsList} from '../settings/shortcuts-list.js'
 
 export const Route = createLazyFileRoute('/panel/_authed/$sessionId/settings/shortcuts')({component: ShortcutsSettings})
 
@@ -17,11 +11,20 @@ function ShortcutsSettings(): JSX.Element {
   return (
     <PreferencesForm label="Shortcuts">
       {(form) => (
-        <Group title="Keyboard shortcuts" description="Click a command to record new keys">
-          <form.AppField name="commandShortcuts">
-            {(field) => <ShortcutsList entries={COMMANDS} all={COMMANDS} field={field()} scope={search().scope} />}
-          </form.AppField>
-        </Group>
+        <form.AppField name="commandShortcuts">
+          {(field) => (
+            <For each={SHORTCUT_SECTIONS}>
+              {(section, index) => (
+                <Group
+                  title={section.title}
+                  description={index() === 0 ? 'Click a command to record new keys' : undefined}
+                >
+                  <ShortcutsList section={section} field={field()} scope={search().scope} />
+                </Group>
+              )}
+            </For>
+          )}
+        </form.AppField>
       )}
     </PreferencesForm>
   )

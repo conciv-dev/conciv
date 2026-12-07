@@ -400,7 +400,7 @@ describe('the host page declares a skin in --conciv-skin', () => {
 })
 
 describe('recording keyboard shortcuts', () => {
-  test('the user records a new panel key that then works, clears one, cancels one and moves a clashing one', async () => {
+  test('the user records a new panel key that then works, clears one, cancels one and moves a clashing one, sees the shortcuts in sections with the fixed launcher and panel keys, and moves magnet mode to new keys that then snap the launcher to a corner', async () => {
     const user = userEvent.setup()
     await mountShell({engine: shellEngine()})
     const panel = await screen.findByRole('dialog', {name: 'conciv chat agent'})
@@ -444,6 +444,30 @@ describe('recording keyboard shortcuts', () => {
     expect(screen.queryByRole('button', {name: 'Clear Open or close conciv'})).not.toBeInTheDocument()
     expect(screen.getByText('Add shortcut')).toBeVisible()
     expect(screen.getByText(/^(Ctrl|Control)\+K$/)).toBeVisible()
+
+    expect(screen.getByRole('heading', {name: 'General'})).toBeVisible()
+    expect(screen.getByRole('heading', {name: 'Quick terminal'})).toBeVisible()
+    expect(screen.getByRole('heading', {name: 'Launcher'})).toBeVisible()
+    expect(screen.getByRole('heading', {name: 'Panel size'})).toBeVisible()
+    const cancelDrag = screen.getByRole('group', {name: 'Cancel a drag'})
+    expect(within(cancelDrag).getByText('Escape')).toBeVisible()
+    expect(within(cancelDrag).queryByRole('button')).not.toBeInTheDocument()
+    expect(screen.getByText(/^(Alt|Option)\+M$/)).toBeVisible()
+    await user.click(screen.getByRole('button', {name: 'Magnet mode'}))
+    await user.keyboard('{Alt>}j{/Alt}')
+    expect(await screen.findByText(/^(Alt|Option)\+J$/)).toBeVisible()
+    expect(screen.queryByText(/^(Alt|Option)\+M$/)).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('link', {name: 'Settings', current: 'page'}))
+    await user.click(await screen.findByRole('button', {name: 'Minimize conciv chat'}))
+    await user.keyboard('{Alt>}j{/Alt}')
+    const launcher = await screen.findByRole('button', {name: 'Open conciv chat'})
+    await browserInput.pointer([
+      {target: launcher, keys: '[MouseLeft>]'},
+      {coords: {x: 640, y: 400}},
+      {keys: '[/MouseLeft]'},
+    ])
+    expect(document.elementFromPoint(42, 42)?.closest('button')).toBe(launcher)
   })
 
   test('a page that turns the quick terminal off locks its shortcut rows', async () => {

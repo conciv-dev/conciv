@@ -120,11 +120,6 @@ function travelled(options: {from: TriggerCoords; event: PointerEvent}): number 
   return Math.hypot(options.event.clientX - options.from.x, options.event.clientY - options.from.y)
 }
 
-function isEditable(target: EventTarget | undefined): boolean {
-  if (!(target instanceof HTMLElement)) return false
-  return target.isContentEditable || target.localName === 'input' || target.localName === 'textarea'
-}
-
 export function activateOnClick(button: HTMLElement, activate: () => void): void {
   const view = button.ownerDocument.defaultView
   if (view === null) return
@@ -353,13 +348,6 @@ export function DraggableLauncher(props: {
     })
     spot.persist()
   }
-
-  makeEventListener(window, 'keydown', (event: KeyboardEvent) => {
-    if (!event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.code !== 'KeyM') return
-    if (isEditable(event.composedPath()[0])) return
-    props.magnetic.set(!props.magnetic.value())
-    props.magnetic.save()
-  })
 
   const mountLauncher = (el: HTMLElement): void => {
     spot.setElement(el)
