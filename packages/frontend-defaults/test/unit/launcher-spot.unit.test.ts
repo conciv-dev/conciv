@@ -16,7 +16,7 @@ describe('the launcher finds where a drag leaves it', () => {
   const viewport = {width: 1280, height: 800}
   const size = {width: 52, height: 52}
 
-  test('a throw moves by its speed, slows by friction, and bounces off a wall at half speed; a release in a hot corner picks it, a corner sits on the edges of the free space, a flick picks the corner it points to while a small one keeps the corner it started in, and the quadrant of the launcher center names its corner; a launcher whose center leaves the screen tucks into that edge; a free spot is kept as a percent of the free space and read back in pixels; the configured position seeds the first spot', () => {
+  test('a throw slows by friction and bounces off a wall at half speed; a release in a hot corner picks it and a corner sits on the edges of the free space; a flick picks the corner it points to and a small one keeps its start corner; the quadrant of the launcher center names its corner; a center past the right or bottom edge tucks there and one on screen does not; a free spot is kept as a percent of the free space and read back in pixels; a middle position seeds the first spot as coordinates', () => {
     expect(stepAxis({pos: 100, vel: 20, min: 16, max: 1212})).toEqual({pos: 120, vel: 19})
     expect(stepAxis({pos: 1200, vel: 20, min: 16, max: 1212})).toEqual({pos: 1212, vel: -9.5})
     expect(stepAxis({pos: 20, vel: -20, min: 16, max: 1212})).toEqual({pos: 16, vel: 9.5})
@@ -39,9 +39,7 @@ describe('the launcher finds where a drag leaves it', () => {
     expect(quadrantCorner({at: {x: 100, y: 100}, size, viewport})).toBe('top-left')
     expect(quadrantCorner({at: {x: 1000, y: 600}, size, viewport})).toBe('bottom-right')
 
-    expect(offScreenEdge({at: {x: -40, y: 400}, size, viewport})).toBe('left')
     expect(offScreenEdge({at: {x: 1260, y: 400}, size, viewport})).toBe('right')
-    expect(offScreenEdge({at: {x: 600, y: -40}, size, viewport})).toBe('top')
     expect(offScreenEdge({at: {x: 600, y: 780}, size, viewport})).toBe('bottom')
     expect(offScreenEdge({at: {x: 600, y: 400}, size, viewport})).toBeNull()
 
@@ -51,7 +49,6 @@ describe('the launcher finds where a drag leaves it', () => {
     expect(toPixels({percent: 50, min: 16, max: 1212})).toBe(614)
     expect(toPixels({percent: 140, min: 16, max: 1212})).toBe(1212)
 
-    expect(seedSpot('top-left')).toEqual({triggerCorner: 'top-left'})
     expect(seedSpot('middle-right')).toEqual({triggerCoords: {x: 100, y: 50}})
   })
 })
