@@ -9,7 +9,8 @@ import cliManifest from '../../package.json' with {type: 'json'}
 import {cli} from '../utils/cli.js'
 import {tempDir} from '@internal/vitest-config/temp-dir'
 import {aiErrors, cliErrors} from '@conciv/errors'
-import {approvalSettledEvent} from '@conciv/types/chat-event-types'
+import {ChatEventType} from '@conciv/types/chat-event-types'
+import {pendingAsks, permissionActivity, PermissionRowContentSchema} from '@conciv/types/permission-rows'
 import {CONCIV_SESSION_HEADER} from '@conciv/types/chat-types'
 
 describe('the hub', () => {
@@ -72,7 +73,7 @@ describe('the hub', () => {
       const asked = await engine.event('permission.asked')
       const answer = call()
       await asked.arrived
-      const [ask] = (await widget.chat.hydrate({sessionId: tab})).pendingApprovals
+      const [ask] = pendingAsks((await widget.chat.hydrate({sessionId: tab})).messages)
       await tabWidget.chat.permissionDecision({approvalId: z.string().parse(ask?.approvalId), reply: 'always'})
       return answer
     }
@@ -145,7 +146,12 @@ describe('the hub', () => {
       const settled = async (): Promise<void> => {
         const next = await events.next()
         if (next.done === true) throw new Error('the chat events ended before the Allow card was taken away')
-        if (approvalSettledEvent.parse(next.value) === null) return settled()
+        const row =
+          next.value.type === ChatEventType.ACTIVITY_SNAPSHOT &&
+          next.value.activityType === permissionActivity.activityType
+            ? PermissionRowContentSchema.safeParse(next.value.content).data
+            : undefined
+        if (row === undefined || row.status === 'pending') return settled()
         await events.return?.()
       }
       return settled
@@ -155,11 +161,11 @@ describe('the hub', () => {
     const cancel = new AbortController()
     const cancelled = gemini.callTool('discover_tools', {toolNames: ['shelf_label'], tab}, {signal: cancel.signal})
     await asked.arrived
-    expect((await widget.chat.hydrate({sessionId: tab})).pendingApprovals).toHaveLength(1)
+    expect(pendingAsks((await widget.chat.hydrate({sessionId: tab})).messages)).toHaveLength(1)
     cancel.abort()
     await expect(cancelled).rejects.toThrow()
     await geminiCardSettled()
-    expect((await widget.chat.hydrate({sessionId: tab})).pendingApprovals).toEqual([])
+    expect(pendingAsks((await widget.chat.hydrate({sessionId: tab})).messages)).toEqual([])
 
     const opencode = await hub(engine.home, 'opencode')
     const disconnected = expect.stringContaining('is disconnected from conciv')
@@ -266,7 +272,7 @@ describe('the hub', () => {
       params: {name: 'discover_tools', arguments: {toolNames: ['shelf_label'], tab}},
     })
     await rawAsked.arrived
-    expect((await widget.chat.hydrate({sessionId: tab})).pendingApprovals).toHaveLength(1)
+    expect(pendingAsks((await widget.chat.hydrate({sessionId: tab})).messages)).toHaveLength(1)
     v2025.notify('notifications/cancelled', {requestId: 'held'})
     await rawCardSettled()
     await v2025.request('ping', {})

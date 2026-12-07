@@ -121,6 +121,7 @@ export const claudeChatConfig = async (deps: HarnessChatDeps): Promise<HarnessCh
     disallowedTools: ['AskUserQuestion'],
     env: definedEntries({
       MCP_TOOL_TIMEOUT: String(MCP_TOOL_TIMEOUT_MS),
+      CLAUDE_CODE_MCP_TOOL_IDLE_TIMEOUT: '0',
       ENABLE_TOOL_SEARCH: 'false',
       ...deps.env,
       ...(deps.effort ? {CLAUDE_CODE_EFFORT_LEVEL: deps.effort} : {}),

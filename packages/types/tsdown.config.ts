@@ -8,6 +8,7 @@ export default defineConfig({
     'src/chat-message-types.ts',
     'src/chat-event-types.ts',
     'src/code-mode-rows.ts',
+    'src/permission-rows.ts',
     'src/chat-tool-types.ts',
     'src/usage-types.ts',
     'src/ui-types.ts',

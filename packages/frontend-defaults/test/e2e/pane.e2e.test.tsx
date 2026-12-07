@@ -1,6 +1,6 @@
 import {describe, expect, test} from 'vitest'
 import {page, userEvent as browserInput} from 'vitest/browser'
-import {screen, within} from '@solidjs/testing-library'
+import {cleanup, screen, within} from '@solidjs/testing-library'
 import userEvent from '@testing-library/user-event'
 import {createFakeEngine, FakeLLM} from '@internal/test-utils'
 import {approveFromElsewhere, sendFromElsewhere, uiAnswers} from '../utils/engine-client.js'
@@ -416,7 +416,7 @@ describe('the agent asks for permission', () => {
     expect(screen.queryByRole('button', {name: 'Deny'})).not.toBeInTheDocument()
   })
 
-  test('Deny refuses an ask and the tool reads denied, then on the focused card Escape denies the next ask and Ctrl+Enter allows the one after', async () => {
+  test('Deny refuses an ask and the tool reads denied, then on the focused card Escape denies the next ask and Ctrl+Enter allows the one after, whose call reads allowed with no Allow left, also after the panel opens again', async () => {
     const user = userEvent.setup()
     const engine = paneEngine()
     engine.reply(
@@ -447,9 +447,19 @@ describe('the agent asks for permission', () => {
 
     expect(await screen.findByText('Beta is shipped')).toBeVisible()
     expect(screen.queryByRole('group', {name: 'Permission request'})).not.toBeInTheDocument()
+    const beta = page
+      .getByRole('article', {name: 'Reply to: Ship a branch'})
+      .getByRole('button', {name: /Called release_ship.*branch=beta/})
+    await expect.element(beta.getByText('allowed', {exact: true})).toBeVisible()
+    expect(screen.queryByRole('button', {name: 'Allow once'})).not.toBeInTheDocument()
+
+    cleanup()
+    await mountShell({engine})
+    await expect.element(beta.getByText('allowed', {exact: true})).toBeVisible()
+    expect(screen.queryByRole('group', {name: 'Permission request'})).not.toBeInTheDocument()
   })
 
-  test('asks that cannot be saved offer no Allow always, and several waiting at once keep the composer in view while a card reached by keyboard scrolls into view', async () => {
+  test('asks that cannot be saved offer no Allow always, and several waiting at once keep the composer in view while a card reached by keyboard scrolls into view; answering one leaves the others waiting, also after the panel opens again', async () => {
     await page.viewport(1280, 600)
     const engine = paneEngine({tools: {release_rollback: {ask: {always: false}}}})
     await mountShell({engine})
@@ -466,9 +476,18 @@ describe('the agent asks for permission', () => {
     await expect(replies[3]).resolves.toEqual({content: [{type: 'text', text: '{}'}]})
     const announcements = page.getByRole('status', {name: 'conciv announcements'})
     await expect.element(announcements).toHaveTextContent('Allowed the request')
+    await expect.poll(() => asks.elements()).toHaveLength(3)
+    await expect.element(asks.first()).toMatchTextContent('release_rollback main')
     await browserInput.click(asks.first())
     await browserInput.keyboard('{Escape}')
     await expect.element(announcements).toHaveTextContent('Denied the request')
+    await expect.poll(() => asks.elements()).toHaveLength(2)
+    await expect.element(asks.first()).toMatchTextContent('release_rollback next')
+
+    cleanup()
+    await mountShell({engine})
+    await expect.poll(() => asks.elements()).toHaveLength(2)
+    await expect.element(asks.first()).toMatchTextContent('release_rollback next')
   })
 
   test('Stop while the card is open takes the ask away', async () => {
@@ -867,7 +886,7 @@ describe('the agent runs a program', () => {
 })
 
 describe('an outside agent calls a tool', () => {
-  test('a panel opened while an outside call waits on its ask shows the running call, its result once allowed, and later calls in the open panel too; the agent tag shows once per run of calls from one agent, and each agent gets its result', async () => {
+  test('a panel opened while an outside call waits on its ask shows the running call, its result once allowed always with the ask and its notice gone, and later calls in the open panel too; the agent tag shows once per run of calls from one agent, and each agent gets its result', async () => {
     const user = userEvent.setup()
     const engine = shellEngine(
       createFakeEngine({
@@ -885,8 +904,11 @@ describe('an outside agent calls a tool', () => {
     expect((await screen.findAllByText('from conciv-test')).at(0)).toBeVisible()
     expect(screen.getByRole('img', {name: 'running'})).toBeVisible()
     expect(screen.queryByText('ok')).not.toBeInTheDocument()
-    await user.click(await screen.findByRole('button', {name: 'Allow once'}))
+    expect(await screen.findByText('conciv is asking for permission.')).toBeVisible()
+    await user.click(await screen.findByRole('button', {name: 'Allow always'}))
     expect(await shipReply).toMatchObject({content: [{type: 'text', text: expect.stringContaining('shipped')}]})
+    await expect.element(page.getByRole('list', {name: 'Permission requests'})).not.toBeInTheDocument()
+    expect(screen.queryByText('conciv is asking for permission.')).not.toBeInTheDocument()
     expect(await screen.findByText('ok')).toBeVisible()
     expect(screen.getByText('from conciv-test')).toBeVisible()
     const windowReply = await outside.call('release_window', {branch: 'main'})

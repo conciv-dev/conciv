@@ -36,7 +36,7 @@ export type CodeCapability = {
 
 export type CapabilityResult = {value: unknown; files: ChatContentPart[]; text: string[]}
 
-export type ToolDomain = {snapshot: Tool.Snapshot; agent: Agent.Id; ids: Maker}
+export type ToolDomain = {snapshot: Tool.Snapshot; agent: Agent.Id; ids: Maker; permission: Permission.Interface}
 
 const ATTACHED_FILE_TEXT = 'Attached document or image follows.'
 
@@ -75,16 +75,20 @@ function waitForCancel(signal: AbortSignal): Effect.Effect<void> {
   })
 }
 
-function toolContext(request: ToolRequest, agent: Agent.Id, ids: Maker): Tool.Context {
-  return {
+function toolContext(request: ToolRequest, domain: ToolDomain): Tool.Context {
+  const call = {
     sessionId: SessionSchema.Id.make(request.sessionId),
-    agent,
+    agent: domain.agent,
     messageId: undefined,
-    id: Tool.CallId.make(request.toolCallId ?? 'call_' + ids.ascending()),
+    id: Tool.CallId.make(request.toolCallId ?? 'call_' + domain.ids.ascending()),
+  }
+  return {
+    ...call,
     origin: request.origin,
     client: request.client,
     clientSession: request.clientSession,
     progress: () => Effect.void,
+    permission: Permission.forCall(domain.permission, call),
     ...(request.signal === undefined ? {} : {cancel: waitForCancel(request.signal)}),
   }
 }
@@ -175,12 +179,13 @@ function enclosingNamespaces(namespaces: CodeModeSnapshot['namespaces'], path: s
 }
 
 function currentExecute(
-  {snapshot, agent, ids}: ToolDomain,
+  domain: ToolDomain,
   name: string,
   input: unknown,
   request: ToolRequest,
 ): Effect.Effect<Tool.NormalizedResult, Tool.Error> {
-  const context = toolContext(request, agent, ids)
+  const context = toolContext(request, domain)
+  const {snapshot} = domain
   return snapshot.codeMode?.execute(name, input, context) ?? snapshot.execute(directCall(name, input, context))
 }
 
@@ -233,7 +238,7 @@ function directCapabilities<R>(
         definition.name,
         run,
         Effect.flatMap(current, (domain) =>
-          domain.snapshot.execute(directCall(definition.name, input, toolContext(request, domain.agent, domain.ids))),
+          domain.snapshot.execute(directCall(definition.name, input, toolContext(request, domain))),
         ),
         request.signal,
       ),
@@ -268,6 +273,7 @@ function directCall(name: string, input: unknown, context: Tool.Context): Parame
     origin: context.origin,
     client: context.client,
     clientSession: context.clientSession,
+    permission: context.permission,
     ...(context.cancel === undefined ? {} : {cancel: context.cancel}),
   }
 }

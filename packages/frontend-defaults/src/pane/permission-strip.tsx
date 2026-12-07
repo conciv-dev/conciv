@@ -1,7 +1,7 @@
 import {createMemo, For, splitProps, type JSX} from 'solid-js'
 import {createStore} from 'solid-js/store'
 import {differenceBy} from 'es-toolkit'
-import type {ApprovalAsk} from '@conciv/types/chat-event-types'
+import type {ApprovalAsk} from '@conciv/types/permission-rows'
 import type {ToolCallPart} from '@conciv/types/chat-message-types'
 import type {ToolViewCtx} from '@conciv/types/tool-view-types'
 import {TracePermissionBlock} from '@conciv/ui-kit-chat/tools'

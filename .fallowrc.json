@@ -1065,6 +1065,7 @@
     "packages/backend-defaults/drizzle.config.ts",
     "packages/publish/turbo/generators/config.ts",
     "packages/*/test/utils/warm-lazy-chunks.{ts,tsx}",
+    "packages/harness/test/fixtures/acp/agent.mjs",
     "packages/plugins/tanstack/src/devtools-wrapper/{router,query,unified}.ts"
   ],
   "framework": [

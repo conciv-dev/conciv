@@ -2,6 +2,7 @@ import {randomUUID} from 'node:crypto'
 import {ChatEventType, codeModeActivity, CodeModeProgramSchema, type ChatEvent} from '@conciv/types/chat-event-types'
 import type {ChatMessage} from '@conciv/types/chat-message-types'
 import type {EngineClient} from '@conciv/client'
+import {permissionActivity, PermissionRowContentSchema} from '@conciv/types/permission-rows'
 
 function programRows(messages: readonly ChatMessage[]) {
   return messages.flatMap((message) =>
@@ -33,4 +34,33 @@ export async function sendTurn(rpc: EngineClient, sessionId: string, text: strin
 
 export async function hydratedRows(rpc: EngineClient, sessionId: string) {
   return programRows((await rpc.chat.hydrate({sessionId})).messages)
+}
+
+export async function approvalRows(rpc: EngineClient, sessionId: string) {
+  return (await rpc.chat.hydrate({sessionId})).messages.flatMap((message) =>
+    message.role === 'activity'
+      ? message.parts.flatMap((part) =>
+          part.type === 'activity' && part.activityType === permissionActivity.activityType
+            ? [PermissionRowContentSchema.parse(part.content)]
+            : [],
+        )
+      : [],
+  )
+}
+
+export function isPendingAskRow(event: ChatEvent): boolean {
+  return (
+    event.type === ChatEventType.ACTIVITY_SNAPSHOT &&
+    event.activityType === permissionActivity.activityType &&
+    PermissionRowContentSchema.safeParse(event.content).data?.status === 'pending'
+  )
+}
+
+export function askedCallIds(events: readonly ChatEvent[]): string[] {
+  return events.flatMap((event) => {
+    if (event.type !== ChatEventType.ACTIVITY_SNAPSHOT || event.activityType !== permissionActivity.activityType)
+      return []
+    const row = PermissionRowContentSchema.safeParse(event.content).data
+    return row?.status === 'pending' && row.detail.toolCallId !== undefined ? [row.detail.toolCallId] : []
+  })
 }

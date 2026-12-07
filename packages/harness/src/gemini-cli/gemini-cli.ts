@@ -45,6 +45,7 @@ function askPermission(deps: HarnessChatDeps) {
       action: request.toolCall.kind ?? 'tool',
       resources: [request.toolCall.title ?? request.toolCall.toolCallId],
       metadata: readRawInput(request.toolCall.rawInput),
+      toolCallId: request.toolCall.toolCallId,
     })
     return answerOption(request.options, verdict)
   }

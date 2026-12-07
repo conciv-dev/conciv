@@ -8,14 +8,10 @@ import {test} from '../utils/engine-test.js'
 import {makeRpcClient} from '@conciv/client'
 import {claude} from '@conciv/harness/claude'
 import {tempDir} from '@internal/vitest-config/temp-dir'
-import {
-  approvalRequestedEvent,
-  ChatEventType,
-  outsideCallEvent,
-  runLifecycleEvent,
-  type ChatEvent,
-} from '@conciv/types/chat-event-types'
+import {ChatEventType, outsideCallEvent, runLifecycleEvent, type ChatEvent} from '@conciv/types/chat-event-types'
 import {TestLLM} from '../utils/engine.js'
+import {askedCallIds, hydratedRows, isPendingAskRow} from '../utils/program-rows.js'
+import {pendingAsks} from '@conciv/types/permission-rows'
 import {aiErrors} from '@conciv/errors'
 import {prepareHome, recordHubConnection, withHomeDb} from '@conciv/home'
 import {
@@ -40,7 +36,7 @@ describe.concurrent('outside agents', () => {
   const transcript = <Message extends {role: string}>(messages: readonly Message[]) =>
     messages.filter((message) => message.role !== 'activity')
 
-  test('a panel that opens while an outside call runs, or while a reply waits on an ask, finds the work so far in history and the rest live, as one message', async ({
+  test("a panel that opens while an outside call runs, or while a reply waits on an ask, finds the work so far in history and the rest live, as one message, and an Effect plugin tool's ask names the program call it asks for", async ({
     createEngine,
     connect,
     openTab,
@@ -57,7 +53,7 @@ describe.concurrent('outside agents', () => {
     const early = (await rpc.chat.events({sessionId: engine.session.id}))[Symbol.asyncIterator]()
 
     const called = engine.outside({tab: engine.session.id}).call('notes_publish', {title: 'Launch plan'})
-    await readThrough(early, (chunk) => approvalRequestedEvent.parse(chunk) !== null)
+    const asking = await readThrough(early, isPendingAskRow)
     const late = (await rpc.chat.events({sessionId: engine.session.id}))[Symbol.asyncIterator]()
     const during = await rpc.chat.hydrate({sessionId: engine.session.id})
     await engine.session.approve()
@@ -74,6 +70,9 @@ describe.concurrent('outside agents', () => {
     ])
     expect(transcript(after.messages)).toEqual([expect.objectContaining({role: 'assistant'})])
     expect(after.messages).toContainEqual(programRow('succeeded'))
+    expect(
+      (await hydratedRows(rpc, engine.session.id)).flatMap((row) => row.program.calls.map((call) => call.id)),
+    ).toEqual(askedCallIds(asking))
     expect(seen).toContainEqual(
       expect.objectContaining({type: ChatEventType.TOOL_CALL_RESULT, content: expect.stringContaining('Launch plan')}),
     )
@@ -85,7 +84,7 @@ describe.concurrent('outside agents', () => {
       TestLLM.text('The release notes are out'),
     )
     const replied = engine.session.send('Publish the release notes')
-    await readThrough(early, (chunk) => approvalRequestedEvent.parse(chunk) !== null)
+    await readThrough(early, isPendingAskRow)
     const midTurn = await rpc.chat.hydrate({sessionId: engine.session.id})
     await engine.session.approve()
     await replied
@@ -118,7 +117,7 @@ describe.concurrent('outside agents', () => {
     const outsideCalls = (chunks: ChatEvent[]) => chunks.flatMap((chunk) => outsideCallEvent.parse(chunk) ?? [])
 
     const publishing = outside.call('notes_publish', {title: 'Launch plan'})
-    const asked = await readThrough(events, (chunk) => approvalRequestedEvent.parse(chunk) !== null)
+    const asked = await readThrough(events, isPendingAskRow)
     await engine.session.approve()
     await publishing
     const published = await readThrough(events, (chunk) => chunk.type === ChatEventType.RUN_FINISHED)
@@ -134,7 +133,7 @@ describe.concurrent('outside agents', () => {
     const replied = engine.session.send('Keep going')
     await reply.started
     const stopping = outside.call('notes_publish', {title: 'Draft'})
-    const running = outsideCalls(await readThrough(events, (chunk) => approvalRequestedEvent.parse(chunk) !== null))
+    const running = outsideCalls(await readThrough(events, isPendingAskRow))
     const runId = running[0]?.runId ?? ''
     const late = (await rpc.chat.events({sessionId: engine.session.id}))[Symbol.asyncIterator]()
     const caughtUp = await readThrough(late, (chunk) => outsideCallEvent.parse(chunk) !== null)
@@ -286,7 +285,7 @@ describe.concurrent('outside agents', () => {
     const firstAsk = await engine.event('permission.asked')
     const discovered = hub.callTool({name: 'discover_tools', arguments: {toolNames: ['desk_echo'], tab}})
     await firstAsk.arrived
-    expect((await connect(engine).chat.hydrate({sessionId: tab})).pendingApprovals).toHaveLength(1)
+    expect(pendingAsks((await connect(engine).chat.hydrate({sessionId: tab})).messages)).toHaveLength(1)
     await engine.session.approve()
     expect(await discovered).toEqual({
       content: [expect.objectContaining({type: 'text', text: expect.stringContaining('desk_echo')})],
