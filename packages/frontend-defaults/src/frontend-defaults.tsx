@@ -25,6 +25,7 @@ import {
 import {createConcivRouter, disposeConcivRouter, type ConcivRouterConfig} from './router.js'
 import {parseConcivSettings, type ConcivSettings} from './data/settings.js'
 import {styleRoot} from './lib/shadow.js'
+import {consumeMagicLinkCode} from '@conciv/client/magic-link'
 import {createEngineLogin, engineConnected} from './app/engine-login.js'
 import {reserveComposedPlugins, type ComposedPlugin} from './runtime/plugin/root.js'
 import {withShellBuiltins, type BuiltinPlugins} from './runtime/plugin/builtins.js'
@@ -211,7 +212,7 @@ function BoundApp(props: AppParts & {binding: EngineBinding}): JSX.Element {
   const session = {read: (): string | null => null}
   const client = makeEngineRpcClient(callsOnceConnected(connection), () => session.read())
   followWidgetLog(client, connection(), platform.timings)
-  const login = createEngineLogin(connection, platform.loginCode)
+  const login = createEngineLogin(connection, platform.loginCode ?? consumeMagicLinkCode())
   const navigation = navigationHistory(platform.navigation)
   const leaveHistory = followWidgetHistory(navigation.stored, connection, widgetHistoryKey(platform))
   const connectionGeneration = createMemo(

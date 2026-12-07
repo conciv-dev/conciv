@@ -29,7 +29,7 @@ Subdirectories: [app](./app/README.md), [composer](./composer/README.md), [data]
 - `frontend-defaults.tsx:ConcivApp`: passes the host's `Platform` whole into the router context (`context.platform`); nothing copies its fields
 - `routes/__root.tsx:RootChrome`: one panel API (`open`, `close`, `toggle`) that the launcher, the toggle hotkey, Escape, the panel's close button and the widget handle all call; once mounted it fills the host's box once, `Deferred.succeed(platform.widget, {panel, engine})`, which is what `mount()` and every handle call wait on
 - `runtime/persistence/widget-history.ts:persistWidgetHistory`: `history.read` once the connection is trusted and `history.append` on every change after it, over the connection it was started with; the connection's trust goes to the machine as `trusted`, `checking`, or `untrusted` for `untrusted`, `revoked` and `unreachable`; listens to `pagehide` and `visibilitychange` while it runs
-- `entry-standalone.tsx`: reads `window.location.search`, consumes a magic-link code from the URL before its router reads the URL (`consumeMagicLinkCode`) and passes it as `Platform.loginCode`, and renders into `#app`
+- `entry-standalone.tsx`: reads `window.location.search` and renders into `#app`
 - `router.tsx:wireEngine`: calls `setupEngineReachability(connection)` from `@conciv/client` on the engine connection the host passed in `Platform.engine` and subscribes to its trust, stopping when the connection changes or the router is disposed; the shell never opens a connection itself: a rebind or a picked server asks the host through `Platform.connect`
 
 ## Verification
