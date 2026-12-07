@@ -21,10 +21,12 @@ describe('engine spans', () => {
     })
   }
 
-  test('without an OTLP endpoint the engine has no tracer, a log level set before the engine database is open applies at once, an Error logged while redaction is on reaches the host with its email masked, and a traced tool bridge answers a body that is not an object with a JSON-RPC error', async ({
+  test('without an OTLP endpoint the engine has no tracer, a log level set before the engine database is open applies at once, an Error logged while redaction is on reaches the host with its email masked, a circular value reaches it with the cycle marked, and a traced tool bridge answers a body that is not an object with a JSON-RPC error', async ({
     otlpEndpoint,
   }) => {
     const emitted: LogEntry[] = []
+    const loop: Record<string, unknown> = {owner: 'ada@example.com'}
+    loop['self'] = loop
     const untraced = await startObservability({
       home: tempDir('conciv-spans-home-'),
       fallbackRoots: join(tempDir('conciv-spans-'), 'plugin-host'),
@@ -39,6 +41,7 @@ describe('engine spans', () => {
     await Effect.runPromiseWith(untraced.context)(
       LogLevel.Service.use((service) => service.setRedact(true)).pipe(
         Effect.andThen(Effect.logError('engine failed', {failure: new Error('sent by ada@example.com')})),
+        Effect.andThen(Effect.logWarning('looped', {loop})),
       ),
     )
     await untraced.dispose()
@@ -47,6 +50,9 @@ describe('engine spans', () => {
     expect(failure).toBeInstanceOf(Error)
     expect(inspect(failure)).toContain('Error: sent by [REDACTED]')
     expect(inspect(failure)).not.toContain('ada@example.com')
+    expect(emitted.find((entry) => entry.message === 'looped')?.attributes).toMatchObject({
+      loop: {owner: '[REDACTED]', self: '[Circular]'},
+    })
     expect(untracedTracer).toBeUndefined()
 
     const observability = await startObservability({

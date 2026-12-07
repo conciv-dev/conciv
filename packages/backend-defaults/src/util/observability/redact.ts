@@ -20,6 +20,18 @@ function maskedError(error: Error): Error {
   return Object.assign(new Error(message), {name: error.name, stack})
 }
 
+const CIRCULAR = '[Circular]'
+
+function acyclic(value: unknown, ancestors: readonly object[]): unknown {
+  if (typeof value !== 'object' || value === null || value instanceof Error || ArrayBuffer.isView(value)) return value
+  if (ancestors.includes(value)) return CIRCULAR
+  const inner = [...ancestors, value]
+  if (Array.isArray(value)) return value.map((item) => acyclic(item, inner))
+  const entries = Object.entries(value)
+  if (entries.length === 0) return value
+  return Object.fromEntries(entries.map(([key, item]) => [key, acyclic(item, inner)]))
+}
+
 function maskErrors(original: unknown, redacted: unknown): unknown {
   if (original instanceof Error) return maskedError(original)
   if (!isPlainObject(original) || !isPlainObject(redacted)) return redacted
@@ -32,10 +44,11 @@ function maskErrors(original: unknown, redacted: unknown): unknown {
 }
 
 export function redactLogFields<Fields extends Readonly<Record<string, unknown>>>(fields: Fields): Fields {
-  const redacted = Object.entries(redactEvent(fields, RESOLVED_LOG_REDACTION))
+  const safe = Object.fromEntries(Object.entries(fields).map(([key, value]) => [key, acyclic(value, [fields])]))
+  const redacted = Object.entries(redactEvent(safe, RESOLVED_LOG_REDACTION))
   return Object.assign(
     {},
     fields,
-    Object.fromEntries(redacted.map(([key, value]) => [key, maskErrors(fields[key], value)])),
+    Object.fromEntries(redacted.map(([key, value]) => [key, maskErrors(safe[key], value)])),
   )
 }
