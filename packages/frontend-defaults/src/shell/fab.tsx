@@ -121,7 +121,6 @@ export function ShellFab(props: {
       dock={props.dock}
       magnetic={props.magnetic}
       layout={props.layout}
-      labelledBy={fabId}
       suppressed={props.suppressed}
       locked={props.locked}
       working={props.working}

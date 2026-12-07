@@ -10,7 +10,12 @@ type PlacePhase = PlaceState['phase']
 
 type PlaceDetails = {place: Settled}
 
-type ElementIds = {launcher?: string | undefined; tab?: string | undefined; panel?: string | undefined}
+type ElementIds = {
+  root?: string | undefined
+  launcher?: string | undefined
+  tab?: string | undefined
+  panel?: string | undefined
+}
 
 interface PlaceProps {
   id?: string | undefined

@@ -82,7 +82,6 @@ export function DraggableLauncher(props: {
   dock: DockHost
   magnetic: Accessor<boolean>
   layout: LauncherLayout
-  labelledBy: string
   suppressed: () => '' | undefined
   locked: () => boolean
   working: () => boolean
@@ -167,7 +166,7 @@ export function DraggableLauncher(props: {
   const tabId = untrack(() => props.api().getTabProps().id)
 
   return (
-    <>
+    <div {...props.api().getRootProps()} class="contents" role="group" aria-label="conciv launcher">
       <Show when={props.boxes().tab}>
         {(tab) => (
           <Tooltip.Root
@@ -223,7 +222,6 @@ export function DraggableLauncher(props: {
         ref={(element) => mountLauncher(element)}
         class={`${LAUNCHER_PLACE}${footer() ? ` ${LAUNCHER_FOOT}` : ''}${props.magnetic() ? ` ${LAUNCHER_MAGNETIC}` : ''}${props.boxes().launcher.shown ? '' : ` ${LAUNCHER_HIDDEN}`}`}
         style={placeStyle({box: props.boxes().launcher.box, foot: footer()})}
-        aria-labelledby={props.labelledBy}
         onPointerDown={(event) => press(event, footer() ? 'foot' : 'launcher')}
         onKeyDown={onKeyDown}
         onPointerEnter={(event) => props.layout.hold({holds, launcher: event.currentTarget, pointerInside: true})}
@@ -245,6 +243,6 @@ export function DraggableLauncher(props: {
       >
         {props.children({footer, consumeClick})}
       </div>
-    </>
+    </div>
   )
 }

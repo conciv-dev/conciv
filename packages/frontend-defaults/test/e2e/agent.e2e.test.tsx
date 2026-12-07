@@ -115,22 +115,38 @@ describe('an agent reaches the widget that shows its session', () => {
     expect(await engine.session.tool('agent_snapshot').call({})).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
-          label: 'Open conciv chat',
+          label: 'conciv launcher',
           actions: expect.arrayContaining(['dock', 'float', 'moveTo', 'pin', 'openPanel', 'closePanel', 'reset']),
         }),
       ]),
     )
     expect(
-      await engine.session.tool('agent_act').call({steps: [{ref: 'Open conciv chat', action: 'dock', args: ['left']}]}),
+      await engine.session.tool('agent_act').call({steps: [{ref: 'conciv launcher', action: 'dock', args: ['left']}]}),
     ).toEqual(expect.objectContaining({ok: true}))
     await expect
       .poll(() => screen.getByRole('button', {name: /^Show conciv launcher/}).getBoundingClientRect().left)
       .toBe(0)
     expect(screen.queryByRole('button', {name: /^Open conciv chat/})).not.toBeInTheDocument()
-    expect(await engine.session.tool('agent_act').call({steps: [{ref: 'Open conciv chat', action: 'float'}]})).toEqual(
+    expect(await engine.session.tool('agent_act').call({steps: [{ref: 'conciv launcher', action: 'float'}]})).toEqual(
       expect.objectContaining({ok: true}),
     )
     expect(await screen.findByRole('button', {name: /^Open conciv chat/})).toBeVisible()
+    expect(screen.queryByRole('button', {name: /^Show conciv launcher/})).not.toBeInTheDocument()
+
+    expect(
+      await engine.session.tool('agent_act').call({steps: [{ref: 'conciv launcher', action: 'dock', args: ['left']}]}),
+    ).toEqual(expect.objectContaining({ok: true}))
+    await userEvent.click(page.getByRole('button', {name: /^Show conciv launcher/}))
+    await expect
+      .poll(() => screen.getAllByRole('dialog', {name: 'conciv chat agent'}).at(-1)?.getBoundingClientRect().left)
+      .toBe(0)
+    expect(await engine.session.tool('agent_act').call({steps: [{ref: 'conciv launcher', action: 'float'}]})).toEqual(
+      expect.objectContaining({ok: true}),
+    )
+    await expect
+      .poll(() => screen.getAllByRole('dialog', {name: 'conciv chat agent'}).at(-1)?.getBoundingClientRect().left)
+      .toBeGreaterThan(0)
+    expect(screen.getAllByRole('button', {name: /^Minimize conciv chat/}).at(-1)).toBeVisible()
     expect(screen.queryByRole('button', {name: /^Show conciv launcher/})).not.toBeInTheDocument()
   })
 })

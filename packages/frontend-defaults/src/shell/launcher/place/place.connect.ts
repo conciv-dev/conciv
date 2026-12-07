@@ -53,14 +53,20 @@ function connect(service: PlaceService, normalize: typeof normalizeProps): Place
     send(event) {
       send(event)
     },
-    getRootProps: getLauncherProps,
+    getRootProps() {
+      return normalize.element({
+        ...parts.root.attrs,
+        id: dom.getRootId(scope),
+        'data-phase': phase,
+        'data-place': place.kind,
+      })
+    },
     getLauncherProps,
     getTabProps() {
       return normalize.button({
         ...parts.tab.attrs,
         id: dom.getTabId(scope),
         type: 'button',
-        'data-ownedby': scope.id,
         'data-phase': phase,
         'data-place': place.kind,
       })
