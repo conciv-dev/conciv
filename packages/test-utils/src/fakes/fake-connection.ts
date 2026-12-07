@@ -12,6 +12,7 @@ import {
 import type {EngineConnection, EngineTrust, ReachabilityListener, RpcClientContext, TrustListener} from '@conciv/client'
 import type {EngineClient} from '@conciv/client'
 import {lookup} from './fake-router.js'
+import {aborted} from './fake-channel.js'
 import type {FakeConnectOptions} from './fake-types.js'
 
 const SOCKET_NOT_OPEN_MESSAGE = 'Cannot send message, WebSocket is not open.'
@@ -106,7 +107,12 @@ export function fakeConnection(
     try {
       const result: unknown = await callProcedure(procedure, input, {signal: ended})
       if (!isAsyncIterable(result)) access.links.delete(lifetime)
-      return result
+      return heldOpen(result, path, {
+        link: lifetime.signal,
+        caller: signal,
+        up: () => access.up?.promise,
+        reopen: () => invoke(path, input, signal),
+      })
     } catch (error) {
       access.links.delete(lifetime)
       if (refusedTrust(error)) dispatch({type: 'unauthorized', token: sent})
@@ -186,8 +192,34 @@ export function fakeConnection(
   }
 }
 
-function isAsyncIterable(value: unknown): boolean {
+function isAsyncIterable(value: unknown): value is AsyncIterable<unknown> {
   return typeof value === 'object' && value !== null && Symbol.asyncIterator in value
+}
+
+function heldOpen(result: unknown, path: readonly string[], dropped: DroppedStream): unknown {
+  if (!isAsyncIterable(result) || path[0] === 'chat') return result
+  return reopenedAfterDrop(result, dropped)
+}
+
+type DroppedStream = {
+  readonly link: AbortSignal
+  readonly caller: AbortSignal | undefined
+  readonly up: () => Promise<void> | undefined
+  readonly reopen: () => Promise<unknown>
+}
+
+async function* reopenedAfterDrop(stream: AsyncIterable<unknown>, dropped: DroppedStream): AsyncGenerator<unknown> {
+  const droppedByLink = (): boolean => dropped.link.aborted && dropped.caller?.aborted !== true
+  try {
+    yield* stream
+  } catch (error) {
+    if (!droppedByLink()) throw error
+  }
+  if (!droppedByLink()) return
+  await Promise.race([dropped.up(), ...(dropped.caller === undefined ? [] : [aborted(dropped.caller)])])
+  if (dropped.caller?.aborted === true) return
+  const reopened = await dropped.reopen()
+  if (isAsyncIterable(reopened)) yield* reopened
 }
 
 export function endLinks(access: Access): void {
