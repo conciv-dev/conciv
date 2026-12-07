@@ -102,7 +102,7 @@ function reportStartFailure(error: unknown): never {
 
 export function createConcivUnplugin(builtins: Builtins = {}): UnpluginInstance<ConcivConfig | undefined> {
   return createUnplugin<ConcivConfig | undefined>((options = {}) => {
-    const logLevel = startHostLog(options.logLevel)
+    const logLevel = startHostLog(options.logLevel, options.logRedact)
     const logRedact = readLogRedact({env: process.env.CONCIV_LOG_REDACT, config: options.logRedact})
     const askedPort = options.port ?? CONCIV_DEFAULT_PORT
     const state: {slot: EngineSlot} = {slot: {stage: 'idle'}}

@@ -30,6 +30,8 @@ function setLevel(rpc: EngineClient, level: LogLevel, scope: LogLevelScope): Pro
   return rpc.logs.setLevel({level, scope})
 }
 
+const RedactSwitchSchema = z.enum(['on', 'off'])
+
 const levelCommand = handler(
   command(
     name('level'),
@@ -48,6 +50,19 @@ const levelCommand = handler(
   ),
   ({level, scope}, target) =>
     runRpc(target, (rpc) => (level === undefined ? currentLevels(rpc) : setLevel(rpc, level, scope ?? 'all'))),
+)
+
+const redactCommand = handler(
+  command(
+    name('redact'),
+    description('Print whether conciv masks values in its logs, or switch it: on or off.'),
+    argument(name('redact'), description('on or off; omit it to print it'), schema(RedactSwitchSchema.optional())),
+    envelopeFlag,
+  ),
+  ({redact}, target) =>
+    runRpc(target, (rpc) =>
+      redact === undefined ? currentLevels(rpc) : rpc.logs.setRedact({redact: redact === 'on'}),
+    ),
 )
 
 function either(options: readonly string[]): string {
@@ -210,6 +225,7 @@ const logsCommand = command(
   viewFlag,
   queryCommand,
   levelCommand,
+  redactCommand,
   fieldsCommand,
   cleanupCommand,
 )

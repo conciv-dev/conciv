@@ -2,7 +2,7 @@ import {parse, printHelp, printVersion} from '@bomb.sh/router'
 import {z} from 'zod'
 import {ToolCommandSignatureSchema} from '@conciv/protocol'
 import {SessionId} from '@conciv/types/chat-types'
-import {readLogLevel, type LogLevel} from '@conciv/types/config-types'
+import {readLogLevel, readLogRedact, type LogLevel} from '@conciv/types/config-types'
 import {routeFailure} from './arguments.js'
 import {readableOutput, writeFailure, writeOutcome} from './envelope.js'
 import {startCliLog} from './log.js'
@@ -17,6 +17,8 @@ const TAB_FLAG = '--tab'
 
 const LOG_LEVEL_FLAG = '--log-level'
 
+const LOG_REDACT_FLAG = '--log-redact'
+
 const VERBOSE_FLAG = '--verbose'
 
 const JSON_FLAG = '--json'
@@ -29,7 +31,7 @@ type Parsed = ReturnType<typeof parse<typeof main>>
 
 export async function runCli(app: typeof main, argv: string[]): Promise<number> {
   try {
-    startCliLog(flaggedLogLevel(argv))
+    startCliLog(flaggedLogLevel(argv), flaggedLogRedact(argv))
     const tab = SessionId.safeParse(readFlag(argv, TAB_FLAG)).data ?? null
     const result = await settle(parse(app, {argv}), {tab})
     if (!result.ok) throw await routeFailure(result)
@@ -83,4 +85,9 @@ function readableFailures(argv: string[]): boolean {
 function flaggedLogLevel(argv: string[]): LogLevel {
   const verbose = readFlags(argv).includes(VERBOSE_FLAG) ? 'debug' : undefined
   return readLogLevel({flag: readFlag(argv, LOG_LEVEL_FLAG) ?? verbose, env: process.env.CONCIV_LOG_LEVEL})
+}
+
+function flaggedLogRedact(argv: string[]): boolean {
+  const flag = readFlags(argv).includes(LOG_REDACT_FLAG) ? true : undefined
+  return readLogRedact({flag, env: process.env.CONCIV_LOG_REDACT})
 }

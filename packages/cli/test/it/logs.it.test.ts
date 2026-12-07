@@ -7,7 +7,7 @@ import {renderFields, renderQuery} from '../../src/logs-view.js'
 import {cli, cliInTerminal} from '../utils/cli.js'
 
 describe('reading the stored logs from the terminal', () => {
-  it("conciv logs query passes its predicate, --grep, --since, --sort, --limit and --cursor to the engine, counts with --group-by and --bucket, lists a field's top values with fields --key, points at a bad predicate, prints JSON off a terminal and a table on one, and a predicate cannot be followed", async ({
+  it("conciv logs query passes its predicate, --grep, --since, --sort, --limit and --cursor to the engine, counts with --group-by and --bucket, lists a field's top values with fields --key, points at a bad predicate, prints JSON off a terminal and a table on one, and a predicate cannot be followed, and logs redact switches and prints redaction", async ({
     createEngine,
   }) => {
     const plain = (text: string) => stripVTControlCharacters(text).trimEnd().split('\n')
@@ -178,5 +178,10 @@ describe('reading the stored logs from the terminal', () => {
       ok: false,
       error: expect.objectContaining({kind: 'user', message: 'Unknown flag --follow for conciv logs query.'}),
     })
+
+    const switched = await cli(['logs', 'redact', 'on'], {engine})
+    expect(JSON.parse(switched.stdout)).toMatchObject({ok: true, data: {redact: true}})
+    const printed = await cli(['logs', 'redact'], {engine})
+    expect(JSON.parse(printed.stdout)).toMatchObject({ok: true, data: {redact: true}})
   })
 })
