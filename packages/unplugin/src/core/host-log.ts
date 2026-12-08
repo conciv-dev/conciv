@@ -40,8 +40,11 @@ export function startHostLog(options: ConcivConfig, root: string): HostLog {
 
 export function drainHostLogToEngine(options: ConcivConfig, root: string, engine: Engine): Engine {
   const draining = {current: true}
+  const drainWhileRunning = (context: DrainContext): void => {
+    if (draining.current) engine.logs.drain(context)
+  }
   const drainTo = (logs: EffectiveLogs): void => {
-    if (draining.current) applyHostLog(logs, engine.logs.drain)
+    if (draining.current) applyHostLog(logs, drainWhileRunning)
   }
   drainTo(readHostLogs(options, root))
   engine.logs.changes(() => drainTo(engine.logs.current()))
@@ -49,7 +52,6 @@ export function drainHostLogToEngine(options: ConcivConfig, root: string, engine
     ...engine,
     stop: async () => {
       draining.current = false
-      applyHostLog(readHostLogs(options, root))
       await engine.stop()
     },
   }
