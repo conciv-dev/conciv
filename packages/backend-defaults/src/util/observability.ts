@@ -27,6 +27,8 @@ function defaultRetention(): Retention {
 
 const UNSET = effectiveLogs({env: {}, project: {}, global: {}, config: {}})
 
+const OTLP_FLUSH_WAIT = '3 seconds'
+
 export function layer(
   options: Options,
   logs: EffectiveLogs = UNSET,
@@ -45,7 +47,9 @@ export function layer(
     Effect.gen(function* () {
       const store = yield* LogStore.Service
       const otlp = Otlp.otlpDrain(options, app, run)
-      yield* Effect.addFinalizer(() => Effect.promise(async () => otlp?.flush()))
+      yield* Effect.addFinalizer(() =>
+        Effect.promise(async () => otlp?.flush()).pipe(Effect.timeout(OTLP_FLUSH_WAIT), Effect.ignore),
+      )
       const drain = (context: DrainContext): void => {
         store.drain(context)
         otlp?.(context)
