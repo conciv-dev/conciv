@@ -1068,6 +1068,12 @@ function logVital(capture: Capture, metric: MetricType): void {
   capture.log[metric.rating === 'poor' ? 'warn' : 'info'](fields)
 }
 
+function makeVitalReporter(vitals: {capture: Capture | undefined}): (metric: MetricType) => void {
+  return (metric) => {
+    if (vitals.capture !== undefined) logVital(vitals.capture, metric)
+  }
+}
+
 const pageCapture = Effect.fnUntraced(function* (capture: Capture) {
   yield* Effect.acquireRelease(
     Effect.sync(() => {
@@ -1081,15 +1087,13 @@ const pageCapture = Effect.fnUntraced(function* (capture: Capture) {
     }),
     (observer) => Effect.sync(() => observer.disconnect()),
   )
-  const vitals = {open: true}
+  const vitals: {capture: Capture | undefined} = {capture}
   yield* Effect.addFinalizer(() =>
     Effect.sync(() => {
-      vitals.open = false
+      vitals.capture = undefined
     }),
   )
-  const report = (metric: MetricType): void => {
-    if (vitals.open) logVital(capture, metric)
-  }
+  const report = makeVitalReporter(vitals)
   onLCP(report)
   onINP(report)
   onCLS(report)
