@@ -5086,9 +5086,6 @@ importers:
       '@clack/prompts':
         specifier: 'catalog:'
         version: 1.8.1
-      '@conciv/errors':
-        specifier: workspace:*
-        version: link:../errors
       '@internal/brand':
         specifier: workspace:*
         version: link:../brand

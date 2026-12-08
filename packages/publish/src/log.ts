@@ -1,5 +1,5 @@
-import {startLogger} from '@conciv/errors'
-import {evlogLoggerLayer} from '@conciv/errors/effect-log'
+import {Layer, Logger, References} from 'effect'
+import {initLogger, log} from 'evlog'
 import {z} from 'zod'
 
 const LogLevelSchema = z.enum(['off', 'error', 'warn', 'info', 'debug', 'trace'])
@@ -34,10 +34,27 @@ export function flaggedLogLevel(args: {
   })
 }
 
+type Severity = Logger.Options<unknown>['logLevel']
+
+const writers: Partial<Record<Severity, (tag: string, message: string) => void>> = {
+  Trace: (tag, message) => log.trace(tag, message),
+  Debug: (tag, message) => log.debug(tag, message),
+  Info: (tag, message) => log.info(tag, message),
+  Warn: (tag, message) => log.warn(tag, message),
+  Error: (tag, message) => log.error(tag, message),
+  Fatal: (tag, message) => log.error(tag, message),
+}
+
+function readText(message: unknown): string {
+  const parts: readonly unknown[] = Array.isArray(message) ? message : [message]
+  return parts.map((part) => (typeof part === 'string' ? part : JSON.stringify(part))).join(' ')
+}
+
 export function publishLogs(tag: string, level: LogLevel) {
-  startLogger(level, {
+  initLogger({
+    enabled: level !== 'off',
+    ...(level === 'off' ? {} : {minLevel: level}),
     env: {service: 'conciv-publish'},
-    redact: false,
     pretty: false,
     silent: true,
     _suppressDrainWarning: true,
@@ -45,5 +62,15 @@ export function publishLogs(tag: string, level: LogLevel) {
       process.stderr.write(`${JSON.stringify(event)}\n`)
     },
   })
-  return evlogLoggerLayer({tag})
+  const evlog = Logger.make((options) => {
+    const write = writers[options.logLevel]
+    if (!write) return
+    const {message, annotations} = Logger.formatStructured.log(options)
+    const owner = typeof annotations['package'] === 'string' ? `${annotations['package']}: ` : ''
+    write(tag, `${owner}${readText(message)}`)
+  })
+  return Layer.mergeAll(
+    Logger.layer([evlog], {mergeWithExisting: false}),
+    Layer.succeed(References.MinimumLogLevel, 'All'),
+  )
 }
