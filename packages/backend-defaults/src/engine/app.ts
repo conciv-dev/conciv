@@ -70,6 +70,7 @@ import {
   Exit,
   Fiber,
   FiberHandle,
+  FiberSet,
   FiberMap,
   type Layer,
   Option,
@@ -825,6 +826,12 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
       ),
     )
     .catch(startFailed([]))
+  const logListenersScope = await pluginHost
+    .runPromise(Scope.fork(pluginHost.scope, 'sequential'))
+    .catch(startFailed([]))
+  const runLogListener = await Effect.runPromiseWith(observability.context)(
+    FiberSet.makeRuntime().pipe(Scope.provide(logListenersScope)),
+  ).catch(startFailed([]))
   const idleScope = await pluginHost.runPromise(Scope.fork(pluginHost.scope, 'sequential')).catch(startFailed([]))
   const idleTriggers = await pluginHost
     .runPromise(FiberMap.make<SessionId>().pipe(Scope.provide(idleScope)))
@@ -1125,6 +1132,7 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
           disposeStep('closePlugins', plugins.closePlugins),
           disposeStep('stopHubUpdate', () => pluginHost.runPromise(Scope.close(hubScope, Exit.void))),
           disposeStep('closeIdleTriggers', () => pluginHost.runPromise(Scope.close(idleScope, Exit.void))),
+          disposeStep('stopLogListeners', () => pluginHost.runPromise(Scope.close(logListenersScope, Exit.void))),
           disposeStep('stopPrograms', () => pluginHost.runPromise(programs.stop)),
           disposeStep('stopOutsideCalls', () => pluginHost.runPromise(Scope.close(outsideScope, Exit.void))),
           disposeStep('closePermissions', plugins.closePermissions),
@@ -1191,13 +1199,11 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
         current: logSettings.read,
         drain: logSettings.drain,
         changes: (listener: () => void) =>
-          void Effect.runForkWith(observability.context)(
-            LogSettings.Service.use((logs) =>
-              logs.changes.pipe(
-                Stream.runForEach(() =>
-                  Effect.try({try: listener, catch: (error) => error}).pipe(
-                    Effect.catch((error) => Effect.logError('[core] a log settings listener failed', {error})),
-                  ),
+          void runLogListener(
+            logSettings.changes.pipe(
+              Stream.runForEach(() =>
+                Effect.try({try: listener, catch: (error) => error}).pipe(
+                  Effect.catch((error) => Effect.logError('[core] a log settings listener failed', {error})),
                 ),
               ),
             ),
