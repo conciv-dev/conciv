@@ -63,9 +63,11 @@ function readSpans(body: string): Span[] {
 
 export function startCollector() {
   const received: Span[] = []
+  const logBodies: string[] = []
   const server = createServer(async (request, response) => {
     const body = await text(request)
     if (request.url === '/v1/traces') received.push(...readSpans(body))
+    if (request.url === '/v1/logs') logBodies.push(body)
     response.writeHead(200, {'content-type': 'application/json'}).end('{}')
   })
   server.listen(0, '127.0.0.1')
@@ -76,6 +78,7 @@ export function startCollector() {
       return `http://127.0.0.1:${typeof address === 'object' && address !== null ? address.port : 0}`
     },
     spans: (): readonly Span[] => [...received],
+    logBodies: (): readonly string[] => [...logBodies],
     close: () => new Promise<void>((resolve) => server.close(() => resolve())),
   }
 }

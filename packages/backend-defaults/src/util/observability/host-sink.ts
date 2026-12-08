@@ -2,6 +2,7 @@ import {Effect, Formatter, Logger} from 'effect'
 import {invert} from 'es-toolkit'
 import type {WideEvent} from 'evlog'
 import type {EventLevel} from '@conciv/protocol'
+import {redactLogFields} from './redact.js'
 
 export type LogLevel = EventLevel
 
@@ -82,7 +83,7 @@ function describeError(value: unknown): unknown {
   return value instanceof Error ? `${value.name}: ${value.message}${value.stack ? `\n${value.stack}` : ''}` : value
 }
 
-export function storeLogger(drain: (event: WideEvent) => void, environment: string) {
+export function storeLogger(drain: (event: WideEvent) => void, environment: string, redacting: () => boolean) {
   return Logger.make((options) => {
     const level = levelNames[options.logLevel]
     if (!level) return
@@ -90,22 +91,27 @@ export function storeLogger(drain: (event: WideEvent) => void, environment: stri
     if (entry.attributes?.['source'] === 'client') return
     const {error, ...attributes} = entry.attributes ?? {}
     const failure = error ?? entry.cause
+    const fields = {
+      message: entry.message,
+      ...attributes,
+      ...(failure === undefined ? {} : {error: describeError(failure)}),
+    }
     drain({
       timestamp: options.date.toISOString(),
       level,
       service: 'conciv-engine',
       environment,
       source: 'engine',
-      message: entry.message,
-      ...attributes,
-      ...(failure === undefined ? {} : {error: describeError(failure)}),
+      ...(redacting() ? redactLogFields(fields) : fields),
     })
   })
 }
 
-export function hostLogger(emit: LogWriter) {
+export function hostLogger(emit: LogWriter, redacting: () => boolean) {
   return Logger.make((options) => {
     const level = levelNames[options.logLevel]
-    if (level) emitSafely(emit, readEntry(options, level))
+    if (!level) return
+    const entry = readEntry(options, level)
+    emitSafely(emit, redacting() ? redactLogFields({...entry, cause: describeError(entry.cause)}) : entry)
   })
 }

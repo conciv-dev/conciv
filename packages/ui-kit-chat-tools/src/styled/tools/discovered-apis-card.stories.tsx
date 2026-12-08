@@ -64,7 +64,7 @@ function fenceText(group: HTMLElement): string {
 }
 
 function frame(child: JSX.Element): JSX.Element {
-  return <div class="p-4 w-[34rem] [background:var(--chat-bg)] [font-family:var(--chat-font)]">{child}</div>
+  return <div class="w-[34rem] [background:var(--chat-bg)] [font-family:var(--chat-font)] p-4">{child}</div>
 }
 
 export const List: Story = {
@@ -87,9 +87,7 @@ export const Detail: Story = {
     await expect(c.getByText('Inspected canvas_draw')).toBeVisible()
     await userEvent.click(c.getByRole('button', {name: /Inspected/}))
     await waitFor(() => expect(c.getAllByText('Draw elements onto the agent draft.').length).toBeGreaterThan(0))
-    await waitFor(() =>
-      expect(fenceText(c.getByRole('group', {name: 'TypeScript'}))).toContain('Promise<{ids: string[]}>'),
-    )
+    await waitFor(() => expect(fenceText(c.getByRole('group', {name: 'ts'}))).toContain('Promise<{ids: string[]}>'))
     await expect(c.getByLabelText('complete')).toBeInTheDocument()
   },
 }

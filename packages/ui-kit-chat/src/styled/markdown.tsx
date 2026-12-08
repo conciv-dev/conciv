@@ -34,7 +34,7 @@ function FenceShell(props: CodeFenceProps): JSX.Element {
   const title = () => props.title ?? props.language
   const code = () => (props.code.endsWith('\n') ? props.code.slice(0, -1) : props.code)
   return (
-    <CodeBlock label={title()} text={code()} maxHeight="log" collapsed={props.collapsed}>
+    <CodeBlock label={title()} text={code()} maxHeight={props.collapsed ? 'log' : 'scroll'} collapsed={props.collapsed}>
       <CodeBlockHeader>
         <CodeBlockTitle icon={<CodeXml class="shrink-0 size-3.5" aria-hidden="true" />}>{title()}</CodeBlockTitle>
         <CodeBlockActions>
@@ -55,10 +55,6 @@ export function CodeFence(props: CodeFenceProps): JSX.Element {
 
 export function preloadMarkdownRenderer(): void {
   void MarkdownRenderer.preload()
-}
-
-export function warmHighlighter(): void {
-  void loadRenderer().then((renderer) => renderer.warmHighlighter())
 }
 
 export function Markdown(props: MarkdownProps): JSX.Element {

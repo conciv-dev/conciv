@@ -29,4 +29,9 @@ export default defineConfig([
     define: {'process.env.NODE_ENV': '"production"'},
     deps: {alwaysBundle: [/^@tanstack\/ai-(client|solid)(\/|$)/], dts: {alwaysBundle: []}},
   },
+  {
+    ...shared,
+    entry: ['src/magic-link.ts'],
+    clean: false,
+  },
 ])

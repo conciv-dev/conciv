@@ -2,7 +2,7 @@ import type {SettingsSnapshot} from '@conciv/protocol'
 import {channel} from './fake-channel.js'
 import type {Call, FakeEngineOptions} from './fake-types.js'
 
-export function createSettings(initial: FakeEngineOptions['settings']) {
+export function createSettings(initial: FakeEngineOptions['settings'], written: () => void) {
   const snapshots = new Map<string, SettingsSnapshot>()
   const changes = channel<{key: string; snapshot: SettingsSnapshot}>()
   const settingsKey = (input: {scope: string; namespace: string}): string => `${input.scope}:${input.namespace}`
@@ -16,6 +16,7 @@ export function createSettings(initial: FakeEngineOptions['settings']) {
     const snapshot = {generation: 'fake', version: read(input).version + 1, value}
     snapshots.set(settingsKey(input), snapshot)
     changes.push({key: settingsKey(input), snapshot})
+    written()
     return snapshot
   }
   return {

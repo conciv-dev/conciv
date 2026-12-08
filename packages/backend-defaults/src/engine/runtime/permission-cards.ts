@@ -1,8 +1,6 @@
 import type {ToolDomain} from '../../backend-defaults.js'
-import type {ChatPendingApproval} from '@conciv/protocol'
 import type {ConcivDb} from '../../db/connection.js'
 import type {HarnessPermissionAsk, HarnessPermissionVerdict} from '@conciv/types/harness-types'
-import {approvalRequestedEvent, approvalSettledEvent, type ChatEvent} from '@conciv/types/chat-event-types'
 import {SessionId, type PermissionRule} from '@conciv/types/chat-types'
 import {
   Agent,
@@ -17,15 +15,13 @@ import {
   Tool,
 } from '@conciv/backend-app-api'
 import {CodeModeCatalog, CodeModeInstructions, InstructionState, SkillInstructions} from '../../backend-defaults.js'
-import {Effect, Layer, Option, Ref, Schema} from 'effect'
+import {Effect, Layer, Option, Schema} from 'effect'
 import * as Identifier from '@conciv/protocol/schema/identifier'
 import {instructionsErrors, permissionErrors} from '@conciv/errors'
 import {EvlogError} from 'evlog'
 import {once} from 'es-toolkit'
 import {storedSessionRules, type StoredRules} from '../sessions/session-rows.js'
 import {loadInstructionEntries} from './instruction-entries.js'
-
-const TITLE_LIMIT = 200
 
 const OUTSIDE_AGENT = 'outside-agent'
 
@@ -37,17 +33,7 @@ export type PermissionAnswer = (
   reply: Permission.Reply,
 ) => Promise<PermissionOutcome>
 
-type CardPublish = (sessionId: SessionId, chunk: ChatEvent) => void
-
-type PermissionCards = {
-  publish: CardPublish
-}
-
 type CardDecision = {approvalId: string; reply: Permission.Reply}
-
-const isAsked = Schema.is(Permission.Event.Asked.data)
-
-const isReplied = Schema.is(Permission.Event.Replied.data)
 
 const decodeRequestId = Schema.decodeUnknownOption(Permission.Id)
 
@@ -94,11 +80,16 @@ export const sessionToolDomain = Effect.fn('core.permissions.toolDomain')(functi
 ): Effect.fn.Return<
   ToolDomain,
   never,
-  Tool.Interface | Agent.Interface | Permission.SessionsInterface | Identifier.Maker
+  Tool.Interface | Agent.Interface | Permission.Interface | Permission.SessionsInterface | Identifier.Maker
 > {
   yield* Effect.annotateCurrentSpan({sessionId})
   const {agent, rules} = yield* sessionRules(sessionId)
-  return {snapshot: yield* (yield* Tool.Service).snapshot(rules), agent, ids: yield* Identifier.Service}
+  return {
+    snapshot: yield* (yield* Tool.Service).snapshot(rules),
+    agent,
+    ids: yield* Identifier.Service,
+    permission: yield* Permission.Service,
+  }
 })
 
 export const currentToolDomain = Effect.fn('core.permissions.currentToolDomain')(function* (
@@ -106,7 +97,12 @@ export const currentToolDomain = Effect.fn('core.permissions.currentToolDomain')
 ): Effect.fn.Return<
   ToolDomain,
   never,
-  Plugin.Interface | Tool.Interface | Agent.Interface | Permission.SessionsInterface | Identifier.Maker
+  | Plugin.Interface
+  | Tool.Interface
+  | Agent.Interface
+  | Permission.Interface
+  | Permission.SessionsInterface
+  | Identifier.Maker
 > {
   yield* Effect.annotateCurrentSpan({sessionId})
   yield* Plugin.awaitActivation
@@ -116,12 +112,12 @@ export const currentToolDomain = Effect.fn('core.permissions.currentToolDomain')
 export const defaultToolDomain = Effect.fn('core.permissions.defaultToolDomain')(function* (): Effect.fn.Return<
   ToolDomain,
   never,
-  Plugin.Interface | Tool.Interface | Agent.Interface | Identifier.Maker
+  Plugin.Interface | Tool.Interface | Agent.Interface | Permission.Interface | Identifier.Maker
 > {
   yield* Plugin.awaitActivation
   const agent = yield* (yield* Agent.Service).select()
   const snapshot = yield* (yield* Tool.Service).snapshot(Permission.merge(agent.info?.permissions ?? [], []))
-  return {snapshot, agent: agent.id, ids: yield* Identifier.Service}
+  return {snapshot, agent: agent.id, ids: yield* Identifier.Service, permission: yield* Permission.Service}
 })
 
 function isMarker(value: unknown): value is Instructions.Unavailable | Instructions.Removed {
@@ -178,88 +174,6 @@ export const pluginInstructions = Effect.fn('core.instructions.load')(function* 
   }
 })
 
-function formatCardTitle(request: Permission.Request): string {
-  const confirm = request.metadata?.confirm
-  const title = typeof confirm === 'string' ? confirm : `${request.action} ${request.resources.join(', ')}`
-  return title.length > TITLE_LIMIT ? `${title.slice(0, TITLE_LIMIT - 1)}…` : title
-}
-
-function buildCard(request: Permission.Request): ChatPendingApproval {
-  return {
-    approvalId: request.id,
-    toolCallId: request.id,
-    toolName: formatCardTitle(request),
-    input: request.metadata ?? {},
-    runId: null,
-    permission: {always: (request.save?.length ?? 0) > 0},
-  }
-}
-
-function showCard(cards: PermissionCards, request: Permission.Request): void {
-  const sessionId = SessionId.parse(request.sessionId)
-  const {toolName, runId: _runId, ...card} = buildCard(request)
-  cards.publish(sessionId, {...approvalRequestedEvent.create({...card, title: toolName}), timestamp: Date.now()})
-}
-
-function dropCard(publish: CardPublish, sessionId: string, requestId: string): void {
-  publish(SessionId.parse(sessionId), {...approvalSettledEvent.create({approvalId: requestId}), timestamp: Date.now()})
-}
-
-function cardWork(cards: PermissionCards, type: string, data: unknown): void {
-  if (type === Permission.Event.Asked.type && isAsked(data)) showCard(cards, data)
-  if (type === Permission.Event.Replied.type && isReplied(data)) dropCard(cards.publish, data.sessionId, data.requestId)
-}
-
-export const followPermissionCards = Effect.fn('core.permissions.followCards')(function* (
-  cards: PermissionCards,
-): Effect.fn.Return<Bus.Unsubscribe, never, Bus.Interface> {
-  const bus = yield* Bus.Service
-  return yield* bus.listen((event) =>
-    Effect.try({try: () => cardWork(cards, event.type, event.data), catch: (error) => error}).pipe(
-      Effect.catch((error) =>
-        Effect.logError('[core] the permission card could not be updated').pipe(
-          Effect.annotateLogs({event: event.type, error: error instanceof Error ? error.message : String(error)}),
-        ),
-      ),
-    ),
-  )
-})
-
-export const pendingPermissionCards = Effect.fn('core.permissions.pendingCards')(function* (
-  sessionId: SessionId,
-): Effect.fn.Return<ChatPendingApproval[], never, Permission.Interface> {
-  yield* Effect.annotateCurrentSpan({sessionId})
-  const requests = yield* Permission.Service.use((permission) =>
-    permission.forSession(SessionSchema.Id.make(sessionId)),
-  )
-  return requests.map(buildCard)
-})
-
-export function settlingAsks<A, E, R>(
-  sessionId: SessionId,
-  effect: Effect.Effect<A, E, R>,
-  publish: CardPublish,
-): Effect.Effect<A, E, R | Bus.Interface | Permission.Interface> {
-  return Effect.gen(function* () {
-    const asked = yield* Ref.make<readonly string[]>([])
-    const unsubscribe = yield* (yield* Bus.Service).listen((event) => {
-      const data = event.data
-      if (event.type !== Permission.Event.Asked.type || !isAsked(data) || data.sessionId !== sessionId)
-        return Effect.void
-      return Ref.update(asked, (ids) => [...ids, data.id])
-    })
-    const settleLeft = Effect.gen(function* () {
-      yield* unsubscribe
-      const open = yield* Permission.Service.use((permission) =>
-        permission.forSession(SessionSchema.Id.make(sessionId)),
-      )
-      const left = (yield* Ref.get(asked)).filter((id) => !open.some((request) => request.id === id))
-      left.forEach((id) => dropCard(publish, sessionId, id))
-    })
-    return yield* effect.pipe(Effect.ensuring(settleLeft))
-  }).pipe(Effect.withSpan('core.permissions.settleAsks', {attributes: {sessionId}}))
-}
-
 function refused(message: string): HarnessPermissionVerdict {
   return {allowed: false, message}
 }
@@ -267,11 +181,10 @@ function refused(message: string): HarnessPermissionVerdict {
 export const askForHarness = Effect.fn('core.permissions.askForHarness')(function* (
   sessionId: SessionId,
   ask: HarnessPermissionAsk,
-  publish: CardPublish,
-): Effect.fn.Return<HarnessPermissionVerdict, never, Permission.Interface | Bus.Interface> {
+): Effect.fn.Return<HarnessPermissionVerdict, never, Permission.Interface> {
   yield* Effect.annotateCurrentSpan({sessionId})
   const asked = `${ask.action} ${ask.resources.join(', ')}`
-  const assert = Permission.Service.use((permission) =>
+  return yield* Permission.Service.use((permission) =>
     permission.assert({
       sessionId: SessionSchema.Id.make(sessionId),
       action: ask.action,
@@ -279,6 +192,7 @@ export const askForHarness = Effect.fn('core.permissions.askForHarness')(functio
       save: [],
       fallback: 'ask',
       metadata: ask.metadata,
+      ...(ask.toolCallId === undefined ? {} : {source: {type: 'tool', messageId: undefined, id: ask.toolCallId}}),
     }),
   ).pipe(
     Effect.as<HarnessPermissionVerdict>({allowed: true}),
@@ -287,7 +201,6 @@ export const askForHarness = Effect.fn('core.permissions.askForHarness')(functio
       Permission.isDeclined(defect) ? Effect.succeed(refused(`The user rejected ${asked}.`)) : Effect.die(defect),
     ),
   )
-  return yield* settlingAsks(sessionId, assert, publish)
 })
 
 export const answerPermission = Effect.fn('core.permissions.answer')(function* (
@@ -330,11 +243,11 @@ export const assertOutsideAgent = Effect.fn('core.permissions.assertOutsideAgent
 })
 
 export async function decidePermissionCard(
-  deps: {answer: PermissionAnswer; publish: CardPublish},
+  deps: {answer: PermissionAnswer; cancelDead: (sessionId: SessionId) => Promise<void>},
   sessionId: SessionId,
   decision: CardDecision,
 ): Promise<boolean> {
   const outcome = await deps.answer(sessionId, decision.approvalId, decision.reply)
-  if (outcome === 'gone') dropCard(deps.publish, sessionId, decision.approvalId)
+  if (outcome === 'gone') await deps.cancelDead(sessionId)
   return outcome === 'replied'
 }

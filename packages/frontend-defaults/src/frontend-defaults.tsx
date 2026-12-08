@@ -25,10 +25,12 @@ import {
 import {createConcivRouter, disposeConcivRouter, type ConcivRouterConfig} from './router.js'
 import {parseConcivSettings, type ConcivSettings} from './data/settings.js'
 import {styleRoot} from './lib/shadow.js'
+import {consumeMagicLinkCode} from '@conciv/client/magic-link'
 import {createEngineLogin, engineConnected} from './app/engine-login.js'
 import {reserveComposedPlugins, type ComposedPlugin} from './runtime/plugin/root.js'
 import {withShellBuiltins, type BuiltinPlugins} from './runtime/plugin/builtins.js'
-import type {ConcivTimings, EngineBinding, Platform} from './app/platform.js'
+import type {EngineBinding, Platform} from './app/platform.js'
+import {readLogLevel, readLogRedact} from '@conciv/types/config-types'
 import {persistWidgetHistory, type WidgetHistoryKey} from './runtime/persistence/widget-history.js'
 import {widgetErrors} from '@conciv/errors'
 
@@ -171,10 +173,14 @@ function readRebindApiBase(apiBase: string): string | undefined {
 function followWidgetLog(
   client: EngineClient,
   connection: EngineConnection | undefined,
-  timings: ConcivTimings | undefined,
+  platform: Pick<Platform, 'timings' | 'logLevel' | 'logRedact'>,
 ): void {
   const logs = new AbortController()
-  startWidgetLog(client, connection, logs.signal, {batchIntervalMs: timings?.logBatchMs})
+  startWidgetLog(client, connection, logs.signal, {
+    batchIntervalMs: platform.timings?.logBatchMs,
+    pageLevel: readLogLevel({config: platform.logLevel}),
+    pageRedact: readLogRedact({config: platform.logRedact}),
+  })
   onCleanup(() => logs.abort())
 }
 
@@ -210,8 +216,8 @@ function BoundApp(props: AppParts & {binding: EngineBinding}): JSX.Element {
   const connection = (): EngineConnection => binding().connection
   const session = {read: (): string | null => null}
   const client = makeEngineRpcClient(callsOnceConnected(connection), () => session.read())
-  followWidgetLog(client, connection(), platform.timings)
-  const login = createEngineLogin(connection)
+  followWidgetLog(client, connection(), platform)
+  const login = createEngineLogin(connection, platform.loginCode ?? consumeMagicLinkCode())
   const navigation = navigationHistory(platform.navigation)
   const leaveHistory = followWidgetHistory(navigation.stored, connection, widgetHistoryKey(platform))
   const connectionGeneration = createMemo(
@@ -281,7 +287,7 @@ function ServersApp(props: AppParts): JSX.Element {
   const connection = (): EngineConnection | undefined => binding()?.connection
   const session = {read: (): string | null => null}
   const client = makeEngineRpcClient(connection, () => session.read())
-  followWidgetLog(client, connection(), platform.timings)
+  followWidgetLog(client, connection(), platform)
   const navigation = {...navigationHistory(platform.navigation), settled: Promise.resolve()}
   const router = createConcivRouter({
     ...routerConfig(

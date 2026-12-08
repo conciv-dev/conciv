@@ -2,7 +2,7 @@
 
 ## Overview
 
-Source of `@conciv/home`: the home db schema, its opener and queries, the shared migration lock (`migration-lock.ts`), the engine health check, and the Node helpers for a project's state dir (`state-dir.ts`) and its trusted browsers file (`engine-trust.ts`).
+Source of `@conciv/home`: the home db schema, its opener and queries, the saved log settings reader (`log-settings.ts`), the shared migration lock (`migration-lock.ts`), the engine health check, and the Node helpers for a project's state dir (`state-dir.ts`) and its trusted browsers file (`engine-trust.ts`).
 
 ## Invariants
 
@@ -14,6 +14,7 @@ Source of `@conciv/home`: the home db schema, its opener and queries, the shared
 - `home.ts:checkEngines(home, {timeoutMs, roots?})` - with `roots`, checks only the rows whose root is listed (a caller asking the unreachable ones again with a longer timeout); retires a row whose pid is dead or whose root is gone, else GETs `<origin>/health` for every listed engine in parallel: matching `id` is live; refused or another `id` retires the row; a body that is not engine JSON or a timeout reports it unreachable. Health is read from the JSON only, never from error text.
 - `registry/home-db.ts:prepareHome` refuses (`home.FOLDER_REFUSED`) a home folder that is a symlink, not a directory, or owned by another uid. `openHomeDb` sets WAL and applies `homeMigrations` with drizzle's `migrateSync` through `registry/migrated-db.ts:openMigratedDb`, holding `BEGIN EXCLUSIVE` on a sibling `home.lock` sqlite file, so concurrent openers (threads or processes) migrate one at a time and each later one finds the migrations recorded. The lock is a separate file because `migrateSync` issues its own `BEGIN` on `home.db` and reads the applied migrations before it, so two unserialized openers both run `CREATE TABLE`; and a fresh file's `PRAGMA journal_mode = WAL` returns `database is locked` at once, without the busy timeout, when two connections race the switch. A lock held past the 5000 ms busy timeout fails the open with `database is locked`.
 - `registry/home-db.ts:retireEngine` only sets `deletedAt`; no home db query deletes rows.
+- `log-settings.ts:savedLogs(sources, {home, stateDir})` - reads `<home>/settings/conciv.json` and `<stateDir>/settings/conciv.json` synchronously and applies `effectiveLogs` of `@conciv/types/config-types` (env, then project, then global, then config, then `error`/off); a missing, unreadable or non-object file reads as empty, as the engine's settings storage reads it. `projectLogs({root, stateRoot?, homeDir?, config?, env})` resolves the folders the way the engine does (`stateRoot`, else `CONCIV_STATE_ROOT`, else `root`; `concivHome`; no `root` reads only the home's file) and reads the env with `readLogEnv` (exact case). The engine, the bundler host, the CLI and `conciv-try` all read through it.
 
 ## Side Effects
 

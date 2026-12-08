@@ -155,7 +155,7 @@ function built(build: Effect.Success<typeof makeBuild>, runtime: IosRuntime, inp
   return build(runtime, input).pipe(Effect.catch(toolFailure))
 }
 
-type Registration = Pick<Context, 'agent' | 'options' | 'permission' | 'servers' | 'session' | 'tool' | 'location'>
+type Registration = Pick<Context, 'agent' | 'options' | 'servers' | 'session' | 'tool' | 'location'>
 
 function builtinServerUrl(servers: Context['servers']): string | undefined {
   return servers
@@ -164,16 +164,8 @@ function builtinServerUrl(servers: Context['servers']): string | undefined {
     .find((server) => server?.builtin)?.url
 }
 
-function confirmed(permission: Context['permission'], action: string, tool: Tool.Context) {
-  return permission.assert({
-    action,
-    resources: ['*'],
-    save: ['*'],
-    metadata: {},
-    sessionId: tool.sessionId,
-    agent: tool.agent,
-    source: {type: 'tool', messageId: tool.messageId, id: tool.id},
-  })
+function confirmed(action: string, tool: Tool.Context) {
+  return tool.permission.assert({action, resources: ['*'], save: ['*'], metadata: {}})
 }
 
 export const register = Effect.fn('ios.tools.register')(function* (ctx: Registration) {
@@ -198,7 +190,7 @@ export const register = Effect.fn('ios.tools.register')(function* (ctx: Registra
     action: string,
     tool: Tool.Context,
     work: (runtime: IosRuntime) => Effect.Effect<Output, Tool.Error, Services>,
-  ) => configured((runtime) => confirmed(ctx.permission, action, tool).pipe(Effect.flatMap(() => work(runtime))))
+  ) => configured((runtime) => confirmed(action, tool).pipe(Effect.flatMap(() => work(runtime))))
 
   yield* ctx.agent.transform((editor) => editor.list().forEach((agent) => agent.permissions.push(...ASKING_RULES)))
   yield* ctx.tool.transform((editor) => {

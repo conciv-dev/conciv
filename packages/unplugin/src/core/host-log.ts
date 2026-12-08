@@ -1,10 +1,23 @@
 import {startLogger} from '@conciv/errors'
-import {readLogLevel, type LogLevel} from '@conciv/types/config-types'
+import {projectLogs} from '@conciv/home/log-settings'
+import type {ConcivConfig, EffectiveLogs} from '@conciv/types/config-types'
 
-export function startHostLog(config: LogLevel | undefined): LogLevel {
-  const level = readLogLevel({env: process.env.CONCIV_LOG_LEVEL, config})
-  startLogger(level, {
+export type HostLog = {readonly current: () => EffectiveLogs}
+
+export function readHostLogs(options: ConcivConfig, root: string): EffectiveLogs {
+  return projectLogs({
+    root,
+    stateRoot: options.stateRoot,
+    homeDir: options.homeDir,
+    config: {level: options.logLevel, redact: options.logRedact},
+    env: process.env,
+  })
+}
+
+function applyHostLog(logs: EffectiveLogs): void {
+  startLogger(logs.level, {
     env: {service: 'conciv-unplugin'},
+    redact: logs.redact,
     pretty: false,
     silent: true,
     _suppressDrainWarning: true,
@@ -12,5 +25,9 @@ export function startHostLog(config: LogLevel | undefined): LogLevel {
       process.stderr.write(`${JSON.stringify(event)}\n`)
     },
   })
-  return level
+}
+
+export function startHostLog(options: ConcivConfig, root: string): HostLog {
+  applyHostLog(readHostLogs(options, root))
+  return {current: () => readHostLogs(options, root)}
 }

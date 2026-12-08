@@ -1,4 +1,4 @@
-import {startLogger} from '@conciv/errors'
+import {startLogger, startPageLog} from '@conciv/errors'
 import {log, type DrainContext} from 'evlog'
 import {createDrainPipeline} from 'evlog/pipeline'
 import type {LogLevel} from '@conciv/types/config-types'
@@ -16,9 +16,10 @@ function readEvents(batch: readonly DrainContext[]) {
   })
 }
 
-function applyLevel(level: LogLevel, drain: (context: DrainContext) => void): void {
+function applyLevel(level: LogLevel, redact: boolean, drain: (context: DrainContext) => void): void {
   startLogger(level, {
     env: {service: 'conciv-widget'},
+    redact,
     pretty: false,
     silent: true,
     drain,
@@ -28,13 +29,17 @@ function applyLevel(level: LogLevel, drain: (context: DrainContext) => void): vo
 function followLevels(rpc: EngineClient, drain: (context: DrainContext) => void, signal: AbortSignal): Promise<void> {
   return rpc.logs.level(undefined, {signal}).then(async (levels) => {
     for await (const current of levels) {
-      applyLevel(current.widget, drain)
-      log.debug({action: 'widget log level', message: 'the widget log level is in force', level: current.widget})
+      applyLevel(current.level, current.redact, drain)
+      log.debug({action: 'widget log level', message: 'the widget log level is in force', level: current.level})
     }
   })
 }
 
-export type WidgetLogOptions = {readonly batchIntervalMs?: number | undefined}
+export type WidgetLogOptions = {
+  readonly batchIntervalMs?: number | undefined
+  readonly pageLevel?: LogLevel | undefined
+  readonly pageRedact?: boolean | undefined
+}
 
 export function startWidgetLog(
   rpc: EngineClient,
@@ -50,7 +55,9 @@ export function startWidgetLog(
   })(async (batch) => {
     await rpc.logs.write({events: readEvents(batch)}, {signal})
   })
-  applyLevel('off', drain)
+  const pageLevel = options.pageLevel ?? 'error'
+  const pageRedact = options.pageRedact ?? false
+  startPageLog(pageLevel, pageRedact)
   const live: {following: AbortController | undefined} = {following: undefined}
   const stopFollowing = (): void => {
     live.following?.abort()
@@ -76,7 +83,7 @@ export function startWidgetLog(
     () => {
       unsubscribe?.()
       stopFollowing()
-      applyLevel('off', drain)
+      startPageLog(pageLevel, pageRedact)
     },
     {once: true},
   )

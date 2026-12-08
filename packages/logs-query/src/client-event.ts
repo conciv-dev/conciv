@@ -58,6 +58,6 @@ export function clientEventRow(event: ClientLogEvent, now: number, environment: 
   }
 }
 
-export function keptAtLevel(level: LogLevels['widget'], event: Pick<ClientLogEvent, 'level'>): boolean {
+export function keptAtLevel(level: LogLevels['level'], event: Pick<ClientLogEvent, 'level'>): boolean {
   return level !== 'off' && EventLevel.options.indexOf(event.level) >= EventLevel.options.indexOf(level)
 }

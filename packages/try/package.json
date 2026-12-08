@@ -46,6 +46,7 @@
     "@conciv/backend": "workspace:^",
     "@conciv/errors": "workspace:*",
     "@conciv/harness": "workspace:^",
+    "@conciv/home": "workspace:^",
     "@conciv/types": "workspace:^",
     "citty": "catalog:",
     "effect": "catalog:",

@@ -1,10 +1,16 @@
 import {z} from 'zod'
 import type {RrwebEvent} from './rpc.js'
-import {applyFullSnapshot, applyMutation, describeNode, emptyNodeIndex, type NodeIndex} from './node-index.js'
+import {
+  applyFullSnapshot,
+  applyMutation,
+  describeNode,
+  emptyNodeIndex,
+  MutationEventData,
+  type NodeIndex,
+} from './node-index.js'
 
 const meta = z.object({href: z.string()})
 const fullSnapshot = z.object({node: z.unknown()})
-const mutation = z.looseObject({source: z.literal(0)})
 const click = z.looseObject({source: z.literal(2), type: z.literal(2), id: z.number()})
 const input = z.looseObject({
   source: z.literal(5),
@@ -49,7 +55,8 @@ function typingEntry(state: DistillState, ts: number, typed: z.infer<typeof inpu
 }
 
 function incrementalEntry(state: DistillState, event: RrwebEvent): ActionLogEntry | undefined {
-  if (mutation.safeParse(event.data).success) state.index = applyMutation(state.index, event.data)
+  const mutated = MutationEventData.safeParse(event.data)
+  if (mutated.success) state.index = applyMutation(state.index, mutated.data)
   const ts = event.timestamp
   const clicked = click.safeParse(event.data)
   if (clicked.success) {

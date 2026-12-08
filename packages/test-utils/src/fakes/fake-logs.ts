@@ -1,4 +1,5 @@
 import {Effect, Layer, ManagedRuntime} from 'effect'
+import {effectiveLogs, type EffectiveLogs} from '@conciv/types/config-types'
 import {
   contractError,
   engineContractErrors,
@@ -8,7 +9,7 @@ import {
   type LogsQuery,
   type LogsTailInput,
   type LogsWriteInput,
-  type SetLogLevelInput,
+  type SettingsSnapshot,
 } from '@conciv/protocol'
 import {keptAtLevel} from '@internal/logs-query/client-event'
 import {toLogEvent, type StoredLogEvent} from '@internal/logs-query/rows'
@@ -20,8 +21,12 @@ import type {Call} from './fake-types.js'
 
 const LOGS_ERRORS = engineContractErrors('BAD_REQUEST', 'LOGS_WHERE', 'LOGS_TOO_BROAD')
 
-export function createLogs() {
-  const levels: LogLevels = {engine: 'error', widget: 'error', dropped: 0}
+type ConcivSettings = {readonly project: SettingsSnapshot; readonly global: SettingsSnapshot}
+
+export function createLogs(settings: () => ConcivSettings) {
+  const current = (): EffectiveLogs =>
+    effectiveLogs({env: {}, config: {}, project: settings().project.value, global: settings().global.value})
+  const shown: {levels: LogLevels} = {levels: {...current(), dropped: 0}}
   const changes = channel<LogLevels>()
   const inserted = channel<StoredLogEvent>()
   const rows = Layer.effect(
@@ -37,29 +42,29 @@ export function createLogs() {
   const runtime = ManagedRuntime.make(rows)
   const run = <A>(flow: Effect.Effect<A, Parameters<typeof contractError>[0], LogRows.Interface>) =>
     runtime.runPromise(flow.pipe(Effect.mapError((failure) => contractError(failure, LOGS_ERRORS))))
-  return {
+  const follow = (): void => {
+    const next = {...current(), dropped: 0}
+    if (JSON.stringify(next) === JSON.stringify(shown.levels)) return
+    shown.levels = next
+    changes.push(next)
+  }
+  const handlers = {
     level: async function* (_input: unknown, call: Call) {
       const later = changes.read(call.signal)
-      yield {...levels}
+      yield shown.levels
       yield* later
-    },
-    setLevel: (input: SetLogLevelInput) => {
-      if (input.scope !== 'widget') levels.engine = input.level
-      if (input.scope !== 'engine') levels.widget = input.level
-      changes.push({...levels})
-      return {...levels}
     },
     write: async (input: LogsWriteInput) => {
       await run(
         Logs.write(
-          input.events.filter((event) => keptAtLevel(levels.widget, event)),
+          input.events.filter((event) => keptAtLevel(shown.levels.level, event)),
           Date.now(),
           'local',
         ),
       )
       return {ok: true as const}
     },
-    query: async (input: LogsQuery) => ({level: levels.engine, ...(await run(Logs.query(input)))}),
+    query: async (input: LogsQuery) => ({level: shown.levels.level, ...(await run(Logs.query(input)))}),
     attributes: (input: LogsAttributes) => run(Logs.attributes(input)),
     tail: async (input: LogsTailInput, call: Call) => {
       const matches = await run(Logs.tail(input))
@@ -67,6 +72,7 @@ export function createLogs() {
     },
     cleanup: () => ({result: 'success' as const, deleted: 0}),
   }
+  return {follow, handlers}
 }
 
 async function* tailed(rows: AsyncIterable<StoredLogEvent>, matches: (row: LogEvent) => boolean) {

@@ -13,3 +13,8 @@ export const logLevelFlag = option(
   ),
   schema(LogLevelSchema.optional()),
 )
+
+export const logRedactFlag = toggle(
+  name('log-redact'),
+  description("mask emails, tokens, card numbers and similar values in the CLI's logs (CONCIV_LOG_REDACT)"),
+)

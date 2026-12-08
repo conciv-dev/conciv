@@ -1,10 +1,7 @@
-import type {Context} from '@conciv/backend-plugin-api/effect/plugin'
 import type * as Permission from '@conciv/protocol/schema/permission'
 import * as Tool from '@conciv/protocol/schema/tool'
 import {Effect} from 'effect'
 import {EvlogError} from 'evlog'
-
-export type Confirm = Context['permission']
 
 const CONFIRMED_TOOLS = [
   'whiteboard_canvas_delete',
@@ -19,21 +16,8 @@ export const CONFIRMATION_RULES: Permission.Rule[] = CONFIRMED_TOOLS.map((action
   effect: 'ask',
 }))
 
-export function confirmed(
-  permission: Confirm,
-  action: string,
-  metadata: Record<string, unknown>,
-  tool: Pick<Tool.Context, 'sessionId' | 'agent' | 'messageId' | 'id'>,
-) {
-  return permission.assert({
-    action,
-    resources: ['*'],
-    save: ['*'],
-    metadata,
-    sessionId: tool.sessionId,
-    agent: tool.agent,
-    source: {type: 'tool', messageId: tool.messageId, id: tool.id},
-  })
+export function confirmed(action: string, metadata: Record<string, unknown>, tool: Pick<Tool.Context, 'permission'>) {
+  return tool.permission.assert({action, resources: ['*'], save: ['*'], metadata})
 }
 
 export function toolEdge<Value>(work: Effect.Effect<Value, Tool.Error | EvlogError>) {

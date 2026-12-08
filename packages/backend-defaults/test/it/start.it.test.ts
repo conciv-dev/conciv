@@ -1,6 +1,9 @@
 import {execFile} from 'node:child_process'
+import {mkdirSync} from 'node:fs'
+import {join} from 'node:path'
 import {promisify} from 'node:util'
 import {describe, expect} from 'vitest'
+import {tempDir} from '@internal/vitest-config/temp-dir'
 import {test} from '../utils/engine-test.js'
 import {makeRpcClient} from '@conciv/client'
 import {browserClient} from '@internal/engine-kit'
@@ -8,7 +11,7 @@ import {TestLLM} from '../utils/engine.js'
 import {CONTEXT_OVERFLOW_CODE} from '@conciv/types/chat-event-types'
 
 describe('start', () => {
-  test('a malformed access token is refused at start, a started engine answers its token on http and the socket only, keeps the engine and widget logs at error by default, and with logLevel info its Effect logs are stored and still read back after a restart, where a level set while it ran beats the config and CONCIV_LOG_LEVEL beats both, and with the widget level raised each widget event it writes is stored as its own row', async ({
+  test('a malformed access token is refused at start, a started engine answers its token on http and the socket only, keeps the logs at error with redaction off by default, follows the logLevel and logRedact settings saved for all projects live over the config, masks an email a caller sent while keeping a Vite dep path intact, keeps each widget event at the level as its own row and stores it masked, reads the saved settings from the settings file before it logs so every line stored after a restart is masked from the first, lets a project value override, lets CONCIV_LOG_LEVEL and CONCIV_LOG_REDACT beat the settings and the config, and fails to start with a config error naming a CONCIV_LOG_LEVEL or CONCIV_LOG_REDACT that does not decode', async ({
     createEngine,
   }) => {
     await expect(createEngine({}, {port: 'connect', token: 'not-a-uuid'})).rejects.toThrow(
@@ -46,27 +49,45 @@ describe('start', () => {
       await levels.return()
       return first.value
     }
-    expect(await readLevels(makeRpcClient(apiBase, {token}))).toEqual({engine: 'error', widget: 'error', dropped: 0})
+    expect(await readLevels(makeRpcClient(apiBase, {token}))).toEqual({
+      level: 'error',
+      redact: false,
+      from: {level: 'default', redact: 'default'},
+      config: {},
+      dropped: 0,
+    })
 
-    const logged = await createEngine({logLevel: 'info'}, {fs: {filewatcher: true}})
+    const project = join(tempDir('conciv-start-'), 'ada@example.com')
+    mkdirSync(project)
+    const logged = await createEngine({logLevel: 'info'}, {fs: {filewatcher: true}, directory: project})
     const before = makeRpcClient(logged.address.apiBase, {token: logged.address.token})
-    expect(await before.logs.setLevel({level: 'debug', scope: 'engine'})).toEqual({
-      engine: 'debug',
-      widget: 'info',
-      dropped: 0,
+    expect(await readLevels(before)).toMatchObject({level: 'info', from: {level: 'config'}, config: {level: 'info'}})
+    await logged.setting({scope: 'global', namespace: 'conciv', key: 'logLevel', value: 'debug'})
+    await logged.setting({scope: 'global', namespace: 'conciv', key: 'logRedact', value: true})
+    await expect
+      .poll(() => readLevels(before))
+      .toEqual({
+        level: 'debug',
+        redact: true,
+        from: {level: 'global', redact: 'global'},
+        config: {level: 'info'},
+        dropped: 0,
+      })
+    const depPath = '/Users/me/app/node_modules/.vite/deps/@conciv_it_n_@conciv_protocol_n_@conciv_types.js'
+    const reporting = makeRpcClient(logged.address.apiBase, {
+      token: logged.address.token,
+      headers: {'x-request-id': `reported by ada@example.com in ${depPath}`},
     })
-    await logged.restart()
-    const after = makeRpcClient(logged.address.apiBase, {token: logged.address.token})
-    expect(await readLevels(after)).toEqual({engine: 'debug', widget: 'info', dropped: 0})
+    await reporting.logs.query({text: 'nothing to find', limit: 1})
+    await expect
+      .poll(
+        async () => (await before.logs.query({text: 'rpc logs.query', where: 'source == "engine"', limit: 50})).events,
+      )
+      .toContainEqual(expect.objectContaining({requestId: `reported by [REDACTED] in ${depPath}`}))
     expect(
-      (await after.logs.query({text: 'watcher started', where: 'source == "engine"', limit: 10})).events,
+      (await before.logs.query({text: 'watcher started', where: 'source == "engine"', limit: 10})).events,
     ).toContainEqual(expect.objectContaining({level: 'info', message: 'watcher started'}))
-    expect(await after.logs.setLevel({level: 'debug', scope: 'widget'})).toEqual({
-      engine: 'debug',
-      widget: 'debug',
-      dropped: 0,
-    })
-    await after.logs.write({
+    await before.logs.write({
       events: [
         {
           level: 'debug',
@@ -78,11 +99,11 @@ describe('start', () => {
           level: 'warn',
           timestamp: '2026-01-01T00:00:01.000Z',
           service: 'conciv-widget',
-          fields: {message: 'page fetch failed', url: 'https://example.test/widget-page'},
+          fields: {message: 'page fetch failed', url: 'https://example.test/widget-page', reporter: 'ada@example.com'},
         },
       ],
     })
-    const widgetRows = (await after.logs.query({where: 'source == "client"', limit: 10})).events
+    const widgetRows = (await before.logs.query({where: 'source == "client"', limit: 10})).events
     expect(widgetRows).toHaveLength(2)
     expect(widgetRows).toEqual(
       expect.arrayContaining([
@@ -96,23 +117,50 @@ describe('start', () => {
           source: 'client',
           level: 'warn',
           message: 'page fetch failed',
-          data: {url: 'https://example.test/widget-page'},
+          data: {url: 'https://example.test/widget-page', reporter: '[REDACTED]'},
         }),
       ]),
     )
-    const writeRows = (await after.logs.query({text: 'rpc logs.write', where: 'source == "engine"', limit: 10})).events
+    const writeRows = (await before.logs.query({text: 'rpc logs.write', where: 'source == "engine"', limit: 10})).events
     expect(writeRows).toEqual([expect.objectContaining({message: 'rpc logs.write'})])
     expect(JSON.stringify(writeRows[0]?.data)).not.toMatch(/tool card opened|page fetch failed/)
 
-    const pinned = await createEngine({logLevel: 'info'}, {env: {CONCIV_LOG_LEVEL: 'warn'}})
+    const restartedAt = new Date().toISOString()
+    await logged.restart()
+    const after = makeRpcClient(logged.address.apiBase, {token: logged.address.token})
+    expect(await readLevels(after)).toMatchObject({
+      level: 'debug',
+      redact: true,
+      from: {level: 'global', redact: 'global'},
+    })
+    const sinceRestart = (await after.logs.query({since: restartedAt, where: 'source == "engine"', limit: 500})).events
+    expect(sinceRestart).toContainEqual(expect.objectContaining({message: 'conciv: the engine started'}))
+    expect(JSON.stringify(sinceRestart.find((row) => row.message === 'conciv: the engine started'))).toContain(
+      '[REDACTED]',
+    )
+    expect(JSON.stringify(sinceRestart)).not.toContain('ada@example.com')
+    await logged.setting({scope: 'project', namespace: 'conciv', key: 'logLevel', value: 'warn'})
+    await expect
+      .poll(() => readLevels(after))
+      .toMatchObject({level: 'warn', redact: true, from: {level: 'project', redact: 'global'}})
+
+    const pinned = await createEngine(
+      {logLevel: 'info', logRedact: true},
+      {env: {CONCIV_LOG_LEVEL: 'warn', CONCIV_LOG_REDACT: 'off'}},
+    )
     const pinnedRpc = makeRpcClient(pinned.address.apiBase, {token: pinned.address.token})
-    expect(await pinnedRpc.logs.setLevel({level: 'debug', scope: 'all'})).toEqual({
-      engine: 'debug',
-      widget: 'debug',
+    await pinned.setting({scope: 'project', namespace: 'conciv', key: 'logLevel', value: 'debug'})
+    await pinned.setting({scope: 'global', namespace: 'conciv', key: 'logRedact', value: true})
+    expect(await readLevels(pinnedRpc)).toEqual({
+      level: 'warn',
+      redact: false,
+      from: {level: 'env', redact: 'env'},
+      config: {level: 'info', redact: true},
       dropped: 0,
     })
-    await pinned.restart()
-    expect(await readLevels(pinnedRpc)).toEqual({engine: 'warn', widget: 'warn', dropped: 0})
+
+    await expect(createEngine({}, {env: {CONCIV_LOG_LEVEL: 'verbose'}})).rejects.toThrow(/CONCIV_LOG_LEVEL/)
+    await expect(createEngine({}, {env: {CONCIV_LOG_REDACT: 'ture'}})).rejects.toThrow(/CONCIV_LOG_REDACT/)
   })
 })
 describe('the test engine kit', () => {

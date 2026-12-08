@@ -1,7 +1,7 @@
 import {log} from 'evlog'
 import {createUnplugin, type UnpluginInstance, type UnpluginOptions} from 'unplugin'
 import type {Engine} from '@conciv/backend/start'
-import type {ConcivConfig, LogLevel} from '@conciv/types/config-types'
+import type {ConcivConfig, EffectiveLogs} from '@conciv/types/config-types'
 import {makeEngineBooter, type Builtins} from './core/boot.js'
 import {CONCIV_DEFAULT_PORT, WIDGET_START_SPECIFIER, chooseEnginePort} from './core/nextjs.js'
 import {makeViteHook} from './core/vite.js'
@@ -29,9 +29,9 @@ function createStateDirNow(stateDir: string): void {
 
 function writeWidgetClient(
   root: string,
-  client: {askedPort: number; port: number; logLevel: LogLevel},
+  client: {askedPort: number; port: number; logs: EffectiveLogs},
 ): string | undefined {
-  const {askedPort, port, logLevel} = client
+  const {askedPort, port, logs} = client
   if (!isEnginePort(port)) {
     log.error({
       action: 'unplugin',
@@ -44,7 +44,7 @@ function writeWidgetClient(
   const path = join(stateDir, `widget-client.${String(askedPort)}.gen.js`)
   const source = [
     `import {startConcivWidget} from '${WIDGET_START_SPECIFIER}'`,
-    `startConcivWidget(${String(port)}, ${JSON.stringify(logLevel)})`,
+    `startConcivWidget(${String(port)}, ${JSON.stringify(logs.level)}, ${JSON.stringify(logs.redact)})`,
     '',
   ].join('\n')
   try {
@@ -102,7 +102,7 @@ function reportStartFailure(error: unknown): never {
 
 export function createConcivUnplugin(builtins: Builtins = {}): UnpluginInstance<ConcivConfig | undefined> {
   return createUnplugin<ConcivConfig | undefined>((options = {}) => {
-    const logLevel = startHostLog(options.logLevel)
+    const hostLog = startHostLog(options, process.cwd())
     const askedPort = options.port ?? CONCIV_DEFAULT_PORT
     const state: {slot: EngineSlot} = {slot: {stage: 'idle'}}
     const startEngine = async (onPort: (port: number) => void): Promise<Engine> => {
@@ -142,10 +142,13 @@ export function createConcivUnplugin(builtins: Builtins = {}): UnpluginInstance<
       const client =
         options.widget === false
           ? undefined
-          : writeWidgetClient(compiler.context, {askedPort, port: askedPort, logLevel})
+          : writeWidgetClient(compiler.context, {askedPort, port: askedPort, logs: hostLog.current()})
       compiler.hooks.watchRun.tapPromise('conciv', async () => {
         await startEngine((port) => {
-          if (client === undefined || writeWidgetClient(compiler.context, {askedPort, port, logLevel}) !== undefined)
+          if (
+            client === undefined ||
+            writeWidgetClient(compiler.context, {askedPort, port, logs: hostLog.current()}) !== undefined
+          )
             return
           throw unpluginErrors.WIDGET_CLIENT_NOT_REWRITTEN({port})
         })
@@ -161,7 +164,7 @@ export function createConcivUnplugin(builtins: Builtins = {}): UnpluginInstance<
       new compiler.webpack.EntryPlugin(compiler.context, client, {name: undefined}).apply(compiler)
     }
 
-    const [vite, serverGate] = makeViteHook(options, builtins, logLevel)
+    const [vite, serverGate] = makeViteHook(options, builtins)
     const claims = (id: string) => state.slot.stage === 'running' && isScriptModule(id)
     return [
       {

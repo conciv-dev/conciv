@@ -22,8 +22,95 @@ export function readLogLevel(sources: {
   readonly config?: LogLevel | undefined
 }): LogLevel {
   const named = [sources.flag, sources.env, sources.config].find((value) => value !== undefined && value !== '')
-  const parsed = LogLevelSchema.safeParse(named?.toLowerCase())
+  const parsed = LogLevelSchema.safeParse(named)
   return parsed.success ? parsed.data : 'error'
+}
+
+export const LogRedactSchema = z.stringbool({
+  truthy: ['true', 'yes', 'on', '1', 'y'],
+  falsy: ['false', 'no', 'off', '0', 'n'],
+  case: 'sensitive',
+})
+
+export function readLogRedact(sources: {
+  readonly flag?: boolean | undefined
+  readonly env?: string | undefined
+  readonly config?: boolean | undefined
+}): boolean {
+  if (sources.flag !== undefined) return sources.flag
+  const fromEnv = LogRedactSchema.safeParse(sources.env)
+  if (fromEnv.success) return fromEnv.data
+  return sources.config ?? false
+}
+
+export function readLogEnv(env: {
+  readonly CONCIV_LOG_LEVEL?: string | undefined
+  readonly CONCIV_LOG_REDACT?: string | undefined
+}): LogChoice {
+  return {
+    level: LogLevelSchema.safeParse(env.CONCIV_LOG_LEVEL).data,
+    redact: LogRedactSchema.safeParse(env.CONCIV_LOG_REDACT).data,
+  }
+}
+
+export const LogSettingSourceSchema = z.enum(['env', 'project', 'global', 'config', 'default'])
+export type LogSettingSource = z.infer<typeof LogSettingSourceSchema>
+
+export const LogChoiceSchema = z.object({level: LogLevelSchema.optional(), redact: z.boolean().optional()})
+export type LogChoice = z.infer<typeof LogChoiceSchema>
+
+export const LogSettingsSchema = z.object({
+  logLevel: LogLevelSchema.optional().catch(undefined),
+  logRedact: z.boolean().optional().catch(undefined),
+})
+
+export const EffectiveLogsSchema = z.object({
+  level: LogLevelSchema,
+  redact: z.boolean(),
+  from: z.object({level: LogSettingSourceSchema, redact: LogSettingSourceSchema}),
+  config: LogChoiceSchema,
+})
+export type EffectiveLogs = z.infer<typeof EffectiveLogsSchema>
+
+type Layer<Value> = {readonly from: LogSettingSource; readonly value: Value | undefined}
+
+function firstSet<Value>(layers: readonly Layer<Value>[], fallback: Value): {from: LogSettingSource; value: Value} {
+  for (const layer of layers) if (layer.value !== undefined) return {from: layer.from, value: layer.value}
+  return {from: 'default', value: fallback}
+}
+
+export function effectiveLogs(sources: {
+  readonly env: LogChoice
+  readonly project: Readonly<Record<string, unknown>>
+  readonly global: Readonly<Record<string, unknown>>
+  readonly config: LogChoice
+}): EffectiveLogs {
+  const project = LogSettingsSchema.parse(sources.project)
+  const global = LogSettingsSchema.parse(sources.global)
+  const level = firstSet<LogLevel>(
+    [
+      {from: 'env', value: sources.env.level},
+      {from: 'project', value: project.logLevel},
+      {from: 'global', value: global.logLevel},
+      {from: 'config', value: sources.config.level},
+    ],
+    'error',
+  )
+  const redact = firstSet<boolean>(
+    [
+      {from: 'env', value: sources.env.redact},
+      {from: 'project', value: project.logRedact},
+      {from: 'global', value: global.logRedact},
+      {from: 'config', value: sources.config.redact},
+    ],
+    false,
+  )
+  return {
+    level: level.value,
+    redact: redact.value,
+    from: {level: level.from, redact: redact.from},
+    config: sources.config,
+  }
 }
 
 export type Retention = {
@@ -193,8 +280,14 @@ export const ConcivConfigSchema = z.object({
     'How long the engine keeps the saved navigation of a widget in a browser tab no one has opened since: a number and d, h or m, such as 24h or 60m. Default: 30d.',
   ),
   logLevel: LogLevelSchema.optional().describe(
-    'The lowest engine and widget log level kept: error, warn, info, debug or trace, or off. Default: error. CONCIV_LOG_LEVEL and a level set with conciv logs level win over it.',
+    'The lowest engine and widget log level kept: error, warn, info, debug or trace, or off. Default: error. CONCIV_LOG_LEVEL, then the logLevel setting (Settings > General > Logs or conciv logs level, this project over all projects) win over it. The engine reads the setting from its settings file before it logs, so a saved setting applies from the first line.',
   ),
+  logRedact: z
+    .boolean()
+    .optional()
+    .describe(
+      'Whether conciv masks emails, tokens, card numbers and similar values in every log it writes. Default: false. CONCIV_LOG_REDACT, then the logRedact setting (Settings > General > Logs or conciv logs redact, this project over all projects) win over it. The engine reads the setting from its settings file before it logs, so a saved setting masks from the first line.',
+    ),
 })
 
 export type ConcivConfig = z.infer<typeof ConcivConfigSchema>

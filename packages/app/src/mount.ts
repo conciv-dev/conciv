@@ -1,4 +1,4 @@
-import {causeFrom, startLogger, widgetErrors} from '@conciv/errors'
+import {causeFrom, startPageLog, widgetErrors} from '@conciv/errors'
 import {Cause, Deferred, Effect, Exit, Fiber, Option, Ref, Scope} from 'effect'
 import type {EngineConnectionTimings} from '@conciv/client'
 import type {GrabProvider} from '@conciv/grab'
@@ -11,7 +11,7 @@ import type {
   WidgetApi,
   WidgetRpc,
 } from '@conciv/protocol/widget'
-import {readLogLevel, type ConcivSettingsInit, type LogLevel} from '@conciv/types/config-types'
+import {readLogLevel, readLogRedact, type ConcivSettingsInit, type LogLevel} from '@conciv/types/config-types'
 import {WidgetId} from '@conciv/protocol/schema/browser-tab'
 
 export type {ConcivSettingsInit} from '@conciv/types/config-types'
@@ -32,6 +32,7 @@ export type ConcivInit = {
   apiBase?: string
   grabProvider?: GrabProvider
   engineToken?: () => Promise<string>
+  loginCode?: string
   /** @internal */
   engine?: Engine
   timings?: {
@@ -39,6 +40,7 @@ export type ConcivInit = {
     queryRetryDelayMs?: number
   }
   logLevel?: LogLevel
+  logRedact?: boolean
 }
 
 export type ConcivHandle = {
@@ -48,13 +50,6 @@ export type ConcivHandle = {
 }
 
 type Mounted = {readonly scope: Scope.Closeable; readonly widget: Deferred.Deferred<WidgetApi>}
-
-function startPageLog(level: LogLevel): void {
-  startLogger(level, {
-    env: {service: 'conciv-page'},
-    _suppressDrainWarning: true,
-  })
-}
 
 function failUnlessInterrupted<E>(cause: Cause.Cause<E>, interrupted: Effect.Effect<void, E>): Effect.Effect<void, E> {
   return Cause.hasInterruptsOnly(cause) ? interrupted : Effect.failCause(cause)
@@ -82,7 +77,7 @@ function renderWidget(init: ConcivInit, el: HTMLElement, widget: Deferred.Deferr
 }
 
 export function createConciv(init: ConcivInit = {}): ConcivHandle {
-  startPageLog(readLogLevel({config: init.logLevel}))
+  startPageLog(readLogLevel({config: init.logLevel}), readLogRedact({config: init.logRedact}))
   const mounted = Ref.makeUnsafe(Option.none<Mounted>())
 
   const release = (scope?: Scope.Closeable) =>
@@ -160,14 +155,16 @@ function insideCaptureFrame(): boolean {
   }
 }
 
-export function mountConciv(plugins: readonly PluginEntry[] = [], logLevel?: LogLevel): Promise<void> {
+export function mountConciv(
+  init: Pick<ConcivInit, 'plugins' | 'logLevel' | 'logRedact' | 'loginCode'> = {},
+): Promise<void> {
   if (typeof document === 'undefined') return Promise.resolve()
   if (insideCaptureFrame()) return Promise.resolve()
   if (document.querySelector('[data-conciv-script-root]')) return Promise.resolve()
   const el = document.createElement('div')
   el.setAttribute('data-conciv-script-root', '')
   document.body.appendChild(el)
-  return createConciv({id: 'conciv', plugins, logLevel})
+  return createConciv({...init, id: 'conciv'})
     .mount(el)
     .catch((error: unknown) => {
       el.remove()

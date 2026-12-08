@@ -108,6 +108,18 @@ function endedOnRevoke(signal: AbortSignal | undefined, streams: SocketStreams |
   return AbortSignal.any(signal === undefined ? [streams.revoked] : [signal, streams.revoked])
 }
 
+function abortedOnLeave(signal: AbortSignal | undefined): AbortSignal | undefined {
+  if (signal === undefined) return undefined
+  const left = new AbortController()
+  const leave = (): void => {
+    const {reason} = signal
+    left.abort(new DOMException(reason instanceof Error ? reason.message : String(reason), 'AbortError'))
+  }
+  if (signal.aborted) leave()
+  else signal.addEventListener('abort', leave, {once: true})
+  return left.signal
+}
+
 type RpcCallContext = (logger: RequestLogger | undefined) => Promise<object>
 
 type RpcHandlerSetup = {callContext?: RpcCallContext; drain?: (event: DrainContext) => void}
@@ -121,7 +133,7 @@ function rpcHandlerOptions(setup: RpcHandlerSetup, streams?: SocketStreams): Rpc
       async (options) =>
         options.next({
           ...options,
-          request: {...options.request, signal: endedOnRevoke(options.request.signal, streams)},
+          request: {...options.request, signal: endedOnRevoke(abortedOnLeave(options.request.signal), streams)},
           context: {
             ...options.context,
             headers: {...options.context.headers, ...options.request.headers},

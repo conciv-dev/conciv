@@ -326,8 +326,15 @@ describe('reading the stored logs', () => {
     expect(await engine.rpc.call('insights-reader', 'seen', {message: 'Event alpha'})).toEqual([
       expect.objectContaining({service, level: 'info', data: {kind: 'request', http: {method: 'GET'}}}),
     ])
-    await rpc.logs.setLevel({level: 'debug', scope: 'widget'})
-    expect(await engine.rpc.call('insights-reader', 'level', {})).toEqual({engine: 'info', widget: 'debug'})
+    await engine.setting({scope: 'global', namespace: 'conciv', key: 'logLevel', value: 'debug'})
+    await expect
+      .poll(() => engine.rpc.call('insights-reader', 'level', {}))
+      .toEqual({
+        level: 'debug',
+        redact: false,
+        from: {level: 'global', redact: 'default'},
+        config: {level: 'info'},
+      })
 
     await engine.restart()
     const spans = collector.spans()

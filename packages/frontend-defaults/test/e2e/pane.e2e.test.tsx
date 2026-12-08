@@ -1,6 +1,6 @@
 import {describe, expect, test} from 'vitest'
 import {page, userEvent as browserInput} from 'vitest/browser'
-import {screen, within} from '@solidjs/testing-library'
+import {cleanup, screen, within} from '@solidjs/testing-library'
 import userEvent from '@testing-library/user-event'
 import {createFakeEngine, FakeLLM} from '@internal/test-utils'
 import {approveFromElsewhere, sendFromElsewhere, uiAnswers} from '../utils/engine-client.js'
@@ -24,15 +24,17 @@ describe('a saved session that failed', () => {
 })
 
 describe('a reply with a diagram', () => {
-  test('the user reads a drawn diagram, a code block as code, and a diagram that fails to draw as its source in plain text', async () => {
+  test('the user reads a drawn diagram, a code block as code, and a diagram that fails to draw as its source in a code block', async () => {
     const user = userEvent.setup()
     const engine = shellEngine(createFakeEngine())
     engine.reply(
       FakeLLM.partialText(
-        '```mermaid\nthis is not a diagram\n```\n\n```mermaid\ngraph TD\n  A[Start] --> B[Done]\n```\n\n',
+        '```mermaid\nthis is not a diagram\n```\n\n```mermaid\ngraph TD\n  A[Start] --> B[Done]\n```\n\n```foo\nplain words\n```\n\n```js\nlet draft = 1\n``',
       ),
     )
     const streaming = engine.gate()
+    engine.reply(FakeLLM.partialText('`\n\n'))
+    const fenceClosed = engine.gate()
     engine.reply(FakeLLM.text('```ts\nconst total = 1 + 1\n```\n\nOne of them draws.'))
     await mountShell({engine})
 
@@ -42,25 +44,32 @@ describe('a reply with a diagram', () => {
     const reply = await screen.findByRole('article', {name: 'Reply to: Draw both'})
     expect(await within(reply).findByRole('graphics-document')).toBeVisible()
     expect(screen.getByText('Responding…')).toBeVisible()
+    const streamedReply = page.getByRole('article', {name: 'Reply to: Draw both'})
+    const unknownLanguage = streamedReply.getByRole('group', {name: 'foo', exact: true})
+    await expect.element(unknownLanguage.getByText('foo', {exact: true})).toBeVisible()
+    await expect.element(unknownLanguage.getByText('plain words')).toBeVisible()
+    const rewritten = streamedReply.getByRole('group', {name: 'js', exact: true})
+    await expect.element(rewritten.getByText('let draft = 1')).toBeVisible()
+    await expect.element(rewritten.getByText('``', {exact: true})).toBeVisible()
     streaming.release()
+    await fenceClosed.started
+    await expect.element(rewritten.getByText('``', {exact: true})).not.toBeInTheDocument()
+    await expect.element(rewritten.getByText('let draft = 1')).toBeVisible()
+    expect(screen.getByText('Responding…')).toBeVisible()
+    fenceClosed.release()
     expect(await within(reply).findByText('One of them draws.')).toBeVisible()
-
-    expect(
-      await within(reply).findByText(
-        (_, element) =>
-          element?.tagName === 'PRE' &&
-          element.getAttribute('aria-busy') === null &&
-          element.textContent?.trim() === 'this is not a diagram',
-      ),
-    ).toBeVisible()
+    await expect.element(page.getByText('Responding…')).not.toBeInTheDocument()
     expect(await within(reply).findByRole('graphics-document')).toBeVisible()
     expect(within(reply).getByText('Start')).toBeVisible()
     expect(within(reply).getByText('Done')).toBeVisible()
     expect(within(reply).getAllByRole('graphics-document')).toHaveLength(1)
-    expect(within(reply).getByText('this is not a diagram')).toBeVisible()
-    const code = page.getByRole('article', {name: 'Reply to: Draw both'}).getByRole('group', {name: 'TypeScript'})
-    await expect.element(code.getByText('TypeScript', {exact: true})).toBeVisible()
+    const failedDiagram = streamedReply.getByRole('group', {name: 'mermaid', exact: true})
+    await expect.element(failedDiagram.getByText('this is not a diagram')).toBeVisible()
+    await expect.element(unknownLanguage.getByText('plain words')).toBeVisible()
+    const code = streamedReply.getByRole('group', {name: 'ts', exact: true})
+    await expect.element(code.getByText('ts', {exact: true})).toBeVisible()
     await expect.element(code.getByText('const total = 1 + 1')).toBeVisible()
+    await expect.element(code.getByText('const', {exact: true})).toBeVisible()
   })
 })
 
@@ -208,13 +217,15 @@ describe('stopping and sending again', () => {
     expect(screen.getByText('Responding…')).toBeVisible()
     const streamedCode = page
       .getByRole('article', {name: 'Reply to: Take your time'})
-      .getByRole('group', {name: 'TypeScript'})
+      .getByRole('group', {name: 'ts', exact: true})
     await expect.element(streamedCode.getByText('const total = 1')).toBeVisible()
+    await expect.element(streamedCode.getByText('const', {exact: true})).toBeVisible()
     await expect.element(streamedCode.getByRole('button', {name: 'Copy'})).toBeVisible()
     expect(screen.getByText('Responding…')).toBeVisible()
     await user.click(screen.getByRole('button', {name: 'Stop generating'}))
 
     expect(await screen.findByRole('separator', {name: 'Stopped'})).toBeVisible()
+    await expect.element(streamedCode.getByText('const total = 1')).toBeVisible()
     const kept = screen.getByRole('article', {name: 'Reply to: Take your time'})
     expect(kept).toMatchTextContent('Halfway there.')
     expect(kept).not.toMatchTextContent('The very last words')
@@ -405,7 +416,7 @@ describe('the agent asks for permission', () => {
     expect(screen.queryByRole('button', {name: 'Deny'})).not.toBeInTheDocument()
   })
 
-  test('Deny refuses an ask and the tool reads denied, then on the focused card Escape denies the next ask and Ctrl+Enter allows the one after', async () => {
+  test('Deny refuses an ask and the tool reads denied, then on the focused card Escape denies the next ask and Ctrl+Enter allows the one after, whose call reads allowed with no Allow left, also after the panel opens again', async () => {
     const user = userEvent.setup()
     const engine = paneEngine()
     engine.reply(
@@ -436,9 +447,19 @@ describe('the agent asks for permission', () => {
 
     expect(await screen.findByText('Beta is shipped')).toBeVisible()
     expect(screen.queryByRole('group', {name: 'Permission request'})).not.toBeInTheDocument()
+    const beta = page
+      .getByRole('article', {name: 'Reply to: Ship a branch'})
+      .getByRole('button', {name: /Called release_ship.*branch=beta/})
+    await expect.element(beta.getByText('allowed', {exact: true})).toBeVisible()
+    expect(screen.queryByRole('button', {name: 'Allow once'})).not.toBeInTheDocument()
+
+    cleanup()
+    await mountShell({engine})
+    await expect.element(beta.getByText('allowed', {exact: true})).toBeVisible()
+    expect(screen.queryByRole('group', {name: 'Permission request'})).not.toBeInTheDocument()
   })
 
-  test('asks that cannot be saved offer no Allow always, and several waiting at once keep the composer in view while a card reached by keyboard scrolls into view', async () => {
+  test('asks that cannot be saved offer no Allow always, and several waiting at once keep the composer in view while a card reached by keyboard scrolls into view; answering one leaves the others waiting, also after the panel opens again', async () => {
     await page.viewport(1280, 600)
     const engine = paneEngine({tools: {release_rollback: {ask: {always: false}}}})
     await mountShell({engine})
@@ -455,9 +476,18 @@ describe('the agent asks for permission', () => {
     await expect(replies[3]).resolves.toEqual({content: [{type: 'text', text: '{}'}]})
     const announcements = page.getByRole('status', {name: 'conciv announcements'})
     await expect.element(announcements).toHaveTextContent('Allowed the request')
+    await expect.poll(() => asks.elements()).toHaveLength(3)
+    await expect.element(asks.first()).toMatchTextContent('release_rollback main')
     await browserInput.click(asks.first())
     await browserInput.keyboard('{Escape}')
     await expect.element(announcements).toHaveTextContent('Denied the request')
+    await expect.poll(() => asks.elements()).toHaveLength(2)
+    await expect.element(asks.first()).toMatchTextContent('release_rollback next')
+
+    cleanup()
+    await mountShell({engine})
+    await expect.poll(() => asks.elements()).toHaveLength(2)
+    await expect.element(asks.first()).toMatchTextContent('release_rollback next')
   })
 
   test('Stop while the card is open takes the ask away', async () => {
@@ -856,7 +886,7 @@ describe('the agent runs a program', () => {
 })
 
 describe('an outside agent calls a tool', () => {
-  test('a panel opened while an outside call waits on its ask shows the running call, its result once allowed, and later calls in the open panel too; the agent tag shows once per run of calls from one agent, and each agent gets its result', async () => {
+  test('a panel opened while an outside call waits on its ask shows the running call, its result once allowed always with the ask and its notice gone, and later calls in the open panel too; the agent tag shows once per run of calls from one agent, and each agent gets its result', async () => {
     const user = userEvent.setup()
     const engine = shellEngine(
       createFakeEngine({
@@ -874,8 +904,11 @@ describe('an outside agent calls a tool', () => {
     expect((await screen.findAllByText('from conciv-test')).at(0)).toBeVisible()
     expect(screen.getByRole('img', {name: 'running'})).toBeVisible()
     expect(screen.queryByText('ok')).not.toBeInTheDocument()
-    await user.click(await screen.findByRole('button', {name: 'Allow once'}))
+    expect(await screen.findByText('conciv is asking for permission.')).toBeVisible()
+    await user.click(await screen.findByRole('button', {name: 'Allow always'}))
     expect(await shipReply).toMatchObject({content: [{type: 'text', text: expect.stringContaining('shipped')}]})
+    await expect.element(page.getByRole('list', {name: 'Permission requests'})).not.toBeInTheDocument()
+    expect(screen.queryByText('conciv is asking for permission.')).not.toBeInTheDocument()
     expect(await screen.findByText('ok')).toBeVisible()
     expect(screen.getByText('from conciv-test')).toBeVisible()
     const windowReply = await outside.call('release_window', {branch: 'main'})
@@ -959,41 +992,5 @@ describe('the agent opens a file in the editor', () => {
     expect(within(reply).getByText('src/app.ts:12')).toBeVisible()
     expect(within(reply).getByText('Opened in your editor.')).toBeVisible()
     expect(opened).toEqual([{file: 'src/app.ts', line: 12}])
-  })
-})
-
-describe('a notice from a plugin', () => {
-  test('a notice shows in the thread: one with a description is its own row under that label and its turn answers, not a message from the user; one with no description, or only spaces, shows no row; and a failed one with no description shows its text as its row', async () => {
-    const user = userEvent.setup()
-    const engine = paneEngine()
-    engine.reply(FakeLLM.text('The build is green'), FakeLLM.text('Shipping it'), FakeLLM.text('Looking into it'))
-    await mountShell({engine, initialEntries: [SESSION_ADDRESS]})
-    expect(await screen.findByRole('textbox', {name: 'Message the conciv agent'})).toBeVisible()
-
-    await engine.synthetic(PANE_SESSION, {text: 'The build finished in 42 s', description: 'Build finished'})
-
-    expect(await screen.findByRole('note', {name: 'Build finished'})).toBeVisible()
-    expect(await screen.findByText('The build is green')).toBeVisible()
-    expect(screen.queryByText('The build finished in 42 s')).not.toBeInTheDocument()
-    expect(screen.queryByRole('article', {name: /^You:/})).not.toBeInTheDocument()
-
-    await engine.synthetic(PANE_SESSION, {text: 'Quiet note', resume: false})
-    await user.type(screen.getByRole('textbox', {name: 'Message the conciv agent'}), 'Ship it')
-    await user.click(screen.getByRole('button', {name: 'Send message'}))
-
-    expect(await screen.findByText('Shipping it')).toBeVisible()
-    expect(screen.getByRole('article', {name: 'You: Ship it'})).toBeVisible()
-    expect(screen.getAllByRole('article', {name: /^You:/})).toHaveLength(1)
-    expect(screen.queryByText('Quiet note')).not.toBeInTheDocument()
-    expect(screen.getByRole('note', {name: 'Build finished'})).toBeVisible()
-
-    await engine.synthetic(PANE_SESSION, {text: 'Blank label', description: '   ', resume: false})
-    await engine.synthetic(PANE_SESSION, {text: 'The deploy failed', metadata: {state: 'error'}})
-
-    expect(await screen.findByText('Looking into it')).toBeVisible()
-    expect(screen.getByRole('note', {name: 'The deploy failed'})).toBeVisible()
-    expect(screen.getByRole('note', {name: 'Build finished'})).toBeVisible()
-    expect(screen.getAllByRole('note')).toHaveLength(2)
-    expect(screen.queryByText('Blank label')).not.toBeInTheDocument()
   })
 })

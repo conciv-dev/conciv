@@ -1,6 +1,7 @@
 import {createLazyFileRoute} from '@tanstack/solid-router'
 import {Show, type JSX} from 'solid-js'
 import {SKIN_NAMES} from '@conciv/ui-kit-system'
+import type {LogLevel} from '@conciv/types/config-types'
 import {useHostTheme, usePreferences} from '../app/context.js'
 import {usePanelChrome} from '../app/panel-chrome.js'
 import {POSITIONS, chooseDock, readPosition} from '../shell/panel/position-menu.js'
@@ -23,6 +24,15 @@ const CHAT_WIDTHS = [
 ]
 
 const PANEL_POSITIONS = POSITIONS.map((position) => ({value: position.value, label: position.label}))
+
+const LOG_LEVELS: readonly {value: LogLevel; label: string}[] = [
+  {value: 'off', label: 'Off'},
+  {value: 'error', label: 'Error'},
+  {value: 'warn', label: 'Warn'},
+  {value: 'info', label: 'Info'},
+  {value: 'debug', label: 'Debug'},
+  {value: 'trace', label: 'Trace'},
+]
 
 const WEB_LAUNCHERS = [
   {value: 'mascot', label: 'Mascot'},
@@ -99,6 +109,27 @@ function GeneralSettings(): JSX.Element {
                 onValueChange={(value) => chooseDock({place, value})}
               />
             </Show>
+          </Group>
+          <Group title="Logs" description="What conciv records while it runs">
+            <form.AppField name="logLevel">
+              {(field) => (
+                <field.SelectField
+                  label="Log level"
+                  hint="What the engine and the widget record. Read it with conciv logs."
+                  options={LOG_LEVELS}
+                  lock={preferences.lock('logLevel')}
+                />
+              )}
+            </form.AppField>
+            <form.AppField name="logRedact">
+              {(field) => (
+                <field.SwitchField
+                  label="Redact logs"
+                  hint="Masks emails, tokens, card numbers and keys in the logs conciv writes."
+                  lock={preferences.lock('logRedact')}
+                />
+              )}
+            </form.AppField>
           </Group>
           <PluginSettingsSections page="general" section="general" />
           <PluginSettingsSections page="general" />

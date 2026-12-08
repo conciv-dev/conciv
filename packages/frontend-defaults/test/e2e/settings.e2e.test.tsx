@@ -27,7 +27,7 @@ describe('moving around settings', () => {
         source: data?.source,
       }))
     await mountShell({engine})
-    await client.logs.setLevel({level: 'debug', scope: 'widget'})
+    await client.settings.set({scope: 'global', namespace: 'conciv', key: 'logLevel', value: 'debug'})
     await expect
       .poll(async () => (await client.logs.query({text: 'the widget log level is in force', limit: 10})).events)
       .toHaveLength(1)
@@ -73,7 +73,7 @@ describe('moving around settings', () => {
 })
 
 describe('settings for this project and for all projects', () => {
-  test('a value saved for all projects shows here until this project overrides it, also when another client writes it, and that client turns the widget logs on and reads them back after a reconnect, with a file path and an email as written', async () => {
+  test('a value saved for all projects shows here until this project overrides it, also when another client writes it, and a Log level another client saves for all projects shows here and turns the widget logs on, read back after a reconnect with a file path and an email as written, then masked once the user turns Redact logs on for all projects, the Log level the user picks for all projects applies to the engine and the widget, one picked for this project overrides it, and tabbing on to Redact logs keeps the Settings heading in the panel', async () => {
     const user = userEvent.setup()
     const engine = shellEngine(createFakeEngine({settings: {'global:conciv': {colorScheme: 'dark'}}}))
     const otherClient = createORPCClient<EngineClient>(engine.connect().link)
@@ -97,11 +97,9 @@ describe('settings for this project and for all projects', () => {
     expect(screen.queryByText('From all projects')).not.toBeInTheDocument()
 
     const stored = await otherClient.logs.tail({source: 'client'})
-    expect(await otherClient.logs.setLevel({level: 'debug', scope: 'widget'})).toEqual({
-      engine: 'error',
-      widget: 'debug',
-      dropped: 0,
-    })
+    await otherClient.settings.set({scope: 'global', namespace: 'conciv', key: 'logLevel', value: 'debug'})
+    expect(await screen.findByText('From all projects')).toBeVisible()
+    expect(screen.getByRole('combobox', {name: 'Log level'})).toHaveTextContent('Debug')
     expect((await stored.next()).value).toMatchObject({
       level: 'debug',
       source: 'client',
@@ -114,6 +112,12 @@ describe('settings for this project and for all projects', () => {
     await expect
       .poll(async () => (await afterReconnect.logs.query({text: 'the widget log level is in force', limit: 10})).events)
       .toHaveLength(2)
+    const levels = async () => {
+      const changes = await afterReconnect.logs.level()
+      const first = await changes.next()
+      await changes.return()
+      return first.value
+    }
 
     const failedImport =
       'http://localhost:5173/node_modules/.vite/deps/@conciv_it_n_@conciv_protocol_n_@conciv_types.js'
@@ -126,6 +130,55 @@ describe('settings for this project and for all projects', () => {
     await expect
       .poll(async () => (await afterReconnect.logs.query({text: 'a module failed to load', limit: 1})).events[0]?.data)
       .toMatchObject({url: failedImport, reporter: 'ada@example.com'})
+
+    await user.click(screen.getByRole('switch', {name: 'All projects'}))
+    expect(await screen.findByRole('switch', {name: 'All projects', checked: true})).toBeChecked()
+    await user.click(screen.getByRole('switch', {name: 'Redact logs'}))
+    expect(await screen.findByRole('switch', {name: 'Redact logs', checked: true})).toBeChecked()
+    await expect.poll(levels).toMatchObject({level: 'debug', redact: true, from: {level: 'global', redact: 'global'}})
+    await expect
+      .poll(async () => (await afterReconnect.logs.query({text: 'the widget log level is in force', limit: 10})).events)
+      .toHaveLength(3)
+    log.warn({
+      action: 'module load',
+      message: 'a module failed to load again',
+      url: failedImport,
+      cwd: '/Users/ada@example.com/app',
+      store: '/app/node_modules/.pnpm/evlog@2.39.0_@orpc+server@2.0.0/node_modules/@types+node@26.6.6',
+      context: {reporter: 'ada@example.com'},
+    })
+    await expect
+      .poll(
+        async () =>
+          (await afterReconnect.logs.query({text: 'a module failed to load again', limit: 1})).events[0]?.data,
+      )
+      .toMatchObject({
+        url: failedImport,
+        cwd: '/Users/[REDACTED]/app',
+        store: '/app/node_modules/.pnpm/evlog@2.39.0_@orpc+server@2.0.0/node_modules/@types+node@26.6.6',
+        context: {reporter: '[REDACTED]'},
+      })
+
+    await user.click(screen.getByRole('combobox', {name: 'Log level'}))
+    await user.click(await screen.findByRole('option', {name: 'Info'}))
+    await expect.poll(levels).toMatchObject({level: 'info', redact: true, from: {level: 'global'}})
+    expect(await afterReconnect.settings.all({scope: 'global', namespace: 'conciv'})).toMatchObject({
+      value: {logLevel: 'info', logRedact: true},
+    })
+
+    await user.click(screen.getByRole('switch', {name: 'All projects'}))
+    expect(await screen.findByRole('switch', {name: 'All projects', checked: false})).not.toBeChecked()
+    expect(screen.getByRole('combobox', {name: 'Log level'})).toHaveTextContent('Info')
+    await user.click(screen.getByRole('combobox', {name: 'Log level'}))
+    await user.click(await screen.findByRole('option', {name: 'Warn'}))
+    await expect.poll(levels).toMatchObject({level: 'warn', redact: true, from: {level: 'project', redact: 'global'}})
+
+    await user.tab()
+    expect(screen.getByRole('switch', {name: 'Redact logs'})).toHaveFocus()
+    const panel = screen.getByRole('dialog', {name: 'conciv chat agent'}).getBoundingClientRect()
+    expect(screen.getByRole('heading', {name: 'Settings'}).getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      panel.top,
+    )
   })
 })
 

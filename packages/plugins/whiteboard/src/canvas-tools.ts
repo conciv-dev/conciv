@@ -9,7 +9,7 @@ import {toolErrors} from './errors/tool-errors.js'
 import type {Store, WhiteboardEvent} from './store.js'
 import {WhiteboardPending} from './pending.js'
 import {json, type JsonValue, type ReplyRow} from './rows.js'
-import {confirmed, toolEdge, type Confirm} from './refusal.js'
+import {confirmed, toolEdge} from './refusal.js'
 import {draftToSvg, type DraftElement} from './draft-svg.js'
 import {renderDraftPng} from './preview.js'
 import {validateSvg} from './svg-caps.js'
@@ -166,7 +166,6 @@ export function registerCanvas(
   editor: ToolEditor,
   store: Store,
   renderer: Effect.Effect<Renderer>,
-  permission: Confirm,
   deadlines: CanvasDeadlines,
 ) {
   const {drawDeadlineMs, exportDeadlineMs, commitDeadlineMs} = deadlines
@@ -351,7 +350,7 @@ export function registerCanvas(
     input: z.object({elementId: z.string()}),
     output: z.object({deleted: z.string()}),
     execute: ({elementId}, invocation) =>
-      confirmed(permission, 'whiteboard_canvas_delete', {elementId}, invocation).pipe(
+      confirmed('whiteboard_canvas_delete', {elementId}, invocation).pipe(
         Effect.andThen(
           toolEdge(
             Effect.gen(function* () {
@@ -372,7 +371,7 @@ export function registerCanvas(
     input: z.object({}),
     output: z.object({cleared: z.number()}),
     execute: (_input, invocation) =>
-      confirmed(permission, 'whiteboard_canvas_clear', {}, invocation).pipe(
+      confirmed('whiteboard_canvas_clear', {}, invocation).pipe(
         Effect.andThen(
           toolEdge(
             Effect.gen(function* () {

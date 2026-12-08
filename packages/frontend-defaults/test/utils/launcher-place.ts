@@ -23,6 +23,11 @@ export const DOCKED_LEFT = {
     side: {vertical: 'above', horizontal: 'right'},
   },
 }
+export const BOTTOM_LEFT = {
+  kind: 'floating',
+  spot: {kind: 'corner', corner: 'bottom-left'},
+  side: {vertical: 'above', horizontal: 'left'},
+}
 export const LEFT_TAB = {left: 0, top: 378, width: 18, height: 44}
 export const TOP_TAB = {left: 772, top: 0, width: 44, height: 18}
 
@@ -77,12 +82,7 @@ export async function recordRulers(panel: Element, handle: Element, action: () =
 
 export async function mountCornered(size: {width: number; height: number}): Promise<HTMLElement> {
   cleanup()
-  const side = {vertical: 'above', horizontal: 'left'}
-  const spot = {kind: 'corner', corner: 'bottom-left'}
-  await mountShell({
-    engine: returningUser({'panel-size': size, 'launcher-spot': {kind: 'floating', spot, side}}),
-    settings: SETTINGS,
-  })
+  await mountShell({engine: returningUser({'panel-size': size, 'launcher-spot': BOTTOM_LEFT}), settings: SETTINGS})
   return screen.findByRole('dialog', PANEL)
 }
 

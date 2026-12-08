@@ -12,6 +12,7 @@ A wrapper over `@hono/node-server`'s `serve()` that listens with WebSocket suppo
 - `serve.ts:serveHono` - passes `overrideGlobalObjects: false`, so the host's global `Request` and `Response` are not replaced.
 - `serve.ts:serveHono` - rejects if the server emits `error` before `listening`.
 - `rpc.ts:rpcHandlerOptions` - refuses a call with `UNAUTHORIZED` when the context's `socket` trust does not allow its path; merges the request headers over the context headers (a socket's context starts with its upgrade request's `user-agent`) and sets `clientVersion` from `x-conciv-version` when it is a semver string (zod; anything else leaves it unset), for the HTTP and the websocket handler alike
+- `rpc.ts:rpcHandlerOptions` - a call's signal ends with an `AbortError` (`DOMException`, the message of the transport's reason) when its client lets it go (a fetch aborted, a page closed or reloaded: `@hono/node-server` aborts with a plain string), so a procedure that ends on it rejects with an abort error and the evlog plugin's own default logs it at `info`, with `abort.reason` `AbortError: <reason>` and the status oRPC answers an unexpected error with (500); a socket revocation keeps its own reason and is not an abort
 - `serve.ts:closeLiveSockets` - closes sockets with code 1001 (`server shutting down`) and terminates any still open after `gracefulCloseMs`.
 
 ## Side Effects

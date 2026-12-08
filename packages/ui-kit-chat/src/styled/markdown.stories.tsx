@@ -20,7 +20,7 @@ const RAMP = [
 
 function frame(child: JSX.Element): JSX.Element {
   return (
-    <div class="p-4 w-[26rem] [background:var(--chat-bg)] [color:var(--chat-text)] [font-family:var(--chat-font)]">
+    <div class="w-[26rem] [background:var(--chat-bg)] [color:var(--chat-text)] [font-family:var(--chat-font)] p-4">
       {child}
     </div>
   )
@@ -139,8 +139,8 @@ export const DeclinedClaimedFence: Story = {
     const canvas = within(canvasElement)
     const declined = within(canvas.getByRole('region', {name: 'Claimed and declined'}))
     const unclaimed = within(canvas.getByRole('region', {name: 'Unclaimed'}))
-    await waitFor(() => expect(unclaimed.getByRole('group', {name: 'TypeScript'})).toBeVisible())
-    await waitFor(() => expect(declined.getByRole('group', {name: 'TypeScript'})).toBeVisible())
+    await waitFor(() => expect(unclaimed.getByRole('group', {name: 'ts'})).toBeVisible())
+    await waitFor(() => expect(declined.getByRole('group', {name: 'ts'})).toBeVisible())
     await waitFor(() => expect(unclaimed.getByRole('button', {name: 'Copy'})).toBeVisible())
     await waitFor(() => expect(declined.getByRole('button', {name: 'Copy'})).toBeVisible())
   },

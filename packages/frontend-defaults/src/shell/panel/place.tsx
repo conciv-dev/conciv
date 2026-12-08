@@ -171,7 +171,7 @@ export function PanelBend(props: {place: PanelPlace; panel: () => HTMLElement | 
 
 export function PanelClip(props: ParentProps<{rulers: RulerAxis[]}>): JSX.Element {
   return (
-    <div class="relative isolate flex flex-col flex-1 min-h-0 min-w-0 overflow-hidden rounded-inherit">
+    <div class="relative isolate flex flex-col flex-1 min-h-0 min-w-0 overflow-clip rounded-inherit">
       <For each={props.rulers}>
         {(axis) => <div class={`${RULER} ${RULER_AT[axis]}`} data-part="ruler" data-axis={axis} aria-hidden="true" />}
       </For>

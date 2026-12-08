@@ -2,7 +2,7 @@
 
 ## Overview
 
-DOM and browser helpers: shadow root styling with fonts, host theme detection, the layout morph, focus lookup, hotkeys, quick-terminal search params and the panel open flag.
+DOM and browser helpers, and the small `Badge` label: shadow root styling with fonts, host theme detection, the layout morph, focus lookup, hotkeys, quick-terminal search params and the panel open flag.
 
 ## Interface
 
@@ -12,6 +12,7 @@ DOM and browser helpers: shadow root styling with fonts, host theme detection, t
 - `host-focus.ts`, `hotkey.ts`, `leave-screen.ts`, `widget-layer.ts`: focus lookup on the host page, hotkey parsing (`@tanstack/hotkeys`), Escape off a screen with no exit of its own (picture-in-picture, login: the session's panel, or the latest session's), the widget's z-index.
 - `link.tsx`: `Link`, TanStack Router's `createLink` over the kit `Anchor`, the one element for every control a user clicks to go somewhere; a `Link` takes a kit button's look from the kit's `buttonClass`.
 - `view-link.ts`: `viewLinkOptions(sessionId, view)`, the link to a session view (`/panel/$sessionId` for `chat`, else `/panel/$sessionId/$view`, both pushing a history entry), and `useSettingsExitLink()`, the link out of settings while the settings route matches (`viewLinkOptions` of its `sessionId` and its `from`, or `chat`), and `latestSettingsExitLink(router)`, the same link read from the settings match of the router's latest location (`router.matchRoutes(router.latestLocation)`), so it answers while settings are still opening.
+- `badge.tsx`: `Badge`, the small caps label the composer pill rows and the plugins list show. An `inline-flex` frame with `pad-optical-1.5` and its own `text-chat-micro` line height, and the label in a `text-cap-box` span, so the capitals sit in the middle and its size never follows the parent's line height. Kept out of `settings/settings-ui.tsx` so the chat pane does not load the settings form stack.
 - `modified-click.ts`: `opensElsewhere(event)`, a click the browser opens somewhere else (a modifier key or a button other than the primary).
 - `session-search-schemas.ts`, `quick-search-schemas.ts`: the root route's search params (`open`, `sessionSearch`, `allProjects`) and the quick terminal's (`panes`, `focus`, `from`).
 - `quick-search.ts`: the search for a pane layout, and `quickExitOptions(from)`, the link out of the quick terminal (`{href: from}`, or `/` with the panel closed), and `latestQuickExitOptions(router)`, the same link with the `from` of the `/quick` match of the router's latest location, so closing a quick terminal that is still opening returns to where it was opened.

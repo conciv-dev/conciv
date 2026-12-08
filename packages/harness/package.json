@@ -131,6 +131,7 @@
     "zod": "catalog:"
   },
   "devDependencies": {
+    "@agentclientprotocol/sdk": "1.8.0",
     "@internal/tsconfig": "workspace:*",
     "@internal/vitest-config": "workspace:*",
     "@types/node": "catalog:",
@@ -143,6 +144,6 @@
     "node": ">=22.19.0"
   },
   "conciv": {
-    "testBudget": 13
+    "testBudget": 14
   }
 }

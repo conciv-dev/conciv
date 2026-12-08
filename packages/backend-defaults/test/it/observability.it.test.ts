@@ -1,12 +1,16 @@
 import {join} from 'node:path'
+import {inspect} from 'node:util'
 import {ConfigProvider, Effect} from 'effect'
 import {describe, expect} from 'vitest'
 import {z} from 'zod'
 import {tempDir} from '@internal/vitest-config/temp-dir'
 import {askingToolProvisioner} from '../../src/ai.js'
+import type {LogEntry} from '../../src/util/observability/host-sink.js'
 import {startObservability} from '../../src/engine/runtime/observability.js'
 import * as LogLevel from '../../src/util/observability/log-level.js'
+import {effectiveLogs, type LogLevel as Level} from '@conciv/types/config-types'
 import {test} from '../utils/engine-parts.js'
+import {startCollector} from '../utils/otlp-collector.js'
 
 describe('engine spans', () => {
   const JsonRpcErrorSchema = z.object({error: z.object({code: z.number()})})
@@ -19,21 +23,52 @@ describe('engine spans', () => {
     })
   }
 
-  test('without an OTLP endpoint the engine has no tracer, a log level set before the engine database is open applies at once, and a traced tool bridge answers a body that is not an object with a JSON-RPC error', async ({
+  test('without an OTLP endpoint the engine has no tracer, a log level set before the engine database is open applies at once, an Error logged while redaction is on reaches the host with its email masked, also nested in an array inside an object, a circular value reaches it with the cycle marked, a nested secret logged while redaction is on leaves over OTLP masked even when redaction is off by the flush, and a traced tool bridge answers a body that is not an object with a JSON-RPC error', async ({
     otlpEndpoint,
   }) => {
+    const project = (level: Level, redact: boolean) =>
+      effectiveLogs({env: {}, project: {logLevel: level, logRedact: redact}, global: {}, config: {}})
+    const emitted: LogEntry[] = []
+    const loop: Record<string, unknown> = {owner: 'ada@example.com'}
+    loop['self'] = loop
     const untraced = await startObservability({
       home: tempDir('conciv-spans-home-'),
       fallbackRoots: join(tempDir('conciv-spans-'), 'plugin-host'),
       configProvider: ConfigProvider.fromEnv({env: {}}),
       engineId: 'spans-untraced-engine',
+      log: {emit: (entry) => emitted.push(entry)},
     })
     const untracedTracer = untraced.tracer
     const levels = await Effect.runPromiseWith(untraced.context)(
-      LogLevel.Service.use((service) => service.set('debug', 'engine').pipe(Effect.andThen(service.get))),
+      LogLevel.Service.use((service) => service.set(project('debug', false)).pipe(Effect.andThen(service.get))),
+    )
+    await Effect.runPromiseWith(untraced.context)(
+      LogLevel.Service.use((service) => service.set(project('debug', true))).pipe(
+        Effect.andThen(Effect.logError('engine failed', {failure: new Error('sent by ada@example.com')})),
+        Effect.andThen(Effect.logWarning('looped', {loop})),
+        Effect.andThen(
+          Effect.logError('retries failed', {request: {attempts: [new Error('retry for ada@example.com')]}}),
+        ),
+      ),
     )
     await untraced.dispose()
-    expect(levels).toEqual({engine: 'debug', widget: 'error'})
+    expect(levels).toEqual({
+      level: 'debug',
+      redact: false,
+      from: {level: 'project', redact: 'project'},
+      config: {},
+    })
+    const failure = emitted.find((entry) => entry.message === 'engine failed')?.attributes?.['failure']
+    expect(failure).toBeInstanceOf(Error)
+    expect(inspect(failure)).toContain('Error: sent by [REDACTED]')
+    expect(inspect(failure)).not.toContain('ada@example.com')
+    const attempts = emitted.find((entry) => entry.message === 'retries failed')?.attributes?.['request']
+    expect(attempts).toMatchObject({attempts: [expect.any(Error)]})
+    expect(inspect(attempts)).toContain('Error: retry for [REDACTED]')
+    expect(inspect(attempts)).not.toContain('ada@example.com')
+    expect(emitted.find((entry) => entry.message === 'looped')?.attributes).toMatchObject({
+      loop: {owner: '[REDACTED]', self: '[Circular]'},
+    })
     expect(untracedTracer).toBeUndefined()
 
     const observability = await startObservability({
@@ -59,5 +94,36 @@ describe('engine spans', () => {
     } finally {
       await observability.dispose()
     }
+
+    const collector = startCollector()
+    const exported = await startObservability({
+      home: tempDir('conciv-spans-home-'),
+      fallbackRoots: join(tempDir('conciv-spans-'), 'plugin-host'),
+      configProvider: ConfigProvider.fromEnv({env: {OTEL_EXPORTER_OTLP_ENDPOINT: await collector.endpoint()}}),
+      engineId: 'spans-otlp-logs-engine',
+    })
+    try {
+      await Effect.runPromiseWith(exported.context)(
+        LogLevel.Service.use((service) =>
+          service
+            .set(project('error', true))
+            .pipe(
+              Effect.andThen(
+                Effect.logError('sign-in refused').pipe(
+                  Effect.annotateLogs({request: {password: 'hunter2', owner: 'ada@example.com'}}),
+                ),
+              ),
+              Effect.andThen(service.set(project('error', false))),
+            ),
+        ),
+      )
+    } finally {
+      await exported.dispose()
+      await collector.close()
+    }
+    const logs = collector.logBodies().join('\n')
+    expect(logs).toContain('sign-in refused')
+    expect(logs).not.toContain('hunter2')
+    expect(logs).not.toContain('ada@example.com')
   })
 })

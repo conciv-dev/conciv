@@ -19,13 +19,7 @@ export default Plugin.define({
         input: z.object({file: z.string()}),
         output: z.object({written: z.string()}),
         execute: async ({file}, context) => {
-          await ctx.permission.assert({
-            sessionId: context.sessionId,
-            agent: context.agent,
-            action: 'guarded.write',
-            resources: [file],
-            save: [file],
-          })
+          await context.permission.assert({action: 'guarded.write', resources: [file], save: [file]})
           return {output: {written: file}}
         },
       })
@@ -35,13 +29,7 @@ export default Plugin.define({
         input: z.object({file: z.string()}),
         output: z.object({read: z.string()}),
         execute: async ({file}, context) => {
-          await ctx.permission.assert({
-            sessionId: context.sessionId,
-            agent: context.agent,
-            action: 'guarded.read',
-            resources: [file],
-            fallback: 'ask',
-          })
+          await context.permission.assert({action: 'guarded.read', resources: [file], fallback: 'ask'})
           return {output: {read: file}}
         },
       })

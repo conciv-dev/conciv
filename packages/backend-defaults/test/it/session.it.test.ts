@@ -274,12 +274,12 @@ describe.concurrent('session.synthetic', () => {
     },
   )
 
-  test('a browser tab opens, a second joins, focus moves, the first reopens, the second closes, the engine restarts, a deleted session takes its tabs, and a tab opened while its session is deleted is closed or refused', async ({
+  test('a browser tab opens, a second joins, focus moves, the first reopens, the second closes and its held call is logged as an abort, the engine restarts, a deleted session takes its tabs, and a tab opened while its session is deleted is closed or refused and logged as a refusal', async ({
     createEngine,
     expect,
   }) => {
     const engine = await createEngine(
-      {},
+      {logLevel: 'info'},
       {
         harnesses: [
           {
@@ -338,8 +338,20 @@ describe.concurrent('session.synthetic', () => {
     await changes.next()
     await expect(widget.tabs.list({sessionId})).resolves.toMatchObject({tabs: [{id: FIRST_TAB}, {id: SECOND_TAB}]})
 
+    const letGo = 'data.rpc.method == "tabs.open" && has(data.abort)'
+    const letGoRow = expect.objectContaining({
+      level: 'info',
+      data: expect.objectContaining({
+        abort: expect.objectContaining({reason: 'AbortError: Client connection prematurely closed.'}),
+      }),
+    })
+    const letGoTail = await widget.logs.tail({where: letGo})
+    const letGoLogged = letGoTail.next()
     secondWidget.abort()
     await expect(secondOpen).rejects.toThrow()
+    expect((await letGoLogged).value).toEqual(letGoRow)
+    await letGoTail.return()
+    expect((await widget.logs.query({where: letGo})).events).toEqual([letGoRow])
     await changes.next()
     await expect(widget.tabs.list({sessionId})).resolves.toEqual({
       tabs: [openTab(FIRST_TAB, true)],
@@ -383,8 +395,15 @@ describe.concurrent('session.synthetic', () => {
       cwd: '/workspace/shop',
       nativeId: 'past-login',
     })
+    const refusedOpen = 'data.rpc.method == "tabs.open" && status == 503'
+    const refusedRow = expect.objectContaining({level: 'warn', status: 503})
+    const refusedTail = await widget.logs.tail({where: refusedOpen})
+    const refusedLogged = refusedTail.next()
     await expect(
       widget.tabs.open({sessionId: elsewhere.sessionId, connectionId: 'widget-4', tab: openTab(SECOND_TAB, false)}),
     ).rejects.toThrow(expect.objectContaining({code: 'UNAVAILABLE'}))
+    expect((await refusedLogged).value).toEqual(refusedRow)
+    await refusedTail.return()
+    expect((await widget.logs.query({where: refusedOpen})).events).toEqual([refusedRow])
   })
 })

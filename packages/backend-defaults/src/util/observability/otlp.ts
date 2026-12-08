@@ -1,8 +1,9 @@
-import {Effect, Layer, Scope} from 'effect'
-import {OtlpLogger} from 'effect/observability'
+import {Cause, Clock, Context, Duration, Effect, Layer, Logger, References, Scope, Tracer, Version} from 'effect'
+import {OtlpExporter, OtlpResource, OtlpSerialization} from 'effect/observability'
 import {gate, type Enabled} from './log-level.js'
 import {makeRunId} from './shared.js'
 import {observabilityErrors} from '@conciv/errors'
+import {redactLogFields} from './redact.js'
 
 export interface Options {
   readonly endpoint?: string
@@ -65,15 +66,75 @@ export function resource(
   }
 }
 
-export function loggers(options: Options | undefined, app: App, run: string, enabled: Enabled) {
-  if (!options?.endpoint) return []
-  return [
-    OtlpLogger.make({
-      url: `${options.endpoint}/v1/logs`,
-      resource: resource(app, run),
-      headers: parseHeaders(options.headers),
-    }).pipe(Effect.map((logger) => gate(enabled, logger))),
-  ]
+const SEVERITY: Record<string, number> = {Trace: 1, Debug: 5, Info: 9, Warn: 13, Error: 17, Fatal: 21}
+
+function logRecord(options: Logger.Options<unknown>, observed: bigint, redacting: () => boolean) {
+  const millis = options.date.getTime()
+  const errors = Cause.prettyErrors(options.cause, {includeCauseInStack: true})
+  const [first] = errors
+  const exception =
+    first === undefined
+      ? {}
+      : {
+          'exception.type': first.name,
+          'exception.message': first.message,
+          'exception.stacktrace': errors.map((error) => error.stack).join('\n'),
+        }
+  const message = Array.isArray(options.message) ? options.message : [options.message]
+  const fields = {
+    attributes: {...options.fiber.getRef(References.CurrentLogAnnotations), ...exception},
+    body: message.length === 1 ? message[0] : message,
+  }
+  const {attributes, body} = redacting() ? redactLogFields(fields) : fields
+  const span = options.fiber.cache.span
+  const traced = span !== undefined && !Context.get(span.annotations, Tracer.DisablePropagation)
+  return {
+    severityNumber: SEVERITY[options.logLevel] ?? 0,
+    severityText: options.logLevel,
+    timeUnixNano: String(BigInt(millis) * 1_000_000n),
+    observedTimeUnixNano: String(observed),
+    attributes: OtlpResource.entriesToAttributes(Object.entries({...attributes, 'effect.fiberId': options.fiber.id})),
+    body: OtlpResource.unknownToAttributeValue(body),
+    droppedAttributesCount: 0,
+    ...(traced ? {traceId: span.traceId.padStart(32, '0'), spanId: span.spanId} : {}),
+  }
+}
+
+const otlpLogger = Effect.fnUntraced(function* (
+  options: Options & {endpoint: string},
+  app: App,
+  run: string,
+  redacting: () => boolean,
+) {
+  const serialization = yield* OtlpSerialization.OtlpSerialization
+  const otelResource = yield* OtlpResource.fromConfig(resource(app, run))
+  const scope = {name: 'effect', version: Version.getCurrentVersion()}
+  const exporter = yield* OtlpExporter.make({
+    label: 'OtlpLogger',
+    url: `${options.endpoint}/v1/logs`,
+    headers: parseHeaders(options.headers),
+    maxBatchSize: 1000,
+    exportInterval: Duration.seconds(1),
+    shutdownTimeout: Duration.seconds(3),
+    body: (logRecords) => [
+      serialization.logs({resourceLogs: [{resource: otelResource, scopeLogs: [{scope, logRecords}]}]}),
+      Effect.void,
+    ],
+  })
+  const clock = yield* Clock.Clock
+  return Logger.make((options) => exporter.push(logRecord(options, clock.currentTimeNanosUnsafe(), redacting)))
+})
+
+export function loggers(
+  options: Options | undefined,
+  app: App,
+  run: string,
+  enabled: Enabled,
+  redacting: () => boolean,
+) {
+  const endpoint = options?.endpoint
+  if (!endpoint) return []
+  return [otlpLogger({...options, endpoint}, app, run, redacting).pipe(Effect.map((logger) => gate(enabled, logger)))]
 }
 
 export const tracingLayer = Effect.fnUntraced(function* (options: Options | undefined, app: App, run: string) {

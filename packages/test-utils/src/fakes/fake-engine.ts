@@ -6,7 +6,7 @@ import manifest from '../../package.json' with {type: 'json'}
 import type {EngineConnection} from '@conciv/client'
 import {aborted, channel} from './fake-channel.js'
 import {createChat} from './fake-chat.js'
-import {authHandlers, endLinks, fakeConnection, issueCode, type Access} from './fake-connection.js'
+import {authHandlers, endLinks, fakeConnection, type Access} from './fake-connection.js'
 import {createPlugins} from './fake-plugins.js'
 import {buildRouter, withSendRecorded, type FakeHolds} from './fake-router.js'
 import {createSessions} from './fake-sessions.js'
@@ -88,8 +88,11 @@ export function createFakeEngine(options: FakeEngineOptions = {}): FakeEngine {
     unanswered,
     publish,
   )
-  const settings = createSettings(options.settings)
-  const logs = createLogs()
+  const settings = createSettings(options.settings, () => logs.follow())
+  const logs = createLogs(() => ({
+    project: settings.all({scope: 'project', namespace: 'conciv'}),
+    global: settings.all({scope: 'global', namespace: 'conciv'}),
+  }))
   const drafts = new Map<string, DraftRow>()
   const required = options.loggedIn === false ? (options.token ?? crypto.randomUUID()) : options.token
   const access: Access = {
@@ -135,7 +138,7 @@ export function createFakeEngine(options: FakeEngineOptions = {}): FakeEngine {
     agent: {list: () => ({location, data: []})},
     fs: {find: () => ({location, data: []})},
     plugin: plugins.handlers,
-    logs,
+    logs: logs.handlers,
     runs: {list: chat.listRuns},
     event: {
       subscribe: async function* (_input, call) {
@@ -205,7 +208,10 @@ export function createFakeEngine(options: FakeEngineOptions = {}): FakeEngine {
     version: (version) => {
       reading.version = version
     },
-    loginCode: () => access.code ?? issueCode(access),
+    loginCode: () => {
+      if (access.code === undefined) throw new Error('the engine has printed no login code')
+      return access.code
+    },
     revokeBrowsers: () => {
       access.required = crypto.randomUUID()
       access.connections.forEach((made) => made.revoke())

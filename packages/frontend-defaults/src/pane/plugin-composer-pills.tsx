@@ -13,7 +13,7 @@ import {Icon} from '@conciv/ui-kit-chat'
 import {usePluginHost} from '@internal/frontend-app-api/plugin/host'
 import {Contribution} from '@internal/frontend-app-api/plugin/render'
 import {PluginLoader} from '@internal/frontend-app-api/plugin/plugin-loader'
-import {Badge} from '../settings/settings-ui'
+import {Badge} from '../lib/badge'
 
 const TONE: Record<ComposerPillTone, string> = {
   success: 'text-chat-success',

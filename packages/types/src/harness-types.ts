@@ -114,6 +114,7 @@ export type HarnessPermissionAsk = {
   action: string
   resources: readonly string[]
   metadata: Record<string, unknown>
+  toolCallId?: string
 }
 
 export type HarnessPermissionVerdict = {allowed: true} | {allowed: false; message: string}

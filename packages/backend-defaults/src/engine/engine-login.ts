@@ -7,6 +7,7 @@ import {Hono} from 'hono'
 import type {WSContext} from 'hono/ws'
 import {REVOKED_SOCKET_CLOSE_CODE} from '@conciv/client'
 import {type ExchangeRefusal, type SocketPage, type SocketTrustFrame} from '@conciv/protocol'
+import {magicLinkUrl} from '@conciv/protocol/magic-link'
 import {RPC_PREFIX, type RpcSocketGate} from '@conciv/serve/rpc'
 import {CONCIV_AUTH_TOKEN_QUERY_PARAM, rpcHeader, type RpcContext} from '@conciv/types/rpc-types'
 import {SessionId} from '@conciv/types/chat-types'
@@ -91,7 +92,7 @@ export function loginBanner(code: string, expiresAt: number, requester: BrowserR
     'conciv: a browser asks to connect to this engine',
     `From:    ${requester.browser} at ${requester.origin}`,
     `Code:    ${code}`,
-    `Link:    ${requester.origin}/#conciv_otp=${code}`,
+    `Link:    ${magicLinkUrl(requester.origin, code)}`,
     `Expires: ${new Date(expiresAt).toLocaleTimeString()}`,
   ])
 }
@@ -135,8 +136,9 @@ export function makeCodeStore(deps: {now: () => number; runtime: EngineRuntime; 
         return 'trusted'
       }
       state.failures += 1
-      if (state.failures >= MAX_CODE_FAILURES) discard()
-      return 'mismatch'
+      if (state.failures < MAX_CODE_FAILURES) return 'mismatch'
+      discard()
+      return 'expired'
     },
   }
 }
@@ -349,6 +351,15 @@ export function makeAuthRouter(deps: {
     exchange: os.auth.exchange.handler(
       handlerGen(function* ({input, context}) {
         const outcome = deps.codes.exchange(input.code)
+        if (outcome === 'expired')
+          yield* Effect.try({
+            try: () => deps.codes.request(describeRequester(context), true),
+            catch: (error) => error,
+          }).pipe(
+            Effect.catch((error) =>
+              Effect.logError('[core] the login code that replaces an expired one could not be printed', {error}),
+            ),
+          )
         if (outcome !== 'trusted') return {refused: outcome}
         const token = yield* Effect.promise(() => deps.browsers.grant(describeRequester(context), deps.now()))
         context.socket?.admit(token)
@@ -357,7 +368,10 @@ export function makeAuthRouter(deps: {
     ),
     requestCode: os.auth.requestCode.handler(
       handlerGen(function* ({input, context}) {
-        return yield* Effect.sync(() => deps.codes.request(describeRequester(context), input.reissue ?? false))
+        return yield* Effect.try({
+          try: () => deps.codes.request(describeRequester(context), input.reissue ?? false),
+          catch: (error) => error,
+        }).pipe(Effect.tapError((error) => Effect.logError('[core] a login code could not be printed', {error})))
       }),
     ),
     issueCode: os.auth.issueCode.handler(

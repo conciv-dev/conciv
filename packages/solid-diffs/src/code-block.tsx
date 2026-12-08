@@ -1,8 +1,8 @@
-import {children, onCleanup, Show, untrack, type JSX} from 'solid-js'
+import {children, createMemo, onCleanup, Show, untrack, type JSX} from 'solid-js'
 import {unwrap} from 'solid-js/store'
 import {File, type FileContents, type FileOptions} from '@pierre/diffs'
 import {syncRender} from './render-sync.js'
-import {withHighlightWorkerPool} from './worker-pool.js'
+import {withHighlights} from './highlighter.js'
 
 export type SolidCodeBlockProps = {
   file: FileContents
@@ -17,11 +17,12 @@ export function SolidCodeBlock(props: SolidCodeBlockProps): JSX.Element {
   let instance: File<undefined> | null = null
   const metadata = children(() => props.headerMetadata)
   const customHeader = children(() => props.customHeader)
+  const options = createMemo(() => withHighlights(props.options))
 
   const requestRender = syncRender({
     target: () => instance,
     payload: () => ({file: unwrap(props.file)}),
-    options: () => props.options,
+    options,
   })
 
   const setRef = (node: HTMLElement) => {
@@ -29,12 +30,10 @@ export function SolidCodeBlock(props: SolidCodeBlockProps): JSX.Element {
       instance?.cleanUp()
       instance = null
     })
-    withHighlightWorkerPool(props.options, (pool) =>
-      untrack(() => {
-        instance = new File(props.options, pool, requestRender)
-        void instance.hydrate({file: unwrap(props.file), fileContainer: node})
-      }),
-    )
+    untrack(() => {
+      instance = new File(options(), undefined, requestRender)
+      void instance.hydrate({file: unwrap(props.file), fileContainer: node})
+    })
   }
 
   return (

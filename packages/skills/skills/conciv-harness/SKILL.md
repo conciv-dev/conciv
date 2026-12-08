@@ -202,7 +202,7 @@ the published one from `@tanstack/ai-sandbox`. The sandbox is defined once per c
 straight from its pipe, so the chat server's two limits are the only bound on a silent CLI: a start
 limit until the adapter's first `RUN_STARTED`, then a silence limit until its first output.
 
-A plugin tool that asks does so itself through `ctx.permission.assert` and waits on the user's card. A
+A plugin tool that asks does so itself through its call's `tool.permission.assert` and waits on the user's card. A
 CLI's own commands are governed by that CLI's native permission mode (`permissionMode: 'auto'` for
 Claude Code, `packages/harness/src/claude/chat.ts:129`), set in `chatConfig`. When the CLI itself decides
 to ask, the ask goes to conciv's permission service and waits on the user's card: Claude Code through

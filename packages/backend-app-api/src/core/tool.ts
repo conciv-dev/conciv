@@ -1,5 +1,5 @@
 export {CallId, Content, Error, FileContent, TextContent, makeError} from '@conciv/protocol/schema/tool'
-export type {Context, Metadata, Namespace, Options, Result} from '@conciv/protocol/schema/tool'
+export type {CallPermission, Context, Metadata, Namespace, Options, Result} from '@conciv/protocol/schema/tool'
 
 import {makeToolDefinition, ToolDefinition, type ToolCall} from '../ai/effect.js'
 import * as Tool from '@conciv/protocol/schema/tool'
@@ -65,6 +65,7 @@ export interface Snapshot {
     readonly client: string | null
     readonly clientSession: string | null
     readonly progress?: (update: Tool.Metadata) => Effect.Effect<void>
+    readonly permission: Tool.CallPermission
     readonly cancel?: Effect.Effect<void>
     readonly definitions?: ReadonlyMap<string, ToolDefinition>
   }) => Effect.Effect<NormalizedResult, Tool.Error>
@@ -289,6 +290,7 @@ export const layer = Layer.effect(
                 client: input.client,
                 clientSession: input.clientSession,
                 progress: input.progress ?? (() => Effect.void),
+                permission: input.permission,
                 cancel: input.cancel,
               }
               const event = yield* beforeExecute(input.call.name, input.call.input, context)

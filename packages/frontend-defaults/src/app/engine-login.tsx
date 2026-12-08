@@ -1,15 +1,7 @@
 import {log} from 'evlog'
-import {createMemo, from, onCleanup, onMount, untrack, type Accessor, type JSX} from 'solid-js'
-import {createStore} from 'solid-js/store'
-import {
-  forgetMagicLinkCode,
-  readMagicLinkCode,
-  type EngineConnection,
-  type EngineTrust,
-  type QueryClient,
-  type TrustStatus,
-} from '@conciv/client'
-import {Button, ButtonLabel, Dialog, PinInput, buttonClass} from '@conciv/ui-kit-system'
+import {createMemo, from, onCleanup, onMount, type Accessor, type JSX} from 'solid-js'
+import {useMutation, type EngineConnection, type EngineTrust, type QueryClient, type TrustStatus} from '@conciv/client'
+import {Button, ButtonLabel, Dialog, PinInput, buttonClass, type PinInputControls} from '@conciv/ui-kit-system'
 import {widgetErrors} from '@conciv/errors'
 import {redirect, useRouter, type LinkOptions} from '@tanstack/solid-router'
 import {SYSTEM_MOVE} from '@internal/storage-history'
@@ -20,15 +12,25 @@ export type EngineLogin = {
   trust: Accessor<EngineTrust>
   status: Accessor<TrustStatus>
   requestTrust: () => Promise<boolean>
+  takeLinkCode: () => string | undefined
 }
 
 type LoginOutcome = 'trusted' | 'locked' | 'linkRefused'
 
-type LoginNotice = 'none' | 'mismatch' | 'expired' | 'newCode' | 'failed' | 'requestFailed' | 'linkRefused'
+type LoginNotice =
+  | 'none'
+  | 'authorizing'
+  | 'mismatch'
+  | 'expired'
+  | 'newCode'
+  | 'failed'
+  | 'requestFailed'
+  | 'linkRefused'
 
 const CODE_LENGTH = 6
 
 const NOTICE_TEXT: Record<Exclude<LoginNotice, 'none'>, string> = {
+  authorizing: 'Authorizing…',
   mismatch: widgetErrors.LOGIN_CODE_MISMATCH().message,
   expired: widgetErrors.LOGIN_CODE_EXPIRED().message,
   newCode: 'A new code was printed in your terminal.',
@@ -41,13 +43,19 @@ export function trustStatus(trust: EngineTrust): Accessor<TrustStatus> {
   return from<TrustStatus>((set) => trust.subscribe((status) => set(status)), trust.status())
 }
 
-export function createEngineLogin(connection: Accessor<EngineConnection>): EngineLogin {
+export function createEngineLogin(connection: Accessor<EngineConnection>, linkCode?: string): EngineLogin {
   const trust = createMemo(() => connection().trust)
   const status = createMemo(() => trustStatus(trust()))
+  const unspent = {code: linkCode}
   return {
     trust,
     status: () => status()(),
     requestTrust: () => trust().requestTrust(),
+    takeLinkCode: () => {
+      const code = unspent.code
+      unspent.code = undefined
+      return code
+    },
   }
 }
 
@@ -77,20 +85,13 @@ async function exchangeMagicLink(trust: EngineTrust, code: string): Promise<'tru
     return null
   })
   if (exchanged === null) return 'failed'
-  forgetMagicLinkCode()
   return 'token' in exchanged ? 'trusted' : 'refused'
-}
-
-async function startEngineLogin(login: EngineLogin): Promise<LoginOutcome> {
-  const outcome = await resolveEngineLogin(login)
-  if (outcome === 'trusted') forgetMagicLinkCode()
-  return outcome
 }
 
 export function engineLoginQueryOptions(apiBase: string, login: EngineLogin) {
   return {
     queryKey: ['conciv', 'engine-login', apiBase] as const,
-    queryFn: () => startEngineLogin(login),
+    queryFn: () => resolveEngineLogin(login),
     networkMode: 'always' as const,
     gcTime: Infinity,
   }
@@ -121,7 +122,7 @@ export async function loggedIn(context: LoginRouteContext): Promise<boolean> {
 }
 
 async function resolveEngineLogin(login: EngineLogin): Promise<LoginOutcome> {
-  const code = readMagicLinkCode()
+  const code = login.takeLinkCode()
   const trust = login.trust()
   if (await trust.requestTrust({storedOnly: true})) return 'trusted'
   if (trust.status() === 'unreachable') return 'locked'
@@ -137,37 +138,43 @@ export function EngineLoginDialog(props: {
   notice?: 'linkRefused' | undefined
 }): JSX.Element {
   const router = useRouter()
-  const [view, setView] = createStore<{notice: LoginNotice}>({notice: untrack(() => props.notice) ?? 'none'})
   onCleanup(useLayers().register(() => true, false))
-  const requestCode = (reissue: boolean): void => {
-    props.trust
-      .requestAuthCode({reissue})
-      .then(() => {
-        if (reissue) setView('notice', 'newCode')
-      })
-      .catch((error: unknown) => {
-        log.error({action: 'login', message: 'could not ask the dev server for a login code', error})
-        setView('notice', 'requestFailed')
-      })
+  const ask = useMutation(() => ({
+    networkMode: 'always',
+    mutationFn: (reissue: boolean) => props.trust.requestAuthCode({reissue}),
+    onError: (error: unknown) =>
+      log.error({action: 'login', message: 'could not ask the dev server for a login code', error}),
+  }))
+  const exchange = useMutation(() => ({
+    networkMode: 'always',
+    mutationFn: (code: string) => props.trust.requestTrustWithCode(code),
+    onSuccess: (result) => {
+      if ('refused' in result)
+        log.info({action: 'login', message: 'the dev server refused the login code', refused: result.refused})
+    },
+    onError: (error: unknown) => log.error({action: 'login', message: 'the code exchange failed', error}),
+  }))
+  onMount(() => ask.mutate(false))
+  const pin: {controls: PinInputControls | null} = {controls: null}
+  const exchangeNotice = (): LoginNotice | undefined => {
+    if (exchange.isError) return 'failed'
+    return exchange.data && 'refused' in exchange.data ? exchange.data.refused : undefined
   }
-  onMount(() => requestCode(false))
-  const submit = (code: string, clear: () => void): void => {
-    setView('notice', 'none')
-    props.trust
-      .requestTrustWithCode(code)
-      .then((result) => {
-        if ('token' in result) return
-        setView('notice', result.refused)
-        clear()
-      })
-      .catch((error: unknown) => {
-        log.error({action: 'login', message: 'the code exchange failed', error})
-        setView('notice', 'failed')
-        clear()
-      })
+  const askNotice = (): LoginNotice | undefined => {
+    if (ask.isError) return 'requestFailed'
+    return ask.isSuccess && ask.variables === true ? 'newCode' : undefined
   }
-  const notice = (): string => (view.notice === 'none' ? '' : NOTICE_TEXT[view.notice])
-  const alerting = (): boolean => view.notice !== 'none' && view.notice !== 'newCode'
+  const current = createMemo((): LoginNotice => {
+    if (exchange.isPending) return 'authorizing'
+    const latest = exchange.submittedAt > ask.submittedAt ? exchangeNotice() : askNotice()
+    const untouched = exchange.isIdle && ask.variables === false
+    return latest ?? (untouched ? props.notice : undefined) ?? 'none'
+  })
+  const notice = (): string => {
+    const shown = current()
+    return shown === 'none' ? '' : NOTICE_TEXT[shown]
+  }
+  const alerting = (): boolean => !['none', 'authorizing', 'newCode'].includes(current())
   return (
     <div class="font-chat text-chat-text">
       <Dialog
@@ -179,7 +186,13 @@ export function EngineLoginDialog(props: {
         dismissable
         footer={
           <div class="flex items-center justify-between gap-3">
-            <Button variant="link" size="bare" class="min-h-11" onClick={() => requestCode(true)}>
+            <Button
+              variant="link"
+              size="bare"
+              class="min-h-11"
+              disabled={exchange.isPending}
+              onClick={() => ask.mutate(true, {onSuccess: () => pin.controls?.focus()})}
+            >
               Send a new code
             </Button>
             <Link {...props.close} class={buttonClass({variant: 'outline'})}>
@@ -196,12 +209,25 @@ export function EngineLoginDialog(props: {
           <PinInput
             label="One-time authorization code"
             length={CODE_LENGTH}
-            invalid={view.notice === 'mismatch'}
+            invalid={current() === 'mismatch'}
+            disabled={exchange.isPending}
+            onReady={(controls) => {
+              pin.controls = controls
+            }}
             digitLabel={(position, length) => `Digit ${position} of ${length}`}
             onValueChange={(value) => {
-              if (view.notice !== 'none' && value.some((digit) => digit !== '')) setView('notice', 'none')
+              if (current() === 'none' || value.every((digit) => digit === '')) return
+              exchange.reset()
+              ask.reset()
             }}
-            onValueComplete={(code, controls) => submit(code, controls.clear)}
+            onValueComplete={(code, controls) =>
+              exchange.mutate(code, {
+                onSettled: (result) => {
+                  if (result !== undefined && !('refused' in result)) return
+                  controls.clear()
+                },
+              })
+            }
           />
           <div class="grid min-h-2lh text-sm">
             <p role="alert" class="col-start-1 row-start-1 text-chat-danger">

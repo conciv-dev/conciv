@@ -95,7 +95,6 @@ catalog:
   '@rrweb/rrweb-plugin-console-record': 2.2.0
   '@rrweb/types': '^2.2.0'
   '@rspack/core': 2.3.2
-  '@shikijs/langs-precompiled': 4.5.0
   '@shikijs/magic-move': '^4.5.0'
   '@silvia-odwyer/photon-node': 0.3.4
   '@solid-primitives/autofocus': '^0.1.5'
@@ -185,7 +184,7 @@ catalog:
   effect: 4.1.5
   env-paths: '^3.0.0'
   es-toolkit: '^1.53.0'
-  evlog: 2.37.1
+  evlog: 2.39.0
   execa: '^10.2.1'
   eslint-plugin-playwright: 2.12.1
   eslint-plugin-solid: 0.18.1

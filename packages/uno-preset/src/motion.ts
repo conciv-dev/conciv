@@ -1,5 +1,9 @@
 import type {StaticShortcutMap} from 'unocss'
 
+export const COLLAPSE_OPEN_DURATION = '200ms'
+
+export const COLLAPSE_CLOSE_DURATION = '150ms'
+
 export const motion = {
   'anim-dot1': 'animate-chat-dot animate-duration-[1.2s] animate-iteration-count-infinite motion-reduce:animate-none',
   'anim-dot2':
@@ -25,10 +29,8 @@ export const motion = {
   'anim-now': 'animate-fade-in animate-duration-[220ms] animate-ease-chat motion-reduce:animate-none',
   'anim-word-in': 'animate-chat-word-in animate-duration-[200ms] animate-ease-chat motion-reduce:animate-none',
   'anim-word-out': 'animate-chat-word-out animate-duration-[160ms] animate-ease-chat motion-reduce:animate-none',
-  'anim-collapse-open':
-    'animate-chat-collapse-open animate-duration-[200ms] animate-ease-chat motion-reduce:animate-duration-[0.01ms]',
-  'anim-collapse-closed':
-    'animate-chat-collapse-close animate-duration-[150ms] animate-ease-chat animate-fill-mode-forwards motion-reduce:animate-duration-[0.01ms]',
+  'anim-collapse-open': `animate-chat-collapse-open animate-duration-[${COLLAPSE_OPEN_DURATION}] animate-ease-chat motion-reduce:animate-duration-[0.01ms]`,
+  'anim-collapse-closed': `animate-chat-collapse-close animate-duration-[${COLLAPSE_CLOSE_DURATION}] animate-ease-chat animate-fill-mode-forwards motion-reduce:animate-duration-[0.01ms]`,
 
   'anim-shake': 'animate-chat-shake animate-duration-chat-slow animate-ease-chat motion-reduce:animate-none',
   'anim-mark': 'animate-chat-mark-in animate-duration-chat-normal animate-ease-chat motion-reduce:animate-none',

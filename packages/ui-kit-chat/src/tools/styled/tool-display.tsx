@@ -13,6 +13,7 @@ export type ToolDisplayProps = ToolProps & {
   renderPending?: boolean
   durationMs?: number
   tag?: string
+  answer?: string
 }
 
 const ProviderSchema = z.string().optional().catch(undefined)
@@ -27,7 +28,7 @@ function toolDisplayError(status: string | undefined, error: string | undefined)
 }
 
 export function ToolDisplay(props: ToolDisplayProps): JSX.Element {
-  const [local, tool] = splitProps(props, ['id', 'render', 'renderPending', 'durationMs', 'tag'])
+  const [local, tool] = splitProps(props, ['id', 'render', 'renderPending', 'durationMs', 'tag', 'answer'])
   const error = createMemo(() => toolDisplayError(tool.status, tool.error))
   const durationMs = (): number | undefined => local.durationMs
   const errorTitle = () =>
@@ -36,7 +37,7 @@ export function ToolDisplay(props: ToolDisplayProps): JSX.Element {
   const entry = createMemo(() => local.render?.(tool.tool))
   const render = createMemo((): ToolComponent => entry()?.render ?? (local.renderPending ? PendingTool : GenericTool))
   return (
-    <ToolPartProvider callId={local.id} tag={local.tag} duration={durationMs}>
+    <ToolPartProvider callId={local.id} tag={local.tag} answer={local.answer} duration={durationMs}>
       <div data-component="tool-part-wrapper" data-timeline-part-id={local.id} class="min-w-0 w-full">
         <Switch>
           <Match when={error() !== undefined && entry()?.errorComponent}>
