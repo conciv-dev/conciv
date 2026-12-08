@@ -79,21 +79,23 @@ describe.concurrent('skills', () => {
       },
     )
     const rpc = makeRpcClient(failing.address.apiBase, {token: failing.address.token})
-    await expect
-      .poll(async () => (await rpc.logs.query({where: 'message == "watcher.failed"', limit: 10})).events)
-      .toContainEqual(
-        expect.objectContaining({
-          level: 'error',
-          message: 'watcher.failed',
-          data: expect.objectContaining({
-            action: 'watcher.failed',
-            error: expect.objectContaining({
-              cause: expect.objectContaining({message: expect.stringContaining('the watcher binding lost')}),
-            }),
+    const watcherFailed = await rpc.logs.tail({where: 'message == "watcher.failed"'})
+    const watcherFailedLogged = watcherFailed.next()
+    await failing.write('conciv/skills/fresh/SKILL.md', '---\nname: Fresh\ndescription: Use for anything fresh.\n---\n')
+    expect((await watcherFailedLogged).value).toEqual(
+      expect.objectContaining({
+        level: 'error',
+        message: 'watcher.failed',
+        data: expect.objectContaining({
+          action: 'watcher.failed',
+          error: expect.objectContaining({
+            cause: expect.objectContaining({message: expect.stringContaining('the watcher binding lost')}),
           }),
-          error: expect.stringContaining('watcher callback failed'),
         }),
-      )
+        error: expect.stringContaining('watcher callback failed'),
+      }),
+    )
+    await watcherFailed.return()
   })
 
   test("skills the model may invoke on its own are listed in its system prompt, the others are not, and the skill tool loads one from the project's conciv/skills folder", async ({

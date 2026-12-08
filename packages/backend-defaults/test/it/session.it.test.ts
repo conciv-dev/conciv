@@ -18,26 +18,27 @@ describe.concurrent('sessions and events', () => {
     expect,
   }) => {
     const engine = await createEngine({logLevel: 'info', plugins: ['./test/fixtures/plugins/session-watcher']})
+    const rpc = makeRpcClient(engine.address.apiBase, {token: engine.address.token})
+    const heard = await rpc.logs.tail({
+      where: `message == "session-watcher.session.created" && data.sessionID != "${engine.session.id}"`,
+    })
+    const heardLogged = heard.next()
     const other = await engine.newSession('Second')
     expect(await engine.session.tool('created_session').call({sessionID: other.id})).toEqual({
       event: {sessionID: other.id},
     })
-    const rpc = makeRpcClient(engine.address.apiBase, {token: engine.address.token})
-    await expect
-      .poll(
-        async () => (await rpc.logs.query({where: 'message == "session-watcher.session.created"', limit: 10})).events,
-      )
-      .toContainEqual(
-        expect.objectContaining({
-          level: 'info',
-          data: expect.objectContaining({
-            action: 'session-watcher.session.created',
-            requestLogs: expect.arrayContaining([
-              expect.objectContaining({level: 'info', message: 'the watcher heard a session'}),
-            ]),
-          }),
+    expect((await heardLogged).value).toEqual(
+      expect.objectContaining({
+        level: 'info',
+        data: expect.objectContaining({
+          action: 'session-watcher.session.created',
+          requestLogs: expect.arrayContaining([
+            expect.objectContaining({level: 'info', message: 'the watcher heard a session'}),
+          ]),
         }),
-      )
+      }),
+    )
+    await heard.return()
     expect(await engine.session.tool('session_rename').call({title: 'Launch plan'})).toEqual({title: 'Launch plan'})
 
     const created = await engine.session.tool('session_create').call({title: 'From the plugin'})

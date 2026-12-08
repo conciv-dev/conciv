@@ -28,21 +28,22 @@ describe('the engine logs in units', () => {
     expect(await engine.session.tool('runs_heard').call({count: 2})).toEqual({
       heard: ['session.execution.started', 'session.execution.succeeded'],
     })
+    const heard = await rpc.logs.tail({
+      where: `message == "session-watcher.session.created" && data.sessionID != "${engine.session.id}"`,
+    })
+    const heardLogged = heard.next()
     const other = await engine.newSession('Second')
-    await expect
-      .poll(
-        async () => (await rpc.logs.query({where: 'message == "session-watcher.session.created"', limit: 10})).events,
-      )
-      .toContainEqual(
-        expect.objectContaining({
-          level: 'info',
-          data: expect.objectContaining({
-            action: 'session-watcher.session.created',
-            sessionID: other.id,
-            requestLogs: [expect.objectContaining({level: 'info', message: 'the watcher heard a session'})],
-          }),
+    expect((await heardLogged).value).toEqual(
+      expect.objectContaining({
+        level: 'info',
+        data: expect.objectContaining({
+          action: 'session-watcher.session.created',
+          sessionID: other.id,
+          requestLogs: [expect.objectContaining({level: 'info', message: 'the watcher heard a session'})],
         }),
-      )
+      }),
+    )
+    await heard.return()
 
     const renderedData = /[{]|\[object|\b\w+=\S/
     const rows = (await rpc.logs.query({where: 'source == "engine"', limit: 2000})).events.map((row) => ({
@@ -84,14 +85,15 @@ describe('the engine logs in units', () => {
     )
     expect(rows.filter((row) => renderedData.test(row.message)).map((row) => row.message)).toEqual([])
 
+    const trustChanged = await rpc.logs.tail({where: 'message == "login.trust-changed"'})
+    const trustChangedLogged = trustChanged.next()
     await writeFile(join(concivStateDir(engine.root), TRUSTED_BROWSERS_FILE), 'not json')
-    await expect
-      .poll(async () => (await rpc.logs.query({where: 'message == "login.trust-changed"', limit: 10})).events)
-      .toContainEqual(
-        expect.objectContaining({
-          level: 'error',
-          error: expect.stringContaining('the trusted browsers file could not be read'),
-        }),
-      )
+    expect((await trustChangedLogged).value).toEqual(
+      expect.objectContaining({
+        level: 'error',
+        error: expect.stringContaining('the trusted browsers file could not be read'),
+      }),
+    )
+    await trustChanged.return()
   })
 })

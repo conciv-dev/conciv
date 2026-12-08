@@ -61,7 +61,7 @@ describe.concurrent('the vite dev server', () => {
     const printedErrors = text(server.stderr)
     const lines = createInterface({input: server.stdout})
     const beforeReady: string[] = []
-    await readyLine(lines[Symbol.asyncIterator](), beforeReady)
+    const ready = await readyLine(lines[Symbol.asyncIterator](), beforeReady)
     const engine = RecordedEngineSchema.parse(
       JSON.parse(readFileSync(join(concivStateDir(project), 'server.json'), 'utf8')),
     )
@@ -73,11 +73,10 @@ describe.concurrent('the vite dev server', () => {
           (await browser.rpc.logs.query({where: 'data.rpc.method == "sessions.create"', limit: 1})).events[0]?.service,
       )
       .toBe('conciv')
-    await expect
-      .poll(async () => (await browser.rpc.logs.query({where: 'service == "conciv-unplugin"', limit: 10})).events)
-      .toContainEqual(
-        expect.objectContaining({level: 'error', message: "could not read the project's packages a plugin claims"}),
-      )
+    await fetch(z.url().parse(/https?:\/\/\S+/.exec(ready)?.[0]))
+    expect((await browser.rpc.logs.query({where: 'service == "conciv-unplugin"', limit: 10})).events).toContainEqual(
+      expect.objectContaining({level: 'error', message: "could not read the project's packages a plugin claims"}),
+    )
     await browser.rpc.logs.cleanup()
     const runId = randomUUID()
     const events = await browser.rpc.chat.send({

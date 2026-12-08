@@ -28,17 +28,13 @@ describe('the retention cleanup', () => {
       yield* forkRetentionCleanup('logs.cleanup', retention, cleanup)
       yield* TestClock.adjust('1 minute')
       expect(runs).toEqual([1, 2])
-      yield* Effect.promise(() =>
-        expect
-          .poll(() => events)
-          .toEqual([
-            expect.objectContaining({
-              level: 'error',
-              action: 'logs.cleanup',
-              error: expect.objectContaining({message: 'a retention cleanup run failed'}),
-            }),
-          ]),
-      )
+      expect(events).toEqual([
+        expect.objectContaining({
+          level: 'error',
+          action: 'logs.cleanup',
+          error: expect.objectContaining({message: 'a retention cleanup run failed'}),
+        }),
+      ])
     }).pipe(Effect.scoped, Effect.provide(logs))
   })
 })

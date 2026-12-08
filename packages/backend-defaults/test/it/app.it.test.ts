@@ -28,19 +28,17 @@ describe('the saved model list', () => {
     const failing = await withSavedModels({...adapter, models: signedOut}, stateDir, signal, units.runtime)
     await expect(resolveHarnessModels(failing.harness, {signal})).resolves.toEqual(listed)
     await failing.settled()
-    await expect
-      .poll(() => units.events)
-      .toEqual([
-        expect.objectContaining({
-          action: 'harness.models-refresh',
-          level: 'error',
-          harness: adapter.id,
-          error: expect.objectContaining({
-            message: '[core] the model list could not be refreshed',
-            cause: expect.objectContaining({message: 'the CLI is signed out'}),
-          }),
+    expect(await units.nextEvent()).toEqual(
+      expect.objectContaining({
+        action: 'harness.models-refresh',
+        level: 'error',
+        harness: adapter.id,
+        error: expect.objectContaining({
+          message: '[core] the model list could not be refreshed',
+          cause: expect.objectContaining({message: 'the CLI is signed out'}),
         }),
-      ])
+      }),
+    )
 
     const afterFailure = await withSavedModels({...adapter, models: signedOut}, stateDir, signal, unlogged)
     await expect(resolveHarnessModels(afterFailure.harness, {signal})).resolves.toEqual(listed)

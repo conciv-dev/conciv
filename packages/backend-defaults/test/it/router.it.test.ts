@@ -454,26 +454,27 @@ describe('a harness whose CLI fails its model list', () => {
     })
     expect((await modelsLogged).value).toEqual(expect.objectContaining({level: 'warn', message: 'rpc meta.models'}))
     await modelsEvents.return()
+    const harnessesEvents = await rpc.logs.tail({where: 'message == "rpc meta.harnesses"'})
+    const harnessesLogged = harnessesEvents.next()
     const snapshots: unknown[] = []
     for await (const snapshot of await rpc.meta.harnesses()) snapshots.push(snapshot)
     expect(snapshots.at(-1)).toMatchObject({
       harnesses: [{id: 'claude', models: [], modelsFailed: true}],
     })
-    await expect
-      .poll(async () => (await rpc.logs.query({where: 'message == "rpc meta.harnesses"', limit: 10})).events)
-      .toContainEqual(
-        expect.objectContaining({
-          level: 'warn',
-          data: expect.objectContaining({
-            requestLogs: expect.arrayContaining([
-              expect.objectContaining({
-                level: 'warn',
-                message: '[core] a harness session read failed, using the fallback',
-              }),
-            ]),
-          }),
+    expect((await harnessesLogged).value).toEqual(
+      expect.objectContaining({
+        level: 'warn',
+        data: expect.objectContaining({
+          requestLogs: expect.arrayContaining([
+            expect.objectContaining({
+              level: 'warn',
+              message: '[core] a harness session read failed, using the fallback',
+            }),
+          ]),
         }),
-      )
+      }),
+    )
+    await harnessesEvents.return()
   })
 })
 

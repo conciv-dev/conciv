@@ -198,6 +198,9 @@ describe.concurrent('the model calls a plugin tool', () => {
     const engine = await createEngine({logLevel: 'info', plugins: ['./test/fixtures/plugins/slow-tool']})
     await engine.reply(TestLLM.toolCall('c1', 'wait_for_stop', {}), TestLLM.text('Never asked'))
     const started = await engine.event('rpc.slow.started')
+    const rpc = makeRpcClient(engine.address.apiBase, {token: engine.address.token})
+    const heardStart = await rpc.logs.tail({where: 'message == "slow-tool.rpc.slow.started"'})
+    const heardStartLogged = heardStart.next()
 
     const turn = engine.session.send('Wait for me')
     await started.arrived
@@ -206,17 +209,15 @@ describe.concurrent('the model calls a plugin tool', () => {
 
     expect(await engine.session.tool('stop_outcome').call({})).toEqual({outcome: 'aborted'})
     expect(await engine.requests()).toHaveLength(1)
-    const rpc = makeRpcClient(engine.address.apiBase, {token: engine.address.token})
-    await expect
-      .poll(async () => (await rpc.logs.query({where: 'message == "slow-tool.rpc.slow.started"', limit: 10})).events)
-      .toContainEqual(
-        expect.objectContaining({
-          data: expect.objectContaining({
-            requestLogs: expect.arrayContaining([
-              expect.objectContaining({level: 'info', message: 'the slow tool heard its start'}),
-            ]),
-          }),
+    expect((await heardStartLogged).value).toEqual(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          requestLogs: expect.arrayContaining([
+            expect.objectContaining({level: 'info', message: 'the slow tool heard its start'}),
+          ]),
         }),
-      )
+      }),
+    )
+    await heardStart.return()
   })
 })

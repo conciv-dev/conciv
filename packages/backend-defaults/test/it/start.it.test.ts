@@ -178,40 +178,44 @@ describe('start', () => {
     expect(JSON.stringify(started)).toContain('[REDACTED]')
     expect(JSON.stringify(sinceRestart)).not.toContain('ada@example.com')
     const atDebug = new Date().toISOString()
+    const greetedAtDebug = expect.objectContaining({
+      data: expect.objectContaining({
+        requestLogs: expect.arrayContaining([
+          expect.objectContaining({level: 'debug', message: 'greeter-effect is about to greet'}),
+        ]),
+      }),
+    })
+    const greetsAtDebug = await after.logs.tail({where: 'message == "mcp.request"'})
+    const greetedAtDebugLogged = greetsAtDebug.next()
     await logged.session.tool('greet_effect').call({name: 'grace'})
-    await expect
-      .poll(async () => (await after.logs.query({where: 'message == "mcp.request"', since: atDebug, limit: 10})).events)
-      .toEqual([
-        expect.objectContaining({
-          data: expect.objectContaining({
-            requestLogs: expect.arrayContaining([
-              expect.objectContaining({level: 'debug', message: 'greeter-effect is about to greet'}),
-            ]),
-          }),
-        }),
-      ])
+    expect((await greetedAtDebugLogged).value).toEqual(greetedAtDebug)
+    await greetsAtDebug.return()
+    expect((await after.logs.query({where: 'message == "mcp.request"', since: atDebug, limit: 10})).events).toEqual([
+      greetedAtDebug,
+    ])
     await logged.setting({scope: 'project', namespace: 'conciv', key: 'logLevel', value: 'warn'})
     await expect
       .poll(() => readLevels(after))
       .toMatchObject({level: 'warn', redact: true, from: {level: 'project', redact: 'global'}})
     const atWarn = new Date().toISOString()
+    const greetedAtWarn = expect.objectContaining({
+      level: 'warn',
+      message: 'mcp.request',
+      data: expect.objectContaining({
+        action: 'mcp.request',
+        name: '[REDACTED]',
+        requestLogs: expect.arrayContaining([
+          expect.objectContaining({level: 'warn', message: 'greeter-effect greeted'}),
+        ]),
+      }),
+    })
+    const greetsAtWarn = await after.logs.tail({where: 'message == "mcp.request"'})
+    const greetedAtWarnLogged = greetsAtWarn.next()
     await logged.session.tool('greet_effect').call({name: 'ada@example.com'})
-    await expect
-      .poll(async () => (await after.logs.query({text: 'greeter-effect', since: atWarn, limit: 10})).events)
-      .toEqual([
-        expect.objectContaining({
-          level: 'warn',
-          message: 'mcp.request',
-          data: expect.objectContaining({
-            action: 'mcp.request',
-            name: '[REDACTED]',
-            requestLogs: expect.arrayContaining([
-              expect.objectContaining({level: 'warn', message: 'greeter-effect greeted'}),
-            ]),
-          }),
-        }),
-      ])
+    expect((await greetedAtWarnLogged).value).toEqual(greetedAtWarn)
+    await greetsAtWarn.return()
     const keptAtWarn = (await after.logs.query({text: 'greeter-effect', since: atWarn, limit: 10})).events
+    expect(keptAtWarn).toEqual([greetedAtWarn])
     expect(JSON.stringify(keptAtWarn)).not.toContain('greeter-effect is about to greet')
     expect(JSON.stringify(keptAtWarn)).not.toMatch(/"level":"(?:trace|debug|info)"/)
 

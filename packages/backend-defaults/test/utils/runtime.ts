@@ -1,4 +1,4 @@
-import {Effect, Layer, ManagedRuntime} from 'effect'
+import {Effect, Layer, ManagedRuntime, Queue} from 'effect'
 import type {WideEvent} from 'evlog'
 import {evlogLoggerLayer, type EvlogWrite} from '@internal/log'
 import {contextUnitRuntime, LogSettings, makeUnitRuntime} from '@internal/log/server'
@@ -18,18 +18,22 @@ export function linesRuntime(write: EvlogWrite = () => undefined): EngineRuntime
 
 export type UnitsRuntime = {
   readonly runtime: EngineRuntime
-  readonly events: WideEvent[]
+  readonly nextEvent: () => Promise<WideEvent>
   readonly dispose: () => Promise<void>
 }
 
 export function unitsRuntime(): UnitsRuntime {
-  const events: WideEvent[] = []
+  const drained = Effect.runSync(Queue.unbounded<WideEvent>())
   const observability = Observability.layer(
     {},
     {level: 'info', redact: false, from: {level: 'config', redact: 'default'}, config: {level: 'info'}},
     undefined,
-    (context) => events.push(context.event),
+    (context) => Queue.offerUnsafe(drained, context.event),
   )
   const managed = ManagedRuntime.make(observability)
-  return {runtime: makeUnitRuntime(managed), events, dispose: managed.dispose}
+  return {
+    runtime: makeUnitRuntime(managed),
+    nextEvent: () => Effect.runPromise(Queue.take(drained)),
+    dispose: managed.dispose,
+  }
 }
