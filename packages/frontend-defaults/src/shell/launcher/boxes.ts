@@ -68,6 +68,16 @@ function sheetBox(input: BoxesInput): Box {
   return {left: 0, top: viewport.height - height, width: viewport.width, height}
 }
 
+function movingPanel(drag: Drag | null): Box | null {
+  if (!drag?.moved || !drag.panel) return null
+  return {
+    left: drag.box.left + drag.panel.x,
+    top: drag.box.top + drag.panel.y,
+    width: drag.panel.width,
+    height: drag.panel.height,
+  }
+}
+
 function dockedBoxes(input: BoxesInput, value: Docked): Boxes {
   const {viewport, drag} = input
   const {edge, tab, home} = value
@@ -87,10 +97,7 @@ function dockedBoxes(input: BoxesInput, value: Docked): Boxes {
       tab: hidden,
     }
   }
-  const drawer =
-    drag?.moved && drag.panel
-      ? {...drag.box, left: drag.box.left + drag.panel.x, top: drag.box.top + drag.panel.y}
-      : drawerBox({edge, input})
+  const drawer = movingPanel(drag) ?? drawerBox({edge, input})
   return {
     launcher: {box: footBox({drawer, edge, rem: input.rem}), shown: true, foot: true},
     panel: {box: drawer, shown: true, side: home.side},
@@ -110,11 +117,18 @@ export function layoutBoxes(input: BoxesInput): Boxes {
     : spotBox({spot, viewport, launcher})
   const min = panelMinSize(input.rem)
   const stored = {width: Math.max(panel.width, min.width), height: Math.max(panel.height, min.height)}
-  const beside = panelBeside({launcher: anchor, panel: stored, side, viewport})
   const frame = phone
     ? sheetBox(input)
-    : moving && drag.panel
-      ? {...beside, left: drag.box.left + drag.panel.x, top: drag.box.top + drag.panel.y}
-      : beside
-  return {launcher: {box: anchor, shown: true, foot: false}, panel: {box: frame, shown: open, side}, tab: null}
+    : ((moving ? movingPanel(drag) : null) ?? panelBeside({launcher: anchor, panel: stored, side, viewport}))
+  const horizontal =
+    frame.left + frame.width <= anchor.left
+      ? 'right'
+      : frame.left >= anchor.left + anchor.width
+        ? 'left'
+        : side.horizontal
+  return {
+    launcher: {box: anchor, shown: true, foot: false},
+    panel: {box: frame, shown: open, side: {...side, horizontal}},
+    tab: null,
+  }
 }

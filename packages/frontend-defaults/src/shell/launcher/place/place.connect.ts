@@ -38,7 +38,7 @@ function connect(service: PlaceService, normalize: typeof normalizeProps): Place
   const markedCorner = active
     ? hotCorner({...bounds, drag: active, magnetic: prop('magnetic') || context.get('shift')})
     : null
-  const markedEdge = active && !markedCorner ? hotEdge({drag: active, viewport, dockAllowed}) : null
+  const markedEdge = active && !markedCorner ? hotEdge({...bounds, drag: active, dockAllowed}) : null
 
   function press(
     event: Pick<

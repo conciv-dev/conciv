@@ -161,21 +161,30 @@ export function panelBeside({
 }): Box {
   const width = Math.min(panel.width, Math.max(0, viewport.width - GUTTER * 2))
   const height = Math.min(panel.height, Math.max(0, viewport.height - GUTTER * 2))
-  const top = side.vertical === 'above' ? launcher.top - GAP - height : launcher.top + launcher.height + GAP
+  const above = side.vertical === 'above'
+  const lowerStart = launcher.top + launcher.height + GAP
+  const verticalRoom = above ? launcher.top - GAP - GUTTER : viewport.height - GUTTER - lowerStart
+  if (height > verticalRoom) {
+    const leftRoom = launcher.left - GAP - GUTTER
+    const rightStart = launcher.left + launcher.width + GAP
+    const rightRoom = viewport.width - GUTTER - rightStart
+    if (width <= Math.max(leftRoom, rightRoom)) {
+      return {
+        width,
+        height,
+        left: leftRoom >= rightRoom ? launcher.left - GAP - width : rightStart,
+        top: clamp(launcher.top, GUTTER, viewport.height - GUTTER - height),
+      }
+    }
+  }
+  const fittedHeight = Math.min(height, Math.max(0, verticalRoom))
+  const top = above ? launcher.top - GAP - fittedHeight : lowerStart
   const left = side.horizontal === 'right' ? launcher.left + launcher.width - width : launcher.left
   return {
     width,
-    height,
+    height: fittedHeight,
     left: clamp(left, GUTTER, viewport.width - GUTTER - width),
-    top: clamp(top, GUTTER, viewport.height - GUTTER - height),
-  }
-}
-
-export function launcherBeside({panel, launcher, side}: {panel: Box; launcher: Size; side: Side}): Box {
-  return {
-    ...launcher,
-    left: side.horizontal === 'right' ? panel.left + panel.width - launcher.width : panel.left,
-    top: side.vertical === 'above' ? panel.top + panel.height + GAP : panel.top - launcher.height - GAP,
+    top: clamp(top, GUTTER, viewport.height - GUTTER - fittedHeight),
   }
 }
 

@@ -1,4 +1,4 @@
-import {For, onCleanup, onMount, Show, type Accessor, type JSX} from 'solid-js'
+import {For, onCleanup, onMount, Show, type Accessor, type JSX, type ParentProps} from 'solid-js'
 import {disableTextSelection} from '@zag-js/dom-query'
 import {FloatingPanel} from '@conciv/ui-kit-system'
 import {remToPx, type LauncherLayout} from '../launcher/layout.js'
@@ -9,8 +9,7 @@ import type {Side} from '../launcher/place.js'
 import type {PlaceApi} from '../launcher/place/place.types.js'
 import type {Axis, PanelSize} from './size.js'
 
-const PANEL_BASE =
-  'fixed flex flex-col text-chat-text font-normal text-chat-body leading-chat font-chat overflow-hidden container-size'
+const PANEL_BASE = 'fixed flex flex-col text-chat-text font-normal text-chat-body leading-chat font-chat container-size'
 const PANEL_CARD = 'bg-chat-bg border border-chat-line rounded-chat-lg shadow-chat-lg'
 const PANEL_DOCKED: Record<TriggerEdge, string> = {
   left: 'bg-chat-bg border-e border-chat-line shadow-chat-lg rounded-none',
@@ -28,11 +27,24 @@ const PANEL_DOCKED_CLOSED = 'pointer-events-none invisible'
 
 const PANEL_TICK_TOP = 'absolute inset-inline-0 top-0 h-1.25 pointer-events-none bg-perforation-x'
 const PANEL_TICK_LEFT = 'absolute inset-block-0 left-0 w-1 -z-1 pointer-events-none bg-perforation-y'
-const RESIZE = '!z-3 focus-visible:outline-none focus-visible:bg-chat-accent-20 focus-visible:ring-inset-accent'
-const DOCK_HANDLE =
-  '!z-3 data-axis-e:!w-1.5 data-axis-w:!w-1.5 data-axis-n:!h-1.5 data-axis-s:!h-1.5 trans-color-bg hover:bg-chat-accent focus-visible:outline-none focus-visible:bg-chat-accent'
-const SHEET_GRABBER =
-  '!z-3 !h-4 grid place-items-center select-none focus-visible:outline-none focus-visible:bg-chat-accent-20'
+const RESIZE = 'trans-color-bg hover:bg-chat-accent focus-visible:outline-none focus-visible:ring-inset-accent'
+const RESIZE_AT: Record<Axis, string> = {
+  n: '!-top-1.5 !h-3',
+  s: '!-bottom-1.5 !h-3',
+  e: '!-right-1.5 !w-3',
+  w: '!-left-1.5 !w-3',
+  ne: '!-top-2.5 !-right-2.5 !size-5',
+  nw: '!-top-2.5 !-left-2.5 !size-5',
+  se: '!-bottom-2.5 !-right-2.5 !size-5',
+  sw: '!-bottom-2.5 !-left-2.5 !size-5',
+}
+const DRAWER_BORDER: Record<TriggerEdge, string> = {
+  left: '-me-px',
+  right: '-ms-px',
+  top: '-mb-px',
+  bottom: '-mt-px',
+}
+const SHEET_GRABBER = 'grid place-items-center select-none'
 export const SHEET_GRABBER_BAR = 'w-10 h-1 rounded-chat-pill bg-chat-line'
 
 export type PanelLook = 'fill' | 'sheet' | 'float'
@@ -101,6 +113,18 @@ export function panelStyle(options: {place: PanelPlace; look: PanelLook}): JSX.C
   return options.place.size.api().resizing ? {...style, transition: 'none'} : style
 }
 
+export function PanelClip(props: ParentProps<{look: PanelLook}>): JSX.Element {
+  return (
+    <div class="relative isolate flex flex-col flex-1 min-h-0 min-w-0 overflow-hidden rounded-inherit">
+      <Show when={props.look === 'float'}>
+        <div class={PANEL_TICK_TOP} aria-hidden="true" />
+        <div class={PANEL_TICK_LEFT} aria-hidden="true" />
+      </Show>
+      {props.children}
+    </div>
+  )
+}
+
 type HandleProps = JSX.HTMLAttributes<HTMLDivElement>
 
 function handleProps({
@@ -148,16 +172,16 @@ function ResizeSelectionLock(props: {panel: () => HTMLElement | undefined}): und
 export function PanelHandles(props: {
   place: PanelPlace
   look: PanelLook
+  open: boolean
   panel: () => HTMLElement | undefined
 }): JSX.Element {
-  const drawer = () => props.place.dock.drawer() !== null
   const sheet = () => props.look === 'sheet'
+  const border = () => {
+    const edge = props.place.dock.drawer()
+    return sheet() ? '-mt-px' : edge ? DRAWER_BORDER[edge] : '-m-px'
+  }
   return (
-    <>
-      <Show when={props.look === 'float'}>
-        <div class={PANEL_TICK_TOP} aria-hidden="true" />
-        <div class={PANEL_TICK_LEFT} aria-hidden="true" />
-      </Show>
+    <div class={`absolute inset-0 z-3 pointer-events-none ${border()}`}>
       <Show when={props.place.size.api().resizing}>
         <ResizeSelectionLock panel={props.panel} />
       </Show>
@@ -166,8 +190,13 @@ export function PanelHandles(props: {
           {(axis) => (
             <FloatingPanel.ResizeTrigger
               axis={axis}
-              class={sheet() ? SHEET_GRABBER : drawer() ? DOCK_HANDLE : RESIZE}
-              {...handleProps({axis, size: props.place.size, sheet: sheet(), drawer: drawer()})}
+              class={`${RESIZE} ${RESIZE_AT[axis]}${props.open ? ' pointer-events-auto' : ''}${sheet() ? ` ${SHEET_GRABBER}` : ''}`}
+              {...handleProps({
+                axis,
+                size: props.place.size,
+                sheet: sheet(),
+                drawer: props.place.dock.drawer() !== null,
+              })}
             >
               <Show when={sheet()}>
                 <span class={SHEET_GRABBER_BAR} aria-hidden="true" />
@@ -176,6 +205,6 @@ export function PanelHandles(props: {
           )}
         </For>
       </FloatingPanel.RootProvider>
-    </>
+    </div>
   )
 }

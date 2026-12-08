@@ -2,7 +2,6 @@ import {clamp} from 'es-toolkit'
 import {
   cornerAt,
   directionCorner,
-  launcherBeside,
   launcherBounds,
   panelBeside,
   pointSpot,
@@ -32,7 +31,7 @@ export type Drag = {
   grab: Point
   box: Box
   launcher: Point
-  panel: Point | null
+  panel: (Point & Size) | null
   moved: boolean
   broke: boolean
   snoozed: TriggerCorner | null
@@ -63,7 +62,7 @@ export function startDrag({
     grab: {x: point.x - left, y: point.y - top},
     box: {left, top, width: right - left, height: bottom - top},
     launcher: {x: launcher.left - left, y: launcher.top - top},
-    panel: panel ? {x: panel.left - left, y: panel.top - top} : null,
+    panel: panel ? {x: panel.left - left, y: panel.top - top, width: panel.width, height: panel.height} : null,
     moved: false,
     broke: false,
     snoozed: null,
@@ -126,9 +125,8 @@ export function moveDrag({
     }
 
     const {side, spot} = readHome(value)
-    const anchor = spotBox({spot, viewport, launcher})
-    const floatingPanel = panelBeside({launcher: anchor, panel, side, viewport})
-    const floatingLauncher = launcherBeside({panel: floatingPanel, launcher, side})
+    const floatingLauncher = spotBox({spot, viewport, launcher})
+    const floatingPanel = panelBeside({launcher: floatingLauncher, panel, side, viewport})
     const panelGrab = {
       x: clamp(drag.grab.x - (drag.panel?.x ?? 0), 0, floatingPanel.width),
       y: clamp(drag.grab.y - (drag.panel?.y ?? 0), 0, floatingPanel.height),
@@ -163,13 +161,18 @@ export function moveDrag({
 export function hotEdge({
   drag,
   viewport,
+  launcher,
   dockAllowed,
 }: {
   drag: Drag
   viewport: Size
+  launcher: Size
   dockAllowed: boolean
 }): TriggerEdge | null {
-  return drag.moved && dockAllowed ? touchedEdge({box: drag.box, viewport}) : null
+  if (!drag.moved || !dockAllowed) return null
+  const at = launcherAt(drag)
+  const box = drag.from === 'header' ? drag.box : {left: at.x, top: at.y, ...launcher}
+  return touchedEdge({box, viewport})
 }
 
 function launcherAt(drag: Drag): Point {
@@ -227,7 +230,7 @@ export function releasePlace({
   const corner = hotCorner({drag, viewport, launcher, magnetic})
   if (corner) return {value: {kind: 'floating', spot: {kind: 'corner', corner}, side}, path: []}
 
-  const edge = hotEdge({drag, viewport, dockAllowed})
+  const edge = hotEdge({drag, viewport, launcher, dockAllowed})
   if (edge) return {value: {kind: 'docked', edge, tab: tabPercent({edge, launcher: box, viewport}), home}, path: []}
 
   const bounds = launcherBounds({viewport, launcher})

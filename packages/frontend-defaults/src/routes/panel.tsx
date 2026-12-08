@@ -7,7 +7,7 @@ import {usePluginServers} from '@internal/frontend-app-api/plugin/servers'
 import {PanelFocusTrap} from '../shell/panel-focus-trap.js'
 import {PanelNotices} from '../shell/panel-notices.js'
 import {usePanelMotion} from '../shell/panel-motion.js'
-import {PanelHandles, panelClass, panelStyle, type PanelLook} from '../shell/panel/place.js'
+import {PanelClip, PanelHandles, panelClass, panelStyle, type PanelLook} from '../shell/panel/place.js'
 
 function PluginServerCover(props: ParentProps) {
   const servers = usePluginServers()
@@ -91,13 +91,15 @@ function PanelLayout(): JSX.Element {
           aria-label="conciv chat agent"
           id="conciv-chat-panel"
         >
-          <PanelNotices />
           <Show when={look() !== 'fill'}>
-            <PanelHandles place={place} look={look()} panel={panelChrome.panel} />
+            <PanelHandles place={place} look={look()} open={open()} panel={panelChrome.panel} />
           </Show>
-          <PluginServerCover>
-            <Outlet />
-          </PluginServerCover>
+          <PanelClip look={look()}>
+            <PanelNotices />
+            <PluginServerCover>
+              <Outlet />
+            </PluginServerCover>
+          </PanelClip>
         </section>
       </PanelFocusTrap>
     </Show>
