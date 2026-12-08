@@ -55,7 +55,7 @@ describe('the Insights tab', () => {
         {level: 'warn', timestamp: minutesAgo(1), service: 'widget', fields: {message: 'Shop engine answered slowly'}},
       ],
     })
-    await rpc.logs.setLevel({level: 'error', scope: 'all'})
+    await rpc.settings.set({scope: 'global', namespace: 'conciv', key: 'logLevel', value: 'error'})
     await rpc.sessions.rename({sessionId: engine.session.id, title: 'Fix the checkout'})
     await engine.newSession()
     await renderTestApp({engine})
@@ -124,7 +124,7 @@ describe('the Insights tab', () => {
     await user.click(await screen.findByRole('menuitemcheckbox', {name: 'Error', checked: true}))
     await user.click(screen.getByRole('menuitemcheckbox', {name: 'Fatal', checked: true}))
     await user.keyboard('{Escape}')
-    expect(await within(panel).findByText('Widget logs below error are not kept')).toBeVisible()
+    expect(await within(panel).findByText('Logs below error are not kept')).toBeVisible()
     const logs = await within(panel).findByRole('table', {name: 'Logs'})
     expect(await within(logs).findByRole('cell', {name: 'Shop engine answered slowly'})).toBeVisible()
     expect(within(logs).getByRole('columnheader', {name: 'Message'})).toBeVisible()
@@ -133,9 +133,7 @@ describe('the Insights tab', () => {
     await user.click(within(filters).getByRole('switch', {name: 'Engine & dev server'}))
     expect(await within(panel).findByRole('cell', {name: 'rpc checkout.lookup'})).toBeVisible()
     await user.click(within(panel).getByRole('button', {name: 'Keep info logs'}))
-    await waitFor(() =>
-      expect(within(panel).queryByText('Widget logs below error are not kept')).not.toBeInTheDocument(),
-    )
+    await waitFor(() => expect(within(panel).queryByText('Logs below error are not kept')).not.toBeInTheDocument())
     const live = within(filters).getByRole('switch', {name: 'Live'})
     await user.click(live)
     expect(live).toBeChecked()

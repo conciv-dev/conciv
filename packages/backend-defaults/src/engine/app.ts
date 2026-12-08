@@ -21,7 +21,8 @@ import type {
   HarnessModel,
 } from '@conciv/types/harness-types'
 import {assertToolName} from '@conciv/types/tool-call-types'
-import {LogLevelEnvConfig, type ResolvedConcivConfig} from './config.js'
+import type {ResolvedConcivConfig} from './config.js'
+import type {EffectiveLogs} from '@conciv/types/config-types'
 import {harnessRegistry, type HarnessRegistry, onPath, transcriptPathWithin} from '@conciv/harness'
 import {EngineId} from './lib/engine-id.js'
 import type {Maker} from '@conciv/protocol/schema/identifier'
@@ -73,7 +74,7 @@ import {
   Option,
   Scope,
 } from 'effect'
-import {Bus, Database, KV, Permission, PluginHooks, SessionEvent, SessionSchema} from '@conciv/backend-app-api'
+import {Bus, Database, Permission, PluginHooks, SessionEvent, SessionSchema} from '@conciv/backend-app-api'
 import {SessionInbox} from '../backend-defaults.js'
 import type {Plugin as EffectPlugin, Services} from '@conciv/backend-plugin-api/effect/plugin'
 import {makeCallContext, type ChatContext, type PluginHost, type RpcDeps} from './api/rpc/mount.js'
@@ -81,6 +82,7 @@ import {readModel} from '../db/read-model.js'
 import {openDb, type ConcivDb} from '../db/connection.js'
 import {sessions} from '@conciv/backend-app-api/core/session/sql'
 import {createSettingsStorage, settingsOnDisk} from './settings/settings-storage.js'
+import {savedLogs} from '@conciv/home/log-settings'
 import type {UsageSnapshot} from '@conciv/types/usage-types'
 import mcpApp, {type McpVars} from './api/mcp.js'
 import {makeOutsideCalls} from './runtime/outside-calls.js'
@@ -280,7 +282,6 @@ const readAppEnv = Effect.fn('core.app.readEnv')(function* (homeDir: string | un
     path: yield* PathConfig,
     env,
     hub: yield* makeHubInstaller(home, env, runtime),
-    logLevelPinned: ((yield* LogLevelEnvConfig) ?? '') !== '',
   }
 })
 
@@ -480,7 +481,13 @@ export type MadeApp = {
   pluginHost: PluginHost
   home: HomeDatabase
   awaitActivation: () => Promise<void>
+  logs: EngineLogs
 } & EngineRouterBrand
+
+export type EngineLogs = {
+  readonly current: () => EffectiveLogs
+  readonly follow: (follower: (logs: EffectiveLogs) => void) => () => void
+}
 
 function makeServerHarness(harness: HarnessAdapter, cwd: string): ServerHarness {
   const history = harness.history
@@ -542,17 +549,19 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
   const stateDir = concivStateDir(opts.cfg.stateRoot)
   const engineId = opts.engineId ?? EngineId.create(opts.ids)
   const givenObservability = opts.observability
-  const observability =
-    givenObservability ??
-    (await startObservability({
-      home: await runWithProvider(configProvider, readConcivHome(opts.home)),
+  const startOwnObservability = async (): Promise<EngineObservability> => {
+    const home = await runWithProvider(configProvider, readConcivHome(opts.home))
+    return startObservability({
+      home,
       fallbackRoots: join(stateDir, 'plugin-host'),
       configProvider,
       engineId,
       log: opts.log,
-      logLevel: opts.cfg.logLevel,
+      logs: savedLogs(opts.cfg.logs, {home, stateDir}),
       logRetention: opts.cfg.logRetention,
-    }))
+    })
+  }
+  const observability = givenObservability ?? (await startOwnObservability())
   const releaseObservability = (): Promise<void> | undefined =>
     givenObservability === undefined ? observability.dispose() : undefined
   const tracer = observability.tracer
@@ -747,14 +756,17 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
       if (exposesPageData(input)) {
         const answer = await askPermission(
           sessionId,
-          {action: 'logs.setLevel', resources: [input.scope], metadata: {level: input.level}},
+          {
+            action: 'settings.set',
+            resources: ['global'],
+            metadata: {namespace: 'conciv', key: 'logLevel', value: input.level},
+          },
           engineLife.signal,
         )
         if (!answer.allowed) return {refused: answer.message}
       }
-      return pluginHost.runPromise(
-        LogLevel.Service.use((levels) => levels.set(input.level, input.scope).pipe(Effect.andThen(levels.get))),
-      )
+      await (await settings.file('global', 'conciv')).set('logLevel', input.level)
+      return logSettings.current()
     },
     queryLogs: (input) =>
       pluginHost.runPromise(
@@ -767,6 +779,17 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
   })
 
   const inspectable = await settings.inspectable().catch(failedStart([settings.close]))
+  const logFollowers = new Set<(logs: EffectiveLogs) => void>()
+  const logSettings = await settings
+    .followLogs(opts.cfg.logs, (logs) => {
+      Effect.runSyncWith(observability.context)(LogLevel.Service.use((levels) => levels.set(logs)))
+      logFollowers.forEach((follower) => follower(logs))
+    })
+    .catch(failedStart([settings.close]))
+  const closeSettings = async (): Promise<void> => {
+    logSettings.stop()
+    await settings.close()
+  }
   const startPlugins = (): PluginRuntime => {
     assertUniqueCapabilityNames([['a conciv assist tool', concivSandboxToolNames()]])
     return makePluginRuntime({
@@ -791,7 +814,7 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
   }
   const plugins = await Promise.resolve()
     .then(startPlugins)
-    .catch(failedStart([settings.close]))
+    .catch(failedStart([closeSettings]))
   const pluginHost: PluginHost = plugins.runtime
   const startFailed = (steps: ShutdownStep[]) =>
     failedStart([
@@ -800,12 +823,9 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
       plugins.closePermissions,
       ...steps,
       () => pluginHost.dispose(),
-      settings.close,
+      closeSettings,
     ])
   await inSpan(tracer, 'Engine.buildPluginHost', {}, () => pluginHost.context()).catch(startFailed([]))
-  await pluginHost
-    .runPromise(KV.Service.use((kv) => LogLevel.Service.use((levels) => levels.bind(kv, !appEnv.logLevelPinned))))
-    .catch(startFailed([]))
   const hubScope = await pluginHost.runPromise(Scope.fork(pluginHost.scope, 'sequential')).catch(startFailed([]))
   await pluginHost
     .runPromise(
@@ -1120,7 +1140,7 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
           disposeStep('endAllRuns', () => plane.endAllRuns()),
           disposeStep('shutdownPtys', ptys.shutdown),
           disposeStep('disposeSearch', search.dispose),
-          disposeStep('closeSettings', settings.close),
+          disposeStep('closeSettings', closeSettings),
           disposeStep('closeBrowsers', () => browsers.close()),
           disposeStep('disposePluginHost', () => pluginHost.dispose()),
           disposeStep('closeDatabase', closeDb),
@@ -1176,6 +1196,14 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
       pluginHost,
       home,
       awaitActivation: plugins.awaitActivation,
+      logs: {
+        current: logSettings.current,
+        follow: (follower: (logs: EffectiveLogs) => void) => {
+          follower(logSettings.current())
+          logFollowers.add(follower)
+          return () => void logFollowers.delete(follower)
+        },
+      },
     },
     rpc,
   )

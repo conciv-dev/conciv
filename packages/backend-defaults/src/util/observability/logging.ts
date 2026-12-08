@@ -1,7 +1,10 @@
 import {Formatter, Logger} from 'effect'
+import {redactLogFields} from './redact.js'
 
-function formatter(id: string) {
-  return Logger.map(Logger.formatStructured, (output) => {
+function formatter(id: string, redacting: () => boolean) {
+  return Logger.map(Logger.formatStructured, (structured) => {
+    const {message, cause, annotations} = structured
+    const output = redacting() ? {...structured, ...redactLogFields({message, cause, annotations})} : structured
     const messages = Array.isArray(output.message) ? output.message : [output.message]
     return [
       ['timestamp', output.timestamp],
@@ -43,8 +46,8 @@ function format(input: unknown) {
   return /^[^\s="\\]+$/.test(value) ? value : JSON.stringify(value)
 }
 
-export function stderrLogger(id: string) {
+export function stderrLogger(id: string, redacting: () => boolean) {
   return Logger.make((options) => {
-    process.stderr.write(formatter(id).log(options) + '\n')
+    process.stderr.write(formatter(id, redacting).log(options) + '\n')
   })
 }

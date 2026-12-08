@@ -125,7 +125,7 @@ describe('settings inside the session', () => {
     await user.click(screen.getByRole('switch', {name: 'All projects'}))
     await user.click(screen.getByRole('switch', {name: 'All projects'}))
     await user.click(general)
-    await user.keyboard('{Tab>7/}')
+    await user.keyboard('{Tab>9/}')
     expect(within(views).getByRole('tab', {name: 'Board', selected: true})).toHaveFocus()
     await user.keyboard('{Enter}')
     expect(await screen.findByRole('link', {name: 'Settings', current: false})).toBeVisible()

@@ -17,7 +17,7 @@ give the same answers; only the rows under it differ:
   `data`'s text values, group keys and buckets, the group, row and attribute orders (code-point order for text) and
   `SCAN_CAP`.
 - `./client-event` (`src/client-event.ts`): `clientEventRow`, one widget event as one stored row, and `keptAtLevel`, the
-  widget level's rule for which events are stored, which the engine's `logs.write` and the fake's both run.
+  level's rule for which widget events are stored, which the engine's `logs.write` and the fake's both run.
 - `./log-rows` (`src/log-rows.ts`): the `LogRows` service, the stored rows as plain data and nothing else: `count`,
   `find`, `page` (rows in a sort order after a cursor), `scan` (some fields of rows in id order), `groupCounts`,
   `keyCounts` and `valueCounts` (asked only when SQL alone answers the where), `insert` and `deleteBefore`, each over a

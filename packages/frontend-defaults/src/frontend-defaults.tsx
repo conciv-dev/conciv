@@ -30,7 +30,7 @@ import {createEngineLogin, engineConnected} from './app/engine-login.js'
 import {reserveComposedPlugins, type ComposedPlugin} from './runtime/plugin/root.js'
 import {withShellBuiltins, type BuiltinPlugins} from './runtime/plugin/builtins.js'
 import type {EngineBinding, Platform} from './app/platform.js'
-import {readLogLevel} from '@conciv/types/config-types'
+import {readLogLevel, readLogRedact} from '@conciv/types/config-types'
 import {persistWidgetHistory, type WidgetHistoryKey} from './runtime/persistence/widget-history.js'
 import {widgetErrors} from '@conciv/errors'
 
@@ -173,12 +173,13 @@ function readRebindApiBase(apiBase: string): string | undefined {
 function followWidgetLog(
   client: EngineClient,
   connection: EngineConnection | undefined,
-  platform: Pick<Platform, 'timings' | 'logLevel'>,
+  platform: Pick<Platform, 'timings' | 'logLevel' | 'logRedact'>,
 ): void {
   const logs = new AbortController()
   startWidgetLog(client, connection, logs.signal, {
     batchIntervalMs: platform.timings?.logBatchMs,
     pageLevel: readLogLevel({config: platform.logLevel}),
+    pageRedact: readLogRedact({config: platform.logRedact}),
   })
   onCleanup(() => logs.abort())
 }

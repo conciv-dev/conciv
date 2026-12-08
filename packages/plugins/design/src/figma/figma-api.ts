@@ -56,7 +56,7 @@ const make = Effect.gen(function* () {
       Effect.flatMap(Schema.decodeUnknownEffect(FigmaFailure)),
       Effect.map((body) => body.err ?? body.message),
       Effect.orElseSucceed(() => undefined),
-      Effect.flatMap((said) => {
+      Effect.flatMap((said): Effect.Effect<never, EvlogError> => {
         const refusal = readRefusal({status: response.status, said, link})
         if (refusal.type === 'token') return Effect.fail(designErrors.FIGMA_TOKEN({detail: refusal.detail}))
         return Effect.fail(designErrors.FIGMA_REQUEST({detail: refusal.detail}))

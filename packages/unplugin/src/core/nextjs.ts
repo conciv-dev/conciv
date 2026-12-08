@@ -4,8 +4,8 @@ import {readFile} from 'node:fs/promises'
 import {join, resolve} from 'node:path'
 import getPort from 'get-port'
 import {z} from 'zod'
-import {ConcivConfigSchema, readLogLevel, type ConcivConfig} from '@conciv/types/config-types'
-import {startHostLog} from './host-log.js'
+import {ConcivConfigSchema, type ConcivConfig} from '@conciv/types/config-types'
+import {readHostLogs, startHostLog} from './host-log.js'
 import {concivStateDir} from '@conciv/home/state-dir'
 import type * as Boot from './boot.js'
 import {causeFrom, unpluginErrors} from '@conciv/errors'
@@ -16,6 +16,8 @@ export const WIDGET_START_SPECIFIER = '@conciv/widget-start'
 const WIDGET_PORT_KEY = 'NEXT_PUBLIC_CONCIV_PORT'
 
 const WIDGET_LOG_LEVEL_KEY = 'NEXT_PUBLIC_CONCIV_LOG_LEVEL'
+
+const WIDGET_LOG_REDACT_KEY = 'NEXT_PUBLIC_CONCIV_LOG_REDACT'
 
 type TurbopackConfig = {resolveAlias?: Record<string, unknown>; [key: string]: unknown}
 type WebpackEntry = () => Promise<Record<string, unknown>>
@@ -103,8 +105,14 @@ export async function withConciv<T extends object>(
   const port = loadedEnginePort() ?? (await chooseEnginePort(options.port, options.stateRoot ?? process.cwd()))
   const resolved: ConcivConfig = {...options, port}
   const widgetOff = options.widget === false
-  const logLevel = readLogLevel({env: process.env.CONCIV_LOG_LEVEL, config: options.logLevel})
-  const widgetEnv = widgetOff ? {} : {[WIDGET_PORT_KEY]: String(port), [WIDGET_LOG_LEVEL_KEY]: logLevel}
+  const logs = readHostLogs(options, process.cwd())
+  const widgetEnv = widgetOff
+    ? {}
+    : {
+        [WIDGET_PORT_KEY]: String(port),
+        [WIDGET_LOG_LEVEL_KEY]: logs.level,
+        [WIDGET_LOG_REDACT_KEY]: String(logs.redact),
+      }
   const concivEnv = {...widgetEnv, CONCIV_OPTIONS: JSON.stringify(resolved)}
   const userEnv = widgetOff
     ? Object.fromEntries(Object.entries(baseEnv).filter(([key]) => key !== WIDGET_PORT_KEY))
@@ -137,7 +145,7 @@ export async function register(): Promise<void> {
   if (process.env.NEXT_RUNTIME !== 'nodejs') return
   const options = readConcivOptions(process.env.CONCIV_OPTIONS ?? '{}')
   if (options.enabled === false) return
-  startHostLog(options.logLevel)
+  startHostLog(options, process.cwd())
   const boot: typeof Boot = await importBesideEntry(BOOT_FILE)
   await boot.makeEngineBooter(options, process.cwd(), {})()
 }

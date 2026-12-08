@@ -11,7 +11,7 @@ import type {
   WidgetApi,
   WidgetRpc,
 } from '@conciv/protocol/widget'
-import {readLogLevel, type ConcivSettingsInit, type LogLevel} from '@conciv/types/config-types'
+import {readLogLevel, readLogRedact, type ConcivSettingsInit, type LogLevel} from '@conciv/types/config-types'
 import {WidgetId} from '@conciv/protocol/schema/browser-tab'
 
 export type {ConcivSettingsInit} from '@conciv/types/config-types'
@@ -40,6 +40,7 @@ export type ConcivInit = {
     queryRetryDelayMs?: number
   }
   logLevel?: LogLevel
+  logRedact?: boolean
 }
 
 export type ConcivHandle = {
@@ -76,7 +77,7 @@ function renderWidget(init: ConcivInit, el: HTMLElement, widget: Deferred.Deferr
 }
 
 export function createConciv(init: ConcivInit = {}): ConcivHandle {
-  startPageLog(readLogLevel({config: init.logLevel}))
+  startPageLog(readLogLevel({config: init.logLevel}), readLogRedact({config: init.logRedact}))
   const mounted = Ref.makeUnsafe(Option.none<Mounted>())
 
   const release = (scope?: Scope.Closeable) =>
@@ -154,7 +155,9 @@ function insideCaptureFrame(): boolean {
   }
 }
 
-export function mountConciv(init: Pick<ConcivInit, 'plugins' | 'logLevel' | 'loginCode'> = {}): Promise<void> {
+export function mountConciv(
+  init: Pick<ConcivInit, 'plugins' | 'logLevel' | 'logRedact' | 'loginCode'> = {},
+): Promise<void> {
   if (typeof document === 'undefined') return Promise.resolve()
   if (insideCaptureFrame()) return Promise.resolve()
   if (document.querySelector('[data-conciv-script-root]')) return Promise.resolve()

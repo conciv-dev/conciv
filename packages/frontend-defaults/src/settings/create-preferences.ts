@@ -3,6 +3,7 @@ import {createMemo} from 'solid-js'
 import {isEqual, pickBy} from 'es-toolkit'
 import {type Settings, mergeSettings} from '@conciv/client'
 import {type SettingsScope} from '@conciv/protocol'
+import {effectiveLogs, type EffectiveLogs} from '@conciv/types/config-types'
 import type {AppData} from '../data/app-data.js'
 import type {ConcivSettings, Launcher} from '../data/settings.js'
 import {
@@ -69,6 +70,56 @@ const HOST_LOCK = {
   openOnLoad: 'Set in conciv({defaultOpen}) by this project.',
 }
 
+type LogKey = 'logLevel' | 'logRedact'
+
+const LOG_SIDE: Record<LogKey, 'level' | 'redact'> = {logLevel: 'level', logRedact: 'redact'}
+
+const ENV_LOCK: Record<LogKey, string> = {
+  logLevel: 'Set by CONCIV_LOG_LEVEL where the engine runs.',
+  logRedact: 'Set by CONCIV_LOG_REDACT where the engine runs.',
+}
+
+const CONFIG_NOTE: Record<LogKey, string> = {
+  logLevel: 'From logLevel in the conciv config',
+  logRedact: 'From logRedact in the conciv config',
+}
+
+function isLogKey(key: string): key is LogKey {
+  return key === 'logLevel' || key === 'logRedact'
+}
+
+function pinnedLogs(logs: EffectiveLogs | undefined) {
+  return {
+    level: logs?.from.level === 'env' ? logs.level : undefined,
+    redact: logs?.from.redact === 'env' ? logs.redact : undefined,
+  }
+}
+
+function envLock(key: LogKey, logs: EffectiveLogs | undefined): string | undefined {
+  return pinnedLogs(logs)[LOG_SIDE[key]] === undefined ? undefined : ENV_LOCK[key]
+}
+
+function configNote(key: LogKey, own: Preferences, logs: EffectiveLogs | undefined): string | undefined {
+  const side = LOG_SIDE[key]
+  const fromConfig = own[key] === undefined && pinnedLogs(logs)[side] === undefined
+  return fromConfig && logs?.config[side] !== undefined ? CONFIG_NOTE[key] : undefined
+}
+
+function hostLock(key: 'launcher' | 'openOnLoad', host: ConcivSettings): string | undefined {
+  const fromHost = key === 'launcher' ? host.fromHost.launcher : host.fromHost.defaultOpen
+  return fromHost ? HOST_LOCK[key] : undefined
+}
+
+function withLogs(preferences: Preferences, logs: EffectiveLogs | undefined): Preferences {
+  const shown = effectiveLogs({
+    env: pinnedLogs(logs),
+    project: {logLevel: preferences.logLevel, logRedact: preferences.logRedact},
+    global: {},
+    config: logs?.config ?? {},
+  })
+  return {...preferences, logLevel: shown.level, logRedact: shown.redact}
+}
+
 type PreferencesOptions = {
   settings: Settings
   data: AppData
@@ -89,23 +140,27 @@ export function createPreferences(options: PreferencesOptions): PreferencesApi {
     connected: options.connected,
     namespace: 'conciv',
   })
+  const logs = useQuery(
+    () => ({...options.data.utils.logs.level.liveOptions(), enabled: options.connected()}),
+    () => options.queryClient,
+  )
   const stored = createMemo(() => PreferencesSchema.parse(layers.applied()))
   const global = createMemo(() => PreferencesSchema.parse(layers.shown('global')))
-  const shown = (scope: SettingsScope) => (scope === 'project' ? stored() : global())
+  const own = (scope: SettingsScope) => (scope === 'project' ? stored() : global())
+  const shown = (scope: SettingsScope) => withLogs(own(scope), logs.data)
+
   const hostHotkeys = (command: ShortcutCommand): string[] | null =>
     command === 'quickTerminal' ? options.host.quickTerminal.hotkeys : null
   return {
     stored,
     shown,
-    note: layers.note,
+    note: (scope, key, entry) =>
+      layers.note(scope, key, entry) ?? (isLogKey(key) ? configNote(key, own(scope), logs.data) : undefined),
     status: layers.status,
     retry: layers.retry,
     launcher: () => (options.host.fromHost.launcher ? launcherChoice(options.host.launcher) : stored().launcher),
     openOnLoad: () => (options.host.fromHost.defaultOpen ? options.host.defaultOpen : stored().openOnLoad),
-    lock: (key) => {
-      const fromHost = key === 'launcher' ? options.host.fromHost.launcher : options.host.fromHost.defaultOpen
-      return fromHost ? HOST_LOCK[key] : undefined
-    },
+    lock: (key) => (isLogKey(key) ? envLock(key, logs.data) : hostLock(key, options.host)),
     shortcut: (command, scope = 'project') =>
       hostHotkeys(command) ?? shown(scope).commandShortcuts[command] ?? SHORTCUT_DEFAULTS[command],
     shortcutLock: (command) =>

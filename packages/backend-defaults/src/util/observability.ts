@@ -2,7 +2,7 @@ import * as OtelTracer from '@effect/opentelemetry/OtelTracer'
 import {Effect, Layer, Logger, Option, References, Result, Schema} from 'effect'
 import {FetchHttpClient} from 'effect/http'
 import {OtlpExporter, OtlpSerialization} from 'effect/observability'
-import {LogLevelSchema, parseRetention, readLogLevel, type Retention} from '@conciv/types/config-types'
+import {effectiveLogs, parseRetention, type EffectiveLogs, type Retention} from '@conciv/types/config-types'
 import {hostLogger, storeLogger, type LogWriter} from './observability/host-sink.js'
 import * as LogStore from './observability/log-store.js'
 import * as LogLevel from './observability/log-level.js'
@@ -18,7 +18,6 @@ export const Options = Schema.Struct({
   version: Schema.optional(Schema.String),
   channel: Schema.optional(Schema.String),
   instance: Schema.optional(Schema.String),
-  level: Schema.optional(Schema.Literals(LogLevelSchema.options)),
 })
 export type Options = typeof Options.Type
 
@@ -26,12 +25,15 @@ function sinks(
   run: string,
   app: {channel: string},
   emit: LogWriter | undefined,
-  enabled: LogLevel.Enabled,
+  levels: LogLevel.Interface,
   store: LogStore.Interface,
 ) {
   return [
-    LogLevel.gate(enabled, storeLogger(store.drain, app.channel)),
-    LogLevel.gate(enabled, emit === undefined ? Logging.stderrLogger(run) : hostLogger(emit)),
+    LogLevel.gate(levels.enabled, storeLogger(store.drain, app.channel, levels.redacting)),
+    LogLevel.gate(
+      levels.enabled,
+      emit === undefined ? Logging.stderrLogger(run, levels.redacting) : hostLogger(emit, levels.redacting),
+    ),
   ] as const
 }
 
@@ -43,7 +45,9 @@ function defaultRetention(): Retention {
   return parsed.success
 }
 
-export function layer(options: Options, emit?: LogWriter, retention?: Retention) {
+const UNSET = effectiveLogs({env: {}, project: {}, global: {}, config: {}})
+
+export function layer(options: Options, logs: EffectiveLogs = UNSET, emit?: LogWriter, retention?: Retention) {
   const app = {
     client: options.client ?? 'conciv',
     version: options.version ?? 'unknown',
@@ -51,9 +55,8 @@ export function layer(options: Options, emit?: LogWriter, retention?: Retention)
     instance: options.instance,
   }
   const run = makeRunId()
-  const level = readLogLevel({config: options.level})
   const tracing = Layer.unwrap(Otlp.tracingLayer(options, app, run)).pipe(Layer.catchCause(() => Layer.empty))
-  const levels = LogLevel.layer({engine: level, widget: level}).pipe(
+  const levels = LogLevel.layer(logs).pipe(
     Layer.merge(LogStore.layer(retention ?? defaultRetention(), app.channel)),
     Layer.provideMerge(tracing),
   )
@@ -61,14 +64,17 @@ export function layer(options: Options, emit?: LogWriter, retention?: Retention)
     Effect.gen(function* () {
       const levels = yield* LogLevel.Service
       const store = yield* LogStore.Service
-      return Logger.layer(sinks(run, app, emit, levels.enabled, store), {mergeWithExisting: false})
+      return Logger.layer(sinks(run, app, emit, levels, store), {mergeWithExisting: false})
     }),
   ).pipe(Layer.merge(everyLevel))
   const exported = Layer.unwrap(
     Effect.gen(function* () {
       const levels = yield* LogLevel.Service
       const store = yield* LogStore.Service
-      const made = [...sinks(run, app, emit, levels.enabled, store), ...Otlp.loggers(options, app, run, levels.enabled)]
+      const made = [
+        ...sinks(run, app, emit, levels, store),
+        ...Otlp.loggers(options, app, run, levels.enabled, levels.redacting),
+      ]
       return Logger.layer(made, {mergeWithExisting: false}).pipe(
         Layer.provide(OtlpSerialization.layerJson),
         Layer.provide(FetchHttpClient.layer),

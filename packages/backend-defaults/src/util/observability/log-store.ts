@@ -36,8 +36,8 @@ export const Service = Context.Service<Interface>('@conciv/LogStore')
 
 export function queryStored(store: Interface, levels: LogLevel.Interface, input: LogsQuery) {
   return Effect.gen(function* () {
-    const {engine} = yield* levels.get
-    return {level: engine, ...(yield* store.query(input))}
+    const {level} = yield* levels.get
+    return {level, ...(yield* store.query(input))}
   })
 }
 

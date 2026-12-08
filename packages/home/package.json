@@ -35,6 +35,10 @@
     "./migration-lock": {
       "types": "./dist/migration-lock.d.ts",
       "import": "./dist/migration-lock.js"
+    },
+    "./log-settings": {
+      "types": "./dist/log-settings.d.ts",
+      "import": "./dist/log-settings.js"
     }
   },
   "publishConfig": {

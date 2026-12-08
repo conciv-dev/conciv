@@ -7,14 +7,16 @@ import {crawlFrameworkPkgs} from 'vitefu'
 import {readPackageJSON} from 'pkg-types'
 import {concivStateDir, createConcivStateDir} from '@conciv/home/state-dir'
 import type {Engine, LogEntry} from '@conciv/backend/start'
-import {readLogLevel, type ConcivConfig, type ConcivSettingsInit, type LogLevel} from '@conciv/types/config-types'
+import type {ConcivConfig, ConcivSettingsInit} from '@conciv/types/config-types'
 import {installConcivBinShim} from './bin-shim.js'
 import {readEngineLine} from './engine-log.js'
+import {readHostLogs} from './host-log.js'
 import {htmlTags, makeWidgetInject, type Middleware} from './widget-middleware.js'
 import {
   WIDGET_DOCK_ROUTE,
   WIDGET_ROUTE,
   isWidgetModule,
+  WIDGET_RESOLVED_IDS,
   loadWidgetModule,
   resolveWidgetModule,
 } from './widget-module.js'
@@ -323,6 +325,14 @@ async function followBundlerChange(server: ViteDevServer, engine: Engine): Promi
 
 type EngineScope = {scope: Scope.Closeable; close: () => Promise<void>}
 
+function invalidateWidgetModules(server: ViteDevServer): void {
+  const graph = server.environments.client.moduleGraph
+  for (const id of WIDGET_RESOLVED_IDS) {
+    const loaded = graph.getModuleById(id)
+    if (loaded !== undefined) graph.invalidateModule(loaded)
+  }
+}
+
 function makeEngineScope(): EngineScope {
   const scope = Scope.makeUnsafe()
   const closed = Effect.runSync(Effect.cached(Scope.close(scope, Exit.void)))
@@ -343,6 +353,7 @@ function acquireEngine(
           logClaimFailure,
         )
         engine.bundler.changes(() => void followBundlerChange(server, engine).catch(logClaimFailure))
+        engine.logs.follow(() => invalidateWidgetModules(server))
         const deadline = server.config.server.middlewareMode ? () => {} : installShutdownDeadline(shutdown)
         return {engine, deadline}
       },
@@ -429,11 +440,7 @@ function widgetSettings(widget: ConcivConfig['widget'], docked: boolean): Conciv
   return {...widget, launcher: false, defaultOpen: true, surface: 'dock'}
 }
 
-export function makeViteHook(
-  options: ConcivConfig = {},
-  builtins: Builtins = {},
-  logLevel?: LogLevel,
-): [DevToolsPlugin, Plugin] {
+export function makeViteHook(options: ConcivConfig = {}, builtins: Builtins = {}): [DevToolsPlugin, Plugin] {
   const shutdown = createShutdownTracker()
   let engineScope = makeEngineScope()
   let booting: {engine: Effect.Effect<Engine, EvlogError>; server: ViteDevServer} | undefined
@@ -549,10 +556,12 @@ export function makeViteHook(
     async load(id) {
       if (!isWidgetModule(id)) return null
       const engine = await runningEngine()
+      const logs = engine?.logs.current() ?? readHostLogs(options, projectRoot)
       return loadWidgetModule(id, {
         apiBase: engine === undefined ? undefined : engineApiBase(engine),
         embedEntry: builtins.embedEntry ?? '@conciv/app',
-        logLevel: readLogLevel({flag: logLevel, env: process.env.CONCIV_LOG_LEVEL, config: options.logLevel}),
+        logLevel: logs.level,
+        logRedact: logs.redact,
       })
     },
     transform: {

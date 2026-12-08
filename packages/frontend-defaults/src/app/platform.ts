@@ -33,6 +33,7 @@ export type Platform = {
   grabProvider?: GrabProvider
   loginCode?: string
   logLevel?: LogLevel
+  logRedact?: boolean
   widget: Deferred.Deferred<WidgetApi>
   timings?: ConcivTimings
   draftStore?: (writable: () => boolean) => DraftStore | undefined

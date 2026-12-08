@@ -1,6 +1,7 @@
 import {ConfigProvider} from 'effect'
 import {describe, expect} from 'vitest'
 import {test} from '../utils/engine-test.js'
+import {effectiveLogs, type LogLevel} from '@conciv/types/config-types'
 import {resolveConfig, type ConcivConfig} from '../../src/backend.js'
 
 describe('config', () => {
@@ -15,10 +16,13 @@ describe('config', () => {
     CONCIV_STATE_ROOT: '/state/from-env',
     CONCIV_HARNESS: 'codex',
     CONCIV_SESSION_ID: 'ses_22222222-2222-4222-8222-222222222222',
-    CONCIV_LOG_LEVEL: 'DEBUG',
+    CONCIV_LOG_LEVEL: 'debug',
+    CONCIV_LOG_REDACT: 'on',
   }
 
-  const rows: Array<[string, ConcivConfig, Record<string, string>, Record<string, unknown>]> = [
+  const rows: Array<
+    [string, ConcivConfig, Record<string, string>, Record<string, unknown>, {level: LogLevel; redact: boolean}]
+  > = [
     [
       'the environment fills what the config leaves out',
       {},
@@ -27,34 +31,40 @@ describe('config', () => {
         stateRoot: '/state/from-env',
         harness: 'codex',
         sessionId: 'ses_22222222-2222-4222-8222-222222222222',
-        logLevel: 'debug',
+        logs: {env: {level: 'debug', redact: true}, config: {}},
       },
+      {level: 'debug', redact: true},
     ],
     [
-      'the config wins over the environment, except the log level, where the environment wins',
+      'the config wins over the environment, except the log level and redaction, where the environment wins',
       {
         stateRoot: '/state/from-config',
         harness: 'gemini',
         sessionId: 'ses_33333333-3333-4333-8333-333333333333',
         logLevel: 'warn',
+        logRedact: false,
       },
       fromEnv,
       {
         stateRoot: '/state/from-config',
         harness: 'gemini',
         sessionId: 'ses_33333333-3333-4333-8333-333333333333',
-        logLevel: 'debug',
+        logs: {env: {level: 'debug', redact: true}, config: {level: 'warn', redact: false}},
       },
+      {level: 'debug', redact: true},
     ],
     [
       'with neither config nor environment the project folder holds the state, the harness is claude and logs keep errors',
       {},
       {},
-      {stateRoot: '/project', harness: 'claude', sessionId: undefined, logLevel: 'error'},
+      {stateRoot: '/project', harness: 'claude', sessionId: undefined, logs: {env: {}, config: {}}},
+      {level: 'error', redact: false},
     ],
   ]
 
-  test.each(rows)('%s', (_label, options, env, expected) => {
-    expect(resolveConfig(options, '/project', ConfigProvider.fromEnvRecord(env))).toMatchObject(expected)
+  test.each(rows)('%s', (_label, options, env, expected, logs) => {
+    const resolved = resolveConfig(options, '/project', ConfigProvider.fromEnvRecord(env))
+    expect(resolved).toMatchObject(expected)
+    expect(effectiveLogs({...resolved.logs, project: {}, global: {}})).toMatchObject(logs)
   })
 })

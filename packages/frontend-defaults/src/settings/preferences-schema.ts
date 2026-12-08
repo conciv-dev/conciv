@@ -1,6 +1,7 @@
 import {z} from 'zod'
 import type {SettingsScope} from '@conciv/protocol'
 import {DEFAULT_SKIN_NAME, isSkinName, type SkinName} from '@conciv/ui-kit-system'
+import {LogSettingsSchema} from '@conciv/types/config-types'
 
 const SkinSchema = z.custom<SkinName>((value) => typeof value === 'string' && isSkinName(value))
 
@@ -17,6 +18,8 @@ export const PreferencesSchema = z.object({
   closeOnOutsideClick: z.boolean().default(false).catch(false),
   inspectable: z.boolean().default(false).catch(false),
   commandShortcuts: z.partialRecord(ShortcutCommandSchema, z.array(z.string())).default({}).catch({}),
+  logLevel: LogSettingsSchema.shape.logLevel,
+  logRedact: LogSettingsSchema.shape.logRedact,
 })
 
 export type Preferences = z.infer<typeof PreferencesSchema>
@@ -26,6 +29,8 @@ export type PreferenceKey = keyof Preferences
 export type ShortcutCommand = z.infer<typeof ShortcutCommandSchema>
 
 export type LauncherChoice = z.infer<typeof LauncherChoiceSchema>
+
+type LockedKey = 'launcher' | 'openOnLoad' | 'logLevel' | 'logRedact'
 
 export const SHORTCUT_DEFAULTS: Record<ShortcutCommand, string[]> = {
   togglePanel: ['Mod+.'],
@@ -41,7 +46,7 @@ export type PreferencesApi = {
   retry: () => void
   launcher: () => LauncherChoice
   openOnLoad: () => boolean
-  lock: (key: 'launcher' | 'openOnLoad') => string | undefined
+  lock: (key: LockedKey) => string | undefined
   shortcut: (command: ShortcutCommand, scope?: SettingsScope) => string[]
   shortcutLock: (command: ShortcutCommand) => string | undefined
   write: (scope: SettingsScope, key: PreferenceKey, value: unknown) => Promise<void>

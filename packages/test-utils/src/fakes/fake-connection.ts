@@ -13,6 +13,7 @@ import type {EngineConnection, EngineTrust, ReachabilityListener, RpcClientConte
 import type {EngineClient} from '@conciv/client'
 import {Cause} from 'effect'
 import {lookup} from './fake-router.js'
+import {aborted} from './fake-channel.js'
 import type {FakeConnectOptions} from './fake-types.js'
 
 const SOCKET_NOT_OPEN_MESSAGE = 'Cannot send message, WebSocket is not open.'
@@ -107,12 +108,37 @@ export function fakeConnection(
     try {
       const result: unknown = await callProcedure(procedure, input, {signal: ended})
       if (!isAsyncIterable(result)) access.links.delete(lifetime)
-      return result
+      return heldOpen(result, path, {
+        link: lifetime.signal,
+        caller: signal,
+        back: () => backAndTrusted(signal),
+        reopen: () => invoke(path, input, signal),
+      })
     } catch (error) {
       access.links.delete(lifetime)
       if (refusedTrust(error)) dispatch({type: 'unauthorized', token: sent})
       throw error instanceof ORPCError ? await reconcileORPCError(procedure['~orpc'].errorMap, error) : error
     }
+  }
+  const backAndTrusted = async (caller: AbortSignal | undefined): Promise<void> => {
+    await Promise.race([access.up?.promise, ...(caller === undefined ? [] : [aborted(caller)])])
+    await new Promise<void>((resolve) => {
+      if (state.current.trust === 'trusted' || caller?.aborted === true) {
+        resolve()
+        return
+      }
+      const stopTrust = trust.subscribe((status) => {
+        if (status !== 'trusted') return
+        stopTrust()
+        caller?.removeEventListener('abort', resolveOnAbort)
+        resolve()
+      })
+      const resolveOnAbort = (): void => {
+        stopTrust()
+        resolve()
+      }
+      caller?.addEventListener('abort', resolveOnAbort, {once: true})
+    })
   }
   const retried = async (
     path: readonly string[],
@@ -192,8 +218,34 @@ export function fakeConnection(
   }
 }
 
-function isAsyncIterable(value: unknown): boolean {
+function isAsyncIterable(value: unknown): value is AsyncIterable<unknown> {
   return typeof value === 'object' && value !== null && Symbol.asyncIterator in value
+}
+
+function heldOpen(result: unknown, path: readonly string[], dropped: DroppedStream): unknown {
+  if (!isAsyncIterable(result) || path[0] === 'chat') return result
+  return reopenedAfterDrop(result, dropped)
+}
+
+type DroppedStream = {
+  readonly link: AbortSignal
+  readonly caller: AbortSignal | undefined
+  readonly back: () => Promise<void>
+  readonly reopen: () => Promise<unknown>
+}
+
+async function* reopenedAfterDrop(stream: AsyncIterable<unknown>, dropped: DroppedStream): AsyncGenerator<unknown> {
+  const droppedByLink = (): boolean => dropped.link.aborted && dropped.caller?.aborted !== true
+  try {
+    yield* stream
+  } catch (error) {
+    if (!droppedByLink()) throw error
+  }
+  if (!droppedByLink()) return
+  await dropped.back()
+  if (dropped.caller?.aborted === true) return
+  const reopened = await dropped.reopen()
+  if (isAsyncIterable(reopened)) yield* reopened
 }
 
 export function endLinks(access: Access): void {

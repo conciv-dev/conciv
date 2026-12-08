@@ -1,19 +1,9 @@
 import type {LogLevel} from 'evlog'
 import {z} from 'zod'
-import {LogLevelSchema} from '@conciv/types/config-types'
+import {EffectiveLogsSchema, LogLevelSchema} from '@conciv/types/config-types'
 
-export const LogLevels = z.object({
-  engine: LogLevelSchema,
-  widget: LogLevelSchema,
-  dropped: z.number().int().nonnegative(),
-})
+export const LogLevels = EffectiveLogsSchema.extend({dropped: z.number().int().nonnegative()})
 export type LogLevels = z.infer<typeof LogLevels>
-
-export const LogLevelScope = z.enum(['engine', 'widget', 'all'])
-export type LogLevelScope = z.infer<typeof LogLevelScope>
-
-export const SetLogLevelInput = z.object({level: LogLevelSchema, scope: LogLevelScope})
-export type SetLogLevelInput = z.infer<typeof SetLogLevelInput>
 
 const EVENT_LEVELS = {
   trace: 'trace',

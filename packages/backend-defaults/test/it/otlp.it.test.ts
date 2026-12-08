@@ -67,7 +67,7 @@ test('falls back to the local logs when OTLP initialization fails: with no host 
         import {Global} from '@conciv/backend-app-api'
         import {Observability} from '@conciv/backend-defaults'
         const roots = Global.layerWith({cache: process.env.LOG_ROOT, config: process.env.LOG_ROOT, state: process.env.LOG_ROOT, log: process.env.LOG_ROOT}).pipe(Layer.provide(NodeFileSystem.layer))
-        await Effect.logInfo('after the fallback').pipe(Effect.provide(Observability.layer({endpoint: '://invalid', level: 'info'}).pipe(Layer.provide(roots))), Effect.scoped, Effect.runPromise)
+        await Effect.logInfo('after the fallback').pipe(Effect.provide(Observability.layer({endpoint: '://invalid'}, {level: 'info', redact: false, from: {level: 'config', redact: 'default'}, config: {level: 'info'}}).pipe(Layer.provide(roots))), Effect.scoped, Effect.runPromise)
       `,
     ],
     {

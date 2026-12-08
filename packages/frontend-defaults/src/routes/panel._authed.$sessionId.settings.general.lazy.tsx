@@ -1,6 +1,7 @@
 import {createLazyFileRoute} from '@tanstack/solid-router'
 import type {JSX} from 'solid-js'
 import {SKIN_NAMES} from '@conciv/ui-kit-system'
+import type {LogLevel} from '@conciv/types/config-types'
 import {useHostTheme, usePreferences} from '../app/context.js'
 import {PreferencesForm} from '../settings/preferences-form.js'
 import {Group} from '@internal/frontend-app-api/plugin/settings-layout'
@@ -17,6 +18,15 @@ const CHAT_WIDTHS = [
   {value: 'wide', label: 'Wide'},
   {value: 'centered', label: 'Centered'},
   {value: 'focused', label: 'Focused'},
+]
+
+const LOG_LEVELS: readonly {value: LogLevel; label: string}[] = [
+  {value: 'off', label: 'Off'},
+  {value: 'error', label: 'Error'},
+  {value: 'warn', label: 'Warn'},
+  {value: 'info', label: 'Info'},
+  {value: 'debug', label: 'Debug'},
+  {value: 'trace', label: 'Trace'},
 ]
 
 const WEB_LAUNCHERS = [
@@ -83,6 +93,27 @@ function GeneralSettings(): JSX.Element {
             <form.AppField name="closeOnOutsideClick">
               {(field) => (
                 <field.SwitchField label="Close on outside click" hint="Clicking the page closes the panel." />
+              )}
+            </form.AppField>
+          </Group>
+          <Group title="Logs" description="What conciv records while it runs">
+            <form.AppField name="logLevel">
+              {(field) => (
+                <field.SelectField
+                  label="Log level"
+                  hint="What the engine and the widget record. Read it with conciv logs."
+                  options={LOG_LEVELS}
+                  lock={preferences.lock('logLevel')}
+                />
+              )}
+            </form.AppField>
+            <form.AppField name="logRedact">
+              {(field) => (
+                <field.SwitchField
+                  label="Redact logs"
+                  hint="Masks emails, tokens, card numbers and keys in the logs conciv writes."
+                  lock={preferences.lock('logRedact')}
+                />
               )}
             </form.AppField>
           </Group>
