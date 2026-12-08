@@ -73,7 +73,14 @@ function labelGrowth(options: {edge: TriggerEdge; box: Box; viewport: Size}): Ed
 }
 
 export function activateOnClick(button: HTMLElement, activate: () => void): void {
-  makeEventListener(button, 'click', activate)
+  makeEventListener(
+    button.ownerDocument,
+    'click',
+    (event) => {
+      if (event.composedPath().includes(button)) activate()
+    },
+    {capture: true},
+  )
 }
 
 export function DraggableLauncher(props: {
