@@ -30,7 +30,7 @@ export function requestUnits(settings: LogSettings.Interface): RequestUnit {
       if (shouldDeferEmitForResponse(response)) {
         return bindStreamingResponseLifecycle(await finishResponse(response, {status: response.status}), close)
       }
-      LogSettings.discardBelowLevel(logger, settings.read())
+      LogSettings.discardUnitWithNothingToSay(logger, settings.read())
       close()
       await finish({status: response.status})
       return response

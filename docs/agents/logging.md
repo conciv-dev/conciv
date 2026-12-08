@@ -63,8 +63,11 @@ Browser code (`client`, `frontend-*`, `app`, `ui-kit-*`, plugins' `.tsx`) never 
 - A log message is a constant sentence; the data goes in fields, a forwarded foreign message in `detail`
   (`conciv/one-way-to-log` refuses a template with expressions or a variable as the first argument).
 - Inside a unit the level rule runs before the unit ends: when the unit's level (`fatal`, else `error` when it holds an
-  error, else `warn` when it warned, else `info`) is below the engine's level, the event is discarded. A unit that fails
-  is still emitted (evlog keeps error events). At `off` no unit is opened. An rpc call is judged the same way when its
+  error, else `warn` when it warned, else `info`) is below the engine's level, the event is discarded. A unit is a row
+  only when it has something to say: one that holds no error, no warning and no `requestLogs` entry at or above the
+  engine's level (the entries the enrich keeps) is discarded too, so a handled event whose handler logged nothing
+  stores no row (`LogSettings.discardUnitWithNothingToSay`, run by `unit` and `requestUnits`). A unit that fails
+  is still emitted (evlog keeps error events). At `off` no unit is opened. An rpc call is judged by its level only (it is a row even when it logged nothing) when its
   procedure returns, or, for a streamed procedure, when its stream ends (done, cancelled or failed; `makeEngineLevelGate`
   wraps the output iterator with `@orpc/shared`'s `wrapAsyncIterator`, as `@orpc/evlog` does to finish the event), so a
   line its body logs after it answered still raises the call's level.

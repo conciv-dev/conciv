@@ -63,17 +63,30 @@ export function callLevel(context: Readonly<Record<string, unknown>>): LogLevel 
 
 const EntrySchema = z.object({level: EventLevel})
 
+function entryKept(entry: unknown, logs: EffectiveLogs): boolean {
+  const level = EntrySchema.safeParse(entry).data?.level
+  return level === undefined || kept(logs, level)
+}
+
 function dropEntriesBelowLevel(event: WideEvent, logs: EffectiveLogs): void {
   const entries = event['requestLogs']
   if (!Array.isArray(entries)) return
-  event['requestLogs'] = entries.filter((entry) => {
-    const level = EntrySchema.safeParse(entry).data?.level
-    return level === undefined || kept(logs, level)
-  })
+  event['requestLogs'] = entries.filter((entry) => entryKept(entry, logs))
 }
 
 export function discardBelowLevel(logger: RequestLogger, logs: EffectiveLogs): void {
   if (!kept(logs, callLevel(logger.getContext()))) logger.discard()
+}
+
+function holdsKeptEntry(context: Readonly<Record<string, unknown>>, logs: EffectiveLogs): boolean {
+  const entries = context['requestLogs']
+  return Array.isArray(entries) && entries.some((entry) => entryKept(entry, logs))
+}
+
+export function discardUnitWithNothingToSay(logger: RequestLogger, logs: EffectiveLogs): void {
+  const context = logger.getContext()
+  const level = callLevel(context)
+  if (!kept(logs, level) || (level === 'info' && !holdsKeptEntry(context, logs))) logger.discard()
 }
 
 function openWhileEmitting(openUnits: WeakSet<RequestLogger>) {

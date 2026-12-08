@@ -1,6 +1,6 @@
 # Logging: one way, owned by `@internal/log`
 
-Status: done (2026-12-08), on `feat/engine-logs-through-evlog` for PR #1473. No follow-up issues. The rounds that built it (B1 to B6) and what they changed beyond this spec are listed under "As built" at the end.
+Status: done (2026-12-08), on `feat/engine-logs-through-evlog` for PR #1473. No follow-up issues. The rounds that built it (B1 to B7) and what they changed beyond this spec are listed under "As built" at the end.
 
 ## Problem
 
@@ -148,6 +148,8 @@ What differs from the decisions above, and why:
 - Event handlers open their unit through the plugin API's `ctx.event.on(types, handle)` and the promise rpc `events.on`, named `<plugin id>.<event type>`; raw `subscribe` stays for streams that are returned or folded.
 - An error line is an evlog structured error: `createError({message, cause})`, the other failures in `error.suppressed`.
 - A kept event stores no `requestLogs` entry below the engine's level (the engine's enrich filters them).
+- A unit is a row only when it has something to say: a unit (`unit`, and an HTTP request's `requestUnits`) that holds no error, no warning and no `requestLogs` entry the enrich keeps is discarded when it ends (`LogSettings.discardUnitWithNothingToSay`). In the real app at `debug` the empty bundler-hook and handler units filled the store with 2,000 rows in about 90 seconds. An rpc call stays a row at its level.
+- A retention cleanup (`logs.cleanup`, `history.cleanup`) runs once at start and then on its cron: `Effect.repeat` already runs its effect once before it steps the schedule (`effect/dist/Effect.js:6155`), so the extra first run that preceded it is gone (a bug on main).
 - A streamed rpc call is judged when its stream ends.
 - The harness logs through a logger the engine hands it; a promise plugin logs with `ctx.log`, which joins the open unit.
 - Two pre-existing races surfaced and were fixed: two inbox wakes of one session could both start a run, and a stopping engine could start a run after its database closed. A stopping engine now wakes no session; the queued input waits for the next start.

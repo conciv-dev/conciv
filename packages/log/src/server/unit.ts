@@ -36,7 +36,7 @@ function openWhileRunning(settings: LogSettings.Interface) {
       return Effect.ensuring(
         effect,
         Effect.sync(() => {
-          LogSettings.discardBelowLevel(logger, settings.read())
+          LogSettings.discardUnitWithNothingToSay(logger, settings.read())
           settings.openUnits.delete(logger)
         }),
       )

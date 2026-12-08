@@ -25,7 +25,10 @@ Three entries. Code that runs in a browser imports only the first two.
 - `@internal/log/server` (`src/server/`, Node):
   - `LogSettings` (`log-settings.ts`): the engine's level, redaction and drains as an Effect service; `log` (the per-line
     write with the level rule `kept` and the redaction), `rpc` (the drain, enricher and `exclude` of the rpc events),
-    `callLevel` and `discardBelowLevel`, the one level rule of rpc calls and units.
+    `callLevel` and `discardBelowLevel`, the level rule of rpc calls, and `discardUnitWithNothingToSay`, the rule of
+    units: a unit is discarded when its level is below the engine's, or when it holds no error, no warning and no
+    `requestLogs` entry at or above the engine's level (the entries the enrich keeps), so a unit that logged nothing is
+    not a row. An rpc call is a row at its level even when it logged nothing.
   - `engineLogLayer` (`engine-log.ts`): the engine's drain (the log store's drain, OTLP when an endpoint is set, flushed
     when the layer closes, and a host's `logDrain`), `LogSettings` over it, the bridge to `LogSettings.log` and evlog's
     `loggerLayer` over the bridge, so an `Effect.log*` inside a unit lands on its event and every other one on the
@@ -33,7 +36,7 @@ Three entries. Code that runs in a browser imports only the first two.
     (`shared.ts`), `createDrainBatches` (evlog's `createDrainPipeline`, for the log store).
   - Units (`unit.ts`): `unit(action, options?)` wraps an effect in evlog's `withLogger(action)` with the engine's own
     drain and enrich (`LogSettings.rpc`, never evlog's global config); an `Effect.ensuring` inside the unit runs
-    `discardBelowLevel` before `withLogger` finishes (`evlog/effect/unit.ts:96-99`), and a failure is recorded in `finish`
+    `discardUnitWithNothingToSay` before `withLogger` finishes (`evlog/effect/unit.ts:96-99`), and a failure is recorded in `finish`
     after it (`withLogger.ts:39`), so evlog still emits it (`logger.ts:1158`). At `off` no unit is opened: the effect runs
     as it is. A unit's event is titled with its action (`message: action`), prefixed `<plugin id>.` in a plugin
     (`UnitPrefix`, set by `logContext`). The unit adds its logger to `LogSettings.openUnits` while it runs and removes
@@ -57,7 +60,8 @@ Three entries. Code that runs in a browser imports only the first two.
     line is a row of its own (the promise plugin API's `ctx.log`). `promiseInUnit(run)` runs promise code under the
     current unit, `outsideUnit(run)` runs it
     under none (the HTTP servers), and `requestUnits(settings)` opens a unit per HTTP request on evlog's
-    `defineFrameworkIntegration`, holding a streamed response's event until the body ends
+    `defineFrameworkIntegration`, judged by the same unit rule when its response is not streamed, holding a streamed
+    response's event until the body ends
     (`evlog/toolkit` `shouldDeferEmitForResponse`, `finishResponse`).
   - The rpc side (`rpc.ts`): `rpcEventsPlugin` (the `@orpc/evlog` plugin with `logAbort` and the `rpc <method>` title;
     `LogSettings.rpc.plugins` holds the evlog plugin that adds the call's logger to `openUnits` in `onRequestStart` and

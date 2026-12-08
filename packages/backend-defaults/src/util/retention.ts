@@ -11,9 +11,9 @@ export function retentionToCron(retention: Retention): string {
 }
 
 export function forkRetentionCleanup<A, E, R>(action: string, retention: Retention, cleanup: Effect.Effect<A, E, R>) {
-  const cleanupUnit = cleanup.pipe(unit(action))
-  return cleanupUnit.pipe(
-    Effect.andThen(Effect.repeat(cleanupUnit, Schedule.cron(Cron.parseUnsafe(retentionToCron(retention))))),
+  return cleanup.pipe(
+    unit(action),
+    Effect.repeat(Schedule.cron(Cron.parseUnsafe(retentionToCron(retention)))),
     Effect.ignore,
     Effect.forkScoped,
   )
