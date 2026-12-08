@@ -45,11 +45,7 @@ type TaskConfig = {
   render: Partial<RenderOptions>
   affectedTasks: string[]
   candidates: (rootDir: string) => PlannedPackage[]
-  pack: (request: {
-    packages: PlannedPackage[]
-    timings: Record<string, number>
-    warn: (line: string) => void
-  }) => (ShardPlan | E2eShardPlan)[]
+  pack: (request: {packages: PlannedPackage[]; timings: Record<string, number>}) => (ShardPlan | E2eShardPlan)[]
 }
 
 const E2E_APPS_CONCURRENCY = '50%'
@@ -151,7 +147,6 @@ function plan(args: string[]): void {
   const shards = config.pack({
     packages: selected,
     timings: baseline,
-    warn: (line) => process.stderr.write(`::warning::${line}\n`),
   })
   const include = shards.map((shard) => ({...shard, packages: shard.packages.join(' ')}))
   const matrix = JSON.stringify({include})

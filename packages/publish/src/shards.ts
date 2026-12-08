@@ -18,11 +18,8 @@ export type ShardPlan = {shard: string; packages: string[]}
 export type E2eShardPlan = {shard: string; harnesses: boolean; packages: string[]}
 
 type ShardSizing = {
-  targetMs: number
+  shardCount: number
   overheadMs: number
-  minShards: number
-  maxShards: number
-  bootstrapShards: number
   splitHeavy: boolean
 }
 
@@ -30,24 +27,19 @@ const DEDICATED_JOB_SCRIPT = 'storybook'
 
 const E2E_SCRIPT = 'test:e2e'
 
-const TARGET_SHARD_MS = 150_000
 const DEFAULT_PACKAGE_MS = 5_000
+const PACKAGE_SHARD_COUNT = 8
+const E2E_SHARD_COUNT = 5
 
 const PACKAGE_SHARD_SIZING: ShardSizing = {
-  targetMs: TARGET_SHARD_MS,
+  shardCount: PACKAGE_SHARD_COUNT,
   overheadMs: 0,
-  minShards: 2,
-  maxShards: 8,
-  bootstrapShards: 4,
   splitHeavy: true,
 }
 
 export const E2E_SHARD_SIZING: ShardSizing = {
-  targetMs: 300_000,
+  shardCount: E2E_SHARD_COUNT,
   overheadMs: 30_000,
-  minShards: 2,
-  maxShards: 5,
-  bootstrapShards: 3,
   splitHeavy: false,
 }
 
@@ -127,16 +119,14 @@ export function e2ePackages(rootDir: string): PlannedPackage[] {
 type ShardRequest<Entry> = {
   packages: Entry[]
   timings: Record<string, number>
-  warn: (line: string) => void
 }
 
 export function planE2eShards({
   packages,
   timings,
-  warn,
 }: ShardRequest<Pick<PlannedPackage, 'name' | 'harnessClis'>>): E2eShardPlan[] {
   const needHarnessClis = packages.filter((entry) => entry.harnessClis).map(({name}) => name)
-  return planShards({packages, timings, warn, sizing: E2E_SHARD_SIZING}).map((plan) => ({
+  return planShards({packages, timings, sizing: E2E_SHARD_SIZING}).map((plan) => ({
     shard: plan.shard,
     harnesses: plan.packages.some((name) => needHarnessClis.includes(name)),
     packages: plan.packages,
@@ -156,9 +146,9 @@ export function readPackagePart(entry: string): PackagePart {
 
 type WeightedEntry = PlannedEntry & {weightMs: number}
 
-function partCount(entry: WeightedEntry, sizing: ShardSizing, limit: number): number {
+function partCount(entry: WeightedEntry, {sizing, evenShareMs}: {sizing: ShardSizing; evenShareMs: number}): number {
   if (!sizing.splitHeavy) return 1
-  return Math.max(Math.min(Math.ceil(entry.weightMs / sizing.targetMs), limit), 1)
+  return Math.max(Math.min(Math.ceil(entry.weightMs / evenShareMs), sizing.shardCount), 1)
 }
 
 function splitHeavy(entry: WeightedEntry, count: number): WeightedEntry[] {
@@ -173,7 +163,6 @@ function splitHeavy(entry: WeightedEntry, count: number): WeightedEntry[] {
 export function planShards({
   packages,
   timings,
-  warn,
   sizing = PACKAGE_SHARD_SIZING,
 }: ShardRequest<PlannedEntry> & {sizing?: ShardSizing}): ShardPlan[] {
   if (packages.length === 0) return []
@@ -182,21 +171,11 @@ export function planShards({
     weightMs: (timings[entry.name] ?? DEFAULT_PACKAGE_MS) + sizing.overheadMs,
   }))
   const totalMs = measured.reduce((sum, entry) => sum + entry.weightMs, 0)
-  const measuredCount = Math.max(Math.ceil(totalMs / sizing.targetMs), sizing.minShards, 1)
-  const entryCount = measured.reduce((sum, entry) => sum + partCount(entry, sizing, sizing.maxShards), 0)
-  if (measuredCount > sizing.maxShards)
-    warn(
-      `${Math.round(totalMs / 1000)}s of suites want ${measuredCount} shards of ${Math.round(sizing.targetMs / 1000)}s; capped at ${sizing.maxShards}, each shard plans about ${Math.round(totalMs / sizing.maxShards / 1000)}s`,
-    )
-  const shardCount = Math.min(
-    Object.keys(timings).length === 0 ? Math.max(measuredCount, sizing.bootstrapShards) : measuredCount,
-    sizing.maxShards,
-    entryCount,
-  )
+  const evenShareMs = Math.max(totalMs / sizing.shardCount, 1)
   const weighted = measured
-    .flatMap((entry) => splitHeavy(entry, partCount(entry, sizing, shardCount)))
+    .flatMap((entry) => splitHeavy(entry, partCount(entry, {sizing, evenShareMs})))
     .toSorted((a, b) => b.weightMs - a.weightMs || a.name.localeCompare(b.name))
-  const bins = Array.from({length: shardCount}, (_, index) => ({
+  const bins = Array.from({length: Math.min(sizing.shardCount, weighted.length)}, (_, index) => ({
     shard: `shard-${index + 1}`,
     loadMs: 0,
     members: [] as PlannedEntry[],

@@ -2,44 +2,40 @@ import {describe, expect, test} from 'vitest'
 import {E2E_SHARD_SIZING, parseTimings, planShards, readPackagePart} from '../../src/shards.ts'
 
 describe('the CI shard plan', () => {
-  test('splits a package heavier than one shard into parts, one part per shard, and keeps light packages whole', () => {
+  test('packs onto eight shards, splitting each suite heavier than the even share into parts, one part per shard', () => {
     const plan = planShards({
       packages: [{name: '@internal/frontend-defaults'}, {name: '@conciv/backend-defaults'}, {name: '@conciv/types'}],
-      timings: {'@internal/frontend-defaults': 600_000, '@conciv/backend-defaults': 20_000, '@conciv/types': 10_000},
-      warn: () => {},
+      timings: {'@internal/frontend-defaults': 600_000, '@conciv/backend-defaults': 300_000, '@conciv/types': 100_000},
     })
-    const appParts = plan.map((shard) =>
-      shard.packages.filter((entry) => entry.startsWith('@internal/frontend-defaults')),
-    )
 
+    const partsIn = (owner: string) =>
+      plan.map((shard) => shard.packages.filter((entry) => readPackagePart(entry).name === owner))
+
+    expect(plan).toHaveLength(8)
+    const appParts = partsIn('@internal/frontend-defaults')
     expect(appParts.flat().toSorted()).toEqual([
-      '@internal/frontend-defaults#1/4',
-      '@internal/frontend-defaults#2/4',
-      '@internal/frontend-defaults#3/4',
-      '@internal/frontend-defaults#4/4',
+      '@internal/frontend-defaults#1/5',
+      '@internal/frontend-defaults#2/5',
+      '@internal/frontend-defaults#3/5',
+      '@internal/frontend-defaults#4/5',
+      '@internal/frontend-defaults#5/5',
     ])
     expect(appParts.every((parts) => parts.length <= 1)).toBe(true)
-    expect(
-      plan
-        .flatMap((shard) => shard.packages)
-        .filter((entry) => !entry.startsWith('@internal/frontend-defaults'))
-        .toSorted(),
-    ).toEqual(['@conciv/backend-defaults', '@conciv/types'])
+    const backendParts = partsIn('@conciv/backend-defaults')
+    expect(backendParts.flat().toSorted()).toEqual([
+      '@conciv/backend-defaults#1/3',
+      '@conciv/backend-defaults#2/3',
+      '@conciv/backend-defaults#3/3',
+    ])
+    expect(backendParts.every((parts) => parts.length <= 1)).toBe(true)
+    expect(partsIn('@conciv/types').flat()).toEqual(['@conciv/types'])
   })
 
-  test('never gives one shard two parts of a package, even when the package alone wants more parts than there are shards', () => {
+  test('splits a lone package into one part per shard', () => {
     const plan = planShards({
       packages: [{name: '@internal/frontend-defaults'}],
       timings: {'@internal/frontend-defaults': 600_000},
-      warn: () => {},
-      sizing: {
-        targetMs: 100_000,
-        overheadMs: 0,
-        minShards: 1,
-        maxShards: 3,
-        bootstrapShards: 1,
-        splitHeavy: true,
-      },
+      sizing: {shardCount: 3, overheadMs: 0, splitHeavy: true},
     })
 
     expect(plan.map((shard) => shard.packages)).toEqual([
@@ -49,15 +45,19 @@ describe('the CI shard plan', () => {
     ])
   })
 
-  test('keeps an e2e app whole however heavy it is, weighing a multi-project app by the sum of its playwright projects', () => {
-    const plan = planShards({
+  test('keeps e2e apps whole on at most five shards, fewer only for fewer apps, weighing a multi-project app by the sum of its playwright projects', () => {
+    const heavy = planShards({
       packages: [{name: 'conciv-e2e-next'}],
       timings: {'conciv-e2e-next': 3_000_000},
-      warn: () => {},
       sizing: E2E_SHARD_SIZING,
     })
+    expect(heavy.map((shard) => shard.packages)).toEqual([['conciv-e2e-next']])
 
-    expect(plan.flatMap((shard) => shard.packages)).toEqual(['conciv-e2e-next'])
+    const apps = Array.from({length: 7}, (_, index) => ({name: `conciv-e2e-${index}`}))
+    expect(planShards({packages: apps.slice(0, 3), timings: {}, sizing: E2E_SHARD_SIZING})).toHaveLength(3)
+    const many = planShards({packages: apps, timings: {}, sizing: E2E_SHARD_SIZING})
+    expect(many).toHaveLength(5)
+    expect(many.flatMap((shard) => shard.packages).toSorted()).toEqual(apps.map(({name}) => name).toSorted())
 
     const timings = parseTimings(
       JSON.stringify({
@@ -70,22 +70,16 @@ describe('the CI shard plan', () => {
     expect(timings).toEqual({'conciv-e2e-vite-react': 113_000, 'conciv-e2e-astro': 7_000})
   })
 
-  test('packs any number of browser suites by time within the shard limit, warning once when time wants more shards', () => {
-    for (const {count, expectedWarning} of [
-      {count: 17, expectedWarning: '1700s of suites want 12 shards of 150s; capped at 8, each shard plans about 213s'},
-      {count: 40, expectedWarning: '4000s of suites want 27 shards of 150s; capped at 8, each shard plans about 500s'},
-    ]) {
+  test('packs any number of browser suites onto the eight shards without throwing', () => {
+    for (const count of [17, 40]) {
       const suites = Array.from({length: count}, (_, index) => `@conciv/browser-${index}`)
-      const warnings: string[] = []
       const plan = planShards({
         packages: suites.map((name) => ({name})),
         timings: Object.fromEntries(suites.map((name): [string, number] => [name, 100_000])),
-        warn: (line) => warnings.push(line),
       })
 
       expect(plan).toHaveLength(8)
       expect(plan.flatMap((shard) => shard.packages).toSorted()).toEqual(suites.toSorted())
-      expect(warnings).toEqual([expectedWarning])
     }
   })
 
