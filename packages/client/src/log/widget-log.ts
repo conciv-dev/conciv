@@ -29,20 +29,32 @@ export function startWidgetLog(rpc: EngineClient, signal: AbortSignal, options: 
   })(async (batch) => {
     if (!signal.aborted) await rpc.logs.write({events: readEvents(batch)}, {signal})
   })
-  const apply = (level: LogLevel, redact: boolean): void =>
-    startLogger(level, {env: {service: 'conciv-widget'}, redact, drain})
-  const applyPage = (): void => apply(options.pageLevel ?? 'error', options.pageRedact ?? false)
+  const followEngine = (level: LogLevel, redact: boolean): void =>
+    startLogger(level, {env: {service: 'conciv-widget'}, redact, pretty: false, silent: true, drain})
+  const applyPage = (): void =>
+    startLogger(options.pageLevel ?? 'error', {
+      env: {service: 'conciv-widget'},
+      redact: options.pageRedact ?? false,
+      drain,
+    })
   applyPage()
   signal.addEventListener('abort', applyPage, {once: true})
   rpc.logs
     .level(undefined, {signal})
     .then(async (levels) => {
       for await (const current of levels) {
-        apply(current.level, current.redact)
+        followEngine(current.level, current.redact)
         log.debug({action: 'widget log level', message: 'the widget log level is in force', level: current.level})
       }
     })
-    .catch((error: unknown) => {
-      if (!signal.aborted) log.warn({action: 'widget log level', message: 'following the log settings stopped', error})
-    })
+    .then(
+      () => {
+        if (!signal.aborted) applyPage()
+      },
+      (error: unknown) => {
+        if (signal.aborted) return
+        applyPage()
+        log.warn({action: 'widget log level', message: 'following the log settings stopped', error})
+      },
+    )
 }
