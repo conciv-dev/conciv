@@ -142,10 +142,9 @@ export function fakeConnection(
       release()
       return result
     }
-    return heldOpen(result, path, {
+    return heldOpen(result, path, release, {
       link: lifetime.signal,
       caller,
-      release,
       back: () => backAndTrusted(caller),
       reopen: () => invoke(path, input, callOptions),
     })
@@ -255,15 +254,15 @@ function isAsyncIterable(value: unknown): value is AsyncIterable<unknown> {
 function heldOpen(
   stream: AsyncIterable<unknown>,
   path: readonly string[],
+  release: () => void,
   dropped: DroppedStream,
 ): AsyncGenerator<unknown> {
-  return path[0] === 'chat' ? releasedAtEnd(stream, dropped.release) : reopenedAfterDrop(stream, dropped)
+  return releasedAtEnd(path[0] === 'chat' ? stream : reopenedAfterDrop(stream, dropped), release)
 }
 
 type DroppedStream = {
   readonly link: AbortSignal
   readonly caller: AbortSignal | undefined
-  readonly release: () => void
   readonly back: () => Promise<void>
   readonly reopen: () => Promise<unknown>
 }
@@ -279,19 +278,15 @@ async function* releasedAtEnd(stream: AsyncIterable<unknown>, release: () => voi
 async function* reopenedAfterDrop(stream: AsyncIterable<unknown>, dropped: DroppedStream): AsyncGenerator<unknown> {
   const droppedByLink = (): boolean => dropped.link.aborted && dropped.caller?.aborted !== true
   try {
-    try {
-      yield* stream
-    } catch (error) {
-      if (!droppedByLink()) throw error
-    }
-    if (!droppedByLink()) return
-    await dropped.back()
-    if (dropped.caller?.aborted === true) return
-    const reopened = await dropped.reopen()
-    if (isAsyncIterable(reopened)) yield* reopened
-  } finally {
-    dropped.release()
+    yield* stream
+  } catch (error) {
+    if (!droppedByLink()) throw error
   }
+  if (!droppedByLink()) return
+  await dropped.back()
+  if (dropped.caller?.aborted === true) return
+  const reopened = await dropped.reopen()
+  if (isAsyncIterable(reopened)) yield* reopened
 }
 
 export function endLinks(access: Access): void {
