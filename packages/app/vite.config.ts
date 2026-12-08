@@ -20,8 +20,26 @@ function classicScriptLoaders(): Plugin {
   }
 }
 
+const SERVER_MODULE = /__vite-browser-external|^node:|[\\/]evlog[\\/]dist[\\/]toolkit(?:\.mjs$|[\\/])/
+
+function noServerCodeInWidget(): Plugin {
+  return {
+    name: 'conciv-no-server-code-in-widget',
+    applyToEnvironment: (environment) => environment.name === 'widget',
+    generateBundle(_options, bundle) {
+      const reached = Object.values(bundle).flatMap((chunk) =>
+        chunk.type === 'chunk'
+          ? [...chunk.moduleIds, ...chunk.imports, ...chunk.dynamicImports].filter((id) => SERVER_MODULE.test(id))
+          : [],
+      )
+      if (reached.length > 0)
+        this.error(`the widget bundle reaches Node or evlog/toolkit code: ${[...new Set(reached)].join(', ')}`)
+    },
+  }
+}
+
 export default defineConfig({
-  plugins: [UnoCSS(), solid(), classicScriptLoaders(), concivTest({browser: true})],
+  plugins: [UnoCSS(), solid(), classicScriptLoaders(), noServerCodeInWidget(), concivTest({browser: true})],
   define: {'define.amd': 'false'},
   server: {warmup: {clientFiles: ['./src/mount-impl.tsx']}},
   builder: {},

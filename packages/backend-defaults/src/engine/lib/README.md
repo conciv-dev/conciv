@@ -2,7 +2,7 @@
 
 ## Overview
 
-Server helpers for the engine: loopback-only Host/Origin CORS middleware (`cors.ts`), the Effect logger (`logging.ts`), the dev-endpoint discovery file in ~/.conciv (`dev-endpoint.ts`), a probe that reports when loaded engine modules change on disk (`engine-stamp.ts`), the home db watch (`home-db-watch.ts`), the engine's env and config provider (`engine-env.ts`, `default-config-provider.ts`), harness lookup (`require-harness.ts`), the default chat system prompt, the shutdown step runner and the simulation seam `createBackend` takes (`simulation.ts`). The persisted server port and the state file layout live in `../start.ts`.
+Server helpers for the engine: loopback-only Host/Origin CORS middleware (`cors.ts`), the `EngineRuntime` type (`logging.ts`), the dev-endpoint discovery file in ~/.conciv (`dev-endpoint.ts`), a probe that reports when loaded engine modules change on disk (`engine-stamp.ts`), the home db watch (`home-db-watch.ts`), the engine's env and config provider (`engine-env.ts`, `default-config-provider.ts`), harness lookup (`require-harness.ts`), the default chat system prompt, the shutdown step runner and the simulation seam `createBackend` takes (`simulation.ts`). The persisted server port and the state file layout live in `../start.ts`.
 
 ## Invariants
 
@@ -22,7 +22,7 @@ Server helpers for the engine: loopback-only Host/Origin CORS middleware (`cors.
 
 ## Side Effects
 
-- `logging.ts`: emits only through the caller's `log.emit`; with no `log`, nothing is written
+- `logging.ts`: holds only the `EngineRuntime` type; the engine's logs go through evlog (`../../util/observability.ts`)
 - `writeDevEndpoint` / `removeDevEndpoint` (`dev-endpoint.ts`): write or delete files under ~/.conciv by default
 - `engine-stamp.ts`: on load resolves modules with `import.meta.resolve` and starts hashing them without blocking; each `engineStaleness` call awaits those first digests and re-reads the files
 - `writeText` (`../start.ts`), `writePersistedPort` (`../start.ts`): write files

@@ -28,11 +28,9 @@ import {
   Exit,
   Latch,
   Layer,
-  Logger,
   Option,
   PubSub,
   Queue,
-  References,
   Scope,
   Semaphore,
   Stream,
@@ -50,6 +48,8 @@ import {
   Service,
 } from './plugin/service.js'
 import * as State from './state.js'
+import {Log} from '@internal/log'
+import {logContext, LogSettings} from '@internal/log/server'
 
 export {awaitActivation, type Failure, type Generation, type Interface, Service} from './plugin/service.js'
 
@@ -158,6 +158,7 @@ export const layer = Layer.effect(
       } satisfies Plugin.ExperimentalChunks
     })
     const hostContext = yield* Effect.context<Effect.Services<ReturnType<typeof PluginHost.make>>>()
+    const logSettings = yield* LogSettings.Service
     const platform = yield* Layer.build(
       NodeChildProcessSpawner.layer.pipe(Layer.provideMerge(Layer.merge(NodeFileSystem.layer, NodePath.layer))),
     )
@@ -183,14 +184,14 @@ export const layer = Layer.effect(
         Effect.flatMap((host) => plugin.effect(host)),
         grouped,
         inherit,
-        Effect.updateContext((context: Context.Context<never>) =>
+        Effect.updateContext((context: Context.Context<LogSettings.Interface>) =>
           Context.make(Scope.Scope, activation.scope).pipe(
             Context.merge(platform),
-            Context.add(Logger.CurrentLoggers, Context.get(context, Logger.CurrentLoggers)),
-            Context.add(References.MinimumLogLevel, Context.get(context, References.MinimumLogLevel)),
+            Context.merge(logContext(context, plugin.id)),
             Context.add(Clock.Clock, Context.get(context, Clock.Clock)),
           ),
         ),
+        Effect.provideService(LogSettings.Service, logSettings),
         Effect.withSpan('Plugin.load', {attributes: {'plugin.id': plugin.id}}),
         Effect.onExit((exit) =>
           Exit.isFailure(exit) && !activation.failure ? Scope.close(activation.scope, exit) : Effect.void,
@@ -202,13 +203,11 @@ export const layer = Layer.effect(
         Option.filter((failure) => failure instanceof Error),
         Option.map(describeLoadFailure),
       )
-      yield* Effect.logWarning(
-        Option.getOrElse(tagged, () => 'failed to load plugin'),
-        {
-          'plugin.id': plugin.id,
-          cause: exit.cause,
-        },
-      )
+      yield* Log.warn('failed to load plugin', {
+        'plugin.id': plugin.id,
+        detail: Option.getOrUndefined(tagged),
+        cause: exit.cause,
+      })
       return {error: Option.getOrElse(tagged, () => Cause.pretty(exit.cause))} as const
     })
 
@@ -257,7 +256,7 @@ export const layer = Layer.effect(
                         if (!slot.activation || slot.activation.failure) return
                         yield* Scope.close(slot.activation.scope, Exit.void).pipe(
                           Effect.catchCause((cause) =>
-                            Effect.logError('failed to clean up plugin', {'plugin.id': id, cause}),
+                            Log.error('failed to clean up plugin', {'plugin.id': id, cause}),
                           ),
                         )
                       }),
@@ -290,9 +289,7 @@ export const layer = Layer.effect(
                       })
                       continue
                     }
-                    yield* Effect.logError('failed to restore plugin; deactivating', {
-                      'plugin.id': definition.id,
-                    })
+                    yield* Log.error('failed to restore plugin; deactivating', {'plugin.id': definition.id})
                   }
 
                   inventory = snapshot()
@@ -308,7 +305,7 @@ export const layer = Layer.effect(
     yield* Queue.take(pendingFailures).pipe(
       Effect.flatMap((item) =>
         Effect.gen(function* () {
-          yield* Effect.logWarning('disabled plugin after transform failure', {
+          yield* Log.warn('disabled plugin after transform failure', {
             'plugin.id': item.plugin.id,
             state: item.failure.state,
             ref: item.ref,
@@ -321,7 +318,7 @@ export const layer = Layer.effect(
               const refreshed = yield* State.batch(item.refresh).pipe(Effect.exit)
               yield* publish(inventory)
               if (Exit.isFailure(refreshed))
-                yield* Effect.logWarning('failed to refresh state after disabling plugin', {
+                yield* Log.warn('failed to refresh state after disabling plugin', {
                   'plugin.id': item.plugin.id,
                   ref: item.ref,
                   cause: refreshed.cause,
@@ -332,11 +329,7 @@ export const layer = Layer.effect(
           Effect.ensuring(
             Scope.close(item.scope, Exit.void).pipe(
               Effect.catchCause((cause) =>
-                Effect.logWarning('failed to clean up disabled plugin', {
-                  'plugin.id': item.plugin.id,
-                  ref: item.ref,
-                  cause,
-                }),
+                Log.warn('failed to clean up disabled plugin', {'plugin.id': item.plugin.id, ref: item.ref, cause}),
               ),
               Effect.forkScoped({startImmediately: true}),
             ),
@@ -344,11 +337,7 @@ export const layer = Layer.effect(
           Effect.catchCauseIf(
             (cause) => !Cause.hasInterrupts(cause),
             (cause) =>
-              Effect.logError('failed to report disabled plugin', {
-                'plugin.id': item.plugin.id,
-                ref: item.ref,
-                cause,
-              }),
+              Log.error('failed to report disabled plugin', {'plugin.id': item.plugin.id, ref: item.ref, cause}),
           ),
           Effect.ensuring(item.release),
         ),

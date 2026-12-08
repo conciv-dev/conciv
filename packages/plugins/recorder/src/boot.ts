@@ -3,6 +3,7 @@ import type {EvlogError} from 'evlog'
 import type {RecorderControl} from './rpc.js'
 import {RecorderBootMachine} from './boot-machine.js'
 import {makeMachineDriver} from './machine-driver.js'
+import {Log} from '@conciv/frontend-plugin-api'
 
 export function runBoot<Prepared, PrepareFailed>(options: {
   readonly connected: Stream.Stream<boolean>
@@ -47,7 +48,7 @@ export function runBoot<Prepared, PrepareFailed>(options: {
             ),
           )
         if (command.type === 'finish-session') return FiberHandle.clear(session)
-        return Effect.logError('recorder: the page capture could not start', command.error)
+        return Log.error('recorder: the page capture could not start', {cause: command.error})
       },
     })
     yield* Effect.addFinalizer(() => driver.dispatch({type: 'disposed'}))
@@ -55,7 +56,7 @@ export function runBoot<Prepared, PrepareFailed>(options: {
     const readLive = options.readLive.pipe(
       Effect.matchEffect({
         onSuccess: (live) => driver.dispatch({type: 'live.read', live}),
-        onFailure: (error) => Effect.logError('recorder: the recorder state could not be read', error),
+        onFailure: (error) => Log.error('recorder: the recorder state could not be read', {cause: error}),
       }),
     )
     yield* options.connected.pipe(

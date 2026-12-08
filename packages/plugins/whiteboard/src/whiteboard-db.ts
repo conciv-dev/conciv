@@ -1,6 +1,5 @@
 import {createCollection} from '@tanstack/solid-db'
-import {usePlugin, type Context} from '@conciv/frontend-plugin-api'
-import {Effect} from 'effect'
+import {Log, usePlugin, type Context} from '@conciv/frontend-plugin-api'
 import {Whiteboard} from './rpc.js'
 import {
   elementRowToInsert,
@@ -31,9 +30,7 @@ export function createWhiteboardDb(
   const plugin = usePlugin<{stores: typeof whiteboardStores}>()
   const account = plugin.stores.account
   const onWriteFailed = (error: unknown): void => {
-    runtime.runFork(
-      Effect.logError('a change could not be saved', error).pipe(Effect.annotateLogs({plugin: 'whiteboard', room})),
-    )
+    runtime.runFork(Log.error('a change could not be saved', {plugin: 'whiteboard', room, cause: error}))
     void plugin.toast.show({title: 'Could not save your whiteboard change. Try again.', variant: 'error'})
   }
   const fresh = account.value.id ?? crypto.randomUUID()

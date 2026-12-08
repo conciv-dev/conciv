@@ -5,7 +5,7 @@ import type {ModelMessage} from '@conciv/types/chat-message-types'
 import type {ChatStores} from './chat-server.js'
 import {chatActivities, chatMessages, chatMetadata, chatRuns} from '../db/run-schema.js'
 import {sessions} from '@conciv/backend-app-api/core/session/sql'
-import type {ConcivDb} from '../db/connection.js'
+import type {RowStore} from '../db/connection.js'
 import {aiErrors} from '@conciv/errors'
 import {callRowsAtReplyStart} from './reply.js'
 import {permissionActivity} from '@conciv/types/permission-rows'
@@ -78,14 +78,15 @@ function newestAt(createdAts: readonly {createdAt: unknown}[]): number {
   return known.length === 0 ? Date.now() : Math.max(...known)
 }
 
-export function drizzleChatStores(db: ConcivDb, opts: StoreOptions): ChatStores {
+export function drizzleChatStores(store: RowStore, opts: StoreOptions): ChatStores {
+  const {db, run} = store
   const get = async (runId: string): Promise<RunRecord | null> => {
-    const rows = await Effect.runPromise(db.select().from(chatRuns).where(eq(chatRuns.runId, runId)).limit(1))
+    const rows = await run(db.select().from(chatRuns).where(eq(chatRuns.runId, runId)).limit(1))
     const row = rows[0]
     return row === undefined ? null : mapRun(row)
   }
   async function wholeThread(threadId: string): Promise<ModelMessage[]> {
-    const rows = await Effect.runPromise(
+    const rows = await run(
       db
         .select({messageJson: chatMessages.messageJson})
         .from(chatMessages)
@@ -96,7 +97,7 @@ export function drizzleChatStores(db: ConcivDb, opts: StoreOptions): ChatStores 
   }
   async function windowEnd(threadId: string, before: string | undefined): Promise<number | null> {
     if (before === undefined) {
-      const newest = await Effect.runPromise(
+      const newest = await run(
         db
           .select({position: max(chatMessages.position)})
           .from(chatMessages)
@@ -104,7 +105,7 @@ export function drizzleChatStores(db: ConcivDb, opts: StoreOptions): ChatStores 
       )
       return (newest[0]?.position ?? -1) + 1
     }
-    const rows = await Effect.runPromise(
+    const rows = await run(
       db
         .select({position: chatMessages.position})
         .from(chatMessages)
@@ -114,7 +115,7 @@ export function drizzleChatStores(db: ConcivDb, opts: StoreOptions): ChatStores 
     return rows[0]?.position ?? null
   }
   async function turnStartAtOrBefore(threadId: string, from: number) {
-    const rows = await Effect.runPromise(
+    const rows = await run(
       db
         .select({position: chatMessages.position, messageId: chatMessages.messageId})
         .from(chatMessages)
@@ -135,7 +136,7 @@ export function drizzleChatStores(db: ConcivDb, opts: StoreOptions): ChatStores 
     const end = await windowEnd(threadId, before)
     if (end === null) return {messages: [], truncated: false}
     const start = await turnStartAtOrBefore(threadId, Math.max(end - limit, 0))
-    const rows = await Effect.runPromise(
+    const rows = await run(
       db
         .select({messageJson: chatMessages.messageJson})
         .from(chatMessages)
@@ -159,7 +160,7 @@ export function drizzleChatStores(db: ConcivDb, opts: StoreOptions): ChatStores 
     return threadWindow(threadId, window.limit, window.before)
   }
   async function loadMessage(threadId: string, messageId: string): Promise<ModelMessage | null> {
-    const rows = await Effect.runPromise(
+    const rows = await run(
       db
         .select({messageJson: chatMessages.messageJson})
         .from(chatMessages)
@@ -173,7 +174,7 @@ export function drizzleChatStores(db: ConcivDb, opts: StoreOptions): ChatStores 
       loadThread,
       loadMessage,
       saveThread: async (threadId, messages) => {
-        const changed = await Effect.runPromise(
+        const changed = await run(
           db.transaction((tx) =>
             Effect.gen(function* () {
               const tombstone = yield* tx
@@ -198,7 +199,7 @@ export function drizzleChatStores(db: ConcivDb, opts: StoreOptions): ChatStores 
       get,
       createOrResume: async ({runId, threadId, startedAt, status, model}) => {
         const harnessId = await opts.readHarness(threadId)
-        await Effect.runPromise(
+        await run(
           db
             .insert(chatRuns)
             .values({
@@ -218,10 +219,10 @@ export function drizzleChatStores(db: ConcivDb, opts: StoreOptions): ChatStores 
       update: async (runId, patch) => {
         const set = {...outcomeColumns(patch), ...durableColumns(patch)}
         if (Object.keys(set).length === 0) return
-        await Effect.runPromise(db.update(chatRuns).set(set).where(eq(chatRuns.runId, runId)))
+        await run(db.update(chatRuns).set(set).where(eq(chatRuns.runId, runId)))
       },
       findActiveRun: async (threadId) => {
-        const rows = await Effect.runPromise(
+        const rows = await run(
           db
             .select()
             .from(chatRuns)
@@ -233,19 +234,19 @@ export function drizzleChatStores(db: ConcivDb, opts: StoreOptions): ChatStores 
         return row === undefined ? null : mapRun(row)
       },
       listByThread: async (threadId) => {
-        const rows = await Effect.runPromise(
+        const rows = await run(
           db.select().from(chatRuns).where(eq(chatRuns.threadId, threadId)).orderBy(asc(chatRuns.startedAt)),
         )
         return rows.map(mapRun)
       },
       known: async (runId) =>
-        (await Effect.runPromise(db.select().from(chatRuns).where(eq(chatRuns.runId, runId)).get())) !== undefined,
+        (await run(db.select().from(chatRuns).where(eq(chatRuns.runId, runId)).get())) !== undefined,
       listRunning: async () => {
-        const rows = await Effect.runPromise(db.select().from(chatRuns).where(eq(chatRuns.status, 'running')))
+        const rows = await run(db.select().from(chatRuns).where(eq(chatRuns.status, 'running')))
         return rows.map(mapRun)
       },
       listReclaimable: async ({now, ttlMs}) => {
-        const rows = await Effect.runPromise(
+        const rows = await run(
           db
             .select()
             .from(chatRuns)
@@ -262,7 +263,7 @@ export function drizzleChatStores(db: ConcivDb, opts: StoreOptions): ChatStores 
     },
     activities: {
       loadActivities: async (threadId) => {
-        const rows = await Effect.runPromise(
+        const rows = await run(
           db
             .select({recordJson: chatActivities.recordJson})
             .from(chatActivities)
@@ -273,7 +274,7 @@ export function drizzleChatStores(db: ConcivDb, opts: StoreOptions): ChatStores 
       },
       saveActivities: async (threadId, records) => {
         const thread = await wholeThread(threadId)
-        await Effect.runPromise(
+        await run(
           db.transaction((tx) =>
             Effect.gen(function* () {
               const stored = yield* tx
@@ -300,14 +301,14 @@ export function drizzleChatStores(db: ConcivDb, opts: StoreOptions): ChatStores 
     },
     metadata: {
       get: async (namespace, key) => {
-        const rows = await Effect.runPromise(
+        const rows = await run(
           db.select({valueJson: chatMetadata.valueJson}).from(chatMetadata).where(metadataAt(namespace, key)),
         )
         return rows[0]?.valueJson ?? null
       },
       set: async (namespace, key, value) => {
         if (value === null || value === undefined) throw new TypeError(`cannot store ${String(value)} at ${key}`)
-        await Effect.runPromise(
+        await run(
           db
             .insert(chatMetadata)
             .values({namespace, key, valueJson: value})
@@ -315,7 +316,7 @@ export function drizzleChatStores(db: ConcivDb, opts: StoreOptions): ChatStores 
         )
       },
       delete: async (namespace, key) => {
-        await Effect.runPromise(db.delete(chatMetadata).where(metadataAt(namespace, key)))
+        await run(db.delete(chatMetadata).where(metadataAt(namespace, key)))
       },
     },
   }

@@ -26,7 +26,7 @@ loses the sandbox's `dir`-scoped filesystem.
 The codex adapter, `defineHarness` in `packages/harness/src/codex/codex.ts:89-113`:
 
 ```ts
-export function codex(provider: ConfigProvider.ConfigProvider) {
+export function codex(provider: ConfigProvider.ConfigProvider, logger: CodexLog) {
   const home = codexHome({CODEX_HOME: readOptionalConfig(provider, 'CODEX_HOME')})
   return defineHarness({
     id: 'codex',
@@ -44,17 +44,18 @@ export function codex(provider: ConfigProvider.ConfigProvider) {
       init: 'none',
       login: 'probe',
     },
-    chatConfig: codexChatConfig,
-    login: codexLogin(home, readOptionalConfig(provider, 'PATH')),
+    chatConfig: (deps) => codexChatConfig(deps, logger),
+    login: codexLogin(home, readOptionalConfig(provider, 'PATH'), logger),
     models: () => codexModels(home),
-    defaultModel: () => codexDefaultModel(home),
+    defaultModel: () => codexDefaultModel(home, logger),
     history: codexHistory(home),
     resume: {command: ({nativeId}) => ({bin: 'codex', args: ['resume', nativeId]})},
   })
 }
 ```
 
-Register it in the adapter list of `harnessRegistry(provider)` (`packages/harness/src/registry.ts:23-29`),
+Register it in the adapter list of `harnessRegistry(provider, logger)` (`packages/harness/src/registry.ts:24-35`); an
+adapter that logs takes the registry's `logger` (the engine hands in its own, never the plain `log`),
 add its init contribution to `packages/harness/src/init/registry.ts`, and add its entry to
 `apps/site/content/docs/harnesses.mdx`.
 

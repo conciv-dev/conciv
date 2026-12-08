@@ -7,6 +7,8 @@ import * as FileSystem from '../../schema/filesystem.js'
 import * as Location from '@conciv/backend-app-api/core/location'
 import * as Ripgrep from '../ripgrep.js'
 import * as Protected from './protected.js'
+import {Log} from '@internal/log'
+import {LogSettings, unit} from '@internal/log/server'
 
 export interface Interface {
   readonly find: (input: FileSystem.FindInput) => Effect.Effect<FileSystem.Entry[]>
@@ -50,6 +52,7 @@ const ripgrepLayer = Layer.effect(
     const location = yield* Location.Service
     const ripgrep = yield* Ripgrep.Service
     const scope = yield* Scope.Scope
+    const logSettings = yield* LogSettings.Service
     const clock = yield* Clock.Clock
     const home = Protected.isHome(location.directory)
     let index = emptyIndex()
@@ -94,6 +97,8 @@ const ripgrepLayer = Layer.effect(
             Deferred.doneUnsafe(attempt, exit)
           }),
         ),
+        unit('files.index'),
+        Effect.provideService(LogSettings.Service, logSettings),
         Effect.forkIn(scope),
         Effect.flatMap(() => (initialized ? Effect.void : Deferred.await(attempt))),
       )
@@ -188,7 +193,7 @@ const makeFffLayer = (create: CreatePicker) =>
         const {current, created} = yield* acquire
         if (current === 'closed') return undefined
         if (!current.result.ok) {
-          if (created) yield* Effect.logWarning('failed to initialize fff', {error: current.result.error})
+          if (created) yield* Log.warn('failed to initialize fff', {cause: current.result.error})
           return undefined
         }
         if (!current.scanned) {

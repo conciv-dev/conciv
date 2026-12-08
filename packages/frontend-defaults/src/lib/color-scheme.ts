@@ -1,4 +1,4 @@
-import {log} from 'evlog'
+import {log} from '@internal/log'
 import {createEffect, createMemo, type Accessor} from 'solid-js'
 import {createStore} from 'solid-js/store'
 import {createMutationObserver} from '@solid-primitives/mutation-observer'
@@ -97,9 +97,10 @@ export function createHostTheme(mountHost: Element | undefined, choice: Accessor
   createEffect(() => {
     const declared = host.declaredSkin
     if (declared.length === 0 || isSkinName(declared)) return
-    log.warn({
+    log.warn('unknown skin value; falling back to the default skin', {
+      property: SKIN_PROPERTY,
+      fallback: DEFAULT_SKIN_NAME,
       action: 'skin',
-      message: `unknown ${SKIN_PROPERTY} value; falling back to the "${DEFAULT_SKIN_NAME}" skin.`,
       skin: declared,
     })
   })

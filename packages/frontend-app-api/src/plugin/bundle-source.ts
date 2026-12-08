@@ -1,4 +1,4 @@
-import {log, type EvlogError} from 'evlog'
+import type {EvlogError} from 'evlog'
 import {isEqual, uniqBy} from 'es-toolkit'
 import {observable, untrack, type Accessor} from 'solid-js'
 import {z} from 'zod'
@@ -22,6 +22,7 @@ import {
   Semaphore,
   Stream,
 } from 'effect'
+import {Log, evlogLoggerLayer, log} from '@internal/log'
 import type {EngineConnection} from '@conciv/client'
 import type {ConcivClient} from '@conciv/client'
 import {minDelay} from '@conciv/client'
@@ -266,11 +267,11 @@ const makeBundleSource = Effect.fn('BundleSource.make')(function* (input: {
         'cancel-list': () => FiberHandle.clear(listFiber),
         'apply-listing': (applied) => Effect.andThen(applyPlugins(applied.listing), firstListed),
         'log-list-error': (failed) =>
-          Effect.andThen(Effect.logError('[plugin] plugin listing failed', failed.cause), firstListed),
+          Effect.andThen(Log.error('[plugin] plugin listing failed', {cause: failed.cause}), firstListed),
       }),
       Effect.catchCauseIf(
         (cause) => !Cause.hasInterrupts(cause),
-        (cause) => Effect.logError('[plugin] plugin host command failed', command.type, cause),
+        (cause) => Log.error('[plugin] plugin host command failed', {command: command.type, cause}),
       ),
     )
 
@@ -403,7 +404,7 @@ const makeBundleSource = Effect.fn('BundleSource.make')(function* (input: {
         previous?.revision === bundle.revision ? ([pluginId, previous] as const) : ([pluginId, bundle] as const),
       ),
       Effect.catch((cause) =>
-        Effect.logError('[plugin] plugin bundle read failed', pluginId, cause).pipe(
+        Log.error('[plugin] plugin bundle read failed', {pluginId, cause}).pipe(
           Effect.andThen(
             Effect.sync(() => {
               if (!previous) unreadable.set(pluginId, cause instanceof Error ? cause.message : String(cause))
@@ -541,7 +542,7 @@ const makeBundleSource = Effect.fn('BundleSource.make')(function* (input: {
         signalStream.pipe(
           Stream.runForEach((signal) =>
             Effect.try({try: () => handle(signal), catch: (cause) => cause}).pipe(
-              Effect.catch((cause) => Effect.logError('[plugin] a plugin source listener failed', cause)),
+              Effect.catch((cause) => Log.error('[plugin] a plugin source listener failed', {cause})),
             ),
           ),
         ),
@@ -586,6 +587,7 @@ export function createBundleSource(input: {
           input.connection,
         ),
       ),
+      Layer.provideMerge(evlogLoggerLayer()),
     ),
   )
   const driver = runtime.runSync(
@@ -596,7 +598,7 @@ export function createBundleSource(input: {
   const enableLoaded = runtime.runPromise(driver.enableLoaded)
   const following = runtime.runSync(driver.following)
   enableLoaded.catch((error: unknown) =>
-    log.warn({action: 'plugin', message: 'the stored plugin enable state did not load', error}),
+    log.warn('the stored plugin enable state did not load', {action: 'plugin', error}),
   )
   const listen = (handle: (signal: BundleSignal) => void) => {
     const fiber = runtime.runSync(driver.listen(handle))

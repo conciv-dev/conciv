@@ -5,6 +5,7 @@ import {rootSearchSchema} from './search-schemas'
 import {dismissTry, getTrySession} from './try-session.functions'
 import {readPanelToggle, shouldAutoOpen} from './try-state'
 import {siteErrors} from '@conciv/errors'
+import {log} from '@internal/log'
 
 declare global {
   interface WindowEventMap {
@@ -30,7 +31,7 @@ function followTryParam(router: RegisteredRouter, panel: PanelDefinition): () =>
     const isRequested = tryRequested(toLocation)
     if (isRequested === tryRequested(fromLocation)) return
     const command = isRequested ? panel.open() : panel.close()
-    command.catch((error: unknown) => console.error('conciv panel did not follow ?try', error))
+    command.catch((error: unknown) => log.error('conciv panel did not follow ?try', {cause: error}))
   })
 }
 
@@ -38,7 +39,7 @@ function clearTryParam(router: RegisteredRouter): void {
   if (!tryRequested(router.state.location)) return
   void router
     .navigate({to: '.', search: (previous) => ({...previous, try: undefined}), replace: true, resetScroll: false})
-    .catch((error: unknown) => console.error('conciv try param could not be cleared', error))
+    .catch((error: unknown) => log.error('conciv try param could not be cleared', {cause: error}))
 }
 
 function insideCaptureFrame(): boolean {
@@ -95,7 +96,7 @@ async function startWidget(options: MountOptions, signal: AbortSignal): Promise<
 export function mountLiveWidget(options: MountOptions): () => void {
   const lifetime = new AbortController()
   const started = startWidget(options, lifetime.signal).catch((error: unknown) => {
-    console.error('conciv live widget mount failed', error)
+    log.error('conciv live widget mount failed', {cause: error})
     return undefined
   })
   return () => {

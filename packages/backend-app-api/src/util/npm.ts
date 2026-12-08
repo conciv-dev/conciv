@@ -6,6 +6,7 @@ import {FSUtil} from './fs-util.js'
 import * as Global from './global.js'
 import {EffectFlock} from './effect-flock.js'
 import * as NpmConfig from './npm-config.js'
+import {Log} from '@internal/log'
 
 const installFailed = (fields: {add?: readonly string[]; dir: string; cause?: unknown}): EvlogError => {
   const {cause} = fields
@@ -332,9 +333,7 @@ export const layer = Layer.effect(
           const maximumAge = name.startsWith('.staging-') ? stagingRetention : retention
           if (!Number.isFinite(timestamp) || keep.has(name) || now - timestamp <= maximumAge) return Effect.void
           return remove(path.join(dir, name), dir).pipe(
-            Effect.catchCause((cause) =>
-              Effect.logWarning('failed to remove stale npm generation', {dir, name, cause}),
-            ),
+            Effect.catchCause((cause) => Log.warn('failed to remove stale npm generation', {dir, name, cause})),
           )
         },
         {concurrency: 'unbounded', discard: true},

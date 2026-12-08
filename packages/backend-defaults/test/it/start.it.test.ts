@@ -11,7 +11,7 @@ import {TestLLM} from '../utils/engine.js'
 import {CONTEXT_OVERFLOW_CODE} from '@conciv/types/chat-event-types'
 
 describe('start', () => {
-  test('a malformed access token is refused at start, a started engine answers its token on http and the socket only, keeps the logs at error with redaction off by default, follows the logLevel and logRedact settings saved for all projects live over the config, masks an email a caller sent while keeping a Vite dep path intact, keeps each widget event at the level as its own row and stores it masked, reads the saved settings from the settings file before it logs so every line stored after a restart is masked from the first, lets a project value override, lets CONCIV_LOG_LEVEL and CONCIV_LOG_REDACT beat the settings and the config, and fails to start with a config error naming a CONCIV_LOG_LEVEL or CONCIV_LOG_REDACT that does not decode', async ({
+  test('a malformed access token is refused at start, a started engine answers its token on http and the socket only, keeps the logs at error with redaction off by default, follows the logLevel and logRedact settings saved for all projects live over the config, masks an email a caller sent while keeping a Vite dep path intact, stores a widget event only at the level of the engine, each as its own row, masking an email in a path while keeping a pnpm store path intact, keeps the Effect logs of a plugin only at the level and masked with no line below the level inside a kept event, reads the saved settings from the settings file before it logs so every line stored after a restart is masked from the first, stores no row for an MCP request that logged nothing (its answer streamed), lets a project value override, lets CONCIV_LOG_LEVEL and CONCIV_LOG_REDACT beat the settings and the config, and fails to start with a config error naming a CONCIV_LOG_LEVEL or CONCIV_LOG_REDACT that does not decode', async ({
     createEngine,
   }) => {
     await expect(createEngine({}, {port: 'connect', token: 'not-a-uuid'})).rejects.toThrow(
@@ -59,9 +59,23 @@ describe('start', () => {
 
     const project = join(tempDir('conciv-start-'), 'ada@example.com')
     mkdirSync(project)
-    const logged = await createEngine({logLevel: 'info'}, {fs: {filewatcher: true}, directory: project})
+    const logged = await createEngine(
+      {logLevel: 'info', plugins: [join(import.meta.dirname, '../fixtures/plugins/greeter-effect')]},
+      {fs: {filewatcher: true}, directory: project},
+    )
     const before = makeRpcClient(logged.address.apiBase, {token: logged.address.token})
     expect(await readLevels(before)).toMatchObject({level: 'info', from: {level: 'config'}, config: {level: 'info'}})
+    await before.logs.write({
+      events: [
+        {
+          level: 'debug',
+          timestamp: '2026-01-01T00:00:00.000Z',
+          service: 'conciv-widget',
+          fields: {message: 'tool card closed'},
+        },
+      ],
+    })
+    expect((await before.logs.query({text: 'tool card closed', limit: 10})).events).toEqual([])
     await logged.setting({scope: 'global', namespace: 'conciv', key: 'logLevel', value: 'debug'})
     await logged.setting({scope: 'global', namespace: 'conciv', key: 'logRedact', value: true})
     await expect
@@ -85,8 +99,16 @@ describe('start', () => {
       )
       .toContainEqual(expect.objectContaining({requestId: `reported by [REDACTED] in ${depPath}`}))
     expect(
-      (await before.logs.query({text: 'watcher started', where: 'source == "engine"', limit: 10})).events,
-    ).toContainEqual(expect.objectContaining({level: 'info', message: 'watcher started'}))
+      (await before.logs.query({text: 'watcher started', where: 'message == "plugins.activate"', limit: 10})).events,
+    ).toContainEqual(
+      expect.objectContaining({
+        message: 'plugins.activate',
+        data: expect.objectContaining({
+          action: 'plugins.activate',
+          requestLogs: expect.arrayContaining([expect.objectContaining({level: 'info', message: 'watcher started'})]),
+        }),
+      }),
+    )
     await before.logs.write({
       events: [
         {
@@ -99,7 +121,13 @@ describe('start', () => {
           level: 'warn',
           timestamp: '2026-01-01T00:00:01.000Z',
           service: 'conciv-widget',
-          fields: {message: 'page fetch failed', url: 'https://example.test/widget-page', reporter: 'ada@example.com'},
+          fields: {
+            message: 'page fetch failed',
+            url: 'https://example.test/widget-page',
+            reporter: 'ada@example.com',
+            cwd: '/Users/ada@example.com/app',
+            store: '/app/node_modules/.pnpm/evlog@2.39.0_@orpc+server@2.0.0/node_modules/@types+node@26.6.6',
+          },
         },
       ],
     })
@@ -117,13 +145,18 @@ describe('start', () => {
           source: 'client',
           level: 'warn',
           message: 'page fetch failed',
-          data: {url: 'https://example.test/widget-page', reporter: '[REDACTED]'},
+          data: {
+            url: 'https://example.test/widget-page',
+            reporter: '[REDACTED]',
+            cwd: '/Users/[REDACTED]/app',
+            store: '/app/node_modules/.pnpm/evlog@2.39.0_@orpc+server@2.0.0/node_modules/@types+node@26.6.6',
+          },
         }),
       ]),
     )
-    const writeRows = (await before.logs.query({text: 'rpc logs.write', where: 'source == "engine"', limit: 10})).events
-    expect(writeRows).toEqual([expect.objectContaining({message: 'rpc logs.write'})])
-    expect(JSON.stringify(writeRows[0]?.data)).not.toMatch(/tool card opened|page fetch failed/)
+    expect((await before.logs.query({text: 'rpc logs.write', where: 'source == "engine"', limit: 10})).events).toEqual(
+      [],
+    )
 
     const restartedAt = new Date().toISOString()
     await logged.restart()
@@ -134,15 +167,57 @@ describe('start', () => {
       from: {level: 'global', redact: 'global'},
     })
     const sinceRestart = (await after.logs.query({since: restartedAt, where: 'source == "engine"', limit: 500})).events
-    expect(sinceRestart).toContainEqual(expect.objectContaining({message: 'conciv: the engine started'}))
-    expect(JSON.stringify(sinceRestart.find((row) => row.message === 'conciv: the engine started'))).toContain(
-      '[REDACTED]',
-    )
+    const started = sinceRestart.find((row) => JSON.stringify(row.data).includes('conciv: the engine started'))
+    expect(started).toMatchObject({
+      message: 'engine.start',
+      data: {
+        action: 'engine.start',
+        requestLogs: expect.arrayContaining([expect.objectContaining({message: 'conciv: the engine started'})]),
+      },
+    })
+    expect(JSON.stringify(started)).toContain('[REDACTED]')
     expect(JSON.stringify(sinceRestart)).not.toContain('ada@example.com')
+    const atDebug = new Date().toISOString()
+    const greetedAtDebug = expect.objectContaining({
+      data: expect.objectContaining({
+        requestLogs: expect.arrayContaining([
+          expect.objectContaining({level: 'debug', message: 'greeter-effect is about to greet'}),
+        ]),
+      }),
+    })
+    const greetsAtDebug = await after.logs.tail({where: 'message == "mcp.request"'})
+    const greetedAtDebugLogged = greetsAtDebug.next()
+    await logged.session.tool('greet_effect').call({name: 'grace'})
+    expect((await greetedAtDebugLogged).value).toEqual(greetedAtDebug)
+    await greetsAtDebug.return()
+    expect((await after.logs.query({where: 'message == "mcp.request"', since: atDebug, limit: 10})).events).toEqual([
+      greetedAtDebug,
+    ])
     await logged.setting({scope: 'project', namespace: 'conciv', key: 'logLevel', value: 'warn'})
     await expect
       .poll(() => readLevels(after))
       .toMatchObject({level: 'warn', redact: true, from: {level: 'project', redact: 'global'}})
+    const atWarn = new Date().toISOString()
+    const greetedAtWarn = expect.objectContaining({
+      level: 'warn',
+      message: 'mcp.request',
+      data: expect.objectContaining({
+        action: 'mcp.request',
+        name: '[REDACTED]',
+        requestLogs: expect.arrayContaining([
+          expect.objectContaining({level: 'warn', message: 'greeter-effect greeted'}),
+        ]),
+      }),
+    })
+    const greetsAtWarn = await after.logs.tail({where: 'message == "mcp.request"'})
+    const greetedAtWarnLogged = greetsAtWarn.next()
+    await logged.session.tool('greet_effect').call({name: 'ada@example.com'})
+    expect((await greetedAtWarnLogged).value).toEqual(greetedAtWarn)
+    await greetsAtWarn.return()
+    const keptAtWarn = (await after.logs.query({text: 'greeter-effect', since: atWarn, limit: 10})).events
+    expect(keptAtWarn).toEqual([greetedAtWarn])
+    expect(JSON.stringify(keptAtWarn)).not.toContain('greeter-effect is about to greet')
+    expect(JSON.stringify(keptAtWarn)).not.toMatch(/"level":"(?:trace|debug|info)"/)
 
     const pinned = await createEngine(
       {logLevel: 'info', logRedact: true},

@@ -321,12 +321,12 @@ function validateMultiselect(field: Form.MultiselectField, value: Form.Value): s
   }
 }
 
-function compilePattern(pattern: string) {
-  return Effect.runSync(
-    Effect.try(() => new RegExp(pattern)).pipe(
-      Effect.match({onFailure: () => undefined, onSuccess: (compiled) => compiled}),
-    ),
-  )
+function compilePattern(pattern: string): RegExp | undefined {
+  try {
+    return new RegExp(pattern)
+  } catch {
+    return undefined
+  }
 }
 
 function isStringArray(value: Form.Value): value is ReadonlyArray<string> {

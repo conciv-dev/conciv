@@ -1,10 +1,9 @@
 import {Clock, Context, Deferred, Effect, Layer, PubSub, Ref, Result, Schedule, Stream} from 'effect'
-import type {DrainContext, EvlogError, WideEvent} from 'evlog'
-import {createDrainPipeline} from 'evlog/pipeline'
+import type {DrainContext, EvlogError} from 'evlog'
+import {omit} from 'es-toolkit'
 import {z} from 'zod'
 import type {Retention} from '@conciv/types/config-types'
 import type {
-  ClientLogEvent,
   LogEvent,
   LogsAttributes,
   LogsAttributesOutput,
@@ -17,16 +16,16 @@ import * as LogRows from '@internal/logs-query/log-rows'
 import * as Logs from '@internal/logs-query/logs'
 import type {ConcivDb} from '../../db/connection.js'
 import type {logEvents} from '../../db/schema.js'
-import type * as LogLevel from './log-level.js'
+import {createDrainBatches, jsonText, type LogSettings} from '@internal/log/server'
 import {insertRows, logRows} from './log-query.js'
-import {forkRetentionCleanup} from '../retention.js'
+import {Log} from '@internal/log'
 
 export interface Interface {
-  readonly drain: (event: WideEvent) => void
+  readonly drain: (context: DrainContext) => void
+  readonly flush: Effect.Effect<void>
   readonly bind: (db: ConcivDb) => Effect.Effect<void>
   readonly query: (input: LogsQuery) => Effect.Effect<Omit<LogsQueryOutput, 'level'>, EvlogError>
   readonly attributes: (input: LogsAttributes) => Effect.Effect<LogsAttributesOutput, EvlogError>
-  readonly write: (events: readonly ClientLogEvent[]) => Effect.Effect<void>
   readonly tail: Stream.Stream<LogEvent>
   readonly cleanup: Effect.Effect<LogsCleanupOutput>
   readonly dropped: Effect.Effect<number>
@@ -34,75 +33,85 @@ export interface Interface {
 
 export const Service = Context.Service<Interface>('@conciv/LogStore')
 
-export function queryStored(store: Interface, levels: LogLevel.Interface, input: LogsQuery) {
-  return Effect.gen(function* () {
-    const {level} = yield* levels.get
-    return {level, ...(yield* store.query(input))}
-  })
+export function queryStored(store: Interface, settings: LogSettings.Interface, input: LogsQuery) {
+  return store.query(input).pipe(Effect.map((found) => ({level: settings.read().level, ...found})))
 }
 
-const INDEXED_FIELDS: readonly string[] = [
-  'timestamp',
-  'level',
-  'service',
-  'environment',
-  'message',
-  'method',
-  'path',
-  'status',
-  'durationMs',
-  'duration',
-  'requestId',
-  'source',
-  'sessionId',
-  'error',
-]
+const ALWAYS_COLUMNS: readonly string[] = ['timestamp', 'level', 'service', 'environment']
 
-function coalesceString(...values: unknown[]): string | null {
-  return values.find((value): value is string => typeof value === 'string' && value.length > 0) ?? null
+const SerializedErrorSchema = z.looseObject({name: z.string(), message: z.string(), stack: z.string().optional()})
+
+type SerializedError = z.infer<typeof SerializedErrorSchema>
+
+function text(value: unknown): string | null {
+  return typeof value === 'string' && value.length > 0 ? value : null
 }
 
-function parseDurationMs(event: WideEvent): number | null {
-  if (typeof event.durationMs === 'number') return event.durationMs
-  if (typeof event.duration === 'number') return event.duration
-  if (typeof event.duration !== 'string') return null
-  const [, ms] = /^([\d.]+)\s*ms$/.exec(event.duration) ?? []
+function errorText(value: unknown, serialized: SerializedError | undefined): string | null {
+  if (typeof value === 'string') return text(value)
+  if (serialized === undefined) return null
+  return `${serialized.name}: ${serialized.message}${serialized.stack ? `\n${serialized.stack}` : ''}`
+}
+
+function parseDurationMs(value: unknown): number | null {
+  if (typeof value === 'number' && Number.isFinite(value)) return value
+  if (typeof value !== 'string') return null
+  const [, ms] = /^([\d.]+)\s*ms$/.exec(value) ?? []
   if (ms !== undefined) return Math.round(Number.parseFloat(ms))
-  const [, seconds] = /^([\d.]+)\s*s$/.exec(event.duration) ?? []
+  const [, seconds] = /^([\d.]+)\s*s$/.exec(value) ?? []
   return seconds === undefined ? null : Math.round(Number.parseFloat(seconds) * 1000)
 }
 
-function errorText(value: unknown): string | null {
-  if (value === undefined || value === null) return null
-  if (typeof value === 'string') return value
-  try {
-    return JSON.stringify(value)
-  } catch {
-    return String(value)
+function readColumns(event: DrainContext['event'], serialized: SerializedError | undefined) {
+  const status = event['status']
+  return {
+    message: text(event['message']),
+    method: text(event['method']),
+    path: text(event['path']),
+    status: typeof status === 'number' && Number.isSafeInteger(status) ? status : null,
+    durationMs: parseDurationMs(event['durationMs']),
+    duration: parseDurationMs(event['duration']),
+    requestId: text(event['requestId']),
+    source: text(event['source']),
+    sessionId: text(event['sessionId']),
+    error: errorText(event['error'], serialized),
   }
 }
 
 export function extractRow(context: DrainContext): typeof logEvents.$inferSelect {
-  const {event, request} = context
-  const data = Object.fromEntries(
-    Object.entries(event).filter(([key, value]) => !INDEXED_FIELDS.includes(key) && value !== undefined),
+  const {event} = context
+  const serialized = SerializedErrorSchema.safeParse(event['error']).data
+  const columns = readColumns(event, serialized)
+  const filled = new Set(
+    Object.entries(columns)
+      .filter(([, value]) => value !== null)
+      .map(([key]) => key),
   )
+  const details = serialized === undefined ? {} : omit(serialized, ['name', 'message', 'stack'])
+  const data = {
+    ...Object.fromEntries(
+      Object.entries(event).filter(
+        ([key, value]) => !ALWAYS_COLUMNS.includes(key) && !filled.has(key) && value !== undefined,
+      ),
+    ),
+    ...(Object.keys(details).length > 0 ? {error: details} : {}),
+  }
   return {
     id: crypto.randomUUID(),
     timestamp: event.timestamp,
     level: event.level,
     service: event.service,
     environment: event.environment,
-    message: coalesceString(event.message),
-    method: coalesceString(request?.method, event.method),
-    path: coalesceString(request?.path, event.path),
-    status: typeof event.status === 'number' ? event.status : null,
-    durationMs: parseDurationMs(event),
-    requestId: coalesceString(request?.requestId, event.requestId),
-    source: coalesceString(event.source),
-    sessionId: coalesceString(event.sessionId),
-    error: errorText(event.error),
-    data: Object.keys(data).length > 0 ? JSON.stringify(data) : null,
+    message: columns.message,
+    method: columns.method,
+    path: columns.path,
+    status: columns.status,
+    durationMs: columns.durationMs ?? columns.duration,
+    requestId: columns.requestId,
+    source: columns.source,
+    sessionId: columns.sessionId,
+    error: columns.error,
+    data: Object.keys(data).length > 0 ? jsonText(data) : null,
     createdAt: new Date().toISOString(),
   }
 }
@@ -125,7 +134,7 @@ function isBusy(error: unknown, depth = 0): boolean {
 
 const FLUSH_WAIT = '2 seconds'
 
-export function layer(retention: Retention, environment: string) {
+export function layer(retention: Retention) {
   return Layer.effect(
     Service,
     Effect.gen(function* () {
@@ -152,8 +161,8 @@ export function layer(retention: Retention, environment: string) {
           yield* save(db, batch.map(extractRow))
         })
 
-      const batches = createDrainPipeline<DrainContext>({
-        onDropped: (events) => Effect.runSync(Ref.update(dropped, (count) => count + events.length)),
+      const batches = createDrainBatches<DrainContext>({
+        onDropped: (events) => void run(Ref.update(dropped, (count) => count + events.length)),
       })((batch) => run(store(batch).pipe(Effect.withTracerEnabled(false))))
 
       yield* Effect.addFinalizer(() =>
@@ -176,32 +185,27 @@ export function layer(retention: Retention, environment: string) {
         const now = yield* Clock.currentTimeMillis
         const cutoff = new Date(now - retention.totalMs).toISOString()
         const deleted = yield* Logs.deleteBefore(cutoff).pipe(Effect.provideServiceEffect(LogRows.Service, rows))
-        yield* Effect.logDebug('[logs] cleanup deleted the logs older than the retention').pipe(
-          Effect.annotateLogs({retentionMinutes: retention.totalMinutes, cutoff, deleted}),
-        )
+        yield* Log.debug('[logs] cleanup deleted the logs older than the retention', {
+          retentionMinutes: retention.totalMinutes,
+          cutoff,
+          deleted,
+        })
         return {result: 'success', deleted} satisfies LogsCleanupOutput
       }).pipe(
         Effect.catchDefect((error) =>
-          Effect.logWarning('[logs] the cleanup of the stored logs failed').pipe(
-            Effect.annotateLogs({error}),
+          Log.warn('[logs] the cleanup of the stored logs failed', {cause: error}).pipe(
             Effect.as({result: 'error', deleted: 0} satisfies LogsCleanupOutput),
           ),
         ),
         Effect.withSpan('core.logs.cleanup'),
       )
 
-      yield* forkRetentionCleanup(retention, cleanup)
-
       return Service.of({
-        drain: (event) => batches({event}),
+        drain: batches,
+        flush: Effect.asVoid(flushed),
         bind: (db) => Deferred.succeed(ready, db).pipe(Effect.asVoid),
         query: (input) => Logs.query(input).pipe(Effect.provideServiceEffect(LogRows.Service, flushed)),
         attributes: (input) => Logs.attributes(input).pipe(Effect.provideServiceEffect(LogRows.Service, flushed)),
-        write: (events) =>
-          Clock.currentTimeMillis.pipe(
-            Effect.flatMap((now) => Logs.write(events, now, environment)),
-            Effect.provideServiceEffect(LogRows.Service, rows),
-          ),
         tail: Stream.fromPubSub(inserted).pipe(Stream.map(toLogEvent)),
         cleanup,
         dropped: Ref.get(dropped),

@@ -7,6 +7,7 @@ import {Whiteboard} from './rpc.js'
 import {WhiteboardChangeFeedMachine} from './change-feed-machine.js'
 import {makeMachineDriver} from './machine-driver.js'
 import {causeFrom} from './errors/cause.js'
+import {Log} from '@conciv/frontend-plugin-api'
 
 export type ChangeMessage = {type: 'upsert' | 'delete'; key: string} | {type: 'reload'}
 export type FeedEvent =
@@ -41,7 +42,7 @@ export function rpcChangeSource(client: Context['client'], room: string): Change
     if (event.type === 'server.connected') return Effect.succeed([{type: 'connected'}])
     const parsed = ChangedEvent.safeParse(event)
     if (!parsed.success)
-      return Effect.logWarning('a change event did not match its schema', parsed.error.message).pipe(Effect.as([]))
+      return Log.warn('a change event did not match its schema', {cause: parsed.error.message}).pipe(Effect.as([]))
     if (parsed.data.data.room !== room) return Effect.succeed([])
     return Effect.succeed([{type: 'changed', change: parsed.data.data}])
   }
@@ -77,7 +78,7 @@ export const makeChangeFeed = Effect.fn('whiteboard.changeFeed')(function* (
   )
   const since = (cursor: number) =>
     source.since(cursor).pipe(
-      Effect.tapError((failure) => Effect.logWarning('the change feed could not be read; retrying', failure)),
+      Effect.tapError((failure) => Log.warn('the change feed could not be read; retrying', {cause: failure})),
       Effect.retry(retry),
     )
   const offer = (event: WhiteboardChangeFeedMachine.ChangeFeedEvent) => Queue.offer(inbox, event)
@@ -108,7 +109,7 @@ export const makeChangeFeed = Effect.fn('whiteboard.changeFeed')(function* (
       follow,
       source.events.pipe(
         Stream.runForEach(offer),
-        Effect.catch((stopped) => Effect.logWarning('the change events stopped; reloading the tables', stopped)),
+        Effect.catch((stopped) => Log.warn('the change events stopped; reloading the tables', {cause: stopped})),
         Effect.andThen(offer({type: 'streamStopped'})),
       ),
     )

@@ -13,7 +13,6 @@ import {
   Schedule,
   Scope,
   Semaphore,
-  Stream,
 } from 'effect'
 import {z} from 'zod'
 import type {Context} from '@conciv/backend-plugin-api/effect/plugin'
@@ -43,6 +42,7 @@ import type {Symbolicator} from './symbolicate.js'
 import {SESSION_NOT_FOUND_CODE, pageErrors} from './errors/errors.js'
 import {EvlogError} from 'evlog'
 import type {StorageEntry} from '@conciv/backend-plugin-api/effect'
+import {Log} from '@conciv/backend-plugin-api/effect'
 
 const TAB_RETURN_MS = 5000
 
@@ -218,18 +218,18 @@ export const make = Effect.fn('PageConnection.make')(function* (
       Effect.timeoutOption(Duration.millis(permissionSyncTimeoutMs)),
       Effect.flatMap(
         Option.match({
-          onNone: () => Effect.logWarning(`Page permission sync for ${sessionId} timed out`),
+          onNone: () => Log.warn('the page permission sync timed out', {sessionId}),
           onSome: () => Effect.void,
         }),
       ),
       Effect.catchIf(sessionNotFound, () => Effect.void),
-      Effect.catchCause((cause) => Effect.logWarning(`Page permission sync for ${sessionId} failed`, cause)),
+      Effect.catchCause((cause) => Log.warn('the page permission sync failed', {sessionId, cause})),
     )
 
   const emitCancel = (tabId: string, requestId: string) =>
     registration.events
       .emit('control', {type: 'cancel', tabId, requestId})
-      .pipe(Effect.catchCause((cause) => Effect.logWarning('Cancelling a page request failed', cause)))
+      .pipe(Effect.catchCause((cause) => Log.warn('Cancelling a page request failed', {cause})))
 
   const pendingCall = (requestId: string) =>
     RcMap.keys(calls).pipe(Effect.map((keys) => Arr.findFirst(keys, (call) => call.requestId === requestId)))
@@ -421,7 +421,7 @@ export const make = Effect.fn('PageConnection.make')(function* (
           result,
         }),
       ),
-      Effect.catchCause((cause) => Effect.logWarning(`Announcing queue ${started.queueId} failed`, cause)),
+      Effect.catchCause((cause) => Log.warn('announcing a page queue failed', {queueId: started.queueId, cause})),
       Effect.forkIn(work),
     )
     return yield* Effect.uninterruptibleMask((restore) =>
@@ -524,7 +524,7 @@ export const make = Effect.fn('PageConnection.make')(function* (
         grabs.save(input.grab).pipe(
           Effect.map((id) => ({id})),
           Effect.catch((error) =>
-            Effect.logWarning('Saving a grabbed element failed', error).pipe(
+            Log.warn('Saving a grabbed element failed', {cause: error}).pipe(
               Effect.andThen(Effect.fail(call.error('unavailable', 'The grabbed element could not be saved.', {}))),
             ),
           ),
@@ -549,17 +549,13 @@ export const make = Effect.fn('PageConnection.make')(function* (
       yield* records.forget(sessionId)
     })
 
-  yield* ctx.event.subscribe({types: ['tab.opened', 'tab.closed', 'session.deleted']}).pipe(
-    Stream.runForEach((event) =>
-      event.type === 'session.deleted'
-        ? deleted(event.data.sessionID)
-        : ended((call) => call.tabId === event.data.tabId).pipe(
-            Effect.andThen(Effect.forkIn(syncPermissions(event.data.sessionID), work)),
-            Effect.asVoid,
-          ),
-    ),
-    Effect.catchCause((cause) => Effect.logWarning('Page stopped following browser tabs', cause)),
-    Effect.forkScoped({startImmediately: true}),
+  yield* ctx.event.on(['tab.opened', 'tab.closed', 'session.deleted'], (event) =>
+    event.type === 'session.deleted'
+      ? deleted(event.data.sessionID)
+      : ended((call) => call.tabId === event.data.tabId).pipe(
+          Effect.andThen(Effect.forkIn(syncPermissions(event.data.sessionID), work)),
+          Effect.asVoid,
+        ),
   )
   yield* ctx.browserTabs
     .sessions()

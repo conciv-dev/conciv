@@ -1,4 +1,4 @@
-import {log} from 'evlog'
+import {log} from '@internal/log'
 import {createFileRoute, redirect} from '@tanstack/solid-router'
 import {SYSTEM_MOVE} from '@internal/storage-history'
 import {ORPCError} from '@orpc/client'
@@ -28,11 +28,10 @@ export const Route = createFileRoute('/panel/_authed/$sessionId')({
         staleTime: 'static',
       })
       .catch((error: unknown) =>
-        log.error({
+        log.error('the session row did not load before the panel', {
           action: 'sessions',
-          message: 'the session row did not load before the panel',
           sessionId: params.sessionId,
-          error,
+          cause: error,
         }),
       )
   },

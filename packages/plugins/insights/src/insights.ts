@@ -1,5 +1,5 @@
 import {Effect, Queue, Stream} from 'effect'
-import {Plugin, type Rpc} from '@conciv/backend-plugin-api/effect'
+import {Log, Plugin, type Rpc} from '@conciv/backend-plugin-api/effect'
 import {isSessionId} from '@conciv/types/chat-types'
 import type {Context} from '@conciv/backend-plugin-api/effect/plugin'
 import {
@@ -19,7 +19,7 @@ import {makeViews} from './views.js'
 type Change = Rpc.EventInput<typeof Insights>
 
 function reportUndelivered(error: unknown) {
-  return Effect.logError('[insights] an insights event was not delivered', error)
+  return Log.error('[insights] an insights event was not delivered', {cause: error})
 }
 
 function readSessionChange(ctx: Context, sessionId: SessionId): Effect.Effect<readonly Change[]> {
@@ -78,30 +78,24 @@ export default Plugin.define({
         Stream.runForEach(() => views.changed),
         Effect.forkScoped({startImmediately: true}),
       )
-      yield* ctx.event
-        .subscribe({
-          types: [
-            'session.execution.started',
-            'session.execution.succeeded',
-            'session.execution.failed',
-            'session.execution.interrupted',
-            'session.created',
-            'session.renamed',
-            'session.archived',
-            'session.unarchived',
-            'session.deleted',
-          ],
-        })
-        .pipe(
-          Stream.runForEach((event) =>
-            Effect.gen(function* () {
-              if (event.type.startsWith('session.execution.')) yield* views.changed
-              const changes = yield* readRowChange(ctx, event.type, event.data.sessionID)
-              yield* Queue.offerAll(outbox, changes)
-            }).pipe(Effect.catchCause((cause) => Effect.logError('[insights] reading a changed row failed', cause))),
-          ),
-          Effect.catchCause((cause) => Effect.logError('[insights] the row change stream ended', cause)),
-          Effect.forkScoped({startImmediately: true}),
-        )
+      yield* ctx.event.on(
+        [
+          'session.execution.started',
+          'session.execution.succeeded',
+          'session.execution.failed',
+          'session.execution.interrupted',
+          'session.created',
+          'session.renamed',
+          'session.archived',
+          'session.unarchived',
+          'session.deleted',
+        ],
+        (event) =>
+          Effect.gen(function* () {
+            if (event.type.startsWith('session.execution.')) yield* views.changed
+            const changes = yield* readRowChange(ctx, event.type, event.data.sessionID)
+            yield* Queue.offerAll(outbox, changes)
+          }).pipe(Effect.catchCause((cause) => Log.error('[insights] reading a changed row failed', {cause}))),
+      )
     }),
 })

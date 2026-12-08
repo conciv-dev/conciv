@@ -4,6 +4,7 @@ import type {EvlogError} from 'evlog'
 import {z} from 'zod'
 import {RrwebEventSchema, jsonByteLength, type RrwebEvent} from './rpc.js'
 import {recorderErrors} from './errors/errors.js'
+import {Log} from '@conciv/backend-plugin-api/effect'
 
 const StoredRecording = z.object({events: z.array(RrwebEventSchema)})
 const MAX_RECORDINGS = 50
@@ -103,7 +104,7 @@ export function recordingStoreLayer(directory: string) {
           Effect.catch(() => Effect.as(fs.remove(`${target}.tmp`, {force: true}).pipe(Effect.ignore), false)),
         )
         if (!written) return {saved: false, error: 'io-error'} satisfies SaveResult
-        yield* prune.pipe(Effect.catch((error) => Effect.logError('pruning old recordings failed', error)))
+        yield* prune.pipe(Effect.catch((error) => Log.error('pruning old recordings failed', {cause: error})))
         return {saved: true, recordingId, events} satisfies SaveResult
       })
 
@@ -154,7 +155,7 @@ export function recordingStoreLayer(directory: string) {
             ? Effect.succeed(path.join(directory, `${id}.webm`))
             : Effect.fail(recorderErrors.RECORDING_NOT_FOUND({id})),
         sweep: changes.withPermits(1)(
-          sweep.pipe(Effect.catch((error) => Effect.logError('sweeping old recordings failed', error))),
+          sweep.pipe(Effect.catch((error) => Log.error('sweeping old recordings failed', {cause: error}))),
         ),
       })
     }),

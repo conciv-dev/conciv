@@ -15,6 +15,7 @@ import type {DesignReaderShape} from '../read/design-reader.js'
 import {DesignSessionMachine} from '../session/session-machine.js'
 import {toToolError} from './tool-error.js'
 import {DESIGN_TOOL_OPTIONS} from './tool-options.js'
+import {Log} from '@conciv/backend-plugin-api/effect'
 
 export const FrameInput = Schema.Struct({
   link: Schema.optional(Schema.String).annotate({
@@ -113,7 +114,7 @@ function probeRoute(page: DesignPageShape, sessionId: Parameters<DesignPageShape
   return page.route(sessionId).pipe(
     Effect.map((found): string | null => found.route),
     Effect.catch((failure) =>
-      Effect.as(Effect.logWarning('design_get could not read the tab route, design_check measures /', failure), null),
+      Effect.as(Log.warn('design_get could not read the tab route, design_check measures /', {cause: failure}), null),
     ),
   )
 }

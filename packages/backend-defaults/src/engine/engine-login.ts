@@ -23,8 +23,9 @@ import {WIDGET_PAGE_PATH} from './api/widget-page.js'
 import {os} from './api/rpc/mount.js'
 import {corsMiddleware, type CorsVars} from './lib/cors.js'
 import type {EngineRuntime} from './lib/logging.js'
-import type {LogWriter} from '../util/observability/host-sink.js'
 import {engineErrors} from '@conciv/errors'
+import {Log} from '@internal/log'
+import {promiseInUnit} from '@internal/log/server'
 
 export const AUTH_PROCEDURE_PATHS: readonly string[] = [
   '/rpc/auth/trust',
@@ -97,7 +98,18 @@ export function loginBanner(code: string, expiresAt: number, requester: BrowserR
   ])
 }
 
-export function makeCodeStore(deps: {now: () => number; runtime: EngineRuntime; announce?: LogWriter}): CodeStore {
+export type LoginAnnouncement = {
+  readonly code: string
+  readonly expiresAt: number
+  readonly requester: BrowserRequester
+  readonly banner: string
+}
+
+export function makeCodeStore(deps: {
+  now: () => number
+  runtime: EngineRuntime
+  announce: (announcement: LoginAnnouncement) => void
+}): CodeStore {
   const state: CodeState = {code: null, expiresAt: 0, failures: 0}
   const live = (): string | null => (state.code !== null && deps.now() < state.expiresAt ? state.code : null)
   const discard = (): void => {
@@ -116,15 +128,10 @@ export function makeCodeStore(deps: {now: () => number; runtime: EngineRuntime; 
     request: (requester, reissue) => {
       if (!reissue && live() !== null) return {expiresAt: state.expiresAt}
       const issued = issue()
-      deps.announce?.({
-        level: 'info',
-        message: loginBanner(issued.code, issued.expiresAt, requester),
-        attributes: {code: issued.code, expiresAt: issued.expiresAt, requester},
-      })
-      deps.runtime.runFork(
-        Effect.logInfo('[core] a browser asked for a login code').pipe(
-          Effect.annotateLogs({expiresAt: issued.expiresAt, requester}),
-        ),
+      deps.announce({...issued, requester, banner: loginBanner(issued.code, issued.expiresAt, requester)})
+      deps.runtime.logInUnit(
+        'login.request',
+        Log.info('[core] a browser asked for a login code', {expiresAt: issued.expiresAt, requester}),
       )
       return {expiresAt: issued.expiresAt}
     },
@@ -183,7 +190,10 @@ async function trustedHashes(stateDir: string, runtime: EngineRuntime): Promise<
   try {
     return new Set((await readTrustedBrowsers(stateDir)).map((entry) => entry.hash))
   } catch (error) {
-    runtime.runFork(Effect.logError('[core] the trusted browsers file could not be read', {stateDir, error}))
+    runtime.logInUnit(
+      'login.trust-changed',
+      Log.error('[core] the trusted browsers file could not be read', {stateDir, cause: error}),
+    )
     return new Set()
   }
 }
@@ -204,11 +214,16 @@ export async function watchTrustedBrowsers(stateDir: string, runtime: EngineRunt
     trusted.hashes = await trustedHashes(stateDir, runtime)
   }
   const closeRevoked = (): void => {
-    void inTurn(reread).then(() => {
-      for (const [socket, hash] of sockets) {
-        if (!trusted.hashes.has(hash)) socket.close(REVOKED_SOCKET_CLOSE_CODE, 'this browser is no longer trusted')
-      }
-    })
+    runtime.forkUnit(
+      'login.trust-changed',
+      promiseInUnit(() =>
+        inTurn(reread).then(() => {
+          for (const [socket, hash] of sockets) {
+            if (!trusted.hashes.has(hash)) socket.close(REVOKED_SOCKET_CLOSE_CODE, 'this browser is no longer trusted')
+          }
+        }),
+      ),
+    )
   }
   const file = join(stateDir, TRUSTED_BROWSERS_FILE)
   watchFile(file, {interval: TRUST_FILE_POLL_MS, persistent: false}, closeRevoked)
@@ -357,7 +372,7 @@ export function makeAuthRouter(deps: {
             catch: (error) => error,
           }).pipe(
             Effect.catch((error) =>
-              Effect.logError('[core] the login code that replaces an expired one could not be printed', {error}),
+              Log.error('[core] the login code that replaces an expired one could not be printed', {cause: error}),
             ),
           )
         if (outcome !== 'trusted') return {refused: outcome}
@@ -371,7 +386,7 @@ export function makeAuthRouter(deps: {
         return yield* Effect.try({
           try: () => deps.codes.request(describeRequester(context), input.reissue ?? false),
           catch: (error) => error,
-        }).pipe(Effect.tapError((error) => Effect.logError('[core] a login code could not be printed', {error})))
+        }).pipe(Effect.tapError((error) => Log.error('[core] a login code could not be printed', {cause: error})))
       }),
     ),
     issueCode: os.auth.issueCode.handler(

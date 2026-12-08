@@ -20,6 +20,7 @@ import type {StorageDomain} from './storage.js'
 import type {ToolDomain} from './tool.js'
 import type {SessionId} from '@conciv/types/chat-types'
 import type {BrowserTab, BrowserTabList} from '@conciv/protocol/schema/browser-tab'
+import type {log} from '@internal/log'
 
 export interface Context {
   readonly app: App | undefined
@@ -43,6 +44,17 @@ export interface Context {
   readonly browserTabs: BrowserTabDomain
   readonly job: JobDomain
   readonly logs: LogsDomain
+  /**
+   * The plugin's logger. A line logged while the plugin handles an event (`event.on`), a tool call or an rpc call is
+   * an entry of that work's unit; any other line is its own row. The engine keeps only lines at its `logs.level` and
+   * masks them when its `logs.redact` is on. Log a constant sentence and put the data in fields.
+   *
+   * @example
+   * ```ts
+   * ctx.log.error('the sync failed', { cause: error })
+   * ```
+   */
+  readonly log: typeof log
   readonly session: SessionDomain
   readonly skill: SkillDomain
   readonly storage: StorageDomain

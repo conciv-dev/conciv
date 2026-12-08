@@ -3,6 +3,7 @@ import type {ElementRect, Grab} from '@conciv/frontend-plugin-api/grab'
 import type {ChatCover, ComposeTarget} from './comments-model.js'
 import {WhiteboardComposeMachine} from './comment-compose-machine.js'
 import {canvasErrors} from './errors/canvas-errors.js'
+import {Log} from '@conciv/frontend-plugin-api'
 
 type ComposeSteps = {
   readonly pick: () => Promise<Grab | null>
@@ -51,7 +52,7 @@ export const makeCommentCompose = (bindDeadlineMs: number) =>
         const room = (yield* SubscriptionRef.get(cover))?.room
         yield* step({type: 'started'})
         const grab = yield* Effect.tryPromise(steps.pick).pipe(
-          Effect.tapError((error) => Effect.logWarning('[whiteboard] the element pick failed', error)),
+          Effect.tapError((error) => Log.warn('[whiteboard] the element pick failed', {cause: error})),
           Effect.orElseSucceed(() => null),
         )
         if (!grab) return
@@ -69,7 +70,7 @@ export const makeCommentCompose = (bindDeadlineMs: number) =>
         Effect.catchIf(
           (error) => error.code === canvasErrors.COMMENTS_UNBOUND.code,
           (error) =>
-            Effect.logWarning('[whiteboard] the comments never bound, the comment was not added', error).pipe(
+            Log.warn('[whiteboard] the comments never bound, the comment was not added', {cause: error}).pipe(
               Effect.andThen(Effect.sync(steps.unbound)),
             ),
         ),

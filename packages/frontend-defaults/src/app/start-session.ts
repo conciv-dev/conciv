@@ -1,4 +1,4 @@
-import {log} from 'evlog'
+import {log} from '@internal/log'
 import {useAppData} from './context.js'
 import {useNotices} from '../shell/notice-context.js'
 
@@ -7,7 +7,7 @@ const START_FAILED = 'Could not start a new session. Check that the engine is ru
 export function useStartFailed(): (error: unknown) => void {
   const notices = useNotices()
   return (error) => {
-    log.error({action: 'sessions', message: 'could not start a new session', error})
+    log.error('could not start a new session', {action: 'sessions', cause: error})
     notices.notify(START_FAILED, {tone: 'danger'})
   }
 }

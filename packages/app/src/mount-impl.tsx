@@ -1,4 +1,4 @@
-import {log} from 'evlog'
+import {log} from '@internal/log'
 import {untrack} from 'solid-js'
 import {render} from 'solid-js/web'
 import {makeEventListener} from '@solid-primitives/event-listener'
@@ -44,7 +44,7 @@ function queryCore(): string {
     const loopback = url.hostname === 'localhost' || url.hostname === '127.0.0.1' || url.hostname === '[::1]'
     if (loopback || url.origin === window.location.origin) return raw
   } catch {}
-  log.warn({action: 'widget', message: 'ignoring non-loopback cross-origin ?core= api base'})
+  log.warn('ignoring non-loopback cross-origin ?core= api base', {action: 'widget'})
   return ''
 }
 

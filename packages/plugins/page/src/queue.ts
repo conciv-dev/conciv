@@ -23,6 +23,7 @@ import {
   type Settled,
 } from './queue-machine.js'
 import {pageErrors} from './errors/errors.js'
+import {Log} from '@conciv/backend-plugin-api/effect'
 
 export type RequestSettlement =
   | {readonly ok: true; readonly result: Result}
@@ -121,7 +122,7 @@ export const makeQueues = Effect.fn('PageQueue.makeQueues')(function* (deps: {
       })
     }).pipe(
       Effect.catchCause((cause) =>
-        Effect.logWarning(`Journaling queued action ${index} of ${entry.queueId} failed`, cause),
+        Log.warn('journaling a queued page action failed', {index, queueId: entry.queueId, cause}),
       ),
     )
 

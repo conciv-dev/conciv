@@ -1,4 +1,4 @@
-import {log} from 'evlog'
+import {log} from '@internal/log'
 import type {AsyncStorage} from '@solid-primitives/storage'
 import {z} from 'zod'
 import {
@@ -362,12 +362,7 @@ export function createDraftStore(driver: Driver, options: {grace?: number} = {})
     const unrestored = missing.filter((id) => !renamed.has(id))
 
     if (unrestored.length)
-      log.error({
-        action: 'persistence',
-        message: 'the draft references blobs with no bytes to restore',
-        key,
-        blobs: unrestored,
-      })
+      log.error('the draft references blobs with no bytes to restore', {action: 'persistence', key, blobs: unrestored})
     const final = rename(encoded, renamed)
     await driver.set(key, JSON.stringify(final), false)
 
@@ -401,11 +396,10 @@ export function createDraftStore(driver: Driver, options: {grace?: number} = {})
       const parsed = StoredDocumentSchema.safeParse(value)
 
       if (!parsed.success) {
-        log.error({
+        log.error('the draft is not a stored document, read as absent', {
           action: 'persistence',
-          message: 'the draft is not a stored document, read as absent',
           key,
-          error: parsed.error,
+          cause: parsed.error,
         })
         return null
       }
@@ -449,7 +443,7 @@ export function openBrowserDraftStore(writable: () => boolean): DraftStore | und
   try {
     return createBrowserDraftStore(writable)
   } catch (error) {
-    log.error({action: 'persistence', message: 'drafts stay engine-only', error})
+    log.error('drafts stay engine-only', {action: 'persistence', cause: error})
     return undefined
   }
 }
@@ -486,7 +480,7 @@ function createBrowserDraftStore(writable: () => boolean): DraftStore {
     request.addEventListener('error', () => reject(request.error))
   })
   db.catch((error: unknown) => {
-    log.error({action: 'persistence', message: 'the draft database did not open; drafts stay engine-only', error})
+    log.error('the draft database did not open; drafts stay engine-only', {action: 'persistence', cause: error})
   })
 
   const get = async (store: string, key: string) => {

@@ -1,0 +1,65 @@
+{
+  "name": "@internal/log",
+  "version": "0.0.25",
+  "private": true,
+  "description": "The one way conciv logs: the Log API (shared), the page and widget logger (client), and the engine's log settings, drains, Effect bridge, units, rpc events and the host loggers (server).",
+  "homepage": "https://conciv.dev",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/conciv-dev/conciv.git",
+    "directory": "packages/log"
+  },
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./client": {
+      "types": "./dist/client/index.d.ts",
+      "browser": "./dist/client.js",
+      "import": "./dist/client.js"
+    },
+    "./server": {
+      "types": "./dist/server/index.d.ts",
+      "node": "./dist/server/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsdown",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@conciv/errors": "workspace:*",
+    "@conciv/protocol": "workspace:^",
+    "@conciv/types": "workspace:^",
+    "@effect/opentelemetry": "catalog:",
+    "@opentelemetry/api": "catalog:",
+    "@opentelemetry/context-async-hooks": "catalog:",
+    "@opentelemetry/exporter-trace-otlp-http": "catalog:",
+    "@opentelemetry/sdk-trace-base": "catalog:",
+    "@orpc/effect": "catalog:",
+    "@orpc/evlog": "catalog:",
+    "@orpc/server": "catalog:",
+    "@orpc/shared": "catalog:",
+    "effect": "catalog:",
+    "es-toolkit": "catalog:",
+    "evlog": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@internal/tsconfig": "workspace:*",
+    "@internal/vitest-config": "workspace:*",
+    "@types/node": "catalog:",
+    "tsdown": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vitest": "catalog:"
+  },
+  "conciv": {
+    "testBudget": 2
+  }
+}

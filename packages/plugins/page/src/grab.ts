@@ -62,7 +62,7 @@ export function createReactGrab(log: BaseContext['log']): ReactGrab {
             pick.grab = grab
           }),
         (cause: unknown) => {
-          log.error({action: 'page', message: 'the element picker did not start', error: cause})
+          log.error('the element picker did not start', {action: 'page', cause})
           if (state.pending !== pick) return
           state.pending = null
           resolve(null)

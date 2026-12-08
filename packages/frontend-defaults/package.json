@@ -36,6 +36,7 @@
     "@conciv/ui-kit-system": "workspace:^",
     "@conciv/ui-kit-tap": "workspace:^",
     "@internal/frontend-app-api": "workspace:*",
+    "@internal/log": "workspace:*",
     "@internal/storage-history": "workspace:*",
     "@orpc/client": "catalog:",
     "@orpc/effect": "catalog:",

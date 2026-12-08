@@ -1,14 +1,15 @@
 import {mkdtemp, realpath} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
-import {inspect} from 'node:util'
-import {start, type Engine, type LogEntry} from '@conciv/backend/start'
+import {start, type Engine} from '@conciv/backend/start'
 import {ConfigProvider} from 'effect'
 import {harnessRegistry} from '@conciv/harness'
 import type {HarnessAdapter} from '@conciv/harness'
 import {CONNECT_FIRST_PORT, CONNECT_LAST_PORT} from '@conciv/types/connect-ports'
 import {seedWorkspace} from './seed-workspace.js'
 import {CONNECT_SYSTEM_PROMPT} from './system-prompt.js'
+import {log} from '@internal/log'
+import {writeEventToStderr} from '@internal/log/server'
 import {tryErrors} from '@conciv/errors'
 
 const DEFAULT_ORIGIN = 'https://conciv.dev'
@@ -36,27 +37,6 @@ async function resolveWorkspace(workspace: string | undefined): Promise<string> 
   return realpath(await mkdtemp(join(tmpdir(), 'conciv-connect-')))
 }
 
-const shownLevels: readonly LogEntry['level'][] = ['warn', 'error', 'fatal']
-
-function formatDetail(value: unknown): string {
-  return typeof value === 'string' ? value : inspect(value)
-}
-
-function isLoginBanner(entry: LogEntry): boolean {
-  return entry.level === 'info' && entry.attributes?.code !== undefined
-}
-
-function readErrors(entry: LogEntry): readonly unknown[] {
-  const errors = Object.values(entry.attributes ?? {}).filter((value) => value instanceof Error)
-  return entry.cause === undefined ? errors : [...errors, entry.cause]
-}
-
-function writeShownEntry(entry: LogEntry): void {
-  if (isLoginBanner(entry)) return void process.stdout.write(`${entry.message}\n`)
-  if (!shownLevels.includes(entry.level)) return
-  process.stderr.write(`${[entry.message, ...readErrors(entry).map(formatDetail)].join(' ')}\n`)
-}
-
 function isAddressInUse(error: unknown): error is Error {
   return error instanceof Error && 'code' in error && error.code === 'EADDRINUSE'
 }
@@ -64,7 +44,7 @@ function isAddressInUse(error: unknown): error is Error {
 function resolveAdapter(opts: ConnectOpts): HarnessAdapter {
   if (opts.harnessAdapter) return opts.harnessAdapter
   const id = opts.harness ?? 'claude'
-  const registry = harnessRegistry(ConfigProvider.fromEnv({preserveEmptyStrings: true}))
+  const registry = harnessRegistry(ConfigProvider.fromEnv({preserveEmptyStrings: true}), log)
   const adapter = registry.get(id)
   if (adapter) return adapter
   const known = registry
@@ -95,7 +75,7 @@ export async function runConnect(opts: ConnectOpts): Promise<Engine> {
         allowedOrigins: [opts.origin ?? DEFAULT_ORIGIN],
         onClientRequest: () => onEvent({type: 'client-connected'}),
         onShutdown: opts.onShutdown,
-        log: {emit: writeShownEntry},
+        logDrain: writeEventToStderr,
       })
       onEvent({type: 'started', port: engine.port, harness: adapter.id})
       return engine

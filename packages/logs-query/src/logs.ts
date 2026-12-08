@@ -1,6 +1,6 @@
 import {Effect, Option, Result, Sink, Stream} from 'effect'
 import type {EvlogError} from 'evlog'
-import {EvlogLogger} from 'evlog/effect'
+import {EvlogLogger, Log} from '@internal/log'
 import {isUndefined, omitBy, uniq} from 'es-toolkit'
 import {
   isRowField,
@@ -99,8 +99,7 @@ function reportScan({scanned, matched, skipped, code}: Scan) {
   const annotated = record({scanned, matched, skipped})
   if (skipped === 0) return annotated
   return annotated.pipe(
-    Effect.andThen(Effect.logDebug('[logs] rows the where could not evaluate do not match')),
-    Effect.annotateLogs({skipped, error: code}),
+    Effect.andThen(Log.debug('[logs] rows the where could not evaluate do not match', {skipped, cause: code})),
   )
 }
 

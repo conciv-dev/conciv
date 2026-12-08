@@ -3,6 +3,7 @@ import {getEventMeta} from '@orpc/client'
 import type {TerminalListener, TerminalTransport} from '@conciv/ui-kit-terminal'
 import type {BaseContext, ServerRef} from '@conciv/frontend-plugin-api'
 import type {TtyServerControl} from '@conciv/types/terminal-types'
+import {Log} from '@conciv/frontend-plugin-api'
 
 export type PtyClient = ServerRef['client']['experimental']['persistentPty']
 
@@ -17,8 +18,7 @@ function caught(cause: unknown) {
 }
 
 function reportFailure(log: BaseContext['log'], ptyId: string) {
-  return (cause: unknown): void =>
-    log.error({action: 'terminal', message: 'a terminal call failed', ptyId, error: cause})
+  return (cause: unknown): void => log.error('a terminal call failed', {action: 'terminal', ptyId, cause})
 }
 
 function relayItem(item: PtyOutputItem, listener: TerminalListener): void {
@@ -61,7 +61,7 @@ function relayOutput(terminal: PtyClient, pty: HeldPty, listener: TerminalListen
         pty.cursor = readCursor(item, pty.cursor)
       }),
     ),
-    Effect.catch((cause) => Effect.logWarning('[terminal] the terminal output stream ended', cause)),
+    Effect.catch((cause) => Log.warn('[terminal] the terminal output stream ended', {cause})),
     Effect.ensuring(Effect.sync(() => listener.closed())),
   )
 }

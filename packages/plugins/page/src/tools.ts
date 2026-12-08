@@ -19,6 +19,7 @@ import {PageFiles, type Disk} from './files.js'
 import {pageErrors} from './errors/errors.js'
 import {PageSkill} from './skill.js'
 import type {Symbolicator} from './symbolicate.js'
+import {Log} from '@conciv/backend-plugin-api/effect'
 
 const PINNED: readonly string[] = [
   'click',
@@ -166,7 +167,7 @@ export const register = Effect.fn('PageTools.register')(function* (
 })
 
 function warned<E>(write: Effect.Effect<void, E>, message: string) {
-  return write.pipe(Effect.catchCause((cause) => Effect.logWarning(message, cause)))
+  return write.pipe(Effect.catchCause((cause) => Log.warn('a page tool step failed', {detail: message, cause})))
 }
 
 function declared(name: string, error: Tool.Error): Tool.Error {

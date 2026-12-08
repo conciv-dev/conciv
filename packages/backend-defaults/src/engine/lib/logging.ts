@@ -1,3 +1,3 @@
-import type {Effect} from 'effect'
+import type {UnitRuntime} from '@internal/log/server'
 
-export type EngineRuntime = {readonly runFork: (effect: Effect.Effect<void>) => unknown}
+export type EngineRuntime = UnitRuntime<never>

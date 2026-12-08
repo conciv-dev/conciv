@@ -17,7 +17,7 @@ describe('a user connects a plugin integration', () => {
   const OAUTH_REFRESH = 'figma-oauth-refresh-5a77'
   const REFRESHED_ACCESS = 'figma-refreshed-access'
 
-  test('the engine env answers first, a typed key then wins, an expiring sign-in refreshes, and removing them falls back to the env', async ({
+  test('the engine env answers first, a typed key then wins, an expiring sign-in refreshes, and removing them falls back to the env; a line the sign-in logs is an entry of its rpc call', async ({
     createEngine,
     connect,
   }) => {
@@ -126,7 +126,28 @@ describe('a user connects a plugin integration', () => {
     reading.abort()
     await expect(collecting).rejects.toMatchObject({name: 'AbortError'})
     expect(JSON.stringify(logs.events)).toContain('credential')
-    expect(JSON.stringify(logs.events)).toContain('authentication command failed')
+    expect(logs.events).toContainEqual(
+      expect.objectContaining({
+        message: 'integration.attempt',
+        data: expect.objectContaining({
+          action: 'integration.attempt',
+          integrationId: 'figma',
+          requestLogs: expect.arrayContaining([
+            expect.objectContaining({level: 'warn', message: 'authentication command failed'}),
+          ]),
+        }),
+      }),
+    )
+    expect(logs.events).toContainEqual(
+      expect.objectContaining({
+        message: 'rpc integration.oauth.connect',
+        data: expect.objectContaining({
+          requestLogs: expect.arrayContaining([
+            expect.objectContaining({level: 'warn', message: 'the figma sign-in was asked for'}),
+          ]),
+        }),
+      }),
+    )
     expect(seen.some((event) => JSON.stringify(event).includes('credential.switched'))).toBe(true)
     const everything = JSON.stringify([seen, logs.events])
     for (const plain of [

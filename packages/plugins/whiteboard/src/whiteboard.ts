@@ -1,4 +1,4 @@
-import {Plugin, type Rpc} from '@conciv/backend-plugin-api/effect'
+import {Log, Plugin, type Rpc} from '@conciv/backend-plugin-api/effect'
 import {Effect, Stream} from 'effect'
 import {z} from 'zod'
 import {Whiteboard} from './rpc.js'
@@ -45,7 +45,7 @@ const announcement = (event: WhiteboardEvent): Announcement => {
 }
 
 function reportUnannounced([name]: Announcement) {
-  return (error: unknown) => Effect.logError(`[whiteboard] a ${name} event was not announced`, error)
+  return (error: unknown) => Log.error('[whiteboard] an event was not announced', {event: name, cause: error})
 }
 
 export default Plugin.define({
@@ -76,7 +76,9 @@ export default Plugin.define({
       yield* ctx.skill.transform((editor) => editor.add(info))
       yield* ctx.session.hook('experimental.idle', ({sessionId}) =>
         autoCommitDraft(store, sessionId).pipe(
-          Effect.catch((error) => Effect.logError(`[whiteboard] the draft of ${sessionId} was not committed`, error)),
+          Effect.catch((error) =>
+            Log.error('[whiteboard] a session draft was not committed', {sessionId, cause: error}),
+          ),
         ),
       )
     }).pipe(Effect.provide(layer(ctx.storage))),

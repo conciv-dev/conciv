@@ -1,4 +1,4 @@
-import {log} from 'evlog'
+import {log} from '@internal/log'
 import {createMemo, createRoot, on, onCleanup, untrack, type Accessor} from 'solid-js'
 import {difference, partition, uniq} from 'es-toolkit'
 import {type QueryClient, useChatSession, type ChatSession} from '@conciv/client'
@@ -174,7 +174,7 @@ export function makeLiveSessions(deps: LiveSessionsDeps): LiveSessions {
         session
           .refresh()
           .catch((error: unknown) =>
-            log.error({action: 'sessions', message: 're-hydrating the chat failed', sessionId, error}),
+            log.error('re-hydrating the chat failed', {action: 'sessions', sessionId, cause: error}),
           )
       }) ?? (() => {})
     onCleanup(() => {

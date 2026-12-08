@@ -3,7 +3,7 @@ import {Effect} from 'effect'
 import type {RunsListInput, RunsListOutput} from '@conciv/protocol'
 import {tokenUsageToSnapshot} from '@conciv/types/usage-types'
 import {chatActivities, chatMessages, chatMetadata, chatRuns} from './db/run-schema.js'
-import type {ConcivDb} from './db/connection.js'
+import type {ConcivDb, RowStore} from './db/connection.js'
 
 type RunRow = typeof chatRuns.$inferSelect
 
@@ -56,17 +56,17 @@ export const listRuns = Effect.fn('core.runs.list')(function* (db: ConcivDb, inp
   } satisfies RunsListOutput
 })
 
-export async function runningThreadIds(db: ConcivDb): Promise<ReadonlySet<string>> {
-  const rows = await Effect.runPromise(
-    db.selectDistinct({threadId: chatRuns.threadId}).from(chatRuns).where(eq(chatRuns.status, 'running')),
+export async function runningThreadIds(store: RowStore): Promise<ReadonlySet<string>> {
+  const rows = await store.run(
+    store.db.selectDistinct({threadId: chatRuns.threadId}).from(chatRuns).where(eq(chatRuns.status, 'running')),
   )
   return new Set(rows.map((row) => row.threadId))
 }
 
-export async function clearThread(db: ConcivDb, threadId: string): Promise<void> {
+export async function clearThread(store: RowStore, threadId: string): Promise<void> {
   const owned = `${threadId}:`
-  await Effect.runPromise(
-    db.transaction((tx) =>
+  await store.run(
+    store.db.transaction((tx) =>
       Effect.gen(function* () {
         yield* tx.delete(chatRuns).where(eq(chatRuns.threadId, threadId))
         yield* tx.delete(chatMessages).where(eq(chatMessages.threadId, threadId))

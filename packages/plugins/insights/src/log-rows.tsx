@@ -1,5 +1,5 @@
 import {Show} from 'solid-js'
-import {groupBy, isPlainObject} from 'es-toolkit'
+import {capitalize, groupBy, isPlainObject} from 'es-toolkit'
 import type {InternalUi} from '@internal/frontend-app-api'
 import type {Tone} from './details.js'
 import {countLabel, parseMessageJson, shortId} from './format.js'
@@ -11,17 +11,8 @@ export type LogEntry = {readonly row: LogRow; readonly count: number}
 
 export const LEVEL_TONE: Readonly<Record<string, Tone>> = {warn: 'warning', error: 'danger', fatal: 'danger'}
 
-export const LEVEL_LABEL: Readonly<Record<string, string>> = {
-  trace: 'Trace',
-  debug: 'Debug',
-  info: 'Info',
-  warn: 'Warn',
-  error: 'Error',
-  fatal: 'Fatal',
-}
-
 export function levelLabel(level: string): string {
-  return LEVEL_LABEL[level] ?? level
+  return capitalize(level)
 }
 
 export function sourceLabel(source: string | null): string {

@@ -43,6 +43,7 @@ Widget (browser):
 
 Shared contracts:
 
+- log: [log/README.md](./log/README.md) - `@internal/log`, the one way conciv logs: the `Log` API (shared), the page and widget logger (client), and the engine's log settings, drains, units, rpc events and the host loggers (server).
 - protocol: [protocol/README.md](./protocol/README.md) - `@conciv/protocol`, the oRPC contract and the zod schemas shared by the engine and its clients.
 - types: [types/README.md](./types/README.md) - `@conciv/types`, wire types.
 - grab: [grab/README.md](./grab/README.md) - `@conciv/grab`, element-grab types and label helpers.

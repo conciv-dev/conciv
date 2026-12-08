@@ -12,6 +12,7 @@ import * as Bus from './bus.js'
 import {coreErrors} from '@conciv/errors'
 import * as Location from './location.js'
 import {optional, statics} from './schema.js'
+import {Log} from '@internal/log'
 
 export interface Interface {
   readonly register: RpcDomain['register']
@@ -125,7 +126,7 @@ export const layer = Layer.effect(
       }).pipe(
         Effect.catch((error) => encodeError(method, error)),
         Effect.catchDefect((defect) =>
-          Effect.logError('rpc handler failed', {rpc: rpcId, method: name, defect}).pipe(
+          Log.error('rpc handler failed', {rpc: rpcId, method: name, cause: defect}).pipe(
             Effect.andThen(Effect.fail(failure('rpc.internal', 'RPC call failed'))),
           ),
         ),

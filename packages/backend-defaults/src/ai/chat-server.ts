@@ -68,6 +68,7 @@ import {inSpan, streamInSpan, type SpanAttributes, type Tracer} from './spans.js
 import type {CodeModeJob, CodeModeWait} from '../code-mode-job.js'
 import {waitForAbort} from '../util/process.js'
 import {SessionId} from '@conciv/types/chat-types'
+import {Log} from '@internal/log'
 
 const COMPACTION: z.infer<typeof CompactionMetadataSchema> = {conciv: {compaction: true}}
 
@@ -549,8 +550,13 @@ async function saveShown(
   await messages.saveThread(threadId, seal([...kept, ...saving]))
 }
 
-function untilAborted<Value>(work: Promise<Value>, signal: AbortSignal): Promise<Value> {
-  return Effect.runPromise(Effect.promise(() => work).pipe(Effect.raceFirst(waitForAbort(signal))))
+function untilAborted<Value>(
+  action: string,
+  work: Promise<Value>,
+  signal: AbortSignal,
+  runtime: EngineRuntime,
+): Promise<Value> {
+  return runtime.runUnit(action, Effect.promise(() => work).pipe(Effect.raceFirst(waitForAbort(signal))))
 }
 
 function silentCategories(logger: DebugConfig['logger']): DebugConfig {
@@ -611,8 +617,12 @@ export async function createChatServer(config: ChatServerConfig): Promise<ChatSe
   const debug = silentCategories({
     debug: () => undefined,
     info: () => undefined,
-    warn: (message) => config.runtime.runFork(Effect.logWarning(`[ai] ${message}`)),
-    error: (message, meta) => config.runtime.runFork(Effect.logError(`[ai] ${message}`, {cause: meta?.error})),
+    warn: (message) => void config.runtime.forkUnit('ai.sdk', Log.warn('[ai] the AI SDK warned', {detail: message})),
+    error: (message, meta) =>
+      void config.runtime.forkUnit(
+        'ai.sdk',
+        Log.error('[ai] the AI SDK reported an error', {detail: message, cause: meta?.error}),
+      ),
   })
   const sandbox = defineSandbox({
     id: 'conciv',
@@ -712,8 +722,9 @@ export async function createChatServer(config: ChatServerConfig): Promise<ChatSe
       savingShown(turn.threadId, () =>
         saveShown(stores.messages, turn.threadId, shown, finish, [], lastToolResults),
       ).catch((error: unknown) => {
-        config.runtime.runFork(
-          Effect.logError('[ai] saving the reply so far of a run failed', {runId: turn.runId, error}),
+        config.runtime.logInUnit(
+          'chat.turn',
+          Log.error('[ai] saving the reply so far of a run failed', {runId: turn.runId, cause: error}),
         )
       })
     const settle = async (): Promise<void> => {
@@ -723,7 +734,7 @@ export async function createChatServer(config: ChatServerConfig): Promise<ChatSe
           if (lifecycle !== null) await hooks.end(turn, lifecycle)
         })
       } catch (error) {
-        config.runtime.runFork(Effect.logError('[ai] ending a run failed', {runId: turn.runId, error}))
+        config.runtime.logInUnit('chat.turn', Log.error('[ai] ending a run failed', {runId: turn.runId, cause: error}))
       } finally {
         live.delete(turn.runId)
         entry.settled.resolve()
@@ -736,7 +747,7 @@ export async function createChatServer(config: ChatServerConfig): Promise<ChatSe
           const next = await offered()
           const request = await inSpan(tracer, 'ChatServer.requestContext', turnAttributes(turn), () =>
             hookedRequest(
-              (draft, signal) => untilAborted(plan.context(draft, signal), signal),
+              (draft, signal) => untilAborted('session.context', plan.context(draft, signal), signal, config.runtime),
               {
                 system: [...prepared.system, ...(next.preface === null ? [] : [next.preface])],
                 messages: [
@@ -812,8 +823,9 @@ export async function createChatServer(config: ChatServerConfig): Promise<ChatSe
         entry.interrupted = await inSpan(tracer, 'ChatServer.saveStoppedTurn', turnAttributes(turn), () =>
           savingShown(turn.threadId, () => saveStoppedTurn(stores.messages, turn.threadId, shown, config.ids)),
         ).catch((error: unknown) => {
-          config.runtime.runFork(
-            Effect.logError('[ai] saving the stopped turn of a run failed', {runId: turn.runId, error}),
+          config.runtime.logInUnit(
+            'chat.turn',
+            Log.error('[ai] saving the stopped turn of a run failed', {runId: turn.runId, cause: error}),
           )
           return []
         })
@@ -843,7 +855,7 @@ export async function createChatServer(config: ChatServerConfig): Promise<ChatSe
     if (stored !== null) return messages.with(index, stored)
     const [converted] = convertMessagesToModelMessages([lastUser])
     if (converted === undefined) return messages
-    const prompted = await untilAborted(plan.prompt(converted, signal), signal)
+    const prompted = await untilAborted('session.prompt', plan.prompt(converted, signal), signal, config.runtime)
     if (prompted === converted) return messages
     return messages.with(index, prompted)
   }

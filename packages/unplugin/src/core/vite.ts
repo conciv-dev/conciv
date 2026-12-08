@@ -1,4 +1,6 @@
-import {log, type EvlogError} from 'evlog'
+import type {EvlogError} from 'evlog'
+import {log} from '@internal/log'
+import {drainHostLogToEngine, readHostLogs} from './host-log.js'
 import {Effect, Exit, Scope} from 'effect'
 import {dirname, isAbsolute, join, posix, relative, resolve, sep} from 'node:path'
 import {access, readFile, writeFile} from 'node:fs/promises'
@@ -6,11 +8,9 @@ import type {Plugin, Rolldown, ViteDevServer} from 'vite'
 import {crawlFrameworkPkgs} from 'vitefu'
 import {readPackageJSON} from 'pkg-types'
 import {concivStateDir, createConcivStateDir} from '@conciv/home/state-dir'
-import type {Engine, LogEntry} from '@conciv/backend/start'
+import type {Engine} from '@conciv/backend/start'
 import type {ConcivConfig, ConcivSettingsInit} from '@conciv/types/config-types'
 import {installConcivBinShim} from './bin-shim.js'
-import {readEngineLine} from './engine-log.js'
-import {readHostLogs} from './host-log.js'
 import {htmlTags, makeWidgetInject, type Middleware} from './widget-middleware.js'
 import {
   WIDGET_DOCK_ROUTE,
@@ -86,11 +86,10 @@ async function importSolidCompiler(): Promise<Rolldown.RolldownPluginOption> {
     return solid()
   } catch (error) {
     if (!(error instanceof Error && 'code' in error && error.code === 'ERR_MODULE_NOT_FOUND')) throw error
-    log.warn({
-      action: 'unplugin',
-      message:
-        "install unplugin-solid so vite pre-bundles the widget's solid dependencies instead of serving them file by file",
-    })
+    log.warn(
+      "install unplugin-solid so vite pre-bundles the widget's solid dependencies instead of serving them file by file",
+      {action: 'unplugin'},
+    )
     return undefined
   }
 }
@@ -147,11 +146,10 @@ async function writeScanEntry(root: string, files: readonly string[]): Promise<r
     await writeFile(path, source, 'utf8')
     return [path]
   } catch (error) {
-    const cause = error instanceof Error ? error.message : String(error)
-    log.warn({
+    log.warn("could not write the file, so vite's dependency scan may miss a widget file in an ignored folder", {
       action: 'unplugin',
-      message: `could not write the file, so vite's dependency scan may miss a widget file in an ignored folder: ${cause}`,
       path,
+      cause: error,
     })
     return files
   }
@@ -225,20 +223,6 @@ function safeOrigin(url: string): string | null {
   }
 }
 
-const viteLevels = {
-  trace: 'info',
-  debug: 'info',
-  info: 'info',
-  warn: 'warn',
-  error: 'error',
-  fatal: 'error',
-} satisfies Record<LogEntry['level'], 'info' | 'warn' | 'error'>
-
-function writeEngineLog(server: ViteDevServer, entry: LogEntry): void {
-  const line = readEngineLine(entry)
-  if (line !== undefined) server.config.logger[viteLevels[entry.level]](line)
-}
-
 async function bootEngine(
   server: ViteDevServer,
   options: ConcivConfig,
@@ -246,7 +230,7 @@ async function bootEngine(
   widgetPageDir: string | undefined,
 ): Promise<Engine> {
   const {start} = await import('@conciv/backend/start')
-  return start({
+  const engine = await start({
     options,
     root: server.config.root,
     port: options.port === undefined ? undefined : {preferred: options.port},
@@ -256,9 +240,9 @@ async function bootEngine(
     widgetPageDir,
     devEndpointDir: options.devEndpointDir,
     homeDir: options.homeDir,
-    log: {emit: (entry) => writeEngineLog(server, entry)},
     childEnv: (corePort) => ({...process.env, PATH: agentPath, CONCIV_PORT: String(corePort)}),
   })
+  return drainHostLogToEngine(options, server.config.root, engine)
 }
 
 async function readProjectPackages(root: string): Promise<string[]> {
@@ -314,7 +298,7 @@ function isClaimApplied(server: ViteDevServer, claimed: readonly string[]): bool
 }
 
 function logClaimFailure(error: unknown): void {
-  log.error({action: 'unplugin', message: "could not read the project's packages a plugin claims", error})
+  log.error("could not read the project's packages a plugin claims", {action: 'unplugin', cause: error})
 }
 
 async function followBundlerChange(server: ViteDevServer, engine: Engine): Promise<void> {
@@ -353,7 +337,7 @@ function acquireEngine(
           logClaimFailure,
         )
         engine.bundler.changes(() => void followBundlerChange(server, engine).catch(logClaimFailure))
-        engine.logs.follow(() => invalidateWidgetModules(server))
+        engine.logs.changes(() => invalidateWidgetModules(server))
         const deadline = server.config.server.middlewareMode ? () => {} : installShutdownDeadline(shutdown)
         return {engine, deadline}
       },
@@ -368,7 +352,7 @@ function acquireEngine(
             catch: (cause) => unpluginErrors.ENGINE_STOP_FAILED(causeFrom(cause)),
           }).pipe(
             Effect.catch((failure) =>
-              Effect.sync(() => log.error({action: 'unplugin', message: failure.message, error: failure})),
+              Effect.sync(() => log.error('stopping the engine failed', {action: 'unplugin', cause: failure})),
             ),
           ),
         (settle) =>

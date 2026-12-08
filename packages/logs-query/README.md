@@ -16,8 +16,9 @@ give the same answers; only the rows under it differ:
   (a row's value for a `RowField` order, the cursor's value), the ASCII case-insensitive `text` match over the message and
   `data`'s text values, group keys and buckets, the group, row and attribute orders (code-point order for text) and
   `SCAN_CAP`.
-- `./client-event` (`src/client-event.ts`): `clientEventRow`, one widget event as one stored row, and `keptAtLevel`, the
-  level's rule for which widget events are stored, which the engine's `logs.write` and the fake's both run.
+- `./client-event` (`src/client-event.ts`): `clientEventFields`, one widget event as the fields the engine's `logs.write`
+  logs through its evlog logger; `clientEventRow`, the same event as one stored row, and `keptAtLevel`, the level's rule
+  for which widget events are stored, which the fake engine's `logs.write` (`Logs.write`) runs.
 - `./log-rows` (`src/log-rows.ts`): the `LogRows` service, the stored rows as plain data and nothing else: `count`,
   `find`, `page` (rows in a sort order after a cursor), `scan` (some fields of rows in id order), `groupCounts`,
   `keyCounts` and `valueCounts` (asked only when SQL alone answers the where), `insert` and `deleteBefore`, each over a

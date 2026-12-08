@@ -1,4 +1,4 @@
-import {log} from 'evlog'
+import {log} from '@internal/log'
 import {createUnplugin, type UnpluginInstance, type UnpluginOptions} from 'unplugin'
 import type {Engine} from '@conciv/backend/start'
 import type {ConcivConfig, EffectiveLogs} from '@conciv/types/config-types'
@@ -23,7 +23,7 @@ function createStateDirNow(stateDir: string): void {
   try {
     writeFileSync(ignoreFile, STATE_GITIGNORE, {flag: 'wx'})
   } catch (error) {
-    log.error({action: 'unplugin', message: 'could not write the state folder ignore file', path: ignoreFile, error})
+    log.error('could not write the state folder ignore file', {action: 'unplugin', path: ignoreFile, cause: error})
   }
 }
 
@@ -33,9 +33,8 @@ function writeWidgetClient(
 ): string | undefined {
   const {askedPort, port, logs} = client
   if (!isEnginePort(port)) {
-    log.error({
+    log.error('the engine port must be an integer from 1 to 65535, so the page gets no widget', {
       action: 'unplugin',
-      message: 'the engine port must be an integer from 1 to 65535, so the page gets no widget',
       port: String(port),
     })
     return undefined
@@ -51,12 +50,7 @@ function writeWidgetClient(
     createStateDirNow(stateDir)
     writeFileSync(path, source, 'utf8')
   } catch (error) {
-    const cause = error instanceof Error ? error.message : String(error)
-    log.error({
-      action: 'unplugin',
-      message: `could not write the widget client, so the page gets no widget: ${cause}`,
-      path,
-    })
+    log.error('could not write the widget client, so the page gets no widget', {action: 'unplugin', path, cause: error})
     return undefined
   }
   return path
@@ -130,7 +124,7 @@ export function createConcivUnplugin(builtins: Builtins = {}): UnpluginInstance<
           (engine) => engine.stop(),
           () => undefined,
         )
-        .catch((error: unknown) => log.error({action: 'unplugin', message: 'stopping the engine failed', error}))
+        .catch((error: unknown) => log.error('stopping the engine failed', {action: 'unplugin', cause: error}))
         .then(() => {
           state.slot = {stage: 'idle'}
         })

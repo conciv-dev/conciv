@@ -1,11 +1,11 @@
 import {stat} from 'node:fs/promises'
 import {EventType} from '@tanstack/ai'
-import {Effect, Logger} from 'effect'
 import {describe, expect, it} from 'vitest'
 import type {ChatEvent} from '@conciv/types/chat-event-types'
 import {makeTextAdapter} from '@conciv/harness/adapters'
 import {runAdapterTurn} from '@conciv/simulation/ai-testkit'
 import {guardedAdapter} from '../../src/ai/run-guard.js'
+import {linesRuntime} from '../utils/runtime.js'
 
 describe('the run guard', () => {
   const started: ChatEvent = {type: EventType.RUN_STARTED, threadId: 'thread', runId: 'run'}
@@ -31,7 +31,7 @@ describe('the run guard', () => {
         ended.abort({type: EventType.RUN_ERROR, message: 'the run was ended'})
       },
       stop: () => stopped.abort(),
-      runtime: {runFork: () => undefined},
+      runtime: linesRuntime(),
     })
 
     const events = await runAdapterTurn(adapter, [{role: 'user', content: 'Hello'}])
@@ -67,7 +67,7 @@ describe('the run guard', () => {
       onNotStarted: () => undefined,
       onSilence: () => undefined,
       stop: () => stopped.abort(),
-      runtime: {runFork: () => undefined},
+      runtime: linesRuntime(),
     })
 
     const events = await runAdapterTurn(adapter, [{role: 'user', content: 'Hello'}])
@@ -99,15 +99,12 @@ describe('the run guard', () => {
       onNotStarted: () => undefined,
       onSilence: () => undefined,
       stop: () => stopped.abort(),
-      runtime: {
-        runFork: (effect) =>
-          Effect.runSync(effect.pipe(Effect.provide(Logger.layer([Logger.make(({message}) => logged.push(message))])))),
-      },
+      runtime: linesRuntime((level, fields) => logged.push([level, fields])),
     })
 
     const events = await runAdapterTurn(adapter, [{role: 'user', content: 'Hello'}])
 
     expect(events.map((event) => event.type)).toEqual([EventType.RUN_STARTED, EventType.RUN_FINISHED])
-    expect(logged).toEqual([['[ai] the adapter stream did not close in time', {closeMs: 5}]])
+    expect(logged).toEqual([['warn', {message: '[ai] the adapter stream did not close in time', closeMs: 5}]])
   })
 })

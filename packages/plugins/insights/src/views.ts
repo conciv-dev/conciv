@@ -4,6 +4,7 @@ import type {Context} from '@conciv/backend-plugin-api/effect/plugin'
 import {currentScope, fillRows, readOverview, readSeries, readServiceTotals, seriesEntries} from './procedures.js'
 import type {LiveView, ResultRow, Results, SeriesRow} from './rpc.js'
 import {openScope} from './scope.js'
+import {Log} from '@conciv/backend-plugin-api/effect'
 
 const LEASE_MS = 60_000
 
@@ -106,7 +107,7 @@ export const makeViews = Effect.fn('insights.views')(function* (
   const refresh = Effect.gen(function* () {
     sweep(yield* Clock.currentTimeMillis)
     yield* Effect.forEach([...watched], ([key, entry]) => refreshOne(key, entry), {discard: true})
-  }).pipe(Effect.catchCause((cause) => Effect.logError('[insights] recomputing the watched views failed', cause)))
+  }).pipe(Effect.catchCause((cause) => Log.error('[insights] recomputing the watched views failed', {cause})))
 
   yield* Queue.take(triggers).pipe(
     Effect.andThen(refresh),
