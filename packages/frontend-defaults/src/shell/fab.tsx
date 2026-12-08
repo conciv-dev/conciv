@@ -109,10 +109,7 @@ export function ShellFab(props: {
   )
   const badge = (): string | null => (props.locked() ? UNAUTHORIZED_BADGE : heldWaiting())
   const attending = () => props.working() || (!props.locked() && waitingLabel() !== null)
-  const rightHalf = createMemo(() => {
-    const box = props.boxes().launcher.box
-    return box.left + box.width / 2 >= props.layout.viewport().width / 2
-  })
+  const rightHalf = () => props.boxes().launcher.labelLeft
   return (
     <DraggableLauncher
       api={props.api}

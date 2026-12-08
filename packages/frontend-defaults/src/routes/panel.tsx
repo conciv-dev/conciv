@@ -74,17 +74,7 @@ function PanelLayout(): JSX.Element {
           inert={suppressed() !== undefined}
           aria-hidden={suppressed() === undefined ? undefined : true}
           style={panelStyle({place, look: look()})}
-          ref={(element) => {
-            panelChrome.frame(element)
-            place.layout.setPanel({
-              element,
-              watch: () => {
-                panelStyle({place, look: look()})
-                open()
-              },
-              fills: () => look() !== 'float' || place.dock.drawer() !== null,
-            })
-          }}
+          ref={panelChrome.frame}
           role="dialog"
           tabindex={-1}
           aria-label="conciv chat agent"

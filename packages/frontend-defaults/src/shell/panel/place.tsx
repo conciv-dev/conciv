@@ -38,14 +38,17 @@ const RESIZE_AT: Record<Axis, string> = {
   se: '!-bottom-2.5 !-right-2.5 !size-5',
   sw: '!-bottom-2.5 !-left-2.5 !size-5',
 }
-const DRAWER_BORDER: Record<TriggerEdge, string> = {
-  left: '-me-px',
-  right: '-ms-px',
-  top: '-mb-px',
-  bottom: '-mt-px',
+const HANDLE_LAYER = 'absolute z-3 pointer-events-none'
+const HANDLE_LAYER_CARD = '-inset-px'
+const HANDLE_LAYER_SHEET = 'inset-x-0 -top-px bottom-0'
+const HANDLE_LAYER_DRAWER: Record<TriggerEdge, string> = {
+  left: 'inset-y-0 start-0 -end-px',
+  right: 'inset-y-0 -start-px end-0',
+  top: 'inset-x-0 top-0 -bottom-px',
+  bottom: 'inset-x-0 -top-px bottom-0',
 }
 const SHEET_GRABBER = 'grid place-items-center select-none'
-export const SHEET_GRABBER_BAR = 'w-10 h-1 rounded-chat-pill bg-chat-line'
+const SHEET_GRABBER_BAR = 'w-10 h-1 rounded-chat-pill bg-chat-line'
 
 export type PanelLook = 'fill' | 'sheet' | 'float'
 
@@ -109,7 +112,7 @@ function placeStyle(options: {place: PanelPlace; look: PanelLook}): JSX.CSSPrope
 
 export function panelStyle(options: {place: PanelPlace; look: PanelLook}): JSX.CSSProperties | undefined {
   const style = placeStyle(options)
-  return options.place.size.api().resizing ? {...style, transition: 'none'} : style
+  return options.place.size.resizing() ? {...style, transition: 'none'} : style
 }
 
 export function PanelClip(props: ParentProps<{look: PanelLook}>): JSX.Element {
@@ -175,13 +178,14 @@ export function PanelHandles(props: {
   panel: () => HTMLElement | undefined
 }): JSX.Element {
   const sheet = () => props.look === 'sheet'
-  const border = () => {
+  const straddle = () => {
     const edge = props.place.dock.drawer()
-    return sheet() ? '-mt-px' : edge ? DRAWER_BORDER[edge] : '-m-px'
+    if (sheet()) return HANDLE_LAYER_SHEET
+    return edge ? HANDLE_LAYER_DRAWER[edge] : HANDLE_LAYER_CARD
   }
   return (
-    <div class={`absolute inset-0 z-3 pointer-events-none ${border()}`}>
-      <Show when={props.place.size.api().resizing}>
+    <div class={`${HANDLE_LAYER} ${straddle()}`}>
+      <Show when={props.place.size.resizing()}>
         <ResizeSelectionLock panel={props.panel} />
       </Show>
       <FloatingPanel.RootProvider value={props.place.size.api}>

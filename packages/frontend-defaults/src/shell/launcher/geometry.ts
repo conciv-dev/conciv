@@ -11,7 +11,7 @@ export type TriggerEdge = z.infer<typeof TriggerEdgeSchema>
 type TriggerCoords = {x: number; y: number}
 export type Point = TriggerCoords
 type Bounds = {minX: number; minY: number; maxX: number; maxY: number}
-export type SideEdge = Extract<TriggerEdge, 'left' | 'right'>
+type SideEdge = Extract<TriggerEdge, 'left' | 'right'>
 
 export const GUTTER = 16
 export const LAUNCHER_SIZE: Size = {width: 52, height: 52}
@@ -107,9 +107,9 @@ export function launcherBounds(options: {viewport: Size; launcher: Size}): Bound
   }
 }
 
-export function spotBox(options: {spot: Spot; viewport: Size; launcher: Size}): Box {
-  const {spot, launcher} = options
-  const bounds = launcherBounds(options)
+export function mascotBox(options: {spot: Spot; viewport: Size}): Box {
+  const {spot, viewport} = options
+  const bounds = launcherBounds({viewport, launcher: LAUNCHER_SIZE})
   const at =
     spot.kind === 'corner'
       ? cornerCoords({corner: spot.corner, bounds})
@@ -117,7 +117,18 @@ export function spotBox(options: {spot: Spot; viewport: Size; launcher: Size}): 
           x: toPixels({percent: spot.x, min: bounds.minX, max: bounds.maxX}),
           y: toPixels({percent: spot.y, min: bounds.minY, max: bounds.maxY}),
         }
-  return {left: at.x, top: at.y, ...launcher}
+  return {left: at.x, top: at.y, ...LAUNCHER_SIZE}
+}
+
+export function labelGrowsLeft({box, viewport}: {box: Box; viewport: Size}): boolean {
+  return box.left + box.width / 2 >= viewport.width / 2
+}
+
+export function spotBox(options: {spot: Spot; viewport: Size; launcher: Size}): Box {
+  const {launcher, viewport} = options
+  const mascot = mascotBox(options)
+  const left = labelGrowsLeft({box: mascot, viewport}) ? mascot.left + mascot.width - launcher.width : mascot.left
+  return {left, top: mascot.top, ...launcher}
 }
 
 export function tabBox(options: {edge: TriggerEdge; tab: number; viewport: Size; outside: boolean}): Box {
@@ -150,21 +161,25 @@ export function readSide({launcher, viewport}: {launcher: Box; viewport: Size}):
 
 export function panelBeside({
   launcher,
+  mascot = launcher,
   panel,
   side,
   viewport,
 }: {
   launcher: Box
+  mascot?: Box
   panel: Size
   side: Side
   viewport: Size
 }): Box {
   const width = Math.min(panel.width, Math.max(0, viewport.width - GUTTER * 2))
   const height = Math.min(panel.height, Math.max(0, viewport.height - GUTTER * 2))
-  const above = side.vertical === 'above'
   const lowerStart = launcher.top + launcher.height + GAP
-  const verticalRoom = above ? launcher.top - GAP - GUTTER : viewport.height - GUTTER - lowerStart
-  if (height > verticalRoom) {
+  const room = {above: launcher.top - GAP - GUTTER, below: viewport.height - GUTTER - lowerStart}
+  const other: Side['vertical'] = side.vertical === 'above' ? 'below' : 'above'
+  const roomier: Side['vertical'] = room.above >= room.below ? 'above' : 'below'
+  const fitting = [side.vertical, other].find((vertical) => height <= room[vertical])
+  if (!fitting) {
     const leftRoom = launcher.left - GAP - GUTTER
     const rightStart = launcher.left + launcher.width + GAP
     const rightRoom = viewport.width - GUTTER - rightStart
@@ -177,9 +192,10 @@ export function panelBeside({
       }
     }
   }
-  const fittedHeight = Math.min(height, Math.max(0, verticalRoom))
-  const top = above ? launcher.top - GAP - fittedHeight : lowerStart
-  const left = side.horizontal === 'right' ? launcher.left + launcher.width - width : launcher.left
+  const vertical = fitting ?? roomier
+  const fittedHeight = Math.min(height, Math.max(0, room[vertical]))
+  const top = vertical === 'above' ? launcher.top - GAP - fittedHeight : lowerStart
+  const left = side.horizontal === 'right' ? mascot.left + mascot.width - width : mascot.left
   return {
     width,
     height: fittedHeight,
@@ -188,11 +204,13 @@ export function panelBeside({
   }
 }
 
-export function pointSpot({at, bounds}: {at: Point; bounds: Bounds}): Spot {
+export function pointSpot({box, viewport}: {box: Box; viewport: Size}): Spot {
+  const bounds = launcherBounds({viewport, launcher: LAUNCHER_SIZE})
+  const left = labelGrowsLeft({box, viewport}) ? box.left + box.width - LAUNCHER_SIZE.width : box.left
   return {
     kind: 'point',
-    x: toPercent({pos: at.x, min: bounds.minX, max: bounds.maxX}),
-    y: toPercent({pos: at.y, min: bounds.minY, max: bounds.maxY}),
+    x: toPercent({pos: left, min: bounds.minX, max: bounds.maxX}),
+    y: toPercent({pos: box.top, min: bounds.minY, max: bounds.maxY}),
   }
 }
 

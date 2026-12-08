@@ -40,13 +40,11 @@ import {Link} from '../lib/link.js'
 import {useSettingsExitLink} from '../lib/view-link.js'
 import {useStartSession} from '../app/start-session.js'
 import {PositionMenu} from './panel/position-menu.js'
-import {SHEET_GRABBER_BAR} from './panel/place.js'
 
 const sessionRoute = getRouteApi('/panel/_authed/$sessionId')
 
 const RAIL = 'relative flex flex-col shrink-0 gap-2.5 p-3 border-be border-chat-line-soft'
 const RAIL_MOVABLE = 'cursor-grab active:cursor-grabbing'
-const GRIP = 'absolute top-0 inset-x-0 h-3 grid place-items-center cursor-grab active:cursor-grabbing'
 const TOOLBAR = 'flex items-center gap-1 h-8 pe-1.5'
 const LIGHTS = 'flex items-center gap-2 ps-2.5 pe-2.5'
 const LIGHT =
@@ -216,14 +214,9 @@ export function SessionHeader(props: {views: readonly StatusBarView[]}): JSX.Ele
 
   return (
     <header
-      class={`${RAIL}  ${panelChrome.place.movable() ? RAIL_MOVABLE : ''}`}
+      class={`${RAIL} ${panelChrome.place.movable() ? RAIL_MOVABLE : ''}`}
       {...(panelChrome.place.movable() ? panelChrome.place.api().getDragHandleProps({from: 'header'}) : {})}
     >
-      <Show when={panelChrome.place.movable()}>
-        <div class={GRIP} aria-hidden="true">
-          <span class={SHEET_GRABBER_BAR} />
-        </div>
-      </Show>
       <Popover.Root
         ids={{trigger: optionsId}}
         positioning={{placement: 'bottom-start'}}

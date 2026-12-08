@@ -46,6 +46,7 @@ export const SHORTCUT_SECTIONS: ShortcutSection[] = [
       {label: 'Panel height', keys: ['ArrowUp', 'ArrowDown'], when: 'On the height handle'},
       {label: 'Panel width', keys: ['ArrowLeft', 'ArrowRight'], when: 'On the width handle'},
       {label: 'Docked panel width', keys: ['ArrowLeft', 'ArrowRight'], when: 'On the docked panel edge'},
+      {label: 'Docked panel height', keys: ['ArrowUp', 'ArrowDown'], when: 'On the docked panel edge'},
       {
         label: 'Phone sheet height',
         keys: ['ArrowUp', 'ArrowDown'],

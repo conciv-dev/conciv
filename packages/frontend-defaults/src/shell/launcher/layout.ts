@@ -17,7 +17,6 @@ const MODIFIER_KEYS = ['Shift', 'Control', 'Alt', 'Meta', 'CapsLock']
 const INPUT_ATTRIBUTE = 'data-input'
 
 type HoldAt = {launcher: Element; pointerInside: boolean; holds: (active: Element) => boolean}
-type PanelWatch = {element: HTMLElement; watch: () => void; fills: () => boolean}
 
 function viewportWidth(): number {
   return document.documentElement.clientWidth || window.innerWidth
@@ -56,7 +55,7 @@ function focusHolds(at: HoldAt): boolean {
   return !!active && at.launcher.contains(active) && active.matches(':focus-visible') && at.holds(active)
 }
 
-export function createLauncherLayout(options: {panelMinWidth: () => number}) {
+export function createLauncherLayout() {
   const windowSize = createWindowSize()
   const viewport = createMemo(
     (): Size => {
@@ -78,7 +77,6 @@ export function createLauncherLayout(options: {panelMinWidth: () => number}) {
   const [held, setHeld] = createSignal(false)
   const [input, setInput] = createSignal<Input>({mode: 'pointer', key: ''}, {equals: sameInput})
   const [typing, setTyping] = createSignal(false)
-  const [panel, setPanel] = createSignal<PanelWatch | undefined>()
   const [focusCheck, setFocusCheck] = createSignal<HoldAt | null>(null)
   const hosts: {main: HTMLElement | null; frames: Set<HTMLElement>} = {main: null, frames: new Set()}
 
@@ -170,16 +168,6 @@ export function createLauncherLayout(options: {panelMinWidth: () => number}) {
     setInterval,
   )
 
-  const panelRect = (): DOMRect | null => {
-    const current = panel()
-    if (!current) return null
-    current.watch()
-    const {element} = current
-    return element.isConnected && element.getAttribute('aria-hidden') !== 'true'
-      ? element.getBoundingClientRect()
-      : null
-  }
-
   return {
     viewport,
     narrow,
@@ -194,12 +182,6 @@ export function createLauncherLayout(options: {panelMinWidth: () => number}) {
     addHost,
     frameHosts: (): ReadonlySet<HTMLElement> => hosts.frames,
     markInput,
-    setPanel,
-    panel: {
-      minWidth: options.panelMinWidth,
-      rect: panelRect,
-      fills: (): boolean => panel()?.fills() ?? false,
-    },
   }
 }
 

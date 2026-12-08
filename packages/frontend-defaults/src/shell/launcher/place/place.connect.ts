@@ -20,7 +20,7 @@ import {hotCorner, hotEdge, isDrawerPull, type Drag} from './place.drag.js'
 import {NUDGE} from './place.machine.js'
 import type {PlaceApi, PlaceService} from './place.types.js'
 
-const NO_DRAG = 'button, a, input, [data-part=positioner]'
+const NO_DRAG = 'button, a, input, textarea, [role=button], [data-no-drag], [data-part=positioner]'
 const FULL_PERCENT = 100
 
 function connect(service: PlaceService, normalize: typeof normalizeProps): PlaceApi {

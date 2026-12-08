@@ -17,7 +17,7 @@ import {
   type TriggerEdge,
 } from '../geometry.js'
 import type {Box, Size} from '../layout.js'
-import {readHome, type Floating, type Place} from '../place.js'
+import {readHome, type Floating, type Place, type Side} from '../place.js'
 
 const DRAG_THRESHOLD = 4
 const BREAKAWAY = 80
@@ -212,6 +212,15 @@ export function hotCorner({
   return corner === drag.snoozed ? null : corner
 }
 
+function releasedSide(options: {drag: Drag; home: Side; launcher: Box; viewport: Size}): Side {
+  const {drag, home, launcher, viewport} = options
+  const carried = drag.panel
+  if (!carried) return readSide({launcher, viewport})
+  if (carried.y >= drag.launcher.y + launcher.height) return {...home, vertical: 'below'}
+  if (carried.y + carried.height <= drag.launcher.y) return {...home, vertical: 'above'}
+  return home
+}
+
 export function releasePlace({
   drag,
   value,
@@ -220,6 +229,7 @@ export function releasePlace({
   open,
   dockAllowed,
   magnetic,
+  throwPlays,
   t,
 }: {
   drag: Drag
@@ -228,6 +238,7 @@ export function releasePlace({
   launcher: Size
   open: boolean
   dockAllowed: boolean
+  throwPlays: boolean
   magnetic: boolean
   t: number
 }): {value: Place; path: Point[]} {
@@ -236,7 +247,7 @@ export function releasePlace({
   const at = launcherAt(drag)
   const box = {left: at.x, top: at.y, ...launcher}
   const home = readHome(value)
-  const side = drag.panel ? home.side : readSide({launcher: box, viewport})
+  const side = releasedSide({drag, home: home.side, launcher: box, viewport})
   const corner = hotCorner({drag, viewport, launcher, magnetic})
   if (corner) return {value: {kind: 'floating', spot: {kind: 'corner', corner}, side}, path: []}
 
@@ -261,8 +272,10 @@ export function releasePlace({
     : null
   const floating: Floating = {
     kind: 'floating',
-    spot: pinned ? {kind: 'corner', corner: pinned} : pointSpot({at: end, bounds}),
+    spot: pinned
+      ? {kind: 'corner', corner: pinned}
+      : pointSpot({box: {left: end.x, top: end.y, ...launcher}, viewport}),
     side,
   }
-  return {value: floating, path}
+  return {value: floating, path: throwPlays ? path : []}
 }

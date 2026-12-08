@@ -2,7 +2,8 @@ import {createEffect, createMemo, on, type Accessor} from 'solid-js'
 import {isEqual} from 'es-toolkit'
 import {useMachine} from '@conciv/ui-kit-system/agent'
 import {playMorphBetween, type MorphPart} from '../../lib/morph.js'
-import {layoutBoxes, panelMinSize, type Boxes, type PartBox} from './boxes.js'
+import {layoutBoxes, type Boxes, type PartBox} from './boxes.js'
+import {panelMinSize} from '../panel/size.js'
 import {tabBox} from './geometry.js'
 import {remToPx, type Size} from './layout.js'
 import type {Place} from './place.js'
@@ -127,7 +128,7 @@ export function createPlace(options: {
       })
     return {...now, missed: panel ? null : painted.missed}
   }
-  const arrive = (painted: Painted, now: Painted, panel: HTMLElement | undefined): Painted => {
+  const morphFromPainted = (painted: Painted, now: Painted, panel: HTMLElement | undefined): Painted => {
     const spring = painted.drag?.moved === true && isDrawerPull(painted.drag, now.value)
     playBetween({elements: elements(panel), from: painted.boxes, to: now.boxes, spring})
     return {...now, missed: panelMissed({from: painted.boxes, to: now.boxes, panel})}
@@ -148,7 +149,7 @@ export function createPlace(options: {
         return now
       }
       const settled = !painted.drag && isEqual(value, painted.value) && open === painted.open
-      return settled ? settle(painted, now, panel) : arrive(painted, now, panel)
+      return settled ? settle(painted, now, panel) : morphFromPainted(painted, now, panel)
     }),
   )
   return {api, boxes}

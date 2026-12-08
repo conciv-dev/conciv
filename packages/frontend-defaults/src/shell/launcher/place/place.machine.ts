@@ -8,7 +8,7 @@ import {
   trackPointerMove,
 } from '@zag-js/dom-query'
 import {isEqual} from 'es-toolkit'
-import {LAUNCHER_SIZE, launcherBounds, pointSpot, readSide, spotBox, type TriggerCorner} from '../geometry.js'
+import {LAUNCHER_SIZE, mascotBox, pointSpot, readSide, spotBox, type TriggerCorner} from '../geometry.js'
 import {readHome, type Place, type Spot} from '../place.js'
 import * as dom from './place.dom.js'
 import {hotCorner, isDrawerPull, moveDrag, releasePlace, startDrag, type Drag} from './place.drag.js'
@@ -274,7 +274,7 @@ const machine = createMachine<PlaceSchema>({
         const {value, path} = releasePlace({
           ...inputs,
           drag,
-          open: inputs.open || reduced,
+          throwPlays: !reduced,
           magnetic: prop('magnetic') || event.shift,
           t: event.t,
         })
@@ -345,14 +345,11 @@ const machine = createMachine<PlaceSchema>({
       nudge(params) {
         const {event, context} = params
         if (event.type !== 'NUDGE') return
-        const {viewport, launcher} = dragInputs(params)
-        const box = spotBox({spot: readHome(context.get('value')).spot, viewport, launcher})
+        const {viewport} = dragInputs(params)
+        const mascot = mascotBox({spot: readHome(context.get('value')).spot, viewport})
         setSpot(
           params,
-          pointSpot({
-            at: {x: box.left + event.dx, y: box.top + event.dy},
-            bounds: launcherBounds({viewport, launcher}),
-          }),
+          pointSpot({box: {...mascot, left: mascot.left + event.dx, top: mascot.top + event.dy}, viewport}),
         )
       },
       pin(params) {

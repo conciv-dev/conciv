@@ -54,7 +54,7 @@ import {createPlace} from '../shell/launcher/place-runner.js'
 import {createPlaceStores} from '../shell/place-stores.js'
 import {createDock} from '../shell/panel/dock.js'
 import type {TriggerEdge} from '../shell/launcher/geometry.js'
-import {createPanelSize, panelMin} from '../shell/panel/size.js'
+import {createPanelSize} from '../shell/panel/size.js'
 import {type PanelPlace} from '../shell/panel/place.js'
 import {toRawHotkey} from '../lib/hotkey.js'
 import {hostFocusTarget} from '../lib/host-focus.js'
@@ -282,7 +282,7 @@ function RootChrome(props: {
   const quickMatch = latest(matchRoute({to: '/quick', pending: true}), matchRoute({to: '/quick'}))
   const closedMatch = latest(matchRoute({to: '/', pending: true}), matchRoute({to: '/'}))
   const loginMatch = latest(matchRoute({to: '/login', pending: true}), matchRoute({to: '/login'}))
-  const layout = createLauncherLayout({panelMinWidth: () => panelMin().width})
+  const layout = createLauncherLayout()
   const phone = layout.narrow
   const sheet = () => settings.surface !== 'dock' && phone()
   const shutterOpen = useLocation({select: (location) => location.search.open === true})
@@ -304,7 +304,7 @@ function RootChrome(props: {
         const prior = kept.place.value()
         kept.place.save(value)
         if (!panelOpen() && dockAllowed() && prior.kind !== value.kind) {
-          queueMicrotask(() => (value.kind === 'docked' ? tabEl : fabEl)?.focus())
+          focusWhenShown(() => (value.kind === 'docked' ? tabShown() : launcherVisible()))
         }
       },
     },
@@ -325,6 +325,9 @@ function RootChrome(props: {
     }),
     setOpen: (open) => void (open ? panel.open() : panel.close()),
   })
+  const tabShown = createMemo(() => launcherPlace.boxes().tab?.shown === true)
+  const launcherVisible = createMemo(() => launcherPlace.boxes().launcher.shown)
+  const focusWhenShown = createReaction(() => (tabShown() ? tabEl : fabEl)?.focus())
   const drawer = (): TriggerEdge | null => {
     const {drag, value} = launcherPlace.api()
     return !drag?.broke && value.kind === 'docked' && dockAllowed() && !phone() ? value.edge : null
@@ -340,6 +343,7 @@ function RootChrome(props: {
     sheet,
     dock,
     stored: {size: kept.size, sheet: kept.sheet, dockWidth: kept.dockWidth, dockHeight: kept.dockHeight},
+    close: () => void panel.close(),
   })
   const place: PanelPlace = {
     layout,
@@ -491,7 +495,7 @@ function RootChrome(props: {
   )
   const onKeyDown = (event: KeyboardEvent & {currentTarget: HTMLDivElement; target: Element}) => {
     if (event.key !== 'Escape' || layerTookEscape || layers.anyOpen()) return
-    if (panelSize.api().resizing) {
+    if (panelSize.resizing()) {
       panelSize.cancelResize(event)
       return
     }

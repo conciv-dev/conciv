@@ -3,9 +3,17 @@ import {makeEventListener} from '@solid-primitives/event-listener'
 import {Tooltip} from '@conciv/ui-kit-system'
 import type {DockHost} from '../panel/dock.js'
 import type {Boxes, PartBox} from './boxes.js'
-import {EDGE_TAB_BUTTON, EDGE_TAB_RING, EdgeTabFace, edgeTabName, edgeTabSlides, type EdgeTabState} from './edge-tab.js'
+import {
+  EDGE_TAB_BUTTON,
+  EDGE_TAB_RING,
+  EdgeTabFace,
+  edgeTabName,
+  edgeTabSlides,
+  type EdgeLabelGrowth,
+  type EdgeTabState,
+} from './edge-tab.js'
 import {isSideEdge, type TriggerCorner, type TriggerEdge} from './geometry.js'
-import type {LauncherLayout} from './layout.js'
+import type {Box, LauncherLayout, Size} from './layout.js'
 import type {PlaceApi} from './place/place.types.js'
 
 function holds(active: Element): boolean {
@@ -56,6 +64,12 @@ function markStyle(options: {edge: TriggerEdge; size: number}): JSX.CSSPropertie
   return isSideEdge(options.edge) ? {width: `${options.size}px`} : {height: `${options.size}px`}
 }
 
+function labelGrowth(options: {edge: TriggerEdge; box: Box; viewport: Size}): EdgeLabelGrowth {
+  const {edge, box, viewport} = options
+  if (isSideEdge(edge)) return edge === 'left' ? 'right' : 'left'
+  return box.left + box.width / 2 < viewport.width / 2 ? 'right' : 'left'
+}
+
 export function activateOnClick(button: HTMLElement, activate: () => void): void {
   makeEventListener(button, 'click', activate)
 }
@@ -83,12 +97,12 @@ export function DraggableLauncher(props: {
         {(tab) => (
           <Tooltip.Root
             ids={{trigger: tabId}}
-            disabled={edgeTabSlides({edge: tab().edge, state: tabState()})}
+            disabled={edgeTabSlides(tabState())}
             positioning={{strategy: 'fixed', placement: EDGE_TOOLTIP_SIDE[tab().edge], gutter: 6}}
           >
             <Tooltip.Trigger
               {...props.api().getTabProps()}
-              class={`${EDGE_TAB_BUTTON} ${edgeTabSlides({edge: tab().edge, state: tabState()}) ? EDGE_TAB_RING.onLabel : EDGE_TAB_RING.own} ${EDGE_TAB} ${EDGE_TAB_AT[tab().edge]} ${tab().shown ? EDGE_TAB_LIVE : EDGE_TAB_HIDDEN}`}
+              class={`${EDGE_TAB_BUTTON} ${edgeTabSlides(tabState()) ? EDGE_TAB_RING.onLabel : EDGE_TAB_RING.own} ${EDGE_TAB} ${EDGE_TAB_AT[tab().edge]} ${tab().shown ? EDGE_TAB_LIVE : EDGE_TAB_HIDDEN}`}
               style={{left: `${tab().box.left}px`, top: `${tab().box.top}px`}}
               aria-label={edgeTabName(tabState())}
               aria-hidden={!tab().shown || props.suppressed() !== undefined ? true : undefined}
@@ -99,7 +113,11 @@ export function DraggableLauncher(props: {
               inert={props.suppressed() !== undefined}
               ref={props.tabRef}
             >
-              <EdgeTabFace edge={tab().edge} state={tabState()} />
+              <EdgeTabFace
+                edge={tab().edge}
+                grows={labelGrowth({edge: tab().edge, box: tab().box, viewport: props.layout.viewport()})}
+                state={tabState()}
+              />
             </Tooltip.Trigger>
             <Tooltip.Positioner>
               <Tooltip.Content>{edgeTabName(tabState())}</Tooltip.Content>

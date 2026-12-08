@@ -2,7 +2,7 @@ import {Match, Show, Switch, type JSX} from 'solid-js'
 import ChevronRight from 'lucide-solid/icons/chevron-right'
 import LoaderCircle from 'lucide-solid/icons/loader-circle'
 import TriangleAlert from 'lucide-solid/icons/triangle-alert'
-import {isSideEdge, type SideEdge, type TriggerEdge} from './geometry.js'
+import {isSideEdge, type TriggerEdge} from './geometry.js'
 
 export const LOCKED_LABEL = 'Unauthorized. Authorize conciv'
 const IDLE_LABEL = 'Show conciv launcher'
@@ -39,12 +39,15 @@ const EDGE_LOCK_GAP: Record<TriggerEdge, string> = {
 }
 const EDGE_LABEL =
   'absolute inset-y-0 flex w-max items-center rounded-chat-surface-md bg-chat-accent pointer-events-none pointer-fine:group-hover:bg-chat-accent-hi pointer-fine:group-hover:shadow-chat-lg group-focus-visible:shadow-chat-lg edge-label-ring'
-const EDGE_LABEL_AT: Record<SideEdge, string> = {left: 'left-0', right: 'right-0'}
-const EDGE_LABEL_GLYPH = 'flex w-4.5 shrink-0 items-center justify-center'
+const EDGE_LABEL_AT: Record<EdgeLabelGrowth, string> = {right: 'left-0', left: 'right-0'}
+const EDGE_LABEL_GLYPH = 'flex shrink-0 items-center justify-center'
+const EDGE_LABEL_GLYPH_ACROSS = 'w-4.5'
+const EDGE_LABEL_GLYPH_ALONG = 'w-11'
 const EDGE_LABEL_CELL = 'min-w-0 overflow-hidden'
 const EDGE_LABEL_TEXT = 'block text-cap-box whitespace-nowrap pe-2.5 font-chat text-chat-sm font-medium'
 
 export type EdgeTabState = {locked: boolean; working: boolean; waiting: number}
+export type EdgeLabelGrowth = 'left' | 'right'
 
 type EdgeTabSignal = 'locked' | 'waiting' | 'working' | 'idle'
 
@@ -61,9 +64,9 @@ export function edgeTabName(state: EdgeTabState): string {
   return [IDLE_LABEL, ...working, ...waiting].join(', ')
 }
 
-export function edgeTabSlides(options: {edge: TriggerEdge; state: EdgeTabState}): boolean {
-  const signal = edgeTabSignal(options.state)
-  return isSideEdge(options.edge) && (signal === 'working' || signal === 'waiting')
+export function edgeTabSlides(state: EdgeTabState): boolean {
+  const signal = edgeTabSignal(state)
+  return signal === 'working' || signal === 'waiting'
 }
 
 function needsYou(count: number): string {
@@ -72,7 +75,10 @@ function needsYou(count: number): string {
 
 function EdgeSignal(props: {edge: TriggerEdge; state: EdgeTabState}): JSX.Element {
   return (
-    <Switch fallback={<ChevronRight class={EDGE_CHEVRON[props.edge]} aria-hidden="true" />}>
+    <Switch>
+      <Match when={edgeTabSignal(props.state) === 'idle'}>
+        <ChevronRight class={EDGE_CHEVRON[props.edge]} aria-hidden="true" />
+      </Match>
       <Match when={edgeTabSignal(props.state) === 'working'}>
         <LoaderCircle class={EDGE_SPINNER} aria-hidden="true" />
       </Match>
@@ -85,9 +91,9 @@ function EdgeSignal(props: {edge: TriggerEdge; state: EdgeTabState}): JSX.Elemen
   )
 }
 
-export function EdgeTabFace(props: {edge: TriggerEdge; state: EdgeTabState}): JSX.Element {
+export function EdgeTabFace(props: {edge: TriggerEdge; grows: EdgeLabelGrowth; state: EdgeTabState}): JSX.Element {
   const signal = () => edgeTabSignal(props.state)
-  const side = (): SideEdge | null => (isSideEdge(props.edge) ? props.edge : null)
+  const glyph = () => (isSideEdge(props.edge) ? EDGE_LABEL_GLYPH_ACROSS : EDGE_LABEL_GLYPH_ALONG)
   return (
     <>
       <span class={signal() === 'locked' ? EDGE_LOCK_SHOWN : EDGE_LOCK_GONE} aria-hidden="true">
@@ -99,24 +105,19 @@ export function EdgeTabFace(props: {edge: TriggerEdge; state: EdgeTabState}): JS
           </span>
         </span>
       </span>
-      <Show
-        when={edgeTabSlides({edge: props.edge, state: props.state}) && side()}
-        fallback={<EdgeSignal edge={props.edge} state={props.state} />}
-      >
-        {(at) => (
-          <span class={`${EDGE_LABEL} ${EDGE_LABEL_AT[at()]}`} aria-hidden="true">
-            <span class={EDGE_LABEL_GLYPH}>
-              <EdgeSignal edge={props.edge} state={props.state} />
-            </span>
-            <span class="edge-label-motion">
-              <span class={EDGE_LABEL_CELL}>
-                <span class={EDGE_LABEL_TEXT}>
-                  {signal() === 'waiting' ? needsYou(props.state.waiting) : WORKING_LABEL}
-                </span>
+      <Show when={edgeTabSlides(props.state)} fallback={<EdgeSignal edge={props.edge} state={props.state} />}>
+        <span class={`${EDGE_LABEL} ${EDGE_LABEL_AT[props.grows]}`} aria-hidden="true">
+          <span class={`${EDGE_LABEL_GLYPH} ${glyph()}`}>
+            <EdgeSignal edge={props.edge} state={props.state} />
+          </span>
+          <span class="edge-label-motion">
+            <span class={EDGE_LABEL_CELL}>
+              <span class={EDGE_LABEL_TEXT}>
+                {signal() === 'waiting' ? needsYou(props.state.waiting) : WORKING_LABEL}
               </span>
             </span>
           </span>
-        )}
+        </span>
       </Show>
     </>
   )

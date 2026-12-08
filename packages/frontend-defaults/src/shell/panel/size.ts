@@ -1,15 +1,17 @@
-import {createMemo, type Accessor} from 'solid-js'
+import {createMemo, untrack, type Accessor} from 'solid-js'
 import {z} from 'zod'
 import {useFloatingPanel, type FloatingPanelAxis} from '@conciv/ui-kit-system'
 import {clamp} from 'es-toolkit'
 import {PANEL} from '@internal/uno-preset/panel'
-import {isSideEdge, type TriggerEdge} from '../launcher/geometry.js'
-import type {DockHost} from './dock.js'
+import {GUTTER, isSideEdge, type TriggerEdge} from '../launcher/geometry.js'
+import {DOCK_MAX_FRACTION, type DockHost} from './dock.js'
 import type {Kept} from '../launcher/kept.js'
 import {remToPx, viewportHeight, type LauncherLayout, type Size} from '../launcher/layout.js'
-import {DOCK_MAX_FRACTION, GUTTER, panelMinSize, type Boxes} from '../launcher/boxes.js'
+import type {Boxes} from '../launcher/boxes.js'
 
 export const SHEET_DEFAULT = 0.7
+const PANEL_MIN: Size = {width: 22.5, height: 22.5}
+const COLLAPSE_BELOW: number | null = null
 
 export const PanelSizeSchema = z.object({width: z.number(), height: z.number()})
 export const SheetSchema = z.object({height: z.number()})
@@ -21,7 +23,11 @@ const HALF_PIXEL = 0.5
 
 export type Axis = FloatingPanelAxis
 
-export function panelMin(): Size {
+export function panelMinSize(rem: number): Size {
+  return {width: PANEL_MIN.width * rem, height: PANEL_MIN.height * rem}
+}
+
+function panelMin(): Size {
   return panelMinSize(remToPx(1))
 }
 
@@ -61,6 +67,7 @@ export function createPanelSize(options: {
   sheet: Accessor<boolean>
   dock: Pick<DockHost, 'drawer' | 'size' | 'minSize'>
   stored: {size: Kept<Size>; sheet: Kept<number>; dockWidth: Kept<number>; dockHeight: Kept<number>}
+  close: () => void
 }) {
   const {layout, boxes, dock, stored} = options
   const mode = (): ResizeMode => (options.sheet() ? 'sheet' : (dock.drawer() ?? 'float'))
@@ -108,13 +115,21 @@ export function createPanelSize(options: {
     return isSideEdge(look) ? stored.dockWidth : stored.dockHeight
   }
 
+  const floor = createMemo((): Size => {
+    const limits = min()
+    return mode() === 'float' && COLLAPSE_BELOW !== null ? {...limits, height: 0} : limits
+  })
+
+  const collapses = (look: ResizeMode, next: Size): boolean =>
+    look === 'float' && COLLAPSE_BELOW !== null && next.height < COLLAPSE_BELOW
+
   function setSize(look: ResizeMode, next: Size) {
     if (look === 'float') {
       const visible = size()
       const saved = stored.size.value()
       stored.size.set({
         width: next.width === visible.width ? saved.width : next.width,
-        height: next.height === visible.height ? saved.height : next.height,
+        height: next.height === visible.height ? saved.height : Math.max(next.height, min().height),
       })
     } else if (look === 'sheet') {
       const height = viewport().height
@@ -131,7 +146,7 @@ export function createPanelSize(options: {
       return size()
     },
     get minSize() {
-      return min()
+      return floor()
     },
     get maxSize() {
       return max()
@@ -143,15 +158,27 @@ export function createPanelSize(options: {
       setSize(look, details.size)
       if (save) currentStore(look).save()
     },
-    onSizeChangeEnd() {
-      currentStore(mode()).save()
+    onSizeChangeEnd(details) {
+      const look = mode()
+      if (!collapses(look, details.size)) {
+        currentStore(look).save()
+        return
+      }
+      currentStore(look).discard()
+      options.close()
     },
   })
+
+  const resizing = createMemo((wasResizing: boolean) => {
+    const now = api().resizing
+    if (wasResizing && !now) untrack(() => currentStore(mode()).discard())
+    return now
+  }, false)
 
   const awayAxis = (): 'n' | 's' => (placed().vertical === 'above' ? 'n' : 's')
   const towardAxis = (): 'w' | 'e' => (placed().horizontal === 'right' ? 'w' : 'e')
   const offered = createMemo<Axis[]>((held) => {
-    if (api().resizing) return held
+    if (resizing()) return held
     const look = mode()
     if (look !== 'float') return [look === 'sheet' ? 'n' : DRAWER_AXIS[look]]
     const width = moves({length: placed().width, min: min().width, most: max().width})
@@ -165,7 +192,7 @@ export function createPanelSize(options: {
   }, [])
 
   function resizeByKey({axis, event}: {axis: Axis; event: KeyboardEvent}): void {
-    if (!(axis === 'n' || axis === 's' || axis === 'e' || axis === 'w') || api().resizing) return
+    if (!(axis === 'n' || axis === 's' || axis === 'e' || axis === 'w') || resizing()) return
     const keys = ARROWS[axis]
     const direction = keyStep({key: event.key, ...keys})
     if (!direction) return
@@ -189,9 +216,7 @@ export function createPanelSize(options: {
 
   function cancelResize(event: KeyboardEvent & {currentTarget: HTMLElement; target: Element}): void {
     const keydown = api().getContentProps().onKeyDown
-    if (typeof keydown !== 'function') return
-    keydown(event)
-    queueMicrotask(() => currentStore(mode()).discard())
+    if (typeof keydown === 'function') keydown(event)
   }
 
   const resetSize = (): void => {
@@ -205,6 +230,7 @@ export function createPanelSize(options: {
 
   return {
     placed,
+    resizing,
     min,
     max,
     api,
