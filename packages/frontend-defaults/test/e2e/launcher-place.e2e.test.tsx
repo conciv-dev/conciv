@@ -21,6 +21,7 @@ import {
   pointAway,
   pressAndMove,
   reload,
+  recordRulers,
   rulersBy,
 } from '../utils/launcher-place.js'
 
@@ -112,7 +113,10 @@ describe('docking on every edge and leaving the dock', () => {
     expect(reloaded.querySelectorAll('[data-part=ruler]')).toHaveLength(2)
     await browserUserEvent.hover(widthHandle)
     await expect.poll(() => rulersBy(reloaded, widthHandle)[0]?.ticks).toBe('10px')
-    expect(rulersBy(reloaded, widthHandle)[0]?.look).not.toBe(restingSide?.look)
+    const [litSide] = rulersBy(reloaded, widthHandle)
+    expect(litSide?.colour).not.toBe(restingSide?.colour)
+    expect([litSide?.lines, litSide?.layer]).toEqual([restingSide?.lines, restingSide?.layer])
+    expect(restingSide?.lines).toContain('repeating-linear-gradient')
     expect(rulersBy(reloaded, heightHandle)).toEqual([restingTop])
     await browserUserEvent.hover(corner)
     await expect.poll(() => rulersBy(reloaded, corner).map((ruler) => ruler?.ticks)).toEqual(['10px', '10px'])
@@ -712,6 +716,22 @@ describe('moving between places', () => {
     expect(rounded(partIn(frames.at(-1), part)?.box ?? {left: 0, top: 0, width: 0, height: 0})).toEqual(box)
   }
 
+  function expectRulerTransition(samples: Awaited<ReturnType<typeof recordRulers>>, ticks: {from: string; to: string}) {
+    const rulers = samples.map(([ruler]) => ruler)
+    const first = rulers.at(0)
+    const last = rulers.at(-1)
+    expect([first?.ticks, last?.ticks]).toEqual([ticks.from, ticks.to])
+    const ends = [parseFloat(ticks.from), parseFloat(ticks.to)]
+    const between = rulers.filter((ruler) => {
+      const length = parseFloat(ruler?.ticks ?? '')
+      return length > Math.min(...ends) && length < Math.max(...ends)
+    })
+    const blending = rulers.filter((ruler) => ruler?.colour !== first?.colour && ruler?.colour !== last?.colour)
+    expect(between.length).toBeGreaterThan(1)
+    expect(blending.length).toBeGreaterThan(1)
+    expect(new Set(rulers.map((ruler) => `${ruler?.lines} ${ruler?.layer}`)).size).toBe(1)
+  }
+
   async function preferMotion(value: 'reduce' | 'no-preference'): Promise<void> {
     const reduced = matchMedia('(prefers-reduced-motion: reduce)')
     if (reduced.matches === (value === 'reduce')) return
@@ -873,5 +893,12 @@ describe('moving between places', () => {
     await browserUserEvent.keyboard('{Escape}')
     await letGo()
     await expect.poll(() => boxOn(framed)).toEqual(floatingBox)
+
+    const widthHandle = screen.getByRole('separator', {name: 'Resize chat width'})
+    const lighting = await recordRulers(framed, widthHandle, () => browserUserEvent.hover(widthHandle))
+    expectRulerTransition(lighting, {from: '4px', to: '10px'})
+    const dimming = await recordRulers(framed, widthHandle, pointAway)
+    expectRulerTransition(dimming, {from: '10px', to: '4px'})
+    expect(dimming.at(-1)).toEqual(lighting.at(0))
   })
 })

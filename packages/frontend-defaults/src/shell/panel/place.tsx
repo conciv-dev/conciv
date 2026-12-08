@@ -26,9 +26,9 @@ const PANEL_CLOSING = 'pointer-events-none invisible trans-pop-out opacity-0 tra
 const PANEL_DOCKED_OPEN = 'pointer-events-auto visible'
 const PANEL_DOCKED_CLOSED = 'pointer-events-none invisible'
 
-const RULER = 'absolute pointer-events-none trans-morph'
-const RULER_X = 'inset-inline-0 h-1.25 bg-perforation-x lit:h-2.5 lit:bg-perforation-x-lit'
-const RULER_Y = 'inset-block-0 w-1 -z-1 bg-perforation-y lit:w-2.5 lit:z-1 lit:bg-perforation-y-lit'
+const RULER = 'absolute pointer-events-none bg-chat-perforation lit:bg-chat-accent trans-ruler'
+const RULER_X = 'inset-inline-0 h-1.25 mask-perforation-x lit:h-2.5'
+const RULER_Y = 'inset-block-0 w-1 -z-1 mask-perforation-y lit:w-2.5'
 const RULER_AT: Record<RulerAxis, string> = {
   n: `top-0 ${RULER_X}`,
   s: `bottom-0 ${RULER_X}`,
@@ -39,10 +39,10 @@ const RESIZE = 'focus-visible:outline-none'
 const BENT_BAND = 'absolute inset-0 z-2 pointer-events-none'
 const BENT_BORDER = 'bg-chat-line'
 const BENT_RULER: Record<TriggerEdge, string> = {
-  left: 'bg-perforation-y',
-  right: 'bg-perforation-y',
-  top: 'bg-perforation-x',
-  bottom: 'bg-perforation-x',
+  left: 'bg-chat-perforation mask-perforation-y',
+  right: 'bg-chat-perforation mask-perforation-y',
+  top: 'bg-chat-perforation mask-perforation-x',
+  bottom: 'bg-chat-perforation mask-perforation-x',
 }
 const BORDER_PX = 1
 const RULER_REM: Record<TriggerEdge, number> = {left: 0.25, right: 0.25, top: 0.3125, bottom: 0.3125}
