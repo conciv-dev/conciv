@@ -1,6 +1,6 @@
 # Logging: one way, owned by `@internal/log`
 
-Status: done (2026-12-08), on `feat/engine-logs-through-evlog` for PR #1473. No follow-up issues. The rounds that built it (B1 to B7) and what they changed beyond this spec are listed under "As built" at the end.
+Status: done (2026-12-08), on `feat/engine-logs-through-evlog` for PR #1473. No follow-up issues. The rounds that built it (B1 to B8) and what they changed beyond this spec are listed under "As built" at the end.
 
 ## Problem
 
@@ -150,6 +150,8 @@ What differs from the decisions above, and why:
 - A kept event stores no `requestLogs` entry below the engine's level (the engine's enrich filters them).
 - A unit is a row only when it has something to say: a unit (`unit`, and an HTTP request's `requestUnits`) that holds no error, no warning and no `requestLogs` entry the enrich keeps is discarded when it ends (`LogSettings.discardUnitWithNothingToSay`). In the real app at `debug` the empty bundler-hook and handler units filled the store with 2,000 rows in about 90 seconds. An rpc call stays a row at its level.
 - A retention cleanup (`logs.cleanup`, `history.cleanup`) runs once at start and then on its cron: `Effect.repeat` already runs its effect once before it steps the schedule (`effect/dist/Effect.js:6155`), so the extra first run that preceded it is gone (a bug on main).
+- An HTTP request unit with a streamed response (the MCP route answers with `text/event-stream`) is judged when its body ends: `requestUnits` binds evlog's `bindStreamingResponseLifecycle` itself and discards an empty unit before it calls `finish`, which emits. Before, it handed the response to evlog's `finishResponse`, which emits on body end with no hook first, so an `mcp.request` that logged nothing (initialize, `tools/list`) was a row.
+- A retention cleanup run that fails is caught inside its unit and logged with `Log.error` and its cause, and the schedule goes on; before, `Effect.ignore` around the whole `Effect.repeat` ended the schedule at the first failed run (a bug on main, latent: both callers catch their own failures today).
 - A streamed rpc call is judged when its stream ends.
 - The harness logs through a logger the engine hands it; a promise plugin logs with `ctx.log`, which joins the open unit.
 - Two pre-existing races surfaced and were fixed: two inbox wakes of one session could both start a run, and a stopping engine could start a run after its database closed. A stopping engine now wakes no session; the queued input waits for the next start.

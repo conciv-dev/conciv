@@ -66,7 +66,8 @@ Browser code (`client`, `frontend-*`, `app`, `ui-kit-*`, plugins' `.tsx`) never 
   error, else `warn` when it warned, else `info`) is below the engine's level, the event is discarded. A unit is a row
   only when it has something to say: one that holds no error, no warning and no `requestLogs` entry at or above the
   engine's level (the entries the enrich keeps) is discarded too, so a handled event whose handler logged nothing
-  stores no row (`LogSettings.discardUnitWithNothingToSay`, run by `unit` and `requestUnits`). A unit that fails
+  stores no row (`LogSettings.discardUnitWithNothingToSay`, run by `unit` and `requestUnits`, which judges a streamed
+  response when its body ends, before evlog emits). A unit that fails
   is still emitted (evlog keeps error events). At `off` no unit is opened. An rpc call is judged by its level only (it is a row even when it logged nothing) when its
   procedure returns, or, for a streamed procedure, when its stream ends (done, cancelled or failed; `makeEngineLevelGate`
   wraps the output iterator with `@orpc/shared`'s `wrapAsyncIterator`, as `@orpc/evlog` does to finish the event), so a
