@@ -19,7 +19,7 @@ Part of [conciv](https://github.com/conciv-dev/conciv).
 
 ## Observability
 
-The engine's Effect spans (`Effect.fn` and `Effect.withSpan`) and Effect logs are exported over OTLP/HTTP when `OTEL_EXPORTER_OTLP_ENDPOINT` is set (`src/util/observability.ts`, `src/util/observability/otlp.ts`). With it unset nothing is exported.
+The engine's Effect spans (`Effect.fn` and `Effect.withSpan`) and Effect logs are exported over OTLP/HTTP when `OTEL_EXPORTER_OTLP_ENDPOINT` is set (`src/util/observability.ts`, `otlp.ts` of `@internal/log/server`). With it unset nothing is exported.
 
 - `OTEL_EXPORTER_OTLP_ENDPOINT`: the collector's base URL; traces go to `<endpoint>/v1/traces`, logs to `<endpoint>/v1/logs`.
 - `OTEL_EXPORTER_OTLP_HEADERS`: `key=value` pairs, comma separated, sent with every export (for example an auth header).
@@ -33,19 +33,19 @@ or any `settings.set`), the config's `logLevel` and `logRedact`, then `error` an
 value that does not decode fails the start with a config error naming the variable. The engine reads the two settings
 files before observability starts (`savedLogs` in `@conciv/home/log-settings`, the one reader every Node logger uses), so a saved setting applies
 from the first log line, and follows every later change to either file without a restart: `settings.logs` (`engine/settings/settings-storage.ts`)
-is a stream of the effective value, which `LogSettings.follow` (`src/util/observability/log-settings.ts`) runs in the
+is a stream of the effective value, which `LogSettings.follow` (`log-settings.ts` of `@internal/log/server`) runs in the
 observability scope, applying it to this engine's own evlog options before it publishes the value on
 `LogSettings.changes`. The engine never calls evlog's `initLogger`: evlog's global config belongs to the process that
 hosts the engine (the bundler host, `conciv-try`, the CLI), which sets the terminal's format and its own level, so two
 engines in one process each keep their own level, redaction and drains. Every engine log line is an evlog event: an `Effect.log*` inside an rpc call
 lands on that call's wide event (`evlog/effect`'s `loggerLayer`), and every other one, plugins' included (a plugin host
-copies the engine's loggers), goes through `evlogLoggerLayer` of `@conciv/errors/effect-log` to the engine's `LogSettings.log` with
+copies the engine's loggers), goes through `evlogLoggerLayer` of `@internal/log` to the engine's `LogSettings.log` with
 `service: 'conciv-engine'`, the line's `Cause` as `error` (its first failure, else its first defect) with every other failure and defect in `suppressed`, and, inside a span that does not disable propagation, the span's `traceId` and `spanId` (so its OTLP record links to the trace), and the widget's `logs.write` events go there too with their own `timestamp` and `service`
 and `source: 'client'`. `LogSettings.log` keeps a line when evlog's `isLevelEnabled` says it is at the engine's level
 (a line below it is never built into an event) and hands it to evlog's `runEnrichAndDrain` with the engine's drain and
-redaction. Each rpc call is one wide event of this engine's own `@orpc/evlog` plugin (titled `rpc <method>`), built with
+redaction. Each rpc call is one wide event of this engine's own `@orpc/evlog` plugin (`rpcEventsPlugin` of `@internal/log/server`, titled `rpc <method>`), built with
 the engine's drain, an enricher that stamps the service and `source: 'engine'` and masks with
-evlog's `redactEvent` when redaction is on, and the engine's `exclude` list, which holds every route (`/**`) while the level is `off`, so at `off` no rpc call gets a logger and nothing of it is printed or stored. The engine's oRPC middleware `makeEngineLevelGate` (`engine/api/rpc/mount.ts`) runs around every procedure: once the procedure returns, it reads the call's level from `@orpc/evlog`'s request logger (`getEvlogLogger`) the way evlog's emit does (`fatal`, else `error` when the call holds an error, else `warn` when it warned, else `info`) and calls `discard()` when that level is below the engine's. So at `warn` a call that only logged `info` is neither printed nor stored, and a call that warned (a harness whose model list failed in `meta.models`) is printed, stored and sent over OTLP at `warn`. A call that ends holding an error is the one exception evlog keeps whatever its level: a declared error (`warn`) or a call the client let go (`info`) is still printed on the terminal when the engine's level is above it, and the drain keeps it out of the store and OTLP. The terminal is evlog's own output (pretty outside production, one JSON object per event when `NODE_ENV` is `production`;
+evlog's `redactEvent` when redaction is on, and the engine's `exclude` list, which holds every route (`/**`) while the level is `off`, so at `off` no rpc call gets a logger and nothing of it is printed or stored. The engine's oRPC middleware `makeEngineLevelGate` (`@internal/log/server`, mounted in `engine/api/rpc/router.ts`) runs around every procedure: once the procedure returns, it reads the call's level from `@orpc/evlog`'s request logger (`getEvlogLogger`) the way evlog's emit does (`fatal`, else `error` when the call holds an error, else `warn` when it warned, else `info`) and calls `discard()` when that level is below the engine's. So at `warn` a call that only logged `info` is neither printed nor stored, and a call that warned (a harness whose model list failed in `meta.models`) is printed, stored and sent over OTLP at `warn`. A call that ends holding an error is the one exception evlog keeps whatever its level: a declared error (`warn`) or a call the client let go (`info`) is still printed on the terminal when the engine's level is above it, and the drain keeps it out of the store and OTLP. The terminal is evlog's own output (pretty outside production, one JSON object per event when `NODE_ENV` is `production`;
 info and debug on stdout, warnings and errors on stderr), and its drains are the other outputs: the store, OTLP and the `logDrain` a host passes to `start` (an evlog `DrainContext` drain that gets exactly what the store gets; `conciv-try` passes its stderr JSON drain, the dev server hosts pass none)
 (`evlog/otlp`, when an endpoint is set, flushed when the engine stops). At any level other than `off` every
 event is stored in the engine database's `log_events` table (`src/util/observability/log-store.ts`, shaped as
@@ -82,7 +82,7 @@ level, and it is never stored.
 - `CONCIV_LOG_REDACT`: Effect's `Config.Boolean`: `true`, `yes`, `on`, `1` or `y` turns log redaction on, `false`, `no`, `off`, `0` or `n` turns it off.
 
 Logs are written as they are by default: conciv is a devtool, so emails, paths and tokens stay. Redaction is off unless
-turned on, and then every conciv logger masks with one rule set, `LOG_REDACTION` in `@conciv/errors` (evlog's `bearer`,
+turned on, and then every conciv logger masks with one rule set, `LOG_REDACTION` in `@internal/log` (evlog's `bearer`,
 `iban`, `creditCard`, `ipv4`, `phone`, `jwt` and `secrets`, plus an email pattern that masks an email in a URL or path segment
 but leaves a Vite dep path or a pnpm store path intact), each match replaced by `[REDACTED]`. `logs.level` streams the
 effective `{level, redact}`, with where each comes from (`from`: `env`, `project`, `global`, `config` or `default`), the
