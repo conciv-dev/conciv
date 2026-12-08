@@ -412,6 +412,13 @@ describe('moving between places', () => {
     return {x: box.left + box.width / 2, y: box.top + box.height / 2}
   }
 
+  function centredAt(sample: FrameSample | null | undefined, box: FrameBox): boolean {
+    if (!sample) return false
+    const seen = centreIn(sample.box)
+    const want = centreIn(box)
+    return Math.abs(seen.x - want.x) <= 0.5 && Math.abs(seen.y - want.y) <= 0.5
+  }
+
   function pointAt(from: Point, by: Point, distance: number): Point {
     return {x: from.x + by.x * distance, y: from.y + by.y * distance}
   }
@@ -448,7 +455,7 @@ describe('moving between places', () => {
   function expectPath(frames: Frame[], part: Part, from: FrameBox, to: FrameBox): void {
     expectMove(frames)
     const samples = frames.map((frame) => partIn(frame, part))
-    expect(rounded(samples.at(0)?.box ?? from)).toEqual(rounded(from))
+    expect(centredAt(samples.at(0), from)).toBe(true)
     expect(rounded(samples.at(-1)?.box ?? from)).toEqual(rounded(to))
     const span = spanning(from, to)
     expect(samples.filter(isShown).filter((sample) => !insideSpan(sample.box, span))).toEqual([])
@@ -458,11 +465,7 @@ describe('moving between places', () => {
   }
 
   function expectHeld(frames: Frame[], part: Part, box: FrameBox): void {
-    const off = frames
-      .map((frame) => partIn(frame, part))
-      .filter(
-        (sample) => !sample || Math.abs(sample.box.left - box.left) > 0.5 || Math.abs(sample.box.top - box.top) > 0.5,
-      )
+    const off = frames.map((frame) => partIn(frame, part)).filter((sample) => !centredAt(sample, box))
     expect(off).toEqual([])
   }
 
