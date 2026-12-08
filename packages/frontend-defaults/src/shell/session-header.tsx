@@ -44,7 +44,7 @@ import {PositionMenu} from './panel/position-menu.js'
 const sessionRoute = getRouteApi('/panel/_authed/$sessionId')
 
 const RAIL = 'relative flex flex-col shrink-0 gap-2.5 p-3 border-be border-chat-line-soft'
-const RAIL_MOVABLE = 'cursor-grab active:cursor-grabbing'
+const RAIL_MOVABLE = 'touch-none cursor-grab active:cursor-grabbing'
 const TOOLBAR = 'flex items-center gap-1 h-8 pe-1.5'
 const LIGHTS = 'flex items-center gap-2 ps-2.5 pe-2.5'
 const LIGHT =
