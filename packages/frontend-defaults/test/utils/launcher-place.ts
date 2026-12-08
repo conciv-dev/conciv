@@ -6,10 +6,12 @@ import type {ConcivSettingsInit} from '@conciv/types/config-types'
 import {recordSettling} from './frames.js'
 import {mountShell} from './mount-shell.js'
 import {returningUser} from './returning-user.js'
+import {deployWatchPlugin} from './sample-plugins.js'
 
 type Point = {x: number; y: number}
 
 const HALF_PX = 0.5
+const MASCOT_WIDTH = 52
 
 export const SETTINGS: ConcivSettingsInit = {modal: {position: 'bottom-right'}}
 export const PANEL = {name: 'conciv chat agent'}
@@ -179,4 +181,35 @@ export async function reopenOverDelayedLoader(user: UserEvent, pane: HTMLElement
   await user.click(await screen.findByRole('button', {name: 'Open conciv chat'}))
   expect(await screen.findByRole('dialog', PANEL)).toBeVisible()
   expect(within(pane).getByRole('progressbar')).toBeVisible()
+}
+
+export async function holdLabelledStackFlipped(user: UserEvent): Promise<ReturnType<typeof boxOn>> {
+  cleanup()
+  await mountShell({
+    engine: returningUser({
+      'panel-size': {width: 500, height: 400},
+      magnetic: {on: false},
+      'launcher-spot': {
+        kind: 'floating',
+        spot: {kind: 'point', x: 55, y: 10},
+        side: {vertical: 'below', horizontal: 'left'},
+      },
+    }),
+    initialEntries: ['/panel?open=true'],
+    settings: SETTINGS,
+    plugins: [deployWatchPlugin],
+  })
+  const stacked = await screen.findByRole('dialog', PANEL)
+  await user.type(await screen.findByRole('textbox', {name: 'Message the conciv agent'}), '/deployed')
+  await user.click(await screen.findByRole('option', {name: '/deployed'}))
+  const labelled = await screen.findByRole('button', {name: 'Minimize conciv chat, The deploy finished'})
+  await expect.poll(() => boxOn(labelled).width).toBeGreaterThan(MASCOT_WIDTH)
+  await pointAway()
+  await expect.poll(() => edgesOn(labelled).bottom < edgesOn(stacked).top).toBe(true)
+  const grip = {x: edgesOn(stacked).left + 200, y: edgesOn(stacked).top + 20}
+  expect(document.elementFromPoint(grip.x, grip.y)?.closest('header')?.closest('[role=dialog]')).toBe(stacked)
+  await browserUserEvent.pointer([{coords: grip, keys: '[MouseLeft>]'}, {coords: {x: grip.x, y: grip.y - 140}}])
+  await expect.poll(() => edgesOn(labelled).top > edgesOn(stacked).bottom).toBe(true)
+  expect(boxOn(stacked).left).toBe(edgesOn(labelled).right - MASCOT_WIDTH)
+  return boxOn(stacked)
 }
