@@ -1,4 +1,4 @@
-import {log} from 'evlog'
+import {log} from '@internal/log'
 import {checkEngines, type EngineRow} from '@conciv/home'
 import {z} from 'zod'
 import {createMCPClient, type MCPClient} from '@tanstack/ai-mcp'
@@ -130,7 +130,7 @@ export async function withEngineMcp<Value>(
     await client
       .close()
       .catch((error: unknown) =>
-        log.error({action: 'engine mcp', message: 'closing the engine MCP client failed', error}),
+        log.error('closing the engine MCP client failed', {action: 'engine mcp', cause: error}),
       )
   }
 }

@@ -1,4 +1,5 @@
-import {log, type EvlogError} from 'evlog'
+import type {EvlogError} from 'evlog'
+import {log} from '@internal/log'
 import {drainHostLogToEngine, readHostLogs} from './host-log.js'
 import {Effect, Exit, Scope} from 'effect'
 import {dirname, isAbsolute, join, posix, relative, resolve, sep} from 'node:path'
@@ -85,11 +86,10 @@ async function importSolidCompiler(): Promise<Rolldown.RolldownPluginOption> {
     return solid()
   } catch (error) {
     if (!(error instanceof Error && 'code' in error && error.code === 'ERR_MODULE_NOT_FOUND')) throw error
-    log.warn({
-      action: 'unplugin',
-      message:
-        "install unplugin-solid so vite pre-bundles the widget's solid dependencies instead of serving them file by file",
-    })
+    log.warn(
+      "install unplugin-solid so vite pre-bundles the widget's solid dependencies instead of serving them file by file",
+      {action: 'unplugin'},
+    )
     return undefined
   }
 }
@@ -146,11 +146,10 @@ async function writeScanEntry(root: string, files: readonly string[]): Promise<r
     await writeFile(path, source, 'utf8')
     return [path]
   } catch (error) {
-    const cause = error instanceof Error ? error.message : String(error)
-    log.warn({
+    log.warn("could not write the file, so vite's dependency scan may miss a widget file in an ignored folder", {
       action: 'unplugin',
-      message: `could not write the file, so vite's dependency scan may miss a widget file in an ignored folder: ${cause}`,
       path,
+      cause: error,
     })
     return files
   }
@@ -299,7 +298,7 @@ function isClaimApplied(server: ViteDevServer, claimed: readonly string[]): bool
 }
 
 function logClaimFailure(error: unknown): void {
-  log.error({action: 'unplugin', message: "could not read the project's packages a plugin claims", error})
+  log.error("could not read the project's packages a plugin claims", {action: 'unplugin', cause: error})
 }
 
 async function followBundlerChange(server: ViteDevServer, engine: Engine): Promise<void> {
@@ -353,7 +352,7 @@ function acquireEngine(
             catch: (cause) => unpluginErrors.ENGINE_STOP_FAILED(causeFrom(cause)),
           }).pipe(
             Effect.catch((failure) =>
-              Effect.sync(() => log.error({action: 'unplugin', message: failure.message, error: failure})),
+              Effect.sync(() => log.error(failure.message, {action: 'unplugin', cause: failure})),
             ),
           ),
         (settle) =>
