@@ -168,3 +168,15 @@ export async function choosePlace(user: UserEvent, name: string): Promise<void> 
   await browserUserEvent.click(screen.getByRole('button', {name: 'Panel position'}))
   await user.click(await screen.findByRole('menuitemradio', {name}))
 }
+
+export async function reopenOverDelayedLoader(user: UserEvent, pane: HTMLElement): Promise<void> {
+  expect(await within(pane).findByRole('progressbar', {hidden: true})).not.toBeVisible()
+  expect(await within(pane).findByRole('progressbar')).toBeVisible()
+  await expect
+    .poll(() => pane.getAnimations({subtree: true}).some((animation) => animation.playState === 'finished'))
+    .toBe(true)
+  await user.click(button('Minimize conciv chat'))
+  await user.click(await screen.findByRole('button', {name: 'Open conciv chat'}))
+  expect(await screen.findByRole('dialog', PANEL)).toBeVisible()
+  expect(within(pane).getByRole('progressbar')).toBeVisible()
+}

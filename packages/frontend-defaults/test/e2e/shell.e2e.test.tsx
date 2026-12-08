@@ -28,6 +28,7 @@ import {
   pointAway,
   pressAndMove,
   reload,
+  reopenOverDelayedLoader,
 } from '../utils/launcher-place.js'
 
 describe('the panel size', () => {
@@ -878,8 +879,7 @@ describe('a plugin tab, its dialogs and its overlay', () => {
 
     await user.click(await screen.findByRole('tab', {name: 'Shelf'}))
     const shelfPanel = screen.getByRole('tabpanel', {name: 'Shelf'})
-    expect(await within(shelfPanel).findByRole('progressbar', {hidden: true})).not.toBeVisible()
-    expect(await within(shelfPanel).findByRole('progressbar')).toBeVisible()
+    await reopenOverDelayedLoader(user, shelfPanel)
     shelfChunk.resolve({default: () => <p>Three books</p>})
     expect(await within(shelfPanel).findByText('Three books')).toBeVisible()
     expect(within(shelfPanel).queryByRole('progressbar')).not.toBeInTheDocument()
