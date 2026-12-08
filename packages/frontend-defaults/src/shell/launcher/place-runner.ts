@@ -44,6 +44,12 @@ function morphParts(options: {elements: Elements; from: Boxes; to: Boxes; value:
   return [...launcherParts, ...panelParts, ...tabParts]
 }
 
+function flipped(painted: Drag | null, now: Drag): boolean {
+  const before = painted?.carried
+  const after = now.carried
+  return !!before && !!after && (!isEqual(before.side, after.side) || before.beside !== after.beside)
+}
+
 function panelMissed(options: {from: Boxes; to: Boxes; panel: HTMLElement | undefined}): Boxes['panel'] | null {
   const {from, to, panel} = options
   return !panel && to.panel.shown && !isEqual(from.panel, to.panel) ? from.panel : null
@@ -130,6 +136,19 @@ export function createPlace(options: {
       })
     return {...now, missed: panel ? null : painted.missed}
   }
+  const glideWhileDragging = (parts: {painted: Painted; drag: Drag; next: Boxes; panel: HTMLElement | undefined}) => {
+    const {painted, drag, next, panel} = parts
+    if (drag.broke && !painted.drag?.broke) {
+      const from = {...painted.boxes, panel: {...painted.boxes.panel, box: bentBox(painted.boxes.panel)}}
+      playBetween({elements: elements(panel), from, to: next})
+      return
+    }
+    if (!flipped(painted.drag, drag)) return
+    const all = elements(panel)
+    const carried = drag.from === 'header' ? {...all, panel: undefined} : {...all, launcher: null}
+    playBetween({elements: {...carried, tab: null}, from: painted.boxes, to: next})
+  }
+
   const morphFromPainted = (painted: Painted, now: Painted, panel: HTMLElement | undefined): Painted => {
     const spring = painted.drag?.moved === true && isDrawerPull(painted.drag, now.value)
     playBetween({elements: elements(panel), from: painted.boxes, to: now.boxes, spring})
@@ -147,10 +166,7 @@ export function createPlace(options: {
       }
       if (drag && !dragging) return painted
       if (dragging) {
-        if (drag?.broke && !painted.drag?.broke) {
-          const from = {...painted.boxes, panel: {...painted.boxes.panel, box: bentBox(painted.boxes.panel)}}
-          playBetween({elements: elements(panel), from, to: next})
-        }
+        if (drag) glideWhileDragging({painted, drag, next, panel})
         return now
       }
       if (bend) return now

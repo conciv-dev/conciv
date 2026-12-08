@@ -10,7 +10,7 @@ export type TriggerCorner = z.infer<typeof TriggerCornerSchema>
 export type TriggerEdge = z.infer<typeof TriggerEdgeSchema>
 type TriggerCoords = {x: number; y: number}
 export type Point = TriggerCoords
-type Bounds = {minX: number; minY: number; maxX: number; maxY: number}
+export type Bounds = {minX: number; minY: number; maxX: number; maxY: number}
 type SideEdge = Extract<TriggerEdge, 'left' | 'right'>
 
 export const GUTTER = 16
@@ -159,6 +159,49 @@ export function readSide({launcher, viewport}: {launcher: Box; viewport: Size}):
   }
 }
 
+export function stackedBox(options: {launcher: Box; mascot: Box; panel: Size; side: Side}): Box {
+  const {launcher, mascot, panel, side} = options
+  return {
+    ...panel,
+    left: side.horizontal === 'right' ? mascot.left + mascot.width - panel.width : mascot.left,
+    top: side.vertical === 'above' ? launcher.top - GAP - panel.height : launcher.top + launcher.height + GAP,
+  }
+}
+
+export function besideBox(options: {launcher: Box; panel: Size; side: Side}): Box {
+  const {launcher, panel, side} = options
+  return {
+    ...panel,
+    left: side.horizontal === 'right' ? launcher.left - GAP - panel.width : launcher.left + launcher.width + GAP,
+    top: side.vertical === 'above' ? launcher.top + launcher.height - panel.height : launcher.top,
+  }
+}
+
+export function launcherAround(options: {panel: Box; launcher: Size; side: Side; beside: boolean}): Box {
+  const {panel, launcher, side, beside} = options
+  const right = panel.left + panel.width
+  const bottom = panel.top + panel.height
+  if (beside)
+    return {
+      ...launcher,
+      left: side.horizontal === 'right' ? right + GAP : panel.left - GAP - launcher.width,
+      top: side.vertical === 'above' ? bottom - launcher.height : panel.top,
+    }
+  return {
+    ...launcher,
+    left: side.horizontal === 'right' ? right - launcher.width : panel.left,
+    top: side.vertical === 'above' ? bottom + GAP : panel.top - GAP - launcher.height,
+  }
+}
+
+export function stacks(options: {launcher: Box; panel: Size; viewport: Size}): boolean {
+  const {launcher, panel, viewport} = options
+  const height = Math.min(panel.height, Math.max(0, viewport.height - GUTTER * 2))
+  const above = launcher.top - GAP - GUTTER
+  const below = viewport.height - GUTTER - (launcher.top + launcher.height + GAP)
+  return height <= above || height <= below
+}
+
 export function panelBeside({
   launcher,
   mascot = launcher,
@@ -180,27 +223,24 @@ export function panelBeside({
   const roomier: Side['vertical'] = room.above >= room.below ? 'above' : 'below'
   const fitting = [side.vertical, other].find((vertical) => height <= room[vertical])
   if (!fitting) {
-    const leftRoom = launcher.left - GAP - GUTTER
-    const rightStart = launcher.left + launcher.width + GAP
-    const rightRoom = viewport.width - GUTTER - rightStart
-    if (width <= Math.max(leftRoom, rightRoom)) {
-      return {
-        width,
-        height,
-        left: leftRoom >= rightRoom ? launcher.left - GAP - width : rightStart,
-        top: clamp(launcher.top, GUTTER, viewport.height - GUTTER - height),
-      }
+    const across = {
+      right: launcher.left - GAP - GUTTER,
+      left: viewport.width - GUTTER - (launcher.left + launcher.width + GAP),
+    }
+    const flipped: Side['horizontal'] = side.horizontal === 'right' ? 'left' : 'right'
+    const toward = [side.horizontal, flipped].find((horizontal) => width <= across[horizontal])
+    if (toward) {
+      const beside = besideBox({launcher, panel: {width, height}, side: {...side, horizontal: toward}})
+      return {...beside, top: clamp(beside.top, GUTTER, viewport.height - GUTTER - height)}
     }
   }
   const vertical = fitting ?? roomier
   const fittedHeight = Math.min(height, Math.max(0, room[vertical]))
-  const top = vertical === 'above' ? launcher.top - GAP - fittedHeight : lowerStart
-  const left = side.horizontal === 'right' ? mascot.left + mascot.width - width : mascot.left
+  const stacked = stackedBox({launcher, mascot, panel: {width, height: fittedHeight}, side: {...side, vertical}})
   return {
-    width,
-    height: fittedHeight,
-    left: clamp(left, GUTTER, viewport.width - GUTTER - width),
-    top: clamp(top, GUTTER, viewport.height - GUTTER - fittedHeight),
+    ...stacked,
+    left: clamp(stacked.left, GUTTER, viewport.width - GUTTER - width),
+    top: clamp(stacked.top, GUTTER, viewport.height - GUTTER - fittedHeight),
   }
 }
 

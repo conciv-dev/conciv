@@ -142,8 +142,8 @@ describe('docking on every edge and leaving the dock', () => {
     await expect.poll(() => boxOn(reloaded)).toEqual({left: 764, top: 24, width: 500, height: 600})
 
     await browserUserEvent.pointer([{coords: {x: 1044, y: 52}, keys: '[MouseLeft>]'}, {coords: {x: 1044, y: 400}}])
-    await expect.poll(() => boxOn(reloaded)).toEqual({left: 764, top: 140, width: 500, height: 600})
-    await expect.poll(() => edgesOn(button('Minimize conciv chat')).bottom).toBe(800)
+    await expect.poll(() => boxOn(reloaded)).toEqual({left: 764, top: 200, width: 500, height: 600})
+    await expect.poll(() => edgesOn(button('Minimize conciv chat'))).toMatchObject({right: 1264, bottom: 176})
     await browserUserEvent.pointer([{coords: {x: 1044, y: 72}}])
     await letGo()
     await expect.poll(() => boxOn(reloaded)).toEqual({left: 764, top: 44, width: 500, height: 600})
@@ -206,7 +206,7 @@ describe('docking on every edge and leaving the dock', () => {
     await user.click(button('Minimize conciv chat'))
     await expect
       .poll(() => boxOn(button('Show conciv launcher')))
-      .toEqual({left: 1262, top: 612, width: 18, height: 44})
+      .toEqual({left: 1262, top: 628, width: 18, height: 44})
 
     cleanup()
     await mountShell({
@@ -298,11 +298,98 @@ describe('docking on every edge and leaving the dock', () => {
     const floating = await screen.findByRole('dialog', PANEL)
     await expect.poll(() => boxOn(floating)).toEqual({left: 764, top: 124, width: 500, height: 600})
     await pressAndMove(button('Minimize conciv chat'), {x: 1238, y: 628})
-    await expect.poll(() => boxOn(floating).top).toBe(0)
+    await expect.poll(() => boxOn(floating).top).toBe(16)
     await letGo()
     await expect.poll(() => boxOn(floating).width).toBe(500)
     expect(floating).toBeVisible()
     expect(screen.queryByRole('button', {name: 'Show conciv launcher'})).not.toBeInTheDocument()
+
+    await reload()
+    const swapping = await screen.findByRole('dialog', PANEL)
+    const startAt = boxOn(button('Minimize conciv chat'))
+    const startCentre = centreOn(button('Minimize conciv chat'))
+    const startPanel = boxOn(swapping)
+    const towardLeft = (left: number) => ({x: left + 26, y: startCentre.y})
+    await browserUserEvent.pointer([{coords: startCentre, keys: '[MouseLeft>]'}, {coords: towardLeft(463)}])
+    await expect.poll(() => boxOn(swapping)).toMatchObject({left: 463, top: startPanel.top})
+    await browserUserEvent.pointer([{coords: towardLeft(465)}, {coords: towardLeft(463)}, {coords: towardLeft(465)}])
+    await expect.poll(() => boxOn(swapping)).toMatchObject({left: 465, top: startPanel.top})
+    await browserUserEvent.pointer([{coords: towardLeft(500)}])
+    await expect.poll(() => boxOn(swapping)).toMatchObject({left: 52, top: startPanel.top})
+    await browserUserEvent.keyboard('{Escape}')
+    await letGo()
+    await expect.poll(() => boxOn(button('Minimize conciv chat'))).toEqual(startAt)
+
+    const toBottomRight = {
+      kind: 'floating',
+      spot: {kind: 'corner', corner: 'bottom-right'},
+      side: {vertical: 'above', horizontal: 'right'},
+    }
+    const toTopLeft = {
+      kind: 'floating',
+      spot: {kind: 'corner', corner: 'top-left'},
+      side: {vertical: 'below', horizontal: 'left'},
+    }
+    const edgeDrops = [
+      {
+        home: toBottomRight,
+        beyond: {x: -100, y: 758},
+        edge: {x: 26, y: 758},
+        carried: {left: 16, top: 124},
+        back: {x: 42, y: 758},
+      },
+      {
+        home: toBottomRight,
+        beyond: {x: 1238, y: -100},
+        edge: {x: 1238, y: 26},
+        carried: {left: 764, top: 60},
+        back: {x: 1238, y: 42},
+      },
+      {
+        home: toTopLeft,
+        beyond: {x: 1400, y: 42},
+        edge: {x: 1254, y: 42},
+        carried: {left: 764, top: 76},
+        back: {x: 1238, y: 42},
+      },
+      {
+        home: toTopLeft,
+        beyond: {x: 42, y: 900},
+        edge: {x: 42, y: 774},
+        carried: {left: 16, top: 140},
+        back: {x: 42, y: 758},
+      },
+    ]
+    for (const drop of edgeDrops) {
+      cleanup()
+      await mountShell({engine: returningUser({...SIZE, 'launcher-spot': drop.home}), settings: SETTINGS})
+      const carried = await screen.findByRole('dialog', PANEL)
+      await expect.element(carried).toBeVisible()
+      await pressAndMove(button('Minimize conciv chat'), drop.beyond)
+      await expect.poll(() => centreOn(button('Minimize conciv chat'))).toEqual(drop.edge)
+      await expect.poll(() => boxOn(carried)).toMatchObject(drop.carried)
+      await browserUserEvent.pointer([{coords: drop.back}])
+      await letGo()
+      await pointAway()
+      const shown = {launcher: boxOn(button('Minimize conciv chat')), panel: boxOn(carried)}
+      expect(shown.launcher).toMatchObject({left: drop.back.x - 26, top: drop.back.y - 26})
+      for (const again of [false, true]) {
+        await reload()
+        const dropped = await screen.findByRole('dialog', PANEL)
+        await expect
+          .poll(() => ({launcher: boxOn(button('Minimize conciv chat')), panel: boxOn(dropped)}))
+          .toEqual(shown)
+        if (again) break
+        await browserUserEvent.pointer([
+          {coords: drop.back, keys: '[MouseLeft>]'},
+          {coords: {x: drop.back.x + 12, y: drop.back.y + 12}},
+          {coords: drop.back},
+        ])
+        await letGo()
+        await pointAway()
+        expect({launcher: boxOn(button('Minimize conciv chat')), panel: boxOn(dropped)}).toEqual(shown)
+      }
+    }
 
     cleanup()
     await mountShell({
@@ -416,7 +503,7 @@ describe('moving between places', () => {
       dockAt: {x: 1000, y: 10},
       dropTab: {left: 978, top: 0, width: 44, height: 18},
       foot: {x: 640, y: 370},
-      footOut: {left: 166, top: 200, width: 500, height: 600},
+      footOut: {left: 166, top: 184, width: 500, height: 600},
     },
     {
       edge: 'bottom',
@@ -426,7 +513,7 @@ describe('moving between places', () => {
       drawer: {left: 0, top: 400, width: 1280, height: 400},
       header: {x: 200, y: 410},
       away: {x: 0, y: -1},
-      pulled: {left: 0, top: 140, width: 500, height: 600},
+      pulled: {left: 0, top: 200, width: 500, height: 600},
       floating: {left: 764, top: 124, width: 500, height: 600},
       launcher: {x: 1238, y: 758},
       dockAt: {x: 1000, y: 790},
@@ -521,14 +608,14 @@ describe('moving between places', () => {
 
   function expectPeakAt(side: Edge, along: number, depth: number): void {
     const length = side.away.x ? 800 : 1280
-    const page = {
+    const pulledEdge = {
       x: side.away.x > 0 ? side.drawer.left + side.drawer.width : side.drawer.left,
       y: side.away.y > 0 ? side.drawer.top + side.drawer.height : side.drawer.top,
     }
     const reach = depth - 2
     const hit = (at: number) => {
-      const x = side.away.x ? page.x + side.away.x * reach : at
-      const y = side.away.y ? page.y + side.away.y * reach : at
+      const x = side.away.x ? pulledEdge.x + side.away.x * reach : at
+      const y = side.away.y ? pulledEdge.y + side.away.y * reach : at
       return document.elementFromPoint(x, y)?.closest('[role=dialog], [data-foot]') ?? null
     }
     expect(hit(along)).not.toBeNull()
@@ -776,5 +863,15 @@ describe('moving between places', () => {
     const toFloating = await record(() => user.click(floatingItem))
     expectEnd(toFloating, 'panel', floatingBox)
     expectMascotKept(toFloating)
+
+    await browserUserEvent.pointer([{coords: {x: 914, y: 734}, keys: '[MouseLeft>]'}, {coords: {x: 500, y: 734}}])
+    const unflipped = {...floatingBox, left: 26}
+    await expect.poll(() => boxOn(framed)).toEqual(unflipped)
+    const flipping = await record(() => browserUserEvent.pointer([{coords: {x: 466, y: 734}}]))
+    expect(centredAt(partIn(flipping.at(0), 'panel'), unflipped)).toBe(true)
+    expectSlide(flipping, 'panel', unflipped, {...floatingBox, left: 440})
+    await browserUserEvent.keyboard('{Escape}')
+    await letGo()
+    await expect.poll(() => boxOn(framed)).toEqual(floatingBox)
   })
 })
