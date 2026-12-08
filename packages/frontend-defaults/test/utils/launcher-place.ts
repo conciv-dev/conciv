@@ -1,6 +1,6 @@
 import {expect} from 'vitest'
 import {userEvent as browserUserEvent} from 'vitest/browser'
-import {cleanup, screen} from '@solidjs/testing-library'
+import {cleanup, screen, within} from '@solidjs/testing-library'
 import type {UserEvent} from '@testing-library/user-event'
 import type {ConcivSettingsInit} from '@conciv/types/config-types'
 import {recordSettling} from './frames.js'
@@ -94,19 +94,22 @@ export async function recordResize(action: () => Promise<unknown>) {
   })
 }
 
-function partBox(tab: Element, part: string): DOMRect {
-  const element = tab.querySelector(`[data-part=${part}]`)
-  if (!element) throw new Error(`no ${part} in ${tab.getAttribute('aria-label')}`)
-  return element.getBoundingClientRect()
+function edgeLabel(tab: HTMLElement): {label: Element; signal: Element; text: Element} {
+  const text = within(tab).getByText('needs you')
+  const label = text.closest('[aria-hidden=true]')
+  const signal = label?.firstElementChild
+  if (!label || !signal) throw new Error(`no label with a signal in ${tab.getAttribute('aria-label')}`)
+  return {label, signal, text}
 }
 
 export async function expectOpticalLabel(tab: HTMLElement): Promise<void> {
   await browserUserEvent.hover(tab)
   await expect
     .poll(() => {
-      const label = partBox(tab, 'label')
-      const signal = partBox(tab, 'signal')
-      const text = partBox(tab, 'text')
+      const parts = edgeLabel(tab)
+      const label = parts.label.getBoundingClientRect()
+      const signal = parts.signal.getBoundingClientRect()
+      const text = parts.text.getBoundingClientRect()
       return {
         glyphAtStart: Math.abs(signal.left - label.left) <= HALF_PX,
         textCentred: Math.abs(text.left - signal.right - (label.right - text.right)) <= HALF_PX,
@@ -118,7 +121,8 @@ export async function expectOpticalLabel(tab: HTMLElement): Promise<void> {
   tab.blur()
   await expect
     .poll(() => {
-      const count = partBox(tab, 'count')
+      const count = edgeLabel(tab).signal.firstElementChild?.getBoundingClientRect()
+      if (!count) throw new Error('the waiting tab shows no count')
       const shown = tab.getBoundingClientRect()
       return {
         circle: Math.abs(count.width - count.height) <= HALF_PX,

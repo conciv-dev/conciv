@@ -84,7 +84,7 @@ function EdgeSignal(props: {edge: TriggerEdge; state: EdgeTabState}): JSX.Elemen
         <LoaderCircle class={EDGE_SPINNER} aria-hidden="true" />
       </Match>
       <Match when={edgeTabSignal(props.state) === 'waiting'}>
-        <span class={EDGE_COUNT} data-part="count" aria-hidden="true">
+        <span class={EDGE_COUNT} aria-hidden="true">
           <span class={EDGE_COUNT_DIGITS}>{props.state.waiting}</span>
         </span>
       </Match>
@@ -106,14 +106,14 @@ export function EdgeTabFace(props: {edge: TriggerEdge; grows: EdgeLabelGrowth; s
         </span>
       </span>
       <Show when={edgeTabSlides(props.state)} fallback={<EdgeSignal edge={props.edge} state={props.state} />}>
-        <span class={`${EDGE_LABEL} ${EDGE_LABEL_AT[props.grows]}`} data-part="label" aria-hidden="true">
-          <span class={EDGE_LABEL_GLYPH} data-part="signal">
+        <span class={`${EDGE_LABEL} ${EDGE_LABEL_AT[props.grows]}`} aria-hidden="true">
+          <span class={EDGE_LABEL_GLYPH}>
             <EdgeSignal edge={props.edge} state={props.state} />
           </span>
           <span class="edge-label-motion">
             <span class={EDGE_LABEL_CELL}>
               <span class={EDGE_LABEL_PAD}>
-                <span class={EDGE_LABEL_TEXT} data-part="text">
+                <span class={EDGE_LABEL_TEXT}>
                   {signal() === 'waiting' ? needsYou(props.state.waiting) : WORKING_LABEL}
                 </span>
               </span>
