@@ -227,7 +227,7 @@ function TurnFrame(props: ParentProps<{railContinues?: boolean}>): JSX.Element {
     return message.index() > 0 ? TURN_SPACED_FRAME_CLASS : TURN_FRAME_CLASS
   }
   return (
-    <div class={frameClass()} data-row-gap={props.railContinues ? '' : undefined}>
+    <div class={frameClass()} data-trace={props.railContinues ? '' : undefined}>
       {props.children}
     </div>
   )

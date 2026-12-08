@@ -154,7 +154,6 @@ export function BasicTool(props: BasicToolProps): JSX.Element {
       onOpenChange={(details) => props.onOpenChange?.(details.open)}
       disabled={!showToggle()}
       class={FOLD_STACK}
-      data-row-gap=""
       data-compact={props.compact ? 'true' : undefined}
       data-rail={props.rail === false ? 'false' : undefined}
     >
@@ -179,7 +178,7 @@ export function BasicTool(props: BasicToolProps): JSX.Element {
       </Show>
       <Show when={props.action}>{(action) => <span class={ACTION}>{action()}</span>}</Show>
       <Show when={hasBody() && !props.hideDetails}>
-        <Collapsible.Content>
+        <Collapsible.Content data-row-body="">
           <div class={BLOCK}>
             <TraceBodyFrame tone={props.status === 'error' ? 'error' : 'normal'}>
               {hasChildren() ? props.children : undefined}

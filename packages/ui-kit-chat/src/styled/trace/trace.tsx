@@ -91,7 +91,7 @@ export function Trace(props: {
           ref={setRootEl}
           class={local.joinsAbove ? `${root} ${JOIN_CLASS[local.joinsAbove]}` : root}
           data-agent-hidden=""
-          data-row-gap=""
+          data-trace=""
         >
           <Show when={!inArea}>
             <RowGlide />
@@ -121,7 +121,6 @@ export function Trace(props: {
           <Collapsible.Content>
             <ul
               ref={setListEl}
-              data-row-gap=""
               class={local.joinsBelow ? ROWS : `${ROWS} ${RAIL_END}`}
               aria-label={local.label ?? 'Execution trace'}
             >

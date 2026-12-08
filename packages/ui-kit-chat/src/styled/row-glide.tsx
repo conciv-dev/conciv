@@ -4,6 +4,7 @@ import {makeResizeObserver} from '@solid-primitives/resize-observer'
 import {transitionGlide, type GlideEffect, type GlideEvent, type GlideState} from './row-glide-machine.js'
 
 const ROW = 'button[data-rail-line]:not(:disabled)'
+const NEAREST = `${ROW}, [data-row-body], [data-rail-line], [data-trace]`
 
 const GlideAreaContext = createContext(false)
 
@@ -20,11 +21,11 @@ function hasMoved(event: PointerEvent, pointer: Point | undefined): boolean {
 }
 
 function readPointerEvent(target: Element, moved: boolean): GlideEvent<Element> {
-  const row = findRow(target)
-  if (row) return {type: 'row-entered', row, moved}
-  if (target.hasAttribute('data-row-gap')) return {type: 'gap-entered'}
-  if (target.closest('[data-rail-line]')) return {type: 'plain-line-entered'}
-  return {type: 'area-left'}
+  const nearest = target.closest(NEAREST)
+  if (!nearest || nearest.hasAttribute('data-row-body')) return {type: 'area-left'}
+  if (nearest.matches(ROW)) return {type: 'row-entered', row: nearest, moved}
+  if (nearest.hasAttribute('data-rail-line')) return {type: 'plain-line-entered'}
+  return {type: 'gap-entered'}
 }
 
 function readBox(row: Element, area: Element): Box {
