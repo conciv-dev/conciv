@@ -15,7 +15,9 @@ type Settling = {open: boolean; element: HTMLElement | undefined; reduced: boole
 function endingAnimations(element: HTMLElement): Animation[] {
   return element
     .getAnimations({subtree: true})
-    .filter((animation) => animation.effect?.getComputedTiming().endTime !== Infinity)
+    .filter(
+      (animation) => animation.playState === 'running' && animation.effect?.getComputedTiming().endTime !== Infinity,
+    )
 }
 
 async function animationsSettle(element: HTMLElement): Promise<void> {
