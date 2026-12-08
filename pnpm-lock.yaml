@@ -5899,6 +5899,9 @@ importers:
       '@conciv/types':
         specifier: workspace:^
         version: link:../types
+      '@internal/log':
+        specifier: workspace:*
+        version: link:../log
       '@internal/logs-query':
         specifier: workspace:*
         version: link:../logs-query

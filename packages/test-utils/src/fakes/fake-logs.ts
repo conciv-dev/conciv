@@ -1,6 +1,7 @@
-import {Effect, Layer, ManagedRuntime} from 'effect'
+import {Effect, Layer, ManagedRuntime, Stream} from 'effect'
 import {effectiveLogs, type EffectiveLogs} from '@conciv/types/config-types'
 import {
+  EventLevel,
   type LogEvent,
   type LogLevels,
   type LogsAttributes,
@@ -9,7 +10,8 @@ import {
   type LogsWriteInput,
   type SettingsSnapshot,
 } from '@conciv/protocol'
-import {keptAtLevel} from '@internal/logs-query/client-event'
+import {LogSettings} from '@internal/log'
+import {clientEventRow, keptAtLevel} from '@internal/logs-query/client-event'
 import {toLogEvent, type StoredLogEvent} from '@internal/logs-query/rows'
 import * as LogRows from '@internal/logs-query/log-rows'
 import * as Logs from '@internal/logs-query/logs'
@@ -24,6 +26,7 @@ export function createLogs(settings: () => ConcivSettings) {
     effectiveLogs({env: {}, config: {}, project: settings().project.value, global: settings().global.value})
   const shown: {levels: LogLevels} = {levels: {...current(), dropped: 0}}
   const changes = channel<LogLevels>()
+  const followed = channel<EffectiveLogs>()
   const inserted = channel<StoredLogEvent>()
   const rows = Layer.effect(
     LogRows.Service,
@@ -42,7 +45,26 @@ export function createLogs(settings: () => ConcivSettings) {
     if (JSON.stringify(next) === JSON.stringify(shown.levels)) return
     shown.levels = next
     changes.push(next)
+    followed.push(current())
   }
+  const store = (event: Readonly<Record<string, unknown>>): void => {
+    if (!LogSettings.kept(current(), EventLevel.catch('info').parse(event['level']))) return
+    void run(LogRows.Service.use((logRows) => logRows.insert([engineRow(event, Date.now())])))
+  }
+  const logSettings = LogSettings.Service.of({
+    read: current,
+    changes: Stream.suspend(() =>
+      Stream.concat(
+        Stream.make(current()),
+        Stream.fromAsyncIterable(followed.read(undefined), (error) => error).pipe(Stream.orDie),
+      ),
+    ),
+    follow: () => Effect.void,
+    log: (level, fields) => store({level, timestamp: new Date().toISOString(), service: 'conciv', ...fields}),
+    drain: (context) => store(context.event),
+    rpc: {drain: (context) => store(context.event)},
+    openUnits: new WeakSet(),
+  })
   const handlers = {
     level: async function* (_input: unknown, call: Call) {
       const later = changes.read(call.signal)
@@ -67,7 +89,18 @@ export function createLogs(settings: () => ConcivSettings) {
     },
     cleanup: () => ({result: 'success' as const, deleted: 0}),
   }
-  return {follow, handlers}
+  return {follow, handlers, logSettings}
+}
+
+function engineRow(event: Readonly<Record<string, unknown>>, now: number): StoredLogEvent {
+  const text = (key: string, otherwise: string): string => {
+    const value = event[key]
+    return typeof value === 'string' ? value : otherwise
+  }
+  const level = EventLevel.catch('info').parse(event['level'])
+  const timestamp = text('timestamp', new Date(now).toISOString())
+  const row = clientEventRow({level, timestamp, service: text('service', 'conciv'), fields: {...event}}, now, 'fake')
+  return {...row, environment: text('environment', 'fake'), source: 'engine'}
 }
 
 async function* tailed(rows: AsyncIterable<StoredLogEvent>, matches: (row: LogEvent) => boolean) {
