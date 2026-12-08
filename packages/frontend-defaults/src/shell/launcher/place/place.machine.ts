@@ -9,7 +9,15 @@ import {
 } from '@zag-js/dom-query'
 import {isEqual} from 'es-toolkit'
 import {prefersReducedMotion} from '@conciv/ui-kit-system'
-import {LAUNCHER_SIZE, mascotBox, pointSpot, readSide, spotBox, type TriggerCorner} from '../geometry.js'
+import {
+  LAUNCHER_SIZE,
+  labelGrowsLeft,
+  mascotBox,
+  pointSpot,
+  readSide,
+  spotBox,
+  type TriggerCorner,
+} from '../geometry.js'
 import {readHome, type Place, type Spot} from '../place.js'
 import * as dom from './place.dom.js'
 import {hotCorner, isDrawerPull, moveDrag, releasePlace, startDrag, type Drag} from './place.drag.js'
@@ -242,7 +250,8 @@ const machine = createMachine<PlaceSchema>({
         const box = launcherEl ? dom.measureBox(launcherEl) : spotBox({spot: readHome(value).spot, viewport, launcher})
         refs.set('pointer', pointer)
         context.set('shift', shift)
-        context.set('drag', startDrag({from, point, t, launcher: box, panel}))
+        const labelLeft = labelGrowsLeft({box: mascotBox({spot: readHome(value).spot, viewport}), viewport})
+        context.set('drag', startDrag({from, point, t, launcher: box, panel, labelLeft}))
       },
       moveDrag(params) {
         const {event, context} = params
@@ -349,7 +358,7 @@ const machine = createMachine<PlaceSchema>({
         const mascot = mascotBox({spot: readHome(context.get('value')).spot, viewport})
         setSpot(
           params,
-          pointSpot({box: {...mascot, left: mascot.left + event.dx, top: mascot.top + event.dy}, viewport}),
+          pointSpot({mascot: {...mascot, left: mascot.left + event.dx, top: mascot.top + event.dy}, viewport}),
         )
       },
       pin(params) {

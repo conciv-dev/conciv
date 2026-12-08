@@ -5,10 +5,9 @@ import {
   GUTTER,
   directionCorner,
   isSideEdge,
-  LAUNCHER_SIZE,
-  labelGrowsLeft,
   launcherAround,
   launcherBounds,
+  mascotIn,
   panelBeside,
   pointSpot,
   quadrantCorner,
@@ -50,6 +49,7 @@ export type Drag = {
   moved: boolean
   broke: boolean
   snoozed: TriggerCorner | null
+  labelLeft: boolean
   velocity: Point
   last: {x: number; y: number; t: number}
 }
@@ -83,12 +83,14 @@ export function startDrag({
   t,
   launcher,
   panel,
+  labelLeft,
 }: {
   from: Drag['from']
   point: Point
   t: number
   launcher: Box
   panel: Box | null
+  labelLeft: boolean
 }): Drag {
   const frame = framed({launcher, panel})
   return {
@@ -100,6 +102,7 @@ export function startDrag({
     moved: false,
     broke: false,
     snoozed: null,
+    labelLeft,
     velocity: {x: 0, y: 0},
     last: {...point, t},
   }
@@ -164,13 +167,6 @@ function settle(options: {
   return {side: carried.side, shift: {x: blocked.x ? stop.x : 0, y: blocked.y ? stop.y : 0}}
 }
 
-function mascotIn(launcher: Box, viewport: Size): Box {
-  const left = labelGrowsLeft({box: launcher, viewport})
-    ? launcher.left + launcher.width - LAUNCHER_SIZE.width
-    : launcher.left
-  return {...LAUNCHER_SIZE, left, top: launcher.top}
-}
-
 function follow(options: {drag: Drag; point: Point; viewport: Size; launcher: Size}): Drag {
   const {drag, point, viewport, launcher} = options
   const {carried, panel} = drag
@@ -200,13 +196,24 @@ function follow(options: {drag: Drag; point: Point; viewport: Size; launcher: Si
     : (box: Box, side: Side): Box =>
         beside
           ? besideBox({launcher: box, panel: panelSize, side})
-          : stackedBox({launcher: box, mascot: mascotIn(box, viewport), panel: panelSize, side})
+          : stackedBox({
+              launcher: box,
+              mascot: mascotIn({launcher: box, labelLeft: drag.labelLeft}),
+              panel: panelSize,
+              side,
+            })
   const bounds = launcherBounds({viewport, launcher: header ? launcher : panelSize})
   const {side, shift} = settle({carried, held, anchored, bounds, carriedAt})
   const heldBox = moveBy(held, shift)
   const carriedBox = header
     ? moveBy(carriedAt(held, side), shift)
-    : panelBeside({launcher: heldBox, mascot: mascotIn(heldBox, viewport), panel: panelSize, side, viewport})
+    : panelBeside({
+        launcher: heldBox,
+        mascot: mascotIn({launcher: heldBox, labelLeft: drag.labelLeft}),
+        panel: panelSize,
+        side,
+        viewport,
+      })
   const frame = framed(header ? {launcher: carriedBox, panel: heldBox} : {launcher: heldBox, panel: carriedBox})
   return {
     ...drag,
@@ -307,7 +314,14 @@ export function moveDrag({
         ? {x: floatingLauncher.left + launcher.width / 2, y: floatingLauncher.top + launcher.height / 2}
         : {x: floatingPanel.left + panelGrab.x, y: floatingPanel.top + panelGrab.y}
     next = {
-      ...startDrag({from: drag.from, point: grabAt, t, launcher: floatingLauncher, panel: floatingPanel}),
+      ...startDrag({
+        from: drag.from,
+        point: grabAt,
+        t,
+        launcher: floatingLauncher,
+        panel: floatingPanel,
+        labelLeft: drag.labelLeft,
+      }),
       start: drag.start,
       broke: true,
     }
@@ -418,7 +432,10 @@ export function releasePlace({
     kind: 'floating',
     spot: pinned
       ? {kind: 'corner', corner: pinned}
-      : pointSpot({box: {left: end.x, top: end.y, ...launcher}, viewport}),
+      : pointSpot({
+          mascot: mascotIn({launcher: {left: end.x, top: end.y, ...launcher}, labelLeft: drag.labelLeft}),
+          viewport,
+        }),
     side,
   }
   return {value: floating, path: throwPlays ? path : []}

@@ -3,6 +3,7 @@ import {
   isSideEdge,
   labelGrowsLeft,
   mascotBox,
+  mascotIn,
   panelBeside,
   spotBox,
   tabBox,
@@ -152,8 +153,8 @@ export function layoutBoxes(input: BoxesInput): Boxes {
   const anchor = moving
     ? {...launcher, left: drag.box.left + drag.launcher.x, top: drag.box.top + drag.launcher.y}
     : spotBox({spot, viewport, launcher})
-  const mascot = moving ? anchor : mascotBox({spot, viewport})
-  const labelLeft = labelGrowsLeft({box: mascot, viewport})
+  const labelLeft = moving ? drag.labelLeft : labelGrowsLeft({box: mascotBox({spot, viewport}), viewport})
+  const mascot = moving ? mascotIn({launcher: anchor, labelLeft}) : mascotBox({spot, viewport})
   const frame = floatingFrame({input, anchor, mascot, moving: moving === true})
   return {
     launcher: {box: anchor, shown: true, foot: false, labelLeft},

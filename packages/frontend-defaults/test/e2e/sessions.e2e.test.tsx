@@ -16,7 +16,7 @@ import {
   titleSentSession,
 } from '../utils/engine-client.js'
 import {forgetQuickHeight, mountShell, shellEngine} from '../utils/mount-shell.js'
-import {edgesOn, expectOpticalLabel} from '../utils/launcher-place.js'
+import {centreOn, edgesOn, expectOpticalLabel, letGo, pressAndMove} from '../utils/launcher-place.js'
 import {returningUser} from '../utils/returning-user.js'
 import {harness, MODEL, textMessage} from '../utils/sample-data.js'
 import {deployWatchPlugin, sessionBadgePlugin} from '../utils/sample-plugins.js'
@@ -498,13 +498,13 @@ describe('the launcher while a run works', () => {
 })
 
 describe('the launcher while something waits for the user', () => {
-  test('an ask that arrives with the panel closed shows on the launcher and opens the panel on it, and a plugin raises its own notice and takes it back while the launcher keeps its outer edge', async () => {
+  test('an ask that arrives with the panel closed shows on the launcher and opens the panel on it, and a plugin raises its own notice and takes it back while the launcher keeps its outer edge, also through a drag up and down the window', async () => {
     const user = userEvent.setup()
     const engine = returningUser(
       {
         'launcher-spot': {
           kind: 'floating',
-          spot: {kind: 'point', x: 75, y: 100},
+          spot: {kind: 'point', x: 52, y: 100},
           side: {vertical: 'above', horizontal: 'right'},
         },
       },
@@ -538,6 +538,11 @@ describe('the launcher while something waits for the user', () => {
     expect(screen.getByRole('status', {name: 'conciv announcements'})).toHaveTextContent('conciv: The deploy finished')
     const labelled = await screen.findByRole('button', {name: 'Open conciv chat, The deploy finished'})
     await expect.poll(() => edgesOn(labelled).right).toBe(outerEdge)
+    const resting = edgesOn(labelled)
+    await pressAndMove(labelled, {x: centreOn(labelled).x, y: centreOn(labelled).y - 120})
+    await expect.poll(() => edgesOn(labelled)).toMatchObject({right: outerEdge, bottom: resting.bottom - 120})
+    await letGo()
+    await expect.poll(() => edgesOn(labelled)).toMatchObject({right: outerEdge, bottom: resting.bottom - 120})
     await user.click(labelled)
 
     await user.type(await screen.findByRole('textbox', {name: 'Message the conciv agent'}), '/deployed')

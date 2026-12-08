@@ -247,13 +247,17 @@ export function panelBeside({
   }
 }
 
-export function pointSpot({box, viewport}: {box: Box; viewport: Size}): Spot {
+export function mascotIn({launcher, labelLeft}: {launcher: Box; labelLeft: boolean}): Box {
+  const left = labelLeft ? launcher.left + launcher.width - LAUNCHER_SIZE.width : launcher.left
+  return {...LAUNCHER_SIZE, left, top: launcher.top}
+}
+
+export function pointSpot({mascot, viewport}: {mascot: Box; viewport: Size}): Spot {
   const bounds = launcherBounds({viewport, launcher: LAUNCHER_SIZE})
-  const left = labelGrowsLeft({box, viewport}) ? box.left + box.width - LAUNCHER_SIZE.width : box.left
   return {
     kind: 'point',
-    x: toPercent({pos: left, min: bounds.minX, max: bounds.maxX}),
-    y: toPercent({pos: box.top, min: bounds.minY, max: bounds.maxY}),
+    x: toPercent({pos: mascot.left, min: bounds.minX, max: bounds.maxX}),
+    y: toPercent({pos: mascot.top, min: bounds.minY, max: bounds.maxY}),
   }
 }
 
