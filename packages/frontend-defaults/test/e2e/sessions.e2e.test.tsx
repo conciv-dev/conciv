@@ -16,7 +16,7 @@ import {
   titleSentSession,
 } from '../utils/engine-client.js'
 import {forgetQuickHeight, mountShell, shellEngine} from '../utils/mount-shell.js'
-import {centreOn, edgesOn, expectOpticalLabel, letGo, pressAndMove} from '../utils/launcher-place.js'
+import {centreOn, edgesOn, expectOpticalLabel, letGo, pointAway, pressAndMove} from '../utils/launcher-place.js'
 import {returningUser} from '../utils/returning-user.js'
 import {harness, MODEL, textMessage} from '../utils/sample-data.js'
 import {deployWatchPlugin, sessionBadgePlugin} from '../utils/sample-plugins.js'
@@ -538,10 +538,19 @@ describe('the launcher while something waits for the user', () => {
     expect(screen.getByRole('status', {name: 'conciv announcements'})).toHaveTextContent('conciv: The deploy finished')
     const labelled = await screen.findByRole('button', {name: 'Open conciv chat, The deploy finished'})
     await expect.poll(() => edgesOn(labelled).right).toBe(outerEdge)
+    await pointAway()
+    const resting = edgesOn(labelled)
     await pressAndMove(labelled, {x: centreOn(labelled).x, y: centreOn(labelled).y - 120})
     await expect.poll(() => edgesOn(labelled).right).toBe(outerEdge)
     await letGo()
+    await pointAway()
     await expect.poll(() => edgesOn(labelled).right).toBe(outerEdge)
+    await expect.poll(() => edgesOn(labelled).bottom).toBe(resting.bottom - 120)
+    await pressAndMove(labelled, {x: centreOn(labelled).x, y: centreOn(labelled).y + 120})
+    await letGo()
+    await pointAway()
+    await expect.poll(() => edgesOn(labelled).right).toBe(outerEdge)
+    await expect.poll(() => edgesOn(labelled).bottom).toBe(resting.bottom)
     await user.click(labelled)
 
     await user.type(await screen.findByRole('textbox', {name: 'Message the conciv agent'}), '/deployed')
