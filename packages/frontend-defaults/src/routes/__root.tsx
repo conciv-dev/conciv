@@ -27,7 +27,9 @@ import {
   useLayers,
   useLiveSessions,
   useHostTheme,
+  useLocalPersistence,
   usePreferences,
+  useRpc,
   useSettings,
   useSuppressed,
   useWarmSession,
@@ -44,8 +46,15 @@ import {LayersContext, makeLayerStack} from '@internal/frontend-app-api/lib/laye
 import {ShellFab} from '../shell/fab.js'
 import {engineLocked} from '../app/engine-login.js'
 import {NoticeContextProvider, useNotices} from '../shell/notice-context.js'
-import {createDraggablePosition, type PanelFrame} from '../lib/draggable-position.js'
-import {createElementSize} from '@solid-primitives/resize-observer'
+import type {EmitterRect} from '@conciv/mascot/solid'
+import {createLauncherLayout} from '../shell/launcher/layout.js'
+import {seedPlace} from '../shell/launcher/place.js'
+import {createPlace} from '../shell/launcher/place-runner.js'
+import {createPlaceStores} from '../shell/place-stores.js'
+import {createDock} from '../shell/panel/dock.js'
+import type {TriggerEdge} from '../shell/launcher/geometry.js'
+import {createPanelSize} from '../shell/panel/size.js'
+import {type PanelPlace} from '../shell/panel/place.js'
 import {toRawHotkey} from '../lib/hotkey.js'
 import {hostFocusTarget} from '../lib/host-focus.js'
 import {latestQuickExitOptions} from '../lib/quick-search.js'
@@ -53,8 +62,6 @@ import {leaveScreen} from '../lib/leave-screen.js'
 import {latestSettingsExitLink} from '../lib/view-link.js'
 import {sessionPickerSearchSchema} from '../lib/session-search-schemas.js'
 import {PanelChromeContext} from '../app/panel-chrome.js'
-import {createMediaQuery} from '@solid-primitives/media'
-import {SHEET_MEDIA_QUERY} from '@internal/frontend-app-api/lib/media-query'
 import {applySchemeClass, applySkinClass, createHostTheme, themeClasses} from '../lib/color-scheme.js'
 import {createPreferences} from '../settings/create-preferences.js'
 import {DialogProvider} from '@internal/frontend-app-api/plugin/dialog-stack'
@@ -131,7 +138,6 @@ function AppRoot() {
 
   const layers = makeLayerStack()
   const suppressed = (): '' | undefined => (layers.anyHiding() ? '' : undefined)
-  const fab = createDraggablePosition({initial: app.settings.modal.position, storageKey: 'conciv-fab-position'})
 
   const [arrivedFromConnect, setArrivedFromConnect] = createSignal(false)
   const connectBind = async (server: ServerBinding): Promise<string> => {
@@ -194,8 +200,6 @@ function AppRoot() {
     announce,
     layers,
     suppressed,
-    fabAnchor: fab.anchor,
-    panelWidthCap: fab.panelWidthCap,
     connected: app.connected,
     arrivedFromConnect,
     connectBind,
@@ -231,7 +235,6 @@ function AppRoot() {
                 <PluginAttachment>
                   <PluginPanelKeys />
                   <RootChrome
-                    fab={fab}
                     activeSession={activeSession}
                     politeMessage={politeMessage}
                     assertiveMessage={assertiveMessage}
@@ -248,7 +251,6 @@ function AppRoot() {
 }
 
 function RootChrome(props: {
-  fab: ReturnType<typeof createDraggablePosition>
   activeSession: () => string | null
   politeMessage: () => string
   assertiveMessage: () => string
@@ -279,22 +281,89 @@ function RootChrome(props: {
   const quickMatch = latest(matchRoute({to: '/quick', pending: true}), matchRoute({to: '/quick'}))
   const closedMatch = latest(matchRoute({to: '/', pending: true}), matchRoute({to: '/'}))
   const loginMatch = latest(matchRoute({to: '/login', pending: true}), matchRoute({to: '/login'}))
-  const sheetViewport = createMediaQuery(SHEET_MEDIA_QUERY)
+  const layout = createLauncherLayout()
+  const phone = layout.narrow
+  const sheet = () => settings.surface !== 'dock' && phone()
   const shutterOpen = useLocation({select: (location) => location.search.open === true})
   const href = useLocation({select: (location) => location.href})
   const leaveQuick = () => void router.navigate(latestQuickExitOptions(router))
   const locked = () => login !== undefined && engineLocked(login.status())
   const panelOpen = () => (Boolean(panelMatch()) || Boolean(connectMatch())) && shutterOpen()
-  const launcherVisible = () =>
-    preferences.launcher() === 'mascot' && settings.modal.enabled && !(sheetViewport() && panelOpen())
+  const launcherShown = () => preferences.launcher() === 'mascot' && settings.modal.enabled
   const [panelElement, setPanelElement] = createSignal<HTMLElement>()
-  const panelSize = createElementSize(panelElement)
-  const digitObstacle = createMemo((): PanelFrame | undefined => {
-    if (!panelOpen() || sheetViewport() || settings.surface === 'dock') return undefined
-    const width = panelSize.width
-    const height = panelSize.height
-    if (width === null || height === null || width === 0 || height === 0) return undefined
-    return props.fab.panelFrame({width, height})
+  const rpc = useRpc()
+  const localPersistence = useLocalPersistence()
+  const seed = seedPlace({position: settings.modal.position, viewport: layout.viewport()})
+  const kept = createPlaceStores({rpc, local: localPersistence, seed})
+  const dockAllowed = () => launcherShown() && settings.surface !== 'dock'
+  const launcherPlace = createPlace({
+    stored: {
+      value: kept.place.value,
+      save: (value) => {
+        const prior = kept.place.value()
+        kept.place.save(value)
+        if (!panelOpen() && dockAllowed() && prior.kind !== value.kind) {
+          focusWhenShown(() => (value.kind === 'docked' ? tabShown() : launcherVisible()))
+        }
+      },
+    },
+    seed,
+    open: panelOpen,
+    sheet,
+    launcherShown,
+    dockAllowed,
+    magnetic: kept.magnetic.value,
+    panel: panelElement,
+    sizes: () => ({
+      viewport: layout.viewport(),
+      panel: kept.size.value(),
+      sheet: kept.sheet.value(),
+      dockWidth: kept.dockWidth.value(),
+      dockHeight: kept.dockHeight.value(),
+      phone: phone(),
+    }),
+    setOpen: (open) => void (open ? panel.open() : panel.close()),
+  })
+  const tabShown = createMemo(() => launcherPlace.boxes().tab?.shown === true)
+  const launcherVisible = createMemo(() => launcherPlace.boxes().launcher.shown)
+  const focusWhenShown = createReaction(() => (tabShown() ? tabEl : fabEl)?.focus())
+  const drawer = (): TriggerEdge | null => {
+    const {drag, value} = launcherPlace.api()
+    return !drag?.broke && value.kind === 'docked' && dockAllowed() && !phone() ? value.edge : null
+  }
+  const dock = createDock({
+    drawer,
+    viewport: layout.viewport,
+    stored: {width: kept.dockWidth, height: kept.dockHeight},
+  })
+  const panelSize = createPanelSize({
+    layout,
+    boxes: launcherPlace.boxes,
+    sheet,
+    dock,
+    stored: {size: kept.size, sheet: kept.sheet, dockWidth: kept.dockWidth, dockHeight: kept.dockHeight},
+    close: () => void panel.close(),
+  })
+  const place: PanelPlace = {
+    layout,
+    dock,
+    size: panelSize,
+    api: launcherPlace.api,
+    boxes: launcherPlace.boxes,
+    band: launcherPlace.band,
+    morphing: launcherPlace.morphing,
+    sheet,
+    positionable: () => dockAllowed() && !phone(),
+    movable: () => panelOpen() && !phone() && settings.surface !== 'dock',
+    reset: () => {
+      kept.reset()
+      launcherPlace.api().reset()
+    },
+  }
+  const digitObstacle = createMemo((): EmitterRect | undefined => {
+    if (!panelOpen() || settings.surface === 'dock') return undefined
+    const box = launcherPlace.boxes().panel.box
+    return {top: box.top, left: box.left, right: box.left + box.width, bottom: box.top + box.height}
   })
 
   const warm = useWarmSession()
@@ -313,11 +382,12 @@ function RootChrome(props: {
 
   let rootEl: HTMLDivElement | undefined
   let fabEl: HTMLButtonElement | undefined
+  let tabEl: HTMLButtonElement | undefined
   let pendingFabFocus = false
   let hostRestoreTarget: HTMLElement | null = null
 
   const mascotRect = (): {x: number; y: number; width: number; height: number} | null => {
-    if (preferences.launcher() !== 'mascot') return null
+    if (preferences.launcher() !== 'mascot' || (fabEl && getComputedStyle(fabEl).visibility === 'hidden')) return null
     const rect = fabEl?.getBoundingClientRect()
     return rect ? {x: rect.x, y: rect.y, width: rect.width, height: rect.height} : null
   }
@@ -346,6 +416,10 @@ function RootChrome(props: {
       if (!restoreFocus) return
       if (captured?.isConnected) {
         captured.focus()
+        return
+      }
+      if (tabEl?.isConnected) {
+        tabEl.focus()
         return
       }
       if (fabEl?.isConnected) {
@@ -383,8 +457,8 @@ function RootChrome(props: {
   createEffect(() => {
     panelOpen()
     connected()
-    launcherVisible()
-    props.fab.anchor()
+    launcherShown()
+    launcherPlace.boxes()
     let lastKey = ''
     let stableFrames = 0
     let frame = 0
@@ -420,8 +494,12 @@ function RootChrome(props: {
     (event) => (layerTookEscape = event.defaultPrevented),
     {capture: true},
   )
-  const onKeyDown = (event: KeyboardEvent) => {
+  const onKeyDown = (event: KeyboardEvent & {currentTarget: HTMLDivElement; target: Element}) => {
     if (event.key !== 'Escape' || layerTookEscape || layers.anyOpen()) return
+    if (panelSize.resizing()) {
+      panelSize.cancelResize(event)
+      return
+    }
     const settingsExit = latestSettingsExitLink(router)
     if (settingsExit) {
       event.preventDefault()
@@ -448,12 +526,23 @@ function RootChrome(props: {
     }
     void router.navigate({to: '/quick', search: {panes: [], focus: 0, from: href()}})
   }
+  const toggleMagnetic = () => {
+    kept.magnetic.set(!kept.magnetic.value())
+    kept.magnetic.save()
+  }
   createHotkeys(() => [
     ...preferences
       .shortcut('togglePanel')
       .map((binding) => ({hotkey: toRawHotkey(binding), callback: () => void panel.toggle()})),
     ...(settings.quickTerminal.enabled
       ? preferences.shortcut('quickTerminal').map((binding) => ({hotkey: toRawHotkey(binding), callback: switchQuick}))
+      : []),
+    ...(launcherShown()
+      ? preferences.shortcut('toggleMagnetic').map((binding) => ({
+          hotkey: toRawHotkey(binding),
+          callback: toggleMagnetic,
+          options: {ignoreInputs: true},
+        }))
       : []),
   ])
 
@@ -465,11 +554,17 @@ function RootChrome(props: {
       onKeyDown={onKeyDown}
     >
       <PanelChromeContext.Provider
-        value={{close: () => void panel.close(), frame: setPanelElement, panel: panelElement, widget: () => rootEl}}
+        value={{
+          close: () => void panel.close(),
+          frame: setPanelElement,
+          panel: panelElement,
+          widget: () => rootEl,
+          place,
+        }}
       >
         <Outlet />
       </PanelChromeContext.Provider>
-      <Show when={launcherVisible()}>
+      <Show when={launcherShown()}>
         <ShellFab
           ref={(el) => {
             fabEl = el
@@ -477,14 +572,20 @@ function RootChrome(props: {
             pendingFabFocus = false
             el.focus()
           }}
+          tabRef={(el) => (tabEl = el)}
           open={panelOpen}
           working={working}
           avoid={digitObstacle}
           suppressed={suppressed}
-          fab={props.fab}
           locked={() => locked() && !panelOpen()}
           waiting={waiting}
           onToggle={() => void panel.toggle()}
+          layout={layout}
+          api={launcherPlace.api}
+          boxes={launcherPlace.boxes}
+          band={launcherPlace.band}
+          dock={dock}
+          magnetic={kept.magnetic.value}
         />
       </Show>
       <div class="sr-only" role="status" aria-live="polite" aria-label="conciv announcements">

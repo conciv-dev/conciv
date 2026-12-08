@@ -1,0 +1,71 @@
+export type FrameBox = {left: number; top: number; width: number; height: number}
+export type FrameSample = {box: FrameBox; shown: boolean; seen: boolean[]}
+export type Frame = Record<string, FrameSample | null>
+
+export function probesIn(box: FrameBox): {x: number; y: number}[] {
+  const right = box.left + box.width - 1
+  const bottom = box.top + box.height - 1
+  return [
+    {x: box.left + 1, y: box.top + 1},
+    {x: right, y: box.top + 1},
+    {x: box.left + 1, y: bottom},
+    {x: right, y: bottom},
+    {x: box.left + box.width / 2, y: box.top + box.height / 2},
+  ]
+}
+
+function sample(name: string): FrameSample | null {
+  const element = [...document.querySelectorAll('[aria-label]')].find(
+    (node) => node.getAttribute('aria-label') === name,
+  )
+  if (!element) return null
+  const {left, top, width, height} = element.getBoundingClientRect()
+  const box = {left, top, width, height}
+  return {
+    box,
+    shown: element.checkVisibility({opacityProperty: true, visibilityProperty: true}),
+    seen: probesIn(box).map((point) => element.contains(document.elementFromPoint(point.x, point.y))),
+  }
+}
+
+function capture(names: string[]): Frame {
+  return Object.fromEntries(names.map((name) => [name, sample(name)]))
+}
+
+export function recordFrames(names: string[], ms: number): Promise<Frame[]> {
+  const frames: Frame[] = []
+  const started = performance.now()
+  return new Promise((resolve) => {
+    const read = (now: number) => {
+      frames.push(capture(names))
+      if (now - started < ms) requestAnimationFrame(read)
+      else resolve(frames)
+    }
+    read(started)
+  })
+}
+
+type Settling = {settleMs: number; stillFrames: number; mostMs: number}
+
+export async function recordSettling(
+  names: string[],
+  action: () => Promise<unknown>,
+  timing: Settling,
+): Promise<Frame[]> {
+  const ended = {at: Number.POSITIVE_INFINITY}
+  const started = performance.now()
+  const frames: Frame[] = []
+  const settled = new Promise<Frame[]>((resolve) => {
+    const read = (now: number) => {
+      frames.push(capture(names))
+      const recent = frames.slice(-timing.stillFrames).map((frame) => JSON.stringify(frame))
+      const still = recent.length === timing.stillFrames && new Set(recent).size === 1
+      if ((still && now - ended.at >= timing.settleMs) || now - started >= timing.mostMs) resolve(frames)
+      else requestAnimationFrame(read)
+    }
+    read(started)
+  })
+  await action()
+  ended.at = performance.now()
+  return settled
+}

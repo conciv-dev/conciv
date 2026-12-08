@@ -54,23 +54,46 @@ type SettingRowProps = {
   children: JSX.Element
 }
 
-export function SettingRow(props: SettingRowProps): JSX.Element {
-  const [local] = splitProps(props, ['label', 'hint', 'lock', 'layout', 'children'])
+export function useFieldStatus(): {error: () => string | undefined; note: () => string | undefined} {
   const field = useFieldContext<unknown>()
   const readNote = useContext(SettingNote)
-  const error = () => {
-    const first = field().state.meta.errors.at(0)
-    return first === undefined || first === null ? undefined : String(first)
+  return {
+    error: () => {
+      const first = field().state.meta.errors.at(0)
+      return first === undefined || first === null ? undefined : String(first)
+    },
+    note: () => readNote(field().name),
   }
+}
+
+export function SettingRow(props: SettingRowProps & {error?: string; note?: string}): JSX.Element {
+  const [local] = splitProps(props, ['label', 'hint', 'lock', 'layout', 'children', 'error', 'note'])
   return (
     <Field.Root
       class={local.layout === 'stack' ? STACK : ROW}
-      invalid={error() !== undefined}
+      invalid={local.error !== undefined}
       readOnly={Boolean(local.lock)}
     >
-      <RowText label={local.label} hint={local.hint} lock={local.lock} note={readNote(field().name)} error={error()} />
+      <RowText label={local.label} hint={local.hint} lock={local.lock} note={local.note} error={local.error} />
       {local.children}
     </Field.Root>
+  )
+}
+
+export function FieldRow(props: SettingRowProps): JSX.Element {
+  const [local] = splitProps(props, ['label', 'hint', 'lock', 'layout', 'children'])
+  const status = useFieldStatus()
+  return (
+    <SettingRow
+      label={local.label}
+      hint={local.hint}
+      lock={local.lock}
+      layout={local.layout}
+      error={status.error()}
+      note={status.note()}
+    >
+      {local.children}
+    </SettingRow>
   )
 }
 

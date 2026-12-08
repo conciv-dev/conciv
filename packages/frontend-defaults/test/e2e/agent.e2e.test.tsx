@@ -1,14 +1,14 @@
 import {describe, expect} from 'vitest'
 import {z} from 'zod'
 import {page, userEvent} from 'vitest/browser'
-import {screen, within} from '@solidjs/testing-library'
+import {cleanup, screen, within} from '@solidjs/testing-library'
 import {makeRpcClient} from '@conciv/client'
 import {test, TestLLM} from '@conciv/backend-test-utils'
 import {mountShell} from '../utils/mount-shell.js'
 import {releaseDesk, shipSentence, showWidget, startEngine} from '../utils/agent-widget.js'
 
 describe('an agent reaches the widget that shows its session', () => {
-  test('a session with no widget says so; each widget answers only for its own session and names the plugin a component comes from; the history never holds a control kept from agents; an agent sets the model of its own widget only; a step with a value outside args comes back as the ui-sdk correction; a marked step asks the person even under a rule that allows it, offers no always, and their no comes back; a closed query reads what the other tabs hold; a step the app rules deny reads as the app refusing it', async ({
+  test('a session with no widget says so; each widget answers only for its own session and names the plugin a component comes from; the history never holds a control kept from agents; an agent sets the model of its own widget only; a step with a value outside args comes back as the ui-sdk correction; a marked step asks the person even under a rule that allows it, offers no always, and their no comes back; a closed query reads what the other tabs hold; a step the app rules deny reads as the app refusing it; a launcher moved where the panel would be cramped moves to where the panel keeps its minimum', async ({
     createEngine,
   }) => {
     const engine = await startEngine(createEngine)
@@ -110,6 +110,57 @@ describe('an agent reaches the widget that shows its session', () => {
         error: expect.objectContaining({message: expect.stringMatching(/^The app refused press on \w+\.$/)}),
       }),
     )
+
+    await userEvent.click(page.getByRole('button', {name: 'Minimize conciv chat'}).last())
+    expect(await engine.session.tool('agent_snapshot').call({})).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          label: 'conciv launcher',
+          actions: expect.arrayContaining(['dock', 'float', 'moveTo', 'pin', 'setOpen', 'setValue', 'reset']),
+        }),
+      ]),
+    )
+    expect(
+      await engine.session.tool('agent_act').call({steps: [{ref: 'conciv launcher', action: 'dock', args: ['left']}]}),
+    ).toEqual(expect.objectContaining({ok: true}))
+    await expect
+      .poll(() => screen.getByRole('button', {name: /^Show conciv launcher/}).getBoundingClientRect().left)
+      .toBe(0)
+    expect(screen.queryByRole('button', {name: /^Open conciv chat/})).not.toBeInTheDocument()
+    expect(await engine.session.tool('agent_act').call({steps: [{ref: 'conciv launcher', action: 'float'}]})).toEqual(
+      expect.objectContaining({ok: true}),
+    )
+    expect(await screen.findByRole('button', {name: /^Open conciv chat/})).toBeVisible()
+    expect(screen.queryByRole('button', {name: /^Show conciv launcher/})).not.toBeInTheDocument()
+
+    expect(
+      await engine.session.tool('agent_act').call({steps: [{ref: 'conciv launcher', action: 'dock', args: ['left']}]}),
+    ).toEqual(expect.objectContaining({ok: true}))
+    await userEvent.click(page.getByRole('button', {name: /^Show conciv launcher/}))
+    await expect
+      .poll(() => screen.getAllByRole('dialog', {name: 'conciv chat agent'}).at(-1)?.getBoundingClientRect().left)
+      .toBe(0)
+    expect(await engine.session.tool('agent_act').call({steps: [{ref: 'conciv launcher', action: 'float'}]})).toEqual(
+      expect.objectContaining({ok: true}),
+    )
+    await expect
+      .poll(() => screen.getAllByRole('dialog', {name: 'conciv chat agent'}).at(-1)?.getBoundingClientRect().left)
+      .toBeGreaterThan(0)
+    expect(screen.getAllByRole('button', {name: /^Minimize conciv chat/}).at(-1)).toBeVisible()
+    expect(screen.queryByRole('button', {name: /^Show conciv launcher/})).not.toBeInTheDocument()
+
+    await page.viewport(1000, 800)
+    expect(
+      await engine.session
+        .tool('agent_act')
+        .call({steps: [{ref: 'conciv launcher', action: 'moveTo', args: [{x: 50, y: 50}]}]}),
+    ).toEqual(expect.objectContaining({ok: true}))
+    const panelHeight = async () =>
+      z
+        .array(z.object({component: z.string(), size: z.object({width: z.number(), height: z.number()}).optional()}))
+        .parse(await engine.session.tool('agent_snapshot').call({}))
+        .find((listedComponent) => listedComponent.component === 'floating-panel')?.size?.height
+    await expect.poll(panelHeight).toBe(360)
   })
 })
 
@@ -453,6 +504,23 @@ describe('the agent moves to another session on the same widget', () => {
         expect.objectContaining({component: 'switch', label: 'Close on outside click'}),
       ]),
     )
+
+    const listed = z
+      .array(z.object({ref: z.string(), component: z.string(), label: z.string().optional()}))
+      .parse(await unwatched.tool('agent_snapshot').call({}))
+    const chatPanel = listed.find((component) => component.component === 'floating-panel')
+    expect(chatPanel).toEqual(expect.objectContaining({label: 'conciv chat agent'}))
+    expect(
+      await unwatched.tool('agent_act').call({
+        steps: [{ref: chatPanel?.ref ?? 'conciv chat agent', action: 'setSize', args: [{width: 420, height: 380}]}],
+      }),
+    ).toEqual(expect.objectContaining({ok: true}))
+    expect(await screen.findByRole('separator', {name: 'Resize chat width', value: {now: 420}})).toBeVisible()
+    expect(screen.getByRole('separator', {name: 'Resize chat height', value: {now: 380}})).toBeVisible()
+    cleanup()
+    await mountShell({engine: {address: engine.address}, initialEntries: [`/panel/${unwatched.id}?open=true`]})
+    expect(await screen.findByRole('separator', {name: 'Resize chat width', value: {now: 420}})).toBeVisible()
+    expect(screen.getByRole('separator', {name: 'Resize chat height', value: {now: 380}})).toBeVisible()
   })
 })
 

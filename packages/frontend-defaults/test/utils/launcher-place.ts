@@ -1,0 +1,182 @@
+import {expect} from 'vitest'
+import {userEvent as browserUserEvent} from 'vitest/browser'
+import {cleanup, screen, within} from '@solidjs/testing-library'
+import type {UserEvent} from '@testing-library/user-event'
+import type {ConcivSettingsInit} from '@conciv/types/config-types'
+import {recordSettling} from './frames.js'
+import {mountShell} from './mount-shell.js'
+import {returningUser} from './returning-user.js'
+
+type Point = {x: number; y: number}
+
+const HALF_PX = 0.5
+
+export const SETTINGS: ConcivSettingsInit = {modal: {position: 'bottom-right'}}
+export const PANEL = {name: 'conciv chat agent'}
+export const DOCKED_LEFT = {
+  kind: 'docked',
+  edge: 'left',
+  tab: 50,
+  home: {
+    kind: 'floating',
+    spot: {kind: 'corner', corner: 'bottom-right'},
+    side: {vertical: 'above', horizontal: 'right'},
+  },
+}
+export const BOTTOM_LEFT = {
+  kind: 'floating',
+  spot: {kind: 'corner', corner: 'bottom-left'},
+  side: {vertical: 'above', horizontal: 'left'},
+}
+export const LEFT_TAB = {left: 0, top: 378, width: 18, height: 44}
+export const TOP_TAB = {left: 772, top: 0, width: 44, height: 18}
+
+export function boxOn(element: Element) {
+  const {left, top, width, height} = element.getBoundingClientRect()
+  return {left: Math.round(left), top: Math.round(top), width: Math.round(width), height: Math.round(height)}
+}
+
+export function edgesOn(element: Element) {
+  const {left, top, right, bottom} = element.getBoundingClientRect()
+  return {left: Math.round(left), top: Math.round(top), right: Math.round(right), bottom: Math.round(bottom)}
+}
+
+export function centreOn(element: Element): Point {
+  const {left, top, width, height} = element.getBoundingClientRect()
+  return {x: Math.round(left + width / 2), y: Math.round(top + height / 2)}
+}
+
+export const button = (name: string) => screen.getByRole('button', {name})
+
+const RULER_SETTLE_MS = 400
+
+export function rulersBy(panel: Element, handle: Element): (number | null)[] {
+  return [...(handle.getAttribute('data-axis') ?? '')].map((axis) => {
+    const ruler = panel.querySelector(`[data-part=ruler][data-axis=${axis}]`)
+    if (!ruler) return null
+    const {width, height} = boxOn(ruler)
+    return axis === 'n' || axis === 's' ? height : width
+  })
+}
+
+export async function recordRulers(panel: Element, handle: Element, action: () => Promise<unknown>) {
+  const samples: ReturnType<typeof rulersBy>[] = []
+  const ended = {at: Number.POSITIVE_INFINITY}
+  const frame = {id: 0}
+  const sampled = new Promise<ReturnType<typeof rulersBy>[]>((resolve) => {
+    const read = (now: number) => {
+      samples.push(rulersBy(panel, handle))
+      if (now - ended.at >= RULER_SETTLE_MS) resolve(samples)
+      else frame.id = requestAnimationFrame(read)
+    }
+    read(performance.now())
+  })
+  try {
+    await action()
+  } catch (error) {
+    cancelAnimationFrame(frame.id)
+    throw error
+  }
+  ended.at = performance.now()
+  return sampled
+}
+
+export async function mountCornered(size: {width: number; height: number}): Promise<HTMLElement> {
+  cleanup()
+  await mountShell({engine: returningUser({'panel-size': size, 'launcher-spot': BOTTOM_LEFT}), settings: SETTINGS})
+  return screen.findByRole('dialog', PANEL)
+}
+
+export async function recordResize(action: () => Promise<unknown>) {
+  const frames = await recordSettling([PANEL.name], action, {settleMs: 200, stillFrames: 4, mostMs: 4000})
+  return frames.flatMap((frame) => {
+    const box = frame[PANEL.name]?.box
+    return box ? [{left: Math.round(box.left), top: Math.round(box.top), bottom: Math.round(box.top + box.height)}] : []
+  })
+}
+
+function edgeLabel(tab: HTMLElement): {label: Element; signal: Element; text: Element} {
+  const text = within(tab).getByText('needs you')
+  const label = text.closest('[aria-hidden=true]')
+  const signal = label?.firstElementChild
+  if (!label || !signal) throw new Error(`no label with a signal in ${tab.getAttribute('aria-label')}`)
+  return {label, signal, text}
+}
+
+export async function expectOpticalLabel(tab: HTMLElement): Promise<void> {
+  await browserUserEvent.hover(tab)
+  await expect
+    .poll(() => {
+      const parts = edgeLabel(tab)
+      const label = parts.label.getBoundingClientRect()
+      const signal = parts.signal.getBoundingClientRect()
+      const text = parts.text.getBoundingClientRect()
+      return {
+        glyphAtStart: Math.abs(signal.left - label.left) <= HALF_PX,
+        textCentred: Math.abs(text.left - signal.right - (label.right - text.right)) <= HALF_PX,
+        textShown: text.width > 0 && label.right - text.right > 1,
+      }
+    })
+    .toEqual({glyphAtStart: true, textCentred: true, textShown: true})
+  await pointAway()
+  tab.blur()
+  await expect
+    .poll(() => {
+      const count = edgeLabel(tab).signal.firstElementChild?.getBoundingClientRect()
+      if (!count) throw new Error('the waiting tab shows no count')
+      const shown = tab.getBoundingClientRect()
+      return {
+        circle: Math.abs(count.width - count.height) <= HALF_PX,
+        centred: Math.abs(count.left + count.width / 2 - (shown.left + shown.width / 2)) <= HALF_PX,
+      }
+    })
+    .toEqual({circle: true, centred: true})
+}
+
+export async function dragTo(target: Element, ...path: Point[]): Promise<void> {
+  await browserUserEvent.pointer([
+    {target, keys: '[MouseLeft>]'},
+    ...path.map((coords) => ({coords})),
+    {keys: '[/MouseLeft]'},
+  ])
+}
+
+export async function pressAndMove(target: Element, ...path: Point[]): Promise<void> {
+  await browserUserEvent.pointer([{target, keys: '[MouseLeft>]'}, ...path.map((coords) => ({coords}))])
+}
+
+export async function letGo(): Promise<void> {
+  await browserUserEvent.pointer([{keys: '[/MouseLeft]'}])
+}
+
+export async function pointAway(): Promise<void> {
+  await browserUserEvent.pointer([{coords: {x: 640, y: 400}}])
+}
+
+export function expectNoNotice(): void {
+  expect(screen.getByRole('alert', {name: 'conciv alerts'}).textContent).toBe('')
+  expect(screen.getAllByRole('alert')).toHaveLength(1)
+  expect(screen.getAllByRole('status')).toEqual([screen.getByRole('status', {name: 'conciv announcements'})])
+}
+
+export async function reload(entries?: string[]): Promise<void> {
+  cleanup()
+  await mountShell({engine: returningUser({}), settings: SETTINGS, ...(entries ? {initialEntries: entries} : {})})
+}
+
+export async function choosePlace(user: UserEvent, name: string): Promise<void> {
+  await browserUserEvent.click(screen.getByRole('button', {name: 'Panel position'}))
+  await user.click(await screen.findByRole('menuitemradio', {name}))
+}
+
+export async function reopenOverDelayedLoader(user: UserEvent, pane: HTMLElement): Promise<void> {
+  expect(await within(pane).findByRole('progressbar', {hidden: true})).not.toBeVisible()
+  expect(await within(pane).findByRole('progressbar')).toBeVisible()
+  await expect
+    .poll(() => pane.getAnimations({subtree: true}).some((animation) => animation.playState === 'finished'))
+    .toBe(true)
+  await user.click(button('Minimize conciv chat'))
+  await user.click(await screen.findByRole('button', {name: 'Open conciv chat'}))
+  expect(await screen.findByRole('dialog', PANEL)).toBeVisible()
+  expect(within(pane).getByRole('progressbar')).toBeVisible()
+}

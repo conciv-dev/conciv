@@ -83,6 +83,8 @@ export const motion = {
     '[--transition-duration:var(--chat-duration-slow)] [--transition-timing-function:var(--chat-ease-expo)] motion-reduce:[--transition-duration:0ms]',
   'trans-morph':
     '[transition:width_var(--chat-duration-normal)_var(--chat-ease),height_var(--chat-duration-normal)_var(--chat-ease),border-radius_var(--chat-duration-normal)_var(--chat-ease),rotate_var(--chat-duration-normal)_var(--chat-ease)] motion-reduce:[transition:none]',
+  'trans-ruler':
+    '[transition:width_var(--chat-duration-normal)_var(--chat-ease),height_var(--chat-duration-normal)_var(--chat-ease),background-color_var(--chat-duration-normal)_var(--chat-ease)] motion-reduce:[transition:none]',
   'trans-bg': '[transition:background-color_var(--chat-duration-fast)_var(--chat-ease)]',
   'trans-bg-tf': '[transition:background-color_120ms_var(--chat-ease),transform_100ms_var(--chat-ease)]',
   'trans-border': '[transition:border-color_120ms_var(--chat-ease)]',

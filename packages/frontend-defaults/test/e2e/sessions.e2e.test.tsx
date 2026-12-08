@@ -16,6 +16,8 @@ import {
   titleSentSession,
 } from '../utils/engine-client.js'
 import {forgetQuickHeight, mountShell, shellEngine} from '../utils/mount-shell.js'
+import {centreOn, edgesOn, expectOpticalLabel, letGo, pointAway, pressAndMove} from '../utils/launcher-place.js'
+import {returningUser} from '../utils/returning-user.js'
 import {harness, MODEL, textMessage} from '../utils/sample-data.js'
 import {deployWatchPlugin, sessionBadgePlugin} from '../utils/sample-plugins.js'
 
@@ -440,7 +442,7 @@ describe('open the chat', () => {
 })
 
 describe('the launcher while a run works', () => {
-  test('the launcher says it is busy until the reply finishes', async () => {
+  test('the launcher says it is busy until the reply finishes, and docked and closed its edge tab names the reply waiting and the next run working', async () => {
     const user = userEvent.setup()
     const engine = shellEngine()
     const gate = engine.gate()
@@ -457,24 +459,64 @@ describe('the launcher while a run works', () => {
     expect(screen.queryByRole('button', {name: 'Open conciv chat', busy: false})).not.toBeInTheDocument()
 
     gate.release()
-    expect(
-      await screen.findByRole('button', {name: 'Open conciv chat, conciv finished its reply', busy: false}),
-    ).toBeVisible()
+    const finished = await screen.findByRole('button', {
+      name: 'Open conciv chat, conciv finished its reply',
+      busy: false,
+    })
+    expect(finished).toBeVisible()
     expect(screen.queryByRole('button', {name: /^Open conciv chat/, busy: true})).not.toBeInTheDocument()
+
+    await browserInput.pointer([
+      {target: finished, keys: '[MouseLeft>]'},
+      {coords: {x: 20, y: 400}},
+      {keys: '[/MouseLeft]'},
+    ])
+    await browserInput.click(await screen.findByRole('button', {name: 'Show conciv launcher, 1 waiting'}))
+    const again = engine.gate()
+    engine.reply(FakeLLM.text('Finished again'))
+    await user.type(await screen.findByRole('textbox', {name: 'Message the conciv agent'}), 'Run it again')
+    await user.click(screen.getByRole('button', {name: 'Send message'}))
+    await again.started
+    await user.click(await screen.findByRole('button', {name: 'Minimize conciv chat'}))
+    expect(await screen.findByRole('button', {name: 'Show conciv launcher, working'})).toBeVisible()
+    again.release()
+    const sideTab = await screen.findByRole('button', {name: 'Show conciv launcher, 1 waiting'})
+    expect(sideTab).toBeVisible()
+    await expectOpticalLabel(sideTab)
+    await browserInput.pointer([
+      {target: sideTab, keys: '[MouseLeft>]'},
+      {coords: {x: 300, y: 300}},
+      {coords: {x: 400, y: 0}},
+      {keys: '[/MouseLeft]'},
+    ])
+    const topTab = await screen.findByRole('button', {name: 'Show conciv launcher, 1 waiting'})
+    await expect
+      .poll(() => [topTab.getBoundingClientRect().top, topTab.getBoundingClientRect().height])
+      .toEqual([0, 18])
+    await expectOpticalLabel(topTab)
   })
 })
 
 describe('the launcher while something waits for the user', () => {
-  test('an ask that arrives with the panel closed shows on the launcher and opens the panel on it, and a plugin raises its own notice and takes it back', async () => {
+  test('an ask that arrives with the panel closed shows on the launcher and opens the panel on it, and a plugin raises its own notice and takes it back while the launcher keeps its outer edge, also through a drag up and down the window', async () => {
     const user = userEvent.setup()
-    const engine = shellEngine(
+    const engine = returningUser(
+      {
+        'launcher-spot': {
+          kind: 'floating',
+          spot: {kind: 'point', x: 52, y: 100},
+          side: {vertical: 'above', horizontal: 'right'},
+        },
+      },
       createFakeEngine({tools: {release_ship: {ask: {title: 'release_ship main', always: true}}}}),
     )
     const gate = engine.gate()
     engine.reply(FakeLLM.toolCall('c1', 'release_ship', {branch: 'main'}, {shipped: true}), FakeLLM.text('Done'))
     await mountShell({engine, initialEntries: ['/'], plugins: [deployWatchPlugin]})
 
-    await user.click(await screen.findByRole('button', {name: 'Open conciv chat'}))
+    const launcher = await screen.findByRole('button', {name: 'Open conciv chat'})
+    const outerEdge = edgesOn(launcher).right
+    await user.click(launcher)
     await user.type(await screen.findByRole('textbox', {name: 'Message the conciv agent'}), 'Ship main')
     await user.click(screen.getByRole('button', {name: 'Send message'}))
     await gate.started
@@ -490,19 +532,38 @@ describe('the launcher while something waits for the user', () => {
     await user.click(within(ask).getByRole('button', {name: 'Allow once'}))
     expect(await screen.findByText('conciv replied.')).toBeVisible()
 
-    const input = screen.getByRole('textbox', {name: 'Message the conciv agent'})
-    await user.type(input, '/deployed')
+    await user.type(screen.getByRole('textbox', {name: 'Message the conciv agent'}), '/deployed')
     await user.click(await screen.findByRole('option', {name: '/deployed'}))
     await user.click(screen.getByRole('button', {name: 'Close chat'}))
     expect(screen.getByRole('status', {name: 'conciv announcements'})).toHaveTextContent('conciv: The deploy finished')
-    await user.click(await screen.findByRole('button', {name: 'Open conciv chat, The deploy finished'}))
+    const labelled = await screen.findByRole('button', {name: 'Open conciv chat, The deploy finished'})
+    await expect.poll(() => edgesOn(labelled).right).toBe(outerEdge)
+    await pointAway()
+    const resting = edgesOn(labelled)
+    await pressAndMove(labelled, {x: centreOn(labelled).x, y: centreOn(labelled).y - 120})
+    await expect.poll(() => edgesOn(labelled).right).toBe(outerEdge)
+    await letGo()
+    await pointAway()
+    await expect.poll(() => edgesOn(labelled).right).toBe(outerEdge)
+    await expect.poll(() => edgesOn(labelled).bottom).toBe(resting.bottom - 120)
+    await pressAndMove(labelled, {x: centreOn(labelled).x, y: centreOn(labelled).y + 120})
+    await letGo()
+    await pointAway()
+    await expect.poll(() => edgesOn(labelled).right).toBe(outerEdge)
+    await expect.poll(() => edgesOn(labelled).bottom).toBe(resting.bottom)
+    await user.click(labelled)
 
     await user.type(await screen.findByRole('textbox', {name: 'Message the conciv agent'}), '/deployed')
     await user.click(await screen.findByRole('option', {name: '/deployed'}))
     await user.type(screen.getByRole('textbox', {name: 'Message the conciv agent'}), '/deploy-seen')
     await user.click(await screen.findByRole('option', {name: '/deploy-seen'}))
     await user.click(screen.getByRole('button', {name: 'Close chat'}))
-    expect(await screen.findByRole('button', {name: 'Open conciv chat'})).toBeVisible()
+    const unlabelled = await screen.findByRole('button', {name: 'Open conciv chat'})
+    expect(unlabelled).toBeVisible()
+    await expect.poll(() => edgesOn(unlabelled).right).toBe(outerEdge)
+    await user.click(unlabelled)
+    const panel = await screen.findByRole('dialog', {name: 'conciv chat agent'})
+    await expect.poll(() => edgesOn(panel).right).toBe(outerEdge)
   })
 })
 

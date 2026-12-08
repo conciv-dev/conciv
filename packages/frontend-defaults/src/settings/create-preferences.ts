@@ -164,7 +164,7 @@ export function createPreferences(options: PreferencesOptions): PreferencesApi {
     shortcut: (command, scope = 'project') =>
       hostHotkeys(command) ?? shown(scope).commandShortcuts[command] ?? SHORTCUT_DEFAULTS[command],
     shortcutLock: (command) =>
-      command === 'togglePanel' ? undefined : shortcutLockReason(options.host, hostHotkeys(command)),
+      QUICK_COMMANDS.includes(command) ? shortcutLockReason(options.host, hostHotkeys(command)) : undefined,
     write: (scope, key, value) => {
       const store = options.settings[scope]
       const below = PreferencesSchema.parse(layers.fallthrough(scope))
@@ -190,6 +190,8 @@ function ownShortcuts(value: unknown, below: Preferences['commandShortcuts']): P
     (keys, command) => !isEqual(keys, below[command] ?? SHORTCUT_DEFAULTS[command]),
   )
 }
+
+const QUICK_COMMANDS: readonly ShortcutCommand[] = ['quickTerminal', 'quickNewPane']
 
 function shortcutLockReason(host: ConcivSettings, hotkeys: string[] | null): string | undefined {
   if (!host.quickTerminal.enabled) return 'The quick terminal is turned off in conciv({quickTerminal: false}).'
