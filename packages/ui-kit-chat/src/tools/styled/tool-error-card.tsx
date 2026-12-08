@@ -1,7 +1,14 @@
 import {createMemo, Show, type JSX} from 'solid-js'
 import OctagonAlert from 'lucide-solid/icons/octagon-alert'
 import {ClipboardCopyButton, Collapsible, TruncatedText} from '@conciv/ui-kit-system'
-import {BLOCK, FOLD_ROW, FoldIndicator, TRACE_HOVER_INDENT, TRACE_LINE} from '../../styled/trace/trace-row.js'
+import {
+  BLOCK,
+  FOLD_ROW,
+  FOLD_STACK,
+  FoldIndicator,
+  TRACE_HOVER_INDENT,
+  TRACE_LINE,
+} from '../../styled/trace/trace-row.js'
 import {TraceBodyFrame} from '../../styled/trace/output-block.js'
 import {OUTCOME_TONE} from '../primitives/tool-presentation.js'
 import {toolErrorTitle} from '../primitives/tool-error-subtitle.js'
@@ -46,7 +53,7 @@ export function ToolErrorCard(props: ToolErrorCardProps): JSX.Element {
       open={props.open}
       defaultOpen={props.defaultOpen}
       onOpenChange={(details) => props.onOpenChange?.(details.open)}
-      class="group/error min-w-0 w-full"
+      class={`group/error ${FOLD_STACK}`}
     >
       <Collapsible.Trigger class={ROW} data-rail-line="">
         <span class={ICON} role="img" aria-label="error">
@@ -63,7 +70,7 @@ export function ToolErrorCard(props: ToolErrorCardProps): JSX.Element {
         </Collapsible.Context>
         <FoldIndicator />
       </Collapsible.Trigger>
-      <Collapsible.Content>
+      <Collapsible.Content data-row-body="">
         <div class={BLOCK}>
           <TraceBodyFrame tone="error">
             <div class={CONTENT}>
