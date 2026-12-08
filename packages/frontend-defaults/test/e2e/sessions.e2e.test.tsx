@@ -511,7 +511,9 @@ describe('the launcher while something waits for the user', () => {
       createFakeEngine({tools: {release_ship: {ask: {title: 'release_ship main', always: true}}}}),
     )
     const gate = engine.gate()
-    engine.reply(FakeLLM.toolCall('c1', 'release_ship', {branch: 'main'}, {shipped: true}), FakeLLM.text('Done'))
+    engine.reply(FakeLLM.toolCall('c1', 'release_ship', {branch: 'main'}, {shipped: true}))
+    const reply = engine.gate()
+    engine.reply(FakeLLM.text('Done'))
     await mountShell({engine, initialEntries: ['/'], plugins: [deployWatchPlugin]})
 
     const launcher = await screen.findByRole('button', {name: 'Open conciv chat'})
@@ -530,6 +532,10 @@ describe('the launcher while something waits for the user', () => {
     await user.click(waiting)
     const ask = await screen.findByRole('group', {name: 'Permission request'})
     await user.click(within(ask).getByRole('button', {name: 'Allow once'}))
+    await expect
+      .element(page.getByRole('status', {name: 'conciv announcements'}))
+      .toHaveTextContent('Allowed the request')
+    reply.release()
     expect(await screen.findByText('conciv replied.')).toBeVisible()
 
     await user.type(screen.getByRole('textbox', {name: 'Message the conciv agent'}), '/deployed')
