@@ -832,7 +832,7 @@ describe('moving between places', () => {
     return userEvent.setup()
   }
 
-  async function moveAround(user: UserEvent, side: Edge): Promise<void> {
+  async function mountDocked(side: Pick<Edge, 'edge' | 'corner' | 'side'>, at: {tab: number; entry: string}) {
     cleanup()
     const home = {kind: 'floating', spot: {kind: 'corner', corner: side.corner}, side: side.side}
     await mountShell({
@@ -841,13 +841,20 @@ describe('moving between places', () => {
         'dock-width': {width: 500},
         'dock-height': {height: 400},
         magnetic: {on: false},
-        'launcher-spot': {kind: 'docked', edge: side.edge, tab: 50, home},
+        'launcher-spot': {kind: 'docked', edge: side.edge, tab: at.tab, home},
       }),
-      initialEntries: ['/'],
+      initialEntries: [at.entry],
       settings: SETTINGS,
     })
+  }
+
+  async function moveAround(user: UserEvent, side: Edge): Promise<void> {
+    await mountDocked(side, {tab: 50, entry: '/'})
+    await expect.poll(async () => boxOn(await screen.findByRole('button', {name: TAB}))).toEqual(side.tab)
+    const reloading = recordFrames(NAMES, RELOAD_MS)
+    await reload(['/'])
+    expectSlide(await reloading, 'tab', placeOutside(side.tab, side.edge), side.tab)
     const tab = await screen.findByRole('button', {name: TAB})
-    await expect.poll(() => boxOn(tab)).toEqual(side.tab)
     const tabPulled = moved(side.tab, side.away, STRETCH)
     await pressAndMove(tab, pointAt(centreIn(side.tab), side.away, PULL))
     expectHeld(await recordFrames(NAMES, HOLD_MS), 'tab', tabPulled)
@@ -913,25 +920,21 @@ describe('moving between places', () => {
     expect(insideSpan(partIn(dock.at(-1), 'launcher')?.box ?? side.drawer, footIn(side.drawer, side.edge))).toBe(true)
   }
 
-  test('every move at the side edges keeps its parts on their path', async () => {
-    const user = await withMotion()
-    await mountShell({
-      engine: returningUser({...SIZE, 'launcher-spot': DOCKED_LEFT}),
-      initialEntries: ['/'],
-      settings: SETTINGS,
-    })
-    await expect.poll(() => boxOn(button(TAB))).toEqual(LEFT_TAB)
-    const reloading = recordFrames(NAMES, RELOAD_MS)
-    await reload(['/'])
-    expectSlide(await reloading, 'tab', placeOutside(LEFT_TAB, 'left'), LEFT_TAB)
-    for (const side of EDGES.filter((edge) => edge.edge === 'left' || edge.edge === 'right'))
-      await moveAround(user, side)
+  test.for(EDGES)('every move at the $edge edge keeps its parts on their path', async (side) => {
+    await moveAround(await withMotion(), side)
   })
 
-  test('every move at the top and bottom edges keeps its parts on their path', async () => {
+  test('a bottom drawer closes into its tab and opens, its header carries it to the top and out to float, and it docks back, goes right and floats again', async () => {
     const user = await withMotion()
-    for (const side of EDGES.filter((edge) => edge.edge === 'top' || edge.edge === 'bottom'))
-      await moveAround(user, side)
+    const bottomRight: Pick<Edge, 'edge' | 'corner' | 'side'> = {
+      edge: 'bottom',
+      corner: 'bottom-right',
+      side: {vertical: 'above', horizontal: 'right'},
+    }
+    await mountDocked(bottomRight, {tab: (970 / 1220) * 100, entry: '/panel?open=true'})
+    await expect
+      .poll(async () => boxOn(await screen.findByRole('dialog', PANEL)))
+      .toEqual({left: 0, top: 400, width: 1280, height: 400})
 
     const bottomBox = {left: 0, top: 400, width: 1280, height: 400}
     const topBox = {left: 0, top: 0, width: 1280, height: 400}
