@@ -550,10 +550,7 @@ function RootChrome(props: {
     <div
       class={themeClasses(theme())}
       data-chat-width={preferences.stored().chatWidth}
-      ref={(el) => {
-        rootEl = el
-        layout.host(el)
-      }}
+      ref={(el) => (rootEl = el)}
       onKeyDown={onKeyDown}
     >
       <PanelChromeContext.Provider

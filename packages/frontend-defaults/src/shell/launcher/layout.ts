@@ -1,5 +1,4 @@
 import {createMemo, createSignal, onCleanup, untrack} from 'solid-js'
-import {makeEventListener} from '@solid-primitives/event-listener'
 import {createMediaQuery} from '@solid-primitives/media'
 import {createWindowSize} from '@solid-primitives/resize-observer'
 import {createTimer} from '@solid-primitives/timer'
@@ -8,12 +7,9 @@ import {SHEET_MEDIA_QUERY} from '@internal/frontend-app-api/lib/media-query'
 
 export type Size = {width: number; height: number}
 export type Box = {left: number; top: number; width: number; height: number}
-type InputMode = 'pointer' | 'key'
 
 const RELEASE_MS = 150
 const FOCUS_CHECK_MS = 250
-const MODIFIER_KEYS = ['Shift', 'Control', 'Alt', 'Meta', 'CapsLock']
-const INPUT_ATTRIBUTE = 'data-input'
 
 type HoldAt = {launcher: Element; pointerInside: boolean; holds: (active: Element) => boolean}
 
@@ -57,31 +53,6 @@ export function createLauncherLayout() {
   const narrow = createMediaQuery(SHEET_MEDIA_QUERY)
   const [held, setHeld] = createSignal(false)
   const [focusCheck, setFocusCheck] = createSignal<HoldAt | null>(null)
-  const marked: {host: HTMLElement | null; mode: InputMode} = {host: null, mode: 'pointer'}
-
-  const markInput = (mode: InputMode): void => {
-    marked.mode = mode
-    if (marked.host && marked.host.getAttribute(INPUT_ATTRIBUTE) !== mode)
-      marked.host.setAttribute(INPUT_ATTRIBUTE, mode)
-  }
-
-  makeEventListener(
-    document,
-    'keydown',
-    (event: KeyboardEvent) => {
-      if (MODIFIER_KEYS.includes(event.key)) return
-      markInput('key')
-    },
-    {capture: true},
-  )
-  const markPointer = (): void => markInput('pointer')
-  makeEventListener(document, 'pointerdown', markPointer, {capture: true})
-  makeEventListener(document, 'pointermove', markPointer, {capture: true, passive: true})
-
-  const host = (element: HTMLElement): void => {
-    marked.host = element
-    element.setAttribute(INPUT_ATTRIBUTE, marked.mode)
-  }
 
   const release = new Debouncer(() => setHeld(false), {wait: RELEASE_MS})
   onCleanup(() => release.cancel())
@@ -115,7 +86,6 @@ export function createLauncherLayout() {
     narrow,
     held,
     hold,
-    host,
   }
 }
 
