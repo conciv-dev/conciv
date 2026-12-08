@@ -4,7 +4,7 @@ import {cleanup, screen} from '@solidjs/testing-library'
 import type {UserEvent} from '@testing-library/user-event'
 import type {ConcivSettingsInit} from '@conciv/types/config-types'
 import {mountShell} from './mount-shell.js'
-import {placedEngine} from './placed-engine.js'
+import {returningUser} from './returning-user.js'
 
 type Point = {x: number; y: number}
 
@@ -68,7 +68,7 @@ export function expectNoNotice(): void {
 
 export async function reload(entries?: string[]): Promise<void> {
   cleanup()
-  await mountShell({engine: placedEngine({}), settings: SETTINGS, ...(entries ? {initialEntries: entries} : {})})
+  await mountShell({engine: returningUser({}), settings: SETTINGS, ...(entries ? {initialEntries: entries} : {})})
 }
 
 export async function choosePlace(user: UserEvent, name: string): Promise<void> {

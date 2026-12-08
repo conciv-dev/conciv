@@ -34,15 +34,44 @@ function sample(name: string): FrameSample | null {
   return {box: seen.box, visibility: style.visibility, opacity: seen.opacity}
 }
 
+function capture(names: string[]): Frame {
+  return Object.fromEntries(names.map((name) => [name, sample(name)]))
+}
+
 export function recordFrames(names: string[], ms: number): Promise<Frame[]> {
   const frames: Frame[] = []
   const started = performance.now()
   return new Promise((resolve) => {
     const read = (now: number) => {
-      frames.push(Object.fromEntries(names.map((name) => [name, sample(name)])))
+      frames.push(capture(names))
       if (now - started < ms) requestAnimationFrame(read)
       else resolve(frames)
     }
     read(started)
   })
+}
+
+type Settling = {settleMs: number; stillFrames: number; mostMs: number}
+
+export async function recordSettling(
+  names: string[],
+  action: () => Promise<unknown>,
+  timing: Settling,
+): Promise<Frame[]> {
+  const ended = {at: Number.POSITIVE_INFINITY}
+  const started = performance.now()
+  const frames: Frame[] = []
+  const settled = new Promise<Frame[]>((resolve) => {
+    const read = (now: number) => {
+      frames.push(capture(names))
+      const recent = frames.slice(-timing.stillFrames).map((frame) => JSON.stringify(frame))
+      const still = recent.length === timing.stillFrames && new Set(recent).size === 1
+      if ((still && now - ended.at >= timing.settleMs) || now - started >= timing.mostMs) resolve(frames)
+      else requestAnimationFrame(read)
+    }
+    read(started)
+  })
+  await action()
+  ended.at = performance.now()
+  return settled
 }

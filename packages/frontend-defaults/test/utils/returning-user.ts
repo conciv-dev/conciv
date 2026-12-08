@@ -3,7 +3,7 @@ import {forgetPlace, shellEngine} from './mount-shell.js'
 
 export const PLACED_SIZE = {'panel-size': {width: 500, height: 600}}
 
-export function placedEngine(stored: Record<string, unknown>): FakeEngine {
+export function returningUser(stored: Record<string, unknown>, engine: FakeEngine = createFakeEngine()): FakeEngine {
   forgetPlace(stored)
-  return shellEngine(createFakeEngine())
+  return shellEngine(engine)
 }

@@ -3,8 +3,8 @@ import {cdp, page, userEvent as browserUserEvent} from 'vitest/browser'
 import {cleanup, render, screen, within} from '@solidjs/testing-library'
 import userEvent from '@testing-library/user-event'
 import {mountShell} from '../utils/mount-shell.js'
-import {recordFrames, type Frame, type FrameBox, type FrameSample} from '../utils/frames.js'
-import {PLACED_SIZE as SIZE, placedEngine} from '../utils/placed-engine.js'
+import {recordFrames, recordSettling, type Frame, type FrameBox, type FrameSample} from '../utils/frames.js'
+import {PLACED_SIZE as SIZE, returningUser} from '../utils/returning-user.js'
 import {
   DOCKED_LEFT,
   LEFT_TAB,
@@ -24,218 +24,11 @@ import {
 } from '../utils/launcher-place.js'
 
 describe('docking on every edge and leaving the dock', () => {
-  const OPEN = 'Open conciv chat'
-  const MINIMIZE = 'Minimize conciv chat'
-  const TAB = 'Show conciv launcher'
-  const NAMES = [OPEN, MINIMIZE, PANEL.name, TAB]
-  const MOVE_MS = 800
-  const HOLD_MS = 100
-  const SLOP = 2
-  const PULL = 40
-  const BREAK_PULL = 120
-  const STRETCH = (1 - 1 / ((0.55 * PULL) / 80 + 1)) * 80
-  const FOOT = 54
-  const MASCOT = 52
-  const TOP_FOOT_PAD = 60
-
-  type Part = 'launcher' | 'panel' | 'tab'
-  type Point = {x: number; y: number}
-  type Edge = {
-    edge: 'left' | 'right' | 'top' | 'bottom'
-    corner: 'bottom-left' | 'bottom-right' | 'top-right'
-    side: {vertical: 'above' | 'below'; horizontal: 'left' | 'right'}
-    tab: FrameBox
-    drawer: FrameBox
-    header: Point
-    away: Point
-    pulled: FrameBox
-    floating: FrameBox
-    launcher: Point
-    dockAt: Point
-  }
-
-  const PARTS: Part[] = ['launcher', 'panel', 'tab']
-  const TRAVELLERS: Part[] = ['launcher', 'panel']
-  const EDGES: Edge[] = [
-    {
-      edge: 'left',
-      corner: 'bottom-left',
-      side: {vertical: 'above', horizontal: 'left'},
-      tab: LEFT_TAB,
-      drawer: {left: 0, top: 0, width: 500, height: 800},
-      header: {x: 200, y: 10},
-      away: {x: 1, y: 0},
-      pulled: {left: 120, top: 0, width: 500, height: 600},
-      floating: {left: 16, top: 124, width: 500, height: 600},
-      launcher: {x: 42, y: 758},
-      dockAt: {x: 10, y: 400},
-    },
-    {
-      edge: 'right',
-      corner: 'bottom-right',
-      side: {vertical: 'above', horizontal: 'right'},
-      tab: {left: 1262, top: 378, width: 18, height: 44},
-      drawer: {left: 780, top: 0, width: 500, height: 800},
-      header: {x: 980, y: 10},
-      away: {x: -1, y: 0},
-      pulled: {left: 660, top: 0, width: 500, height: 600},
-      floating: {left: 764, top: 124, width: 500, height: 600},
-      launcher: {x: 1238, y: 758},
-      dockAt: {x: 1270, y: 400},
-    },
-    {
-      edge: 'top',
-      corner: 'top-right',
-      side: {vertical: 'below', horizontal: 'right'},
-      tab: {left: 618, top: 0, width: 44, height: 18},
-      drawer: {left: 0, top: 0, width: 1280, height: 400},
-      header: {x: 200, y: 10},
-      away: {x: 0, y: 1},
-      pulled: {left: 0, top: 120, width: 500, height: 600},
-      floating: {left: 764, top: 76, width: 500, height: 600},
-      launcher: {x: 1238, y: 42},
-      dockAt: {x: 1000, y: 10},
-    },
-    {
-      edge: 'bottom',
-      corner: 'bottom-right',
-      side: {vertical: 'above', horizontal: 'right'},
-      tab: {left: 618, top: 782, width: 44, height: 18},
-      drawer: {left: 0, top: 400, width: 1280, height: 400},
-      header: {x: 200, y: 410},
-      away: {x: 0, y: -1},
-      pulled: {left: 0, top: 140, width: 500, height: 600},
-      floating: {left: 764, top: 124, width: 500, height: 600},
-      launcher: {x: 1238, y: 758},
-      dockAt: {x: 1000, y: 790},
-    },
-  ]
-
-  function partIn(frame: Frame | undefined, part: Part): FrameSample | null {
-    if (!frame) return null
-    if (part === 'launcher') return frame[OPEN] ?? frame[MINIMIZE] ?? null
-    return frame[part === 'panel' ? PANEL.name : TAB] ?? null
-  }
-
-  function isShown(sample: FrameSample | null): sample is FrameSample {
-    return (
-      sample !== null &&
-      sample.visibility === 'visible' &&
-      sample.opacity > 0 &&
-      sample.box.width > 0 &&
-      sample.box.height > 0
-    )
-  }
-
-  function rounded(box: FrameBox): FrameBox {
-    return {
-      left: Math.round(box.left),
-      top: Math.round(box.top),
-      width: Math.round(box.width),
-      height: Math.round(box.height),
-    }
-  }
-
-  function spanning(a: FrameBox, b: FrameBox): FrameBox {
-    const left = Math.min(a.left, b.left)
-    const top = Math.min(a.top, b.top)
-    const right = Math.max(a.left + a.width, b.left + b.width)
-    const bottom = Math.max(a.top + a.height, b.top + b.height)
-    return {left, top, width: right - left, height: bottom - top}
-  }
-
-  function insideSpan(box: FrameBox, span: FrameBox): boolean {
-    return (
-      box.left >= span.left - SLOP &&
-      box.top >= span.top - SLOP &&
-      box.left + box.width <= span.left + span.width + SLOP &&
-      box.top + box.height <= span.top + span.height + SLOP
-    )
-  }
-
-  function moved(box: FrameBox, by: Point, distance: number): FrameBox {
-    return {...box, left: box.left + by.x * distance, top: box.top + by.y * distance}
-  }
-
-  function centreIn(box: FrameBox): Point {
-    return {x: box.left + box.width / 2, y: box.top + box.height / 2}
-  }
-
-  function centredAt(sample: FrameSample | null | undefined, box: FrameBox): boolean {
-    if (!sample) return false
-    const seen = centreIn(sample.box)
-    const want = centreIn(box)
-    return Math.abs(seen.x - want.x) <= 0.5 && Math.abs(seen.y - want.y) <= 0.5
-  }
-
-  function pointAt(from: Point, by: Point, distance: number): Point {
-    return {x: from.x + by.x * distance, y: from.y + by.y * distance}
-  }
-
-  function footIn(drawer: FrameBox, edge: Edge['edge']): FrameBox {
-    const pad = edge === 'top' ? TOP_FOOT_PAD : FOOT
-    return {left: drawer.left, top: drawer.top + drawer.height - pad, width: drawer.width, height: FOOT}
-  }
-
-  async function record(action: () => Promise<unknown>): Promise<Frame[]> {
-    const frames = recordFrames(NAMES, MOVE_MS)
-    await action()
-    return frames
-  }
-
-  function expectMove(frames: Frame[]): void {
-    const blank = frames.flatMap((frame, index) => (PARTS.some((part) => isShown(partIn(frame, part))) ? [] : [index]))
-    expect(blank).toEqual([])
-    TRAVELLERS.forEach((part) => {
-      const first = partIn(frames.at(0), part)
-      const last = partIn(frames.at(-1), part)
-      if (!first || !last) return
-      const span = spanning(first.box, last.box)
-      const samples = frames.map((frame) => partIn(frame, part))
-      expect(samples.filter(isShown).filter((sample) => !insideSpan(sample.box, span))).toEqual([])
-      if (!isShown(first) || !isShown(last)) return
-      expect(samples.flatMap((sample, index) => (isShown(sample) ? [] : [index]))).toEqual([])
-      if (JSON.stringify(rounded(first.box)) === JSON.stringify(rounded(last.box))) return
-      const boxes = new Set(samples.filter(isShown).map((sample) => JSON.stringify(rounded(sample.box))))
-      expect(boxes.size).toBeGreaterThan(3)
-    })
-  }
-
-  function expectPath(frames: Frame[], part: Part, from: FrameBox, to: FrameBox): void {
-    expectMove(frames)
-    const samples = frames.map((frame) => partIn(frame, part))
-    expect(centredAt(samples.at(0), from)).toBe(true)
-    expect(rounded(samples.at(-1)?.box ?? from)).toEqual(rounded(to))
-    const span = spanning(from, to)
-    expect(samples.filter(isShown).filter((sample) => !insideSpan(sample.box, span))).toEqual([])
-    expect(new Set(samples.filter(isShown).map((sample) => JSON.stringify(rounded(sample.box)))).size).toBeGreaterThan(
-      3,
-    )
-  }
-
-  function expectHeld(frames: Frame[], part: Part, box: FrameBox): void {
-    const off = frames.map((frame) => partIn(frame, part)).filter((sample) => !centredAt(sample, box))
-    expect(off).toEqual([])
-  }
-
-  function expectMascotKept(frames: Frame[]): void {
-    const stretched = frames
-      .map((frame) => partIn(frame, 'launcher'))
-      .filter(isShown)
-      .filter((sample) => Math.abs(sample.box.width - MASCOT) > 1 || Math.abs(sample.box.height - MASCOT) > 1)
-    expect(stretched).toEqual([])
-  }
-
-  function expectEnd(frames: Frame[], part: Part, box: FrameBox): void {
-    expectMove(frames)
-    expect(rounded(partIn(frames.at(-1), part)?.box ?? {left: 0, top: 0, width: 0, height: 0})).toEqual(box)
-  }
-
-  test('dragged past each edge, closed or open, it docks a drawer whose tab sits where it was released, a tab click opens the drawer and a close returns it into the tab, the one separator resizes it from the keys and the pointer, a reload keeps the drawer and its size, the panel shortcut opens it as the tab does, the Position menu lists the five places and moves it to each, a drag inside the session options leaves the drawer docked, a short pull on the docked header springs back and a long one breaks out with the grabbed point of the header under the pointer, a foot pull and a tab pull bring the launcher out under the pointer, Escape in the middle of each puts the dock back and a reload still shows it, and a long pull let go mid-screen floats the panel, and with motion on every move between places keeps the launcher, panel or tab on its path and on screen, a pull stretches elastically and springs home, and the mascot keeps its size', async () => {
+  test('docks on every edge and leaves the dock', async () => {
     await page.viewport(1280, 800)
     const user = userEvent.setup()
     await mountShell({
-      engine: placedEngine(SIZE),
+      engine: returningUser(SIZE),
       initialEntries: ['/'],
       settings: SETTINGS,
     })
@@ -250,7 +43,7 @@ describe('docking on every edge and leaving the dock', () => {
 
     cleanup()
     await mountShell({
-      engine: placedEngine({...SIZE, 'launcher-spot': DOCKED_LEFT.home}),
+      engine: returningUser({...SIZE, 'launcher-spot': DOCKED_LEFT.home}),
       initialEntries: ['/'],
       settings: SETTINGS,
     })
@@ -306,6 +99,22 @@ describe('docking on every edge and leaving the dock', () => {
     await expect.poll(() => edgesOn(button('Minimize conciv chat'))).toMatchObject({right: 1264, bottom: 784})
 
     await expect.poll(() => boxOn(reloaded)).toEqual({left: 764, top: 124, width: 500, height: 600})
+    const headerSlot = document.createElement('div')
+    button('Session options').closest('header')?.append(headerSlot)
+    render(
+      () => (
+        <>
+          <span role="button" tabindex="0">
+            Pinned view
+          </span>
+          <span data-no-drag>Kept still</span>
+        </>
+      ),
+      {container: headerSlot},
+    )
+    await dragTo(screen.getByRole('button', {name: 'Pinned view'}), {x: 640, y: 400})
+    await dragTo(screen.getByText('Kept still'), {x: 640, y: 400})
+    expect(boxOn(reloaded)).toEqual({left: 764, top: 124, width: 500, height: 600})
     await pressAndMove(button('Minimize conciv chat'), {x: 1238, y: 658})
     await expect.poll(() => boxOn(reloaded)).toEqual({left: 764, top: 24, width: 500, height: 600})
     await letGo()
@@ -387,7 +196,7 @@ describe('docking on every edge and leaving the dock', () => {
 
     cleanup()
     await mountShell({
-      engine: placedEngine({...SIZE, 'launcher-spot': DOCKED_LEFT, 'dock-width': {width: 500}}),
+      engine: returningUser({...SIZE, 'launcher-spot': DOCKED_LEFT, 'dock-width': {width: 500}}),
       settings: SETTINGS,
     })
     const drawer = await screen.findByRole('dialog', PANEL)
@@ -456,7 +265,7 @@ describe('docking on every edge and leaving the dock', () => {
 
     cleanup()
     await mountShell({
-      engine: placedEngine({...SIZE, 'launcher-spot': {...DOCKED_LEFT, tab: 100}}),
+      engine: returningUser({...SIZE, 'launcher-spot': {...DOCKED_LEFT, tab: 100}}),
       initialEntries: ['/'],
       settings: SETTINGS,
     })
@@ -470,7 +279,7 @@ describe('docking on every edge and leaving the dock', () => {
     await expect.poll(() => boxOn(button('Open conciv chat'))).toMatchObject({left: 174, top: 732})
 
     cleanup()
-    await mountShell({engine: placedEngine({...SIZE, 'launcher-spot': DOCKED_LEFT.home}), settings: SETTINGS})
+    await mountShell({engine: returningUser({...SIZE, 'launcher-spot': DOCKED_LEFT.home}), settings: SETTINGS})
     const floating = await screen.findByRole('dialog', PANEL)
     await expect.poll(() => boxOn(floating)).toEqual({left: 764, top: 124, width: 500, height: 600})
     await pressAndMove(button('Minimize conciv chat'), {x: 1238, y: 628})
@@ -480,17 +289,306 @@ describe('docking on every edge and leaving the dock', () => {
     expect(floating).toBeVisible()
     expect(screen.queryByRole('button', {name: 'Show conciv launcher'})).not.toBeInTheDocument()
 
+    cleanup()
+    await mountShell({
+      engine: returningUser({
+        ...SIZE,
+        'launcher-spot': {
+          kind: 'floating',
+          spot: {kind: 'point', x: 100, y: 0},
+          side: {vertical: 'above', horizontal: 'right'},
+        },
+      }),
+      settings: SETTINGS,
+    })
+    const turned = await screen.findByRole('dialog', PANEL)
+    await expect.poll(() => boxOn(turned)).toEqual({left: 764, top: 76, width: 500, height: 600})
+
+    cleanup()
+    await mountShell({
+      engine: returningUser({...SIZE, 'launcher-spot': DOCKED_LEFT, 'dock-width': {width: 100}}),
+      settings: SETTINGS,
+    })
+    const narrowest = await screen.findByRole('dialog', PANEL)
+    await expect.poll(() => boxOn(narrowest)).toEqual({left: 0, top: 0, width: 192, height: 800})
+    expect(screen.getByRole('separator', {name: 'Resize chat width', value: {now: 192}})).toBeVisible()
+  })
+})
+
+describe('moving between places', () => {
+  const OPEN = 'Open conciv chat'
+  const MINIMIZE = 'Minimize conciv chat'
+  const TAB = 'Show conciv launcher'
+  const NAMES = [OPEN, MINIMIZE, PANEL.name, TAB]
+  const SETTLING = {settleMs: 350, stillFrames: 6, mostMs: 1500}
+  const RELOAD_MS = 1500
+  const HOLD_MS = 100
+  const SLOP = 2
+  const PULL = 40
+  const BREAK_PULL = 120
+  const STRETCH = (1 - 1 / ((0.55 * PULL) / 80 + 1)) * 80
+  const FOOT = 54
+  const MASCOT = 52
+  const TOP_FOOT_PAD = 60
+
+  type Part = 'launcher' | 'panel' | 'tab'
+  type Point = {x: number; y: number}
+  type Edge = {
+    edge: 'left' | 'right' | 'top' | 'bottom'
+    corner: 'bottom-left' | 'bottom-right' | 'top-right'
+    side: {vertical: 'above' | 'below'; horizontal: 'left' | 'right'}
+    tab: FrameBox
+    drawer: FrameBox
+    header: Point
+    away: Point
+    pulled: FrameBox
+    floating: FrameBox
+    launcher: Point
+    dockAt: Point
+    dropTab: FrameBox
+    foot: Point
+    footOut: FrameBox
+  }
+
+  const PARTS: Part[] = ['launcher', 'panel', 'tab']
+  const TRAVELLERS: Part[] = ['launcher', 'panel']
+  const EDGES: Edge[] = [
+    {
+      edge: 'left',
+      corner: 'bottom-left',
+      side: {vertical: 'above', horizontal: 'left'},
+      tab: LEFT_TAB,
+      drawer: {left: 0, top: 0, width: 500, height: 800},
+      header: {x: 200, y: 10},
+      away: {x: 1, y: 0},
+      pulled: {left: 120, top: 0, width: 500, height: 600},
+      floating: {left: 16, top: 124, width: 500, height: 600},
+      launcher: {x: 42, y: 758},
+      dockAt: {x: 10, y: 400},
+      dropTab: LEFT_TAB,
+      foot: {x: 300, y: 780},
+      footOut: {left: 394, top: 140, width: 500, height: 600},
+    },
+    {
+      edge: 'right',
+      corner: 'bottom-right',
+      side: {vertical: 'above', horizontal: 'right'},
+      tab: {left: 1262, top: 378, width: 18, height: 44},
+      drawer: {left: 780, top: 0, width: 500, height: 800},
+      header: {x: 980, y: 10},
+      away: {x: -1, y: 0},
+      pulled: {left: 660, top: 0, width: 500, height: 600},
+      floating: {left: 764, top: 124, width: 500, height: 600},
+      launcher: {x: 1238, y: 758},
+      dockAt: {x: 1270, y: 400},
+      dropTab: {left: 1262, top: 378, width: 18, height: 44},
+      foot: {x: 1080, y: 780},
+      footOut: {left: 486, top: 140, width: 500, height: 600},
+    },
+    {
+      edge: 'top',
+      corner: 'top-right',
+      side: {vertical: 'below', horizontal: 'right'},
+      tab: {left: 618, top: 0, width: 44, height: 18},
+      drawer: {left: 0, top: 0, width: 1280, height: 400},
+      header: {x: 200, y: 10},
+      away: {x: 0, y: 1},
+      pulled: {left: 0, top: 120, width: 500, height: 600},
+      floating: {left: 764, top: 76, width: 500, height: 600},
+      launcher: {x: 1238, y: 42},
+      dockAt: {x: 1000, y: 10},
+      dropTab: {left: 978, top: 0, width: 44, height: 18},
+      foot: {x: 640, y: 370},
+      footOut: {left: 166, top: 200, width: 500, height: 600},
+    },
+    {
+      edge: 'bottom',
+      corner: 'bottom-right',
+      side: {vertical: 'above', horizontal: 'right'},
+      tab: {left: 618, top: 782, width: 44, height: 18},
+      drawer: {left: 0, top: 400, width: 1280, height: 400},
+      header: {x: 200, y: 410},
+      away: {x: 0, y: -1},
+      pulled: {left: 0, top: 140, width: 500, height: 600},
+      floating: {left: 764, top: 124, width: 500, height: 600},
+      launcher: {x: 1238, y: 758},
+      dockAt: {x: 1000, y: 790},
+      dropTab: {left: 978, top: 782, width: 44, height: 18},
+      foot: {x: 640, y: 780},
+      footOut: {left: 166, top: 26, width: 500, height: 600},
+    },
+  ]
+
+  function partIn(frame: Frame | undefined, part: Part): FrameSample | null {
+    if (!frame) return null
+    if (part === 'launcher') return frame[OPEN] ?? frame[MINIMIZE] ?? null
+    return frame[part === 'panel' ? PANEL.name : TAB] ?? null
+  }
+
+  function isShown(sample: FrameSample | null): sample is FrameSample {
+    return (
+      sample !== null &&
+      sample.visibility === 'visible' &&
+      sample.opacity > 0 &&
+      sample.box.width > 0 &&
+      sample.box.height > 0
+    )
+  }
+
+  function rounded(box: FrameBox): FrameBox {
+    return {
+      left: Math.round(box.left),
+      top: Math.round(box.top),
+      width: Math.round(box.width),
+      height: Math.round(box.height),
+    }
+  }
+
+  function spanning(a: FrameBox, b: FrameBox): FrameBox {
+    const left = Math.min(a.left, b.left)
+    const top = Math.min(a.top, b.top)
+    const right = Math.max(a.left + a.width, b.left + b.width)
+    const bottom = Math.max(a.top + a.height, b.top + b.height)
+    return {left, top, width: right - left, height: bottom - top}
+  }
+
+  function insideSpan(box: FrameBox, span: FrameBox): boolean {
+    return (
+      box.left >= span.left - SLOP &&
+      box.top >= span.top - SLOP &&
+      box.left + box.width <= span.left + span.width + SLOP &&
+      box.top + box.height <= span.top + span.height + SLOP
+    )
+  }
+
+  function moved(box: FrameBox, by: Point, distance: number): FrameBox {
+    return {...box, left: box.left + by.x * distance, top: box.top + by.y * distance}
+  }
+
+  function centreIn(box: FrameBox): Point {
+    return {x: box.left + box.width / 2, y: box.top + box.height / 2}
+  }
+
+  function centredAt(sample: FrameSample | null | undefined, box: FrameBox): boolean {
+    if (!sample) return false
+    const seen = centreIn(sample.box)
+    const want = centreIn(box)
+    return Math.abs(seen.x - want.x) <= 0.5 && Math.abs(seen.y - want.y) <= 0.5
+  }
+
+  function pointAt(from: Point, by: Point, distance: number): Point {
+    return {x: from.x + by.x * distance, y: from.y + by.y * distance}
+  }
+
+  function footIn(drawer: FrameBox, edge: Edge['edge']): FrameBox {
+    const pad = edge === 'top' ? TOP_FOOT_PAD : FOOT
+    return {left: drawer.left, top: drawer.top + drawer.height - pad, width: drawer.width, height: FOOT}
+  }
+
+  function record(action: () => Promise<unknown>): Promise<Frame[]> {
+    return recordSettling(NAMES, action, SETTLING)
+  }
+
+  function placeOutside(tab: FrameBox, edge: Edge['edge']): FrameBox {
+    if (edge === 'left') return {...tab, left: -tab.width}
+    if (edge === 'right') return {...tab, left: tab.left + tab.width}
+    if (edge === 'top') return {...tab, top: -tab.height}
+    return {...tab, top: tab.top + tab.height}
+  }
+
+  function expectSlide(frames: Frame[], part: Part, from: FrameBox, to: FrameBox): void {
+    const shown = frames.map((frame) => partIn(frame, part)).filter(isShown)
+    const span = spanning(from, to)
+    expect(shown.filter((sample) => !insideSpan(sample.box, span))).toEqual([])
+    expect(rounded(shown.at(-1)?.box ?? from)).toEqual(to)
+    expect(new Set(shown.map((sample) => JSON.stringify(rounded(sample.box)))).size).toBeGreaterThan(3)
+  }
+
+  function settledAt(frames: Frame[], part: Part): number {
+    const states = frames.map((frame) => {
+      const sample = partIn(frame, part)
+      return sample ? JSON.stringify([rounded(sample.box), isShown(sample)]) : 'absent'
+    })
+    const last = states.at(-1)
+    return states.reduce((found, state, index) => (state === last ? found : index + 1), 0)
+  }
+
+  function expectTogether(frames: Frame[]): void {
+    expect(Math.abs(settledAt(frames, 'panel') - settledAt(frames, 'tab'))).toBeLessThanOrEqual(1)
+  }
+
+  function expectMove(frames: Frame[]): void {
+    const blank = frames.flatMap((frame, index) => (PARTS.some((part) => isShown(partIn(frame, part))) ? [] : [index]))
+    expect(blank).toEqual([])
+    TRAVELLERS.forEach((part) => {
+      const first = partIn(frames.at(0), part)
+      const last = partIn(frames.at(-1), part)
+      if (!first || !last) return
+      const span = spanning(first.box, last.box)
+      const samples = frames.map((frame) => partIn(frame, part))
+      expect(samples.filter(isShown).filter((sample) => !insideSpan(sample.box, span))).toEqual([])
+      if (!isShown(first) || !isShown(last)) return
+      expect(samples.flatMap((sample, index) => (isShown(sample) ? [] : [index]))).toEqual([])
+      if (JSON.stringify(rounded(first.box)) === JSON.stringify(rounded(last.box))) return
+      const boxes = new Set(samples.filter(isShown).map((sample) => JSON.stringify(rounded(sample.box))))
+      expect(boxes.size).toBeGreaterThan(3)
+    })
+  }
+
+  function expectPath(frames: Frame[], part: Part, from: FrameBox, to: FrameBox): void {
+    expectMove(frames)
+    const samples = frames.map((frame) => partIn(frame, part))
+    expect(centredAt(samples.at(0), from)).toBe(true)
+    expect(rounded(samples.at(-1)?.box ?? from)).toEqual(rounded(to))
+    const span = spanning(from, to)
+    expect(samples.filter(isShown).filter((sample) => !insideSpan(sample.box, span))).toEqual([])
+    expect(new Set(samples.filter(isShown).map((sample) => JSON.stringify(rounded(sample.box)))).size).toBeGreaterThan(
+      3,
+    )
+  }
+
+  function expectHeld(frames: Frame[], part: Part, box: FrameBox): void {
+    const off = frames.map((frame) => partIn(frame, part)).filter((sample) => !centredAt(sample, box))
+    expect(off).toEqual([])
+  }
+
+  function expectMascotKept(frames: Frame[]): void {
+    const stretched = frames
+      .map((frame) => partIn(frame, 'launcher'))
+      .filter(isShown)
+      .filter((sample) => Math.abs(sample.box.width - MASCOT) > 1 || Math.abs(sample.box.height - MASCOT) > 1)
+    expect(stretched).toEqual([])
+  }
+
+  function expectEnd(frames: Frame[], part: Part, box: FrameBox): void {
+    expectMove(frames)
+    expect(rounded(partIn(frames.at(-1), part)?.box ?? {left: 0, top: 0, width: 0, height: 0})).toEqual(box)
+  }
+
+  test('every move keeps its parts on their path', async () => {
+    await page.viewport(1280, 800)
+    const user = userEvent.setup()
     const preferMotion = async (value: 'reduce' | 'no-preference') => {
       await cdp().send('Emulation.setEmulatedMedia', {features: [{name: 'prefers-reduced-motion', value}]})
     }
     onTestFinished(() => preferMotion('reduce'))
     await preferMotion('no-preference')
 
+    await mountShell({
+      engine: returningUser({...SIZE, 'launcher-spot': DOCKED_LEFT}),
+      initialEntries: ['/'],
+      settings: SETTINGS,
+    })
+    await expect.poll(() => boxOn(button(TAB))).toEqual(LEFT_TAB)
+    const reloading = recordFrames(NAMES, RELOAD_MS)
+    await reload(['/'])
+    expectSlide(await reloading, 'tab', placeOutside(LEFT_TAB, 'left'), LEFT_TAB)
+
     for (const side of EDGES) {
       cleanup()
       const home = {kind: 'floating', spot: {kind: 'corner', corner: side.corner}, side: side.side}
       await mountShell({
-        engine: placedEngine({
+        engine: returningUser({
           'panel-size': {width: 500, height: 600},
           'dock-width': {width: 500},
           'dock-height': {height: 400},
@@ -512,8 +610,7 @@ describe('docking on every edge and leaving the dock', () => {
       const edgeDrawer = await screen.findByRole('dialog', PANEL)
       await expect.poll(() => boxOn(edgeDrawer)).toEqual(side.drawer)
       const stretched = moved(side.drawer, side.away, STRETCH)
-      const pulls = side.edge === 'left' ? [side.header, {x: 300, y: 780}] : [side.header]
-      for (const grip of pulls) {
+      for (const grip of [side.header, side.foot]) {
         await browserUserEvent.pointer([{coords: grip, keys: '[MouseLeft>]'}, {coords: pointAt(grip, side.away, PULL)}])
         expectHeld(await recordFrames(NAMES, HOLD_MS), 'panel', stretched)
         const sprung = await record(letGo)
@@ -522,18 +619,24 @@ describe('docking on every edge and leaving the dock', () => {
 
         await browserUserEvent.pointer([{coords: grip, keys: '[MouseLeft>]'}, {coords: pointAt(grip, side.away, PULL)}])
         const glide = await record(() => browserUserEvent.pointer([{coords: pointAt(grip, side.away, BREAK_PULL)}]))
-        expectPath(
-          glide,
-          'panel',
-          stretched,
-          grip === side.header ? side.pulled : {left: 394, top: 140, width: 500, height: 600},
-        )
+        expectPath(glide, 'panel', stretched, grip === side.header ? side.pulled : side.footOut)
         expectMascotKept(glide)
         await browserUserEvent.keyboard('{Escape}')
         await expect.poll(() => boxOn(edgeDrawer)).toEqual(side.drawer)
         await letGo()
       }
 
+      await choosePlace(user, 'Floating')
+      await expect.poll(() => boxOn(edgeDrawer)).toEqual(side.floating)
+      await user.click(button(MINIMIZE))
+      await expect.element(edgeDrawer).not.toBeVisible()
+      await browserUserEvent.pointer([{coords: side.launcher, keys: '[MouseLeft>]'}, {coords: side.dockAt}])
+      const closedDock = await record(letGo)
+      expectEnd(closedDock, 'tab', side.dropTab)
+      expectSlide(closedDock, 'tab', placeOutside(side.dropTab, side.edge), side.dropTab)
+      expect(isShown(partIn(closedDock.at(-1), 'launcher'))).toBe(false)
+      await user.click(button(TAB))
+      await expect.poll(() => boxOn(edgeDrawer)).toEqual(side.drawer)
       await choosePlace(user, 'Floating')
       await expect.poll(() => boxOn(edgeDrawer)).toEqual(side.floating)
       await browserUserEvent.pointer([{coords: side.launcher, keys: '[MouseLeft>]'}, {coords: side.dockAt}])
@@ -544,8 +647,12 @@ describe('docking on every edge and leaving the dock', () => {
 
     const bottomBox = {left: 0, top: 400, width: 1280, height: 400}
     const topBox = {left: 0, top: 0, width: 1280, height: 400}
-    expectEnd(await record(() => user.click(button(MINIMIZE))), 'tab', {left: 978, top: 782, width: 44, height: 18})
-    expectEnd(await record(() => user.click(button(TAB))), 'panel', bottomBox)
+    const closing = await record(() => user.click(button(MINIMIZE)))
+    expectEnd(closing, 'tab', {left: 978, top: 782, width: 44, height: 18})
+    expectTogether(closing)
+    const opening = await record(() => user.click(button(TAB)))
+    expectEnd(opening, 'panel', bottomBox)
+    expectTogether(opening)
 
     const framed = screen.getByRole('dialog', PANEL)
     await browserUserEvent.pointer([{coords: {x: 200, y: 410}, keys: '[MouseLeft>]'}, {coords: {x: 640, y: 0}}])

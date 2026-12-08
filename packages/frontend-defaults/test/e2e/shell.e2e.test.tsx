@@ -8,7 +8,7 @@ import userEvent, {type UserEvent} from '@testing-library/user-event'
 import {createFakeEngine, FakeLLM} from '@internal/test-utils'
 import {SessionId} from '@conciv/types/chat-types'
 import {memoryDrafts, mountShell, shellEngine} from '../utils/mount-shell.js'
-import {PLACED_SIZE as SIZE, placedEngine} from '../utils/placed-engine.js'
+import {PLACED_SIZE as SIZE, returningUser} from '../utils/returning-user.js'
 import {browserTabsOnceAnyShown, browserTabsOnceCounted} from '../utils/engine-client.js'
 import {createORPCClient} from '@orpc/client'
 import type {EngineClient} from '@conciv/client'
@@ -32,7 +32,7 @@ import {
 describe('the panel size', () => {
   test('the user resizes the panel from the keyboard, and a resize stops at the minimum and the panel stays open', async () => {
     const user = userEvent.setup()
-    await mountShell({engine: placedEngine(SIZE)})
+    await mountShell({engine: returningUser(SIZE)})
 
     const panel = await screen.findByRole('dialog', {name: 'conciv chat agent'})
     expect(await screen.findByRole('separator', {name: 'Resize chat height', value: {now: 600}})).toBeVisible()
@@ -68,7 +68,7 @@ describe('the panel size', () => {
   })
 
   test('the panel opens at the height and width the user left it, and dragging its free corner changes both', async () => {
-    await mountShell({engine: placedEngine({'panel-size': {width: 600, height: 500}})})
+    await mountShell({engine: returningUser({'panel-size': {width: 600, height: 500}})})
 
     expect(await screen.findByRole('separator', {name: 'Resize chat height', value: {now: 500}})).toBeVisible()
     expect(screen.getByRole('separator', {name: 'Resize chat width', value: {now: 600}})).toBeVisible()
@@ -103,7 +103,7 @@ describe('the launcher corner sets where the panel grows', () => {
     },
   ])('a launcher in $corner opens a panel that grows from that corner', async ({preferences, grow}) => {
     const user = userEvent.setup()
-    await mountShell({engine: placedEngine(preferences), settings: {modal: {position: 'top-left'}}})
+    await mountShell({engine: returningUser(preferences), settings: {modal: {position: 'top-left'}}})
 
     expect(await screen.findByRole('separator', {name: 'Resize chat height', value: {now: 600}})).toBeVisible()
     await user.click(await screen.findByRole('dialog', {name: 'conciv chat agent'}))
@@ -121,7 +121,7 @@ describe('the launcher corner sets where the panel grows', () => {
     await page.viewport(1280, 800)
     const user = userEvent.setup()
     await mountShell({
-      engine: placedEngine({...SIZE, 'launcher-spot': {triggerCorner: 'top-left'}}),
+      engine: returningUser({...SIZE, 'launcher-spot': {triggerCorner: 'top-left'}}),
       initialEntries: ['/'],
       settings: SETTINGS,
     })
@@ -132,7 +132,7 @@ describe('the launcher corner sets where the panel grows', () => {
 
     cleanup()
     await mountShell({
-      engine: placedEngine({...SIZE, 'launcher-spot': 'garbage'}),
+      engine: returningUser({...SIZE, 'launcher-spot': 'garbage'}),
       initialEntries: ['/'],
       settings: SETTINGS,
     })
@@ -788,7 +788,9 @@ describe('logging in', () => {
 
     const fab = await screen.findByRole('button', {name: 'Unauthorized. Authorize conciv'})
     await browserInput.pointer([{target: fab, keys: '[MouseLeft>]'}, {coords: {x: 20, y: 400}}, {keys: '[/MouseLeft]'}])
-    await user.click(await screen.findByRole('button', {name: 'Unauthorized. Authorize conciv'}))
+    const lockedTab = await screen.findByRole('button', {name: 'Unauthorized. Authorize conciv'})
+    expect(lockedTab.querySelectorAll('svg')).toHaveLength(1)
+    await user.click(lockedTab)
     const dialog = await screen.findByRole('dialog', {name: 'Authorize conciv'})
     expect(dialog).toBeVisible()
     expect(history.location.pathname).toBe('/login')
