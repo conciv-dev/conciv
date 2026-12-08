@@ -1,10 +1,16 @@
+import {createHash} from 'node:crypto'
 import {existsSync} from 'node:fs'
-import {join} from 'node:path'
+import {readFile} from 'node:fs/promises'
+import {join, resolve} from 'node:path'
+import getPort from 'get-port'
+import {z} from 'zod'
 import {ConcivConfigSchema, type ConcivConfig} from '@conciv/types/config-types'
 import {readHostLogs, startHostLog} from './host-log.js'
+import {concivStateDir} from '@conciv/home/state-dir'
 import type * as Boot from './boot.js'
-import {chooseEnginePort} from './engine-port.js'
 import {causeFrom, unpluginErrors} from '@conciv/errors'
+
+export const CONCIV_DEFAULT_PORT = 24170
 
 export const WIDGET_START_SPECIFIER = '@conciv/widget-start'
 const WIDGET_PORT_KEY = 'NEXT_PUBLIC_CONCIV_PORT'
@@ -53,6 +59,32 @@ function compileInstrumentationFirst(config: WebpackConfig, context: WebpackCont
     ...(await entry()),
     instrumentation: {import: file, filename: 'instrumentation.js', layer: 'instrument'},
   })
+}
+
+const PROJECT_PORT_SPREAD = 1000
+const ServerStateSchema = z.object({port: z.number().int().min(1).max(65535)})
+
+async function readServerState(file: string): Promise<unknown> {
+  try {
+    return JSON.parse(await readFile(file, 'utf8'))
+  } catch {
+    return undefined
+  }
+}
+
+async function readRecordedPort(stateRoot: string): Promise<number | undefined> {
+  const parsed = ServerStateSchema.safeParse(await readServerState(join(concivStateDir(stateRoot), 'server.json')))
+  return parsed.success ? parsed.data.port : undefined
+}
+
+function projectPort(stateRoot: string): number {
+  const digest = createHash('sha256').update(resolve(stateRoot)).digest()
+  return CONCIV_DEFAULT_PORT + (digest.readUInt32BE(0) % PROJECT_PORT_SPREAD)
+}
+
+export async function chooseEnginePort(asked: number | undefined, stateRoot: string): Promise<number> {
+  const preferred = asked ?? (await readRecordedPort(stateRoot)) ?? projectPort(stateRoot)
+  return getPort({port: preferred})
 }
 
 function loadedEnginePort(): number | undefined {

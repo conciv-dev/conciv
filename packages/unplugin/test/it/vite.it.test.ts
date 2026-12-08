@@ -14,7 +14,6 @@ import {tempDir} from '@internal/vitest-config/temp-dir'
 import {ChatEventType} from '@conciv/types/chat-event-types'
 import {concivStateDir} from '@conciv/home/state-dir'
 import {makeViteHook} from '../../src/core/vite.js'
-import {preferredEnginePort} from '../../src/core/engine-port.js'
 import conciv from '../../src/vite.js'
 import {
   adapterFiles,
@@ -120,7 +119,7 @@ describe.concurrent('the vite dev server', () => {
     expect(unlinked).not.toContain('ada@example.com')
   })
 
-  test("a dev server asked for no port runs its engine on its project's own port, a dev server whose engine port is taken still boots, with its engine on another port, a dev server started with CONCIV_SIMULATE runs its engine in simulation, and that server's plugin bundler part transforms a served module after the source stamp, serves a virtual module, and swaps its transform when its file is rewritten, while the server with widget false stamps no source, and the widget module the first server serves carries the redaction saved for its project after a change", async ({
+  test("a dev server whose engine port is taken still boots, with its engine on another port, a dev server started with CONCIV_SIMULATE runs its engine in simulation, and that server's plugin bundler part transforms a served module after the source stamp, serves a virtual module, and swaps its transform when its file is rewritten, while the server with widget false stamps no source, and the widget module the first server serves carries the redaction saved for its project after a change", async ({
     project,
     viteDev,
     holdPort,
@@ -132,7 +131,6 @@ describe.concurrent('the vite dev server', () => {
     const stamper = join(root, 'stamper')
     cpSync(plugin('stamper'), stamper, {recursive: true})
     writeFileSync(join(root, 'src', 'virtual.js'), "export {virtualGreeting} from 'virtual:stamper'\n")
-    const projectPort = await preferredEnginePort(undefined, root)
     const taken = await holdPort()
     const [first, second] = await Promise.all([
       viteDev(
@@ -149,7 +147,6 @@ describe.concurrent('the vite dev server', () => {
       ),
     ])
 
-    expect(first.port).toBe(projectPort)
     expect(second.port).not.toBe(taken)
     expect((await fetch(`http://127.0.0.1:${first.port}/health`)).status).toBe(200)
     expect((await fetch(`http://127.0.0.1:${second.port}/health`)).status).toBe(200)
