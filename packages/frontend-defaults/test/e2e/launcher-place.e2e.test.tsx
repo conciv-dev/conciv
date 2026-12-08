@@ -490,7 +490,13 @@ describe('docking on every edge and leaving the dock', () => {
       cleanup()
       const home = {kind: 'floating', spot: {kind: 'corner', corner: side.corner}, side: side.side}
       await mountShell({
-        engine: placedEngine({...SIZE, 'launcher-spot': {kind: 'docked', edge: side.edge, tab: 50, home}}),
+        engine: placedEngine({
+          'panel-size': {width: 500, height: 600},
+          'dock-width': {width: 500},
+          'dock-height': {height: 400},
+          magnetic: {on: false},
+          'launcher-spot': {kind: 'docked', edge: side.edge, tab: 50, home},
+        }),
         initialEntries: ['/'],
         settings: SETTINGS,
       })
