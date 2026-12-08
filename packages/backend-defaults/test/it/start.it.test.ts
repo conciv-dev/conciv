@@ -146,8 +146,9 @@ describe('start', () => {
     await expect
       .poll(() => readLevels(after))
       .toMatchObject({level: 'warn', redact: true, from: {level: 'project', redact: 'global'}})
+    const atWarn = new Date().toISOString()
     await logged.session.tool('greet_effect').call({name: 'ada@example.com'})
-    const greeterRows = (await after.logs.query({text: 'greeter-effect', since: restartedAt, limit: 10})).events
+    const greeterRows = (await after.logs.query({text: 'greeter-effect', since: atWarn, limit: 10})).events
     expect(greeterRows).toEqual([
       expect.objectContaining({
         level: 'warn',
