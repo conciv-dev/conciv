@@ -8,7 +8,7 @@ import type {RouterHistory} from '@tanstack/solid-router'
 import type {IconName} from '@conciv/frontend-plugin-api'
 import {QueryClient, QueryClientProvider, setupEngineReachability} from '@conciv/client'
 import {MIN_DELAY} from '@conciv/types/min-delay'
-import {createRoot, getOwner, onCleanup, runWithOwner, untrack, type JSX, createMemo, onMount} from 'solid-js'
+import {createMemo, getOwner, onCleanup, onMount, runWithOwner, untrack, type JSX} from 'solid-js'
 import type {EngineConnection, EngineTrust, EngineClient, TrustListener} from '@conciv/client'
 import {routeTree} from './routeTree.gen'
 import {quickSearchSchema} from './lib/quick-search-schemas.js'
@@ -80,7 +80,6 @@ export type ConcivRouterContext = {
   connectionGeneration: () => number
   bindActiveSession?: (read: () => string | null) => void
   timings: ConcivTimings
-  dispose: () => void
   login?: EngineLogin
   pluginPanels: {
     bind: (lookup: PanelKeyLookup) => () => void
@@ -111,7 +110,7 @@ export type ConcivRouterConfig = {
 
 type TrustHandlers = {rerunRefused: () => void; trusted: () => void; revoked: () => void}
 
-type EngineWiring = {dispose: () => void; locked: () => boolean; watch: (handlers: TrustHandlers) => void}
+type EngineWiring = {locked: () => boolean; watch: (handlers: TrustHandlers) => void}
 
 function holdEngine(connection: EngineConnection | undefined): EngineTrust | undefined {
   if (connection === undefined) return undefined
@@ -151,18 +150,15 @@ function createPluginPanels(): ConcivRouterContext['pluginPanels'] {
 }
 
 function wireEngine(connection: () => EngineConnection | undefined): EngineWiring {
-  return createRoot((dispose) => {
-    const owner = getOwner()
-    const trust = createMemo(() => holdEngine(connection()))
-    return {
-      dispose,
-      locked: () => {
-        const current = untrack(trust)
-        return current !== undefined && engineLocked(current.status())
-      },
-      watch: (handlers) => runWithOwner(owner, () => createMemo(() => watchTrust(trust(), handlers))),
-    }
-  })
+  const owner = getOwner()
+  const trust = createMemo(() => holdEngine(connection()))
+  return {
+    locked: () => {
+      const current = untrack(trust)
+      return current !== undefined && engineLocked(current.status())
+    },
+    watch: (handlers) => runWithOwner(owner, () => createMemo(() => watchTrust(trust(), handlers))),
+  }
 }
 
 export function createConcivRouter(config: ConcivRouterConfig) {
@@ -173,6 +169,7 @@ export function createConcivRouter(config: ConcivRouterConfig) {
       queries: {staleTime: Infinity, refetchOnWindowFocus: 'always', ...(retryDelay === undefined ? {} : {retryDelay})},
     },
   })
+  onCleanup(() => queryClient.clear())
   const apiBase = config.apiBase
   const engine = wireEngine(config.connection)
   const lockedOut = (): boolean => engine.locked()
@@ -183,13 +180,9 @@ export function createConcivRouter(config: ConcivRouterConfig) {
     lockedOut,
     apiBase,
   )
+  onCleanup(data.dispose)
   const connected = config.connected ?? (() => true)
-  const dispose = once(() => {
-    engine.dispose()
-    data.dispose()
-  })
   function ConcivRouterWrap(props: {children: JSX.Element}): JSX.Element {
-    onCleanup(dispose)
     return <QueryClientProvider client={queryClient}>{props.children}</QueryClientProvider>
   }
   const router = createRouter({
@@ -219,12 +212,12 @@ export function createConcivRouter(config: ConcivRouterConfig) {
       connectionGeneration: config.connectionGeneration ?? (() => 0),
       bindActiveSession: config.bindActiveSession,
       timings,
-      dispose,
       login: config.login,
       pluginPanels: createPluginPanels(),
       localPersistence: createLocalPersistence(),
     },
   })
+  onCleanup(() => disposeRouter(router))
   const openRefusedLinkLogin = (): Promise<void> => {
     const location = router.latestLocation
     const leaf = router.matchRoutes(location).at(-1)
@@ -262,11 +255,6 @@ export function createConcivRouter(config: ConcivRouterConfig) {
     },
   })
   return router
-}
-
-export function disposeConcivRouter(router: ReturnType<typeof createConcivRouter>): void {
-  router.options.context.dispose()
-  disposeRouter(router)
 }
 
 declare module '@tanstack/solid-router' {
