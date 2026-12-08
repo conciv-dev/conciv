@@ -155,9 +155,12 @@ describe('an agent reaches the widget that shows its session', () => {
         .tool('agent_act')
         .call({steps: [{ref: 'conciv launcher', action: 'moveTo', args: [{x: 50, y: 50}]}]}),
     ).toEqual(expect.objectContaining({ok: true}))
-    await expect
-      .poll(() => screen.getAllByRole('dialog', {name: 'conciv chat agent'}).at(-1)?.getBoundingClientRect().height)
-      .toBe(360)
+    const panelHeight = async () =>
+      z
+        .array(z.object({component: z.string(), size: z.object({width: z.number(), height: z.number()}).optional()}))
+        .parse(await engine.session.tool('agent_snapshot').call({}))
+        .find((listedComponent) => listedComponent.component === 'floating-panel')?.size?.height
+    await expect.poll(panelHeight).toBe(360)
   })
 })
 
