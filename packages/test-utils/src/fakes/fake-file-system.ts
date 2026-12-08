@@ -22,6 +22,14 @@ function makeMemoryFileSystem(path: Path.Path, entries: Entries): FileSystem.Fil
     const file = entries.files.get(absolute(input))
     return file === undefined ? refused('NotFound', 'readFile', input) : Effect.succeed(file)
   }
+  const writeFile: FileSystem.FileSystem['writeFile'] = (input, data, options) => {
+    const target = absolute(input)
+    if (options?.flag === 'wx' && exists(target)) return refused('AlreadyExists', 'writeFile', input)
+    if (!entries.directories.has(path.dirname(target))) return refused('NotFound', 'writeFile', input)
+    return Effect.sync(() => {
+      entries.files.set(target, data)
+    })
+  }
   return FileSystem.makeNoop({
     exists: (input) => Effect.succeed(exists(absolute(input))),
     makeDirectory: (input, options) => {
@@ -34,14 +42,8 @@ function makeMemoryFileSystem(path: Path.Path, entries: Entries): FileSystem.Fil
         entries.directories.add(target)
       })
     },
-    writeFile: (input, data, options) => {
-      const target = absolute(input)
-      if (options?.flag === 'wx' && exists(target)) return refused('AlreadyExists', 'writeFile', input)
-      if (!entries.directories.has(path.dirname(target))) return refused('NotFound', 'writeFile', input)
-      return Effect.sync(() => {
-        entries.files.set(target, data)
-      })
-    },
+    writeFile,
+    writeFileString: (input, data, options) => writeFile(input, new TextEncoder().encode(data), options),
     readFile,
     readFileString: (input) => readFile(input).pipe(Effect.map((bytes) => new TextDecoder().decode(bytes))),
     realPath: (input) => {
