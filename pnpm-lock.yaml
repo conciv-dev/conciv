@@ -423,8 +423,14 @@ catalogs:
     '@zag-js/core':
       specifier: 1.47.0
       version: 1.47.0
+    '@zag-js/dom-query':
+      specifier: 1.47.0
+      version: 1.47.0
     '@zag-js/highlight-word':
       specifier: ^1.47.0
+      version: 1.47.0
+    '@zag-js/solid':
+      specifier: 1.47.0
       version: 1.47.0
     '@zumer/snapdom':
       specifier: 3.3.3
@@ -3288,10 +3294,10 @@ importers:
         specifier: 'catalog:'
         version: 1.47.0
       '@zag-js/dom-query':
-        specifier: 1.47.0
+        specifier: 'catalog:'
         version: 1.47.0
       '@zag-js/solid':
-        specifier: 1.47.0
+        specifier: 'catalog:'
         version: 1.47.0(solid-js@1.9.20)
       dom-accessibility-api:
         specifier: 'catalog:'
@@ -6161,7 +6167,7 @@ importers:
         specifier: 1.47.0
         version: 1.47.0
       '@zag-js/dom-query':
-        specifier: 1.47.0
+        specifier: 'catalog:'
         version: 1.47.0
       '@zag-js/drawer':
         specifier: 1.47.0
@@ -6209,7 +6215,7 @@ importers:
         specifier: 1.47.0
         version: 1.47.0
       '@zag-js/solid':
-        specifier: 1.47.0
+        specifier: 'catalog:'
         version: 1.47.0(solid-js@1.9.20)
       '@zag-js/splitter':
         specifier: 1.47.0
