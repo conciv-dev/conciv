@@ -21,8 +21,6 @@ import {CONCIV_VERSION_HEADER, type RpcContext, type RpcHeaders, type RpcSocketT
 
 const ADAPTER_REFUSED_STATUS = 500
 
-const CLIENT_CLOSED_STATUS = 499
-
 const SOCKET_OPEN = 1
 
 const REVOKED_MESSAGE = 'this browser is no longer trusted'
@@ -110,8 +108,16 @@ function endedOnRevoke(signal: AbortSignal | undefined, streams: SocketStreams |
   return AbortSignal.any(signal === undefined ? [streams.revoked] : [signal, streams.revoked])
 }
 
-function letGoByClient(signal: AbortSignal | undefined, streams: SocketStreams | undefined): boolean {
-  return signal?.aborted === true && streams?.revoked.aborted !== true
+function abortedOnLeave(signal: AbortSignal | undefined): AbortSignal | undefined {
+  if (signal === undefined) return undefined
+  const left = new AbortController()
+  const leave = (): void => {
+    const {reason} = signal
+    left.abort(new DOMException(reason instanceof Error ? reason.message : String(reason), 'AbortError'))
+  }
+  if (signal.aborted) leave()
+  else signal.addEventListener('abort', leave, {once: true})
+  return left.signal
 }
 
 type RpcCallContext = (logger: RequestLogger | undefined) => Promise<object>
@@ -127,7 +133,7 @@ function rpcHandlerOptions(setup: RpcHandlerSetup, streams?: SocketStreams): Rpc
       async (options) =>
         options.next({
           ...options,
-          request: {...options.request, signal: endedOnRevoke(options.request.signal, streams)},
+          request: {...options.request, signal: endedOnRevoke(abortedOnLeave(options.request.signal), streams)},
           context: {
             ...options.context,
             headers: {...options.context.headers, ...options.request.headers},
@@ -135,16 +141,6 @@ function rpcHandlerOptions(setup: RpcHandlerSetup, streams?: SocketStreams): Rpc
             ...(await callContext?.(getEvlogLogger(options.context))),
           },
         }),
-    ],
-    interceptors: [
-      async ({next, request}) => {
-        try {
-          return await next()
-        } catch (error) {
-          if (!letGoByClient(request.signal, streams)) throw error
-          return {status: CLIENT_CLOSED_STATUS, headers: {}, body: undefined}
-        }
-      },
     ],
     clientInterceptors: [
       (options) => {

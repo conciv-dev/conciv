@@ -274,7 +274,7 @@ describe.concurrent('session.synthetic', () => {
     },
   )
 
-  test('a browser tab opens, a second joins, focus moves, the first reopens, the second closes and its held call is logged as an ordinary end, the engine restarts, a deleted session takes its tabs, and a tab opened while its session is deleted is closed or refused and logged as a refusal', async ({
+  test('a browser tab opens, a second joins, focus moves, the first reopens, the second closes and its held call is logged as an abort, the engine restarts, a deleted session takes its tabs, and a tab opened while its session is deleted is closed or refused and logged as a refusal', async ({
     createEngine,
     expect,
   }) => {
@@ -341,9 +341,8 @@ describe.concurrent('session.synthetic', () => {
     const letGo = 'data.rpc.method == "tabs.open" && has(data.abort)'
     const letGoRow = expect.objectContaining({
       level: 'info',
-      status: 499,
       data: expect.objectContaining({
-        abort: expect.objectContaining({reason: 'Client connection prematurely closed.'}),
+        abort: expect.objectContaining({reason: 'AbortError: Client connection prematurely closed.'}),
       }),
     })
     const letGoTail = await widget.logs.tail({where: letGo})
