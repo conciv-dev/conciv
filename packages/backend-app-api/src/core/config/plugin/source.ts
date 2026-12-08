@@ -8,6 +8,7 @@ import * as Watcher from '../../filesystem/watcher.js'
 import * as Location from '../../location.js'
 import * as PluginSourceDirectory from '../../plugin/source-directory.js'
 import {pluginHostErrors} from '@conciv/errors'
+import {Log} from '@internal/log'
 
 export type Operation =
   | {
@@ -81,7 +82,7 @@ export const layer = Layer.effect(
     yield* Stream.fromSubscription(pendingReloads).pipe(
       Stream.debounce('100 millis'),
       Stream.runForEach(() =>
-        reload().pipe(Effect.catchCause((cause) => Effect.logError('failed to reload plugin watches', {cause}))),
+        reload().pipe(Effect.catchCause((cause) => Log.error('failed to reload plugin watches', {cause}))),
       ),
       Effect.forkScoped({startImmediately: true}),
     )
@@ -124,7 +125,7 @@ export const layer = Layer.effect(
             ),
             untilArmed,
             Effect.catchCause((cause) =>
-              Effect.logError('configured plugin watch failed', {target: input.path, cause}).pipe(
+              Log.error('configured plugin watch failed', {target: input.path, cause}).pipe(
                 Effect.as(Option.none<Watcher.Update>()),
               ),
             ),
@@ -217,7 +218,7 @@ const scan = Effect.fn('ConfigPluginSource.scan')(function* (
     Effect.gen(function* () {
       if (operation.type === 'remove' || !path.isAbsolute(operation.target)) return Option.some(operation)
       if (yield* fs.isFile(operation.target)) {
-        yield* Effect.logWarning('configured plugin path must be a directory', {target: operation.target})
+        yield* Log.warn('configured plugin path must be a directory', {target: operation.target})
         return Option.none<Operation>()
       }
       return Option.some<Operation>(operation)

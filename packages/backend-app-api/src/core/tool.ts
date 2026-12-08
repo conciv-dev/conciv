@@ -16,6 +16,7 @@ import * as Tab from './tab.js'
 import {definition, effectiveName, execute, normalizedName, normalizeContent, placement} from './tool/runtime.js'
 import * as Wildcard from './util/wildcard.js'
 import {declaredText, imageErrors, toolErrors} from '@conciv/errors'
+import {Log} from '@internal/log'
 
 export type Registered = Tool.Info & {readonly id: string; readonly pluginId?: string}
 
@@ -228,11 +229,7 @@ export const layer = Layer.effect(
         return Effect.forEach(
           value.errors,
           ({kind, name, namespace, error}) =>
-            Effect.logError(`Skipping invalid ${kind} registration`, {
-              name,
-              namespace,
-              error: error.message,
-            }),
+            Log.error(`Skipping invalid ${kind} registration`, {name, namespace, cause: error}),
           {discard: true},
         )
       },

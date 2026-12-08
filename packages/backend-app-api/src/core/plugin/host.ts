@@ -33,6 +33,7 @@ import {FSUtil} from '../../util/fs-util.js'
 import type {Interface} from '../plugin.js'
 import type {BundlerRegistry} from './service.js'
 import type * as State from '../state.js'
+import {Log} from '@internal/log'
 
 const mutable = <T>(value: T) => value as DeepMutable<T>
 type RpcEvent = Event.Payload & {
@@ -258,7 +259,7 @@ export const make = Effect.fn('PluginHost.make')(function* (
         const events = input.types.includes(Bundler.Event.Status.type) ? Stream.concat(status, live) : live
         if (unknown.length === 0) return events
         return Stream.unwrap(
-          Effect.logWarning('ignoring unknown event types', {pluginId, types: unknown}).pipe(Effect.as(events)),
+          Log.warn('ignoring unknown event types', {pluginId, types: unknown}).pipe(Effect.as(events)),
         )
       }) as Plugin.Context['event']['subscribe'],
     },
@@ -323,7 +324,7 @@ export const make = Effect.fn('PluginHost.make')(function* (
         deliver(input.id, input.sessionID, input.notice).pipe(
           Effect.provideService(Job.Service, jobs),
           Effect.provideService(Session.Service, sessions),
-          Effect.catchCause((cause) => Effect.logWarning(`Job ${input.id} could not reach its session`, cause)),
+          Effect.catchCause((cause) => Log.warn(`Job ${input.id} could not reach its session`, {cause})),
         ),
     },
     session: {

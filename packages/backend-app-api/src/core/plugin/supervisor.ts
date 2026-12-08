@@ -9,6 +9,7 @@ import * as PluginModule from './module.js'
 import {pluginHostErrors} from '@conciv/errors'
 import * as SdkPlugins from './sdk.js'
 import * as PluginUpdate from './update.js'
+import {Log} from '@internal/log'
 
 export interface Builtins {
   readonly pre: readonly Plugin.Generation[]
@@ -65,7 +66,7 @@ const resolve = Effect.fn('PluginSupervisor.resolve')(function* (
       Effect.catchCause((cause) => {
         const ref = `err_${crypto.randomUUID().slice(0, 8)}`
         const error = Cause.squash(cause)
-        return Effect.logWarning('failed to load plugin', {target: operation.target, ref, cause}).pipe(
+        return Log.warn('failed to load plugin', {target: operation.target, ref, cause}).pipe(
           Effect.as({error: isLoadError(error) ? error.message : 'Plugin failed to load', ref}),
         )
       }),
@@ -230,7 +231,7 @@ export const layer = Layer.effectDiscard(
     yield* Stream.concat(Stream.succeed(0), Stream.fromQueue(triggers).pipe(Stream.debounce('100 millis'))).pipe(
       Stream.runForEach((target) =>
         Effect.gen(function* () {
-          yield* activate().pipe(Effect.catchCause((cause) => Effect.logError('failed to reload plugins', {cause})))
+          yield* activate().pipe(Effect.catchCause((cause) => Log.error('failed to reload plugins', {cause})))
           if (observed !== target) return
           const settled = release
           release = undefined

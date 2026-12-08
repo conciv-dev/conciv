@@ -7,3 +7,4 @@ export {makeRunUnit, unit, type RunUnit, type UnitOptions, type UnitRuntime} fro
 export {startStderrLog, writeEventToStderr} from './host-log.js'
 export {startLogger} from '../start-logger.js'
 export {createDrainPipeline as createDrainBatches} from 'evlog/pipeline'
+export {logContext} from './log-context.js'
