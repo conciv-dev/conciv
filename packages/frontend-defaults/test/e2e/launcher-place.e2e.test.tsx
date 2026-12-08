@@ -1,7 +1,7 @@
 import {describe, expect, onTestFinished, test} from 'vitest'
 import {cdp, page, userEvent as browserUserEvent} from 'vitest/browser'
 import {cleanup, render, screen, within} from '@solidjs/testing-library'
-import userEvent from '@testing-library/user-event'
+import userEvent, {type UserEvent} from '@testing-library/user-event'
 import {mountShell} from '../utils/mount-shell.js'
 import {recordFrames, recordSettling, type Frame, type FrameBox, type FrameSample} from '../utils/frames.js'
 import {PLACED_SIZE as SIZE, returningUser} from '../utils/returning-user.js'
@@ -554,15 +554,87 @@ describe('moving between places', () => {
     expect(rounded(partIn(frames.at(-1), part)?.box ?? {left: 0, top: 0, width: 0, height: 0})).toEqual(box)
   }
 
-  test('every move keeps its parts on their path', async () => {
+  async function preferMotion(value: 'reduce' | 'no-preference'): Promise<void> {
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)')
+    if (reduced.matches === (value === 'reduce')) return
+    const delivered = new Promise((resolve) => reduced.addEventListener('change', resolve, {once: true}))
+    await cdp().send('Emulation.setEmulatedMedia', {features: [{name: 'prefers-reduced-motion', value}]})
+    await delivered
+  }
+
+  async function withMotion(): Promise<UserEvent> {
     await page.viewport(1280, 800)
-    const user = userEvent.setup()
-    const preferMotion = async (value: 'reduce' | 'no-preference') => {
-      await cdp().send('Emulation.setEmulatedMedia', {features: [{name: 'prefers-reduced-motion', value}]})
-    }
     onTestFinished(() => preferMotion('reduce'))
     await preferMotion('no-preference')
+    return userEvent.setup()
+  }
 
+  async function moveAround(user: UserEvent, side: Edge): Promise<void> {
+    cleanup()
+    const home = {kind: 'floating', spot: {kind: 'corner', corner: side.corner}, side: side.side}
+    await mountShell({
+      engine: returningUser({
+        'panel-size': {width: 500, height: 600},
+        'dock-width': {width: 500},
+        'dock-height': {height: 400},
+        magnetic: {on: false},
+        'launcher-spot': {kind: 'docked', edge: side.edge, tab: 50, home},
+      }),
+      initialEntries: ['/'],
+      settings: SETTINGS,
+    })
+    const tab = await screen.findByRole('button', {name: TAB})
+    await expect.poll(() => boxOn(tab)).toEqual(side.tab)
+    const tabPulled = moved(side.tab, side.away, STRETCH)
+    await pressAndMove(tab, pointAt(centreIn(side.tab), side.away, PULL))
+    expectHeld(await recordFrames(NAMES, HOLD_MS), 'tab', tabPulled)
+    expectPath(await record(letGo), 'tab', tabPulled, side.tab)
+    expect(screen.queryByRole('dialog', PANEL)).not.toBeInTheDocument()
+
+    await user.click(button(TAB))
+    const edgeDrawer = await screen.findByRole('dialog', PANEL)
+    await expect.poll(() => boxOn(edgeDrawer)).toEqual(side.drawer)
+    const stretched = moved(side.drawer, side.away, STRETCH)
+    for (const grip of [side.header, side.foot]) {
+      await browserUserEvent.pointer([{coords: grip, keys: '[MouseLeft>]'}, {coords: pointAt(grip, side.away, PULL)}])
+      expectHeld(await recordFrames(NAMES, HOLD_MS), 'panel', stretched)
+      const sprung = await record(letGo)
+      expectPath(sprung, 'panel', stretched, side.drawer)
+      expectMascotKept(sprung)
+
+      await browserUserEvent.pointer([{coords: grip, keys: '[MouseLeft>]'}, {coords: pointAt(grip, side.away, PULL)}])
+      const glide = await record(() => browserUserEvent.pointer([{coords: pointAt(grip, side.away, BREAK_PULL)}]))
+      expectPath(glide, 'panel', stretched, grip === side.header ? side.pulled : side.footOut)
+      expectMascotKept(glide)
+      await browserUserEvent.keyboard('{Escape}')
+      await expect.poll(() => boxOn(edgeDrawer)).toEqual(side.drawer)
+      await letGo()
+    }
+
+    await choosePlace(user, 'Floating')
+    await expect.poll(() => boxOn(edgeDrawer)).toEqual(side.floating)
+    await user.click(button(MINIMIZE))
+    await expect.element(edgeDrawer).not.toBeVisible()
+    await browserUserEvent.pointer([{coords: side.launcher, keys: '[MouseLeft>]'}, {coords: side.dockAt}])
+    const closedDock = await record(letGo)
+    expectEnd(closedDock, 'tab', side.dropTab)
+    expectSlide(closedDock, 'tab', placeOutside(side.dropTab, side.edge), side.dropTab)
+    const dropped = partIn(closedDock.at(0), 'launcher')
+    expect(isShown(dropped)).toBe(true)
+    expectTravel(closedDock, 'launcher', dropped?.box ?? side.dropTab, side.dropTab)
+    expect(isShown(partIn(closedDock.at(-1), 'launcher'))).toBe(false)
+    await user.click(button(TAB))
+    await expect.poll(() => boxOn(edgeDrawer)).toEqual(side.drawer)
+    await choosePlace(user, 'Floating')
+    await expect.poll(() => boxOn(edgeDrawer)).toEqual(side.floating)
+    await browserUserEvent.pointer([{coords: side.launcher, keys: '[MouseLeft>]'}, {coords: side.dockAt}])
+    const dock = await record(letGo)
+    expectEnd(dock, 'panel', side.drawer)
+    expect(insideSpan(partIn(dock.at(-1), 'launcher')?.box ?? side.drawer, footIn(side.drawer, side.edge))).toBe(true)
+  }
+
+  test('every move at the side edges keeps its parts on their path', async () => {
+    const user = await withMotion()
     await mountShell({
       engine: returningUser({...SIZE, 'launcher-spot': DOCKED_LEFT}),
       initialEntries: ['/'],
@@ -572,70 +644,14 @@ describe('moving between places', () => {
     const reloading = recordFrames(NAMES, RELOAD_MS)
     await reload(['/'])
     expectSlide(await reloading, 'tab', placeOutside(LEFT_TAB, 'left'), LEFT_TAB)
+    for (const side of EDGES.filter((edge) => edge.edge === 'left' || edge.edge === 'right'))
+      await moveAround(user, side)
+  })
 
-    for (const side of EDGES) {
-      cleanup()
-      const home = {kind: 'floating', spot: {kind: 'corner', corner: side.corner}, side: side.side}
-      await mountShell({
-        engine: returningUser({
-          'panel-size': {width: 500, height: 600},
-          'dock-width': {width: 500},
-          'dock-height': {height: 400},
-          magnetic: {on: false},
-          'launcher-spot': {kind: 'docked', edge: side.edge, tab: 50, home},
-        }),
-        initialEntries: ['/'],
-        settings: SETTINGS,
-      })
-      const tab = await screen.findByRole('button', {name: TAB})
-      await expect.poll(() => boxOn(tab)).toEqual(side.tab)
-      const tabPulled = moved(side.tab, side.away, STRETCH)
-      await pressAndMove(tab, pointAt(centreIn(side.tab), side.away, PULL))
-      expectHeld(await recordFrames(NAMES, HOLD_MS), 'tab', tabPulled)
-      expectPath(await record(letGo), 'tab', tabPulled, side.tab)
-      expect(screen.queryByRole('dialog', PANEL)).not.toBeInTheDocument()
-
-      await user.click(button(TAB))
-      const edgeDrawer = await screen.findByRole('dialog', PANEL)
-      await expect.poll(() => boxOn(edgeDrawer)).toEqual(side.drawer)
-      const stretched = moved(side.drawer, side.away, STRETCH)
-      for (const grip of [side.header, side.foot]) {
-        await browserUserEvent.pointer([{coords: grip, keys: '[MouseLeft>]'}, {coords: pointAt(grip, side.away, PULL)}])
-        expectHeld(await recordFrames(NAMES, HOLD_MS), 'panel', stretched)
-        const sprung = await record(letGo)
-        expectPath(sprung, 'panel', stretched, side.drawer)
-        expectMascotKept(sprung)
-
-        await browserUserEvent.pointer([{coords: grip, keys: '[MouseLeft>]'}, {coords: pointAt(grip, side.away, PULL)}])
-        const glide = await record(() => browserUserEvent.pointer([{coords: pointAt(grip, side.away, BREAK_PULL)}]))
-        expectPath(glide, 'panel', stretched, grip === side.header ? side.pulled : side.footOut)
-        expectMascotKept(glide)
-        await browserUserEvent.keyboard('{Escape}')
-        await expect.poll(() => boxOn(edgeDrawer)).toEqual(side.drawer)
-        await letGo()
-      }
-
-      await choosePlace(user, 'Floating')
-      await expect.poll(() => boxOn(edgeDrawer)).toEqual(side.floating)
-      await user.click(button(MINIMIZE))
-      await expect.element(edgeDrawer).not.toBeVisible()
-      await browserUserEvent.pointer([{coords: side.launcher, keys: '[MouseLeft>]'}, {coords: side.dockAt}])
-      const closedDock = await record(letGo)
-      expectEnd(closedDock, 'tab', side.dropTab)
-      expectSlide(closedDock, 'tab', placeOutside(side.dropTab, side.edge), side.dropTab)
-      const dropped = partIn(closedDock.at(0), 'launcher')
-      expect(isShown(dropped)).toBe(true)
-      expectTravel(closedDock, 'launcher', dropped?.box ?? side.dropTab, side.dropTab)
-      expect(isShown(partIn(closedDock.at(-1), 'launcher'))).toBe(false)
-      await user.click(button(TAB))
-      await expect.poll(() => boxOn(edgeDrawer)).toEqual(side.drawer)
-      await choosePlace(user, 'Floating')
-      await expect.poll(() => boxOn(edgeDrawer)).toEqual(side.floating)
-      await browserUserEvent.pointer([{coords: side.launcher, keys: '[MouseLeft>]'}, {coords: side.dockAt}])
-      const dock = await record(letGo)
-      expectEnd(dock, 'panel', side.drawer)
-      expect(insideSpan(partIn(dock.at(-1), 'launcher')?.box ?? side.drawer, footIn(side.drawer, side.edge))).toBe(true)
-    }
+  test('every move at the top and bottom edges keeps its parts on their path', async () => {
+    const user = await withMotion()
+    for (const side of EDGES.filter((edge) => edge.edge === 'top' || edge.edge === 'bottom'))
+      await moveAround(user, side)
 
     const bottomBox = {left: 0, top: 400, width: 1280, height: 400}
     const topBox = {left: 0, top: 0, width: 1280, height: 400}
