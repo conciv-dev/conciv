@@ -1,8 +1,18 @@
 import {startLogger} from '@conciv/errors'
+import {log} from 'evlog'
 import {projectLogs} from '@conciv/home/log-settings'
 import type {ConcivConfig, EffectiveLogs} from '@conciv/types/config-types'
 
 export type HostLog = {readonly current: () => EffectiveLogs}
+
+const HOST_SERVICE = 'conciv-unplugin'
+
+type HostFields = Readonly<Record<string, unknown>>
+
+export const hostLog = {
+  warn: (fields: HostFields): void => log.warn({service: HOST_SERVICE, ...fields}),
+  error: (fields: HostFields): void => log.error({service: HOST_SERVICE, ...fields}),
+}
 
 export function readHostLogs(options: ConcivConfig, root: string): EffectiveLogs {
   return projectLogs({
@@ -16,7 +26,7 @@ export function readHostLogs(options: ConcivConfig, root: string): EffectiveLogs
 
 function applyHostLog(logs: EffectiveLogs): void {
   startLogger(logs.level, {
-    env: {service: 'conciv-unplugin'},
+    env: {service: HOST_SERVICE},
     redact: logs.redact,
     pretty: false,
     silent: true,

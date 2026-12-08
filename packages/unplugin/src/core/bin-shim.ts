@@ -1,4 +1,4 @@
-import {log} from 'evlog'
+import {hostLog} from './host-log.js'
 import {access, mkdir, rm, symlink} from 'node:fs/promises'
 import {join, delimiter} from 'node:path'
 import {createConcivStateDir} from '@conciv/home/state-dir'
@@ -19,7 +19,7 @@ export async function installConcivBinShim(stateDir: string): Promise<string> {
     await mkdir(binDir, {recursive: true})
     await linkConcivBin(binDir)
   } catch (error) {
-    log.error({action: 'unplugin', message: 'could not link the conciv command', path: binDir, error})
+    hostLog.error({action: 'unplugin', message: 'could not link the conciv command', path: binDir, error})
   }
   return `${binDir}${delimiter}${process.env.PATH ?? ''}`
 }

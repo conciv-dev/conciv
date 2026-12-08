@@ -1,20 +1,12 @@
-import type {Engine, LogEntry} from '@conciv/backend/start'
+import type {Engine} from '@conciv/backend/start'
 import type {ConcivConfig} from '@conciv/types/config-types'
 import {concivStateDir} from '@conciv/home/state-dir'
 import {installConcivBinShim} from './bin-shim.js'
-import {readEngineLine} from './engine-log.js'
 import {makeOpenInEditor} from './open-editor.js'
 
 export type Builtins = {
   embedEntry?: string
   widgetPageDir?: string
-}
-
-function writeEngineLine(entry: LogEntry): void {
-  const line = readEngineLine(entry)
-  if (line === undefined) return
-  const stream = entry.level === 'info' ? process.stdout : process.stderr
-  stream.write(`${line}\n`)
 }
 
 export function makeEngineBooter(options: ConcivConfig, root: string, builtins: Builtins): () => Promise<Engine> {
@@ -34,7 +26,6 @@ export function makeEngineBooter(options: ConcivConfig, root: string, builtins: 
           widgetPageDir: builtins.widgetPageDir,
           devEndpointDir: options.devEndpointDir,
           homeDir: options.homeDir,
-          log: {emit: writeEngineLine},
           childEnv: (corePort) => ({...process.env, PATH: agentPath, CONCIV_PORT: String(corePort)}),
         })
       })
