@@ -670,10 +670,19 @@ describe('logging in', () => {
     expect(dialog).toBeVisible()
     expect(history.location.pathname).toBe('/login')
 
-    await user.click(within(dialog).getByRole('textbox', {name: 'Digit 1 of 6'}))
+    const firstDigit = within(dialog).getByRole('textbox', {name: 'Digit 1 of 6'})
+    await user.click(firstDigit)
+    const checking = engine.hold('auth.exchange')
     await user.keyboard('000000')
+    await checking.started
+    expect(within(dialog).getByRole('status')).toHaveTextContent('Authorizing…')
+    expect(firstDigit).toBeDisabled()
+    expect(within(dialog).getByRole('button', {name: 'Send a new code'})).toBeDisabled()
+    checking.release()
     expect(await within(dialog).findByText("That code didn't match. Check your terminal and try again.")).toBeVisible()
-    await user.click(within(dialog).getByRole('textbox', {name: 'Digit 1 of 6'}))
+    await expect.element(firstDigit).toHaveFocus()
+    expect(firstDigit).toBeEnabled()
+    expect(within(dialog).getByRole('button', {name: 'Send a new code'})).toBeEnabled()
     await user.keyboard('0')
     await expect
       .poll(() => within(dialog).queryByText("That code didn't match. Check your terminal and try again."))
@@ -696,7 +705,9 @@ describe('logging in', () => {
     await user.click(within(dialog).getByRole('button', {name: 'Send a new code'}))
     expect(await within(dialog).findByText('Could not ask the dev server for a code. Please try again.')).toBeVisible()
     engine.recover()
-    await user.click(within(dialog).getByRole('textbox', {name: 'Digit 1 of 6'}))
+    await user.click(within(dialog).getByRole('button', {name: 'Send a new code'}))
+    expect(await within(dialog).findByText('A new code was printed in your terminal.')).toBeVisible()
+    await expect.element(within(dialog).getByRole('textbox', {name: 'Digit 1 of 6'})).toHaveFocus()
     await user.keyboard(engine.loginCode())
 
     expect(await screen.findByRole('dialog', {name: 'conciv chat agent'})).toBeVisible()
