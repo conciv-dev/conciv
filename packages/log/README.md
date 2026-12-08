@@ -28,7 +28,18 @@ Three entries. Code that runs in a browser imports only the first two.
     `callLevel` and `discardBelowLevel`, the level rule of rpc calls, and `discardUnitWithNothingToSay`, the rule of
     units: a unit is discarded when its level is below the engine's, or when it holds no error, no warning and no
     `requestLogs` entry at or above the engine's level (the entries the enrich keeps), so a unit that logged nothing is
-    not a row. An rpc call is a row at its level even when it logged nothing.
+    not a row. An rpc call is a row at its level even when it logged nothing. `log` shapes a line's fields with
+    `createLogger(fields).getContext()` (as `withCauseError` in `effect-log.ts` records its error): evlog serializes an
+    error in fields only inside a logger (`serializeErrorsIn`, private to `src/logger.ts`, called by `createLogger` and
+    the logger's `set`/`error`, `dist/audit-*.mjs:688,1393,1463,1559`) and exports no serializer. Like every evlog logger
+    (`createRequestLogger` and `evlog/effect`'s `withLogger` build theirs with `createLogger`), it is a no-op only when
+    evlog's process-wide `enabled` is false (`logger.ts` `createLogger`, `audit-*.mjs:1388`); conciv never sets it
+    (`startLogger` takes no `enabled`, and `initLogger` defaults it to true, `audit-*.mjs:770`). The rpc enrich masks
+    the event in place, copying `redactEvent`'s clone onto it: `redactEvent` never mutates (`audit-*.mjs:499-525`),
+    evlog's own in-place copy `assignRedactedEvent` is not exported (`middleware-*.mjs:245-247`), and the `redact`
+    option cannot follow the engine's live redaction setting, since `@orpc/evlog` copies its options once when the
+    plugin is built (`handler-plugin.js:28-29`); an enricher's contract is to mutate `ctx.event`
+    (`middleware-*.mjs:258-262`).
   - `engineLogLayer` (`engine-log.ts`): the engine's drain (the log store's drain, OTLP when an endpoint is set, flushed
     when the layer closes, and a host's `logDrain`), `LogSettings` over it, the bridge to `LogSettings.log` and evlog's
     `loggerLayer` over the bridge, so an `Effect.log*` inside a unit lands on its event and every other one on the
