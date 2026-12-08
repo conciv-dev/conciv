@@ -6,7 +6,8 @@ import type {Context, MiddlewareHandler} from 'hono'
 import type {WSContext, WSEvents, WSMessageReceive} from 'hono/ws'
 import type {RPCHandlerCodecOptions, StandardHandlerOptions} from '@orpc/server/standard'
 import {EvlogHandlerPlugin, getEvlogLogger, type EvlogLoggerContext} from '@orpc/evlog'
-import type {DrainContext, EnrichContext, RequestLogger} from 'evlog'
+import type {EnrichContext, RequestLogger} from 'evlog'
+import type {BaseEvlogOptions} from 'evlog/toolkit'
 import {valid} from 'semver'
 import {z} from 'zod'
 import {serveErrors} from '@conciv/errors'
@@ -129,21 +130,18 @@ function titledRpcEvent({event}: EnrichContext): void {
 
 type RpcCallContext = (logger: RequestLogger | undefined) => Promise<object>
 
-type RpcEvents = {
-  readonly drain: (context: DrainContext) => void
-  readonly enrich: (context: EnrichContext) => void
+type RpcHandlerSetup = {
+  callContext?: RpcCallContext
+  events?: Pick<BaseEvlogOptions, 'drain' | 'enrich' | 'exclude'>
 }
 
-type RpcHandlerSetup = {callContext?: RpcCallContext; events?: RpcEvents}
-
-function rpcEventsPlugin(events: RpcEvents | undefined): EvlogHandlerPlugin<ServeContext> {
-  if (events === undefined) return new EvlogHandlerPlugin<ServeContext>({logAbort: true, enrich: titledRpcEvent})
+function rpcEventsPlugin(events: RpcHandlerSetup['events'] = {}): EvlogHandlerPlugin<ServeContext> {
   return new EvlogHandlerPlugin<ServeContext>({
     logAbort: true,
-    drain: events.drain,
-    enrich: (context) => {
+    ...events,
+    enrich: async (context) => {
       titledRpcEvent(context)
-      events.enrich(context)
+      await events.enrich?.(context)
     },
   })
 }

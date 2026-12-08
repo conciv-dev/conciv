@@ -1,7 +1,7 @@
 import {isEqual} from 'es-toolkit'
 import {Context, Effect, Layer, Stream, SubscriptionRef} from 'effect'
-import {createLogger, isLevelEnabled, type DrainContext, type EnrichContext, type LogLevel, type WideEvent} from 'evlog'
-import {redactEvent, resolveRedactConfig, runEnrichAndDrain} from 'evlog/toolkit'
+import {createLogger, isLevelEnabled, type DrainContext, type LogLevel, type WideEvent} from 'evlog'
+import {redactEvent, resolveRedactConfig, runEnrichAndDrain, type BaseEvlogOptions} from 'evlog/toolkit'
 import {z} from 'zod'
 import {LOG_REDACTION} from '@conciv/errors'
 import {EventLevel} from '@conciv/protocol'
@@ -11,10 +11,7 @@ import {jsonText} from './shared.js'
 
 export type LogDrain = (context: DrainContext) => void
 
-export type RpcEvents = {
-  readonly drain: LogDrain
-  readonly enrich: (context: EnrichContext) => void
-}
+export type RpcEvents = Pick<BaseEvlogOptions, 'drain' | 'enrich' | 'exclude'>
 
 export interface Interface {
   readonly read: () => EffectiveLogs
@@ -69,6 +66,11 @@ export function layer(initial: EffectiveLogs, outputs: Outputs) {
       const scope = yield* Effect.scope
       const ref = yield* SubscriptionRef.make(initial)
       const read = (): EffectiveLogs => SubscriptionRef.getUnsafe(ref)
+      const rpcRoutesOff: string[] = []
+      const closeRpcRoutesAtOff = (logs: EffectiveLogs): void => {
+        rpcRoutesOff.splice(0, rpcRoutesOff.length, ...(logs.level === 'off' ? ['/**'] : []))
+      }
+      closeRpcRoutesAtOff(initial)
       const masking = resolveRedactConfig(LOG_REDACTION)
       const log: EvlogWrite = (level, fields) => {
         const logs = read()
@@ -92,13 +94,16 @@ export function layer(initial: EffectiveLogs, outputs: Outputs) {
           event['source'] = 'engine'
           if (read().redact && masking !== undefined) replaceFields(event, redactEvent(event, masking))
         },
+        exclude: rpcRoutesOff,
       }
       return Service.of({
         read,
         changes: SubscriptionRef.changes(ref).pipe(Stream.changesWith(isEqual)),
         follow: (saved) =>
           saved.pipe(
-            Stream.runForEach((logs) => SubscriptionRef.set(ref, logs)),
+            Stream.runForEach((logs) =>
+              Effect.sync(() => closeRpcRoutesAtOff(logs)).pipe(Effect.andThen(SubscriptionRef.set(ref, logs))),
+            ),
             Effect.forkIn(scope),
             Effect.asVoid,
           ),

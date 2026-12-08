@@ -3,7 +3,7 @@ import {test} from '../utils/engine-test.js'
 import {CODE_LIFETIME_MS, makeCodeStore} from '../../src/engine/engine-login.js'
 
 describe('login code', () => {
-  test('the engine prints the code with logs off, the fifth wrong code voids the code and is refused as expired, the engine prints a new code at once that no log row holds even at debug, the log drain the host passes gets the engine events only at the level and never the code, and that code is trusted', async ({
+  test('the engine prints the code with logs off, the fifth wrong code voids the code and is refused as expired, the engine prints a new code at once that no log row holds even at debug, the log drain the host passes gets nothing at off, not even a refused call, then the engine events only at the level and never the code, and that code is trusted', async ({
     announced,
     connect,
     untrusted,
@@ -25,6 +25,7 @@ describe('login code', () => {
     expect(await tryWrong()).toEqual({refused: 'mismatch'})
     expect(await tryWrong()).toEqual({refused: 'mismatch'})
     expect(await tryWrong()).toEqual({refused: 'mismatch'})
+    await expect(browser.rpc.auth.exchange({code: 'not a code'})).rejects.toMatchObject({code: 'BAD_REQUEST'})
     expect(printed).toHaveLength(1)
     expect(drained).toEqual([])
     const trusted = connect(engine)

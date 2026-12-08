@@ -379,269 +379,267 @@ export function makeRpcRouter(deps: RpcDeps): ContractedRouter<typeof contract, 
   const engine = deps.runtime.engine
   const sessionOs = makeSessionOs(deps)
   const toolCallOs = makeToolCallOs(deps)
-  return os
-    .use(makeEngineLevelGate())
-    .use(makeHubAdmission(deps))
-    .router({
-      auth: deps.auth,
-      sessions: sessionsRouter(deps),
-      tabs: tabsRouter(),
-      history: {
-        read: os.history.read.handler(
-          handlerGen(function* ({input}) {
-            return yield* History.Service.use((history) => history.read(input))
+  const engineOs = os.use(makeEngineLevelGate()).use(makeHubAdmission(deps))
+  return engineOs.router({
+    auth: deps.auth,
+    sessions: sessionsRouter(deps),
+    tabs: tabsRouter(),
+    history: {
+      read: os.history.read.handler(
+        handlerGen(function* ({input}) {
+          return yield* History.Service.use((history) => history.read(input))
+        }),
+      ),
+      append: os.history.append.handler(
+        handlerGen(function* ({input}) {
+          return yield* History.Service.use((history) => history.append(input))
+        }),
+      ),
+    },
+    credential: credentialRouter(),
+    integration: integrationRouter(),
+    logs: logsRouter(),
+    runs: runsRouter(db),
+    chat: chatRouter(deps, sessionOs),
+    settings: {
+      all: os.settings.all.handler(
+        handlerGen(function* ({input}) {
+          const file = yield* Effect.promise(() => deps.settings.file(input.scope, input.namespace))
+          return yield* Effect.promise(() => file.read())
+        }),
+      ),
+      set: os.settings.set.handler(
+        handlerGen(function* ({input}) {
+          const file = yield* Effect.promise(() => deps.settings.file(input.scope, input.namespace))
+          return yield* Effect.promise(() => file.set(input.key, input.value))
+        }),
+      ),
+      delete: os.settings.delete.handler(
+        handlerGen(function* ({input}) {
+          const file = yield* Effect.promise(() => deps.settings.file(input.scope, input.namespace))
+          return yield* Effect.promise(() => file.delete(input.key))
+        }),
+      ),
+      changes: os.settings.changes.handler(
+        handlerGen(function* ({input, signal}) {
+          const file = yield* Effect.promise(() => deps.settings.file(input.scope, input.namespace))
+          return file.changes(signal)
+        }),
+      ),
+    },
+    drafts: {
+      get: os.drafts.get.handler(
+        handlerGen(function* ({input}) {
+          const rows = yield* db.select().from(drafts).where(eq(drafts.sessionId, input.sessionId))
+          return rows[0] ?? null
+        }),
+      ),
+      set: os.drafts.set.handler(
+        handlerGen(function* ({input}) {
+          yield* db.insert(drafts).values(input).onConflictDoUpdate({target: drafts.sessionId, set: input})
+          return {ok: true as const}
+        }),
+      ),
+    },
+    markers: {
+      list: os.markers.list.handler(
+        handlerGen(function* ({input}) {
+          return yield* db
+            .select()
+            .from(markers)
+            .where(eq(markers.sessionId, input.sessionId))
+            .orderBy(asc(sql`rowid`))
+        }),
+      ),
+    },
+    registry: {
+      catalog: os.registry.catalog.handler(
+        handlerGen(function* () {
+          return yield* pluginSignatures()
+        }),
+      ),
+      invoke: toolCallOs.registry.invoke.handler(
+        handlerGen(function* ({input, context, path}) {
+          const assist = deps.assist(context.session.id).find((capability) => capability.name === input.name)
+          const plugin = assist === undefined ? yield* pluginSignature(input.name) : undefined
+          if (assist === undefined && plugin === undefined) return yield* Effect.fail(engineErrors.UNKNOWN_TOOL())
+          const trace = callTrace((header) => rpcHeader(context, header), deps.code.ids)
+          const run =
+            assist === undefined
+              ? runPluginTool(deps, {
+                  sessionId: context.session.id,
+                  name: input.name,
+                  input: input.input,
+                  callId: trace.callId,
+                  widget: widgetCaller(context.callerOrigin, deps.allowedOrigins),
+                  own: input.agentSession === context.session.id,
+                })
+              : Effect.tryPromise({try: () => assist.execute(input.input), catch: (error) => error})
+          return yield* admitOutsideCall(deps, context, context.session, path.join('.')).pipe(
+            Effect.andThen(hubTraced(deps, context, {name: input.name, input: input.input, trace}, run)),
+            Effect.catchCause((cause) => Effect.fail(registryCallError(Cause.squash(cause)))),
+          )
+        }),
+      ),
+    },
+    skill: {
+      list: os.skill.list.handler(
+        handlerGen(function* () {
+          return yield* locationResponse(Skill.Service.use((skill) => skill.list()))
+        }),
+      ),
+    },
+    agent: {
+      list: os.agent.list.handler(
+        handlerGen(function* () {
+          return yield* locationResponse(Agent.Service.use((agent) => agent.list()))
+        }),
+      ),
+    },
+    fs: {
+      find: os.fs.find.handler(
+        handlerGen(function* ({input}) {
+          return yield* locationResponse(FileSystem.Service.use((files) => files.find(input)))
+        }),
+      ),
+    },
+    plugin: {
+      invoke: os.plugin.invoke.handler(
+        handlerGen(function* ({input}) {
+          return yield* pluginCall(input)
+        }),
+      ),
+      list: os.plugin.list.handler(
+        handlerGen(function* () {
+          return yield* locationResponse(
+            Plugin.awaitActivation.pipe(Effect.andThen(Plugin.Service.use((plugins) => plugins.list()))),
+          )
+        }),
+      ),
+      experimental: os.plugin.experimental.handler(
+        handlerGen(function* ({input}) {
+          return yield* missingPluginOutcome(yield* pluginExperimental(input.id), input.id)
+        }),
+      ),
+      experimentalChunk: os.plugin.experimentalChunk.handler(
+        handlerGen(function* ({input}) {
+          return yield* missingPluginOutcome(yield* pluginExperimentalChunk(input), input.id)
+        }),
+      ),
+    },
+    experimental: {
+      persistentPty: {
+        create: os.experimental.persistentPty.create.handler(
+          handlerGen(function* ({input, context}) {
+            const created = yield* Effect.promise(() => deps.ptys.create(input, context.callerOrigin))
+            if (created === null) return yield* Effect.fail(engineErrors.NO_TTY())
+            return created
           }),
         ),
-        append: os.history.append.handler(
+        remove: os.experimental.persistentPty.remove.handler(
           handlerGen(function* ({input}) {
-            return yield* History.Service.use((history) => history.append(input))
+            const pty = deps.ptys.find(input.ptyId)
+            if (pty === undefined) return yield* Effect.fail(engineErrors.PTY_NOT_FOUND())
+            if (pty.busy()) return yield* Effect.fail(engineErrors.BUSY())
+            yield* Effect.sync(() => pty.kill())
+            return {ok: true as const}
           }),
         ),
-      },
-      credential: credentialRouter(),
-      integration: integrationRouter(),
-      logs: logsRouter(),
-      runs: runsRouter(db),
-      chat: chatRouter(deps, sessionOs),
-      settings: {
-        all: os.settings.all.handler(
-          handlerGen(function* ({input}) {
-            const file = yield* Effect.promise(() => deps.settings.file(input.scope, input.namespace))
-            return yield* Effect.promise(() => file.read())
+        output: os.experimental.persistentPty.output.handler(
+          handlerGen(function* ({input, context, signal, lastEventId, procedure}) {
+            const pty = yield* admittedPty(deps, input.ptyId, context.callerOrigin)
+            const resumed = PtyResumeCursor.safeParse(lastEventId)
+            const stream = ptyOutput(pty, {
+              cursor: resumed.success ? resumed.data : input.cursor,
+              overflow: () => contractError(engineErrors.SLOW_CONSUMER(), procedure['~orpc'].errorMap),
+            })
+            const events = yield* Stream.toAsyncIterableEffect(stream)
+            return ptyEvents(relayEvents(events[Symbol.asyncIterator](), signal))
           }),
         ),
-        set: os.settings.set.handler(
-          handlerGen(function* ({input}) {
-            const file = yield* Effect.promise(() => deps.settings.file(input.scope, input.namespace))
-            return yield* Effect.promise(() => file.set(input.key, input.value))
+        write: os.experimental.persistentPty.write.handler(
+          handlerGen(function* ({input, context}) {
+            const pty = yield* admittedPty(deps, input.ptyId, context.callerOrigin)
+            yield* Effect.sync(() => writeToPty(pty, input.data))
+            return {ok: true as const}
           }),
         ),
-        delete: os.settings.delete.handler(
-          handlerGen(function* ({input}) {
-            const file = yield* Effect.promise(() => deps.settings.file(input.scope, input.namespace))
-            return yield* Effect.promise(() => file.delete(input.key))
+        resize: os.experimental.persistentPty.resize.handler(
+          handlerGen(function* ({input, context}) {
+            const pty = yield* admittedPty(deps, input.ptyId, context.callerOrigin)
+            yield* Effect.sync(() => pty.resize(input.cols, input.rows))
+            return {ok: true as const}
           }),
         ),
-        changes: os.settings.changes.handler(
-          handlerGen(function* ({input, signal}) {
-            const file = yield* Effect.promise(() => deps.settings.file(input.scope, input.namespace))
-            return file.changes(signal)
-          }),
-        ),
-      },
-      drafts: {
-        get: os.drafts.get.handler(
-          handlerGen(function* ({input}) {
-            const rows = yield* db.select().from(drafts).where(eq(drafts.sessionId, input.sessionId))
-            return rows[0] ?? null
-          }),
-        ),
-        set: os.drafts.set.handler(
-          handlerGen(function* ({input}) {
-            yield* db.insert(drafts).values(input).onConflictDoUpdate({target: drafts.sessionId, set: input})
+        inject: os.experimental.persistentPty.inject.handler(
+          handlerGen(function* ({input, context}) {
+            const pty = yield* admittedPty(deps, input.ptyId, context.callerOrigin)
+            yield* Effect.sync(() => pty.inject(input.text))
             return {ok: true as const}
           }),
         ),
       },
-      markers: {
-        list: os.markers.list.handler(
-          handlerGen(function* ({input}) {
-            return yield* db
-              .select()
-              .from(markers)
-              .where(eq(markers.sessionId, input.sessionId))
-              .orderBy(asc(sql`rowid`))
-          }),
-        ),
-      },
-      registry: {
-        catalog: os.registry.catalog.handler(
-          handlerGen(function* () {
-            return yield* pluginSignatures()
-          }),
-        ),
-        invoke: toolCallOs.registry.invoke.handler(
-          handlerGen(function* ({input, context, path}) {
-            const assist = deps.assist(context.session.id).find((capability) => capability.name === input.name)
-            const plugin = assist === undefined ? yield* pluginSignature(input.name) : undefined
-            if (assist === undefined && plugin === undefined) return yield* Effect.fail(engineErrors.UNKNOWN_TOOL())
-            const trace = callTrace((header) => rpcHeader(context, header), deps.code.ids)
-            const run =
-              assist === undefined
-                ? runPluginTool(deps, {
-                    sessionId: context.session.id,
-                    name: input.name,
-                    input: input.input,
-                    callId: trace.callId,
-                    widget: widgetCaller(context.callerOrigin, deps.allowedOrigins),
-                    own: input.agentSession === context.session.id,
-                  })
-                : Effect.tryPromise({try: () => assist.execute(input.input), catch: (error) => error})
-            return yield* admitOutsideCall(deps, context, context.session, path.join('.')).pipe(
-              Effect.andThen(hubTraced(deps, context, {name: input.name, input: input.input, trace}, run)),
-              Effect.catchCause((cause) => Effect.fail(registryCallError(Cause.squash(cause)))),
-            )
-          }),
-        ),
-      },
-      skill: {
-        list: os.skill.list.handler(
-          handlerGen(function* () {
-            return yield* locationResponse(Skill.Service.use((skill) => skill.list()))
-          }),
-        ),
-      },
-      agent: {
-        list: os.agent.list.handler(
-          handlerGen(function* () {
-            return yield* locationResponse(Agent.Service.use((agent) => agent.list()))
-          }),
-        ),
-      },
-      fs: {
-        find: os.fs.find.handler(
-          handlerGen(function* ({input}) {
-            return yield* locationResponse(FileSystem.Service.use((files) => files.find(input)))
-          }),
-        ),
-      },
-      plugin: {
-        invoke: os.plugin.invoke.handler(
-          handlerGen(function* ({input}) {
-            return yield* pluginCall(input)
-          }),
-        ),
-        list: os.plugin.list.handler(
-          handlerGen(function* () {
-            return yield* locationResponse(
-              Plugin.awaitActivation.pipe(Effect.andThen(Plugin.Service.use((plugins) => plugins.list()))),
-            )
-          }),
-        ),
-        experimental: os.plugin.experimental.handler(
-          handlerGen(function* ({input}) {
-            return yield* missingPluginOutcome(yield* pluginExperimental(input.id), input.id)
-          }),
-        ),
-        experimentalChunk: os.plugin.experimentalChunk.handler(
-          handlerGen(function* ({input}) {
-            return yield* missingPluginOutcome(yield* pluginExperimentalChunk(input), input.id)
-          }),
-        ),
-      },
-      experimental: {
-        persistentPty: {
-          create: os.experimental.persistentPty.create.handler(
-            handlerGen(function* ({input, context}) {
-              const created = yield* Effect.promise(() => deps.ptys.create(input, context.callerOrigin))
-              if (created === null) return yield* Effect.fail(engineErrors.NO_TTY())
-              return created
-            }),
-          ),
-          remove: os.experimental.persistentPty.remove.handler(
-            handlerGen(function* ({input}) {
-              const pty = deps.ptys.find(input.ptyId)
-              if (pty === undefined) return yield* Effect.fail(engineErrors.PTY_NOT_FOUND())
-              if (pty.busy()) return yield* Effect.fail(engineErrors.BUSY())
-              yield* Effect.sync(() => pty.kill())
-              return {ok: true as const}
-            }),
-          ),
-          output: os.experimental.persistentPty.output.handler(
-            handlerGen(function* ({input, context, signal, lastEventId, procedure}) {
-              const pty = yield* admittedPty(deps, input.ptyId, context.callerOrigin)
-              const resumed = PtyResumeCursor.safeParse(lastEventId)
-              const stream = ptyOutput(pty, {
-                cursor: resumed.success ? resumed.data : input.cursor,
-                overflow: () => contractError(engineErrors.SLOW_CONSUMER(), procedure['~orpc'].errorMap),
-              })
-              const events = yield* Stream.toAsyncIterableEffect(stream)
-              return ptyEvents(relayEvents(events[Symbol.asyncIterator](), signal))
-            }),
-          ),
-          write: os.experimental.persistentPty.write.handler(
-            handlerGen(function* ({input, context}) {
-              const pty = yield* admittedPty(deps, input.ptyId, context.callerOrigin)
-              yield* Effect.sync(() => writeToPty(pty, input.data))
-              return {ok: true as const}
-            }),
-          ),
-          resize: os.experimental.persistentPty.resize.handler(
-            handlerGen(function* ({input, context}) {
-              const pty = yield* admittedPty(deps, input.ptyId, context.callerOrigin)
-              yield* Effect.sync(() => pty.resize(input.cols, input.rows))
-              return {ok: true as const}
-            }),
-          ),
-          inject: os.experimental.persistentPty.inject.handler(
-            handlerGen(function* ({input, context}) {
-              const pty = yield* admittedPty(deps, input.ptyId, context.callerOrigin)
-              yield* Effect.sync(() => pty.inject(input.text))
-              return {ok: true as const}
-            }),
-          ),
-        },
-      },
-      event: {
-        subscribe: os.event.subscribe.handler(
-          handlerGen(function* ({input, signal}) {
-            return yield* eventStream(deps.eventHeartbeatIntervalMs, input?.types, signal, deps.code.ids)
-          }),
-        ),
-      },
-      meta: {
-        models: os.meta.models.handler(
-          handlerGen(function* ({input}) {
-            const harness = yield* Effect.promise(() => chat.harnessFor(input.sessionId))
-            const {models, defaultModel, modelsFailed, login} = yield* buildHarnessMenuEntry(harness)
-            return {models, defaultModel, modelsFailed, harness: buildHarnessMeta(harness), login}
-          }),
-        ),
-        harnesses: os.meta.harnesses.handler(
-          handlerGen(function* ({signal}) {
-            const snapshots = yield* Stream.toAsyncIterableEffect(
-              streamHarnessMenu(chat.harnesses).pipe(
-                Stream.map((harnesses) => ({harnesses, defaultHarness: chat.defaultHarness.id})),
-              ),
-            )
-            return relayEvents(snapshots[Symbol.asyncIterator](), signal ?? chat.signal)
-          }),
-        ),
-        commands: os.meta.commands.handler(
-          handlerGen(function* ({input, context}) {
-            return yield* Effect.promise(() => listCommands(chat, {sessionId: input.sessionId, origin: context.origin}))
-          }),
-        ),
-        tools: os.meta.tools.handler(
-          handlerGen(function* ({input}) {
-            return {tools: yield* Effect.promise(() => deps.tools(input.sessionId))}
-          }),
-        ),
-        engine: os.meta.engine.handler(
-          handlerGen(function* () {
-            return yield* Effect.promise(() => engine.staleness())
-          }),
-        ),
-        project: os.meta.project.handler(
-          handlerGen(function* () {
-            return yield* Effect.promise(() => readProject(deps.project))
-          }),
-        ),
-        hubAgents: os.meta.hubAgents.handler(
-          handlerGen(function* ({signal}) {
-            return yield* Effect.sync(() => deps.hub.agents(signal))
-          }),
-        ),
-        connectHub: os.meta.connectHub.handler(
-          handlerGen(function* ({input}) {
-            return yield* Effect.promise(() => deps.hub.connect(input.harness))
-          }),
-        ),
-        disconnectHub: os.meta.disconnectHub.handler(
-          handlerGen(function* ({input}) {
-            return yield* Effect.promise(() => deps.hub.disconnect(input.harness))
-          }),
-        ),
-      },
-    })
+    },
+    event: {
+      subscribe: os.event.subscribe.handler(
+        handlerGen(function* ({input, signal}) {
+          return yield* eventStream(deps.eventHeartbeatIntervalMs, input?.types, signal, deps.code.ids)
+        }),
+      ),
+    },
+    meta: {
+      models: os.meta.models.handler(
+        handlerGen(function* ({input}) {
+          const harness = yield* Effect.promise(() => chat.harnessFor(input.sessionId))
+          const {models, defaultModel, modelsFailed, login} = yield* buildHarnessMenuEntry(harness)
+          return {models, defaultModel, modelsFailed, harness: buildHarnessMeta(harness), login}
+        }),
+      ),
+      harnesses: os.meta.harnesses.handler(
+        handlerGen(function* ({signal}) {
+          const snapshots = yield* Stream.toAsyncIterableEffect(
+            streamHarnessMenu(chat.harnesses).pipe(
+              Stream.map((harnesses) => ({harnesses, defaultHarness: chat.defaultHarness.id})),
+            ),
+          )
+          return relayEvents(snapshots[Symbol.asyncIterator](), signal ?? chat.signal)
+        }),
+      ),
+      commands: os.meta.commands.handler(
+        handlerGen(function* ({input, context}) {
+          return yield* Effect.promise(() => listCommands(chat, {sessionId: input.sessionId, origin: context.origin}))
+        }),
+      ),
+      tools: os.meta.tools.handler(
+        handlerGen(function* ({input}) {
+          return {tools: yield* Effect.promise(() => deps.tools(input.sessionId))}
+        }),
+      ),
+      engine: os.meta.engine.handler(
+        handlerGen(function* () {
+          return yield* Effect.promise(() => engine.staleness())
+        }),
+      ),
+      project: os.meta.project.handler(
+        handlerGen(function* () {
+          return yield* Effect.promise(() => readProject(deps.project))
+        }),
+      ),
+      hubAgents: os.meta.hubAgents.handler(
+        handlerGen(function* ({signal}) {
+          return yield* Effect.sync(() => deps.hub.agents(signal))
+        }),
+      ),
+      connectHub: os.meta.connectHub.handler(
+        handlerGen(function* ({input}) {
+          return yield* Effect.promise(() => deps.hub.connect(input.harness))
+        }),
+      ),
+      disconnectHub: os.meta.disconnectHub.handler(
+        handlerGen(function* ({input}) {
+          return yield* Effect.promise(() => deps.hub.disconnect(input.harness))
+        }),
+      ),
+    },
+  })
 }
