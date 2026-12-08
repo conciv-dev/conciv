@@ -325,8 +325,8 @@ catalogs:
       specifier: 1.170.43
       version: 1.170.43
     '@tanstack/solid-virtual':
-      specifier: ^3.13.51
-      version: 3.13.51
+      specifier: ^3.13.59
+      version: 3.13.59
     '@testing-library/jest-dom':
       specifier: 6.9.1
       version: 6.9.1
@@ -1289,7 +1289,7 @@ importers:
         version: 10.6.8(@vitest/browser-playwright@5.1.0)(@vitest/browser@5.1.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(storybook@10.6.5(@types/react@19.3.0)(prettier@3.9.10)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(vitest@5.1.0)
       '@tanstack/solid-virtual':
         specifier: 'catalog:'
-        version: 3.13.51(solid-js@1.9.20)
+        version: 3.13.59(solid-js@1.9.20)
       '@testing-library/dom':
         specifier: ^10.4.2
         version: 10.4.2
@@ -5911,7 +5911,7 @@ importers:
         version: 0.23.1
       '@tanstack/solid-virtual':
         specifier: 'catalog:'
-        version: 3.13.51(solid-js@1.9.20)
+        version: 3.13.59(solid-js@1.9.20)
       class-variance-authority:
         specifier: 'catalog:'
         version: 0.7.1
@@ -6108,7 +6108,7 @@ importers:
         version: 0.17.0(solid-js@1.9.20)
       '@tanstack/solid-virtual':
         specifier: 'catalog:'
-        version: 3.13.51(solid-js@1.9.20)
+        version: 3.13.59(solid-js@1.9.20)
       '@zag-js/anatomy':
         specifier: 'catalog:'
         version: 1.47.0
@@ -13391,11 +13391,6 @@ packages:
     peerDependencies:
       solid-js: 1.9.20
 
-  '@tanstack/solid-virtual@3.13.51':
-    resolution: {integrity: sha512-4CjOBFOj60XQ3FLGIgFQOzh0c5CwhkZYh/Yfk5N2zEJ1tGPtahj/DxVxSal0b83fTUg0jSKXOEbINhuJJY7Ofw==}
-    peerDependencies:
-      solid-js: 1.9.20
-
   '@tanstack/solid-virtual@3.13.59':
     resolution: {integrity: sha512-FzT0GQwoS5bKeG/OchN5dlauuJjjzfYRASNfTyyTCQ2necVeTak//KNWoISqfvPUzZAuWcGj6B+eNTqzbzZ02w==}
     peerDependencies:
@@ -13434,9 +13429,6 @@ packages:
 
   '@tanstack/virtual-core@3.19.17':
     resolution: {integrity: sha512-oPqgWxdEaEVPdksi76yQ0IuLWA/mPv/ThES3pbTVicrnHOhDAYJMWOrigfPwgTZO0LrebMM/TEW8/VqZWpNCrw==}
-
-  '@tanstack/virtual-core@3.19.9':
-    resolution: {integrity: sha512-Syiaf3w69dFyYv4o2mqJ1/2VtBJTNq5Hu5cVXfnzOuJKFpUojukQR13ZW+5NvdMJM7GFHeNPmveMNhoIubiFyA==}
 
   '@tanstack/virtual-file-routes@1.162.0':
     resolution: {integrity: sha512-uhOeFyxLcU41HzvrxsGpiWdcMbScY1EDgbZ5K7DVRMYInbLYWAC0EA/kx9wXAoSM8q82bUG2hRl8+EAjE6XAbA==}
@@ -28367,11 +28359,6 @@ snapshots:
       '@tanstack/store': 0.11.2
       solid-js: 1.9.20
 
-  '@tanstack/solid-virtual@3.13.51(solid-js@1.9.20)':
-    dependencies:
-      '@tanstack/virtual-core': 3.19.9
-      solid-js: 1.9.20
-
   '@tanstack/solid-virtual@3.13.59(solid-js@1.9.20)':
     dependencies:
       '@tanstack/virtual-core': 3.19.17
@@ -28517,8 +28504,6 @@ snapshots:
   '@tanstack/store@0.11.2': {}
 
   '@tanstack/virtual-core@3.19.17': {}
-
-  '@tanstack/virtual-core@3.19.9': {}
 
   '@tanstack/virtual-file-routes@1.162.0': {}
 
