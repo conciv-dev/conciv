@@ -22,7 +22,7 @@ const EASE_TOKEN = '--chat-ease'
 const REVEAL_EASE_TOKEN = '--chat-ease-in-out'
 const FALLBACK_MS = 300
 const FALLBACK_EASE = 'ease-out'
-const CONTENT_STEPS = 12
+const DRIFT_BUDGET_PX = 0.25
 const SPRING_SAMPLES = 40
 const SPRING_SETTLE = 6.2
 
@@ -81,16 +81,52 @@ function planTravel(part: MorphPart): Travel | null {
   return {from: from.box, to: to.box, layout, reveal: from.shown !== to.shown}
 }
 
-function lerpBox(options: {travel: Travel; progress: number}): Box {
+function pathBox(options: {travel: Travel; progress: number}): Box {
   const {travel, progress} = options
   const {from, to} = travel
   const lerp = (a: number, b: number) => a + (b - a) * progress
+  const grow = (a: number, b: number) => a * (b / a) ** progress
   return {
     left: lerp(from.left, to.left),
     top: lerp(from.top, to.top),
-    width: lerp(from.width, to.width),
-    height: lerp(from.height, to.height),
+    width: grow(from.width, to.width),
+    height: grow(from.height, to.height),
   }
+}
+
+function stepsAlong(options: {start: number; end: number; from: number; to: number; layout: number; content: number}) {
+  const {start, end, from, to, layout, content} = options
+  const spread = Math.abs(Math.log(to / from))
+  const reach = Math.max(from, to, layout) + content
+  const travel = 2 * (Math.abs(end - start) + Math.abs(to - from))
+  return Math.max(
+    spread * Math.sqrt(reach / (4 * DRIFT_BUDGET_PX)),
+    Math.sqrt((spread * travel) / (2 * DRIFT_BUDGET_PX)),
+  )
+}
+
+function stepCount(options: {travel: Travel; contents: Box[]}): number {
+  const {travel, contents} = options
+  const {from, to, layout} = travel
+  const widest = Math.max(0, ...contents.map((content) => content.width))
+  const tallest = Math.max(0, ...contents.map((content) => content.height))
+  const across = stepsAlong({
+    start: from.left,
+    end: to.left,
+    from: from.width,
+    to: to.width,
+    layout: layout.width,
+    content: widest,
+  })
+  const down = stepsAlong({
+    start: from.top,
+    end: to.top,
+    from: from.height,
+    to: to.height,
+    layout: layout.height,
+    content: tallest,
+  })
+  return Math.max(1, Math.ceil(Math.max(across, down)))
 }
 
 function fitAxis(options: {at: number; room: number; size: number}): number {
@@ -120,7 +156,7 @@ function contentBox(options: {element: HTMLElement; content: HTMLElement}): Box 
 function contentFrame(options: {travel: Travel; content: Box; origin: MorphOrigin; progress: number}): Keyframe {
   const {travel, content, origin, progress} = options
   const {layout} = travel
-  const box = lerpBox({travel, progress})
+  const box = pathBox({travel, progress})
   const scale = {x: box.width / layout.width, y: box.height / layout.height}
   const start = placeContent({box: travel.from, content})
   const end = placeContent({box: travel.to, content})
@@ -156,10 +192,14 @@ function play(options: {part: MorphPart; travel: Travel; motion: MorphMotion}): 
     duration: readMs(part.element),
     easing: readEasing({element: part.element, travel, motion}),
   }
-  const steps = Array.from({length: CONTENT_STEPS + 1}, (_, step) => step / CONTENT_STEPS)
-  part.element.animate([placeAt({travel, box: travel.from}), placeAt({travel, box: travel.to})], effect)
-  part.contents.forEach((content) => {
-    const box = contentBox({element: part.element, content})
+  const contents = part.contents.map((content) => ({content, box: contentBox({element: part.element, content})}))
+  const count = stepCount({travel, contents: contents.map(({box}) => box)})
+  const steps = Array.from({length: count + 1}, (_, step) => step / count)
+  part.element.animate(
+    steps.map((progress) => placeAt({travel, box: pathBox({travel, progress})})),
+    effect,
+  )
+  contents.forEach(({content, box}) => {
     content.animate(
       steps.map((progress) => contentFrame({travel, content: box, origin: part.origin, progress})),
       effect,

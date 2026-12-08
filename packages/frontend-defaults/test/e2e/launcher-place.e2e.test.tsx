@@ -287,6 +287,7 @@ describe('moving between places', () => {
   const BREAK_PULL = 120
   const STRETCH = (1 - 1 / ((0.55 * PULL) / 80 + 1)) * 80
   const FOOT = 54
+  const MASCOT = 52
   const TOP_FOOT_PAD = 60
 
   type Part = 'launcher' | 'panel' | 'tab'
@@ -469,6 +470,14 @@ describe('moving between places', () => {
     expect(off).toEqual([])
   }
 
+  function expectMascotKept(frames: Frame[]): void {
+    const stretched = frames
+      .map((frame) => partIn(frame, 'launcher'))
+      .filter(isShown)
+      .filter((sample) => Math.abs(sample.box.width - MASCOT) > 1 || Math.abs(sample.box.height - MASCOT) > 1)
+    expect(stretched).toEqual([])
+  }
+
   function expectEnd(frames: Frame[], part: Part, box: FrameBox): void {
     expectMove(frames)
     expect(rounded(partIn(frames.at(-1), part)?.box ?? {left: 0, top: 0, width: 0, height: 0})).toEqual(box)
@@ -507,7 +516,9 @@ describe('moving between places', () => {
       for (const grip of pulls) {
         await browserUserEvent.pointer([{coords: grip, keys: '[MouseLeft>]'}, {coords: pointAt(grip, side.away, PULL)}])
         expectHeld(await recordFrames(NAMES, HOLD_MS), 'panel', stretched)
-        expectPath(await record(letGo), 'panel', stretched, side.drawer)
+        const sprung = await record(letGo)
+        expectPath(sprung, 'panel', stretched, side.drawer)
+        expectMascotKept(sprung)
 
         await browserUserEvent.pointer([{coords: grip, keys: '[MouseLeft>]'}, {coords: pointAt(grip, side.away, PULL)}])
         const glide = await record(() => browserUserEvent.pointer([{coords: pointAt(grip, side.away, BREAK_PULL)}]))
@@ -517,6 +528,7 @@ describe('moving between places', () => {
           stretched,
           grip === side.header ? side.pulled : {left: 394, top: 140, width: 500, height: 600},
         )
+        expectMascotKept(glide)
         await browserUserEvent.keyboard('{Escape}')
         await expect.poll(() => boxOn(drawer)).toEqual(side.drawer)
         await letGo()
@@ -555,9 +567,13 @@ describe('moving between places', () => {
     await expect.poll(() => boxOn(drawer)).toEqual(bottomDrawer)
     await browserUserEvent.click(button('Panel position'))
     const right = await screen.findByRole('menuitemradio', {name: 'Right'})
-    expectEnd(await record(() => user.click(right)), 'panel', {left: 780, top: 0, width: 500, height: 800})
+    const toRight = await record(() => user.click(right))
+    expectEnd(toRight, 'panel', {left: 780, top: 0, width: 500, height: 800})
+    expectMascotKept(toRight)
     await browserUserEvent.click(button('Panel position'))
     const floatingItem = await screen.findByRole('menuitemradio', {name: 'Floating'})
-    expectEnd(await record(() => user.click(floatingItem)), 'panel', floating)
+    const toFloating = await record(() => user.click(floatingItem))
+    expectEnd(toFloating, 'panel', floating)
+    expectMascotKept(toFloating)
   })
 })
