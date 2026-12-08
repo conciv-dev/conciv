@@ -33,7 +33,8 @@ const serializedNode: z.ZodType<SerializedNode> = z.lazy(() =>
   }),
 )
 
-const mutationData = z.object({
+export const MutationEventData = z.object({
+  source: z.literal(0),
   adds: z.array(z.object({parentId: z.number().optional(), node: serializedNode})).default([]),
   removes: z.array(z.object({id: z.number()})).default([]),
   attributes: z.array(z.object({id: z.number(), attributes: z.record(z.string(), z.unknown())})).default([]),
@@ -125,7 +126,7 @@ function shadow(nodes: NodeIndex, ids: readonly number[], added: SerializedNode)
   })
 }
 
-type Mutation = z.infer<typeof mutationData>
+type Mutation = z.infer<typeof MutationEventData>
 
 function applyAdd(index: NodeIndex, add: Mutation['adds'][number]): NodeIndex {
   const parentPath = add.parentId === undefined ? undefined : pathTo(index, add.parentId)
@@ -143,17 +144,15 @@ export function applyFullSnapshot(root: unknown): NodeIndex {
   return parsed.success ? [parsed.data] : emptyNodeIndex
 }
 
-export function applyMutation(index: NodeIndex, data: unknown): NodeIndex {
-  const parsed = mutationData.safeParse(data)
-  if (!parsed.success) return index
-  const removed = parsed.data.removes.reduce((nodes, removal) => withoutNode(nodes, removal.id), index)
-  const added = parsed.data.adds.reduce(applyAdd, removed)
-  const attributed = parsed.data.attributes.reduce(
+export function applyMutation(index: NodeIndex, mutation: Mutation): NodeIndex {
+  const removed = mutation.removes.reduce((nodes, removal) => withoutNode(nodes, removal.id), index)
+  const added = mutation.adds.reduce(applyAdd, removed)
+  const attributed = mutation.attributes.reduce(
     (nodes, change) =>
       updateNode(nodes, change.id, (node) => ({...node, attributes: {...node.attributes, ...change.attributes}})),
     added,
   )
-  return parsed.data.texts.reduce(
+  return mutation.texts.reduce(
     (nodes, change) => updateNode(nodes, change.id, (node) => ({...node, textContent: change.value ?? ''})),
     attributed,
   )
