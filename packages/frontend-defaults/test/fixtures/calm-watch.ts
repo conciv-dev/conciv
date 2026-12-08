@@ -5,11 +5,10 @@ const FRAME_JANK_BUDGET = 2
 const MIN_SAMPLED_WINDOW_MS = 300
 const JANK_FRAME_MS = 33
 const SETTLE_PASSES = 3
-const TAIL_FRAMES = 30
 
 type FrameGaps = {sampledMs: number; p50: number; p95: number; max: number; over33: number}
 
-export type CalmWatch = {
+type CalmWatch = {
   checkpoint: () => Promise<void>
   endWhenDrawn: (text: string) => Promise<void>
   endWhenScrolledToEnd: () => Promise<void>
@@ -53,10 +52,15 @@ function scrolledToEnd(viewport: HTMLElement): Promise<void> {
   })
 }
 
-async function framesAfter(count: number): Promise<void> {
-  for (let frame = 0; frame < count; frame += 1) {
-    await new Promise((resolve) => requestAnimationFrame(resolve))
-  }
+function sampleTail(): Promise<void> {
+  const deadline = performance.now() + MIN_SAMPLED_WINDOW_MS
+  return new Promise((resolve) => {
+    const checkFrame = (): void => {
+      if (performance.now() >= deadline) resolve()
+      else requestAnimationFrame(checkFrame)
+    }
+    requestAnimationFrame(checkFrame)
+  })
 }
 
 function hasFiniteIterations(animation: Animation): boolean {
@@ -112,7 +116,7 @@ export function watchCalm(measurement: string): CalmWatch {
   resume()
   const endAfter = async (event: Promise<void>): Promise<void> => {
     await event
-    await framesAfter(TAIL_FRAMES)
+    await sampleTail()
     pause()
   }
   return {
