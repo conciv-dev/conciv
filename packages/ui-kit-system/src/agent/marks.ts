@@ -1,4 +1,4 @@
-import {log} from 'evlog'
+import {log} from '@internal/log'
 import {isDocument, isElement, isShadowRoot} from '../realm.js'
 import {composedClosest, composedContains} from './support.js'
 import {accessibleName, apart, labelElements, namedByContent, roleOf} from './accessible-name.js'
@@ -111,9 +111,8 @@ function checkMarks({elements, marked}: {elements: Element[]; marked: WeakSet<El
         const near =
           name.startsWith('data-agent-') && !marks.includes(name) && marks.find((mark) => distance(name, mark) <= 2)
         if (near) {
-          log.warn({
+          log.warn(`${name} isn't an agent mark, so it does nothing. Did you mean ${near}?`, {
             action: 'agent',
-            message: `${name} isn't an agent mark, so it does nothing. Did you mean ${near}?`,
             mark: name,
           })
         }
