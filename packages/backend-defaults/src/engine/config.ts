@@ -13,7 +13,7 @@ import {
   type HubAccess,
   type SessionId,
 } from '@conciv/types/chat-types'
-import {Config, type ConfigProvider, Effect, Option, Result} from 'effect'
+import {Config, type ConfigProvider, Effect, Option} from 'effect'
 import {defaultConfigProvider} from './lib/default-config-provider.js'
 import {engineRuntimeErrors, observabilityErrors, persistenceErrors} from '@conciv/errors'
 
@@ -81,8 +81,8 @@ function resolveRetention(
   invalid: (input: {reason: string}) => Error,
 ): Retention {
   const parsed = parseRetention(value ?? fallback)
-  if (Result.isFailure(parsed)) throw invalid({reason: parsed.failure})
-  return parsed.success
+  if (!parsed.ok) throw invalid({reason: parsed.error})
+  return parsed.value
 }
 
 function envValue(name: string): Config.Config<string | undefined> {
