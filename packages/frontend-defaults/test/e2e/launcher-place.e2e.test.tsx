@@ -747,7 +747,7 @@ describe('moving between places', () => {
   function settledAt(frames: Frame[], part: Part): number {
     const states = frames.map((frame) => {
       const sample = partIn(frame, part)
-      return sample ? JSON.stringify([rounded(sample.box), isShown(sample)]) : 'absent'
+      return sample ? JSON.stringify([sample.box, isShown(sample)]) : 'absent'
     })
     const last = states.at(-1)
     return states.reduce((found, state, index) => (state === last ? found : index + 1), 0)
