@@ -1,0 +1,70 @@
+name: Playwright image
+
+# The browser jobs in ci.yml and packed.yml run in the official Playwright image, pulled
+# from ghcr.io/conciv-dev/playwright instead of mcr.microsoft.com: GitHub's container
+# pull has no retry setting, and an unreachable MCR failed whole runs before any test.
+# This job copies the pinned image to GHCR with the same digest. It reads the one
+# reference ci.yml pins (repo checks guard its tag against the lockfile), so a bump
+# edits ci.yml and packed.yml only. It runs on any push that touches ci.yml or this
+# file, which mirrors a bumped tag on the bump's own branch, and on demand. It is the
+# one place that still talks to MCR, so the copy retries with backoff, and it skips
+# MCR when GHCR already holds the digest.
+
+on:
+  workflow_dispatch: {}
+  push:
+    paths:
+      - .github/workflows/playwright-image.yml
+      - .github/workflows/ci.yml
+
+concurrency:
+  group: playwright-image
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  mirror:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write # push ghcr.io/conciv-dev/playwright
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/workflows/ci.yml
+          sparse-checkout-cone-mode: false
+      - name: Log in to ghcr.io
+        run: printf '%s' "$GHCR_TOKEN" | docker login ghcr.io --username "$GHCR_USER" --password-stdin
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GHCR_USER: ${{ github.actor }}
+      - name: Copy the pinned image from MCR to GHCR
+        run: |
+          repo=ghcr.io/conciv-dev/playwright
+          pinned=$(grep -ohE 'ghcr\.io/conciv-dev/playwright:v[0-9][^[:space:]]*' .github/workflows/ci.yml | sort -u)
+          if [ "$(printf '%s\n' "$pinned" | wc -l)" -ne 1 ] || ! printf '%s' "$pinned" | grep -qE '@sha256:[0-9a-f]{64}$'; then
+            echo "::error::ci.yml must pin one ${repo}:<tag>@sha256:<digest>, found [${pinned}]"
+            exit 1
+          fi
+          tagged="${pinned#"${repo}:"}"
+          tag="${tagged%@*}"
+          digest="${tagged#*@}"
+          if docker buildx imagetools inspect "${repo}@${digest}" >/dev/null 2>&1; then
+            echo "${repo}@${digest} is already on GHCR, retagging it ${tag}"
+            docker buildx imagetools create --tag "${repo}:${tag}" "${repo}@${digest}"
+            exit 0
+          fi
+          for wait in 15 30 60 120 0; do
+            if docker buildx imagetools create --tag "${repo}:${tag}" "mcr.microsoft.com/playwright:${tagged}"; then
+              docker buildx imagetools inspect "${repo}@${digest}"
+              exit 0
+            fi
+            [ "$wait" -eq 0 ] && break
+            echo "copy failed, retrying in ${wait}s"
+            sleep "$wait"
+          done
+          echo "::error::could not copy mcr.microsoft.com/playwright:${tagged} to ${repo}:${tag}"
+          exit 1
