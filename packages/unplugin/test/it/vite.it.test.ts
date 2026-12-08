@@ -50,7 +50,7 @@ describe.concurrent('the vite dev server', () => {
     fakeClaude(bin, pidFile)
     writeFileSync(
       join(project, 'vite.config.mjs'),
-      `import conciv from ${JSON.stringify(pluginEntry)}\nexport default {plugins: [conciv({homeDir: ${JSON.stringify(home)}, logLevel: 'debug'})]}\n`,
+      `import conciv from ${JSON.stringify(pluginEntry)}\nexport default {server: {host: '127.0.0.1'}, plugins: [conciv({homeDir: ${JSON.stringify(home)}, logLevel: 'debug'})]}\n`,
     )
     const server = spawn(process.execPath, [viteBin], {
       cwd: project,
