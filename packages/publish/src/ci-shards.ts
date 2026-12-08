@@ -45,11 +45,11 @@ type TaskConfig = {
   render: Partial<RenderOptions>
   affectedTasks: string[]
   candidates: (rootDir: string) => PlannedPackage[]
-  pack: (
-    packages: PlannedPackage[],
-    timings: Record<string, number>,
-    warn: (line: string) => void,
-  ) => (ShardPlan | E2eShardPlan)[]
+  pack: (request: {
+    packages: PlannedPackage[]
+    timings: Record<string, number>
+    warn: (line: string) => void
+  }) => (ShardPlan | E2eShardPlan)[]
 }
 
 const E2E_APPS_CONCURRENCY = '50%'
@@ -63,7 +63,7 @@ const TASKS: Record<string, TaskConfig> = {
     render: {},
     affectedTasks: ['typecheck', 'test'],
     candidates: plannedPackages,
-    pack: (packages, timings, warn) => planShards(packages, timings, {warn}),
+    pack: planShards,
   },
   e2e: {
     turboRuns: [
@@ -148,7 +148,11 @@ function plan(args: string[]): void {
   const selection = selectPackages(rootDir, config.affectedTasks)
   const affected = selection.packages
   const selected = affected === null ? candidates : candidates.filter(({name}) => affected.includes(name))
-  const shards = config.pack(selected, baseline, (line) => process.stderr.write(`::warning::${line}\n`))
+  const shards = config.pack({
+    packages: selected,
+    timings: baseline,
+    warn: (line) => process.stderr.write(`::warning::${line}\n`),
+  })
   const include = shards.map((shard) => ({...shard, packages: shard.packages.join(' ')}))
   const matrix = JSON.stringify({include})
   const storybook =
@@ -168,7 +172,9 @@ function plan(args: string[]): void {
   process.stdout.write(`${summary}${matrix}\n`)
 }
 
-function turbo(tasks: string[], filters: string[], passed: string[] = []): void {
+type TurboCall = {tasks: string[]; filters: string[]; passed: string[]}
+
+function turbo({tasks, filters, passed}: TurboCall): void {
   execFileSync(
     'pnpm',
     [
@@ -187,13 +193,19 @@ function turbo(tasks: string[], filters: string[], passed: string[] = []): void 
   )
 }
 
-type TurboCall = {tasks: string[]; filters: string[]; passed: string[]}
-
 function filtersFor(names: string[]): string[] {
   return names.map((name) => `--filter=${name}`)
 }
 
-function wholeCalls(runs: string[][], names: string[], browserPackages: Set<string>): TurboCall[] {
+function wholeCalls({
+  runs,
+  names,
+  browserPackages,
+}: {
+  runs: string[][]
+  names: string[]
+  browserPackages: Set<string>
+}): TurboCall[] {
   if (names.length === 0) return []
   const node = names.filter((name) => !browserPackages.has(name))
   const browser = names.filter((name) => browserPackages.has(name))
@@ -207,7 +219,7 @@ function wholeCalls(runs: string[][], names: string[], browserPackages: Set<stri
   )
 }
 
-function partCalls(runs: string[][], name: string, part: {index: number; count: number}): TurboCall[] {
+function partCalls(runs: string[][], {name, part}: {name: string; part: {index: number; count: number}}): TurboCall[] {
   const checks = runs.flat().filter((task) => task !== 'test' && !task.startsWith('--'))
   const test = {tasks: ['test'], filters: [`--filter=${name}`], passed: [`--shard=${part.index}/${part.count}`]}
   if (part.index !== 1 || checks.length === 0) return [test]
@@ -225,16 +237,16 @@ function run(args: string[]): void {
       .map(({name}) => name),
   )
   const calls = [
-    ...wholeCalls(
+    ...wholeCalls({
       runs,
-      parts.flatMap(({name, part}) => (part === null ? [name] : [])),
+      names: parts.flatMap(({name, part}) => (part === null ? [name] : [])),
       browserPackages,
-    ),
-    ...parts.flatMap(({name, part}) => (part === null ? [] : partCalls(runs, name, part))),
+    }),
+    ...parts.flatMap(({name, part}) => (part === null ? [] : partCalls(runs, {name, part}))),
   ]
   const failures = calls.flatMap((call) => {
     try {
-      turbo(call.tasks, call.filters, call.passed)
+      turbo(call)
       return []
     } catch (error) {
       return [error]

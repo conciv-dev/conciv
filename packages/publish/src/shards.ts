@@ -124,13 +124,19 @@ export function e2ePackages(rootDir: string): PlannedPackage[] {
   return workspacePackages(rootDir).filter(isE2eApp)
 }
 
-export function planE2eShards(
-  packages: Pick<PlannedPackage, 'name' | 'harnessClis'>[],
-  timings: Record<string, number>,
-  warn: (line: string) => void,
-): E2eShardPlan[] {
+type ShardRequest<Entry> = {
+  packages: Entry[]
+  timings: Record<string, number>
+  warn: (line: string) => void
+}
+
+export function planE2eShards({
+  packages,
+  timings,
+  warn,
+}: ShardRequest<Pick<PlannedPackage, 'name' | 'harnessClis'>>): E2eShardPlan[] {
   const needHarnessClis = packages.filter((entry) => entry.harnessClis).map(({name}) => name)
-  return planShards(packages, timings, {warn, sizing: E2E_SHARD_SIZING}).map((plan) => ({
+  return planShards({packages, timings, warn, sizing: E2E_SHARD_SIZING}).map((plan) => ({
     shard: plan.shard,
     harnesses: plan.packages.some((name) => needHarnessClis.includes(name)),
     packages: plan.packages,
@@ -164,11 +170,12 @@ function splitHeavy(entry: WeightedEntry, count: number): WeightedEntry[] {
   }))
 }
 
-export function planShards(
-  packages: PlannedEntry[],
-  timings: Record<string, number>,
-  {warn, sizing = PACKAGE_SHARD_SIZING}: {warn: (line: string) => void; sizing?: ShardSizing},
-): ShardPlan[] {
+export function planShards({
+  packages,
+  timings,
+  warn,
+  sizing = PACKAGE_SHARD_SIZING,
+}: ShardRequest<PlannedEntry> & {sizing?: ShardSizing}): ShardPlan[] {
   if (packages.length === 0) return []
   const measured = packages.map((entry) => ({
     ...entry,
