@@ -17,6 +17,7 @@ type Travel = {from: Box; to: Box; layout: Box; reveal: boolean}
 type Point = {x: number; y: number}
 
 const MORPH_ID = 'conciv-morph'
+export const REVEAL_EVENT = 'conciv-reveal'
 const DURATION_TOKEN = '--chat-duration-slow'
 const EASE_TOKEN = '--chat-ease'
 const REVEAL_EASE_TOKEN = '--chat-ease-in-out'
@@ -208,6 +209,7 @@ function play(options: {part: MorphPart; travel: Travel; motion: MorphMotion}): 
       effect,
     )
   })
+  if (travel.reveal) part.element.dispatchEvent(new Event(REVEAL_EVENT))
 }
 
 export function playMorphBetween(parts: MorphPart[], motion: MorphMotion = 'glide'): void {
