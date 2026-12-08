@@ -80,7 +80,6 @@ function connect(service: PlaceService, normalize: typeof normalizeProps): Place
     open,
     dragging: state.matches('dragging'),
     drag,
-    bend: context.get('bend'),
     hotEdge: markedEdge,
     hotCorner: markedCorner,
     launcherSize,

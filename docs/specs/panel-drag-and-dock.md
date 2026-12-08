@@ -339,6 +339,12 @@ type Drag = {
     today, and nothing is left bent.
   - A docked tab pull keeps the rigid rubber move; a tab has no band to bend.
   - Under reduced motion the pull shows no bend (the drawer stays still) and the breakaway is instant.
+  - The band is one pure calculation in one module (Omri, 2026-12-08: "no extra states, no extra mess, a simple
+    calculation kept in one place"): the bend is derived from the running drag, never stored. The machine gains no
+    state, event, context value, effect or action for it. The band's depth is one spring value
+    (`@solid-primitives/spring`'s `createSpring`, Omri, 2026-12-08): its target is `rubber(d)` while the pull runs and 0
+    after it, so the spring back flat (one overshoot, settle) is that value going home. The warp is shown while the
+    value is not 0. Nothing else keeps the bend alive after the release.
 - `moved` turns on past the 4 px threshold. Under it nothing moves.
 
 **Hot targets are computed, never stored** (the connect computes them for the marks; `release` computes them the

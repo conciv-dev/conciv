@@ -3,7 +3,7 @@ import type {PropTypes} from '@zag-js/solid'
 import type {Point, TriggerCorner, TriggerEdge} from '../geometry.js'
 import type {Size} from '../layout.js'
 import type {Place} from '../place.js'
-import type {Drag, PullBend} from './place.drag.js'
+import type {Drag} from './place.drag.js'
 
 interface PlaceProps {
   id?: string
@@ -26,8 +26,8 @@ interface PlaceProps {
 
 interface PlaceSchema {
   props: PlaceProps
-  context: {value: Place; drag: Drag | null; bend: PullBend | null; launcherSize: Size; shift: boolean}
-  state: 'idle' | 'dragging' | 'dragging.moving' | 'dragging.cornered' | 'springing'
+  context: {value: Place; drag: Drag | null; launcherSize: Size; shift: boolean}
+  state: 'idle' | 'dragging' | 'dragging.moving' | 'dragging.cornered'
   refs: {
     pointer: number | null
     next: Place | null
@@ -35,11 +35,10 @@ interface PlaceSchema {
     throwing: Animation | null
     clearClick: VoidFunction | null
   }
-  guard: 'entersCorner' | 'leavesCorner' | 'bent'
-  effect: 'trackLauncherSize' | 'trackPointerMove' | 'trackKeys' | 'waitForHold' | 'springBend'
+  guard: 'entersCorner' | 'leavesCorner'
+  effect: 'trackLauncherSize' | 'trackPointerMove' | 'trackKeys' | 'waitForHold'
   action:
     | 'clearDrag'
-    | 'clearBend'
     | 'setDrag'
     | 'moveDrag'
     | 'setShift'
@@ -64,7 +63,7 @@ interface PlaceSchema {
     | {type: 'VALUE.SET'; value: Place}
     | {type: 'NUDGE'; dx: number; dy: number}
     | {type: 'PIN'; corner: TriggerCorner}
-    | {type: 'HOLD' | 'ESCAPE' | 'RESET' | 'SPRUNG'}
+    | {type: 'HOLD' | 'ESCAPE' | 'RESET'}
 }
 
 type PlaceService = Service<PlaceSchema>
@@ -74,7 +73,6 @@ interface PlaceApi<T extends PropTypes = PropTypes> {
   open: boolean
   dragging: boolean
   drag: Drag | null
-  bend: PullBend | null
   hotEdge: TriggerEdge | null
   hotCorner: TriggerCorner | null
   launcherSize: Size

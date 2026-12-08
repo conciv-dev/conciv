@@ -4,6 +4,8 @@ import {useMachine} from '@conciv/ui-kit-system/agent'
 import {playMorphBetween, type MorphPart} from '../../lib/morph.js'
 import {layoutBoxes, type Boxes, type PartBox} from './boxes.js'
 import {bentBox} from '../panel/bend.js'
+import {createBand, type Band} from '../panel/band.js'
+import {prefersReducedMotion} from '@conciv/ui-kit-system'
 import {panelMinSize} from '../panel/size.js'
 import {tabBox} from './geometry.js'
 import {remToPx, type Size} from './layout.js'
@@ -66,7 +68,7 @@ export function createPlace(options: {
   magnetic: Accessor<boolean>
   panel: Accessor<HTMLElement | undefined>
   sizes: Accessor<{viewport: Size; panel: Size; sheet: number; dockWidth: number; dockHeight: number; phone: boolean}>
-}): {api: Accessor<PlaceApi>; boxes: Accessor<Boxes>} {
+}): {api: Accessor<PlaceApi>; boxes: Accessor<Boxes>; band: Band} {
   const rem = remToPx(1)
   const service = useMachine({
     machine: place,
@@ -104,11 +106,12 @@ export function createPlace(options: {
     agent: {actions: ['dock', 'float', 'moveTo', 'pin', 'setOpen', 'setValue', 'reset']},
   })
   const api = createMemo(() => place.connect(service, service.normalize))
+  const band = createBand()
   const boxes = createMemo(() =>
     layoutBoxes({
       value: api().value,
       drag: api().drag,
-      bend: api().bend,
+      reduced: prefersReducedMotion(),
       launcher: api().launcherSize,
       open: options.open(),
       ...options.sizes(),
@@ -157,7 +160,8 @@ export function createPlace(options: {
 
   createEffect(
     on([boxes, options.panel], ([next, element], _, painted?: Painted): Painted => {
-      const {drag, dragging, value, open, bend} = api()
+      const {drag, dragging, value, open} = api()
+      band.follow(next.panel.bend)
       const panel = element?.isConnected ? element : undefined
       const now = {boxes: next, drag, value, open, missed: null}
       if (!painted) {
@@ -169,10 +173,9 @@ export function createPlace(options: {
         if (drag) glideWhileDragging({painted, drag, next, panel})
         return now
       }
-      if (bend) return now
       const settled = !painted.drag && isEqual(value, painted.value) && open === painted.open
       return settled ? settle(painted, now, panel) : morphFromPainted(painted, now, panel)
     }),
   )
-  return {api, boxes}
+  return {api, boxes, band}
 }

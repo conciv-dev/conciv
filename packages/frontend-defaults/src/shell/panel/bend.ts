@@ -1,92 +1,52 @@
-import type {JSX} from 'solid-js'
 import {clamp} from 'es-toolkit'
-import {isSideEdge, type TriggerEdge} from '../launcher/geometry.js'
+import type {TriggerEdge} from '../launcher/geometry.js'
 import type {Box} from '../launcher/layout.js'
 
 export type Bend = {edge: TriggerEdge; depth: number; peak: number}
+type Axis = 'x' | 'y'
+type Band = {along: Axis; across: Axis; toward: 1 | -1; start: 'left' | 'top'; length: 'width' | 'height'}
+type BandMap = {href: string; across: Axis; region: {x: number; y: number; width: number; height: number}}
 
-type Point = {x: number; y: number}
-type Bow = {edge: TriggerEdge; across: number; length: number; peak: number; shift: Point}
-
-const DOCKED_ORIGIN: Record<TriggerEdge, string> = {left: '0 0', top: '0 0', right: '100% 0', bottom: '0 100%'}
-
-function spanOn(bend: Bend, box: Box): {across: number; length: number} {
-  return isSideEdge(bend.edge) ? {across: box.width, length: box.height} : {across: box.height, length: box.width}
+const BANDS: Record<TriggerEdge, Band> = {
+  top: {along: 'x', across: 'y', toward: 1, start: 'left', length: 'width'},
+  bottom: {along: 'x', across: 'y', toward: -1, start: 'left', length: 'width'},
+  left: {along: 'y', across: 'x', toward: 1, start: 'top', length: 'height'},
+  right: {along: 'y', across: 'x', toward: -1, start: 'top', length: 'height'},
 }
+const HALF_STOPS = 16
+const BAND_REACH = 40
 
-function stretchFor(bend: Bend, across: number): number {
-  return across > 0 ? (across + Math.max(0, bend.depth)) / across : 1
-}
-
-export function bowAt(options: {bend: Bend; length: number; at: number}): number {
-  const {bend, length, at} = options
-  const peak = clamp(bend.peak, 0, length)
-  const reach = at <= peak ? peak : length - peak
-  if (reach <= 0) return bend.depth
-  const share = (at - peak) / reach
-  return bend.depth * Math.max(0, 1 - share * share)
-}
-
-function pointAt(bow: Bow, inward: number, along: number): string {
-  const x = bow.edge === 'left' ? inward : bow.edge === 'right' ? bow.across - inward : along
-  const y = bow.edge === 'top' ? inward : bow.edge === 'bottom' ? bow.across - inward : along
-  return `${(x - bow.shift.x).toFixed(2)} ${(y - bow.shift.y).toFixed(2)}`
-}
-
-function bowSegments(options: {bow: Bow; ends: number; crest: number; reverse: boolean}): string {
-  const {bow, ends, crest, reverse} = options
-  const {length, peak} = bow
-  const first = `Q ${pointAt(bow, crest, peak / 2)} ${pointAt(bow, crest, peak)}`
-  const second = `Q ${pointAt(bow, crest, (peak + length) / 2)} ${pointAt(bow, ends, length)}`
-  if (!reverse) return `L ${pointAt(bow, ends, 0)} ${first} ${second}`
-  const back = `Q ${pointAt(bow, crest, (peak + length) / 2)} ${pointAt(bow, crest, peak)}`
-  const home = `Q ${pointAt(bow, crest, peak / 2)} ${pointAt(bow, ends, 0)}`
-  return `L ${pointAt(bow, ends, length)} ${back} ${home}`
-}
-
-function bowFor(options: {bend: Bend; box: Box; shift?: Point}): {bow: Bow; rest: number; crest: number} {
-  const {bend, box, shift = {x: 0, y: 0}} = options
-  const {across, length} = spanOn(bend, box)
-  const stretch = stretchFor(bend, across)
-  return {
-    bow: {edge: bend.edge, across, length, peak: clamp(bend.peak, 0, length), shift},
-    rest: across / stretch,
-    crest: (across + bend.depth) / stretch,
-  }
-}
-
-export function bendStyle(options: {bend: Bend; box: Box}): JSX.CSSProperties {
-  const {bend} = options
-  const {bow, rest, crest} = bowFor(options)
-  const stretch = stretchFor(bend, bow.across)
-  const path = `M ${pointAt(bow, 0, 0)} ${bowSegments({bow, ends: rest, crest, reverse: false})} L ${pointAt(bow, 0, bow.length)} Z`
-  return {
-    'transform-origin': DOCKED_ORIGIN[bend.edge],
-    scale: isSideEdge(bend.edge) ? `${stretch} 1` : `1 ${stretch}`,
-    'clip-path': `path('${path}')`,
-  }
-}
-
-export function bandStyle(options: {
-  bend: Bend
-  box: Box
-  shift: Point
-  inset: number
-  thickness: number
-}): JSX.CSSProperties {
-  const {inset, thickness} = options
-  const {bow, rest, crest} = bowFor(options)
-  const outer = bowSegments({bow, ends: rest - inset, crest: crest - inset, reverse: false})
-  const inner = bowSegments({bow, ends: rest - inset - thickness, crest: crest - inset - thickness, reverse: true})
-  return {'clip-path': `path('M ${pointAt(bow, rest - inset, 0)} ${outer} ${inner} Z')`}
+function toScreen(band: Band, local: {along: number; across: number}): {x: number; y: number} {
+  const point = {x: 0, y: 0}
+  point[band.along] = local.along
+  point[band.across] = band.toward * local.across
+  return point
 }
 
 export function bentBox(options: {box: Box; bend: Bend | null}): Box {
   const {box, bend} = options
-  if (!bend || bend.depth <= 0) return box
-  const {depth, edge} = bend
-  if (edge === 'left') return {...box, width: box.width + depth}
-  if (edge === 'right') return {...box, left: box.left - depth, width: box.width + depth}
-  if (edge === 'top') return {...box, height: box.height + depth}
-  return {...box, top: box.top - depth, height: box.height + depth}
+  if (!bend) return box
+  const shift = toScreen(BANDS[bend.edge], {along: 0, across: bend.depth})
+  return {...box, left: box.left + shift.x, top: box.top + shift.y}
+}
+
+export function bandMap(options: {bend: Bend; box: Box; drawer: Box}): BandMap {
+  const {bend, box, drawer} = options
+  const band = BANDS[bend.edge]
+  const length = drawer[band.length]
+  const offset = drawer[band.start] - box[band.start]
+  const peak = clamp(bend.peak - drawer[band.start], 0, length)
+  const stops = Array.from({length: 2 * HALF_STOPS + 1}, (_, index) => {
+    const at = index <= HALF_STOPS ? peak * (index / HALF_STOPS) : peak + (length - peak) * (index / HALF_STOPS - 1)
+    const reach = at <= peak ? peak : length - peak
+    const share = reach > 0 ? (at - peak) / reach : 0
+    const shade = Math.round(127.5 - 127.5 * band.toward * Math.max(0, 1 - share * share))
+    return `<stop offset="${length > 0 ? at / length : 0}" stop-color="rgb(${shade},0,128)"/>`
+  })
+  const from = toScreen(band, {along: offset, across: 0})
+  const to = toScreen(band, {along: offset + length, across: 0})
+  const grown = 2 * BAND_REACH
+  const region = {x: -BAND_REACH, y: -BAND_REACH, width: box.width + grown, height: box.height + grown}
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${region.x} ${region.y} ${region.width} ${region.height}" preserveAspectRatio="none"><linearGradient id="r" gradientUnits="userSpaceOnUse" x1="${from.x}" y1="${from.y}" x2="${to.x}" y2="${to.y}">${stops.join('')}</linearGradient><rect x="${region.x}" y="${region.y}" width="${region.width}" height="${region.height}" fill="url(#r)"/></svg>`
+  return {href: `data:image/svg+xml,${encodeURIComponent(svg)}`, across: band.across, region}
 }

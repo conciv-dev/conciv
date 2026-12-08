@@ -1,14 +1,14 @@
 import {For, onCleanup, onMount, Show, type Accessor, type JSX, type ParentProps} from 'solid-js'
 import {disableTextSelection} from '@zag-js/dom-query'
 import {FloatingPanel} from '@conciv/ui-kit-system'
-import {remToPx, type Box, type LauncherLayout} from '../launcher/layout.js'
+import {remToPx, type LauncherLayout} from '../launcher/layout.js'
 import type {TriggerEdge} from '../launcher/geometry.js'
 import type {DockHost} from './dock.js'
 import {GUTTER, footPad, type Boxes} from '../launcher/boxes.js'
 import type {Side} from '../launcher/place.js'
 import type {PlaceApi} from '../launcher/place/place.types.js'
 import type {Axis, PanelSize} from './size.js'
-import {bandStyle, bendStyle, type Bend} from './bend.js'
+import {BandFilter, bandFilter, type Band} from './band.js'
 
 const PANEL_BASE = 'fixed flex flex-col text-chat-text font-normal text-chat-body leading-chat font-chat container-size'
 const PANEL_CARD = 'bg-chat-bg border border-chat-line rounded-chat-lg shadow-chat-lg'
@@ -36,16 +36,6 @@ const RULER_AT: Record<RulerAxis, string> = {
   e: `right-0 ${RULER_Y}`,
 }
 const RESIZE = 'focus-visible:outline-none'
-const BENT_BAND = 'absolute inset-0 z-2 pointer-events-none'
-const BENT_BORDER = 'bg-chat-line'
-const BENT_RULER: Record<TriggerEdge, string> = {
-  left: 'bg-chat-perforation mask-perforation-y',
-  right: 'bg-chat-perforation mask-perforation-y',
-  top: 'bg-chat-perforation mask-perforation-x',
-  bottom: 'bg-chat-perforation mask-perforation-x',
-}
-const BORDER_PX = 1
-const RULER_REM: Record<TriggerEdge, number> = {left: 0.25, right: 0.25, top: 0.3125, bottom: 0.3125}
 const RESIZE_AT: Record<Axis, string> = {
   n: '!-top-1.5 !h-3',
   s: '!-bottom-1.5 !h-3',
@@ -77,6 +67,7 @@ export type PanelPlace = {
   size: PanelSize
   api: Accessor<PlaceApi>
   boxes: Accessor<Boxes>
+  band: Band
   sheet: Accessor<boolean>
   positionable: Accessor<boolean>
   movable: Accessor<boolean>
@@ -116,7 +107,7 @@ function placeStyle(options: {place: PanelPlace; look: PanelLook}): JSX.CSSPrope
       'padding-bottom': `${launcher.box.height + GUTTER}px`,
       'transform-origin': 'bottom center',
     }
-  const {box, side, bend} = panel
+  const {box, side} = panel
   const edge = place.dock.drawer()
   return {
     left: `${box.left}px`,
@@ -126,7 +117,7 @@ function placeStyle(options: {place: PanelPlace; look: PanelLook}): JSX.CSSPrope
     ...(launcher.foot && edge
       ? {'padding-bottom': `${footPad({edge, rem: remToPx(1)})}px`}
       : {'transform-origin': readOrigin(side)}),
-    ...(bend ? bendStyle({bend, box}) : {}),
+    ...(place.band.shown(edge) ? {filter: bandFilter('panel')} : {}),
   }
 }
 
@@ -141,43 +132,21 @@ function isRulerAxis(axis: Axis): axis is RulerAxis {
 
 export function panelRulers(options: {place: PanelPlace; look: PanelLook}): RulerAxis[] {
   const {place, look} = options
-  return look === 'float' && !place.boxes().panel.bend ? place.size.offered().filter(isRulerAxis) : []
-}
-
-function bandShift(edge: TriggerEdge): {x: number; y: number} {
-  return {x: edge === 'right' ? BORDER_PX : 0, y: edge === 'bottom' ? BORDER_PX : 0}
-}
-
-function BentEdge(props: {bend: Bend; box: Box}): JSX.Element {
-  const rem = remToPx(1)
-  const shift = () => bandShift(props.bend.edge)
-  const rulerInset = () => BORDER_PX + (props.bend.edge === 'top' ? footPad({edge: 'top', rem}) : 0)
-  return (
-    <>
-      <div
-        class={`${BENT_BAND} ${BENT_BORDER}`}
-        style={bandStyle({bend: props.bend, box: props.box, shift: shift(), inset: 0, thickness: BORDER_PX})}
-        aria-hidden="true"
-      />
-      <div
-        class={`${BENT_BAND} ${BENT_RULER[props.bend.edge]}`}
-        style={bandStyle({
-          bend: props.bend,
-          box: props.box,
-          shift: shift(),
-          inset: rulerInset(),
-          thickness: RULER_REM[props.bend.edge] * rem,
-        })}
-        aria-hidden="true"
-      />
-    </>
-  )
+  return look === 'float' ? place.size.offered().filter(isRulerAxis) : []
 }
 
 export function PanelBend(props: {place: PanelPlace}): JSX.Element {
+  const boxes = () => props.place.boxes()
   return (
-    <Show when={props.place.boxes().panel.bend}>
-      {(bend) => <BentEdge bend={bend()} box={props.place.boxes().panel.box} />}
+    <Show when={props.place.band.shown(props.place.dock.drawer())}>
+      {(bend) => (
+        <>
+          <BandFilter part="panel" bend={bend()} box={boxes().panel.box} drawer={boxes().panel.box} />
+          <Show when={boxes().launcher.foot}>
+            <BandFilter part="foot" bend={bend()} box={boxes().launcher.box} drawer={boxes().panel.box} />
+          </Show>
+        </>
+      )}
     </Show>
   )
 }

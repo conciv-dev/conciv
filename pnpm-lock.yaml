@@ -201,6 +201,9 @@ catalogs:
     '@solid-primitives/scheduled':
       specifier: ^1.5.3
       version: 1.5.3
+    '@solid-primitives/spring':
+      specifier: ^0.1.2
+      version: 0.1.2
     '@solid-primitives/storage':
       specifier: ^4.4.0
       version: 4.4.0
@@ -3257,6 +3260,9 @@ importers:
       '@solid-primitives/resize-observer':
         specifier: 'catalog:'
         version: 2.2.0(solid-js@1.9.20)
+      '@solid-primitives/spring':
+        specifier: 'catalog:'
+        version: 0.1.2(solid-js@1.9.20)
       '@solid-primitives/storage':
         specifier: 'catalog:'
         version: 4.4.0(solid-js@1.9.20)
@@ -12491,6 +12497,11 @@ packages:
 
   '@solid-primitives/scheduled@1.5.3':
     resolution: {integrity: sha512-oNwLE6E6lxJAWrc8QXuwM0k2oU1BnANnkChwMw82aK1j3+mWGJkG1IFe5gCwbV+afYmjI76t9JJV3md/8tLw+g==}
+    peerDependencies:
+      solid-js: 1.9.20
+
+  '@solid-primitives/spring@0.1.2':
+    resolution: {integrity: sha512-t1pI9cIScYBmRFpy50duLVvkTJqulgdxveHNONvzVvwZbjRCEbvHseK6pq6ipzpQxq12nZ2xhK96pDAaoXXg1Q==}
     peerDependencies:
       solid-js: 1.9.20
 
@@ -27257,6 +27268,10 @@ snapshots:
       solid-js: 1.9.20
 
   '@solid-primitives/scheduled@1.5.3(solid-js@1.9.20)':
+    dependencies:
+      solid-js: 1.9.20
+
+  '@solid-primitives/spring@0.1.2(solid-js@1.9.20)':
     dependencies:
       solid-js: 1.9.20
 

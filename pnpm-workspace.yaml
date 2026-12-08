@@ -108,6 +108,7 @@ catalog:
   '@solid-primitives/memo': '^1.5.1'
   '@solid-primitives/resize-observer': '^2.2.0'
   '@solid-primitives/scheduled': '^1.5.3'
+  '@solid-primitives/spring': '^0.1.2'
   '@solid-primitives/storage': '^4.4.0'
   '@solid-primitives/timer': 1.4.4
   '@solidjs/testing-library': '^0.8.10'

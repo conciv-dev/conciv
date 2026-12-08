@@ -47,6 +47,7 @@
     "@solid-primitives/memo": "catalog:",
     "@solid-primitives/mutation-observer": "^1.2.4",
     "@solid-primitives/resize-observer": "catalog:",
+    "@solid-primitives/spring": "catalog:",
     "@solid-primitives/storage": "catalog:",
     "@solid-primitives/timer": "catalog:",
     "@standard-schema/spec": "catalog:",

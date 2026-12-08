@@ -351,6 +351,7 @@ function RootChrome(props: {
     size: panelSize,
     api: launcherPlace.api,
     boxes: launcherPlace.boxes,
+    band: launcherPlace.band,
     sheet,
     positionable: () => dockAllowed() && !phone(),
     movable: () => panelOpen() && !phone() && settings.surface !== 'dock',
@@ -585,6 +586,7 @@ function RootChrome(props: {
           layout={layout}
           api={launcherPlace.api}
           boxes={launcherPlace.boxes}
+          band={launcherPlace.band}
           dock={dock}
           magnetic={kept.magnetic.value}
         />

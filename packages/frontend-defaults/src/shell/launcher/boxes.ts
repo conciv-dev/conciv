@@ -1,7 +1,6 @@
 import {
   GUTTER,
   isSideEdge,
-  LAUNCHER_SIZE,
   labelGrowsLeft,
   mascotBox,
   panelBeside,
@@ -12,9 +11,9 @@ import {
 import type {Box, Size} from './layout.js'
 import {drawerLength} from '../panel/dock.js'
 import {panelMinSize} from '../panel/size.js'
-import {bowAt, type Bend} from '../panel/bend.js'
+import type {Bend} from '../panel/bend.js'
 import {readHome, type Docked, type Place, type Side} from './place.js'
-import type {Drag, PullBend} from './place/place.drag.js'
+import {pullBend, type Drag} from './place/place.drag.js'
 
 export {GUTTER}
 const FOOT_HEIGHT = 54
@@ -29,7 +28,7 @@ export type Boxes = {
 type BoxesInput = {
   value: Place
   drag: Drag | null
-  bend: PullBend | null
+  reduced: boolean
   open: boolean
   viewport: Size
   launcher: Size
@@ -65,19 +64,6 @@ function footBox(options: {drawer: Box; edge: TriggerEdge; rem: number}): Box {
     width: drawer.width,
     height: FOOT_HEIGHT,
   }
-}
-
-function footRide(options: {foot: Box; drawer: Box; bend: Bend | null}): Box {
-  const {foot, drawer, bend} = options
-  if (!bend || bend.edge === 'bottom') return foot
-  if (bend.edge === 'top') {
-    const rise = bowAt({bend, length: drawer.width, at: foot.left - drawer.left + LAUNCHER_SIZE.width / 2})
-    return {...foot, top: foot.top + rise}
-  }
-  const reach = bowAt({bend, length: drawer.height, at: foot.top - drawer.top + foot.height / 2})
-  return bend.edge === 'left'
-    ? {...foot, width: foot.width + reach}
-    : {...foot, left: foot.left - reach, width: foot.width + reach}
 }
 
 function sheetBox(input: BoxesInput): Box {
@@ -122,8 +108,9 @@ function dockedBoxes(input: BoxesInput, value: Docked): Boxes {
     }
   }
   const drawer = drawerBox({edge, input})
-  const bend = input.bend ? {...input.bend, edge} : null
-  const foot = footRide({foot: footBox({drawer, edge, rem: input.rem}), drawer, bend})
+  const pull = drag && !input.reduced ? pullBend(drag, value) : null
+  const bend = pull && {...pull, edge}
+  const foot = footBox({drawer, edge, rem: input.rem})
   return {
     launcher: {box: foot, shown: true, foot: true, labelLeft: false},
     panel: {box: drawer, shown: true, side: home.side, bend},

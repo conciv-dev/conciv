@@ -15,6 +15,7 @@ import {
 import {isSideEdge, type TriggerCorner, type TriggerEdge} from './geometry.js'
 import type {Box, LauncherLayout, Size} from './layout.js'
 import type {PlaceApi} from './place/place.types.js'
+import {bandFilter, type Band} from '../panel/band.js'
 
 function holds(active: Element): boolean {
   return active.closest('[data-holds]') !== null
@@ -54,10 +55,11 @@ const EDGE_TOOLTIP_SIDE: Record<TriggerEdge, TriggerEdge> = {
   bottom: 'top',
 }
 
-function placeStyle(options: PartBox & {foot: boolean}): JSX.CSSProperties {
-  const {box, foot} = options
+function placeStyle(options: PartBox & {foot: boolean; bent: boolean}): JSX.CSSProperties {
+  const {box, foot, bent} = options
   const at = {left: `${box.left}px`, top: `${box.top}px`}
-  return foot ? {...at, width: `${box.width}px`, height: `${box.height}px`} : at
+  if (!foot) return at
+  return {...at, width: `${box.width}px`, height: `${box.height}px`, ...(bent ? {filter: bandFilter('foot')} : {})}
 }
 
 function markStyle(options: {edge: TriggerEdge; size: number}): JSX.CSSProperties {
@@ -77,6 +79,7 @@ export function activateOnClick(button: HTMLElement, activate: () => void): void
 export function DraggableLauncher(props: {
   api: Accessor<PlaceApi>
   boxes: Accessor<Boxes>
+  band: Band
   dock: DockHost
   magnetic: Accessor<boolean>
   layout: LauncherLayout
@@ -141,7 +144,7 @@ export function DraggableLauncher(props: {
         {...props.api().getLauncherProps()}
         data-foot={footer() ? '' : undefined}
         class={`${LAUNCHER_PLACE}${footer() ? ` ${LAUNCHER_FOOT}` : ''}${props.magnetic() ? ` ${LAUNCHER_MAGNETIC}` : ''}${props.boxes().launcher.shown ? '' : ` ${LAUNCHER_HIDDEN}`}`}
-        style={placeStyle(props.boxes().launcher)}
+        style={placeStyle({...props.boxes().launcher, bent: props.band.shown(props.dock.drawer()) !== null})}
         onPointerEnter={(event) => props.layout.hold({holds, launcher: event.currentTarget, pointerInside: true})}
         onPointerLeave={(event) => props.layout.hold({holds, launcher: event.currentTarget, pointerInside: false})}
         on:focusin={(event) =>

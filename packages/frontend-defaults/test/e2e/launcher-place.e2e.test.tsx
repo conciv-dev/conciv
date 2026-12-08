@@ -436,6 +436,7 @@ describe('moving between places', () => {
   const rubberAt = (distance: number) => (1 - 1 / ((0.55 * distance) / 80 + 1)) * 80
   const STRETCH = rubberAt(PULL)
   const FOOT = 54
+  const PAGE_CONTRAST = 100
   const MASCOT = 52
   const TOP_FOOT_PAD = 60
 
@@ -588,42 +589,84 @@ describe('moving between places', () => {
     return {x: from.x + by.x * distance, y: from.y + by.y * distance}
   }
 
-  function bentIn(drawer: FrameBox, away: Point, depth: number): FrameBox {
+  function screenAt(side: Edge, local: {along: number; across: number}): Point {
+    const {drawer, away} = side
+    const docked = {
+      x: drawer.left + (away.x < 0 ? drawer.width - 1 : 0),
+      y: drawer.top + (away.y < 0 ? drawer.height - 1 : 0),
+    }
     return {
-      left: drawer.left + Math.min(0, away.x) * depth,
-      top: drawer.top + Math.min(0, away.y) * depth,
-      width: drawer.width + Math.abs(away.x) * depth,
-      height: drawer.height + Math.abs(away.y) * depth,
+      x: Math.abs(away.x) * docked.x + Math.abs(away.y) * local.along + away.x * local.across,
+      y: Math.abs(away.y) * docked.y + Math.abs(away.x) * local.along + away.y * local.across,
     }
   }
 
-  function expectDockedEdge(frames: Frame[], side: Edge): void {
-    const drifted = frames
-      .map((frame) => partIn(frame, 'panel'))
-      .filter(isShown)
-      .filter(({box}) => {
-        if (side.edge === 'left') return Math.abs(box.left) > 0.5
-        if (side.edge === 'right') return Math.abs(box.left + box.width - 1280) > 0.5
-        if (side.edge === 'top') return Math.abs(box.top) > 0.5
-        return Math.abs(box.top + box.height - 800) > 0.5
-      })
-    expect(drifted).toEqual([])
+  function alongOn(side: Edge, point: Point): number {
+    return Math.abs(side.away.y) * point.x + Math.abs(side.away.x) * point.y
   }
 
-  function expectPeakAt(side: Edge, along: number, depth: number): void {
-    const length = side.away.x ? 800 : 1280
-    const pulledEdge = {
-      x: side.away.x > 0 ? side.drawer.left + side.drawer.width : side.drawer.left,
-      y: side.away.y > 0 ? side.drawer.top + side.drawer.height : side.drawer.top,
-    }
-    const reach = depth - 2
-    const hit = (at: number) => {
-      const x = side.away.x ? pulledEdge.x + side.away.x * reach : at
-      const y = side.away.y ? pulledEdge.y + side.away.y * reach : at
-      return document.elementFromPoint(x, y)?.closest('[role=dialog], [data-foot]') ?? null
-    }
-    expect(hit(along)).not.toBeNull()
-    expect(hit(along < length / 2 ? along + length / 2 : along - length / 2)).toBeNull()
+  function bandDepth(): number {
+    const panel = screen.getByRole('dialog', PANEL)
+    const id = /url\("?#([^")]+)/.exec(getComputedStyle(panel).filter)?.[1]
+    const filter = id ? document.getElementById(id) : null
+    const warp = filter?.querySelector('feDisplacementMap')
+    return warp instanceof SVGFEDisplacementMapElement ? warp.scale.baseVal / 2 : 0
+  }
+
+  function recordBand(ms: number): Promise<number[]> {
+    const depths: number[] = []
+    const started = performance.now()
+    return new Promise((resolve) => {
+      const read = (now: number) => {
+        depths.push(bandDepth())
+        if (now - started < ms) requestAnimationFrame(read)
+        else resolve(depths)
+      }
+      read(started)
+    })
+  }
+
+  async function pageShowsAt(points: Point[]): Promise<boolean[]> {
+    const shot = await page.screenshot({save: false})
+    const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${shot}`)).blob())
+    const canvas = new OffscreenCanvas(image.width, image.height)
+    const context = canvas.getContext('2d')
+    context?.drawImage(image, 0, 0)
+    const ratio = image.width / innerWidth
+    return points.map((point) => {
+      const [red = 0, green = 0] =
+        context?.getImageData(Math.floor(point.x * ratio), Math.floor(point.y * ratio), 1, 1).data ?? []
+      return red - green > PAGE_CONTRAST
+    })
+  }
+
+  async function expectBand(side: Edge, along: number, depth: number): Promise<void> {
+    const length = side.away.x ? side.drawer.height : side.drawer.width
+    expect(Math.abs(bandDepth() - depth)).toBeLessThan(0.5)
+    const points = [
+      screenAt(side, {along, across: depth - SLOP}),
+      screenAt(side, {along, across: depth + SLOP}),
+      screenAt(side, {along: 0, across: SLOP}),
+      screenAt(side, {along: length - 1, across: SLOP}),
+    ]
+    expect(await pageShowsAt(points)).toEqual([depth > SLOP, false, false, false])
+  }
+
+  function expectBreakaway(frames: Frame[], side: Edge, to: FrameBox): void {
+    const leaving = frames.findIndex((frame) => !centredAt(partIn(frame, 'panel'), side.drawer))
+    expect(leaving).toBeGreaterThan(0)
+    expect(centredAt(partIn(frames[leaving], 'panel'), moved(side.drawer, side.away, STRETCH))).toBe(true)
+    expectPath(frames.slice(leaving), 'panel', moved(side.drawer, side.away, STRETCH), to)
+  }
+
+  async function expectSprungFlat(depths: number[], depth: number): Promise<void> {
+    expect(Math.abs((depths.at(0) ?? 0) - depth)).toBeLessThan(0.5)
+    expect(depths.at(-1)).toBe(0)
+    const bent = depths.filter((value) => value !== 0)
+    const flips = bent.filter((value, index) => index > 0 && Math.sign(value) !== Math.sign(bent[index - 1] ?? value))
+    expect(flips).toHaveLength(1)
+    expect(new Set(bent.filter((value) => value > 0).map((value) => value.toFixed(1))).size).toBeGreaterThan(3)
+    expect(bandDepth()).toBe(0)
   }
 
   function footIn(drawer: FrameBox, edge: Edge['edge']): FrameBox {
@@ -742,6 +785,10 @@ describe('moving between places', () => {
 
   async function withMotion(): Promise<UserEvent> {
     await page.viewport(1280, 800)
+    document.documentElement.style.background = 'rgb(255, 0, 255)'
+    onTestFinished(() => {
+      document.documentElement.style.removeProperty('background')
+    })
     onTestFinished(() => preferMotion('reduce'))
     await preferMotion('no-preference')
     return userEvent.setup()
@@ -772,33 +819,35 @@ describe('moving between places', () => {
     await user.click(button(TAB))
     const edgeDrawer = await screen.findByRole('dialog', PANEL)
     await expect.poll(() => boxOn(edgeDrawer)).toEqual(side.drawer)
-    const bent = bentIn(side.drawer, side.away, STRETCH)
     const length = side.away.x ? 800 : 1280
     const slidDepth = (rubberAt(Math.hypot(PULL, ALONG)) * PULL) / Math.hypot(PULL, ALONG)
     for (const grip of [side.header, side.foot]) {
       const pulled = pointAt(grip, side.away, PULL)
+      const target = document.elementFromPoint(grip.x, grip.y)
       await browserUserEvent.pointer([{coords: grip, keys: '[MouseLeft>]'}, {coords: pulled}])
-      const held = await recordFrames(NAMES, HOLD_MS)
-      expectHeld(held, 'panel', bent)
-      expectDockedEdge(held, side)
-      const along = side.away.x ? pulled.y : pulled.x
-      expectPeakAt(side, along, STRETCH)
+      const holding = recordBand(HOLD_MS)
+      expectHeld(await recordFrames(NAMES, HOLD_MS), 'panel', side.drawer)
+      expect((await holding).filter((depth) => Math.abs(depth - STRETCH) >= 0.5)).toEqual([])
+      const along = alongOn(side, pulled)
+      await expectBand(side, along, STRETCH)
       const step = along < length / 2 ? ALONG : -ALONG
       const slid = {x: pulled.x + Math.abs(side.away.y) * step, y: pulled.y + Math.abs(side.away.x) * step}
-      const sliding = await record(() => browserUserEvent.pointer([{coords: slid}]))
-      expectDockedEdge(sliding, side)
-      const slidBox = bentIn(side.drawer, side.away, slidDepth)
-      expect(rounded(partIn(sliding.at(-1), 'panel')?.box ?? side.drawer)).toEqual(rounded(slidBox))
-      expectPeakAt(side, along + step, slidDepth)
+      await browserUserEvent.pointer([{coords: slid}])
+      await expect.poll(bandDepth).toBeCloseTo(slidDepth, 1)
+      await expectBand(side, along + step, slidDepth)
+      const springing = recordBand(SETTLING.mostMs)
       const sprung = await record(letGo)
-      expectPath(sprung, 'panel', slidBox, side.drawer)
-      expectDockedEdge(sprung, side)
+      await expectSprungFlat(await springing, slidDepth)
+      expectHeld(sprung, 'panel', side.drawer)
       expectMascotKept(sprung)
+      expect(await pageShowsAt([screenAt(side, {along: along + step, across: 1})])).toEqual([false])
+      expect(document.elementFromPoint(grip.x, grip.y)).toBe(target)
 
       await browserUserEvent.pointer([{coords: grip, keys: '[MouseLeft>]'}, {coords: pulled}])
       const glide = await record(() => browserUserEvent.pointer([{coords: pointAt(grip, side.away, BREAK_PULL)}]))
-      expectPath(glide, 'panel', bent, grip === side.header ? side.pulled : side.footOut)
+      expectBreakaway(glide, side, grip === side.header ? side.pulled : side.footOut)
       expectMascotKept(glide)
+      expect(bandDepth()).toBe(0)
       await browserUserEvent.keyboard('{Escape}')
       await expect.poll(() => boxOn(edgeDrawer)).toEqual(side.drawer)
       await letGo()

@@ -7,6 +7,7 @@ import {DraggableLauncher, activateOnClick} from './launcher/drag.js'
 import {LOCKED_LABEL} from './launcher/edge-tab.js'
 import type {LauncherLayout} from './launcher/layout.js'
 import type {Boxes} from './launcher/boxes.js'
+import type {Band} from './panel/band.js'
 import type {PlaceApi} from './launcher/place/place.types.js'
 import type {DockHost} from './panel/dock.js'
 
@@ -98,6 +99,7 @@ export function ShellFab(props: {
   layout: LauncherLayout
   api: Accessor<PlaceApi>
   boxes: Accessor<Boxes>
+  band: Band
   dock: DockHost
   magnetic: Accessor<boolean>
 }): JSX.Element {
@@ -114,6 +116,7 @@ export function ShellFab(props: {
     <DraggableLauncher
       api={props.api}
       boxes={props.boxes}
+      band={props.band}
       dock={props.dock}
       magnetic={props.magnetic}
       layout={props.layout}

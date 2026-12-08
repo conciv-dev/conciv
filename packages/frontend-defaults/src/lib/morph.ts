@@ -39,14 +39,14 @@ function readToken(options: {element: HTMLElement; name: string}): string {
   return getComputedStyle(options.element).getPropertyValue(options.name).trim()
 }
 
-export function readMs(element: HTMLElement): number {
+function readMs(element: HTMLElement): number {
   const raw = readToken({element, name: DURATION_TOKEN})
   const value = Number.parseFloat(raw)
   if (!Number.isFinite(value)) return FALLBACK_MS
   return raw.endsWith('ms') ? value : value * 1000
 }
 
-export function springAt(progress: number): number {
+function springAt(progress: number): number {
   if (progress >= 1) return 1
   const elapsed = progress * SPRING_SETTLE
   return 1 - (1 + elapsed) * Math.exp(-elapsed)
