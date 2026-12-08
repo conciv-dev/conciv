@@ -3,7 +3,7 @@ import type {DrainContext} from 'evlog'
 import {observabilityErrors} from '@conciv/errors'
 import {forkRetentionCleanup} from './retention.js'
 import * as LogStore from './observability/log-store.js'
-import {Effect, Layer, Option, Result, Schema} from 'effect'
+import {Effect, Layer, Option, Schema} from 'effect'
 import * as OtelTracer from '@effect/opentelemetry/OtelTracer'
 import {engineLogLayer, type LogSettings, makeRunId, Otlp} from '@internal/log/server'
 import {effectiveLogs, type EffectiveLogs, parseRetention, type Retention} from '@conciv/types/config-types'
@@ -20,8 +20,8 @@ export type Options = typeof Options.Type
 
 function defaultRetention(): Retention {
   const parsed = parseRetention('7d')
-  if (Result.isFailure(parsed)) throw observabilityErrors.LOG_RETENTION_INVALID({reason: parsed.failure})
-  return parsed.success
+  if (!parsed.ok) throw observabilityErrors.LOG_RETENTION_INVALID({reason: parsed.error})
+  return parsed.value
 }
 
 const UNSET = effectiveLogs({env: {}, project: {}, global: {}, config: {}})
