@@ -225,7 +225,6 @@ export function EngineLoginDialog(props: {
                 onSettled: (result) => {
                   if (result !== undefined && !('refused' in result)) return
                   controls.clear()
-                  controls.focus()
                 },
               })
             }
