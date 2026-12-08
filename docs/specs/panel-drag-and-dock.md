@@ -308,7 +308,8 @@ type Drag = {
 - `box` is what moves: the launcher alone, or the launcher and the open panel together. `launcher` and `panel` are
   their offsets inside it. `grab` is the pressed point inside `box`, so the grabbed point stays under the pointer.
 - Floating, a move puts `box` at the pointer less `grab`, clamped inside the window. Its size never changes. Where
-  it does not fit, it stops at the window's edge.- **Undocking is elastic (Omri, 2026-12-08).** A pull on a docked drawer's header or foot, or on a docked tab,
+  it does not fit, it stops at the window's edge.
+- **Undocking is elastic (Omri, 2026-12-08).** A pull on a docked drawer's header or foot, or on a docked tab,
   follows the pointer with rubber-band resistance: the pulled part moves `rubber(d) = (1 - 1 / (0.55 * d / 80 + 1)) *
   80` px along the pointer's direction, where `d` is the pointer's distance from `start`, so it strains ever harder
   (at d = 80 it has moved about 28 px). Let go before the breakaway and it springs home: a spring animation from where
@@ -317,6 +318,20 @@ type Drag = {
   pointer), `grab` is re-read so the grabbed point is still under the pointer, and the parts glide from their
   stretched boxes to the new ones (the one morph that plays during a drag) instead of jumping. After that they
   follow the pointer 1:1.
+- **The drawer bends, it does not slide (Omri, 2026-12-08: "it should bend the panel … like a rubber band").** A
+  pull on a drawer's header or foot leaves the drawer's docked edge where it is and bends the drawer toward the
+  pointer like a rubber sheet:
+  - The drawer's page-side edge bows toward the pointer in one smooth curve. The curve's peak is at the grab point's
+    position along the edge, its depth is `rubber(d)`, measured along the pull direction's component across the
+    edge, and it flattens to zero at both ends of the edge. Pulling along the edge moves the peak with the pointer.
+  - The panel's content stretches with the bend (it is the panel element deformed, not a second element), and the
+    rulers and the border follow the curve. The launcher in the foot rides on the bowed edge.
+  - The docked edge never moves: nothing shows between the drawer and the window's edge.
+  - Let go before the breakaway and the curve springs flat with the same spring as today, one overshoot and settle.
+  - At the breakaway the band snaps: the panel comes free and glides to the floating box under the pointer as
+    today, and nothing is left bent.
+  - A docked tab pull keeps the rigid rubber move; a tab has no edge to bend.
+  - Under reduced motion the pull shows no bend (the drawer stays still) and the breakaway is instant.
 - `moved` turns on past the 4 px threshold. Under it nothing moves.
 
 **Hot targets are computed, never stored** (the connect computes them for the marks; `release` computes them the
