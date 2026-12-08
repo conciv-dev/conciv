@@ -315,6 +315,7 @@ describe('phone width', () => {
 
     await user.click(await screen.findByRole('button', {name: 'Open conciv chat'}))
     const panel = await screen.findByRole('dialog', {name: 'conciv chat agent'})
+    expect(panel).toBeVisible()
     expect(await screen.findByRole('separator', {name: 'Resize chat sheet', value: {now: 560}})).toBeVisible()
     expect(screen.queryByRole('separator', {name: 'Resize chat height'})).not.toBeInTheDocument()
     expect(screen.queryByRole('separator', {name: 'Resize chat width'})).not.toBeInTheDocument()
@@ -322,7 +323,6 @@ describe('phone width', () => {
     button('Minimize conciv chat').focus()
     await user.keyboard('{Shift>}{ArrowUp}{/Shift}')
     await expect.poll(() => edgesOn(button('Minimize conciv chat'))).toMatchObject({bottom: 784})
-
     await user.click(panel)
     await user.tab()
     expect(screen.getByRole('separator', {name: 'Resize chat sheet'})).toHaveFocus()
@@ -330,11 +330,9 @@ describe('phone width', () => {
     expect(await screen.findByRole('separator', {name: 'Resize chat sheet', value: {now: 576}})).toBeVisible()
     await user.keyboard('{Shift>}{ArrowDown}{/Shift}')
     expect(await screen.findByRole('separator', {name: 'Resize chat sheet', value: {now: 512}})).toBeVisible()
-
     await user.click(await screen.findByRole('button', {name: 'Close chat'}))
     const launcher = await screen.findByRole('button', {name: 'Open conciv chat'})
     await expect.element(panel).not.toBeVisible()
-
     await dragTo(launcher, {x: -40, y: 400})
     await user.click(await screen.findByRole('button', {name: 'Show conciv launcher'}))
     await expect.element(panel).toBeVisible()
@@ -347,7 +345,9 @@ describe('phone width', () => {
     const sheetHandle = screen.getByRole('separator', {name: 'Resize chat sheet'})
     await dragTo(sheetHandle, {x: centreOn(sheetHandle).x, y: centreOn(sheetHandle).y - 80})
     expect(await screen.findByRole('separator', {name: 'Resize chat sheet', value: {now: 592}})).toBeVisible()
+    expect(screen.queryByRole('separator', {name: 'Resize chat width'})).not.toBeInTheDocument()
     await page.viewport(1280, 800)
+    expect(await screen.findByRole('separator', {name: 'Resize chat width', value: {now: 500}})).toBeVisible()
     await expect.poll(() => boxOn(panel)).toEqual({left: 0, top: 0, width: 500, height: 800})
     await page.viewport(375, 320)
     await expect.element(page.getByRole('button', {name: 'Close chat'})).toBeInViewport()
