@@ -4,7 +4,7 @@ export type GlideState<Row> =
   | {readonly type: 'dimmed'; readonly row: Row}
 
 export type GlideEvent<Row> =
-  | {readonly type: 'row-entered'; readonly row: Row}
+  | {readonly type: 'row-entered'; readonly row: Row; readonly moved: boolean}
   | {readonly type: 'gap-entered'}
   | {readonly type: 'plain-line-entered'}
   | {readonly type: 'area-left'}
@@ -26,7 +26,7 @@ function stay<Row>(state: GlideState<Row>): GlideTransition<Row> {
   return {state, effects: []}
 }
 
-function enter<Row>(state: GlideState<Row>, row: Row): GlideTransition<Row> {
+function enter<Row>(state: GlideState<Row>, row: Row, glide: boolean): GlideTransition<Row> {
   const shown: GlideState<Row> = {type: 'shown', row}
   if (state.type === 'hidden')
     return {
@@ -34,7 +34,7 @@ function enter<Row>(state: GlideState<Row>, row: Row): GlideTransition<Row> {
       effects: [{type: 'place', row, glide: false}, {type: 'show'}, {type: 'follow-layout', on: true}],
     }
   if (state.row !== row) {
-    const effects: GlideEffect<Row>[] = [{type: 'place', row, glide: true}]
+    const effects: GlideEffect<Row>[] = [{type: 'place', row, glide}]
     return {state: shown, effects: state.type === 'dimmed' ? [...effects, {type: 'show'}] : effects}
   }
   if (state.type === 'dimmed') return {state: shown, effects: [{type: 'show'}]}
@@ -47,8 +47,8 @@ function leave<Row>(state: GlideState<Row>): GlideTransition<Row> {
 }
 
 export function transitionGlide<Row>(state: GlideState<Row>, event: GlideEvent<Row>): GlideTransition<Row> {
-  if (event.type === 'row-entered') return enter(state, event.row)
-  if (event.type === 'focus-entered') return event.row === undefined ? leave(state) : enter(state, event.row)
+  if (event.type === 'row-entered') return enter(state, event.row, event.moved)
+  if (event.type === 'focus-entered') return event.row === undefined ? leave(state) : enter(state, event.row, true)
   if (event.type === 'area-left' || event.type === 'row-gone') return leave(state)
   if (event.type === 'focus-left') return event.hovered ? stay(state) : leave(state)
   if (state.type === 'hidden') return stay(state)

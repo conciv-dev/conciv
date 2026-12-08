@@ -13,9 +13,15 @@ function findRow(target: Element): Element | undefined {
   return target.closest(ROW) ?? undefined
 }
 
-function readPointerEvent(target: Element): GlideEvent<Element> {
+type Point = {readonly x: number; readonly y: number}
+
+function hasMoved(event: PointerEvent, pointer: Point | undefined): boolean {
+  return pointer === undefined || pointer.x !== event.clientX || pointer.y !== event.clientY
+}
+
+function readPointerEvent(target: Element, moved: boolean): GlideEvent<Element> {
   const row = findRow(target)
-  if (row) return {type: 'row-entered', row}
+  if (row) return {type: 'row-entered', row, moved}
   if (target.hasAttribute('data-row-gap')) return {type: 'gap-entered'}
   if (target.closest('[data-rail-line]')) return {type: 'plain-line-entered'}
   return {type: 'area-left'}
@@ -41,6 +47,7 @@ function followRows(area: HTMLElement, block: HTMLElement): void {
   let state: GlideState<Element> = {type: 'hidden'}
   let placed: Box | undefined
   let watched: readonly Element[] = []
+  let pointer: Point | undefined
   const place = (row: Element, glide: boolean): void => {
     const box = readBox(row, area)
     if (isSameBox(placed, box)) return
@@ -68,8 +75,12 @@ function followRows(area: HTMLElement, block: HTMLElement): void {
     state = next.state
     next.effects.forEach(apply)
   }
+  makeEventListener(area, 'pointermove', (event) => {
+    pointer = {x: event.clientX, y: event.clientY}
+  })
   makeEventListener(area, 'pointerover', (event) => {
-    if (event.pointerType === 'mouse' && event.target instanceof Element) send(readPointerEvent(event.target))
+    if (event.pointerType === 'mouse' && event.target instanceof Element)
+      send(readPointerEvent(event.target, hasMoved(event, pointer)))
   })
   makeEventListener(area, 'pointerleave', () => send({type: 'area-left'}))
   makeEventListener(area, 'focusin', (event) => {
