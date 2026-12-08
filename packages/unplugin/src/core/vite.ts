@@ -24,6 +24,7 @@ import {makeOpenInEditor} from './open-editor.js'
 import {makeViteBridge} from './vite-bridge.js'
 import {createShutdownTracker, install as installShutdownDeadline, type ShutdownTracker} from './shutdown-deadline.js'
 import type {Builtins} from './boot.js'
+import {preferredEnginePort} from './engine-port.js'
 import {addSourceToJsx} from '@tanstack/devtools-bundler-core'
 import {causeFrom, unpluginErrors} from '@conciv/errors'
 
@@ -228,12 +229,13 @@ async function bootEngine(
   options: ConcivConfig,
   agentPath: string,
   widgetPageDir: string | undefined,
+  stateRoot: string,
 ): Promise<Engine> {
   const {start} = await import('@conciv/backend/start')
   const engine = await start({
     options,
     root: server.config.root,
-    port: options.port === undefined ? undefined : {preferred: options.port},
+    port: {preferred: await preferredEnginePort(options.port, stateRoot)},
     bridge: await makeViteBridge(server),
     launchEditor: makeOpenInEditor(server.config.root),
     allowedOrigins: devOrigins(server),
@@ -574,7 +576,7 @@ export function makeViteHook(options: ConcivConfig = {}, builtins: Builtins = {}
       const cfg = resolveConfig(options, server.config.root)
       if (!cfg.enabled) return
       const agentPath = await installConcivBinShim(concivStateDir(cfg.stateRoot))
-      const boot = () => bootEngine(server, options, agentPath, builtins.widgetPageDir)
+      const boot = () => bootEngine(server, options, agentPath, builtins.widgetPageDir, cfg.stateRoot)
       const acquire = acquireEngine(server, boot, shutdown)
       const engine = Effect.runSync(Effect.cached(Effect.suspend(() => acquire.pipe(Scope.provide(engineScope.scope)))))
       booting = {engine, server}

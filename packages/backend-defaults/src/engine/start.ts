@@ -38,17 +38,6 @@ import {engineRuntimeErrors} from '@conciv/errors'
 import {Log} from '@internal/log'
 import {contextUnitRuntime, outsideUnit, promiseInUnit, unitLog} from '@internal/log/server'
 
-const serverStateSchema = z.object({port: z.number().int().min(1).max(65535)})
-
-async function readPersistedPort(file: string): Promise<number | undefined> {
-  try {
-    const parsed = serverStateSchema.safeParse(JSON.parse(await readFile(file, 'utf8')))
-    return parsed.success ? parsed.data.port : undefined
-  } catch {
-    return undefined
-  }
-}
-
 function hasErrorCode(error: unknown, code: string): boolean {
   return z.object({code: z.literal(code)}).safeParse(error).success
 }
@@ -173,8 +162,8 @@ export type {LoginAnnouncement}
 type Served = Awaited<ReturnType<typeof serveHono>>
 type FetchHandler = ServeFetch
 
-const PERSISTED_PORT_ATTEMPTS = 4
-const PERSISTED_PORT_RETRY_MS = 300
+const PREFERRED_PORT_ATTEMPTS = 4
+const PREFERRED_PORT_RETRY_MS = 300
 const AccessTokenSchema = z.uuid().optional()
 
 function assertAccessToken(accessToken: string | undefined): void {
@@ -191,23 +180,12 @@ function reservePort(fetchHandler: FetchHandler, port: number, runtime: EngineRu
     }).pipe(
       Effect.retry({
         while: isAddressInUse,
-        schedule: Schedule.spaced(PERSISTED_PORT_RETRY_MS),
-        times: PERSISTED_PORT_ATTEMPTS - 1,
+        schedule: Schedule.spaced(PREFERRED_PORT_RETRY_MS),
+        times: PREFERRED_PORT_ATTEMPTS - 1,
       }),
       Effect.catchIf(isAddressInUse, () => Effect.succeed(undefined)),
     ),
   )
-}
-
-async function servePersistedPort(
-  fetchHandler: FetchHandler,
-  stateFile: string,
-  runtime: EngineRuntime,
-): Promise<Served> {
-  const persisted = await readPersistedPort(stateFile)
-  const reused = persisted === undefined ? undefined : await reservePort(fetchHandler, persisted, runtime)
-  if (reused) return reused
-  return outsideUnit(() => serveHono({fetch: fetchHandler, port: 0}))
 }
 
 async function servePreferredPort(
@@ -232,10 +210,9 @@ async function servePreferredPort(
 function serveRequestedPort(
   fetchHandler: FetchHandler,
   request: PortRequest | undefined,
-  stateFile: string,
   runtime: EngineRuntime,
 ): Promise<Served> {
-  if (request === undefined) return servePersistedPort(fetchHandler, stateFile, runtime)
+  if (request === undefined) return outsideUnit(() => serveHono({fetch: fetchHandler, port: 0}))
   if ('exact' in request) return outsideUnit(() => serveHono({fetch: fetchHandler, port: request.exact}))
   return servePreferredPort(fetchHandler, request.preferred, runtime)
 }
@@ -248,7 +225,7 @@ async function servePort(
   tracer: Tracer | undefined,
 ): Promise<Served & {restoreRecord: ShutdownStep}> {
   const serving = await inSpan(tracer, 'Engine.listen', {}, () =>
-    context.with(ROOT_CONTEXT, () => serveRequestedPort(fetchHandler, request, state.file, runtime)),
+    context.with(ROOT_CONTEXT, () => serveRequestedPort(fetchHandler, request, runtime)),
   )
   try {
     return {...serving, restoreRecord: await writePersistedPort(state.file, {port: serving.port, token: state.token})}
