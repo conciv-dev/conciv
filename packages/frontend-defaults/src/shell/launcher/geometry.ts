@@ -177,8 +177,14 @@ export function besideBox(options: {launcher: Box; panel: Size; side: Side}): Bo
   }
 }
 
-export function launcherAround(options: {panel: Box; launcher: Size; side: Side; beside: boolean}): Box {
-  const {panel, launcher, side, beside} = options
+export function launcherAround(options: {
+  panel: Box
+  launcher: Size
+  side: Side
+  beside: boolean
+  labelLeft: boolean
+}): Box {
+  const {panel, launcher, side, beside, labelLeft} = options
   const right = panel.left + panel.width
   const bottom = panel.top + panel.height
   if (beside)
@@ -189,7 +195,9 @@ export function launcherAround(options: {panel: Box; launcher: Size; side: Side;
     }
   return {
     ...launcher,
-    left: side.horizontal === 'right' ? right - launcher.width : panel.left,
+    left:
+      (side.horizontal === 'right' ? right - LAUNCHER_SIZE.width : panel.left) -
+      (labelLeft ? launcher.width - LAUNCHER_SIZE.width : 0),
     top: side.vertical === 'above' ? bottom + GAP : panel.top - GAP - launcher.height,
   }
 }
