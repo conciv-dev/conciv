@@ -60,7 +60,8 @@ describe.concurrent('the vite dev server', () => {
     const exited = once(server, 'exit')
     const printedErrors = text(server.stderr)
     const lines = createInterface({input: server.stdout})
-    await readyLine(lines[Symbol.asyncIterator]())
+    const beforeReady: string[] = []
+    await readyLine(lines[Symbol.asyncIterator](), beforeReady)
     const engine = RecordedEngineSchema.parse(
       JSON.parse(readFileSync(join(concivStateDir(project), 'server.json'), 'utf8')),
     )
@@ -101,7 +102,7 @@ describe.concurrent('the vite dev server', () => {
 
     expect(adapterFiles(project)).toEqual([])
     expect(running(agent)).toBe(false)
-    const printed = [await printedErrors]
+    const printed = [await printedErrors, ...beforeReady]
     for await (const line of lines) printed.push(line)
     const output = printed.join('\n').split('\n')
     expect(output.join('\n')).toContain('[logs] cleanup deleted the logs older than the retention')

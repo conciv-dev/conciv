@@ -357,9 +357,12 @@ export async function readLine(lines: AsyncIterator<string>, expected: string): 
   while (next.done !== true && next.value !== expected) next = await lines.next()
 }
 
-export async function readyLine(lines: AsyncIterator<string>): Promise<string> {
+export async function readyLine(lines: AsyncIterator<string>, read: string[] = []): Promise<string> {
   let next = await lines.next()
-  while (next.done !== true && !stripVTControlCharacters(next.value).includes('Local:')) next = await lines.next()
+  while (next.done !== true && !stripVTControlCharacters(next.value).includes('Local:')) {
+    read.push(next.value)
+    next = await lines.next()
+  }
   return next.done === true ? '' : stripVTControlCharacters(next.value)
 }
 
