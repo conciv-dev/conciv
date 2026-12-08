@@ -109,7 +109,7 @@ const load = Effect.fn('PluginModule.load')(function* (
   const found = entrypoint || entrypoints.experimental
   if (!local && options?.install === false && !found) return {pending: true as const}
   if (!found) return yield* Effect.fail(pluginHostErrors.ENTRYPOINT_NOT_FOUND({target: operation.target}))
-  yield* Effect.log({msg: 'loading plugin', id: operation.target, entrypoint: found})
+  yield* Effect.log('loading plugin', {id: operation.target, entrypoint: found})
   const server = entrypoint
     ? yield* loadServer(entrypoint, local ? sources : undefined, installed?.revision)
     : undefined
