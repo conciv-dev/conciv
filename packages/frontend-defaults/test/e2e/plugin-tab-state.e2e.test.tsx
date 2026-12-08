@@ -8,6 +8,7 @@ import {Plugin, Slot} from '@conciv/frontend-plugin-api'
 import {paneEngine} from '../utils/sample-engines.js'
 import {mountShell} from '../utils/mount-shell.js'
 import {ledgerPlugin} from '../utils/ledger-plugin.js'
+import {choosePlace} from '../utils/launcher-place.js'
 import {PANE_SESSION} from '../utils/sample-data.js'
 
 describe('a plugin works the layout', () => {
@@ -43,7 +44,7 @@ describe('a plugin works the layout', () => {
     expect(engine.sent()).toHaveLength(0)
   })
 
-  test('the user turns reduced motion off while the widget is open: its tab stays open, never opening', async () => {
+  test('the user turns reduced motion off while the widget is open: its tab stays open, never opening; a drawer that closes says closing, then closed, and opening, then open, and a panel closed right after it leaves the dock ends closed', async () => {
     const user = userEvent.setup()
     const preferMotion = async (value: 'reduce' | 'no-preference') => {
       await cdp().send('Emulation.setEmulatedMedia', {features: [{name: 'prefers-reduced-motion', value}]})
@@ -57,6 +58,17 @@ describe('a plugin works the layout', () => {
     await new Promise((frame) => requestAnimationFrame(frame))
 
     expect(screen.getByText('Ledger: open')).toBeVisible()
+
+    await choosePlace(user, 'Left')
+    await user.click(screen.getByRole('button', {name: 'Close chat'}))
+    expect(await screen.findByText('Ledger: closing')).toBeVisible()
+    expect(await screen.findByText('Ledger: closed')).toBeVisible()
+    await user.click(await screen.findByRole('button', {name: 'Show conciv launcher'}))
+    expect(await screen.findByText('Ledger: opening')).toBeVisible()
+    expect(await screen.findByText('Ledger: open')).toBeVisible()
+    await choosePlace(user, 'Floating')
+    await user.click(screen.getByRole('button', {name: 'Close chat'}))
+    expect(await screen.findByText('Ledger: closed')).toBeVisible()
   })
 })
 

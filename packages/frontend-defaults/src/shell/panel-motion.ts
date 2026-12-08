@@ -1,23 +1,32 @@
-import {createMemo, onCleanup, untrack, type Accessor} from 'solid-js'
+import {createResource, onCleanup, type Accessor} from 'solid-js'
 import {createEventSignal} from '@solid-primitives/event-listener'
 import {prefersReducedMotion} from '@conciv/ui-kit-system'
 import {usePluginAttachment} from '../runtime/plugin/attachment.js'
 
 const TRANSITION_EVENTS = ['transitionrun', 'transitionend', 'transitioncancel']
 
-type PanelMotionInput = {open: Accessor<boolean>; panel: Accessor<HTMLElement | undefined>; still: Accessor<boolean>}
+type PanelMotionInput = {open: Accessor<boolean>; panel: Accessor<HTMLElement | undefined>}
+type Settling = {open: boolean; element: HTMLElement | undefined; reduced: boolean; transition: Event | undefined}
+
+async function animationsSettle(element: HTMLElement): Promise<void> {
+  await new Promise((frame) => requestAnimationFrame(frame))
+  for (let running = element.getAnimations(); running.length > 0; running = element.getAnimations())
+    await Promise.allSettled(running.map((animation) => animation.finished))
+}
 
 function createPanelMotion(input: PanelMotionInput): Accessor<boolean> {
-  const {open, panel, still} = input
+  const {open, panel} = input
   const transition = createEventSignal(() => panel() ?? [], TRANSITION_EVENTS)
-  const resting = createMemo((previous: boolean | undefined) => {
-    if (prefersReducedMotion() || still()) return open()
-    const element = panel()
-    if (element === undefined || transition()?.target !== element) return previous
-    return element.getAnimations().length > 0 ? undefined : untrack(open)
-  }, false)
+  const [resting] = createResource(
+    (): Settling => ({open: open(), element: panel(), reduced: prefersReducedMotion(), transition: transition()}),
+    (settling) =>
+      settling.reduced || settling.element === undefined
+        ? settling.open
+        : animationsSettle(settling.element).then(() => settling.open),
+    {initialValue: false},
+  )
 
-  return () => panel() !== undefined && !prefersReducedMotion() && open() !== resting()
+  return () => panel() !== undefined && !prefersReducedMotion() && open() !== resting.latest
 }
 
 export function usePanelMotion(input: PanelMotionInput): void {

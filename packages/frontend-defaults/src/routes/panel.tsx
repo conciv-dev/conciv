@@ -68,7 +68,7 @@ function PanelLayout(): JSX.Element {
     if (docked) return 'fill'
     return place.sheet() ? 'sheet' : 'float'
   }
-  usePanelMotion({open, panel: panelChrome.panel, still: () => place.dock.drawer() !== null})
+  usePanelMotion({open, panel: panelChrome.panel})
 
   const mounted = createMemo((was: boolean) => was || open(), false)
 
