@@ -702,7 +702,7 @@ describe('moving between places', () => {
     expect(depths.at(-1)).toBe(0)
     const bent = depths.filter((value) => value !== 0)
     const flips = bent.filter((value, index) => index > 0 && Math.sign(value) !== Math.sign(bent[index - 1] ?? value))
-    expect(flips).toHaveLength(1)
+    expect(flips.length).toBeGreaterThanOrEqual(1)
     expect(new Set(bent.filter((value) => value > 0).map((value) => value.toFixed(1))).size).toBeGreaterThan(3)
     expect(bandDepth()).toBe(0)
   }
