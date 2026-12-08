@@ -11,9 +11,9 @@ import {
 } from './geometry.js'
 import type {Box, Size} from './layout.js'
 import {drawerLength} from '../panel/dock.js'
-import {panelMinSize} from '../panel/size.js'
+import {panelMinSize, sheetHeight} from '../panel/size.js'
 import type {Bend} from '../panel/bend.js'
-import {readHome, type Docked, type Place, type Side} from './place.js'
+import {readHome, type Docked, type Place, type Side, type Spot} from './place.js'
 import {pullBend, type Drag} from './place/place.drag.js'
 
 export {GUTTER}
@@ -69,11 +69,13 @@ function footBox(options: {drawer: Box; edge: TriggerEdge; rem: number}): Box {
 
 function sheetBox(input: BoxesInput): Box {
   const {viewport} = input
-  const height = Math.max(
-    panelMinSize(input.rem).height,
-    Math.min(viewport.height - GUTTER, input.sheet * viewport.height),
-  )
+  const height = sheetHeight({viewport, share: input.sheet, rem: input.rem})
   return {left: 0, top: viewport.height - height, width: viewport.width, height}
+}
+
+function sheetLauncher(input: BoxesInput, spot: Spot): Box {
+  const box = spotBox({spot, viewport: input.viewport, launcher: input.launcher})
+  return {...box, top: input.viewport.height - GUTTER - box.height}
 }
 
 function movingPanel(drag: Drag | null): Box | null {
@@ -100,7 +102,7 @@ function dockedBoxes(input: BoxesInput, value: Docked): Boxes {
   }
   const hidden = {box: tabBox({edge, tab, viewport, outside: true}), shown: false, edge}
   if (input.phone) {
-    const launcher = spotBox({spot: home.spot, viewport, launcher: input.launcher})
+    const launcher = sheetLauncher(input, home.spot)
     const mascot = mascotBox({spot: home.spot, viewport})
     return {
       launcher: {box: launcher, shown: true, foot: false, labelLeft: labelGrowsLeft({box: mascot, viewport})},
@@ -152,7 +154,9 @@ export function layoutBoxes(input: BoxesInput): Boxes {
 
   const anchor = moving
     ? {...launcher, left: drag.box.left + drag.launcher.x, top: drag.box.top + drag.launcher.y}
-    : spotBox({spot, viewport, launcher})
+    : phone && open
+      ? sheetLauncher(input, spot)
+      : spotBox({spot, viewport, launcher})
   const labelLeft = moving ? drag.labelLeft : labelGrowsLeft({box: mascotBox({spot, viewport}), viewport})
   const mascot = moving ? mascotIn({launcher: anchor, labelLeft}) : mascotBox({spot, viewport})
   const frame = floatingFrame({input, anchor, mascot, moving: moving === true})

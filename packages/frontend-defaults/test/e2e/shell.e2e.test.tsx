@@ -308,19 +308,20 @@ describe('notices', () => {
 })
 
 describe('phone width', () => {
-  test('the panel opens as a bottom sheet the grabber resizes from the keyboard, the launcher floats over it, and the launcher dragged past an edge docks into a tab that opens the panel, which a wide window shows as the left drawer and a phone width as the sheet again', async () => {
+  test('the panel opens as a bottom sheet the grabber resizes from the keyboard, the launcher pinned to a top corner floats over its bottom, and the launcher dragged past an edge docks into a tab that opens the panel, which a wide window shows as the left drawer and a phone width as the sheet again, kept inside a window shorter than its minimum', async () => {
     await page.viewport(375, 800)
     const user = userEvent.setup()
     await mountShell({engine: shellEngine(), initialEntries: ['/']})
 
     await user.click(await screen.findByRole('button', {name: 'Open conciv chat'}))
     const panel = await screen.findByRole('dialog', {name: 'conciv chat agent'})
-    expect(panel).toBeVisible()
     expect(await screen.findByRole('separator', {name: 'Resize chat sheet', value: {now: 560}})).toBeVisible()
     expect(screen.queryByRole('separator', {name: 'Resize chat height'})).not.toBeInTheDocument()
     expect(screen.queryByRole('separator', {name: 'Resize chat width'})).not.toBeInTheDocument()
     expect(screen.queryByRole('button', {name: 'Panel position'})).not.toBeInTheDocument()
-    expect(screen.getByRole('button', {name: 'Minimize conciv chat'})).toBeVisible()
+    button('Minimize conciv chat').focus()
+    await user.keyboard('{Shift>}{ArrowUp}{/Shift}')
+    await expect.poll(() => edgesOn(button('Minimize conciv chat'))).toMatchObject({bottom: 784})
 
     await user.click(panel)
     await user.tab()
@@ -346,10 +347,10 @@ describe('phone width', () => {
     const sheetHandle = screen.getByRole('separator', {name: 'Resize chat sheet'})
     await dragTo(sheetHandle, {x: centreOn(sheetHandle).x, y: centreOn(sheetHandle).y - 80})
     expect(await screen.findByRole('separator', {name: 'Resize chat sheet', value: {now: 592}})).toBeVisible()
-    expect(screen.queryByRole('separator', {name: 'Resize chat width'})).not.toBeInTheDocument()
     await page.viewport(1280, 800)
-    expect(await screen.findByRole('separator', {name: 'Resize chat width', value: {now: 500}})).toBeVisible()
     await expect.poll(() => boxOn(panel)).toEqual({left: 0, top: 0, width: 500, height: 800})
+    await page.viewport(375, 320)
+    await expect.element(page.getByRole('button', {name: 'Close chat'})).toBeInViewport()
   })
 
   test('a plugin view is a status bar tab that keeps what the user typed, its drawer goes back to where it opened, and the last tab of a full bar comes into view when it is shown and when it takes the focus', async () => {

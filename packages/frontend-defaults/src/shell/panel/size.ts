@@ -27,6 +27,12 @@ export function panelMinSize(rem: number): Size {
   return {width: PANEL_MIN.width * rem, height: PANEL_MIN.height * rem}
 }
 
+export function sheetHeight(options: {viewport: Size; share: number; rem: number}): number {
+  const {viewport, share, rem} = options
+  const most = Math.max(0, viewport.height - GUTTER)
+  return Math.min(most, Math.max(panelMinSize(rem).height, share * viewport.height))
+}
+
 function panelMin(): Size {
   return panelMinSize(remToPx(1))
 }
@@ -72,8 +78,7 @@ export function createPanelSize(options: {
   const {layout, boxes, dock, stored} = options
   const mode = (): ResizeMode => (options.sheet() ? 'sheet' : (dock.drawer() ?? 'float'))
   const viewport = layout.viewport
-  const sheetPx = (): number =>
-    Math.max(panelMin().height, Math.min(viewport().height - GUTTER, stored.sheet.value() * viewport().height))
+  const sheetPx = (): number => sheetHeight({viewport: viewport(), share: stored.sheet.value(), rem: remToPx(1)})
   const placed = () => ({...boxes().panel.box, ...boxes().panel.side})
 
   const size = (): Size => {
