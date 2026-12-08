@@ -69,7 +69,31 @@ The preview-branches toolbar, newest copy (backup of 2026-10-31):
   (Omri, 2026-12-08): it keeps its size during and after the drag, and the grabbed point stays under the pointer.
   Where it does not fit, it is moved back inside the gutter, never shrunk. Nothing from the drag is kept after the
   release.
-- Resize handles straddle the panel's border, 6 px outside and 6 px inside, corners 20 px square, outside the panel's rounded clip so the whole area takes the pointer, and tint on hover (Omri, 2026-12-08: "I can barely catch the resize corners"). A drawer's separator is the same 12 px.
+- Carried part flips (Omri, 2026-12-08): in any drag that carries the open panel, the part you hold keeps going to the
+  window's edge; the part it carries never blocks it. When the carried part reaches an edge and the held part could
+  still move that way, the carried part moves to the held part's other side on that axis, gliding there, and the held
+  part keeps following the pointer:
+  - Held launcher (launcher or foot drag), panel above or below it: a vertical block swaps above and below; a
+    horizontal block swaps the panel's alignment from the launcher's left edge to its right edge, or back.
+  - Held launcher, panel to its left or right: a horizontal block swaps the panel to the launcher's other side; a
+    vertical block swaps the panel's alignment from the launcher's top edge to its bottom edge, or back.
+  - Held panel (header drag): the launcher flips the same way around the panel, so the panel reaches the edge.
+  - A flip happens only where the flipped arrangement fits inside the gutter; otherwise the drag stops at the edge as
+    today. It flips back only once the carried part has room on its first side again, never back and forth while
+    the pointer jitters at one spot.
+  - The release keeps the flipped arrangement: the floating value's `side` is the arrangement shown at the release,
+    and the layout after the release is exactly the layout the drag showed, with no jump. Repeated drops into the same
+    edge never creep the widget a few px at a time.
+- Resize handles straddle the panel's border, 6 px outside and 6 px inside, corners 20 px square, outside the panel's
+  rounded clip so the whole area takes the pointer (Omri, 2026-12-08: "I can barely catch the resize corners"). A
+  drawer's separator is the same 12 px.
+- Handles are never filled (Omri, 2026-12-08: the solid hover square and bar are not shippable). The panel's rulers
+  show the handle instead: the perforation ticks (`bg-perforation-x`, `bg-perforation-y`, every 12 px) run along the
+  inner side of each edge that resizes now, not always the top and the left: the floating card's free top or bottom
+  and free left or right, a drawer's page-side edge. Hover on a side handle, focus-visible on its separator, or a
+  drag of it lights that edge's ruler: its ticks turn `chat-accent` and grow longer. The corner handle lights both
+  rulers. The lit ruler is the separator's focus indicator, so no separate focus ring. Under reduced motion the
+  change is instant. The phone sheet keeps its grabber and gets no ruler.
 - Resize: only the free edges, the side away from the launcher and the top or bottom away from it, and the corner
   between them, each offered only while it can move. Hit areas 8 px for sides, 14 px for the corner, invisible.
   Double-click a handle resets the size. The size is the stored size, clamped only to the window less the gutter;
