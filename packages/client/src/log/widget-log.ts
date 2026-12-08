@@ -1,4 +1,4 @@
-import {startLogger} from '@conciv/errors'
+import {startLogger, startPageLog} from '@conciv/errors'
 import {log, type DrainContext} from 'evlog'
 import {createDrainPipeline} from 'evlog/pipeline'
 import type {LogLevel} from '@conciv/types/config-types'
@@ -35,7 +35,11 @@ function followLevels(rpc: EngineClient, drain: (context: DrainContext) => void,
   })
 }
 
-export type WidgetLogOptions = {readonly batchIntervalMs?: number | undefined}
+export type WidgetLogOptions = {
+  readonly batchIntervalMs?: number | undefined
+  readonly pageLevel?: LogLevel | undefined
+  readonly pageRedact?: boolean | undefined
+}
 
 export function startWidgetLog(
   rpc: EngineClient,
@@ -51,7 +55,9 @@ export function startWidgetLog(
   })(async (batch) => {
     await rpc.logs.write({events: readEvents(batch)}, {signal})
   })
-  applyLevel('off', false, drain)
+  const pageLevel = options.pageLevel ?? 'error'
+  const pageRedact = options.pageRedact ?? false
+  startPageLog(pageLevel, pageRedact)
   const live: {following: AbortController | undefined} = {following: undefined}
   const stopFollowing = (): void => {
     live.following?.abort()
@@ -77,7 +83,7 @@ export function startWidgetLog(
     () => {
       unsubscribe?.()
       stopFollowing()
-      applyLevel('off', false, drain)
+      startPageLog(pageLevel, pageRedact)
     },
     {once: true},
   )

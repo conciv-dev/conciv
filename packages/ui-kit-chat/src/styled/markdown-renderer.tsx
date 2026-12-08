@@ -73,7 +73,11 @@ function MermaidDiagram(props: {code: string}): JSX.Element {
     undefined,
     {
       equals: (previous, next) =>
-        previous?.fontFamily === next?.fontFamily && previous?.fontFamilyMono === next?.fontFamilyMono,
+        previous === next ||
+        (previous !== undefined &&
+          next !== undefined &&
+          previous.fontFamily === next.fontFamily &&
+          previous.fontFamilyMono === next.fontFamilyMono),
     },
   )
   const [fonts] = createResource(declaredFonts, loadDiagramFonts)

@@ -1,16 +1,16 @@
 import {StreamReconnectLimitError, type SubscribeConnectionAdapter} from '@tanstack/ai-client'
 import {useChat, type UseChatReturn} from '@tanstack/ai-solid'
 import {createMemo, createSignal, onCleanup, type Accessor} from 'solid-js'
-import {createStore, reconcile} from 'solid-js/store'
+import {createStore} from 'solid-js/store'
 import {makeEventListener} from '@solid-primitives/event-listener'
 import {createScheduled, throttle} from '@solid-primitives/scheduled'
 import {
   isRunPhaseTerminal,
-  type ApprovalAsk,
   type RunClockSource,
   type RunLifecycle,
   type OutsideCall,
 } from '@conciv/types/chat-event-types'
+import {pendingAsks, type ApprovalAsk} from '@conciv/types/permission-rows'
 import type {ChatMessage, ToolCallPart} from '@conciv/types/chat-message-types'
 import {chatBusy} from '@conciv/types/chat-busy'
 import {CHAT_HISTORY_PAGE_SIZE, type PermissionReply} from '@conciv/types/chat-types'
@@ -26,7 +26,6 @@ export type ChatSessionHydration = {
   messages: ChatMessage[]
   messageHarness: Record<string, string>
   lastRun: RunLifecycle | null
-  pendingApprovals: readonly ApprovalAsk[]
   page?: {truncated: false} | {truncated: true; cursor: string}
 }
 
@@ -42,8 +41,6 @@ export type ChatSessionCallbacks = {
   onRunEnded: (runId: string | undefined) => void
   onLiveAgain: () => void
   onOutsideCall: (call: OutsideCall) => void
-  onApprovalAsk: (ask: ApprovalAsk) => void
-  onApprovalSettled: (approvalId: string) => void
   joinsRun: (runId: string) => Promise<boolean>
 }
 
@@ -82,25 +79,6 @@ async function* endingWith<Chunk>(source: AsyncIterable<Chunk>, ended: () => voi
   } finally {
     ended()
   }
-}
-
-function buildAsk({approvalId, toolCallId, toolName, input, permission}: ApprovalAsk): ApprovalAsk {
-  const ask = {approvalId, toolCallId, toolName, input}
-  return permission === undefined ? ask : {...ask, permission}
-}
-
-type CardArrival = {kind: 'ask'; ask: ApprovalAsk} | {kind: 'settle'; approvalId: string}
-
-function withAsk(pending: ApprovalAsk[], ask: ApprovalAsk): ApprovalAsk[] {
-  return pending.some((waiting) => waiting.approvalId === ask.approvalId) ? pending : [...pending, ask]
-}
-
-function withoutCard(pending: ApprovalAsk[], approvalId: string): ApprovalAsk[] {
-  return pending.filter((waiting) => waiting.approvalId !== approvalId)
-}
-
-function arrived(pending: ApprovalAsk[], arrival: CardArrival): ApprovalAsk[] {
-  return arrival.kind === 'ask' ? withAsk(pending, arrival.ask) : withoutCard(pending, arrival.approvalId)
 }
 
 function newerRun(current: RunClockSource | null, hydration: ChatSessionHydration): RunClockSource | null {
@@ -211,33 +189,14 @@ export function createChatSession(options: CreateChatSessionOptions): ChatSessio
     if (next !== null && !isRunPhaseTerminal(next.lifecycle.phase)) void stop()
   }
   const [served, setServed] = createStore<{
-    pending: ApprovalAsk[]
     harnesses: Record<string, string>
     historyError: Error | undefined
     outside: OutsideCall[]
   }>({
-    pending: [],
     harnesses: {},
     historyError: undefined,
     outside: [],
   })
-  const hydrating: CardArrival[][] = []
-  const arrive = (arrival: CardArrival): void => {
-    hydrating.forEach((arrivals) => arrivals.push(arrival))
-    setServed('pending', (pending) => arrived(pending, arrival))
-  }
-  const withdraw = (approvalId: string): void => {
-    setServed('pending', (pending) => withoutCard(pending, approvalId))
-  }
-  const whileHydrating = async <Result>(read: () => Promise<Result>): Promise<Result> => {
-    const arrivals: CardArrival[] = []
-    hydrating.push(arrivals)
-    try {
-      return await read()
-    } finally {
-      hydrating.splice(hydrating.indexOf(arrivals), 1)
-    }
-  }
   const latestHistory = async <Result>(load: Promise<Result>): Promise<Result> => {
     try {
       const hydration = await load
@@ -265,11 +224,6 @@ export function createChatSession(options: CreateChatSessionOptions): ChatSessio
     },
     onHydrated: (hydration) => {
       receive(newerRun(run().source, hydration))
-      const arrivals = hydrating[0] ?? []
-      setServed(
-        'pending',
-        reconcile(arrivals.reduce(arrived, hydration.pendingApprovals.map(buildAsk)), {key: 'approvalId'}),
-      )
       setServed('harnesses', hydration.messageHarness)
     },
     onRunEnded: runEnded,
@@ -281,8 +235,6 @@ export function createChatSession(options: CreateChatSessionOptions): ChatSessio
       void refresh().catch((error: unknown) => options.onError?.(asError(error)))
     },
     onOutsideCall: (call) => setServed('outside', (calls) => keptOutsideCalls(calls, call)),
-    onApprovalAsk: (ask) => arrive({kind: 'ask', ask}),
-    onApprovalSettled: (approvalId) => arrive({kind: 'settle', approvalId}),
     joinsRun: (runId) =>
       joinedRun(runId).catch((error: unknown) => {
         options.onError?.(asError(error))
@@ -301,16 +253,13 @@ export function createChatSession(options: CreateChatSessionOptions): ChatSessio
     ...(joinRun === undefined
       ? {}
       : {joinRun: (runId, abortSignal) => endingWith(joinRun(runId, abortSignal), () => runEnded(runId))}),
-    refresh: (before) => whileHydrating(() => connected.refresh(before)),
     ...(hydrate === undefined
       ? {}
       : {
           hydrate: (threadId, hydrateOptions) =>
-            whileHydrating(() =>
-              hydrateOptions?.before === undefined
-                ? latestHistory(hydrate(threadId, hydrateOptions))
-                : hydrate(threadId, hydrateOptions),
-            ),
+            hydrateOptions?.before === undefined
+              ? latestHistory(hydrate(threadId, hydrateOptions))
+              : hydrate(threadId, hydrateOptions),
         }),
   }
   const reaching = async (hydration: ChatSessionHydration): Promise<ChatMessage[]> => {
@@ -447,8 +396,6 @@ export function createChatSession(options: CreateChatSessionOptions): ChatSessio
     chat.setMessages(beforeLastUser(chat.messages()))
     throw failure
   }
-  const decide = (approvalId: string, reply: PermissionReply): Promise<void> =>
-    options.decide(approvalId, reply).finally(() => withdraw(approvalId))
   const flushed = createScheduled((flush) => {
     const throttled = throttle(flush, MESSAGES_FLUSH_MS)
     makeEventListener(document, 'visibilitychange', () => {
@@ -462,6 +409,7 @@ export function createChatSession(options: CreateChatSessionOptions): ChatSessio
     const latest = chat.messages()
     return !chatBusy(chat) || flushed() ? latest : shown
   }, chat.messages())
+  const pendingApprovals = createMemo(() => pendingAsks(messages()))
   return {
     ...chat,
     status,
@@ -479,10 +427,10 @@ export function createChatSession(options: CreateChatSessionOptions): ChatSessio
     sessionRunning,
     runInProgress,
     loadFailed,
-    pendingApprovals: () => served.pending,
+    pendingApprovals,
     outsideCalls: () => served.outside,
     stopOutsideCall: (runId) => options.stop([runId]).then(() => undefined),
     readHarness: (messageId) => served.harnesses[messageId],
-    decide,
+    decide: options.decide,
   }
 }

@@ -20,6 +20,14 @@ export function startLogger(
   })
 }
 
+export function startPageLog(level: LogLevel | 'off', redact: boolean): void {
+  startLogger(level, {
+    env: {service: 'conciv-page'},
+    redact,
+    _suppressDrainWarning: true,
+  })
+}
+
 export const observabilityErrors = /* @__PURE__ */ defineErrorCatalog('observability', {
   LOG_RETENTION_INVALID: {
     message: ({reason}: {reason: string}) => `conciv: logRetention: ${reason}`,

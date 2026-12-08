@@ -155,15 +155,6 @@ const ChatPendingInterruptSchema = z.object({
   message: z.string().optional(),
   toolCallId: z.string().optional(),
 })
-const ChatPendingApprovalSchema = z.object({
-  approvalId: z.string(),
-  toolCallId: z.string(),
-  toolName: z.string(),
-  input: z.unknown(),
-  runId: z.string().nullable(),
-  permission: z.object({always: z.boolean()}).optional(),
-})
-export type ChatPendingApproval = z.infer<typeof ChatPendingApprovalSchema>
 const ChatHistoryWindowSchema = z.object({
   limit: z.number().int().positive().optional(),
   before: z.string().min(1).optional(),
@@ -178,7 +169,6 @@ export const ChatHydrationSchema = z.object({
   messageHarness: z.record(z.string(), z.string()),
   activeRun: z.object({runId: z.string()}).nullable(),
   lastRun: RunLifecycleSchema.nullable(),
-  pendingApprovals: z.array(ChatPendingApprovalSchema),
   interrupts: z.object({runId: z.string(), pending: z.array(ChatPendingInterruptSchema)}).nullable(),
   page: ChatHistoryPageSchema.optional(),
 })

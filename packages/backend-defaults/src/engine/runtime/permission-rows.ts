@@ -1,0 +1,115 @@
+import {Effect, Ref, Schema} from 'effect'
+import {keyBy} from 'es-toolkit'
+import {Bus, Permission} from '@conciv/backend-app-api'
+import {ChatEventType, type ChatEvent} from '@conciv/types/chat-event-types'
+import type {ChatMessage} from '@conciv/types/chat-message-types'
+import {SessionId} from '@conciv/types/chat-types'
+import {
+  permissionActivity,
+  PermissionRowContentSchema,
+  permissionRowId,
+  transitionPermission,
+  type PermissionEvent,
+  type PermissionRows,
+} from '@conciv/types/permission-rows'
+
+const TITLE_LIMIT = 200
+
+const isAsked = Schema.is(Permission.Event.Asked.data)
+const isReplied = Schema.is(Permission.Event.Replied.data)
+const isCancelled = Schema.is(Permission.Event.Cancelled.data)
+
+type RowDeps = {
+  show: (sessionId: SessionId, chunk: ChatEvent) => void
+  store: (sessionId: SessionId, chunk: ChatEvent) => Promise<void>
+}
+
+function formatCardTitle(request: Permission.Request): string {
+  const confirm = request.metadata?.confirm
+  const title = typeof confirm === 'string' ? confirm : `${request.action} ${request.resources.join(', ')}`
+  return title.length > TITLE_LIMIT ? `${title.slice(0, TITLE_LIMIT - 1)}…` : title
+}
+
+function readPermissionEvent(type: string, data: unknown): PermissionEvent | undefined {
+  if (type === Permission.Event.Asked.type && isAsked(data))
+    return {
+      type: 'asked',
+      ask: {
+        requestId: data.id,
+        sessionId: data.sessionId,
+        title: formatCardTitle(data),
+        ...(data.source === undefined ? {} : {toolCallId: data.source.id}),
+        input: data.metadata ?? {},
+        always: (data.save?.length ?? 0) > 0,
+      },
+    }
+  if (type === Permission.Event.Replied.type && isReplied(data))
+    return {type: 'replied', requestId: data.requestId, reply: data.reply}
+  if (type === Permission.Event.Cancelled.type && isCancelled(data))
+    return {type: 'cancelled', requestId: data.requestId}
+  return undefined
+}
+
+export const followPermissionRows = Effect.fn('core.permissions.followRows')(function* (
+  deps: RowDeps,
+): Effect.fn.Return<Bus.Unsubscribe, never, Bus.Interface> {
+  const bus = yield* Bus.Service
+  const open = yield* Ref.make<PermissionRows>({})
+  return yield* bus.listen((event) => {
+    const permissionEvent = readPermissionEvent(event.type, event.data)
+    if (permissionEvent === undefined) return Effect.void
+    return Ref.modify(open, (state) => {
+      const next = transitionPermission(state, permissionEvent)
+      return [next.rows, next.state]
+    }).pipe(
+      Effect.flatMap((rows) =>
+        Effect.forEach(rows, ({sessionId, chunk}) => {
+          const session = SessionId.parse(sessionId)
+          const shown = {...chunk, timestamp: Date.now()}
+          deps.show(session, shown)
+          return Effect.tryPromise(() => deps.store(session, shown))
+        }),
+      ),
+      Effect.catch((error) =>
+        Effect.logError('[core] the permission row could not be saved').pipe(
+          Effect.annotateLogs({event: event.type, error: error instanceof Error ? error.message : String(error)}),
+        ),
+      ),
+      Effect.catchDefect((defect) =>
+        Effect.logError('[core] the permission row could not be shown').pipe(
+          Effect.annotateLogs({event: event.type, error: defect instanceof Error ? defect.message : String(defect)}),
+        ),
+      ),
+    )
+  })
+})
+
+export function deadRows(openIds: ReadonlySet<string>, messages: readonly ChatMessage[]): ChatEvent[] {
+  return messages
+    .flatMap((message) => (message.role === 'activity' ? message.parts : []))
+    .flatMap((part) => {
+      if (part.type !== 'activity' || part.activityType !== permissionActivity.activityType) return []
+      const row = PermissionRowContentSchema.safeParse(part.content).data
+      if (row === undefined || row.status !== 'pending' || openIds.has(row.approvalId)) return []
+      return [
+        permissionActivity.snapshot(permissionRowId(row.approvalId), {
+          ...row,
+          status: 'denied',
+          detail: {...row.detail, ended: 'cancelled'},
+        }),
+      ]
+    })
+}
+
+export function withRows(messages: readonly ChatMessage[], chunks: readonly ChatEvent[]): ChatMessage[] {
+  const latest = keyBy(
+    chunks.flatMap((chunk) => (chunk.type === ChatEventType.ACTIVITY_SNAPSHOT ? [chunk] : [])),
+    (chunk) => chunk.messageId,
+  )
+  return messages.map((message) => {
+    const chunk = latest[message.id]
+    return chunk === undefined
+      ? message
+      : {...message, parts: [{type: 'activity', activityType: chunk.activityType, content: chunk.content}]}
+  })
+}

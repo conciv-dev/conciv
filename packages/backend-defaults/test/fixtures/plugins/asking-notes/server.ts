@@ -13,16 +13,8 @@ export default Plugin.define({
           input: z.object({title: z.string()}),
           output: z.object({published: z.string()}),
           execute: ({title}, tool) =>
-            ctx.permission
-              .assert({
-                action: 'notes_publish',
-                resources: [title],
-                save: [],
-                fallback: 'ask',
-                sessionId: tool.sessionId,
-                agent: tool.agent,
-                source: {type: 'tool', messageId: tool.messageId, id: tool.id},
-              })
+            tool.permission
+              .assert({action: 'notes_publish', resources: [title], save: [], fallback: 'ask'})
               .pipe(Effect.as({output: {published: title}})),
         })
       })

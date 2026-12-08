@@ -1,7 +1,6 @@
 import type {Context} from '@conciv/backend-plugin-api/effect/plugin'
 import {Effect, Schema} from 'effect'
 import {BundlerSource, EditorSource, readBundler} from '@conciv/backend-app-api/core/plugin/host'
-import * as Permission from '@conciv/backend-app-api/core/permission'
 import * as Rpc from '@conciv/backend-app-api/core/rpc'
 import * as Tool from '@conciv/protocol/schema/tool'
 import type {EvlogError} from 'evlog'
@@ -191,12 +190,11 @@ export const Plugin = {
           execute: (input, context) =>
             Effect.gen(function* () {
               if (bundler === undefined) return yield* toolAnswer(restart(input))
-              yield* ctx.permission.assert({
+              yield* context.permission.assert({
                 action: 'server_restart',
                 resources: [bundler.id],
                 save: [bundler.id],
                 fallback: 'ask',
-                ...Permission.invocation(context),
               })
               return yield* toolAnswer(restart(input))
             }),

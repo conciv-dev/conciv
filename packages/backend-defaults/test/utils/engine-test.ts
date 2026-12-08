@@ -15,6 +15,7 @@ import {
   type StartedEngine,
 } from '@internal/engine-kit'
 import {createBackend} from '../../src/backend.js'
+import type {LogWriter} from '../../src/util/observability/host-sink.js'
 import type {ConcivConfig} from '@conciv/types/config-types'
 import {CONCIV_CLIENT_HEADER, CONCIV_ORIGIN_HEADER} from '@conciv/types/chat-types'
 import {CONCIV_AUTH_TOKEN_QUERY_PARAM} from '@conciv/types/rpc-types'
@@ -37,6 +38,7 @@ async function stopAll(running: Running[]): Promise<void> {
 type Fixtures = EngineFixtures & {
   engine: Engine
   launch: (config?: ConcivConfig, options?: EngineStart) => Promise<Launched>
+  hostLogged: (emit: LogWriter) => Promise<Engine>
   connect: (engine: Engine) => EngineClient
   untrusted: (engine: Engine, page?: SocketPage) => BrowserClient
   agentPath: (bins: string[]) => string
@@ -51,6 +53,15 @@ export const test: TestAPI<Fixtures> = base.extend<Fixtures>({
     const started = await createEngine(createBackend)
     await use(started)
     await started.stop()
+  },
+  hostLogged: async ({task: _task}, use) => {
+    const started: StartedEngine[] = []
+    await use(async (emit) => {
+      const engine = await createEngine((start) => createBackend({...start, log: {emit}}))
+      started.push(engine)
+      return engine
+    })
+    await Promise.all(started.map((engine) => engine.stop()))
   },
   launch: async ({task: _task}, use) => {
     const running: Running[] = []

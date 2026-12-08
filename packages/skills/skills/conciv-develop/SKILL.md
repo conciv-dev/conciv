@@ -358,7 +358,7 @@ builds the `./plugin-experimental` bundle with `experimental()`. `@conciv/backen
 - `{output}` returned from a tool with no `output` schema: the call fails with "Tool result declared
   output without an output schema" (`packages/backend-app-api/src/core/tool/runtime.ts:34`). Declare
   `output`, or return `{content}`.
-- A tool that changes real state with no ask rule and no `ctx.permission.assert`: add both.
+- A tool that changes real state with no ask rule and no `tool.permission.assert`: add both.
 - An RPC method that asks the user: make it a tool.
 - A browser part that bundles its own `solid-js` or `effect`: the build fails on purpose; import the
   provided modules.

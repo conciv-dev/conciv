@@ -2,7 +2,6 @@ import type {Caller} from '@conciv/protocol/schema/tool'
 import {and, eq, isNotNull} from 'drizzle-orm'
 import {Effect} from 'effect'
 import {
-  approvalRequestedEvent,
   ChatEventType,
   codeModeActivity,
   codeModeRowId,
@@ -20,7 +19,7 @@ import {
   type ChatSend,
   type CodeDriver,
 } from './ai.js'
-import {cappedValue, type ChatHistoryWindow, type ChatHydration, type ChatPendingApproval} from '@conciv/protocol'
+import {cappedValue, type ChatHistoryWindow, type ChatHydration} from '@conciv/protocol'
 import {chatRuns} from './db/run-schema.js'
 import {markers} from './db/schema.js'
 import {sessions} from '@conciv/backend-app-api/core/session/sql'
@@ -40,6 +39,7 @@ import {deletedSessionError, firstUserTitle, sessionDeleted, turnHooks, type Tur
 import {aiErrors} from '@conciv/errors'
 import type {CodeModeJob, CodeModeWait, ProgramSink} from './code-mode-job.js'
 import {withLostPrograms} from './codemode/program.js'
+import {deadRows, withRows} from './engine/runtime/permission-rows.js'
 
 export {
   assistCapabilities,
@@ -64,7 +64,7 @@ type ChatPlaneDeps = TurnDeps & {
   uiAnswerWaitMs?: number
   groupExitTimeoutMs?: number
   driver: CodeDriver | null
-  pendingPermissions: (sessionId: SessionId) => Promise<ChatPendingApproval[]>
+  openPermissions: (sessionId: SessionId) => Promise<ReadonlySet<string>>
   tracer: Tracer | undefined
   inbox: {promote: (sessionId: SessionId) => Promise<number | undefined>}
   ids: Maker
@@ -108,6 +108,8 @@ export type ChatPlane = {
   record: (sessionId: SessionId, chunks: readonly ChatEvent[]) => Promise<void>
   saveProgram: (sessionId: SessionId, program: CodeModeProgram) => Promise<void>
   storeProgram: (sessionId: SessionId, program: CodeModeProgram) => Promise<void>
+  storeActivity: (sessionId: SessionId, chunk: ChatEvent) => Promise<void>
+  cancelDeadAsks: (sessionId: SessionId) => Promise<void>
   driving: (sessionId: SessionId) => boolean
   settled: (sessionId: SessionId) => Promise<void>
   recordRunError: (sessionId: SessionId, runId: string, message: string) => Promise<void>
@@ -138,7 +140,6 @@ export async function createChatPlane(deps: ChatPlaneDeps): Promise<ChatPlane> {
       }
     },
   })
-  const pendingCards = (sessionId: SessionId): Promise<ChatPendingApproval[]> => deps.pendingPermissions(sessionId)
   const ui = createUiChannel({callWaitMs: deps.uiCallWaitMs, answerWaitMs: deps.uiAnswerWaitMs})
   const transcripts = createTranscriptImporter({
     harnessFor: deps.harnessFor,
@@ -169,6 +170,19 @@ export async function createChatPlane(deps: ChatPlaneDeps): Promise<ChatPlane> {
     codeModeWait: deps.codeModeWait,
   })
 
+  const cancelDead = async (
+    sessionId: SessionId,
+    open: ReadonlySet<string>,
+    messages: readonly ChatMessage[],
+  ): Promise<ChatEvent[]> => {
+    const dead = deadRows(open, messages)
+    for (const chunk of dead) {
+      deps.sessions.publish(sessionId, chunk)
+      await server.storeActivity(sessionId, chunk)
+    }
+    return dead
+  }
+
   const hydrate = (sessionId: SessionId, window?: ChatHistoryWindow): Promise<ChatHydration> =>
     inSpan(deps.tracer, 'ChatPlane.hydrate', {'conciv.session.id': sessionId}, () => hydrateSession(sessionId, window))
 
@@ -178,12 +192,14 @@ export async function createChatPlane(deps: ChatPlaneDeps): Promise<ChatPlane> {
       if (window?.before === undefined && !(await sessionDeleted(deps.sessions, sessionId)))
         await transcripts.sync(sessionId)
     }
+    const open = await deps.openPermissions(sessionId)
     const thread = await server.hydrate(sessionId, window)
-    const messages = withLostPrograms(
+    const shown = withLostPrograms(
       normalizedMessages(thread.messages, toolNameNormalizer(await deps.toolNames(sessionId))),
       await deps.livePrograms(),
       Date.now(),
     )
+    const messages = withRows(shown, await cancelDead(sessionId, open, shown))
     const runs = await Effect.runPromise(
       deps.db
         .select({runId: chatRuns.runId, harnessId: chatRuns.harnessId})
@@ -195,7 +211,6 @@ export async function createChatPlane(deps: ChatPlaneDeps): Promise<ChatPlane> {
       messageHarness: messageHarnesses(messages, Object.fromEntries(runs.map((run) => [run.runId, run.harnessId]))),
       activeRun: thread.activeRun,
       lastRun: thread.lastRun,
-      pendingApprovals: await pendingCards(sessionId),
       interrupts: null,
       page: thread.page,
     }
@@ -317,6 +332,11 @@ export async function createChatPlane(deps: ChatPlaneDeps): Promise<ChatPlane> {
       server.saveActivity(sessionId, codeModeActivity.snapshot(codeModeRowId(program.job), program)),
     storeProgram: (sessionId, program) =>
       server.storeActivity(sessionId, codeModeActivity.snapshot(codeModeRowId(program.job), program)),
+    storeActivity: (sessionId, chunk) => server.storeActivity(sessionId, chunk),
+    cancelDeadAsks: async (sessionId) => {
+      const open = await deps.openPermissions(sessionId)
+      await cancelDead(sessionId, open, (await server.hydrate(sessionId)).messages)
+    },
     driving: (sessionId) => server.driving(sessionId),
     settled: (sessionId) => server.settled(sessionId),
     recordRunError: async (sessionId, runId, message) => {
@@ -328,15 +348,11 @@ export async function createChatPlane(deps: ChatPlaneDeps): Promise<ChatPlane> {
     answerUi: (sessionId, toolCallId, value) => ui.answer(sessionId, toolCallId, value),
     askUi: (sessionId) => ui.ask(sessionId),
     catchUp: async (sessionId) => {
-      const asks: ChatEvent[] = (await pendingCards(sessionId)).map(({toolName, runId: _runId, ...ask}) => ({
-        ...approvalRequestedEvent.create({...ask, title: toolName}),
-        timestamp: Date.now(),
-      }))
       const active = await stores.runs.findActiveRun(sessionId).catch((error: unknown) => {
         deps.runtime.runFork(Effect.logError('[chat] reading the active run for a new subscriber failed', {error}))
         return null
       })
-      return active === null ? asks : [...asks, sessionRunEvent.create({runId: active.runId})]
+      return active === null ? [] : [sessionRunEvent.create({runId: active.runId})]
     },
     wake: (sessionId) =>
       wake(sessionId).catch((error: unknown) => {

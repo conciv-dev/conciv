@@ -1,4 +1,4 @@
-import {causeFrom, startLogger, widgetErrors} from '@conciv/errors'
+import {causeFrom, startPageLog, widgetErrors} from '@conciv/errors'
 import {Cause, Deferred, Effect, Exit, Fiber, Option, Ref, Scope} from 'effect'
 import type {EngineConnectionTimings} from '@conciv/client'
 import type {GrabProvider} from '@conciv/grab'
@@ -50,14 +50,6 @@ export type ConcivHandle = {
 }
 
 type Mounted = {readonly scope: Scope.Closeable; readonly widget: Deferred.Deferred<WidgetApi>}
-
-function startPageLog(level: LogLevel, redact: boolean): void {
-  startLogger(level, {
-    env: {service: 'conciv-page'},
-    redact,
-    _suppressDrainWarning: true,
-  })
-}
 
 function failUnlessInterrupted<E>(cause: Cause.Cause<E>, interrupted: Effect.Effect<void, E>): Effect.Effect<void, E> {
   return Cause.hasInterruptsOnly(cause) ? interrupted : Effect.failCause(cause)

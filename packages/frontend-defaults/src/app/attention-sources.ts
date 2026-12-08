@@ -1,11 +1,11 @@
 import {createMemo, onCleanup, untrack, type Accessor} from 'solid-js'
 import {createKeyed} from '@conciv/frontend-plugin-api'
-import type {ApprovalAsk} from '@conciv/types/chat-event-types'
+import type {ApprovalAsk} from '@conciv/types/permission-rows'
 import type {AttentionNotice} from './attention.js'
 import {useAttention} from './context.js'
 import type {LiveSessions} from './live-sessions.js'
 
-export type CoreAttention = {
+type CoreAttention = {
   readonly liveSessions: LiveSessions
   readonly active: Accessor<string | null>
   readonly panelOpen: Accessor<boolean>

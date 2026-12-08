@@ -296,6 +296,7 @@ export function fromPromise(plugin: Plugin.Plugin) {
                     ...context,
                     ...ids,
                     progress: (update) => Effect.promise(() => context.progress(update)),
+                    permission: {assert: (ask) => promised(() => context.permission.assert(ask))},
                   }),
                 ),
               ),
@@ -569,32 +570,42 @@ const toolHook: {
   'execute.after': (run) => Effect.promise(run),
 }
 
+const promised = <A>(evaluate: (signal: AbortSignal) => PromiseLike<A>) =>
+  Effect.tryPromise({try: evaluate, catch: (error) => error}).pipe(
+    Effect.catch((error) => (isInterruption(error) ? Effect.interrupt : Effect.fail(toolError(error)))),
+  )
+
 const executePromiseTool = (tool: Info, input: unknown, context: Tool.Context) =>
   Effect.gen(function* () {
     const {cancel, ...rest} = context
     const runCancel = yield* FiberHandle.makeRuntime<never>()
-    return yield* Effect.tryPromise({
-      try: (interrupted) => {
-        const stopped = new AbortController()
-        const signal = AbortSignal.any([interrupted, stopped.signal])
-        return Promise.resolve(
-          tool.execute(input, {
-            ...rest,
-            get signal() {
-              if (cancel)
-                runCancel(
-                  Effect.andThen(
-                    cancel,
-                    Effect.sync(() => stopped.abort()),
-                  ),
-                  {onlyIfMissing: true},
-                )
-              return signal
-            },
-            progress: (update) => Effect.runPromise(context.progress(update), {signal: interrupted}),
-          }),
-        )
-      },
-      catch: (error) => error,
-    }).pipe(Effect.catch((error) => (isInterruption(error) ? Effect.interrupt : Effect.fail(toolError(error)))))
+    const services = yield* Effect.context<never>()
+    return yield* promised((interrupted) => {
+      const stopped = new AbortController()
+      const signal = AbortSignal.any([interrupted, stopped.signal])
+      return Promise.resolve(
+        tool.execute(input, {
+          ...rest,
+          get signal() {
+            if (cancel)
+              runCancel(
+                Effect.andThen(
+                  cancel,
+                  Effect.sync(() => stopped.abort()),
+                ),
+                {onlyIfMissing: true},
+              )
+            return signal
+          },
+          progress: (update) => Effect.runPromise(context.progress(update), {signal: interrupted}),
+          permission: {
+            assert: (ask) =>
+              Effect.runPromiseExitWith(services)(
+                Schema.decodeUnknownEffect(Permission.Ask)(ask).pipe(Effect.flatMap(context.permission.assert)),
+                {signal: interrupted},
+              ).then(settledExit),
+          },
+        }),
+      )
+    })
   }).pipe(Effect.scoped)

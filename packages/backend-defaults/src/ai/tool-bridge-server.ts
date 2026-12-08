@@ -32,14 +32,20 @@ export type AskPermission = (
 const PromptRequestSchema = z.object({
   tool_name: z.string().catch('tool'),
   input: z.record(z.string(), z.unknown()).catch({}),
+  tool_use_id: z.string().min(1).optional().catch(undefined),
 })
 
 const TARGET_FIELDS = ['command', 'file_path', 'notebook_path', 'path', 'url'] as const
 
 function readPromptAsk(request: unknown): HarnessPermissionAsk {
-  const {tool_name, input} = PromptRequestSchema.parse(request ?? {})
+  const {tool_name, input, tool_use_id} = PromptRequestSchema.parse(request ?? {})
   const target = TARGET_FIELDS.map((field) => input[field]).find((value) => typeof value === 'string')
-  return {action: tool_name.toLowerCase(), resources: [typeof target === 'string' ? target : '*'], metadata: input}
+  return {
+    action: tool_name.toLowerCase(),
+    resources: [typeof target === 'string' ? target : '*'],
+    metadata: input,
+    ...(tool_use_id === undefined ? {} : {toolCallId: tool_use_id}),
+  }
 }
 
 async function answerPrompt(

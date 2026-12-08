@@ -1,6 +1,7 @@
 import {interleaveActivityRecords, modelMessagesToUIMessages, type ActivityRecord} from '@tanstack/ai'
 import {z} from 'zod'
 import {codeModeActivity} from '@conciv/types/chat-event-types'
+import {permissionActivity} from '@conciv/types/permission-rows'
 import type {ChatMessage, ModelMessage} from '@conciv/types/chat-message-types'
 
 const RunMetadataSchema = z.object({tanstack: z.object({run: z.object({id: z.string()})})})
@@ -17,10 +18,12 @@ export function sameTurn(previous: ChatMessage, message: ChatMessage): boolean {
   return run !== null && run === readRun(previous)
 }
 
-function isProgramRow(message: ChatMessage): boolean {
+const CALL_ROW_TYPES: readonly string[] = [codeModeActivity.activityType, permissionActivity.activityType]
+
+function isCallRow(message: ChatMessage): boolean {
   return (
     message.role === 'activity' &&
-    message.parts.some((part) => part.type === 'activity' && part.activityType === codeModeActivity.activityType)
+    message.parts.some((part) => part.type === 'activity' && CALL_ROW_TYPES.includes(part.activityType))
   )
 }
 
@@ -32,20 +35,20 @@ function replyStart(messages: readonly ChatMessage[], at: number): number {
   return replyStart(messages, at - 1)
 }
 
-export function programRowsAtReplyStart(
+export function callRowsAtReplyStart(
   thread: readonly ModelMessage[],
   records: readonly ActivityRecord[],
 ): ActivityRecord[] {
   const placed = interleaveActivityRecords(modelMessagesToUIMessages([...thread]), [...records]).reduce<ChatMessage[]>(
     (out, message) => {
-      if (!isProgramRow(message)) return [...out, message]
+      if (!isCallRow(message)) return [...out, message]
       const start = replyStart(out, out.length)
       return [...out.slice(0, start), message, ...out.slice(start)]
     },
     [],
   )
   return records.map((record) =>
-    record.activityType === codeModeActivity.activityType
+    CALL_ROW_TYPES.includes(record.activityType)
       ? {...record, index: placed.findIndex((message) => message.id === record.id)}
       : record,
   )

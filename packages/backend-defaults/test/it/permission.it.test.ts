@@ -2,7 +2,7 @@ import {describe} from 'vitest'
 import {test} from '../utils/engine-test.js'
 import {TestLLM} from '../utils/engine.js'
 import {z} from 'zod'
-import {hydratedRows, sendTurn, streamedRows} from '../utils/program-rows.js'
+import {approvalRows, hydratedRows, sendTurn, streamedRows} from '../utils/program-rows.js'
 
 describe.concurrent('asks', () => {
   test('a permission rule that denies the action fails the call and says it is denied', async ({
@@ -45,7 +45,7 @@ describe.concurrent('asks', () => {
     )
     const asked = await engine.event('permission.asked')
     const turn = engine.session.send('Read my notes')
-    await asked.arrived
+    const stoppedAsk = z.object({id: z.string(), source: z.object({id: z.string()})}).parse((await asked.arrived).data)
     await engine.session.stop()
     await turn
 
@@ -64,6 +64,13 @@ describe.concurrent('asks', () => {
             }),
           ],
         }),
+      }),
+    )
+    expect(await approvalRows(connect(engine), engine.session.id)).toContainEqual(
+      expect.objectContaining({
+        approvalId: stoppedAsk.id,
+        status: 'denied',
+        detail: expect.objectContaining({toolCallId: stoppedAsk.source.id, ended: 'cancelled'}),
       }),
     )
 
@@ -119,22 +126,26 @@ describe.concurrent('asks', () => {
     expect(JSON.stringify(waited?.messages.at(-1))).toContain('third.txt')
     expect(JSON.stringify(waited?.messages.at(-1))).toContain('conciv:truncated')
     expect(JSON.stringify(waited?.messages.at(-1)).length).toBeLessThan(20_000)
+    expect(JSON.stringify(await engine.requests())).not.toContain('The user answered your approval requests')
   })
 
-  test("a plugin lists, reads and answers the session's pending ask, another session can neither read nor answer it: once lets the call finish, always is saved for that file so the next call does not ask, and reject fails the call", async ({
+  test("a plugin lists, reads and answers the session's pending ask, another session can neither read nor answer it: once lets the call finish, always is saved for that file and answers the other ask it covers so the next call does not ask, and reject fails the call, each answer read back from a reload on the asking call's approval row; an ask still open when the engine restarts reads cancelled on its row after the restart, and an answer to it is refused and leaves the row cancelled", async ({
     createEngine,
+    connect,
     expect,
   }) => {
-    const engine = await createEngine({
-      plugins: ['./test/fixtures/plugins/guarded'],
-      permission: {'guarded.write': 'ask'},
-    })
+    const engine = await createEngine(
+      {plugins: ['./test/fixtures/plugins/guarded'], permission: {'guarded.write': 'ask'}},
+      {clock: 'test'},
+    )
     const sessionId = engine.session.id
-    const asked = z.object({id: z.string()})
+    const asked = z.object({id: z.string(), source: z.object({id: z.string()})})
+    const reloaded = async (requestId: string) =>
+      (await approvalRows(connect(engine), sessionId)).find((row) => row.approvalId === requestId)
 
     const onceAsk = await engine.event('permission.asked')
     const once = engine.session.tool('guarded_write').call({file: 'notes.txt'})
-    const {id: onceId} = asked.parse((await onceAsk.arrived).data)
+    const {id: onceId, source: onceCall} = asked.parse((await onceAsk.arrived).data)
     const pending = {id: onceId, action: 'guarded.write', resources: ['notes.txt']}
     const otherSession = {sessionId: 'ses_another_session', requestId: onceId}
     await expect(engine.rpc.call('asks', 'get', otherSession)).rejects.toThrow('RPC call failed')
@@ -148,21 +159,60 @@ describe.concurrent('asks', () => {
     })
     expect(await once).toEqual({written: 'notes.txt'})
     expect(await engine.rpc.call('asks', 'list', {sessionId})).toEqual([])
+    expect(await reloaded(onceId)).toEqual(
+      expect.objectContaining({
+        status: 'granted',
+        detail: expect.objectContaining({toolCallId: onceCall.id, reply: 'once'}),
+      }),
+    )
 
     const alwaysAsk = await engine.event('permission.asked')
     const always = engine.session.tool('guarded_write').call({file: 'notes.txt'})
-    const {id: alwaysId} = asked.parse((await alwaysAsk.arrived).data)
+    const {id: alwaysId, source: alwaysCall} = asked.parse((await alwaysAsk.arrived).data)
+    const coveredAsk = await engine.event('permission.asked')
+    const covered = engine.session.tool('guarded_write').call({file: 'notes.txt'})
+    const {id: coveredId, source: coveredCall} = asked.parse((await coveredAsk.arrived).data)
     await engine.rpc.call('asks', 'reply', {sessionId, requestId: alwaysId, decision: 'always'})
     expect(await always).toEqual({written: 'notes.txt'})
+    expect(await covered).toEqual({written: 'notes.txt'})
+    expect([await reloaded(alwaysId), await reloaded(coveredId)]).toEqual([
+      expect.objectContaining({
+        status: 'granted',
+        detail: expect.objectContaining({toolCallId: alwaysCall.id, reply: 'always'}),
+      }),
+      expect.objectContaining({
+        status: 'granted',
+        detail: expect.objectContaining({toolCallId: coveredCall.id, reply: 'always'}),
+      }),
+    ])
 
     expect(await engine.session.tool('guarded_write').call({file: 'notes.txt'})).toEqual({written: 'notes.txt'})
     expect(await engine.rpc.call('asks', 'list', {sessionId})).toEqual([])
 
     const rejectAsk = await engine.event('permission.asked')
     const rejected = engine.session.tool('guarded_write').failure({file: 'other.txt'})
-    const {id: rejectId} = asked.parse((await rejectAsk.arrived).data)
+    const {id: rejectId, source: rejectCall} = asked.parse((await rejectAsk.arrived).data)
     await engine.rpc.call('asks', 'reply', {sessionId, requestId: rejectId, decision: 'reject'})
     expect(await rejected).toEqual(expect.objectContaining({tool: 'guarded_write'}))
     expect(await engine.rpc.call('asks', 'list', {sessionId})).toEqual([])
+    expect(await reloaded(rejectId)).toEqual({
+      approvalId: rejectId,
+      title: 'guarded.write other.txt',
+      status: 'denied',
+      detail: {toolCallId: rejectCall.id, input: {}, always: true},
+    })
+
+    const openAsk = await engine.event('permission.asked')
+    await engine.clock.advance(engine.session.tool('guarded_write').call({file: 'draft.txt'}))
+    const {id: openId} = asked.parse((await openAsk.arrived).data)
+    await engine.restart()
+    const cancelled = expect.objectContaining({
+      approvalId: openId,
+      status: 'denied',
+      detail: expect.objectContaining({ended: 'cancelled'}),
+    })
+    expect(await reloaded(openId)).toEqual(cancelled)
+    await expect(connect(engine).chat.permissionDecision({approvalId: openId, reply: 'once'})).rejects.toThrow()
+    expect(await reloaded(openId)).toEqual(cancelled)
   })
 })

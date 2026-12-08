@@ -1,19 +1,31 @@
-import {describe, expect, test} from 'vitest'
+import {describe, expect} from 'vitest'
+import {test} from '../utils/engine-test.js'
 import {CODE_LIFETIME_MS, makeCodeStore} from '../../src/engine/engine-login.js'
 
 describe('login code', () => {
-  test('five wrong codes void the code, and the right code is refused after that', () => {
-    const store = makeCodeStore({now: () => 0, runtime: {runFork: () => undefined}})
-    const {code} = store.issue()
+  test('the fifth wrong code voids the code and is refused as expired, the engine prints a new code at once, and that code is trusted', async ({
+    hostLogged,
+    untrusted,
+  }) => {
+    const printed: string[] = []
+    const engine = await hostLogged(({attributes}) => {
+      if (typeof attributes?.code === 'string') printed.push(attributes.code)
+    })
+    const browser = untrusted(engine)
+    await browser.rpc.auth.requestCode({})
+    const [first] = printed
+    const wrong = String((Number(first) + 1) % 1_000_000).padStart(6, '0')
 
-    expect([1, 2, 3, 4, 5].map(() => store.exchange('wrong'))).toEqual([
-      'mismatch',
-      'mismatch',
-      'mismatch',
-      'mismatch',
-      'mismatch',
-    ])
-    expect(store.exchange(code)).toBe('expired')
+    const tryWrong = () => browser.rpc.auth.exchange({code: wrong})
+    expect(await tryWrong()).toEqual({refused: 'mismatch'})
+    expect(await tryWrong()).toEqual({refused: 'mismatch'})
+    expect(await tryWrong()).toEqual({refused: 'mismatch'})
+    expect(await tryWrong()).toEqual({refused: 'mismatch'})
+    expect(printed).toHaveLength(1)
+    expect(await tryWrong()).toEqual({refused: 'expired'})
+    expect(printed).toHaveLength(2)
+    expect(printed[1]).not.toBe(first)
+    expect(await browser.rpc.auth.exchange({code: printed[1] ?? ''})).toEqual({token: expect.any(String)})
   })
 
   test('a code is trusted once inside its lifetime and refused after it', () => {

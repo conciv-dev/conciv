@@ -291,6 +291,8 @@
         "packages/backend-defaults/test/unit/run-guard.unit.test.ts",
         "packages/harness/src/adapters/**",
         "packages/harness/src/local-sandbox.ts",
+        "packages/harness/test/it/gemini-acp.it.test.ts",
+        "packages/harness/test/utils/fake-gemini.ts",
         "packages/client/src/chat.ts",
         "packages/client/src/chat/session.ts",
         "packages/test-utils/src/test-utils.ts",

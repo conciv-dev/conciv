@@ -13,6 +13,7 @@ import {type EngineStaleness} from '@conciv/protocol'
 import type {HarnessAdapter} from '@conciv/harness'
 import {ChatEventType, runLifecycleEvent, type ChatEvent} from '@conciv/types/chat-event-types'
 import type {ChatMessage} from '@conciv/types/chat-message-types'
+import {pendingAsks} from '@conciv/types/permission-rows'
 import {ConcivConfigSchema, type ConcivConfig} from '@conciv/types/config-types'
 import {CONNECT_FIRST_PORT, CONNECT_LAST_PORT} from '@conciv/types/connect-ports'
 import {revokeBrowsers} from '@conciv/home/engine-trust'
@@ -292,7 +293,7 @@ function approvePending(engine: Engine, sessionId: string): Promise<void> {
       const asks = await engine.rpc.event.subscribe({types: [ASKED_EVENT]}, {signal: abort.signal})
       await asks.next()
       const pending = (): Promise<string[]> =>
-        rpc.chat.hydrate({sessionId}).then(({pendingApprovals}) => pendingApprovals.map((ask) => ask.approvalId))
+        rpc.chat.hydrate({sessionId}).then(({messages}) => pendingAsks(messages).map((ask) => ask.approvalId))
       if ((await pending()).length === 0) await matching(asks, ASKED_EVENT, {data: {sessionId}})
       for (const approvalId of await pending()) await rpc.chat.permissionDecision({approvalId, reply: 'once'})
     } finally {

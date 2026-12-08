@@ -43,14 +43,12 @@ const HistoryInput = Schema.Union([
 
 type StandardInput = Extract<Tool.ValueSchema, {readonly '~standard': unknown}>
 
-type Invocation = ReturnType<typeof Permission.invocation>
-
 type PendingCall = {
   readonly requestId: string
   readonly tabId: string
   readonly tool: string
   readonly sessionId: SessionId
-  readonly invocation: Invocation
+  readonly permission: Tool.CallPermission
   readonly unattended: Permission.Ruleset | undefined
   readonly reply: Deferred.Deferred<AgentOutcome>
   readonly gone: Deferred.Deferred<void>
@@ -187,9 +185,8 @@ export const Plugin = {
       )
 
     const assertAction = ({call, action}: {call: PendingCall; action: AgentAction}) =>
-      ctx.permission
+      call.permission
         .assert({
-          ...call.invocation,
           action: 'agent.act',
           resources: [action.label ?? action.ref],
           metadata: {confirm: action.confirm},
@@ -343,7 +340,7 @@ export const Plugin = {
           tabId: tab.id,
           tool,
           sessionId: context.sessionId,
-          invocation: Permission.invocation(context),
+          permission: context.permission,
           unattended: yield* Permission.Unattended,
           reply: yield* Deferred.make<AgentOutcome>(),
           gone: yield* Deferred.make<void>(),

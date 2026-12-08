@@ -100,7 +100,7 @@ const PROMPTS = {
     icon: ShieldCheck,
     slug: 'plugins/guides/permission',
     goal: [
-      "Make one of my plugin's tools ask me before it acts: call ctx.permission.assert at the start of the tool, as the page shows.",
+      "Make one of my plugin's tools ask me before it acts: call tool.permission.assert (the tool's call context) at the start of the tool, as the page shows.",
       'Ask me which tool, if I did not say.',
     ],
     check: ['Tell me to ask the conciv chat to use that tool, and to look for the permission card before it acts.'],

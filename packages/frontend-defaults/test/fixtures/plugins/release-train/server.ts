@@ -41,17 +41,8 @@ export default Plugin.define({
         input: z.object({branch: z.string()}),
         output: z.object({rolledBack: z.boolean()}),
         execute: ({branch}, tool) =>
-          ctx.permission
-            .assert({
-              action: 'release_rollback',
-              resources: [branch],
-              save: [],
-              fallback: 'ask',
-              metadata: {},
-              sessionId: tool.sessionId,
-              agent: tool.agent,
-              source: {type: 'tool', messageId: tool.messageId, id: tool.id},
-            })
+          tool.permission
+            .assert({action: 'release_rollback', resources: [branch], save: [], fallback: 'ask', metadata: {}})
             .pipe(Effect.as({output: {rolledBack: true}})),
       })
       tools.add({
@@ -60,17 +51,8 @@ export default Plugin.define({
         input: z.object({branch: z.string()}),
         output: z.object({shipped: z.boolean()}),
         execute: ({branch}, tool) =>
-          ctx.permission
-            .assert({
-              action: 'release_ship',
-              resources: [branch],
-              save: [branch],
-              fallback: 'ask',
-              metadata: {},
-              sessionId: tool.sessionId,
-              agent: tool.agent,
-              source: {type: 'tool', messageId: tool.messageId, id: tool.id},
-            })
+          tool.permission
+            .assert({action: 'release_ship', resources: [branch], save: [branch], fallback: 'ask', metadata: {}})
             .pipe(Effect.as({output: {shipped: true}})),
       })
     }),

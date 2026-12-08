@@ -3,7 +3,7 @@ import {EvlogError} from 'evlog'
 import * as Permission from '@conciv/protocol/schema/permission'
 import * as Identifier from '@conciv/protocol/schema/identifier'
 import type * as Session from '@conciv/protocol/schema/session'
-import type * as Tool from '@conciv/protocol/schema/tool'
+import * as Tool from '@conciv/protocol/schema/tool'
 import * as Bus from './bus.js'
 import * as Location from './location.js'
 import * as Agent from './agent.js'
@@ -35,11 +35,22 @@ export interface AssertInput extends Omit<Request, 'id' | 'message'> {
   readonly fallback?: 'ask'
 }
 
-export const invocation = (context: Pick<Tool.Context, 'sessionId' | 'agent' | 'messageId' | 'id'>) => ({
-  sessionId: context.sessionId,
-  agent: context.agent,
-  source: {type: 'tool' as const, messageId: context.messageId, id: context.id},
-})
+export function forCall(
+  permission: Pick<Interface, 'assert'>,
+  call: Pick<Tool.Context, 'sessionId' | 'agent' | 'messageId' | 'id'>,
+): Tool.CallPermission {
+  return {
+    assert: (input) =>
+      permission
+        .assert({
+          ...input,
+          sessionId: call.sessionId,
+          agent: call.agent,
+          source: {type: 'tool', messageId: call.messageId, id: call.id},
+        })
+        .pipe(Effect.mapError((error) => Tool.makeError({message: error.message, error}))),
+  }
+}
 
 export interface ReplyInput {
   readonly requestId: Id
@@ -142,18 +153,16 @@ export const layer = Layer.effect(
     const pending = new Map<Id, Pending>()
     let closed = false
 
+    const cancelled = (open: Request) =>
+      bus.publish(Permission.Event.Cancelled, {sessionId: open.sessionId, requestId: open.id})
+
     const close = Effect.gen(function* () {
       closed = true
-      yield* Effect.forEach(Array.from(pending.values()), (item) =>
-        bus
-          .publish(Permission.Event.Replied, {
-            sessionId: item.request.sessionId,
-            requestId: item.request.id,
-            reply: 'reject',
-          })
-          .pipe(Effect.ensuring(Deferred.interrupt(item.deferred))),
-      )
+      const open = Array.from(pending.values())
       pending.clear()
+      yield* Effect.forEach(open, (item) =>
+        cancelled(item.request).pipe(Effect.ensuring(Deferred.interrupt(item.deferred))),
+      )
     }).pipe(Effect.uninterruptible)
     yield* Effect.addFinalizer(() => close)
 
@@ -279,9 +288,7 @@ export const layer = Layer.effect(
             return yield* restore(Deferred.await(item.deferred)).pipe(
               Effect.catchIf((error) => error.code === permissionErrors.DECLINED.code, Effect.die),
               Effect.ensuring(
-                Effect.sync(() => {
-                  pending.delete(item.request.id)
-                }),
+                Effect.suspend(() => (pending.delete(item.request.id) ? cancelled(item.request) : Effect.void)),
               ),
             )
           }),
@@ -314,8 +321,8 @@ export const layer = Layer.effect(
           })
 
           if (input.reply === 'reject') {
-            yield* Deferred.fail(existing.deferred, rejection(input.message))
             pending.delete(input.requestId)
+            yield* Deferred.fail(existing.deferred, rejection(input.message))
             for (const [id, item] of pending) {
               if (item.request.sessionId !== existing.request.sessionId) continue
               yield* bus.publish(Permission.Event.Replied, {
@@ -323,8 +330,8 @@ export const layer = Layer.effect(
                 requestId: item.request.id,
                 reply: 'reject',
               })
-              yield* Deferred.fail(item.deferred, rejection(input.message))
               pending.delete(id)
+              yield* Deferred.fail(item.deferred, rejection(input.message))
             }
             return
           }
@@ -336,8 +343,8 @@ export const layer = Layer.effect(
               resources: existing.request.save,
             })
           }
-          yield* Deferred.succeed(existing.deferred, undefined)
           pending.delete(input.requestId)
+          yield* Deferred.succeed(existing.deferred, undefined)
           if (input.reply !== 'always' || !existing.request.save?.length) return
 
           for (const [id, item] of pending) {
@@ -353,8 +360,8 @@ export const layer = Layer.effect(
               requestId: item.request.id,
               reply: 'always',
             })
-            yield* Deferred.succeed(item.deferred, undefined)
             pending.delete(id)
+            yield* Deferred.succeed(item.deferred, undefined)
           }
         }),
       ),

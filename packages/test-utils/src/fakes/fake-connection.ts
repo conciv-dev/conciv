@@ -11,6 +11,7 @@ import {
 } from '@conciv/client'
 import type {EngineConnection, EngineTrust, ReachabilityListener, RpcClientContext, TrustListener} from '@conciv/client'
 import type {EngineClient} from '@conciv/client'
+import {Cause} from 'effect'
 import {lookup} from './fake-router.js'
 import {aborted} from './fake-channel.js'
 import type {FakeConnectOptions} from './fake-types.js'
@@ -26,7 +27,7 @@ function makeLoginCode(): string {
 
 const MAX_CODE_FAILURES = 5
 
-export function issueCode(access: Access): string {
+function issueCode(access: Access): string {
   const code = makeLoginCode()
   access.code = code
   access.failures = 0
@@ -177,6 +178,9 @@ export function fakeConnection(
     if (token === undefined) return trustWithToken(held)
     return trustWithToken(token)
   }
+  const failWhileDropped = (): void => {
+    if (access.up !== undefined) throw new Cause.TimeoutError()
+  }
   const trust: EngineTrust = {
     isTrusted: () => state.current.trust === 'trusted',
     status: () => state.current.trust,
@@ -187,11 +191,13 @@ export function fakeConnection(
     requestTrust: (requested = {}) => requestTrust(requested.storedOnly ?? false),
     requestTrustWithToken: trustWithToken,
     requestTrustWithCode: async (code) => {
+      failWhileDropped()
       const result = await auth.exchange({code})
       if ('token' in result) dispatch({type: 'trusted', token: result.token})
       return result
     },
     requestAuthCode: async (requested = {}) => {
+      failWhileDropped()
       await auth.requestCode({reissue: requested.reissue ?? false})
     },
   }
@@ -260,14 +266,18 @@ export function authHandlers(access: Access) {
       return {expiresAt: Date.now() + 60_000}
     },
     exchange: ({code}: {code: string}) => {
-      if (access.code === undefined) return {refused: 'expired' as const}
+      if (access.code === undefined) {
+        issueCode(access)
+        return {refused: 'expired' as const}
+      }
       if (code === access.code) {
         access.code = undefined
         return {token: issuedToken()}
       }
       access.failures += 1
-      if (access.failures >= MAX_CODE_FAILURES) access.code = undefined
-      return {refused: 'mismatch' as const}
+      if (access.failures < MAX_CODE_FAILURES) return {refused: 'mismatch' as const}
+      issueCode(access)
+      return {refused: 'expired' as const}
     },
   }
 }

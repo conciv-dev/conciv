@@ -50,7 +50,7 @@ import {rpcHeader, type RpcContext} from '@conciv/types/rpc-types'
 import {callTrace, type CallEnd} from '../call-trace.js'
 import {readHeldExit} from '../../runtime/outside-calls.js'
 import {callPluginTool, pluginSignature, pluginSignatures} from '../../runtime/plugin-signatures.js'
-import {settlingAsks, decidePermissionCard} from '../../runtime/permission-cards.js'
+import {decidePermissionCard} from '../../runtime/permission-cards.js'
 import type {SessionId, ChatCommand, ChatCommands} from '@conciv/types/chat-types'
 import type {TtyServerControl} from '@conciv/types/terminal-types'
 import {aiErrors, causeFrom, engineErrors} from '@conciv/errors'
@@ -100,7 +100,7 @@ function chatRouter(deps: RpcDeps, sessionOs: SessionOs): ContractedRouter<typeo
           decidePermissionCard(
             {
               answer: deps.answerPermission,
-              publish: (sessionId, chunk) => deps.runtime.forSession(sessionId).stream.publish(chunk),
+              cancelDead: (sessionId) => deps.chat.plane.cancelDeadAsks(sessionId),
             },
             context.session.id,
             input,
@@ -226,11 +226,11 @@ function runPluginTool(
 ) {
   return Effect.gen(function* () {
     if (!call.widget) yield* requireLiveSession(deps, call.sessionId)
-    const result = yield* settlingAsks(
-      call.sessionId,
-      callPluginTool(call.sessionId, call.name, call.input, {id: call.callId, widget: call.widget, own: call.own}),
-      (sessionId, chunk) => deps.runtime.forSession(sessionId).stream.publish(chunk),
-    ).pipe(Effect.catchCause((cause) => Effect.fail(pluginToolError(call.name, cause))))
+    const result = yield* callPluginTool(call.sessionId, call.name, call.input, {
+      id: call.callId,
+      widget: call.widget,
+      own: call.own,
+    }).pipe(Effect.catchCause((cause) => Effect.fail(pluginToolError(call.name, cause))))
     return registryAnswer(result)
   })
 }

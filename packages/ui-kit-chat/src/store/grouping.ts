@@ -9,6 +9,7 @@ import {
   type ChatMessage,
 } from '@conciv/types/chat-message-types'
 import {foldCodeModeRows} from '@conciv/types/code-mode-rows'
+import {foldPermissionRows} from '@conciv/types/permission-rows'
 import type {ToolCardEntry} from '../tools/primitives/define-toolkit.js'
 import {partIsModelOnly} from '../primitives/message-part/part-visibility.js'
 
@@ -42,7 +43,7 @@ export function coalesceTurns(messages: ReadonlyArray<ChatMessage>): Turn[] {
 }
 
 function turnMessages(messages: ReadonlyArray<ChatMessage>): ChatMessage[] {
-  return foldCodeModeRows(messages).filter((message) => message.role !== 'activity')
+  return foldPermissionRows(foldCodeModeRows(messages)).filter((message) => message.role !== 'activity')
 }
 
 type TurnBounds = {first: ChatMessage; start: number; end: number}
