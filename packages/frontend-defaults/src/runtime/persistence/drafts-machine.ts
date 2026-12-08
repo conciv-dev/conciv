@@ -17,6 +17,7 @@ export type DraftRetentionState = {
   readonly nextAttempt: number
   readonly nextStoreId: number
   readonly latestStoreId: number | undefined
+  readonly closed: boolean
   readonly blobs: ReadonlyMap<string, DraftBlobSlot>
   readonly documents: ReadonlyMap<string, DraftDocumentSlot>
   readonly aliases: ReadonlyMap<string, string>
@@ -26,6 +27,7 @@ type DocumentRef = {readonly storeId: number; readonly key: string}
 
 export type DraftRetentionEvent =
   | {readonly type: 'store.registered'}
+  | {readonly type: 'store.closed'}
   | {
       readonly type: 'blob.materialized'
       readonly id: string
@@ -76,6 +78,7 @@ export function createDraftRetentionState(): DraftRetentionState {
     nextAttempt: 1,
     nextStoreId: 1,
     latestStoreId: undefined,
+    closed: false,
     blobs: new Map(),
     documents: new Map(),
     aliases: new Map(),
@@ -86,6 +89,14 @@ export function transitionDraftRetention(
   state: DraftRetentionState,
   event: DraftRetentionEvent,
 ): DraftRetentionTransition {
+  if (event.type === 'store.closed') return closed(state)
+
+  if (state.closed) {
+    return event.type === 'blob.materialized'
+      ? {state, effects: [{type: 'url.revoke', url: event.url}]}
+      : {state, effects: none}
+  }
+
   if (event.type === 'store.registered')
     return {state: {...state, nextStoreId: state.nextStoreId + 1, latestStoreId: state.nextStoreId}, effects: none}
 
@@ -196,6 +207,22 @@ export function selectBlobStoreId(state: DraftRetentionState, id: string) {
   const owner = [...state.documents.values()].findLast((doc) => references(doc, id) || references(doc, target))
 
   return owner?.storeId ?? state.latestStoreId
+}
+
+function closed(state: DraftRetentionState): DraftRetentionTransition {
+  if (state.closed) return {state, effects: none}
+  const effects: DraftRetentionEffect[] = [...state.blobs.entries()].flatMap(([id, slot]): DraftRetentionEffect[] =>
+    slot.status === 'grace'
+      ? [
+          {type: 'timer.cancel', id},
+          {type: 'url.revoke', url: slot.url},
+        ]
+      : [{type: 'url.revoke', url: slot.url}],
+  )
+  return {
+    state: {...createDraftRetentionState(), closed: true},
+    effects,
+  }
 }
 
 function materialized(

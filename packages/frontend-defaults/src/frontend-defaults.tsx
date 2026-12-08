@@ -137,6 +137,17 @@ function loadKnownLocation(
   })
 }
 
+function clearQueries(queryClient: ConcivRouter['options']['context']['queryClient']): void {
+  queryClient
+    .cancelQueries()
+    .catch((error: unknown) => {
+      log.error({action: 'widget', message: 'could not cancel queries during teardown', error})
+    })
+    .finally(() => {
+      queryClient.clear()
+    })
+}
+
 function renderRouter(router: ConcivRouter, navigation: Navigation): JSX.Element {
   const tree = createRoot((disposeTree) => {
     const unmounted = new AbortController()
@@ -155,7 +166,7 @@ function renderRouter(router: ConcivRouter, navigation: Navigation): JSX.Element
     ...ownedHistoryTeardown(navigation),
     tree.disposeTree,
     () => disposeConcivRouter(router),
-    () => router.options.context.queryClient.clear(),
+    () => clearQueries(router.options.context.queryClient),
   ]
   onCleanup(() => runDisposers(teardown))
   return tree.view

@@ -60,6 +60,7 @@ export function memoryDrafts(): DraftStore {
       return id
     },
     getBlob: async (id) => blobs.get(id) ?? null,
+    close: () => undefined,
   })
 }
 

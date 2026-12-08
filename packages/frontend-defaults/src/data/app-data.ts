@@ -294,6 +294,7 @@ export function makeAppData(
     dispose: () => {
       reading.abort()
       stopFollowingSessions()
+      drafts?.close()
     },
   }
 }

@@ -47,6 +47,7 @@ type Driver = {
   clear(): Promise<void>
   putBlob(blob: Blob): Promise<string>
   getBlob(id: string): Promise<Blob | null>
+  close(): void
 }
 
 export type DraftStore = AsyncStorage & {
@@ -55,6 +56,7 @@ export type DraftStore = AsyncStorage & {
   setDocument(key: string, document: unknown): Promise<void>
   keys(): Promise<string[]>
   clear(): Promise<void>
+  close(): void
 }
 const draftTextThreshold = 16 * 1024
 
@@ -429,6 +431,15 @@ export function createDraftStore(driver: Driver, options: {grace?: number} = {})
     },
     putBlob,
     resolveBlobUrl,
+    close: () => {
+      dispatch({type: 'store.closed'})
+      timers.forEach((timer) => clearTimeout(timer))
+      timers.clear()
+      chunks.clear()
+      chunkIds.clear()
+      loading.clear()
+      driver.close()
+    },
   }
 }
 function split(text: string) {
@@ -575,6 +586,12 @@ function createBrowserDraftStore(writable: () => boolean): DraftStore {
       return id
     },
     getBlob: async (id) => StoredBlobSchema.safeParse(await get('blobs', id)).data ?? null,
+    close: () => {
+      db.then(
+        (database) => database.close(),
+        () => undefined,
+      )
+    },
   })
 }
 function referenced(json: string) {
