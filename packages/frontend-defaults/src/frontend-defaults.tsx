@@ -3,8 +3,6 @@ import {
   createMemo,
   createRenderEffect,
   createResource,
-  createRoot,
-  getOwner,
   on,
   onCleanup,
   untrack,
@@ -20,7 +18,7 @@ import {
   type EngineConnection,
   type EngineClient,
 } from '@conciv/client'
-import {createConcivRouter, disposeConcivRouter, type ConcivRouterConfig} from './router.js'
+import {createConcivRouter, type ConcivRouterConfig} from './router.js'
 import {parseConcivSettings, type ConcivSettings} from './data/settings.js'
 import {styleRoot} from './lib/shadow.js'
 import {consumeMagicLinkCode} from '@conciv/client/magic-link'
@@ -59,16 +57,6 @@ type EngineRpc = {
   engine: Accessor<EngineBinding | undefined>
 }
 
-function runDisposers(disposers: ReadonlyArray<() => void>, log: Log): void {
-  for (const dispose of disposers) {
-    try {
-      dispose()
-    } catch (error) {
-      log.error({message: 'teardown step failed', action: 'widget', error})
-    }
-  }
-}
-
 type Navigation = {
   readonly history: RouterHistory
   readonly stored: StoredHistory | undefined
@@ -79,6 +67,7 @@ function navigationHistory(navigation: Platform['navigation']): Navigation {
   if (navigation === 'browser') return {history: createBrowserHistory(), stored: undefined, settled: Promise.resolve()}
   if ('history' in navigation) return {history: navigation.history, stored: undefined, settled: Promise.resolve()}
   const stored = createStoredHistory()
+  onCleanup(() => stored.history.destroy())
   return {history: stored.history, stored, settled: stored.settled}
 }
 
@@ -103,11 +92,6 @@ function followWidgetHistory(
     }),
   )
   return () => bound.close()
-}
-
-function ownedHistoryTeardown(navigation: Navigation): ReadonlyArray<() => void> {
-  const stored = navigation.stored
-  return stored === undefined ? [] : [() => stored.history.destroy()]
 }
 
 function routerConfig(
@@ -149,28 +133,14 @@ function loadKnownLocation(
 }
 
 function renderRouter(router: ConcivRouter, navigation: Navigation): JSX.Element {
-  const tree = createRoot((disposeTree) => {
-    const unmounted = new AbortController()
-    onCleanup(() => unmounted.abort())
-    const [known] = createResource(() => loadKnownLocation(router, navigation, unmounted.signal))
-    return {
-      disposeTree,
-      view: (
-        <Show when={known.state === 'ready'}>
-          <RouterProvider router={router} />
-        </Show>
-      ),
-    }
-  }, getOwner())
-  const teardown = [
-    ...ownedHistoryTeardown(navigation),
-    tree.disposeTree,
-    () => disposeConcivRouter(router),
-    () => router.options.context.queryClient.clear(),
-  ]
-  const log = useLog()
-  onCleanup(() => runDisposers(teardown, log))
-  return tree.view
+  const unmounted = new AbortController()
+  onCleanup(() => unmounted.abort())
+  const [known] = createResource(() => loadKnownLocation(router, navigation, unmounted.signal))
+  return (
+    <Show when={known.state === 'ready'}>
+      <RouterProvider router={router} />
+    </Show>
+  )
 }
 
 function readRebindApiBase(apiBase: string, log: Log): string | undefined {
