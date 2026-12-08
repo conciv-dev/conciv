@@ -1,7 +1,7 @@
 import * as OtelTracer from '@effect/opentelemetry/OtelTracer'
 import {Effect, Layer, Option, Result, Schema} from 'effect'
 import type {DrainContext} from 'evlog'
-import {observabilityErrors, startLogger} from '@conciv/errors'
+import {observabilityErrors} from '@conciv/errors'
 import {evlogLoggerLayer} from '@conciv/errors/effect-log'
 import {effectiveLogs, parseRetention, type EffectiveLogs, type Retention} from '@conciv/types/config-types'
 import * as LogStore from './observability/log-store.js'
@@ -45,16 +45,16 @@ export function layer(options: Options, logs: EffectiveLogs = UNSET, retention?:
         store.drain(context)
         otlp?.(context)
       }
-      return LogSettings.layer(logs, (current) =>
-        startLogger(current.level, {
-          env: {service: 'conciv', environment: app.channel},
-          redact: current.redact,
-          drain,
-        }),
-      )
+      return LogSettings.layer(logs, {drain, service: 'conciv', environment: app.channel})
     }),
   )
-  return Layer.mergeAll(settings, evlogLoggerLayer({service: 'conciv-engine', source: 'engine'})).pipe(
+  const effectLogs = Layer.unwrap(
+    LogSettings.Service.use((current) =>
+      Effect.succeed(evlogLoggerLayer({service: 'conciv-engine', source: 'engine'}, current.log)),
+    ),
+  )
+  return effectLogs.pipe(
+    Layer.provideMerge(settings),
     Layer.provideMerge(LogStore.layer(retention ?? defaultRetention())),
     Layer.provideMerge(tracing),
   )

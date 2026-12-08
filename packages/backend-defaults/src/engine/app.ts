@@ -64,6 +64,7 @@ import {differenceBy, memoize} from 'es-toolkit'
 import {
   Cause,
   Config,
+  Context,
   type ConfigProvider,
   Effect,
   Exit,
@@ -380,6 +381,7 @@ function composeRoutes(
     runtime: EngineRuntime
     tracer: Tracer | undefined
     callContext: (logger: RequestLogger | undefined) => Promise<object>
+    events: LogSettings.RpcEvents
   },
 ) {
   const app = new Hono<{Variables: CoreVars; Bindings: ServeBindings}>()
@@ -413,12 +415,14 @@ function composeRoutes(
         onError: (message) => deps.runtime.runFork(Effect.logError(message)),
         gate: (c) => rpcSocketGate(deps.trust, c.req.url),
         callContext: deps.callContext,
+        events: deps.events,
       }),
     )
     .use(
       `${RPC_PREFIX}/*`,
       rpcFetchMiddleware(rpc, {
         callContext: deps.callContext,
+        events: deps.events,
         engineCaller: (c) => deps.trust.isEngine(connectToken(c.req.url)),
       }),
     )
@@ -479,6 +483,7 @@ export type MadeApp = {
 export type EngineLogs = {
   readonly current: () => EffectiveLogs
   readonly changes: (listener: () => void) => void
+  readonly drain: LogSettings.LogDrain
 }
 
 function makeServerHarness(harness: HarnessAdapter, cwd: string): ServerHarness {
@@ -770,8 +775,7 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
   })
 
   const inspectable = await settings.inspectable().catch(failedStart([settings.close]))
-  const currentLogs = (): EffectiveLogs =>
-    Effect.runSyncWith(observability.context)(LogSettings.Service.use((logs) => logs.current))
+  const logSettings = Context.get(observability.context, LogSettings.Service)
   await Effect.runPromiseWith(observability.context)(
     LogSettings.Service.use((logs) => logs.follow(settings.logs(opts.cfg.logs))),
   )
@@ -1101,6 +1105,7 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
       runtime: pluginHost,
       tracer,
       callContext: makeCallContext(pluginHost),
+      events: logSettings.rpc,
     },
   )
   const uninstrumentRpc = instrumentRpc(tracer)
@@ -1183,7 +1188,8 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
       home,
       awaitActivation: plugins.awaitActivation,
       logs: {
-        current: currentLogs,
+        current: logSettings.read,
+        drain: logSettings.drain,
         changes: (listener: () => void) =>
           void Effect.runForkWith(observability.context)(
             LogSettings.Service.use((logs) =>

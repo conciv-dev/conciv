@@ -6,7 +6,7 @@ import type {Context, MiddlewareHandler} from 'hono'
 import type {WSContext, WSEvents, WSMessageReceive} from 'hono/ws'
 import type {RPCHandlerCodecOptions, StandardHandlerOptions} from '@orpc/server/standard'
 import {EvlogHandlerPlugin, getEvlogLogger, type EvlogLoggerContext} from '@orpc/evlog'
-import type {EnrichContext, RequestLogger} from 'evlog'
+import type {DrainContext, EnrichContext, RequestLogger} from 'evlog'
 import {valid} from 'semver'
 import {z} from 'zod'
 import {serveErrors} from '@conciv/errors'
@@ -129,13 +129,32 @@ function titledRpcEvent({event}: EnrichContext): void {
 
 type RpcCallContext = (logger: RequestLogger | undefined) => Promise<object>
 
-type RpcHandlerSetup = {callContext?: RpcCallContext}
+type RpcEvents = {
+  readonly drain: (context: DrainContext) => void
+  readonly enrich: (context: EnrichContext) => void
+  readonly exclude: string[]
+}
+
+type RpcHandlerSetup = {callContext?: RpcCallContext; events?: RpcEvents}
+
+function rpcEventsPlugin(events: RpcEvents | undefined): EvlogHandlerPlugin<ServeContext> {
+  if (events === undefined) return new EvlogHandlerPlugin<ServeContext>({logAbort: true, enrich: titledRpcEvent})
+  return new EvlogHandlerPlugin<ServeContext>({
+    logAbort: true,
+    drain: events.drain,
+    exclude: events.exclude,
+    enrich: (context) => {
+      titledRpcEvent(context)
+      events.enrich(context)
+    },
+  })
+}
 
 function rpcHandlerOptions(setup: RpcHandlerSetup, streams?: SocketStreams): RpcHandlerOptions {
   const {callContext} = setup
   return {
     errorStatusMap: ENGINE_ERROR_STATUS,
-    plugins: [new EvlogHandlerPlugin<ServeContext>({logAbort: true, enrich: titledRpcEvent})],
+    plugins: [rpcEventsPlugin(setup.events)],
     routingInterceptors: [
       async (options) =>
         options.next({

@@ -1,5 +1,6 @@
 import {startLogger} from '@conciv/errors'
-import {log} from 'evlog'
+import {log, type DrainContext} from 'evlog'
+import type {Engine} from '@conciv/backend/start'
 import {projectLogs} from '@conciv/home/log-settings'
 import type {ConcivConfig, EffectiveLogs} from '@conciv/types/config-types'
 
@@ -24,14 +25,20 @@ export function readHostLogs(options: ConcivConfig, root: string): EffectiveLogs
   })
 }
 
-function applyHostLog(logs: EffectiveLogs): void {
+function applyHostLog(logs: EffectiveLogs, drain?: (context: DrainContext) => void): void {
   startLogger(logs.level, {
     env: {service: HOST_SERVICE},
     redact: logs.redact,
+    drain,
   })
 }
 
 export function startHostLog(options: ConcivConfig, root: string): HostLog {
   applyHostLog(readHostLogs(options, root))
   return {current: () => readHostLogs(options, root)}
+}
+
+export function drainHostLogToEngine(options: ConcivConfig, root: string, engine: Engine): Engine {
+  applyHostLog(readHostLogs(options, root), engine.logs.drain)
+  return engine
 }

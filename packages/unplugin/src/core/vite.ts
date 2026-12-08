@@ -1,5 +1,5 @@
 import type {EvlogError} from 'evlog'
-import {hostLog} from './host-log.js'
+import {drainHostLogToEngine, hostLog, readHostLogs} from './host-log.js'
 import {Effect, Exit, Scope} from 'effect'
 import {dirname, isAbsolute, join, posix, relative, resolve, sep} from 'node:path'
 import {access, readFile, writeFile} from 'node:fs/promises'
@@ -10,7 +10,6 @@ import {concivStateDir, createConcivStateDir} from '@conciv/home/state-dir'
 import type {Engine} from '@conciv/backend/start'
 import type {ConcivConfig, ConcivSettingsInit} from '@conciv/types/config-types'
 import {installConcivBinShim} from './bin-shim.js'
-import {readHostLogs} from './host-log.js'
 import {htmlTags, makeWidgetInject, type Middleware} from './widget-middleware.js'
 import {
   WIDGET_DOCK_ROUTE,
@@ -232,7 +231,7 @@ async function bootEngine(
   widgetPageDir: string | undefined,
 ): Promise<Engine> {
   const {start} = await import('@conciv/backend/start')
-  return start({
+  const engine = await start({
     options,
     root: server.config.root,
     port: options.port === undefined ? undefined : {preferred: options.port},
@@ -244,6 +243,7 @@ async function bootEngine(
     homeDir: options.homeDir,
     childEnv: (corePort) => ({...process.env, PATH: agentPath, CONCIV_PORT: String(corePort)}),
   })
+  return drainHostLogToEngine(options, server.config.root, engine)
 }
 
 async function readProjectPackages(root: string): Promise<string[]> {

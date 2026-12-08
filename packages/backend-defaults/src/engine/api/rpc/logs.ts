@@ -1,7 +1,6 @@
 import {handlerGen} from '@orpc/effect'
 import type {ContractedRouter} from '@orpc/server'
 import {Clock, Effect, Stream} from 'effect'
-import {log} from 'evlog'
 import type {contract} from '@conciv/protocol'
 import {clientEventFields} from '@internal/logs-query/client-event'
 import * as Logs from '@internal/logs-query/logs'
@@ -31,7 +30,8 @@ export function logsRouter(): ContractedRouter<typeof contract.logs, EngineRpcCo
     write: os.logs.write.handler(
       handlerGen(function* ({input}) {
         const now = yield* Clock.currentTimeMillis
-        input.events.forEach((event) => log[event.level](clientEventFields(event, now)))
+        const settings = yield* LogSettings.Service
+        input.events.forEach((event) => settings.log(event.level, clientEventFields(event, now)))
         yield* (yield* LogStore.Service).flush
         return {ok: true as const}
       }),

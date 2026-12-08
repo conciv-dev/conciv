@@ -1,17 +1,23 @@
 import {Cause, Layer, Logger, References} from 'effect'
-import {log} from 'evlog'
+import {log, type LogLevel} from 'evlog'
 
 type Severity = Logger.Options<unknown>['logLevel']
 
 type Fields = Readonly<Record<string, unknown>>
 
-const writers: Partial<Record<Severity, (fields: Fields) => void>> = {
-  Trace: (fields) => log.trace(fields),
-  Debug: (fields) => log.debug(fields),
-  Info: (fields) => log.info(fields),
-  Warn: (fields) => log.warn(fields),
-  Error: (fields) => log.error(fields),
-  Fatal: (fields) => log.fatal(fields),
+export type EvlogWrite = (level: LogLevel, fields: Fields) => void
+
+const LEVELS: Partial<Record<Severity, LogLevel>> = {
+  Trace: 'trace',
+  Debug: 'debug',
+  Info: 'info',
+  Warn: 'warn',
+  Error: 'error',
+  Fatal: 'fatal',
+}
+
+function writeGlobal(level: LogLevel, fields: Fields): void {
+  log[level](fields)
 }
 
 function isRecord(value: unknown): value is Fields {
@@ -45,13 +51,16 @@ function readEvent(options: Logger.Options<unknown>, fields: Fields): Fields {
   }
 }
 
-export function evlogLogger(fields: Fields = {}): Logger.Logger<unknown, void> {
-  return Logger.make((options) => writers[options.logLevel]?.(readEvent(options, fields)))
+export function evlogLogger(fields: Fields = {}, write: EvlogWrite = writeGlobal): Logger.Logger<unknown, void> {
+  return Logger.make((options) => {
+    const level = LEVELS[options.logLevel]
+    if (level !== undefined) write(level, readEvent(options, fields))
+  })
 }
 
-export function evlogLoggerLayer(fields: Fields = {}): Layer.Layer<never> {
+export function evlogLoggerLayer(fields: Fields = {}, write: EvlogWrite = writeGlobal): Layer.Layer<never> {
   return Layer.mergeAll(
-    Logger.layer([evlogLogger(fields)], {mergeWithExisting: false}),
+    Logger.layer([evlogLogger(fields, write)], {mergeWithExisting: false}),
     Layer.succeed(References.MinimumLogLevel, 'All'),
   )
 }

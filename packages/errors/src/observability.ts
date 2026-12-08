@@ -8,23 +8,11 @@ export const LOG_REDACTION: RedactConfig = {
   patterns: [EMAIL_ADDRESS],
 }
 
-const RANKED: readonly LogLevel[] = ['trace', 'debug', 'info', 'warn', 'error', 'fatal']
-
-function levelConfig(level: LogLevel | 'off'): Pick<LoggerConfig, 'enabled' | 'minLevel' | 'sampling'> {
-  if (level === 'off') return {enabled: false}
-  const kept = (name: LogLevel): number => (RANKED.indexOf(name) >= RANKED.indexOf(level) ? 100 : 0)
-  return {
-    enabled: true,
-    minLevel: level,
-    sampling: {rates: {trace: kept('trace'), debug: kept('debug'), info: kept('info'), warn: kept('warn')}},
-  }
-}
-
 export function startLogger(
   level: LogLevel | 'off',
   options: Omit<LoggerConfig, 'enabled' | 'minLevel' | 'redact' | 'sampling'> & {readonly redact: boolean},
 ): void {
-  initLogger({...options, redact: options.redact ? LOG_REDACTION : false, ...levelConfig(level)})
+  initLogger({...options, redact: options.redact ? LOG_REDACTION : false, minLevel: level === 'off' ? 'fatal' : level})
 }
 
 export const observabilityErrors = /* @__PURE__ */ defineErrorCatalog('observability', {
