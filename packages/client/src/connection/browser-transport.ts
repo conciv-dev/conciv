@@ -1,4 +1,5 @@
-import {Effect, Exit, Scope} from 'effect'
+import {Effect, Exit, Layer, Scope} from 'effect'
+import {evlogLoggerLayer} from '@conciv/errors/effect-log'
 import {Socket} from 'effect/socket'
 import {SOCKET_PAGE_HREF_MAX_LENGTH, SOCKET_PAGE_TITLE_MAX_LENGTH, type SocketPage} from '@conciv/protocol'
 import {
@@ -68,7 +69,10 @@ export function makeBrowserEngineConnection(
       options.token,
       options.tokenSource,
       options.page ?? currentPage,
-    ).pipe(Scope.provide(scope), Effect.provide(Socket.layerWebSocketConstructorGlobal)),
+    ).pipe(
+      Scope.provide(scope),
+      Effect.provide(Layer.merge(Socket.layerWebSocketConstructorGlobal, evlogLoggerLayer())),
+    ),
   )
   return {
     ...connection,

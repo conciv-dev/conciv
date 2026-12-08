@@ -2,6 +2,7 @@ import {AsyncIteratorClass, ORPCError, type Router} from '@orpc/server'
 import type {EffectWrapOptions, WithEffectContext} from '@orpc/effect'
 import {RPCHandler} from '@orpc/server/websocket'
 import {Effect, Queue, type Scope} from 'effect'
+import {evlogLoggerLayer} from '@conciv/errors/effect-log'
 import {WebSocketServer, type WebSocket} from 'ws'
 import {answerCatalogErrors, contractError} from '@conciv/protocol'
 import {SIMULATION_ERROR_STATUS} from '@conciv/protocol/simulation'
@@ -81,6 +82,7 @@ function wrapSimulationEffect<A>(
 ): Effect.Effect<A, unknown> {
   return effect.pipe(
     answerCatalogErrors(simulationErrors._prefix, options.procedure['~orpc'].errorMap, recordSimulationError(options)),
+    Effect.provide(evlogLoggerLayer()),
   )
 }
 

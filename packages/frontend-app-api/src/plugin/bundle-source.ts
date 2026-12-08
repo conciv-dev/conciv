@@ -22,6 +22,7 @@ import {
   Semaphore,
   Stream,
 } from 'effect'
+import {evlogLoggerLayer} from '@conciv/errors/effect-log'
 import type {EngineConnection} from '@conciv/client'
 import type {ConcivClient} from '@conciv/client'
 import {minDelay} from '@conciv/client'
@@ -586,6 +587,7 @@ export function createBundleSource(input: {
           input.connection,
         ),
       ),
+      Layer.provideMerge(evlogLoggerLayer()),
     ),
   )
   const driver = runtime.runSync(

@@ -1,5 +1,6 @@
 import {observable, type Accessor} from 'solid-js'
 import {Cause, Effect, Fiber, Queue, Schema, Stream} from 'effect'
+import {evlogLoggerLayer} from '@conciv/errors/effect-log'
 import type {ConcivClient} from '@conciv/client'
 
 type EngineEvent = ReturnType<ConcivClient['event']['subscribe']> extends AsyncIterable<infer Event> ? Event : never
@@ -92,7 +93,7 @@ const followSessions = Effect.fn('app.sessions.follow')(function* (input: Engine
 })
 
 export function followEngineSessions(input: EngineSessionsInput): () => void {
-  const reader = Effect.runFork(followSessions(input))
+  const reader = Effect.runFork(followSessions(input).pipe(Effect.provide(evlogLoggerLayer())))
 
   return () => {
     Effect.runFork(Fiber.interrupt(reader))
