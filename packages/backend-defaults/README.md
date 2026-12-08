@@ -40,11 +40,14 @@ lands on that call's wide event (`evlog/effect`'s `loggerLayer`), and every othe
 copies the engine's loggers), goes through `evlogLoggerLayer` of `@conciv/errors/effect-log` to evlog's `log` with
 `service: 'conciv-engine'`; each rpc call is one wide event (`@orpc/evlog`, titled `rpc <method>`), and the widget's
 `logs.write` events are logged on evlog with their own `timestamp` and `service` and `source: 'client'`. evlog alone keeps
-the level (its `minLevel` and sampling rates, so a line below the level is never built into an event) and masks. Its
-drains are the outputs: the store, the terminal (the host's `logDrain`, else one JSON line per event on stderr)
-and OTLP (`evlog/otlp`, when an endpoint is set, flushed when the engine stops). At any level other than `off` every
+the level (its `minLevel` and sampling rates, so a line below the level is never built into an event) and masks. The
+terminal is evlog's own output (pretty outside production, one JSON object per event when `NODE_ENV` is `production`;
+info and debug on stdout, warnings and errors on stderr), and its drains are the other outputs: the store and OTLP
+(`evlog/otlp`, when an endpoint is set, flushed when the engine stops). At any level other than `off` every
 event is stored in the engine database's `log_events` table (`src/util/observability/log-store.ts`, shaped as
-`@evlog/nuxthub`'s `evlog_events`, batched by evlog's drain pipeline into one insert, retried on `SQLITE_BUSY`). An
+`@evlog/nuxthub`'s `evlog_events`, batched by evlog's drain pipeline into one insert, retried on `SQLITE_BUSY`; a
+field fills its column only when it has that column's type, an `Error` the `error` column as `Name: message` and its
+stack, and every other field stays in `data`; `logs.write` flushes the batch before it answers). An
 insert that still fails is dropped and counted (`logs.level` answers `dropped`), never logged. Stored events older than
 `logRetention` (config, `7d` by default, `<n>d`, `<n>h` or `<n>m`) are deleted once at start and then every half of the
 window. Agents read them with `logs.query` and `logs.tail` (the same `where`, checked on each new event), run the cleanup with `logs.cleanup`, and the CLI has
@@ -81,8 +84,7 @@ effective `{level, redact}`, with where each comes from (`from`: `env`, `project
 config's values (`config`) and `dropped`, its current value first; the widget follows it. Redaction is evlog's `redact`
 config, applied once to each event before any drain sees it, so the store, the terminal and OTLP all get the masked
 event; an `Error` in a field is serialized first (name, message, stack and cause, a cycle as `[Circular]`) and then
-masked. With redaction off evlog still masks the `params:` part of an error summary (`ALWAYS_REDACTED`), the query
-values a failed credential statement carries. Every other Node logger takes its level and redaction by the same rule
+masked. With redaction off every log is written as it is. Every other Node logger takes its level and redaction by the same rule
 from `projectLogs` in `@conciv/home/log-settings` (the environment read in exact case with `readLogEnv`, then the
 project's and the home's saved `conciv` settings, then the config): the bundler host's logger (`@conciv/unplugin`, read
 once before the engine starts; evlog's logger is process-wide, so once the engine starts the host's lines, which carry
