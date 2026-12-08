@@ -3,12 +3,13 @@ export function makeRunId(): string {
 }
 
 export function jsonText(value: unknown): string {
-  const seen = new WeakSet<object>()
-  return JSON.stringify(value, (_key, field: unknown) => {
+  const ancestors: unknown[] = []
+  return JSON.stringify(value, function (this: unknown, _key, field: unknown) {
     if (typeof field === 'bigint') return field.toString()
     if (typeof field !== 'object' || field === null) return field
-    if (seen.has(field)) return '[Circular]'
-    seen.add(field)
+    while (ancestors.length > 0 && ancestors.at(-1) !== this) ancestors.pop()
+    if (ancestors.includes(field)) return '[Circular]'
+    ancestors.push(field)
     return field
   })
 }

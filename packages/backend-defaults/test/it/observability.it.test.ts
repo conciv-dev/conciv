@@ -93,11 +93,12 @@ describe('engine spans', () => {
     })
     const loop: Record<string, unknown> = {owner: 'ada@example.com'}
     loop['self'] = loop
+    const office = {city: 'Paris'}
     try {
       await saved(exported.context, project('debug', true))
       await Effect.runPromiseWith(exported.context)(
         Effect.logError('engine failed', {failure: new Error('sent by ada@example.com')}).pipe(
-          Effect.andThen(Effect.logWarning('looped', {loop})),
+          Effect.andThen(Effect.logWarning('looped', {loop, visits: {first: office, second: office}})),
           Effect.andThen(
             Effect.logError('retries failed', {request: {attempts: [new Error('retry for ada@example.com')]}}),
           ),
@@ -123,6 +124,7 @@ describe('engine spans', () => {
     expect(attempts).toMatchObject({attempts: [{name: 'Error', message: 'retry for [REDACTED]'}]})
     expect(emitted.find((event) => event['message'] === 'looped')).toMatchObject({
       loop: {owner: '[REDACTED]', self: '[Circular]'},
+      visits: {first: {city: 'Paris'}, second: {city: 'Paris'}},
     })
     const tracedStep = collector.spans().find((span) => span.name === 'traced step')
     expect(tracedStep).toBeDefined()
