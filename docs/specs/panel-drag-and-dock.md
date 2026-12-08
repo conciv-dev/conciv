@@ -318,19 +318,22 @@ type Drag = {
   pointer), `grab` is re-read so the grabbed point is still under the pointer, and the parts glide from their
   stretched boxes to the new ones (the one morph that plays during a drag) instead of jumping. After that they
   follow the pointer 1:1.
-- **The drawer bends, it does not slide (Omri, 2026-12-08: "it should bend the panel … like a rubber band").** A
-  pull on a drawer's header or foot leaves the drawer's docked edge where it is and bends the drawer toward the
-  pointer like a rubber sheet:
-  - The drawer's page-side edge bows toward the pointer in one smooth curve. The curve's peak is at the grab point's
-    position along the edge, its depth is `rubber(d)`, measured along the pull direction's component across the
-    edge, and it flattens to zero at both ends of the edge. Pulling along the edge moves the peak with the pointer.
-  - The panel's content stretches with the bend (it is the panel element deformed, not a second element), and the
-    rulers and the border follow the curve. The launcher in the foot rides on the bowed edge.
-  - The docked edge never moves: nothing shows between the drawer and the window's edge.
-  - Let go before the breakaway and the curve springs flat with the same spring as today, one overshoot and settle.
+- **The drawer bends like a rubber band held at both ends (Omri, 2026-12-08: "it should bend the panel … like a
+  rubber band"; corrected the same day with a drawing: the edge you grab bends, held at the window's corners).** A
+  pull on a drawer's header or foot bends the whole drawer as one band. Its two ends stay pinned where the docked
+  edge meets the window's corners, and the part under the grab point follows the pointer:
+  - Every slice of the drawer across the docked edge moves toward the pointer by `bow(along)`: `rubber(d)` (the pull
+    direction's component across the edge) at the grab point's position along the edge, falling smoothly to zero at
+    both ends of the edge. Pulling along the edge moves the peak with the pointer.
+  - So both long edges of the drawer curve in parallel: the docked edge leaves the window's edge in a smooth dip
+    under the grab point (the page shows in the gap), and the page-side edge bows by the same amount. A top drawer
+    pulled down from its header dips its top edge toward the pointer, exactly as a rubber band pulled in its middle.
+  - It is the real panel element warped, content included, not a copy or an overlay; the border, the rulers and the
+    launcher in the foot ride the same warp. Focus, scroll and hit-testing stay on the real element.
+  - Let go before the breakaway and the band springs flat with the same spring as today, one overshoot and settle.
   - At the breakaway the band snaps: the panel comes free and glides to the floating box under the pointer as
     today, and nothing is left bent.
-  - A docked tab pull keeps the rigid rubber move; a tab has no edge to bend.
+  - A docked tab pull keeps the rigid rubber move; a tab has no band to bend.
   - Under reduced motion the pull shows no bend (the drawer stays still) and the breakaway is instant.
 - `moved` turns on past the 4 px threshold. Under it nothing moves.
 
