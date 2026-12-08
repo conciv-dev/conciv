@@ -1,6 +1,7 @@
 import {Clock, Context, Deferred, Effect, Layer, PubSub, Ref, Result, Schedule, Stream} from 'effect'
 import type {DrainContext, EvlogError} from 'evlog'
 import {createDrainPipeline} from 'evlog/pipeline'
+import {omit} from 'es-toolkit'
 import {z} from 'zod'
 import type {Retention} from '@conciv/types/config-types'
 import type {
@@ -45,7 +46,7 @@ const ALWAYS_COLUMNS: readonly string[] = ['timestamp', 'level', 'service', 'env
 
 const TEXT_COLUMNS: readonly string[] = ['message', 'method', 'path', 'requestId', 'source', 'sessionId']
 
-const SerializedErrorSchema = z.object({name: z.string(), message: z.string(), stack: z.string().optional()})
+const SerializedErrorSchema = z.looseObject({name: z.string(), message: z.string(), stack: z.string().optional()})
 
 function text(value: unknown): string | null {
   return typeof value === 'string' && value.length > 0 ? value : null
@@ -57,6 +58,12 @@ function errorColumn(value: unknown): string | null {
   if (!serialized.success) return null
   const {name, message, stack} = serialized.data
   return `${name}: ${message}${stack ? `\n${stack}` : ''}`
+}
+
+function errorDetails(value: unknown): Record<string, unknown> {
+  const serialized = SerializedErrorSchema.safeParse(value)
+  if (!serialized.success) return {}
+  return omit(serialized.data, ['name', 'message', 'stack'])
 }
 
 function parseDurationMs(value: unknown): number | null {
@@ -84,11 +91,15 @@ export function extractRow(context: DrainContext): typeof logEvents.$inferSelect
       return column === null ? [] : [[key, column] as const]
     }),
   )
-  const data = Object.fromEntries(
-    Object.entries(event).filter(
-      ([key, value]) => !ALWAYS_COLUMNS.includes(key) && !Object.hasOwn(columns, key) && value !== undefined,
+  const details = errorDetails(event['error'])
+  const data = {
+    ...Object.fromEntries(
+      Object.entries(event).filter(
+        ([key, value]) => !ALWAYS_COLUMNS.includes(key) && !Object.hasOwn(columns, key) && value !== undefined,
+      ),
     ),
-  )
+    ...(Object.keys(details).length > 0 ? {error: details} : {}),
+  }
   const durationMs = columns['durationMs'] ?? columns['duration']
   return {
     id: crypto.randomUUID(),

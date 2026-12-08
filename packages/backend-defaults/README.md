@@ -51,7 +51,7 @@ info and debug on stdout, warnings and errors on stderr), and its drains are the
 event is stored in the engine database's `log_events` table (`src/util/observability/log-store.ts`, shaped as
 `@evlog/nuxthub`'s `evlog_events`, batched by evlog's drain pipeline into one insert, retried on `SQLITE_BUSY`; a
 field fills its column only when it has that column's type (a `bigint` is kept as its decimal text and a cycle as `[Circular]`, so every event can be written as JSON), an `Error` the `error` column as `Name: message` and its
-stack, and every other field stays in `data`; `logs.write` flushes the batch before it answers). An
+stack while the rest of the serialized error (`code`, `status`, `data`, `why`, `fix`, `cause`) stays in `data.error`, and every other field stays in `data`; `logs.write` flushes the batch before it answers). An
 insert that still fails is dropped and counted (`logs.level` answers `dropped`), never logged. Stored events older than
 `logRetention` (config, `7d` by default, `<n>d`, `<n>h` or `<n>m`) are deleted once at start and then every half of the
 window. Agents read them with `logs.query` and `logs.tail` (the same `where`, checked on each new event), run the cleanup with `logs.cleanup`, and the CLI has

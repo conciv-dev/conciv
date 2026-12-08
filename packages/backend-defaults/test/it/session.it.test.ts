@@ -396,7 +396,12 @@ describe.concurrent('session.synthetic', () => {
       nativeId: 'past-login',
     })
     const refusedOpen = 'data.rpc.method == "tabs.open" && status == 503'
-    const refusedRow = expect.objectContaining({level: 'warn', status: 503})
+    const refusedRow = expect.objectContaining({
+      level: 'warn',
+      status: 503,
+      error: expect.any(String),
+      data: expect.objectContaining({error: expect.objectContaining({code: 'UNAVAILABLE'})}),
+    })
     const refusedTail = await widget.logs.tail({where: refusedOpen})
     const refusedLogged = refusedTail.next()
     await expect(
