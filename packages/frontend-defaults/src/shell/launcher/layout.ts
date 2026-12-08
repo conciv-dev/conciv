@@ -9,7 +9,6 @@ import {SHEET_MEDIA_QUERY} from '@internal/frontend-app-api/lib/media-query'
 export type Size = {width: number; height: number}
 export type Box = {left: number; top: number; width: number; height: number}
 type InputMode = 'pointer' | 'key'
-type Input = {mode: InputMode; key: string}
 
 const RELEASE_MS = 150
 const FOCUS_CHECK_MS = 250
@@ -34,10 +33,6 @@ function sameSize(a: Size, b: Size): boolean {
   return a.width === b.width && a.height === b.height
 }
 
-function sameInput(a: Input, b: Input): boolean {
-  return a.mode === b.mode && a.key === b.key
-}
-
 function activeWithin(launcher: Element): Element | null {
   const root = launcher.getRootNode()
   if (root instanceof ShadowRoot) return document.activeElement === root.host ? root.activeElement : null
@@ -60,28 +55,14 @@ export function createLauncherLayout() {
     {equals: sameSize},
   )
   const narrow = createMediaQuery(SHEET_MEDIA_QUERY)
-  const [fontsReady, setFontsReady] = createSignal(document.fonts.status === 'loaded')
-  const readFonts = (): void => {
-    setFontsReady(document.fonts.status === 'loaded')
-  }
-  makeEventListener(document.fonts, 'loading', readFonts)
-  makeEventListener(document.fonts, 'loadingdone', readFonts)
   const [held, setHeld] = createSignal(false)
-  const [input, setInput] = createSignal<Input>({mode: 'pointer', key: ''}, {equals: sameInput})
   const [focusCheck, setFocusCheck] = createSignal<HoldAt | null>(null)
-  const hosts: {main: HTMLElement | null; frames: Set<HTMLElement>} = {main: null, frames: new Set()}
+  const marked: {host: HTMLElement | null; mode: InputMode} = {host: null, mode: 'pointer'}
 
-  const everyHost = (): HTMLElement[] => (hosts.main ? [hosts.main, ...hosts.frames] : [...hosts.frames])
-
-  const mark = (mode: InputMode): void => {
-    everyHost()
-      .filter((each) => each.getAttribute(INPUT_ATTRIBUTE) !== mode)
-      .forEach((each) => each.setAttribute(INPUT_ATTRIBUTE, mode))
-  }
-
-  const markInput = (next: {mode: InputMode; key?: string}): void => {
-    setInput({mode: next.mode, key: next.key ?? untrack(input).key})
-    mark(next.mode)
+  const markInput = (mode: InputMode): void => {
+    marked.mode = mode
+    if (marked.host && marked.host.getAttribute(INPUT_ATTRIBUTE) !== mode)
+      marked.host.setAttribute(INPUT_ATTRIBUTE, mode)
   }
 
   makeEventListener(
@@ -89,25 +70,17 @@ export function createLauncherLayout() {
     'keydown',
     (event: KeyboardEvent) => {
       if (MODIFIER_KEYS.includes(event.key)) return
-      markInput({mode: 'key', key: event.key})
+      markInput('key')
     },
     {capture: true},
   )
-  const markPointer = (): void => markInput({mode: 'pointer'})
+  const markPointer = (): void => markInput('pointer')
   makeEventListener(document, 'pointerdown', markPointer, {capture: true})
   makeEventListener(document, 'pointermove', markPointer, {capture: true, passive: true})
 
   const host = (element: HTMLElement): void => {
-    hosts.main = element
-    element.setAttribute(INPUT_ATTRIBUTE, untrack(input).mode)
-  }
-
-  const addHost = (element: HTMLElement): (() => void) => {
-    hosts.frames.add(element)
-    element.setAttribute(INPUT_ATTRIBUTE, untrack(input).mode)
-    return () => {
-      hosts.frames.delete(element)
-    }
+    marked.host = element
+    element.setAttribute(INPUT_ATTRIBUTE, marked.mode)
   }
 
   const release = new Debouncer(() => setHeld(false), {wait: RELEASE_MS})
@@ -140,15 +113,9 @@ export function createLauncherLayout() {
   return {
     viewport,
     narrow,
-    fontsReady,
     held,
-    input,
-    animateNext: markPointer,
     hold,
     host,
-    addHost,
-    frameHosts: (): ReadonlySet<HTMLElement> => hosts.frames,
-    markInput,
   }
 }
 
