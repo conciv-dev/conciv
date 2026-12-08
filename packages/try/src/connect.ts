@@ -8,6 +8,7 @@ import type {HarnessAdapter} from '@conciv/harness'
 import {CONNECT_FIRST_PORT, CONNECT_LAST_PORT} from '@conciv/types/connect-ports'
 import {seedWorkspace} from './seed-workspace.js'
 import {CONNECT_SYSTEM_PROMPT} from './system-prompt.js'
+import {writeEventToStderr} from './log.js'
 import {tryErrors} from '@conciv/errors'
 
 const DEFAULT_ORIGIN = 'https://conciv.dev'
@@ -73,6 +74,7 @@ export async function runConnect(opts: ConnectOpts): Promise<Engine> {
         allowedOrigins: [opts.origin ?? DEFAULT_ORIGIN],
         onClientRequest: () => onEvent({type: 'client-connected'}),
         onShutdown: opts.onShutdown,
+        logDrain: writeEventToStderr,
       })
       onEvent({type: 'started', port: engine.port, harness: adapter.id})
       return engine

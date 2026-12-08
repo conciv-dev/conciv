@@ -1,4 +1,4 @@
-import type {EvlogError} from 'evlog'
+import type {DrainContext, EvlogError} from 'evlog'
 import type {HomeDatabase} from '../core/database/home.js'
 import {randomUUID} from 'node:crypto'
 import {serveHono, type ServeFetch} from '@conciv/serve'
@@ -117,6 +117,7 @@ export type BackendOptions = {
   homeDir?: string
   configProvider?: ConfigProvider.ConfigProvider
   announce?: (announcement: LoginAnnouncement) => void
+  logDrain?: (context: DrainContext) => void
   clock?: Layer.Layer<never>
 
   harnesses?: readonly HarnessAdapter[]
@@ -314,6 +315,7 @@ export async function createBackend(opts: BackendOptions): Promise<Engine> {
     engineId,
     logs: savedLogs(cfg.logs, {home, stateDir: paths.dir}),
     logRetention: cfg.logRetention,
+    logDrain: opts.logDrain,
   })
   return inSpan(
     observability.tracer,

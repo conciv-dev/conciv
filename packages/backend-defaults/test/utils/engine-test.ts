@@ -17,6 +17,7 @@ import {
 import {createBackend} from '../../src/backend.js'
 import type {LoginAnnouncement} from '../../src/engine/engine-login.js'
 import type {ConcivConfig} from '@conciv/types/config-types'
+import type {DrainContext} from 'evlog'
 import {CONCIV_CLIENT_HEADER, CONCIV_ORIGIN_HEADER} from '@conciv/types/chat-types'
 import {CONCIV_AUTH_TOKEN_QUERY_PARAM} from '@conciv/types/rpc-types'
 import {Client} from '@modelcontextprotocol/sdk/client/index.js'
@@ -38,7 +39,11 @@ async function stopAll(running: Running[]): Promise<void> {
 type Fixtures = EngineFixtures & {
   engine: Engine
   launch: (config?: ConcivConfig, options?: EngineStart) => Promise<Launched>
-  announced: (announce: (announcement: LoginAnnouncement) => void, config?: ConcivConfig) => Promise<Engine>
+  announced: (
+    announce: (announcement: LoginAnnouncement) => void,
+    config?: ConcivConfig,
+    logDrain?: (context: DrainContext) => void,
+  ) => Promise<Engine>
   connect: (engine: Engine) => EngineClient
   untrusted: (engine: Engine, page?: SocketPage) => BrowserClient
   agentPath: (bins: string[]) => string
@@ -56,8 +61,8 @@ export const test: TestAPI<Fixtures> = base.extend<Fixtures>({
   },
   announced: async ({task: _task}, use) => {
     const started: StartedEngine[] = []
-    await use(async (announce, config) => {
-      const engine = await createEngine((start) => createBackend({...start, announce}), config)
+    await use(async (announce, config, logDrain) => {
+      const engine = await createEngine((start) => createBackend({...start, announce, logDrain}), config)
       started.push(engine)
       return engine
     })

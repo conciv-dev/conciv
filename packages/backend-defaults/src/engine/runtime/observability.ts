@@ -6,6 +6,7 @@ import {Cause, Config, ConfigProvider, Effect, Layer, ManagedRuntime, Option, ty
 import corePackage from '../../../package.json' with {type: 'json'}
 import {provideGlobalRoots} from './plugin-runtime.js'
 import {loggerLayer} from 'evlog/effect'
+import type {DrainContext} from 'evlog'
 import type {EffectiveLogs, Retention} from '@conciv/types/config-types'
 import type {Interface as LogSettingsInterface} from '../../util/observability/log-settings.js'
 import type {Interface as LogStoreInterface} from '../../util/observability/log-store.js'
@@ -28,6 +29,7 @@ function provideObservability(input: ObservabilityInput) {
           },
           input.logs,
           input.logRetention,
+          input.logDrain,
         ),
       ),
     ),
@@ -55,6 +57,7 @@ export type ObservabilityInput = {
   engineId: string
   logs?: EffectiveLogs
   logRetention?: Retention
+  logDrain?: (context: DrainContext) => void
 }
 
 function observabilityLayer(input: ObservabilityInput) {

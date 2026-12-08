@@ -27,7 +27,12 @@ function defaultRetention(): Retention {
 
 const UNSET = effectiveLogs({env: {}, project: {}, global: {}, config: {}})
 
-export function layer(options: Options, logs: EffectiveLogs = UNSET, retention?: Retention) {
+export function layer(
+  options: Options,
+  logs: EffectiveLogs = UNSET,
+  retention?: Retention,
+  logDrain?: (context: DrainContext) => void,
+) {
   const app = {
     client: options.client ?? 'conciv',
     version: options.version ?? 'unknown',
@@ -44,6 +49,7 @@ export function layer(options: Options, logs: EffectiveLogs = UNSET, retention?:
       const drain = (context: DrainContext): void => {
         store.drain(context)
         otlp?.(context)
+        logDrain?.(context)
       }
       return LogSettings.layer(logs, {drain, service: 'conciv', environment: app.channel})
     }),
