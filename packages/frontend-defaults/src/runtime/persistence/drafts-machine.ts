@@ -1,11 +1,11 @@
 export const RETAINED_BLOB_GRACE_MS = 30_000
 
-export type DraftBlobSlot =
+type DraftBlobSlot =
   | {readonly status: 'permanent'; readonly blob: Blob; readonly url: string}
   | {readonly status: 'pinned'; readonly blob: Blob; readonly url: string}
   | {readonly status: 'grace'; readonly blob: Blob; readonly url: string; readonly attempt: number}
 
-export type DraftDocumentSlot = {
+type DraftDocumentSlot = {
   readonly storeId: number
   readonly latestMutation: number
   readonly revision: number
@@ -13,7 +13,7 @@ export type DraftDocumentSlot = {
   readonly saves: ReadonlyMap<number, ReadonlySet<string>>
 }
 
-export type DraftRetentionState = {
+type DraftRetentionState = {
   readonly nextAttempt: number
   readonly nextStoreId: number
   readonly latestStoreId: number | undefined
@@ -25,18 +25,7 @@ export type DraftRetentionState = {
 
 type DocumentRef = {readonly storeId: number; readonly key: string}
 
-export type DraftRetentionEvent =
-  | {readonly type: 'store.registered'}
-  | {readonly type: 'store.closed'}
-  | {
-      readonly type: 'blob.materialized'
-      readonly id: string
-      readonly blob: Blob
-      readonly url: string
-      readonly graceMs: number | undefined
-    }
-  | {readonly type: 'blob.touched'; readonly id: string; readonly graceMs: number | undefined}
-  | {readonly type: 'alias.recorded'; readonly from: string; readonly to: string}
+type DocumentEvent =
   | (DocumentRef & {
       readonly type: 'load.succeeded'
       readonly revision: number
@@ -59,14 +48,28 @@ export type DraftRetentionEvent =
   | (DocumentRef & {readonly type: 'save.aborted'; readonly attempt: number; readonly graceMs: number})
   | (DocumentRef & {readonly type: 'remove.started'})
   | (DocumentRef & {readonly type: 'remove.committed'; readonly attempt: number; readonly graceMs: number})
-  | {readonly type: 'grace.expired'; readonly id: string; readonly attempt: number}
 
-export type DraftRetentionEffect =
+export type DraftRetentionEvent =
+  | {readonly type: 'store.registered'}
+  | {readonly type: 'store.closed'}
+  | {
+      readonly type: 'blob.materialized'
+      readonly id: string
+      readonly blob: Blob
+      readonly url: string
+      readonly graceMs: number | undefined
+    }
+  | {readonly type: 'blob.touched'; readonly id: string; readonly graceMs: number | undefined}
+  | {readonly type: 'alias.recorded'; readonly from: string; readonly to: string}
+  | {readonly type: 'grace.expired'; readonly id: string; readonly attempt: number}
+  | DocumentEvent
+
+type DraftRetentionEffect =
   | {readonly type: 'timer.arm'; readonly id: string; readonly attempt: number; readonly delayMs: number}
   | {readonly type: 'timer.cancel'; readonly id: string}
   | {readonly type: 'url.revoke'; readonly url: string}
 
-export type DraftRetentionTransition = {
+type DraftRetentionTransition = {
   readonly state: DraftRetentionState
   readonly effects: readonly DraftRetentionEffect[]
 }
@@ -89,8 +92,15 @@ export function transitionDraftRetention(
   state: DraftRetentionState,
   event: DraftRetentionEvent,
 ): DraftRetentionTransition {
-  if (event.type === 'store.closed') return closed(state)
+  if (state.closed) return whileClosed(state, event)
+  if (event.type === 'store.closed') return releaseUnpinned(state)
+  return transitionOpen(state, event)
+}
 
+function transitionOpen(
+  state: DraftRetentionState,
+  event: Exclude<DraftRetentionEvent, {type: 'store.closed'}>,
+): DraftRetentionTransition {
   if (event.type === 'store.registered')
     return {state: {...state, nextStoreId: state.nextStoreId + 1, latestStoreId: state.nextStoreId}, effects: none}
 
@@ -102,8 +112,11 @@ export function transitionDraftRetention(
 
   if (event.type === 'grace.expired') return expired(state, event.id, event.attempt)
 
-  const name = documentName(event)
+  return transitionDocument(state, event)
+}
 
+function transitionDocument(state: DraftRetentionState, event: DocumentEvent): DraftRetentionTransition {
+  const name = documentName(event)
   const doc = state.documents.get(name) ?? {
     storeId: event.storeId,
     latestMutation: 0,
@@ -111,6 +124,7 @@ export function transitionDraftRetention(
     committed: new Set(),
     saves: new Map(),
   }
+
   if (event.type === 'save.started') {
     const attempt = state.nextAttempt
     const saves = new Map(doc.saves).set(attempt, resolveIds(state, event.ids))
@@ -147,6 +161,15 @@ export function transitionDraftRetention(
     )
   }
 
+  return transitionSave(state, name, doc, event)
+}
+
+function transitionSave(
+  state: DraftRetentionState,
+  name: string,
+  doc: DraftDocumentSlot,
+  event: Extract<DocumentEvent, {type: 'save.referenced' | 'save.committed' | 'save.aborted'}>,
+): DraftRetentionTransition {
   const current = doc.saves.get(event.attempt)
 
   if (!current) return {state, effects: none}
@@ -154,9 +177,9 @@ export function transitionDraftRetention(
   if (event.type === 'save.referenced') {
     if (doc.latestMutation !== event.attempt) return {state, effects: none}
 
-    const ids = new Set([...current, ...resolveIds(state, event.ids)])
+    const nextIds = new Set([...current, ...resolveIds(state, event.ids)])
 
-    return reconcile(state, name, {...doc, saves: new Map(doc.saves).set(event.attempt, ids)}, event.graceMs)
+    return reconcile(state, name, {...doc, saves: new Map(doc.saves).set(event.attempt, nextIds)}, event.graceMs)
   }
 
   const saves = new Map(doc.saves)
@@ -170,6 +193,40 @@ export function transitionDraftRetention(
     {...doc, revision: state.nextAttempt, saves, committed: resolveIds(state, event.ids)},
     event.graceMs,
   )
+}
+
+function whileClosed(state: DraftRetentionState, event: DraftRetentionEvent): DraftRetentionTransition {
+  if (event.type === 'store.closed' || event.type === 'blob.touched') return {state, effects: none}
+
+  if (event.type === 'blob.materialized') {
+    if (state.blobs.has(event.id) || !referencedInSaves(state.documents, event.id)) {
+      return {state, effects: [{type: 'url.revoke', url: event.url}]}
+    }
+    const blobs = new Map(state.blobs).set(event.id, {status: 'pinned', blob: event.blob, url: event.url})
+    return {state: {...state, blobs}, effects: none}
+  }
+
+  const next = transitionOpen(state, event)
+  return releaseUnpinned(next.state)
+}
+
+function releaseUnpinned(state: DraftRetentionState): DraftRetentionTransition {
+  const documents = new Map([...state.documents].filter(([, doc]) => doc.saves.size > 0))
+  const blobs = new Map<string, DraftBlobSlot>()
+  const effects: DraftRetentionEffect[] = []
+  state.blobs.forEach((slot, id) => {
+    if (!state.closed && slot.status === 'grace') effects.push({type: 'timer.cancel', id})
+    if (referencedInSaves(documents, id)) {
+      blobs.set(id, {status: 'pinned', blob: slot.blob, url: slot.url})
+      return
+    }
+    effects.push({type: 'url.revoke', url: slot.url})
+  })
+  const aliases = new Map([...state.aliases].filter(([, target]) => blobs.has(target)))
+  return {
+    state: {...state, closed: true, documents, blobs, aliases},
+    effects,
+  }
 }
 
 export function selectRetainedBlob(state: DraftRetentionState, id: string) {
@@ -203,27 +260,6 @@ export function selectBlobStoreId(state: DraftRetentionState, id: string) {
   return owner?.storeId ?? state.latestStoreId
 }
 
-function closed(state: DraftRetentionState): DraftRetentionTransition {
-  if (state.closed) return {state, effects: none}
-  const documents = new Map([...state.documents].filter(([, doc]) => doc.saves.size > 0))
-  const blobs = new Map<string, DraftBlobSlot>()
-  const effects: DraftRetentionEffect[] = []
-  state.blobs.forEach((slot, id) => {
-    if (referencedInSaves(documents, id)) {
-      blobs.set(id, {status: 'pinned', blob: slot.blob, url: slot.url})
-      if (slot.status === 'grace') effects.push({type: 'timer.cancel', id})
-      return
-    }
-    if (slot.status === 'grace') effects.push({type: 'timer.cancel', id})
-    effects.push({type: 'url.revoke', url: slot.url})
-  })
-  const aliases = new Map([...state.aliases].filter(([, target]) => blobs.has(target)))
-  return {
-    state: {...state, closed: true, documents, blobs, aliases},
-    effects,
-  }
-}
-
 function materialized(
   state: DraftRetentionState,
   event: Extract<DraftRetentionEvent, {type: 'blob.materialized'}>,
@@ -233,14 +269,6 @@ function materialized(
     const touch = touched(state, event.id, event.graceMs)
 
     return {state: touch.state, effects: [{type: 'url.revoke', url: event.url}, ...touch.effects]}
-  }
-
-  if (state.closed) {
-    if (!referencedInSaves(state.documents, event.id)) {
-      return {state, effects: [{type: 'url.revoke', url: event.url}]}
-    }
-    const blobs = new Map(state.blobs).set(event.id, {status: 'pinned', blob: event.blob, url: event.url})
-    return {state: {...state, blobs}, effects: none}
   }
 
   const blobs = new Map(state.blobs)
@@ -265,8 +293,8 @@ function materialized(
     effects: [{type: 'timer.arm', id: event.id, attempt, delayMs: event.graceMs}],
   }
 }
+
 function touched(state: DraftRetentionState, id: string, graceMs: number | undefined): DraftRetentionTransition {
-  if (state.closed) return {state, effects: none}
   const slot = state.blobs.get(id)
 
   if (!slot || slot.status === 'permanent') return {state, effects: none}
@@ -286,6 +314,7 @@ function touched(state: DraftRetentionState, id: string, graceMs: number | undef
     effects: [{type: 'timer.arm', id, attempt, delayMs: graceMs}],
   }
 }
+
 function aliased(state: DraftRetentionState, from: string, to: string): DraftRetentionTransition {
   if (from === to || state.aliases.get(from) === to) return {state, effects: none}
 
@@ -316,30 +345,11 @@ function reconcile(
   graceMs: number,
 ): DraftRetentionTransition {
   const previous = state.documents.get(name)
-  const documents = new Map(state.documents)
-  if (state.closed && doc.saves.size === 0) documents.delete(name)
-  else documents.set(name, doc)
+  const documents = new Map(state.documents).set(name, doc)
   const touchedIds = new Set([...ids(previous), ...ids(doc)])
   const blobs = new Map(state.blobs)
   const effects: DraftRetentionEffect[] = []
   let attempt = state.nextAttempt
-
-  if (state.closed) {
-    touchedIds.forEach((id) => {
-      const slot = blobs.get(id)
-      if (!slot || referencedInSaves(documents, id)) return
-      blobs.delete(id)
-      if (slot.status === 'grace') effects.push({type: 'timer.cancel', id})
-      effects.push({type: 'url.revoke', url: slot.url})
-    })
-    const aliases = effects.length
-      ? new Map([...state.aliases].filter(([, target]) => blobs.has(target)))
-      : state.aliases
-    return {
-      state: {...state, nextAttempt: attempt, documents, blobs: effects.length ? blobs : state.blobs, aliases},
-      effects,
-    }
-  }
 
   touchedIds.forEach((id) => {
     const slot = blobs.get(id)
