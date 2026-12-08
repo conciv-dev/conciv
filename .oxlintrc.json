@@ -857,7 +857,6 @@
         ]
       }
     },
-    // CI runs @internal/publish from source before anything is built, so it cannot import the built @internal/log and keeps its own logger (publish/src/log.ts).
     {
       "files": ["packages/publish/**"],
       "rules": {
