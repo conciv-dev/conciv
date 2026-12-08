@@ -169,7 +169,7 @@ export function UiAgentHost(props: ParentProps) {
   const history = createHistory({agent: {...agent, registry: tracked}, guarded})
 
   const historyStep = async (request: HistoryRequest) => {
-    log.info(`history ${request.op}`, {action: 'agent', op: request.op})
+    log.info('the agent moved through the history', {action: 'agent', op: request.op})
     const own = new Set(request.own)
     const owns = (entry: HistoryEntry) => {
       if (entry.source !== 'agent') return true

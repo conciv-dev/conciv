@@ -41,7 +41,7 @@ export const designCacheLayer = (storage: Pick<PluginContext['storage'], 'get' |
           if (typeof stored !== 'string') return null
           const decoded = yield* Schema.decodeUnknownEffect(Cached)(stored).pipe(
             Effect.catch((cause) =>
-              Effect.as(Log.warn(`design cache ${entry} does not decode, read again`, {cause}), null),
+              Effect.as(Log.warn('a design cache entry does not decode, read again', {entry, cause}), null),
             ),
           )
           if (decoded === null) return null
@@ -49,7 +49,10 @@ export const designCacheLayer = (storage: Pick<PluginContext['storage'], 'get' |
             .readFile(decoded.image)
             .pipe(
               Effect.catch((cause) =>
-                Effect.as(Log.warn(`design cache image ${decoded.image} is unreadable, read again`, {cause}), null),
+                Effect.as(
+                  Log.warn('a design cache image is unreadable, read again', {image: decoded.image, cause}),
+                  null,
+                ),
               ),
             )
           if (bytes === null) return null

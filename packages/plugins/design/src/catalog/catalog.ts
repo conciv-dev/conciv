@@ -239,7 +239,7 @@ export const catalogLayer = (input: {readonly cwd: string; readonly options: Opt
               ? Effect.succeed([])
               : Effect.try(() => TokenMachine.tokensIn(file, css.value)).pipe(
                   Effect.catch((cause) =>
-                    Effect.as(Log.warn(`design skipped the tokens of ${file}: it does not parse`, {cause}), []),
+                    Effect.as(Log.warn('design skipped the tokens of a file: it does not parse', {file, cause}), []),
                   ),
                 ),
           ),

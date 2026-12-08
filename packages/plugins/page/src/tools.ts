@@ -167,7 +167,7 @@ export const register = Effect.fn('PageTools.register')(function* (
 })
 
 function warned<E>(write: Effect.Effect<void, E>, message: string) {
-  return write.pipe(Effect.catchCause((cause) => Log.warn(message, {cause})))
+  return write.pipe(Effect.catchCause((cause) => Log.warn('a page tool step failed', {detail: message, cause})))
 }
 
 function declared(name: string, error: Tool.Error): Tool.Error {

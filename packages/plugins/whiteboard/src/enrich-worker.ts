@@ -12,7 +12,7 @@ type CommentChange = Extract<WhiteboardEvent, {table: 'comments'}>
 const isCommentChange = (event: WhiteboardEvent): event is CommentChange => event.table === 'comments'
 
 const reportUnenriched = (id: string) => (error: unknown) =>
-  Log.error(`[whiteboard] comment ${id} was not enriched`, {cause: error})
+  Log.error('[whiteboard] a comment was not enriched', {commentId: id, cause: error})
 
 const enrichRow = (store: Store, resolver: LoadResolver, room: string, row: CommentRow) =>
   Effect.gen(function* () {

@@ -35,7 +35,7 @@ export function NoticeSurface(): JSX.Element {
 export function useReportFailure(): (message: string, error: unknown) => void {
   const notices = useNotices()
   return (message, error) => {
-    log.error(message, {action: 'notice', cause: error})
+    log.error('a failure was reported to the user', {action: 'notice', detail: message, cause: error})
     notices.notify(message, {tone: 'danger', key: message, description: errorFix(error)})
   }
 }

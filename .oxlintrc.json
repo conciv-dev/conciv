@@ -59,8 +59,28 @@
           "packages/frontend-*/**",
           "packages/app/**",
           "packages/ui-kit-*/**",
-          "packages/plugins/*/src/**/*.tsx"
+          "packages/plugins/*/src/**/*.tsx",
+          "packages/plugins/design/src/page/**",
+          "packages/plugins/page/src/capture.ts",
+          "packages/plugins/page/src/operations.ts",
+          "packages/plugins/recorder/src/solid-runtime.ts",
+          "packages/plugins/tanstack/src/devtools-flight.ts",
+          "packages/plugins/tanstack/src/solid-runtime.ts",
+          "packages/plugins/whiteboard/src/svg-convert.ts"
         ],
+        "outsideUnits": {
+          "packages/backend-defaults/src/ai/chat-stores.ts": "the chat stores run their drizzle queries as promises for the AI SDK's store interface; a query logs nothing, and the turn that calls them is the unit",
+          "packages/backend-defaults/src/stores.ts": "drizzle queries of the chat run rows; a query logs nothing",
+          "packages/backend-defaults/src/db/read-model.ts": "one drizzle query; it logs nothing",
+          "packages/backend-defaults/src/engine/sessions/session-rows.ts": "drizzle queries of the session rows; a query logs nothing, and its callers' units hold their lines",
+          "packages/backend-defaults/src/code-mode.ts": "partitions capabilities with synchronous Effect.try and runs the in-memory tool search; no services and no log lines",
+          "packages/backend-defaults/src/engine/config.ts": "reads the config before any engine runtime exists",
+          "packages/backend-defaults/src/engine/lib/engine-env.ts": "reads the process env and the conciv home before any engine runtime exists",
+          "packages/backend-app-api/src/core/integration.ts": "reads one env value through the ConfigProvider synchronously; it logs nothing",
+          "packages/harness/src/_shared/optional-config.ts": "reads one optional config value synchronously; it logs nothing",
+          "packages/harness/src/init/claude/init.ts": "reads the Claude config dir from the env synchronously; it logs nothing",
+          "packages/backend-defaults/src/util/observability/log-store.ts": "the log store's drain counts dropped events; a unit there would log about logging"
+        },
         "pluginFiles": ["packages/plugins/*/src/**", "packages/plugins/*/test/**"]
       }
     ],
@@ -240,7 +260,8 @@
       "files": [
         "packages/plugins/page/src/machine.ts",
         "packages/plugins/page/src/connection.ts",
-        "packages/plugins/tanstack/src/rpc.ts"
+        "packages/plugins/tanstack/src/rpc.ts",
+        "packages/log/src/server/request-unit.ts"
       ],
       "rules": {
         "conciv/banned-vocabulary": "off"

@@ -111,7 +111,8 @@ function checkMarks({elements, marked}: {elements: Element[]; marked: WeakSet<El
         const near =
           name.startsWith('data-agent-') && !marks.includes(name) && marks.find((mark) => distance(name, mark) <= 2)
         if (near) {
-          log.warn(`${name} isn't an agent mark, so it does nothing. Did you mean ${near}?`, {
+          log.warn("a name isn't an agent mark, so it does nothing", {
+            suggestion: near,
             action: 'agent',
             mark: name,
           })

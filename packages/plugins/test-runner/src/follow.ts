@@ -52,7 +52,12 @@ const followTestRun = Effect.fn('TestRunner.follow')(function* (
   const perform = (effect: TestRunnerFollowMachine.FollowEffect): Effect.Effect<void> => {
     if (effect.type === 'apply')
       return SubscriptionRef.update(view, (current) => transitionRunView(current, effect.action))
-    if (effect.type === 'log') return Log.error(effect.message, {plugin: 'test-runner', cause: effect.error})
+    if (effect.type === 'log')
+      return Log.error('following the test run failed', {
+        plugin: 'test-runner',
+        detail: effect.message,
+        cause: effect.error,
+      })
     return FiberHandle.run(reads, read(effect.attempt)).pipe(Effect.asVoid)
   }
 

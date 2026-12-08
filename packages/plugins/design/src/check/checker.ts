@@ -200,7 +200,9 @@ export const checkerLayer = (input: {
                   catalog.resolves(lookup.from, lookup.specifier).pipe(
                     Effect.catch((failure) =>
                       Effect.as(
-                        Log.warn(`design could not resolve ${lookup.specifier} from ${lookup.from}`, {
+                        Log.warn('design could not resolve a module', {
+                          specifier: lookup.specifier,
+                          from: lookup.from,
                           cause: failure,
                         }),
                         false,

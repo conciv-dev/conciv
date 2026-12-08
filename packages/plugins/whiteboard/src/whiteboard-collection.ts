@@ -95,12 +95,12 @@ const buildSync = <Row extends object>(deps: {
         const messages = yield* feed.follow(table)
         yield* feed.opened
         yield* load(false).pipe(
-          Effect.catch((failure) => Log.error(`the ${table} rows could not be loaded`, {cause: failure})),
+          Effect.catch((failure) => Log.error('the whiteboard rows could not be loaded', {table, cause: failure})),
         )
         params.markReady()
         yield* Stream.runForEach(messages, (message) =>
           apply(message).pipe(
-            Effect.catch((failure) => Log.error(`a ${table} change could not be applied`, {cause: failure})),
+            Effect.catch((failure) => Log.error('a whiteboard change could not be applied', {table, cause: failure})),
           ),
         )
       }).pipe(Effect.scoped)

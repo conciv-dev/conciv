@@ -15,6 +15,9 @@ const EFFECT_LOG_MEMBERS = [
   'withLogSpan',
 ]
 const BARE_RUNNERS = ['runFork', 'runPromise', 'runSync', 'runCallback']
+const LOG_LEVELS = ['trace', 'debug', 'info', 'warn', 'error', 'fatal']
+const LOG_NAMES = ['Log', 'log']
+const LOG_SOURCES = /^(?:@internal\/log|@conciv\/backend-plugin-api|@conciv\/frontend-plugin-api)(?:\/|$)/
 const LOG_REFERENCES = ['MinimumLogLevel', 'CurrentLogAnnotations']
 const SERVER_ENTRY = '@internal/log/server'
 const LOG_PACKAGE = /^@internal\/log(?:\/|$)/
@@ -61,6 +64,7 @@ function readOptions(context) {
     consoleFiles: options.consoleFiles ?? [],
     browserFiles: options.browserFiles ?? [],
     pluginFiles: options.pluginFiles ?? [],
+    outsideUnits: Object.keys(options.outsideUnits ?? {}),
   }
 }
 
@@ -68,8 +72,54 @@ function findEffectViolation(kind, member, filename, options) {
   if (kind === 'Logger') return 'logger'
   if (kind === 'References') return LOG_REFERENCES.includes(member) ? 'logReference' : undefined
   if (EFFECT_LOG_MEMBERS.includes(member)) return 'effectLog'
-  if (BARE_RUNNERS.includes(member) && matchesAny(filename, options.engineFiles)) return 'bareRun'
+  if (BARE_RUNNERS.includes(member) && isEngineWork(filename, options)) return 'bareRun'
   return undefined
+}
+
+function isEngineWork(filename, options) {
+  return (
+    matchesAny(filename, options.engineFiles) &&
+    !matchesAny(filename, options.browserFiles) &&
+    !matchesAny(filename, options.outsideUnits)
+  )
+}
+
+function isImportedLog(identifier, sourceCode) {
+  if (!LOG_NAMES.includes(identifier.name)) return false
+  const definition = resolveDefinition(identifier, sourceCode)
+  if (definition?.type !== 'ImportBinding') return false
+  return LOG_SOURCES.test(definition.parent.source.value)
+}
+
+function isLogObject(object, sourceCode) {
+  if (isIdentifier(object)) return isImportedLog(object, sourceCode)
+  return (
+    object.type === 'MemberExpression' &&
+    !object.computed &&
+    isIdentifier(object.property) &&
+    object.property.name === 'log'
+  )
+}
+
+function isLevel(node) {
+  if (!node.computed) return isIdentifier(node.property) && LOG_LEVELS.includes(node.property.name)
+  return !(node.property.type === 'Literal' && !LOG_LEVELS.includes(node.property.value))
+}
+
+function isConstantSentence(argument) {
+  if (argument.type === 'Literal') return typeof argument.value === 'string'
+  if (argument.type === 'ConditionalExpression')
+    return isConstantSentence(argument.consequent) && isConstantSentence(argument.alternate)
+  return argument.type === 'TemplateLiteral' && argument.expressions.length === 0
+}
+
+function checkCall(node, context) {
+  const callee = node.callee
+  if (callee.type !== 'MemberExpression' || !isLevel(callee)) return
+  if (!isLogObject(callee.object, context.sourceCode)) return
+  const [message] = node.arguments
+  if (message === undefined || isConstantSentence(message)) return
+  context.report({node: message, messageId: 'dataInMessage'})
 }
 
 function checkMember(node, context, options) {
@@ -116,6 +166,8 @@ export default {
       serverInBrowser:
         '@internal/log/server is Node only and this file runs in a browser. Import `@internal/log` or `@internal/log/client`.',
       logInPlugin: 'A plugin logs through its plugin API (`Log` from the plugin API), never `{{source}}` directly.',
+      dataInMessage:
+        "A log message is a constant sentence: pass a string literal, and put the data in the fields (`Log.warn('a job could not reach its session', {jobId, cause})`). A message from another library goes in a field such as `detail`.",
     },
     schema: [
       {
@@ -125,6 +177,7 @@ export default {
           consoleFiles: {type: 'array', items: {type: 'string'}},
           browserFiles: {type: 'array', items: {type: 'string'}},
           pluginFiles: {type: 'array', items: {type: 'string'}},
+          outsideUnits: {type: 'object', additionalProperties: {type: 'string', minLength: 1}},
         },
         additionalProperties: false,
       },
@@ -134,6 +187,7 @@ export default {
     return {
       MemberExpression: (node) => checkMember(node, context, readOptions(context)),
       ImportDeclaration: (node) => checkImport(node, context, readOptions(context)),
+      CallExpression: (node) => checkCall(node, context),
     }
   },
 }

@@ -681,7 +681,8 @@ export function settleKeptSave(appData: AppData, keep: DraftWriteChain, sessionI
 
 export async function keepDraftImage(drafts: DraftStore, file: File): Promise<BlobReference | undefined> {
   if (file.size > MAX_INLINE_BYTES) {
-    log.warn(`the file is over ${MAX_INLINE_BYTES} bytes, so the local draft keeps no copy of it`, {
+    log.warn('the file is over the inline limit, so the local draft keeps no copy of it', {
+      limitBytes: MAX_INLINE_BYTES,
       action: 'drafts',
       name: file.name,
     })

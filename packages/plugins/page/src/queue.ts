@@ -121,7 +121,9 @@ export const makeQueues = Effect.fn('PageQueue.makeQueues')(function* (deps: {
         args,
       })
     }).pipe(
-      Effect.catchCause((cause) => Log.warn(`Journaling queued action ${index} of ${entry.queueId} failed`, {cause})),
+      Effect.catchCause((cause) =>
+        Log.warn('journaling a queued page action failed', {index, queueId: entry.queueId, cause}),
+      ),
     )
 
   const land = (entry: QueueEntry, index: number, queued: {tool: string} | undefined, settlement: RequestSettlement) =>

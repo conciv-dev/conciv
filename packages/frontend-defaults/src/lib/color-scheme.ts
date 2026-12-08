@@ -97,7 +97,9 @@ export function createHostTheme(mountHost: Element | undefined, choice: Accessor
   createEffect(() => {
     const declared = host.declaredSkin
     if (declared.length === 0 || isSkinName(declared)) return
-    log.warn(`unknown ${SKIN_PROPERTY} value; falling back to the "${DEFAULT_SKIN_NAME}" skin.`, {
+    log.warn('unknown skin value; falling back to the default skin', {
+      property: SKIN_PROPERTY,
+      fallback: DEFAULT_SKIN_NAME,
       action: 'skin',
       skin: declared,
     })

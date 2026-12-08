@@ -12,6 +12,7 @@ const options = [
     consoleFiles: ['packages/cli/src/run.ts'],
     browserFiles: ['packages/client/**', 'packages/plugins/*/src/**/*.tsx'],
     pluginFiles: ['packages/plugins/*/src/**'],
+    outsideUnits: {'packages/backend-defaults/src/db/**': 'drizzle queries log nothing'},
   },
 ]
 const source = '/repo/packages/frontend-defaults/src/app.ts'
@@ -29,6 +30,30 @@ tester.run('one-way-to-log', rule, {
     {name: 'an Effect that is not a log call', code: `${effect}Effect.map(read, size)`, filename: engine, options},
     {name: 'a bare runner outside engine files', code: `${effect}Effect.runPromise(read)`, filename: source, options},
     {name: 'a runtime runner in engine files', code: 'runtime.runPromise(read)', filename: engine, options},
+    {
+      name: 'a bare runner in a file listed outside units',
+      code: `${effect}Effect.runPromise(query)`,
+      filename: '/repo/packages/backend-defaults/src/db/read-model.ts',
+      options,
+    },
+    {
+      name: 'a bare runner in a browser file of an engine package',
+      code: `${effect}Effect.runFork(follow)`,
+      filename: '/repo/packages/client/src/a.ts',
+      options: [{...options[0], engineFiles: ['packages/**']}],
+    },
+    {
+      name: 'constant messages',
+      code: "import {Log, log} from '@internal/log'\nLog.warn('a job could not reach its session', {jobId})\nlog.info(`the engine started`)\nctx.log.error('the canvas failed to open', {cause})\nlog.info(ok ? 'an act ran' : 'an act failed')",
+      filename: engine,
+      options,
+    },
+    {
+      name: 'a log object that is not the log package',
+      code: 'const log = makeLogger()\nlog.info(message)',
+      filename: engine,
+      options,
+    },
     {name: 'a local Effect object', code: 'const Effect = {log}\nEffect.log(1)', filename: engine, options},
     {name: 'a reference that is not a log one', code: `${effect}References.Scheduler`, filename: engine, options},
     {
@@ -117,6 +142,19 @@ tester.run('one-way-to-log', rule, {
       filename: '/repo/packages/client/src/a.ts',
       options,
       errors: [{messageId: 'serverInBrowser'}],
+    },
+    {
+      name: 'messages that hold data',
+      code: "import {Log, log} from '@internal/log'\nimport {Log as PluginLog} from '@conciv/backend-plugin-api/effect'\nLog.warn(`Job ${id} could not reach its session`)\nlog.error(message)\nctx.log.warn(error.message, {cause})\ncapture.log.info(`[ai] ${message}`)\nlog[level](message)",
+      filename: engine,
+      options,
+      errors: [
+        {messageId: 'dataInMessage'},
+        {messageId: 'dataInMessage'},
+        {messageId: 'dataInMessage'},
+        {messageId: 'dataInMessage'},
+        {messageId: 'dataInMessage'},
+      ],
     },
     {
       name: 'the log package in a plugin',

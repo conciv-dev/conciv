@@ -33,7 +33,9 @@ export const makePendingDrain = Effect.fn('whiteboard.pendingDrain')(function* (
         rows,
         row.id,
         work.claim(row).pipe(
-          Effect.catchCause((cause) => Log.error(`claiming ${label} failed`, {cause}).pipe(Effect.as(false))),
+          Effect.catchCause((cause) =>
+            Log.error('claiming a drained row failed', {row: label, cause}).pipe(Effect.as(false)),
+          ),
           Effect.flatMap((claimed) => offer({type: 'claimed', id: row.id, attempt, claimed})),
         ),
       )
@@ -42,7 +44,7 @@ export const makePendingDrain = Effect.fn('whiteboard.pendingDrain')(function* (
         rows,
         row.id,
         work.perform(row).pipe(
-          Effect.catchCause((cause) => Log.error(`running ${label} failed`, {cause})),
+          Effect.catchCause((cause) => Log.error('running a drained row failed', {row: label, cause})),
           Effect.andThen(offer({type: 'ran', id: row.id, attempt})),
         ),
       )
@@ -50,7 +52,7 @@ export const makePendingDrain = Effect.fn('whiteboard.pendingDrain')(function* (
       rows,
       row.id,
       work.remove(row).pipe(
-        Effect.tapError((failure) => Log.warn(`removing ${label} failed; retrying`, {cause: failure})),
+        Effect.tapError((failure) => Log.warn('removing a drained row failed; retrying', {row: label, cause: failure})),
         Effect.retry(retry),
         Effect.andThen(offer({type: 'removed', id: row.id, attempt})),
       ),

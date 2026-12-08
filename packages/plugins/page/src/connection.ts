@@ -219,12 +219,12 @@ export const make = Effect.fn('PageConnection.make')(function* (
       Effect.timeoutOption(Duration.millis(permissionSyncTimeoutMs)),
       Effect.flatMap(
         Option.match({
-          onNone: () => Log.warn(`Page permission sync for ${sessionId} timed out`),
+          onNone: () => Log.warn('the page permission sync timed out', {sessionId}),
           onSome: () => Effect.void,
         }),
       ),
       Effect.catchIf(sessionNotFound, () => Effect.void),
-      Effect.catchCause((cause) => Log.warn(`Page permission sync for ${sessionId} failed`, {cause})),
+      Effect.catchCause((cause) => Log.warn('the page permission sync failed', {sessionId, cause})),
     )
 
   const emitCancel = (tabId: string, requestId: string) =>
@@ -422,7 +422,7 @@ export const make = Effect.fn('PageConnection.make')(function* (
           result,
         }),
       ),
-      Effect.catchCause((cause) => Log.warn(`Announcing queue ${started.queueId} failed`, {cause})),
+      Effect.catchCause((cause) => Log.warn('announcing a page queue failed', {queueId: started.queueId, cause})),
       Effect.forkIn(work),
     )
     return yield* Effect.uninterruptibleMask((restore) =>

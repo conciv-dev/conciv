@@ -85,7 +85,7 @@ function widgetCommand(command: string, run: () => Promise<void>) {
 function warnOnFailure<A>(step: Effect.Effect<A, Error>): Effect.Effect<void> {
   return step.pipe(
     Effect.asVoid,
-    Effect.catch((error) => Log.warn(error.message, {plugin: 'ios', part: 'client'})),
+    Effect.catch((error) => Log.warn('the iOS client failed', {plugin: 'ios', part: 'client', cause: error})),
   )
 }
 

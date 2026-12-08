@@ -352,7 +352,7 @@ function acquireEngine(
             catch: (cause) => unpluginErrors.ENGINE_STOP_FAILED(causeFrom(cause)),
           }).pipe(
             Effect.catch((failure) =>
-              Effect.sync(() => log.error(failure.message, {action: 'unplugin', cause: failure})),
+              Effect.sync(() => log.error('the unplugin failed', {action: 'unplugin', cause: failure})),
             ),
           ),
         (settle) =>

@@ -91,7 +91,7 @@ export const makeNativeClient = Effect.fn('ios.bridge.makeClient')(function* (op
         yield* PubSub.publish(signals, effect.signal)
         return
       }
-      yield* Log.warn(effect.message, {plugin: 'ios', part: 'bridge'})
+      yield* Log.warn('the iOS bridge warned', {plugin: 'ios', part: 'bridge', detail: effect.message})
     },
   )
 

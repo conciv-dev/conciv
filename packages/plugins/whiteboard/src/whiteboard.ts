@@ -45,7 +45,7 @@ const announcement = (event: WhiteboardEvent): Announcement => {
 }
 
 function reportUnannounced([name]: Announcement) {
-  return (error: unknown) => Log.error(`[whiteboard] a ${name} event was not announced`, {cause: error})
+  return (error: unknown) => Log.error('[whiteboard] an event was not announced', {event: name, cause: error})
 }
 
 export default Plugin.define({
@@ -77,7 +77,7 @@ export default Plugin.define({
       yield* ctx.session.hook('experimental.idle', ({sessionId}) =>
         autoCommitDraft(store, sessionId).pipe(
           Effect.catch((error) =>
-            Log.error(`[whiteboard] the draft of ${sessionId} was not committed`, {cause: error}),
+            Log.error('[whiteboard] a session draft was not committed', {sessionId, cause: error}),
           ),
         ),
       )

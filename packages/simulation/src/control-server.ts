@@ -136,7 +136,9 @@ export function start(options: StartOptions): Effect.Effect<Server, Error, Scope
     }),
     (server) =>
       Effect.tryPromise(() => closeAll(server, cleanups)).pipe(
-        Effect.catch((error) => Log.warn(`${options.label} did not close cleanly`, {cause: error})),
+        Effect.catch((error) =>
+          Log.warn('a simulation server did not close cleanly', {server: options.label, cause: error}),
+        ),
       ),
   ).pipe(
     Effect.tap((server) => Effect.sync(() => server.on('connection', accept))),

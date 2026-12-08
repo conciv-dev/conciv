@@ -147,7 +147,11 @@ export const makeCanvasPending = Effect.fn('whiteboard.canvasPending')(function*
         .when('settled'),
     ).pipe(
       Effect.catch((replyError) =>
-        Log.error(`the failure of pending ${row.kind} ${row.id} could not be answered`, {cause: replyError}),
+        Log.error('the failure of a pending row could not be answered', {
+          kind: row.kind,
+          rowId: row.id,
+          cause: replyError,
+        }),
       ),
     )
 
@@ -158,7 +162,7 @@ export const makeCanvasPending = Effect.fn('whiteboard.canvasPending')(function*
         Effect.tryPromise(() => db.bulkUpsertElements(row.stage === 'draft' ? 'draft' : 'live', rows)),
       ),
       Effect.catch((failure) =>
-        Log.error(`draining pending ${row.kind} ${row.id} failed`, {cause: failure}).pipe(
+        Log.error('draining a pending row failed', {kind: row.kind, rowId: row.id, cause: failure}).pipe(
           Effect.andThen(replyDrawFailure(row, readFailureReason(failure))),
         ),
       ),
@@ -192,7 +196,7 @@ export const makeCanvasPending = Effect.fn('whiteboard.canvasPending')(function*
       )
     }).pipe(
       Effect.scoped,
-      Effect.tapError((failure) => Log.error(`committing pending ${row.id} failed`, {cause: failure})),
+      Effect.tapError((failure) => Log.error('committing a pending row failed', {rowId: row.id, cause: failure})),
     )
 
   const draftExportElements = (scope: ExportScope): Effect.Effect<SceneElement[], unknown> =>
