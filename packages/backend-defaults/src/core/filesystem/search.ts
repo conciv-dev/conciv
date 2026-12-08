@@ -8,7 +8,7 @@ import * as Location from '@conciv/backend-app-api/core/location'
 import * as Ripgrep from '../ripgrep.js'
 import * as Protected from './protected.js'
 import {Log} from '@internal/log'
-import {unit} from '@internal/log/server'
+import {LogSettings, unit} from '@internal/log/server'
 
 export interface Interface {
   readonly find: (input: FileSystem.FindInput) => Effect.Effect<FileSystem.Entry[]>
@@ -52,6 +52,7 @@ const ripgrepLayer = Layer.effect(
     const location = yield* Location.Service
     const ripgrep = yield* Ripgrep.Service
     const scope = yield* Scope.Scope
+    const logSettings = yield* LogSettings.Service
     const clock = yield* Clock.Clock
     const home = Protected.isHome(location.directory)
     let index = emptyIndex()
@@ -97,6 +98,7 @@ const ripgrepLayer = Layer.effect(
           }),
         ),
         unit('files.index'),
+        Effect.provideService(LogSettings.Service, logSettings),
         Effect.forkIn(scope),
         Effect.flatMap(() => (initialized ? Effect.void : Deferred.await(attempt))),
       )

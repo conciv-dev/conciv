@@ -1,12 +1,19 @@
 import {Effect, Layer, ManagedRuntime} from 'effect'
 import type {WideEvent} from 'evlog'
 import {evlogLoggerLayer, type EvlogWrite} from '@internal/log'
-import {contextUnitRuntime, makeUnitRuntime} from '@internal/log/server'
+import {contextUnitRuntime, LogSettings, makeUnitRuntime} from '@internal/log/server'
+import {effectiveLogs} from '@conciv/types/config-types'
 import * as Observability from '../../src/util/observability.js'
 import type {EngineRuntime} from '../../src/engine/lib/logging.js'
 
+const UNITS_OFF = effectiveLogs({env: {level: 'off'}, project: {}, global: {}, config: {}})
+
 export function linesRuntime(write: EvlogWrite = () => undefined): EngineRuntime {
-  return contextUnitRuntime(Effect.runSync(Layer.build(evlogLoggerLayer({}, write)).pipe(Effect.scoped)))
+  const lines = Layer.mergeAll(
+    evlogLoggerLayer({}, write),
+    LogSettings.layer(UNITS_OFF, {drain: () => undefined, service: 'conciv', environment: 'test'}),
+  )
+  return contextUnitRuntime(Effect.runSync(Layer.build(lines).pipe(Effect.scoped)))
 }
 
 export type UnitsRuntime = {

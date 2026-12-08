@@ -12,6 +12,7 @@ import {Service, type Outcome} from '@conciv/backend-app-api/core/tab'
 import {tabErrors} from '@conciv/errors'
 import {TabTable} from '@conciv/backend-app-api/core/tab/sql'
 import {Log} from '@internal/log'
+import {eachInUnit, LogSettings} from '@internal/log/server'
 
 type Live = {
   readonly sessionId: SessionId
@@ -84,10 +85,12 @@ export const layer = Layer.effect(
         }),
       )
 
-    yield* bus.subscribe(SessionEvent.Deleted).pipe(
-      Stream.runForEach((event) => closeSession(event.data.sessionID)),
-      Effect.forkScoped({startImmediately: true}),
-    )
+    const logSettings = yield* LogSettings.Service
+    yield* eachInUnit(
+      (event) => `tabs.${event.type}`,
+      bus.subscribe(SessionEvent.Deleted),
+      (event) => closeSession(event.data.sessionID),
+    ).pipe(Effect.provideService(LogSettings.Service, logSettings), Effect.forkScoped({startImmediately: true}))
 
     yield* bus
       .subscribe([BrowserTabEvent.Opened, BrowserTabEvent.Updated, BrowserTabEvent.Closed, SessionEvent.Deleted])

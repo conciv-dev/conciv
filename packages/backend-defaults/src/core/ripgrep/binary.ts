@@ -9,7 +9,7 @@ import * as Global from '@conciv/backend-app-api/util/global'
 import {which} from '../util/which.js'
 import {causeFrom, ripgrepErrors} from '@conciv/errors'
 import {Log} from '@internal/log'
-import {unit} from '@internal/log/server'
+import {LogSettings, unit} from '@internal/log/server'
 
 const VERSION = '15.1.0'
 
@@ -80,6 +80,7 @@ export const layer = Layer.effect(
     const http = HttpClient.filterStatusOk(yield* HttpClient.HttpClient)
     const spawner = yield* ChildProcessSpawner
     const global = yield* Global.Service
+    const logSettings = yield* LogSettings.Service
     const bin = path.join(global.cache, 'bin')
     const findExecutable = (name: string) =>
       which(name, undefined, bin).pipe(Effect.provideService(FileSystem.FileSystem, fs))
@@ -157,7 +158,11 @@ export const layer = Layer.effect(
           yield* extract(archive, config, target)
           yield* fs.remove(archive, {force: true}).pipe(Effect.ignore)
           return target
-        }).pipe(Effect.mapError(failure), unit('ripgrep.install')),
+        }).pipe(
+          Effect.mapError(failure),
+          unit('ripgrep.install'),
+          Effect.provideService(LogSettings.Service, logSettings),
+        ),
       ),
     })
   }),

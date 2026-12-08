@@ -216,7 +216,7 @@ function admittedPty(deps: RpcDeps, ptyId: string, origin: string | null) {
 
 function requireLiveSession(deps: RpcDeps, sessionId: SessionId): Effect.Effect<void, EvlogError> {
   return Effect.gen(function* () {
-    const row = yield* Effect.promise(() => rowById(deps.chat.db, sessionId))
+    const row = yield* Effect.promise(() => rowById(deps.chat.rows, sessionId))
     if (row !== null && row.deletedAt === null) return
     return yield* Effect.fail(engineErrors.APPROVAL_DENIED({message: `session "${sessionId}" does not exist`}))
   })

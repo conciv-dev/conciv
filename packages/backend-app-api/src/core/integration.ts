@@ -3,6 +3,7 @@ import {ChildProcessSpawner} from 'effect/process/ChildProcessSpawner'
 import * as IntegrationSchema from '@conciv/protocol/schema/integration'
 import * as Identifier from '@conciv/protocol/schema/identifier'
 import type {EvlogError} from 'evlog'
+import {LogSettings} from '@internal/log/server'
 import * as Credential from './credential.js'
 import * as State from './state.js'
 import * as Bus from './bus.js'
@@ -260,6 +261,7 @@ export const layer = Layer.effect(
       })
 
     const lookup = (integrationId: Id) => state.get().integrations.get(integrationId)
+    const logSettings = yield* LogSettings.Service
 
     const {oauth, command} = yield* makeAttempts({
       scope,
@@ -272,7 +274,7 @@ export const layer = Layer.effect(
         lookup(integrationId)?.methods.find(
           (method): method is CommandMethod => method.type === 'command' && method.id === methodId,
         ),
-    })
+    }).pipe(Effect.provideService(LogSettings.Service, logSettings))
 
     return Service.of({
       transform: state.transform,

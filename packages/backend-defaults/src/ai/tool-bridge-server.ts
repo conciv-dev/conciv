@@ -193,7 +193,7 @@ async function provisionToolServer(
         permission: promptPermission(options.permission, ask, options.threadId, signal, tracer),
       })
     answer(coreFor, request, response, tracer).catch((error: unknown) => {
-      void runtime.runUnit('chat.turn', Log.error('[ai] the tool bridge request failed', {cause: error}))
+      void runtime.runUnit('tool-bridge.request', Log.error('[ai] the tool bridge request failed', {cause: error}))
       if (!response.headersSent) response.writeHead(500)
       response.end()
     })

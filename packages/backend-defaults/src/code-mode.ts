@@ -1,6 +1,7 @@
 import {Script} from 'node:vm'
 import {z} from 'zod'
 import {Cause, Effect, Exit, Option, Result, Schema} from 'effect'
+import type {UnitRuntime} from '@internal/log/server'
 import {partition} from 'es-toolkit'
 import type {Maker} from '@conciv/protocol/schema/identifier'
 import {EvlogError} from 'evlog'
@@ -374,19 +375,30 @@ function visibleTool(capability: CodeCapability): CodeModeToolRuntime.VisibleToo
 
 type SandboxSearch = (input: unknown) => Promise<unknown>
 
-function sandboxDiscovery(capabilities: readonly CodeCapability[]): {
+type SearchRunner = Pick<UnitRuntime<never>, 'runUnit'>
+
+function sandboxIndex(capabilities: readonly CodeCapability[]) {
+  const searchIndex = CodeModeToolRuntime.prepare(capabilities.map(visibleTool))
+  const inventory = catalogInventory(
+    capabilities,
+    searchIndex.map((entry) => entry.description),
+  )
+  return {searchIndex, inventory}
+}
+
+function sandboxDiscovery(
+  capabilities: readonly CodeCapability[],
+  runner: SearchRunner,
+): {
   inventory: CodeModeCatalog.Inventory
   search: SandboxSearch
 } {
-  const searchIndex = CodeModeToolRuntime.prepare(capabilities.map(visibleTool))
+  const {searchIndex, inventory} = sandboxIndex(capabilities)
   const searchTool = CodeModeToolRuntime.makeSearchTool(searchIndex)
   const decode = Schema.decodeUnknownEffect(searchTool.input)
   return {
-    inventory: catalogInventory(
-      capabilities,
-      searchIndex.map((entry) => entry.description),
-    ),
-    search: (input) => Effect.runPromise(decode(input).pipe(Effect.flatMap(searchTool.execute))),
+    inventory,
+    search: (input) => runner.runUnit('codemode.search', decode(input).pipe(Effect.flatMap(searchTool.execute))),
   }
 }
 
@@ -443,22 +455,33 @@ export type ToolCatalog = {
   unavailable: UnavailableTool[]
 }
 
-function sandboxWrapper(name: string): Effect.Effect<string, EvlogError> {
-  return Effect.try({
-    try: () => new Script(`async function ${CODE_MODE_EXTERNAL_PREFIX}${name}(input) {}`),
-    catch: (cause) => aiErrors.TOOL_NOT_BINDABLE({tool: name, reason: failureText(cause)}),
-  }).pipe(Effect.as(name))
+function partitionResults<T, A, E>(items: readonly T[], check: (item: T) => Result.Result<A, E>): [A[], E[]] {
+  const results = items.map(check)
+  return [
+    results.filter(Result.isSuccess).map((result) => result.success),
+    results.filter(Result.isFailure).map((result) => result.failure),
+  ]
 }
 
-function wrapped(capability: CodeCapability): Effect.Effect<CodeCapability, UnavailableTool> {
-  return sandboxWrapper(capability.name).pipe(
-    Effect.as(capability),
-    Effect.mapError((error) => ({name: capability.name, error})),
-  )
+function sandboxWrapper(name: string): Result.Result<string, EvlogError> {
+  return Result.try({
+    try: () => {
+      new Script(`async function ${CODE_MODE_EXTERNAL_PREFIX}${name}(input) {}`)
+      return name
+    },
+    catch: (cause) => aiErrors.TOOL_NOT_BINDABLE({tool: name, reason: failureText(cause)}),
+  })
+}
+
+function wrapped(capability: CodeCapability): Result.Result<CodeCapability, UnavailableTool> {
+  return Result.mapBoth(sandboxWrapper(capability.name), {
+    onSuccess: () => capability,
+    onFailure: (error) => ({name: capability.name, error}),
+  })
 }
 
 function bindableTools(tools: readonly UnavailableTool[]): UnavailableTool[] {
-  return Effect.runSync(Effect.partition(tools, (tool) => sandboxWrapper(tool.name).pipe(Effect.as(tool))))[0]
+  return partitionResults(tools, (tool) => Result.map(sandboxWrapper(tool.name), () => tool))[0]
 }
 
 function offeredSplit(
@@ -467,7 +490,7 @@ function offeredSplit(
 ): {sandboxed: CodeCapability[]; direct: CodeCapability[]; unavailable: UnavailableTool[]} {
   const [readable, unreadable] = readableCapabilities(capabilities)
   const [candidates, direct] = partition(readable, (capability) => codeMode && capability.direct !== true)
-  const [sandboxed, unbound] = Effect.runSync(Effect.partition(candidates, wrapped))
+  const [sandboxed, unbound] = partitionResults(candidates, wrapped)
   return {sandboxed, direct, unavailable: [...unreadable, ...unbound]}
 }
 
@@ -483,9 +506,9 @@ function rejectedCapability({name, error}: UnavailableTool): CodeCapability {
   }
 }
 
-function readableSchemas(capability: CodeCapability): Effect.Effect<CodeCapability, UnavailableTool> {
-  if (capability.unavailable !== undefined) return Effect.fail({name: capability.name, error: capability.unavailable})
-  return Effect.try({
+function readableSchemas(capability: CodeCapability): Result.Result<CodeCapability, UnavailableTool> {
+  if (capability.unavailable !== undefined) return Result.fail({name: capability.name, error: capability.unavailable})
+  return Result.try({
     try: () => {
       describeSchemas(capability.inputSchema, capability.outputSchema)
       return capability
@@ -498,18 +521,19 @@ function readableSchemas(capability: CodeCapability): Effect.Effect<CodeCapabili
 }
 
 function readableCapabilities(capabilities: readonly CodeCapability[]): [CodeCapability[], UnavailableTool[]] {
-  return Effect.runSync(Effect.partition(capabilities, readableSchemas))
+  return partitionResults(capabilities, readableSchemas)
 }
 
 export function toolCatalog(capabilities: readonly CodeCapability[], codeMode: boolean): ToolCatalog {
   const {sandboxed, direct, unavailable} = offeredSplit(capabilities, codeMode)
-  return {inventory: sandboxed.length === 0 ? null : sandboxDiscovery(sandboxed).inventory, direct, unavailable}
+  return {inventory: sandboxed.length === 0 ? null : sandboxIndex(sandboxed).inventory, direct, unavailable}
 }
 
 export function chatToolSet(
   capabilities: readonly CodeCapability[],
   request: ToolRequest,
   codeMode: boolean,
+  runner: SearchRunner,
 ): ChatToolSet {
   const {sandboxed, direct: directed, unavailable} = offeredSplit(capabilities, codeMode)
   return {
@@ -517,7 +541,7 @@ export function chatToolSet(
     refusing: codeMode
       ? bindableTools(unavailable).map((tool) => chatTool(rejectedCapability(tool), request, true))
       : [],
-    ...(codeMode ? sandboxDiscovery(sandboxed) : {inventory: undefined, search: null}),
+    ...(codeMode ? sandboxDiscovery(sandboxed, runner) : {inventory: undefined, search: null}),
     codeMode: sandboxed.map((capability) => chatTool(capability, request, true)),
     direct: directed.map((capability) => chatTool(capability, request, false)),
     directed,

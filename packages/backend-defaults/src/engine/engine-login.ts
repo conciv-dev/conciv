@@ -214,7 +214,7 @@ export async function watchTrustedBrowsers(stateDir: string, runtime: EngineRunt
     trusted.hashes = await trustedHashes(stateDir, runtime)
   }
   const closeRevoked = (): void => {
-    runtime.forkUnit(
+    void runtime.runUnit(
       'login.trust-changed',
       promiseInUnit(() =>
         inTurn(reread).then(() => {

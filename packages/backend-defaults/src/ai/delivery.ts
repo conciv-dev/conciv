@@ -116,7 +116,7 @@ export function createDelivery({run, seenRun, debug, runtime}: DeliveryDeps): Ch
         params.messages,
       ).catch((error: unknown) =>
         runtime.forkUnit(
-          'chat.turn',
+          'chat.send',
           Log.error('[ai] a run failed outside its stream', {runId: params.runId, cause: error}),
         ),
       )

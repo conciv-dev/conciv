@@ -1,4 +1,5 @@
 export * as LogSettings from './log-settings.js'
+export type {Interface as LogSettingsInterface} from './log-settings.js'
 export * as Otlp from './otlp.js'
 export {engineLogLayer, type EngineLogOutputs} from './engine-log.js'
 export {jsonText, makeRunId} from './shared.js'

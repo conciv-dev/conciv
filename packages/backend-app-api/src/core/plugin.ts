@@ -49,7 +49,7 @@ import {
 } from './plugin/service.js'
 import * as State from './state.js'
 import {Log} from '@internal/log'
-import {logContext} from '@internal/log/server'
+import {logContext, LogSettings} from '@internal/log/server'
 
 export {awaitActivation, type Failure, type Generation, type Interface, Service} from './plugin/service.js'
 
@@ -158,6 +158,7 @@ export const layer = Layer.effect(
       } satisfies Plugin.ExperimentalChunks
     })
     const hostContext = yield* Effect.context<Effect.Services<ReturnType<typeof PluginHost.make>>>()
+    const logSettings = yield* LogSettings.Service
     const platform = yield* Layer.build(
       NodeChildProcessSpawner.layer.pipe(Layer.provideMerge(Layer.merge(NodeFileSystem.layer, NodePath.layer))),
     )
@@ -183,13 +184,14 @@ export const layer = Layer.effect(
         Effect.flatMap((host) => plugin.effect(host)),
         grouped,
         inherit,
-        Effect.updateContext((context: Context.Context<never>) =>
+        Effect.updateContext((context: Context.Context<LogSettings.Interface>) =>
           Context.make(Scope.Scope, activation.scope).pipe(
             Context.merge(platform),
-            Context.merge(logContext(context)),
+            Context.merge(logContext(context, plugin.id)),
             Context.add(Clock.Clock, Context.get(context, Clock.Clock)),
           ),
         ),
+        Effect.provideService(LogSettings.Service, logSettings),
         Effect.withSpan('Plugin.load', {attributes: {'plugin.id': plugin.id}}),
         Effect.onExit((exit) =>
           Exit.isFailure(exit) && !activation.failure ? Scope.close(activation.scope, exit) : Effect.void,

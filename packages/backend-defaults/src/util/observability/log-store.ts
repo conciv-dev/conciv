@@ -18,7 +18,6 @@ import type {ConcivDb} from '../../db/connection.js'
 import type {logEvents} from '../../db/schema.js'
 import {createDrainBatches, jsonText, type LogSettings} from '@internal/log/server'
 import {insertRows, logRows} from './log-query.js'
-import {forkRetentionCleanup} from '../retention.js'
 import {Log} from '@internal/log'
 
 export interface Interface {
@@ -163,7 +162,7 @@ export function layer(retention: Retention) {
         })
 
       const batches = createDrainBatches<DrainContext>({
-        onDropped: (events) => Effect.runSync(Ref.update(dropped, (count) => count + events.length)),
+        onDropped: (events) => void run(Ref.update(dropped, (count) => count + events.length)),
       })((batch) => run(store(batch).pipe(Effect.withTracerEnabled(false))))
 
       yield* Effect.addFinalizer(() =>
@@ -200,8 +199,6 @@ export function layer(retention: Retention) {
         ),
         Effect.withSpan('core.logs.cleanup'),
       )
-
-      yield* forkRetentionCleanup('logs.cleanup', retention, cleanup)
 
       return Service.of({
         drain: batches,

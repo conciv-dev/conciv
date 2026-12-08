@@ -8,7 +8,7 @@ import {differenceBy, isEqual, memoize, uniqBy} from 'es-toolkit'
 import {homeDbReads} from '../lib/home-db-watch.js'
 import {causeFrom, engineRuntimeErrors} from '@conciv/errors'
 import {Log} from '@internal/log'
-import {contextUnitRuntime, unit} from '@internal/log/server'
+import {contextUnitRuntime, LogSettings, unit} from '@internal/log/server'
 
 const SERVER_HEALTH_POLL_MS = 10_000
 
@@ -127,7 +127,8 @@ export function provideServersSource(input: ServersSourceInput) {
       const serial = yield* Semaphore.make(1)
       const current = (): Snapshot => Ref.getUnsafe(snapshot)
       const incompatible = yield* Ref.make<ReadonlyArray<EngineRow>>([])
-      const units = contextUnitRuntime(yield* Effect.context<never>())
+      const logSettings = yield* LogSettings.Service
+      const units = contextUnitRuntime(yield* Effect.context<LogSettings.Interface>())
       const markTooOld = (apiBase: string): void =>
         units.runSyncInCurrentUnit(
           Ref.update(incompatible, (marked) =>
@@ -149,6 +150,7 @@ export function provideServersSource(input: ServersSourceInput) {
         ),
         Semaphore.withPermit(serial),
         unit('servers.refresh'),
+        Effect.provideService(LogSettings.Service, logSettings),
       )
       const pollHealth = refresh.pipe(Effect.schedule(Schedule.spaced(SERVER_HEALTH_POLL_MS)))
       yield* read.await.pipe(

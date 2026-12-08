@@ -8,7 +8,7 @@ import {watch} from 'node:fs'
 import path from 'path'
 import loadBinding from './watcher-binding.js'
 import {Log} from '@internal/log'
-import {contextUnitRuntime, unit, type UnitRuntime} from '@internal/log/server'
+import {contextUnitRuntime, type LogSettings, unit, type UnitRuntime} from '@internal/log/server'
 
 const SUBSCRIBE_TIMEOUT_MS = 10_000
 
@@ -223,7 +223,7 @@ export const nativeLayer = Layer.effect(
       ),
     )
     const watcher = lazy(() => tryLoadBinding(bindingPath))
-    const units = contextUnitRuntime(yield* Effect.context<never>())
+    const units = contextUnitRuntime(yield* Effect.context<LogSettings.Interface>())
     const directories = yield* RcMap.make({
       lookup: (directory: string) =>
         Effect.acquireRelease(

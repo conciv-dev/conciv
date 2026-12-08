@@ -68,19 +68,39 @@ function readOptions(context) {
   }
 }
 
-function findEffectViolation(kind, member, filename, options) {
+function findEffectViolation(kind, node, filename, options) {
+  const member = node.property.name
   if (kind === 'Logger') return 'logger'
   if (kind === 'References') return LOG_REFERENCES.includes(member) ? 'logReference' : undefined
   if (EFFECT_LOG_MEMBERS.includes(member)) return 'effectLog'
-  if (BARE_RUNNERS.includes(member) && isEngineWork(filename, options)) return 'bareRun'
+  if (BARE_RUNNERS.includes(member) && isEngineWork(node, filename, options)) return 'bareRun'
   return undefined
 }
 
-function isEngineWork(filename, options) {
+function functionName(node) {
+  if (node.type === 'FunctionDeclaration') return node.id?.name
+  if (node.type !== 'ArrowFunctionExpression' && node.type !== 'FunctionExpression') return undefined
+  const holder = node.parent
+  return holder?.type === 'VariableDeclarator' && isIdentifier(holder.id) ? holder.id.name : undefined
+}
+
+function isInsideFunction(node, name) {
+  for (let current = node.parent; current; current = current.parent) {
+    if (functionName(current) === name) return true
+  }
+  return false
+}
+
+function isExemptRunner(node, filename, exemption) {
+  const [file, name] = exemption.split('#')
+  return matchesAny(filename, [file]) && (name === undefined || isInsideFunction(node, name))
+}
+
+function isEngineWork(node, filename, options) {
   return (
     matchesAny(filename, options.engineFiles) &&
     !matchesAny(filename, options.browserFiles) &&
-    !matchesAny(filename, options.outsideUnits)
+    !options.outsideUnits.some((exemption) => isExemptRunner(node, filename, exemption))
   )
 }
 
@@ -132,9 +152,9 @@ function checkMember(node, context, options) {
   }
   const kind = readEffectModule(node.object, sourceCode)
   if (kind === undefined) return
-  const member = node.property.name
-  const messageId = findEffectViolation(kind, member, filename, options)
-  if (messageId !== undefined) context.report({node, messageId, data: {name: `${node.object.name}.${member}`}})
+  const messageId = findEffectViolation(kind, node, filename, options)
+  if (messageId !== undefined)
+    context.report({node, messageId, data: {name: `${node.object.name}.${node.property.name}`}})
 }
 
 function checkImport(node, context, options) {

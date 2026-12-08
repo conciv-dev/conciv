@@ -9,7 +9,7 @@ import * as Location from '../../location.js'
 import * as PluginSourceDirectory from '../../plugin/source-directory.js'
 import {pluginHostErrors} from '@conciv/errors'
 import {Log} from '@internal/log'
-import {unit} from '@internal/log/server'
+import {LogSettings, unit} from '@internal/log/server'
 
 export type Operation =
   | {
@@ -37,6 +37,7 @@ export const layer = Layer.effect(
   Effect.gen(function* () {
     const plugins = yield* ConfiguredPlugins
     const watcher = yield* Watcher.Service
+    const logSettings = yield* LogSettings.Service
     const fs = yield* FSUtil.Service
     const path = yield* Path.Path
     const location = yield* Location.Service
@@ -86,6 +87,7 @@ export const layer = Layer.effect(
         reload().pipe(
           Effect.catchCause((cause) => Log.error('failed to reload plugin watches', {cause})),
           unit('plugins.source-changed'),
+          Effect.provideService(LogSettings.Service, logSettings),
         ),
       ),
       Effect.forkScoped({startImmediately: true}),

@@ -550,8 +550,13 @@ async function saveShown(
   await messages.saveThread(threadId, seal([...kept, ...saving]))
 }
 
-function untilAborted<Value>(work: Promise<Value>, signal: AbortSignal, runtime: EngineRuntime): Promise<Value> {
-  return runtime.runUnit('chat.turn', Effect.promise(() => work).pipe(Effect.raceFirst(waitForAbort(signal))))
+function untilAborted<Value>(
+  action: string,
+  work: Promise<Value>,
+  signal: AbortSignal,
+  runtime: EngineRuntime,
+): Promise<Value> {
+  return runtime.runUnit(action, Effect.promise(() => work).pipe(Effect.raceFirst(waitForAbort(signal))))
 }
 
 function silentCategories(logger: DebugConfig['logger']): DebugConfig {
@@ -745,7 +750,7 @@ export async function createChatServer(config: ChatServerConfig): Promise<ChatSe
           const next = await offered()
           const request = await inSpan(tracer, 'ChatServer.requestContext', turnAttributes(turn), () =>
             hookedRequest(
-              (draft, signal) => untilAborted(plan.context(draft, signal), signal, config.runtime),
+              (draft, signal) => untilAborted('session.context', plan.context(draft, signal), signal, config.runtime),
               {
                 system: [...prepared.system, ...(next.preface === null ? [] : [next.preface])],
                 messages: [
@@ -853,7 +858,7 @@ export async function createChatServer(config: ChatServerConfig): Promise<ChatSe
     if (stored !== null) return messages.with(index, stored)
     const [converted] = convertMessagesToModelMessages([lastUser])
     if (converted === undefined) return messages
-    const prompted = await untilAborted(plan.prompt(converted, signal), signal, config.runtime)
+    const prompted = await untilAborted('session.prompt', plan.prompt(converted, signal), signal, config.runtime)
     if (prompted === converted) return messages
     return messages.with(index, prompted)
   }

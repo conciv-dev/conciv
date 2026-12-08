@@ -1,4 +1,4 @@
-import {Effect, Option, Stream, type Context, type Exit, type Fiber, type ManagedRuntime} from 'effect'
+import {Context, Effect, Option, Stream, type Exit, type Fiber, type ManagedRuntime} from 'effect'
 import type {AuditableLogger} from 'evlog'
 import {EvlogLogger, withLogger, type WithLoggerOptions} from 'evlog/effect'
 import {createLoggerStorage} from 'evlog/toolkit/storage'
@@ -24,22 +24,35 @@ export function inUnit<A>(logger: Option.Option<AuditableLogger>, run: () => A):
   return Option.isSome(logger) ? unitStorage().run(logger.value, run) : run()
 }
 
-const discardBelowEngineLevel = (settings: LogSettings.Interface) =>
-  Effect.flatMap(Effect.service(EvlogLogger), (logger) =>
-    Effect.sync(() => LogSettings.discardBelowLevel(logger, settings.read())),
-  )
+export const UnitPrefix = Context.Reference<string | undefined>('@conciv/UnitPrefix', {defaultValue: () => undefined})
 
-export function unit(action: string, options: UnitOptions = {}) {
-  return <A, E, R>(effect: Effect.Effect<A, E, R>): Effect.Effect<A, E, R> =>
-    Effect.flatMap(Effect.serviceOption(LogSettings.Service), (found) => {
-      if (Option.isNone(found) || found.value.read().level === 'off') return effect
-      const settings = found.value
-      const {drain, enrich} = settings.rpc
-      return effect.pipe(
-        Effect.ensuring(discardBelowEngineLevel(settings)),
-        withLogger(action, {...options, fields: {message: action, ...options.fields}, drain, enrich}),
+function openWhileRunning(settings: LogSettings.Interface) {
+  return <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+    Effect.flatMap(Effect.service(EvlogLogger), (logger) => {
+      settings.openUnits.add(logger)
+      return Effect.ensuring(
+        effect,
+        Effect.sync(() => {
+          LogSettings.discardBelowLevel(logger, settings.read())
+          settings.openUnits.delete(logger)
+        }),
       )
     })
+}
+
+export function unit(action: string, options: UnitOptions = {}) {
+  return <A, E, R>(effect: Effect.Effect<A, E, R>): Effect.Effect<A, E, R | LogSettings.Interface> =>
+    Effect.flatMap(LogSettings.Service, (settings) =>
+      Effect.flatMap(Effect.service(UnitPrefix), (prefix) => {
+        if (settings.read().level === 'off') return effect
+        const name = prefix === undefined ? action : `${prefix}.${action}`
+        const {drain, enrich} = settings.rpc
+        return effect.pipe(
+          openWhileRunning(settings),
+          withLogger(name, {...options, fields: {message: name, ...options.fields}, drain, enrich}),
+        )
+      }),
+    )
 }
 
 export function promiseInUnit<A>(run: () => Promise<A>): Effect.Effect<A, unknown> {
@@ -48,13 +61,21 @@ export function promiseInUnit<A>(run: () => Promise<A>): Effect.Effect<A, unknow
   )
 }
 
+function joinOpenUnit<A, E, R>(
+  caller: AuditableLogger | undefined,
+  effect: Effect.Effect<A, E, R>,
+  otherwise: (effect: Effect.Effect<A, E, R>) => Effect.Effect<A, E, R | LogSettings.Interface>,
+): Effect.Effect<A, E, R | LogSettings.Interface> {
+  return Effect.flatMap(LogSettings.Service, (settings) =>
+    caller !== undefined && settings.openUnits.has(caller)
+      ? Effect.provideService(effect, EvlogLogger, caller)
+      : otherwise(effect),
+  )
+}
+
 export function inCurrentUnit(action: string, options: UnitOptions = {}) {
-  return <A, E, R>(effect: Effect.Effect<A, E, R>): Effect.Effect<A, E, R> => {
-    const caller = currentUnit()
-    return caller === undefined
-      ? effect.pipe(unit(action, options))
-      : Effect.provideService(effect, EvlogLogger, caller)
-  }
+  return <A, E, R>(effect: Effect.Effect<A, E, R>): Effect.Effect<A, E, R | LogSettings.Interface> =>
+    joinOpenUnit(currentUnit(), effect, unit(action, options))
 }
 
 export type UnitRunner<R> = Pick<
@@ -81,32 +102,33 @@ export type UnitRuntime<R> = {
 }
 
 export function eachInUnit<A, E, R>(
-  action: string,
+  action: (event: A) => string,
   events: Stream.Stream<A, E, R>,
   handle: (event: A) => Effect.Effect<void, never, R>,
-): Effect.Effect<void, E, R> {
-  return Stream.runForEach(events, (event) => handle(event).pipe(unit(action)))
+): Effect.Effect<void, E, R | LogSettings.Interface> {
+  return Stream.runForEach(events, (event) => handle(event).pipe(unit(action(event))))
 }
 
-export function makeUnitRuntime<R>(runner: UnitRunner<R>): UnitRuntime<R> {
+export function makeUnitRuntime<R>(
+  runner: UnitRunner<R | LogSettings.Interface>,
+): UnitRuntime<R | LogSettings.Interface> {
   return {
     runUnit: (action, effect, options = {}) =>
       runner.runPromise(effect.pipe(inCurrentUnit(action, options)), {signal: options.signal}),
     runUnitExit: (action, effect, options = {}) =>
       runner.runPromiseExit(effect.pipe(inCurrentUnit(action, options)), {signal: options.signal}),
-    runSyncInCurrentUnit: (effect) => {
-      const caller = currentUnit()
-      return runner.runSync(caller === undefined ? effect : Effect.provideService(effect, EvlogLogger, caller))
-    },
+    runSyncInCurrentUnit: (effect) => runner.runSync(joinOpenUnit(currentUnit(), effect, (alone) => alone)),
     runOwnUnit: (action, effect, options = {}) =>
       runner.runPromise(effect.pipe(unit(action, options)), {signal: options.signal}),
     forkUnit: (action, effect, options) => runner.runFork(effect.pipe(unit(action, options))),
     startOutsideUnits: (effect) => outsideUnit(() => runner.runPromise(effect)),
-    forkEach: (action, events, handle) => runner.runFork(eachInUnit(action, events, handle)),
+    forkEach: (action, events, handle) => runner.runFork(eachInUnit(() => action, events, handle)),
   }
 }
 
-export function contextUnitRuntime<R>(context: Context.Context<R>): UnitRuntime<R> {
+export function contextUnitRuntime<R>(
+  context: Context.Context<R | LogSettings.Interface>,
+): UnitRuntime<R | LogSettings.Interface> {
   return makeUnitRuntime({
     runFork: Effect.runForkWith(context),
     runPromise: Effect.runPromiseWith(context),

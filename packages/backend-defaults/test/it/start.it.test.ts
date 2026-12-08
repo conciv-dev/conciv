@@ -11,7 +11,7 @@ import {TestLLM} from '../utils/engine.js'
 import {CONTEXT_OVERFLOW_CODE} from '@conciv/types/chat-event-types'
 
 describe('start', () => {
-  test('a malformed access token is refused at start, a started engine answers its token on http and the socket only, keeps the logs at error with redaction off by default, follows the logLevel and logRedact settings saved for all projects live over the config, masks an email a caller sent while keeping a Vite dep path intact, stores a widget event only at the level of the engine, each as its own row, masking an email in a path while keeping a pnpm store path intact, keeps the Effect logs of a plugin only at the level and masked, reads the saved settings from the settings file before it logs so every line stored after a restart is masked from the first, lets a project value override, lets CONCIV_LOG_LEVEL and CONCIV_LOG_REDACT beat the settings and the config, and fails to start with a config error naming a CONCIV_LOG_LEVEL or CONCIV_LOG_REDACT that does not decode', async ({
+  test('a malformed access token is refused at start, a started engine answers its token on http and the socket only, keeps the logs at error with redaction off by default, follows the logLevel and logRedact settings saved for all projects live over the config, masks an email a caller sent while keeping a Vite dep path intact, stores a widget event only at the level of the engine, each as its own row, masking an email in a path while keeping a pnpm store path intact, keeps the Effect logs of a plugin only at the level and masked with no line below the level inside a kept event, reads the saved settings from the settings file before it logs so every line stored after a restart is masked from the first, lets a project value override, lets CONCIV_LOG_LEVEL and CONCIV_LOG_REDACT beat the settings and the config, and fails to start with a config error naming a CONCIV_LOG_LEVEL or CONCIV_LOG_REDACT that does not decode', async ({
     createEngine,
   }) => {
     await expect(createEngine({}, {port: 'connect', token: 'not-a-uuid'})).rejects.toThrow(
@@ -198,6 +198,9 @@ describe('start', () => {
           }),
         }),
       ])
+    const keptAtWarn = (await after.logs.query({text: 'greeter-effect', since: atWarn, limit: 10})).events
+    expect(JSON.stringify(keptAtWarn)).not.toContain('greeter-effect is about to greet')
+    expect(JSON.stringify(keptAtWarn)).not.toMatch(/"level":"(?:trace|debug|info)"/)
 
     const pinned = await createEngine(
       {logLevel: 'info', logRedact: true},

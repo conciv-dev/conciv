@@ -13,7 +13,6 @@ import {
   Schedule,
   Scope,
   Semaphore,
-  Stream,
 } from 'effect'
 import {z} from 'zod'
 import type {Context} from '@conciv/backend-plugin-api/effect/plugin'
@@ -550,17 +549,13 @@ export const make = Effect.fn('PageConnection.make')(function* (
       yield* records.forget(sessionId)
     })
 
-  yield* ctx.event.subscribe({types: ['tab.opened', 'tab.closed', 'session.deleted']}).pipe(
-    Stream.runForEach((event) =>
-      event.type === 'session.deleted'
-        ? deleted(event.data.sessionID)
-        : ended((call) => call.tabId === event.data.tabId).pipe(
-            Effect.andThen(Effect.forkIn(syncPermissions(event.data.sessionID), work)),
-            Effect.asVoid,
-          ),
-    ),
-    Effect.catchCause((cause) => Log.warn('Page stopped following browser tabs', {cause})),
-    Effect.forkScoped({startImmediately: true}),
+  yield* ctx.event.on(['tab.opened', 'tab.closed', 'session.deleted'], (event) =>
+    event.type === 'session.deleted'
+      ? deleted(event.data.sessionID)
+      : ended((call) => call.tabId === event.data.tabId).pipe(
+          Effect.andThen(Effect.forkIn(syncPermissions(event.data.sessionID), work)),
+          Effect.asVoid,
+        ),
   )
   yield* ctx.browserTabs
     .sessions()

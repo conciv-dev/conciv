@@ -82,7 +82,7 @@ import {SessionInbox} from '../backend-defaults.js'
 import type {Plugin as EffectPlugin, Services} from '@conciv/backend-plugin-api/effect/plugin'
 import {makeCallContext, type ChatContext, type PluginHost, type RpcDeps} from './api/rpc/mount.js'
 import {readModel} from '../db/read-model.js'
-import {openDb, type ConcivDb} from '../db/connection.js'
+import {openDb} from '../db/connection.js'
 import {createSettingsStorage, settingsOnDisk} from './settings/settings-storage.js'
 import {savedLogs} from '@conciv/home/log-settings'
 import mcpApp, {type McpVars} from './api/mcp.js'
@@ -312,14 +312,10 @@ async function availableHarnesses(
   return [boot, ...others]
 }
 
-function sessionPort(
-  db: ConcivDb,
-  rows: RowScope,
-  hooks: Pick<SessionPort, 'onRunStart' | 'onRunEnd' | 'publish'>,
-): SessionPort {
+function sessionPort(rows: RowScope, hooks: Pick<SessionPort, 'onRunStart' | 'onRunEnd' | 'publish'>): SessionPort {
   return {
     row: async (sessionId) => {
-      const row = await currentRow(db, sessionId)
+      const row = await currentRow(rows, sessionId)
       return row === null
         ? null
         : {
@@ -332,13 +328,13 @@ function sessionPort(
           }
     },
     ensure: (sessionId) => ensureRow(rows, sessionId),
-    recordNativeId: (sessionId, harnessId, nativeId) => recordNativeId(db, sessionId, harnessId, nativeId),
-    recordUsage: (sessionId, usage) => recordSessionUsage(db, sessionId, usage),
+    recordNativeId: (sessionId, harnessId, nativeId) => recordNativeId(rows, sessionId, harnessId, nativeId),
+    recordUsage: (sessionId, usage) => recordSessionUsage(rows, sessionId, usage),
     recordContextTokens: async (sessionId, contextTokens) => {
-      const usage = (await currentRow(db, sessionId))?.usage
-      if (usage) await recordSessionUsage(db, sessionId, {...usage, contextTokens})
+      const usage = (await currentRow(rows, sessionId))?.usage
+      if (usage) await recordSessionUsage(rows, sessionId, {...usage, contextTokens})
     },
-    recordActivity: (sessionId, title, at) => recordActivity(db, sessionId, title, at),
+    recordActivity: (sessionId, title, at) => recordActivity(rows, sessionId, title, at),
     onRunStart: hooks.onRunStart,
     onRunEnd: hooks.onRunEnd,
     publish: hooks.publish,
@@ -660,22 +656,23 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
   const {stream} = primitives
   const rows: RowScope = {
     db,
+    run: (query) => earlyRuntime.runUnit('session.rows', query),
     harnessKind: harness.id,
     cwd: opts.cwd,
     publishCreated: (born) => pluginHost.runUnit('session.create', publishCreated(born)),
     ids: opts.ids,
   }
   const harnessFor = async (sessionId: SessionId): Promise<HarnessAdapter> => {
-    const kind = (await currentRow(db, sessionId))?.harnessKind
+    const kind = (await currentRow(rows, sessionId))?.harnessKind
     return harnesses.find((adapter) => adapter.id === kind) ?? harness
   }
   const serverSessions: ServerSessions = {
-    resumeToken: (sessionId) => nativeIdFor(db, sessionId),
+    resumeToken: (sessionId) => nativeIdFor(rows, sessionId),
     recordToken: async (sessionId, token) => {
       await ensureRow(rows, sessionId)
-      await recordNativeId(db, sessionId, (await harnessFor(sessionId)).id, token)
+      await recordNativeId(rows, sessionId, (await harnessFor(sessionId)).id, token)
     },
-    model: async (sessionId) => readModel(db, sessionId),
+    model: async (sessionId) => readModel(rows, sessionId),
   }
   const serverHarness = async (sessionId: SessionId): Promise<ServerHarness> =>
     makeServerHarness(await harnessFor(sessionId), opts.cwd)
@@ -765,12 +762,12 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
       .then(() => current.wake(sessionId))
       .catch((error: unknown) =>
         pluginHost.forkUnit(
-          'chat.turn',
+          'chat.wake',
           Log.error('[core] the session inbox could not wake', {sessionId, cause: error}),
         ),
       )
   }
-  const sessionModel = (sessionId: SessionId): Promise<string | null> => readModel(db, sessionId)
+  const sessionModel = (sessionId: SessionId): Promise<string | null> => readModel(rows, sessionId)
   const makeToolCtx = (sessionId: SessionId): ConcivToolContext => ({
     askUi: () => runtime.forSession(sessionId).asks.ui(),
     setLogLevel: async (input) => {
@@ -851,7 +848,7 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
     .catch(startFailed([]))
   const logListenersScope = Scope.forkUnsafe(pluginHost.scope, 'sequential')
   const runLogListener = await earlyRuntime
-    .startOutsideUnits(FiberSet.makeRuntime().pipe(Scope.provide(logListenersScope)))
+    .startOutsideUnits(FiberSet.makeRuntime<LogSettings.Interface>().pipe(Scope.provide(logListenersScope)))
     .catch(startFailed([]))
   const idleScope = Scope.forkUnsafe(pluginHost.scope, 'sequential')
   const idleTriggers = await pluginHost
@@ -955,8 +952,8 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
         systemPromptFile: opts.systemPromptFile,
         systemPromptText,
       },
-      db,
-      sessions: sessionPort(db, rows, {
+      store: rows,
+      sessions: sessionPort(rows, {
         onRunStart,
         onRunEnd,
         publish: (sessionId, chunk) => stream.publish(sessionId, chunk),
@@ -967,7 +964,7 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
       promptHooked: plugins.promptHooked,
       context: plugins.context,
       pluginInstructions: (sessionId, reset, inventory) =>
-        pluginHost.runUnit('chat.turn', pluginInstructions(sessionId, reset, inventory)),
+        pluginHost.runUnit('session.instructions', pluginInstructions(sessionId, reset, inventory)),
       firstOutputTimeoutMs: opts.firstChunkTimeoutMs,
       firstStartTimeoutMs: opts.firstStartTimeoutMs,
       uiCallWaitMs: opts.uiCallWaitMs,
@@ -978,7 +975,7 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
       askPermission,
       openPermissions: (sessionId) =>
         pluginHost.runUnit(
-          'chat.turn',
+          'permission.list',
           Permission.Service.use((permission) => permission.forSession(SessionSchema.Id.make(sessionId))).pipe(
             Effect.map((requests) => new Set<string>(requests.map((request) => request.id))),
           ),
@@ -987,11 +984,11 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
       ids: opts.ids,
       codeModeJob,
       codeModeWait,
-      livePrograms: () => pluginHost.runUnit('chat.turn', liveProgramJobs(programs)),
+      livePrograms: () => pluginHost.runUnit('codemode.programs', liveProgramJobs(programs)),
       inbox: {
         promote: (sessionId) =>
           pluginHost.runUnit(
-            'chat.turn',
+            'inbox.promote',
             Effect.gen(function* () {
               const database = yield* Database.Service
               const bus = yield* Bus.Service
@@ -1044,7 +1041,7 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
     client: string | null,
     signal: AbortSignal,
   ): Promise<string | null> => {
-    const row = await currentRow(db, scope.id)
+    const row = await currentRow(rows, scope.id)
     const deleted = (row?.deletedAt ?? null) !== null
     if (opts.cfg.hubAccess === 'open' && !deleted) return null
     if (row === null || deleted) return `session "${scope.id}" does not exist`
@@ -1261,7 +1258,7 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
 }
 
 async function ensureConfiguredRows(rows: RowScope, cfg: ResolvedConcivConfig, runtime: EngineRuntime): Promise<void> {
-  await sweepEmptyRows(rows.db).catch((error: unknown) =>
+  await sweepEmptyRows(rows).catch((error: unknown) =>
     runtime.runUnit('engine.start', Log.error('[core] the empty session row sweep failed', {cause: error})),
   )
   const {sessionId, harnessSessionId} = cfg

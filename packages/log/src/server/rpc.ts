@@ -2,6 +2,7 @@ import {middlewareGen, type WithEffectContext} from '@orpc/effect'
 import {EvlogHandlerPlugin, getEvlogLogger, type EvlogLoggerContext} from '@orpc/evlog'
 import type {Context} from '@orpc/server'
 import type {EnrichContext} from 'evlog'
+import {Effect, Exit} from 'effect'
 import {z} from 'zod'
 import * as LogSettings from './log-settings.js'
 import {unitStorage} from './unit.js'
@@ -30,10 +31,15 @@ export function rpcEventsPlugin<T extends Context>(events: LogSettings.RpcEvents
 
 export function makeEngineLevelGate() {
   return middlewareGen<EvlogLoggerContext & WithEffectContext<LogSettings.Interface>>(function* ({context, next}) {
-    const result = yield* next()
     const logger = getEvlogLogger(context)
-    const logs = (yield* LogSettings.Service).read()
-    if (logger !== undefined) LogSettings.discardBelowLevel(logger, logs)
-    return result
+    const settings = yield* LogSettings.Service
+    if (logger === undefined) return yield* next()
+    settings.openUnits.add(logger)
+    return yield* Effect.onExit(next(), (exit) =>
+      Effect.sync(() => {
+        if (Exit.isSuccess(exit)) LogSettings.discardBelowLevel(logger, settings.read())
+        settings.openUnits.delete(logger)
+      }),
+    )
   })
 }

@@ -13,15 +13,26 @@ describe.concurrent('sessions and events', () => {
     expect(await engine.session.tool('idle_session').call({})).toEqual({sessionId: engine.session.id})
   })
 
-  test('a plugin receives the session-created event of a session the user made, creates a session and lists it beside the sessions the user made, and renames its own session and reads it back', async ({
+  test('a plugin receives the session-created event of a session the user made on its own unit named for the plugin and the event, creates a session and lists it beside the sessions the user made, and renames its own session and reads it back', async ({
     createEngine,
     expect,
   }) => {
-    const engine = await createEngine({plugins: ['./test/fixtures/plugins/session-watcher']})
+    const engine = await createEngine({logLevel: 'info', plugins: ['./test/fixtures/plugins/session-watcher']})
     const other = await engine.newSession('Second')
     expect(await engine.session.tool('created_session').call({sessionID: other.id})).toEqual({
       event: {sessionID: other.id},
     })
+    const rpc = makeRpcClient(engine.address.apiBase, {token: engine.address.token})
+    await expect
+      .poll(
+        async () => (await rpc.logs.query({where: 'message == "session-watcher.session.created"', limit: 10})).events,
+      )
+      .toContainEqual(
+        expect.objectContaining({
+          level: 'info',
+          data: expect.objectContaining({action: 'session-watcher.session.created'}),
+        }),
+      )
     expect(await engine.session.tool('session_rename').call({title: 'Launch plan'})).toEqual({title: 'Launch plan'})
 
     const created = await engine.session.tool('session_create').call({title: 'From the plugin'})

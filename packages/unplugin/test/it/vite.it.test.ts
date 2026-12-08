@@ -94,7 +94,14 @@ describe.concurrent('the vite dev server', () => {
       .poll(async () => (await stored('watcher started')).events)
       .toContainEqual(expect.objectContaining({level: 'info', message: 'watcher started'}))
     expect((await stored('the engine started')).events).toContainEqual(
-      expect.objectContaining({level: 'info', message: 'conciv: the engine started'}),
+      expect.objectContaining({
+        message: 'engine.start',
+        data: expect.objectContaining({
+          requestLogs: expect.arrayContaining([
+            expect.objectContaining({level: 'info', message: 'conciv: the engine started'}),
+          ]),
+        }),
+      }),
     )
 
     server.kill('SIGINT')

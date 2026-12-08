@@ -29,6 +29,7 @@ import type {ToolFailures, ToolHooks} from '../effect/tool.js'
 import {AssertInput} from '../permission.js'
 import {adaptIntegration, LocationQuery} from './integration-adapter.js'
 import {Log} from '@internal/log'
+import {promiseInUnit} from '@internal/log/server'
 
 type HostRegistration = {readonly dispose: Effect.Effect<void>}
 type Registration = {readonly dispose: () => Promise<void>}
@@ -363,6 +364,19 @@ export function fromPromise(plugin: Plugin.Plugin) {
                   Stream.map((event) => event as SelectedEvent<ConcivEvent, Type>),
                 ),
                 options,
+              ),
+            on: <Type extends Exclude<ConcivEvent['type'], 'server.connected'>>(
+              types: ReadonlyArray<Type>,
+              handle: (event: SelectedEvent<ConcivEvent, Type>) => Promise<void> | void,
+            ) =>
+              Effect.runPromiseWith(runtime)(
+                host.event.on(types, (event) =>
+                  encodeEvent(event).pipe(
+                    Effect.flatMap((encoded) =>
+                      promiseInUnit(async () => handle(encoded as SelectedEvent<ConcivEvent, Type>)),
+                    ),
+                  ),
+                ),
               ),
           },
           ...adaptIntegration({host, run, register, adaptMethod}),

@@ -9,7 +9,7 @@ import * as Credential from '../credential.js'
 import type * as Form from '../form.js'
 import type {AnswerCheck, OAuthAuthorization, OAuthImplementation} from './implementation.js'
 import {Log} from '@internal/log'
-import {unit} from '@internal/log/server'
+import {type LogSettings, unit} from '@internal/log/server'
 
 type Id = IntegrationSchema.Id
 type MethodId = IntegrationSchema.MethodId
@@ -85,7 +85,7 @@ const logFailedAttempt = (attemptId: AttemptId, integrationId: Id, cause: Cause.
 
 export const makeAttempts = Effect.fnUntraced(function* (deps: AttemptDeps) {
   const {scope} = deps
-  const engineContext = yield* Effect.context<never>()
+  const engineContext = yield* Effect.context<LogSettings.Interface>()
   const attempts = SynchronizedRef.makeUnsafe(new Map<AttemptId, AttemptEntry>())
   const commandAttempts = SynchronizedRef.makeUnsafe(new Map<AttemptId, CommandAttemptEntry>())
 
@@ -272,7 +272,7 @@ export const makeAttempts = Effect.fnUntraced(function* (deps: AttemptDeps) {
         Effect.exit,
         Effect.flatMap((exit) => settle(id, exit)),
         unit('integration.attempt', {fields: {integrationId: input.integrationId}}),
-        Effect.updateContext<never, never>(() => engineContext),
+        Effect.updateContext<never, LogSettings.Interface>(() => engineContext),
         Effect.forkIn(attemptScope, {startImmediately: true}),
       )
     }
@@ -341,7 +341,7 @@ export const makeAttempts = Effect.fnUntraced(function* (deps: AttemptDeps) {
       Effect.exit,
       Effect.flatMap((exit) => settleCommand(attemptId, exit)),
       unit('integration.attempt', {fields: {integrationId: input.integrationId}}),
-      Effect.updateContext<never, never>(() => engineContext),
+      Effect.updateContext<never, LogSettings.Interface>(() => engineContext),
       Effect.forkIn(attemptScope, {startImmediately: true}),
     )
 

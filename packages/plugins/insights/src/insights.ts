@@ -78,30 +78,24 @@ export default Plugin.define({
         Stream.runForEach(() => views.changed),
         Effect.forkScoped({startImmediately: true}),
       )
-      yield* ctx.event
-        .subscribe({
-          types: [
-            'session.execution.started',
-            'session.execution.succeeded',
-            'session.execution.failed',
-            'session.execution.interrupted',
-            'session.created',
-            'session.renamed',
-            'session.archived',
-            'session.unarchived',
-            'session.deleted',
-          ],
-        })
-        .pipe(
-          Stream.runForEach((event) =>
-            Effect.gen(function* () {
-              if (event.type.startsWith('session.execution.')) yield* views.changed
-              const changes = yield* readRowChange(ctx, event.type, event.data.sessionID)
-              yield* Queue.offerAll(outbox, changes)
-            }).pipe(Effect.catchCause((cause) => Log.error('[insights] reading a changed row failed', {cause}))),
-          ),
-          Effect.catchCause((cause) => Log.error('[insights] the row change stream ended', {cause})),
-          Effect.forkScoped({startImmediately: true}),
-        )
+      yield* ctx.event.on(
+        [
+          'session.execution.started',
+          'session.execution.succeeded',
+          'session.execution.failed',
+          'session.execution.interrupted',
+          'session.created',
+          'session.renamed',
+          'session.archived',
+          'session.unarchived',
+          'session.deleted',
+        ],
+        (event) =>
+          Effect.gen(function* () {
+            if (event.type.startsWith('session.execution.')) yield* views.changed
+            const changes = yield* readRowChange(ctx, event.type, event.data.sessionID)
+            yield* Queue.offerAll(outbox, changes)
+          }).pipe(Effect.catchCause((cause) => Log.error('[insights] reading a changed row failed', {cause}))),
+      )
     }),
 })

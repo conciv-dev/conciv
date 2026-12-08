@@ -4,7 +4,7 @@ import type {UnitRuntime} from '@internal/log/server'
 import type {ChatPlane} from '../../backend-defaults.js'
 import {drafts, SessionInboxTable} from '../../db/schema.js'
 import {sessions} from '@conciv/backend-app-api/core/session/sql'
-import type {ConcivDb} from '../../db/connection.js'
+import type {RowStore} from '../../db/connection.js'
 import {SessionId} from '@conciv/protocol/schema/session-id'
 import {Bus, KV, SessionEvent, SessionSchema} from '@conciv/backend-app-api'
 import * as Job from '@conciv/backend-app-api/core/job'
@@ -17,13 +17,13 @@ import type {CoreRuntime} from '../runtime/scope-types.js'
 type PluginHost = UnitRuntime<Bus.Interface | KV.Interface | Job.Interface>
 
 type SessionRenaming = {
-  db: ConcivDb
+  store: RowStore
   search: Pick<ReturnType<typeof createSessionSearch>, 'retitle'>
   pluginHost: PluginHost
 }
 
 type SessionDeletion = {
-  db: ConcivDb
+  store: RowStore
   plane: Pick<ChatPlane, 'clear' | 'endRuns'>
   runtime: Pick<CoreRuntime, 'forSession'>
   pluginHost: PluginHost
@@ -65,12 +65,12 @@ export async function renameSession(
   sessionId: SessionId,
   given: string,
 ): Promise<{title: string} | 'missing'> {
-  const row = await rowById(renaming.db, sessionId)
+  const row = await rowById(renaming.store, sessionId)
   if (!row) return 'missing'
   const title = cleanTitle(given)
   await renaming.pluginHost.runUnit(
     'session.rename',
-    renaming.db.update(sessions).set({title, updatedAt: Date.now()}).where(eq(sessions.id, sessionId)),
+    renaming.store.db.update(sessions).set({title, updatedAt: Date.now()}).where(eq(sessions.id, sessionId)),
   )
   if (row.harnessSessionId !== null) await renaming.search.retitle(row.harnessKind, row.harnessSessionId, title)
   await renaming.pluginHost.runUnit(
@@ -93,13 +93,13 @@ export async function deleteSession(deletion: SessionDeletion, sessionId: Sessio
     'session.delete',
     KV.Service.use((kv) => removeInstructionEntries(kv, sessionId)),
   )
-  await tombstoneRow(deletion.db, sessionId)
+  await tombstoneRow(deletion.store, sessionId)
   const draftFailures = await deletion.pluginHost
     .runUnit(
       'session.delete',
       Effect.all([
-        deletion.db.delete(drafts).where(eq(drafts.sessionId, sessionId)),
-        deletion.db.delete(SessionInboxTable).where(eq(SessionInboxTable.session_id, sessionId)),
+        deletion.store.db.delete(drafts).where(eq(drafts.sessionId, sessionId)),
+        deletion.store.db.delete(SessionInboxTable).where(eq(SessionInboxTable.session_id, sessionId)),
       ]),
     )
     .then(

@@ -144,8 +144,8 @@ async function describeCreated(
   const metadata = given(input.metadata)
   const permissions = given(input.permissions)
   if (title !== undefined) await renameSession(renaming, sessionId, title)
-  if (metadata !== undefined) await setMetadata(renaming.db, sessionId, metadataSchema.parse(metadata))
-  if (permissions !== undefined) await setPermissions(renaming.db, sessionId, permissionsSchema.parse(permissions))
+  if (metadata !== undefined) await setMetadata(renaming.store, sessionId, metadataSchema.parse(metadata))
+  if (permissions !== undefined) await setPermissions(renaming.store, sessionId, permissionsSchema.parse(permissions))
 }
 
 const readCursor = (cursor: string) =>
@@ -160,7 +160,7 @@ const permissionsSchema = SessionRecordSchema.shape.permissions.unwrap().unwrap(
 export function provideSessions(started: () => SessionKeyDeps) {
   const found = Effect.fn('core.sessions.find')(function* (sessionId: SessionId) {
     yield* Effect.annotateCurrentSpan({sessionId})
-    const row = yield* Effect.promise(() => rowById(started().chat.db, sessionId))
+    const row = yield* Effect.promise(() => rowById(started().chat.rows, sessionId))
     if (row === null || row.deletedAt !== null)
       return yield* Effect.fail(sessionErrors.NOT_FOUND({sessionId, internal: {sessionId}}))
     return row
@@ -189,7 +189,7 @@ export function provideSessions(started: () => SessionKeyDeps) {
               ? listedSessionPage(chat, search, {cursor, limit})
               : searchedSessionPage(chat, search, {cursor, limit, term, everywhere: false}),
           )
-          const rows = yield* Effect.promise(() => Promise.all(page.sessions.map((hit) => rowById(chat.db, hit.id))))
+          const rows = yield* Effect.promise(() => Promise.all(page.sessions.map((hit) => rowById(chat.rows, hit.id))))
           return {
             data: rows.filter((row) => row !== null).map((row) => sessionInfo(chat, row)),
             cursor: page.next === null ? {} : {next: JSON.stringify(page.next)},
@@ -198,7 +198,7 @@ export function provideSessions(started: () => SessionKeyDeps) {
         create: Effect.fn('core.sessions.create')(function* (input) {
           const {chat, search, pluginHost} = started()
           const supplied = input.id
-          const recorded = supplied === undefined ? null : yield* Effect.promise(() => rowById(chat.db, supplied))
+          const recorded = supplied === undefined ? null : yield* Effect.promise(() => rowById(chat.rows, supplied))
           if (recorded !== null && recorded.deletedAt === null) return sessionInfo(chat, recorded)
           if (recorded !== null)
             return yield* Effect.fail(
@@ -208,7 +208,7 @@ export function provideSessions(started: () => SessionKeyDeps) {
           yield* Effect.annotateCurrentSpan({sessionId})
           const choice = yield* createdModel(chat, input, sessionId)
           yield* Effect.promise(() => createChatSession(chat.rows, sessionId))
-          yield* Effect.promise(() => describeCreated({db: chat.db, search, pluginHost}, sessionId, input))
+          yield* Effect.promise(() => describeCreated({store: chat.rows, search, pluginHost}, sessionId, input))
           if (choice !== null && !(yield* applyModelChoice(chat, sessionId, choice))) {
             return yield* Effect.fail(sessionErrors.NOT_FOUND({sessionId, internal: {sessionId}}))
           }
@@ -219,7 +219,7 @@ export function provideSessions(started: () => SessionKeyDeps) {
             Effect.andThen(() => {
               const {chat, runtime, pluginHost} = started()
               return Effect.promise(() =>
-                deleteSession({db: chat.db, plane: chat.plane, runtime, pluginHost}, sessionId),
+                deleteSession({store: chat.rows, plane: chat.plane, runtime, pluginHost}, sessionId),
               )
             }),
           ),
@@ -260,7 +260,7 @@ export function provideSessions(started: () => SessionKeyDeps) {
             Effect.andThen(() => {
               const {chat, search, pluginHost} = started()
               return Effect.promise(() =>
-                renameSession({db: chat.db, search, pluginHost}, input.sessionId, input.title),
+                renameSession({store: chat.rows, search, pluginHost}, input.sessionId, input.title),
               )
             }),
             Effect.flatMap((outcome) =>
@@ -275,7 +275,7 @@ export function provideSessions(started: () => SessionKeyDeps) {
           found(input.sessionId).pipe(
             Effect.andThen(() =>
               Effect.promise(() =>
-                setMetadata(started().chat.db, input.sessionId, metadataSchema.parse(input.metadata)),
+                setMetadata(started().chat.rows, input.sessionId, metadataSchema.parse(input.metadata)),
               ),
             ),
           ),
@@ -283,7 +283,7 @@ export function provideSessions(started: () => SessionKeyDeps) {
           found(input.sessionId).pipe(
             Effect.andThen(() =>
               Effect.promise(() =>
-                setPermissions(started().chat.db, input.sessionId, permissionsSchema.parse(input.permissions)),
+                setPermissions(started().chat.rows, input.sessionId, permissionsSchema.parse(input.permissions)),
               ),
             ),
           ),

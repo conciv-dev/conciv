@@ -10,7 +10,7 @@ import {pluginHostErrors} from '@conciv/errors'
 import * as SdkPlugins from './sdk.js'
 import * as PluginUpdate from './update.js'
 import {Log} from '@internal/log'
-import {unit} from '@internal/log/server'
+import {LogSettings, unit} from '@internal/log/server'
 
 export interface Builtins {
   readonly pre: readonly Plugin.Generation[]
@@ -138,6 +138,7 @@ const resolve = Effect.fn('PluginSupervisor.resolve')(function* (
 export const layer = Layer.effectDiscard(
   Effect.gen(function* () {
     const registry = yield* Plugin.Service
+    const logSettings = yield* LogSettings.Service
     const sdk = yield* SdkPlugins.Service
     const instance = yield* InstancePlugins.Service
     const sources = yield* ConfigPluginSource.Service
@@ -199,6 +200,7 @@ export const layer = Layer.effectDiscard(
           return apply(resolved)
         }),
         unit('plugins.update-check'),
+        Effect.provideService(LogSettings.Service, logSettings),
         Effect.forkScoped({startImmediately: true}),
       )
     })
@@ -238,7 +240,7 @@ export const layer = Layer.effectDiscard(
           const settled = release
           release = undefined
           if (settled) yield* settled
-        }).pipe(unit('plugins.activate')),
+        }).pipe(unit('plugins.activate'), Effect.provideService(LogSettings.Service, logSettings)),
       ),
       Effect.forkScoped({startImmediately: true}),
     )

@@ -107,7 +107,7 @@ export async function buildSystemText(
     return await readFile(sources.systemPromptFile, 'utf8')
   } catch (error) {
     void runtime.runUnit(
-      'chat.turn',
+      'chat.system-prompt',
       Log.error('[chat] the system prompt file is unreadable, using the inline text', {
         file: sources.systemPromptFile,
         cause: error,
@@ -289,7 +289,7 @@ async function refuseLoggedOut(harness: HarnessAdapter, signal: AbortSignal, run
     refresh: false,
     onError: (error) =>
       void runtime.runUnit(
-        'chat.turn',
+        'harness.login',
         Log.error('[chat] checking the harness login failed, the turn runs', {harness: harness.id, cause: error}),
       ),
   })
@@ -322,6 +322,7 @@ export function turnHooks(
           await deps.capabilities(sessionId),
           {sessionId, agentId: sessionId, model, origin: 'chat', client: null, clientSession: null},
           context.codeMode,
+          deps.runtime,
         )
       const config = await harness.chatConfig({
         cwd: deps.cwd,

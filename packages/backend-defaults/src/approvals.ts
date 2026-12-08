@@ -54,7 +54,7 @@ export function createUiChannel({
     const queued = thread.calls.shift()
     if (queued !== undefined) return Promise.resolve(queued)
     return runtime.runUnit(
-      'chat.turn',
+      'approvals.wait',
       Effect.callback<string | null>(
         (resume) => void thread.waiters.push((callId) => resume(Effect.succeed(callId))),
       ).pipe(Effect.timeoutOrElse({duration: callWaitMs, orElse: () => Effect.succeed(null)})),
@@ -82,7 +82,7 @@ export function createUiChannel({
       const slot = thread.answers.get(callId)
       if (slot === undefined) return UNANSWERED
       const value = await runtime.runUnit(
-        'chat.turn',
+        'approvals.wait',
         Effect.promise(() => slot.value).pipe(
           Effect.timeoutOrElse({duration: answerWaitMs, orElse: () => Effect.succeed(null)}),
         ),

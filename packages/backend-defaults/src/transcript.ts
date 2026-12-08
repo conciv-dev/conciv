@@ -112,7 +112,7 @@ export function createTranscriptImporter(source: TranscriptSource): TranscriptIm
       )
     } catch (error) {
       void source.runtime.runUnit(
-        'chat.turn',
+        'session.transcript',
         Log.error('[chat] reading the transcript of a native session failed', {
           nativeId: native.nativeId,
           cause: error,

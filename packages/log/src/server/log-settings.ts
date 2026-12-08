@@ -20,6 +20,7 @@ export interface Interface {
   readonly log: EvlogWrite
   readonly drain: LogDrain
   readonly rpc: RpcEvents
+  readonly openUnits: WeakSet<RequestLogger>
 }
 
 export const Service = Context.Service<Interface>('@conciv/LogSettings')
@@ -50,6 +51,17 @@ export function callLevel(context: Readonly<Record<string, unknown>>): LogLevel 
   if (call?.error !== undefined) return 'error'
   if (logged.has('warn')) return 'warn'
   return 'info'
+}
+
+const EntrySchema = z.object({level: EventLevel})
+
+function dropEntriesBelowLevel(event: WideEvent, logs: EffectiveLogs): void {
+  const entries = event['requestLogs']
+  if (!Array.isArray(entries)) return
+  event['requestLogs'] = entries.filter((entry) => {
+    const level = EntrySchema.safeParse(entry).data?.level
+    return level === undefined || kept(logs, level)
+  })
 }
 
 export function discardBelowLevel(logger: RequestLogger, logs: EffectiveLogs): void {
@@ -96,6 +108,7 @@ export function layer(initial: EffectiveLogs, outputs: Outputs) {
           event.service = outputs.service
           event.environment = outputs.environment
           event['source'] = 'engine'
+          dropEntriesBelowLevel(event, read())
           if (read().redact && masking !== undefined) replaceFields(event, redactEvent(event, masking))
         },
         exclude: rpcRoutesOff,
@@ -114,6 +127,7 @@ export function layer(initial: EffectiveLogs, outputs: Outputs) {
         log,
         drain: outputs.drain,
         rpc,
+        openUnits: new WeakSet(),
       })
     }),
   )

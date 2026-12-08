@@ -47,13 +47,10 @@ export const capabilities = Effect.fn('tanstack.capabilities')(function* (
   const serverFnTrace = yield* ServerFnTraceService
   const platform = yield* Effect.context<FileSystem.FileSystem | Path.Path>()
   const status = yield* SubscriptionRef.make<Bundler.Status | undefined>(undefined)
-  yield* ctx.event.subscribe({types: ['bundler.status', 'bundler.diagnostic']}).pipe(
-    Stream.runForEach((event) => {
-      if (event.type === 'bundler.status') return SubscriptionRef.set(status, event.data.status)
-      return Effect.andThen(diagnostics.observe(event.data.diagnostic), serverFnTrace.observe(event.data.diagnostic))
-    }),
-    Effect.forkScoped({startImmediately: true}),
-  )
+  yield* ctx.event.on(['bundler.status', 'bundler.diagnostic'], (event) => {
+    if (event.type === 'bundler.status') return SubscriptionRef.set(status, event.data.status)
+    return Effect.andThen(diagnostics.observe(event.data.diagnostic), serverFnTrace.observe(event.data.diagnostic))
+  })
   const connected = SubscriptionRef.changes(status).pipe(
     Stream.filter((value) => value !== undefined),
     Stream.runHead,

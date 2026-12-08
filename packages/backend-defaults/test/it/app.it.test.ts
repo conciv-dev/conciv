@@ -10,7 +10,7 @@ import {makeMaker} from '@conciv/protocol/schema/identifier'
 import {linesRuntime} from '../utils/runtime.js'
 
 describe('the saved model list', () => {
-  test('a model probe that fails after a good listing keeps answering the last good list, across restarts, and logs the failed refresh on its harness.models-refresh event', async ({
+  test('a model probe that fails after a good listing keeps answering the last good list, across restarts, and logs the failed refresh on its harness.models-refresh event, the error carrying the sentence and the failure of the CLI as its cause', async ({
     unitsRuntime: units,
   }) => {
     const stateDir = tempDir('saved-models-')
@@ -34,7 +34,10 @@ describe('the saved model list', () => {
           action: 'harness.models-refresh',
           level: 'error',
           harness: adapter.id,
-          error: expect.objectContaining({message: 'the CLI is signed out'}),
+          error: expect.objectContaining({
+            message: '[core] the model list could not be refreshed',
+            cause: expect.objectContaining({message: 'the CLI is signed out'}),
+          }),
         }),
       ])
 

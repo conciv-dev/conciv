@@ -10,9 +10,12 @@ Three entries. Code that runs in a browser imports only the first two.
 
 - `@internal/log` (`src/index.ts`, shared, built for the browser): `Log.trace|debug|info|warn|error|fatal` for Effect
   code and `log.*` for plain code (`effect-api.ts`, `plain-api.ts`). `Log.info(message, fields?)` is
-  `Effect.logInfo(message)` with `Effect.annotateLogs(fields)`; `Log.error(message, {cause, ...fields})` logs the cause as a
-  `Cause` (a given `Cause` as it is, any other value as `Cause.fail`), which is how `evlog/effect`'s `loggerLayer` records an
-  error (`layers.ts:28-46`). There is no rest parameter, so data is fields. `log.info(message, fields?)` is evlog's
+  `Effect.logInfo(message)` with `Effect.annotateLogs(fields)`; `Log.error(message, {cause, ...fields})` logs a `Cause`
+  whose failure is an evlog structured error (`createError({message, cause})`, `evlog/src/error.ts`): the sentence with the
+  original failure as its cause, because `evlog/effect`'s `loggerLayer` records an error line as `logger.error(error)` and
+  drops the message (`layers.ts:35-45`). A composite `Cause` keeps its other failures in the `suppressed` field, and an
+  `EvlogError` cause keeps its code, status, why, fix and link. The failure-to-error mapping mirrors evlog's
+  `errorFromFailure` (`effect/cause.ts:18-23`), which `evlog/effect` does not export. There is no rest parameter, so data is fields. `log.info(message, fields?)` is evlog's
   `log.info({message, ...fields})`, and `log.error(message, {cause})` puts the cause under `error`. Also the Effect-to-evlog
   bridge `evlogLoggerLayer(fields?, write?)` (`effect-log.ts`): an Effect logger that writes each line as one evlog event
   with its annotations, its extra values (`readDetails`), its `Cause` as `error` (the rest in `suppressed`) and its span
@@ -32,12 +35,16 @@ Three entries. Code that runs in a browser imports only the first two.
     drain and enrich (`LogSettings.rpc`, never evlog's global config); an `Effect.ensuring` inside the unit runs
     `discardBelowLevel` before `withLogger` finishes (`evlog/effect/unit.ts:96-99`), and a failure is recorded in `finish`
     after it (`withLogger.ts:39`), so evlog still emits it (`logger.ts:1158`). At `off` no unit is opened: the effect runs
-    as it is. A unit's event is titled with its action (`message: action`). The current unit lives in one evlog
+    as it is. A unit's event is titled with its action (`message: action`), prefixed `<plugin id>.` in a plugin
+    (`UnitPrefix`, set by `logContext`). The unit adds its logger to `LogSettings.openUnits` while it runs and removes
+    it in the ensuring that discards below the level; a runner joins the logger in storage only while it is open (evlog
+    has no emitted state, `logger.ts:976`). The current unit lives in one evlog
     logger storage (`unitStorage()`, evlog's `createLoggerStorage`), which the rpc plugin shares, so promise code reads
     it at the moment it calls a runner. `makeUnitRuntime(runner)` (or `contextUnitRuntime(context)`) is the only way
     engine code runs work: `runUnit`/`runUnitExit` join the caller's unit or open `action`, `runOwnUnit`/`forkUnit`
     always open their own (callbacks, timers, listeners, detached work), `forkEach(action, stream, handle)` runs a
-    loop outside any unit with a unit around each handled event, `startOutsideUnits` builds long-lived services outside
+    loop outside any unit with a unit around each handled event (`eachInUnit(name, stream, handle)` names each one from
+    its event, the plugin API's `ctx.event.on` is built on it), `startOutsideUnits` builds long-lived services outside
     any unit (a service built inside a unit keeps its logger after the unit emitted, and evlog drops those lines,
     `logger.ts:976`), and `runSyncInCurrentUnit` runs a synchronous step in the caller's unit or none (a new unit cannot
     finish synchronously). `promiseInUnit(run)` runs promise code under the current unit, `outsideUnit(run)` runs it

@@ -32,7 +32,18 @@ Browser code (`client`, `frontend-*`, `app`, `ui-kit-*`, plugins' `.tsx`) never 
 - A unit is one piece of engine work with one log event: an rpc call (the `@orpc/evlog` plugin opens it), an HTTP
   request (`requestUnits`), or a `unit(action)` / `runUnit(action, effect)` from `@internal/log/server` (evlog's
   `withLogger` with the engine's own drain and enrich, never evlog's global config). Every line logged inside lands on
-  that event (`requestLogs`), and its fields merge into it. Its `message` is its action.
+  that event (`requestLogs`), and its fields merge into it. Its `message` is its action. A plugin's `unit(action)` is
+  named `<plugin id>.<action>` (the plugin's context carries the prefix, `logContext`). `unit` requires `LogSettings`
+  in its type: without it a unit would be a silent no-op.
+- A unit is joined only while it is open. The unit owns that state: it adds its logger to `LogSettings.openUnits`
+  when it starts and removes it in the same ensuring that runs the level discard; the rpc gate and `requestUnits` do
+  the same for their loggers. `runUnit`/`runUnitExit`/`runSyncInCurrentUnit` join the logger in evlog's storage only
+  while it is open; a callback that runs after its unit ended opens its own unit, named for the work at its call site.
+- An error line keeps its sentence: `Log.error(message, {cause})` records an evlog structured error
+  (`createError({message, cause})`) whose cause is the original failure, the other failures of a composite `Cause`
+  go in `suppressed`, and an `EvlogError` the caller passes keeps its code, status, why, fix and link.
+- A kept event stores no line below the engine's level: `LogSettings.rpc.enrich` drops the `requestLogs` entries
+  below it before the drain.
 - The engine's runtime handles (`EngineRuntime`, the plugin host) hand out no bare runner: `runUnit`/`runUnitExit`
   join the caller's unit or open one, `runOwnUnit`/`forkUnit` always open one (callbacks, timers, listeners),
   `forkEach` puts a unit around each handled event of a loop, `startOutsideUnits` builds long-lived services, and
@@ -43,6 +54,10 @@ Browser code (`client`, `frontend-*`, `app`, `ui-kit-*`, plugins' `.tsx`) never 
 - Inside a unit the level rule runs before the unit ends: when the unit's level (`fatal`, else `error` when it holds an
   error, else `warn` when it warned, else `info`) is below the engine's level, the event is discarded. A unit that fails
   is still emitted (evlog keeps error events). At `off` no unit is opened.
+- An event handler opens its unit: `ctx.event.on(types, handle)` (Effect and promise plugin APIs) runs the loop outside
+  any unit and opens one unit per handled event, `<plugin id>.<event type>`; the engine's own Bus handlers use
+  `eachInUnit(action, stream, handle)`. Raw `ctx.event.subscribe` stays for consumers that do not handle events one by
+  one (a stream they return or transform, a change signal they fold).
 - The framework opens the units (Bus handlers, the job runner, scheduled tasks, watcher callbacks, plugin activation,
   engine start and stop, a chat turn, the MCP route), not the call sites. One unit per handled event: lines in one unit
   merge their fields, so a coarse unit loses data when two lines set the same key.
@@ -61,7 +76,9 @@ These log through the per-line bridge (`evlogLoggerLayer` to `LogSettings.log`),
 - a plugin's own fibers: the plugin's layer is built with the loggers and not the activation's unit
   (`logContext`), so a fiber the plugin forks does not keep the `plugins.activate` event after it ended.
 
-A file whose bare runner stays is listed in `conciv/one-way-to-log`'s `outsideUnits` option with its reason.
+A bare runner that stays is listed in `conciv/one-way-to-log`'s `outsideUnits` option as `<file>#<function>` with its
+reason: only code that runs before any engine runtime exists (the config and env reads). A file is never exempt as a
+whole. Drizzle queries are Effects and run through the runtime the caller holds (`RowStore.run`).
 
 ## The bans
 

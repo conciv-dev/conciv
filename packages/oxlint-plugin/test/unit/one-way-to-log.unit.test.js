@@ -12,7 +12,10 @@ const options = [
     consoleFiles: ['packages/cli/src/run.ts'],
     browserFiles: ['packages/client/**', 'packages/plugins/*/src/**/*.tsx'],
     pluginFiles: ['packages/plugins/*/src/**'],
-    outsideUnits: {'packages/backend-defaults/src/db/**': 'drizzle queries log nothing'},
+    outsideUnits: {
+      'packages/backend-defaults/src/db/**': 'drizzle queries log nothing',
+      'packages/backend-defaults/src/engine/config.ts#resolveConfig': 'reads the config before any engine runtime',
+    },
   },
 ]
 const source = '/repo/packages/frontend-defaults/src/app.ts'
@@ -34,6 +37,12 @@ tester.run('one-way-to-log', rule, {
       name: 'a bare runner in a file listed outside units',
       code: `${effect}Effect.runPromise(query)`,
       filename: '/repo/packages/backend-defaults/src/db/read-model.ts',
+      options,
+    },
+    {
+      name: 'a bare runner in the one function listed outside units',
+      code: `${effect}export function resolveConfig() {\n  const read = () => Effect.runSync(env)\n  return Effect.runSync(env)\n}`,
+      filename: '/repo/packages/backend-defaults/src/engine/config.ts',
       options,
     },
     {
@@ -128,6 +137,13 @@ tester.run('one-way-to-log', rule, {
         {messageId: 'bareRun', data: {name: 'Effect.runCallback'}},
         {messageId: 'bareRun', data: {name: 'Effect.runPromise'}},
       ],
+    },
+    {
+      name: 'a bare runner in another function of a file with one function listed outside units',
+      code: `${effect}export function resolveConfig() {\n  return 1\n}\nconst later = () => Effect.runPromise(work)`,
+      filename: '/repo/packages/backend-defaults/src/engine/config.ts',
+      options,
+      errors: [{messageId: 'bareRun', data: {name: 'Effect.runPromise'}}],
     },
     {
       name: 'console in product code',

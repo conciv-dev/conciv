@@ -1,5 +1,5 @@
 import {asc, eq, or} from 'drizzle-orm'
-import {unit} from '@internal/log/server'
+import {LogSettings, unit} from '@internal/log/server'
 import {Array, Cause, Clock, Deferred, Effect, Exit, Layer, Ref, Scope, SynchronizedRef} from 'effect'
 import * as Identifier from '@conciv/protocol/schema/identifier'
 import * as SessionMessage from '@conciv/protocol/schema/session-message'
@@ -125,6 +125,7 @@ function decrementSession(input: Map<SessionId, number>, sessionID: SessionId) {
 const make = Effect.gen(function* () {
   const db = (yield* Database.Service).db
   const ids = yield* Identifier.Service
+  const logSettings = yield* LogSettings.Service
   const state: State = {
     jobs: yield* SynchronizedRef.make(new Map()),
     generations: yield* Ref.make(0),
@@ -279,6 +280,7 @@ const make = Effect.gen(function* () {
             Effect.flatMap((exit) => settle(input.id, result.job, exit)),
             Effect.asVoid,
             unit(`job.${input.type}`, {fields: {jobId: input.id}}),
+            Effect.provideService(LogSettings.Service, logSettings),
             Effect.forkIn(result.job.scope, {startImmediately: true}),
           )
         return result.info
