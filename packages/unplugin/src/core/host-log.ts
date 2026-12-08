@@ -39,6 +39,18 @@ export function startHostLog(options: ConcivConfig, root: string): HostLog {
 }
 
 export function drainHostLogToEngine(options: ConcivConfig, root: string, engine: Engine): Engine {
-  applyHostLog(readHostLogs(options, root), engine.logs.drain)
-  return engine
+  const draining = {current: true}
+  const drainTo = (logs: EffectiveLogs): void => {
+    if (draining.current) applyHostLog(logs, engine.logs.drain)
+  }
+  drainTo(readHostLogs(options, root))
+  engine.logs.changes(() => drainTo(engine.logs.current()))
+  return {
+    ...engine,
+    stop: async () => {
+      draining.current = false
+      applyHostLog(readHostLogs(options, root))
+      await engine.stop()
+    },
+  }
 }
