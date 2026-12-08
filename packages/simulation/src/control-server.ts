@@ -2,6 +2,7 @@ import {AsyncIteratorClass, ORPCError, type Router} from '@orpc/server'
 import type {EffectWrapOptions, WithEffectContext} from '@orpc/effect'
 import {RPCHandler} from '@orpc/server/websocket'
 import {Effect, Queue, type Scope} from 'effect'
+import {Log, evlogLoggerLayer} from '@internal/log'
 import {WebSocketServer, type WebSocket} from 'ws'
 import {answerCatalogErrors, contractError} from '@conciv/protocol'
 import {SIMULATION_ERROR_STATUS} from '@conciv/protocol/simulation'
@@ -71,7 +72,7 @@ function oneAtATime() {
 function recordSimulationError(options: EffectWrapOptions) {
   return (failure: unknown, answer: ORPCError<string, unknown>): Effect.Effect<void> =>
     answer.code === 'INTERNAL_SERVER_ERROR'
-      ? Effect.logError('a simulation error the procedure does not declare', {path: options.path, error: failure})
+      ? Log.error('a simulation error the procedure does not declare', {path: options.path, cause: failure})
       : Effect.void
 }
 
@@ -81,6 +82,7 @@ function wrapSimulationEffect<A>(
 ): Effect.Effect<A, unknown> {
   return effect.pipe(
     answerCatalogErrors(simulationErrors._prefix, options.procedure['~orpc'].errorMap, recordSimulationError(options)),
+    Effect.provide(evlogLoggerLayer()),
   )
 }
 
@@ -134,7 +136,9 @@ export function start(options: StartOptions): Effect.Effect<Server, Error, Scope
     }),
     (server) =>
       Effect.tryPromise(() => closeAll(server, cleanups)).pipe(
-        Effect.catch((error) => Effect.logWarning(`${options.label} did not close cleanly`, error)),
+        Effect.catch((error) =>
+          Log.warn('a simulation server did not close cleanly', {server: options.label, cause: error}),
+        ),
       ),
   ).pipe(
     Effect.tap((server) => Effect.sync(() => server.on('connection', accept))),

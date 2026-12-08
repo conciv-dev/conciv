@@ -1,7 +1,7 @@
 import {Show, type JSX} from 'solid-js'
 import {createStore, reconcile} from 'solid-js/store'
 import {Effect, FiberSet, Queue, Stream, SubscriptionRef} from 'effect'
-import {Plugin, Slot, Style} from '@conciv/frontend-plugin-api'
+import {Log, Plugin, Slot, Style} from '@conciv/frontend-plugin-api'
 import {causeFrom} from '@conciv/errors'
 import type {WidgetRpc} from '@conciv/protocol/widget'
 import type {ElementRect, GrabActions, GrabProvider} from '@conciv/grab'
@@ -85,9 +85,7 @@ function widgetCommand(command: string, run: () => Promise<void>) {
 function warnOnFailure<A>(step: Effect.Effect<A, Error>): Effect.Effect<void> {
   return step.pipe(
     Effect.asVoid,
-    Effect.catch((error) =>
-      Effect.logWarning(error.message).pipe(Effect.annotateLogs({plugin: 'ios', part: 'client'})),
-    ),
+    Effect.catch((error) => Log.warn('the iOS client failed', {plugin: 'ios', part: 'client', cause: error})),
   )
 }
 

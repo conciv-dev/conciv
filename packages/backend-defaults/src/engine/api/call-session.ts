@@ -20,6 +20,7 @@ import {aiErrors, declaredText} from '@conciv/errors'
 import {EvlogError} from 'evlog'
 import type {SessionScope} from '../runtime/scope-types.js'
 import type {EngineRuntime} from '../lib/logging.js'
+import type {RequestUnit} from '@internal/log/server'
 import {
   CodeModeCatalog,
   type ChatPlane,
@@ -61,6 +62,7 @@ export type CallDeps = {
   hubRefusal: (client: string | null) => Promise<string | null>
   staleness: () => Promise<EngineStaleness>
   runtime: EngineRuntime
+  requestUnit: RequestUnit
   ids: Maker
   codeModeJob: CodeModeJob
   codeModeWait: CodeModeWait
@@ -212,6 +214,7 @@ export async function openCodeSession(deps: CallDeps, admitted: Admitted, reques
     signal: request.signal,
     runOutside: (call, signal) =>
       runOutsideCall(
+        deps.runtime,
         deps.outsideCalls,
         {sessionId: scope.id, callId: request.trace.callId, running: request.trace.running},
         call,

@@ -64,6 +64,7 @@ import {
   type TrustStatus,
 } from './engine-connection-machine.js'
 import {clientErrors, engineErrors} from '@conciv/errors'
+import {Log} from '@internal/log'
 
 export type RpcClientContext = RetryLinkPluginContext & {concivSessionId?: string}
 
@@ -129,7 +130,7 @@ function storageEffect<A>(io: () => A, fallback: A): Effect.Effect<A> {
     Effect.catch((error) =>
       storageRefused(error)
         ? Effect.succeed(fallback)
-        : Effect.logError('[conciv] the engine token storage failed', error).pipe(Effect.as(fallback)),
+        : Log.error('[conciv] the engine token storage failed', {cause: error}).pipe(Effect.as(fallback)),
     ),
   )
 }
@@ -254,7 +255,7 @@ async function* heldWhileOpen<A>(output: AsyncIterable<A>, release: () => void):
 function sourcedToken(source: EngineTokenSource): Effect.Effect<string | undefined> {
   return Effect.tryPromise({try: source, catch: (error) => error}).pipe(
     Effect.catch((error) =>
-      Effect.logError('[conciv] the host could not provide an engine token', error).pipe(Effect.as(undefined)),
+      Log.error('[conciv] the host could not provide an engine token', {cause: error}).pipe(Effect.as(undefined)),
     ),
   )
 }
@@ -360,7 +361,7 @@ export const makeEngineConnection = Effect.fn('EngineConnection.make')(function*
 
   const closePeer = (reason: unknown): Effect.Effect<void> =>
     Effect.tryPromise({try: () => peer.close(reason), catch: (error) => error}).pipe(
-      Effect.catch((error) => Effect.logError('[conciv] the rpc peer did not close cleanly', error)),
+      Effect.catch((error) => Log.error('[conciv] the rpc peer did not close cleanly', {cause: error})),
     )
 
   const idleWatch = yield* RcRef.make({
@@ -407,7 +408,7 @@ export const makeEngineConnection = Effect.fn('EngineConnection.make')(function*
         }),
       ),
       Effect.catch((error) =>
-        Effect.logError('[conciv] the dev server sent a frame the rpc client could not read', error).pipe(
+        Log.error('[conciv] the dev server sent a frame the rpc client could not read', {cause: error}).pipe(
           Effect.andThen(closePeer(error)),
         ),
       ),
@@ -428,7 +429,7 @@ export const makeEngineConnection = Effect.fn('EngineConnection.make')(function*
   const sendTrustFrame = (token: string) =>
     writer
       .write(JSON.stringify({type: SOCKET_TRUST_FRAME, token, page: page?.()}))
-      .pipe(Effect.catch((error) => Effect.logError('[conciv] the trust frame could not be sent', error)))
+      .pipe(Effect.catch((error) => Log.error('[conciv] the trust frame could not be sent', {cause: error})))
 
   const after = (delay: Duration.Duration, event: ConnectionEvent) =>
     Effect.andThen(Duration.isZero(delay) ? Effect.void : Effect.sleep(delay), dispatch(event))
@@ -471,7 +472,7 @@ export const makeEngineConnection = Effect.fn('EngineConnection.make')(function*
             values.pipe(
               Stream.runForEach((value) =>
                 Effect.try({try: () => handle(value), catch: (error) => error}).pipe(
-                  Effect.catch((error) => Effect.logError('[conciv] a connection listener failed', error)),
+                  Effect.catch((error) => Log.error('[conciv] a connection listener failed', {cause: error})),
                 ),
               ),
               Effect.forkScoped,
@@ -672,7 +673,7 @@ export const makeEngineConnection = Effect.fn('EngineConnection.make')(function*
       return yield* askHeldThenSource(held, source, storedOnly)
     }).pipe(
       Effect.catch((error) =>
-        Effect.logError('[conciv] the dev server could not be reached for the trust check', error).pipe(
+        Log.error('[conciv] the dev server could not be reached for the trust check', {cause: error}).pipe(
           Effect.andThen(dispatch({type: 'trust-unanswered'})),
           Effect.as(false),
         ),

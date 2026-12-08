@@ -1,6 +1,6 @@
-import {Clock, Effect, FileSystem, Layer, Option, Path, Ref, Stream} from 'effect'
+import {Clock, Effect, FileSystem, Layer, Option, Path, Ref} from 'effect'
 import {FetchHttpClient, HttpClient} from 'effect/http'
-import {Plugin} from '@conciv/backend-plugin-api/effect'
+import {Log, Plugin} from '@conciv/backend-plugin-api/effect'
 import type {Context} from '@conciv/backend-plugin-api/effect/plugin'
 import {readReactVersion, stampHooks} from './com/stamp.js'
 import type {StampMachine} from './com/stamp-machine.js'
@@ -52,18 +52,12 @@ const start = Effect.fn('design.start')(function* (ctx: Context) {
     initial: CompileMachine.initialCompile,
     transition: CompileMachine.compileTransition,
   })
-  yield* ctx.event.subscribe({types: ['bundler.diagnostic']}).pipe(
-    Stream.runForEach((event) =>
-      Effect.flatMap(Clock.currentTimeMillis, (at) =>
-        compile.dispatch({type: 'diagnostic', diagnostic: event.data.diagnostic, cwd: ctx.location.directory, at}),
-      ),
+  yield* ctx.event.on(['bundler.diagnostic'], (event) =>
+    Effect.flatMap(Clock.currentTimeMillis, (at) =>
+      compile.dispatch({type: 'diagnostic', diagnostic: event.data.diagnostic, cwd: ctx.location.directory, at}),
     ),
-    Effect.forkScoped({startImmediately: true}),
   )
-  yield* ctx.event.subscribe({types: ['bundler.status']}).pipe(
-    Stream.runForEach((event) => compile.dispatch({type: 'status', status: event.data.status})),
-    Effect.forkScoped({startImmediately: true}),
-  )
+  yield* ctx.event.on(['bundler.status'], (event) => compile.dispatch({type: 'status', status: event.data.status}))
   const cache = designCacheLayer(ctx.storage)
   const reading = designReaderLayer(tolerances).pipe(
     Layer.provide(
@@ -98,10 +92,7 @@ const start = Effect.fn('design.start')(function* (ctx: Context) {
   const checkStore = yield* CheckStore.pipe(Effect.provideContext(services))
   const cel = yield* Cel.pipe(Effect.provideContext(services))
   const catalog = yield* Catalog.pipe(Effect.provideContext(services))
-  yield* ctx.event.subscribe({types: ['session.deleted']}).pipe(
-    Stream.runForEach((event) => checker.ended(event.data.sessionID)),
-    Effect.forkScoped({startImmediately: true}),
-  )
+  yield* ctx.event.on(['session.deleted'], (event) => checker.ended(event.data.sessionID))
   yield* ctx.tool.transform((editor) => {
     editor.namespace({
       name: DESIGN_NAMESPACE,
@@ -119,7 +110,7 @@ const start = Effect.fn('design.start')(function* (ctx: Context) {
   const react = yield* readReactVersion(cwd).pipe(
     Effect.catch((failure) =>
       Effect.as(
-        Effect.logWarning('design could not read the React version, component refs stamped as React 19', failure),
+        Log.warn('design could not read the React version, component refs stamped as React 19', {cause: failure}),
         null,
       ),
     ),

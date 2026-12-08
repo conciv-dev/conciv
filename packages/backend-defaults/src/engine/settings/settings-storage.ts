@@ -6,7 +6,7 @@ import fsDriver from 'unstorage/drivers/fs'
 import {debounce} from 'devframe/utils/debounce'
 import {createSharedState} from 'devframe/utils/shared-state'
 import {z} from 'zod'
-import {Effect, Schema} from 'effect'
+import {Effect, Queue, Schema, Stream} from 'effect'
 import type {Maker} from '@conciv/protocol/schema/identifier'
 import {statics} from '@conciv/protocol/schema/schema'
 import {SettingsNamespaceSchema, type SettingsScope, type SettingsSnapshot} from '@conciv/protocol'
@@ -15,6 +15,8 @@ import {effectiveLogs, type EffectiveLogs} from '@conciv/types/config-types'
 import type {LogSources} from '@conciv/home/log-settings'
 import type {EngineRuntime} from '../lib/logging.js'
 import {engineRuntimeErrors} from '@conciv/errors'
+import {Log} from '@internal/log'
+import {promiseInUnit} from '@internal/log/server'
 
 const WRITE_DEBOUNCE_MS = 100
 
@@ -66,29 +68,40 @@ export function createSettingsStorage(storages: SettingsStorages, runtime: Engin
     files.set(`${scope}:${key}`, opened)
     return opened
   }
+  const effective = async (sources: LogSources): Promise<EffectiveLogs> => {
+    const [project, global] = await Promise.all([file('project', 'conciv'), file('global', 'conciv')])
+    return effectiveLogs({...sources, project: project.current().value, global: global.current().value})
+  }
   return {
     file,
     inspectable: async (): Promise<() => boolean> => {
       const [project, global] = await Promise.all([file('project', 'conciv'), file('global', 'conciv')])
       return () => InspectableSchema.parse(mergeSettings(project.current().value, global.current().value).inspectable)
     },
-    followLogs: async (
-      logs: LogSources,
-      apply: (effective: EffectiveLogs) => void,
-    ): Promise<{readonly current: () => EffectiveLogs; readonly stop: () => void}> => {
-      const [project, global] = await Promise.all([file('project', 'conciv'), file('global', 'conciv')])
-      const current = () => effectiveLogs({...logs, project: project.current().value, global: global.current().value})
-      const stops = await Promise.all([
-        project.subscribe(() => apply(current())),
-        global.subscribe(() => apply(current())),
-      ])
-      apply(current())
-      return {current, stop: () => stops.forEach((stop) => stop())}
-    },
+    effectiveLogs: effective,
+    logs: (sources: LogSources): Stream.Stream<EffectiveLogs> =>
+      Stream.unwrap(
+        Effect.promise(() => Promise.all([file('project', 'conciv'), file('global', 'conciv')])).pipe(
+          Effect.map(([project, global]) =>
+            Stream.concat(Stream.succeed(undefined), Stream.merge(fileChanges(project), fileChanges(global))).pipe(
+              Stream.mapEffect(() => Effect.promise(() => effective(sources))),
+            ),
+          ),
+        ),
+      ),
     close: async (): Promise<void> => {
       await Promise.all([...files.values()].map(async (opened) => (await opened).flush()))
     },
   }
+}
+
+function fileChanges(file: SettingsFile): Stream.Stream<void> {
+  return Stream.callback<void>((queue) =>
+    Effect.acquireRelease(
+      Effect.promise(() => file.subscribe(() => void Queue.offerUnsafe(queue, undefined))),
+      (stop) => Effect.sync(stop),
+    ),
+  )
 }
 
 function settingsKey(namespace: string): string {
@@ -102,14 +115,19 @@ type SettingsFile = Awaited<ReturnType<typeof openSettingsFile>>
 
 async function openSettingsFile(storage: Storage, key: string, generation: string, runtime: EngineRuntime) {
   const value = await readSaved(storage, key).catch((error: unknown) => {
-    runtime.runFork(
-      Effect.logWarning('[core] a settings file is unreadable, starting empty until the next change', {key, error}),
+    runtime.logInUnit(
+      'settings.read',
+      Log.warn('[core] a settings file is unreadable, starting empty until the next change', {key, cause: error}),
     )
     return {}
   })
   const state = createSharedState<SettingsSnapshot>({initialValue: {generation, version: 0, value}})
   const write = debounce(
-    (snapshot: SettingsSnapshot) => writeSaved(storage, key, snapshot.value, runtime),
+    (snapshot: SettingsSnapshot) =>
+      runtime.runOwnUnit(
+        'settings.write',
+        promiseInUnit(() => writeSaved(storage, key, snapshot.value, runtime)),
+      ),
     WRITE_DEBOUNCE_MS,
   )
   state.on('updated', (snapshot) => write(snapshot))
@@ -166,6 +184,6 @@ async function writeSaved(
   try {
     await storage.setItem(key, `${JSON.stringify(value, null, 2)}\n`)
   } catch (error) {
-    runtime.runFork(Effect.logError('[core] writing a settings file failed', {key, error}))
+    runtime.logInUnit('settings.write', Log.error('[core] writing a settings file failed', {key, cause: error}))
   }
 }

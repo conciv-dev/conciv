@@ -4,6 +4,7 @@ import {Cause, Context, Effect, Layer, Queue, Schema, Scope, Stream} from 'effec
 import type {EvlogError} from 'evlog'
 import {causeFrom, engineRuntimeErrors} from '@conciv/errors'
 import type {z} from 'zod'
+import {Log} from '@internal/log'
 
 export const SubscriberCapacity = 4_096
 
@@ -58,7 +59,7 @@ export const make = Effect.fn('core.eventFeed.make')(function* (
           }),
       }).pipe(
         Effect.catch((error) =>
-          Effect.logError('Failed to encode public event', {
+          Log.error('Failed to encode public event', {
             eventId: event.id,
             eventType: event.type,
             cause: error.cause,

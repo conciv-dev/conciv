@@ -1,4 +1,4 @@
-import {log} from 'evlog'
+import {log} from '@internal/log'
 import {
   createEffect,
   createMemo,
@@ -367,7 +367,7 @@ function DraftRestore(props: {
     }, controller.signal)
     props.onRestore(restoring)
     restoring.catch((error: unknown) => {
-      log.error({action: 'drafts', message: 'could not restore the draft', error})
+      log.error('could not restore the draft', {action: 'drafts', cause: error})
     })
   })
   return <></>

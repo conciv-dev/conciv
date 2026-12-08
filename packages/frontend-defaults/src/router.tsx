@@ -1,5 +1,5 @@
 import {createRouter, useRouteContext, useRouter, type ErrorComponentProps} from '@tanstack/solid-router'
-import {log} from 'evlog'
+import {log} from '@internal/log'
 import {createLocalPersistence, type LocalPersistence} from '@internal/frontend-app-api/persistence/storage'
 import {once, uniq} from 'es-toolkit'
 import {z} from 'zod'
@@ -239,7 +239,7 @@ export function createConcivRouter(config: ConcivRouterConfig) {
     void queryClient
       .fetchQuery(engineLoginQueryOptions(apiBase(), config.login))
       .then((outcome) => (outcome === 'linkRefused' ? openRefusedLinkLogin() : undefined))
-      .catch((error: unknown) => log.error({action: 'login', message: 'the boot login failed', error}))
+      .catch((error: unknown) => log.error('the boot login failed', {action: 'login', cause: error}))
   const shownSessions = (): string[] =>
     uniq(
       router.matchRoutes(router.parseLocation(router.history.location)).flatMap((match) => {

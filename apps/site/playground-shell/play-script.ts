@@ -30,6 +30,7 @@ import {
 } from '../src/playground/script'
 import {COMPOSER, createDrive, type Drive} from './widget-drive'
 import {aborted, createHold, createPace, type Pace} from './pace'
+import {log} from '@internal/log'
 
 export type PlaygroundRpc = {
   readonly id: string
@@ -37,7 +38,7 @@ export type PlaygroundRpc = {
   readonly observe?: (type: string, data: Readonly<Record<string, unknown>>) => void
 }
 
-export type PlaygroundEngineOptions = {
+type PlaygroundEngineOptions = {
   readonly script: PlaygroundScript
   readonly reducedMotion: boolean
   readonly editPage: (edit: PageEdit) => void
@@ -50,7 +51,7 @@ export type PlaygroundEngineOptions = {
   readonly withFocus: <Value>(signal: AbortSignal, run: () => Promise<Value>) => Promise<Value>
 }
 
-export type PlaygroundEngine = {
+type PlaygroundEngine = {
   readonly apiBase: string
   readonly connection: EngineConnection
   readonly ready: Promise<void>
@@ -304,7 +305,7 @@ export function createPlaygroundEngine(options: PlaygroundEngineOptions): Playgr
       .then(() => drive.shown('button', label, run))
       .then(() => options.withFocus(run, () => drive.click('button', label, run)))
       .catch((error: unknown) => {
-        if (!run.aborted) console.error('[playground] the scripted answer could not be clicked', error)
+        if (!run.aborted) log.error('[playground] the scripted answer could not be clicked', {cause: error})
       })
   }
   const arm = (): void => {
@@ -353,7 +354,7 @@ export function createPlaygroundEngine(options: PlaygroundEngineOptions): Playgr
       .join({runId: run.runId}, {signal})
       .then((events) => drain(events[Symbol.asyncIterator]()))
       .catch((error: unknown) => {
-        if (!signal.aborted) console.error('[playground] the scripted run could not be followed', error)
+        if (!signal.aborted) log.error('[playground] the scripted run could not be followed', {cause: error})
       })
       .finally(run.done)
   }

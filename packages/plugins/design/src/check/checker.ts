@@ -16,6 +16,7 @@ import {CheckMachine} from './check-machine.js'
 import type {ImageMachine} from './image-machine.js'
 import {CompileMachine} from './compile-machine.js'
 import {DesignPage} from './page.js'
+import {Log} from '@conciv/backend-plugin-api/effect'
 
 type Driver = MachineDriver<DesignSessionMachine.State, DesignSessionMachine.Event, DesignSessionMachine.Effect>
 
@@ -119,7 +120,7 @@ export const checkerLayer = (input: {
           ? Effect.succeed(null)
           : decodeShot(shot).pipe(
               Effect.catch((failure) =>
-                Effect.as(Effect.logWarning('design dropped an image it cannot decode', failure), null),
+                Effect.as(Log.warn('design dropped an image it cannot decode', {cause: failure}), null),
               ),
             )
 
@@ -141,7 +142,7 @@ export const checkerLayer = (input: {
                 ),
                 Effect.catch((failure) =>
                   Effect.as(
-                    Effect.logWarning('design could not load the page pictures, image rows use the screen', failure),
+                    Log.warn('design could not load the page pictures, image rows use the screen', {cause: failure}),
                     effect.pictures.map((picture) => [picture.key, null] as const),
                   ),
                 ),
@@ -196,19 +197,18 @@ export const checkerLayer = (input: {
             return Effect.map(
               Effect.forEach(effect.lookups, (lookup) =>
                 Effect.map(
-                  catalog
-                    .resolves(lookup.from, lookup.specifier)
-                    .pipe(
-                      Effect.catch((failure) =>
-                        Effect.as(
-                          Effect.logWarning(
-                            `design could not resolve ${lookup.specifier} from ${lookup.from}`,
-                            failure,
-                          ),
-                          false,
-                        ),
+                  catalog.resolves(lookup.from, lookup.specifier).pipe(
+                    Effect.catch((failure) =>
+                      Effect.as(
+                        Log.warn('design could not resolve a module', {
+                          specifier: lookup.specifier,
+                          from: lookup.from,
+                          cause: failure,
+                        }),
+                        false,
                       ),
                     ),
+                  ),
                   (found) => [ComponentRowsMachine.lookupKey(lookup), found] as const,
                 ),
               ),

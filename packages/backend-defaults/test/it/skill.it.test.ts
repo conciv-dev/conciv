@@ -1,6 +1,8 @@
+import {fileURLToPath} from 'node:url'
 import {describe} from 'vitest'
 import {test} from '../utils/engine-test.js'
 import {TestLLM} from '../utils/engine.js'
+import {makeRpcClient} from '@conciv/client'
 
 describe.concurrent('skills', () => {
   test("the model loads a skill a plugin's skill.transform rewrote and gets the rewritten body", async ({
@@ -38,7 +40,7 @@ describe.concurrent('skills', () => {
     })
   })
 
-  test('a skill written into the project while the engine runs is found after the rescan, listing its dot files but not its node_modules', async ({
+  test('a skill written into the project while the engine runs is found after the rescan, listing its dot files but not its node_modules, and a watcher whose callback fails stores the failure on a watcher.failed event, its sentence with the error of the binding as the cause', async ({
     createEngine,
     expect,
   }) => {
@@ -64,6 +66,36 @@ describe.concurrent('skills', () => {
       output: expect.stringMatching(/Keep it fresh\.[\s\S]*<file>[^<]*\/conciv\/skills\/fresh\/\.hidden<\/file>/),
     })
     expect(fresh).toEqual(expect.objectContaining({output: expect.not.stringContaining('node_modules')}))
+
+    const failing = await createEngine(
+      {plugins: ['./test/fixtures/plugins/greeter-effect']},
+      {
+        fs: {filewatcher: true},
+        env: {
+          CONCIV_PARCEL_WATCHER_PATH: fileURLToPath(
+            new URL('../fixtures/watcher-binding/failing.cjs', import.meta.url),
+          ),
+        },
+      },
+    )
+    const rpc = makeRpcClient(failing.address.apiBase, {token: failing.address.token})
+    const watcherFailed = await rpc.logs.tail({where: 'message == "watcher.failed"'})
+    const watcherFailedLogged = watcherFailed.next()
+    await failing.write('conciv/skills/fresh/SKILL.md', '---\nname: Fresh\ndescription: Use for anything fresh.\n---\n')
+    expect((await watcherFailedLogged).value).toEqual(
+      expect.objectContaining({
+        level: 'error',
+        message: 'watcher.failed',
+        data: expect.objectContaining({
+          action: 'watcher.failed',
+          error: expect.objectContaining({
+            cause: expect.objectContaining({message: expect.stringContaining('the watcher binding lost')}),
+          }),
+        }),
+        error: expect.stringContaining('watcher callback failed'),
+      }),
+    )
+    await watcherFailed.return()
   })
 
   test("skills the model may invoke on its own are listed in its system prompt, the others are not, and the skill tool loads one from the project's conciv/skills folder", async ({

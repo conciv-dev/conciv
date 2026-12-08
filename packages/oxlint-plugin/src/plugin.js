@@ -17,6 +17,7 @@ import noQueryExistenceAssert from './no-query-existence-assert.js'
 import noSignalRef from './no-signal-ref.js'
 import noSuppressHydrationWarning from './no-suppress-hydration-warning.js'
 import noTeardownHooks from './no-teardown-hooks.js'
+import oneWayToLog from './one-way-to-log.js'
 import playwrightTestInE2e from './playwright-test-in-e2e.js'
 import pluginViewReadsThroughQuery from './plugin-view-reads-through-query.js'
 import routerIdioms from './router-idioms.js'
@@ -275,6 +276,7 @@ export default {
     'no-suppress-hydration-warning': noSuppressHydrationWarning,
     'no-teardown-hooks': noTeardownHooks,
     'no-timers-in-tests': noTimersInTests,
+    'one-way-to-log': oneWayToLog,
     'plugin-view-reads-through-query': pluginViewReadsThroughQuery,
     'router-idioms': routerIdioms,
     'solid-test-render': solidTestRender,

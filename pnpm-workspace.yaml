@@ -40,6 +40,7 @@ catalog:
   '@orpc/evlog': 2.0.0-beta.53
   '@orpc/opentelemetry': 2.0.0-beta.53
   '@orpc/server': 2.0.0-beta.53
+  '@orpc/shared': 2.0.0-beta.53
   '@orpc/tanstack-query': 2.0.0-beta.53
   '@standard-server/peer': 0.16.0
   unstorage: 1.17.5

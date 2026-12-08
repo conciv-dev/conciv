@@ -6,8 +6,8 @@ import {anchorKey, TRANSCRIPT_NAMESPACE} from './db/run-schema.js'
 import {readRun, sameTurn} from './ai/reply.js'
 import type {HarnessSessionId, SessionId} from '@conciv/types/chat-types'
 import type {HarnessAdapter} from '@conciv/harness'
-import {Effect} from 'effect'
 import type {EngineRuntime} from './engine/lib/logging.js'
+import {Log} from '@internal/log'
 
 const MCP_PREFIX = /^mcp__.+?__/
 
@@ -111,8 +111,12 @@ export function createTranscriptImporter(source: TranscriptSource): TranscriptIm
         () => history.messages(native.cwd, native.nativeId),
       )
     } catch (error) {
-      source.runtime.runFork(
-        Effect.logError('[chat] reading the transcript of a native session failed', {nativeId: native.nativeId, error}),
+      source.runtime.logInUnit(
+        'session.transcript',
+        Log.error('[chat] reading the transcript of a native session failed', {
+          nativeId: native.nativeId,
+          cause: error,
+        }),
       )
       return null
     }

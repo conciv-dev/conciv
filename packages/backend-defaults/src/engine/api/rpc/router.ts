@@ -28,6 +28,7 @@ import {engineMcpUrl} from '../../engine-login.js'
 import {rowById} from '../../sessions/session-rows.js'
 import {buildHarnessMenuEntry, buildHarnessMeta, sessionsRouter, streamHarnessMenu} from './sessions.js'
 import {relayEvents} from './relay-events.js'
+import {makeEngineLevelGate} from '@internal/log/server'
 import {tabsRouter} from './tabs.js'
 import * as History from '../../../core/history/history.js'
 import {credentialRouter} from './credential.js'
@@ -54,6 +55,7 @@ import {decidePermissionCard} from '../../runtime/permission-cards.js'
 import type {SessionId, ChatCommand, ChatCommands} from '@conciv/types/chat-types'
 import type {TtyServerControl} from '@conciv/types/terminal-types'
 import {aiErrors, causeFrom, engineErrors} from '@conciv/errors'
+import {Log} from '@internal/log'
 
 function chatRouter(deps: RpcDeps, sessionOs: SessionOs): ContractedRouter<typeof contract.chat, EngineRpcContext> {
   return {
@@ -214,7 +216,7 @@ function admittedPty(deps: RpcDeps, ptyId: string, origin: string | null) {
 
 function requireLiveSession(deps: RpcDeps, sessionId: SessionId): Effect.Effect<void, EvlogError> {
   return Effect.gen(function* () {
-    const row = yield* Effect.promise(() => rowById(deps.chat.db, sessionId))
+    const row = yield* Effect.promise(() => rowById(deps.chat.rows, sessionId))
     if (row !== null && row.deletedAt === null) return
     return yield* Effect.fail(engineErrors.APPROVAL_DENIED({message: `session "${sessionId}" does not exist`}))
   })
@@ -355,7 +357,7 @@ function pluginCall(input: {rpcId: string; method: string; input?: unknown}) {
     Effect.andThen(Rpc.Service.use((rpc) => rpc.call(input.rpcId, input.method, input.input))),
     Effect.mapError(pluginRpcError),
     Effect.catchDefect((defect) =>
-      Effect.logError('rpc call failed', {rpc: input.rpcId, method: input.method, defect}).pipe(
+      Log.error('rpc call failed', {rpc: input.rpcId, method: input.method, cause: defect}).pipe(
         Effect.andThen(Effect.fail(pluginRpcError({type: 'rpc.internal', message: 'RPC call failed'}))),
       ),
     ),
@@ -378,7 +380,8 @@ export function makeRpcRouter(deps: RpcDeps): ContractedRouter<typeof contract, 
   const engine = deps.runtime.engine
   const sessionOs = makeSessionOs(deps)
   const toolCallOs = makeToolCallOs(deps)
-  return os.use(makeHubAdmission(deps)).router({
+  const engineOs = os.use(makeEngineLevelGate()).use(makeHubAdmission(deps))
+  return engineOs.router({
     auth: deps.auth,
     sessions: sessionsRouter(deps),
     tabs: tabsRouter(),

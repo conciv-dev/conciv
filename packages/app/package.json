@@ -70,6 +70,7 @@
   "devDependencies": {
     "@internal/frontend-app-api": "workspace:*",
     "@internal/frontend-defaults": "workspace:*",
+    "@internal/log": "workspace:*",
     "@internal/plugin-page": "workspace:*",
     "@internal/plugin-terminal": "workspace:*",
     "@internal/storage-history": "workspace:*",

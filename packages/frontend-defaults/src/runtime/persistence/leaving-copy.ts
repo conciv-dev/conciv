@@ -1,4 +1,4 @@
-import {log} from 'evlog'
+import {log} from '@internal/log'
 import {z} from 'zod'
 import {readSessionStorage} from './session-storage'
 
@@ -16,7 +16,7 @@ const LeavingCopySchema = z
   })
   .pipe(z.object({stamp: z.number(), draft: z.unknown()}))
 
-export type LeavingCopy<T> = {stamp: number; draft: T}
+type LeavingCopy<T> = {stamp: number; draft: T}
 
 function leavingKey(name: string): string {
   return `${LEAVING_COPY_PREFIX}${name}`
@@ -26,7 +26,7 @@ export function keepLeavingCopy(name: string, draft: unknown): void {
   try {
     readSessionStorage()?.setItem(leavingKey(name), JSON.stringify({stamp: Date.now(), draft}))
   } catch (error) {
-    log.error({action: 'persistence', message: 'could not keep the leaving copy of a draft', name, error})
+    log.error('could not keep the leaving copy of a draft', {action: 'persistence', name, cause: error})
   }
 }
 
@@ -34,7 +34,7 @@ export function dropLeavingCopy(name: string): void {
   try {
     readSessionStorage()?.removeItem(leavingKey(name))
   } catch (error) {
-    log.error({action: 'persistence', message: 'could not drop the leaving copy of a draft', name, error})
+    log.error('could not drop the leaving copy of a draft', {action: 'persistence', name, cause: error})
   }
 }
 
@@ -42,7 +42,7 @@ function readRawCopy(name: string): string | null {
   try {
     return readSessionStorage()?.getItem(leavingKey(name)) ?? null
   } catch (error) {
-    log.error({action: 'persistence', message: 'could not read the leaving copy of a draft', name, error})
+    log.error('could not read the leaving copy of a draft', {action: 'persistence', name, cause: error})
     return null
   }
 }
@@ -52,12 +52,7 @@ export function readLeavingCopy<T>(name: string, schema: z.ZodType<T>): LeavingC
   if (raw === null) return undefined
   const parsed = LeavingCopySchema.pipe(z.object({stamp: z.number(), draft: schema})).safeParse(raw)
   if (parsed.success) return parsed.data
-  log.error({
-    action: 'persistence',
-    message: 'the leaving copy of a draft is not a draft, dropped',
-    name,
-    error: parsed.error,
-  })
+  log.error('the leaving copy of a draft is not a draft, dropped', {action: 'persistence', name, cause: parsed.error})
   dropLeavingCopy(name)
   return undefined
 }
@@ -78,6 +73,6 @@ export function dropLeavingCopies(): void {
       .filter((key): key is string => key?.startsWith(LEAVING_COPY_PREFIX) ?? false)
       .forEach((key) => storage.removeItem(key))
   } catch (error) {
-    log.error({action: 'persistence', message: 'could not drop the leaving copies of the drafts', error})
+    log.error('could not drop the leaving copies of the drafts', {action: 'persistence', cause: error})
   }
 }

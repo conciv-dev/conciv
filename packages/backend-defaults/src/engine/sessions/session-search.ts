@@ -30,6 +30,8 @@ import type {EngineRuntime} from '../lib/logging.js'
 import type {SessionsChange} from '@conciv/protocol'
 import type {Found, NativePage} from './session-rows.js'
 import type {SearchIndexRouter} from './search-index-worker.js'
+import {Log} from '@internal/log'
+import {promiseInUnit} from '@internal/log/server'
 
 type SessionSearchDeps = {
   db: ConcivDb
@@ -87,14 +89,14 @@ export function createSessionSearch(deps: SessionSearchDeps): SessionSearch {
     scopes: [{cwd: deps.cwd}],
     everywhere: null,
   }
-  const indexedChanges = Effect.runSync(PubSub.unbounded<SessionsChange>())
+  const indexedChanges = deps.runtime.runSyncInCurrentUnit(PubSub.unbounded<SessionsChange>())
 
   const indexedChanged = (): void => {
     state.version += 1
     PubSub.publishUnsafe(indexedChanges, {version: state.version})
   }
 
-  const rebuild = async (): Promise<void> => {
+  const rebuildNow = async (): Promise<void> => {
     if (state.running === null) return
     const running = state.running
     await state.scopes.reduce<Promise<void>>(async (previous, scope) => {
@@ -102,6 +104,17 @@ export function createSessionSearch(deps: SessionSearchDeps): SessionSearch {
       await indexScope(running, scope)
     }, Promise.resolve())
   }
+  const rebuild = (): Promise<void> =>
+    deps.runtime.runOwnUnit(
+      'sessions.index',
+      promiseInUnit(rebuildNow).pipe(
+        Effect.catch((error) =>
+          state.running?.stopped.signal.aborted
+            ? Effect.void
+            : Log.error('[core] indexing the sessions for search failed, a later search retries', {cause: error}),
+        ),
+      ),
+    )
 
   const titlePasses = async (running: Running, scope: HarnessListScope): Promise<TitlePass[]> =>
     indexed.reduce<Promise<TitlePass[]>>(async (previous, source) => {
@@ -126,12 +139,6 @@ export function createSessionSearch(deps: SessionSearchDeps): SessionSearch {
     concurrency: 1,
     maxSize: 1,
     started: true,
-    onError: (error) => {
-      if (state.running?.stopped.signal.aborted) return
-      deps.runtime.runFork(
-        Effect.logError('[core] indexing the sessions for search failed, a later search retries', {error}),
-      )
-    },
   })
 
   const refresh = (): void => {
@@ -156,7 +163,7 @@ export function createSessionSearch(deps: SessionSearchDeps): SessionSearch {
       const walked = await listedSessions(source.history, scope)
       const unscoped = scoped === null ? {kept: walked, folders: {}} : await keepUnscoped(walked, scoped, {})
       const metas = unscoped.kept
-      const titles = await rowTitles(deps.db, source.harness.id, metas)
+      const titles = await rowTitles(deps.db, source.harness.id, metas, deps.runtime)
       const states = keyBy(await statesOwned(unscoped.folders), (row) => row.id)
       const listed = metas.map((meta): Listed => {
         const id = formatDocumentId(source.harness.id, meta.id)
@@ -171,20 +178,19 @@ export function createSessionSearch(deps: SessionSearchDeps): SessionSearch {
       const indexedIds = (await statesOwned(unscoped.folders)).map((row) => row.id)
       const mismatched = xor(indexedIds, listedIds)
       if (mismatched.length > 0) {
-        deps.runtime.runFork(
-          Effect.logError('[core] the search index and its session list disagree', {
-            harness: source.harness.id,
-            mismatched,
-          }),
+        deps.runtime.logInUnit(
+          'sessions.index',
+          Log.error('[core] the search index and its session list disagree', {harness: source.harness.id, mismatched}),
         )
       }
       return {changed: gone.length > 0 || retitled.length > 0, unread: listed.filter(unreadNow)}
     } catch (error) {
       if (!signal.aborted) {
-        deps.runtime.runFork(
-          Effect.logError('[core] indexing the sessions for search failed, a later search retries', {
+        deps.runtime.logInUnit(
+          'sessions.index',
+          Log.error('[core] indexing the sessions for search failed, a later search retries', {
             harness: source.harness.id,
-            error,
+            cause: error,
           }),
         )
       }
@@ -211,10 +217,11 @@ export function createSessionSearch(deps: SessionSearchDeps): SessionSearch {
     const current = entry.current
     const text = await entry.source.history.messages(entry.cwd, entry.meta.id).then(readText, (error: unknown) => {
       if (current === undefined || current.read || current.readAt === 0) {
-        deps.runtime.runFork(
-          Effect.logError(
+        deps.runtime.logInUnit(
+          'sessions.index',
+          Log.error(
             '[core] reading a session for search failed, it is found by its title until a later search reads it',
-            {harness: entry.source.harness.id, nativeId: entry.meta.id, error},
+            {harness: entry.source.harness.id, nativeId: entry.meta.id, cause: error},
           ),
         )
       }
@@ -270,7 +277,10 @@ export function createSessionSearch(deps: SessionSearchDeps): SessionSearch {
       state.running = running
       void inSpan(deps.tracer, 'SessionSearch.startWorker', {}, async () => once(running.worker, 'online')).catch(
         (error: unknown) =>
-          deps.runtime.runFork(Effect.logError('[core] the session search index worker did not start', {error})),
+          deps.runtime.forkUnit(
+            'sessions.index',
+            Log.error('[core] the session search index worker did not start', {cause: error}),
+          ),
       )
       setImmediate(refresh)
     },
@@ -329,7 +339,7 @@ function startIndex(exited: () => void, runtime: EngineRuntime): Running {
   const channel = new MessageChannel()
   const worker = new Worker(workerUrl(), {workerData: {port: channel.port2}, transferList: [channel.port2]})
   worker.on('error', (error) =>
-    runtime.runFork(Effect.logError('[core] the session search index worker failed', {error})),
+    runtime.forkUnit('sessions.index', Log.error('[core] the session search index worker failed', {cause: error})),
   )
   worker.on('exit', exited)
   worker.unref()
@@ -379,8 +389,9 @@ async function rowTitles(
   db: ConcivDb,
   harnessKind: string,
   metas: HarnessSessionMeta[],
+  runtime: EngineRuntime,
 ): Promise<ReadonlyMap<string, string>> {
-  const rows = await Effect.runPromise(
+  const rows = await runtime.runInCurrentUnit(
     db
       .select({nativeId: sessions.harnessSessionId, title: sessions.title})
       .from(sessions)

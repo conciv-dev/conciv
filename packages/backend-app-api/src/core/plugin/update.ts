@@ -2,6 +2,7 @@ import {Clock, Context, Effect, Exit, Layer, Option, PubSub, Stream} from 'effec
 import type {EvlogError} from 'evlog'
 import * as Npm from '../../util/npm.js'
 import * as KeyedMutex from '../effect/keyed-mutex.js'
+import {Log} from '@internal/log'
 
 const interval = 24 * 60 * 60 * 1_000
 
@@ -35,7 +36,7 @@ export const layer = Layer.effect(
             const current = status.get(target)
             if (!options?.refresh && current && checkedAt - current.checkedAt < interval) return current.outdated
             const outdated = yield* npm.check(target).pipe(
-              Effect.tapCause((cause) => Effect.logWarning('failed to check plugin update', {target, cause})),
+              Effect.tapCause((cause) => Log.warn('failed to check plugin update', {target, cause})),
               Effect.option,
             )
             const value = Option.getOrElse(outdated, () => current?.outdated ?? false)

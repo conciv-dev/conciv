@@ -1,7 +1,7 @@
 import type * as Event from '@conciv/protocol/schema/event'
 import type * as EventManifest from '@conciv/protocol/schema/event-manifest'
 import type * as Location from '@conciv/protocol/schema/location'
-import type {Stream} from 'effect'
+import type {Effect, Scope, Stream} from 'effect'
 
 type RpcEvent = {
   readonly id: Event.Id
@@ -26,4 +26,9 @@ export interface EventDomain {
   readonly subscribe: <Type extends EventType = EventType>(input?: {
     readonly types?: ReadonlyArray<Type>
   }) => Stream.Stream<SelectedEvent<EventSubscribeOutput, Type>, unknown>
+  /** @remarks Handles each event in its own unit of work, `<plugin id>.<event type>`, in a fiber of the plugin's scope; a handler that fails logs the failure on its event's unit and the next event is still handled. */
+  readonly on: <Type extends EventType>(
+    types: ReadonlyArray<Type>,
+    handle: (event: SelectedEvent<EventSubscribeOutput, Type>) => Effect.Effect<void, unknown>,
+  ) => Effect.Effect<void, never, Scope.Scope>
 }

@@ -1,4 +1,4 @@
-import {log} from 'evlog'
+import {log} from '@internal/log'
 import {
   batch,
   createEffect,
@@ -164,7 +164,7 @@ export function createMountedSession(session: {readonly id: Accessor<string>}) {
       writes.state = next.state
       next.effects.forEach((effect) =>
         Promise.try(() => runWrite(effect)).catch((cause: unknown) =>
-          log.error({action: 'plugin', message: 'Composer write failed', sessionId: session.id(), error: cause}),
+          log.error('Composer write failed', {action: 'plugin', sessionId: session.id(), cause}),
         ),
       )
     } finally {
@@ -195,7 +195,7 @@ export function createMountedSession(session: {readonly id: Accessor<string>}) {
         (cause: unknown) => dispatchWrite({type: 'failed', target: effect.target, cause}),
       )
 
-    log.error({action: 'plugin', message: 'Composer draft load failed', sessionId: session.id(), error: effect.cause})
+    log.error('Composer draft load failed', {action: 'plugin', sessionId: session.id(), cause: effect.cause})
   }
 
   onCleanup(() => dispatchWrite({type: 'disposed'}))
@@ -224,9 +224,8 @@ export function createMountedSession(session: {readonly id: Accessor<string>}) {
     setVariant: () => false,
     attach(part) {
       if (part.type !== 'note') {
-        log.error({
+        log.error('Composer.attach is not implemented yet', {
           action: 'plugin',
-          message: 'Composer.attach is not implemented yet',
           part: part.type,
           sessionId: session.id(),
         })

@@ -2,6 +2,7 @@ import {readFile, readdir} from 'node:fs/promises'
 import {fileURLToPath} from 'node:url'
 import {Effect} from 'effect'
 import {Hash} from '../util/hash.js'
+import {Log} from '@internal/log'
 
 type Run = <A>(effect: Effect.Effect<A>) => Promise<A>
 
@@ -22,9 +23,10 @@ export function createPluginSources(run: Run, watch: (file: string) => Effect.Ef
         const pending = run(watch(file)).finally(() => watching.delete(pending))
         void pending.catch((error: unknown) =>
           run(
-            Effect.logDebug('[plugin] watching a plugin source file failed; the plugin load reports it').pipe(
-              Effect.annotateLogs({file, error}),
-            ),
+            Log.debug('[plugin] watching a plugin source file failed; the plugin load reports it', {
+              file,
+              cause: error,
+            }),
           ),
         )
         watching.add(pending)
@@ -65,8 +67,7 @@ function digest(file: string, directory: boolean): Effect.Effect<string> {
   return Effect.tryPromise(read).pipe(
     Effect.map((content) => Hash.sha256(content)),
     Effect.catch((error) =>
-      Effect.logDebug('[plugin] a plugin source file could not be read, so it counts as missing').pipe(
-        Effect.annotateLogs({file, error}),
+      Log.debug('[plugin] a plugin source file could not be read, so it counts as missing', {file, cause: error}).pipe(
         Effect.as('missing'),
       ),
     ),

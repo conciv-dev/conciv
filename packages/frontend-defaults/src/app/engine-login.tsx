@@ -1,4 +1,4 @@
-import {log} from 'evlog'
+import {log} from '@internal/log'
 import {createMemo, from, onCleanup, onMount, type Accessor, type JSX} from 'solid-js'
 import {useMutation, type EngineConnection, type EngineTrust, type QueryClient, type TrustStatus} from '@conciv/client'
 import {Button, ButtonLabel, Dialog, PinInput, buttonClass, type PinInputControls} from '@conciv/ui-kit-system'
@@ -81,7 +81,7 @@ export function engineLocked(status: TrustStatus): boolean {
 
 async function exchangeMagicLink(trust: EngineTrust, code: string): Promise<'trusted' | 'refused' | 'failed'> {
   const exchanged = await trust.requestTrustWithCode(code).catch((error: unknown) => {
-    log.error({action: 'login', message: 'the magic link code exchange failed', error})
+    log.error('the magic link code exchange failed', {action: 'login', cause: error})
     return null
   })
   if (exchanged === null) return 'failed'
@@ -143,16 +143,16 @@ export function EngineLoginDialog(props: {
     networkMode: 'always',
     mutationFn: (reissue: boolean) => props.trust.requestAuthCode({reissue}),
     onError: (error: unknown) =>
-      log.error({action: 'login', message: 'could not ask the dev server for a login code', error}),
+      log.error('could not ask the dev server for a login code', {action: 'login', cause: error}),
   }))
   const exchange = useMutation(() => ({
     networkMode: 'always',
     mutationFn: (code: string) => props.trust.requestTrustWithCode(code),
     onSuccess: (result) => {
       if ('refused' in result)
-        log.info({action: 'login', message: 'the dev server refused the login code', refused: result.refused})
+        log.info('the dev server refused the login code', {action: 'login', refused: result.refused})
     },
-    onError: (error: unknown) => log.error({action: 'login', message: 'the code exchange failed', error}),
+    onError: (error: unknown) => log.error('the code exchange failed', {action: 'login', cause: error}),
   }))
   onMount(() => ask.mutate(false))
   const pin: {controls: PinInputControls | null} = {controls: null}

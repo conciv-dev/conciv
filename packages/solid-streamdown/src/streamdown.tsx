@@ -1,4 +1,4 @@
-import {log} from 'evlog'
+import {log} from '@internal/log'
 import {
   createComputed,
   createMemo,
@@ -289,11 +289,10 @@ function MarkdownView(props: {node: MarkdownViewNode}): JSX.Element {
       <ErrorBoundary
         fallback={(error: unknown) => {
           onMount(() => {
-            log.error({
+            log.error('fence view failed', {
               action: 'streamdown',
-              message: 'fence view failed',
               language: props.node.language ?? 'plain',
-              error,
+              cause: error,
             })
             decline()
           })

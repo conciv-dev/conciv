@@ -5,10 +5,11 @@ export default Plugin.define({
   id: 'slow-tool',
   async setup(ctx) {
     const stopped = Promise.withResolvers<void>()
-    const slow = await ctx.rpc.register(
-      {id: 'slow', methods: {}, events: {started: {schema: z.object({call: z.string()})}}},
-      {},
-    )
+    const definition = {id: 'slow', methods: {}, events: {started: {schema: z.object({call: z.string()})}}}
+    const slow = await ctx.rpc.register(definition, {})
+    ctx.rpc(definition).events.on('started', (event) => {
+      ctx.log.info('the slow tool heard its start', {call: event.data.call})
+    })
     await ctx.tool.transform((tools) => {
       tools.add({
         name: 'wait_for_stop',

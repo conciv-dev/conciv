@@ -13,6 +13,7 @@ const ValueSchema = z.object({
 const AttributeSchema = z.object({key: z.string(), value: ValueSchema})
 
 const SpanSchema = z.object({
+  traceId: z.string(),
   spanId: z.string(),
   parentSpanId: z.string().optional(),
   name: z.string(),
@@ -29,9 +30,28 @@ const TracesSchema = z.object({
   ),
 })
 
+const LogsSchema = z.object({
+  resourceLogs: z.array(
+    z.object({
+      scopeLogs: z.array(z.object({logRecords: z.array(z.object({body: z.object({stringValue: z.string()})}))})),
+    }),
+  ),
+})
+
+const LoggedEventSchema = z.record(z.string(), z.unknown())
+
+function readLoggedEvents(body: string): Record<string, unknown>[] {
+  return LogsSchema.parse(JSON.parse(body)).resourceLogs.flatMap((resource) =>
+    resource.scopeLogs.flatMap((scope) =>
+      scope.logRecords.map((record) => LoggedEventSchema.parse(JSON.parse(record.body.stringValue))),
+    ),
+  )
+}
+
 const STATUS_ERROR = 2
 
 export type Span = {
+  readonly traceId: string
   readonly spanId: string
   readonly parentSpanId: string | undefined
   readonly name: string
@@ -50,6 +70,7 @@ function readSpans(body: string): Span[] {
     const engine = resource.resource.attributes.find((attribute) => attribute.key === 'conciv.engine.id')
     return resource.scopeSpans.flatMap((scope) =>
       scope.spans.map((span) => ({
+        traceId: span.traceId,
         spanId: span.spanId,
         parentSpanId: span.parentSpanId,
         name: span.name,
@@ -79,6 +100,7 @@ export function startCollector() {
     },
     spans: (): readonly Span[] => [...received],
     logBodies: (): readonly string[] => [...logBodies],
+    loggedEvents: (): readonly Record<string, unknown>[] => logBodies.flatMap(readLoggedEvents),
     close: () => new Promise<void>((resolve) => server.close(() => resolve())),
   }
 }

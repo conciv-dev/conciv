@@ -17,6 +17,7 @@ import {addFliers, TABS, type FlightTargets, type Tab} from './devtools-flight-a
 import {addWrapper, findWrapper, withoutWrapper, type Announced, type Wrapper} from './devtools-wrappers.js'
 import {showMovedToast} from './devtools-toast.js'
 import {observableStream, runInOwnerScope} from './solid-runtime.js'
+import {Log} from '@conciv/frontend-plugin-api'
 
 type Devtool = FlightMachine.Devtool
 
@@ -190,7 +191,7 @@ export function addDevtoolsFlight(ctx: Context, targets: FlightTargets, logo: Ic
               (action) =>
                 perform(action).pipe(
                   Effect.catchCause((cause) =>
-                    Effect.logError(`tanstack: devtools flight ${action.type} failed`, cause),
+                    Log.error('tanstack: a devtools flight action failed', {action: action.type, cause}),
                   ),
                 ),
               {discard: true},

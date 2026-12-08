@@ -21,6 +21,7 @@ import type {ToolDomain} from './tool.js'
 import type {SessionId} from '@conciv/types/chat-types'
 import type {BrowserTab, BrowserTabList} from '@conciv/protocol/schema/browser-tab'
 import type {EvlogError} from 'evlog'
+import type {LogSettings} from '@internal/log/server'
 
 export type {BundlerCode, BundlerDomain, BundlerEditor, BundlerHooks, SourceMap} from './bundler.js'
 export type {IntegrationMethodRegistration} from './integration.js'
@@ -66,7 +67,12 @@ export interface BrowserTabDomain {
   readonly sessions: () => Effect.Effect<SessionId[]>
 }
 
-export type Services = Scope.Scope | FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner
+export type Services =
+  | Scope.Scope
+  | FileSystem.FileSystem
+  | Path.Path
+  | ChildProcessSpawner.ChildProcessSpawner
+  | LogSettings.Interface
 
 export interface Plugin<R = Scope.Scope, E extends Error = never> {
   readonly id: string

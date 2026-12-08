@@ -1,4 +1,4 @@
-import {log} from 'evlog'
+import {log} from '@internal/log'
 import type {Cleanup} from './core.js'
 
 /**
@@ -70,7 +70,7 @@ function create(name: string, options: Options, detach?: () => void): Scope {
       .then(finalizer.run)
       .then(
         () => undefined,
-        (cause: unknown) => log.error({action: 'scope', message: 'scope finalizer failed', scope: name, error: cause}),
+        (cause: unknown) => log.error('scope finalizer failed', {action: 'scope', scope: name, cause}),
       )
       .finally(() => running.delete(run))
 
@@ -92,7 +92,7 @@ function create(name: string, options: Options, detach?: () => void): Scope {
         running.delete(run)
 
         if (label !== undefined)
-          log.error({action: 'scope', message: 'scope finalizer timed out', scope: name, finalizer: label})
+          log.error('scope finalizer timed out', {action: 'scope', scope: name, finalizer: label})
       })
       passed.resolve()
     }, options.timeout)

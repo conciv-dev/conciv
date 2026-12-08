@@ -1,4 +1,4 @@
-import {log} from 'evlog'
+import {log} from '@internal/log'
 import {type JSX} from 'solid-js'
 import {makeEventListener} from '@solid-primitives/event-listener'
 import {useComposer, useComposerContext, useComposerHandlers} from '@conciv/ui-kit-chat'
@@ -72,7 +72,7 @@ export function ComposerInputAdapter(props: ComposerInputAdapterProps): JSX.Elem
     const last = context.attachments().at(-1)
     if (!last) return false
     context.removeAttachment(last.id).catch((error: unknown) => {
-      log.error({action: 'composer', message: 'could not remove the attachment', error})
+      log.error('could not remove the attachment', {action: 'composer', cause: error})
     })
     return true
   }

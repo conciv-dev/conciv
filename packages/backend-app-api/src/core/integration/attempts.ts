@@ -8,6 +8,8 @@ import type {EvlogError} from 'evlog'
 import * as Credential from '../credential.js'
 import type * as Form from '../form.js'
 import type {AnswerCheck, OAuthAuthorization, OAuthImplementation} from './implementation.js'
+import {Log} from '@internal/log'
+import {type LogSettings, unit} from '@internal/log/server'
 
 type Id = IntegrationSchema.Id
 type MethodId = IntegrationSchema.MethodId
@@ -68,7 +70,7 @@ const errorType = (cause: unknown) => (cause instanceof Error ? cause.name : typ
 
 export const authorize = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
   effect.pipe(
-    Effect.tapError((cause) => Effect.logWarning('integration authorization failed', {errorType: errorType(cause)})),
+    Effect.tapError((cause) => Log.warn('integration authorization failed', {errorType: errorType(cause)})),
     Effect.mapError((cause) => authorizationError(cause)),
   )
 
@@ -79,11 +81,11 @@ export function authorizationError(cause: unknown): EvlogError {
 export const answerRefused = (reason: string) => integrationErrors.AUTHORIZATION({reason})
 
 const logFailedAttempt = (attemptId: AttemptId, integrationId: Id, cause: Cause.Cause<unknown>) =>
-  Effect.logWarning('integration attempt failed', {attemptId, integrationId, errorType: errorType(Cause.squash(cause))})
+  Log.warn('integration attempt failed', {attemptId, integrationId, errorType: errorType(Cause.squash(cause))})
 
 export const makeAttempts = Effect.fnUntraced(function* (deps: AttemptDeps) {
   const {scope} = deps
-  const engineContext = yield* Effect.context<never>()
+  const engineContext = yield* Effect.context<LogSettings.Interface>()
   const attempts = SynchronizedRef.makeUnsafe(new Map<AttemptId, AttemptEntry>())
   const commandAttempts = SynchronizedRef.makeUnsafe(new Map<AttemptId, CommandAttemptEntry>())
 
@@ -219,13 +221,14 @@ export const makeAttempts = Effect.fnUntraced(function* (deps: AttemptDeps) {
   })
 
   yield* scrub(attempts, (attemptId, attempt) =>
-    Effect.logInfo('integration oauth attempt closed', {
+    Log.info('integration oauth attempt closed', {
       integrationId: attempt.integrationId,
       attemptId,
       reason: 'expired',
     }).pipe(Effect.andThen(close(attempt.scope))),
-  ).pipe(Effect.repeat(Schedule.spaced(scrubInterval)), Effect.forkIn(scope))
+  ).pipe(unit('integration.expire-attempts'), Effect.repeat(Schedule.spaced(scrubInterval)), Effect.forkIn(scope))
   yield* scrub(commandAttempts, (_, attempt) => close(attempt.scope)).pipe(
+    unit('integration.expire-attempts'),
     Effect.repeat(Schedule.spaced(scrubInterval)),
     Effect.forkIn(scope),
   )
@@ -268,7 +271,8 @@ export const makeAttempts = Effect.fnUntraced(function* (deps: AttemptDeps) {
       yield* authorization.callback.pipe(
         Effect.exit,
         Effect.flatMap((exit) => settle(id, exit)),
-        Effect.updateContext<never, never>(() => engineContext),
+        unit('integration.attempt', {fields: {integrationId: input.integrationId}}),
+        Effect.updateContext<never, LogSettings.Interface>(() => engineContext),
         Effect.forkIn(attemptScope, {startImmediately: true}),
       )
     }
@@ -319,7 +323,7 @@ export const makeAttempts = Effect.fnUntraced(function* (deps: AttemptDeps) {
       const stderr = yield* handle.stderr.pipe(Stream.decodeText, Stream.mkString)
       const exitCode = yield* handle.exitCode
       if (exitCode !== 0) {
-        yield* Effect.logWarning('authentication command failed', {
+        yield* Log.warn('authentication command failed', {
           attemptId,
           integrationId: input.integrationId,
           methodId: input.methodId,
@@ -336,7 +340,8 @@ export const makeAttempts = Effect.fnUntraced(function* (deps: AttemptDeps) {
       Scope.provide(attemptScope),
       Effect.exit,
       Effect.flatMap((exit) => settleCommand(attemptId, exit)),
-      Effect.updateContext<never, never>(() => engineContext),
+      unit('integration.attempt', {fields: {integrationId: input.integrationId}}),
+      Effect.updateContext<never, LogSettings.Interface>(() => engineContext),
       Effect.forkIn(attemptScope, {startImmediately: true}),
     )
 
@@ -388,7 +393,7 @@ export const makeAttempts = Effect.fnUntraced(function* (deps: AttemptDeps) {
       cancel(
         attempts,
         input,
-        Effect.logInfo('integration oauth attempt closed', {
+        Log.info('integration oauth attempt closed', {
           integrationId: input.integrationId,
           attemptId: input.attemptId,
           reason: 'cancelled',

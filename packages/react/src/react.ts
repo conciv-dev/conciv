@@ -1,4 +1,4 @@
-import {log} from 'evlog'
+import {log} from '@internal/log'
 import {createElement, Fragment, useEffect, useRef, useState, type ReactElement, type ReactNode} from 'react'
 import {createPortal} from 'react-dom'
 import {createConciv, type ConcivInit} from '@conciv/app'
@@ -58,7 +58,7 @@ export function ConcivWidget(props: ConcivWidgetProps): ReactElement {
     const handle = createConciv(config.init)
     handle
       .mount(host)
-      .catch((error: unknown) => log.error({action: 'widget', message: 'the widget failed to mount', error}))
+      .catch((error: unknown) => log.error('the widget failed to mount', {action: 'widget', cause: error}))
     return () => {
       handle.unmount()
       stopListening()

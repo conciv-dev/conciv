@@ -37,9 +37,9 @@ export async function engineCatalog(deps: CatalogDeps): Promise<ToolCatalog> {
   const domain = defaultToolDomain()
   const capabilities = toolDomainCapabilities(
     assistCapabilities(concivSandboxTools(OUTSIDE_TOOL_CONTEXT)),
-    await deps.pluginHost.runPromise(domain),
+    await deps.pluginHost.runUnit('tools.list', domain),
     domain,
-    (effect, signal) => deps.pluginHost.runPromiseExit(effect, {signal}),
+    (effect, signal) => deps.pluginHost.runUnitExit('tool.call', effect, {signal}),
     deps.collided,
   )
   return toolCatalog(outsideRunCapabilities(capabilities), deps.codeMode)

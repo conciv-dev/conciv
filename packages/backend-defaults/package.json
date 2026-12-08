@@ -93,8 +93,10 @@
     "@orpc/client": "catalog:",
     "@orpc/contract": "catalog:",
     "@orpc/effect": "catalog:",
+    "@orpc/evlog": "catalog:",
     "@orpc/opentelemetry": "catalog:",
     "@orpc/server": "catalog:",
+    "@orpc/shared": "catalog:",
     "@silvia-odwyer/photon-node": "catalog:",
     "@tanstack/ai": "catalog:",
     "@tanstack/ai-code-mode": "catalog:",
@@ -119,6 +121,7 @@
   "devDependencies": {
     "@effect/vitest": "catalog:",
     "@internal/engine-kit": "workspace:*",
+    "@internal/log": "workspace:*",
     "@internal/logs-query": "workspace:*",
     "@internal/tsconfig": "workspace:*",
     "@internal/vitest-config": "workspace:*",
@@ -135,6 +138,6 @@
     "node": ">=22.19.0"
   },
   "conciv": {
-    "testBudget": 137
+    "testBudget": 139
   }
 }

@@ -1,4 +1,4 @@
-import {log} from 'evlog'
+import {log} from '@internal/log'
 import {
   type Accessor,
   createContext,
@@ -239,9 +239,7 @@ function init(container: () => HTMLElement | undefined, stack: () => HTMLElement
 }
 
 function isolate(fn: () => void) {
-  void Promise.try(fn).catch((cause: unknown) =>
-    log.error({action: 'dialog', message: 'a dialog step failed', error: cause}),
-  )
+  void Promise.try(fn).catch((cause: unknown) => log.error('a dialog step failed', {action: 'dialog', cause}))
 }
 
 function captureFocus(root: Node): FocusReturn | undefined {

@@ -12,6 +12,7 @@ import {CatalogMachine} from './catalog-machine.js'
 import {ModuleWalk} from './module-walk.js'
 import {ProjectFacts} from './project-facts.js'
 import {TokenMachine} from './token-machine.js'
+import {Log} from '@conciv/backend-plugin-api/effect'
 
 export interface CatalogShape {
   readonly walking: boolean
@@ -238,7 +239,7 @@ export const catalogLayer = (input: {readonly cwd: string; readonly options: Opt
               ? Effect.succeed([])
               : Effect.try(() => TokenMachine.tokensIn(file, css.value)).pipe(
                   Effect.catch((cause) =>
-                    Effect.as(Effect.logWarning(`design skipped the tokens of ${file}: it does not parse`, cause), []),
+                    Effect.as(Log.warn('design skipped the tokens of a file: it does not parse', {file, cause}), []),
                   ),
                 ),
           ),

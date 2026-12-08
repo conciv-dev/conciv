@@ -16,7 +16,8 @@ import {
 import type {SessionId} from '@conciv/types/chat-types'
 import {agentErrors, permissionErrors, toolErrors} from '@conciv/errors'
 import {EvlogError} from 'evlog'
-import {Cause, Deferred, Duration, Effect, Fiber, FiberSet, Option, Ref, Schema, Stream} from 'effect'
+import {Cause, Deferred, Duration, Effect, Fiber, FiberSet, Option, Ref, Schema} from 'effect'
+import {Log} from '@internal/log'
 
 const ASK_TIMEOUT = Duration.minutes(5)
 
@@ -297,7 +298,7 @@ export const Plugin = {
     const emitCancel = (call: PendingCall) =>
       registration.events
         .emit('cancel', {requestId: call.requestId, tabId: call.tabId})
-        .pipe(Effect.catchCause((cause) => Effect.logWarning('[agent] cancelling a widget call failed', cause)))
+        .pipe(Effect.catchCause((cause) => Log.warn('[agent] cancelling a widget call failed', {cause})))
 
     const keepStopped = (call: PendingCall) =>
       Ref.update(calls, (pending) => {
@@ -372,26 +373,22 @@ export const Plugin = {
       exchange({tool, request, context}).pipe(
         Effect.timed,
         Effect.tap(([duration, answer]) =>
-          Effect.logInfo('[agent] tool call').pipe(
-            Effect.annotateLogs({
-              tool,
-              sessionId: context.sessionId,
-              tabId: answer.tabId,
-              durationMs: Duration.toMillis(duration),
-              ok: true,
-            }),
-          ),
+          Log.info('[agent] tool call', {
+            tool,
+            sessionId: context.sessionId,
+            tabId: answer.tabId,
+            durationMs: Duration.toMillis(duration),
+            ok: true,
+          }),
         ),
         Effect.map(([, answer]) => ({output: answer.output})),
         Effect.tapCause((cause) =>
-          Effect.logInfo('[agent] tool call').pipe(
-            Effect.annotateLogs({
-              tool,
-              sessionId: context.sessionId,
-              ok: false,
-              error: Cause.hasInterruptsOnly(cause) ? 'interrupted' : Cause.pretty(cause),
-            }),
-          ),
+          Log.info('[agent] tool call', {
+            tool,
+            sessionId: context.sessionId,
+            ok: false,
+            cause: Cause.hasInterruptsOnly(cause) ? 'interrupted' : Cause.pretty(cause),
+          }),
         ),
       )
 
@@ -457,26 +454,20 @@ export const Plugin = {
         ),
       )
 
-    yield* ctx.event.subscribe({types: ['tab.opened', 'tab.closed']}).pipe(
-      Stream.runForEach((event) => {
-        if (event.type === 'tab.opened')
-          return Ref.update(tabs, (known) => new Map(known).set(event.data.tabId, event.data.sessionID)).pipe(
-            Effect.andThen(leave((entry) => entry.tabId === event.data.tabId)),
-          )
-        return Ref.update(tabs, (known) => {
-          if (known.get(event.data.tabId) !== event.data.sessionID) return known
-          const next = new Map(known)
-          next.delete(event.data.tabId)
-          return next
-        }).pipe(
-          Effect.andThen(
-            leave((entry) => entry.tabId === event.data.tabId && entry.sessionId === event.data.sessionID),
-          ),
+    yield* ctx.event.on(['tab.opened', 'tab.closed'], (event) => {
+      if (event.type === 'tab.opened')
+        return Ref.update(tabs, (known) => new Map(known).set(event.data.tabId, event.data.sessionID)).pipe(
+          Effect.andThen(leave((entry) => entry.tabId === event.data.tabId)),
         )
-      }),
-      Effect.catchCause((cause) => Effect.logWarning('[agent] stopped following browser tabs', cause)),
-      Effect.forkScoped({startImmediately: true}),
-    )
+      return Ref.update(tabs, (known) => {
+        if (known.get(event.data.tabId) !== event.data.sessionID) return known
+        const next = new Map(known)
+        next.delete(event.data.tabId)
+        return next
+      }).pipe(
+        Effect.andThen(leave((entry) => entry.tabId === event.data.tabId && entry.sessionId === event.data.sessionID)),
+      )
+    })
 
     const forget = (sessionId: SessionId) =>
       Effect.all([
@@ -485,27 +476,19 @@ export const Plugin = {
         Ref.update(tabs, (all) => new Map([...all].filter(([, owner]) => owner !== sessionId))),
       ])
 
-    yield* ctx.event.subscribe({types: ['session.deleted']}).pipe(
-      Stream.runForEach((event) => forget(event.data.sessionID)),
-      Effect.catchCause((cause) => Effect.logWarning('[agent] stopped following deleted sessions', cause)),
-      Effect.forkScoped({startImmediately: true}),
-    )
+    yield* ctx.event.on(['session.deleted'], (event) => forget(event.data.sessionID))
 
-    yield* ctx.event
-      .subscribe({types: ['session.execution.succeeded', 'session.execution.failed', 'session.execution.interrupted']})
-      .pipe(
-        Stream.runForEach((event) =>
-          updateNotes({
-            sessionId: event.data.sessionID,
-            update: (kept) => ({
-              changes: kept.changes.filter((entry) => !entry.told),
-              stopped: kept.stopped.filter((entry) => !entry.told),
-            }),
+    yield* ctx.event.on(
+      ['session.execution.succeeded', 'session.execution.failed', 'session.execution.interrupted'],
+      (event) =>
+        updateNotes({
+          sessionId: event.data.sessionID,
+          update: (kept) => ({
+            changes: kept.changes.filter((entry) => !entry.told),
+            stopped: kept.stopped.filter((entry) => !entry.told),
           }),
-        ),
-        Effect.catchCause((cause) => Effect.logWarning('[agent] stopped following session turns', cause)),
-        Effect.forkScoped({startImmediately: true}),
-      )
+        }),
+    )
 
     yield* ctx.session.hook('context', (event) =>
       Ref.modify(notes, (all): [Notes, ReadonlyMap<SessionId, Notes>] => {

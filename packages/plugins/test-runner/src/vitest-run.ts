@@ -6,6 +6,7 @@ import {z} from 'zod'
 import {countStates, parseFailure, type TestCaseLike, type TestError, type TestRow} from './events.js'
 import {sendChildMessage, type ChildArgs} from './child-main.js'
 import {causeFrom, testRunnerErrors} from './errors/errors.js'
+import {Log} from '@conciv/backend-plugin-api/effect'
 
 type TestModuleLike = {
   moduleId: string
@@ -103,11 +104,7 @@ function useVitest<A>(run: () => Promise<A>) {
 
 function closeVitest(vitest: VitestLike) {
   return useVitest(() => vitest.close()).pipe(
-    Effect.catch((error) =>
-      Effect.logWarning('vitest did not close').pipe(
-        Effect.annotateLogs({plugin: 'test-runner', cause: error.message}),
-      ),
-    ),
+    Effect.catch((error) => Log.warn('vitest did not close', {plugin: 'test-runner', cause: error.message})),
   )
 }
 

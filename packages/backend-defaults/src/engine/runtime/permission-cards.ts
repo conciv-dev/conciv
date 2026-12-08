@@ -22,6 +22,8 @@ import {EvlogError} from 'evlog'
 import {once} from 'es-toolkit'
 import {storedSessionRules, type StoredRules} from '../sessions/session-rows.js'
 import {loadInstructionEntries} from './instruction-entries.js'
+import {Log} from '@internal/log'
+import {contextUnitRuntime, type LogSettings} from '@internal/log/server'
 
 const OUTSIDE_AGENT = 'outside-agent'
 
@@ -44,9 +46,9 @@ const NO_PLUGIN_TOOLS: PermissionRule[] = [
 
 function sessionPermissions(sessionId: SessionId, stored: StoredRules): Effect.Effect<PermissionRule[]> {
   if (stored.readable) return Effect.succeed(stored.rules ?? [])
-  return Effect.logWarning(
-    '[core] the session has permission rules that cannot be read, so it is offered no plugin tools',
-  ).pipe(Effect.annotateLogs({sessionId}), Effect.as(NO_PLUGIN_TOOLS))
+  return Log.warn('[core] the session has permission rules that cannot be read, so it is offered no plugin tools', {
+    sessionId,
+  }).pipe(Effect.as(NO_PLUGIN_TOOLS))
 }
 
 export function permissionSessions(db: ConcivDb) {
@@ -137,7 +139,7 @@ export const pluginInstructions = Effect.fn('core.instructions.load')(function* 
   const db = (yield* Database.Service).db
   const bus = yield* Bus.Service
   const journal = yield* EventJournal.Service
-  const context = yield* Effect.context()
+  const units = contextUnitRuntime(yield* Effect.context<LogSettings.Interface>())
   const id = SessionSchema.Id.make(sessionId)
   const skills = yield* (yield* SkillInstructions.Service).load((yield* sessionRules(sessionId)).rules)
   const entries = yield* loadInstructionEntries(yield* KV.Service, id)
@@ -170,7 +172,7 @@ export const pluginInstructions = Effect.fn('core.instructions.load')(function* 
         ? Instructions.join(Instructions.renderInitial(instructions, observedValues(read)))
         : Instructions.join(previewed.initial),
     update: reset === 'reset' ? '' : previewed.update,
-    told: once(() => Effect.runPromiseWith(context)(commit.pipe(Effect.orDie))),
+    told: once(() => units.runInCurrentUnit(commit.pipe(Effect.orDie))),
   }
 })
 

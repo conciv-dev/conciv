@@ -2,8 +2,8 @@ import {setTimeout as delay} from 'node:timers/promises'
 import {EventType} from '@tanstack/ai'
 import type {TextAdapter} from '@conciv/harness/adapters'
 import type {ChatEvent} from '@conciv/types/chat-event-types'
-import {Effect} from 'effect'
 import type {EngineRuntime} from '../engine/lib/logging.js'
+import {Log} from '@internal/log'
 
 export type RunGuard = {
   ended: AbortSignal
@@ -54,7 +54,7 @@ async function closed(iterator: AsyncIterator<ChatEvent>, guard: RunGuard): Prom
   const closing = Promise.resolve(iterator.return?.()).then(
     () => true,
     (error: unknown) => {
-      guard.runtime.runFork(Effect.logError('[ai] closing the adapter stream failed', {error}))
+      guard.runtime.logInUnit('chat.turn', Log.error('[ai] closing the adapter stream failed', {cause: error}))
       return true
     },
   )
@@ -63,8 +63,9 @@ async function closed(iterator: AsyncIterator<ChatEvent>, guard: RunGuard): Prom
   try {
     const closedInTime = await Promise.race([closing, late])
     if (!closedInTime)
-      guard.runtime.runFork(
-        Effect.logWarning('[ai] the adapter stream did not close in time', {closeMs: guard.closeMs}),
+      guard.runtime.logInUnit(
+        'chat.turn',
+        Log.warn('[ai] the adapter stream did not close in time', {closeMs: guard.closeMs}),
       )
   } finally {
     settled.abort()

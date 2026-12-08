@@ -4,10 +4,12 @@ import {test as base, vi, type TestAPI} from 'vitest'
 import {createTtySessions, type TtySessions} from '../../src/engine/pty/pty-sessions.js'
 import {createSettingsStorage, type SettingsStorages} from '../../src/engine/settings/settings-storage.js'
 import {makeMaker} from '@conciv/protocol/schema/identifier'
+import {linesRuntime, unitsRuntime, type UnitsRuntime} from './runtime.js'
 
 type SettingsStorage = ReturnType<typeof createSettingsStorage>
 
 type EnginePartFixtures = {
+  unitsRuntime: UnitsRuntime
   fakeTimers: (config: Parameters<typeof vi.useFakeTimers>[0]) => void
   ttySessions: (options: Omit<Parameters<typeof createTtySessions>[0], 'ids'>) => TtySessions
   settingsStorage: (storages: SettingsStorages) => SettingsStorage
@@ -15,6 +17,11 @@ type EnginePartFixtures = {
 }
 
 export const test: TestAPI<EnginePartFixtures> = base.extend<EnginePartFixtures>({
+  unitsRuntime: async ({task: _task}, use) => {
+    const units = unitsRuntime()
+    await use(units)
+    await units.dispose()
+  },
   fakeTimers: async ({task: _task}, use) => {
     await use((config) => {
       vi.useFakeTimers(config)
@@ -35,7 +42,7 @@ export const test: TestAPI<EnginePartFixtures> = base.extend<EnginePartFixtures>
     const opened: SettingsStorage[] = []
     const ids = makeMaker()
     await use((storages) => {
-      const storage = createSettingsStorage(storages, {runFork: () => undefined}, ids)
+      const storage = createSettingsStorage(storages, linesRuntime(), ids)
       opened.push(storage)
       return storage
     })

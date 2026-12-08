@@ -1,4 +1,4 @@
-import {log} from 'evlog'
+import {log} from '@internal/log'
 import {createMemo} from 'solid-js'
 import {useFilter} from '@ark-ui/solid/locale'
 import {useSearch} from '@tanstack/solid-router'
@@ -45,7 +45,7 @@ type WidgetCommand = {
 
 function guardedRun(plugin: string, run: () => unknown): void {
   void Promise.try(run).catch((cause: unknown) =>
-    log.error({action: 'plugin', message: 'a composer trigger failed', plugin, error: cause}),
+    log.error('a composer trigger failed', {action: 'plugin', plugin, cause}),
   )
 }
 
@@ -199,7 +199,7 @@ function settledEntries<Value>(
 ): RichTextFieldTriggerItem[] {
   if (result.status === 'fulfilled') return toEntries(result.value)
   if (!isCancelledError(result.reason))
-    log.error({action: 'composer', message: 'the @ list could not read a catalog', catalog, error: result.reason})
+    log.error('the @ list could not read a catalog', {action: 'composer', catalog, cause: result.reason})
   return []
 }
 

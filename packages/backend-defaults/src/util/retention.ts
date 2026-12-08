@@ -1,4 +1,6 @@
 import {Cron, Effect, Schedule} from 'effect'
+import {Log} from '@internal/log'
+import {unit} from '@internal/log/server'
 import type {Retention} from '@conciv/types/config-types'
 
 export function retentionToCron(retention: Retention): string {
@@ -9,10 +11,11 @@ export function retentionToCron(retention: Retention): string {
   return `0 */${halfHours} * * *`
 }
 
-export function forkRetentionCleanup<A, E, R>(retention: Retention, cleanup: Effect.Effect<A, E, R>) {
+export function forkRetentionCleanup<A, E, R>(action: string, retention: Retention, cleanup: Effect.Effect<A, E, R>) {
   return cleanup.pipe(
-    Effect.andThen(Effect.repeat(cleanup, Schedule.cron(Cron.parseUnsafe(retentionToCron(retention))))),
-    Effect.ignore,
+    Effect.catchCause((cause) => Log.error('a retention cleanup run failed', {cause})),
+    unit(action),
+    Effect.repeat(Schedule.cron(Cron.parseUnsafe(retentionToCron(retention)))),
     Effect.forkScoped,
   )
 }

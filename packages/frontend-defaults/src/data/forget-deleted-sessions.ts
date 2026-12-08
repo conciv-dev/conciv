@@ -1,5 +1,6 @@
 import {observable, type Accessor} from 'solid-js'
 import {Cause, Effect, Fiber, Queue, Schema, Stream} from 'effect'
+import {Log, evlogLoggerLayer} from '@internal/log'
 import type {ConcivClient} from '@conciv/client'
 
 type EngineEvent = ReturnType<ConcivClient['event']['subscribe']> extends AsyncIterable<infer Event> ? Event : never
@@ -61,7 +62,7 @@ const readDeletedSessions = Effect.fn('app.sessions.readDeleted')(
   Effect.scoped,
   Effect.catchCauseIf(
     (cause) => !Cause.hasInterruptsOnly(cause),
-    (cause) => Effect.logError('[conciv] stopped reading session deletions', cause),
+    (cause) => Log.error('[conciv] stopped reading session deletions', {cause}),
   ),
 )
 
@@ -82,7 +83,7 @@ const readIndexChanges = Effect.fn('app.sessions.readIndexChanges')(
   Effect.scoped,
   Effect.catchCauseIf(
     (cause) => !Cause.hasInterruptsOnly(cause),
-    (cause) => Effect.logError('[conciv] stopped following the session search index', cause),
+    (cause) => Log.error('[conciv] stopped following the session search index', {cause}),
   ),
 )
 
@@ -92,7 +93,7 @@ const followSessions = Effect.fn('app.sessions.follow')(function* (input: Engine
 })
 
 export function followEngineSessions(input: EngineSessionsInput): () => void {
-  const reader = Effect.runFork(followSessions(input))
+  const reader = Effect.runFork(followSessions(input).pipe(Effect.provide(evlogLoggerLayer())))
 
   return () => {
     Effect.runFork(Fiber.interrupt(reader))

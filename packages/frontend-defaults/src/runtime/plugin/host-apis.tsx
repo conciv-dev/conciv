@@ -1,4 +1,4 @@
-import {log} from 'evlog'
+import {log} from '@internal/log'
 import {
   batch,
   createMemo,
@@ -203,7 +203,7 @@ export function createHostApis() {
       if (effect.type === 'drop') return effect.items.forEach((item) => item.onDrop?.())
 
       void Promise.try(() => effect.run(effect.attached)).catch((cause: unknown) =>
-        log.error({action: 'plugin', message: 'a drop effect failed', error: cause}),
+        log.error('a drop effect failed', {action: 'plugin', cause}),
       )
     })
 
@@ -387,7 +387,7 @@ export function createHostApis() {
             label: action.label,
             run: () =>
               void Promise.try(() => action.run()).catch((cause: unknown) =>
-                log.error({action: 'plugin', message: 'a notice action failed', error: cause}),
+                log.error('a notice action failed', {action: 'plugin', cause}),
               ),
           })),
         })
@@ -688,7 +688,7 @@ export function createPluginAttachment(apis: HostApis) {
 
   const draft = (plugin: string, prompt: string) =>
     void openDraft(prompt).catch((cause: unknown) =>
-      log.error({action: 'plugin', message: 'the draft did not open', plugin, error: cause}),
+      log.error('the draft did not open', {action: 'plugin', plugin, cause}),
     )
 
   const mounted: Omit<Attached, 'directory'> = {
@@ -710,9 +710,7 @@ export function createPluginAttachment(apis: HostApis) {
           params: {sessionId, page: panelKey(plugin, page)},
           search: untrack(inSettings) ? true : {from: untrack(route).view ?? 'chat'},
         })
-        .catch((cause: unknown) =>
-          log.error({action: 'plugin', message: 'settings did not open', plugin, error: cause}),
-        )
+        .catch((cause: unknown) => log.error('settings did not open', {action: 'plugin', plugin, cause}))
     },
     layout: {
       open,
@@ -736,9 +734,7 @@ export function createPluginAttachment(apis: HostApis) {
       .flatMap((match) => (match.routeId === '/panel/_authed/$sessionId/$view' ? [match.params.view] : []))
 
     if (!views.some(isPluginView)) return
-    void router
-      .invalidate()
-      .catch((cause: unknown) => log.error({action: 'plugin', message: 'Route check failed', error: cause}))
+    void router.invalidate().catch((cause: unknown) => log.error('Route check failed', {action: 'plugin', cause}))
   }
 
   return {

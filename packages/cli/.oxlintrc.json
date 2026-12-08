@@ -9,6 +9,11 @@
             "name": "@hono/node-server",
             "importNames": ["serve", "createAdaptorServer", "getRequestListener"],
             "message": "Import serveHono from @conciv/serve, never @hono/node-server's serve: the wrapper bakes overrideGlobalObjects:false so a co-hosted engine never clobbers the host's global Response/Request (which breaks SSR realms, e.g. nitro rendering [object Response]). upgradeWebSocket may be imported directly."
+          },
+          {
+            "name": "evlog",
+            "importNames": ["log", "initLogger", "createLogger", "createRequestLogger"],
+            "message": "Log through @internal/log (Log.* in Effect code, log.* in plain code), never evlog's process-wide log, initLogger, createLogger or createRequestLogger: they bypass the engine's level, redaction and units. evlog's error API (createError, defineErrorCatalog, EvlogError, the types) stays allowed."
           }
         ],
         "patterns": [
@@ -27,6 +32,21 @@
             "group": ["@ark-ui", "@ark-ui/**"],
             "allowImportNames": ["useListCollection", "useFilter"],
             "message": "Import Ark UI components from @conciv/ui-kit-system, never @ark-ui directly; only ui-kit-system may wrap Ark UI. The headless hooks useListCollection / useFilter are the ONLY @ark-ui imports allowed elsewhere."
+          },
+          {
+            "group": [
+              "evlog/client",
+              "evlog/pipeline",
+              "evlog/http",
+              "evlog/effect",
+              "evlog/toolkit",
+              "evlog/toolkit/**",
+              "evlog/otlp",
+              "evlog/browser",
+              "@orpc/evlog",
+              "@orpc/evlog/**"
+            ],
+            "message": "Only @internal/log may import evlog's logging subpaths and @orpc/evlog. Use @internal/log (shared), @internal/log/client (browser) or @internal/log/server (Node)."
           }
         ]
       }

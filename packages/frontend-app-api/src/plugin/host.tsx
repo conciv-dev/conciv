@@ -1,4 +1,4 @@
-import {log} from 'evlog'
+import {log} from '@internal/log'
 import {abort} from './abort'
 import {
   batch,
@@ -460,7 +460,7 @@ function createHost(input: HostInput, iconRegistry: IconRegistry) {
     const next = transitionPluginHost(machine(), event)
 
     void Promise.try(() => setMachine(next.state)).catch((cause: unknown) =>
-      log.error({action: 'plugin', message: 'the plugin host state update failed', error: cause}),
+      log.error('the plugin host state update failed', {action: 'plugin', cause}),
     )
     next.effects.forEach(
       (effect) => void Promise.try(() => run(effect)).catch((cause: unknown) => crashed(effect, cause)),
@@ -472,11 +472,10 @@ function createHost(input: HostInput, iconRegistry: IconRegistry) {
   const crashed = (effect: PluginHostEffect<Instance>, cause: unknown) => {
     if ('attempt' in effect) return dispatch({type: 'failed', id: effect.id, attempt: effect.attempt, cause})
 
-    log.error({
+    log.error('a plugin host step failed', {
       action: 'plugin',
-      message: 'a plugin host step failed',
       plugin: 'id' in effect ? effect.id : effect.instance.definition.id,
-      error: cause,
+      cause,
     })
   }
 
@@ -540,7 +539,7 @@ function createHost(input: HostInput, iconRegistry: IconRegistry) {
         if (plugin === effect.id) providers.delete(token)
       })
 
-    log.error({action: 'plugin', message: 'plugin failed', plugin: effect.id, error: effect.cause})
+    log.error('plugin failed', {action: 'plugin', plugin: effect.id, cause: effect.cause})
   }
 
   const start = (effect: Extract<PluginHostEffect<Instance>, {type: 'start'}>) => {
@@ -558,7 +557,7 @@ function createHost(input: HostInput, iconRegistry: IconRegistry) {
           if (!isPromiseLike(returned)) return
 
           void Promise.resolve(returned).catch((cause: unknown) =>
-            log.error({action: 'plugin', message: 'the window setup failed', plugin: effect.id, error: cause}),
+            log.error('the window setup failed', {action: 'plugin', plugin: effect.id, cause}),
           )
           throw widgetPluginErrors.SETUP_NOT_SYNCHRONOUS()
         }),
@@ -576,7 +575,7 @@ function createHost(input: HostInput, iconRegistry: IconRegistry) {
 
     const release = (fn: Cleanup) =>
       void Promise.try(fn).catch((cause: unknown) =>
-        log.error({action: 'plugin', message: 'a plugin cleanup failed', plugin, error: cause}),
+        log.error('a plugin cleanup failed', {action: 'plugin', plugin, cause}),
       )
 
     const own = (fn: Cleanup): Cleanup => {

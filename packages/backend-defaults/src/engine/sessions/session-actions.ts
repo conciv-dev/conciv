@@ -1,28 +1,29 @@
 import {eq} from 'drizzle-orm'
-import {Effect, type ManagedRuntime} from 'effect'
-import {MarkerId, type ChatPlane} from '../../backend-defaults.js'
-import {drafts, markers, SessionInboxTable} from '../../db/schema.js'
+import {Effect} from 'effect'
+import type {UnitRuntime} from '@internal/log/server'
+import type {ChatPlane} from '../../backend-defaults.js'
+import {drafts, SessionInboxTable} from '../../db/schema.js'
 import {sessions} from '@conciv/backend-app-api/core/session/sql'
-import type {ConcivDb} from '../../db/connection.js'
+import type {RowStore} from '../../db/connection.js'
 import {SessionId} from '@conciv/protocol/schema/session-id'
 import {Bus, KV, SessionEvent, SessionSchema} from '@conciv/backend-app-api'
 import * as Job from '@conciv/backend-app-api/core/job'
 import {runInOrder} from '../lib/shutdown.js'
 import {removeInstructionEntries} from '../runtime/instruction-entries.js'
-import {createRow, rowById, tombstoneRow, type FreshRowInput, type RowScope} from './session-rows.js'
+import {createRow, markNew, rowById, tombstoneRow, type FreshRowInput, type RowScope} from './session-rows.js'
 import type {createSessionSearch} from './session-search.js'
 import type {CoreRuntime} from '../runtime/scope-types.js'
 
-type PluginHost = ManagedRuntime.ManagedRuntime<Bus.Interface | KV.Interface | Job.Interface, never>
+type PluginHost = UnitRuntime<Bus.Interface | KV.Interface | Job.Interface>
 
 type SessionRenaming = {
-  db: ConcivDb
+  store: RowStore
   search: Pick<ReturnType<typeof createSessionSearch>, 'retitle'>
   pluginHost: PluginHost
 }
 
 type SessionDeletion = {
-  db: ConcivDb
+  store: RowStore
   plane: Pick<ChatPlane, 'clear' | 'endRuns'>
   runtime: Pick<CoreRuntime, 'forSession'>
   pluginHost: PluginHost
@@ -40,12 +41,6 @@ function chatRow(scope: RowScope, sessionId: SessionId): FreshRowInput {
     cwd: scope.cwd,
     deletedAt: null,
   }
-}
-
-async function markNew(scope: RowScope, sessionId: SessionId): Promise<void> {
-  await Effect.runPromise(
-    scope.db.insert(markers).values({id: MarkerId.create(scope.ids), sessionId, afterMessageId: null, kind: 'new'}),
-  )
 }
 
 export async function createChatSession(
@@ -70,14 +65,15 @@ export async function renameSession(
   sessionId: SessionId,
   given: string,
 ): Promise<{title: string} | 'missing'> {
-  const row = await rowById(renaming.db, sessionId)
+  const row = await rowById(renaming.store, sessionId)
   if (!row) return 'missing'
   const title = cleanTitle(given)
-  await Effect.runPromise(
-    renaming.db.update(sessions).set({title, updatedAt: Date.now()}).where(eq(sessions.id, sessionId)),
+  await renaming.store.run(
+    renaming.store.db.update(sessions).set({title, updatedAt: Date.now()}).where(eq(sessions.id, sessionId)),
   )
   if (row.harnessSessionId !== null) await renaming.search.retitle(row.harnessKind, row.harnessSessionId, title)
-  await renaming.pluginHost.runPromise(
+  await renaming.pluginHost.runUnit(
+    'session.rename',
     Bus.Service.use((bus) => bus.publish(SessionEvent.Renamed, {sessionID: SessionSchema.Id.make(sessionId), title})),
   )
   return {title}
@@ -88,20 +84,29 @@ const deletionFailed = 'conciv: deleting the session failed'
 export async function deleteSession(deletion: SessionDeletion, sessionId: SessionId): Promise<void> {
   await deletion.runtime.forSession(sessionId).run.stop()
   await deletion.plane.endRuns(sessionId)
-  await deletion.pluginHost.runPromise(Job.Service.use((jobs) => jobs.cancelSession(SessionSchema.Id.make(sessionId))))
-  await deletion.pluginHost.runPromise(KV.Service.use((kv) => removeInstructionEntries(kv, sessionId)))
-  await tombstoneRow(deletion.db, sessionId)
-  const draftFailures = await Effect.runPromise(
-    Effect.all([
-      deletion.db.delete(drafts).where(eq(drafts.sessionId, sessionId)),
-      deletion.db.delete(SessionInboxTable).where(eq(SessionInboxTable.session_id, sessionId)),
-    ]),
-  ).then(
-    (): unknown[] => [],
-    (failure: unknown) => [failure],
+  await deletion.pluginHost.runUnit(
+    'session.delete',
+    Job.Service.use((jobs) => jobs.cancelSession(SessionSchema.Id.make(sessionId))),
   )
+  await deletion.pluginHost.runUnit(
+    'session.delete',
+    KV.Service.use((kv) => removeInstructionEntries(kv, sessionId)),
+  )
+  await tombstoneRow(deletion.store, sessionId)
+  const draftFailures = await deletion.store
+    .run(
+      Effect.all([
+        deletion.store.db.delete(drafts).where(eq(drafts.sessionId, sessionId)),
+        deletion.store.db.delete(SessionInboxTable).where(eq(SessionInboxTable.session_id, sessionId)),
+      ]),
+    )
+    .then(
+      (): unknown[] => [],
+      (failure: unknown) => [failure],
+    )
   const publishFailures = await deletion.pluginHost
-    .runPromise(
+    .runUnit(
+      'session.delete',
       Bus.Service.use((bus) =>
         bus
           .publish(SessionEvent.Deleted, {sessionID: SessionSchema.Id.make(sessionId)})

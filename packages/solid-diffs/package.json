@@ -42,6 +42,7 @@
     "evlog": "catalog:"
   },
   "devDependencies": {
+    "@internal/log": "workspace:*",
     "@internal/tsconfig": "workspace:*",
     "@internal/vitest-config": "workspace:*",
     "@types/node": "catalog:",

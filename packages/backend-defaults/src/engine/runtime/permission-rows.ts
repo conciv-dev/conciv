@@ -12,6 +12,7 @@ import {
   type PermissionEvent,
   type PermissionRows,
 } from '@conciv/types/permission-rows'
+import {Log} from '@internal/log'
 
 const TITLE_LIMIT = 200
 
@@ -71,14 +72,16 @@ export const followPermissionRows = Effect.fn('core.permissions.followRows')(fun
         }),
       ),
       Effect.catch((error) =>
-        Effect.logError('[core] the permission row could not be saved').pipe(
-          Effect.annotateLogs({event: event.type, error: error instanceof Error ? error.message : String(error)}),
-        ),
+        Log.error('[core] the permission row could not be saved', {
+          event: event.type,
+          cause: error instanceof Error ? error.message : String(error),
+        }),
       ),
       Effect.catchDefect((defect) =>
-        Effect.logError('[core] the permission row could not be shown').pipe(
-          Effect.annotateLogs({event: event.type, error: defect instanceof Error ? defect.message : String(defect)}),
-        ),
+        Log.error('[core] the permission row could not be shown', {
+          event: event.type,
+          cause: defect instanceof Error ? defect.message : String(defect),
+        }),
       ),
     )
   })
