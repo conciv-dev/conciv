@@ -7,9 +7,11 @@ import {
   type EnrichContext,
   type LogLevel,
   type RequestLogger,
+  type TailSamplingContext,
   type WideEvent,
 } from 'evlog'
 import {redactEvent, resolveRedactConfig, runEnrichAndDrain} from 'evlog/toolkit'
+import {z} from 'zod'
 import {LOG_REDACTION} from '@conciv/errors'
 import type {EvlogWrite} from '@conciv/errors/effect-log'
 import type {EffectiveLogs} from '@conciv/types/config-types'
@@ -20,6 +22,7 @@ export type LogDrain = (context: DrainContext) => void
 export type RpcEvents = {
   readonly drain: LogDrain
   readonly enrich: (context: EnrichContext) => void
+  readonly keep: (context: TailSamplingContext) => void
   readonly exclude: string[]
   readonly start: (logger: RequestLogger) => void
 }
@@ -52,6 +55,17 @@ function kept(logs: EffectiveLogs, level: LogLevel): boolean {
   return logs.level !== 'off' && isLevelEnabled(level, logs.level)
 }
 
+const RequestIdSchema = z.object({requestId: z.string()})
+
+const CallLogsSchema = z.object({
+  requestLogs: z.array(z.object({level: z.enum(['trace', 'debug', 'info', 'warn', 'error', 'fatal'])})).optional(),
+})
+
+function callLevel(context: Readonly<Record<string, unknown>>): LogLevel {
+  const logs = CallLogsSchema.safeParse(context).data?.requestLogs ?? []
+  return logs.reduce<LogLevel>((top, {level}) => (isLevelEnabled(level, top) ? level : top), 'info')
+}
+
 function replaceFields(event: WideEvent, fields: Readonly<Record<string, unknown>>): void {
   Object.keys(event)
     .filter((key) => !Object.hasOwn(fields, key))
@@ -67,6 +81,7 @@ export function layer(initial: EffectiveLogs, outputs: Outputs) {
       const ref = yield* SubscriptionRef.make(initial)
       const state = {logs: initial}
       const exclude: string[] = []
+      const calls = new Map<string, RequestLogger>()
       const masking = resolveRedactConfig(LOG_REDACTION)
       const apply = (logs: EffectiveLogs): void => {
         state.logs = logs
@@ -94,10 +109,18 @@ export function layer(initial: EffectiveLogs, outputs: Outputs) {
           event.environment = outputs.environment
           if (state.logs.redact && masking !== undefined) replaceFields(event, redactEvent(event, masking))
         },
+        keep: ({context}) => {
+          const requestId = RequestIdSchema.safeParse(context).data?.requestId
+          if (requestId === undefined) return
+          const logger = calls.get(requestId)
+          calls.delete(requestId)
+          if (logger !== undefined && !kept(state.logs, callLevel(context))) logger.discard()
+        },
         exclude,
         start: (logger) => {
           logger.set({source: 'engine'})
-          if (!kept(state.logs, 'info')) logger.discard()
+          const requestId = RequestIdSchema.safeParse(logger.getContext()).data?.requestId
+          if (requestId !== undefined) calls.set(requestId, logger)
         },
       }
       return Service.of({
