@@ -311,3 +311,47 @@ describe('a host picks a page element', () => {
     })
   })
 })
+
+describe('a host docks the widget in a sized container', () => {
+  const test = baseTest.extend<{
+    container: HTMLDivElement
+    engine: FakeEngine
+    handles: ConcivHandle[]
+  }>({
+    container: async ({task: _task}, use) => {
+      const container = document.createElement('div')
+      container.style.width = '380px'
+      container.style.height = '480px'
+      document.body.appendChild(container)
+      await use(container)
+      container.remove()
+    },
+    engine: async ({task: _task}, use) => {
+      const engine = createFakeEngine()
+      await use(engine)
+      await engine.dispose()
+    },
+    handles: async ({task: _task}, use) => {
+      const handles: ConcivHandle[] = []
+      await use(handles)
+      for (const handle of handles) handle.unmount()
+    },
+  })
+
+  test('the docked panel fills the plain block container it mounts into', async ({container, engine, handles}) => {
+    const handle = createConciv({
+      engine: OpaqueEngine.createInstance('v1', {connection: engine.connection, apiBase: engine.apiBase}),
+      settings: {surface: 'dock', launcher: false},
+    })
+    handles.push(handle)
+    await handle.mount(container)
+    await handle.rpc(PanelDefinition).open()
+
+    const dialog = page.elementLocator(container).getByRole('dialog', {name: 'conciv chat agent'})
+    await expect.element(dialog).toBeVisible()
+    const boxRect = container.getBoundingClientRect()
+    const panelRect = dialog.element().getBoundingClientRect()
+    expect(Math.round(panelRect.width)).toBe(Math.round(boxRect.width))
+    expect(Math.round(panelRect.height)).toBe(Math.round(boxRect.height))
+  })
+})
