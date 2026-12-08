@@ -1,4 +1,4 @@
-import {log} from 'evlog'
+import {log} from '@internal/log'
 import {readFile} from 'node:fs/promises'
 import {homedir} from 'node:os'
 import {join} from 'node:path'
@@ -88,7 +88,7 @@ const parseToml = (path: string, text: string): unknown => {
   try {
     return parse(text)
   } catch (error) {
-    log.warn({action: 'codex models', message: 'ignoring an unparsable config', path, error})
+    log.warn('ignoring an unparsable config', {action: 'codex models', path, cause: error})
     return {}
   }
 }
