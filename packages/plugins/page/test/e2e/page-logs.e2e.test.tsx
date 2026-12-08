@@ -28,7 +28,6 @@ describe('the page plugin in the widget', () => {
       const user = userEvent.setup()
       const engine = await openPage(createEngine, {config: {logLevel: 'debug', permission: {page_eval: 'allow'}}})
       const rpc = widgetClient(engine)
-      await expect.poll(() => widgetEvents(rpc, {text: 'the widget log level is in force'})).not.toHaveLength(0)
       render(() => (
         <main>
           <button

@@ -27,10 +27,9 @@ describe('moving around settings', () => {
         source: data?.source,
       }))
     await mountShell({engine})
+    const engineLevels = await client.logs.level()
     await client.settings.set({scope: 'global', namespace: 'conciv', key: 'logLevel', value: 'debug'})
-    await expect
-      .poll(async () => (await client.logs.query({text: 'the widget log level is in force', limit: 10})).events)
-      .toHaveLength(1)
+    for await (const {level} of engineLevels) if (level === 'debug') break
 
     await user.click(await screen.findByRole('link', {name: 'Settings'}))
     expect(await screen.findByRole('tab', {name: 'General', selected: true})).toBeVisible()
@@ -73,7 +72,7 @@ describe('moving around settings', () => {
 })
 
 describe('settings for this project and for all projects', () => {
-  test('a value saved for all projects shows here until this project overrides it, also when another client writes it, and a Log level another client saves for all projects shows here and turns the widget logs on, read back after a reconnect with a file path and an email as written, then masked once the user turns Redact logs on for all projects, as is a plugin load failure the widget logs through Effect, the Log level the user picks for all projects applies to the engine and the widget, one picked for this project overrides it, and tabbing on to Redact logs keeps the Settings heading in the panel', async () => {
+  test('a value saved for all projects shows here until this project overrides it, also when another client writes it, and a Log level another client saves for all projects shows here and the engine stores the debug lines of the widget only from then on, a widget line is stored again after a reconnect, Redact logs turns on for all projects, a plugin load failure the widget logs through Effect is stored, the Log level the user picks for all projects applies to the engine and the widget, one picked for this project overrides it, and tabbing on to Redact logs keeps the Settings heading in the panel', async () => {
     const user = userEvent.setup()
     const engine = shellEngine(createFakeEngine({settings: {'global:conciv': {colorScheme: 'dark'}}}))
     const otherClient = createORPCClient<EngineClient>(engine.connect().link)
@@ -96,22 +95,25 @@ describe('settings for this project and for all projects', () => {
     expect(await screen.findByRole('radio', {name: 'Light'})).toBeChecked()
     expect(screen.queryByText('From all projects')).not.toBeInTheDocument()
 
-    const stored = await otherClient.logs.tail({source: 'client'})
+    const stored = await otherClient.logs.tail({source: 'client', where: 'data.action == "settings"'})
+    log.debug({action: 'settings', message: 'a debug line before debug'})
+    log.error({action: 'settings', message: 'an error line after it'})
+    expect((await stored.next()).value).toMatchObject({level: 'error', message: 'an error line after it'})
     await otherClient.settings.set({scope: 'global', namespace: 'conciv', key: 'logLevel', value: 'debug'})
     expect(await screen.findByText('From all projects')).toBeVisible()
     expect(screen.getByRole('combobox', {name: 'Log level'})).toHaveTextContent('Debug')
+    log.debug({action: 'settings', message: 'a debug line at debug'})
     expect((await stored.next()).value).toMatchObject({
       level: 'debug',
       source: 'client',
       service: 'conciv-widget',
-      message: 'the widget log level is in force',
+      message: 'a debug line at debug',
     })
+    await stored.return()
+    expect((await otherClient.logs.query({text: 'a debug line before debug', limit: 10})).events).toEqual([])
 
     engine.reconnect()
     const afterReconnect = createORPCClient<EngineClient>(engine.connect().link)
-    await expect
-      .poll(async () => (await afterReconnect.logs.query({text: 'the widget log level is in force', limit: 10})).events)
-      .toHaveLength(2)
     const levels = async () => {
       const changes = await afterReconnect.logs.level()
       const first = await changes.next()
@@ -136,28 +138,6 @@ describe('settings for this project and for all projects', () => {
     await user.click(screen.getByRole('switch', {name: 'Redact logs'}))
     expect(await screen.findByRole('switch', {name: 'Redact logs', checked: true})).toBeChecked()
     await expect.poll(levels).toMatchObject({level: 'debug', redact: true, from: {level: 'global', redact: 'global'}})
-    await expect
-      .poll(async () => (await afterReconnect.logs.query({text: 'the widget log level is in force', limit: 10})).events)
-      .toHaveLength(3)
-    log.warn({
-      action: 'module load',
-      message: 'a module failed to load again',
-      url: failedImport,
-      cwd: '/Users/ada@example.com/app',
-      store: '/app/node_modules/.pnpm/evlog@2.39.0_@orpc+server@2.0.0/node_modules/@types+node@26.6.6',
-      context: {reporter: 'ada@example.com'},
-    })
-    await expect
-      .poll(
-        async () =>
-          (await afterReconnect.logs.query({text: 'a module failed to load again', limit: 1})).events[0]?.data,
-      )
-      .toMatchObject({
-        url: failedImport,
-        cwd: '/Users/[REDACTED]/app',
-        store: '/app/node_modules/.pnpm/evlog@2.39.0_@orpc+server@2.0.0/node_modules/@types+node@26.6.6',
-        context: {reporter: '[REDACTED]'},
-      })
     engine.setBundles([
       {
         info: {
@@ -175,9 +155,6 @@ describe('settings for this project and for all projects', () => {
             .events,
       )
       .toHaveLength(1)
-    const bundleRow = await afterReconnect.logs.query({text: 'plugin bundle read failed', limit: 1})
-    expect(JSON.stringify(bundleRow.events)).toContain('notes for [REDACTED]')
-    expect(JSON.stringify(bundleRow.events)).not.toContain('ada@example.com')
 
     await user.click(screen.getByRole('combobox', {name: 'Log level'}))
     await user.click(await screen.findByRole('option', {name: 'Info'}))

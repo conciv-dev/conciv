@@ -27,17 +27,9 @@ export function printWidgetEvent({event}: DrainContext): void {
   consoleLog[event.level](event)
 }
 
-export function startWidgetLogger(
-  level: LogLevel | 'off',
-  redact: boolean,
-  drain: (context: DrainContext) => void = printWidgetEvent,
-): void {
-  startLogger(level, {env: {service: 'conciv-widget'}, redact, pretty: false, silent: true, drain})
-}
-
-export function startPageLog(level: LogLevel | 'off', redact: boolean, drain?: (context: DrainContext) => void): void {
+export function startPageLog(level: LogLevel | 'off', redact: boolean, drain = printWidgetEvent): void {
   initLog({enabled: level !== 'off', minLevel: level === 'off' ? 'fatal' : level, service: 'conciv-widget'})
-  startWidgetLogger(level, redact, drain)
+  startLogger('trace', {env: {service: 'conciv-widget'}, redact, pretty: false, silent: true, drain})
 }
 
 export const observabilityErrors = /* @__PURE__ */ defineErrorCatalog('observability', {

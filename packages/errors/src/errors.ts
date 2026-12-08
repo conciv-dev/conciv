@@ -16,14 +16,7 @@ export {imageErrors} from './image.js'
 export {integrationErrors} from './integration.js'
 export {instructionsErrors} from './instructions.js'
 export {mascotErrors} from './mascot.js'
-export {
-  LOG_REDACTION,
-  observabilityErrors,
-  printWidgetEvent,
-  startLogger,
-  startPageLog,
-  startWidgetLogger,
-} from './observability.js'
+export {LOG_REDACTION, observabilityErrors, printWidgetEvent, startLogger, startPageLog} from './observability.js'
 export {permissionErrors} from './permission.js'
 export {persistenceErrors} from './persistence.js'
 export {pluginHostErrors} from './plugin-host.js'
