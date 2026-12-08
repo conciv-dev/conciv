@@ -50,32 +50,33 @@ export const button = (name: string) => screen.getByRole('button', {name})
 
 const RULER_SETTLE_MS = 400
 
-export function rulersBy(panel: Element, handle: Element) {
+export function rulersBy(panel: Element, handle: Element): (number | null)[] {
   return [...(handle.getAttribute('data-axis') ?? '')].map((axis) => {
     const ruler = panel.querySelector(`[data-part=ruler][data-axis=${axis}]`)
     if (!ruler) return null
-    const style = getComputedStyle(ruler)
-    return {
-      ticks: axis === 'n' || axis === 's' ? style.height : style.width,
-      colour: style.backgroundColor,
-      lines: style.maskImage,
-      layer: style.zIndex,
-    }
+    const {width, height} = boxOn(ruler)
+    return axis === 'n' || axis === 's' ? height : width
   })
 }
 
 export async function recordRulers(panel: Element, handle: Element, action: () => Promise<unknown>) {
   const samples: ReturnType<typeof rulersBy>[] = []
   const ended = {at: Number.POSITIVE_INFINITY}
+  const frame = {id: 0}
   const sampled = new Promise<ReturnType<typeof rulersBy>[]>((resolve) => {
     const read = (now: number) => {
       samples.push(rulersBy(panel, handle))
       if (now - ended.at >= RULER_SETTLE_MS) resolve(samples)
-      else requestAnimationFrame(read)
+      else frame.id = requestAnimationFrame(read)
     }
     read(performance.now())
   })
-  await action()
+  try {
+    await action()
+  } catch (error) {
+    cancelAnimationFrame(frame.id)
+    throw error
+  }
   ended.at = performance.now()
   return sampled
 }

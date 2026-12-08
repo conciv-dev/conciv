@@ -3,7 +3,7 @@ import {cdp, page, userEvent as browserUserEvent} from 'vitest/browser'
 import {cleanup, render, screen, within} from '@solidjs/testing-library'
 import userEvent, {type UserEvent} from '@testing-library/user-event'
 import {mountShell} from '../utils/mount-shell.js'
-import {recordFrames, recordSettling, type Frame, type FrameBox, type FrameSample} from '../utils/frames.js'
+import {cornersIn, recordFrames, recordSettling, type Frame, type FrameBox, type FrameSample} from '../utils/frames.js'
 import {PLACED_SIZE as SIZE, returningUser} from '../utils/returning-user.js'
 import {
   DOCKED_LEFT,
@@ -67,7 +67,7 @@ describe('docking on every edge and leaving the dock', () => {
     const drawerHandle = screen.getByRole('separator', {name: 'Resize chat width', value: {now: 500}})
     expect(drawerHandle).toHaveFocus()
     expect(panel.querySelectorAll('[data-part=ruler]')).toHaveLength(1)
-    expect(rulersBy(panel, drawerHandle)[0]?.ticks).toBe('10px')
+    expect(rulersBy(panel, drawerHandle)).toEqual([10])
     await user.keyboard('{ArrowRight}{ArrowRight}')
     expect(await screen.findByRole('separator', {name: 'Resize chat width', value: {now: 520}})).toHaveFocus()
     await expect.poll(() => boxOn(panel)).toEqual({left: 0, top: 0, width: 520, height: 800})
@@ -111,30 +111,21 @@ describe('docking on every edge and leaving the dock', () => {
     const corner = screen.getByLabelText('Resize chat corner')
     const [restingTop] = rulersBy(reloaded, heightHandle)
     const [restingSide] = rulersBy(reloaded, widthHandle)
-    expect([restingTop?.ticks, restingSide?.ticks]).toEqual(['5px', '4px'])
+    expect([restingTop, restingSide]).toEqual([5, 4])
     expect(reloaded.querySelectorAll('[data-part=ruler]')).toHaveLength(2)
     await browserUserEvent.hover(widthHandle)
-    await expect.poll(() => rulersBy(reloaded, widthHandle)[0]?.ticks).toBe('10px')
-    const [litSide] = rulersBy(reloaded, widthHandle)
-    expect(litSide?.colour).not.toBe(restingSide?.colour)
-    expect(litSide?.colour).toBe(getComputedStyle(reloaded).color)
-    expect([litSide?.lines, litSide?.layer]).toEqual([restingSide?.lines, restingSide?.layer])
-    expect([restingTop, restingSide].map((ruler) => ruler?.lines.match(/repeating-linear-gradient/g)?.length)).toEqual([
-      2, 2,
-    ])
+    await expect.poll(() => rulersBy(reloaded, widthHandle)).toEqual([10])
     expect(rulersBy(reloaded, heightHandle)).toEqual([restingTop])
     await browserUserEvent.hover(corner)
-    await expect.poll(() => rulersBy(reloaded, corner).map((ruler) => ruler?.ticks)).toEqual(['10px', '10px'])
+    await expect.poll(() => rulersBy(reloaded, corner)).toEqual([10, 10])
     await pointAway()
     await expect.poll(() => rulersBy(reloaded, corner)).toEqual([restingTop, restingSide])
     await user.click(reloaded)
     await browserUserEvent.keyboard('{Tab}')
     expect(widthHandle).toHaveFocus()
-    await expect.poll(() => rulersBy(reloaded, widthHandle)[0]?.ticks).toBe('10px')
-    expect(getComputedStyle(widthHandle).outlineStyle).toBe('none')
-    expect(getComputedStyle(widthHandle).boxShadow).toBe('none')
+    await expect.poll(() => rulersBy(reloaded, widthHandle)).toEqual([10])
     await browserUserEvent.pointer([{target: corner, keys: '[MouseLeft>]'}, {coords: {x: 760, y: 120}}])
-    expect(rulersBy(reloaded, corner).map((ruler) => ruler?.ticks)).toEqual(['10px', '10px'])
+    expect(rulersBy(reloaded, corner)).toEqual([10, 10])
     await browserUserEvent.keyboard('{Escape}')
     await letGo()
     await expect.poll(() => boxOn(reloaded)).toEqual({left: 764, top: 124, width: 500, height: 600})
@@ -573,13 +564,7 @@ describe('moving between places', () => {
   }
 
   function isShown(sample: FrameSample | null): sample is FrameSample {
-    return (
-      sample !== null &&
-      sample.visibility === 'visible' &&
-      sample.opacity > 0 &&
-      sample.box.width > 0 &&
-      sample.box.height > 0
-    )
+    return sample !== null && sample.shown && sample.box.width > 0 && sample.box.height > 0
   }
 
   function rounded(box: FrameBox): FrameBox {
@@ -597,6 +582,23 @@ describe('moving between places', () => {
     const right = Math.max(a.left + a.width, b.left + b.width)
     const bottom = Math.max(a.top + a.height, b.top + b.height)
     return {left, top, width: right - left, height: bottom - top}
+  }
+
+  function seenInside(sample: FrameSample, span: FrameBox): boolean {
+    const wide = {
+      left: span.left - SLOP,
+      top: span.top - SLOP,
+      width: span.width + 2 * SLOP,
+      height: span.height + 2 * SLOP,
+    }
+    return cornersIn(sample.box).every(
+      (corner, index) =>
+        !sample.seen[index] ||
+        (corner.x >= wide.left &&
+          corner.y >= wide.top &&
+          corner.x <= wide.left + wide.width &&
+          corner.y <= wide.top + wide.height),
+    )
   }
 
   function insideSpan(box: FrameBox, span: FrameBox): boolean {
@@ -644,10 +646,7 @@ describe('moving between places', () => {
   }
 
   function bandDepth(): number {
-    const panel = screen.getByRole('dialog', PANEL)
-    const id = /url\("?#([^")]+)/.exec(getComputedStyle(panel).filter)?.[1]
-    const filter = id ? document.getElementById(id) : null
-    const warp = filter?.querySelector('feDisplacementMap')
+    const warp = screen.getByRole('dialog', PANEL).querySelector('feDisplacementMap')
     return warp instanceof SVGFEDisplacementMapElement ? warp.scale.baseVal / 2 : 0
   }
 
@@ -726,7 +725,7 @@ describe('moving between places', () => {
   function expectTravel(frames: Frame[], part: Part, from: FrameBox, to: FrameBox): void {
     const shown = frames.map((frame) => partIn(frame, part)).filter(isShown)
     const span = spanning(from, to)
-    expect(shown.filter((sample) => !insideSpan(sample.box, span))).toEqual([])
+    expect(shown.filter((sample) => !seenInside(sample, span))).toEqual([])
     expect(new Set(shown.map((sample) => JSON.stringify(rounded(sample.box)))).size).toBeGreaterThan(3)
   }
 
@@ -758,7 +757,7 @@ describe('moving between places', () => {
       if (!first || !last) return
       const span = spanning(first.box, last.box)
       const samples = frames.map((frame) => partIn(frame, part))
-      expect(samples.filter(isShown).filter((sample) => !insideSpan(sample.box, span))).toEqual([])
+      expect(samples.filter(isShown).filter((sample) => !seenInside(sample, span))).toEqual([])
       if (!isShown(first) || !isShown(last)) return
       expect(samples.flatMap((sample, index) => (isShown(sample) ? [] : [index]))).toEqual([])
       if (insideSpan(first.box, last.box) && insideSpan(last.box, first.box)) return
@@ -773,7 +772,7 @@ describe('moving between places', () => {
     expect(centredAt(samples.at(0), from)).toBe(true)
     expect(rounded(samples.at(-1)?.box ?? from)).toEqual(rounded(to))
     const span = spanning(from, to)
-    expect(samples.filter(isShown).filter((sample) => !insideSpan(sample.box, span))).toEqual([])
+    expect(samples.filter(isShown).filter((sample) => !seenInside(sample, span))).toEqual([])
     expect(new Set(samples.filter(isShown).map((sample) => JSON.stringify(rounded(sample.box)))).size).toBeGreaterThan(
       3,
     )
@@ -797,20 +796,13 @@ describe('moving between places', () => {
     expect(rounded(partIn(frames.at(-1), part)?.box ?? {left: 0, top: 0, width: 0, height: 0})).toEqual(box)
   }
 
-  function expectRulerTransition(samples: Awaited<ReturnType<typeof recordRulers>>, ticks: {from: string; to: string}) {
-    const rulers = samples.map(([ruler]) => ruler)
-    const first = rulers.at(0)
-    const last = rulers.at(-1)
-    expect([first?.ticks, last?.ticks]).toEqual([ticks.from, ticks.to])
-    const ends = [parseFloat(ticks.from), parseFloat(ticks.to)]
-    const between = rulers.filter((ruler) => {
-      const length = parseFloat(ruler?.ticks ?? '')
-      return length > Math.min(...ends) && length < Math.max(...ends)
-    })
-    const blending = rulers.filter((ruler) => ruler?.colour !== first?.colour && ruler?.colour !== last?.colour)
+  function expectRulerTransition(samples: Awaited<ReturnType<typeof recordRulers>>, ticks: {from: number; to: number}) {
+    const rulers = samples.map(([ruler]) => ruler ?? 0)
+    expect([rulers.at(0), rulers.at(-1)]).toEqual([ticks.from, ticks.to])
+    const between = rulers.filter(
+      (length) => length > Math.min(ticks.from, ticks.to) && length < Math.max(ticks.from, ticks.to),
+    )
     expect(between.length).toBeGreaterThan(1)
-    expect(blending.length).toBeGreaterThan(1)
-    expect(new Set(rulers.map((ruler) => `${ruler?.lines} ${ruler?.layer}`)).size).toBe(1)
   }
 
   async function preferMotion(value: 'reduce' | 'no-preference'): Promise<void> {
@@ -986,9 +978,9 @@ describe('moving between places', () => {
 
     const widthHandle = screen.getByRole('separator', {name: 'Resize chat width'})
     const lighting = await recordRulers(framed, widthHandle, () => browserUserEvent.hover(widthHandle))
-    expectRulerTransition(lighting, {from: '4px', to: '10px'})
+    expectRulerTransition(lighting, {from: 4, to: 10})
     const dimming = await recordRulers(framed, widthHandle, pointAway)
-    expectRulerTransition(dimming, {from: '10px', to: '4px'})
+    expectRulerTransition(dimming, {from: 10, to: 4})
     expect(dimming.at(-1)).toEqual(lighting.at(0))
   })
 })

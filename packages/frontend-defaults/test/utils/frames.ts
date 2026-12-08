@@ -1,27 +1,16 @@
 export type FrameBox = {left: number; top: number; width: number; height: number}
-export type FrameSample = {box: FrameBox; visibility: string; opacity: number}
+export type FrameSample = {box: FrameBox; shown: boolean; seen: boolean[]}
 export type Frame = Record<string, FrameSample | null>
 
-function toBox(rect: DOMRect): FrameBox {
-  return {left: rect.left, top: rect.top, width: rect.width, height: rect.height}
-}
-
-function intersect(a: FrameBox, b: FrameBox): FrameBox {
-  const left = Math.max(a.left, b.left)
-  const top = Math.max(a.top, b.top)
-  const right = Math.min(a.left + a.width, b.left + b.width)
-  const bottom = Math.min(a.top + a.height, b.top + b.height)
-  return {left, top, width: Math.max(0, right - left), height: Math.max(0, bottom - top)}
-}
-
-function clipped(element: Element, seen: {box: FrameBox; opacity: number}): {box: FrameBox; opacity: number} {
-  const parent = element.parentElement
-  if (!parent || getComputedStyle(element).position === 'fixed') return seen
-  const style = getComputedStyle(parent)
-  return clipped(parent, {
-    box: style.overflow === 'visible' ? seen.box : intersect(seen.box, toBox(parent.getBoundingClientRect())),
-    opacity: seen.opacity * Number(style.opacity),
-  })
+export function cornersIn(box: FrameBox): {x: number; y: number}[] {
+  const right = box.left + box.width - 1
+  const bottom = box.top + box.height - 1
+  return [
+    {x: box.left + 1, y: box.top + 1},
+    {x: right, y: box.top + 1},
+    {x: box.left + 1, y: bottom},
+    {x: right, y: bottom},
+  ]
 }
 
 function sample(name: string): FrameSample | null {
@@ -29,9 +18,13 @@ function sample(name: string): FrameSample | null {
     (node) => node.getAttribute('aria-label') === name,
   )
   if (!element) return null
-  const style = getComputedStyle(element)
-  const seen = clipped(element, {box: toBox(element.getBoundingClientRect()), opacity: Number(style.opacity)})
-  return {box: seen.box, visibility: style.visibility, opacity: seen.opacity}
+  const {left, top, width, height} = element.getBoundingClientRect()
+  const box = {left, top, width, height}
+  return {
+    box,
+    shown: element.checkVisibility({opacityProperty: true, visibilityProperty: true}),
+    seen: cornersIn(box).map((point) => element.contains(document.elementFromPoint(point.x, point.y))),
+  }
 }
 
 function capture(names: string[]): Frame {
