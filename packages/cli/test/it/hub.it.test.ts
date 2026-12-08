@@ -4,6 +4,8 @@ import {describe, expect} from 'vitest'
 import {z} from 'zod'
 import {makeBrowserEngineConnection, makeEngineRpcClient, makeRpcClient} from '@conciv/client'
 import {HUB_PROTOCOL, listEngines, prepareHome, recordHubConnection, registerEngine, withHomeDb} from '@conciv/home'
+import type {Engine} from '@conciv/backend-test-utils'
+import type {ConcivConfig} from '@conciv/types/config-types'
 import {test} from '../utils/hub-test.js'
 import cliManifest from '../../package.json' with {type: 'json'}
 import {cli} from '../utils/cli.js'
@@ -20,25 +22,19 @@ describe('the hub', () => {
 
   const CLAUDE_SESSION = '7c0d2f4e-5b1a-4c3d-9e8f-0a1b2c3d4e5f'
 
+  const SHELF: ConcivConfig = {
+    plugins: ['./test/fixtures/plugins/plant-shelf'],
+    hubAccess: 'project',
+    systemPrompt: 'Water plants before noon.',
+  }
+
   const TextReplySchema = z.object({content: z.tuple([z.object({type: z.literal('text'), text: z.string()})])})
 
   function readText(reply: unknown): unknown {
     return JSON.parse(TextReplySchema.parse(reply).content[0].text)
   }
 
-  test("an outside agent lists the open tabs with the project's instructions and a page still waiting for its login code, as conciv tools tabs does, runs a script on one once the user allows it even though its Claude session id came with it, runs one outside any tab in its own agent session, is told a tab no engine has open is not open, and reads a script still running after 10 s with wait_jobs; an agent that cancels its call while the Allow card waits takes the card away, and a disconnected agent is told so; a background job it starts is its own: wait_jobs returns it to that agent alone and never to the chat, even after the widget tab closed, and still answers it after the engine restarts; a spec 2025 agent with no session still gets its answers (nothing can expire while it idles); and a call with no tab is refused once two dev servers run", async ({
-    createEngine,
-    hub,
-    rawHub,
-  }) => {
-    const engine = await createEngine(
-      {
-        plugins: ['./test/fixtures/plugins/plant-shelf'],
-        hubAccess: 'project',
-        systemPrompt: 'Water plants before noon.',
-      },
-      {clock: 'test'},
-    )
+  async function openShelf(engine: Engine) {
     withHomeDb(await prepareHome(engine.home), (db) => {
       recordHubConnection(db, 'claude', Date.now())
       recordHubConnection(db, 'codex', Date.now())
@@ -47,28 +43,34 @@ describe('the hub', () => {
     const widget = makeRpcClient(engine.address.apiBase, {token: engine.address.token})
     const {sessionId: tab} = await widget.sessions.create()
     await widget.sessions.rename({sessionId: tab, title: 'Plant shelf'})
-    const openWidget = async () => {
-      const changes = (await widget.tabs.changes())[Symbol.asyncIterator]()
-      await changes.next()
-      const gone = new AbortController()
-      const open = widget.tabs.open(
-        {
-          sessionId: tab,
-          connectionId: 'widget-1',
-          tab: {id: BROWSER_TAB, url: SHELF_URL, title: 'Plant shelf', focused: true, visible: true},
-        },
-        {signal: gone.signal},
-      )
-      await changes.next()
-      await changes.return?.()
-      return {gone, open}
-    }
-    const first = await openWidget()
-    const agent = await hub(engine.home, 'claude', {CLAUDE_CODE_SESSION_ID: CLAUDE_SESSION})
     const tabWidget = makeRpcClient(engine.address.apiBase, {
       token: engine.address.token,
       headers: {[CONCIV_SESSION_HEADER]: tab},
     })
+    const openWidget = async () => {
+      const changes = (await widget.tabs.changes())[Symbol.asyncIterator]()
+      await changes.next()
+      const gone = new AbortController()
+      const ended = widget.tabs
+        .open(
+          {
+            sessionId: tab,
+            connectionId: 'widget-1',
+            tab: {id: BROWSER_TAB, url: SHELF_URL, title: 'Plant shelf', focused: true, visible: true},
+          },
+          {signal: gone.signal},
+        )
+        .then(
+          () => undefined,
+          (error: unknown) => error,
+        )
+      await changes.next()
+      await changes.return?.()
+      return async () => {
+        gone.abort()
+        expect(await ended).toBeInstanceOf(Error)
+      }
+    }
     const allowed = async <Answer>(call: () => Promise<Answer>): Promise<Answer> => {
       const asked = await engine.event('permission.asked')
       const answer = call()
@@ -77,7 +79,33 @@ describe('the hub', () => {
       await tabWidget.chat.permissionDecision({approvalId: z.string().parse(ask?.approvalId), reply: 'always'})
       return answer
     }
+    const watchCards = async () => {
+      const events = (await widget.chat.events({sessionId: tab}))[Symbol.asyncIterator]()
+      const settled = async (): Promise<void> => {
+        const next = await events.next()
+        if (next.done === true) throw new Error('the chat events ended before the Allow card was taken away')
+        const row =
+          next.value.type === ChatEventType.ACTIVITY_SNAPSHOT &&
+          next.value.activityType === permissionActivity.activityType
+            ? PermissionRowContentSchema.safeParse(next.value.content).data
+            : undefined
+        if (row === undefined || row.status === 'pending') return settled()
+        await events.return?.()
+      }
+      return settled
+    }
+    return {widget, tab, openWidget, allowed, watchCards}
+  }
 
+  test("an outside agent lists the open tabs with the project's instructions and a page still waiting for its login code, as conciv tools tabs does, runs a script on one once the user allows it even though its Claude session id came with it, runs one outside any tab in its own agent session, is told a tab no engine has open is not open, and reads a script still running after 10 s with wait_jobs; an agent that cancels its call while the Allow card waits takes the card away, and a disconnected agent is told so", async ({
+    createEngine,
+    hub,
+    rawHub,
+  }) => {
+    const engine = await createEngine(SHELF, {clock: 'test'})
+    const {widget, tab, openWidget, allowed, watchCards} = await openShelf(engine)
+    await openWidget()
+    const agent = await hub(engine.home, 'claude', {CLAUDE_CODE_SESSION_ID: CLAUDE_SESSION})
     const tools = await agent.tools()
     expect(tools.map((tool) => tool.name)).toEqual(['list_tabs', 'execute_typescript', 'discover_tools', 'wait_jobs'])
     expect(tools.find((tool) => tool.name === 'execute_typescript')?.description).toContain('call discover_tools first')
@@ -141,21 +169,6 @@ describe('the hub', () => {
     })
 
     const gemini = await hub(engine.home, 'gemini-cli')
-    const watchCards = async () => {
-      const events = (await widget.chat.events({sessionId: tab}))[Symbol.asyncIterator]()
-      const settled = async (): Promise<void> => {
-        const next = await events.next()
-        if (next.done === true) throw new Error('the chat events ended before the Allow card was taken away')
-        const row =
-          next.value.type === ChatEventType.ACTIVITY_SNAPSHOT &&
-          next.value.activityType === permissionActivity.activityType
-            ? PermissionRowContentSchema.safeParse(next.value.content).data
-            : undefined
-        if (row === undefined || row.status === 'pending') return settled()
-        await events.return?.()
-      }
-      return settled
-    }
     const geminiCardSettled = await watchCards()
     const asked = await engine.event('permission.asked')
     const cancel = new AbortController()
@@ -196,16 +209,25 @@ describe('the hub', () => {
     expect(readText(await agent.callTool('wait_jobs', {jobs: [result.job], tab}))).toEqual({
       jobs: [{job: result.job, status: 'completed', output: expect.stringContaining('fern is watered')}],
     })
+  })
 
+  test('a background job an outside agent starts is its own: wait_jobs returns it to that agent alone and never to the chat, even after the widget tab closed, and still answers it after the engine restarts; a spec 2025 agent with no session still gets its answers (nothing can expire while it idles); and a call with no tab is refused once two dev servers run', async ({
+    createEngine,
+    hub,
+    rawHub,
+  }) => {
+    const engine = await createEngine(SHELF, {clock: 'test'})
+    const {widget, tab, openWidget, allowed, watchCards} = await openShelf(engine)
+    const closeFirst = await openWidget()
+    const agent = await hub(engine.home, 'claude')
     const waterLater = (plant: string) =>
       agent.callTool('execute_typescript', {
         typescriptCode: `return await external_shelf_water_later({plant: '${plant}'})`,
         tab,
       })
-    expect(readText(await waterLater('ivy'))).toEqual({result: {plant: 'ivy', watering: true}, logs: []})
+    expect(readText(await allowed(() => waterLater('ivy')))).toEqual({result: {plant: 'ivy', watering: true}, logs: []})
     await expect(engine.rpc.call('plant-shelf', 'watered', {plant: 'ivy'})).resolves.toEqual({plant: 'ivy', told: 1})
-    first.gone.abort()
-    await expect(first.open).rejects.toThrow()
+    await closeFirst()
     const codex = await hub(engine.home, 'codex')
     expect(readText(await codex.callTool('wait_jobs', {tab}))).toEqual({jobs: []})
     expect(readText(await agent.callTool('wait_jobs', {tab}))).toEqual({
@@ -213,12 +235,11 @@ describe('the hub', () => {
     })
     expect(JSON.stringify((await widget.chat.hydrate({sessionId: tab})).messages)).not.toContain('ivy is watered')
 
-    const reopened = await openWidget()
+    const closeReopened = await openWidget()
     expect(readText(await waterLater('moss'))).toEqual({result: {plant: 'moss', watering: true}, logs: []})
-    reopened.gone.abort()
-    await expect(reopened.open).rejects.toThrow()
+    await closeReopened()
     await engine.restart()
-    const second = await openWidget()
+    await openWidget()
     expect(readText(await agent.callTool('wait_jobs', {tab}))).toEqual({
       jobs: [{job: expect.any(String), status: 'cancelled', error: 'Interrupted by server restart.'}],
     })
@@ -327,9 +348,6 @@ describe('the hub', () => {
       content: [{type: 'text', text: expect.stringMatching(/^more than one conciv dev server is running \(/)}],
       isError: true,
     })
-
-    second.gone.abort()
-    await expect(second.open).rejects.toThrow()
   })
 
   test('an engine the hub cannot use is listed as unreachable and a call is refused with why: one that speaks a newer hub protocol, one too old to record an MCP address, one whose MCP address is off this machine, and one that never answers its MCP, which a listing and a tab lookup give up on; a tab call names every engine it could not ask, and with no engine at all says none runs; a call to an engine that refuses the connection is sent once more and then says so', async ({
