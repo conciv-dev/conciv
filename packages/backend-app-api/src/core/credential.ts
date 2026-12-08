@@ -94,7 +94,10 @@ type Row = typeof CredentialTable.$inferSelect
 const sameSecret = (a: Redacted.Redacted<string>, b: Redacted.Redacted<string>) =>
   Redacted.value(a) === Redacted.value(b)
 
-const summary = (cause: Cause.Cause<unknown>) => ErrorSummary.from(Cause.squash(cause))
+const redactQuery = (message: string | undefined) => message?.replace(/params:[\s\S]*$/, 'params: [redacted]')
+
+const summary = (cause: Cause.Cause<unknown>) =>
+  ErrorSummary.from(Cause.squash(cause)).map((error) => ({...error, message: redactQuery(error.message)}))
 
 export const layer = Layer.effect(
   Service,

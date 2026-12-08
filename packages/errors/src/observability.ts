@@ -3,13 +3,9 @@ import {defineErrorCatalog, initLogger, type LoggerConfig, type LogLevel, type R
 const EMAIL_ADDRESS =
   /(?<![\w.+@-])[\w.+-]{1,64}@[A-Za-z0-9-]{1,63}(?:\.[A-Za-z0-9-]{1,63})*\.[A-Za-z]{2,63}(?![\w@-])/g
 
-const QUERY_PARAMETERS = /params:[\s\S]*$/g
-
-const ALWAYS_REDACTED: RedactConfig = {builtins: false, patterns: [QUERY_PARAMETERS]}
-
 export const LOG_REDACTION: RedactConfig = {
   builtins: ['bearer', 'iban', 'creditCard', 'ipv4', 'phone', 'jwt', 'secrets'],
-  patterns: [EMAIL_ADDRESS, QUERY_PARAMETERS],
+  patterns: [EMAIL_ADDRESS],
 }
 
 const RANKED: readonly LogLevel[] = ['trace', 'debug', 'info', 'warn', 'error', 'fatal']
@@ -28,7 +24,7 @@ export function startLogger(
   level: LogLevel | 'off',
   options: Omit<LoggerConfig, 'enabled' | 'minLevel' | 'redact' | 'sampling'> & {readonly redact: boolean},
 ): void {
-  initLogger({...options, redact: options.redact ? LOG_REDACTION : ALWAYS_REDACTED, ...levelConfig(level)})
+  initLogger({...options, redact: options.redact ? LOG_REDACTION : false, ...levelConfig(level)})
 }
 
 export const observabilityErrors = /* @__PURE__ */ defineErrorCatalog('observability', {
