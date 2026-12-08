@@ -83,7 +83,7 @@ function connect(service: PlaceService, normalize: typeof normalizeProps): Place
   function moveTo(at: Point) {
     if (!at || !Number.isFinite(at.x) || !Number.isFinite(at.y)) return
     const spot = roomy({kind: 'point', x: clamp(at.x, 0, FULL_PERCENT), y: clamp(at.y, 0, FULL_PERCENT)})
-    const side = readSide({launcher: spotBox({...bounds, spot}), viewport})
+    const side = readSide({mascot: mascotBox({spot, viewport}), viewport})
     send({type: 'VALUE.SET', value: {kind: 'floating', spot, side}})
   }
 

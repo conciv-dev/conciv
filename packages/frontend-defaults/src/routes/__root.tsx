@@ -48,7 +48,6 @@ import {engineLocked} from '../app/engine-login.js'
 import {NoticeContextProvider, useNotices} from '../shell/notice-context.js'
 import type {EmitterRect} from '@conciv/mascot/solid'
 import {createLauncherLayout} from '../shell/launcher/layout.js'
-import {LAUNCHER_SIZE} from '../shell/launcher/geometry.js'
 import {seedPlace} from '../shell/launcher/place.js'
 import {createPlace} from '../shell/launcher/place-runner.js'
 import {createPlaceStores} from '../shell/place-stores.js'
@@ -294,7 +293,7 @@ function RootChrome(props: {
   const [panelElement, setPanelElement] = createSignal<HTMLElement>()
   const rpc = useRpc()
   const localPersistence = useLocalPersistence()
-  const seed = seedPlace({position: settings.modal.position, viewport: layout.viewport(), launcher: LAUNCHER_SIZE})
+  const seed = seedPlace({position: settings.modal.position, viewport: layout.viewport()})
   const kept = createPlaceStores({rpc, local: localPersistence, seed})
   const dockAllowed = () => launcherShown() && settings.surface !== 'dock'
   const launcherPlace = createPlace({

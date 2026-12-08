@@ -376,7 +376,7 @@ export function hotCorner({
 
 function releasedSide(options: {drag: Drag; launcher: Box; viewport: Size}): Side {
   const {drag, launcher, viewport} = options
-  return drag.carried?.side ?? readSide({launcher, viewport})
+  return drag.carried?.side ?? readSide({mascot: mascotIn({launcher, labelLeft: drag.labelLeft}), viewport})
 }
 
 export function releasePlace({

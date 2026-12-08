@@ -1,8 +1,8 @@
 import type {TriggerPosition} from '@conciv/types/config-types'
 import {z} from 'zod'
 import {
+  mascotBox,
   readSide,
-  spotBox,
   TriggerCornerSchema,
   TriggerEdgeSchema,
   type TriggerCorner,
@@ -34,20 +34,12 @@ export const PlaceSchema: z.ZodType<Place> = z.discriminatedUnion('kind', [
   z.object({kind: z.literal('docked'), edge: TriggerEdgeSchema, tab: PercentSchema, home: FloatingSchema}),
 ])
 
-export function seedPlace({
-  position,
-  viewport,
-  launcher,
-}: {
-  position: TriggerPosition
-  viewport: Size
-  launcher: Size
-}): Place {
+export function seedPlace({position, viewport}: {position: TriggerPosition; viewport: Size}): Place {
   const spot: Spot =
     position === 'middle-left' || position === 'middle-right'
       ? {kind: 'point', x: position === 'middle-left' ? 0 : 100, y: 50}
       : {kind: 'corner', corner: position}
-  return {kind: 'floating', spot, side: readSide({launcher: spotBox({spot, viewport, launcher}), viewport})}
+  return {kind: 'floating', spot, side: readSide({mascot: mascotBox({spot, viewport}), viewport})}
 }
 
 export function readHome(place: Place): Floating {

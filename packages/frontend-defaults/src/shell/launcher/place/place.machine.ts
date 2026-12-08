@@ -66,8 +66,8 @@ function setNext({context, refs}: PlaceParams, value: Place) {
 }
 
 function setSpot(params: PlaceParams, spot: Spot) {
-  const {viewport, launcher} = dragInputs(params)
-  const side = readSide({launcher: spotBox({spot, viewport, launcher}), viewport})
+  const {viewport} = dragInputs(params)
+  const side = readSide({mascot: mascotBox({spot, viewport}), viewport})
   setNext(params, {kind: 'floating', spot, side})
 }
 

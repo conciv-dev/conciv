@@ -152,10 +152,10 @@ export function tabPercent({edge, launcher, viewport}: {edge: TriggerEdge; launc
   return toPercent({pos: center - TAB_LENGTH / 2, min: TAB_PAD, max: length - TAB_LENGTH - TAB_PAD})
 }
 
-export function readSide({launcher, viewport}: {launcher: Box; viewport: Size}): Side {
+export function readSide({mascot, viewport}: {mascot: Box; viewport: Size}): Side {
   return {
-    vertical: launcher.top + launcher.height / 2 >= viewport.height / 2 ? 'above' : 'below',
-    horizontal: launcher.left + launcher.width / 2 >= viewport.width / 2 ? 'right' : 'left',
+    vertical: mascot.top + mascot.height / 2 >= viewport.height / 2 ? 'above' : 'below',
+    horizontal: labelGrowsLeft({box: mascot, viewport}) ? 'right' : 'left',
   }
 }
 
