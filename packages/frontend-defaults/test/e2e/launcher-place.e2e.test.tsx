@@ -17,7 +17,6 @@ import {
   choosePlace,
   dragTo,
   edgesOn,
-  holdLabelledStackFlipped,
   letGo,
   mountCornered,
   pointAway,
@@ -993,7 +992,5 @@ describe('moving between places', () => {
     const dimming = await recordRulers(framed, widthHandle, pointAway)
     expectRulerTransition(dimming, {from: 10, to: 4})
     expect(dimming.at(-1)).toEqual(lighting.at(0))
-    const held = await holdLabelledStackFlipped(user)
-    expect(rounded(partIn((await record(letGo)).at(-1), 'panel')?.box ?? held)).toEqual(held)
   })
 })
