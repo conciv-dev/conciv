@@ -1,4 +1,4 @@
-import {createContext, onCleanup, onMount, useContext, type JSX, type ParentProps} from 'solid-js'
+import {createContext, onMount, useContext, type JSX, type ParentProps} from 'solid-js'
 import {makeEventListener} from '@solid-primitives/event-listener'
 import {makeResizeObserver} from '@solid-primitives/resize-observer'
 import {transitionGlide, type GlideEffect, type GlideEvent, type GlideState} from './row-glide-machine.js'
@@ -40,7 +40,7 @@ function isSameBox(placed: Box | undefined, box: Box): boolean {
 function followRows(area: HTMLElement, block: HTMLElement): void {
   let state: GlideState<Element> = {type: 'hidden'}
   let placed: Box | undefined
-  let frame: number | undefined
+  let watched: readonly Element[] = []
   const place = (row: Element, glide: boolean): void => {
     const box = readBox(row, area)
     if (isSameBox(placed, box)) return
@@ -51,15 +51,16 @@ function followRows(area: HTMLElement, block: HTMLElement): void {
     block.style.height = `${box.height}px`
   }
   const observer = makeResizeObserver(() => {
-    if (frame !== undefined) return
-    frame = requestAnimationFrame(() => {
-      frame = undefined
-      send(state.type !== 'hidden' && !state.row.isConnected ? {type: 'row-gone'} : {type: 'layout-changed'})
-    })
+    send(state.type !== 'hidden' && !state.row.isConnected ? {type: 'row-gone'} : {type: 'layout-changed'})
   })
+  const followLayout = (on: boolean): void => {
+    watched.forEach((element) => observer.unobserve(element))
+    watched = on ? [area, ...[...area.children].filter((child) => child !== block)] : []
+    watched.forEach((element) => observer.observe(element))
+  }
   const apply = (effect: GlideEffect<Element>): void => {
     if (effect.type === 'place') return place(effect.row, effect.glide)
-    if (effect.type === 'follow-layout') return effect.on ? observer.observe(area) : observer.unobserve(area)
+    if (effect.type === 'follow-layout') return followLayout(effect.on)
     block.style.opacity = effect.type === 'show' ? '1' : '0'
   }
   const send = (event: GlideEvent<Element>): void => {
@@ -67,9 +68,6 @@ function followRows(area: HTMLElement, block: HTMLElement): void {
     state = next.state
     next.effects.forEach(apply)
   }
-  onCleanup(() => {
-    if (frame !== undefined) cancelAnimationFrame(frame)
-  })
   makeEventListener(area, 'pointerover', (event) => {
     if (event.pointerType === 'mouse' && event.target instanceof Element) send(readPointerEvent(event.target))
   })
