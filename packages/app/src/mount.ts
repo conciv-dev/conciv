@@ -1,4 +1,4 @@
-import {causeFrom, startPageLog, widgetErrors} from '@conciv/errors'
+import {causeFrom, startLogger, widgetErrors} from '@conciv/errors'
 import {Cause, Deferred, Effect, Exit, Fiber, Option, Ref, Scope} from 'effect'
 import type {EngineConnectionTimings} from '@conciv/client'
 import type {GrabProvider} from '@conciv/grab'
@@ -77,7 +77,10 @@ function renderWidget(init: ConcivInit, el: HTMLElement, widget: Deferred.Deferr
 }
 
 export function createConciv(init: ConcivInit = {}): ConcivHandle {
-  startPageLog(readLogLevel({config: init.logLevel}), readLogRedact({config: init.logRedact}))
+  startLogger(readLogLevel({config: init.logLevel}), {
+    env: {service: 'conciv-widget'},
+    redact: readLogRedact({config: init.logRedact}),
+  })
   const mounted = Ref.makeUnsafe(Option.none<Mounted>())
 
   const release = (scope?: Scope.Closeable) =>
