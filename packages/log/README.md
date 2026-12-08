@@ -93,5 +93,8 @@ Three entries. Code that runs in a browser imports only the first two.
 
 ## Verification
 
-- `pnpm turbo run typecheck --filter=@internal/log` and `pnpm turbo run build --filter=@internal/log`. The behaviour is
-  held by the tests of the packages that use it (`backend-defaults`' logs and observability tests).
+- `pnpm turbo run typecheck --filter=@internal/log`, `pnpm turbo run build --filter=@internal/log` and
+  `pnpm turbo run test --filter=@internal/log`. The level rules are unit tests here (`test/unit/log-settings.unit.test.ts`:
+  a unit through `unit` and `engineLogLayer`, an rpc call through evlog's `createRequestLogger` and
+  `discardBelowLevel`); the rest of the behaviour is held by the tests of the packages that use it (`backend-defaults`'
+  logs and observability tests).
