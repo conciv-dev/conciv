@@ -3,14 +3,13 @@ import {test} from '../utils/engine-test.js'
 import {CODE_LIFETIME_MS, makeCodeStore} from '../../src/engine/engine-login.js'
 
 describe('login code', () => {
-  test('the fifth wrong code voids the code and is refused as expired, the engine prints a new code at once, and that code is trusted', async ({
-    hostLogged,
+  test('the engine prints the code with logs off, the fifth wrong code voids the code and is refused as expired, the engine prints a new code at once that no log row holds even at debug, and that code is trusted', async ({
+    announced,
+    connect,
     untrusted,
   }) => {
     const printed: string[] = []
-    const engine = await hostLogged(({attributes}) => {
-      if (typeof attributes?.code === 'string') printed.push(attributes.code)
-    })
+    const engine = await announced(({code}) => printed.push(code), {logLevel: 'off'})
     const browser = untrusted(engine)
     await browser.rpc.auth.requestCode({})
     const [first] = printed
@@ -22,15 +21,28 @@ describe('login code', () => {
     expect(await tryWrong()).toEqual({refused: 'mismatch'})
     expect(await tryWrong()).toEqual({refused: 'mismatch'})
     expect(printed).toHaveLength(1)
+    const trusted = connect(engine)
+    await engine.setting({scope: 'project', namespace: 'conciv', key: 'logLevel', value: 'debug'})
+    const readLevel = async () => {
+      const levels = await trusted.logs.level()
+      const first = await levels.next()
+      await levels.return()
+      return first.done === true ? undefined : first.value.level
+    }
+    await expect.poll(readLevel).toBe('debug')
     expect(await tryWrong()).toEqual({refused: 'expired'})
     expect(printed).toHaveLength(2)
     expect(printed[1]).not.toBe(first)
+    await expect
+      .poll(async () => (await trusted.logs.query({text: 'rpc auth.exchange', limit: 10})).events)
+      .not.toEqual([])
+    expect((await trusted.logs.query({text: printed[1] ?? '', limit: 10})).events).toEqual([])
     expect(await browser.rpc.auth.exchange({code: printed[1] ?? ''})).toEqual({token: expect.any(String)})
   })
 
   test('a code is trusted once inside its lifetime and refused after it', () => {
     const clock = {now: 0}
-    const store = makeCodeStore({now: () => clock.now, runtime: {runFork: () => undefined}})
+    const store = makeCodeStore({now: () => clock.now, runtime: {runFork: () => undefined}, announce: () => undefined})
     const first = store.issue()
     clock.now = CODE_LIFETIME_MS - 1
 

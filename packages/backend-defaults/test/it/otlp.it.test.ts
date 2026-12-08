@@ -54,7 +54,7 @@ describe('resource', () => {
   })
 })
 
-test('falls back to the local logs when OTLP initialization fails: with no host sink the line reaches stderr', async () => {
+test('a line logged with an OTLP endpoint that cannot be reached still reaches stderr when the host gives no log drain', async () => {
   const log = tempDir('conciv-observability-test-')
   const child = spawn(
     process.execPath,
@@ -79,5 +79,5 @@ test('falls back to the local logs when OTLP initialization fails: with no host 
   const [stderr, [exitCode]] = await Promise.all([text(child.stderr), once(child, 'exit')])
 
   expect(exitCode).toBe(0)
-  expect(stderr).toContain('message="after the fallback"')
+  expect(stderr).toContain('"message":"after the fallback"')
 })

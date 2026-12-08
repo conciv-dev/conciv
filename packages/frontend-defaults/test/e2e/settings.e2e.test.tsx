@@ -73,7 +73,7 @@ describe('moving around settings', () => {
 })
 
 describe('settings for this project and for all projects', () => {
-  test('a value saved for all projects shows here until this project overrides it, also when another client writes it, and a Log level another client saves for all projects shows here and turns the widget logs on, read back after a reconnect with a file path and an email as written, then masked once the user turns Redact logs on for all projects, the Log level the user picks for all projects applies to the engine and the widget, one picked for this project overrides it, and tabbing on to Redact logs keeps the Settings heading in the panel', async () => {
+  test('a value saved for all projects shows here until this project overrides it, also when another client writes it, and a Log level another client saves for all projects shows here and turns the widget logs on, read back after a reconnect with a file path and an email as written, then masked once the user turns Redact logs on for all projects, as is a plugin load failure the widget logs through Effect, the Log level the user picks for all projects applies to the engine and the widget, one picked for this project overrides it, and tabbing on to Redact logs keeps the Settings heading in the panel', async () => {
     const user = userEvent.setup()
     const engine = shellEngine(createFakeEngine({settings: {'global:conciv': {colorScheme: 'dark'}}}))
     const otherClient = createORPCClient<EngineClient>(engine.connect().link)
@@ -158,6 +158,26 @@ describe('settings for this project and for all projects', () => {
         store: '/app/node_modules/.pnpm/evlog@2.39.0_@orpc+server@2.0.0/node_modules/@types+node@26.6.6',
         context: {reporter: '[REDACTED]'},
       })
+    engine.setBundles([
+      {
+        info: {
+          id: 'notes-of-ada@example.com',
+          source: {type: 'local', path: 'conciv/plugins/notes'},
+          features: {experimental: true},
+          state: {status: 'active'},
+        },
+      },
+    ])
+    await expect
+      .poll(
+        async () =>
+          (await afterReconnect.logs.query({text: 'plugin bundle read failed', where: 'source == "client"', limit: 1}))
+            .events,
+      )
+      .toHaveLength(1)
+    const bundleRow = await afterReconnect.logs.query({text: 'plugin bundle read failed', limit: 1})
+    expect(JSON.stringify(bundleRow.events)).toContain('notes-of-[REDACTED]')
+    expect(JSON.stringify(bundleRow.events)).not.toContain('ada@example.com')
 
     await user.click(screen.getByRole('combobox', {name: 'Log level'}))
     await user.click(await screen.findByRole('option', {name: 'Info'}))

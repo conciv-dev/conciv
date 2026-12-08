@@ -11,7 +11,11 @@ export default Plugin.define({
         description: 'Greet someone from the Effect entry',
         input: z.object({name: z.string()}),
         output: z.object({greeting: z.string()}),
-        execute: ({name}) => Effect.succeed({output: {greeting: `Hello ${name}, from the Effect entry`}}),
+        execute: ({name}) =>
+          Effect.logDebug('greeter-effect is about to greet', {name}).pipe(
+            Effect.andThen(Effect.logWarning('greeter-effect greeted', {name})),
+            Effect.as({output: {greeting: `Hello ${name}, from the Effect entry`}}),
+          ),
       })
     }),
 })

@@ -27,7 +27,7 @@ import {
 } from '../utils/unplugin-test.js'
 
 describe.concurrent('the vite dev server', () => {
-  test("stops the engine on Ctrl+C mid-run: no adapter file stays in the project, no agent CLI outlives it, with logLevel info the engine's logs are stored in its database, none printed to the terminal, with Redact logs saved for all projects the dev server's own line about a conciv command it cannot link is masked from the first line, and the engine's rpc rows keep the engine's service", async ({
+  test("stops the engine on Ctrl+C mid-run: no adapter file stays in the project, no agent CLI outlives it, with logLevel debug the engine's logs are stored in its database and its debug lines are printed to the terminal, with Redact logs saved for all projects the dev server's own line about a conciv command it cannot link is masked from the first line, the engine's rpc rows keep the engine's service, and the dev server's own line after the engine started is stored with the dev server's service", async ({
     started,
     browser: openBrowser,
     expect,
@@ -44,11 +44,12 @@ describe.concurrent('the vite dev server', () => {
     writeFileSync(join(home, 'settings', 'conciv.json'), JSON.stringify({logRedact: true}))
     mkdirSync(concivStateDir(project))
     writeFileSync(join(concivStateDir(project), 'bin'), '')
+    mkdirSync(join(project, 'package.json'))
     const pidFile = join(root, 'agent.pid')
     fakeClaude(bin, pidFile)
     writeFileSync(
       join(project, 'vite.config.mjs'),
-      `import conciv from ${JSON.stringify(pluginEntry)}\nexport default {plugins: [conciv({homeDir: ${JSON.stringify(home)}, logLevel: 'info'})]}\n`,
+      `import conciv from ${JSON.stringify(pluginEntry)}\nexport default {plugins: [conciv({homeDir: ${JSON.stringify(home)}, logLevel: 'debug'})]}\n`,
     )
     const server = spawn(process.execPath, [viteBin], {
       cwd: project,
@@ -71,6 +72,12 @@ describe.concurrent('the vite dev server', () => {
           (await browser.rpc.logs.query({where: 'data.rpc.method == "sessions.create"', limit: 1})).events[0]?.service,
       )
       .toBe('conciv')
+    await expect
+      .poll(async () => (await browser.rpc.logs.query({where: 'service == "conciv-unplugin"', limit: 10})).events)
+      .toContainEqual(
+        expect.objectContaining({level: 'error', message: "could not read the project's packages a plugin claims"}),
+      )
+    await browser.rpc.logs.cleanup()
     const runId = randomUUID()
     const events = await browser.rpc.chat.send({
       sessionId,
@@ -96,7 +103,7 @@ describe.concurrent('the vite dev server', () => {
     expect(running(agent)).toBe(false)
     const printed = [await printedErrors]
     for await (const line of lines) printed.push(line)
-    expect(printed.join('\n')).not.toMatch(/watcher started|the engine started/)
+    expect(printed.join('\n')).toContain('"message":"[logs] cleanup deleted the logs older than the retention"')
     const unlinked = printed
       .join('\n')
       .split('\n')

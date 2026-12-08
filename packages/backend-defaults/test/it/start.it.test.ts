@@ -11,7 +11,7 @@ import {TestLLM} from '../utils/engine.js'
 import {CONTEXT_OVERFLOW_CODE} from '@conciv/types/chat-event-types'
 
 describe('start', () => {
-  test('a malformed access token is refused at start, a started engine answers its token on http and the socket only, keeps the logs at error with redaction off by default, follows the logLevel and logRedact settings saved for all projects live over the config, masks an email a caller sent while keeping a Vite dep path intact, keeps each widget event at the level as its own row and stores it masked, reads the saved settings from the settings file before it logs so every line stored after a restart is masked from the first, lets a project value override, lets CONCIV_LOG_LEVEL and CONCIV_LOG_REDACT beat the settings and the config, and fails to start with a config error naming a CONCIV_LOG_LEVEL or CONCIV_LOG_REDACT that does not decode', async ({
+  test('a malformed access token is refused at start, a started engine answers its token on http and the socket only, keeps the logs at error with redaction off by default, follows the logLevel and logRedact settings saved for all projects live over the config, masks an email a caller sent while keeping a Vite dep path intact, keeps each widget event at the level as its own row and stores it masked, keeps the Effect logs of a plugin only at the level and masked, reads the saved settings from the settings file before it logs so every line stored after a restart is masked from the first, lets a project value override, lets CONCIV_LOG_LEVEL and CONCIV_LOG_REDACT beat the settings and the config, and fails to start with a config error naming a CONCIV_LOG_LEVEL or CONCIV_LOG_REDACT that does not decode', async ({
     createEngine,
   }) => {
     await expect(createEngine({}, {port: 'connect', token: 'not-a-uuid'})).rejects.toThrow(
@@ -59,7 +59,10 @@ describe('start', () => {
 
     const project = join(tempDir('conciv-start-'), 'ada@example.com')
     mkdirSync(project)
-    const logged = await createEngine({logLevel: 'info'}, {fs: {filewatcher: true}, directory: project})
+    const logged = await createEngine(
+      {logLevel: 'info', plugins: [join(import.meta.dirname, '../fixtures/plugins/greeter-effect')]},
+      {fs: {filewatcher: true}, directory: project},
+    )
     const before = makeRpcClient(logged.address.apiBase, {token: logged.address.token})
     expect(await readLevels(before)).toMatchObject({level: 'info', from: {level: 'config'}, config: {level: 'info'}})
     await logged.setting({scope: 'global', namespace: 'conciv', key: 'logLevel', value: 'debug'})
@@ -143,6 +146,15 @@ describe('start', () => {
     await expect
       .poll(() => readLevels(after))
       .toMatchObject({level: 'warn', redact: true, from: {level: 'project', redact: 'global'}})
+    await logged.session.tool('greet_effect').call({name: 'ada@example.com'})
+    const greeterRows = (await after.logs.query({text: 'greeter-effect', since: restartedAt, limit: 10})).events
+    expect(greeterRows).toEqual([
+      expect.objectContaining({
+        level: 'warn',
+        message: 'greeter-effect greeted',
+        data: expect.objectContaining({name: '[REDACTED]'}),
+      }),
+    ])
 
     const pinned = await createEngine(
       {logLevel: 'info', logRedact: true},
