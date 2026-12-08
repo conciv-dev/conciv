@@ -2,7 +2,7 @@ export type FrameBox = {left: number; top: number; width: number; height: number
 export type FrameSample = {box: FrameBox; shown: boolean; seen: boolean[]}
 export type Frame = Record<string, FrameSample | null>
 
-export function cornersIn(box: FrameBox): {x: number; y: number}[] {
+export function probesIn(box: FrameBox): {x: number; y: number}[] {
   const right = box.left + box.width - 1
   const bottom = box.top + box.height - 1
   return [
@@ -10,6 +10,7 @@ export function cornersIn(box: FrameBox): {x: number; y: number}[] {
     {x: right, y: box.top + 1},
     {x: box.left + 1, y: bottom},
     {x: right, y: bottom},
+    {x: box.left + box.width / 2, y: box.top + box.height / 2},
   ]
 }
 
@@ -23,7 +24,7 @@ function sample(name: string): FrameSample | null {
   return {
     box,
     shown: element.checkVisibility({opacityProperty: true, visibilityProperty: true}),
-    seen: cornersIn(box).map((point) => element.contains(document.elementFromPoint(point.x, point.y))),
+    seen: probesIn(box).map((point) => element.contains(document.elementFromPoint(point.x, point.y))),
   }
 }
 

@@ -3,7 +3,7 @@ import {cdp, page, userEvent as browserUserEvent} from 'vitest/browser'
 import {cleanup, render, screen, within} from '@solidjs/testing-library'
 import userEvent, {type UserEvent} from '@testing-library/user-event'
 import {mountShell} from '../utils/mount-shell.js'
-import {cornersIn, recordFrames, recordSettling, type Frame, type FrameBox, type FrameSample} from '../utils/frames.js'
+import {probesIn, recordFrames, recordSettling, type Frame, type FrameBox, type FrameSample} from '../utils/frames.js'
 import {PLACED_SIZE as SIZE, returningUser} from '../utils/returning-user.js'
 import {
   DOCKED_LEFT,
@@ -600,13 +600,13 @@ describe('moving between places', () => {
       width: span.width + 2 * SLOP,
       height: span.height + 2 * SLOP,
     }
-    return cornersIn(sample.box).every(
-      (corner, index) =>
+    return probesIn(sample.box).every(
+      (probe, index) =>
         !sample.seen[index] ||
-        (corner.x >= wide.left &&
-          corner.y >= wide.top &&
-          corner.x <= wide.left + wide.width &&
-          corner.y <= wide.top + wide.height),
+        (probe.x >= wide.left &&
+          probe.y >= wide.top &&
+          probe.x <= wide.left + wide.width &&
+          probe.y <= wide.top + wide.height),
     )
   }
 
