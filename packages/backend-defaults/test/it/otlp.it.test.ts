@@ -54,7 +54,7 @@ describe('resource', () => {
   })
 })
 
-test('a line logged with an OTLP endpoint that cannot be reached still reaches stderr when the host gives no log drain', async () => {
+test("a line logged with an OTLP endpoint that cannot be reached still reaches the terminal through evlog's own output", async () => {
   const log = tempDir('conciv-observability-test-')
   const child = spawn(
     process.execPath,
@@ -73,11 +73,11 @@ test('a line logged with an OTLP endpoint that cannot be reached still reaches s
     {
       cwd: fileURLToPath(new URL('../..', import.meta.url)),
       env: {...process.env, LOG_ROOT: log},
-      stdio: ['ignore', 'ignore', 'pipe'],
+      stdio: ['ignore', 'pipe', 'pipe'],
     },
   )
-  const [stderr, [exitCode]] = await Promise.all([text(child.stderr), once(child, 'exit')])
+  const [stdout, , [exitCode]] = await Promise.all([text(child.stdout), text(child.stderr), once(child, 'exit')])
 
   expect(exitCode).toBe(0)
-  expect(stderr).toContain('"message":"after the fallback"')
+  expect(stdout).toContain('after the fallback')
 })

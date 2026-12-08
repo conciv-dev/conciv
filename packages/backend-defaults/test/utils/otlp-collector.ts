@@ -29,6 +29,24 @@ const TracesSchema = z.object({
   ),
 })
 
+const LogsSchema = z.object({
+  resourceLogs: z.array(
+    z.object({
+      scopeLogs: z.array(z.object({logRecords: z.array(z.object({body: z.object({stringValue: z.string()})}))})),
+    }),
+  ),
+})
+
+const LoggedEventSchema = z.record(z.string(), z.unknown())
+
+function readLoggedEvents(body: string): Record<string, unknown>[] {
+  return LogsSchema.parse(JSON.parse(body)).resourceLogs.flatMap((resource) =>
+    resource.scopeLogs.flatMap((scope) =>
+      scope.logRecords.map((record) => LoggedEventSchema.parse(JSON.parse(record.body.stringValue))),
+    ),
+  )
+}
+
 const STATUS_ERROR = 2
 
 export type Span = {
@@ -79,6 +97,7 @@ export function startCollector() {
     },
     spans: (): readonly Span[] => [...received],
     logBodies: (): readonly string[] => [...logBodies],
+    loggedEvents: (): readonly Record<string, unknown>[] => logBodies.flatMap(readLoggedEvents),
     close: () => new Promise<void>((resolve) => server.close(() => resolve())),
   }
 }

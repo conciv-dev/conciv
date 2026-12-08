@@ -161,7 +161,7 @@ describe('settings for this project and for all projects', () => {
     engine.setBundles([
       {
         info: {
-          id: 'notes-of-ada@example.com',
+          id: 'notes for ada@example.com',
           source: {type: 'local', path: 'conciv/plugins/notes'},
           features: {experimental: true},
           state: {status: 'active'},
@@ -176,7 +176,7 @@ describe('settings for this project and for all projects', () => {
       )
       .toHaveLength(1)
     const bundleRow = await afterReconnect.logs.query({text: 'plugin bundle read failed', limit: 1})
-    expect(JSON.stringify(bundleRow.events)).toContain('notes-of-[REDACTED]')
+    expect(JSON.stringify(bundleRow.events)).toContain('notes for [REDACTED]')
     expect(JSON.stringify(bundleRow.events)).not.toContain('ada@example.com')
 
     await user.click(screen.getByRole('combobox', {name: 'Log level'}))

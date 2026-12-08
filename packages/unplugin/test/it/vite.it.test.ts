@@ -103,11 +103,11 @@ describe.concurrent('the vite dev server', () => {
     expect(running(agent)).toBe(false)
     const printed = [await printedErrors]
     for await (const line of lines) printed.push(line)
-    expect(printed.join('\n')).toContain('"message":"[logs] cleanup deleted the logs older than the retention"')
-    const unlinked = printed
-      .join('\n')
-      .split('\n')
-      .find((line) => line.includes('could not link the conciv command'))
+    const output = printed.join('\n').split('\n')
+    expect(output.join('\n')).toContain('[logs] cleanup deleted the logs older than the retention')
+    const unlinkedAt = output.findIndex((line) => line.includes('could not link the conciv command'))
+    const unlinked = output.slice(unlinkedAt, unlinkedAt + 3).join('\n')
+    expect(unlinkedAt).toBeGreaterThanOrEqual(0)
     expect(unlinked).toContain('[REDACTED]')
     expect(unlinked).not.toContain('ada@example.com')
   })

@@ -1,7 +1,6 @@
 import {join} from 'node:path'
 import {isEqual} from 'es-toolkit'
 import {ConfigProvider, Effect, Stream, type Context} from 'effect'
-import type {WideEvent} from 'evlog'
 import {describe, expect} from 'vitest'
 import {z} from 'zod'
 import {tempDir} from '@internal/vitest-config/temp-dir'
@@ -23,7 +22,7 @@ describe('engine spans', () => {
     })
   }
 
-  test('without an OTLP endpoint the engine has no tracer, a log level set before the engine database is open applies at once, an Error logged while redaction is on reaches the host with its email masked, also nested in an array inside an object, a circular value reaches it with the cycle marked, a nested secret logged while redaction is on leaves over OTLP masked even when redaction is off by the flush, and a traced tool bridge answers a body that is not an object with a JSON-RPC error', async ({
+  test('without an OTLP endpoint the engine has no tracer, a log level set before the engine database is open applies at once, an Error logged while redaction is on leaves over OTLP with its email masked, also nested in an array inside an object, a circular value leaves with the cycle marked, a nested secret logged while redaction is on leaves over OTLP masked even when redaction is off by the flush, and a traced tool bridge answers a body that is not an object with a JSON-RPC error', async ({
     otlpEndpoint,
   }) => {
     const project = (level: Level, redact: boolean) =>
@@ -41,29 +40,16 @@ describe('engine spans', () => {
           ),
         ),
       )
-    const emitted: WideEvent[] = []
-    const loop: Record<string, unknown> = {owner: 'ada@example.com'}
-    loop['self'] = loop
     const untraced = await startObservability({
       home: tempDir('conciv-spans-home-'),
       fallbackRoots: join(tempDir('conciv-spans-'), 'plugin-host'),
       configProvider: ConfigProvider.fromEnv({env: {}}),
       engineId: 'spans-untraced-engine',
-      logDrain: ({event}) => void emitted.push(event),
     })
     const untracedTracer = untraced.tracer
     await saved(untraced.context, project('debug', false))
     const levels = await Effect.runPromiseWith(untraced.context)(
       LogSettings.Service.use((settings) => settings.current),
-    )
-    await saved(untraced.context, project('debug', true))
-    await Effect.runPromiseWith(untraced.context)(
-      Effect.logError('engine failed', {failure: new Error('sent by ada@example.com')}).pipe(
-        Effect.andThen(Effect.logWarning('looped', {loop})),
-        Effect.andThen(
-          Effect.logError('retries failed', {request: {attempts: [new Error('retry for ada@example.com')]}}),
-        ),
-      ),
     )
     await untraced.dispose()
     expect(levels).toEqual({
@@ -71,15 +57,6 @@ describe('engine spans', () => {
       redact: false,
       from: {level: 'project', redact: 'project'},
       config: {},
-    })
-    const failure = emitted.find((event) => event.message === 'engine failed')?.['failure']
-    expect(failure).toMatchObject({name: 'Error', message: 'sent by [REDACTED]'})
-    expect(JSON.stringify(failure)).not.toContain('ada@example.com')
-    const attempts = emitted.find((event) => event.message === 'retries failed')?.['request']
-    expect(attempts).toMatchObject({attempts: [{name: 'Error', message: 'retry for [REDACTED]'}]})
-    expect(JSON.stringify(attempts)).not.toContain('ada@example.com')
-    expect(emitted.find((event) => event.message === 'looped')).toMatchObject({
-      loop: {owner: '[REDACTED]', self: '[Circular]'},
     })
     expect(untracedTracer).toBeUndefined()
 
@@ -114,18 +91,36 @@ describe('engine spans', () => {
       configProvider: ConfigProvider.fromEnv({env: {OTEL_EXPORTER_OTLP_ENDPOINT: await collector.endpoint()}}),
       engineId: 'spans-otlp-logs-engine',
     })
+    const loop: Record<string, unknown> = {owner: 'ada@example.com'}
+    loop['self'] = loop
     try {
-      await saved(exported.context, project('error', true))
+      await saved(exported.context, project('debug', true))
       await Effect.runPromiseWith(exported.context)(
-        Effect.logError('sign-in refused').pipe(
-          Effect.annotateLogs({request: {password: 'hunter2', owner: 'ada@example.com'}}),
+        Effect.logError('engine failed', {failure: new Error('sent by ada@example.com')}).pipe(
+          Effect.andThen(Effect.logWarning('looped', {loop})),
+          Effect.andThen(
+            Effect.logError('retries failed', {request: {attempts: [new Error('retry for ada@example.com')]}}),
+          ),
+          Effect.andThen(
+            Effect.logError('sign-in refused').pipe(
+              Effect.annotateLogs({request: {password: 'hunter2', owner: 'ada@example.com'}}),
+            ),
+          ),
         ),
       )
-      await saved(exported.context, project('error', false))
+      await saved(exported.context, project('debug', false))
     } finally {
       await exported.dispose()
       await collector.close()
     }
+    const emitted = collector.loggedEvents()
+    const failure = emitted.find((event) => event['message'] === 'engine failed')?.['failure']
+    expect(failure).toMatchObject({name: 'Error', message: 'sent by [REDACTED]'})
+    const attempts = emitted.find((event) => event['message'] === 'retries failed')?.['request']
+    expect(attempts).toMatchObject({attempts: [{name: 'Error', message: 'retry for [REDACTED]'}]})
+    expect(emitted.find((event) => event['message'] === 'looped')).toMatchObject({
+      loop: {owner: '[REDACTED]', self: '[Circular]'},
+    })
     const logs = collector.logBodies().join('\n')
     expect(logs).toContain('sign-in refused')
     expect(logs).not.toContain('hunter2')
