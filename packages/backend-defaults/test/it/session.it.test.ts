@@ -13,7 +13,7 @@ describe.concurrent('sessions and events', () => {
     expect(await engine.session.tool('idle_session').call({})).toEqual({sessionId: engine.session.id})
   })
 
-  test('a plugin receives the session-created event of a session the user made on its own unit named for the plugin and the event, creates a session and lists it beside the sessions the user made, and renames its own session and reads it back', async ({
+  test('a plugin receives the session-created event of a session the user made on its own unit named for the plugin and the event, which holds the line the plugin logged, creates a session and lists it beside the sessions the user made, and renames its own session and reads it back', async ({
     createEngine,
     expect,
   }) => {
@@ -30,7 +30,12 @@ describe.concurrent('sessions and events', () => {
       .toContainEqual(
         expect.objectContaining({
           level: 'info',
-          data: expect.objectContaining({action: 'session-watcher.session.created'}),
+          data: expect.objectContaining({
+            action: 'session-watcher.session.created',
+            requestLogs: expect.arrayContaining([
+              expect.objectContaining({level: 'info', message: 'the watcher heard a session'}),
+            ]),
+          }),
         }),
       )
     expect(await engine.session.tool('session_rename').call({title: 'Launch plan'})).toEqual({title: 'Launch plan'})

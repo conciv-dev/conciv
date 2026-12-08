@@ -214,6 +214,7 @@ export async function openCodeSession(deps: CallDeps, admitted: Admitted, reques
     signal: request.signal,
     runOutside: (call, signal) =>
       runOutsideCall(
+        deps.runtime,
         deps.outsideCalls,
         {sessionId: scope.id, callId: request.trace.callId, running: request.trace.running},
         call,

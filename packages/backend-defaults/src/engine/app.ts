@@ -656,7 +656,7 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
   const {stream} = primitives
   const rows: RowScope = {
     db,
-    run: (query) => earlyRuntime.runUnit('session.rows', query),
+    run: (query) => earlyRuntime.runInCurrentUnit(query),
     harnessKind: harness.id,
     cwd: opts.cwd,
     publishCreated: (born) => pluginHost.runUnit('session.create', publishCreated(born)),
@@ -743,10 +743,7 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
   }
   const inboxWaiting = (sessionId: SessionId): Promise<boolean> =>
     pluginHost
-      .runUnit(
-        'chat.turn',
-        Database.Service.use((database) => SessionInbox.has(database.db, sessionId, 'input')),
-      )
+      .runInCurrentUnit(Database.Service.use((database) => SessionInbox.has(database.db, sessionId, 'input')))
       .catch(async (error: unknown) => {
         await pluginHost.runUnit(
           'chat.turn',

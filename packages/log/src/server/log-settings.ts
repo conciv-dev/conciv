@@ -1,6 +1,14 @@
 import {isEqual} from 'es-toolkit'
 import {Context, Effect, Layer, Stream, SubscriptionRef} from 'effect'
-import {createLogger, isLevelEnabled, type DrainContext, type LogLevel, type RequestLogger, type WideEvent} from 'evlog'
+import {
+  createLogger,
+  definePlugin,
+  isLevelEnabled,
+  type DrainContext,
+  type LogLevel,
+  type RequestLogger,
+  type WideEvent,
+} from 'evlog'
 import {redactEvent, resolveRedactConfig, runEnrichAndDrain, type BaseEvlogOptions} from 'evlog/toolkit'
 import {z} from 'zod'
 import {EventLevel} from '@conciv/protocol'
@@ -11,7 +19,7 @@ import {jsonText} from './shared.js'
 
 export type LogDrain = (context: DrainContext) => void
 
-export type RpcEvents = Pick<BaseEvlogOptions, 'drain' | 'enrich' | 'exclude'>
+export type RpcEvents = Pick<BaseEvlogOptions, 'drain' | 'enrich' | 'exclude' | 'plugins'>
 
 export interface Interface {
   readonly read: () => EffectiveLogs
@@ -68,6 +76,18 @@ export function discardBelowLevel(logger: RequestLogger, logs: EffectiveLogs): v
   if (!kept(logs, callLevel(logger.getContext()))) logger.discard()
 }
 
+function openWhileEmitting(openUnits: WeakSet<RequestLogger>) {
+  return definePlugin({
+    name: 'conciv-open-units',
+    onRequestStart: ({logger}) => {
+      openUnits.add(logger)
+    },
+    onRequestFinish: ({logger}) => {
+      openUnits.delete(logger)
+    },
+  })
+}
+
 function replaceFields(event: WideEvent, fields: Readonly<Record<string, unknown>>): void {
   Object.keys(event)
     .filter((key) => !Object.hasOwn(fields, key))
@@ -88,6 +108,7 @@ export function layer(initial: EffectiveLogs, outputs: Outputs) {
       }
       closeRpcRoutesAtOff(initial)
       const masking = resolveRedactConfig(LOG_REDACTION)
+      const openUnits = new WeakSet<RequestLogger>()
       const log: EvlogWrite = (level, fields) => {
         const logs = read()
         if (!kept(logs, level)) return
@@ -112,6 +133,7 @@ export function layer(initial: EffectiveLogs, outputs: Outputs) {
           if (read().redact && masking !== undefined) replaceFields(event, redactEvent(event, masking))
         },
         exclude: rpcRoutesOff,
+        plugins: [openWhileEmitting(openUnits)],
       }
       return Service.of({
         read,
@@ -127,7 +149,7 @@ export function layer(initial: EffectiveLogs, outputs: Outputs) {
         log,
         drain: outputs.drain,
         rpc,
-        openUnits: new WeakSet(),
+        openUnits,
       })
     }),
   )

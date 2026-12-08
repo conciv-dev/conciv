@@ -1,6 +1,7 @@
 import {Effect, Exit, Fiber, FiberMap, type Scope} from 'effect'
 import type {ChatEvent} from '@conciv/types/chat-event-types'
 import type {SessionId} from '@conciv/types/chat-types'
+import type {EngineRuntime} from '../lib/logging.js'
 
 const MIRROR_RUN_PREFIX = 'mirror-'
 
@@ -29,12 +30,13 @@ export function readHeldExit<A, E>(held: Exit.Exit<Exit.Exit<A, E>>): Exit.Exit<
 }
 
 export function runOutsideCall<A, E>(
+  runtime: EngineRuntime,
   calls: OutsideCalls,
   key: OutsideCallKey,
   call: Effect.Effect<A, E>,
   signal: AbortSignal,
 ): Promise<Exit.Exit<A, E>> {
-  return Effect.runPromiseExit(calls.run(key, call), {signal}).then(readHeldExit)
+  return runtime.runUnitExit('codemode.run', calls.run(key, call), {signal}).then(readHeldExit)
 }
 
 export const makeOutsideCalls: Effect.Effect<OutsideCalls, never, Scope.Scope> = Effect.gen(function* () {

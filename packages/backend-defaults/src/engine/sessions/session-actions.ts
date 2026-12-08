@@ -68,8 +68,7 @@ export async function renameSession(
   const row = await rowById(renaming.store, sessionId)
   if (!row) return 'missing'
   const title = cleanTitle(given)
-  await renaming.pluginHost.runUnit(
-    'session.rename',
+  await renaming.store.run(
     renaming.store.db.update(sessions).set({title, updatedAt: Date.now()}).where(eq(sessions.id, sessionId)),
   )
   if (row.harnessSessionId !== null) await renaming.search.retitle(row.harnessKind, row.harnessSessionId, title)
@@ -94,9 +93,8 @@ export async function deleteSession(deletion: SessionDeletion, sessionId: Sessio
     KV.Service.use((kv) => removeInstructionEntries(kv, sessionId)),
   )
   await tombstoneRow(deletion.store, sessionId)
-  const draftFailures = await deletion.pluginHost
-    .runUnit(
-      'session.delete',
+  const draftFailures = await deletion.store
+    .run(
       Effect.all([
         deletion.store.db.delete(drafts).where(eq(drafts.sessionId, sessionId)),
         deletion.store.db.delete(SessionInboxTable).where(eq(SessionInboxTable.session_id, sessionId)),

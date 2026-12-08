@@ -29,12 +29,21 @@ import type {ToolFailures, ToolHooks} from '../effect/tool.js'
 import {AssertInput} from '../permission.js'
 import {adaptIntegration, LocationQuery} from './integration-adapter.js'
 import {Log} from '@internal/log'
-import {promiseInUnit} from '@internal/log/server'
+import {
+  contextUnitRuntime,
+  eachInUnit,
+  promiseInUnit,
+  unit,
+  unitLog,
+  type LogSettings,
+  type UnitRuntime,
+} from '@internal/log/server'
 
 type HostRegistration = {readonly dispose: Effect.Effect<void>}
 type Registration = {readonly dispose: () => Promise<void>}
 type PromiseContext = Plugin.Context
 type HostRpc = Parameters<Parameters<typeof define>[0]['effect']>[0]['rpc']
+type PluginUnits = UnitRuntime<Scope.Scope | LogSettings.Interface>
 type StreamAdapter = <A, E>(stream: Stream.Stream<A, E>, options?: {readonly signal?: AbortSignal}) => AsyncIterable<A>
 
 interface MethodSchemas {
@@ -187,9 +196,16 @@ const makeStreams = Effect.fn('Plugin.Event.makeStreams')(function* () {
 
 const inProcessServer = () => 'in-process'
 
-const rpcFromEffect = Effect.fn('Plugin.Rpc.fromEffect')(function* (host: HostRpc, streams: StreamAdapter) {
-  const context = yield* Effect.context<Scope.Scope>()
-  const run = Effect.runPromiseWith(context)
+const rpcFromEffect = Effect.fn('Plugin.Rpc.fromEffect')(function* (
+  host: HostRpc,
+  streams: StreamAdapter,
+  units: PluginUnits,
+) {
+  const scope = yield* Effect.scope
+  const run = <A, E>(
+    effect: Effect.Effect<A, E, Scope.Scope | LogSettings.Interface>,
+    options?: {signal?: AbortSignal},
+  ) => units.runInCurrentUnit(effect, {signal: options?.signal})
 
   const client = (definition: Rpc.PortableDefinition) => {
     const local = host(definition)
@@ -217,11 +233,20 @@ const rpcFromEffect = Effect.fn('Plugin.Rpc.fromEffect')(function* (host: HostRp
           ) => {
             const controller = new AbortController()
             const signal = options?.signal ? AbortSignal.any([controller.signal, options.signal]) : controller.signal
-            async function deliver() {
-              for await (const event of subscribe(name, {signal})) await handler(event)
-            }
-            void deliver().catch((error: unknown) =>
-              run(Log.error('a plugin event handler failed', {event: name, cause: error})),
+            void units.startOutsideUnits(
+              eachInUnit(
+                (event) => event.type,
+                Stream.fromAsyncIterable(subscribe(name, {signal}), (error) => error),
+                (event) =>
+                  promiseInUnit(async () => handler(event)).pipe(
+                    Effect.catchCause((cause) => Log.error('a plugin event handler failed', {event: name, cause})),
+                  ),
+              ).pipe(
+                Effect.catchCause((cause) =>
+                  Log.warn('a plugin stopped receiving events', {event: name, cause}).pipe(unit('events')),
+                ),
+                Effect.forkIn(scope, {startImmediately: true}),
+              ),
             )
             return () => controller.abort()
           },
@@ -238,19 +263,18 @@ const rpcFromEffect = Effect.fn('Plugin.Rpc.fromEffect')(function* (host: HostRp
           Object.entries(handlers).map(([name, handler]) => [
             name,
             (input: unknown, context: HostRpcCallContext) =>
-              Effect.tryPromise({
-                try: (signal) => {
-                  return Reflect.apply(handler, undefined, [
+              promiseInUnit(
+                (signal) =>
+                  Reflect.apply(handler, undefined, [
                     input,
                     {
                       signal,
                       error: (type: string, message: string, data?: unknown) =>
                         makeReturnedRpcError(type, message, data),
                     },
-                  ]) as Promise<unknown>
-                },
-                catch: (error) => hostRpcError(context, error),
-              }).pipe(
+                  ]) as Promise<unknown>,
+              ).pipe(
+                Effect.mapError((error) => hostRpcError(context, error)),
                 Effect.flatMap((result) =>
                   Option.isSome(readReturned(result))
                     ? Effect.fail(hostRpcError(context, result))
@@ -280,32 +304,35 @@ export function fromPromise(plugin: Plugin.Plugin) {
     effect: (host) =>
       Effect.gen(function* () {
         const encodeEvent = Schema.encodeUnknownEffect(ServerEvent)
-        const runtime = yield* Effect.context<Scope.Scope>()
+        const units = contextUnitRuntime(yield* Effect.context<Scope.Scope | LogSettings.Interface>())
         const streams = yield* makeStreams()
 
         const register = (effect: Effect.Effect<HostRegistration, never, Scope.Scope>): Promise<Registration> =>
-          Effect.runPromiseWith(runtime)(effect).then((registration) => ({
-            dispose: () => Effect.runPromiseWith(runtime)(registration.dispose),
+          units.runInCurrentUnit(effect).then((registration) => ({
+            dispose: () => units.runInCurrentUnit(registration.dispose),
           }))
 
-        const run = <A, E>(effect: Effect.Effect<A, E>) => Effect.runPromiseExitWith(runtime)(effect).then(settledExit)
+        const run = <A, E>(effect: Effect.Effect<A, E>) => units.runInCurrentUnit(Effect.exit(effect)).then(settledExit)
 
         const promiseExecutor =
           (execute: Tool.Info['execute']): Info['execute'] =>
           (input, context) =>
-            Effect.runPromiseExitWith(runtime)(
-              Schema.decodeUnknownEffect(ToolContextIds)(context).pipe(
-                Effect.flatMap((ids) =>
-                  execute(input, {
-                    ...context,
-                    ...ids,
-                    progress: (update) => Effect.promise(() => context.progress(update)),
-                    permission: {assert: (ask) => promised(() => context.permission.assert(ask))},
-                  }),
+            units
+              .runInCurrentUnit(
+                Schema.decodeUnknownEffect(ToolContextIds)(context).pipe(
+                  Effect.flatMap((ids) =>
+                    execute(input, {
+                      ...context,
+                      ...ids,
+                      progress: (update) => Effect.promise(() => context.progress(update)),
+                      permission: {assert: (ask) => promised(() => context.permission.assert(ask))},
+                    }),
+                  ),
+                  Effect.exit,
                 ),
-              ),
-              {signal: context.signal},
-            ).then(settledExit)
+                {signal: context.signal},
+              )
+              .then(settledExit)
 
         const adaptMethod = <PromiseMethod>(
           schemas: MethodSchemas,
@@ -321,7 +348,7 @@ export function fromPromise(plugin: Plugin.Plugin) {
               const decoded = yield* decode(normalized)
               const result = yield* method(decoded as never)
               return yield* encode(result)
-            }).pipe(Effect.runPromiseWith(runtime))) as PromiseMethod
+            }).pipe((effect) => units.runInCurrentUnit(effect))) as PromiseMethod
         }
 
         const transform =
@@ -369,7 +396,7 @@ export function fromPromise(plugin: Plugin.Plugin) {
               types: ReadonlyArray<Type>,
               handle: (event: SelectedEvent<ConcivEvent, Type>) => Promise<void> | void,
             ) =>
-              Effect.runPromiseWith(runtime)(
+              units.startOutsideUnits(
                 host.event.on(types, (event) =>
                   encodeEvent(event).pipe(
                     Effect.flatMap((encoded) =>
@@ -400,7 +427,8 @@ export function fromPromise(plugin: Plugin.Plugin) {
           plugin: {
             list: adaptMethod(PluginListSchemas, host.plugin.list),
           },
-          rpc: yield* rpcFromEffect(host.rpc, streams),
+          rpc: yield* rpcFromEffect(host.rpc, streams, units),
+          log: unitLog(units),
           logs: {
             query: (input) => run(host.logs.query(input)),
             attributes: (input) => run(host.logs.attributes(input)),
@@ -445,7 +473,7 @@ export function fromPromise(plugin: Plugin.Plugin) {
                     add: (tool: Info) =>
                       editor.add({
                         ...tool,
-                        execute: (input, context) => executePromiseTool(tool, input, context),
+                        execute: (input, context) => executePromiseTool(units, tool, input, context),
                       }),
                     update: (id, update) =>
                       editor.update(id, (tool) => {
@@ -459,7 +487,7 @@ export function fromPromise(plugin: Plugin.Plugin) {
                           output: value.output,
                           options: value.options,
                           execute: (input: Parameters<Info['execute']>[0], context: Tool.Context) =>
-                            executePromiseTool(value, input, context),
+                            executePromiseTool(units, value, input, context),
                         })
                       }),
                     remove: editor.remove,
@@ -530,8 +558,7 @@ export function fromPromise(plugin: Plugin.Plugin) {
   })
 }
 
-const hookCall = <Answer>(run: () => Answer | Promise<Answer>) =>
-  Effect.tryPromise({try: () => Promise.resolve(run()), catch: (cause) => cause})
+const hookCall = <Answer>(run: () => Answer | Promise<Answer>) => promiseInUnit(async () => run())
 
 const promiseHook = <Hook>() =>
   Schema.optional(Schema.declare<Hook>((input): input is Hook => typeof input === 'function'))
@@ -583,20 +610,19 @@ const toolError = (error: unknown) =>
 const toolHook: {
   readonly [Name in keyof ToolHooks]: (run: () => Promise<void>) => Effect.Effect<void, ToolFailures[Name]>
 } = {
-  'execute.before': (run) => Effect.tryPromise({try: run, catch: toolError}),
-  'execute.after': (run) => Effect.promise(run),
+  'execute.before': (run) => promiseInUnit(run).pipe(Effect.mapError(toolError)),
+  'execute.after': (run) => promiseInUnit(run).pipe(Effect.orDie),
 }
 
 const promised = <A>(evaluate: (signal: AbortSignal) => PromiseLike<A>) =>
-  Effect.tryPromise({try: evaluate, catch: (error) => error}).pipe(
+  promiseInUnit(evaluate).pipe(
     Effect.catch((error) => (isInterruption(error) ? Effect.interrupt : Effect.fail(toolError(error)))),
   )
 
-const executePromiseTool = (tool: Info, input: unknown, context: Tool.Context) =>
+const executePromiseTool = (units: PluginUnits, tool: Info, input: unknown, context: Tool.Context) =>
   Effect.gen(function* () {
     const {cancel, ...rest} = context
     const runCancel = yield* FiberHandle.makeRuntime<never>()
-    const services = yield* Effect.context<never>()
     return yield* promised((interrupted) => {
       const stopped = new AbortController()
       const signal = AbortSignal.any([interrupted, stopped.signal])
@@ -614,13 +640,18 @@ const executePromiseTool = (tool: Info, input: unknown, context: Tool.Context) =
               )
             return signal
           },
-          progress: (update) => Effect.runPromiseWith(services)(context.progress(update), {signal: interrupted}),
+          progress: (update) => units.runInCurrentUnit(context.progress(update), {signal: interrupted}),
           permission: {
             assert: (ask) =>
-              Effect.runPromiseExitWith(services)(
-                Schema.decodeUnknownEffect(Permission.Ask)(ask).pipe(Effect.flatMap(context.permission.assert)),
-                {signal: interrupted},
-              ).then(settledExit),
+              units
+                .runInCurrentUnit(
+                  Schema.decodeUnknownEffect(Permission.Ask)(ask).pipe(
+                    Effect.flatMap(context.permission.assert),
+                    Effect.exit,
+                  ),
+                  {signal: interrupted},
+                )
+                .then(settledExit),
           },
         }),
       )

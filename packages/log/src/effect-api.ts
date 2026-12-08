@@ -19,7 +19,7 @@ function namedError(name: string, message: string): Error {
   return named
 }
 
-function failureError(reason: Failure): Error {
+export function failureError(reason: Failure): Error {
   const value = Cause.isFailReason(reason) ? reason.error : reason.defect
   if (value instanceof Error) return value
   if (typeof value === 'string') return new Error(value)
@@ -47,7 +47,7 @@ function recorded(message: string, cause: Cause.Cause<unknown>): {cause: Cause.C
     })
   return {
     cause: Cause.fail(sentenceError(message, failureError(primary))),
-    fields: suppressed.length > 0 ? {suppressed} : {},
+    fields: suppressed.length > 0 ? {error: {suppressed}} : {},
   }
 }
 

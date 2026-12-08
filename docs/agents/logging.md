@@ -11,7 +11,9 @@ Read this before writing a log line, starting background work, or touching evlog
   argument, an object, and it becomes fields of the event. An error goes as `cause`:
   `Log.error('the settings could not be written', {path, cause: error})`. It travels as a `Cause`, the way evlog records
   an error. There is no rest parameter, so data cannot become message text.
-- Plain code: `log.*` from `@internal/log`, the same signatures, over evlog's `log`.
+- Plain code: `log.*` from `@internal/log`, the same signatures, over evlog's `log`. A promise plugin logs with
+  `ctx.log` (`unitLog` from `@internal/log/server`): inside an open unit (an `event.on` handler, a tool call, an rpc
+  call) the line is an entry of that unit, otherwise a row of its own.
 - Never `Effect.log*`, `Effect.annotateLogs`, `Effect.withLogSpan`, `Logger.*`, `References.MinimumLogLevel` or
   `References.CurrentLogAnnotations`, evlog's `log`, `initLogger`, `createLogger` or `createRequestLogger`, or `console.*`
   in product code. evlog's error API (`createError`, `defineErrorCatalog`, `EvlogError`, the types) stays allowed.
@@ -36,33 +38,38 @@ Browser code (`client`, `frontend-*`, `app`, `ui-kit-*`, plugins' `.tsx`) never 
   named `<plugin id>.<action>` (the plugin's context carries the prefix, `logContext`). `unit` requires `LogSettings`
   in its type: without it a unit would be a silent no-op.
 - A unit is joined only while it is open. The unit owns that state: it adds its logger to `LogSettings.openUnits`
-  when it starts and removes it in the same ensuring that runs the level discard; the rpc gate and `requestUnits` do
-  the same for their loggers. `runUnit`/`runUnitExit`/`runSyncInCurrentUnit` join the logger in evlog's storage only
+  when it starts and removes it in the same ensuring that runs the level discard; `requestUnits` does the same for
+  its loggers, and an evlog plugin in `LogSettings.rpc.plugins` does it for each rpc call's logger (`onRequestStart`,
+  `onRequestFinish`), so a streamed call stays open until its body ends. `runUnit`/`runUnitExit`/`runSyncInCurrentUnit` join the logger in evlog's storage only
   while it is open; a callback that runs after its unit ended opens its own unit, named for the work at its call site.
 - An error line keeps its sentence: `Log.error(message, {cause})` records an evlog structured error
   (`createError({message, cause})`) whose cause is the original failure, the other failures of a composite `Cause`
-  go in `suppressed`, and an `EvlogError` the caller passes keeps its code, status, why, fix and link.
+  go in `error.suppressed` (where evlog's own unit puts them), and an `EvlogError` the caller passes keeps its code, status, why, fix and link.
 - A kept event stores no line below the engine's level: `LogSettings.rpc.enrich` drops the `requestLogs` entries
   below it before the drain.
 - The engine's runtime handles (`EngineRuntime`, the plugin host) hand out no bare runner: `runUnit`/`runUnitExit`
   join the caller's unit or open one, `runOwnUnit`/`forkUnit` always open one (callbacks, timers, listeners),
   `forkEach` puts a unit around each handled event of a loop, `startOutsideUnits` builds long-lived services, and
-  `runSyncInCurrentUnit` runs a synchronous step. A callback never joins: it runs after the unit that registered it
+  `runSyncInCurrentUnit`/`runInCurrentUnit` run a step of the caller's work in its open unit or none. A row query is
+  not a piece of work: `RowStore.run` and every call that only reads or writes rows join the open unit or run with
+  none. A callback never joins: it runs after the unit that registered it
   ended, and evlog drops lines logged on an emitted event (`logger.ts:976`).
 - A log message is a constant sentence; the data goes in fields, a forwarded foreign message in `detail`
   (`conciv/one-way-to-log` refuses a template with expressions or a variable as the first argument).
 - Inside a unit the level rule runs before the unit ends: when the unit's level (`fatal`, else `error` when it holds an
   error, else `warn` when it warned, else `info`) is below the engine's level, the event is discarded. A unit that fails
   is still emitted (evlog keeps error events). At `off` no unit is opened.
-- An event handler opens its unit: `ctx.event.on(types, handle)` (Effect and promise plugin APIs) runs the loop outside
-  any unit and opens one unit per handled event, `<plugin id>.<event type>`; the engine's own Bus handlers use
+- An event handler opens its unit: `ctx.event.on(types, handle)` (Effect and promise plugin APIs) and the promise
+  plugin API's rpc `events.on(name, handle)` run the loop outside any unit and open one unit per handled event,
+  `<plugin id>.<event type>`; the engine's own Bus handlers use
   `eachInUnit(action, stream, handle)`. Raw `ctx.event.subscribe` stays for consumers that do not handle events one by
   one (a stream they return or transform, a change signal they fold).
 - The framework opens the units (Bus handlers, the job runner, scheduled tasks, watcher callbacks, plugin activation,
   engine start and stop, a chat turn, the MCP route), not the call sites. One unit per handled event: lines in one unit
   merge their fields, so a coarse unit loses data when two lines set the same key.
-- Engine work never starts outside a unit: no bare `Effect.runFork|runPromise|runSync|runCallback` in engine-process
-  packages (`backend-*`, `harness`, `serve`, `home`, plugins' engine parts).
+- Engine work never starts outside a unit: no bare `Effect.run*` runner (`runFork`, `runPromise`, `runSync`,
+  `runCallback`, their `*With` forms, `runPromiseExit`, `runSyncExit` and theirs) in engine-process packages
+  (`backend-*`, `harness`, `serve`, `home`, plugins' engine parts), nor one on a `ManagedRuntime` the file makes.
 
 ## What stays outside units, and why
 
@@ -77,7 +84,8 @@ These log through the per-line bridge (`evlogLoggerLayer` to `LogSettings.log`),
   (`logContext`), so a fiber the plugin forks does not keep the `plugins.activate` event after it ended.
 
 A bare runner that stays is listed in `conciv/one-way-to-log`'s `outsideUnits` option as `<file>#<function>` with its
-reason: only code that runs before any engine runtime exists (the config and env reads). A file is never exempt as a
+reason: code that runs before any engine runtime exists (the config and env reads), and the log store's own drain
+batching (logging about logging). A file is never exempt as a
 whole. Drizzle queries are Effects and run through the runtime the caller holds (`RowStore.run`).
 
 ## The bans

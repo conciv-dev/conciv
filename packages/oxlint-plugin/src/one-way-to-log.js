@@ -1,8 +1,13 @@
 import {matchesGlob} from 'node:path'
 import {isIdentifier} from './ast-walk.js'
 
-const MODULE_SOURCES = {'effect/Effect': 'Effect', 'effect/Logger': 'Logger', 'effect/References': 'References'}
-const EFFECT_NAMES = ['Effect', 'Logger', 'References']
+const MODULE_SOURCES = {
+  'effect/Effect': 'Effect',
+  'effect/Logger': 'Logger',
+  'effect/References': 'References',
+  'effect/ManagedRuntime': 'ManagedRuntime',
+}
+const EFFECT_NAMES = ['Effect', 'Logger', 'References', 'ManagedRuntime']
 const EFFECT_LOG_MEMBERS = [
   'log',
   'logTrace',
@@ -14,7 +19,20 @@ const EFFECT_LOG_MEMBERS = [
   'annotateLogs',
   'withLogSpan',
 ]
-const BARE_RUNNERS = ['runFork', 'runPromise', 'runSync', 'runCallback']
+const BARE_RUNNERS = [
+  'runFork',
+  'runForkWith',
+  'runPromise',
+  'runPromiseWith',
+  'runPromiseExit',
+  'runPromiseExitWith',
+  'runSync',
+  'runSyncWith',
+  'runSyncExit',
+  'runSyncExitWith',
+  'runCallback',
+  'runCallbackWith',
+]
 const LOG_LEVELS = ['trace', 'debug', 'info', 'warn', 'error', 'fatal']
 const LOG_NAMES = ['Log', 'log']
 const LOG_SOURCES = /^(?:@internal\/log|@conciv\/backend-plugin-api|@conciv\/frontend-plugin-api)(?:\/|$)/
@@ -45,6 +63,22 @@ function readEffectModule(identifier, sourceCode) {
   return EFFECT_NAMES.includes(name) ? name : undefined
 }
 
+function isManagedRuntimeMake(init, sourceCode) {
+  if (init?.type !== 'CallExpression' || init.callee.type !== 'MemberExpression' || init.callee.computed) return false
+  const {object, property} = init.callee
+  return (
+    isIdentifier(object) &&
+    isIdentifier(property) &&
+    property.name === 'make' &&
+    readEffectModule(object, sourceCode) === 'ManagedRuntime'
+  )
+}
+
+function isManagedRuntime(identifier, sourceCode) {
+  const definition = resolveDefinition(identifier, sourceCode)
+  return definition?.type === 'Variable' && isManagedRuntimeMake(definition.node.init, sourceCode)
+}
+
 function isGlobalConsole(identifier, sourceCode) {
   return identifier.name === 'console' && resolveDefinition(identifier, sourceCode) === undefined
 }
@@ -71,6 +105,7 @@ function readOptions(context) {
 function findEffectViolation(kind, node, filename, options) {
   const member = node.property.name
   if (kind === 'Logger') return 'logger'
+  if (kind === 'ManagedRuntime') return undefined
   if (kind === 'References') return LOG_REFERENCES.includes(member) ? 'logReference' : undefined
   if (EFFECT_LOG_MEMBERS.includes(member)) return 'effectLog'
   if (BARE_RUNNERS.includes(member) && isEngineWork(node, filename, options)) return 'bareRun'
@@ -142,6 +177,13 @@ function checkCall(node, context) {
   context.report({node: message, messageId: 'dataInMessage'})
 }
 
+function findMemberViolation(node, sourceCode, filename, options) {
+  if (isManagedRuntime(node.object, sourceCode))
+    return BARE_RUNNERS.includes(node.property.name) && isEngineWork(node, filename, options) ? 'bareRun' : undefined
+  const kind = readEffectModule(node.object, sourceCode)
+  return kind === undefined ? undefined : findEffectViolation(kind, node, filename, options)
+}
+
 function checkMember(node, context, options) {
   if (node.computed || !isIdentifier(node.object) || !isIdentifier(node.property)) return
   const {sourceCode, filename} = context
@@ -150,9 +192,7 @@ function checkMember(node, context, options) {
       context.report({node, messageId: 'console'})
     return
   }
-  const kind = readEffectModule(node.object, sourceCode)
-  if (kind === undefined) return
-  const messageId = findEffectViolation(kind, node, filename, options)
+  const messageId = findMemberViolation(node, sourceCode, filename, options)
   if (messageId !== undefined)
     context.report({node, messageId, data: {name: `${node.object.name}.${node.property.name}`}})
 }

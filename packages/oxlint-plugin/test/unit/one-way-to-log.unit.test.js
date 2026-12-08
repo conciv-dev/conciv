@@ -34,6 +34,12 @@ tester.run('one-way-to-log', rule, {
     {name: 'a bare runner outside engine files', code: `${effect}Effect.runPromise(read)`, filename: source, options},
     {name: 'a runtime runner in engine files', code: 'runtime.runPromise(read)', filename: engine, options},
     {
+      name: 'a runner on a ManagedRuntime outside engine files',
+      code: "import {ManagedRuntime} from 'effect'\nconst managed = ManagedRuntime.make(layer)\nmanaged.runPromise(read)",
+      filename: source,
+      options,
+    },
+    {
       name: 'a bare runner in a file listed outside units',
       code: `${effect}Effect.runPromise(query)`,
       filename: '/repo/packages/backend-defaults/src/db/read-model.ts',
@@ -136,6 +142,32 @@ tester.run('one-way-to-log', rule, {
         {messageId: 'bareRun', data: {name: 'Effect.runSync'}},
         {messageId: 'bareRun', data: {name: 'Effect.runCallback'}},
         {messageId: 'bareRun', data: {name: 'Effect.runPromise'}},
+      ],
+    },
+    {
+      name: 'the context and exit runners in engine files',
+      code: `${effect}Effect.runForkWith(context)(work)\nEffect.runPromiseWith(context)(work)\nEffect.runPromiseExit(work)\nEffect.runPromiseExitWith(context)(work)\nEffect.runSyncWith(context)(work)\nEffect.runSyncExit(work)\nEffect.runSyncExitWith(context)(work)\nEffect.runCallbackWith(context)(work)`,
+      filename: engine,
+      options,
+      errors: [
+        {messageId: 'bareRun', data: {name: 'Effect.runForkWith'}},
+        {messageId: 'bareRun', data: {name: 'Effect.runPromiseWith'}},
+        {messageId: 'bareRun', data: {name: 'Effect.runPromiseExit'}},
+        {messageId: 'bareRun', data: {name: 'Effect.runPromiseExitWith'}},
+        {messageId: 'bareRun', data: {name: 'Effect.runSyncWith'}},
+        {messageId: 'bareRun', data: {name: 'Effect.runSyncExit'}},
+        {messageId: 'bareRun', data: {name: 'Effect.runSyncExitWith'}},
+        {messageId: 'bareRun', data: {name: 'Effect.runCallbackWith'}},
+      ],
+    },
+    {
+      name: 'runners on a ManagedRuntime the file makes, in engine files',
+      code: "import {ManagedRuntime} from 'effect'\nimport * as Managed from 'effect/ManagedRuntime'\nconst managed = ManagedRuntime.make(layer)\nconst other = Managed.make(layer)\nmanaged.runFork(work)\nother.runPromiseExit(work)",
+      filename: engine,
+      options,
+      errors: [
+        {messageId: 'bareRun', data: {name: 'managed.runFork'}},
+        {messageId: 'bareRun', data: {name: 'other.runPromiseExit'}},
       ],
     },
     {

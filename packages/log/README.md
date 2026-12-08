@@ -46,13 +46,20 @@ Three entries. Code that runs in a browser imports only the first two.
     loop outside any unit with a unit around each handled event (`eachInUnit(name, stream, handle)` names each one from
     its event, the plugin API's `ctx.event.on` is built on it), `startOutsideUnits` builds long-lived services outside
     any unit (a service built inside a unit keeps its logger after the unit emitted, and evlog drops those lines,
-    `logger.ts:976`), and `runSyncInCurrentUnit` runs a synchronous step in the caller's unit or none (a new unit cannot
-    finish synchronously). `promiseInUnit(run)` runs promise code under the current unit, `outsideUnit(run)` runs it
+    `logger.ts:976`), `runSyncInCurrentUnit` runs a synchronous step in the caller's unit or none (a new unit cannot
+    finish synchronously), and `runInCurrentUnit` runs a step that is part of the caller's work, such as a row query,
+    in the caller's open unit or none (it never opens a unit of its own). `unitLog(units)` is the plain-signature
+    logger (`log.*`) over `runSyncInCurrentUnit`, so a line logged inside an open unit is an entry of it and any other
+    line is a row of its own (the promise plugin API's `ctx.log`). `promiseInUnit(run)` runs promise code under the
+    current unit, `outsideUnit(run)` runs it
     under none (the HTTP servers), and `requestUnits(settings)` opens a unit per HTTP request on evlog's
     `defineFrameworkIntegration`, holding a streamed response's event until the body ends
     (`evlog/toolkit` `shouldDeferEmitForResponse`, `finishResponse`).
-  - The rpc side (`rpc.ts`): `rpcEventsPlugin` (the `@orpc/evlog` plugin with `logAbort` and the `rpc <method>` title),
-    `makeEngineLevelGate` (the oRPC middleware that runs `discardBelowLevel` on the call's logger), `requestLogger`
+  - The rpc side (`rpc.ts`): `rpcEventsPlugin` (the `@orpc/evlog` plugin with `logAbort` and the `rpc <method>` title;
+    `LogSettings.rpc.plugins` holds the evlog plugin that adds the call's logger to `openUnits` in `onRequestStart` and
+    removes it in `onRequestFinish`, after the event emitted, `evlog` `createMiddlewareLogger`, so a streamed call's
+    logger stays open until its body ends), `makeEngineLevelGate` (the oRPC middleware that runs `discardBelowLevel` on
+    the call's logger), `requestLogger`
     (`@orpc/evlog`'s `getEvlogLogger`) and `EvlogLogger`.
   - The host side: `startLogger(level, options)` (evlog's `initLogger` with `LOG_REDACTION`, `start-logger.ts`, shared
     with the page logger), `startStderrLog(service, level, redact)` and `writeEventToStderr` (`host-log.ts`), the CLI's and

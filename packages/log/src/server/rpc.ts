@@ -34,11 +34,9 @@ export function makeEngineLevelGate() {
     const logger = getEvlogLogger(context)
     const settings = yield* LogSettings.Service
     if (logger === undefined) return yield* next()
-    settings.openUnits.add(logger)
     return yield* Effect.onExit(next(), (exit) =>
       Effect.sync(() => {
         if (Exit.isSuccess(exit)) LogSettings.discardBelowLevel(logger, settings.read())
-        settings.openUnits.delete(logger)
       }),
     )
   })

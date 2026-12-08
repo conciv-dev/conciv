@@ -391,8 +391,7 @@ async function rowTitles(
   metas: HarnessSessionMeta[],
   runtime: EngineRuntime,
 ): Promise<ReadonlyMap<string, string>> {
-  const rows = await runtime.runUnit(
-    'sessions.index',
+  const rows = await runtime.runInCurrentUnit(
     db
       .select({nativeId: sessions.harnessSessionId, title: sessions.title})
       .from(sessions)

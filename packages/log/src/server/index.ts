@@ -14,6 +14,7 @@ export {
   outsideUnit,
   promiseInUnit,
   unit,
+  unitLog,
   unitStorage,
   type RunOptions,
   type UnitOptions,

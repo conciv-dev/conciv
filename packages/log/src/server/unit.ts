@@ -2,6 +2,8 @@ import {Context, Effect, Option, Stream, type Exit, type Fiber, type ManagedRunt
 import type {AuditableLogger} from 'evlog'
 import {EvlogLogger, withLogger, type WithLoggerOptions} from 'evlog/effect'
 import {createLoggerStorage} from 'evlog/toolkit/storage'
+import {Log, type LogFailure, type LogFields} from '../effect-api.js'
+import type {log} from '../plain-api.js'
 import * as LogSettings from './log-settings.js'
 
 export type UnitOptions = Pick<WithLoggerOptions, 'fields' | 'emit' | 'traceparent' | 'tracestate'>
@@ -55,9 +57,9 @@ export function unit(action: string, options: UnitOptions = {}) {
     )
 }
 
-export function promiseInUnit<A>(run: () => Promise<A>): Effect.Effect<A, unknown> {
+export function promiseInUnit<A>(run: (signal: AbortSignal) => PromiseLike<A>): Effect.Effect<A, unknown> {
   return Effect.flatMap(Effect.serviceOption(EvlogLogger), (logger) =>
-    Effect.tryPromise({try: () => inUnit(logger, run), catch: (error) => error}),
+    Effect.tryPromise({try: (signal) => inUnit(logger, () => run(signal)), catch: (error) => error}),
   )
 }
 
@@ -91,6 +93,7 @@ export type UnitRuntime<R> = {
     options?: RunOptions,
   ) => Promise<Exit.Exit<A, E>>
   readonly runSyncInCurrentUnit: <A, E>(effect: Effect.Effect<A, E, R>) => A
+  readonly runInCurrentUnit: <A, E>(effect: Effect.Effect<A, E, R>, options?: RunOptions) => Promise<A>
   readonly runOwnUnit: <A, E>(action: string, effect: Effect.Effect<A, E, R>, options?: RunOptions) => Promise<A>
   readonly forkUnit: <A, E>(action: string, effect: Effect.Effect<A, E, R>, options?: UnitOptions) => Fiber.Fiber<A, E>
   readonly startOutsideUnits: <A, E>(effect: Effect.Effect<A, E, R>) => Promise<A>
@@ -118,6 +121,11 @@ export function makeUnitRuntime<R>(
     runUnitExit: (action, effect, options = {}) =>
       runner.runPromiseExit(effect.pipe(inCurrentUnit(action, options)), {signal: options.signal}),
     runSyncInCurrentUnit: (effect) => runner.runSync(joinOpenUnit(currentUnit(), effect, (alone) => alone)),
+    runInCurrentUnit: (effect, options = {}) =>
+      runner.runPromise(
+        joinOpenUnit(currentUnit(), effect, (alone) => alone),
+        {signal: options.signal},
+      ),
     runOwnUnit: (action, effect, options = {}) =>
       runner.runPromise(effect.pipe(unit(action, options)), {signal: options.signal}),
     forkUnit: (action, effect, options) => runner.runFork(effect.pipe(unit(action, options))),
@@ -135,4 +143,15 @@ export function contextUnitRuntime<R>(
     runPromiseExit: Effect.runPromiseExitWith(context),
     runSync: Effect.runSyncWith(context),
   })
+}
+
+export function unitLog(units: Pick<UnitRuntime<LogSettings.Interface>, 'runSyncInCurrentUnit'>): typeof log {
+  return {
+    trace: (message: string, fields?: LogFields) => units.runSyncInCurrentUnit(Log.trace(message, fields)),
+    debug: (message: string, fields?: LogFields) => units.runSyncInCurrentUnit(Log.debug(message, fields)),
+    info: (message: string, fields?: LogFields) => units.runSyncInCurrentUnit(Log.info(message, fields)),
+    warn: (message: string, fields?: LogFields) => units.runSyncInCurrentUnit(Log.warn(message, fields)),
+    error: (message: string, failure?: LogFailure) => units.runSyncInCurrentUnit(Log.error(message, failure)),
+    fatal: (message: string, failure?: LogFailure) => units.runSyncInCurrentUnit(Log.fatal(message, failure)),
+  }
 }

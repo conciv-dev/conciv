@@ -73,7 +73,7 @@ The plugin APIs (`@conciv/backend-plugin-api`, `@conciv/frontend-plugin-api`) re
 
 - `Log.info(message: string, fields?: LogFields): Effect<void>` is `Effect.log(message)` with `Effect.annotateLogs(fields)`. There is no rest parameter, so data cannot become message text.
 - `Log.error(message: string, failure?: {cause?: unknown} & LogFields)`: the error travels as a `Cause` (`Effect.logError(message).pipe(Effect.annotateLogs(...), ...)` with the cause), which is how evlog records an error (`layers.ts:28-33, 39`).
-- The plain `log` API for non-Effect code has the same signatures and calls evlog's `log[level]({message, ...fields})`.
+- The plain `log` API for non-Effect code has the same signatures and calls evlog's `log[level]({message, ...fields})`. On the server, a promise plugin's `ctx.log` has the same signatures over `Log.*` run in the caller's open unit or none (`unitLog`), so its line inside an event handler, a tool call or an rpc call is an entry of that unit.
 
 ### Units: opened by the framework, not at call sites
 
@@ -98,7 +98,7 @@ In `.oxlintrc.json`, with an override that allows them in `packages/log/**` only
 - A new rule in `packages/oxlint-plugin`, `conciv/one-way-to-log`, for what an import ban cannot see:
   - `Effect.log`, `Effect.logTrace|Debug|Info|Warning|Error|Fatal`, `Effect.annotateLogs`, `Effect.withLogSpan`;
   - `Logger.*` and `References.MinimumLogLevel`, `References.CurrentLogAnnotations`;
-  - bare `Effect.runFork`, `Effect.runPromise`, `Effect.runSync`, `Effect.runCallback` in engine-process packages (`backend-*`, `harness`, `serve`, `home`, plugins' engine parts);
+  - bare `Effect.runFork`, `Effect.runPromise`, `Effect.runSync`, `Effect.runCallback`, their `*With` forms, `Effect.runPromiseExit`, `Effect.runSyncExit` and theirs, and the same runners on a `ManagedRuntime` the file makes with `ManagedRuntime.make`, in engine-process packages (`backend-*`, `harness`, `serve`, `home`, plugins' engine parts). A runtime received from elsewhere (a parameter, an import, `FiberHandle.makeRuntime`) is not seen;
   - `console.*` in product code. Allowed only in the files that print a CLI's own output (listed in the rule's options) and in build scripts.
 - Tests are not exempt from the import bans: tests reach logging through the same package.
 

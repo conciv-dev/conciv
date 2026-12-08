@@ -125,8 +125,12 @@ describe('engine spans', () => {
     const failure = emitted.find((event) => event['message'] === 'engine failed')?.['failure']
     expect(failure).toMatchObject({name: 'Error', message: 'sent by [REDACTED]'})
     expect(emitted.find((event) => event['message'] === 'both steps failed')).toMatchObject({
-      error: {name: 'Error', message: 'the first step failed'},
-      suppressed: [{name: 'Error', message: 'the second step died'}],
+      error: {
+        name: 'EvlogError',
+        message: 'both steps failed',
+        cause: {name: 'Error', message: 'the first step failed'},
+        suppressed: [{name: 'Error', message: 'the second step died'}],
+      },
     })
     const attempts = emitted.find((event) => event['message'] === 'retries failed')?.['request']
     expect(attempts).toMatchObject({attempts: [{name: 'Error', message: 'retry for [REDACTED]'}]})

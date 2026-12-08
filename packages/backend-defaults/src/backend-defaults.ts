@@ -202,8 +202,7 @@ export async function createChatPlane(deps: ChatPlaneDeps): Promise<ChatPlane> {
       Date.now(),
     )
     const messages = withRows(shown, await cancelDead(sessionId, open, shown))
-    const runs = await deps.runtime.runUnit(
-      'session.hydrate',
+    const runs = await deps.store.run(
       deps.store.db
         .select({runId: chatRuns.runId, harnessId: chatRuns.harnessId})
         .from(chatRuns)
@@ -254,11 +253,13 @@ export async function createChatPlane(deps: ChatPlaneDeps): Promise<ChatPlane> {
     return {driven}
   }
   const waking = new Map<SessionId, {again: boolean}>()
+  const ended = new AbortController()
   const wakeAgain = (sessionId: SessionId, waked: {again: boolean}): Promise<void> => {
     waking.delete(sessionId)
     return waked.again ? wake(sessionId) : Promise.resolve()
   }
   const wake = async (sessionId: SessionId): Promise<void> => {
+    if (ended.signal.aborted) return
     const inFlight = waking.get(sessionId)
     if (inFlight !== undefined) {
       inFlight.again = true
@@ -288,8 +289,7 @@ export async function createChatPlane(deps: ChatPlaneDeps): Promise<ChatPlane> {
     await server.stop(sessionId)
     const {messages} = await hydrate(sessionId)
     const afterMessageId = messages.at(-1)?.id ?? null
-    const marked = await deps.runtime.runUnit(
-      'session.compact',
+    const marked = await deps.store.run(
       deps.store.db.transaction((tx) =>
         Effect.gen(function* () {
           const tombstone = yield* tx
@@ -363,7 +363,10 @@ export async function createChatPlane(deps: ChatPlaneDeps): Promise<ChatPlane> {
       await clearThread(deps.store, sessionId)
     },
     endRuns,
-    endAllRuns: () => server.endAllRuns(),
+    endAllRuns: () => {
+      ended.abort()
+      return server.endAllRuns()
+    },
     live: async (sessionId) => (await stores.runs.findActiveRun(sessionId)) !== null,
     record: (sessionId, chunks) => server.record(sessionId, chunks),
     saveProgram: (sessionId, program) =>

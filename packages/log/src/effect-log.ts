@@ -1,5 +1,6 @@
 import {Cause, Context, Layer, Logger, References, Tracer} from 'effect'
-import {log, type LogLevel} from 'evlog'
+import {createLogger, log, type LogLevel} from 'evlog'
+import {failureError} from './effect-api.js'
 
 type Severity = Logger.Options<unknown>['logLevel']
 
@@ -32,18 +33,21 @@ function readDetails(values: readonly unknown[]): Fields {
   return {data: values.length === 1 ? only : values}
 }
 
-function reasonValue(reason: Cause.Fail<unknown> | Cause.Die): unknown {
-  return Cause.isFailReason(reason) ? reason.error : reason.defect
-}
-
-function causeError(cause: Cause.Cause<unknown>): Fields {
+function withCauseError(event: Fields, cause: Cause.Cause<unknown>): Fields {
   const failures = cause.reasons.filter(
     (reason): reason is Cause.Fail<unknown> | Cause.Die => Cause.isFailReason(reason) || Cause.isDieReason(reason),
   )
   const primary = failures.find(Cause.isFailReason) ?? failures.find(Cause.isDieReason)
-  if (primary === undefined) return {}
-  const suppressed = failures.filter((reason) => reason !== primary).map(reasonValue)
-  return {error: reasonValue(primary), ...(suppressed.length > 0 ? {suppressed} : {})}
+  if (primary === undefined) return event
+  const suppressed = failures
+    .filter((reason) => reason !== primary)
+    .map((reason) => {
+      const {name, message} = failureError(reason)
+      return {name, message}
+    })
+  const logger = createLogger(event)
+  logger.error(failureError(primary), suppressed.length > 0 ? {error: {suppressed}} : undefined)
+  return logger.getContext()
 }
 
 function readSpanIds(options: Logger.Options<unknown>): Fields {
@@ -56,14 +60,16 @@ function readEvent(options: Logger.Options<unknown>, fields: Fields): Fields {
   const values: readonly unknown[] = Array.isArray(options.message) ? options.message : [options.message]
   const [first, ...rest] = values
   const titled = typeof first === 'string'
-  return {
-    ...fields,
-    ...(titled ? {message: first} : {}),
-    ...options.fiber.getRef(References.CurrentLogAnnotations),
-    ...readDetails(titled ? rest : values),
-    ...causeError(options.cause),
-    ...readSpanIds(options),
-  }
+  return withCauseError(
+    {
+      ...fields,
+      ...(titled ? {message: first} : {}),
+      ...options.fiber.getRef(References.CurrentLogAnnotations),
+      ...readDetails(titled ? rest : values),
+      ...readSpanIds(options),
+    },
+    options.cause,
+  )
 }
 
 function evlogLogger(fields: Fields = {}, write: EvlogWrite = writeGlobal): Logger.Logger<unknown, void> {
