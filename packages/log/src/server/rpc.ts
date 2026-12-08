@@ -6,7 +6,7 @@ import type {EnrichContext, RequestLogger} from 'evlog'
 import {Effect} from 'effect'
 import {z} from 'zod'
 import * as LogSettings from './log-settings.js'
-import {unitStorage} from './unit.js'
+import {unitStorage} from '../unit-storage.node.js'
 
 export {getEvlogLogger as requestLogger, type EvlogLoggerContext} from '@orpc/evlog'
 export {EvlogLogger} from 'evlog/effect'

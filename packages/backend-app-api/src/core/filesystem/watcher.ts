@@ -7,8 +7,7 @@ import {lazy} from '../util/lazy.js'
 import {watch} from 'node:fs'
 import path from 'path'
 import loadBinding from './watcher-binding.js'
-import {Log} from '@internal/log'
-import {contextUnitRuntime, type LogSettings, unit, type UnitRuntime} from '@internal/log/server'
+import {contextUnitRuntime, Log, type LogSettings, unit, type UnitRuntime} from '@internal/log'
 
 const SUBSCRIBE_TIMEOUT_MS = 10_000
 

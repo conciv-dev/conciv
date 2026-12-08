@@ -1,6 +1,5 @@
 import type {Plugin, Services} from '@conciv/backend-plugin-api/effect/plugin'
-import {Log} from '@internal/log'
-import type {LogSettingsInterface} from '@internal/log/server'
+import {Log, type LogSettingsInterface} from '@internal/log'
 import {Cause, Clock, Context, Effect, FileSystem, Option, Path, Scope} from 'effect'
 import {EvlogError} from 'evlog'
 import {ChildProcessSpawner} from 'effect/process'

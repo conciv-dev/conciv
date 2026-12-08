@@ -31,8 +31,7 @@ import {
   Service,
 } from './plugin/service.js'
 import * as State from './state.js'
-import {Log} from '@internal/log'
-import {logContext, LogSettings} from '@internal/log/server'
+import {Log, logContext, LogSettings} from '@internal/log'
 
 export {awaitActivation, type Failure, type Generation, type Interface, Service} from './plugin/service.js'
 
