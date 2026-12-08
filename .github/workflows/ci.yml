@@ -137,9 +137,11 @@ jobs:
     # cannot find its browsers; repo checks fail on drift. The multi-arch index
     # digest pins it the way the actions are pinned by SHA. --user 1001 is the
     # runner's uid (Firefox refuses a HOME owned by another user); --init and
-    # --ipc=host follow playwright.dev/docs/docker.
+    # --ipc=host follow playwright.dev/docs/docker. The jobs pull playwright-image.yml's
+    # copy on ghcr.io (same digest), because GitHub's container pull has no retry and
+    # an mcr.microsoft.com outage failed whole runs before any test.
     container:
-      image: mcr.microsoft.com/playwright:v1.64.1-noble@sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f
+      image: ghcr.io/conciv-dev/playwright:v1.64.1-noble@sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f
       options: --user 1001 --init --ipc=host
     permissions:
       contents: read
@@ -360,8 +362,8 @@ jobs:
       # (dependabot/dependabot-core#5819), so this is the guard.
       - name: Playwright image matches lockfile
         run: |
-          want="mcr.microsoft.com/playwright:v$(node -p "require('playwright/package.json').version")-noble"
-          found=$(grep -ohE 'mcr\.microsoft\.com/playwright:v[0-9][^[:space:]]*' .github/workflows/*.yml | sort -u)
+          want="ghcr.io/conciv-dev/playwright:v$(node -p "require('playwright/package.json').version")-noble"
+          found=$(grep -ohE 'ghcr\.io/conciv-dev/playwright:v[0-9][^[:space:]]*' .github/workflows/*.yml | sort -u)
           if [ "$(printf '%s\n' "$found" | wc -l)" -ne 1 ] || [ "${found%@sha256:*}" != "$want" ] ||
             ! printf '%s' "$found" | grep -qE '@sha256:[0-9a-f]{64}$'; then
             echo "::error::Playwright image drift: workflows use [${found}], want one ${want}@sha256:<digest>"
@@ -461,7 +463,7 @@ jobs:
     runs-on: ubuntu-latest
     # Same Playwright image as the build job (see there).
     container:
-      image: mcr.microsoft.com/playwright:v1.64.1-noble@sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f
+      image: ghcr.io/conciv-dev/playwright:v1.64.1-noble@sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f
       options: --user 1001 --init --ipc=host
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -553,7 +555,7 @@ jobs:
     runs-on: ubuntu-latest
     # Same Playwright image as the build job (see there).
     container:
-      image: mcr.microsoft.com/playwright:v1.64.1-noble@sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f
+      image: ghcr.io/conciv-dev/playwright:v1.64.1-noble@sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f
       options: --user 1001 --init --ipc=host
     permissions:
       contents: read
