@@ -1,6 +1,6 @@
 import {createMemo, createSignal, onCleanup, untrack} from 'solid-js'
 import {createMediaQuery} from '@solid-primitives/media'
-import {createWindowSize} from '@solid-primitives/resize-observer'
+import {createWindowSize, getWindowSize} from '@solid-primitives/resize-observer'
 import {createTimer} from '@solid-primitives/timer'
 import {Debouncer} from '@tanstack/pacer'
 import {SHEET_MEDIA_QUERY} from '@internal/frontend-app-api/lib/media-query'
@@ -50,6 +50,7 @@ export function createLauncherLayout() {
     undefined,
     {equals: sameSize},
   )
+  const knowsWindow = (): boolean => untrack(() => sameSize(windowSize, getWindowSize()))
   const narrow = createMediaQuery(SHEET_MEDIA_QUERY)
   const [held, setHeld] = createSignal(false)
   const [focusCheck, setFocusCheck] = createSignal<HoldAt | null>(null)
@@ -83,6 +84,7 @@ export function createLauncherLayout() {
 
   return {
     viewport,
+    knowsWindow,
     narrow,
     held,
     hold,

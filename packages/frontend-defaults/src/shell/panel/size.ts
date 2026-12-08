@@ -188,7 +188,7 @@ export function createPanelSize(options: {
         return
       }
       if (!save) gesture.mode ??= look
-      if (!save && gesture.mode !== look) return
+      if (!save && (gesture.mode !== look || !layout.knowsWindow())) return
       setSize(look, details.size)
       if (save) currentStore(look).save()
     },
