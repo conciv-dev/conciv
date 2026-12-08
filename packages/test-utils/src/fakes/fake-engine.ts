@@ -72,8 +72,14 @@ export function createFakeEngine(options: FakeEngineOptions = {}): FakeEngine {
     publish,
   )
   const tabs = createTabs({exists: (sessionId) => store.sessions.has(sessionId), now: store.now, publish})
+  const settings = createSettings(options.settings, () => logs.follow())
+  const logs = createLogs(() => ({
+    project: settings.all({scope: 'project', namespace: 'conciv'}),
+    global: settings.all({scope: 'global', namespace: 'conciv'}),
+  }))
   const host = startFakeHost({
     directory,
+    logs: logs.logSettings,
     plugins: options.plugins ?? [],
     sessions: store.sessions,
     tabs,
@@ -93,11 +99,6 @@ export function createFakeEngine(options: FakeEngineOptions = {}): FakeEngine {
     host,
   )
   const plugins = createPlugins(options, location, host, publish)
-  const settings = createSettings(options.settings, () => logs.follow())
-  const logs = createLogs(() => ({
-    project: settings.all({scope: 'project', namespace: 'conciv'}),
-    global: settings.all({scope: 'global', namespace: 'conciv'}),
-  }))
   const drafts = new Map<string, DraftRow>()
   const required = options.loggedIn === false ? (options.token ?? crypto.randomUUID()) : options.token
   const access: Access = {

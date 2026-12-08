@@ -35,6 +35,7 @@ import * as SessionSchema from '@conciv/protocol/schema/session'
 import * as ToolSchema from '@conciv/protocol/schema/tool'
 import {SessionId} from '@conciv/types/chat-types'
 import {sessionErrors, tabErrors, testKitErrors} from '@conciv/errors'
+import {evlogLoggerLayer, Log, logContext, LogSettings} from '@internal/log'
 import {Cause, Context, Effect, Exit, Layer, Path, Predicate, Schema, Scope, Stream} from 'effect'
 import {ChildProcessSpawner} from 'effect/process'
 import {memoryFileSystem} from './fake-file-system.js'
@@ -45,6 +46,7 @@ const ROOT = '/conciv'
 
 type FakeHostInput = {
   readonly directory: string
+  readonly logs: LogSettings.Interface
   readonly plugins: readonly Plugin<Services, Error>[]
   readonly sessions: ReadonlyMap<string, SessionMeta>
   readonly tabs: {readonly list: (sessionId: string) => BrowserTabList; readonly sessions: () => readonly string[]}
@@ -268,6 +270,8 @@ function hostLayer(input: FakeHostInput) {
       ),
     ),
     Layer.provideMerge(Layer.mergeAll(memoryFileSystem(), Path.layer)),
+    Layer.provideMerge(evlogLoggerLayer({service: 'conciv-engine', source: 'engine'}, input.logs.log)),
+    Layer.provideMerge(Layer.succeed(LogSettings.Service, input.logs)),
   )
 }
 
@@ -300,7 +304,13 @@ export function startFakeHost(input: FakeHostInput): FakeHost {
     editor: (registrations) => ({add: (hooks, plugin) => registrations.push({plugin, hooks})}),
   })
   const activation = (plugin: Plugin<Services, Error>, own: Scope.Scope) =>
-    Activate.activate({plugin, list: () => Effect.sync(() => listing.current), bundler: bundler.transform, scope: own})
+    Activate.activate({
+      plugin,
+      list: () => Effect.sync(() => listing.current),
+      bundler: bundler.transform,
+      scope: own,
+      logs: (context, owner) => logContext(Context.add(context, LogSettings.Service, input.logs), owner),
+    })
   const start = Effect.gen(function* () {
     const context = yield* Layer.buildWithScope(hostLayer(input), scope)
     const bus = Context.get(context, Bus.Service)
@@ -340,7 +350,9 @@ export function startFakeHost(input: FakeHostInput): FakeHost {
       Effect.runForkWith(started.value)(
         effect.pipe(
           Effect.tapCause((cause) =>
-            Cause.hasInterruptsOnly(cause) ? Effect.void : Effect.logError(`the fake engine's ${name} failed`, cause),
+            Cause.hasInterruptsOnly(cause)
+              ? Effect.void
+              : Log.error('a fake engine background step failed', {step: name, cause}),
           ),
           Effect.forkIn(scope),
         ),
@@ -367,22 +379,25 @@ export function startFakeHost(input: FakeHostInput): FakeHost {
     execute: async (call, signal) =>
       toolOutcome(
         await run(
-          Tool.Service.use((tools) => tools.snapshot()).pipe(
-            Effect.flatMap(({codeMode}) =>
-              codeMode === undefined
-                ? Effect.fail(ToolSchema.makeError({message: `Unknown tool: ${call.name}`}))
-                : codeMode.execute(call.name, call.input, {
-                    sessionId: SessionSchema.Id.make(call.sessionId),
-                    agent: Agent.defaultId,
-                    messageId: undefined,
-                    id: ToolSchema.CallId.make(call.toolCallId),
-                    origin: 'chat',
-                    client: null,
-                    clientSession: null,
-                    progress: () => Effect.void,
-                  }),
-            ),
-          ),
+          Effect.gen(function* () {
+            const {codeMode} = yield* Tool.Service.use((tools) => tools.snapshot())
+            if (codeMode === undefined)
+              return yield* Effect.fail(ToolSchema.makeError({message: `Unknown tool: ${call.name}`}))
+            const ids = {
+              sessionId: SessionSchema.Id.make(call.sessionId),
+              agent: Agent.defaultId,
+              messageId: undefined,
+              id: ToolSchema.CallId.make(call.toolCallId),
+            }
+            return yield* codeMode.execute(call.name, call.input, {
+              ...ids,
+              origin: 'chat',
+              client: null,
+              clientSession: null,
+              progress: () => Effect.void,
+              permission: Permission.forCall(yield* Permission.Service, ids),
+            })
+          }),
           signal,
         ),
       ),
