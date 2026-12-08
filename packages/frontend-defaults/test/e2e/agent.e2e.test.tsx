@@ -306,7 +306,7 @@ describe('the chat agent hears what changed and what it ran', () => {
 })
 
 describe('the agent writes in the composer', () => {
-  test('a change an MCP caller makes reaches the next turn as another agent change; the composer refuses a value that is not text; every step the agent takes on the composer during its own turn asks the person, a no to its submit comes back, a submit the composer cannot send fails, a submit the person allows shows its prompt row marked sent by the agent while their own send is not, even while a later step waits; an agent-sent first message titles a fresh session; a submit whose send fails after it started fails its step; a call event with by: "person" sends without the agent label while one without by shows it', async ({
+  test('a change an MCP caller makes reaches the next turn as another agent change; the composer refuses a value that is not text; every step the agent takes on the composer during its own turn asks the person, a no to its submit comes back, a submit the composer cannot send fails, a submit the person allows shows its prompt row marked sent by the agent while their own send is not, even while a later step waits; an agent-sent first message titles a fresh session; a submit whose send fails after it started fails its step', async ({
     createEngine,
   }) => {
     const engine = await startEngine(createEngine)
@@ -461,8 +461,9 @@ describe('the agent writes in the composer', () => {
       within(await screen.findByRole('group', {name: 'Permission request'})).getByRole('button', {name: 'Allow once'}),
     )
     expect(JSON.stringify(await failedSend)).toContain('failed: The message could not be sent')
+  })
 
-    cleanup()
+  test('a send the person makes through a UI agent call reads as theirs; one without by reads as sent by the agent', async () => {
     const outcomes = new Map<string, PromiseWithResolvers<AgentOutcome>>()
     const uiAgent = Plugin.define({
       id: 'test.ui-agent-by',
