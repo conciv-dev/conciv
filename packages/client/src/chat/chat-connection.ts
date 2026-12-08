@@ -256,6 +256,7 @@ async function* joinedOrHandedOver(
 }
 
 const HANDOVER = 'handover'
+const TOOL_START_INTERVAL_MS = 16
 
 function handedOverRunIds(handovers: EventTarget, scope: AbortSignal): AsyncGenerator<string> {
   return relayedValues<string>((sink) => {
@@ -287,7 +288,7 @@ function watching(
     (scope) => announcedRuns(turns, events, options, scope, threadId),
     (scope) => handedOverRuns(turns, scope, threadId),
   ]
-  return noticing(merged(sources, abortSignal), options)
+  return noticing(merged(sources, abortSignal), options, abortSignal)
 }
 
 async function* sessionEvents(
@@ -318,8 +319,20 @@ function notice(chunk: ChatEvent, options: ChatConnectionOptions): void {
     options.onRunEnded?.(chunk.runId)
 }
 
-async function* noticing(source: AsyncIterable<ChatEvent>, options: ChatConnectionOptions): AsyncGenerator<ChatEvent> {
+async function* noticing(
+  source: AsyncIterable<ChatEvent>,
+  options: ChatConnectionOptions,
+  signal: AbortSignal | undefined,
+): AsyncGenerator<ChatEvent> {
+  let lastToolStart = Number.NEGATIVE_INFINITY
   for await (const chunk of source) {
+    if (chunk.type === ChatEventType.TOOL_CALL_START && typeof document !== 'undefined' && !document.hidden) {
+      if (performance.now() - lastToolStart < TOOL_START_INTERVAL_MS) {
+        await new Promise((resolve) => setTimeout(resolve, TOOL_START_INTERVAL_MS))
+      }
+      lastToolStart = performance.now()
+    }
+    if (signal?.aborted) return
     notice(chunk, options)
     yield chunk
   }
@@ -363,8 +376,14 @@ export function chatConnection(
       }
       await adapter.send(messages, data, abortSignal, runContext)
     },
-    joinRun: (runId, abortSignal) =>
-      noticing(finishedOnItsLifecycle(joinedOrHandedOver(turns, runId, abortSignal), sessionId, runId), options),
+    joinRun: (runId, abortSignal) => {
+      const signal = within(lifetime.signal, abortSignal)
+      return noticing(
+        finishedOnItsLifecycle(joinedOrHandedOver(turns, runId, abortSignal), sessionId, runId),
+        options,
+        signal,
+      )
+    },
     hydrate,
     refresh: (before) =>
       fetched(

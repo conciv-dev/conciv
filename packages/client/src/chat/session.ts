@@ -398,12 +398,26 @@ export function createChatSession(options: CreateChatSessionOptions): ChatSessio
   }
   const flushed = createScheduled((flush) => {
     const throttled = throttle(flush, MESSAGES_FLUSH_MS)
+    let frame: number | undefined
+    const clear = () => {
+      if (frame !== undefined) cancelAnimationFrame(frame)
+      frame = undefined
+    }
+    onCleanup(clear)
     makeEventListener(document, 'visibilitychange', () => {
-      if (document.hidden) return
+      clear()
       throttled.clear()
       flush()
     })
-    return throttled
+    return () => {
+      if (document.hidden) throttled()
+      else if (frame === undefined) {
+        frame = requestAnimationFrame(() => {
+          frame = undefined
+          flush()
+        })
+      }
+    }
   })
   const messages = createMemo<ReturnType<Chat['messages']>>((shown) => {
     const latest = chat.messages()
