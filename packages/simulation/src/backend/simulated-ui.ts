@@ -16,7 +16,7 @@ import {
 } from '@conciv/protocol/simulation'
 import * as SimulationControlServer from '../control-server.js'
 import {simulationErrors} from '@conciv/errors'
-import {Log} from '@internal/log'
+import {Log, type EvlogWrite} from '@internal/log'
 
 const WIDGET_CAPABILITIES: readonly UiCapability[] = [
   'ui.type',
@@ -128,7 +128,7 @@ function makeRouter(ask: Ask, version: string) {
   })
 }
 
-export type WidgetDriveOptions = {readonly endpoint: string; readonly version: string}
+export type WidgetDriveOptions = {readonly endpoint: string; readonly version: string; readonly write: EvlogWrite}
 
 export function widgetDrivePlugin(options: WidgetDriveOptions): Plugin {
   return definePlugin({
@@ -159,6 +159,7 @@ export function widgetDrivePlugin(options: WidgetDriveOptions): Plugin {
           label: 'conciv drive ui websocket',
           router: makeRouter(ask, options.version),
           close: () => Effect.void,
+          write: options.write,
         })
         yield* Effect.sync(() => process.stderr.write(`conciv drive ui websocket: ${server.url}\n`))
       }).pipe(Effect.catch((error) => Log.error('conciv drive ui websocket did not start', {cause: error}))),

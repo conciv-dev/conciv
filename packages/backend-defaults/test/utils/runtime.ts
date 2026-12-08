@@ -32,7 +32,7 @@ export function unitsRuntime(): UnitsRuntime {
   )
   const managed = ManagedRuntime.make(observability)
   return {
-    runtime: makeUnitRuntime(managed),
+    runtime: makeUnitRuntime(managed, () => undefined),
     nextEvent: () => Effect.runPromise(Queue.take(drained)),
     dispose: managed.dispose,
   }

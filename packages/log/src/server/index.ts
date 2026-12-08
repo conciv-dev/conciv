@@ -21,8 +21,8 @@ export {
   type UnitRunner,
   type UnitRuntime,
 } from './unit.js'
-export {startStderrLog, writeEventToStderr} from './host-log.js'
-export {startLogger} from '../start-logger.js'
+export {startEvlogConsole, stderrWrite, writeEventToStderr} from './host-log.js'
+export {eventWrite, type EventWriteOptions, type WrittenLogs} from './log-settings.js'
 export {createDrainPipeline as createDrainBatches} from 'evlog/pipeline'
 export {logContext} from './log-context.js'
 export {requestUnits, type RequestUnit} from './request-unit.js'

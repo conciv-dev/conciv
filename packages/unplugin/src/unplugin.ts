@@ -1,4 +1,4 @@
-import {log} from '@internal/log'
+import type {PlainLog} from '@internal/log'
 import {createUnplugin, type UnpluginInstance, type UnpluginOptions} from 'unplugin'
 import type {Engine} from '@conciv/backend/start'
 import type {ConcivConfig, EffectiveLogs} from '@conciv/types/config-types'
@@ -16,7 +16,7 @@ import {causeFrom, unpluginErrors} from '@conciv/errors'
 
 const STATE_GITIGNORE = ['*', '!.gitignore', '!settings/', '!settings/**', ''].join('\n')
 
-function createStateDirNow(stateDir: string): void {
+function createStateDirNow(stateDir: string, log: PlainLog): void {
   mkdirSync(stateDir, {recursive: true})
   const ignoreFile = join(stateDir, '.gitignore')
   if (existsSync(ignoreFile)) return
@@ -30,6 +30,7 @@ function createStateDirNow(stateDir: string): void {
 function writeWidgetClient(
   root: string,
   client: {askedPort: number; port: number; logs: EffectiveLogs},
+  log: PlainLog,
 ): string | undefined {
   const {askedPort, port, logs} = client
   if (!isEnginePort(port)) {
@@ -47,7 +48,7 @@ function writeWidgetClient(
     '',
   ].join('\n')
   try {
-    createStateDirNow(stateDir)
+    createStateDirNow(stateDir, log)
     writeFileSync(path, source, 'utf8')
   } catch (error) {
     log.error('could not write the widget client, so the page gets no widget', {action: 'unplugin', path, cause: error})
@@ -109,7 +110,7 @@ export function createConcivUnplugin(builtins: Builtins = {}): UnpluginInstance<
       const engine = chooseEnginePort(options.port, options.stateRoot ?? process.cwd())
         .then((port) => {
           onPort(port)
-          return makeEngineBooter({...options, port}, process.cwd(), builtins)()
+          return makeEngineBooter(hostLog, {...options, port}, process.cwd(), builtins)()
         })
         .catch(reportStartFailure)
       state.slot = {stage: 'running', engine}
@@ -124,7 +125,7 @@ export function createConcivUnplugin(builtins: Builtins = {}): UnpluginInstance<
           (engine) => engine.stop(),
           () => undefined,
         )
-        .catch((error: unknown) => log.error('stopping the engine failed', {action: 'unplugin', cause: error}))
+        .catch((error: unknown) => hostLog.log.error('stopping the engine failed', {action: 'unplugin', cause: error}))
         .then(() => {
           state.slot = {stage: 'idle'}
         })
@@ -136,12 +137,12 @@ export function createConcivUnplugin(builtins: Builtins = {}): UnpluginInstance<
       const client =
         options.widget === false
           ? undefined
-          : writeWidgetClient(compiler.context, {askedPort, port: askedPort, logs: hostLog.current()})
+          : writeWidgetClient(compiler.context, {askedPort, port: askedPort, logs: hostLog.current()}, hostLog.log)
       compiler.hooks.watchRun.tapPromise('conciv', async () => {
         await startEngine((port) => {
           if (
             client === undefined ||
-            writeWidgetClient(compiler.context, {askedPort, port, logs: hostLog.current()}) !== undefined
+            writeWidgetClient(compiler.context, {askedPort, port, logs: hostLog.current()}, hostLog.log) !== undefined
           )
             return
           throw unpluginErrors.WIDGET_CLIENT_NOT_REWRITTEN({port})
@@ -158,7 +159,7 @@ export function createConcivUnplugin(builtins: Builtins = {}): UnpluginInstance<
       new compiler.webpack.EntryPlugin(compiler.context, client, {name: undefined}).apply(compiler)
     }
 
-    const [vite, serverGate] = makeViteHook(options, builtins)
+    const [vite, serverGate] = makeViteHook(hostLog, options, builtins)
     const claims = (id: string) => state.slot.stage === 'running' && isScriptModule(id)
     return [
       {

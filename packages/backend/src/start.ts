@@ -6,8 +6,8 @@ export type {Engine, LoginAnnouncement, PortRequest} from '@conciv/backend-defau
 
 export type StartOpts = Omit<BackendOptions, 'simulation' | 'plugins'>
 
-const startSimulation: StartSimulation = async (app, configProvider) =>
-  (await import('@conciv/simulation/backend')).startSimulation(app, configProvider)
+const startSimulation: StartSimulation = async (app, configProvider, write) =>
+  (await import('@conciv/simulation/backend')).startSimulation(app, configProvider, write)
 
 export function start(opts: StartOpts): Promise<Engine> {
   return createBackend({

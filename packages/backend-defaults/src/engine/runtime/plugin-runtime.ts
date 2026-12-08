@@ -58,6 +58,7 @@ import {
 } from '../../backend-defaults.js'
 import {
   ConfigProvider,
+  Context,
   Effect,
   Exit,
   FileSystem as PlatformFileSystem,
@@ -386,7 +387,7 @@ export type PluginRuntime = {
 export function makePluginRuntime(input: PluginRuntimeInput): PluginRuntime {
   const managed = ManagedRuntime.make(pluginHostLayer(input).pipe(Layer.provideMerge(input.clock ?? Layer.empty)))
   const supervised = Scope.forkUnsafe(managed.scope, 'sequential')
-  const units = makeUnitRuntime(managed)
+  const units = makeUnitRuntime(managed, Context.get(input.observability, LogSettings.Service).host)
   const runtime: PluginHostRuntime = {
     ...units,
     context: managed.context,

@@ -20,7 +20,7 @@ import type {StorageDomain} from './storage.js'
 import type {ToolDomain} from './tool.js'
 import type {SessionId} from '@conciv/types/chat-types'
 import type {BrowserTab, BrowserTabList} from '@conciv/protocol/schema/browser-tab'
-import type {log} from '@internal/log'
+import type {PlainLog} from '@internal/log'
 
 export interface Context {
   readonly app: App | undefined
@@ -54,7 +54,7 @@ export interface Context {
    * ctx.log.error('the sync failed', { cause: error })
    * ```
    */
-  readonly log: typeof log
+  readonly log: PlainLog
   readonly session: SessionDomain
   readonly skill: SkillDomain
   readonly storage: StorageDomain

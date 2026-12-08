@@ -6,7 +6,8 @@ import {LogLevelSchema, type EffectiveLogs} from '@conciv/types/config-types'
 import {projectLogs} from '@conciv/home/log-settings'
 import {routeFailure} from './arguments.js'
 import {readableOutput, writeFailure, writeOutcome} from './envelope.js'
-import {startStderrLog} from '@internal/log/server'
+import {plainLog} from '@internal/log'
+import {startEvlogConsole, stderrWrite} from '@internal/log/server'
 import {readHandler} from './router/handler.js'
 import type {main} from './main.js'
 import {runRpc, type CliTarget} from './request.js'
@@ -33,9 +34,10 @@ type Parsed = ReturnType<typeof parse<typeof main>>
 export async function runCli(app: typeof main, argv: string[]): Promise<number> {
   try {
     const logs = flaggedLogs(argv, projectLogs({root: process.cwd(), env: process.env}))
-    startStderrLog('conciv-cli', logs.level, logs.redact)
+    startEvlogConsole({silent: true})
     const tab = SessionId.safeParse(readFlag(argv, TAB_FLAG)).data ?? null
-    const result = await settle(parse(app, {argv}), {tab})
+    const target: CliTarget = {tab, log: plainLog(stderrWrite('conciv-cli', () => logs))}
+    const result = await settle(parse(app, {argv}), target)
     if (!result.ok) throw await routeFailure(result)
     if (result.method === 'help') {
       console.log(printHelp(result))
@@ -51,7 +53,7 @@ export async function runCli(app: typeof main, argv: string[]): Promise<number> 
     if ((tabs[0] ?? null) !== tab || tabs.some((each) => each !== tab)) {
       throw cliErrors.TAB_REPEATED()
     }
-    return await writeOutcome(Promise.resolve().then(() => run(result.model, {tab})))
+    return await writeOutcome(Promise.resolve().then(() => run(result.model, target)))
   } catch (error) {
     return writeFailure(error, readableFailures(argv))
   }

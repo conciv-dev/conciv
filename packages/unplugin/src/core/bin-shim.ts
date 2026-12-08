@@ -1,4 +1,4 @@
-import {log} from '@internal/log'
+import type {PlainLog} from '@internal/log'
 import {access, mkdir, rm, symlink} from 'node:fs/promises'
 import {join, delimiter} from 'node:path'
 import {createConcivStateDir} from '@conciv/home/state-dir'
@@ -12,7 +12,7 @@ async function linkConcivBin(binDir: string): Promise<void> {
   await symlink(target, shim)
 }
 
-export async function installConcivBinShim(stateDir: string): Promise<string> {
+export async function installConcivBinShim(stateDir: string, log: PlainLog): Promise<string> {
   const binDir = join(stateDir, 'bin')
   try {
     await createConcivStateDir(stateDir)

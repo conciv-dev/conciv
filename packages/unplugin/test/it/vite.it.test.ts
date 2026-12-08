@@ -14,6 +14,7 @@ import {tempDir} from '@internal/vitest-config/temp-dir'
 import {ChatEventType} from '@conciv/types/chat-event-types'
 import {concivStateDir} from '@conciv/home/state-dir'
 import {makeViteHook} from '../../src/core/vite.js'
+import {startHostLog} from '../../src/core/host-log.js'
 import conciv from '../../src/vite.js'
 import {
   adapterFiles,
@@ -27,6 +28,11 @@ import {
 } from '../utils/unplugin-test.js'
 
 describe.concurrent('the vite dev server', () => {
+  function viteHook(root: string, embedEntry: string) {
+    const options = {homeDir: join(root, 'home')}
+    return makeViteHook(startHostLog(options, root), options, {embedEntry})
+  }
+
   test("stops the engine on Ctrl+C mid-run: no adapter file stays in the project, no agent CLI outlives it, with logLevel debug the engine's logs are stored in its database and its debug lines are printed to the terminal, with Redact logs saved for all projects the dev server's own line about a conciv command it cannot link is masked from the first line, the engine's rpc rows keep the engine's service, and the dev server's own line after the engine started is stored with the dev server's service", async ({
     started,
     browser: openBrowser,
@@ -250,7 +256,7 @@ describe.concurrent('the vite dev server', () => {
           configFile: false,
           logLevel: 'silent',
           optimizeDeps: {rolldownOptions: {transform: {jsx: {runtime: 'classic'}}}},
-          plugins: [makeViteHook({homeDir: join(root, 'home')}, {embedEntry})],
+          plugins: [viteHook(root, embedEntry)],
         },
         'serve',
       )
@@ -298,7 +304,7 @@ describe.concurrent('the vite dev server', () => {
           configFile: false,
           logLevel: 'silent',
           ...appConfig,
-          plugins: [makeViteHook({homeDir: join(root, 'home')}, {embedEntry})],
+          plugins: [viteHook(root, embedEntry)],
         },
         'serve',
       )
@@ -322,7 +328,7 @@ describe.concurrent('the vite dev server', () => {
         root,
         configFile: false,
         logLevel: 'silent',
-        plugins: [makeViteHook({homeDir: join(root, 'home')}, {embedEntry})],
+        plugins: [viteHook(root, embedEntry)],
       },
       'serve',
     )

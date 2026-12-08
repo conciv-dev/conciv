@@ -8,6 +8,7 @@ import {
   type SessionId,
 } from '@conciv/types/chat-types'
 import {makeRpcClient, type EngineClient} from '@conciv/client'
+import type {PlainLog} from '@internal/log'
 import {contractCode, ENGINE_ERROR_STATUS, ErrorDetailSchema, WherePositionSchema} from '@conciv/protocol'
 import {initContributions} from '@conciv/harness/init/registry'
 import {INIT_HARNESS_IDS} from '@conciv/types/harness-types'
@@ -62,7 +63,7 @@ async function sessionId(origin: string, token: string | undefined): Promise<Ses
   return resolved.sessionId
 }
 
-export type CliTarget = {tab: SessionId | null}
+export type CliTarget = {tab: SessionId | null; log: PlainLog}
 
 type RpcCall<Answer> = (rpc: EngineClient, sessionId: SessionId) => Promise<Answer>
 

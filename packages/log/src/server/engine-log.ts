@@ -31,7 +31,7 @@ export function engineLogLayer<E, R>(outputs: EngineLogOutputs<E, R>) {
         otlp?.(context)
         logDrain?.(context)
       }
-      return LogSettings.layer(logs, {drain, service: 'conciv', environment: app.channel})
+      return LogSettings.layer(logs, {drain, host: logDrain, service: 'conciv', environment: app.channel})
     }),
   )
   const effectLogs = Layer.unwrap(

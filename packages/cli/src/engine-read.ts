@@ -1,4 +1,4 @@
-import {log} from '@internal/log'
+import type {PlainLog} from '@internal/log'
 import {checkEngines, type EngineRow} from '@conciv/home'
 import {z} from 'zod'
 import {createMCPClient, type MCPClient} from '@tanstack/ai-mcp'
@@ -82,21 +82,21 @@ export function askTabs(rows: EngineRow[], tab: SessionId, timeoutMs: number): P
   return Promise.all(rows.map((row) => askTab(row, tab, timeoutMs)))
 }
 
-export async function listTabs(home: string): Promise<TabsListing> {
+export async function listTabs(home: string, log: PlainLog): Promise<TabsListing> {
   const checked = await runningEngines(home)
-  const listings = await Promise.all(checked.live.map(engineTabs))
+  const listings = await Promise.all(checked.live.map((row) => engineTabs(row, log)))
   return {
     tabs: listings.flatMap((listing) => listing.tabs),
     unreachable: [...checked.unreachable, ...listings.flatMap((listing) => listing.unreachable)],
   }
 }
 
-async function engineTabs(row: EngineRow): Promise<TabsListing> {
+async function engineTabs(row: EngineRow, log: PlainLog): Promise<TabsListing> {
   const mcp = loopbackMcpUrl(row)
   if (mcp.url === null) return {tabs: [], unreachable: [{root: row.root, error: mcp.failure}]}
   const signal = AbortSignal.timeout(ENGINE_READ_MS)
   try {
-    const answer = await withEngineMcp(mcp.url, {}, signal, (client) =>
+    const answer = await withEngineMcp(log, mcp.url, {}, signal, (client) =>
       client.request({method: 'tools/call', params: {name: 'list_tabs', arguments: {}}}, {signal}),
     )
     const read = readTabsAnswer(answer)
@@ -117,6 +117,7 @@ export function loopbackMcpUrl(row: EngineRow): {url: string; failure: null} | {
 }
 
 export async function withEngineMcp<Value>(
+  log: PlainLog,
   url: string,
   headers: Record<string, string>,
   signal: AbortSignal | undefined,

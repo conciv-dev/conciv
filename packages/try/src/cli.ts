@@ -3,7 +3,8 @@ import {defineCommand, runCommand, runMain} from 'citty'
 import {CONCIV_AUTH_TOKEN_QUERY_PARAM} from '@conciv/types/rpc-types'
 import {runConnect, type ConnectEvent} from './connect.js'
 import {formatCliError} from '@conciv/errors'
-import {startTryLog} from './log.js'
+import {startEvlogConsole} from '@internal/log/server'
+import {makeTryLog} from './log.js'
 
 export function attachCommand(port: number, token: string): string {
   const url = new URL(`http://127.0.0.1:${port}/api/mcp`)
@@ -74,7 +75,6 @@ const main = defineCommand({
     origin: {type: 'string', description: 'override the allowed browser origin (testing only)'},
   },
   run: async ({args}) => {
-    if (args.workspace === '.') startTryLog(process.cwd())
     const interactive = process.stdout.isTTY === true
     const onEvent = interactive ? clackUi(args.token) : plainUi(args.token)
     const engine = await runConnect({
@@ -82,6 +82,7 @@ const main = defineCommand({
       harness: args.harness,
       workspace: args.workspace,
       origin: args.origin,
+      log: makeTryLog(args.workspace === '.' ? process.cwd() : undefined),
       onEvent,
       onShutdown: () => process.kill(process.pid, 'SIGINT'),
     })
@@ -97,7 +98,7 @@ const main = defineCommand({
 
 export function runCli(): void {
   const rawArgs = process.argv.slice(2)
-  startTryLog(undefined)
+  startEvlogConsole({silent: true})
   if (rawArgs.includes('--help') || rawArgs.includes('-h')) {
     void runMain(main)
     return

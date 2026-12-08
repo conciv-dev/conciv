@@ -2,7 +2,7 @@ import {AsyncIteratorClass, ORPCError, type Router} from '@orpc/server'
 import type {EffectWrapOptions, WithEffectContext} from '@orpc/effect'
 import {RPCHandler} from '@orpc/server/websocket'
 import {Effect, Queue, type Scope} from 'effect'
-import {Log, evlogLoggerLayer} from '@internal/log'
+import {Log, evlogLoggerLayer, type EvlogWrite} from '@internal/log'
 import {WebSocketServer, type WebSocket} from 'ws'
 import {answerCatalogErrors, contractError} from '@conciv/protocol'
 import {SIMULATION_ERROR_STATUS} from '@conciv/protocol/simulation'
@@ -76,14 +76,16 @@ function recordSimulationError(options: EffectWrapOptions) {
       : Effect.void
 }
 
-function wrapSimulationEffect<A>(
-  effect: Effect.Effect<A, unknown>,
-  options: EffectWrapOptions,
-): Effect.Effect<A, unknown> {
-  return effect.pipe(
-    answerCatalogErrors(simulationErrors._prefix, options.procedure['~orpc'].errorMap, recordSimulationError(options)),
-    Effect.provide(evlogLoggerLayer()),
-  )
+function wrapSimulationEffect(write: EvlogWrite) {
+  return <A>(effect: Effect.Effect<A, unknown>, options: EffectWrapOptions): Effect.Effect<A, unknown> =>
+    effect.pipe(
+      answerCatalogErrors(
+        simulationErrors._prefix,
+        options.procedure['~orpc'].errorMap,
+        recordSimulationError(options),
+      ),
+      Effect.provide(evlogLoggerLayer({}, write)),
+    )
 }
 
 function listen(endpoint: URL): Promise<WebSocketServer> {
@@ -108,6 +110,7 @@ export type StartOptions = {
   readonly label: string
   readonly router: Router<Context>
   readonly close: (connection: Connection) => Effect.Effect<void>
+  readonly write: EvlogWrite
 }
 
 export function start(options: StartOptions): Effect.Effect<Server, Error, Scope.Scope> {
@@ -122,7 +125,7 @@ export function start(options: StartOptions): Effect.Effect<Server, Error, Scope
       const cleanup = Effect.runPromise(options.close(connection)).finally(() => cleanups.delete(cleanup))
       cleanups.add(cleanup)
     })
-    void handler.upgrade(socket, {context: {connection, 'effect/wrap': wrapSimulationEffect}})
+    void handler.upgrade(socket, {context: {connection, 'effect/wrap': wrapSimulationEffect(options.write)}})
   }
   return Effect.acquireRelease(
     Effect.tryPromise({

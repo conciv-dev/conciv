@@ -3,8 +3,8 @@ import type {AuditableLogger} from 'evlog'
 import {EvlogLogger, withLogger, type WithLoggerOptions} from 'evlog/effect'
 import {createLoggerStorage} from 'evlog/toolkit/storage'
 import {Log, type LogFailure, type LogFields} from '../effect-api.js'
-import {evlogLoggerLayer} from '../effect-log.js'
-import type {log} from '../plain-api.js'
+import {evlogLoggerLayer, type EvlogWrite} from '../effect-log.js'
+import type {PlainLog} from '../plain-api.js'
 import * as LogSettings from './log-settings.js'
 
 export type UnitOptions = Pick<WithLoggerOptions, 'fields' | 'emit' | 'traceparent' | 'tracestate'>
@@ -114,12 +114,18 @@ export function eachInUnit<A, E, R>(
   return Stream.runForEach(events, (event) => handle(event).pipe(unit(action(event))))
 }
 
-function logOutsideEngine(action: string, line: Effect.Effect<void>, cause: Cause.Cause<unknown>): void {
-  Effect.runFork(line.pipe(Effect.provide(evlogLoggerLayer({action, unitNotRun: Cause.pretty(cause)}))))
+function logOutsideEngine(
+  host: EvlogWrite,
+  action: string,
+  line: Effect.Effect<void>,
+  cause: Cause.Cause<unknown>,
+): void {
+  Effect.runFork(line.pipe(Effect.provide(evlogLoggerLayer({action, unitNotRun: Cause.pretty(cause)}, host))))
 }
 
 export function makeUnitRuntime<R>(
   runner: UnitRunner<R | LogSettings.Interface>,
+  host: EvlogWrite,
 ): UnitRuntime<R | LogSettings.Interface> {
   return {
     runUnit: (action, effect, options = {}) =>
@@ -129,7 +135,7 @@ export function makeUnitRuntime<R>(
     runSyncInCurrentUnit: (effect) => runner.runSync(joinOpenUnit(currentUnit(), effect, (alone) => alone)),
     logInUnit: (action, line) => {
       void runner.runPromiseExit(line.pipe(inCurrentUnit(action))).then((exit) => {
-        if (Exit.isFailure(exit)) logOutsideEngine(action, line, exit.cause)
+        if (Exit.isFailure(exit)) logOutsideEngine(host, action, line, exit.cause)
       })
     },
     runInCurrentUnit: (effect, options = {}) =>
@@ -148,15 +154,18 @@ export function makeUnitRuntime<R>(
 export function contextUnitRuntime<R>(
   context: Context.Context<R | LogSettings.Interface>,
 ): UnitRuntime<R | LogSettings.Interface> {
-  return makeUnitRuntime({
-    runFork: Effect.runForkWith(context),
-    runPromise: Effect.runPromiseWith(context),
-    runPromiseExit: Effect.runPromiseExitWith(context),
-    runSync: Effect.runSyncWith(context),
-  })
+  return makeUnitRuntime(
+    {
+      runFork: Effect.runForkWith(context),
+      runPromise: Effect.runPromiseWith(context),
+      runPromiseExit: Effect.runPromiseExitWith(context),
+      runSync: Effect.runSyncWith(context),
+    },
+    Context.get(context, LogSettings.Service).host,
+  )
 }
 
-export function unitLog(units: Pick<UnitRuntime<LogSettings.Interface>, 'runSyncInCurrentUnit'>): typeof log {
+export function unitLog(units: Pick<UnitRuntime<LogSettings.Interface>, 'runSyncInCurrentUnit'>): PlainLog {
   return {
     trace: (message: string, fields?: LogFields) => units.runSyncInCurrentUnit(Log.trace(message, fields)),
     debug: (message: string, fields?: LogFields) => units.runSyncInCurrentUnit(Log.debug(message, fields)),

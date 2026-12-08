@@ -1,6 +1,6 @@
 import type {EvlogError} from 'evlog'
-import {log} from '@internal/log'
-import {drainHostLogToEngine, readHostLogs} from './host-log.js'
+import type {PlainLog} from '@internal/log'
+import {readHostLogs, type HostLog} from './host-log.js'
 import {Effect, Exit, Scope} from 'effect'
 import {dirname, isAbsolute, join, posix, relative, resolve, sep} from 'node:path'
 import {access, readFile, writeFile} from 'node:fs/promises'
@@ -80,7 +80,7 @@ function dropIncludedFromExcludes(
   optimizeDeps.exclude = optimizeDeps.exclude.filter((id) => !(managed.has(id) && included.has(id)))
 }
 
-async function importSolidCompiler(): Promise<Rolldown.RolldownPluginOption> {
+async function importSolidCompiler(log: PlainLog): Promise<Rolldown.RolldownPluginOption> {
   try {
     const {default: solid} = await import('unplugin-solid/rolldown')
     return solid()
@@ -119,8 +119,8 @@ type SolidOptimizeDeps = {
   rolldownOptions?: {plugins: Rolldown.RolldownPluginOption[]}
 }
 
-async function readSolidOptimizeDeps(root: string): Promise<SolidOptimizeDeps> {
-  const compiler = await importSolidCompiler()
+async function readSolidOptimizeDeps(root: string, log: PlainLog): Promise<SolidOptimizeDeps> {
+  const compiler = await importSolidCompiler(log)
   if (!compiler) return {}
   return {extensions: ['.jsx'], exclude: await readPlainJsxPackages(root), rolldownOptions: {plugins: [compiler]}}
 }
@@ -137,7 +137,7 @@ function readImportPath(from: string, file: string): string {
   return path.startsWith('../') ? path : `./${path}`
 }
 
-async function writeScanEntry(root: string, files: readonly string[]): Promise<readonly string[]> {
+async function writeScanEntry(root: string, files: readonly string[], log: PlainLog): Promise<readonly string[]> {
   const stateDir = concivStateDir(root)
   const path = join(stateDir, 'widget-scan-entry.gen.js')
   const source = files.map((file) => `import ${JSON.stringify(readImportPath(stateDir, file))}\n`).join('')
@@ -186,9 +186,10 @@ async function addScanEntries(
   config: ScanConfig,
   root: string,
   files: readonly string[],
+  log: PlainLog,
 ): Promise<string[] | undefined> {
   if (files.length === 0) return undefined
-  const patterns = (await writeScanEntry(root, files)).map(escapeGlob)
+  const patterns = (await writeScanEntry(root, files, log)).map(escapeGlob)
   if (config.optimizeDeps?.entries !== undefined) return patterns
   const input = readAppInput(config)
   if (input === undefined) return [...DEFAULT_SCAN_ENTRIES, ...patterns]
@@ -224,6 +225,7 @@ function safeOrigin(url: string): string | null {
 }
 
 async function bootEngine(
+  hostLog: HostLog,
   server: ViteDevServer,
   options: ConcivConfig,
   agentPath: string,
@@ -242,7 +244,7 @@ async function bootEngine(
     homeDir: options.homeDir,
     childEnv: (corePort) => ({...process.env, PATH: agentPath, CONCIV_PORT: String(corePort)}),
   })
-  return drainHostLogToEngine(options, server.config.root, engine)
+  return hostLog.drainTo(engine)
 }
 
 async function readProjectPackages(root: string): Promise<string[]> {
@@ -297,10 +299,6 @@ function isClaimApplied(server: ViteDevServer, claimed: readonly string[]): bool
   return inlined && readPrebundledPackages(server, claimed).every((name) => include.includes(name))
 }
 
-function logClaimFailure(error: unknown): void {
-  log.error("could not read the project's packages a plugin claims", {action: 'unplugin', cause: error})
-}
-
 async function followBundlerChange(server: ViteDevServer, engine: Engine): Promise<void> {
   if (!isClaimApplied(server, await readClaimedPackages(server, engine))) return server.restart()
   for (const environment of Object.values(server.environments)) environment.moduleGraph.invalidateAll()
@@ -324,10 +322,13 @@ function makeEngineScope(): EngineScope {
 }
 
 function acquireEngine(
+  log: PlainLog,
   server: ViteDevServer,
   boot: () => Promise<Engine>,
   shutdown: ShutdownTracker,
 ): Effect.Effect<Engine, EvlogError, Scope.Scope> {
+  const logClaimFailure = (error: unknown): void =>
+    log.error("could not read the project's packages a plugin claims", {action: 'unplugin', cause: error})
   return Effect.acquireRelease(
     Effect.tryPromise({
       try: async () => {
@@ -424,7 +425,11 @@ function widgetSettings(widget: ConcivConfig['widget'], docked: boolean): Conciv
   return {...widget, launcher: false, defaultOpen: true, surface: 'dock'}
 }
 
-export function makeViteHook(options: ConcivConfig = {}, builtins: Builtins = {}): [DevToolsPlugin, Plugin] {
+export function makeViteHook(
+  hostLog: HostLog,
+  options: ConcivConfig = {},
+  builtins: Builtins = {},
+): [DevToolsPlugin, Plugin] {
   const shutdown = createShutdownTracker()
   let engineScope = makeEngineScope()
   let booting: {engine: Effect.Effect<Engine, EvlogError>; server: ViteDevServer} | undefined
@@ -511,9 +516,9 @@ export function makeViteHook(options: ConcivConfig = {}, builtins: Builtins = {}
       async handler(name, environmentConfig, env) {
         dropIncludedFromExcludes(environmentConfig.optimizeDeps, managedExcludes)
         if (name !== 'client') return
-        const entries = await addScanEntries(environmentConfig, projectRoot, widgetFiles)
+        const entries = await addScanEntries(environmentConfig, projectRoot, widgetFiles, hostLog.log)
         const solid = env.mode !== 'test' && (environmentConfig.resolve?.conditions ?? []).includes('solid')
-        if (solid) solidOptimizeDeps ??= readSolidOptimizeDeps(projectRoot)
+        if (solid) solidOptimizeDeps ??= readSolidOptimizeDeps(projectRoot, hostLog.log)
         return {
           optimizeDeps: {
             ...(entries === undefined ? {} : {entries}),
@@ -573,9 +578,9 @@ export function makeViteHook(options: ConcivConfig = {}, builtins: Builtins = {}
       const {resolveConfig} = await import('@conciv/backend-defaults/backend')
       const cfg = resolveConfig(options, server.config.root)
       if (!cfg.enabled) return
-      const agentPath = await installConcivBinShim(concivStateDir(cfg.stateRoot))
-      const boot = () => bootEngine(server, options, agentPath, builtins.widgetPageDir)
-      const acquire = acquireEngine(server, boot, shutdown)
+      const agentPath = await installConcivBinShim(concivStateDir(cfg.stateRoot), hostLog.log)
+      const boot = () => bootEngine(hostLog, server, options, agentPath, builtins.widgetPageDir)
+      const acquire = acquireEngine(hostLog.log, server, boot, shutdown)
       const engine = Effect.runSync(Effect.cached(Effect.suspend(() => acquire.pipe(Scope.provide(engineScope.scope)))))
       booting = {engine, server}
       server.httpServer?.once('close', () => void engineScope.close())

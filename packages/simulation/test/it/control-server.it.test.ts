@@ -229,6 +229,7 @@ describe('the driver on the engine ui endpoint', () => {
       label: 'fake ui endpoint',
       router,
       close: () => Effect.void,
+      write: () => undefined,
     })
   }
 

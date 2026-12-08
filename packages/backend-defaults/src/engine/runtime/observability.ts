@@ -7,7 +7,7 @@ import corePackage from '../../../package.json' with {type: 'json'}
 import {provideGlobalRoots} from './plugin-runtime.js'
 import type {DrainContext} from 'evlog'
 import type {EffectiveLogs, Retention} from '@conciv/types/config-types'
-import {makeUnitRuntime, type LogSettings} from '@internal/log/server'
+import {contextUnitRuntime, type LogSettings} from '@internal/log/server'
 import type {Interface as LogStoreInterface} from '../../util/observability/log-store.js'
 import {Log} from '@internal/log'
 
@@ -76,6 +76,6 @@ export type EngineObservability = {
 export async function startObservability(input: ObservabilityInput): Promise<EngineObservability> {
   const runtime = ManagedRuntime.make(observabilityLayer(input))
   const context = await runtime.context()
-  const tracer = await makeUnitRuntime(runtime).startOutsideUnits(Observability.tracer)
+  const tracer = await contextUnitRuntime(context).startOutsideUnits(Observability.tracer)
   return {context, tracer, dispose: () => runtime.dispose()}
 }

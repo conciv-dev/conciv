@@ -3,7 +3,7 @@ import type {HomeDatabase} from '../core/database/home.js'
 import {randomUUID} from 'node:crypto'
 import {serveHono, type ServeFetch} from '@conciv/serve'
 import {checkEngines, HUB_PROTOCOL, registerEngine, retireEngine, type EngineRow} from '@conciv/home'
-import {type ConfigProvider, Effect, type Layer, Schedule, Stream} from 'effect'
+import {type ConfigProvider, Context, Effect, type Layer, Schedule, Stream} from 'effect'
 import {z} from 'zod'
 import {context, ROOT_CONTEXT} from '@opentelemetry/api'
 import type * as Bundler from '@conciv/protocol/schema/bundler'
@@ -36,7 +36,7 @@ import {mkdir, readFile, rm, writeFile} from 'node:fs/promises'
 import {dirname, join} from 'node:path'
 import {engineRuntimeErrors} from '@conciv/errors'
 import {Log} from '@internal/log'
-import {contextUnitRuntime, outsideUnit, promiseInUnit, unitLog} from '@internal/log/server'
+import {contextUnitRuntime, LogSettings, outsideUnit, promiseInUnit, unitLog} from '@internal/log/server'
 
 const serverStateSchema = z.object({port: z.number().int().min(1).max(65535)})
 
@@ -421,6 +421,7 @@ async function startEngine(engine: EngineStart): Promise<Engine> {
   const simulation: Simulation | undefined = await opts.simulation?.(
     {version: ownPackage.version, directory: opts.root, harness: opts.harness, harnesses: opts.harnesses},
     configProvider,
+    Context.get(observability.context, LogSettings.Service).log,
   )
   const closeSimulation = async (): Promise<void> => simulation?.close()
   const appOpts: MakeAppOpts = {

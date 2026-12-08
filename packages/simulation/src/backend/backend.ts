@@ -1,6 +1,6 @@
 import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
 import {Config, ConfigProvider, Effect, Exit, Layer, Scope, type FileSystem} from 'effect'
-import {evlogLoggerLayer} from '@internal/log'
+import {evlogLoggerLayer, type EvlogWrite} from '@internal/log'
 import type {HttpClient} from 'effect/http'
 import type {Plugin, Services} from '@conciv/backend-plugin-api/effect/plugin'
 import type {HarnessAdapter} from '@conciv/harness'
@@ -42,27 +42,36 @@ function replaced(
 
 export const simulationReplacements: (
   app: App,
+  write: EvlogWrite,
 ) => Effect.Effect<Replacements, Error, FileSystem.FileSystem | Scope.Scope> = Effect.fn('Simulation.replacements')(
-  function* (app: App) {
+  function* (app: App, write: EvlogWrite) {
     const drive = yield* Config.String('CONCIV_DRIVE').pipe(Config.withDefault(undefined))
     if (!drive) return replaced(app, refusedHarness(UNDRIVEN), [])
     const manifest = yield* DriveManifest.resolve()
-    const driven = yield* SimulatedProvider.drive({endpoint: manifest.endpoints.backend, version: app.version})
+    const driven = yield* SimulatedProvider.drive({endpoint: manifest.endpoints.backend, version: app.version, write})
     return replaced(app, simulatedHarness(driven.provider), [
       driven.plugin,
-      widgetDrivePlugin({endpoint: manifest.endpoints.ui, version: app.version}),
+      widgetDrivePlugin({endpoint: manifest.endpoints.ui, version: app.version, write}),
     ])
   },
 )
 
 export type Simulation = Replacements & {readonly close: () => Promise<void>}
 
-export async function startSimulation(app: App, configProvider: ConfigProvider.ConfigProvider): Promise<Simulation> {
+export async function startSimulation(
+  app: App,
+  configProvider: ConfigProvider.ConfigProvider,
+  write: EvlogWrite,
+): Promise<Simulation> {
   const scope = Effect.runSync(Scope.make())
   const close = (): Promise<void> => Effect.runPromise(Scope.close(scope, Exit.void))
-  const services = Layer.mergeAll(NodeFileSystem.layer, ConfigProvider.layer(configProvider), evlogLoggerLayer())
+  const services = Layer.mergeAll(
+    NodeFileSystem.layer,
+    ConfigProvider.layer(configProvider),
+    evlogLoggerLayer({}, write),
+  )
   const replacements = await Effect.runPromise(
-    simulationReplacements(app).pipe(Scope.provide(scope), Effect.provide(services)),
+    simulationReplacements(app, write).pipe(Scope.provide(scope), Effect.provide(services)),
   ).catch(async (error: unknown) => {
     await close()
     throw error

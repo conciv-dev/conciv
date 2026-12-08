@@ -1,10 +1,14 @@
-import {startLogger} from '@internal/log/server'
-import type {DrainContext} from 'evlog'
+import {plainLog, type PlainLog} from '@internal/log'
+import {eventWrite, startEvlogConsole} from '@internal/log/server'
 import type {Engine} from '@conciv/backend/start'
 import {projectLogs} from '@conciv/home/log-settings'
 import type {ConcivConfig, EffectiveLogs} from '@conciv/types/config-types'
 
-export type HostLog = {readonly current: () => EffectiveLogs}
+export type HostLog = {
+  readonly log: PlainLog
+  readonly current: () => EffectiveLogs
+  readonly drainTo: (engine: Engine) => Engine
+}
 
 const HOST_SERVICE = 'conciv-unplugin'
 
@@ -18,34 +22,27 @@ export function readHostLogs(options: ConcivConfig, root: string): EffectiveLogs
   })
 }
 
-function applyHostLog(logs: EffectiveLogs, drain?: (context: DrainContext) => void): void {
-  startLogger(logs.level, {
-    env: {service: HOST_SERVICE},
-    redact: logs.redact,
-    drain,
-  })
-}
-
 export function startHostLog(options: ConcivConfig, root: string): HostLog {
-  applyHostLog(readHostLogs(options, root))
-  return {current: () => readHostLogs(options, root)}
-}
-
-export function drainHostLogToEngine(options: ConcivConfig, root: string, engine: Engine): Engine {
-  const draining = {current: true}
-  const drainWhileRunning = (context: DrainContext): void => {
-    if (draining.current) engine.logs.drain(context)
-  }
-  const drainTo = (logs: EffectiveLogs): void => {
-    if (draining.current) applyHostLog(logs, drainWhileRunning)
-  }
-  drainTo(readHostLogs(options, root))
-  engine.logs.changes(() => drainTo(engine.logs.current()))
+  startEvlogConsole({silent: false})
+  const draining: {engine: Engine | undefined} = {engine: undefined}
+  const current = (): EffectiveLogs => readHostLogs(options, root)
+  const write = eventWrite({
+    service: HOST_SERVICE,
+    logs: () => draining.engine?.logs.current() ?? current(),
+    drain: (context) => draining.engine?.logs.drain(context),
+  })
   return {
-    ...engine,
-    stop: async () => {
-      draining.current = false
-      await engine.stop()
+    log: plainLog(write),
+    current,
+    drainTo: (engine) => {
+      draining.engine = engine
+      return {
+        ...engine,
+        stop: async () => {
+          if (draining.engine === engine) draining.engine = undefined
+          await engine.stop()
+        },
+      }
     },
   }
 }

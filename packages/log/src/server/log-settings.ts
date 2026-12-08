@@ -3,6 +3,7 @@ import {Context, Effect, Layer, Stream, SubscriptionRef} from 'effect'
 import {
   createLogger,
   definePlugin,
+  getEnvironment,
   isLevelEnabled,
   type DrainContext,
   type LogLevel,
@@ -26,6 +27,7 @@ export interface Interface {
   readonly changes: Stream.Stream<EffectiveLogs>
   readonly follow: (saved: Stream.Stream<EffectiveLogs>) => Effect.Effect<void>
   readonly log: EvlogWrite
+  readonly host: EvlogWrite
   readonly drain: LogDrain
   readonly rpc: RpcEvents
   readonly openUnits: WeakSet<RequestLogger>
@@ -35,15 +37,25 @@ export const Service = Context.Service<Interface>('@conciv/LogSettings')
 
 export type Outputs = {
   readonly drain: LogDrain
+  readonly host?: LogDrain | undefined
   readonly service: string
   readonly environment: string
+}
+
+export type WrittenLogs = Pick<EffectiveLogs, 'level' | 'redact'>
+
+export type EventWriteOptions = {
+  readonly service: string
+  readonly environment?: string | undefined
+  readonly logs: () => WrittenLogs
+  readonly drain?: LogDrain | undefined
 }
 
 function jsonShaped(fields: Readonly<Record<string, unknown>>): Record<string, unknown> {
   return JSON.parse(jsonText(fields))
 }
 
-export function kept(logs: EffectiveLogs, level: LogLevel): boolean {
+export function kept(logs: Pick<EffectiveLogs, 'level'>, level: LogLevel): boolean {
   return logs.level !== 'off' && isLevelEnabled(level, logs.level)
 }
 
@@ -101,6 +113,21 @@ function openWhileEmitting(openUnits: WeakSet<RequestLogger>) {
   })
 }
 
+export function eventWrite({service, environment, logs, drain}: EventWriteOptions): EvlogWrite {
+  return (level, fields) => {
+    const current = logs()
+    if (!kept(current, level)) return
+    const event: WideEvent = {
+      timestamp: new Date().toISOString(),
+      level,
+      service,
+      environment: environment ?? getEnvironment().environment,
+      ...jsonShaped(createLogger({...fields}).getContext()),
+    }
+    void runEnrichAndDrain(event, {drain, redact: current.redact ? LOG_REDACTION : false}, undefined)
+  }
+}
+
 function replaceFields(event: WideEvent, fields: Readonly<Record<string, unknown>>): void {
   Object.keys(event)
     .filter((key) => !Object.hasOwn(fields, key))
@@ -122,18 +149,9 @@ export function layer(initial: EffectiveLogs, outputs: Outputs) {
       closeRpcRoutesAtOff(initial)
       const masking = resolveRedactConfig(LOG_REDACTION)
       const openUnits = new WeakSet<RequestLogger>()
-      const log: EvlogWrite = (level, fields) => {
-        const logs = read()
-        if (!kept(logs, level)) return
-        const event: WideEvent = {
-          timestamp: new Date().toISOString(),
-          level,
-          service: outputs.service,
-          environment: outputs.environment,
-          ...jsonShaped(createLogger({...fields}).getContext()),
-        }
-        void runEnrichAndDrain(event, {drain: outputs.drain, redact: logs.redact ? LOG_REDACTION : false}, undefined)
-      }
+      const written = {service: outputs.service, environment: outputs.environment, logs: read}
+      const log = eventWrite({...written, drain: outputs.drain})
+      const host = eventWrite({...written, drain: outputs.host})
       const rpc: RpcEvents = {
         drain: (context) => {
           if (kept(read(), context.event.level)) outputs.drain(context)
@@ -160,6 +178,7 @@ export function layer(initial: EffectiveLogs, outputs: Outputs) {
             Effect.asVoid,
           ),
         log,
+        host,
         drain: outputs.drain,
         rpc,
         openUnits,

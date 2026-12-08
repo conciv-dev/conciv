@@ -28,7 +28,7 @@ export async function connect(endpoint: string): Promise<RawDriver> {
 }
 
 export function driven(endpoint: string) {
-  return SimulatedProvider.drive({endpoint, version: 'test'})
+  return SimulatedProvider.drive({endpoint, version: 'test', write: () => undefined})
 }
 
 export const handshake: HandshakeParams = {

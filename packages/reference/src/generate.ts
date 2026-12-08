@@ -2,7 +2,8 @@ import {copyFile, mkdir, readFile, realpath, rm, writeFile} from 'node:fs/promis
 import {join} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {harnessRegistry} from '@conciv/harness'
-import {log} from '@internal/log'
+import {plainLog, type PlainLog} from '@internal/log'
+import {eventWrite} from '@internal/log/server'
 import {ConfigProvider} from 'effect'
 import {
   Application,
@@ -176,7 +177,7 @@ async function convert(workspace: Workspace, others: readonly Workspace[]): Prom
   return application.serializer.projectToObject(project, normalizePath(workspace.directory))
 }
 
-function readHarnesses() {
+function readHarnesses(log: PlainLog) {
   return harnessRegistry(ConfigProvider.fromUnknown({}), log)
     .list()
     .map((adapter) => ({
@@ -190,6 +191,7 @@ function readHarnesses() {
 }
 
 async function generate(): Promise<void> {
+  const log = plainLog(eventWrite({service: 'conciv-reference', logs: () => ({level: 'debug', redact: false})}))
   const packageDirectory = fileURLToPath(new URL('..', import.meta.url))
   const outDirectory = join(packageDirectory, 'dist')
   const manifest = await readManifest(packageDirectory)
@@ -209,7 +211,7 @@ async function generate(): Promise<void> {
     subpaths: workspace.entries.map((entry) => entry.subpath),
   }))
   await writeFile(join(outDirectory, 'index.json'), JSON.stringify(index, null, 2))
-  await writeFile(join(outDirectory, 'harnesses.json'), JSON.stringify(readHarnesses(), null, 2))
+  await writeFile(join(outDirectory, 'harnesses.json'), JSON.stringify(readHarnesses(log), null, 2))
   await copyFile(fileURLToPath(import.meta.resolve('@conciv/cli/commands.json')), join(outDirectory, 'commands.json'))
 }
 

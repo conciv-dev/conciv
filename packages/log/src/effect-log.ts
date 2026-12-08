@@ -17,7 +17,7 @@ const LEVELS: Partial<Record<Severity, LogLevel>> = {
   Fatal: 'fatal',
 }
 
-function writeGlobal(level: LogLevel, fields: Fields): void {
+export function writeGlobal(level: LogLevel, fields: Fields): void {
   log[level](fields)
 }
 

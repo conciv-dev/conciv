@@ -21,9 +21,9 @@ const serveCommand = handler(
       schema(HubAgentSchema),
     ),
   ),
-  async (model) => {
+  async (model, {log}) => {
     const {runHub} = await import('./hub.js')
-    return runHub(process.env, model.agent)
+    return runHub(process.env, model.agent, log)
   },
 )
 

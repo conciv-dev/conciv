@@ -41,7 +41,7 @@ const tabsCommand = handler(
     envelopeFlag,
     tabFlag,
   ),
-  async () => ({report: 'json', data: await listTabs(concivHome({env: process.env}))}),
+  async (_model, {log}) => ({report: 'json', data: await listTabs(concivHome({env: process.env}), log)}),
 )
 
 export const toolsRoute = route(

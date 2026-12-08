@@ -1,6 +1,6 @@
 import {once} from 'node:events'
 import {z} from 'zod'
-import {log} from '@internal/log'
+import type {PlainLog} from '@internal/log'
 import type {MCPClient} from '@tanstack/ai-mcp'
 import {McpServer, type ServerContext, type Tool} from '@modelcontextprotocol/server'
 import {serveStdio} from '@modelcontextprotocol/server/stdio'
@@ -91,7 +91,7 @@ type Lookup = {owner: Usable | null; failure: Unreachable | null}
 
 type CallParams = {name: string; arguments?: Record<string, unknown>}
 
-export async function runHub(env: NodeJS.ProcessEnv, agent: InitHarnessId): Promise<CliOutcome> {
+export async function runHub(env: NodeJS.ProcessEnv, agent: InitHarnessId, log: PlainLog): Promise<CliOutcome> {
   const home = concivHome({env})
   const sessionVariable = initContributions[agent].hub?.sessionEnv
   const nativeId = sessionVariable === undefined ? '' : (env[sessionVariable]?.trim() ?? '')
@@ -104,7 +104,7 @@ export async function runHub(env: NodeJS.ProcessEnv, agent: InitHarnessId): Prom
   function callEngine(engine: Usable, params: CallParams, context: ServerContext, timeout = NO_TIMEOUT_MS) {
     const progressToken = context.mcpReq._meta?.progressToken
     const signal = AbortSignal.any([context.mcpReq.signal, AbortSignal.timeout(timeout)])
-    return withEngineMcp(engine.mcpUrl, headers, signal, (client) =>
+    return withEngineMcp(log, engine.mcpUrl, headers, signal, (client) =>
       client.request(
         {method: 'tools/call', params},
         {
@@ -240,6 +240,10 @@ export async function runHub(env: NodeJS.ProcessEnv, agent: InitHarnessId): Prom
     return forward(params, args.data.tab, context)
   }
 
+  function reportOffWire(error: unknown): void {
+    log.error('the hub hit an error no call answers', {action: 'hub', cause: error})
+  }
+
   function hubServer(): McpServer {
     const server = new McpServer(
       {name: 'conciv', version: cliManifest.version},
@@ -257,10 +261,6 @@ export async function runHub(env: NodeJS.ProcessEnv, agent: InitHarnessId): Prom
   await once(process.stdin, 'end')
   await served.close()
   return {report: 'none', code: 0}
-}
-
-function reportOffWire(error: unknown): void {
-  log.error('the hub hit an error no call answers', {action: 'hub', cause: error})
 }
 
 function engineVerdict(row: EngineRow, agent: InitHarnessId): Target {

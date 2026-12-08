@@ -1,6 +1,7 @@
 import {handlerGen} from '@orpc/effect'
 import {implement} from '@orpc/server'
 import {Cause, Effect, Fiber, FiberSet, PubSub, Queue, Ref, Semaphore, Stream, type Scope} from 'effect'
+import type {EvlogWrite} from '@internal/log'
 import type {Plugin} from '@conciv/backend-plugin-api/effect/plugin'
 import {type Connection} from '../control-server.js'
 import * as SimulationControlServer from '../control-server.js'
@@ -317,7 +318,7 @@ const makeRouter = (
   })
 }
 
-export type DriveOptions = {readonly endpoint: string; readonly version: string}
+export type DriveOptions = {readonly endpoint: string; readonly version: string; readonly write: EvlogWrite}
 
 export type Drive = {readonly provider: Interface; readonly plugin: Plugin}
 
@@ -332,6 +333,7 @@ export const drive = (options: DriveOptions): Effect.Effect<Drive, Error, Scope.
       label: 'conciv drive backend websocket',
       router: makeRouter(driver, controllers, tools, options.version),
       close: (connection) => Effect.all([controllers.release(connection), tools.release(connection)], {discard: true}),
+      write: options.write,
     })
     yield* Effect.sync(() => process.stderr.write(`conciv drive backend websocket: ${server.url}\n`))
     return {provider: {stream: driver.stream}, plugin: tools.plugin}

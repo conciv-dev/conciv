@@ -16,7 +16,9 @@ Three entries. Code that runs in a browser imports only the first two.
   drops the message (`layers.ts:35-45`). A composite `Cause` keeps its other failures in the `suppressed` field, and an
   `EvlogError` cause keeps its code, status, why, fix and link. The failure-to-error mapping mirrors evlog's
   `errorFromFailure` (`effect/cause.ts:18-23`), which `evlog/effect` does not export. There is no rest parameter, so data is fields. `log.info(message, fields?)` is evlog's
-  `log.info({message, ...fields})`, and `log.error(message, {cause})` puts the cause under `error`. Also the Effect-to-evlog
+  `log.info({message, ...fields})`, and `log.error(message, {cause})` puts the cause under `error`. `plainLog(write)` is the
+  same plain API (`PlainLog`) over the write its owner hands it, so a host makes its own logger instead of using evlog's
+  process-wide one (`log` is `plainLog` over evlog's `log`, kept for the browser until it has owners too). Also the Effect-to-evlog
   bridge `evlogLoggerLayer(fields?, write?)` (`effect-log.ts`): an Effect logger that writes each line as one evlog event
   with its annotations, its extra values (`readDetails`), its `Cause` as `error` (the rest in `suppressed`) and its span
   ids; the browser installs it with evlog's global `log`, the engine with its own `LogSettings.log`.
@@ -24,7 +26,9 @@ Three entries. Code that runs in a browser imports only the first two.
   (`page-log.ts`), and `startWidgetLog` (`widget-log.ts`), the widget's side of the page's one evlog logger (`startPageLog`, also started by `@conciv/app`'s `createConciv` and the bundler's widget start, before the widget has an engine client, so an early event prints at the page's level). The widget never follows the engine's level: when it has its client it starts the logger at the lowest level, silent, stamping `service: 'conciv-widget'`, with one drain built as evlog's `createHttpLogDrain` builds its own (`createDrainPipeline` with batches of 25 every 2 s and 2 attempts, a flush when the page turns hidden), around a transport that calls `logs.write` on the client it is given (a write not answered within 5 s fails, as evlog's HTTP drain times out); it takes any client with that method (`WidgetLogWriter`), since `@conciv/client` depends on this package. The engine's `LogSettings.log` keeps each event at the engine's level and masks it with the engine's redaction. An event the engine cannot take (not signed in yet, unreachable, a failed or timed-out write, a full buffer) is handed by the pipeline's `onDropped` to evlog's browser console logger (`evlog/client`), which prints it at the page's level; nothing else is printed in the page. When the widget goes (its signal aborts) the visibility listener is removed and the pipeline is flushed once: a write the abort cuts is not retried, so what is left goes to `onDropped` at once, and an event logged after that is printed the same way without being buffered. When the page asks for redaction (`logRedact`), the logger masks before it sends: evlog masks events in the browser only through `initLogger`'s `redact`, so with it on the engine receives events already masked.
 - `@internal/log/server` (`src/server/`, Node):
   - `LogSettings` (`log-settings.ts`): the engine's level, redaction and drains as an Effect service; `log` (the per-line
-    write with the level rule `kept` and the redaction), `rpc` (the drain, enricher and `exclude` of the rpc events),
+    write with the level rule `kept` and the redaction, built with `eventWrite`), `host` (the same write drained only to
+    the host's `logDrain` the engine was started with, or only printed when it has none), `rpc` (the drain, enricher and
+    `exclude` of the rpc events),
     `callLevel` and `discardBelowLevel`, the level rule of rpc calls, and `discardUnitWithNothingToSay`, the rule of
     units: a unit is discarded when its level is below the engine's, or when it holds no error, no warning and no
     `requestLogs` entry at or above the engine's level (the entries the enrich keeps), so a unit that logged nothing is
@@ -34,7 +38,7 @@ Three entries. Code that runs in a browser imports only the first two.
     the logger's `set`/`error`, `dist/audit-*.mjs:688,1393,1463,1559`) and exports no serializer. Like every evlog logger
     (`createRequestLogger` and `evlog/effect`'s `withLogger` build theirs with `createLogger`), it is a no-op only when
     evlog's process-wide `enabled` is false (`logger.ts` `createLogger`, `audit-*.mjs:1388`); conciv never sets it
-    (`startLogger` takes no `enabled`, and `initLogger` defaults it to true, `audit-*.mjs:770`). The rpc enrich masks
+    (`startEvlogConsole` passes no `enabled`, and `initLogger` defaults it to true, `audit-*.mjs:770`). The rpc enrich masks
     the event in place, copying `redactEvent`'s clone onto it: `redactEvent` never mutates (`audit-*.mjs:499-525`),
     evlog's own in-place copy `assignRedactedEvent` is not exported (`middleware-*.mjs:245-247`), and the `redact`
     option cannot follow the engine's live redaction setting, since `@orpc/evlog` copies its options once when the
@@ -54,7 +58,7 @@ Three entries. Code that runs in a browser imports only the first two.
     it in the ensuring that discards below the level; a runner joins the logger in storage only while it is open (evlog
     has no emitted state, `logger.ts:976`). The current unit lives in one evlog
     logger storage (`unitStorage()`, evlog's `createLoggerStorage`), which the rpc plugin shares, so promise code reads
-    it at the moment it calls a runner. `makeUnitRuntime(runner)` (or `contextUnitRuntime(context)`) is the only way
+    it at the moment it calls a runner. `makeUnitRuntime(runner, host)` (or `contextUnitRuntime(context)`) is the only way
     engine code runs work: `runUnit`/`runUnitExit` join the caller's unit or open `action`, `runOwnUnit`/`forkUnit`
     always open their own (callbacks, timers, listeners, detached work), `forkEach(action, stream, handle)` runs a
     loop outside any unit with a unit around each handled event (`eachInUnit(name, stream, handle)` names each one from
@@ -64,9 +68,11 @@ Three entries. Code that runs in a browser imports only the first two.
     finish synchronously), and `runInCurrentUnit` runs a step that is part of the caller's work, such as a row query,
     in the caller's open unit or none (it never opens a unit of its own). `logInUnit(action, line)` logs one line from
     a callback: it runs like `runUnit` but returns nothing and never rejects (`runPromiseExit`); when the run failed
-    (the runtime was disposed, Effect's `ManagedRuntime.js:194`, or interrupted) the line is written by evlog's
-    process-wide logger through `evlogLoggerLayer`, with `action` and `unitNotRun` (the cause), because the engine's
-    settings and drains went with its runtime. `unitLog(units)` is the plain-signature
+    (the runtime was disposed, Effect's `ManagedRuntime.js:194`, or interrupted) the line is written through
+    `evlogLoggerLayer` to `LogSettings.host`, with `action` and `unitNotRun` (the cause), because the engine's store
+    and OTLP drain went with its runtime: it reaches the host's `logDrain` and evlog's console. `makeUnitRuntime(runner,
+    host)` takes that write (`contextUnitRuntime(context)` reads it from the context's `LogSettings`), since a closed
+    `ManagedRuntime` cannot hand out its services. `unitLog(units)` is the plain-signature
     logger (`log.*`) over `runSyncInCurrentUnit`, so a line logged inside an open unit is an entry of it and any other
     line is a row of its own (the promise plugin API's `ctx.log`). `promiseInUnit(run)` runs promise code under the
     current unit, `outsideUnit(run)` runs it
@@ -82,9 +88,18 @@ Three entries. Code that runs in a browser imports only the first two.
     unless it failed: `@orpc/shared`'s `wrapAsyncIterator` `onError` and `onFinish`, `iterator.js:6-36`, the same
     wrapper `@orpc/evlog` finishes a streamed event with, `handler-plugin.js:60-80`), `requestLogger`
     (`@orpc/evlog`'s `getEvlogLogger`) and `EvlogLogger`.
-  - The host side: `startLogger(level, options)` (evlog's `initLogger` with `LOG_REDACTION`, `start-logger.ts`, shared
-    with the page logger), `startStderrLog(service, level, redact)` and `writeEventToStderr` (`host-log.ts`), the CLI's and
-    `conciv-try`'s logger.
+  - The host side: `eventWrite({service, environment?, logs, drain?})` (`log-settings.ts`) is the write every server
+    logger is built on: it keeps a line at or above `logs().level` (read on each line, so a live settings change applies
+    at once), shapes it with `createLogger(fields).getContext()`, and hands it to evlog's `runEnrichAndDrain` with its
+    drain and `LOG_REDACTION` when `logs().redact` is on. evlog's per-call path is the only one that takes a drain and a
+    redaction per call (`shared/middleware.ts:183-243`); `initLogger` sets one process-wide config (`logger.ts:149`).
+    With no `environment` it stamps evlog's detected one (`getEnvironment()`). `stderrWrite(service, logs)` is
+    `eventWrite` draining with `writeEventToStderr` (`host-log.ts`), the CLI's and `conciv-try`'s write, and
+    `startEvlogConsole({silent})` (`host-log.ts`) is the one `initLogger` call a server process makes, once at its entry:
+    it sets only how evlog prints (`runEnrichAndDrain` prints with `outputWideEvent`, which follows the process config's
+    `silent`, `pretty` and `stringify`, `logger.ts:412-421`, and evlog exports no printer of its own). The CLI and
+    `conciv-try` start it silent (their drain writes JSON lines to stderr); the bundler plugin's host prints. Each owner
+    makes its logger at start with `plainLog(write)` and passes it down.
 
 ## Invariants
 
@@ -100,7 +115,8 @@ Three entries. Code that runs in a browser imports only the first two.
 
 ## Side Effects
 
-- `startLogger`, `startPageLog`, `startStderrLog` set evlog's process-wide (or page-wide) config. Nothing else here does.
+- `startEvlogConsole` sets evlog's process-wide print config on the server; `startLogger` and `startPageLog` set the
+  page's config in the browser. Nothing else here calls `initLogger` or `initLog`.
 
 ## Verification
 
