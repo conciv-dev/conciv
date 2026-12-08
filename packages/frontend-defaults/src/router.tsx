@@ -1,3 +1,4 @@
+import {disposeRouter} from '@tanstack/router-core'
 import {createRouter, useRouteContext, useRouter, type ErrorComponentProps} from '@tanstack/solid-router'
 import {useLog} from '@conciv/frontend-plugin-api/host'
 import {createLocalPersistence, type LocalPersistence} from '@internal/frontend-app-api/persistence/storage'
@@ -266,6 +267,7 @@ export function createConcivRouter(config: ConcivRouterConfig) {
 
 export function disposeConcivRouter(router: ReturnType<typeof createConcivRouter>): void {
   router.options.context.dispose()
+  disposeRouter(router)
 }
 
 declare module '@tanstack/solid-router' {

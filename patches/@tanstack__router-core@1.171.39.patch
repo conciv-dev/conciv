@@ -1,0 +1,190 @@
+diff --git a/dist/cjs/index.cjs b/dist/cjs/index.cjs
+index a59a448870f670c1947a91e6177761d9f75ef01d..1c1c83b287f0ba0b998ef3d25c148370bd1484af 100644
+--- a/dist/cjs/index.cjs
++++ b/dist/cjs/index.cjs
+@@ -54,6 +54,7 @@ exports.defaultParseSearch = require_searchParams.defaultParseSearch;
+ exports.defaultSerializeError = require_router.defaultSerializeError;
+ exports.defaultStringifySearch = require_searchParams.defaultStringifySearch;
+ exports.defer = require_defer.defer;
++exports.disposeRouter = require_scroll_restoration.disposeRouter;
+ exports.encode = require_qss.encode;
+ exports.escapeHtml = require_utils.escapeHtml;
+ exports.exactPathTest = require_path.exactPathTest;
+diff --git a/dist/cjs/index.d.cts b/dist/cjs/index.d.cts
+index 4a0c5f7bd1adfbc217b22edbef8a40a86b841eea..a536327b05bc90f3356cb4e6e57f76234a6fd8c7 100644
+--- a/dist/cjs/index.d.cts
++++ b/dist/cjs/index.d.cts
+@@ -42,7 +42,7 @@ export type { Redirect, RedirectOptions, RedirectOptionsRoute, RedirectFnRoute,
+ export { redirect, isRedirect, isResolvedRedirect, parseRedirect, } from './redirect.cjs';
+ export type { NotFoundError } from './not-found.cjs';
+ export { isNotFound, notFound } from './not-found.cjs';
+-export { defaultGetScrollRestorationKey, getElementScrollRestorationEntry, storageKey, setupScrollRestoration, } from './scroll-restoration.cjs';
++export { defaultGetScrollRestorationKey, disposeRouter, getElementScrollRestorationEntry, storageKey, setupScrollRestoration, } from './scroll-restoration.cjs';
+ export type { ScrollRestorationOptions, ScrollRestorationEntry, } from './scroll-restoration.cjs';
+ export type { ValidateFromPath, ValidateToPath, ValidateSearch, ValidateParams, InferFrom, InferTo, InferMaskTo, InferMaskFrom, ValidateNavigateOptions, ValidateNavigateOptionsArray, ValidateRedirectOptions, ValidateRedirectOptionsArray, ValidateId, InferStrict, InferShouldThrow, InferSelected, ValidateUseSearchResult, ValidateUseParamsResult, } from './typePrimitives.cjs';
+ export type { AnySerializationAdapter, SerializationAdapter, ValidateSerializableInput, SerializerExtensions, ValidateSerializable, RegisteredSerializableInput, SerializableExtensions, DefaultSerializable, Serializable, TSR_SERIALIZABLE, TsrSerializable, SerializationError, } from './ssr/serializer/transformer.cjs';
+diff --git a/dist/cjs/scroll-restoration.cjs b/dist/cjs/scroll-restoration.cjs
+index 14df57f1b41e619b7be4a86cc11be9eebf625d4d..a6a2976c7b90e8678971c1c6031d9ee12538d1c1 100644
+--- a/dist/cjs/scroll-restoration.cjs
++++ b/dist/cjs/scroll-restoration.cjs
+@@ -90,15 +90,16 @@ function setupScrollRestoration(router, force) {
+ 		scroll.s = true;
+ 		ignoreScroll = false;
+ 		history.scrollRestoration = "manual";
+-		document.addEventListener("scroll", (event) => {
++		const onScroll = (event) => {
+ 			if (ignoreScroll) return;
+ 			trackedScrollTargets.add(event.target);
+-		}, true);
++		};
++		document.addEventListener("scroll", onScroll, true);
+ 		router.subscribe("onBeforeLoad", (event) => {
+ 			if (event.fromLocation) snapshotCurrentScrollTargets(getKey(event.fromLocation));
+ 			trackedScrollTargets.clear();
+ 		});
+-		addEventListener("pagehide", () => {
++		const onPageHide = () => {
+ 			history.scrollRestoration = "auto";
+ 			snapshotCurrentScrollTargets(getKey(router.stores.resolvedLocation.get() ?? router.stores.location.get()));
+ 			try {
+@@ -106,10 +107,18 @@ function setupScrollRestoration(router, force) {
+ 			} catch {
+ 				if (process.env.NODE_ENV !== "production") console.warn("[ts-router] Could not persist scroll restoration state to sessionStorage.");
+ 			}
+-		});
+-		addEventListener("pageshow", (event) => {
++		};
++		addEventListener("pagehide", onPageHide);
++		const onPageShow = (event) => {
+ 			if (event.persisted) history.scrollRestoration = "manual";
+-		});
++		};
++		addEventListener("pageshow", onPageShow);
++		scroll.c = () => {
++			document.removeEventListener("scroll", onScroll, true);
++			removeEventListener("pagehide", onPageHide);
++			removeEventListener("pageshow", onPageShow);
++			scroll.c = void 0;
++		};
+ 	}
+ 	if (scroll.r) return;
+ 	scroll.r = true;
+@@ -190,7 +199,11 @@ function setupScrollRestoration(router, force) {
+ 	});
+ }
+ //#endregion
++function disposeRouter(router) {
++	router._scroll.c?.();
++}
+ exports.defaultGetScrollRestorationKey = defaultGetScrollRestorationKey;
++exports.disposeRouter = disposeRouter;
+ exports.getElementScrollRestorationEntry = getElementScrollRestorationEntry;
+ exports.setupScrollRestoration = setupScrollRestoration;
+ exports.storageKey = storageKey;
+diff --git a/dist/cjs/scroll-restoration.d.cts b/dist/cjs/scroll-restoration.d.cts
+index 23d88944c5213b8a026323b01879b43a931660db..be07d2f68c6c59f8130b48ef209fcfd4fbd65d6f 100644
+--- a/dist/cjs/scroll-restoration.d.cts
++++ b/dist/cjs/scroll-restoration.d.cts
+@@ -26,3 +26,4 @@ export declare function getElementScrollRestorationEntry(router: AnyRouter, opti
+     getKey?: (location: ParsedLocation) => string;
+ }): ScrollRestorationEntry | undefined;
+ export declare function setupScrollRestoration(router: AnyRouter, force?: boolean): void;
++export declare function disposeRouter(router: AnyRouter): void;
+diff --git a/dist/esm/index.d.ts b/dist/esm/index.d.ts
+index d1b8edd2ab205dec524d245d86fe28f761c5b314..5049c5fcadbccf68fbac08b5a6681ca37436f37b 100644
+--- a/dist/esm/index.d.ts
++++ b/dist/esm/index.d.ts
+@@ -42,7 +42,7 @@ export type { Redirect, RedirectOptions, RedirectOptionsRoute, RedirectFnRoute,
+ export { redirect, isRedirect, isResolvedRedirect, parseRedirect, } from './redirect.js';
+ export type { NotFoundError } from './not-found.js';
+ export { isNotFound, notFound } from './not-found.js';
+-export { defaultGetScrollRestorationKey, getElementScrollRestorationEntry, storageKey, setupScrollRestoration, } from './scroll-restoration.js';
++export { defaultGetScrollRestorationKey, disposeRouter, getElementScrollRestorationEntry, storageKey, setupScrollRestoration, } from './scroll-restoration.js';
+ export type { ScrollRestorationOptions, ScrollRestorationEntry, } from './scroll-restoration.js';
+ export type { ValidateFromPath, ValidateToPath, ValidateSearch, ValidateParams, InferFrom, InferTo, InferMaskTo, InferMaskFrom, ValidateNavigateOptions, ValidateNavigateOptionsArray, ValidateRedirectOptions, ValidateRedirectOptionsArray, ValidateId, InferStrict, InferShouldThrow, InferSelected, ValidateUseSearchResult, ValidateUseParamsResult, } from './typePrimitives.js';
+ export type { AnySerializationAdapter, SerializationAdapter, ValidateSerializableInput, SerializerExtensions, ValidateSerializable, RegisteredSerializableInput, SerializableExtensions, DefaultSerializable, Serializable, TSR_SERIALIZABLE, TsrSerializable, SerializationError, } from './ssr/serializer/transformer.js';
+diff --git a/dist/esm/index.js b/dist/esm/index.js
+index 5afc80ab243000cae450c8a1c4cf8e37ec62b287..68062cad95428ebad23951e97102e80d55718259 100644
+--- a/dist/esm/index.js
++++ b/dist/esm/index.js
+@@ -2,7 +2,7 @@ import { DEFAULT_PROTOCOL_ALLOWLIST, buildDevStylesUrl, createControlledPromise,
+ import { invariant } from "./invariant.js";
+ import { cleanPath, exactPathTest, getRouteSegments, hasMissingPathParams, interpolatePath, joinPaths, removeTrailingSlash, resolvePath, trimPath, trimPathLeft, trimPathRight } from "./path.js";
+ import { isNotFound, notFound } from "./not-found.js";
+-import { defaultGetScrollRestorationKey, getElementScrollRestorationEntry, setupScrollRestoration, storageKey } from "./scroll-restoration.js";
++import { defaultGetScrollRestorationKey, disposeRouter, getElementScrollRestorationEntry, setupScrollRestoration, storageKey } from "./scroll-restoration.js";
+ import { decode, encode } from "./qss.js";
+ import { defaultParseSearch, defaultStringifySearch, parseSearchWith, stringifySearchWith } from "./searchParams.js";
+ import { rootRouteId } from "./root.js";
+@@ -22,4 +22,4 @@ import { retainSearchParams, stripSearchParams } from "./searchMiddleware.js";
+ import { createSerializationAdapter } from "./ssr/serializer/transformer.js";
+ import { makeSerovalPlugin } from "./ssr/serializer/makeSerovalPlugin.js";
+ import { RawStream } from "./ssr/serializer/RawStream.js";
+-export { BaseRootRoute, BaseRoute, BaseRouteApi, DEFAULT_PROTOCOL_ALLOWLIST, DEV_STYLES_ATTR, PathParamError, RawStream, RouterCore, SearchParamError, TSR_DEFERRED_PROMISE, _getAssetMatches, _getRenderedMatches, _isRouteDeparting, appendUniqueUserTags, buildDevStylesUrl, cleanPath, composeRewrites, composeSsrBodyScripts, createControlledPromise, createInlineCssStyleAsset, createNonReactiveMutableStore, createNonReactiveReadonlyStore, createRouterConfig, createSerializationAdapter, decode, deepEqual, defaultGetScrollRestorationKey, defaultParseSearch, defaultSerializeError, defaultStringifySearch, defer, encode, escapeHtml, exactPathTest, executeRewriteInput, functionalUpdate, getAssetCrossOrigin, getElementScrollRestorationEntry, getInitialRouterState, getLocationChangeInfo, getManifestScriptFormat, getRouteSegments, getScriptPreloadAttrs, getSsrBodyScriptParts, getStylesheetHref, getUrlScheme, hasKeys, hasMissingPathParams, interpolatePath, invariant, isDangerousProtocol, isMatch, isModuleNotFoundError, isNotFound, isPromise, isRedirect, isResolvedRedirect, joinPaths, lazyFn, makeSerovalPlugin, notFound, parseRedirect, parseSearchWith, preloadWarning, redirect, removeTrailingSlash, replaceEqualDeep, resolveManifestAssetLink, resolveManifestCssLink, resolvePath, retainSearchParams, rootRouteId, setupScrollRestoration, storageKey, stringifySearchWith, stripSearchParams, trailingSlashOptions, trimPath, trimPathLeft, trimPathRight };
++export { BaseRootRoute, BaseRoute, BaseRouteApi, DEFAULT_PROTOCOL_ALLOWLIST, DEV_STYLES_ATTR, PathParamError, RawStream, RouterCore, SearchParamError, TSR_DEFERRED_PROMISE, _getAssetMatches, _getRenderedMatches, _isRouteDeparting, appendUniqueUserTags, buildDevStylesUrl, cleanPath, composeRewrites, composeSsrBodyScripts, createControlledPromise, createInlineCssStyleAsset, createNonReactiveMutableStore, createNonReactiveReadonlyStore, createRouterConfig, createSerializationAdapter, decode, deepEqual, defaultGetScrollRestorationKey, defaultParseSearch, defaultSerializeError, defaultStringifySearch, defer, disposeRouter, encode, escapeHtml, exactPathTest, executeRewriteInput, functionalUpdate, getAssetCrossOrigin, getElementScrollRestorationEntry, getInitialRouterState, getLocationChangeInfo, getManifestScriptFormat, getRouteSegments, getScriptPreloadAttrs, getSsrBodyScriptParts, getStylesheetHref, getUrlScheme, hasKeys, hasMissingPathParams, interpolatePath, invariant, isDangerousProtocol, isMatch, isModuleNotFoundError, isNotFound, isPromise, isRedirect, isResolvedRedirect, joinPaths, lazyFn, makeSerovalPlugin, notFound, parseRedirect, parseSearchWith, preloadWarning, redirect, removeTrailingSlash, replaceEqualDeep, resolveManifestAssetLink, resolveManifestCssLink, resolvePath, retainSearchParams, rootRouteId, setupScrollRestoration, storageKey, stringifySearchWith, stripSearchParams, trailingSlashOptions, trimPath, trimPathLeft, trimPathRight };
+diff --git a/dist/esm/scroll-restoration.d.ts b/dist/esm/scroll-restoration.d.ts
+index 7b2e23b51e4fba93487ab04d162a8b27ee3999b1..52a3afb43363705c35eafacf2ad279e326123b7e 100644
+--- a/dist/esm/scroll-restoration.d.ts
++++ b/dist/esm/scroll-restoration.d.ts
+@@ -26,3 +26,4 @@ export declare function getElementScrollRestorationEntry(router: AnyRouter, opti
+     getKey?: (location: ParsedLocation) => string;
+ }): ScrollRestorationEntry | undefined;
+ export declare function setupScrollRestoration(router: AnyRouter, force?: boolean): void;
++export declare function disposeRouter(router: AnyRouter): void;
+diff --git a/dist/esm/scroll-restoration.js b/dist/esm/scroll-restoration.js
+index f06f710c4a9987fcdb4b430e75127112c684fcf7..9b80cb7e968dffde52ddd77c26ee0c673cd9932e 100644
+--- a/dist/esm/scroll-restoration.js
++++ b/dist/esm/scroll-restoration.js
+@@ -90,15 +90,16 @@ function setupScrollRestoration(router, force) {
+ 		scroll.s = true;
+ 		ignoreScroll = false;
+ 		history.scrollRestoration = "manual";
+-		document.addEventListener("scroll", (event) => {
++		const onScroll = (event) => {
+ 			if (ignoreScroll) return;
+ 			trackedScrollTargets.add(event.target);
+-		}, true);
++		};
++		document.addEventListener("scroll", onScroll, true);
+ 		router.subscribe("onBeforeLoad", (event) => {
+ 			if (event.fromLocation) snapshotCurrentScrollTargets(getKey(event.fromLocation));
+ 			trackedScrollTargets.clear();
+ 		});
+-		addEventListener("pagehide", () => {
++		const onPageHide = () => {
+ 			history.scrollRestoration = "auto";
+ 			snapshotCurrentScrollTargets(getKey(router.stores.resolvedLocation.get() ?? router.stores.location.get()));
+ 			try {
+@@ -106,10 +107,18 @@ function setupScrollRestoration(router, force) {
+ 			} catch {
+ 				if (process.env.NODE_ENV !== "production") console.warn("[ts-router] Could not persist scroll restoration state to sessionStorage.");
+ 			}
+-		});
+-		addEventListener("pageshow", (event) => {
++		};
++		addEventListener("pagehide", onPageHide);
++		const onPageShow = (event) => {
+ 			if (event.persisted) history.scrollRestoration = "manual";
+-		});
++		};
++		addEventListener("pageshow", onPageShow);
++		scroll.c = () => {
++			document.removeEventListener("scroll", onScroll, true);
++			removeEventListener("pagehide", onPageHide);
++			removeEventListener("pageshow", onPageShow);
++			scroll.c = void 0;
++		};
+ 	}
+ 	if (scroll.r) return;
+ 	scroll.r = true;
+@@ -190,6 +199,9 @@ function setupScrollRestoration(router, force) {
+ 	});
+ }
+ //#endregion
+-export { defaultGetScrollRestorationKey, getElementScrollRestorationEntry, setupScrollRestoration, storageKey };
++function disposeRouter(router) {
++	router._scroll.c?.();
++}
++export { defaultGetScrollRestorationKey, disposeRouter, getElementScrollRestorationEntry, setupScrollRestoration, storageKey };
+ 
+ //# sourceMappingURL=scroll-restoration.js.map

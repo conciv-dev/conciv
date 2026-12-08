@@ -129,6 +129,7 @@ catalog:
   '@tanstack/react-router-devtools': 1.167.2
   '@tanstack/react-start': 1.169.4
   '@tanstack/router-cli': 1.167.46
+  '@tanstack/router-core': 1.171.39
   '@tanstack/router-plugin': 1.168.48
   '@tanstack/hotkeys': ^0.18.0
   '@tanstack/solid-hotkeys': ^0.17.0
@@ -349,6 +350,12 @@ minimumReleaseAgeExclude:
   - 'fumadocs-ui@16.19.8'
   - 'fumadocs-typescript@5.6.3'
 patchedDependencies:
+  # TanStack/router#8775, fixed upstream by #8908 (`disposeRouter`): `setupScrollRestoration` registers
+  # document `scroll` and window `pagehide`/`pageshow` listeners that retain the router after unmount,
+  # and `disposeRouter` removes them. The patch reaches users only because @conciv/app bundles
+  # router-core; a host-resolved copy would be unpatched. Drop it once a router-core release ships
+  # `disposeRouter`.
+  '@tanstack/router-core@1.171.39': patches/@tanstack__router-core@1.171.39.patch
   # TanStack/query#11230: cached data resolves the query resource synchronously so background refetches stop
   # re-suspending (focus loss in the composer and model search). The patch only reaches users because
   # @conciv/client bundles the one solid-query + query-core copy the widget and every plugin import; a
