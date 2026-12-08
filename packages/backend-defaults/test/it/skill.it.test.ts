@@ -40,7 +40,7 @@ describe.concurrent('skills', () => {
     })
   })
 
-  test('a skill written into the project while the engine runs is found after the rescan, listing its dot files but not its node_modules, and a watcher whose callback fails stores the failure on a watcher.failed event', async ({
+  test('a skill written into the project while the engine runs is found after the rescan, listing its dot files but not its node_modules, and a watcher whose callback fails stores the failure on a watcher.failed event, its sentence with the error of the binding as the cause', async ({
     createEngine,
     expect,
   }) => {
@@ -85,8 +85,13 @@ describe.concurrent('skills', () => {
         expect.objectContaining({
           level: 'error',
           message: 'watcher.failed',
-          data: expect.objectContaining({action: 'watcher.failed'}),
-          error: expect.stringContaining('the watcher binding lost'),
+          data: expect.objectContaining({
+            action: 'watcher.failed',
+            error: expect.objectContaining({
+              cause: expect.objectContaining({message: expect.stringContaining('the watcher binding lost')}),
+            }),
+          }),
+          error: expect.stringContaining('watcher callback failed'),
         }),
       )
   })
