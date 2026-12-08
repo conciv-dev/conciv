@@ -1,4 +1,5 @@
-import {causeFrom, startPageLog, widgetErrors} from '@conciv/errors'
+import {causeFrom, widgetErrors} from '@conciv/errors'
+import {startPageLog} from '@internal/log/client'
 import {Cause, Deferred, Effect, Exit, Fiber, Option, Ref, Scope} from 'effect'
 import type {EngineConnectionTimings} from '@conciv/client'
 import type {GrabProvider} from '@conciv/grab'

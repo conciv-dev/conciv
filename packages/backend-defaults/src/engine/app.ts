@@ -135,7 +135,7 @@ import {writePrivateFile} from './lib/dev-endpoint.js'
 import type {EngineRuntime} from './lib/logging.js'
 import {ORPCInstrumentation} from '@orpc/opentelemetry'
 import type {RequestLogger} from 'evlog'
-import * as LogSettings from '../util/observability/log-settings.js'
+import {LogSettings} from '@internal/log/server'
 import * as LogStore from '../util/observability/log-store.js'
 import type {SimulationParts} from './lib/simulation.js'
 import {

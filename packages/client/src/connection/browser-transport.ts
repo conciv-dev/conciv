@@ -1,5 +1,5 @@
 import {Effect, Exit, Layer, Scope} from 'effect'
-import {evlogLoggerLayer} from '@conciv/errors/effect-log'
+import {evlogLoggerLayer} from '@internal/log'
 import {Socket} from 'effect/socket'
 import {SOCKET_PAGE_HREF_MAX_LENGTH, SOCKET_PAGE_TITLE_MAX_LENGTH, type SocketPage} from '@conciv/protocol'
 import {

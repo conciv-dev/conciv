@@ -2,12 +2,9 @@ import * as OtelTracer from '@effect/opentelemetry/OtelTracer'
 import {Effect, Layer, Option, Result, Schema} from 'effect'
 import type {DrainContext} from 'evlog'
 import {observabilityErrors} from '@conciv/errors'
-import {evlogLoggerLayer} from '@conciv/errors/effect-log'
+import {engineLogLayer, makeRunId, Otlp, type LogSettings} from '@internal/log/server'
 import {effectiveLogs, parseRetention, type EffectiveLogs, type Retention} from '@conciv/types/config-types'
 import * as LogStore from './observability/log-store.js'
-import * as LogSettings from './observability/log-settings.js'
-import * as Otlp from './observability/otlp.js'
-import {makeRunId} from './observability/shared.js'
 
 export const Options = Schema.Struct({
   endpoint: Schema.optional(Schema.String),
@@ -27,14 +24,12 @@ function defaultRetention(): Retention {
 
 const UNSET = effectiveLogs({env: {}, project: {}, global: {}, config: {}})
 
-const OTLP_FLUSH_WAIT = '3 seconds'
-
 export function layer(
   options: Options,
   logs: EffectiveLogs = UNSET,
   retention?: Retention,
   logDrain?: (context: DrainContext) => void,
-) {
+): Layer.Layer<LogSettings.Interface | LogStore.Interface> {
   const app = {
     client: options.client ?? 'conciv',
     version: options.version ?? 'unknown',
@@ -43,28 +38,8 @@ export function layer(
   }
   const run = makeRunId()
   const tracing = Layer.unwrap(Otlp.tracingLayer(options, app, run)).pipe(Layer.catchCause(() => Layer.empty))
-  const settings = Layer.unwrap(
-    Effect.gen(function* () {
-      const store = yield* LogStore.Service
-      const otlp = Otlp.otlpDrain(options, app, run)
-      yield* Effect.addFinalizer(() =>
-        Effect.promise(async () => otlp?.flush()).pipe(Effect.timeout(OTLP_FLUSH_WAIT), Effect.ignore),
-      )
-      const drain = (context: DrainContext): void => {
-        store.drain(context)
-        otlp?.(context)
-        logDrain?.(context)
-      }
-      return LogSettings.layer(logs, {drain, service: 'conciv', environment: app.channel})
-    }),
-  )
-  const effectLogs = Layer.unwrap(
-    Effect.map(LogSettings.Service, (current) =>
-      evlogLoggerLayer({service: 'conciv-engine', source: 'engine'}, current.log),
-    ),
-  )
-  return effectLogs.pipe(
-    Layer.provideMerge(settings),
+  const store = LogStore.Service.pipe(Effect.map((current) => current.drain))
+  return engineLogLayer({otlp: options, app, run, logs, store, logDrain}).pipe(
     Layer.provideMerge(LogStore.layer(retention ?? defaultRetention())),
     Layer.provideMerge(tracing),
   )

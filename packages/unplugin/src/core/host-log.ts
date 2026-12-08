@@ -1,4 +1,4 @@
-import {startLogger} from '@conciv/errors'
+import {startLogger} from '@internal/log/server'
 import type {DrainContext} from 'evlog'
 import type {Engine} from '@conciv/backend/start'
 import {projectLogs} from '@conciv/home/log-settings'

@@ -28,6 +28,7 @@ import {engineMcpUrl} from '../../engine-login.js'
 import {rowById} from '../../sessions/session-rows.js'
 import {buildHarnessMenuEntry, buildHarnessMeta, sessionsRouter, streamHarnessMenu} from './sessions.js'
 import {relayEvents} from './relay-events.js'
+import {makeEngineLevelGate} from '@internal/log/server'
 import {tabsRouter} from './tabs.js'
 import * as History from '../../../core/history/history.js'
 import {credentialRouter} from './credential.js'
@@ -37,7 +38,6 @@ import {runsRouter} from './runs.js'
 import {readProject} from '../../lib/project.js'
 import {
   admitOutsideCall,
-  makeEngineLevelGate,
   makeHubAdmission,
   makeSessionOs,
   makeToolCallOs,

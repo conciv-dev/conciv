@@ -1,12 +1,12 @@
 import {isEqual} from 'es-toolkit'
 import {Context, Effect, Layer, Stream, SubscriptionRef} from 'effect'
-import {createLogger, isLevelEnabled, type DrainContext, type LogLevel, type WideEvent} from 'evlog'
+import {createLogger, isLevelEnabled, type DrainContext, type LogLevel, type RequestLogger, type WideEvent} from 'evlog'
 import {redactEvent, resolveRedactConfig, runEnrichAndDrain, type BaseEvlogOptions} from 'evlog/toolkit'
 import {z} from 'zod'
-import {LOG_REDACTION} from '@conciv/errors'
 import {EventLevel} from '@conciv/protocol'
-import type {EvlogWrite} from '@conciv/errors/effect-log'
 import type {EffectiveLogs} from '@conciv/types/config-types'
+import type {EvlogWrite} from '../effect-log.js'
+import {LOG_REDACTION} from '../start-logger.js'
 import {jsonText} from './shared.js'
 
 export type LogDrain = (context: DrainContext) => void
@@ -50,6 +50,10 @@ export function callLevel(context: Readonly<Record<string, unknown>>): LogLevel 
   if (call?.error !== undefined) return 'error'
   if (logged.has('warn')) return 'warn'
   return 'info'
+}
+
+export function discardBelowLevel(logger: RequestLogger, logs: EffectiveLogs): void {
+  if (!kept(logs, callLevel(logger.getContext()))) logger.discard()
 }
 
 function replaceFields(event: WideEvent, fields: Readonly<Record<string, unknown>>): void {

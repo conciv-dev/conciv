@@ -22,10 +22,6 @@
     ".": {
       "types": "./dist/errors.d.ts",
       "import": "./dist/errors.js"
-    },
-    "./effect-log": {
-      "types": "./dist/effect-log.d.ts",
-      "import": "./dist/effect-log.js"
     }
   },
   "publishConfig": {
@@ -39,7 +35,6 @@
     "attw": "attw --pack . --profile esm-only"
   },
   "dependencies": {
-    "effect": "catalog:",
     "evlog": "catalog:"
   },
   "devDependencies": {

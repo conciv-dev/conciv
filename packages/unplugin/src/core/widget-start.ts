@@ -1,11 +1,11 @@
 /// <reference lib="dom" />
-import {startPageLog} from '@conciv/errors'
-import {log} from 'evlog'
+import {startPageLog} from '@internal/log/client'
+import {log} from '@internal/log'
 import {readLogLevel, readLogRedact, type LogLevel} from '@conciv/types/config-types'
 import {consumeMagicLinkCode} from '@conciv/client/magic-link'
 
 export function logWidgetFailure(error: unknown): void {
-  log.error({action: 'widget', message: 'the widget failed to start', error})
+  log.error('the widget failed to start', {action: 'widget', cause: error})
 }
 
 async function mountWidget(logLevel: LogLevel, logRedact: boolean, loginCode: string | undefined): Promise<void> {

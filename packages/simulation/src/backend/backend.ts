@@ -1,6 +1,6 @@
 import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
 import {Config, ConfigProvider, Effect, Exit, Layer, Scope, type FileSystem} from 'effect'
-import {evlogLoggerLayer} from '@conciv/errors/effect-log'
+import {evlogLoggerLayer} from '@internal/log'
 import type {HttpClient} from 'effect/http'
 import type {Plugin, Services} from '@conciv/backend-plugin-api/effect/plugin'
 import type {HarnessAdapter} from '@conciv/harness'

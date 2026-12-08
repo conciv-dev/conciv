@@ -1,7 +1,6 @@
 import type {Tracer} from '../../../ai.js'
 import type * as Identifier from '@conciv/protocol/schema/identifier'
 import {middlewareGen, type EffectWrapOptions, type WithEffectContext} from '@orpc/effect'
-import {getEvlogLogger, type EvlogLoggerContext} from '@orpc/evlog'
 import {implement, type ORPCError, type Implementer} from '@orpc/server'
 import {answerCatalogErrors, contract, isCatalogError} from '@conciv/protocol'
 import {z} from 'zod'
@@ -24,7 +23,6 @@ import type {McpVars} from '../mcp.js'
 import type {ProjectDeps} from '../../lib/project.js'
 import {Context, Effect, Option, type ManagedRuntime} from 'effect'
 import type {AuditableLogger, EvlogError, RequestLogger} from 'evlog'
-import {EvlogLogger} from 'evlog/effect'
 import type * as Tab from '@conciv/backend-app-api/core/tab'
 import type * as Job from '@conciv/backend-app-api/core/job'
 import type * as History from '../../../core/history/history.js'
@@ -54,7 +52,7 @@ import type {PermissionAnswer} from '../../runtime/permission-cards.js'
 import type * as EventFeed from '../../event-feed.js'
 import type {PersistentPtys} from '../../pty/persistent-ptys.js'
 import type {EngineRuntime} from '../../lib/logging.js'
-import * as LogSettings from '../../../util/observability/log-settings.js'
+import {EvlogLogger, type EvlogLoggerContext, type LogSettings} from '@internal/log/server'
 import type * as LogStore from '../../../util/observability/log-store.js'
 import {engineErrors, sessionErrors, tabErrors} from '@conciv/errors'
 
@@ -274,16 +272,6 @@ const OUTSIDE_WIDGET_LOG_REFUSAL = "outside agents can't write the widget's logs
 const WIDGET_HISTORY_PROCEDURES: readonly string[] = ['history.read', 'history.append']
 
 const OUTSIDE_WIDGET_HISTORY_REFUSAL = "outside agents can't read or write the widget's history"
-
-export function makeEngineLevelGate() {
-  return middlewareGen<EngineRpcContext>(function* ({context, next}) {
-    const result = yield* next()
-    const logger = getEvlogLogger(context)
-    const logs = (yield* LogSettings.Service).read()
-    if (logger !== undefined && !LogSettings.kept(logs, LogSettings.callLevel(logger.getContext()))) logger.discard()
-    return result
-  })
-}
 
 export function makeHubAdmission(deps: RpcDeps) {
   return middlewareGen<EngineRpcContext>(function* ({context, next, path}, input) {

@@ -66,7 +66,7 @@ function readEvent(options: Logger.Options<unknown>, fields: Fields): Fields {
   }
 }
 
-export function evlogLogger(fields: Fields = {}, write: EvlogWrite = writeGlobal): Logger.Logger<unknown, void> {
+function evlogLogger(fields: Fields = {}, write: EvlogWrite = writeGlobal): Logger.Logger<unknown, void> {
   return Logger.make((options) => {
     const level = LEVELS[options.logLevel]
     if (level !== undefined) write(level, readEvent(options, fields))

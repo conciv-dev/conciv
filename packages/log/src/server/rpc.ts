@@ -1,0 +1,37 @@
+import {middlewareGen, type WithEffectContext} from '@orpc/effect'
+import {EvlogHandlerPlugin, getEvlogLogger, type EvlogLoggerContext} from '@orpc/evlog'
+import type {Context} from '@orpc/server'
+import type {EnrichContext} from 'evlog'
+import {z} from 'zod'
+import * as LogSettings from './log-settings.js'
+
+export {getEvlogLogger as requestLogger, type EvlogLoggerContext} from '@orpc/evlog'
+export {EvlogLogger} from 'evlog/effect'
+
+const RpcEventSchema = z.object({rpc: z.object({method: z.string()})})
+
+function titledRpcEvent({event}: EnrichContext): void {
+  const method = RpcEventSchema.safeParse(event).data?.rpc.method
+  if (event['message'] === undefined && method !== undefined) event['message'] = `rpc ${method}`
+}
+
+export function rpcEventsPlugin<T extends Context>(events: LogSettings.RpcEvents = {}): EvlogHandlerPlugin<T> {
+  return new EvlogHandlerPlugin<T>({
+    logAbort: true,
+    ...events,
+    enrich: async (context) => {
+      titledRpcEvent(context)
+      await events.enrich?.(context)
+    },
+  })
+}
+
+export function makeEngineLevelGate() {
+  return middlewareGen<EvlogLoggerContext & WithEffectContext<LogSettings.Interface>>(function* ({context, next}) {
+    const result = yield* next()
+    const logger = getEvlogLogger(context)
+    const logs = (yield* LogSettings.Service).read()
+    if (logger !== undefined) LogSettings.discardBelowLevel(logger, logs)
+    return result
+  })
+}

@@ -5,9 +5,8 @@ import {RPCHandler as WebsocketRPCHandler, type WebSocketLike} from '@orpc/serve
 import type {Context, MiddlewareHandler} from 'hono'
 import type {WSContext, WSEvents, WSMessageReceive} from 'hono/ws'
 import type {RPCHandlerCodecOptions, StandardHandlerOptions} from '@orpc/server/standard'
-import {EvlogHandlerPlugin, getEvlogLogger, type EvlogLoggerContext} from '@orpc/evlog'
-import type {EnrichContext, RequestLogger} from 'evlog'
-import type {BaseEvlogOptions} from 'evlog/toolkit'
+import type {RequestLogger} from 'evlog'
+import {requestLogger, rpcEventsPlugin, type EvlogLoggerContext, type LogSettings} from '@internal/log/server'
 import {valid} from 'semver'
 import {z} from 'zod'
 import {serveErrors} from '@conciv/errors'
@@ -121,36 +120,18 @@ function abortedOnLeave(signal: AbortSignal | undefined): AbortSignal | undefine
   return left.signal
 }
 
-const RpcEventSchema = z.object({rpc: z.object({method: z.string()})})
-
-function titledRpcEvent({event}: EnrichContext): void {
-  const method = RpcEventSchema.safeParse(event).data?.rpc.method
-  if (event['message'] === undefined && method !== undefined) event['message'] = `rpc ${method}`
-}
-
 type RpcCallContext = (logger: RequestLogger | undefined) => Promise<object>
 
 type RpcHandlerSetup = {
   callContext?: RpcCallContext
-  events?: Pick<BaseEvlogOptions, 'drain' | 'enrich' | 'exclude'>
-}
-
-function rpcEventsPlugin(events: RpcHandlerSetup['events'] = {}): EvlogHandlerPlugin<ServeContext> {
-  return new EvlogHandlerPlugin<ServeContext>({
-    logAbort: true,
-    ...events,
-    enrich: async (context) => {
-      titledRpcEvent(context)
-      await events.enrich?.(context)
-    },
-  })
+  events?: LogSettings.RpcEvents
 }
 
 function rpcHandlerOptions(setup: RpcHandlerSetup, streams?: SocketStreams): RpcHandlerOptions {
   const {callContext} = setup
   return {
     errorStatusMap: ENGINE_ERROR_STATUS,
-    plugins: [rpcEventsPlugin(setup.events)],
+    plugins: [rpcEventsPlugin<ServeContext>(setup.events)],
     routingInterceptors: [
       async (options) =>
         options.next({
@@ -160,7 +141,7 @@ function rpcHandlerOptions(setup: RpcHandlerSetup, streams?: SocketStreams): Rpc
             ...options.context,
             headers: {...options.context.headers, ...options.request.headers},
             clientVersion: readClientVersion(options.request.headers),
-            ...(await callContext?.(getEvlogLogger(options.context))),
+            ...(await callContext?.(requestLogger(options.context))),
           },
         }),
     ],

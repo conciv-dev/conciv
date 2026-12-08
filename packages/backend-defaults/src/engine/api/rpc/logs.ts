@@ -1,11 +1,10 @@
 import {handlerGen} from '@orpc/effect'
-import {getEvlogLogger} from '@orpc/evlog'
 import type {ContractedRouter} from '@orpc/server'
 import {Clock, Effect, Stream} from 'effect'
 import type {contract} from '@conciv/protocol'
 import {clientEventFields} from '@internal/logs-query/client-event'
 import * as Logs from '@internal/logs-query/logs'
-import * as LogSettings from '../../../util/observability/log-settings.js'
+import {LogSettings, requestLogger} from '@internal/log/server'
 import * as LogStore from '../../../util/observability/log-store.js'
 import {os, type EngineRpcContext} from './mount.js'
 import {relayEvents} from './relay-events.js'
@@ -34,7 +33,7 @@ export function logsRouter(): ContractedRouter<typeof contract.logs, EngineRpcCo
         const settings = yield* LogSettings.Service
         input.events.forEach((event) => settings.log(event.level, clientEventFields(event, now)))
         yield* (yield* LogStore.Service).flush
-        getEvlogLogger(context)?.discard()
+        requestLogger(context)?.discard()
         return {ok: true as const}
       }),
     ),

@@ -4,7 +4,7 @@ import {text} from 'node:stream/consumers'
 import {fileURLToPath} from 'node:url'
 import {describe, expect, test} from 'vitest'
 import {tempDir} from '@internal/vitest-config/temp-dir'
-import {resource} from '../../src/util/observability/otlp.js'
+import {Otlp} from '@internal/log/server'
 
 describe('resource', () => {
   const withResourceAttributes = test.extend<{setResourceAttributes: (value: string) => void}>({
@@ -26,7 +26,7 @@ describe('resource', () => {
       'service.namespace=anomalyco,team=platform%2Cobservability,label=hello%3Dworld,key%2Fname=value%20here',
     )
 
-    expect(resource().attributes).toMatchObject({
+    expect(Otlp.resource().attributes).toMatchObject({
       'service.namespace': 'anomalyco',
       team: 'platform,observability',
       label: 'hello=world',
@@ -37,20 +37,20 @@ describe('resource', () => {
   withResourceAttributes('drops OTEL resource attributes when any entry is invalid', ({setResourceAttributes}) => {
     setResourceAttributes('service.namespace=anomalyco,broken')
 
-    expect(resource().attributes['service.namespace']).toBeUndefined()
-    expect(resource().attributes['conciv.client']).toBeDefined()
+    expect(Otlp.resource().attributes['service.namespace']).toBeUndefined()
+    expect(Otlp.resource().attributes['conciv.client']).toBeDefined()
   })
 
   withResourceAttributes('keeps built-in attributes when env values conflict', ({setResourceAttributes}) => {
     setResourceAttributes('conciv.client=web,service.instance.id=override,service.namespace=anomalyco')
 
     const app = {client: 'cli', version: '1.2.3', channel: 'beta'}
-    expect(resource(app).attributes).toMatchObject({
+    expect(Otlp.resource(app).attributes).toMatchObject({
       'conciv.client': 'cli',
       'service.namespace': 'anomalyco',
     })
-    expect(resource(app).attributes['service.instance.id']).not.toBe('override')
-    expect(resource(app).attributes['conciv.run']).toMatch(/^[0-9a-f]{8}$/)
+    expect(Otlp.resource(app).attributes['service.instance.id']).not.toBe('override')
+    expect(Otlp.resource(app).attributes['conciv.run']).toMatch(/^[0-9a-f]{8}$/)
   })
 })
 

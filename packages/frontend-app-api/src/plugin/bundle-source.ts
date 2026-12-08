@@ -1,4 +1,4 @@
-import {log, type EvlogError} from 'evlog'
+import type {EvlogError} from 'evlog'
 import {isEqual, uniqBy} from 'es-toolkit'
 import {observable, untrack, type Accessor} from 'solid-js'
 import {z} from 'zod'
@@ -22,7 +22,7 @@ import {
   Semaphore,
   Stream,
 } from 'effect'
-import {evlogLoggerLayer} from '@conciv/errors/effect-log'
+import {evlogLoggerLayer, log} from '@internal/log'
 import type {EngineConnection} from '@conciv/client'
 import type {ConcivClient} from '@conciv/client'
 import {minDelay} from '@conciv/client'
@@ -598,7 +598,7 @@ export function createBundleSource(input: {
   const enableLoaded = runtime.runPromise(driver.enableLoaded)
   const following = runtime.runSync(driver.following)
   enableLoaded.catch((error: unknown) =>
-    log.warn({action: 'plugin', message: 'the stored plugin enable state did not load', error}),
+    log.warn('the stored plugin enable state did not load', {action: 'plugin', error}),
   )
   const listen = (handle: (signal: BundleSignal) => void) => {
     const fiber = runtime.runSync(driver.listen(handle))

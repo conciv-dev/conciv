@@ -1,6 +1,5 @@
 import {Clock, Context, Deferred, Effect, Layer, PubSub, Ref, Result, Schedule, Stream} from 'effect'
 import type {DrainContext, EvlogError} from 'evlog'
-import {createDrainPipeline} from 'evlog/pipeline'
 import {omit} from 'es-toolkit'
 import {z} from 'zod'
 import type {Retention} from '@conciv/types/config-types'
@@ -17,10 +16,9 @@ import * as LogRows from '@internal/logs-query/log-rows'
 import * as Logs from '@internal/logs-query/logs'
 import type {ConcivDb} from '../../db/connection.js'
 import type {logEvents} from '../../db/schema.js'
-import type * as LogSettings from './log-settings.js'
+import {createDrainBatches, jsonText, type LogSettings} from '@internal/log/server'
 import {insertRows, logRows} from './log-query.js'
 import {forkRetentionCleanup} from '../retention.js'
-import {jsonText} from './shared.js'
 
 export interface Interface {
   readonly drain: (context: DrainContext) => void
@@ -163,7 +161,7 @@ export function layer(retention: Retention) {
           yield* save(db, batch.map(extractRow))
         })
 
-      const batches = createDrainPipeline<DrainContext>({
+      const batches = createDrainBatches<DrainContext>({
         onDropped: (events) => Effect.runSync(Ref.update(dropped, (count) => count + events.length)),
       })((batch) => run(store(batch).pipe(Effect.withTracerEnabled(false))))
 

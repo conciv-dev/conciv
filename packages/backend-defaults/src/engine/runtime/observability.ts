@@ -5,10 +5,9 @@ import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
 import {Cause, Config, ConfigProvider, Effect, Layer, ManagedRuntime, Option, type Context} from 'effect'
 import corePackage from '../../../package.json' with {type: 'json'}
 import {provideGlobalRoots} from './plugin-runtime.js'
-import {loggerLayer} from 'evlog/effect'
 import type {DrainContext} from 'evlog'
 import type {EffectiveLogs, Retention} from '@conciv/types/config-types'
-import type {Interface as LogSettingsInterface} from '../../util/observability/log-settings.js'
+import type {LogSettings} from '@internal/log/server'
 import type {Interface as LogStoreInterface} from '../../util/observability/log-store.js'
 
 const OtlpExporterConfig = Config.all({
@@ -61,14 +60,11 @@ export type ObservabilityInput = {
 }
 
 function observabilityLayer(input: ObservabilityInput) {
-  return loggerLayer().pipe(
-    Layer.provideMerge(provideObservability(input)),
-    Layer.provideMerge(machineRoots(input.home, input.fallbackRoots)),
-  )
+  return provideObservability(input).pipe(Layer.provideMerge(machineRoots(input.home, input.fallbackRoots)))
 }
 
 export type EngineObservability = {
-  context: Context.Context<Global.Interface | LogSettingsInterface | LogStoreInterface>
+  context: Context.Context<Global.Interface | LogSettings.Interface | LogStoreInterface>
   tracer: Tracer | undefined
   dispose: () => Promise<void>
 }

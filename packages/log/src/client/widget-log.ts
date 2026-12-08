@@ -1,8 +1,8 @@
-import {printWidgetEvent, startPageLog} from '@conciv/errors'
 import type {DrainContext} from 'evlog'
 import {createDrainPipeline} from 'evlog/pipeline'
+import type {LogsWriteInput} from '@conciv/protocol'
 import type {LogLevel} from '@conciv/types/config-types'
-import type {EngineClient} from '../connection/rpc-client.js'
+import {printWidgetEvent, startPageLog} from './page-log.js'
 
 const BATCH_SIZE = 25
 
@@ -23,13 +23,19 @@ function undeliverable(cause: unknown): Error & {readonly retryable: false} {
   return Object.assign(new Error('the widget is gone, so its logs are not sent', {cause}), {retryable: false as const})
 }
 
+export type WidgetLogWriter = {
+  readonly logs: {
+    readonly write: (input: LogsWriteInput, options: {readonly signal: AbortSignal}) => Promise<unknown>
+  }
+}
+
 export type WidgetLogOptions = {
   readonly batchIntervalMs?: number | undefined
   readonly pageLevel?: LogLevel | undefined
   readonly pageRedact?: boolean | undefined
 }
 
-export function startWidgetLog(rpc: EngineClient, signal: AbortSignal, options: WidgetLogOptions = {}): void {
+export function startWidgetLog(rpc: WidgetLogWriter, signal: AbortSignal, options: WidgetLogOptions = {}): void {
   const drain = createDrainPipeline<DrainContext>({
     batch: {size: BATCH_SIZE, intervalMs: options.batchIntervalMs ?? BATCH_INTERVAL_MS},
     retry: {maxAttempts: MAX_ATTEMPTS},
