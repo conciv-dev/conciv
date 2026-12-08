@@ -93,6 +93,7 @@
     "@orpc/client": "catalog:",
     "@orpc/contract": "catalog:",
     "@orpc/effect": "catalog:",
+    "@orpc/evlog": "catalog:",
     "@orpc/opentelemetry": "catalog:",
     "@orpc/server": "catalog:",
     "@silvia-odwyer/photon-node": "catalog:",

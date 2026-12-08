@@ -6,7 +6,7 @@ import type {Context, MiddlewareHandler} from 'hono'
 import type {WSContext, WSEvents, WSMessageReceive} from 'hono/ws'
 import type {RPCHandlerCodecOptions, StandardHandlerOptions} from '@orpc/server/standard'
 import {EvlogHandlerPlugin, getEvlogLogger, type EvlogLoggerContext} from '@orpc/evlog'
-import type {DrainContext, EnrichContext, RequestLogger, TailSamplingContext} from 'evlog'
+import type {DrainContext, EnrichContext, RequestLogger} from 'evlog'
 import {valid} from 'semver'
 import {z} from 'zod'
 import {serveErrors} from '@conciv/errors'
@@ -132,8 +132,6 @@ type RpcCallContext = (logger: RequestLogger | undefined) => Promise<object>
 type RpcEvents = {
   readonly drain: (context: DrainContext) => void
   readonly enrich: (context: EnrichContext) => void
-  readonly keep: (context: TailSamplingContext) => void
-  readonly exclude: string[]
 }
 
 type RpcHandlerSetup = {callContext?: RpcCallContext; events?: RpcEvents}
@@ -143,8 +141,6 @@ function rpcEventsPlugin(events: RpcEvents | undefined): EvlogHandlerPlugin<Serv
   return new EvlogHandlerPlugin<ServeContext>({
     logAbort: true,
     drain: events.drain,
-    keep: events.keep,
-    exclude: events.exclude,
     enrich: (context) => {
       titledRpcEvent(context)
       events.enrich(context)

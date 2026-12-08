@@ -1,6 +1,7 @@
 import type {Tracer} from '../../../ai.js'
 import type * as Identifier from '@conciv/protocol/schema/identifier'
 import {middlewareGen, type EffectWrapOptions, type WithEffectContext} from '@orpc/effect'
+import {getEvlogLogger, type EvlogLoggerContext} from '@orpc/evlog'
 import {implement, type ORPCError, type Implementer} from '@orpc/server'
 import {answerCatalogErrors, contract, isCatalogError} from '@conciv/protocol'
 import {z} from 'zod'
@@ -91,7 +92,7 @@ export type EngineServices =
 
 export type PluginHost = ManagedRuntime.ManagedRuntime<EngineServices, never>
 
-export type EngineRpcContext = RpcContext & WithEffectContext<EngineServices>
+export type EngineRpcContext = RpcContext & EvlogLoggerContext & WithEffectContext<EngineServices>
 
 export type ChatContext = {
   defaultHarness: HarnessAdapter
@@ -168,7 +169,6 @@ export function makeCallContext(
 ): (logger: RequestLogger | undefined) => Promise<WithEffectContext<EngineServices>> {
   return async (logger) => {
     const services = await host.context()
-    if (logger !== undefined) Context.get(services, LogSettings.Service).rpc.start(logger)
     const call = logger !== undefined && isAuditable(logger) ? Context.add(services, EvlogLogger, logger) : services
     return {'effect/context': call, 'effect/wrap': wrapEngineEffect}
   }
@@ -274,6 +274,16 @@ const OUTSIDE_WIDGET_LOG_REFUSAL = "outside agents can't write the widget's logs
 const WIDGET_HISTORY_PROCEDURES: readonly string[] = ['history.read', 'history.append']
 
 const OUTSIDE_WIDGET_HISTORY_REFUSAL = "outside agents can't read or write the widget's history"
+
+export function makeEngineLevelGate() {
+  return middlewareGen<EngineRpcContext>(function* ({context, next}) {
+    const result = yield* next()
+    const logger = getEvlogLogger(context)
+    const logs = (yield* LogSettings.Service).read()
+    if (logger !== undefined && !LogSettings.kept(logs, LogSettings.callLevel(logger.getContext()))) logger.discard()
+    return result
+  })
+}
 
 export function makeHubAdmission(deps: RpcDeps) {
   return middlewareGen<EngineRpcContext>(function* ({context, next, path}, input) {
