@@ -31,7 +31,7 @@ export function bandFilter(part: BandPart): string {
   return `url(#${bandId(part)})`
 }
 
-export function BandFilter(props: {part: BandPart; bend: Bend; box: Box; drawer: Box}): JSX.Element {
+export function BandFilter(props: {part: BandPart; bend: Bend; box: Box; drawer: Box; reach: number}): JSX.Element {
   const map = createMemo(() => bandMap(props))
   const href = createMemo(() => map().href)
   const channel = (axis: 'x' | 'y') => (map().across === axis ? 'R' : 'B')

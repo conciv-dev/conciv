@@ -9,6 +9,7 @@ import type {Side} from '../launcher/place.js'
 import type {PlaceApi} from '../launcher/place/place.types.js'
 import type {Axis, PanelSize} from './size.js'
 import {BandFilter, bandFilter, type Band} from './band.js'
+import {shadowReach} from './bend.js'
 
 const PANEL_BASE = 'fixed flex flex-col text-chat-text font-normal text-chat-body leading-chat font-chat container-size'
 const PANEL_CARD = 'bg-chat-bg border border-chat-line rounded-chat-lg shadow-chat-lg'
@@ -135,18 +136,35 @@ export function panelRulers(options: {place: PanelPlace; look: PanelLook}): Rule
   return look === 'float' ? place.size.offered().filter(isRulerAxis) : []
 }
 
-export function PanelBend(props: {place: PanelPlace}): JSX.Element {
+export function PanelBend(props: {place: PanelPlace; panel: () => HTMLElement | undefined}): JSX.Element {
   const boxes = () => props.place.boxes()
   return (
     <Show when={props.place.band.shown(props.place.dock.drawer())}>
-      {(bend) => (
-        <>
-          <BandFilter part="panel" bend={bend()} box={boxes().panel.box} drawer={boxes().panel.box} />
-          <Show when={boxes().launcher.foot}>
-            <BandFilter part="foot" bend={bend()} box={boxes().launcher.box} drawer={boxes().panel.box} />
-          </Show>
-        </>
-      )}
+      {(bend) => {
+        const panel = props.panel()
+        const shadow = panel ? shadowReach(getComputedStyle(panel).boxShadow) : 0
+        const depth = () => Math.abs(bend().depth)
+        return (
+          <>
+            <BandFilter
+              part="panel"
+              bend={bend()}
+              box={boxes().panel.box}
+              drawer={boxes().panel.box}
+              reach={depth() + shadow}
+            />
+            <Show when={boxes().launcher.foot}>
+              <BandFilter
+                part="foot"
+                bend={bend()}
+                box={boxes().launcher.box}
+                drawer={boxes().panel.box}
+                reach={depth()}
+              />
+            </Show>
+          </>
+        )
+      }}
     </Show>
   )
 }

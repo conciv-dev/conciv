@@ -14,7 +14,6 @@ const BANDS: Record<TriggerEdge, Band> = {
   right: {along: 'y', across: 'x', toward: -1, start: 'top', length: 'height'},
 }
 const HALF_STOPS = 16
-const BAND_REACH = 40
 
 function toScreen(band: Band, local: {along: number; across: number}): {x: number; y: number} {
   const point = {x: 0, y: 0}
@@ -30,8 +29,19 @@ export function bentBox(options: {box: Box; bend: Bend | null}): Box {
   return {...box, left: box.left + shift.x, top: box.top + shift.y}
 }
 
-export function bandMap(options: {bend: Bend; box: Box; drawer: Box}): BandMap {
-  const {bend, box, drawer} = options
+export function shadowReach(boxShadow: string): number {
+  const shadows = boxShadow.split(/,(?![^(]*\))/).filter((shadow) => !shadow.includes('inset'))
+  const reaches = shadows.map((shadow) => {
+    const [x = 0, y = 0, blur = 0, spread = 0] = [...shadow.matchAll(/(-?\d*\.?\d+)px/g)].map((match) =>
+      Number(match[1]),
+    )
+    return Math.max(Math.abs(x), Math.abs(y)) + blur + Math.max(0, spread)
+  })
+  return Math.max(0, ...reaches)
+}
+
+export function bandMap(options: {bend: Bend; box: Box; drawer: Box; reach: number}): BandMap {
+  const {bend, box, drawer, reach} = options
   const band = BANDS[bend.edge]
   const length = drawer[band.length]
   const offset = drawer[band.start] - box[band.start]
@@ -45,8 +55,7 @@ export function bandMap(options: {bend: Bend; box: Box; drawer: Box}): BandMap {
   })
   const from = toScreen(band, {along: offset, across: 0})
   const to = toScreen(band, {along: offset + length, across: 0})
-  const grown = 2 * BAND_REACH
-  const region = {x: -BAND_REACH, y: -BAND_REACH, width: box.width + grown, height: box.height + grown}
+  const region = {x: -reach, y: -reach, width: box.width + 2 * reach, height: box.height + 2 * reach}
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${region.x} ${region.y} ${region.width} ${region.height}" preserveAspectRatio="none"><linearGradient id="r" gradientUnits="userSpaceOnUse" x1="${from.x}" y1="${from.y}" x2="${to.x}" y2="${to.y}">${stops.join('')}</linearGradient><rect x="${region.x}" y="${region.y}" width="${region.width}" height="${region.height}" fill="url(#r)"/></svg>`
   return {href: `data:image/svg+xml,${encodeURIComponent(svg)}`, across: band.across, region}
 }

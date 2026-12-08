@@ -97,7 +97,7 @@ function PanelLayout(): JSX.Element {
               <Outlet />
             </PluginServerCover>
           </PanelClip>
-          <PanelBend place={place} />
+          <PanelBend place={place} panel={panelChrome.panel} />
         </section>
       </PanelFocusTrap>
     </Show>
