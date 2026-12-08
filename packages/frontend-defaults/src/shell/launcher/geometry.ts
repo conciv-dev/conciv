@@ -194,12 +194,15 @@ export function launcherAround(options: {panel: Box; launcher: Size; side: Side;
   }
 }
 
-export function stacks(options: {launcher: Box; panel: Size; viewport: Size}): boolean {
-  const {launcher, panel, viewport} = options
-  const height = Math.min(panel.height, Math.max(0, viewport.height - GUTTER * 2))
+export function stackRoom({launcher, viewport}: {launcher: Box; viewport: Size}): number {
   const above = launcher.top - GAP - GUTTER
   const below = viewport.height - GUTTER - (launcher.top + launcher.height + GAP)
-  return height <= above || height <= below
+  return Math.max(above, below)
+}
+
+export function stacks(options: {launcher: Box; panel: Size; viewport: Size}): boolean {
+  const {launcher, panel, viewport} = options
+  return Math.min(panel.height, Math.max(0, viewport.height - GUTTER * 2)) <= stackRoom({launcher, viewport})
 }
 
 export function panelBeside({

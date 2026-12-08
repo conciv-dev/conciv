@@ -3,7 +3,7 @@ import {z} from 'zod'
 import {useFloatingPanel, type FloatingPanelAxis} from '@conciv/ui-kit-system'
 import {clamp} from 'es-toolkit'
 import {PANEL} from '@internal/uno-preset/panel'
-import {GUTTER, isSideEdge, type TriggerEdge} from '../launcher/geometry.js'
+import {GUTTER, isSideEdge, stackRoom, type TriggerEdge} from '../launcher/geometry.js'
 import {DOCK_MAX_FRACTION, type DockHost} from './dock.js'
 import type {Kept} from '../launcher/kept.js'
 import {remToPx, viewportHeight, type LauncherLayout, type Size} from '../launcher/layout.js'
@@ -88,11 +88,30 @@ export function createPanelSize(options: {
       : {width: viewport().width, height: dock.size(look)}
   }
 
+  const launcherIn = () => ({launcher: boxes().launcher.box, viewport: viewport()})
+  const besideLauncher = (): boolean => {
+    const panel = placed()
+    const {launcher} = launcherIn()
+    return panel.top < launcher.top + launcher.height && panel.top + panel.height > launcher.top
+  }
+
+  const floatingRoom = (): Size => {
+    const panel = placed()
+    const {width, height} = viewport()
+    return {
+      width: Math.max(
+        0,
+        panel.horizontal === 'right' ? panel.left + panel.width - GUTTER : width - GUTTER - panel.left,
+      ),
+      height: Math.max(0, panel.vertical === 'above' ? panel.top + panel.height - GUTTER : height - GUTTER - panel.top),
+    }
+  }
+
   const max = createMemo((): Size => {
     const look = mode()
     const {width, height} = viewport()
     if (look === 'sheet') return {width, height: Math.max(0, height - GUTTER)}
-    if (look === 'float') return {width: Math.max(0, width - GUTTER * 2), height: Math.max(0, height - GUTTER * 2)}
+    if (look === 'float') return floatingRoom()
     return isSideEdge(look) ? {width: width * DOCK_MAX_FRACTION, height} : {width, height: height * DOCK_MAX_FRACTION}
   })
 
@@ -100,8 +119,10 @@ export function createPanelSize(options: {
     const look = mode()
     const limits = max()
     const float = panelMin()
-    if (look === 'float')
-      return {width: Math.min(float.width, limits.width), height: Math.min(float.height, limits.height)}
+    if (look === 'float') {
+      const shortest = besideLauncher() ? Math.max(float.height, stackRoom(launcherIn()) + HALF_PIXEL) : float.height
+      return {width: Math.min(float.width, limits.width), height: Math.min(shortest, limits.height)}
+    }
     if (look === 'sheet') return {width: limits.width, height: Math.min(float.height, limits.height)}
     const minimum = dock.minSize()
     return isSideEdge(look)

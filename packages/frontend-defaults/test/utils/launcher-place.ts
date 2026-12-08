@@ -3,6 +3,7 @@ import {userEvent as browserUserEvent} from 'vitest/browser'
 import {cleanup, screen} from '@solidjs/testing-library'
 import type {UserEvent} from '@testing-library/user-event'
 import type {ConcivSettingsInit} from '@conciv/types/config-types'
+import {recordSettling} from './frames.js'
 import {mountShell} from './mount-shell.js'
 import {returningUser} from './returning-user.js'
 
@@ -70,6 +71,25 @@ export async function recordRulers(panel: Element, handle: Element, action: () =
   await action()
   ended.at = performance.now()
   return sampled
+}
+
+export async function mountCornered(size: {width: number; height: number}): Promise<HTMLElement> {
+  cleanup()
+  const side = {vertical: 'above', horizontal: 'left'}
+  const spot = {kind: 'corner', corner: 'bottom-left'}
+  await mountShell({
+    engine: returningUser({'panel-size': size, 'launcher-spot': {kind: 'floating', spot, side}}),
+    settings: SETTINGS,
+  })
+  return screen.findByRole('dialog', PANEL)
+}
+
+export async function recordResize(action: () => Promise<unknown>) {
+  const frames = await recordSettling([PANEL.name], action, {settleMs: 200, stillFrames: 4, mostMs: 4000})
+  return frames.flatMap((frame) => {
+    const box = frame[PANEL.name]?.box
+    return box ? [{left: Math.round(box.left), top: Math.round(box.top), bottom: Math.round(box.top + box.height)}] : []
+  })
 }
 
 export async function dragTo(target: Element, ...path: Point[]): Promise<void> {

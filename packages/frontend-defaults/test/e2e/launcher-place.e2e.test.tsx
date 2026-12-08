@@ -18,9 +18,11 @@ import {
   dragTo,
   edgesOn,
   letGo,
+  mountCornered,
   pointAway,
   pressAndMove,
   reload,
+  recordResize,
   recordRulers,
   rulersBy,
 } from '../utils/launcher-place.js'
@@ -421,6 +423,39 @@ describe('docking on every edge and leaving the dock', () => {
     const narrowest = await screen.findByRole('dialog', PANEL)
     await expect.poll(() => boxOn(narrowest)).toEqual({left: 0, top: 0, width: 192, height: 800})
     expect(screen.getByRole('separator', {name: 'Resize chat width', value: {now: 192}})).toBeVisible()
+
+    await page.viewport(905, 855)
+    const tall = await mountCornered({width: 792, height: 690})
+    const stacked = {left: 16, top: 89, width: 792, height: 690}
+    await expect.poll(() => boxOn(tall)).toEqual(stacked)
+    const grip = centreOn(screen.getByLabelText('Resize chat corner'))
+    const pulls = [20, 40, 60, 80, 100, 120, 140].map((by) => ({x: grip.x + by / 10, y: grip.y - by}))
+    const growing = await recordResize(async () => {
+      await pressAndMove(screen.getByLabelText('Resize chat corner'))
+      for (const pointer of pulls) {
+        await browserUserEvent.pointer([{coords: pointer}])
+        const top = Math.max(stacked.top + pointer.y - grip.y, 16)
+        const width = stacked.width + pointer.x - grip.x
+        await expect.poll(() => boxOn(tall)).toEqual({left: 16, top, width, height: 779 - top})
+      }
+      await letGo()
+    })
+    expect(growing.length).toBeGreaterThan(pulls.length)
+    expect(growing.filter((shown) => shown.left !== 16 || shown.bottom !== 779 || shown.top < 16)).toEqual([])
+    expect(boxOn(button('Minimize conciv chat'))).toEqual({left: 16, top: 787, width: 52, height: 52})
+    await reload()
+    await expect
+      .poll(() => boxOn(screen.getByRole('dialog', PANEL)))
+      .toEqual({left: 16, top: 16, width: 806, height: 763})
+
+    const beside = await mountCornered({width: 792, height: 800})
+    await expect.poll(() => boxOn(beside)).toEqual({left: 76, top: 39, width: 792, height: 800})
+    const away = centreOn(screen.getByRole('separator', {name: 'Resize chat height'}))
+    const shrinking = await recordResize(() =>
+      dragTo(screen.getByRole('separator', {name: 'Resize chat height'}), {...away, y: away.y + 100}),
+    )
+    expect(shrinking.filter((shown) => shown.left !== 76 || shown.bottom !== 839)).toEqual([])
+    expect(boxOn(beside).height).toBeGreaterThan(763)
   })
 })
 
