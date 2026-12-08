@@ -38,12 +38,6 @@ function sameInput(a: Input, b: Input): boolean {
   return a.mode === b.mode && a.key === b.key
 }
 
-function isEditable(node: EventTarget | undefined): boolean {
-  if (!(node instanceof Element)) return false
-  if (node instanceof HTMLElement && node.isContentEditable) return true
-  return node.localName === 'input' || node.localName === 'textarea'
-}
-
 function activeWithin(launcher: Element): Element | null {
   const root = launcher.getRootNode()
   if (root instanceof ShadowRoot) return document.activeElement === root.host ? root.activeElement : null
@@ -66,8 +60,6 @@ export function createLauncherLayout() {
     {equals: sameSize},
   )
   const narrow = createMediaQuery(SHEET_MEDIA_QUERY)
-  const [visible, setVisible] = createSignal(document.visibilityState === 'visible')
-  makeEventListener(document, 'visibilitychange', () => setVisible(document.visibilityState === 'visible'))
   const [fontsReady, setFontsReady] = createSignal(document.fonts.status === 'loaded')
   const readFonts = (): void => {
     setFontsReady(document.fonts.status === 'loaded')
@@ -76,7 +68,6 @@ export function createLauncherLayout() {
   makeEventListener(document.fonts, 'loadingdone', readFonts)
   const [held, setHeld] = createSignal(false)
   const [input, setInput] = createSignal<Input>({mode: 'pointer', key: ''}, {equals: sameInput})
-  const [typing, setTyping] = createSignal(false)
   const [focusCheck, setFocusCheck] = createSignal<HoldAt | null>(null)
   const hosts: {main: HTMLElement | null; frames: Set<HTMLElement>} = {main: null, frames: new Set()}
 
@@ -106,27 +97,6 @@ export function createLauncherLayout() {
   makeEventListener(document, 'pointerdown', markPointer, {capture: true})
   makeEventListener(document, 'pointermove', markPointer, {capture: true, passive: true})
 
-  const insideHost = (event: Event): boolean => {
-    const path = event.composedPath()
-    return everyHost().some((each) => path.includes(each))
-  }
-  makeEventListener(
-    document,
-    'focusin',
-    (event: FocusEvent) => {
-      if (insideHost(event)) setTyping(isEditable(event.composedPath()[0]))
-    },
-    {capture: true},
-  )
-  makeEventListener(
-    document,
-    'focusout',
-    (event: FocusEvent) => {
-      if (insideHost(event)) setTyping(false)
-    },
-    {capture: true},
-  )
-
   const host = (element: HTMLElement): void => {
     hosts.main = element
     element.setAttribute(INPUT_ATTRIBUTE, untrack(input).mode)
@@ -137,7 +107,6 @@ export function createLauncherLayout() {
     element.setAttribute(INPUT_ATTRIBUTE, untrack(input).mode)
     return () => {
       hosts.frames.delete(element)
-      if (element.shadowRoot?.activeElement) setTyping(false)
     }
   }
 
@@ -171,10 +140,8 @@ export function createLauncherLayout() {
   return {
     viewport,
     narrow,
-    visible,
     fontsReady,
     held,
-    typing,
     input,
     animateNext: markPointer,
     hold,

@@ -8,6 +8,7 @@ import {
   trackPointerMove,
 } from '@zag-js/dom-query'
 import {isEqual} from 'es-toolkit'
+import {prefersReducedMotion} from '@conciv/ui-kit-system'
 import {LAUNCHER_SIZE, mascotBox, pointSpot, readSide, spotBox, type TriggerCorner} from '../geometry.js'
 import {readHome, type Place, type Spot} from '../place.js'
 import * as dom from './place.dom.js'
@@ -19,10 +20,6 @@ const FRAME_MS = 1000 / 60
 export const NUDGE = 16
 
 type PlaceParams = Params<PlaceSchema>
-
-function prefersReduced({scope}: Pick<PlaceParams, 'scope'>): boolean {
-  return scope.getWin().matchMedia('(prefers-reduced-motion: reduce)').matches
-}
 
 function dragInputs({context, prop}: PlaceParams) {
   const value = context.get('value')
@@ -277,7 +274,7 @@ const machine = createMachine<PlaceSchema>({
         const {value, path} = releasePlace({
           ...inputs,
           drag,
-          throwPlays: !prefersReduced(params),
+          throwPlays: !prefersReducedMotion(),
           magnetic: prop('magnetic') || event.shift,
           t: event.t,
         })
