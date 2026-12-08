@@ -1,0 +1,139 @@
+import {matchesGlob} from 'node:path'
+import {isIdentifier} from './ast-walk.js'
+
+const MODULE_SOURCES = {'effect/Effect': 'Effect', 'effect/Logger': 'Logger', 'effect/References': 'References'}
+const EFFECT_NAMES = ['Effect', 'Logger', 'References']
+const EFFECT_LOG_MEMBERS = [
+  'log',
+  'logTrace',
+  'logDebug',
+  'logInfo',
+  'logWarning',
+  'logError',
+  'logFatal',
+  'annotateLogs',
+  'withLogSpan',
+]
+const BARE_RUNNERS = ['runFork', 'runPromise', 'runSync', 'runCallback']
+const LOG_REFERENCES = ['MinimumLogLevel', 'CurrentLogAnnotations']
+const SERVER_ENTRY = '@internal/log/server'
+const LOG_PACKAGE = /^@internal\/log(?:\/|$)/
+const TEST_FILE = /\.(?:test|spec)\.[cm]?[jt]sx?$/
+const NOT_PRODUCT_FOLDER = /(?:^|[\\/])(?:test|e2e|scripts)[\\/]/
+const CONFIG_FILE = /(?:^|[\\/])[\w-]+\.config\.[cm]?[jt]s$/
+
+function resolveDefinition(identifier, sourceCode) {
+  const reference = sourceCode.getScope(identifier).references.find((entry) => entry.identifier === identifier)
+  return reference?.resolved?.defs[0]
+}
+
+function importedName(imported) {
+  return isIdentifier(imported) ? imported.name : imported.value
+}
+
+function readEffectModule(identifier, sourceCode) {
+  const definition = resolveDefinition(identifier, sourceCode)
+  if (definition?.type !== 'ImportBinding') return undefined
+  const source = definition.parent.source.value
+  const specifier = definition.node
+  if (specifier.type === 'ImportNamespaceSpecifier') return MODULE_SOURCES[source]
+  if (specifier.type !== 'ImportSpecifier' || source !== 'effect') return undefined
+  const name = importedName(specifier.imported)
+  return EFFECT_NAMES.includes(name) ? name : undefined
+}
+
+function isGlobalConsole(identifier, sourceCode) {
+  return identifier.name === 'console' && resolveDefinition(identifier, sourceCode) === undefined
+}
+
+function matchesAny(filename, globs) {
+  return globs.some((glob) => matchesGlob(filename, `**/${glob}`))
+}
+
+function isProductFile(filename) {
+  return !TEST_FILE.test(filename) && !NOT_PRODUCT_FOLDER.test(filename) && !CONFIG_FILE.test(filename)
+}
+
+function readOptions(context) {
+  const options = context.options[0] ?? {}
+  return {
+    engineFiles: options.engineFiles ?? [],
+    consoleFiles: options.consoleFiles ?? [],
+    browserFiles: options.browserFiles ?? [],
+    pluginFiles: options.pluginFiles ?? [],
+  }
+}
+
+function findEffectViolation(kind, member, filename, options) {
+  if (kind === 'Logger') return 'logger'
+  if (kind === 'References') return LOG_REFERENCES.includes(member) ? 'logReference' : undefined
+  if (EFFECT_LOG_MEMBERS.includes(member)) return 'effectLog'
+  if (BARE_RUNNERS.includes(member) && matchesAny(filename, options.engineFiles)) return 'bareRun'
+  return undefined
+}
+
+function checkMember(node, context, options) {
+  if (node.computed || !isIdentifier(node.object) || !isIdentifier(node.property)) return
+  const {sourceCode, filename} = context
+  if (isGlobalConsole(node.object, sourceCode)) {
+    if (isProductFile(filename) && !matchesAny(filename, options.consoleFiles))
+      context.report({node, messageId: 'console'})
+    return
+  }
+  const kind = readEffectModule(node.object, sourceCode)
+  if (kind === undefined) return
+  const member = node.property.name
+  const messageId = findEffectViolation(kind, member, filename, options)
+  if (messageId !== undefined) context.report({node, messageId, data: {name: `${node.object.name}.${member}`}})
+}
+
+function checkImport(node, context, options) {
+  const source = node.source?.value
+  if (typeof source !== 'string' || !LOG_PACKAGE.test(source)) return
+  const {filename} = context
+  if (matchesAny(filename, options.pluginFiles)) {
+    context.report({node, messageId: 'logInPlugin', data: {source}})
+    return
+  }
+  if (source === SERVER_ENTRY && matchesAny(filename, options.browserFiles))
+    context.report({node, messageId: 'serverInBrowser'})
+}
+
+export default {
+  meta: {
+    type: 'problem',
+    messages: {
+      effectLog:
+        '`{{name}}` logs around @internal/log: write `Log.trace|debug|info|warn|error|fatal(message, fields)` from @internal/log (a plugin: from its plugin API), so the data is fields and an error is a Cause.',
+      logger:
+        '`{{name}}` installs or builds an Effect logger. Only @internal/log sets up how Effect logs reach evlog; log with `Log.*` from @internal/log.',
+      logReference:
+        '`{{name}}` changes or reads what Effect logs. The engine level and the annotations belong to @internal/log; log with `Log.*` and pass fields.',
+      bareRun:
+        '`{{name}}` starts engine work outside any unit, so its lines are loose rows. Run it through a unit: `runUnit(action, effect)` or `effect.pipe(unit(action))` from @internal/log/server.',
+      console:
+        'console.* in product code bypasses the engine level, the redaction and the log store. Log with `log.*` or `Log.*` from @internal/log; a CLI that prints its own output is listed in the rule options.',
+      serverInBrowser:
+        '@internal/log/server is Node only and this file runs in a browser. Import `@internal/log` or `@internal/log/client`.',
+      logInPlugin: 'A plugin logs through its plugin API (`Log` from the plugin API), never `{{source}}` directly.',
+    },
+    schema: [
+      {
+        type: 'object',
+        properties: {
+          engineFiles: {type: 'array', items: {type: 'string'}},
+          consoleFiles: {type: 'array', items: {type: 'string'}},
+          browserFiles: {type: 'array', items: {type: 'string'}},
+          pluginFiles: {type: 'array', items: {type: 'string'}},
+        },
+        additionalProperties: false,
+      },
+    ],
+  },
+  createOnce(context) {
+    return {
+      MemberExpression: (node) => checkMember(node, context, readOptions(context)),
+      ImportDeclaration: (node) => checkImport(node, context, readOptions(context)),
+    }
+  },
+}
