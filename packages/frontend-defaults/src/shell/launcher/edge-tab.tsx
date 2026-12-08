@@ -26,7 +26,9 @@ const EDGE_CHEVRON: Record<TriggerEdge, string> = {
   bottom: 'size-3 -rotate-90',
 }
 const EDGE_SPINNER = 'size-3 anim-tool-spin'
-const EDGE_COUNT = 'block text-cap-box font-chat text-chat-sm font-semibold tabular-nums'
+const EDGE_COUNT =
+  'inline-flex min-w-3.5 items-center justify-center rounded-chat-pill bg-chat-panel text-chat-accent pad-optical-1 font-chat text-chat-micro font-semibold tabular-nums'
+const EDGE_COUNT_DIGITS = 'block text-cap-box'
 const EDGE_LOCK_SHOWN = 'edge-lock-track edge-lock-shown'
 const EDGE_LOCK_GONE = 'edge-lock-track edge-lock-gone'
 const EDGE_LOCK_CELL = 'min-h-0 min-w-0 overflow-hidden'
@@ -82,8 +84,8 @@ function EdgeSignal(props: {edge: TriggerEdge; state: EdgeTabState}): JSX.Elemen
         <LoaderCircle class={EDGE_SPINNER} aria-hidden="true" />
       </Match>
       <Match when={edgeTabSignal(props.state) === 'waiting'}>
-        <span class={EDGE_COUNT} aria-hidden="true">
-          {props.state.waiting}
+        <span class={EDGE_COUNT} data-part="count" aria-hidden="true">
+          <span class={EDGE_COUNT_DIGITS}>{props.state.waiting}</span>
         </span>
       </Match>
     </Switch>

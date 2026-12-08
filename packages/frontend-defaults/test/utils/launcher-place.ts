@@ -114,6 +114,18 @@ export async function expectOpticalLabel(tab: HTMLElement): Promise<void> {
       }
     })
     .toEqual({glyphAtStart: true, textCentred: true, textShown: true})
+  await pointAway()
+  tab.blur()
+  await expect
+    .poll(() => {
+      const count = partBox(tab, 'count')
+      const shown = tab.getBoundingClientRect()
+      return {
+        circle: Math.abs(count.width - count.height) <= HALF_PX,
+        centred: Math.abs(count.left + count.width / 2 - (shown.left + shown.width / 2)) <= HALF_PX,
+      }
+    })
+    .toEqual({circle: true, centred: true})
 }
 
 export async function dragTo(target: Element, ...path: Point[]): Promise<void> {

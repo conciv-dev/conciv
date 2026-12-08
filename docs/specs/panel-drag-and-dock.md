@@ -523,6 +523,9 @@ Options B and C of the "Edge tab: busy and waiting signals" mock-ups, combined.
 - Top and bottom tabs (Fable, 2026-12-08): the same signals and the same slide-out. Text stays horizontal, so the
   label grows along the edge toward the window's centre from the tab's inner end, and the tab itself stays where
   it is.
+- The count is a badge (Omri, 2026-12-08): a circle (`rounded-chat-pill`) sized by `pad-optical` around the
+  number, in inverted colours on the accent tab (`bg-chat-panel text-chat-accent`, the lock badge's pairing), both
+  on the resting tab and as the label's first item. The label reads "(1) needs you".
 - The label uses the optical padding (Omri, 2026-12-08): its signal is an `icon-line` cell (a `1lh` square) at the
   label's start, so it sits exactly where the resting tab shows it, and the text is `text-cap-box` with
   `pad-optical-0` on both sides: the space between the signal and the text equals the space after the text. No
