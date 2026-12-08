@@ -226,7 +226,8 @@ describe('docking on every edge and leaving the dock', () => {
 
     await browserUserEvent.pointer([{target: drawer, coords: {x: 200, y: 10}, keys: '[MouseLeft>]'}])
     await browserUserEvent.pointer([{coords: {x: 230, y: 40}}])
-    await expect.poll(() => boxOn(drawer)).toEqual({left: 13, top: 13, width: 500, height: 800})
+    expect(boxOn(drawer)).toEqual(docked)
+    expect(document.elementFromPoint(509, 40)?.closest('[role=dialog]')).toBeNull()
     await letGo()
     await expect.poll(() => boxOn(drawer)).toEqual(docked)
     expect(screen.queryByRole('separator', {name: 'Resize chat height'})).not.toBeInTheDocument()
@@ -340,7 +341,9 @@ describe('moving between places', () => {
   const SLOP = 2
   const PULL = 40
   const BREAK_PULL = 120
-  const STRETCH = (1 - 1 / ((0.55 * PULL) / 80 + 1)) * 80
+  const ALONG = 60
+  const rubberAt = (distance: number) => (1 - 1 / ((0.55 * distance) / 80 + 1)) * 80
+  const STRETCH = rubberAt(PULL)
   const FOOT = 54
   const MASCOT = 52
   const TOP_FOOT_PAD = 60
@@ -494,6 +497,44 @@ describe('moving between places', () => {
     return {x: from.x + by.x * distance, y: from.y + by.y * distance}
   }
 
+  function bentIn(drawer: FrameBox, away: Point, depth: number): FrameBox {
+    return {
+      left: drawer.left + Math.min(0, away.x) * depth,
+      top: drawer.top + Math.min(0, away.y) * depth,
+      width: drawer.width + Math.abs(away.x) * depth,
+      height: drawer.height + Math.abs(away.y) * depth,
+    }
+  }
+
+  function expectDockedEdge(frames: Frame[], side: Edge): void {
+    const drifted = frames
+      .map((frame) => partIn(frame, 'panel'))
+      .filter(isShown)
+      .filter(({box}) => {
+        if (side.edge === 'left') return Math.abs(box.left) > 0.5
+        if (side.edge === 'right') return Math.abs(box.left + box.width - 1280) > 0.5
+        if (side.edge === 'top') return Math.abs(box.top) > 0.5
+        return Math.abs(box.top + box.height - 800) > 0.5
+      })
+    expect(drifted).toEqual([])
+  }
+
+  function expectPeakAt(side: Edge, along: number, depth: number): void {
+    const length = side.away.x ? 800 : 1280
+    const page = {
+      x: side.away.x > 0 ? side.drawer.left + side.drawer.width : side.drawer.left,
+      y: side.away.y > 0 ? side.drawer.top + side.drawer.height : side.drawer.top,
+    }
+    const reach = depth - 2
+    const hit = (at: number) => {
+      const x = side.away.x ? page.x + side.away.x * reach : at
+      const y = side.away.y ? page.y + side.away.y * reach : at
+      return document.elementFromPoint(x, y)?.closest('[role=dialog], [data-foot]') ?? null
+    }
+    expect(hit(along)).not.toBeNull()
+    expect(hit(along < length / 2 ? along + length / 2 : along - length / 2)).toBeNull()
+  }
+
   function footIn(drawer: FrameBox, edge: Edge['edge']): FrameBox {
     const pad = edge === 'top' ? TOP_FOOT_PAD : FOOT
     return {left: drawer.left, top: drawer.top + drawer.height - pad, width: drawer.width, height: FOOT}
@@ -548,7 +589,7 @@ describe('moving between places', () => {
       expect(samples.filter(isShown).filter((sample) => !insideSpan(sample.box, span))).toEqual([])
       if (!isShown(first) || !isShown(last)) return
       expect(samples.flatMap((sample, index) => (isShown(sample) ? [] : [index]))).toEqual([])
-      if (JSON.stringify(rounded(first.box)) === JSON.stringify(rounded(last.box))) return
+      if (insideSpan(first.box, last.box) && insideSpan(last.box, first.box)) return
       const boxes = new Set(samples.filter(isShown).map((sample) => JSON.stringify(rounded(sample.box))))
       expect(boxes.size).toBeGreaterThan(3)
     })
@@ -624,17 +665,32 @@ describe('moving between places', () => {
     await user.click(button(TAB))
     const edgeDrawer = await screen.findByRole('dialog', PANEL)
     await expect.poll(() => boxOn(edgeDrawer)).toEqual(side.drawer)
-    const stretched = moved(side.drawer, side.away, STRETCH)
+    const bent = bentIn(side.drawer, side.away, STRETCH)
+    const length = side.away.x ? 800 : 1280
+    const slidDepth = (rubberAt(Math.hypot(PULL, ALONG)) * PULL) / Math.hypot(PULL, ALONG)
     for (const grip of [side.header, side.foot]) {
-      await browserUserEvent.pointer([{coords: grip, keys: '[MouseLeft>]'}, {coords: pointAt(grip, side.away, PULL)}])
-      expectHeld(await recordFrames(NAMES, HOLD_MS), 'panel', stretched)
+      const pulled = pointAt(grip, side.away, PULL)
+      await browserUserEvent.pointer([{coords: grip, keys: '[MouseLeft>]'}, {coords: pulled}])
+      const held = await recordFrames(NAMES, HOLD_MS)
+      expectHeld(held, 'panel', bent)
+      expectDockedEdge(held, side)
+      const along = side.away.x ? pulled.y : pulled.x
+      expectPeakAt(side, along, STRETCH)
+      const step = along < length / 2 ? ALONG : -ALONG
+      const slid = {x: pulled.x + Math.abs(side.away.y) * step, y: pulled.y + Math.abs(side.away.x) * step}
+      const sliding = await record(() => browserUserEvent.pointer([{coords: slid}]))
+      expectDockedEdge(sliding, side)
+      const slidBox = bentIn(side.drawer, side.away, slidDepth)
+      expect(rounded(partIn(sliding.at(-1), 'panel')?.box ?? side.drawer)).toEqual(rounded(slidBox))
+      expectPeakAt(side, along + step, slidDepth)
       const sprung = await record(letGo)
-      expectPath(sprung, 'panel', stretched, side.drawer)
+      expectPath(sprung, 'panel', slidBox, side.drawer)
+      expectDockedEdge(sprung, side)
       expectMascotKept(sprung)
 
-      await browserUserEvent.pointer([{coords: grip, keys: '[MouseLeft>]'}, {coords: pointAt(grip, side.away, PULL)}])
+      await browserUserEvent.pointer([{coords: grip, keys: '[MouseLeft>]'}, {coords: pulled}])
       const glide = await record(() => browserUserEvent.pointer([{coords: pointAt(grip, side.away, BREAK_PULL)}]))
-      expectPath(glide, 'panel', stretched, grip === side.header ? side.pulled : side.footOut)
+      expectPath(glide, 'panel', bent, grip === side.header ? side.pulled : side.footOut)
       expectMascotKept(glide)
       await browserUserEvent.keyboard('{Escape}')
       await expect.poll(() => boxOn(edgeDrawer)).toEqual(side.drawer)

@@ -39,18 +39,21 @@ function readToken(options: {element: HTMLElement; name: string}): string {
   return getComputedStyle(options.element).getPropertyValue(options.name).trim()
 }
 
-function readMs(element: HTMLElement): number {
+export function readMs(element: HTMLElement): number {
   const raw = readToken({element, name: DURATION_TOKEN})
   const value = Number.parseFloat(raw)
   if (!Number.isFinite(value)) return FALLBACK_MS
   return raw.endsWith('ms') ? value : value * 1000
 }
 
+export function springAt(progress: number): number {
+  if (progress >= 1) return 1
+  const elapsed = progress * SPRING_SETTLE
+  return 1 - (1 + elapsed) * Math.exp(-elapsed)
+}
+
 function springEasing(): string {
-  const points = Array.from({length: SPRING_SAMPLES + 1}, (_, index) => {
-    const elapsed = (index / SPRING_SAMPLES) * SPRING_SETTLE
-    return index === SPRING_SAMPLES ? 1 : 1 - (1 + elapsed) * Math.exp(-elapsed)
-  })
+  const points = Array.from({length: SPRING_SAMPLES + 1}, (_, index) => springAt(index / SPRING_SAMPLES))
   return `linear(${points.map((point) => point.toFixed(4)).join(', ')})`
 }
 

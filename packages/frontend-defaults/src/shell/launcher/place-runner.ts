@@ -3,6 +3,7 @@ import {isEqual} from 'es-toolkit'
 import {useMachine} from '@conciv/ui-kit-system/agent'
 import {playMorphBetween, type MorphPart} from '../../lib/morph.js'
 import {layoutBoxes, type Boxes, type PartBox} from './boxes.js'
+import {bentBox} from '../panel/bend.js'
 import {panelMinSize} from '../panel/size.js'
 import {tabBox} from './geometry.js'
 import {remToPx, type Size} from './layout.js'
@@ -101,6 +102,7 @@ export function createPlace(options: {
     layoutBoxes({
       value: api().value,
       drag: api().drag,
+      bend: api().bend,
       launcher: api().launcherSize,
       open: options.open(),
       ...options.sizes(),
@@ -136,7 +138,7 @@ export function createPlace(options: {
 
   createEffect(
     on([boxes, options.panel], ([next, element], _, painted?: Painted): Painted => {
-      const {drag, dragging, value, open} = api()
+      const {drag, dragging, value, open, bend} = api()
       const panel = element?.isConnected ? element : undefined
       const now = {boxes: next, drag, value, open, missed: null}
       if (!painted) {
@@ -145,9 +147,13 @@ export function createPlace(options: {
       }
       if (drag && !dragging) return painted
       if (dragging) {
-        if (drag?.broke && !painted.drag?.broke) playBetween({elements: elements(panel), from: painted.boxes, to: next})
+        if (drag?.broke && !painted.drag?.broke) {
+          const from = {...painted.boxes, panel: {...painted.boxes.panel, box: bentBox(painted.boxes.panel)}}
+          playBetween({elements: elements(panel), from, to: next})
+        }
         return now
       }
+      if (bend) return now
       const settled = !painted.drag && isEqual(value, painted.value) && open === painted.open
       return settled ? settle(painted, now, panel) : morphFromPainted(painted, now, panel)
     }),

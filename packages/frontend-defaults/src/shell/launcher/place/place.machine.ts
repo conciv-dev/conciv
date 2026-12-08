@@ -9,9 +9,19 @@ import {
 } from '@zag-js/dom-query'
 import {isEqual} from 'es-toolkit'
 import {LAUNCHER_SIZE, mascotBox, pointSpot, readSide, spotBox, type TriggerCorner} from '../geometry.js'
+import {readMs, springAt} from '../../../lib/morph.js'
 import {readHome, type Place, type Spot} from '../place.js'
 import * as dom from './place.dom.js'
-import {hotCorner, isDrawerPull, moveDrag, releasePlace, startDrag, type Drag} from './place.drag.js'
+import {
+  hotCorner,
+  isDrawerPull,
+  moveDrag,
+  pullBend,
+  releasePlace,
+  startDrag,
+  type Drag,
+  type PullBend,
+} from './place.drag.js'
 import type {PlaceSchema} from './place.types.js'
 
 const HOLD_MS = 2000
@@ -19,6 +29,10 @@ const FRAME_MS = 1000 / 60
 export const NUDGE = 16
 
 type PlaceParams = Params<PlaceSchema>
+
+function prefersReduced({scope}: Pick<PlaceParams, 'scope'>): boolean {
+  return scope.getWin().matchMedia('(prefers-reduced-motion: reduce)').matches
+}
 
 function dragInputs({context, prop}: PlaceParams) {
   const value = context.get('value')
@@ -73,6 +87,7 @@ const machine = createMachine<PlaceSchema>({
         onChange: (value) => prop('onValueChange')?.({value}),
       })),
       drag: bindable<Drag | null>(() => ({defaultValue: null})),
+      bend: bindable<PullBend | null>(() => ({defaultValue: null})),
       launcherSize: bindable(() => ({defaultValue: LAUNCHER_SIZE, isEqual})),
       shift: bindable(() => ({defaultValue: false})),
     }
@@ -83,7 +98,7 @@ const machine = createMachine<PlaceSchema>({
   on: {'LAUNCHER.RESIZE': {actions: ['setLauncherSize']}},
   states: {
     idle: {
-      entry: ['clearDrag'],
+      entry: ['clearDrag', 'clearBend'],
       on: {
         POINTER_DOWN: {target: 'dragging', actions: ['cancelThrow', 'setDrag']},
         'VALUE.SET': {actions: ['setValue', 'invokeOnValueChangeEnd']},
@@ -96,8 +111,11 @@ const machine = createMachine<PlaceSchema>({
       effects: ['trackPointerMove', 'trackKeys'],
       initial: 'moving',
       on: {
-        POINTER_UP: {target: 'idle', actions: ['release', 'invokeOnValueChangeEnd', 'playThrow', 'suppressClick']},
-        ESCAPE: {target: 'idle'},
+        POINTER_UP: [
+          {guard: 'bent', target: 'springing', actions: ['suppressClick', 'clearDrag']},
+          {target: 'idle', actions: ['release', 'invokeOnValueChangeEnd', 'playThrow', 'suppressClick']},
+        ],
+        ESCAPE: [{guard: 'bent', target: 'springing', actions: ['clearDrag']}, {target: 'idle'}],
       },
       states: {
         moving: {
@@ -116,12 +134,26 @@ const machine = createMachine<PlaceSchema>({
         },
       },
     },
+    springing: {
+      effects: ['springBend'],
+      on: {
+        SPRUNG: {target: 'idle'},
+        POINTER_DOWN: {target: 'dragging', actions: ['cancelThrow', 'clearBend', 'setDrag']},
+        'VALUE.SET': {target: 'idle', actions: ['setValue', 'invokeOnValueChangeEnd']},
+        NUDGE: {target: 'idle', actions: ['nudge', 'invokeOnValueChangeEnd']},
+        PIN: {target: 'idle', actions: ['pin', 'invokeOnValueChangeEnd']},
+        RESET: {target: 'idle', actions: ['reset', 'invokeOnValueChangeEnd']},
+      },
+    },
   },
   implementations: {
     guards: {
       entersCorner(params) {
         const {event} = params
         return 'shift' in event && cornerAtDrag(params, nextDrag(params), event.shift) !== null
+      },
+      bent({context}) {
+        return context.get('bend') !== null
       },
       leavesCorner(params) {
         const {event, context} = params
@@ -217,6 +249,24 @@ const machine = createMachine<PlaceSchema>({
           up()
         }
       },
+      springBend({context, scope, send}) {
+        const bend = context.get('bend')
+        const panel = dom.getPanelEl(scope)
+        const ms = panel ? readMs(panel) : 0
+        const clock = scope.getWin().performance
+        const started = clock.now()
+        let cancel = raf(step)
+        function step() {
+          const progress = ms > 0 ? (clock.now() - started) / ms : 1
+          if (!bend || progress >= 1) {
+            send({type: 'SPRUNG'})
+            return
+          }
+          context.set('bend', {...bend, depth: bend.depth * (1 - springAt(progress))})
+          cancel = raf(step)
+        }
+        return () => cancel()
+      },
       waitForHold({scope, send}) {
         const win = scope.getWin()
         const timer = win.setTimeout(() => send({type: 'HOLD'}), HOLD_MS)
@@ -228,6 +278,9 @@ const machine = createMachine<PlaceSchema>({
         context.set('drag', null)
         context.set('shift', false)
         refs.set('pointer', null)
+      },
+      clearBend({context}) {
+        context.set('bend', null)
       },
       setDrag(params) {
         const {context, event, refs, scope, prop} = params
@@ -249,6 +302,7 @@ const machine = createMachine<PlaceSchema>({
         const drag = nextDrag(params)
         context.set('shift', event.shift)
         context.set('drag', drag)
+        context.set('bend', drag && !prefersReduced(params) ? pullBend(drag, dragInputs(params).value) : null)
       },
       setShift(params) {
         const {event, context} = params
@@ -266,15 +320,14 @@ const machine = createMachine<PlaceSchema>({
         if (event.type === 'LAUNCHER.RESIZE') context.set('launcherSize', event.size)
       },
       release(params) {
-        const {context, event, refs, prop, scope} = params
+        const {context, event, refs, prop} = params
         const drag = context.get('drag')
         if (!drag?.moved || event.type !== 'POINTER_UP') return
         const inputs = dragInputs(params)
-        const reduced = scope.getWin().matchMedia('(prefers-reduced-motion: reduce)').matches
         const {value, path} = releasePlace({
           ...inputs,
           drag,
-          throwPlays: !reduced,
+          throwPlays: !prefersReduced(params),
           magnetic: prop('magnetic') || event.shift,
           t: event.t,
         })

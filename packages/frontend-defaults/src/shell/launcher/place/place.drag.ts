@@ -2,6 +2,7 @@ import {clamp} from 'es-toolkit'
 import {
   cornerAt,
   directionCorner,
+  isSideEdge,
   launcherBounds,
   panelBeside,
   pointSpot,
@@ -76,8 +77,22 @@ export function isDrawerPull(drag: Drag, value: Place): boolean {
   return value.kind === 'docked' && pulled && !drag.broke
 }
 
+export type PullBend = {depth: number; peak: number}
+
 function rubber(distance: number): number {
   return (1 - 1 / ((RUBBER * distance) / BREAKAWAY + 1)) * BREAKAWAY
+}
+
+export function pullBend(drag: Drag, value: Place): PullBend | null {
+  if (value.kind !== 'docked' || drag.from === 'tab' || !drag.moved || !isDrawerPull(drag, value)) return null
+  const dx = drag.last.x - drag.start.x
+  const dy = drag.last.y - drag.start.y
+  const distance = Math.hypot(dx, dy)
+  const toward = {left: dx, right: -dx, top: dy, bottom: -dy}[value.edge]
+  return {
+    depth: distance > 0 ? (rubber(distance) * toward) / distance : 0,
+    peak: isSideEdge(value.edge) ? drag.last.y : drag.last.x,
+  }
 }
 
 export function moveDrag({

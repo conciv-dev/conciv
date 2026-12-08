@@ -1,6 +1,7 @@
 import {
   GUTTER,
   isSideEdge,
+  LAUNCHER_SIZE,
   labelGrowsLeft,
   mascotBox,
   panelBeside,
@@ -11,8 +12,9 @@ import {
 import type {Box, Size} from './layout.js'
 import {drawerLength} from '../panel/dock.js'
 import {panelMinSize} from '../panel/size.js'
+import {bowAt, type Bend} from '../panel/bend.js'
 import {readHome, type Docked, type Place, type Side} from './place.js'
-import type {Drag} from './place/place.drag.js'
+import type {Drag, PullBend} from './place/place.drag.js'
 
 export {GUTTER}
 const FOOT_HEIGHT = 54
@@ -21,12 +23,13 @@ const DRAWER_HANDLE_REM = 0.375
 export type PartBox = {box: Box; shown: boolean}
 export type Boxes = {
   launcher: PartBox & {foot: boolean; labelLeft: boolean}
-  panel: PartBox & {side: Side}
+  panel: PartBox & {side: Side; bend: Bend | null}
   tab: (PartBox & {edge: TriggerEdge}) | null
 }
 type BoxesInput = {
   value: Place
   drag: Drag | null
+  bend: PullBend | null
   open: boolean
   viewport: Size
   launcher: Size
@@ -64,6 +67,19 @@ function footBox(options: {drawer: Box; edge: TriggerEdge; rem: number}): Box {
   }
 }
 
+function footRide(options: {foot: Box; drawer: Box; bend: Bend | null}): Box {
+  const {foot, drawer, bend} = options
+  if (!bend || bend.edge === 'bottom') return foot
+  if (bend.edge === 'top') {
+    const rise = bowAt({bend, length: drawer.width, at: foot.left - drawer.left + LAUNCHER_SIZE.width / 2})
+    return {...foot, top: foot.top + rise}
+  }
+  const reach = bowAt({bend, length: drawer.height, at: foot.top - drawer.top + foot.height / 2})
+  return bend.edge === 'left'
+    ? {...foot, width: foot.width + reach}
+    : {...foot, left: foot.left - reach, width: foot.width + reach}
+}
+
 function sheetBox(input: BoxesInput): Box {
   const {viewport} = input
   const height = Math.max(
@@ -91,7 +107,7 @@ function dockedBoxes(input: BoxesInput, value: Docked): Boxes {
     const pulled = drag?.moved && drag.from === 'tab' ? drag.box : onEdge
     return {
       launcher: {box: pulled, shown: false, foot: false, labelLeft: false},
-      panel: {box: pulled, shown: false, side: home.side},
+      panel: {box: pulled, shown: false, side: home.side, bend: null},
       tab: {box: pulled, shown: true, edge},
     }
   }
@@ -101,14 +117,16 @@ function dockedBoxes(input: BoxesInput, value: Docked): Boxes {
     const mascot = mascotBox({spot: home.spot, viewport})
     return {
       launcher: {box: launcher, shown: true, foot: false, labelLeft: labelGrowsLeft({box: mascot, viewport})},
-      panel: {box: sheetBox(input), shown: true, side: home.side},
+      panel: {box: sheetBox(input), shown: true, side: home.side, bend: null},
       tab: hidden,
     }
   }
-  const drawer = movingPanel(drag) ?? drawerBox({edge, input})
+  const drawer = drawerBox({edge, input})
+  const bend = input.bend ? {...input.bend, edge} : null
+  const foot = footRide({foot: footBox({drawer, edge, rem: input.rem}), drawer, bend})
   return {
-    launcher: {box: footBox({drawer, edge, rem: input.rem}), shown: true, foot: true, labelLeft: false},
-    panel: {box: drawer, shown: true, side: home.side},
+    launcher: {box: foot, shown: true, foot: true, labelLeft: false},
+    panel: {box: drawer, shown: true, side: home.side, bend},
     tab: hidden,
   }
 }
@@ -152,7 +170,7 @@ export function layoutBoxes(input: BoxesInput): Boxes {
   const frame = floatingFrame({input, anchor, mascot, moving: moving === true})
   return {
     launcher: {box: anchor, shown: true, foot: false, labelLeft},
-    panel: {box: frame, shown: open, side: readShownSide({frame, anchor, side})},
+    panel: {box: frame, shown: open, side: readShownSide({frame, anchor, side}), bend: null},
     tab: null,
   }
 }
