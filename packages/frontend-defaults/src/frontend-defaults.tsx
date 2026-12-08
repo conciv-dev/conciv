@@ -21,6 +21,7 @@ import {
   trustedAgain,
   type EngineConnection,
   type EngineClient,
+  type QueryClient,
 } from '@conciv/client'
 import {createConcivRouter, disposeConcivRouter, type ConcivRouterConfig} from './router.js'
 import {parseConcivSettings, type ConcivSettings} from './data/settings.js'
@@ -137,15 +138,21 @@ function loadKnownLocation(
   })
 }
 
-function clearQueries(queryClient: ConcivRouter['options']['context']['queryClient']): void {
+function releaseQueries(queryClient: QueryClient): void {
+  queryClient.setDefaultOptions({queries: {gcTime: 0}, mutations: {gcTime: 0}})
   queryClient
-    .cancelQueries()
-    .catch((error: unknown) => {
-      log.error({action: 'widget', message: 'could not cancel queries during teardown', error})
+    .getQueryCache()
+    .getAll()
+    .forEach((query) => {
+      query.gcTime = 0
     })
-    .finally(() => {
-      queryClient.clear()
+  queryClient
+    .getMutationCache()
+    .getAll()
+    .forEach((mutation) => {
+      mutation.gcTime = 0
     })
+  queryClient.clear()
 }
 
 function renderRouter(router: ConcivRouter, navigation: Navigation): JSX.Element {
@@ -166,7 +173,7 @@ function renderRouter(router: ConcivRouter, navigation: Navigation): JSX.Element
     ...ownedHistoryTeardown(navigation),
     tree.disposeTree,
     () => disposeConcivRouter(router),
-    () => clearQueries(router.options.context.queryClient),
+    () => releaseQueries(router.options.context.queryClient),
   ]
   onCleanup(() => runDisposers(teardown))
   return tree.view
