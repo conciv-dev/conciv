@@ -191,7 +191,7 @@ function follow(options: {drag: Drag; point: Point; viewport: Size; launcher: Si
         const panelAt = within(box, viewport)
         return isEqual(side, carried.side)
           ? {...launcher, left: panelAt.left + tie.x, top: panelAt.top + tie.y}
-          : launcherAround({panel: panelAt, launcher, side, beside, labelLeft: drag.labelLeft})
+          : launcherAround({panel: panelAt, launcher, side, beside})
       }
     : (box: Box, side: Side): Box =>
         beside
