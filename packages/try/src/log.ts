@@ -6,5 +6,11 @@ export function startTryLog(workspace: string | undefined): void {
   startLogger(logs.level, {
     env: {service: 'conciv-try'},
     redact: logs.redact,
+    pretty: false,
+    silent: true,
+    _suppressDrainWarning: true,
+    drain: ({event}) => {
+      process.stderr.write(`${JSON.stringify(event)}\n`)
+    },
   })
 }
