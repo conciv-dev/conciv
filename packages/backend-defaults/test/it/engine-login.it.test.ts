@@ -28,20 +28,16 @@ describe('login code', () => {
     expect(printed).toHaveLength(1)
     expect(drained).toEqual([])
     const trusted = connect(engine)
+    const levels = await trusted.logs.level()
     await engine.setting({scope: 'project', namespace: 'conciv', key: 'logLevel', value: 'debug'})
-    const readLevel = async () => {
-      const levels = await trusted.logs.level()
-      const first = await levels.next()
-      await levels.return()
-      return first.done === true ? undefined : first.value.level
-    }
-    await expect.poll(readLevel).toBe('debug')
+    for await (const {level} of levels) if (level === 'debug') break
+    const exchanges = await trusted.logs.tail({where: 'message == "rpc auth.exchange"'})
+    const exchanged = exchanges.next()
     expect(await tryWrong()).toEqual({refused: 'expired'})
+    expect((await exchanged).value).toEqual(expect.objectContaining({message: 'rpc auth.exchange'}))
+    await exchanges.return()
     expect(printed).toHaveLength(2)
     expect(printed[1]).not.toBe(first)
-    await expect
-      .poll(async () => (await trusted.logs.query({text: 'rpc auth.exchange', limit: 10})).events)
-      .not.toEqual([])
     expect((await trusted.logs.query({text: printed[1] ?? '', limit: 10})).events).toEqual([])
     expect(drained).toContainEqual(expect.objectContaining({message: 'rpc auth.exchange'}))
     expect(JSON.stringify(drained)).not.toContain(printed[1])
