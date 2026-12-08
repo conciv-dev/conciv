@@ -1,4 +1,4 @@
-import {Cause, Layer, Logger, References} from 'effect'
+import {Cause, Context, Layer, Logger, References, Tracer} from 'effect'
 import {log, type LogLevel} from 'evlog'
 
 type Severity = Logger.Options<unknown>['logLevel']
@@ -38,6 +38,12 @@ function causeError(cause: Cause.Cause<unknown>): Fields {
   return {error: Cause.isFailReason(reason) ? reason.error : reason.defect}
 }
 
+function readSpanIds(options: Logger.Options<unknown>): Fields {
+  const span = options.fiber.cache.span
+  if (span === undefined || Context.get(span.annotations, Tracer.DisablePropagation)) return {}
+  return {traceId: span.traceId.padStart(32, '0'), spanId: span.spanId}
+}
+
 function readEvent(options: Logger.Options<unknown>, fields: Fields): Fields {
   const values: readonly unknown[] = Array.isArray(options.message) ? options.message : [options.message]
   const [first, ...rest] = values
@@ -48,6 +54,7 @@ function readEvent(options: Logger.Options<unknown>, fields: Fields): Fields {
     ...options.fiber.getRef(References.CurrentLogAnnotations),
     ...readDetails(titled ? rest : values),
     ...causeError(options.cause),
+    ...readSpanIds(options),
   }
 }
 

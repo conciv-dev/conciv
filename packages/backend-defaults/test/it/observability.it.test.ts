@@ -22,7 +22,7 @@ describe('engine spans', () => {
     })
   }
 
-  test('without an OTLP endpoint the engine has no tracer, a log level set before the engine database is open applies at once, an Error logged while redaction is on leaves over OTLP with its email masked, also nested in an array inside an object, a circular value leaves with the cycle marked, a nested secret logged while redaction is on leaves over OTLP masked even when redaction is off by the flush, and a traced tool bridge answers a body that is not an object with a JSON-RPC error', async ({
+  test('without an OTLP endpoint the engine has no tracer, a log level set before the engine database is open applies at once, an Error logged while redaction is on leaves over OTLP with its email masked, also nested in an array inside an object, a circular value leaves with the cycle marked, a nested secret logged while redaction is on leaves over OTLP masked even when redaction is off by the flush, a line logged inside a span leaves over OTLP with the trace id of that span, and a traced tool bridge answers a body that is not an object with a JSON-RPC error', async ({
     otlpEndpoint,
   }) => {
     const project = (level: Level, redact: boolean) =>
@@ -109,6 +109,9 @@ describe('engine spans', () => {
         ),
       )
       await saved(exported.context, project('debug', false))
+      await Effect.runPromiseWith(exported.context)(
+        Effect.logWarning('inside a traced step').pipe(Effect.withSpan('traced step')),
+      )
     } finally {
       await exported.dispose()
       await collector.close()
@@ -120,6 +123,12 @@ describe('engine spans', () => {
     expect(attempts).toMatchObject({attempts: [{name: 'Error', message: 'retry for [REDACTED]'}]})
     expect(emitted.find((event) => event['message'] === 'looped')).toMatchObject({
       loop: {owner: '[REDACTED]', self: '[Circular]'},
+    })
+    const tracedStep = collector.spans().find((span) => span.name === 'traced step')
+    expect(tracedStep).toBeDefined()
+    expect(emitted.find((event) => event['message'] === 'inside a traced step')).toMatchObject({
+      traceId: tracedStep?.traceId,
+      spanId: tracedStep?.spanId,
     })
     const logs = collector.logBodies().join('\n')
     expect(logs).toContain('sign-in refused')

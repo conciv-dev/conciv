@@ -13,6 +13,7 @@ const ValueSchema = z.object({
 const AttributeSchema = z.object({key: z.string(), value: ValueSchema})
 
 const SpanSchema = z.object({
+  traceId: z.string(),
   spanId: z.string(),
   parentSpanId: z.string().optional(),
   name: z.string(),
@@ -50,6 +51,7 @@ function readLoggedEvents(body: string): Record<string, unknown>[] {
 const STATUS_ERROR = 2
 
 export type Span = {
+  readonly traceId: string
   readonly spanId: string
   readonly parentSpanId: string | undefined
   readonly name: string
@@ -68,6 +70,7 @@ function readSpans(body: string): Span[] {
     const engine = resource.resource.attributes.find((attribute) => attribute.key === 'conciv.engine.id')
     return resource.scopeSpans.flatMap((scope) =>
       scope.spans.map((span) => ({
+        traceId: span.traceId,
         spanId: span.spanId,
         parentSpanId: span.parentSpanId,
         name: span.name,
