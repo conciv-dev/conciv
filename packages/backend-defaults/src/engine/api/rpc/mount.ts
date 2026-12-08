@@ -56,7 +56,7 @@ import type {EngineRuntime} from '../../lib/logging.js'
 import {EvlogLogger, type EvlogLoggerContext, type LogSettings, type UnitRuntime} from '@internal/log/server'
 import type * as LogStore from '../../../util/observability/log-store.js'
 import {engineErrors} from '@conciv/errors'
-import {Log} from '@internal/log'
+import {recordEngineError} from '@internal/log'
 
 export type EngineServices =
   | Tool.Interface
@@ -131,10 +131,6 @@ export type RpcDeps = {
 
 export const os: Implementer<typeof contract, EngineRpcContext> = implement(contract).$context<EngineRpcContext>()
 
-function undeclaredEngineError(path: readonly string[], failure: EvlogError): Effect.Effect<void> {
-  return Log.error('an engine error the procedure does not declare', {path, cause: failure})
-}
-
 function isAuditable(logger: RequestLogger): logger is AuditableLogger {
   return typeof Reflect.get(logger, 'audit') === 'function'
 }
@@ -142,7 +138,7 @@ function isAuditable(logger: RequestLogger): logger is AuditableLogger {
 export function makeCallContext(
   host: PluginHost,
 ): (logger: RequestLogger | undefined) => Promise<WithEffectContext<EngineServices>> {
-  const engineWrap = wrapEngineEffect(undeclaredEngineError)
+  const engineWrap = wrapEngineEffect(recordEngineError)
   return async (logger) => {
     const services = await host.context()
     const call = logger !== undefined && isAuditable(logger) ? Context.add(services, EvlogLogger, logger) : services

@@ -3,7 +3,7 @@ import {RPCHandler} from '@orpc/server/fetch'
 import {createORPCClient, ORPCError, type ClientLink, type ClientOptions} from '@orpc/client'
 import {RPCLink} from '@orpc/client/fetch'
 import {getAsyncIteratorObjectSchemasDetails} from '@orpc/contract'
-import {wrapEngineEffect, type UndeclaredError} from '@conciv/protocol/engine-errors'
+import {wrapEngineEffect} from '@conciv/protocol/engine-errors'
 import {RPC_PREFIX, rpcHandlerOptions, type ServeContext} from '@conciv/serve/rpc-handler-options'
 import {
   createConnectionState,
@@ -15,7 +15,7 @@ import {
 } from '@conciv/client'
 import type {EngineConnection, EngineTrust, ReachabilityListener, RpcClientContext, TrustListener} from '@conciv/client'
 import type {EngineClient} from '@conciv/client'
-import {Log} from '@internal/log'
+import {recordEngineError} from '@internal/log'
 import {Cause} from 'effect'
 import {lookup} from './fake-router.js'
 import {aborted} from './fake-channel.js'
@@ -94,7 +94,7 @@ export function fakeConnection(
   }
   const handler = new RPCHandler<ServeContext>(
     router,
-    rpcHandlerOptions({callContext: async () => ({'effect/wrap': wrapEngineEffect(undeclaredEngineError)})}),
+    rpcHandlerOptions({callContext: async () => ({'effect/wrap': wrapEngineEffect(recordEngineError)})}),
   )
   const socket = {
     allows: (path: readonly string[]) => path[0] === 'auth' || accepts(access, state.current.token),
@@ -293,9 +293,6 @@ async function* reopenedAfterDrop(stream: AsyncIterable<unknown>, dropped: Dropp
     dropped.release()
   }
 }
-
-const undeclaredEngineError: UndeclaredError = (path, failure) =>
-  Log.error('an engine error the procedure does not declare', {path, cause: failure})
 
 export function endLinks(access: Access): void {
   const links = [...access.links]
