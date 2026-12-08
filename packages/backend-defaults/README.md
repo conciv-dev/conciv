@@ -40,13 +40,13 @@ hosts the engine (the bundler host, `conciv-try`, the CLI), which sets the termi
 engines in one process each keep their own level, redaction and drains. Every engine log line is an evlog event: an `Effect.log*` inside an rpc call
 lands on that call's wide event (`evlog/effect`'s `loggerLayer`), and every other one, plugins' included (a plugin host
 copies the engine's loggers), goes through `evlogLoggerLayer` of `@conciv/errors/effect-log` to the engine's `LogSettings.log` with
-`service: 'conciv-engine'`, and the widget's `logs.write` events go there too with their own `timestamp` and `service`
+`service: 'conciv-engine'` and, inside a span that does not disable propagation, the span's `traceId` and `spanId` (so its OTLP record links to the trace), and the widget's `logs.write` events go there too with their own `timestamp` and `service`
 and `source: 'client'`. `LogSettings.log` keeps a line when evlog's `isLevelEnabled` says it is at the engine's level
 (a line below it is never built into an event) and hands it to evlog's `runEnrichAndDrain` with the engine's drain and
 redaction. Each rpc call is one wide event of this engine's own `@orpc/evlog` plugin (titled `rpc <method>`), built with
 the engine's drain, its excluded routes (every route at `off`) and an enricher that stamps the service and masks with
 evlog's `redactEvent` when redaction is on; a call's logger is discarded below `info`. The terminal is evlog's own output (pretty outside production, one JSON object per event when `NODE_ENV` is `production`;
-info and debug on stdout, warnings and errors on stderr), and its drains are the other outputs: the store and OTLP
+info and debug on stdout, warnings and errors on stderr), and its drains are the other outputs: the store, OTLP and the `logDrain` a host passes to `start` (an evlog `DrainContext` drain that gets exactly what the store gets; `conciv-try` passes its stderr JSON drain, the dev server hosts pass none)
 (`evlog/otlp`, when an endpoint is set, flushed when the engine stops). At any level other than `off` every
 event is stored in the engine database's `log_events` table (`src/util/observability/log-store.ts`, shaped as
 `@evlog/nuxthub`'s `evlog_events`, batched by evlog's drain pipeline into one insert, retried on `SQLITE_BUSY`; a
