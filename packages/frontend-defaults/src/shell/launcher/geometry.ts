@@ -97,13 +97,13 @@ export function isSideEdge(edge: TriggerEdge | null): edge is SideEdge {
   return edge === 'left' || edge === 'right'
 }
 
-export function launcherBounds(options: {viewport: Size; launcher: Size}): Bounds {
-  const {viewport, launcher} = options
+export function launcherBounds(options: {viewport: Size; launcher: Size; gutter?: number}): Bounds {
+  const {viewport, launcher, gutter = GUTTER} = options
   return {
-    minX: GUTTER,
-    minY: GUTTER,
-    maxX: Math.max(GUTTER, viewport.width - launcher.width - GUTTER),
-    maxY: Math.max(GUTTER, viewport.height - launcher.height - GUTTER),
+    minX: gutter,
+    minY: gutter,
+    maxX: Math.max(gutter, viewport.width - launcher.width - gutter),
+    maxY: Math.max(gutter, viewport.height - launcher.height - gutter),
   }
 }
 

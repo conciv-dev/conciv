@@ -1,9 +1,9 @@
-import {clamp} from 'es-toolkit'
+import {clamp, isEqual} from 'es-toolkit'
 import {
   besideBox,
   cornerAt,
-  directionCorner,
   GUTTER,
+  directionCorner,
   isSideEdge,
   LAUNCHER_SIZE,
   labelGrowsLeft,
@@ -54,23 +54,22 @@ export type Drag = {
   last: {x: number; y: number; t: number}
 }
 
-function sideBetween(launcher: Box, panel: Box): Side {
-  return {
+function carriedBy(launcher: Box, panel: Box): Carried {
+  const side: Side = {
     vertical: panel.top + panel.height / 2 < launcher.top + launcher.height / 2 ? 'above' : 'below',
     horizontal: panel.left + panel.width / 2 < launcher.left + launcher.width / 2 ? 'right' : 'left',
   }
+  const beside = panel.top < launcher.top + launcher.height && panel.top + panel.height > launcher.top
+  return {side, first: side, beside}
 }
 
-function overlapsAcross(launcher: Box, panel: Box): boolean {
-  return panel.top < launcher.top + launcher.height && panel.top + panel.height > launcher.top
-}
-
-function framed(options: {launcher: Box; panel: Box | null}): Pick<Drag, 'box' | 'launcher' | 'panel'> {
-  const {launcher, panel} = options
-  const left = Math.min(launcher.left, panel?.left ?? launcher.left)
-  const top = Math.min(launcher.top, panel?.top ?? launcher.top)
-  const right = Math.max(launcher.left + launcher.width, panel ? panel.left + panel.width : left)
-  const bottom = Math.max(launcher.top + launcher.height, panel ? panel.top + panel.height : top)
+function framed(parts: {launcher: Box; panel: Box | null}): Pick<Drag, 'box' | 'launcher' | 'panel'> {
+  const {launcher, panel} = parts
+  const boxes = panel ? [launcher, panel] : [launcher]
+  const left = Math.min(...boxes.map((box) => box.left))
+  const top = Math.min(...boxes.map((box) => box.top))
+  const right = Math.max(...boxes.map((box) => box.left + box.width))
+  const bottom = Math.max(...boxes.map((box) => box.top + box.height))
   return {
     box: {left, top, width: right - left, height: bottom - top},
     launcher: {x: launcher.left - left, y: launcher.top - top},
@@ -92,13 +91,12 @@ export function startDrag({
   panel: Box | null
 }): Drag {
   const frame = framed({launcher, panel})
-  const side = panel ? sideBetween(launcher, panel) : null
   return {
     from,
     start: point,
     grab: {x: point.x - frame.box.left, y: point.y - frame.box.top},
     ...frame,
-    carried: panel && side ? {side, first: side, beside: overlapsAcross(launcher, panel)} : null,
+    carried: panel ? carriedBy(launcher, panel) : null,
     moved: false,
     broke: false,
     snoozed: null,
@@ -115,6 +113,21 @@ function flip(side: Side, axis: keyof Side): Side {
 
 const NO_SLACK: Point = {x: 0, y: 0}
 
+function overflow(box: Box, bounds: Bounds): Point {
+  return {
+    x: clamp(box.left, bounds.minX, bounds.maxX) - box.left,
+    y: clamp(box.top, bounds.minY, bounds.maxY) - box.top,
+  }
+}
+
+function moveBy(box: Box, by: Point): Box {
+  return {...box, left: box.left + by.x, top: box.top + by.y}
+}
+
+function within(box: Box, viewport: Size, gutter = GUTTER): Box {
+  return moveBy(box, overflow(box, launcherBounds({viewport, launcher: box, gutter})))
+}
+
 function fitsIn(options: {box: Box; bounds: Bounds; slack: Point}): boolean {
   const {box, bounds, slack} = options
   const shift = overflow(box, {
@@ -126,15 +139,29 @@ function fitsIn(options: {box: Box; bounds: Bounds; slack: Point}): boolean {
   return Math.abs(shift.x) < HALF_PX && Math.abs(shift.y) < HALF_PX
 }
 
-function settleSide(options: {carried: Carried; fits: (side: Side, slack: Point) => boolean}): Side | null {
-  const {carried, fits} = options
+function settle(options: {
+  carried: Carried
+  held: Box
+  anchored: Box
+  bounds: Bounds
+  carriedAt: (held: Box, side: Side) => Box
+}): {side: Side; shift: Point} {
+  const {carried, held, anchored, bounds, carriedAt} = options
+  const fits = (side: Side, slack: Point): boolean => fitsIn({box: carriedAt(anchored, side), bounds, slack})
   const back = AXES.reduce((side, axis) => {
     const slack = axis === 'horizontal' ? {x: FLIP_SLACK, y: 0} : {x: 0, y: FLIP_SLACK}
     return side[axis] !== carried.first[axis] && fits(flip(side, axis), slack) ? flip(side, axis) : side
   }, carried.side)
-  if (fits(back, NO_SLACK)) return back
-  const flips = [flip(back, 'horizontal'), flip(back, 'vertical'), flip(flip(back, 'horizontal'), 'vertical')]
-  return flips.find((side) => fits(side, NO_SLACK)) ?? null
+  const settled = [
+    back,
+    flip(back, 'horizontal'),
+    flip(back, 'vertical'),
+    flip(flip(back, 'horizontal'), 'vertical'),
+  ].find((side) => fits(side, NO_SLACK))
+  if (settled) return {side: settled, shift: NO_SLACK}
+  const blocked = overflow(carriedAt(anchored, carried.side), bounds)
+  const stop = overflow(carriedAt(held, carried.side), bounds)
+  return {side: carried.side, shift: {x: blocked.x ? stop.x : 0, y: blocked.y ? stop.y : 0}}
 }
 
 function mascotIn(launcher: Box, viewport: Size): Box {
@@ -144,108 +171,49 @@ function mascotIn(launcher: Box, viewport: Size): Box {
   return {...LAUNCHER_SIZE, left, top: launcher.top}
 }
 
-function insideWindow(box: Box, viewport: Size): Box {
-  return {
-    ...box,
-    left: clamp(box.left, 0, Math.max(0, viewport.width - box.width)),
-    top: clamp(box.top, 0, Math.max(0, viewport.height - box.height)),
-  }
-}
-
-function overflow(box: Box, bounds: Bounds): Point {
-  return {
-    x: clamp(box.left, bounds.minX, bounds.maxX) - box.left,
-    y: clamp(box.top, bounds.minY, bounds.maxY) - box.top,
-  }
-}
-
-function gutterBounds(size: Size, viewport: Size): Bounds {
-  return {
-    minX: GUTTER,
-    minY: GUTTER,
-    maxX: Math.max(GUTTER, viewport.width - GUTTER - size.width),
-    maxY: Math.max(GUTTER, viewport.height - GUTTER - size.height),
-  }
-}
-
-function moveBy(box: Box, by: Point): Box {
-  return {...box, left: box.left + by.x, top: box.top + by.y}
-}
-
-function carryPanel(options: {launcher: Box; panel: Size; carried: Carried; viewport: Size}) {
-  const {panel, carried, viewport} = options
-  const anchored = moveBy(
-    options.launcher,
-    overflow(options.launcher, launcherBounds({viewport, launcher: options.launcher})),
-  )
-  const beside = carried.beside && !stacks({launcher: anchored, panel, viewport})
-  const ideal = (launcher: Box, side: Side): Box =>
-    beside
-      ? besideBox({launcher, panel, side})
-      : stackedBox({launcher, mascot: mascotIn(launcher, viewport), panel, side})
-  const settled = settleSide({
-    carried,
-    fits: (side, slack) => fitsIn({box: ideal(anchored, side), bounds: gutterBounds(panel, viewport), slack}),
-  })
-  const side = settled ?? carried.side
-  const blocked = overflow(ideal(anchored, side), gutterBounds(panel, viewport))
-  const stop = overflow(ideal(options.launcher, side), gutterBounds(panel, viewport))
-  const launcher = settled
-    ? options.launcher
-    : moveBy(options.launcher, {x: blocked.x ? stop.x : 0, y: blocked.y ? stop.y : 0})
-  const placed = panelBeside({launcher, mascot: mascotIn(launcher, viewport), panel, side, viewport})
-  return {launcher, panel: placed, carried: {...carried, side, beside}}
-}
-
-function carryLauncher(options: {panel: Box; launcher: Size; tie: Point; carried: Carried; viewport: Size}) {
-  const {launcher, tie, carried, viewport} = options
-  const bounds = launcherBounds({viewport, launcher})
-  const anchored = moveBy(options.panel, overflow(options.panel, gutterBounds(options.panel, viewport)))
-  const around = (side: Side): Box =>
-    side.vertical === carried.side.vertical && side.horizontal === carried.side.horizontal
-      ? {...launcher, left: anchored.left + tie.x, top: anchored.top + tie.y}
-      : launcherAround({panel: anchored, launcher, side, beside: carried.beside})
-  const settled = settleSide({
-    carried,
-    fits: (side, slack) => fitsIn({box: around(side), bounds, slack}),
-  })
-  const side = settled ?? carried.side
-  const shift = settled ? {x: 0, y: 0} : overflow(around(side), bounds)
-  return {
-    panel: moveBy(options.panel, shift),
-    launcher: moveBy(around(side), shift),
-    carried: {...carried, side},
-  }
-}
-
-function carry(options: {drag: Drag; point: Point; viewport: Size; launcher: Size}): Drag {
-  const {drag, point, viewport} = options
+function follow(options: {drag: Drag; point: Point; viewport: Size; launcher: Size}): Drag {
+  const {drag, point, viewport, launcher} = options
   const {carried, panel} = drag
-  if (!carried || !panel) return drag
-  const held: Point = drag.from === 'header' ? panel : drag.launcher
-  const reach = {x: drag.grab.x - held.x, y: drag.grab.y - held.y}
-  const launcherBox = {...options.launcher, left: drag.box.left + drag.launcher.x, top: drag.box.top + drag.launcher.y}
+  if (!carried || !panel || drag.from === 'tab') {
+    return {...drag, box: within({...drag.box, left: point.x - drag.grab.x, top: point.y - drag.grab.y}, viewport, 0)}
+  }
+  const header = drag.from === 'header'
   const panelSize = {width: panel.width, height: panel.height}
-  const panelAt = {...panelSize, left: drag.box.left + panel.x, top: drag.box.top + panel.y}
-  const anchoredAt = moveBy(panelAt, overflow(panelAt, gutterBounds(panelSize, viewport)))
-  const parts =
-    drag.from === 'header'
-      ? carryLauncher({
-          panel: insideWindow({...panelSize, left: point.x - reach.x, top: point.y - reach.y}, viewport),
-          launcher: options.launcher,
-          tie: {x: launcherBox.left - anchoredAt.left, y: launcherBox.top - anchoredAt.top},
-          carried,
-          viewport,
-        })
-      : carryPanel({
-          launcher: insideWindow({...launcherBox, left: point.x - reach.x, top: point.y - reach.y}, viewport),
-          panel: panelSize,
-          carried,
-          viewport,
-        })
-  const frame = framed(parts)
-  const heldAt = drag.from === 'header' ? (frame.panel ?? frame.launcher) : frame.launcher
-  return {...drag, ...frame, carried: parts.carried, grab: {x: heldAt.x + reach.x, y: heldAt.y + reach.y}}
+  const heldOffset = header ? panel : drag.launcher
+  const reach = {x: drag.grab.x - heldOffset.x, y: drag.grab.y - heldOffset.y}
+  const held = within(
+    {...(header ? panelSize : launcher), left: point.x - reach.x, top: point.y - reach.y},
+    viewport,
+    0,
+  )
+  const anchored = within(held, viewport)
+  const beside = carried.beside && (header || !stacks({launcher: anchored, panel: panelSize, viewport}))
+  const panelNow = within({...panelSize, left: drag.box.left + panel.x, top: drag.box.top + panel.y}, viewport)
+  const tie = {x: drag.box.left + drag.launcher.x - panelNow.left, y: drag.box.top + drag.launcher.y - panelNow.top}
+  const carriedAt = header
+    ? (box: Box, side: Side): Box => {
+        const panelAt = within(box, viewport)
+        return isEqual(side, carried.side)
+          ? {...launcher, left: panelAt.left + tie.x, top: panelAt.top + tie.y}
+          : launcherAround({panel: panelAt, launcher, side, beside})
+      }
+    : (box: Box, side: Side): Box =>
+        beside
+          ? besideBox({launcher: box, panel: panelSize, side})
+          : stackedBox({launcher: box, mascot: mascotIn(box, viewport), panel: panelSize, side})
+  const bounds = launcherBounds({viewport, launcher: header ? launcher : panelSize})
+  const {side, shift} = settle({carried, held, anchored, bounds, carriedAt})
+  const heldBox = moveBy(held, shift)
+  const carriedBox = header
+    ? moveBy(carriedAt(held, side), shift)
+    : panelBeside({launcher: heldBox, mascot: mascotIn(heldBox, viewport), panel: panelSize, side, viewport})
+  const frame = framed(header ? {launcher: carriedBox, panel: heldBox} : {launcher: heldBox, panel: carriedBox})
+  return {
+    ...drag,
+    ...frame,
+    carried: {...carried, side, beside},
+    grab: {x: heldBox.left - frame.box.left + reach.x, y: heldBox.top - frame.box.top + reach.y},
+  }
 }
 
 export function isDrawerPull(drag: Drag, value: Place): boolean {
@@ -346,20 +314,6 @@ export function moveDrag({
   }
 
   return {...follow({drag: next, point, viewport, launcher}), moved: true, velocity, last}
-}
-
-function follow(options: {drag: Drag; point: Point; viewport: Size; launcher: Size}): Drag {
-  const {drag, point, viewport} = options
-  if (drag.carried && drag.from !== 'tab') return carry(options)
-  const {box, grab} = drag
-  return {
-    ...drag,
-    box: {
-      ...box,
-      left: clamp(point.x - grab.x, 0, Math.max(0, viewport.width - box.width)),
-      top: clamp(point.y - grab.y, 0, Math.max(0, viewport.height - box.height)),
-    },
-  }
 }
 
 export function hotEdge({
