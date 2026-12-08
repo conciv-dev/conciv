@@ -4,7 +4,6 @@ import {createDrainPipeline} from 'evlog/pipeline'
 import {z} from 'zod'
 import type {Retention} from '@conciv/types/config-types'
 import type {
-  ClientLogEvent,
   LogEvent,
   LogsAttributes,
   LogsAttributesOutput,
@@ -17,16 +16,15 @@ import * as LogRows from '@internal/logs-query/log-rows'
 import * as Logs from '@internal/logs-query/logs'
 import type {ConcivDb} from '../../db/connection.js'
 import type {logEvents} from '../../db/schema.js'
-import type * as LogLevel from './log-level.js'
+import type * as LogSettings from './log-settings.js'
 import {insertRows, logRows} from './log-query.js'
 import {forkRetentionCleanup} from '../retention.js'
 
 export interface Interface {
-  readonly drain: (event: WideEvent) => void
+  readonly drain: (context: DrainContext) => void
   readonly bind: (db: ConcivDb) => Effect.Effect<void>
   readonly query: (input: LogsQuery) => Effect.Effect<Omit<LogsQueryOutput, 'level'>, EvlogError>
   readonly attributes: (input: LogsAttributes) => Effect.Effect<LogsAttributesOutput, EvlogError>
-  readonly write: (events: readonly ClientLogEvent[]) => Effect.Effect<void>
   readonly tail: Stream.Stream<LogEvent>
   readonly cleanup: Effect.Effect<LogsCleanupOutput>
   readonly dropped: Effect.Effect<number>
@@ -34,9 +32,9 @@ export interface Interface {
 
 export const Service = Context.Service<Interface>('@conciv/LogStore')
 
-export function queryStored(store: Interface, levels: LogLevel.Interface, input: LogsQuery) {
+export function queryStored(store: Interface, settings: LogSettings.Interface, input: LogsQuery) {
   return Effect.gen(function* () {
-    const {level} = yield* levels.get
+    const {level} = yield* settings.current
     return {level, ...(yield* store.query(input))}
   })
 }
@@ -125,7 +123,7 @@ function isBusy(error: unknown, depth = 0): boolean {
 
 const FLUSH_WAIT = '2 seconds'
 
-export function layer(retention: Retention, environment: string) {
+export function layer(retention: Retention) {
   return Layer.effect(
     Service,
     Effect.gen(function* () {
@@ -193,15 +191,10 @@ export function layer(retention: Retention, environment: string) {
       yield* forkRetentionCleanup(retention, cleanup)
 
       return Service.of({
-        drain: (event) => batches({event}),
+        drain: (context) => batches(context),
         bind: (db) => Deferred.succeed(ready, db).pipe(Effect.asVoid),
         query: (input) => Logs.query(input).pipe(Effect.provideServiceEffect(LogRows.Service, flushed)),
         attributes: (input) => Logs.attributes(input).pipe(Effect.provideServiceEffect(LogRows.Service, flushed)),
-        write: (events) =>
-          Clock.currentTimeMillis.pipe(
-            Effect.flatMap((now) => Logs.write(events, now, environment)),
-            Effect.provideServiceEffect(LogRows.Service, rows),
-          ),
         tail: Stream.fromPubSub(inserted).pipe(Stream.map(toLogEvent)),
         cleanup,
         dropped: Ref.get(dropped),

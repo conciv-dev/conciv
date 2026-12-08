@@ -53,7 +53,7 @@ import type {PermissionAnswer} from '../../runtime/permission-cards.js'
 import type * as EventFeed from '../../event-feed.js'
 import type {PersistentPtys} from '../../pty/persistent-ptys.js'
 import type {EngineRuntime} from '../../lib/logging.js'
-import type * as LogLevel from '../../../util/observability/log-level.js'
+import type * as LogSettings from '../../../util/observability/log-settings.js'
 import type * as LogStore from '../../../util/observability/log-store.js'
 import {engineErrors, sessionErrors, tabErrors} from '@conciv/errors'
 
@@ -81,7 +81,7 @@ export type EngineServices =
   | Tab.Interface
   | History.Interface
   | Job.Interface
-  | LogLevel.Interface
+  | LogSettings.Interface
   | LogStore.Interface
   | Identifier.Maker
   | Credential.Interface
@@ -168,6 +168,7 @@ export function makeCallContext(
 ): (logger: RequestLogger | undefined) => Promise<WithEffectContext<EngineServices>> {
   return async (logger) => {
     const services = await host.context()
+    logger?.set({source: 'engine'})
     const call = logger !== undefined && isAuditable(logger) ? Context.add(services, EvlogLogger, logger) : services
     return {'effect/context': call, 'effect/wrap': wrapEngineEffect}
   }

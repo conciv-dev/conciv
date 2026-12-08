@@ -81,7 +81,7 @@ import {provideInstructionEntries} from './instruction-entries.js'
 import {permissionSessions} from './permission-cards.js'
 import {parseInput, provideSessions} from './plugin-sessions.js'
 import {LogsAttributesInput, LogsQueryInput} from '@conciv/protocol'
-import * as LogLevel from '../../util/observability/log-level.js'
+import * as LogSettings from '../../util/observability/log-settings.js'
 import * as LogStore from '../../util/observability/log-store.js'
 import {provideServersSource} from './servers-source.js'
 import * as DatabaseHome from '../../core/database/home.js'
@@ -131,15 +131,15 @@ export function provideLogsSource() {
     PluginHost.LogsSource,
     Effect.gen(function* () {
       const store = yield* LogStore.Service
-      const levels = yield* LogLevel.Service
+      const settings = yield* LogSettings.Service
       return PluginHost.LogsSource.of({
         query: (input) =>
           parseInput(LogsQueryInput, input).pipe(
-            Effect.flatMap((parsed) => LogStore.queryStored(store, levels, parsed)),
+            Effect.flatMap((parsed) => LogStore.queryStored(store, settings, parsed)),
           ),
         attributes: (input) => parseInput(LogsAttributesInput, input).pipe(Effect.flatMap(store.attributes)),
         tail: store.tail,
-        level: levels.changes,
+        level: settings.changes,
       })
     }),
   )

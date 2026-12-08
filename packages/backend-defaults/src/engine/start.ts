@@ -15,10 +15,10 @@ import {makeApp, type EngineLogs, type MadeApp, type MakeAppOpts} from './app.js
 import {EngineId} from './lib/engine-id.js'
 import {makeMaker, type Maker} from '@conciv/protocol/schema/identifier'
 import type {EngineRuntime} from './lib/logging.js'
-import type {LogEntry, LogOptions} from '../util/observability/host-sink.js'
+import type {LogDrain} from '../util/observability.js'
 import {inSpan, type Tracer} from '../ai.js'
 import {startObservability, type EngineObservability} from './runtime/observability.js'
-import {engineMcpUrl} from './engine-login.js'
+import {engineMcpUrl, type LoginAnnouncement} from './engine-login.js'
 import {carryEngineRouter, readEngineRouter, type EngineRouterBrand} from './api/rpc/engine-router.js'
 import {makeEditorOpener} from './editor/open.js'
 import {resolveConfig, type ConcivConfig, type ResolvedConcivConfig} from './config.js'
@@ -117,7 +117,8 @@ export type BackendOptions = {
   devEndpointDir?: string
   homeDir?: string
   configProvider?: ConfigProvider.ConfigProvider
-  log?: LogOptions
+  logDrain?: LogDrain
+  announce?: (announcement: LoginAnnouncement) => void
   clock?: Layer.Layer<never>
 
   harnesses?: readonly HarnessAdapter[]
@@ -169,7 +170,7 @@ export type Engine = {
   logs: EngineLogs
 } & EngineRouterBrand
 
-export type {LogEntry, LogOptions}
+export type {LogDrain, LoginAnnouncement}
 
 type Served = Awaited<ReturnType<typeof serveHono>>
 type FetchHandler = ServeFetch
@@ -313,7 +314,7 @@ export async function createBackend(opts: BackendOptions): Promise<Engine> {
     fallbackRoots: join(paths.dir, 'plugin-host'),
     configProvider,
     engineId,
-    log: opts.log,
+    logDrain: opts.logDrain,
     logs: savedLogs(cfg.logs, {home, stateDir: paths.dir}),
     logRetention: cfg.logRetention,
   })
@@ -427,7 +428,8 @@ async function startEngine(engine: EngineStart): Promise<Engine> {
     staleness: opts.staleness,
     app: opts.app,
     observability,
-    log: opts.log,
+    logDrain: opts.logDrain,
+    announce: opts.announce,
   }
   const madeApp = Promise.withResolvers<MadeApp>()
   madeApp.promise.catch(() => {})

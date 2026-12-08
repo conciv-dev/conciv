@@ -73,6 +73,7 @@ import {
   type Layer,
   Option,
   Scope,
+  Stream,
 } from 'effect'
 import {Bus, Database, Permission, PluginHooks, SessionEvent, SessionSchema} from '@conciv/backend-app-api'
 import {SessionInbox} from '../backend-defaults.js'
@@ -124,15 +125,16 @@ import {
   watchTrustedBrowsers,
   type ConnectionTrust,
   type GatedFetch,
+  type LoginAnnouncement,
   type TrustedBrowsers,
 } from './engine-login.js'
 import type {OpenInEditor} from './editor/open.js'
 import {writePrivateFile} from './lib/dev-endpoint.js'
 import type {EngineRuntime} from './lib/logging.js'
 import {ORPCInstrumentation} from '@orpc/opentelemetry'
-import type {DrainContext, RequestLogger} from 'evlog'
-import {logAtLevel, type LogOptions} from '../util/observability/host-sink.js'
-import * as LogLevel from '../util/observability/log-level.js'
+import type {RequestLogger} from 'evlog'
+import type {LogDrain} from '../util/observability.js'
+import * as LogSettings from '../util/observability/log-settings.js'
 import * as LogStore from '../util/observability/log-store.js'
 import type {SimulationParts} from './lib/simulation.js'
 import {
@@ -266,7 +268,8 @@ export type MakeAppOpts = {
 
   configProvider?: ConfigProvider.ConfigProvider
 
-  log?: LogOptions
+  logDrain?: LogDrain
+  announce?: (announcement: LoginAnnouncement) => void
   clock?: Layer.Layer<never>
   observability?: EngineObservability
   simulation?: SimulationParts
@@ -381,7 +384,6 @@ function composeRoutes(
     callContext: (logger: RequestLogger | undefined) => Promise<object>
   },
 ) {
-  const drain = rpcEventDrain(deps.runtime)
   const app = new Hono<{Variables: CoreVars; Bindings: ServeBindings}>()
     .onError((error, c) => {
       if (error instanceof HTTPException) return c.json({message: error.message}, error.status)
@@ -413,28 +415,20 @@ function composeRoutes(
         onError: (message) => deps.runtime.runFork(Effect.logError(message)),
         gate: (c) => rpcSocketGate(deps.trust, c.req.url),
         callContext: deps.callContext,
-        drain,
       }),
     )
     .use(
       `${RPC_PREFIX}/*`,
       rpcFetchMiddleware(rpc, {
         callContext: deps.callContext,
-        drain,
         engineCaller: (c) => deps.trust.isEngine(connectToken(c.req.url)),
       }),
     )
     .route('/api/mcp', mcpApp)
 }
 
-const RpcEventSchema = z.object({rpc: z.object({method: z.string()})})
-
-function rpcEventDrain(runtime: EngineRuntime): (drained: DrainContext) => void {
-  return ({event}) => {
-    const {level, ...fields} = event
-    const method = RpcEventSchema.safeParse(event).data?.rpc.method ?? 'unknown'
-    runtime.runFork(logAtLevel(level, `rpc ${method}`).pipe(Effect.annotateLogs(fields)))
-  }
+function printBanner({banner}: LoginAnnouncement): void {
+  process.stdout.write(`${banner}\n`)
 }
 
 function instrumentRpc(tracer: Tracer | undefined): () => void {
@@ -486,7 +480,7 @@ export type MadeApp = {
 
 export type EngineLogs = {
   readonly current: () => EffectiveLogs
-  readonly follow: (follower: (logs: EffectiveLogs) => void) => () => void
+  readonly changes: (listener: () => void) => void
 }
 
 function makeServerHarness(harness: HarnessAdapter, cwd: string): ServerHarness {
@@ -556,7 +550,7 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
       fallbackRoots: join(stateDir, 'plugin-host'),
       configProvider,
       engineId,
-      log: opts.log,
+      logDrain: opts.logDrain,
       logs: savedLogs(opts.cfg.logs, {home, stateDir}),
       logRetention: opts.cfg.logRetention,
     })
@@ -766,30 +760,25 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
         if (!answer.allowed) return {refused: answer.message}
       }
       await (await settings.file('global', 'conciv')).set('logLevel', input.level)
-      return logSettings.current()
+      return settings.effectiveLogs(opts.cfg.logs)
     },
     queryLogs: (input) =>
       pluginHost.runPromise(
         Effect.gen(function* () {
           const parsed = yield* parseInput(LogsQueryInput, input)
-          const found = yield* LogStore.queryStored(yield* LogStore.Service, yield* LogLevel.Service, parsed)
+          const found = yield* LogStore.queryStored(yield* LogStore.Service, yield* LogSettings.Service, parsed)
           return {level: found.level, events: found.events}
         }),
       ),
   })
 
   const inspectable = await settings.inspectable().catch(failedStart([settings.close]))
-  const logFollowers = new Set<(logs: EffectiveLogs) => void>()
-  const logSettings = await settings
-    .followLogs(opts.cfg.logs, (logs) => {
-      Effect.runSyncWith(observability.context)(LogLevel.Service.use((levels) => levels.set(logs)))
-      logFollowers.forEach((follower) => follower(logs))
-    })
-    .catch(failedStart([settings.close]))
-  const closeSettings = async (): Promise<void> => {
-    logSettings.stop()
-    await settings.close()
-  }
+  const currentLogs = (): EffectiveLogs =>
+    Effect.runSyncWith(observability.context)(LogSettings.Service.use((logs) => logs.current))
+  await Effect.runPromiseWith(observability.context)(
+    LogSettings.Service.use((logs) => logs.follow(settings.logs(opts.cfg.logs))),
+  )
+  const closeSettings = (): Promise<void> => settings.close()
   const startPlugins = (): PluginRuntime => {
     assertUniqueCapabilityNames([['a conciv assist tool', concivSandboxToolNames()]])
     return makePluginRuntime({
@@ -1092,7 +1081,7 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
     answerPermission: (sessionId, requestId, reply) =>
       pluginHost.runPromise(answerPermission(sessionId, requestId, reply)),
     auth: makeAuthRouter({
-      codes: makeCodeStore({now: Date.now, runtime: pluginHost, announce: opts.log?.emit}),
+      codes: makeCodeStore({now: Date.now, runtime: pluginHost, announce: opts.announce ?? printBanner}),
       trust,
       browsers,
       now: Date.now,
@@ -1197,12 +1186,19 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
       home,
       awaitActivation: plugins.awaitActivation,
       logs: {
-        current: logSettings.current,
-        follow: (follower: (logs: EffectiveLogs) => void) => {
-          follower(logSettings.current())
-          logFollowers.add(follower)
-          return () => void logFollowers.delete(follower)
-        },
+        current: currentLogs,
+        changes: (listener: () => void) =>
+          void Effect.runForkWith(observability.context)(
+            LogSettings.Service.use((logs) =>
+              logs.changes.pipe(
+                Stream.runForEach(() =>
+                  Effect.try({try: listener, catch: (error) => error}).pipe(
+                    Effect.catch((error) => Effect.logError('[core] a log settings listener failed', {error})),
+                  ),
+                ),
+              ),
+            ),
+          ),
       },
     },
     rpc,

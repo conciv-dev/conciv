@@ -23,7 +23,6 @@ import {WIDGET_PAGE_PATH} from './api/widget-page.js'
 import {os} from './api/rpc/mount.js'
 import {corsMiddleware, type CorsVars} from './lib/cors.js'
 import type {EngineRuntime} from './lib/logging.js'
-import type {LogWriter} from '../util/observability/host-sink.js'
 import {engineErrors} from '@conciv/errors'
 
 export const AUTH_PROCEDURE_PATHS: readonly string[] = [
@@ -97,7 +96,18 @@ export function loginBanner(code: string, expiresAt: number, requester: BrowserR
   ])
 }
 
-export function makeCodeStore(deps: {now: () => number; runtime: EngineRuntime; announce?: LogWriter}): CodeStore {
+export type LoginAnnouncement = {
+  readonly code: string
+  readonly expiresAt: number
+  readonly requester: BrowserRequester
+  readonly banner: string
+}
+
+export function makeCodeStore(deps: {
+  now: () => number
+  runtime: EngineRuntime
+  announce: (announcement: LoginAnnouncement) => void
+}): CodeStore {
   const state: CodeState = {code: null, expiresAt: 0, failures: 0}
   const live = (): string | null => (state.code !== null && deps.now() < state.expiresAt ? state.code : null)
   const discard = (): void => {
@@ -116,11 +126,7 @@ export function makeCodeStore(deps: {now: () => number; runtime: EngineRuntime; 
     request: (requester, reissue) => {
       if (!reissue && live() !== null) return {expiresAt: state.expiresAt}
       const issued = issue()
-      deps.announce?.({
-        level: 'info',
-        message: loginBanner(issued.code, issued.expiresAt, requester),
-        attributes: {code: issued.code, expiresAt: issued.expiresAt, requester},
-      })
+      deps.announce({...issued, requester, banner: loginBanner(issued.code, issued.expiresAt, requester)})
       deps.runtime.runFork(
         Effect.logInfo('[core] a browser asked for a login code').pipe(
           Effect.annotateLogs({expiresAt: issued.expiresAt, requester}),

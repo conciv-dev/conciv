@@ -5,10 +5,10 @@ import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
 import {Cause, Config, ConfigProvider, Effect, Layer, ManagedRuntime, Option, type Context} from 'effect'
 import corePackage from '../../../package.json' with {type: 'json'}
 import {provideGlobalRoots} from './plugin-runtime.js'
-import {initLoggerLayer, loggerLayer} from 'evlog/effect'
+import {loggerLayer} from 'evlog/effect'
 import type {EffectiveLogs, Retention} from '@conciv/types/config-types'
-import type {LogOptions} from '../../util/observability/host-sink.js'
-import type {Interface as LogLevelInterface} from '../../util/observability/log-level.js'
+import type {LogDrain} from '../../util/observability.js'
+import type {Interface as LogSettingsInterface} from '../../util/observability/log-settings.js'
 import type {Interface as LogStoreInterface} from '../../util/observability/log-store.js'
 
 const OtlpExporterConfig = Config.all({
@@ -28,7 +28,7 @@ function provideObservability(input: ObservabilityInput) {
             instance: input.engineId,
           },
           input.logs,
-          input.log?.emit,
+          input.logDrain,
           input.logRetention,
         ),
       ),
@@ -55,22 +55,20 @@ export type ObservabilityInput = {
   fallbackRoots: string
   configProvider: ConfigProvider.ConfigProvider
   engineId: string
-  log?: LogOptions
+  logDrain?: LogDrain
   logs?: EffectiveLogs
   logRetention?: Retention
 }
 
-const RPC_EVENTS = {silent: true, redact: false, env: {service: 'conciv'}, _suppressDrainWarning: true}
-
 function observabilityLayer(input: ObservabilityInput) {
-  return Layer.mergeAll(loggerLayer(), initLoggerLayer(RPC_EVENTS)).pipe(
+  return loggerLayer().pipe(
     Layer.provideMerge(provideObservability(input)),
     Layer.provideMerge(machineRoots(input.home, input.fallbackRoots)),
   )
 }
 
 export type EngineObservability = {
-  context: Context.Context<Global.Interface | LogLevelInterface | LogStoreInterface>
+  context: Context.Context<Global.Interface | LogSettingsInterface | LogStoreInterface>
   tracer: Tracer | undefined
   dispose: () => Promise<void>
 }

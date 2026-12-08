@@ -6,7 +6,7 @@ import type {Context, MiddlewareHandler} from 'hono'
 import type {WSContext, WSEvents, WSMessageReceive} from 'hono/ws'
 import type {RPCHandlerCodecOptions, StandardHandlerOptions} from '@orpc/server/standard'
 import {EvlogHandlerPlugin, getEvlogLogger, type EvlogLoggerContext} from '@orpc/evlog'
-import type {DrainContext, RequestLogger} from 'evlog'
+import type {EnrichContext, RequestLogger} from 'evlog'
 import {valid} from 'semver'
 import {z} from 'zod'
 import {serveErrors} from '@conciv/errors'
@@ -120,15 +120,22 @@ function abortedOnLeave(signal: AbortSignal | undefined): AbortSignal | undefine
   return left.signal
 }
 
+const RpcEventSchema = z.object({rpc: z.object({method: z.string()})})
+
+function titledRpcEvent({event}: EnrichContext): void {
+  const method = RpcEventSchema.safeParse(event).data?.rpc.method
+  if (event['message'] === undefined && method !== undefined) event['message'] = `rpc ${method}`
+}
+
 type RpcCallContext = (logger: RequestLogger | undefined) => Promise<object>
 
-type RpcHandlerSetup = {callContext?: RpcCallContext; drain?: (event: DrainContext) => void}
+type RpcHandlerSetup = {callContext?: RpcCallContext}
 
 function rpcHandlerOptions(setup: RpcHandlerSetup, streams?: SocketStreams): RpcHandlerOptions {
-  const {callContext, drain} = setup
+  const {callContext} = setup
   return {
     errorStatusMap: ENGINE_ERROR_STATUS,
-    plugins: drain === undefined ? [] : [new EvlogHandlerPlugin<ServeContext>({drain, logAbort: true})],
+    plugins: [new EvlogHandlerPlugin<ServeContext>({logAbort: true, enrich: titledRpcEvent})],
     routingInterceptors: [
       async (options) =>
         options.next({
