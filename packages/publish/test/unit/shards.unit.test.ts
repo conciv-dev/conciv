@@ -1,13 +1,12 @@
 import {describe, expect, test} from 'vitest'
-import {E2E_SHARD_SIZING, PACKAGE_SHARD_SIZING, parseTimings, planShards, readPackagePart} from '../../src/shards.ts'
+import {E2E_SHARD_SIZING, parseTimings, planShards, readPackagePart} from '../../src/shards.ts'
 
 describe('the CI shard plan', () => {
   test('splits a package heavier than one shard into parts, one part per shard, and keeps light packages whole', () => {
     const plan = planShards(
       [{name: '@internal/frontend-defaults'}, {name: '@conciv/backend-defaults'}, {name: '@conciv/types'}],
       {'@internal/frontend-defaults': 600_000, '@conciv/backend-defaults': 20_000, '@conciv/types': 10_000},
-      PACKAGE_SHARD_SIZING,
-      () => {},
+      {warn: () => {}},
     )
     const appParts = plan.map((shard) =>
       shard.packages.filter((entry) => entry.startsWith('@internal/frontend-defaults')),
@@ -33,14 +32,16 @@ describe('the CI shard plan', () => {
       [{name: '@internal/frontend-defaults'}],
       {'@internal/frontend-defaults': 600_000},
       {
-        targetMs: 100_000,
-        overheadMs: 0,
-        minShards: 1,
-        maxShards: 3,
-        bootstrapShards: 1,
-        splitHeavy: true,
+        warn: () => {},
+        sizing: {
+          targetMs: 100_000,
+          overheadMs: 0,
+          minShards: 1,
+          maxShards: 3,
+          bootstrapShards: 1,
+          splitHeavy: true,
+        },
       },
-      () => {},
     )
 
     expect(plan.map((shard) => shard.packages)).toEqual([
@@ -51,7 +52,11 @@ describe('the CI shard plan', () => {
   })
 
   test('keeps an e2e app whole however heavy it is, weighing a multi-project app by the sum of its playwright projects', () => {
-    const plan = planShards([{name: 'conciv-e2e-next'}], {'conciv-e2e-next': 3_000_000}, E2E_SHARD_SIZING, () => {})
+    const plan = planShards(
+      [{name: 'conciv-e2e-next'}],
+      {'conciv-e2e-next': 3_000_000},
+      {warn: () => {}, sizing: E2E_SHARD_SIZING},
+    )
 
     expect(plan.flatMap((shard) => shard.packages)).toEqual(['conciv-e2e-next'])
 
@@ -76,11 +81,10 @@ describe('the CI shard plan', () => {
       const plan = planShards(
         suites.map((name) => ({name})),
         Object.fromEntries(suites.map((name): [string, number] => [name, 100_000])),
-        PACKAGE_SHARD_SIZING,
-        (line) => warnings.push(line),
+        {warn: (line) => warnings.push(line)},
       )
 
-      expect(plan).toHaveLength(PACKAGE_SHARD_SIZING.maxShards)
+      expect(plan).toHaveLength(8)
       expect(plan.flatMap((shard) => shard.packages).toSorted()).toEqual(suites.toSorted())
       expect(warnings).toEqual([expectedWarning])
     }

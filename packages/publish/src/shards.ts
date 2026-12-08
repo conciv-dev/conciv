@@ -33,7 +33,7 @@ const E2E_SCRIPT = 'test:e2e'
 const TARGET_SHARD_MS = 150_000
 const DEFAULT_PACKAGE_MS = 5_000
 
-export const PACKAGE_SHARD_SIZING: ShardSizing = {
+const PACKAGE_SHARD_SIZING: ShardSizing = {
   targetMs: TARGET_SHARD_MS,
   overheadMs: 0,
   minShards: 2,
@@ -130,7 +130,7 @@ export function planE2eShards(
   warn: (line: string) => void,
 ): E2eShardPlan[] {
   const needHarnessClis = packages.filter((entry) => entry.harnessClis).map(({name}) => name)
-  return planShards(packages, timings, E2E_SHARD_SIZING, warn).map((plan) => ({
+  return planShards(packages, timings, {warn, sizing: E2E_SHARD_SIZING}).map((plan) => ({
     shard: plan.shard,
     harnesses: plan.packages.some((name) => needHarnessClis.includes(name)),
     packages: plan.packages,
@@ -167,8 +167,7 @@ function splitHeavy(entry: WeightedEntry, count: number): WeightedEntry[] {
 export function planShards(
   packages: PlannedEntry[],
   timings: Record<string, number>,
-  sizing: ShardSizing,
-  warn: (line: string) => void,
+  {warn, sizing = PACKAGE_SHARD_SIZING}: {warn: (line: string) => void; sizing?: ShardSizing},
 ): ShardPlan[] {
   if (packages.length === 0) return []
   const measured = packages.map((entry) => ({

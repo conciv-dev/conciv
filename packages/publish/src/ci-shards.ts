@@ -15,7 +15,6 @@ import {
   hasDedicatedJob,
   parseTimings,
   planE2eShards,
-  PACKAGE_SHARD_SIZING,
   planShards,
   plannedPackages,
   readPackagePart,
@@ -64,7 +63,7 @@ const TASKS: Record<string, TaskConfig> = {
     render: {},
     affectedTasks: ['typecheck', 'test'],
     candidates: plannedPackages,
-    pack: (packages, timings, warn) => planShards(packages, timings, PACKAGE_SHARD_SIZING, warn),
+    pack: (packages, timings, warn) => planShards(packages, timings, {warn}),
   },
   e2e: {
     turboRuns: [
