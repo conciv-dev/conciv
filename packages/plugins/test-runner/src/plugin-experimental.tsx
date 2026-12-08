@@ -1,6 +1,7 @@
 import {Effect, Layer, ManagedRuntime} from 'effect'
 import {createMemo, createUniqueId, For, Match, onCleanup, Show, Switch, type JSX} from 'solid-js'
 import {
+  Log,
   Panel,
   Plugin,
   Style,
@@ -296,7 +297,7 @@ function openFailure(ctx: Context, runtime: TestRunnerRuntime, error: TestError)
   runtime.runFork(
     Effect.tryPromise(() => desktop.launch(error.file, position)).pipe(
       Effect.catch((cause) =>
-        Effect.logError('[test-runner] the failing test did not open', cause).pipe(
+        Log.error('[test-runner] the failing test did not open', {cause}).pipe(
           Effect.andThen(
             Effect.sync(() => ctx.toast.show({title: 'The test file could not open in your editor', variant: 'error'})),
           ),

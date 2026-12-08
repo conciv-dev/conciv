@@ -2,7 +2,7 @@ import {For, Show, createMemo, type JSX} from 'solid-js'
 import {createStore} from 'solid-js/store'
 import {Effect} from 'effect'
 import {z} from 'zod'
-import {usePlugin} from '@conciv/frontend-plugin-api'
+import {Log, usePlugin} from '@conciv/frontend-plugin-api'
 import {OpaqueUi, type MentionFieldApi, type MentionItem} from '@internal/frontend-app-api'
 import type {CommentRow} from './rows.js'
 import {useComments} from './comments.js'
@@ -118,8 +118,9 @@ function ThreadHeader(props: {root: CommentRow}): JSX.Element {
         }),
       ).pipe(
         Effect.map((confirmed) => confirmed && model.deleteThread(root)),
-        Effect.catchCause((cause) => Effect.logError('the delete confirm failed', cause)),
-        Effect.annotateLogs({plugin: 'whiteboard', thread: root.id}),
+        Effect.catchCause((cause) =>
+          Log.error('the delete confirm failed', {plugin: 'whiteboard', thread: root.id, cause}),
+        ),
       ),
     )
   }

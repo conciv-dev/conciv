@@ -3,6 +3,7 @@ import {z} from 'zod'
 import {json, type CommentRow} from './rows.js'
 import type {Store, WhiteboardEvent} from './store.js'
 import {enrichAnchor, type LoadResolver} from './anchor-enrich.js'
+import {Log} from '@conciv/backend-plugin-api/effect'
 
 const SourceAnchor = z.object({source: z.object({file: z.string()})})
 
@@ -11,7 +12,7 @@ type CommentChange = Extract<WhiteboardEvent, {table: 'comments'}>
 const isCommentChange = (event: WhiteboardEvent): event is CommentChange => event.table === 'comments'
 
 const reportUnenriched = (id: string) => (error: unknown) =>
-  Effect.logError(`[whiteboard] comment ${id} was not enriched`, error)
+  Log.error(`[whiteboard] comment ${id} was not enriched`, {cause: error})
 
 const enrichRow = (store: Store, resolver: LoadResolver, room: string, row: CommentRow) =>
   Effect.gen(function* () {

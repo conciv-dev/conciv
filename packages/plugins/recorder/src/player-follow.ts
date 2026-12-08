@@ -1,6 +1,7 @@
 import {Effect, Ref, Schedule, Stream} from 'effect'
 import type {EvlogError} from 'evlog'
 import type {RrwebEvent} from './rpc.js'
+import {Log} from '@conciv/frontend-plugin-api'
 
 export type ReplaySource = {readonly events: RrwebEvent[]; readonly cursor: number}
 
@@ -16,7 +17,7 @@ export function followRecording(options: {
       options.cues.pipe(
         Stream.mapEffect(() => Effect.flatMap(Ref.get(cursor), options.readSince)),
         Stream.tap((fresh) => Ref.set(cursor, fresh.cursor)),
-        Stream.tapError((error) => Effect.logWarning('recorder: the replay stopped following new events', error)),
+        Stream.tapError((error) => Log.warn('recorder: the replay stopped following new events', {cause: error})),
         Stream.retry(FOLLOW_BACKOFF),
         Stream.catchCause(() => Stream.empty),
       ),

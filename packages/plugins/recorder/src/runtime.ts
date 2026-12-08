@@ -4,6 +4,7 @@ import {ClientRings} from './rings.js'
 import {RendererCache} from './renderer-cache.js'
 import {distill} from './distill.js'
 import {pickKeyframeTimestamps, recordingParts} from './format.js'
+import {Log} from '@conciv/backend-plugin-api/effect'
 
 export const MAX_SECONDS_BACK = 600
 
@@ -17,7 +18,9 @@ const renderFrames = Effect.fn('recorder.renderFrames')(function* (
   const renderers = yield* RendererCache
   const frames = yield* renderers
     .use((renderer) => renderer.render(events, pickKeyframeTimestamps(log, lastTs, keyframeCount)))
-    .pipe(Effect.catch((failed) => Effect.as(Effect.logError('rendering the keyframes failed', failed), Option.none())))
+    .pipe(
+      Effect.catch((failed) => Effect.as(Log.error('rendering the keyframes failed', {cause: failed}), Option.none())),
+    )
   return Option.getOrElse(frames, () => [])
 })
 

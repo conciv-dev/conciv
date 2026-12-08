@@ -3,6 +3,7 @@ import type {Context} from '@conciv/frontend-plugin-api'
 import {z} from 'zod'
 import {Whiteboard} from './rpc.js'
 import {cursorEvent, type CursorEvent} from './rows.js'
+import {Log} from '@conciv/frontend-plugin-api'
 
 const CURSOR_EVENT = 'rpc.whiteboard.cursor'
 const CURSOR_STALE_MS = 15_000
@@ -33,7 +34,7 @@ export const makeLiveCursors = (client: Context['client'], room: string) =>
       if (event.type !== CURSOR_EVENT) return Effect.void
       const parsed = CursorMoved.safeParse(event)
       if (!parsed.success)
-        return Effect.logWarning('[whiteboard] a cursor event did not match its schema', parsed.error)
+        return Log.warn('[whiteboard] a cursor event did not match its schema', {cause: parsed.error})
       if (parsed.data.data.room !== room) return Effect.void
       return SubscriptionRef.update(cursors, (current) => freshCursors(current, parsed.data.data))
     }
@@ -45,7 +46,7 @@ export const makeLiveCursors = (client: Context['client'], room: string) =>
       ),
     ).pipe(
       Stream.runForEach(received),
-      Effect.tapError((error) => Effect.logWarning('[whiteboard] the cursor events stopped; following again', error)),
+      Effect.tapError((error) => Log.warn('[whiteboard] the cursor events stopped; following again', {cause: error})),
       Effect.retry({schedule: RESUBSCRIBE, while: () => !closing.signal.aborted}),
       Effect.ignore,
       Effect.forkScoped,
@@ -66,7 +67,7 @@ export const makeLiveCursors = (client: Context['client'], room: string) =>
           },
         }),
       ).pipe(
-        Effect.tapError((error) => Effect.logWarning('[whiteboard] the drawing cursor was not shared', error)),
+        Effect.tapError((error) => Log.warn('[whiteboard] the drawing cursor was not shared', {cause: error})),
         Effect.ignore,
       )
 

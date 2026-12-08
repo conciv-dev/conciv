@@ -7,6 +7,7 @@ import {TestEventSchema} from './events.js'
 import {TestRunnerFollowMachine} from './follow-machine.js'
 import {initialRunView, transitionRunView, type RunView} from './run-state.js'
 import {causeFrom, testRunnerErrors} from './errors/errors.js'
+import {Log} from '@conciv/frontend-plugin-api'
 
 type Client = Context['client']
 
@@ -51,8 +52,7 @@ const followTestRun = Effect.fn('TestRunner.follow')(function* (
   const perform = (effect: TestRunnerFollowMachine.FollowEffect): Effect.Effect<void> => {
     if (effect.type === 'apply')
       return SubscriptionRef.update(view, (current) => transitionRunView(current, effect.action))
-    if (effect.type === 'log')
-      return Effect.logError(effect.message).pipe(Effect.annotateLogs({plugin: 'test-runner', cause: effect.error}))
+    if (effect.type === 'log') return Log.error(effect.message, {plugin: 'test-runner', cause: effect.error})
     return FiberHandle.run(reads, read(effect.attempt)).pipe(Effect.asVoid)
   }
 

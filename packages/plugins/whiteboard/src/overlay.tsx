@@ -2,20 +2,16 @@ import {ErrorBoundary, Match, onCleanup, onMount, Show, Switch, type JSX} from '
 import {Dynamic} from 'solid-js/web'
 import type {UseQueryResult} from '@conciv/client'
 import type {Context} from '@conciv/frontend-plugin-api'
-import {Effect} from 'effect'
 import {z} from 'zod'
 import type {ChatCover} from './comments-model.js'
 import type {CanvasBackground} from './stores.js'
 import type {WhiteboardRuntime} from './solid-runtime.js'
+import {Log} from '@conciv/frontend-plugin-api'
 
 type CanvasSurface = UseQueryResult<(typeof import('./canvas-surface.js'))['default']>
 
 function reportFailure(runtime: WhiteboardRuntime, toast: Context['toast'], error: unknown): void {
-  runtime.runFork(
-    Effect.logError('the canvas failed to open', error).pipe(
-      Effect.annotateLogs({plugin: 'whiteboard', surface: 'canvas'}),
-    ),
-  )
+  runtime.runFork(Log.error('the canvas failed to open', {plugin: 'whiteboard', surface: 'canvas', cause: error}))
   toast.show({title: 'The whiteboard needs a running conciv server', variant: 'error'})
 }
 

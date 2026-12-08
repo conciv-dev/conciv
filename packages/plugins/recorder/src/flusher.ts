@@ -3,6 +3,7 @@ import type {EvlogError} from 'evlog'
 import type {RrwebEvent} from './rpc.js'
 import {RecorderFlusherMachine} from './flusher-machine.js'
 import {makeMachineDriver, type MachineDriver} from './machine-driver.js'
+import {Log} from '@conciv/frontend-plugin-api'
 
 export type Flusher = {
   readonly state: SubscriptionRef.SubscriptionRef<RecorderFlusherMachine.FlusherState>
@@ -35,7 +36,7 @@ export const makeFlusher = Effect.fn('recorder.flusher')(function* (options: {
     driver: FlusherDriver,
   ) =>
     options.send(command.events).pipe(
-      Effect.tapError((error) => Effect.logWarning('recorder: a flush failed', error)),
+      Effect.tapError((error) => Log.warn('recorder: a flush failed', {cause: error})),
       Effect.retry({
         schedule: FLUSH_RETRY,
         while: () =>

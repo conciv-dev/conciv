@@ -11,6 +11,7 @@ import {json, type ElementRow, type JsonValue, type PendingRow} from './rows.js'
 import {validateSvg} from './svg-caps.js'
 import {WhiteboardDrain} from './drain.js'
 import {causeFrom} from './errors/cause.js'
+import {Log} from '@conciv/frontend-plugin-api'
 
 type ReplayStep<Result> = {elementId: string; write: () => Result}
 
@@ -146,7 +147,7 @@ export const makeCanvasPending = Effect.fn('whiteboard.canvasPending')(function*
         .when('settled'),
     ).pipe(
       Effect.catch((replyError) =>
-        Effect.logError(`the failure of pending ${row.kind} ${row.id} could not be answered`, replyError),
+        Log.error(`the failure of pending ${row.kind} ${row.id} could not be answered`, {cause: replyError}),
       ),
     )
 
@@ -157,7 +158,7 @@ export const makeCanvasPending = Effect.fn('whiteboard.canvasPending')(function*
         Effect.tryPromise(() => db.bulkUpsertElements(row.stage === 'draft' ? 'draft' : 'live', rows)),
       ),
       Effect.catch((failure) =>
-        Effect.logError(`draining pending ${row.kind} ${row.id} failed`, failure).pipe(
+        Log.error(`draining pending ${row.kind} ${row.id} failed`, {cause: failure}).pipe(
           Effect.andThen(replyDrawFailure(row, readFailureReason(failure))),
         ),
       ),
@@ -191,7 +192,7 @@ export const makeCanvasPending = Effect.fn('whiteboard.canvasPending')(function*
       )
     }).pipe(
       Effect.scoped,
-      Effect.tapError((failure) => Effect.logError(`committing pending ${row.id} failed`, failure)),
+      Effect.tapError((failure) => Log.error(`committing pending ${row.id} failed`, {cause: failure})),
     )
 
   const draftExportElements = (scope: ExportScope): Effect.Effect<SceneElement[], unknown> =>
@@ -218,7 +219,7 @@ export const makeCanvasPending = Effect.fn('whiteboard.canvasPending')(function*
       const {requestId, scope} = yield* Effect.try(() => ExportPayload.parse(row.payload))
       const payload = yield* exportReply(scope).pipe(
         Effect.catch((failure) =>
-          Effect.logError('canvas_export render failed', failure).pipe(
+          Log.error('canvas_export render failed', {cause: failure}).pipe(
             Effect.as({error: 'export render failed', reason: readFailureReason(failure)}),
           ),
         ),

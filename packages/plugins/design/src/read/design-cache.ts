@@ -3,6 +3,7 @@ import type {EvlogError} from 'evlog'
 import type {Context as PluginContext} from '@conciv/backend-plugin-api/effect/plugin'
 import {designErrors} from '../errors/errors.js'
 import {Design} from '../model/design.js'
+import {Log} from '@conciv/backend-plugin-api/effect'
 
 const Cached = Schema.fromJsonString(Schema.Struct({design: Design, image: Schema.String}))
 
@@ -40,7 +41,7 @@ export const designCacheLayer = (storage: Pick<PluginContext['storage'], 'get' |
           if (typeof stored !== 'string') return null
           const decoded = yield* Schema.decodeUnknownEffect(Cached)(stored).pipe(
             Effect.catch((cause) =>
-              Effect.as(Effect.logWarning(`design cache ${entry} does not decode, read again`, cause), null),
+              Effect.as(Log.warn(`design cache ${entry} does not decode, read again`, {cause}), null),
             ),
           )
           if (decoded === null) return null
@@ -48,10 +49,7 @@ export const designCacheLayer = (storage: Pick<PluginContext['storage'], 'get' |
             .readFile(decoded.image)
             .pipe(
               Effect.catch((cause) =>
-                Effect.as(
-                  Effect.logWarning(`design cache image ${decoded.image} is unreadable, read again`, cause),
-                  null,
-                ),
+                Effect.as(Log.warn(`design cache image ${decoded.image} is unreadable, read again`, {cause}), null),
               ),
             )
           if (bytes === null) return null

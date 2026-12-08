@@ -1,4 +1,4 @@
-import {Plugin, type Rpc} from '@conciv/backend-plugin-api/effect'
+import {Log, Plugin, type Rpc} from '@conciv/backend-plugin-api/effect'
 import type {Context} from '@conciv/backend-plugin-api/effect/plugin'
 import {Effect, FileSystem, Layer, Path, Queue, Stream} from 'effect'
 import type {EvlogError} from 'evlog'
@@ -49,7 +49,7 @@ function recordingsDirectory(path: Path.Path, projectDirectory: string): string 
 type Announcement = Rpc.EventInput<typeof Recorder>
 
 function reportUndelivered(error: unknown) {
-  return Effect.logError('a recorder event was not delivered', error)
+  return Log.error('a recorder event was not delivered', {cause: error})
 }
 
 const registerRpc = Effect.fn('recorder.registerRpc')(function* (

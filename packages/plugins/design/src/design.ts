@@ -1,6 +1,6 @@
 import {Clock, Effect, FileSystem, Layer, Option, Path, Ref, Stream} from 'effect'
 import {FetchHttpClient, HttpClient} from 'effect/http'
-import {Plugin} from '@conciv/backend-plugin-api/effect'
+import {Log, Plugin} from '@conciv/backend-plugin-api/effect'
 import type {Context} from '@conciv/backend-plugin-api/effect/plugin'
 import {readReactVersion, stampHooks} from './com/stamp.js'
 import type {StampMachine} from './com/stamp-machine.js'
@@ -119,7 +119,7 @@ const start = Effect.fn('design.start')(function* (ctx: Context) {
   const react = yield* readReactVersion(cwd).pipe(
     Effect.catch((failure) =>
       Effect.as(
-        Effect.logWarning('design could not read the React version, component refs stamped as React 19', failure),
+        Log.warn('design could not read the React version, component refs stamped as React 19', {cause: failure}),
         null,
       ),
     ),
