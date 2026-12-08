@@ -13,6 +13,7 @@ import {
 import {redactEvent, resolveRedactConfig, runEnrichAndDrain} from 'evlog/toolkit'
 import {z} from 'zod'
 import {LOG_REDACTION} from '@conciv/errors'
+import {EventLevel} from '@conciv/protocol'
 import type {EvlogWrite} from '@conciv/errors/effect-log'
 import type {EffectiveLogs} from '@conciv/types/config-types'
 import {jsonText} from './shared.js'
@@ -28,7 +29,6 @@ export type RpcEvents = {
 }
 
 export interface Interface {
-  readonly current: Effect.Effect<EffectiveLogs>
   readonly read: () => EffectiveLogs
   readonly changes: Stream.Stream<EffectiveLogs>
   readonly follow: (saved: Stream.Stream<EffectiveLogs>) => Effect.Effect<void>
@@ -58,7 +58,7 @@ function kept(logs: EffectiveLogs, level: LogLevel): boolean {
 const RequestIdSchema = z.object({requestId: z.string()})
 
 const CallLogsSchema = z.object({
-  requestLogs: z.array(z.object({level: z.enum(['trace', 'debug', 'info', 'warn', 'error', 'fatal'])})).optional(),
+  requestLogs: z.array(z.object({level: EventLevel})).optional(),
 })
 
 function callLevel(context: Readonly<Record<string, unknown>>): LogLevel {
@@ -79,17 +79,16 @@ export function layer(initial: EffectiveLogs, outputs: Outputs) {
     Effect.gen(function* () {
       const scope = yield* Effect.scope
       const ref = yield* SubscriptionRef.make(initial)
-      const state = {logs: initial}
+      const read = (): EffectiveLogs => SubscriptionRef.getUnsafe(ref)
       const exclude: string[] = []
       const calls = new Map<string, RequestLogger>()
       const masking = resolveRedactConfig(LOG_REDACTION)
       const apply = (logs: EffectiveLogs): void => {
-        state.logs = logs
         exclude.splice(0, exclude.length, ...(logs.level === 'off' ? [EVERY_ROUTE] : []))
       }
       apply(initial)
       const log: EvlogWrite = (level, fields) => {
-        const logs = state.logs
+        const logs = read()
         if (!kept(logs, level)) return
         const event: WideEvent = {
           timestamp: new Date().toISOString(),
@@ -102,19 +101,19 @@ export function layer(initial: EffectiveLogs, outputs: Outputs) {
       }
       const rpc: RpcEvents = {
         drain: (context) => {
-          if (kept(state.logs, context.event.level)) outputs.drain(context)
+          if (kept(read(), context.event.level)) outputs.drain(context)
         },
         enrich: ({event}) => {
           event.service = outputs.service
           event.environment = outputs.environment
-          if (state.logs.redact && masking !== undefined) replaceFields(event, redactEvent(event, masking))
+          if (read().redact && masking !== undefined) replaceFields(event, redactEvent(event, masking))
         },
         keep: ({context}) => {
           const requestId = RequestIdSchema.safeParse(context).data?.requestId
           if (requestId === undefined) return
           const logger = calls.get(requestId)
           calls.delete(requestId)
-          if (logger !== undefined && !kept(state.logs, callLevel(context))) logger.discard()
+          if (logger !== undefined && !kept(read(), callLevel(context))) logger.discard()
         },
         exclude,
         start: (logger) => {
@@ -124,8 +123,7 @@ export function layer(initial: EffectiveLogs, outputs: Outputs) {
         },
       }
       return Service.of({
-        current: SubscriptionRef.get(ref),
-        read: () => state.logs,
+        read,
         changes: SubscriptionRef.changes(ref).pipe(Stream.changesWith(isEqual)),
         follow: (saved) =>
           saved.pipe(

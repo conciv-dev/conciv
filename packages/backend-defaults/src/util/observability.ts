@@ -59,8 +59,8 @@ export function layer(
     }),
   )
   const effectLogs = Layer.unwrap(
-    LogSettings.Service.use((current) =>
-      Effect.succeed(evlogLoggerLayer({service: 'conciv-engine', source: 'engine'}, current.log)),
+    Effect.map(LogSettings.Service, (current) =>
+      evlogLoggerLayer({service: 'conciv-engine', source: 'engine'}, current.log),
     ),
   )
   return effectLogs.pipe(

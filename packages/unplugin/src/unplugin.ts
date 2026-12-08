@@ -1,3 +1,4 @@
+import {log} from 'evlog'
 import {createUnplugin, type UnpluginInstance, type UnpluginOptions} from 'unplugin'
 import type {Engine} from '@conciv/backend/start'
 import type {ConcivConfig, EffectiveLogs} from '@conciv/types/config-types'
@@ -11,7 +12,6 @@ import {concivStateDir} from '@conciv/home/state-dir'
 import {isEnginePort} from './core/widget-start.js'
 import {widgetStarterPath} from './core/widget-module.js'
 import {startHostLog} from './core/host-log.js'
-import {log} from 'evlog'
 import {causeFrom, unpluginErrors} from '@conciv/errors'
 
 const STATE_GITIGNORE = ['*', '!.gitignore', '!settings/', '!settings/**', ''].join('\n')
@@ -23,12 +23,7 @@ function createStateDirNow(stateDir: string): void {
   try {
     writeFileSync(ignoreFile, STATE_GITIGNORE, {flag: 'wx'})
   } catch (error) {
-    log.error({
-      action: 'unplugin',
-      message: 'could not write the state folder ignore file',
-      path: ignoreFile,
-      error,
-    })
+    log.error({action: 'unplugin', message: 'could not write the state folder ignore file', path: ignoreFile, error})
   }
 }
 
@@ -107,7 +102,7 @@ function reportStartFailure(error: unknown): never {
 
 export function createConcivUnplugin(builtins: Builtins = {}): UnpluginInstance<ConcivConfig | undefined> {
   return createUnplugin<ConcivConfig | undefined>((options = {}) => {
-    const hostLogs = startHostLog(options, process.cwd())
+    const hostLog = startHostLog(options, process.cwd())
     const askedPort = options.port ?? CONCIV_DEFAULT_PORT
     const state: {slot: EngineSlot} = {slot: {stage: 'idle'}}
     const startEngine = async (onPort: (port: number) => void): Promise<Engine> => {
@@ -147,12 +142,12 @@ export function createConcivUnplugin(builtins: Builtins = {}): UnpluginInstance<
       const client =
         options.widget === false
           ? undefined
-          : writeWidgetClient(compiler.context, {askedPort, port: askedPort, logs: hostLogs.current()})
+          : writeWidgetClient(compiler.context, {askedPort, port: askedPort, logs: hostLog.current()})
       compiler.hooks.watchRun.tapPromise('conciv', async () => {
         await startEngine((port) => {
           if (
             client === undefined ||
-            writeWidgetClient(compiler.context, {askedPort, port, logs: hostLogs.current()}) !== undefined
+            writeWidgetClient(compiler.context, {askedPort, port, logs: hostLog.current()}) !== undefined
           )
             return
           throw unpluginErrors.WIDGET_CLIENT_NOT_REWRITTEN({port})

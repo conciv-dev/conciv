@@ -71,7 +71,8 @@ are. `groupBy` (up to 3 fields or `data.` paths) and `bucket` count rows per gro
 pushed down and in memory otherwise. Whenever the whole `where` is not pushed down (rows, groups or attributes), more than 200,000 narrowed rows (`SCAN_CAP`) are refused with `LOGS_TOO_BROAD`. The stored
 history stays readable with both levels `off`. `logs.attributes` suggests what to filter on: with no `key` the fields
 and `data.` keys present in the rows the same `where` keeps, with a `key` its top values, each with its count. A widget
-event is stored as one row by `clientEventRow` (`@internal/logs-query`): its own `timestamp` (one more than a minute
+event is logged with the fields `clientEventFields` (`@internal/logs-query`) gives and stored as one row by the store's
+`extractRow`: its own `timestamp` (one more than a minute
 ahead, or unreadable, becomes the write time), `level` and `service` win over the same keys in its fields, and a field
 fills its column only when it has that column's type, else it stays in `data`. The login code a browser asks for
 is not a log: the engine hands it to the host's `announce` (`LoginAnnouncement`), or prints its banner on stdout, at any

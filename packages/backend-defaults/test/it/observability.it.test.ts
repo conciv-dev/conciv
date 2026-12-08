@@ -49,7 +49,7 @@ describe('engine spans', () => {
     const untracedTracer = untraced.tracer
     await saved(untraced.context, project('debug', false))
     const levels = await Effect.runPromiseWith(untraced.context)(
-      LogSettings.Service.use((settings) => settings.current),
+      LogSettings.Service.use((settings) => Effect.sync(settings.read)),
     )
     await untraced.dispose()
     expect(levels).toEqual({

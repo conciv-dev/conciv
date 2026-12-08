@@ -777,9 +777,7 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
 
   const inspectable = await settings.inspectable().catch(failedStart([settings.close]))
   const logSettings = Context.get(observability.context, LogSettings.Service)
-  await Effect.runPromiseWith(observability.context)(
-    LogSettings.Service.use((logs) => logs.follow(settings.logs(opts.cfg.logs))),
-  )
+  await Effect.runPromiseWith(observability.context)(logSettings.follow(settings.logs(opts.cfg.logs)))
   const closeSettings = (): Promise<void> => settings.close()
   const startPlugins = (): PluginRuntime => {
     assertUniqueCapabilityNames([['a conciv assist tool', concivSandboxToolNames()]])
@@ -1202,8 +1200,8 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
           void runLogListener(
             logSettings.changes.pipe(
               Stream.runForEach(() =>
-                Effect.try({try: listener, catch: (error) => error}).pipe(
-                  Effect.catch((error) => Effect.logError('[core] a log settings listener failed', {error})),
+                Effect.sync(listener).pipe(
+                  Effect.catchDefect((error) => Effect.logError('[core] a log settings listener failed', {error})),
                 ),
               ),
             ),
