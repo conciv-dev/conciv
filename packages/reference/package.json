@@ -65,6 +65,7 @@
     "@conciv/ui-kit-tap": "workspace:*",
     "@conciv/ui-kit-terminal": "workspace:*",
     "@conciv/unplugin": "workspace:*",
+    "@internal/log": "workspace:*",
     "@internal/storage-history": "workspace:*",
     "@internal/tsconfig": "workspace:*",
     "@internal/vitest-config": "workspace:*",

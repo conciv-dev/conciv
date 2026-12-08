@@ -36,7 +36,7 @@ export function runOutsideCall<A, E>(
   call: Effect.Effect<A, E>,
   signal: AbortSignal,
 ): Promise<Exit.Exit<A, E>> {
-  return runtime.runUnitExit('codemode.run', calls.run(key, call), {signal}).then(readHeldExit)
+  return runtime.runUnitExit('outside.call', calls.run(key, call), {signal}).then(readHeldExit)
 }
 
 export const makeOutsideCalls: Effect.Effect<OutsideCalls, never, Scope.Scope> = Effect.gen(function* () {

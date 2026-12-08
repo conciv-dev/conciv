@@ -96,6 +96,7 @@
     "@orpc/evlog": "catalog:",
     "@orpc/opentelemetry": "catalog:",
     "@orpc/server": "catalog:",
+    "@orpc/shared": "catalog:",
     "@silvia-odwyer/photon-node": "catalog:",
     "@tanstack/ai": "catalog:",
     "@tanstack/ai-code-mode": "catalog:",

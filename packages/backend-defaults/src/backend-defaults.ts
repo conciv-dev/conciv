@@ -390,7 +390,7 @@ export async function createChatPlane(deps: ChatPlaneDeps): Promise<ChatPlane> {
     askUi: (sessionId) => ui.ask(sessionId),
     catchUp: async (sessionId) => {
       const active = await stores.runs.findActiveRun(sessionId).catch((error: unknown) => {
-        void deps.runtime.runUnit(
+        deps.runtime.logInUnit(
           'session.subscribe',
           Log.error('[chat] reading the active run for a new subscriber failed', {cause: error}),
         )

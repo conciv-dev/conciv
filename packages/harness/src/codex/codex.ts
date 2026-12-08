@@ -7,7 +7,7 @@ import type {HarnessLoginStatus} from '@conciv/types/chat-types'
 import type {HarnessChatDeps, HarnessLogin} from '@conciv/types/harness-types'
 import {defineHarness, type HarnessChatConfig} from '../_shared/contract.js'
 import {codexHistory} from './history.js'
-import {codexDefaultModel, codexModels, codexHome, codexUsesOpenaiLogin} from './models.js'
+import {codexDefaultModel, codexModels, codexHome, codexUsesOpenaiLogin, type CodexLog} from './models.js'
 import {definedEntries} from '../_shared/env.js'
 
 const TANSTACK_MCP_SERVER_NAME = 'tanstack'
@@ -53,8 +53,8 @@ function codexTurnAdapter(deps: HarnessChatDeps, model: string): TextAdapter {
   })
 }
 
-const codexChatConfig = async (deps: HarnessChatDeps): Promise<HarnessChatConfig> => ({
-  adapter: codexTurnAdapter(deps, deps.model ?? (await codexDefaultModel(codexHome(deps.env)))),
+const codexChatConfig = async (deps: HarnessChatDeps, logger: CodexLog): Promise<HarnessChatConfig> => ({
+  adapter: codexTurnAdapter(deps, deps.model ?? (await codexDefaultModel(codexHome(deps.env), logger))),
   modelOptions: deps.resumeSessionId ? {sessionId: deps.resumeSessionId} : {},
 })
 
@@ -74,11 +74,11 @@ function readLoginStatus(env: LoginStatusEnv, signal: AbortSignal): Promise<Harn
   return promise
 }
 
-function codexLogin(home: string, path: string | undefined): HarnessLogin {
+function codexLogin(home: string, path: string | undefined, logger: CodexLog): HarnessLogin {
   const seen = {loggedIn: false}
   const env = {...process.env, ...definedEntries({PATH: path}), CODEX_HOME: home}
   return async ({signal, refresh}) => {
-    if (!(await codexUsesOpenaiLogin(home))) return {loggedIn: true}
+    if (!(await codexUsesOpenaiLogin(home, logger))) return {loggedIn: true}
     if (seen.loggedIn && refresh !== true) return {loggedIn: true}
     const status = await readLoginStatus(env, signal)
     seen.loggedIn = status.loggedIn
@@ -86,7 +86,7 @@ function codexLogin(home: string, path: string | undefined): HarnessLogin {
   }
 }
 
-export function codex(provider: ConfigProvider.ConfigProvider) {
+export function codex(provider: ConfigProvider.ConfigProvider, logger: CodexLog) {
   const home = codexHome({CODEX_HOME: readOptionalConfig(provider, 'CODEX_HOME')})
   return defineHarness({
     id: 'codex',
@@ -104,10 +104,10 @@ export function codex(provider: ConfigProvider.ConfigProvider) {
       init: 'none',
       login: 'probe',
     },
-    chatConfig: codexChatConfig,
-    login: codexLogin(home, readOptionalConfig(provider, 'PATH')),
+    chatConfig: (deps) => codexChatConfig(deps, logger),
+    login: codexLogin(home, readOptionalConfig(provider, 'PATH'), logger),
     models: () => codexModels(home),
-    defaultModel: () => codexDefaultModel(home),
+    defaultModel: () => codexDefaultModel(home, logger),
     history: codexHistory(home),
     resume: {command: ({nativeId}) => ({bin: 'codex', args: ['resume', nativeId]})},
   })

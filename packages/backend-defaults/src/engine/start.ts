@@ -36,7 +36,7 @@ import {mkdir, readFile, rm, writeFile} from 'node:fs/promises'
 import {dirname, join} from 'node:path'
 import {engineRuntimeErrors} from '@conciv/errors'
 import {Log} from '@internal/log'
-import {contextUnitRuntime, outsideUnit, promiseInUnit} from '@internal/log/server'
+import {contextUnitRuntime, outsideUnit, promiseInUnit, unitLog} from '@internal/log/server'
 
 const serverStateSchema = z.object({port: z.number().int().min(1).max(65535)})
 
@@ -260,10 +260,7 @@ async function servePort(
 
 function cleanupAfterFailedStart(steps: readonly ShutdownStep[], runtime: EngineRuntime): Promise<void> {
   return runInOrder(steps, 'conciv: stopping the engine failed').catch((failure: unknown) => {
-    void runtime.runUnit(
-      'engine.start',
-      Log.error('conciv: cleanup after a failed start also failed', {cause: failure}),
-    )
+    runtime.logInUnit('engine.start', Log.error('conciv: cleanup after a failed start also failed', {cause: failure}))
   })
 }
 
@@ -278,7 +275,7 @@ function onceNotifier(callback?: () => void): () => void {
 
 function registerForOutsideAgents(home: HomeDatabase, row: EngineRow, runtime: EngineRuntime): () => void {
   if (!home.ok) {
-    void runtime.runUnit(
+    runtime.logInUnit(
       'engine.register',
       Log.error('conciv: engine not registered for outside agents', {engineId: row.id, cause: home.error}),
     )
@@ -287,7 +284,7 @@ function registerForOutsideAgents(home: HomeDatabase, row: EngineRow, runtime: E
   try {
     registerEngine(home.db, row)
   } catch (error) {
-    void runtime.runUnit(
+    runtime.logInUnit(
       'engine.register',
       Log.error('conciv: engine not registered for outside agents', {engineId: row.id, cause: error}),
     )
@@ -300,7 +297,7 @@ function registerForOutsideAgents(home: HomeDatabase, row: EngineRow, runtime: E
     try {
       retireEngine(home.db, row.id, Date.now())
     } catch (error) {
-      void runtime.runUnit('engine.stop', Log.error('conciv: engine row not retired', {engineId: row.id, cause: error}))
+      runtime.logInUnit('engine.stop', Log.error('conciv: engine row not retired', {engineId: row.id, cause: error}))
     }
   }
 }
@@ -309,9 +306,7 @@ export async function createBackend(opts: BackendOptions): Promise<Engine> {
   assertAccessToken(opts.accessToken)
   const configProvider = opts.configProvider ?? defaultConfigProvider()
   const cfg = resolveConfig(opts.options, opts.root, configProvider)
-  const registry = harnessRegistry(configProvider)
   const simulation = cfg.simulate ? opts.simulation : undefined
-  if (!opts.harness && !simulation) requireHarness(registry, cfg.harness)
   const paths = statePaths(cfg.stateRoot)
   await createConcivStateDir(paths.dir)
 
@@ -334,29 +329,35 @@ export async function createBackend(opts: BackendOptions): Promise<Engine> {
     logRetention: cfg.logRetention,
     logDrain: opts.logDrain,
   })
-  const starting = (): Promise<Engine> =>
-    inSpan(observability.tracer, 'Engine.start', {'conciv.engine.id': engineId, 'conciv.harness.id': cfg.harness}, () =>
-      startEngine({
-        opts: {...opts, simulation},
-        cfg,
-        configProvider,
-        registry,
-        paths,
-        home,
-        env,
-        agentToken,
-        engineId,
-        ids,
-        systemPrompt,
-        observability,
-      }),
+  const earlyRuntime = contextUnitRuntime(observability.context)
+  const registry = harnessRegistry(configProvider, unitLog(earlyRuntime))
+  const starting = (): Promise<Engine> => {
+    if (!opts.harness && !simulation) requireHarness(registry, cfg.harness)
+    return inSpan(
+      observability.tracer,
+      'Engine.start',
+      {'conciv.engine.id': engineId, 'conciv.harness.id': cfg.harness},
+      () =>
+        startEngine({
+          opts: {...opts, simulation},
+          cfg,
+          configProvider,
+          registry,
+          paths,
+          home,
+          env,
+          agentToken,
+          engineId,
+          ids,
+          systemPrompt,
+          observability,
+        }),
     )
-  return contextUnitRuntime(observability.context)
-    .runOwnUnit('engine.start', promiseInUnit(starting))
-    .catch(async (error: unknown) => {
-      await observability.dispose()
-      throw error
-    })
+  }
+  return earlyRuntime.runOwnUnit('engine.start', promiseInUnit(starting)).catch(async (error: unknown) => {
+    await observability.dispose()
+    throw error
+  })
 }
 
 type EngineStart = {

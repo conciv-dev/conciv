@@ -43,6 +43,7 @@
     "@orpc/effect": "catalog:",
     "@orpc/evlog": "catalog:",
     "@orpc/server": "catalog:",
+    "@orpc/shared": "catalog:",
     "effect": "catalog:",
     "es-toolkit": "catalog:",
     "evlog": "catalog:",

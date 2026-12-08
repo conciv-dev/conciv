@@ -3,6 +3,7 @@ import {describe, expect} from 'vitest'
 import {test} from '../utils/engine-parts.js'
 import {resolveHarnessModels} from '@conciv/harness'
 import {codex} from '@conciv/harness/codex'
+import {log} from '@internal/log'
 import {tempDir} from '@internal/vitest-config/temp-dir'
 import {makeApp, withSavedModels} from '../../src/engine/app.js'
 import {resolveConfig} from '../../src/engine/config.js'
@@ -15,7 +16,7 @@ describe('the saved model list', () => {
   }) => {
     const stateDir = tempDir('saved-models-')
     const signal = new AbortController().signal
-    const adapter = codex(ConfigProvider.fromEnvRecord({CODEX_HOME: tempDir('codex-home-')}))
+    const adapter = codex(ConfigProvider.fromEnvRecord({CODEX_HOME: tempDir('codex-home-')}), log)
     const listed = [{id: 'gpt-5.6-sol', name: 'GPT 5.6 Sol'}]
     const signedOut = () => Promise.reject(new Error('the CLI is signed out'))
     const unlogged = linesRuntime()
@@ -47,7 +48,7 @@ describe('the saved model list', () => {
   })
 
   test('the engine lists no harness models when it starts', async () => {
-    const adapter = codex(ConfigProvider.fromEnvRecord({CODEX_HOME: tempDir('codex-home-')}))
+    const adapter = codex(ConfigProvider.fromEnvRecord({CODEX_HOME: tempDir('codex-home-')}), log)
     const listed = [{id: 'gpt-5.6-sol', name: 'GPT 5.6 Sol'}]
     const listings: string[] = []
     const recorded = {

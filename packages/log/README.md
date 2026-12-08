@@ -48,7 +48,11 @@ Three entries. Code that runs in a browser imports only the first two.
     any unit (a service built inside a unit keeps its logger after the unit emitted, and evlog drops those lines,
     `logger.ts:976`), `runSyncInCurrentUnit` runs a synchronous step in the caller's unit or none (a new unit cannot
     finish synchronously), and `runInCurrentUnit` runs a step that is part of the caller's work, such as a row query,
-    in the caller's open unit or none (it never opens a unit of its own). `unitLog(units)` is the plain-signature
+    in the caller's open unit or none (it never opens a unit of its own). `logInUnit(action, line)` logs one line from
+    a callback: it runs like `runUnit` but returns nothing and never rejects (`runPromiseExit`); when the run failed
+    (the runtime was disposed, Effect's `ManagedRuntime.js:194`, or interrupted) the line is written by evlog's
+    process-wide logger through `evlogLoggerLayer`, with `action` and `unitNotRun` (the cause), because the engine's
+    settings and drains went with its runtime. `unitLog(units)` is the plain-signature
     logger (`log.*`) over `runSyncInCurrentUnit`, so a line logged inside an open unit is an entry of it and any other
     line is a row of its own (the promise plugin API's `ctx.log`). `promiseInUnit(run)` runs promise code under the
     current unit, `outsideUnit(run)` runs it
@@ -59,7 +63,9 @@ Three entries. Code that runs in a browser imports only the first two.
     `LogSettings.rpc.plugins` holds the evlog plugin that adds the call's logger to `openUnits` in `onRequestStart` and
     removes it in `onRequestFinish`, after the event emitted, `evlog` `createMiddlewareLogger`, so a streamed call's
     logger stays open until its body ends), `makeEngineLevelGate` (the oRPC middleware that runs `discardBelowLevel` on
-    the call's logger), `requestLogger`
+    the call's logger when the procedure returns, or, when its output is an async iterator, when that iterator ends
+    unless it failed: `@orpc/shared`'s `wrapAsyncIterator` `onError` and `onFinish`, `iterator.js:6-36`, the same
+    wrapper `@orpc/evlog` finishes a streamed event with, `handler-plugin.js:60-80`), `requestLogger`
     (`@orpc/evlog`'s `getEvlogLogger`) and `EvlogLogger`.
   - The host side: `startLogger(level, options)` (evlog's `initLogger` with `LOG_REDACTION`, `start-logger.ts`, shared
     with the page logger), `startStderrLog(service, level, redact)` and `writeEventToStderr` (`host-log.ts`), the CLI's and

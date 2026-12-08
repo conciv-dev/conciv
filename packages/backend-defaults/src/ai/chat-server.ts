@@ -722,7 +722,7 @@ export async function createChatServer(config: ChatServerConfig): Promise<ChatSe
       savingShown(turn.threadId, () =>
         saveShown(stores.messages, turn.threadId, shown, finish, [], lastToolResults),
       ).catch((error: unknown) => {
-        void config.runtime.runUnit(
+        config.runtime.logInUnit(
           'chat.turn',
           Log.error('[ai] saving the reply so far of a run failed', {runId: turn.runId, cause: error}),
         )
@@ -734,10 +734,7 @@ export async function createChatServer(config: ChatServerConfig): Promise<ChatSe
           if (lifecycle !== null) await hooks.end(turn, lifecycle)
         })
       } catch (error) {
-        void config.runtime.runUnit(
-          'chat.turn',
-          Log.error('[ai] ending a run failed', {runId: turn.runId, cause: error}),
-        )
+        config.runtime.logInUnit('chat.turn', Log.error('[ai] ending a run failed', {runId: turn.runId, cause: error}))
       } finally {
         live.delete(turn.runId)
         entry.settled.resolve()
@@ -826,7 +823,7 @@ export async function createChatServer(config: ChatServerConfig): Promise<ChatSe
         entry.interrupted = await inSpan(tracer, 'ChatServer.saveStoppedTurn', turnAttributes(turn), () =>
           savingShown(turn.threadId, () => saveStoppedTurn(stores.messages, turn.threadId, shown, config.ids)),
         ).catch((error: unknown) => {
-          void config.runtime.runUnit(
+          config.runtime.logInUnit(
             'chat.turn',
             Log.error('[ai] saving the stopped turn of a run failed', {runId: turn.runId, cause: error}),
           )

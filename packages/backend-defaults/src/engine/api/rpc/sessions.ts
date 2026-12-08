@@ -57,7 +57,7 @@ async function loadNativePage(
     )
     return {harnessKind: harness.id, page: listed}
   } catch (error) {
-    void chat.runtime.runUnit(
+    chat.runtime.logInUnit(
       'sessions.list',
       Log.error('[core] listing the native sessions failed, its sessions list from their rows', {
         harness: harness.id,
@@ -78,7 +78,7 @@ async function loadNativeMeta(chat: ChatContext, row: SessionRecord): Promise<Ha
     )
     return meta ?? undefined
   } catch (error) {
-    void chat.runtime.runUnit(
+    chat.runtime.logInUnit(
       'sessions.list',
       Log.error('[core] reading a native session failed', {harness: row.harnessKind, nativeId, cause: error}),
     )
@@ -108,7 +108,7 @@ async function loadTranscriptTail(
     return nullWhenFirstPageEmpty(page, options.before)
   } catch (error) {
     if (options.signal?.aborted) throw error
-    void chat.runtime.runUnit(
+    chat.runtime.logInUnit(
       'sessions.list',
       Log.error('[core] previewing a native session failed', {harness: harnessKind, nativeId, cause: error}),
     )

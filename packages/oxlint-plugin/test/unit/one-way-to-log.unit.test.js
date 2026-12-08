@@ -60,7 +60,7 @@ tester.run('one-way-to-log', rule, {
     {
       name: 'constant messages',
       code: "import {Log, log} from '@internal/log'\nLog.warn('a job could not reach its session', {jobId})\nlog.info(`the engine started`)\nctx.log.error('the canvas failed to open', {cause})\nlog.info(ok ? 'an act ran' : 'an act failed')",
-      filename: engine,
+      filename: source,
       options,
     },
     {
@@ -95,6 +95,24 @@ tester.run('one-way-to-log', rule, {
       name: 'the server entry in the engine',
       code: "import {unit} from '@internal/log/server'",
       filename: engine,
+      options,
+    },
+    {
+      name: 'a runner whose promise is awaited, returned, chained or kept, and a line logged from a callback',
+      code: "async function stop() {\n  await runtime.runUnit('engine.stop', work)\n  return runtime.runOwnUnit('engine.stop', work)\n}\nruntime.runInCurrentUnit(query).then(done, failed)\nconst exit = runtime.runUnitExit('tool.call', work)\nruntime.logInUnit('chat.turn', Log.error('a run failed', {cause}))",
+      filename: engine,
+      options,
+    },
+    {
+      name: 'the plain log as a type in engine files',
+      code: "import type {log} from '@internal/log'\nimport {Log, type log as Plain} from '@internal/log'",
+      filename: engine,
+      options,
+    },
+    {
+      name: 'the plain log in a host process',
+      code: "import {log} from '@internal/log'\nlog.info('the CLI started')",
+      filename: '/repo/packages/cli/src/a.ts',
       options,
     },
     {
@@ -197,12 +215,32 @@ tester.run('one-way-to-log', rule, {
       filename: engine,
       options,
       errors: [
+        {messageId: 'plainLogInEngine'},
         {messageId: 'dataInMessage'},
         {messageId: 'dataInMessage'},
         {messageId: 'dataInMessage'},
         {messageId: 'dataInMessage'},
         {messageId: 'dataInMessage'},
       ],
+    },
+    {
+      name: 'a runner whose promise is dropped',
+      code: "void runtime.runUnit('chat.turn', Log.error('a run failed', {cause}))\nvoid deps.runtime.runOwnUnit('engine.stop', work)\nunits.runInCurrentUnit(query)\nruntime?.runUnitExit('tool.call', work)",
+      filename: engine,
+      options,
+      errors: [
+        {messageId: 'discardedRun', data: {name: 'runUnit'}},
+        {messageId: 'discardedRun', data: {name: 'runOwnUnit'}},
+        {messageId: 'discardedRun', data: {name: 'runInCurrentUnit'}},
+        {messageId: 'discardedRun', data: {name: 'runUnitExit'}},
+      ],
+    },
+    {
+      name: 'the plain log in engine files',
+      code: "import {log} from '@internal/log'\nimport {Log, log as plain} from '@internal/log'",
+      filename: engine,
+      options,
+      errors: [{messageId: 'plainLogInEngine'}, {messageId: 'plainLogInEngine'}],
     },
     {
       name: 'the log package in a plugin',

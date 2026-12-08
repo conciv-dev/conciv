@@ -116,7 +116,7 @@ async function engineTools(deps: CallDeps, catalog: ToolCatalog, staleness: Engi
         typeof admitted === 'string' ? refusedReply(admitted) : run(await openCodeSession(deps, admitted, request)),
       )
       .catch((error: unknown) => {
-        void deps.runtime.runUnit('mcp.request', Log.warn('[mcp] a tool call failed outside its tool', {cause: error}))
+        deps.runtime.logInUnit('mcp.request', Log.warn('[mcp] a tool call failed outside its tool', {cause: error}))
         return failedReply(error)
       })
   const directTool = (capability: CodeCapability) =>
@@ -190,8 +190,7 @@ async function handleMcp(deps: McpVars['mcp'], raw: Request): Promise<Response> 
     name: 'conciv',
     version: corePackage.version,
     tools,
-    onerror: (error) =>
-      void deps.runtime.runUnit('mcp.request', Log.error('[mcp] the MCP server failed', {cause: error})),
+    onerror: (error) => deps.runtime.logInUnit('mcp.request', Log.error('[mcp] the MCP server failed', {cause: error})),
   })
   return server.handle(raw)
 }

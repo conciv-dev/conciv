@@ -114,6 +114,9 @@ catalogs:
     '@orpc/server':
       specifier: 2.0.0-beta.53
       version: 2.0.0-beta.53
+    '@orpc/shared':
+      specifier: 2.0.0-beta.53
+      version: 2.0.0-beta.53
     '@orpc/tanstack-query':
       specifier: 2.0.0-beta.53
       version: 2.0.0-beta.53
@@ -2521,6 +2524,9 @@ importers:
       '@orpc/server':
         specifier: 'catalog:'
         version: 2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8))
+      '@orpc/shared':
+        specifier: 'catalog:'
+        version: 2.0.0-beta.53
       '@silvia-odwyer/photon-node':
         specifier: 'catalog:'
         version: 0.3.4
@@ -3750,6 +3756,9 @@ importers:
       '@orpc/server':
         specifier: 'catalog:'
         version: 2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8))
+      '@orpc/shared':
+        specifier: 'catalog:'
+        version: 2.0.0-beta.53
       effect:
         specifier: 'catalog:'
         version: 4.1.5
@@ -5449,6 +5458,9 @@ importers:
       '@conciv/unplugin':
         specifier: workspace:*
         version: link:../unplugin
+      '@internal/log':
+        specifier: workspace:*
+        version: link:../log
       '@internal/storage-history':
         specifier: workspace:*
         version: link:../storage-history

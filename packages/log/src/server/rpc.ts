@@ -1,8 +1,9 @@
 import {middlewareGen, type WithEffectContext} from '@orpc/effect'
 import {EvlogHandlerPlugin, getEvlogLogger, type EvlogLoggerContext} from '@orpc/evlog'
 import type {Context} from '@orpc/server'
-import type {EnrichContext} from 'evlog'
-import {Effect, Exit} from 'effect'
+import {isAsyncIteratorObject, wrapAsyncIterator} from '@orpc/shared'
+import type {EnrichContext, RequestLogger} from 'evlog'
+import {Effect} from 'effect'
 import {z} from 'zod'
 import * as LogSettings from './log-settings.js'
 import {unitStorage} from './unit.js'
@@ -29,15 +30,36 @@ export function rpcEventsPlugin<T extends Context>(events: LogSettings.RpcEvents
   })
 }
 
+function discardWhenStreamEnds<T>(stream: AsyncIteratorObject<T>, discard: () => void) {
+  const ended = {failed: false}
+  return wrapAsyncIterator(stream, {
+    onError: () => {
+      ended.failed = true
+    },
+    onFinish: () => {
+      if (!ended.failed) discard()
+    },
+  })
+}
+
+function judgedAtEnd<T extends {output: unknown}>(
+  result: T,
+  logger: RequestLogger,
+  settings: LogSettings.Interface,
+): T {
+  const discard = () => LogSettings.discardBelowLevel(logger, settings.read())
+  if (!isAsyncIteratorObject(result.output)) {
+    discard()
+    return result
+  }
+  return {...result, output: discardWhenStreamEnds(result.output, discard)}
+}
+
 export function makeEngineLevelGate() {
   return middlewareGen<EvlogLoggerContext & WithEffectContext<LogSettings.Interface>>(function* ({context, next}) {
     const logger = getEvlogLogger(context)
     const settings = yield* LogSettings.Service
     if (logger === undefined) return yield* next()
-    return yield* Effect.onExit(next(), (exit) =>
-      Effect.sync(() => {
-        if (Exit.isSuccess(exit)) LogSettings.discardBelowLevel(logger, settings.read())
-      }),
-    )
+    return yield* Effect.map(next(), (result) => judgedAtEnd(result, logger, settings))
   })
 }

@@ -1,4 +1,4 @@
-import {log} from '@internal/log'
+import type {log} from '@internal/log'
 import {readFile} from 'node:fs/promises'
 import {homedir} from 'node:os'
 import {join} from 'node:path'
@@ -84,31 +84,33 @@ export async function codexModels(codexDir: string): Promise<HarnessModel[]> {
     })
 }
 
-const parseToml = (path: string, text: string): unknown => {
+export type CodexLog = typeof log
+
+const parseToml = (path: string, text: string, logger: CodexLog): unknown => {
   try {
     return parse(text)
   } catch (error) {
-    log.warn('ignoring an unparsable config', {action: 'codex models', path, cause: error})
+    logger.warn('ignoring an unparsable config', {action: 'codex models', path, cause: error})
     return {}
   }
 }
 
-async function readConfig(codexDir: string): Promise<CodexConfig> {
+async function readConfig(codexDir: string, logger: CodexLog): Promise<CodexConfig> {
   const path = join(codexDir, 'config.toml')
   const text = await readText(path)
-  const parsed = CodexConfigSchema.safeParse(text === null ? {} : parseToml(path, text))
+  const parsed = CodexConfigSchema.safeParse(text === null ? {} : parseToml(path, text, logger))
   return parsed.success ? parsed.data : {}
 }
 
-export async function codexUsesOpenaiLogin(codexDir: string): Promise<boolean> {
-  const config = await readConfig(codexDir)
+export async function codexUsesOpenaiLogin(codexDir: string, logger: CodexLog): Promise<boolean> {
+  const config = await readConfig(codexDir, logger)
   const provider = config.model_provider ?? OPENAI_PROVIDER
   if (provider === OPENAI_PROVIDER) return true
   return config.model_providers?.[provider]?.requires_openai_auth === true
 }
 
-export async function codexDefaultModel(codexDir: string): Promise<string> {
-  const configured = (await readConfig(codexDir)).model
+export async function codexDefaultModel(codexDir: string, logger: CodexLog): Promise<string> {
+  const configured = (await readConfig(codexDir, logger)).model
   if (configured) return configured
   return (await codexModels(codexDir))[0]?.id ?? adapterCodexModels[0]
 }

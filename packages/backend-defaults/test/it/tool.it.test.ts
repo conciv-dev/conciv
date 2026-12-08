@@ -191,8 +191,11 @@ describe.concurrent('the model calls a plugin tool', () => {
     )
   })
 
-  test('Stop aborts a running tool and the model is not asked again', async ({createEngine, expect}) => {
-    const engine = await createEngine({plugins: ['./test/fixtures/plugins/slow-tool']})
+  test('Stop aborts a running tool and the model is not asked again, and the plugin hears the start its tool sent on the unit of that event', async ({
+    createEngine,
+    expect,
+  }) => {
+    const engine = await createEngine({logLevel: 'info', plugins: ['./test/fixtures/plugins/slow-tool']})
     await engine.reply(TestLLM.toolCall('c1', 'wait_for_stop', {}), TestLLM.text('Never asked'))
     const started = await engine.event('rpc.slow.started')
 
@@ -203,5 +206,17 @@ describe.concurrent('the model calls a plugin tool', () => {
 
     expect(await engine.session.tool('stop_outcome').call({})).toEqual({outcome: 'aborted'})
     expect(await engine.requests()).toHaveLength(1)
+    const rpc = makeRpcClient(engine.address.apiBase, {token: engine.address.token})
+    await expect
+      .poll(async () => (await rpc.logs.query({where: 'message == "slow-tool.rpc.slow.started"', limit: 10})).events)
+      .toContainEqual(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            requestLogs: expect.arrayContaining([
+              expect.objectContaining({level: 'info', message: 'the slow tool heard its start'}),
+            ]),
+          }),
+        }),
+      )
   })
 })

@@ -103,7 +103,7 @@ export async function closePool(open: OpenPool, runtime: EngineRuntime, passes =
     await closePool(open, runtime, passes - 1)
     return
   }
-  void runtime.runUnit(
+  runtime.logInUnit(
     'codemode.run',
     Log.warn('[ai] the QuickJS pool still held workers after shutting down; terminating them', {workers: left.length}),
   )
@@ -194,7 +194,7 @@ function waitForExit(thread: Worker): Promise<void> {
 
 function workerFailure(error: unknown, runtime: EngineRuntime): ExecutionResult {
   const {name, message} = error instanceof Error ? error : {name: 'WorkerError', message: String(error)}
-  void runtime.runUnit('codemode.run', Log.error('[ai] the QuickJS worker failed', {name, message}))
+  runtime.logInUnit('codemode.run', Log.error('[ai] the QuickJS worker failed', {name, message}))
   return failure(name, message)
 }
 

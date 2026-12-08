@@ -687,7 +687,7 @@ function validRows<T>(schema: z.ZodType<T>, rows: unknown[], what: string, runti
     .map((row) => schema.safeParse(row))
     .filter((parsed) => {
       if (!parsed.success)
-        void runtime.runUnit(
+        runtime.logInUnit(
           'sessions.list',
           Log.error('[core] a row failed its schema and is left out of the listing', {what, cause: parsed.error}),
         )

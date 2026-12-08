@@ -33,11 +33,13 @@ const BARE_RUNNERS = [
   'runCallback',
   'runCallbackWith',
 ]
+const UNIT_RUNNERS = ['runUnit', 'runOwnUnit', 'runInCurrentUnit', 'runUnitExit']
 const LOG_LEVELS = ['trace', 'debug', 'info', 'warn', 'error', 'fatal']
 const LOG_NAMES = ['Log', 'log']
 const LOG_SOURCES = /^(?:@internal\/log|@conciv\/backend-plugin-api|@conciv\/frontend-plugin-api)(?:\/|$)/
 const LOG_REFERENCES = ['MinimumLogLevel', 'CurrentLogAnnotations']
 const SERVER_ENTRY = '@internal/log/server'
+const SHARED_ENTRY = '@internal/log'
 const LOG_PACKAGE = /^@internal\/log(?:\/|$)/
 const TEST_FILE = /\.(?:test|spec)\.[cm]?[jt]sx?$/
 const NOT_PRODUCT_FOLDER = /(?:^|[\\/])(?:test|e2e|scripts)[\\/]/
@@ -131,10 +133,13 @@ function isExemptRunner(node, filename, exemption) {
   return matchesAny(filename, [file]) && (name === undefined || isInsideFunction(node, name))
 }
 
+function isEngineFile(filename, options) {
+  return matchesAny(filename, options.engineFiles) && !matchesAny(filename, options.browserFiles)
+}
+
 function isEngineWork(node, filename, options) {
   return (
-    matchesAny(filename, options.engineFiles) &&
-    !matchesAny(filename, options.browserFiles) &&
+    isEngineFile(filename, options) &&
     !options.outsideUnits.some((exemption) => isExemptRunner(node, filename, exemption))
   )
 }
@@ -177,6 +182,19 @@ function checkCall(node, context) {
   context.report({node: message, messageId: 'dataInMessage'})
 }
 
+function discardsResult(call) {
+  const holder = call.parent?.type === 'ChainExpression' ? call.parent.parent : call.parent
+  if (holder?.type === 'ExpressionStatement') return true
+  return holder?.type === 'UnaryExpression' && holder.operator === 'void'
+}
+
+function checkDiscardedRun(node, context) {
+  const callee = node.callee
+  if (callee.type !== 'MemberExpression' || callee.computed || !isIdentifier(callee.property)) return
+  if (!UNIT_RUNNERS.includes(callee.property.name) || !discardsResult(node)) return
+  context.report({node, messageId: 'discardedRun', data: {name: callee.property.name}})
+}
+
 function findMemberViolation(node, sourceCode, filename, options) {
   if (isManagedRuntime(node.object, sourceCode))
     return BARE_RUNNERS.includes(node.property.name) && isEngineWork(node, filename, options) ? 'bareRun' : undefined
@@ -197,16 +215,30 @@ function checkMember(node, context, options) {
     context.report({node, messageId, data: {name: `${node.object.name}.${node.property.name}`}})
 }
 
+function importsPlainLog(node) {
+  return (
+    node.importKind !== 'type' &&
+    node.specifiers.some(
+      (specifier) =>
+        specifier.type === 'ImportSpecifier' &&
+        specifier.importKind !== 'type' &&
+        importedName(specifier.imported) === 'log',
+    )
+  )
+}
+
+function findImportViolation(node, source, filename, options) {
+  if (matchesAny(filename, options.pluginFiles)) return 'logInPlugin'
+  if (source === SERVER_ENTRY) return matchesAny(filename, options.browserFiles) ? 'serverInBrowser' : undefined
+  if (source !== SHARED_ENTRY || !isEngineFile(filename, options)) return undefined
+  return importsPlainLog(node) ? 'plainLogInEngine' : undefined
+}
+
 function checkImport(node, context, options) {
   const source = node.source?.value
   if (typeof source !== 'string' || !LOG_PACKAGE.test(source)) return
-  const {filename} = context
-  if (matchesAny(filename, options.pluginFiles)) {
-    context.report({node, messageId: 'logInPlugin', data: {source}})
-    return
-  }
-  if (source === SERVER_ENTRY && matchesAny(filename, options.browserFiles))
-    context.report({node, messageId: 'serverInBrowser'})
+  const messageId = findImportViolation(node, source, context.filename, options)
+  if (messageId !== undefined) context.report({node, messageId, data: {source}})
 }
 
 export default {
@@ -225,7 +257,11 @@ export default {
         'console.* in product code bypasses the engine level, the redaction and the log store. Log with `log.*` or `Log.*` from @internal/log; a CLI that prints its own output is listed in the rule options.',
       serverInBrowser:
         '@internal/log/server is Node only and this file runs in a browser. Import `@internal/log` or `@internal/log/client`.',
+      plainLogInEngine:
+        "The plain `log` from @internal/log is evlog's process-wide logger: in the engine process it skips the engine's level, redaction and units. Log with `Log.*` in Effect code, or take the logger the engine hands you (`unitLog(units)` from @internal/log/server, a promise plugin's `ctx.log`).",
       logInPlugin: 'A plugin logs through its plugin API (`Log` from the plugin API), never `{{source}}` directly.',
+      discardedRun:
+        '`{{name}}` returns a promise that rejects once its runtime is closed, and this call drops it, so the rejection is unhandled. Await or return it; to log from a callback use `logInUnit(action, Log.*(...))`, which never rejects.',
       dataInMessage:
         "A log message is a constant sentence: pass a string literal, and put the data in the fields (`Log.warn('a job could not reach its session', {jobId, cause})`). A message from another library goes in a field such as `detail`.",
     },
@@ -247,7 +283,10 @@ export default {
     return {
       MemberExpression: (node) => checkMember(node, context, readOptions(context)),
       ImportDeclaration: (node) => checkImport(node, context, readOptions(context)),
-      CallExpression: (node) => checkCall(node, context),
+      CallExpression: (node) => {
+        checkCall(node, context)
+        checkDiscardedRun(node, context)
+      },
     }
   },
 }

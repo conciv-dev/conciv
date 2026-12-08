@@ -133,7 +133,7 @@ import {writePrivateFile} from './lib/dev-endpoint.js'
 import type {EngineRuntime} from './lib/logging.js'
 import {ORPCInstrumentation} from '@orpc/opentelemetry'
 import type {RequestLogger} from 'evlog'
-import {contextUnitRuntime, LogSettings, promiseInUnit, requestUnits, unit} from '@internal/log/server'
+import {contextUnitRuntime, LogSettings, promiseInUnit, requestUnits, unit, unitLog} from '@internal/log/server'
 import * as LogStore from '../util/observability/log-store.js'
 import type {SimulationParts} from './lib/simulation.js'
 import {
@@ -167,7 +167,7 @@ async function writeSaved(path: string, models: HarnessModel[], runtime: EngineR
   try {
     await writePrivateFile(path, JSON.stringify(models))
   } catch (error) {
-    void runtime.runUnit(
+    runtime.logInUnit(
       'harness.models-refresh',
       Log.error('[core] the model list could not be saved', {path, cause: error}),
     )
@@ -382,7 +382,7 @@ function composeRoutes(
   const app = new Hono<{Variables: CoreVars; Bindings: ServeBindings}>()
     .onError((error, c) => {
       if (error instanceof HTTPException) return c.json({message: error.message}, error.status)
-      void deps.runtime.runUnit(
+      deps.runtime.logInUnit(
         'http.request',
         Log.error('[core] unhandled route error', {path: c.req.path, cause: error}),
       )
@@ -411,7 +411,7 @@ function composeRoutes(
       rpcWebsocketRoute(rpc, {
         upgrade: upgradeWebSocket,
         onError: (message) =>
-          void deps.runtime.runUnit('rpc.socket', Log.error('the rpc socket failed', {detail: message})),
+          deps.runtime.logInUnit('rpc.socket', Log.error('the rpc socket failed', {detail: message})),
         gate: (c) => rpcSocketGate(deps.trust, c.req.url),
         callContext: deps.callContext,
         events: deps.events,
@@ -568,7 +568,7 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
     },
   )
   const engineLife = new AbortController()
-  const registry = opts.harnessRegistry ?? harnessRegistry(configProvider)
+  const registry = opts.harnessRegistry ?? harnessRegistry(configProvider, unitLog(earlyRuntime))
   const boot = await withSavedModels(
     opts.harness ?? requireHarness(registry, opts.cfg.harness),
     stateDir,

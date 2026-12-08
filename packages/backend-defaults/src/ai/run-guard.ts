@@ -54,7 +54,7 @@ async function closed(iterator: AsyncIterator<ChatEvent>, guard: RunGuard): Prom
   const closing = Promise.resolve(iterator.return?.()).then(
     () => true,
     (error: unknown) => {
-      void guard.runtime.runUnit('chat.turn', Log.error('[ai] closing the adapter stream failed', {cause: error}))
+      guard.runtime.logInUnit('chat.turn', Log.error('[ai] closing the adapter stream failed', {cause: error}))
       return true
     },
   )
@@ -63,7 +63,7 @@ async function closed(iterator: AsyncIterator<ChatEvent>, guard: RunGuard): Prom
   try {
     const closedInTime = await Promise.race([closing, late])
     if (!closedInTime)
-      void guard.runtime.runUnit(
+      guard.runtime.logInUnit(
         'chat.turn',
         Log.warn('[ai] the adapter stream did not close in time', {closeMs: guard.closeMs}),
       )

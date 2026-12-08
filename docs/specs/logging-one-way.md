@@ -99,7 +99,9 @@ In `.oxlintrc.json`, with an override that allows them in `packages/log/**` only
   - `Effect.log`, `Effect.logTrace|Debug|Info|Warning|Error|Fatal`, `Effect.annotateLogs`, `Effect.withLogSpan`;
   - `Logger.*` and `References.MinimumLogLevel`, `References.CurrentLogAnnotations`;
   - bare `Effect.runFork`, `Effect.runPromise`, `Effect.runSync`, `Effect.runCallback`, their `*With` forms, `Effect.runPromiseExit`, `Effect.runSyncExit` and theirs, and the same runners on a `ManagedRuntime` the file makes with `ManagedRuntime.make`, in engine-process packages (`backend-*`, `harness`, `serve`, `home`, plugins' engine parts). A runtime received from elsewhere (a parameter, an import, `FiberHandle.makeRuntime`) is not seen;
-  - `console.*` in product code. Allowed only in the files that print a CLI's own output (listed in the rule's options) and in build scripts.
+  - `console.*` in product code. Allowed only in the files that print a CLI's own output (listed in the rule's options) and in build scripts;
+  - the plain `log` from `@internal/log` (a value import) in engine-process packages: it is evlog's process-wide logger. Engine code that is not Effect takes the logger the engine hands it (`unitLog(units)`), as the harness registry does;
+  - a `runUnit`, `runOwnUnit`, `runInCurrentUnit` or `runUnitExit` whose promise is dropped (`void` or a bare statement): it rejects once its runtime is disposed. A line logged from a callback goes through `logInUnit(action, line)`, which never rejects and, once the runtime is gone, writes the line with evlog's process-wide logger.
 - Tests are not exempt from the import bans: tests reach logging through the same package.
 
 What is construction and what is lint: the `Log` signatures, `runUnit` as the only runner, and the framework-opened units are construction. `Effect.log` and `console` stay reachable from the language, so for those the rule is the guard.

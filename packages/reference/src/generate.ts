@@ -2,6 +2,7 @@ import {copyFile, mkdir, readFile, realpath, rm, writeFile} from 'node:fs/promis
 import {join} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {harnessRegistry} from '@conciv/harness'
+import {log} from '@internal/log'
 import {ConfigProvider} from 'effect'
 import {
   Application,
@@ -176,7 +177,7 @@ async function convert(workspace: Workspace, others: readonly Workspace[]): Prom
 }
 
 function readHarnesses() {
-  return harnessRegistry(ConfigProvider.fromUnknown({}))
+  return harnessRegistry(ConfigProvider.fromUnknown({}), log)
     .list()
     .map((adapter) => ({
       id: adapter.id,

@@ -1,5 +1,6 @@
 import {Effect, Schema} from 'effect'
 import type {Scope} from 'effect'
+import {promiseInUnit} from '@internal/log/server'
 import * as Credential from '@conciv/protocol/schema/credential'
 import * as Form from '@conciv/protocol/schema/form'
 import * as Integration from '@conciv/protocol/schema/integration'
@@ -124,7 +125,7 @@ export function adaptIntegration({host, run, register, adaptMethod}: Integration
   }
 }
 
-const attempt = <A>(run: () => Promise<A>) => Effect.tryPromise({try: run, catch: (error) => error})
+const attempt = <A>(run: () => Promise<A>) => promiseInUnit(run)
 
 function effectRegistration(input: IntegrationMethodRegistration): EffectRegistration {
   if (!('authorize' in input)) return input

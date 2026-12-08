@@ -74,7 +74,7 @@ async function* caughtUpThenLive(
 ): AsyncGenerator<ChatEvent> {
   const first = live.next()
   const caught = await missed().catch((error: unknown): ChatEvent[] => {
-    void runtime.runUnit(
+    runtime.logInUnit(
       'session.subscribe',
       Log.error('[core] reading what a new subscriber missed failed', {cause: error}),
     )

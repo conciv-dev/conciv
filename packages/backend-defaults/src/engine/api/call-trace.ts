@@ -75,7 +75,7 @@ function mirrorRun(run: CallRun, saved: boolean, sink: MirrorSink) {
   const order = {published: Promise.resolve(), deferred: false}
   const save = (): Promise<void> =>
     sink.record([...recorded]).catch((error: unknown) => {
-      void sink.runtime.runUnit(
+      sink.runtime.logInUnit(
         'mcp.request',
         Log.error('[hub] saving an outside call to the chat failed', {threadId: run.threadId, cause: error}),
       )

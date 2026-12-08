@@ -36,10 +36,7 @@ export function createHubInstaller(
     try {
       return await connections().list()
     } catch (error) {
-      void runtime.runUnit(
-        'hub.refresh',
-        Log.error('[core] the conciv home db could not be read', {home, cause: error}),
-      )
+      runtime.logInUnit('hub.refresh', Log.error('[core] the conciv home db could not be read', {home, cause: error}))
       return []
     }
   }

@@ -6,6 +6,7 @@ import {foldJsonlFile} from '../../src/_shared/fold-jsonl-file.js'
 import {describe, expect, it} from 'vitest'
 import {tempDir} from '@internal/vitest-config/temp-dir'
 import {HarnessSessionId} from '@conciv/types/chat-types'
+import {log} from '@internal/log'
 import {codex} from '../../src/codex/codex.js'
 
 describe('history', () => {
@@ -54,7 +55,7 @@ describe('history', () => {
     insert.run('thread-2', rollout, project, 'Old work', null, null, 'gpt-5.5', 0, 0, 0, 500, 900, 1)
     insert.run('thread-3', outside, project, 'Outside the home', null, null, 'gpt-5.5', 0, 0, 0, 500, 900, 0)
     db.close()
-    const history = codex(ConfigProvider.fromEnvRecord({CODEX_HOME: home})).history
+    const history = codex(ConfigProvider.fromEnvRecord({CODEX_HOME: home}), log).history
 
     const page = await history.list({cwd: project}, {after: null, limit: 10})
     expect(page).toEqual({

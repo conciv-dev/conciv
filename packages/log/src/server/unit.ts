@@ -1,8 +1,9 @@
-import {Context, Effect, Option, Stream, type Exit, type Fiber, type ManagedRuntime} from 'effect'
+import {Cause, Context, Effect, Exit, Option, Stream, type Fiber, type ManagedRuntime} from 'effect'
 import type {AuditableLogger} from 'evlog'
 import {EvlogLogger, withLogger, type WithLoggerOptions} from 'evlog/effect'
 import {createLoggerStorage} from 'evlog/toolkit/storage'
 import {Log, type LogFailure, type LogFields} from '../effect-api.js'
+import {evlogLoggerLayer} from '../effect-log.js'
 import type {log} from '../plain-api.js'
 import * as LogSettings from './log-settings.js'
 
@@ -93,6 +94,7 @@ export type UnitRuntime<R> = {
     options?: RunOptions,
   ) => Promise<Exit.Exit<A, E>>
   readonly runSyncInCurrentUnit: <A, E>(effect: Effect.Effect<A, E, R>) => A
+  readonly logInUnit: (action: string, line: Effect.Effect<void>) => void
   readonly runInCurrentUnit: <A, E>(effect: Effect.Effect<A, E, R>, options?: RunOptions) => Promise<A>
   readonly runOwnUnit: <A, E>(action: string, effect: Effect.Effect<A, E, R>, options?: RunOptions) => Promise<A>
   readonly forkUnit: <A, E>(action: string, effect: Effect.Effect<A, E, R>, options?: UnitOptions) => Fiber.Fiber<A, E>
@@ -112,6 +114,10 @@ export function eachInUnit<A, E, R>(
   return Stream.runForEach(events, (event) => handle(event).pipe(unit(action(event))))
 }
 
+function logOutsideEngine(action: string, line: Effect.Effect<void>, cause: Cause.Cause<unknown>): void {
+  Effect.runFork(line.pipe(Effect.provide(evlogLoggerLayer({action, unitNotRun: Cause.pretty(cause)}))))
+}
+
 export function makeUnitRuntime<R>(
   runner: UnitRunner<R | LogSettings.Interface>,
 ): UnitRuntime<R | LogSettings.Interface> {
@@ -121,6 +127,11 @@ export function makeUnitRuntime<R>(
     runUnitExit: (action, effect, options = {}) =>
       runner.runPromiseExit(effect.pipe(inCurrentUnit(action, options)), {signal: options.signal}),
     runSyncInCurrentUnit: (effect) => runner.runSync(joinOpenUnit(currentUnit(), effect, (alone) => alone)),
+    logInUnit: (action, line) => {
+      void runner.runPromiseExit(line.pipe(inCurrentUnit(action))).then((exit) => {
+        if (Exit.isFailure(exit)) logOutsideEngine(action, line, exit.cause)
+      })
+    },
     runInCurrentUnit: (effect, options = {}) =>
       runner.runPromise(
         joinOpenUnit(currentUnit(), effect, (alone) => alone),

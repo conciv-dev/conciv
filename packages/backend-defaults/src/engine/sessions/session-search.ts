@@ -178,7 +178,7 @@ export function createSessionSearch(deps: SessionSearchDeps): SessionSearch {
       const indexedIds = (await statesOwned(unscoped.folders)).map((row) => row.id)
       const mismatched = xor(indexedIds, listedIds)
       if (mismatched.length > 0) {
-        void deps.runtime.runUnit(
+        deps.runtime.logInUnit(
           'sessions.index',
           Log.error('[core] the search index and its session list disagree', {harness: source.harness.id, mismatched}),
         )
@@ -186,7 +186,7 @@ export function createSessionSearch(deps: SessionSearchDeps): SessionSearch {
       return {changed: gone.length > 0 || retitled.length > 0, unread: listed.filter(unreadNow)}
     } catch (error) {
       if (!signal.aborted) {
-        void deps.runtime.runUnit(
+        deps.runtime.logInUnit(
           'sessions.index',
           Log.error('[core] indexing the sessions for search failed, a later search retries', {
             harness: source.harness.id,
@@ -217,7 +217,7 @@ export function createSessionSearch(deps: SessionSearchDeps): SessionSearch {
     const current = entry.current
     const text = await entry.source.history.messages(entry.cwd, entry.meta.id).then(readText, (error: unknown) => {
       if (current === undefined || current.read || current.readAt === 0) {
-        void deps.runtime.runUnit(
+        deps.runtime.logInUnit(
           'sessions.index',
           Log.error(
             '[core] reading a session for search failed, it is found by its title until a later search reads it',

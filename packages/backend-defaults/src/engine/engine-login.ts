@@ -129,7 +129,7 @@ export function makeCodeStore(deps: {
       if (!reissue && live() !== null) return {expiresAt: state.expiresAt}
       const issued = issue()
       deps.announce({...issued, requester, banner: loginBanner(issued.code, issued.expiresAt, requester)})
-      void deps.runtime.runUnit(
+      deps.runtime.logInUnit(
         'login.request',
         Log.info('[core] a browser asked for a login code', {expiresAt: issued.expiresAt, requester}),
       )
@@ -190,7 +190,7 @@ async function trustedHashes(stateDir: string, runtime: EngineRuntime): Promise<
   try {
     return new Set((await readTrustedBrowsers(stateDir)).map((entry) => entry.hash))
   } catch (error) {
-    void runtime.runUnit(
+    runtime.logInUnit(
       'login.trust-changed',
       Log.error('[core] the trusted browsers file could not be read', {stateDir, cause: error}),
     )
@@ -214,7 +214,7 @@ export async function watchTrustedBrowsers(stateDir: string, runtime: EngineRunt
     trusted.hashes = await trustedHashes(stateDir, runtime)
   }
   const closeRevoked = (): void => {
-    void runtime.runUnit(
+    runtime.forkUnit(
       'login.trust-changed',
       promiseInUnit(() =>
         inTurn(reread).then(() => {

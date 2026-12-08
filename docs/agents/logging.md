@@ -11,7 +11,11 @@ Read this before writing a log line, starting background work, or touching evlog
   argument, an object, and it becomes fields of the event. An error goes as `cause`:
   `Log.error('the settings could not be written', {path, cause: error})`. It travels as a `Cause`, the way evlog records
   an error. There is no rest parameter, so data cannot become message text.
-- Plain code: `log.*` from `@internal/log`, the same signatures, over evlog's `log`. A promise plugin logs with
+- Plain code: `log.*` from `@internal/log`, the same signatures, over evlog's `log`, in the host processes (the CLI, the
+  bundler plugin, `conciv-try`) and the browser only. Engine-process code (`backend-*`, `harness`, `serve`, `home`, the
+  plugins' engine parts) never imports it: it is evlog's process-wide logger, which skips the engine's level, redaction
+  and units. Plain engine code takes the logger the engine hands it (`unitLog(units)`, e.g. the harness registry's
+  `logger`). A promise plugin logs with
   `ctx.log` (`unitLog` from `@internal/log/server`): inside an open unit (an `event.on` handler, a tool call, an rpc
   call) the line is an entry of that unit, otherwise a row of its own.
 - Never `Effect.log*`, `Effect.annotateLogs`, `Effect.withLogSpan`, `Logger.*`, `References.MinimumLogLevel` or
@@ -49,6 +53,8 @@ Browser code (`client`, `frontend-*`, `app`, `ui-kit-*`, plugins' `.tsx`) never 
   below it before the drain.
 - The engine's runtime handles (`EngineRuntime`, the plugin host) hand out no bare runner: `runUnit`/`runUnitExit`
   join the caller's unit or open one, `runOwnUnit`/`forkUnit` always open one (callbacks, timers, listeners),
+  `logInUnit(action, Log.*(...))` logs one line from a callback (it joins the caller's open unit or opens `action`,
+  returns nothing and never rejects),
   `forkEach` puts a unit around each handled event of a loop, `startOutsideUnits` builds long-lived services, and
   `runSyncInCurrentUnit`/`runInCurrentUnit` run a step of the caller's work in its open unit or none. A row query is
   not a piece of work: `RowStore.run` and every call that only reads or writes rows join the open unit or run with
@@ -58,7 +64,10 @@ Browser code (`client`, `frontend-*`, `app`, `ui-kit-*`, plugins' `.tsx`) never 
   (`conciv/one-way-to-log` refuses a template with expressions or a variable as the first argument).
 - Inside a unit the level rule runs before the unit ends: when the unit's level (`fatal`, else `error` when it holds an
   error, else `warn` when it warned, else `info`) is below the engine's level, the event is discarded. A unit that fails
-  is still emitted (evlog keeps error events). At `off` no unit is opened.
+  is still emitted (evlog keeps error events). At `off` no unit is opened. An rpc call is judged the same way when its
+  procedure returns, or, for a streamed procedure, when its stream ends (done, cancelled or failed; `makeEngineLevelGate`
+  wraps the output iterator with `@orpc/shared`'s `wrapAsyncIterator`, as `@orpc/evlog` does to finish the event), so a
+  line its body logs after it answered still raises the call's level.
 - An event handler opens its unit: `ctx.event.on(types, handle)` (Effect and promise plugin APIs) and the promise
   plugin API's rpc `events.on(name, handle)` run the loop outside any unit and open one unit per handled event,
   `<plugin id>.<event type>`; the engine's own Bus handlers use
@@ -70,6 +79,15 @@ Browser code (`client`, `frontend-*`, `app`, `ui-kit-*`, plugins' `.tsx`) never 
 - Engine work never starts outside a unit: no bare `Effect.run*` runner (`runFork`, `runPromise`, `runSync`,
   `runCallback`, their `*With` forms, `runPromiseExit`, `runSyncExit` and theirs) in engine-process packages
   (`backend-*`, `harness`, `serve`, `home`, plugins' engine parts), nor one on a `ManagedRuntime` the file makes.
+- A runner's promise is never dropped: `runUnit`, `runOwnUnit`, `runInCurrentUnit` and `runUnitExit` reject once their
+  runtime is closed (Effect's `ManagedRuntime.dispose` replaces its context with `Effect.die("ManagedRuntime disposed")`,
+  `effect/dist/ManagedRuntime.js:194`, and `runPromise` rejects with that cause, `effect/dist/internal/effect.js:2612-2619`),
+  so `void runtime.runUnit(...)` is an unhandled rejection. Await or return the promise; to log from a callback use
+  `logInUnit`. Its line is run with `runPromiseExit`, which never rejects (`internal/effect.js:2600-2607`); when that
+  exit failed (the runtime was closed, or the run was interrupted) the same line is written by evlog's process-wide
+  logger (`evlogLoggerLayer()`, evlog's `log`) with `action` and `unitNotRun` (the cause) as fields: the engine's
+  settings, drains and store went with its runtime, and the host's logger is the one still running, so the line is
+  printed at the host's level and redaction instead of vanishing.
 
 ## What stays outside units, and why
 
@@ -97,7 +115,9 @@ whole. Drizzle queries are Effects and run through the runtime the caller holds 
 - `conciv/one-way-to-log` (`packages/oxlint-plugin`): `Effect.log*` and friends, `Logger.*`, the log `References`,
   bare `Effect.run*` in the engine files, `console.*` in product code (the CLI files that print their own output are
   listed in the rule's options; tests, build scripts and config files are not product code), `@internal/log/server` in
-  browser files, and `@internal/log` in plugins.
+  browser files, `@internal/log` in plugins, the plain `log` from `@internal/log` in the engine files (a type import
+  stays allowed), and a `runUnit`/`runOwnUnit`/`runInCurrentUnit`/`runUnitExit` call whose promise is dropped (`void`
+  or a bare expression statement).
 - Tests are not exempt from the import bans: tests reach logging through the same package.
 - `@internal/publish` is the one exception: CI runs it from source before anything is built, so it keeps its own
   logger (`publish/src/log.ts`).

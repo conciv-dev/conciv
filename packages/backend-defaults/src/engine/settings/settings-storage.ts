@@ -115,7 +115,7 @@ type SettingsFile = Awaited<ReturnType<typeof openSettingsFile>>
 
 async function openSettingsFile(storage: Storage, key: string, generation: string, runtime: EngineRuntime) {
   const value = await readSaved(storage, key).catch((error: unknown) => {
-    void runtime.runUnit(
+    runtime.logInUnit(
       'settings.read',
       Log.warn('[core] a settings file is unreadable, starting empty until the next change', {key, cause: error}),
     )
@@ -184,6 +184,6 @@ async function writeSaved(
   try {
     await storage.setItem(key, `${JSON.stringify(value, null, 2)}\n`)
   } catch (error) {
-    void runtime.runUnit('settings.write', Log.error('[core] writing a settings file failed', {key, cause: error}))
+    runtime.logInUnit('settings.write', Log.error('[core] writing a settings file failed', {key, cause: error}))
   }
 }
