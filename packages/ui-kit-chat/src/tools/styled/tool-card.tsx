@@ -10,6 +10,7 @@ import {CardHeadline, CARD_HEADLINE_TEXT} from './card-headline.js'
 import {CollapsibleCard, type CardVariant} from './collapsible-card.js'
 import {publishCardHeader, useEmbeddedCard, useEmbeddedRowLine, useToolCallDuration} from './card-chrome.js'
 import type {EmbeddedCardHeader} from '../primitives/tool-row.js'
+import {useTraceBodyMounted} from '../../styled/trace/trace-row.js'
 
 const TITLE = `text-chat-text flex-1 min-w-0 truncate ${CARD_HEADLINE_TEXT}`
 const SUBTITLE = `text-chat-text-3 flex-none min-w-0 max-w-45% truncate ${CARD_HEADLINE_TEXT}`
@@ -110,6 +111,7 @@ export function ToolCard(props: {
   const ambientDuration = useToolCallDuration()
   const duration = () => formatDuration(props.durationMs ?? ambientDuration())
   const embedded = useEmbeddedCard()
+  const bodyMounted = useTraceBodyMounted()
   const asked = () => props.part.state === 'approval-requested' || props.part.state === 'approval-responded'
   const collapse = createSettleFold({
     revealed: () => props.autoOpen === true || asked(),
@@ -158,7 +160,7 @@ export function ToolCard(props: {
   return (
     <>
       {embedded() ? (
-        embeddedBody()
+        <Show when={bodyMounted()}>{embeddedBody()}</Show>
       ) : (
         <CollapsibleCard
           open={collapse.open()}

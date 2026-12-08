@@ -1,4 +1,4 @@
-import {createMemo, Show, splitProps, type JSX} from 'solid-js'
+import {createContext, createMemo, Show, splitProps, useContext, type Accessor, type JSX} from 'solid-js'
 import ChevronDown from 'lucide-solid/icons/chevron-down'
 import {Collapsible, TruncatedText} from '@conciv/ui-kit-system'
 import type {ToolRowMark, ToolRowProjection} from '../../tools/primitives/tool-row.js'
@@ -117,25 +117,33 @@ export function FoldIndicator(props: {shown?: boolean}): JSX.Element {
   )
 }
 
+const TraceBodyMountContext = createContext<Accessor<boolean>>()
+
+export function useTraceBodyMounted(): Accessor<boolean> {
+  return useContext(TraceBodyMountContext) ?? (() => true)
+}
+
 export function TraceFoldableRow(props: {
   line: () => JSX.Element
   ring?: boolean
   body?: () => JSX.Element
   foldable?: boolean
   defaultOpen?: boolean
+  keepCardHeader?: boolean
 }): JSX.Element {
-  const [local] = splitProps(props, ['line', 'ring', 'body', 'foldable', 'defaultOpen'])
+  const [local] = splitProps(props, ['line', 'ring', 'body', 'foldable', 'defaultOpen', 'keepCardHeader'])
   const foldable = () => local.foldable ?? local.body !== undefined
   const body = createMemo(() => local.body)
   const fold = createSettleFold({revealed: () => local.defaultOpen ?? true})
   const open = () => !foldable() || fold.open()
+  const bodyMounted = createMemo<boolean>((was) => was || open(), false)
   return (
     <li class={ROW_ITEM} data-trace-live={local.ring ? '' : undefined}>
       <Collapsible.Root
         open={open()}
         onOpenChange={(details) => fold.setOpen(details.open)}
         disabled={!foldable()}
-        lazyMount={false}
+        lazyMount={!local.keepCardHeader}
         class={foldable() ? FOLD_STACK : 'min-w-0 w-full'}
       >
         <Show
@@ -153,7 +161,9 @@ export function TraceFoldableRow(props: {
           </Collapsible.Trigger>
         </Show>
         <Collapsible.Content data-row-body="">
-          {body() ? <div class={BLOCK}>{body()?.()}</div> : undefined}
+          <TraceBodyMountContext.Provider value={bodyMounted}>
+            {body() ? <div class={BLOCK}>{body()?.()}</div> : undefined}
+          </TraceBodyMountContext.Provider>
         </Collapsible.Content>
       </Collapsible.Root>
     </li>
@@ -196,10 +206,20 @@ export function TraceToolRow(props: {
   body?: () => JSX.Element
   foldable?: boolean
   defaultOpen?: boolean
+  keepCardHeader?: boolean
   tag?: string
   icon?: IconProps['name']
 }): JSX.Element {
-  const [local] = splitProps(props, ['projection', 'ring', 'body', 'foldable', 'defaultOpen', 'tag', 'icon'])
+  const [local] = splitProps(props, [
+    'projection',
+    'ring',
+    'body',
+    'foldable',
+    'defaultOpen',
+    'keepCardHeader',
+    'tag',
+    'icon',
+  ])
   const running = () => local.projection.mark === 'run' && (local.ring ?? true)
   const body = () => local.projection.block ?? local.body
   const metaClass = () => `${META}  ${metaTone(local.projection.mark, local.projection.meta ?? '')}`
@@ -220,6 +240,7 @@ export function TraceToolRow(props: {
       body={body()}
       foldable={local.foldable}
       defaultOpen={local.defaultOpen}
+      keepCardHeader={local.keepCardHeader}
     />
   )
 }

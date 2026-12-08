@@ -139,6 +139,7 @@ export function ToolTraceRow(props: ToolTraceRowProps): JSX.Element {
       ring={local.ring ?? true}
       body={cardBody}
       foldable={framed() || stopText().length > 0}
+      keepCardHeader
       defaultOpen={embeddedBody() === true && stopText().length === 0}
       tag={tag()}
       icon={entry()?.icon}
