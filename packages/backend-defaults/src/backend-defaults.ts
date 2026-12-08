@@ -254,6 +254,14 @@ export async function createChatPlane(deps: ChatPlaneDeps): Promise<ChatPlane> {
   }
   const waking = new Map<SessionId, {again: boolean}>()
   const ended = new AbortController()
+  const wakeFailed =
+    (sessionId: SessionId) =>
+    (error: unknown): void => {
+      deps.runtime.forkUnit(
+        'chat.wake',
+        Log.error('[chat] waking a session for its inbox failed', {sessionId, cause: error}),
+      )
+    }
   const wakeAgain = (sessionId: SessionId, waked: {again: boolean}): Promise<void> => {
     waking.delete(sessionId)
     return waked.again ? wake(sessionId) : Promise.resolve()
@@ -267,19 +275,12 @@ export async function createChatPlane(deps: ChatPlaneDeps): Promise<ChatPlane> {
     }
     const waked = {again: false}
     waking.set(sessionId, waked)
-    const delivering = await deliverInbox(sessionId).catch((error: unknown) => {
-      waking.delete(sessionId)
+    const delivering = await deliverInbox(sessionId).catch(async (error: unknown) => {
+      await wakeAgain(sessionId, waked).catch(wakeFailed(sessionId))
       throw error
     })
     if (delivering === null) return wakeAgain(sessionId, waked)
-    void delivering.driven
-      .then(() => wakeAgain(sessionId, waked))
-      .catch((error: unknown) =>
-        deps.runtime.forkUnit(
-          'chat.wake',
-          Log.error('[chat] waking a session for its inbox failed', {sessionId, cause: error}),
-        ),
-      )
+    void delivering.driven.then(() => wakeAgain(sessionId, waked)).catch(wakeFailed(sessionId))
   }
 
   const endRuns = (sessionId: SessionId): Promise<void> => server.endRuns(sessionId)
@@ -398,13 +399,7 @@ export async function createChatPlane(deps: ChatPlaneDeps): Promise<ChatPlane> {
       })
       return active === null ? [] : [sessionRunEvent.create({runId: active.runId})]
     },
-    wake: (sessionId) =>
-      wake(sessionId).catch((error: unknown) => {
-        deps.runtime.forkUnit(
-          'chat.wake',
-          Log.error('[chat] waking a session for its inbox failed', {sessionId, cause: error}),
-        )
-      }),
+    wake: (sessionId) => wake(sessionId).catch(wakeFailed(sessionId)),
     codeRunner: (sessionId, publish, caller, given) =>
       inSpan(deps.tracer, 'ChatPlane.codeRunner', {'conciv.session.id': sessionId}, () =>
         buildCodeRunner(sessionId, publish, caller, given),
