@@ -1,7 +1,7 @@
 import {log} from 'evlog'
 import {createMemo, from, onCleanup, onMount, type Accessor, type JSX} from 'solid-js'
 import {useMutation, type EngineConnection, type EngineTrust, type QueryClient, type TrustStatus} from '@conciv/client'
-import {Button, ButtonLabel, Dialog, PinInput, buttonClass} from '@conciv/ui-kit-system'
+import {Button, ButtonLabel, Dialog, PinInput, buttonClass, type PinInputControls} from '@conciv/ui-kit-system'
 import {widgetErrors} from '@conciv/errors'
 import {redirect, useRouter, type LinkOptions} from '@tanstack/solid-router'
 import {SYSTEM_MOVE} from '@internal/storage-history'
@@ -17,11 +17,20 @@ export type EngineLogin = {
 
 type LoginOutcome = 'trusted' | 'locked' | 'linkRefused'
 
-type LoginNotice = 'none' | 'mismatch' | 'expired' | 'newCode' | 'failed' | 'requestFailed' | 'linkRefused'
+type LoginNotice =
+  | 'none'
+  | 'authorizing'
+  | 'mismatch'
+  | 'expired'
+  | 'newCode'
+  | 'failed'
+  | 'requestFailed'
+  | 'linkRefused'
 
 const CODE_LENGTH = 6
 
 const NOTICE_TEXT: Record<Exclude<LoginNotice, 'none'>, string> = {
+  authorizing: 'Authorizing…',
   mismatch: widgetErrors.LOGIN_CODE_MISMATCH().message,
   expired: widgetErrors.LOGIN_CODE_EXPIRED().message,
   newCode: 'A new code was printed in your terminal.',
@@ -146,6 +155,7 @@ export function EngineLoginDialog(props: {
     onError: (error: unknown) => log.error({action: 'login', message: 'the code exchange failed', error}),
   }))
   onMount(() => ask.mutate(false))
+  const pin: {controls: PinInputControls | null} = {controls: null}
   const exchangeNotice = (): LoginNotice | undefined => {
     if (exchange.isError) return 'failed'
     return exchange.data && 'refused' in exchange.data ? exchange.data.refused : undefined
@@ -155,6 +165,7 @@ export function EngineLoginDialog(props: {
     return ask.isSuccess && ask.variables === true ? 'newCode' : undefined
   }
   const current = createMemo((): LoginNotice => {
+    if (exchange.isPending) return 'authorizing'
     const latest = exchange.submittedAt > ask.submittedAt ? exchangeNotice() : askNotice()
     const untouched = exchange.isIdle && ask.variables === false
     return latest ?? (untouched ? props.notice : undefined) ?? 'none'
@@ -163,7 +174,7 @@ export function EngineLoginDialog(props: {
     const shown = current()
     return shown === 'none' ? '' : NOTICE_TEXT[shown]
   }
-  const alerting = (): boolean => current() !== 'none' && current() !== 'newCode'
+  const alerting = (): boolean => !['none', 'authorizing', 'newCode'].includes(current())
   return (
     <div class="font-chat text-chat-text">
       <Dialog
@@ -175,7 +186,13 @@ export function EngineLoginDialog(props: {
         dismissable
         footer={
           <div class="flex items-center justify-between gap-3">
-            <Button variant="link" size="bare" class="min-h-11" onClick={() => ask.mutate(true)}>
+            <Button
+              variant="link"
+              size="bare"
+              class="min-h-11"
+              disabled={exchange.isPending}
+              onClick={() => ask.mutate(true, {onSuccess: () => pin.controls?.focus()})}
+            >
               Send a new code
             </Button>
             <Link {...props.close} class={buttonClass({variant: 'outline'})}>
@@ -193,6 +210,10 @@ export function EngineLoginDialog(props: {
             label="One-time authorization code"
             length={CODE_LENGTH}
             invalid={current() === 'mismatch'}
+            disabled={exchange.isPending}
+            onReady={(controls) => {
+              pin.controls = controls
+            }}
             digitLabel={(position, length) => `Digit ${position} of ${length}`}
             onValueChange={(value) => {
               if (current() === 'none' || value.every((digit) => digit === '')) return
@@ -202,7 +223,9 @@ export function EngineLoginDialog(props: {
             onValueComplete={(code, controls) =>
               exchange.mutate(code, {
                 onSettled: (result) => {
-                  if (result === undefined || 'refused' in result) controls.clear()
+                  if (result !== undefined && !('refused' in result)) return
+                  controls.clear()
+                  controls.focus()
                 },
               })
             }

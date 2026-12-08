@@ -1,4 +1,4 @@
-import {createMemo, Index, type JSX} from 'solid-js'
+import {createMemo, Index, onCleanup, onMount, type JSX} from 'solid-js'
 import {PinInput as Ark} from '@ark-ui/solid/pin-input'
 import * as pinInput from '@zag-js/pin-input'
 import {useMachine} from './agent/use-machine.js'
@@ -12,7 +12,7 @@ const INPUT =
 
 const Input = nativeFocusPart(Ark.Input, 'input')
 
-export type PinInputControls = {clear: () => void}
+export type PinInputControls = {clear: () => void; focus: () => void}
 
 export type PinInputProps = {
   label: string
@@ -21,9 +21,15 @@ export type PinInputProps = {
   onValueComplete: (code: string, controls: PinInputControls) => void
   digitLabel: (position: number, length: number) => string
   invalid?: boolean
+  disabled?: boolean
+  onReady?: (controls: PinInputControls | null) => void
 }
 
 export function PinInput(props: PinInputProps): JSX.Element {
+  const controls: PinInputControls = {
+    clear: () => api().clearValue(),
+    focus: () => queueMicrotask(() => api().focus()),
+  }
   const machineProps: Partial<pinInput.Props> = {
     otp: true,
     type: 'numeric',
@@ -33,12 +39,14 @@ export function PinInput(props: PinInputProps): JSX.Element {
     get invalid() {
       return props.invalid
     },
+    get disabled() {
+      return props.disabled
+    },
     placeholder: '',
     sanitizeValue: (value) => value.replace(/\D/g, ''),
     translations: {inputLabel: (index, length) => props.digitLabel(index + 1, length)},
     onValueChange: (details: pinInput.ValueChangeDetails) => props.onValueChange?.(details.value),
-    onValueComplete: (details: pinInput.ValueChangeDetails) =>
-      props.onValueComplete(details.valueAsString, {clear: () => api().clearValue()}),
+    onValueComplete: (details: pinInput.ValueChangeDetails) => props.onValueComplete(details.valueAsString, controls),
   }
   const service = useMachine({
     machine: pinInput,
@@ -46,6 +54,8 @@ export function PinInput(props: PinInputProps): JSX.Element {
     agent: {actions: ['setValue', 'clearValue'], secret: true},
   })
   const api = createMemo(() => pinInput.connect(service, service.normalize))
+  onMount(() => props.onReady?.(controls))
+  onCleanup(() => props.onReady?.(null))
   return (
     <Ark.RootProvider value={api} class={ROOT}>
       <Ark.Label class={LABEL}>{props.label}</Ark.Label>
