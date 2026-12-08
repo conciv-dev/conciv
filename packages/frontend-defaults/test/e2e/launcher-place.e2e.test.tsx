@@ -115,8 +115,11 @@ describe('docking on every edge and leaving the dock', () => {
     await expect.poll(() => rulersBy(reloaded, widthHandle)[0]?.ticks).toBe('10px')
     const [litSide] = rulersBy(reloaded, widthHandle)
     expect(litSide?.colour).not.toBe(restingSide?.colour)
+    expect(litSide?.colour).toBe(getComputedStyle(reloaded).color)
     expect([litSide?.lines, litSide?.layer]).toEqual([restingSide?.lines, restingSide?.layer])
-    expect(restingSide?.lines).toContain('repeating-linear-gradient')
+    expect([restingTop, restingSide].map((ruler) => ruler?.lines.match(/repeating-linear-gradient/g)?.length)).toEqual([
+      2, 2,
+    ])
     expect(rulersBy(reloaded, heightHandle)).toEqual([restingTop])
     await browserUserEvent.hover(corner)
     await expect.poll(() => rulersBy(reloaded, corner).map((ruler) => ruler?.ticks)).toEqual(['10px', '10px'])

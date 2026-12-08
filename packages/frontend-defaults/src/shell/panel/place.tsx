@@ -26,7 +26,7 @@ const PANEL_CLOSING = 'pointer-events-none invisible trans-pop-out opacity-0 tra
 const PANEL_DOCKED_OPEN = 'pointer-events-auto visible'
 const PANEL_DOCKED_CLOSED = 'pointer-events-none invisible'
 
-const RULER = 'absolute pointer-events-none bg-chat-perforation lit:bg-chat-accent trans-ruler'
+const RULER = 'absolute pointer-events-none bg-chat-perforation lit:bg-chat-text trans-ruler'
 const RULER_X = 'inset-inline-0 h-1.25 mask-perforation-x lit:h-2.5'
 const RULER_Y = 'inset-block-0 w-1 -z-1 mask-perforation-y lit:w-2.5'
 const RULER_AT: Record<RulerAxis, string> = {

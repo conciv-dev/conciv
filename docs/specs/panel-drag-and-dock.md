@@ -91,9 +91,12 @@ The preview-branches toolbar, newest copy (backup of 2026-10-31):
   show the handle instead: the perforation ticks (`bg-perforation-x`, `bg-perforation-y`, every 12 px) run along the
   inner side of each edge that resizes now, not always the top and the left: the floating card's free top or bottom
   and free left or right, a drawer's page-side edge. Hover on a side handle, focus-visible on its separator, or a
-  drag of it lights that edge's ruler: its ticks turn `chat-accent` and grow longer. The corner handle lights both
+  drag of it lights that edge's ruler: its ticks turn the panel's text colour (`chat-text`, Omri, 2026-12-08: not the accent blue) and grow longer. The corner handle lights both
   rulers. The lit ruler is the separator's focus indicator, so no separate focus ring. Under reduced motion the
   change is instant. The phone sheet keeps its grabber and gets no ruler.
+- The rulers are graduated like a real ruler (Omri, 2026-12-08): a 1 px tick every 12 px, and every 5th tick (every
+  60 px) about twice as long. Lit, every tick grows by the same ratio, so the major ticks stay the longer ones, and
+  the colour and the length still transition together both ways. The same element and the same lines at rest and lit.
 - Resize: only the free edges, the side away from the launcher and the top or bottom away from it, and the corner
   between them, each offered only while it can move. Hit areas 8 px for sides, 14 px for the corner, invisible.
   Double-click a handle resets the size. The size is the stored size, clamped only to the window less the gutter;
