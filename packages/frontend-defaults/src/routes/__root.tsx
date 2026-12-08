@@ -11,7 +11,6 @@ import {
   type AnyRouter,
 } from '@tanstack/solid-router'
 import {useQuery} from '@conciv/client'
-import {widgetErrors} from '@conciv/errors'
 import {EnvironmentProvider} from '@conciv/ui-kit-system'
 import {createClientSettings} from '@conciv/client'
 import {createHotkeys} from '@tanstack/solid-hotkeys'
@@ -19,9 +18,7 @@ import {Show, createEffect, createMemo, createReaction, createSignal, on, onClea
 import {createEventListener, makeEventListener} from '@solid-primitives/event-listener'
 import {Deferred, Effect} from 'effect'
 import {SYSTEM_MOVE} from '@internal/storage-history'
-import type {EngineDefinition, GrabDefinition, PanelDefinition} from '@conciv/protocol/widget'
-import {GrabPicker} from '@conciv/frontend-plugin-api/grab'
-import {usePluginHost} from '@internal/frontend-app-api/plugin/host'
+import type {EngineDefinition, PanelDefinition} from '@conciv/protocol/widget'
 import {CONNECTION_CHANGED_EVENT, DOCK_REVEAL_EVENT, PANEL_TOGGLED_EVENT} from '@conciv/types/event-bus'
 import type {ConcivRouterContext} from '../router.js'
 import {
@@ -71,6 +68,7 @@ import {DialogProvider} from '@internal/frontend-app-api/plugin/dialog-stack'
 import {PluginAttachment, PluginRoot} from '../runtime/plugin/root.js'
 import type {ServerBinding} from '@internal/frontend-app-api/plugin/servers'
 import {PluginOverlay, PluginPanelKeys} from '../shell/plugin-surfaces.js'
+import {createGrabHandle, createQuickTerminalHandle} from './-widget-handle.js'
 import '../styles.css'
 import 'virtual:uno.css'
 
@@ -267,7 +265,6 @@ function RootChrome(props: {
   const connected = useConnected()
   const liveSessions = useLiveSessions()
   const preferences = usePreferences()
-  const pluginHost = usePluginHost()
   const router = useRouter()
   const matchRoute = useMatchRoute()
   const routerPending = useRouterState({select: (state) => state.status === 'pending'})
@@ -461,30 +458,10 @@ function RootChrome(props: {
       return panelOpen() || (closedMatch() && shutterOpen()) ? closePanel() : Promise.resolve()
     },
     toggle: () => (revealDock() || !panelOpen() ? showPanel() : closePanel()),
-    quickTerminal: {
-      open: async () => {
-        if (!settings.quickTerminal.enabled) throw widgetErrors.QUICK_TERMINAL_OFF()
-        revealDock()
-        if (!quickMatch()) await enterQuick()
-      },
-      close: async () => {
-        if (!settings.quickTerminal.enabled) throw widgetErrors.QUICK_TERMINAL_OFF()
-        if (quickMatch()) await leaveQuick()
-      },
-      toggle: async () => {
-        if (!settings.quickTerminal.enabled) throw widgetErrors.QUICK_TERMINAL_OFF()
-        await switchQuick()
-      },
-    },
+    quickTerminal: createQuickTerminalHandle({settings, quickMatch, enterQuick, leaveQuick, revealDock, switchQuick}),
   }
   const engine: EngineDefinition = {rebind: ({apiBase}) => context.rebind(apiBase)}
-  const grab: GrabDefinition = {
-    pickElement: async (element) => {
-      const picker = pluginHost.list(GrabPicker).at(0)
-      if (picker?.pickElement === undefined) throw widgetErrors.NOTHING_PICKED()
-      await picker.pickElement(element)
-    },
-  }
+  const grab = createGrabHandle()
 
   createEffect(() => {
     panelOpen()
