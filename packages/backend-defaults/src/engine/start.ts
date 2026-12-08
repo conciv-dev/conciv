@@ -15,7 +15,6 @@ import {makeApp, type EngineLogs, type MadeApp, type MakeAppOpts} from './app.js
 import {EngineId} from './lib/engine-id.js'
 import {makeMaker, type Maker} from '@conciv/protocol/schema/identifier'
 import type {EngineRuntime} from './lib/logging.js'
-import type {LogDrain} from '../util/observability.js'
 import {inSpan, type Tracer} from '../ai.js'
 import {startObservability, type EngineObservability} from './runtime/observability.js'
 import {engineMcpUrl, type LoginAnnouncement} from './engine-login.js'
@@ -117,7 +116,6 @@ export type BackendOptions = {
   devEndpointDir?: string
   homeDir?: string
   configProvider?: ConfigProvider.ConfigProvider
-  logDrain?: LogDrain
   announce?: (announcement: LoginAnnouncement) => void
   clock?: Layer.Layer<never>
 
@@ -170,7 +168,7 @@ export type Engine = {
   logs: EngineLogs
 } & EngineRouterBrand
 
-export type {LogDrain, LoginAnnouncement}
+export type {LoginAnnouncement}
 
 type Served = Awaited<ReturnType<typeof serveHono>>
 type FetchHandler = ServeFetch
@@ -314,7 +312,6 @@ export async function createBackend(opts: BackendOptions): Promise<Engine> {
     fallbackRoots: join(paths.dir, 'plugin-host'),
     configProvider,
     engineId,
-    logDrain: opts.logDrain,
     logs: savedLogs(cfg.logs, {home, stateDir: paths.dir}),
     logRetention: cfg.logRetention,
   })
@@ -428,7 +425,6 @@ async function startEngine(engine: EngineStart): Promise<Engine> {
     staleness: opts.staleness,
     app: opts.app,
     observability,
-    logDrain: opts.logDrain,
     announce: opts.announce,
   }
   const madeApp = Promise.withResolvers<MadeApp>()

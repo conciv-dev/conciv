@@ -133,7 +133,6 @@ import {writePrivateFile} from './lib/dev-endpoint.js'
 import type {EngineRuntime} from './lib/logging.js'
 import {ORPCInstrumentation} from '@orpc/opentelemetry'
 import type {RequestLogger} from 'evlog'
-import type {LogDrain} from '../util/observability.js'
 import * as LogSettings from '../util/observability/log-settings.js'
 import * as LogStore from '../util/observability/log-store.js'
 import type {SimulationParts} from './lib/simulation.js'
@@ -268,7 +267,6 @@ export type MakeAppOpts = {
 
   configProvider?: ConfigProvider.ConfigProvider
 
-  logDrain?: LogDrain
   announce?: (announcement: LoginAnnouncement) => void
   clock?: Layer.Layer<never>
   observability?: EngineObservability
@@ -550,7 +548,6 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
       fallbackRoots: join(stateDir, 'plugin-host'),
       configProvider,
       engineId,
-      logDrain: opts.logDrain,
       logs: savedLogs(opts.cfg.logs, {home, stateDir}),
       logRetention: opts.cfg.logRetention,
     })

@@ -19,8 +19,6 @@ export const Options = Schema.Struct({
 })
 export type Options = typeof Options.Type
 
-export type LogDrain = (context: DrainContext) => void
-
 function defaultRetention(): Retention {
   const parsed = parseRetention('7d')
   if (Result.isFailure(parsed)) throw observabilityErrors.LOG_RETENTION_INVALID({reason: parsed.failure})
@@ -29,16 +27,7 @@ function defaultRetention(): Retention {
 
 const UNSET = effectiveLogs({env: {}, project: {}, global: {}, config: {}})
 
-function writeStderr({event}: DrainContext): void {
-  process.stderr.write(`${JSON.stringify(event)}\n`)
-}
-
-function drains(outputs: readonly (LogDrain | undefined)[]): LogDrain {
-  const present = outputs.filter((output) => output !== undefined)
-  return (context) => present.forEach((output) => output(context))
-}
-
-export function layer(options: Options, logs: EffectiveLogs = UNSET, logDrain?: LogDrain, retention?: Retention) {
+export function layer(options: Options, logs: EffectiveLogs = UNSET, retention?: Retention) {
   const app = {
     client: options.client ?? 'conciv',
     version: options.version ?? 'unknown',
@@ -52,13 +41,14 @@ export function layer(options: Options, logs: EffectiveLogs = UNSET, logDrain?: 
       const store = yield* LogStore.Service
       const otlp = Otlp.otlpDrain(options, app, run)
       yield* Effect.addFinalizer(() => Effect.promise(async () => otlp?.flush()))
-      const drain = drains([store.drain, otlp, logDrain ?? writeStderr])
+      const drain = (context: DrainContext): void => {
+        store.drain(context)
+        otlp?.(context)
+      }
       return LogSettings.layer(logs, (current) =>
         startLogger(current.level, {
           env: {service: 'conciv', environment: app.channel},
           redact: current.redact,
-          pretty: false,
-          silent: true,
           drain,
         }),
       )

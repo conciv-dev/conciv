@@ -2,7 +2,7 @@ import {createBackend, type BackendOptions, type Engine} from '@conciv/backend-d
 import {builtins as pageEngineBuiltins} from '@internal/plugin-page/engine-builtins'
 import type {StartSimulation} from '@conciv/backend-defaults/backend'
 
-export type {Engine, LogDrain, LoginAnnouncement, PortRequest} from '@conciv/backend-defaults/backend'
+export type {Engine, LoginAnnouncement, PortRequest} from '@conciv/backend-defaults/backend'
 
 export type StartOpts = Omit<BackendOptions, 'simulation' | 'plugins'>
 

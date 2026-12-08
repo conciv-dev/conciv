@@ -28,12 +28,6 @@ function applyHostLog(logs: EffectiveLogs): void {
   startLogger(logs.level, {
     env: {service: HOST_SERVICE},
     redact: logs.redact,
-    pretty: false,
-    silent: true,
-    _suppressDrainWarning: true,
-    drain: ({event}) => {
-      process.stderr.write(`${JSON.stringify(event)}\n`)
-    },
   })
 }
 
