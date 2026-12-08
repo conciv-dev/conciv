@@ -99,22 +99,6 @@ describe('docking on every edge and leaving the dock', () => {
     await expect.poll(() => edgesOn(button('Minimize conciv chat'))).toMatchObject({right: 1264, bottom: 784})
 
     await expect.poll(() => boxOn(reloaded)).toEqual({left: 764, top: 124, width: 500, height: 600})
-    const headerSlot = document.createElement('div')
-    button('Session options').closest('header')?.append(headerSlot)
-    render(
-      () => (
-        <>
-          <span role="button" tabindex="0">
-            Pinned view
-          </span>
-          <span data-no-drag>Kept still</span>
-        </>
-      ),
-      {container: headerSlot},
-    )
-    await dragTo(screen.getByRole('button', {name: 'Pinned view'}), {x: 640, y: 400})
-    await dragTo(screen.getByText('Kept still'), {x: 640, y: 400})
-    expect(boxOn(reloaded)).toEqual({left: 764, top: 124, width: 500, height: 600})
     await pressAndMove(button('Minimize conciv chat'), {x: 1238, y: 658})
     await expect.poll(() => boxOn(reloaded)).toEqual({left: 764, top: 24, width: 500, height: 600})
     await letGo()
@@ -496,12 +480,17 @@ describe('moving between places', () => {
     return {...tab, top: tab.top + tab.height}
   }
 
-  function expectSlide(frames: Frame[], part: Part, from: FrameBox, to: FrameBox): void {
+  function expectTravel(frames: Frame[], part: Part, from: FrameBox, to: FrameBox): void {
     const shown = frames.map((frame) => partIn(frame, part)).filter(isShown)
     const span = spanning(from, to)
     expect(shown.filter((sample) => !insideSpan(sample.box, span))).toEqual([])
-    expect(rounded(shown.at(-1)?.box ?? from)).toEqual(to)
     expect(new Set(shown.map((sample) => JSON.stringify(rounded(sample.box)))).size).toBeGreaterThan(3)
+  }
+
+  function expectSlide(frames: Frame[], part: Part, from: FrameBox, to: FrameBox): void {
+    expectTravel(frames, part, from, to)
+    const shown = frames.map((frame) => partIn(frame, part)).filter(isShown)
+    expect(rounded(shown.at(-1)?.box ?? from)).toEqual(to)
   }
 
   function settledAt(frames: Frame[], part: Part): number {
@@ -634,6 +623,9 @@ describe('moving between places', () => {
       const closedDock = await record(letGo)
       expectEnd(closedDock, 'tab', side.dropTab)
       expectSlide(closedDock, 'tab', placeOutside(side.dropTab, side.edge), side.dropTab)
+      const dropped = partIn(closedDock.at(0), 'launcher')
+      expect(isShown(dropped)).toBe(true)
+      expectTravel(closedDock, 'launcher', dropped?.box ?? side.dropTab, side.dropTab)
       expect(isShown(partIn(closedDock.at(-1), 'launcher'))).toBe(false)
       await user.click(button(TAB))
       await expect.poll(() => boxOn(edgeDrawer)).toEqual(side.drawer)

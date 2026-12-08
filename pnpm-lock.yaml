@@ -23920,7 +23920,7 @@ snapshots:
       '@solid-primitives/media': 2.3.6(solid-js@1.9.20)
       '@solid-primitives/props': 3.2.6(solid-js@1.9.20)
       '@solid-primitives/refs': 1.1.4(solid-js@1.9.20)
-      '@solid-primitives/utils': 6.4.3(solid-js@1.9.20)
+      '@solid-primitives/utils': 6.4.1(solid-js@1.9.20)
       solid-js: 1.9.20
 
   '@libsql/client@0.18.0':
@@ -27193,7 +27193,7 @@ snapshots:
     dependencies:
       '@solid-primitives/event-listener': 2.4.6(solid-js@1.9.20)
       '@solid-primitives/rootless': 1.5.4(solid-js@1.9.20)
-      '@solid-primitives/utils': 6.4.3(solid-js@1.9.20)
+      '@solid-primitives/utils': 6.4.1(solid-js@1.9.20)
       solid-js: 1.9.20
 
   '@solid-primitives/keyed@1.5.3(solid-js@1.9.20)':
@@ -27225,7 +27225,7 @@ snapshots:
   '@solid-primitives/memo@1.5.1(solid-js@1.9.20)':
     dependencies:
       '@solid-primitives/scheduled': 1.5.3(solid-js@1.9.20)
-      '@solid-primitives/utils': 6.4.3(solid-js@1.9.20)
+      '@solid-primitives/utils': 6.4.1(solid-js@1.9.20)
       solid-js: 1.9.20
 
   '@solid-primitives/mutation-observer@1.2.4(solid-js@1.9.20)':
@@ -27240,7 +27240,7 @@ snapshots:
 
   '@solid-primitives/refs@1.1.4(solid-js@1.9.20)':
     dependencies:
-      '@solid-primitives/utils': 6.4.3(solid-js@1.9.20)
+      '@solid-primitives/utils': 6.4.1(solid-js@1.9.20)
       solid-js: 1.9.20
 
   '@solid-primitives/resize-observer@2.2.0(solid-js@1.9.20)':
@@ -27253,7 +27253,7 @@ snapshots:
 
   '@solid-primitives/rootless@1.5.4(solid-js@1.9.20)':
     dependencies:
-      '@solid-primitives/utils': 6.4.3(solid-js@1.9.20)
+      '@solid-primitives/utils': 6.4.1(solid-js@1.9.20)
       solid-js: 1.9.20
 
   '@solid-primitives/scheduled@1.5.3(solid-js@1.9.20)':
@@ -27262,12 +27262,12 @@ snapshots:
 
   '@solid-primitives/static-store@0.1.4(solid-js@1.9.20)':
     dependencies:
-      '@solid-primitives/utils': 6.4.3(solid-js@1.9.20)
+      '@solid-primitives/utils': 6.4.1(solid-js@1.9.20)
       solid-js: 1.9.20
 
   '@solid-primitives/storage@1.3.11(solid-js@1.9.20)':
     dependencies:
-      '@solid-primitives/utils': 6.4.3(solid-js@1.9.20)
+      '@solid-primitives/utils': 6.4.1(solid-js@1.9.20)
       solid-js: 1.9.20
 
   '@solid-primitives/storage@4.4.0(solid-js@1.9.20)':
@@ -27285,7 +27285,7 @@ snapshots:
 
   '@solid-primitives/trigger@1.2.4(solid-js@1.9.20)':
     dependencies:
-      '@solid-primitives/utils': 6.4.3(solid-js@1.9.20)
+      '@solid-primitives/utils': 6.4.1(solid-js@1.9.20)
       solid-js: 1.9.20
 
   '@solid-primitives/utils@6.4.1(solid-js@1.9.20)':

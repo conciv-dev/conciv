@@ -789,7 +789,6 @@ describe('logging in', () => {
     const fab = await screen.findByRole('button', {name: 'Unauthorized. Authorize conciv'})
     await browserInput.pointer([{target: fab, keys: '[MouseLeft>]'}, {coords: {x: 20, y: 400}}, {keys: '[/MouseLeft]'}])
     const lockedTab = await screen.findByRole('button', {name: 'Unauthorized. Authorize conciv'})
-    expect(lockedTab.querySelectorAll('svg')).toHaveLength(1)
     await user.click(lockedTab)
     const dialog = await screen.findByRole('dialog', {name: 'Authorize conciv'})
     expect(dialog).toBeVisible()

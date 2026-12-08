@@ -1,4 +1,4 @@
-import {createMemo, untrack, type Accessor} from 'solid-js'
+import {createMemo, type Accessor} from 'solid-js'
 import {z} from 'zod'
 import {useFloatingPanel, type FloatingPanelAxis} from '@conciv/ui-kit-system'
 import {clamp} from 'es-toolkit'
@@ -153,8 +153,11 @@ export function createPanelSize(options: {
     },
     onSizeChange(details, change) {
       const save = change.source === 'agent'
-      if (!save && !api().resizing) return
       const look = mode()
+      if (!save && !api().resizing) {
+        currentStore(look).discard()
+        return
+      }
       setSize(look, details.size)
       if (save) currentStore(look).save()
     },
@@ -169,11 +172,7 @@ export function createPanelSize(options: {
     },
   })
 
-  const resizing = createMemo((wasResizing: boolean) => {
-    const now = api().resizing
-    if (wasResizing && !now) untrack(() => currentStore(mode()).discard())
-    return now
-  }, false)
+  const resizing = createMemo(() => api().resizing)
 
   const awayAxis = (): 'n' | 's' => (placed().vertical === 'above' ? 'n' : 's')
   const towardAxis = (): 'w' | 'e' => (placed().horizontal === 'right' ? 'w' : 'e')
