@@ -13,6 +13,7 @@ import {redactEvent, resolveRedactConfig, runEnrichAndDrain} from 'evlog/toolkit
 import {LOG_REDACTION} from '@conciv/errors'
 import type {EvlogWrite} from '@conciv/errors/effect-log'
 import type {EffectiveLogs} from '@conciv/types/config-types'
+import {jsonText} from './shared.js'
 
 export type LogDrain = (context: DrainContext) => void
 
@@ -42,6 +43,10 @@ export type Outputs = {
 }
 
 const EVERY_ROUTE = '/**'
+
+function jsonShaped(fields: Readonly<Record<string, unknown>>): Record<string, unknown> {
+  return JSON.parse(jsonText(fields))
+}
 
 function kept(logs: EffectiveLogs, level: LogLevel): boolean {
   return logs.level !== 'off' && isLevelEnabled(level, logs.level)
@@ -76,7 +81,7 @@ export function layer(initial: EffectiveLogs, outputs: Outputs) {
           level,
           service: outputs.service,
           environment: outputs.environment,
-          ...createLogger({...fields}).getContext(),
+          ...jsonShaped(createLogger({...fields}).getContext()),
         }
         void runEnrichAndDrain(event, {drain: outputs.drain, redact: logs.redact ? LOG_REDACTION : false}, undefined)
       }

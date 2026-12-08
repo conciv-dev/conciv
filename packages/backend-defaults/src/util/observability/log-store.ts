@@ -19,6 +19,7 @@ import type {logEvents} from '../../db/schema.js'
 import type * as LogSettings from './log-settings.js'
 import {insertRows, logRows} from './log-query.js'
 import {forkRetentionCleanup} from '../retention.js'
+import {jsonText} from './shared.js'
 
 export interface Interface {
   readonly drain: (context: DrainContext) => void
@@ -85,7 +86,7 @@ export function extractRow(context: DrainContext): typeof logEvents.$inferSelect
   )
   const data = Object.fromEntries(
     Object.entries(event).filter(
-      ([key, value]) => !ALWAYS_COLUMNS.includes(key) && !(key in columns) && value !== undefined,
+      ([key, value]) => !ALWAYS_COLUMNS.includes(key) && !Object.hasOwn(columns, key) && value !== undefined,
     ),
   )
   const durationMs = columns['durationMs'] ?? columns['duration']
@@ -104,7 +105,7 @@ export function extractRow(context: DrainContext): typeof logEvents.$inferSelect
     source: text(columns['source']),
     sessionId: text(columns['sessionId']),
     error: text(columns['error']),
-    data: Object.keys(data).length > 0 ? JSON.stringify(data) : null,
+    data: Object.keys(data).length > 0 ? jsonText(data) : null,
     createdAt: new Date().toISOString(),
   }
 }
