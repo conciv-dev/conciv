@@ -16,7 +16,7 @@ import {
   titleSentSession,
 } from '../utils/engine-client.js'
 import {forgetQuickHeight, mountShell, shellEngine} from '../utils/mount-shell.js'
-import {edgesOn} from '../utils/launcher-place.js'
+import {edgesOn, expectOpticalLabel} from '../utils/launcher-place.js'
 import {returningUser} from '../utils/returning-user.js'
 import {harness, MODEL, textMessage} from '../utils/sample-data.js'
 import {deployWatchPlugin, sessionBadgePlugin} from '../utils/sample-plugins.js'
@@ -477,7 +477,20 @@ describe('the launcher while a run works', () => {
     await user.click(await screen.findByRole('button', {name: 'Minimize conciv chat'}))
     expect(await screen.findByRole('button', {name: 'Show conciv launcher, working'})).toBeVisible()
     again.release()
-    expect(await screen.findByRole('button', {name: 'Show conciv launcher, 1 waiting'})).toBeVisible()
+    const sideTab = await screen.findByRole('button', {name: 'Show conciv launcher, 1 waiting'})
+    expect(sideTab).toBeVisible()
+    await expectOpticalLabel(sideTab)
+    await browserInput.pointer([
+      {target: sideTab, keys: '[MouseLeft>]'},
+      {coords: {x: 300, y: 300}},
+      {coords: {x: 400, y: 0}},
+      {keys: '[/MouseLeft]'},
+    ])
+    const topTab = await screen.findByRole('button', {name: 'Show conciv launcher, 1 waiting'})
+    await expect
+      .poll(() => [topTab.getBoundingClientRect().top, topTab.getBoundingClientRect().height])
+      .toEqual([0, 18])
+    await expectOpticalLabel(topTab)
   })
 })
 

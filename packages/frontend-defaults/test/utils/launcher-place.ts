@@ -9,6 +9,8 @@ import {returningUser} from './returning-user.js'
 
 type Point = {x: number; y: number}
 
+const HALF_PX = 0.5
+
 export const SETTINGS: ConcivSettingsInit = {modal: {position: 'bottom-right'}}
 export const PANEL = {name: 'conciv chat agent'}
 export const DOCKED_LEFT = {
@@ -90,6 +92,28 @@ export async function recordResize(action: () => Promise<unknown>) {
     const box = frame[PANEL.name]?.box
     return box ? [{left: Math.round(box.left), top: Math.round(box.top), bottom: Math.round(box.top + box.height)}] : []
   })
+}
+
+function partBox(tab: Element, part: string): DOMRect {
+  const element = tab.querySelector(`[data-part=${part}]`)
+  if (!element) throw new Error(`no ${part} in ${tab.getAttribute('aria-label')}`)
+  return element.getBoundingClientRect()
+}
+
+export async function expectOpticalLabel(tab: HTMLElement): Promise<void> {
+  await browserUserEvent.hover(tab)
+  await expect
+    .poll(() => {
+      const label = partBox(tab, 'label')
+      const signal = partBox(tab, 'signal')
+      const text = partBox(tab, 'text')
+      return {
+        glyphAtStart: Math.abs(signal.left - label.left) <= HALF_PX,
+        textCentred: Math.abs(text.left - signal.right - (label.right - text.right)) <= HALF_PX,
+        textShown: text.width > 0 && label.right - text.right > 1,
+      }
+    })
+    .toEqual({glyphAtStart: true, textCentred: true, textShown: true})
 }
 
 export async function dragTo(target: Element, ...path: Point[]): Promise<void> {

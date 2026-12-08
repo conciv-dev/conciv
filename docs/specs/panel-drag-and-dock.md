@@ -523,6 +523,10 @@ Options B and C of the "Edge tab: busy and waiting signals" mock-ups, combined.
 - Top and bottom tabs (Fable, 2026-12-08): the same signals and the same slide-out. Text stays horizontal, so the
   label grows along the edge toward the window's centre from the tab's inner end, and the tab itself stays where
   it is.
+- The label uses the optical padding (Omri, 2026-12-08): its signal is an `icon-line` cell (a `1lh` square) at the
+  label's start, so it sits exactly where the resting tab shows it, and the text is `text-cap-box` with
+  `pad-optical-0` on both sides: the space between the signal and the text equals the space after the text. No
+  fixed glyph cells or end padding. The resting tab stays 44 × 18 with the signal centred.
 
 ## FloatingPanel in ui-kit-system
 
