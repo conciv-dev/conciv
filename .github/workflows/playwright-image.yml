@@ -5,14 +5,16 @@ name: Playwright image
 # pull has no retry setting, and an unreachable MCR failed whole runs before any test.
 # This job copies the pinned image to GHCR with the same digest. It reads the one
 # reference ci.yml pins (repo checks guard its tag against the lockfile), so a bump
-# edits ci.yml and packed.yml only. It runs on any push that touches ci.yml or this
-# file, which mirrors a bumped tag on the bump's own branch, and on demand. It is the
-# one place that still talks to MCR, so the copy retries with backoff, and it skips
-# MCR when GHCR already holds the digest.
+# edits ci.yml and packed.yml only. Only main pushes write to GHCR on their own: a
+# Playwright bump is mirrored by running this workflow once by hand ('Run workflow'
+# on the bump's branch) before that PR's CI can pull the new digest, and main
+# re-mirrors after merge. It is the one place that still talks to MCR, so the copy
+# retries with backoff, and it skips MCR when GHCR already holds the digest.
 
 on:
   workflow_dispatch: {}
   push:
+    branches: [main]
     paths:
       - .github/workflows/playwright-image.yml
       - .github/workflows/ci.yml
