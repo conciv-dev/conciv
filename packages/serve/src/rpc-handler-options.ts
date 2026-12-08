@@ -1,7 +1,6 @@
 import {AsyncIteratorClass, ORPCError} from '@orpc/server'
 import type {RPCHandlerCodecOptions, StandardHandlerOptions} from '@orpc/server/standard'
-import {getEvlogLogger, type EvlogLoggerContext} from '@orpc/evlog'
-import type {RequestLogger} from 'evlog'
+import type {EvlogLoggerContext} from '@internal/log'
 import {valid} from 'semver'
 import {z} from 'zod'
 import {ENGINE_ERROR_STATUS} from '@conciv/protocol'
@@ -79,10 +78,8 @@ function abortedOnLeave(signal: AbortSignal | undefined): AbortSignal | undefine
   return left.signal
 }
 
-export type RpcCallContext = (logger: RequestLogger | undefined) => Promise<object>
-
 export type RpcHandlerSetup = {
-  callContext?: RpcCallContext
+  callContext?: (context: ServeContext) => Promise<object>
   plugins?: RpcHandlerOptions['plugins']
 }
 
@@ -100,7 +97,7 @@ export function rpcHandlerOptions(setup: RpcHandlerSetup, streams?: SocketStream
             ...options.context,
             headers: {...options.context.headers, ...options.request.headers},
             clientVersion: readClientVersion(options.request.headers),
-            ...(await callContext?.(getEvlogLogger(options.context))),
+            ...(await callContext?.(options.context)),
           },
         }),
     ],

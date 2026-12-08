@@ -4,7 +4,8 @@ import {RPCHandler} from '@orpc/server/fetch'
 import {RPCHandler as WebsocketRPCHandler, type WebSocketLike} from '@orpc/server/websocket'
 import type {Context, MiddlewareHandler} from 'hono'
 import type {WSContext, WSEvents, WSMessageReceive} from 'hono/ws'
-import {rpcEventsPlugin, type LogSettings} from '@internal/log/server'
+import type {RequestLogger} from 'evlog'
+import {requestLogger, rpcEventsPlugin, type LogSettings} from '@internal/log/server'
 import {z} from 'zod'
 import {serveErrors} from '@conciv/errors'
 import {failureText, SOCKET_TRUST_FRAME, SocketTrustFrameSchema, type SocketTrustFrame} from '@conciv/protocol'
@@ -12,19 +13,23 @@ import type {RpcContext, RpcHeaders, RpcSocketTrust} from '@conciv/types/rpc-typ
 import {
   RPC_PREFIX,
   rpcHandlerOptions,
-  type RpcCallContext,
   type RpcHandlerSetup,
   type ServeContext,
   type SocketStreams,
 } from './rpc-handler-options.js'
 
 type RpcServeSetup = {
-  callContext?: RpcCallContext
+  callContext?: (logger: RequestLogger | undefined) => Promise<object>
   events?: LogSettings.RpcEvents
 }
 
 function handlerSetup({callContext, events}: RpcServeSetup): RpcHandlerSetup {
-  return {callContext, plugins: [rpcEventsPlugin<ServeContext>(events)]}
+  return {
+    plugins: [rpcEventsPlugin<ServeContext>(events)],
+    ...(callContext === undefined
+      ? {}
+      : {callContext: async (context: ServeContext) => callContext(requestLogger(context))}),
+  }
 }
 
 const ADAPTER_REFUSED_STATUS = 500
