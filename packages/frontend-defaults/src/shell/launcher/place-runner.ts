@@ -171,7 +171,8 @@ export function createPlace(options: {
 
   createEffect(
     on([boxes, options.panel], ([next, element], _, painted?: Painted): Painted => {
-      const {drag, dragging, value, open} = api()
+      const {drag, dragging, value} = api()
+      const open = next.panel.shown
       band.follow(next.panel.bend)
       const panel = element?.isConnected ? element : undefined
       const now = {boxes: next, drag, value, open, missed: null}
@@ -180,7 +181,7 @@ export function createPlace(options: {
         return now
       }
       if (drag && !dragging) return painted
-      if (dragging) {
+      if (dragging && open === painted.open) {
         if (drag) glideWhileDragging({painted, drag, next, panel})
         return now
       }

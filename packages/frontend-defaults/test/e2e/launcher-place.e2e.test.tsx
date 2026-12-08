@@ -945,6 +945,7 @@ describe('moving between places', () => {
     const opening = await record(() => user.click(button(TAB)))
     expectEnd(opening, 'panel', bottomBox)
     expectTogether(opening)
+    expectTravel(opening, 'panel', {left: 978, top: 782, width: 44, height: 18}, bottomBox)
 
     const framed = screen.getByRole('dialog', PANEL)
     await browserUserEvent.pointer([{coords: {x: 200, y: 410}, keys: '[MouseLeft>]'}, {coords: {x: 640, y: 0}}])
