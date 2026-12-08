@@ -56,6 +56,6 @@ one the shell registers for the session it shows) and replies with `result`. A `
   (`UiAgentOriginMetadataSchema`); the thread draws it as a normal prompt row with a "Sent by the agent" label, and the
   engine treats it as typed, so it can title the session. A person's send while a later step waits for approval is
   theirs. When the engine sets `by: 'person'` on a `call` event, the call never sets the sending mark, so its sends
-  carry no origin and read "You". The event carries `by` because the model's tool input supplies the request.
+  carry no origin and read "You". `by` sits on the event, not in the request, because the request comes from the model's tool input: `agent_act` refuses a `by`, and only a plugin the engine runs can send one.
 - Each act, query, change and history operation is logged with evlog, `action: 'agent'`; secret values are logged as
   `[redacted]`.
