@@ -32,10 +32,18 @@ function readDetails(values: readonly unknown[]): Fields {
   return {data: values.length === 1 ? only : values}
 }
 
+function reasonValue(reason: Cause.Fail<unknown> | Cause.Die): unknown {
+  return Cause.isFailReason(reason) ? reason.error : reason.defect
+}
+
 function causeError(cause: Cause.Cause<unknown>): Fields {
-  const reason = cause.reasons.find(Cause.isFailReason) ?? cause.reasons.find(Cause.isDieReason)
-  if (reason === undefined) return {}
-  return {error: Cause.isFailReason(reason) ? reason.error : reason.defect}
+  const failures = cause.reasons.filter(
+    (reason): reason is Cause.Fail<unknown> | Cause.Die => Cause.isFailReason(reason) || Cause.isDieReason(reason),
+  )
+  const primary = failures.find(Cause.isFailReason) ?? failures.find(Cause.isDieReason)
+  if (primary === undefined) return {}
+  const suppressed = failures.filter((reason) => reason !== primary).map(reasonValue)
+  return {error: reasonValue(primary), ...(suppressed.length > 0 ? {suppressed} : {})}
 }
 
 function readSpanIds(options: Logger.Options<unknown>): Fields {

@@ -40,7 +40,7 @@ hosts the engine (the bundler host, `conciv-try`, the CLI), which sets the termi
 engines in one process each keep their own level, redaction and drains. Every engine log line is an evlog event: an `Effect.log*` inside an rpc call
 lands on that call's wide event (`evlog/effect`'s `loggerLayer`), and every other one, plugins' included (a plugin host
 copies the engine's loggers), goes through `evlogLoggerLayer` of `@conciv/errors/effect-log` to the engine's `LogSettings.log` with
-`service: 'conciv-engine'` and, inside a span that does not disable propagation, the span's `traceId` and `spanId` (so its OTLP record links to the trace), and the widget's `logs.write` events go there too with their own `timestamp` and `service`
+`service: 'conciv-engine'`, the line's `Cause` as `error` (its first failure, else its first defect) with every other failure and defect in `suppressed`, and, inside a span that does not disable propagation, the span's `traceId` and `spanId` (so its OTLP record links to the trace), and the widget's `logs.write` events go there too with their own `timestamp` and `service`
 and `source: 'client'`. `LogSettings.log` keeps a line when evlog's `isLevelEnabled` says it is at the engine's level
 (a line below it is never built into an event) and hands it to evlog's `runEnrichAndDrain` with the engine's drain and
 redaction. Each rpc call is one wide event of this engine's own `@orpc/evlog` plugin (titled `rpc <method>`), built with

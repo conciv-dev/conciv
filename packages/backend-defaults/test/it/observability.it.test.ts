@@ -1,6 +1,6 @@
 import {join} from 'node:path'
 import {isEqual} from 'es-toolkit'
-import {ConfigProvider, Effect, Stream, type Context} from 'effect'
+import {Cause, ConfigProvider, Effect, Stream, type Context} from 'effect'
 import {describe, expect} from 'vitest'
 import {z} from 'zod'
 import {tempDir} from '@internal/vitest-config/temp-dir'
@@ -100,6 +100,15 @@ describe('engine spans', () => {
         Effect.logError('engine failed', {failure: new Error('sent by ada@example.com')}).pipe(
           Effect.andThen(Effect.logWarning('looped', {loop, visits: {first: office, second: office}})),
           Effect.andThen(
+            Effect.logError(
+              'both steps failed',
+              Cause.combine(
+                Cause.fail(new Error('the first step failed')),
+                Cause.die(new Error('the second step died')),
+              ),
+            ),
+          ),
+          Effect.andThen(
             Effect.logError('retries failed', {request: {attempts: [new Error('retry for ada@example.com')]}}),
           ),
           Effect.andThen(
@@ -120,6 +129,10 @@ describe('engine spans', () => {
     const emitted = collector.loggedEvents()
     const failure = emitted.find((event) => event['message'] === 'engine failed')?.['failure']
     expect(failure).toMatchObject({name: 'Error', message: 'sent by [REDACTED]'})
+    expect(emitted.find((event) => event['message'] === 'both steps failed')).toMatchObject({
+      error: {name: 'Error', message: 'the first step failed'},
+      suppressed: [{name: 'Error', message: 'the second step died'}],
+    })
     const attempts = emitted.find((event) => event['message'] === 'retries failed')?.['request']
     expect(attempts).toMatchObject({attempts: [{name: 'Error', message: 'retry for [REDACTED]'}]})
     expect(emitted.find((event) => event['message'] === 'looped')).toMatchObject({
