@@ -39,12 +39,25 @@ The same pattern as Ark UI: only `ui-kit-system` may import `@ark-ui`, and `.oxl
 
 ### The package: `@internal/log`
 
-Subpaths, each with one audience:
+Three entries. Code that runs in the browser imports only the first two.
 
-- `@internal/log`: the `Log` API for Effect code (`Log.trace|debug|info|warn|error|fatal`) and the `log` API for plain code (same names, same shape), plus the shared types.
-- `@internal/log/engine`: per-engine log settings (today's `LogSettings`: level, redaction, the drains, OTLP), the Effect bridge and `loggerLayer` setup, units (`runUnit`, `unit`), the rpc side (the `@orpc/evlog` plugin options, the level gate, `requestLogger(context)`).
-- `@internal/log/browser`: the page logger and the widget's drain pipeline (today's `startPageLog`, `startWidgetLog`, `printWidgetEvent`).
-- `@internal/log/host`: the dev server's and CLI's own logger and the host drains (today's `host-log.ts`, `try/src/log.ts`, `cli/src/log.ts`).
+- `@internal/log`, shared and safe in both: the `Log` API for Effect code (`Log.trace|debug|info|warn|error|fatal`), the `log` API for plain code (same names, same shape), and the shared types. It imports only `effect` and evlog's browser-safe parts.
+- `@internal/log/client`, browser only: the page logger and the widget's drain pipeline (today's `startPageLog`, `startWidgetLog`, `printWidgetEvent`), on `evlog`, `evlog/client` and `evlog/pipeline`.
+- `@internal/log/server`, Node only:
+  - per-engine log settings (today's `LogSettings`: level, redaction, the drains, OTLP);
+  - the Effect bridge and `loggerLayer` setup, and units (`runUnit`, `unit`);
+  - the rpc side (the `@orpc/evlog` plugin options, the level gate, `requestLogger(context)`);
+  - the dev server's and CLI's own logger and the host drains (today's `host-log.ts`, `try/src/log.ts`, `cli/src/log.ts`).
+
+  It is free to use `evlog/toolkit` (which imports `node:async_hooks`), `evlog/otlp` and Node APIs.
+
+The client cannot reach server code, by construction:
+
+- `packages/log` builds `index` and `client` with `platform: 'browser'` and `server` with `platform: 'node'`. A `node:` import, or a module that needs one, reached from `index` or `client` fails the build.
+- The package's `exports` map has no browser condition for `./server`, so a browser bundle that imports it fails to resolve.
+- Inside the package, `src/client/**` and `src/index.ts` may not import `src/server/**` (a `no-restricted-imports` override).
+- Lint bans `@internal/log/server` in browser packages: `client`, `frontend-*`, `app`, `ui-kit-*`, and the plugins' browser parts.
+- The widget bundle check (`@conciv/app` build) asserts that no `node:` module and no `evlog/toolkit` is in `conciv-widget.global.js`.
 
 What moves in:
 
