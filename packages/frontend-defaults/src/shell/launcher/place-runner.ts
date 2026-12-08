@@ -15,7 +15,14 @@ import * as dom from './place/place.dom.js'
 import {isDrawerPull, type Drag} from './place/place.drag.js'
 import type {PlaceApi} from './place/place.types.js'
 
-type Painted = {boxes: Boxes; drag: Drag | null; value: Place; open: boolean; missed: Boxes['panel'] | null}
+type Painted = {
+  boxes: Boxes
+  drag: Drag | null
+  value: Place
+  open: boolean
+  missed: Boxes['panel'] | null
+  revealing: Animation[]
+}
 type Elements = {launcher: HTMLElement | null; panel: HTMLElement | undefined; tab: HTMLElement | null}
 
 function childrenIn(element: HTMLElement): HTMLElement[] {
@@ -50,6 +57,13 @@ function flipped(painted: Drag | null, now: Drag): boolean {
   const before = painted?.carried
   const after = now.carried
   return !!before && !!after && (!isEqual(before.side, after.side) || before.beside !== after.beside)
+}
+
+function joinReveal(options: {revealing: Animation[]; joined: Animation[]}): Animation[] {
+  const {revealing, joined} = options
+  const started = revealing.find((animation) => animation.startTime !== null)?.startTime
+  if (started !== undefined && started !== null) joined.forEach((animation) => (animation.startTime = started))
+  return [...revealing, ...joined]
 }
 
 function panelMissed(options: {from: Boxes; to: Boxes; panel: HTMLElement | undefined}): Boxes['panel'] | null {
@@ -139,15 +153,15 @@ export function createPlace(options: {
     )
 
   const settle = (painted: Painted, now: Painted, panel: HTMLElement | undefined): Painted => {
-    if (painted.missed && panel)
-      followOpenMorph(
-        playBetween({
-          elements: {launcher: null, panel, tab: null},
-          from: {...now.boxes, panel: painted.missed},
-          to: now.boxes,
-        }),
-      )
-    return {...now, missed: panel ? null : painted.missed}
+    if (!painted.missed || !panel) return {...now, missed: painted.missed, revealing: painted.revealing}
+    const joined = playBetween({
+      elements: {launcher: null, panel, tab: null},
+      from: {...now.boxes, panel: painted.missed},
+      to: now.boxes,
+    })
+    const revealing = joinReveal({revealing: painted.revealing, joined})
+    followOpenMorph(revealing)
+    return {...now, revealing}
   }
   const glideWhileDragging = (parts: {painted: Painted; drag: Drag; next: Boxes; panel: HTMLElement | undefined}) => {
     const {painted, drag, next, panel} = parts
@@ -165,8 +179,9 @@ export function createPlace(options: {
   const morphFromPainted = (painted: Painted, now: Painted, panel: HTMLElement | undefined): Painted => {
     const spring = painted.drag?.moved === true && isDrawerPull(painted.drag, now.value)
     const played = playBetween({elements: elements(panel), from: painted.boxes, to: now.boxes, spring})
-    if (now.open !== painted.open) followOpenMorph(played)
-    return {...now, missed: panelMissed({from: painted.boxes, to: now.boxes, panel})}
+    const revealed = now.open !== painted.open
+    if (revealed) followOpenMorph(played)
+    return {...now, missed: panelMissed({from: painted.boxes, to: now.boxes, panel}), revealing: revealed ? played : []}
   }
 
   createEffect(
@@ -175,7 +190,7 @@ export function createPlace(options: {
       const open = next.panel.shown
       band.follow(next.panel.bend)
       const panel = element?.isConnected ? element : undefined
-      const now = {boxes: next, drag, value, open, missed: null}
+      const now: Painted = {boxes: next, drag, value, open, missed: null, revealing: []}
       if (!painted) {
         playBetween({elements: elements(panel), from: {...next, tab: null}, to: next})
         return now
