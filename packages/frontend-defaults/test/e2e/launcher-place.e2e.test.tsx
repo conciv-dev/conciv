@@ -15,6 +15,7 @@ import {
   button,
   centreOn,
   choosePlace,
+  closeByBorder,
   dragTo,
   edgesOn,
   letGo,
@@ -87,6 +88,7 @@ describe('docking on every edge and leaving the dock', () => {
     await user.click(button('Show conciv launcher'))
     const reloaded = await screen.findByRole('dialog', PANEL)
     await expect.poll(() => boxOn(reloaded)).toEqual({left: 0, top: 0, width: 520, height: 800})
+    await closeByBorder(user, {panel: reloaded, border: 'Resize chat width'})
 
     await browserUserEvent.click(button('Panel position'))
     const places = await screen.findAllByRole('menuitemradio')
@@ -94,8 +96,10 @@ describe('docking on every edge and leaving the dock', () => {
     expect(screen.getByRole('menuitemradio', {name: 'Left', checked: true})).toBeVisible()
     await user.click(screen.getByRole('menuitemradio', {name: 'Right'}))
     await expect.poll(() => boxOn(reloaded)).toEqual({left: 760, top: 0, width: 520, height: 800})
+    await closeByBorder(user, {panel: reloaded, border: 'Resize chat width'})
     await choosePlace(user, 'Bottom')
     await expect.poll(() => boxOn(reloaded)).toEqual({left: 0, top: 400, width: 1280, height: 400})
+    await closeByBorder(user, {panel: reloaded, border: 'Resize chat height'})
     await choosePlace(user, 'Top')
     await expect.poll(() => boxOn(reloaded)).toEqual({left: 0, top: 0, width: 1280, height: 400})
     await choosePlace(user, 'Left')
@@ -187,10 +191,7 @@ describe('docking on every edge and leaving the dock', () => {
     await browserUserEvent.keyboard('{ControlOrMeta>}.{/ControlOrMeta}')
     const fromShortcut = await screen.findByRole('dialog', PANEL)
     await expect.poll(() => boxOn(fromShortcut)).toEqual({left: 0, top: 0, width: 1280, height: 460})
-    await user.click(button('Minimize conciv chat'))
-    await expect.element(fromShortcut).not.toBeVisible()
-    await user.click(await screen.findByRole('button', {name: 'Show conciv launcher'}))
-    await expect.poll(() => boxOn(fromShortcut)).toEqual({left: 0, top: 0, width: 1280, height: 460})
+    await closeByBorder(user, {panel: fromShortcut, border: 'Resize chat height'})
 
     await choosePlace(user, 'Floating')
     await user.click(await screen.findByRole('button', {name: 'Minimize conciv chat'}))
@@ -456,6 +457,8 @@ describe('docking on every edge and leaving the dock', () => {
     await page.viewport(905, 855)
     await reload()
     await expect.poll(() => boxOn(screen.getByRole('dialog', PANEL)).width).toBe(804)
+    await browserUserEvent.dblClick(screen.getByRole('separator', {name: 'Resize chat width'}))
+    await expect.poll(() => boxOn(screen.getByRole('dialog', PANEL)).width).toBe(500)
   })
 })
 

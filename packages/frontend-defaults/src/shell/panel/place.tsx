@@ -188,11 +188,13 @@ function handleProps({
   size,
   sheet,
   drawer,
+  close,
 }: {
   axis: Axis
   size: PanelSize
   sheet: boolean
   drawer: boolean
+  close: () => void
 }): HandleProps {
   const width = axis === 'e' || axis === 'w'
   if (!width && axis !== 'n' && axis !== 's') return {'aria-label': 'Resize chat corner', onDblClick: size.resetSize}
@@ -213,7 +215,7 @@ function handleProps({
     },
     tabIndex: 0,
     onKeyDown: (event) => size.resizeByKey({axis, event}),
-    onDblClick: sheet ? size.resetSheet : drawer ? undefined : size.resetSize,
+    onDblClick: sheet ? size.resetSheet : drawer ? close : size.resetSize,
   }
 }
 
@@ -230,6 +232,7 @@ export function PanelHandles(props: {
   look: PanelLook
   open: boolean
   panel: () => HTMLElement | undefined
+  close: () => void
 }): JSX.Element {
   const sheet = () => props.look === 'sheet'
   const straddle = () => {
@@ -253,6 +256,7 @@ export function PanelHandles(props: {
                 size: props.place.size,
                 sheet: sheet(),
                 drawer: props.place.dock.drawer() !== null,
+                close: props.close,
               })}
             >
               <Show when={sheet()}>

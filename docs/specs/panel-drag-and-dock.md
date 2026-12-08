@@ -116,6 +116,9 @@ The preview-branches toolbar, newest copy (backup of 2026-10-31):
 - Docked and open: the launcher is the panel's foot, the panel's width along its bottom; the panel keeps its height
   clear.
 - Docked: one separator on the page-side edge, "Resize chat width", arrows 10 px, lit on hover and focus.
+- Docked, on any of the four edges: a double-click on that separator (the drag border) closes the panel, with the
+  docked close motion (Omri, 2026-12-08). Floating, a double-click on a resize handle still resets the size; the
+  phone sheet's grabber still resets the sheet.
 - A press on the docked panel's header or foot dragged past the threshold undocks the same way.
 - At phone width a docked place opens as the bottom sheet; under `surface: 'dock'` or with no launcher shown, no
   edge docks.

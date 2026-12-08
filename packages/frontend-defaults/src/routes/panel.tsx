@@ -89,7 +89,13 @@ function PanelLayout(): JSX.Element {
           id="conciv-chat-panel"
         >
           <Show when={look() !== 'fill'}>
-            <PanelHandles place={place} look={look()} open={open()} panel={panelChrome.panel} />
+            <PanelHandles
+              place={place}
+              look={look()}
+              open={open()}
+              panel={panelChrome.panel}
+              close={panelChrome.close}
+            />
           </Show>
           <PanelClip rulers={panelRulers({place, look: look()})}>
             <PanelNotices />

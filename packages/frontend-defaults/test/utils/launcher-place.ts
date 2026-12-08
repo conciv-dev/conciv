@@ -36,6 +36,14 @@ export function boxOn(element: Element) {
   return {left: Math.round(left), top: Math.round(top), width: Math.round(width), height: Math.round(height)}
 }
 
+export async function closeByBorder(user: UserEvent, options: {panel: HTMLElement; border: string}): Promise<void> {
+  const box = boxOn(options.panel)
+  await browserUserEvent.dblClick(screen.getByRole('separator', {name: options.border}))
+  await expect.element(options.panel).not.toBeVisible()
+  await user.click(await screen.findByRole('button', {name: 'Show conciv launcher'}))
+  await expect.poll(() => boxOn(options.panel)).toEqual(box)
+}
+
 export function edgesOn(element: Element) {
   const {left, top, right, bottom} = element.getBoundingClientRect()
   return {left: Math.round(left), top: Math.round(top), right: Math.round(right), bottom: Math.round(bottom)}
