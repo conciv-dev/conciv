@@ -637,10 +637,6 @@
   ],
   "ignoreExports": [
     {
-      "file": "packages/log/src/{effect-api,plain-api}.ts",
-      "exports": ["trace", "debug", "info", "warn", "error", "fatal"]
-    },
-    {
       "file": "packages/plugins/page/src/cards.tsx",
       "exports": [
         "ActCard",

@@ -7,26 +7,28 @@ function failureFields(message: string, failure: LogFailure | undefined): LogFie
   return cause === undefined ? {message, ...fields} : {message, ...fields, error: cause}
 }
 
-export function trace(message: string, fields?: LogFields): void {
+function trace(message: string, fields?: LogFields): void {
   evlog.trace({message, ...fields})
 }
 
-export function debug(message: string, fields?: LogFields): void {
+function debug(message: string, fields?: LogFields): void {
   evlog.debug({message, ...fields})
 }
 
-export function info(message: string, fields?: LogFields): void {
+function info(message: string, fields?: LogFields): void {
   evlog.info({message, ...fields})
 }
 
-export function warn(message: string, fields?: LogFields): void {
+function warn(message: string, fields?: LogFields): void {
   evlog.warn({message, ...fields})
 }
 
-export function error(message: string, failure?: LogFailure): void {
+function error(message: string, failure?: LogFailure): void {
   evlog.error(failureFields(message, failure))
 }
 
-export function fatal(message: string, failure?: LogFailure): void {
+function fatal(message: string, failure?: LogFailure): void {
   evlog.fatal(failureFields(message, failure))
 }
+
+export const log = {trace, debug, info, warn, error, fatal}

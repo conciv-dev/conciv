@@ -144,8 +144,9 @@ export interface BaseContext {
    */
   readonly signal: AbortSignal
   /**
-   * The widget's logger: off unless the engine's `logs.level` turns it on, and drained to the engine with the widget's
-   * own events. Log with a message that says what happened and fields, an `action` that names the area.
+   * The widget's logger: the widget sends every event to the engine with its own events, and the engine keeps only
+   * those at its `logs.level` and masks them when its `logs.redact` is on. Log with a message that says what happened
+   * and fields, an `action` that names the area.
    *
    * @example
    * ```ts
