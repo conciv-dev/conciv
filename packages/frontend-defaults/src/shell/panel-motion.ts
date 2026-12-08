@@ -5,7 +5,11 @@ import {usePluginAttachment} from '../runtime/plugin/attachment.js'
 
 const TRANSITION_EVENTS = ['transitionrun', 'transitionend', 'transitioncancel']
 
-type PanelMotionInput = {open: Accessor<boolean>; panel: Accessor<HTMLElement | undefined>}
+type PanelMotionInput = {
+  open: Accessor<boolean>
+  panel: Accessor<HTMLElement | undefined>
+  morphing: Accessor<boolean>
+}
 type Settling = {open: boolean; element: HTMLElement | undefined; reduced: boolean; transition: Event | undefined}
 
 function endingAnimations(element: HTMLElement): Animation[] {
@@ -21,7 +25,7 @@ async function animationsSettle(element: HTMLElement): Promise<void> {
 }
 
 function createPanelMotion(input: PanelMotionInput): Accessor<boolean> {
-  const {open, panel} = input
+  const {open, panel, morphing} = input
   const transition = createEventSignal(() => panel() ?? [], TRANSITION_EVENTS)
   const [resting] = createResource(
     (): Settling => ({open: open(), element: panel(), reduced: prefersReducedMotion(), transition: transition()}),
@@ -32,7 +36,7 @@ function createPanelMotion(input: PanelMotionInput): Accessor<boolean> {
     {initialValue: false},
   )
 
-  return () => panel() !== undefined && !prefersReducedMotion() && open() !== resting.latest
+  return () => panel() !== undefined && !prefersReducedMotion() && (morphing() || open() !== resting.latest)
 }
 
 export function usePanelMotion(input: PanelMotionInput): void {

@@ -69,6 +69,7 @@ export type PanelPlace = {
   api: Accessor<PlaceApi>
   boxes: Accessor<Boxes>
   band: Band
+  morphing: Accessor<boolean>
   sheet: Accessor<boolean>
   positionable: Accessor<boolean>
   movable: Accessor<boolean>

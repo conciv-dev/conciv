@@ -1,4 +1,4 @@
-import {createEffect, createMemo, on, type Accessor} from 'solid-js'
+import {createEffect, createMemo, createResource, on, type Accessor} from 'solid-js'
 import {isEqual} from 'es-toolkit'
 import {useMachine} from '@conciv/ui-kit-system/agent'
 import {playMorphBetween, type MorphPart} from '../../lib/morph.js'
@@ -68,7 +68,7 @@ export function createPlace(options: {
   magnetic: Accessor<boolean>
   panel: Accessor<HTMLElement | undefined>
   sizes: Accessor<{viewport: Size; panel: Size; sheet: number; dockWidth: number; dockHeight: number; phone: boolean}>
-}): {api: Accessor<PlaceApi>; boxes: Accessor<Boxes>; band: Band} {
+}): {api: Accessor<PlaceApi>; boxes: Accessor<Boxes>; band: Band; morphing: Accessor<boolean>} {
   const rem = remToPx(1)
   const service = useMachine({
     machine: place,
@@ -107,6 +107,14 @@ export function createPlace(options: {
   })
   const api = createMemo(() => place.connect(service, service.normalize))
   const band = createBand()
+  const [morph, {refetch: followMorph}] = createResource<boolean, Animation[]>((_, {refetching}) =>
+    Array.isArray(refetching)
+      ? Promise.allSettled(refetching.map((animation) => animation.finished)).then(() => true)
+      : true,
+  )
+  const followOpenMorph = (played: Animation[]) => {
+    if (played.length > 0) void followMorph(played)
+  }
   const boxes = createMemo(() =>
     layoutBoxes({
       value: api().value,
@@ -132,11 +140,13 @@ export function createPlace(options: {
 
   const settle = (painted: Painted, now: Painted, panel: HTMLElement | undefined): Painted => {
     if (painted.missed && panel)
-      playBetween({
-        elements: {launcher: null, panel, tab: null},
-        from: {...now.boxes, panel: painted.missed},
-        to: now.boxes,
-      })
+      followOpenMorph(
+        playBetween({
+          elements: {launcher: null, panel, tab: null},
+          from: {...now.boxes, panel: painted.missed},
+          to: now.boxes,
+        }),
+      )
     return {...now, missed: panel ? null : painted.missed}
   }
   const glideWhileDragging = (parts: {painted: Painted; drag: Drag; next: Boxes; panel: HTMLElement | undefined}) => {
@@ -154,7 +164,8 @@ export function createPlace(options: {
 
   const morphFromPainted = (painted: Painted, now: Painted, panel: HTMLElement | undefined): Painted => {
     const spring = painted.drag?.moved === true && isDrawerPull(painted.drag, now.value)
-    playBetween({elements: elements(panel), from: painted.boxes, to: now.boxes, spring})
+    const played = playBetween({elements: elements(panel), from: painted.boxes, to: now.boxes, spring})
+    if (now.open !== painted.open) followOpenMorph(played)
     return {...now, missed: panelMissed({from: painted.boxes, to: now.boxes, panel})}
   }
 
@@ -177,5 +188,5 @@ export function createPlace(options: {
       return settled ? settle(painted, now, panel) : morphFromPainted(painted, now, panel)
     }),
   )
-  return {api, boxes, band}
+  return {api, boxes, band, morphing: () => morph.loading}
 }

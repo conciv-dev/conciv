@@ -188,7 +188,7 @@ function placeAt(options: {travel: Travel; box: Box}): Keyframe {
   }
 }
 
-function play(options: {part: MorphPart; travel: Travel; motion: MorphMotion}): void {
+function play(options: {part: MorphPart; travel: Travel; motion: MorphMotion}): Animation[] {
   const {part, travel, motion} = options
   const effect = {
     id: MORPH_ID,
@@ -198,24 +198,25 @@ function play(options: {part: MorphPart; travel: Travel; motion: MorphMotion}): 
   const contents = part.contents.map((content) => ({content, box: contentBox({element: part.element, content})}))
   const count = stepCount({travel, contents: contents.map(({box}) => box)})
   const steps = Array.from({length: count + 1}, (_, step) => step / count)
-  part.element.animate(
+  const placed = part.element.animate(
     steps.map((progress) => placeAt({travel, box: pathBox({travel, progress})})),
     effect,
   )
-  contents.forEach(({content, box}) => {
+  const fitted = contents.map(({content, box}) =>
     content.animate(
       steps.map((progress) => contentFrame({travel, content: box, origin: part.origin, progress})),
       effect,
-    )
-  })
+    ),
+  )
+  return [placed, ...fitted]
 }
 
-export function playMorphBetween(parts: MorphPart[], motion: MorphMotion = 'glide'): void {
-  if (prefersReducedMotion()) return
-  parts.forEach((part) => {
+export function playMorphBetween(parts: MorphPart[], motion: MorphMotion = 'glide'): Animation[] {
+  if (prefersReducedMotion()) return []
+  return parts.flatMap((part) => {
     const travel = planTravel(part)
-    if (!travel) return
+    if (!travel) return []
     stop(part)
-    play({part, travel, motion})
+    return play({part, travel, motion})
   })
 }

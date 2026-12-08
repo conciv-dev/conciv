@@ -352,6 +352,7 @@ function RootChrome(props: {
     api: launcherPlace.api,
     boxes: launcherPlace.boxes,
     band: launcherPlace.band,
+    morphing: launcherPlace.morphing,
     sheet,
     positionable: () => dockAllowed() && !phone(),
     movable: () => panelOpen() && !phone() && settings.surface !== 'dock',
