@@ -8,6 +8,7 @@ import {AbsolutePath} from '@conciv/protocol/schema/schema'
 import * as Skill from '@conciv/backend-app-api/core/skill'
 import * as SkillFile from './skill-file.js'
 import * as SkillScan from './skill-scan.js'
+import {Log} from '@internal/log'
 
 type Source = Skill.DirectorySource
 
@@ -93,7 +94,7 @@ export const Plugin = define({
           if (!content) continue
           const parsed = SkillFile.parse(directory, filepath, content)
           if (parsed._tag === 'Skipped') {
-            yield* Effect.logDebug('skill file skipped', {
+            yield* Log.debug('skill file skipped', {
               filepath,
               reason: parsed.reason,
               ...(parsed.reason === 'frontmatter' ? {issue: parsed.issue} : {}),
@@ -103,7 +104,7 @@ export const Plugin = define({
           skills.push(parsed.skill)
         }
       }
-      yield* Effect.logDebug('skill source loaded', {
+      yield* Log.debug('skill source loaded', {
         source: Skill.Source.key(source),
         type: source.type,
         directories,
@@ -122,7 +123,7 @@ export const Plugin = define({
         }
         loaded.skills = Array.from(skills.values())
         if (file) {
-          yield* Effect.logInfo('skills rescanned', {
+          yield* Log.info('skills rescanned', {
             file,
             sources: current.map(Skill.Source.key),
             skills: loaded.skills.map((skill) => skill.id),

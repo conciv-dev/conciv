@@ -1,4 +1,4 @@
-import {Effect, Logger, Stream} from 'effect'
+import {Effect, Stream} from 'effect'
 import {expect, test} from 'vitest'
 import {defineHarness, type HarnessAdapter} from '@conciv/harness'
 import type {HarnessCapabilities, HarnessModel} from '@conciv/types/harness-types'
@@ -34,11 +34,7 @@ test('the menu sends each harness as it settles, in the engine’s order, a fail
       ...parts,
     })
   const openMenu = async (harnesses: readonly HarnessAdapter[]) =>
-    (
-      await Effect.runPromise(
-        Stream.toAsyncIterableEffect(streamHarnessMenu(harnesses)).pipe(Effect.provide(Logger.layer([]))),
-      )
-    )[Symbol.asyncIterator]()
+    (await Effect.runPromise(Stream.toAsyncIterableEffect(streamHarnessMenu(harnesses))))[Symbol.asyncIterator]()
   const slowModels = Promise.withResolvers<HarnessModel[]>()
   const slowSignals: AbortSignal[] = []
   const fails = async (): Promise<never> => {

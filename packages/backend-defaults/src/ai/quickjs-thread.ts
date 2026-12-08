@@ -8,9 +8,9 @@ import {move, Piscina, transferableSymbol, valueSymbol} from 'piscina'
 import {z} from 'zod'
 import {context, type Context} from '@opentelemetry/api'
 import type {ExecutionResult, IsolateConfig, IsolateContext, IsolateDriver} from '@tanstack/ai-code-mode'
-import {Effect} from 'effect'
 import type {QuickJSTask} from './quickjs-worker.js'
 import type {EngineRuntime} from '../engine/lib/logging.js'
+import {Log} from '@internal/log'
 
 const HARD_STOP_GRACE_MS = 1000
 
@@ -86,7 +86,7 @@ export function openPool(runtime: EngineRuntime): OpenPool {
     maxThreads: Math.max(2, availableParallelism()),
     idleTimeout: SPARE_IDLE_MS,
   })
-  pool.on('error', (error: Error) => runtime.runFork(Effect.logError('[ai] the QuickJS worker failed', {error})))
+  pool.on('error', (error: Error) => runtime.runFork(Log.error('[ai] the QuickJS worker failed', {cause: error})))
   return {pool, closed: new AbortController()}
 }
 
@@ -102,9 +102,7 @@ export async function closePool(open: OpenPool, runtime: EngineRuntime, passes =
     return
   }
   runtime.runFork(
-    Effect.logWarning('[ai] the QuickJS pool still held workers after shutting down; terminating them', {
-      workers: left.length,
-    }),
+    Log.warn('[ai] the QuickJS pool still held workers after shutting down; terminating them', {workers: left.length}),
   )
   await Promise.all(left.map(async (thread) => thread.terminate()))
 }
@@ -193,7 +191,7 @@ function waitForExit(thread: Worker): Promise<void> {
 
 function workerFailure(error: unknown, runtime: EngineRuntime): ExecutionResult {
   const {name, message} = error instanceof Error ? error : {name: 'WorkerError', message: String(error)}
-  runtime.runFork(Effect.logError('[ai] the QuickJS worker failed', {name, message}))
+  runtime.runFork(Log.error('[ai] the QuickJS worker failed', {name, message}))
   return failure(name, message)
 }
 

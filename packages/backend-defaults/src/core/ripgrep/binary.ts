@@ -8,6 +8,7 @@ import {FSUtil} from '@conciv/backend-app-api/util/fs-util'
 import * as Global from '@conciv/backend-app-api/util/global'
 import {which} from '../util/which.js'
 import {causeFrom, ripgrepErrors} from '@conciv/errors'
+import {Log} from '@internal/log'
 
 const VERSION = '15.1.0'
 
@@ -142,7 +143,7 @@ export const layer = Layer.effect(
           const url = `https://github.com/BurntSushi/ripgrep/releases/download/${VERSION}/${filename}`
           const archive = path.join(bin, filename)
 
-          yield* Effect.logInfo('downloading ripgrep', {url})
+          yield* Log.info('downloading ripgrep', {url})
           yield* fs.ensureDir(bin)
           const bytes = yield* HttpClientRequest.get(url).pipe(
             http.execute,

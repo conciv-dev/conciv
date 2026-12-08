@@ -55,6 +55,7 @@ import {decidePermissionCard} from '../../runtime/permission-cards.js'
 import type {SessionId, ChatCommand, ChatCommands} from '@conciv/types/chat-types'
 import type {TtyServerControl} from '@conciv/types/terminal-types'
 import {aiErrors, causeFrom, engineErrors} from '@conciv/errors'
+import {Log} from '@internal/log'
 
 function chatRouter(deps: RpcDeps, sessionOs: SessionOs): ContractedRouter<typeof contract.chat, EngineRpcContext> {
   return {
@@ -356,7 +357,7 @@ function pluginCall(input: {rpcId: string; method: string; input?: unknown}) {
     Effect.andThen(Rpc.Service.use((rpc) => rpc.call(input.rpcId, input.method, input.input))),
     Effect.mapError(pluginRpcError),
     Effect.catchDefect((defect) =>
-      Effect.logError('rpc call failed', {rpc: input.rpcId, method: input.method, defect}).pipe(
+      Log.error('rpc call failed', {rpc: input.rpcId, method: input.method, cause: defect}).pipe(
         Effect.andThen(Effect.fail(pluginRpcError({type: 'rpc.internal', message: 'RPC call failed'}))),
       ),
     ),

@@ -42,6 +42,7 @@ import {os, type ChatContext, type EngineRpcContext, type RpcDeps} from './mount
 import {inSpan} from '../../../ai.js'
 import {causeFrom, engineErrors, harnessErrors} from '@conciv/errors'
 import type {EvlogError} from 'evlog'
+import {Log} from '@internal/log'
 
 async function loadNativePage(
   chat: ChatContext,
@@ -57,9 +58,9 @@ async function loadNativePage(
     return {harnessKind: harness.id, page: listed}
   } catch (error) {
     chat.runtime.runFork(
-      Effect.logError('[core] listing the native sessions failed, its sessions list from their rows', {
+      Log.error('[core] listing the native sessions failed, its sessions list from their rows', {
         harness: harness.id,
-        error,
+        cause: error,
       }),
     )
     return null
@@ -77,7 +78,7 @@ async function loadNativeMeta(chat: ChatContext, row: SessionRecord): Promise<Ha
     return meta ?? undefined
   } catch (error) {
     chat.runtime.runFork(
-      Effect.logError('[core] reading a native session failed', {harness: row.harnessKind, nativeId, error}),
+      Log.error('[core] reading a native session failed', {harness: row.harnessKind, nativeId, cause: error}),
     )
     return undefined
   }
@@ -106,7 +107,7 @@ async function loadTranscriptTail(
   } catch (error) {
     if (options.signal?.aborted) throw error
     chat.runtime.runFork(
-      Effect.logError('[core] previewing a native session failed', {harness: harnessKind, nativeId, error}),
+      Log.error('[core] previewing a native session failed', {harness: harnessKind, nativeId, cause: error}),
     )
     return null
   }
@@ -193,10 +194,7 @@ export function buildHarnessMeta(harness: HarnessAdapter): HarnessMeta {
 
 function recoverWith<A>(harness: HarnessAdapter, fallback: A) {
   return (error: EvlogError) =>
-    Effect.logWarning(`[core] ${error.message}`).pipe(
-      Effect.annotateLogs({harness: harness.id, error}),
-      Effect.as(fallback),
-    )
+    Log.warn(`[core] ${error.message}`, {harness: harness.id, cause: error}).pipe(Effect.as(fallback))
 }
 
 function listMenuModels(harness: HarnessAdapter) {

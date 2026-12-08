@@ -18,7 +18,6 @@ import {
   type ReasoningEffort,
 } from '@conciv/types/chat-types'
 import type {HarnessAdapter} from '@conciv/harness'
-import {Effect} from 'effect'
 import type {EngineRuntime} from './engine/lib/logging.js'
 import type {HarnessPermissionAsk, HarnessPermissionVerdict} from '@conciv/types/harness-types'
 import type * as CodeModeCatalog from './core/codemode/catalog.js'
@@ -28,6 +27,7 @@ import {chatToolSet, type CodeCapability} from './code-mode.js'
 import {normalizedChunk, toolNameNormalizer, type TranscriptImporter} from './transcript.js'
 import {aiErrors, sessionErrors} from '@conciv/errors'
 import type {EvlogError} from 'evlog'
+import {Log} from '@internal/log'
 
 export type SessionRow = {
   model: string | null
@@ -107,9 +107,9 @@ export async function buildSystemText(
     return await readFile(sources.systemPromptFile, 'utf8')
   } catch (error) {
     runtime.runFork(
-      Effect.logError('[chat] the system prompt file is unreadable, using the inline text', {
+      Log.error('[chat] the system prompt file is unreadable, using the inline text', {
         file: sources.systemPromptFile,
-        error,
+        cause: error,
       }),
     )
     return sources.systemPromptText ?? ''
@@ -288,7 +288,7 @@ async function refuseLoggedOut(harness: HarnessAdapter, signal: AbortSignal, run
     refresh: false,
     onError: (error) =>
       runtime.runFork(
-        Effect.logError('[chat] checking the harness login failed, the turn runs', {harness: harness.id, error}),
+        Log.error('[chat] checking the harness login failed, the turn runs', {harness: harness.id, cause: error}),
       ),
   })
   if (!login.loggedIn) throw aiErrors.HARNESS_LOGGED_OUT({message: login.message})

@@ -11,8 +11,8 @@ import {withEventMeta} from '@orpc/server'
 import {isRunPhaseTerminal, runLifecycleEvent, type ChatEvent, type RunPhase} from '@conciv/types/chat-event-types'
 import type {ChatMessage, ModelMessage} from '@conciv/types/chat-message-types'
 import {z} from 'zod'
-import {Effect} from 'effect'
 import type {EngineRuntime} from '../engine/lib/logging.js'
+import {Log} from '@internal/log'
 
 export type Turn =
   | {threadId: string; runId: string; kind: 'chat'; delivered: readonly string[]}
@@ -108,7 +108,7 @@ export function createDelivery({run, seenRun, debug, runtime}: DeliveryDeps): Ch
         {threadId: params.threadId, runId: params.runId, kind: 'chat', delivered: request.delivered ?? []},
         params.messages,
       ).catch((error: unknown) =>
-        runtime.runFork(Effect.logError('[ai] a run failed outside its stream', {runId: params.runId, error})),
+        runtime.runFork(Log.error('[ai] a run failed outside its stream', {runId: params.runId, cause: error})),
       )
     })
     yield* join(request, signal)

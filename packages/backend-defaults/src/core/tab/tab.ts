@@ -11,6 +11,7 @@ import * as Session from '@conciv/backend-app-api/core/session'
 import {Service, type Outcome} from '@conciv/backend-app-api/core/tab'
 import {tabErrors} from '@conciv/errors'
 import {TabTable} from '@conciv/backend-app-api/core/tab/sql'
+import {Log} from '@internal/log'
 
 type Live = {
   readonly sessionId: SessionId
@@ -57,7 +58,7 @@ export const layer = Layer.effect(
         entries,
         ([tabId, entry]) =>
           close(tabId, entry).pipe(
-            Effect.catchCause((cause) => Effect.logWarning(`Browser tab ${tabId} could not be closed`, cause)),
+            Effect.catchCause((cause) => Log.warn(`Browser tab ${tabId} could not be closed`, {cause})),
             Effect.andThen(Deferred.succeed(entry.closed, 'closed')),
           ),
         {discard: true},
@@ -172,14 +173,14 @@ export const layer = Layer.effect(
         const chosen = tabId === undefined ? tabs[0] : tabs.find((tab) => tab.id === tabId)
         if (chosen === undefined) {
           const refused = tabId === undefined || tabs.length === 0 ? tabErrors.NONE_OPEN() : tabErrors.UNKNOWN({tabId})
-          yield* Effect.logInfo('Browser tab refused').pipe(
-            Effect.annotateLogs({sessionId, tabId: tabId ?? null, reason: refused.code}),
-          )
+          yield* Log.info('Browser tab refused', {sessionId, tabId: tabId ?? null, reason: refused.code})
           return yield* Effect.fail(refused)
         }
-        yield* Effect.logDebug('Browser tab resolved').pipe(
-          Effect.annotateLogs({sessionId, tabId: chosen.id, reason: tabId === undefined ? 'first listed' : 'named'}),
-        )
+        yield* Log.debug('Browser tab resolved', {
+          sessionId,
+          tabId: chosen.id,
+          reason: tabId === undefined ? 'first listed' : 'named',
+        })
         return chosen
       }),
       sessions: Effect.fn('Tab.sessions')(function* () {

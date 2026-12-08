@@ -22,6 +22,7 @@ import {EvlogError} from 'evlog'
 import {once} from 'es-toolkit'
 import {storedSessionRules, type StoredRules} from '../sessions/session-rows.js'
 import {loadInstructionEntries} from './instruction-entries.js'
+import {Log} from '@internal/log'
 
 const OUTSIDE_AGENT = 'outside-agent'
 
@@ -44,9 +45,9 @@ const NO_PLUGIN_TOOLS: PermissionRule[] = [
 
 function sessionPermissions(sessionId: SessionId, stored: StoredRules): Effect.Effect<PermissionRule[]> {
   if (stored.readable) return Effect.succeed(stored.rules ?? [])
-  return Effect.logWarning(
-    '[core] the session has permission rules that cannot be read, so it is offered no plugin tools',
-  ).pipe(Effect.annotateLogs({sessionId}), Effect.as(NO_PLUGIN_TOOLS))
+  return Log.warn('[core] the session has permission rules that cannot be read, so it is offered no plugin tools', {
+    sessionId,
+  }).pipe(Effect.as(NO_PLUGIN_TOOLS))
 }
 
 export function permissionSessions(db: ConcivDb) {

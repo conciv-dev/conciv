@@ -2,13 +2,14 @@ import type {Tracer} from '../../ai.js'
 import {Global} from '@conciv/backend-app-api'
 import {Observability} from '../../backend-defaults.js'
 import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
-import {Cause, Config, ConfigProvider, Effect, Layer, ManagedRuntime, Option, type Context} from 'effect'
+import {Config, ConfigProvider, Effect, Layer, ManagedRuntime, Option, type Context} from 'effect'
 import corePackage from '../../../package.json' with {type: 'json'}
 import {provideGlobalRoots} from './plugin-runtime.js'
 import type {DrainContext} from 'evlog'
 import type {EffectiveLogs, Retention} from '@conciv/types/config-types'
 import type {LogSettings} from '@internal/log/server'
 import type {Interface as LogStoreInterface} from '../../util/observability/log-store.js'
+import {Log} from '@internal/log'
 
 const OtlpExporterConfig = Config.all({
   endpoint: Config.option(Config.String('OTEL_EXPORTER_OTLP_ENDPOINT')),
@@ -39,10 +40,11 @@ function machineRoots(home: string, fallback: string) {
   return provideGlobalRoots(home).pipe(
     Layer.catchCause((cause) =>
       Layer.unwrap(
-        Effect.logError("[core] the plugin host's folders could not be made, using the fallback folder").pipe(
-          Effect.annotateLogs({home, fallback, cause: Cause.pretty(cause)}),
-          Effect.as(provideGlobalRoots(fallback)),
-        ),
+        Log.error("[core] the plugin host's folders could not be made, using the fallback folder", {
+          home,
+          fallback,
+          cause,
+        }).pipe(Effect.as(provideGlobalRoots(fallback))),
       ),
     ),
     Layer.provide(NodeFileSystem.layer),

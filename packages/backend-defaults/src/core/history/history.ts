@@ -10,6 +10,7 @@ import {
 import * as Database from '@conciv/backend-app-api/core/database/database'
 import {widgetHistory, widgetHistoryCommand} from '../../db/schema.js'
 import {forkRetentionCleanup} from '../../util/retention.js'
+import {Log} from '@internal/log'
 
 export const ROWS_PER_WIDGET = 200
 
@@ -137,13 +138,13 @@ export function layer(retention: Retention) {
           .delete(widgetHistory)
           .where(lt(widgetHistory.seenAt, cutoff))
           .returning({tab: widgetHistory.tab})
-        yield* Effect.logDebug('[history] cleanup deleted the widget histories unseen for the retention').pipe(
-          Effect.annotateLogs({retentionMinutes: retention.totalMinutes, cutoff, deleted: deleted.length}),
-        )
+        yield* Log.debug('[history] cleanup deleted the widget histories unseen for the retention', {
+          retentionMinutes: retention.totalMinutes,
+          cutoff,
+          deleted: deleted.length,
+        })
       }).pipe(
-        Effect.catchCause((cause) =>
-          Effect.logWarning('[history] the cleanup of the widget histories failed').pipe(Effect.annotateLogs({cause})),
-        ),
+        Effect.catchCause((cause) => Log.warn('[history] the cleanup of the widget histories failed', {cause})),
         Effect.withSpan('core.history.cleanup'),
       )
 

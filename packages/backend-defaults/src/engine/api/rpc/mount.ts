@@ -55,6 +55,7 @@ import type {EngineRuntime} from '../../lib/logging.js'
 import {EvlogLogger, type EvlogLoggerContext, type LogSettings} from '@internal/log/server'
 import type * as LogStore from '../../../util/observability/log-store.js'
 import {engineErrors, sessionErrors, tabErrors} from '@conciv/errors'
+import {Log} from '@internal/log'
 
 export type EngineServices =
   | Tool.Interface
@@ -144,9 +145,7 @@ function recordEngineError(options: EffectWrapOptions) {
     )
     if (answer.code !== 'INTERNAL_SERVER_ERROR') return recorded
     return recorded.pipe(
-      Effect.andThen(
-        Effect.logError('an engine error the procedure does not declare', {path: options.path, error: failure}),
-      ),
+      Effect.andThen(Log.error('an engine error the procedure does not declare', {path: options.path, cause: failure})),
     )
   }
 }

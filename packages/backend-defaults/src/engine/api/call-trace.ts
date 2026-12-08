@@ -3,11 +3,11 @@ import {generateMessageId, outsideCallMessageId, type OutsideCallMetadataSchema}
 import {ChatEventType, outsideCallEvent, type ChatEvent, type OutsideCallPhase} from '@conciv/types/chat-event-types'
 import {CONCIV_CLIENT_HEADER, CONCIV_ORIGIN_HEADER} from '@conciv/types/chat-types'
 import {safeStringify} from '@conciv/protocol'
-import {Effect} from 'effect'
 import type {Maker} from '@conciv/protocol/schema/identifier'
 import {CallId} from '@conciv/protocol/schema/tool'
 import type {EngineRuntime} from '../lib/logging.js'
 import {mirrorRunId} from '../runtime/outside-calls.js'
+import {Log} from '@internal/log'
 
 const HubOriginSchema = z.object({
   origin: z.enum(['hub']).optional().catch(undefined),
@@ -76,7 +76,7 @@ function mirrorRun(run: CallRun, saved: boolean, sink: MirrorSink) {
   const save = (): Promise<void> =>
     sink.record([...recorded]).catch((error: unknown) => {
       sink.runtime.runFork(
-        Effect.logError('[hub] saving an outside call to the chat failed', {threadId: run.threadId, error}),
+        Log.error('[hub] saving an outside call to the chat failed', {threadId: run.threadId, cause: error}),
       )
     })
   const send = (chunks: readonly ChatEvent[]): void => chunks.forEach((chunk) => sink.publish(chunk))

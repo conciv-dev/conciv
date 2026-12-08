@@ -10,6 +10,7 @@ import {LogSettings} from '@internal/log/server'
 import {effectiveLogs, type EffectiveLogs, type LogLevel as Level} from '@conciv/types/config-types'
 import {test} from '../utils/engine-parts.js'
 import {startCollector} from '../utils/otlp-collector.js'
+import {Log} from '@internal/log'
 
 describe('engine spans', () => {
   const JsonRpcErrorSchema = z.object({error: z.object({code: z.number()})})
@@ -97,30 +98,23 @@ describe('engine spans', () => {
     try {
       await saved(exported.context, project('debug', true))
       await Effect.runPromiseWith(exported.context)(
-        Effect.logError('engine failed', {failure: new Error('sent by ada@example.com')}).pipe(
-          Effect.andThen(Effect.logWarning('looped', {loop, visits: {first: office, second: office}})),
+        Log.error('engine failed', {failure: new Error('sent by ada@example.com')}).pipe(
+          Effect.andThen(Log.warn('looped', {loop, visits: {first: office, second: office}})),
           Effect.andThen(
-            Effect.logError(
-              'both steps failed',
-              Cause.combine(
+            Log.error('both steps failed', {
+              cause: Cause.combine(
                 Cause.fail(new Error('the first step failed')),
                 Cause.die(new Error('the second step died')),
               ),
-            ),
+            }),
           ),
-          Effect.andThen(
-            Effect.logError('retries failed', {request: {attempts: [new Error('retry for ada@example.com')]}}),
-          ),
-          Effect.andThen(
-            Effect.logError('sign-in refused').pipe(
-              Effect.annotateLogs({request: {password: 'hunter2', owner: 'ada@example.com'}}),
-            ),
-          ),
+          Effect.andThen(Log.error('retries failed', {request: {attempts: [new Error('retry for ada@example.com')]}})),
+          Effect.andThen(Log.error('sign-in refused', {request: {password: 'hunter2', owner: 'ada@example.com'}})),
         ),
       )
       await saved(exported.context, project('debug', false))
       await Effect.runPromiseWith(exported.context)(
-        Effect.logWarning('inside a traced step').pipe(Effect.withSpan('traced step')),
+        Log.warn('inside a traced step').pipe(Effect.withSpan('traced step')),
       )
     } finally {
       await exported.dispose()

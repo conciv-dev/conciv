@@ -1,6 +1,5 @@
 import {z} from 'zod'
 import {EvlogError} from 'evlog'
-import {Effect} from 'effect'
 import {uniq} from 'es-toolkit'
 import {
   CapabilityRegistry,
@@ -56,6 +55,7 @@ import {
   type ProgramSink,
 } from '../code-mode-job.js'
 import {HarnessCallSchema} from './tool-bridge-server.js'
+import {Log} from '@internal/log'
 
 const QUICKJS_MEMORY_LIMIT_MB = 256
 
@@ -69,7 +69,7 @@ export function loadIsolateDriver(runtime: EngineRuntime): CodeDriver | null {
     )
   } catch (error) {
     runtime.runFork(
-      Effect.logError('[ai] the code mode driver failed to start', {driver: '@tanstack/ai-isolate-quickjs', error}),
+      Log.error('[ai] the code mode driver failed to start', {driver: '@tanstack/ai-isolate-quickjs', cause: error}),
     )
     return null
   }
@@ -83,7 +83,7 @@ export function stoppedWith(driver: IsolateDriver, signal: AbortSignal, runtime:
         void context
           .dispose()
           .catch((error: unknown) =>
-            runtime.runFork(Effect.logError('[ai] stopping a code mode program failed', {error})),
+            runtime.runFork(Log.error('[ai] stopping a code mode program failed', {cause: error})),
           )
       signal.addEventListener('abort', stop, {once: true})
       if (signal.aborted) stop()

@@ -7,6 +7,7 @@ import type {HubAgents} from '@conciv/types/chat-types'
 import type {InitHarnessId} from '@conciv/types/harness-types'
 import type {EngineRuntime} from '../../lib/logging.js'
 import {homeDbReads} from '../../lib/home-db-watch.js'
+import {Log} from '@internal/log'
 
 const DetectionEnvConfig = Config.all({
   PATH: Config.String('PATH').pipe(Config.withDefault('')),
@@ -35,7 +36,7 @@ export function createHubInstaller(
     try {
       return await connections().list()
     } catch (error) {
-      runtime.runFork(Effect.logError('[core] the conciv home db could not be read', {home, error}))
+      runtime.runFork(Log.error('[core] the conciv home db could not be read', {home, cause: error}))
       return []
     }
   }
@@ -66,9 +67,9 @@ export function createHubInstaller(
   return {
     refresh: refreshUntilExited.pipe(
       Effect.flatMap((updated) =>
-        updated.ok ? Effect.void : Effect.logWarning('[core] the conciv hub could not be updated', {home, ...updated}),
+        updated.ok ? Effect.void : Log.warn('[core] the conciv hub could not be updated', {home, ...updated}),
       ),
-      Effect.catch((error) => Effect.logError('[core] the conciv hub could not be updated', {home, error})),
+      Effect.catch((error) => Log.error('[core] the conciv hub could not be updated', {home, cause: error})),
     ),
     agents: (signal: AbortSignal | undefined): AsyncGenerator<HubAgents, void, void> =>
       homeDbReads(home, signal, agents),

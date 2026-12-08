@@ -15,6 +15,7 @@ import {effectiveLogs, type EffectiveLogs} from '@conciv/types/config-types'
 import type {LogSources} from '@conciv/home/log-settings'
 import type {EngineRuntime} from '../lib/logging.js'
 import {engineRuntimeErrors} from '@conciv/errors'
+import {Log} from '@internal/log'
 
 const WRITE_DEBOUNCE_MS = 100
 
@@ -114,7 +115,7 @@ type SettingsFile = Awaited<ReturnType<typeof openSettingsFile>>
 async function openSettingsFile(storage: Storage, key: string, generation: string, runtime: EngineRuntime) {
   const value = await readSaved(storage, key).catch((error: unknown) => {
     runtime.runFork(
-      Effect.logWarning('[core] a settings file is unreadable, starting empty until the next change', {key, error}),
+      Log.warn('[core] a settings file is unreadable, starting empty until the next change', {key, cause: error}),
     )
     return {}
   })
@@ -177,6 +178,6 @@ async function writeSaved(
   try {
     await storage.setItem(key, `${JSON.stringify(value, null, 2)}\n`)
   } catch (error) {
-    runtime.runFork(Effect.logError('[core] writing a settings file failed', {key, error}))
+    runtime.runFork(Log.error('[core] writing a settings file failed', {key, cause: error}))
   }
 }

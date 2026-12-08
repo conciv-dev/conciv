@@ -1,4 +1,4 @@
-import {ConfigProvider, Effect, Logger} from 'effect'
+import {ConfigProvider, Effect} from 'effect'
 import {describe, expect, test} from 'vitest'
 import {resolveHarnessModels} from '@conciv/harness'
 import {codex} from '@conciv/harness/codex'
@@ -6,6 +6,7 @@ import {tempDir} from '@internal/vitest-config/temp-dir'
 import {makeApp, withSavedModels} from '../../src/engine/app.js'
 import {resolveConfig} from '../../src/engine/config.js'
 import {makeMaker} from '@conciv/protocol/schema/identifier'
+import {evlogLoggerLayer} from '@internal/log'
 
 describe('the saved model list', () => {
   test('a model probe that fails after a good listing keeps answering the last good list, across restarts', async () => {
@@ -28,13 +29,17 @@ describe('the saved model list', () => {
     const logged: unknown[] = []
     await Effect.runPromise(
       Effect.all(forked, {discard: true}).pipe(
-        Effect.provide(Logger.layer([Logger.make(({message}) => logged.push(message))])),
+        Effect.provide(evlogLoggerLayer({}, (level, fields) => logged.push([level, fields]))),
       ),
     )
     expect(logged).toEqual([
       [
-        '[core] the model list could not be refreshed',
-        {harness: adapter.id, error: new Error('the CLI is signed out')},
+        'error',
+        {
+          message: '[core] the model list could not be refreshed',
+          harness: adapter.id,
+          error: new Error('the CLI is signed out'),
+        },
       ],
     ])
     await failing.settled()

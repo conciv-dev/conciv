@@ -7,6 +7,7 @@ import * as FileSystem from '../../schema/filesystem.js'
 import * as Location from '@conciv/backend-app-api/core/location'
 import * as Ripgrep from '../ripgrep.js'
 import * as Protected from './protected.js'
+import {Log} from '@internal/log'
 
 export interface Interface {
   readonly find: (input: FileSystem.FindInput) => Effect.Effect<FileSystem.Entry[]>
@@ -188,7 +189,7 @@ const makeFffLayer = (create: CreatePicker) =>
         const {current, created} = yield* acquire
         if (current === 'closed') return undefined
         if (!current.result.ok) {
-          if (created) yield* Effect.logWarning('failed to initialize fff', {error: current.result.error})
+          if (created) yield* Log.warn('failed to initialize fff', {cause: current.result.error})
           return undefined
         }
         if (!current.scanned) {
