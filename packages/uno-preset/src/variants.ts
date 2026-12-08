@@ -19,6 +19,25 @@ function mediaVariant(name: string, query: string): VariantObject {
   }
 }
 
+const LIT = 'lit:'
+const LIT_HANDLE = ':is(:hover,:focus-visible,:active)'
+const RULER_AXES = ['n', 's', 'e', 'w']
+
+export const litRuler: VariantObject = {
+  name: 'lit',
+  match: (matcher) =>
+    matcher.startsWith(LIT)
+      ? {
+          matcher: matcher.slice(LIT.length),
+          selector: (selector) =>
+            RULER_AXES.map(
+              (axis) =>
+                `[data-conciv-panel]:has([data-part=resize-trigger][data-axis*=${axis}]${LIT_HANDLE}) ${selector}[data-axis=${axis}]`,
+            ).join(','),
+        }
+      : undefined,
+}
+
 const SVG = 'svg:'
 
 export const deviceVariants: VariantObject[] = [

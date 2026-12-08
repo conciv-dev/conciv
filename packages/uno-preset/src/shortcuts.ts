@@ -20,6 +20,10 @@ export const shortcuts = {
     '[background-image:repeating-linear-gradient(90deg,var(--chat-perforation)_0_1px,transparent_1px_12px)]',
   'bg-perforation-y':
     '[background-image:repeating-linear-gradient(180deg,var(--chat-perforation)_0_1px,transparent_1px_12px)]',
+  'bg-perforation-x-lit':
+    '[background-image:repeating-linear-gradient(90deg,var(--chat-accent)_0_1px,transparent_1px_12px)]',
+  'bg-perforation-y-lit':
+    '[background-image:repeating-linear-gradient(180deg,var(--chat-accent)_0_1px,transparent_1px_12px)]',
   'mask-fade-bottom': '[mask-image:linear-gradient(to_bottom,#000_2.5rem,transparent_3rem)]',
   'highlight-marks':
     '[&_mark]:bg-chat-accent-20 [&_mark]:text-chat-text [&_mark]:rounded-chat-chip [&_mark]:[box-shadow:inset_0_-1px_var(--chat-accent)] [&_mark]:anim-mark',

@@ -7,7 +7,7 @@ import {usePluginServers} from '@internal/frontend-app-api/plugin/servers'
 import {PanelFocusTrap} from '../shell/panel-focus-trap.js'
 import {PanelNotices} from '../shell/panel-notices.js'
 import {usePanelMotion} from '../shell/panel-motion.js'
-import {PanelClip, PanelHandles, panelClass, panelStyle, type PanelLook} from '../shell/panel/place.js'
+import {PanelClip, PanelHandles, panelClass, panelRulers, panelStyle, type PanelLook} from '../shell/panel/place.js'
 
 function PluginServerCover(props: ParentProps) {
   const servers = usePluginServers()
@@ -83,7 +83,7 @@ function PanelLayout(): JSX.Element {
           <Show when={look() !== 'fill'}>
             <PanelHandles place={place} look={look()} open={open()} panel={panelChrome.panel} />
           </Show>
-          <PanelClip look={look()}>
+          <PanelClip rulers={panelRulers({place, look: look()})}>
             <PanelNotices />
             <PluginServerCover>
               <Outlet />

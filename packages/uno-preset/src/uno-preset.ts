@@ -19,7 +19,7 @@ import {jsonTree} from './json-tree.js'
 import {densityRules} from './density.js'
 import {insetRules} from './inset.js'
 import {gutterRules} from './gutter.js'
-import {inThread, deviceVariants, dataStates, ariaStates} from './variants.js'
+import {inThread, litRuler, deviceVariants, dataStates, ariaStates} from './variants.js'
 import {opticalRules} from './optical.js'
 import {columnRules} from './column.js'
 import {codeSurfaceRules} from './code-surface.js'
@@ -61,7 +61,7 @@ export function presetConciv(options: PresetConcivOptions = {}): Preset {
       ...chatRules,
       ...loaderRules,
     ],
-    variants: [inThread, ...controlVariants, ...deviceVariants],
+    variants: [inThread, litRuler, ...controlVariants, ...deviceVariants],
     preflights: plugin ? [] : [loaderPreflight],
     separators: [':'],
     postprocess: (util) => ({...util, noMerge: true}),

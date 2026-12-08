@@ -40,6 +40,15 @@ export function centreOn(element: Element): Point {
 
 export const button = (name: string) => screen.getByRole('button', {name})
 
+export function rulersBy(panel: Element, handle: Element) {
+  return [...(handle.getAttribute('data-axis') ?? '')].map((axis) => {
+    const ruler = panel.querySelector(`[data-part=ruler][data-axis=${axis}]`)
+    if (!ruler) return null
+    const style = getComputedStyle(ruler)
+    return {ticks: axis === 'n' || axis === 's' ? style.height : style.width, look: style.backgroundImage}
+  })
+}
+
 export async function dragTo(target: Element, ...path: Point[]): Promise<void> {
   await browserUserEvent.pointer([
     {target, keys: '[MouseLeft>]'},

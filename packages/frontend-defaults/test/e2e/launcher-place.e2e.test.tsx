@@ -21,6 +21,7 @@ import {
   pointAway,
   pressAndMove,
   reload,
+  rulersBy,
 } from '../utils/launcher-place.js'
 
 describe('docking on every edge and leaving the dock', () => {
@@ -60,7 +61,10 @@ describe('docking on every edge and leaving the dock', () => {
     expect(screen.queryByRole('separator', {name: 'Resize chat height'})).not.toBeInTheDocument()
     await user.click(panel)
     await user.tab()
-    expect(screen.getByRole('separator', {name: 'Resize chat width', value: {now: 500}})).toHaveFocus()
+    const drawerHandle = screen.getByRole('separator', {name: 'Resize chat width', value: {now: 500}})
+    expect(drawerHandle).toHaveFocus()
+    expect(panel.querySelectorAll('[data-part=ruler]')).toHaveLength(1)
+    expect(rulersBy(panel, drawerHandle)[0]?.ticks).toBe('10px')
     await user.keyboard('{ArrowRight}{ArrowRight}')
     expect(await screen.findByRole('separator', {name: 'Resize chat width', value: {now: 520}})).toHaveFocus()
     await expect.poll(() => boxOn(panel)).toEqual({left: 0, top: 0, width: 520, height: 800})
@@ -98,6 +102,32 @@ describe('docking on every edge and leaving the dock', () => {
     expect(screen.getByRole('separator', {name: 'Resize chat width', value: {now: 500}})).toBeVisible()
     await expect.poll(() => edgesOn(button('Minimize conciv chat'))).toMatchObject({right: 1264, bottom: 784})
 
+    await expect.poll(() => boxOn(reloaded)).toEqual({left: 764, top: 124, width: 500, height: 600})
+    const heightHandle = screen.getByRole('separator', {name: 'Resize chat height'})
+    const widthHandle = screen.getByRole('separator', {name: 'Resize chat width'})
+    const corner = screen.getByLabelText('Resize chat corner')
+    const [restingTop] = rulersBy(reloaded, heightHandle)
+    const [restingSide] = rulersBy(reloaded, widthHandle)
+    expect([restingTop?.ticks, restingSide?.ticks]).toEqual(['5px', '4px'])
+    expect(reloaded.querySelectorAll('[data-part=ruler]')).toHaveLength(2)
+    await browserUserEvent.hover(widthHandle)
+    await expect.poll(() => rulersBy(reloaded, widthHandle)[0]?.ticks).toBe('10px')
+    expect(rulersBy(reloaded, widthHandle)[0]?.look).not.toBe(restingSide?.look)
+    expect(rulersBy(reloaded, heightHandle)).toEqual([restingTop])
+    await browserUserEvent.hover(corner)
+    await expect.poll(() => rulersBy(reloaded, corner).map((ruler) => ruler?.ticks)).toEqual(['10px', '10px'])
+    await pointAway()
+    await expect.poll(() => rulersBy(reloaded, corner)).toEqual([restingTop, restingSide])
+    await user.click(reloaded)
+    await browserUserEvent.keyboard('{Tab}')
+    expect(widthHandle).toHaveFocus()
+    await expect.poll(() => rulersBy(reloaded, widthHandle)[0]?.ticks).toBe('10px')
+    expect(getComputedStyle(widthHandle).outlineStyle).toBe('none')
+    expect(getComputedStyle(widthHandle).boxShadow).toBe('none')
+    await browserUserEvent.pointer([{target: corner, keys: '[MouseLeft>]'}, {coords: {x: 760, y: 120}}])
+    expect(rulersBy(reloaded, corner).map((ruler) => ruler?.ticks)).toEqual(['10px', '10px'])
+    await browserUserEvent.keyboard('{Escape}')
+    await letGo()
     await expect.poll(() => boxOn(reloaded)).toEqual({left: 764, top: 124, width: 500, height: 600})
     await pressAndMove(button('Minimize conciv chat'), {x: 1238, y: 658})
     await expect.poll(() => boxOn(reloaded)).toEqual({left: 764, top: 24, width: 500, height: 600})

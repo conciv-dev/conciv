@@ -25,9 +25,16 @@ const PANEL_CLOSING = 'pointer-events-none invisible trans-pop-out opacity-0 tra
 const PANEL_DOCKED_OPEN = 'pointer-events-auto visible'
 const PANEL_DOCKED_CLOSED = 'pointer-events-none invisible'
 
-const PANEL_TICK_TOP = 'absolute inset-inline-0 top-0 h-1.25 pointer-events-none bg-perforation-x'
-const PANEL_TICK_LEFT = 'absolute inset-block-0 left-0 w-1 -z-1 pointer-events-none bg-perforation-y'
-const RESIZE = 'trans-color-bg hover:bg-chat-accent focus-visible:outline-none focus-visible:ring-inset-accent'
+const RULER = 'absolute pointer-events-none trans-morph'
+const RULER_X = 'inset-inline-0 h-1.25 bg-perforation-x lit:h-2.5 lit:bg-perforation-x-lit'
+const RULER_Y = 'inset-block-0 w-1 -z-1 bg-perforation-y lit:w-2.5 lit:z-1 lit:bg-perforation-y-lit'
+const RULER_AT: Record<RulerAxis, string> = {
+  n: `top-0 ${RULER_X}`,
+  s: `bottom-0 ${RULER_X}`,
+  w: `left-0 ${RULER_Y}`,
+  e: `right-0 ${RULER_Y}`,
+}
+const RESIZE = 'focus-visible:outline-none'
 const RESIZE_AT: Record<Axis, string> = {
   n: '!-top-1.5 !h-3',
   s: '!-bottom-1.5 !h-3',
@@ -51,6 +58,7 @@ const SHEET_GRABBER = 'grid place-items-center select-none'
 const SHEET_GRABBER_BAR = 'w-10 h-1 rounded-chat-pill bg-chat-line'
 
 export type PanelLook = 'fill' | 'sheet' | 'float'
+type RulerAxis = 'n' | 's' | 'e' | 'w'
 
 export type PanelPlace = {
   layout: LauncherLayout
@@ -115,13 +123,20 @@ export function panelStyle(options: {place: PanelPlace; look: PanelLook}): JSX.C
   return options.place.size.resizing() ? {...style, transition: 'none'} : style
 }
 
-export function PanelClip(props: ParentProps<{look: PanelLook}>): JSX.Element {
+function isRulerAxis(axis: Axis): axis is RulerAxis {
+  return axis === 'n' || axis === 's' || axis === 'e' || axis === 'w'
+}
+
+export function panelRulers(options: {place: PanelPlace; look: PanelLook}): RulerAxis[] {
+  return options.look === 'float' ? options.place.size.offered().filter(isRulerAxis) : []
+}
+
+export function PanelClip(props: ParentProps<{rulers: RulerAxis[]}>): JSX.Element {
   return (
     <div class="relative isolate flex flex-col flex-1 min-h-0 min-w-0 overflow-hidden rounded-inherit">
-      <Show when={props.look === 'float'}>
-        <div class={PANEL_TICK_TOP} aria-hidden="true" />
-        <div class={PANEL_TICK_LEFT} aria-hidden="true" />
-      </Show>
+      <For each={props.rulers}>
+        {(axis) => <div class={`${RULER} ${RULER_AT[axis]}`} data-part="ruler" data-axis={axis} aria-hidden="true" />}
+      </For>
       {props.children}
     </div>
   )
