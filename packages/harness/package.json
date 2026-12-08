@@ -132,6 +132,7 @@
   },
   "devDependencies": {
     "@agentclientprotocol/sdk": "1.8.0",
+    "@internal/log": "workspace:*",
     "@internal/tsconfig": "workspace:*",
     "@internal/vitest-config": "workspace:*",
     "@types/node": "catalog:",

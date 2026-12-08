@@ -26,6 +26,7 @@
   "dependencies": {
     "@conciv/errors": "workspace:*",
     "@conciv/protocol": "workspace:^",
+    "@internal/log": "workspace:*",
     "@marcbachmann/cel-js": "catalog:",
     "effect": "catalog:",
     "es-toolkit": "catalog:",
