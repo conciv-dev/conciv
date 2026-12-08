@@ -1,4 +1,5 @@
-import {EvlogError, log} from 'evlog'
+import {EvlogError} from 'evlog'
+import {log} from '@internal/log'
 import {agentErrors, toolErrors} from '@conciv/errors'
 import {z} from 'zod'
 import {Effect, Semaphore} from 'effect'
@@ -56,9 +57,8 @@ function ownedSpan({
 }
 
 function logChange({change}: {change: ObservedChange}) {
-  log[change.source === 'agent' ? 'info' : 'debug']({
+  log[change.source === 'agent' ? 'info' : 'debug']('a component changed', {
     action: 'agent',
-    message: 'a component changed',
     ref: change.ref,
     component: change.component,
     label: change.label,
@@ -71,13 +71,12 @@ function logChange({change}: {change: ObservedChange}) {
 
 function logAct({steps, result}: {steps: readonly {ref: string; action: string}[]; result: ActResult}) {
   const failed = result.error && steps[result.error.step]
-  log.info({
+  log.info(result.ok ? 'an agent act ran' : 'an agent act failed', {
     action: 'agent',
-    message: result.ok ? 'an agent act ran' : 'an agent act failed',
     steps: steps.map((step) => `${step.action} ${step.ref}`),
     refs: result.steps.map((step) => step.ref),
     ok: result.ok,
-    ...(result.error && {failedStep: result.error.step, failedRef: failed?.ref, error: result.error.message}),
+    ...(result.error && {failedStep: result.error.step, failedRef: failed?.ref, cause: result.error.message}),
   })
 }
 
@@ -125,17 +124,13 @@ export function UiAgentHost(props: ParentProps) {
       if (callId !== undefined) sendingCalls.delete(callId)
       const requestId = requestFor(callId)
       if (requestId === undefined) {
-        log.warn({
-          action: 'agent',
-          message: 'an agent step asked to run outside a call, so it did not',
-          ref: action.ref,
-        })
+        log.warn('an agent step asked to run outside a call, so it did not', {action: 'agent', ref: action.ref})
         throw agentErrors.OUTSIDE_CALL({action: action.action, ref: action.ref})
       }
       const answer = await rpc
         .allow({requestId, action: AgentActionSchema.parse({...action, args: action.args.map(toJson)})}, {signal})
         .catch((error: unknown) => {
-          if (!signal.aborted) log.warn({action: 'agent', message: 'the engine did not answer an agent step', error})
+          if (!signal.aborted) log.warn('the engine did not answer an agent step', {action: 'agent', cause: error})
           throw agentErrors.ENGINE_SILENT({action: action.action, ref: action.ref})
         })
       if (answer.answer === 'yes') {
@@ -174,7 +169,7 @@ export function UiAgentHost(props: ParentProps) {
   const history = createHistory({agent: {...agent, registry: tracked}, guarded})
 
   const historyStep = async (request: HistoryRequest) => {
-    log.info({action: 'agent', message: `history ${request.op}`, op: request.op})
+    log.info(`history ${request.op}`, {action: 'agent', op: request.op})
     const own = new Set(request.own)
     const owns = (entry: HistoryEntry) => {
       if (entry.source !== 'agent') return true
@@ -221,12 +216,11 @@ export function UiAgentHost(props: ParentProps) {
       from: request.from,
     }
     const found = await agent.query(input, {signal, callId: request.callId})
-    log.info({
+    log.info('an agent query ran', {
       action: 'agent',
-      message: 'an agent query ran',
       ...input,
       matches: Array.isArray(found) ? found.length : 0,
-      ...(!Array.isArray(found) && {error: found.error}),
+      ...(!Array.isArray(found) && {cause: found.error}),
     })
     return found
   }
@@ -271,10 +265,10 @@ export function UiAgentHost(props: ParentProps) {
         rpc
           .result({requestId, outcome: {type: 'failure', message: messageFrom(error)}})
           .then(() =>
-            log.warn({action: 'agent', message: 'the widget sent a failure for an answer it could not send', error}),
+            log.warn('the widget sent a failure for an answer it could not send', {action: 'agent', cause: error}),
           ),
       )
-      .catch((error: unknown) => log.warn({action: 'agent', message: 'the widget could not answer the engine', error}))
+      .catch((error: unknown) => log.warn('the widget could not answer the engine', {action: 'agent', cause: error}))
   }
 
   const sendChange = async ({tabId, change}: {tabId: string; change: ObservedChange}) => {
@@ -297,7 +291,7 @@ export function UiAgentHost(props: ParentProps) {
     })
     const stopChanges = agent.subscribe((change) => {
       sendChange({tabId, change}).catch((error: unknown) =>
-        log.warn({action: 'agent', message: 'the widget could not send a change to the engine', error}),
+        log.warn('the widget could not send a change to the engine', {action: 'agent', cause: error}),
       )
     })
     return () => {

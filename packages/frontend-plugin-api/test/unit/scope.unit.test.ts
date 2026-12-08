@@ -1,4 +1,4 @@
-import {initLogger} from 'evlog'
+import {startPageLog} from '@internal/log/client'
 import {describe, expect, it} from 'vitest'
 import {Scope} from '../../src/scope.js'
 
@@ -6,7 +6,7 @@ describe('reactive helpers and scope', () => {
   it('closing a scope aborts its signal, runs its finalizers last first past a failing one, and runs a late finalizer at once', async () => {
     const closed: string[] = []
     const logged: unknown[] = []
-    initLogger({silent: true, pretty: false, drain: ({event}) => void logged.push(event)})
+    startPageLog('trace', false, ({event}) => void logged.push(event))
     const scope = Scope.make('notes', {timeout: 1_000})
     scope.addFinalizer(() => void closed.push('first'))
     scope.fork('session').addFinalizer(() => void closed.push('session'))

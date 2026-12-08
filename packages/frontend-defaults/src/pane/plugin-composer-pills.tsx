@@ -1,4 +1,4 @@
-import {log} from 'evlog'
+import {log} from '@internal/log'
 import {createMemo, For, Match, Show, Suspense, Switch, untrack, type JSX} from 'solid-js'
 import {
   ComposerPill,
@@ -59,7 +59,7 @@ function PluginPill(props: {plugin: string; pill: ComposerPill; input: ComposerP
 
   const run = (action: () => void) =>
     void Promise.try(action).catch((cause: unknown) =>
-      log.error({action: 'plugin', message: 'a composer pill action failed', plugin: props.plugin, error: cause}),
+      log.error('a composer pill action failed', {action: 'plugin', plugin: props.plugin, cause}),
     )
 
   return (

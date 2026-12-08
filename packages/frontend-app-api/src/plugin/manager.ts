@@ -1,4 +1,4 @@
-import {log} from 'evlog'
+import {log} from '@internal/log'
 import type {SettingsScope} from '@conciv/protocol'
 import type {ConcivClient} from '@conciv/client'
 import type {EnableState} from './installed'
@@ -17,7 +17,7 @@ export function createManager(client: ConcivClient, builtins: readonly string[])
       const controller = new AbortController()
       follow(client, controller.signal, listener).catch((error: unknown) => {
         if (controller.signal.aborted) return
-        log.error({action: 'plugins', message: 'following the plugin enable state failed', error})
+        log.error('following the plugin enable state failed', {action: 'plugins', cause: error})
         failed?.(error)
       })
       return () => controller.abort()

@@ -1,4 +1,4 @@
-import {log} from 'evlog'
+import {log} from '@internal/log'
 import {onCleanup, untrack} from 'solid-js'
 import type {PluginOptions} from '@conciv/frontend-plugin-api'
 import type {Entry} from '@conciv/frontend-plugin-api/host'
@@ -56,7 +56,7 @@ export function PluginExperimentalLoader(props: {
       machine.state = next.state
       next.effects.forEach((effect) =>
         Promise.try(() => run(effect)).catch((cause: unknown) =>
-          log.error({action: 'plugin', message: 'plugin experimental effect failed', error: cause}),
+          log.error('plugin experimental effect failed', {action: 'plugin', cause}),
         ),
       )
     } finally {
@@ -102,7 +102,7 @@ export function PluginExperimentalLoader(props: {
         effect.reserved,
       )
 
-    log.error({action: 'plugin', message: 'failed to load plugin experimentals', error: effect.cause})
+    log.error('failed to load plugin experimentals', {action: 'plugin', cause: effect.cause})
   }
 
   onCleanup(

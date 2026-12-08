@@ -1,4 +1,4 @@
-import {log} from 'evlog'
+import {log} from '@internal/log'
 import {z} from 'zod'
 import {difference} from 'es-toolkit'
 import {ORPCError} from '@orpc/client'
@@ -149,7 +149,7 @@ export function makeAppData(
     },
     onError: (error, input) => {
       if (!refusedByEngine(error))
-        log.error({action: 'drafts', message: 'could not save the draft', sessionId: input.sessionId, error})
+        log.error('could not save the draft', {action: 'drafts', sessionId: input.sessionId, cause: error})
       forgetDraftSaves(input.sessionId, ['error'])
     },
     onSuccess: (answer, input) => {
@@ -220,11 +220,10 @@ export function makeAppData(
       .then(
         (meta) => meta.hidden,
         (error: unknown) => {
-          log.error({
+          log.error('could not check the session, so its local draft stays', {
             action: 'drafts',
-            message: 'could not check the session, so its local draft stays',
             sessionId,
-            error,
+            cause: error,
           })
           return false
         },
@@ -232,13 +231,13 @@ export function makeAppData(
   const forgetGoneDraft = async (sessionId: string): Promise<void> => {
     if (!drafts || !(await sessionGone(sessionId))) return
     await drafts.removeItem(sessionId).catch((error: unknown) => {
-      log.error({action: 'drafts', message: 'could not remove the local draft of a gone session', sessionId, error})
+      log.error('could not remove the local draft of a gone session', {action: 'drafts', sessionId, cause: error})
     })
   }
   const forgetGoneDrafts = async (shown: readonly string[]): Promise<void> => {
     if (!drafts) return
     const kept = await drafts.keys().catch((error: unknown) => {
-      log.error({action: 'drafts', message: 'could not list the local drafts', error})
+      log.error('could not list the local drafts', {action: 'drafts', cause: error})
       return []
     })
     await difference(kept, shown).reduce(
@@ -252,7 +251,7 @@ export function makeAppData(
     dropLeavingCopies()
     if (!drafts) return
     await drafts.clear().catch((error: unknown) => {
-      log.error({action: 'drafts', message: 'could not empty the local draft store', error})
+      log.error('could not empty the local draft store', {action: 'drafts', cause: error})
     })
   }
   const forgetDeletedSession = (sessionId: string): void => {

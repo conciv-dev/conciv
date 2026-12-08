@@ -1,4 +1,4 @@
-import {log} from 'evlog'
+import {log} from '@internal/log'
 import {Debouncer} from '@tanstack/pacer'
 import {makeEventListener} from '@solid-primitives/event-listener'
 import type {AsyncStorage, PersistenceSyncAPI, SyncStorage} from '@solid-primitives/storage'
@@ -65,7 +65,7 @@ export function persistStore<T extends object>(input: {
     if (!(result instanceof Promise)) return settled()
 
     result.then(settled, (error: unknown) => {
-      log.error({action: 'persistence', message: 'write failed', name: input.name, error})
+      log.error('write failed', {action: 'persistence', name: input.name, cause: error})
       failed()
     })
   }

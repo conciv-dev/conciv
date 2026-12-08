@@ -2,7 +2,7 @@ import {describe, expect, test} from 'vitest'
 import {cleanup, screen, within, render} from '@solidjs/testing-library'
 import userEvent from '@testing-library/user-event'
 import {createORPCClient} from '@orpc/client'
-import {log} from 'evlog'
+import {log} from '@internal/log'
 import {createFakeEngine, type FakePluginInfo} from '@internal/test-utils'
 import type {EngineClient} from '@conciv/client'
 import {Plugin} from '@conciv/frontend-plugin-api'
@@ -96,13 +96,13 @@ describe('settings for this project and for all projects', () => {
     expect(screen.queryByText('From all projects')).not.toBeInTheDocument()
 
     const stored = await otherClient.logs.tail({source: 'client', where: 'data.action == "settings"'})
-    log.debug({action: 'settings', message: 'a debug line before debug'})
-    log.error({action: 'settings', message: 'an error line after it'})
+    log.debug('a debug line before debug', {action: 'settings'})
+    log.error('an error line after it', {action: 'settings'})
     expect((await stored.next()).value).toMatchObject({level: 'error', message: 'an error line after it'})
     await otherClient.settings.set({scope: 'global', namespace: 'conciv', key: 'logLevel', value: 'debug'})
     expect(await screen.findByText('From all projects')).toBeVisible()
     expect(screen.getByRole('combobox', {name: 'Log level'})).toHaveTextContent('Debug')
-    log.debug({action: 'settings', message: 'a debug line at debug'})
+    log.debug('a debug line at debug', {action: 'settings'})
     expect((await stored.next()).value).toMatchObject({
       level: 'debug',
       source: 'client',
@@ -123,12 +123,7 @@ describe('settings for this project and for all projects', () => {
 
     const failedImport =
       'http://localhost:5173/node_modules/.vite/deps/@conciv_it_n_@conciv_protocol_n_@conciv_types.js'
-    log.warn({
-      action: 'module load',
-      message: 'a module failed to load',
-      url: failedImport,
-      reporter: 'ada@example.com',
-    })
+    log.warn('a module failed to load', {action: 'module load', url: failedImport, reporter: 'ada@example.com'})
     await expect
       .poll(async () => (await afterReconnect.logs.query({text: 'a module failed to load', limit: 1})).events[0]?.data)
       .toMatchObject({url: failedImport, reporter: 'ada@example.com'})

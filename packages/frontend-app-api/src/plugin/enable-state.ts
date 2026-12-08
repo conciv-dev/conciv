@@ -1,4 +1,4 @@
-import {log} from 'evlog'
+import {log} from '@internal/log'
 import {z} from 'zod'
 import type {SettingsSnapshot} from '@conciv/protocol'
 import type {EnableState} from './installed'
@@ -9,7 +9,7 @@ export function readEnableState(snapshot: SettingsSnapshot): readonly EnableStat
   return Object.entries(snapshot.value).flatMap(([id, enabled]) => {
     const row = EnableRowSchema.safeParse({id, enabled})
     if (row.success) return [row.data]
-    log.error({action: 'plugins', message: 'dropped the stored enable state', plugin: id, error: row.error})
+    log.error('dropped the stored enable state', {action: 'plugins', plugin: id, cause: row.error})
     return []
   })
 }

@@ -1,4 +1,4 @@
-import {log} from 'evlog'
+import {log} from '@internal/log'
 import {createContext, createEffect, useContext, type JSX} from 'solid-js'
 import {useEngineReachability, type EngineReachability} from '../app/reachability.js'
 import type {LocalPersistence} from '@internal/frontend-app-api/persistence/storage'
@@ -35,7 +35,7 @@ export function NoticeSurface(): JSX.Element {
 export function useReportFailure(): (message: string, error: unknown) => void {
   const notices = useNotices()
   return (message, error) => {
-    log.error({action: 'notice', message, error})
+    log.error(message, {action: 'notice', cause: error})
     notices.notify(message, {tone: 'danger', key: message, description: errorFix(error)})
   }
 }

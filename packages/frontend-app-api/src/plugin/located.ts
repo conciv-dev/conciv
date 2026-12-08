@@ -1,4 +1,4 @@
-import {log} from 'evlog'
+import {log} from '@internal/log'
 import {batch, createEffect, createMemo, createSignal, getOwner, onCleanup, untrack} from 'solid-js'
 import type {SessionRef} from '@conciv/frontend-plugin-api'
 import {same} from '../persistence/equality'
@@ -24,7 +24,7 @@ export function createLocatedWrites() {
     next.effects.forEach((effect) => {
       if (effect.type === 'run')
         return void Promise.try(effect.run).catch((cause: unknown) =>
-          log.error({action: 'plugin', message: 'a located write failed', error: cause}),
+          log.error('a located write failed', {action: 'plugin', cause}),
         )
 
       if (effect.type === 'drain')

@@ -1,4 +1,4 @@
-import {log} from 'evlog'
+import {log} from '@internal/log'
 import {Cause, Duration, Effect, Option, Schedule, Semaphore, Stream} from 'effect'
 import {z} from 'zod'
 import {isEngineUnreachable, type ConcivClient} from '@conciv/client'
@@ -6,7 +6,7 @@ import {createEffectClient} from '@orpc/effect'
 import {BrowserTab, type BrowserTabId} from '@conciv/protocol/schema/browser-tab'
 import {SECRET_KEY} from '@conciv/types/secret-key'
 
-export type OpenBrowserTab = {
+type OpenBrowserTab = {
   readonly client: Pick<ConcivClient, 'tabs' | 'event'>
   readonly sessionId: string
   readonly browserTab: {readonly id: BrowserTabId; readonly connectionId: string}
@@ -140,9 +140,7 @@ function reported(input: OpenBrowserTab, signal: AbortSignal) {
       Effect.retry({schedule: STATE_RETRY, while: (cause) => readCode(cause) === 'UNAVAILABLE'}),
       Effect.catch((cause) =>
         Effect.sync(
-          () =>
-            signal.aborted ||
-            log.warn({action: 'browser tab', message: 'reporting the browser tab failed', error: cause}),
+          () => signal.aborted || log.warn('reporting the browser tab failed', {action: 'browser tab', cause}),
         ),
       ),
       Effect.asVoid,
@@ -159,7 +157,7 @@ export const openBrowserTab = Effect.fn('BrowserTab.open')(function* (input: Ope
       Cause.hasInterruptsOnly(cause) || signal.aborted
         ? Effect.void
         : Effect.sync(() =>
-            log.warn({action: 'browser tab', message: 'the browser tab could not open', error: Cause.pretty(cause)}),
+            log.warn('the browser tab could not open', {action: 'browser tab', cause: Cause.pretty(cause)}),
           ),
     ),
     Effect.forkScoped,
