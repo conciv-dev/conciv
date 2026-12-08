@@ -75,7 +75,6 @@ function PanelLayout(): JSX.Element {
           aria-hidden={suppressed() === undefined ? undefined : true}
           style={panelStyle({place, look: look()})}
           ref={(element) => {
-            place.refs.place = element
             panelChrome.frame(element)
             place.layout.setPanel({
               element,

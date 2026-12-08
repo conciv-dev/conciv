@@ -21,7 +21,7 @@ import {readHome, type Floating, type Place} from '../place.js'
 
 const DRAG_THRESHOLD = 4
 const BREAKAWAY = 80
-const PULL_RESISTANCE = 1 / 3
+const RUBBER = 0.55
 const STALE_RELEASE_MS = 50
 const VELOCITY_FRAME_MS = 16
 
@@ -72,9 +72,12 @@ export function startDrag({
 }
 
 export function isDrawerPull(drag: Drag, value: Place): boolean {
-  return (
-    value.kind === 'docked' && drag.panel !== null && (drag.from === 'header' || drag.from === 'foot') && !drag.broke
-  )
+  const pulled = drag.from === 'tab' || (drag.panel !== null && (drag.from === 'header' || drag.from === 'foot'))
+  return value.kind === 'docked' && pulled && !drag.broke
+}
+
+function rubber(distance: number): number {
+  return (1 - 1 / ((RUBBER * distance) / BREAKAWAY + 1)) * BREAKAWAY
 }
 
 export function moveDrag({
@@ -108,22 +111,31 @@ export function moveDrag({
   const last = {...point, t}
   if (!drag.moved && distance <= DRAG_THRESHOLD) return {...drag, velocity, last}
 
-  let next = drag
-  if (isDrawerPull(drag, value)) {
-    if (distance < BREAKAWAY) {
-      return {
-        ...drag,
-        moved: true,
-        velocity,
-        last,
-        box: {
-          ...drag.box,
-          left: drag.start.x - drag.grab.x + dx * PULL_RESISTANCE,
-          top: drag.start.y - drag.grab.y + dy * PULL_RESISTANCE,
-        },
-      }
+  const pulled = isDrawerPull(drag, value)
+  if (pulled && distance < BREAKAWAY) {
+    const stretch = distance > 0 ? rubber(distance) / distance : 0
+    return {
+      ...drag,
+      moved: true,
+      velocity,
+      last,
+      box: {
+        ...drag.box,
+        left: drag.start.x - drag.grab.x + dx * stretch,
+        top: drag.start.y - drag.grab.y + dy * stretch,
+      },
     }
+  }
 
+  let next = drag
+  if (drag.from === 'tab') {
+    next = {
+      ...drag,
+      box: {...drag.box, ...launcher},
+      grab: {x: launcher.width / 2, y: launcher.height / 2},
+      broke: drag.broke || pulled,
+    }
+  } else if (pulled) {
     const {side, spot} = readHome(value)
     const floatingLauncher = spotBox({spot, viewport, launcher})
     const floatingPanel = panelBeside({launcher: floatingLauncher, panel, side, viewport})
@@ -140,8 +152,6 @@ export function moveDrag({
       start: drag.start,
       broke: true,
     }
-  } else if (drag.from === 'tab') {
-    next = {...drag, box: {...drag.box, ...launcher}, grab: {x: launcher.width / 2, y: launcher.height / 2}}
   }
 
   const {box, grab} = next

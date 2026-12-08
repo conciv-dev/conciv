@@ -299,7 +299,13 @@ const machine = createMachine<PlaceSchema>({
         const frames = path.map(({x, y}) => ({transform: `translate(${x}px, ${y}px)`}))
         const element = dom.getLauncherEl(scope)
         if (element)
-          refs.set('throwing', element.animate([...frames, {transform: 'none'}], {duration: frames.length * FRAME_MS}))
+          refs.set(
+            'throwing',
+            element.animate([...frames, {transform: 'none'}], {
+              id: dom.THROW_ANIMATION,
+              duration: frames.length * FRAME_MS,
+            }),
+          )
       },
       cancelThrow({refs}) {
         refs.get('throwing')?.cancel()

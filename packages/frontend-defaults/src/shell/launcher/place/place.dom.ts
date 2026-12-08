@@ -1,6 +1,8 @@
 import type {Scope} from '@zag-js/core'
 import type {Box} from '../layout.js'
 
+export const THROW_ANIMATION = 'launcher-throw'
+
 export const getRootId = (scope: Scope) => scope.ids?.root ?? `launcher-place:${scope.id}:root`
 export const getLauncherId = (scope: Scope) => scope.ids?.launcher ?? `launcher-place:${scope.id}:launcher`
 export const getTabId = (scope: Scope) => scope.ids?.tab ?? `launcher-place:${scope.id}:tab`

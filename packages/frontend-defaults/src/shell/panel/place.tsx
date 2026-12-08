@@ -3,7 +3,7 @@ import {disableTextSelection} from '@zag-js/dom-query'
 import {FloatingPanel} from '@conciv/ui-kit-system'
 import {remToPx, type LauncherLayout} from '../launcher/layout.js'
 import type {TriggerEdge} from '../launcher/geometry.js'
-import type {DockHost, MorphRefs} from './dock.js'
+import type {DockHost} from './dock.js'
 import {GUTTER, footPad, type Boxes} from '../launcher/boxes.js'
 import type {Side} from '../launcher/place.js'
 import type {PlaceApi} from '../launcher/place/place.types.js'
@@ -53,7 +53,6 @@ export type PanelPlace = {
   layout: LauncherLayout
   dock: DockHost
   size: PanelSize
-  refs: MorphRefs
   api: Accessor<PlaceApi>
   boxes: Accessor<Boxes>
   sheet: Accessor<boolean>

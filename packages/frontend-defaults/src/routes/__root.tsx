@@ -52,11 +52,10 @@ import {LAUNCHER_SIZE} from '../shell/launcher/geometry.js'
 import {seedPlace} from '../shell/launcher/place.js'
 import {createPlace} from '../shell/launcher/place-runner.js'
 import {createPlaceStores} from '../shell/place-stores.js'
-import {createDock, type MorphRefs} from '../shell/panel/dock.js'
+import {createDock} from '../shell/panel/dock.js'
 import type {TriggerEdge} from '../shell/launcher/geometry.js'
 import {createPanelSize, panelMin} from '../shell/panel/size.js'
 import {type PanelPlace} from '../shell/panel/place.js'
-import {captureMorph, playMorph, type Morph} from '../lib/morph.js'
 import {toRawHotkey} from '../lib/hotkey.js'
 import {hostFocusTarget} from '../lib/host-focus.js'
 import {latestQuickExitOptions} from '../lib/quick-search.js'
@@ -287,15 +286,12 @@ function RootChrome(props: {
   const phone = layout.narrow
   const sheet = () => settings.surface !== 'dock' && phone()
   const shutterOpen = useLocation({select: (location) => location.search.open === true})
-  const shutterSettled = Route.useSearch({select: (search) => search.open === true})
   const href = useLocation({select: (location) => location.href})
   const leaveQuick = () => void router.navigate(latestQuickExitOptions(router))
   const locked = () => login !== undefined && engineLocked(login.status())
   const panelOpen = () => (Boolean(panelMatch()) || Boolean(connectMatch())) && shutterOpen()
-  const panelShown = createMemo(() => (Boolean(panelMatch()) || Boolean(connectMatch())) && shutterSettled())
   const launcherShown = () => preferences.launcher() === 'mascot' && settings.modal.enabled
   const [panelElement, setPanelElement] = createSignal<HTMLElement>()
-  const refs: MorphRefs = {}
   const rpc = useRpc()
   const localPersistence = useLocalPersistence()
   const seed = seedPlace({position: settings.modal.position, viewport: layout.viewport(), launcher: LAUNCHER_SIZE})
@@ -318,6 +314,7 @@ function RootChrome(props: {
     launcherShown,
     dockAllowed,
     magnetic: kept.magnetic.value,
+    panel: panelElement,
     sizes: () => ({
       viewport: layout.viewport(),
       panel: kept.size.value(),
@@ -333,9 +330,7 @@ function RootChrome(props: {
     return !drag?.broke && value.kind === 'docked' && dockAllowed() && !phone() ? value.edge : null
   }
   const dock = createDock({
-    refs,
     drawer,
-    boxes: launcherPlace.boxes,
     viewport: layout.viewport,
     stored: {width: kept.dockWidth, height: kept.dockHeight},
   })
@@ -350,7 +345,6 @@ function RootChrome(props: {
     layout,
     dock,
     size: panelSize,
-    refs,
     api: launcherPlace.api,
     boxes: launcherPlace.boxes,
     sheet,
@@ -361,22 +355,6 @@ function RootChrome(props: {
       launcherPlace.api().reset()
     },
   }
-  const openMorph: {before: Morph} = {before: []}
-  onCleanup(
-    router.subscribe('onBeforeNavigate', () => {
-      openMorph.before = captureMorph(dock.parts())
-    }),
-  )
-  createEffect(
-    on(
-      panelShown,
-      () => {
-        playMorph(openMorph.before, dock.parts())
-        openMorph.before = []
-      },
-      {defer: true},
-    ),
-  )
   const digitObstacle = createMemo((): EmitterRect | undefined => {
     if (!panelOpen() || settings.surface === 'dock') return undefined
     const box = launcherPlace.boxes().panel.box
@@ -592,11 +570,7 @@ function RootChrome(props: {
             pendingFabFocus = false
             el.focus()
           }}
-          tabRef={(el) => {
-            tabEl = el
-            refs.tab = el
-          }}
-          placeRef={(el) => (refs.launcher = el)}
+          tabRef={(el) => (tabEl = el)}
           open={panelOpen}
           working={working}
           avoid={digitObstacle}

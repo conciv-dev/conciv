@@ -7,7 +7,6 @@ import RotateCcw from 'lucide-solid/icons/rotate-ccw'
 import TriangleAlert from 'lucide-solid/icons/triangle-alert'
 import {useAnnounce, usePreferences} from '../app/context.js'
 import {usePanelChrome} from '../app/panel-chrome.js'
-import {morph} from '../lib/morph.js'
 import type {PreferenceKey} from '../settings/preferences-schema.js'
 import {ActionRow, Group} from '@internal/frontend-app-api/plugin/settings-layout'
 import {BUTTON_DANGER_FILL, BUTTON_WARN} from '../settings/settings-ui.js'
@@ -31,7 +30,7 @@ function AdvancedSettings(): JSX.Element {
     props: {
       type: 'button',
       action: () => {
-        morph({parts: place.dock.parts(), change: () => place.reset()})
+        place.reset()
         announce('Position and size reset')
       },
     },

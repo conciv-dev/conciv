@@ -82,12 +82,14 @@ function dockedBoxes(input: BoxesInput, value: Docked): Boxes {
   const {viewport, drag} = input
   const {edge, tab, home} = value
   const onEdge = tabBox({edge, tab, viewport, outside: false})
-  if (!input.open)
+  if (!input.open) {
+    const pulled = drag?.moved && drag.from === 'tab' ? drag.box : onEdge
     return {
-      launcher: {box: onEdge, shown: false, foot: false},
-      panel: {box: onEdge, shown: false, side: home.side},
-      tab: {box: onEdge, shown: true, edge},
+      launcher: {box: pulled, shown: false, foot: false},
+      panel: {box: pulled, shown: false, side: home.side},
+      tab: {box: pulled, shown: true, edge},
     }
+  }
   const hidden = {box: tabBox({edge, tab, viewport, outside: true}), shown: false, edge}
   if (input.phone) {
     const launcher = spotBox({spot: home.spot, viewport, launcher: input.launcher})
@@ -109,7 +111,7 @@ export function layoutBoxes(input: BoxesInput): Boxes {
   const {drag, value, viewport, launcher, panel, phone, dockAllowed, open} = input
   const {spot, side} = readHome(value)
   const docked = value.kind === 'docked' && dockAllowed
-  const moving = drag?.moved && (!docked || drag.broke || drag.from === 'tab' || phone)
+  const moving = drag?.moved && (!docked || drag.broke || (phone && drag.from !== 'tab'))
   if (docked && !moving) return dockedBoxes(input, value)
 
   const anchor = moving

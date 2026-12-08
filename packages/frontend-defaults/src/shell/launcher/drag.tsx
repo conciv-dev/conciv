@@ -1,4 +1,4 @@
-import {Show, onMount, untrack, type Accessor, type JSX} from 'solid-js'
+import {Show, untrack, type Accessor, type JSX} from 'solid-js'
 import {makeEventListener} from '@solid-primitives/event-listener'
 import {Tooltip} from '@conciv/ui-kit-system'
 import type {DockHost} from '../panel/dock.js'
@@ -71,7 +71,6 @@ export function DraggableLauncher(props: {
   working: () => boolean
   waiting: () => number
   tabRef: (element: HTMLButtonElement) => void
-  placeRef: (element: HTMLElement) => void
   children: (launcher: {footer: Accessor<boolean>}) => JSX.Element
 }): JSX.Element {
   const footer = (): boolean => props.boxes().launcher.foot
@@ -98,10 +97,7 @@ export function DraggableLauncher(props: {
               data-conciv-fab
               data-conciv-suppressed={props.suppressed()}
               inert={props.suppressed() !== undefined}
-              ref={(element: HTMLButtonElement) => {
-                props.tabRef(element)
-                onMount(() => props.dock.arrive(element))
-              }}
+              ref={props.tabRef}
             >
               <EdgeTabFace edge={tab().edge} state={tabState()} />
             </Tooltip.Trigger>
@@ -125,7 +121,6 @@ export function DraggableLauncher(props: {
       </Show>
       <div
         {...props.api().getLauncherProps()}
-        ref={props.placeRef}
         data-foot={footer() ? '' : undefined}
         class={`${LAUNCHER_PLACE}${footer() ? ` ${LAUNCHER_FOOT}` : ''}${props.magnetic() ? ` ${LAUNCHER_MAGNETIC}` : ''}${props.boxes().launcher.shown ? '' : ` ${LAUNCHER_HIDDEN}`}`}
         style={placeStyle(props.boxes().launcher)}

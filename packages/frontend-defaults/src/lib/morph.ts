@@ -1,16 +1,19 @@
+import {clamp} from 'es-toolkit'
 import {prefersReducedMotion} from '@conciv/ui-kit-system'
+import type {PartBox} from '../shell/launcher/boxes.js'
+import type {Box} from '../shell/launcher/layout.js'
 
 type MorphOrigin = '0 0' | 'center'
+type MorphMotion = 'glide' | 'spring'
 
 export type MorphPart = {
-  box: HTMLElement
+  element: HTMLElement
   contents: HTMLElement[]
   origin: MorphOrigin
-  hidden?: () => DOMRect | undefined
+  from: PartBox
+  to: PartBox
 }
-type Capture = {part: MorphPart; from: DOMRect; shown: boolean; contents: Map<HTMLElement, DOMRect>}
-export type Morph = Capture[]
-type Travel = {from: DOMRect; to: DOMRect; layout: DOMRect; reveal: boolean; contents: Map<HTMLElement, DOMRect>}
+type Travel = {from: Box; to: Box; layout: Box; reveal: boolean}
 type Point = {x: number; y: number}
 
 const MORPH_ID = 'conciv-morph'
@@ -20,27 +23,16 @@ const REVEAL_EASE_TOKEN = '--chat-ease-in-out'
 const FALLBACK_MS = 300
 const FALLBACK_EASE = 'ease-out'
 const CONTENT_STEPS = 12
+const SPRING_SAMPLES = 40
+const SPRING_SETTLE = 6.2
 
-function isShown(box: HTMLElement): boolean {
-  return getComputedStyle(box).visibility !== 'hidden'
-}
-
-export function captureMorph(parts: MorphPart[]): Morph {
-  return parts.map((part) => ({
-    part,
-    from: part.box.getBoundingClientRect(),
-    shown: isShown(part.box),
-    contents: new Map(part.contents.map((content) => [content, content.getBoundingClientRect()])),
-  }))
-}
-
-function sameBox(options: {a: DOMRect; b: DOMRect}): boolean {
+function sameBox(options: {a: Box; b: Box}): boolean {
   const {a, b} = options
   return a.left === b.left && a.top === b.top && a.width === b.width && a.height === b.height
 }
 
-function isEmpty(rect: DOMRect): boolean {
-  return rect.width === 0 || rect.height === 0
+function isEmpty(box: Box): boolean {
+  return box.width === 0 || box.height === 0
 }
 
 function readToken(options: {element: HTMLElement; name: string}): string {
@@ -54,115 +46,133 @@ function readMs(element: HTMLElement): number {
   return raw.endsWith('ms') ? value : value * 1000
 }
 
+function springEasing(): string {
+  const points = Array.from({length: SPRING_SAMPLES + 1}, (_, index) => {
+    const elapsed = (index / SPRING_SAMPLES) * SPRING_SETTLE
+    return index === SPRING_SAMPLES ? 1 : 1 - (1 + elapsed) * Math.exp(-elapsed)
+  })
+  return `linear(${points.map((point) => point.toFixed(4)).join(', ')})`
+}
+
+function readEasing(options: {element: HTMLElement; travel: Travel; motion: MorphMotion}): string {
+  const {element, travel, motion} = options
+  if (motion === 'spring') return springEasing()
+  return readToken({element, name: travel.reveal ? REVEAL_EASE_TOKEN : EASE_TOKEN}) || FALLBACK_EASE
+}
+
+function layoutBox(element: HTMLElement): Box {
+  return {left: element.offsetLeft, top: element.offsetTop, width: element.offsetWidth, height: element.offsetHeight}
+}
+
 function stop(part: MorphPart): void {
-  const elements = [part.box, ...part.contents]
+  const elements = [part.element, ...part.contents]
   elements
     .flatMap((element) => element.getAnimations())
     .filter((animation) => animation.id === MORPH_ID)
     .forEach((animation) => animation.cancel())
 }
 
-function planTravel(options: {part: MorphPart; capture: Capture | undefined}): Travel | null {
-  const {part, capture} = options
-  if (!part.box.isConnected) return null
-  const layout = part.box.getBoundingClientRect()
-  const shown = isShown(part.box)
-  const seen = capture?.shown ? capture : undefined
-  if (!seen && !shown) return null
-  const contents = seen?.contents ?? new Map<HTMLElement, DOMRect>()
-  if (seen && shown) return {from: seen.from, to: layout, layout, reveal: false, contents}
-  const spot = part.hidden?.()
-  if (!spot) return null
-  return {from: seen ? seen.from : spot, to: shown ? layout : spot, layout, reveal: true, contents}
+function planTravel(part: MorphPart): Travel | null {
+  const {element, from, to} = part
+  if (!element.isConnected || (!from.shown && !to.shown)) return null
+  if (sameBox({a: from.box, b: to.box})) return null
+  const layout = layoutBox(element)
+  if ([from.box, to.box, layout].some(isEmpty)) return null
+  return {from: from.box, to: to.box, layout, reveal: from.shown !== to.shown}
 }
 
-function scaleAt(options: {travel: Travel; progress: number}): {x: number; y: number} {
+function lerpBox(options: {travel: Travel; progress: number}): Box {
   const {travel, progress} = options
-  const {from, to, layout} = travel
+  const {from, to} = travel
+  const lerp = (a: number, b: number) => a + (b - a) * progress
   return {
-    x: (from.width + (to.width - from.width) * progress) / layout.width,
-    y: (from.height + (to.height - from.height) * progress) / layout.height,
+    left: lerp(from.left, to.left),
+    top: lerp(from.top, to.top),
+    width: lerp(from.width, to.width),
+    height: lerp(from.height, to.height),
   }
 }
 
-function readAnchor(options: {rect: DOMRect; origin: MorphOrigin}): Point {
-  const {rect, origin} = options
+function fitAxis(options: {at: number; room: number; size: number}): number {
+  const {at, room, size} = options
+  return size > room ? (room - size) / 2 : clamp(at, 0, room - size)
+}
+
+function placeContent(options: {box: Box; content: Box}): Point {
+  const {box, content} = options
+  return {
+    x: box.left + fitAxis({at: content.left, room: box.width, size: content.width}),
+    y: box.top + fitAxis({at: content.top, room: box.height, size: content.height}),
+  }
+}
+
+function contentBox(options: {element: HTMLElement; content: HTMLElement}): Box {
+  const {element, content} = options
+  const inside = content.offsetParent === element
+  return {
+    left: inside ? content.offsetLeft + element.clientLeft : 0,
+    top: inside ? content.offsetTop + element.clientTop : 0,
+    width: content.offsetWidth,
+    height: content.offsetHeight,
+  }
+}
+
+function contentFrame(options: {travel: Travel; content: Box; origin: MorphOrigin; progress: number}): Keyframe {
+  const {travel, content, origin, progress} = options
+  const {layout} = travel
+  const box = lerpBox({travel, progress})
+  const scale = {x: box.width / layout.width, y: box.height / layout.height}
+  const start = placeContent({box: travel.from, content})
+  const end = placeContent({box: travel.to, content})
   const share = origin === 'center' ? 0.5 : 0
-  return {x: rect.left + rect.width * share, y: rect.top + rect.height * share}
-}
-
-function contentDrift(options: {travel: Travel; content: HTMLElement; origin: MorphOrigin}): Point {
-  const {travel, content, origin} = options
-  const seen = travel.contents.get(content)
-  if (!seen) return {x: 0, y: 0}
-  const {from, layout} = travel
-  const at = readAnchor({rect: content.getBoundingClientRect(), origin})
-  const was = readAnchor({rect: seen, origin})
+  const anchor = {x: content.left + content.width * share, y: content.top + content.height * share}
+  const want = {
+    x: start.x + (end.x - start.x) * progress + content.width * share,
+    y: start.y + (end.y - start.y) * progress + content.height * share,
+  }
   return {
-    x: was.x - (from.left + ((at.x - layout.left) * from.width) / layout.width),
-    y: was.y - (from.top + ((at.y - layout.top) * from.height) / layout.height),
+    translate: `${(want.x - box.left) / scale.x - anchor.x}px ${(want.y - box.top) / scale.y - anchor.y}px`,
+    scale: `${1 / scale.x} ${1 / scale.y}`,
+    transformOrigin: origin,
   }
 }
 
-function placeAt(options: {travel: Travel; rect: DOMRect}): Keyframe {
-  const {travel, rect} = options
+function placeAt(options: {travel: Travel; box: Box}): Keyframe {
+  const {travel, box} = options
   const {layout, reveal} = travel
   return {
-    translate: `${rect.left - layout.left}px ${rect.top - layout.top}px`,
-    scale: `${rect.width / layout.width} ${rect.height / layout.height}`,
+    translate: `${box.left - layout.left}px ${box.top - layout.top}px`,
+    scale: `${box.width / layout.width} ${box.height / layout.height}`,
     transformOrigin: '0 0',
     overflow: 'clip',
     ...(reveal ? {visibility: 'visible'} : {}),
   }
 }
 
-function play(options: {part: MorphPart; travel: Travel; timing: {ms: number; ease: string; reveal: string}}): void {
-  const {part, travel, timing} = options
-  const easing = travel.reveal ? timing.reveal : timing.ease
-  const effect = {id: MORPH_ID, duration: timing.ms, easing}
+function play(options: {part: MorphPart; travel: Travel; motion: MorphMotion}): void {
+  const {part, travel, motion} = options
+  const effect = {
+    id: MORPH_ID,
+    duration: readMs(part.element),
+    easing: readEasing({element: part.element, travel, motion}),
+  }
   const steps = Array.from({length: CONTENT_STEPS + 1}, (_, step) => step / CONTENT_STEPS)
-  const drifting = part.contents.map((content) => ({
-    content,
-    drift: contentDrift({travel, content, origin: part.origin}),
-  }))
-  part.box.animate([placeAt({travel, rect: travel.from}), placeAt({travel, rect: travel.to})], effect)
-  drifting.forEach(({content, drift}) => {
+  part.element.animate([placeAt({travel, box: travel.from}), placeAt({travel, box: travel.to})], effect)
+  part.contents.forEach((content) => {
+    const box = contentBox({element: part.element, content})
     content.animate(
-      steps.map((offset) => {
-        const scale = scaleAt({travel, progress: offset})
-        const left = 1 - offset
-        return {
-          offset,
-          translate: `${(drift.x * left) / scale.x}px ${(drift.y * left) / scale.y}px`,
-          scale: `${1 / scale.x} ${1 / scale.y}`,
-          transformOrigin: part.origin,
-        }
-      }),
+      steps.map((progress) => contentFrame({travel, content: box, origin: part.origin, progress})),
       effect,
     )
   })
 }
 
-export function playMorph(before: Morph, parts: MorphPart[] = before.map((capture) => capture.part)): void {
+export function playMorphBetween(parts: MorphPart[], motion: MorphMotion = 'glide'): void {
   if (prefersReducedMotion()) return
-  const [first] = parts
-  if (!first) return
-  const timing = {
-    ms: readMs(first.box),
-    ease: readToken({element: first.box, name: EASE_TOKEN}) || FALLBACK_EASE,
-    reveal: readToken({element: first.box, name: REVEAL_EASE_TOKEN}) || FALLBACK_EASE,
-  }
   parts.forEach((part) => {
+    const travel = planTravel(part)
+    if (!travel) return
     stop(part)
-    const travel = planTravel({part, capture: before.find((capture) => capture.part.box === part.box)})
-    if (!travel || [travel.from, travel.to, travel.layout].some(isEmpty)) return
-    if (sameBox({a: travel.from, b: travel.to})) return
-    play({part, travel, timing})
+    play({part, travel, motion})
   })
-}
-
-export function morph(options: {parts: MorphPart[]; change: () => void}): void {
-  const before = captureMorph(options.parts)
-  options.change()
-  playMorph(before)
 }

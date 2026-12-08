@@ -1,10 +1,51 @@
-import {createMemo, type Accessor} from 'solid-js'
+import {createEffect, createMemo, on, type Accessor} from 'solid-js'
+import {isEqual} from 'es-toolkit'
 import {useMachine} from '@conciv/ui-kit-system/agent'
-import {layoutBoxes, panelMinSize, type Boxes} from './boxes.js'
+import {playMorphBetween, type MorphPart} from '../../lib/morph.js'
+import {layoutBoxes, panelMinSize, type Boxes, type PartBox} from './boxes.js'
+import {tabBox} from './geometry.js'
 import {remToPx, type Size} from './layout.js'
 import type {Place} from './place.js'
 import * as place from './place/place.js'
+import * as dom from './place/place.dom.js'
+import {isDrawerPull, type Drag} from './place/place.drag.js'
 import type {PlaceApi} from './place/place.types.js'
+
+type Painted = {boxes: Boxes; drag: Drag | null; value: Place; open: boolean; missed: Boxes['panel'] | null}
+type Elements = {launcher: HTMLElement | null; panel: HTMLElement | undefined; tab: HTMLElement | null}
+
+function childrenIn(element: HTMLElement): HTMLElement[] {
+  return [...element.children].filter((child) => child instanceof HTMLElement)
+}
+
+function tabFrom(options: {from: Boxes; to: Boxes; value: Place; viewport: Size}): PartBox | null {
+  const {from, to, value, viewport} = options
+  if (!to.tab || value.kind !== 'docked') return null
+  if (from.tab && from.tab.edge === to.tab.edge) return from.tab
+  return {box: tabBox({edge: value.edge, tab: value.tab, viewport, outside: true}), shown: false}
+}
+
+function morphParts(options: {elements: Elements; from: Boxes; to: Boxes; value: Place; viewport: Size}): MorphPart[] {
+  const {elements, from, to} = options
+  const {launcher, panel, tab} = elements
+  const tabStart = tabFrom(options)
+  const thrown = launcher?.getAnimations().some((animation) => animation.id === dom.THROW_ANIMATION)
+  const launcherParts: MorphPart[] =
+    launcher && !thrown
+      ? [{element: launcher, contents: childrenIn(launcher), origin: 'center', from: from.launcher, to: to.launcher}]
+      : []
+  const panelParts: MorphPart[] = panel
+    ? [{element: panel, contents: childrenIn(panel), origin: '0 0', from: from.panel, to: to.panel}]
+    : []
+  const tabParts: MorphPart[] =
+    tab && to.tab && tabStart ? [{element: tab, contents: [], origin: '0 0', from: tabStart, to: to.tab}] : []
+  return [...launcherParts, ...panelParts, ...tabParts]
+}
+
+function panelMissed(options: {from: Boxes; to: Boxes; panel: HTMLElement | undefined}): Boxes['panel'] | null {
+  const {from, to, panel} = options
+  return !panel && to.panel.shown && !isEqual(from.panel, to.panel) ? from.panel : null
+}
 
 export function createPlace(options: {
   stored: {value: Accessor<Place>; save: (place: Place) => void}
@@ -15,6 +56,7 @@ export function createPlace(options: {
   setOpen: (open: boolean) => void
   dockAllowed: Accessor<boolean>
   magnetic: Accessor<boolean>
+  panel: Accessor<HTMLElement | undefined>
   sizes: Accessor<{viewport: Size; panel: Size; sheet: number; dockWidth: number; dockHeight: number; phone: boolean}>
 }): {api: Accessor<PlaceApi>; boxes: Accessor<Boxes>} {
   const rem = remToPx(1)
@@ -63,6 +105,50 @@ export function createPlace(options: {
       ...options.sizes(),
       dockAllowed: options.dockAllowed(),
       rem,
+    }),
+  )
+  const elements = (panel: HTMLElement | undefined): Elements => ({
+    launcher: dom.getLauncherEl(service.scope),
+    panel,
+    tab: dom.getTabEl(service.scope),
+  })
+  const playBetween = (parts: {elements: Elements; from: Boxes; to: Boxes; spring?: boolean}) =>
+    playMorphBetween(
+      morphParts({...parts, value: api().value, viewport: options.sizes().viewport}),
+      parts.spring ? 'spring' : 'glide',
+    )
+
+  const settle = (painted: Painted, now: Painted, panel: HTMLElement | undefined): Painted => {
+    if (painted.missed && panel)
+      playBetween({
+        elements: {launcher: null, panel, tab: null},
+        from: {...now.boxes, panel: painted.missed},
+        to: now.boxes,
+      })
+    return {...now, missed: panel ? null : painted.missed}
+  }
+  const arrive = (painted: Painted, now: Painted, panel: HTMLElement | undefined): Painted => {
+    const spring = painted.drag?.moved === true && isDrawerPull(painted.drag, now.value)
+    playBetween({elements: elements(panel), from: painted.boxes, to: now.boxes, spring})
+    return {...now, missed: panelMissed({from: painted.boxes, to: now.boxes, panel})}
+  }
+
+  createEffect(
+    on([boxes, options.panel], ([next, element], _, painted?: Painted): Painted => {
+      const {drag, dragging, value, open} = api()
+      const panel = element?.isConnected ? element : undefined
+      const now = {boxes: next, drag, value, open, missed: null}
+      if (!painted) {
+        playBetween({elements: elements(panel), from: {...next, tab: null}, to: next})
+        return now
+      }
+      if (drag && !dragging) return painted
+      if (dragging) {
+        if (drag?.broke && !painted.drag?.broke) playBetween({elements: elements(panel), from: painted.boxes, to: next})
+        return now
+      }
+      const settled = !painted.drag && isEqual(value, painted.value) && open === painted.open
+      return settled ? settle(painted, now, panel) : arrive(painted, now, panel)
     }),
   )
   return {api, boxes}
