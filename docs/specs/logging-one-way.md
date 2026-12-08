@@ -1,6 +1,6 @@
 # Logging: one way, owned by `@internal/log`
 
-Status: approved direction (Omri, 2026-12-08). Part of FIR-75, PR #1473. No follow-up issues: everything here lands in #1473.
+Status: done (2026-12-08), on `feat/engine-logs-through-evlog` for PR #1473. No follow-up issues. The rounds that built it (B1 to B6) and what they changed beyond this spec are listed under "As built" at the end.
 
 ## Problem
 
@@ -138,3 +138,17 @@ After each round: I read the whole diff, run the full suite, and check the real 
 ## Out of scope
 
 Nothing that this spec lists. Anything found during the rounds that is logging goes into the same rounds.
+
+## As built
+
+What differs from the decisions above, and why:
+
+- Units are joined only while open: each unit, rpc call and HTTP request marks its logger open in `LogSettings.openUnits` and closes it when its event emits (rpc calls through an evlog plugin's `onRequestStart`/`onRequestFinish`). A callback that runs after its unit ended opens its own unit instead of joining a sealed one (evlog drops lines on an emitted event, `logger.ts:976`).
+- `runUnit` (join or open), `runOwnUnit`/`forkUnit` (always open), `runInCurrentUnit`/`runSyncInCurrentUnit` (join or none, for steps such as row queries that are not work of their own), `forkEach`/`eachInUnit` (a unit per handled event), `startOutsideUnits` (long-lived services) and `logInUnit` (a line from a callback, never rejects; after the runtime is disposed it goes to evlog's process-wide logger with `unitNotRun`) are the only runners engine code holds.
+- Event handlers open their unit through the plugin API's `ctx.event.on(types, handle)` and the promise rpc `events.on`, named `<plugin id>.<event type>`; raw `subscribe` stays for streams that are returned or folded.
+- An error line is an evlog structured error: `createError({message, cause})`, the other failures in `error.suppressed`.
+- A kept event stores no `requestLogs` entry below the engine's level (the engine's enrich filters them).
+- A streamed rpc call is judged when its stream ends.
+- The harness logs through a logger the engine hands it; a promise plugin logs with `ctx.log`, which joins the open unit.
+- Two pre-existing races surfaced and were fixed: two inbox wakes of one session could both start a run, and a stopping engine could start a run after its database closed. A stopping engine now wakes no session; the queued input waits for the next start.
+- Known limit: a non-`Error` failure is recorded by its `_tag` only, as evlog records it, so a payload inside it does not leak into logs.
