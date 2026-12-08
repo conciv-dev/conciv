@@ -1,5 +1,5 @@
-import type {EvlogError} from 'evlog'
-import {drainHostLogToEngine, hostLog, readHostLogs} from './host-log.js'
+import {log, type EvlogError} from 'evlog'
+import {drainHostLogToEngine, readHostLogs} from './host-log.js'
 import {Effect, Exit, Scope} from 'effect'
 import {dirname, isAbsolute, join, posix, relative, resolve, sep} from 'node:path'
 import {access, readFile, writeFile} from 'node:fs/promises'
@@ -85,7 +85,7 @@ async function importSolidCompiler(): Promise<Rolldown.RolldownPluginOption> {
     return solid()
   } catch (error) {
     if (!(error instanceof Error && 'code' in error && error.code === 'ERR_MODULE_NOT_FOUND')) throw error
-    hostLog.warn({
+    log.warn({
       action: 'unplugin',
       message:
         "install unplugin-solid so vite pre-bundles the widget's solid dependencies instead of serving them file by file",
@@ -147,7 +147,7 @@ async function writeScanEntry(root: string, files: readonly string[]): Promise<r
     return [path]
   } catch (error) {
     const cause = error instanceof Error ? error.message : String(error)
-    hostLog.warn({
+    log.warn({
       action: 'unplugin',
       message: `could not write the file, so vite's dependency scan may miss a widget file in an ignored folder: ${cause}`,
       path,
@@ -299,7 +299,7 @@ function isClaimApplied(server: ViteDevServer, claimed: readonly string[]): bool
 }
 
 function logClaimFailure(error: unknown): void {
-  hostLog.error({action: 'unplugin', message: "could not read the project's packages a plugin claims", error})
+  log.error({action: 'unplugin', message: "could not read the project's packages a plugin claims", error})
 }
 
 async function followBundlerChange(server: ViteDevServer, engine: Engine): Promise<void> {
@@ -353,7 +353,7 @@ function acquireEngine(
             catch: (cause) => unpluginErrors.ENGINE_STOP_FAILED(causeFrom(cause)),
           }).pipe(
             Effect.catch((failure) =>
-              Effect.sync(() => hostLog.error({action: 'unplugin', message: failure.message, error: failure})),
+              Effect.sync(() => log.error({action: 'unplugin', message: failure.message, error: failure})),
             ),
           ),
         (settle) =>

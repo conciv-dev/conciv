@@ -10,7 +10,8 @@ import {join} from 'node:path'
 import {concivStateDir} from '@conciv/home/state-dir'
 import {isEnginePort} from './core/widget-start.js'
 import {widgetStarterPath} from './core/widget-module.js'
-import {hostLog, startHostLog} from './core/host-log.js'
+import {startHostLog} from './core/host-log.js'
+import {log} from 'evlog'
 import {causeFrom, unpluginErrors} from '@conciv/errors'
 
 const STATE_GITIGNORE = ['*', '!.gitignore', '!settings/', '!settings/**', ''].join('\n')
@@ -22,7 +23,7 @@ function createStateDirNow(stateDir: string): void {
   try {
     writeFileSync(ignoreFile, STATE_GITIGNORE, {flag: 'wx'})
   } catch (error) {
-    hostLog.error({
+    log.error({
       action: 'unplugin',
       message: 'could not write the state folder ignore file',
       path: ignoreFile,
@@ -37,7 +38,7 @@ function writeWidgetClient(
 ): string | undefined {
   const {askedPort, port, logs} = client
   if (!isEnginePort(port)) {
-    hostLog.error({
+    log.error({
       action: 'unplugin',
       message: 'the engine port must be an integer from 1 to 65535, so the page gets no widget',
       port: String(port),
@@ -56,7 +57,7 @@ function writeWidgetClient(
     writeFileSync(path, source, 'utf8')
   } catch (error) {
     const cause = error instanceof Error ? error.message : String(error)
-    hostLog.error({
+    log.error({
       action: 'unplugin',
       message: `could not write the widget client, so the page gets no widget: ${cause}`,
       path,
@@ -134,7 +135,7 @@ export function createConcivUnplugin(builtins: Builtins = {}): UnpluginInstance<
           (engine) => engine.stop(),
           () => undefined,
         )
-        .catch((error: unknown) => hostLog.error({action: 'unplugin', message: 'stopping the engine failed', error}))
+        .catch((error: unknown) => log.error({action: 'unplugin', message: 'stopping the engine failed', error}))
         .then(() => {
           state.slot = {stage: 'idle'}
         })
