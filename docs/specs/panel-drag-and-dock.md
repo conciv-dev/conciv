@@ -328,6 +328,10 @@ type Drag = {
   - So both long edges of the drawer curve in parallel: the docked edge leaves the window's edge in a smooth dip
     under the grab point (the page shows in the gap), and the page-side edge bows by the same amount. A top drawer
     pulled down from its header dips its top edge toward the pointer, exactly as a rubber band pulled in its middle.
+  - One physics on all four edges, only the axis turns (Omri, 2026-12-08): the same `bow(along)`, the same pins at
+    the two ends of the docked edge, the same spring and breakaway. Top: the band runs left to right and dips down.
+    Bottom: it dips up. Left: it runs top to bottom and bows right. Right: it bows left. One function computes the
+    warp for every edge from the edge alone; no edge has its own branch of the math.
   - It is the real panel element warped, content included, not a copy or an overlay; the border, the rulers and the
     launcher in the foot ride the same warp. Focus, scroll and hit-testing stay on the real element.
   - Let go before the breakaway and the band springs flat with the same spring as today, one overshoot and settle.
