@@ -11,5 +11,5 @@ export function stderrWrite(service: string, logs: () => WrittenLogs): EvlogWrit
 }
 
 export function startEvlogConsole({silent}: {readonly silent: boolean}): void {
-  initLogger({silent, _suppressDrainWarning: true})
+  initLogger({silent, redact: false, _suppressDrainWarning: true})
 }

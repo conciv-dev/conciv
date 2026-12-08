@@ -96,9 +96,12 @@ Three entries. Code that runs in a browser imports only the first two.
     With no `environment` it stamps evlog's detected one (`getEnvironment()`). `stderrWrite(service, logs)` is
     `eventWrite` draining with `writeEventToStderr` (`host-log.ts`), the CLI's and `conciv-try`'s write, and
     `startEvlogConsole({silent})` (`host-log.ts`) is the one `initLogger` call a server process makes, once at its entry:
-    it sets only how evlog prints (`runEnrichAndDrain` prints with `outputWideEvent`, which follows the process config's
-    `silent`, `pretty` and `stringify`, `logger.ts:412-421`, and evlog exports no printer of its own). The CLI and
-    `conciv-try` start it silent (their drain writes JSON lines to stderr); the bundler plugin's host prints. Each owner
+    it sets how evlog prints (`runEnrichAndDrain` prints with `outputWideEvent`, which follows the process config's
+    `silent`, `pretty` and `stringify`, `logger.ts:412-421`, and evlog exports no printer of its own), and it turns
+    evlog's own redaction off with `redact: false`. Without it, `initLogger` turns that redaction on whenever `NODE_ENV`
+    is `production` (`config.redact ?? !isDev()`, `logger.ts:166`; `isDev`, `utils.ts:37`), and it masks every event a
+    `createLogger` logger emits, a unit's included (`emitWideEvent`, `logger.ts:339`), even when the engine's redaction
+    is off. The engine masks by its own setting only. The CLI and `conciv-try` start it silent (their drain writes JSON lines to stderr); the bundler plugin's host prints. Each owner
     makes its logger at start with `plainLog(write)` and passes it down.
 
 ## Invariants
@@ -115,8 +118,9 @@ Three entries. Code that runs in a browser imports only the first two.
 
 ## Side Effects
 
-- `startEvlogConsole` sets evlog's process-wide print config on the server; `startLogger` and `startPageLog` set the
-  page's config in the browser. Nothing else here calls `initLogger` or `initLog`.
+- `startEvlogConsole` sets evlog's process-wide print config on the server and turns evlog's own redaction off;
+  `startLogger` and `startPageLog` set the page's config in the browser. Nothing else here calls `initLogger` or
+  `initLog`.
 
 ## Verification
 

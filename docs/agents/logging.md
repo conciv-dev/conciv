@@ -13,8 +13,11 @@ Read this before writing a log line, starting background work, or touching evlog
   an error. There is no rest parameter, so data cannot become message text.
 - Plain code: a `PlainLog` (`log.*`, the same signatures). A server host (the CLI, the bundler plugin's host side,
   `conciv-try`, `reference`) makes its own at start with `plainLog(write)` over a write from `@internal/log/server`
-  (`stderrWrite`, `eventWrite`) and passes it down; nothing on the server imports a logger instance. Only the browser
-  still uses `log` from `@internal/log`, evlog's process-wide logger. Engine-process code (`backend-*`, `harness`,
+  (`stderrWrite`, `eventWrite`) and passes it down; nothing on the server imports a logger instance. Its entry calls
+  `startEvlogConsole({silent})` once, which sets how evlog prints and turns evlog's own redaction off: left to evlog,
+  `initLogger` masks every event in a process whose `NODE_ENV` is `production` (`logger.ts:166`, `isDev` in
+  `utils.ts:37`, applied in `emitWideEvent` at `logger.ts:339`), whatever the engine's redaction setting says.
+  Only the browser still uses `log` from `@internal/log`, evlog's process-wide logger. Engine-process code (`backend-*`, `harness`,
   `serve`, `home`, the plugins' engine parts) never imports it: it skips the engine's level, redaction and units. Plain engine code takes the logger the engine hands it (`unitLog(units)`, e.g. the harness registry's
   `logger`). A promise plugin logs with
   `ctx.log` (`unitLog` from `@internal/log/server`): inside an open unit (an `event.on` handler, a tool call, an rpc

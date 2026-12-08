@@ -3,16 +3,30 @@ import {createRequestLogger, type LogLevel, type WideEvent} from 'evlog'
 import {describe, expect, it} from 'vitest'
 import {effectiveLogs, type EffectiveLogs} from '@conciv/types/config-types'
 import {Log} from '../../src/index.js'
-import {engineLogLayer, LogSettings, unit} from '../../src/server/index.js'
+import {engineLogLayer, LogSettings, startEvlogConsole, unit} from '../../src/server/index.js'
 
-describe('a unit is a row only when it has something to say at the engine level', () => {
+describe('in a production process, a unit is a row only when it has something to say at the engine level, masked only by the engine', () => {
   const lines = {
     debug: Log.debug('a debug line'),
+    email: Log.info('a line for ada@example.com'),
     info: Log.info('an info line'),
     warn: Log.warn('a warn line'),
     error: Log.error('an error line', {cause: new Error('the disk is full')}),
   }
-  it.for<{
+  const inProductionProcess = it.extend<{productionProcess: void}>({
+    productionProcess: [
+      async ({task: _task}, use) => {
+        const previous = process.env['NODE_ENV']
+        process.env['NODE_ENV'] = 'production'
+        startEvlogConsole({silent: true})
+        await use()
+        if (previous === undefined) Reflect.deleteProperty(process.env, 'NODE_ENV')
+        else process.env['NODE_ENV'] = previous
+      },
+      {auto: true},
+    ],
+  })
+  inProductionProcess.for<{
     engine: EffectiveLogs['level']
     logs: (keyof typeof lines)[]
     stored: {level: LogLevel; entries: string[]}[]
@@ -26,6 +40,7 @@ describe('a unit is a row only when it has something to say at the engine level'
     {engine: 'error', logs: ['warn'], stored: []},
     {engine: 'error', logs: ['warn', 'error'], stored: [{level: 'error', entries: []}]},
     {engine: 'off', logs: ['error'], stored: []},
+    {engine: 'info', logs: ['email'], stored: [{level: 'info', entries: ['a line for ada@example.com']}]},
   ])('at $engine, a unit that logs $logs stores $stored', async ({engine, logs, stored}) => {
     const events: WideEvent[] = []
     await Effect.runPromise(
