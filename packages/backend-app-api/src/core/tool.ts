@@ -229,7 +229,7 @@ export const layer = Layer.effect(
         return Effect.forEach(
           value.errors,
           ({kind, name, namespace, error}) =>
-            Log.error(`Skipping invalid ${kind} registration`, {name, namespace, cause: error}),
+            Log.error('skipping an invalid registration', {kind, name, namespace, cause: error}),
           {discard: true},
         )
       },

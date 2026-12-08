@@ -1,6 +1,7 @@
 import {describe, expect} from 'vitest'
 import {test} from '../utils/engine-test.js'
 import {CODE_LIFETIME_MS, makeCodeStore} from '../../src/engine/engine-login.js'
+import {linesRuntime} from '../utils/runtime.js'
 
 describe('login code', () => {
   test('the engine prints the code with logs off, the fifth wrong code voids the code and is refused as expired, the engine prints a new code at once that no log row holds even at debug, the log drain the host passes gets nothing at off, not even a refused call, then the engine events only at the level and never the code, and that code is trusted', async ({
@@ -47,7 +48,7 @@ describe('login code', () => {
 
   test('a code is trusted once inside its lifetime and refused after it', () => {
     const clock = {now: 0}
-    const store = makeCodeStore({now: () => clock.now, runtime: {runFork: () => undefined}, announce: () => undefined})
+    const store = makeCodeStore({now: () => clock.now, runtime: linesRuntime(), announce: () => undefined})
     const first = store.issue()
     clock.now = CODE_LIFETIME_MS - 1
 

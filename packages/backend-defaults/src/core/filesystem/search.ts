@@ -8,6 +8,7 @@ import * as Location from '@conciv/backend-app-api/core/location'
 import * as Ripgrep from '../ripgrep.js'
 import * as Protected from './protected.js'
 import {Log} from '@internal/log'
+import {unit} from '@internal/log/server'
 
 export interface Interface {
   readonly find: (input: FileSystem.FindInput) => Effect.Effect<FileSystem.Entry[]>
@@ -95,6 +96,7 @@ const ripgrepLayer = Layer.effect(
             Deferred.doneUnsafe(attempt, exit)
           }),
         ),
+        unit('files.index'),
         Effect.forkIn(scope),
         Effect.flatMap(() => (initialized ? Effect.void : Deferred.await(attempt))),
       )

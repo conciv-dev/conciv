@@ -9,6 +9,7 @@ import * as Credential from '../credential.js'
 import type * as Form from '../form.js'
 import type {AnswerCheck, OAuthAuthorization, OAuthImplementation} from './implementation.js'
 import {Log} from '@internal/log'
+import {unit} from '@internal/log/server'
 
 type Id = IntegrationSchema.Id
 type MethodId = IntegrationSchema.MethodId
@@ -225,8 +226,9 @@ export const makeAttempts = Effect.fnUntraced(function* (deps: AttemptDeps) {
       attemptId,
       reason: 'expired',
     }).pipe(Effect.andThen(close(attempt.scope))),
-  ).pipe(Effect.repeat(Schedule.spaced(scrubInterval)), Effect.forkIn(scope))
+  ).pipe(unit('integration.expire-attempts'), Effect.repeat(Schedule.spaced(scrubInterval)), Effect.forkIn(scope))
   yield* scrub(commandAttempts, (_, attempt) => close(attempt.scope)).pipe(
+    unit('integration.expire-attempts'),
     Effect.repeat(Schedule.spaced(scrubInterval)),
     Effect.forkIn(scope),
   )
@@ -269,6 +271,7 @@ export const makeAttempts = Effect.fnUntraced(function* (deps: AttemptDeps) {
       yield* authorization.callback.pipe(
         Effect.exit,
         Effect.flatMap((exit) => settle(id, exit)),
+        unit('integration.attempt', {fields: {integrationId: input.integrationId}}),
         Effect.updateContext<never, never>(() => engineContext),
         Effect.forkIn(attemptScope, {startImmediately: true}),
       )
@@ -337,6 +340,7 @@ export const makeAttempts = Effect.fnUntraced(function* (deps: AttemptDeps) {
       Scope.provide(attemptScope),
       Effect.exit,
       Effect.flatMap((exit) => settleCommand(attemptId, exit)),
+      unit('integration.attempt', {fields: {integrationId: input.integrationId}}),
       Effect.updateContext<never, never>(() => engineContext),
       Effect.forkIn(attemptScope, {startImmediately: true}),
     )

@@ -25,6 +25,7 @@ import {corsMiddleware, type CorsVars} from './lib/cors.js'
 import type {EngineRuntime} from './lib/logging.js'
 import {engineErrors} from '@conciv/errors'
 import {Log} from '@internal/log'
+import {promiseInUnit} from '@internal/log/server'
 
 export const AUTH_PROCEDURE_PATHS: readonly string[] = [
   '/rpc/auth/trust',
@@ -128,7 +129,8 @@ export function makeCodeStore(deps: {
       if (!reissue && live() !== null) return {expiresAt: state.expiresAt}
       const issued = issue()
       deps.announce({...issued, requester, banner: loginBanner(issued.code, issued.expiresAt, requester)})
-      deps.runtime.runFork(
+      void deps.runtime.runUnit(
+        'login.request',
         Log.info('[core] a browser asked for a login code', {expiresAt: issued.expiresAt, requester}),
       )
       return {expiresAt: issued.expiresAt}
@@ -188,7 +190,10 @@ async function trustedHashes(stateDir: string, runtime: EngineRuntime): Promise<
   try {
     return new Set((await readTrustedBrowsers(stateDir)).map((entry) => entry.hash))
   } catch (error) {
-    runtime.runFork(Log.error('[core] the trusted browsers file could not be read', {stateDir, cause: error}))
+    void runtime.runUnit(
+      'login.trust-changed',
+      Log.error('[core] the trusted browsers file could not be read', {stateDir, cause: error}),
+    )
     return new Set()
   }
 }
@@ -209,11 +214,16 @@ export async function watchTrustedBrowsers(stateDir: string, runtime: EngineRunt
     trusted.hashes = await trustedHashes(stateDir, runtime)
   }
   const closeRevoked = (): void => {
-    void inTurn(reread).then(() => {
-      for (const [socket, hash] of sockets) {
-        if (!trusted.hashes.has(hash)) socket.close(REVOKED_SOCKET_CLOSE_CODE, 'this browser is no longer trusted')
-      }
-    })
+    runtime.forkUnit(
+      'login.trust-changed',
+      promiseInUnit(() =>
+        inTurn(reread).then(() => {
+          for (const [socket, hash] of sockets) {
+            if (!trusted.hashes.has(hash)) socket.close(REVOKED_SOCKET_CLOSE_CODE, 'this browser is no longer trusted')
+          }
+        }),
+      ),
+    )
   }
   const file = join(stateDir, TRUSTED_BROWSERS_FILE)
   watchFile(file, {interval: TRUST_FILE_POLL_MS, persistent: false}, closeRevoked)

@@ -9,6 +9,7 @@ import * as Location from '../../location.js'
 import * as PluginSourceDirectory from '../../plugin/source-directory.js'
 import {pluginHostErrors} from '@conciv/errors'
 import {Log} from '@internal/log'
+import {unit} from '@internal/log/server'
 
 export type Operation =
   | {
@@ -82,7 +83,10 @@ export const layer = Layer.effect(
     yield* Stream.fromSubscription(pendingReloads).pipe(
       Stream.debounce('100 millis'),
       Stream.runForEach(() =>
-        reload().pipe(Effect.catchCause((cause) => Log.error('failed to reload plugin watches', {cause}))),
+        reload().pipe(
+          Effect.catchCause((cause) => Log.error('failed to reload plugin watches', {cause})),
+          unit('plugins.source-changed'),
+        ),
       ),
       Effect.forkScoped({startImmediately: true}),
     )

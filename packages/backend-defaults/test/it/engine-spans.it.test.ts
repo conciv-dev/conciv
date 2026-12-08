@@ -39,7 +39,7 @@ describe('engine spans', () => {
   }
 
   const ENGINE_SPANS = {
-    'Engine.start': null,
+    'Engine.start': 'engine.start',
     'Engine.listen': 'Engine.start',
     'Engine.makeApp': 'Engine.start',
     'Engine.awaitActivation': 'Engine.start',
@@ -56,7 +56,7 @@ describe('engine spans', () => {
     'ChatServer.sweepAbandonedRuns': 'Engine.createChatPlane',
     'PluginModule.make': 'Engine.supervisePlugins',
     'PluginInternal.list': 'Engine.supervisePlugins',
-    'PluginSupervisor.activate': 'Engine.supervisePlugins',
+    'PluginSupervisor.activate': 'plugins.activate',
     'ConfigPluginSource.operations': 'PluginSupervisor.activate',
     'PluginSupervisor.resolve': 'PluginSupervisor.activate',
     'Plugin.activate': 'PluginSupervisor.activate',
@@ -65,7 +65,7 @@ describe('engine spans', () => {
     'PluginSourceDirectory.discover': 'ConfigPluginSource.scan',
     'orpc.sessions/create': null,
     'orpc.meta/harnesses': null,
-    'Engine.stop': null,
+    'Engine.stop': 'engine.stop',
     'Engine.dispose': 'Engine.stop',
     'Engine.dispose.endListings': 'Engine.dispose',
     'Engine.dispose.closeRpc': 'Engine.dispose',
@@ -94,7 +94,7 @@ describe('engine spans', () => {
     'ChatServer.recordRun': 'ChatServer.turn',
     'ChatServer.settle': 'ChatServer.turn',
     'CodeModeJob.execute': 'ChatServer.turn',
-    'CodeMode.execute': 'CodeModeJob.execute',
+    'CodeMode.execute': 'job.codemode',
     'CodeMode.createContext': 'CodeMode.execute',
     'CodeMode.isolateRun': 'CodeMode.execute',
     'CodeMode.disposeContext': 'CodeMode.execute',

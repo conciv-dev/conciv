@@ -52,7 +52,7 @@ import type {PermissionAnswer} from '../../runtime/permission-cards.js'
 import type * as EventFeed from '../../event-feed.js'
 import type {PersistentPtys} from '../../pty/persistent-ptys.js'
 import type {EngineRuntime} from '../../lib/logging.js'
-import {EvlogLogger, type EvlogLoggerContext, type LogSettings} from '@internal/log/server'
+import {EvlogLogger, type EvlogLoggerContext, type LogSettings, type UnitRuntime} from '@internal/log/server'
 import type * as LogStore from '../../../util/observability/log-store.js'
 import {engineErrors, sessionErrors, tabErrors} from '@conciv/errors'
 import {Log} from '@internal/log'
@@ -89,7 +89,8 @@ export type EngineServices =
   | Form.Interface
   | readonly ConfigPolicy.Info[]
 
-export type PluginHost = ManagedRuntime.ManagedRuntime<EngineServices, never>
+export type PluginHost = UnitRuntime<EngineServices> &
+  Pick<ManagedRuntime.ManagedRuntime<EngineServices, never>, 'context' | 'scope' | 'dispose'>
 
 export type EngineRpcContext = RpcContext & EvlogLoggerContext & WithEffectContext<EngineServices>
 

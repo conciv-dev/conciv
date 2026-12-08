@@ -81,7 +81,7 @@ import {provideInstructionEntries} from './instruction-entries.js'
 import {permissionSessions} from './permission-cards.js'
 import {parseInput, provideSessions} from './plugin-sessions.js'
 import {LogsAttributesInput, LogsQueryInput} from '@conciv/protocol'
-import {LogSettings} from '@internal/log/server'
+import {LogSettings, makeUnitRuntime} from '@internal/log/server'
 import * as LogStore from '../../util/observability/log-store.js'
 import {provideServersSource} from './servers-source.js'
 import * as DatabaseHome from '../../core/database/home.js'
@@ -384,30 +384,40 @@ export type PluginRuntime = {
 }
 
 export function makePluginRuntime(input: PluginRuntimeInput): PluginRuntime {
-  const runtime = ManagedRuntime.make(pluginHostLayer(input).pipe(Layer.provideMerge(input.clock ?? Layer.empty)))
-  const supervised = Scope.forkUnsafe(runtime.scope, 'sequential')
+  const managed = ManagedRuntime.make(pluginHostLayer(input).pipe(Layer.provideMerge(input.clock ?? Layer.empty)))
+  const supervised = Scope.forkUnsafe(managed.scope, 'sequential')
+  const units = makeUnitRuntime(managed)
+  const runtime: PluginHostRuntime = {
+    ...units,
+    context: managed.context,
+    scope: managed.scope,
+    dispose: managed.dispose,
+  }
   return {
     runtime,
     supervise: () =>
-      runtime.runPromise(
+      units.startOutsideUnits(
         Layer.buildWithScope(PluginSupervisor.layer.pipe(Layer.provide(PluginInternal.layer)), supervised).pipe(
           Effect.asVoid,
         ),
       ),
-    awaitActivation: () => runtime.runPromise(Plugin.awaitActivation),
+    awaitActivation: () => runtime.runUnit('plugins.await-activation', Plugin.awaitActivation),
     prompt: (event, signal) =>
-      runtime.runPromise(
+      runtime.runUnit(
+        'session.prompt',
         Plugin.awaitActivation.pipe(
           Effect.andThen(PluginHooks.Service.use((hooks) => hooks.trigger('session', 'prompt', event))),
         ),
         {signal},
       ),
     promptHooked: () =>
-      runtime.runPromise(
+      runtime.runUnit(
+        'session.prompt',
         Plugin.awaitActivation.pipe(Effect.andThen(PluginHooks.Service.use((hooks) => hooks.has('session', 'prompt')))),
       ),
     context: (name, request, signal) =>
-      runtime.runPromise(
+      runtime.runUnit(
+        'session.context',
         Plugin.awaitActivation.pipe(
           Effect.andThen(Session.Service.use((sessions) => sessions.get(request.sessionId))),
           Effect.flatMap((session) =>
@@ -423,8 +433,16 @@ export function makePluginRuntime(input: PluginRuntimeInput): PluginRuntime {
         ),
         {signal},
       ),
-    closeRpc: () => runtime.runPromise(Rpc.Service.use((rpc) => rpc.close)),
-    closePlugins: () => runtime.runPromise(Scope.close(supervised, Exit.void)),
-    closePermissions: () => runtime.runPromise(Permission.Service.use((permission) => permission.close)),
+    closeRpc: () =>
+      runtime.runUnit(
+        'engine.stop',
+        Rpc.Service.use((rpc) => rpc.close),
+      ),
+    closePlugins: () => runtime.runUnit('engine.stop', Scope.close(supervised, Exit.void)),
+    closePermissions: () =>
+      runtime.runUnit(
+        'engine.stop',
+        Permission.Service.use((permission) => permission.close),
+      ),
   }
 }

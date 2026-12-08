@@ -37,6 +37,7 @@ import {
 } from './mcp-descriptions.js'
 import {WaitJobsInputSchema, WAIT_JOBS_DESCRIPTION, WAIT_JOBS_TOOL_NAME} from '../../code-mode-job.js'
 import {EXECUTE_TOOL_NAME, ExecuteInputSchema} from '@conciv/protocol/execute-schemas'
+import {Log} from '@internal/log'
 
 export function sessionIdFromHeaders(headers: Headers): SessionId | null {
   const raw = headers.get(CONCIV_SESSION_HEADER)?.trim()
@@ -108,14 +109,14 @@ function listTabsTool(deps: CallDeps, request: CallRequest) {
   })
 }
 
-function engineTools(deps: CallDeps, catalog: ToolCatalog, staleness: EngineStaleness, request: CallRequest) {
+async function engineTools(deps: CallDeps, catalog: ToolCatalog, staleness: EngineStaleness, request: CallRequest) {
   const inSession: InSession = (tab, kind, run) =>
     admit(deps, request, tab, kind)
       .then(async (admitted) =>
         typeof admitted === 'string' ? refusedReply(admitted) : run(await openCodeSession(deps, admitted, request)),
       )
       .catch((error: unknown) => {
-        deps.runtime.runFork(Effect.logWarning('[mcp] a tool call failed outside its tool', {error}))
+        void deps.runtime.runUnit('mcp.request', Log.warn('[mcp] a tool call failed outside its tool', {cause: error}))
         return failedReply(error)
       })
   const directTool = (capability: CodeCapability) =>
@@ -135,7 +136,7 @@ function engineTools(deps: CallDeps, catalog: ToolCatalog, staleness: EngineStal
         error: aiErrors.TOOL_SCHEMA_UNREADABLE({tool: capability.name, reason: failureText(cause)}),
       }),
     })
-  const [directTools, leftOut] = Effect.runSync(Effect.partition(catalog.direct, directTool))
+  const [directTools, leftOut] = await deps.runtime.runUnit('mcp.request', Effect.partition(catalog.direct, directTool))
   const unavailable = [...catalog.unavailable, ...leftOut]
   unavailable.forEach(deps.unavailable)
   return {
@@ -169,26 +170,30 @@ async function unavailableCall(raw: Request, unavailable: readonly UnavailableTo
   }
 }
 
-const app = new Hono<{Variables: McpVars}>().post('/', async (c) => {
-  if (loopbackHostAllowlist(c.req.header('host') ?? null).length === 0) return c.text('forbidden host', 403)
-  const deps = c.var.mcp
+const app = new Hono<{Variables: McpVars}>().post('/', (c) =>
+  c.var.mcp.requestUnit('mcp.request', c.req.raw, () => handleMcp(c.var.mcp, c.req.raw)),
+)
+
+async function handleMcp(deps: McpVars['mcp'], raw: Request): Promise<Response> {
+  if (loopbackHostAllowlist(raw.headers.get('host')).length === 0) return new Response('forbidden host', {status: 403})
   const request: CallRequest = {
-    header: sessionIdFromHeaders(c.req.raw.headers),
-    nativeId: nativeIdFromHeaders(c.req.raw.headers),
-    trace: callTrace((name) => c.req.raw.headers.get(name), deps.ids),
-    signal: c.req.raw.signal,
+    header: sessionIdFromHeaders(raw.headers),
+    nativeId: nativeIdFromHeaders(raw.headers),
+    trace: callTrace((name) => raw.headers.get(name), deps.ids),
+    signal: raw.signal,
   }
   const [catalog, staleness] = await Promise.all([deps.catalog(), deps.staleness()])
-  const {tools, unavailable} = engineTools(deps, catalog, staleness, request)
-  const refused = await unavailableCall(c.req.raw, unavailable)
-  if (refused !== null) return c.json(refused)
+  const {tools, unavailable} = await engineTools(deps, catalog, staleness, request)
+  const refused = await unavailableCall(raw, unavailable)
+  if (refused !== null) return Response.json(refused)
   const server = createMCPServer({
     name: 'conciv',
     version: corePackage.version,
     tools,
-    onerror: (error) => deps.runtime.runFork(Effect.logError('[mcp] the MCP server failed', {error})),
+    onerror: (error) =>
+      void deps.runtime.runUnit('mcp.request', Log.error('[mcp] the MCP server failed', {cause: error})),
   })
-  return server.handle(c.req.raw)
-})
+  return server.handle(raw)
+}
 
 export default app

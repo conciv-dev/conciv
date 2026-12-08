@@ -134,7 +134,7 @@ export const layer = Layer.effect(
         effect.pipe(
           Effect.catchCause((cause) => {
             const errors = summary(cause)
-            return Log.error(message, {...fields, errors}).pipe(
+            return Log.error('a credential operation failed', {...fields, detail: message, errors}).pipe(
               Effect.andThen(Effect.die(new Error(`${message}: ${errors.map((error) => error.type).join(', ')}`))),
             )
           }),

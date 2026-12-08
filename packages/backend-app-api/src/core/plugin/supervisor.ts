@@ -10,6 +10,7 @@ import {pluginHostErrors} from '@conciv/errors'
 import * as SdkPlugins from './sdk.js'
 import * as PluginUpdate from './update.js'
 import {Log} from '@internal/log'
+import {unit} from '@internal/log/server'
 
 export interface Builtins {
   readonly pre: readonly Plugin.Generation[]
@@ -197,6 +198,7 @@ export const layer = Layer.effectDiscard(
           outdated = next
           return apply(resolved)
         }),
+        unit('plugins.update-check'),
         Effect.forkScoped({startImmediately: true}),
       )
     })
@@ -236,7 +238,7 @@ export const layer = Layer.effectDiscard(
           const settled = release
           release = undefined
           if (settled) yield* settled
-        }),
+        }).pipe(unit('plugins.activate')),
       ),
       Effect.forkScoped({startImmediately: true}),
     )

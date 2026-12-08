@@ -32,7 +32,18 @@ Three entries. Code that runs in a browser imports only the first two.
     drain and enrich (`LogSettings.rpc`, never evlog's global config); an `Effect.ensuring` inside the unit runs
     `discardBelowLevel` before `withLogger` finishes (`evlog/effect/unit.ts:96-99`), and a failure is recorded in `finish`
     after it (`withLogger.ts:39`), so evlog still emits it (`logger.ts:1158`). At `off` no unit is opened: the effect runs
-    as it is. `makeRunUnit(runtime)` gives `runUnit(action, effect, options?)`, the effect run as a unit on that runtime.
+    as it is. A unit's event is titled with its action (`message: action`). The current unit lives in one evlog
+    logger storage (`unitStorage()`, evlog's `createLoggerStorage`), which the rpc plugin shares, so promise code reads
+    it at the moment it calls a runner. `makeUnitRuntime(runner)` (or `contextUnitRuntime(context)`) is the only way
+    engine code runs work: `runUnit`/`runUnitExit` join the caller's unit or open `action`, `runOwnUnit`/`forkUnit`
+    always open their own (callbacks, timers, listeners, detached work), `forkEach(action, stream, handle)` runs a
+    loop outside any unit with a unit around each handled event, `startOutsideUnits` builds long-lived services outside
+    any unit (a service built inside a unit keeps its logger after the unit emitted, and evlog drops those lines,
+    `logger.ts:976`), and `runSyncInCurrentUnit` runs a synchronous step in the caller's unit or none (a new unit cannot
+    finish synchronously). `promiseInUnit(run)` runs promise code under the current unit, `outsideUnit(run)` runs it
+    under none (the HTTP servers), and `requestUnits(settings)` opens a unit per HTTP request on evlog's
+    `defineFrameworkIntegration`, holding a streamed response's event until the body ends
+    (`evlog/toolkit` `shouldDeferEmitForResponse`, `finishResponse`).
   - The rpc side (`rpc.ts`): `rpcEventsPlugin` (the `@orpc/evlog` plugin with `logAbort` and the `rpc <method>` title),
     `makeEngineLevelGate` (the oRPC middleware that runs `discardBelowLevel` on the call's logger), `requestLogger`
     (`@orpc/evlog`'s `getEvlogLogger`) and `EvlogLogger`.

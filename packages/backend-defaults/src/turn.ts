@@ -106,7 +106,8 @@ export async function buildSystemText(
   try {
     return await readFile(sources.systemPromptFile, 'utf8')
   } catch (error) {
-    runtime.runFork(
+    void runtime.runUnit(
+      'chat.turn',
       Log.error('[chat] the system prompt file is unreadable, using the inline text', {
         file: sources.systemPromptFile,
         cause: error,
@@ -287,7 +288,8 @@ async function refuseLoggedOut(harness: HarnessAdapter, signal: AbortSignal, run
     signal,
     refresh: false,
     onError: (error) =>
-      runtime.runFork(
+      void runtime.runUnit(
+        'chat.turn',
         Log.error('[chat] checking the harness login failed, the turn runs', {harness: harness.id, cause: error}),
       ),
   })

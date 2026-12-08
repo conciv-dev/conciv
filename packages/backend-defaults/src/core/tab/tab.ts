@@ -58,7 +58,7 @@ export const layer = Layer.effect(
         entries,
         ([tabId, entry]) =>
           close(tabId, entry).pipe(
-            Effect.catchCause((cause) => Log.warn(`Browser tab ${tabId} could not be closed`, {cause})),
+            Effect.catchCause((cause) => Log.warn('a browser tab could not be closed', {tabId, cause})),
             Effect.andThen(Deferred.succeed(entry.closed, 'closed')),
           ),
         {discard: true},

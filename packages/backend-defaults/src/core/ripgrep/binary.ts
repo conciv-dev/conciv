@@ -9,6 +9,7 @@ import * as Global from '@conciv/backend-app-api/util/global'
 import {which} from '../util/which.js'
 import {causeFrom, ripgrepErrors} from '@conciv/errors'
 import {Log} from '@internal/log'
+import {unit} from '@internal/log/server'
 
 const VERSION = '15.1.0'
 
@@ -156,7 +157,7 @@ export const layer = Layer.effect(
           yield* extract(archive, config, target)
           yield* fs.remove(archive, {force: true}).pipe(Effect.ignore)
           return target
-        }).pipe(Effect.mapError(failure)),
+        }).pipe(Effect.mapError(failure), unit('ripgrep.install')),
       ),
     })
   }),

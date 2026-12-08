@@ -41,7 +41,10 @@ export type TabRow =
     })
 
 function openTabs(deps: TabRowDeps, sessionId: SessionId): Promise<BrowserTabList> {
-  return deps.pluginHost.runPromise(Tab.Service.use((tabs) => tabs.list(sessionId)))
+  return deps.pluginHost.runUnit(
+    'tabs.list',
+    Tab.Service.use((tabs) => tabs.list(sessionId)),
+  )
 }
 
 export async function tabOpen(deps: TabRowDeps, sessionId: SessionId): Promise<boolean> {
@@ -51,7 +54,12 @@ export async function tabOpen(deps: TabRowDeps, sessionId: SessionId): Promise<b
 export async function readTabRows(deps: TabRowDeps, only: SessionId | undefined): Promise<TabRow[]> {
   const unauthorized = deps.unauthorized().filter((page) => only === undefined || page.tab === only)
   const listed =
-    only === undefined ? await deps.pluginHost.runPromise(Tab.Service.use((tabs) => tabs.sessions())) : [only]
+    only === undefined
+      ? await deps.pluginHost.runUnit(
+          'tabs.list',
+          Tab.Service.use((tabs) => tabs.sessions()),
+        )
+      : [only]
   if (listed.length === 0 && unauthorized.length === 0) return []
   const project = await readProject(deps.project)
   const rows = await Promise.all(listed.map((sessionId) => sessionRow(deps, project, sessionId)))

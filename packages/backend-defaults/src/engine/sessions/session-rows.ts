@@ -28,13 +28,16 @@ import type {
 } from '@conciv/types/harness-types'
 import {SessionId as SessionIdMaker} from '@conciv/protocol/schema/session-id'
 import {anchorKey, chatMetadata, chatRuns, TRANSCRIPT_NAMESPACE} from '../../db/run-schema.js'
-import {drafts} from '../../db/schema.js'
+import {drafts, markers} from '../../db/schema.js'
+import {MarkerId} from '../../marker-id.js'
+import type {UsageSnapshot} from '@conciv/types/usage-types'
 import {sessions} from '@conciv/backend-app-api/core/session/sql'
 import type {ConcivDb} from '../../db/connection.js'
 import {realpathOrSelf, sameCwd} from '@conciv/harness/cwd'
 import {pageAfter} from '@conciv/harness/page'
 import type {EngineRuntime} from '../lib/logging.js'
 import {engineRuntimeErrors} from '@conciv/errors'
+import {Log} from '@internal/log'
 
 export type RowScope = {
   db: ConcivDb
@@ -687,8 +690,9 @@ function validRows<T>(schema: z.ZodType<T>, rows: unknown[], what: string, runti
     .map((row) => schema.safeParse(row))
     .filter((parsed) => {
       if (!parsed.success)
-        runtime.runFork(
-          Effect.logError('[core] a row failed its schema and is left out of the listing', {what, error: parsed.error}),
+        void runtime.runUnit(
+          'sessions.list',
+          Log.error('[core] a row failed its schema and is left out of the listing', {what, cause: parsed.error}),
         )
       return parsed.success
     })
@@ -727,4 +731,14 @@ function rowFacts(
 function readNativeRef(row: SessionRecord): NativeSessionRef | null {
   if (!row.harnessSessionId) return null
   return {harnessKind: row.harnessKind, cwd: row.cwd, nativeId: row.harnessSessionId}
+}
+
+export async function markNew(scope: RowScope, sessionId: SessionId): Promise<void> {
+  await Effect.runPromise(
+    scope.db.insert(markers).values({id: MarkerId.create(scope.ids), sessionId, afterMessageId: null, kind: 'new'}),
+  )
+}
+
+export async function recordSessionUsage(db: ConcivDb, sessionId: SessionId, usage: UsageSnapshot): Promise<void> {
+  await Effect.runPromise(db.update(sessions).set({usage, updatedAt: Date.now()}).where(eq(sessions.id, sessionId)))
 }

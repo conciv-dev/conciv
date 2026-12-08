@@ -4,6 +4,7 @@ import type {Context} from '@orpc/server'
 import type {EnrichContext} from 'evlog'
 import {z} from 'zod'
 import * as LogSettings from './log-settings.js'
+import {unitStorage} from './unit.js'
 
 export {getEvlogLogger as requestLogger, type EvlogLoggerContext} from '@orpc/evlog'
 export {EvlogLogger} from 'evlog/effect'
@@ -18,6 +19,7 @@ function titledRpcEvent({event}: EnrichContext): void {
 export function rpcEventsPlugin<T extends Context>(events: LogSettings.RpcEvents = {}): EvlogHandlerPlugin<T> {
   return new EvlogHandlerPlugin<T>({
     logAbort: true,
+    storage: unitStorage(),
     ...events,
     enrich: async (context) => {
       titledRpcEvent(context)

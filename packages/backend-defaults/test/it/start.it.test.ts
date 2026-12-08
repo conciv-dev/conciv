@@ -99,8 +99,16 @@ describe('start', () => {
       )
       .toContainEqual(expect.objectContaining({requestId: `reported by [REDACTED] in ${depPath}`}))
     expect(
-      (await before.logs.query({text: 'watcher started', where: 'source == "engine"', limit: 10})).events,
-    ).toContainEqual(expect.objectContaining({level: 'info', message: 'watcher started'}))
+      (await before.logs.query({text: 'watcher started', where: 'message == "plugins.activate"', limit: 10})).events,
+    ).toContainEqual(
+      expect.objectContaining({
+        message: 'plugins.activate',
+        data: expect.objectContaining({
+          action: 'plugins.activate',
+          requestLogs: expect.arrayContaining([expect.objectContaining({level: 'info', message: 'watcher started'})]),
+        }),
+      }),
+    )
     await before.logs.write({
       events: [
         {
@@ -159,10 +167,15 @@ describe('start', () => {
       from: {level: 'global', redact: 'global'},
     })
     const sinceRestart = (await after.logs.query({since: restartedAt, where: 'source == "engine"', limit: 500})).events
-    expect(sinceRestart).toContainEqual(expect.objectContaining({message: 'conciv: the engine started'}))
-    expect(JSON.stringify(sinceRestart.find((row) => row.message === 'conciv: the engine started'))).toContain(
-      '[REDACTED]',
-    )
+    const started = sinceRestart.find((row) => JSON.stringify(row.data).includes('conciv: the engine started'))
+    expect(started).toMatchObject({
+      message: 'engine.start',
+      data: {
+        action: 'engine.start',
+        requestLogs: expect.arrayContaining([expect.objectContaining({message: 'conciv: the engine started'})]),
+      },
+    })
+    expect(JSON.stringify(started)).toContain('[REDACTED]')
     expect(JSON.stringify(sinceRestart)).not.toContain('ada@example.com')
     await logged.setting({scope: 'project', namespace: 'conciv', key: 'logLevel', value: 'warn'})
     await expect
@@ -170,14 +183,21 @@ describe('start', () => {
       .toMatchObject({level: 'warn', redact: true, from: {level: 'project', redact: 'global'}})
     const atWarn = new Date().toISOString()
     await logged.session.tool('greet_effect').call({name: 'ada@example.com'})
-    const greeterRows = (await after.logs.query({text: 'greeter-effect', since: atWarn, limit: 10})).events
-    expect(greeterRows).toEqual([
-      expect.objectContaining({
-        level: 'warn',
-        message: 'greeter-effect greeted',
-        data: expect.objectContaining({name: '[REDACTED]'}),
-      }),
-    ])
+    await expect
+      .poll(async () => (await after.logs.query({text: 'greeter-effect', since: atWarn, limit: 10})).events)
+      .toEqual([
+        expect.objectContaining({
+          level: 'warn',
+          message: 'mcp.request',
+          data: expect.objectContaining({
+            action: 'mcp.request',
+            name: '[REDACTED]',
+            requestLogs: expect.arrayContaining([
+              expect.objectContaining({level: 'warn', message: 'greeter-effect greeted'}),
+            ]),
+          }),
+        }),
+      ])
 
     const pinned = await createEngine(
       {logLevel: 'info', logRedact: true},

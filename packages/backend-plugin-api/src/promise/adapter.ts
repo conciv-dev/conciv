@@ -28,6 +28,7 @@ import {define} from '../effect/plugin.js'
 import type {ToolFailures, ToolHooks} from '../effect/tool.js'
 import {AssertInput} from '../permission.js'
 import {adaptIntegration, LocationQuery} from './integration-adapter.js'
+import {Log} from '@internal/log'
 
 type HostRegistration = {readonly dispose: Effect.Effect<void>}
 type Registration = {readonly dispose: () => Promise<void>}
@@ -218,7 +219,9 @@ const rpcFromEffect = Effect.fn('Plugin.Rpc.fromEffect')(function* (host: HostRp
             async function deliver() {
               for await (const event of subscribe(name, {signal})) await handler(event)
             }
-            void deliver().catch((error: unknown) => run(Effect.logError(error)))
+            void deliver().catch((error: unknown) =>
+              run(Log.error('a plugin event handler failed', {event: name, cause: error})),
+            )
             return () => controller.abort()
           },
         },
@@ -597,7 +600,7 @@ const executePromiseTool = (tool: Info, input: unknown, context: Tool.Context) =
               )
             return signal
           },
-          progress: (update) => Effect.runPromise(context.progress(update), {signal: interrupted}),
+          progress: (update) => Effect.runPromiseWith(services)(context.progress(update), {signal: interrupted}),
           permission: {
             assert: (ask) =>
               Effect.runPromiseExitWith(services)(

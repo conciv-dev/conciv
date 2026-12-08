@@ -39,7 +39,7 @@ export function kept(logs: EffectiveLogs, level: LogLevel): boolean {
 }
 
 const CallSchema = z.object({
-  error: z.unknown(),
+  error: z.unknown().optional(),
   requestLogs: z.array(z.object({level: EventLevel})).optional(),
 })
 

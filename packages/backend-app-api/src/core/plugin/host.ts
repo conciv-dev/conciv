@@ -34,6 +34,7 @@ import type {Interface} from '../plugin.js'
 import type {BundlerRegistry} from './service.js'
 import type * as State from '../state.js'
 import {Log} from '@internal/log'
+import {unit} from '@internal/log/server'
 
 const mutable = <T>(value: T) => value as DeepMutable<T>
 type RpcEvent = Event.Payload & {
@@ -324,7 +325,8 @@ export const make = Effect.fn('PluginHost.make')(function* (
         deliver(input.id, input.sessionID, input.notice).pipe(
           Effect.provideService(Job.Service, jobs),
           Effect.provideService(Session.Service, sessions),
-          Effect.catchCause((cause) => Log.warn(`Job ${input.id} could not reach its session`, {cause})),
+          Effect.catchCause((cause) => Log.warn('a job could not reach its session', {jobId: input.id, cause})),
+          unit('job.deliver', {fields: {jobId: input.id}}),
         ),
     },
     session: {

@@ -201,13 +201,11 @@ export const layer = Layer.effect(
         Option.filter((failure) => failure instanceof Error),
         Option.map(describeLoadFailure),
       )
-      yield* Log.warn(
-        Option.getOrElse(tagged, () => 'failed to load plugin'),
-        {
-          'plugin.id': plugin.id,
-          cause: exit.cause,
-        },
-      )
+      yield* Log.warn('failed to load plugin', {
+        'plugin.id': plugin.id,
+        detail: Option.getOrUndefined(tagged),
+        cause: exit.cause,
+      })
       return {error: Option.getOrElse(tagged, () => Cause.pretty(exit.cause))} as const
     })
 

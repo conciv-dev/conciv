@@ -1,4 +1,5 @@
 import {asc, eq, or} from 'drizzle-orm'
+import {unit} from '@internal/log/server'
 import {Array, Cause, Clock, Deferred, Effect, Exit, Layer, Ref, Scope, SynchronizedRef} from 'effect'
 import * as Identifier from '@conciv/protocol/schema/identifier'
 import * as SessionMessage from '@conciv/protocol/schema/session-message'
@@ -277,6 +278,7 @@ const make = Effect.gen(function* () {
             Effect.exit,
             Effect.flatMap((exit) => settle(input.id, result.job, exit)),
             Effect.asVoid,
+            unit(`job.${input.type}`, {fields: {jobId: input.id}}),
             Effect.forkIn(result.job.scope, {startImmediately: true}),
           )
         return result.info

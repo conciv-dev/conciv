@@ -57,7 +57,8 @@ async function loadNativePage(
     )
     return {harnessKind: harness.id, page: listed}
   } catch (error) {
-    chat.runtime.runFork(
+    void chat.runtime.runUnit(
+      'sessions.list',
       Log.error('[core] listing the native sessions failed, its sessions list from their rows', {
         harness: harness.id,
         cause: error,
@@ -77,7 +78,8 @@ async function loadNativeMeta(chat: ChatContext, row: SessionRecord): Promise<Ha
     )
     return meta ?? undefined
   } catch (error) {
-    chat.runtime.runFork(
+    void chat.runtime.runUnit(
+      'sessions.list',
       Log.error('[core] reading a native session failed', {harness: row.harnessKind, nativeId, cause: error}),
     )
     return undefined
@@ -106,7 +108,8 @@ async function loadTranscriptTail(
     return nullWhenFirstPageEmpty(page, options.before)
   } catch (error) {
     if (options.signal?.aborted) throw error
-    chat.runtime.runFork(
+    void chat.runtime.runUnit(
+      'sessions.list',
       Log.error('[core] previewing a native session failed', {harness: harnessKind, nativeId, cause: error}),
     )
     return null
@@ -194,7 +197,9 @@ export function buildHarnessMeta(harness: HarnessAdapter): HarnessMeta {
 
 function recoverWith<A>(harness: HarnessAdapter, fallback: A) {
   return (error: EvlogError) =>
-    Log.warn(`[core] ${error.message}`, {harness: harness.id, cause: error}).pipe(Effect.as(fallback))
+    Log.warn('[core] a harness session read failed, using the fallback', {harness: harness.id, cause: error}).pipe(
+      Effect.as(fallback),
+    )
 }
 
 function listMenuModels(harness: HarnessAdapter) {

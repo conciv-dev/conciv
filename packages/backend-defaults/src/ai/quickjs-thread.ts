@@ -86,7 +86,9 @@ export function openPool(runtime: EngineRuntime): OpenPool {
     maxThreads: Math.max(2, availableParallelism()),
     idleTimeout: SPARE_IDLE_MS,
   })
-  pool.on('error', (error: Error) => runtime.runFork(Log.error('[ai] the QuickJS worker failed', {cause: error})))
+  pool.on('error', (error: Error) =>
+    runtime.forkUnit('codemode.worker', Log.error('[ai] the QuickJS worker failed', {cause: error})),
+  )
   return {pool, closed: new AbortController()}
 }
 
@@ -101,7 +103,8 @@ export async function closePool(open: OpenPool, runtime: EngineRuntime, passes =
     await closePool(open, runtime, passes - 1)
     return
   }
-  runtime.runFork(
+  void runtime.runUnit(
+    'codemode.run',
     Log.warn('[ai] the QuickJS pool still held workers after shutting down; terminating them', {workers: left.length}),
   )
   await Promise.all(left.map(async (thread) => thread.terminate()))
@@ -191,7 +194,7 @@ function waitForExit(thread: Worker): Promise<void> {
 
 function workerFailure(error: unknown, runtime: EngineRuntime): ExecutionResult {
   const {name, message} = error instanceof Error ? error : {name: 'WorkerError', message: String(error)}
-  runtime.runFork(Log.error('[ai] the QuickJS worker failed', {name, message}))
+  void runtime.runUnit('codemode.run', Log.error('[ai] the QuickJS worker failed', {name, message}))
   return failure(name, message)
 }
 

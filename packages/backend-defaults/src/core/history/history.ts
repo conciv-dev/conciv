@@ -148,7 +148,7 @@ export function layer(retention: Retention) {
         Effect.withSpan('core.history.cleanup'),
       )
 
-      yield* forkRetentionCleanup(retention, cleanup)
+      yield* forkRetentionCleanup('history.cleanup', retention, cleanup)
 
       return Service.of({read, append})
     }),

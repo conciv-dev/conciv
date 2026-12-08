@@ -1,4 +1,3 @@
-import {Effect} from 'effect'
 import type {SessionId} from '@conciv/types/chat-types'
 import type {EngineStaleness} from '@conciv/protocol'
 import type {ChatPlane} from '../../backend-defaults.js'
@@ -7,6 +6,7 @@ import type {EngineRuntime} from '../lib/logging.js'
 import type {SessionPrimitives} from './primitives.js'
 import {readMirroredCall, type OutsideCalls} from './outside-calls.js'
 import type {CoreRuntime, EngineScope, SessionScope} from './scope-types.js'
+import {Log} from '@internal/log'
 
 export type CoreRuntimeDeps = {
   primitives: SessionPrimitives
@@ -35,7 +35,10 @@ function makeSessionScope(deps: CoreRuntimeDeps, id: SessionId): SessionScope {
       events: (signal) =>
         caughtUpThenLive(
           stream.events(id, signal),
-          async () => [...(await deps.plane.catchUp(id)), ...(await Effect.runPromise(deps.outsideCalls.running(id)))],
+          async () => [
+            ...(await deps.plane.catchUp(id)),
+            ...(await deps.runtime.runUnit('session.subscribe', deps.outsideCalls.running(id))),
+          ],
           deps.runtime,
         ),
     },
@@ -48,7 +51,7 @@ function makeSessionScope(deps: CoreRuntimeDeps, id: SessionId): SessionScope {
       stop: async (runIds) => {
         const outside = (runIds ?? []).flatMap((runId) => readMirroredCall(runId) ?? [])
         if (outside.length > 0 && outside.length === runIds?.length)
-          return {ok: true, stopped: await Effect.runPromise(deps.outsideCalls.stop(id, outside))}
+          return {ok: true, stopped: await deps.runtime.runUnit('session.stop', deps.outsideCalls.stop(id, outside))}
         const {stopped} = await deps.plane.stop(id, runIds)
         const interrupted = await deps.interruptIdle(id, stopped)
         const cancelled = await deps.cancelCodeModeJobs(id)
@@ -71,7 +74,10 @@ async function* caughtUpThenLive(
 ): AsyncGenerator<ChatEvent> {
   const first = live.next()
   const caught = await missed().catch((error: unknown): ChatEvent[] => {
-    runtime.runFork(Effect.logError('[core] reading what a new subscriber missed failed', {error}))
+    void runtime.runUnit(
+      'session.subscribe',
+      Log.error('[core] reading what a new subscriber missed failed', {cause: error}),
+    )
     return []
   })
   yield* caught

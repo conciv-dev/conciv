@@ -68,7 +68,8 @@ export function loadIsolateDriver(runtime: EngineRuntime): CodeDriver | null {
       runtime,
     )
   } catch (error) {
-    runtime.runFork(
+    void runtime.runUnit(
+      'codemode.run',
       Log.error('[ai] the code mode driver failed to start', {driver: '@tanstack/ai-isolate-quickjs', cause: error}),
     )
     return null
@@ -82,8 +83,12 @@ export function stoppedWith(driver: IsolateDriver, signal: AbortSignal, runtime:
       const stop = () =>
         void context
           .dispose()
-          .catch((error: unknown) =>
-            runtime.runFork(Log.error('[ai] stopping a code mode program failed', {cause: error})),
+          .catch(
+            (error: unknown) =>
+              void runtime.runUnit(
+                'codemode.run',
+                Log.error('[ai] stopping a code mode program failed', {cause: error}),
+              ),
           )
       signal.addEventListener('abort', stop, {once: true})
       if (signal.aborted) stop()

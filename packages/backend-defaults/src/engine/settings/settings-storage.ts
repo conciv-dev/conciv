@@ -16,6 +16,7 @@ import type {LogSources} from '@conciv/home/log-settings'
 import type {EngineRuntime} from '../lib/logging.js'
 import {engineRuntimeErrors} from '@conciv/errors'
 import {Log} from '@internal/log'
+import {promiseInUnit} from '@internal/log/server'
 
 const WRITE_DEBOUNCE_MS = 100
 
@@ -114,14 +115,19 @@ type SettingsFile = Awaited<ReturnType<typeof openSettingsFile>>
 
 async function openSettingsFile(storage: Storage, key: string, generation: string, runtime: EngineRuntime) {
   const value = await readSaved(storage, key).catch((error: unknown) => {
-    runtime.runFork(
+    void runtime.runUnit(
+      'settings.read',
       Log.warn('[core] a settings file is unreadable, starting empty until the next change', {key, cause: error}),
     )
     return {}
   })
   const state = createSharedState<SettingsSnapshot>({initialValue: {generation, version: 0, value}})
   const write = debounce(
-    (snapshot: SettingsSnapshot) => writeSaved(storage, key, snapshot.value, runtime),
+    (snapshot: SettingsSnapshot) =>
+      runtime.runOwnUnit(
+        'settings.write',
+        promiseInUnit(() => writeSaved(storage, key, snapshot.value, runtime)),
+      ),
     WRITE_DEBOUNCE_MS,
   )
   state.on('updated', (snapshot) => write(snapshot))
@@ -178,6 +184,6 @@ async function writeSaved(
   try {
     await storage.setItem(key, `${JSON.stringify(value, null, 2)}\n`)
   } catch (error) {
-    runtime.runFork(Log.error('[core] writing a settings file failed', {key, cause: error}))
+    void runtime.runUnit('settings.write', Log.error('[core] writing a settings file failed', {key, cause: error}))
   }
 }

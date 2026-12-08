@@ -9,6 +9,7 @@ import * as Skill from '@conciv/backend-app-api/core/skill'
 import * as SkillFile from './skill-file.js'
 import * as SkillScan from './skill-scan.js'
 import {Log} from '@internal/log'
+import {unit} from '@internal/log/server'
 
 type Source = Skill.DirectorySource
 
@@ -136,7 +137,7 @@ export const Plugin = define({
     const updates = yield* PubSub.subscribe(changes)
     yield* Stream.fromSubscription(updates).pipe(
       Stream.debounce('100 millis'),
-      Stream.runForEach((file) => refresh(file).pipe(Effect.andThen(ctx.skill.reload()))),
+      Stream.runForEach((file) => refresh(file).pipe(Effect.andThen(ctx.skill.reload()), unit('skills.rescan'))),
       Effect.forkScoped({startImmediately: true}),
     )
     yield* refresh()

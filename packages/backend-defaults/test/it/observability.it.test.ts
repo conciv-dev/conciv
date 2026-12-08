@@ -11,6 +11,7 @@ import {effectiveLogs, type EffectiveLogs, type LogLevel as Level} from '@conciv
 import {test} from '../utils/engine-parts.js'
 import {startCollector} from '../utils/otlp-collector.js'
 import {Log} from '@internal/log'
+import {linesRuntime} from '../utils/runtime.js'
 
 describe('engine spans', () => {
   const JsonRpcErrorSchema = z.object({error: z.object({code: z.number()})})
@@ -72,7 +73,7 @@ describe('engine spans', () => {
       const bridge = await askingToolProvisioner(
         async () => ({allowed: false, message: 'no asks here'}),
         observability.tracer,
-        {runFork: () => undefined},
+        linesRuntime(),
       ).provision([], {threadId: 'spans-bridge', provider: 'local-process'})
       try {
         const headers = {authorization: `Bearer ${bridge.token}`}

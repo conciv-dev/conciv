@@ -47,6 +47,7 @@ import {
   nativeIdFor,
   recordActivity,
   recordNativeId,
+  recordSessionUsage,
   sweepEmptyRows,
   type RowScope,
 } from './sessions/session-rows.js'
@@ -59,7 +60,6 @@ import {
   type SessionPort,
   type UnavailableTool,
 } from '../backend-defaults.js'
-import {eq} from 'drizzle-orm'
 import {differenceBy, memoize} from 'es-toolkit'
 import {
   Cause,
@@ -83,10 +83,8 @@ import type {Plugin as EffectPlugin, Services} from '@conciv/backend-plugin-api/
 import {makeCallContext, type ChatContext, type PluginHost, type RpcDeps} from './api/rpc/mount.js'
 import {readModel} from '../db/read-model.js'
 import {openDb, type ConcivDb} from '../db/connection.js'
-import {sessions} from '@conciv/backend-app-api/core/session/sql'
 import {createSettingsStorage, settingsOnDisk} from './settings/settings-storage.js'
 import {savedLogs} from '@conciv/home/log-settings'
-import type {UsageSnapshot} from '@conciv/types/usage-types'
 import mcpApp, {type McpVars} from './api/mcp.js'
 import {makeOutsideCalls} from './runtime/outside-calls.js'
 import {readTabRows, tabOpen, type TabRowDeps} from './api/tab-rows.js'
@@ -135,7 +133,7 @@ import {writePrivateFile} from './lib/dev-endpoint.js'
 import type {EngineRuntime} from './lib/logging.js'
 import {ORPCInstrumentation} from '@orpc/opentelemetry'
 import type {RequestLogger} from 'evlog'
-import {LogSettings} from '@internal/log/server'
+import {contextUnitRuntime, LogSettings, promiseInUnit, requestUnits, unit} from '@internal/log/server'
 import * as LogStore from '../util/observability/log-store.js'
 import type {SimulationParts} from './lib/simulation.js'
 import {
@@ -148,6 +146,7 @@ import {
   type CodeModeJob,
   type CodeModeWait,
 } from '../code-mode-job.js'
+import {Log} from '@internal/log'
 
 type ServeBindings = Parameters<ServeFetch>[1]
 
@@ -168,7 +167,10 @@ async function writeSaved(path: string, models: HarnessModel[], runtime: EngineR
   try {
     await writePrivateFile(path, JSON.stringify(models))
   } catch (error) {
-    runtime.runFork(Effect.logError('[core] the model list could not be saved', {path, error}))
+    void runtime.runUnit(
+      'harness.models-refresh',
+      Log.error('[core] the model list could not be saved', {path, cause: error}),
+    )
   }
 }
 
@@ -199,17 +201,17 @@ export async function withSavedModels(
       })
     return state.refreshing
   }
-  const refreshLogged = Effect.tryPromise({try: refresh, catch: (error) => error}).pipe(
+  const refreshLogged = promiseInUnit(refresh).pipe(
     Effect.asVoid,
     Effect.catch((error) =>
       signal.aborted
         ? Effect.void
-        : Effect.logError('[core] the model list could not be refreshed', {harness: adapter.id, error}),
+        : Log.error('[core] the model list could not be refreshed', {harness: adapter.id, cause: error}),
     ),
   )
   function models(): Promise<HarnessModel[]> {
     if (state.saved === null) return refresh()
-    runtime.runFork(refreshLogged)
+    runtime.forkUnit('harness.models-refresh', refreshLogged)
     return Promise.resolve(state.saved)
   }
   async function settled(): Promise<void> {
@@ -310,10 +312,6 @@ async function availableHarnesses(
   return [boot, ...others]
 }
 
-async function recordSessionUsage(db: ConcivDb, sessionId: SessionId, usage: UsageSnapshot): Promise<void> {
-  await Effect.runPromise(db.update(sessions).set({usage, updatedAt: Date.now()}).where(eq(sessions.id, sessionId)))
-}
-
 function sessionPort(
   db: ConcivDb,
   rows: RowScope,
@@ -388,7 +386,10 @@ function composeRoutes(
   const app = new Hono<{Variables: CoreVars; Bindings: ServeBindings}>()
     .onError((error, c) => {
       if (error instanceof HTTPException) return c.json({message: error.message}, error.status)
-      deps.runtime.runFork(Effect.logError('[core] unhandled route error', {path: c.req.path, error}))
+      void deps.runtime.runUnit(
+        'http.request',
+        Log.error('[core] unhandled route error', {path: c.req.path, cause: error}),
+      )
       return c.json({message: 'internal error'}, 500)
     })
     .use(async (c, next) => {
@@ -413,7 +414,8 @@ function composeRoutes(
       RPC_WS_PATH,
       rpcWebsocketRoute(rpc, {
         upgrade: upgradeWebSocket,
-        onError: (message) => deps.runtime.runFork(Effect.logError(message)),
+        onError: (message) =>
+          void deps.runtime.runUnit('rpc.socket', Log.error('the rpc socket failed', {detail: message})),
         gate: (c) => rpcSocketGate(deps.trust, c.req.url),
         callContext: deps.callContext,
         events: deps.events,
@@ -561,8 +563,8 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
   const observability = givenObservability ?? (await startOwnObservability())
   const releaseObservability = (): Promise<void> | undefined =>
     givenObservability === undefined ? observability.dispose() : undefined
+  const earlyRuntime = contextUnitRuntime(observability.context)
   const tracer = observability.tracer
-  const earlyRuntime: EngineRuntime = {runFork: Effect.runForkWith(observability.context)}
   const appEnv = await runWithProvider(configProvider, readAppEnv(opts.home, earlyRuntime)).catch(
     async (error: unknown) => {
       await releaseObservability()
@@ -599,32 +601,34 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
       Effect.timeoutOrElse({
         duration: opts.stopGraceMs ?? GROUP_EXIT_TIMEOUT_MS,
         orElse: () =>
-          Effect.logWarning('[core] the model listing did not end when the engine stopped; closing without it', {
+          Log.warn('[core] the model listing did not end when the engine stopped; closing without it', {
             harness: listing.harness.id,
           }),
       }),
     )
   const endListings = async (): Promise<void> => {
     engineLife.abort(engineRuntimeErrors.ENGINE_STOPPED())
-    await Effect.runPromiseWith(observability.context)(
+    await earlyRuntime.runUnit(
+      'engine.stop',
       Effect.forEach(listings, endListing, {concurrency: 'unbounded', discard: true}),
     )
   }
   const staleness = async (): Promise<EngineStaleness> => opts.staleness?.() ?? engineStaleness()
-  const home = await Effect.runPromiseWith(observability.context)(
+  const home = await earlyRuntime.runUnit(
+    'engine.start',
     openHomeDatabase(appEnv.home).pipe(
       Effect.map((opened): HomeDatabase => ({ok: true, ...opened})),
       Effect.catch((error) =>
-        Effect.logError('conciv: the home could not be opened; stored credentials are unavailable', {
+        Log.error('conciv: the home could not be opened; stored credentials are unavailable', {
           home: appEnv.home,
-          error,
+          cause: error,
         }).pipe(Effect.as<HomeDatabase>({ok: false, error})),
       ),
     ),
   )
   const closeHome = () => closeHomeDatabase(home)
-  const dbScope = Effect.runSync(Scope.make())
-  const closeDb = () => Effect.runPromise(Scope.close(dbScope, Exit.void))
+  const dbScope = Scope.makeUnsafe()
+  const closeDb = () => earlyRuntime.runUnit('engine.stop', Scope.close(dbScope, Exit.void))
   const failedStart =
     (steps: ShutdownStep[]) =>
     async (error: unknown): Promise<never> => {
@@ -632,14 +636,17 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
         [endListings, ...steps, () => browsers.close(), closeDb, closeHome, releaseObservability],
         'conciv: disposing after a failed start failed',
       ).catch((failure: unknown) =>
-        earlyRuntime.runFork(Effect.logError('[core] cleanup after a failed start failed', {failure})),
+        earlyRuntime.runUnit('engine.start', Log.error('[core] cleanup after a failed start failed', {cause: failure})),
       )
       throw error
     }
   const db = await inSpan(tracer, 'Engine.openDatabase', {}, () =>
-    Effect.runPromise(openDb(opts.cfg.stateRoot).pipe(Scope.provide(dbScope))),
+    earlyRuntime.startOutsideUnits(openDb(opts.cfg.stateRoot).pipe(Scope.provide(dbScope))),
   ).catch(failedStart([]))
-  await Effect.runPromiseWith(observability.context)(LogStore.Service.use((store) => store.bind(db)))
+  await earlyRuntime.runUnit(
+    'engine.start',
+    LogStore.Service.use((store) => store.bind(db)),
+  )
   const planeRef: {current: ChatPlane | null} = {current: null}
 
   const systemPromptText = opts.systemPromptText ?? opts.cfg.systemPrompt
@@ -655,7 +662,7 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
     db,
     harnessKind: harness.id,
     cwd: opts.cwd,
-    publishCreated: (born) => pluginHost.runPromise(publishCreated(born)),
+    publishCreated: (born) => pluginHost.runUnit('session.create', publishCreated(born)),
     ids: opts.ids,
   }
   const harnessFor = async (sessionId: SessionId): Promise<HarnessAdapter> => {
@@ -674,41 +681,49 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
     makeServerHarness(await harnessFor(sessionId), opts.cwd)
 
   const idleFailed = async (sessionId: SessionId, runId: string, error: unknown): Promise<void> => {
-    pluginHost.runFork(Effect.logError('[core] the experimental.idle hook failed', {sessionId, runId, error}))
-    const message = error instanceof Error ? error.message : String(error)
-    await plane.recordRunError(sessionId, runId, message).catch((recordError: unknown) =>
-      pluginHost.runFork(
-        Effect.logError('[core] recording the experimental.idle failure failed', {
-          sessionId,
-          runId,
-          error: recordError,
-        }),
-      ),
+    await pluginHost.runUnit(
+      'chat.idle',
+      Log.error('[core] the experimental.idle hook failed', {sessionId, runId, cause: error}),
     )
+    const message = error instanceof Error ? error.message : String(error)
+    await plane
+      .recordRunError(sessionId, runId, message)
+      .catch((recordError: unknown) =>
+        pluginHost.runUnit(
+          'chat.idle',
+          Log.error('[core] recording the experimental.idle failure failed', {sessionId, runId, cause: recordError}),
+        ),
+      )
     stream.publish(sessionId, idleFailedEvent.create({runId}))
   }
   const onRunStart = async (sessionId: SessionId): Promise<void> => {
     await pluginHost
-      .runPromise(publishRunStart(sessionId))
+      .runUnit('chat.turn', publishRunStart(sessionId))
       .catch((error: unknown) =>
-        pluginHost.runFork(Effect.logError('[core] publishing the start of a run failed', {sessionId, error})),
+        pluginHost.runUnit(
+          'chat.turn',
+          Log.error('[core] publishing the start of a run failed', {sessionId, cause: error}),
+        ),
       )
   }
   const onRunEnd = async (sessionId: SessionId, run: RunLifecycle): Promise<void> => {
     await pluginHost
-      .runPromise(
+      .runUnit(
+        'chat.turn',
         publishRunEnd(sessionId, run, planeRef.current === null || engineLife.signal.aborted ? 'shutdown' : 'user'),
       )
       .catch((error: unknown) =>
-        pluginHost.runFork(
-          Effect.logError('[core] publishing how the run ended failed', {sessionId, runId: run.runId, error}),
+        pluginHost.runUnit(
+          'chat.turn',
+          Log.error('[core] publishing how the run ended failed', {sessionId, runId: run.runId, cause: error}),
         ),
       )
     if (run.phase === 'completed') await idleOrWake(sessionId, run.runId)
   }
   const runIdle = async (sessionId: SessionId, runId: string): Promise<void> => {
     const idled = await pluginHost
-      .runPromiseExit(
+      .runUnitExit(
+        'chat.idle',
         FiberMap.run(
           idleTriggers,
           sessionId,
@@ -717,7 +732,7 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
               sessionId: SessionSchema.Id.make(sessionId),
               background: [],
             }),
-          ),
+          ).pipe(unit('chat.idle')),
           {onlyIfMissing: true},
         ).pipe(Effect.flatMap(Fiber.join)),
       )
@@ -731,9 +746,15 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
   }
   const inboxWaiting = (sessionId: SessionId): Promise<boolean> =>
     pluginHost
-      .runPromise(Database.Service.use((database) => SessionInbox.has(database.db, sessionId, 'input')))
-      .catch((error: unknown) => {
-        pluginHost.runFork(Effect.logError('[core] the session inbox could not be read', {sessionId, error}))
+      .runUnit(
+        'chat.turn',
+        Database.Service.use((database) => SessionInbox.has(database.db, sessionId, 'input')),
+      )
+      .catch(async (error: unknown) => {
+        await pluginHost.runUnit(
+          'chat.turn',
+          Log.error('[core] the session inbox could not be read', {sessionId, cause: error}),
+        )
         return false
       })
   const wakeAfterRun = (sessionId: SessionId): void => {
@@ -743,7 +764,10 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
       .settled(sessionId)
       .then(() => current.wake(sessionId))
       .catch((error: unknown) =>
-        pluginHost.runFork(Effect.logError('[core] the session inbox could not wake', {sessionId, error})),
+        pluginHost.forkUnit(
+          'chat.turn',
+          Log.error('[core] the session inbox could not wake', {sessionId, cause: error}),
+        ),
       )
   }
   const sessionModel = (sessionId: SessionId): Promise<string | null> => readModel(db, sessionId)
@@ -766,7 +790,8 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
       return settings.effectiveLogs(opts.cfg.logs)
     },
     queryLogs: (input) =>
-      pluginHost.runPromise(
+      pluginHost.runUnit(
+        'logs.query',
         Effect.gen(function* () {
           const parsed = yield* parseInput(LogsQueryInput, input)
           const found = yield* LogStore.queryStored(yield* LogStore.Service, yield* LogSettings.Service, parsed)
@@ -777,7 +802,7 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
 
   const inspectable = await settings.inspectable().catch(failedStart([settings.close]))
   const logSettings = Context.get(observability.context, LogSettings.Service)
-  await Effect.runPromiseWith(observability.context)(logSettings.follow(settings.logs(opts.cfg.logs)))
+  await earlyRuntime.startOutsideUnits(logSettings.follow(settings.logs(opts.cfg.logs)))
   const closeSettings = (): Promise<void> => settings.close()
   const startPlugins = (): PluginRuntime => {
     assertUniqueCapabilityNames([['a conciv assist tool', concivSandboxToolNames()]])
@@ -815,27 +840,26 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
       closeSettings,
     ])
   await inSpan(tracer, 'Engine.buildPluginHost', {}, () => pluginHost.context()).catch(startFailed([]))
-  const hubScope = await pluginHost.runPromise(Scope.fork(pluginHost.scope, 'sequential')).catch(startFailed([]))
+  const hubScope = Scope.forkUnsafe(pluginHost.scope, 'sequential')
   await pluginHost
-    .runPromise(
+    .startOutsideUnits(
       FiberHandle.make().pipe(
-        Effect.flatMap((hubUpdate) => FiberHandle.run(hubUpdate, appEnv.hub.refresh)),
+        Effect.flatMap((hubUpdate) => FiberHandle.run(hubUpdate, appEnv.hub.refresh.pipe(unit('hub.refresh')))),
         Scope.provide(hubScope),
       ),
     )
     .catch(startFailed([]))
-  const logListenersScope = await pluginHost
-    .runPromise(Scope.fork(pluginHost.scope, 'sequential'))
+  const logListenersScope = Scope.forkUnsafe(pluginHost.scope, 'sequential')
+  const runLogListener = await earlyRuntime
+    .startOutsideUnits(FiberSet.makeRuntime().pipe(Scope.provide(logListenersScope)))
     .catch(startFailed([]))
-  const runLogListener = await Effect.runPromiseWith(observability.context)(
-    FiberSet.makeRuntime().pipe(Scope.provide(logListenersScope)),
-  ).catch(startFailed([]))
-  const idleScope = await pluginHost.runPromise(Scope.fork(pluginHost.scope, 'sequential')).catch(startFailed([]))
+  const idleScope = Scope.forkUnsafe(pluginHost.scope, 'sequential')
   const idleTriggers = await pluginHost
-    .runPromise(FiberMap.make<SessionId>().pipe(Scope.provide(idleScope)))
+    .startOutsideUnits(FiberMap.make<SessionId>().pipe(Scope.provide(idleScope)))
     .catch(startFailed([]))
   const interruptIdle = (sessionId: SessionId, stopped: boolean): Promise<boolean> =>
-    pluginHost.runPromise(
+    pluginHost.runUnit(
+      'chat.idle',
       FiberMap.has(idleTriggers, sessionId).pipe(
         Effect.tap((running) => (running ? FiberMap.remove(idleTriggers, sessionId) : Effect.void)),
         Effect.tap((running) =>
@@ -850,17 +874,19 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
       ),
     )
   const reportToolCollision = memoize((name: string) =>
-    pluginHost.runFork(
-      Effect.logError('[core] a plugin tool is left out: a built-in capability already has that name', {name}),
+    pluginHost.runUnit(
+      'tools.list',
+      Log.error('[core] a plugin tool is left out: a built-in capability already has that name', {name}),
     ),
   )
   const reportUnavailable = memoize(
     (tool: UnavailableTool) =>
-      pluginHost.runFork(
-        Effect.logError('[core] a tool is left out of the tool list', {
+      pluginHost.runUnit(
+        'tools.list',
+        Log.error('[core] a tool is left out of the tool list', {
           name: tool.name,
           code: tool.error.code,
-          error: tool.error,
+          cause: tool.error,
         }),
       ),
     {getCacheKey: (tool) => `${tool.name}\u0000${tool.error.code ?? ''}`},
@@ -868,9 +894,9 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
   const withPluginTools = async (sessionId: SessionId, capabilities: CodeCapability[]): Promise<CodeCapability[]> =>
     toolDomainCapabilities(
       capabilities,
-      await pluginHost.runPromise(currentToolDomain(sessionId)),
+      await pluginHost.runUnit('tools.list', currentToolDomain(sessionId)),
       currentToolDomain(sessionId),
-      (effect, signal) => pluginHost.runPromiseExit(effect, {signal}),
+      (effect, signal) => pluginHost.runUnitExit('tool.call', effect, {signal}),
       reportToolCollision,
     )
 
@@ -896,16 +922,17 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
     ask: HarnessPermissionAsk,
     signal: AbortSignal,
   ): Promise<HarnessPermissionVerdict> => {
-    const asked = await pluginHost.runPromiseExit(askForHarness(sessionId, ask), {signal})
+    const asked = await pluginHost.runUnitExit('permission.ask', askForHarness(sessionId, ask), {signal})
     if (Exit.isSuccess(asked)) return asked.value
     if (!Cause.hasInterruptsOnly(asked.cause))
-      pluginHost.runFork(
-        Effect.logError('[core] the permission ask failed', {sessionId, error: Cause.squash(asked.cause)}),
+      await pluginHost.runUnit(
+        'permission.ask',
+        Log.error('[core] the permission ask failed', {sessionId, cause: Cause.squash(asked.cause)}),
       )
     return {allowed: false, message: 'The ask ended before the user answered it.'}
   }
-  const programsScope = await pluginHost.runPromise(Scope.fork(pluginHost.scope, 'sequential'))
-  const programs = await pluginHost.runPromise(
+  const programsScope = Scope.forkUnsafe(pluginHost.scope, 'sequential')
+  const programs = await pluginHost.startOutsideUnits(
     makeCodeModePrograms(
       async (sessionID, program) => {
         await planeRef.current?.saveProgram(sessionID, program)
@@ -916,9 +943,9 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
     ).pipe(Scope.provide(programsScope)),
   )
   const codeModeJob: CodeModeJob = (input) =>
-    pluginHost.runPromise(runCodeModeJob(opts.ids, programs, input), {signal: input.signal})
+    pluginHost.runUnit('codemode.run', runCodeModeJob(opts.ids, programs, input), {signal: input.signal})
   const codeModeWait: CodeModeWait = (sessionID, ids, caller, emit) =>
-    pluginHost.runPromise(waitSessionJobs(sessionID, ids, WAIT_JOBS_MS, caller, programs, emit))
+    pluginHost.runUnit('codemode.wait', waitSessionJobs(sessionID, ids, WAIT_JOBS_MS, caller, programs, emit))
   const plane = await inSpan(tracer, 'Engine.createChatPlane', {}, () =>
     createChatPlane({
       cwd: opts.cwd,
@@ -940,7 +967,7 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
       promptHooked: plugins.promptHooked,
       context: plugins.context,
       pluginInstructions: (sessionId, reset, inventory) =>
-        pluginHost.runPromise(pluginInstructions(sessionId, reset, inventory)),
+        pluginHost.runUnit('chat.turn', pluginInstructions(sessionId, reset, inventory)),
       firstOutputTimeoutMs: opts.firstChunkTimeoutMs,
       firstStartTimeoutMs: opts.firstStartTimeoutMs,
       uiCallWaitMs: opts.uiCallWaitMs,
@@ -950,7 +977,8 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
       driver,
       askPermission,
       openPermissions: (sessionId) =>
-        pluginHost.runPromise(
+        pluginHost.runUnit(
+          'chat.turn',
           Permission.Service.use((permission) => permission.forSession(SessionSchema.Id.make(sessionId))).pipe(
             Effect.map((requests) => new Set<string>(requests.map((request) => request.id))),
           ),
@@ -959,10 +987,11 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
       ids: opts.ids,
       codeModeJob,
       codeModeWait,
-      livePrograms: () => pluginHost.runPromise(liveProgramJobs(programs)),
+      livePrograms: () => pluginHost.runUnit('chat.turn', liveProgramJobs(programs)),
       inbox: {
         promote: (sessionId) =>
-          pluginHost.runPromise(
+          pluginHost.runUnit(
+            'chat.turn',
             Effect.gen(function* () {
               const database = yield* Database.Service
               const bus = yield* Bus.Service
@@ -974,7 +1003,7 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
   ).catch(startFailed([]))
   planeRef.current = plane
   await pluginHost
-    .runPromise(
+    .startOutsideUnits(
       followPermissionRows({
         show: (sessionId, chunk) => stream.publish(sessionId, chunk),
         store: (sessionId, chunk) => plane.storeActivity(sessionId, chunk),
@@ -995,9 +1024,9 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
     tracer,
   }
 
-  const outsideScope = await pluginHost.runPromise(Scope.fork(pluginHost.scope, 'sequential')).catch(startFailed([]))
+  const outsideScope = Scope.forkUnsafe(pluginHost.scope, 'sequential')
   const outsideCalls = await pluginHost
-    .runPromise(makeOutsideCalls.pipe(Scope.provide(outsideScope)))
+    .startOutsideUnits(makeOutsideCalls.pipe(Scope.provide(outsideScope)))
     .catch(startFailed([]))
   const runtime = makeCoreRuntime({
     primitives,
@@ -1005,7 +1034,7 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
     model: sessionModel,
     staleness,
     interruptIdle,
-    cancelCodeModeJobs: (sessionId) => pluginHost.runPromise(cancelCodeModeJobs(sessionId)),
+    cancelCodeModeJobs: (sessionId) => pluginHost.runUnit('codemode.cancel', cancelCodeModeJobs(sessionId)),
     outsideCalls,
     runtime: pluginHost,
   })
@@ -1019,7 +1048,9 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
     const deleted = (row?.deletedAt ?? null) !== null
     if (opts.cfg.hubAccess === 'open' && !deleted) return null
     if (row === null || deleted) return `session "${scope.id}" does not exist`
-    const exit = await pluginHost.runPromiseExit(assertOutsideAgent(scope.id, client ?? UNNAMED_CLIENT), {signal})
+    const exit = await pluginHost.runUnitExit('mcp.request', assertOutsideAgent(scope.id, client ?? UNNAMED_CLIENT), {
+      signal,
+    })
     return readOutsideRefusal(exit, client)
   }
 
@@ -1051,6 +1082,7 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
     hubRefusal: hub.refusal,
     staleness,
     runtime: pluginHost,
+    requestUnit: requestUnits(logSettings),
     ids: opts.ids,
     codeModeJob,
     codeModeWait,
@@ -1085,7 +1117,7 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
     hub,
     assist: (sessionId) => concivSandboxTools(makeToolCtx(sessionId)),
     answerPermission: (sessionId, requestId, reply) =>
-      pluginHost.runPromise(answerPermission(sessionId, requestId, reply)),
+      pluginHost.runUnit('permission.answer', answerPermission(sessionId, requestId, reply)),
     auth: makeAuthRouter({
       codes: makeCodeStore({now: Date.now, runtime: pluginHost, announce: opts.announce ?? printBanner}),
       trust,
@@ -1122,31 +1154,44 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
     () =>
       inSpan(tracer, `Engine.dispose.${name}`, {}, async () => step())
   const dispose = (): Promise<void> =>
-    inSpan(tracer, 'Engine.dispose', {}, () =>
-      runInOrder(
-        [
-          disposeStep('endListings', endListings),
-          disposeStep('closeRpc', plugins.closeRpc),
-          disposeStep('closePlugins', plugins.closePlugins),
-          disposeStep('stopHubUpdate', () => pluginHost.runPromise(Scope.close(hubScope, Exit.void))),
-          disposeStep('closeIdleTriggers', () => pluginHost.runPromise(Scope.close(idleScope, Exit.void))),
-          disposeStep('stopLogListeners', () => pluginHost.runPromise(Scope.close(logListenersScope, Exit.void))),
-          disposeStep('stopPrograms', () => pluginHost.runPromise(programs.stop)),
-          disposeStep('stopOutsideCalls', () => pluginHost.runPromise(Scope.close(outsideScope, Exit.void))),
-          disposeStep('closePermissions', plugins.closePermissions),
-          disposeStep('endAllRuns', () => plane.endAllRuns()),
-          disposeStep('shutdownPtys', ptys.shutdown),
-          disposeStep('disposeSearch', search.dispose),
-          disposeStep('closeSettings', closeSettings),
-          disposeStep('closeBrowsers', () => browsers.close()),
-          disposeStep('disposePluginHost', () => pluginHost.dispose()),
-          disposeStep('closeDatabase', closeDb),
-          disposeStep('closeHome', closeHome),
-          disposeStep('uninstrumentRpc', uninstrumentRpc),
-        ],
-        'conciv: disposing the engine failed',
-      ),
-    ).finally(releaseObservability)
+    earlyRuntime
+      .runUnit(
+        'engine.stop',
+        promiseInUnit(() =>
+          inSpan(tracer, 'Engine.dispose', {}, () =>
+            runInOrder(
+              [
+                disposeStep('endListings', endListings),
+                disposeStep('closeRpc', plugins.closeRpc),
+                disposeStep('closePlugins', plugins.closePlugins),
+                disposeStep('stopHubUpdate', () => pluginHost.runUnit('engine.stop', Scope.close(hubScope, Exit.void))),
+                disposeStep('closeIdleTriggers', () =>
+                  pluginHost.runUnit('engine.stop', Scope.close(idleScope, Exit.void)),
+                ),
+                disposeStep('stopLogListeners', () =>
+                  pluginHost.runUnit('engine.stop', Scope.close(logListenersScope, Exit.void)),
+                ),
+                disposeStep('stopPrograms', () => pluginHost.runUnit('engine.stop', programs.stop)),
+                disposeStep('stopOutsideCalls', () =>
+                  pluginHost.runUnit('engine.stop', Scope.close(outsideScope, Exit.void)),
+                ),
+                disposeStep('closePermissions', plugins.closePermissions),
+                disposeStep('endAllRuns', () => plane.endAllRuns()),
+                disposeStep('shutdownPtys', ptys.shutdown),
+                disposeStep('disposeSearch', search.dispose),
+                disposeStep('closeSettings', closeSettings),
+                disposeStep('closeBrowsers', () => browsers.close()),
+                disposeStep('disposePluginHost', () => pluginHost.dispose()),
+                disposeStep('closeDatabase', closeDb),
+                disposeStep('closeHome', closeHome),
+                disposeStep('uninstrumentRpc', uninstrumentRpc),
+              ],
+              'conciv: disposing the engine failed',
+            ),
+          ),
+        ),
+      )
+      .finally(releaseObservability)
 
   const fetch = makeEngineGate<ServeBindings>({
     fetch: (request, env) => app.fetch(request, env),
@@ -1157,7 +1202,8 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
   })
 
   await pluginHost
-    .runPromise(
+    .runUnit(
+      'engine.start',
       Effect.gen(function* () {
         yield* Effect.tryPromise({
           try: () =>
@@ -1168,14 +1214,15 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
           try: () => inSpan(tracer, 'Engine.supervisePlugins', {}, plugins.supervise),
           catch: (error) => error,
         })
-        yield* Effect.logInfo('conciv: the engine started').pipe(
-          Effect.annotateLogs({engineId, harness: harness.id, cwd: opts.cwd}),
-        )
+        yield* Log.info('conciv: the engine started', {engineId, harness: harness.id, cwd: opts.cwd})
       }),
     )
     .catch(async (error: unknown) => {
       await dispose().catch((failure: unknown) =>
-        earlyRuntime.runFork(Effect.logError('[core] disposing after a failed start also failed', {failure})),
+        earlyRuntime.runUnit(
+          'engine.start',
+          Log.error('[core] disposing after a failed start also failed', {cause: failure}),
+        ),
       )
       throw error
     })
@@ -1201,7 +1248,8 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
             logSettings.changes.pipe(
               Stream.runForEach(() =>
                 Effect.sync(listener).pipe(
-                  Effect.catchDefect((error) => Effect.logError('[core] a log settings listener failed', {error})),
+                  Effect.catchDefect((error) => Log.error('[core] a log settings listener failed', {cause: error})),
+                  unit('logs.listener'),
                 ),
               ),
             ),
@@ -1214,7 +1262,7 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
 
 async function ensureConfiguredRows(rows: RowScope, cfg: ResolvedConcivConfig, runtime: EngineRuntime): Promise<void> {
   await sweepEmptyRows(rows.db).catch((error: unknown) =>
-    runtime.runFork(Effect.logError('[core] the empty session row sweep failed', {error})),
+    runtime.runUnit('engine.start', Log.error('[core] the empty session row sweep failed', {cause: error})),
   )
   const {sessionId, harnessSessionId} = cfg
   if (harnessSessionId !== undefined) {

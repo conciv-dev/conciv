@@ -40,6 +40,7 @@ import {aiErrors} from '@conciv/errors'
 import type {CodeModeJob, CodeModeWait, ProgramSink} from './code-mode-job.js'
 import {withLostPrograms} from './codemode/program.js'
 import {deadRows, withRows} from './engine/runtime/permission-rows.js'
+import {Log} from '@internal/log'
 
 export {
   assistCapabilities,
@@ -134,13 +135,14 @@ export async function createChatPlane(deps: ChatPlaneDeps): Promise<ChatPlane> {
       try {
         await deps.sessions.recordActivity(threadId, firstUserTitle(messages), at)
       } catch (error) {
-        deps.runtime.runFork(
-          Effect.logError('[conciv] recording the activity of a session failed', {sessionId: threadId, error}),
+        await deps.runtime.runUnit(
+          'chat.turn',
+          Log.error('[conciv] recording the activity of a session failed', {sessionId: threadId, cause: error}),
         )
       }
     },
   })
-  const ui = createUiChannel({callWaitMs: deps.uiCallWaitMs, answerWaitMs: deps.uiAnswerWaitMs})
+  const ui = createUiChannel({callWaitMs: deps.uiCallWaitMs, answerWaitMs: deps.uiAnswerWaitMs, runtime: deps.runtime})
   const transcripts = createTranscriptImporter({
     harnessFor: deps.harnessFor,
     stores,
@@ -200,7 +202,8 @@ export async function createChatPlane(deps: ChatPlaneDeps): Promise<ChatPlane> {
       Date.now(),
     )
     const messages = withRows(shown, await cancelDead(sessionId, open, shown))
-    const runs = await Effect.runPromise(
+    const runs = await deps.runtime.runUnit(
+      'session.hydrate',
       deps.db
         .select({runId: chatRuns.runId, harnessId: chatRuns.harnessId})
         .from(chatRuns)
@@ -243,8 +246,9 @@ export async function createChatPlane(deps: ChatPlaneDeps): Promise<ChatPlane> {
     server
       .drive({threadId: sessionId, runId, kind: 'chat', delivered: deliveredIds(delivered)}, [])
       .catch((error: unknown) =>
-        deps.runtime.runFork(
-          Effect.logError('[chat] the run that delivers the session inbox failed', {sessionId, runId, error}),
+        deps.runtime.forkUnit(
+          'chat.turn',
+          Log.error('[chat] the run that delivers the session inbox failed', {sessionId, runId, cause: error}),
         ),
       )
   }
@@ -256,7 +260,8 @@ export async function createChatPlane(deps: ChatPlaneDeps): Promise<ChatPlane> {
     await server.stop(sessionId)
     const {messages} = await hydrate(sessionId)
     const afterMessageId = messages.at(-1)?.id ?? null
-    const marked = await Effect.runPromise(
+    const marked = await deps.runtime.runUnit(
+      'session.compact',
       deps.db.transaction((tx) =>
         Effect.gen(function* () {
           const tombstone = yield* tx
@@ -349,14 +354,20 @@ export async function createChatPlane(deps: ChatPlaneDeps): Promise<ChatPlane> {
     askUi: (sessionId) => ui.ask(sessionId),
     catchUp: async (sessionId) => {
       const active = await stores.runs.findActiveRun(sessionId).catch((error: unknown) => {
-        deps.runtime.runFork(Effect.logError('[chat] reading the active run for a new subscriber failed', {error}))
+        void deps.runtime.runUnit(
+          'session.subscribe',
+          Log.error('[chat] reading the active run for a new subscriber failed', {cause: error}),
+        )
         return null
       })
       return active === null ? [] : [sessionRunEvent.create({runId: active.runId})]
     },
     wake: (sessionId) =>
       wake(sessionId).catch((error: unknown) => {
-        deps.runtime.runFork(Effect.logError('[chat] waking a session for its inbox failed', {sessionId, error}))
+        deps.runtime.forkUnit(
+          'chat.turn',
+          Log.error('[chat] waking a session for its inbox failed', {sessionId, cause: error}),
+        )
       }),
     codeRunner: (sessionId, publish, caller, given) =>
       inSpan(deps.tracer, 'ChatPlane.codeRunner', {'conciv.session.id': sessionId}, () =>

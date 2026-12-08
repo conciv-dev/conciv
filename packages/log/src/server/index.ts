@@ -3,8 +3,24 @@ export * as Otlp from './otlp.js'
 export {engineLogLayer, type EngineLogOutputs} from './engine-log.js'
 export {jsonText, makeRunId} from './shared.js'
 export {EvlogLogger, makeEngineLevelGate, requestLogger, rpcEventsPlugin, type EvlogLoggerContext} from './rpc.js'
-export {makeRunUnit, unit, type RunUnit, type UnitOptions, type UnitRuntime} from './unit.js'
+export {
+  contextUnitRuntime,
+  currentUnit,
+  eachInUnit,
+  inCurrentUnit,
+  inUnit,
+  makeUnitRuntime,
+  outsideUnit,
+  promiseInUnit,
+  unit,
+  unitStorage,
+  type RunOptions,
+  type UnitOptions,
+  type UnitRunner,
+  type UnitRuntime,
+} from './unit.js'
 export {startStderrLog, writeEventToStderr} from './host-log.js'
 export {startLogger} from '../start-logger.js'
 export {createDrainPipeline as createDrainBatches} from 'evlog/pipeline'
 export {logContext} from './log-context.js'
+export {requestUnits, type RequestUnit} from './request-unit.js'

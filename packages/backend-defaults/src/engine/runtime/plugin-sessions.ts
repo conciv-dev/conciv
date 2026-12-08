@@ -1,4 +1,4 @@
-import type {ManagedRuntime} from 'effect'
+import type {UnitRuntime} from '@internal/log/server'
 import * as Identifier from '@conciv/protocol/schema/identifier'
 import {Effect, Layer} from 'effect'
 import {clamp} from 'es-toolkit'
@@ -32,7 +32,7 @@ type SessionKeyDeps = {
   chat: ChatContext
   runtime: Pick<CoreRuntime, 'forSession'>
   search: Pick<ReturnType<typeof createSessionSearch>, 'retitle' | 'pages' | 'listed'>
-  pluginHost: ManagedRuntime.ManagedRuntime<Bus.Interface | KV.Interface | Job.Interface, never>
+  pluginHost: UnitRuntime<Bus.Interface | KV.Interface | Job.Interface>
 }
 
 type SessionInfo = Effect.Success<ReturnType<Session.Interface['get']>>

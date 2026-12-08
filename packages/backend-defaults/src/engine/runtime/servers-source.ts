@@ -7,6 +7,8 @@ import {Context, Effect, Latch, Layer, Ref, Schedule, Semaphore, Stream} from 'e
 import {differenceBy, isEqual, memoize, uniqBy} from 'es-toolkit'
 import {homeDbReads} from '../lib/home-db-watch.js'
 import {causeFrom, engineRuntimeErrors} from '@conciv/errors'
+import {Log} from '@internal/log'
+import {contextUnitRuntime, unit} from '@internal/log/server'
 
 const SERVER_HEALTH_POLL_MS = 10_000
 
@@ -80,9 +82,7 @@ function watchHome(home: string, reach: HomeReach, refresh: Effect.Effect<void>)
         errorText,
       ).pipe(Stream.runForEach(() => refresh)),
     ),
-    Effect.catch((error) =>
-      Effect.logError('[core] the conciv home folder could not be watched').pipe(Effect.annotateLogs({home, error})),
-    ),
+    Effect.catch((error) => Log.error('[core] the conciv home folder could not be watched', {home, cause: error})),
     Effect.scoped,
   )
 }
@@ -127,8 +127,9 @@ export function provideServersSource(input: ServersSourceInput) {
       const serial = yield* Semaphore.make(1)
       const current = (): Snapshot => Ref.getUnsafe(snapshot)
       const incompatible = yield* Ref.make<ReadonlyArray<EngineRow>>([])
+      const units = contextUnitRuntime(yield* Effect.context<never>())
       const markTooOld = (apiBase: string): void =>
-        Effect.runSync(
+        units.runSyncInCurrentUnit(
           Ref.update(incompatible, (marked) =>
             uniqBy([...current().rows.filter((row) => row.apiBase === apiBase), ...marked], (row) => row.id),
           ),
@@ -144,11 +145,10 @@ export function provideServersSource(input: ServersSourceInput) {
       const refresh = Effect.tryPromise(() => checked(input.home, reach)).pipe(
         Effect.flatMap((next) => Ref.getAndSet(snapshot, next).pipe(Effect.map((before) => retire(before, next)))),
         Effect.catch((error) =>
-          Effect.logError('[core] the conciv engines could not be listed').pipe(
-            Effect.annotateLogs({home: input.home, error: errorText(error.cause)}),
-          ),
+          Log.error('[core] the conciv engines could not be listed', {home: input.home, cause: errorText(error.cause)}),
         ),
         Semaphore.withPermit(serial),
+        unit('servers.refresh'),
       )
       const pollHealth = refresh.pipe(Effect.schedule(Schedule.spaced(SERVER_HEALTH_POLL_MS)))
       yield* read.await.pipe(

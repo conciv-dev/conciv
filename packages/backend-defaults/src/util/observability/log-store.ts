@@ -19,6 +19,7 @@ import type {logEvents} from '../../db/schema.js'
 import {createDrainBatches, jsonText, type LogSettings} from '@internal/log/server'
 import {insertRows, logRows} from './log-query.js'
 import {forkRetentionCleanup} from '../retention.js'
+import {Log} from '@internal/log'
 
 export interface Interface {
   readonly drain: (context: DrainContext) => void
@@ -185,21 +186,22 @@ export function layer(retention: Retention) {
         const now = yield* Clock.currentTimeMillis
         const cutoff = new Date(now - retention.totalMs).toISOString()
         const deleted = yield* Logs.deleteBefore(cutoff).pipe(Effect.provideServiceEffect(LogRows.Service, rows))
-        yield* Effect.logDebug('[logs] cleanup deleted the logs older than the retention').pipe(
-          Effect.annotateLogs({retentionMinutes: retention.totalMinutes, cutoff, deleted}),
-        )
+        yield* Log.debug('[logs] cleanup deleted the logs older than the retention', {
+          retentionMinutes: retention.totalMinutes,
+          cutoff,
+          deleted,
+        })
         return {result: 'success', deleted} satisfies LogsCleanupOutput
       }).pipe(
         Effect.catchDefect((error) =>
-          Effect.logWarning('[logs] the cleanup of the stored logs failed').pipe(
-            Effect.annotateLogs({error}),
+          Log.warn('[logs] the cleanup of the stored logs failed', {cause: error}).pipe(
             Effect.as({result: 'error', deleted: 0} satisfies LogsCleanupOutput),
           ),
         ),
         Effect.withSpan('core.logs.cleanup'),
       )
 
-      yield* forkRetentionCleanup(retention, cleanup)
+      yield* forkRetentionCleanup('logs.cleanup', retention, cleanup)
 
       return Service.of({
         drain: batches,

@@ -126,7 +126,18 @@ describe('a user connects a plugin integration', () => {
     reading.abort()
     await expect(collecting).rejects.toMatchObject({name: 'AbortError'})
     expect(JSON.stringify(logs.events)).toContain('credential')
-    expect(JSON.stringify(logs.events)).toContain('authentication command failed')
+    expect(logs.events).toContainEqual(
+      expect.objectContaining({
+        message: 'integration.attempt',
+        data: expect.objectContaining({
+          action: 'integration.attempt',
+          integrationId: 'figma',
+          requestLogs: expect.arrayContaining([
+            expect.objectContaining({level: 'warn', message: 'authentication command failed'}),
+          ]),
+        }),
+      }),
+    )
     expect(seen.some((event) => JSON.stringify(event).includes('credential.switched'))).toBe(true)
     const everything = JSON.stringify([seen, logs.events])
     for (const plain of [
