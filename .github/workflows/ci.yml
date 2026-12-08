@@ -41,12 +41,15 @@ jobs:
   # planner derives the matrix instead of a hand-maintained package list: it
   # enumerates workspace packages, weighs each by its measured suite duration
   # from the ci-test-timings artifact (published by the last main push; unknown
-  # packages get a small default), and LPT-bin-packs into as many shards as the
-  # total time warrants. New packages are picked up automatically; the split
-  # re-balances itself as timings drift. Node 26 strips types natively, so the
-  # planner runs from source with no install. First run ever (no timings
-  # artifact yet) packs everything into two default-weight shards — one slow
-  # bootstrap run on main, then it self-heals.
+  # packages get a small default), and LPT-bin-packs onto a fixed eight shards
+  # (fewer only when there are fewer entries), splitting a suite heavier than
+  # the even share per shard into vitest --shard parts, one part per shard. A
+  # shard runs its node suites in one turbo run, then its browser suites one at
+  # a time (--concurrency=1), so no two real-browser suites share the runner at
+  # once. New packages are picked up automatically; the split re-balances itself
+  # as timings drift. Node 26 strips types natively, so the planner runs from
+  # source with no install. First run ever (no timings artifact yet) packs
+  # everything at the default weight, then it self-heals.
   # On pull_request the planner shards only the packages turbo's --affected
   # reports since the merge base of the PR's base and head (turbo.json's
   # affectedUsingTaskInputs: a test-only edit selects that package alone). A
