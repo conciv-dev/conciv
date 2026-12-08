@@ -164,6 +164,8 @@ export function createPanelSize(options: {
     else stored.dockHeight.set(Math.round(next.height))
   }
 
+  const gesture: {mode: ResizeMode | null} = {mode: null}
+
   const api = useFloatingPanel({
     ids: {content: 'conciv-chat-panel'},
     open: true,
@@ -181,14 +183,18 @@ export function createPanelSize(options: {
       const save = change.source === 'agent'
       const look = mode()
       if (!save && !api().resizing) {
+        gesture.mode = null
         currentStore(look).discard()
         return
       }
+      if (!save) gesture.mode ??= look
+      if (!save && gesture.mode !== look) return
       setSize(look, details.size)
       if (save) currentStore(look).save()
     },
     onSizeChangeEnd(details) {
-      const look = mode()
+      const look = gesture.mode ?? mode()
+      gesture.mode = null
       if (!collapses(look, details.size)) {
         currentStore(look).save()
         return

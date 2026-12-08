@@ -447,6 +447,15 @@ describe('docking on every edge and leaving the dock', () => {
     )
     expect(shrinking.filter((shown) => shown.left !== 76 || shown.bottom !== 839)).toEqual([])
     expect(boxOn(beside).height).toBeGreaterThan(763)
+
+    const sideAt = centreOn(screen.getByRole('separator', {name: 'Resize chat width'}))
+    await pressAndMove(screen.getByRole('separator', {name: 'Resize chat width'}), {...sideAt, x: sideAt.x + 12})
+    await expect.poll(() => boxOn(beside).width).toBe(804)
+    await page.viewport(375, 855)
+    await letGo()
+    await page.viewport(905, 855)
+    await reload()
+    await expect.poll(() => boxOn(screen.getByRole('dialog', PANEL)).width).toBe(804)
   })
 })
 
