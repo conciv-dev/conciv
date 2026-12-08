@@ -1,5 +1,5 @@
 import {Clock, Context, Deferred, Effect, Layer, PubSub, Ref, Result, Schedule, Stream} from 'effect'
-import type {DrainContext, EvlogError, WideEvent} from 'evlog'
+import type {DrainContext, EvlogError} from 'evlog'
 import {createDrainPipeline} from 'evlog/pipeline'
 import {z} from 'zod'
 import type {Retention} from '@conciv/types/config-types'
@@ -22,6 +22,7 @@ import {forkRetentionCleanup} from '../retention.js'
 
 export interface Interface {
   readonly drain: (context: DrainContext) => void
+  readonly flush: Effect.Effect<void>
   readonly bind: (db: ConcivDb) => Effect.Effect<void>
   readonly query: (input: LogsQuery) => Effect.Effect<Omit<LogsQueryOutput, 'level'>, EvlogError>
   readonly attributes: (input: LogsAttributes) => Effect.Effect<LogsAttributesOutput, EvlogError>
@@ -39,67 +40,70 @@ export function queryStored(store: Interface, settings: LogSettings.Interface, i
   })
 }
 
-const INDEXED_FIELDS: readonly string[] = [
-  'timestamp',
-  'level',
-  'service',
-  'environment',
-  'message',
-  'method',
-  'path',
-  'status',
-  'durationMs',
-  'duration',
-  'requestId',
-  'source',
-  'sessionId',
-  'error',
-]
+const ALWAYS_COLUMNS: readonly string[] = ['timestamp', 'level', 'service', 'environment']
 
-function coalesceString(...values: unknown[]): string | null {
-  return values.find((value): value is string => typeof value === 'string' && value.length > 0) ?? null
+const TEXT_COLUMNS: readonly string[] = ['message', 'method', 'path', 'requestId', 'source', 'sessionId']
+
+const SerializedErrorSchema = z.object({name: z.string(), message: z.string(), stack: z.string().optional()})
+
+function text(value: unknown): string | null {
+  return typeof value === 'string' && value.length > 0 ? value : null
 }
 
-function parseDurationMs(event: WideEvent): number | null {
-  if (typeof event.durationMs === 'number') return event.durationMs
-  if (typeof event.duration === 'number') return event.duration
-  if (typeof event.duration !== 'string') return null
-  const [, ms] = /^([\d.]+)\s*ms$/.exec(event.duration) ?? []
+function errorColumn(value: unknown): string | null {
+  if (typeof value === 'string') return text(value)
+  const serialized = SerializedErrorSchema.safeParse(value)
+  if (!serialized.success) return null
+  const {name, message, stack} = serialized.data
+  return `${name}: ${message}${stack ? `\n${stack}` : ''}`
+}
+
+function parseDurationMs(value: unknown): number | null {
+  if (typeof value === 'number' && Number.isFinite(value)) return value
+  if (typeof value !== 'string') return null
+  const [, ms] = /^([\d.]+)\s*ms$/.exec(value) ?? []
   if (ms !== undefined) return Math.round(Number.parseFloat(ms))
-  const [, seconds] = /^([\d.]+)\s*s$/.exec(event.duration) ?? []
+  const [, seconds] = /^([\d.]+)\s*s$/.exec(value) ?? []
   return seconds === undefined ? null : Math.round(Number.parseFloat(seconds) * 1000)
 }
 
-function errorText(value: unknown): string | null {
-  if (value === undefined || value === null) return null
-  if (typeof value === 'string') return value
-  try {
-    return JSON.stringify(value)
-  } catch {
-    return String(value)
-  }
+function columnValue(key: string, value: unknown): string | number | null {
+  if (TEXT_COLUMNS.includes(key)) return text(value)
+  if (key === 'status') return typeof value === 'number' && Number.isSafeInteger(value) ? value : null
+  if (key === 'durationMs' || key === 'duration') return parseDurationMs(value)
+  if (key === 'error') return errorColumn(value)
+  return null
 }
 
 export function extractRow(context: DrainContext): typeof logEvents.$inferSelect {
-  const {event, request} = context
-  const data = Object.fromEntries(
-    Object.entries(event).filter(([key, value]) => !INDEXED_FIELDS.includes(key) && value !== undefined),
+  const {event} = context
+  const columns = Object.fromEntries(
+    Object.entries(event).flatMap(([key, value]) => {
+      const column = columnValue(key, value)
+      return column === null ? [] : [[key, column] as const]
+    }),
   )
+  const data = Object.fromEntries(
+    Object.entries(event).filter(
+      ([key, value]) => !ALWAYS_COLUMNS.includes(key) && !(key in columns) && value !== undefined,
+    ),
+  )
+  const durationMs = columns['durationMs'] ?? columns['duration']
   return {
     id: crypto.randomUUID(),
     timestamp: event.timestamp,
     level: event.level,
     service: event.service,
     environment: event.environment,
-    message: coalesceString(event.message),
-    method: coalesceString(request?.method, event.method),
-    path: coalesceString(request?.path, event.path),
-    status: typeof event.status === 'number' ? event.status : null,
-    durationMs: parseDurationMs(event),
-    requestId: coalesceString(request?.requestId, event.requestId),
-    source: coalesceString(event.source),
-    sessionId: coalesceString(event.sessionId),
-    error: errorText(event.error),
+    message: text(columns['message']),
+    method: text(columns['method']),
+    path: text(columns['path']),
+    status: typeof columns['status'] === 'number' ? columns['status'] : null,
+    durationMs: typeof durationMs === 'number' ? durationMs : null,
+    requestId: text(columns['requestId']),
+    source: text(columns['source']),
+    sessionId: text(columns['sessionId']),
+    error: text(columns['error']),
     data: Object.keys(data).length > 0 ? JSON.stringify(data) : null,
     createdAt: new Date().toISOString(),
   }
@@ -192,6 +196,7 @@ export function layer(retention: Retention) {
 
       return Service.of({
         drain: (context) => batches(context),
+        flush: Effect.asVoid(flushed),
         bind: (db) => Deferred.succeed(ready, db).pipe(Effect.asVoid),
         query: (input) => Logs.query(input).pipe(Effect.provideServiceEffect(LogRows.Service, flushed)),
         attributes: (input) => Logs.attributes(input).pipe(Effect.provideServiceEffect(LogRows.Service, flushed)),

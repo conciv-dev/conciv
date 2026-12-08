@@ -32,6 +32,7 @@ export function logsRouter(): ContractedRouter<typeof contract.logs, EngineRpcCo
       handlerGen(function* ({input}) {
         const now = yield* Clock.currentTimeMillis
         input.events.forEach((event) => log[event.level](clientEventFields(event, now)))
+        yield* (yield* LogStore.Service).flush
         return {ok: true as const}
       }),
     ),
