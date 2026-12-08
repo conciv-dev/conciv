@@ -1,5 +1,5 @@
 /// <reference lib="dom" />
-import {startLogger} from '@conciv/errors'
+import {startPageLog} from '@conciv/errors'
 import {log} from 'evlog'
 import {readLogLevel, readLogRedact, type LogLevel} from '@conciv/types/config-types'
 import {consumeMagicLinkCode} from '@conciv/client/magic-link'
@@ -25,7 +25,7 @@ export function startConcivWidget(port: number, chosen?: LogLevel, redact?: bool
   if (!canMount(port)) return
   const level = readLogLevel({config: chosen})
   const redacting = readLogRedact({config: redact})
-  startLogger(level, {env: {service: 'conciv-widget'}, redact: redacting})
+  startPageLog(level, redacting)
   window.__CONCIV_API_BASE__ ??= `http://127.0.0.1:${port}`
   const loginCode = consumeMagicLinkCode()
   const startWhenReady = (): void => {

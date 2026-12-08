@@ -1,31 +1,19 @@
-import {startLogger} from '@conciv/errors'
+import {printWidgetEvent, startPageLog, startWidgetLogger} from '@conciv/errors'
 import {log, type DrainContext} from 'evlog'
 import {createDrainPipeline} from 'evlog/pipeline'
 import type {LogLevel} from '@conciv/types/config-types'
-import type {EngineConnection} from '../connection/engine-connection.js'
 import type {EngineClient} from '../connection/rpc-client.js'
 
 const BATCH_SIZE = 25
 
 const BATCH_INTERVAL_MS = 2000
 
+const WRITE_TIMEOUT_MS = 5000
+
 function readEvents(batch: readonly DrainContext[]) {
   return batch.map(({event}) => {
     const {level, timestamp, service, ...fields} = event
     return {level, timestamp, service, fields}
-  })
-}
-
-function followEngine(level: LogLevel, redact: boolean, drain: (context: DrainContext) => void): void {
-  startLogger(level, {env: {service: 'conciv-widget'}, redact, pretty: false, silent: true, drain})
-}
-
-function followLevels(rpc: EngineClient, drain: (context: DrainContext) => void, signal: AbortSignal): Promise<void> {
-  return rpc.logs.level(undefined, {signal}).then(async (levels) => {
-    for await (const current of levels) {
-      followEngine(current.level, current.redact, drain)
-      log.debug({action: 'widget log level', message: 'the widget log level is in force', level: current.level})
-    }
   })
 }
 
@@ -35,57 +23,28 @@ export type WidgetLogOptions = {
   readonly pageRedact?: boolean | undefined
 }
 
-export function startWidgetLog(
-  rpc: EngineClient,
-  connection: EngineConnection | undefined,
-  signal: AbortSignal,
-  options: WidgetLogOptions = {},
-): void {
+export function startWidgetLog(rpc: EngineClient, signal: AbortSignal, options: WidgetLogOptions = {}): void {
   const drain = createDrainPipeline<DrainContext>({
     batch: {size: BATCH_SIZE, intervalMs: options.batchIntervalMs ?? BATCH_INTERVAL_MS},
     retry: {maxAttempts: 1},
     maxBufferSize: 200,
-    onDropped: () => {},
+    onDropped: (dropped) => dropped.forEach(printWidgetEvent),
   })(async (batch) => {
-    if (!signal.aborted) await rpc.logs.write({events: readEvents(batch)}, {signal})
+    await rpc.logs.write(
+      {events: readEvents(batch)},
+      {signal: AbortSignal.any([signal, AbortSignal.timeout(WRITE_TIMEOUT_MS)])},
+    )
   })
-  const applyPage = (): void =>
-    startLogger(options.pageLevel ?? 'error', {
-      env: {service: 'conciv-widget'},
-      redact: options.pageRedact ?? false,
-      drain,
+  startPageLog(options.pageLevel ?? 'error', options.pageRedact ?? false, drain)
+  rpc.logs
+    .level(undefined, {signal})
+    .then(async (levels) => {
+      for await (const current of levels) {
+        startWidgetLogger(current.level, current.redact, drain)
+        log.debug({action: 'widget log level', message: 'the widget log level is in force', level: current.level})
+      }
     })
-  const live: {following: AbortController | undefined} = {following: undefined}
-  const stopFollowing = (): void => {
-    live.following?.abort()
-    live.following = undefined
-    applyPage()
-  }
-  const follow = (): void => {
-    if (live.following !== undefined || signal.aborted) return
-    const following = new AbortController()
-    live.following = following
-    followLevels(rpc, drain, AbortSignal.any([signal, following.signal]))
-      .catch((error: unknown) => {
-        if (following.signal.aborted || signal.aborted) return
-        applyPage()
-        log.warn({action: 'widget log level', message: 'following the log settings stopped', error})
-      })
-      .finally(() => {
-        if (live.following !== following) return
-        live.following = undefined
-        if (!signal.aborted) applyPage()
-      })
-  }
-  applyPage()
-  follow()
-  const unsubscribe = connection?.subscribeReachability((reachable) => (reachable ? follow() : stopFollowing()))
-  signal.addEventListener(
-    'abort',
-    () => {
-      unsubscribe?.()
-      stopFollowing()
-    },
-    {once: true},
-  )
+    .catch((error: unknown) => {
+      if (!signal.aborted) log.warn({action: 'widget log level', message: 'following the log settings stopped', error})
+    })
 }
