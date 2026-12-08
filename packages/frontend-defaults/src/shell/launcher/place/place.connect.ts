@@ -3,8 +3,11 @@ import type {normalizeProps} from '@zag-js/solid'
 import {clamp} from 'es-toolkit'
 import {
   directionCorner,
+  mascotBox,
+  pointSpot,
   quadrantCorner,
   readSide,
+  roomyTop,
   spotBox,
   tabPercent,
   TriggerCornerSchema,
@@ -13,7 +16,9 @@ import {
   type TriggerCorner,
   type TriggerEdge,
 } from '../geometry.js'
-import {PlaceSchema, readHome, type Spot} from '../place.js'
+import {PlaceSchema, readHome, type Place, type Spot} from '../place.js'
+import {remToPx} from '../layout.js'
+import {panelMinSize} from '../../panel/size.js'
 import {parts} from './place.anatomy.js'
 import * as dom from './place.dom.js'
 import {hotCorner, hotEdge, isDrawerPull, type Drag} from './place.drag.js'
@@ -63,9 +68,21 @@ function connect(service: PlaceService, normalize: typeof normalizeProps): Place
     if (typeof next === 'boolean') prop('onOpenChange')?.({open: next})
   }
 
+  function roomy(spot: Spot): Spot {
+    if (prop('sheet') || spot.kind !== 'point') return spot
+    const launcher = spotBox({...bounds, spot})
+    const panel = {width: prop('panelSize').width, height: panelMinSize(remToPx(1)).height}
+    const top = roomyTop({launcher, panel, viewport})
+    return top === launcher.top ? spot : pointSpot({mascot: {...mascotBox({spot, viewport}), top}, viewport})
+  }
+
+  function roomyPlace(place: Place): Place {
+    return place.kind === 'floating' ? {...place, spot: roomy(place.spot)} : place
+  }
+
   function moveTo(at: Point) {
     if (!at || !Number.isFinite(at.x) || !Number.isFinite(at.y)) return
-    const spot: Spot = {kind: 'point', x: clamp(at.x, 0, FULL_PERCENT), y: clamp(at.y, 0, FULL_PERCENT)}
+    const spot = roomy({kind: 'point', x: clamp(at.x, 0, FULL_PERCENT), y: clamp(at.y, 0, FULL_PERCENT)})
     const side = readSide({launcher: spotBox({...bounds, spot}), viewport})
     send({type: 'VALUE.SET', value: {kind: 'floating', spot, side}})
   }
@@ -97,7 +114,7 @@ function connect(service: PlaceService, normalize: typeof normalizeProps): Place
     setOpen,
     setValue(place) {
       const parsed = PlaceSchema.safeParse(place)
-      if (parsed.success) send({type: 'VALUE.SET', value: parsed.data})
+      if (parsed.success) send({type: 'VALUE.SET', value: roomyPlace(parsed.data)})
     },
     reset() {
       send({type: 'RESET'})

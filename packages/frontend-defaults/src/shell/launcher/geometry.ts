@@ -205,6 +205,24 @@ export function stacks(options: {launcher: Box; panel: Size; viewport: Size}): b
   return Math.min(panel.height, Math.max(0, viewport.height - GUTTER * 2)) <= stackRoom({launcher, viewport})
 }
 
+export function roomyTop({launcher, panel, viewport}: {launcher: Box; panel: Size; viewport: Size}): number {
+  const across = Math.max(
+    launcher.left - GAP - GUTTER,
+    viewport.width - GUTTER - (launcher.left + launcher.width + GAP),
+  )
+  if (across >= panel.width) return launcher.top
+  const belowFrom = viewport.height - GUTTER - GAP - launcher.height - panel.height
+  const aboveFrom = panel.height + GAP + GUTTER
+  if (launcher.top <= belowFrom || launcher.top >= aboveFrom) return launcher.top
+  const tops = [belowFrom, aboveFrom].filter(
+    (top) => top >= GUTTER && top <= viewport.height - GUTTER - launcher.height,
+  )
+  return tops.reduce(
+    (nearest, top) => (Math.abs(top - launcher.top) < Math.abs(nearest - launcher.top) ? top : nearest),
+    tops[0] ?? launcher.top,
+  )
+}
+
 export function panelBeside({
   launcher,
   mascot = launcher,
