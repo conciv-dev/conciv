@@ -147,11 +147,15 @@ export function anchorTokenDefinitions(skin: Skin): Record<string, TokenDefiniti
   return Object.fromEntries(entries)
 }
 
-export function declarationBlock(entries: [string, string][]): string {
+function declarationBlock(entries: [string, string][]): string {
   return entries.map(([name, value]) => `  --${name}: ${value};`).join('\n')
 }
 
-export function renderSkinCss(skin: Skin, sharedEntries: [string, string][]): string {
+export function skinSelectors(skin: Skin): string[] {
   const selector = skinClassName(skin.name)
-  return `:host(.${selector}),\n.${selector} {\n${declarationBlock([...anchorEntries(skin), ...sharedEntries])}\n}\n`
+  return [`:host(.${selector})`, `.${selector}`]
+}
+
+export function renderRule(selectors: string[], entries: [string, string][]): string {
+  return `${selectors.join(',\n')} {\n${declarationBlock(entries)}\n}\n`
 }

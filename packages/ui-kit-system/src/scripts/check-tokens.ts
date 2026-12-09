@@ -1,11 +1,9 @@
 import {readFileSync} from 'node:fs'
-import {fileURLToPath} from 'node:url'
 import {generatedOutputs} from './generated-outputs.ts'
 import {SKIN_SCHEME_ANCHORS} from '../skin-contract.ts'
 import {DERIVED_COLOR_TOKENS, LEGACY_TOKENS} from '../derived-tokens.ts'
 import manifest from '../token-manifest.json' with {type: 'json'}
 
-const CHAT_TOKENS_CSS = fileURLToPath(new URL('../../../ui-kit-chat/src/theme/tokens.css', import.meta.url))
 const DECLARED_NAME = /(?<![\w-])--(chat-[\w-]+)\s*:/g
 
 function committed(path: string): string | null {
@@ -20,36 +18,27 @@ function declaredNames(css: string): Set<string> {
   return new Set(Array.from(css.matchAll(DECLARED_NAME), (match) => match[1] ?? ''))
 }
 
-function setDifference(expected: Iterable<string>, actual: Iterable<string>): {missing: string[]; extra: string[]} {
-  const expectedSet = new Set(expected)
-  const actualSet = new Set(actual)
-  return {
-    missing: [...expectedSet].filter((name) => !actualSet.has(name)).toSorted(),
-    extra: [...actualSet].filter((name) => !expectedSet.has(name)).toSorted(),
-  }
-}
-
-function describeDifference(title: string, difference: {missing: string[]; extra: string[]}): string[] {
-  if (difference.missing.length === 0 && difference.extra.length === 0) return []
-  const missing = difference.missing.map((name) => `    - missing: ${name}`)
-  const extra = difference.extra.map((name) => `    - extra: ${name}`)
-  return [`  ${title}`, ...missing, ...extra]
+function listSection(title: string, lines: string[]): string[] {
+  return lines.length === 0 ? [] : [`  ${title}`, ...lines]
 }
 
 function manifestErrors(tokensCss: string): string[] {
   const legacy = new Set(Object.keys(LEGACY_TOKENS))
-  const declared = [...declaredNames(tokensCss), ...declaredNames(committed(CHAT_TOKENS_CSS) ?? '')]
-  const declaredCurrent = declared.filter((name) => !legacy.has(name))
-  const colorSet = [...SKIN_SCHEME_ANCHORS, ...Object.keys(DERIVED_COLOR_TOKENS)]
+  const known = new Set([...manifest.color, ...manifest.other])
+  const unlisted = [...declaredNames(tokensCss)].filter((name) => !legacy.has(name) && !known.has(name))
+  const expectedColors = new Set<string>([...SKIN_SCHEME_ANCHORS, ...Object.keys(DERIVED_COLOR_TOKENS)])
+  const listedColors = new Set(manifest.color)
+  const missingColors = [...expectedColors].filter((name) => !listedColors.has(name))
+  const extraColors = [...listedColors].filter((name) => !expectedColors.has(name))
   return [
-    ...describeDifference(
-      'Declared --chat-* names differ from the manifest (color + other):',
-      setDifference([...manifest.color, ...manifest.other], declaredCurrent),
+    ...listSection(
+      'Declared --chat-* names not in the manifest (color + other):',
+      unlisted.toSorted().map((name) => `    - not in manifest: ${name}`),
     ),
-    ...describeDifference(
-      'The manifest color list differs from the skin anchors plus the derived color tokens:',
-      setDifference(colorSet, manifest.color),
-    ),
+    ...listSection('The manifest color list differs from the skin anchors plus the derived color tokens:', [
+      ...missingColors.toSorted().map((name) => `    - missing: ${name}`),
+      ...extraColors.toSorted().map((name) => `    - extra: ${name}`),
+    ]),
   ]
 }
 

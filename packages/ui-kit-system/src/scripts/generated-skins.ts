@@ -4,6 +4,6 @@ import {terminalSkin} from '../skin-terminal.ts'
 
 export const BASE_SKIN: Skin = concivSkin
 
-const OVERLAY_SKINS: Skin[] = [terminalSkin]
+export const OVERLAY_SKINS: Skin[] = [terminalSkin]
 
 export const ALL_SKINS: Skin[] = [BASE_SKIN, ...OVERLAY_SKINS]

@@ -14,8 +14,6 @@ export const colors = {
   'chat-success': 'var(--chat-success)',
   'chat-warn': 'var(--chat-warn)',
   'chat-on-color': 'var(--chat-on-color)',
-  'chat-shadow-sm': 'var(--chat-shadow-sm)',
-  'chat-shadow-lg': 'var(--chat-shadow-lg)',
   'chat-syntax-function': 'var(--chat-syntax-function)',
   'chat-syntax-constant': 'var(--chat-syntax-constant)',
   'chat-fill': 'var(--chat-fill)',
