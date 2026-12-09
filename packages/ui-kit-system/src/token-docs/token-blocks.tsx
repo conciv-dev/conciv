@@ -32,7 +32,7 @@ type ColorLooks = {card: Look; cell: Look}
 
 const CELL = 'py-2 pr-3 border-t border-base align-middle'
 
-const CARD = 'flex flex-col gap-3 p-3 rounded-chat-surface-md border border-base bg-base text-chat-sm'
+const CARD = 'flex flex-col gap-3 p-3 rounded-chat-surface-md border border-base text-chat-sm'
 
 const MOTION_SAMPLE = 'size-6 rounded-chat-sm bg-primary transition-transform motion-safe:group-hover:translate-x-12'
 
@@ -200,16 +200,18 @@ function StatusMatrix() {
   )
 }
 
-function TokenRowView(props: SampleProps) {
+function TokenRowView(props: SampleProps & {described: boolean}) {
   const live = createLiveSample(props)
   return (
     <tr class="group">
       <td class={CELL}>{live.sample}</td>
       <td class={`${CELL} color-base font-chat-mono`}>{props.token.name}</td>
       <td class={`${CELL} color-muted font-chat-mono break-words`}>{live.value()}</td>
-      <td class={`${CELL} color-muted`}>
-        <Description text={props.token.description} />
-      </td>
+      <Show when={props.described}>
+        <td class={`${CELL} color-muted`}>
+          <Description text={props.token.description} />
+        </td>
+      </Show>
       <td class={CELL}>
         <CopyClass name={props.token.name} />
       </td>
@@ -218,13 +220,16 @@ function TokenRowView(props: SampleProps) {
 }
 
 function TokenTable(props: {tokens: TokenRow[]; look: Look}) {
+  const described = createMemo(() => props.tokens.some((token) => token.description !== undefined))
   return (
     <table class="text-chat-sm color-base text-left w-full border-collapse table-fixed">
       <colgroup>
         <col class="w-20" />
         <col class="w-56" />
-        <col class="w-60" />
-        <col />
+        <Show when={described()} fallback={<col />}>
+          <col class="w-60" />
+          <col />
+        </Show>
         <col class="w-10" />
       </colgroup>
       <thead>
@@ -238,16 +243,20 @@ function TokenTable(props: {tokens: TokenRow[]; look: Look}) {
           <th scope="col" class="font-medium py-2 pr-3">
             Value
           </th>
-          <th scope="col" class="font-medium py-2 pr-3">
-            Used for
-          </th>
+          <Show when={described()}>
+            <th scope="col" class="font-medium py-2 pr-3">
+              Used for
+            </th>
+          </Show>
           <th scope="col" class="font-medium py-2 pr-3">
             <span class="sr-only">Copy</span>
           </th>
         </tr>
       </thead>
       <tbody>
-        <For each={props.tokens}>{(token) => <TokenRowView token={token} look={props.look} />}</For>
+        <For each={props.tokens}>
+          {(token) => <TokenRowView token={token} look={props.look} described={described()} />}
+        </For>
       </tbody>
     </table>
   )
