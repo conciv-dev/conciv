@@ -1,4 +1,4 @@
-import type {PlainLog} from '@internal/log'
+import type {Log} from 'evlog'
 import {useLog} from '@conciv/frontend-plugin-api/host'
 import {createMemo, For, onCleanup, Show, untrack, type Accessor} from 'solid-js'
 import {Navigate, getRouteApi, useRouter, useSearch} from '@tanstack/solid-router'
@@ -125,19 +125,19 @@ const paneProviders = (host: PluginHost) => host.items(Panel).filter((item) => i
 
 type PaneProvider = ReturnType<typeof paneProviders>[number]
 
-function listed(item: PaneProvider, key: string, view: MountedSession, screen: SessionScreen, log: PlainLog) {
+function listed(item: PaneProvider, key: string, view: MountedSession, screen: SessionScreen, log: Log) {
   try {
     return item.value
       .list(panelInput(() => view, screen, {open: [key.slice(item.plugin.length + 1)]}))
       .some((tab) => panelKey(item.plugin, tab.id) === key)
   } catch (cause) {
-    log.error('panel list failed', {action: 'plugin', plugin: item.plugin, cause})
+    log.error({message: 'panel list failed', action: 'plugin', plugin: item.plugin, error: cause})
 
     return false
   }
 }
 
-function renamed(item: PaneProvider, key: string, view: MountedSession, screen: SessionScreen, log: PlainLog) {
+function renamed(item: PaneProvider, key: string, view: MountedSession, screen: SessionScreen, log: Log) {
   const normalize = item.value.normalize
 
   if (!normalize) return false
@@ -146,7 +146,7 @@ function renamed(item: PaneProvider, key: string, view: MountedSession, screen: 
       panelKey(item.plugin, normalize(panelInput(() => view, screen, {id: key.slice(item.plugin.length + 1)}))) !== key
     )
   } catch (cause) {
-    log.error('panel normalize failed', {action: 'plugin', plugin: item.plugin, cause})
+    log.error({message: 'panel normalize failed', action: 'plugin', plugin: item.plugin, error: cause})
 
     return false
   }
@@ -160,7 +160,7 @@ function routedKeyStatus(input: {
   screen: SessionScreen | undefined
   phone: boolean
   mobile: MobileViews
-  log: PlainLog
+  log: Log
 }) {
   const owners = input.providers.filter((item) => input.key.startsWith(`${item.plugin}:`))
 

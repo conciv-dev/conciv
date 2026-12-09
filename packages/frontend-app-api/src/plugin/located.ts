@@ -25,7 +25,7 @@ export function createLocatedWrites() {
     next.effects.forEach((effect) => {
       if (effect.type === 'run')
         return void Promise.try(effect.run).catch((cause: unknown) =>
-          log.error('a located write failed', {action: 'plugin', cause}),
+          log.error({message: 'a located write failed', action: 'plugin', error: cause}),
         )
 
       if (effect.type === 'drain')

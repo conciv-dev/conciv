@@ -86,7 +86,7 @@ export function createStartupGate(input: {
       return void Promise.try(() => installed?.list() ?? []).then(
         (list) => dispatch({type: 'list.resolved', list}),
         (cause: unknown) => {
-          log.error('failed to load installed plugin list', {action: 'plugin', cause})
+          log.error({message: 'failed to load installed plugin list', action: 'plugin', error: cause})
           dispatch({type: 'list.failed', error: cause instanceof Error ? cause.message : String(cause)})
         },
       )

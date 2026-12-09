@@ -1,5 +1,5 @@
 import {useLog} from '@conciv/frontend-plugin-api/host'
-import type {PlainLog} from '@internal/log'
+import type {Log} from 'evlog'
 import {createMemo, from, onCleanup, onMount, type Accessor, type JSX} from 'solid-js'
 import {useMutation, type EngineConnection, type EngineTrust, type QueryClient, type TrustStatus} from '@conciv/client'
 import {Button, ButtonLabel, Dialog, PinInput, buttonClass, type PinInputControls} from '@conciv/ui-kit-system'
@@ -14,7 +14,7 @@ export type EngineLogin = {
   status: Accessor<TrustStatus>
   requestTrust: () => Promise<boolean>
   takeLinkCode: () => string | undefined
-  log: PlainLog
+  log: Log
 }
 
 type LoginOutcome = 'trusted' | 'locked' | 'linkRefused'
@@ -85,10 +85,10 @@ export function engineLocked(status: TrustStatus): boolean {
 async function exchangeMagicLink(
   trust: EngineTrust,
   code: string,
-  log: PlainLog,
+  log: Log,
 ): Promise<'trusted' | 'refused' | 'failed'> {
   const exchanged = await trust.requestTrustWithCode(code).catch((error: unknown) => {
-    log.error('the magic link code exchange failed', {action: 'login', cause: error})
+    log.error({message: 'the magic link code exchange failed', action: 'login', error})
     return null
   })
   if (exchanged === null) return 'failed'
@@ -151,16 +151,16 @@ export function EngineLoginDialog(props: {
     networkMode: 'always',
     mutationFn: (reissue: boolean) => props.trust.requestAuthCode({reissue}),
     onError: (error: unknown) =>
-      log.error('could not ask the dev server for a login code', {action: 'login', cause: error}),
+      log.error({message: 'could not ask the dev server for a login code', action: 'login', error}),
   }))
   const exchange = useMutation(() => ({
     networkMode: 'always',
     mutationFn: (code: string) => props.trust.requestTrustWithCode(code),
     onSuccess: (result) => {
       if ('refused' in result)
-        log.info('the dev server refused the login code', {action: 'login', refused: result.refused})
+        log.info({message: 'the dev server refused the login code', action: 'login', refused: result.refused})
     },
-    onError: (error: unknown) => log.error('the code exchange failed', {action: 'login', cause: error}),
+    onError: (error: unknown) => log.error({message: 'the code exchange failed', action: 'login', error}),
   }))
   onMount(() => ask.mutate(false))
   const pin: {controls: PinInputControls | null} = {controls: null}

@@ -73,7 +73,7 @@ export function ComposerInputAdapter(props: ComposerInputAdapterProps): JSX.Elem
     const last = context.attachments().at(-1)
     if (!last) return false
     context.removeAttachment(last.id).catch((error: unknown) => {
-      log.error('could not remove the attachment', {action: 'composer', cause: error})
+      log.error({message: 'could not remove the attachment', action: 'composer', error})
     })
     return true
   }

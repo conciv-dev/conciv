@@ -6,7 +6,7 @@ import {foldJsonlFile} from '../../src/_shared/fold-jsonl-file.js'
 import {describe, expect, it} from 'vitest'
 import {tempDir} from '@internal/vitest-config/temp-dir'
 import {HarnessSessionId} from '@conciv/types/chat-types'
-import {log} from '@internal/log/server'
+import {log} from 'evlog'
 import {codex} from '../../src/codex/codex.js'
 
 describe('history', () => {

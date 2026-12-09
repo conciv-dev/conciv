@@ -599,7 +599,7 @@ export function createBundleSource(input: {
   const enableLoaded = runtime.runPromise(driver.enableLoaded)
   const following = runtime.runSync(driver.following)
   enableLoaded.catch((error: unknown) =>
-    log.warn('the stored plugin enable state did not load', {action: 'plugin', error}),
+    log.warn({message: 'the stored plugin enable state did not load', action: 'plugin', error}),
   )
   const listen = (handle: (signal: BundleSignal) => void) => {
     const fiber = runtime.runSync(driver.listen(handle))

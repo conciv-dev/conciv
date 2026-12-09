@@ -218,7 +218,7 @@ describe('the host page hands the widget an engine', () => {
           description: 'Log a note',
           slash: {name: 'note'},
           run: () => {
-            ctx.log.error('a note from the plugin', {action: 'note', widget})
+            ctx.log.error({message: 'a note from the plugin', action: 'note', widget})
             void runtime.runPromise(Log.error('a note from its runtime', {action: 'note', widget}))
           },
         })
@@ -290,10 +290,10 @@ describe('the host page hands the widget an engine', () => {
       printed.mock.calls.some((args) =>
         args.some((arg) => typeof arg === 'object' && arg !== null && Reflect.get(arg, 'message') === message),
       )
-    widgetLogs.get('second')?.error('a note its engine never took', {action: 'note', widget: 'second'})
+    widgetLogs.get('second')?.error({message: 'a note its engine never took', action: 'note', widget: 'second'})
     other.unmount()
     await expect.poll(() => printedNote('a note its engine never took')).toBe(true)
-    widgetLogs.get('second')?.error('a note after its widget unmounted', {action: 'note', widget: 'second'})
+    widgetLogs.get('second')?.error({message: 'a note after its widget unmounted', action: 'note', widget: 'second'})
     expect(printedNote('a note after its widget unmounted')).toBe(true)
     await runNote(element)
     expect(await nextNotes(firstNotes)).toEqual(matchNotes('first'))

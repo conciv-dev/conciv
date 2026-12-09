@@ -1,5 +1,6 @@
 import {createContext, useContext, type Accessor, type JSX} from 'solid-js'
-import {evlogLoggerLayer, plainLog, type PlainLog} from '@internal/log'
+import type {Log} from 'evlog'
+import {evlogLog, evlogLoggerLayer} from '@internal/log'
 import type {WidgetLog} from '@internal/log/client'
 import type {Context} from './context.js'
 import type {Live} from './core.js'
@@ -18,11 +19,11 @@ function writeWithoutWidget(level: string, fields: Readonly<Record<string, unkno
 }
 
 export const WidgetLogContext = createContext<WidgetLog>({
-  log: plainLog(writeWithoutWidget),
+  log: evlogLog(writeWithoutWidget),
   layer: evlogLoggerLayer({}, writeWithoutWidget),
 })
 
-export function useLog(): PlainLog {
+export function useLog(): Log {
   return useContext(WidgetLogContext).log
 }
 

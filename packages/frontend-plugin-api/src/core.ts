@@ -1,6 +1,6 @@
 import type {StandardSchemaV1} from '@standard-schema/spec'
 import type {ConcivClient} from '@conciv/client'
-import type {PlainLog} from '@internal/log'
+import type {Log as EvlogLog} from 'evlog'
 
 import type {Json} from '@conciv/types/json'
 
@@ -150,10 +150,10 @@ export interface BaseContext {
    *
    * @example
    * ```ts
-   * ctx.log.error('the search failed', { action: 'search', cause: error })
+   * ctx.log.error({message: 'the search failed', action: 'search', error})
    * ```
    */
-  readonly log: PlainLog
+  readonly log: EvlogLog
   /**
    * Contributes an item that follows reactive state: the window re-runs the function when what it reads changes.
    * Return undefined to withdraw the item until it returns one again. The host withdraws it with the current owner

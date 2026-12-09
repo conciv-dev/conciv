@@ -16,13 +16,19 @@ One object per mount, made where `startWidgetLog` is called today (`frontend-def
 
 ```ts
 type WidgetLog = {
-  readonly log: PlainLog
+  readonly log: Log // evlog's own `Log` type
   readonly layer: Layer.Layer<never>
 }
 ```
 
 Its write pushes into that widget's own `createDrainPipeline` (the numbers stay as they are), not into evlog's global
 config. No `initLogger` and no `initLog` in the browser.
+
+Every log call in the repo uses evlog's `Log` interface, nothing of ours: `log.info({message, ...fields})`,
+`log.error({message, error})`, `log.error(error)`, `log.info(tag, message)`. evlog exposes `Log` only as its page-wide
+singleton, so the widget's `log` is the one place that implements evlog's `Log` type, over that widget's drain. There is
+no `PlainLog`, no `plainLog`, no `(message, fields)` signature and no `process-log` wrapper: the server imports evlog's
+`log` directly. Plugins' `ctx.log` and `useLog()` are typed `Log` from evlog.
 
 It reaches code three ways, and nothing else changes shape:
 
@@ -52,7 +58,7 @@ checked once:
 - outside any widget (the React, Preact and Solid adapters, the global and native entries, the unplugin start, the
   site): `.catch(reportError)`. There is no widget logger there to use, and the browser prints the error.
 
-No `consoleWrite`, no `plainLog(...)` built at call sites, and no loggers in stories or test utilities: a test that
+No `consoleWrite`, no logger built at call sites, and no loggers in stories or test utilities: a test that
 mounts a widget gets the widget's own log.
 
 ## Out of scope
@@ -86,3 +92,6 @@ Target size: a few hundred lines outside tests.
 - `useLog()` with no widget above it never crashes and never drops a line: it returns a console log that prints each
   line with `console.error`, naming the missing widget logger, so the bug stays visible. No once-only flag (no module
   state). (12-09)
+- Every log call uses evlog's `Log` interface; `PlainLog`, `plainLog` and the server's `process-log` wrapper are
+  deleted, and the server calls evlog's `log` directly. The widget's per-mount `log` implements evlog's `Log` type,
+  because evlog offers no per-instance `Log`. (12-09)

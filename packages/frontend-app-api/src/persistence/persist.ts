@@ -66,7 +66,7 @@ export function persistStore<T extends object>(input: {
     if (!(result instanceof Promise)) return settled()
 
     result.then(settled, (error: unknown) => {
-      log.error('write failed', {action: 'persistence', name: input.name, cause: error})
+      log.error({message: 'write failed', action: 'persistence', name: input.name, error})
       failed()
     })
   }

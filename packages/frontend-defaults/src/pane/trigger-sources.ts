@@ -1,4 +1,4 @@
-import type {PlainLog} from '@internal/log'
+import type {Log} from 'evlog'
 import {useLog} from '@conciv/frontend-plugin-api/host'
 import {createMemo} from 'solid-js'
 import {useFilter} from '@ark-ui/solid/locale'
@@ -44,9 +44,9 @@ type WidgetCommand = {
   run: (input?: string) => void
 }
 
-function guardedRun(plugin: string, run: () => unknown, log: PlainLog): void {
+function guardedRun(plugin: string, run: () => unknown, log: Log): void {
   void Promise.try(run).catch((cause: unknown) =>
-    log.error('a composer trigger failed', {action: 'plugin', plugin, cause}),
+    log.error({message: 'a composer trigger failed', action: 'plugin', plugin, error: cause}),
   )
 }
 
@@ -54,7 +54,7 @@ function builtinCommands(props: PaneCommandProps): WidgetCommand[] {
   return [{name: 'model', description: 'Switch the model', run: () => props.openModelMenu()}]
 }
 
-function pluginCommand(item: Item<Command>, log: PlainLog): WidgetCommand[] {
+function pluginCommand(item: Item<Command>, log: Log): WidgetCommand[] {
   const slash = item.value.slash
   if (!slash || item.value.enabled === false) return []
   return [
@@ -197,11 +197,11 @@ function settledEntries<Value>(
   result: PromiseSettledResult<Value>,
   catalog: string,
   toEntries: (value: Value) => RichTextFieldTriggerItem[],
-  log: PlainLog,
+  log: Log,
 ): RichTextFieldTriggerItem[] {
   if (result.status === 'fulfilled') return toEntries(result.value)
   if (!isCancelledError(result.reason))
-    log.error('the @ list could not read a catalog', {action: 'composer', catalog, cause: result.reason})
+    log.error({message: 'the @ list could not read a catalog', action: 'composer', catalog, error: result.reason})
   return []
 }
 

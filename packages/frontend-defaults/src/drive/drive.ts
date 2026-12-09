@@ -50,12 +50,12 @@ const drive: Plugin.Setup = (ctx) => {
       if (!call.success) continue
       const outcome = await answer(dom, call.data.request)
       await result({requestId: call.data.requestId, outcome}).catch((error: unknown) =>
-        ctx.log.warn('drive could not answer the engine', {action: 'drive', cause: error}),
+        ctx.log.warn({message: 'drive could not answer the engine', action: 'drive', cause: error}),
       )
     }
   }
   serve().catch((error: unknown) => {
-    if (!ctx.signal.aborted) ctx.log.error('drive stopped answering the engine', {action: 'drive', cause: error})
+    if (!ctx.signal.aborted) ctx.log.error({message: 'drive stopped answering the engine', action: 'drive', error})
   })
 }
 

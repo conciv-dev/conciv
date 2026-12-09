@@ -260,7 +260,7 @@ function createCodeBlocks(
 
         if (!view) return
         void Promise.try(() => item.value.run(input(block, view))).catch((cause: unknown) =>
-          log.error('a code block action failed', {action: 'plugin', plugin: item.plugin, cause}),
+          log.error({message: 'a code block action failed', action: 'plugin', plugin: item.plugin, error: cause}),
         )
       },
     }

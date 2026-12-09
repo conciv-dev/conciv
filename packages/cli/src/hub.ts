@@ -1,6 +1,6 @@
 import {once} from 'node:events'
 import {z} from 'zod'
-import {log} from '@internal/log/server'
+import {log} from 'evlog'
 import type {MCPClient} from '@tanstack/ai-mcp'
 import {McpServer, type ServerContext, type Tool} from '@modelcontextprotocol/server'
 import {serveStdio} from '@modelcontextprotocol/server/stdio'
@@ -260,7 +260,7 @@ export async function runHub(env: NodeJS.ProcessEnv, agent: InitHarnessId): Prom
 }
 
 function reportOffWire(error: unknown): void {
-  log.error('the hub hit an error no call answers', {action: 'hub', cause: error})
+  log.error({message: 'the hub hit an error no call answers', action: 'hub', error})
 }
 
 function engineVerdict(row: EngineRow, agent: InitHarnessId): Target {

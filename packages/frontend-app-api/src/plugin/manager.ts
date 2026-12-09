@@ -1,4 +1,4 @@
-import type {PlainLog} from '@internal/log'
+import type {Log} from 'evlog'
 import {useLog} from '@conciv/frontend-plugin-api/host'
 import type {SettingsScope} from '@conciv/protocol'
 import type {ConcivClient} from '@conciv/client'
@@ -19,7 +19,7 @@ export function createManager(client: ConcivClient, builtins: readonly string[])
       const controller = new AbortController()
       follow(client, controller.signal, listener, log).catch((error: unknown) => {
         if (controller.signal.aborted) return
-        log.error('following the plugin enable state failed', {action: 'plugins', cause: error})
+        log.error({message: 'following the plugin enable state failed', action: 'plugins', error})
         failed?.(error)
       })
       return () => controller.abort()
@@ -31,7 +31,7 @@ async function follow(
   client: ConcivClient,
   signal: AbortSignal,
   listener: (state: readonly EnableState[]) => void,
-  log: PlainLog,
+  log: Log,
 ) {
   const stream = await client.settings.changes(WHERE, {signal})
 

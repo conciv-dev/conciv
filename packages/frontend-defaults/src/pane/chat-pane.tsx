@@ -368,7 +368,7 @@ function DraftRestore(props: {
     }, controller.signal)
     props.onRestore(restoring)
     restoring.catch((error: unknown) => {
-      log.error('could not restore the draft', {action: 'drafts', cause: error})
+      log.error({message: 'could not restore the draft', action: 'drafts', error})
     })
   })
   return <></>

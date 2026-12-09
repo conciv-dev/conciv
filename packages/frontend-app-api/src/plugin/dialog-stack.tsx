@@ -1,4 +1,4 @@
-import type {PlainLog} from '@internal/log'
+import type {Log} from 'evlog'
 import {useLog} from '@conciv/frontend-plugin-api/host'
 import {
   type Accessor,
@@ -240,8 +240,10 @@ function init(container: () => HTMLElement | undefined, stack: () => HTMLElement
   }
 }
 
-function isolate(fn: () => void, log: PlainLog) {
-  void Promise.try(fn).catch((cause: unknown) => log.error('a dialog step failed', {action: 'dialog', cause}))
+function isolate(fn: () => void, log: Log) {
+  void Promise.try(fn).catch((cause: unknown) =>
+    log.error({message: 'a dialog step failed', action: 'dialog', error: cause}),
+  )
 }
 
 function captureFocus(root: Node): FocusReturn | undefined {

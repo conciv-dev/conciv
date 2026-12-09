@@ -1,11 +1,11 @@
-import {createLogger, getEnvironment, type DrainContext, type LogLevel} from 'evlog'
+import {createLogger, getEnvironment, type DrainContext, type Log, type LogLevel} from 'evlog'
 import {log as consoleLog} from 'evlog/client'
 import {createDrainPipeline} from 'evlog/pipeline'
 import {redactEvent, resolveRedactConfig} from 'evlog/toolkit'
 import type {Layer} from 'effect'
 import type {LogsWriteInput} from '@conciv/protocol'
 import {evlogLoggerLayer} from '../effect-log.js'
-import {plainLog, type PlainLog} from '../plain-api.js'
+import {evlogLog} from '../evlog-log.js'
 import {LOG_REDACTION} from '../start-logger.js'
 
 const BATCH_SIZE = 25
@@ -43,7 +43,7 @@ export type WidgetLogOptions = {
 }
 
 export type WidgetLog = {
-  readonly log: PlainLog
+  readonly log: Log
   readonly layer: Layer.Layer<never>
 }
 
@@ -86,5 +86,5 @@ export function startWidgetLog(rpc: WidgetLogWriter, signal: AbortSignal, option
     if (signal.aborted) printWidgetEvent(built)
     else drain(built)
   }
-  return {log: plainLog(write), layer: evlogLoggerLayer({}, write)}
+  return {log: evlogLog(write), layer: evlogLoggerLayer({}, write)}
 }

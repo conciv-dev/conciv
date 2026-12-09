@@ -1,5 +1,5 @@
 import type {Cleanup} from './core.js'
-import type {PlainLog} from '@internal/log'
+import type {Log} from 'evlog'
 import {useLog} from './internal.js'
 
 /**
@@ -60,7 +60,7 @@ export const Scope: {
   make: (name, options) => create(name, options, useLog()),
 }
 
-function create(name: string, options: Options, log: PlainLog, detach?: () => void): Scope {
+function create(name: string, options: Options, log: Log, detach?: () => void): Scope {
   const controller = new AbortController()
   const finalizers = new Set<Finalizer>()
   const running = new Map<Promise<void>, string | undefined>()
@@ -71,7 +71,7 @@ function create(name: string, options: Options, log: PlainLog, detach?: () => vo
       .then(finalizer.run)
       .then(
         () => undefined,
-        (cause: unknown) => log.error('scope finalizer failed', {action: 'scope', scope: name, cause}),
+        (cause: unknown) => log.error({message: 'scope finalizer failed', action: 'scope', scope: name, error: cause}),
       )
       .finally(() => running.delete(run))
 
@@ -93,7 +93,7 @@ function create(name: string, options: Options, log: PlainLog, detach?: () => vo
         running.delete(run)
 
         if (label !== undefined)
-          log.error('scope finalizer timed out', {action: 'scope', scope: name, finalizer: label})
+          log.error({message: 'scope finalizer timed out', action: 'scope', scope: name, finalizer: label})
       })
       passed.resolve()
     }, options.timeout)

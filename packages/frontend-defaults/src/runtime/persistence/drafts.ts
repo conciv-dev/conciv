@@ -1,5 +1,5 @@
 import {useLog} from '@conciv/frontend-plugin-api/host'
-import type {PlainLog} from '@internal/log'
+import type {Log} from 'evlog'
 import type {AsyncStorage} from '@solid-primitives/storage'
 import {z} from 'zod'
 import {
@@ -56,7 +56,7 @@ export type DraftStore = AsyncStorage & {
   setDocument(key: string, document: unknown): Promise<void>
   keys(): Promise<string[]>
   clear(): Promise<void>
-  log: PlainLog
+  log: Log
 }
 const draftTextThreshold = 16 * 1024
 
@@ -365,7 +365,12 @@ export function createDraftStore(driver: Driver, options: {grace?: number} = {})
     const unrestored = missing.filter((id) => !renamed.has(id))
 
     if (unrestored.length)
-      log.error('the draft references blobs with no bytes to restore', {action: 'persistence', key, blobs: unrestored})
+      log.error({
+        message: 'the draft references blobs with no bytes to restore',
+        action: 'persistence',
+        key,
+        blobs: unrestored,
+      })
     const final = rename(encoded, renamed)
     await driver.set(key, JSON.stringify(final), false)
 
@@ -400,10 +405,11 @@ export function createDraftStore(driver: Driver, options: {grace?: number} = {})
       const parsed = StoredDocumentSchema.safeParse(value)
 
       if (!parsed.success) {
-        log.error('the draft is not a stored document, read as absent', {
+        log.error({
+          message: 'the draft is not a stored document, read as absent',
           action: 'persistence',
           key,
-          cause: parsed.error,
+          error: parsed.error,
         })
         return null
       }
@@ -448,7 +454,7 @@ export function openBrowserDraftStore(writable: () => boolean): DraftStore | und
   try {
     return createBrowserDraftStore(writable)
   } catch (error) {
-    log.error('drafts stay engine-only', {action: 'persistence', cause: error})
+    log.error({message: 'drafts stay engine-only', action: 'persistence', error})
     return undefined
   }
 }
@@ -486,7 +492,7 @@ function createBrowserDraftStore(writable: () => boolean): DraftStore {
     request.addEventListener('error', () => reject(request.error))
   })
   db.catch((error: unknown) => {
-    log.error('the draft database did not open; drafts stay engine-only', {action: 'persistence', cause: error})
+    log.error({message: 'the draft database did not open; drafts stay engine-only', action: 'persistence', error})
   })
 
   const get = async (store: string, key: string) => {

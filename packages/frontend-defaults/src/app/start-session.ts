@@ -8,7 +8,7 @@ export function useStartFailed(): (error: unknown) => void {
   const log = useLog()
   const notices = useNotices()
   return (error) => {
-    log.error('could not start a new session', {action: 'sessions', cause: error})
+    log.error({message: 'could not start a new session', action: 'sessions', error})
     notices.notify(START_FAILED, {tone: 'danger'})
   }
 }

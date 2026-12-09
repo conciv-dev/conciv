@@ -27,10 +27,11 @@ export const Route = createFileRoute('/panel/_authed/$sessionId')({
         staleTime: 'static',
       })
       .catch((error: unknown) =>
-        context.data.log.error('the session row did not load before the panel', {
+        context.data.log.error({
+          message: 'the session row did not load before the panel',
           action: 'sessions',
           sessionId: params.sessionId,
-          cause: error,
+          error,
         }),
       )
   },

@@ -1,4 +1,4 @@
-import {log} from '@internal/log/server'
+import {log} from 'evlog'
 import {createUnplugin, type UnpluginInstance, type UnpluginOptions} from 'unplugin'
 import type {Engine} from '@conciv/backend/start'
 import type {ConcivConfig, EffectiveLogs} from '@conciv/types/config-types'
@@ -23,7 +23,7 @@ function createStateDirNow(stateDir: string): void {
   try {
     writeFileSync(ignoreFile, STATE_GITIGNORE, {flag: 'wx'})
   } catch (error) {
-    log.error('could not write the state folder ignore file', {action: 'unplugin', path: ignoreFile, cause: error})
+    log.error({message: 'could not write the state folder ignore file', action: 'unplugin', path: ignoreFile, error})
   }
 }
 
@@ -33,7 +33,8 @@ function writeWidgetClient(
 ): string | undefined {
   const {askedPort, port, logs} = client
   if (!isEnginePort(port)) {
-    log.error('the engine port must be an integer from 1 to 65535, so the page gets no widget', {
+    log.error({
+      message: 'the engine port must be an integer from 1 to 65535, so the page gets no widget',
       action: 'unplugin',
       port: String(port),
     })
@@ -50,7 +51,12 @@ function writeWidgetClient(
     createStateDirNow(stateDir)
     writeFileSync(path, source, 'utf8')
   } catch (error) {
-    log.error('could not write the widget client, so the page gets no widget', {action: 'unplugin', path, cause: error})
+    log.error({
+      message: 'could not write the widget client, so the page gets no widget',
+      action: 'unplugin',
+      path,
+      error,
+    })
     return undefined
   }
   return path
@@ -124,7 +130,7 @@ export function createConcivUnplugin(builtins: Builtins = {}): UnpluginInstance<
           (engine) => engine.stop(),
           () => undefined,
         )
-        .catch((error: unknown) => log.error('stopping the engine failed', {action: 'unplugin', cause: error}))
+        .catch((error: unknown) => log.error({message: 'stopping the engine failed', action: 'unplugin', error}))
         .then(() => {
           state.slot = {stage: 'idle'}
         })

@@ -52,6 +52,7 @@
         "consoleFiles": [
           "packages/cli/src/run.ts",
           "packages/frontend-plugin-api/src/internal.ts",
+          "packages/log/src/client/widget-log.ts",
           "packages/skills/src/cli.ts",
           "packages/ui-kit-system/src/scripts/**"
         ],
@@ -198,8 +199,8 @@
           },
           {
             "name": "evlog",
-            "importNames": ["log", "initLogger", "createLogger", "createRequestLogger"],
-            "message": "Log through @internal/log (Log.* in Effect code, log.* in plain code), never evlog's process-wide log, initLogger, createLogger or createRequestLogger: they bypass the engine's level, redaction and units. evlog's error API (createError, defineErrorCatalog, EvlogError, the types) stays allowed."
+            "importNames": ["initLogger", "createLogger", "createRequestLogger"],
+            "message": "Log with Log.* from @internal/log in Effect code and evlog's own `log` in plain code (a widget's `useLog()` in the browser), never initLogger, createLogger or createRequestLogger: they bypass the engine's level, redaction and units. evlog's error API (createError, defineErrorCatalog, EvlogError, the types) stays allowed."
           }
         ],
         "patterns": [
@@ -293,8 +294,8 @@
             "paths": [
               {
                 "name": "evlog",
-                "importNames": ["log", "initLogger", "createLogger", "createRequestLogger"],
-                "message": "Log through @internal/log (Log.* in Effect code, log.* in plain code), never evlog's process-wide log, initLogger, createLogger or createRequestLogger: they bypass the engine's level, redaction and units. evlog's error API (createError, defineErrorCatalog, EvlogError, the types) stays allowed."
+                "importNames": ["initLogger", "createLogger", "createRequestLogger"],
+                "message": "Log with Log.* from @internal/log in Effect code and evlog's own `log` in plain code (a widget's `useLog()` in the browser), never initLogger, createLogger or createRequestLogger: they bypass the engine's level, redaction and units. evlog's error API (createError, defineErrorCatalog, EvlogError, the types) stays allowed."
               }
             ],
             "patterns": [
@@ -360,8 +361,8 @@
               },
               {
                 "name": "evlog",
-                "importNames": ["log", "initLogger", "createLogger", "createRequestLogger"],
-                "message": "Log through @internal/log (Log.* in Effect code, log.* in plain code), never evlog's process-wide log, initLogger, createLogger or createRequestLogger: they bypass the engine's level, redaction and units. evlog's error API (createError, defineErrorCatalog, EvlogError, the types) stays allowed."
+                "importNames": ["initLogger", "createLogger", "createRequestLogger"],
+                "message": "Log with Log.* from @internal/log in Effect code and evlog's own `log` in plain code (a widget's `useLog()` in the browser), never initLogger, createLogger or createRequestLogger: they bypass the engine's level, redaction and units. evlog's error API (createError, defineErrorCatalog, EvlogError, the types) stays allowed."
               }
             ],
             "patterns": [
@@ -441,8 +442,8 @@
               },
               {
                 "name": "evlog",
-                "importNames": ["log", "initLogger", "createLogger", "createRequestLogger"],
-                "message": "Log through @internal/log (Log.* in Effect code, log.* in plain code), never evlog's process-wide log, initLogger, createLogger or createRequestLogger: they bypass the engine's level, redaction and units. evlog's error API (createError, defineErrorCatalog, EvlogError, the types) stays allowed."
+                "importNames": ["initLogger", "createLogger", "createRequestLogger"],
+                "message": "Log with Log.* from @internal/log in Effect code and evlog's own `log` in plain code (a widget's `useLog()` in the browser), never initLogger, createLogger or createRequestLogger: they bypass the engine's level, redaction and units. evlog's error API (createError, defineErrorCatalog, EvlogError, the types) stays allowed."
               }
             ],
             "patterns": [
@@ -503,8 +504,8 @@
               },
               {
                 "name": "evlog",
-                "importNames": ["log", "initLogger", "createLogger", "createRequestLogger"],
-                "message": "Log through @internal/log (Log.* in Effect code, log.* in plain code), never evlog's process-wide log, initLogger, createLogger or createRequestLogger: they bypass the engine's level, redaction and units. evlog's error API (createError, defineErrorCatalog, EvlogError, the types) stays allowed."
+                "importNames": ["initLogger", "createLogger", "createRequestLogger"],
+                "message": "Log with Log.* from @internal/log in Effect code and evlog's own `log` in plain code (a widget's `useLog()` in the browser), never initLogger, createLogger or createRequestLogger: they bypass the engine's level, redaction and units. evlog's error API (createError, defineErrorCatalog, EvlogError, the types) stays allowed."
               }
             ],
             "patterns": [
@@ -552,8 +553,8 @@
             "paths": [
               {
                 "name": "evlog",
-                "importNames": ["log", "initLogger", "createLogger", "createRequestLogger"],
-                "message": "Log through @internal/log (Log.* in Effect code, log.* in plain code), never evlog's process-wide log, initLogger, createLogger or createRequestLogger: they bypass the engine's level, redaction and units. evlog's error API (createError, defineErrorCatalog, EvlogError, the types) stays allowed."
+                "importNames": ["initLogger", "createLogger", "createRequestLogger"],
+                "message": "Log with Log.* from @internal/log in Effect code and evlog's own `log` in plain code (a widget's `useLog()` in the browser), never initLogger, createLogger or createRequestLogger: they bypass the engine's level, redaction and units. evlog's error API (createError, defineErrorCatalog, EvlogError, the types) stays allowed."
               }
             ],
             "patterns": [

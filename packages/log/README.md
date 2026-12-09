@@ -9,20 +9,20 @@ inlined by the packages that list it as a dev dependency (the private ones list 
 Three entries. Code that runs in a browser imports only the first two.
 
 - `@internal/log` (`src/index.ts`, shared, built for the browser): `Log.trace|debug|info|warn|error|fatal` for Effect
-  code and `log.*` for plain code (`effect-api.ts`, `plain-api.ts`). `Log.info(message, fields?)` is
+  code (`effect-api.ts`); plain code calls evlog's own `Log` interface (`log.info({message, ...fields})`,
+  `log.error({message, error})`), never a wrapper of ours. `Log.info(message, fields?)` is
   `Effect.logInfo(message)` with `Effect.annotateLogs(fields)`; `Log.error(message, {cause, ...fields})` logs a `Cause`
   whose failure is an evlog structured error (`createError({message, cause})`, `evlog/src/error.ts`): the sentence with the
   original failure as its cause, because `evlog/effect`'s `loggerLayer` records an error line as `logger.error(error)` and
   drops the message (`layers.ts:35-45`). A composite `Cause` keeps its other failures in the `suppressed` field, and an
   `EvlogError` cause keeps its code, status, why, fix and link. The failure-to-error mapping mirrors evlog's
-  `errorFromFailure` (`effect/cause.ts:18-23`), which `evlog/effect` does not export. There is no rest parameter, so data is fields. `log.info(message, fields?)` is evlog's
-  `log.info({message, ...fields})`, and `log.error(message, {cause})` puts the cause under `error`. Also the Effect-to-evlog
+  `errorFromFailure` (`effect/cause.ts:18-23`), which `evlog/effect` does not export. There is no rest parameter, so data is fields. Also the Effect-to-evlog
   bridge `evlogLoggerLayer(fields?, write?)` (`effect-log.ts`): an Effect logger that writes each line as one evlog event
   with its annotations, its extra values (`readDetails`), its `Cause` as `error` (the rest in `suppressed`) and its span
-  ids; each widget installs it with its own drain, the engine with its own `LogSettings.log`, Node host code with
-  `writeProcessLog` from `@internal/log/server` (which also exports the process `log`).
+  ids; each widget installs it with its own drain, the engine with its own `LogSettings.log`, Node host code with the
+  default, evlog's `log`.
 - `@internal/log/client` (`src/client/`, browser): `startWidgetLog(rpc, signal, options)` (`widget-log.ts`) returns one
-  widget's `{log, layer}`: a `PlainLog` and an Effect logger layer that both push into that widget's own drain
+  widget's `{log, layer}`: evlog's `Log` type and an Effect logger layer that both push into that widget's own drain
   (`createDrainPipeline`, batches of 25 every 2 s, 2 attempts, a flush when the page turns hidden and when `signal`
   aborts) around `logs.write` on its client, stamped `service: 'conciv-widget'`, masked in the browser when `redact` is
   on. It sets no evlog page-wide config, so two widgets on a page each reach their own engine. The engine's
@@ -72,8 +72,7 @@ Three entries. Code that runs in a browser imports only the first two.
     a callback: it runs like `runUnit` but returns nothing and never rejects (`runPromiseExit`); when the run failed
     (the runtime was disposed, Effect's `ManagedRuntime.js:194`, or interrupted) the line is written by evlog's
     process-wide logger through `evlogLoggerLayer`, with `action` and `unitNotRun` (the cause), because the engine's
-    settings and drains went with its runtime. `unitLog(units)` is the plain-signature
-    logger (`log.*`) over `runSyncInCurrentUnit`, so a line logged inside an open unit is an entry of it and any other
+    settings and drains went with its runtime. `unitLog(units)` is evlog's `Log` type over `runSyncInCurrentUnit`, so a line logged inside an open unit is an entry of it and any other
     line is a row of its own (the promise plugin API's `ctx.log`). `promiseInUnit(run)` runs promise code under the
     current unit, `outsideUnit(run)` runs it
     under none (the HTTP servers), and `requestUnits(settings)` opens a unit per HTTP request on evlog's

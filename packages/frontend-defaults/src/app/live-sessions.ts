@@ -175,7 +175,7 @@ export function makeLiveSessions(deps: LiveSessionsDeps): LiveSessions {
         session
           .refresh()
           .catch((error: unknown) =>
-            log.error('re-hydrating the chat failed', {action: 'sessions', sessionId, cause: error}),
+            log.error({message: 're-hydrating the chat failed', action: 'sessions', sessionId, error}),
           )
       }) ?? (() => {})
     onCleanup(() => {

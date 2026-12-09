@@ -33,7 +33,7 @@ import {readLogRedact} from '@conciv/types/config-types'
 import {persistWidgetHistory, type WidgetHistoryKey} from './runtime/persistence/widget-history.js'
 import {widgetErrors} from '@conciv/errors'
 import {useLog, WidgetLogContext} from '@conciv/frontend-plugin-api/host'
-import type {PlainLog} from '@internal/log'
+import type {Log} from 'evlog'
 
 export {createDraftStore, openBrowserDraftStore, type DraftStore} from './runtime/persistence/drafts.js'
 export {WIDGET_LAYER} from './lib/widget-layer.js'
@@ -59,12 +59,12 @@ type EngineRpc = {
   engine: Accessor<EngineBinding | undefined>
 }
 
-function runDisposers(disposers: ReadonlyArray<() => void>, log: PlainLog): void {
+function runDisposers(disposers: ReadonlyArray<() => void>, log: Log): void {
   for (const dispose of disposers) {
     try {
       dispose()
     } catch (error) {
-      log.error('teardown step failed', {action: 'widget', cause: error})
+      log.error({message: 'teardown step failed', action: 'widget', error})
     }
   }
 }
@@ -139,9 +139,10 @@ function loadKnownLocation(
   return navigation.settled.then(() => {
     if (unmounted.aborted) return
     router.load().catch((error: unknown) => {
-      router.options.context.data.log.error('the router did not load the widget’s first location', {
+      router.options.context.data.log.error({
+        message: 'the router did not load the widget’s first location',
         action: 'widget',
-        cause: error,
+        error,
       })
     })
   })
@@ -172,11 +173,11 @@ function renderRouter(router: ConcivRouter, navigation: Navigation): JSX.Element
   return tree.view
 }
 
-function readRebindApiBase(apiBase: string, log: PlainLog): string | undefined {
+function readRebindApiBase(apiBase: string, log: Log): string | undefined {
   try {
     return normalizeApiBase(apiBase)
   } catch (error) {
-    log.error('the rebind names no engine base', {action: 'rebind', apiBase, cause: error})
+    log.error({message: 'the rebind names no engine base', action: 'rebind', apiBase, error})
     return undefined
   }
 }
@@ -259,14 +260,14 @@ function BoundApp(props: AppParts & EngineRpc & {binding: EngineBinding}): JSX.E
     leaveHistory()
     navigation.stored?.reset()
     await router.navigate({to: '/panel', search, replace: true, state: SYSTEM_MOVE}).catch((error: unknown) => {
-      log.error('the widget did not leave this engine’s session before a rebind', {action: 'rebind', cause: error})
+      log.error({message: 'the widget did not leave this engine’s session before a rebind', action: 'rebind', error})
     })
     platform.connect(nextApiBase, undefined)
     router.options.context.queryClient.resetQueries().catch((error: unknown) => {
-      log.error('the queries did not reset after a rebind', {action: 'rebind', cause: error})
+      log.error({message: 'the queries did not reset after a rebind', action: 'rebind', error})
     })
     const trusted = login.requestTrust().catch((error: unknown) => {
-      log.error('the trust check after a rebind failed', {action: 'rebind', cause: error})
+      log.error({message: 'the trust check after a rebind failed', action: 'rebind', error})
     })
     const followed = router
       .navigate({
@@ -276,9 +277,10 @@ function BoundApp(props: AppParts & EngineRpc & {binding: EngineBinding}): JSX.E
         state: SYSTEM_MOVE,
       })
       .catch((error: unknown) => {
-        log.error('the widget did not leave the other engine’s session after a rebind', {
+        log.error({
+          message: 'the widget did not leave the other engine’s session after a rebind',
           action: 'rebind',
-          cause: error,
+          error,
         })
       })
     await Promise.all([trusted, followed])

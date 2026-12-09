@@ -36,7 +36,7 @@ export function useReportFailure(): (message: string, error: unknown) => void {
   const log = useLog()
   const notices = useNotices()
   return (message, error) => {
-    log.error('a failure was reported to the user', {action: 'notice', detail: message, cause: error})
+    log.error({message: 'a failure was reported to the user', action: 'notice', detail: message, error})
     notices.notify(message, {tone: 'danger', key: message, description: errorFix(error)})
   }
 }

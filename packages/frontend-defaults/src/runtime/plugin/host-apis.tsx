@@ -205,7 +205,7 @@ export function createHostApis() {
       if (effect.type === 'drop') return effect.items.forEach((item) => item.onDrop?.())
 
       void Promise.try(() => effect.run(effect.attached)).catch((cause: unknown) =>
-        log.error('a drop effect failed', {action: 'plugin', cause}),
+        log.error({message: 'a drop effect failed', action: 'plugin', error: cause}),
       )
     })
 
@@ -389,7 +389,7 @@ export function createHostApis() {
             label: action.label,
             run: () =>
               void Promise.try(() => action.run()).catch((cause: unknown) =>
-                log.error('a notice action failed', {action: 'plugin', cause}),
+                log.error({message: 'a notice action failed', action: 'plugin', error: cause}),
               ),
           })),
         })
@@ -692,7 +692,7 @@ export function createPluginAttachment(apis: HostApis) {
 
   const draft = (plugin: string, prompt: string) =>
     void openDraft(prompt).catch((cause: unknown) =>
-      log.error('the draft did not open', {action: 'plugin', plugin, cause}),
+      log.error({message: 'the draft did not open', action: 'plugin', plugin, error: cause}),
     )
 
   const mounted: Omit<Attached, 'directory'> = {
@@ -714,7 +714,9 @@ export function createPluginAttachment(apis: HostApis) {
           params: {sessionId, page: panelKey(plugin, page)},
           search: untrack(inSettings) ? true : {from: untrack(route).view ?? 'chat'},
         })
-        .catch((cause: unknown) => log.error('settings did not open', {action: 'plugin', plugin, cause}))
+        .catch((cause: unknown) =>
+          log.error({message: 'settings did not open', action: 'plugin', plugin, error: cause}),
+        )
     },
     layout: {
       open,
@@ -738,7 +740,9 @@ export function createPluginAttachment(apis: HostApis) {
       .flatMap((match) => (match.routeId === '/panel/_authed/$sessionId/$view' ? [match.params.view] : []))
 
     if (!views.some(isPluginView)) return
-    void router.invalidate().catch((cause: unknown) => log.error('Route check failed', {action: 'plugin', cause}))
+    void router
+      .invalidate()
+      .catch((cause: unknown) => log.error({message: 'Route check failed', action: 'plugin', error: cause}))
   }
 
   return {

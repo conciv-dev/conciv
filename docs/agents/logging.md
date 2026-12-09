@@ -11,8 +11,9 @@ Read this before writing a log line, starting background work, or touching evlog
   argument, an object, and it becomes fields of the event. An error goes as `cause`:
   `Log.error('the settings could not be written', {path, cause: error})`. It travels as a `Cause`, the way evlog records
   an error. There is no rest parameter, so data cannot become message text.
-- Plain code: `log.*` from `@internal/log/server`, the same signatures, over evlog's `log`, in the host processes (the
-  CLI, the bundler plugin, `conciv-try`) only. In the browser each widget owns its logger: Solid code calls `useLog()`
+- Plain code: evlog's own `Log` interface, nothing of ours: `log.info({message: 'the engine started', port})`,
+  `log.error({message: 'the settings could not be written', error})`. The host processes (the CLI, the bundler plugin,
+  `conciv-try`) import evlog's `log` directly. In the browser each widget owns its logger: Solid code calls `useLog()`
   from `@conciv/frontend-plugin-api/host` once in its component or factory body, a plugin uses `ctx.log`, and Effect
   code keeps `Log.*` on a runtime given the widget's layer (`WidgetLogContext`). A kit reports a failure through its
   existing callback, and code outside any widget uses `reportError`. Engine-process code (`backend-*`, `harness`, `serve`, `home`, the
@@ -29,8 +30,8 @@ Read this before writing a log line, starting background work, or touching evlog
 
 | Entry                  | Runs in | Holds                                                                                                                                                                                               | Imported by                                                                |
 | ---------------------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
-| `@internal/log`        | both    | `Log`, `plainLog`, `PlainLog`, `LogFields`, `LogFailure`, the Effect-to-evlog bridge `evlogLoggerLayer`                                                                                             | any package                                                                |
-| `@internal/log/client` | browser | `startWidgetLog`                                                                                                                                                                                    | `frontend-defaults`                                                        |
+| `@internal/log`        | both    | `Log`, `LogFields`, `LogFailure`, the Effect-to-evlog bridge `evlogLoggerLayer`, `evlogLog`                                                                                                         | any package                                                                |
+| `@internal/log/client` | browser | `startWidgetLog`                                                                                                                                                                                    | `frontend-defaults`, `frontend-plugin-api`                                 |
 | `@internal/log/server` | Node    | `LogSettings`, `engineLogLayer`, `Otlp`, `unit`, `makeUnitRuntime`, `rpcEventsPlugin`, `makeEngineLevelGate`, `requestLogger`, `EvlogLogger`, `startLogger`, `startStderrLog`, `writeEventToStderr` | engine-process packages, `serve`, the CLI, `try`, the unplugin's host side |
 
 Browser code (`client`, `frontend-*`, `app`, `ui-kit-*`, plugins' `.tsx`) never imports `@internal/log/server`: its
@@ -92,7 +93,7 @@ Browser code (`client`, `frontend-*`, `app`, `ui-kit-*`, plugins' `.tsx`) never 
   so `void runtime.runUnit(...)` is an unhandled rejection. Await or return the promise; to log from a callback use
   `logInUnit`. Its line is run with `runPromiseExit`, which never rejects (`internal/effect.js:2600-2607`); when that
   exit failed (the runtime was closed, or the run was interrupted) the same line is written by evlog's process-wide
-  logger (`evlogLoggerLayer(fields, writeProcessLog)`, evlog's `log`) with `action` and `unitNotRun` (the cause) as fields: the engine's
+  logger (`evlogLoggerLayer(fields)`, evlog's `log`) with `action` and `unitNotRun` (the cause) as fields: the engine's
   settings, drains and store went with its runtime, and the host's logger is the one still running, so the line is
   printed at the host's level and redaction instead of vanishing.
 
