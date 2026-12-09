@@ -123,7 +123,7 @@ function FloatAssistant(): JSX.Element {
 
 function FloatUser(): JSX.Element {
   return (
-    <Message.Root class="text-chat-on-accent px-2 py-1 self-end">
+    <Message.Root class="text-chat-on-accent px-2 py-1 rounded-chat-surface-md bg-chat-accent self-end">
       <Message.Parts />
     </Message.Root>
   )
