@@ -100,6 +100,10 @@
   --chat-border: light-dark(color-mix(in oklch, var(--chat-text) 23.5%, transparent), color-mix(in oklch, var(--chat-text) 19.5%, transparent));
   --chat-border-strong: light-dark(color-mix(in oklch, var(--chat-text) 38.5%, transparent), color-mix(in oklch, var(--chat-text) 31.5%, transparent));
   --chat-border-control: light-dark(color-mix(in oklch, var(--chat-text) 48.5%, transparent), color-mix(in oklch, var(--chat-text) 41%, transparent));
+  --chat-accent-hover: light-dark(color-mix(in oklch, var(--chat-accent), black 30%), color-mix(in oklch, var(--chat-accent), white 30%));
+  --chat-danger-hover: light-dark(color-mix(in oklch, var(--chat-danger), black 30%), color-mix(in oklch, var(--chat-danger), white 30%));
+  --chat-success-hover: light-dark(color-mix(in oklch, var(--chat-success), black 30%), color-mix(in oklch, var(--chat-success), white 30%));
+  --chat-warn-hover: light-dark(color-mix(in oklch, var(--chat-warn), black 30%), color-mix(in oklch, var(--chat-warn), white 30%));
   --chat-accent-soft: color-mix(in oklch, var(--chat-accent) 12%, transparent);
   --chat-danger-soft: color-mix(in oklch, var(--chat-danger) 12%, transparent);
   --chat-success-soft: color-mix(in oklch, var(--chat-success) 12%, transparent);

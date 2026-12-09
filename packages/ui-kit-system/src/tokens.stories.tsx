@@ -31,6 +31,7 @@ const GROUP_SECTIONS: Partial<Record<SkinAnchorGroup, Section>> = {
 }
 
 const SOFT_SUFFIX = '-soft'
+const HOVER_SUFFIX = '-hover'
 
 type Theme = {skin: 'conciv' | 'terminal'; scheme: 'light' | 'dark'}
 
@@ -67,7 +68,7 @@ function readSection(token: string): Section | undefined {
   if (isAnchorName(token)) return GROUP_SECTIONS[SKIN_ANCHOR_DOCS[token].group]
   if (Object.hasOwn(TEXT_STEP_DOCS, token)) return 'Status'
   if (token.startsWith('chat-border')) return 'Borders'
-  if (token.endsWith(SOFT_SUFFIX)) return 'Status'
+  if (token.endsWith(SOFT_SUFFIX) || token.endsWith(HOVER_SUFFIX)) return 'Status'
   return 'Backgrounds'
 }
 

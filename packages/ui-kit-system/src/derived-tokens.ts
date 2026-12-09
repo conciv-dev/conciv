@@ -6,6 +6,10 @@ function textBorder(light: string, dark: string): string {
   return `light-dark(color-mix(in oklch, var(--chat-text) ${light}, transparent), color-mix(in oklch, var(--chat-text) ${dark}, transparent))`
 }
 
+function solidHover(anchor: string): string {
+  return `light-dark(color-mix(in oklch, var(--${anchor}), black 30%), color-mix(in oklch, var(--${anchor}), white 30%))`
+}
+
 function softTint(anchor: string): string {
   return `color-mix(in oklch, var(--${anchor}) 12%, transparent)`
 }
@@ -31,6 +35,14 @@ export const DERIVED_COLOR_TOKENS: Record<string, DerivedTokenDefinition> = {
     value: textBorder('48.5%', '41%'),
     description: 'The edge of an input, checkbox, radio or switch track: anything you must find to use it.',
   },
+  'chat-accent-hover': {
+    value: solidHover('chat-accent'),
+    description:
+      'A solid accent fill on hover: darker in light, lighter in dark, so chat-on-color only gains contrast.',
+  },
+  'chat-danger-hover': {value: solidHover('chat-danger'), description: 'A solid danger fill on hover.'},
+  'chat-success-hover': {value: solidHover('chat-success'), description: 'A solid success fill on hover.'},
+  'chat-warn-hover': {value: solidHover('chat-warn'), description: 'A solid warn fill on hover.'},
   'chat-accent-soft': {value: softTint('chat-accent'), description: 'Tinted accent background, and text selection.'},
   'chat-danger-soft': {value: softTint('chat-danger'), description: 'Tinted error background.'},
   'chat-success-soft': {value: softTint('chat-success'), description: 'Tinted success background.'},

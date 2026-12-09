@@ -10,7 +10,7 @@ There is no per-plugin theme override. Never key off a skin class: `.chat-skin-t
 
 ## Colour tokens
 
-The closed set: these 30 colours resolve under every skin and follow the active colour scheme on their own.
+The closed set: these 34 colours resolve under every skin and follow the active colour scheme on their own.
 
 | token | meaning |
 | --- | --- |
@@ -40,6 +40,10 @@ The closed set: these 30 colours resolve under every skin and follow the active 
 | `--chat-border` | Every default edge and divider: cards, tables, code blocks, separators, rails. |
 | `--chat-border-strong` | Emphasized edges: hovered fields, rail glyphs, perforation. |
 | `--chat-border-control` | The edge of an input, checkbox, radio or switch track: anything you must find to use it. |
+| `--chat-accent-hover` | A solid accent fill on hover: darker in light, lighter in dark, so chat-on-color only gains contrast. |
+| `--chat-danger-hover` | A solid danger fill on hover. |
+| `--chat-success-hover` | A solid success fill on hover. |
+| `--chat-warn-hover` | A solid warn fill on hover. |
 | `--chat-accent-soft` | Tinted accent background, and text selection. |
 | `--chat-danger-soft` | Tinted error background. |
 | `--chat-success-soft` | Tinted success background. |
@@ -103,6 +107,10 @@ Used as `bg-*`, `text-*`, `border-*`.
 | `chat-border` | `var(--chat-border)` |
 | `chat-border-strong` | `var(--chat-border-strong)` |
 | `chat-border-control` | `var(--chat-border-control)` |
+| `chat-accent-hover` | `var(--chat-accent-hover)` |
+| `chat-danger-hover` | `var(--chat-danger-hover)` |
+| `chat-success-hover` | `var(--chat-success-hover)` |
+| `chat-warn-hover` | `var(--chat-warn-hover)` |
 | `chat-accent-soft` | `var(--chat-accent-soft)` |
 | `chat-danger-soft` | `var(--chat-danger-soft)` |
 | `chat-success-soft` | `var(--chat-success-soft)` |
