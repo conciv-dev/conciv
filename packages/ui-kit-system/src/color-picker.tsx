@@ -139,7 +139,7 @@ export function ColorPicker(props: ColorPickerProps): JSX.Element {
           </Ark.ChannelSlider>
         </Ark.Content>
       </Ark.Positioner>
-      <Ark.HiddenInput />
+      <Ark.HiddenInput aria-hidden="true" />
     </Ark.RootProvider>
   )
 }
