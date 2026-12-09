@@ -67,7 +67,7 @@ const ACTION_BUTTON = 'shrink-0'
 const EXPAND_BUTTON = 'font-chat-mono tabular-nums'
 const EXPAND_ICON = 'size-3.5'
 const HEADER_ROW_FOLD = 'peer box-border flex items-center min-w-0 pad-optical-1.5 text-chat-xs leading-4'
-const HEADER_ROW = `${HEADER_ROW_FOLD} bg-chat-fill border-b border-chat-line`
+const HEADER_ROW = `${HEADER_ROW_FOLD} border-b border-chat-line`
 const HEADER_TEXT: Record<CodeBlockTone, string> = {
   normal: 'text-cap-box flex-1 min-w-0 text-chat-xs leading-4 font-chat-mono text-chat-text-2',
   error: 'text-cap-box flex-1 min-w-0 text-chat-xs leading-4 font-chat-mono text-chat-danger',

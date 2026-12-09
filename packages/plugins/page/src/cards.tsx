@@ -95,7 +95,7 @@ export function ConsoleCard(props: ToolProps): JSX.Element {
                 <p>
                   <PageValueChip value={lineLabel(entries().length)} />
                 </p>
-                <ul class={CONSOLE_LIST}>
+                <ul class={CONSOLE_LIST} data-code-surface="">
                   <For each={entries()}>
                     {(entry) => (
                       <li class={LIST_ROW_CLASS}>
@@ -451,7 +451,7 @@ export type A11yNode = Partial<ReturnType<typeof buildSnapshot>[number]>
 
 export function A11yNodeList(props: {nodes: readonly A11yNode[]}): JSX.Element {
   return (
-    <ul class={A11Y_LIST}>
+    <ul class={A11Y_LIST} data-code-surface="">
       <For each={props.nodes}>
         {(node) => (
           <li class={LIST_ITEM}>

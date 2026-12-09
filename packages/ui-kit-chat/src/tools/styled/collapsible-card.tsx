@@ -17,8 +17,8 @@ export type CollapsibleCardProps = {
   class?: string
 }
 
-const CARD = 'w-full min-w-0 rounded-chat-md border border-chat-line bg-chat-fill overflow-hidden'
-const CARD_TERMINAL = 'w-full min-w-0 rounded-chat-sm border border-chat-frame-line bg-chat-frame-bg overflow-hidden'
+const CARD = 'w-full min-w-0 rounded-chat-md border border-chat-line overflow-hidden'
+const CARD_TERMINAL = 'w-full min-w-0 rounded-chat-sm border border-chat-frame-line overflow-hidden'
 const CARD_BY_VARIANT: Record<CardVariant, string> = {card: CARD, terminal: CARD_TERMINAL}
 const ROW = 'w-full flex items-center pad-optical-2.5 text-start text-chat-md leading-chat-gutter text-chat-text-2'
 const ROW_TERMINAL =
