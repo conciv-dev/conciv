@@ -37,7 +37,7 @@ const LABEL: Record<UiInput['kind'], string> = {
   form: 'a form',
 }
 
-const CONTAINER = 'w-full min-w-0 overflow-hidden rounded-chat-sm border border-chat-frame-line bg-chat-frame-bg'
+const CONTAINER = 'w-full min-w-0 overflow-hidden rounded-chat-sm border border-chat-frame-line'
 const HEADER = 'flex items-center pad-optical-2.5 text-chat-md border-b border-chat-frame-line'
 const MICROLABEL =
   'text-cap-box uppercase text-chat-micro leading-none tracking-chat-caps font-chat-mono flex-none text-chat-microlabel'
