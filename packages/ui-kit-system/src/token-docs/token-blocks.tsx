@@ -14,24 +14,25 @@ import {
   normalDuration,
   radiusRows,
   shadowRows,
+  statusMatrix,
   type TokenRow,
 } from './query.js'
 
-type TableProps = {
-  rows: TokenRow[]
+type Look = {
   property: string
-  caption?: string
-  sampleClass: string
-  sampleText?: string
-  sampleStyle?: JSX.CSSProperties
+  class: string
+  text?: string
+  style?: JSX.CSSProperties
   format?: (value: string) => string
 }
 
-type RowProps = Pick<TableProps, 'property' | 'sampleClass' | 'sampleText' | 'sampleStyle' | 'format'> & {
-  row: TokenRow
-}
+type SampleProps = {token: TokenRow; look: Look}
+
+type ColorLooks = {card: Look; cell: Look}
 
 const CELL = 'py-2 pr-3 border-t border-base align-middle'
+
+const CARD = 'flex flex-col gap-3 p-3 rounded-chat-surface-md border border-base bg-base text-chat-sm'
 
 const MOTION_SAMPLE = 'size-6 rounded-chat-sm bg-primary transition-transform motion-safe:group-hover:translate-x-12'
 
@@ -50,6 +51,46 @@ function toHex(value: string): string {
   return new Color(value).to('srgb').toString({format: 'hex', collapse: false})
 }
 
+const COLOR_LOOKS: Record<string, ColorLooks> = {
+  bg: {
+    card: {property: 'background-color', class: 'h-16 rounded-chat-sm border border-base', format: toHex},
+    cell: {property: 'background-color', class: 'size-8 rounded-chat-sm border border-base', format: toHex},
+  },
+  color: {
+    card: {
+      property: 'color',
+      class: 'h-16 flex items-center justify-center rounded-chat-sm border border-base bg-base text-chat-xl',
+      text: 'Aa',
+      format: toHex,
+    },
+    cell: {property: 'color', class: 'text-chat-lg', text: 'Aa', format: toHex},
+  },
+  border: {
+    card: {property: 'border-color', class: 'h-16 rounded-chat-sm border-2', format: toHex},
+    cell: {property: 'border-color', class: 'size-8 rounded-chat-sm border-2', format: toHex},
+  },
+}
+
+function createLiveSample(props: SampleProps) {
+  let element: HTMLElement | undefined
+  const mounted = createIsMounted()
+  const root = useContext(RootClass)
+  const value = createMemo(
+    on([() => root.className, mounted], ([, isMounted]) => {
+      if (!isMounted || !element) return props.token.value
+      const computed = getComputedStyle(element).getPropertyValue(props.look.property)
+      return props.look.format ? props.look.format(computed) : computed
+    }),
+  )
+  const style = (): JSX.CSSProperties => ({...props.look.style, [props.look.property]: props.token.value})
+  const sample = (
+    <div ref={(node) => (element = node)} class={props.look.class} style={style()} aria-hidden="true">
+      {props.look.text}
+    </div>
+  )
+  return {sample, value}
+}
+
 function splitCodeSpans(text: string | undefined): {text: string; code: boolean}[] {
   return (text ?? '').split('`').map((part, index) => ({text: part, code: index % 2 === 1}))
 }
@@ -62,46 +103,118 @@ function Description(props: {text: string | undefined}) {
   )
 }
 
-function TokenRowView(props: RowProps) {
-  let sample: HTMLElement | undefined
-  const mounted = createIsMounted()
-  const root = useContext(RootClass)
-  const live = createMemo(
-    on([() => root.className, mounted], ([, isMounted]) => {
-      if (!isMounted || !sample) return props.row.value
-      const computed = getComputedStyle(sample).getPropertyValue(props.property)
-      return props.format ? props.format(computed) : computed
-    }),
+function CopyClass(props: {name: string}) {
+  return (
+    <ClipboardCopyButton text={props.name} tooltips={{idle: `Copy ${props.name}`, copied: `Copied ${props.name}`}} />
   )
-  const style = (): JSX.CSSProperties => ({...props.sampleStyle, [props.property]: props.row.value})
+}
+
+function TokenCard(props: SampleProps) {
+  const live = createLiveSample(props)
+  return (
+    <div class={CARD}>
+      {live.sample}
+      <div class="flex gap-2 items-start justify-between">
+        <div class="flex flex-col gap-1 min-w-0">
+          <span class="color-base font-chat-mono break-words">{props.token.name}</span>
+          <span class="color-muted font-chat-mono break-words">{live.value()}</span>
+        </div>
+        <CopyClass name={props.token.name} />
+      </div>
+      <Show when={props.token.description}>
+        <p class="text-chat-xs color-muted">
+          <Description text={props.token.description} />
+        </p>
+      </Show>
+    </div>
+  )
+}
+
+function CardGrid(props: {tokens: TokenRow[]; look: Look}) {
+  return (
+    <div class="@container">
+      <div class="gap-4 grid grid-cols-2 @2xl:grid-cols-3 @4xl:grid-cols-4 @6xl:grid-cols-5">
+        <For each={props.tokens}>{(token) => <TokenCard token={token} look={props.look} />}</For>
+      </div>
+    </div>
+  )
+}
+
+function StatusCell(props: SampleProps) {
+  const live = createLiveSample(props)
+  return (
+    <td class={CELL}>
+      <div class="flex gap-2 items-start justify-between">
+        <div class="flex flex-col gap-1 min-w-0">
+          {live.sample}
+          <span class="color-base font-chat-mono break-words">{props.token.name}</span>
+          <span class="color-muted font-chat-mono break-words">{live.value()}</span>
+        </div>
+        <CopyClass name={props.token.name} />
+      </div>
+    </td>
+  )
+}
+
+function StatusMatrix() {
+  return (
+    <table class="text-chat-sm color-base text-left w-full border-collapse table-fixed">
+      <thead>
+        <tr class="color-muted">
+          <th scope="col" class="font-medium py-2 pr-3 w-24">
+            <span class="sr-only">Status</span>
+          </th>
+          <For each={statusMatrix.columns}>
+            {(column) => (
+              <th scope="col" class="font-chat-mono font-medium py-2 pr-3">
+                {column}
+              </th>
+            )}
+          </For>
+        </tr>
+      </thead>
+      <tbody>
+        <For each={statusMatrix.rows}>
+          {(row) => (
+            <tr>
+              <th scope="row" class={`${CELL} color-base font-chat-mono font-medium`}>
+                {row.status}
+              </th>
+              <For each={row.cells}>
+                {(cell) => (
+                  <Show when={COLOR_LOOKS[cell.utility]}>
+                    {(looks) => <StatusCell token={cell} look={looks().cell} />}
+                  </Show>
+                )}
+              </For>
+            </tr>
+          )}
+        </For>
+      </tbody>
+    </table>
+  )
+}
+
+function TokenRowView(props: SampleProps) {
+  const live = createLiveSample(props)
   return (
     <tr class="group">
-      <td class={CELL}>
-        <div ref={(element) => (sample = element)} class={props.sampleClass} style={style()} aria-hidden="true">
-          {props.sampleText}
-        </div>
-      </td>
-      <td class={`${CELL} color-base font-chat-mono`}>{props.row.name}</td>
-      <td class={`${CELL} color-muted font-chat-mono break-words`}>{live()}</td>
+      <td class={CELL}>{live.sample}</td>
+      <td class={`${CELL} color-base font-chat-mono`}>{props.token.name}</td>
+      <td class={`${CELL} color-muted font-chat-mono break-words`}>{live.value()}</td>
       <td class={`${CELL} color-muted`}>
-        <Description text={props.row.description} />
+        <Description text={props.token.description} />
       </td>
       <td class={CELL}>
-        <ClipboardCopyButton
-          text={props.row.name}
-          tooltips={{idle: `Copy ${props.row.name}`, copied: `Copied ${props.row.name}`}}
-        />
+        <CopyClass name={props.token.name} />
       </td>
     </tr>
   )
 }
 
-function TokenTable(props: TableProps) {
+function TokenTable(props: {tokens: TokenRow[]; look: Look}) {
   return (
     <table class="text-chat-sm color-base text-left w-full border-collapse table-fixed">
-      <Show when={props.caption}>
-        <caption class="color-base font-chat-mono py-2 text-left">{props.caption}</caption>
-      </Show>
       <colgroup>
         <col class="w-20" />
         <col class="w-56" />
@@ -129,18 +242,7 @@ function TokenTable(props: TableProps) {
         </tr>
       </thead>
       <tbody>
-        <For each={props.rows}>
-          {(row) => (
-            <TokenRowView
-              row={row}
-              property={props.property}
-              sampleClass={props.sampleClass}
-              sampleText={props.sampleText}
-              sampleStyle={props.sampleStyle}
-              format={props.format}
-            />
-          )}
-        </For>
+        <For each={props.tokens}>{(token) => <TokenRowView token={token} look={props.look} />}</For>
       </tbody>
     </table>
   )
@@ -151,42 +253,48 @@ export function Colors() {
     <div class="flex flex-col gap-6">
       <For each={colorGroups}>
         {(group) => (
-          <TokenTable
-            rows={group.rows}
-            caption={`${group.utility}-*`}
-            property="background-color"
-            sampleClass="size-6 rounded-chat-sm border border-base"
-            format={toHex}
-          />
+          <Show when={COLOR_LOOKS[group.utility]}>
+            {(looks) => (
+              <div class="flex flex-col gap-2">
+                <h3 class="text-chat-sm color-base font-chat-mono font-medium">{`${group.utility}-*`}</h3>
+                <CardGrid tokens={group.rows} look={looks().card} />
+              </div>
+            )}
+          </Show>
         )}
       </For>
+      <StatusMatrix />
     </div>
   )
 }
 
 export function Radius() {
-  return <TokenTable rows={radiusRows} property="border-radius" sampleClass="size-8 bg-active border border-strong" />
+  return (
+    <CardGrid tokens={radiusRows} look={{property: 'border-radius', class: 'size-16 bg-active border border-strong'}} />
+  )
 }
 
 export function Shadows() {
-  return <TokenTable rows={shadowRows} property="box-shadow" sampleClass="w-16 h-8 rounded-chat-sm bg-base" />
+  return <CardGrid tokens={shadowRows} look={{property: 'box-shadow', class: 'h-16 rounded-chat-sm bg-raised'}} />
 }
 
 export function Fonts() {
-  return <TokenTable rows={fontRows} property="font-family" sampleClass="text-chat-xl color-base" sampleText="Ag" />
+  return <CardGrid tokens={fontRows} look={{property: 'font-family', class: 'text-chat-xl color-base', text: 'Ag'}} />
 }
 
 export function FontSizes() {
-  return <TokenTable rows={fontSizeRows} property="font-size" sampleClass="color-base" sampleText="Ag" />
+  return <TokenTable tokens={fontSizeRows} look={{property: 'font-size', class: 'color-base', text: 'Ag'}} />
 }
 
 export function Easing() {
   return (
     <TokenTable
-      rows={easeRows}
-      property="transition-timing-function"
-      sampleClass={MOTION_SAMPLE}
-      sampleStyle={{'transition-duration': normalDuration}}
+      tokens={easeRows}
+      look={{
+        property: 'transition-timing-function',
+        class: MOTION_SAMPLE,
+        style: {'transition-duration': normalDuration},
+      }}
     />
   )
 }
@@ -194,10 +302,8 @@ export function Easing() {
 export function Durations() {
   return (
     <TokenTable
-      rows={durationRows}
-      property="transition-duration"
-      sampleClass={MOTION_SAMPLE}
-      sampleStyle={{'transition-timing-function': defaultEase}}
+      tokens={durationRows}
+      look={{property: 'transition-duration', class: MOTION_SAMPLE, style: {'transition-timing-function': defaultEase}}}
     />
   )
 }

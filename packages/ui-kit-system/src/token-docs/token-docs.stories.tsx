@@ -34,8 +34,8 @@ export const Page: Story = {
       <header class="flex flex-col gap-2">
         <h1 class="text-chat-xl color-base font-medium">Tokens</h1>
         <p class={SENTENCE}>
-          Every value below is read from the uno preset and shown in the theme picked in the toolbar. Write the class in
-          the Class column; click the copy button to copy it.
+          Every value below is read from the uno preset and shown in the theme picked in the toolbar. Each sample names
+          the class you write; its copy button copies it.
         </p>
       </header>
       <Section title="Colors">
