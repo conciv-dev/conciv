@@ -23,6 +23,8 @@ import {useFilter} from '@ark-ui/solid/locale'
 import type {AddressItem, AddressSource} from './address-item.js'
 import {usePlaces} from './places.js'
 import type {StatusBarView} from '../pane/status-bar.js'
+import type {TitlebarItem} from '@conciv/frontend-plugin-api'
+import {StatusGroup} from './status-group.js'
 
 const ADDRESS_FRAME = 'relative flex items-center gap-1 h-10 ps-1 pe-1.5 rounded-chat-lg trans-chip'
 const ADDRESS = `${ADDRESS_FRAME} bg-chat-fill data-focus:bg-chat-bg data-focus:outline-focus`
@@ -298,6 +300,7 @@ export function AddressBar(props: {
   sources?: readonly AddressSource[]
   actions: JSX.Element
   working: boolean
+  status: readonly TitlebarItem[]
 }): JSX.Element {
   const project = useProject()
   const projectName = project.name
@@ -366,6 +369,7 @@ export function AddressBar(props: {
           model={session.model()}
           working={props.working}
         />
+        <StatusGroup items={props.status} />
         <Editable.Root
           class={RENAME_ROOT}
           activationMode="none"
