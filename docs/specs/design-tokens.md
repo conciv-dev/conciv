@@ -411,6 +411,8 @@ default.
 | shadcn | 31 | 8 | Tailwind's | Tailwind's | Tailwind's | Tailwind's | 0 | 39 |
 | HeroUI v3 | 74 | 10 | 1 | Tailwind's | 3 | 27 | 8 | 123 |
 | Astryx (Meta) | 99 | 7 | 15 | 61 | 8 | 14 | 8 | 212 |
+| Tamagui v6 | Tailwind's palette + 11 theme steps | ≥9 | Tailwind's | ≥26 | 7 per theme | 0 | 0 | no total published |
+| Ariakit | 0 (ships none) | 0 | Tailwind's in examples | 0 | 0 | 0 | 0 | 0 |
 | Us today | 64 | 8 | 12 | 10 | 4 | 7 | 0 | 105 |
 | Us after this spec | 26 | 8 | 12 | 10 | 4 | 7 | 0 | 67 |
 
