@@ -1,4 +1,4 @@
-import {log} from '@internal/log'
+import {useLog} from '@conciv/frontend-plugin-api/host'
 import {batch, createEffect, createMemo, createSignal, getOwner, onCleanup, untrack} from 'solid-js'
 import type {SessionRef} from '@conciv/frontend-plugin-api'
 import {same} from '../persistence/equality'
@@ -12,6 +12,7 @@ import {
 } from './located-machine'
 
 export function createLocatedWrites() {
+  const log = useLog()
   const [writesState, setWritesState] = createSignal(createLocatedWritesState())
   const refs = new Map<string, SessionRef>()
   const timers = new Map<number, ReturnType<typeof setTimeout>>()

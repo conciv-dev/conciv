@@ -1,4 +1,4 @@
-import {log} from '@internal/log'
+import {useLog} from '@conciv/frontend-plugin-api/host'
 import {createMemo, For, Match, Show, Suspense, Switch, untrack, type JSX} from 'solid-js'
 import {
   ComposerPill,
@@ -55,6 +55,7 @@ export function PluginComposerPills(props: {input: ComposerPillProps}): JSX.Elem
 }
 
 function PluginPill(props: {plugin: string; pill: ComposerPill; input: ComposerPillProps}): JSX.Element {
+  const log = useLog()
   const view = createMemo(() => props.pill.show(props.input))
 
   const run = (action: () => void) =>

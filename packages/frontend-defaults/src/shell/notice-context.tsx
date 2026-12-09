@@ -1,4 +1,4 @@
-import {log} from '@internal/log'
+import {useLog} from '@conciv/frontend-plugin-api/host'
 import {createContext, createEffect, useContext, type JSX} from 'solid-js'
 import {useEngineReachability, type EngineReachability} from '../app/reachability.js'
 import type {LocalPersistence} from '@internal/frontend-app-api/persistence/storage'
@@ -33,6 +33,7 @@ export function NoticeSurface(): JSX.Element {
 }
 
 export function useReportFailure(): (message: string, error: unknown) => void {
+  const log = useLog()
   const notices = useNotices()
   return (message, error) => {
     log.error('a failure was reported to the user', {action: 'notice', detail: message, cause: error})

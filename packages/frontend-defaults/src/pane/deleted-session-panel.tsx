@@ -1,4 +1,4 @@
-import {log} from '@internal/log'
+import {useLog} from '@conciv/frontend-plugin-api/host'
 import {createResource, Show, type JSX} from 'solid-js'
 import {useMutation} from '@conciv/client'
 import {Icon} from '@conciv/ui-kit-chat'
@@ -9,6 +9,7 @@ import {useStartSession} from '../app/start-session.js'
 import {usePane} from '../app/pane-context.js'
 
 export function DeletedSessionPanel(props: {sessionId: string}): JSX.Element {
+  const log = useLog()
   const appData = useAppData()
   const announce = useAnnounce()
   const startSession = useStartSession()
@@ -17,7 +18,7 @@ export function DeletedSessionPanel(props: {sessionId: string}): JSX.Element {
   const [carried] = createResource(
     () => props.sessionId,
     (sessionId) =>
-      readMovedDraft(appData, keepDraft, sessionId).catch((error: unknown): MovedDraft | undefined => {
+      readMovedDraft(appData, keepDraft, sessionId, log).catch((error: unknown): MovedDraft | undefined => {
         log.error('could not read the deleted session draft', {action: 'drafts', sessionId, cause: error})
         return undefined
       }),
@@ -31,10 +32,10 @@ export function DeletedSessionPanel(props: {sessionId: string}): JSX.Element {
 
   const move = useMutation(() => ({
     mutationFn: async () => {
-      const moved = await logMoveFailure(readMovedDraft(appData, keepDraft, props.sessionId))
+      const moved = await logMoveFailure(readMovedDraft(appData, keepDraft, props.sessionId, log))
       const {sessionId} = await startSession()
-      if (!movesNothing(moved)) await logMoveFailure(carryMovedDraft(appData, keepDraft, sessionId, moved))
-      await clearMovedDraft(appData, keepDraft, props.sessionId)
+      if (!movesNothing(moved)) await logMoveFailure(carryMovedDraft(appData, keepDraft, sessionId, moved, log))
+      await clearMovedDraft(appData, keepDraft, props.sessionId, log)
       return sessionId
     },
     onSuccess: async (sessionId: string) => {

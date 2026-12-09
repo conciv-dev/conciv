@@ -121,6 +121,18 @@ tester.run('one-way-to-log', rule, {
       filename: '/repo/packages/client/src/a.ts',
       options,
     },
+    {
+      name: "evlog's page-wide config outside browser files",
+      code: "import {initLogger} from 'evlog'\nimport {initLog} from 'evlog/client'\ninitLogger({})\ninitLog({})",
+      filename: '/repo/packages/cli/src/a.ts',
+      options,
+    },
+    {
+      name: 'other evlog exports in a browser file',
+      code: "import {createDrainPipeline} from 'evlog/pipeline'\nimport * as evlog from 'evlog'\nevlog.createError({message})",
+      filename: '/repo/packages/client/src/a.ts',
+      options,
+    },
   ],
   invalid: [
     {
@@ -201,6 +213,17 @@ tester.run('one-way-to-log', rule, {
       filename: '/repo/apps/site/src/lib/mount.ts',
       options,
       errors: [{messageId: 'console'}],
+    },
+    {
+      name: "evlog's page-wide config in a browser file",
+      code: "import {initLogger, log} from 'evlog'\nimport {initLog as start} from 'evlog/client'\nimport * as evlog from 'evlog'\nevlog.initLogger({})",
+      filename: '/repo/packages/client/src/a.ts',
+      options,
+      errors: [
+        {messageId: 'initInBrowser', data: {name: 'initLogger'}},
+        {messageId: 'initInBrowser', data: {name: 'initLog'}},
+        {messageId: 'initInBrowser', data: {name: 'initLogger'}},
+      ],
     },
     {
       name: 'the server entry in a browser file',

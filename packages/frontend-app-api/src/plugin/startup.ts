@@ -1,4 +1,4 @@
-import {log} from '@internal/log'
+import {useLog} from '@conciv/frontend-plugin-api/host'
 import {createSignal, onCleanup, untrack} from 'solid-js'
 import type {PluginOptions} from '@conciv/frontend-plugin-api'
 import type {EnableState, Installed, PluginChunk} from './installed'
@@ -39,6 +39,7 @@ export function createStartupGate(input: {
   readonly plugins: readonly string[]
   readonly servers: boolean
 }) {
+  const log = useLog()
   const installed = input.installed
 
   const initial = createStartupGateState({

@@ -1,4 +1,4 @@
-import type {log} from '@internal/log'
+import type {PlainLog} from '@internal/log'
 import {readFile} from 'node:fs/promises'
 import {homedir} from 'node:os'
 import {join} from 'node:path'
@@ -84,7 +84,7 @@ export async function codexModels(codexDir: string): Promise<HarnessModel[]> {
     })
 }
 
-export type CodexLog = typeof log
+export type CodexLog = PlainLog
 
 const parseToml = (path: string, text: string, logger: CodexLog): unknown => {
   try {

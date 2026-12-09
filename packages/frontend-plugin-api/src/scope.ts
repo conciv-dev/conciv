@@ -1,5 +1,5 @@
-import {log} from '@internal/log'
 import type {Cleanup} from './core.js'
+import {useLog} from './internal.js'
 
 /**
  * A lifetime, named after Effect's `Scope` without its runtime. Closing it aborts `signal`, then runs its finalizers
@@ -60,6 +60,7 @@ export const Scope: {
 }
 
 function create(name: string, options: Options, detach?: () => void): Scope {
+  const log = useLog()
   const controller = new AbortController()
   const finalizers = new Set<Finalizer>()
   const running = new Map<Promise<void>, string | undefined>()

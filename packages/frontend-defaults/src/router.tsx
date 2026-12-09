@@ -1,5 +1,5 @@
 import {createRouter, useRouteContext, useRouter, type ErrorComponentProps} from '@tanstack/solid-router'
-import {log} from '@internal/log'
+import {useLog} from '@conciv/frontend-plugin-api/host'
 import {createLocalPersistence, type LocalPersistence} from '@internal/frontend-app-api/persistence/storage'
 import {once, uniq} from 'es-toolkit'
 import {z} from 'zod'
@@ -165,6 +165,7 @@ function wireEngine(connection: () => EngineConnection | undefined): EngineWirin
 }
 
 export function createConcivRouter(config: ConcivRouterConfig) {
+  const log = useLog()
   const timings = config.platform.timings ?? {}
   const retryDelay = timings.queryRetryDelayMs
   const queryClient = new QueryClient({

@@ -1,4 +1,4 @@
-import {log} from '@internal/log'
+import {useLog} from '@conciv/frontend-plugin-api/host'
 import {
   batch,
   createMemo,
@@ -68,6 +68,7 @@ export function persistedHandle<T extends object>(
   },
   loads: StoreLoads,
 ) {
+  const log = useLog()
   const [loadState, setLoadState] = createSignal(createStoreLoadState<T>(input.init !== undefined))
   const settled = input.init && Promise.withResolvers<void>()
 
@@ -151,6 +152,7 @@ export function loadedHandle<T>(handle: Persisted<T>, initial: T): Persisted<T, 
 }
 
 export function deferredHandle<T>(store: Accessor<Persisted<T> | undefined>, loads: StoreLoads): Persisted<T> {
+  const log = useLog()
   const machine = {state: createDeferredStoreState<Persisted<T>, T>()}
   const opened = Promise.withResolvers<Persisted<T>>()
 

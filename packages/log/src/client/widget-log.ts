@@ -1,8 +1,11 @@
-import type {DrainContext} from 'evlog'
+import {createLogger, getEnvironment, type DrainContext, type LogLevel} from 'evlog'
 import {createDrainPipeline} from 'evlog/pipeline'
+import {redactEvent, resolveRedactConfig} from 'evlog/toolkit'
+import type {Layer} from 'effect'
 import type {LogsWriteInput} from '@conciv/protocol'
-import type {LogLevel} from '@conciv/types/config-types'
-import {printWidgetEvent, startPageLog} from './page-log.js'
+import {evlogLoggerLayer} from '../effect-log.js'
+import {plainLog, type PlainLog} from '../plain-api.js'
+import {LOG_REDACTION} from '../start-logger.js'
 
 const BATCH_SIZE = 25
 
@@ -31,15 +34,18 @@ export type WidgetLogWriter = {
 
 export type WidgetLogOptions = {
   readonly batchIntervalMs?: number | undefined
-  readonly pageLevel?: LogLevel | undefined
-  readonly pageRedact?: boolean | undefined
+  readonly redact?: boolean | undefined
 }
 
-export function startWidgetLog(rpc: WidgetLogWriter, signal: AbortSignal, options: WidgetLogOptions = {}): void {
+export type WidgetLog = {
+  readonly log: PlainLog
+  readonly layer: Layer.Layer<never>
+}
+
+export function startWidgetLog(rpc: WidgetLogWriter, signal: AbortSignal, options: WidgetLogOptions = {}): WidgetLog {
   const drain = createDrainPipeline<DrainContext>({
     batch: {size: BATCH_SIZE, intervalMs: options.batchIntervalMs ?? BATCH_INTERVAL_MS},
     retry: {maxAttempts: MAX_ATTEMPTS},
-    onDropped: (dropped) => dropped.forEach(printWidgetEvent),
   })(async (batch) => {
     await rpc.logs
       .write({events: readEvents(batch)}, {signal: AbortSignal.any([signal, AbortSignal.timeout(WRITE_TIMEOUT_MS)])})
@@ -59,7 +65,19 @@ export function startWidgetLog(rpc: WidgetLogWriter, signal: AbortSignal, option
     },
     {once: true},
   )
-  startPageLog(options.pageLevel ?? 'error', options.pageRedact ?? false, (context) =>
-    signal.aborted ? printWidgetEvent(context) : drain(context),
-  )
+  const masking = options.redact ? resolveRedactConfig(LOG_REDACTION) : undefined
+  const write = (level: LogLevel, fields: Readonly<Record<string, unknown>>): void => {
+    if (signal.aborted) return
+    const context = createLogger({...fields}).getContext()
+    drain({
+      event: {
+        timestamp: new Date().toISOString(),
+        level,
+        service: 'conciv-widget',
+        environment: getEnvironment().environment,
+        ...(masking === undefined ? context : redactEvent(context, masking)),
+      },
+    })
+  }
+  return {log: plainLog(write), layer: evlogLoggerLayer({}, write)}
 }

@@ -1,4 +1,4 @@
-import {log} from '@internal/log'
+import {useLog} from '@conciv/frontend-plugin-api/host'
 import {createEffect, createMemo, type Accessor} from 'solid-js'
 import {createStore} from 'solid-js/store'
 import {createMutationObserver} from '@solid-primitives/mutation-observer'
@@ -86,6 +86,7 @@ export function themeClasses(theme: HostTheme): string {
 }
 
 export function createHostTheme(mountHost: Element | undefined, choice: Accessor<ThemeChoice>): Accessor<HostTheme> {
+  const log = useLog()
   const roots = themeRoots(mountHost)
   const prefersDark = createPrefersDark()
   const [host, setHost] = createStore<HostSignals>(readHostSignals(roots))

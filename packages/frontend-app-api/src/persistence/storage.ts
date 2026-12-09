@@ -1,4 +1,5 @@
-import {log} from '@internal/log'
+import {useLog} from '@conciv/frontend-plugin-api/host'
+import type {PlainLog} from '@internal/log'
 import type {EngineClient} from '@conciv/client'
 import type {SettingsScope} from '@conciv/protocol'
 import type {AsyncStorage, SyncStorage} from '@solid-primitives/storage'
@@ -77,6 +78,7 @@ export type LocalPersistence = {
 }
 
 export function createLocalPersistence(): LocalPersistence {
+  const log = useLog()
   const [localStorageState, setLocalStorageState] = createSignal(INITIAL_LOCAL_STORAGE_STATE)
 
   function dispatchLocalStorage(event: LocalStorageEvent) {
@@ -312,6 +314,7 @@ async function readCurrentAsync(input: {
   normalize: Normalize
   canCommit: () => boolean
 }) {
+  const log = useLog()
   const raw = await input.storage.getItem(input.key)
 
   if (raw === null) return
@@ -519,7 +522,7 @@ function removeFrom(
   })
 }
 
-export function removePersisted(target: PersistTarget, rpc: EngineClient, local: LocalPersistence) {
+export function removePersisted(target: PersistTarget, rpc: EngineClient, local: LocalPersistence, log: PlainLog) {
   const failed = (key: string) => (error: unknown) =>
     log.error('remove failed', {action: 'persistence', key, cause: error})
 

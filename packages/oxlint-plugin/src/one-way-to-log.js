@@ -41,6 +41,8 @@ const LOG_REFERENCES = ['MinimumLogLevel', 'CurrentLogAnnotations']
 const SERVER_ENTRY = '@internal/log/server'
 const SHARED_ENTRY = '@internal/log'
 const LOG_PACKAGE = /^@internal\/log(?:\/|$)/
+const EVLOG_PACKAGE = /^evlog(?:\/|$)/
+const PAGE_CONFIG_SETTERS = ['initLogger', 'initLog']
 const TEST_FILE = /\.(?:test|spec)\.[cm]?[jt]sx?$/
 const NOT_PRODUCT_FOLDER = /(?:^|[\\/])(?:test|e2e|scripts)[\\/]/
 const CONFIG_FILE = /(?:^|[\\/])[\w-]+\.config\.[cm]?[jt]s$/
@@ -202,9 +204,30 @@ function findMemberViolation(node, sourceCode, filename, options) {
   return kind === undefined ? undefined : findEffectViolation(kind, node, filename, options)
 }
 
+function isEvlogNamespace(identifier, sourceCode) {
+  const definition = resolveDefinition(identifier, sourceCode)
+  return (
+    definition?.type === 'ImportBinding' &&
+    definition.node.type === 'ImportNamespaceSpecifier' &&
+    EVLOG_PACKAGE.test(definition.parent.source.value)
+  )
+}
+
+function isPageConfigSetterMember(node, sourceCode, filename, options) {
+  return (
+    PAGE_CONFIG_SETTERS.includes(node.property.name) &&
+    matchesAny(filename, options.browserFiles) &&
+    isEvlogNamespace(node.object, sourceCode)
+  )
+}
+
 function checkMember(node, context, options) {
   if (node.computed || !isIdentifier(node.object) || !isIdentifier(node.property)) return
   const {sourceCode, filename} = context
+  if (isPageConfigSetterMember(node, sourceCode, filename, options)) {
+    context.report({node, messageId: 'initInBrowser', data: {name: node.property.name}})
+    return
+  }
   if (isGlobalConsole(node.object, sourceCode)) {
     if (isProductFile(filename) && !matchesAny(filename, options.consoleFiles))
       context.report({node, messageId: 'console'})
@@ -234,9 +257,27 @@ function findImportViolation(node, source, filename, options) {
   return importsPlainLog(node) ? 'plainLogInEngine' : undefined
 }
 
+function pageConfigSetters(node) {
+  if (node.importKind === 'type') return []
+  return node.specifiers.filter(
+    (specifier) =>
+      specifier.type === 'ImportSpecifier' &&
+      specifier.importKind !== 'type' &&
+      PAGE_CONFIG_SETTERS.includes(importedName(specifier.imported)),
+  )
+}
+
+function checkEvlogImport(node, context, options) {
+  if (!matchesAny(context.filename, options.browserFiles)) return
+  for (const specifier of pageConfigSetters(node))
+    context.report({node: specifier, messageId: 'initInBrowser', data: {name: importedName(specifier.imported)}})
+}
+
 function checkImport(node, context, options) {
   const source = node.source?.value
-  if (typeof source !== 'string' || !LOG_PACKAGE.test(source)) return
+  if (typeof source !== 'string') return
+  if (EVLOG_PACKAGE.test(source)) return checkEvlogImport(node, context, options)
+  if (!LOG_PACKAGE.test(source)) return
   const messageId = findImportViolation(node, source, context.filename, options)
   if (messageId !== undefined) context.report({node, messageId, data: {source}})
 }
@@ -255,6 +296,8 @@ export default {
         '`{{name}}` starts engine work outside any unit, so its lines are loose rows. Run it through a unit: `runUnit(action, effect)` or `effect.pipe(unit(action))` from @internal/log/server.',
       console:
         'console.* in product code bypasses the engine level, the redaction and the log store. Log with `log.*` or `Log.*` from @internal/log; a CLI that prints its own output is listed in the rule options.',
+      initInBrowser:
+        "Each widget owns its logger: evlog's `{{name}}` sets one config for the whole page, so the last widget to mount would take every line. Browser code logs through its widget's logger and never sets evlog's page-wide config.",
       serverInBrowser:
         '@internal/log/server is Node only and this file runs in a browser. Import `@internal/log` or `@internal/log/client`.',
       plainLogInEngine:

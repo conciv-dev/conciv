@@ -1,4 +1,4 @@
-import {log} from '@internal/log'
+import {useLog} from '@conciv/frontend-plugin-api/host'
 import {type JSX} from 'solid-js'
 import {makeEventListener} from '@solid-primitives/event-listener'
 import {useComposer, useComposerContext, useComposerHandlers} from '@conciv/ui-kit-chat'
@@ -40,6 +40,7 @@ function canSubmit(composer: ReturnType<typeof useComposer>, context: ReturnType
 }
 
 export function ComposerInputAdapter(props: ComposerInputAdapterProps): JSX.Element {
+  const log = useLog()
   const composer = useComposer()
   const context = useComposerContext()
   const handlers = useComposerHandlers()

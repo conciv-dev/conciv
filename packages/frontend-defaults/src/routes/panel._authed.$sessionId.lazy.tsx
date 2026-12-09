@@ -1,5 +1,6 @@
 import {Outlet, createLazyFileRoute, useMatch} from '@tanstack/solid-router'
-import {Show, createMemo, type JSX} from 'solid-js'
+import {Show, createMemo, createRenderEffect, on, type JSX} from 'solid-js'
+import {useLog} from '@conciv/frontend-plugin-api/host'
 import {Key} from '@solid-primitives/keyed'
 import {useAnnounce} from '../app/context.js'
 import {PaneContext} from '../app/pane-context.js'
@@ -18,6 +19,20 @@ function PanelSession(): JSX.Element {
   const params = Route.useParams()
   const navigate = Route.useNavigate()
   const announce = useAnnounce()
+  const log = useLog()
+  const loaded = Route.useLoaderData()
+  createRenderEffect(
+    on(
+      () => loaded().unloaded,
+      (cause) =>
+        cause !== undefined &&
+        log.error('the session row did not load before the panel', {
+          action: 'sessions',
+          sessionId: params().sessionId,
+          cause,
+        }),
+    ),
+  )
 
   const chatShown = useMatch({from: '/panel/_authed/$sessionId/_chat', shouldThrow: false, select: () => true})
   const routedView = useMatch({

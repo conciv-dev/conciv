@@ -2,7 +2,7 @@ import {describe, expect, test} from 'vitest'
 import {cleanup, screen, within, render} from '@solidjs/testing-library'
 import userEvent from '@testing-library/user-event'
 import {createORPCClient} from '@orpc/client'
-import {log} from '@internal/log'
+import type {PlainLog} from '@internal/log'
 import {createFakeEngine, type FakePluginInfo} from '@internal/test-utils'
 import type {EngineClient} from '@conciv/client'
 import {Plugin} from '@conciv/frontend-plugin-api'
@@ -76,7 +76,12 @@ describe('settings for this project and for all projects', () => {
     const user = userEvent.setup()
     const engine = shellEngine(createFakeEngine({settings: {'global:conciv': {colorScheme: 'dark'}}}))
     const otherClient = createORPCClient<EngineClient>(engine.connect().link)
-    await mountShell({engine})
+    const widgetLog = Promise.withResolvers<PlainLog>()
+    await mountShell({
+      engine,
+      plugins: [{id: 'lines', plugin: Plugin.define({setup: (ctx) => widgetLog.resolve(ctx.log)}), builtin: true}],
+    })
+    const log = await widgetLog.promise
     await user.click(await screen.findByRole('link', {name: 'Settings'}))
 
     expect(await screen.findByRole('radio', {name: 'Dark'})).toBeChecked()

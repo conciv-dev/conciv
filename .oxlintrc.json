@@ -51,11 +51,13 @@
         ],
         "consoleFiles": [
           "packages/cli/src/run.ts",
+          "packages/frontend-plugin-api/src/internal.ts",
           "packages/skills/src/cli.ts",
           "packages/ui-kit-system/src/scripts/**"
         ],
         "browserFiles": [
           "packages/client/**",
+          "packages/log/src/client/**",
           "packages/frontend-*/**",
           "packages/app/**",
           "packages/ui-kit-*/**",

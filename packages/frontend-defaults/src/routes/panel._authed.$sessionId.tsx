@@ -1,4 +1,3 @@
-import {log} from '@internal/log'
 import {createFileRoute, redirect} from '@tanstack/solid-router'
 import {SYSTEM_MOVE} from '@internal/storage-history'
 import {ORPCError} from '@orpc/client'
@@ -21,18 +20,14 @@ export const Route = createFileRoute('/panel/_authed/$sessionId')({
     if (resolved.sessionId === params.sessionId) return
     throw redirect({state: SYSTEM_MOVE, to: '/panel/$sessionId', params: {sessionId: resolved.sessionId}})
   },
-  loader: async ({context, params}) => {
-    await context.queryClient
+  loader: ({context, params}) =>
+    context.queryClient
       .query({
         ...context.data.utils.sessions.get.queryOptions({input: {sessionId: params.sessionId}}),
         staleTime: 'static',
       })
-      .catch((error: unknown) =>
-        log.error('the session row did not load before the panel', {
-          action: 'sessions',
-          sessionId: params.sessionId,
-          cause: error,
-        }),
-      )
-  },
+      .then(
+        (): {unloaded?: unknown} => ({}),
+        (error: unknown) => ({unloaded: error}),
+      ),
 })

@@ -1,4 +1,3 @@
-import {log} from '@internal/log'
 import {z} from 'zod'
 import {uniqBy} from 'es-toolkit'
 import {DraftItemSchema} from '@conciv/types/chat-types'
@@ -87,11 +86,7 @@ export type EncodableAttachment = Pick<BaseAttachment, 'id' | 'type' | 'name'> &
 async function encodeAttachment(attachment: EncodableAttachment, budget: number): Promise<PersistedAttachment[]> {
   if (!attachment.file) return []
   const source = await fileToDataSource(attachment.file).catch((error: unknown) => {
-    log.error('could not read an attachment, so the saved draft leaves it out', {
-      action: 'composer',
-      name: attachment.name,
-      cause: error,
-    })
+    reportError(error)
     return null
   })
   if (!source || source.value.length > budget) return []

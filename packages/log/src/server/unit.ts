@@ -4,7 +4,8 @@ import {EvlogLogger, withLogger, type WithLoggerOptions} from 'evlog/effect'
 import {createLoggerStorage} from 'evlog/toolkit/storage'
 import {Log, type LogFailure, type LogFields} from '../effect-api.js'
 import {evlogLoggerLayer} from '../effect-log.js'
-import type {log} from '../plain-api.js'
+import type {PlainLog} from '../plain-api.js'
+import {writeProcessLog} from './process-log.js'
 import * as LogSettings from './log-settings.js'
 
 export type UnitOptions = Pick<WithLoggerOptions, 'fields' | 'emit' | 'traceparent' | 'tracestate'>
@@ -115,7 +116,9 @@ export function eachInUnit<A, E, R>(
 }
 
 function logOutsideEngine(action: string, line: Effect.Effect<void>, cause: Cause.Cause<unknown>): void {
-  Effect.runFork(line.pipe(Effect.provide(evlogLoggerLayer({action, unitNotRun: Cause.pretty(cause)}))))
+  Effect.runFork(
+    line.pipe(Effect.provide(evlogLoggerLayer({action, unitNotRun: Cause.pretty(cause)}, writeProcessLog))),
+  )
 }
 
 export function makeUnitRuntime<R>(
@@ -156,7 +159,7 @@ export function contextUnitRuntime<R>(
   })
 }
 
-export function unitLog(units: Pick<UnitRuntime<LogSettings.Interface>, 'runSyncInCurrentUnit'>): typeof log {
+export function unitLog(units: Pick<UnitRuntime<LogSettings.Interface>, 'runSyncInCurrentUnit'>): PlainLog {
   return {
     trace: (message: string, fields?: LogFields) => units.runSyncInCurrentUnit(Log.trace(message, fields)),
     debug: (message: string, fields?: LogFields) => units.runSyncInCurrentUnit(Log.debug(message, fields)),

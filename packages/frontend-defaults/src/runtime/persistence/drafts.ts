@@ -1,4 +1,4 @@
-import {log} from '@internal/log'
+import {useLog} from '@conciv/frontend-plugin-api/host'
 import type {AsyncStorage} from '@solid-primitives/storage'
 import {z} from 'zod'
 import {
@@ -104,6 +104,7 @@ async function detach(blob: Blob) {
 }
 
 export function createDraftStore(driver: Driver, options: {grace?: number} = {}): DraftStore {
+  const log = useLog()
   const grace = options.grace ?? retainedBlobGrace
   let retention = createDraftRetentionState()
   const timers = new Map<string, ReturnType<typeof setTimeout>>()
@@ -440,6 +441,7 @@ function split(text: string) {
 }
 
 export function openBrowserDraftStore(writable: () => boolean): DraftStore | undefined {
+  const log = useLog()
   try {
     return createBrowserDraftStore(writable)
   } catch (error) {
@@ -449,6 +451,7 @@ export function openBrowserDraftStore(writable: () => boolean): DraftStore | und
 }
 
 function createBrowserDraftStore(writable: () => boolean): DraftStore {
+  const log = useLog()
   const request = indexedDB.open('conciv-drafts', 1)
   request.addEventListener('upgradeneeded', () => {
     request.result.createObjectStore('documents')

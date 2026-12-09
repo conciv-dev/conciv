@@ -1,4 +1,4 @@
-import {log} from '@internal/log'
+import {log} from '@internal/log/server'
 import {createUnplugin, type UnpluginInstance, type UnpluginOptions} from 'unplugin'
 import type {Engine} from '@conciv/backend/start'
 import type {ConcivConfig, EffectiveLogs} from '@conciv/types/config-types'

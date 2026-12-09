@@ -77,3 +77,12 @@ Target size: a few hundred lines outside tests.
 ## Decided
 
 - A widget that fails to start reports with `reportError`, to the page console only, not to an engine. (Approved 12-09, for now.)
+- The engine connection (`@conciv/client`, `makeBrowserEngineConnection`) gets no widget logger: its `Log.*` lines go
+  to Effect's default console logger, in the browser and in the engine's `servers-source`. It is made before the widget
+  log, and a host can hand in its own connection (`givenEngine`), so no mount owns it. (12-09)
+- A file-private helper that runs from a promise callback, outside any owner (`draft-storage.ts`, `leaving-copy.ts`),
+  keeps its log lines as on main and takes `log` as an argument from the factory in the same file that read `useLog()`.
+  No result wrappers. (12-09)
+- `useLog()` with no widget above it never crashes and never drops a line: it returns a console log that prints each
+  line with `console.error`, naming the missing widget logger, so the bug stays visible. No once-only flag (no module
+  state). (12-09)

@@ -1,4 +1,3 @@
-import {log} from '@internal/log'
 import {abort} from './abort'
 import {
   batch,
@@ -22,7 +21,7 @@ import {
   type ParentProps,
 } from 'solid-js'
 import {createStore} from 'solid-js/store'
-import {LifetimeContext, liveAccessor, PluginContext, type Entry} from '@conciv/frontend-plugin-api/host'
+import {LifetimeContext, liveAccessor, PluginContext, useLog, type Entry} from '@conciv/frontend-plugin-api/host'
 import {useIconRegistry, type IconRegistry} from '@conciv/ui-kit-chat'
 import {useDialog} from './dialog-stack'
 import {
@@ -181,6 +180,7 @@ export function PluginHostProvider(props: ParentProps<HostInput>) {
 }
 
 function createHost(input: HostInput, iconRegistry: IconRegistry) {
+  const log = useLog()
   const owner = getOwner()
   const provided = new Map<string, {live: Live<unknown> & {readonly status: 'active'}}>()
   const generations = new Map<string, number>()

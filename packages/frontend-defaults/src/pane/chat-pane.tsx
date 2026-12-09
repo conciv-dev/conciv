@@ -1,4 +1,4 @@
-import {log} from '@internal/log'
+import {useLog} from '@conciv/frontend-plugin-api/host'
 import {
   createEffect,
   createMemo,
@@ -351,6 +351,7 @@ function DraftRestore(props: {
   input: () => ComposerInputHandle | undefined
   onRestore: (restoring: Promise<void>) => void
 }): JSX.Element {
+  const log = useLog()
   const context = useComposerContext()
   const controller = new AbortController()
   onCleanup(() => controller.abort())

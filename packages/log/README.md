@@ -19,9 +19,15 @@ Three entries. Code that runs in a browser imports only the first two.
   `log.info({message, ...fields})`, and `log.error(message, {cause})` puts the cause under `error`. Also the Effect-to-evlog
   bridge `evlogLoggerLayer(fields?, write?)` (`effect-log.ts`): an Effect logger that writes each line as one evlog event
   with its annotations, its extra values (`readDetails`), its `Cause` as `error` (the rest in `suppressed`) and its span
-  ids; the browser installs it with evlog's global `log`, the engine with its own `LogSettings.log`.
-- `@internal/log/client` (`src/client/`, browser): `startPageLog(level, redact, drain?)` and `printWidgetEvent`
-  (`page-log.ts`), and `startWidgetLog` (`widget-log.ts`), the widget's side of the page's one evlog logger (`startPageLog`, also started by `@conciv/app`'s `createConciv` and the bundler's widget start, before the widget has an engine client, so an early event prints at the page's level). The widget never follows the engine's level: when it has its client it starts the logger at the lowest level, silent, stamping `service: 'conciv-widget'`, with one drain built as evlog's `createHttpLogDrain` builds its own (`createDrainPipeline` with batches of 25 every 2 s and 2 attempts, a flush when the page turns hidden), around a transport that calls `logs.write` on the client it is given (a write not answered within 5 s fails, as evlog's HTTP drain times out); it takes any client with that method (`WidgetLogWriter`), since `@conciv/client` depends on this package. The engine's `LogSettings.log` keeps each event at the engine's level and masks it with the engine's redaction. An event the engine cannot take (not signed in yet, unreachable, a failed or timed-out write, a full buffer) is handed by the pipeline's `onDropped` to evlog's browser console logger (`evlog/client`), which prints it at the page's level; nothing else is printed in the page. When the widget goes (its signal aborts) the visibility listener is removed and the pipeline is flushed once: a write the abort cuts is not retried, so what is left goes to `onDropped` at once, and an event logged after that is printed the same way without being buffered. When the page asks for redaction (`logRedact`), the logger masks before it sends: evlog masks events in the browser only through `initLogger`'s `redact`, so with it on the engine receives events already masked.
+  ids; each widget installs it with its own drain, the engine with its own `LogSettings.log`, Node host code with
+  `writeProcessLog` from `@internal/log/server` (which also exports the process `log`).
+- `@internal/log/client` (`src/client/`, browser): `startWidgetLog(rpc, signal, options)` (`widget-log.ts`) returns one
+  widget's `{log, layer}`: a `PlainLog` and an Effect logger layer that both push into that widget's own drain
+  (`createDrainPipeline`, batches of 25 every 2 s, 2 attempts, a flush when the page turns hidden and when `signal`
+  aborts) around `logs.write` on its client, stamped `service: 'conciv-widget'`, masked in the browser when `redact` is
+  on. It sets no evlog page-wide config, so two widgets on a page each reach their own engine. The engine's
+  `LogSettings.log` keeps each event at the engine's level. An event the engine cannot take is dropped with evlog's
+  one-line count.
 - `@internal/log/server` (`src/server/`, Node):
   - `LogSettings` (`log-settings.ts`): the engine's level, redaction and drains as an Effect service; `log` (the per-line
     write with the level rule `kept` and the redaction), `rpc` (the drain, enricher and `exclude` of the rpc events),
@@ -100,7 +106,7 @@ Three entries. Code that runs in a browser imports only the first two.
 
 ## Side Effects
 
-- `startLogger`, `startPageLog`, `startStderrLog` set evlog's process-wide (or page-wide) config. Nothing else here does.
+- `startLogger` and `startStderrLog` set evlog's process-wide config. Nothing else here does; browser code never does.
 
 ## Verification
 

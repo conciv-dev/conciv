@@ -1,4 +1,4 @@
-import {log} from '@internal/log'
+import {useLog, WidgetLogContext} from '@conciv/frontend-plugin-api/host'
 import {
   batch,
   createMemo,
@@ -10,6 +10,7 @@ import {
   onCleanup,
   runWithOwner,
   untrack,
+  useContext,
   type Accessor,
 } from 'solid-js'
 import {createStore, produce, type Store} from 'solid-js/store'
@@ -142,6 +143,7 @@ function openInput(file: string, position: {line: number; column?: number} | und
 }
 
 export function createHostApis() {
+  const log = useLog()
   const rpc = useRpc()
   const storeLoads: StoreLoads = new WeakMap()
   const localPersistence = useLocalPersistence()
@@ -291,10 +293,10 @@ export function createHostApis() {
         const scope = options?.scope
 
         if (!scope || scope === 'global')
-          return removePersisted(globalStoreTarget(plugin, key, options?.from), rpc, localPersistence)
+          return removePersisted(globalStoreTarget(plugin, key, options?.from), rpc, localPersistence, log)
 
         const run = (connected: Attached) =>
-          removePersisted(target(plugin, key, scope, options?.from, connected), rpc, localPersistence)
+          removePersisted(target(plugin, key, scope, options?.from, connected), rpc, localPersistence, log)
 
         write((connected) => {
           if (typeof scope === 'string' || (scope.session.location && !located.pending(scope.session.key)))
@@ -474,6 +476,8 @@ function useRoutedSessions() {
 }
 
 export function createPluginAttachment(apis: HostApis) {
+  const log = useLog()
+  const widgetLog = useContext(WidgetLogContext)
   const host = usePluginHost()
   const rpc = useRpc()
   const appData = useAppData()
@@ -575,7 +579,7 @@ export function createPluginAttachment(apis: HostApis) {
           browserTab,
           redact: (href) => untrack(() => redact(href)),
           refused: (title) => void notices.notify(title, {tone: 'danger'}),
-        }).pipe(Effect.andThen(Effect.never), Effect.scoped),
+        }).pipe(Effect.andThen(Effect.never), Effect.scoped, Effect.provide(widgetLog.layer)),
       )
       onCleanup(() => void Effect.runFork(Fiber.interrupt(held)))
     }),
@@ -681,7 +685,13 @@ export function createPluginAttachment(apis: HostApis) {
 
   const openDraft = async (prompt: string) => {
     const {sessionId} = await rpc.sessions.create(undefined)
-    settleKeptSave(appData, keepDraft, sessionId, await appendDraft(appData, keepDraft, sessionId, prompt))
+    settleKeptSave(
+      appData,
+      keepDraft,
+      sessionId,
+      await appendDraft(appData, keepDraft, sessionId, prompt, [], log),
+      log,
+    )
     void appData.invalidateSession(sessionId)
     await router.navigate({to: '/panel/$sessionId', params: {sessionId}})
   }

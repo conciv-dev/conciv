@@ -1,6 +1,7 @@
 import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
 import {Config, ConfigProvider, Effect, Exit, Layer, Scope, type FileSystem} from 'effect'
 import {evlogLoggerLayer} from '@internal/log'
+import {writeProcessLog} from '@internal/log/server'
 import type {HttpClient} from 'effect/http'
 import type {Plugin, Services} from '@conciv/backend-plugin-api/effect/plugin'
 import type {HarnessAdapter} from '@conciv/harness'
@@ -60,7 +61,11 @@ export type Simulation = Replacements & {readonly close: () => Promise<void>}
 export async function startSimulation(app: App, configProvider: ConfigProvider.ConfigProvider): Promise<Simulation> {
   const scope = Effect.runSync(Scope.make())
   const close = (): Promise<void> => Effect.runPromise(Scope.close(scope, Exit.void))
-  const services = Layer.mergeAll(NodeFileSystem.layer, ConfigProvider.layer(configProvider), evlogLoggerLayer())
+  const services = Layer.mergeAll(
+    NodeFileSystem.layer,
+    ConfigProvider.layer(configProvider),
+    evlogLoggerLayer({}, writeProcessLog),
+  )
   const replacements = await Effect.runPromise(
     simulationReplacements(app).pipe(Scope.provide(scope), Effect.provide(services)),
   ).catch(async (error: unknown) => {

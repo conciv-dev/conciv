@@ -1,5 +1,14 @@
-import {log as evlog} from 'evlog'
 import type {LogFailure, LogFields} from './effect-api.js'
+import type {EvlogWrite} from './effect-log.js'
+
+export type PlainLog = {
+  readonly trace: (message: string, fields?: LogFields) => void
+  readonly debug: (message: string, fields?: LogFields) => void
+  readonly info: (message: string, fields?: LogFields) => void
+  readonly warn: (message: string, fields?: LogFields) => void
+  readonly error: (message: string, failure?: LogFailure) => void
+  readonly fatal: (message: string, failure?: LogFailure) => void
+}
 
 function failureFields(message: string, failure: LogFailure | undefined): LogFields {
   if (failure === undefined) return {message}
@@ -7,28 +16,13 @@ function failureFields(message: string, failure: LogFailure | undefined): LogFie
   return cause === undefined ? {message, ...fields} : {message, ...fields, error: cause}
 }
 
-function trace(message: string, fields?: LogFields): void {
-  evlog.trace({message, ...fields})
+export function plainLog(write: EvlogWrite): PlainLog {
+  return {
+    trace: (message, fields) => write('trace', {message, ...fields}),
+    debug: (message, fields) => write('debug', {message, ...fields}),
+    info: (message, fields) => write('info', {message, ...fields}),
+    warn: (message, fields) => write('warn', {message, ...fields}),
+    error: (message, failure) => write('error', failureFields(message, failure)),
+    fatal: (message, failure) => write('fatal', failureFields(message, failure)),
+  }
 }
-
-function debug(message: string, fields?: LogFields): void {
-  evlog.debug({message, ...fields})
-}
-
-function info(message: string, fields?: LogFields): void {
-  evlog.info({message, ...fields})
-}
-
-function warn(message: string, fields?: LogFields): void {
-  evlog.warn({message, ...fields})
-}
-
-function error(message: string, failure?: LogFailure): void {
-  evlog.error(failureFields(message, failure))
-}
-
-function fatal(message: string, failure?: LogFailure): void {
-  evlog.fatal(failureFields(message, failure))
-}
-
-export const log = {trace, debug, info, warn, error, fatal}

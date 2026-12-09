@@ -1,4 +1,3 @@
-import {log} from '@internal/log'
 import {
   createMemo,
   ErrorBoundary,
@@ -32,7 +31,7 @@ import {
   type MountedSession,
   type SlotMap,
 } from '@conciv/frontend-plugin-api'
-import {PluginContext} from '@conciv/frontend-plugin-api/host'
+import {PluginContext, useLog} from '@conciv/frontend-plugin-api/host'
 import {usePluginHost, type Item} from './host'
 import {createLinkCheck} from './link-check'
 import {createStyleSheet} from '../lib/style-sheet'
@@ -202,6 +201,7 @@ function createCodeBlocks(
   Provider: Component<ParentProps<{codeBlocks: false}>>,
 ): MarkdownCodeBlocks {
   const host = usePluginHost()
+  const log = useLog()
   const owner = getOwner()
   const wrapped = new WeakMap<Item<CodeBlockAction>, MarkdownCodeAction>()
 

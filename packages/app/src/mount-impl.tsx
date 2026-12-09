@@ -1,4 +1,3 @@
-import {log} from '@internal/log'
 import {untrack} from 'solid-js'
 import {render} from 'solid-js/web'
 import {makeEventListener} from '@solid-primitives/event-listener'
@@ -44,7 +43,7 @@ function queryCore(): string {
     const loopback = url.hostname === 'localhost' || url.hostname === '127.0.0.1' || url.hostname === '[::1]'
     if (loopback || url.origin === window.location.origin) return raw
   } catch {}
-  log.warn('ignoring non-loopback cross-origin ?core= api base', {action: 'widget'})
+  reportError(new Error('ignoring non-loopback cross-origin ?core= api base'))
   return ''
 }
 
@@ -159,11 +158,20 @@ function mountEngine(init: ConcivInit): MountEngine {
   })
 }
 
+function tabStorage(): Storage | undefined {
+  try {
+    return readSessionStorage()
+  } catch (error) {
+    reportError(error)
+    return undefined
+  }
+}
+
 export function claimWidgetTab(widget: string | undefined): Effect.Effect<ClaimedTab | undefined, never, Scope.Scope> {
   if (widget === undefined) return Effect.succeed(undefined)
   return claimBrowserTab({
     widget,
-    storage: readSessionStorage(),
+    storage: tabStorage(),
     locks: typeof navigator === 'undefined' ? undefined : navigator.locks,
   })
 }

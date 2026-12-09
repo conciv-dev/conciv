@@ -1,6 +1,6 @@
 import type {EvlogError} from 'evlog'
 import {isEqual, uniqBy} from 'es-toolkit'
-import {observable, untrack, type Accessor} from 'solid-js'
+import {observable, untrack, useContext, type Accessor} from 'solid-js'
 import {z} from 'zod'
 import {
   Cause,
@@ -22,12 +22,12 @@ import {
   Semaphore,
   Stream,
 } from 'effect'
-import {Log, evlogLoggerLayer, log} from '@internal/log'
+import {Log} from '@internal/log'
 import type {EngineConnection} from '@conciv/client'
 import type {ConcivClient} from '@conciv/client'
 import {minDelay} from '@conciv/client'
 import type {PluginOptions} from '@conciv/frontend-plugin-api'
-import type {Entry} from '@conciv/frontend-plugin-api/host'
+import {useLog, WidgetLogContext, type Entry} from '@conciv/frontend-plugin-api/host'
 import {pluginEnabled, pluginIdAvailable, shipsPluginExperimental, type EnableState, type Installed} from './installed'
 import {
   createHostState,
@@ -570,6 +570,7 @@ export function createBundleSource(input: {
   readonly serverBuiltins: readonly string[]
   readonly connection: () => EngineConnection | undefined
 }): BundleSource {
+  const log = useLog()
   const runtime = ManagedRuntime.make(
     Layer.effect(
       BundleDriver,
@@ -587,7 +588,7 @@ export function createBundleSource(input: {
           input.connection,
         ),
       ),
-      Layer.provideMerge(evlogLoggerLayer()),
+      Layer.provideMerge(useContext(WidgetLogContext).layer),
     ),
   )
   const driver = runtime.runSync(

@@ -1,4 +1,4 @@
-import {log} from '@internal/log'
+import {log} from '@internal/log/server'
 import {access, mkdir, rm, symlink} from 'node:fs/promises'
 import {join, delimiter} from 'node:path'
 import {createConcivStateDir} from '@conciv/home/state-dir'

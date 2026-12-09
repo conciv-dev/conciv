@@ -1,4 +1,4 @@
-import {log} from '@internal/log'
+import {log} from '@internal/log/server'
 import {checkEngines, type EngineRow} from '@conciv/home'
 import {z} from 'zod'
 import {createMCPClient, type MCPClient} from '@tanstack/ai-mcp'

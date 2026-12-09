@@ -1,4 +1,4 @@
-import {log} from '@internal/log'
+import {useLog} from '@conciv/frontend-plugin-api/host'
 import {
   batch,
   createEffect,
@@ -85,6 +85,7 @@ type ComposerSlot = {
 }
 
 export function createMountedSession(session: {readonly id: Accessor<string>}) {
+  const log = useLog()
   const appData = useAppData()
   const connection = useConnected()
   const liveSessions = useLiveSessions()
@@ -179,8 +180,12 @@ export function createMountedSession(session: {readonly id: Accessor<string>}) {
 
     if (!untrack(binding) && untrack(composer).target.sessionId === target.sessionId) return write(change)
 
-    return editDraft(appData, liveSessions.keepDraft, target.sessionId, (saved) =>
-      editSavedDraft(saved, target.sessionId, change),
+    return editDraft(
+      appData,
+      liveSessions.keepDraft,
+      target.sessionId,
+      (saved) => editSavedDraft(saved, target.sessionId, change),
+      log,
     )
   }
 

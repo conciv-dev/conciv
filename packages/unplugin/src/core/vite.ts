@@ -1,5 +1,5 @@
 import type {EvlogError} from 'evlog'
-import {log} from '@internal/log'
+import {log} from '@internal/log/server'
 import {drainHostLogToEngine, readHostLogs} from './host-log.js'
 import {Effect, Exit, Scope} from 'effect'
 import {dirname, isAbsolute, join, posix, relative, resolve, sep} from 'node:path'

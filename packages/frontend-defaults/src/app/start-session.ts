@@ -1,10 +1,11 @@
-import {log} from '@internal/log'
+import {useLog} from '@conciv/frontend-plugin-api/host'
 import {useAppData} from './context.js'
 import {useNotices} from '../shell/notice-context.js'
 
 const START_FAILED = 'Could not start a new session. Check that the engine is running, then try again.'
 
 export function useStartFailed(): (error: unknown) => void {
+  const log = useLog()
   const notices = useNotices()
   return (error) => {
     log.error('could not start a new session', {action: 'sessions', cause: error})

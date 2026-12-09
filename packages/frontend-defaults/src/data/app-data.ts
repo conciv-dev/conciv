@@ -1,4 +1,4 @@
-import {log} from '@internal/log'
+import {useLog} from '@conciv/frontend-plugin-api/host'
 import {z} from 'zod'
 import {difference} from 'es-toolkit'
 import {ORPCError} from '@orpc/client'
@@ -104,6 +104,7 @@ export function makeAppData(
   lockedOut: () => boolean,
   server: () => string,
 ): AppData {
+  const log = useLog()
   const utils = makeQueryUtils(rpc)
   const client = Conciv.make(rpc, {server})
   const listKeys = [utils.sessions.list.key(), utils.sessions.search.key()]
@@ -248,7 +249,7 @@ export function makeAppData(
   const forgetLocalDrafts = async (): Promise<void> => {
     queryClient.removeQueries({queryKey: utils.drafts.get.key()})
     removeDraftSaves((save) => !save.isPaused)
-    dropLeavingCopies()
+    dropLeavingCopies(log)
     if (!drafts) return
     await drafts.clear().catch((error: unknown) => {
       log.error('could not empty the local draft store', {action: 'drafts', cause: error})

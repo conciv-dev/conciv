@@ -1,5 +1,6 @@
 import {EvlogError} from 'evlog'
-import {log} from '@internal/log'
+import type {PlainLog} from '@internal/log'
+import {useLog} from '@conciv/frontend-plugin-api/host'
 import {agentErrors, toolErrors} from '@conciv/errors'
 import {z} from 'zod'
 import {Effect, Semaphore} from 'effect'
@@ -56,7 +57,7 @@ function ownedSpan({
   return {low: before + 1, high: after === -1 ? entries.length : position + after}
 }
 
-function logChange({change}: {change: ObservedChange}) {
+function logChange({change, log}: {change: ObservedChange; log: PlainLog}) {
   log[change.source === 'agent' ? 'info' : 'debug']('a component changed', {
     action: 'agent',
     ref: change.ref,
@@ -69,7 +70,15 @@ function logChange({change}: {change: ObservedChange}) {
   })
 }
 
-function logAct({steps, result}: {steps: readonly {ref: string; action: string}[]; result: ActResult}) {
+function logAct({
+  steps,
+  result,
+  log,
+}: {
+  steps: readonly {ref: string; action: string}[]
+  result: ActResult
+  log: PlainLog
+}) {
   const failed = result.error && steps[result.error.step]
   log.info(result.ok ? 'an agent act ran' : 'an agent act failed', {
     action: 'agent',
@@ -81,6 +90,7 @@ function logAct({steps, result}: {steps: readonly {ref: string; action: string}[
 }
 
 export function UiAgentHost(props: ParentProps) {
+  const log = useLog()
   const rpc = useAppData().client.rpc(UiAgent)
   const calls = new Map<string, OpenCall>()
   const registry = createRegistry()
@@ -232,7 +242,7 @@ export function UiAgentHost(props: ParentProps) {
     const result = await agent
       .act({steps: request.steps}, {signal, callId: request.callId})
       .finally(() => sendingCalls.delete(request.callId))
-    logAct({steps: request.steps, result})
+    logAct({steps: request.steps, result, log})
     return result
   }
 
@@ -302,7 +312,7 @@ export function UiAgentHost(props: ParentProps) {
     }
   }
 
-  const stopLogging = heard.listen({listener: (change) => logChange({change})})
+  const stopLogging = heard.listen({listener: (change) => logChange({change, log})})
 
   onCleanup(() => {
     stopLogging()
