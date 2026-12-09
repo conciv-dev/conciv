@@ -109,16 +109,14 @@ function placeStyle(options: {place: PanelPlace; look: PanelLook}): JSX.CSSPrope
       'padding-bottom': `${launcher.box.height + GUTTER}px`,
       'transform-origin': 'bottom center',
     }
-  const {box, side} = panel
+  const {frame, side} = panel
   const edge = place.dock.drawer()
   return {
-    left: `${box.left}px`,
-    top: `${box.top}px`,
-    width: `${box.width}px`,
-    height: `${box.height}px`,
-    ...(launcher.foot && edge
-      ? {'padding-bottom': `${footPad({edge, rem: remToPx(1)})}px`}
-      : {'transform-origin': readOrigin(side)}),
+    left: `${frame.left}px`,
+    top: `${frame.top}px`,
+    width: `${frame.width}px`,
+    height: `${frame.height}px`,
+    ...(edge ? {'padding-bottom': `${footPad({edge, rem: remToPx(1)})}px`} : {'transform-origin': readOrigin(side)}),
     ...(place.band.shown(edge) ? {filter: bandFilter('panel')} : {}),
   }
 }
