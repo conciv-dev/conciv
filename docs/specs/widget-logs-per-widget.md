@@ -74,14 +74,14 @@ What it breaks:
 
 ### `@internal/log/client` (browser)
 
-- `consoleWrite(level): EvlogWrite` is the page console. It keeps the events at or above `level` and prints them through
-  `evlog/client`'s `log` with evlog's defaults, never calling `initLog`, so it shares no config. evlog's client default
+- `consoleWrite({level, service}): EvlogWrite` is the page console. Its caller names the service (`conciv-widget`,
+  `conciv-react`, `conciv-site`, ...). It keeps the events at or above `level` and prints them through `evlog/client`'s `log` with evlog's defaults, never calling `initLog`, so it shares no config. evlog's client default
   `minLevel` is `debug` (`runtime/client/log.ts:21`), so `trace` lines are not printed on the page console.
-- `startWidgetLog(signal, {fallback, batchIntervalMs})` returns `WidgetLog = {log: PlainLog, layer, attach(rpc)}`.
+- `startWidgetLog(signal, {fallback, batchIntervalMs})` returns `WidgetLog = {log: PlainLog, layer, drainTo(rpc)}`.
   - Its write builds the event (timestamp, level, `service: 'conciv-widget'`, `createLogger({...fields}).getContext()`)
     and pushes it into the widget's own pipeline. The pipeline numbers are today's: batches of 25 every 2 s, 2 attempts,
     a 5 s timeout, a flush when the page goes hidden (`widget-log.ts:7-13,39-61`).
-  - `attach(rpc)` gives it the widget's engine client. A batch sent before that fails like any failed write: the
+  - `drainTo(rpc)` gives it the widget's engine client. A batch sent before that fails like any failed write: the
     pipeline retries it, then hands it to `onDropped`.
   - `onDropped`, and any event logged after `signal` aborts, goes to `fallback`, the page console write its creator handed
     in. This is how evlog's client logger behaves when its transport can't send: it prints, and a failed send is
@@ -113,7 +113,7 @@ Browser:
   At each mount, `mountImpl` starts the `WidgetLog` (aborted with the mount's scope), passes it to `createBrowserEngine`
   (for `browser-transport.ts:74`) and puts it on the `Platform`. The playground shell's `startPlayground` does the same
   for its fake engine.
-- `frontend-defaults`: `BoundApp` and `ServersApp` call `attach(client)` where `followWidgetLog` runs today (`:215`, `:296`).
+- `frontend-defaults`: `BoundApp` and `ServersApp` call `log.drainTo(client)` where `followWidgetLog` runs today (`:215`, `:296`).
   The logger then goes:
   - into `ConcivRouterConfig` and the router context next to `connection` (`router.tsx:91-109`), so components read it
     with `useRouteContext`, as they read `connection` (`router.tsx:30`);
@@ -128,7 +128,7 @@ Browser:
   `mirroredState` (`packages/client/src/settings/settings.ts:92,121`) take `log`. The engine connection takes its layer.
 - Plugins: `createScopedRuntime` merges the widget's logger layer into the plugin's layer. Plugins that call
   `ManagedRuntime.make` themselves move to it. `Scope.make` (`packages/frontend-plugin-api/src/scope.ts:73,95`) takes
-  `ctx.log`. The plugin API surface does not change.
+  the log in its options (`ctx.log`). The plugin API surface does not change.
 - Kits (Omri, 12-09: yes) and our UI libraries hand a failure to their caller instead of logging it:
   - `ui-kit-chat`: `styled/composer.tsx:55`, `primitives/composer/composer-handlers.tsx:26`,
     `behaviors/composer-draft-storage.ts:90`;
