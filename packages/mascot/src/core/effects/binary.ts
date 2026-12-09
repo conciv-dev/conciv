@@ -73,6 +73,9 @@ const DETOUR_FOOTPRINT: EmitterFootprint = {reach: BINARY_EMITTER_REACH_PX, clea
 
 const DIGIT_INDEXES = Array.from({length: BINARY_EMITTER_DIGIT_COUNT}, (_, index) => index)
 
+const digitBeat = (index: number, seconds: number): number =>
+  index * Math.max(BINARY_EMITTER_STAGGER_S, seconds / BINARY_EMITTER_DIGIT_COUNT)
+
 const isLeadingLane = (index: number): boolean => index % 2 === 0
 
 const laneOffset = (index: number): number =>
@@ -172,7 +175,7 @@ function createCurveRun(flights: CurveFlight[]): CurveRun {
   )
   const timeline = gsap.timeline()
   const travelling = flights.map((flight, index) => {
-    const beat = index * BINARY_EMITTER_STAGGER_S
+    const beat = digitBeat(index, flight.seconds)
     const travel = gsap.to(flight.element, curveTravel(flight))
     const fade = gsap.to(flight.element, curveFade(flight.seconds))
     timeline.add(travel, beat)
@@ -292,8 +295,9 @@ function createBinaryEmitter(context: EffectContext, plan: BinaryPlan): EffectHa
       if (flight === undefined) return
       const seconds = travelSeconds(rider.path, factor)
       flight.motionPath.path = rider.path
-      flight.travel.duration(seconds).invalidate()
-      flight.fade.duration(seconds)
+      const beat = digitBeat(index, seconds)
+      flight.travel.duration(seconds).startTime(beat).invalidate()
+      flight.fade.duration(seconds).startTime(beat)
     })
   }
 

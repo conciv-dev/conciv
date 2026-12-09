@@ -65,12 +65,14 @@ export function detourAround(
   footprint: EmitterFootprint,
 ): EmitterPoint[] | undefined {
   const outside = obstacle === undefined || holds(obstacle, start) ? undefined : obstacle
-  const blocking = [outside, viewportCeiling(bounds)].filter(
+  const ceiling = viewportCeiling(bounds)
+  const blocking = [outside, ceiling].filter(
     (candidate): candidate is EmitterRect => candidate !== undefined && blocksRise(start, candidate, footprint),
   )
   const nearest = blocking.toSorted((first, second) => second.bottom - first.bottom)[0]
   if (nearest === undefined) return undefined
-  const runY = Math.min(start.y, Math.max(nearest.bottom + footprint.clearance, start.y - MAX_RISE))
+  const lowestRun = Math.max(nearest.bottom + footprint.clearance, start.y - MAX_RISE)
+  const runY = nearest === ceiling ? lowestRun : Math.min(start.y, lowestRun)
   const lane = nearestLane(start, bounds, nearest, footprint)
   const corners =
     lane === undefined
