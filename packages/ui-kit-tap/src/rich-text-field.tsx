@@ -35,7 +35,7 @@ export type RichTextFieldHandle = {
 
 const VIEWPORT = 'w-full overflow-y-auto scrollbar-hidden'
 const EDITABLE = 'text-cap-box font-chat leading-chat whitespace-pre-wrap break-words outline-none'
-const CHIP = 'text-chat-accent-hi bg-chat-accent-08 rounded-chat-surface-sm px-0.5 whitespace-nowrap'
+const CHIP = 'text-chat-text bg-chat-accent-soft rounded-chat-surface-sm px-0.5 whitespace-nowrap'
 const PLACEHOLDER =
   'text-cap-box font-chat pointer-events-none absolute top-0 inset-x-0 leading-chat text-chat-md text-chat-text-3 select-none whitespace-nowrap overflow-hidden text-ellipsis'
 
