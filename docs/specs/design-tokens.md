@@ -95,6 +95,50 @@ shows them. The skin files hold plain values, not the generator: a skin stays a 
 The terminal skin keeps its own green palette and is not tinted crimson. It still gets the derived borders, fills and
 syntax colors, and the same floors.
 
+## Class names: antfu's vocabulary
+
+Decided by the maintainer on 2026-12-09: code writes the class names of `@antfu/design`'s preset
+(`unocss/shortcuts.ts`, the one devframe, Vite DevTools and Nuxt DevTools share). The CSS variables keep their
+`--chat-*` names: they are the skin contract (a skin sets variables, nothing else), which antfu's preset has no concept of
+because it has no skins. The preset maps each class name to its variable, so a class never names a variable and a skin
+never names a class. Tasks 5–10 rename every call site straight to these names, through this map.
+
+| Class                                          | Variable                                    | antfu's value for it               |
+| ---------------------------------------------- | ------------------------------------------- | ---------------------------------- |
+| `bg-base`                                      | `--chat-surface`                            | `bg-white dark:bg-#111`            |
+| `bg-secondary`                                 | `--chat-canvas`                             | `bg-#f6f6f6 dark:bg-#101010`       |
+| `bg-raised`                                    | `--chat-raised`                             | `bg-white/65 dark:bg-black/60`     |
+| `bg-sunken`                                    | `--chat-sunken`                             | `bg-black/4 dark:bg-white/6`       |
+| `bg-hover`                                     | `--chat-fill`                               | `bg-#99999915`                     |
+| `bg-active`                                    | `--chat-fill-strong`                        | `bg-#99999920`                     |
+| `bg-backdrop`                                  | `--chat-backdrop`                           | none (ours: the modal scrim)       |
+| `color-base`                                   | `--chat-text`                               | `neutral-800 / 200`                |
+| `color-muted`                                  | `--chat-text-secondary`                     | `neutral-600 / 400`                |
+| `color-faint`                                  | `--chat-text-muted`                         | `neutral-500`                      |
+| `border-base`                                  | `--chat-border`                             | `#9992`                            |
+| `border-strong`                                | `--chat-border-strong`                      | none (ours: hovered fields, rails) |
+| `border-control`                               | `--chat-border-control`                     | none (ours: input edges, 3:1)      |
+| `bg-primary`, `border-primary`, `ring-primary` | `--chat-accent`                             | `primary-500`                      |
+| `bg-primary-hover`                             | `--chat-accent-hover`                       | `primary-600`                      |
+| `bg-primary-soft`                              | `--chat-accent-soft`                        | `primary-400/10` (`badge-color-*`) |
+| `color-primary`                                | `--chat-accent-text`                        | `primary-700 / 300`                |
+| `bg-error` … `color-error`                     | `--chat-danger`, `-hover`, `-soft`, `-text` | the `error` ramp                   |
+| `bg-success` … `color-success`                 | `--chat-success`, …                         | the `success` ramp                 |
+| `bg-warning` … `color-warning`                 | `--chat-warn`, …                            | the `warning` ramp                 |
+| `color-inverted`                               | `--chat-on-color`                           | `text-white` (Nuxt UI: `inverted`) |
+| `shadow-sm`, `shadow-lg`                       | `--chat-shadow-sm`, `--chat-shadow-lg`      | none                               |
+
+- **Status colors take antfu's names:** `primary`, `error`, `success`, `warning`. A status class written as text
+  (`color-error`) resolves to the text step, never the anchor, so small text in a status color passes by construction;
+  `bg-`, `border-` and `ring-` resolve to the anchor.
+- **One name per variable.** antfu also has `color-active` and `border-active`; here they would be second names for
+  `color-primary` and `border-primary`, so they are not added.
+- **Not taken:** his `op-fade` / `op-mute` (they fade text below 4.5:1), his color ramps (a skin needs variables), his
+  `bg-glass` and `bg-tooltip` (ours is `bg-raised`), and his `btn-*` / `badge-*` shortcuts (ours are the `Button` and
+  `Chip` components).
+- **Enforced:** after Tasks 5–10 the blocklist refuses every `*-chat-*` color class (`bg-chat-surface`,
+  `text-chat-text-muted`), so the old names cannot come back.
+
 ## The token set
 
 Names keep the `chat-` prefix and the `light-dark()` pairs; Astryx uses `light-dark()` the same way.

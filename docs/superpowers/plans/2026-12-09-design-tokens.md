@@ -256,13 +256,27 @@ The maintainer picked option E from live buttons (2026-12-09): see the spec's St
 - [ ] **Step 3: Slop.** (a) Allow button, `BUTTON_WARN` and the settings danger title stop forcing colors with `!`: fix the base class they fight instead. (b) New code uses `chat-on-color`, never the `chat-on-status` alias. (c) `TEXT_STEP_DOCS` is typed by its names, so readers drop their `Object.hasOwn` guards. (d) Tokens page: the lab also writes the four text steps (built the same way as `textStep`, lightness capped at 0.48) so moving the accent hue moves its text; the conciv wrappers come from one query of the rendered page, not a list pushed on every ref; the double space in the wrapper class goes. (e) `scrollable-code.ts`: three `if`s for the labels, the observer made once. (f) Thread and scroll-area stories: their scroll boxes are named groups, not regions. (g) The brand mark story's backgrounds use tokens, not hex literals. (h) Undo the class reorder churn in the trace-gallery story.
 - [ ] **Step 4:** Typecheck affected, lint, fallow. One commit per step. Fable runs the four storybook projects and screenshots a solid button hovered in four themes.
 
+### Task 4d: The preset speaks antfu's class names
+
+**Files:** `packages/uno-preset/src/colors.ts`, `packages/uno-preset/test/unit/` (one test), `packages/uno-preset/package.json` (`test` script, `testBudget` 1, if FIR-126 has not added them yet).
+
+**Interfaces:**
+
+- Produces: every class name in the spec's "Class names: antfu's vocabulary" table resolves to its `--chat-*` variable, variants included (`hover:bg-hover`, `dark:` is never needed). Status colors are theme colors `primary`, `error`, `success`, `warning` whose `color-*` utility resolves to the text step and whose `bg-*`, `border-*`, `ring-*` resolve to the anchor; `-hover` and `-soft` keys for `bg-`.
+
+- [ ] **Step 1: Write the failing test** (through `createGenerator({presets: [presetConciv()]})`): `bg-base`, `color-muted`, `border-base`, `hover:bg-hover`, `bg-error`, `color-error`, `bg-primary-hover`, `bg-warning-soft`, `color-inverted` each generate CSS naming their variable from the table (`var(--chat-surface)`, `var(--chat-text-secondary)`, …, `color-error` naming `--chat-danger-text`, never `--chat-danger`).
+- [ ] **Step 2:** Fable runs it. Expected: FAIL.
+- [ ] **Step 3:** Implement in `colors.ts`: shortcuts for the neutral names (antfu's way), theme colors for the four status names. The old `chat-*` colors stay until Task 10, so nothing breaks in between.
+- [ ] **Step 4:** Fable runs it. Expected: PASS.
+- [ ] **Step 5:** Typecheck, lint, fallow. Commit: `feat(uno-preset): antfu's class names for the closed color set`.
+
 ### Tasks 5–10: Move every call site
 
 These six tasks share one procedure. Each package is its own commit.
 
 **Interfaces:**
 
-- Consumes: the old-to-new table in FIR-122's Agent notes, and Task 1's token names.
+- Consumes: the spec's "Old to new" table, then its "Class names: antfu's vocabulary" table: an old class moves straight to its antfu name (`bg-chat-panel` becomes `bg-base`, `text-chat-text-3` becomes `color-faint`, `text-chat-danger-text` becomes `color-error`), never to an intermediate `chat-` name.
 
 **Procedure for each package:**
 
@@ -271,8 +285,8 @@ These six tasks share one procedure. Each package is its own commit.
 - [ ] **Move each call site** to its new token per the table. The table's judgment cells mean:
   - `/NN` on `chat-text` takes the nearest text level or `chat-border-strong`;
   - an accent edge that marks selection takes `chat-accent`, otherwise `chat-border`.
-- [ ] **Re-run the search.** Expected: no matches.
-- [ ] **Run the gates.** Run `turbo run test --filter=<pkg>` and `turbo run typecheck --filter=<pkg>`, plus the four storybook projects if the package has stories. Expected: PASS.
+- [ ] **Re-run the search.** Expected: no matches, and no `*-chat-*` color class left in the package.
+- [ ] **Run the gates.** The lane runs `turbo run typecheck --filter=<pkg>`, lint and fallow only; Fable runs `turbo run test --filter=<pkg>` and the four storybook projects.
 - [ ] **Screenshots after.** Take the same screenshots in all four themes and put them beside the before set in the task report.
 - [ ] **Commit.** Message: `refactor(<pkg>): move to the closed color tokens`.
 
@@ -347,7 +361,7 @@ These six tasks share one procedure. Each package is its own commit.
 - Create: `.changeset/<name>.md`
 
 - [ ] **Step 1: Delete the aliases.** Delete `LEGACY_TOKENS`. Run `gen:tokens`, then `gen:check`. Expected: PASS. Run `rg -n 'chat-(text-hi|text-2|text-3|panel|glass|ground|line|accent-hi|accent-link|accent-0|accent-20|accent-line|danger-line|danger-1|success-18|warn-20|perm-|frame-|rail-bg|statusbar-bg|queue-bg|on-accent|on-status|dim|glyph|separator|perforation|microlabel|faint|hint|target|prompt|summary|action|affordance|body-settled|mono-lift|agent|read|selection-bg|bg)\b' packages apps/storybook`. Expected: no matches.
-- [ ] **Step 2: Replace the preset's colors.** `colors.ts` becomes exactly the 26 tokens except the two shadows (they are not color utilities), plus `transparent: 'transparent'`, `current: 'currentColor'` and `inherit: 'inherit'`. In `presetConciv`, add `extendTheme: (theme) => ({...theme, colors})`, so presetWind4's palette is replaced, not merged.
+- [ ] **Step 2: Replace the preset's colors.** `colors.ts` holds only the spec's antfu class names (Task 4d): every `chat-*` color key goes, plus `transparent: 'transparent'`, `current: 'currentColor'` and `inherit: 'inherit'`. In `presetConciv`, add `extendTheme: (theme) => ({...theme, colors})`, so presetWind4's palette is replaced, not merged.
 - [ ] **Step 3: Extend the blocklist.** Add two rules to `blocklist.ts`:
   - `/^(?:[\w-]+:)*-?(?:bg|text|border(?:-[trblxyse])?|ring|outline|fill|stroke|from|via|to|decoration|divide|accent|caret|shadow|placeholder)-[\w-]+\/[\d.]+$/` with message `no one-off transparency: use a -soft token from the closed set (packages/ui-kit-system/docs/plugin-tokens.md)`;
   - the same prefixes followed by `(?:white|black|(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-\d{2,3})$`, with message `no Tailwind palette color: use a chat- token`.
@@ -367,7 +381,7 @@ These six tasks share one procedure. Each package is its own commit.
     - `packages/uno-preset/src/loader.ts` (`currentColor` mixes);
     - `packages/frontend-defaults/src/shell/panel/bend.ts`, only if it is debug drawing. Otherwise move it to a token.
 - [ ] **Step 5: Run lint and fix what remains.** Run `pnpm lint`. Expected: no `unocss/blocklist` and no `conciv/no-color-literal` errors. Fix any remaining hit by moving it to a token. Add no allowlist entry beyond Step 4 without the maintainer's OK.
-- [ ] **Step 6: Check both sheets.** Write a scratch file (not committed) containing `text-red-500 bg-white bg-chat-accent/10 bg-transparent bg-current text-chat-accent`. Generate CSS with `presetConciv()` and with `presetConciv({sheet: 'plugin'})`. Expected for both: only `bg-transparent`, `bg-current` and `text-chat-accent` produce CSS. Delete the scratch file.
+- [ ] **Step 6: Check both sheets.** Write a scratch file (not committed) containing `text-red-500 bg-white bg-primary/10 bg-chat-accent bg-transparent bg-current color-primary`. Generate CSS with `presetConciv()` and with `presetConciv({sheet: 'plugin'})`. Expected for both: only `bg-transparent`, `bg-current` and `color-primary` produce CSS. Delete the scratch file.
 - [ ] **Step 7: Write the rule text, CODEOWNERS and changeset.**
   - Add the rule text from the spec ("The color token set is closed …") to `AGENTS.md` under Rules, and to the ui-kit-system README.
   - Add to `.github/CODEOWNERS` under `@omridevk`: `token-manifest.json`, `skin-contract.ts`, `skin-*.ts`, `derived-tokens.ts`, `packages/uno-preset/src/colors.ts`, `packages/uno-preset/src/blocklist.ts`, `packages/ui-kit-chat/src/theme/tokens.css`.
