@@ -339,8 +339,17 @@ preset speaks antfu's names, because the page shows the names you write.
   and values, and the skin contract and
   derived tokens for what each one is for. No list of names, values or descriptions lives in the page.
 - **Shape:** one section per kind (colors, radius, shadows, fonts, font sizes, easing, durations): a heading, one
-  sentence, then the generated block. Colors: swatch, class, value; click copies the class. Radius: a square with that
-  radius, class, value. Shadows: a box with the shadow, class, value. Fonts and sizes: "Ag" in each, class, value.
+  sentence, then the generated block. Each kind takes the layout that shows it best, as Panda's blocks do (a swatch grid
+  for colors, a card grid for radii and keyframes, a big sample for shadows and fonts, rows for sizes):
+  - Surfaces, text and borders: a grid of cards. A card is a large sample (a filled box for `bg-*`, "Aa" for `color-*`,
+    a bordered box for `border-*`), then the class, the live value and what it is for, with a copy button.
+  - Status colors: a matrix, one row per status, one column per variant the theme gives (`DEFAULT`, `hover`, `soft`)
+    plus the text shortcut. Rows and columns are read from the theme, never listed.
+  - Radius and shadows: a grid of cards, each a box with that radius or shadow, the class and the value.
+  - Fonts: one card per font, "Ag" large in it, the class and the font stack.
+  - Font sizes, easing and durations: rows. A size row shows "Ag" at that size; an easing or duration row slides its
+    square across on hover with that curve or length.
+    Every sample shows the live value in the toolbar theme, and every card or row copies its class.
 - **One story page, not an MDX page.** Storybook's docs page keeps its own light chrome whatever the toolbar theme
   (antfu fixes that with extra CSS, which this repo does not allow), and it wraps each block in a "Show code" frame.
   A story takes the toolbar theme, is checked by axe in all four themes, and is built from our components. It
