@@ -132,13 +132,13 @@
   | Variables | Token |
   | --- | --- |
   | foreground, parameter | `--chat-text` |
-  | keyword, link, ANSI magenta | `--chat-accent` |
+  | keyword, ANSI magenta | `--chat-accent` |
   | string, string-expression, inserted, ANSI green | `--chat-success` |
   | deleted, ANSI red | `--chat-danger` |
   | changed, ANSI yellow | `--chat-warn` |
   | comment, punctuation, ANSI black and bright black | `--chat-text-muted` |
   | function | `--chat-syntax-function` |
-  | constant, ANSI blue and cyan | `--chat-syntax-constant` |
+  | constant, link, ANSI blue and cyan | `--chat-syntax-constant` |
   | ANSI white and bright white | `--chat-text` |
   | background | `--chat-sunken` |
 
