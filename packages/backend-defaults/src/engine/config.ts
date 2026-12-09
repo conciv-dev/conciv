@@ -5,6 +5,7 @@ import {
   type ConcivConfig,
   type LogChoice,
   type Retention,
+  type SettingsDefaults,
 } from '@conciv/types/config-types'
 import {
   isHarnessSessionId,
@@ -32,6 +33,7 @@ export interface ResolvedConcivConfig {
   policies: NonNullable<ConcivConfig['policies']>
   permissions: NonNullable<ConcivConfig['permissions']>
   logs: {readonly env: LogChoice; readonly config: LogChoice}
+  settingsDefaults: SettingsDefaults
   logRetention: Retention
   historyRetention: Retention
   simulate: boolean
@@ -126,6 +128,7 @@ export function resolveConfig(
       env: {level: env.CONCIV_LOG_LEVEL, redact: env.CONCIV_LOG_REDACT},
       config: {level: options.logLevel, redact: options.logRedact},
     },
+    settingsDefaults: {inspectable: options.inspectable},
     logRetention: resolveRetention(options.logRetention, '7d', observabilityErrors.LOG_RETENTION_INVALID),
     historyRetention: resolveRetention(options.historyRetention, '30d', persistenceErrors.HISTORY_RETENTION_INVALID),
     simulate: env.CONCIV_SIMULATE,

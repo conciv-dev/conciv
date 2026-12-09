@@ -36,31 +36,38 @@ function createSettingsLayers(options: SettingsLayersOptions) {
       () => options.queryClient,
     )
   const snapshots = {project: follow('project'), global: follow('global')}
+  const defaults = useQuery(
+    () => ({...options.data.utils.settings.defaults.queryOptions(), enabled: options.connected()}),
+    () => options.queryClient,
+  )
   const layer = (scope: SettingsScope): Record<string, unknown> => {
     const snapshot = snapshots[scope]
     return snapshot.isPending ? {} : (snapshot.data?.value ?? {})
   }
+  const configured = (): Record<string, unknown> => ({...defaults.data})
   const has = (scope: SettingsScope, key: string, entry?: string) => {
     const value = layer(scope)[key]
     if (entry === undefined) return Object.hasOwn(layer(scope), key)
     return typeof value === 'object' && value !== null && Object.hasOwn(value, entry)
   }
-  const applied = createMemo(() => mergeSettings(layer('project'), layer('global')))
+  const globalOverConfig = createMemo(() => mergeSettings(layer('global'), configured()))
+  const applied = createMemo(() => mergeSettings(layer('project'), globalOverConfig()))
+  const queries = [snapshots.project, snapshots.global, defaults]
   return {
     status: (): 'pending' | 'error' | 'success' => {
-      if (snapshots.project.isPending || snapshots.global.isPending) return 'pending'
-      return snapshots.project.data && snapshots.global.data ? 'success' : 'error'
+      if (queries.some((query) => query.isPending)) return 'pending'
+      return queries.every((query) => query.data) ? 'success' : 'error'
     },
     retry: () => {
-      void snapshots.project.refetch()
-      void snapshots.global.refetch()
+      for (const query of queries) void query.refetch()
     },
     applied,
-    shown: (scope: SettingsScope) => (scope === 'project' ? applied() : layer('global')),
-    fallthrough: (scope: SettingsScope) => (scope === 'project' ? layer('global') : {}),
+    shown: (scope: SettingsScope) => (scope === 'project' ? applied() : globalOverConfig()),
+    fallthrough: (scope: SettingsScope) => (scope === 'project' ? globalOverConfig() : configured()),
     note: (scope: SettingsScope, key: string, entry?: string): string | undefined => {
-      if (scope === 'global') return has('project', key, entry) ? NOTES.global : undefined
-      return !has('project', key, entry) && has('global', key, entry) ? NOTES.project : undefined
+      if (has('project', key, entry)) return scope === 'global' ? NOTES.global : undefined
+      if (has('global', key, entry)) return scope === 'project' ? NOTES.project : undefined
+      return entry === undefined && configured()[key] !== undefined ? `From ${key} in the conciv config` : undefined
     },
   }
 }

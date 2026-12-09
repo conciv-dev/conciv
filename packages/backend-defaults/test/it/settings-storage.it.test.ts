@@ -18,4 +18,20 @@ describe('settings', () => {
     expect((await (await second.file('global', 'theme')).read()).value).toEqual({mode: 'dark'})
     expect((await (await second.file('project', 'shortcuts')).read()).value).toEqual({send: 'Enter'})
   })
+
+  test('inspectable follows the config until a saved setting, project over global, says otherwise', async ({
+    settingsStorage,
+  }) => {
+    const root = tempDir('settings-')
+    const storage = settingsStorage(settingsOnDisk({global: join(root, 'home'), project: join(root, 'project')}))
+    const unset = await storage.inspectable({})
+    const configured = await storage.inspectable({inspectable: true})
+    expect([unset(), configured()]).toEqual([false, true])
+
+    await (await storage.file('global', 'conciv')).set('inspectable', false)
+    expect([unset(), configured()]).toEqual([false, false])
+
+    await (await storage.file('project', 'conciv')).set('inspectable', true)
+    expect([unset(), configured()]).toEqual([true, true])
+  })
 })

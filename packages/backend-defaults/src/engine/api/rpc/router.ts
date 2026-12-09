@@ -427,6 +427,7 @@ export function makeRpcRouter(deps: RpcDeps): ContractedRouter<typeof contract, 
           return file.changes(signal)
         }),
       ),
+      defaults: os.settings.defaults.handler(() => deps.settingsDefaults),
     },
     drafts: {
       get: os.drafts.get.handler(

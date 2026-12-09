@@ -21,6 +21,7 @@ export default defineConfig(async () => {
       conciv({
         widget: {quickTerminal: {hotkey: 'Alt+k'}},
         logLevel: 'debug',
+        inspectable: true,
         plugins: [
           './node_modules/@conciv/plugin-test-runner',
           './node_modules/@conciv/plugin-tanstack',

@@ -11,7 +11,7 @@ import type {Maker} from '@conciv/protocol/schema/identifier'
 import {statics} from '@conciv/protocol/schema/schema'
 import {SettingsNamespaceSchema, type SettingsScope, type SettingsSnapshot} from '@conciv/protocol'
 import {mergeSettings, type SettingsState} from '@conciv/client'
-import {effectiveLogs, type EffectiveLogs} from '@conciv/types/config-types'
+import {effectiveLogs, type EffectiveLogs, type SettingsDefaults} from '@conciv/types/config-types'
 import type {LogSources} from '@conciv/home/log-settings'
 import type {EngineRuntime} from '../lib/logging.js'
 import {engineRuntimeErrors} from '@conciv/errors'
@@ -74,9 +74,12 @@ export function createSettingsStorage(storages: SettingsStorages, runtime: Engin
   }
   return {
     file,
-    inspectable: async (): Promise<() => boolean> => {
+    inspectable: async (defaults: SettingsDefaults): Promise<() => boolean> => {
       const [project, global] = await Promise.all([file('project', 'conciv'), file('global', 'conciv')])
-      return () => InspectableSchema.parse(mergeSettings(project.current().value, global.current().value).inspectable)
+      return () =>
+        InspectableSchema.parse(
+          mergeSettings(project.current().value, global.current().value).inspectable ?? defaults.inspectable,
+        )
     },
     effectiveLogs: effective,
     logs: (sources: LogSources): Stream.Stream<EffectiveLogs> =>

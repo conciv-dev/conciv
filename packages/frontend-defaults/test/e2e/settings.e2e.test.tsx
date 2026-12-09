@@ -246,6 +246,25 @@ describe('letting the agent inspect conciv', () => {
     expect(await screen.findByRole('switch', {name: 'Let the agent inspect conciv', checked: false})).toBeVisible()
     await expect.element(page.getByText('The agent can inspect conciv')).not.toBeInTheDocument()
   })
+
+  test('the conciv config turns it on, and the user turns it off for this project', async () => {
+    const user = userEvent.setup()
+    const engine = shellEngine(createFakeEngine({settingsDefaults: {inspectable: true}}))
+    const client = createORPCClient<EngineClient>(engine.connect().link)
+    const sessionId = await addSession(engine, 'Inspect')
+    await mountShell({engine, initialEntries: [`/panel/${sessionId}/settings/advanced?open=true`]})
+    const toggle = await screen.findByRole('switch', {name: 'Let the agent inspect conciv', checked: true})
+    expect(screen.getByText('From inspectable in the conciv config')).toBeVisible()
+    expect(screen.getByText('The agent can inspect conciv')).toBeVisible()
+
+    await user.click(toggle)
+    expect(await screen.findByRole('switch', {name: 'Let the agent inspect conciv', checked: false})).toBeVisible()
+    await expect.element(page.getByText('The agent can inspect conciv')).not.toBeInTheDocument()
+    expect(screen.queryByText('From inspectable in the conciv config')).not.toBeInTheDocument()
+    await expect
+      .poll(async () => (await client.settings.all({scope: 'project', namespace: 'conciv'})).value)
+      .toMatchObject({inspectable: false})
+  })
 })
 
 describe('plugins in settings', () => {

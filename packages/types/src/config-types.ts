@@ -288,7 +288,16 @@ export const ConcivConfigSchema = z.object({
     .describe(
       'Whether conciv masks emails, tokens, card numbers and similar values in every log it writes. Default: false. CONCIV_LOG_REDACT, then the logRedact setting (Settings > General > Logs or conciv logs redact, this project over all projects) win over it. The engine reads the setting from its settings file before it logs, so a saved setting masks from the first line.',
     ),
+  inspectable: z
+    .boolean()
+    .optional()
+    .describe(
+      "Whether the page tools see conciv's own panel and requests. Default: false. The inspectable setting (Settings > Advanced > Let the agent inspect conciv, this project over all projects) wins over it.",
+    ),
 })
+
+export const SettingsDefaultsSchema = ConcivConfigSchema.pick({inspectable: true})
+export type SettingsDefaults = z.infer<typeof SettingsDefaultsSchema>
 
 export type ConcivConfig = z.infer<typeof ConcivConfigSchema>
 

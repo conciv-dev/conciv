@@ -21,6 +21,7 @@ import {
 import {UiAnswerValueSchema} from '@conciv/types/ui-types'
 import {TtyServerControlSchema} from '@conciv/types/terminal-types'
 import {INIT_HARNESS_IDS} from '@conciv/types/harness-types'
+import {SettingsDefaultsSchema} from '@conciv/types/config-types'
 import {engineContractErrors, errorStatuses} from './errors.js'
 import {DraftRowSchema, MarkerRowSchema, SessionHitSchema, SessionMetaSchema} from './rows.js'
 import {
@@ -474,6 +475,8 @@ export const contract = {
     set: oc.input(SettingsKeyInput.extend({value: z.unknown()})).output(SettingsSnapshotSchema),
     delete: oc.input(SettingsKeyInput).output(SettingsSnapshotSchema),
     changes: oc.input(SettingsInput).output(asyncIteratorObject(SettingsSnapshotSchema)),
+
+    defaults: oc.output(SettingsDefaultsSchema),
   },
   drafts: {
     get: oc.errors(engineContractErrors('APPROVAL_DENIED')).input(SessionIdInput).output(DraftRowSchema.nullable()),

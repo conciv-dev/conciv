@@ -113,7 +113,7 @@ export function createFakeEngine(options: FakeEngineOptions = {}): FakeEngine {
     sessions: {...store.handlers, compact: ({sessionId}) => chat.compact(sessionId)},
     tabs: tabs.handlers,
     history: createHistory(),
-    settings,
+    settings: {...settings, defaults: () => ({...options.settingsDefaults})},
     drafts: {
       get: ({sessionId}) => drafts.get(sessionId) ?? null,
       set: (row) => {

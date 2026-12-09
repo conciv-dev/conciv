@@ -794,7 +794,7 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
       ),
   })
 
-  const inspectable = await settings.inspectable().catch(failedStart([settings.close]))
+  const inspectable = await settings.inspectable(opts.cfg.settingsDefaults).catch(failedStart([settings.close]))
   const logSettings = Context.get(observability.context, LogSettings.Service)
   await earlyRuntime.startOutsideUnits(logSettings.follow(settings.logs(opts.cfg.logs)))
   const closeSettings = (): Promise<void> => settings.close()
@@ -1103,6 +1103,7 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
     chat: chatDeps,
     search,
     settings,
+    settingsDefaults: opts.cfg.settingsDefaults,
     tools: sessionTools,
     runtime,
     allowedOrigins: new Set(opts.allowedOrigins),

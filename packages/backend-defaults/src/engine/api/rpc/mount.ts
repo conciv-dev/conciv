@@ -7,6 +7,7 @@ import {z} from 'zod'
 import {CONCIV_SESSION_HEADER, isSessionId, SessionId} from '@conciv/types/chat-types'
 import {rpcHeader, type RpcContext} from '@conciv/types/rpc-types'
 import type {ChatTool} from '@conciv/types/chat-types'
+import type {SettingsDefaults} from '@conciv/types/config-types'
 import type {EngineStaleness} from '@conciv/protocol'
 import type {ChatPlane} from '../../../backend-defaults.js'
 import type {ConcivDb} from '../../../db/connection.js'
@@ -118,6 +119,7 @@ export type RpcDeps = {
   admitOutside: (scope: SessionScope, client: string | null, signal: AbortSignal) => Promise<string | null>
   search: ReturnType<typeof createSessionSearch>
   settings: ReturnType<typeof createSettingsStorage>
+  settingsDefaults: SettingsDefaults
   hub: ReturnType<typeof createHubInstaller>
   assist: (sessionId: SessionId) => readonly ConcivServerTool[]
   code: McpVars['mcp']
