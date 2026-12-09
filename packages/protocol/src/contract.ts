@@ -203,16 +203,6 @@ export const ToolCommandSignatureSchema = z.object({
 
 export type ToolCommandSignature = z.infer<typeof ToolCommandSignatureSchema>
 
-export const EngineStalenessSchema = z.object({
-  stale: z.boolean(),
-  changed: z.array(z.string()),
-  tracked: z.array(z.string()),
-  bootedAt: z.number(),
-  fingerprint: z.string(),
-})
-
-export type EngineStaleness = z.infer<typeof EngineStalenessSchema>
-
 export const ProjectSchema = z.object({
   name: z.string().nullable(),
   root: z.string(),
@@ -521,7 +511,6 @@ export const contract = {
     harnesses: oc.output(asyncIteratorObject(ChatHarnessesSchema)),
     commands: oc.errors(engineContractErrors('APPROVAL_DENIED')).input(SessionIdInput).output(ChatCommandsSchema),
     tools: oc.input(SessionIdInput).output(ChatToolsSchema),
-    engine: oc.output(EngineStalenessSchema),
     project: oc.output(ProjectSchema),
     hubAgents: oc.output(asyncIteratorObject(HubAgentsSchema)),
     connectHub: oc.errors(engineContractErrors('APPROVAL_DENIED')).input(HubHarnessInput).output(HubOutcome),

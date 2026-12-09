@@ -70,7 +70,6 @@ export type EngineCommands = {
   ) => Promise<OutsideReply>
   concivOutsideWait: (engineId: string, agent: OutsideAgent, jobs: string[] | undefined) => Promise<OutsideReply>
   concivReply: (engineId: string, replies: (Reply | 'hang')[]) => Promise<void>
-  concivStale: (engineId: string, staleness: Parameters<Engine['stale']>[0]) => Promise<void>
   concivVersion: (engineId: string, version: string) => Promise<void>
   concivCommit: (engineId: string, message: string) => Promise<void>
   concivWrite: (engineId: string, path: string, content: string) => Promise<void>
@@ -201,7 +200,6 @@ export function engineCommands(
       concivOutsideWait: (_context, engineId, agent, jobs) => engine(engineId).outside(agent).wait(jobs),
       concivReply: (_context, engineId, replies) =>
         engine(engineId).reply(...replies.map((reply) => (reply === 'hang' ? hang() : reply))),
-      concivStale: (_context, engineId, staleness) => engine(engineId).stale(staleness),
       concivVersion: (_context, engineId, version) => engine(engineId).version(version),
       concivCommit: (_context, engineId, message) => engine(engineId).commit(message),
       concivWrite: (_context, engineId, path, content) => engine(engineId).write(path, content),

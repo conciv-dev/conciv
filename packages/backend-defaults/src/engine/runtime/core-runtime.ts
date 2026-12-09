@@ -1,28 +1,20 @@
 import type {SessionId} from '@conciv/types/chat-types'
-import type {EngineStaleness} from '@conciv/protocol'
 import type {ChatPlane} from '../../backend-defaults.js'
 import {sessionRunEvent, type ChatEvent} from '@conciv/types/chat-event-types'
 import type {EngineRuntime} from '../lib/logging.js'
 import type {SessionPrimitives} from './primitives.js'
 import {readMirroredCall, type OutsideCalls} from './outside-calls.js'
-import type {CoreRuntime, EngineScope, SessionScope} from './scope-types.js'
+import type {CoreRuntime, SessionScope} from './scope-types.js'
 import {Log} from '@internal/log'
 
 export type CoreRuntimeDeps = {
   primitives: SessionPrimitives
   plane: ChatPlane
   model: (sessionId: SessionId) => Promise<string | null>
-  staleness: () => Promise<EngineStaleness>
   interruptIdle: (sessionId: SessionId, stopped: boolean) => Promise<boolean>
   cancelCodeModeJobs: (sessionId: SessionId) => Promise<boolean>
   outsideCalls: OutsideCalls
   runtime: EngineRuntime
-}
-
-function makeEngineScope(deps: CoreRuntimeDeps): EngineScope {
-  return {
-    staleness: deps.staleness,
-  }
 }
 
 function makeSessionScope(deps: CoreRuntimeDeps, id: SessionId): SessionScope {
@@ -93,6 +85,5 @@ function announcedAgain(event: ChatEvent, caught: ChatEvent[]): boolean {
 }
 
 export function makeCoreRuntime(deps: CoreRuntimeDeps): CoreRuntime {
-  const engine = makeEngineScope(deps)
-  return {forSession: (id) => makeSessionScope(deps, id), engine}
+  return {forSession: (id) => makeSessionScope(deps, id)}
 }

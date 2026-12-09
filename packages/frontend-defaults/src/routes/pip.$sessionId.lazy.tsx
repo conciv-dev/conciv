@@ -10,7 +10,7 @@ import {ChatPane} from '../pane/chat-pane.js'
 import {RefreshButton} from '../shell/refresh-button.js'
 import {openPipWindow, type PipWindow} from '../shell/pip.js'
 import {NoticeSurface} from '../shell/notice-context.js'
-import {EngineStaleNotice, EngineUnreachableNotice} from '../shell/engine-notice.js'
+import {EngineUnreachableNotice} from '../shell/engine-notice.js'
 import {PluginSession} from '../shell/plugin-surfaces.js'
 import {PluginStyles} from '@internal/frontend-app-api/plugin/render'
 import {Link} from '../lib/link.js'
@@ -85,7 +85,6 @@ function PipSession(): JSX.Element {
                   <PaneProvider sessionId={key.sessionId}>
                     <PluginSession sessionId={key.sessionId} />
                     <div class="container-size flex flex-col h-full min-h-0 bg-chat-panel text-chat-text font-chat text-chat-body leading-chat">
-                      <EngineStaleNotice />
                       <EngineUnreachableNotice />
                       <div class="flex justify-end px-2 py-1">
                         <RefreshButton class={PIP_ACTION} />

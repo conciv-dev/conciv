@@ -22,8 +22,7 @@
   "sideEffects": [
     "./dist/ai/quickjs-worker.js",
     "./dist/core/image/photon-worker.js",
-    "./dist/engine/sessions/search-index-worker.js",
-    "./dist/engine/lib/engine-stamp.js"
+    "./dist/engine/sessions/search-index-worker.js"
   ],
   "imports": {
     "#fff": {
@@ -138,6 +137,6 @@
     "node": ">=22.19.0"
   },
   "conciv": {
-    "testBudget": 139
+    "testBudget": 138
   }
 }
