@@ -1,3 +1,4 @@
+import {createStore} from 'solid-js/store'
 import type {FakeBundle} from '@internal/test-utils'
 import {Command, ComposerPill, mountRender, Plugin, Slot, TitlebarItem, type SlotMap} from '@conciv/frontend-plugin-api'
 import type {ShellPlugin} from './mount-shell.js'
@@ -181,13 +182,19 @@ export const statusItemsPlugin: ShellPlugin = {
           document.body.append(paragraph('Tests opened'))
         },
       })
-      const stopRecording = ctx.add(TitlebarItem, {
-        id: 'rec',
-        label: 'Recording the page',
-        icon: 'circle',
-        tone: 'danger',
-        action: {label: 'Stop', run: () => stopRecording()},
-      })
+      const [recording, setRecording] = createStore({shown: true})
+      ctx.add(TitlebarItem, (): TitlebarItem | undefined =>
+        recording.shown
+          ? {
+              id: 'rec',
+              label: 'Recording the page',
+              icon: 'circle',
+              tone: 'danger',
+              description: 'Stop recording',
+              run: () => setRecording('shown', false),
+            }
+          : undefined,
+      )
     },
   }),
 }

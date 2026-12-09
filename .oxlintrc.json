@@ -147,6 +147,7 @@
       "error",
       {
         "customReactiveFunctions": [
+          "add",
           "bindActiveSession",
           "keyArray",
           "makeBrowserRpcClient",
