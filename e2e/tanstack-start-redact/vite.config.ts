@@ -19,7 +19,7 @@ const config = defineConfig({
     },
   },
   plugins: [
-    devtools(),
+    devtools({eventBusConfig: {enabled: false}}),
     nitro({rollupConfig: {external: [/^@sentry\//]}}),
     tailwindcss(),
     redact(),

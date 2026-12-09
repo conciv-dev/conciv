@@ -13,7 +13,7 @@ export default defineConfig(async () => {
   return {
     resolve: {tsconfigPaths: true},
     plugins: [
-      devtools({consolePiping: {enabled: false}}),
+      devtools({consolePiping: {enabled: false}, eventBusConfig: {enabled: false}}),
       ...(nitroPlugin ? [nitroPlugin] : []),
       tailwindcss(),
       tanstackStart(),

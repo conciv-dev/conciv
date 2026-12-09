@@ -12,7 +12,7 @@ import {e2eDevEndpointDir} from '@internal/e2e-utils/dev-endpoint'
 const config = defineConfig({
   resolve: {tsconfigPaths: true},
   plugins: [
-    devtools(),
+    devtools({eventBusConfig: {enabled: false}}),
     nitro({rollupConfig: {external: [/^@sentry\//]}}),
     tailwindcss(),
     tanstackStart(),
