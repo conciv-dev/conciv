@@ -2,269 +2,169 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Replace the layout-shifting standing notices with a grouped status icon row in the address bar, fed by a new `TitlebarItem` plugin registry, with a gliding hover card and a centred address.
+**Goal:** The in-flow notices become status icons in the address bar, fed by a `TitlebarItem` plugin registry, with one gliding hover card and a centred address, as decided in the spec and the mockup.
 
-**Architecture:** The kit's hover card gains several triggers sharing one card that glides between them (zag navigation menu's technique). `@conciv/frontend-plugin-api` gains a data-only `TitlebarItem` registry. frontend-defaults draws core's items and the plugins' items as one status group in the address bar, deletes the in-flow `PanelNotices`, and centres the address.
+**Architecture:** The kit's `HoverCard` becomes Ark-style compound parts with several triggers and a glide; its composed single-trigger form moves to `ui-kit-chat/src/styled`. `@conciv/frontend-plugin-api` gains the flat `TitlebarItem` registry. frontend-defaults draws core's and plugins' items as one group after the connection dot, deletes `PanelNotices`, and centres the address.
 
-**Tech Stack:** Solid, Ark UI / zag 1.47.0 (`@zag-js/hover-card`), UnoCSS, Web Animations API, vitest browser mode.
+**Tech Stack:** Solid, Ark UI / zag 1.47.0, UnoCSS, Web Animations API, CSS transitions, vitest browser mode.
 
-**Spec:** `docs/specs/titlebar-status.md` (read it in full first; this plan argues from it). Mockup: `~/Public/web/aidx-mockups/titlebar-stack/index.html` (`python3 -m http.server 5179` in that folder) is the reference for the feel.
+**Spec:** `docs/specs/titlebar-status.md`: 16 numbered decisions, Omri's only. **Mockup** (decision 6, the reference for look, keyboard and motion): `~/Public/web/aidx-mockups/titlebar-stack/index.html`.
+
+**Where the branch is:** commits up to `6d4025ebc1` hold a first pass that broke decisions 2, 13 and 14 (`HoverCardGroup`, an `action` variant, a `springEasing` export). This plan corrects it with new commits on top; nothing is rewritten.
 
 ## Global Constraints
 
-- No GSAP or other new dependency. Motion is `element.animate` / CSS transitions with the kit's `springEasing` and `prefersReducedMotion()`.
-- Style with UnoCSS classes from the preset's tokens; no new `.css` files. A computed value (a `linear()` easing, a CSS variable) goes in an inline `style`.
-- No raw `createSignal`/`createEffect` in new code (`createMemo`, `@solid-primitives/*`, stores); if none fits, say why in the commit body.
-- Functions, not classes. No IIFEs. No `any`, `as`, `@ts-ignore`. No code comments.
-- Tests: user-level queries only (roles, labels, text, `user-event`); no geometry or CSS reads; no mocks; no sleeps (`docs/agents/testing.md`).
-- Every new test case over a package's `testBudget` gets the account the testing doc asks for in its commit body.
-- Changesets: `@conciv/ui-kit-system`, `@conciv/frontend-plugin-api`, `@conciv/app` (for frontend-defaults).
-- Commit locally on the branch. Do NOT push. Do NOT open a PR. Run `fallow audit --format json --quiet --explain --gate-marker agent` before each commit.
-- Lanes never run tests (no vitest, turbo test, e2e, Playwright, timing probes). A lane writes the tests and the code, runs only typecheck, lint, build and fallow, commits, and writes the exact test commands into its report; the orchestrator runs every test (red first, then green) and every gate. To make red checkable, a lane commits a task's test changes alone first, then the code.
-- No function takes more than two parameters; past that, one options object. No identifier contains the word "of".
+- Only the spec's decisions and the mockup. Anything a task needs that neither says: stop and ask Fable, who asks Omri. Do not choose.
+- Design system layers (`AGENTS.md`, `docs/agents/packages.md` "The design system"): the kit is compound parts around Ark under Ark's names; composed components go in `styled/` or `ctx.ui`; grow a part in place.
+- No GSAP or other new dependency. The mockup's GSAP eases translate exactly: `power3.out` = `cubic-bezier(0.215, 0.61, 0.355, 1)`, `power3.inOut` = `cubic-bezier(0.645, 0.045, 0.355, 1)`, `power2.in` = `cubic-bezier(0.55, 0.085, 0.68, 0.53)`, `power2.out` = `cubic-bezier(0.25, 0.46, 0.45, 0.94)`, `back.out(c)` = a `linear()` sampled from `f(t) = 1 + (c + 1)(t − 1)³ + c(t − 1)²`.
+- Reduced motion (`prefersReducedMotion()`): every duration 0, as the mockup's `duration()` does.
+- UnoCSS classes from the preset's tokens; computed values in inline `style` or `element.animate`. No new `.css` files.
+- No raw `createSignal`/`createEffect`. Functions, no classes, no IIFEs, no `any` / `as` / `@ts-ignore` / `!`, no comments. At most two parameters per function. No identifier contains "of".
+- Lanes never run tests. They write tests and code, run typecheck / lint / build / fallow, commit the test changes alone first and the code second, and put the exact test commands in their report. Fable runs every test and gate and checks the UI in Chrome and Firefox.
+- Commit locally. No push, no PR. `FALLOW_AUDIT_BASE=origin/main fallow audit --format json --quiet --explain --gate-marker agent` must not fail before each commit.
+- Changesets: `@conciv/ui-kit-system`, `@conciv/ui-kit-chat`, `@conciv/frontend-plugin-api`, `@conciv/app`.
 
 ## Review Focus
 
-1. **Item count changes while the group is dealt out or a card is open** (a plugin's getter goes `undefined`, or the engine unlocks). Expected: the row re-lays out and the card closes if its item went away, with no card stuck on a missing trigger. Test: Task 3, step 1 (the `action` item's plugin flag hides it while its card is open).
-2. **Exactly one item.** Expected: no count badge, the icon alone at rest, still hover/keyboard reachable. Test: Task 4, step 1 (only the eye is shown in the settings journey).
-3. **A plugin's `run` or `action.run` throws.** Expected: logged through `useLog()` like composer pills (`plugin-composer-pills.tsx:57-60`), the group keeps working. Test: Task 3, step 1 (the sample `run` item throws once; the next click still works).
-4. **Locked while the composer has focus.** Expected: focus moves to the lock icon, its card shows "Log in"; after logging in focus returns to the composer. Test: Task 4, step 1 (the existing locked flow in `shell.e2e.test.tsx`).
-5. **Engine older than the widget.** Expected: the danger item shows and sorts first. Test: Task 4, step 1 (`engine.version('0.0.1')` in the titlebar journey).
+1. **An item goes away while its card is open** (its function returns `undefined`). The card closes; no card stays on a missing trigger. Test: Task 3 journey.
+2. **One item.** No count badge; hover and focus still deal out and show the card. Test: Task 4 settings journey (only the eye).
+3. **A plugin's `run` throws.** Logged through `useLog()` as composer pills do (`plugin-composer-pills.tsx:57-60`); the next click works. Test: Task 3 journey.
+4. **Engine older than the widget.** The danger item shows first. Test: Task 4, in the Task 3 journey (`engine.version('0.0.1')`).
+5. **The two single-trigger hover cards keep working after the move to styled** (context usage, connected agents). Test: Task 1 runs their existing journeys.
 
 ---
 
-### Task 1: Kit `HoverCardGroup`: several triggers, one gliding card
+### Task 1: The kit's `HoverCard` becomes compound, with the glide (decisions 4, 13, 14)
 
 **Files:**
-- Modify: `packages/ui-kit-system/src/hover-card.tsx` (add the group parts; leave `HoverCard` as is)
-- Modify: `packages/ui-kit-system/src/ui-kit-system.tsx` (export `HoverCardGroup`, `useHoverCardGroup`, `springEasing`)
-- Modify: `packages/ui-kit-system/src/hover-card.stories.tsx` (story `Group`)
-- Modify: `packages/ui-kit-system/README.md` / `src/README.md` (one Interface line, one behaviour line)
-- Modify: `packages/ui-kit-system/package.json` (`testBudget` 16 → 17)
-- Create: `packages/ui-kit-system/test/e2e/hover-card-group.e2e.test.tsx`
-- Create: `.changeset/hover-card-group.md` (`@conciv/ui-kit-system: minor`)
 
-**Interfaces:**
-- Produces:
-  ```ts
-  export const HoverCardGroup: {
-    Root(props: {
-      label: string
-      openDelay?: number
-      closeDelay?: number
-      positioning?: hoverCard.PositioningOptions
-      onValueChange?: (value: string | null) => void
-      children: JSX.Element
-    }): JSX.Element
-    Trigger(props: {value: string} & JSX.ButtonHTMLAttributes<HTMLButtonElement>): JSX.Element
-    Content(props: {class?: string; children: (value: string) => JSX.Element}): JSX.Element
-  }
-  export function useHoverCardGroup(): {
-    value: Accessor<string | null>
-    open(value: string): void
-    close(): void
-  }
-  export function springEasing(options: {duration: number; bounce: number}): string
-  ```
-  `value()` is `null` while the card is closed. `open(value)` = `setTriggerValue(value)` then `setOpen(true)`.
+- Modify: `packages/ui-kit-system/src/hover-card.tsx`: `HoverCard` = `{Root, Trigger, Content, Context}`; delete `HoverCardGroup`, `useHoverCardGroup`, the layers and swap code, and the props form.
+- Modify: `packages/ui-kit-system/src/ui-kit-system.tsx`: export `HoverCard`; remove the `springEasing` export.
+- Create: `packages/ui-kit-chat/src/styled/hover-card.tsx`: the old composed `HoverCard` (`trigger`, `triggerClass`, `label`, `class`, `children`, machine props), built from the kit's parts; exported from ui-kit-chat the way its other styled parts are.
+- Modify: `packages/frontend-defaults/src/pane/context-tracker.tsx`, `src/composer/connected-agents.tsx`: import it from `@conciv/ui-kit-chat`.
+- Modify: `packages/ui-kit-system/src/hover-card.stories.tsx` (story `Triggers`: three triggers, one card), `packages/ui-kit-system/test/e2e/agent.e2e.test.tsx:690` (compound parts), the READMEs of both packages.
+- Rename: `test/e2e/hover-card-group.e2e.test.tsx` to `test/e2e/hover-card.e2e.test.tsx`, rewritten for the compound API.
+- Changesets: replace `.changeset/hover-card-group.md` with one for `@conciv/ui-kit-system` (compound `HoverCard`, several triggers, glide) and add one for `@conciv/ui-kit-chat` (the composed `HoverCard`).
 
-- [ ] **Step 1: Write the failing test** `hover-card-group.e2e.test.tsx`, one describe, one test:
+**Interfaces (produces):**
 
-```tsx
-describe('one card for several triggers', () => {
-  test('the person hovers one trigger, moves to the next and the same card shows its content, a tap opens it, Escape closes it', async () => {
-    // mount: Root label="Status" with Trigger value="a" (aria-label "Alpha"), Trigger value="b" (aria-label "Beta"),
-    // Content children={(value) => <p>{value === 'a' ? 'Alpha card' : 'Beta card'}</p>}, plus a button "Tap Beta"
-    // that calls useHoverCardGroup().open('b') from inside Root.
-    await userEvent.hover(page.getByRole('button', {name: 'Alpha'}))
-    await expect.element(page.getByRole('group', {name: 'Status'})).toHaveTextContent('Alpha card')
-    await userEvent.hover(page.getByRole('button', {name: 'Beta'}))
-    await expect.element(page.getByRole('group', {name: 'Status'})).toHaveTextContent('Beta card')
-    expect(page.getByRole('group', {name: 'Status'}).elements()).toHaveLength(1)
-    await userEvent.keyboard('{Escape}')
-    await expect.element(page.getByRole('group', {name: 'Status'})).not.toBeInTheDocument()
-    await userEvent.click(page.getByRole('button', {name: 'Tap Beta'}))
-    await expect.element(page.getByRole('group', {name: 'Status'})).toHaveTextContent('Beta card')
-  })
-})
+```ts
+export const HoverCard: {
+  Root(props: UseHoverCardProps & {children: JSX.Element}): JSX.Element
+  Trigger(props: {value?: string} & JSX.ButtonHTMLAttributes<HTMLButtonElement>): JSX.Element
+  Content(props: JSX.HTMLAttributes<HTMLDivElement> & {children: JSX.Element}): JSX.Element
+  Context: typeof Ark.Context
+}
 ```
 
-- [ ] **Step 2 (orchestrator): run the new test before the code exists, expect FAIL.**
+`Root` keeps today's machine (`agentHoverCard`, `withDefaults`, the agent `setOpen` action). `Content` includes the positioner and passes `aria-label` / `role` through. The active trigger's value and `setTriggerValue` / `setOpen` come from Ark's own `Context` part / `useHoverCardContext` (re-exported as Ark exports them); no new hook.
 
-- [ ] **Step 3: Implement.** Same machine setup as `HoverCard` (`useMachine` with `agentHoverCard`, `withDefaults`, `agent: {actions: ['setOpen']}`), a context carrying the api; `Trigger` is the existing `nativeFocusPart(Ark.Trigger, 'button')` with `value`. The glide, copied from zag's navigation menu (spec, "The gliding hover card"):
-  - Positioner `style.transition = transform ${GLIDE_MS}ms ${springEasing({duration: GLIDE_MS, bounce: 0.15})}` with `GLIDE_MS = 260`; `'none'` while the card opens from closed (previous value `null`) and under `prefersReducedMotion()`.
-  - A `ResizeObserver` (`@solid-primitives/resize-observer`) on the active content writes `--card-width` / `--card-height` on the content box; the box sets `width: var(--card-width); height: var(--card-height)` and transitions them with the same easing.
-  - On a value change while open, the leaving content gets `swapOut` and the entering `swapIn` (`tooltip-motion.ts:81-98`), `direction` = sign of (new trigger index − old trigger index) in DOM order, `across: false`; the leaving content stays mounted until its `Animation.finished`. No swap under reduced motion.
-  - `onValueChange` fires with zag's `onTriggerValueChange` / `onOpenChange` (null on close).
-  - Export `springEasing` from the barrel (from `tooltip-motion.ts`).
-  - Story `Group`: three triggers with different-length content, so the size glide is visible.
+**Motion (the mockup's `show()` / `hide()`, translated):**
 
-- [ ] **Step 4: Lane runs `turbo run typecheck --filter=@conciv/ui-kit-system` and lint; orchestrator runs the test file, then `TURBO_CONCURRENCY=70% turbo run test --filter=@conciv/ui-kit-system`: PASS.**
+- Moving to another trigger while open: the positioner transitions `transform` (zag's `--x` / `--y`) over 300 ms `power3.out`; the content box transitions `width` / `height` from `--card-width` / `--card-height` (a `ResizeObserver` on the content, the navigation menu's idea) over the same; the content's children fade from 0.2 to 1 over 180 ms (`element.animate`). No transition while the card opens from closed.
+- First open and close: the kit's existing pop and close. The mockup's own values are open `y −6, scale 0.96 → 0, 1; 240 ms power3.out; 80 ms delay` and close `opacity 0, y −4; 160 ms power2.in`; if the kit's differ visibly when Fable compares, Fable asks Omri.
 
-- [ ] **Step 5 (orchestrator): look at it.** Storybook story `Group` in Chrome and Firefox: the card glides between triggers, resizes smoothly, does not glide on first open, content slides in the direction of travel; with reduced motion it jumps.
+- [ ] **Step 1: Write the failing test** `hover-card.e2e.test.tsx`: the first pass's test on the compound parts (`HoverCard.Root` with two `HoverCard.Trigger value`s and a `HoverCard.Content aria-label="Status" role="group"` whose child reads the context's `triggerValue`; the "Tap Beta" button calls the context's `setTriggerValue('b')` then `setOpen(true)`); same assertions. The budget stays 17: the file replaces `hover-card-group.e2e.test.tsx`.
+- [ ] **Step 2 (Fable): run it before the code; expect FAIL.**
+- [ ] **Step 3: Implement** as above.
+- [ ] **Step 4: Lane runs typecheck and build for `@conciv/ui-kit-system`, `@conciv/ui-kit-chat`, `@internal/frontend-defaults`, and lint. Fable runs the new test, the kit suite, and the frontend-defaults journeys that open the context usage and connected agents cards: PASS.**
+- [ ] **Step 5 (Fable): look at the `Triggers` story** in Chrome and Firefox next to the mockup's card glide; reduced motion.
+- [ ] **Step 6: Commit** `refactor(ui-kit-system): HoverCard is compound parts with several triggers and a glide; the composed one moves to ui-kit-chat`.
 
-- [ ] **Step 6: Commit** `feat(ui-kit-system): one hover card glides between several triggers` with the budget account (new case; `agent.e2e.test.tsx:690` checks only the agent opening a single-trigger card).
+### Task 2: `TitlebarItem` is flat (decision 2)
 
-### Task 2: `TitlebarItem` registry
+**Files:** `packages/frontend-plugin-api/src/registries.ts`, `apps/site/content/docs/plugins/reference.mdx` (`### TitlebarItem`), `.changeset/titlebar-item.md`.
 
-**Files:**
-- Modify: `packages/frontend-plugin-api/src/registries.ts` (type + `Registry.define`, next to `ComposerPill` at `:475`)
-- Modify: `packages/skills/skills/conciv-develop/SKILL.md:266-271` (list `TitlebarItem` among the registries)
-- Create: `.changeset/titlebar-item.md` (`@conciv/frontend-plugin-api: minor`)
+**Interfaces (produces):**
 
-**Interfaces:**
-- Produces (exact, from the spec):
-  ```ts
-  export type TitlebarItem = {
-    readonly id: string
-    readonly label: string
-    readonly icon: IconName
-    readonly tone?: ComposerPillTone
-    readonly title?: string
-    readonly busy?: boolean
-  } & ({readonly run?: () => void} | {readonly action: {readonly label: string; readonly run: () => void}})
-  export const TitlebarItem = Registry.define<TitlebarItem>('titlebar-item')
-  ```
-  TSDoc on the registry with the spec's example: `ctx.add(TitlebarItem, () => locked() ? {id: 'locked', label: '…', icon: 'lock', tone: 'warning', action: {label: 'Log in', run: openLogin}} : undefined)`.
-
-- [ ] **Step 1: Add the type and registry; run `turbo run typecheck --filter=@conciv/frontend-plugin-api`**: PASS. No test here: the registry has no behaviour of its own; Task 3's journey registers both shapes through a real plugin.
-- [ ] **Step 2: Commit** `feat(frontend-plugin-api): TitlebarItem registry`.
-
-### Task 3: The status group in the address bar
-
-**Files:**
-- Create: `packages/frontend-defaults/src/shell/status-group.tsx`
-- Modify: `packages/frontend-defaults/src/shell/address-bar.tsx` (mount `<StatusGroup items={…} />` right after `<SiteInfo />`; `AddressBar` takes `status: readonly TitlebarItem[]` and `focusStatus?: string`)
-- Modify: `packages/frontend-defaults/src/shell/session-header.tsx:325` (pass `status` = core items (Task 4 fills them; `[]` until then) + `usePluginHost().items(TitlebarItem)` values)
-- Modify: `packages/frontend-defaults/test/utils/sample-plugins.ts` (add `statusItemsPlugin`)
-- Create: `packages/frontend-defaults/test/e2e/titlebar-status.e2e.test.tsx`
-- Modify: `packages/frontend-defaults/package.json` (`testBudget` 140 → 141)
-- Modify: `packages/frontend-defaults/src/shell/README.md` (the group's lines)
-- Create: `.changeset/titlebar-status.md` (`@conciv/app: minor`)
-
-**Interfaces:**
-- Consumes: `HoverCardGroup`, `useHoverCardGroup`, `springEasing`, `prefersReducedMotion` (Task 1); `TitlebarItem` (Task 2).
-- Produces:
-  ```ts
-  export function orderTitlebarItems(items: readonly TitlebarItem[]): readonly TitlebarItem[]
-  export function StatusGroup(props: {items: readonly TitlebarItem[]; focus?: string}): JSX.Element
-  ```
-  `orderTitlebarItems`: stable sort, `danger` < `warning` < `success` / none. `focus`: when it becomes an id that is shown, that item's trigger gets focus (Task 4's locked item uses it).
-
-- [ ] **Step 1: Write the failing journey** `titlebar-status.e2e.test.tsx`:
-
-`statusItemsPlugin` (sample plugin) registers:
-- `{id: 'tests', label: 'Tests pass', icon: <a flask or check icon from icon-name.ts>, tone: 'success', run}`: `run` throws the first time, then appends a `<p>Tests opened</p>` to `document.body`.
-- `() => shown() ? {id: 'rec', label: 'Recording the page', icon: <a record/circle icon from icon-name.ts>, tone: 'danger', action: {label: 'Stop', run: () => setShown(false)}} : undefined`, `shown` a plugin-local store initialised true.
-
-```tsx
-describe('status items in the address bar', () => {
-  test('plugin items sit in the status toolbar by tone, show their label on hover, move with the keyboard, run or open their card, an item that goes away closes its card, and the address is selected whole on focus', async () => {
-    const user = userEvent.setup()
-    const engine = shellEngine(createFakeEngine())
-    await mountShell({engine, plugins: [statusItemsPlugin]})
-    const status = await screen.findByRole('toolbar', {name: 'Status'})
-    const [first, second] = within(status).getAllByRole('button')
-    expect(first).toHaveAccessibleName('Recording the page')
-    expect(second).toHaveAccessibleName('Tests pass')
-    await user.hover(second)
-    expect(await screen.findByRole('group', {name: 'Status'})).toHaveTextContent('Tests pass')
-    second.focus()
-    await user.keyboard('{ArrowLeft}')
-    await expect.element(first).toHaveFocus()
-    await user.keyboard('{Escape}')
-    await expect.element(page.getByRole('group', {name: 'Status'})).not.toBeInTheDocument()
-    await user.click(second)
-    await user.click(second)
-    expect(await screen.findByText('Tests opened')).toBeVisible()
-    await user.click(first)
-    const card = await screen.findByRole('group', {name: 'Status'})
-    expect(within(card).getByText('Recording the page')).toBeVisible()
-    await user.click(within(card).getByRole('button', {name: 'Stop'}))
-    await expect.element(page.getByRole('button', {name: 'Recording the page'})).not.toBeInTheDocument()
-    await expect.element(page.getByRole('group', {name: 'Status'})).not.toBeInTheDocument()
-    const address = screen.getByRole('combobox', {name: 'Widget URL'})
-    await user.click(address)
-    expect(address).toHaveSelection(FULL_ADDRESS)
-  })
-})
+```ts
+export type TitlebarItem = {
+  readonly id: string
+  readonly label: string
+  readonly icon: IconName
+  readonly tone?: ComposerPillTone
+  readonly title?: string
+  readonly description?: string
+  readonly busy?: boolean
+  readonly pressed?: boolean
+  readonly run?: () => void
+}
 ```
 
-`FULL_ADDRESS` is the address the fake engine's project and the chat view give (read it from the fake's `meta.project` and `readAddress` in `address-bar.tsx`; write the literal string).
+No union, no `action`. The TSDoc and docs example is Omri's snippet verbatim:
+`ctx.add(TitlebarItem, () => locked() ? {id: 'locked', label: 'Engine locked', icon: 'lock', tone: 'warning', description: 'Log in', run: openLogin} : undefined)`. Say that `ctx.add` takes the item or a function returning it.
 
-The full-address assertion passes today (`selectOnFirstClick`); it is here so Task 5 cannot break it. Task 4 adds the core outdated item to this journey.
+- [ ] **Step 1: Change the type, TSDoc, docs, changeset; lane runs typecheck for `@conciv/frontend-plugin-api` and `site`, and `check:refs`.**
+- [ ] **Step 2: Commit** `fix(frontend-plugin-api): TitlebarItem is one flat item, as decided`.
 
-- [ ] **Step 2 (orchestrator): run the new test before the code exists, expect FAIL.**
-
-- [ ] **Step 3: Implement `status-group.tsx`.**
-  - DOM: `role="toolbar"` `aria-label="Status"`, roving tabindex (one tab stop; Left/Right move, Home/End); inside `HoverCardGroup.Root label="Status" openDelay={200}`; one `HoverCardGroup.Trigger value={item.id}` per item, `aria-label={item.title ?? item.label}`, the `Icon` (`@conciv/ui-kit-chat`) in its tone color (the `TONE` record of `pane/plugin-composer-pills.tsx:18`; move it to `lib/tone.ts` and import it in both), `busy` as `aria-busy` plus the icon's existing spin class if one exists.
-  - Classes: each trigger uses the address bar's `SITE` look (`size-7 rounded-chat-sm hover:bg-chat-fill-strong`); export `SITE` from `address-bar.tsx` or move it with the group, do not copy it.
-  - Click: a `run` item runs `item.run` through `Promise.try(...).catch(log.error)` (`useLog()`, same shape as `plugin-composer-pills.tsx:57-60`); an `action` item calls `useHoverCardGroup().open(item.id)` (this is also the touch tap); Enter on a focused `action` item moves focus into its card's button.
-  - Card (`HoverCardGroup.Content`): the icon in its tone, the `label` (`dir="auto"`), and for an `action` item a `Button` with `action.label` that runs `action.run` (same catch), then closes the card.
-  - State: `type GroupState = 'rest' | 'dealt'`, `function nextGroupState(state: GroupState, event: 'enter' | 'leave-done' | 'escape'): GroupState` (pure), driven by `pointerenter` / `focusin` (enter), Escape (escape) and a `createTimer` of `LEAVE_MS = 160` started on `pointerleave` / `focusout` outside the toolbar (leave-done). `leave-done` while the card is open is ignored.
-  - Motion (mockup values, `index.html` `rest()` / `expand()` / `collapse()`): at rest item `i` sits at `translate: ${Math.min(i, 2) * 6}px 0`, `scale: [1, 0.88, 0.76][Math.min(i, 2)]`, `opacity: [1, 0.55, 0.3][Math.min(i, 2)]` (items past the third hidden behind the third), with a count badge when there are 2+ items; dealt out item `i` sits at `translate: ${i * 28}px 0`, scale 1, opacity 1, on a backdrop `n * 28 + 22` px wide of the bar's fill color that fades out at its right edge, floating over the address (absolute; the group's own box is one slot wide at all counts). Each move is `element.animate` from the live `translate` (read it with `getComputedStyle`, cancel, animate from there) to the target, `duration: 320`, `easing: springEasing({duration: 320, bounce: 0.25})`, `delay: i * 35` dealing out, `(n - 1 - i) * 35` folding back; `fill: 'forwards'` then commit the end style. Reduced motion: set the end style, no animation.
-  - `focus` prop: when `props.focus` names a shown item, focus its trigger.
-  - No items: render nothing.
-
-- [ ] **Step 4: Lane runs typecheck and lint; orchestrator runs the journey and the package gates: PASS.**
-
-- [ ] **Step 5 (orchestrator): look at it** in the dev widget (`pnpm dev` in `apps/examples/tanstack-start`, or the `run` skill) next to the mockup at `http://127.0.0.1:5179`, in Chrome and Firefox, with 1, 2 and 3 items, slow motion via DevTools' animation panel at 10 %, and reduced motion. It must match the mockup's rest, deal-out, card glide and fold.
-
-- [ ] **Step 6: Commit** `feat(frontend-defaults): plugin status items in the address bar` with the budget account (new flow; no existing test covers the address bar's status group).
-
-### Task 4: Core's items replace the in-flow notices
+### Task 3: The status group (decisions 3, 6, 9, 10, 11, 16)
 
 **Files:**
+
+- Create: `packages/frontend-defaults/src/shell/status-group.tsx`, `packages/frontend-defaults/src/lib/easing.ts`
+- Modify: `shell/address-bar.tsx` (the group right after `<SiteInfo />`; `AddressBar` takes `status: readonly TitlebarItem[]`), `shell/session-header.tsx:325` (pass core items, `[]` until Task 4, then the plugins' `usePluginHost().items(TitlebarItem)` values)
+- Modify: `test/utils/sample-plugins.ts` (`statusItemsPlugin`) and the journey `test/e2e/titlebar-status.e2e.test.tsx` from commit `89e40e5446`, rewritten for the flat item
+- Modify: `pane/plugin-composer-pills.tsx` (its `TONE` record moves to `lib/tone.ts`, imported by both), `shell/README.md`, `package.json` (`testBudget` 140 to 141, account in the code commit), `.changeset/titlebar-status.md` (`@conciv/app`)
+
+**Interfaces:**
+
+- Consumes: `HoverCard` compound + its `Context` (Task 1); `TitlebarItem` (Task 2).
+- Produces: `orderTitlebarItems(items: readonly TitlebarItem[]): readonly TitlebarItem[]` (stable; danger, warning, then the rest); `StatusGroup(props: {items: readonly TitlebarItem[]}): JSX.Element`; `backOut(overshoot: number): string` in `lib/easing.ts` (the `linear()` above, 40 samples).
+
+**Behaviour, from the mockup:**
+
+- Each item is a `HoverCard.Trigger value={item.id}` button, 28 px, `aria-label={item.title ?? item.label}`, `aria-pressed` when `pressed` is set, `aria-busy` when `busy`; the bare `Icon` (`@conciv/ui-kit-chat`) in its tone color (`lib/tone.ts`), hover background `bg-chat-fill-strong` as the address bar's icon buttons (`SITE` in `address-bar.tsx`).
+- At rest (`rest(index)`): depth `d = min(index, 2)`; `translate: ${d * REST_STEP}px 0` (`REST_STEP` from the mockup), scale `[1, 0.88, 0.76][d]`, opacity `[1, 0.55, 0.3][d]`, deeper items opacity 0; the first on top; a count badge when there are 2+ items.
+- Deal out (`expand()`, on pointer enter or focus of any icon): backdrop width `n * 28 + 22` and opacity 1 over 420 ms `power3.out`, its right edge fading out (the mockup's mask, as an inline `mask-image`); icon `i` to `translate: ${i * 28}px 0`, scale 1, opacity 1 over 500 ms `backOut(1.5)`, delay `i * 35` ms; the badge to scale 0.4, opacity 0 over 180 ms `power2.out`. The group floats over the address (absolute); its own box stays one slot wide.
+- Fold (`collapse()`, on Escape, or 160 ms after pointer or focus leaves the group and the card): icons back to rest over 340 ms `power3.inOut`, delay `(n − 1 − i) * 25` ms; badge back over 240 ms `backOut(2)` after 220 ms; backdrop to width 0, opacity 0 over 340 ms `power3.inOut` after 40 ms; the card closes.
+- Each move starts from the live value: read the current `translate` / `scale` / `opacity`, cancel, animate from there to the target, then commit the end style.
+- Card (`HoverCard.Content`, placement `bottom`): the icon in its tone, the `label`, the `description` below in `text-chat-text-3`. Hover dwell 220 ms (`openDelay`).
+- Click (and Enter / Space): `run` through `Promise.try(...).catch(log.error)` as composer pills do; an item without `run` opens its card (`setTriggerValue(item.id)`, `setOpen(true)`).
+- No items: no group.
+
+- [ ] **Step 1: Rewrite the journey** (one describe, one test). `statusItemsPlugin` adds `{id: 'tests', label: 'Tests pass', icon: <an existing check or flask IconName>, tone: 'success', run}` as an object (`run` throws on its first call, then appends `<p>Tests opened</p>` to `document.body`), and `() => shown() ? {id: 'rec', label: 'Recording the page', icon: <an existing circle IconName>, tone: 'danger', description: 'Stop recording', run: () => setShown(false)} : undefined` as a function. The test: both buttons in tone order (danger first, by accessible name); hovering one shows a `group` whose text has its label and description; Tab moves between the two buttons; Escape closes the card; clicking `Tests pass` twice shows "Tests opened"; clicking `Recording the page` removes it and the card; the address combobox `Widget URL`, clicked, has its whole value selected (`toHaveSelection(<the literal full address>)`).
+- [ ] **Step 2 (Fable): run it before the code; expect FAIL.**
+- [ ] **Step 3: Implement.**
+- [ ] **Step 4: Lane runs typecheck and lint; Fable runs the journey and the package gates: PASS.**
+- [ ] **Step 5 (Fable): side by side with the mockup** in the dev widget, Chrome and Firefox, 1 / 2 / 3 items, slowed animations, reduced motion.
+- [ ] **Step 6: Commit** `feat(frontend-defaults): plugin status items in the address bar`.
+
+### Task 4: Core's items replace the in-flow notices (decisions 1, 8, 15)
+
+**Files:**
+
 - Create: `packages/frontend-defaults/src/shell/core-titlebar-items.ts`
-- Modify: `packages/frontend-defaults/src/shell/session-header.tsx` (prepend the core items; pass `focus`)
-- Modify: `packages/frontend-defaults/src/shell/engine-notice.tsx` (delete `EngineOutdatedNotice`, `EngineLockedNotice`, `LockedNotice`; export `ENGINE_OUTDATED_MESSAGE`)
-- Delete: `packages/frontend-defaults/src/shell/panel-notices.tsx`
-- Modify: `packages/frontend-defaults/src/routes/panel.tsx:101` (mount `<EngineStaleNotice /><EngineUnreachableNotice />` in place of `<PanelNotices />`)
-- Modify: `packages/frontend-defaults/src/shell/README.md:30-45`
-- Test: `packages/frontend-defaults/test/e2e/settings.e2e.test.tsx:221-248`, `shell.e2e.test.tsx:770-853` (keep the file ≤ 1000 lines), `titlebar-status.e2e.test.tsx` (the outdated row), `packages/plugins/page/test/e2e/inspect-conciv.e2e.test.tsx:37`
+- Modify: `shell/session-header.tsx` (core items first in the list), `shell/engine-notice.tsx` (delete `EngineOutdatedNotice`, `EngineLockedNotice`, `LockedNotice`; export `ENGINE_OUTDATED_MESSAGE`), `routes/panel.tsx:101` (`<EngineStaleNotice /><EngineUnreachableNotice />` in place of `<PanelNotices />`), `shell/README.md`
+- Delete: `shell/panel-notices.tsx`
+- Tests: `test/e2e/settings.e2e.test.tsx:221-248`, `test/e2e/shell.e2e.test.tsx:770-853` (the file stays at most 1000 lines), `test/e2e/titlebar-status.e2e.test.tsx`, `packages/plugins/page/test/e2e/inspect-conciv.e2e.test.tsx:37`
 
-**Interfaces:**
-- Consumes: `StatusGroup` `focus` prop, `orderTitlebarItems` (Task 3).
-- Produces:
-  ```ts
-  export function useCoreTitlebarItems(): {items: Accessor<readonly TitlebarItem[]>; focus: Accessor<string | undefined>}
-  ```
-  Items (spec table): `inspect` (`usePreferences().stored().inspectable`; `eye`, `warning`, label `widgetErrors.CONCIV_INSPECTABLE.message`, `run` navigates to `/panel/$sessionId/settings/advanced`); `engine-locked` (`login() !== undefined && reachability.locked() !== null`; `lock`, `warning`, label `lockedMessage(reachability.locked())`, `action: {label: 'Log in', run}` navigating to the same login link `LockedNotice` builds today, `engine-notice.tsx:133-149`); `engine-outdated` (`engineVersionQueryOptions` + `engineOlderThanWidget`; `triangle-alert`, `danger`, label `ENGINE_OUTDATED_MESSAGE`, no click). `focus()` is `'engine-locked'` from the moment the lock appears while `usePanelComposerFocus()?.handle()?.focused()` was true, until it clears; after a "Log in" run, when the lock clears, `composerFocus.handle()?.focus()` (the current `LockedNotice` behaviour, `:150-164`).
+**Interfaces (produces):** `useCoreTitlebarItems(): Accessor<readonly TitlebarItem[]>`:
+
+- `inspect`: while `usePreferences().stored().inspectable`; `eye`, `warning`, label `widgetErrors.CONCIV_INSPECTABLE.message`, `run` navigates to `/panel/$sessionId/settings/advanced`.
+- `engine-locked`: while `login() !== undefined && reachability.locked() !== null`; `lock`, `warning`, label `lockedMessage(reachability.locked())`, description `Log in`, `run` navigates to the login link `LockedNotice` builds today (`engine-notice.tsx:133-149`). Focus does not move when it appears (decision 15).
+- `engine-outdated`: `engineVersionQueryOptions` + `engineOlderThanWidget`; `triangle-alert`, `danger`, label `ENGINE_OUTDATED_MESSAGE`, no `run`.
 
 - [ ] **Step 1: Change the tests first.**
-  - `settings.e2e.test.tsx` "letting the agent inspect conciv": after the switch turns on, `within(await screen.findByRole('toolbar', {name: 'Status'})).getByRole('button', {name: 'The agent can inspect conciv'})` is visible and is the only button there; hovering it shows the card with that text; `screen.getAllByText('The agent can inspect conciv')` has length 1 (only inside the card, no banner); off removes the button; on again, clicking it opens Settings › Advanced (the switch is visible); Reset all removes it.
-  - `shell.e2e.test.tsx` locked flow: replace the `Log in` link steps with: focus is on `button` "This browser is no longer authorized to use conciv." inside the "Status" toolbar; the card shows a `button` "Log in"; clicking it opens the login dialog; after logging in the composer has focus and the lock button is gone.
-  - `titlebar-status.e2e.test.tsx`: call `engine.version('0.0.1')` before mounting; the toolbar's first button is now `ENGINE_OUTDATED_MESSAGE` (danger), then the two plugin items; shift the indexes.
-  - `inspect-conciv.e2e.test.tsx:37`: assert the eye button in the "Status" toolbar instead of the banner text.
-
-- [ ] **Step 2 (orchestrator): run the changed tests on the old code, expect FAIL.**
-
-- [ ] **Step 3: Implement** `useCoreTitlebarItems` and wire it; delete the notices and `PanelNotices`.
-
-- [ ] **Step 4: Lane runs typecheck and lint; orchestrator runs the changed tests and the gates for `@internal/frontend-defaults` and the page plugin package: PASS.**
-
-- [ ] **Step 5 (orchestrator): look at it**: turn the inspect switch on and off in the dev widget; the panel never moves.
-
+  - settings: switch on, the eye button (`The agent can inspect conciv`) is the only button in the group; hovering shows its card; `getAllByText('The agent can inspect conciv')` has length 1; off removes it; on again, clicking it opens Settings › Advanced; Reset all removes it.
+  - shell locked flow: drop the "focus on Log in" step; after the revoke, the `This browser is no longer authorized to use conciv.` button is in the group, its card says `Log in`, clicking it opens the login dialog. If the composer no longer gets focus back after logging in, stop and report: that is not decided.
+  - titlebar journey: `engine.version('0.0.1')` before mounting; `ENGINE_OUTDATED_MESSAGE` is the first button.
+  - page plugin: assert the eye button instead of the banner text.
+- [ ] **Step 2 (Fable): run them on the old code; expect FAIL.**
+- [ ] **Step 3: Implement.**
+- [ ] **Step 4: Lane runs typecheck and lint; Fable runs the changed tests and the gates for `@internal/frontend-defaults` and the page plugin: PASS.**
+- [ ] **Step 5 (Fable): look at it**: the inspect switch on and off; the panel never moves.
 - [ ] **Step 6: Commit** `feat(frontend-defaults): core status as address bar items, no in-flow notices`.
 
-### Task 5: The centred address
+### Task 5: The centred address (decisions 5, 12)
 
-**Files:**
-- Modify: `packages/frontend-defaults/src/shell/address-bar.tsx` (`AddressText`, `INPUT`, `SHOWN*` classes, the focus handlers)
+**Files:** `packages/frontend-defaults/src/shell/address-bar.tsx`
 
-**Interfaces:**
-- Consumes: Task 3's journey (its last assertion must stay green).
-
-- [ ] **Step 1: Implement** per the spec's "The centred address" and the mockup (`centredX()`, `startEditing`, `stopEditing`):
-  - At rest `AddressText` shows only `HERE` (the last part), centred on the whole bar: its centre is the bar's centre; its max width is the bar width minus twice the wider side (the side widths measured with `@solid-primitives/resize-observer`, written as `--address-side`); truncates at the end. `PATH` is not shown at rest.
-  - On focus (`selectOnFirstClick`'s `onFocus`): the text slides from the centre to the input's start (`element.animate` on `translate`, 260 ms, `springEasing({duration: 260, bounce: 0})`), then the input shows the full address, all selected, caret scrolled to the start (`setSelectionRange(0, length, 'backward')`, `scrollLeft = 0`). On blur, Escape or Enter it slides back. Reduced motion: no slide.
-  - Rename keeps today's left-aligned `NameField`.
-- [ ] **Step 2: Lane runs typecheck and lint; orchestrator runs the titlebar journey and the package gates: PASS.**
-- [ ] **Step 3 (orchestrator): look at it** next to the mockup ("Current page" mode) in Chrome and Firefox, at a narrow panel and with the status group dealt out over the address.
+- [ ] **Step 1: Implement** the mockup's `centredX()`, `startEditing`, `stopEditing`: at rest only the last part (`HERE`) centred on the whole bar, max width the bar minus twice the wider side (measured with `@solid-primitives/resize-observer`), truncating at the end; on focus it slides to the input's start (the mockup's duration and ease), then the input shows the full address, all selected, scrolled to the start (`setSelectionRange(0, length, 'backward')`, `scrollLeft = 0`); on blur, Escape or Enter it slides back. Rename keeps `NameField`.
+- [ ] **Step 2: Lane runs typecheck and lint; Fable runs the titlebar journey and the gates: PASS.**
+- [ ] **Step 3 (Fable): compare with the mockup** in Chrome and Firefox, narrow panel, group dealt out over the address.
 - [ ] **Step 4: Commit** `feat(frontend-defaults): the address is centred, Safari style`.
 
-### Task 6: Whole-branch check (orchestrator)
+### Task 6: Whole branch (Fable)
 
-- [ ] `pnpm test:affected`, `typecheck:affected`, `build:affected` with `TURBO_CONCURRENCY=70%`.
-- [ ] `pnpm conciv-publish check-changesets --require-coverage --base origin/main` and `pnpm conciv-publish check-test-budget`.
-- [ ] Hand check, Chrome and Firefox: rest, deal-out, card glide and resize, fold, keyboard, touch (DevTools device mode), reduced motion, the focus slide, the locked flow.
+- [ ] `pnpm test:affected`, `typecheck:affected`, `build:affected` (`TURBO_CONCURRENCY=70%`); `check-changesets --require-coverage --base origin/main`; `check-test-budget`.
+- [ ] By hand in Chrome and Firefox against the mockup: rest, deal-out, card glide, fold, keyboard, reduced motion, the address slide.

@@ -45,3 +45,14 @@ have such messages that shift the layout". It comes from `PanelNotices`
     Every item shows it on hover. A click runs `run`; an item without `run` opens its card on click.
 12. **The address at rest.** Only the current page, centred; on focus it slides left and shows the full address,
     all selected (the mockup's "Current page" mode).
+13. **The kit's `HoverCard` is compound, Ark style (2026-12-10).** `HoverCard.Root`, `HoverCard.Trigger` (with
+    `value`) and `HoverCard.Content`, Ark's own parts and names, with the glide built in; several triggers share the
+    one card. Nothing else is added to the kit (`AGENTS.md`, "The design system").
+14. **The single-trigger `HoverCard` moves to styled (2026-12-10).** The composed one with a `trigger` prop goes to
+    `packages/ui-kit-chat/src/styled/hover-card.tsx` for now; its two users (`pane/context-tracker.tsx`,
+    `composer/connected-agents.tsx`) import it from there.
+15. **Locked: focus stays where it is (2026-12-10).** When the engine locks, focus does not move.
+16. **Keyboard and motion are the mockup's** (decision 6): every icon is a button in the Tab order; focusing one deals
+    the group out and shows its card; Escape folds the group; leaving it folds it after the mockup's pause. The
+    timings and easings are the mockup's GSAP values, translated (`index.html` `rest()`, `expand()`, `collapse()`,
+    `show()`, `hide()`, `dwell()`, `scheduleCollapse()`).
