@@ -59,10 +59,10 @@ describe('withConciv', () => {
 
     nextEnv.forget()
     mkdirSync(join(concivStateDir(recordedProject), 'settings'))
-    writeFileSync(join(concivStateDir(recordedProject), 'settings', 'conciv.json'), JSON.stringify({logLevel: 'warn'}))
+    writeFileSync(join(concivStateDir(recordedProject), 'settings', 'conciv.json'), JSON.stringify({logRedact: true}))
     const asked = await withConciv({}, {stateRoot: recordedProject, port: second})
     expect(enginePort(asked)).toBe(second)
-    expect(asked.env['NEXT_PUBLIC_CONCIV_LOG_LEVEL']).toBe('warn')
+    expect(asked.env['NEXT_PUBLIC_CONCIV_LOG_REDACT']).toBe('true')
   })
 
   test.each([
@@ -73,7 +73,6 @@ describe('withConciv', () => {
       expected: (port: number) => ({
         env: {
           NEXT_PUBLIC_CONCIV_PORT: String(port),
-          NEXT_PUBLIC_CONCIV_LOG_LEVEL: 'error',
           NEXT_PUBLIC_CONCIV_LOG_REDACT: 'false',
           CONCIV_OPTIONS: `{"port":${port}}`,
         },
@@ -100,7 +99,6 @@ describe('withConciv', () => {
         env: {
           API_URL: 'https://api.example.test',
           NEXT_PUBLIC_CONCIV_PORT: String(port),
-          NEXT_PUBLIC_CONCIV_LOG_LEVEL: 'error',
           NEXT_PUBLIC_CONCIV_LOG_REDACT: 'false',
           CONCIV_OPTIONS: `{"port":${port}}`,
         },

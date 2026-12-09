@@ -59,7 +59,7 @@ tester.run('one-way-to-log', rule, {
     },
     {
       name: 'constant messages',
-      code: "import {Log, log} from '@internal/log'\nLog.warn('a job could not reach its session', {jobId})\nlog.info(`the engine started`)\nctx.log.error('the canvas failed to open', {cause})\nlog.info(ok ? 'an act ran' : 'an act failed')",
+      code: "import {Log} from '@internal/log'\nimport {log} from 'evlog'\nLog.warn('a job could not reach its session', {jobId})\nlog.info({message: `the engine started`})\nctx.log.error({message: 'the canvas failed to open', error})\nlog.info({message: ok ? 'an act ran' : 'an act failed'})\nlog.info({action: 'start'})",
       filename: source,
       options,
     },
@@ -104,20 +104,38 @@ tester.run('one-way-to-log', rule, {
       options,
     },
     {
-      name: 'the plain log as a type in engine files',
-      code: "import type {log} from '@internal/log'\nimport {Log, type log as Plain} from '@internal/log'",
+      name: "evlog's log as a type in engine files",
+      code: "import type {log} from 'evlog'\nimport {createError, type log as Plain} from 'evlog'",
       filename: engine,
       options,
     },
     {
-      name: 'the plain log in a host process',
-      code: "import {log} from '@internal/log'\nlog.info('the CLI started')",
+      name: "evlog's log in a host process",
+      code: "import {log} from 'evlog'\nlog.info({message: 'the CLI started'})",
       filename: '/repo/packages/cli/src/a.ts',
       options,
     },
     {
       name: 'the client entry in a browser file',
       code: "import {startWidgetLog} from '@internal/log/client'",
+      filename: '/repo/packages/client/src/a.ts',
+      options,
+    },
+    {
+      name: "evlog's page-wide config outside browser files",
+      code: "import {initLogger} from 'evlog'\nimport {initLog} from 'evlog/client'\ninitLogger({})\ninitLog({})",
+      filename: '/repo/packages/cli/src/a.ts',
+      options,
+    },
+    {
+      name: "evlog/client's log in a listed console file",
+      code: "import {log} from 'evlog/client'",
+      filename: '/repo/packages/cli/src/run.ts',
+      options,
+    },
+    {
+      name: 'other evlog exports in a browser file',
+      code: "import {createDrainPipeline} from 'evlog/pipeline'\nimport * as evlog from 'evlog'\nevlog.createError({message})",
       filename: '/repo/packages/client/src/a.ts',
       options,
     },
@@ -203,6 +221,17 @@ tester.run('one-way-to-log', rule, {
       errors: [{messageId: 'console'}],
     },
     {
+      name: "evlog's page-wide config in a browser file",
+      code: "import {initLogger} from 'evlog'\nimport {initLog as start} from 'evlog/client'\nimport * as evlog from 'evlog'\nevlog.initLogger({})",
+      filename: '/repo/packages/client/src/a.ts',
+      options,
+      errors: [
+        {messageId: 'initInBrowser', data: {name: 'initLogger'}},
+        {messageId: 'initInBrowser', data: {name: 'initLog'}},
+        {messageId: 'initInBrowser', data: {name: 'initLogger'}},
+      ],
+    },
+    {
       name: 'the server entry in a browser file',
       code: "import {startLogger} from '@internal/log/server'",
       filename: '/repo/packages/client/src/a.ts',
@@ -211,7 +240,7 @@ tester.run('one-way-to-log', rule, {
     },
     {
       name: 'messages that hold data',
-      code: "import {Log, log} from '@internal/log'\nimport {Log as PluginLog} from '@conciv/backend-plugin-api/effect'\nLog.warn(`Job ${id} could not reach its session`)\nlog.error(message)\nctx.log.warn(error.message, {cause})\ncapture.log.info(`[ai] ${message}`)\nlog[level](message)",
+      code: "import {Log} from '@internal/log'\nimport {log} from 'evlog'\nimport {Log as PluginLog} from '@conciv/backend-plugin-api/effect'\nLog.warn(`Job ${id} could not reach its session`)\nlog.error({message})\nctx.log.warn({message: error.message, cause})\ncapture.log.info({message: `[ai] ${message}`})\nlog[level](message)",
       filename: engine,
       options,
       errors: [
@@ -236,11 +265,18 @@ tester.run('one-way-to-log', rule, {
       ],
     },
     {
-      name: 'the plain log in engine files',
-      code: "import {log} from '@internal/log'\nimport {Log, log as plain} from '@internal/log'",
+      name: "evlog's log in engine files",
+      code: "import {log} from 'evlog'\nimport {createError, log as plain} from 'evlog'",
       filename: engine,
       options,
       errors: [{messageId: 'plainLogInEngine'}, {messageId: 'plainLogInEngine'}],
+    },
+    {
+      name: "evlog's page log in a browser file, and evlog/client's outside a console file",
+      code: "import {log} from 'evlog'\nimport {log as print} from 'evlog/client'",
+      filename: '/repo/packages/client/src/a.ts',
+      options,
+      errors: [{messageId: 'pageLogInBrowser'}, {messageId: 'pageLogInBrowser'}],
     },
     {
       name: 'the log package in a plugin',

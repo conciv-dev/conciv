@@ -704,13 +704,8 @@ export async function createChatServer(config: ChatServerConfig): Promise<ChatSe
     return preparing.length > 0
   }
 
-  function concivTurn(
-    turn: Turn,
-    plan: TurnPlan,
-    view: RunMessages,
-    entry: LiveRun,
-    offered: () => Promise<OfferedTools>,
-  ) {
+  function concivTurn(turn: Turn, plan: TurnPlan, view: RunMessages, entry: LiveRun, preface: string | null) {
+    const prefaces = preface === null ? [] : [preface]
     const failure: {message: string | null} = {message: null}
     const prepared: {sent: number; provider: ModelMessage[]; system: readonly string[]} = {
       sent: 0,
@@ -744,18 +739,16 @@ export async function createChatServer(config: ChatServerConfig): Promise<ChatSe
       name: 'conciv-turn',
       onConfig: async (ctx, current) => {
         if (ctx.phase === 'beforeModel') {
-          const next = await offered()
           const request = await inSpan(tracer, 'ChatServer.requestContext', turnAttributes(turn), () =>
             hookedRequest(
               (draft, signal) => untilAborted('session.context', plan.context(draft, signal), signal, config.runtime),
               {
-                system: [...prepared.system, ...(next.preface === null ? [] : [next.preface])],
+                system: [...prepared.system, ...prefaces],
                 messages: [
                   ...prepared.provider,
                   ...withoutUnansweredOutsideCalls(current.messages).slice(prepared.sent),
                 ],
                 options: requestOptions(plan.modelOptions),
-                tools: next.tools,
               },
               entry.controller.signal,
             ),
@@ -764,7 +757,6 @@ export async function createChatServer(config: ChatServerConfig): Promise<ChatSe
             messages: [...ctx.messages],
             providerMessages: request.messages,
             systemPrompts: request.system,
-            tools: request.tools,
             modelOptions: request.options,
             metadata: answeredMetadata(current.metadata, request.result),
           }
@@ -772,13 +764,8 @@ export async function createChatServer(config: ChatServerConfig): Promise<ChatSe
         if (ctx.phase !== 'init') return
         return inSpan(tracer, 'ChatServer.prepareContext', turnAttributes(turn), async () => {
           await plan.setup()
-          const next = await offered()
           prepared.system = await plan.systemPrompts()
-          const systemPrompts = [
-            ...prepared.system,
-            ...(next.preface === null ? [] : [next.preface]),
-            ...current.systemPrompts,
-          ]
+          const systemPrompts = [...prepared.system, ...prefaces, ...current.systemPrompts]
           const expanded = await plan.expand(withoutUnansweredOutsideCalls(current.messages))
           prepared.sent = expanded.length
           prepared.provider = await plan.providerMessages(expanded)
@@ -789,7 +776,6 @@ export async function createChatServer(config: ChatServerConfig): Promise<ChatSe
             ),
             providerMessages: prepared.provider,
             systemPrompts,
-            tools: next.tools,
           }
         })
       },
@@ -860,6 +846,27 @@ export async function createChatServer(config: ChatServerConfig): Promise<ChatSe
     return messages.with(index, prompted)
   }
 
+  const offeredTools = async (turn: Turn, plan: TurnPlan, signal: AbortSignal): Promise<OfferedTools> => {
+    const tools = await plan.tools()
+    const coded =
+      driver === null
+        ? null
+        : codeModeTools({
+            driver: stoppedWith(tracedDriver(driver, tracer), signal, config.runtime),
+            tools: tools.codeMode,
+            search: tools.search,
+            shapeResult: config.codeModeResult,
+            debug,
+            tracer,
+            ids: config.ids,
+            job: {run: config.codeModeJob, wait: config.codeModeWait, sessionID: SessionId.parse(turn.threadId)},
+          })
+    return {
+      tools: [...(coded?.tools ?? []), ...tools.direct],
+      preface: coded?.preface ?? null,
+    }
+  }
+
   function run(turn: Turn, messages: Array<ChatMessage | ModelMessage>, controller: AbortController) {
     const entry: LiveRun = {
       threadId: turn.threadId,
@@ -884,18 +891,19 @@ export async function createChatServer(config: ChatServerConfig): Promise<ChatSe
     const plan = await inSpan(tracer, 'ChatServer.plan', turnAttributes(turn), () =>
       planned(hooks, turn, controller.signal),
     )
-    const prompted = await inSpan(tracer, 'ChatServer.admit', turnAttributes(turn), () => hooks.admit(turn))
-      .then(() =>
-        inSpan(tracer, 'ChatServer.prompt', turnAttributes(turn), () =>
+    const ready = await inSpan(tracer, 'ChatServer.admit', turnAttributes(turn), () => hooks.admit(turn))
+      .then(async () => {
+        const prompted = await inSpan(tracer, 'ChatServer.prompt', turnAttributes(turn), () =>
           promptedMessages(turn.threadId, messages, plan, controller.signal),
-        ),
-      )
+        )
+        return {prompted, offered: await offeredTools(turn, plan, controller.signal)}
+      })
       .catch((error: unknown) => {
         live.delete(turn.runId)
         entry.settled.resolve()
         throw error
       })
-    yield* started(turn, prompted, controller, entry, plan)
+    yield* started(turn, ready.prompted, controller, entry, plan, ready.offered)
   }
 
   function started(
@@ -904,28 +912,8 @@ export async function createChatServer(config: ChatServerConfig): Promise<ChatSe
     controller: AbortController,
     entry: LiveRun,
     plan: TurnPlan,
+    offered: OfferedTools,
   ) {
-    const coding = driver === null ? null : stoppedWith(tracedDriver(driver, tracer), controller.signal, config.runtime)
-    const offered = async (): Promise<OfferedTools> => {
-      const tools = await plan.tools()
-      const coded =
-        coding === null
-          ? null
-          : codeModeTools({
-              driver: coding,
-              tools: tools.codeMode,
-              search: tools.search,
-              shapeResult: config.codeModeResult,
-              debug,
-              tracer,
-              ids: config.ids,
-              job: {run: config.codeModeJob, wait: config.codeModeWait, sessionID: SessionId.parse(turn.threadId)},
-            })
-      return {
-        tools: [...(coded?.tools ?? []), ...tools.direct],
-        preface: coded?.preface ?? null,
-      }
-    }
     const seconds = (ms: number) => Math.round(ms / 1000)
     const failed = (message: string) => entry.ending.abort({type: EventType.RUN_ERROR, message, timestamp: Date.now()})
     const view: RunMessages = {full: []}
@@ -946,7 +934,7 @@ export async function createChatServer(config: ChatServerConfig): Promise<ChatSe
       messages,
       threadId: turn.threadId,
       runId: turn.runId,
-      tools: [],
+      tools: offered.tools,
       lazyToolsConfig: {includeDescription: 'first-sentence'},
       retry: {maxRetries: 2},
       agentLoopStrategy: untilFinishReason(['length']),
@@ -990,7 +978,7 @@ export async function createChatServer(config: ChatServerConfig): Promise<ChatSe
         }),
         withSandbox(sandbox, {locks}),
         toolHistory(),
-        concivTurn(turn, plan, view, entry, offered),
+        concivTurn(turn, plan, view, entry, offered.preface),
         ...tracing,
       ],
     })

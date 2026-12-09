@@ -9,19 +9,25 @@ inlined by the packages that list it as a dev dependency (the private ones list 
 Three entries. Code that runs in a browser imports only the first two.
 
 - `@internal/log` (`src/index.ts`, shared, built for the browser): `Log.trace|debug|info|warn|error|fatal` for Effect
-  code and `log.*` for plain code (`effect-api.ts`, `plain-api.ts`). `Log.info(message, fields?)` is
+  code (`effect-api.ts`); plain code calls evlog's own `Log` interface (`log.info({message, ...fields})`,
+  `log.error({message, error})`), never a wrapper of ours. `Log.info(message, fields?)` is
   `Effect.logInfo(message)` with `Effect.annotateLogs(fields)`; `Log.error(message, {cause, ...fields})` logs a `Cause`
   whose failure is an evlog structured error (`createError({message, cause})`, `evlog/src/error.ts`): the sentence with the
   original failure as its cause, because `evlog/effect`'s `loggerLayer` records an error line as `logger.error(error)` and
   drops the message (`layers.ts:35-45`). A composite `Cause` keeps its other failures in the `suppressed` field, and an
   `EvlogError` cause keeps its code, status, why, fix and link. The failure-to-error mapping mirrors evlog's
-  `errorFromFailure` (`effect/cause.ts:18-23`), which `evlog/effect` does not export. There is no rest parameter, so data is fields. `log.info(message, fields?)` is evlog's
-  `log.info({message, ...fields})`, and `log.error(message, {cause})` puts the cause under `error`. Also the Effect-to-evlog
+  `errorFromFailure` (`effect/cause.ts:18-23`), which `evlog/effect` does not export. There is no rest parameter, so data is fields. Also the Effect-to-evlog
   bridge `evlogLoggerLayer(fields?, write?)` (`effect-log.ts`): an Effect logger that writes each line as one evlog event
   with its annotations, its extra values (`readDetails`), its `Cause` as `error` (the rest in `suppressed`) and its span
-  ids; the browser installs it with evlog's global `log`, the engine with its own `LogSettings.log`.
-- `@internal/log/client` (`src/client/`, browser): `startPageLog(level, redact, drain?)` and `printWidgetEvent`
-  (`page-log.ts`), and `startWidgetLog` (`widget-log.ts`), the widget's side of the page's one evlog logger (`startPageLog`, also started by `@conciv/app`'s `createConciv` and the bundler's widget start, before the widget has an engine client, so an early event prints at the page's level). The widget never follows the engine's level: when it has its client it starts the logger at the lowest level, silent, stamping `service: 'conciv-widget'`, with one drain built as evlog's `createHttpLogDrain` builds its own (`createDrainPipeline` with batches of 25 every 2 s and 2 attempts, a flush when the page turns hidden), around a transport that calls `logs.write` on the client it is given (a write not answered within 5 s fails, as evlog's HTTP drain times out); it takes any client with that method (`WidgetLogWriter`), since `@conciv/client` depends on this package. The engine's `LogSettings.log` keeps each event at the engine's level and masks it with the engine's redaction. An event the engine cannot take (not signed in yet, unreachable, a failed or timed-out write, a full buffer) is handed by the pipeline's `onDropped` to evlog's browser console logger (`evlog/client`), which prints it at the page's level; nothing else is printed in the page. When the widget goes (its signal aborts) the visibility listener is removed and the pipeline is flushed once: a write the abort cuts is not retried, so what is left goes to `onDropped` at once, and an event logged after that is printed the same way without being buffered. When the page asks for redaction (`logRedact`), the logger masks before it sends: evlog masks events in the browser only through `initLogger`'s `redact`, so with it on the engine receives events already masked.
+  ids; each widget installs it with its own drain, the engine with its own `LogSettings.log`, Node host code with the
+  default, evlog's `log`.
+- `@internal/log/client` (`src/client/`, browser): `startWidgetLog(rpc, signal, options)` (`widget-log.ts`) returns one
+  widget's `{log, layer}`: evlog's `Log` type and an Effect logger layer that both push into that widget's own drain
+  (`createDrainPipeline`, batches of 25 every 2 s, 2 attempts, a flush when the page turns hidden and when `signal`
+  aborts) around `logs.write` on its client, stamped `service: 'conciv-widget'`, masked in the browser when `redact` is
+  on. It sets no evlog page-wide config, so two widgets on a page each reach their own engine. The engine's
+  `LogSettings.log` keeps each event at the engine's level. An event the engine cannot take is dropped with evlog's
+  one-line count.
 - `@internal/log/server` (`src/server/`, Node):
   - `LogSettings` (`log-settings.ts`): the engine's level, redaction and drains as an Effect service; `log` (the per-line
     write with the level rule `kept` and the redaction), `rpc` (the drain, enricher and `exclude` of the rpc events),
@@ -66,8 +72,7 @@ Three entries. Code that runs in a browser imports only the first two.
     a callback: it runs like `runUnit` but returns nothing and never rejects (`runPromiseExit`); when the run failed
     (the runtime was disposed, Effect's `ManagedRuntime.js:194`, or interrupted) the line is written by evlog's
     process-wide logger through `evlogLoggerLayer`, with `action` and `unitNotRun` (the cause), because the engine's
-    settings and drains went with its runtime. `unitLog(units)` is the plain-signature
-    logger (`log.*`) over `runSyncInCurrentUnit`, so a line logged inside an open unit is an entry of it and any other
+    settings and drains went with its runtime. `unitLog(units)` is evlog's `Log` type over `runSyncInCurrentUnit`, so a line logged inside an open unit is an entry of it and any other
     line is a row of its own (the promise plugin API's `ctx.log`). `promiseInUnit(run)` runs promise code under the
     current unit, `outsideUnit(run)` runs it
     under none (the HTTP servers), and `requestUnits(settings)` opens a unit per HTTP request on evlog's
@@ -100,7 +105,7 @@ Three entries. Code that runs in a browser imports only the first two.
 
 ## Side Effects
 
-- `startLogger`, `startPageLog`, `startStderrLog` set evlog's process-wide (or page-wide) config. Nothing else here does.
+- `startLogger` and `startStderrLog` set evlog's process-wide config. Nothing else here does; browser code never does.
 
 ## Verification
 

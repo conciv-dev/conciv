@@ -8,7 +8,7 @@ export default Plugin.define({
     const created: unknown[] = []
     const arrived = {next: Promise.withResolvers<void>()}
     await ctx.event.on(['session.created'], (event) => {
-      ctx.log.info('the watcher heard a session', {sessionID: event.data.sessionID})
+      ctx.log.info({message: 'the watcher heard a session', sessionID: event.data.sessionID})
       created.push(event.data)
       arrived.next.resolve()
       arrived.next = Promise.withResolvers<void>()

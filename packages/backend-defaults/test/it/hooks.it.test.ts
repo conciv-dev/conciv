@@ -81,7 +81,7 @@ describe.concurrent('what the model is given', () => {
     )
   })
 
-  test("the prompt hook changes the user's message, and the context hook edits the system prompts, messages, model options and tools the model gets", async ({
+  test("the prompt hook changes the user's message, and the context hook edits the system prompts, messages and model options the model gets", async ({
     createEngine,
     expect,
   }) => {
@@ -101,19 +101,5 @@ describe.concurrent('what the model is given', () => {
       expect.objectContaining({role: 'user', content: 'Reminder from the context hook.'}),
     )
     expect(request?.options).toEqual(expect.objectContaining({temperature: 0.2}))
-    expect(request?.tools).toEqual(
-      expect.arrayContaining([
-        {
-          name: 'shaped_tool',
-          description: 'Looks up a topic, shaped by the context hook',
-          inputSchema: {
-            type: 'object',
-            properties: {topic: {type: 'string'}, depth: {type: 'number'}},
-            required: ['topic'],
-          },
-        },
-      ]),
-    )
-    expect(request?.tools).toEqual(expect.not.arrayContaining([expect.objectContaining({name: 'hidden_tool'})]))
   })
 })

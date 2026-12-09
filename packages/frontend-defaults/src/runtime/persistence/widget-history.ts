@@ -1,4 +1,6 @@
 import {Effect, Exit, Scope} from 'effect'
+import {useContext} from 'solid-js'
+import {WidgetLogContext} from '@conciv/frontend-plugin-api/host'
 import {makeEngineRpcClient, type EngineConnection, type TrustStatus} from '@conciv/client'
 import type {BrowserTabId, WidgetId} from '@conciv/protocol/schema/browser-tab'
 import {engineHistoryAdapter, memoryHistoryAdapter, persistHistory, type StoredHistory} from '@internal/storage-history'
@@ -35,7 +37,7 @@ export function persistWidgetHistory(
       restore: stored.restore,
       settled: stored.settle,
       trust: watchTrust(connection.trust),
-    }).pipe(Scope.provide(scope)),
+    }).pipe(Scope.provide(scope), Effect.provide(useContext(WidgetLogContext).layer)),
   )
   return () => Effect.runSync(Scope.close(scope, Exit.void))
 }

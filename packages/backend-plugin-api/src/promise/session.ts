@@ -1,6 +1,5 @@
 import type {SessionId} from '@conciv/types/chat-types'
 import type {ModelMessage} from '@conciv/types/chat-message-types'
-import type {JsonSchema} from 'effect'
 import type {RpcCallOptions} from '@conciv/client'
 import type {
   InstructionEntryInfo,
@@ -78,7 +77,6 @@ export interface SessionRequest {
 
 export interface SessionContext extends SessionRequest {
   readonly agent: string
-  tools: Record<string, {description: string; input: JsonSchema.JsonSchema}>
 }
 
 export interface SessionCompactionResult {

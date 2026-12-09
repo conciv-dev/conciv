@@ -1,2 +1,1 @@
-export {printWidgetEvent, startPageLog} from './page-log.js'
-export {startWidgetLog, type WidgetLogOptions} from './widget-log.js'
+export {startWidgetLog, type WidgetLog, type WidgetLogOptions} from './widget-log.js'
