@@ -77,13 +77,15 @@ export type StreamdownProps = {
   highlight?: readonly string[]
   openLocalFile?: OpenLocalFile
   localFileExists?: LocalFileExists
-  onViewFailed?: ViewFailed
+  onViewFailed: ViewFailed
   class?: string
 }
 
 type ViewFailed = (failure: {language: string; cause: unknown}) => void
 
-const ViewFailedContext = createContext<ViewFailed>(() => undefined)
+const ViewFailedContext = createContext<ViewFailed>((failure) => {
+  throw failure.cause
+})
 
 type MarkdownElementNode = {
   key: string
@@ -508,7 +510,7 @@ function hideCaret(lastBlock: string | undefined): boolean {
 }
 
 export function Streamdown(props: StreamdownProps): JSX.Element {
-  const viewFailed: ViewFailed = (failure) => props.onViewFailed?.(failure)
+  const viewFailed: ViewFailed = (failure) => props.onViewFailed(failure)
   const blocks = createMemo(() => {
     const source = props.children ?? ''
     const healed = props.parseIncompleteMarkdown === false ? source : remend(source, props.remendOptions)

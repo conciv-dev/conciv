@@ -10,6 +10,8 @@ import type {ComposerDraft} from '../primitives/composer/composer-context.js'
 
 export type DraftStorage = Pick<Storage, 'getItem' | 'setItem'>
 
+export type ComposerDraftStore = {readonly storage: DraftStorage; readonly unread: UnreadAttachment}
+
 const MAX_PERSISTED_ATTACHMENT_CHARACTERS = 1_000_000
 
 const PersistedAttachmentSchema = z.object({
@@ -121,7 +123,7 @@ export async function encodeAttachments(
 }
 
 export async function writeComposerDraft(
-  storage: DraftStorage,
+  store: ComposerDraftStore,
   key: string,
   draft: ComposerDraft,
   isLatest: () => boolean = () => true,
@@ -129,12 +131,12 @@ export async function writeComposerDraft(
   const payload: PersistedComposerDraft = {
     text: draft.draft,
     quote: draft.quote,
-    attachments: await encodeAttachments(draft.attachments, () => undefined),
+    attachments: await encodeAttachments(draft.attachments, store.unread),
     items: draft.items,
   }
   if (!isLatest()) return
   try {
-    storage.setItem(key, JSON.stringify(payload))
+    store.storage.setItem(key, JSON.stringify(payload))
   } catch {
     return
   }

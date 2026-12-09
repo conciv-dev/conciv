@@ -6,8 +6,8 @@ import {createStore, unwrap} from 'solid-js/store'
 import {isCancelledError} from '@conciv/client'
 import type {DraftRow} from '@conciv/protocol'
 import {DraftItemSchema, type DraftItem} from '@conciv/types/chat-types'
-import type {AttachmentState, ComposerDraft, ComposerDraftWriter} from '@conciv/ui-kit-chat'
-import {encodeAttachments, type EncodableAttachment} from '@conciv/ui-kit-chat/draft-storage'
+import type {AttachmentState, ComposerDraft, ComposerDraftStore, ComposerDraftWriter} from '@conciv/ui-kit-chat'
+import {encodeAttachments, type EncodableAttachment, type UnreadAttachment} from '@conciv/ui-kit-chat/draft-storage'
 import {persistStore} from '@internal/frontend-app-api/persistence/persist'
 import type {BlobReference, DraftStore} from '../runtime/persistence/drafts.js'
 import type {LeavingCopies} from '../runtime/persistence/leaving-copy.js'
@@ -53,7 +53,7 @@ type DraftApplyMode = 'fill' | 'merge' | 'replace'
 type DraftApply = (restored: RestoredDraft, mode: DraftApplyMode) => void
 
 export type PaneDraftStorage = {
-  storage: WebStorage
+  storage: ComposerDraftStore
   writer: ComposerDraftWriter | undefined
   noteSelection: (offsets: SelectionOffsets) => void
   restore: (apply: DraftApply, signal: AbortSignal) => Promise<void>
@@ -113,14 +113,17 @@ function newestStamp(draft: LocalDraft): number {
   return Math.max(draft.syncedAt ?? 0, ...draft.sent)
 }
 
-function encodeKept(log: PlainLog, attachments: readonly EncodableAttachment[]) {
-  return encodeAttachments(attachments, (attachment, cause) =>
+function logUnreadAttachment(log: PlainLog): UnreadAttachment {
+  return (attachment, cause) =>
     log.error('could not read an attachment, so the saved draft leaves it out', {
       action: 'composer',
       name: attachment.name,
       cause,
-    }),
-  )
+    })
+}
+
+function encodeKept(log: PlainLog, attachments: readonly EncodableAttachment[]) {
+  return encodeAttachments(attachments, logUnreadAttachment(log))
 }
 
 function preferLeavingCopy({
@@ -971,19 +974,22 @@ export function makeDraftStorage(appData: AppData, keep: DraftWriteChain, sessio
     retry,
     keptHere: (draft) => holdsDraft(local?.kept(), draft),
     storage: {
-      getItem: () => {
-        const row = appData.cachedDraft(sessionId)
-        return row ? serializeRow(row) : cache
+      storage: {
+        getItem: () => {
+          const row = appData.cachedDraft(sessionId)
+          return row ? serializeRow(row) : cache
+        },
+        setItem: (_key, value) => {
+          const stored = cached()
+          cache = value
+          const parsed = parseDraft(value)
+          if (!parsed || !mayPersist()) return
+          if (isCleared(parsed) && stored && isCleared(stored)) return
+          if (savedAlready(parsed)) return
+          persist(parsed)
+        },
       },
-      setItem: (_key, value) => {
-        const stored = cached()
-        cache = value
-        const parsed = parseDraft(value)
-        if (!parsed || !mayPersist()) return
-        if (isCleared(parsed) && stored && isCleared(stored)) return
-        if (savedAlready(parsed)) return
-        persist(parsed)
-      },
+      unread: logUnreadAttachment(appData.log),
     },
     noteSelection: (offsets) => {
       selection = offsets

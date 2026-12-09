@@ -225,9 +225,10 @@ type Registry = {
   listen(input: {listener: Listener; live?: boolean}): () => void
   elementsOf(ref: string): HTMLElement[]
   read(): RegistryView
+  misnamed: MisnamedMark
 }
 
-function createRegistry({misnamed = () => undefined}: {misnamed?: MisnamedMark} = {}): Registry {
+function createRegistry({misnamed}: {misnamed: MisnamedMark}): Registry {
   const owner = {state: createRegistryState()}
   const marked = new WeakSet<Element>()
 
@@ -508,7 +509,7 @@ function createRegistry({misnamed = () => undefined}: {misnamed?: MisnamedMark} 
     return view
   }
 
-  return {watch, report, settle, cancel, fail, listen, elementsOf, read}
+  return {watch, report, settle, cancel, fail, listen, elementsOf, read, misnamed}
 }
 
 export {

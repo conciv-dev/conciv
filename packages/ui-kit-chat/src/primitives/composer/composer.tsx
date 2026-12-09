@@ -18,7 +18,7 @@ import {TextArea, type TextAreaProps} from '@conciv/ui-kit-system'
 import {button, useMachine} from '@conciv/ui-kit-system/agent'
 import {runClick} from '../util/run-click.js'
 import {useChatContext, useComposer} from '../../store/chat-context.js'
-import {readComposerDraft, type DraftStorage} from '../../behaviors/composer-draft-storage.js'
+import {readComposerDraft, type ComposerDraftStore} from '../../behaviors/composer-draft-storage.js'
 import {useComposerDraftPersistence, type ComposerDraftWriter} from '../../behaviors/use-composer-draft.js'
 import {Primitive} from '../util/primitive.js'
 import type {DraftItem} from '@conciv/types/chat-types'
@@ -40,7 +40,7 @@ import {causeFrom, chatKitErrors} from '@conciv/errors'
 
 type FormProps = JSX.HTMLAttributes<HTMLFormElement> & {
   attachmentAdapter?: AttachmentAdapter
-  draftStorage?: DraftStorage
+  draftStorage?: ComposerDraftStore
   draftWriter?: ComposerDraftWriter
   draftKey?: string
 }
@@ -313,8 +313,8 @@ function Root(props: FormProps): JSX.Element {
     setState('items', (current) => current.map((item) => (item.key === key ? {key, value} : item)))
   }
   onMount(() => {
-    const storage = local.draftStorage
-    const restored = storage ? readComposerDraft(storage, draftKey()) : null
+    const store = local.draftStorage
+    const restored = store ? readComposerDraft(store.storage, draftKey()) : null
     if (!restored) return
     chat.setView('draft', restored.draft)
     setState({attachments: restored.attachments, quote: restored.quote, items: restored.items})

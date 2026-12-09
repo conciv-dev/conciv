@@ -10,10 +10,10 @@ import {
   useComposer,
   useComposerContext,
   type AttachmentAdapter,
+  type ComposerDraftStore,
   type ComposerDraftWriter,
 } from '@conciv/ui-kit-chat'
 import {TooltipIconButtonSlot} from '@conciv/ui-kit-system'
-import type {WebStorage} from '@internal/storage-history'
 import {useEngineReachability} from '../app/reachability.js'
 import {
   ComposerInputAdapter,
@@ -26,7 +26,7 @@ import {useReportFailure} from '../shell/notice-context.js'
 import {SENDS_AS_YOU} from '../agent/ui-agent.js'
 
 type PaneComposerProps = {
-  draftStorage: WebStorage
+  draftStorage: ComposerDraftStore
   draftWriter?: ComposerDraftWriter
   draftKey: string
   placeholder: string

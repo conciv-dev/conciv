@@ -2,20 +2,20 @@ import {createEffect, onCleanup} from 'solid-js'
 import {AsyncDebouncer} from '@tanstack/pacer'
 import {makeEventListener} from '@solid-primitives/event-listener'
 import type {ComposerDraft} from '../primitives/composer/composer-context.js'
-import {writeComposerDraft, type DraftStorage} from './composer-draft-storage.js'
+import {writeComposerDraft, type ComposerDraftStore} from './composer-draft-storage.js'
 
 const DRAFT_WRITE_DELAY_MS = 300
 
 export type ComposerDraftWriter = (key: string, draft: ComposerDraft) => void
 
 export type ComposerDraftPersistenceOptions = {
-  storage: () => DraftStorage | undefined
+  storage: () => ComposerDraftStore | undefined
   writer?: () => ComposerDraftWriter | undefined
   key: () => string
   draft: () => ComposerDraft
 }
 
-type DraftWrite = (storage: DraftStorage, key: string, draft: ComposerDraft) => Promise<void>
+type DraftWrite = (store: ComposerDraftStore, key: string, draft: ComposerDraft) => Promise<void>
 
 type DraftDebouncer = AsyncDebouncer<DraftWrite>
 
@@ -40,34 +40,34 @@ function writeToDocument(
 function writeToStorage(
   debouncer: DraftDebouncer,
   write: DraftWrite,
-  storage: DraftStorage,
+  store: ComposerDraftStore,
   key: string,
   draft: ComposerDraft,
   previous: ComposerDraft | undefined,
 ): ComposerDraft {
   if (!isCleared(draft)) {
-    void debouncer.maybeExecute(storage, key, draft)
+    void debouncer.maybeExecute(store, key, draft)
     return draft
   }
   debouncer.cancel()
-  if (wasTyped(previous)) void write(storage, key, draft)
+  if (wasTyped(previous)) void write(store, key, draft)
   return draft
 }
 
 export function useComposerDraftPersistence(options: ComposerDraftPersistenceOptions): () => void {
   let latestWrite = 0
-  const write: DraftWrite = (storage, key, draft) => {
+  const write: DraftWrite = (store, key, draft) => {
     const turn = ++latestWrite
-    return writeComposerDraft(storage, key, draft, () => turn === latestWrite)
+    return writeComposerDraft(store, key, draft, () => turn === latestWrite)
   }
   const debouncer = new AsyncDebouncer(write, {wait: DRAFT_WRITE_DELAY_MS})
   createEffect<ComposerDraft | undefined>((previous) => {
     const draft = options.draft()
     const documentWriter = options.writer?.()
     if (documentWriter) return writeToDocument(documentWriter, options.key(), draft, previous)
-    const storage = options.storage()
-    if (!storage) return previous
-    return writeToStorage(debouncer, write, storage, options.key(), draft, previous)
+    const store = options.storage()
+    if (!store) return previous
+    return writeToStorage(debouncer, write, store, options.key(), draft, previous)
   })
   const flush = () => void debouncer.flush()
   makeEventListener(window, 'pagehide', flush)

@@ -1,4 +1,4 @@
-export {AgentOwnerScope, AgentRegistryProvider} from './agent/agent-context.js'
+export {AgentOwnerScope, AgentRegistryProvider, useAgentRegistry} from './agent/agent-context.js'
 export {createAgent, type ActResult, type AgentComponent, type AgentStep} from './agent/agent.js'
 export {useMachine} from './agent/use-machine.js'
 export {createHistory, type HistoryEntry} from './agent/history.js'

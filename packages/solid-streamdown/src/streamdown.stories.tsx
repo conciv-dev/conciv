@@ -4,6 +4,8 @@ import {expect, userEvent, waitFor, within} from 'storybook/test'
 import {Streamdown, type CaretVariant, type FenceView, type HighlightCode} from './streamdown.js'
 import {storyErrors} from '@conciv/errors'
 
+const ignoreViewFailure = (): void => undefined
+
 const demoHighlight: HighlightCode = (code, lang) => ({
   type: 'element',
   tagName: 'pre',
@@ -101,6 +103,7 @@ function StreamingDemo(props: {
   })
   return (
     <Streamdown
+      onViewFailed={ignoreViewFailure}
       animated={props.animated}
       isAnimating={!done()}
       caret={done() ? false : (props.caret ?? 'block')}
@@ -114,7 +117,7 @@ function StreamingDemo(props: {
 const meta = {
   title: 'solid-streamdown/Streamdown',
   component: Streamdown,
-  args: {children: SAMPLE, animated: true},
+  args: {children: SAMPLE, animated: true, onViewFailed: ignoreViewFailure},
   parameters: {layout: 'padded'},
 } satisfies Meta<typeof Streamdown>
 
@@ -123,7 +126,7 @@ type Story = StoryObj<typeof meta>
 
 export const Static: Story = {
   render: (args) => (
-    <Streamdown animated={false} highlightCode={demoHighlight}>
+    <Streamdown onViewFailed={ignoreViewFailure} animated={false} highlightCode={demoHighlight}>
       {args.children}
     </Streamdown>
   ),
@@ -162,7 +165,7 @@ export const ComplexStreaming: Story = {
 
 export const CaretPlacement: Story = {
   render: () => (
-    <Streamdown isAnimating caret="block" highlightCode={demoHighlight}>
+    <Streamdown onViewFailed={ignoreViewFailure} isAnimating caret="block" highlightCode={demoHighlight}>
       {'First paragraph, complete.\n\n---\n\nSecond paragraph still streaming'}
     </Streamdown>
   ),
@@ -232,7 +235,12 @@ function WidgetReplay(props: {stopAt?: number; speed?: number}): ReturnType<type
     onCleanup(() => clearInterval(id))
   })
   return (
-    <Streamdown isAnimating={!done()} caret={done() ? false : 'block'} highlightCode={demoHighlight}>
+    <Streamdown
+      onViewFailed={ignoreViewFailure}
+      isAnimating={!done()}
+      caret={done() ? false : 'block'}
+      highlightCode={demoHighlight}
+    >
       {text()}
     </Streamdown>
   )
@@ -244,7 +252,7 @@ export const WidgetStream: Story = {
 
 export const WidgetStreamFrozen: Story = {
   render: () => (
-    <Streamdown isAnimating caret="block" highlightCode={demoHighlight}>
+    <Streamdown onViewFailed={ignoreViewFailure} isAnimating caret="block" highlightCode={demoHighlight}>
       {WIDGET_DELTAS[0] ?? ''}
     </Streamdown>
   ),
@@ -274,11 +282,13 @@ export const IncompleteMarkdown: Story = {
     <div>
       <p>healed (parseIncompleteMarkdown, default):</p>
       <div class="sd-healed">
-        <Streamdown animated={false}>{'streaming **bold text'}</Streamdown>
+        <Streamdown onViewFailed={ignoreViewFailure} animated={false}>
+          {'streaming **bold text'}
+        </Streamdown>
       </div>
       <p>raw (parseIncompleteMarkdown=false):</p>
       <div class="sd-raw">
-        <Streamdown animated={false} parseIncompleteMarkdown={false}>
+        <Streamdown onViewFailed={ignoreViewFailure} animated={false} parseIncompleteMarkdown={false}>
           {'streaming **bold text'}
         </Streamdown>
       </div>
@@ -295,7 +305,7 @@ export const IncompleteMarkdown: Story = {
 
 export const RawHtml: Story = {
   render: () => (
-    <Streamdown animated={false} allowRawHtml>
+    <Streamdown onViewFailed={ignoreViewFailure} animated={false} allowRawHtml>
       {'Press <kbd>Esc</kbd> to close.<script>alert(1)</script>'}
     </Streamdown>
   ),
@@ -308,7 +318,7 @@ export const RawHtml: Story = {
 
 export const LinkSafety: Story = {
   render: () => (
-    <Streamdown animated={false}>
+    <Streamdown onViewFailed={ignoreViewFailure} animated={false}>
       {
         '[click me](javascript:alert(1)), [data](data:text/html,hi), [vb](vbscript:msgbox(1)) and [ok](https://example.com)'
       }
@@ -335,17 +345,18 @@ function LocalFileLinksDemo(): ReturnType<typeof Streamdown> {
   return (
     <div style={{display: 'grid', gap: '24px'}}>
       <section aria-label="No host props">
-        <Streamdown class="prose-chat" animated={false}>
+        <Streamdown onViewFailed={ignoreViewFailure} class="prose-chat" animated={false}>
           {LOCAL_LINKS}
         </Streamdown>
       </section>
       <section aria-label="openLocalFile only">
-        <Streamdown class="prose-chat" animated={false} openLocalFile={open}>
+        <Streamdown onViewFailed={ignoreViewFailure} class="prose-chat" animated={false} openLocalFile={open}>
           {LOCAL_LINKS}
         </Streamdown>
       </section>
       <section aria-label="Both props">
         <Streamdown
+          onViewFailed={ignoreViewFailure}
           class="prose-chat"
           animated={false}
           openLocalFile={open}
@@ -394,7 +405,7 @@ const fallbackViews: HighlightCode = (_, lang) => {
 
 export const FenceFallback: Story = {
   render: () => (
-    <Streamdown class="prose-chat" animated={false} highlightCode={fallbackViews}>
+    <Streamdown onViewFailed={ignoreViewFailure} class="prose-chat" animated={false} highlightCode={fallbackViews}>
       {FALLBACK_FENCES}
     </Streamdown>
   ),

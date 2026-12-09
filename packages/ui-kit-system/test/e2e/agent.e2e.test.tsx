@@ -934,7 +934,7 @@ describe('buttons report how they were pressed', () => {
 
 describe('registry listeners', () => {
   test('a listener stopped mid-change hears nothing, one started mid-change hears that change, and separate widgets and a nested registry each hear their own changes', async () => {
-    const shared = createRegistry()
+    const shared = createRegistry({misnamed: () => undefined})
     const secondHeard: ObservedChange[] = []
     const stops: {second?: () => void} = {}
     const stopFirst = shared.listen({listener: () => stops.second?.()})
@@ -964,7 +964,7 @@ describe('registry listeners', () => {
 
     const leftWidget = mountWithRegistry(() => <Region label="Left" />)
     const innerChanges: ObservedChange[] = []
-    const inner = createRegistry()
+    const inner = createRegistry({misnamed: () => undefined})
     const stopInner = inner.listen({listener: (change) => innerChanges.push(change)})
     const rightWidget = mountWithRegistry(() => (
       <>

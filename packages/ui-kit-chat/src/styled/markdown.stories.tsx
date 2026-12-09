@@ -73,10 +73,13 @@ function fenceText(group: HTMLElement): string {
   return group.querySelector('diffs-container')?.shadowRoot?.textContent ?? ''
 }
 
+const ignoreFailure = (): void => undefined
+
 function ProvidedDemo(): JSX.Element {
   const [opened, setOpened] = createSignal('Nothing opened')
   return frame(
     <MarkdownProvider
+      failed={ignoreFailure}
       openLocalFile={(path) => setOpened(`Opened ${path}`)}
       localFileExists={(path) => path === 'src/sales.ts'}
       codeBlocks={chartBlocks}
@@ -84,7 +87,7 @@ function ProvidedDemo(): JSX.Element {
       <section aria-label="Content on">
         <Markdown content={PROVIDED} />
       </section>
-      <MarkdownProvider codeBlocks={false}>
+      <MarkdownProvider codeBlocks={false} failed={ignoreFailure}>
         <section aria-label="Content off">
           <Markdown content={CONTENT_OFF} />
         </section>
@@ -125,7 +128,7 @@ export const DeclinedClaimedFence: Story = {
   render: () =>
     frame(
       <>
-        <MarkdownProvider codeBlocks={decliningBlocks}>
+        <MarkdownProvider codeBlocks={decliningBlocks} failed={ignoreFailure}>
           <section aria-label="Claimed and declined">
             <Markdown content={TS_FENCE} />
           </section>

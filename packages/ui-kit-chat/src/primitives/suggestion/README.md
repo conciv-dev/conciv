@@ -14,7 +14,7 @@ Headless suggestion item: title, description and a trigger that sends the sugges
 
 ## Side Effects
 
-- `suggestion.tsx:Trigger` calls the user `onClick`, then `chat.sendMessage(suggestion().prompt)`; a refused send goes to `onSendError` of the `ComposerHandlersProvider`; the kit logs nothing, so with no handler set the failure is dropped. `../thread/thread.tsx:Suggestion` does the same.
+- `suggestion.tsx:Trigger` calls the user `onClick`, then `chat.sendMessage(suggestion().prompt)`; a refused send goes to `onSendError` of the `ComposerHandlersProvider`; the kit logs nothing, so with no handler set the failure is rethrown (an unhandled rejection) instead of being dropped. `../thread/thread.tsx:Suggestion` does the same.
 
 ## Verification
 

@@ -63,7 +63,11 @@ const Steer = createActionButton('Steer', () => {
     await resend()
   }
   return (): ActionButtonState => ({
-    run: () => void steer().catch((error: unknown) => handlers.onSteerError?.(error, item)),
+    run: () =>
+      void steer().catch((error: unknown) => {
+        if (handlers.onSteerError === undefined) throw error
+        handlers.onSteerError(error, item)
+      }),
   })
 })
 

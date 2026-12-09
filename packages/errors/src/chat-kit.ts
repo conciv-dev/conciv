@@ -9,6 +9,11 @@ export const chatKitErrors = /* @__PURE__ */ defineErrorCatalog('chat-kit', {
     message: 'Icon registry is unavailable: mount an IconRegistryProvider at the app root',
     fix: 'Wrap the app in an IconRegistryProvider.',
   },
+  MISNAMED_AGENT_MARK: {
+    message: ({mark, suggestion}: {mark: string; suggestion: string}) =>
+      `${mark} isn't an agent mark, so it does nothing. Did you mean ${suggestion}?`,
+    fix: 'Rename the attribute to the agent mark the message suggests.',
+  },
   CODE_BLOCK_OUTSIDE: {
     message: 'A CodeBlock part renders inside a CodeBlock',
     fix: 'Render the part as a child of a CodeBlock.',

@@ -56,7 +56,7 @@ const MarkdownContext = createContext<{
   readonly openLocalFile?: OpenLocalFile
   readonly localFileExists?: LocalFileExists
   readonly codeBlocks?: MarkdownCodeBlocks
-  readonly failed?: MarkdownFailed
+  readonly failed: MarkdownFailed
 }>()
 
 export function MarkdownProvider(
@@ -64,7 +64,7 @@ export function MarkdownProvider(
     openLocalFile?: OpenLocalFile
     localFileExists?: LocalFileExists
     codeBlocks?: MarkdownCodeBlocks | false
-    failed?: MarkdownFailed
+    failed: MarkdownFailed
   }>,
 ): JSX.Element {
   const parent = useMarkdown()
@@ -78,7 +78,7 @@ export function MarkdownProvider(
           return props.localFileExists ?? parent?.localFileExists
         },
         get failed() {
-          return props.failed ?? parent?.failed
+          return props.failed
         },
         get codeBlocks() {
           if (props.codeBlocks === false) return undefined
@@ -92,3 +92,11 @@ export function MarkdownProvider(
 }
 
 export const useMarkdown = () => useContext(MarkdownContext)
+
+export function useMarkdownFailed(): MarkdownFailed {
+  const markdown = useMarkdown()
+  return (failure) => {
+    if (markdown === undefined) reportError(failure.cause)
+    else markdown.failed(failure)
+  }
+}

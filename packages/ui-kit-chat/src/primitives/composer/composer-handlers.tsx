@@ -20,3 +20,8 @@ export const ComposerHandlersProvider = ComposerHandlersContext.Provider
 export function useComposerHandlers(): ComposerHandlers {
   return useContext(ComposerHandlersContext)
 }
+
+export function handleSendError(handlers: ComposerHandlers, error: unknown): void {
+  if (handlers.onSendError === undefined) throw error
+  handlers.onSendError(error)
+}

@@ -117,7 +117,7 @@ export function mountInFrame(ui: () => JSX.Element) {
 }
 
 export function mountWithRegistry(ui: () => JSX.Element) {
-  const registry = createRegistry()
+  const registry = createRegistry({misnamed: () => undefined})
   const changes: ObservedChange[] = []
   const stop = registry.listen({listener: (change) => changes.push(change)})
   const unmount = mountInShadow(() => <AgentRegistryProvider registry={registry}>{ui()}</AgentRegistryProvider>)
@@ -136,7 +136,7 @@ export async function pick(label: string, name = 'Region') {
 }
 
 export function mountWithAgent(ui: () => JSX.Element) {
-  const registry = createRegistry()
+  const registry = createRegistry({misnamed: () => undefined})
   const {agent, guarded} = createAgent({registry})
   const heard: ObservedChange[] = []
   const stop = agent.subscribe((change) => heard.push(change))

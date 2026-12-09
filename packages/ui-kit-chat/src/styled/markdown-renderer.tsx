@@ -15,7 +15,7 @@ import {createElementSize} from '@solid-primitives/resize-observer'
 import {detectType, load, render, type DiagramType} from 'pele/lazy'
 import CodeXml from 'lucide-solid/icons/code-xml'
 import {Streamdown, type FenceView, type FencedView, type HighlightCode} from '@conciv/solid-streamdown'
-import {MarkdownHighlightContext, useMarkdown, type MarkdownProps} from './markdown-context.js'
+import {MarkdownHighlightContext, useMarkdown, useMarkdownFailed, type MarkdownProps} from './markdown-context.js'
 import {
   CodeBlock,
   CodeBlockActions,
@@ -192,7 +192,7 @@ function fenceCode(fenceText: string): string {
 }
 
 export function MarkdownRenderer(props: MarkdownProps): JSX.Element {
-  const markdown = useMarkdown()
+  const markdownFailed = useMarkdownFailed()
   const inherited = useContext(MarkdownHighlightContext)
   const highlight = () => props.highlight ?? inherited
   return (
@@ -206,7 +206,7 @@ export function MarkdownRenderer(props: MarkdownProps): JSX.Element {
         linkBlockPolicy="text-only"
         highlightCode={compactHighlightCode}
         highlight={highlight()}
-        onViewFailed={(failure) => markdown?.failed?.({type: 'view', ...failure})}
+        onViewFailed={(failure) => markdownFailed({type: 'view', ...failure})}
       >
         {props.content}
       </Streamdown>
@@ -216,6 +216,7 @@ export function MarkdownRenderer(props: MarkdownProps): JSX.Element {
 
 function FullMarkdown(props: Omit<MarkdownProps, 'compact'>): JSX.Element {
   const markdown = useMarkdown()
+  const markdownFailed = useMarkdownFailed()
   const streaming = () => props.streaming === true
   const fenceFallback = (language: string): FencedView['fallback'] => {
     if (language !== 'mermaid') return sharedFenceView(language)
@@ -237,7 +238,7 @@ function FullMarkdown(props: Omit<MarkdownProps, 'compact'>): JSX.Element {
         highlight={props.highlight}
         openLocalFile={markdown?.openLocalFile}
         localFileExists={markdown?.localFileExists}
-        onViewFailed={(failure) => markdown?.failed?.({type: 'view', ...failure})}
+        onViewFailed={(failure) => markdownFailed({type: 'view', ...failure})}
       >
         {props.content}
       </Streamdown>

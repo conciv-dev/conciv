@@ -1,6 +1,7 @@
 import {createMemo, createSelector, createSignal, For, Show, splitProps, type JSX} from 'solid-js'
 import {Collapsible, TruncatedText} from '@conciv/ui-kit-system'
-import {AgentRegistryProvider, createRegistry} from '@conciv/ui-kit-system/agent'
+import {AgentRegistryProvider, createRegistry, useAgentRegistry} from '@conciv/ui-kit-system/agent'
+import {chatKitErrors} from '@conciv/errors'
 import {createSettleFold} from '../../primitives/util/create-settle-fold.js'
 import {
   FOLD_ROW,
@@ -79,7 +80,10 @@ export function Trace(props: {
       return ringed(item.key)
     },
   })
-  const unreachable = createRegistry()
+  const outer = useAgentRegistry()
+  const unreachable = createRegistry({
+    misnamed: outer ? outer.misnamed : (input) => reportError(chatKitErrors.MISNAMED_AGENT_MARK(input)),
+  })
   const inArea = useInGlideArea()
   const root = inArea ? ROOT : AREA_ROOT
   return (

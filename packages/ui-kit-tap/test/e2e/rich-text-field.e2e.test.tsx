@@ -6,7 +6,7 @@ import {RichTextField} from '../../src/ui-kit-tap.js'
 
 describe('an agent reads a rich text field', () => {
   test('the agent writes in an editable field, and a disabled field reads as disabled with nothing to do', async () => {
-    const registry = createRegistry()
+    const registry = createRegistry({misnamed: () => undefined})
     const {agent} = createAgent({registry})
     render(() => (
       <AgentRegistryProvider registry={registry}>
