@@ -56,12 +56,12 @@ function scrolledToEnd(viewport: HTMLElement): Promise<void> {
 
 function scrolledToStart(viewport: HTMLElement): Promise<void> {
   return new Promise((resolve) => {
-    const settled = (): void => {
+    const reached = (): void => {
       if (viewport.scrollTop > 0) return
-      viewport.removeEventListener('scrollend', settled)
+      viewport.removeEventListener('scroll', reached)
       resolve()
     }
-    viewport.addEventListener('scrollend', settled)
+    viewport.addEventListener('scroll', reached)
   })
 }
 
