@@ -88,7 +88,7 @@ export type ThreadVirtualizer = {
   landOnEnd: () => void
   glideToEnd: () => void
   measureRow: (element: Element) => void
-  remeasure: () => void
+  refreshEstimates: () => void
 }
 
 export function createThreadVirtualizer(config: ThreadVirtualizerConfig): ThreadVirtualizer {
@@ -418,6 +418,20 @@ export function createThreadVirtualizer(config: ThreadVirtualizerConfig): Thread
     if (followingReader()) landOnEnd()
   })
 
+  const readerAnchor = (): VirtualItem | undefined => {
+    const element = config.scrollElement()
+    if (!element?.isConnected || followingReader()) return undefined
+    return instance.getVirtualItemForOffset(element.scrollTop)
+  }
+
+  const holdReaderAnchor = (anchor: VirtualItem): void => {
+    const element = config.scrollElement()
+    const moved = (instance.measurementsCache[anchor.index]?.start ?? anchor.start) - anchor.start
+    if (!element?.isConnected || moved === 0) return
+    writeScroll(element.scrollTop + moved, 'auto')
+    instance.scrollOffset = element.scrollTop
+  }
+
   return {
     items,
     totalSize,
@@ -430,13 +444,11 @@ export function createThreadVirtualizer(config: ThreadVirtualizerConfig): Thread
       queueMicrotask(() => {
         if (element.isConnected) instance.measureElement(element)
       }),
-    remeasure: () => {
-      instance.measureElement(null)
-      instance.measure()
-      for (const element of instance.elementsCache.values()) {
-        const index = instance.indexFromElement(element)
-        if (index >= 0) instance.resizeItem(index, instance.options.measureElement(element, undefined, instance))
-      }
+    refreshEstimates: () => {
+      const anchor = readerAnchor()
+      instance.setOptions(resolveOptions())
+      update()
+      if (anchor) holdReaderAnchor(anchor)
     },
   }
 }

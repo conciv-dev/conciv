@@ -3,6 +3,7 @@ import {expect} from 'vitest'
 declare module 'vitest/browser' {
   interface BrowserCommands {
     concivMouseWheel: (x: number, y: number, deltaY: number) => Promise<void>
+    concivMouseDrag: (path: Array<{x: number; y: number}>) => Promise<void>
   }
 }
 
@@ -17,6 +18,7 @@ type FrameGaps = {sampledMs: number; p50: number; p95: number; max: number; over
 
 type CalmWatch = {
   checkpoint: () => Promise<void>
+  endAfter: (event: Promise<void>) => Promise<void>
   endWhenDrawn: (text: string) => Promise<void>
   endWhenScrolledToEnd: () => Promise<void>
   endWhenScrolledToStart: () => Promise<void>
@@ -142,6 +144,7 @@ export function watchCalm(measurement: string): CalmWatch {
         resume()
       }
     },
+    endAfter,
     endWhenDrawn: (text) => endAfter(textDrawn(threadViewport(), text)),
     endWhenScrolledToEnd: () => endAfter(scrolledToEnd(threadViewport())),
     endWhenScrolledToStart: () => endAfter(scrolledToStart(threadViewport())),

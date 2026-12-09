@@ -18,7 +18,7 @@ Headless `Thread` compound: viewport with virtualized turns, messages, scroll-to
 
 ## Side Effects
 
-- `thread.tsx` schedules `requestAnimationFrame` refreshes, waits on `document.fonts.ready`, observes viewport width with `createResizeObserver`, and re-measures the scroll margin whenever the viewport's own children change (a `MutationObserver`, `childList` only), so the rows' offset follows content above them such as the empty-state welcome leaving; scrolling is driven by `createThreadVirtualizer` (behaviors).
+- `thread.tsx` schedules `requestAnimationFrame` scroll-margin refreshes, refreshes the turn estimates when `document.fonts.ready` resolves and once the list's width stops changing (`@tanstack/pacer` `Debouncer`, `WIDTH_SETTLE_MS`), and never clears measured turn heights: the virtualizer's own resize observation gives mounted turns their new heights, so a resize unmounts and mounts nothing, and a refresh that moves unmeasured turns above the reader scrolls by the same amount so the turn they read stays put; it observes viewport width with `createResizeObserver`, and re-measures the scroll margin whenever the viewport's own children change (a `MutationObserver`, `childList` only), so the rows' offset follows content above them such as the empty-state welcome leaving; scrolling is driven by `createThreadVirtualizer` (behaviors).
 
 ## Verification
 

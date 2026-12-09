@@ -17,6 +17,7 @@ import {Dynamic} from 'solid-js/web'
 import {keyBy} from 'es-toolkit'
 import {createStore} from 'solid-js/store'
 import {createResizeObserver} from '@solid-primitives/resize-observer'
+import {Debouncer} from '@tanstack/pacer'
 import {SyntheticMetadataSchema, type ChatMessage} from '@conciv/types/chat-message-types'
 import {button, useMachine} from '@conciv/ui-kit-system/agent'
 import {runClick} from '../util/run-click.js'
@@ -42,6 +43,7 @@ import {VIRTUALIZE_THRESHOLD} from './virtualize-threshold.js'
 
 const ROW_ESTIMATE_PX = 72
 const EVICTING_OVERSCAN = 8
+const WIDTH_SETTLE_MS = 150
 const SPACER = 'relative w-full flex-none'
 const ROW = 'absolute top-0 start-0 w-full flex flex-col'
 
@@ -213,19 +215,13 @@ function VirtualMessages(props: {
     onCleanup(() => {
       disposed = true
     })
-    let pendingRefreshFrame: number | undefined
-    onCleanup(() => {
-      if (pendingRefreshFrame !== undefined) cancelAnimationFrame(pendingRefreshFrame)
-    })
-    const scheduleEstimateRefresh = (): void => {
-      if (pendingRefreshFrame !== undefined) return
-      pendingRefreshFrame = requestAnimationFrame(() => {
-        pendingRefreshFrame = undefined
-        if (disposed || !estimator) return
-        estimator.reset()
-        virtualizer.remeasure()
-      })
+    const refreshEstimates = (): void => {
+      if (!estimator) return
+      estimator.reset()
+      virtualizer.refreshEstimates()
     }
+    const refreshWhenWidthSettles = new Debouncer(refreshEstimates, {wait: WIDTH_SETTLE_MS})
+    onCleanup(() => refreshWhenWidthSettles.cancel())
     let pendingMetricsFrame: number | undefined
     onCleanup(() => {
       if (pendingMetricsFrame !== undefined) cancelAnimationFrame(pendingMetricsFrame)
@@ -240,7 +236,7 @@ function VirtualMessages(props: {
     }
     void document.fonts.ready.then(() => {
       if (disposed) return
-      scheduleEstimateRefresh()
+      refreshEstimates()
     })
     const viewport = props.internal.element()
     const list = spacer()
@@ -251,7 +247,7 @@ function VirtualMessages(props: {
       createResizeObserver(list, ({width}) => {
         if (width === lastWidth) return
         lastWidth = width
-        scheduleEstimateRefresh()
+        refreshWhenWidthSettles.maybeExecute()
       })
       const siblings = new MutationObserver(scheduleMetricsRefresh)
       siblings.observe(list.parentElement ?? viewport, {childList: true})

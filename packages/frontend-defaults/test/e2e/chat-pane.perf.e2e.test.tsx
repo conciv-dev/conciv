@@ -171,6 +171,49 @@ describe('the calm chat plane', () => {
     watch.expectSmooth()
   })
 
+  test('resizing the panel over a long chat drops no frames', async ({task}) => {
+    const turns = Array.from({length: 10}, (_, index) => index + 1)
+    const engine = shellEngine()
+    engine.reply(
+      ...turns.flatMap((turn) => [
+        ...Array.from({length: 62}, (_, offset) =>
+          FakeLLM.toolCall(
+            `turn-${turn}-step-${offset + 1}`,
+            'Bash',
+            {command: `probe ${turn}.${offset + 1}`},
+            {stdout: '', exitCode: 0},
+          ),
+        ),
+        FakeLLM.text(`Batch ${turn} probes are done.`),
+      ]),
+    )
+    await mountShell({engine})
+    const input = page.getByRole('textbox', {name: 'Message the conciv agent'})
+    for (const turn of turns) {
+      await input.fill(`run probe batch ${turn}`)
+      await userEvent.keyboard('{Enter}')
+      await expect.element(page.getByText(`Batch ${turn} probes are done.`, {exact: true})).toBeInViewport()
+    }
+    const widthHandle = page.getByRole('separator', {name: 'Resize chat width'})
+    await expect.element(widthHandle).toHaveAttribute('aria-valuenow', '500')
+    const box = widthHandle.element().getBoundingClientRect()
+    const grip = {x: box.left + box.width / 2, y: box.top + box.height / 2}
+    const stepPx = 4
+    const stepsOut = 75
+    const path = Array.from({length: stepsOut * 2 + 1}, (_, step) => ({
+      x: grip.x - (stepsOut - Math.abs(step - stepsOut)) * stepPx,
+      y: grip.y,
+    }))
+
+    const watch = watchCalm(task.name)
+    await watch.checkpoint()
+    await watch.endAfter(commands.concivMouseDrag(path))
+    await expect.element(widthHandle).toHaveAttribute('aria-valuenow', '500')
+    await expect.element(page.getByText('Batch 10 probes are done.', {exact: true})).toBeInViewport()
+
+    watch.expectSmooth()
+  })
+
   test('Latest from far up in a long chat glides to the end without dropped frames', async ({task}) => {
     const exchanges = Array.from({length: 25}, (_, index) => index)
     await mountShell({

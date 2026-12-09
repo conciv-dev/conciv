@@ -5,7 +5,7 @@ import {join, matchesGlob, resolve} from 'node:path'
 import {fileURLToPath, pathToFileURL} from 'node:url'
 import type {Plugin, UserConfig} from 'vite'
 import {configDefaults, type TestProjectInlineConfiguration} from 'vitest/config'
-import type {BrowserCommand} from 'vitest/node'
+import type {BrowserCommand, BrowserCommandContext} from 'vitest/node'
 import {playwright} from '@vitest/browser-playwright'
 import {createGenerator, type UserConfig as UnoConfig} from 'unocss'
 import solidPlugin from 'vite-plugin-solid'
@@ -85,21 +85,32 @@ function failureTraceCommands() {
   return {concivTraceStart, concivTraceStop}
 }
 
-function mouseWheelCommands() {
-  const concivMouseWheel: BrowserCommand<[x: number, y: number, deltaY: number]> = async (
-    {page, frame},
-    x,
-    y,
-    deltaY,
-  ) => {
-    const testFrame = await frame()
-    const frameElement = await testFrame.frameElement()
-    const frameBox = await frameElement.boundingBox()
-    if (frameBox === null) throw new Error('the test frame has no layout box to aim the mouse wheel at')
-    await page.mouse.move(frameBox.x + x, frameBox.y + y)
-    await page.mouse.wheel(0, deltaY)
+type FramePoint = {x: number; y: number}
+
+async function frameOrigin({frame}: BrowserCommandContext): Promise<FramePoint> {
+  const testFrame = await frame()
+  const frameElement = await testFrame.frameElement()
+  const frameBox = await frameElement.boundingBox()
+  if (frameBox === null) throw new Error('the test frame has no layout box to aim the mouse at')
+  return {x: frameBox.x, y: frameBox.y}
+}
+
+function mouseCommands() {
+  const concivMouseWheel: BrowserCommand<[x: number, y: number, deltaY: number]> = async (context, x, y, deltaY) => {
+    const origin = await frameOrigin(context)
+    await context.page.mouse.move(origin.x + x, origin.y + y)
+    await context.page.mouse.wheel(0, deltaY)
   }
-  return {concivMouseWheel}
+  const concivMouseDrag: BrowserCommand<[path: FramePoint[]]> = async (context, path) => {
+    const [first, ...rest] = path
+    if (first === undefined) return
+    const origin = await frameOrigin(context)
+    await context.page.mouse.move(origin.x + first.x, origin.y + first.y)
+    await context.page.mouse.down()
+    for (const point of rest) await context.page.mouse.move(origin.x + point.x, origin.y + point.y)
+    await context.page.mouse.up()
+  }
+  return {concivMouseWheel, concivMouseDrag}
 }
 
 function closeEngines(engines: EngineCommandSet | undefined): Plugin {
@@ -262,7 +273,7 @@ export async function browserProjects(authorPlugins: UserConfig['plugins']): Pro
         provider: playwright({contextOptions: {reducedMotion: 'reduce'}}),
         instances: browsers.map((browser) => ({browser})),
         viewport: VIEWPORT,
-        commands: {...engines?.commands, ...failureTraceCommands(), ...mouseWheelCommands()},
+        commands: {...engines?.commands, ...failureTraceCommands(), ...mouseCommands()},
       },
     },
   })
