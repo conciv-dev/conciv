@@ -340,8 +340,9 @@ preset speaks antfu's names, because the page shows the names you write.
 - **Shape:** one section per kind (colors, radius, shadows, fonts, font sizes, easing, durations): a heading, one
   sentence, then the generated block. Colors: swatch, class, value; click copies the class. Radius: a square with that
   radius, class, value. Shadows: a box with the shadow, class, value. Fonts and sizes: "Ag" in each, class, value.
-- **Storybook's own blocks where they exist** (`@storybook/addon-docs`, as `brand/Guidelines` uses them), our
-  components for the rest. No demos, sliders or invented examples.
+- **Solid blocks, one MDX page.** Each kind is a small Solid block with its own story (so axe checks it in all four
+  themes), and one MDX page embeds them with `<Canvas of>`, antfu's Overview pattern. Storybook's React blocks are
+  not used: they cannot render Solid and take fixed values. No demos, sliders or invented examples.
 - **The toolbar theme also themes the docs page,** so values show in the selected skin and scheme (antfu's Storybook
   recipe: one `theme` global drives the preview root, not only story decorators).
 - **No contrast code of our own.** axe, through the a11y addon in `error` mode, checks every story's text contrast in

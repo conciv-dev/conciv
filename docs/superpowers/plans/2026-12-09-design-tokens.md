@@ -283,15 +283,15 @@ The manifest copied names the skin contract and `derived-tokens.ts` already defi
 
 Built the way Panda builds its "Default Theme" page (`website/src/components/token-docs/` in their repo): one small block per kind, each reading the preset. See the spec's "Storybook: the token docs page".
 
-**Files:** a docs page (MDX) and its blocks in `packages/ui-kit-chat` (it can use both ui-kit-system and the code block); `apps/storybook/src/storybook/main.ts` (MDX glob), `preview` (the theme global also themes the docs root).
+**Files:** `packages/ui-kit-system/src/token-docs/` (one Solid block per kind, `token-docs.stories.tsx` with one story per block, `token-docs.mdx` embedding them with `<Canvas of>`, antfu's Overview pattern); `apps/storybook/src/storybook/main.ts` (MDX glob); `preview.tsx` only if the theme global does not reach the docs root.
 
 **Interfaces:**
 
-- Consumes: `presetConciv()` through `createGenerator` for class names and theme values (Task 4d names); `SKIN_ANCHOR_DOCS`, `TEXT_STEP_DOCS`, `DERIVED_TOKENS` descriptions.
+- Consumes: `presetConciv()` (its `shortcuts` and `theme`, as Panda's `query.ts` reads its preset); `TOKENS` and `DERIVED_TOKENS` for what each variable is for; `getComputedStyle` for the live value.
 
-- [ ] **Step 1:** Grep the page and its blocks: no array or object literal of token names, values or descriptions. Every row comes from the preset or the contract.
-- [ ] **Step 2:** Sections: colors, radius, shadows, fonts, font sizes, easing, durations. Each: heading, one sentence, generated block. Colors click to copy the class. Storybook's `ColorPalette`/`Typeset` blocks where they fit; our components for the rest.
-- [ ] **Step 3:** Typecheck, lint, fallow. Commit: `feat(ui-kit-chat): token docs page generated from the preset`.
+- [ ] **Step 1:** Grep the page, blocks and stories: no array or object literal of token names, classes, values or descriptions.
+- [ ] **Step 2:** Sections: colors, radius, shadows, fonts, font sizes, easing, durations (as the preset's theme holds them). Each: heading, one sentence, the embedded block. Colors copy the class on click. Storybook's React blocks are not used: they cannot render Solid and take fixed values.
+- [ ] **Step 3:** Typecheck, lint, fallow. Commit: `feat(ui-kit-system): token docs page generated from the preset`.
 - [ ] **Step 4: CHECKPOINT.** The maintainer reviews the page live in Storybook in all four themes before Task 5.
 
 ### Tasks 5–10: Move every call site
