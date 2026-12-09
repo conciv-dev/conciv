@@ -4,6 +4,7 @@ import {
   SKIN_ANCHOR_GROUPS,
   SKIN_SCALAR_ANCHORS,
   SKIN_SCHEME_ANCHORS,
+  SKIN_SHADOW_ANCHORS,
   anchorTokenDefinitions,
   skinClassName,
   type SkinAnchorName,
@@ -14,8 +15,15 @@ import {ALL_SKINS, BASE_SKIN} from './generated-skins.ts'
 
 const GENERATED_BY = 'packages/ui-kit-system/src/scripts/gen-tokens.ts'
 
-const ALL_ANCHORS: SkinAnchorName[] = [...SKIN_SCHEME_ANCHORS, ...SKIN_SCALAR_ANCHORS]
+const ALL_ANCHORS: SkinAnchorName[] = [...SKIN_SCHEME_ANCHORS, ...SKIN_SHADOW_ANCHORS, ...SKIN_SCALAR_ANCHORS]
+const SHADOW_ANCHORS = new Set<string>(SKIN_SHADOW_ANCHORS)
 const SCHEME_ANCHORS = new Set<string>(SKIN_SCHEME_ANCHORS)
+
+function anchorShape(name: string): string {
+  if (SHADOW_ANCHORS.has(name)) return '`{geometry, light, dark}`'
+  return SCHEME_ANCHORS.has(name) ? '`{light, dark}`' : 'single value'
+}
+
 const BASE_TOKENS = anchorTokenDefinitions(BASE_SKIN)
 const COLOR_TOKENS = {...BASE_TOKENS, ...DERIVED_COLOR_TOKENS}
 const COLOR_NAMES = new Set<string>(manifest.color)
@@ -37,7 +45,7 @@ function escapeCell(value: string): string {
 function anchorTable(): string {
   const sections = SKIN_ANCHOR_GROUPS.map((group) => {
     const rows = ALL_ANCHORS.filter((name) => SKIN_ANCHOR_DOCS[name].group === group).map((name) => {
-      const shape = SCHEME_ANCHORS.has(name) ? '`{light, dark}`' : 'single value'
+      const shape = anchorShape(name)
       return `| \`--${name}\` | ${shape} | ${escapeCell(SKIN_ANCHOR_DOCS[name].description)} |`
     })
     return `### ${group}\n\n| anchor | shape | meaning |\n| --- | --- | --- |\n${rows.join('\n')}\n`
@@ -76,7 +84,7 @@ ${skinTable()}
 ${anchorTable()}
 ## Rules
 
-- Colour and shadow anchors are \`{light, dark}\` pairs, so a skin is complete for both schemes by construction. A colour anchor is emitted as one \`light-dark()\` declaration. A shadow anchor is emitted as one geometry with a \`light-dark()\` colour in each layer, so its two halves may differ only in colour; \`gen:tokens\` fails otherwise.
+- Colour anchors are \`{light, dark}\` pairs and shadow anchors are \`{geometry, light, dark}\`, so a skin is complete for both schemes by construction. A colour anchor is emitted as one \`light-dark()\` declaration; a shadow anchor as its geometry followed by a \`light-dark()\` colour, since \`light-dark()\` takes only colours.
 - The skin class always lands on the same element as the colour-scheme class. That co-location is load-bearing: the production build lowers \`light-dark()\` into helper custom properties that resolve at the declaring element.
 - Fills, borders and the soft status tints are derived from the anchors with \`color-mix()\` and declared in every skin block, so they follow the skin wherever its class lands, a descendant included.
 - ${CLOSED_SET_RULE}

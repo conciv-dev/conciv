@@ -20,10 +20,10 @@
   --chat-success: light-dark(#077a37, #6fbf8b);
   --chat-warn: light-dark(#875e00, #e4b750);
   --chat-on-color: light-dark(#ffffff, #1c1515);
-  --chat-shadow-sm: 0 2px 10px light-dark(rgba(15, 18, 24, 0.14), rgba(0, 0, 0, 0.5));
-  --chat-shadow-lg: 0 16px 44px light-dark(rgba(15, 18, 24, 0.18), rgba(0, 0, 0, 0.6));
   --chat-syntax-function: light-dark(#7a4a1f, #d8b48a);
   --chat-syntax-constant: light-dark(#1f5a85, #9fb8d0);
+  --chat-shadow-sm: 0 2px 10px light-dark(rgba(15, 18, 24, 0.14), rgba(0, 0, 0, 0.5));
+  --chat-shadow-lg: 0 16px 44px light-dark(rgba(15, 18, 24, 0.18), rgba(0, 0, 0, 0.6));
   --chat-font: 'Source Sans 3', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   --chat-font-display: 'Archivo', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --chat-mono: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
@@ -58,10 +58,10 @@
   --chat-success: light-dark(#007444, #5fd39a);
   --chat-warn: light-dark(#815a00, #d4ac52);
   --chat-on-color: light-dark(#ffffff, #04120b);
-  --chat-shadow-sm: 0 1px 2px light-dark(rgba(20, 24, 22, 0.28), rgba(0, 0, 0, 0.7));
-  --chat-shadow-lg: 0 10px 30px light-dark(rgba(20, 24, 22, 0.24), rgba(0, 0, 0, 0.72));
   --chat-syntax-function: light-dark(#7a5a00, #d4c27a);
   --chat-syntax-constant: light-dark(#1f5f6b, #8fc6c0);
+  --chat-shadow-sm: 0 1px 2px light-dark(rgba(20, 24, 22, 0.28), rgba(0, 0, 0, 0.7));
+  --chat-shadow-lg: 0 10px 30px light-dark(rgba(20, 24, 22, 0.24), rgba(0, 0, 0, 0.72));
   --chat-font: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
   --chat-font-display: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
   --chat-mono: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;

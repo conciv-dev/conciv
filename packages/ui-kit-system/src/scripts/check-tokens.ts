@@ -1,6 +1,6 @@
 import {readFileSync} from 'node:fs'
 import {generatedOutputs} from './generated-outputs.ts'
-import {SKIN_SCHEME_ANCHORS} from '../skin-contract.ts'
+import {SKIN_SCHEME_ANCHORS, SKIN_SHADOW_ANCHORS} from '../skin-contract.ts'
 import {DERIVED_COLOR_TOKENS, LEGACY_TOKENS} from '../derived-tokens.ts'
 import manifest from '../token-manifest.json' with {type: 'json'}
 
@@ -26,7 +26,11 @@ function manifestErrors(tokensCss: string): string[] {
   const legacy = new Set(Object.keys(LEGACY_TOKENS))
   const known = new Set([...manifest.color, ...manifest.other])
   const unlisted = [...declaredNames(tokensCss)].filter((name) => !legacy.has(name) && !known.has(name))
-  const expectedColors = new Set<string>([...SKIN_SCHEME_ANCHORS, ...Object.keys(DERIVED_COLOR_TOKENS)])
+  const expectedColors = new Set<string>([
+    ...SKIN_SCHEME_ANCHORS,
+    ...SKIN_SHADOW_ANCHORS,
+    ...Object.keys(DERIVED_COLOR_TOKENS),
+  ])
   const listedColors = new Set(manifest.color)
   const missingColors = [...expectedColors].filter((name) => !listedColors.has(name))
   const extraColors = [...listedColors].filter((name) => !expectedColors.has(name))

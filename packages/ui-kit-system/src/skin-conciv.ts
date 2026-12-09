@@ -23,10 +23,12 @@ export const concivSkin: Skin = {
     'chat-success': {light: '#077a37', dark: '#6fbf8b'},
     'chat-warn': {light: '#875e00', dark: '#e4b750'},
     'chat-on-color': {light: '#ffffff', dark: '#1c1515'},
-    'chat-shadow-sm': {light: '0 2px 10px rgba(15, 18, 24, 0.14)', dark: '0 2px 10px rgba(0, 0, 0, 0.5)'},
-    'chat-shadow-lg': {light: '0 16px 44px rgba(15, 18, 24, 0.18)', dark: '0 16px 44px rgba(0, 0, 0, 0.6)'},
     'chat-syntax-function': {light: '#7a4a1f', dark: '#d8b48a'},
     'chat-syntax-constant': {light: '#1f5a85', dark: '#9fb8d0'},
+  },
+  shadows: {
+    'chat-shadow-sm': {geometry: '0 2px 10px', light: 'rgba(15, 18, 24, 0.14)', dark: 'rgba(0, 0, 0, 0.5)'},
+    'chat-shadow-lg': {geometry: '0 16px 44px', light: 'rgba(15, 18, 24, 0.18)', dark: 'rgba(0, 0, 0, 0.6)'},
   },
   scalars: {
     'chat-font': SANS,

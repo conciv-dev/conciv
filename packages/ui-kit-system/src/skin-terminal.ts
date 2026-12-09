@@ -21,10 +21,12 @@ export const terminalSkin: Skin = {
     'chat-success': {light: '#007444', dark: '#5fd39a'},
     'chat-warn': {light: '#815a00', dark: '#d4ac52'},
     'chat-on-color': {light: '#ffffff', dark: '#04120b'},
-    'chat-shadow-sm': {light: '0 1px 2px rgba(20, 24, 22, 0.28)', dark: '0 1px 2px rgba(0, 0, 0, 0.7)'},
-    'chat-shadow-lg': {light: '0 10px 30px rgba(20, 24, 22, 0.24)', dark: '0 10px 30px rgba(0, 0, 0, 0.72)'},
     'chat-syntax-function': {light: '#7a5a00', dark: '#d4c27a'},
     'chat-syntax-constant': {light: '#1f5f6b', dark: '#8fc6c0'},
+  },
+  shadows: {
+    'chat-shadow-sm': {geometry: '0 1px 2px', light: 'rgba(20, 24, 22, 0.28)', dark: 'rgba(0, 0, 0, 0.7)'},
+    'chat-shadow-lg': {geometry: '0 10px 30px', light: 'rgba(20, 24, 22, 0.24)', dark: 'rgba(0, 0, 0, 0.72)'},
   },
   scalars: {
     'chat-font': MONO,
