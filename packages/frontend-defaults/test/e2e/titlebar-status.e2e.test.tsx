@@ -5,18 +5,21 @@ import userEvent from '@testing-library/user-event'
 import {createFakeEngine} from '@internal/test-utils'
 import {mountShell, shellEngine} from '../utils/mount-shell.js'
 import {statusItemsPlugin} from '../utils/sample-plugins.js'
+import {ENGINE_OUTDATED_MESSAGE} from '../../src/shell/engine-notice.js'
 
 describe('status items in the address bar', () => {
-  test('plugin items sit in the status group by tone, show their card on hover, take Tab in turn, fold on Escape, run on click, and an item that goes away takes its card', async () => {
+  test('core and plugin items sit in the status group by tone, an older engine first, show their card on hover, take Tab in turn, fold on Escape, run on click, and an item that goes away takes its card', async () => {
     const user = userEvent.setup()
     const engine = shellEngine(createFakeEngine())
+    engine.version('0.0.1')
     await mountShell({engine, plugins: [statusItemsPlugin]})
 
     const status = await screen.findByRole('group', {name: 'Status'})
     const card = page.getByRole('group', {name: 'Status'}).getByRole('group')
+    const outdated = await within(status).findByRole('button', {name: ENGINE_OUTDATED_MESSAGE})
     const recording = within(status).getByRole('button', {name: 'Recording the page'})
     const tests = within(status).getByRole('button', {name: 'Tests pass'})
-    expect(within(status).getAllByRole('button')).toEqual([recording, tests])
+    expect(within(status).getAllByRole('button')).toEqual([outdated, recording, tests])
     await user.hover(recording)
     await expect.element(card).toHaveTextContent('Recording the page')
     await expect.element(card).toHaveTextContent('Stop recording')
