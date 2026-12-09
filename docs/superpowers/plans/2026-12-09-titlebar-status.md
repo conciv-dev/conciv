@@ -62,7 +62,7 @@ export const HoverCard: {
 **Motion (the mockup's `show()` / `hide()`, translated):**
 
 - Moving to another trigger while open: the positioner transitions `transform` (zag's `--x` / `--y`) over 300 ms `power3.out`; the content box transitions `width` / `height` from `--card-width` / `--card-height` (a `ResizeObserver` on the content, the navigation menu's idea) over the same; the content's children fade from 0.2 to 1 over 180 ms `power1.out` (`element.animate`). No transition while the card opens from closed.
-- First open and close: the kit's existing pop and close. The mockup's own values are open `y −6, scale 0.96 → 0, 1; 240 ms power3.out; 80 ms delay` and close `opacity 0, y −4; 160 ms power2.in`; if the kit's differ visibly when Fable compares, Fable asks Omri.
+- First open and close (decision 17): the tooltip's `popIn` / `popOut` from `packages/ui-kit-system/src/tooltip-motion.ts`, as `TooltipGroup` uses them; close plays `popOut` before the content hides. Reduced motion: none.
 
 - [ ] **Step 1: Write the failing test** `hover-card.e2e.test.tsx`: the test from commit `1f28f39ec8` (`hover-card-group.e2e.test.tsx`) on the compound parts (`HoverCard.Root` with two `HoverCard.Trigger value`s and a `HoverCard.Content aria-label="Status" role="group"` whose child reads the context's `triggerValue`; the "Tap Beta" button calls the context's `setTriggerValue('b')` then `setOpen(true)`); same assertions. The budget stays 17: the file replaces `hover-card-group.e2e.test.tsx`.
 - [ ] **Step 2 (Fable): run it before the code; expect FAIL.**
@@ -122,7 +122,7 @@ No union, no `action`. The TSDoc and docs example is Omri's snippet verbatim:
 - Click (and Enter / Space): `run` through `Promise.try(...).catch(log.error)` as composer pills do; an item without `run` opens its card (`setTriggerValue(item.id)`, `setOpen(true)`).
 - No items: no group.
 
-- [ ] **Step 1: Rewrite the journey** (one describe, one test). `statusItemsPlugin` adds `{id: 'tests', label: 'Tests pass', icon: <an existing check or flask IconName>, tone: 'success', run}` as an object (`run` throws on its first call, then appends `<p>Tests opened</p>` to `document.body`), and `() => shown() ? {id: 'rec', label: 'Recording the page', icon: <an existing circle IconName>, tone: 'danger', description: 'Stop recording', run: () => setShown(false)} : undefined` as a function. The test: both buttons in tone order (danger first, by accessible name); hovering one shows a `group` whose text has its label and description; Tab moves between the two buttons; Escape closes the card; clicking `Tests pass` twice shows "Tests opened"; clicking `Recording the page` removes it and the card; the address combobox `Widget URL`, clicked, has its whole value selected (`toHaveSelection(<the literal full address>)`).
+- [ ] **Step 1: Rewrite the journey** (one describe, one test). `statusItemsPlugin` adds `{id: 'tests', label: 'Tests pass', icon: <an existing check or flask IconName>, tone: 'success', run}` as an object (`run` throws on its first call, then appends `<p>Tests opened</p>` to `document.body`), and `() => shown() ? {id: 'rec', label: 'Recording the page', icon: <an existing circle IconName>, tone: 'danger', description: 'Stop recording', run: () => setShown(false)} : undefined` as a function. The test: both buttons in tone order (danger first, by accessible name); hovering one shows a `group` whose text has its label and description; Tab moves between the two buttons; Escape closes the card; clicking `Tests pass` twice shows "Tests opened"; clicking `Recording the page` removes it and the card. (The address selection check belongs to Task 5: clicking the address never selected it, before this branch too.)
 - [ ] **Step 2 (Fable): run it before the code; expect FAIL.**
 - [ ] **Step 3: Implement.**
 - [ ] **Step 4: Lane runs typecheck and lint; Fable runs the journey and the package gates: PASS.**
@@ -160,9 +160,10 @@ No union, no `action`. The TSDoc and docs example is Omri's snippet verbatim:
 **Files:** `packages/frontend-defaults/src/shell/address-bar.tsx`
 
 - [ ] **Step 1: Implement** the mockup's `centredX()`, `startEditing`, `stopEditing`: at rest only the last part (`HERE`) centred on the whole bar, max width the bar minus twice the wider side (measured with `@solid-primitives/resize-observer`), truncating at the end; on focus it slides to the input's start over 340 ms `power3.out` while the focus ring fades in over 200 ms, then the input shows the full address, all selected, scrolled to the start (`setSelectionRange(0, length, 'backward')`, `scrollLeft = 0`); on blur, Escape or Enter it slides back from the input's start to the centre over 380 ms `power3.inOut` and the ring fades out over 200 ms. Rename keeps `NameField`.
-- [ ] **Step 2: Lane runs typecheck and lint; Fable runs the titlebar journey and the gates: PASS.**
-- [ ] **Step 3 (Fable): compare with the mockup** in Chrome and Firefox, narrow panel, group dealt out over the address.
-- [ ] **Step 4: Commit** `feat(frontend-defaults): the address is centred, Safari style`.
+- [ ] **Step 2: Add to the titlebar journey, before the code:** the address combobox `Widget URL`, clicked, has its whole value selected (`toHaveSelection('workspace/chat/new-session')`). Fable runs it before the code: FAIL.
+- [ ] **Step 3: Lane runs typecheck and lint; Fable runs the titlebar journey and the gates: PASS.**
+- [ ] **Step 4 (Fable): compare with the mockup** in Chrome and Firefox, narrow panel, group dealt out over the address.
+- [ ] **Step 5: Commit** `feat(frontend-defaults): the address is centred, Safari style`.
 
 ### Task 6: Whole branch (Fable)
 

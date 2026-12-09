@@ -56,3 +56,6 @@ have such messages that shift the layout". It comes from `PanelNotices`
     the group out and shows its card; Escape folds the group; leaving it folds it after the mockup's pause. The
     timings and easings are the mockup's GSAP values, translated (`index.html` `rest()`, `expand()`, `collapse()`,
     `show()`, `hide()`, `dwell()`, `scheduleCollapse()`).
+17. **The hover card opens and closes with the tooltip's motion (2026-12-10).** Not `anim-popup-in` and not the
+    mockup's values: the kit's `popIn` / `popOut` from `tooltip-motion.ts` (open 160 ms, close 128 ms).
+18. **`busy` stays `aria-busy` only for now (2026-12-10).** How a busy item looks comes later.
