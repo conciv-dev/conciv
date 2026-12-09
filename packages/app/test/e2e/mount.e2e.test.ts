@@ -288,7 +288,7 @@ describe('the host page hands the widget an engine', () => {
     onTestFinished(() => printed.mockRestore())
     const printedNote = (message: string) =>
       printed.mock.calls.some((args) =>
-        args.some((arg) => typeof arg === 'object' && arg !== null && Reflect.get(arg, 'message') === message),
+        args.some((arg) => typeof arg === 'object' && arg !== null && 'message' in arg && arg.message === message),
       )
     widgetLogs.get('second')?.error({message: 'a note its engine never took', action: 'note', widget: 'second'})
     other.unmount()
