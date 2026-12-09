@@ -289,8 +289,8 @@ catalogs:
       specifier: ^0.23.1
       version: 0.23.1
     '@tanstack/query-core':
-      specifier: 5.108.6
-      version: 5.108.6
+      specifier: 5.108.7
+      version: 5.108.7
     '@tanstack/query-db-collection':
       specifier: 1.5.4
       version: 1.5.4
@@ -298,11 +298,11 @@ catalogs:
       specifier: ^0.10.13
       version: 0.10.13
     '@tanstack/react-query':
-      specifier: 5.108.6
-      version: 5.108.6
+      specifier: 5.108.7
+      version: 5.108.7
     '@tanstack/react-query-devtools':
-      specifier: 5.108.6
-      version: 5.108.6
+      specifier: 5.108.7
+      version: 5.108.7
     '@tanstack/react-router':
       specifier: 1.170.46
       version: 1.170.46
@@ -331,8 +331,8 @@ catalogs:
       specifier: 0.24.0
       version: 0.24.0
     '@tanstack/solid-query':
-      specifier: 5.108.6
-      version: 5.108.6
+      specifier: 5.108.7
+      version: 5.108.7
     '@tanstack/solid-router':
       specifier: 1.170.43
       version: 1.170.43
@@ -742,7 +742,7 @@ packageExtensionsChecksum: sha256-yr0bFk6ayNTVvBr8VN0Oyxj6te/08Jo6BI6ku8OsfpU=
 
 patchedDependencies:
   '@tanstack/router-core@1.171.39': 7306ecb1c231198a2b6f70fb3e2b279deabce2ec86899e006a574f20d8b4e2a6
-  '@tanstack/solid-query@5.108.6': fc12bd290c89be945305abd15d06cfd664638725220c9979c94a1c35b8086a5c
+  '@tanstack/solid-query@5.108.7': fc12bd290c89be945305abd15d06cfd664638725220c9979c94a1c35b8086a5c
   react-grab@0.2.0: e0153f2086f0d5b49d6b4f9c136b305de38b4544ec7db4e3748a2d0db72f8d57
 
 importers:
@@ -1014,7 +1014,7 @@ importers:
         version: 4.5.0(react@19.3.1)(shiki@4.6.0)(solid-js@1.9.20)(svelte@5.57.3(@typescript-eslint/types@8.72.1))
       '@tanstack/react-query':
         specifier: 'catalog:'
-        version: 5.108.6(@types/react@19.3.0)(react@19.3.1)
+        version: 5.108.7(@types/react@19.3.0)(react@19.3.1)
       '@tanstack/react-router':
         specifier: 'catalog:'
         version: 1.170.46(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -2974,7 +2974,7 @@ importers:
         version: 2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8))(effect@4.1.5)
       '@orpc/tanstack-query':
         specifier: 'catalog:'
-        version: 2.0.0-beta.53(@tanstack/query-core@5.108.6)(crossws@0.4.17(srvx@1.0.8))
+        version: 2.0.0-beta.53(@tanstack/query-core@5.108.7)(crossws@0.4.17(srvx@1.0.8))
       '@solid-primitives/event-listener':
         specifier: 'catalog:'
         version: 2.4.6(solid-js@1.9.20)
@@ -2995,10 +2995,10 @@ importers:
         version: 0.23.1
       '@tanstack/query-core':
         specifier: 'catalog:'
-        version: 5.108.6
+        version: 5.108.7
       '@tanstack/solid-query':
         specifier: 'catalog:'
-        version: 5.108.6(patch_hash=fc12bd290c89be945305abd15d06cfd664638725220c9979c94a1c35b8086a5c)(solid-js@1.9.20)
+        version: 5.108.7(patch_hash=fc12bd290c89be945305abd15d06cfd664638725220c9979c94a1c35b8086a5c)(solid-js@1.9.20)
       defu:
         specifier: 'catalog:'
         version: 6.1.7
@@ -3465,7 +3465,7 @@ importers:
         version: 1.1.0
       '@tanstack/solid-query':
         specifier: 'catalog:'
-        version: 5.108.6(patch_hash=fc12bd290c89be945305abd15d06cfd664638725220c9979c94a1c35b8086a5c)(solid-js@1.9.20)
+        version: 5.108.7(patch_hash=fc12bd290c89be945305abd15d06cfd664638725220c9979c94a1c35b8086a5c)(solid-js@1.9.20)
       '@zumer/snapdom':
         specifier: 'catalog:'
         version: 3.3.3
@@ -4670,10 +4670,10 @@ importers:
         version: 0.10.13(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(csstype@3.2.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(solid-js@1.9.20)
       '@tanstack/react-query':
         specifier: 'catalog:'
-        version: 5.108.6(@types/react@19.3.0)(react@19.3.1)
+        version: 5.108.7(@types/react@19.3.0)(react@19.3.1)
       '@tanstack/react-query-devtools':
         specifier: 'catalog:'
-        version: 5.108.6(@tanstack/react-query@5.108.6(@types/react@19.3.0)(react@19.3.1))(@types/react@19.3.0)(react@19.3.1)
+        version: 5.108.7(@tanstack/react-query@5.108.7(@types/react@19.3.0)(react@19.3.1))(@types/react@19.3.0)(react@19.3.1)
       '@tanstack/react-router':
         specifier: 'catalog:'
         version: 1.170.46(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -13320,9 +13320,6 @@ packages:
     resolution: {integrity: sha512-ROZj19aPPGYebeRPhFZNRlqNaR2e4vkcLbgiXfbi5uJu8WiW/etsYmkcAcoSQRGOwGZbbioWRX7xssewDRVRhw==}
     engines: {node: '>=20'}
 
-  '@tanstack/query-core@5.108.6':
-    resolution: {integrity: sha512-HvF8gQzWHTd3rSQcY/0wa11qeeCXSd5AOiqzJGiE6tSnA81Y61/aEgt9j94FcBPscMNof+ViDnWPBCOOrxW2fw==}
-
   '@tanstack/query-core@5.108.7':
     resolution: {integrity: sha512-xtKF9iDnfshAv9PCytGLAjt7CmZASPhDLa+7CacrrvvAo4ZEMyIlYxM0hcXHsWjoMzbLuPlqcgungQibpaDsyA==}
 
@@ -13336,8 +13333,8 @@ packages:
       typescript:
         optional: true
 
-  '@tanstack/query-devtools@5.108.6':
-    resolution: {integrity: sha512-ZiUJ37P0Hv61wOffAYwtFb7XqMZd7m0jB0lvIlmtDd90Iaw07iaAGftv2qCyCNeTNOSZhKrejlvg5ClwGr6uQA==}
+  '@tanstack/query-devtools@5.108.7':
+    resolution: {integrity: sha512-DgiE1iKQII3hkONq63F44HsZr+QJ0O/TZSyECP55onl/t5KiiOqjJP7r0sJwBH9UKAOVbZf7ezp4DjIf/VgkKA==}
 
   '@tanstack/react-devtools@0.10.13':
     resolution: {integrity: sha512-r0cdB/14+st2Vxl/1Bodlyq4VC8pf9SykLQDYbGHDc1+V146WQo5B3KlYLkfyxD9Q/6+9NPRQHZyl8fvZVMdRA==}
@@ -13357,19 +13354,10 @@ packages:
       '@tanstack/react-start':
         optional: true
 
-  '@tanstack/react-query-devtools@5.108.6':
-    resolution: {integrity: sha512-x1wxYPfkcwzw1K7jUji3KqpZl4XloMuGw5WR1IcbjprsPohfRJJFyqA+TJo9Ej+r8aC8Ld+Sl5apHOzjt9CDMg==}
+  '@tanstack/react-query-devtools@5.108.7':
+    resolution: {integrity: sha512-o4yU7DBNK0ep/lsuuNi6qIPZH/eGhCl6IDI1p5Cg7YUsGKQR/JQyUx78+l7L01pG53PuBdaR6HZczrOwkFfC6w==}
     peerDependencies:
-      '@tanstack/react-query': ^5.108.6
-      '@types/react': ^18 || ^19
-      react: ^18 || ^19
-    peerDependenciesMeta:
-      '@types/react':
-        optional: true
-
-  '@tanstack/react-query@5.108.6':
-    resolution: {integrity: sha512-kPEd8Vx2KoF80G7PhIdTJ3FHGGLtg9lUgIH4E92HlxCCIit8sa3GuKejEo4V2jezU7ebv3rmRuKMinAYXz+jPA==}
-    peerDependencies:
+      '@tanstack/react-query': ^5.108.7
       '@types/react': ^18 || ^19
       react: ^18 || ^19
     peerDependenciesMeta:
@@ -13562,8 +13550,8 @@ packages:
     peerDependencies:
       solid-js: 1.9.20
 
-  '@tanstack/solid-query@5.108.6':
-    resolution: {integrity: sha512-ivZKOhCRkkTtR6l1I/ZaUlfV4uBxFvDkhE5aXGiAdwht/LfvJyt7Lvl9oSEg06fUB6BsIl+8j5fYm9N1jweQrg==}
+  '@tanstack/solid-query@5.108.7':
+    resolution: {integrity: sha512-g1Fz6holwuB8mNTNtqYsjCOs4/pQJSweLGvxNT+SQoxRkTCitrEX5uTwHfHkSpHgs6g66zZwlJdN0HjrBNYbVw==}
     peerDependencies:
       solid-js: 1.9.20
 
@@ -24917,13 +24905,13 @@ snapshots:
       '@standard-server/shared': 0.16.0
       type-fest: 5.10.0
 
-  '@orpc/tanstack-query@2.0.0-beta.53(@tanstack/query-core@5.108.6)(crossws@0.4.17(srvx@1.0.8))':
+  '@orpc/tanstack-query@2.0.0-beta.53(@tanstack/query-core@5.108.7)(crossws@0.4.17(srvx@1.0.8))':
     dependencies:
       '@orpc/client': 2.0.0-beta.53
       '@orpc/contract': 2.0.0-beta.53
       '@orpc/openapi': 2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8))
       '@orpc/shared': 2.0.0-beta.53
-      '@tanstack/query-core': 5.108.6
+      '@tanstack/query-core': 5.108.7
     transitivePeerDependencies:
       - '@scalar/api-reference'
       - '@types/swagger-ui'
@@ -28113,8 +28101,6 @@ snapshots:
       '@tanstack/devtools-event-client': 0.5.0
       '@tanstack/store': 0.11.2
 
-  '@tanstack/query-core@5.108.6': {}
-
   '@tanstack/query-core@5.108.7': {}
 
   '@tanstack/query-db-collection@1.5.4(@tanstack/db@1.0.0-rc.1.7(typescript@7.0.2))(@tanstack/query-core@5.108.7)(typescript@7.0.2)':
@@ -28125,14 +28111,14 @@ snapshots:
     optionalDependencies:
       typescript: 7.0.2
 
-  '@tanstack/query-devtools@5.108.6':
+  '@tanstack/query-devtools@5.108.7':
     dependencies:
       '@kobalte/core': 0.13.15(solid-js@1.9.20)
       '@solid-primitives/keyed': 1.5.3(solid-js@1.9.20)
       '@solid-primitives/resize-observer': 2.2.0(solid-js@1.9.20)
       '@solid-primitives/storage': 1.3.11(solid-js@1.9.20)
       '@tanstack/match-sorter-utils': 9.2.6
-      '@tanstack/query-core': 5.108.6
+      '@tanstack/query-core': 5.108.7
       '@tanstack/solid-virtual': 3.13.59(solid-js@1.9.20)
       solid-js: 1.9.20
       solid-transition-group: 0.2.3(solid-js@1.9.20)
@@ -28161,17 +28147,10 @@ snapshots:
     transitivePeerDependencies:
       - react-dom
 
-  '@tanstack/react-query-devtools@5.108.6(@tanstack/react-query@5.108.6(@types/react@19.3.0)(react@19.3.1))(@types/react@19.3.0)(react@19.3.1)':
+  '@tanstack/react-query-devtools@5.108.7(@tanstack/react-query@5.108.7(@types/react@19.3.0)(react@19.3.1))(@types/react@19.3.0)(react@19.3.1)':
     dependencies:
-      '@tanstack/query-devtools': 5.108.6
-      '@tanstack/react-query': 5.108.6(@types/react@19.3.0)(react@19.3.1)
-      react: 19.3.1
-    optionalDependencies:
-      '@types/react': 19.3.0
-
-  '@tanstack/react-query@5.108.6(@types/react@19.3.0)(react@19.3.1)':
-    dependencies:
-      '@tanstack/query-core': 5.108.6
+      '@tanstack/query-devtools': 5.108.7
+      '@tanstack/react-query': 5.108.7(@types/react@19.3.0)(react@19.3.1)
       react: 19.3.1
     optionalDependencies:
       '@types/react': 19.3.0
@@ -28547,9 +28526,9 @@ snapshots:
       '@tanstack/solid-store': 0.11.2(solid-js@1.9.20)
       solid-js: 1.9.20
 
-  '@tanstack/solid-query@5.108.6(patch_hash=fc12bd290c89be945305abd15d06cfd664638725220c9979c94a1c35b8086a5c)(solid-js@1.9.20)':
+  '@tanstack/solid-query@5.108.7(patch_hash=fc12bd290c89be945305abd15d06cfd664638725220c9979c94a1c35b8086a5c)(solid-js@1.9.20)':
     dependencies:
-      '@tanstack/query-core': 5.108.6
+      '@tanstack/query-core': 5.108.7
       solid-js: 1.9.20
 
   '@tanstack/solid-router@1.170.43(solid-js@1.9.20)':
