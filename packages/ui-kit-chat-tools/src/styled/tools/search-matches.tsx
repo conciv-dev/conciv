@@ -15,7 +15,7 @@ const FILE_PATH = `min-w-0 truncate text-chat-xs ${MATCH_LINE} font-chat-mono te
 const FILE_COUNT = `flex-none text-chat-2xs leading-none font-chat-mono text-chat-dim`
 const MATCH_ROW = 'flex items-start gap-2 min-w-0'
 const LINE_NUMBER = `flex-none w-8 text-end tabular-nums text-chat-2xs ${MATCH_LINE} font-chat-mono text-chat-faint`
-const SNIPPET = `min-w-0 flex-1 overflow-hidden ${MATCH_LINE} diffs-line-4.5 mask-fade-right`
+const SNIPPET = `min-w-0 flex-1 overflow-hidden ${MATCH_LINE} diffs-line-4.5 mask-fade-right [--diffs-overflow-override:clip]`
 const GROUPS = 'flex flex-col min-w-0'
 
 export function parseSearchMatches(text: string): SearchMatch[] {

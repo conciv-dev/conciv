@@ -9,7 +9,7 @@ Solid components that create `@pierre/diffs` `File` / `FileDiff` instances on a 
 - `file-diff.tsx`, `code-block.tsx`, `patch-diff.tsx`: the three components (two files, one file, a patch parsed with `getSingularPatch`), each on `syncRender` (`render-sync.ts`).
 - `code-stream.tsx`: `SolidCodeStream` (`file`, `options` (`BaseCodeOptions`), `class`, `plainClass`, `style`), code that grows while it streams, through `FileStream` into a `<div>` it renders.
 - `highlighter.ts`: `withHighlights` (sets `preferredHighlighter: 'highlights'` on the options) and `preloadCodeHighlighter` (loads the Highlights backend with one theme, a rejection logged with `log.warn`).
-- `scrollable-code.ts`: `withScrollableCode` (adds an `onPostRender` that gives each `code[data-code]` column in the shadow root `tabindex=0`, `role=region` and an `aria-label` naming its lines, then calls the caller's `onPostRender`), so a keyboard can scroll a column that overflows.
+- `scrollable-code.ts`: `withScrollableCode` (adds an `onPostRender` that gives each `code[data-code]` column in the shadow root whose lines overflow (`scrollWidth > clientWidth` or `scrollHeight > clientHeight`) `tabindex=0`, `role=region` and an `aria-label` naming its lines, removes the three from a column that no longer overflows, then calls the caller's `onPostRender`), so a keyboard can scroll a column that overflows. Overflow is read on each render only; a resize alone does not update it.
 - `solid-diffs.tsx`: the entry; also re-exports `createCSSVariablesTheme`, `registerCustomTheme` and a few types from `@pierre/diffs`.
 - `jsx.d.ts`: declares the `diffs-container` intrinsic element.
 

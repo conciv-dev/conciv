@@ -10,11 +10,21 @@ function codeColumnLabel(code: Element): string {
   return CODE_COLUMN_LABELS.find(([attribute]) => code.hasAttribute(attribute))?.[1] ?? 'Code'
 }
 
-function makeCodeColumnsFocusable(node: HTMLElement): void {
+function overflows(code: Element): boolean {
+  return code.scrollWidth > code.clientWidth || code.scrollHeight > code.clientHeight
+}
+
+function makeOverflowingCodeColumnsFocusable(node: HTMLElement): void {
   for (const code of node.shadowRoot?.querySelectorAll('code[data-code]') ?? []) {
-    code.setAttribute('tabindex', '0')
-    code.setAttribute('role', 'region')
-    code.setAttribute('aria-label', codeColumnLabel(code))
+    if (overflows(code)) {
+      code.setAttribute('tabindex', '0')
+      code.setAttribute('role', 'region')
+      code.setAttribute('aria-label', codeColumnLabel(code))
+    } else {
+      code.removeAttribute('tabindex')
+      code.removeAttribute('role')
+      code.removeAttribute('aria-label')
+    }
   }
 }
 
@@ -22,7 +32,7 @@ export function withScrollableCode<Options extends PostRenderOptions>(options: O
   return {
     ...options,
     onPostRender: (node: HTMLElement, ...rest: never[]) => {
-      makeCodeColumnsFocusable(node)
+      makeOverflowingCodeColumnsFocusable(node)
       return options.onPostRender?.(node, ...rest)
     },
   }
