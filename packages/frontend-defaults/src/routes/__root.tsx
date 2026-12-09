@@ -342,6 +342,7 @@ function RootChrome(props: {
     sheet,
     dock,
     stored: {size: kept.size, sheet: kept.sheet, dockWidth: kept.dockWidth, dockHeight: kept.dockHeight},
+    isOpen: panelOpen,
     open: () => void panel.open(),
     close: () => void panel.close(),
   })

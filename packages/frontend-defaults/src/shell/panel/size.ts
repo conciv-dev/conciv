@@ -73,6 +73,7 @@ export function createPanelSize(options: {
   sheet: Accessor<boolean>
   dock: Pick<DockHost, 'drawer' | 'size' | 'minSize'>
   stored: {size: Kept<Size>; sheet: Kept<number>; dockWidth: Kept<number>; dockHeight: Kept<number>}
+  isOpen: Accessor<boolean>
   open: () => void
   close: () => void
 }) {
@@ -171,13 +172,12 @@ export function createPanelSize(options: {
     else stored.dockHeight.set(Math.round(next.height))
   }
 
-  const gesture: {mode: ResizeMode | null; closed: boolean} = {mode: null, closed: false}
+  const gesture: {mode: ResizeMode | null} = {mode: null}
 
-  function followCollapse(below: boolean): void {
-    if (below === gesture.closed) return
-    gesture.closed = below
-    if (below) options.close()
-    else options.open()
+  function showWhen(wanted: boolean): void {
+    if (wanted === options.isOpen()) return
+    if (wanted) options.open()
+    else options.close()
   }
 
   const api = useFloatingPanel({
@@ -197,23 +197,22 @@ export function createPanelSize(options: {
       const save = change.source === 'agent'
       const look = mode()
       if (!save && !api().resizing) {
+        const pressed = gesture.mode !== null
         gesture.mode = null
         currentStore(look).discard()
-        followCollapse(false)
+        if (pressed) showWhen(true)
         return
       }
       if (!save) gesture.mode ??= look
       if (!save && (gesture.mode !== look || !layout.knowsWindow())) return
       setSize(look, details.size)
       if (save) currentStore(look).save()
-      else followCollapse(collapses(look, details.size))
+      else showWhen(!collapses(look, details.size))
     },
-    onSizeChangeEnd() {
+    onSizeChangeEnd(details) {
       const look = gesture.mode ?? mode()
-      const closed = gesture.closed
       gesture.mode = null
-      gesture.closed = false
-      if (closed) currentStore(look).discard()
+      if (collapses(look, details.size)) currentStore(look).discard()
       else currentStore(look).save()
     },
   })
