@@ -25,26 +25,26 @@ const HOST_WIDGET_SETTINGS = [
   `}`,
 ]
 
-function pageMount(logLevel: LogLevel, logRedact: boolean): string[] {
+function pageMount(logLevel: LogLevel): string[] {
   return [
     `if (typeof document !== 'undefined' && !document.querySelector(${JSON.stringify(DOCK_SCRIPT_SELECTOR)}))`,
-    `  mountConciv({logLevel: ${JSON.stringify(logLevel)}, logRedact: ${JSON.stringify(logRedact)}}).catch(logWidgetFailure)`,
+    `  mountConciv({logLevel: ${JSON.stringify(logLevel)}}).catch(widgetFailure(${JSON.stringify(logLevel)}))`,
   ]
 }
 
-function dockRenderer(logLevel: LogLevel, logRedact: boolean): string[] {
+function dockRenderer(logLevel: LogLevel): string[] {
   return [
     `export default function concivDockRenderer(context) {`,
     `  const entry = context.current`,
     `  const settings = {...hostWidgetSettings(), launcher: false, defaultOpen: true, surface: 'dock'}`,
     `  const engineToken = () => context.rpc.call('conciv:engine-token')`,
-    `  const conciv = createConciv({id: 'conciv', settings, engineToken, logLevel: ${JSON.stringify(logLevel)}, logRedact: ${JSON.stringify(logRedact)}})`,
+    `  const conciv = createConciv({id: 'conciv', settings, engineToken, logLevel: ${JSON.stringify(logLevel)}})`,
     `  const setInert = (inert) => {`,
     `    if (entry.domElements.panel) entry.domElements.panel.inert = inert`,
     `  }`,
     `  const mount = (panel) => {`,
     `    panel.inert = !entry.isActive`,
-    `    conciv.mount(panel).catch(logWidgetFailure)`,
+    `    conciv.mount(panel).catch(widgetFailure(${JSON.stringify(logLevel)}))`,
     `  }`,
     `  entry.events.on('entry:activated', () => setInert(false))`,
     `  entry.events.on('entry:deactivated', () => setInert(true))`,
@@ -63,7 +63,6 @@ export type WidgetModuleOptions = {
   readonly apiBase: string | undefined
   readonly embedEntry: string
   readonly logLevel: LogLevel
-  readonly logRedact: boolean
 }
 
 function widgetModuleSource(surface: 'page' | 'dock', options: WidgetModuleOptions): string {
@@ -73,11 +72,11 @@ function widgetModuleSource(surface: 'page' | 'dock', options: WidgetModuleOptio
       : [`if (typeof window !== 'undefined') window.__CONCIV_API_BASE__ ??= ${JSON.stringify(options.apiBase)}`]
   return [
     `import {${surface === 'dock' ? 'createConciv' : 'mountConciv'}} from ${JSON.stringify(options.embedEntry)}`,
-    `import {logWidgetFailure} from ${JSON.stringify(WIDGET_START_SPECIFIER)}`,
+    `import {widgetFailure} from ${JSON.stringify(WIDGET_START_SPECIFIER)}`,
     ...apiBaseLine,
     ...(surface === 'dock'
-      ? [...HOST_WIDGET_SETTINGS, ...dockRenderer(options.logLevel, options.logRedact)]
-      : pageMount(options.logLevel, options.logRedact)),
+      ? [...HOST_WIDGET_SETTINGS, ...dockRenderer(options.logLevel)]
+      : pageMount(options.logLevel)),
     '',
   ].join('\n')
 }

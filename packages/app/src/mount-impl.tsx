@@ -1,4 +1,5 @@
-import {log} from '@internal/log'
+import type {PlainLog} from '@internal/log'
+import type {WidgetLog} from '@internal/log/client'
 import {untrack} from 'solid-js'
 import {render} from 'solid-js/web'
 import {makeEventListener} from '@solid-primitives/event-listener'
@@ -36,7 +37,7 @@ function metaContent(name: string): string {
   return document.querySelector<HTMLMetaElement>(`meta[name="${name}"]`)?.content ?? ''
 }
 
-function queryCore(): string {
+function queryCore(log: PlainLog): string {
   const raw = new URLSearchParams(window.location.search).get('core')
   if (!raw) return ''
   try {
@@ -48,8 +49,8 @@ function queryCore(): string {
   return ''
 }
 
-function resolveApiBase(): string {
-  return window.__CONCIV_API_BASE__ ?? (metaContent('conciv-api-base') || queryCore()) ?? ''
+function resolveApiBase(log: PlainLog): string {
+  return window.__CONCIV_API_BASE__ ?? (metaContent('conciv-api-base') || queryCore(log)) ?? ''
 }
 
 function isSettingsInit(value: unknown): value is ConcivSettingsInit {
@@ -136,8 +137,8 @@ function createShadowRoot(host: HTMLElement, surface: ConcivSurface): {root: Sha
   }
 }
 
-function initialApiBase(init: ConcivInit): string | undefined {
-  const apiBase = init.apiBase ?? resolveApiBase()
+function initialApiBase(init: ConcivInit, log: PlainLog): string | undefined {
+  const apiBase = init.apiBase ?? resolveApiBase(log)
   if (!apiBase && (init.plugins ?? []).length > 0) return undefined
   return apiBase
 }
@@ -150,33 +151,41 @@ function givenEngine(ref: NonNullable<ConcivInit['engine']>): MountEngine {
   return {engine: () => bound, dispose: () => undefined}
 }
 
-function mountEngine(init: ConcivInit): MountEngine {
+function mountEngine(init: ConcivInit, log: WidgetLog): MountEngine {
   if (init.engine !== undefined) return givenEngine(init.engine)
   return createBrowserEngine({
-    apiBase: initialApiBase(init),
+    apiBase: initialApiBase(init, log.log),
     tokenSource: init.engineToken,
     timings: init.timings?.engine,
+    logLayer: log.layer,
   })
 }
 
-export function claimWidgetTab(widget: string | undefined): Effect.Effect<ClaimedTab | undefined, never, Scope.Scope> {
+export function claimWidgetTab(
+  widget: string | undefined,
+  log: PlainLog,
+): Effect.Effect<ClaimedTab | undefined, never, Scope.Scope> {
   if (widget === undefined) return Effect.succeed(undefined)
   return claimBrowserTab({
     widget,
-    storage: readSessionStorage(),
+    storage: readSessionStorage(log),
     locks: typeof navigator === 'undefined' ? undefined : navigator.locks,
+    log,
   })
 }
 
-export function mountImpl(
-  init: ConcivInit,
-  el: HTMLElement,
-  widget: Deferred.Deferred<WidgetApi>,
-  claimed: ClaimedTab | undefined,
-): () => void {
+export type MountInput = {
+  readonly init: ConcivInit
+  readonly el: HTMLElement
+  readonly widget: Deferred.Deferred<WidgetApi>
+  readonly claimed: ClaimedTab | undefined
+  readonly log: WidgetLog
+}
+
+export function mountImpl({init, el, widget, claimed, log}: MountInput): () => void {
   const hostRouter = window.__TSR_ROUTER__
   const settings = init.settings ?? metaSettings()
-  const engine = mountEngine(init)
+  const engine = mountEngine(init, log)
   const host = document.createElement('div')
   host.setAttribute('data-conciv-root', '')
   el.appendChild(host)
@@ -195,8 +204,7 @@ export function mountImpl(
     builtins,
     grabProvider: init.grabProvider,
     loginCode: init.loginCode,
-    logLevel: init.logLevel,
-    logRedact: init.logRedact,
+    log,
     widget,
     timings: init.timings,
     draftStore: openBrowserDraftStore,

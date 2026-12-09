@@ -1,4 +1,4 @@
-import {log} from '@internal/log'
+import type {PlainLog} from '@internal/log'
 import {Effect, Scope} from 'effect'
 import {persistenceErrors, tabErrors} from '@conciv/errors'
 import {BrowserTabId} from '@conciv/protocol/schema/browser-tab'
@@ -18,11 +18,12 @@ type ClaimBrowserTabInput = {
   readonly widget: string
   readonly storage: WebStorage | undefined
   readonly locks: LockManager | undefined
+  readonly log: PlainLog
 }
 
 type Claim = 'granted' | 'refused' | 'failed'
 
-function readId(storage: WebStorage | undefined, key: string): Effect.Effect<TabClaimEvent> {
+function readId({storage, log}: ClaimBrowserTabInput, key: string): Effect.Effect<TabClaimEvent> {
   if (storage === undefined) return Effect.succeed({type: 'id-read', read: 'unreadable'})
   return Effect.try({
     try: () => storage.getItem(key),
@@ -41,7 +42,7 @@ function readId(storage: WebStorage | undefined, key: string): Effect.Effect<Tab
   )
 }
 
-function saveId(storage: WebStorage | undefined, key: string, id: BrowserTabId): Effect.Effect<TabClaimEvent> {
+function saveId({storage, log}: ClaimBrowserTabInput, key: string, id: BrowserTabId): Effect.Effect<TabClaimEvent> {
   if (storage === undefined) return Effect.succeed({type: 'id-saved', saved: 'failed'})
   return Effect.try({
     try: () => storage.setItem(key, id),
@@ -57,7 +58,17 @@ function saveId(storage: WebStorage | undefined, key: string, id: BrowserTabId):
   )
 }
 
-function holdLock(locks: LockManager, name: string, scope: Scope.Scope) {
+function holdLock({
+  locks,
+  name,
+  scope,
+  log,
+}: {
+  readonly locks: LockManager
+  readonly name: string
+  readonly scope: Scope.Scope
+  readonly log: PlainLog
+}) {
   const held = Promise.withResolvers<void>()
   const refuse = () => tabErrors.NOT_CLAIMED({name})
   return Scope.addFinalizer(
@@ -88,12 +99,12 @@ function holdLock(locks: LockManager, name: string, scope: Scope.Scope) {
 }
 
 function perform(input: ClaimBrowserTabInput, key: string, scope: Scope.Scope, effect: TabClaimEffect) {
-  if (effect.type === 'read-id') return readId(input.storage, key)
-  if (effect.type === 'save-id') return saveId(input.storage, key, effect.tab)
+  if (effect.type === 'read-id') return readId(input, key)
+  if (effect.type === 'save-id') return saveId(input, key, effect.tab)
   if (effect.type === 'make-uuid')
     return Effect.sync((): TabClaimEvent => ({type: 'uuid-made', uuid: crypto.randomUUID()}))
   if (input.locks === undefined) return Effect.succeed<TabClaimEvent>({type: 'lock-answered', answer: 'unavailable'})
-  return holdLock(input.locks, `conciv-tab:${effect.tab}`, scope).pipe(
+  return holdLock({locks: input.locks, name: `conciv-tab:${effect.tab}`, scope, log: input.log}).pipe(
     Effect.map((answer): TabClaimEvent => ({type: 'lock-answered', answer})),
   )
 }

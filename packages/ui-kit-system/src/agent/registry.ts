@@ -1,6 +1,6 @@
 import {agentErrors} from '@conciv/errors'
 import {labelElements} from './accessible-name.js'
-import {checkMarks, isOffLimits, isSecret, nameOf, textOf, unread} from './marks.js'
+import {checkMarks, isOffLimits, isSecret, nameOf, textOf, unread, type MisnamedMark} from './marks.js'
 import type {ChangeSource} from './modality.js'
 import {
   createRegistryState,
@@ -227,7 +227,7 @@ type Registry = {
   read(): RegistryView
 }
 
-function createRegistry(): Registry {
+function createRegistry({misnamed = () => undefined}: {misnamed?: MisnamedMark} = {}): Registry {
   const owner = {state: createRegistryState()}
   const marked = new WeakSet<Element>()
 
@@ -327,7 +327,7 @@ function createRegistry(): Registry {
 
   function remember(entry: Entry, parts: Bound[]) {
     const elements = parts.map((part) => part.el)
-    checkMarks({elements, marked})
+    checkMarks({elements, marked, misnamed})
     const hidden = parts.every((part) => part.el.closest('[hidden]'))
     dispatch({
       type: 'remembered',

@@ -1,7 +1,15 @@
-import {Layer, ManagedRuntime} from 'effect'
-import {For, Match, onCleanup, Show, Switch, type JSX} from 'solid-js'
+import {Layer} from 'effect'
+import {For, Match, Show, Switch, type JSX} from 'solid-js'
 import {z} from 'zod'
-import {Panel, Plugin, Style, ToolRegistry, type PanelTab, type ToolComponent} from '@conciv/frontend-plugin-api'
+import {
+  createScopedRuntime,
+  Panel,
+  Plugin,
+  Style,
+  ToolRegistry,
+  type PanelTab,
+  type ToolComponent,
+} from '@conciv/frontend-plugin-api'
 import {NoteCard, OpaqueNoteCard, OpaqueUi, type InternalUi} from '@internal/frontend-app-api'
 import {bootCapture} from './page-capture.js'
 import {RecorderPanel} from './panel-view.js'
@@ -153,8 +161,7 @@ const recorder: Plugin.Definition = Plugin.define({
         </>
       ),
     }
-    const runtime = ManagedRuntime.make(Layer.empty)
-    onCleanup(() => void runtime.dispose())
+    const {runtime} = createScopedRuntime(Layer.empty)
     const clientId = crypto.randomUUID()
     const capture = runInOwnerScope(runtime, bootCapture(ctx, runtime, clientId))
     const boot = follow(runtime, capture.boot)

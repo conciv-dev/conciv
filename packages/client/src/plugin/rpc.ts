@@ -1,4 +1,4 @@
-import {log} from '@internal/log'
+import type {PlainLog} from '@internal/log'
 import type {EngineClient} from '../connection/rpc-client.js'
 import {z} from 'zod'
 import type * as Rpc from '@conciv/protocol/schema/rpc'
@@ -109,11 +109,14 @@ const RpcError = z.object({
   data: z.object({type: z.string(), message: z.string(), data: z.unknown().optional()}),
 })
 
-export function makeRpc(
-  raw: EngineClient,
-  events: {subscribe(options?: RpcCallOptions): AsyncIterable<ConcivEvent>},
-  server: () => string,
-): RpcApi {
+export type MakeRpcInput = {
+  readonly raw: EngineClient
+  readonly events: {subscribe(options?: RpcCallOptions): AsyncIterable<ConcivEvent>}
+  readonly server: () => string
+  readonly log: PlainLog
+}
+
+export function makeRpc({raw, events, server, log}: MakeRpcInput): RpcApi {
   return (definition) => {
     const subscribe = (
       name: string,

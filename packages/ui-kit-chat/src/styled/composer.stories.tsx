@@ -17,7 +17,7 @@ function IdleComposer(): JSX.Element {
   })
   return (
     <ChatProvider chat={chat}>
-      <Composer inputLabel="Message" />
+      <Composer inputLabel="Message" onRemoveFailed={() => undefined} />
     </ChatProvider>
   )
 }
@@ -31,7 +31,7 @@ function BusyComposer(): JSX.Element {
   onMount(() => void chat.sendMessage('active request'))
   return (
     <ChatProvider chat={chat}>
-      <Composer inputLabel="Message" />
+      <Composer inputLabel="Message" onRemoveFailed={() => undefined} />
     </ChatProvider>
   )
 }

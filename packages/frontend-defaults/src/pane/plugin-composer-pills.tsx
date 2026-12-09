@@ -1,4 +1,3 @@
-import {log} from '@internal/log'
 import {createMemo, For, Match, Show, Suspense, Switch, untrack, type JSX} from 'solid-js'
 import {
   ComposerPill,
@@ -56,10 +55,11 @@ export function PluginComposerPills(props: {input: ComposerPillProps}): JSX.Elem
 
 function PluginPill(props: {plugin: string; pill: ComposerPill; input: ComposerPillProps}): JSX.Element {
   const view = createMemo(() => props.pill.show(props.input))
+  const host = usePluginHost()
 
   const run = (action: () => void) =>
     void Promise.try(action).catch((cause: unknown) =>
-      log.error('a composer pill action failed', {action: 'plugin', plugin: props.plugin, cause}),
+      host.log.error('a composer pill action failed', {action: 'plugin', plugin: props.plugin, cause}),
     )
 
   return (

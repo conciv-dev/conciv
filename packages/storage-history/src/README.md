@@ -23,7 +23,7 @@ adapter's read and appends are async (Effect).
   read's abort signal, so an interrupted read cancels the call) / `history.append`; a failed call is `persistence.HISTORY_NOT_READ` / `HISTORY_NOT_STORED`. `memoryHistoryAdapter()`
   keeps the commands it was given (`truncate` replaces them), reads them back (none before any append), and always
   answers `written`.
-- `persistHistory({adapter, changes, restore, settled, trust})` (`history-persist.ts`, `Effect.fn('History.persist')`, needs a
+- `persistHistory({log, adapter, changes, restore, settled, trust})` (`history-persist.ts`, `Effect.fn('History.persist')`, needs a
   `Scope`): feeds the machine the history's changes, the trust changes (`'trusted' | 'checking' | 'untrusted'`) and `left` (`pagehide`, `visibilitychange`
   hidden), and runs its effects (`settled` for the machine's `settled`); closing the scope unsubscribes, sends `disposed` and
   interrupts a pending read.
@@ -77,7 +77,7 @@ adapter's read and appends are async (Effect).
 
 ## Side Effects
 
-- `persistHistory`: the adapter's reads and appends; `log.warn` (`persistence`) for a failed read or append; `pagehide` and `visibilitychange` listeners while it runs.
+- `persistHistory`: the adapter's reads and appends; `log.warn` (`persistence`, through the `log` its caller hands it) for a failed read or append; `pagehide` and `visibilitychange` listeners while it runs.
 - `engineHistoryAdapter`, `freshState` (`stack.ts`, used by `replay`): call `crypto.randomUUID()`.
 
 ## Verification

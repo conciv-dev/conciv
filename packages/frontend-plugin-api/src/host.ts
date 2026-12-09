@@ -3,7 +3,7 @@ import type {Declarations} from './declarations.js'
 
 export {Scope} from './scope.js'
 
-export {DrawerContext, LifetimeContext, liveAccessor, PanelContext, PluginContext} from './internal.js'
+export {DrawerContext, LifetimeContext, liveAccessor, PanelContext, PluginContext, WidgetLogLayer} from './internal.js'
 
 export interface Entry extends Declarations {
   readonly id: string

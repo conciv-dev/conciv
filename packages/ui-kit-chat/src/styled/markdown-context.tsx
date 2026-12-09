@@ -46,10 +46,17 @@ export type MarkdownCodeBlocks = {
   readonly actions: (language: string) => readonly MarkdownCodeAction[]
 }
 
+type MarkdownFailure =
+  | {readonly type: 'view'; readonly language: string; readonly cause: unknown}
+  | {readonly type: 'highlighter'; readonly cause: unknown}
+
+type MarkdownFailed = (failure: MarkdownFailure) => void
+
 const MarkdownContext = createContext<{
   readonly openLocalFile?: OpenLocalFile
   readonly localFileExists?: LocalFileExists
   readonly codeBlocks?: MarkdownCodeBlocks
+  readonly failed?: MarkdownFailed
 }>()
 
 export function MarkdownProvider(
@@ -57,6 +64,7 @@ export function MarkdownProvider(
     openLocalFile?: OpenLocalFile
     localFileExists?: LocalFileExists
     codeBlocks?: MarkdownCodeBlocks | false
+    failed?: MarkdownFailed
   }>,
 ): JSX.Element {
   const parent = useMarkdown()
@@ -68,6 +76,9 @@ export function MarkdownProvider(
         },
         get localFileExists() {
           return props.localFileExists ?? parent?.localFileExists
+        },
+        get failed() {
+          return props.failed ?? parent?.failed
         },
         get codeBlocks() {
           if (props.codeBlocks === false) return undefined

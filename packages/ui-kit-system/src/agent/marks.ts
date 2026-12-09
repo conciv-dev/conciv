@@ -1,4 +1,3 @@
-import {log} from '@internal/log'
 import {isDocument, isElement, isShadowRoot} from '../realm.js'
 import {composedClosest, composedContains} from './support.js'
 import {accessibleName, apart, labelElements, namedByContent, roleOf} from './accessible-name.js'
@@ -100,7 +99,17 @@ function distance(a: string, b: string) {
   return row[b.length] ?? 0
 }
 
-function checkMarks({elements, marked}: {elements: Element[]; marked: WeakSet<Element>}) {
+type MisnamedMark = (input: {mark: string; suggestion: string}) => void
+
+function checkMarks({
+  elements,
+  marked,
+  misnamed,
+}: {
+  elements: Element[]
+  marked: WeakSet<Element>
+  misnamed: MisnamedMark
+}) {
   if (!import.meta.env?.DEV) {
     return
   }
@@ -111,15 +120,12 @@ function checkMarks({elements, marked}: {elements: Element[]; marked: WeakSet<El
         const near =
           name.startsWith('data-agent-') && !marks.includes(name) && marks.find((mark) => distance(name, mark) <= 2)
         if (near) {
-          log.warn("a name isn't an agent mark, so it does nothing", {
-            suggestion: near,
-            action: 'agent',
-            mark: name,
-          })
+          misnamed({mark: name, suggestion: near})
         }
       }
     }
   }
 }
 
+export type {MisnamedMark}
 export {checkMarks, confirmOf, isOffLimits, isSecret, nameOf, textOf, unread}

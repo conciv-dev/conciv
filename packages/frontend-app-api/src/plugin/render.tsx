@@ -1,4 +1,3 @@
-import {log} from '@internal/log'
 import {
   createMemo,
   ErrorBoundary,
@@ -180,6 +179,15 @@ export function PluginLinks(props: ParentProps<{session: MountedSession | undefi
       openLocalFile={handled() ? openLocalFile : undefined}
       localFileExists={handled() ? localFileExists : undefined}
       codeBlocks={inner.codeBlocks}
+      failed={(failure) =>
+        failure.type === 'view'
+          ? host.log.error('fence view failed', {
+              action: 'streamdown',
+              language: failure.language,
+              cause: failure.cause,
+            })
+          : host.log.warn('could not preload the code highlighter', {action: 'code highlighter', cause: failure.cause})
+      }
     >
       {inner.children}
     </MarkdownProvider>
@@ -260,7 +268,7 @@ function createCodeBlocks(
 
         if (!view) return
         void Promise.try(() => item.value.run(input(block, view))).catch((cause: unknown) =>
-          log.error('a code block action failed', {action: 'plugin', plugin: item.plugin, cause}),
+          host.log.error('a code block action failed', {action: 'plugin', plugin: item.plugin, cause}),
         )
       },
     }

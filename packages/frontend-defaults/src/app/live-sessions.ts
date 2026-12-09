@@ -1,4 +1,3 @@
-import {log} from '@internal/log'
 import {createMemo, createRoot, on, onCleanup, untrack, type Accessor} from 'solid-js'
 import {difference, partition, uniq} from 'es-toolkit'
 import {type QueryClient, useChatSession, type ChatSession} from '@conciv/client'
@@ -83,7 +82,7 @@ function clientWorking(chat: ChatSession): boolean {
 }
 
 export function makeLiveSessions(deps: LiveSessionsDeps): LiveSessions {
-  const keepDraft = makeDraftWriteChain()
+  const keepDraft = makeDraftWriteChain(deps.appData.log)
   const notifyReturnFailed = () => deps.notify(DRAFT_RETURN_FAILED, {tone: 'danger'})
   const [state, setState] = createStore<{
     openers: Accessor<string>[]
@@ -174,7 +173,7 @@ export function makeLiveSessions(deps: LiveSessionsDeps): LiveSessions {
         session
           .refresh()
           .catch((error: unknown) =>
-            log.error('re-hydrating the chat failed', {action: 'sessions', sessionId, cause: error}),
+            deps.appData.log.error('re-hydrating the chat failed', {action: 'sessions', sessionId, cause: error}),
           )
       }) ?? (() => {})
     onCleanup(() => {

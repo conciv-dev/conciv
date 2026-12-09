@@ -28,6 +28,7 @@
     "@conciv/protocol": "workspace:^",
     "@conciv/simulation": "workspace:^",
     "@conciv/types": "workspace:^",
+    "@internal/log": "workspace:*",
     "@internal/vitest-config": "workspace:*",
     "@modelcontextprotocol/sdk": "catalog:",
     "effect": "catalog:",

@@ -1,5 +1,6 @@
 import {createRouter, useRouteContext, useRouter, type ErrorComponentProps} from '@tanstack/solid-router'
-import {log} from '@internal/log'
+import type {PlainLog} from '@internal/log'
+import type {Layer} from 'effect'
 import {createLocalPersistence, type LocalPersistence} from '@internal/frontend-app-api/persistence/storage'
 import {once, uniq} from 'es-toolkit'
 import {z} from 'zod'
@@ -86,6 +87,8 @@ export type ConcivRouterContext = {
     status: PanelKeyLookup
   }
   localPersistence: LocalPersistence
+  log: PlainLog
+  logLayer: Layer.Layer<never>
 }
 
 export type ConcivRouterConfig = {
@@ -175,13 +178,16 @@ export function createConcivRouter(config: ConcivRouterConfig) {
   const apiBase = config.apiBase
   const engine = wireEngine(config.connection)
   const lockedOut = (): boolean => engine.locked()
-  const data = makeAppData(
-    config.rpc,
+  const log = config.platform.log.log
+  const data = makeAppData({
+    rpc: config.rpc,
     queryClient,
-    config.platform.draftStore?.(() => !lockedOut()) ?? null,
+    drafts: config.platform.draftStore?.({writable: () => !lockedOut(), log}) ?? null,
     lockedOut,
-    apiBase,
-  )
+    server: apiBase,
+    log,
+    logLayer: config.platform.log.layer,
+  })
   const connected = config.connected ?? (() => true)
   const dispose = once(() => {
     engine.dispose()
@@ -221,7 +227,9 @@ export function createConcivRouter(config: ConcivRouterConfig) {
       dispose,
       login: config.login,
       pluginPanels: createPluginPanels(),
-      localPersistence: createLocalPersistence(),
+      localPersistence: createLocalPersistence(log),
+      log,
+      logLayer: config.platform.log.layer,
     },
   })
   const openRefusedLinkLogin = (): Promise<void> => {

@@ -1,4 +1,5 @@
-import {log} from '@internal/log'
+import {plainLog} from '@internal/log'
+import {consoleWrite} from '@internal/log/client'
 import {createEffect, onCleanup, type JSX} from 'solid-js'
 import {isServer} from 'solid-js/web'
 import {createConciv, type ConcivHandle, type ConcivInit} from '@conciv/app'
@@ -24,9 +25,12 @@ export function ConcivWidget(props: ConcivWidgetProps): JSX.Element {
     }
     handle?.unmount()
     handle = createConciv(init)
-    handle
-      .mount(el)
-      .catch((error: unknown) => log.error('the widget failed to mount', {action: 'widget', cause: error}))
+    handle.mount(el).catch((error: unknown) =>
+      plainLog(consoleWrite(init.logLevel ?? 'error')).error('the widget failed to mount', {
+        action: 'widget',
+        cause: error,
+      }),
+    )
   })
   onCleanup(() => handle?.unmount())
   return el

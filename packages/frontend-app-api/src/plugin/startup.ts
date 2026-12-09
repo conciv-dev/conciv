@@ -1,4 +1,4 @@
-import {log} from '@internal/log'
+import type {PlainLog} from '@internal/log'
 import {createSignal, onCleanup, untrack} from 'solid-js'
 import type {PluginOptions} from '@conciv/frontend-plugin-api'
 import type {EnableState, Installed, PluginChunk} from './installed'
@@ -38,6 +38,7 @@ export function createStartupGate(input: {
   readonly installed: InstalledSource | undefined
   readonly plugins: readonly string[]
   readonly servers: boolean
+  readonly log: PlainLog
 }) {
   const installed = input.installed
 
@@ -85,7 +86,7 @@ export function createStartupGate(input: {
       return void Promise.try(() => installed?.list() ?? []).then(
         (list) => dispatch({type: 'list.resolved', list}),
         (cause: unknown) => {
-          log.error('failed to load installed plugin list', {action: 'plugin', cause})
+          input.log.error('failed to load installed plugin list', {action: 'plugin', cause})
           dispatch({type: 'list.failed', error: cause instanceof Error ? cause.message : String(cause)})
         },
       )

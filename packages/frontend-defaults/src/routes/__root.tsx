@@ -179,13 +179,17 @@ function AppRoot() {
   const followingSettings = new AbortController()
   onCleanup(() => followingSettings.abort())
   const preferences = createPreferences({
-    settings: createClientSettings(app.rpc, 'conciv', followingSettings.signal),
+    settings: createClientSettings({rpc: app.rpc, namespace: 'conciv', signal: followingSettings.signal, log: app.log}),
     data: app.data,
     queryClient: app.queryClient,
     connected: app.connected,
     host: app.settings,
   })
-  const theme = createHostTheme(rootNode instanceof ShadowRoot ? rootNode.host : undefined, preferences.stored)
+  const theme = createHostTheme({
+    mountHost: rootNode instanceof ShadowRoot ? rootNode.host : undefined,
+    choice: preferences.stored,
+    log: app.log,
+  })
 
   const value: AppContextValue = {
     rpc: app.rpc,
@@ -209,6 +213,8 @@ function AppRoot() {
     theme,
     preferences,
     localPersistence: app.localPersistence,
+    log: app.log,
+    logLayer: app.logLayer,
   }
 
   createEffect(() => {
@@ -230,7 +236,7 @@ function AppRoot() {
       <AppContext.Provider value={value}>
         <LayersContext.Provider value={value.layers}>
           <EngineReachabilityContext.Provider value={reachability}>
-            <DialogProvider>
+            <DialogProvider log={app.log}>
               <PluginRoot composed={app.plugins} builtins={app.builtins} servers={app.servers}>
                 <PluginAttachment>
                   <PluginPanelKeys />

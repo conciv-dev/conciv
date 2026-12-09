@@ -1,5 +1,6 @@
 import {Effect, Exit, Scope} from 'effect'
 import {describe, expect, test} from 'vitest'
+import {plainLog} from '@internal/log'
 import {snapshotCommands} from '../../src/history-log.js'
 import {persistHistory, type HistoryChange} from '../../src/history-persist.js'
 import {emptyStack, step, type Stack} from '../../src/stack.js'
@@ -19,6 +20,7 @@ describe('a mounted widget keeps its history in the adapter', () => {
     const scope = Effect.runSync(Scope.make())
     Effect.runSync(
       persistHistory({
+        log: plainLog(() => undefined),
         adapter: gated.adapter,
         changes: changes.watch,
         trust: trust.watch,

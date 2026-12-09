@@ -61,8 +61,9 @@ Calls go through `answered(...)` (`packages/client/src/connection/engine-connect
    (`packages/backend-defaults/src/engine/engine-login.ts:354`). The browser never counts tries or invents a code
    rule of its own; `LOGIN_CODE_PATTERN` (`packages/protocol/src/contract.ts:228`) is the only shape check.
 7. **Every failure is shown and logged.** A failed exchange shows `LOGIN_FAILED`, a failed code request
-   `LOGIN_CODE_NOT_SENT`, each with a `log.error` (action `login`). Before sign-in the widget logs to the browser
-   console at the page level (`CONCIV_LOG_LEVEL`, `error` by default).
+   `LOGIN_CODE_NOT_SENT`, each with a `log.error` (action `login`). Before sign-in the widget's lines wait for its
+   engine; a line the engine cannot take is printed on the browser console at the page's level (`logLevel`, `error` by
+   default).
 
 ## Testing sign-in
 

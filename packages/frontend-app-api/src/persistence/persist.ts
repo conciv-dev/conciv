@@ -1,4 +1,4 @@
-import {log} from '@internal/log'
+import type {PlainLog} from '@internal/log'
 import {Debouncer} from '@tanstack/pacer'
 import {makeEventListener} from '@solid-primitives/event-listener'
 import type {AsyncStorage, PersistenceSyncAPI, SyncStorage} from '@solid-primitives/storage'
@@ -30,6 +30,7 @@ export function persistStore<T extends object>(input: {
   delay?: number
   write?: (value: T, serialized: string) => Promise<void>
   writeLeaving?: (value: T, serialized: string) => Promise<void>
+  log: PlainLog
 }) {
   const delay = input.delay ?? persistSaveDelay
   const init = input.storage.getItem(input.name)
@@ -65,7 +66,7 @@ export function persistStore<T extends object>(input: {
     if (!(result instanceof Promise)) return settled()
 
     result.then(settled, (error: unknown) => {
-      log.error('write failed', {action: 'persistence', name: input.name, cause: error})
+      input.log.error('write failed', {action: 'persistence', name: input.name, cause: error})
       failed()
     })
   }

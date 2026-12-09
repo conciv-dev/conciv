@@ -15,6 +15,7 @@ import {
   type StartedEngine,
 } from '@internal/engine-kit'
 import {createBackend} from '../../src/backend.js'
+import {testLogLayer} from './runtime.js'
 import type {LoginAnnouncement} from '../../src/engine/engine-login.js'
 import type {ConcivConfig} from '@conciv/types/config-types'
 import type {DrainContext} from 'evlog'
@@ -72,7 +73,7 @@ export const test: TestAPI<Fixtures> = base.extend<Fixtures>({
     const running: Running[] = []
     await use(async (config, options) => {
       const started = await createEngine(createBackend, config, options)
-      const client = browserClient(started.address.apiBase, {token: started.address.token})
+      const client = browserClient(started.address.apiBase, {token: started.address.token, logLayer: testLogLayer()})
       running.push({started, client})
       return {engine: started, client: client.rpc}
     })
@@ -84,6 +85,7 @@ export const test: TestAPI<Fixtures> = base.extend<Fixtures>({
       const client = browserClient(engine.address.apiBase, {
         token: engine.address.token,
         session: () => engine.session.id,
+        logLayer: testLogLayer(),
       })
       clients.push(client)
       return client.rpc
@@ -93,7 +95,7 @@ export const test: TestAPI<Fixtures> = base.extend<Fixtures>({
   openTab: async ({task: _task}, use) => {
     const opened: Array<{client: BrowserClient; gone: AbortController; closed: Promise<unknown>}> = []
     await use(async (engine) => {
-      const client = browserClient(engine.address.apiBase, {token: engine.address.token})
+      const client = browserClient(engine.address.apiBase, {token: engine.address.token, logLayer: testLogLayer()})
       const changes = (await client.rpc.tabs.changes())[Symbol.asyncIterator]()
       await changes.next()
       const gone = new AbortController()
@@ -133,7 +135,10 @@ export const test: TestAPI<Fixtures> = base.extend<Fixtures>({
   untrusted: async ({task: _task}, use) => {
     const clients: BrowserClient[] = []
     await use((engine, page) => {
-      const connection = makeBrowserEngineConnection(new URL(engine.address.apiBase).origin, {page: () => page})
+      const connection = makeBrowserEngineConnection(new URL(engine.address.apiBase).origin, {
+        page: () => page,
+        logLayer: testLogLayer(),
+      })
       const client = {rpc: makeEngineRpcClient(() => connection), close: connection.dispose}
       clients.push(client)
       return client

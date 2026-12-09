@@ -1,4 +1,4 @@
-import {log} from '@internal/log'
+import type {PlainLog} from '@internal/log'
 import {
   batch,
   createMemo,
@@ -35,6 +35,8 @@ import {widgetPluginErrors} from '@conciv/errors'
 
 export type StoreLoads = WeakMap<object, Promise<void>>
 
+export type StoreDeps = {readonly loads: StoreLoads; readonly log: PlainLog}
+
 export function storeName(plugin: string, key: string) {
   return `plugin.${plugin}.${key}`
 }
@@ -66,7 +68,7 @@ export function persistedHandle<T extends object>(
     readonly set: SetStoreFunction<T>
     readonly init: Promise<unknown> | undefined
   },
-  loads: StoreLoads,
+  {loads, log}: StoreDeps,
 ) {
   const [loadState, setLoadState] = createSignal(createStoreLoadState<T>(input.init !== undefined))
   const settled = input.init && Promise.withResolvers<void>()
@@ -150,7 +152,7 @@ export function loadedHandle<T>(handle: Persisted<T>, initial: T): Persisted<T, 
   }
 }
 
-export function deferredHandle<T>(store: Accessor<Persisted<T> | undefined>, loads: StoreLoads): Persisted<T> {
+export function deferredHandle<T>(store: Accessor<Persisted<T> | undefined>, {loads, log}: StoreDeps): Persisted<T> {
   const machine = {state: createDeferredStoreState<Persisted<T>, T>()}
   const opened = Promise.withResolvers<Persisted<T>>()
 
@@ -210,17 +212,17 @@ function forward<T>(handle: Persisted<T>, write: StoreWrite<T>) {
   handle.update(write.mutate)
 }
 
-export function locatedHandle<T>(session: SessionRef, open: () => Persisted<T>, loads: StoreLoads) {
+export function locatedHandle<T>(session: SessionRef, open: () => Persisted<T>, deps: StoreDeps) {
   const directory = createMemo(() => session.location?.directory)
 
-  return deferredHandle(createMemo(on(directory, (value) => (value === undefined ? undefined : open()))), loads)
+  return deferredHandle(createMemo(on(directory, (value) => (value === undefined ? undefined : open()))), deps)
 }
 
 export function createSessionStore<T extends object>(input: {
   readonly open: (session: SessionRef) => Persisted<T>
   readonly owner: Owner | null
   readonly sessions: {list(): readonly SessionRef[]; current(): SessionRef | undefined}
-  readonly loads: StoreLoads
+  readonly deps: StoreDeps
 }) {
   type Opened = {readonly handle: Persisted<T>; readonly dispose: () => void}
 
@@ -264,7 +266,7 @@ export function createSessionStore<T extends object>(input: {
     }
 
     return createRoot(
-      (dispose) => ({handle: locatedHandle(ref, () => input.open(ref), input.loads), dispose}),
+      (dispose) => ({handle: locatedHandle(ref, () => input.open(ref), input.deps), dispose}),
       input.owner,
     )
   }

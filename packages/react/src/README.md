@@ -11,7 +11,7 @@ The `ConcivWidget` React component (`react.ts`), which mounts the conciv widget 
 
 ## Side Effects
 
-- `react.ts:ConcivWidget` - mounts the widget DOM inside the anchor element; a failed mount is logged at error level through evlog (`action: 'widget'`), shown unless the `logLevel` prop is `off` (`error` by default).
+- `react.ts:ConcivWidget` - mounts the widget DOM inside the anchor element; a failed mount is printed on the page console at the `logLevel` prop's level (`error` by default, nothing at `off`), `action: 'widget'`.
 
 ## Verification
 

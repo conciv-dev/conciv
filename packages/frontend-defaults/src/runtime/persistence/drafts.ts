@@ -1,4 +1,4 @@
-import {log} from '@internal/log'
+import type {PlainLog} from '@internal/log'
 import type {AsyncStorage} from '@solid-primitives/storage'
 import {z} from 'zod'
 import {
@@ -55,6 +55,7 @@ export type DraftStore = AsyncStorage & {
   setDocument(key: string, document: unknown): Promise<void>
   keys(): Promise<string[]>
   clear(): Promise<void>
+  readonly log: PlainLog
 }
 const draftTextThreshold = 16 * 1024
 
@@ -103,7 +104,11 @@ async function detach(blob: Blob) {
   return blob instanceof File ? new Blob([await blob.arrayBuffer()], {type: blob.type}) : blob
 }
 
-export function createDraftStore(driver: Driver, options: {grace?: number} = {}): DraftStore {
+export function createDraftStore(
+  driver: Driver,
+  options: {readonly log: PlainLog; readonly grace?: number},
+): DraftStore {
+  const {log} = options
   const grace = options.grace ?? retainedBlobGrace
   let retention = createDraftRetentionState()
   const timers = new Map<string, ReturnType<typeof setTimeout>>()
@@ -388,6 +393,7 @@ export function createDraftStore(driver: Driver, options: {grace?: number} = {})
   }
 
   return {
+    log,
     getItem: async (key) => {
       const revision = selectDocumentRevision(retention, storeId, key)
       const value = await driver.get(key)
@@ -439,16 +445,22 @@ function split(text: string) {
   return pieces
 }
 
-export function openBrowserDraftStore(writable: () => boolean): DraftStore | undefined {
+export function openBrowserDraftStore({
+  writable,
+  log,
+}: {
+  readonly writable: () => boolean
+  readonly log: PlainLog
+}): DraftStore | undefined {
   try {
-    return createBrowserDraftStore(writable)
+    return createBrowserDraftStore(writable, log)
   } catch (error) {
     log.error('drafts stay engine-only', {action: 'persistence', cause: error})
     return undefined
   }
 }
 
-function createBrowserDraftStore(writable: () => boolean): DraftStore {
+function createBrowserDraftStore(writable: () => boolean, log: PlainLog): DraftStore {
   const request = indexedDB.open('conciv-drafts', 1)
   request.addEventListener('upgradeneeded', () => {
     request.result.createObjectStore('documents')
@@ -516,60 +528,63 @@ function createBrowserDraftStore(writable: () => boolean): DraftStore {
     return committed(transaction)
   }
 
-  return createDraftStore({
-    get: async (key) => StoredTextSchema.safeParse(await get('documents', key)).data ?? null,
-    set: async (key, value, strict) => {
-      const ids = [...referenced(value)]
-      const transaction = await writeTransaction(['blobs', 'documents'])
-      const missing: string[] = []
+  return createDraftStore(
+    {
+      get: async (key) => StoredTextSchema.safeParse(await get('documents', key)).data ?? null,
+      set: async (key, value, strict) => {
+        const ids = [...referenced(value)]
+        const transaction = await writeTransaction(['blobs', 'documents'])
+        const missing: string[] = []
 
-      const publish = () => {
-        if (!strict || missing.length === 0) transaction.objectStore('documents').put(value, key)
-        transaction.commit()
-      }
+        const publish = () => {
+          if (!strict || missing.length === 0) transaction.objectStore('documents').put(value, key)
+          transaction.commit()
+        }
 
-      let remaining = ids.length
+        let remaining = ids.length
 
-      if (remaining === 0) publish()
+        if (remaining === 0) publish()
 
-      for (const id of ids) {
-        const lookup = transaction.objectStore('blobs').getKey(id)
-        lookup.addEventListener('success', () => {
-          if (lookup.result === undefined) missing.push(id)
+        for (const id of ids) {
+          const lookup = transaction.objectStore('blobs').getKey(id)
+          lookup.addEventListener('success', () => {
+            if (lookup.result === undefined) missing.push(id)
 
-          if (--remaining === 0) publish()
+            if (--remaining === 0) publish()
+          })
+        }
+
+        return new Promise<string[]>((resolve, reject) => {
+          transaction.addEventListener('complete', () => resolve(missing))
+          transaction.addEventListener('error', () => reject(transaction.error))
+          transaction.addEventListener('abort', () => reject(transaction.error))
         })
-      }
+      },
+      remove: (key) => write('documents', key),
+      clear: async () => {
+        const transaction = (await db).transaction(['blobs', 'documents'], 'readwrite')
+        transaction.objectStore('documents').clear()
+        transaction.objectStore('blobs').clear()
 
-      return new Promise<string[]>((resolve, reject) => {
-        transaction.addEventListener('complete', () => resolve(missing))
-        transaction.addEventListener('error', () => reject(transaction.error))
-        transaction.addEventListener('abort', () => reject(transaction.error))
-      })
-    },
-    remove: (key) => write('documents', key),
-    clear: async () => {
-      const transaction = (await db).transaction(['blobs', 'documents'], 'readwrite')
-      transaction.objectStore('documents').clear()
-      transaction.objectStore('blobs').clear()
+        return committed(transaction)
+      },
+      keys: async () => {
+        const request = (await db).transaction('documents').objectStore('documents').getAllKeys()
+        return new Promise<string[]>((resolve, reject) => {
+          request.addEventListener('success', () => resolve(request.result.map(String)))
+          request.addEventListener('error', () => reject(request.error))
+        })
+      },
+      putBlob: async (blob) => {
+        const id = await blobID(blob)
+        await write('blobs', id, blob)
 
-      return committed(transaction)
+        return id
+      },
+      getBlob: async (id) => StoredBlobSchema.safeParse(await get('blobs', id)).data ?? null,
     },
-    keys: async () => {
-      const request = (await db).transaction('documents').objectStore('documents').getAllKeys()
-      return new Promise<string[]>((resolve, reject) => {
-        request.addEventListener('success', () => resolve(request.result.map(String)))
-        request.addEventListener('error', () => reject(request.error))
-      })
-    },
-    putBlob: async (blob) => {
-      const id = await blobID(blob)
-      await write('blobs', id, blob)
-
-      return id
-    },
-    getBlob: async (id) => StoredBlobSchema.safeParse(await get('blobs', id)).data ?? null,
-  })
+    {log},
+  )
 }
 function referenced(json: string) {
   const ids = new Set<string>()

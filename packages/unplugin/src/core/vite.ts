@@ -550,7 +550,6 @@ export function makeViteHook(
         apiBase: engine === undefined ? undefined : engineApiBase(engine),
         embedEntry: builtins.embedEntry ?? '@conciv/app',
         logLevel: logs.level,
-        logRedact: logs.redact,
       })
     },
     transform: {

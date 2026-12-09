@@ -1,4 +1,4 @@
-import {log} from '@internal/log'
+import type {PlainLog} from '@internal/log'
 import {createEffect, createMemo, type Accessor} from 'solid-js'
 import {createStore} from 'solid-js/store'
 import {createMutationObserver} from '@solid-primitives/mutation-observer'
@@ -85,7 +85,15 @@ export function themeClasses(theme: HostTheme): string {
   return `${theme.scheme} ${skinClassName(theme.skin)}`
 }
 
-export function createHostTheme(mountHost: Element | undefined, choice: Accessor<ThemeChoice>): Accessor<HostTheme> {
+export function createHostTheme({
+  mountHost,
+  choice,
+  log,
+}: {
+  readonly mountHost: Element | undefined
+  readonly choice: Accessor<ThemeChoice>
+  readonly log: PlainLog
+}): Accessor<HostTheme> {
   const roots = themeRoots(mountHost)
   const prefersDark = createPrefersDark()
   const [host, setHost] = createStore<HostSignals>(readHostSignals(roots))

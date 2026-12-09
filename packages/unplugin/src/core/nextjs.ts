@@ -17,8 +17,6 @@ const WIDGET_PORT_KEY = 'NEXT_PUBLIC_CONCIV_PORT'
 
 const WIDGET_LOG_LEVEL_KEY = 'NEXT_PUBLIC_CONCIV_LOG_LEVEL'
 
-const WIDGET_LOG_REDACT_KEY = 'NEXT_PUBLIC_CONCIV_LOG_REDACT'
-
 type TurbopackConfig = {resolveAlias?: Record<string, unknown>; [key: string]: unknown}
 type WebpackEntry = () => Promise<Record<string, unknown>>
 type WebpackConfig = {entry?: WebpackEntry; resolve?: {alias?: Record<string, string | false>}}
@@ -111,7 +109,6 @@ export async function withConciv<T extends object>(
     : {
         [WIDGET_PORT_KEY]: String(port),
         [WIDGET_LOG_LEVEL_KEY]: logs.level,
-        [WIDGET_LOG_REDACT_KEY]: String(logs.redact),
       }
   const concivEnv = {...widgetEnv, CONCIV_OPTIONS: JSON.stringify(resolved)}
   const userEnv = widgetOff

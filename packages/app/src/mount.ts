@@ -1,5 +1,6 @@
 import {causeFrom, widgetErrors} from '@conciv/errors'
-import {startPageLog} from '@internal/log/client'
+import {consoleWrite, startWidgetLog, type WidgetLog} from '@internal/log/client'
+import type {EvlogWrite} from '@internal/log'
 import {Cause, Deferred, Effect, Exit, Fiber, Option, Ref, Scope} from 'effect'
 import type {EngineConnectionTimings} from '@conciv/client'
 import type {GrabProvider} from '@conciv/grab'
@@ -12,7 +13,7 @@ import type {
   WidgetApi,
   WidgetRpc,
 } from '@conciv/protocol/widget'
-import {readLogLevel, readLogRedact, type ConcivSettingsInit, type LogLevel} from '@conciv/types/config-types'
+import {readLogLevel, type ConcivSettingsInit, type LogLevel} from '@conciv/types/config-types'
 import {WidgetId} from '@conciv/protocol/schema/browser-tab'
 
 export type {ConcivSettingsInit} from '@conciv/types/config-types'
@@ -41,7 +42,6 @@ export type ConcivInit = {
     queryRetryDelayMs?: number
   }
   logLevel?: LogLevel
-  logRedact?: boolean
 }
 
 export type ConcivHandle = {
@@ -56,17 +56,34 @@ function failUnlessInterrupted<E>(cause: Cause.Cause<E>, interrupted: Effect.Eff
   return Cause.hasInterruptsOnly(cause) ? interrupted : Effect.failCause(cause)
 }
 
-function renderWidget(init: ConcivInit, el: HTMLElement, widget: Deferred.Deferred<WidgetApi>) {
-  return Effect.tryPromise({
-    try: () => import('./mount-impl.js'),
-    catch: (cause) => widgetErrors.MOUNT_FAILED(causeFrom(cause)),
-  }).pipe(
-    Effect.flatMap(({mountImpl, claimWidgetTab}) =>
-      claimWidgetTab(init.id).pipe(
+type RenderWidget = {
+  readonly init: ConcivInit
+  readonly el: HTMLElement
+  readonly widget: Deferred.Deferred<WidgetApi>
+  readonly page: EvlogWrite
+}
+
+function startMountLog(page: EvlogWrite): Effect.Effect<WidgetLog, never, Scope.Scope> {
+  return Effect.acquireRelease(
+    Effect.sync(() => new AbortController()),
+    (unmounted) => Effect.sync(() => unmounted.abort()),
+  ).pipe(Effect.map((unmounted) => startWidgetLog(unmounted.signal, {fallback: page})))
+}
+
+function renderWidget({init, el, widget, page}: RenderWidget) {
+  return Effect.all([
+    startMountLog(page),
+    Effect.tryPromise({
+      try: () => import('./mount-impl.js'),
+      catch: (cause) => widgetErrors.MOUNT_FAILED(causeFrom(cause)),
+    }),
+  ]).pipe(
+    Effect.flatMap(([log, {mountImpl, claimWidgetTab}]) =>
+      claimWidgetTab(init.id, log.log).pipe(
         Effect.flatMap((claimed) =>
           Effect.acquireRelease(
             Effect.try({
-              try: () => mountImpl(init, el, widget, claimed),
+              try: () => mountImpl({init, el, widget, claimed, log}),
               catch: (cause) => widgetErrors.MOUNT_FAILED(causeFrom(cause)),
             }),
             (teardown) => Effect.sync(teardown),
@@ -78,7 +95,7 @@ function renderWidget(init: ConcivInit, el: HTMLElement, widget: Deferred.Deferr
 }
 
 export function createConciv(init: ConcivInit = {}): ConcivHandle {
-  startPageLog(readLogLevel({config: init.logLevel}), readLogRedact({config: init.logRedact}))
+  const page = consoleWrite(readLogLevel({config: init.logLevel}))
   const mounted = Ref.makeUnsafe(Option.none<Mounted>())
 
   const release = (scope?: Scope.Closeable) =>
@@ -98,7 +115,7 @@ export function createConciv(init: ConcivInit = {}): ConcivHandle {
     const widget = yield* Deferred.make<WidgetApi>()
     yield* Ref.set(mounted, Option.some({scope, widget}))
     yield* Scope.addFinalizer(scope, Deferred.interrupt(widget))
-    const rendering = yield* renderWidget(init, el, widget).pipe(
+    const rendering = yield* renderWidget({init, el, widget, page}).pipe(
       Effect.andThen(Deferred.await(widget)),
       Scope.provide(scope),
       Effect.forkIn(scope),
@@ -156,9 +173,7 @@ function insideCaptureFrame(): boolean {
   }
 }
 
-export function mountConciv(
-  init: Pick<ConcivInit, 'plugins' | 'logLevel' | 'logRedact' | 'loginCode'> = {},
-): Promise<void> {
+export function mountConciv(init: Pick<ConcivInit, 'plugins' | 'logLevel' | 'loginCode'> = {}): Promise<void> {
   if (typeof document === 'undefined') return Promise.resolve()
   if (insideCaptureFrame()) return Promise.resolve()
   if (document.querySelector('[data-conciv-script-root]')) return Promise.resolve()

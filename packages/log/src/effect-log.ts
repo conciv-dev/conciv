@@ -1,5 +1,5 @@
 import {Cause, Context, Layer, Logger, References, Tracer} from 'effect'
-import {createLogger, log, type LogLevel} from 'evlog'
+import {createLogger, type LogLevel} from 'evlog'
 import {failureError} from './effect-api.js'
 
 type Severity = Logger.Options<unknown>['logLevel']
@@ -15,10 +15,6 @@ const LEVELS: Partial<Record<Severity, LogLevel>> = {
   Warn: 'warn',
   Error: 'error',
   Fatal: 'fatal',
-}
-
-export function writeGlobal(level: LogLevel, fields: Fields): void {
-  log[level](fields)
 }
 
 function isRecord(value: unknown): value is Fields {
@@ -72,14 +68,14 @@ function readEvent(options: Logger.Options<unknown>, fields: Fields): Fields {
   )
 }
 
-function evlogLogger(fields: Fields = {}, write: EvlogWrite = writeGlobal): Logger.Logger<unknown, void> {
+function evlogLogger(fields: Fields, write: EvlogWrite): Logger.Logger<unknown, void> {
   return Logger.make((options) => {
     const level = LEVELS[options.logLevel]
     if (level !== undefined) write(level, readEvent(options, fields))
   })
 }
 
-export function evlogLoggerLayer(fields: Fields = {}, write: EvlogWrite = writeGlobal): Layer.Layer<never> {
+export function evlogLoggerLayer(fields: Fields, write: EvlogWrite): Layer.Layer<never> {
   return Layer.mergeAll(
     Logger.layer([evlogLogger(fields, write)], {mergeWithExisting: false}),
     Layer.succeed(References.MinimumLogLevel, 'All'),

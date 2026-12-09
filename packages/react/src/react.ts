@@ -1,4 +1,5 @@
-import {log} from '@internal/log'
+import {plainLog} from '@internal/log'
+import {consoleWrite} from '@internal/log/client'
 import {createElement, Fragment, useEffect, useRef, useState, type ReactElement, type ReactNode} from 'react'
 import {createPortal} from 'react-dom'
 import {createConciv, type ConcivInit} from '@conciv/app'
@@ -56,9 +57,12 @@ export function ConcivWidget(props: ConcivWidgetProps): ReactElement {
       return () => setPortals((current) => current.filter((entry) => entry !== portal))
     })
     const handle = createConciv(config.init)
-    handle
-      .mount(host)
-      .catch((error: unknown) => log.error('the widget failed to mount', {action: 'widget', cause: error}))
+    handle.mount(host).catch((error: unknown) =>
+      plainLog(consoleWrite(config.init.logLevel ?? 'error')).error('the widget failed to mount', {
+        action: 'widget',
+        cause: error,
+      }),
+    )
     return () => {
       handle.unmount()
       stopListening()

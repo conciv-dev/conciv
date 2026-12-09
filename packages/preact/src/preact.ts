@@ -1,4 +1,5 @@
-import {log} from '@internal/log'
+import {plainLog} from '@internal/log'
+import {consoleWrite} from '@internal/log/client'
 import {createElement, Fragment, type ComponentChild, type JSX} from 'preact'
 import {createPortal} from 'preact/compat'
 import {useEffect, useRef, useState} from 'preact/hooks'
@@ -57,9 +58,12 @@ export function ConcivWidget(props: ConcivWidgetProps): JSX.Element {
       return () => setPortals((current) => current.filter((entry) => entry !== portal))
     })
     const handle = createConciv(config.init)
-    handle
-      .mount(host)
-      .catch((error: unknown) => log.error('the widget failed to mount', {action: 'widget', cause: error}))
+    handle.mount(host).catch((error: unknown) =>
+      plainLog(consoleWrite(config.init.logLevel ?? 'error')).error('the widget failed to mount', {
+        action: 'widget',
+        cause: error,
+      }),
+    )
     return () => {
       handle.unmount()
       stopListening()

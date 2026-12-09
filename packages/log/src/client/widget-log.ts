@@ -1,8 +1,9 @@
-import type {DrainContext} from 'evlog'
+import {createLogger, getEnvironment, type WideEvent} from 'evlog'
 import {createDrainPipeline} from 'evlog/pipeline'
+import type {Layer} from 'effect'
 import type {LogsWriteInput} from '@conciv/protocol'
-import type {LogLevel} from '@conciv/types/config-types'
-import {printWidgetEvent, startPageLog} from './page-log.js'
+import {evlogLoggerLayer, type EvlogWrite} from '../effect-log.js'
+import {plainLog, type PlainLog} from '../plain-api.js'
 
 const BATCH_SIZE = 25
 
@@ -12,8 +13,8 @@ const MAX_ATTEMPTS = 2
 
 const WRITE_TIMEOUT_MS = 5000
 
-function readEvents(batch: readonly DrainContext[]) {
-  return batch.map(({event}) => {
+function readEvents(batch: readonly WideEvent[]) {
+  return batch.map((event) => {
     const {level, timestamp, service, ...fields} = event
     return {level, timestamp, service, fields}
   })
@@ -30,18 +31,25 @@ export type WidgetLogWriter = {
 }
 
 export type WidgetLogOptions = {
+  readonly fallback: EvlogWrite
   readonly batchIntervalMs?: number | undefined
-  readonly pageLevel?: LogLevel | undefined
-  readonly pageRedact?: boolean | undefined
 }
 
-export function startWidgetLog(rpc: WidgetLogWriter, signal: AbortSignal, options: WidgetLogOptions = {}): void {
-  const drain = createDrainPipeline<DrainContext>({
-    batch: {size: BATCH_SIZE, intervalMs: options.batchIntervalMs ?? BATCH_INTERVAL_MS},
+export type WidgetLog = {
+  readonly log: PlainLog
+  readonly layer: Layer.Layer<never>
+  readonly drainTo: (rpc: WidgetLogWriter) => void
+}
+
+export function startWidgetLog(signal: AbortSignal, {fallback, batchIntervalMs}: WidgetLogOptions): WidgetLog {
+  const engine: {rpc: WidgetLogWriter | undefined} = {rpc: undefined}
+  const drain = createDrainPipeline<WideEvent>({
+    batch: {size: BATCH_SIZE, intervalMs: batchIntervalMs ?? BATCH_INTERVAL_MS},
     retry: {maxAttempts: MAX_ATTEMPTS},
-    onDropped: (dropped) => dropped.forEach(printWidgetEvent),
+    onDropped: (dropped) => dropped.forEach((event) => fallback(event.level, event)),
   })(async (batch) => {
-    await rpc.logs
+    if (engine.rpc === undefined) throw new Error('the widget has no engine to send its logs to yet')
+    await engine.rpc.logs
       .write({events: readEvents(batch)}, {signal: AbortSignal.any([signal, AbortSignal.timeout(WRITE_TIMEOUT_MS)])})
       .catch((error: unknown) => {
         throw signal.aborted ? undeliverable(error) : error
@@ -59,7 +67,22 @@ export function startWidgetLog(rpc: WidgetLogWriter, signal: AbortSignal, option
     },
     {once: true},
   )
-  startPageLog(options.pageLevel ?? 'error', options.pageRedact ?? false, (context) =>
-    signal.aborted ? printWidgetEvent(context) : drain(context),
-  )
+  const write: EvlogWrite = (level, fields) => {
+    const event: WideEvent = {
+      timestamp: new Date().toISOString(),
+      level,
+      service: 'conciv-widget',
+      environment: getEnvironment().environment,
+      ...createLogger({...fields}).getContext(),
+    }
+    if (signal.aborted) fallback(level, event)
+    else drain(event)
+  }
+  return {
+    log: plainLog(write),
+    layer: evlogLoggerLayer({}, write),
+    drainTo: (rpc) => {
+      engine.rpc = rpc
+    },
+  }
 }

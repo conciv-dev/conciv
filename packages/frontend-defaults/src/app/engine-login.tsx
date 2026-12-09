@@ -1,4 +1,4 @@
-import {log} from '@internal/log'
+import type {PlainLog} from '@internal/log'
 import {createMemo, from, onCleanup, onMount, type Accessor, type JSX} from 'solid-js'
 import {useMutation, type EngineConnection, type EngineTrust, type QueryClient, type TrustStatus} from '@conciv/client'
 import {Button, ButtonLabel, Dialog, PinInput, buttonClass, type PinInputControls} from '@conciv/ui-kit-system'
@@ -12,6 +12,7 @@ export type EngineLogin = {
   trust: Accessor<EngineTrust>
   status: Accessor<TrustStatus>
   requestTrust: () => Promise<boolean>
+  log: PlainLog
   takeLinkCode: () => string | undefined
 }
 
@@ -43,7 +44,15 @@ export function trustStatus(trust: EngineTrust): Accessor<TrustStatus> {
   return from<TrustStatus>((set) => trust.subscribe((status) => set(status)), trust.status())
 }
 
-export function createEngineLogin(connection: Accessor<EngineConnection>, linkCode?: string): EngineLogin {
+export function createEngineLogin({
+  connection,
+  linkCode,
+  log,
+}: {
+  readonly connection: Accessor<EngineConnection>
+  readonly linkCode?: string | undefined
+  readonly log: PlainLog
+}): EngineLogin {
   const trust = createMemo(() => connection().trust)
   const status = createMemo(() => trustStatus(trust()))
   const unspent = {code: linkCode}
@@ -51,6 +60,7 @@ export function createEngineLogin(connection: Accessor<EngineConnection>, linkCo
     trust,
     status: () => status()(),
     requestTrust: () => trust().requestTrust(),
+    log,
     takeLinkCode: () => {
       const code = unspent.code
       unspent.code = undefined
@@ -79,11 +89,14 @@ export function engineLocked(status: TrustStatus): boolean {
   return engineLock(status) !== null
 }
 
-async function exchangeMagicLink(trust: EngineTrust, code: string): Promise<'trusted' | 'refused' | 'failed'> {
-  const exchanged = await trust.requestTrustWithCode(code).catch((error: unknown) => {
-    log.error('the magic link code exchange failed', {action: 'login', cause: error})
-    return null
-  })
+async function exchangeMagicLink(login: EngineLogin, code: string): Promise<'trusted' | 'refused' | 'failed'> {
+  const exchanged = await login
+    .trust()
+    .requestTrustWithCode(code)
+    .catch((error: unknown) => {
+      login.log.error('the magic link code exchange failed', {action: 'login', cause: error})
+      return null
+    })
   if (exchanged === null) return 'failed'
   return 'token' in exchanged ? 'trusted' : 'refused'
 }
@@ -126,7 +139,7 @@ async function resolveEngineLogin(login: EngineLogin): Promise<LoginOutcome> {
   const trust = login.trust()
   if (await trust.requestTrust({storedOnly: true})) return 'trusted'
   if (trust.status() === 'unreachable') return 'locked'
-  const exchanged = code === undefined ? 'failed' : await exchangeMagicLink(trust, code)
+  const exchanged = code === undefined ? 'failed' : await exchangeMagicLink(login, code)
   if (exchanged === 'trusted') return 'trusted'
   if (await login.requestTrust()) return 'trusted'
   return exchanged === 'refused' ? 'linkRefused' : 'locked'
@@ -138,6 +151,7 @@ export function EngineLoginDialog(props: {
   notice?: 'linkRefused' | undefined
 }): JSX.Element {
   const router = useRouter()
+  const log = router.options.context.log
   onCleanup(useLayers().register(() => true, false))
   const ask = useMutation(() => ({
     networkMode: 'always',

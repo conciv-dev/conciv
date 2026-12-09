@@ -1,4 +1,4 @@
-import {log} from '@internal/log'
+import type {PlainLog} from '@internal/log'
 import {onCleanup, untrack} from 'solid-js'
 import type {PluginOptions} from '@conciv/frontend-plugin-api'
 import type {Entry} from '@conciv/frontend-plugin-api/host'
@@ -32,6 +32,7 @@ export function PluginExperimentalLoader(props: {
   source: PluginExperimentalSource
   client: () => ConcivClient | undefined
   onChange: (plugins: readonly PluginExperimental[], reserved: readonly string[]) => void
+  log: PlainLog
 }) {
   const client = () => props.client()
   const initial = createPluginExperimentalState()
@@ -56,7 +57,7 @@ export function PluginExperimentalLoader(props: {
       machine.state = next.state
       next.effects.forEach((effect) =>
         Promise.try(() => run(effect)).catch((cause: unknown) =>
-          log.error('plugin experimental effect failed', {action: 'plugin', cause}),
+          props.log.error('plugin experimental effect failed', {action: 'plugin', cause}),
         ),
       )
     } finally {
@@ -102,7 +103,7 @@ export function PluginExperimentalLoader(props: {
         effect.reserved,
       )
 
-    log.error('failed to load plugin experimentals', {action: 'plugin', cause: effect.cause})
+    props.log.error('failed to load plugin experimentals', {action: 'plugin', cause: effect.cause})
   }
 
   onCleanup(

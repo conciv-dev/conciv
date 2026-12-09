@@ -5,7 +5,7 @@ import {describe, expect, it} from 'vitest'
 import {codexModels} from '../../src/adapters/adapters.js'
 import {tempDir} from '@internal/vitest-config/temp-dir'
 import {HarnessSessionId, SessionId} from '@conciv/types/chat-types'
-import {log} from '@internal/log'
+import {testLog} from '../utils/test-log.js'
 import {codex} from '../../src/codex/codex.js'
 
 describe('codex', () => {
@@ -29,7 +29,7 @@ describe('codex', () => {
     )
     writeFileSync(join(home, 'config.toml'), 'model = "gpt-5.6-sol"\n\n[profiles.fast]\nmodel = "gpt-5.5"\n')
 
-    const harness = codex(ConfigProvider.fromEnvRecord({CODEX_HOME: home}), log)
+    const harness = codex(ConfigProvider.fromEnvRecord({CODEX_HOME: home}), testLog())
 
     expect(await harness.models()).toEqual([
       {id: 'gpt-5.5', name: 'GPT-5.5', group: 'Codex'},
@@ -52,7 +52,7 @@ describe('codex', () => {
   })
 
   it('an empty CODEX_HOME lists the built-in models and defaults to the first', async () => {
-    const harness = codex(ConfigProvider.fromEnvRecord({CODEX_HOME: tempDir('codex-home-')}), log)
+    const harness = codex(ConfigProvider.fromEnvRecord({CODEX_HOME: tempDir('codex-home-')}), testLog())
 
     const models = await harness.models()
 
@@ -70,7 +70,7 @@ describe('codex', () => {
       writeFileSync(join(home, 'config.toml'), [...config, ''].join('\n'))
       return codex(
         ConfigProvider.fromEnvRecord({CODEX_HOME: home, PATH: `${bin}${delimiter}${process.env.PATH ?? ''}`}),
-        log,
+        testLog(),
       )
     }
     const harnessFor = (header: string, auth: readonly string[]) =>
@@ -132,7 +132,7 @@ describe('codex', () => {
         CODEX_HOME: tempDir('codex-home-'),
         PATH: `${bin}${delimiter}${process.env.PATH ?? ''}`,
       }),
-      log,
+      testLog(),
     )
 
     expect(await harness.login({signal})).toEqual(notLoggedIn)

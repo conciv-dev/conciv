@@ -1,4 +1,4 @@
-import {log} from '@internal/log'
+import {useLog} from '../app/context.js'
 import {type JSX} from 'solid-js'
 import {makeEventListener} from '@solid-primitives/event-listener'
 import {useComposer, useComposerContext, useComposerHandlers} from '@conciv/ui-kit-chat'
@@ -44,6 +44,7 @@ export function ComposerInputAdapter(props: ComposerInputAdapterProps): JSX.Elem
   const context = useComposerContext()
   const handlers = useComposerHandlers()
   const ownComposer = useOwnComposer()
+  const log = useLog()
   let wrapper: HTMLDivElement | undefined
   const submit = () => {
     if (!canSubmit(composer, context)) return Promise.reject(widgetErrors.SEND_SKIPPED())

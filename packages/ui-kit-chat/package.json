@@ -87,7 +87,6 @@
   },
   "devDependencies": {
     "@conciv/client": "workspace:^",
-    "@internal/log": "workspace:*",
     "@internal/test-utils": "workspace:*",
     "@internal/tsconfig": "workspace:*",
     "@internal/uno-preset": "workspace:*",

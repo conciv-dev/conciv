@@ -7,7 +7,7 @@ import {Context, Effect, Latch, Layer, Ref, Schedule, Semaphore, Stream} from 'e
 import {differenceBy, isEqual, memoize, uniqBy} from 'es-toolkit'
 import {homeDbReads} from '../lib/home-db-watch.js'
 import {causeFrom, engineRuntimeErrors} from '@conciv/errors'
-import {Log} from '@internal/log'
+import {Log, evlogLoggerLayer, plainLog, type EvlogWrite} from '@internal/log'
 import {contextUnitRuntime, LogSettings, unit} from '@internal/log/server'
 
 const SERVER_HEALTH_POLL_MS = 10_000
@@ -26,9 +26,15 @@ type Connected = {client: ServerRef['client']; dispose: () => void}
 
 const connectionKey = (row: EngineRow): string => `${row.apiBase} ${row.token}`
 
-function connect(row: EngineRow, tooOld: (apiBase: string) => void): Connected {
+type ConnectInput = {
+  readonly row: EngineRow
+  readonly tooOld: (apiBase: string) => void
+  readonly write: EvlogWrite
+}
+
+function connect({row, tooOld, write}: ConnectInput): Connected {
   const {apiBase, token} = row
-  const connection = makeBrowserEngineConnection(apiBase, {token})
+  const connection = makeBrowserEngineConnection(apiBase, {token, logLayer: evlogLoggerLayer({}, write)})
   const link: EngineConnection['link'] = {
     call: (path, input, options) =>
       connection.link.call(path, input, options).catch((error: unknown) => {
@@ -39,7 +45,7 @@ function connect(row: EngineRow, tooOld: (apiBase: string) => void): Connected {
   return {
     client: Conciv.make(
       makeEngineRpcClient(() => ({...connection, link})),
-      {server: () => apiBase},
+      {server: () => apiBase, log: plainLog(write)},
     ),
     dispose: connection.dispose,
   }
@@ -135,7 +141,9 @@ export function provideServersSource(input: ServersSourceInput) {
             uniqBy([...current().rows.filter((row) => row.apiBase === apiBase), ...marked], (row) => row.id),
           ),
         )
-      const clientAt = memoize((row: EngineRow) => connect(row, markTooOld), {getCacheKey: connectionKey})
+      const clientAt = memoize((row: EngineRow) => connect({row, tooOld: markTooOld, write: logSettings.log}), {
+        getCacheKey: connectionKey,
+      })
       const retire = (before: Snapshot, next: Snapshot): void => {
         differenceBy(before.rows, next.rows, connectionKey).forEach((row) => {
           clientAt.cache.get(connectionKey(row))?.dispose()

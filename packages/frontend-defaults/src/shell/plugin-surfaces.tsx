@@ -1,4 +1,4 @@
-import {log} from '@internal/log'
+import type {PlainLog} from '@internal/log'
 import {createMemo, For, onCleanup, Show, untrack, type Accessor} from 'solid-js'
 import {Navigate, getRouteApi, useRouter, useSearch} from '@tanstack/solid-router'
 import {Panel, Slot, type MountedSession, type SessionScreen} from '@conciv/frontend-plugin-api'
@@ -124,7 +124,15 @@ const paneProviders = (host: PluginHost) => host.items(Panel).filter((item) => i
 
 type PaneProvider = ReturnType<typeof paneProviders>[number]
 
-function listed(item: PaneProvider, key: string, view: MountedSession, screen: SessionScreen) {
+type KeyCheck = {
+  readonly item: PaneProvider
+  readonly key: string
+  readonly view: MountedSession
+  readonly screen: SessionScreen
+  readonly log: PlainLog
+}
+
+function listed({item, key, view, screen, log}: KeyCheck) {
   try {
     return item.value
       .list(panelInput(() => view, screen, {open: [key.slice(item.plugin.length + 1)]}))
@@ -136,7 +144,7 @@ function listed(item: PaneProvider, key: string, view: MountedSession, screen: S
   }
 }
 
-function renamed(item: PaneProvider, key: string, view: MountedSession, screen: SessionScreen) {
+function renamed({item, key, view, screen, log}: KeyCheck) {
   const normalize = item.value.normalize
 
   if (!normalize) return false
@@ -159,6 +167,7 @@ function routedKeyStatus(input: {
   screen: SessionScreen | undefined
   phone: boolean
   mobile: MobileViews
+  log: PlainLog
 }) {
   const owners = input.providers.filter((item) => input.key.startsWith(`${item.plugin}:`))
 
@@ -170,9 +179,9 @@ function routedKeyStatus(input: {
   if (view?.id !== input.sessionId || !screen) return 'listed'
   const normalizer = owners.find((item) => item.value.normalize)
 
-  if (normalizer && renamed(normalizer, input.key, view, screen)) return 'listed'
+  if (normalizer && renamed({item: normalizer, key: input.key, view, screen, log: input.log})) return 'listed'
 
-  return owners.some((item) => listed(item, input.key, view, screen)) ? 'listed' : 'unlisted'
+  return owners.some((item) => listed({item, key: input.key, view, screen, log: input.log})) ? 'listed' : 'unlisted'
 }
 
 export function PluginPanelKeys() {
@@ -197,6 +206,7 @@ export function PluginPanelKeys() {
           screen: attachment.shownScreen(),
           phone: phone(),
           mobile,
+          log: host.log,
         })
       }),
     ),
@@ -288,6 +298,7 @@ export function PluginTabContent() {
                       key: params().view,
                       view: view(),
                       screen,
+                      log: host.log,
                       phone: phone(),
                       mobile,
                     }) === 'listed'

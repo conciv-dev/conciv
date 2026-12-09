@@ -22,7 +22,7 @@ import {
   Semaphore,
   Stream,
 } from 'effect'
-import {Log, evlogLoggerLayer, log} from '@internal/log'
+import {Log, type PlainLog} from '@internal/log'
 import type {EngineConnection} from '@conciv/client'
 import type {ConcivClient} from '@conciv/client'
 import {minDelay} from '@conciv/client'
@@ -158,12 +158,18 @@ function callbackStream<A>(subscribe: (emit: (value: A) => void, fail: (cause: u
   )
 }
 
-function livePluginEngine(
-  client: ConcivClient,
-  builtins: readonly string[],
-  connection: () => EngineConnection | undefined,
-) {
-  const enableStore = createManager(client, builtins)
+function livePluginEngine({
+  client,
+  builtins,
+  connection,
+  log,
+}: {
+  readonly client: ConcivClient
+  readonly builtins: readonly string[]
+  readonly connection: () => EngineConnection | undefined
+  readonly log: PlainLog
+}) {
+  const enableStore = createManager({client, builtins, log})
 
   return Layer.succeed(PluginEngine, {
     reachability: () =>
@@ -569,6 +575,8 @@ export function createBundleSource(input: {
   readonly builtins: readonly Entry[]
   readonly serverBuiltins: readonly string[]
   readonly connection: () => EngineConnection | undefined
+  readonly log: PlainLog
+  readonly logLayer: Layer.Layer<never>
 }): BundleSource {
   const runtime = ManagedRuntime.make(
     Layer.effect(
@@ -581,13 +589,14 @@ export function createBundleSource(input: {
       }),
     ).pipe(
       Layer.provide(
-        livePluginEngine(
-          input.client,
-          input.builtins.map((definition) => definition.id),
-          input.connection,
-        ),
+        livePluginEngine({
+          client: input.client,
+          builtins: input.builtins.map((definition) => definition.id),
+          connection: input.connection,
+          log: input.log,
+        }),
       ),
-      Layer.provideMerge(evlogLoggerLayer()),
+      Layer.provideMerge(input.logLayer),
     ),
   )
   const driver = runtime.runSync(
@@ -598,7 +607,7 @@ export function createBundleSource(input: {
   const enableLoaded = runtime.runPromise(driver.enableLoaded)
   const following = runtime.runSync(driver.following)
   enableLoaded.catch((error: unknown) =>
-    log.warn('the stored plugin enable state did not load', {action: 'plugin', error}),
+    input.log.warn('the stored plugin enable state did not load', {action: 'plugin', error}),
   )
   const listen = (handle: (signal: BundleSignal) => void) => {
     const fiber = runtime.runSync(driver.listen(handle))

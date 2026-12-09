@@ -1,21 +1,28 @@
 import {Conciv, makeBrowserEngineConnection, makeEngineRpcClient, type ClientConnectionStatus} from '@conciv/client'
 import {describe, expect} from 'vitest'
 import {test as it} from '../utils/engine-test.js'
+import {testLog, testLogLayer} from '../utils/runtime.js'
 
 describe('the SDK client keeps its event stream open over the engine socket', () => {
   it('the stream connects, comes back on Retry after the engine restarts, reopens when it goes silent, and is connecting again once the last reader leaves', async ({
     createEngine,
   }) => {
     const engine = await createEngine({}, {timeouts: {eventHeartbeatIntervalMs: 60_000}})
-    const steadyConnection = makeBrowserEngineConnection(engine.address.apiBase, {token: engine.address.token})
+    const log = testLog()
+    const logLayer = testLogLayer()
+    const steadyConnection = makeBrowserEngineConnection(engine.address.apiBase, {
+      token: engine.address.token,
+      logLayer,
+    })
     const watchedConnection = makeBrowserEngineConnection(engine.address.apiBase, {
       token: engine.address.token,
       timings: {idleTimeoutMs: 50},
+      logLayer,
     })
     const server = () => engine.address.apiBase
     const steady = Conciv.make(
       makeEngineRpcClient(() => steadyConnection),
-      {server},
+      {server, log},
     )
     const steadyReading = new AbortController()
     const steadyStream = steady.event.subscribe({types: ['permission.asked'], signal: steadyReading.signal})
@@ -42,7 +49,7 @@ describe('the SDK client keeps its event stream open over the engine socket', ()
 
     const watched = Conciv.make(
       makeEngineRpcClient(() => watchedConnection),
-      {server},
+      {server, log},
     )
     const watchedReading = new AbortController()
     const watchedStream = watched.event.subscribe({types: ['permission.asked'], signal: watchedReading.signal})
@@ -62,7 +69,7 @@ describe('the SDK client keeps its event stream open over the engine socket', ()
     watchedReading.abort()
     expect(watched.connection.status()).toBe('connecting')
 
-    const browserConnection = makeBrowserEngineConnection(engine.address.apiBase)
+    const browserConnection = makeBrowserEngineConnection(engine.address.apiBase, {logLayer})
     const trustSeen: string[] = []
     const revoked = new Promise<void>((resolve) => {
       browserConnection.trust.subscribe((status) => {
@@ -75,7 +82,7 @@ describe('the SDK client keeps its event stream open over the engine socket', ()
     })
     const browser = Conciv.make(
       makeEngineRpcClient(() => browserConnection),
-      {server},
+      {server, log},
     )
     const browserReading = new AbortController()
     const browserStream = browser.event.subscribe({types: ['permission.asked'], signal: browserReading.signal})

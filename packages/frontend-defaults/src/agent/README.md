@@ -56,5 +56,5 @@ one the shell registers for the session it shows) and replies with `result`. A `
   (`UiAgentOriginMetadataSchema`); the thread draws it as a normal prompt row with a "Sent by the agent" label, and the
   engine treats it as typed, so it can title the session. A person's send while a later step waits for approval is
   theirs.
-- Each act, query, change and history operation is logged with evlog, `action: 'agent'`; secret values are logged as
+- Each act, query, change and history operation is logged with the widget's logger (`AppData.log`), `action: 'agent'`; a `data-agent-*` name one edit away from a mark is reported by the registry's `misnamed` callback and logged as a warning there; secret values are logged as
   `[redacted]`.

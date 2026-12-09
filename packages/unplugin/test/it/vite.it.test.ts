@@ -125,7 +125,7 @@ describe.concurrent('the vite dev server', () => {
     expect(unlinked).not.toContain('ada@example.com')
   })
 
-  test("a dev server whose engine port is taken still boots, with its engine on another port, a dev server started with CONCIV_SIMULATE runs its engine in simulation, and that server's plugin bundler part transforms a served module after the source stamp, serves a virtual module, and swaps its transform when its file is rewritten, while the server with widget false stamps no source, and the widget module the first server serves carries the redaction saved for its project after a change", async ({
+  test("a dev server whose engine port is taken still boots, with its engine on another port, a dev server started with CONCIV_SIMULATE runs its engine in simulation, and that server's plugin bundler part transforms a served module after the source stamp, serves a virtual module, and swaps its transform when its file is rewritten, while the server with widget false stamps no source, and the widget module the first server serves carries the log level saved for its project after a change", async ({
     project,
     viteDev,
     holdPort,
@@ -201,9 +201,9 @@ describe.concurrent('the vite dev server', () => {
     ])
 
     const widgetModule = () => served('/@conciv/widget.js')
-    expect(await widgetModule()).toContain('logRedact: false')
-    await browser.rpc.settings.set({scope: 'project', namespace: 'conciv', key: 'logRedact', value: true})
-    await expect.poll(widgetModule).toContain('logRedact: true')
+    expect(await widgetModule()).toMatch(/logLevel: \\*"error/)
+    await browser.rpc.settings.set({scope: 'project', namespace: 'conciv', key: 'logLevel', value: 'warn'})
+    await expect.poll(widgetModule).toMatch(/logLevel: \\*"warn/)
   })
   test("a dependency of the project that a plugin's bundler part claims is inlined in every server environment, served from the plugin in a server render, and pre-bundled by the client's optimizer", async ({
     project,

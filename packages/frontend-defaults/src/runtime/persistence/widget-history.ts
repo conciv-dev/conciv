@@ -1,4 +1,5 @@
 import {Effect, Exit, Scope} from 'effect'
+import type {PlainLog} from '@internal/log'
 import {makeEngineRpcClient, type EngineConnection, type TrustStatus} from '@conciv/client'
 import type {BrowserTabId, WidgetId} from '@conciv/protocol/schema/browser-tab'
 import {engineHistoryAdapter, memoryHistoryAdapter, persistHistory, type StoredHistory} from '@internal/storage-history'
@@ -17,11 +18,17 @@ function watchTrust(trust: EngineConnection['trust']) {
   }
 }
 
-export function persistWidgetHistory(
-  stored: StoredHistory,
-  connection: EngineConnection,
-  key: WidgetHistoryKey | undefined,
-): () => void {
+export function persistWidgetHistory({
+  stored,
+  connection,
+  key,
+  log,
+}: {
+  readonly stored: StoredHistory
+  readonly connection: EngineConnection
+  readonly key: WidgetHistoryKey | undefined
+  readonly log: PlainLog
+}): () => void {
   if (key === undefined) stored.settle()
   const adapter =
     key === undefined
@@ -30,6 +37,7 @@ export function persistWidgetHistory(
   const scope = Effect.runSync(Scope.make())
   Effect.runSync(
     persistHistory({
+      log,
       adapter,
       changes: stored.changes,
       restore: stored.restore,

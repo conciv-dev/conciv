@@ -1,12 +1,14 @@
 import {render} from 'solid-js/web'
 import {Deferred} from 'effect'
+import {consoleWrite, startWidgetLog} from '@internal/log/client'
 import type {WidgetApi} from '@conciv/protocol/widget'
 import {ConcivApp, createBrowserEngine, openBrowserDraftStore} from './frontend-defaults.js'
 import {readSettingsInit} from './data/settings.js'
 
 function start(root: HTMLElement): void {
   const params = new URLSearchParams(window.location.search)
-  const engine = createBrowserEngine({apiBase: params.get('core') ?? ''})
+  const log = startWidgetLog(new AbortController().signal, {fallback: consoleWrite('error')})
+  const engine = createBrowserEngine({apiBase: params.get('core') ?? '', logLayer: log.layer})
   render(
     () => (
       <ConcivApp
@@ -17,6 +19,7 @@ function start(root: HTMLElement): void {
           root: document,
           settings: readSettingsInit(params.get('settings') ?? ''),
           draftStore: openBrowserDraftStore,
+          log,
           widget: Deferred.makeUnsafe<WidgetApi>(),
         }}
       />

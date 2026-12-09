@@ -1,4 +1,5 @@
 import {z} from 'zod'
+import type {PlainLog} from '@internal/log'
 import type {EngineClient} from '../connection/rpc-client.js'
 import {contract} from '@conciv/protocol'
 import * as SharedEvents from './shared-events.js'
@@ -9,6 +10,7 @@ export type ClientConnectionStatus = 'connected' | 'connecting' | 'reconnecting'
 
 export type ClientConnectionOptions = {
   readonly server: () => string
+  readonly log: PlainLog
 }
 
 type ClientConnection = {
@@ -50,7 +52,7 @@ export function make(
   } satisfies {readonly [Group in keyof typeof contract]: EngineClient[Group]}
   return {
     ...groups,
-    rpc: Object.assign(makeRpc(raw, events, options.server), {call: raw.plugin.invoke}),
+    rpc: Object.assign(makeRpc({raw, events, server: options.server, log: options.log}), {call: raw.plugin.invoke}),
     event: events,
     connection: {status: connection.status, on: connection.on},
   }

@@ -1,7 +1,9 @@
 import {mountPlayground} from '@/playground/shell-api'
-import {log} from '@internal/log'
+import {plainLog} from '@internal/log'
+import {consoleWrite} from '@internal/log/client'
 
 export function mountDocsDemo(host: HTMLElement): () => void {
+  const log = plainLog(consoleWrite('error'))
   return mountPlayground({
     host,
     script: 'docs/ask',

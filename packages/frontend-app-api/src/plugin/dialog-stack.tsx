@@ -1,4 +1,4 @@
-import {log} from '@internal/log'
+import type {PlainLog} from '@internal/log'
 import {
   type Accessor,
   createContext,
@@ -67,7 +67,15 @@ export function useDialogLayer() {
   return useContext(LayerContext)
 }
 
-function init(container: () => HTMLElement | undefined, stack: () => HTMLElement | undefined) {
+function init({
+  container,
+  stack,
+  log,
+}: {
+  readonly container: () => HTMLElement | undefined
+  readonly stack: () => HTMLElement | undefined
+  readonly log: PlainLog
+}) {
   const [machine, setMachine] = createSignal(createDialogStackState<FocusReturn>())
   const [layers, setLayers] = createSignal<Layer[]>([])
   const queue: DialogStackEvent<FocusReturn, DialogRequest>[] = []
@@ -93,8 +101,8 @@ function init(container: () => HTMLElement | undefined, stack: () => HTMLElement
       const prev = machine()
       const next = transitionDialogStack(prev, event)
 
-      if (next.state !== prev) isolate(() => setMachine(next.state))
-      next.effects.forEach((effect) => isolate(() => run(effect)))
+      if (next.state !== prev) isolate(log, () => setMachine(next.state))
+      next.effects.forEach((effect) => isolate(log, () => run(effect)))
     } finally {
       queue.shift()
       drain()
@@ -120,7 +128,7 @@ function init(container: () => HTMLElement | undefined, stack: () => HTMLElement
 
     setLayers((items) => items.filter((item) => item.attempt !== effect.attempt))
 
-    if (effect.notify) isolate(() => layer?.onClose?.())
+    if (effect.notify) isolate(log, () => layer?.onClose?.())
     layer?.dispose()
   }
 
@@ -238,7 +246,7 @@ function init(container: () => HTMLElement | undefined, stack: () => HTMLElement
   }
 }
 
-function isolate(fn: () => void) {
+function isolate(log: PlainLog, fn: () => void) {
   void Promise.try(fn).catch((cause: unknown) => log.error('a dialog step failed', {action: 'dialog', cause}))
 }
 
@@ -270,12 +278,13 @@ function returnFocus(focus: FocusReturn | undefined, layer: HTMLElement | undefi
   selection?.addRange(focus.range)
 }
 
-export function DialogProvider(props: ParentProps<{container?: HTMLElement}>) {
+export function DialogProvider(props: ParentProps<{container?: HTMLElement; log: PlainLog}>) {
   let stack: HTMLDivElement | undefined
-  const ctx = init(
-    () => props.container,
-    () => stack,
-  )
+  const ctx = init({
+    container: () => props.container,
+    stack: () => stack,
+    log: untrack(() => props.log),
+  })
 
   return (
     <Context.Provider value={ctx}>

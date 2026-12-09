@@ -4,6 +4,8 @@ import {rm} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
 import {dirname, isAbsolute, join, relative, resolve, sep} from 'node:path'
 import {ConfigProvider, type Layer} from 'effect'
+import {evlogLoggerLayer} from '@internal/log'
+import {stderrWrite} from '@internal/log/server'
 import {isMatch} from 'es-toolkit/compat'
 import {rpcStream} from '@conciv/client/chat'
 import type {Plugin, Services} from '@conciv/backend-plugin-api/effect/plugin'
@@ -170,7 +172,14 @@ type Turns = {
   closeAll: () => void
 }
 
-type Engine = {rpc: EngineClient; apiBase: string; token: string; turns: Turns; tools: ToolClients}
+type Engine = {
+  rpc: EngineClient
+  apiBase: string
+  token: string
+  turns: Turns
+  tools: ToolClients
+  logLayer: Layer.Layer<never>
+}
 
 type Started = StartedBackend
 
@@ -278,7 +287,11 @@ function failedTool(name: string, call: Promise<unknown>): Promise<HarnessEngine
 }
 
 async function asSession(engine: Engine, sessionId: string, use: (rpc: EngineClient) => Promise<void>): Promise<void> {
-  const browser = browserClient(engine.apiBase, {token: engine.token, session: () => sessionId})
+  const browser = browserClient(engine.apiBase, {
+    token: engine.token,
+    session: () => sessionId,
+    logLayer: engine.logLayer,
+  })
   try {
     await use(browser.rpc)
   } finally {
@@ -622,7 +635,10 @@ function fixtureWrite(project: string, fixture: string | undefined): (path: stri
   }
 }
 
-function connect(engine: Engine, browser = browserClient(engine.apiBase, {token: engine.token})): () => void {
+function connect(
+  engine: Engine,
+  browser = browserClient(engine.apiBase, {token: engine.token, logLayer: engine.logLayer}),
+): () => void {
   engine.rpc = browser.rpc
   engine.turns = makeTurns(browser.rpc)
   return () => {
@@ -685,13 +701,18 @@ export async function createHarnessEngine(
   const first = await bootFirst(boot).catch((error: unknown) => abandonStart(error, [removeRoot, closeClock]))
   const apiBase = `http://127.0.0.1:${first.port}`
   const token = first.agentToken
-  const browser = browserClient(apiBase, {token})
+  const logLayer = evlogLoggerLayer(
+    {},
+    stderrWrite('conciv-engine-kit', () => ({level: 'error', redact: false})),
+  )
+  const browser = browserClient(apiBase, {token, logLayer})
   const engine: Engine = {
     apiBase,
     token,
     rpc: browser.rpc,
     turns: makeTurns(browser.rpc),
     tools: toolClients(apiBase, token),
+    logLayer,
   }
   const state: {running: Running | undefined} = {running: {started: first, close: connect(engine, browser)}}
   const waits = new Set<OpenWait>()

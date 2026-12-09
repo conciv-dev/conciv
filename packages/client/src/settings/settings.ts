@@ -1,4 +1,4 @@
-import {log} from '@internal/log'
+import type {PlainLog} from '@internal/log'
 import {createDefu} from 'defu'
 import {z} from 'zod'
 import type {EngineClient} from '../connection/rpc-client.js'
@@ -56,24 +56,31 @@ export function mergeSettings(
   return projectOverGlobal(project, global)
 }
 
-export function createClientSettings<T extends object = Record<string, unknown>>(
-  rpc: EngineClient,
-  namespace: string,
-  signal?: AbortSignal,
-): Settings<T> {
+export type ClientSettingsInput = {
+  readonly rpc: EngineClient
+  readonly namespace: string
+  readonly signal?: AbortSignal | undefined
+  readonly log: PlainLog
+}
+
+export function createClientSettings<T extends object = Record<string, unknown>>({
+  namespace,
+  ...input
+}: ClientSettingsInput): Settings<T> {
   return {
-    global: createSettingsStore<T>(mirroredState(rpc, {scope: 'global', namespace}, signal)),
-    project: createSettingsStore<T>(mirroredState(rpc, {scope: 'project', namespace}, signal)),
+    global: createSettingsStore<T>(mirroredState({...input, target: {scope: 'global', namespace}})),
+    project: createSettingsStore<T>(mirroredState({...input, target: {scope: 'project', namespace}})),
   }
 }
 
 type SettingsTarget = {scope: SettingsScope; namespace: string}
 
-function mirroredState(
-  rpc: EngineClient,
-  target: SettingsTarget,
-  signal: AbortSignal | undefined,
-): () => Promise<SettingsState> {
+function mirroredState({
+  rpc,
+  target,
+  signal,
+  log,
+}: Omit<ClientSettingsInput, 'namespace'> & {readonly target: SettingsTarget}): () => Promise<SettingsState> {
   const listeners = new Set<(snapshot: SettingsSnapshot) => void>()
   const mirror: {latest: SettingsSnapshot; following?: Promise<SettingsState>; queue: Promise<unknown>} = {
     latest: {generation: '', version: 0, value: {}},

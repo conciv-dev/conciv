@@ -8,6 +8,7 @@ import {test} from '../utils/engine-test.js'
 import {makeRpcClient} from '@conciv/client'
 import {browserClient} from '@internal/engine-kit'
 import {TestLLM} from '../utils/engine.js'
+import {testLogLayer} from '../utils/runtime.js'
 import {CONTEXT_OVERFLOW_CODE} from '@conciv/types/chat-event-types'
 
 describe('start', () => {
@@ -27,7 +28,7 @@ describe('start', () => {
       code: expect.any(String),
       expiresAt: expect.any(Number),
     })
-    const socket = browserClient(apiBase, {token})
+    const socket = browserClient(apiBase, {token, logLayer: testLogLayer()})
     try {
       await expect((await socket.rpc.meta.harnesses()).next()).resolves.toMatchObject({
         value: {harnesses: expect.any(Array)},

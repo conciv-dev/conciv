@@ -1,5 +1,5 @@
 import type {LogFailure, LogFields} from './effect-api.js'
-import {writeGlobal, type EvlogWrite} from './effect-log.js'
+import type {EvlogWrite} from './effect-log.js'
 
 export type PlainLog = {
   readonly trace: (message: string, fields?: LogFields) => void
@@ -26,5 +26,3 @@ export function plainLog(write: EvlogWrite): PlainLog {
     fatal: (message, failure) => write('fatal', failureFields(message, failure)),
   }
 }
-
-export const log = plainLog(writeGlobal)

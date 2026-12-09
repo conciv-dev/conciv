@@ -138,6 +138,8 @@ export function PluginRoot(
         builtins: local,
         serverBuiltins: builtins.serverBuiltins,
         connection: () => untrack(connection)?.(),
+        log: apis.log,
+        logLayer: apis.logLayer,
       })
 
       first.resolve(created)
@@ -239,6 +241,8 @@ export function PluginRoot(
               plugin={(id) => loaded().plugins.find((plugin) => plugin.definition.id === id)}
               unavailableClient={apis.unavailableClient}
               queryClient={apis.queryClient}
+              log={apis.log}
+              logLayer={apis.logLayer}
             >
               <PluginStyles root={environment.rootNode} />
               {PluginHotReload && (
@@ -271,6 +275,7 @@ export function PluginAttachment(props: ParentProps) {
             source={source()}
             client={plugins?.client ?? (() => undefined)}
             onChange={(loaded, reserved) => plugins?.set(loaded, reserved)}
+            log={host.log}
           />
         )}
       </Show>

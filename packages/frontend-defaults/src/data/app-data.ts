@@ -1,4 +1,5 @@
-import {log} from '@internal/log'
+import type {PlainLog} from '@internal/log'
+import type {Layer} from 'effect'
 import {z} from 'zod'
 import {difference} from 'es-toolkit'
 import {ORPCError} from '@orpc/client'
@@ -12,7 +13,7 @@ import {
 } from '@conciv/client'
 import {Conciv, type ConcivClient} from '@conciv/client'
 import type {DraftStore} from '../runtime/persistence/drafts.js'
-import {dropLeavingCopies} from '../runtime/persistence/leaving-copy.js'
+import {makeLeavingCopies, type LeavingCopies} from '../runtime/persistence/leaving-copy.js'
 import {followEngineSessions} from './forget-deleted-sessions.js'
 import {DraftRowSchema, SessionMetaSchema, type DraftRow, type SessionMeta} from '@conciv/protocol'
 import type {EngineClient} from '@conciv/client'
@@ -94,18 +95,25 @@ export type AppData = {
   forgetGoneDrafts: (shown: readonly string[]) => Promise<void>
   forgetLocalDrafts: () => Promise<void>
   lockedOut: () => boolean
+  log: PlainLog
+  leavingCopies: LeavingCopies
   dispose: () => void
 }
 
-export function makeAppData(
-  rpc: EngineClient,
-  queryClient: QueryClient,
-  drafts: DraftStore | null,
-  lockedOut: () => boolean,
-  server: () => string,
-): AppData {
+type AppDataInput = {
+  readonly rpc: EngineClient
+  readonly queryClient: QueryClient
+  readonly drafts: DraftStore | null
+  readonly lockedOut: () => boolean
+  readonly server: () => string
+  readonly log: PlainLog
+  readonly logLayer: Layer.Layer<never>
+}
+
+export function makeAppData({rpc, queryClient, drafts, lockedOut, server, log, logLayer}: AppDataInput): AppData {
   const utils = makeQueryUtils(rpc)
-  const client = Conciv.make(rpc, {server})
+  const client = Conciv.make(rpc, {server, log})
+  const leavingCopies = makeLeavingCopies(log)
   const listKeys = [utils.sessions.list.key(), utils.sessions.search.key()]
   for (const queryKey of [...listKeys, utils.sessions.get.key()]) {
     queryClient.setQueryDefaults(queryKey, {refetchOnWindowFocus: false})
@@ -248,7 +256,7 @@ export function makeAppData(
   const forgetLocalDrafts = async (): Promise<void> => {
     queryClient.removeQueries({queryKey: utils.drafts.get.key()})
     removeDraftSaves((save) => !save.isPaused)
-    dropLeavingCopies()
+    leavingCopies.dropAll()
     if (!drafts) return
     await drafts.clear().catch((error: unknown) => {
       log.error('could not empty the local draft store', {action: 'drafts', cause: error})
@@ -269,6 +277,7 @@ export function makeAppData(
     )
   }
   const stopFollowingSessions = followEngineSessions({
+    logLayer,
     client,
     server,
     forget: forgetDeletedSession,
@@ -289,6 +298,8 @@ export function makeAppData(
     forgetGoneDrafts,
     forgetLocalDrafts,
     lockedOut,
+    log,
+    leavingCopies,
     sessionDeleted: (sessionId) => queryClient.getQueryData(sessionKey(sessionId))?.hidden === true,
     dispose: () => {
       reading.abort()

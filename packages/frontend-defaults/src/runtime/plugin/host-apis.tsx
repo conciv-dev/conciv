@@ -1,4 +1,3 @@
-import {log} from '@internal/log'
 import {
   batch,
   createMemo,
@@ -59,6 +58,8 @@ import {
   useLocalPersistence,
   usePreferences,
   useRpc,
+  useLog,
+  useLogLayer,
 } from '../../app/context'
 import {createSessionRun} from '../../app/live-sessions.js'
 import {createMediaQuery, createPrefersDark} from '@solid-primitives/media'
@@ -143,7 +144,9 @@ function openInput(file: string, position: {line: number; column?: number} | und
 
 export function createHostApis() {
   const rpc = useRpc()
+  const log = useLog()
   const storeLoads: StoreLoads = new WeakMap()
+  const storeDeps = {loads: storeLoads, log}
   const localPersistence = useLocalPersistence()
   const apiBase = useApiBase()
   const connected = useConnected()
@@ -157,7 +160,7 @@ export function createHostApis() {
   const attached = createMemo(() => selectAttached(attachState()))
   const memory = new Map<string, ReturnType<Storage['memory']>>()
   const current = () => attached()
-  const located = createLocatedWrites()
+  const located = createLocatedWrites(log)
   const appData = useAppData()
   const client = appData.client
   const data = createServerData(appData.utils)
@@ -165,6 +168,7 @@ export function createHostApis() {
     createORPCClient<EngineClient>({call: () => Promise.reject(widgetPluginErrors.SERVER_UNAVAILABLE())}),
     {
       server: () => widgetPluginErrors.SERVER_UNAVAILABLE.message,
+      log,
     },
   )
 
@@ -249,7 +253,7 @@ export function createHostApis() {
         const open = (at: Parameters<typeof persisted>[0]) => {
           const pair = persisted(at, options.schema, options.initial, rpc, localPersistence, options.encode)
 
-          return persistedHandle({store: pair[0], set: pair[1], init: pair[3].promise}, storeLoads)
+          return persistedHandle({store: pair[0], set: pair[1], init: pair[3].promise}, storeDeps)
         }
 
         const scope = options.scope
@@ -260,7 +264,7 @@ export function createHostApis() {
           const scoped = (connected: Attached | undefined) =>
             connected && open(target(plugin, key, scope, options.from, connected))
 
-          if (typeof scope === 'string') return deferredHandle(createMemo(on(attached, scoped)), storeLoads)
+          if (typeof scope === 'string') return deferredHandle(createMemo(on(attached, scoped)), storeDeps)
 
           const directory = createMemo(() => scope.session.location?.directory)
 
@@ -268,7 +272,7 @@ export function createHostApis() {
             createMemo(
               on([attached, directory], ([connected, value]) => (value === undefined ? undefined : scoped(connected))),
             ),
-            storeLoads,
+            storeDeps,
           )
         })!
       },
@@ -439,6 +443,8 @@ export function createHostApis() {
   return {
     apis,
     storeLoads,
+    log,
+    logLayer: useLogLayer(),
     engine,
     grabProvider: useGrabProvider(),
     unavailableClient: (): ConcivClient => unavailable,
@@ -475,6 +481,7 @@ function useRoutedSessions() {
 
 export function createPluginAttachment(apis: HostApis) {
   const host = usePluginHost()
+  const log = host.log
   const rpc = useRpc()
   const appData = useAppData()
   const liveSessions = useLiveSessions()
@@ -575,6 +582,7 @@ export function createPluginAttachment(apis: HostApis) {
           browserTab,
           redact: (href) => untrack(() => redact(href)),
           refused: (title) => void notices.notify(title, {tone: 'danger'}),
+          log,
         }).pipe(Effect.andThen(Effect.never), Effect.scoped),
       )
       onCleanup(() => void Effect.runFork(Fiber.interrupt(held)))
@@ -590,7 +598,7 @@ export function createPluginAttachment(apis: HostApis) {
     return phone() && view !== undefined && mobileViews.find(view) ? view : 'session'
   })
 
-  const located = createLocatedWrites()
+  const located = createLocatedWrites(log)
 
   const shownView = (session: SessionRef) => (route().routed === session.id ? route().view : undefined)
 

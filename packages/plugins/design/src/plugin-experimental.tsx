@@ -1,6 +1,4 @@
-import {onCleanup} from 'solid-js'
-import {ManagedRuntime} from 'effect'
-import {Plugin, SettingsPage, Style, ToolRegistry} from '@conciv/frontend-plugin-api'
+import {createScopedRuntime, Plugin, SettingsPage, Style, ToolRegistry} from '@conciv/frontend-plugin-api'
 import {Page, PageOperation, type PageCapture} from '@conciv/frontend-plugin-api/page'
 import pluginCss from './.generated/css.js'
 import {FIGMA_KEY_SETTINGS} from './key/figma-key-model.js'
@@ -34,9 +32,8 @@ const design: Plugin.Definition = Plugin.define({
       const live = page()
       return live.status === 'active' ? live.value.capture : NO_CAPTURE
     }
-    const runtime = ManagedRuntime.make(pageOperationsLayer({rules: tolerances, capture}))
+    const {runtime} = createScopedRuntime(pageOperationsLayer({rules: tolerances, capture}))
     runtime.runSync(runtime.contextEffect)
-    onCleanup(() => void runtime.dispose())
     const measure = measureOperation({rules: tolerances, capture})
     ctx.add(PageOperation, {
       name: MEASURE_OPERATION,

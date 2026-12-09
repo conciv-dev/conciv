@@ -2,6 +2,8 @@ import {render} from '@solidjs/testing-library'
 import {createStore} from 'solid-js/store'
 import {onTestFinished} from 'vitest'
 import {Deferred, Effect} from 'effect'
+import type {PlainLog} from '@internal/log'
+import {consoleWrite, startWidgetLog, type WidgetLog} from '@internal/log/client'
 import type {WidgetApi} from '@conciv/protocol/widget'
 import type {BrowserTabId} from '@conciv/protocol/schema/browser-tab'
 import {createMemoryHistory, type RouterHistory} from '@tanstack/solid-router'
@@ -24,7 +26,12 @@ const TIMINGS: NonNullable<Platform['timings']> = {
   engine: {offlineGraceMs: 10},
   queryRetryDelayMs: 10,
   picker: {searchWaitMs: 0, previewWaitMs: 0},
-  logBatchMs: 1,
+}
+
+export function shellLog(): WidgetLog {
+  const unmounted = new AbortController()
+  onTestFinished(() => unmounted.abort())
+  return startWidgetLog(unmounted.signal, {fallback: consoleWrite('error'), batchIntervalMs: 1})
 }
 
 export function shellEngine(engine: FakeEngine = createFakeEngine()): FakeEngine {
@@ -37,30 +44,33 @@ export function shellEngine(engine: FakeEngine = createFakeEngine()): FakeEngine
   return engine
 }
 
-export function memoryDrafts(): DraftStore {
+export function memoryDrafts(log: PlainLog): DraftStore {
   const documents = new Map<string, string>()
   const blobs = new Map<string, Blob>()
-  return createDraftStore({
-    get: async (key) => documents.get(key) ?? null,
-    set: async (key, value) => {
-      documents.set(key, value)
-      return []
+  return createDraftStore(
+    {
+      get: async (key) => documents.get(key) ?? null,
+      set: async (key, value) => {
+        documents.set(key, value)
+        return []
+      },
+      remove: async (key) => {
+        documents.delete(key)
+      },
+      keys: async () => [...documents.keys()],
+      clear: async () => {
+        documents.clear()
+        blobs.clear()
+      },
+      putBlob: async (blob) => {
+        const id = crypto.randomUUID()
+        blobs.set(id, blob)
+        return id
+      },
+      getBlob: async (id) => blobs.get(id) ?? null,
     },
-    remove: async (key) => {
-      documents.delete(key)
-    },
-    keys: async () => [...documents.keys()],
-    clear: async () => {
-      documents.clear()
-      blobs.clear()
-    },
-    putBlob: async (blob) => {
-      const id = crypto.randomUUID()
-      blobs.set(id, blob)
-      return id
-    },
-    getBlob: async (id) => blobs.get(id) ?? null,
-  })
+    {log},
+  )
 }
 
 export type ShellPlugin = {
@@ -88,19 +98,21 @@ type MountShellOptions = {
   readonly engineToken?: () => Promise<string>
   readonly drafts?: DraftStore
   readonly loginCode?: string
+  readonly log?: WidgetLog
 }
 
 function noEngineAt(apiBase: string): never {
   throw new Error(`no fake engine answers at ${apiBase}`)
 }
 
-function shellBinding(options: MountShellOptions) {
+function shellBinding(options: MountShellOptions, log: WidgetLog) {
   if ('address' in options.engine) {
     const {address, timings} = options.engine
     const browser = createBrowserEngine({
       apiBase: address.apiBase,
       tokenSource: () => Promise.resolve(address.token),
       timings: {...TIMINGS.engine, ...timings},
+      logLayer: log.layer,
     })
     onTestFinished(browser.dispose)
     return {engine: browser.engine, connect: browser.connect}
@@ -143,7 +155,8 @@ export async function mountShell(options: MountShellOptions): Promise<WidgetApi>
   const widget = Deferred.makeUnsafe<WidgetApi>()
   const plugins = options.plugins ?? []
   const builtins = plugins.filter((plugin) => plugin.builtin === true)
-  const binding = shellBinding(options)
+  const log = options.log ?? shellLog()
+  const binding = shellBinding(options, log)
   const platform: Platform = {
     engine: binding.engine,
     connect: binding.connect,
@@ -159,8 +172,9 @@ export async function mountShell(options: MountShellOptions): Promise<WidgetApi>
       serverBuiltins: builtins.flatMap((plugin) => (plugin.server === true ? [plugin.id] : [])),
     },
     timings: TIMINGS,
-    draftStore: () => options.drafts ?? memoryDrafts(),
+    draftStore: (input) => options.drafts ?? memoryDrafts(input.log),
     loginCode: options.loginCode,
+    log,
     widget,
   }
   const container = document.createElement('div')

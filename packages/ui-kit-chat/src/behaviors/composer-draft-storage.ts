@@ -1,4 +1,3 @@
-import {log} from '@internal/log'
 import {z} from 'zod'
 import {uniqBy} from 'es-toolkit'
 import {DraftItemSchema} from '@conciv/types/chat-types'
@@ -84,14 +83,15 @@ export function readComposerDraft(storage: DraftStorage, key: string): ComposerD
 
 export type EncodableAttachment = Pick<BaseAttachment, 'id' | 'type' | 'name'> & {file?: File}
 
-async function encodeAttachment(attachment: EncodableAttachment, budget: number): Promise<PersistedAttachment[]> {
+export type UnreadAttachment = (attachment: EncodableAttachment, cause: unknown) => void
+
+async function encodeAttachment(
+  attachment: EncodableAttachment,
+  {budget, unread}: {budget: number; unread: UnreadAttachment},
+): Promise<PersistedAttachment[]> {
   if (!attachment.file) return []
   const source = await fileToDataSource(attachment.file).catch((error: unknown) => {
-    log.error('could not read an attachment, so the saved draft leaves it out', {
-      action: 'composer',
-      name: attachment.name,
-      cause: error,
-    })
+    unread(attachment, error)
     return null
   })
   if (!source || source.value.length > budget) return []
@@ -108,11 +108,12 @@ async function encodeAttachment(attachment: EncodableAttachment, budget: number)
 
 export async function encodeAttachments(
   attachments: readonly EncodableAttachment[],
+  unread: UnreadAttachment,
 ): Promise<PersistedComposerDraft['attachments']> {
   const encoded: PersistedAttachment[] = []
   let budget = MAX_PERSISTED_ATTACHMENT_CHARACTERS
   for (const attachment of attachments) {
-    const persisted = await encodeAttachment(attachment, budget)
+    const persisted = await encodeAttachment(attachment, {budget, unread})
     for (const entry of persisted) budget -= entry.data.length
     encoded.push(...persisted)
   }
@@ -128,7 +129,7 @@ export async function writeComposerDraft(
   const payload: PersistedComposerDraft = {
     text: draft.draft,
     quote: draft.quote,
-    attachments: await encodeAttachments(draft.attachments),
+    attachments: await encodeAttachments(draft.attachments, () => undefined),
     items: draft.items,
   }
   if (!isLatest()) return

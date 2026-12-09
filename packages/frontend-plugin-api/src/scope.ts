@@ -1,4 +1,4 @@
-import {log} from '@internal/log'
+import type {PlainLog} from '@internal/log'
 import type {Cleanup} from './core.js'
 
 /**
@@ -35,6 +35,7 @@ export interface Scope {
 
 type Options = {
   readonly timeout: number
+  readonly log: PlainLog
 }
 
 type Finalizer = {readonly label?: string; readonly run: Cleanup}
@@ -44,7 +45,7 @@ type Finalizer = {readonly label?: string; readonly run: Cleanup}
  *
  * @example
  * ```ts
- * const scope = Scope.make("example", { timeout: 3_000 })
+ * const scope = Scope.make("example", { timeout: 3_000, log: ctx.log })
  * ```
  */
 export const Scope: {
@@ -52,7 +53,7 @@ export const Scope: {
    * Creates an open scope.
    *
    * @param name - Labels the scope in logs.
-   * @param options - The deadline.
+   * @param options - The deadline, and the logger a failed or late finalizer is logged with.
    */
   make: (name: string, options: Options) => Scope
 } = {
@@ -70,7 +71,7 @@ function create(name: string, options: Options, detach?: () => void): Scope {
       .then(finalizer.run)
       .then(
         () => undefined,
-        (cause: unknown) => log.error('scope finalizer failed', {action: 'scope', scope: name, cause}),
+        (cause: unknown) => options.log.error('scope finalizer failed', {action: 'scope', scope: name, cause}),
       )
       .finally(() => running.delete(run))
 
@@ -92,7 +93,7 @@ function create(name: string, options: Options, detach?: () => void): Scope {
         running.delete(run)
 
         if (label !== undefined)
-          log.error('scope finalizer timed out', {action: 'scope', scope: name, finalizer: label})
+          options.log.error('scope finalizer timed out', {action: 'scope', scope: name, finalizer: label})
       })
       passed.resolve()
     }, options.timeout)

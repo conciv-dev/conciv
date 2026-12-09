@@ -1,4 +1,6 @@
 import {createContext, useContext, type Accessor} from 'solid-js'
+import type {Layer} from 'effect'
+import type {PlainLog} from '@internal/log'
 import type {QueryClient, ChatSession} from '@conciv/client'
 import type {EngineClient} from '@conciv/client'
 import type {GrabProvider} from '@conciv/grab'
@@ -37,6 +39,8 @@ export type AppContextValue = {
   theme: Accessor<HostTheme>
   preferences: PreferencesApi
   localPersistence: LocalPersistence
+  log: PlainLog
+  logLayer: Layer.Layer<never>
 }
 
 export const AppContext = createContext<AppContextValue>()
@@ -133,4 +137,12 @@ export function useHostTheme(): Accessor<HostTheme> {
 
 export function usePreferences(): PreferencesApi {
   return useAppScope('usePreferences', (app) => app.preferences)
+}
+
+export function useLog(): PlainLog {
+  return useAppScope('useLog', (app) => app.log)
+}
+
+export function useLogLayer(): Layer.Layer<never> {
+  return useAppScope('useLogLayer', (app) => app.logLayer)
 }

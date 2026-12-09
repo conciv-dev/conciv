@@ -1,10 +1,19 @@
 import {getOwner, onCleanup, Show, type JSX} from 'solid-js'
 import {createStore} from 'solid-js/store'
 import {render} from 'solid-js/web'
-import {Layer, ManagedRuntime, SubscriptionRef} from 'effect'
+import {Layer, SubscriptionRef} from 'effect'
 import {z} from 'zod'
 import {useQuery} from '@conciv/client'
-import {ComposerPill, Plugin, SettingsPage, Slot, Style, ToolRegistry, usePlugin} from '@conciv/frontend-plugin-api'
+import {
+  ComposerPill,
+  createScopedRuntime,
+  Plugin,
+  SettingsPage,
+  Slot,
+  Style,
+  ToolRegistry,
+  usePlugin,
+} from '@conciv/frontend-plugin-api'
 import {Page} from '@conciv/frontend-plugin-api/page'
 import {OpaqueUi} from '@internal/frontend-app-api'
 import {whiteboardToolCards} from './cards.js'
@@ -54,8 +63,7 @@ const whiteboard: Plugin.Definition<typeof whiteboardStores> = Plugin.define({
   stores: whiteboardStores,
   setup(ctx) {
     ctx.add(Style, pluginCss)
-    const runtime = ManagedRuntime.make(Layer.empty)
-    onCleanup(() => void runtime.dispose())
+    const {runtime} = createScopedRuntime(Layer.empty)
     const [canvas, setCanvas] = createStore<WhiteboardCanvasMachine.CanvasState>({
       ...WhiteboardCanvasMachine.initialCanvas,
     })

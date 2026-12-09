@@ -42,6 +42,9 @@ import {persistedHandle, storeName, type StoreLoads} from '@internal/frontend-ap
 import {ui} from '@internal/frontend-app-api/plugin/ui'
 import {viewTabId, viewTabPanelId} from '@internal/frontend-app-api/lib/view-tab-ids'
 import {testKitErrors} from '@conciv/errors'
+import type {Layer} from 'effect'
+import type {PlainLog} from '@internal/log'
+import {consoleWrite, startWidgetLog, type WidgetLog} from '@internal/log/client'
 
 export type TestPlugin = {
   readonly id: string
@@ -115,9 +118,15 @@ export function engineToken(engine: RealEngine): () => Promise<string> {
   return () => Promise.resolve(engine.address.token)
 }
 
-export function bindEngine(engine: FakeEngine | RealEngine): BoundEngine {
+export function testWidgetLog(): WidgetLog {
+  const finished = new AbortController()
+  onTestFinished(() => finished.abort())
+  return startWidgetLog(finished.signal, {fallback: consoleWrite('error'), batchIntervalMs: 1})
+}
+
+export function bindEngine(engine: FakeEngine | RealEngine, logLayer: Layer.Layer<never>): BoundEngine {
   if ('connection' in engine) return engine
-  const connection = makeBrowserEngineConnection(engine.address.apiBase, {tokenSource: engineToken(engine)})
+  const connection = makeBrowserEngineConnection(engine.address.apiBase, {tokenSource: engineToken(engine), logLayer})
   onTestFinished(() => connection.dispose())
   return {apiBase: engine.address.apiBase, directory: engine.root, connection}
 }
@@ -145,7 +154,19 @@ function testServer(engine: BoundEngine, client: ConcivClient, utils: QueryUtils
   }
 }
 
-function createTestApp(engine: BoundEngine, client: ConcivClient, utils: QueryUtils, open: readonly string[]) {
+function createTestApp({
+  engine,
+  client,
+  utils,
+  open,
+  log,
+}: {
+  engine: BoundEngine
+  client: ConcivClient
+  utils: QueryUtils
+  open: readonly string[]
+  log: PlainLog
+}) {
   const [state, setState] = createStore<AppState>({
     open: [...open],
     active: open[0],
@@ -222,7 +243,7 @@ function createTestApp(engine: BoundEngine, client: ConcivClient, utils: QueryUt
         const existing = stores.get(name)
         if (existing !== undefined) return existing as ReturnType<typeof persistedHandle<typeof options.initial>>
         const [store, set] = createStore(structuredClone(options.initial))
-        const handle = persistedHandle({store, set, init: undefined}, storeLoads)
+        const handle = persistedHandle({store, set, init: undefined}, {loads: storeLoads, log})
         stores.set(name, handle)
         return handle
       },
@@ -421,11 +442,14 @@ export function renderInTestApp(options: RenderInTestAppOptions): Promise<TestAp
 
 async function renderPlugins(options: RenderInTestAppOptions & AppElement): Promise<TestApp> {
   const plugins = options.plugins
-  const engine = bindEngine(options.engine ?? useFakeEngine())
+  const widgetLog = testWidgetLog()
+  const engine = bindEngine(options.engine ?? useFakeEngine(), widgetLog.layer)
   await trusted(engine)
   const rpc = makeEngineRpcClient(() => engine.connection)
-  const client = Conciv.make(rpc, {server: () => engine.apiBase})
-  const app = createTestApp(engine, client, makeQueryUtils(rpc), options.open ?? [])
+  widgetLog.drainTo(rpc)
+  const log = widgetLog.log
+  const client = Conciv.make(rpc, {server: () => engine.apiBase, log})
+  const app = createTestApp({engine, client, utils: makeQueryUtils(rpc), open: options.open ?? [], log})
   const definitions = plugins.map(testEntry)
   const queryClient = new QueryClient()
   const started = Promise.withResolvers<void>()
@@ -440,7 +464,7 @@ async function renderPlugins(options: RenderInTestAppOptions & AppElement): Prom
   render(
     () => (
       <QueryClientProvider client={queryClient}>
-        <DialogProvider>
+        <DialogProvider log={log}>
           <IconRegistryProvider>
             <PluginHostProvider
               definitions={() => definitions}
@@ -454,6 +478,8 @@ async function renderPlugins(options: RenderInTestAppOptions & AppElement): Prom
               plugin={plugin}
               unavailableClient={() => client}
               queryClient={queryClient}
+              log={log}
+              logLayer={widgetLog.layer}
             >
               <PluginStyles root={document} />
               <Started ids={definitions.map((definition) => definition.id)} started={started.resolve}>

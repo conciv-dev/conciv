@@ -192,6 +192,7 @@ function fenceCode(fenceText: string): string {
 }
 
 export function MarkdownRenderer(props: MarkdownProps): JSX.Element {
+  const markdown = useMarkdown()
   const inherited = useContext(MarkdownHighlightContext)
   const highlight = () => props.highlight ?? inherited
   return (
@@ -205,6 +206,7 @@ export function MarkdownRenderer(props: MarkdownProps): JSX.Element {
         linkBlockPolicy="text-only"
         highlightCode={compactHighlightCode}
         highlight={highlight()}
+        onViewFailed={(failure) => markdown?.failed?.({type: 'view', ...failure})}
       >
         {props.content}
       </Streamdown>
@@ -235,6 +237,7 @@ function FullMarkdown(props: Omit<MarkdownProps, 'compact'>): JSX.Element {
         highlight={props.highlight}
         openLocalFile={markdown?.openLocalFile}
         localFileExists={markdown?.localFileExists}
+        onViewFailed={(failure) => markdown?.failed?.({type: 'view', ...failure})}
       >
         {props.content}
       </Streamdown>

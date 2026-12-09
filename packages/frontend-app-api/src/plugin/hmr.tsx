@@ -1,4 +1,4 @@
-import {log} from '@internal/log'
+import type {PlainLog} from '@internal/log'
 import {makeEventListener} from '@solid-primitives/event-listener'
 import type {Entry} from '@conciv/frontend-plugin-api/host'
 import {usePluginHost} from './host'
@@ -14,12 +14,12 @@ export default function PluginHotReload() {
       const current = host.definitions().find((item) => item.id === definition.id)
 
       if (!current || host.status(definition.id) === 'disabled') return
-      void changed(current, definition)
+      void changed({current, next: definition, log: host.log})
         .then((value) => {
           if (value) host.reload(definition.id, definition)
         })
         .catch((cause: unknown) =>
-          log.error('the hot reload check failed', {action: 'plugin', plugin: definition.id, cause}),
+          host.log.error('the hot reload check failed', {action: 'plugin', plugin: definition.id, cause}),
         )
     })
   })
@@ -27,7 +27,7 @@ export default function PluginHotReload() {
   return null
 }
 
-async function changed(current: Entry, next: Entry) {
+async function changed({current, next, log}: {current: Entry; next: Entry; log: PlainLog}) {
   if (!current.windowEntry || !next.windowEntry) return current.windowEntry !== next.windowEntry
   const [before, after] = await Promise.all([
     current.windowEntry().catch((error: unknown) => {

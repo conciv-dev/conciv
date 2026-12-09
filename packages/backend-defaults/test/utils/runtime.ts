@@ -1,10 +1,22 @@
 import {Effect, Layer, ManagedRuntime, Queue} from 'effect'
 import type {WideEvent} from 'evlog'
-import {evlogLoggerLayer, type EvlogWrite} from '@internal/log'
-import {contextUnitRuntime, LogSettings, makeUnitRuntime} from '@internal/log/server'
+import {evlogLoggerLayer, plainLog, type EvlogWrite, type PlainLog} from '@internal/log'
+import {contextUnitRuntime, LogSettings, makeUnitRuntime, stderrWrite} from '@internal/log/server'
 import {effectiveLogs} from '@conciv/types/config-types'
 import * as Observability from '../../src/util/observability.js'
 import type {EngineRuntime} from '../../src/engine/lib/logging.js'
+
+function testWrite(): EvlogWrite {
+  return stderrWrite('conciv-test', () => ({level: 'error', redact: false}))
+}
+
+export function testLog(): PlainLog {
+  return plainLog(testWrite())
+}
+
+export function testLogLayer(): Layer.Layer<never> {
+  return evlogLoggerLayer({}, testWrite())
+}
 
 const UNITS_OFF = effectiveLogs({env: {level: 'off'}, project: {}, global: {}, config: {}})
 

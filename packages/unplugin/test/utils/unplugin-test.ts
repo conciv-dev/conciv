@@ -17,6 +17,8 @@ import {ChatEventType, type ChatEvent} from '@conciv/types/chat-event-types'
 import type {ConcivConfig} from '@conciv/types/config-types'
 import {concivStateDir} from '@conciv/home/state-dir'
 import {makeBrowserEngineConnection, makeEngineRpcClient, type EngineClient} from '@conciv/client'
+import {evlogLoggerLayer} from '@internal/log'
+import {stderrWrite} from '@internal/log/server'
 
 type BrowserRpcClient = {rpc: EngineClient; close: () => void}
 
@@ -282,7 +284,13 @@ export const test = base.extend<UnpluginFixtures>({
   browser: async ({task: _task}, use) => {
     const clients: BrowserRpcClient[] = []
     await use((url, token) => {
-      const connection = makeBrowserEngineConnection(url, {token})
+      const connection = makeBrowserEngineConnection(url, {
+        token,
+        logLayer: evlogLoggerLayer(
+          {},
+          stderrWrite('conciv-test', () => ({level: 'error', redact: false})),
+        ),
+      })
       const client = {rpc: makeEngineRpcClient(() => connection), close: connection.dispose}
       clients.push(client)
       return client

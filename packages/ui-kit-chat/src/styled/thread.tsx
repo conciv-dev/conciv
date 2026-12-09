@@ -84,7 +84,7 @@ import {AttachmentByMime, type AttachmentCardSlot} from './attachment-dispatch.j
 import {partIsModelOnly} from '../primitives/message-part/part-visibility.js'
 import {preloadCodeHighlighter} from '@conciv/solid-diffs'
 import {HighlightedText, Markdown, preloadMarkdownRenderer} from './markdown.js'
-import {PlainTextFallbackContext} from './markdown-context.js'
+import {PlainTextFallbackContext, useMarkdown} from './markdown-context.js'
 import {preloadCodeViews} from '../tools/styled/code-block.js'
 import {codeTheme} from '../theme/code-theme.js'
 import {ToolPartRow, type ToolDisclosure, type ToolRender} from './tool-part-row.js'
@@ -668,7 +668,11 @@ const MESSAGES_COMPONENTS = {
 }
 
 function warmCodeHighlighterWhenIdle(): void {
-  const warm = () => preloadCodeHighlighter(codeTheme().dark)
+  const markdown = useMarkdown()
+  const warm = () =>
+    void preloadCodeHighlighter(codeTheme().dark).catch((cause: unknown) =>
+      markdown?.failed?.({type: 'highlighter', cause}),
+    )
   if (typeof requestIdleCallback !== 'function') {
     const timer = setTimeout(warm)
     onCleanup(() => clearTimeout(timer))

@@ -1,5 +1,4 @@
 import {Effect, Exit, Layer, Scope} from 'effect'
-import {evlogLoggerLayer} from '@internal/log'
 import {Socket} from 'effect/socket'
 import {SOCKET_PAGE_HREF_MAX_LENGTH, SOCKET_PAGE_TITLE_MAX_LENGTH, type SocketPage} from '@conciv/protocol'
 import {
@@ -41,6 +40,7 @@ export type BrowserEngineConnectionOptions = {
   readonly tokenSource?: EngineTokenSource
   readonly timings?: Partial<EngineConnectionTimings>
   readonly page?: PageSource
+  readonly logLayer: Layer.Layer<never>
 }
 
 function currentPage(): SocketPage | undefined {
@@ -59,7 +59,7 @@ export function normalizeApiBase(apiBase: string): string {
 
 export function makeBrowserEngineConnection(
   apiBase: string,
-  options: BrowserEngineConnectionOptions = {},
+  options: BrowserEngineConnectionOptions,
 ): BrowserEngineConnection {
   const scope = Scope.makeUnsafe()
   const connection = Effect.runSync(
@@ -69,10 +69,7 @@ export function makeBrowserEngineConnection(
       options.token,
       options.tokenSource,
       options.page ?? currentPage,
-    ).pipe(
-      Scope.provide(scope),
-      Effect.provide(Layer.merge(Socket.layerWebSocketConstructorGlobal, evlogLoggerLayer())),
-    ),
+    ).pipe(Scope.provide(scope), Effect.provide(Layer.merge(Socket.layerWebSocketConstructorGlobal, options.logLayer))),
   )
   return {
     ...connection,

@@ -16,7 +16,16 @@ import {
   type Platform,
 } from '@internal/frontend-defaults'
 import {pluginIdAvailable} from '@internal/frontend-app-api/plugin/installed'
-import {engineToken, testEntry, useFakeEngine, type RealEngine, type TestPlugin} from './frontend-test-utils.js'
+import type {PlainLog} from '@internal/log'
+import type {WidgetLog} from '@internal/log/client'
+import {
+  engineToken,
+  testEntry,
+  testWidgetLog,
+  useFakeEngine,
+  type RealEngine,
+  type TestPlugin,
+} from './frontend-test-utils.js'
 import {testKitErrors} from '@conciv/errors'
 
 const SHELL_TIMINGS: NonNullable<Platform['timings']> = {
@@ -25,30 +34,33 @@ const SHELL_TIMINGS: NonNullable<Platform['timings']> = {
   picker: {searchWaitMs: 0, previewWaitMs: 0},
 }
 
-function memoryDraftStore(): DraftStore {
+function memoryDraftStore({log}: {log: PlainLog}): DraftStore {
   const documents = new Map<string, string>()
   const blobs = new Map<string, Blob>()
-  return createDraftStore({
-    get: async (key) => documents.get(key) ?? null,
-    set: async (key, value) => {
-      documents.set(key, value)
-      return []
+  return createDraftStore(
+    {
+      get: async (key) => documents.get(key) ?? null,
+      set: async (key, value) => {
+        documents.set(key, value)
+        return []
+      },
+      remove: async (key) => {
+        documents.delete(key)
+      },
+      keys: async () => [...documents.keys()],
+      clear: async () => {
+        documents.clear()
+        blobs.clear()
+      },
+      putBlob: async (blob) => {
+        const id = crypto.randomUUID()
+        blobs.set(id, blob)
+        return id
+      },
+      getBlob: async (id) => blobs.get(id) ?? null,
     },
-    remove: async (key) => {
-      documents.delete(key)
-    },
-    keys: async () => [...documents.keys()],
-    clear: async () => {
-      documents.clear()
-      blobs.clear()
-    },
-    putBlob: async (blob) => {
-      const id = crypto.randomUUID()
-      blobs.set(id, blob)
-      return id
-    },
-    getBlob: async (id) => blobs.get(id) ?? null,
-  })
+    {log},
+  )
 }
 
 export type RenderTestAppOptions = {
@@ -62,7 +74,10 @@ function isBuiltin(plugin: TestPlugin): boolean {
   return plugin.builtin === true || !pluginIdAvailable(plugin.id, [])
 }
 
-function shellEngine(engine: FakeEngine | RealEngine | undefined): Pick<Platform, 'engine' | 'connect'> {
+function shellEngine(
+  engine: FakeEngine | RealEngine | undefined,
+  log: WidgetLog,
+): Pick<Platform, 'engine' | 'connect'> {
   if (engine !== undefined && 'connection' in engine) {
     const bound: ReturnType<Platform['engine']> = {
       kind: 'bound',
@@ -74,6 +89,7 @@ function shellEngine(engine: FakeEngine | RealEngine | undefined): Pick<Platform
   const browser = createBrowserEngine({
     apiBase: engine?.address.apiBase,
     tokenSource: engine === undefined ? undefined : engineToken(engine),
+    logLayer: log.layer,
   })
   onTestFinished(browser.dispose)
   return {engine: browser.engine, connect: browser.connect}
@@ -85,8 +101,9 @@ export async function renderTestApp(options: RenderTestAppOptions = {}): Promise
   const widget = Deferred.makeUnsafe<WidgetApi>()
   const plugins = options.plugins ?? []
   const builtins = plugins.filter(isBuiltin)
+  const log = testWidgetLog()
   const platform: Platform = {
-    ...shellEngine(engine),
+    ...shellEngine(engine, log),
     navigation: {history: createMemoryHistory({initialEntries: [...(options.initialEntries ?? [start])]})},
     root: document,
     settings: options.settings,
@@ -100,6 +117,7 @@ export async function renderTestApp(options: RenderTestAppOptions = {}): Promise
     },
     timings: SHELL_TIMINGS,
     draftStore: memoryDraftStore,
+    log,
     widget,
   }
   const container = document.createElement('div')

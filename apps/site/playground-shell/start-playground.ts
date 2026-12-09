@@ -17,7 +17,7 @@ import {projectVersion, shelf} from './demo-plugins'
 import type {FakeBundle} from '@internal/test-utils'
 import {createPlaygroundEngine, type PlaygroundRpc} from './play-script'
 import {builtinBundle, createPageRpc, createTestRunnerRpc, testRunnerBundle} from './served-plugins'
-import {log} from '@internal/log'
+import {consoleWrite, startWidgetLog} from '@internal/log/client'
 
 type Builtin = {
   readonly id: string
@@ -107,7 +107,11 @@ export const startPlayground: StartPlayground = (options) => {
   const builtins = shellBuiltins(driveStarted.resolve)
   const served = servedPlugins(script)
   const root = placeHost(options.host)
+  const stopped = new AbortController()
+  const widgetLog = startWidgetLog(stopped.signal, {fallback: consoleWrite('error')})
+  const log = widgetLog.log
   const engine = createPlaygroundEngine({
+    log,
     script,
     reducedMotion: options.reducedMotion,
     editPage: options.editPage,
@@ -133,6 +137,7 @@ export const startPlayground: StartPlayground = (options) => {
     ...(script.screen === 'launcher' ? {} : {settings: DOCKED}),
     plugins: localPlugins(script),
     builtins,
+    log: widgetLog,
     widget: Deferred.makeUnsafe<WidgetApi>(),
   }
   Effect.runPromise(Deferred.await(platform.widget))
@@ -145,6 +150,7 @@ export const startPlayground: StartPlayground = (options) => {
   window.__TSR_ROUTER__ = hostRouter
   return {
     stop: () => {
+      stopped.abort()
       engine.dispose()
       dispose()
       container.remove()

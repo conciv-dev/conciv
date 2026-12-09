@@ -47,7 +47,7 @@ function ThreadApp(props: {expose: (chat: Chat) => void}): JSX.Element {
             <Thread.Messages />
           </Thread.Viewport>
           <Thread.Composer>
-            <Composer />
+            <Composer onRemoveFailed={() => undefined} />
           </Thread.Composer>
         </Thread>
       </ChatProvider>
@@ -125,7 +125,10 @@ function SlotsApp(): JSX.Element {
             <NowLine title="Running pnpm test" onStop={() => chat.stop()} />
           </Thread.Viewport>
           <Thread.Composer>
-            <Composer busy={<span class="text-cap-box text-chat-xs text-chat-text-3">Compacting…</span>} />
+            <Composer
+              onRemoveFailed={() => undefined}
+              busy={<span class="text-cap-box text-chat-xs text-chat-text-3">Compacting…</span>}
+            />
           </Thread.Composer>
         </Thread>
       </ChatProvider>
@@ -150,7 +153,7 @@ function ShiftApp(): JSX.Element {
             <Thread.Messages />
           </Thread.Viewport>
           <Thread.Composer>
-            <Composer />
+            <Composer onRemoveFailed={() => undefined} />
           </Thread.Composer>
         </Thread>
       </ChatProvider>

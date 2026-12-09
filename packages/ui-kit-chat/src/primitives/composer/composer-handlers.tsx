@@ -1,4 +1,3 @@
-import {log} from '@internal/log'
 import {createContext, useContext, type Accessor} from 'solid-js'
 import type {QueuedMessage, SendContent} from '@conciv/types/chat-message-types'
 import type {ComposerDraft} from './composer-context.js'
@@ -20,8 +19,4 @@ export const ComposerHandlersProvider = ComposerHandlersContext.Provider
 
 export function useComposerHandlers(): ComposerHandlers {
   return useContext(ComposerHandlersContext)
-}
-
-export function reportUnsent(error: unknown): void {
-  log.error('the message could not be sent', {action: 'composer', cause: error})
 }

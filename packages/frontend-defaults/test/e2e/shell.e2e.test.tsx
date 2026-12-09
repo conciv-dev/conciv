@@ -7,7 +7,7 @@ import {createMemoryHistory} from '@tanstack/solid-router'
 import userEvent, {type UserEvent} from '@testing-library/user-event'
 import {createFakeEngine, FakeLLM} from '@internal/test-utils'
 import {SessionId} from '@conciv/types/chat-types'
-import {memoryDrafts, mountShell, shellEngine} from '../utils/mount-shell.js'
+import {memoryDrafts, mountShell, shellEngine, shellLog} from '../utils/mount-shell.js'
 import {PLACED_SIZE as SIZE, returningUser} from '../utils/returning-user.js'
 import {browserTabsOnceAnyShown, browserTabsOnceCounted} from '../utils/engine-client.js'
 import {createORPCClient} from '@orpc/client'
@@ -695,7 +695,7 @@ describe('a named widget across a remount', () => {
     expect(screen.queryByRole('dialog', {name: 'conciv chat agent'})).not.toBeInTheDocument()
     cleanup()
 
-    const drafts = memoryDrafts()
+    const drafts = memoryDrafts(shellLog().log)
     await drafts.setDocument('ses_away', {
       text: 'Finish this later',
       selectionStart: 17,

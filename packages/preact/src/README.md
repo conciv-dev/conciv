@@ -13,7 +13,7 @@ Single entry `preact.ts`: a Preact component that renders an anchor `<div>` and 
 ## Side Effects
 
 - `handle.mount(host)` mounts the widget into the rendered div (`preact.ts`).
-- Logs a failed mount at error level through evlog (`action: 'widget'`), shown unless the `logLevel` prop is `off` (`error` by default).
+- Prints a failed mount on the page console at the `logLevel` prop's level (`error` by default, nothing at `off`), `action: 'widget'`.
 
 ## Verification
 

@@ -1,5 +1,4 @@
-import {For, onCleanup, Show, splitProps, type JSX} from 'solid-js'
-import {ManagedRuntime} from 'effect'
+import {For, Show, splitProps, type JSX} from 'solid-js'
 import {isPlainObject, keyBy, mapKeys, sumBy} from 'es-toolkit'
 import {z} from 'zod'
 import {
@@ -11,6 +10,7 @@ import {
   type ToolComponent,
   type ToolProps,
   type Ui,
+  createScopedRuntime,
 } from '@conciv/frontend-plugin-api'
 import {OpaqueUi, type InternalUi} from '@internal/frontend-app-api'
 import {PageOperation, ReactTree} from '@conciv/frontend-plugin-api/page'
@@ -557,9 +557,8 @@ const tanstack: Plugin.Definition = Plugin.define({
   setup(ctx) {
     ctx.add(Style, pluginCss)
     const tree = ctx.use(ReactTree)
-    const runtime = ManagedRuntime.make(errorRingLayer)
+    const {runtime} = createScopedRuntime(errorRingLayer)
     runtime.runSync(runtime.contextEffect)
-    onCleanup(() => void runtime.dispose())
 
     Operations.forEach((operation) =>
       ctx.add(PageOperation, {

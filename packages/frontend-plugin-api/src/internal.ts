@@ -1,9 +1,12 @@
 import {createContext, type Accessor, type JSX} from 'solid-js'
+import type {Layer} from 'effect'
 import type {Context} from './context.js'
 import type {Live} from './core.js'
 import type {PanelFrame} from './solid.js'
 
 export const PluginContext = createContext<Context>()
+
+export const WidgetLogLayer = createContext<Layer.Layer<never>>()
 
 export const LifetimeContext = createContext<{
   readonly ended: boolean

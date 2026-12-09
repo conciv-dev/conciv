@@ -1,5 +1,5 @@
-import {Effect, Layer, ManagedRuntime} from 'effect'
-import {createMemo, createUniqueId, For, Match, onCleanup, Show, Switch, type JSX} from 'solid-js'
+import {Effect, Layer} from 'effect'
+import {createMemo, createUniqueId, For, Match, Show, Switch, type JSX} from 'solid-js'
 import {
   Log,
   Panel,
@@ -11,6 +11,7 @@ import {
   type SessionRef,
   type SessionScreen,
   type ToolComponent,
+  createScopedRuntime,
 } from '@conciv/frontend-plugin-api'
 import {OpaqueUi, type InternalUi} from '@internal/frontend-app-api'
 import type {Summary, TestError, TestRow} from './events.js'
@@ -348,8 +349,7 @@ function testRunCard(ctx: Context, runtime: TestRunnerRuntime, ui: InternalUi): 
 const runner: Plugin.Definition = Plugin.define({
   setup(ctx) {
     ctx.add(Style, pluginCss)
-    const runtime = ManagedRuntime.make(Layer.empty)
-    onCleanup(() => void runtime.dispose())
+    const {runtime} = createScopedRuntime(Layer.empty)
     const tab: PanelTab = {
       id: 'tests',
       title: 'Tests',

@@ -1,4 +1,8 @@
-import {log} from '@internal/log'
+import {plainLog} from '@internal/log'
+import {consoleWrite} from '@internal/log/client'
+import {readLogLevel} from '@conciv/types/config-types'
 import {mountConciv} from './mount.js'
 
-mountConciv().catch((error: unknown) => log.error('the widget failed to start', {action: 'widget', cause: error}))
+mountConciv().catch((error: unknown) =>
+  plainLog(consoleWrite(readLogLevel({}))).error('the widget failed to start', {action: 'widget', cause: error}),
+)

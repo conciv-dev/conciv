@@ -1,4 +1,4 @@
-import {log} from '@internal/log'
+import type {PlainLog} from '@internal/log'
 import type {EngineClient} from '@conciv/client'
 import type {SettingsScope} from '@conciv/protocol'
 import type {AsyncStorage, SyncStorage} from '@solid-primitives/storage'
@@ -74,9 +74,10 @@ export type LocalPersistence = {
   view: (prefix: string) => LocalStorageView
   noticePending: () => boolean
   acknowledgeNotice: () => void
+  log: PlainLog
 }
 
-export function createLocalPersistence(): LocalPersistence {
+export function createLocalPersistence(log: PlainLog): LocalPersistence {
   const [localStorageState, setLocalStorageState] = createSignal(INITIAL_LOCAL_STORAGE_STATE)
 
   function dispatchLocalStorage(event: LocalStorageEvent) {
@@ -270,7 +271,7 @@ export function createLocalPersistence(): LocalPersistence {
     }
   }
 
-  return {view: localStorageView, noticePending, acknowledgeNotice}
+  return {view: localStorageView, noticePending, acknowledgeNotice, log}
 }
 
 function checksum(content: string): string | undefined {
@@ -311,6 +312,7 @@ async function readCurrentAsync(input: {
   key: string
   normalize: Normalize
   canCommit: () => boolean
+  log: PlainLog
 }) {
   const raw = await input.storage.getItem(input.key)
 
@@ -320,7 +322,7 @@ async function readCurrentAsync(input: {
   if (next === undefined) {
     if (input.canCommit())
       await input.storage.removeItem(input.key).catch((error: unknown) =>
-        log.warn('a stored value that is not valid could not be removed, so it is read again next time', {
+        input.log.warn('a stored value that is not valid could not be removed, so it is read again next time', {
           action: 'persistence',
           key: input.key,
           cause: error,
@@ -462,12 +464,19 @@ function browserBacking(target: BrowserTarget, normalize: Normalize, local: Loca
   }
 }
 
-function engineBacking(
-  target: EngineTarget,
-  rpc: EngineClient,
-  normalize: Normalize,
-  canCommit: () => boolean,
-): Backing {
+function engineBacking({
+  target,
+  rpc,
+  normalize,
+  canCommit,
+  log,
+}: {
+  readonly target: EngineTarget
+  readonly rpc: EngineClient
+  readonly normalize: Normalize
+  readonly canCommit: () => boolean
+  readonly log: PlainLog
+}): Backing {
   const reading = new AbortController()
 
   if (getOwner()) onCleanup(() => reading.abort())
@@ -483,7 +492,7 @@ function engineBacking(
   return {
     storage: {
       getItem: async (key) => {
-        const value = await readCurrentAsync({storage: current, key, normalize, canCommit})
+        const value = await readCurrentAsync({storage: current, key, normalize, canCommit, log})
 
         if (value !== undefined) return value
 
@@ -521,7 +530,7 @@ function removeFrom(
 
 export function removePersisted(target: PersistTarget, rpc: EngineClient, local: LocalPersistence) {
   const failed = (key: string) => (error: unknown) =>
-    log.error('remove failed', {action: 'persistence', key, cause: error})
+    local.log.error('remove failed', {action: 'persistence', key, cause: error})
 
   if (target.kind === 'browser') return removeFrom(local.view(target.storage), target, failed)
 
@@ -560,7 +569,7 @@ export function persisted<S extends StandardSchemaV1<unknown, object>>(
   const backing: Backing =
     target.kind === 'browser'
       ? browserBacking(target, normalize, local)
-      : engineBacking(target, rpc, normalize, canCommit)
+      : engineBacking({target, rpc, normalize, canCommit, log: local.log})
 
   const persist = persistStore({
     store: store[0],
@@ -573,6 +582,7 @@ export function persisted<S extends StandardSchemaV1<unknown, object>>(
       assertStoreWrite(name, schema, value, encode)
       await backing.save(name, serialized)
     },
+    log: local.log,
   })
 
   return [

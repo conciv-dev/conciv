@@ -1,4 +1,4 @@
-import {log} from '@internal/log'
+import type {PlainLog} from '@internal/log'
 import {z} from 'zod'
 import {differenceBy, intersectionBy, isEqual, keyBy, union, uniqBy} from 'es-toolkit'
 import {untrack} from 'solid-js'
@@ -7,15 +7,10 @@ import {isCancelledError} from '@conciv/client'
 import type {DraftRow} from '@conciv/protocol'
 import {DraftItemSchema, type DraftItem} from '@conciv/types/chat-types'
 import type {AttachmentState, ComposerDraft, ComposerDraftWriter} from '@conciv/ui-kit-chat'
-import {encodeAttachments} from '@conciv/ui-kit-chat/draft-storage'
+import {encodeAttachments, type EncodableAttachment} from '@conciv/ui-kit-chat/draft-storage'
 import {persistStore} from '@internal/frontend-app-api/persistence/persist'
 import type {BlobReference, DraftStore} from '../runtime/persistence/drafts.js'
-import {
-  dropLeavingCopy,
-  keepLeavingCopy,
-  readLeavingCopy,
-  settleLeavingCopy,
-} from '../runtime/persistence/leaving-copy.js'
+import type {LeavingCopies} from '../runtime/persistence/leaving-copy.js'
 import type {WebStorage} from '@internal/storage-history'
 import type {AppData, PendingDraftAttachment} from '../data/app-data.js'
 import type {SelectionOffsets} from './composer-input-adapter.js'
@@ -106,7 +101,7 @@ type LocalAttachment = z.infer<typeof LocalAttachmentSchema>
 
 type LocalDraft = z.infer<typeof LocalDraftSchema>
 
-function parseLocalDraft(raw: string | null): LocalDraft | null {
+function parseLocalDraft(raw: string | null, log: PlainLog): LocalDraft | null {
   if (raw === null) return null
   const parsed = LocalDraftSchema.safeParse(JSON.parse(raw))
   if (parsed.success) return parsed.data
@@ -118,11 +113,29 @@ function newestStamp(draft: LocalDraft): number {
   return Math.max(draft.syncedAt ?? 0, ...draft.sent)
 }
 
-function preferLeavingCopy(sessionId: string, stored: LocalDraft | null): LocalDraft | null {
-  const copy = readLeavingCopy(sessionId, LocalDraftSchema)
+function encodeKept(log: PlainLog, attachments: readonly EncodableAttachment[]) {
+  return encodeAttachments(attachments, (attachment, cause) =>
+    log.error('could not read an attachment, so the saved draft leaves it out', {
+      action: 'composer',
+      name: attachment.name,
+      cause,
+    }),
+  )
+}
+
+function preferLeavingCopy({
+  copies,
+  sessionId,
+  stored,
+}: {
+  copies: LeavingCopies
+  sessionId: string
+  stored: LocalDraft | null
+}): LocalDraft | null {
+  const copy = copies.read(sessionId, LocalDraftSchema)
   if (!copy) return stored
   if (!stored || (!sameContent(stored, copy.draft) && newestStamp(stored) < copy.stamp)) return copy.draft
-  dropLeavingCopy(sessionId)
+  copies.drop(sessionId)
   return stored
 }
 
@@ -141,9 +154,9 @@ function rowLocalDraft(row: DraftRow): LocalDraft {
 function readLocalDraft(drafts: DraftStore, sessionId: string): Promise<LocalDraft | null> {
   return drafts
     .getItem(sessionId)
-    .then(parseLocalDraft)
+    .then((raw) => parseLocalDraft(raw, drafts.log))
     .catch((error: unknown) => {
-      log.error('could not read the local draft', {action: 'drafts', sessionId, cause: error})
+      drafts.log.error('could not read the local draft', {action: 'drafts', sessionId, cause: error})
       return null
     })
 }
@@ -153,7 +166,7 @@ async function readLocalFile(drafts: DraftStore, attachment: LocalAttachment): P
   if (!blob) return []
   const url = await drafts.resolveBlobUrl(blob)
   if (!url) {
-    log.error('the local draft has no bytes for an attachment', {action: 'drafts', name: attachment.name})
+    drafts.log.error('the local draft has no bytes for an attachment', {action: 'drafts', name: attachment.name})
     return []
   }
   const bytes = await fetch(url).then((response) => response.blob())
@@ -172,7 +185,7 @@ async function readLocalFile(drafts: DraftStore, attachment: LocalAttachment): P
 
 function readLocalFiles(drafts: DraftStore, attachment: LocalAttachment): Promise<AttachmentState[]> {
   return readLocalFile(drafts, attachment).catch((error: unknown) => {
-    log.error('could not read an attachment from the local draft', {
+    drafts.log.error('could not read an attachment from the local draft', {
       action: 'drafts',
       name: attachment.name,
       cause: error,
@@ -248,7 +261,9 @@ function makeLocalDraftWriter(
     draft: null,
     files: [],
   })
-  const storedRead = readLocalDraft(drafts, sessionId).then((stored) => preferLeavingCopy(sessionId, stored))
+  const storedRead = readLocalDraft(drafts, sessionId).then((stored) =>
+    preferLeavingCopy({copies: appData.leavingCopies, sessionId, stored}),
+  )
   void storedRead.then((read) => {
     if (!read || !document.draft) return
     persisted.setStore(
@@ -262,10 +277,10 @@ function makeLocalDraftWriter(
       const writtenAt = Date.now()
       return drafts
         .setDocument(sessionId, structuredClone(unwrap(document.draft)))
-        .then(() => settleLeavingCopy(sessionId, writtenAt))
+        .then(() => appData.leavingCopies.settle(sessionId, writtenAt))
     })
   const writeLeaving = () => {
-    if (document.draft && !appData.lockedOut()) keepLeavingCopy(sessionId, unwrap(document.draft))
+    if (document.draft && !appData.lockedOut()) appData.leavingCopies.keep(sessionId, unwrap(document.draft))
     return writeDocument()
   }
   const send = (recorded: LocalDraft, attachments: DraftRow['attachments'], kind: DraftSendKind) => {
@@ -285,7 +300,11 @@ function makeLocalDraftWriter(
     })
     void keep(() =>
       writeDocument().catch((error: unknown) => {
-        log.error('could not keep the draft stamp in the local draft', {action: 'drafts', sessionId, cause: error})
+        drafts.log.error('could not keep the draft stamp in the local draft', {
+          action: 'drafts',
+          sessionId,
+          cause: error,
+        })
       }),
     )
     void saving.then((saved) => {
@@ -308,7 +327,7 @@ function makeLocalDraftWriter(
     if (!draft || appData.sessionDeleted(sessionId) || appData.lockedOut()) return
     const recorded = structuredClone(unwrap(draft))
     const files = [...unwrap(document.files)]
-    void encodeAttachments(files).then((encodedFiles) => {
+    void encodeKept(appData.log, files).then((encodedFiles) => {
       const row = appData.cachedDraft(sessionId)
       then(recorded, sendableAttachments(recorded, files, encodedFiles, row), row)
     })
@@ -319,6 +338,7 @@ function makeLocalDraftWriter(
   const sendAgain = (recorded: LocalDraft, attachments: DraftRow['attachments']) => send(recorded, attachments, 'retry')
   const resend = () => encoded(sendAgain)
   const persisted = persistStore({
+    log: appData.log,
     store: document,
     setStore: setDocument,
     name: sessionId,
@@ -522,7 +542,7 @@ async function readLocalOnlyEncoded(
     file ? [{id, type, name, file}] : [],
   )
   if (differenceBy(stored.attachments, files, (attachment) => attachment.id).length > 0) return undefined
-  return sendableAttachments(stored, files, await encodeAttachments(files), undefined)
+  return sendableAttachments(stored, files, await encodeKept(drafts.log, files), undefined)
 }
 
 type ReadRow = (appData: AppData, sessionId: string) => Promise<DraftRow | null>
@@ -530,7 +550,7 @@ type ReadRow = (appData: AppData, sessionId: string) => Promise<DraftRow | null>
 const readRowOrNone: ReadRow = (appData, sessionId) =>
   appData.readDraft(sessionId).catch((error: unknown) => {
     if (!isCancelledError(error))
-      log.error('could not read the saved draft', {action: 'drafts', sessionId, cause: error})
+      appData.log.error('could not read the saved draft', {action: 'drafts', sessionId, cause: error})
     return null
   })
 
@@ -560,7 +580,11 @@ function keepLocally(drafts: DraftStore, sessionId: string, draft: LocalDraft): 
   return drafts.setDocument(sessionId, draft).then(
     () => true,
     (error: unknown) => {
-      log.error('could not keep the returned text in the local draft', {action: 'drafts', sessionId, cause: error})
+      drafts.log.error('could not keep the returned text in the local draft', {
+        action: 'drafts',
+        sessionId,
+        cause: error,
+      })
       return false
     },
   )
@@ -681,7 +705,7 @@ export function settleKeptSave(appData: AppData, keep: DraftWriteChain, sessionI
 
 export async function keepDraftImage(drafts: DraftStore, file: File): Promise<BlobReference | undefined> {
   if (file.size > MAX_INLINE_BYTES) {
-    log.warn('the file is over the inline limit, so the local draft keeps no copy of it', {
+    drafts.log.warn('the file is over the inline limit, so the local draft keeps no copy of it', {
       limitBytes: MAX_INLINE_BYTES,
       action: 'drafts',
       name: file.name,
@@ -689,7 +713,7 @@ export async function keepDraftImage(drafts: DraftStore, file: File): Promise<Bl
     return undefined
   }
   return drafts.putBlob(file).catch((error: unknown) => {
-    log.error('could not keep the attached image in the local draft store', {
+    drafts.log.error('could not keep the attached image in the local draft store', {
       action: 'drafts',
       name: file.name,
       cause: error,
@@ -698,20 +722,21 @@ export async function keepDraftImage(drafts: DraftStore, file: File): Promise<Bl
   })
 }
 
-async function readAddedImage(drafts: DraftStore | null, file: File): Promise<MovedDraft> {
+async function readAddedImage(appData: AppData, file: File): Promise<MovedDraft> {
+  const drafts = appData.drafts
   const attachment = {id: crypto.randomUUID(), type: 'image', name: file.name}
   const blob = drafts ? await keepDraftImage(drafts, file) : undefined
   const local = {...attachment, contentType: file.type}
   return {
     text: '',
     attachments: [blob ? {...local, blob: {id: blob.id}} : local],
-    encoded: await encodeAttachments([{...attachment, file}]),
+    encoded: await encodeKept(appData.log, [{...attachment, file}]),
     items: [],
   }
 }
 
 function keepImageInDraft(appData: AppData, keep: DraftWriteChain, sessionId: string, file: File): Promise<KeptSave> {
-  return keepInDraft(appData, keep, sessionId, 'last', () => readAddedImage(appData.drafts, file))
+  return keepInDraft(appData, keep, sessionId, 'last', () => readAddedImage(appData, file))
 }
 
 function readRowMoved(row: DraftRow | null): MovedDraft {
@@ -729,14 +754,14 @@ async function readStoredMoved(appData: AppData, sessionId: string, stored: Loca
       ? null
       : await appData.readDraft(sessionId).catch((error: unknown) => {
           if (!isCancelledError(error))
-            log.error('could not read the saved images of the deleted session draft', {
+            appData.log.error('could not read the saved images of the deleted session draft', {
               action: 'drafts',
               sessionId,
               cause: error,
             })
           return null
         })
-  const encoded = sendableAttachments(stored, files, await encodeAttachments(files), row)
+  const encoded = sendableAttachments(stored, files, await encodeKept(appData.log, files), row)
   return {text: stored.text, attachments: stored.attachments, encoded, items: stored.items}
 }
 
@@ -752,7 +777,7 @@ export async function clearMovedDraft(appData: AppData, keep: DraftWriteChain, s
   if (drafts)
     await keep(() =>
       drafts.removeItem(sessionId).catch((error: unknown) => {
-        log.error('could not remove the local draft of the deleted session', {
+        drafts.log.error('could not remove the local draft of the deleted session', {
           action: 'drafts',
           sessionId,
           cause: error,
@@ -815,7 +840,7 @@ type DraftWrite = (
 
 export type DraftWriteChain = <T>(step: () => Promise<T>) => Promise<T>
 
-export function makeDraftWriteChain(): DraftWriteChain {
+export function makeDraftWriteChain(log: PlainLog): DraftWriteChain {
   let written: Promise<unknown> = Promise.resolve()
   return (step) => {
     const queued = written.then(step)
@@ -832,7 +857,7 @@ export function draftCacheSink(
   onFailure: () => void,
 ): DraftSink {
   const logKeepFailure = (error: unknown) => {
-    log.error('could not keep the queued message as a draft', {action: 'drafts', sessionId, cause: error})
+    appData.log.error('could not keep the queued message as a draft', {action: 'drafts', sessionId, cause: error})
     onFailure()
   }
   const settleLater = async (kept: KeptSave): Promise<void> => {
@@ -928,7 +953,7 @@ export function makeDraftStorage(appData: AppData, keep: DraftWriteChain, sessio
       (row) => ({row}),
       (error: unknown) => {
         if (!signal.aborted && !isCancelledError(error))
-          log.error('could not read the saved draft, the local draft stays', {
+          appData.log.error('could not read the saved draft, the local draft stays', {
             action: 'drafts',
             sessionId,
             cause: error,

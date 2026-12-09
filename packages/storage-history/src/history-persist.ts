@@ -1,5 +1,5 @@
 import {Effect, Scope} from 'effect'
-import {log} from '@internal/log'
+import type {PlainLog} from '@internal/log'
 import type {HistoryAdapter} from './adapter.js'
 import {commandsBetween, replay, snapshotCommands} from './history-log.js'
 import {
@@ -15,6 +15,7 @@ export type HistoryChange = {readonly stack: Stack; readonly user: boolean}
 type Watch<T> = (listener: (value: T) => void) => () => void
 
 type PersistHistoryInput = {
+  readonly log: PlainLog
   readonly adapter: HistoryAdapter
   readonly changes: Watch<HistoryChange>
   readonly restore: (stack: Stack) => void
@@ -64,7 +65,7 @@ export const persistHistory = Effect.fn('History.persist')(function* (input: Per
     if (effect.type === 'restore') return input.restore(effect.stack)
     if (effect.type === 'settled') return input.settled()
     if (effect.type === 'log')
-      return log.warn('the widget history did not reach the engine', {action: 'persistence', cause: effect.error})
+      return input.log.warn('the widget history did not reach the engine', {action: 'persistence', cause: effect.error})
     if (effect.type === 'read')
       return void Effect.runFork(readEvent(input.adapter).pipe(Effect.map(dispatch), Effect.forkIn(scope)))
     Effect.runFork(writeEvent(input.adapter, effect.stack, effect.base).pipe(Effect.map(dispatch)))

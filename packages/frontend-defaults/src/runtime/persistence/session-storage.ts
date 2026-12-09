@@ -1,5 +1,6 @@
-import {log} from '@internal/log'
-export function readSessionStorage(): Storage | undefined {
+import type {PlainLog} from '@internal/log'
+
+export function readSessionStorage(log: PlainLog): Storage | undefined {
   try {
     return typeof sessionStorage === 'undefined' ? undefined : sessionStorage
   } catch (error) {

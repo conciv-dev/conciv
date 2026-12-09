@@ -1,6 +1,6 @@
-import {log} from '@internal/log'
 import {
   createComputed,
+  createContext,
   createMemo,
   createRenderEffect,
   type Accessor,
@@ -16,6 +16,7 @@ import {
   Show,
   Switch,
   untrack,
+  useContext,
 } from 'solid-js'
 import {createStore, reconcile} from 'solid-js/store'
 import {Dynamic} from 'solid-js/web'
@@ -76,8 +77,13 @@ export type StreamdownProps = {
   highlight?: readonly string[]
   openLocalFile?: OpenLocalFile
   localFileExists?: LocalFileExists
+  onViewFailed?: ViewFailed
   class?: string
 }
+
+type ViewFailed = (failure: {language: string; cause: unknown}) => void
+
+const ViewFailedContext = createContext<ViewFailed>(() => undefined)
 
 type MarkdownElementNode = {
   key: string
@@ -279,6 +285,7 @@ function asView(node: MarkdownNode): MarkdownViewNode | undefined {
 }
 
 function MarkdownView(props: {node: MarkdownViewNode}): JSX.Element {
+  const viewFailed = useContext(ViewFailedContext)
   const [declined, setDeclined] = createStore<{code?: string}>({})
   const decline = (): void => {
     setDeclined('code', props.node.code)
@@ -289,11 +296,7 @@ function MarkdownView(props: {node: MarkdownViewNode}): JSX.Element {
       <ErrorBoundary
         fallback={(error: unknown) => {
           onMount(() => {
-            log.error('fence view failed', {
-              action: 'streamdown',
-              language: props.node.language ?? 'plain',
-              cause: error,
-            })
+            viewFailed({language: props.node.language ?? 'plain', cause: error})
             decline()
           })
           return null
@@ -505,6 +508,7 @@ function hideCaret(lastBlock: string | undefined): boolean {
 }
 
 export function Streamdown(props: StreamdownProps): JSX.Element {
+  const viewFailed: ViewFailed = (failure) => props.onViewFailed?.(failure)
   const blocks = createMemo(() => {
     const source = props.children ?? ''
     const healed = props.parseIncompleteMarkdown === false ? source : remend(source, props.remendOptions)
@@ -560,20 +564,22 @@ export function Streamdown(props: StreamdownProps): JSX.Element {
       on:click={openClicked}
       on:keydown={openPressed}
     >
-      <Index each={blocks()}>
-        {(block, index) => (
-          <Block
-            text={block()}
-            streaming={shouldAnimate()}
-            live={props.isAnimating === true && index === blocks().length - 1}
-            enter={ready && shouldAnimate()}
-            processor={processor()}
-            highlightCode={props.highlightCode}
-            localFileExists={props.localFileExists}
-            openable={props.openLocalFile !== undefined}
-          />
-        )}
-      </Index>
+      <ViewFailedContext.Provider value={viewFailed}>
+        <Index each={blocks()}>
+          {(block, index) => (
+            <Block
+              text={block()}
+              streaming={shouldAnimate()}
+              live={props.isAnimating === true && index === blocks().length - 1}
+              enter={ready && shouldAnimate()}
+              processor={processor()}
+              highlightCode={props.highlightCode}
+              localFileExists={props.localFileExists}
+              openable={props.openLocalFile !== undefined}
+            />
+          )}
+        </Index>
+      </ViewFailedContext.Provider>
     </div>
   )
 }

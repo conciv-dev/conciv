@@ -1,4 +1,4 @@
-import {log} from '@internal/log'
+import type {PlainLog} from '@internal/log'
 import {createMemo} from 'solid-js'
 import {useFilter} from '@ark-ui/solid/locale'
 import {useSearch} from '@tanstack/solid-router'
@@ -43,7 +43,7 @@ type WidgetCommand = {
   run: (input?: string) => void
 }
 
-function guardedRun(plugin: string, run: () => unknown): void {
+function guardedRun({plugin, run, log}: {plugin: string; run: () => unknown; log: PlainLog}): void {
   void Promise.try(run).catch((cause: unknown) =>
     log.error('a composer trigger failed', {action: 'plugin', plugin, cause}),
   )
@@ -53,7 +53,7 @@ function builtinCommands(props: PaneCommandProps): WidgetCommand[] {
   return [{name: 'model', description: 'Switch the model', run: () => props.openModelMenu()}]
 }
 
-function pluginCommand(item: Item<Command>): WidgetCommand[] {
+function pluginCommand(item: Item<Command>, log: PlainLog): WidgetCommand[] {
   const slash = item.value.slash
   if (!slash || item.value.enabled === false) return []
   return [
@@ -62,7 +62,7 @@ function pluginCommand(item: Item<Command>): WidgetCommand[] {
       description: item.value.description,
       arguments: slash.arguments,
       after: slash.after,
-      run: (input) => guardedRun(item.plugin, () => item.value.run(input)),
+      run: (input) => guardedRun({plugin: item.plugin, run: () => item.value.run(input), log}),
     },
   ]
 }
@@ -192,11 +192,17 @@ function toolEntry(tool: ChatTool): RichTextFieldTriggerItem {
   return {id: tool.name, label: `@${tool.name}`, group: 'Tools', description: tool.description}
 }
 
-function settledEntries<Value>(
-  result: PromiseSettledResult<Value>,
-  catalog: string,
-  toEntries: (value: Value) => RichTextFieldTriggerItem[],
-): RichTextFieldTriggerItem[] {
+function settledEntries<Value>({
+  result,
+  catalog,
+  toEntries,
+  log,
+}: {
+  result: PromiseSettledResult<Value>
+  catalog: string
+  toEntries: (value: Value) => RichTextFieldTriggerItem[]
+  log: PlainLog
+}): RichTextFieldTriggerItem[] {
   if (result.status === 'fulfilled') return toEntries(result.value)
   if (!isCancelledError(result.reason))
     log.error('the @ list could not read a catalog', {action: 'composer', catalog, cause: result.reason})
@@ -232,7 +238,7 @@ function matchingItems(entries: RichTextFieldTriggerItem[], query: string, match
 export function useComposerTriggerSources(props: PaneCommandProps): PaneCommandSources {
   const host = usePluginHost()
   const widgetCommands = createMemo(() => {
-    const pluginCommands = host.items(Command).flatMap(pluginCommand)
+    const pluginCommands = host.items(Command).flatMap((item) => pluginCommand(item, host.log))
     return placeAfterSlash(uniqBy([...builtinCommands(props), ...pluginCommands], (command) => command.name))
   })
   const runTyped = (text: string): boolean => {
@@ -308,17 +314,35 @@ export function useComposerTriggerSources(props: PaneCommandProps): PaneCommandS
         ])
         const entries = uniqBy(
           [
-            ...settledEntries(skills, 'skills', (value) => value.data.map(skillEntry)),
-            ...settledEntries(agents, 'agents', (value) => agentEntries(value.data)),
-            ...settledEntries(tools, 'tools', (value) => value.tools.map(toolEntry)),
+            ...settledEntries({
+              result: skills,
+              catalog: 'skills',
+              toEntries: (value) => value.data.map(skillEntry),
+              log: appData.log,
+            }),
+            ...settledEntries({
+              result: agents,
+              catalog: 'agents',
+              toEntries: (value) => agentEntries(value.data),
+              log: appData.log,
+            }),
+            ...settledEntries({
+              result: tools,
+              catalog: 'tools',
+              toEntries: (value) => value.tools.map(toolEntry),
+              log: appData.log,
+            }),
           ],
           (entry) => entry.id,
         )
         const sessionContext = {sessionId: props.sessionId, openIds: openIds()}
-        const titled = settledEntries(sessions, 'sessions', (candidates) =>
-          sessionEntries(candidates, query, sessionContext),
-        )
-        const found = settledEntries(files, 'files', (rows) => rows)
+        const titled = settledEntries({
+          result: sessions,
+          catalog: 'sessions',
+          toEntries: (candidates) => sessionEntries(candidates, query, sessionContext),
+          log: appData.log,
+        })
+        const found = settledEntries({result: files, catalog: 'files', toEntries: (rows) => rows, log: appData.log})
         const settled = [skills, agents, tools, sessions, files]
         const failures = settled.flatMap((result) => (result.status === 'rejected' ? [result.reason] : []))
         if (failures.length === settled.length) throw failures[0]

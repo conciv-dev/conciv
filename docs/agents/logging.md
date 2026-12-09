@@ -17,11 +17,20 @@ Read this before writing a log line, starting background work, or touching evlog
   `startEvlogConsole({silent})` once, which sets how evlog prints and turns evlog's own redaction off: left to evlog,
   `initLogger` masks every event in a process whose `NODE_ENV` is `production` (`logger.ts:166`, `isDev` in
   `utils.ts:37`, applied in `emitWideEvent` at `logger.ts:339`), whatever the engine's redaction setting says.
-  Only the browser still uses `log` from `@internal/log`, evlog's process-wide logger. Engine-process code (`backend-*`, `harness`,
-  `serve`, `home`, the plugins' engine parts) never imports it: it skips the engine's level, redaction and units. Plain engine code takes the logger the engine hands it (`unitLog(units)`, e.g. the harness registry's
-  `logger`). A promise plugin logs with
+  There is no logger instance to import, in the server or the browser: every logger has an owner that makes it and
+  passes it down, as an argument, a factory's dependency or a Solid or router context. Plain engine code takes the
+  logger the engine hands it (`unitLog(units)`, e.g. the harness registry's `logger`). A promise plugin logs with
   `ctx.log` (`unitLog` from `@internal/log/server`): inside an open unit (an `event.on` handler, a tool call, an rpc
   call) the line is an entry of that unit, otherwise a row of its own.
+- Browser: each mounted widget has its own logger, `startWidgetLog` from `@internal/log/client`, started by
+  `@conciv/app`'s mount and stopped with it. It sends its lines to that widget's engine (`drainTo(client)`) and hands
+  what the engine cannot take to the page console write its creator gave it (`consoleWrite(level)`). Widget code reads
+  it from its creator: `Platform.log`, the router context (`log`, `logLayer`), `useLog()`, `AppData.log`, the plugin
+  host (`host.log`, a plugin's `ctx.log`). A plugin's Effect runtime gets the widget's logger layer from
+  `createScopedRuntime`, so `Log` in it reaches the same engine. Page code (`createConciv`'s own lines, the framework
+  adapters, the bundler's widget start, the site) prints through `plainLog(consoleWrite(level))`.
+- Kits and UI libraries (`ui-kit-*`, `solid-diffs`, `solid-streamdown`) never log: they hand a failure to their caller
+  (a handler prop, a callback or a rejected promise), and the widget logs it.
 - Never `Effect.log*`, `Effect.annotateLogs`, `Effect.withLogSpan`, `Logger.*`, `References.MinimumLogLevel` or
   `References.CurrentLogAnnotations`, evlog's `log`, `initLogger`, `createLogger` or `createRequestLogger`, or `console.*`
   in product code. evlog's error API (`createError`, `defineErrorCatalog`, `EvlogError`, the types) stays allowed.
@@ -30,8 +39,8 @@ Read this before writing a log line, starting background work, or touching evlog
 
 | Entry                  | Runs in | Holds                                                                                                                                                                                                                | Imported by                                                                |
 | ---------------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
-| `@internal/log`        | both    | `Log`, `log`, `plainLog`, `PlainLog`, `LogFields`, `LogFailure`, the Effect-to-evlog bridge `evlogLoggerLayer`                                                                                                       | any package                                                                |
-| `@internal/log/client` | browser | `startPageLog`, `printWidgetEvent`, `startWidgetLog`                                                                                                                                                                 | `@conciv/app`, `frontend-defaults`, the unplugin's widget start            |
+| `@internal/log`        | both    | `Log`, `plainLog`, `PlainLog`, `EvlogWrite`, `LogFields`, `LogFailure`, the Effect-to-evlog bridge `evlogLoggerLayer(fields, write)`                                                                                 | any package                                                                |
+| `@internal/log/client` | browser | `consoleWrite`, `startWidgetLog`, `WidgetLog`                                                                                                                                                                        | `@conciv/app`, `frontend-*`, the adapters, the unplugin's widget start     |
 | `@internal/log/server` | Node    | `LogSettings`, `engineLogLayer`, `Otlp`, `unit`, `makeUnitRuntime`, `rpcEventsPlugin`, `makeEngineLevelGate`, `requestLogger`, `EvlogLogger`, `eventWrite`, `stderrWrite`, `startEvlogConsole`, `writeEventToStderr` | engine-process packages, `serve`, the CLI, `try`, the unplugin's host side |
 
 Browser code (`client`, `frontend-*`, `app`, `ui-kit-*`, plugins' `.tsx`) never imports `@internal/log/server`: its

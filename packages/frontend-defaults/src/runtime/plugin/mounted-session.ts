@@ -1,4 +1,3 @@
-import {log} from '@internal/log'
 import {
   batch,
   createEffect,
@@ -86,6 +85,7 @@ type ComposerSlot = {
 
 export function createMountedSession(session: {readonly id: Accessor<string>}) {
   const appData = useAppData()
+  const log = appData.log
   const connection = useConnected()
   const liveSessions = useLiveSessions()
   const attachment = usePluginAttachment()

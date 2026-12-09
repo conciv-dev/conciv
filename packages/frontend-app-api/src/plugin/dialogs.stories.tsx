@@ -1,4 +1,6 @@
 import {onMount} from 'solid-js'
+import {plainLog} from '@internal/log'
+import {consoleWrite} from '@internal/log/client'
 import {createStore} from 'solid-js/store'
 import {DialogProvider, useDialog} from './dialog-stack'
 import {PluginSelectDialog} from './dialogs'
@@ -53,7 +55,7 @@ export default {
 
 export const Default = {
   render: () => (
-    <DialogProvider>
+    <DialogProvider log={plainLog(consoleWrite('error'))}>
       <PluginSelectStory />
     </DialogProvider>
   ),

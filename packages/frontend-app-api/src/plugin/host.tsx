@@ -1,4 +1,5 @@
-import {log} from '@internal/log'
+import type {PlainLog} from '@internal/log'
+import type {Layer} from 'effect'
 import {abort} from './abort'
 import {
   batch,
@@ -22,7 +23,13 @@ import {
   type ParentProps,
 } from 'solid-js'
 import {createStore} from 'solid-js/store'
-import {LifetimeContext, liveAccessor, PluginContext, type Entry} from '@conciv/frontend-plugin-api/host'
+import {
+  LifetimeContext,
+  liveAccessor,
+  PluginContext,
+  WidgetLogLayer,
+  type Entry,
+} from '@conciv/frontend-plugin-api/host'
 import {useIconRegistry, type IconRegistry} from '@conciv/ui-kit-chat'
 import {useDialog} from './dialog-stack'
 import {
@@ -172,6 +179,8 @@ type HostInput = {
   options?: (id: string) => PluginOptions | undefined
   unavailableClient: () => ConcivClient
   queryClient: QueryClient
+  log: PlainLog
+  logLayer: Layer.Layer<never>
 }
 
 export function PluginHostProvider(props: ParentProps<HostInput>) {
@@ -202,6 +211,7 @@ function createHost(input: HostInput, iconRegistry: IconRegistry) {
     installed: input.installed,
     plugins: untrack(all).flatMap((definition) => (definition.windowEntry ? [definition.id] : [])),
     servers: input.servers ?? false,
+    log: input.log,
   })
 
   const disabled = createMemo(
@@ -460,7 +470,7 @@ function createHost(input: HostInput, iconRegistry: IconRegistry) {
     const next = transitionPluginHost(machine(), event)
 
     void Promise.try(() => setMachine(next.state)).catch((cause: unknown) =>
-      log.error('the plugin host state update failed', {action: 'plugin', cause}),
+      input.log.error('the plugin host state update failed', {action: 'plugin', cause}),
     )
     next.effects.forEach(
       (effect) => void Promise.try(() => run(effect)).catch((cause: unknown) => crashed(effect, cause)),
@@ -472,7 +482,7 @@ function createHost(input: HostInput, iconRegistry: IconRegistry) {
   const crashed = (effect: PluginHostEffect<Instance>, cause: unknown) => {
     if ('attempt' in effect) return dispatch({type: 'failed', id: effect.id, attempt: effect.attempt, cause})
 
-    log.error('a plugin host step failed', {
+    input.log.error('a plugin host step failed', {
       action: 'plugin',
       plugin: 'id' in effect ? effect.id : effect.instance.definition.id,
       cause,
@@ -497,7 +507,12 @@ function createHost(input: HostInput, iconRegistry: IconRegistry) {
           try {
             const instance = createInstance(effect.definition, dispose, root)
 
-            if (root) root.context = {...root.context, [PluginContext.id]: instance.context}
+            if (root)
+              root.context = {
+                ...root.context,
+                [PluginContext.id]: instance.context,
+                [WidgetLogLayer.id]: input.logLayer,
+              }
 
             dispatch({type: 'created', id: effect.id, attempt: effect.attempt, instance, setup: effect.setup})
           } catch (cause) {
@@ -539,7 +554,7 @@ function createHost(input: HostInput, iconRegistry: IconRegistry) {
         if (plugin === effect.id) providers.delete(token)
       })
 
-    log.error('plugin failed', {action: 'plugin', plugin: effect.id, cause: effect.cause})
+    input.log.error('plugin failed', {action: 'plugin', plugin: effect.id, cause: effect.cause})
   }
 
   const start = (effect: Extract<PluginHostEffect<Instance>, {type: 'start'}>) => {
@@ -557,7 +572,7 @@ function createHost(input: HostInput, iconRegistry: IconRegistry) {
           if (!isPromiseLike(returned)) return
 
           void Promise.resolve(returned).catch((cause: unknown) =>
-            log.error('the window setup failed', {action: 'plugin', plugin: effect.id, cause}),
+            input.log.error('the window setup failed', {action: 'plugin', plugin: effect.id, cause}),
           )
           throw widgetPluginErrors.SETUP_NOT_SYNCHRONOUS()
         }),
@@ -575,7 +590,7 @@ function createHost(input: HostInput, iconRegistry: IconRegistry) {
 
     const release = (fn: Cleanup) =>
       void Promise.try(fn).catch((cause: unknown) =>
-        log.error('a plugin cleanup failed', {action: 'plugin', plugin, cause}),
+        input.log.error('a plugin cleanup failed', {action: 'plugin', plugin, cause}),
       )
 
     const own = (fn: Cleanup): Cleanup => {
@@ -651,7 +666,7 @@ function createHost(input: HostInput, iconRegistry: IconRegistry) {
         return experimental?.client() ?? input.unavailableClient()
       },
       signal: controller.signal,
-      log,
+      log: input.log,
       add<T>(registry: Registry<T>, item: T | (() => T | undefined)) {
         if (late()) return () => {}
 
@@ -786,7 +801,7 @@ function createHost(input: HostInput, iconRegistry: IconRegistry) {
             open: (session) => storage.store(name, {...options, scope: {session}}),
             owner: root,
             sessions: context.sessions,
-            loads: input.storeLoads,
+            deps: {loads: input.storeLoads, log: input.log},
           })
 
           stores[name] = store.get
@@ -853,6 +868,7 @@ function createHost(input: HostInput, iconRegistry: IconRegistry) {
       selectPluginInstances(untrack(machine)).forEach((instance) => instance.preload(session))
     },
     reload: (id: string, next?: Entry) => dispatch({type: 'reload', id, next}),
+    log: input.log,
   }
 }
 

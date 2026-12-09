@@ -1,6 +1,7 @@
 // @vitest-environment node
 import {describe, expect, it} from 'vitest'
 import {Effect, Exit, Scope} from 'effect'
+import {plainLog} from '@internal/log'
 import {BrowserTabId} from '@conciv/protocol/schema/browser-tab'
 import {claimBrowserTab} from '../../src/runtime/browser-tab/tab-claim.js'
 import {mapStorage, unreadableStorage} from '../utils/map-storage.js'
@@ -14,7 +15,9 @@ describe('a named widget claims its browser tab id', () => {
     const thirdScope = Scope.makeUnsafe()
     const claim = (scope: Scope.Closeable, from = storage) =>
       Effect.runPromise(
-        claimBrowserTab({widget: 'docs', storage: from, locks: navigator.locks}).pipe(Scope.provide(scope)),
+        claimBrowserTab({widget: 'docs', storage: from, locks: navigator.locks, log: plainLog(() => undefined)}).pipe(
+          Scope.provide(scope),
+        ),
       )
 
     expect(await claim(firstScope)).toEqual({tab: first, persist: true})
@@ -41,7 +44,12 @@ describe('a named widget claims its browser tab id', () => {
   ])('$name still gives a valid id that is not persisted, and saves $saved', async ({storage, locks, saved}) => {
     const scope = Scope.makeUnsafe()
     const {tab: id, persist} = await Effect.runPromise(
-      claimBrowserTab({widget: 'docs', storage, locks: locks ? navigator.locks : undefined}).pipe(Scope.provide(scope)),
+      claimBrowserTab({
+        widget: 'docs',
+        storage,
+        locks: locks ? navigator.locks : undefined,
+        log: plainLog(() => undefined),
+      }).pipe(Scope.provide(scope)),
     )
     await Effect.runPromise(Scope.close(scope, Exit.void))
     expect(BrowserTabId.safeParse(id).success).toBe(true)

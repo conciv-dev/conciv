@@ -1,4 +1,4 @@
-import {log} from '@internal/log'
+import type {PlainLog} from '@internal/log'
 import {Cause, Duration, Effect, Option, Schedule, Semaphore, Stream} from 'effect'
 import {z} from 'zod'
 import {isEngineUnreachable, type ConcivClient} from '@conciv/client'
@@ -12,6 +12,7 @@ type OpenBrowserTab = {
   readonly browserTab: {readonly id: BrowserTabId; readonly connectionId: string}
   readonly redact: (href: string) => string
   readonly refused: (title: string) => void
+  readonly log: PlainLog
 }
 
 const TAB_EVENTS = ['focus', 'blur']
@@ -140,7 +141,7 @@ function reported(input: OpenBrowserTab, signal: AbortSignal) {
       Effect.retry({schedule: STATE_RETRY, while: (cause) => readCode(cause) === 'UNAVAILABLE'}),
       Effect.catch((cause) =>
         Effect.sync(
-          () => signal.aborted || log.warn('reporting the browser tab failed', {action: 'browser tab', cause}),
+          () => signal.aborted || input.log.warn('reporting the browser tab failed', {action: 'browser tab', cause}),
         ),
       ),
       Effect.asVoid,
@@ -157,7 +158,7 @@ export const openBrowserTab = Effect.fn('BrowserTab.open')(function* (input: Ope
       Cause.hasInterruptsOnly(cause) || signal.aborted
         ? Effect.void
         : Effect.sync(() =>
-            log.warn('the browser tab could not open', {action: 'browser tab', cause: Cause.pretty(cause)}),
+            input.log.warn('the browser tab could not open', {action: 'browser tab', cause: Cause.pretty(cause)}),
           ),
     ),
     Effect.forkScoped,

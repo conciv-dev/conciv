@@ -1,4 +1,3 @@
-import {log} from '@internal/log'
 import type {ChangeSource} from '../agent/modality.js'
 
 type ActionDetails = {source: ChangeSource}
@@ -12,15 +11,11 @@ function runAction(
     failed: (error: unknown) => void
   },
 ) {
-  const failed = (error: unknown) => {
-    log.warn("an action failed. The error is in its part's `error` state.", {cause: error})
-    handlers.failed(error)
-  }
   const outcome: {result: unknown} = {result: undefined}
   try {
     outcome.result = action({source})
   } catch (error) {
-    return failed(error)
+    return handlers.failed(error)
   }
   if (!(outcome.result instanceof Promise)) {
     return handlers.done()
@@ -33,7 +28,7 @@ function runAction(
     },
     (error: unknown) => {
       handlers.pending(false)
-      failed(error)
+      handlers.failed(error)
     },
   )
 }

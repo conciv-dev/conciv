@@ -1,4 +1,3 @@
-import {log} from '@internal/log'
 import {
   createEffect,
   createMemo,
@@ -52,7 +51,7 @@ import {
   UiAgentOriginMetadataSchema,
 } from '@conciv/types/chat-message-types'
 import {composerDraftSink, paneAttachments, returnQueueToDraft} from './pane-attachments.js'
-import {useAnnounce, useAppData, useConnected, useLiveSessions, useArrivedFromConnect} from '../app/context.js'
+import {useAnnounce, useAppData, useConnected, useLiveSessions, useArrivedFromConnect, useLog} from '../app/context.js'
 import {useHarnesses, useSessionHarness} from '../data/harness-meta.js'
 import {usePanelComposerFocus} from '../app/panel-focus.js'
 import type {PaneDraftSinks} from '../app/live-sessions.js'
@@ -352,6 +351,7 @@ function DraftRestore(props: {
   onRestore: (restoring: Promise<void>) => void
 }): JSX.Element {
   const context = useComposerContext()
+  const log = useLog()
   const controller = new AbortController()
   onCleanup(() => controller.abort())
   onMount(() => {

@@ -10,6 +10,8 @@ import {test} from '../utils/hub-test.js'
 import cliManifest from '../../package.json' with {type: 'json'}
 import {cli} from '../utils/cli.js'
 import {tempDir} from '@internal/vitest-config/temp-dir'
+import {evlogLoggerLayer} from '@internal/log'
+import {stderrWrite} from '@internal/log/server'
 import {aiErrors, cliErrors} from '@conciv/errors'
 import {ChatEventType} from '@conciv/types/chat-event-types'
 import {pendingAsks, permissionActivity, PermissionRowContentSchema} from '@conciv/types/permission-rows'
@@ -131,6 +133,10 @@ describe('the hub', () => {
     })
     const unpaired = makeBrowserEngineConnection(new URL(engine.address.apiBase).origin, {
       page: () => ({href: 'http://localhost:5173/pricing', title: 'Pricing'}),
+      logLayer: evlogLoggerLayer(
+        {},
+        stderrWrite('conciv-test', () => ({level: 'error', redact: false})),
+      ),
     })
     await expect(makeEngineRpcClient(() => unpaired).sessions.list({})).rejects.toThrow(
       'this connection is not trusted',
