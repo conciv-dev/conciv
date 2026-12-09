@@ -1,5 +1,5 @@
 import type {FakeBundle} from '@internal/test-utils'
-import {Command, ComposerPill, mountRender, Plugin, Slot, type SlotMap} from '@conciv/frontend-plugin-api'
+import {Command, ComposerPill, mountRender, Plugin, Slot, TitlebarItem, type SlotMap} from '@conciv/frontend-plugin-api'
 import type {ShellPlugin} from './mount-shell.js'
 
 type JsonOption = string | number | boolean
@@ -160,6 +160,33 @@ export const deployWatchPlugin: ShellPlugin = {
         description: 'Take back the deploy notice',
         slash: {name: 'deploy-seen'},
         run: () => ctx.attention.clear('deploy'),
+      })
+    },
+  }),
+}
+
+export const statusItemsPlugin: ShellPlugin = {
+  id: 'status-items',
+  plugin: Plugin.define({
+    setup(ctx) {
+      const tests = {runs: 0}
+      ctx.add(TitlebarItem, {
+        id: 'tests',
+        label: 'Tests pass',
+        icon: 'flask-conical',
+        tone: 'success',
+        run: () => {
+          tests.runs += 1
+          if (tests.runs === 1) throw new Error('The tests tab is not ready')
+          document.body.append(paragraph('Tests opened'))
+        },
+      })
+      const stopRecording = ctx.add(TitlebarItem, {
+        id: 'rec',
+        label: 'Recording the page',
+        icon: 'circle',
+        tone: 'danger',
+        action: {label: 'Stop', run: () => stopRecording()},
       })
     },
   }),
