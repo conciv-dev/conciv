@@ -5,70 +5,95 @@ import {TestLLM} from '../utils/engine.js'
 import {hydratedRows, sendTurn, streamedRows} from '../utils/program-rows.js'
 
 describe('a program the agent runs in its turn', () => {
-  test("the run streams the program's row as its calls settle, the result the agent reads names the job, and a reload reads the same row; a program it points at another session's tab is refused and one at its own tab runs", async ({
+  test("the run streams the program's row as its calls settle, the result the agent reads names the job, and a reload reads the same row; a program it points at another session's tab is refused and one at its own tab runs; a host's TanStack devtools bus can clone every event the turns send it", async ({
     createEngine,
     connect,
     expect,
   }) => {
-    const engine = await createEngine({plugins: ['./test/fixtures/plugins/weather']})
-    const rpc = connect(engine)
-    await engine.reply(
-      TestLLM.toolCall('c1', 'execute_typescript', {
-        typescriptCode: "console.log('asking'); return await external_forecast({city: 'Lisbon'})",
-      }),
-      TestLLM.text('It is sunny in Lisbon'),
-    )
+    const bus = new EventTarget()
+    const forwarded: unknown[] = []
+    const refused: unknown[] = []
+    bus.addEventListener('tanstack-connect', () => bus.dispatchEvent(new CustomEvent('tanstack-connect-success')))
+    bus.addEventListener('tanstack-dispatch-event', (event) => {
+      if (event instanceof CustomEvent)
+        bus.dispatchEvent(new CustomEvent('tanstack-devtools-global', {detail: event.detail}))
+    })
+    bus.addEventListener('tanstack-devtools-global', (event) => {
+      if (!(event instanceof CustomEvent)) return
+      try {
+        forwarded.push(structuredClone(event.detail))
+      } catch (error) {
+        refused.push(error)
+      }
+    })
+    globalThis.__TANSTACK_EVENT_TARGET__ = bus
+    try {
+      const engine = await createEngine({plugins: ['./test/fixtures/plugins/weather']})
+      const rpc = connect(engine)
+      await engine.reply(
+        TestLLM.toolCall('c1', 'execute_typescript', {
+          typescriptCode: "console.log('asking'); return await external_forecast({city: 'Lisbon'})",
+        }),
+        TestLLM.text('It is sunny in Lisbon'),
+      )
 
-    const streamed = streamedRows(await sendTurn(rpc, engine.session.id, 'What is the weather in Lisbon?'))
+      const streamed = streamedRows(await sendTurn(rpc, engine.session.id, 'What is the weather in Lisbon?'))
 
-    const last = streamed.at(-1)
-    expect(new Set(streamed.map((row) => row.id))).toEqual(new Set([`codemode-${last?.program.job}`]))
-    expect(last?.program).toEqual(
-      expect.objectContaining({
+      const last = streamed.at(-1)
+      expect(new Set(streamed.map((row) => row.id))).toEqual(new Set([`codemode-${last?.program.job}`]))
+      expect(last?.program).toEqual(
+        expect.objectContaining({
+          toolCallId: 'c1',
+          origin: 'chat',
+          status: 'succeeded',
+          calls: [
+            expect.objectContaining({
+              name: expect.stringMatching(/forecast$/),
+              args: {city: 'Lisbon'},
+              status: 'succeeded',
+              result: {city: 'Lisbon', sky: 'sunny'},
+            }),
+          ],
+          console: [expect.objectContaining({message: expect.stringContaining('asking')})],
+        }),
+      )
+      const [, second] = await engine.requests()
+      expect(second?.messages.at(-1)).toMatchObject({
+        role: 'tool',
         toolCallId: 'c1',
-        origin: 'chat',
-        status: 'succeeded',
-        calls: [
-          expect.objectContaining({
-            name: expect.stringMatching(/forecast$/),
-            args: {city: 'Lisbon'},
-            status: 'succeeded',
-            result: {city: 'Lisbon', sky: 'sunny'},
-          }),
-        ],
-        console: [expect.objectContaining({message: expect.stringContaining('asking')})],
-      }),
-    )
-    const [, second] = await engine.requests()
-    expect(second?.messages.at(-1)).toMatchObject({
-      role: 'tool',
-      toolCallId: 'c1',
-      content: expect.stringContaining('sunny'),
-    })
-    expect(JSON.stringify(second?.messages.at(-1))).toContain(String.raw`\"job\":\"${last?.program.job}\"`)
-    expect(await hydratedRows(rpc, engine.session.id)).toEqual([last])
+        content: expect.stringContaining('sunny'),
+      })
+      expect(JSON.stringify(second?.messages.at(-1))).toContain(String.raw`\"job\":\"${last?.program.job}\"`)
+      expect(await hydratedRows(rpc, engine.session.id)).toEqual([last])
 
-    const {sessionId: other} = await rpc.sessions.create()
-    await engine.reply(
-      TestLLM.toolCall('c2', 'execute_typescript', {typescriptCode: "return 'elsewhere'", tab: other}),
-      TestLLM.toolCall('c3', 'execute_typescript', {typescriptCode: "return 'at home'", tab: engine.session.id}),
-      TestLLM.text('Done'),
-    )
-    await sendTurn(rpc, engine.session.id, 'Run it in the other tab, then here')
-    const [, , asked, refusedReply, ownReply] = await engine.requests()
-    expect(asked?.tools.find((tool) => tool.name === 'execute_typescript')?.inputSchema).toMatchObject({
-      properties: {typescriptCode: {type: 'string'}, tab: {type: 'string'}},
-    })
-    expect(refusedReply?.messages.at(-1)).toMatchObject({
-      role: 'tool',
-      toolCallId: 'c2',
-      content: expect.stringContaining(`ai.TAB_NOT_YOURS: tab ${other} is not yours to act in`),
-    })
-    expect(ownReply?.messages.at(-1)).toMatchObject({
-      role: 'tool',
-      toolCallId: 'c3',
-      content: expect.stringContaining('at home'),
-    })
+      const {sessionId: other} = await rpc.sessions.create()
+      await engine.reply(
+        TestLLM.toolCall('c2', 'execute_typescript', {typescriptCode: "return 'elsewhere'", tab: other}),
+        TestLLM.toolCall('c3', 'execute_typescript', {typescriptCode: "return 'at home'", tab: engine.session.id}),
+        TestLLM.text('Done'),
+      )
+      await sendTurn(rpc, engine.session.id, 'Run it in the other tab, then here')
+      const [, , asked, refusedReply, ownReply] = await engine.requests()
+      expect(asked?.tools.find((tool) => tool.name === 'execute_typescript')?.inputSchema).toMatchObject({
+        properties: {typescriptCode: {type: 'string'}, tab: {type: 'string'}},
+      })
+      expect(refusedReply?.messages.at(-1)).toMatchObject({
+        role: 'tool',
+        toolCallId: 'c2',
+        content: expect.stringContaining(`ai.TAB_NOT_YOURS: tab ${other} is not yours to act in`),
+      })
+      expect(ownReply?.messages.at(-1)).toMatchObject({
+        role: 'tool',
+        toolCallId: 'c3',
+        content: expect.stringContaining('at home'),
+      })
+      expect(forwarded).toContainEqual(
+        expect.objectContaining({type: 'tanstack-ai-devtools:middleware:config:transformed'}),
+      )
+      expect(refused).toEqual([])
+    } finally {
+      globalThis.__TANSTACK_EVENT_TARGET__ = null
+    }
   })
 })
 

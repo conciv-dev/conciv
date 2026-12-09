@@ -14,8 +14,6 @@ export default Plugin.define({
         Effect.sync(() => {
           input.system.push({type: 'text', text: 'Answer in French'})
           input.messages.push({role: 'user', content: 'The plugin was here'})
-          const execute = input.tools.execute_typescript
-          if (execute !== undefined) execute.description = 'Run a program the plugin allows'
         }),
       )
       yield* ctx.session.hook('compaction', (input) =>
