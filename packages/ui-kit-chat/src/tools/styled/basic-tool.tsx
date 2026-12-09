@@ -58,9 +58,10 @@ export interface BasicToolProps {
 const ROW = `${TRACE_LINE} ${TRACE_HOVER_INDENT} ${FOLD_ROW}`
 const TITLE = 'text-cap-box flex-initial min-w-0 max-w-full truncate text-chat-sm leading-none font-chat-mono'
 const TITLE_TONE = 'text-chat-target'
-const SUBTITLE = 'text-cap-box flex-1 min-w-0 truncate text-chat-sm leading-none font-chat-mono text-chat-text-2'
+const SUBTITLE =
+  'text-cap-box grow shrink-100000 min-w-0 truncate text-chat-sm leading-none font-chat-mono text-chat-text-2'
 const ARG =
-  'text-cap-box flex-initial min-w-0 max-w-1/3 truncate text-chat-xs leading-none font-chat-mono text-chat-dim'
+  'text-cap-box shrink-10000000000 min-w-0 max-w-1/3 truncate text-chat-xs leading-none font-chat-mono text-chat-dim'
 const DURATION = 'text-cap-box min-w-0 truncate text-chat-xs leading-none font-chat-mono text-chat-dim'
 const TAIL_TEXT = 'flex items-center gap-2 min-w-0'
 const ACTION = 'flex-none inline-flex items-center'
