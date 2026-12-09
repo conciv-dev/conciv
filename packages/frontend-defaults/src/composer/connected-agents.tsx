@@ -1,5 +1,6 @@
 import {For, Show, type JSX} from 'solid-js'
-import {HoverCard, Progress, TooltipIconButton} from '@conciv/ui-kit-system'
+import {Progress, TooltipIconButton} from '@conciv/ui-kit-system'
+import {HoverCard} from '@conciv/ui-kit-chat'
 import Plug from 'lucide-solid/icons/plug'
 import {Clawd} from './clawd/clawd.js'
 import {useHubConnections} from './hub-connections.js'

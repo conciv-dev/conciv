@@ -1,22 +1,24 @@
 import type {Meta, StoryObj} from 'storybook-solidjs-vite'
 import {expect, within, userEvent, waitFor} from 'storybook/test'
-import {HoverCard, HoverCardGroup} from './hover-card.js'
+import {HoverCard} from './hover-card.js'
 
-const meta: Meta<typeof HoverCard> = {title: 'ui-kit-system/HoverCard', component: HoverCard}
+const meta: Meta<typeof HoverCard.Root> = {title: 'ui-kit-system/HoverCard', component: HoverCard.Root}
 export default meta
-type Story = StoryObj<typeof HoverCard>
+type Story = StoryObj<typeof HoverCard.Root>
 
 export const Default: Story = {
   render: () => (
-    <HoverCard
-      label="Context usage"
-      trigger={<span class="text-chat-accent-link underline cursor-pointer">Hover me</span>}
-    >
-      <div class="p-3">
-        <div class="text-chat-text-hi font-medium">Context usage</div>
-        <div class="mt-1 text-chat-text-2">42% of the window used this turn.</div>
-      </div>
-    </HoverCard>
+    <HoverCard.Root>
+      <HoverCard.Trigger aria-label="Context usage" class="text-chat-accent-link underline cursor-pointer">
+        Hover me
+      </HoverCard.Trigger>
+      <HoverCard.Content aria-label="Context usage" role="group">
+        <div class="p-3">
+          <div class="text-chat-text-hi font-medium">Context usage</div>
+          <div class="mt-1 text-chat-text-2">42% of the window used this turn.</div>
+        </div>
+      </HoverCard.Content>
+    </HoverCard.Root>
   ),
   play: async ({canvasElement}) => {
     const c = within(canvasElement)
@@ -27,27 +29,33 @@ export const Default: Story = {
   },
 }
 
-const GROUP_CARDS: Record<string, string> = {
+const CARDS: Record<string, string> = {
   tests: 'Tests pass',
   record: 'Recording the page. Stop it from the toolbar when you are done.',
   inspect: 'The agent can inspect conciv',
 }
 
-export const Group: Story = {
+const TRIGGER = 'px-2 py-1 rounded-chat-sm hover:bg-chat-fill-strong'
+
+export const Triggers: Story = {
   render: () => (
-    <HoverCardGroup.Root label="Status">
+    <HoverCard.Root positioning={{placement: 'bottom'}}>
       <div class="flex gap-2">
-        <HoverCardGroup.Trigger value="tests" class="px-2 py-1 rounded-chat-sm hover:bg-chat-fill-strong">
+        <HoverCard.Trigger value="tests" class={TRIGGER}>
           Tests
-        </HoverCardGroup.Trigger>
-        <HoverCardGroup.Trigger value="record" class="px-2 py-1 rounded-chat-sm hover:bg-chat-fill-strong">
+        </HoverCard.Trigger>
+        <HoverCard.Trigger value="record" class={TRIGGER}>
           Recording
-        </HoverCardGroup.Trigger>
-        <HoverCardGroup.Trigger value="inspect" class="px-2 py-1 rounded-chat-sm hover:bg-chat-fill-strong">
+        </HoverCard.Trigger>
+        <HoverCard.Trigger value="inspect" class={TRIGGER}>
           Inspect
-        </HoverCardGroup.Trigger>
+        </HoverCard.Trigger>
       </div>
-      <HoverCardGroup.Content class="p-3 max-w-64">{(value) => <p>{GROUP_CARDS[value]}</p>}</HoverCardGroup.Content>
-    </HoverCardGroup.Root>
+      <HoverCard.Content aria-label="Status" role="group">
+        <HoverCard.Context>
+          {(card) => <p class="p-3 max-w-64">{CARDS[card().triggerValue ?? '']}</p>}
+        </HoverCard.Context>
+      </HoverCard.Content>
+    </HoverCard.Root>
   ),
 }
