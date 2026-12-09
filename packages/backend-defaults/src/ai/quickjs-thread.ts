@@ -150,9 +150,13 @@ async function run(
     signal: began.signal,
   })
   const hardStop = new AbortController()
+  const ended = new AbortController()
   const started = () => {
     began.abort()
-    AbortSignal.timeout(timeout + HARD_STOP_GRACE_MS).addEventListener('abort', () => hardStop.abort(), {once: true})
+    AbortSignal.timeout(timeout + HARD_STOP_GRACE_MS).addEventListener('abort', () => hardStop.abort(), {
+      once: true,
+      signal: ended.signal,
+    })
   }
   toolHandler.upgrade(port1, {context: {bindings: config.bindings, caller: context.active(), started, retire}})
   const task: QuickJSTask = {
@@ -173,6 +177,7 @@ async function run(
     await exited(pool, aborting.threads)
     return abortedWith(signal.reason, {notStarted: notStarted.signal, hardStop: hardStop.signal}, retired)
   } finally {
+    ended.abort()
     port1.close()
   }
 }
