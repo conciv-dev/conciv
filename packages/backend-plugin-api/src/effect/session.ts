@@ -1,5 +1,5 @@
 import type * as Session from '@conciv/protocol/schema/session'
-import type {Effect, JsonSchema} from 'effect'
+import type {Effect} from 'effect'
 import type {ModelMessage} from '@conciv/types/chat-message-types'
 import type * as Model from '@conciv/protocol/schema/model'
 import type {PromptInput, SessionCompactionResult, SessionRequestOptions, SystemPart} from '../promise/session.js'
@@ -65,7 +65,6 @@ export interface SessionRequest {
 
 export interface SessionContext extends SessionRequest {
   readonly agent: Agent.Id
-  tools: Record<string, {description: string; input: JsonSchema.JsonSchema}>
 }
 
 export interface SessionCompaction extends SessionContext {

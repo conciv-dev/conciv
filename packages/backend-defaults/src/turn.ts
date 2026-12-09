@@ -347,7 +347,6 @@ export function turnHooks(
               system: request.system.map((text) => ({type: 'text', text})),
               messages: request.messages,
               options: request.options,
-              tools: request.tools,
             },
             signal,
           )
@@ -355,7 +354,6 @@ export function turnHooks(
             system: event.system.map((part) => part.text),
             messages: event.messages,
             options: event.options,
-            tools: event.tools,
             ...(turn.kind !== 'compact' || event.result === undefined ? {} : {result: event.result}),
           }
         },
