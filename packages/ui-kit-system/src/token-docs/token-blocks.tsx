@@ -33,8 +33,7 @@ type RowProps = Pick<TableProps, 'property' | 'sampleClass' | 'sampleText' | 'sa
 
 const CELL = 'py-2 pr-3 border-t border-base align-middle'
 
-const MOTION_SAMPLE =
-  'size-6 rounded-chat-sm bg-primary motion-safe:animate-chat-slide-in-right motion-safe:animate-count-infinite motion-safe:animate-alternate'
+const MOTION_SAMPLE = 'size-6 rounded-chat-sm bg-primary transition-transform motion-safe:group-hover:translate-x-12'
 
 const RootClass = createContext<{className: string}>({className: ''})
 
@@ -76,7 +75,7 @@ function TokenRowView(props: RowProps) {
   )
   const style = (): JSX.CSSProperties => ({...props.sampleStyle, [props.property]: props.row.value})
   return (
-    <tr>
+    <tr class="group">
       <td class={CELL}>
         <div ref={(element) => (sample = element)} class={props.sampleClass} style={style()} aria-hidden="true">
           {props.sampleText}
@@ -185,9 +184,9 @@ export function Easing() {
   return (
     <TokenTable
       rows={easeRows}
-      property="animation-timing-function"
+      property="transition-timing-function"
       sampleClass={MOTION_SAMPLE}
-      sampleStyle={{'animation-duration': normalDuration}}
+      sampleStyle={{'transition-duration': normalDuration}}
     />
   )
 }
@@ -196,9 +195,9 @@ export function Durations() {
   return (
     <TokenTable
       rows={durationRows}
-      property="animation-duration"
+      property="transition-duration"
       sampleClass={MOTION_SAMPLE}
-      sampleStyle={{'animation-timing-function': defaultEase}}
+      sampleStyle={{'transition-timing-function': defaultEase}}
     />
   )
 }
