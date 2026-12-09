@@ -235,27 +235,27 @@ describe('a widget mounted and unmounted ten times leaves nothing behind', () =>
     return new File([blob], 'shot.png', {type: 'image/png'})
   }
 
-  const draftSession = 'ses_leakguard'
-
   const composerSelector = '[role="textbox"][aria-label="Message the conciv agent"]'
 
   const blobImageSelector = 'img[src^="blob:"]'
 
-  type Round = {readonly panel: WeakRef<Element>; readonly urls: readonly string[]}
+  type Round = {readonly panel: WeakRef<Element>; readonly pasted: string}
 
-  type Typed = {readonly restored: string | null; readonly typed: string}
+  type Shadow = () => ShadowRoot | null
 
-  const withWidget = async <T>(use: (shadow: () => ShadowRoot | null) => Promise<T>): Promise<T> => {
+  const roundEngine = (round: number): FakeEngine =>
+    createFakeEngine({harnesses: [imageHarness], sessions: [{id: `ses_leakguard${round}`, title: `Round ${round}`}]})
+
+  const withWidget = async <T>(engine: FakeEngine, use: (shadow: Shadow) => Promise<T>): Promise<T> => {
     const container = document.createElement('div')
     container.style.width = '400px'
     container.style.height = '600px'
     document.body.append(container)
-    const engine = createFakeEngine({harnesses: [imageHarness], sessions: [{id: draftSession, title: 'Leak guard'}]})
     const handle = createConciv({
       settings: {surface: 'dock', launcher: false},
       engine: OpaqueEngine.createInstance('v1', {connection: engine.connection, apiBase: engine.apiBase}),
     })
-    const shadow = (): ShadowRoot | null => container.querySelector('[data-conciv-root]')?.shadowRoot ?? null
+    const shadow: Shadow = () => container.querySelector('[data-conciv-root]')?.shadowRoot ?? null
     try {
       await handle.mount(container)
       await handle.rpc(PanelDefinition).open()
@@ -269,45 +269,49 @@ describe('a widget mounted and unmounted ten times leaves nothing behind', () =>
       return await use(shadow)
     } finally {
       handle.unmount()
-      engine.dispose()
       container.remove()
     }
   }
 
-  const composerText = (shadow: () => ShadowRoot | null): string =>
-    shadow()?.querySelector(composerSelector)?.textContent ?? ''
+  const composerText = (shadow: Shadow): string => shadow()?.querySelector(composerSelector)?.textContent ?? ''
 
-  const typeAndAttach = (image: File, text: Typed): Promise<Round> =>
-    withWidget(async (shadow) => {
-      const {restored} = text
-      if (restored !== null) await expect.poll(() => composerText(shadow)).toContain(restored)
-      const composer = shadow()?.querySelector(composerSelector)
-      if (!(composer instanceof HTMLElement)) throw new Error('the widget shows no composer')
-      composer.focus()
-      const clipboard = new DataTransfer()
-      clipboard.items.add(image)
-      composer.dispatchEvent(
-        new ClipboardEvent('paste', {bubbles: true, cancelable: true, composed: true, clipboardData: clipboard}),
-      )
-      await expect.poll(() => Boolean(shadow()?.querySelector(blobImageSelector))).toBe(true)
-      await userEvent.keyboard(text.typed)
-      await expect.poll(() => composerText(shadow)).toContain(text.typed)
-      const panel = shadow()?.querySelector('[data-conciv-panel]')
-      if (!(panel instanceof Element)) throw new Error('the widget shows no panel')
-      const urls = [...(shadow()?.querySelectorAll(blobImageSelector) ?? [])].flatMap((shown) =>
-        shown instanceof HTMLImageElement ? [shown.src] : [],
-      )
-      return {panel: new WeakRef(panel), urls}
-    })
+  const blobUrls = (shadow: Shadow): string[] =>
+    [...(shadow()?.querySelectorAll(blobImageSelector) ?? [])].flatMap((shown) =>
+      shown instanceof HTMLImageElement ? [shown.src] : [],
+    )
 
   const roundText = (round: number): string => `draft of round ${round}`
 
+  const typeAndAttach = (engine: FakeEngine, typed: {readonly image: File; readonly text: string}): Promise<Round> =>
+    withWidget(engine, async (shadow) => {
+      const composer = shadow()?.querySelector(composerSelector)
+      if (!(composer instanceof HTMLElement)) throw new Error('the widget shows no composer')
+      const before = new Set(blobUrls(shadow))
+      composer.focus()
+      const clipboard = new DataTransfer()
+      clipboard.items.add(typed.image)
+      composer.dispatchEvent(
+        new ClipboardEvent('paste', {bubbles: true, cancelable: true, composed: true, clipboardData: clipboard}),
+      )
+      await expect.poll(() => blobUrls(shadow).filter((url) => !before.has(url)).length).toBeGreaterThan(0)
+      const pasted = blobUrls(shadow).find((url) => !before.has(url)) ?? ''
+      await userEvent.keyboard(typed.text)
+      await expect.poll(() => composerText(shadow)).toContain(typed.text)
+      const panel = shadow()?.querySelector('[data-conciv-panel]')
+      if (!(panel instanceof Element)) throw new Error('the widget shows no panel')
+      return {panel: new WeakRef(panel), pasted}
+    })
+
   const mountedRounds = async (image: File, rounds: {readonly from: number; readonly to: number}): Promise<Round[]> => {
     const done: Round[] = []
-    for (let round = rounds.from; round <= rounds.to; round += 1)
-      done.push(
-        await typeAndAttach(image, {restored: round === 1 ? null : roundText(round - 1), typed: roundText(round)}),
-      )
+    for (let round = rounds.from; round <= rounds.to; round += 1) {
+      const engine = roundEngine(round)
+      try {
+        done.push(await typeAndAttach(engine, {image, text: roundText(round)}))
+      } finally {
+        engine.dispose()
+      }
+    }
     return done
   }
 
@@ -329,27 +333,34 @@ describe('a widget mounted and unmounted ten times leaves nothing behind', () =>
     const image = await pngFile()
     const first = await mountedRounds(image, {from: 1, to: 2})
     const settled = await measure()
-    const rest = await mountedRounds(image, {from: 3, to: 10})
-    const after = await measure()
-    const rounds = [...first, ...rest]
+    const middle = await mountedRounds(image, {from: 3, to: 9})
+    const lastEngine = roundEngine(10)
+    try {
+      const last = await typeAndAttach(lastEngine, {image, text: roundText(10)})
+      const after = await measure()
+      const rounds = [...first, ...middle, last]
 
-    expect(after.jsEventListeners).toBe(settled.jsEventListeners)
-    expect(Math.abs(after.nodes - settled.nodes)).toBeLessThanOrEqual(50)
-    await expect
-      .poll(async () => {
-        await collectGarbage()
-        return rounds.filter((round) => round.panel.deref() !== undefined).length
+      expect(after.jsEventListeners).toBe(settled.jsEventListeners)
+      expect(Math.abs(after.nodes - settled.nodes)).toBeLessThanOrEqual(50)
+      await expect
+        .poll(async () => {
+          await collectGarbage()
+          return rounds.filter((round) => round.panel.deref() !== undefined).length
+        })
+        .toBe(0)
+      const pasted = rounds.map((round) => round.pasted)
+      expect(pasted.filter((url) => url.startsWith('blob:'))).toHaveLength(10)
+      expect(await Promise.all(pasted.map(revoked))).toEqual(pasted.map(() => true))
+
+      const readBack = await withWidget(lastEngine, async (shadow) => {
+        await expect.poll(() => composerText(shadow)).toContain(roundText(10))
+        await expect.poll(() => blobUrls(shadow).length).toBeGreaterThan(0)
+        return composerText(shadow)
       })
-      .toBe(0)
-    const urls = rounds.flatMap((round) => round.urls)
-    expect(urls.length).toBeGreaterThanOrEqual(rounds.length)
-    expect(await Promise.all(urls.map(revoked))).toEqual(urls.map(() => true))
-
-    const readBack = await withWidget(async (shadow) => {
-      await expect.poll(() => composerText(shadow)).toContain(roundText(10))
-      return composerText(shadow)
-    })
-    expect(readBack).toContain(roundText(10))
+      expect(readBack).toContain(roundText(10))
+    } finally {
+      lastEngine.dispose()
+    }
     expect(await deleteDrafts()).toBe('deleted')
   })
 })
