@@ -60,6 +60,8 @@ const HEAD_STATE_SETTLED = 'text-cap-box text-chat-text-3'
 const ACTING_LABEL = 'acting'
 const RAIL_COLUMNS = {'grid-template-columns': 'auto minmax(5rem, max-content) 1fr minmax(0, max-content)'}
 
+const BODY = 'flex flex-col gap-4 py-1 min-w-0'
+const SOURCES = 'flex flex-col gap-2.5 min-w-0'
 const RAIL =
   'p-0 list-none grid gap-x-2.5 w-full border border-chat-line rounded-chat-sm divide-y divide-chat-line overflow-hidden'
 const ROW =
@@ -337,7 +339,7 @@ export function SessionCard(props: GroupRenderProps): JSX.Element {
           autoOpen
           folded={props.folded}
           flushHeader
-          class="@container"
+          class="@container shadow-chat-sm"
           header={
             <SessionHeader
               title={title()}
@@ -348,22 +350,28 @@ export function SessionCard(props: GroupRenderProps): JSX.Element {
             />
           }
         >
-          <ul class={RAIL} style={RAIL_COLUMNS}>
-            <Index each={steps()}>
-              {(step, index) => <StepRow step={step()} index={index} streaming={props.streaming} />}
-            </Index>
-          </ul>
-          <Show when={thinking().length > 0}>
-            <CollapsibleSection header={<span class="text-cap-box">Reasoning</span>}>
-              <div class="flex flex-col gap-2 min-w-0">
-                <Index each={thinking()}>{(part) => <ReasoningText text={part().content} />}</Index>
+          <div class={BODY}>
+            <ul class={RAIL} style={RAIL_COLUMNS}>
+              <Index each={steps()}>
+                {(step, index) => <StepRow step={step()} index={index} streaming={props.streaming} />}
+              </Index>
+            </ul>
+            <Show when={thinking().length > 0}>
+              <CollapsibleSection header={<span class="text-cap-box">Reasoning</span>}>
+                <div class="flex flex-col gap-2 min-w-0">
+                  <Index each={thinking()}>{(part) => <ReasoningText text={part().content} />}</Index>
+                </div>
+              </CollapsibleSection>
+            </Show>
+            <Show when={scripts().length > 0}>
+              <div class={SOURCES}>
+                <Index each={scripts()}>
+                  {(script) => <CodeFence language="ts" title="session.ts" code={script()} collapsed />}
+                </Index>
               </div>
-            </CollapsibleSection>
-          </Show>
-          <Index each={scripts()}>
-            {(script) => <CodeFence language="ts" title="session.ts" code={script()} collapsed />}
-          </Index>
-          <Show when={errorMessage()}>{(message) => <ErrorBlock message={message()} />}</Show>
+            </Show>
+            <Show when={errorMessage()}>{(message) => <ErrorBlock message={message()} />}</Show>
+          </div>
         </ToolCard>
       )}
     </Show>

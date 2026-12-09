@@ -114,7 +114,7 @@
   --chat-mark: calc(var(--chat-trace-gutter) / 2);
   --chat-mark-dot: calc(var(--chat-mark) / 3);
   --chat-trace-content: calc(var(--chat-trace-gutter) + var(--chat-mark) + var(--spacing) * 2);
-  --chat-turn-gap: calc(var(--spacing) * 1.5);
+  --chat-turn-gap: calc(var(--spacing) * 6);
 }
 
 /* Chat prose ramp: the typography preset colors headings and bold `inherit`, which flattens them onto
