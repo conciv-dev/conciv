@@ -1,15 +1,10 @@
 import presetWind4 from '@unocss/preset-wind4'
 import {fileURLToPath} from 'node:url'
 import type {Preset, UserConfig} from 'unocss'
-import {colors, colorShortcuts} from './colors.js'
-import {radius} from './radius.js'
+import {colorShortcuts} from './colors.js'
+import {theme} from './theme.js'
 import {fab} from './fab.js'
 import {shadows} from './shadow.js'
-import {font} from './fonts.js'
-import {ease} from './easing.js'
-import {animation} from './animation.js'
-import {text, lineHeight, letterSpacing} from './type-scale.js'
-import {duration} from './duration.js'
 import {motion} from './motion.js'
 import {effects} from './effects.js'
 import {typography} from './typography.js'
@@ -19,7 +14,7 @@ import {jsonTree} from './json-tree.js'
 import {densityRules} from './density.js'
 import {insetRules} from './inset.js'
 import {gutterRules} from './gutter.js'
-import {inThread, litRuler, deviceVariants, dataStates, ariaStates} from './variants.js'
+import {inThread, litRuler, deviceVariants} from './variants.js'
 import {opticalRules} from './optical.js'
 import {columnRules} from './column.js'
 import {codeSurfaceRules} from './code-surface.js'
@@ -27,7 +22,6 @@ import {trace} from './trace.js'
 import {chat, chatRules} from './chat.js'
 import {loaderShortcuts, loaderRules, loaderPreflight} from './loader.js'
 import {blocklist} from './blocklist.js'
-import {container} from './panel.js'
 
 export {DENSITY_CLASS} from './density.js'
 export {colors as chatColors} from './colors.js'
@@ -66,20 +60,7 @@ export function presetConciv(options: PresetConcivOptions = {}): Preset {
     separators: [':'],
     postprocess: (util) => ({...util, noMerge: true}),
     blocklist: options.blocklist === false ? [] : blocklist,
-    theme: {
-      colors,
-      radius,
-      font,
-      ease,
-      animation,
-      text,
-      leading: lineHeight,
-      tracking: letterSpacing,
-      duration,
-      data: dataStates,
-      aria: ariaStates,
-      container,
-    },
+    theme,
     shortcuts: {
       ...colorShortcuts,
       ...shortcuts,

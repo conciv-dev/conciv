@@ -15,6 +15,8 @@ describe("antfu's class names", () => {
       ['bg-primary-hover', '--chat-accent-hover'],
       ['bg-warning-soft', '--chat-warn-soft'],
       ['color-inverted', '--chat-on-color'],
+      ['shadow-sm', '--chat-shadow-sm'],
+      ['shadow-lg', '--chat-shadow-lg'],
     ] as const
     const generator = await createGenerator({presets: [presetConciv()]})
     const cssFor = async (className: string) =>

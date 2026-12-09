@@ -26,6 +26,11 @@
       "import": "./dist/panel.js",
       "default": "./dist/panel.js"
     },
+    "./theme": {
+      "types": "./src/theme.ts",
+      "import": "./dist/theme.js",
+      "default": "./dist/theme.js"
+    },
     "./media": {
       "types": "./src/media.ts",
       "import": "./dist/media.js",

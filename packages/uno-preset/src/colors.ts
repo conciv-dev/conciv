@@ -31,8 +31,12 @@ export const colorShortcuts = {
   ),
 } satisfies StaticShortcutMap
 
+export const statusColors = Object.fromEntries(
+  statuses.map(([name, stem]): [string, ReturnType<typeof statusColor>] => [name, statusColor(stem)]),
+)
+
 export const colors = {
-  ...Object.fromEntries(statuses.map(([name, stem]) => [name, statusColor(stem)])),
+  ...statusColors,
   'chat-canvas': 'var(--chat-canvas)',
   'chat-surface': 'var(--chat-surface)',
   'chat-raised': 'var(--chat-raised)',
