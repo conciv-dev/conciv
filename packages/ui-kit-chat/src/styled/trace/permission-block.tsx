@@ -20,7 +20,7 @@ const ACTIONS = 'flex flex-wrap items-center gap-2'
 const BUTTON_SHAPE = `inline-flex items-center pad-optical-2.75 rounded-chat-sm text-chat-sm font-medium leading-none font-chat trans-chip motion-reduce:transition-none ${FOCUS}`
 const BUTTON_BASE = `${BUTTON_SHAPE} cursor-pointer`
 const DENY = `${BUTTON_BASE} border border-transparent text-chat-text-2 hover:bg-chat-fill hover:border-chat-line`
-const ALWAYS = `${BUTTON_BASE} border !border-chat-line text-chat-text-2 hover:bg-chat-fill hover:!border-chat-perm-line`
+const ALWAYS = `${BUTTON_BASE} hover:border-chat-perm-line`
 const HINT = 'text-cap-box select-none text-chat-micro leading-none font-chat-mono'
 const REQUEST_ITEM = 'list-none min-w-0 relative'
 
@@ -91,7 +91,7 @@ function Block(props: {target: string; explanation?: string}): JSX.Element {
               </Button>
               <Show when={permission.savable()}>
                 <Button
-                  variant="plain"
+                  variant="outline"
                   size="none"
                   class={ALWAYS}
                   title="Allows this in this project from now on"

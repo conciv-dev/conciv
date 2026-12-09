@@ -10,7 +10,7 @@ export const MICRO =
 const BUTTON_SHAPE =
   'inline-flex shrink-0 items-center pad-optical-1.5 rounded-chat-sm border font-chat text-chat-sm leading-inherit cursor-pointer focus-ring trans-bg disabled:opacity-50 disabled:cursor-not-allowed'
 export const BUTTON_WARN = `${BUTTON_SHAPE} bg-transparent border-chat-warn/42 text-chat-warn-text hover:bg-chat-warn/10`
-export const BUTTON_DANGER_FILL = `${BUTTON_SHAPE} bg-chat-danger border-chat-danger text-chat-on-color`
+export const BUTTON_DANGER_FILL = `${BUTTON_SHAPE} bg-chat-danger border-chat-danger text-chat-on-color hover:bg-chat-danger-hover`
 const STACK = 'flex flex-col gap-2.5 p-3'
 export const NOTE_TEXT = 'font-chat-mono text-chat-2xs leading-inherit text-chat-dim'
 export const LOCK = `inline-flex items-center gap-1.25 ${NOTE_TEXT}`

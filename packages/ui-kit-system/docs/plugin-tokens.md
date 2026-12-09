@@ -41,9 +41,9 @@ The closed set: these 34 colours resolve under every skin and follow the active 
 | `--chat-border-strong` | Emphasized edges: hovered fields, rail glyphs, perforation. |
 | `--chat-border-control` | The edge of an input, checkbox, radio or switch track: anything you must find to use it. |
 | `--chat-accent-hover` | A solid accent fill on hover: darker in light, lighter in dark, so chat-on-color only gains contrast. |
-| `--chat-danger-hover` | A solid danger fill on hover. |
-| `--chat-success-hover` | A solid success fill on hover. |
-| `--chat-warn-hover` | A solid warn fill on hover. |
+| `--chat-danger-hover` | A solid danger fill on hover: darker in light, lighter in dark, so chat-on-color only gains contrast. |
+| `--chat-success-hover` | A solid success fill on hover: darker in light, lighter in dark, so chat-on-color only gains contrast. |
+| `--chat-warn-hover` | A solid warn fill on hover: darker in light, lighter in dark, so chat-on-color only gains contrast. |
 | `--chat-accent-soft` | Tinted accent background, and text selection. |
 | `--chat-danger-soft` | Tinted error background. |
 | `--chat-success-soft` | Tinted success background. |
