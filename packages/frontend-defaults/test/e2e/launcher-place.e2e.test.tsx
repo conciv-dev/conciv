@@ -16,6 +16,7 @@ import {
   centreOn,
   choosePlace,
   closeByBorder,
+  dragBelowAndBack,
   dragTo,
   edgesOn,
   letGo,
@@ -88,7 +89,7 @@ describe('docking on every edge and leaving the dock', () => {
     await user.click(button('Show conciv launcher'))
     const reloaded = await screen.findByRole('dialog', PANEL)
     await expect.poll(() => boxOn(reloaded)).toEqual({left: 0, top: 0, width: 520, height: 800})
-    await closeByBorder(user, {panel: reloaded, border: 'Resize chat width'})
+    await closeByBorder(user, {panel: reloaded, border: 'Resize chat width', drag: {x: -420, y: 0}})
 
     await browserUserEvent.click(button('Panel position'))
     const places = await screen.findAllByRole('menuitemradio')
@@ -99,7 +100,7 @@ describe('docking on every edge and leaving the dock', () => {
     await closeByBorder(user, {panel: reloaded, border: 'Resize chat width'})
     await choosePlace(user, 'Bottom')
     await expect.poll(() => boxOn(reloaded)).toEqual({left: 0, top: 400, width: 1280, height: 400})
-    await closeByBorder(user, {panel: reloaded, border: 'Resize chat height'})
+    await closeByBorder(user, {panel: reloaded, border: 'Resize chat height', drag: {x: 0, y: 300}})
     await choosePlace(user, 'Top')
     await expect.poll(() => boxOn(reloaded)).toEqual({left: 0, top: 0, width: 1280, height: 400})
     await choosePlace(user, 'Left')
@@ -169,8 +170,7 @@ describe('docking on every edge and leaving the dock', () => {
     expect(await screen.findByRole('separator', {name: 'Resize chat height', value: {now: 420}})).toHaveFocus()
     await expect.poll(() => boxOn(reloaded)).toEqual({left: 0, top: 0, width: 1280, height: 420})
     render(() => <p style={{position: 'fixed', left: '600px', top: '430px'}}>The host page text</p>)
-    const topSeparator = screen.getByRole('separator', {name: 'Resize chat height'})
-    await dragTo(topSeparator, {x: 640, y: centreOn(topSeparator).y + 40})
+    await dragBelowAndBack({panel: reloaded, border: 'Resize chat height', below: {x: 0, y: -300}, back: {x: 0, y: 40}})
     expect(document.getSelection()?.toString()).toBe('')
     expect(await screen.findByRole('separator', {name: 'Resize chat height', value: {now: 460}})).toBeVisible()
     await expect.poll(() => boxOn(reloaded)).toEqual({left: 0, top: 0, width: 1280, height: 460})

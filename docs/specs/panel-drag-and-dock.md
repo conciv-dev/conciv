@@ -119,6 +119,14 @@ The preview-branches toolbar, newest copy (backup of 2026-10-31):
 - Docked, on any of the four edges: a double-click on that separator (the drag border) closes the panel, with the
   docked close motion (Omri, 2026-12-08). Floating, a double-click on a resize handle still resets the size; the
   phone sheet's grabber still resets the sheet.
+- Docked, on any of the four edges: dragging the separator below the drawer's minimum (12rem, `DOCK_MIN_REM`)
+  closes the panel, the way TanStack Devtools does below `PANEL_CLOSE_THRESHOLD` (`@tanstack/devtools` 0.17.0,
+  `updateHeight`: `isOpen = height >= threshold` on every move) (Omri, 2026-12-09). The close is live: the moment
+  the dragged length crosses below the minimum the panel closes with the docked close motion, and dragging back
+  above it in the same press opens it again; releasing below it leaves it closed. The threshold is the minimum, as
+  theirs is: arrow keys stop at the minimum and never close. Unlike theirs (which reopens at the tiny dragged
+  height), the stored drawer size stays the one from before the press, so the tab reopens it at that size. The
+  floating panel keeps no collapse-to-close (`COLLAPSE_BELOW` stays `null`).
 - A press on the docked panel's header or foot dragged past the threshold undocks the same way.
 - At phone width a docked place opens as the bottom sheet; under `surface: 'dock'` or with no launcher shown, no
   edge docks.

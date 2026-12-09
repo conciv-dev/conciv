@@ -10,7 +10,6 @@ import {
   type TriggerEdge,
 } from './geometry.js'
 import type {Box, Size} from './layout.js'
-import {drawerLength} from '../panel/dock.js'
 import {panelMinSize, sheetHeight} from '../panel/size.js'
 import type {Bend} from '../panel/bend.js'
 import {readHome, type Docked, type Place, type Side, type Spot} from './place.js'
@@ -35,8 +34,8 @@ type BoxesInput = {
   launcher: Size
   panel: Size
   sheet: number
-  dockWidth: number
-  dockHeight: number
+  drawerWidth: number
+  drawerHeight: number
   phone: boolean
   dockAllowed: boolean
   rem: number
@@ -46,10 +45,10 @@ function drawerBox(options: {edge: TriggerEdge; input: BoxesInput}): Box {
   const {edge, input} = options
   const {viewport} = input
   if (isSideEdge(edge)) {
-    const width = drawerLength({stored: input.dockWidth, length: viewport.width, rem: input.rem})
+    const width = input.drawerWidth
     return {left: edge === 'left' ? 0 : viewport.width - width, top: 0, width, height: viewport.height}
   }
-  const height = drawerLength({stored: input.dockHeight, length: viewport.height, rem: input.rem})
+  const height = input.drawerHeight
   return {left: 0, top: edge === 'top' ? 0 : viewport.height - height, width: viewport.width, height}
 }
 

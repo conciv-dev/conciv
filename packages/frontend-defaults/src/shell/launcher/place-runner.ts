@@ -67,7 +67,14 @@ export function createPlace(options: {
   dockAllowed: Accessor<boolean>
   magnetic: Accessor<boolean>
   panel: Accessor<HTMLElement | undefined>
-  sizes: Accessor<{viewport: Size; panel: Size; sheet: number; dockWidth: number; dockHeight: number; phone: boolean}>
+  sizes: Accessor<{
+    viewport: Size
+    panel: Size
+    sheet: number
+    drawerWidth: number
+    drawerHeight: number
+    phone: boolean
+  }>
 }): {api: Accessor<PlaceApi>; boxes: Accessor<Boxes>; band: Band; morphing: Accessor<boolean>} {
   const rem = remToPx(1)
   const service = useMachine({

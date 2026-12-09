@@ -36,12 +36,39 @@ export function boxOn(element: Element) {
   return {left: Math.round(left), top: Math.round(top), width: Math.round(width), height: Math.round(height)}
 }
 
-export async function closeByBorder(user: UserEvent, options: {panel: HTMLElement; border: string}): Promise<void> {
+export async function closeByBorder(
+  user: UserEvent,
+  options: {panel: HTMLElement; border: string; drag?: Point},
+): Promise<void> {
   const box = boxOn(options.panel)
   await browserUserEvent.dblClick(screen.getByRole('separator', {name: options.border}))
   await expect.element(options.panel).not.toBeVisible()
   await user.click(await screen.findByRole('button', {name: 'Show conciv launcher'}))
   await expect.poll(() => boxOn(options.panel)).toEqual(box)
+  if (!options.drag) return
+  const separator = screen.getByRole('separator', {name: options.border})
+  const from = centreOn(separator)
+  await pressAndMove(separator, {x: from.x + options.drag.x, y: from.y + options.drag.y})
+  await expect.element(options.panel).not.toBeVisible()
+  await letGo()
+  await expect.element(options.panel).not.toBeVisible()
+  await user.click(await screen.findByRole('button', {name: 'Show conciv launcher'}))
+  await expect.poll(() => boxOn(options.panel)).toEqual(box)
+}
+
+export async function dragBelowAndBack(options: {
+  panel: HTMLElement
+  border: string
+  below: Point
+  back: Point
+}): Promise<void> {
+  const separator = screen.getByRole('separator', {name: options.border})
+  const from = centreOn(separator)
+  await pressAndMove(separator, {x: from.x + options.below.x, y: from.y + options.below.y})
+  await expect.element(options.panel).not.toBeVisible()
+  await browserUserEvent.pointer([{coords: {x: from.x + options.back.x, y: from.y + options.back.y}}])
+  await expect.element(options.panel).toBeVisible()
+  await letGo()
 }
 
 export function edgesOn(element: Element) {
