@@ -1,4 +1,4 @@
-import {createContext, createMemo, For, on, useContext, type JSX} from 'solid-js'
+import {createContext, createMemo, For, on, Show, useContext, type JSX} from 'solid-js'
 import {createStore} from 'solid-js/store'
 import {createIsMounted} from '@solid-primitives/lifecycle'
 import {createMutationObserver} from '@solid-primitives/mutation-observer'
@@ -24,6 +24,8 @@ type TableProps = {
   format?: (value: string) => string
 }
 
+type RowProps = Pick<TableProps, 'property' | 'sampleClass' | 'sampleText' | 'format'> & {row: TokenRow}
+
 const CELL = 'py-2 pr-3 border-t border-base align-middle'
 
 const RootClass = createContext<{className: string}>({className: ''})
@@ -38,11 +40,7 @@ export function TokenTheme(props: {children: JSX.Element}) {
 }
 
 function toHex(value: string): string {
-  try {
-    return new Color(value).to('srgb').toString({format: 'hex', collapse: false})
-  } catch {
-    return value
-  }
+  return new Color(value).to('srgb').toString({format: 'hex', collapse: false})
 }
 
 function splitCodeSpans(text: string | undefined): {text: string; code: boolean}[] {
@@ -57,13 +55,7 @@ function Description(props: {text: string | undefined}) {
   )
 }
 
-function TokenRowView(props: {
-  row: TokenRow
-  property: string
-  sampleClass: string
-  sampleText?: string
-  format?: (value: string) => string
-}) {
+function TokenRowView(props: RowProps) {
   let sample: HTMLElement | undefined
   const mounted = createIsMounted()
   const root = useContext(RootClass)
@@ -83,7 +75,7 @@ function TokenRowView(props: {
         </div>
       </td>
       <td class={`${CELL} color-base font-chat-mono`}>{props.row.name}</td>
-      <td class={`${CELL} color-muted font-chat-mono break-all`}>{live()}</td>
+      <td class={`${CELL} color-muted font-chat-mono break-words`}>{live()}</td>
       <td class={`${CELL} color-muted`}>
         <Description text={props.row.description} />
       </td>
@@ -100,7 +92,9 @@ function TokenRowView(props: {
 function TokenTable(props: TableProps) {
   return (
     <table class="text-chat-sm color-base text-left w-full border-collapse table-fixed">
-      {props.caption && <caption class="color-base font-chat-mono py-2 text-left">{props.caption}</caption>}
+      <Show when={props.caption}>
+        <caption class="color-base font-chat-mono py-2 text-left">{props.caption}</caption>
+      </Show>
       <colgroup>
         <col class="w-20" />
         <col class="w-56" />
