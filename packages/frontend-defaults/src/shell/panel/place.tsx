@@ -188,11 +188,13 @@ function handleProps({
   size,
   sheet,
   drawer,
+  close,
 }: {
   axis: Axis
   size: PanelSize
   sheet: boolean
   drawer: boolean
+  close: () => void
 }): HandleProps {
   const width = axis === 'e' || axis === 'w'
   if (!width && axis !== 'n' && axis !== 's') return {'aria-label': 'Resize chat corner', onDblClick: size.resetSize}
@@ -213,8 +215,12 @@ function handleProps({
     },
     tabIndex: 0,
     onKeyDown: (event) => size.resizeByKey({axis, event}),
-    onDblClick: sheet ? size.resetSheet : drawer ? undefined : size.resetSize,
+    onDblClick: sheet ? size.resetSheet : drawer ? close : size.resetSize,
   }
+}
+
+function startsNoNativeDrag(event: PointerEvent): void {
+  event.preventDefault()
 }
 
 function ResizeSelectionLock(props: {panel: () => HTMLElement | undefined}): undefined {
@@ -230,6 +236,7 @@ export function PanelHandles(props: {
   look: PanelLook
   open: boolean
   panel: () => HTMLElement | undefined
+  close: () => void
 }): JSX.Element {
   const sheet = () => props.look === 'sheet'
   const straddle = () => {
@@ -247,12 +254,14 @@ export function PanelHandles(props: {
           {(axis) => (
             <FloatingPanel.ResizeTrigger
               axis={axis}
+              onPointerDown={startsNoNativeDrag}
               class={`${RESIZE} ${RESIZE_AT[axis]}${props.open ? ' pointer-events-auto' : ''}${sheet() ? ` ${SHEET_GRABBER}` : ''}`}
               {...handleProps({
                 axis,
                 size: props.place.size,
                 sheet: sheet(),
                 drawer: props.place.dock.drawer() !== null,
+                close: props.close,
               })}
             >
               <Show when={sheet()}>

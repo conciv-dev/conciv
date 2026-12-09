@@ -73,6 +73,8 @@ export function createPanelSize(options: {
   sheet: Accessor<boolean>
   dock: Pick<DockHost, 'drawer' | 'size' | 'minSize'>
   stored: {size: Kept<Size>; sheet: Kept<number>; dockWidth: Kept<number>; dockHeight: Kept<number>}
+  isOpen: Accessor<boolean>
+  open: () => void
   close: () => void
 }) {
   const {layout, boxes, dock, stored} = options
@@ -143,11 +145,17 @@ export function createPanelSize(options: {
 
   const floor = createMemo((): Size => {
     const limits = min()
-    return mode() === 'float' && COLLAPSE_BELOW !== null ? {...limits, height: 0} : limits
+    const look = mode()
+    if (look === 'float') return COLLAPSE_BELOW === null ? limits : {...limits, height: 0}
+    if (look === 'sheet') return limits
+    return isSideEdge(look) ? {...limits, width: 0} : {...limits, height: 0}
   })
 
-  const collapses = (look: ResizeMode, next: Size): boolean =>
-    look === 'float' && COLLAPSE_BELOW !== null && next.height < COLLAPSE_BELOW
+  const collapses = (look: ResizeMode, next: Size): boolean => {
+    if (look === 'sheet') return false
+    if (look === 'float') return COLLAPSE_BELOW !== null && next.height < COLLAPSE_BELOW
+    return isSideEdge(look) ? next.width < min().width : next.height < min().height
+  }
 
   function setSize(look: ResizeMode, next: Size) {
     if (look === 'float') {
@@ -166,6 +174,12 @@ export function createPanelSize(options: {
 
   const gesture: {mode: ResizeMode | null} = {mode: null}
 
+  function showWhen(wanted: boolean): void {
+    if (wanted === options.isOpen()) return
+    if (wanted) options.open()
+    else options.close()
+  }
+
   const api = useFloatingPanel({
     ids: {content: 'conciv-chat-panel'},
     open: true,
@@ -183,24 +197,23 @@ export function createPanelSize(options: {
       const save = change.source === 'agent'
       const look = mode()
       if (!save && !api().resizing) {
+        const pressed = gesture.mode !== null
         gesture.mode = null
         currentStore(look).discard()
+        if (pressed) showWhen(true)
         return
       }
       if (!save) gesture.mode ??= look
       if (!save && (gesture.mode !== look || !layout.knowsWindow())) return
       setSize(look, details.size)
       if (save) currentStore(look).save()
+      else showWhen(!collapses(look, details.size))
     },
     onSizeChangeEnd(details) {
       const look = gesture.mode ?? mode()
       gesture.mode = null
-      if (!collapses(look, details.size)) {
-        currentStore(look).save()
-        return
-      }
-      currentStore(look).discard()
-      options.close()
+      if (collapses(look, details.size)) currentStore(look).discard()
+      else currentStore(look).save()
     },
   })
 

@@ -13,9 +13,9 @@ export const DOCK_DEFAULT_HEIGHT = 400
 export const DOCK_MAX_FRACTION = 0.9
 const DOCK_MIN_REM = 12
 
-export function drawerLength(options: {stored: number; length: number; rem: number}): number {
+function drawerLength(options: {stored: number; length: number; least: number}): number {
   const most = options.length * DOCK_MAX_FRACTION
-  return clamp(options.stored, Math.min(DOCK_MIN_REM * options.rem, most), most)
+  return clamp(options.stored, Math.min(options.least, most), most)
 }
 
 export function createDock(options: {
@@ -27,11 +27,12 @@ export function createDock(options: {
 
   const kept = (edge: TriggerEdge): Kept<number> => (isSideEdge(edge) ? stored.width : stored.height)
   const minSize = (): number => remToPx(DOCK_MIN_REM)
+  const dragged = (edge: TriggerEdge): boolean => kept(edge).value() !== kept(edge).stored()
   const size = (edge: TriggerEdge): number =>
     drawerLength({
       stored: kept(edge).value(),
       length: isSideEdge(edge) ? viewport().width : viewport().height,
-      rem: remToPx(1),
+      least: dragged(edge) ? 0 : minSize(),
     })
 
   return {

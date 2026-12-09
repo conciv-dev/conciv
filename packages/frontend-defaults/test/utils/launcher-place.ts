@@ -1,6 +1,6 @@
 import {expect} from 'vitest'
-import {userEvent as browserUserEvent} from 'vitest/browser'
-import {cleanup, screen, within} from '@solidjs/testing-library'
+import {cdp, userEvent as browserUserEvent} from 'vitest/browser'
+import {cleanup, render, screen, within} from '@solidjs/testing-library'
 import type {UserEvent} from '@testing-library/user-event'
 import type {ConcivSettingsInit} from '@conciv/types/config-types'
 import {recordSettling} from './frames.js'
@@ -34,6 +34,70 @@ export const TOP_TAB = {left: 772, top: 0, width: 44, height: 18}
 export function boxOn(element: Element) {
   const {left, top, width, height} = element.getBoundingClientRect()
   return {left: Math.round(left), top: Math.round(top), width: Math.round(width), height: Math.round(height)}
+}
+
+export async function closeByBorder(
+  user: UserEvent,
+  options: {panel: HTMLElement; border: string; drag?: Point},
+): Promise<void> {
+  const box = boxOn(options.panel)
+  await browserUserEvent.dblClick(screen.getByRole('separator', {name: options.border}))
+  await expect.element(options.panel).not.toBeVisible()
+  await user.click(await screen.findByRole('button', {name: 'Show conciv launcher'}))
+  await expect.poll(() => boxOn(options.panel)).toEqual(box)
+  if (!options.drag) return
+  render(hostPageLink)
+  const from = centreOn(screen.getByRole('separator', {name: options.border}))
+  const to = {x: from.x + options.drag.x, y: from.y + options.drag.y}
+  await nativeMouse({type: 'mousePressed', at: from})
+  for (let step = 1; step <= NATIVE_STEPS; step++)
+    await nativeMouse({
+      type: 'mouseMoved',
+      at: {x: from.x + (options.drag.x * step) / NATIVE_STEPS, y: from.y + (options.drag.y * step) / NATIVE_STEPS},
+    })
+  await expect.element(options.panel).not.toBeVisible()
+  await nativeMouse({type: 'mouseReleased', at: to})
+  await expect.element(options.panel).not.toBeVisible()
+  await user.click(await screen.findByRole('button', {name: 'Show conciv launcher'}))
+  await expect.poll(() => boxOn(options.panel)).toEqual(box)
+}
+
+export async function dragBelowAndBack(options: {
+  panel: HTMLElement
+  border: string
+  below: Point
+  back: Point
+}): Promise<void> {
+  const separator = screen.getByRole('separator', {name: options.border})
+  const from = centreOn(separator)
+  await pressAndMove(separator, {x: from.x + options.below.x, y: from.y + options.below.y})
+  await expect.element(options.panel).not.toBeVisible()
+  await browserUserEvent.pointer([{coords: {x: from.x + options.back.x, y: from.y + options.back.y}}])
+  await expect.element(options.panel).toBeVisible()
+  await letGo()
+}
+
+const NATIVE_STEPS = 12
+
+async function nativeMouse(options: {type: 'mousePressed' | 'mouseMoved' | 'mouseReleased'; at: Point}): Promise<void> {
+  const frame = window.frameElement?.getBoundingClientRect() ?? {left: 0, top: 0, width: innerWidth}
+  const scale = frame.width / innerWidth
+  await cdp().send('Input.dispatchMouseEvent', {
+    type: options.type,
+    x: frame.left + options.at.x * scale,
+    y: frame.top + options.at.y * scale,
+    button: 'left',
+    buttons: options.type === 'mouseReleased' ? 0 : 1,
+    clickCount: options.type === 'mouseMoved' ? 0 : 1,
+  })
+}
+
+function hostPageLink(): HTMLAnchorElement {
+  const link = document.createElement('a')
+  link.href = '#host'
+  link.textContent = 'The host page link'
+  Object.assign(link.style, {position: 'fixed', inset: '0'})
+  return link
 }
 
 export function edgesOn(element: Element) {

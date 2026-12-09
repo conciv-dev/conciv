@@ -296,6 +296,15 @@ function RootChrome(props: {
   const seed = seedPlace({position: settings.modal.position, viewport: layout.viewport()})
   const kept = createPlaceStores({rpc, local: localPersistence, seed})
   const dockAllowed = () => launcherShown() && settings.surface !== 'dock'
+  const drawer = (): TriggerEdge | null => {
+    const {drag, value} = launcherPlace.api()
+    return !drag?.broke && value.kind === 'docked' && dockAllowed() && !phone() ? value.edge : null
+  }
+  const dock = createDock({
+    drawer,
+    viewport: layout.viewport,
+    stored: {width: kept.dockWidth, height: kept.dockHeight},
+  })
   const launcherPlace = createPlace({
     stored: {
       value: kept.place.value,
@@ -318,8 +327,8 @@ function RootChrome(props: {
       viewport: layout.viewport(),
       panel: kept.size.value(),
       sheet: kept.sheet.value(),
-      dockWidth: kept.dockWidth.value(),
-      dockHeight: kept.dockHeight.value(),
+      drawerWidth: dock.size('left'),
+      drawerHeight: dock.size('top'),
       phone: phone(),
     }),
     setOpen: (open) => void (open ? panel.open() : panel.close()),
@@ -327,21 +336,14 @@ function RootChrome(props: {
   const tabShown = createMemo(() => launcherPlace.boxes().tab?.shown === true)
   const launcherVisible = createMemo(() => launcherPlace.boxes().launcher.shown)
   const focusWhenShown = createReaction(() => (tabShown() ? tabEl : fabEl)?.focus())
-  const drawer = (): TriggerEdge | null => {
-    const {drag, value} = launcherPlace.api()
-    return !drag?.broke && value.kind === 'docked' && dockAllowed() && !phone() ? value.edge : null
-  }
-  const dock = createDock({
-    drawer,
-    viewport: layout.viewport,
-    stored: {width: kept.dockWidth, height: kept.dockHeight},
-  })
   const panelSize = createPanelSize({
     layout,
     boxes: launcherPlace.boxes,
     sheet,
     dock,
     stored: {size: kept.size, sheet: kept.sheet, dockWidth: kept.dockWidth, dockHeight: kept.dockHeight},
+    isOpen: panelOpen,
+    open: () => void panel.open(),
     close: () => void panel.close(),
   })
   const place: PanelPlace = {
