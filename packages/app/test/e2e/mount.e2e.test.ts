@@ -244,7 +244,8 @@ describe('the host page hands the widget an engine', () => {
 
     async function runNote(host: HTMLElement) {
       await userEvent.type(page.elementLocator(host).getByRole('textbox', {name: 'Message the conciv agent'}), '/note')
-      await userEvent.click(page.getByRole('option', {name: '/note'}))
+      await expect.element(page.elementLocator(host).getByRole('option', {name: '/note'})).toBeVisible()
+      await userEvent.keyboard('{Enter}')
     }
 
     engine.reply(FakeLLM.text('The engine you gave me answered.'))
@@ -272,6 +273,11 @@ describe('the host page hands the widget an engine', () => {
     })
     await other.mount(otherElement)
     await other.rpc(PanelDefinition).open()
+    await runNote(otherElement)
+    expect(await nextNotes(otherNotes)).toEqual(matchNotes('second'))
+
+    await runNote(element)
+    expect(await nextNotes(firstNotes)).toEqual(matchNotes('first'))
     await runNote(otherElement)
     expect(await nextNotes(otherNotes)).toEqual(matchNotes('second'))
 
