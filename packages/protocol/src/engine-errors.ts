@@ -10,11 +10,11 @@ export type EngineWrapOptions = {
   readonly procedure: {readonly '~orpc': {readonly errorMap: ErrorMap}}
 }
 
-export type EngineErrorRecord = (
-  failure: EvlogError,
-  answer: ORPCError<string, unknown>,
-  path: readonly string[],
-) => Effect.Effect<void>
+export type EngineErrorRecord = (recorded: {
+  readonly failure: EvlogError
+  readonly answer: ORPCError<string, unknown>
+  readonly path: readonly string[]
+}) => Effect.Effect<void>
 
 function engineFailure(failure: unknown): unknown {
   if (isCatalogError(sessionErrors._prefix, failure) && failure.code === sessionErrors.NOT_FOUND.code)
@@ -29,7 +29,7 @@ export function wrapEngineEffect(record: EngineErrorRecord) {
     effect.pipe(
       Effect.mapError(engineFailure),
       answerCatalogErrors(engineErrors._prefix, options.procedure['~orpc'].errorMap, (failure, answer) =>
-        record(failure, answer, options.path),
+        record({failure, answer, path: options.path}),
       ),
     )
 }
