@@ -11,6 +11,7 @@ describe("antfu's class names", () => {
       ['hover:bg-hover', '--chat-fill'],
       ['bg-error', '--chat-danger'],
       ['color-error', '--chat-danger-text'],
+      ['text-error', '--chat-danger-text'],
       ['bg-primary-hover', '--chat-accent-hover'],
       ['bg-warning-soft', '--chat-warn-soft'],
       ['color-inverted', '--chat-on-color'],
@@ -24,5 +25,6 @@ describe("antfu's class names", () => {
     }
     expect(await cssFor('hover:bg-hover')).toMatch(/:hover\{[^}]*var\(--chat-fill\)/)
     expect(await cssFor('color-error')).not.toMatch(/var\(--chat-danger[),]/)
+    expect(await cssFor('text-error')).not.toMatch(/var\(--chat-danger[),]/)
   })
 })

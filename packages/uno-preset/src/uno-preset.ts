@@ -1,7 +1,7 @@
 import presetWind4 from '@unocss/preset-wind4'
 import {fileURLToPath} from 'node:url'
 import type {Preset, UserConfig} from 'unocss'
-import {colors} from './colors.js'
+import {colors, colorShortcuts} from './colors.js'
 import {radius} from './radius.js'
 import {fab} from './fab.js'
 import {shadows} from './shadow.js'
@@ -81,6 +81,7 @@ export function presetConciv(options: PresetConcivOptions = {}): Preset {
       container,
     },
     shortcuts: {
+      ...colorShortcuts,
       ...shortcuts,
       ...controls,
       ...motion,
