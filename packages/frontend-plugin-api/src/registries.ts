@@ -329,7 +329,8 @@ export interface ComposerPill {
  * - `title`: the accessible name when it differs from `label`.
  * - `busy`: shows the item as working.
  * - `run`: what a click on the icon does. Omit it for an item that only shows.
- * - `action`: in place of `run`, a click opens the icon's card, and the card's button, named `action.label`, runs it.
+ * - `action`: in place of `run`, never with it: a click opens the icon's card, and the card's button, named
+ *   `action.label`, runs it.
  *
  * @example
  * ```ts
@@ -344,7 +345,10 @@ export type TitlebarItem = {
   readonly tone?: ComposerPillTone
   readonly title?: string
   readonly busy?: boolean
-} & ({readonly run?: () => void} | {readonly action: {readonly label: string; readonly run: () => void}})
+} & (
+  | {readonly run?: () => void; readonly action?: never}
+  | {readonly action: {readonly label: string; readonly run: () => void}; readonly run?: never}
+)
 
 export interface CodeBlockProps {
   readonly code: string

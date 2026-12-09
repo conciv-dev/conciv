@@ -263,7 +263,7 @@ Events arrive on `client.event.subscribe({types: ['rpc.<id>.<event>']})`. A `ser
 comes when the engine connection comes back: read the current state again then
 (`packages/plugins/test-runner/src/follow.ts:29-33`).
 
-Registries for `ctx.add` (`packages/frontend-plugin-api/src/registries.ts:440-615`): `Panel` (tabs in the
+Registries for `ctx.add` (`packages/frontend-plugin-api/src/registries.ts:444-619`): `Panel` (tabs in the
 session pane), `Slot` (`window.bottom`, `session.header`, `session.status`, `page.overlay`),
 `ComposerPill`, `TitlebarItem` (a status icon in the address bar; `run` acts on click, `action` opens a
 card whose button acts), `Command` (keybind and slash command), `SettingsPage`, `ToolRegistry` (a card for a
