@@ -138,6 +138,16 @@ export const testKitErrors = /* @__PURE__ */ defineErrorCatalog('test-kit', {
     message: 'the fake engine has no reply left',
     fix: 'Script one with engine.reply(...).',
   },
+  FAKE_UNSUPPORTED: {
+    status: 501,
+    message: ({domain}: {domain: string}) => `the fake engine does not model ${domain}`,
+    fix: 'Test this step on the real engine with createEngine from @conciv/backend-test-utils.',
+  },
+  FAKE_HOST_FAILED: {
+    status: 500,
+    message: ({reason}: {reason: string}) => `the fake engine's plugin host did not start: ${reason}`,
+    fix: 'Read the reason: the fake host layer failed to build before any plugin ran.',
+  },
 })
 
 export function relayRunError({code, message}: {code: string | undefined; message: string}): EvlogError {

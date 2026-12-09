@@ -8,8 +8,7 @@ import type {EvlogError} from 'evlog'
 import * as Credential from '../credential.js'
 import type * as Form from '../form.js'
 import type {AnswerCheck, OAuthAuthorization, OAuthImplementation} from './implementation.js'
-import {Log} from '@internal/log'
-import {type LogSettings, unit} from '@internal/log/server'
+import {Log, type LogSettings, unit} from '@internal/log'
 
 type Id = IntegrationSchema.Id
 type MethodId = IntegrationSchema.MethodId

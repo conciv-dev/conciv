@@ -19,10 +19,14 @@
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
+    "@conciv/backend-app-api": "workspace:^",
+    "@conciv/backend-plugin-api": "workspace:^",
     "@conciv/client": "workspace:^",
     "@conciv/errors": "workspace:*",
     "@conciv/protocol": "workspace:^",
+    "@conciv/serve": "workspace:^",
     "@conciv/types": "workspace:^",
+    "@internal/log": "workspace:*",
     "@internal/logs-query": "workspace:*",
     "@orpc/client": "catalog:",
     "@orpc/contract": "catalog:",

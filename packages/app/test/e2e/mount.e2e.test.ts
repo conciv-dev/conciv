@@ -43,7 +43,7 @@ describe('the host page drives the widget through its handle', () => {
     engine: async ({task: _task}, use) => {
       const engine = createFakeEngine()
       await use(engine)
-      engine.dispose()
+      await engine.dispose()
     },
   })
 

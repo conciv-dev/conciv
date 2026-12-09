@@ -1,19 +1,15 @@
 import {Cause, Context, Effect, Exit, Option, Stream, type Fiber, type ManagedRuntime} from 'effect'
 import type {AuditableLogger, Log as EvlogLog, LogLevel} from 'evlog'
 import {EvlogLogger, withLogger, type WithLoggerOptions} from 'evlog/effect'
-import {createLoggerStorage} from 'evlog/toolkit/storage'
-import {Log, type LogFields} from '../effect-api.js'
-import {evlogLoggerLayer} from '../effect-log.js'
-import {evlogLog} from '../evlog-log.js'
+import {unitStorage} from '#unit-storage'
+import {Log, type LogFields} from './effect-api.js'
+import {evlogLoggerLayer} from './effect-log.js'
+import {evlogLog} from './evlog-log.js'
 import * as LogSettings from './log-settings.js'
 
 export type UnitOptions = Pick<WithLoggerOptions, 'fields' | 'emit' | 'traceparent' | 'tracestate'>
 
 export type RunOptions = UnitOptions & {readonly signal?: AbortSignal | undefined}
-
-export function unitStorage() {
-  return createLoggerStorage('conciv engine unit', 'conciv/engine-unit').storage
-}
 
 export function currentUnit(): AuditableLogger | undefined {
   return unitStorage().getStore()

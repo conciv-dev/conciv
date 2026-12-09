@@ -1,6 +1,7 @@
 import type {PluginInfo} from '@conciv/client'
 import {EvlogError} from 'evlog'
-import {createMemo, createSignal, createUniqueId, Show, type Accessor} from 'solid-js'
+import {createMemo, createSignal, createUniqueId, For, Show, type Accessor} from 'solid-js'
+import {keyBy, uniq, uniqBy} from 'es-toolkit'
 import {Key} from '@solid-primitives/keyed'
 import {Icon} from '@conciv/ui-kit-chat'
 import {Button, Empty, Switch} from '@conciv/ui-kit-system'
@@ -48,13 +49,28 @@ function createPluginRows(plugins: () => readonly PluginInfo[]) {
 
   const fixOf = (id: string | undefined) => (id ? host.failure(id)?.fix : undefined)
 
-  const failedBuiltins = createMemo(() =>
-    host
+  const failedBuiltins = createMemo((): readonly PluginRow[] => {
+    const engineFailed = keyBy(
+      plugins().flatMap((plugin) =>
+        plugin.source.type === 'builtin' && plugin.state.status === 'failed' && plugin.id
+          ? [{...plugin, id: plugin.id}]
+          : [],
+      ),
+      (plugin) => plugin.id,
+    )
+    const browserFailed = host
       .definitions()
       .flatMap((definition) =>
         builtin(definition.id) && errorOf(definition.id, 'builtin') !== undefined ? [definition.id] : [],
-      ),
-  )
+      )
+    return uniq([...Object.keys(engineFailed), ...browserFailed]).map((id) => ({
+      key: `builtin:${id}`,
+      id,
+      name: id,
+      builtin: true,
+      plugin: engineFailed[id],
+    }))
+  })
 
   const entries = createMemo((): readonly PluginRow[] => [
     ...listed().map((plugin) => ({
@@ -64,7 +80,7 @@ function createPluginRows(plugins: () => readonly PluginInfo[]) {
       plugin,
     })),
     ...unnamed().map((id) => ({key: `plugin:${id}`, id, name: id})),
-    ...failedBuiltins().map((id) => ({key: `builtin:${id}`, id, name: id, builtin: true})),
+    ...failedBuiltins(),
   ])
 
   return {entries, builtin, itemOf, errorOf, fixOf}
@@ -135,11 +151,18 @@ function OwnServerPlugins(props: {rows: PluginRows}) {
       if (failure()) return 'Failed'
       return id ? status(id, part) : undefined
     }
-    const error = () => {
+    const errors = (): readonly {error: string; fix: string | undefined}[] => {
       const id = input.id
-      if (id && live()) return props.rows.errorOf(id, part) ?? failure()?.error
-      if (id && state() === 'unreadable') return props.rows.itemOf(id, part)?.error ?? failure()?.error
-      return failure()?.error
+      const unreadable = id && state() === 'unreadable' ? props.rows.itemOf(id, part)?.error : undefined
+      if (unreadable !== undefined) return [{error: unreadable, fix: undefined}]
+      const shown = [
+        {error: id && live() ? props.rows.errorOf(id, part) : undefined, fix: props.rows.fixOf(live())},
+        {error: failure()?.error, fix: undefined},
+      ]
+      return uniqBy(
+        shown.flatMap(({error, fix}) => (error === undefined ? [] : [{error, fix}])),
+        (failed) => failed.error,
+      )
     }
 
     return (
@@ -167,7 +190,7 @@ function OwnServerPlugins(props: {rows: PluginRows}) {
         }
         hint={
           <>
-            <Show when={error()}>{(text) => <PluginError error={text()} fix={props.rows.fixOf(live())} />}</Show>
+            <For each={errors()}>{(failed) => <PluginError error={failed.error} fix={failed.fix} />}</For>
             <Show when={state() === 'reserved'}>
               <span class="text-chat-danger">Not loaded. A built-in plugin already uses this ID.</span>
             </Show>

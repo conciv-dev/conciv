@@ -23,8 +23,11 @@ export type AskedCall = {
   readonly runId: string | null
 }
 
+type HostCall = {readonly toolCallId: string; readonly name: string; readonly input: unknown}
+
 export type ExecuteDeps = {
   readonly tools: Readonly<Record<string, FakeTool>> | undefined
+  readonly host: (call: HostCall, signal: AbortSignal) => Promise<ExecuteOutcome>
   readonly ask: (call: AskedCall, request: FakeAsk, signal: AbortSignal) => Promise<PermissionReply>
   readonly answer: (toolCallId: string, signal: AbortSignal) => Promise<UiAnswerValue>
 }
@@ -171,7 +174,7 @@ async function runTool(
     const value = await deps.answer(childId, sink.signal)
     return {kind: 'done', value: {answered: true, value}}
   }
-  if (tool === undefined) return {kind: 'failed', message: `Unknown tool: ${name}`}
+  if (tool === undefined) return deps.host({toolCallId: childId, name, input}, sink.signal)
   if (tool.ask === undefined) return invoke(tool, input)
   const call = {toolCallId: childId, toolName: askTitle(name, input, tool.ask), input, runId: sink.runId}
   return (await allowed(deps, sink, call, tool.ask)) ?? invoke(tool, input)

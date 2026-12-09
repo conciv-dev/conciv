@@ -1,5 +1,4 @@
 import {contract, type DraftRow} from '@conciv/protocol'
-import {UiAgent} from '@conciv/protocol/ui-agent'
 import type {ModelMessage} from '@conciv/types/chat-message-types'
 import {modelMessagesToUIMessages} from '@tanstack/ai-client'
 import manifest from '../../package.json' with {type: 'json'}
@@ -7,6 +6,7 @@ import type {EngineConnection} from '@conciv/client'
 import {aborted, channel} from './fake-channel.js'
 import {createChat} from './fake-chat.js'
 import {authHandlers, endLinks, fakeConnection, type Access} from './fake-connection.js'
+import {startFakeHost} from './fake-host.js'
 import {createPlugins} from './fake-plugins.js'
 import {buildRouter, withSendRecorded, type FakeHolds} from './fake-router.js'
 import {createSessions} from './fake-sessions.js'
@@ -14,7 +14,6 @@ import {createSettings} from './fake-settings.js'
 import {createLogs} from './fake-logs.js'
 import {createTabs} from './fake-tabs.js'
 import {createHistory} from './fake-history.js'
-import {createUiAgent} from './fake-ui-agent.js'
 import type {
   FakeConnectOptions,
   FakeEngine,
@@ -57,9 +56,13 @@ export function createFakeEngine(options: FakeEngineOptions = {}): FakeEngine {
     data: Record<string, unknown>
     location: {directory: string}
   }>()
+  const push = (type: string, data: Record<string, unknown>): void => {
+    events.push({id: crypto.randomUUID(), type, created: Date.now(), data, location})
+  }
   const publish = (type: string, data: Record<string, unknown>): void => {
     if (type === 'session.deleted') tabs.forget(String(data['sessionID']))
-    events.push({id: crypto.randomUUID(), type, created: Date.now(), data, location})
+    push(type, data)
+    if (!type.startsWith('rpc.')) host.publish(type, data)
   }
   const store = createSessions(
     options.sessions ?? [],
@@ -68,6 +71,20 @@ export function createFakeEngine(options: FakeEngineOptions = {}): FakeEngine {
     directory,
     publish,
   )
+  const tabs = createTabs({exists: (sessionId) => store.sessions.has(sessionId), now: store.now, publish})
+  const settings = createSettings(options.settings, () => logs.follow())
+  const logs = createLogs(() => ({
+    project: settings.all({scope: 'project', namespace: 'conciv'}),
+    global: settings.all({scope: 'global', namespace: 'conciv'}),
+  }))
+  const host = startFakeHost({
+    directory,
+    logs: logs.logSettings,
+    plugins: options.plugins ?? [],
+    sessions: store.sessions,
+    tabs,
+    publish: push,
+  })
   const chat = createChat(
     {
       sessions: store.sessions,
@@ -79,20 +96,9 @@ export function createFakeEngine(options: FakeEngineOptions = {}): FakeEngine {
     },
     options,
     (messages) => modelMessagesToUIMessages(messages.flatMap(wireRow)),
+    host,
   )
-  const tabs = createTabs({exists: (sessionId) => store.sessions.has(sessionId), now: store.now, publish})
-  const uiAgent = createUiAgent()
-  const plugins = createPlugins(
-    {...options, plugins: {[UiAgent.id]: uiAgent.handlers, ...options.plugins}},
-    location,
-    unanswered,
-    publish,
-  )
-  const settings = createSettings(options.settings, () => logs.follow())
-  const logs = createLogs(() => ({
-    project: settings.all({scope: 'project', namespace: 'conciv'}),
-    global: settings.all({scope: 'global', namespace: 'conciv'}),
-  }))
+  const plugins = createPlugins(options, location, host, publish)
   const drafts = new Map<string, DraftRow>()
   const required = options.loggedIn === false ? (options.token ?? crypto.randomUUID()) : options.token
   const access: Access = {
@@ -220,10 +226,11 @@ export function createFakeEngine(options: FakeEngineOptions = {}): FakeEngine {
     sent: () => chat.sent(),
     drafts: () => [...drafts.values()],
     unanswered: () => [...unanswered],
-    dispose: () => {
+    dispose: async () => {
       events.end()
       endLinks(access)
       access.connections.clear()
+      await host.close()
     },
   }
 }
