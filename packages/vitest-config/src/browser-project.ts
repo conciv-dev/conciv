@@ -20,7 +20,6 @@ const SHELL = '@internal/frontend-defaults'
 const UTILITY_SHEETS = ['virtual:uno.css', '/__uno.css']
 const GENERATED_SHEET = '/__conciv-test-uno.css'
 const PACKAGE_SOURCES = ['src/**/*.{ts,tsx}', '!src/**/*.{test,spec,stories}.*']
-const SHELL_LAZY_ROUTES = 'src/**/*.lazy.{ts,tsx}'
 
 const SHELL_DEPENDENCIES = [
   '@solid-primitives/active-element',
@@ -107,11 +106,6 @@ const WIDGET_CHUNK = 'dist/mount-impl-*.js'
 function widgetWarmup(): string[] {
   const widget = packageDirectory(WIDGET, process.cwd())
   return widget === undefined ? [] : [join(widget, WIDGET_CHUNK)]
-}
-
-async function shellWarmup(): Promise<string[]> {
-  const directories = await shellDirectories()
-  return directories === undefined ? [] : [join(directories.shell, SHELL_LAZY_ROUTES)]
 }
 
 async function scannedEntries(): Promise<string[]> {
@@ -224,7 +218,6 @@ export async function browserProjects(authorPlugins: UserConfig['plugins']): Pro
   const styles = generatedStyles()
   const solid = hasServingPlugin(authorPlugins, 'solid') ? [] : [solidPlugin()]
   const entries = await scannedEntries()
-  const warmup = [...widgetWarmup(), ...(await shellWarmup())]
   const project = (
     name: string,
     include: string[],
@@ -233,7 +226,7 @@ export async function browserProjects(authorPlugins: UserConfig['plugins']): Pro
   ): TestProjectInlineConfiguration => ({
     extends: true,
     plugins: [styles, shellDependencies(), closeEngines(engines), ...solid],
-    server: {fs: {strict: false}, warmup: {clientFiles: warmup}},
+    server: {fs: {strict: false}, warmup: {clientFiles: widgetWarmup()}},
     optimizeDeps: {entries},
     test: {
       name,

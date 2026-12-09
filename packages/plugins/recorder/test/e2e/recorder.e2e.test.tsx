@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event'
 import {z} from 'zod'
 import {test, TestLLM} from '@conciv/backend-test-utils'
 import {renderTestApp} from '@internal/frontend-test-utils/app'
-import {builtins} from '@internal/plugin-page/builtins'
+import {pageTestPlugin} from '@internal/plugin-page/test-utils'
 import {distill} from '../../src/distill.js'
 import {recordingParts} from '../../src/format.js'
 import {RrwebEventSchema} from '../../src/rpc.js'
@@ -35,7 +35,7 @@ describe('the user records the page and sends it to the agent', () => {
     await engine.reply(TestLLM.text('You typed a card number and paid'))
     await renderTestApp({
       engine,
-      plugins: [builtins[0]],
+      plugins: [pageTestPlugin],
       initialEntries: [`/panel/${engine.session.id}/recorder:recorder?open=true`],
     })
 
@@ -85,7 +85,7 @@ describe('the user replays a screen recording note', () => {
     render(() => <button type="button">Pay now</button>)
     await renderTestApp({
       engine,
-      plugins: [builtins[0]],
+      plugins: [pageTestPlugin],
       initialEntries: [`/panel/${engine.session.id}/recorder:recorder?open=true`],
     })
     const send = await screen.findByRole('button', {name: 'Send to agent'})
@@ -135,7 +135,7 @@ describe('the agent records during a reply', () => {
     const served = await engine.event('rpc.experimental.page.permissions.synced', {
       data: {sessionId: engine.session.id, allow: true},
     })
-    await renderTestApp({engine, plugins: [builtins[0]]})
+    await renderTestApp({engine, plugins: [pageTestPlugin]})
     await served.arrived
     const capture = z.object({captureId: z.string()}).parse(await engine.session.tool('recording_start').call({}))
     await realInput.click(screen.getByRole('button', {name: 'Pay now'}))

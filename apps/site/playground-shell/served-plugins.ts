@@ -1,11 +1,7 @@
 import type {z} from 'zod'
-import {Effect} from 'effect'
-import {Plugin} from '@conciv/backend-plugin-api/effect'
-import {testKitErrors} from '@conciv/errors'
 import {TestRunner} from '@conciv/plugin-test-runner/rpc'
 import testRunnerCode from '@conciv/plugin-test-runner/plugin-experimental?raw'
 import {Definition as Page} from '@conciv/protocol/page'
-import {builtins as pageBuiltins} from '@internal/plugin-page/builtins'
 import type {FakeBundle} from '@internal/test-utils'
 import type {PlaygroundRpc} from './play-script'
 
@@ -43,13 +39,10 @@ export function builtinBundle(id: string): FakeBundle {
   return {info: {id, source: {type: 'builtin'}, features: {server: true, rpc: true}, state: {status: 'active'}}}
 }
 
-function unscripted(method: string) {
-  return () => Effect.die(testKitErrors.FAKE_UNSUPPORTED({domain: `${Page.id}.${method}`}))
-}
-
 export function createTestRunnerRpc(): PlaygroundRpc {
   const run: {events: TestEvent[]; result: RunResult} = {events: [], result: NO_RUN}
   return {
+    id: TestRunner.id,
     observe: (type, data) => {
       if (type !== TEST_EVENT) return
       const event = TestEventSchema.parse(data)
@@ -57,50 +50,31 @@ export function createTestRunnerRpc(): PlaygroundRpc {
       run.events.push(event)
       if (event.type === 'run-end') run.result = {summary: event.summary, failures: event.failures, tests: event.tests}
     },
-    plugin: Plugin.define({
-      id: TestRunner.id,
-      effect: (ctx) =>
-        ctx.rpc
-          .register(TestRunner, {
-            status: () => Effect.sync((): RunResult => run.result),
-            current: () =>
-              Effect.sync((): CurrentRun => ({
-                events: run.events.length === 0 ? null : [...run.events],
-                unavailable: null,
-              })),
-            list: () => Effect.succeed({files: []}),
-            run: () => Effect.sync((): RunResult => run.result),
-            stop: () => Effect.succeed({ok: true}),
-          })
-          .pipe(Effect.asVoid, Effect.orDie),
-    }),
+    methods: {
+      status: (): RunResult => run.result,
+      current: (): CurrentRun => ({events: run.events.length === 0 ? null : [...run.events], unavailable: null}),
+      list: () => ({files: []}),
+      run: (): RunResult => run.result,
+      stop: () => ({ok: true}),
+    },
   }
 }
 
 export function createPageRpc(): PlaygroundRpc {
   const grabs = new Map<string, StoredGrab>()
+  const SaveInput = Page.methods['grabs.save'].input
+  const GetInput = Page.methods['grabs.get'].input
   return {
-    plugin: Plugin.define({
-      id: pageBuiltins[0].id,
-      effect: (ctx) =>
-        ctx.rpc
-          .register(Page, {
-            'grabs.save': ({grab}) =>
-              Effect.sync(() => {
-                const id = `grab_${crypto.randomUUID()}`
-                grabs.set(id, grab)
-                return {id}
-              }),
-            'grabs.get': ({id}) => Effect.sync(() => grabs.get(id) ?? null),
-            'captures.list': () => Effect.succeed({captures: [], cssBundles: {}}),
-            symbolicate: () => Effect.succeed(null),
-            command: unscripted('command'),
-            result: unscripted('result'),
-            operate: unscripted('operate'),
-            'hmr.wait': unscripted('hmr.wait'),
-            'queue.wait': unscripted('queue.wait'),
-          })
-          .pipe(Effect.asVoid, Effect.orDie),
-    }),
+    id: Page.id,
+    methods: {
+      'grabs.save': (input) => {
+        const id = `grab_${crypto.randomUUID()}`
+        grabs.set(id, SaveInput.parse(input).grab)
+        return {id}
+      },
+      'grabs.get': (input) => grabs.get(GetInput.parse(input).id) ?? null,
+      'captures.list': () => ({captures: [], cssBundles: {}}),
+      symbolicate: () => null,
+    },
   }
 }

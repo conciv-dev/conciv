@@ -8,7 +8,8 @@ import * as Watcher from '../../filesystem/watcher.js'
 import * as Location from '../../location.js'
 import * as PluginSourceDirectory from '../../plugin/source-directory.js'
 import {pluginHostErrors} from '@conciv/errors'
-import {Log, LogSettings, unit} from '@internal/log'
+import {Log} from '@internal/log'
+import {LogSettings, unit} from '@internal/log/server'
 
 export type Operation =
   | {

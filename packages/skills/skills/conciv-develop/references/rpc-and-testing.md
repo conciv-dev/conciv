@@ -88,9 +88,7 @@ expect((await started.arrived).data).toMatchObject({
 ```
 
 `@internal/test-utils` (private) gives `createFakeEngine()` and `FakeLLM`: a fake engine built on
-the real RPC contract that answers like the real one. Its `plugins` option takes engine parts, the same
-`Plugin` objects `createEngine` takes, and runs them on the real plugin host in memory, so a scripted
-agent calls a plugin's real tools and the widget reaches its real rpc. Inside this repo the widget render helpers
+the real RPC contract that answers like the real one. Inside this repo the widget render helpers
 (`renderInTestApp`, `renderTestApp`, `createExtensionTester` from `@internal/frontend-test-utils`) and
 `concivTest()` (from `@internal/vitest-config`, which registers the browser commands browser-mode
 `createEngine` needs) drive a plugin's screens. Both are private and not published, so a plugin outside

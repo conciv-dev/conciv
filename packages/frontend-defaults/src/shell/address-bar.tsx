@@ -153,19 +153,15 @@ function useSession(sessionId: () => string): {
       onSettled: (_result, _error, input) => appData.invalidateSession(input.sessionId),
     }),
   )
-  const row = () => (session.isPending ? undefined : session.data)
-  const ready = () => row() !== undefined
-  const saved = () => row()?.title || 'New session'
+  const ready = () => session.data !== undefined
+  const saved = () => session.data?.title || 'New session'
   const renaming = () => (rename.isPending && rename.variables?.sessionId === sessionId() ? rename.variables : null)
   return {
     ready,
     saved,
     shown: () => renaming()?.title ?? (ready() ? saved() : ''),
-    agent: () => {
-      const loaded = row()
-      return loaded ? harnesses.resolveName(loaded.harnessKind) : '…'
-    },
-    model: () => row()?.model,
+    agent: () => (session.data ? harnesses.resolveName(session.data.harnessKind) : '…'),
+    model: () => session.data?.model,
     save: (name) => {
       const title = name.trim()
       if (title !== '' && title !== saved()) rename.mutate({sessionId: sessionId(), title})
@@ -260,11 +256,10 @@ function ItemList(props: {groups: readonly (readonly [string, AddressItem[]])[];
 function useProject(): {name: () => string; root: () => string; branch: () => string | null} {
   const appData = useAppData()
   const project = useQuery(() => appData.utils.meta.project.queryOptions())
-  const loaded = () => (project.isPending ? undefined : project.data)
   return {
-    name: () => loaded()?.name ?? loaded()?.root.split('/').at(-1) ?? 'conciv',
-    root: () => loaded()?.root ?? '',
-    branch: () => loaded()?.branch ?? null,
+    name: () => project.data?.name ?? project.data?.root.split('/').at(-1) ?? 'conciv',
+    root: () => project.data?.root ?? '',
+    branch: () => project.data?.branch ?? null,
   }
 }
 

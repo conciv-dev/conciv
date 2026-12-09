@@ -43,7 +43,6 @@ import {persistedHandle, storeName, type StoreLoads} from '@internal/frontend-ap
 import {ui} from '@internal/frontend-app-api/plugin/ui'
 import {viewTabId, viewTabPanelId} from '@internal/frontend-app-api/lib/view-tab-ids'
 import {testKitErrors} from '@conciv/errors'
-import {pluginIdAvailable} from '@internal/frontend-app-api/plugin/installed'
 
 export type TestPlugin = {
   readonly id: string
@@ -82,13 +81,9 @@ function withOptions(setup: Plugin.Setup, options: PluginOptions | undefined): P
     setup(new Proxy(ctx, {get: (target, key) => (key === 'options' ? options : Reflect.get(target, key))}))
 }
 
-export function isBuiltin(plugin: TestPlugin): boolean {
-  return plugin.builtin === true || !pluginIdAvailable(plugin.id, [])
-}
-
 export function testEntry(plugin: TestPlugin): Entry {
   const {setup, ...declarations} = plugin.plugin
-  const options = isBuiltin(plugin) ? plugin.options : undefined
+  const options = plugin.builtin === true ? plugin.options : undefined
   return {...declarations, id: plugin.id, windowEntry: setup && (async () => ({default: withOptions(setup, options)}))}
 }
 
@@ -98,8 +93,8 @@ function scopeKey(scope: StorageScope | undefined): string {
 }
 
 export function useFakeEngine(engine: FakeEngine = createFakeEngine()): FakeEngine {
-  onTestFinished(async () => {
-    await engine.dispose()
+  onTestFinished(() => {
+    engine.dispose()
     const unanswered = engine.unanswered()
     if (unanswered.length > 0) throw testKitErrors.UNANSWERED({procedures: unanswered.join(', ')})
   })

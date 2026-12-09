@@ -15,14 +15,14 @@ export {
   promiseInUnit,
   unit,
   unitLog,
+  unitStorage,
   type RunOptions,
   type UnitOptions,
   type UnitRunner,
   type UnitRuntime,
-} from '../unit.js'
-export {unitStorage} from '../unit-storage.node.js'
+} from './unit.js'
 export {startStderrLog, writeEventToStderr} from './host-log.js'
 export {startLogger} from '../start-logger.js'
 export {createDrainPipeline as createDrainBatches} from 'evlog/pipeline'
-export {logContext} from '../log-context.js'
+export {logContext} from './log-context.js'
 export {requestUnits, type RequestUnit} from './request-unit.js'

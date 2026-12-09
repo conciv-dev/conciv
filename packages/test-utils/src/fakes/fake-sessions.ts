@@ -1,4 +1,5 @@
-import {sessionErrors, testKitErrors} from '@conciv/errors'
+import {testKitErrors} from '@conciv/errors'
+import {ORPCError} from '@orpc/server'
 import type {MarkerRow, SessionHit, SessionMeta} from '@conciv/protocol'
 import type {ChatMessage} from '@conciv/types/chat-message-types'
 import {HarnessSessionId, isSessionId, SessionId, type NativeSessionRef} from '@conciv/types/chat-types'
@@ -18,8 +19,8 @@ const DEFAULT_HARNESS: FakeHarness = {
   login: {loggedIn: true},
 }
 
-function sessionNotFound(sessionId: string): never {
-  throw sessionErrors.NOT_FOUND({sessionId})
+function sessionNotFound(): never {
+  throw new ORPCError('NOT_FOUND', {message: 'session not found'})
 }
 
 function makeSessionId(): SessionId {
@@ -126,7 +127,7 @@ export function createSessions(
     version.current += 1
     changes.push({version: version.current})
   }
-  const found = (sessionId: string): SessionMeta => sessions.get(sessionId) ?? sessionNotFound(sessionId)
+  const found = (sessionId: string): SessionMeta => sessions.get(sessionId) ?? sessionNotFound()
   const update = (sessionId: string, patch: Partial<SessionMeta>): SessionMeta => {
     const next = {...found(sessionId), ...patch}
     sessions.set(sessionId, next)
@@ -207,10 +208,10 @@ export function createSessions(
       create: () => create(),
       resolve: ({id}: {id?: string | undefined}) => {
         const known = id === undefined ? listed(false)[0] : sessions.get(id)
-        if (known?.hidden === true) return sessionNotFound(known.id)
+        if (known?.hidden === true) return sessionNotFound()
         if (known !== undefined) return {sessionId: known.id}
         if (id === undefined) return {sessionId: create().sessionId}
-        if (!isSessionId(id)) return sessionNotFound(id)
+        if (!isSessionId(id)) return sessionNotFound()
         return {sessionId: create(id).sessionId}
       },
       rename: ({sessionId, title}: {sessionId: string; title: string}) => {
