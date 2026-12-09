@@ -55,7 +55,7 @@ export function triggerPopupAttributes(menu: TriggerMenuController): Record<stri
   const activeOption = listbox?.activeOptionId()
   return {
     'aria-haspopup': 'listbox',
-    'aria-expanded': menu.state() !== null ? 'true' : 'false',
+    'aria-autocomplete': 'list',
     ...(listbox ? {'aria-controls': listbox.listboxId} : {}),
     ...(activeOption ? {'aria-activedescendant': activeOption} : {}),
   }
