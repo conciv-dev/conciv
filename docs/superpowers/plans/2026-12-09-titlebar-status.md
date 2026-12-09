@@ -16,7 +16,7 @@
 
 - Only the spec's decisions and the mockup. Anything a task needs that neither says: stop and ask Fable, who asks Omri. Do not choose.
 - Design system layers (`AGENTS.md`, `docs/agents/packages.md` "The design system"): the kit is compound parts around Ark under Ark's names; composed components go in `styled/` or `ctx.ui`; grow a part in place.
-- No GSAP or other new dependency. The mockup's GSAP eases translate exactly: `power3.out` = `cubic-bezier(0.215, 0.61, 0.355, 1)`, `power3.inOut` = `cubic-bezier(0.645, 0.045, 0.355, 1)`, `power2.in` = `cubic-bezier(0.55, 0.085, 0.68, 0.53)`, `power2.out` = `cubic-bezier(0.25, 0.46, 0.45, 0.94)`, `back.out(c)` = a `linear()` sampled from `f(t) = 1 + (c + 1)(t − 1)³ + c(t − 1)²`.
+- No GSAP or other new dependency. GSAP's eases (power1 = quad, power2 = cubic, power3 = quart) as CSS: `power1.out` (GSAP's default) = `cubic-bezier(0.25, 0.46, 0.45, 0.94)`, `power2.out` = `cubic-bezier(0.215, 0.61, 0.355, 1)`, `power2.in` = `cubic-bezier(0.55, 0.055, 0.675, 0.19)`, `power3.out` = `cubic-bezier(0.165, 0.84, 0.44, 1)`, `power3.inOut` = `cubic-bezier(0.77, 0, 0.175, 1)`; `back.out(c)` = a `linear()` sampled from `f(t) = 1 + (c + 1)(t − 1)³ + c(t − 1)²`.
 - Reduced motion (`prefersReducedMotion()`): every duration 0, as the mockup's `duration()` does.
 - UnoCSS classes from the preset's tokens; computed values in inline `style` or `element.animate`. No new `.css` files.
 - No raw `createSignal`/`createEffect`. Functions, no classes, no IIFEs, no `any` / `as` / `@ts-ignore` / `!`, no comments. At most two parameters per function. No identifier contains "of".
@@ -61,10 +61,10 @@ export const HoverCard: {
 
 **Motion (the mockup's `show()` / `hide()`, translated):**
 
-- Moving to another trigger while open: the positioner transitions `transform` (zag's `--x` / `--y`) over 300 ms `power3.out`; the content box transitions `width` / `height` from `--card-width` / `--card-height` (a `ResizeObserver` on the content, the navigation menu's idea) over the same; the content's children fade from 0.2 to 1 over 180 ms (`element.animate`). No transition while the card opens from closed.
+- Moving to another trigger while open: the positioner transitions `transform` (zag's `--x` / `--y`) over 300 ms `power3.out`; the content box transitions `width` / `height` from `--card-width` / `--card-height` (a `ResizeObserver` on the content, the navigation menu's idea) over the same; the content's children fade from 0.2 to 1 over 180 ms `power1.out` (`element.animate`). No transition while the card opens from closed.
 - First open and close: the kit's existing pop and close. The mockup's own values are open `y −6, scale 0.96 → 0, 1; 240 ms power3.out; 80 ms delay` and close `opacity 0, y −4; 160 ms power2.in`; if the kit's differ visibly when Fable compares, Fable asks Omri.
 
-- [ ] **Step 1: Write the failing test** `hover-card.e2e.test.tsx`: the first pass's test on the compound parts (`HoverCard.Root` with two `HoverCard.Trigger value`s and a `HoverCard.Content aria-label="Status" role="group"` whose child reads the context's `triggerValue`; the "Tap Beta" button calls the context's `setTriggerValue('b')` then `setOpen(true)`); same assertions. The budget stays 17: the file replaces `hover-card-group.e2e.test.tsx`.
+- [ ] **Step 1: Write the failing test** `hover-card.e2e.test.tsx`: the test from commit `1f28f39ec8` (`hover-card-group.e2e.test.tsx`) on the compound parts (`HoverCard.Root` with two `HoverCard.Trigger value`s and a `HoverCard.Content aria-label="Status" role="group"` whose child reads the context's `triggerValue`; the "Tap Beta" button calls the context's `setTriggerValue('b')` then `setOpen(true)`); same assertions. The budget stays 17: the file replaces `hover-card-group.e2e.test.tsx`.
 - [ ] **Step 2 (Fable): run it before the code; expect FAIL.**
 - [ ] **Step 3: Implement** as above.
 - [ ] **Step 4: Lane runs typecheck and build for `@conciv/ui-kit-system`, `@conciv/ui-kit-chat`, `@internal/frontend-defaults`, and lint. Fable runs the new test, the kit suite, and the frontend-defaults journeys that open the context usage and connected agents cards: PASS.**
@@ -114,7 +114,7 @@ No union, no `action`. The TSDoc and docs example is Omri's snippet verbatim:
 **Behaviour, from the mockup:**
 
 - Each item is a `HoverCard.Trigger value={item.id}` button, 28 px, `aria-label={item.title ?? item.label}`, `aria-pressed` when `pressed` is set, `aria-busy` when `busy`; the bare `Icon` (`@conciv/ui-kit-chat`) in its tone color (`lib/tone.ts`), hover background `bg-chat-fill-strong` as the address bar's icon buttons (`SITE` in `address-bar.tsx`).
-- At rest (`rest(index)`): depth `d = min(index, 2)`; `translate: ${d * REST_STEP}px 0` (`REST_STEP` from the mockup), scale `[1, 0.88, 0.76][d]`, opacity `[1, 0.55, 0.3][d]`, deeper items opacity 0; the first on top; a count badge when there are 2+ items.
+- At rest (`rest(index)`): depth `d = min(index, 3)`; `translate: ${d * 6}px 0`, scale `[1, 0.88, 0.76, 0.76][d]`, opacity `[1, 0.55, 0.3, 0][d]`; the first on top (z-index `n − index`); a count badge (the number of items) when there are 2+ items.
 - Deal out (`expand()`, on pointer enter or focus of any icon): backdrop width `n * 28 + 22` and opacity 1 over 420 ms `power3.out`, its right edge fading out (the mockup's mask, as an inline `mask-image`); icon `i` to `translate: ${i * 28}px 0`, scale 1, opacity 1 over 500 ms `backOut(1.5)`, delay `i * 35` ms; the badge to scale 0.4, opacity 0 over 180 ms `power2.out`. The group floats over the address (absolute); its own box stays one slot wide.
 - Fold (`collapse()`, on Escape, or 160 ms after pointer or focus leaves the group and the card): icons back to rest over 340 ms `power3.inOut`, delay `(n − 1 − i) * 25` ms; badge back over 240 ms `backOut(2)` after 220 ms; backdrop to width 0, opacity 0 over 340 ms `power3.inOut` after 40 ms; the card closes.
 - Each move starts from the live value: read the current `translate` / `scale` / `opacity`, cancel, animate from there to the target, then commit the end style.
@@ -159,7 +159,7 @@ No union, no `action`. The TSDoc and docs example is Omri's snippet verbatim:
 
 **Files:** `packages/frontend-defaults/src/shell/address-bar.tsx`
 
-- [ ] **Step 1: Implement** the mockup's `centredX()`, `startEditing`, `stopEditing`: at rest only the last part (`HERE`) centred on the whole bar, max width the bar minus twice the wider side (measured with `@solid-primitives/resize-observer`), truncating at the end; on focus it slides to the input's start (the mockup's duration and ease), then the input shows the full address, all selected, scrolled to the start (`setSelectionRange(0, length, 'backward')`, `scrollLeft = 0`); on blur, Escape or Enter it slides back. Rename keeps `NameField`.
+- [ ] **Step 1: Implement** the mockup's `centredX()`, `startEditing`, `stopEditing`: at rest only the last part (`HERE`) centred on the whole bar, max width the bar minus twice the wider side (measured with `@solid-primitives/resize-observer`), truncating at the end; on focus it slides to the input's start over 340 ms `power3.out` while the focus ring fades in over 200 ms, then the input shows the full address, all selected, scrolled to the start (`setSelectionRange(0, length, 'backward')`, `scrollLeft = 0`); on blur, Escape or Enter it slides back from the input's start to the centre over 380 ms `power3.inOut` and the ring fades out over 200 ms. Rename keeps `NameField`.
 - [ ] **Step 2: Lane runs typecheck and lint; Fable runs the titlebar journey and the gates: PASS.**
 - [ ] **Step 3 (Fable): compare with the mockup** in Chrome and Firefox, narrow panel, group dealt out over the address.
 - [ ] **Step 4: Commit** `feat(frontend-defaults): the address is centred, Safari style`.
