@@ -8,7 +8,7 @@ import {statusItemsPlugin} from '../utils/sample-plugins.js'
 import {ENGINE_OUTDATED_MESSAGE} from '../../src/shell/engine-notice.js'
 
 describe('status items in the address bar', () => {
-  test('core and plugin items sit in the status group by tone, an older engine first, show their card on hover, take Tab in turn, fold on Escape, run on click, and an item that goes away takes its card', async () => {
+  test('core and plugin items sit in the status group by tone, an older engine first, show their card on hover, take Tab in turn, fold on Escape, run on click, an item that goes away takes its card, and a click on the address selects all of it', async () => {
     const user = userEvent.setup()
     const engine = shellEngine(createFakeEngine())
     engine.version('0.0.1')
@@ -37,5 +37,8 @@ describe('status items in the address bar', () => {
     await user.click(recording)
     await expect.element(page.getByRole('button', {name: 'Recording the page'})).not.toBeInTheDocument()
     await expect.element(card).not.toBeInTheDocument()
+    const address = page.getByRole('combobox', {name: 'Widget URL'})
+    await user.click(address.element())
+    await expect.element(address).toHaveSelection('workspace/chat/new-session')
   })
 })
