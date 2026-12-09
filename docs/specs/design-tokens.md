@@ -263,7 +263,7 @@ says the same thing.
      color tools; the brand and logo assets.
 4. **No unknown `--chat-*` names.** The same rule flags any `var(--chat-…)` or `--chat-…:` whose name is not in the
    manifest below. That catches both a removed token and a made-up one.
-5. **The manifest.** `packages/ui-kit-system/src/token-manifest.ts` lists every token name. A test fails when the
+5. **The manifest.** `packages/ui-kit-system/src/token-manifest.json` lists every token name. A test fails when the
    generated `tokens.css` declares a name the manifest doesn't have, or the other way round. The manifest, skins,
    contract, derived tokens, `colors.ts`, `blocklist.ts` and ui-kit-chat's `theme/tokens.css` are added to
    `.github/CODEOWNERS` under @omridevk. A new token can't merge without the maintainer.

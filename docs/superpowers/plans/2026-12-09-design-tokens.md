@@ -54,7 +54,7 @@
 - Produces: `LEGACY_TOKENS: Record<string, string>` in `derived-tokens.ts`. It maps each old name to `var(--<new>)` per the issue's old-to-new table. It is deleted in Task 12.
 
 - [ ] **Step 1: Write the manifest and extend the check.** Write `token-manifest.json`. Extend `check-tokens.ts` to fail when either condition holds:
-  - the set of `--chat-*` names declared in the generated `tokens.css` plus `packages/ui-kit-chat/src/theme/tokens.css`, minus `LEGACY_TOKENS` keys, differs from `color ∪ other`;
+  - a `--chat-*` name declared in the generated ui-kit-system `tokens.css`, minus `LEGACY_TOKENS` keys, is not in `color ∪ other` (the check reads nothing from ui-kit-chat: that would be a package cycle);
   - the manifest's `color` list differs from the 17 anchors plus the 9 derived color tokens.
 
   The error lists each missing name and each extra name.
@@ -111,7 +111,7 @@
   | `chat-border-control` | same pattern at 48.5% / 41% |
   | `chat-<color>-soft` | `color-mix(in oklch, var(--chat-<color>) 12%, transparent)` |
 - [ ] **Step 7: Write `LEGACY_TOKENS`** per the issue's old-to-new table. It covers every old name a call site still uses, the system ones and the ui-kit-chat thread ones (`bg`, `prompt`, `body-settled`, `action`, `mono-lift`, `frame-*`, `perm-*`, `glyph`, `separator`, `microlabel`, `faint`, `hint`, `target` …). Point each one at the new token's `var()`. Delete those thread color declarations, with their hex values, from ui-kit-chat `tokens.css`; its non-color tokens and the `--shiki-*` / `--diffs-*` block stay for Task 2.
-- [ ] **Step 8: Declare derived and legacy tokens in every skin block.** Change `renderSkinCss` and `renderBaseTokensCss` so every skin block declares anchors, then derived, then legacy entries. Add a `.chat-skin-conciv` block for the base skin, so a descendant can switch back to conciv. The `:host, :root` block stays as it is.
+- [ ] **Step 8: Declare derived and legacy tokens for every skin, once.** One rule whose selector list is `:host`, `:root` and every skin selector (`.chat-skin-conciv` included, so a descendant can switch back) declares derived then legacy entries; `var()` resolves at each matching element. The conciv anchors are declared on `:host, :root, .chat-skin-conciv`; each overlay skin keeps its own anchor rule.
 - [ ] **Step 9: Update the contract docs.** In `contract-docs.ts`, the plugin doc lists the closed set and its rule text (spec "The set is closed" quote). Delete the "derive a bespoke color locally" example.
 - [ ] **Step 10: Add the new keys to the preset.** Add the 26 names to `colors.ts` as `'chat-x': 'var(--chat-x)'`. Keep the old keys for now.
 - [ ] **Step 11: Regenerate and check.** Run `pnpm --filter @conciv/ui-kit-system gen:tokens`, then `gen:check`. Expected: "Generated token outputs are up to date" and no manifest error.
@@ -291,7 +291,7 @@ These six tasks share one procedure. Each package is its own commit.
 - Create: `.changeset/<name>.md`
 
 - [ ] **Step 1: Delete the aliases.** Delete `LEGACY_TOKENS`. Run `gen:tokens`, then `gen:check`. Expected: PASS. Run `rg -n 'chat-(text-hi|text-2|text-3|panel|glass|ground|line|accent-hi|accent-link|accent-0|accent-20|accent-line|danger-line|danger-1|success-18|warn-20|perm-|frame-|rail-bg|statusbar-bg|queue-bg|on-accent|on-status|dim|glyph|separator|perforation|microlabel|faint|hint|target|prompt|summary|action|affordance|body-settled|mono-lift|agent|read|selection-bg|bg)\b' packages apps/storybook`. Expected: no matches.
-- [ ] **Step 2: Replace the preset's colors.** `colors.ts` becomes exactly the 26 tokens plus `transparent: 'transparent'`, `current: 'currentColor'` and `inherit: 'inherit'`. In `presetConciv`, add `extendTheme: (theme) => ({...theme, colors})`, so presetWind4's palette is replaced, not merged.
+- [ ] **Step 2: Replace the preset's colors.** `colors.ts` becomes exactly the 26 tokens except the two shadows (they are not color utilities), plus `transparent: 'transparent'`, `current: 'currentColor'` and `inherit: 'inherit'`. In `presetConciv`, add `extendTheme: (theme) => ({...theme, colors})`, so presetWind4's palette is replaced, not merged.
 - [ ] **Step 3: Extend the blocklist.** Add two rules to `blocklist.ts`:
   - `/^(?:[\w-]+:)*-?(?:bg|text|border(?:-[trblxyse])?|ring|outline|fill|stroke|from|via|to|decoration|divide|accent|caret|shadow|placeholder)-[\w-]+\/[\d.]+$/` with message `no one-off transparency: use a -soft token from the closed set (packages/ui-kit-system/docs/plugin-tokens.md)`;
   - the same prefixes followed by `(?:white|black|(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-\d{2,3})$`, with message `no Tailwind palette color: use a chat- token`.
