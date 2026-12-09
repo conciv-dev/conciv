@@ -453,6 +453,7 @@ describe('moving between places', () => {
   const OPEN = 'Open conciv chat'
   const MINIMIZE = 'Minimize conciv chat'
   const TAB = 'Show conciv launcher'
+  const HEIGHT_HANDLE = 'Resize chat height'
   const NAMES = [OPEN, MINIMIZE, PANEL.name, TAB]
   const SETTLING = {settleMs: 350, stillFrames: 6, mostMs: 1500}
   const RELOAD_MS = 1500
@@ -743,6 +744,15 @@ describe('moving between places', () => {
     return states.reduce((found, state, index) => (state === last ? found : index + 1), 0)
   }
 
+  function expectContentsKept(frames: Frame[], content: string): void {
+    const sizes = frames.flatMap((frame) => {
+      const box = isShown(partIn(frame, 'panel')) ? frame[content]?.box : undefined
+      return box ? [`${Math.round(box.width)}x${Math.round(box.height)}`] : []
+    })
+    expect(sizes.length).toBeGreaterThan(3)
+    expect(new Set(sizes)).toEqual(new Set(sizes.slice(0, 1)))
+  }
+
   function expectTogether(frames: Frame[]): void {
     expect(Math.abs(settledAt(frames, 'panel') - settledAt(frames, 'tab'))).toBeLessThanOrEqual(1)
   }
@@ -915,7 +925,7 @@ describe('moving between places', () => {
     await moveAround(await withMotion(), side)
   })
 
-  test('a bottom drawer closes into its tab and opens, its header carries it to the top and out to float, and it docks back, goes right and floats again', async () => {
+  test('a bottom drawer closes into its tab with its contents kept whole and opens, its header carries it to the top and out to float, and it docks back, goes right and floats again', async () => {
     const user = await withMotion()
     const bottomRight: Pick<Edge, 'edge' | 'corner' | 'side'> = {
       edge: 'bottom',
@@ -929,9 +939,10 @@ describe('moving between places', () => {
 
     const bottomBox = {left: 0, top: 400, width: 1280, height: 400}
     const topBox = {left: 0, top: 0, width: 1280, height: 400}
-    const closing = await record(() => user.click(button(MINIMIZE)))
+    const closing = await recordSettling([...NAMES, HEIGHT_HANDLE], () => user.click(button(MINIMIZE)), SETTLING)
     expectEnd(closing, 'tab', {left: 978, top: 782, width: 44, height: 18})
     expectTogether(closing)
+    expectContentsKept(closing, HEIGHT_HANDLE)
     const opening = await record(() => user.click(button(TAB)))
     expectEnd(opening, 'panel', bottomBox)
     expectTogether(opening)
