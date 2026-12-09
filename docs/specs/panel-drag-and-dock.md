@@ -648,11 +648,17 @@ screenshots in the PR.
 
 Ships in its own PR after #1458: that PR is frozen to bug fixes (Omri, 2026-12-07).
 
-- While docked and open, the robot is the panel's foot, inside the panel's box. So the panel is not an obstacle
-  for its digits. The digits drift right along the empty foot bar, about 60 to 80px, and fade before the bar's
-  controls. They never leave the panel.
+Revised by Omri on 2026-12-09, after #1495 kept the digits inside the foot bar and they lay sideways, crammed
+over the robot's head.
+
+- While docked and open, the digits take the route the planner already draws around the panel: a short hop out
+  through the panel's nearest side edge (about 30px from the robot), then a climb up the outside of that edge,
+  turning with the path. They follow the panel's outline; they never run across the host page.
+- The bug on main: the route is planned only when the panel box changes, which happens when the panel opens, while
+  the robot is still at its closed spot or moving to the foot. The plan keeps that stale start, about a panel's
+  width away, so the digits run that far sideways. Fix: before each cycle the emitter re-reads the room, and it
+  re-plans if the robot moved since the last plan. This lives inside `@conciv/mascot`, with no new prop.
 - Digits move at one constant speed everywhere: the speed of today's plain 54px rise in 2.2s, about 24.5px/s.
-  Each flight's duration = its path length / that speed.
-- The route planner (`@conciv/mascot` `path.ts`) ignores an obstacle that already contains the start point. It also
-  caps how long a detour may run, so a far lane is never picked for a sprint.
-- The stagger between digits keeps the digits apart at that speed. Reduced motion keeps today's behaviour.
+  Each flight's duration = its path length / that speed. The stagger between digits keeps them apart at that speed.
+- Reduced motion keeps today's behaviour. The planner (`path.ts`) keeps its rules: the panel stays an obstacle
+  even though the robot sits inside it, because that is what sends the digits out through the edge.

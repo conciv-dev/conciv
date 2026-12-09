@@ -1,5 +1,11 @@
 import {describe, expect, test} from 'vitest'
-import {detourAround, emitterCurvePoints, measureEmitterRoom, resolveCurveStyle} from '../../src/core/path.js'
+import {
+  detourAround,
+  emitterCurvePoints,
+  measureEmitterRoom,
+  resolveCurveStyle,
+  travelSeconds,
+} from '../../src/core/path.js'
 
 describe('the emitter path', () => {
   test.each([
@@ -77,15 +83,17 @@ describe('the emitter path', () => {
       {x: 100, y: 200},
       {top: 100, left: 80, right: 160, bottom: 170},
       {x: -30, y: -128},
+      6.19,
     ],
     [
       'runs along under a panel as wide as the page',
       {x: 60, y: 200},
       {top: 100, left: 5, right: 395, bottom: 170},
       {x: 75.6, y: -20},
+      3.77,
     ],
-    ['runs along under the top of the page', {x: 60, y: 30}, undefined, {x: 75.6, y: -20}],
-  ])('the detour %s, never entering it', (_case, start, obstacle, end) => {
+    ['runs along under the top of the page', {x: 60, y: 30}, undefined, {x: 75.6, y: -20}, 3.77],
+  ])('the detour %s, never entering it, at the plain rise speed', (_case, start, obstacle, end, seconds) => {
     const points = detourAround(start, {top: 0, left: 0, right: 400}, obstacle, {reach: 8, clearance: 10}) ?? []
     const absolute = points.map((point) => ({x: start.x + point.x, y: start.y + point.y}))
     const inside = absolute.filter(
@@ -102,5 +110,9 @@ describe('the emitter path', () => {
     expect(points.at(-1)?.y).toBeCloseTo(end.y, 6)
     expect(absolute.every((point) => point.y >= 0)).toBe(true)
     expect(inside).toEqual([])
+    const doubled = points.map((point) => ({x: point.x * 2, y: point.y * 2}))
+
+    expect(travelSeconds(points, 1)).toBeCloseTo(seconds, 1)
+    expect(travelSeconds(doubled, 2)).toBeCloseTo(seconds, 1)
   })
 })

@@ -1,5 +1,6 @@
 import gsap from 'gsap'
 import {MotionPathPlugin} from 'gsap/MotionPathPlugin'
+import {BINARY_EMITTER_RISE_DURATION_S} from './config.js'
 
 gsap.registerPlugin(MotionPathPlugin)
 
@@ -26,6 +27,7 @@ const MIN_RISE = 8
 const MAX_RISE = 54
 const SHORTFALL_THRESHOLD = 10
 const BEND_FACTOR = 1.4
+const DIGIT_SPEED = MAX_RISE / BINARY_EMITTER_RISE_DURATION_S
 const ROUNDING_PRECISION = 1e9
 
 const CURVE_SAMPLE_COUNT = 60
@@ -146,6 +148,14 @@ function cornerArc(previous: EmitterPoint, corner: EmitterPoint, next: EmitterPo
 }
 
 const distance = (from: EmitterPoint, to: EmitterPoint): number => Math.hypot(to.x - from.x, to.y - from.y)
+
+export function travelSeconds(path: EmitterPoint[], scale: number): number {
+  const length = path.reduce((total, point, index) => {
+    const previous = path[index - 1]
+    return previous === undefined ? total : total + distance(previous, point)
+  }, 0)
+  return length / scale / DIGIT_SPEED
+}
 
 const toward = (from: EmitterPoint, to: EmitterPoint, fraction: number): EmitterPoint => ({
   x: from.x + (to.x - from.x) * fraction,
