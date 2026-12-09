@@ -6,8 +6,8 @@ import {
   Select,
   Switch,
   createListCollection,
+  skinClassName,
   skinDefinition,
-  type SchemePair,
   type SkinName,
 } from '@conciv/ui-kit-system'
 import {useFieldContext} from './form-context.js'
@@ -55,33 +55,18 @@ export function SegmentField(props: FieldProps & {options: readonly Option[]}): 
 const SKINS = 'grid grid-cols-2 gap-2'
 const SKIN =
   'flex flex-col overflow-hidden rounded-chat-sm border border-chat-line cursor-pointer trans-border data-checked:border-chat-accent data-checked:shadow-chat-ring-accent data-focus-visible:outline-focus data-focus-visible:outline-offset-2 data-readonly:cursor-default'
-const SKIN_PREVIEW = 'flex flex-col gap-1.25 h-14.5 p-2'
-const SKIN_BAR = 'h-1.25'
+const SKIN_PREVIEW = 'flex flex-col gap-1.25 h-14.5 p-2 bg-chat-surface'
+const SKIN_BAR = 'h-1.25 rounded-chat-chip'
 const SKIN_CAPTION =
   'flex items-center justify-between py-1.75 px-2.25 border-bs border-chat-line-soft text-chat-sm leading-inherit text-chat-text-hi'
 const SKIN_TAG: Record<SkinName, string> = {conciv: 'default', terminal: 'mono'}
 
-function schemeColor(pair: SchemePair): string {
-  return `light-dark(${pair.light}, ${pair.dark})`
-}
-
 function SkinPreview(props: {name: SkinName}): JSX.Element {
-  const skin = () => skinDefinition(props.name)
-  const radius = () => skin().scalars['chat-radius-chip']
   return (
-    <div class={SKIN_PREVIEW} style={{background: schemeColor(skin().pairs['chat-panel'])}} aria-hidden="true">
-      <div
-        class={SKIN_BAR}
-        style={{width: '60%', background: schemeColor(skin().pairs['chat-line-2']), 'border-radius': radius()}}
-      />
-      <div
-        class={SKIN_BAR}
-        style={{width: '85%', background: schemeColor(skin().pairs['chat-line']), 'border-radius': radius()}}
-      />
-      <div
-        class={`${SKIN_BAR} mt-auto w-6`}
-        style={{background: schemeColor(skin().pairs['chat-accent']), 'border-radius': radius()}}
-      />
+    <div class={`${SKIN_PREVIEW} ${skinClassName(props.name)}`} aria-hidden="true">
+      <div class={`${SKIN_BAR} w-3/5 bg-chat-border-strong`} />
+      <div class={`${SKIN_BAR} w-[85%] bg-chat-border`} />
+      <div class={`${SKIN_BAR} mt-auto w-6 bg-chat-accent`} />
     </div>
   )
 }
