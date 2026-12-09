@@ -660,5 +660,10 @@ over the robot's head.
   re-plans if the robot moved since the last plan. This lives inside `@conciv/mascot`, with no new prop.
 - Digits move at one constant speed everywhere: the speed of today's plain 54px rise in 2.2s, about 24.5px/s.
   Each flight's duration = its path length / that speed. The stagger between digits keeps them apart at that speed.
-- Reduced motion keeps today's behaviour. The planner (`path.ts`) keeps its rules: the panel stays an obstacle
-  even though the robot sits inside it, because that is what sends the digits out through the edge.
+- Reduced motion keeps today's behaviour. The panel stays an obstacle even though the robot sits inside it,
+  because that is what sends the digits out through the edge.
+- A lane more than one run (about 75px) from the robot never wins: the digits never crawl to a far edge.
+- No room (Omri, 2026-12-10): when no lane is open within one run, the digits take a short run (about 75px)
+  toward the side with more room. If the panel holds the robot (docked left, top or bottom, the phone sheet), that
+  run drifts down into the empty space beside the mascot, ending halfway between the start and the panel's bottom,
+  so it never climbs into the panel's content and never runs over the controls above the robot.

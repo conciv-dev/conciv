@@ -28,6 +28,7 @@ const MAX_RISE = 54
 const SHORTFALL_THRESHOLD = 10
 const BEND_FACTOR = 1.4
 const DIGIT_SPEED = MAX_RISE / BINARY_EMITTER_RISE_DURATION_S
+const DETOUR_RUN = MAX_RISE * BEND_FACTOR
 const ROUNDING_PRECISION = 1e9
 
 const CURVE_SAMPLE_COUNT = 60
@@ -70,9 +71,10 @@ export function detourAround(
   if (nearest === undefined) return undefined
   const runY = Math.min(start.y, Math.max(nearest.bottom + footprint.clearance, start.y - MAX_RISE))
   const lane = nearestLane(start, bounds, nearest, footprint)
+  const endY = holds(nearest, start) ? (start.y + nearest.bottom) / 2 : runY
   const corners =
     lane === undefined
-      ? runUnder(start, bounds, runY, footprint)
+      ? runUnder(start, bounds, footprint, {runY, endY})
       : [start, {x: start.x, y: runY}, {x: lane, y: runY}, {x: lane, y: climbTop(runY, bounds, footprint)}]
   return roundCorners(distinctPoints(corners)).map((point) => ({x: point.x - start.x, y: point.y - start.y}))
 }
@@ -83,6 +85,9 @@ const viewportCeiling = (bounds: EmitterBounds): EmitterRect => ({
   right: Number.POSITIVE_INFINITY,
   bottom: bounds.top,
 })
+
+const holds = (rect: EmitterRect, point: EmitterPoint): boolean =>
+  rect.left < point.x && point.x < rect.right && rect.top < point.y && point.y < rect.bottom
 
 function blocksRise(start: EmitterPoint, obstacle: EmitterRect, footprint: EmitterFootprint): boolean {
   const overhead = obstacle.left - footprint.clearance < start.x && start.x < obstacle.right + footprint.clearance
@@ -101,7 +106,7 @@ function nearestLane(
   const lanes = [
     {x: left, open: left - footprint.reach >= bounds.left},
     {x: right, open: right + footprint.reach <= bounds.right},
-  ].filter((lane) => lane.open)
+  ].filter((lane) => lane.open && Math.abs(lane.x - start.x) <= DETOUR_RUN)
   return lanes.toSorted((first, second) => Math.abs(first.x - start.x) - Math.abs(second.x - start.x))[0]?.x
 }
 
@@ -112,14 +117,13 @@ function climbTop(runY: number, bounds: EmitterBounds, footprint: EmitterFootpri
 function runUnder(
   start: EmitterPoint,
   bounds: EmitterBounds,
-  runY: number,
   footprint: EmitterFootprint,
+  levels: {runY: number; endY: number},
 ): EmitterPoint[] {
-  const run = MAX_RISE * BEND_FACTOR
-  const leftEnd = Math.max(start.x - run, bounds.left + footprint.reach)
-  const rightEnd = Math.min(start.x + run, bounds.right - footprint.reach)
+  const leftEnd = Math.max(start.x - DETOUR_RUN, bounds.left + footprint.reach)
+  const rightEnd = Math.min(start.x + DETOUR_RUN, bounds.right - footprint.reach)
   const end = rightEnd - start.x >= start.x - leftEnd ? rightEnd : leftEnd
-  return [start, {x: start.x, y: runY}, {x: end, y: runY}]
+  return [start, {x: start.x, y: levels.runY}, {x: end, y: levels.endY}]
 }
 
 function distinctPoints(points: EmitterPoint[]): EmitterPoint[] {
