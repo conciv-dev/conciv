@@ -1,4 +1,4 @@
-import {log} from '@internal/log'
+import {useLog} from '@conciv/frontend-plugin-api/host'
 import {
   batch,
   createMemo,
@@ -68,11 +68,13 @@ export function persistedHandle<T extends object>(
   },
   loads: StoreLoads,
 ) {
+  const log = useLog()
   const [loadState, setLoadState] = createSignal(createStoreLoadState<T>(input.init !== undefined))
   const settled = input.init && Promise.withResolvers<void>()
 
   void settled?.promise.catch((error: unknown) =>
-    log.debug('a store did not load; its load state and waiters have the error', {
+    log.debug({
+      message: 'a store did not load; its load state and waiters have the error',
       action: 'plugin storage',
       cause: error,
     }),
@@ -95,7 +97,7 @@ export function persistedHandle<T extends object>(
     setLoadState(next.state)
     next.effects.forEach((effect) => {
       if (effect.type === 'reject') {
-        if (effect.log) log.error('Load failed', {action: 'plugin storage', cause: effect.cause})
+        if (effect.log) log.error({message: 'Load failed', action: 'plugin storage', error: effect.cause})
 
         return settled?.reject(effect.cause)
       }
@@ -105,7 +107,9 @@ export function persistedHandle<T extends object>(
       const applied = effect.writes.map((write) => Promise.try(() => apply(write)))
       applied.forEach(
         (write) =>
-          void write.catch((cause: unknown) => log.error('Queued write failed', {action: 'plugin storage', cause})),
+          void write.catch((cause: unknown) =>
+            log.error({message: 'Queued write failed', action: 'plugin storage', error: cause}),
+          ),
       )
       void Promise.all(applied).then(
         () => settled?.resolve(),
@@ -151,6 +155,7 @@ export function loadedHandle<T>(handle: Persisted<T>, initial: T): Persisted<T, 
 }
 
 export function deferredHandle<T>(store: Accessor<Persisted<T> | undefined>, loads: StoreLoads): Persisted<T> {
+  const log = useLog()
   const machine = {state: createDeferredStoreState<Persisted<T>, T>()}
   const opened = Promise.withResolvers<Persisted<T>>()
 
@@ -165,7 +170,7 @@ export function deferredHandle<T>(store: Accessor<Persisted<T> | undefined>, loa
         effect.writes.forEach(
           (write) =>
             void Promise.try(() => forward(effect.handle, write)).catch((cause: unknown) =>
-              log.error('Queued write failed', {action: 'plugin storage', cause}),
+              log.error({message: 'Queued write failed', action: 'plugin storage', error: cause}),
             ),
         )
       }),
@@ -198,7 +203,7 @@ export function deferredHandle<T>(store: Accessor<Persisted<T> | undefined>, loa
   const loaded = opened.promise.then((inner) => whenLoaded(inner, loads))
 
   void loaded.catch((error: unknown) =>
-    log.debug('a store did not open; its waiters have the error', {action: 'plugin storage', cause: error}),
+    log.debug({message: 'a store did not open; its waiters have the error', action: 'plugin storage', cause: error}),
   )
   loads.set(handle, loaded)
 

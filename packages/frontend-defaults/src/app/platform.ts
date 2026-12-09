@@ -5,7 +5,7 @@ import type {EngineConnection, EngineConnectionTimings} from '@conciv/client'
 import type {GrabProvider} from '@conciv/grab'
 import type {WidgetApi} from '@conciv/protocol/widget'
 import type {BrowserTabId, WidgetId} from '@conciv/protocol/schema/browser-tab'
-import type {ConcivSettingsInit, LogLevel} from '@conciv/types/config-types'
+import type {ConcivSettingsInit} from '@conciv/types/config-types'
 import type {ComposedPlugin} from '../runtime/plugin/root.js'
 import type {BuiltinPlugins} from '../runtime/plugin/builtins.js'
 import type {DraftStore} from '../runtime/persistence/drafts.js'
@@ -32,7 +32,6 @@ export type Platform = {
   builtins?: BuiltinPlugins
   grabProvider?: GrabProvider
   loginCode?: string
-  logLevel?: LogLevel
   logRedact?: boolean
   widget: Deferred.Deferred<WidgetApi>
   timings?: ConcivTimings

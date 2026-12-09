@@ -37,7 +37,7 @@ export function paneAttachments(imageInput: unknown, drafts: DraftStore | null):
   return composeAttachmentAdapters([...(image ? [image] : []), TEXT_ATTACHMENT_ADAPTER])
 }
 
-export type ReturnedDraft = {text: string; files: File[]; items: DraftItem[]}
+type ReturnedDraft = {text: string; files: File[]; items: DraftItem[]}
 
 export type DraftSink = (returned: ReturnedDraft) => void
 

@@ -1,7 +1,6 @@
-import {log} from '@internal/log'
 import {onCleanup, untrack} from 'solid-js'
 import type {PluginOptions} from '@conciv/frontend-plugin-api'
-import type {Entry} from '@conciv/frontend-plugin-api/host'
+import {useLog, type Entry} from '@conciv/frontend-plugin-api/host'
 import type {BridgePluginExperimental, BridgePluginExperimentals} from './startup'
 import type {ConcivClient} from '@conciv/client'
 import {pluginDefinition} from './module'
@@ -33,6 +32,7 @@ export function PluginExperimentalLoader(props: {
   client: () => ConcivClient | undefined
   onChange: (plugins: readonly PluginExperimental[], reserved: readonly string[]) => void
 }) {
+  const log = useLog()
   const client = () => props.client()
   const initial = createPluginExperimentalState()
   const machine = {state: initial.state}
@@ -56,7 +56,7 @@ export function PluginExperimentalLoader(props: {
       machine.state = next.state
       next.effects.forEach((effect) =>
         Promise.try(() => run(effect)).catch((cause: unknown) =>
-          log.error('plugin experimental effect failed', {action: 'plugin', cause}),
+          log.error({message: 'plugin experimental effect failed', action: 'plugin', error: cause}),
         ),
       )
     } finally {
@@ -102,7 +102,7 @@ export function PluginExperimentalLoader(props: {
         effect.reserved,
       )
 
-    log.error('failed to load plugin experimentals', {action: 'plugin', cause: effect.cause})
+    log.error({message: 'failed to load plugin experimentals', action: 'plugin', error: effect.cause})
   }
 
   onCleanup(

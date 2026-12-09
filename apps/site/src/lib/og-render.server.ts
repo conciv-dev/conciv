@@ -3,7 +3,6 @@ import {buildOgTree} from './og-template'
 import {DEFAULT_DESCRIPTION} from './site-urls'
 import {clampOgText, MAX_OG_DESCRIPTION_LENGTH, MAX_OG_TITLE_LENGTH} from './og-limits'
 import {loadOgFonts} from './og-fonts.server'
-import {log} from '@internal/log'
 
 export const OG_IMAGE_CACHE_HEADERS = {
   'Cache-Control': 'public, max-age=3600',
@@ -44,7 +43,7 @@ export async function renderOgImageResponse(
     await response.ready
     return response
   } catch (error) {
-    log.error('Failed to generate OG image', {cause: error})
+    reportError(error)
     return new Response('Failed to generate OG image', {status: 500})
   }
 }

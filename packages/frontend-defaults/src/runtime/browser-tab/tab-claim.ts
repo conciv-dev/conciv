@@ -1,4 +1,4 @@
-import {log} from '@internal/log'
+import {Log} from '@internal/log'
 import {Effect, Scope} from 'effect'
 import {persistenceErrors, tabErrors} from '@conciv/errors'
 import {BrowserTabId} from '@conciv/protocol/schema/browser-tab'
@@ -33,10 +33,9 @@ function readId(storage: WebStorage | undefined, key: string): Effect.Effect<Tab
       return stored.success ? {type: 'id-read', read: 'value', tab: stored.data} : {type: 'id-read', read: 'missing'}
     }),
     Effect.catch((error) =>
-      Effect.sync((): TabClaimEvent => {
-        log.warn('the browser tab id could not be read', {action: 'persistence', cause: error})
-        return {type: 'id-read', read: 'unreadable'}
-      }),
+      Log.warn('the browser tab id could not be read', {action: 'persistence', cause: error}).pipe(
+        Effect.as<TabClaimEvent>({type: 'id-read', read: 'unreadable'}),
+      ),
     ),
   )
 }
@@ -49,10 +48,9 @@ function saveId(storage: WebStorage | undefined, key: string, id: BrowserTabId):
   }).pipe(
     Effect.as<TabClaimEvent>({type: 'id-saved', saved: 'ok'}),
     Effect.catch((error) =>
-      Effect.sync((): TabClaimEvent => {
-        log.warn('the browser tab id could not be saved', {action: 'persistence', cause: error})
-        return {type: 'id-saved', saved: 'failed'}
-      }),
+      Log.warn('the browser tab id could not be saved', {action: 'persistence', cause: error}).pipe(
+        Effect.as<TabClaimEvent>({type: 'id-saved', saved: 'failed'}),
+      ),
     ),
   )
 }
@@ -79,10 +77,9 @@ function holdLock(locks: LockManager, name: string, scope: Scope.Scope) {
       }),
     ),
     Effect.catch((error) =>
-      Effect.sync((): Claim => {
-        log.warn('the browser tab id could not be claimed', {action: 'browser tab', cause: error})
-        return 'failed'
-      }),
+      Log.warn('the browser tab id could not be claimed', {action: 'browser tab', cause: error}).pipe(
+        Effect.as<Claim>('failed'),
+      ),
     ),
   )
 }

@@ -1,4 +1,5 @@
-import {log} from '@internal/log'
+import type {Log} from 'evlog'
+import {useLog} from '@conciv/frontend-plugin-api/host'
 import {
   type Accessor,
   createContext,
@@ -68,6 +69,7 @@ export function useDialogLayer() {
 }
 
 function init(container: () => HTMLElement | undefined, stack: () => HTMLElement | undefined) {
+  const log = useLog()
   const [machine, setMachine] = createSignal(createDialogStackState<FocusReturn>())
   const [layers, setLayers] = createSignal<Layer[]>([])
   const queue: DialogStackEvent<FocusReturn, DialogRequest>[] = []
@@ -93,8 +95,8 @@ function init(container: () => HTMLElement | undefined, stack: () => HTMLElement
       const prev = machine()
       const next = transitionDialogStack(prev, event)
 
-      if (next.state !== prev) isolate(() => setMachine(next.state))
-      next.effects.forEach((effect) => isolate(() => run(effect)))
+      if (next.state !== prev) isolate(() => setMachine(next.state), log)
+      next.effects.forEach((effect) => isolate(() => run(effect), log))
     } finally {
       queue.shift()
       drain()
@@ -120,7 +122,7 @@ function init(container: () => HTMLElement | undefined, stack: () => HTMLElement
 
     setLayers((items) => items.filter((item) => item.attempt !== effect.attempt))
 
-    if (effect.notify) isolate(() => layer?.onClose?.())
+    if (effect.notify) isolate(() => layer?.onClose?.(), log)
     layer?.dispose()
   }
 
@@ -238,8 +240,10 @@ function init(container: () => HTMLElement | undefined, stack: () => HTMLElement
   }
 }
 
-function isolate(fn: () => void) {
-  void Promise.try(fn).catch((cause: unknown) => log.error('a dialog step failed', {action: 'dialog', cause}))
+function isolate(fn: () => void, log: Log) {
+  void Promise.try(fn).catch((cause: unknown) =>
+    log.error({message: 'a dialog step failed', action: 'dialog', error: cause}),
+  )
 }
 
 function captureFocus(root: Node): FocusReturn | undefined {

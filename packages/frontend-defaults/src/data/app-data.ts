@@ -1,4 +1,5 @@
-import {log} from '@internal/log'
+import {useLog} from '@conciv/frontend-plugin-api/host'
+import type {Log} from 'evlog'
 import {z} from 'zod'
 import {difference} from 'es-toolkit'
 import {ORPCError} from '@orpc/client'
@@ -94,6 +95,7 @@ export type AppData = {
   forgetGoneDrafts: (shown: readonly string[]) => Promise<void>
   forgetLocalDrafts: () => Promise<void>
   lockedOut: () => boolean
+  log: Log
   dispose: () => void
 }
 
@@ -104,6 +106,7 @@ export function makeAppData(
   lockedOut: () => boolean,
   server: () => string,
 ): AppData {
+  const log = useLog()
   const utils = makeQueryUtils(rpc)
   const client = Conciv.make(rpc, {server})
   const listKeys = [utils.sessions.list.key(), utils.sessions.search.key()]
@@ -149,7 +152,7 @@ export function makeAppData(
     },
     onError: (error, input) => {
       if (!refusedByEngine(error))
-        log.error('could not save the draft', {action: 'drafts', sessionId: input.sessionId, cause: error})
+        log.error({message: 'could not save the draft', action: 'drafts', sessionId: input.sessionId, error})
       forgetDraftSaves(input.sessionId, ['error'])
     },
     onSuccess: (answer, input) => {
@@ -220,10 +223,11 @@ export function makeAppData(
       .then(
         (meta) => meta.hidden,
         (error: unknown) => {
-          log.error('could not check the session, so its local draft stays', {
+          log.error({
+            message: 'could not check the session, so its local draft stays',
             action: 'drafts',
             sessionId,
-            cause: error,
+            error,
           })
           return false
         },
@@ -231,13 +235,13 @@ export function makeAppData(
   const forgetGoneDraft = async (sessionId: string): Promise<void> => {
     if (!drafts || !(await sessionGone(sessionId))) return
     await drafts.removeItem(sessionId).catch((error: unknown) => {
-      log.error('could not remove the local draft of a gone session', {action: 'drafts', sessionId, cause: error})
+      log.error({message: 'could not remove the local draft of a gone session', action: 'drafts', sessionId, error})
     })
   }
   const forgetGoneDrafts = async (shown: readonly string[]): Promise<void> => {
     if (!drafts) return
     const kept = await drafts.keys().catch((error: unknown) => {
-      log.error('could not list the local drafts', {action: 'drafts', cause: error})
+      log.error({message: 'could not list the local drafts', action: 'drafts', error})
       return []
     })
     await difference(kept, shown).reduce(
@@ -248,10 +252,10 @@ export function makeAppData(
   const forgetLocalDrafts = async (): Promise<void> => {
     queryClient.removeQueries({queryKey: utils.drafts.get.key()})
     removeDraftSaves((save) => !save.isPaused)
-    dropLeavingCopies()
+    dropLeavingCopies(log)
     if (!drafts) return
     await drafts.clear().catch((error: unknown) => {
-      log.error('could not empty the local draft store', {action: 'drafts', cause: error})
+      log.error({message: 'could not empty the local draft store', action: 'drafts', error})
     })
   }
   const forgetDeletedSession = (sessionId: string): void => {
@@ -289,6 +293,7 @@ export function makeAppData(
     forgetGoneDrafts,
     forgetLocalDrafts,
     lockedOut,
+    log,
     sessionDeleted: (sessionId) => queryClient.getQueryData(sessionKey(sessionId))?.hidden === true,
     dispose: () => {
       reading.abort()

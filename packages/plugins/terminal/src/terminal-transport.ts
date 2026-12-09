@@ -18,7 +18,8 @@ function caught(cause: unknown) {
 }
 
 function reportFailure(log: BaseContext['log'], ptyId: string) {
-  return (cause: unknown): void => log.error('a terminal call failed', {action: 'terminal', ptyId, cause})
+  return (cause: unknown): void =>
+    log.error({message: 'a terminal call failed', action: 'terminal', ptyId, error: cause})
 }
 
 function relayItem(item: PtyOutputItem, listener: TerminalListener): void {
