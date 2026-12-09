@@ -140,7 +140,7 @@ export function Composer(props: ComposerProps): JSX.Element {
           {() => (
             <div class={QUEUE_ROW}>
               <QueueItem.Text class="text-cap-box flex-1 min-w-0 truncate" />
-              <QueueItem.Steer class={`${QUEUE_ACTION} text-chat-accent`}>
+              <QueueItem.Steer class={`${QUEUE_ACTION} text-chat-accent-text`}>
                 <span class="text-cap-box block">Steer</span>
               </QueueItem.Steer>
               <QueueItem.Remove class={`${QUEUE_ACTION} text-chat-text-3 hover:text-chat-text`}>

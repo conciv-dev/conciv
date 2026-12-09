@@ -38,7 +38,7 @@ function StepMarker(props: {ui: InternalUi; index: number; state: StepState}): J
       fallback={
         <span
           data-state={props.state}
-          class="pad-optical-0.25 text-chat-xs text-chat-text-3 leading-inherit border border-chat-line rounded-chat-pill shrink-0 grid trans-cbb place-items-center data-current:text-chat-accent data-current:border-chat-accent"
+          class="pad-optical-0.25 text-chat-xs text-chat-text-3 leading-inherit border border-chat-line rounded-chat-pill shrink-0 grid trans-cbb place-items-center data-current:text-chat-accent-text data-current:border-chat-accent"
         >
           <span class="icon-line grid place-items-center">
             <span class="text-cap-box">{props.index}</span>
@@ -142,7 +142,7 @@ function Pane(props: ConnectPaneProps & {ui: InternalUi}): JSX.Element {
               </p>
             }
           >
-            <p role="alert" class="text-chat-sm text-chat-danger leading-relaxed">
+            <p role="alert" class="text-chat-sm text-chat-danger-text leading-relaxed">
               Local network access was blocked. Click the site icon in the address bar, allow local network access, and
               reload.
             </p>
@@ -163,7 +163,7 @@ function Pane(props: ConnectPaneProps & {ui: InternalUi}): JSX.Element {
                 </p>
               }
             >
-              <p role="status" class="text-chat-base text-chat-danger leading-inherit flex gap-2 items-center">
+              <p role="status" class="text-chat-base text-chat-danger-text leading-inherit flex gap-2 items-center">
                 <props.ui.Icon name="triangle-alert" />
                 Local network access is blocked, so your agent can't reach this tab.
               </p>
@@ -172,7 +172,7 @@ function Pane(props: ConnectPaneProps & {ui: InternalUi}): JSX.Element {
         >
           <p
             role="status"
-            class="text-chat-md text-chat-accent leading-inherit font-semibold flex gap-2 items-center anim-rise"
+            class="text-chat-md text-chat-accent-text leading-inherit font-semibold flex gap-2 items-center anim-rise"
           >
             <props.ui.Icon name="check" />
             Agent connected

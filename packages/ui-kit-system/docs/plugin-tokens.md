@@ -10,7 +10,7 @@ There is no per-plugin theme override. Never key off a skin class: `.chat-skin-t
 
 ## Colour tokens
 
-The closed set: these 26 colours resolve under every skin and follow the active colour scheme on their own.
+The closed set: these 30 colours resolve under every skin and follow the active colour scheme on their own.
 
 | token | meaning |
 | --- | --- |
@@ -22,10 +22,14 @@ The closed set: these 26 colours resolve under every skin and follow the active 
 | `--chat-text` | Body text. |
 | `--chat-text-secondary` | Labels, secondary prose, verbs, frame text. |
 | `--chat-text-muted` | Metadata, timestamps, microlabels, hints. |
-| `--chat-accent` | Brand accent: text, icons, solid fills, links, the focus ring and a selected edge. |
-| `--chat-danger` | Error: text, icons, solid fills, and the border of a field in error. |
-| `--chat-success` | Success: text, icons and solid fills. |
-| `--chat-warn` | Warning: text, icons and solid fills. |
+| `--chat-accent` | Brand accent: icons, solid fills, the focus ring and a selected edge. Never text. |
+| `--chat-accent-text` | Text in the accent color: links, code keywords, accent labels and badge text on `chat-accent-soft`. Generated from the anchor; a skin never sets it. |
+| `--chat-danger` | Error: icons, solid fills and the border of a field in error. Never text. |
+| `--chat-danger-text` | Text in the danger color: error messages, deleted lines and badge text on `chat-danger-soft`. Generated from the anchor; a skin never sets it. |
+| `--chat-success` | Success: icons and solid fills. Never text. |
+| `--chat-success-text` | Text in the success color: code strings, inserted lines, success labels and badge text on `chat-success-soft`. Generated from the anchor; a skin never sets it. |
+| `--chat-warn` | Warning: icons and solid fills. Never text. |
+| `--chat-warn-text` | Text in the warn color: warnings, permission labels and badge text on `chat-warn-soft`. Generated from the anchor; a skin never sets it. |
 | `--chat-on-color` | Text and icons on any solid status fill. |
 | `--chat-shadow-sm` | Tight elevation for small controls. |
 | `--chat-shadow-lg` | Wide elevation for floating surfaces. |
@@ -87,6 +91,10 @@ Used as `bg-*`, `text-*`, `border-*`.
 | `chat-danger` | `var(--chat-danger)` |
 | `chat-success` | `var(--chat-success)` |
 | `chat-warn` | `var(--chat-warn)` |
+| `chat-accent-text` | `var(--chat-accent-text)` |
+| `chat-danger-text` | `var(--chat-danger-text)` |
+| `chat-success-text` | `var(--chat-success-text)` |
+| `chat-warn-text` | `var(--chat-warn-text)` |
 | `chat-on-color` | `var(--chat-on-color)` |
 | `chat-syntax-function` | `var(--chat-syntax-function)` |
 | `chat-syntax-constant` | `var(--chat-syntax-constant)` |

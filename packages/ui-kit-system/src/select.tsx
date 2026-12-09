@@ -16,7 +16,7 @@ const TRIGGER =
 const CONTENT =
   'hidden data-open:flex data-open:anim-popup-in flex-col gap-0.5 z-2147483647 min-w-$reference-width max-h-60 overflow-y-auto rounded-chat-surface-md bg-chat-panel text-chat-text border border-chat-line shadow-chat-lg p-1 text-chat-md optical-inset-2 font-chat focus-visible:outline-none'
 const ITEM =
-  'flex items-center justify-between pad-optical-2 svg:icon-line rounded-chat-surface-sm text-chat-md text-chat-text-2 cursor-pointer select-none outline-none data-highlighted:bg-chat-fill-strong data-highlighted:text-chat-text data-checked:text-chat-accent data-disabled:opacity-50 data-disabled:cursor-not-allowed'
+  'flex items-center justify-between pad-optical-2 svg:icon-line rounded-chat-surface-sm text-chat-md text-chat-text-2 cursor-pointer select-none outline-none data-highlighted:bg-chat-fill-strong data-highlighted:text-chat-text data-checked:text-chat-accent-text data-disabled:opacity-50 data-disabled:cursor-not-allowed'
 const ITEM_GROUP_LABEL = 'py-1.5 px-optical-inset text-chat-xs font-chat text-chat-text-3 uppercase tracking-wide'
 const LABEL = 'text-chat-sm text-chat-text-2 font-chat'
 

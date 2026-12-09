@@ -469,7 +469,7 @@ const routeManifestCard: Card = (ui, logo) => (props) => {
               {(route) => (
                 <CardRow>
                   <ui.TruncatedText class="text-chat-text-2 flex-1 min-w-0" text={route.path} />
-                  <span class="text-chat-accent tracking-wider shrink-0 w-16 uppercase">
+                  <span class="text-chat-accent-text tracking-wider shrink-0 w-16 uppercase">
                     {route.dynamic ? 'dynamic' : ''}
                   </span>
                   <span class="text-chat-xs text-chat-text-3 tracking-wider shrink-0 w-14 uppercase">{route.kind}</span>

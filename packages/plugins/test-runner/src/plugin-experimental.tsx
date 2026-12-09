@@ -114,10 +114,10 @@ function Failure(props: Actions & {error: TestError}): JSX.Element {
   return (
     <div class="flex flex-col gap-2">
       <div class="flex flex-col gap-1.5 min-w-0">
-        <p class="text-cap-box text-chat-micro text-chat-danger leading-none tracking-widest font-chat-mono uppercase">
+        <p class="text-cap-box text-chat-micro text-chat-danger-text leading-none tracking-widest font-chat-mono uppercase">
           {location()}
         </p>
-        <p class="text-chat-xs text-chat-danger leading-normal font-chat-mono whitespace-pre-wrap break-anywhere">
+        <p class="text-chat-xs text-chat-danger-text leading-normal font-chat-mono whitespace-pre-wrap break-anywhere">
           {props.error.message}
         </p>
       </div>

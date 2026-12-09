@@ -18,13 +18,13 @@ export const OUTCOME_TONE: Record<
   NonNullable<ToolResultPart['outcome']> | 'error',
   {text: string; dot: StatusDotTone}
 > = {
-  error: {text: 'text-chat-danger', dot: 'danger'},
-  denied: {text: 'text-chat-warn', dot: 'warn'},
+  error: {text: 'text-chat-danger-text', dot: 'danger'},
+  denied: {text: 'text-chat-warn-text', dot: 'warn'},
   cancelled: {text: 'text-chat-dim', dot: 'dim'},
 }
 
 export const DANGER_TEXT_CLASS =
-  'text-chat-xs leading-chat-gutter whitespace-pre-wrap wrap-anywhere text-chat-danger font-chat-mono'
+  'text-chat-xs leading-chat-gutter whitespace-pre-wrap wrap-anywhere text-chat-danger-text font-chat-mono'
 
 export const FILE_HEADER_CSS =
   '[data-diffs-header=default]{box-sizing:border-box;block-size:2rem;min-height:0;padding-inline:0.75rem 0.25rem;background-color:var(--chat-fill);border-block-end:1px solid var(--chat-line-soft);color:var(--chat-text-2);font-size:var(--chat-text-xs);font-family:var(--chat-mono)}[data-diffs-header]~[data-file] [data-code],[data-diffs-header]~[data-diff] [data-code]{padding-top:var(--diffs-gap-block,var(--diffs-gap-fallback))}'

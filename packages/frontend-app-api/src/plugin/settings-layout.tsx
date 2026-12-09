@@ -61,7 +61,7 @@ export function Group(props: GroupProps): JSX.Element {
         <div class={SECTION_HEAD}>
           <div class={SECTION_TEXT}>
             <span class={HEADLINE}>
-              <h3 id={titleId} class={`${SECTION_TITLE} ${props.danger ? '!text-chat-danger' : ''}`}>
+              <h3 id={titleId} class={`${SECTION_TITLE} ${props.danger ? '!text-chat-danger-text' : ''}`}>
                 {props.title}
               </h3>
             </span>

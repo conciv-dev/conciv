@@ -66,12 +66,12 @@ function failureMessage(failure: Failure): string {
 
 const VALUE_TONE: Record<FieldTone, string> = {
   default: 'text-chat-target',
-  danger: 'text-chat-danger',
+  danger: 'text-chat-danger-text',
 }
 
 const OP_TAG_TONE: Record<FieldTone, string> = {
   default: 'text-chat-microlabel',
-  danger: 'text-chat-danger',
+  danger: 'text-chat-danger-text',
 }
 
 const MICROLABEL = 'text-chat-micro font-chat-mono uppercase tracking-wider'

@@ -30,12 +30,12 @@ const chip = cva(
       {
         kind: 'field',
         tone: 'success',
-        class: 'bg-chat-success/10 border border-chat-success/42 text-chat-success',
+        class: 'bg-chat-success/10 border border-chat-success/42 text-chat-success-text',
       },
       {
         kind: 'field',
         tone: 'danger',
-        class: 'bg-chat-danger/10 border border-chat-danger-line text-chat-danger',
+        class: 'bg-chat-danger/10 border border-chat-danger-line text-chat-danger-text',
       },
       {
         kind: 'pill',
@@ -45,17 +45,17 @@ const chip = cva(
       {
         kind: 'pill',
         tone: 'accent',
-        class: 'bg-chat-sunken border border-chat-accent/45 text-chat-accent',
+        class: 'bg-chat-sunken border border-chat-accent/45 text-chat-accent-text',
       },
       {
         kind: 'pill',
         tone: 'success',
-        class: 'bg-chat-sunken border border-chat-success/45 text-chat-success',
+        class: 'bg-chat-sunken border border-chat-success/45 text-chat-success-text',
       },
       {
         kind: 'pill',
         tone: 'danger',
-        class: 'bg-chat-sunken border border-chat-danger-line text-chat-danger',
+        class: 'bg-chat-sunken border border-chat-danger-line text-chat-danger-text',
       },
     ],
     defaultVariants: {kind: 'field', tone: 'neutral', compact: false},

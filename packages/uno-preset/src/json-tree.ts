@@ -62,7 +62,7 @@ ${s} [data-kind=colon],
 ${s} [data-kind=preview-text]{color:var(--chat-text-3)}
 ${s} [data-type=string]{color:var(--chat-accent-link)}
 ${s} [data-type=number],
-${s} [data-type=boolean]{color:var(--chat-success)}
+${s} [data-type=boolean]{color:var(--chat-success-text)}
 
 ${s} svg{width:.75rem;height:.75rem;flex-shrink:0}
 `

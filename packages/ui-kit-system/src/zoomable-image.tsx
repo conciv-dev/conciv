@@ -12,7 +12,7 @@ const ACTUAL_BUTTON = `!flex mx-auto w-max !cursor-zoom-out ${FOCUS_RING}`
 const FIT_IMAGE = 'block w-auto h-auto max-w-full max-h-viewport-loose'
 const ACTUAL_IMAGE = 'block w-auto h-auto max-w-none'
 const FOOTER = 'flex justify-end'
-const FAILED = 'text-chat-danger text-chat-sm break-words'
+const FAILED = 'text-chat-danger-text text-chat-sm break-words'
 
 export function ZoomableImage(props: {
   src: string

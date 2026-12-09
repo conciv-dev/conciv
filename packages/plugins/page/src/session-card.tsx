@@ -55,7 +55,7 @@ const HEAD_SPACER = 'flex-1 min-w-0 flex items-center max-h-1lh'
 const HEAD_URL = 'hidden @md:inline-flex anim-combo flex-1'
 const HEAD_STATE =
   'hidden @xs:grid flex-none min-w-9ch justify-items-end whitespace-nowrap font-chat-mono text-chat-xs leading-inherit'
-const HEAD_STATE_LIVE = 'text-cap-box text-chat-accent'
+const HEAD_STATE_LIVE = 'text-cap-box text-chat-accent-text'
 const HEAD_STATE_SETTLED = 'text-cap-box text-chat-text-3'
 const ACTING_LABEL = 'acting'
 const RAIL_COLUMNS = {'grid-template-columns': 'auto minmax(5rem, max-content) 1fr minmax(0, max-content)'}
@@ -85,12 +85,12 @@ const GLYPH_ICON = 'icon-line inline-flex items-center justify-center'
 const ROW_VERB =
   'inline-flex items-center gap-1 font-chat-mono text-chat-xs leading-inherit transition-color duration-140 ease-chat'
 const ROW_VERB_NEUTRAL = `${ROW_VERB} text-chat-text-3 group-hover:text-chat-text-2`
-const ROW_VERB_DONE = `${ROW_VERB} text-chat-success`
-const ROW_VERB_ERROR = `${ROW_VERB} text-chat-danger`
+const ROW_VERB_DONE = `${ROW_VERB} text-chat-success-text`
+const ROW_VERB_ERROR = `${ROW_VERB} text-chat-danger-text`
 const ROW_VERB_LABEL = 'min-w-0 truncate whitespace-nowrap text-cap-box'
 const TARGET = 'flex-1 min-w-0 truncate text-cap-box text-chat-sm leading-inherit'
 const ROW_TARGET = `${TARGET} text-chat-text`
-const ROW_TARGET_ERROR = `${TARGET} text-chat-danger`
+const ROW_TARGET_ERROR = `${TARGET} text-chat-danger-text`
 const ROW_TARGET_ABORTED = `${TARGET} text-chat-text-3`
 const ROW_TARGET_ACTIVE = `${TARGET} ${SHIMMER}`
 const ROW_VALUE = 'hidden @sm:inline-flex anim-combo min-w-0 leading-none'

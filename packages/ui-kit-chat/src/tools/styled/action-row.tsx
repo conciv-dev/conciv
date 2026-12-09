@@ -9,7 +9,7 @@ const actionButton = cva(
     variants: {
       intent: {
         neutral: 'text-chat-text-2',
-        deny: 'text-chat-text-2 hover:text-chat-danger',
+        deny: 'text-chat-text-2 hover:text-chat-danger-text',
         allow: '',
       },
     },

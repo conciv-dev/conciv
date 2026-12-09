@@ -1,8 +1,9 @@
 import {fileURLToPath} from 'node:url'
 import {renderPluginContractDoc, renderSkinContractDoc} from './contract-docs.ts'
-import {anchorEntries, renderRule, skinSelectors} from '../skin-contract.ts'
+import {anchorEntries, renderRule, skinSelectors, type Skin} from '../skin-contract.ts'
 import {DERIVED_TOKENS, LEGACY_TOKENS} from '../derived-tokens.ts'
 import {ALL_SKINS, BASE_SKIN, OVERLAY_SKINS} from './generated-skins.ts'
+import {textStepEntries} from './text-step.ts'
 
 const ROOT_SELECTORS = [':host', ':root']
 
@@ -13,11 +14,15 @@ function sharedEntries(): [string, string][] {
   return [...derived, ...Object.entries(LEGACY_TOKENS)]
 }
 
+function skinEntries(skin: Skin): [string, string][] {
+  return [...anchorEntries(skin), ...textStepEntries(skin)]
+}
+
 function renderTokensCss(): string {
   const rules = [
     `${ROOT_SELECTORS.join(',\n')} {\n  color-scheme: light dark;\n}\n`,
-    renderRule([...ROOT_SELECTORS, ...skinSelectors(BASE_SKIN)], anchorEntries(BASE_SKIN)),
-    ...OVERLAY_SKINS.map((skin) => renderRule(skinSelectors(skin), anchorEntries(skin))),
+    renderRule([...ROOT_SELECTORS, ...skinSelectors(BASE_SKIN)], skinEntries(BASE_SKIN)),
+    ...OVERLAY_SKINS.map((skin) => renderRule(skinSelectors(skin), skinEntries(skin))),
     renderRule([...ROOT_SELECTORS, ...ALL_SKINS.flatMap(skinSelectors)], sharedEntries()),
   ]
   return `${rules.join('\n')}\n${SCHEME_RULES}\n`

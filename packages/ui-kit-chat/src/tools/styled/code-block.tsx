@@ -70,7 +70,7 @@ const HEADER_ROW_FOLD = 'peer box-border flex items-center min-w-0 pad-optical-1
 const HEADER_ROW = `${HEADER_ROW_FOLD} border-b border-chat-line`
 const HEADER_TEXT: Record<CodeBlockTone, string> = {
   normal: 'text-cap-box flex-1 min-w-0 text-chat-xs leading-4 font-chat-mono text-chat-text-2',
-  error: 'text-cap-box flex-1 min-w-0 text-chat-xs leading-4 font-chat-mono text-chat-danger',
+  error: 'text-cap-box flex-1 min-w-0 text-chat-xs leading-4 font-chat-mono text-chat-danger-text',
 }
 const TITLE_ROW = 'flex flex-1 min-w-0 items-center gap-1.5 text-chat-text-3'
 const TITLE_TRIGGER = `group/row ${TITLE_ROW} self-stretch text-start cursor-pointer select-none ${FOCUS_INSET}`

@@ -47,7 +47,7 @@ const TIME_FORMAT = new Intl.DateTimeFormat(undefined, {hour: '2-digit', minute:
 const CONSOLE_LIST = `p-0 list-none block w-full max-h-55 overflow-auto text-chat-xs leading-inherit ${SUNKEN_SURFACE}`
 const LEVEL = 'text-cap-box text-chat-xs leading-inherit flex-none w-10 uppercase font-chat-mono'
 const LEVEL_QUIET = `${LEVEL} text-chat-text-3`
-const LEVEL_DANGER = `${LEVEL} text-chat-danger`
+const LEVEL_DANGER = `${LEVEL} text-chat-danger-text`
 const TIME = 'text-cap-box text-chat-xs leading-inherit flex-none text-chat-text-3 font-chat-mono tabular-nums'
 const TEXT =
   'text-cap-box text-chat-sm leading-inherit flex-1 min-w-0 whitespace-pre-wrap text-chat-text font-chat-mono wrap-anywhere'

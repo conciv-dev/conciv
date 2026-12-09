@@ -126,7 +126,7 @@ function TextStates() {
           onInput={(event) => setState('bio', event.currentTarget.value)}
         />
         <Show when={state.bio.length > 0}>
-          <span class={COUNTER} classList={{'text-chat-danger': state.bio.length > NOTE_LIMIT}}>
+          <span class={COUNTER} classList={{'text-chat-danger-text': state.bio.length > NOTE_LIMIT}}>
             {`${COUNT_FORMAT.format(state.bio.length)} / ${COUNT_FORMAT.format(NOTE_LIMIT)}`}
           </span>
         </Show>

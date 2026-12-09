@@ -91,11 +91,14 @@ export const SKIN_ANCHOR_DOCS: Record<SkinAnchorName, AnchorDoc> = {
   'chat-text-muted': {group: 'text', description: 'Metadata, timestamps, microlabels, hints.'},
   'chat-accent': {
     group: 'status',
-    description: 'Brand accent: text, icons, solid fills, links, the focus ring and a selected edge.',
+    description: 'Brand accent: icons, solid fills, the focus ring and a selected edge. Never text.',
   },
-  'chat-danger': {group: 'status', description: 'Error: text, icons, solid fills, and the border of a field in error.'},
-  'chat-success': {group: 'status', description: 'Success: text, icons and solid fills.'},
-  'chat-warn': {group: 'status', description: 'Warning: text, icons and solid fills.'},
+  'chat-danger': {
+    group: 'status',
+    description: 'Error: icons, solid fills and the border of a field in error. Never text.',
+  },
+  'chat-success': {group: 'status', description: 'Success: icons and solid fills. Never text.'},
+  'chat-warn': {group: 'status', description: 'Warning: icons and solid fills. Never text.'},
   'chat-on-color': {group: 'status', description: 'Text and icons on any solid status fill.'},
   'chat-shadow-sm': {group: 'shadows', description: 'Tight elevation for small controls.'},
   'chat-shadow-lg': {group: 'shadows', description: 'Wide elevation for floating surfaces.'},
@@ -126,6 +129,30 @@ export const SKIN_ANCHOR_DOCS: Record<SkinAnchorName, AnchorDoc> = {
       'Spacing base unit of the conversation surfaces (thread and composer). Stay within roughly 8% of 0.25rem; text sizes ride the font scale and do not shrink with it.',
   },
 }
+
+export const TEXT_STEP_ANCHORS = ['chat-accent', 'chat-danger', 'chat-success', 'chat-warn'] as const
+
+type TextStepAnchorName = (typeof TEXT_STEP_ANCHORS)[number]
+
+export function textStepName(anchor: TextStepAnchorName): string {
+  return `${anchor}-text`
+}
+
+const TEXT_STEP_USES: Record<TextStepAnchorName, string> = {
+  'chat-accent': 'links, code keywords, accent labels and badge text on `chat-accent-soft`',
+  'chat-danger': 'error messages, deleted lines and badge text on `chat-danger-soft`',
+  'chat-success': 'code strings, inserted lines, success labels and badge text on `chat-success-soft`',
+  'chat-warn': 'warnings, permission labels and badge text on `chat-warn-soft`',
+}
+
+export const TEXT_STEP_DOCS: Record<string, {description: string}> = Object.fromEntries(
+  TEXT_STEP_ANCHORS.map((anchor): [string, {description: string}] => [
+    textStepName(anchor),
+    {
+      description: `Text in the ${anchor.slice('chat-'.length)} color: ${TEXT_STEP_USES[anchor]}. Generated from the anchor; a skin never sets it.`,
+    },
+  ]),
+)
 
 export const SKIN_CLASS_PREFIX = 'chat-skin-'
 

@@ -16,7 +16,7 @@ import {useBuiltinPlugin, usePluginManager, useReservedPlugins} from './root'
 import {widgetPluginErrors} from '@conciv/errors'
 
 const STATUS = 'text-chat-xs text-chat-text-2'
-const FAILURE = 'font-chat-mono text-chat-xs text-chat-danger whitespace-pre-wrap break-words'
+const FAILURE = 'font-chat-mono text-chat-xs text-chat-danger-text whitespace-pre-wrap break-words'
 
 type PluginRows = ReturnType<typeof createPluginRows>
 
@@ -192,7 +192,7 @@ function OwnServerPlugins(props: {rows: PluginRows}) {
           <>
             <For each={errors()}>{(failed) => <PluginError error={failed.error} fix={failed.fix} />}</For>
             <Show when={state() === 'reserved'}>
-              <span class="text-chat-danger">Not loaded. A built-in plugin already uses this ID.</span>
+              <span class="text-chat-danger-text">Not loaded. A built-in plugin already uses this ID.</span>
             </Show>
           </>
         }

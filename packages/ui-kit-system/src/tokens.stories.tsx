@@ -5,7 +5,13 @@ import {Dynamic} from 'solid-js/web'
 import {expect, within} from 'storybook/test'
 import manifest from './token-manifest.json' with {type: 'json'}
 import {DERIVED_TOKENS} from './derived-tokens.js'
-import {SKIN_ANCHOR_DOCS, skinClassName, type SkinAnchorGroup, type SkinAnchorName} from './skin-contract.js'
+import {
+  SKIN_ANCHOR_DOCS,
+  TEXT_STEP_DOCS,
+  skinClassName,
+  type SkinAnchorGroup,
+  type SkinAnchorName,
+} from './skin-contract.js'
 
 const meta: Meta = {title: 'Foundations/Tokens'}
 export default meta
@@ -23,6 +29,7 @@ const GROUP_SECTIONS: Partial<Record<SkinAnchorGroup, Section>> = {
 }
 
 const SOFT_SUFFIX = '-soft'
+const TEXT_STEP_SUFFIX = '-text'
 
 type Theme = {skin: 'conciv' | 'terminal'; scheme: 'light' | 'dark'}
 
@@ -57,6 +64,7 @@ function isAnchorName(token: string): token is SkinAnchorName {
 
 function readSection(token: string): Section | undefined {
   if (isAnchorName(token)) return GROUP_SECTIONS[SKIN_ANCHOR_DOCS[token].group]
+  if (Object.hasOwn(TEXT_STEP_DOCS, token)) return 'Status'
   if (token.startsWith('chat-border')) return 'Borders'
   if (token.endsWith(SOFT_SUFFIX)) return 'Status'
   return 'Backgrounds'
@@ -64,7 +72,7 @@ function readSection(token: string): Section | undefined {
 
 function readDescription(token: string): string {
   if (isAnchorName(token)) return SKIN_ANCHOR_DOCS[token].description
-  return DERIVED_TOKENS[token]?.description ?? ''
+  return TEXT_STEP_DOCS[token]?.description ?? DERIVED_TOKENS[token]?.description ?? ''
 }
 
 function oklch(tone: Tone, paint: Paint & {alpha?: number}): string {
@@ -137,7 +145,7 @@ function BorderBox(props: {token: string; class: string}) {
 
 type SampleProps = {token: string; theme: Theme}
 
-type Drawing = 'background' | 'text' | 'border' | 'status' | 'soft' | 'on-color' | 'syntax' | 'elevation'
+type Drawing = 'background' | 'text' | 'border' | 'status' | 'text-step' | 'soft' | 'on-color' | 'syntax' | 'elevation'
 
 function readDrawing(token: string, section: Section | undefined): Drawing {
   if (section === 'Text') return 'text'
@@ -146,6 +154,7 @@ function readDrawing(token: string, section: Section | undefined): Drawing {
   if (section === 'Elevation') return 'elevation'
   if (section !== 'Status') return 'background'
   if (token === 'chat-on-color') return 'on-color'
+  if (Object.hasOwn(TEXT_STEP_DOCS, token)) return 'text-step'
   return token.endsWith(SOFT_SUFFIX) ? 'soft' : 'status'
 }
 
@@ -187,7 +196,21 @@ function SoftSample(props: SampleProps) {
       property="background-color"
       class="text-chat-xs px-1.5 py-0.5 border border-chat-border rounded-chat-chip border-solid"
     >
-      <span style={{color: `var(--${props.token.slice(0, -SOFT_SUFFIX.length)})`}}>Badge</span>
+      <span style={{color: `var(--${props.token.slice(0, -SOFT_SUFFIX.length)}${TEXT_STEP_SUFFIX})`}}>Badge</span>
+    </Swatch>
+  )
+}
+
+function TextStepSample(props: SampleProps) {
+  const anchor = () => props.token.slice(0, -TEXT_STEP_SUFFIX.length)
+  return (
+    <Swatch token={props.token} theme={props.theme} property="color" class="text-chat-xs flex flex-col">
+      <SampleRow class="bg-chat-canvas" label="canvas" />
+      <SampleRow class="bg-chat-surface" label="surface" />
+      <SampleRow class="bg-chat-sunken" label="sunken" />
+      <div class="px-1.5 py-0.5" style={{'background-color': `var(--${anchor()}${SOFT_SUFFIX})`}}>
+        Aa soft
+      </div>
     </Swatch>
   )
 }
@@ -197,15 +220,9 @@ function StatusSample(props: SampleProps) {
     <Swatch
       token={props.token}
       theme={props.theme}
-      property="color"
-      class="text-chat-xs flex flex-col gap-1 items-start"
+      property="border-color"
+      class="text-chat-xs p-1 border rounded-chat-sm border-solid flex flex-col gap-1 items-start"
     >
-      <span
-        class="px-1.5 py-0.5 border border-chat-border rounded-chat-chip border-solid"
-        style={{'background-color': `var(--${props.token}${SOFT_SUFFIX})`}}
-      >
-        Badge
-      </span>
       <span
         class="text-chat-on-color px-2 py-0.5 rounded-chat-sm"
         style={{'background-color': `var(--${props.token})`}}
@@ -224,8 +241,8 @@ function SyntaxSample(props: SampleProps) {
       property="color"
       class="text-chat-xs font-chat-mono px-1.5 py-1 rounded-chat-sm bg-chat-sunken"
     >
-      <span class="text-chat-accent">const</span> {props.token.replace('chat-syntax-', '')}{' '}
-      <span class="text-chat-text-muted">=</span> <span class="text-chat-success">'ok'</span>
+      <span class="text-chat-accent-text">const</span> {props.token.replace('chat-syntax-', '')}{' '}
+      <span class="text-chat-text-muted">=</span> <span class="text-chat-success-text">'ok'</span>
     </Swatch>
   )
 }
@@ -257,6 +274,7 @@ const DRAWINGS: Record<Drawing, Component<SampleProps>> = {
   text: TextSample,
   border: BorderSample,
   status: StatusSample,
+  'text-step': TextStepSample,
   soft: SoftSample,
   'on-color': OnColorSample,
   syntax: SyntaxSample,

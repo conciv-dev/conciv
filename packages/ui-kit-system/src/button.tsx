@@ -28,7 +28,7 @@ export const buttonClass = cva(
         danger: 'border-transparent bg-chat-danger text-chat-on-accent hover:opacity-90',
         'accent-soft': 'border-chat-accent-line bg-chat-accent-08 text-chat-text hover:bg-chat-accent-20',
         'outline-danger':
-          'border-chat-line-2 bg-transparent text-chat-text hover:border-chat-danger hover:text-chat-danger hover:bg-transparent',
+          'border-chat-line-2 bg-transparent text-chat-text hover:border-chat-danger hover:text-chat-danger-text hover:bg-transparent',
         panel: 'border-chat-line bg-chat-panel text-chat-text hover:bg-chat-fill-strong',
         link: 'border-transparent bg-transparent text-chat-accent-link underline underline-offset-3 hover:text-chat-accent-hi',
         plain: 'border-transparent bg-transparent',

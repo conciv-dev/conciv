@@ -169,7 +169,7 @@ function HighlightInspector(props: HighlightOptions & {onExit: () => void}): JSX
                 class={`${LABEL}  ${glide}`}
                 style={{transform: `translate(${hovered().rect.left}px, ${hovered().rect.top}px) translateY(-100%)`}}
               >
-                <span class="text-cap-box text-chat-accent font-semibold">{`<${hovered().tag}>`}</span>
+                <span class="text-cap-box text-chat-accent-text font-semibold">{`<${hovered().tag}>`}</span>
                 <Show when={hovered().file}>
                   <span class="text-cap-box text-chat-text-2 text-ellipsis overflow-hidden">{hovered().file}</span>
                 </Show>

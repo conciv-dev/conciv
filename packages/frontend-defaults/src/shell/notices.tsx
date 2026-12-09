@@ -65,8 +65,8 @@ const DISMISS = 'shrink-0 size-5 rounded-chat-pill'
 
 const TONE_INFO = 'border-chat-line bg-chat-fill text-chat-text-2'
 const TONE_SUCCESS = 'border-chat-success-18 bg-chat-fill text-chat-text-2'
-const TONE_WARN = 'border-chat-warn-20 bg-chat-fill text-chat-warn'
-const TONE_DANGER = 'border-chat-danger-line bg-chat-danger-10 text-chat-danger'
+const TONE_WARN = 'border-chat-warn-20 bg-chat-fill text-chat-warn-text'
+const TONE_DANGER = 'border-chat-danger-line bg-chat-danger-10 text-chat-danger-text'
 
 function toneClass(type: string | undefined): string {
   if (type === 'success') return TONE_SUCCESS

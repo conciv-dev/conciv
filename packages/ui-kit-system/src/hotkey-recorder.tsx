@@ -31,7 +31,7 @@ const CAPTURE =
 const MODIFIERS = 'flex items-center gap-1'
 const MODIFIER =
   'inline-grid place-items-center min-w-8 pad-optical-1.75 rounded-chat-surface-sm bg-transparent border border-chat-line-2 font-chat-mono text-chat-xs text-chat-text-2 cursor-pointer trans-cbb focus-ring data-on:bg-chat-accent data-on:border-chat-accent data-on:text-chat-on-accent'
-const WARNING = 'flex items-start gap-1.5 text-chat-sm leading-snug text-chat-warn'
+const WARNING = 'flex items-start gap-1.5 text-chat-sm leading-snug text-chat-warn-text'
 const ACTIONS = 'flex items-center justify-end gap-1.5'
 
 const MODIFIER_ORDER: CanonicalModifier[] = ['Meta', 'Control', 'Alt', 'Shift']

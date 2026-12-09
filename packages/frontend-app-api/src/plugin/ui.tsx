@@ -97,7 +97,12 @@ const MENU_CONTENT = 'w-max max-w-viewport-inset'
 const COLLAPSIBLE_TRIGGER =
   'text-chat-sm leading-inherit text-chat-text-3 w-fit cursor-pointer focus-ring trans-color-bg hover:text-chat-text-2'
 
-const subtitleTone = {default: '', muted: 'text-chat-text-3', warning: 'text-chat-warn', danger: 'text-chat-danger'}
+const subtitleTone = {
+  default: '',
+  muted: 'text-chat-text-3',
+  warning: 'text-chat-warn-text',
+  danger: 'text-chat-danger-text',
+}
 
 const stillDot: Record<InternalStatusDotProps['tone'], StatusDotTone | undefined> = {
   neutral: 'idle',

@@ -27,7 +27,7 @@ const EDGE_CHEVRON: Record<TriggerEdge, string> = {
 }
 const EDGE_SPINNER = 'size-3 anim-tool-spin'
 const EDGE_COUNT =
-  'inline-flex min-w-3.5 items-center justify-center rounded-chat-pill bg-chat-panel text-chat-accent pad-optical-1 font-chat text-chat-micro font-semibold tabular-nums'
+  'inline-flex min-w-3.5 items-center justify-center rounded-chat-pill bg-chat-panel text-chat-accent-text pad-optical-1 font-chat text-chat-micro font-semibold tabular-nums'
 const EDGE_COUNT_DIGITS = 'block text-cap-box'
 const EDGE_LOCK_SHOWN = 'edge-lock-track edge-lock-shown'
 const EDGE_LOCK_GONE = 'edge-lock-track edge-lock-gone'

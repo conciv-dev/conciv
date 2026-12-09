@@ -1,6 +1,6 @@
 import {readFileSync} from 'node:fs'
 import {generatedOutputs} from './generated-outputs.ts'
-import {SKIN_SCHEME_ANCHORS, SKIN_SHADOW_ANCHORS} from '../skin-contract.ts'
+import {SKIN_SCHEME_ANCHORS, SKIN_SHADOW_ANCHORS, TEXT_STEP_DOCS} from '../skin-contract.ts'
 import {DERIVED_COLOR_TOKENS, LEGACY_TOKENS} from '../derived-tokens.ts'
 import manifest from '../token-manifest.json' with {type: 'json'}
 
@@ -30,6 +30,7 @@ function manifestErrors(tokensCss: string): string[] {
     ...SKIN_SCHEME_ANCHORS,
     ...SKIN_SHADOW_ANCHORS,
     ...Object.keys(DERIVED_COLOR_TOKENS),
+    ...Object.keys(TEXT_STEP_DOCS),
   ])
   const listedColors = new Set(manifest.color)
   const missingColors = [...expectedColors].filter((name) => !listedColors.has(name))
@@ -39,10 +40,13 @@ function manifestErrors(tokensCss: string): string[] {
       'Declared --chat-* names not in the manifest (color + other):',
       unlisted.toSorted().map((name) => `    - not in manifest: ${name}`),
     ),
-    ...listSection('The manifest color list differs from the skin anchors plus the derived color tokens:', [
-      ...missingColors.toSorted().map((name) => `    - missing: ${name}`),
-      ...extraColors.toSorted().map((name) => `    - extra: ${name}`),
-    ]),
+    ...listSection(
+      'The manifest color list differs from the skin anchors, the derived color tokens and the text steps:',
+      [
+        ...missingColors.toSorted().map((name) => `    - missing: ${name}`),
+        ...extraColors.toSorted().map((name) => `    - extra: ${name}`),
+      ],
+    ),
   ]
 }
 

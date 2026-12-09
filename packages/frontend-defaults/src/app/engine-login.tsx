@@ -238,7 +238,7 @@ export function EngineLoginDialog(props: {
             }
           />
           <div class="grid min-h-2lh text-sm">
-            <p role="alert" class="col-start-1 row-start-1 text-chat-danger">
+            <p role="alert" class="col-start-1 row-start-1 text-chat-danger-text">
               {alerting() ? notice() : ''}
             </p>
             <p role="status" class="col-start-1 row-start-1 text-chat-text-2">

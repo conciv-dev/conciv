@@ -107,6 +107,7 @@
     "@solidjs/testing-library": "catalog:",
     "@types/node": "catalog:",
     "@unocss/postcss": "catalog:",
+    "colorjs.io": "catalog:",
     "postcss": "catalog:",
     "solid-js": "catalog:",
     "storybook": "catalog:",

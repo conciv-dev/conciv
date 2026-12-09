@@ -6,7 +6,7 @@ const NOTE_ROW = 'text-chat-xs leading-normal flex gap-1.5 items-center'
 
 const NOTE_ROW_TONE: Record<NoteRowTone, string> = {
   link: `${NOTE_ROW} text-chat-accent-link`,
-  accent: `${NOTE_ROW} text-chat-accent`,
+  accent: `${NOTE_ROW} text-chat-accent-text`,
 }
 
 export function NoteRow(props: {icon: JSX.Element; tone: NoteRowTone; children: JSX.Element}): JSX.Element {

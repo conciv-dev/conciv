@@ -19,8 +19,8 @@ const STATE_TYPE = 'font-chat-mono text-chat-micro leading-inherit uppercase tra
 const STATE = `${CAP} ${STATE_TYPE}`
 const ACTION =
   'flex-none pad-optical-1 rounded-chat-sm bg-transparent border-none cursor-pointer text-chat-2xs leading-inherit trans-color-bg hover:bg-chat-fill focus-visible:outline-focus focus-visible:outline-offset-2'
-const REMOVE = `${ACTION} text-chat-text-3 hover:text-chat-danger`
-const STEER = `${ACTION} text-chat-accent`
+const REMOVE = `${ACTION} text-chat-text-3 hover:text-chat-danger-text`
+const STEER = `${ACTION} text-chat-accent-text`
 const MORE_ROW = `${ROW} ${STATE_TYPE}`
 
 function branchGlyph(last: boolean): string {

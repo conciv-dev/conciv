@@ -62,7 +62,8 @@ const ROW =
   'flex items-center gap-2.5 min-h-10.5 py-1.5 pe-2 ps-3 data-recording:bg-chat-accent-08 data-recording:shadow-chat-rule-left-accent'
 const NAME =
   'flex flex-auto shrink-0 flex-col items-start gap-0.5 p-0 bg-transparent border-none font-chat text-chat-md leading-inherit text-start text-chat-text-hi cursor-pointer focus-ring rounded-chat-chip disabled:cursor-default'
-const RECORDING = 'block text-cap-box font-chat-mono text-chat-xs leading-inherit text-chat-accent whitespace-nowrap'
+const RECORDING =
+  'block text-cap-box font-chat-mono text-chat-xs leading-inherit text-chat-accent-text whitespace-nowrap'
 const KEYS = 'flex items-center gap-0.75'
 const KBD =
   'inline-grid place-items-center min-w-4.5 pad-optical-0.5 rounded-chat-chip border border-chat-line-2 border-be-2 bg-chat-fill-soft font-chat-mono text-chat-2xs leading-inherit text-chat-text'
@@ -73,7 +74,7 @@ const ROW_NOTE = `min-w-0 truncate text-cap-box ${NOTE_TEXT}`
 const FIXED_NAME =
   'flex min-w-0 flex-auto flex-col items-start gap-0.5 font-chat text-chat-md leading-inherit text-chat-text-hi'
 const FIXED_KEYS = `${KEYS} shrink-0`
-const WARN = 'flex items-start pad-optical-2.5 bg-chat-warn/7 text-chat-sm leading-snug text-chat-warn'
+const WARN = 'flex items-start pad-optical-2.5 bg-chat-warn/7 text-chat-sm leading-snug text-chat-warn-text'
 const WARN_ACTION =
   'p-0 bg-transparent border-none font-chat text-chat-sm leading-inherit text-chat-text-hi underline underline-offset-2 cursor-pointer focus-ring'
 

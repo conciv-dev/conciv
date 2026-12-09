@@ -23,7 +23,7 @@ export const PLAIN_ROW = `${ROW} w-full`
 export const FOLD_ROW = `group/row w-full text-start select-text cursor-pointer rounded-chat-sm trans-bg motion-reduce:transition-none hover:bg-chat-accent-08 disabled:cursor-default disabled:hover:bg-transparent ${FOCUS_INSET}`
 const MARK = 'text-cap-box select-none flex-none w-chat-mark text-center text-chat-xs leading-none font-chat-mono'
 const LABEL = `${TRACE_MICROLABEL} ${TRACE_LABEL_COLUMN} text-chat-microlabel`
-const RUN_LABEL = `${TRACE_MICROLABEL} ${TRACE_LABEL_COLUMN} text-chat-accent`
+const RUN_LABEL = `${TRACE_MICROLABEL} ${TRACE_LABEL_COLUMN} text-chat-accent-text`
 const LEAD_ICON = 'flex-none text-chat-dim'
 const TARGET = 'text-cap-box flex-1 min-w-0 truncate text-chat-sm leading-none font-chat-mono text-chat-target'
 const RUN_TEXT = 'text-cap-box flex-1 min-w-0 truncate text-chat-md leading-none font-chat text-chat-text-2'
@@ -66,7 +66,7 @@ function metaTone(mark: ToolRowMark, meta: string): string {
   if (mark === 'fail') return OUTCOME_TONE.error.text
   if (mark === 'denied' || mark === 'cancelled') return OUTCOME_TONE[mark].text
   const added = ADDED_COUNT.exec(meta)
-  if (added && Number(added[1]) > 0) return 'text-chat-success'
+  if (added && Number(added[1]) > 0) return 'text-chat-success-text'
   return 'text-chat-dim'
 }
 

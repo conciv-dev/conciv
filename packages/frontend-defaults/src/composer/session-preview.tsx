@@ -32,7 +32,7 @@ const BACK_TO_SEARCH = 'Alt+ArrowLeft'
 const CLOSE = 'Escape'
 const RESUME_TOOLTIPS = {idle: 'Copy resume command', copied: 'Copied', failed: 'Copy failed'}
 const FROM_THE_INPUT = {enableOnFormTags: true, preventDefault: true}
-const FAILED = 'flex items-center pad-optical-2 text-chat-danger text-chat-sm leading-inherit'
+const FAILED = 'flex items-center pad-optical-2 text-chat-danger-text text-chat-sm leading-inherit'
 const EARLIER = 'absolute inset-inline-0 top-0 z-1 flex flex-col gap-2 px-5 py-2.5 bg-chat-panel'
 
 export function SessionPreview(props: {

@@ -15,10 +15,10 @@
   --chat-text: light-dark(#2f1c1b, #e9dede);
   --chat-text-secondary: light-dark(#624847, #beacab);
   --chat-text-muted: light-dark(#745d5c, #a49493);
-  --chat-accent: light-dark(#cc1534, #f66c6f);
-  --chat-danger: light-dark(#bd3600, #f38042);
-  --chat-success: light-dark(#077a37, #6fbf8b);
-  --chat-warn: light-dark(#875e00, #e4b750);
+  --chat-accent: light-dark(#d7263d, #f66c6f);
+  --chat-danger: light-dark(#c03a00, #f38042);
+  --chat-success: light-dark(#15803d, #6fbf8b);
+  --chat-warn: light-dark(#906700, #e4b750);
   --chat-on-color: light-dark(#ffffff, #1c1515);
   --chat-syntax-function: light-dark(#7a4a1f, #d8b48a);
   --chat-syntax-constant: light-dark(#1f5a85, #9fb8d0);
@@ -41,6 +41,10 @@
   --chat-duration-normal: 200ms;
   --chat-duration-slow: 300ms;
   --chat-space: 0.25rem;
+  --chat-accent-text: light-dark(#b60022, #f66c6f);
+  --chat-danger-text: light-dark(#ab2300, #f38042);
+  --chat-success-text: light-dark(#00722f, #6fbf8b);
+  --chat-warn-text: light-dark(#7d5500, #e4b750);
 }
 
 :host(.chat-skin-terminal),
@@ -53,10 +57,10 @@
   --chat-text: light-dark(#1b201d, #cfd6d0);
   --chat-text-secondary: light-dark(#4c554f, #98a39b);
   --chat-text-muted: light-dark(#59635c, #86918a);
-  --chat-accent: light-dark(#007444, #5fd39a);
+  --chat-accent: light-dark(#0f7a4a, #5fd39a);
   --chat-danger: light-dark(#b02a1f, #e0796a);
-  --chat-success: light-dark(#007444, #5fd39a);
-  --chat-warn: light-dark(#815a00, #d4ac52);
+  --chat-success: light-dark(#0f7a4a, #5fd39a);
+  --chat-warn: light-dark(#8a6300, #d4ac52);
   --chat-on-color: light-dark(#ffffff, #04120b);
   --chat-syntax-function: light-dark(#7a5a00, #d4c27a);
   --chat-syntax-constant: light-dark(#1f5f6b, #8fc6c0);
@@ -79,6 +83,10 @@
   --chat-duration-normal: 200ms;
   --chat-duration-slow: 300ms;
   --chat-space: 0.235rem;
+  --chat-accent-text: light-dark(#007141, #5fd39a);
+  --chat-danger-text: light-dark(#a92218, #e0796a);
+  --chat-success-text: light-dark(#007141, #5fd39a);
+  --chat-warn-text: light-dark(#7c5600, #d4ac52);
 }
 
 :host,
@@ -131,23 +139,23 @@
   --chat-glyph: var(--chat-border-strong);
   --chat-separator: var(--chat-border-strong);
   --chat-perforation: var(--chat-border-strong);
-  --chat-code-path: var(--chat-accent);
+  --chat-code-path: var(--chat-accent-text);
   --chat-line: var(--chat-border);
   --chat-line-soft: var(--chat-border);
   --chat-frame-line: var(--chat-border);
   --chat-line-2: var(--chat-border-strong);
-  --chat-accent-hi: var(--chat-accent);
-  --chat-accent-link: var(--chat-accent);
+  --chat-accent-hi: var(--chat-accent-text);
+  --chat-accent-link: var(--chat-accent-text);
   --chat-accent-08: var(--chat-accent-soft);
   --chat-accent-20: var(--chat-accent-soft);
   --chat-accent-line: var(--chat-border);
   --chat-danger-line: var(--chat-danger);
   --chat-frame-line-error: var(--chat-danger);
-  --chat-frame-text-error: var(--chat-danger);
+  --chat-frame-text-error: var(--chat-danger-text);
   --chat-perm-bg: var(--chat-warn-soft);
   --chat-perm-chip-bg: var(--chat-warn-soft);
   --chat-perm-line: var(--chat-border);
-  --chat-perm-label: var(--chat-warn);
+  --chat-perm-label: var(--chat-warn-text);
   --chat-status-running: var(--chat-accent);
   --chat-status-waiting: var(--chat-warn);
   --chat-status-failed: var(--chat-danger);
