@@ -73,7 +73,11 @@ export function TagsInput(props: TagsInputProps): JSX.Element {
   })
   const api = createMemo(() => tagsInput.connect(service, service.normalize))
   return (
-    <Ark.RootProvider value={api} class={`min-w-0 ${local.class ?? ''}`}>
+    <Ark.RootProvider
+      value={api}
+      class={`min-w-0 ${local.class ?? ''}`}
+      aria-disabled={disabled() ? 'true' : undefined}
+    >
       <Ark.Control class={CONTROL}>
         <For each={local.value}>
           {(tag, index) => (

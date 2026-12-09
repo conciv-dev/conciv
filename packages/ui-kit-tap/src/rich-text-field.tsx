@@ -331,7 +331,11 @@ export function RichTextField(props: {
   const placeholderText = () => props.value === '' && props.placeholder
 
   return (
-    <div class={`w-full relative ${props.class ?? ''}`} data-disabled={props.disabled ? '' : undefined}>
+    <div
+      class={`w-full relative ${props.class ?? ''}`}
+      data-disabled={props.disabled ? '' : undefined}
+      aria-disabled={props.disabled ? 'true' : undefined}
+    >
       <ScrollArea.Root>
         <ScrollArea.Viewport class={viewportClass()} style={capHeight()}>
           <ScrollArea.Content>
