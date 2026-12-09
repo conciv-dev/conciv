@@ -50,7 +50,6 @@ import {isElement, isField, isHtml} from './elements.js'
 import {insidePage, resolvePage, rootFrameLoad, type Page} from './page-root.js'
 import {createEventListener} from '@solid-primitives/event-listener'
 import type {BaseContext} from '@conciv/frontend-plugin-api'
-import {onCLS, onFCP, onINP, onLCP, onTTFB, type MetricType} from 'web-vitals'
 
 type Locator = Omit<Extract<Action, {type: 'dom'}>, 'type'>
 
@@ -1052,23 +1051,146 @@ const vitalFormats = {
   milliseconds: new Intl.NumberFormat('en', {style: 'unit', unit: 'millisecond', maximumFractionDigits: 0}),
 }
 
-function logVital(capture: Capture, metric: MetricType): void {
-  const format = metric.name === 'CLS' ? vitalFormats.unitless : vitalFormats.milliseconds
+type VitalName = 'LCP' | 'INP' | 'CLS' | 'FCP' | 'TTFB'
+
+type VitalRating = 'good' | 'needs-improvement' | 'poor'
+
+type Vital = {
+  readonly name: VitalName
+  readonly value: number
+  readonly rating: VitalRating
+  readonly navigationType: string
+}
+
+const vitalThresholds: Readonly<Record<VitalName, readonly [number, number]>> = {
+  LCP: [2500, 4000],
+  FCP: [1800, 3000],
+  TTFB: [800, 1800],
+  CLS: [0.1, 0.25],
+  INP: [200, 500],
+}
+
+const CLS_SESSION_GAP_MS = 1000
+
+const CLS_SESSION_SPAN_MS = 5000
+
+const INP_DURATION_THRESHOLD_MS = 40
+
+const LayoutShiftSchema = z.object({value: z.number(), hadRecentInput: z.boolean(), startTime: z.number()})
+
+function vitalRating(name: VitalName, value: number): VitalRating {
+  const [good, poor] = vitalThresholds[name]
+  if (value > poor) return 'poor'
+  return value > good ? 'needs-improvement' : 'good'
+}
+
+function navigationType(): string {
+  const [entry] = performance.getEntriesByType('navigation')
+  return entry instanceof PerformanceNavigationTiming ? entry.type.replaceAll('_', '-') : 'navigate'
+}
+
+function logVital(capture: Capture, vital: Vital): void {
+  const format = vital.name === 'CLS' ? vitalFormats.unitless : vitalFormats.milliseconds
   const fields = tagged(capture, performance.now(), {
     action: 'page',
     kind: 'vital',
-    name: metric.name,
-    value: metric.value,
-    rating: metric.rating,
-    navigationType: metric.navigationType,
+    name: vital.name,
+    value: vital.value,
+    rating: vital.rating,
+    navigationType: vital.navigationType,
     url: redactedUrl(window.location.href),
   })
-  capture.log[metric.rating === 'poor' ? 'warn' : 'info']({
+  capture.log[vital.rating === 'poor' ? 'warn' : 'info']({
     message: 'the page measured a web vital',
     ...fields,
-    formatted: format.format(metric.value),
+    formatted: format.format(vital.value),
   })
 }
+
+function vitalReporter(capture: Capture, name: VitalName): (value: number) => void {
+  const reported: {value: number | undefined} = {value: undefined}
+  const navigation = navigationType()
+  return (value) => {
+    if (value === reported.value) return
+    reported.value = value
+    logVital(capture, {name, value, rating: vitalRating(name, value), navigationType: navigation})
+  }
+}
+
+function observed(
+  init: PerformanceObserverInit & {readonly type: string},
+  read: (entries: PerformanceEntryList) => void,
+) {
+  if (!PerformanceObserver.supportedEntryTypes.includes(init.type)) return Effect.void
+  return Effect.asVoid(
+    Effect.acquireRelease(
+      Effect.sync(() => {
+        const observer = new PerformanceObserver((list) => read(list.getEntries()))
+        observer.observe(init)
+        return observer
+      }),
+      (observer) => Effect.sync(() => observer.disconnect()),
+    ),
+  )
+}
+
+function layoutShiftWindows(report: (value: number) => void): (entries: PerformanceEntryList) => void {
+  const session = {value: 0, first: 0, last: 0, largest: 0, open: false}
+  return (entries) => {
+    entries.forEach((entry) => {
+      const shift = LayoutShiftSchema.safeParse(entry).data
+      if (shift === undefined || shift.hadRecentInput) return
+      const joins =
+        session.open &&
+        shift.startTime - session.last < CLS_SESSION_GAP_MS &&
+        shift.startTime - session.first < CLS_SESSION_SPAN_MS
+      session.value = joins ? session.value + shift.value : shift.value
+      session.first = joins ? session.first : shift.startTime
+      session.last = shift.startTime
+      session.open = true
+      session.largest = Math.max(session.largest, session.value)
+    })
+    if (session.open) report(session.largest)
+  }
+}
+
+function worstInteraction(report: (value: number) => void): (entries: PerformanceEntryList) => void {
+  const worst = {duration: 0}
+  return (entries) => {
+    entries.forEach((entry) => {
+      if (entry instanceof PerformanceEventTiming && entry.interactionId > 0)
+        worst.duration = Math.max(worst.duration, entry.duration)
+    })
+    if (worst.duration > 0) report(worst.duration)
+  }
+}
+
+const pageVitals = Effect.fnUntraced(function* (capture: Capture) {
+  const reportLcp = vitalReporter(capture, 'LCP')
+  yield* observed({type: 'largest-contentful-paint', buffered: true}, (entries) => {
+    const last = entries.at(-1)
+    if (last !== undefined) reportLcp(last.startTime)
+  })
+  const reportFcp = vitalReporter(capture, 'FCP')
+  yield* observed({type: 'paint', buffered: true}, (entries) =>
+    entries.forEach((entry) => {
+      if (entry.name === 'first-contentful-paint') reportFcp(entry.startTime)
+    }),
+  )
+  const reportTtfb = vitalReporter(capture, 'TTFB')
+  yield* observed({type: 'navigation', buffered: true}, (entries) =>
+    entries.forEach((entry) => {
+      if (entry instanceof PerformanceNavigationTiming) reportTtfb(entry.responseStart)
+    }),
+  )
+  yield* observed({type: 'layout-shift', buffered: true}, layoutShiftWindows(vitalReporter(capture, 'CLS')))
+  const events: PerformanceObserverInit & {readonly type: string; readonly durationThreshold: number} = {
+    type: 'event',
+    buffered: true,
+    durationThreshold: INP_DURATION_THRESHOLD_MS,
+  }
+  yield* observed(events, worstInteraction(vitalReporter(capture, 'INP')))
+})
 
 const pageCapture = Effect.fnUntraced(function* (capture: Capture) {
   yield* Effect.acquireRelease(
@@ -1083,20 +1205,7 @@ const pageCapture = Effect.fnUntraced(function* (capture: Capture) {
     }),
     (observer) => Effect.sync(() => observer.disconnect()),
   )
-  const vitals = {open: true}
-  yield* Effect.addFinalizer(() =>
-    Effect.sync(() => {
-      vitals.open = false
-    }),
-  )
-  const report = (metric: MetricType): void => {
-    if (vitals.open) logVital(capture, metric)
-  }
-  onLCP(report)
-  onINP(report)
-  onCLS(report)
-  onFCP(report)
-  onTTFB(report)
+  yield* pageVitals(capture)
 })
 
 function thrownText(thrown: unknown, fallback: string): string {
