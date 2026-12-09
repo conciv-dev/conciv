@@ -243,8 +243,8 @@ describe('a widget mounted and unmounted ten times leaves nothing behind', () =>
 
   type Shadow = () => ShadowRoot | null
 
-  const roundEngine = (round: number): FakeEngine =>
-    createFakeEngine({harnesses: [imageHarness], sessions: [{id: `ses_leakguard${round}`, title: `Round ${round}`}]})
+  const engineFor = (sessionId: string): FakeEngine =>
+    createFakeEngine({harnesses: [imageHarness], sessions: [{id: sessionId, title: 'Leak guard'}]})
 
   const withWidget = async <T>(engine: FakeEngine, use: (shadow: Shadow) => Promise<T>): Promise<T> => {
     const container = document.createElement('div')
@@ -305,11 +305,11 @@ describe('a widget mounted and unmounted ten times leaves nothing behind', () =>
   const mountedRounds = async (image: File, rounds: {readonly from: number; readonly to: number}): Promise<Round[]> => {
     const done: Round[] = []
     for (let round = rounds.from; round <= rounds.to; round += 1) {
-      const engine = roundEngine(round)
+      const engine = engineFor(`ses_leakguard${round}`)
       try {
         done.push(await typeAndAttach(engine, {image, text: roundText(round)}))
       } finally {
-        engine.dispose()
+        await engine.dispose()
       }
     }
     return done
@@ -333,33 +333,31 @@ describe('a widget mounted and unmounted ten times leaves nothing behind', () =>
     const image = await pngFile()
     const first = await mountedRounds(image, {from: 1, to: 2})
     const settled = await measure()
-    const middle = await mountedRounds(image, {from: 3, to: 9})
-    const lastEngine = roundEngine(10)
-    try {
-      const last = await typeAndAttach(lastEngine, {image, text: roundText(10)})
-      const after = await measure()
-      const rounds = [...first, ...middle, last]
+    const rest = await mountedRounds(image, {from: 3, to: 10})
+    const after = await measure()
+    const rounds = [...first, ...rest]
 
-      expect(after.jsEventListeners).toBe(settled.jsEventListeners)
-      expect(Math.abs(after.nodes - settled.nodes)).toBeLessThanOrEqual(50)
-      await expect
-        .poll(async () => {
-          await collectGarbage()
-          return rounds.filter((round) => round.panel.deref() !== undefined).length
-        })
-        .toBe(0)
-      const pasted = rounds.map((round) => round.pasted)
-      expect(pasted.filter((url) => url.startsWith('blob:'))).toHaveLength(10)
-      expect(await Promise.all(pasted.map(revoked))).toEqual(pasted.map(() => true))
-
-      const readBack = await withWidget(lastEngine, async (shadow) => {
-        await expect.poll(() => composerText(shadow)).toContain(roundText(10))
-        await expect.poll(() => blobUrls(shadow).length).toBeGreaterThan(0)
-        return composerText(shadow)
+    expect(after.jsEventListeners).toBe(settled.jsEventListeners)
+    expect(Math.abs(after.nodes - settled.nodes)).toBeLessThanOrEqual(50)
+    await expect
+      .poll(async () => {
+        await collectGarbage()
+        return rounds.filter((round) => round.panel.deref() !== undefined).length
       })
-      expect(readBack).toContain(roundText(10))
+      .toBe(0)
+    const pasted = rounds.map((round) => round.pasted)
+    expect(pasted.filter((url) => url.startsWith('blob:'))).toHaveLength(10)
+    expect(await Promise.all(pasted.map(revoked))).toEqual(pasted.map(() => true))
+
+    const kept = engineFor('ses_leakguardreadback')
+    try {
+      await typeAndAttach(kept, {image, text: 'the draft read back'})
+      await withWidget(kept, async (shadow) => {
+        await expect.poll(() => composerText(shadow)).toContain('the draft read back')
+        await expect.poll(() => blobUrls(shadow).length).toBeGreaterThan(0)
+      })
     } finally {
-      lastEngine.dispose()
+      await kept.dispose()
     }
     expect(await deleteDrafts()).toBe('deleted')
   })
