@@ -1,0 +1,79 @@
+# Each widget logs to its own engine (FIR-92), small version
+
+Supersedes the closed #1484, which threaded a logger parameter through ~150 files.
+
+## The bug
+
+`startWidgetLog` (`packages/log/src/client/widget-log.ts:38`) calls `startPageLog`, which calls evlog's `initLogger`
+with a drain into the mounting widget's pipeline. evlog keeps one config per page, so the last widget to mount owns the
+drain. Every line from the global `log` (`plain-api.ts`) and from `evlogLoggerLayer()` with its default `writeGlobal`
+(`effect-log.ts:19`) goes to that widget's engine. With two widgets on two engines, the first widget's lines land in
+the second engine. After the second unmounts, they reach no engine.
+
+## The fix: route by owner, change no call site's shape
+
+One object per mount, made where `startWidgetLog` is called today (`frontend-defaults.tsx:175`):
+
+```ts
+type WidgetLog = {
+  readonly log: PlainLog
+  readonly layer: Layer.Layer<never>
+}
+```
+
+Its write pushes into that widget's own `createDrainPipeline` (the numbers stay as they are), not into evlog's global
+config. No `initLogger` and no `initLog` in the browser.
+
+It reaches code three ways, and nothing else changes shape:
+
+1. **Effect code** keeps calling `Log.*`. The widget's runtimes are provided `widgetLog.layer`:
+   - `createScopedRuntime` (`frontend-plugin-api/src/reactive.ts:161`) reads it from the host;
+   - `bundle-source.ts:590`, `browser-transport.ts:74` and `forget-deleted-sessions.ts:96` take it instead of
+     `evlogLoggerLayer()`.
+
+   No call site changes.
+
+2. **Plugins** keep `ctx.log`. The host sets it to `widgetLog.log` instead of the global.
+3. **Solid code** calls `useLog()`, which reads the widget's context once, in the component or factory body, under the
+   widget's owner. A factory that today imports `log` changes its import line to `const log = useLog()`. It gets no new
+   parameter and no new prop.
+
+Then delete `log` from `@internal/log`, `writeGlobal`, `startPageLog` and `printWidgetEvent`. A lint rule bans
+`initLogger` and `initLog` in browser packages.
+
+## Lines that should not be logging
+
+Of main's 143 global `log` calls, 114 are `log.error`, nearly all of the form "X failed" in a `.catch`. Each one is
+checked once:
+
+- inside the widget: it stays a `useLog()` line;
+- a kit, `ui-kit-*` or `solid-*` library that only reports a failure: it hands the failure to the callback that
+  already exists (`onSendError`, `failed`, `misnamed`, ...). It gets no required-callback churn and no logger.
+- outside any widget (the React, Preact and Solid adapters, the global and native entries, the unplugin start, the
+  site): `.catch(reportError)`. There is no widget logger there to use, and the browser prints the error.
+
+No `consoleWrite`, no `plainLog(...)` built at call sites, and no loggers in stories or test utilities: a test that
+mounts a widget gets the widget's own log.
+
+## Out of scope
+
+- The server. One engine per process uses evlog's process config as it does on main. #1484's server change fixed a
+  masking default that its own `startEvlogConsole` introduced, so it is not needed.
+- Browser redaction: unchanged from main.
+
+## Proof
+
+The two-widget test from #1484 (`packages/app/test/e2e/mount.e2e.test.ts`). It mounts two widgets on two fake engines,
+and each widget's `/note` logs through `ctx.log` and through its runtime's `Log`:
+
+- one widget mounted;
+- both widgets mounted, with the first widget logging;
+- the second widget unmounted.
+
+In every step each engine gets only its own widget's lines. The test fails on main.
+
+Target size: a few hundred lines outside tests.
+
+## Decided
+
+- A widget that fails to start reports with `reportError`, to the page console only, not to an engine. (Approved 12-09, for now.)
