@@ -1,7 +1,7 @@
 export {defineHarness} from './_shared/contract.js'
 export type {HarnessAdapter, HarnessChatConfig} from './_shared/contract.js'
 import type {ConfigProvider} from 'effect'
-import type {log} from '@internal/log'
+import type {Log} from 'evlog'
 import type {HarnessLoginStatus} from '@conciv/types/chat-types'
 import type {HarnessModel} from '@conciv/types/harness-types'
 import type {HarnessAdapter} from './_shared/contract.js'
@@ -21,7 +21,7 @@ export type HarnessRegistry = {
   list(): HarnessAdapter[]
 }
 
-export function harnessRegistry(provider: ConfigProvider.ConfigProvider, logger: typeof log): HarnessRegistry {
+export function harnessRegistry(provider: ConfigProvider.ConfigProvider, logger: Log): HarnessRegistry {
   const adapters: HarnessAdapter[] = [
     claude(provider),
     codex(provider, logger),

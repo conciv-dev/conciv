@@ -1,4 +1,4 @@
-import {log} from '@internal/log'
+import {useLog} from '@conciv/frontend-plugin-api/host'
 import {Debouncer} from '@tanstack/pacer'
 import {makeEventListener} from '@solid-primitives/event-listener'
 import type {AsyncStorage, PersistenceSyncAPI, SyncStorage} from '@solid-primitives/storage'
@@ -31,6 +31,7 @@ export function persistStore<T extends object>(input: {
   write?: (value: T, serialized: string) => Promise<void>
   writeLeaving?: (value: T, serialized: string) => Promise<void>
 }) {
+  const log = useLog()
   const delay = input.delay ?? persistSaveDelay
   const init = input.storage.getItem(input.name)
   const initial = createPersistStoreState(init instanceof Promise ? {async: true} : {raw: init})
@@ -65,7 +66,7 @@ export function persistStore<T extends object>(input: {
     if (!(result instanceof Promise)) return settled()
 
     result.then(settled, (error: unknown) => {
-      log.error('write failed', {action: 'persistence', name: input.name, cause: error})
+      log.error({message: 'write failed', action: 'persistence', name: input.name, error})
       failed()
     })
   }

@@ -710,7 +710,7 @@ function makeCaptureCollector(
         seen.add(kind)
         entries.push({kind, capture: taken.capture, pendingCss: taken.pendingCss})
       } catch (error) {
-        log.error('page capture failed', {action: 'page', operation, kind, cause: error})
+        log.error({message: 'page capture failed', action: 'page', operation, kind, error})
       }
     },
     entries: () => entries,
@@ -742,7 +742,7 @@ async function tryBuildCaptureBundle(
   try {
     return await buildCaptureBundle(entries)
   } catch (error) {
-    log.error('page capture bundle failed', {action: 'page', operation, cause: error})
+    log.error({message: 'page capture bundle failed', action: 'page', operation, error})
     return undefined
   }
 }
@@ -1044,7 +1044,7 @@ function logRequest(capture: Capture, entry: PerformanceResourceTiming): void {
     transferSize: entry.transferSize,
     ...(status === undefined ? {} : {status}),
   })
-  capture.log[status !== undefined && status >= 400 ? 'warn' : 'info']('the page made a request', fields)
+  capture.log[status !== undefined && status >= 400 ? 'warn' : 'info']({message: 'the page made a request', ...fields})
 }
 
 const vitalFormats = {
@@ -1063,7 +1063,8 @@ function logVital(capture: Capture, metric: MetricType): void {
     navigationType: metric.navigationType,
     url: redactedUrl(window.location.href),
   })
-  capture.log[metric.rating === 'poor' ? 'warn' : 'info']('the page measured a web vital', {
+  capture.log[metric.rating === 'poor' ? 'warn' : 'info']({
+    message: 'the page measured a web vital',
     ...fields,
     formatted: format.format(metric.value),
   })

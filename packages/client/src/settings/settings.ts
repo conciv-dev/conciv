@@ -1,5 +1,6 @@
-import {log} from '@internal/log'
 import {createDefu} from 'defu'
+import {Effect} from 'effect'
+import {Log} from '@internal/log'
 import {z} from 'zod'
 import type {EngineClient} from '../connection/rpc-client.js'
 import type {SettingsScope, SettingsSnapshot} from '@conciv/protocol'
@@ -89,7 +90,7 @@ function mirroredState(
   const inOrder = <Result>(run: () => Promise<Result>): Promise<Result> => {
     const result = mirror.queue.then(run)
     mirror.queue = result.catch((error: unknown) =>
-      log.debug('a settings call failed; its caller has the error', {action: 'settings', cause: error}),
+      Effect.runFork(Log.debug('a settings call failed; its caller has the error', {action: 'settings', cause: error})),
     )
     return result
   }
@@ -118,12 +119,14 @@ function mirroredState(
   const forget = (error?: unknown): void => {
     mirror.following = undefined
     if (error !== undefined && signal?.aborted !== true)
-      log.error('following the settings failed', {
-        action: 'settings',
-        scope: target.scope,
-        namespace: target.namespace,
-        cause: error,
-      })
+      Effect.runFork(
+        Log.error('following the settings failed', {
+          action: 'settings',
+          scope: target.scope,
+          namespace: target.namespace,
+          cause: error,
+        }),
+      )
   }
   return () => {
     mirror.following ??= follow().catch((error: unknown) => {

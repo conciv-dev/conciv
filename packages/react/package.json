@@ -43,12 +43,10 @@
   "dependencies": {
     "@conciv/app": "workspace:^",
     "@conciv/frontend-plugin-api": "workspace:^",
-    "evlog": "catalog:",
     "solid-js": "catalog:"
   },
   "devDependencies": {
     "@conciv/backend-test-utils": "workspace:*",
-    "@internal/log": "workspace:*",
     "@internal/tsconfig": "workspace:*",
     "@internal/vitest-config": "workspace:*",
     "@solidjs/testing-library": "catalog:",

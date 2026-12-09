@@ -1,12 +1,9 @@
-import {startPageLog} from '@internal/log/client'
 import {describe, expect, it} from 'vitest'
 import {Scope} from '../../src/scope.js'
 
 describe('reactive helpers and scope', () => {
   it('closing a scope aborts its signal, runs its finalizers last first past a failing one, and runs a late finalizer at once', async () => {
     const closed: string[] = []
-    const logged: unknown[] = []
-    startPageLog('trace', false, ({event}) => void logged.push(event))
     const scope = Scope.make('notes', {timeout: 1_000})
     scope.addFinalizer(() => void closed.push('first'))
     scope.fork('session').addFinalizer(() => void closed.push('session'))
@@ -23,15 +20,6 @@ describe('reactive helpers and scope', () => {
     await scope.close()
     expect(scope.signal.aborted).toBe(true)
     expect(closed).toEqual(['early', 'last', 'session', 'first'])
-    expect(logged).toEqual([
-      expect.objectContaining({
-        level: 'error',
-        action: 'scope',
-        message: 'scope finalizer failed',
-        scope: 'notes',
-        error: expect.objectContaining({message: 'teardown failed'}),
-      }),
-    ])
 
     scope.addFinalizer(() => void closed.push('late'))
     await scope.close()

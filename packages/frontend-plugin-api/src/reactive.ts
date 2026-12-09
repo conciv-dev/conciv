@@ -8,11 +8,12 @@ import {
   onCleanup,
   runWithOwner,
   untrack,
+  useContext,
   type Accessor,
 } from 'solid-js'
-import {Exit, ManagedRuntime, Scope, type Layer} from 'effect'
+import {Exit, Layer, ManagedRuntime, Scope} from 'effect'
 import type {Live} from './core.js'
-import {isLiveAccessor, LifetimeContext} from './internal.js'
+import {isLiveAccessor, LifetimeContext, WidgetLogContext} from './internal.js'
 import {usePlugin} from './solid.js'
 
 type Falsy = undefined | null | false
@@ -159,7 +160,7 @@ function activeRun(read: KeyedSource, callbacks: KeyedCallbacks): Accessor<Run> 
 }
 
 export function createScopedRuntime<R, E>(layer: Layer.Layer<R, E, never>) {
-  const runtime = ManagedRuntime.make(layer)
+  const runtime = ManagedRuntime.make(layer.pipe(Layer.provideMerge(useContext(WidgetLogContext).layer)))
   const scope = runtime.runSync(Scope.make())
   onCleanup(() => void runtime.runPromise(Scope.close(scope, Exit.void)).finally(() => runtime.dispose()))
   return {runtime, scope}

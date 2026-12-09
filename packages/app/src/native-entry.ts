@@ -1,4 +1,3 @@
-import {log} from '@internal/log'
 import {Effect, Exit, Scope} from 'effect'
 import {builtins} from '@conciv/plugin-ios/builtins'
 import {CONCIV_AUTH_TOKEN_QUERY_PARAM} from '@conciv/types/rpc-types'
@@ -41,4 +40,4 @@ window.addEventListener('pagehide', (event) => {
   void Effect.runPromise(Scope.close(scope, Exit.void))
 })
 
-handle.mount(root).catch((error: unknown) => log.error('the widget failed to start', {action: 'widget', cause: error}))
+handle.mount(root).catch(reportError)

@@ -73,7 +73,7 @@ export function answerCommands(input: Answering): Effect.Effect<void> {
               Effect.sync(
                 () =>
                   ended.aborted ||
-                  input.log.warn('page send failed', {action: 'page', sessionId: owner.sessionId, cause}),
+                  input.log.warn({message: 'page send failed', action: 'page', sessionId: owner.sessionId, cause}),
               ),
             ),
             Effect.exit,
@@ -103,7 +103,7 @@ export function answerCommands(input: Answering): Effect.Effect<void> {
             Effect.sync(
               () =>
                 ended.aborted ||
-                input.log.warn('page command failed', {action: 'page', sessionId: owner.sessionId, cause}),
+                input.log.warn({message: 'page command failed', action: 'page', sessionId: owner.sessionId, cause}),
             ),
           ),
         )
@@ -121,7 +121,12 @@ export function answerCommands(input: Answering): Effect.Effect<void> {
           Effect.sync(
             () =>
               ended.aborted ||
-              input.log.warn('page event subscription failed', {action: 'page', sessionId: owner.sessionId, cause}),
+              input.log.warn({
+                message: 'page event subscription failed',
+                action: 'page',
+                sessionId: owner.sessionId,
+                cause,
+              }),
           ),
         ),
       )

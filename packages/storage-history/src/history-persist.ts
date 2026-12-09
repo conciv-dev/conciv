@@ -1,5 +1,5 @@
 import {Effect, Scope} from 'effect'
-import {log} from '@internal/log'
+import {Log} from '@internal/log'
 import type {HistoryAdapter} from './adapter.js'
 import {commandsBetween, replay, snapshotCommands} from './history-log.js'
 import {
@@ -60,11 +60,14 @@ function watchLeaving(left: () => void): () => void {
 export const persistHistory = Effect.fn('History.persist')(function* (input: PersistHistoryInput) {
   const scope = yield* Effect.scope
   const machine = {state: startHistoryPersist().state}
+  const runDetached = Effect.runForkWith(yield* Effect.context<never>())
   const run = (effect: HistoryPersistEffect, dispatch: (event: HistoryPersistEvent) => void): void => {
     if (effect.type === 'restore') return input.restore(effect.stack)
     if (effect.type === 'settled') return input.settled()
     if (effect.type === 'log')
-      return log.warn('the widget history did not reach the engine', {action: 'persistence', cause: effect.error})
+      return void runDetached(
+        Log.warn('the widget history did not reach the engine', {action: 'persistence', cause: effect.error}),
+      )
     if (effect.type === 'read')
       return void Effect.runFork(readEvent(input.adapter).pipe(Effect.map(dispatch), Effect.forkIn(scope)))
     Effect.runFork(writeEvent(input.adapter, effect.stack, effect.base).pipe(Effect.map(dispatch)))

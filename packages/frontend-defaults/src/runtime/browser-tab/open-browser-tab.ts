@@ -1,4 +1,4 @@
-import {log} from '@internal/log'
+import {Log} from '@internal/log'
 import {Cause, Duration, Effect, Option, Schedule, Semaphore, Stream} from 'effect'
 import {z} from 'zod'
 import {isEngineUnreachable, type ConcivClient} from '@conciv/client'
@@ -139,9 +139,7 @@ function reported(input: OpenBrowserTab, signal: AbortSignal) {
     .pipe(
       Effect.retry({schedule: STATE_RETRY, while: (cause) => readCode(cause) === 'UNAVAILABLE'}),
       Effect.catch((cause) =>
-        Effect.sync(
-          () => signal.aborted || log.warn('reporting the browser tab failed', {action: 'browser tab', cause}),
-        ),
+        signal.aborted ? Effect.void : Log.warn('reporting the browser tab failed', {action: 'browser tab', cause}),
       ),
       Effect.asVoid,
     )
@@ -150,15 +148,14 @@ function reported(input: OpenBrowserTab, signal: AbortSignal) {
 export const openBrowserTab = Effect.fn('BrowserTab.open')(function* (input: OpenBrowserTab) {
   const signal = yield* scopedSignal
   const outbound = yield* Semaphore.make(1)
-  const report = () => void Effect.runFork(outbound.withPermit(reported(input, signal)))
+  const runDetached = Effect.runForkWith(yield* Effect.context<never>())
+  const report = () => void runDetached(outbound.withPermit(reported(input, signal)))
   reportBrowserTabChanges(report, signal)
   yield* held(input, signal).pipe(
     Effect.catchCause((cause) =>
       Cause.hasInterruptsOnly(cause) || signal.aborted
         ? Effect.void
-        : Effect.sync(() =>
-            log.warn('the browser tab could not open', {action: 'browser tab', cause: Cause.pretty(cause)}),
-          ),
+        : Log.warn('the browser tab could not open', {action: 'browser tab', cause: Cause.pretty(cause)}),
     ),
     Effect.forkScoped,
   )

@@ -1,4 +1,4 @@
-import type {log} from '@internal/log'
+import type {Log} from 'evlog'
 import {readFile} from 'node:fs/promises'
 import {homedir} from 'node:os'
 import {join} from 'node:path'
@@ -84,13 +84,13 @@ export async function codexModels(codexDir: string): Promise<HarnessModel[]> {
     })
 }
 
-export type CodexLog = typeof log
+export type CodexLog = Log
 
 const parseToml = (path: string, text: string, logger: CodexLog): unknown => {
   try {
     return parse(text)
   } catch (error) {
-    logger.warn('ignoring an unparsable config', {action: 'codex models', path, cause: error})
+    logger.warn({message: 'ignoring an unparsable config', action: 'codex models', path, cause: error})
     return {}
   }
 }

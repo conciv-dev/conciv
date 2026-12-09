@@ -15,8 +15,6 @@ export const CONCIV_DEFAULT_PORT = 24170
 export const WIDGET_START_SPECIFIER = '@conciv/widget-start'
 const WIDGET_PORT_KEY = 'NEXT_PUBLIC_CONCIV_PORT'
 
-const WIDGET_LOG_LEVEL_KEY = 'NEXT_PUBLIC_CONCIV_LOG_LEVEL'
-
 const WIDGET_LOG_REDACT_KEY = 'NEXT_PUBLIC_CONCIV_LOG_REDACT'
 
 type TurbopackConfig = {resolveAlias?: Record<string, unknown>; [key: string]: unknown}
@@ -110,7 +108,6 @@ export async function withConciv<T extends object>(
     ? {}
     : {
         [WIDGET_PORT_KEY]: String(port),
-        [WIDGET_LOG_LEVEL_KEY]: logs.level,
         [WIDGET_LOG_REDACT_KEY]: String(logs.redact),
       }
   const concivEnv = {...widgetEnv, CONCIV_OPTIONS: JSON.stringify(resolved)}

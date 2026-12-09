@@ -1,4 +1,3 @@
-import {log} from '@internal/log'
 import {
   createComputed,
   createMemo,
@@ -287,15 +286,8 @@ function MarkdownView(props: {node: MarkdownViewNode}): JSX.Element {
   return (
     <Show when={declined.code !== props.node.code} fallback={plain()}>
       <ErrorBoundary
-        fallback={(error: unknown) => {
-          onMount(() => {
-            log.error('fence view failed', {
-              action: 'streamdown',
-              language: props.node.language ?? 'plain',
-              cause: error,
-            })
-            decline()
-          })
+        fallback={() => {
+          onMount(decline)
           return null
         }}
       >

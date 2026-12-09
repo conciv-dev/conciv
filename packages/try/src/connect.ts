@@ -8,7 +8,7 @@ import type {HarnessAdapter} from '@conciv/harness'
 import {CONNECT_FIRST_PORT, CONNECT_LAST_PORT} from '@conciv/types/connect-ports'
 import {seedWorkspace} from './seed-workspace.js'
 import {CONNECT_SYSTEM_PROMPT} from './system-prompt.js'
-import {log} from '@internal/log'
+import {log} from 'evlog'
 import {writeEventToStderr} from '@internal/log/server'
 import {tryErrors} from '@conciv/errors'
 

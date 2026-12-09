@@ -1,14 +1,10 @@
-import {convertSchemaToJsonSchema, EventType} from '@tanstack/ai'
-import {isEqual, keyBy} from 'es-toolkit'
+import {EventType} from '@tanstack/ai'
 import {z} from 'zod'
 import * as SessionMessage from '@conciv/protocol/schema/session-message'
 import type {Maker} from '@conciv/protocol/schema/identifier'
 import type {ModelMessage} from '@conciv/types/chat-message-types'
 import type {ChatEvent} from '@conciv/types/chat-event-types'
-import type {ChatTool} from '@conciv/types/chat-tool-types'
 import type {TextAdapter} from '@conciv/harness/adapters'
-
-export type RequestTool = {description: string; input: Record<string, unknown>}
 
 const RequestResultSchema = z.object({
   summary: z.string(),
@@ -30,76 +26,21 @@ export type ModelRequest = {
   system: string[]
   messages: ModelMessage[]
   options: Record<string, unknown>
-  tools: Record<string, RequestTool>
   result?: RequestResult
 }
 
-export type ModelRequestDraft = Omit<ModelRequest, 'tools' | 'result'> & {tools: ChatTool[]}
-
 export type RequestHook = (request: ModelRequest, signal: AbortSignal) => Promise<ModelRequest>
-
-function inputSchema(tool: ChatTool): Record<string, unknown> {
-  return structuredClone(convertSchemaToJsonSchema(tool.inputSchema) ?? {type: 'object', properties: {}})
-}
-
-function hookedTool(tool: ChatTool, name: string, definition: RequestTool, given: RequestTool | undefined): ChatTool {
-  const unchanged = given !== undefined && isEqual(definition.input, given.input)
-  return {
-    ...tool,
-    name,
-    description: definition.description,
-    ...(unchanged ? {} : {inputSchema: definition.input}),
-  }
-}
-
-async function hookedOrStopped(
-  hook: RequestHook,
-  request: ModelRequest,
-  signal: AbortSignal,
-): Promise<ModelRequest | null> {
-  try {
-    return await hook(request, signal)
-  } catch (error) {
-    if (signal.aborted) return null
-    throw error
-  }
-}
 
 export async function hookedRequest(
   hook: RequestHook,
-  draft: ModelRequestDraft,
+  draft: ModelRequest,
   signal: AbortSignal,
-): Promise<Omit<ModelRequest, 'tools'> & {tools: ChatTool[]}> {
-  const offered = draft.tools.map((tool) => {
-    const input = inputSchema(tool)
-    return {
-      tool,
-      definition: {description: tool.description, input},
-      given: {description: tool.description, input: structuredClone(input)},
-    }
-  })
-  const byName = keyBy(offered, (entry) => entry.tool.name)
-  const shaped = await hookedOrStopped(
-    hook,
-    {
-      system: draft.system,
-      messages: draft.messages,
-      options: draft.options,
-      tools: Object.fromEntries(offered.map((entry) => [entry.tool.name, entry.definition])),
-    },
-    signal,
-  )
-  if (shaped === null) return draft
-  const tools = Object.entries(shaped.tools).flatMap(([name, definition]) => {
-    const entry = offered.find((candidate) => candidate.definition === definition) ?? byName[name]
-    return entry === undefined ? [] : [hookedTool(entry.tool, name, definition, entry.given)]
-  })
-  return {
-    system: shaped.system,
-    messages: shaped.messages,
-    options: shaped.options,
-    tools,
-    ...(shaped.result === undefined ? {} : {result: shaped.result}),
+): Promise<ModelRequest> {
+  try {
+    return await hook(draft, signal)
+  } catch (error) {
+    if (signal.aborted) return draft
+    throw error
   }
 }
 

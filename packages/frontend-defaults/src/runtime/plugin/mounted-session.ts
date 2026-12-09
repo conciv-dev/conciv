@@ -1,4 +1,4 @@
-import {log} from '@internal/log'
+import {useLog} from '@conciv/frontend-plugin-api/host'
 import {
   batch,
   createEffect,
@@ -85,6 +85,7 @@ type ComposerSlot = {
 }
 
 export function createMountedSession(session: {readonly id: Accessor<string>}) {
+  const log = useLog()
   const appData = useAppData()
   const connection = useConnected()
   const liveSessions = useLiveSessions()
@@ -164,7 +165,7 @@ export function createMountedSession(session: {readonly id: Accessor<string>}) {
       writes.state = next.state
       next.effects.forEach((effect) =>
         Promise.try(() => runWrite(effect)).catch((cause: unknown) =>
-          log.error('Composer write failed', {action: 'plugin', sessionId: session.id(), cause}),
+          log.error({message: 'Composer write failed', action: 'plugin', sessionId: session.id(), error: cause}),
         ),
       )
     } finally {
@@ -195,7 +196,7 @@ export function createMountedSession(session: {readonly id: Accessor<string>}) {
         (cause: unknown) => dispatchWrite({type: 'failed', target: effect.target, cause}),
       )
 
-    log.error('Composer draft load failed', {action: 'plugin', sessionId: session.id(), cause: effect.cause})
+    log.error({message: 'Composer draft load failed', action: 'plugin', sessionId: session.id(), error: effect.cause})
   }
 
   onCleanup(() => dispatchWrite({type: 'disposed'}))
@@ -224,7 +225,8 @@ export function createMountedSession(session: {readonly id: Accessor<string>}) {
     setVariant: () => false,
     attach(part) {
       if (part.type !== 'note') {
-        log.error('Composer.attach is not implemented yet', {
+        log.error({
+          message: 'Composer.attach is not implemented yet',
           action: 'plugin',
           part: part.type,
           sessionId: session.id(),
