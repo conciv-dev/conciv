@@ -33,6 +33,7 @@ export const trace = {
   'rail-end':
     '[&>li:last-child]:before:hidden [&>li:last-child]:[--rail-tick:none] [&>li:last-child]:[--rail-elbow:block]',
   'rail-mark': `before:content-empty before:absolute before:top-[calc(${RAIL_AT}-${HALF_STROKE})] before:start-[calc(var(--chat-trace-gutter)/2+1px)] before:w-[calc(var(--chat-trace-gutter)/2-1px)] before:h-px before:bg-chat-glyph before:pointer-events-none before:[display:var(--rail-tick,none)] after:content-empty after:absolute after:top-0 after:start-[${HALF_GUTTER}] after:w-[${HALF_GUTTER}] after:h-[calc(${RAIL_AT}+${HALF_STROKE})] after:border-solid after:border-s after:border-b after:border-chat-glyph after:rounded-es-xs after:pointer-events-none after:[display:var(--rail-elbow,none)]`,
+  'rail-arm': `before:content-empty before:absolute before:top-[calc(50%-${HALF_STROKE})] before:start-chat-gutter before:end-0 before:h-px before:bg-chat-glyph`,
   'gap-trace-row': `[gap:${ROW_GAP}]`,
   'pt-trace-row': `[padding-top:${ROW_GAP}]`,
   'trace-fold': `flex flex-col [row-gap:0] [transition:row-gap_${COLLAPSE_CLOSE_DURATION}_var(--chat-ease)] data-open:[row-gap:${ROW_GAP}] data-open:[transition-duration:${COLLAPSE_OPEN_DURATION}] motion-reduce:transition-none`,
