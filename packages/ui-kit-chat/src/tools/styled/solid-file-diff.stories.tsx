@@ -1,8 +1,21 @@
 import type {Meta, StoryObj} from 'storybook-solidjs-vite'
 import {expect, waitFor} from 'storybook/test'
-import {SolidFileDiff} from './file-diff.js'
+import {SolidFileDiff, type FileDiffOptions} from '@conciv/solid-diffs'
+import {codeTheme} from '../../theme/code-theme.js'
+import {SUNKEN_SURFACE} from './code-block.js'
 
-const meta: Meta<typeof SolidFileDiff> = {title: 'solid-diffs/FileDiff', component: SolidFileDiff}
+const SHIPPED_THEME: FileDiffOptions<undefined, undefined> = {theme: codeTheme(), themeType: 'system'}
+
+const meta: Meta<typeof SolidFileDiff> = {
+  title: 'solid-diffs/FileDiff',
+  component: SolidFileDiff,
+  args: {options: SHIPPED_THEME},
+  render: (args) => (
+    <div class={SUNKEN_SURFACE}>
+      <SolidFileDiff {...args} class="shiki-paintless font-chat-mono" />
+    </div>
+  ),
+}
 export default meta
 type Story = StoryObj<typeof SolidFileDiff>
 

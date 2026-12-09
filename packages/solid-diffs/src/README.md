@@ -2,7 +2,7 @@
 
 ## Overview
 
-Solid components that create `@pierre/diffs` `File` / `FileDiff` instances on a `<diffs-container>` element, hydrate them, and re-render them (throttled) when props change, and one that streams code into a `FileStream`. Every instance highlights with the Highlights backend on the page (`preferredHighlighter: 'highlights'`), with no worker. Storybook demos: `code-block.stories.tsx`, `file-diff.stories.tsx`.
+Solid components that create `@pierre/diffs` `File` / `FileDiff` instances on a `<diffs-container>` element, hydrate them, and re-render them (throttled) when props change, and one that streams code into a `FileStream`. Every instance highlights with the Highlights backend on the page (`preferredHighlighter: 'highlights'`), with no worker. Their Storybook demos live in `@conciv/ui-kit-chat` (`src/tools/styled/solid-code-block.stories.tsx`, `solid-file-diff.stories.tsx`), which renders them with the shipped code theme.
 
 ## Interface
 
