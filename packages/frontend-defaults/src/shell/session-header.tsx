@@ -1,12 +1,4 @@
-import {
-  getRouteApi,
-  linkOptions,
-  useCanGoBack,
-  useLocation,
-  useMatch,
-  useMatchRoute,
-  useRouter,
-} from '@tanstack/solid-router'
+import {getRouteApi, linkOptions, useCanGoBack, useMatch, useMatchRoute, useRouter} from '@tanstack/solid-router'
 import {useQuery} from '@conciv/client'
 import {
   Button,
@@ -40,7 +32,7 @@ import {SessionPillPending, UsagePending} from './pending.js'
 import {useNotices} from './notice-context.js'
 import {usePopOut} from './pop-out.js'
 import {Link} from '../lib/link.js'
-import {useSettingsExitLink} from '../lib/view-link.js'
+import {useSettingsExitLink, useSettingsReturnView} from '../lib/view-link.js'
 import {useStartSession} from '../app/start-session.js'
 import {PositionMenu} from './panel/position-menu.js'
 
@@ -72,15 +64,7 @@ const POP_OUT_LOST_KEY = 'pop-out-lost'
 
 function SettingsToggle(props: {sessionId: string}): JSX.Element {
   const exit = useSettingsExitLink()
-  const router = useRouter()
-  const pathname = useLocation({select: (location) => location.pathname})
-  const fromView = createMemo(
-    () =>
-      router
-        .matchRoutes(pathname())
-        .flatMap((match) => (match.routeId === '/panel/_authed/$sessionId/$view' ? [match.params.view] : []))[0] ??
-      'chat',
-  )
+  const fromView = useSettingsReturnView()
   const link = () =>
     exit() ??
     linkOptions({

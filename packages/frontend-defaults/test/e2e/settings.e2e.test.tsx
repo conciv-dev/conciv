@@ -222,9 +222,9 @@ describe('resetting settings', () => {
 })
 
 describe('letting the agent inspect conciv', () => {
-  test('the user turns the switch on and the eye in the address bar says so, off again, then on, the eye opens Settings › Advanced, and Reset all turns it off', async () => {
+  test('the user turns the switch on and the eye in the address bar says so, off again, then on, the eye opens Settings › Advanced and closing Settings returns to the tab the eye was clicked on, and Reset all turns it off', async () => {
     const user = userEvent.setup()
-    const engine = shellEngine(createFakeEngine())
+    const engine = shellEngine(createFakeEngine({bundles: [localBundle('shell-board', shellBoard)]}))
     const sessionId = await addSession(engine, 'Inspect')
     await mountShell({engine, initialEntries: [`/panel/${sessionId}/settings/advanced?open=true`]})
     const toggle = await screen.findByRole('switch', {name: 'Let the agent inspect conciv', checked: false})
@@ -251,6 +251,15 @@ describe('letting the agent inspect conciv', () => {
     expect(await screen.findByRole('tab', {name: 'General', selected: true})).toBeVisible()
     await user.click(await screen.findByRole('button', {name: 'The agent can inspect conciv'}))
     expect(await screen.findByRole('tab', {name: 'Advanced', selected: true})).toBeVisible()
+    await user.click(screen.getByRole('link', {name: 'Settings', current: 'page'}))
+    const views = screen.getByRole('tablist', {name: 'Session views'})
+    await user.click(await within(views).findByRole('tab', {name: 'Board'}))
+    expect(await within(views).findByRole('tab', {name: 'Board', selected: true})).toBeVisible()
+    await user.click(screen.getByRole('button', {name: 'The agent can inspect conciv'}))
+    expect(await screen.findByRole('tab', {name: 'Advanced', selected: true})).toBeVisible()
+    await user.click(screen.getByRole('link', {name: 'Settings', current: 'page'}))
+    expect(await within(views).findByRole('tab', {name: 'Board', selected: true})).toBeVisible()
+    await user.click(screen.getByRole('button', {name: 'The agent can inspect conciv'}))
     await user.click(await screen.findByRole('link', {name: 'Reset all'}))
     const confirm = await screen.findByRole('alertdialog', {name: 'Reset all settings?'})
     await user.click(within(confirm).getByRole('button', {name: 'Reset everything'}))

@@ -1,4 +1,5 @@
-import {linkOptions, useMatch, type RegisteredRouter} from '@tanstack/solid-router'
+import {createMemo, type Accessor} from 'solid-js'
+import {linkOptions, useLocation, useMatch, useRouter, type RegisteredRouter} from '@tanstack/solid-router'
 import {settingsSearchSchema} from '../settings/settings-search-schemas.js'
 
 export function viewLinkOptions(sessionId: string, view: string) {
@@ -12,6 +13,24 @@ export function useSettingsExitLink() {
     shouldThrow: false,
     select: (match) => viewLinkOptions(match.params.sessionId, match.search.from ?? 'chat'),
   })
+}
+
+export function useSettingsReturnView(): Accessor<string> {
+  const router = useRouter()
+  const pathname = useLocation({select: (location) => location.pathname})
+  const settingsFrom = useMatch({
+    from: '/panel/_authed/$sessionId/settings',
+    shouldThrow: false,
+    select: (match) => match.search.from ?? 'chat',
+  })
+  return createMemo(
+    () =>
+      settingsFrom() ??
+      router
+        .matchRoutes(pathname())
+        .flatMap((match) => (match.routeId === '/panel/_authed/$sessionId/$view' ? [match.params.view] : []))[0] ??
+      'chat',
+  )
 }
 
 export function latestSettingsExitLink(router: RegisteredRouter) {

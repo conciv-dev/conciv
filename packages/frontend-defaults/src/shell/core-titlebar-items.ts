@@ -5,6 +5,7 @@ import {widgetErrors} from '@conciv/errors'
 import type {TitlebarItem} from '@conciv/frontend-plugin-api'
 import {useApiBase, useConnected, usePreferences} from '../app/context.js'
 import {useEngineReachability} from '../app/reachability.js'
+import {useSettingsReturnView} from '../lib/view-link.js'
 import {lockedMessage} from './engine-lock-messages.js'
 import {ENGINE_OUTDATED_MESSAGE, engineOlderThanWidget, engineVersionQueryOptions} from './engine-notice.js'
 
@@ -32,6 +33,7 @@ export function useCoreTitlebarItems(): Accessor<readonly TitlebarItem[]> {
   const view = useParams({strict: false, select: (params) => params.view})
   const login = useRouteContext({strict: false, select: (context) => context.login})
   const connection = useRouteContext({strict: false, select: (context) => context.connection})
+  const returnView = useSettingsReturnView()
   const engineVersion = useQuery(() => engineVersionQueryOptions(apiBase(), connection()?.(), connected()))
 
   const inspect: TitlebarItem = {
@@ -39,7 +41,12 @@ export function useCoreTitlebarItems(): Accessor<readonly TitlebarItem[]> {
     label: widgetErrors.CONCIV_INSPECTABLE.message,
     icon: 'eye',
     tone: 'warning',
-    run: () => void router.navigate({to: '/panel/$sessionId/settings/advanced', params: {sessionId: sessionId()}}),
+    run: () =>
+      void router.navigate({
+        to: '/panel/$sessionId/settings/advanced',
+        params: {sessionId: sessionId()},
+        search: {from: returnView()},
+      }),
   }
   const inspectable = createMemo(() => preferences.stored().inspectable === true)
   const lockedLabel = createMemo(() => (login() === undefined ? null : lockedMessage(reachability.locked())))

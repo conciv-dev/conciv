@@ -184,6 +184,7 @@ function Group(props: {items: readonly TitlebarItem[]}): JSX.Element {
   const activate = (item: TitlebarItem) => {
     const run = item.run
     if (!run) return show(item)
+    turn(false)
     void Promise.try(run).catch((cause: unknown) =>
       log.error({message: 'a titlebar item action failed', action: 'plugin', error: cause}),
     )
