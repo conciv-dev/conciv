@@ -293,10 +293,10 @@ export function createHostApis() {
         const scope = options?.scope
 
         if (!scope || scope === 'global')
-          return removePersisted(globalStoreTarget(plugin, key, options?.from), rpc, localPersistence, log)
+          return removePersisted(globalStoreTarget(plugin, key, options?.from), rpc, localPersistence)
 
         const run = (connected: Attached) =>
-          removePersisted(target(plugin, key, scope, options?.from, connected), rpc, localPersistence, log)
+          removePersisted(target(plugin, key, scope, options?.from, connected), rpc, localPersistence)
 
         write((connected) => {
           if (typeof scope === 'string' || (scope.session.location && !located.pending(scope.session.key)))
@@ -685,13 +685,7 @@ export function createPluginAttachment(apis: HostApis) {
 
   const openDraft = async (prompt: string) => {
     const {sessionId} = await rpc.sessions.create(undefined)
-    settleKeptSave(
-      appData,
-      keepDraft,
-      sessionId,
-      await appendDraft(appData, keepDraft, sessionId, prompt, [], log),
-      log,
-    )
+    settleKeptSave(appData, keepDraft, sessionId, await appendDraft(appData, keepDraft, sessionId, prompt))
     void appData.invalidateSession(sessionId)
     await router.navigate({to: '/panel/$sessionId', params: {sessionId}})
   }

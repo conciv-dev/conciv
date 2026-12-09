@@ -1,4 +1,5 @@
 import {useLog} from '@conciv/frontend-plugin-api/host'
+import type {PlainLog} from '@internal/log'
 import type {AsyncStorage} from '@solid-primitives/storage'
 import {z} from 'zod'
 import {
@@ -55,6 +56,7 @@ export type DraftStore = AsyncStorage & {
   setDocument(key: string, document: unknown): Promise<void>
   keys(): Promise<string[]>
   clear(): Promise<void>
+  log: PlainLog
 }
 const draftTextThreshold = 16 * 1024
 
@@ -389,6 +391,7 @@ export function createDraftStore(driver: Driver, options: {grace?: number} = {})
   }
 
   return {
+    log,
     getItem: async (key) => {
       const revision = selectDocumentRevision(retention, storeId, key)
       const value = await driver.get(key)

@@ -135,7 +135,7 @@ export function makeLiveSessions(deps: LiveSessionsDeps): LiveSessions {
     returnQueueToDraft(
       session,
       state.paneDraftSinks[sessionId]?.queue ??
-        draftCacheSink(keepDraft, deps.appData, sessionId, appendDraft, notifyReturnFailed, log),
+        draftCacheSink(keepDraft, deps.appData, sessionId, appendDraft, notifyReturnFailed),
     )
   }
 
@@ -245,7 +245,7 @@ export function makeLiveSessions(deps: LiveSessionsDeps): LiveSessions {
       putBackInDraft(
         [item],
         state.paneDraftSinks[sessionId]?.steered ??
-          draftCacheSink(keepDraft, deps.appData, sessionId, prependDraft, notifyReturnFailed, log),
+          draftCacheSink(keepDraft, deps.appData, sessionId, prependDraft, notifyReturnFailed),
       )
     },
   }

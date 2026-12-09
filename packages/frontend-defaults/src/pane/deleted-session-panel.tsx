@@ -18,7 +18,7 @@ export function DeletedSessionPanel(props: {sessionId: string}): JSX.Element {
   const [carried] = createResource(
     () => props.sessionId,
     (sessionId) =>
-      readMovedDraft(appData, keepDraft, sessionId, log).catch((error: unknown): MovedDraft | undefined => {
+      readMovedDraft(appData, keepDraft, sessionId).catch((error: unknown): MovedDraft | undefined => {
         log.error('could not read the deleted session draft', {action: 'drafts', sessionId, cause: error})
         return undefined
       }),
@@ -32,10 +32,10 @@ export function DeletedSessionPanel(props: {sessionId: string}): JSX.Element {
 
   const move = useMutation(() => ({
     mutationFn: async () => {
-      const moved = await logMoveFailure(readMovedDraft(appData, keepDraft, props.sessionId, log))
+      const moved = await logMoveFailure(readMovedDraft(appData, keepDraft, props.sessionId))
       const {sessionId} = await startSession()
-      if (!movesNothing(moved)) await logMoveFailure(carryMovedDraft(appData, keepDraft, sessionId, moved, log))
-      await clearMovedDraft(appData, keepDraft, props.sessionId, log)
+      if (!movesNothing(moved)) await logMoveFailure(carryMovedDraft(appData, keepDraft, sessionId, moved))
+      await clearMovedDraft(appData, keepDraft, props.sessionId)
       return sessionId
     },
     onSuccess: async (sessionId: string) => {

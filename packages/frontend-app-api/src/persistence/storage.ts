@@ -75,6 +75,7 @@ export type LocalPersistence = {
   view: (prefix: string) => LocalStorageView
   noticePending: () => boolean
   acknowledgeNotice: () => void
+  log: PlainLog
 }
 
 export function createLocalPersistence(): LocalPersistence {
@@ -272,7 +273,7 @@ export function createLocalPersistence(): LocalPersistence {
     }
   }
 
-  return {view: localStorageView, noticePending, acknowledgeNotice}
+  return {view: localStorageView, noticePending, acknowledgeNotice, log}
 }
 
 function checksum(content: string): string | undefined {
@@ -313,8 +314,8 @@ async function readCurrentAsync(input: {
   key: string
   normalize: Normalize
   canCommit: () => boolean
+  log: PlainLog
 }) {
-  const log = useLog()
   const raw = await input.storage.getItem(input.key)
 
   if (raw === null) return
@@ -323,7 +324,7 @@ async function readCurrentAsync(input: {
   if (next === undefined) {
     if (input.canCommit())
       await input.storage.removeItem(input.key).catch((error: unknown) =>
-        log.warn('a stored value that is not valid could not be removed, so it is read again next time', {
+        input.log.warn('a stored value that is not valid could not be removed, so it is read again next time', {
           action: 'persistence',
           key: input.key,
           cause: error,
@@ -471,6 +472,7 @@ function engineBacking(
   normalize: Normalize,
   canCommit: () => boolean,
 ): Backing {
+  const log = useLog()
   const reading = new AbortController()
 
   if (getOwner()) onCleanup(() => reading.abort())
@@ -486,7 +488,7 @@ function engineBacking(
   return {
     storage: {
       getItem: async (key) => {
-        const value = await readCurrentAsync({storage: current, key, normalize, canCommit})
+        const value = await readCurrentAsync({storage: current, key, normalize, canCommit, log})
 
         if (value !== undefined) return value
 
@@ -522,9 +524,9 @@ function removeFrom(
   })
 }
 
-export function removePersisted(target: PersistTarget, rpc: EngineClient, local: LocalPersistence, log: PlainLog) {
+export function removePersisted(target: PersistTarget, rpc: EngineClient, local: LocalPersistence) {
   const failed = (key: string) => (error: unknown) =>
-    log.error('remove failed', {action: 'persistence', key, cause: error})
+    local.log.error('remove failed', {action: 'persistence', key, cause: error})
 
   if (target.kind === 'browser') return removeFrom(local.view(target.storage), target, failed)
 

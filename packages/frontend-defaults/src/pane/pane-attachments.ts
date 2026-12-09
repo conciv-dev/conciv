@@ -1,4 +1,3 @@
-import {useLog} from '@conciv/frontend-plugin-api/host'
 import type {QueuedMessage} from '@conciv/client/chat'
 import type {ContentPart, NoteComment} from '@conciv/types/chat-message-types'
 import type {DraftItem} from '@conciv/types/chat-types'
@@ -19,7 +18,6 @@ const TEXT_ATTACHMENT_ADAPTER = createTextAttachmentAdapter()
 
 function keptInDraftStore(drafts: DraftStore | null): AttachmentAdapter {
   if (!drafts) return IMAGE_ATTACHMENT_ADAPTER
-  const log = useLog()
   return {
     ...IMAGE_ATTACHMENT_ADAPTER,
     add: (state) => {
@@ -27,7 +25,7 @@ function keptInDraftStore(drafts: DraftStore | null): AttachmentAdapter {
       if (!(added instanceof Promise)) return added
       return added.then(async (pending) => {
         if (pending.status.type === 'incomplete') return pending
-        const blob = await keepDraftImage(drafts, state.file, log)
+        const blob = await keepDraftImage(drafts, state.file)
         return blob ? {...pending, blob} : pending
       })
     },

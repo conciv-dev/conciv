@@ -1,4 +1,5 @@
 import {useLog} from '@conciv/frontend-plugin-api/host'
+import type {PlainLog} from '@internal/log'
 import {z} from 'zod'
 import {difference} from 'es-toolkit'
 import {ORPCError} from '@orpc/client'
@@ -94,6 +95,7 @@ export type AppData = {
   forgetGoneDrafts: (shown: readonly string[]) => Promise<void>
   forgetLocalDrafts: () => Promise<void>
   lockedOut: () => boolean
+  log: PlainLog
   dispose: () => void
 }
 
@@ -290,6 +292,7 @@ export function makeAppData(
     forgetGoneDrafts,
     forgetLocalDrafts,
     lockedOut,
+    log,
     sessionDeleted: (sessionId) => queryClient.getQueryData(sessionKey(sessionId))?.hidden === true,
     dispose: () => {
       reading.abort()

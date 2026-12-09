@@ -20,14 +20,18 @@ export const Route = createFileRoute('/panel/_authed/$sessionId')({
     if (resolved.sessionId === params.sessionId) return
     throw redirect({state: SYSTEM_MOVE, to: '/panel/$sessionId', params: {sessionId: resolved.sessionId}})
   },
-  loader: ({context, params}) =>
-    context.queryClient
+  loader: async ({context, params}) => {
+    await context.queryClient
       .query({
         ...context.data.utils.sessions.get.queryOptions({input: {sessionId: params.sessionId}}),
         staleTime: 'static',
       })
-      .then(
-        (): {unloaded?: unknown} => ({}),
-        (error: unknown) => ({unloaded: error}),
-      ),
+      .catch((error: unknown) =>
+        context.data.log.error('the session row did not load before the panel', {
+          action: 'sessions',
+          sessionId: params.sessionId,
+          cause: error,
+        }),
+      )
+  },
 })

@@ -18,7 +18,8 @@ import {
 import {createFakeEngine, type FakeEngine} from '@internal/test-utils'
 import {Conciv, type ConcivClient} from '@conciv/client'
 import {AbsolutePath} from '@conciv/protocol/schema/schema'
-import type {Entry} from '@conciv/frontend-plugin-api/host'
+import {WidgetLogContext, type Entry} from '@conciv/frontend-plugin-api/host'
+import {startWidgetLog} from '@internal/log/client'
 import {
   ToolRegistry,
   type ComposerNote,
@@ -428,6 +429,8 @@ async function renderPlugins(options: RenderInTestAppOptions & AppElement): Prom
   const app = createTestApp(engine, client, makeQueryUtils(rpc), options.open ?? [])
   const definitions = plugins.map(testEntry)
   const queryClient = new QueryClient()
+  const logs = new AbortController()
+  onTestFinished(() => logs.abort())
   const started = Promise.withResolvers<void>()
   const plugin = (id: string) => {
     const found = plugins.find((item) => item.id === id)
@@ -439,32 +442,34 @@ async function renderPlugins(options: RenderInTestAppOptions & AppElement): Prom
   onTestFinished(() => container.remove())
   render(
     () => (
-      <QueryClientProvider client={queryClient}>
-        <DialogProvider>
-          <IconRegistryProvider>
-            <PluginHostProvider
-              definitions={() => definitions}
-              disabled={() => new Set()}
-              apis={app.apis}
-              storeLoads={app.storeLoads}
-              whenMounted={(run) => {
-                run()
-                return () => undefined
-              }}
-              plugin={plugin}
-              unavailableClient={() => client}
-              queryClient={queryClient}
-            >
-              <PluginStyles root={document} />
-              <Started ids={definitions.map((definition) => definition.id)} started={started.resolve}>
-                <Panels app={app} />
-                <Notes app={app} />
-                {options.element?.()}
-              </Started>
-            </PluginHostProvider>
-          </IconRegistryProvider>
-        </DialogProvider>
-      </QueryClientProvider>
+      <WidgetLogContext.Provider value={startWidgetLog(rpc, logs.signal)}>
+        <QueryClientProvider client={queryClient}>
+          <DialogProvider>
+            <IconRegistryProvider>
+              <PluginHostProvider
+                definitions={() => definitions}
+                disabled={() => new Set()}
+                apis={app.apis}
+                storeLoads={app.storeLoads}
+                whenMounted={(run) => {
+                  run()
+                  return () => undefined
+                }}
+                plugin={plugin}
+                unavailableClient={() => client}
+                queryClient={queryClient}
+              >
+                <PluginStyles root={document} />
+                <Started ids={definitions.map((definition) => definition.id)} started={started.resolve}>
+                  <Panels app={app} />
+                  <Notes app={app} />
+                  {options.element?.()}
+                </Started>
+              </PluginHostProvider>
+            </IconRegistryProvider>
+          </DialogProvider>
+        </QueryClientProvider>
+      </WidgetLogContext.Provider>
     ),
     {container},
   )

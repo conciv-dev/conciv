@@ -57,7 +57,7 @@ function ownedSpan({
   return {low: before + 1, high: after === -1 ? entries.length : position + after}
 }
 
-function logChange({change, log}: {change: ObservedChange; log: PlainLog}) {
+function logChange({change}: {change: ObservedChange}, log: PlainLog) {
   log[change.source === 'agent' ? 'info' : 'debug']('a component changed', {
     action: 'agent',
     ref: change.ref,
@@ -70,15 +70,7 @@ function logChange({change, log}: {change: ObservedChange; log: PlainLog}) {
   })
 }
 
-function logAct({
-  steps,
-  result,
-  log,
-}: {
-  steps: readonly {ref: string; action: string}[]
-  result: ActResult
-  log: PlainLog
-}) {
+function logAct({steps, result}: {steps: readonly {ref: string; action: string}[]; result: ActResult}, log: PlainLog) {
   const failed = result.error && steps[result.error.step]
   log.info(result.ok ? 'an agent act ran' : 'an agent act failed', {
     action: 'agent',
@@ -242,7 +234,7 @@ export function UiAgentHost(props: ParentProps) {
     const result = await agent
       .act({steps: request.steps}, {signal, callId: request.callId})
       .finally(() => sendingCalls.delete(request.callId))
-    logAct({steps: request.steps, result, log})
+    logAct({steps: request.steps, result}, log)
     return result
   }
 
@@ -312,7 +304,7 @@ export function UiAgentHost(props: ParentProps) {
     }
   }
 
-  const stopLogging = heard.listen({listener: (change) => logChange({change, log})})
+  const stopLogging = heard.listen({listener: (change) => logChange({change}, log)})
 
   onCleanup(() => {
     stopLogging()

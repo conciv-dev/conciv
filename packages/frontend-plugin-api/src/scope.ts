@@ -1,4 +1,5 @@
 import type {Cleanup} from './core.js'
+import type {PlainLog} from '@internal/log'
 import {useLog} from './internal.js'
 
 /**
@@ -56,11 +57,10 @@ export const Scope: {
    */
   make: (name: string, options: Options) => Scope
 } = {
-  make: (name, options) => create(name, options),
+  make: (name, options) => create(name, options, useLog()),
 }
 
-function create(name: string, options: Options, detach?: () => void): Scope {
-  const log = useLog()
+function create(name: string, options: Options, log: PlainLog, detach?: () => void): Scope {
   const controller = new AbortController()
   const finalizers = new Set<Finalizer>()
   const running = new Map<Promise<void>, string | undefined>()
@@ -120,7 +120,7 @@ function create(name: string, options: Options, detach?: () => void): Scope {
     },
     fork(child) {
       const finalizer: Finalizer = {run: () => forked.close()}
-      const forked = create(`${name}/${child}`, options, () => finalizers.delete(finalizer))
+      const forked = create(`${name}/${child}`, options, log, () => finalizers.delete(finalizer))
 
       if (closing.closed) {
         void forked.close()

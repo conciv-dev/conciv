@@ -53,7 +53,11 @@ type AppParts = {
   builtins: BuiltinPlugins
 }
 
-type EngineRpc = {client: EngineClient; session: {read: () => string | null}}
+type EngineRpc = {
+  client: EngineClient
+  session: {read: () => string | null}
+  engine: Accessor<EngineBinding | undefined>
+}
 
 function runDisposers(disposers: ReadonlyArray<() => void>, log: PlainLog): void {
   for (const dispose of disposers) {
@@ -132,11 +136,13 @@ function loadKnownLocation(
   navigation: Pick<Navigation, 'settled'>,
   unmounted: AbortSignal,
 ): Promise<void> {
-  const log = useLog()
   return navigation.settled.then(() => {
     if (unmounted.aborted) return
     router.load().catch((error: unknown) => {
-      log.error('the router did not load the widget’s first location', {action: 'widget', cause: error})
+      router.options.context.data.log.error('the router did not load the widget’s first location', {
+        action: 'widget',
+        cause: error,
+      })
     })
   })
 }
@@ -210,7 +216,7 @@ function boundEngine(platform: Platform): Accessor<EngineBinding | undefined> {
 function BoundApp(props: AppParts & EngineRpc & {binding: EngineBinding}): JSX.Element {
   const platform = untrack(() => props.platform)
   const first = untrack(() => props.binding)
-  const engine = boundEngine(platform)
+  const engine = untrack(() => props.engine)
   const binding = (): EngineBinding => engine() ?? first
   const apiBase = (): string => binding().apiBase
   const connection = (): EngineConnection => binding().connection
@@ -282,7 +288,7 @@ function BoundApp(props: AppParts & EngineRpc & {binding: EngineBinding}): JSX.E
 
 function ServersApp(props: AppParts & EngineRpc): JSX.Element {
   const platform = untrack(() => props.platform)
-  const binding = boundEngine(platform)
+  const binding = untrack(() => props.engine)
   const connection = (): EngineConnection | undefined => binding()?.connection
   const client = untrack(() => props.client)
   const session = untrack(() => props.session)
@@ -326,7 +332,7 @@ export function ConcivApp(props: {platform: Platform}): JSX.Element {
     first.kind === 'bound' ? callsOnceConnected(() => (engine() ?? first).connection) : () => engine()?.connection,
     () => session.read(),
   )
-  const parts = {platform, settings, plugins, builtins, client, session}
+  const parts = {platform, settings, plugins, builtins, client, session, engine}
   return (
     <WidgetLogContext.Provider value={followWidgetLog(client, platform)}>
       <Show when={first.kind === 'bound' ? first : undefined} fallback={<ServersApp {...parts} />}>
