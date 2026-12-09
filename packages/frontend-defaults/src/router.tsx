@@ -174,13 +174,9 @@ export function createConcivRouter(config: ConcivRouterConfig) {
   const apiBase = config.apiBase
   const engine = wireEngine(config.connection)
   const lockedOut = (): boolean => engine.locked()
-  const data = makeAppData(
-    config.rpc,
-    queryClient,
-    config.platform.draftStore?.(() => !lockedOut()) ?? null,
-    lockedOut,
-    apiBase,
-  )
+  const drafts = config.platform.draftStore?.(() => !lockedOut()) ?? null
+  if (drafts !== null) onCleanup(drafts.release)
+  const data = makeAppData(config.rpc, queryClient, drafts, lockedOut, apiBase)
   onCleanup(data.dispose)
   const connected = config.connected ?? (() => true)
   function ConcivRouterWrap(props: {children: JSX.Element}): JSX.Element {

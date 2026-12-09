@@ -41,9 +41,14 @@ engine binding (`widget-history.ts`) and session storage are here; `storage.ts`,
   first sends the machine a `left` event, which starts that unsettled write again through `writeLeaving`, so a write
   still in flight when the page goes is not lost; the draft write can wait on the draft write chain, or be committing
   when the page goes, and would be lost on a reload right after typing.
-- The draft database closes itself when another tab opens it at a newer version (`drafts.ts`, the `versionchange`
-  listener), so one old tab never blocks a newer one. After the close,
-  the old tab stays closed: each later write or blob put fails, is logged, and the composer keeps what is on screen.
+- The draft store holds no open database: every read and write opens it through one `transaction(stores, mode)`
+  (`drafts.ts`), which closes the connection when that transaction completes or aborts, so an unmounted widget leaves
+  nothing that blocks `indexedDB.deleteDatabase('conciv-drafts')`. The startup sweep of unused blobs is the first
+  transaction; every other operation waits for it. An open connection also closes when another tab opens the database
+  at a newer version (the `versionchange` listener), so one old tab never blocks a newer one; the old tab's later
+  opens fail, so each later write or blob put fails, is logged, and the composer keeps what is on screen.
+- The store's `release` revokes every blob URL it made and clears every grace timer; the router registers
+  `onCleanup(drafts.release)` right after `Platform.draftStore` creates the store.
 - An attached image is put in the draft database only when the composer accepted it (`pane/pane-attachments.ts`,
   the check on the pending attachment's status). An image the composer refused, such as one over its send limit,
   keeps its chip and gets no local copy.
@@ -51,8 +56,8 @@ engine binding (`widget-history.ts`) and session storage are here; `storage.ts`,
   order), used once per start to remove the local drafts of sessions the engine
   no longer has (`data/app-data.ts` `forgetGoneDrafts`).
 - The draft store takes a `writable` check (`openBrowserDraftStore(writable)`: `Platform.draftStore` is that factory,
-  and the router calls it with `() => !lockedOut()`), asked right after the database opens and before each write
-  transaction is made (the driver's `set`, `putBlob` and `remove`); a write it refuses
+  and the router calls it with `() => !lockedOut()`), asked after the startup sweep and before each write
+  transaction is opened (the driver's `set`, `putBlob` and `remove`); a write it refuses
   rejects. Writes are refused while the engine does not trust this browser, so no
   write lands after `clear` empties the store (`pane/README.md`).
 - The draft store empties itself (`DraftStore.clear`, the driver's `clear`: one `readwrite` transaction that clears
@@ -62,7 +67,7 @@ engine binding (`widget-history.ts`) and session storage are here; `storage.ts`,
   which rejects): an abort without an error event, such as a quota failure at commit after the request succeeded,
   would otherwise leave the attachment chip pending and the app's one draft write chain stalled. No test covers it: the store never exposes its transaction, so an abort at commit cannot be
   made in a test without a mock.
-- A draft database that does not open is logged once (`drafts.ts`, the catch on `db`), so the failure is never an
+- A draft database that does not open is logged once (`drafts.ts`, the catch on `swept`), so the failure is never an
   unhandled rejection when nothing reads the store first.
 - A browser where IndexedDB cannot be opened at all (no `indexedDB`, or `indexedDB.open` throws) gets no draft store
   (`drafts.ts` `openBrowserDraftStore`, the one entry both the standalone app and the widget use): the throw is logged
