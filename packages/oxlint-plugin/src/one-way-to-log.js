@@ -36,6 +36,19 @@ const BARE_RUNNERS = [
 const UNIT_RUNNERS = ['runUnit', 'runOwnUnit', 'runInCurrentUnit', 'runUnitExit']
 const LOG_LEVELS = ['trace', 'debug', 'info', 'warn', 'error', 'fatal']
 const LOG_NAMES = ['Log']
+const PLAIN_LOG_NAME = 'log'
+const LOGGER_FACTORIES = [
+  'plainLog',
+  'consoleWrite',
+  'startWidgetLog',
+  'stderrWrite',
+  'eventWrite',
+  'evlogLoggerLayer',
+  'startEvlogConsole',
+  'unitLog',
+  'engineLogLayer',
+]
+const FUNCTION_TYPES = ['FunctionDeclaration', 'FunctionExpression', 'ArrowFunctionExpression']
 const LOG_SOURCES = /^(?:@internal\/log|@conciv\/backend-plugin-api|@conciv\/frontend-plugin-api)(?:\/|$)/
 const LOG_REFERENCES = ['MinimumLogLevel', 'CurrentLogAnnotations']
 const SERVER_ENTRY = '@internal/log/server'
@@ -151,7 +164,7 @@ function isImportedLog(identifier, sourceCode) {
 }
 
 function isLogObject(object, sourceCode) {
-  if (isIdentifier(object)) return isImportedLog(object, sourceCode)
+  if (isIdentifier(object)) return object.name === PLAIN_LOG_NAME || isImportedLog(object, sourceCode)
   return (
     object.type === 'MemberExpression' &&
     !object.computed &&
@@ -179,6 +192,26 @@ function checkCall(node, context) {
   const [message] = node.arguments
   if (message === undefined || isConstantSentence(message)) return
   context.report({node: message, messageId: 'dataInMessage'})
+}
+
+function calleeName(callee) {
+  if (isIdentifier(callee)) return callee.name
+  if (callee.type === 'MemberExpression' && !callee.computed && isIdentifier(callee.property))
+    return callee.property.name
+  return undefined
+}
+
+function isInsideAnyFunction(node) {
+  for (let current = node.parent; current; current = current.parent) {
+    if (FUNCTION_TYPES.includes(current.type)) return true
+  }
+  return false
+}
+
+function checkModuleScopeLogger(node, context) {
+  const name = calleeName(node.callee)
+  if (name === undefined || !LOGGER_FACTORIES.includes(name) || isInsideAnyFunction(node)) return
+  context.report({node, messageId: 'loggerAtModuleScope', data: {name}})
 }
 
 function discardsResult(call) {
@@ -246,6 +279,8 @@ export default {
       logInPlugin: 'A plugin logs through its plugin API (`Log` from the plugin API), never `{{source}}` directly.',
       discardedRun:
         '`{{name}}` returns a promise that rejects once its runtime is closed, and this call drops it, so the rejection is unhandled. Await or return it; to log from a callback use `logInUnit(action, Log.*(...))`, which never rejects.',
+      loggerAtModuleScope:
+        '`{{name}}` makes a logger at module scope, so one logger serves every owner in the page or process. A logger is made by its owner inside the function that owns it and passed in, never at module scope.',
       dataInMessage:
         "A log message is a constant sentence: pass a string literal, and put the data in the fields (`Log.warn('a job could not reach its session', {jobId, cause})`). A message from another library goes in a field such as `detail`.",
     },
@@ -270,6 +305,7 @@ export default {
       CallExpression: (node) => {
         checkCall(node, context)
         checkDiscardedRun(node, context)
+        checkModuleScopeLogger(node, context)
       },
     }
   },

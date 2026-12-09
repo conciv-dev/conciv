@@ -1,5 +1,5 @@
 import {description, name, toggle} from '@bomb.sh/router'
-import {isTTY, log} from '@clack/prompts'
+import {isTTY, log as terminal} from '@clack/prompts'
 import pc from 'picocolors'
 import {isRejected, readableFailure, readFailure} from './failure.js'
 
@@ -41,9 +41,9 @@ export function writeFailure(error: unknown, readable: boolean): number {
     return 1
   }
   const failure = readableFailure(error)
-  log.error(failure.message, {output: process.stderr})
+  terminal.error(failure.message, {output: process.stderr})
   const details = [...whereFrame(error), ...failure.toString().split('\n').slice(failure.message.split('\n').length)]
-  if (details.length > 0) log.message(details, {output: process.stderr, spacing: 0})
+  if (details.length > 0) terminal.message(details, {output: process.stderr, spacing: 0})
   return 1
 }
 
