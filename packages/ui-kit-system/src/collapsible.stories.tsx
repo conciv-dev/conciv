@@ -2,7 +2,11 @@ import type {Meta, StoryObj} from 'storybook-solidjs-vite'
 import {expect, within, userEvent, waitFor} from 'storybook/test'
 import {Collapsible} from './collapsible.js'
 
-const meta: Meta<typeof Collapsible.Root> = {title: 'ui-kit-system/Collapsible', component: Collapsible.Root}
+const meta: Meta<typeof Collapsible.Root> = {
+  title: 'ui-kit-system/Collapsible',
+  tags: ['visual'],
+  component: Collapsible.Root,
+}
 export default meta
 type Story = StoryObj<typeof Collapsible.Root>
 
@@ -15,7 +19,7 @@ function Demo(props: {defaultOpen?: boolean}) {
     <Collapsible.Root defaultOpen={props.defaultOpen}>
       <Collapsible.Trigger class={TRIGGER}>
         Tool details
-        <Collapsible.Indicator class="text-chat-text-3 [&[data-state=open]]:[transform:rotate(180deg)]">
+        <Collapsible.Indicator class="[&[data-state=open]]:[transform:rotate(180deg)] text-chat-text-3">
           ▾
         </Collapsible.Indicator>
       </Collapsible.Trigger>

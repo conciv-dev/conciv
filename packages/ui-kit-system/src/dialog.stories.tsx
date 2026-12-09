@@ -5,7 +5,7 @@ import {createStore} from 'solid-js/store'
 import {Button} from './button.js'
 import {Dialog} from './dialog.js'
 
-const meta: Meta = {title: 'ui-kit-system/Dialog'}
+const meta: Meta = {title: 'ui-kit-system/Dialog', tags: ['visual']}
 export default meta
 type Story = StoryObj
 
@@ -31,7 +31,7 @@ function PluginSettings() {
                 <Dialog.CloseTrigger />
               </Dialog.Header>
               <Dialog.Body>
-                <Dialog.Description class="text-chat-text-2 m-0">
+                <Dialog.Description class="m-0 text-chat-text-2">
                   Choose what the plugin may read from this project.
                 </Dialog.Description>
               </Dialog.Body>

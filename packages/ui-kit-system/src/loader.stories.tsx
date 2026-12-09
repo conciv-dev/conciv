@@ -2,7 +2,7 @@ import {For} from 'solid-js'
 import type {Meta, StoryObj} from 'storybook-solidjs-vite'
 import {Loader, type LoaderSize} from './loader.js'
 
-const meta: Meta = {title: 'ui-kit-system/Loader'}
+const meta: Meta = {title: 'ui-kit-system/Loader', tags: ['visual']}
 export default meta
 type Story = StoryObj
 

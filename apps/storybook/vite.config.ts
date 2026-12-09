@@ -18,6 +18,7 @@ export default defineConfig({
           name: 'storybook',
           maxWorkers: 2,
           isolate: false,
+          setupFiles: [path.join(import.meta.dirname, 'test', 'utils', 'screenshot-story.ts')],
           browser: {
             enabled: true,
             headless: true,
@@ -29,6 +30,17 @@ export default defineConfig({
               contextOptions: {reducedMotion: 'reduce'},
             }),
             instances: [{browser: 'chromium'}],
+            expect: {
+              toMatchScreenshot: {
+                resolveScreenshotPath: ({testFileName, testName, arg, browserName, platform, ext}) =>
+                  path.join(
+                    import.meta.dirname,
+                    '__screenshots__',
+                    testFileName,
+                    `${testName}-${arg}-${browserName}-${platform}${ext}`,
+                  ),
+              },
+            },
           },
         },
       },

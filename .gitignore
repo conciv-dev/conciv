@@ -28,6 +28,9 @@ storybook-static
 
 # vitest artifacts and test-taken screenshots (regenerated per run, never committed)
 **/test/__screenshots__/
+# visual baselines come only from the CI Playwright image (update-screenshots label)
+apps/storybook/__screenshots__/**/*-darwin.png
+apps/storybook/__screenshots__/**/*-win32.png
 **/.vitest/
 
 # vitest json output for the CI test report (regenerated per run)

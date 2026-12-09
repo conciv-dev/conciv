@@ -4,7 +4,7 @@ import {createStore} from 'solid-js/store'
 import {Button} from './button.js'
 import {ConfirmDialog} from './confirm-dialog.js'
 
-const meta: Meta = {title: 'ui-kit-system/ConfirmDialog'}
+const meta: Meta = {title: 'ui-kit-system/ConfirmDialog', tags: ['visual']}
 export default meta
 type Story = StoryObj
 

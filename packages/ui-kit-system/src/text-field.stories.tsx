@@ -8,7 +8,7 @@ import {ClipboardCopyButton} from './clipboard-copy-button.js'
 import {FieldShell} from './field-shell.js'
 import {TextArea, TextField} from './text-field.js'
 
-const meta: Meta = {title: 'ui-kit-system/TextField'}
+const meta: Meta = {title: 'ui-kit-system/TextField', tags: ['visual']}
 export default meta
 type Story = StoryObj
 

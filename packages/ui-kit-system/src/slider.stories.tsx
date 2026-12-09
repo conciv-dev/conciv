@@ -7,7 +7,7 @@ import {FieldShell} from './field-shell.js'
 import {NumberInput} from './number-input.js'
 import {Slider} from './slider.js'
 
-const meta: Meta = {title: 'ui-kit-system/Slider'}
+const meta: Meta = {title: 'ui-kit-system/Slider', tags: ['visual']}
 export default meta
 type Story = StoryObj
 

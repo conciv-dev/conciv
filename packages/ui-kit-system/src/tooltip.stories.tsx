@@ -11,7 +11,7 @@ import {TooltipIconButton} from './tooltip-icon-button.js'
 
 type ToolbarArgs = {openDelay: number; warmWindow: number; travel: number; lean: number; fuse: boolean}
 
-const meta: Meta = {title: 'ui-kit-system/Tooltip'}
+const meta: Meta = {title: 'ui-kit-system/Tooltip', tags: ['visual']}
 export default meta
 type Story = StoryObj
 type ToolbarStory = StoryObj<ToolbarArgs>

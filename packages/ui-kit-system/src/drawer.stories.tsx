@@ -6,7 +6,7 @@ import {Button} from './button.js'
 import {Drawer, useDrawer} from './drawer.js'
 import {TextField} from './text-field.js'
 
-const meta: Meta = {title: 'ui-kit-system/Drawer'}
+const meta: Meta = {title: 'ui-kit-system/Drawer', tags: ['visual']}
 export default meta
 type Story = StoryObj
 

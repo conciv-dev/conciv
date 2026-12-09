@@ -1,13 +1,13 @@
 import type {Meta, StoryObj} from 'storybook-solidjs-vite'
 import {Progress} from './progress.js'
 
-const meta: Meta<typeof Progress.Root> = {title: 'ui-kit-system/Progress', component: Progress.Root}
+const meta: Meta<typeof Progress.Root> = {title: 'ui-kit-system/Progress', tags: ['visual'], component: Progress.Root}
 export default meta
 type Story = StoryObj<typeof Progress.Root>
 
 export const Circle: Story = {
   render: () => (
-    <Progress.Root value={25} class="block [--size:1.375rem] [--thickness:0.15625rem]" aria-label="Working">
+    <Progress.Root value={25} class="[--size:1.375rem] [--thickness:0.15625rem] block" aria-label="Working">
       <Progress.Circle class="[transform-origin:center] anim-compact">
         <Progress.CircleTrack class="stroke-chat-line-2" />
         <Progress.CircleRange class="[stroke-linecap:round] stroke-chat-accent" />

@@ -2,7 +2,7 @@ import type {Meta, StoryObj} from 'storybook-solidjs-vite'
 import {expect, userEvent, waitFor, within} from 'storybook/test'
 import {TruncatedText} from './truncated-text.js'
 
-const meta: Meta = {title: 'ui-kit-system/TruncatedText'}
+const meta: Meta = {title: 'ui-kit-system/TruncatedText', tags: ['visual']}
 export default meta
 type Story = StoryObj
 

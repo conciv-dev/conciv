@@ -9,7 +9,7 @@ import {useFieldsetContext} from '@ark-ui/solid/fieldset'
 import {FieldShell} from './field-shell.js'
 import {SegmentGroup} from './segment-group.js'
 
-const meta: Meta = {title: 'ui-kit-system/SegmentGroup'}
+const meta: Meta = {title: 'ui-kit-system/SegmentGroup', tags: ['visual']}
 export default meta
 type Story = StoryObj
 

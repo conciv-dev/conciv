@@ -5,7 +5,7 @@ import {Checkbox} from './checkbox.js'
 import {CheckboxGroup} from './checkbox-group.js'
 import {FieldShell} from './field-shell.js'
 
-const meta: Meta = {title: 'ui-kit-system/Checkbox'}
+const meta: Meta = {title: 'ui-kit-system/Checkbox', tags: ['visual']}
 export default meta
 type Story = StoryObj
 

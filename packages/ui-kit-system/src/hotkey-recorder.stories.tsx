@@ -5,7 +5,7 @@ import {FieldShell} from './field-shell.js'
 import {HotkeyRecorder} from './hotkey-recorder.js'
 import {storyErrors} from '@conciv/errors'
 
-const meta: Meta = {title: 'ui-kit-system/HotkeyRecorder'}
+const meta: Meta = {title: 'ui-kit-system/HotkeyRecorder', tags: ['visual']}
 export default meta
 type Story = StoryObj
 
