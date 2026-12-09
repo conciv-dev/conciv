@@ -1,9 +1,9 @@
 import {Show, splitProps, type JSX} from 'solid-js'
 import {Button, TruncatedText} from '@conciv/ui-kit-system'
 import {FOCUS} from '../classes.js'
-import {TRACE_INDENT, TRACE_LINE} from './trace-row.js'
+import {ANY_HEIGHT_TRACE_LINE, TRACE_INDENT} from './trace-row.js'
 
-const ROW = `${TRACE_LINE} ${TRACE_INDENT}`
+const ROW = `${ANY_HEIGHT_TRACE_LINE} ${TRACE_INDENT}`
 const BUTTON = `inline-flex flex-none items-center justify-center pad-optical-2.25 rounded-chat-sm text-chat-sm font-medium leading-none cursor-pointer font-chat trans-chip motion-reduce:transition-none disabled:cursor-not-allowed disabled:opacity-60 ${FOCUS}`
 const HINT = 'text-cap-box flex-none text-chat-micro leading-none font-chat-mono text-chat-hint'
 const EXPLAINER = 'text-cap-box flex-1 min-w-0 truncate text-chat-sm leading-normal font-chat text-chat-text-2'

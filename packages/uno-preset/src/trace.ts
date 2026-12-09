@@ -16,6 +16,14 @@ const RAIL_AT = 'var(--rail-at,50%)'
 
 const HALF_STROKE = '0.5px'
 
+const LIFT_TO_MIDDLE = `[translate:0_calc(-50%+${HALF_STROKE})]`
+
+const HIDE_ABOVE_ROW = `[mask-image:linear-gradient(transparent_calc(50%-${HALF_STROKE}),#000_0)]`
+
+const HIDPI_TICK = `hidpi:before:top-0 hidpi:before:h-[calc(2*${RAIL_AT})] hidpi:before:bg-transparent hidpi:before:border-solid hidpi:before:border-b hidpi:before:border-chat-glyph hidpi:before:${LIFT_TO_MIDDLE}`
+
+const HIDPI_ELBOW = `hidpi:after:h-[calc(2*${RAIL_AT})] hidpi:after:${LIFT_TO_MIDDLE} hidpi:after:${HIDE_ABOVE_ROW}`
+
 const RAIL_CARD = `relative [--rail-at:calc(var(--chat-trace-gutter)/2+var(--chat-text-md)*0.625*var(--optical-scale,1)+1px)] before:content-empty before:absolute before:start-[${HALF_GUTTER}] before:border-solid before:border-s before:border-chat-glyph before:pointer-events-none`
 
 const RAIL_CARD_JOINED = `${RAIL_CARD} before:top-[calc(-1*var(--chat-turn-gap))]`
@@ -33,6 +41,7 @@ export const trace = {
   'rail-end':
     '[&>li:last-child]:before:hidden [&>li:last-child]:[--rail-tick:none] [&>li:last-child]:[--rail-elbow:block]',
   'rail-mark': `before:content-empty before:absolute before:top-[calc(${RAIL_AT}-${HALF_STROKE})] before:start-[calc(var(--chat-trace-gutter)/2+1px)] before:w-[calc(var(--chat-trace-gutter)/2-1px)] before:h-px before:bg-chat-glyph before:pointer-events-none before:[display:var(--rail-tick,none)] after:content-empty after:absolute after:top-0 after:start-[${HALF_GUTTER}] after:w-[${HALF_GUTTER}] after:h-[calc(${RAIL_AT}+${HALF_STROKE})] after:border-solid after:border-s after:border-b after:border-chat-glyph after:rounded-es-xs after:pointer-events-none after:[display:var(--rail-elbow,none)]`,
+  'rail-mark-hidpi': `${HIDPI_TICK} ${HIDPI_ELBOW}`,
   'gap-trace-row': `[gap:${ROW_GAP}]`,
   'pt-trace-row': `[padding-top:${ROW_GAP}]`,
   'trace-fold': `flex flex-col [row-gap:0] [transition:row-gap_${COLLAPSE_CLOSE_DURATION}_var(--chat-ease)] data-open:[row-gap:${ROW_GAP}] data-open:[transition-duration:${COLLAPSE_OPEN_DURATION}] motion-reduce:transition-none`,

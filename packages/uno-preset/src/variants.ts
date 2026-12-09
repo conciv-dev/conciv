@@ -44,6 +44,7 @@ export const deviceVariants: VariantObject[] = [
   mediaVariant('touch', '(hover: none)'),
   mediaVariant('can-hover', '(hover: hover)'),
   mediaVariant('pointer-fine', '(hover: hover) and (pointer: fine)'),
+  mediaVariant('hidpi', '(resolution: 2dppx)'),
   {
     name: 'svg',
     match: (matcher) =>

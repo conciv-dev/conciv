@@ -25,7 +25,7 @@ export type TraceItem = {key: string; live?: boolean; render: (branch: TraceBran
 const HEADER_ITEM = 'min-w-0 w-full'
 const HEADER_ROW = `${TRACE_LINE} ${TRACE_CONTENT_INDENT} ${FOLD_ROW}`
 const ARM =
-  'absolute inset-y-0 start-0 box-content w-0 ps-chat-trace-content pointer-events-none before:content-empty before:absolute before:top-[calc(50%-0.5px)] before:start-chat-gutter before:end-0 before:h-px before:bg-chat-glyph'
+  'absolute inset-y-0 start-0 box-content w-0 ps-chat-trace-content pointer-events-none before:content-empty before:absolute before:top-[calc(50%-0.5px)] before:start-chat-gutter before:end-0 before:h-px before:bg-chat-glyph hidpi:before:top-0 hidpi:before:h-full hidpi:before:bg-transparent hidpi:before:border-solid hidpi:before:border-b hidpi:before:border-chat-glyph hidpi:before:[translate:0_calc(-50%+0.5px)]'
 const HEADER_LABEL = `${TRACE_MICROLABEL} ${TRACE_LABEL_COLUMN} text-chat-microlabel`
 const SUMMARY = 'text-cap-box flex-1 min-w-0 truncate text-chat-md leading-none font-chat text-chat-summary'
 const COMPACT_LINE = 'text-cap-box flex-1 min-w-0 truncate text-chat-xs leading-none font-chat-mono text-chat-text-3'
