@@ -14,25 +14,37 @@ function overflows(code: Element): boolean {
   return code.scrollWidth > code.clientWidth || code.scrollHeight > code.clientHeight
 }
 
-function makeOverflowingCodeColumnsFocusable(node: HTMLElement): void {
-  for (const code of node.shadowRoot?.querySelectorAll('code[data-code]') ?? []) {
-    if (overflows(code)) {
-      code.setAttribute('tabindex', '0')
-      code.setAttribute('role', 'region')
-      code.setAttribute('aria-label', codeColumnLabel(code))
-    } else {
-      code.removeAttribute('tabindex')
-      code.removeAttribute('role')
-      code.removeAttribute('aria-label')
-    }
+function applyOverflowFocus(code: Element): void {
+  if (overflows(code)) {
+    code.setAttribute('tabindex', '0')
+    code.setAttribute('role', 'region')
+    code.setAttribute('aria-label', codeColumnLabel(code))
+    return
+  }
+  code.removeAttribute('tabindex')
+  code.removeAttribute('role')
+  code.removeAttribute('aria-label')
+}
+
+function recheckResizedColumns(entries: ResizeObserverEntry[]): void {
+  for (const entry of entries) {
+    const code = entry.target.closest('code[data-code]')
+    if (code) applyOverflowFocus(code)
   }
 }
 
 export function withScrollableCode<Options extends PostRenderOptions>(options: Options): Options {
+  let observer: ResizeObserver | undefined
   return {
     ...options,
     onPostRender: (node: HTMLElement, ...rest: never[]) => {
-      makeOverflowingCodeColumnsFocusable(node)
+      observer ??= new ResizeObserver(recheckResizedColumns)
+      observer.disconnect()
+      for (const code of node.shadowRoot?.querySelectorAll('code[data-code]') ?? []) {
+        applyOverflowFocus(code)
+        observer.observe(code)
+        for (const child of code.children) observer.observe(child)
+      }
       return options.onPostRender?.(node, ...rest)
     },
   }
