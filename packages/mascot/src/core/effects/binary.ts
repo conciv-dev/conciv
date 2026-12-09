@@ -28,6 +28,7 @@ import {
   resolveCurveStyle,
   stageLocalBounds,
   stageLocalRect,
+  travelSeconds,
   viewportBounds,
 } from '../path.js'
 import {antennaTipAnchor} from '../tip-anchor.js'
@@ -58,17 +59,24 @@ type CurvePath = {
   offsetY: number
 }
 
-type CurveFlight = {element: HTMLElement; motionPath: CurvePath}
+type CurveFlight = {element: HTMLElement; motionPath: CurvePath; seconds: number}
 
-type TravellingFlight = CurveFlight & {travel: gsap.core.Tween}
+type TravellingFlight = CurveFlight & {travel: gsap.core.Tween; fade: gsap.core.Tween}
 
 type CurveRun = {timeline: gsap.core.Timeline; flights: TravellingFlight[]}
+
+type Course = {room: string; flights: TravellingFlight[]}
 
 const DEFAULT_BINARY_CURVE: CurveStyle = 'auto'
 
 const DETOUR_FOOTPRINT: EmitterFootprint = {reach: BINARY_EMITTER_REACH_PX, clearance: BINARY_EMITTER_CLEARANCE_PX}
 
 const DIGIT_INDEXES = Array.from({length: BINARY_EMITTER_DIGIT_COUNT}, (_, index) => index)
+
+const NO_COURSE: Course = {room: '', flights: []}
+
+const digitBeat = (index: number, seconds: number): number =>
+  index * Math.max(BINARY_EMITTER_STAGGER_S, seconds / BINARY_EMITTER_DIGIT_COUNT)
 
 const isLeadingLane = (index: number): boolean => index % 2 === 0
 
@@ -140,23 +148,33 @@ const buildCurvePath = (path: EmitterPoint[], nozzle: EmitterPoint): CurvePath =
   offsetY: nozzle.y,
 })
 
-const curveTravel = (motionPath: CurvePath): gsap.TweenVars => ({
-  motionPath,
-  duration: BINARY_EMITTER_RISE_DURATION_S,
+const curveTravel = (flight: CurveFlight): gsap.TweenVars => ({
+  motionPath: flight.motionPath,
+  duration: flight.seconds,
   ease: 'none',
   repeat: -1,
   repeatRefresh: true,
 })
 
-const curveFade = (): gsap.TweenVars => ({
+const curveFade = (seconds: number): gsap.TweenVars => ({
   keyframes: {opacity: [0, 1, 1, 0], easeEach: 'none'},
-  duration: BINARY_EMITTER_RISE_DURATION_S,
+  duration: seconds,
   ease: 'none',
   repeat: -1,
 })
 
-const planFlights = (riders: Rider[], nozzle: EmitterPoint): CurveFlight[] =>
-  riders.map((rider) => ({element: rider.element, motionPath: buildCurvePath(rider.path, nozzle)}))
+const roomCheck = (onCheck: () => void): gsap.TweenVars => ({
+  duration: BINARY_EMITTER_STAGGER_S,
+  repeat: -1,
+  onRepeat: onCheck,
+})
+
+const planFlights = (riders: Rider[], nozzle: EmitterPoint, factor: number): CurveFlight[] =>
+  riders.map((rider) => ({
+    element: rider.element,
+    motionPath: buildCurvePath(rider.path, nozzle),
+    seconds: travelSeconds(rider.path, factor),
+  }))
 
 function createCurveRun(flights: CurveFlight[]): CurveRun {
   gsap.set(
@@ -165,11 +183,12 @@ function createCurveRun(flights: CurveFlight[]): CurveRun {
   )
   const timeline = gsap.timeline()
   const travelling = flights.map((flight, index) => {
-    const beat = index * BINARY_EMITTER_STAGGER_S
-    const travel = gsap.to(flight.element, curveTravel(flight.motionPath))
+    const beat = digitBeat(index, flight.seconds)
+    const travel = gsap.to(flight.element, curveTravel(flight))
+    const fade = gsap.to(flight.element, curveFade(flight.seconds))
     timeline.add(travel, beat)
-    timeline.to(flight.element, curveFade(), beat)
-    return {...flight, travel}
+    timeline.add(fade, beat)
+    return {...flight, travel, fade}
   })
   return {timeline, flights: travelling}
 }
@@ -186,6 +205,10 @@ function readRoom(context: EffectContext, factor: number, avoid: BinaryPlan['avo
   }
 }
 
+const wholePixels = (_key: string, value: unknown): unknown => (typeof value === 'number' ? Math.round(value) : value)
+
+const roomKey = (reading: RoomReading): string => JSON.stringify([reading.bounds, reading.obstacle], wholePixels)
+
 function planDetour(reading: RoomReading): EmitterPoint[] | undefined {
   const start = {x: reading.tip.x + BINARY_EMITTER_DIGIT_LEFT_PX, y: reading.tip.y + BINARY_EMITTER_DIGIT_TOP_PX}
   return detourAround(start, reading.bounds, reading.obstacle, DETOUR_FOOTPRINT)
@@ -199,8 +222,7 @@ const risePath = (factor: number): EmitterPoint[] => [
   {x: 0, y: BINARY_EMITTER_RISE_PX * factor},
 ]
 
-function planRiders(context: EffectContext, factor: number, plan: BinaryPlan, elements: HTMLElement[]): Rider[] {
-  const reading = readRoom(context, factor, plan.avoid)
+function planRiders(reading: RoomReading, factor: number, plan: BinaryPlan, elements: HTMLElement[]): Rider[] {
   const detour = plan.avoid === undefined ? undefined : planDetour(reading)
   if (detour !== undefined) {
     const path = scaledPath(detour, factor)
@@ -225,7 +247,7 @@ function createBinaryEmitter(context: EffectContext, plan: BinaryPlan): EffectHa
   element.append(...elements)
   host.append(element)
   const nozzle: EmitterPoint = {x: 0, y: 0}
-  let flights: TravellingFlight[] = []
+  let course = NO_COURSE
   let timeline: gsap.core.Timeline | undefined
   let pendingReplan: gsap.core.Tween | undefined
 
@@ -237,7 +259,7 @@ function createBinaryEmitter(context: EffectContext, plan: BinaryPlan): EffectHa
   const aimNozzle = (tip: EmitterAnchor) => {
     nozzle.x = tip.x - mouth.x
     nozzle.y = tip.y - mouth.y
-    flights.forEach(aimFlight)
+    course.flights.forEach(aimFlight)
   }
 
   const buildStraight = (): gsap.core.Timeline => {
@@ -246,11 +268,12 @@ function createBinaryEmitter(context: EffectContext, plan: BinaryPlan): EffectHa
   }
 
   const buildCurve = (): gsap.core.Timeline => {
-    const riders = planRiders(context, factor, plan, elements)
+    const reading = readRoom(context, factor, plan.avoid)
+    const riders = planRiders(reading, factor, plan, elements)
     if (riders.length === 0) return buildStraight()
-    const run = createCurveRun(planFlights(riders, nozzle))
-    flights = run.flights
-    return run.timeline
+    const run = createCurveRun(planFlights(riders, nozzle, factor))
+    course = {room: roomKey(reading), flights: run.flights}
+    return run.timeline.to({}, roomCheck(replanIfMoved), 0)
   }
 
   const clearTimeline = () => {
@@ -258,7 +281,7 @@ function createBinaryEmitter(context: EffectContext, plan: BinaryPlan): EffectHa
     pendingReplan = undefined
     timeline?.kill()
     timeline = undefined
-    flights = []
+    course = NO_COURSE
   }
 
   const startTimeline = () => {
@@ -273,21 +296,30 @@ function createBinaryEmitter(context: EffectContext, plan: BinaryPlan): EffectHa
   const retarget = () => {
     pendingReplan = undefined
     if (timeline === undefined || !curved) return
-    const riders = planRiders(context, factor, plan, elements)
-    if (riders.length !== flights.length) {
+    const reading = readRoom(context, factor, plan.avoid)
+    const riders = planRiders(reading, factor, plan, elements)
+    if (riders.length !== course.flights.length) {
       startTimeline()
       return
     }
+    course = {...course, room: roomKey(reading)}
     riders.forEach((rider, index) => {
-      const flight = flights[index]
+      const flight = course.flights[index]
       if (flight === undefined) return
+      const seconds = travelSeconds(rider.path, factor)
+      const beat = digitBeat(index, seconds)
       flight.motionPath.path = rider.path
-      flight.travel.invalidate()
+      flight.travel.duration(seconds).startTime(beat).invalidate()
+      flight.fade.duration(seconds).startTime(beat)
     })
   }
 
   const replan = () => {
     pendingReplan = pendingReplan ?? gsap.delayedCall(0, retarget)
+  }
+
+  function replanIfMoved() {
+    if (roomKey(readRoom(context, factor, plan.avoid)) !== course.room) replan()
   }
 
   const emitter = createTipEmitter({
