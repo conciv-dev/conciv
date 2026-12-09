@@ -7,12 +7,11 @@ import {OUTCOME_TONE} from '../../tools/primitives/tool-presentation.js'
 import {createSettleFold} from '../../primitives/util/create-settle-fold.js'
 import {Chip} from '../../tools/styled/chip.js'
 import {Icon, type IconProps} from '../../icons/icon.js'
-import {RAIL_MARK, RAIL_MARK_HIDPI, RAIL_RESET} from './rail.js'
+import {RAIL_MARK, RAIL_RESET} from './rail.js'
 
 export const TRACE_MICROLABEL =
   'text-cap-box uppercase text-chat-micro leading-none tracking-widest font-chat-mono flex-none'
-export const ANY_HEIGHT_TRACE_LINE = `relative flex items-center gap-2 min-w-0 py-1.5 ${RAIL_MARK}`
-export const TRACE_LINE = `${ANY_HEIGHT_TRACE_LINE} ${RAIL_MARK_HIDPI}`
+export const TRACE_LINE = `relative flex items-center gap-2 min-w-0 py-1.5 ${RAIL_MARK}`
 export const TRACE_INDENT = 'ps-chat-gutter'
 const TRACE_END = 'pe-2'
 export const TRACE_HOVER_INDENT = `ps-chat-gutter ${TRACE_END}`
