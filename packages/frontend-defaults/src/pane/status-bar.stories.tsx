@@ -1,6 +1,7 @@
 import {For} from 'solid-js'
 import type {Meta, StoryObj} from 'storybook-solidjs-vite'
 import type {SessionStatus} from '@conciv/ui-kit-chat'
+import {viewTabPanelAttributes} from '@internal/frontend-app-api/lib/view-tab-ids'
 import {StatusBar, StatusBarTab, type StatusBarView} from './status-bar.js'
 
 const meta: Meta<typeof StatusBar> = {title: 'conciv/pane/StatusBar', component: StatusBar}
@@ -15,9 +16,12 @@ const views: StatusBarView[] = [
 function statusStory(status: SessionStatus, diff = {files: 3, adds: 42, dels: 11}, elapsedLabel = '02:14'): Story {
   return {
     render: () => (
-      <StatusBar status={status} elapsedLabel={elapsedLabel} diff={diff} activeView="chat" onSelectView={() => {}}>
-        <For each={views}>{(view, index) => <StatusBarTab view={view} index={index()} />}</For>
-      </StatusBar>
+      <>
+        <StatusBar status={status} elapsedLabel={elapsedLabel} diff={diff} activeView="chat" onSelectView={() => {}}>
+          <For each={views}>{(view, index) => <StatusBarTab view={view} index={index()} />}</For>
+        </StatusBar>
+        <div {...viewTabPanelAttributes('chat')} />
+      </>
     ),
   }
 }

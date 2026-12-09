@@ -16,7 +16,7 @@ export const TriggerOpensPanel: Story = {
       <AssistantModal.Trigger class="text-chat-on-accent rounded-chat-pill bg-chat-accent size-10">
         AI
       </AssistantModal.Trigger>
-      <AssistantModal.Content class="p-3 w-72">
+      <AssistantModal.Content class="p-3 w-72" aria-label="Assistant">
         <div class="text-[0.8125rem] text-chat-text">The chat panel lives here.</div>
       </AssistantModal.Content>
     </AssistantModal.Root>
@@ -43,7 +43,7 @@ function RunStartFrame(): JSX.Element {
           <AssistantModal.Trigger class="text-chat-on-accent rounded-chat-pill bg-chat-accent size-10">
             AI
           </AssistantModal.Trigger>
-          <AssistantModal.Content class="p-3 w-72">
+          <AssistantModal.Content class="p-3 w-72" aria-label="Assistant">
             <div class="text-[0.8125rem] text-chat-text">Panel opened by the run.</div>
           </AssistantModal.Content>
         </AssistantModal.Root>
