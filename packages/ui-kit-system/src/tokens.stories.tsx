@@ -9,6 +9,8 @@ import {
   SKIN_ANCHOR_DOCS,
   TEXT_STEP_ANCHORS,
   TEXT_STEP_DOCS,
+  TEXT_STEP_MAX_LIGHTNESS,
+  isTextStepName,
   skinClassName,
   textStepName,
   type SkinAnchorGroup,
@@ -66,7 +68,7 @@ function isAnchorName(token: string): token is SkinAnchorName {
 
 function readSection(token: string): Section | undefined {
   if (isAnchorName(token)) return GROUP_SECTIONS[SKIN_ANCHOR_DOCS[token].group]
-  if (Object.hasOwn(TEXT_STEP_DOCS, token)) return 'Status'
+  if (isTextStepName(token)) return 'Status'
   if (token.startsWith('chat-border')) return 'Borders'
   if (token.endsWith(SOFT_SUFFIX) || token.endsWith(HOVER_SUFFIX)) return 'Status'
   return 'Backgrounds'
@@ -74,7 +76,8 @@ function readSection(token: string): Section | undefined {
 
 function readDescription(token: string): string {
   if (isAnchorName(token)) return SKIN_ANCHOR_DOCS[token].description
-  return TEXT_STEP_DOCS[token]?.description ?? DERIVED_TOKENS[token]?.description ?? ''
+  if (isTextStepName(token)) return TEXT_STEP_DOCS[token].description
+  return DERIVED_TOKENS[token]?.description ?? ''
 }
 
 function oklch(tone: Tone, paint: Paint & {alpha?: number}): string {
@@ -88,6 +91,10 @@ function labPair(anchor: LabAnchor, paint: Paint): string {
   return `light-dark(${light}, ${dark})`
 }
 
+function labTextStep(anchor: LabAnchor): LabAnchor {
+  return {...anchor, light: {...anchor.light, lightness: Math.min(anchor.light.lightness, TEXT_STEP_MAX_LIGHTNESS)}}
+}
+
 function labOverrides(lab: Lab): [string, string][] {
   const neutrals = NEUTRAL_ANCHORS.map(([token, anchor]): [string, string] => [
     token,
@@ -97,6 +104,8 @@ function labOverrides(lab: Lab): [string, string][] {
     ...neutrals,
     ['chat-accent', labPair(ACCENT, {hue: lab.accentHue, tint: 1})],
     ['chat-danger', labPair(DANGER, {hue: lab.errorHue, tint: 1})],
+    [textStepName('chat-accent'), labPair(labTextStep(ACCENT), {hue: lab.accentHue, tint: 1})],
+    [textStepName('chat-danger'), labPair(labTextStep(DANGER), {hue: lab.errorHue, tint: 1})],
   ]
 }
 
@@ -156,7 +165,7 @@ function readDrawing(token: string, section: Section | undefined): Drawing {
   if (section === 'Elevation') return 'elevation'
   if (section !== 'Status') return 'background'
   if (token === 'chat-on-color') return 'on-color'
-  if (Object.hasOwn(TEXT_STEP_DOCS, token)) return 'text-step'
+  if (isTextStepName(token)) return 'text-step'
   return token.endsWith(SOFT_SUFFIX) ? 'soft' : 'status'
 }
 
@@ -292,7 +301,7 @@ const DRAWINGS: Record<Drawing, Component<SampleProps>> = {
   elevation: ElevationSample,
 }
 
-function TokenCard(props: {token: string; section: Section; onConcivWrapper: (wrapper: HTMLElement) => void}) {
+function TokenCard(props: {token: string; section: Section}) {
   return (
     <article class="p-3 border border-chat-border rounded-chat-surface-md border-solid flex flex-col gap-2">
       <h3 class="text-chat-sm font-chat-mono">{props.token}</h3>
@@ -301,9 +310,6 @@ function TokenCard(props: {token: string; section: Section; onConcivWrapper: (wr
         <For each={THEMES}>
           {(theme) => (
             <div
-              ref={(wrapper) => {
-                if (theme.skin === 'conciv') props.onConcivWrapper(wrapper)
-              }}
               class={`${theme.scheme}  ${skinClassName(theme.skin)} text-chat-text p-1.5 rounded-chat-sm bg-chat-canvas flex flex-col gap-1`}
             >
               <span class="text-chat-micro text-chat-text-secondary">
@@ -332,9 +338,9 @@ function LabSlider(props: {name: string; label: string; min: number; max: number
 }
 
 function TokenPalette() {
-  const concivWrappers: HTMLElement[] = []
   function applyLab(form: HTMLFormElement) {
     const overrides = labOverrides(readLab(form))
+    const concivWrappers = form.parentElement?.querySelectorAll<HTMLElement>(`.${skinClassName('conciv')}`) ?? []
     for (const wrapper of concivWrappers)
       for (const [token, value] of overrides) wrapper.style.setProperty(`--${token}`, value)
   }
@@ -350,13 +356,7 @@ function TokenPalette() {
           <section class="flex flex-col gap-3">
             <h2 class="text-chat-lg font-chat-display">{section}</h2>
             <For each={manifest.color.filter((token) => readSection(token) === section)}>
-              {(token) => (
-                <TokenCard
-                  token={token}
-                  section={section}
-                  onConcivWrapper={(wrapper) => concivWrappers.push(wrapper)}
-                />
-              )}
+              {(token) => <TokenCard token={token} section={section} />}
             </For>
           </section>
         )}

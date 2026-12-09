@@ -1,7 +1,5 @@
 import Color from 'colorjs.io'
-import {TEXT_STEP_ANCHORS, schemePairValue, textStepName, type Skin} from '../skin-contract.ts'
-
-const TEXT_STEP_MAX_LIGHTNESS = 0.48
+import {TEXT_STEP_ANCHORS, TEXT_STEP_MAX_LIGHTNESS, schemePairValue, textStepName, type Skin} from '../skin-contract.ts'
 
 export function textStep(hex: string): string {
   const color = new Color(hex).to('oklch')

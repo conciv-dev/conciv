@@ -1,13 +1,10 @@
 type PostRenderOptions = {onPostRender?: (node: HTMLElement, ...rest: never[]) => unknown}
 
-const CODE_COLUMN_LABELS = [
-  ['data-deletions', 'Removed lines'],
-  ['data-additions', 'Added lines'],
-  ['data-unified', 'Changed lines'],
-] as const
-
 function codeColumnLabel(code: Element): string {
-  return CODE_COLUMN_LABELS.find(([attribute]) => code.hasAttribute(attribute))?.[1] ?? 'Code'
+  if (code.hasAttribute('data-deletions')) return 'Removed lines'
+  if (code.hasAttribute('data-additions')) return 'Added lines'
+  if (code.hasAttribute('data-unified')) return 'Changed lines'
+  return 'Code'
 }
 
 const SCROLLING_OVERFLOW: readonly string[] = ['auto', 'scroll']
@@ -39,11 +36,10 @@ function recheckResizedColumns(entries: ResizeObserverEntry[]): void {
 }
 
 export function withScrollableCode<Options extends PostRenderOptions>(options: Options): Options {
-  let observer: ResizeObserver | undefined
+  const observer = new ResizeObserver(recheckResizedColumns)
   return {
     ...options,
     onPostRender: (node: HTMLElement, ...rest: never[]) => {
-      observer ??= new ResizeObserver(recheckResizedColumns)
       observer.disconnect()
       for (const code of node.shadowRoot?.querySelectorAll('code[data-code]') ?? []) {
         applyOverflowFocus(code)

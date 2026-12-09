@@ -134,8 +134,18 @@ export const TEXT_STEP_ANCHORS = ['chat-accent', 'chat-danger', 'chat-success', 
 
 type TextStepAnchorName = (typeof TEXT_STEP_ANCHORS)[number]
 
-export function textStepName(anchor: TextStepAnchorName): string {
+type TextStepName = `${TextStepAnchorName}-text`
+
+export const TEXT_STEP_MAX_LIGHTNESS = 0.48
+
+export function textStepName(anchor: TextStepAnchorName): TextStepName {
   return `${anchor}-text`
+}
+
+const TEXT_STEP_NAMES: readonly TextStepName[] = TEXT_STEP_ANCHORS.map(textStepName)
+
+export function isTextStepName(name: string): name is TextStepName {
+  return TEXT_STEP_NAMES.some((step) => step === name)
 }
 
 const TEXT_STEP_USES: Record<TextStepAnchorName, string> = {
@@ -145,14 +155,18 @@ const TEXT_STEP_USES: Record<TextStepAnchorName, string> = {
   'chat-warn': 'warnings, permission labels and badge text on `chat-warn-soft`',
 }
 
-export const TEXT_STEP_DOCS: Record<string, {description: string}> = Object.fromEntries(
-  TEXT_STEP_ANCHORS.map((anchor): [string, {description: string}] => [
-    textStepName(anchor),
-    {
-      description: `Text in the ${anchor.slice('chat-'.length)} color: ${TEXT_STEP_USES[anchor]}. Generated from the anchor; a skin never sets it.`,
-    },
-  ]),
-)
+function textStepDoc(anchor: TextStepAnchorName): {description: string} {
+  return {
+    description: `Text in the ${anchor.slice('chat-'.length)} color: ${TEXT_STEP_USES[anchor]}. Generated from the anchor; a skin never sets it.`,
+  }
+}
+
+export const TEXT_STEP_DOCS: Record<TextStepName, {description: string}> = {
+  'chat-accent-text': textStepDoc('chat-accent'),
+  'chat-danger-text': textStepDoc('chat-danger'),
+  'chat-success-text': textStepDoc('chat-success'),
+  'chat-warn-text': textStepDoc('chat-warn'),
+}
 
 export const SKIN_CLASS_PREFIX = 'chat-skin-'
 

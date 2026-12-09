@@ -11,7 +11,7 @@ export const Default: Story = {
     <ScrollArea.Root class="border border-chat-line rounded-chat-surface-md bg-chat-sunken h-40 w-64">
       <ScrollArea.Viewport
         class="p-3 h-full w-full focus-visible:outline-focus focus-visible:-outline-offset-2"
-        role="region"
+        role="group"
         aria-label="Lines"
         tabIndex={0}
       >

@@ -11,8 +11,7 @@ const SECTION = `${CARD} overflow-hidden`
 const SECTION_DANGER = 'border-chat-danger/35'
 const SECTION_HEAD = 'flex items-start gap-2.5 pt-3 px-3 pb-2.5'
 const SECTION_TEXT = 'flex flex-1 min-w-0 flex-col gap-0.5'
-const SECTION_TITLE =
-  'flex items-center gap-1.75 font-chat-display text-chat-md leading-inherit font-semibold text-chat-text-hi'
+const SECTION_TITLE = 'flex items-center gap-1.75 font-chat-display text-chat-md leading-inherit font-semibold'
 const SECTION_DESCRIPTION = 'text-chat-sm leading-snug text-chat-text-2'
 const HEADER = 'flex h-13 shrink-0 items-center gap-1.5 border-be border-chat-line-soft'
 const HEADER_TEXT = 'flex flex-1 min-w-0 flex-col gap-0.5'
@@ -61,7 +60,10 @@ export function Group(props: GroupProps): JSX.Element {
         <div class={SECTION_HEAD}>
           <div class={SECTION_TEXT}>
             <span class={HEADLINE}>
-              <h3 id={titleId} class={`${SECTION_TITLE} ${props.danger ? '!text-chat-danger-text' : ''}`}>
+              <h3
+                id={titleId}
+                class={`${SECTION_TITLE} ${props.danger ? 'text-chat-danger-text' : 'text-chat-text-hi'}`}
+              >
                 {props.title}
               </h3>
             </span>

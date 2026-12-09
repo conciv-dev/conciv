@@ -19,19 +19,19 @@ export const Tones: Story = {
         <figcaption class={CAPTION}>crimson</figcaption>
       </figure>
       <figure class="flex flex-col gap-2 items-center">
-        <div class="p-2 rounded" style={{background: '#15161A'}}>
+        <div class="dark p-2 rounded bg-chat-canvas">
           <img src={markWhite} alt="conciv mark, mono, white ink" class="h-16 w-16 block" />
         </div>
         <figcaption class={CAPTION}>mono</figcaption>
       </figure>
       <figure class="flex flex-col gap-2 items-center">
-        <div class="p-2 rounded" style={{background: '#F3EEE4'}}>
+        <div class="light p-2 rounded bg-chat-canvas">
           <img src={markCharcoal} alt="conciv mark, charcoal" class="h-16 w-16 block" />
         </div>
         <figcaption class={CAPTION}>charcoal</figcaption>
       </figure>
       <figure class="flex flex-col gap-2 items-center">
-        <div class="p-2 rounded" style={{background: '#15161A'}}>
+        <div class="dark p-2 rounded bg-chat-canvas">
           <img src={markCream} alt="conciv mark, cream" class="h-16 w-16 block" />
         </div>
         <figcaption class={CAPTION}>cream</figcaption>

@@ -7,10 +7,10 @@ import {HEADLINE, HINT, LABEL, ROW, TEXT} from '@internal/frontend-app-api/plugi
 
 export const MICRO =
   'block text-cap-box font-chat-mono text-chat-micro leading-inherit font-normal uppercase tracking-chat-caps text-chat-dim whitespace-nowrap'
-const BUTTON =
-  'inline-flex shrink-0 items-center pad-optical-1.5 rounded-chat-sm bg-transparent border border-chat-line-2 font-chat text-chat-sm leading-inherit text-chat-text cursor-pointer focus-ring trans-bg hover:bg-chat-fill-strong disabled:opacity-50 disabled:cursor-not-allowed'
-export const BUTTON_WARN = `${BUTTON} border-chat-warn/42 !text-chat-warn-text hover:!bg-chat-warn/10`
-export const BUTTON_DANGER_FILL = `${BUTTON} !bg-chat-danger border-chat-danger !text-chat-on-accent`
+const BUTTON_SHAPE =
+  'inline-flex shrink-0 items-center pad-optical-1.5 rounded-chat-sm border font-chat text-chat-sm leading-inherit cursor-pointer focus-ring trans-bg disabled:opacity-50 disabled:cursor-not-allowed'
+export const BUTTON_WARN = `${BUTTON_SHAPE} bg-transparent border-chat-warn/42 text-chat-warn-text hover:bg-chat-warn/10`
+export const BUTTON_DANGER_FILL = `${BUTTON_SHAPE} bg-chat-danger border-chat-danger text-chat-on-color`
 const STACK = 'flex flex-col gap-2.5 p-3'
 export const NOTE_TEXT = 'font-chat-mono text-chat-2xs leading-inherit text-chat-dim'
 export const LOCK = `inline-flex items-center gap-1.25 ${NOTE_TEXT}`
