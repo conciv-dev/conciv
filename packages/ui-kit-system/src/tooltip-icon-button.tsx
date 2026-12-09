@@ -21,7 +21,7 @@ const BASE =
 
 const VARIANT: Record<TooltipIconButtonVariant, string> = {
   ghost: 'rounded-chat-surface-md bg-transparent text-chat-text-2 hover:text-chat-text hover:bg-chat-fill-strong',
-  solid: 'rounded-chat-surface-md bg-chat-accent text-chat-on-accent hover:bg-chat-accent-hi',
+  solid: 'rounded-chat-surface-md bg-chat-accent text-chat-on-accent hover:bg-chat-accent-hover',
 }
 
 function TooltipLabel(props: {tooltip: string; shortcut: string | undefined}): JSX.Element {

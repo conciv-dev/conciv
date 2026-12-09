@@ -22,10 +22,10 @@ export const buttonClass = cva(
   {
     variants: {
       variant: {
-        solid: 'border-transparent bg-chat-accent text-chat-on-accent hover:bg-chat-accent-hi',
+        solid: 'border-transparent bg-chat-accent text-chat-on-accent hover:bg-chat-accent-hover',
         ghost: 'border-transparent bg-transparent text-chat-text-2 hover:text-chat-text hover:bg-chat-fill-strong',
         outline: 'border-chat-line bg-chat-fill text-chat-text hover:bg-chat-fill-strong',
-        danger: 'border-transparent bg-chat-danger text-chat-on-accent hover:opacity-90',
+        danger: 'border-transparent bg-chat-danger text-chat-on-accent hover:bg-chat-danger-hover',
         'accent-soft': 'border-chat-accent-line bg-chat-accent-08 text-chat-text hover:bg-chat-accent-20',
         'outline-danger':
           'border-chat-line-2 bg-transparent text-chat-text hover:border-chat-danger hover:text-chat-danger-text hover:bg-transparent',

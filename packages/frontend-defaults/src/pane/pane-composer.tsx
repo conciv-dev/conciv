@@ -50,7 +50,7 @@ const INPUT = 'font-chat text-chat-text-hi text-chat-md leading-chat placeholder
 const GUTTER = 'flex-none ps-1.5 select-none text-cap-box font-chat-mono text-chat-md leading-chat text-chat-accent'
 const TRAILING_BTN =
   'flex-none inline-flex items-center justify-center select-none self-center pad-optical-1.75 rounded-chat-chip border-none cursor-pointer font-chat-mono text-chat-micro leading-inherit font-bold tracking-chat-caps uppercase trans-color-bg disabled:cursor-default'
-const TRAILING_SEND_ACTIVE = 'bg-chat-accent text-chat-on-accent hover:bg-chat-accent-hi'
+const TRAILING_SEND_ACTIVE = 'bg-chat-accent text-chat-on-accent hover:bg-chat-accent-hover'
 const TRAILING_SEND_IDLE = 'bg-chat-fill-strong text-chat-text-2 disabled:opacity-40'
 const TRAILING_STOP = 'bg-chat-fill-strong text-chat-text-hi hover:bg-chat-fill'
 const CAP = 'block text-cap-box'

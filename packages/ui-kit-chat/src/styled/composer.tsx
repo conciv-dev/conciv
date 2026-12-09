@@ -42,7 +42,7 @@ const SEND_LABEL = 'Send message'
 const STOP_LABEL = 'Stop generating'
 const TRAILING_BTN =
   'flex-none inline-flex items-center pad-optical-1.25 rounded-chat-sm border-none cursor-pointer font-chat text-chat-base font-medium bg-transparent transition-colors duration-120 ease-chat hover:bg-chat-fill-strong disabled:opacity-40 disabled:cursor-default'
-const TRAILING_SEND_ACTIVE = 'text-chat-on-accent bg-chat-accent hover:bg-chat-accent-hi'
+const TRAILING_SEND_ACTIVE = 'text-chat-on-accent bg-chat-accent hover:bg-chat-accent-hover'
 const TRAILING_SEND_IDLE = 'text-chat-text-3'
 const TRAILING_STOP = 'text-chat-text-2'
 const TRAILING_HINT = 'text-cap-box font-chat-mono text-chat-2xs leading-normal'
