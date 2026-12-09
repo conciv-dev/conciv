@@ -245,6 +245,17 @@ The maintainer kept the brand crimson (2026-12-09). Status anchors go back to th
 - [ ] **Step 5: Gates.** `pnpm typecheck:affected`, lint, fallow. Commit: `feat(ui-kit-system): brand colors stay, text in a status color uses a generated text step`.
 - [ ] **Step 6: Fable reruns all four storybook projects.** Expected: no color-contrast failure left on status-colored text.
 
+### Task 4c: Solid hover step, and the slop review
+
+The maintainer picked option E from live buttons (2026-12-09): see the spec's Status section, `chat-<color>-hover`.
+
+**Files:** `packages/ui-kit-system/src/derived-tokens.ts`, `token-manifest.json`, `tokens.css` (generated), `packages/uno-preset/src/colors.ts`, every solid-fill hover call site, `packages/ui-kit-system/src/tokens.stories.tsx`, `packages/ui-kit-system/src/skin-contract.ts`, `packages/solid-diffs/src/scrollable-code.ts`, the stories named below.
+
+- [ ] **Step 1:** Add four derived tokens `chat-<color>-hover` = `light-dark(color-mix(in oklch, var(--chat-<color>), black 30%), color-mix(in oklch, var(--chat-<color>), white 30%))`, with descriptions; manifest gains four (34 colors); `gen:tokens`, `gen:check` clean. Preset color `chat-<color>-hover`.
+- [ ] **Step 2:** Every solid fill's hover uses it: `hover:bg-chat-accent-hi` on a `bg-chat-accent` fill (button solid, tooltip-icon-button solid, both `TRAILING_SEND_ACTIVE`, both edge-tab classes) becomes `hover:bg-chat-accent-hover`; the Allow button becomes `bg-chat-warn text-chat-on-color hover:bg-chat-warn-hover`. `chat-accent-hi` stays a text alias (link hover, whiteboard) until Tasks 5–10.
+- [ ] **Step 3: Slop.** (a) Allow button, `BUTTON_WARN` and the settings danger title stop forcing colors with `!`: fix the base class they fight instead. (b) New code uses `chat-on-color`, never the `chat-on-status` alias. (c) `TEXT_STEP_DOCS` is typed by its names, so readers drop their `Object.hasOwn` guards. (d) Tokens page: the lab also writes the four text steps (built the same way as `textStep`, lightness capped at 0.48) so moving the accent hue moves its text; the conciv wrappers come from one query of the rendered page, not a list pushed on every ref; the double space in the wrapper class goes. (e) `scrollable-code.ts`: three `if`s for the labels, the observer made once. (f) Thread and scroll-area stories: their scroll boxes are named groups, not regions. (g) The brand mark story's backgrounds use tokens, not hex literals. (h) Undo the class reorder churn in the trace-gallery story.
+- [ ] **Step 4:** Typecheck affected, lint, fallow. One commit per step. Fable runs the four storybook projects and screenshots a solid button hovered in four themes.
+
 ### Tasks 5–10: Move every call site
 
 These six tasks share one procedure. Each package is its own commit.

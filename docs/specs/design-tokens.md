@@ -138,7 +138,7 @@ Derived from text over transparent, so they behave the same on `surface`, `sunke
 The mix percentages are tuned until the floors hold in all four skin × scheme combinations. The token story's test
 proves they do.
 
-### Status (4 colors + 4 text steps + 4 soft + 1 = 13)
+### Status (4 colors + 4 text steps + 4 hover + 4 soft + 1 = 17)
 
 For each of `accent`, `danger`, `success`, `warn`:
 
@@ -146,6 +146,7 @@ For each of `accent`, `danger`, `success`, `warn`:
 | ------------------- | --------- | ------------------------------------------------------------------------------------------------------------------ | -------------------------------------------- |
 | `chat-<color>`      | anchor    | The brand value. Solid fills, icons, borders, the focus ring and the border of a field in error. Never small text. | 3:1 on surface; `chat-on-color` on it 4.5:1  |
 | `chat-<color>-text` | generated | Any text in that color: links, code keywords and strings, badge text on `-soft`, status labels.                    | 4.5:1 on surface, sunken and its own `-soft` |
+| `chat-<color>-hover` | derived  | A solid fill on hover: `light-dark(color-mix(in oklch, var(--chat-<color>), black 30%), color-mix(in oklch, var(--chat-<color>), white 30%))`. Darker in light, lighter in dark, so `chat-on-color` only gains contrast. | `chat-on-color` on it 4.5:1 |
 | `chat-<color>-soft` | derived   | Tinted background: `color-mix(in oklch, var(--chat-<color>) 12%, transparent)`.                                    | none                                         |
 
 Plus one:
@@ -164,6 +165,11 @@ Cut, and what replaces them:
   `min(L, 0.48)`, mapped into sRGB and written as hex; dark is the dark anchor unchanged. A skin never writes a text
   step by hand. Decided by the maintainer on 2026-12-09, after the axe gate showed the brand crimson `#d7263d` at
   4.18:1 on a code box and 3.86:1 on its own tint.
+- **Solid hover is its own derived step, not the text step.** Picked by the maintainer on 2026-12-09 from live buttons:
+  shadcn fades the fill to 90% and Nuxt UI to 75% (`hover:bg-primary/75`), and only Nuxt's strength reads as a hover in
+  all four themes, but a fade toward the background drops the label under 4.5:1 (3.2 to 4.1). `-hover` keeps Nuxt's
+  visible distance and moves the safe way (30% toward black in light, toward white in dark): label contrast 8.9 to
+  10.5. The text step stays text-only.
 - **No `focus` token.** The ring is `chat-accent`.
 - **No `selection` token.** Text selection is `chat-accent-soft`.
 
@@ -195,7 +201,7 @@ anchors, so a terminal code block follows the terminal palette.
 The `--shiki-*` and `--diffs-*` variables stay, since pierre and diffs read them, but each is defined from the table
 above, never from a hex value.
 
-**Total:** 7 + 3 + 3 + 13 + 2 + 2 syntax anchors = **30 named colors**, of which 17 are anchors a skin sets and 4 are generated from them (shadcn: 31).
+**Total:** 7 + 3 + 3 + 17 + 2 + 2 syntax anchors = **34 named colors**, of which 17 are anchors a skin sets, 4 are generated from them and 13 are derived (shadcn: 31).
 
 ## Old to new
 
