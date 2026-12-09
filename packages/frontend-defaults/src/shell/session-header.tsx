@@ -26,6 +26,7 @@ import PictureInPicture2 from 'lucide-solid/icons/picture-in-picture-2'
 import RefreshCw from 'lucide-solid/icons/refresh-cw'
 import {Show, Suspense, createEffect, createMemo, createUniqueId, on, onCleanup, type JSX} from 'solid-js'
 import {AddressBar} from './address-bar.js'
+import {useCoreTitlebarItems} from './core-titlebar-items.js'
 import {TitlebarItem} from '@conciv/frontend-plugin-api'
 import {usePluginHost} from '@internal/frontend-app-api/plugin/host'
 import type {StatusBarView} from '../pane/status-bar.js'
@@ -184,6 +185,7 @@ export function SessionHeader(props: {views: readonly StatusBarView[]}): JSX.Ele
   const sessionMenu = useSessionMenu(() => params().sessionId)
   const startSession = useStartSession()
   const pluginHost = usePluginHost()
+  const coreItems = useCoreTitlebarItems()
   const newSession = () =>
     startSession()
       .then(({sessionId}) => sessionMenu.activate(sessionId))
@@ -330,7 +332,7 @@ export function SessionHeader(props: {views: readonly StatusBarView[]}): JSX.Ele
         views={props.views}
         actions={<SettingsToggle sessionId={params().sessionId} />}
         working={working()}
-        status={pluginHost.items(TitlebarItem).map((item) => item.value)}
+        status={[...coreItems(), ...pluginHost.items(TitlebarItem).map((item) => item.value)]}
       />
     </header>
   )

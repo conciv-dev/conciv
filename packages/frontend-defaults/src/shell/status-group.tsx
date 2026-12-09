@@ -10,7 +10,7 @@ import {backOut, POWER2_OUT, POWER3_IN_OUT, POWER3_OUT} from '../lib/easing.js'
 import {TONE} from '../lib/tone.js'
 
 const GROUP = 'relative size-7 shrink-0 z-1'
-const BACKDROP = 'absolute -start-0.5 top-0 h-7 bg-chat-bg pointer-events-none'
+const BACKDROP = 'absolute -start-0.5 top-0 h-7 bg-chat-bg'
 const BACKDROP_FILL = 'block size-full bg-chat-fill'
 const ITEM_BASE =
   'absolute start-0 top-0 inline-flex items-center justify-center size-7 p-0 rounded-chat-sm border-none cursor-pointer trans-chip focus-ring'
