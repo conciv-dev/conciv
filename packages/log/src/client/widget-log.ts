@@ -1,4 +1,5 @@
 import {createLogger, getEnvironment, type DrainContext, type LogLevel} from 'evlog'
+import {log as consoleLog} from 'evlog/client'
 import {createDrainPipeline} from 'evlog/pipeline'
 import {redactEvent, resolveRedactConfig} from 'evlog/toolkit'
 import type {Layer} from 'effect'
@@ -20,6 +21,10 @@ function readEvents(batch: readonly DrainContext[]) {
     const {level, timestamp, service, ...fields} = event
     return {level, timestamp, service, fields}
   })
+}
+
+function printWidgetEvent({event}: DrainContext): void {
+  consoleLog[event.level](event)
 }
 
 function undeliverable(cause: unknown): Error & {readonly retryable: false} {
@@ -46,6 +51,7 @@ export function startWidgetLog(rpc: WidgetLogWriter, signal: AbortSignal, option
   const drain = createDrainPipeline<DrainContext>({
     batch: {size: BATCH_SIZE, intervalMs: options.batchIntervalMs ?? BATCH_INTERVAL_MS},
     retry: {maxAttempts: MAX_ATTEMPTS},
+    onDropped: (dropped) => dropped.forEach(printWidgetEvent),
   })(async (batch) => {
     await rpc.logs
       .write({events: readEvents(batch)}, {signal: AbortSignal.any([signal, AbortSignal.timeout(WRITE_TIMEOUT_MS)])})
@@ -67,9 +73,8 @@ export function startWidgetLog(rpc: WidgetLogWriter, signal: AbortSignal, option
   )
   const masking = options.redact ? resolveRedactConfig(LOG_REDACTION) : undefined
   const write = (level: LogLevel, fields: Readonly<Record<string, unknown>>): void => {
-    if (signal.aborted) return
     const context = createLogger({...fields}).getContext()
-    drain({
+    const built: DrainContext = {
       event: {
         timestamp: new Date().toISOString(),
         level,
@@ -77,7 +82,9 @@ export function startWidgetLog(rpc: WidgetLogWriter, signal: AbortSignal, option
         environment: getEnvironment().environment,
         ...(masking === undefined ? context : redactEvent(context, masking)),
       },
-    })
+    }
+    if (signal.aborted) printWidgetEvent(built)
+    else drain(built)
   }
   return {log: plainLog(write), layer: evlogLoggerLayer({}, write)}
 }

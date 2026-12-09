@@ -203,7 +203,6 @@ export function mountImpl(
     builtins,
     grabProvider: init.grabProvider,
     loginCode: init.loginCode,
-    logLevel: init.logLevel,
     logRedact: init.logRedact,
     widget,
     timings: init.timings,

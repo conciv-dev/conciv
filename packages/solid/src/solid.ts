@@ -19,7 +19,6 @@ export function ConcivWidget(props: ConcivWidgetProps): JSX.Element {
       grabProvider: props.grabProvider,
       engineToken: props.engineToken,
       engine: props.engine,
-      logLevel: props.logLevel,
     }
     handle?.unmount()
     handle = createConciv(init)

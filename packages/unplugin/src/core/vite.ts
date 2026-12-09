@@ -544,7 +544,6 @@ export function makeViteHook(options: ConcivConfig = {}, builtins: Builtins = {}
       return loadWidgetModule(id, {
         apiBase: engine === undefined ? undefined : engineApiBase(engine),
         embedEntry: builtins.embedEntry ?? '@conciv/app',
-        logLevel: logs.level,
         logRedact: logs.redact,
       })
     },

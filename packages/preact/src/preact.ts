@@ -32,7 +32,6 @@ export function ConcivWidget(props: ConcivWidgetProps): JSX.Element {
     id: props.id,
     apiBase: props.apiBase,
     settings: props.settings,
-    logLevel: props.logLevel,
   })
   const init: ConcivInit = {
     id: props.id,
@@ -42,7 +41,6 @@ export function ConcivWidget(props: ConcivWidgetProps): JSX.Element {
     grabProvider: props.grabProvider,
     engineToken: props.engineToken,
     engine: props.engine,
-    logLevel: props.logLevel,
   }
   const [config, setConfig] = useState({key: configKey, init})
   if (config.key !== configKey || REFERENCE_FIELDS.some((field) => config.init[field] !== props[field]))

@@ -43,7 +43,7 @@ function writeWidgetClient(
   const path = join(stateDir, `widget-client.${String(askedPort)}.gen.js`)
   const source = [
     `import {startConcivWidget} from '${WIDGET_START_SPECIFIER}'`,
-    `startConcivWidget(${String(port)}, ${JSON.stringify(logs.level)}, ${JSON.stringify(logs.redact)})`,
+    `startConcivWidget(${String(port)}, ${JSON.stringify(logs.redact)})`,
     '',
   ].join('\n')
   try {

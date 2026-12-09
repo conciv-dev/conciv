@@ -11,7 +11,7 @@ import type {
   WidgetApi,
   WidgetRpc,
 } from '@conciv/protocol/widget'
-import type {ConcivSettingsInit, LogLevel} from '@conciv/types/config-types'
+import type {ConcivSettingsInit} from '@conciv/types/config-types'
 import {WidgetId} from '@conciv/protocol/schema/browser-tab'
 
 export type {ConcivSettingsInit} from '@conciv/types/config-types'
@@ -39,7 +39,6 @@ export type ConcivInit = {
     engine?: Partial<EngineConnectionTimings>
     queryRetryDelayMs?: number
   }
-  logLevel?: LogLevel
   logRedact?: boolean
 }
 
@@ -154,9 +153,7 @@ function insideCaptureFrame(): boolean {
   }
 }
 
-export function mountConciv(
-  init: Pick<ConcivInit, 'plugins' | 'logLevel' | 'logRedact' | 'loginCode'> = {},
-): Promise<void> {
+export function mountConciv(init: Pick<ConcivInit, 'plugins' | 'logRedact' | 'loginCode'> = {}): Promise<void> {
   if (typeof document === 'undefined') return Promise.resolve()
   if (insideCaptureFrame()) return Promise.resolve()
   if (document.querySelector('[data-conciv-script-root]')) return Promise.resolve()

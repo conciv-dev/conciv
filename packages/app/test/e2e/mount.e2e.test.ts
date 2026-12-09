@@ -1,4 +1,4 @@
-import {describe, expect, test as baseTest} from 'vitest'
+import {describe, expect, onTestFinished, test as baseTest, vi} from 'vitest'
 import {cdp, page, userEvent} from 'vitest/browser'
 import {widgetErrors} from '@conciv/errors'
 import {OpaqueEngine} from '@internal/frontend-app-api'
@@ -199,15 +199,18 @@ describe('the host page hands the widget an engine', () => {
     },
   })
 
-  test("the widget answers through the engine it was given and opens no socket, and two widgets on the page each send their plugin's lines, plain and from its runtime, to their own engine only, also after the other one unmounts", async ({
+  test("the widget answers through the engine it was given and opens no socket, and two widgets on the page each send their plugin's lines, plain and from its runtime, to their own engine only, also after the other one unmounts, and a line its engine never took or logged after its widget unmounted reaches the page console", async ({
     element,
     otherElement,
     engine,
     otherEngine,
     sockets,
   }) => {
+    const widgetLogs = new Map<string, Parameters<Plugin.Setup>[0]['log']>()
+
     function notesPlugin(widget: string): PluginEntry[] {
       const setup: Plugin.Setup = (ctx) => {
+        widgetLogs.set(widget, ctx.log)
         const {runtime} = createScopedRuntime(Layer.empty)
         ctx.add(Command, {
           id: 'note',
@@ -281,7 +284,17 @@ describe('the host page hands the widget an engine', () => {
     await runNote(otherElement)
     expect(await nextNotes(otherNotes)).toEqual(matchNotes('second'))
 
+    const printed = vi.spyOn(console, 'error')
+    onTestFinished(() => printed.mockRestore())
+    const printedNote = (message: string) =>
+      printed.mock.calls.some((args) =>
+        args.some((arg) => typeof arg === 'object' && arg !== null && Reflect.get(arg, 'message') === message),
+      )
+    widgetLogs.get('second')?.error('a note its engine never took', {action: 'note', widget: 'second'})
     other.unmount()
+    await expect.poll(() => printedNote('a note its engine never took')).toBe(true)
+    widgetLogs.get('second')?.error('a note after its widget unmounted', {action: 'note', widget: 'second'})
+    expect(printedNote('a note after its widget unmounted')).toBe(true)
     await runNote(element)
     expect(await nextNotes(firstNotes)).toEqual(matchNotes('first'))
     handle.unmount()
