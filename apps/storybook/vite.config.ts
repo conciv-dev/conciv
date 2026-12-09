@@ -16,6 +16,7 @@ export default defineConfig({
   plugins: [concivTest()],
   test: {
     coverage: {enabled: false},
+    maxWorkers: 2,
     projects: STORY_THEMES.map(({name, theme}) => ({
       extends: true,
       plugins: [
@@ -24,7 +25,6 @@ export default defineConfig({
       optimizeDeps: {...browserOptimizeDeps(['@testing-library/dom']), force: true},
       test: {
         name,
-        maxWorkers: 2,
         isolate: false,
         browser: {
           enabled: true,
