@@ -21,7 +21,7 @@ import {
 type Look = {
   property: string
   class: string
-  text?: string
+  content?: () => JSX.Element
   style?: JSX.CSSProperties
   format?: (value: string) => string
 }
@@ -59,11 +59,16 @@ const COLOR_LOOKS: Record<string, ColorLooks> = {
   color: {
     card: {
       property: 'color',
-      class: 'h-16 flex items-center justify-center rounded-chat-sm border border-base bg-base text-chat-xl',
-      text: 'Aa',
+      class: 'h-16 grid grid-cols-2 overflow-hidden rounded-chat-sm border border-base text-chat-xl',
+      content: () => (
+        <>
+          <span class="bg-base flex items-center justify-center">Aa</span>
+          <span class="bg-primary flex items-center justify-center">Aa</span>
+        </>
+      ),
       format: toHex,
     },
-    cell: {property: 'color', class: 'text-chat-lg', text: 'Aa', format: toHex},
+    cell: {property: 'color', class: 'text-chat-lg', content: () => 'Aa', format: toHex},
   },
   border: {
     card: {property: 'border-color', class: 'h-16 rounded-chat-sm border-2', format: toHex},
@@ -85,7 +90,7 @@ function createLiveSample(props: SampleProps) {
   const style = (): JSX.CSSProperties => ({...props.look.style, [props.look.property]: props.token.value})
   const sample = (
     <div ref={(node) => (element = node)} class={props.look.class} style={style()} aria-hidden="true">
-      {props.look.text}
+      {props.look.content?.()}
     </div>
   )
   return {sample, value}
@@ -279,11 +284,16 @@ export function Shadows() {
 }
 
 export function Fonts() {
-  return <CardGrid tokens={fontRows} look={{property: 'font-family', class: 'text-chat-xl color-base', text: 'Ag'}} />
+  return (
+    <CardGrid
+      tokens={fontRows}
+      look={{property: 'font-family', class: 'text-chat-xl color-base', content: () => 'Ag'}}
+    />
+  )
 }
 
 export function FontSizes() {
-  return <TokenTable tokens={fontSizeRows} look={{property: 'font-size', class: 'color-base', text: 'Ag'}} />
+  return <TokenTable tokens={fontSizeRows} look={{property: 'font-size', class: 'color-base', content: () => 'Ag'}} />
 }
 
 export function Easing() {
