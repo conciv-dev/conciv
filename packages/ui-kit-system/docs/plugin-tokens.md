@@ -23,18 +23,18 @@ The closed set: these 34 colours resolve under every skin and follow the active 
 | `--chat-text-secondary` | Labels, secondary prose, verbs, frame text. |
 | `--chat-text-muted` | Metadata, timestamps, microlabels, hints. |
 | `--chat-accent` | Brand accent: icons, solid fills, the focus ring and a selected edge. Never text. |
-| `--chat-accent-text` | Text in the accent color: links, code keywords, accent labels and badge text on `chat-accent-soft`. Generated from the anchor; a skin never sets it. |
 | `--chat-danger` | Error: icons, solid fills and the border of a field in error. Never text. |
-| `--chat-danger-text` | Text in the danger color: error messages, deleted lines and badge text on `chat-danger-soft`. Generated from the anchor; a skin never sets it. |
 | `--chat-success` | Success: icons and solid fills. Never text. |
-| `--chat-success-text` | Text in the success color: code strings, inserted lines, success labels and badge text on `chat-success-soft`. Generated from the anchor; a skin never sets it. |
 | `--chat-warn` | Warning: icons and solid fills. Never text. |
-| `--chat-warn-text` | Text in the warn color: warnings, permission labels and badge text on `chat-warn-soft`. Generated from the anchor; a skin never sets it. |
 | `--chat-on-color` | Text and icons on any solid status fill. |
-| `--chat-shadow-sm` | Tight elevation for small controls. |
-| `--chat-shadow-lg` | Wide elevation for floating surfaces. |
 | `--chat-syntax-function` | Function names in code. |
 | `--chat-syntax-constant` | Constants, links, and ANSI blue and cyan in code. |
+| `--chat-shadow-sm` | Tight elevation for small controls. |
+| `--chat-shadow-lg` | Wide elevation for floating surfaces. |
+| `--chat-accent-text` | Text in the accent color: links, code keywords, accent labels and badge text on `chat-accent-soft`. Generated from the anchor; a skin never sets it. |
+| `--chat-danger-text` | Text in the danger color: error messages, deleted lines and badge text on `chat-danger-soft`. Generated from the anchor; a skin never sets it. |
+| `--chat-success-text` | Text in the success color: code strings, inserted lines, success labels and badge text on `chat-success-soft`. Generated from the anchor; a skin never sets it. |
+| `--chat-warn-text` | Text in the warn color: warnings, permission labels and badge text on `chat-warn-soft`. Generated from the anchor; a skin never sets it. |
 | `--chat-fill` | Hover on a row or button. |
 | `--chat-fill-strong` | Pressed, selected, active. |
 | `--chat-border` | Every default edge and divider: cards, tables, code blocks, separators, rails. |

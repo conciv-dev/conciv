@@ -11,7 +11,6 @@ import {
   type SkinAnchorName,
 } from '../skin-contract.ts'
 import {DERIVED_COLOR_TOKENS, DERIVED_TOKENS} from '../derived-tokens.ts'
-import manifest from '../token-manifest.json' with {type: 'json'}
 import {ALL_SKINS, BASE_SKIN} from './generated-skins.ts'
 
 const GENERATED_BY = 'packages/ui-kit-system/src/scripts/gen-tokens.ts'
@@ -27,10 +26,15 @@ function anchorShape(name: string): string {
 
 const BASE_TOKENS = anchorTokenDefinitions(BASE_SKIN)
 const COLOR_TOKENS = {...BASE_TOKENS, ...TEXT_STEP_DOCS, ...DERIVED_COLOR_TOKENS}
-const COLOR_NAMES = new Set<string>(manifest.color)
+const COLOR_NAMES: string[] = [
+  ...SKIN_SCHEME_ANCHORS,
+  ...SKIN_SHADOW_ANCHORS,
+  ...Object.keys(TEXT_STEP_DOCS),
+  ...Object.keys(DERIVED_COLOR_TOKENS),
+]
 const OTHER_TOKEN_NAMES = [
   ...SKIN_SCALAR_ANCHORS,
-  ...Object.keys(DERIVED_TOKENS).filter((name) => !COLOR_NAMES.has(name)),
+  ...Object.keys(DERIVED_TOKENS).filter((name) => !COLOR_NAMES.includes(name)),
 ]
 const CLOSED_SET_RULE =
   "The color token set is closed. Use only the tokens in the token table. Do not add, rename, split or remove a token, or define a local color (`--my-color`, `color-mix()` of your own, a hex value, a `/NN` transparency) without the maintainer's explicit OK in the conversation. If no token fits, stop and ask; never invent one."
@@ -107,7 +111,7 @@ function utilityTable(title: string, usage: string, entries: Record<string, stri
 }
 
 function closedColorUtilities(): Record<string, string> {
-  return Object.fromEntries(Object.entries(chatColors).filter(([name]) => COLOR_NAMES.has(name)))
+  return Object.fromEntries(Object.entries(chatColors).filter(([name]) => COLOR_NAMES.includes(name)))
 }
 
 export function renderPluginContractDoc(): string {
@@ -119,9 +123,9 @@ There is no per-plugin theme override. Never key off a skin class: \`.${skinClas
 
 ## Colour tokens
 
-The closed set: these ${manifest.color.length} colours resolve under every skin and follow the active colour scheme on their own.
+The closed set: these ${COLOR_NAMES.length} colours resolve under every skin and follow the active colour scheme on their own.
 
-${tokenTable(manifest.color, COLOR_TOKENS)}
+${tokenTable(COLOR_NAMES, COLOR_TOKENS)}
 ## Other tokens
 
 ${tokenTable(OTHER_TOKEN_NAMES, {...BASE_TOKENS, ...DERIVED_TOKENS})}

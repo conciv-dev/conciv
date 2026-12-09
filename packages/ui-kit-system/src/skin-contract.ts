@@ -71,7 +71,7 @@ export const SKIN_ANCHOR_GROUPS = [
   'density',
 ] as const
 
-export type SkinAnchorGroup = (typeof SKIN_ANCHOR_GROUPS)[number]
+type SkinAnchorGroup = (typeof SKIN_ANCHOR_GROUPS)[number]
 
 export type AnchorDoc = {group: SkinAnchorGroup; description: string}
 
@@ -140,12 +140,6 @@ export const TEXT_STEP_MAX_LIGHTNESS = 0.48
 
 export function textStepName(anchor: TextStepAnchorName): TextStepName {
   return `${anchor}-text`
-}
-
-const TEXT_STEP_NAMES: readonly TextStepName[] = TEXT_STEP_ANCHORS.map(textStepName)
-
-export function isTextStepName(name: string): name is TextStepName {
-  return TEXT_STEP_NAMES.some((step) => step === name)
 }
 
 const TEXT_STEP_USES: Record<TextStepAnchorName, string> = {
