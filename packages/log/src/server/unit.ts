@@ -1,10 +1,10 @@
 import {Cause, Context, Effect, Exit, Option, Stream, type Fiber, type ManagedRuntime} from 'effect'
-import type {AuditableLogger} from 'evlog'
+import type {AuditableLogger, Log as EvlogLog, LogLevel} from 'evlog'
 import {EvlogLogger, withLogger, type WithLoggerOptions} from 'evlog/effect'
 import {createLoggerStorage} from 'evlog/toolkit/storage'
-import {Log, type LogFailure, type LogFields} from '../effect-api.js'
+import {Log, type LogFields} from '../effect-api.js'
 import {evlogLoggerLayer} from '../effect-log.js'
-import type {log} from '../plain-api.js'
+import {evlogLog} from '../evlog-log.js'
 import * as LogSettings from './log-settings.js'
 
 export type UnitOptions = Pick<WithLoggerOptions, 'fields' | 'emit' | 'traceparent' | 'tracestate'>
@@ -156,13 +156,13 @@ export function contextUnitRuntime<R>(
   })
 }
 
-export function unitLog(units: Pick<UnitRuntime<LogSettings.Interface>, 'runSyncInCurrentUnit'>): typeof log {
-  return {
-    trace: (message: string, fields?: LogFields) => units.runSyncInCurrentUnit(Log.trace(message, fields)),
-    debug: (message: string, fields?: LogFields) => units.runSyncInCurrentUnit(Log.debug(message, fields)),
-    info: (message: string, fields?: LogFields) => units.runSyncInCurrentUnit(Log.info(message, fields)),
-    warn: (message: string, fields?: LogFields) => units.runSyncInCurrentUnit(Log.warn(message, fields)),
-    error: (message: string, failure?: LogFailure) => units.runSyncInCurrentUnit(Log.error(message, failure)),
-    fatal: (message: string, failure?: LogFailure) => units.runSyncInCurrentUnit(Log.fatal(message, failure)),
-  }
+function unitLine(level: LogLevel, {message, ...fields}: LogFields): Effect.Effect<void> {
+  const text = typeof message === 'string' ? message : ''
+  if (level !== 'error' && level !== 'fatal') return Log[level](text, fields)
+  const {error, ...rest} = fields
+  return Log[level](text, {...rest, cause: error})
+}
+
+export function unitLog(units: Pick<UnitRuntime<LogSettings.Interface>, 'runSyncInCurrentUnit'>): EvlogLog {
+  return evlogLog((level, fields) => units.runSyncInCurrentUnit(unitLine(level, fields)))
 }

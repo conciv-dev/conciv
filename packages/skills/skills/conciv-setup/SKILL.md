@@ -134,7 +134,7 @@ until the widget is ready, and a call waiting or running at `unmount()` rejects 
 widget bound to no engine (servers mode) rejects `rebind` with `widget.NO_ENGINE_TO_REBIND`. `ConcivInit`
 is `packages/app/src/mount.ts:21-32`.
 
-`mountConciv({plugins?, logLevel?, loginCode?})` is the one-shot form: it appends a `[data-conciv-script-root]` div to
+`mountConciv({plugins?, logRedact?, loginCode?})` is the one-shot form: it appends a `[data-conciv-script-root]` div to
 `document.body` and mounts there, and does nothing when that element already exists or inside a
 capture frame (`packages/app/src/mount.ts:132-146`). It returns no handle. conciv.dev mounts its own
 widget this way (`apps/site/src/lib/mount-live-widget.ts:66`).

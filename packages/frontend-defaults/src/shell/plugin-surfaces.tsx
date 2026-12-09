@@ -1,4 +1,5 @@
-import {log} from '@internal/log'
+import type {Log} from 'evlog'
+import {useLog} from '@conciv/frontend-plugin-api/host'
 import {createMemo, For, onCleanup, Show, untrack, type Accessor} from 'solid-js'
 import {Navigate, getRouteApi, useRouter, useSearch} from '@tanstack/solid-router'
 import {Panel, Slot, type MountedSession, type SessionScreen} from '@conciv/frontend-plugin-api'
@@ -124,19 +125,19 @@ const paneProviders = (host: PluginHost) => host.items(Panel).filter((item) => i
 
 type PaneProvider = ReturnType<typeof paneProviders>[number]
 
-function listed(item: PaneProvider, key: string, view: MountedSession, screen: SessionScreen) {
+function listed(item: PaneProvider, key: string, view: MountedSession, screen: SessionScreen, log: Log) {
   try {
     return item.value
       .list(panelInput(() => view, screen, {open: [key.slice(item.plugin.length + 1)]}))
       .some((tab) => panelKey(item.plugin, tab.id) === key)
   } catch (cause) {
-    log.error('panel list failed', {action: 'plugin', plugin: item.plugin, cause})
+    log.error({message: 'panel list failed', action: 'plugin', plugin: item.plugin, error: cause})
 
     return false
   }
 }
 
-function renamed(item: PaneProvider, key: string, view: MountedSession, screen: SessionScreen) {
+function renamed(item: PaneProvider, key: string, view: MountedSession, screen: SessionScreen, log: Log) {
   const normalize = item.value.normalize
 
   if (!normalize) return false
@@ -145,7 +146,7 @@ function renamed(item: PaneProvider, key: string, view: MountedSession, screen: 
       panelKey(item.plugin, normalize(panelInput(() => view, screen, {id: key.slice(item.plugin.length + 1)}))) !== key
     )
   } catch (cause) {
-    log.error('panel normalize failed', {action: 'plugin', plugin: item.plugin, cause})
+    log.error({message: 'panel normalize failed', action: 'plugin', plugin: item.plugin, error: cause})
 
     return false
   }
@@ -159,6 +160,7 @@ function routedKeyStatus(input: {
   screen: SessionScreen | undefined
   phone: boolean
   mobile: MobileViews
+  log: Log
 }) {
   const owners = input.providers.filter((item) => input.key.startsWith(`${item.plugin}:`))
 
@@ -170,9 +172,9 @@ function routedKeyStatus(input: {
   if (view?.id !== input.sessionId || !screen) return 'listed'
   const normalizer = owners.find((item) => item.value.normalize)
 
-  if (normalizer && renamed(normalizer, input.key, view, screen)) return 'listed'
+  if (normalizer && renamed(normalizer, input.key, view, screen, input.log)) return 'listed'
 
-  return owners.some((item) => listed(item, input.key, view, screen)) ? 'listed' : 'unlisted'
+  return owners.some((item) => listed(item, input.key, view, screen, input.log)) ? 'listed' : 'unlisted'
 }
 
 export function PluginPanelKeys() {
@@ -183,6 +185,7 @@ export function PluginPanelKeys() {
   const providers = createMemo(() => paneProviders(host))
   const phone = createMediaQuery(PHONE_MEDIA_QUERY)
   const mobile = createMobileViews()
+  const log = useLog()
 
   onCleanup(
     panels.bind(({sessionId, key}) =>
@@ -197,6 +200,7 @@ export function PluginPanelKeys() {
           screen: attachment.shownScreen(),
           phone: phone(),
           mobile,
+          log,
         })
       }),
     ),
@@ -272,6 +276,7 @@ export function PluginTabContent() {
   const phone = createMediaQuery(PHONE_MEDIA_QUERY)
   const mobile = createMobileViews()
   const widgetOpen = useSearch({strict: false, select: (search) => search.open === true})
+  const log = useLog()
 
   return (
     <Show when={host.ready() && known() === 'known' ? attachment.shownRegion() : undefined}>
@@ -290,6 +295,7 @@ export function PluginTabContent() {
                       screen,
                       phone: phone(),
                       mobile,
+                      log,
                     }) === 'listed'
                   }
                   fallback={<Navigate to="/panel/$sessionId" params={{sessionId: params().sessionId}} replace />}

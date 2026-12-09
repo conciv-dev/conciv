@@ -99,7 +99,7 @@ export default function TerminalSurface(props: {
     beforeConnect: async (size) => {
       const request = {sessionId, size, model: untrack(() => props.terminal.spawnModel(sessionId))}
       const ptyId = await openPty(server, request).catch((cause: unknown) => {
-        ctx.log.error('opening the session terminal failed', {action: 'terminal', sessionId, cause})
+        ctx.log.error({message: 'opening the session terminal failed', action: 'terminal', sessionId, error: cause})
         const error = terminalErrors.OPEN_FAILED(causeFrom(cause))
         ctx.toast.show({title: error.message, description: error.fix, variant: 'error'})
         props.terminal.fail(terminalKey, error)
@@ -141,7 +141,7 @@ export default function TerminalSurface(props: {
   })
   createKeyed(
     () => font.error,
-    (error) => ctx.log.warn('the terminal font did not load', {action: 'terminal', sessionId, cause: error}),
+    (error) => ctx.log.warn({message: 'the terminal font did not load', action: 'terminal', sessionId, cause: error}),
   )
   createKeyed(
     () => {

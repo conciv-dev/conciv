@@ -107,7 +107,7 @@ export type Simulator = {
 function warnUnlessCanceled(log: BaseContext['log']) {
   return (reason: unknown): void => {
     if (reason === GLOW_CANCELED) return
-    log.warn('agent glow fade failed', {action: 'page', cause: reason})
+    log.warn({message: 'agent glow fade failed', action: 'page', cause: reason})
   }
 }
 
@@ -173,7 +173,7 @@ function createGlow(layer: HTMLElement, log: BaseContext['log']): Motion | null 
     glow.autoResize(layer)
     return glow
   } catch (error) {
-    log.warn('agent glow unavailable', {action: 'page', cause: error})
+    log.warn({message: 'agent glow unavailable', action: 'page', cause: error})
     return null
   }
 }

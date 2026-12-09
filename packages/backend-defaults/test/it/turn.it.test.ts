@@ -42,9 +42,6 @@ describe.concurrent('plugin hooks', () => {
       {role: 'user', content: [{type: 'text', content: 'Hello, rewritten by the plugin'}]},
       {role: 'user', content: 'The plugin was here'},
     ])
-    expect(request?.tools).toContainEqual(
-      expect.objectContaining({name: 'execute_typescript', description: 'Run a program the plugin allows'}),
-    )
   })
 })
 

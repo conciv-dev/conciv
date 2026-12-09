@@ -1,4 +1,5 @@
-import {log} from '@internal/log'
+import {useLog} from '@conciv/frontend-plugin-api/host'
+import type {Log} from 'evlog'
 import {createMemo, from, onCleanup, onMount, type Accessor, type JSX} from 'solid-js'
 import {useMutation, type EngineConnection, type EngineTrust, type QueryClient, type TrustStatus} from '@conciv/client'
 import {Button, ButtonLabel, Dialog, PinInput, buttonClass, type PinInputControls} from '@conciv/ui-kit-system'
@@ -13,6 +14,7 @@ export type EngineLogin = {
   status: Accessor<TrustStatus>
   requestTrust: () => Promise<boolean>
   takeLinkCode: () => string | undefined
+  log: Log
 }
 
 type LoginOutcome = 'trusted' | 'locked' | 'linkRefused'
@@ -56,6 +58,7 @@ export function createEngineLogin(connection: Accessor<EngineConnection>, linkCo
       unspent.code = undefined
       return code
     },
+    log: useLog(),
   }
 }
 
@@ -79,9 +82,13 @@ export function engineLocked(status: TrustStatus): boolean {
   return engineLock(status) !== null
 }
 
-async function exchangeMagicLink(trust: EngineTrust, code: string): Promise<'trusted' | 'refused' | 'failed'> {
+async function exchangeMagicLink(
+  trust: EngineTrust,
+  code: string,
+  log: Log,
+): Promise<'trusted' | 'refused' | 'failed'> {
   const exchanged = await trust.requestTrustWithCode(code).catch((error: unknown) => {
-    log.error('the magic link code exchange failed', {action: 'login', cause: error})
+    log.error({message: 'the magic link code exchange failed', action: 'login', error})
     return null
   })
   if (exchanged === null) return 'failed'
@@ -126,7 +133,7 @@ async function resolveEngineLogin(login: EngineLogin): Promise<LoginOutcome> {
   const trust = login.trust()
   if (await trust.requestTrust({storedOnly: true})) return 'trusted'
   if (trust.status() === 'unreachable') return 'locked'
-  const exchanged = code === undefined ? 'failed' : await exchangeMagicLink(trust, code)
+  const exchanged = code === undefined ? 'failed' : await exchangeMagicLink(trust, code, login.log)
   if (exchanged === 'trusted') return 'trusted'
   if (await login.requestTrust()) return 'trusted'
   return exchanged === 'refused' ? 'linkRefused' : 'locked'
@@ -137,22 +144,23 @@ export function EngineLoginDialog(props: {
   close: LinkOptions
   notice?: 'linkRefused' | undefined
 }): JSX.Element {
+  const log = useLog()
   const router = useRouter()
   onCleanup(useLayers().register(() => true, false))
   const ask = useMutation(() => ({
     networkMode: 'always',
     mutationFn: (reissue: boolean) => props.trust.requestAuthCode({reissue}),
     onError: (error: unknown) =>
-      log.error('could not ask the dev server for a login code', {action: 'login', cause: error}),
+      log.error({message: 'could not ask the dev server for a login code', action: 'login', error}),
   }))
   const exchange = useMutation(() => ({
     networkMode: 'always',
     mutationFn: (code: string) => props.trust.requestTrustWithCode(code),
     onSuccess: (result) => {
       if ('refused' in result)
-        log.info('the dev server refused the login code', {action: 'login', refused: result.refused})
+        log.info({message: 'the dev server refused the login code', action: 'login', refused: result.refused})
     },
-    onError: (error: unknown) => log.error('the code exchange failed', {action: 'login', cause: error}),
+    onError: (error: unknown) => log.error({message: 'the code exchange failed', action: 'login', error}),
   }))
   onMount(() => ask.mutate(false))
   const pin: {controls: PinInputControls | null} = {controls: null}

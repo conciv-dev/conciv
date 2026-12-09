@@ -2,7 +2,7 @@ import {copyFile, mkdir, readFile, realpath, rm, writeFile} from 'node:fs/promis
 import {join} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {harnessRegistry} from '@conciv/harness'
-import {log} from '@internal/log'
+import {log} from 'evlog'
 import {ConfigProvider} from 'effect'
 import {
   Application,

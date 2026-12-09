@@ -5,7 +5,7 @@ import {describe, expect, it} from 'vitest'
 import {codexModels} from '../../src/adapters/adapters.js'
 import {tempDir} from '@internal/vitest-config/temp-dir'
 import {HarnessSessionId, SessionId} from '@conciv/types/chat-types'
-import {log} from '@internal/log'
+import {log} from 'evlog'
 import {codex} from '../../src/codex/codex.js'
 
 describe('codex', () => {
