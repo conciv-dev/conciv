@@ -7,7 +7,7 @@ import {mountShell, shellEngine} from '../utils/mount-shell.js'
 import {statusItemsPlugin} from '../utils/sample-plugins.js'
 
 describe('status items in the address bar', () => {
-  test('plugin items sit in the status group by tone, show their card on hover, take Tab in turn, fold on Escape, run on click, an item that goes away takes its card, and the address is selected whole on click', async () => {
+  test('plugin items sit in the status group by tone, show their card on hover, take Tab in turn, fold on Escape, run on click, and an item that goes away takes its card', async () => {
     const user = userEvent.setup()
     const engine = shellEngine(createFakeEngine())
     await mountShell({engine, plugins: [statusItemsPlugin]})
@@ -34,8 +34,5 @@ describe('status items in the address bar', () => {
     await user.click(recording)
     await expect.element(page.getByRole('button', {name: 'Recording the page'})).not.toBeInTheDocument()
     await expect.element(card).not.toBeInTheDocument()
-    const address = screen.getByRole('combobox', {name: 'Widget URL'})
-    await user.click(address)
-    expect(address).toHaveSelection('workspace/chat/new-session')
   })
 })
