@@ -59,3 +59,7 @@ have such messages that shift the layout". It comes from `PanelNotices`
 17. **The hover card opens and closes with the tooltip's motion (2026-12-10).** Not `anim-popup-in` and not the
     mockup's values: the kit's `popIn` / `popOut` from `tooltip-motion.ts` (open 160 ms, close 128 ms).
 18. **`busy` stays `aria-busy` only for now (2026-12-10).** How a busy item looks comes later.
+19. **Clicking an item with `run` folds the group and closes its card first, then runs (2026-12-10).** Nothing stays
+    under what `run` opens (a dialog opened over the open card was closed with it).
+20. **Settings opened from the eye closes back to where you were (2026-12-10),** like the address bar's Settings
+    button (`from`).
