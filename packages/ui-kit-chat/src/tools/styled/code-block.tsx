@@ -326,7 +326,7 @@ export function CodeBlockViewport(props: {headed?: boolean; children: JSX.Elemen
     <ScrollArea.Root class={base()}>
       <ScrollArea.Viewport
         class={`${capClass()} w-full scrollbar-hidden ${FOCUS_INSET}`}
-        role="region"
+        role="group"
         tabIndex={0}
         aria-label={`${block.label()} code`}
         data-code-viewport=""
