@@ -1,7 +1,8 @@
-import {createContext, createMemo, For, useContext, type Accessor, type JSX} from 'solid-js'
+import {createContext, createMemo, For, on, useContext, type JSX} from 'solid-js'
 import {createStore} from 'solid-js/store'
 import {createIsMounted} from '@solid-primitives/lifecycle'
 import {createMutationObserver} from '@solid-primitives/mutation-observer'
+import Color from 'colorjs.io'
 import {ClipboardCopyButton} from '../clipboard-copy-button.js'
 import {
   colorGroups,
@@ -20,11 +21,12 @@ type TableProps = {
   caption?: string
   sampleClass: string
   sampleText?: string
+  format?: (value: string) => string
 }
 
 const CELL = 'py-2 pr-3 border-t border-base align-middle'
 
-const RootClass = createContext<Accessor<string>>(() => '')
+const RootClass = createContext<{className: string}>({className: ''})
 
 export function TokenTheme(props: {children: JSX.Element}) {
   const root = document.documentElement
@@ -32,18 +34,46 @@ export function TokenTheme(props: {children: JSX.Element}) {
   createMutationObserver(root, {attributes: true, attributeFilter: ['class']}, () =>
     setHtml('className', root.className),
   )
-  const className = createMemo(() => html.className)
-  return <RootClass.Provider value={className}>{props.children}</RootClass.Provider>
+  return <RootClass.Provider value={html}>{props.children}</RootClass.Provider>
 }
 
-function TokenRowView(props: {row: TokenRow; property: string; sampleClass: string; sampleText?: string}) {
+function toHex(value: string): string {
+  try {
+    return new Color(value).to('srgb').toString({format: 'hex', collapse: false})
+  } catch {
+    return value
+  }
+}
+
+function splitCodeSpans(text: string | undefined): {text: string; code: boolean}[] {
+  return (text ?? '').split('`').map((part, index) => ({text: part, code: index % 2 === 1}))
+}
+
+function Description(props: {text: string | undefined}) {
+  return (
+    <For each={splitCodeSpans(props.text)}>
+      {(part) => (part.code ? <code class="color-base font-chat-mono">{part.text}</code> : part.text)}
+    </For>
+  )
+}
+
+function TokenRowView(props: {
+  row: TokenRow
+  property: string
+  sampleClass: string
+  sampleText?: string
+  format?: (value: string) => string
+}) {
   let sample: HTMLElement | undefined
   const mounted = createIsMounted()
-  const rootClass = useContext(RootClass)
-  const live = createMemo(() => {
-    rootClass()
-    return mounted() && sample ? getComputedStyle(sample).getPropertyValue(props.property) : props.row.value
-  })
+  const root = useContext(RootClass)
+  const live = createMemo(
+    on([() => root.className, mounted], ([, isMounted]) => {
+      if (!isMounted || !sample) return props.row.value
+      const computed = getComputedStyle(sample).getPropertyValue(props.property)
+      return props.format ? props.format(computed) : computed
+    }),
+  )
   const style = (): JSX.CSSProperties => ({[props.property]: props.row.value})
   return (
     <tr class="group">
@@ -54,7 +84,9 @@ function TokenRowView(props: {row: TokenRow; property: string; sampleClass: stri
       </td>
       <td class={`${CELL} color-base font-chat-mono`}>{props.row.name}</td>
       <td class={`${CELL} color-muted font-chat-mono break-all`}>{live()}</td>
-      <td class={`${CELL} color-muted`}>{props.row.description}</td>
+      <td class={`${CELL} color-muted`}>
+        <Description text={props.row.description} />
+      </td>
       <td class={CELL}>
         <ClipboardCopyButton
           text={props.row.name}
@@ -67,8 +99,15 @@ function TokenRowView(props: {row: TokenRow; property: string; sampleClass: stri
 
 function TokenTable(props: TableProps) {
   return (
-    <table class="text-chat-sm color-base text-left w-full border-collapse">
+    <table class="text-chat-sm color-base text-left w-full border-collapse table-fixed">
       {props.caption && <caption class="color-base font-chat-mono py-2 text-left">{props.caption}</caption>}
+      <colgroup>
+        <col class="w-20" />
+        <col class="w-56" />
+        <col class="w-60" />
+        <col />
+        <col class="w-10" />
+      </colgroup>
       <thead>
         <tr class="color-muted">
           <th scope="col" class="font-medium py-2 pr-3">
@@ -96,6 +135,7 @@ function TokenTable(props: TableProps) {
               property={props.property}
               sampleClass={props.sampleClass}
               sampleText={props.sampleText}
+              format={props.format}
             />
           )}
         </For>
@@ -114,6 +154,7 @@ export function Colors() {
             caption={`${group.utility}-*`}
             property="background-color"
             sampleClass="size-6 rounded-chat-sm border border-base"
+            format={toHex}
           />
         )}
       </For>
