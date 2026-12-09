@@ -31,7 +31,10 @@ const TIMINGS: NonNullable<Platform['timings']> = {
 export function shellLog(): WidgetLog {
   const unmounted = new AbortController()
   onTestFinished(() => unmounted.abort())
-  return startWidgetLog(unmounted.signal, {fallback: consoleWrite('error'), batchIntervalMs: 1})
+  return startWidgetLog(unmounted.signal, {
+    fallback: consoleWrite({level: 'error', service: 'conciv-test'}),
+    batchIntervalMs: 1,
+  })
 }
 
 export function shellEngine(engine: FakeEngine = createFakeEngine()): FakeEngine {

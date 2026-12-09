@@ -5,7 +5,7 @@ import {readLogLevel, type LogLevel} from '@conciv/types/config-types'
 import {consumeMagicLinkCode} from '@conciv/client/magic-link'
 
 export function widgetFailure(level: LogLevel): (error: unknown) => void {
-  const log = plainLog(consoleWrite(level))
+  const log = plainLog(consoleWrite({level, service: 'conciv-unplugin'}))
   return (error) => log.error('the widget failed to start', {action: 'widget', cause: error})
 }
 

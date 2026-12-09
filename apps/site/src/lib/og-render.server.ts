@@ -4,7 +4,7 @@ import {DEFAULT_DESCRIPTION} from './site-urls'
 import {clampOgText, MAX_OG_DESCRIPTION_LENGTH, MAX_OG_TITLE_LENGTH} from './og-limits'
 import {loadOgFonts} from './og-fonts.server'
 import {plainLog} from '@internal/log'
-import {stderrWrite} from '@internal/log/server'
+import {consoleWrite} from '@internal/log/client'
 
 export const OG_IMAGE_CACHE_HEADERS = {
   'Cache-Control': 'public, max-age=3600',
@@ -45,7 +45,7 @@ export async function renderOgImageResponse(
     await response.ready
     return response
   } catch (error) {
-    plainLog(stderrWrite('conciv-site', () => ({level: 'error', redact: false}))).error('Failed to generate OG image', {
+    plainLog(consoleWrite({level: 'error', service: 'conciv-site'})).error('Failed to generate OG image', {
       cause: error,
     })
     return new Response('Failed to generate OG image', {status: 500})

@@ -40,6 +40,7 @@
   },
   "dependencies": {
     "@conciv/app": "workspace:^",
+    "@conciv/types": "workspace:^",
     "evlog": "catalog:"
   },
   "devDependencies": {

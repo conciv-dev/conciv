@@ -95,7 +95,7 @@ function renderWidget({init, el, widget, page}: RenderWidget) {
 }
 
 export function createConciv(init: ConcivInit = {}): ConcivHandle {
-  const page = consoleWrite(readLogLevel({config: init.logLevel}))
+  const page = consoleWrite({level: readLogLevel({config: init.logLevel}), service: 'conciv-widget'})
   const mounted = Ref.makeUnsafe(Option.none<Mounted>())
 
   const release = (scope?: Scope.Closeable) =>

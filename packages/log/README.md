@@ -23,9 +23,9 @@ Three entries. Code that runs in a browser imports only the first two.
   extra values (`readDetails`), its `Cause` as `error` (the rest in `suppressed`) and its span ids; the widget installs it
   with its `WidgetLog`'s write, the engine with its own `LogSettings.log`.
 - `@internal/log/client` (`src/client/`, browser):
-  - `consoleWrite(level)` (`console-write.ts`) is the page console: it keeps the events at or above `level` (evlog's
-    `isLevelEnabled`) and prints them through evlog's browser logger (`evlog/client`'s `log`), stamped
-    `service: 'conciv-widget'`. That logger's own `minLevel` is `debug` (`runtime/client/log.ts:21`), so `trace` lines are
+  - `consoleWrite({level, service})` (`console-write.ts`) is the page console: it keeps the events at or above `level`
+    (evlog's `isLevelEnabled`) and prints them through evlog's browser logger (`evlog/client`'s `log`), stamped with the
+    `service` its caller names. That logger's own `minLevel` is `debug` (`runtime/client/log.ts:21`), so `trace` lines are
     not printed on the page console. Page code (`createConciv`'s own lines, the framework adapters, the bundler's widget
     start, the site) makes one at its level.
   - `startWidgetLog(signal, {fallback, batchIntervalMs?})` (`widget-log.ts`) is one widget's logger: `{log, layer,

@@ -24,11 +24,11 @@ Read this before writing a log line, starting background work, or touching evlog
   call) the line is an entry of that unit, otherwise a row of its own.
 - Browser: each mounted widget has its own logger, `startWidgetLog` from `@internal/log/client`, started by
   `@conciv/app`'s mount and stopped with it. It sends its lines to that widget's engine (`drainTo(client)`) and hands
-  what the engine cannot take to the page console write its creator gave it (`consoleWrite(level)`). Widget code reads
+  what the engine cannot take to the page console write its creator gave it (`consoleWrite({level, service})`). Widget code reads
   it from its creator: `Platform.log`, the router context (`log`, `logLayer`), `useLog()`, `AppData.log`, the plugin
   host (`host.log`, a plugin's `ctx.log`). A plugin's Effect runtime gets the widget's logger layer from
   `createScopedRuntime`, so `Log` in it reaches the same engine. Page code (`createConciv`'s own lines, the framework
-  adapters, the bundler's widget start, the site) prints through `plainLog(consoleWrite(level))`.
+  adapters, the bundler's widget start, the site) prints through `plainLog(consoleWrite({level, service}))`, stamped with its own service.
 - Kits and UI libraries (`ui-kit-*`, `solid-diffs`, `solid-streamdown`) never log: they hand a failure to their caller
   (a handler prop, a callback or a rejected promise), and the widget logs it.
 - Never `Effect.log*`, `Effect.annotateLogs`, `Effect.withLogSpan`, `Logger.*`, `References.MinimumLogLevel` or
@@ -132,8 +132,10 @@ whole. Drizzle queries are Effects and run through the runtime the caller holds 
 - `conciv/one-way-to-log` (`packages/oxlint-plugin`): `Effect.log*` and friends, `Logger.*`, the log `References`,
   bare `Effect.run*` in the engine files, `console.*` in product code (the CLI files that print their own output are
   listed in the rule's options; tests, build scripts and config files are not product code), `@internal/log/server` in
-  browser files, `@internal/log` in plugins, a log message that is not a constant sentence (`Log.*`, and `*.log.*`
-  such as `ctx.log`), and a `runUnit`/`runOwnUnit`/`runInCurrentUnit`/`runUnitExit` call whose promise is dropped (`void`
+  browser files, `@internal/log` in plugins, a log message that is not a constant sentence (`Log.*`, a bare `log.*`
+  whatever its binding, and `*.log.*` such as `ctx.log`), a logger factory (`plainLog`, `consoleWrite`, `startWidgetLog`,
+  `stderrWrite`, `eventWrite`, `evlogLoggerLayer`, `startEvlogConsole`, `unitLog`, `engineLogLayer`) called at module
+  scope instead of inside the function that owns the logger, and a `runUnit`/`runOwnUnit`/`runInCurrentUnit`/`runUnitExit` call whose promise is dropped (`void`
   or a bare expression statement).
 - Tests are not exempt from the import bans: tests reach logging through the same package.
 - `@internal/publish` is the one exception: CI runs it from source before anything is built, so it keeps its own

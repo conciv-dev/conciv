@@ -4,5 +4,8 @@ import {readLogLevel} from '@conciv/types/config-types'
 import {mountConciv} from './mount.js'
 
 mountConciv().catch((error: unknown) =>
-  plainLog(consoleWrite(readLogLevel({}))).error('the widget failed to start', {action: 'widget', cause: error}),
+  plainLog(consoleWrite({level: readLogLevel({}), service: 'conciv-widget'})).error('the widget failed to start', {
+    action: 'widget',
+    cause: error,
+  }),
 )

@@ -55,7 +55,7 @@ export default {
 
 export const Default = {
   render: () => (
-    <DialogProvider log={plainLog(consoleWrite('error'))}>
+    <DialogProvider log={plainLog(consoleWrite({level: 'error', service: 'conciv-storybook'}))}>
       <PluginSelectStory />
     </DialogProvider>
   ),

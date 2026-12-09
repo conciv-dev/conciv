@@ -121,7 +121,10 @@ export function engineToken(engine: RealEngine): () => Promise<string> {
 export function testWidgetLog(): WidgetLog {
   const finished = new AbortController()
   onTestFinished(() => finished.abort())
-  return startWidgetLog(finished.signal, {fallback: consoleWrite('error'), batchIntervalMs: 1})
+  return startWidgetLog(finished.signal, {
+    fallback: consoleWrite({level: 'error', service: 'conciv-test'}),
+    batchIntervalMs: 1,
+  })
 }
 
 export function bindEngine(engine: FakeEngine | RealEngine, logLayer: Layer.Layer<never>): BoundEngine {

@@ -3,7 +3,7 @@ import {plainLog} from '@internal/log'
 import {consoleWrite} from '@internal/log/client'
 
 export function mountDocsDemo(host: HTMLElement): () => void {
-  const log = plainLog(consoleWrite('error'))
+  const log = plainLog(consoleWrite({level: 'error', service: 'conciv-site'}))
   return mountPlayground({
     host,
     script: 'docs/ask',

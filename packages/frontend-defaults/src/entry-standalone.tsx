@@ -7,7 +7,9 @@ import {readSettingsInit} from './data/settings.js'
 
 function start(root: HTMLElement): void {
   const params = new URLSearchParams(window.location.search)
-  const log = startWidgetLog(new AbortController().signal, {fallback: consoleWrite('error')})
+  const log = startWidgetLog(new AbortController().signal, {
+    fallback: consoleWrite({level: 'error', service: 'conciv-widget'}),
+  })
   const engine = createBrowserEngine({apiBase: params.get('core') ?? '', logLayer: log.layer})
   render(
     () => (

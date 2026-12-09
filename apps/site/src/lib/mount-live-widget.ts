@@ -102,7 +102,7 @@ async function startWidget(
 
 export function mountLiveWidget(options: MountOptions): () => void {
   const lifetime = new AbortController()
-  const log = plainLog(consoleWrite('error'))
+  const log = plainLog(consoleWrite({level: 'error', service: 'conciv-site'}))
   const started = startWidget(options, {signal: lifetime.signal, log}).catch((error: unknown) => {
     log.error('conciv live widget mount failed', {cause: error})
     return undefined

@@ -43,8 +43,9 @@ window.addEventListener('pagehide', (event) => {
   void Effect.runPromise(Scope.close(scope, Exit.void))
 })
 
-handle
-  .mount(root)
-  .catch((error: unknown) =>
-    plainLog(consoleWrite(readLogLevel({}))).error('the widget failed to start', {action: 'widget', cause: error}),
-  )
+handle.mount(root).catch((error: unknown) =>
+  plainLog(consoleWrite({level: readLogLevel({}), service: 'conciv-widget'})).error('the widget failed to start', {
+    action: 'widget',
+    cause: error,
+  }),
+)
