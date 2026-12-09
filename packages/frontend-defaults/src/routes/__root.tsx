@@ -47,7 +47,7 @@ import {ShellFab} from '../shell/fab.js'
 import {engineLocked} from '../app/engine-login.js'
 import {NoticeContextProvider, useNotices} from '../shell/notice-context.js'
 import type {EmitterRect} from '@conciv/mascot/solid'
-import {createLauncherLayout} from '../shell/launcher/layout.js'
+import {createLauncherLayout, type Box} from '../shell/launcher/layout.js'
 import {seedPlace} from '../shell/launcher/place.js'
 import {createPlace} from '../shell/launcher/place-runner.js'
 import {createPlaceStores} from '../shell/place-stores.js'
@@ -72,6 +72,13 @@ import '../styles.css'
 import 'virtual:uno.css'
 
 type MoveState = typeof SYSTEM_MOVE | undefined
+
+const emitterRect = (box: Box): EmitterRect => ({
+  top: box.top,
+  left: box.left,
+  right: box.left + box.width,
+  bottom: box.top + box.height,
+})
 
 function setShutter(router: AnyRouter, open: boolean, state?: MoveState): Promise<void> {
   const value: true | undefined = open ? true : undefined
@@ -364,8 +371,12 @@ function RootChrome(props: {
   }
   const digitObstacle = createMemo((): EmitterRect | undefined => {
     if (!panelOpen() || settings.surface === 'dock') return undefined
-    const box = launcherPlace.boxes().panel.box
-    return {top: box.top, left: box.left, right: box.left + box.width, bottom: box.top + box.height}
+    return emitterRect(launcherPlace.boxes().panel.box)
+  })
+  const digitRoom = createMemo((): EmitterRect | undefined => {
+    const launcher = launcherPlace.boxes().launcher
+    if (!panelOpen() || !launcher.foot) return undefined
+    return emitterRect(launcher.box)
   })
 
   const warm = useWarmSession()
@@ -578,6 +589,7 @@ function RootChrome(props: {
           open={panelOpen}
           working={working}
           avoid={digitObstacle}
+          within={digitRoom}
           suppressed={suppressed}
           locked={() => locked() && !panelOpen()}
           waiting={waiting}

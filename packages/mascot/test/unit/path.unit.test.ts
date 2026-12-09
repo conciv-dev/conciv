@@ -1,5 +1,11 @@
 import {describe, expect, test} from 'vitest'
-import {detourAround, emitterCurvePoints, measureEmitterRoom, resolveCurveStyle} from '../../src/core/path.js'
+import {
+  detourAround,
+  emitterCurvePoints,
+  measureEmitterRoom,
+  resolveCurveStyle,
+  travelSeconds,
+} from '../../src/core/path.js'
 
 describe('the emitter path', () => {
   test.each([
@@ -102,5 +108,73 @@ describe('the emitter path', () => {
     expect(points.at(-1)?.y).toBeCloseTo(end.y, 6)
     expect(absolute.every((point) => point.y >= 0)).toBe(true)
     expect(inside).toEqual([])
+  })
+
+  test.each([
+    [
+      'a panel docked right with the tip near its top',
+      {x: 630, y: 30},
+      {top: 0, left: 0, right: 1000},
+      {x: 75.6, y: -20},
+    ],
+    [
+      'a panel docked right with the tip in its foot bar',
+      {x: 630, y: 760},
+      {top: 746, left: 600, right: 1000},
+      {x: 75.6, y: -4},
+    ],
+  ])('in %s the digits drift along inside it and never leave it', (_case, start, bounds, end) => {
+    const panel = {top: 0, left: 600, right: 1000, bottom: 800}
+    const points = detourAround(start, bounds, panel, {reach: 8, clearance: 10}) ?? []
+    const absolute = points.map((point) => ({x: start.x + point.x, y: start.y + point.y}))
+    const outside = absolute.filter(
+      (point) => point.x < panel.left || point.x > panel.right || point.y < panel.top || point.y > panel.bottom,
+    )
+
+    expect(points.at(-1)?.x).toBeCloseTo(end.x, 6)
+    expect(points.at(-1)?.y).toBeCloseTo(end.y, 6)
+    expect(outside).toEqual([])
+  })
+
+  test('the detour runs along under a panel whose only open side is far away', () => {
+    const panel = {top: 100, left: 5, right: 300, bottom: 170}
+    const points =
+      detourAround({x: 100, y: 200}, {top: 0, left: 0, right: 1000}, panel, {reach: 8, clearance: 10}) ?? []
+
+    expect(points.at(-1)?.x).toBeCloseTo(75.6, 6)
+    expect(points.at(-1)?.y).toBeCloseTo(-20, 6)
+  })
+
+  test.each([
+    [
+      'the plain rise',
+      [
+        {x: 0, y: 0},
+        {x: 0, y: -54},
+      ],
+      1,
+      2.2,
+    ],
+    [
+      'the plain rise at double size',
+      [
+        {x: 0, y: 0},
+        {x: 0, y: -108},
+      ],
+      2,
+      2.2,
+    ],
+    [
+      'a climb then a run',
+      [
+        {x: 0, y: 0},
+        {x: 0, y: -27},
+        {x: 81, y: -27},
+      ],
+      1,
+      4.4,
+    ],
+  ])('%s takes as long as its length at one speed', (_case, path, scale, seconds) => {
+    expect(travelSeconds(path, scale)).toBeCloseTo(seconds, 6)
   })
 })

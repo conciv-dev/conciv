@@ -189,6 +189,10 @@ up along the outside of the rectangle; with no room beside it they run along the
 retargets the digits already in flight, at most once per animation frame, so dragging or resizing never restarts
 the stream.
 
+A rectangle that already holds the tip is no obstacle: the robot is inside it. \`within={rect}\` names the room
+the digits stay inside instead of the viewport; the widget passes the docked panel's foot bar, so the digits drift
+along it and fade before its end. Every digit moves at the speed of the plain rise, so a longer path takes longer.
+
 **Headroom**: a curve only bends when the room says it must, so with space above the robot every style
 degrades to the plain vertical rise. Drag \`headroomRatio\` down with \`working\` on to squeeze the emitter
 against the top of the frame and watch the curves appear, \`auto\` flip from straight to bent, and the bend

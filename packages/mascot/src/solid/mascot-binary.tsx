@@ -9,12 +9,18 @@ export type BinaryEffectHostProps = MascotBinaryProps & {fallback?: boolean}
 
 export function BinaryEffectHost(props: BinaryEffectHostProps): JSX.Element {
   const context = useMascotContext()
-  const [local, rest] = splitProps(props, ['curve', 'avoid'])
+  const [local, rest] = splitProps(props, ['curve', 'avoid', 'within'])
   const curve = (): CurveStyle | undefined => local.curve ?? context.curve()
   const latestAvoid = (): EmitterRect | undefined => untrack(() => local.avoid)
+  const latestWithin = (): EmitterRect | undefined => untrack(() => local.within)
   const avoid = 'avoid' in props ? latestAvoid : undefined
+  const within = 'within' in props ? latestWithin : undefined
   return (
-    <EffectHost {...rest} mount={() => configureBinaryEffect({curve: curve(), avoid})} replanOn={() => local.avoid} />
+    <EffectHost
+      {...rest}
+      mount={() => configureBinaryEffect({curve: curve(), avoid, within})}
+      replanOn={() => [local.avoid, local.within]}
+    />
   )
 }
 

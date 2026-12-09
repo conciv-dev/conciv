@@ -15,6 +15,7 @@ function FabRobot(props: {
   open: () => boolean
   working: () => boolean
   avoid: () => EmitterRect | undefined
+  within: () => EmitterRect | undefined
 }): JSX.Element {
   return (
     <Mascot
@@ -26,7 +27,7 @@ function FabRobot(props: {
       <Mascot.Head />
       <Mascot.Antenna />
       <Mascot.Eyes class="conciv-rig-eyes" />
-      <Mascot.Binary avoid={props.avoid()} />
+      <Mascot.Binary avoid={props.avoid()} within={props.within()} />
     </Mascot>
   )
 }
@@ -92,6 +93,7 @@ export function ShellFab(props: {
   open: () => boolean
   working: () => boolean
   avoid: () => EmitterRect | undefined
+  within: () => EmitterRect | undefined
   suppressed: () => '' | undefined
   locked: () => boolean
   waiting: () => readonly AttentionNotice[]
@@ -157,7 +159,7 @@ export function ShellFab(props: {
                 </Show>
               </Suspense>
               <span class={FAB_ROBOT}>
-                <FabRobot open={props.open} working={props.working} avoid={props.avoid} />
+                <FabRobot open={props.open} working={props.working} avoid={props.avoid} within={props.within} />
                 <Show when={!props.locked() && props.waiting().length > 0}>
                   <span class={FAB_COUNT} aria-hidden="true">
                     <span class="block text-cap-box">{props.waiting().length}</span>

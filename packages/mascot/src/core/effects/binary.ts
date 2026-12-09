@@ -28,6 +28,7 @@ import {
   resolveCurveStyle,
   stageLocalBounds,
   stageLocalRect,
+  travelSeconds,
   viewportBounds,
 } from '../path.js'
 import {antennaTipAnchor} from '../tip-anchor.js'
@@ -41,9 +42,11 @@ import {
 } from './effect-support.js'
 import type {EffectContext, EffectHandle, EffectMount} from './effect.js'
 
-export type BinaryEffectConfig = {curve?: CurveStyle; avoid?: () => EmitterRect | undefined}
+type RectReader = () => EmitterRect | undefined
 
-type BinaryPlan = {curve: CurveStyle; avoid: (() => EmitterRect | undefined) | undefined}
+export type BinaryEffectConfig = {curve?: CurveStyle; avoid?: RectReader; within?: RectReader}
+
+type BinaryPlan = {curve: CurveStyle; avoid: RectReader | undefined; within: RectReader | undefined}
 
 type RoomReading = {tip: EmitterAnchor; bounds: EmitterBounds; obstacle: EmitterRect | undefined}
 
@@ -58,9 +61,9 @@ type CurvePath = {
   offsetY: number
 }
 
-type CurveFlight = {element: HTMLElement; motionPath: CurvePath}
+type CurveFlight = {element: HTMLElement; motionPath: CurvePath; seconds: number}
 
-type TravellingFlight = CurveFlight & {travel: gsap.core.Tween}
+type TravellingFlight = CurveFlight & {travel: gsap.core.Tween; fade: gsap.core.Tween}
 
 type CurveRun = {timeline: gsap.core.Timeline; flights: TravellingFlight[]}
 
@@ -140,23 +143,27 @@ const buildCurvePath = (path: EmitterPoint[], nozzle: EmitterPoint): CurvePath =
   offsetY: nozzle.y,
 })
 
-const curveTravel = (motionPath: CurvePath): gsap.TweenVars => ({
-  motionPath,
-  duration: BINARY_EMITTER_RISE_DURATION_S,
+const curveTravel = (flight: CurveFlight): gsap.TweenVars => ({
+  motionPath: flight.motionPath,
+  duration: flight.seconds,
   ease: 'none',
   repeat: -1,
   repeatRefresh: true,
 })
 
-const curveFade = (): gsap.TweenVars => ({
+const curveFade = (seconds: number): gsap.TweenVars => ({
   keyframes: {opacity: [0, 1, 1, 0], easeEach: 'none'},
-  duration: BINARY_EMITTER_RISE_DURATION_S,
+  duration: seconds,
   ease: 'none',
   repeat: -1,
 })
 
-const planFlights = (riders: Rider[], nozzle: EmitterPoint): CurveFlight[] =>
-  riders.map((rider) => ({element: rider.element, motionPath: buildCurvePath(rider.path, nozzle)}))
+const planFlights = (riders: Rider[], options: {nozzle: EmitterPoint; factor: number}): CurveFlight[] =>
+  riders.map((rider) => ({
+    element: rider.element,
+    motionPath: buildCurvePath(rider.path, options.nozzle),
+    seconds: travelSeconds(rider.path, options.factor),
+  }))
 
 function createCurveRun(flights: CurveFlight[]): CurveRun {
   gsap.set(
@@ -166,22 +173,23 @@ function createCurveRun(flights: CurveFlight[]): CurveRun {
   const timeline = gsap.timeline()
   const travelling = flights.map((flight, index) => {
     const beat = index * BINARY_EMITTER_STAGGER_S
-    const travel = gsap.to(flight.element, curveTravel(flight.motionPath))
+    const travel = gsap.to(flight.element, curveTravel(flight))
+    const fade = gsap.to(flight.element, curveFade(flight.seconds))
     timeline.add(travel, beat)
-    timeline.to(flight.element, curveFade(), beat)
-    return {...flight, travel}
+    timeline.add(fade, beat)
+    return {...flight, travel, fade}
   })
   return {timeline, flights: travelling}
 }
 
-function readRoom(context: EffectContext, factor: number, avoid: BinaryPlan['avoid']): RoomReading {
+function readRoom(context: EffectContext, factor: number, plan: BinaryPlan): RoomReading {
   const {stage, antenna, skin} = context
   const box = stage.getBoundingClientRect()
   const anchor = antennaTipAnchor(stage, antenna, skin)
-  const obstacle = avoid?.()
+  const obstacle = plan.avoid?.()
   return {
     tip: {x: anchor.x / factor, y: anchor.y / factor},
-    bounds: stageLocalBounds(box, factor, viewportBounds()),
+    bounds: stageLocalBounds(box, factor, plan.within?.() ?? viewportBounds()),
     obstacle: obstacle === undefined ? undefined : stageLocalRect(box, factor, obstacle),
   }
 }
@@ -200,8 +208,9 @@ const risePath = (factor: number): EmitterPoint[] => [
 ]
 
 function planRiders(context: EffectContext, factor: number, plan: BinaryPlan, elements: HTMLElement[]): Rider[] {
-  const reading = readRoom(context, factor, plan.avoid)
-  const detour = plan.avoid === undefined ? undefined : planDetour(reading)
+  const reading = readRoom(context, factor, plan)
+  const guided = plan.avoid !== undefined || plan.within !== undefined
+  const detour = guided ? planDetour(reading) : undefined
   if (detour !== undefined) {
     const path = scaledPath(detour, factor)
     return elements.map((element) => ({element, path}))
@@ -211,7 +220,7 @@ function planRiders(context: EffectContext, factor: number, plan: BinaryPlan, el
   if (style !== 'straight') {
     return elements.map((element, index) => ({element, path: emitterCurvePoints(style, room, index, factor)}))
   }
-  if (plan.avoid === undefined) return []
+  if (!guided) return []
   return elements.map((element) => ({element, path: risePath(factor)}))
 }
 
@@ -248,7 +257,7 @@ function createBinaryEmitter(context: EffectContext, plan: BinaryPlan): EffectHa
   const buildCurve = (): gsap.core.Timeline => {
     const riders = planRiders(context, factor, plan, elements)
     if (riders.length === 0) return buildStraight()
-    const run = createCurveRun(planFlights(riders, nozzle))
+    const run = createCurveRun(planFlights(riders, {nozzle, factor}))
     flights = run.flights
     return run.timeline
   }
@@ -281,8 +290,10 @@ function createBinaryEmitter(context: EffectContext, plan: BinaryPlan): EffectHa
     riders.forEach((rider, index) => {
       const flight = flights[index]
       if (flight === undefined) return
+      const seconds = travelSeconds(rider.path, factor)
       flight.motionPath.path = rider.path
-      flight.travel.invalidate()
+      flight.travel.duration(seconds).invalidate()
+      flight.fade.duration(seconds)
     })
   }
 
@@ -304,9 +315,13 @@ function createBinaryEmitter(context: EffectContext, plan: BinaryPlan): EffectHa
 }
 
 export const binaryEffect: EffectMount = (context) =>
-  createBinaryEmitter(context, {curve: DEFAULT_BINARY_CURVE, avoid: undefined})
+  createBinaryEmitter(context, {curve: DEFAULT_BINARY_CURVE, avoid: undefined, within: undefined})
 
 export const configureBinaryEffect =
   (config: BinaryEffectConfig): EffectMount =>
   (context) =>
-    createBinaryEmitter(context, {curve: config.curve ?? DEFAULT_BINARY_CURVE, avoid: config.avoid})
+    createBinaryEmitter(context, {
+      curve: config.curve ?? DEFAULT_BINARY_CURVE,
+      avoid: config.avoid,
+      within: config.within,
+    })

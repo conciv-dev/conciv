@@ -1,5 +1,6 @@
 import gsap from 'gsap'
 import {MotionPathPlugin} from 'gsap/MotionPathPlugin'
+import {BINARY_EMITTER_RISE_DURATION_S} from './config.js'
 
 gsap.registerPlugin(MotionPathPlugin)
 
@@ -26,6 +27,8 @@ const MIN_RISE = 8
 const MAX_RISE = 54
 const SHORTFALL_THRESHOLD = 10
 const BEND_FACTOR = 1.4
+const DETOUR_RUN = MAX_RISE * BEND_FACTOR
+const DIGIT_SPEED = MAX_RISE / BINARY_EMITTER_RISE_DURATION_S
 const ROUNDING_PRECISION = 1e9
 
 const CURVE_SAMPLE_COUNT = 60
@@ -61,7 +64,8 @@ export function detourAround(
   obstacle: EmitterRect | undefined,
   footprint: EmitterFootprint,
 ): EmitterPoint[] | undefined {
-  const blocking = [obstacle, viewportCeiling(bounds)].filter(
+  const outside = obstacle === undefined || holds(obstacle, start) ? undefined : obstacle
+  const blocking = [outside, viewportCeiling(bounds)].filter(
     (candidate): candidate is EmitterRect => candidate !== undefined && blocksRise(start, candidate, footprint),
   )
   const nearest = blocking.toSorted((first, second) => second.bottom - first.bottom)[0]
@@ -82,6 +86,9 @@ const viewportCeiling = (bounds: EmitterBounds): EmitterRect => ({
   bottom: bounds.top,
 })
 
+const holds = (rect: EmitterRect, point: EmitterPoint): boolean =>
+  rect.left <= point.x && point.x <= rect.right && rect.top <= point.y && point.y <= rect.bottom
+
 function blocksRise(start: EmitterPoint, obstacle: EmitterRect, footprint: EmitterFootprint): boolean {
   const overhead = obstacle.left - footprint.clearance < start.x && start.x < obstacle.right + footprint.clearance
   const withinReach = obstacle.top < start.y && start.y - MAX_RISE - footprint.clearance < obstacle.bottom
@@ -99,7 +106,7 @@ function nearestLane(
   const lanes = [
     {x: left, open: left - footprint.reach >= bounds.left},
     {x: right, open: right + footprint.reach <= bounds.right},
-  ].filter((lane) => lane.open)
+  ].filter((lane) => lane.open && Math.abs(lane.x - start.x) <= DETOUR_RUN)
   return lanes.toSorted((first, second) => Math.abs(first.x - start.x) - Math.abs(second.x - start.x))[0]?.x
 }
 
@@ -113,9 +120,8 @@ function runUnder(
   runY: number,
   footprint: EmitterFootprint,
 ): EmitterPoint[] {
-  const run = MAX_RISE * BEND_FACTOR
-  const leftEnd = Math.max(start.x - run, bounds.left + footprint.reach)
-  const rightEnd = Math.min(start.x + run, bounds.right - footprint.reach)
+  const leftEnd = Math.max(start.x - DETOUR_RUN, bounds.left + footprint.reach)
+  const rightEnd = Math.min(start.x + DETOUR_RUN, bounds.right - footprint.reach)
   const end = rightEnd - start.x >= start.x - leftEnd ? rightEnd : leftEnd
   return [start, {x: start.x, y: runY}, {x: end, y: runY}]
 }
@@ -146,6 +152,14 @@ function cornerArc(previous: EmitterPoint, corner: EmitterPoint, next: EmitterPo
 }
 
 const distance = (from: EmitterPoint, to: EmitterPoint): number => Math.hypot(to.x - from.x, to.y - from.y)
+
+export function travelSeconds(path: EmitterPoint[], scale: number): number {
+  const length = path.reduce((total, point, index) => {
+    const previous = path[index - 1]
+    return previous === undefined ? total : total + distance(previous, point)
+  }, 0)
+  return length / scale / DIGIT_SPEED
+}
 
 const toward = (from: EmitterPoint, to: EmitterPoint, fraction: number): EmitterPoint => ({
   x: from.x + (to.x - from.x) * fraction,

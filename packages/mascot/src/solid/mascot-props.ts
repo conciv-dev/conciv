@@ -17,7 +17,11 @@ export type MascotProps = MascotLayerProps & {
   initialSkin?: MascotSkin
 }
 
-export type MascotBinaryProps = MascotLayerProps & {curve?: CurveStyle; avoid?: EmitterRect | undefined}
+export type MascotBinaryProps = MascotLayerProps & {
+  curve?: CurveStyle
+  avoid?: EmitterRect | undefined
+  within?: EmitterRect | undefined
+}
 
 type ConsumerStyle = JSX.CSSProperties | string | undefined
 
