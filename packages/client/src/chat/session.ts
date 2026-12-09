@@ -1,6 +1,6 @@
 import {StreamReconnectLimitError, type SubscribeConnectionAdapter} from '@tanstack/ai-client'
 import {useChat, type UseChatReturn} from '@tanstack/ai-solid'
-import {createMemo, createSignal, onCleanup, type Accessor} from 'solid-js'
+import {createMemo, createRoot, createSignal, onCleanup, type Accessor} from 'solid-js'
 import {createStore} from 'solid-js/store'
 import {makeEventListener} from '@solid-primitives/event-listener'
 import {createScheduled, throttle} from '@solid-primitives/scheduled'
@@ -293,22 +293,28 @@ export function createChatSession(options: CreateChatSessionOptions): ChatSessio
     showWindow(window, shown)
     return true
   }
-  const chat: Chat = useChat({
-    threadId: options.sessionId,
-    connection,
-    persistence: true,
-    history: {pageSize: CHAT_HISTORY_PAGE_SIZE},
-    live: true,
-    queue: 'queue',
-    onError: (error) => {
-      const current = run()
-      if (current.phase === 'stop-queued') setRun({phase: 'withdrawn', source: current.source, hidden: error})
-      options.onError?.(error)
-    },
-  })
+  const [chat, releaseChat] = createRoot((release): [Chat, () => void] => [
+    useChat({
+      threadId: options.sessionId,
+      connection,
+      persistence: true,
+      history: {pageSize: CHAT_HISTORY_PAGE_SIZE},
+      live: true,
+      queue: 'queue',
+      onError: (error) => {
+        const current = run()
+        if (current.phase === 'stop-queued') setRun({phase: 'withdrawn', source: current.source, hidden: error})
+        options.onError?.(error)
+      },
+    }),
+    release,
+  ])
   onCleanup(() => {
-    connection.close()
     runEnded()
+    queueMicrotask(() => {
+      releaseChat()
+      connection.close()
+    })
   })
   const stopQueued = createMemo(() => {
     const current = run()
