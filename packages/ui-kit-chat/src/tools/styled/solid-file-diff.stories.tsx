@@ -1,5 +1,5 @@
 import type {Meta, StoryObj} from 'storybook-solidjs-vite'
-import {expect, waitFor} from 'storybook/test'
+import {expect, userEvent, waitFor} from 'storybook/test'
 import {SolidFileDiff, type FileDiffOptions} from '@conciv/solid-diffs'
 import {codeTheme} from '../../theme/code-theme.js'
 import {SUNKEN_SURFACE} from './code-block.js'
@@ -24,6 +24,10 @@ async function shadowText(canvasElement: HTMLElement): Promise<string> {
   return host?.shadowRoot?.textContent ?? ''
 }
 
+function readDiffShadowRoot(canvasElement: HTMLElement): ShadowRoot | null | undefined {
+  return canvasElement.querySelector('diffs-container')?.shadowRoot
+}
+
 export const TypeScript: Story = {
   args: {
     oldFile: {name: 'sum.ts', contents: 'export function sum(a: number, b: number) {\n  return a - b\n}\n'},
@@ -34,6 +38,13 @@ export const TypeScript: Story = {
       const text = await shadowText(canvasElement)
       expect(text).toContain('return a + b')
       expect(text).toContain('return a - b')
+    })
+    await waitFor(async () => {
+      const root = readDiffShadowRoot(canvasElement)
+      const removedLines = root?.querySelector('code[data-deletions]')
+      if (root?.activeElement !== removedLines) await userEvent.tab()
+      expect(root?.activeElement).toBe(removedLines)
+      expect(root?.activeElement).toHaveAccessibleName('Removed lines')
     })
   },
 }

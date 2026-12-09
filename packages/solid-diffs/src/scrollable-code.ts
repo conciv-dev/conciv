@@ -10,14 +10,19 @@ function codeColumnLabel(code: Element): string {
   return CODE_COLUMN_LABELS.find(([attribute]) => code.hasAttribute(attribute))?.[1] ?? 'Code'
 }
 
+const SCROLLING_OVERFLOW: readonly string[] = ['auto', 'scroll']
+
 function overflows(code: Element): boolean {
-  return code.scrollWidth > code.clientWidth || code.scrollHeight > code.clientHeight
+  const style = getComputedStyle(code)
+  const scrollsX = SCROLLING_OVERFLOW.includes(style.overflowX) && code.scrollWidth > code.clientWidth
+  const scrollsY = SCROLLING_OVERFLOW.includes(style.overflowY) && code.scrollHeight > code.clientHeight
+  return scrollsX || scrollsY
 }
 
 function applyOverflowFocus(code: Element): void {
   if (overflows(code)) {
     code.setAttribute('tabindex', '0')
-    code.setAttribute('role', 'region')
+    code.setAttribute('role', 'group')
     code.setAttribute('aria-label', codeColumnLabel(code))
     return
   }
