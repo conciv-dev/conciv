@@ -59,7 +59,14 @@ export function storyErrorResult(message: string, toolCallId = 's1'): ToolResult
 }
 
 export function traceRow(call: StoryCall): TraceItem {
-  return {key: call.id, render: () => <StoryTool call={{...call, defaultOpen: call.status !== 'error'}} />}
+  return {
+    key: call.id,
+    render: () => (
+      <li class="list-none min-w-0">
+        <StoryTool call={{...call, defaultOpen: call.status !== 'error'}} />
+      </li>
+    ),
+  }
 }
 
 export function storyCall(tool: string, input: Record<string, unknown>, payload?: unknown, id = 's1'): StoryCall {

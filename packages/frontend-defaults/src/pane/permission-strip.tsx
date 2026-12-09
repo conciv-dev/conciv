@@ -47,7 +47,7 @@ function StripCard(props: {ask: ApprovalAsk; waiting: boolean; ctx: ToolViewCtx;
   const [local] = splitProps(props, ['ask', 'waiting', 'ctx', 'onExited'])
   const part = createMemo(() => askPart(local.ask))
   return (
-    <li role="none" class={ITEM}>
+    <li class={ITEM}>
       <Presence
         present={local.waiting}
         lazyMount
