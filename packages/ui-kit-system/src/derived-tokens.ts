@@ -52,14 +52,14 @@ export const DERIVED_TOKENS: Record<string, DerivedTokenDefinition> = {
   ...DERIVED_COLOR_TOKENS,
   'chat-duration-fast': {
     value: 'calc(var(--chat-duration-normal) * 0.6)',
-    description: 'quick feedback duration for hover and press, three fifths of the normal duration',
+    description: 'Quick feedback duration for hover and press, three fifths of the normal duration.',
   },
   'chat-show-delay': {
     value: `${MIN_DELAY.ms}ms`,
-    description: 'how long a loader waits before it shows, so work that settles sooner shows none',
+    description: 'How long a loader waits before it shows, so work that settles sooner shows none.',
   },
-  'chat-shadow': {value: 'var(--chat-shadow-sm)', description: 'elevation'},
-  'chat-shadow-hover': {value: 'var(--chat-shadow-lg)', description: 'elevation hover'},
+  'chat-shadow': {value: 'var(--chat-shadow-sm)', description: 'Resting elevation for a card or control.'},
+  'chat-shadow-hover': {value: 'var(--chat-shadow-lg)', description: 'Raised elevation for a hovered card or control.'},
 }
 
 export const LEGACY_TOKENS: Record<string, string> = {

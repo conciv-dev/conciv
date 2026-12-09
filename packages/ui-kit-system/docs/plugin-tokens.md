@@ -70,10 +70,10 @@ The closed set: these 34 colours resolve under every skin and follow the active 
 | `--chat-duration-normal` | Default duration for a state change. |
 | `--chat-duration-slow` | Longer duration for a feedback effect that should stay readable. |
 | `--chat-space` | Spacing base unit of the conversation surfaces (thread and composer). Stay within roughly 8% of 0.25rem; text sizes ride the font scale and do not shrink with it. |
-| `--chat-duration-fast` | quick feedback duration for hover and press, three fifths of the normal duration |
-| `--chat-show-delay` | how long a loader waits before it shows, so work that settles sooner shows none |
-| `--chat-shadow` | elevation |
-| `--chat-shadow-hover` | elevation hover |
+| `--chat-duration-fast` | Quick feedback duration for hover and press, three fifths of the normal duration. |
+| `--chat-show-delay` | How long a loader waits before it shows, so work that settles sooner shows none. |
+| `--chat-shadow` | Resting elevation for a card or control. |
+| `--chat-shadow-hover` | Raised elevation for a hovered card or control. |
 
 ## Stable utilities
 

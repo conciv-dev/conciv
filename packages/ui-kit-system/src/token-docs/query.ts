@@ -53,3 +53,6 @@ export const fontRows = toRows(theme.font, 'font')
 export const fontSizeRows = Object.entries(theme.text).map(([key, size]) => toRow(`text-${key}`, size.fontSize))
 export const easeRows = toRows(theme.ease, 'ease')
 export const durationRows = toRows(theme.duration, 'duration')
+
+export const normalDuration = theme.duration['chat-normal']
+export const defaultEase = theme.ease.chat
