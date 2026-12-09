@@ -2,7 +2,8 @@ import {describe, expect, test as baseTest} from 'vitest'
 import {cdp, page, userEvent} from 'vitest/browser'
 import {widgetErrors} from '@conciv/errors'
 import {OpaqueEngine} from '@internal/frontend-app-api'
-import {createFakeEngine, FakeLLM, type FakeEngine} from '@internal/test-utils'
+import {createFakeEngine, FakeLLM, type FakeEngine, type FakeHarness} from '@internal/test-utils'
+import {z} from 'zod'
 import {EngineDefinition, PanelDefinition, createConciv, mountConciv, type ConcivHandle} from '../../src/mount.js'
 
 describe('the host page drives the widget through its handle', () => {
@@ -197,5 +198,105 @@ describe('the host page hands the widget an engine', () => {
     await expect
       .element(page.elementLocator(element).getByRole('button', {name: 'Open conciv chat'}))
       .not.toBeInTheDocument()
+  })
+})
+
+describe('a widget mounted and unmounted ten times leaves nothing behind', () => {
+  const DomCountersSchema = z.object({nodes: z.number(), jsEventListeners: z.number()})
+
+  const imageHarness: FakeHarness = {
+    models: [{id: 'fake-model', name: 'Fake model'}],
+    defaultModel: 'fake-model',
+    modelsFailed: false,
+    harness: {id: 'fake', name: 'Fake harness', imageInput: 'native', persistentPty: false},
+    login: {loggedIn: true},
+  }
+
+  const collectGarbage = async (): Promise<void> => {
+    for (let pass = 0; pass < 3; pass += 1) await cdp().send('HeapProfiler.collectGarbage')
+  }
+
+  const measure = async (): Promise<z.output<typeof DomCountersSchema>> => {
+    await collectGarbage()
+    return DomCountersSchema.parse(await cdp().send('Memory.getDOMCounters'))
+  }
+
+  const pngFile = async (): Promise<File> => {
+    const canvas = document.createElement('canvas')
+    canvas.width = 2
+    canvas.height = 2
+    const context = canvas.getContext('2d')
+    if (context !== null) {
+      context.fillStyle = '#ff0000'
+      context.fillRect(0, 0, 2, 2)
+    }
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'))
+    if (blob === null) throw new Error('the canvas made no png')
+    return new File([blob], 'shot.png', {type: 'image/png'})
+  }
+
+  const mountTypeAndAttach = async (image: File): Promise<WeakRef<Element>> => {
+    const container = document.createElement('div')
+    container.style.width = '400px'
+    container.style.height = '600px'
+    document.body.append(container)
+    const engine = createFakeEngine({harnesses: [imageHarness]})
+    const handle = createConciv({
+      settings: {surface: 'dock', launcher: false},
+      engine: OpaqueEngine.createInstance('v1', {connection: engine.connection, apiBase: engine.apiBase}),
+    })
+    try {
+      await handle.mount(container)
+      await handle.rpc(PanelDefinition).open()
+      const widget = page.elementLocator(container)
+      const composer = widget.getByRole('textbox', {name: 'Message the conciv agent'})
+      await userEvent.fill(composer, 'hello draft')
+      const clipboard = new DataTransfer()
+      clipboard.items.add(image)
+      composer
+        .element()
+        .dispatchEvent(
+          new ClipboardEvent('paste', {bubbles: true, cancelable: true, composed: true, clipboardData: clipboard}),
+        )
+      await expect.element(widget.getByAltText('shot.png').first()).toHaveAttribute('src', /^blob:/)
+      await expect.element(composer).toHaveTextContent('hello draft')
+      return new WeakRef(widget.getByRole('dialog', {name: 'conciv chat agent'}).element())
+    } finally {
+      handle.unmount()
+      engine.dispose()
+      container.remove()
+    }
+  }
+
+  const mountedTimes = async (times: number, image: File): Promise<WeakRef<Element>[]> => {
+    const panels: WeakRef<Element>[] = []
+    for (let round = 0; round < times; round += 1) panels.push(await mountTypeAndAttach(image))
+    return panels
+  }
+
+  const deleteDrafts = (): Promise<'deleted' | 'blocked'> =>
+    new Promise((resolve, reject) => {
+      const request = indexedDB.deleteDatabase('conciv-drafts')
+      request.addEventListener('blocked', () => resolve('blocked'))
+      request.addEventListener('success', () => resolve('deleted'))
+      request.addEventListener('error', () => reject(request.error))
+    })
+
+  baseTest('a widget mounted and unmounted ten times leaves nothing behind', async () => {
+    const image = await pngFile()
+    const first = await mountedTimes(2, image)
+    const settled = await measure()
+    const rest = await mountedTimes(8, image)
+    const after = await measure()
+
+    expect(after.jsEventListeners).toBe(settled.jsEventListeners)
+    expect(Math.abs(after.nodes - settled.nodes)).toBeLessThanOrEqual(50)
+    await expect
+      .poll(async () => {
+        await collectGarbage()
+        return [...first, ...rest].filter((panel) => panel.deref() !== undefined).length
+      })
+      .toBe(0)
+    expect(await deleteDrafts()).toBe('deleted')
   })
 })
