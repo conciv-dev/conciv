@@ -3,9 +3,10 @@ import type {Meta, StoryObj} from 'storybook-solidjs-vite'
 import {expect, within} from 'storybook/test'
 import type {ToolRowProjection} from '../../tools/primitives/tool-row.js'
 import {Trace, type TraceItem} from './trace.js'
-import {TraceToolRow} from './trace-row.js'
+import {ROW_ITEM, TraceToolRow} from './trace-row.js'
 import {TraceActionRow} from './action-row.js'
 import {TraceOutputBlock} from './output-block.js'
+import {GenericTool} from '../../tools/styled/basic-tool.js'
 
 const meta: Meta = {title: 'ui-kit-chat/styled/trace/Trace'}
 export default meta
@@ -23,7 +24,7 @@ const TEST_OUTPUT = [
 
 function frame(child: JSX.Element): JSX.Element {
   return (
-    <div class="p-4 rounded-[var(--chat-radius-md)] w-[36rem] [background:var(--chat-panel)] [border:1px_solid_var(--chat-line)] [font-family:var(--chat-font)]">
+    <div class="rounded-[var(--chat-radius-md)] w-[36rem] [background:var(--chat-panel)] [border:1px_solid_var(--chat-line)] [font-family:var(--chat-font)] p-4">
       {child}
     </div>
   )
@@ -125,5 +126,31 @@ export const LongLabelNoOverlap: Story = {
     const canvas = within(canvasElement)
     await expect(canvas.getByText('evaluate')).toBeVisible()
     await expect(canvas.getByText(/usePlacement/)).toBeVisible()
+  },
+}
+
+function calledItem(key: string, input: Record<string, unknown>, output?: string): TraceItem {
+  return {
+    key,
+    render: () => (
+      <li class={ROW_ITEM}>
+        <GenericTool tool={key} status="complete" input={input} output={output} />
+      </li>
+    ),
+  }
+}
+
+const calledRows: TraceItem[] = [
+  calledItem('read_file', {path: 'src/App.tsx', limit: 40}),
+  calledItem('edit_file', {path: 'src/App.tsx', find: 'useState(0)', replace: 'useState(1)'}, 'replaced 1 match'),
+  calledItem('search', {pattern: 'useState', glob: '*.tsx'}),
+]
+
+export const CalledToolRows: Story = {
+  render: () => frame(<Trace summary="1 file changed" compactLine="3 tools" items={calledRows} defaultOpen />),
+  play: async ({canvasElement}) => {
+    const canvas = within(canvasElement)
+    await expect(canvas.getByText('Called edit_file')).toBeVisible()
+    await expect(canvas.getByText('find=useState(0)')).toBeVisible()
   },
 }
