@@ -270,19 +270,18 @@ What `show` returns:
 <auto-type-table type="import('@conciv/frontend-plugin-api').TitlebarItem" />
 
 - `id`: the item's name.
-- `label`: the one text, the icon's accessible name and its card's text; `title` overrides the accessible name.
+- `label`: the icon's accessible name, shown in its card; `title` overrides the accessible name.
 - `icon` and `tone`: the bare icon, and its colour for success, warning or danger. `danger` sorts first, then `warning`.
-- `busy`: shows the item as working.
-- `run`: what a click on the icon does.
-- `action`: in place of `run`, never with it. A click opens the icon's card, and the card's button, named
-  `action.label`, runs it.
+- `description`: what the item does, shown in its card with `label`.
+- `busy`: shows the item as working, and `pressed` shows it pressed.
+- `run`: what a click on the icon does. Without it, a click opens the icon's card.
 
-Return `undefined` to hide the item:
+`ctx.add` takes the item, or a function that returns it. Return `undefined` to hide the item:
 
 ```ts
 ctx.add(TitlebarItem, () =>
   locked()
-    ? {id: 'locked', label: 'Engine locked', icon: 'lock', tone: 'warning', action: {label: 'Log in', run: openLogin}}
+    ? {id: 'locked', label: 'Engine locked', icon: 'lock', tone: 'warning', description: 'Log in', run: openLogin}
     : undefined,
 )
 ```

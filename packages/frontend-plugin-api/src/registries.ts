@@ -323,19 +323,22 @@ export interface ComposerPill {
 /**
  * A status icon in the address bar. The host owns every pixel; the item only says what to show.
  * - `id`: the item's name; the host keeps its element while the id stays.
- * - `label`: the one text, the icon's accessible name and its card's text.
+ * - `label`: the icon's accessible name, shown in its card.
  * - `icon`: drawn bare in the tone's colour.
  * - `tone`: `danger` sorts first, then `warning`, then the rest in registration order.
  * - `title`: the accessible name when it differs from `label`.
+ * - `description`: what the item does, shown in its card with `label`.
  * - `busy`: shows the item as working.
- * - `run`: what a click on the icon does. Omit it for an item that only shows.
- * - `action`: in place of `run`, never with it: a click opens the icon's card, and the card's button, named
- *   `action.label`, runs it.
+ * - `pressed`: shows the item pressed (`aria-pressed`).
+ * - `run`: what a click on the icon does. Without it, a click opens the icon's card.
  *
  * @example
  * ```ts
- * const inspecting: TitlebarItem = { id: "inspect", label: "Inspecting", icon: "eye", run: stopInspecting }
- * const locked: TitlebarItem = { id: "locked", label: "Engine locked", icon: "lock", tone: "warning", action: { label: "Log in", run: openLogin } }
+ * ctx.add(TitlebarItem, () =>
+ *   locked()
+ *     ? {id: 'locked', label: 'Engine locked', icon: 'lock', tone: 'warning', description: 'Log in', run: openLogin}
+ *     : undefined,
+ * )
  * ```
  */
 export type TitlebarItem = {
@@ -344,11 +347,11 @@ export type TitlebarItem = {
   readonly icon: IconName
   readonly tone?: ComposerPillTone
   readonly title?: string
+  readonly description?: string
   readonly busy?: boolean
-} & (
-  | {readonly run?: () => void; readonly action?: never}
-  | {readonly action: {readonly label: string; readonly run: () => void}; readonly run?: never}
-)
+  readonly pressed?: boolean
+  readonly run?: () => void
+}
 
 export interface CodeBlockProps {
   readonly code: string
@@ -505,14 +508,14 @@ export const LinkHandler = Registry.define<LinkHandler>('link-handler')
 export const ComposerPill = Registry.define<ComposerPill>('composer-pill')
 
 /**
- * The registry of status icons in the address bar. The host draws every item, core's and the plugins', as one group;
- * a function that returns `undefined` hides its item.
+ * The registry of status icons in the address bar. The host draws every item, core's and the plugins', as one group.
+ * `ctx.add` takes the item, or a function that returns it; a function that returns `undefined` hides its item.
  *
  * @example
  * ```ts
  * ctx.add(TitlebarItem, () =>
  *   locked()
- *     ? { id: "locked", label: "Engine locked", icon: "lock", tone: "warning", action: { label: "Log in", run: openLogin } }
+ *     ? {id: 'locked', label: 'Engine locked', icon: 'lock', tone: 'warning', description: 'Log in', run: openLogin}
  *     : undefined,
  * )
  * ```
