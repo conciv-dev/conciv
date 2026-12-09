@@ -33,6 +33,9 @@ type RowProps = Pick<TableProps, 'property' | 'sampleClass' | 'sampleText' | 'sa
 
 const CELL = 'py-2 pr-3 border-t border-base align-middle'
 
+const MOTION_SAMPLE =
+  'size-6 rounded-chat-sm bg-primary motion-safe:animate-chat-slide-in-right motion-safe:animate-count-infinite motion-safe:animate-alternate'
+
 const RootClass = createContext<{className: string}>({className: ''})
 
 export function TokenTheme(props: {children: JSX.Element}) {
@@ -183,7 +186,7 @@ export function Easing() {
     <TokenTable
       rows={easeRows}
       property="animation-timing-function"
-      sampleClass="size-6 rounded-chat-sm bg-primary motion-safe:animate-chat-slide-in-right motion-safe:animate-count-infinite motion-safe:animate-alternate"
+      sampleClass={MOTION_SAMPLE}
       sampleStyle={{'animation-duration': normalDuration}}
     />
   )
@@ -194,7 +197,7 @@ export function Durations() {
     <TokenTable
       rows={durationRows}
       property="animation-duration"
-      sampleClass="size-6 rounded-chat-sm bg-primary motion-safe:animate-chat-slide-in-right motion-safe:animate-count-infinite motion-safe:animate-alternate"
+      sampleClass={MOTION_SAMPLE}
       sampleStyle={{'animation-timing-function': defaultEase}}
     />
   )
