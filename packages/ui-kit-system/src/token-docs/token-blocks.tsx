@@ -1,10 +1,9 @@
-import {createContext, createMemo, For, on, onCleanup, onMount, Show, useContext, type JSX} from 'solid-js'
+import {createContext, createMemo, For, on, Show, useContext, type JSX} from 'solid-js'
 import {createStore} from 'solid-js/store'
 import {createIsMounted} from '@solid-primitives/lifecycle'
 import {createMutationObserver} from '@solid-primitives/mutation-observer'
 import Color from 'colorjs.io'
 import {ClipboardCopyButton} from '../clipboard-copy-button.js'
-import {prefersReducedMotion} from '../motion.js'
 import {
   colorGroups,
   defaultEase,
@@ -25,17 +24,12 @@ type TableProps = {
   sampleClass: string
   sampleText?: string
   sampleStyle?: JSX.CSSProperties
-  loop?: boolean
   format?: (value: string) => string
 }
 
-type RowProps = Pick<TableProps, 'property' | 'sampleClass' | 'sampleText' | 'sampleStyle' | 'loop' | 'format'> & {
+type RowProps = Pick<TableProps, 'property' | 'sampleClass' | 'sampleText' | 'sampleStyle' | 'format'> & {
   row: TokenRow
 }
-
-type Motion = {element: HTMLElement; duration: number; easing: string}
-
-const SLIDE: Keyframe[] = [{transform: 'translateX(0)'}, {transform: 'translateX(3rem)'}]
 
 const CELL = 'py-2 pr-3 border-t border-base align-middle'
 
@@ -66,19 +60,6 @@ function Description(props: {text: string | undefined}) {
   )
 }
 
-function toMilliseconds(duration: string): number {
-  return Number.parseFloat(duration) * (duration.endsWith('ms') ? 1 : 1000)
-}
-
-function Loop(props: {motion: Motion}) {
-  onMount(() => {
-    const {element, duration, easing} = props.motion
-    const animation = element.animate(SLIDE, {duration, easing, iterations: Infinity, direction: 'alternate'})
-    onCleanup(() => animation.cancel())
-  })
-  return null
-}
-
 function TokenRowView(props: RowProps) {
   let sample: HTMLElement | undefined
   const mounted = createIsMounted()
@@ -90,17 +71,6 @@ function TokenRowView(props: RowProps) {
       return props.format ? props.format(computed) : computed
     }),
   )
-  const motion = createMemo(
-    on([() => root.className, mounted, prefersReducedMotion], ([, isMounted, reduced]): Motion | undefined => {
-      if (!props.loop || !isMounted || reduced || !sample) return undefined
-      const computed = getComputedStyle(sample)
-      return {
-        element: sample,
-        duration: toMilliseconds(computed.transitionDuration),
-        easing: computed.transitionTimingFunction,
-      }
-    }),
-  )
   const style = (): JSX.CSSProperties => ({...props.sampleStyle, [props.property]: props.row.value})
   return (
     <tr>
@@ -108,9 +78,6 @@ function TokenRowView(props: RowProps) {
         <div ref={(element) => (sample = element)} class={props.sampleClass} style={style()} aria-hidden="true">
           {props.sampleText}
         </div>
-        <Show when={motion()} keyed>
-          {(current) => <Loop motion={current} />}
-        </Show>
       </td>
       <td class={`${CELL} color-base font-chat-mono`}>{props.row.name}</td>
       <td class={`${CELL} color-muted font-chat-mono break-words`}>{live()}</td>
@@ -168,7 +135,6 @@ function TokenTable(props: TableProps) {
               sampleClass={props.sampleClass}
               sampleText={props.sampleText}
               sampleStyle={props.sampleStyle}
-              loop={props.loop}
               format={props.format}
             />
           )}
@@ -216,10 +182,9 @@ export function Easing() {
   return (
     <TokenTable
       rows={easeRows}
-      property="transition-timing-function"
-      sampleClass="size-6 rounded-chat-sm bg-primary"
-      sampleStyle={{'transition-duration': normalDuration}}
-      loop
+      property="animation-timing-function"
+      sampleClass="size-6 rounded-chat-sm bg-primary motion-safe:animate-chat-slide-in-right motion-safe:animate-count-infinite motion-safe:animate-alternate"
+      sampleStyle={{'animation-duration': normalDuration}}
     />
   )
 }
@@ -228,10 +193,9 @@ export function Durations() {
   return (
     <TokenTable
       rows={durationRows}
-      property="transition-duration"
-      sampleClass="size-6 rounded-chat-sm bg-primary"
-      sampleStyle={{'transition-timing-function': defaultEase}}
-      loop
+      property="animation-duration"
+      sampleClass="size-6 rounded-chat-sm bg-primary motion-safe:animate-chat-slide-in-right motion-safe:animate-count-infinite motion-safe:animate-alternate"
+      sampleStyle={{'animation-timing-function': defaultEase}}
     />
   )
 }
