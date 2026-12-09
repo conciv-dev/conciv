@@ -142,12 +142,12 @@ proves they do.
 
 For each of `accent`, `danger`, `success`, `warn`:
 
-| Form                | Kind      | What it is for                                                                                                     | Floor                                        |
-| ------------------- | --------- | ------------------------------------------------------------------------------------------------------------------ | -------------------------------------------- |
-| `chat-<color>`      | anchor    | The brand value. Solid fills, icons, borders, the focus ring and the border of a field in error. Never small text. | 3:1 on surface; `chat-on-color` on it 4.5:1  |
-| `chat-<color>-text` | generated | Any text in that color: links, code keywords and strings, badge text on `-soft`, status labels.                    | 4.5:1 on surface, sunken and its own `-soft` |
-| `chat-<color>-hover` | derived  | A solid fill on hover: `light-dark(color-mix(in oklch, var(--chat-<color>), black 30%), color-mix(in oklch, var(--chat-<color>), white 30%))`. Darker in light, lighter in dark, so `chat-on-color` only gains contrast. | `chat-on-color` on it 4.5:1 |
-| `chat-<color>-soft` | derived   | Tinted background: `color-mix(in oklch, var(--chat-<color>) 12%, transparent)`.                                    | none                                         |
+| Form                 | Kind      | What it is for                                                                                                                                                                                                           | Floor                                        |
+| -------------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------- |
+| `chat-<color>`       | anchor    | The brand value. Solid fills, icons, borders, the focus ring and the border of a field in error. Never small text.                                                                                                       | 3:1 on surface; `chat-on-color` on it 4.5:1  |
+| `chat-<color>-text`  | generated | Any text in that color: links, code keywords and strings, badge text on `-soft`, status labels.                                                                                                                          | 4.5:1 on surface, sunken and its own `-soft` |
+| `chat-<color>-hover` | derived   | A solid fill on hover: `light-dark(color-mix(in oklch, var(--chat-<color>), black 30%), color-mix(in oklch, var(--chat-<color>), white 30%))`. Darker in light, lighter in dark, so `chat-on-color` only gains contrast. | `chat-on-color` on it 4.5:1                  |
+| `chat-<color>-soft`  | derived   | Tinted background: `color-mix(in oklch, var(--chat-<color>) 12%, transparent)`.                                                                                                                                          | none                                         |
 
 Plus one:
 
