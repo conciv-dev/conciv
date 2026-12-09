@@ -1,29 +1,23 @@
 export type SchemePair = {light: string; dark: string}
 
 export const SKIN_SCHEME_ANCHORS = [
-  'chat-panel',
-  'chat-glass',
+  'chat-canvas',
+  'chat-surface',
+  'chat-raised',
   'chat-sunken',
-  'chat-ground',
   'chat-backdrop',
   'chat-text',
-  'chat-text-hi',
-  'chat-text-2',
-  'chat-text-3',
-  'chat-fill',
-  'chat-fill-soft',
-  'chat-fill-strong',
-  'chat-line',
-  'chat-line-soft',
-  'chat-line-2',
+  'chat-text-secondary',
+  'chat-text-muted',
   'chat-accent',
-  'chat-on-accent',
   'chat-danger',
   'chat-success',
   'chat-warn',
-  'chat-dim',
+  'chat-on-color',
   'chat-shadow-sm',
   'chat-shadow-lg',
+  'chat-syntax-function',
+  'chat-syntax-constant',
 ] as const
 
 export const SKIN_SCALAR_ANCHORS = [
@@ -62,12 +56,11 @@ export type Skin = {
 }
 
 export const SKIN_ANCHOR_GROUPS = [
-  'surfaces',
-  'ink',
-  'overlays',
-  'accent',
+  'backgrounds',
+  'text',
   'status',
   'shadows',
+  'syntax',
   'type',
   'radii',
   'motion',
@@ -81,29 +74,29 @@ export type AnchorDoc = {group: SkinAnchorGroup; description: string}
 export type TokenDefinition = {value: string; description: string}
 
 export const SKIN_ANCHOR_DOCS: Record<SkinAnchorName, AnchorDoc> = {
-  'chat-panel': {group: 'surfaces', description: 'Opaque panel body. The widget reads as this colour.'},
-  'chat-glass': {group: 'surfaces', description: 'Translucent floating surface (menus, popovers, dialogs).'},
-  'chat-sunken': {group: 'surfaces', description: 'Recessed surface for code blocks and read-only fields.'},
-  'chat-ground': {group: 'surfaces', description: 'Deepest ground behind the panel body.'},
-  'chat-backdrop': {group: 'surfaces', description: 'Modal scrim. Dark in both schemes by convention.'},
-  'chat-text': {group: 'ink', description: 'Primary body ink.'},
-  'chat-text-hi': {group: 'ink', description: 'Emphasis ink for headings and strong text.'},
-  'chat-text-2': {group: 'ink', description: 'Secondary ink for labels and muted prose.'},
-  'chat-text-3': {group: 'ink', description: 'Faint ink for metadata and timestamps.'},
-  'chat-fill': {group: 'overlays', description: 'Neutral fill layered over the panel.'},
-  'chat-fill-soft': {group: 'overlays', description: 'Lightest neutral fill.'},
-  'chat-fill-strong': {group: 'overlays', description: 'Strongest neutral fill, used for hover and active.'},
-  'chat-line': {group: 'overlays', description: 'Default hairline.'},
-  'chat-line-soft': {group: 'overlays', description: 'Quietest hairline, for internal dividers.'},
-  'chat-line-2': {group: 'overlays', description: 'Emphasised hairline, for focused and outer edges.'},
-  'chat-accent': {group: 'accent', description: 'Brand accent. Drives links, focus rings and primary fills.'},
-  'chat-on-accent': {group: 'accent', description: 'Ink placed on an accent fill.'},
-  'chat-danger': {group: 'status', description: 'Error ink and error borders.'},
-  'chat-success': {group: 'status', description: 'Success ink and success borders.'},
-  'chat-warn': {group: 'status', description: 'Warning ink and warning borders.'},
-  'chat-dim': {group: 'status', description: 'Base colour of the pending and thinking shimmer.'},
+  'chat-canvas': {group: 'backgrounds', description: 'What the thread and its content sit on.'},
+  'chat-surface': {group: 'backgrounds', description: 'Panel chrome: header, rail, status bar, settings.'},
+  'chat-raised': {
+    group: 'backgrounds',
+    description: 'Floating layers: menus, popovers, dialogs, tooltips. Translucent.',
+  },
+  'chat-sunken': {group: 'backgrounds', description: 'Inset areas: code, tables, read-only fields, the queue.'},
+  'chat-backdrop': {group: 'backgrounds', description: 'Modal scrim.'},
+  'chat-text': {group: 'text', description: 'Body text.'},
+  'chat-text-secondary': {group: 'text', description: 'Labels, secondary prose, verbs, frame text.'},
+  'chat-text-muted': {group: 'text', description: 'Metadata, timestamps, microlabels, hints.'},
+  'chat-accent': {
+    group: 'status',
+    description: 'Brand accent: text, icons, solid fills, links, the focus ring and a selected edge.',
+  },
+  'chat-danger': {group: 'status', description: 'Error: text, icons, solid fills, and the border of a field in error.'},
+  'chat-success': {group: 'status', description: 'Success: text, icons and solid fills.'},
+  'chat-warn': {group: 'status', description: 'Warning: text, icons and solid fills.'},
+  'chat-on-color': {group: 'status', description: 'Text and icons on any solid status fill.'},
   'chat-shadow-sm': {group: 'shadows', description: 'Tight elevation for small controls.'},
   'chat-shadow-lg': {group: 'shadows', description: 'Wide elevation for floating surfaces.'},
+  'chat-syntax-function': {group: 'syntax', description: 'Function names in code.'},
+  'chat-syntax-constant': {group: 'syntax', description: 'Constants, links, and ANSI blue and cyan in code.'},
   'chat-font': {group: 'type', description: 'Body font stack.'},
   'chat-font-display': {group: 'type', description: 'Display font stack for titles and rails.'},
   'chat-mono': {group: 'type', description: 'Monospace font stack for code, paths and terminals.'},
@@ -158,7 +151,7 @@ export function declarationBlock(entries: [string, string][]): string {
   return entries.map(([name, value]) => `  --${name}: ${value};`).join('\n')
 }
 
-export function renderSkinCss(skin: Skin): string {
+export function renderSkinCss(skin: Skin, sharedEntries: [string, string][]): string {
   const selector = skinClassName(skin.name)
-  return `:host(.${selector}),\n.${selector} {\n${declarationBlock(anchorEntries(skin))}\n}\n`
+  return `:host(.${selector}),\n.${selector} {\n${declarationBlock([...anchorEntries(skin), ...sharedEntries])}\n}\n`
 }

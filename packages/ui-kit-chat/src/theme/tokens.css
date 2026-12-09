@@ -10,13 +10,6 @@
 
 :root,
 :host {
-  --chat-bg: light-dark(var(--chat-ground), var(--chat-panel));
-
-  --chat-prompt: light-dark(var(--chat-text), #c9c1c2);
-  --chat-body-settled: light-dark(var(--chat-text-2), #c2bcb9);
-  --chat-action: light-dark(var(--chat-text-2), #b0a9a9);
-  --chat-mono-lift: light-dark(var(--chat-text-3), #9a9391);
-
   --chat-inset-step: 5;
   --chat-inset-step-narrow: 2;
   --chat-trace-gutter: 18px;
@@ -70,42 +63,6 @@
   --chat-text-lg: 1rem;
   --chat-text-micro: 0.59375rem;
   --chat-focus: 0.125rem solid var(--chat-accent);
-
-  --chat-status-running: var(--chat-accent);
-  --chat-status-waiting: var(--chat-warn);
-  --chat-status-failed: var(--chat-danger);
-  --chat-status-done: var(--chat-success);
-  --chat-on-status: var(--chat-on-accent);
-
-  --chat-glyph: light-dark(rgba(15, 18, 24, 0.28), #5f595d);
-  --chat-target: light-dark(var(--chat-text-2), #ded8d4);
-  --chat-code: light-dark(var(--chat-text-2), var(--chat-accent-hi));
-  --chat-code-path: light-dark(#2c47c8, #c3d4fd);
-  --chat-summary: light-dark(var(--chat-text-2), #c4beba);
-  --chat-microlabel: light-dark(var(--chat-text-3), #6b666b);
-  --chat-faint: light-dark(var(--chat-text-3), #5f5a5f);
-  --chat-hint: light-dark(var(--chat-text-3), #5c575c);
-  --chat-separator: light-dark(var(--chat-glyph), #454145);
-  --chat-affordance: light-dark(var(--chat-text-2), #928c8c);
-  --chat-queue-bg: light-dark(var(--chat-sunken), #151418);
-
-  --chat-frame-bg: light-dark(var(--chat-sunken), #121115);
-  --chat-frame-line: light-dark(var(--chat-line), #262227);
-  --chat-frame-line-error: light-dark(var(--chat-danger-line), #4a2b28);
-  --chat-frame-text: light-dark(var(--chat-text-2), #9a9294);
-  --chat-frame-text-error: light-dark(var(--chat-danger), #d9a099);
-
-  --chat-perm-bg: light-dark(rgba(202, 138, 4, 0.08), #1a1712);
-  --chat-perm-line: light-dark(rgba(202, 138, 4, 0.35), #4a3d22);
-  --chat-perm-chip-bg: light-dark(rgba(202, 138, 4, 0.14), #2a2314);
-  --chat-perm-label: light-dark(#92620a, #c9a86a);
-  --chat-perm-path: light-dark(var(--chat-text), #d8bd8a);
-
-  --chat-rail-bg: light-dark(var(--chat-panel), #1b191d);
-  --chat-statusbar-bg: light-dark(var(--chat-panel), #141317);
-
-  --chat-selection-bg: light-dark(rgba(37, 99, 235, 0.25), #453739);
-  --chat-perforation: light-dark(var(--chat-line), var(--chat-line-2));
 }
 
 :root,
