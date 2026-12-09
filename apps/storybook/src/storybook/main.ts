@@ -7,7 +7,6 @@ const config: StorybookConfig = {
     '../../../../packages/brand/src/**/*.stories.@(js|jsx|mjs|ts|tsx)',
     '../../../../packages/brand/src/**/*.mdx',
     '../../../../packages/ui-kit-system/src/**/*.stories.@(js|jsx|mjs|ts|tsx)',
-    '../../../../packages/ui-kit-system/src/**/*.mdx',
     '../../../../packages/mascot/src/**/*.stories.@(js|jsx|mjs|ts|tsx)',
     '../../../../packages/ui-kit-chat/src/**/*.stories.@(js|jsx|mjs|ts|tsx)',
     '../../../../packages/ui-kit-chat-tools/src/**/*.stories.@(js|jsx|mjs|ts|tsx)',
