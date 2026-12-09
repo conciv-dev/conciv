@@ -55,6 +55,10 @@ type FakeHostInput = {
   readonly publish: (type: string, data: Record<string, unknown>) => void
 }
 
+type FakeHostRpc = {readonly rpcId: string; readonly method: string; readonly input: unknown}
+
+type FakeHostPrompt = {readonly sessionId: string; readonly messageId: string; readonly text: string}
+
 type FakeHostCall = {
   readonly sessionId: string
   readonly toolCallId: string
@@ -64,9 +68,9 @@ type FakeHostCall = {
 
 export type FakeHost = {
   readonly listed: () => Promise<readonly PluginSchema.Info[]>
-  readonly invoke: (rpcId: string, method: string, input: unknown, signal: AbortSignal | undefined) => Promise<unknown>
+  readonly invoke: (call: FakeHostRpc, signal: AbortSignal | undefined) => Promise<unknown>
   readonly execute: (call: FakeHostCall, signal: AbortSignal) => Promise<ExecuteOutcome>
-  readonly prompt: (sessionId: string, messageId: string, text: string, signal: AbortSignal) => Promise<void>
+  readonly prompt: (prompt: FakeHostPrompt, signal: AbortSignal) => Promise<void>
   readonly idle: (sessionId: string) => void
   readonly publish: (type: string, data: Record<string, unknown>) => void
   readonly close: () => Promise<void>
@@ -84,7 +88,9 @@ function crash(domain: string) {
   return () => Effect.die(unsupported(domain))
 }
 
-function sessionInfo(meta: SessionMeta, location: Location.Info, permissions: Ruleset | undefined) {
+type SessionPlace = {readonly location: Location.Info; readonly permissions: Ruleset | undefined}
+
+function sessionInfo(meta: SessionMeta, {location, permissions}: SessionPlace) {
   return {
     id: meta.id,
     projectId: undefined,
@@ -97,7 +103,9 @@ function sessionInfo(meta: SessionMeta, location: Location.Info, permissions: Ru
   }
 }
 
-function fakeSessions(input: FakeHostInput, location: Location.Info, permissions: Map<string, Ruleset>) {
+type SessionRules = {readonly location: Location.Info; readonly permissions: Map<string, Ruleset>}
+
+function fakeSessions(input: FakeHostInput, {location, permissions}: SessionRules) {
   const found = (sessionId: string) =>
     Effect.fromNullishOr(input.sessions.get(sessionId)).pipe(
       Effect.mapError(() => sessionErrors.NOT_FOUND({sessionId})),
@@ -105,12 +113,16 @@ function fakeSessions(input: FakeHostInput, location: Location.Info, permissions
   const session = Session.Service.of({
     list: () =>
       Effect.sync(() => ({
-        data: [...input.sessions.values()].map((meta) => sessionInfo(meta, location, permissions.get(meta.id))),
+        data: [...input.sessions.values()].map((meta) =>
+          sessionInfo(meta, {location, permissions: permissions.get(meta.id)}),
+        ),
         cursor: {},
       })),
     create: refuse('session.create'),
     get: (sessionId) =>
-      found(sessionId).pipe(Effect.map((meta) => sessionInfo(meta, location, permissions.get(sessionId)))),
+      found(sessionId).pipe(
+        Effect.map((meta) => sessionInfo(meta, {location, permissions: permissions.get(sessionId)})),
+      ),
     remove: refuse('session.remove'),
     switchAgent: refuse('session.switchAgent'),
     switchModel: refuse('session.switchModel'),
@@ -260,7 +272,7 @@ function hostLayer(input: FakeHostInput) {
         Layer.succeed(App.Service, App.make({name: 'conciv', version: 'fake', channel: 'fake'})),
         Layer.succeed(Model.Service, {available: () => Effect.succeed([]), default: () => Effect.succeed(undefined)}),
         Layer.sync(Identifier.Service, Identifier.makeMaker),
-        fakeSessions(input, location, permissions),
+        fakeSessions(input, {location, permissions}),
         unsupportedServices(),
         Global.layerWith({
           cache: `${ROOT}/cache`,
@@ -377,7 +389,7 @@ export function startFakeHost(input: FakeHostInput): FakeHost {
       if (Exit.isSuccess(exit)) return exit.value
       throw Cause.squash(exit.cause)
     },
-    invoke: async (rpcId, method, value, signal) => {
+    invoke: async ({rpcId, method, input: value}, signal) => {
       const exit = await run(
         Rpc.Service.use((rpc) => rpc.call(rpcId, method, value)).pipe(
           Effect.mapError(pluginRpcError),
@@ -413,7 +425,7 @@ export function startFakeHost(input: FakeHostInput): FakeHost {
           signal,
         ),
       ),
-    prompt: async (sessionId, messageId, text, signal) => {
+    prompt: async ({sessionId, messageId, text}, signal) => {
       const exit = await run(
         PluginHooks.Service.use((hooks) =>
           hooks.trigger('session', 'prompt', {

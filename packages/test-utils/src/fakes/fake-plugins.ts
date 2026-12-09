@@ -28,7 +28,7 @@ export function createPlugins(
     },
     handlers: {
       invoke: ({rpcId, method, input}: {rpcId: string; method: string; input?: unknown}, call: Call) =>
-        host.invoke(rpcId, method, input, call.signal),
+        host.invoke({rpcId, method, input}, call.signal),
       list: async () => {
         const listed = await host.listed()
         return {

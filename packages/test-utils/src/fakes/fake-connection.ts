@@ -118,8 +118,7 @@ export function fakeConnection(
     },
   })
   const invoke = async (
-    path: readonly string[],
-    input: unknown,
+    {path, input}: {readonly path: readonly string[]; readonly input: unknown},
     callOptions: ClientOptions<RpcClientContext>,
   ): Promise<unknown> => {
     const sent = state.current.token
@@ -142,11 +141,16 @@ export function fakeConnection(
       release()
       return result
     }
-    return heldOpen(result, path, release, {
-      link: lifetime.signal,
-      caller,
-      back: () => backAndTrusted(caller),
-      reopen: () => invoke(path, input, callOptions),
+    return heldOpen({
+      stream: result,
+      path,
+      release,
+      dropped: {
+        link: lifetime.signal,
+        caller,
+        back: () => backAndTrusted(caller),
+        reopen: () => invoke({path, input}, callOptions),
+      },
     })
   }
   const backAndTrusted = async (caller: AbortSignal | undefined): Promise<void> => {
@@ -175,7 +179,7 @@ export function fakeConnection(
     callOptions: ClientOptions<RpcClientContext>,
     attempt: number,
   ): Promise<unknown> =>
-    invoke(path, input, callOptions).catch(async (error: unknown) => {
+    invoke({path, input}, callOptions).catch(async (error: unknown) => {
       const asked = callOptions.context.shouldRetry
       const again =
         typeof asked === 'function'
@@ -251,12 +255,14 @@ function isAsyncIterable(value: unknown): value is AsyncIterable<unknown> {
   return typeof value === 'object' && value !== null && Symbol.asyncIterator in value
 }
 
-function heldOpen(
-  stream: AsyncIterable<unknown>,
-  path: readonly string[],
-  release: () => void,
-  dropped: DroppedStream,
-): AsyncGenerator<unknown> {
+type HeldStream = {
+  readonly stream: AsyncIterable<unknown>
+  readonly path: readonly string[]
+  readonly release: () => void
+  readonly dropped: DroppedStream
+}
+
+function heldOpen({stream, path, release, dropped}: HeldStream): AsyncGenerator<unknown> {
   return releasedAtEnd(path[0] === 'chat' ? stream : reopenedAfterDrop(stream, dropped), release)
 }
 

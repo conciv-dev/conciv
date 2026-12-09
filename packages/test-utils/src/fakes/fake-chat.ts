@@ -564,9 +564,7 @@ export function createChat(
     }
   }
   const start = (
-    sessionId: string,
-    runId: string,
-    kind: RunKind,
+    {sessionId, runId, kind}: {readonly sessionId: string; readonly runId: string; readonly kind: RunKind},
     prepare: (signal: AbortSignal) => Promise<void> = async () => undefined,
   ): Run => {
     const session = store.sessions.get(sessionId)
@@ -643,14 +641,14 @@ export function createChat(
     })
     store.touch()
     if (notice.resume === false) return Promise.resolve()
-    return runEnded(start(sessionId, `run_${crypto.randomUUID()}`, 'turn'))
+    return runEnded(start({sessionId, runId: `run_${crypto.randomUUID()}`, kind: 'turn'}))
   }
   const compact = async (sessionId: string): Promise<{ok: true}> => {
     const active = [...runs.values()].filter((run) => run.sessionId === sessionId && run.ended === null)
     active.forEach((run) => run.stopped.abort())
     await Promise.all(active.map(runEnded))
     store.addMarker(sessionId, store.history.get(sessionId)?.at(-1)?.id ?? null)
-    await runEnded(start(sessionId, `run_${crypto.randomUUID()}`, 'compact'))
+    await runEnded(start({sessionId, runId: `run_${crypto.randomUUID()}`, kind: 'compact'}))
     return {ok: true}
   }
   const listRuns = (query: RunsQuery) => {
@@ -691,8 +689,10 @@ export function createChat(
         store.history.set(sessionId, [...history, ...turn.filter((message) => !ids.has(message.id))])
         const prompt = turn.findLast((message) => message.role === 'user')
         const prepare = (signal: AbortSignal) =>
-          prompt === undefined ? Promise.resolve() : host.prompt(sessionId, prompt.id, promptText(prompt), signal)
-        return follow(start(sessionId, runId, 'turn', prepare), call.signal)
+          prompt === undefined
+            ? Promise.resolve()
+            : host.prompt({sessionId, messageId: prompt.id, text: promptText(prompt)}, signal)
+        return follow(start({sessionId, runId, kind: 'turn'}, prepare), call.signal)
       },
       join: ({runId}: {runId: string}, call: Call) => {
         const run = runs.get(runId)

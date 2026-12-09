@@ -3,11 +3,15 @@ import type {EvlogError} from 'evlog'
 import {EvlogLogger} from 'evlog/effect'
 import {Log} from './effect-api.js'
 
-export function recordEngineError(
-  failure: EvlogError,
-  answer: {readonly code: string},
-  path: readonly string[],
-): Effect.Effect<void> {
+export function recordEngineError({
+  failure,
+  answer,
+  path,
+}: {
+  readonly failure: EvlogError
+  readonly answer: {readonly code: string}
+  readonly path: readonly string[]
+}): Effect.Effect<void> {
   const recorded = Effect.serviceOption(EvlogLogger).pipe(
     Effect.map(Option.map((logger) => logger.set({error: {code: failure.code, why: failure.why, fix: failure.fix}}))),
     Effect.asVoid,
