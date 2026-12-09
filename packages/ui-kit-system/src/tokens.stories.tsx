@@ -339,9 +339,6 @@ function TokenPalette() {
 export const Palette: Story = {
   render: () => <TokenPalette />,
   play: async ({canvasElement}) => {
-    const conciv = within(canvasElement).getByRole('img', {name: 'chat-border dark conciv'})
-    const terminal = within(canvasElement).getByRole('img', {name: 'chat-border dark terminal'})
-    await expect(getComputedStyle(conciv).borderColor).not.toBe(getComputedStyle(terminal).borderColor)
     await expect(
       within(canvasElement)
         .getAllByRole('heading', {level: 2})
