@@ -5,6 +5,7 @@ import {isRecord} from '../../util/record.js'
 import {Config, Context, Effect, Exit, Layer, Option, Path, PubSub, RcMap, Scope, Stream} from 'effect'
 import {lazy} from '../util/lazy.js'
 import {watch} from 'node:fs'
+import {realpath} from 'node:fs/promises'
 import path from 'path'
 import loadBinding from './watcher-binding.js'
 import {Log} from '@internal/log'
@@ -273,7 +274,18 @@ export const nativeLayer = Layer.effect(
             ),
           )
         }
-        return subscribeDirectory(watcher(), getBackend(), input.target, input.ignore, input.publish, units)
+        return Effect.promise(() => realpath(input.target).catch(() => input.target)).pipe(
+          Effect.flatMap((real) =>
+            subscribeDirectory(
+              watcher(),
+              getBackend(),
+              real,
+              input.ignore,
+              (update) => input.publish({...update, path: path.join(input.target, path.relative(real, update.path))}),
+              units,
+            ),
+          ),
+        )
       },
     })
   }),
