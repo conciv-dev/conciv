@@ -138,6 +138,37 @@ describe('the calm chat plane', () => {
     watch.expectSmooth()
   })
 
+  test('scrolling a 300-row reply from end to start drops no frames', async ({task}) => {
+    const rows = Array.from({length: 300}, (_, offset) => {
+      const index = offset + 1
+      const stdout = index % 6 === 0 ? 'The indexed build artifact is available for the next verification step.' : ''
+      return FakeLLM.toolCall(`step-${index}`, 'Bash', {command: `probe step ${index}`}, {stdout, exitCode: 0})
+    })
+    const engine = shellEngine()
+    engine.reply(...rows, FakeLLM.text('All 300 probes are done.'))
+    await mountShell({engine})
+    const input = page.getByRole('textbox', {name: 'Message the conciv agent'})
+
+    await input.fill('run the numbered probes')
+    await userEvent.keyboard('{Enter}')
+    const log = page.getByRole('log')
+    await expect.element(log.getByText('All 300 probes are done.', {exact: true})).toBeInViewport()
+    const viewport = log.element()
+    expect(viewport.scrollTop).toBeGreaterThan(viewport.clientHeight * 5)
+
+    const watch = watchCalm(task.name)
+    await watch.checkpoint()
+    const end = watch.endWhenScrolledToStart()
+    for (let step = 0; step < 200 && viewport.scrollTop > 0; step += 1) {
+      await userEvent.wheel(log, {delta: {y: -viewport.clientHeight}})
+    }
+    await end
+    expect(viewport.scrollTop).toBe(0)
+    await expect.element(page.getByRole('article', {name: 'You: run the numbered probes'})).toBeInViewport()
+
+    watch.expectSmooth()
+  })
+
   test('Latest from far up in a long chat glides to the end without dropped frames', async ({task}) => {
     const exchanges = Array.from({length: 25}, (_, index) => index)
     await mountShell({

@@ -9,10 +9,11 @@ const TAIL_FRAMES = 30
 
 type FrameGaps = {sampledMs: number; p50: number; p95: number; max: number; over33: number}
 
-export type CalmWatch = {
+type CalmWatch = {
   checkpoint: () => Promise<void>
   endWhenDrawn: (text: string) => Promise<void>
   endWhenScrolledToEnd: () => Promise<void>
+  endWhenScrolledToStart: () => Promise<void>
   expectSmooth: () => void
 }
 
@@ -46,6 +47,17 @@ function scrolledToEnd(viewport: HTMLElement): Promise<void> {
   return new Promise((resolve) => {
     const settled = (): void => {
       if (!atEnd(viewport)) return
+      viewport.removeEventListener('scrollend', settled)
+      resolve()
+    }
+    viewport.addEventListener('scrollend', settled)
+  })
+}
+
+function scrolledToStart(viewport: HTMLElement): Promise<void> {
+  return new Promise((resolve) => {
+    const settled = (): void => {
+      if (viewport.scrollTop > 0) return
       viewport.removeEventListener('scrollend', settled)
       resolve()
     }
@@ -126,6 +138,7 @@ export function watchCalm(measurement: string): CalmWatch {
     },
     endWhenDrawn: (text) => endAfter(textDrawn(threadViewport(), text)),
     endWhenScrolledToEnd: () => endAfter(scrolledToEnd(threadViewport())),
+    endWhenScrolledToStart: () => endAfter(scrolledToStart(threadViewport())),
     expectSmooth: () => {
       pause()
       const measured = summariseGaps(gaps)
