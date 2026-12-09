@@ -7,8 +7,10 @@ import manifest from './token-manifest.json' with {type: 'json'}
 import {DERIVED_TOKENS} from './derived-tokens.js'
 import {
   SKIN_ANCHOR_DOCS,
+  TEXT_STEP_ANCHORS,
   TEXT_STEP_DOCS,
   skinClassName,
+  textStepName,
   type SkinAnchorGroup,
   type SkinAnchorName,
 } from './skin-contract.js'
@@ -29,7 +31,6 @@ const GROUP_SECTIONS: Partial<Record<SkinAnchorGroup, Section>> = {
 }
 
 const SOFT_SUFFIX = '-soft'
-const TEXT_STEP_SUFFIX = '-text'
 
 type Theme = {skin: 'conciv' | 'terminal'; scheme: 'light' | 'dark'}
 
@@ -188,6 +189,15 @@ function OnColorSample(props: SampleProps) {
   )
 }
 
+function readSoftTextStep(token: string): string {
+  const anchor = TEXT_STEP_ANCHORS.find((name) => `${name}${SOFT_SUFFIX}` === token)
+  return anchor ? textStepName(anchor) : 'chat-text'
+}
+
+function readTextStepAnchor(token: string): string {
+  return TEXT_STEP_ANCHORS.find((anchor) => textStepName(anchor) === token) ?? token
+}
+
 function SoftSample(props: SampleProps) {
   return (
     <Swatch
@@ -196,13 +206,13 @@ function SoftSample(props: SampleProps) {
       property="background-color"
       class="text-chat-xs px-1.5 py-0.5 border border-chat-border rounded-chat-chip border-solid"
     >
-      <span style={{color: `var(--${props.token.slice(0, -SOFT_SUFFIX.length)}${TEXT_STEP_SUFFIX})`}}>Badge</span>
+      <span style={{color: `var(--${readSoftTextStep(props.token)})`}}>Badge</span>
     </Swatch>
   )
 }
 
 function TextStepSample(props: SampleProps) {
-  const anchor = () => props.token.slice(0, -TEXT_STEP_SUFFIX.length)
+  const anchor = () => readTextStepAnchor(props.token)
   return (
     <Swatch token={props.token} theme={props.theme} property="color" class="text-chat-xs flex flex-col">
       <SampleRow class="bg-chat-canvas" label="canvas" />

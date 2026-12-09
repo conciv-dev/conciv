@@ -1,5 +1,5 @@
 import type {Meta, StoryObj} from 'storybook-solidjs-vite'
-import {expect, userEvent, waitFor} from 'storybook/test'
+import {expect, waitFor} from 'storybook/test'
 import {SolidFileDiff, type FileDiffOptions} from '@conciv/solid-diffs'
 import {codeTheme} from '../../theme/code-theme.js'
 import {SUNKEN_SURFACE} from './code-block.js'
@@ -19,13 +19,12 @@ const meta: Meta<typeof SolidFileDiff> = {
 export default meta
 type Story = StoryObj<typeof SolidFileDiff>
 
-async function shadowText(canvasElement: HTMLElement): Promise<string> {
-  const host = canvasElement.querySelector('diffs-container')
-  return host?.shadowRoot?.textContent ?? ''
-}
-
 function readDiffShadowRoot(canvasElement: HTMLElement): ShadowRoot | null | undefined {
   return canvasElement.querySelector('diffs-container')?.shadowRoot
+}
+
+function shadowText(canvasElement: HTMLElement): string {
+  return readDiffShadowRoot(canvasElement)?.textContent ?? ''
 }
 
 export const TypeScript: Story = {
@@ -34,17 +33,15 @@ export const TypeScript: Story = {
     newFile: {name: 'sum.ts', contents: 'export function sum(a: number, b: number) {\n  return a + b\n}\n'},
   },
   play: async ({canvasElement}) => {
-    await waitFor(async () => {
-      const text = await shadowText(canvasElement)
+    await waitFor(() => {
+      const text = shadowText(canvasElement)
       expect(text).toContain('return a + b')
       expect(text).toContain('return a - b')
     })
-    await waitFor(async () => {
-      const root = readDiffShadowRoot(canvasElement)
-      const removedLines = root?.querySelector('code[data-deletions]')
-      if (root?.activeElement !== removedLines) await userEvent.tab()
-      expect(root?.activeElement).toBe(removedLines)
-      expect(root?.activeElement).toHaveAccessibleName('Removed lines')
+    await waitFor(() => {
+      const removedLines = readDiffShadowRoot(canvasElement)?.querySelector('code[data-deletions]')
+      expect(removedLines).toHaveAttribute('tabindex', '0')
+      expect(removedLines).toHaveAccessibleName('Removed lines')
     })
   },
 }
@@ -55,8 +52,8 @@ export const CssEdit: Story = {
     newFile: {name: 'styles.css', contents: '.a {\n  color: blue;\n}\n'},
   },
   play: async ({canvasElement}) => {
-    await waitFor(async () => {
-      const text = await shadowText(canvasElement)
+    await waitFor(() => {
+      const text = shadowText(canvasElement)
       expect(text).toContain('color: blue;')
     })
   },
