@@ -45,7 +45,7 @@ const TRAILING_BTN =
 const TRAILING_SEND_ACTIVE = 'text-chat-on-accent bg-chat-accent hover:bg-chat-accent-hi'
 const TRAILING_SEND_IDLE = 'text-chat-text-3'
 const TRAILING_STOP = 'text-chat-text-2'
-const TRAILING_HINT = 'text-cap-box font-chat-mono text-chat-2xs leading-normal opacity-70'
+const TRAILING_HINT = 'text-cap-box font-chat-mono text-chat-2xs leading-normal'
 const QUEUE_ROW =
   'flex items-center pad-optical-2 text-chat-sm text-chat-text-2 not-first:border-t not-first:border-chat-line-soft'
 const QUEUE_ACTION = `${FOCUS} shrink-0 pad-optical-0.75 rounded-chat-sm bg-transparent border-none cursor-pointer font-medium text-chat-xs leading-normal transition-colors duration-120 ease-chat hover:bg-chat-fill-strong`

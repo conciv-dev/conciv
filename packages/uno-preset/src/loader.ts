@@ -183,10 +183,7 @@ ${s} {
   letter-spacing: -0.02em;
   text-wrap: balance;
   overflow-wrap: anywhere;
-  color: color-mix(in srgb, currentColor 90%, transparent);
-  animation:
-    chat-fade-in-up 0.8s var(--chat-ease) 0.6s backwards,
-    chat-loader-label-pulse 3s cubic-bezier(0.4, 0, 0.6, 1) 1.4s infinite;
+  animation: chat-fade-in-up 0.8s var(--chat-ease) 0.6s backwards;
 }
 @media ${REDUCED_MOTION_QUERY} {
   ${s} {
@@ -204,10 +201,7 @@ ${s} {
   letter-spacing: -0.01em;
   text-wrap: pretty;
   overflow-wrap: anywhere;
-  color: color-mix(in srgb, currentColor 60%, transparent);
-  animation:
-    chat-fade-in-up 0.8s var(--chat-ease) 0.8s backwards,
-    chat-loader-description-pulse 4s cubic-bezier(0.4, 0, 0.6, 1) 1.6s infinite;
+  animation: chat-fade-in-up 0.8s var(--chat-ease) 0.8s backwards;
 }
 @media ${REDUCED_MOTION_QUERY} {
   ${s} {
@@ -247,24 +241,6 @@ export const loaderPreflight: Preflight = {
   }
   50% {
     transform: scale(1.02);
-  }
-}
-@keyframes chat-loader-label-pulse {
-  0%,
-  100% {
-    opacity: 0.9;
-  }
-  50% {
-    opacity: 0.7;
-  }
-}
-@keyframes chat-loader-description-pulse {
-  0%,
-  100% {
-    opacity: 0.6;
-  }
-  50% {
-    opacity: 0.4;
   }
 }
 @property --chat-loader-angle-a {

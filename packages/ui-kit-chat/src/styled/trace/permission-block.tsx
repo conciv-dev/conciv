@@ -22,7 +22,7 @@ const BUTTON_BASE = `${BUTTON_SHAPE} cursor-pointer`
 const APPROVE = `${BUTTON_BASE} !bg-chat-perm-chip-bg border !border-chat-perm-line text-chat-perm-label hover:!bg-chat-perm-bg hover:!border-chat-warn`
 const DENY = `${BUTTON_BASE} border border-transparent text-chat-text-2 hover:bg-chat-fill hover:border-chat-line`
 const ALWAYS = `${BUTTON_BASE} border !border-chat-line text-chat-text-2 hover:bg-chat-fill hover:!border-chat-perm-line`
-const HINT = 'text-cap-box select-none text-chat-micro leading-none font-chat-mono opacity-70'
+const HINT = 'text-cap-box select-none text-chat-micro leading-none font-chat-mono'
 const REQUEST_ITEM = 'list-none min-w-0 relative'
 
 const DECIDED = `${BUTTON_SHAPE} bg-transparent border border-transparent`
