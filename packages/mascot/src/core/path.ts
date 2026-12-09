@@ -29,6 +29,7 @@ const SHORTFALL_THRESHOLD = 10
 const BEND_FACTOR = 1.4
 const DIGIT_SPEED = MAX_RISE / BINARY_EMITTER_RISE_DURATION_S
 const DETOUR_RUN = MAX_RISE * BEND_FACTOR
+const DETOUR_DRIFT = MAX_RISE / 3
 const ROUNDING_PRECISION = 1e9
 
 const CURVE_SAMPLE_COUNT = 60
@@ -71,7 +72,8 @@ export function detourAround(
   if (nearest === undefined) return undefined
   const runY = Math.min(start.y, Math.max(nearest.bottom + footprint.clearance, start.y - MAX_RISE))
   const lane = nearestLane(start, bounds, nearest, footprint)
-  const endY = holds(nearest, start) ? (start.y + nearest.bottom) / 2 : runY
+  const grazing = runY < nearest.bottom + footprint.clearance
+  const endY = grazing ? Math.max((start.y + nearest.bottom) / 2, start.y + DETOUR_DRIFT) : runY
   const corners =
     lane === undefined
       ? runUnder(start, bounds, footprint, {runY, endY})
@@ -85,9 +87,6 @@ const viewportCeiling = (bounds: EmitterBounds): EmitterRect => ({
   right: Number.POSITIVE_INFINITY,
   bottom: bounds.top,
 })
-
-const holds = (rect: EmitterRect, point: EmitterPoint): boolean =>
-  rect.left < point.x && point.x < rect.right && rect.top < point.y && point.y < rect.bottom
 
 function blocksRise(start: EmitterPoint, obstacle: EmitterRect, footprint: EmitterFootprint): boolean {
   const overhead = obstacle.left - footprint.clearance < start.x && start.x < obstacle.right + footprint.clearance

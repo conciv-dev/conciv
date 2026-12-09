@@ -664,6 +664,8 @@ over the robot's head.
   because that is what sends the digits out through the edge.
 - A lane more than one run (about 75px) from the robot never wins: the digits never crawl to a far edge.
 - No room (Omri, 2026-12-10): when no lane is open within one run, the digits take a short run (about 75px)
-  toward the side with more room. If the panel holds the robot (docked left, top or bottom, the phone sheet), that
-  run drifts down into the empty space beside the mascot, ending halfway between the start and the panel's bottom,
-  so it never climbs into the panel's content and never runs over the controls above the robot.
+  toward the side with more room. If that run would pass closer than the clearance under the obstacle's bottom
+  (the panel holds the robot when docked left, top or bottom or on the phone sheet, or the robot sits just under a
+  floating panel), it slopes down into the empty space beside the mascot: to halfway between the start and the
+  panel's bottom, and at least a third of a rise below the start. It never climbs into the panel's content, never
+  brushes the panel's edge, and never runs over the controls above the robot.

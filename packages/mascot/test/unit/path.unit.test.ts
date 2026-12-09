@@ -121,6 +121,13 @@ describe('the emitter path', () => {
       {x: 75.6, y: -2},
       3.15,
     ],
+    [
+      'slopes away from the bottom of a panel the tip sits just under',
+      {x: 370, y: 305},
+      {top: 50, left: 100, right: 395, bottom: 300},
+      {x: -75.6, y: 18},
+      3.17,
+    ],
   ])(
     'the detour %s, entering no panel it starts outside, at the plain rise speed',
     (_case, start, obstacle, end, seconds) => {
