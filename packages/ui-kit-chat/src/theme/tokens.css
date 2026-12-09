@@ -55,8 +55,8 @@
   --diffs-bg-deletion-override: var(--chat-danger-soft);
   --diffs-bg-addition-number-override: var(--chat-success);
   --diffs-bg-deletion-number-override: var(--chat-danger);
-  --diffs-bg-addition-emphasis-override: color-mix(in oklch, var(--chat-success) 24%, transparent);
-  --diffs-bg-deletion-emphasis-override: color-mix(in oklch, var(--chat-danger) 24%, transparent);
+  --diffs-bg-addition-emphasis-override: color-mix(in oklch, var(--chat-success) 12%, transparent);
+  --diffs-bg-deletion-emphasis-override: color-mix(in oklch, var(--chat-danger) 12%, transparent);
 
   --chat-text-xs: 0.6875rem;
   --chat-text-sm: 0.75rem;
