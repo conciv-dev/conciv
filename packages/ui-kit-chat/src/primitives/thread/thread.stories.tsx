@@ -29,7 +29,7 @@ function FallbackTool(props: ToolCardProps): JSX.Element {
 
 function UserMessage(): JSX.Element {
   return (
-    <Message.Root class="text-chat-on-accent px-3 py-1.5 rounded-chat-surface-md bg-chat-accent max-w-[80%] self-end">
+    <Message.Root class="max-w-[80%] text-chat-on-accent px-3 py-1.5 rounded-chat-surface-md bg-chat-accent self-end">
       <Message.Parts />
     </Message.Root>
   )
@@ -50,7 +50,12 @@ function ThreadHarness(props: {options: StoryConnectionOptions; expose: (chat: C
   return (
     <ChatProvider chat={chat}>
       <Thread.Root class="flex flex-col gap-2">
-        <Thread.Viewport class="flex flex-col gap-2 max-h-80 overflow-y-auto">
+        <Thread.Viewport
+          class="flex flex-col gap-2 max-h-80 overflow-y-auto focus-visible:outline-focus focus-visible:-outline-offset-2"
+          role="region"
+          aria-label="Messages"
+          tabIndex={0}
+        >
           <Thread.Empty>
             <div class="text-[0.8125rem] text-chat-text-3">Ask anything to begin.</div>
           </Thread.Empty>

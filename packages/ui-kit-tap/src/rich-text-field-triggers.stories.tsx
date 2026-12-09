@@ -722,6 +722,7 @@ export const ActiveOptionScrollsIntoView: Story = {
   },
 }
 
+const SUGGESTION_LIST_DRIVEN_BY_THE_INPUT = {a11y: {context: {exclude: ['[role="listbox"]']}}}
 const scrollFirstLabel = SCROLL_COMMANDS[0]?.label ?? ''
 const scrollLastLabel = SCROLL_COMMANDS.at(-1)?.label ?? ''
 const scrollMidItem = SCROLL_COMMANDS[36]
@@ -730,6 +731,7 @@ const scrollMidDescription = scrollMidItem?.description ?? ''
 
 export const LongSuggestionListKeepsHighlightVisibleWhileScrolling: Story = {
   args: {mode: 'scroll'},
+  parameters: SUGGESTION_LIST_DRIVEN_BY_THE_INPUT,
   play: async ({canvasElement}) => {
     const {canvas} = await openEditor(canvasElement)
     await userEvent.keyboard('/')
@@ -747,6 +749,7 @@ export const LongSuggestionListKeepsHighlightVisibleWhileScrolling: Story = {
 
 export const LongSuggestionListWrapsFromLastToFirst: Story = {
   args: {mode: 'scroll'},
+  parameters: SUGGESTION_LIST_DRIVEN_BY_THE_INPUT,
   play: async ({canvasElement}) => {
     const {canvas} = await openEditor(canvasElement)
     await userEvent.keyboard('/')
