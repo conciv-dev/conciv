@@ -153,9 +153,9 @@ export function concivTest(options: {environment?: UnitEnvironment; browser?: bo
   return {
     name: 'conciv:test',
     async config(config, env) {
+      if (config.test?.name !== undefined) return {test: testDefaults(config.test)}
       if (env.mode !== 'test') return
       const defaults = testDefaults(config.test)
-      if (config.test?.name !== undefined) return {test: defaults}
       const projects = await testProjects(environment, config.plugins, options.browser ?? false)
       return {test: {...defaults, projects: selectedProjects(projects, config.test)}}
     },

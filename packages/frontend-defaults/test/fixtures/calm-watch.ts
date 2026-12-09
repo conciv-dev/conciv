@@ -1,5 +1,11 @@
 import {expect} from 'vitest'
 
+declare module 'vitest/browser' {
+  interface BrowserCommands {
+    concivMouseWheel: (x: number, y: number, deltaY: number) => Promise<void>
+  }
+}
+
 const FRAME_P95_BUDGET_MS = 20
 const FRAME_JANK_BUDGET = 2
 const MIN_SAMPLED_WINDOW_MS = 300

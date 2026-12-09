@@ -1,5 +1,5 @@
 import {describe, expect, test} from 'vitest'
-import {page, userEvent} from 'vitest/browser'
+import {commands, page, userEvent} from 'vitest/browser'
 import {createFakeEngine, FakeLLM} from '@internal/test-utils'
 import {watchCalm} from '../fixtures/calm-watch.js'
 import {mountShell, shellEngine} from '../utils/mount-shell.js'
@@ -155,12 +155,14 @@ describe('the calm chat plane', () => {
     await expect.element(log.getByText('All 300 probes are done.', {exact: true})).toBeInViewport()
     const viewport = log.element()
     expect(viewport.scrollTop).toBeGreaterThan(viewport.clientHeight * 5)
+    const box = viewport.getBoundingClientRect()
+    const centre = {x: box.left + box.width / 2, y: box.top + box.height / 2}
 
     const watch = watchCalm(task.name)
     await watch.checkpoint()
     const end = watch.endWhenScrolledToStart()
     for (let step = 0; step < 200 && viewport.scrollTop > 0; step += 1) {
-      await userEvent.wheel(log, {delta: {y: -viewport.clientHeight}})
+      await commands.concivMouseWheel(centre.x, centre.y, -viewport.clientHeight)
     }
     await end
     expect(viewport.scrollTop).toBe(0)
