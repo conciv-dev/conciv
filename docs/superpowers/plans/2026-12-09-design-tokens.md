@@ -386,9 +386,10 @@ These six tasks share one procedure. Each package is its own commit.
 
 - [ ] **Step 1: Delete the aliases.** Delete `LEGACY_TOKENS`. Run `gen:tokens`, then `gen:check`. Expected: PASS. Run `rg -n 'chat-(text-hi|text-2|text-3|panel|glass|ground|line|accent-hi|accent-link|accent-0|accent-20|accent-line|danger-line|danger-1|success-18|warn-20|perm-|frame-|rail-bg|statusbar-bg|queue-bg|on-accent|on-status|dim|glyph|separator|perforation|microlabel|faint|hint|target|prompt|summary|action|affordance|body-settled|mono-lift|agent|read|selection-bg|bg)\b' packages apps/storybook`. Expected: no matches.
 - [ ] **Step 2: Replace the preset's colors.** `colors.ts` holds only the spec's antfu class names (Task 4d): every `chat-*` color key goes, plus `transparent: 'transparent'`, `current: 'currentColor'` and `inherit: 'inherit'`. In `presetConciv`, add `extendTheme: (theme) => ({...theme, colors})`, so presetWind4's palette is replaced, not merged.
-- [ ] **Step 3: Extend the blocklist.** Add two rules to `blocklist.ts`:
+- [ ] **Step 3: Extend the blocklist.** Add three rules to `blocklist.ts`:
+  - `/-\$/` with message `no CSS variable shorthand: use a class from the closed set (bg-base, color-muted, bg-error …)`. The preset's own shortcuts expand to `bg-$chat-*` after the blocklist is checked, so they keep working (Fable checked this with `createGenerator` on 2026-12-09); code can no longer write `bg-$chat-surface` around the names;
   - `/^(?:[\w-]+:)*-?(?:bg|text|border(?:-[trblxyse])?|ring|outline|fill|stroke|from|via|to|decoration|divide|accent|caret|shadow|placeholder)-[\w-]+\/[\d.]+$/` with message `no one-off transparency: use a -soft token from the closed set (packages/ui-kit-system/docs/plugin-tokens.md)`;
-  - the same prefixes followed by `(?:white|black|(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-\d{2,3})$`, with message `no Tailwind palette color: use a chat- token`.
+  - the same prefixes followed by `(?:white|black|(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-\d{2,3})$`, with message `no Tailwind palette color: use a class from the closed set (bg-base, color-muted, bg-error …)`.
 - [ ] **Step 4: Turn on the rules in `.oxlintrc.json`.**
   - Remove `packages/uno-preset/**` from the `unocss/blocklist: off` override.
   - Add `"conciv/no-color-literal": ["error", {"tokens": "packages/ui-kit-system/src/tokens.css", "allow": [...]}]` for `packages/**`.
@@ -404,7 +405,7 @@ These six tasks share one procedure. Each package is its own commit.
     - `packages/uno-preset/src/loader.ts` (`currentColor` mixes);
     - `packages/frontend-defaults/src/shell/panel/bend.ts`, only if it is debug drawing. Otherwise move it to a token.
 - [ ] **Step 5: Run lint and fix what remains.** Run `pnpm lint`. Expected: no `unocss/blocklist` and no `conciv/no-color-literal` errors. Fix any remaining hit by moving it to a token. Add no allowlist entry beyond Step 4 without the maintainer's OK.
-- [ ] **Step 6: Check both sheets.** Write a scratch file (not committed) containing `text-red-500 bg-white bg-primary/10 bg-chat-accent bg-transparent bg-current color-primary`. Generate CSS with `presetConciv()` and with `presetConciv({sheet: 'plugin'})`. Expected for both: only `bg-transparent`, `bg-current` and `color-primary` produce CSS. Delete the scratch file.
+- [ ] **Step 6: Check both sheets.** Write a scratch file (not committed) containing `text-red-500 bg-white bg-primary/10 bg-chat-accent bg-$chat-surface bg-transparent bg-current color-primary`. Generate CSS with `presetConciv()` and with `presetConciv({sheet: 'plugin'})`. Expected for both: only `bg-transparent`, `bg-current` and `color-primary` produce CSS. Delete the scratch file.
 - [ ] **Step 7: Write the rule text, CODEOWNERS and changeset.**
   - Add the rule text from the spec ("The color token set is closed …") to `AGENTS.md` under Rules, and to the ui-kit-system README.
   - Add to `.github/CODEOWNERS` under `@omridevk`: `skin-contract.ts`, `skin-*.ts`, `derived-tokens.ts`, `packages/uno-preset/src/colors.ts`, `packages/uno-preset/src/blocklist.ts`, `packages/ui-kit-chat/src/theme/tokens.css`.

@@ -137,7 +137,8 @@ never names a class. Tasks 5–10 rename every call site straight to these names
   `bg-glass` and `bg-tooltip` (ours is `bg-raised`), and his `btn-*` / `badge-*` shortcuts (ours are the `Button` and
   `Chip` components).
 - **Enforced:** after Tasks 5–10 the blocklist refuses every `*-chat-*` color class (`bg-chat-surface`,
-  `text-chat-text-muted`), so the old names cannot come back.
+  `text-chat-text-muted`) and the CSS variable shorthand (`bg-$chat-surface`), so neither the old names nor a way
+  around the new ones can come back.
 
 ## The token set
 
