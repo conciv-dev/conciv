@@ -20,11 +20,6 @@ const SHELL = '@internal/frontend-defaults'
 const UTILITY_SHEETS = ['virtual:uno.css', '/__uno.css']
 const GENERATED_SHEET = '/__conciv-test-uno.css'
 const PACKAGE_SOURCES = ['src/**/*.{ts,tsx}', '!src/**/*.{test,spec,stories}.*']
-const PRODUCTION_DEFINE = {
-  'process.env.NODE_ENV': JSON.stringify('production'),
-  'import.meta.env.DEV': 'false',
-  'import.meta.env.PROD': 'true',
-}
 
 const SHELL_DEPENDENCIES = [
   '@solid-primitives/active-element',
@@ -105,30 +100,6 @@ function mouseWheelCommands() {
     await page.mouse.wheel(0, deltaY)
   }
   return {concivMouseWheel}
-}
-
-function productionConditions(conditions: readonly string[]): string[] {
-  return conditions.flatMap((condition) => {
-    if (condition === 'development') return []
-    if (condition === 'development|production') return ['production']
-    return [condition]
-  })
-}
-
-function productionBuilds(): Plugin {
-  return {
-    name: 'conciv:test-production-builds',
-    enforce: 'post',
-    config: () => ({
-      define: PRODUCTION_DEFINE,
-      optimizeDeps: {rolldownOptions: {transform: {define: PRODUCTION_DEFINE}}},
-    }),
-    configEnvironment(_name, config) {
-      const conditions = config.resolve?.conditions
-      if (conditions === undefined) return
-      conditions.splice(0, conditions.length, ...productionConditions(conditions))
-    },
-  }
 }
 
 function closeEngines(engines: EngineCommandSet | undefined): Plugin {
@@ -296,13 +267,5 @@ export async function browserProjects(authorPlugins: UserConfig['plugins']): Pro
     },
   })
   const perf = project('perf', PERF_TESTS, [], ['chromium', 'firefox'])
-  return [
-    project('browser', BROWSER_TESTS, PERF_TESTS, ['chromium']),
-    {
-      ...perf,
-      mode: 'production',
-      plugins: [...(perf.plugins ?? []), productionBuilds()],
-      test: {...perf.test, maxWorkers: 1},
-    },
-  ]
+  return [project('browser', BROWSER_TESTS, PERF_TESTS, ['chromium']), {...perf, test: {...perf.test, maxWorkers: 1}}]
 }
