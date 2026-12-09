@@ -1,4 +1,4 @@
-import {log} from 'evlog'
+import {useLog} from '@conciv/frontend-plugin-api/host'
 import {createResource, Show, type JSX} from 'solid-js'
 import {useMutation} from '@conciv/client'
 import {Icon} from '@conciv/ui-kit-chat'
@@ -9,6 +9,7 @@ import {useStartSession} from '../app/start-session.js'
 import {usePane} from '../app/pane-context.js'
 
 export function DeletedSessionPanel(props: {sessionId: string}): JSX.Element {
+  const log = useLog()
   const appData = useAppData()
   const announce = useAnnounce()
   const startSession = useStartSession()
@@ -18,14 +19,14 @@ export function DeletedSessionPanel(props: {sessionId: string}): JSX.Element {
     () => props.sessionId,
     (sessionId) =>
       readMovedDraft(appData, keepDraft, sessionId).catch((error: unknown): MovedDraft | undefined => {
-        log.error({action: 'drafts', message: 'could not read the deleted session draft', sessionId, error})
+        log.error({message: 'could not read the deleted session draft', action: 'drafts', sessionId, error})
         return undefined
       }),
   )
 
   const logMoveFailure = <T,>(work: Promise<T>): Promise<T> =>
     work.catch((error: unknown) => {
-      log.error({action: 'sessions', message: 'could not move to a new session', sessionId: props.sessionId, error})
+      log.error({message: 'could not move to a new session', action: 'sessions', sessionId: props.sessionId, error})
       throw error
     })
 

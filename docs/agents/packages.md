@@ -23,6 +23,9 @@ The rest:
   `ui` endpoint and serves `uiContract` from `@conciv/protocol/simulation`, and asks
   the widget over its own engine socket; dev builds only), `@conciv/cli`, `@conciv/unplugin` and `@conciv/it` (the
   host-side install), the `ui-kit-*` packages, `@conciv/mascot`.
+- `@internal/log` (private, inlined where it is used): the one way conciv logs, with a shared entry (`Log`, `log`), a
+  browser entry (`./client`: the page and widget logger) and a Node entry (`./server`: the engine's log settings,
+  drains, units, rpc events and the host loggers). Every other package logs only through it; `docs/agents/logging.md`.
 - Test utilities (see Testing): `@conciv/backend-test-utils`,
   `@internal/frontend-test-utils`, `@internal/engine-kit` (the engine kit both backend-defaults' own tests and
   backend-test-utils use), `@internal/vitest-config`.

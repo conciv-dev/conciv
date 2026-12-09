@@ -30,6 +30,7 @@ Detail lives in topic files; read one when the task matches its line.
 - `docs/agents/releasing.md`: before a release, a changeset, or adding a published package.
 - `docs/agents/frameworks.md`: before TanStack Router work, or a zag/Ark component in Solid.
 - `docs/agents/fallow.md`: when fallow flags something, before deleting "unused" code, or for the fallow task map.
+- `docs/agents/logging.md`: before writing a log line, starting background work, or touching evlog.
 - `packages/plugins/AGENTS.md`: before plugin work (plugin APIs, saved state, styles, the whiteboard).
 - `packages/harness/AGENTS.md`: before harness or test-runner adapter work, or anything about CLI permission asks.
 

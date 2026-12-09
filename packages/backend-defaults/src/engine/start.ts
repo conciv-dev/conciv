@@ -1,4 +1,4 @@
-import type {EvlogError} from 'evlog'
+import type {DrainContext, EvlogError} from 'evlog'
 import type {HomeDatabase} from '../core/database/home.js'
 import {randomUUID} from 'node:crypto'
 import {serveHono, type ServeFetch} from '@conciv/serve'
@@ -15,10 +15,9 @@ import {makeApp, type EngineLogs, type MadeApp, type MakeAppOpts} from './app.js
 import {EngineId} from './lib/engine-id.js'
 import {makeMaker, type Maker} from '@conciv/protocol/schema/identifier'
 import type {EngineRuntime} from './lib/logging.js'
-import type {LogEntry, LogOptions} from '../util/observability/host-sink.js'
 import {inSpan, type Tracer} from '../ai.js'
 import {startObservability, type EngineObservability} from './runtime/observability.js'
-import {engineMcpUrl} from './engine-login.js'
+import {engineMcpUrl, type LoginAnnouncement} from './engine-login.js'
 import {carryEngineRouter, readEngineRouter, type EngineRouterBrand} from './api/rpc/engine-router.js'
 import {makeEditorOpener} from './editor/open.js'
 import {resolveConfig, type ConcivConfig, type ResolvedConcivConfig} from './config.js'
@@ -36,6 +35,8 @@ import type {BrowserRequester} from '@conciv/home/engine-trust'
 import {mkdir, readFile, rm, writeFile} from 'node:fs/promises'
 import {dirname, join} from 'node:path'
 import {engineRuntimeErrors} from '@conciv/errors'
+import {Log} from '@internal/log'
+import {contextUnitRuntime, outsideUnit, promiseInUnit, unitLog} from '@internal/log/server'
 
 const serverStateSchema = z.object({port: z.number().int().min(1).max(65535)})
 
@@ -117,7 +118,8 @@ export type BackendOptions = {
   devEndpointDir?: string
   homeDir?: string
   configProvider?: ConfigProvider.ConfigProvider
-  log?: LogOptions
+  announce?: (announcement: LoginAnnouncement) => void
+  logDrain?: (context: DrainContext) => void
   clock?: Layer.Layer<never>
 
   harnesses?: readonly HarnessAdapter[]
@@ -138,20 +140,17 @@ function runBundlerHook<Answer>(
   made: MadeApp,
   run: (plugins: PluginRegistry.Interface) => Effect.Effect<Answer, EvlogError>,
 ) {
-  return made.pluginHost.runPromise(PluginRegistry.Service.use(run))
+  return made.pluginHost.runUnit('bundler.hook', PluginRegistry.Service.use(run))
 }
 
 function watchBundlerChanges(made: MadeApp, listener: () => void) {
-  made.pluginHost.runFork(
-    PluginRegistry.Service.use((plugins) =>
-      plugins.bundlerChanges.pipe(
-        Stream.runForEach(() =>
-          Effect.try({try: listener, catch: (error) => error}).pipe(
-            Effect.catch((error) => Effect.logError('conciv: a bundler change listener failed', {error})),
-          ),
-        ),
+  made.pluginHost.forkEach(
+    'bundler.changed',
+    Stream.unwrap(PluginRegistry.Service.use((plugins) => Effect.succeed(plugins.bundlerChanges))),
+    () =>
+      Effect.try({try: listener, catch: (error) => error}).pipe(
+        Effect.catch((error) => Log.error('conciv: a bundler change listener failed', {cause: error})),
       ),
-    ),
   )
 }
 
@@ -169,7 +168,7 @@ export type Engine = {
   logs: EngineLogs
 } & EngineRouterBrand
 
-export type {LogEntry, LogOptions}
+export type {LoginAnnouncement}
 
 type Served = Awaited<ReturnType<typeof serveHono>>
 type FetchHandler = ServeFetch
@@ -183,9 +182,13 @@ function assertAccessToken(accessToken: string | undefined): void {
   if (!parsed.success) throw engineRuntimeErrors.ACCESS_TOKEN_INVALID()
 }
 
-function reservePort(fetchHandler: FetchHandler, port: number): Promise<Served | undefined> {
-  return Effect.runPromise(
-    Effect.tryPromise({try: () => serveHono({fetch: fetchHandler, port}), catch: (error) => error}).pipe(
+function reservePort(fetchHandler: FetchHandler, port: number, runtime: EngineRuntime): Promise<Served | undefined> {
+  return runtime.runUnit(
+    'engine.start',
+    Effect.tryPromise({
+      try: () => outsideUnit(() => serveHono({fetch: fetchHandler, port})),
+      catch: (error) => error,
+    }).pipe(
       Effect.retry({
         while: isAddressInUse,
         schedule: Schedule.spaced(PERSISTED_PORT_RETRY_MS),
@@ -196,11 +199,15 @@ function reservePort(fetchHandler: FetchHandler, port: number): Promise<Served |
   )
 }
 
-async function servePersistedPort(fetchHandler: FetchHandler, stateFile: string): Promise<Served> {
+async function servePersistedPort(
+  fetchHandler: FetchHandler,
+  stateFile: string,
+  runtime: EngineRuntime,
+): Promise<Served> {
   const persisted = await readPersistedPort(stateFile)
-  const reused = persisted === undefined ? undefined : await reservePort(fetchHandler, persisted)
+  const reused = persisted === undefined ? undefined : await reservePort(fetchHandler, persisted, runtime)
   if (reused) return reused
-  return serveHono({fetch: fetchHandler, port: 0})
+  return outsideUnit(() => serveHono({fetch: fetchHandler, port: 0}))
 }
 
 async function servePreferredPort(
@@ -208,13 +215,16 @@ async function servePreferredPort(
   preferred: number,
   runtime: EngineRuntime,
 ): Promise<Served> {
-  const reserved = await reservePort(fetchHandler, preferred)
+  const reserved = await reservePort(fetchHandler, preferred, runtime)
   if (reserved) return reserved
-  const serving = await serveHono({fetch: fetchHandler, port: 0})
-  runtime.runFork(
-    Effect.logWarning(
-      `conciv: port ${preferred} is already in use, the engine is listening on http://127.0.0.1:${serving.port} instead`,
-    ).pipe(Effect.annotateLogs({preferred, port: serving.port, url: `http://127.0.0.1:${serving.port}`})),
+  const serving = await outsideUnit(() => serveHono({fetch: fetchHandler, port: 0}))
+  await runtime.runUnit(
+    'engine.start',
+    Log.warn('conciv: the preferred port is already in use, the engine is listening on another port', {
+      preferred,
+      port: serving.port,
+      url: `http://127.0.0.1:${serving.port}`,
+    }),
   )
   return serving
 }
@@ -225,8 +235,8 @@ function serveRequestedPort(
   stateFile: string,
   runtime: EngineRuntime,
 ): Promise<Served> {
-  if (request === undefined) return servePersistedPort(fetchHandler, stateFile)
-  if ('exact' in request) return serveHono({fetch: fetchHandler, port: request.exact})
+  if (request === undefined) return servePersistedPort(fetchHandler, stateFile, runtime)
+  if ('exact' in request) return outsideUnit(() => serveHono({fetch: fetchHandler, port: request.exact}))
   return servePreferredPort(fetchHandler, request.preferred, runtime)
 }
 
@@ -250,7 +260,7 @@ async function servePort(
 
 function cleanupAfterFailedStart(steps: readonly ShutdownStep[], runtime: EngineRuntime): Promise<void> {
   return runInOrder(steps, 'conciv: stopping the engine failed').catch((failure: unknown) => {
-    runtime.runFork(Effect.logError('conciv: cleanup after a failed start also failed', {failure}))
+    runtime.logInUnit('engine.start', Log.error('conciv: cleanup after a failed start also failed', {cause: failure}))
   })
 }
 
@@ -265,25 +275,29 @@ function onceNotifier(callback?: () => void): () => void {
 
 function registerForOutsideAgents(home: HomeDatabase, row: EngineRow, runtime: EngineRuntime): () => void {
   if (!home.ok) {
-    runtime.runFork(
-      Effect.logError('conciv: engine not registered for outside agents', {engineId: row.id, error: home.error}),
+    runtime.logInUnit(
+      'engine.register',
+      Log.error('conciv: engine not registered for outside agents', {engineId: row.id, cause: home.error}),
     )
     return () => {}
   }
   try {
     registerEngine(home.db, row)
   } catch (error) {
-    runtime.runFork(Effect.logError('conciv: engine not registered for outside agents', {engineId: row.id, error}))
+    runtime.logInUnit(
+      'engine.register',
+      Log.error('conciv: engine not registered for outside agents', {engineId: row.id, cause: error}),
+    )
     return () => {}
   }
   checkEngines(home.prepared, {timeoutMs: 300}).catch((error: unknown) =>
-    runtime.runFork(Effect.logError('conciv: checking registered engines failed', {error})),
+    runtime.forkUnit('engine.register', Log.error('conciv: checking registered engines failed', {cause: error})),
   )
   return () => {
     try {
       retireEngine(home.db, row.id, Date.now())
     } catch (error) {
-      runtime.runFork(Effect.logError('conciv: engine row not retired', {engineId: row.id, error}))
+      runtime.logInUnit('engine.stop', Log.error('conciv: engine row not retired', {engineId: row.id, cause: error}))
     }
   }
 }
@@ -292,9 +306,7 @@ export async function createBackend(opts: BackendOptions): Promise<Engine> {
   assertAccessToken(opts.accessToken)
   const configProvider = opts.configProvider ?? defaultConfigProvider()
   const cfg = resolveConfig(opts.options, opts.root, configProvider)
-  const registry = harnessRegistry(configProvider)
   const simulation = cfg.simulate ? opts.simulation : undefined
-  if (!opts.harness && !simulation) requireHarness(registry, cfg.harness)
   const paths = statePaths(cfg.stateRoot)
   await createConcivStateDir(paths.dir)
 
@@ -313,30 +325,36 @@ export async function createBackend(opts: BackendOptions): Promise<Engine> {
     fallbackRoots: join(paths.dir, 'plugin-host'),
     configProvider,
     engineId,
-    log: opts.log,
     logs: savedLogs(cfg.logs, {home, stateDir: paths.dir}),
     logRetention: cfg.logRetention,
+    logDrain: opts.logDrain,
   })
-  return inSpan(
-    observability.tracer,
-    'Engine.start',
-    {'conciv.engine.id': engineId, 'conciv.harness.id': cfg.harness},
-    () =>
-      startEngine({
-        opts: {...opts, simulation},
-        cfg,
-        configProvider,
-        registry,
-        paths,
-        home,
-        env,
-        agentToken,
-        engineId,
-        ids,
-        systemPrompt,
-        observability,
-      }),
-  ).catch(async (error: unknown) => {
+  const earlyRuntime = contextUnitRuntime(observability.context)
+  const registry = harnessRegistry(configProvider, unitLog(earlyRuntime))
+  const starting = (): Promise<Engine> => {
+    if (!opts.harness && !simulation) requireHarness(registry, cfg.harness)
+    return inSpan(
+      observability.tracer,
+      'Engine.start',
+      {'conciv.engine.id': engineId, 'conciv.harness.id': cfg.harness},
+      () =>
+        startEngine({
+          opts: {...opts, simulation},
+          cfg,
+          configProvider,
+          registry,
+          paths,
+          home,
+          env,
+          agentToken,
+          engineId,
+          ids,
+          systemPrompt,
+          observability,
+        }),
+    )
+  }
+  return earlyRuntime.runOwnUnit('engine.start', promiseInUnit(starting)).catch(async (error: unknown) => {
     await observability.dispose()
     throw error
   })
@@ -355,6 +373,17 @@ type EngineStart = {
   ids: Maker
   systemPrompt: string | undefined
   observability: EngineObservability
+}
+
+function endpointNotRemoved(endpointDir: string, error: unknown) {
+  return Log.error('conciv: failed to remove the dev endpoint file', {endpointDir, cause: error})
+}
+
+function stopInUnit(runtime: EngineRuntime, tracer: Tracer | undefined, engineId: string, stop: () => Promise<void>) {
+  return runtime.runOwnUnit(
+    'engine.stop',
+    promiseInUnit(() => inSpan(tracer, 'Engine.stop', {'conciv.engine.id': engineId}, stop)),
+  )
 }
 
 async function startEngine(engine: EngineStart): Promise<Engine> {
@@ -378,7 +407,7 @@ async function startEngine(engine: EngineStart): Promise<Engine> {
     4000,
     () => Date.now(),
   )
-  const earlyRuntime: EngineRuntime = {runFork: Effect.runForkWith(observability.context)}
+  const earlyRuntime = contextUnitRuntime(observability.context)
   const portRef = {port: 0}
   const harnessEnv = (sessionId?: SessionId): NodeJS.ProcessEnv => {
     const baseEnv = {...(opts.childEnv ? opts.childEnv(portRef.port) : env), CONCIV_TOKEN: agentToken}
@@ -427,7 +456,7 @@ async function startEngine(engine: EngineStart): Promise<Engine> {
     staleness: opts.staleness,
     app: opts.app,
     observability,
-    log: opts.log,
+    announce: opts.announce,
   }
   const madeApp = Promise.withResolvers<MadeApp>()
   madeApp.promise.catch(() => {})
@@ -481,7 +510,7 @@ async function startEngine(engine: EngineStart): Promise<Engine> {
     try {
       await removeDevEndpoint(endpointDir, process.pid)
     } catch (error) {
-      made.pluginHost.runFork(Effect.logError('conciv: failed to remove the dev endpoint file', {endpointDir, error}))
+      await made.pluginHost.runUnit('engine.stop', endpointNotRemoved(endpointDir, error))
     }
   }
   try {
@@ -508,7 +537,7 @@ async function startEngine(engine: EngineStart): Promise<Engine> {
       },
       stop: async () => {
         try {
-          await inSpan(tracer, 'Engine.stop', {'conciv.engine.id': engineId}, async () => {
+          await stopInUnit(earlyRuntime, tracer, engineId, async () => {
             await clearEndpoint()
             retire()
             await runInOrder([close, dispose, closeSimulation], 'conciv: stopping the engine failed')

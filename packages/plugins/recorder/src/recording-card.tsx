@@ -1,6 +1,6 @@
 import {Match, Show, Suspense, Switch, createMemo, type JSX} from 'solid-js'
 import {useMutation, useQuery} from '@conciv/client'
-import {usePlugin, type NoteCardProps} from '@conciv/frontend-plugin-api'
+import {Log, usePlugin, type NoteCardProps} from '@conciv/frontend-plugin-api'
 import {REPLAY_MIN_EVENTS, Recorder, type RrwebEvent} from './rpc.js'
 import {RecorderErrorNotice} from './notices.js'
 import {mountPlayer, type PlayerKit} from './player.js'
@@ -26,7 +26,7 @@ function ExportVideoButton(props: {recordingId: string; runtime: RecorderRuntime
       }).pipe(
         Effect.catch((error) =>
           Effect.andThen(
-            Effect.logError('recorder: the recording could not be exported', error),
+            Log.error('recorder: the recording could not be exported', {cause: error}),
             Effect.sync(
               () => void ctx.toast.show({title: 'Could not export the recording. Try again.', variant: 'error'}),
             ),

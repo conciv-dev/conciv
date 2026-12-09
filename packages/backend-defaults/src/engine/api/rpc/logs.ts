@@ -1,14 +1,11 @@
 import {handlerGen} from '@orpc/effect'
 import type {ContractedRouter} from '@orpc/server'
-import {Context, Effect, Stream} from 'effect'
-import {EvlogLogger} from 'evlog/effect'
-import type {ClientLogEvent, contract} from '@conciv/protocol'
-import {keptAtLevel} from '@internal/logs-query/client-event'
+import {Clock, Effect, Stream} from 'effect'
+import type {contract} from '@conciv/protocol'
+import {clientEventFields} from '@internal/logs-query/client-event'
 import * as Logs from '@internal/logs-query/logs'
-import * as LogLevel from '../../../util/observability/log-level.js'
+import {LogSettings, requestLogger} from '@internal/log/server'
 import * as LogStore from '../../../util/observability/log-store.js'
-import {logAtLevel} from '../../../util/observability/host-sink.js'
-import {redactLogFields} from '../../../util/observability/redact.js'
 import {os, type EngineRpcContext} from './mount.js'
 import {relayEvents} from './relay-events.js'
 
@@ -19,9 +16,9 @@ export function logsRouter(): ContractedRouter<typeof contract.logs, EngineRpcCo
         const changes = yield* Stream.toAsyncIterableEffect(
           Stream.unwrap(
             Effect.gen(function* () {
-              const levels = yield* LogLevel.Service
+              const settings = yield* LogSettings.Service
               const store = yield* LogStore.Service
-              return levels.changes.pipe(
+              return settings.changes.pipe(
                 Stream.mapEffect((current) => store.dropped.pipe(Effect.map((dropped) => ({...current, dropped})))),
               )
             }),
@@ -31,21 +28,18 @@ export function logsRouter(): ContractedRouter<typeof contract.logs, EngineRpcCo
       }),
     ),
     write: os.logs.write.handler(
-      handlerGen(function* ({input}) {
-        const levels = yield* LogLevel.Service
-        const {level} = yield* levels.get
-        const kept = input.events.filter((event) => keptAtLevel(level, event))
-        const stored = levels.redacting()
-          ? kept.map((event) => ({...event, fields: redactLogFields(event.fields)}))
-          : kept
-        yield* LogStore.Service.use((store) => store.write(stored))
-        yield* Effect.forEach(input.events, emitClientEvent, {discard: true})
+      handlerGen(function* ({input, context}) {
+        const now = yield* Clock.currentTimeMillis
+        const settings = yield* LogSettings.Service
+        input.events.forEach((event) => settings.log(event.level, clientEventFields(event, now)))
+        yield* (yield* LogStore.Service).flush
+        requestLogger(context)?.discard()
         return {ok: true as const}
       }),
     ),
     query: os.logs.query.handler(
       handlerGen(function* ({input}) {
-        return yield* LogStore.queryStored(yield* LogStore.Service, yield* LogLevel.Service, input)
+        return yield* LogStore.queryStored(yield* LogStore.Service, yield* LogSettings.Service, input)
       }),
     ),
     attributes: os.logs.attributes.handler(
@@ -67,12 +61,4 @@ export function logsRouter(): ContractedRouter<typeof contract.logs, EngineRpcCo
       }),
     ),
   }
-}
-
-function emitClientEvent(event: ClientLogEvent) {
-  const {message, ...fields} = event.fields
-  return logAtLevel(event.level, typeof message === 'string' ? message : '[client] log event').pipe(
-    Effect.annotateLogs({...fields, source: 'client', service: event.service, clientTimestamp: event.timestamp}),
-    Effect.updateContext((context: Context.Context<never>) => Context.omit(EvlogLogger)(context)),
-  )
 }

@@ -434,7 +434,7 @@ describe.concurrent('harness listing', () => {
 })
 
 describe('a harness whose CLI fails its model list', () => {
-  test('the session models answer with the harness and say the models failed, and the menu keeps the harness with its models failed', async ({
+  test('the session models answer with the harness and say the models failed, their rpc event that warns is stored at warn while the level is warn, and the menu keeps the harness with its models failed and, warned by its stream after it answered, is stored at warn too', async ({
     createEngine,
     connect,
     expect,
@@ -442,19 +442,39 @@ describe('a harness whose CLI fails its model list', () => {
     const bin = tempDir('failing-claude-')
     writeFileSync(join(bin, 'claude'), '#!/bin/sh\nexit 1\n', {mode: 0o755})
     const path = [bin, '/usr/bin', '/bin'].join(delimiter)
-    const engine = await createEngine({}, {harness: claude(ConfigProvider.fromEnvRecord({PATH: path}))})
+    const engine = await createEngine({logLevel: 'warn'}, {harness: claude(ConfigProvider.fromEnvRecord({PATH: path}))})
     const rpc = connect(engine)
 
+    const modelsEvents = await rpc.logs.tail({where: 'message == "rpc meta.models"'})
+    const modelsLogged = modelsEvents.next()
     await expect(rpc.meta.models({sessionId: engine.session.id})).resolves.toMatchObject({
       models: [],
       modelsFailed: true,
       harness: {id: 'claude', persistentPty: true},
     })
+    expect((await modelsLogged).value).toEqual(expect.objectContaining({level: 'warn', message: 'rpc meta.models'}))
+    await modelsEvents.return()
+    const harnessesEvents = await rpc.logs.tail({where: 'message == "rpc meta.harnesses"'})
+    const harnessesLogged = harnessesEvents.next()
     const snapshots: unknown[] = []
     for await (const snapshot of await rpc.meta.harnesses()) snapshots.push(snapshot)
     expect(snapshots.at(-1)).toMatchObject({
       harnesses: [{id: 'claude', models: [], modelsFailed: true}],
     })
+    expect((await harnessesLogged).value).toEqual(
+      expect.objectContaining({
+        level: 'warn',
+        data: expect.objectContaining({
+          requestLogs: expect.arrayContaining([
+            expect.objectContaining({
+              level: 'warn',
+              message: '[core] a harness session read failed, using the fallback',
+            }),
+          ]),
+        }),
+      }),
+    )
+    await harnessesEvents.return()
   })
 })
 

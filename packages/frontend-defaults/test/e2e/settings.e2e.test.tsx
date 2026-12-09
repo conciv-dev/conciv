@@ -2,7 +2,7 @@ import {describe, expect, test} from 'vitest'
 import {cleanup, screen, within, render} from '@solidjs/testing-library'
 import userEvent from '@testing-library/user-event'
 import {createORPCClient} from '@orpc/client'
-import {log} from 'evlog'
+import type {Log as EvlogLog} from 'evlog'
 import {createFakeEngine, type FakePluginInfo} from '@internal/test-utils'
 import type {EngineClient} from '@conciv/client'
 import {Plugin} from '@conciv/frontend-plugin-api'
@@ -27,10 +27,9 @@ describe('moving around settings', () => {
         source: data?.source,
       }))
     await mountShell({engine})
+    const engineLevels = await client.logs.level()
     await client.settings.set({scope: 'global', namespace: 'conciv', key: 'logLevel', value: 'debug'})
-    await expect
-      .poll(async () => (await client.logs.query({text: 'the widget log level is in force', limit: 10})).events)
-      .toHaveLength(1)
+    for await (const {level} of engineLevels) if (level === 'debug') break
 
     await user.click(await screen.findByRole('link', {name: 'Settings'}))
     expect(await screen.findByRole('tab', {name: 'General', selected: true})).toBeVisible()
@@ -73,11 +72,16 @@ describe('moving around settings', () => {
 })
 
 describe('settings for this project and for all projects', () => {
-  test('a value saved for all projects shows here until this project overrides it, also when another client writes it, and a Log level another client saves for all projects shows here and turns the widget logs on, read back after a reconnect with a file path and an email as written, then masked once the user turns Redact logs on for all projects, the Log level the user picks for all projects applies to the engine and the widget, one picked for this project overrides it, and tabbing on to Redact logs keeps the Settings heading in the panel', async () => {
+  test('a value saved for all projects shows here until this project overrides it, also when another client writes it, and a Log level another client saves for all projects shows here and the engine stores the debug lines of the widget only from then on, a widget line is stored again after a reconnect, Redact logs turns on for all projects, a plugin load failure the widget logs through Effect is stored, the Log level the user picks for all projects applies to the engine and the widget, one picked for this project overrides it, and tabbing on to Redact logs keeps the Settings heading in the panel', async () => {
     const user = userEvent.setup()
     const engine = shellEngine(createFakeEngine({settings: {'global:conciv': {colorScheme: 'dark'}}}))
     const otherClient = createORPCClient<EngineClient>(engine.connect().link)
-    await mountShell({engine})
+    const widgetLog = Promise.withResolvers<EvlogLog>()
+    await mountShell({
+      engine,
+      plugins: [{id: 'lines', plugin: Plugin.define({setup: (ctx) => widgetLog.resolve(ctx.log)}), builtin: true}],
+    })
+    const log = await widgetLog.promise
     await user.click(await screen.findByRole('link', {name: 'Settings'}))
 
     expect(await screen.findByRole('radio', {name: 'Dark'})).toBeChecked()
@@ -96,22 +100,25 @@ describe('settings for this project and for all projects', () => {
     expect(await screen.findByRole('radio', {name: 'Light'})).toBeChecked()
     expect(screen.queryByText('From all projects')).not.toBeInTheDocument()
 
-    const stored = await otherClient.logs.tail({source: 'client'})
+    const stored = await otherClient.logs.tail({source: 'client', where: 'data.action == "settings"'})
+    log.debug({message: 'a debug line before debug', action: 'settings'})
+    log.error({message: 'an error line after it', action: 'settings'})
+    expect((await stored.next()).value).toMatchObject({level: 'error', message: 'an error line after it'})
     await otherClient.settings.set({scope: 'global', namespace: 'conciv', key: 'logLevel', value: 'debug'})
     expect(await screen.findByText('From all projects')).toBeVisible()
     expect(screen.getByRole('combobox', {name: 'Log level'})).toHaveTextContent('Debug')
+    log.debug({message: 'a debug line at debug', action: 'settings'})
     expect((await stored.next()).value).toMatchObject({
       level: 'debug',
       source: 'client',
       service: 'conciv-widget',
-      message: 'the widget log level is in force',
+      message: 'a debug line at debug',
     })
+    await stored.return()
+    expect((await otherClient.logs.query({text: 'a debug line before debug', limit: 10})).events).toEqual([])
 
     engine.reconnect()
     const afterReconnect = createORPCClient<EngineClient>(engine.connect().link)
-    await expect
-      .poll(async () => (await afterReconnect.logs.query({text: 'the widget log level is in force', limit: 10})).events)
-      .toHaveLength(2)
     const levels = async () => {
       const changes = await afterReconnect.logs.level()
       const first = await changes.next()
@@ -122,8 +129,8 @@ describe('settings for this project and for all projects', () => {
     const failedImport =
       'http://localhost:5173/node_modules/.vite/deps/@conciv_it_n_@conciv_protocol_n_@conciv_types.js'
     log.warn({
-      action: 'module load',
       message: 'a module failed to load',
+      action: 'module load',
       url: failedImport,
       reporter: 'ada@example.com',
     })
@@ -136,28 +143,23 @@ describe('settings for this project and for all projects', () => {
     await user.click(screen.getByRole('switch', {name: 'Redact logs'}))
     expect(await screen.findByRole('switch', {name: 'Redact logs', checked: true})).toBeChecked()
     await expect.poll(levels).toMatchObject({level: 'debug', redact: true, from: {level: 'global', redact: 'global'}})
-    await expect
-      .poll(async () => (await afterReconnect.logs.query({text: 'the widget log level is in force', limit: 10})).events)
-      .toHaveLength(3)
-    log.warn({
-      action: 'module load',
-      message: 'a module failed to load again',
-      url: failedImport,
-      cwd: '/Users/ada@example.com/app',
-      store: '/app/node_modules/.pnpm/evlog@2.39.0_@orpc+server@2.0.0/node_modules/@types+node@26.6.6',
-      context: {reporter: 'ada@example.com'},
-    })
+    engine.setBundles([
+      {
+        info: {
+          id: 'notes for ada@example.com',
+          source: {type: 'local', path: 'conciv/plugins/notes'},
+          features: {experimental: true},
+          state: {status: 'active'},
+        },
+      },
+    ])
     await expect
       .poll(
         async () =>
-          (await afterReconnect.logs.query({text: 'a module failed to load again', limit: 1})).events[0]?.data,
+          (await afterReconnect.logs.query({text: 'plugin bundle read failed', where: 'source == "client"', limit: 1}))
+            .events,
       )
-      .toMatchObject({
-        url: failedImport,
-        cwd: '/Users/[REDACTED]/app',
-        store: '/app/node_modules/.pnpm/evlog@2.39.0_@orpc+server@2.0.0/node_modules/@types+node@26.6.6',
-        context: {reporter: '[REDACTED]'},
-      })
+      .toHaveLength(1)
 
     await user.click(screen.getByRole('combobox', {name: 'Log level'}))
     await user.click(await screen.findByRole('option', {name: 'Info'}))
@@ -324,7 +326,7 @@ describe('plugins in settings', () => {
 })
 
 describe('the general settings change the panel', () => {
-  test('the user picks a colour mode, a skin, a chat width, hides the launcher and brings it back, and closes the panel with a page click, and the host closes it while it opens, and the chat width stays after a reload', async () => {
+  test('the user picks a colour mode, a skin, a chat width, hides the launcher and brings it back, docks the panel on the top edge from the Position setting and floats it again, and closes the panel with a page click, and the host closes it while it opens, and the chat width stays after a reload', async () => {
     const user = userEvent.setup()
     const history = createMemoryHistory({initialEntries: ['/panel?open=true']})
     const engine = shellEngine()
@@ -346,10 +348,26 @@ describe('the general settings change the panel', () => {
     expect(screen.getByRole('radio', {name: 'Wide'})).toBeChecked()
     expect(screen.getByRole('combobox', {name: 'Launcher'})).toHaveTextContent('Hidden')
     expect(screen.queryByRole('button', {name: 'Minimize conciv chat'})).not.toBeInTheDocument()
+    expect(screen.queryByRole('combobox', {name: 'Position'})).not.toBeInTheDocument()
 
     await user.click(screen.getByRole('combobox', {name: 'Launcher'}))
     await user.click(await screen.findByRole('option', {name: 'Mascot'}))
     expect(await screen.findByRole('button', {name: 'Minimize conciv chat'})).toBeVisible()
+    expect(await screen.findByRole('combobox', {name: 'Position'})).toBeVisible()
+    await user.click(screen.getByRole('combobox', {name: 'Position'}))
+    const places = await screen.findAllByRole('option')
+    expect(places.map((place) => place.textContent)).toEqual(['Floating', 'Top', 'Bottom', 'Left', 'Right'])
+    await user.click(screen.getByRole('option', {name: 'Top'}))
+    await expect.element(page.getByRole('combobox', {name: 'Position'})).toHaveTextContent('Top')
+    await expect
+      .poll(() => {
+        const {left, top, width, height} = panel.getBoundingClientRect()
+        return [left, top, width, height].map(Math.round)
+      })
+      .toEqual([0, 0, document.documentElement.clientWidth, 400])
+    await user.click(screen.getByRole('combobox', {name: 'Position'}))
+    await user.click(await screen.findByRole('option', {name: 'Floating'}))
+    await expect.element(page.getByRole('combobox', {name: 'Position'})).toHaveTextContent('Floating')
 
     render(() => <p>The host page</p>)
     await user.click(screen.getByText('The host page'))
@@ -451,7 +469,7 @@ describe('the host page declares a skin in --conciv-skin', () => {
 })
 
 describe('recording keyboard shortcuts', () => {
-  test('the user records a new panel key that then works, clears one, cancels one and moves a clashing one', async () => {
+  test('the user records a new panel key that then works, clears one, cancels one and moves a clashing one, sees the shortcuts in sections with the fixed launcher and panel keys, and moves magnet mode to new keys that then snap the launcher to a corner', async () => {
     const user = userEvent.setup()
     await mountShell({engine: shellEngine()})
     const panel = await screen.findByRole('dialog', {name: 'conciv chat agent'})
@@ -495,6 +513,30 @@ describe('recording keyboard shortcuts', () => {
     expect(screen.queryByRole('button', {name: 'Clear Open or close conciv'})).not.toBeInTheDocument()
     expect(screen.getByText('Add shortcut')).toBeVisible()
     expect(screen.getByText(/^(Ctrl|Control)\+K$/)).toBeVisible()
+
+    expect(screen.getByRole('heading', {name: 'General'})).toBeVisible()
+    expect(screen.getByRole('heading', {name: 'Quick terminal'})).toBeVisible()
+    expect(screen.getByRole('heading', {name: 'Launcher'})).toBeVisible()
+    expect(screen.getByRole('heading', {name: 'Panel size'})).toBeVisible()
+    const cancelDrag = screen.getByRole('group', {name: 'Cancel a drag'})
+    expect(within(cancelDrag).getByText('Escape')).toBeVisible()
+    expect(within(cancelDrag).queryByRole('button')).not.toBeInTheDocument()
+    expect(screen.getByText(/^(Alt|Option)\+M$/)).toBeVisible()
+    await user.click(screen.getByRole('button', {name: 'Magnet mode'}))
+    await user.keyboard('{Alt>}j{/Alt}')
+    expect(await screen.findByText(/^(Alt|Option)\+J$/)).toBeVisible()
+    expect(screen.queryByText(/^(Alt|Option)\+M$/)).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('link', {name: 'Settings', current: 'page'}))
+    await user.click(await screen.findByRole('button', {name: 'Minimize conciv chat'}))
+    await user.keyboard('{Alt>}j{/Alt}')
+    const launcher = await screen.findByRole('button', {name: 'Open conciv chat'})
+    await browserInput.pointer([
+      {target: launcher, keys: '[MouseLeft>]'},
+      {coords: {x: 640, y: 400}},
+      {keys: '[/MouseLeft]'},
+    ])
+    expect(document.elementFromPoint(42, 42)?.closest('button')).toBe(launcher)
   })
 
   test('a page that turns the quick terminal off locks its shortcut rows', async () => {

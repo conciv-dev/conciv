@@ -8,9 +8,9 @@ import {move, Piscina, transferableSymbol, valueSymbol} from 'piscina'
 import {z} from 'zod'
 import {context, type Context} from '@opentelemetry/api'
 import type {ExecutionResult, IsolateConfig, IsolateContext, IsolateDriver} from '@tanstack/ai-code-mode'
-import {Effect} from 'effect'
 import type {QuickJSTask} from './quickjs-worker.js'
 import type {EngineRuntime} from '../engine/lib/logging.js'
+import {Log} from '@internal/log'
 
 const HARD_STOP_GRACE_MS = 1000
 
@@ -86,7 +86,9 @@ export function openPool(runtime: EngineRuntime): OpenPool {
     maxThreads: Math.max(2, availableParallelism()),
     idleTimeout: SPARE_IDLE_MS,
   })
-  pool.on('error', (error: Error) => runtime.runFork(Effect.logError('[ai] the QuickJS worker failed', {error})))
+  pool.on('error', (error: Error) =>
+    runtime.forkUnit('codemode.worker', Log.error('[ai] the QuickJS worker failed', {cause: error})),
+  )
   return {pool, closed: new AbortController()}
 }
 
@@ -101,10 +103,9 @@ export async function closePool(open: OpenPool, runtime: EngineRuntime, passes =
     await closePool(open, runtime, passes - 1)
     return
   }
-  runtime.runFork(
-    Effect.logWarning('[ai] the QuickJS pool still held workers after shutting down; terminating them', {
-      workers: left.length,
-    }),
+  runtime.logInUnit(
+    'codemode.run',
+    Log.warn('[ai] the QuickJS pool still held workers after shutting down; terminating them', {workers: left.length}),
   )
   await Promise.all(left.map(async (thread) => thread.terminate()))
 }
@@ -149,9 +150,13 @@ async function run(
     signal: began.signal,
   })
   const hardStop = new AbortController()
+  const ended = new AbortController()
   const started = () => {
     began.abort()
-    AbortSignal.timeout(timeout + HARD_STOP_GRACE_MS).addEventListener('abort', () => hardStop.abort(), {once: true})
+    AbortSignal.timeout(timeout + HARD_STOP_GRACE_MS).addEventListener('abort', () => hardStop.abort(), {
+      once: true,
+      signal: ended.signal,
+    })
   }
   toolHandler.upgrade(port1, {context: {bindings: config.bindings, caller: context.active(), started, retire}})
   const task: QuickJSTask = {
@@ -172,6 +177,7 @@ async function run(
     await exited(pool, aborting.threads)
     return abortedWith(signal.reason, {notStarted: notStarted.signal, hardStop: hardStop.signal}, retired)
   } finally {
+    ended.abort()
     port1.close()
   }
 }
@@ -193,7 +199,7 @@ function waitForExit(thread: Worker): Promise<void> {
 
 function workerFailure(error: unknown, runtime: EngineRuntime): ExecutionResult {
   const {name, message} = error instanceof Error ? error : {name: 'WorkerError', message: String(error)}
-  runtime.runFork(Effect.logError('[ai] the QuickJS worker failed', {name, message}))
+  runtime.logInUnit('codemode.run', Log.error('[ai] the QuickJS worker failed', {name, message}))
   return failure(name, message)
 }
 

@@ -6,6 +6,7 @@ import {button, useMachine} from '@conciv/ui-kit-system/agent'
 import RotateCcw from 'lucide-solid/icons/rotate-ccw'
 import TriangleAlert from 'lucide-solid/icons/triangle-alert'
 import {useAnnounce, usePreferences} from '../app/context.js'
+import {usePanelChrome} from '../app/panel-chrome.js'
 import type {PreferenceKey} from '../settings/preferences-schema.js'
 import {ActionRow, Group} from '@internal/frontend-app-api/plugin/settings-layout'
 import {BUTTON_DANGER_FILL, BUTTON_WARN} from '../settings/settings-ui.js'
@@ -23,6 +24,18 @@ function AdvancedSettings(): JSX.Element {
   const preferences = usePreferences()
   const announce = useAnnounce()
   const search = Route.useSearch()
+  const place = usePanelChrome().place
+  const placeReset = useMachine({
+    machine: button,
+    props: {
+      type: 'button',
+      action: () => {
+        place.reset()
+        announce('Position and size reset')
+      },
+    },
+  })
+  const placeResetApi = createMemo(() => button.connect(placeReset, placeReset.normalize))
   const reset = useMutation(() => ({
     mutationFn: (keys: PreferenceKey[]) => preferences.reset(search().scope, keys),
     onSuccess: () => announce('Settings reset'),
@@ -68,6 +81,15 @@ function AdvancedSettings(): JSX.Element {
             )
           }}
         </For>
+        <ActionRow
+          label="Position and size"
+          hint="The launcher's spot, the panel's size and dock, back to the defaults."
+        >
+          <button {...placeResetApi().getRootProps()} class={BUTTON_WARN}>
+            <RotateCcw class="icon-line" aria-hidden="true" />
+            <span class="block text-cap-box">Reset position and size</span>
+          </button>
+        </ActionRow>
       </Group>
       <Group
         danger

@@ -1,4 +1,4 @@
-import {log} from 'evlog'
+import {useLog} from '@conciv/frontend-plugin-api/host'
 import {createEffect, createMemo, type Accessor} from 'solid-js'
 import {createStore} from 'solid-js/store'
 import {createMutationObserver} from '@solid-primitives/mutation-observer'
@@ -86,6 +86,7 @@ export function themeClasses(theme: HostTheme): string {
 }
 
 export function createHostTheme(mountHost: Element | undefined, choice: Accessor<ThemeChoice>): Accessor<HostTheme> {
+  const log = useLog()
   const roots = themeRoots(mountHost)
   const prefersDark = createPrefersDark()
   const [host, setHost] = createStore<HostSignals>(readHostSignals(roots))
@@ -98,8 +99,10 @@ export function createHostTheme(mountHost: Element | undefined, choice: Accessor
     const declared = host.declaredSkin
     if (declared.length === 0 || isSkinName(declared)) return
     log.warn({
+      message: 'unknown skin value; falling back to the default skin',
+      property: SKIN_PROPERTY,
+      fallback: DEFAULT_SKIN_NAME,
       action: 'skin',
-      message: `unknown ${SKIN_PROPERTY} value; falling back to the "${DEFAULT_SKIN_NAME}" skin.`,
       skin: declared,
     })
   })

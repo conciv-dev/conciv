@@ -70,6 +70,7 @@
     "@internal/vitest-config": "workspace:*",
     "@types/node": "catalog:",
     "effect": "catalog:",
+    "evlog": "catalog:",
     "typedoc": "catalog:",
     "typescript": "catalog:ts6",
     "vite": "catalog:",

@@ -710,7 +710,7 @@ function makeCaptureCollector(
         seen.add(kind)
         entries.push({kind, capture: taken.capture, pendingCss: taken.pendingCss})
       } catch (error) {
-        log.error({action: 'page', message: 'page capture failed', operation, kind, error})
+        log.error({message: 'page capture failed', action: 'page', operation, kind, error})
       }
     },
     entries: () => entries,
@@ -742,7 +742,7 @@ async function tryBuildCaptureBundle(
   try {
     return await buildCaptureBundle(entries)
   } catch (error) {
-    log.error({action: 'page', message: 'page capture bundle failed', operation, error})
+    log.error({message: 'page capture bundle failed', action: 'page', operation, error})
     return undefined
   }
 }
@@ -1038,14 +1038,13 @@ function logRequest(capture: Capture, entry: PerformanceResourceTiming): void {
   const fields = tagged(capture, entry.startTime, {
     action: 'page',
     kind: 'request',
-    message: `${entry.initiatorType} ${url}`,
     url,
     initiatorType: entry.initiatorType,
     durationMs: entry.duration,
     transferSize: entry.transferSize,
     ...(status === undefined ? {} : {status}),
   })
-  capture.log[status !== undefined && status >= 400 ? 'warn' : 'info'](fields)
+  capture.log[status !== undefined && status >= 400 ? 'warn' : 'info']({message: 'the page made a request', ...fields})
 }
 
 const vitalFormats = {
@@ -1058,14 +1057,17 @@ function logVital(capture: Capture, metric: MetricType): void {
   const fields = tagged(capture, performance.now(), {
     action: 'page',
     kind: 'vital',
-    message: `${metric.name} ${format.format(metric.value)}`,
     name: metric.name,
     value: metric.value,
     rating: metric.rating,
     navigationType: metric.navigationType,
     url: redactedUrl(window.location.href),
   })
-  capture.log[metric.rating === 'poor' ? 'warn' : 'info'](fields)
+  capture.log[metric.rating === 'poor' ? 'warn' : 'info']({
+    message: 'the page measured a web vital',
+    ...fields,
+    formatted: format.format(metric.value),
+  })
 }
 
 const pageCapture = Effect.fnUntraced(function* (capture: Capture) {

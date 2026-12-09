@@ -11,8 +11,9 @@ import {withEventMeta} from '@orpc/server'
 import {isRunPhaseTerminal, runLifecycleEvent, type ChatEvent, type RunPhase} from '@conciv/types/chat-event-types'
 import type {ChatMessage, ModelMessage} from '@conciv/types/chat-message-types'
 import {z} from 'zod'
-import {Effect} from 'effect'
 import type {EngineRuntime} from '../engine/lib/logging.js'
+import {Log} from '@internal/log'
+import {promiseInUnit} from '@internal/log/server'
 
 export type Turn =
   | {threadId: string; runId: string; kind: 'chat'; delivered: readonly string[]}
@@ -74,7 +75,7 @@ async function* finishLast(stream: AsyncIterable<ChatEvent>): AsyncGenerator<Cha
 }
 
 export function createDelivery({run, seenRun, debug, runtime}: DeliveryDeps): ChatDelivery {
-  const drive = async (turn: Turn, messages: Array<ChatMessage | ModelMessage>): Promise<void> => {
+  const driveTurn = async (turn: Turn, messages: Array<ChatMessage | ModelMessage>): Promise<void> => {
     IdentifiedMessagesSchema.parse(messages)
     const durability = memoryStream({runId: turn.runId})
     const stream = run(turn, messages, new AbortController())
@@ -84,6 +85,12 @@ export function createDelivery({run, seenRun, debug, runtime}: DeliveryDeps): Ch
     })
     await response.text()
   }
+  const drive = (turn: Turn, messages: Array<ChatMessage | ModelMessage>): Promise<void> =>
+    runtime.runOwnUnit(
+      'chat.turn',
+      promiseInUnit(() => driveTurn(turn, messages)),
+      {fields: {sessionId: turn.threadId, runId: turn.runId, kind: turn.kind}},
+    )
 
   const starts = new InMemoryLockStore()
 
@@ -108,7 +115,10 @@ export function createDelivery({run, seenRun, debug, runtime}: DeliveryDeps): Ch
         {threadId: params.threadId, runId: params.runId, kind: 'chat', delivered: request.delivered ?? []},
         params.messages,
       ).catch((error: unknown) =>
-        runtime.runFork(Effect.logError('[ai] a run failed outside its stream', {runId: params.runId, error})),
+        runtime.forkUnit(
+          'chat.send',
+          Log.error('[ai] a run failed outside its stream', {runId: params.runId, cause: error}),
+        ),
       )
     })
     yield* join(request, signal)

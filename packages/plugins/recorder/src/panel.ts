@@ -6,6 +6,7 @@ import {makeMachineDriver} from './machine-driver.js'
 import {RecorderPanelMachine} from './panel-machine.js'
 import {Recorder} from './rpc.js'
 import {causeFrom, recorderErrors} from './errors/errors.js'
+import {Log} from '@conciv/frontend-plugin-api'
 
 const SaveRefusal = z.object({reason: z.enum(['empty', 'too-large', 'io-error'])})
 
@@ -42,7 +43,7 @@ export const openPanel = Effect.fn('recorder.panel')(function* (options: {
   const presence = (live: boolean) =>
     options
       .presence(live)
-      .pipe(Effect.catch((error) => Effect.logWarning('recorder: the viewer lease could not be renewed', error)))
+      .pipe(Effect.catch((error) => Log.warn('recorder: the viewer lease could not be renewed', {cause: error})))
 
   const settle = (
     work: PanelWork,
@@ -56,7 +57,10 @@ export const openPanel = Effect.fn('recorder.panel')(function* (options: {
         (refused) => dispatch({type: 'failed', attempt, refused: SaveRefusal.safeParse(refused.internal).data?.reason}),
       ),
       Effect.catch((error) =>
-        Effect.andThen(Effect.logError('recorder: a panel action failed', error), dispatch({type: 'failed', attempt})),
+        Effect.andThen(
+          Log.error('recorder: a panel action failed', {cause: error}),
+          dispatch({type: 'failed', attempt}),
+        ),
       ),
     )
 

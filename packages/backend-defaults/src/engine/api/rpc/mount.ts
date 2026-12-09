@@ -23,7 +23,6 @@ import type {McpVars} from '../mcp.js'
 import type {ProjectDeps} from '../../lib/project.js'
 import {Context, Effect, Option, type ManagedRuntime} from 'effect'
 import type {AuditableLogger, EvlogError, RequestLogger} from 'evlog'
-import {EvlogLogger} from 'evlog/effect'
 import type * as Tab from '@conciv/backend-app-api/core/tab'
 import type * as Job from '@conciv/backend-app-api/core/job'
 import type * as History from '../../../core/history/history.js'
@@ -53,9 +52,10 @@ import type {PermissionAnswer} from '../../runtime/permission-cards.js'
 import type * as EventFeed from '../../event-feed.js'
 import type {PersistentPtys} from '../../pty/persistent-ptys.js'
 import type {EngineRuntime} from '../../lib/logging.js'
-import type * as LogLevel from '../../../util/observability/log-level.js'
+import {EvlogLogger, type EvlogLoggerContext, type LogSettings, type UnitRuntime} from '@internal/log/server'
 import type * as LogStore from '../../../util/observability/log-store.js'
 import {engineErrors, sessionErrors, tabErrors} from '@conciv/errors'
+import {Log} from '@internal/log'
 
 export type EngineServices =
   | Tool.Interface
@@ -81,7 +81,7 @@ export type EngineServices =
   | Tab.Interface
   | History.Interface
   | Job.Interface
-  | LogLevel.Interface
+  | LogSettings.Interface
   | LogStore.Interface
   | Identifier.Maker
   | Credential.Interface
@@ -89,9 +89,10 @@ export type EngineServices =
   | Form.Interface
   | readonly ConfigPolicy.Info[]
 
-export type PluginHost = ManagedRuntime.ManagedRuntime<EngineServices, never>
+export type PluginHost = UnitRuntime<EngineServices> &
+  Pick<ManagedRuntime.ManagedRuntime<EngineServices, never>, 'context' | 'scope' | 'dispose'>
 
-export type EngineRpcContext = RpcContext & WithEffectContext<EngineServices>
+export type EngineRpcContext = RpcContext & EvlogLoggerContext & WithEffectContext<EngineServices>
 
 export type ChatContext = {
   defaultHarness: HarnessAdapter
@@ -145,9 +146,7 @@ function recordEngineError(options: EffectWrapOptions) {
     )
     if (answer.code !== 'INTERNAL_SERVER_ERROR') return recorded
     return recorded.pipe(
-      Effect.andThen(
-        Effect.logError('an engine error the procedure does not declare', {path: options.path, error: failure}),
-      ),
+      Effect.andThen(Log.error('an engine error the procedure does not declare', {path: options.path, cause: failure})),
     )
   }
 }

@@ -5,6 +5,7 @@ import {RecorderCaptureSessionMachine} from './capture-session-machine.js'
 import type {Flusher} from './flusher.js'
 import {makeMachineDriver} from './machine-driver.js'
 import {runVisibilityPause} from './visibility-pause.js'
+import {Log} from '@conciv/frontend-plugin-api'
 
 export const openCaptureSession = Effect.fn('recorder.captureSession')(function* (options: {
   readonly config: RecorderConfig
@@ -48,7 +49,7 @@ export const openCaptureSession = Effect.fn('recorder.captureSession')(function*
       if (command.type === 'flush') return options.flusher.requestFlush
       if (command.type === 'report-failed')
         return Effect.andThen(
-          Effect.logError('recorder: the page capture could not resume', command.error),
+          Log.error('recorder: the page capture could not resume', {cause: command.error}),
           options.onFailed,
         )
       return Effect.void

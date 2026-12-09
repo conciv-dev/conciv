@@ -1,4 +1,4 @@
-import {log} from 'evlog'
+import {useLog} from '@conciv/frontend-plugin-api/host'
 import {type JSX} from 'solid-js'
 import {makeEventListener} from '@solid-primitives/event-listener'
 import {useComposer, useComposerContext, useComposerHandlers} from '@conciv/ui-kit-chat'
@@ -40,6 +40,7 @@ function canSubmit(composer: ReturnType<typeof useComposer>, context: ReturnType
 }
 
 export function ComposerInputAdapter(props: ComposerInputAdapterProps): JSX.Element {
+  const log = useLog()
   const composer = useComposer()
   const context = useComposerContext()
   const handlers = useComposerHandlers()
@@ -72,7 +73,7 @@ export function ComposerInputAdapter(props: ComposerInputAdapterProps): JSX.Elem
     const last = context.attachments().at(-1)
     if (!last) return false
     context.removeAttachment(last.id).catch((error: unknown) => {
-      log.error({action: 'composer', message: 'could not remove the attachment', error})
+      log.error({message: 'could not remove the attachment', action: 'composer', error})
     })
     return true
   }

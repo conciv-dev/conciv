@@ -1,4 +1,4 @@
-import {createMemo, For, Show, useContext, type JSX} from 'solid-js'
+import {createMemo, createUniqueId, For, Show, useContext, type JSX} from 'solid-js'
 import {createStore} from 'solid-js/store'
 import type {AnyFieldApi} from '@tanstack/solid-form'
 import {createHotkeyRecorder, formatForDisplay, normalizeHotkey} from '@tanstack/solid-hotkeys'
@@ -12,7 +12,51 @@ import type {Preferences, ShortcutCommand} from './preferences-schema.js'
 import {LOCK, NOTE_TEXT} from './settings-ui.js'
 import {SettingNote} from './setting-note.js'
 
-export type ShortcutEntry = {command: ShortcutCommand; label: string}
+type ShortcutEntry = {command: ShortcutCommand; label: string}
+
+type FixedShortcut = {label: string; keys: string[]; when: string}
+
+type ShortcutSection = {title: string; commands: ShortcutEntry[]; fixed: FixedShortcut[]}
+
+const ARROW_KEYS = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']
+
+export const SHORTCUT_SECTIONS: ShortcutSection[] = [
+  {title: 'General', commands: [{command: 'togglePanel', label: 'Open or close conciv'}], fixed: []},
+  {
+    title: 'Quick terminal',
+    commands: [
+      {command: 'quickTerminal', label: 'Quick terminal'},
+      {command: 'quickNewPane', label: 'New quick terminal pane'},
+    ],
+    fixed: [],
+  },
+  {
+    title: 'Launcher',
+    commands: [{command: 'toggleMagnetic', label: 'Magnet mode'}],
+    fixed: [
+      {label: 'Move the launcher', keys: ARROW_KEYS, when: 'While the launcher has focus'},
+      {label: 'Snap to a corner', keys: ['Shift', ...ARROW_KEYS], when: 'While the launcher has focus'},
+      {label: 'Cancel a drag', keys: ['Escape'], when: 'While dragging the launcher'},
+    ],
+  },
+  {
+    title: 'Panel size',
+    commands: [],
+    fixed: [
+      {label: 'Panel height', keys: ['ArrowUp', 'ArrowDown'], when: 'On the height handle'},
+      {label: 'Panel width', keys: ['ArrowLeft', 'ArrowRight'], when: 'On the width handle'},
+      {label: 'Docked panel width', keys: ['ArrowLeft', 'ArrowRight'], when: 'On the docked panel edge'},
+      {label: 'Docked panel height', keys: ['ArrowUp', 'ArrowDown'], when: 'On the docked panel edge'},
+      {
+        label: 'Phone sheet height',
+        keys: ['ArrowUp', 'ArrowDown'],
+        when: 'On the sheet grabber, Shift for bigger steps',
+      },
+    ],
+  },
+]
+
+const SHORTCUT_COMMANDS: ShortcutEntry[] = SHORTCUT_SECTIONS.flatMap((section) => section.commands)
 
 const ROW =
   'flex items-center gap-2.5 min-h-10.5 py-1.5 pe-2 ps-3 data-recording:bg-chat-accent-08 data-recording:shadow-chat-rule-left-accent'
@@ -26,6 +70,9 @@ const NONE = 'block text-cap-box text-chat-sm leading-inherit text-chat-dim whit
 const CLEAR =
   'grid place-items-center size-5.5 shrink-0 rounded-chat-sm bg-transparent border-none text-chat-text-2 cursor-pointer focus-ring trans-bg hover:bg-chat-fill-strong hover:text-chat-text-hi'
 const ROW_NOTE = `min-w-0 truncate text-cap-box ${NOTE_TEXT}`
+const FIXED_NAME =
+  'flex min-w-0 flex-auto flex-col items-start gap-0.5 font-chat text-chat-md leading-inherit text-chat-text-hi'
+const FIXED_KEYS = `${KEYS} shrink-0`
 const WARN = 'flex items-start pad-optical-2.5 bg-chat-warn/7 text-chat-sm leading-snug text-chat-warn'
 const WARN_ACTION =
   'p-0 bg-transparent border-none font-chat text-chat-sm leading-inherit text-chat-text-hi underline underline-offset-2 cursor-pointer focus-ring'
@@ -202,16 +249,35 @@ function ShortcutRow(props: ShortcutRowProps): JSX.Element {
 }
 
 type ShortcutsListProps = {
-  entries: readonly ShortcutEntry[]
-  all: readonly ShortcutEntry[]
+  section: ShortcutSection
   field: AnyFieldApi
   scope: SettingsScope
 }
 
+function FixedRow(props: {shortcut: FixedShortcut}): JSX.Element {
+  const labelId = createUniqueId()
+  return (
+    <div class={ROW} role="group" aria-labelledby={labelId}>
+      <span class={FIXED_NAME}>
+        <span id={labelId} class="block text-cap-box">
+          {props.shortcut.label}
+        </span>
+        <span class={NOTE_TEXT}>{props.shortcut.when}</span>
+      </span>
+      <span class={FIXED_KEYS}>
+        <For each={props.shortcut.keys}>{(hotkey) => <Keys hotkey={hotkey} />}</For>
+      </span>
+    </div>
+  )
+}
+
 export function ShortcutsList(props: ShortcutsListProps): JSX.Element {
   return (
-    <For each={props.entries}>
-      {(entry) => <ShortcutRow entry={entry} entries={props.all} field={props.field} scope={props.scope} />}
-    </For>
+    <>
+      <For each={props.section.commands}>
+        {(entry) => <ShortcutRow entry={entry} entries={SHORTCUT_COMMANDS} field={props.field} scope={props.scope} />}
+      </For>
+      <For each={props.section.fixed}>{(shortcut) => <FixedRow shortcut={shortcut} />}</For>
+    </>
   )
 }

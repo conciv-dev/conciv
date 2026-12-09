@@ -7,6 +7,7 @@ import type {TestEvent} from './events.js'
 import {TestRunnerRunMachine} from './run-machine.js'
 import type {RunArgs, TestRunnerAdapter, TestRunnerManager} from './runner.js'
 import {testRunnerErrors} from './errors/errors.js'
+import {Log} from '@conciv/backend-plugin-api/effect'
 
 type ChildRunnerSpec = {
   id: string
@@ -63,9 +64,11 @@ const makeChildManager = Effect.fn('TestRunner.makeChildManager')(function* (spe
           Stream.runForEach((line) => {
             const decoded = decodeLine(line)
             if (Result.isSuccess(decoded)) return dispatch({type: 'child-event', attempt, message: decoded.success})
-            return Effect.logWarning('the test runner child sent a line that is not a child message').pipe(
-              Effect.annotateLogs({plugin: 'test-runner', runner: spec.id, line}),
-            )
+            return Log.warn('the test runner child sent a line that is not a child message', {
+              plugin: 'test-runner',
+              runner: spec.id,
+              line,
+            })
           }),
         )
         const status = yield* readChildExit(handle)

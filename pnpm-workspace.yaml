@@ -40,6 +40,7 @@ catalog:
   '@orpc/evlog': 2.0.0-beta.53
   '@orpc/opentelemetry': 2.0.0-beta.53
   '@orpc/server': 2.0.0-beta.53
+  '@orpc/shared': 2.0.0-beta.53
   '@orpc/tanstack-query': 2.0.0-beta.53
   '@standard-server/peer': 0.16.0
   unstorage: 1.17.5
@@ -104,8 +105,10 @@ catalog:
   '@solid-primitives/lifecycle': '^0.1.2'
   '@solid-primitives/map': '^0.7.4'
   '@solid-primitives/media': '^2.3.6'
+  '@solid-primitives/memo': '^1.5.1'
   '@solid-primitives/resize-observer': '^2.2.0'
   '@solid-primitives/scheduled': '^1.5.3'
+  '@solid-primitives/spring': '^0.1.2'
   '@solid-primitives/storage': '^4.4.0'
   '@solid-primitives/timer': 1.4.4
   '@solidjs/testing-library': '^0.8.10'
@@ -162,7 +165,9 @@ catalog:
   '@vitest/coverage-v8': '^5.1.0'
   '@zag-js/anatomy': 1.47.0
   '@zag-js/core': 1.47.0
+  '@zag-js/dom-query': 1.47.0
   '@zag-js/highlight-word': '^1.47.0'
+  '@zag-js/solid': 1.47.0
   '@zumer/snapdom': 3.3.3
   ai-motion: 0.4.8
   # held at the version react-grab 0.2.0 uses, one copy; bippy 0.7's main entry imports react

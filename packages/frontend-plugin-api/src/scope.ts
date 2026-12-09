@@ -1,5 +1,6 @@
-import {log} from 'evlog'
 import type {Cleanup} from './core.js'
+import type {Log} from 'evlog'
+import {useLog} from './internal.js'
 
 /**
  * A lifetime, named after Effect's `Scope` without its runtime. Closing it aborts `signal`, then runs its finalizers
@@ -56,10 +57,10 @@ export const Scope: {
    */
   make: (name: string, options: Options) => Scope
 } = {
-  make: (name, options) => create(name, options),
+  make: (name, options) => create(name, options, useLog()),
 }
 
-function create(name: string, options: Options, detach?: () => void): Scope {
+function create(name: string, options: Options, log: Log, detach?: () => void): Scope {
   const controller = new AbortController()
   const finalizers = new Set<Finalizer>()
   const running = new Map<Promise<void>, string | undefined>()
@@ -70,7 +71,7 @@ function create(name: string, options: Options, detach?: () => void): Scope {
       .then(finalizer.run)
       .then(
         () => undefined,
-        (cause: unknown) => log.error({action: 'scope', message: 'scope finalizer failed', scope: name, error: cause}),
+        (cause: unknown) => log.error({message: 'scope finalizer failed', action: 'scope', scope: name, error: cause}),
       )
       .finally(() => running.delete(run))
 
@@ -92,7 +93,7 @@ function create(name: string, options: Options, detach?: () => void): Scope {
         running.delete(run)
 
         if (label !== undefined)
-          log.error({action: 'scope', message: 'scope finalizer timed out', scope: name, finalizer: label})
+          log.error({message: 'scope finalizer timed out', action: 'scope', scope: name, finalizer: label})
       })
       passed.resolve()
     }, options.timeout)
@@ -119,7 +120,7 @@ function create(name: string, options: Options, detach?: () => void): Scope {
     },
     fork(child) {
       const finalizer: Finalizer = {run: () => forked.close()}
-      const forked = create(`${name}/${child}`, options, () => finalizers.delete(finalizer))
+      const forked = create(`${name}/${child}`, options, log, () => finalizers.delete(finalizer))
 
       if (closing.closed) {
         void forked.close()

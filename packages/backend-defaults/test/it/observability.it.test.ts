@@ -1,16 +1,17 @@
 import {join} from 'node:path'
-import {inspect} from 'node:util'
-import {ConfigProvider, Effect} from 'effect'
+import {isEqual} from 'es-toolkit'
+import {Cause, ConfigProvider, Effect, Stream, type Context} from 'effect'
 import {describe, expect} from 'vitest'
 import {z} from 'zod'
 import {tempDir} from '@internal/vitest-config/temp-dir'
 import {askingToolProvisioner} from '../../src/ai.js'
-import type {LogEntry} from '../../src/util/observability/host-sink.js'
 import {startObservability} from '../../src/engine/runtime/observability.js'
-import * as LogLevel from '../../src/util/observability/log-level.js'
-import {effectiveLogs, type LogLevel as Level} from '@conciv/types/config-types'
+import {LogSettings} from '@internal/log/server'
+import {effectiveLogs, type EffectiveLogs, type LogLevel as Level} from '@conciv/types/config-types'
 import {test} from '../utils/engine-parts.js'
 import {startCollector} from '../utils/otlp-collector.js'
+import {Log} from '@internal/log'
+import {linesRuntime} from '../utils/runtime.js'
 
 describe('engine spans', () => {
   const JsonRpcErrorSchema = z.object({error: z.object({code: z.number()})})
@@ -23,33 +24,34 @@ describe('engine spans', () => {
     })
   }
 
-  test('without an OTLP endpoint the engine has no tracer, a log level set before the engine database is open applies at once, an Error logged while redaction is on reaches the host with its email masked, also nested in an array inside an object, a circular value reaches it with the cycle marked, a nested secret logged while redaction is on leaves over OTLP masked even when redaction is off by the flush, and a traced tool bridge answers a body that is not an object with a JSON-RPC error', async ({
+  test('without an OTLP endpoint the engine has no tracer, a log level set before the engine database is open applies at once, an Error logged while redaction is on leaves over OTLP with its email masked, also nested in an array inside an object, a circular value leaves with the cycle marked, a nested secret logged while redaction is on leaves over OTLP masked even when redaction is off by the flush, a line logged inside a span leaves over OTLP with the trace id of that span, and a traced tool bridge answers a body that is not an object with a JSON-RPC error', async ({
     otlpEndpoint,
   }) => {
     const project = (level: Level, redact: boolean) =>
       effectiveLogs({env: {}, project: {logLevel: level, logRedact: redact}, global: {}, config: {}})
-    const emitted: LogEntry[] = []
-    const loop: Record<string, unknown> = {owner: 'ada@example.com'}
-    loop['self'] = loop
+    const saved = (context: Context.Context<LogSettings.Interface>, logs: EffectiveLogs) =>
+      Effect.runPromiseWith(context)(
+        LogSettings.Service.use((settings) =>
+          settings.follow(Stream.make(logs)).pipe(
+            Effect.andThen(
+              settings.changes.pipe(
+                Stream.filter((current) => isEqual(current, logs)),
+                Stream.runHead,
+              ),
+            ),
+          ),
+        ),
+      )
     const untraced = await startObservability({
       home: tempDir('conciv-spans-home-'),
       fallbackRoots: join(tempDir('conciv-spans-'), 'plugin-host'),
       configProvider: ConfigProvider.fromEnv({env: {}}),
       engineId: 'spans-untraced-engine',
-      log: {emit: (entry) => emitted.push(entry)},
     })
     const untracedTracer = untraced.tracer
+    await saved(untraced.context, project('debug', false))
     const levels = await Effect.runPromiseWith(untraced.context)(
-      LogLevel.Service.use((service) => service.set(project('debug', false)).pipe(Effect.andThen(service.get))),
-    )
-    await Effect.runPromiseWith(untraced.context)(
-      LogLevel.Service.use((service) => service.set(project('debug', true))).pipe(
-        Effect.andThen(Effect.logError('engine failed', {failure: new Error('sent by ada@example.com')})),
-        Effect.andThen(Effect.logWarning('looped', {loop})),
-        Effect.andThen(
-          Effect.logError('retries failed', {request: {attempts: [new Error('retry for ada@example.com')]}}),
-        ),
-      ),
+      LogSettings.Service.use((settings) => Effect.sync(settings.read)),
     )
     await untraced.dispose()
     expect(levels).toEqual({
@@ -57,17 +59,6 @@ describe('engine spans', () => {
       redact: false,
       from: {level: 'project', redact: 'project'},
       config: {},
-    })
-    const failure = emitted.find((entry) => entry.message === 'engine failed')?.attributes?.['failure']
-    expect(failure).toBeInstanceOf(Error)
-    expect(inspect(failure)).toContain('Error: sent by [REDACTED]')
-    expect(inspect(failure)).not.toContain('ada@example.com')
-    const attempts = emitted.find((entry) => entry.message === 'retries failed')?.attributes?.['request']
-    expect(attempts).toMatchObject({attempts: [expect.any(Error)]})
-    expect(inspect(attempts)).toContain('Error: retry for [REDACTED]')
-    expect(inspect(attempts)).not.toContain('ada@example.com')
-    expect(emitted.find((entry) => entry.message === 'looped')?.attributes).toMatchObject({
-      loop: {owner: '[REDACTED]', self: '[Circular]'},
     })
     expect(untracedTracer).toBeUndefined()
 
@@ -82,7 +73,7 @@ describe('engine spans', () => {
       const bridge = await askingToolProvisioner(
         async () => ({allowed: false, message: 'no asks here'}),
         observability.tracer,
-        {runFork: () => undefined},
+        linesRuntime(),
       ).provision([], {threadId: 'spans-bridge', provider: 'local-process'})
       try {
         const headers = {authorization: `Bearer ${bridge.token}`}
@@ -102,25 +93,57 @@ describe('engine spans', () => {
       configProvider: ConfigProvider.fromEnv({env: {OTEL_EXPORTER_OTLP_ENDPOINT: await collector.endpoint()}}),
       engineId: 'spans-otlp-logs-engine',
     })
+    const loop: Record<string, unknown> = {owner: 'ada@example.com'}
+    loop['self'] = loop
+    const office = {city: 'Paris'}
     try {
+      await saved(exported.context, project('debug', true))
       await Effect.runPromiseWith(exported.context)(
-        LogLevel.Service.use((service) =>
-          service
-            .set(project('error', true))
-            .pipe(
-              Effect.andThen(
-                Effect.logError('sign-in refused').pipe(
-                  Effect.annotateLogs({request: {password: 'hunter2', owner: 'ada@example.com'}}),
-                ),
+        Log.error('engine failed', {failure: new Error('sent by ada@example.com')}).pipe(
+          Effect.andThen(Log.warn('looped', {loop, visits: {first: office, second: office}})),
+          Effect.andThen(
+            Log.error('both steps failed', {
+              cause: Cause.combine(
+                Cause.fail(new Error('the first step failed')),
+                Cause.die(new Error('the second step died')),
               ),
-              Effect.andThen(service.set(project('error', false))),
-            ),
+            }),
+          ),
+          Effect.andThen(Log.error('retries failed', {request: {attempts: [new Error('retry for ada@example.com')]}})),
+          Effect.andThen(Log.error('sign-in refused', {request: {password: 'hunter2', owner: 'ada@example.com'}})),
         ),
+      )
+      await saved(exported.context, project('debug', false))
+      await Effect.runPromiseWith(exported.context)(
+        Log.warn('inside a traced step').pipe(Effect.withSpan('traced step')),
       )
     } finally {
       await exported.dispose()
       await collector.close()
     }
+    const emitted = collector.loggedEvents()
+    const failure = emitted.find((event) => event['message'] === 'engine failed')?.['failure']
+    expect(failure).toMatchObject({name: 'Error', message: 'sent by [REDACTED]'})
+    expect(emitted.find((event) => event['message'] === 'both steps failed')).toMatchObject({
+      error: {
+        name: 'EvlogError',
+        message: 'both steps failed',
+        cause: {name: 'Error', message: 'the first step failed'},
+        suppressed: [{name: 'Error', message: 'the second step died'}],
+      },
+    })
+    const attempts = emitted.find((event) => event['message'] === 'retries failed')?.['request']
+    expect(attempts).toMatchObject({attempts: [{name: 'Error', message: 'retry for [REDACTED]'}]})
+    expect(emitted.find((event) => event['message'] === 'looped')).toMatchObject({
+      loop: {owner: '[REDACTED]', self: '[Circular]'},
+      visits: {first: {city: 'Paris'}, second: {city: 'Paris'}},
+    })
+    const tracedStep = collector.spans().find((span) => span.name === 'traced step')
+    expect(tracedStep).toBeDefined()
+    expect(emitted.find((event) => event['message'] === 'inside a traced step')).toMatchObject({
+      traceId: tracedStep?.traceId,
+      spanId: tracedStep?.spanId,
+    })
     const logs = collector.logBodies().join('\n')
     expect(logs).toContain('sign-in refused')
     expect(logs).not.toContain('hunter2')

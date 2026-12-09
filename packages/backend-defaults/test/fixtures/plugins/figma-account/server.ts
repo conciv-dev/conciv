@@ -37,6 +37,7 @@ export default Plugin.define({
         integrationId: 'figma',
         method: {id: 'oauth', type: 'oauth', label: 'Sign in with Figma'},
         authorize: async () => {
+          ctx.log.warn({message: 'the figma sign-in was asked for', integrationId: 'figma'})
           throw new Error('figma sign-in is not part of this fixture')
         },
         refresh: async (credential) => {

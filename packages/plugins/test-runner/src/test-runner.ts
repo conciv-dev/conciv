@@ -1,4 +1,4 @@
-import {Plugin} from '@conciv/backend-plugin-api/effect'
+import {Log, Plugin} from '@conciv/backend-plugin-api/effect'
 import type {Context} from '@conciv/backend-plugin-api/effect/plugin'
 import {Effect, Stream} from 'effect'
 import type {EvlogError} from 'evlog'
@@ -69,7 +69,7 @@ export default Plugin.define<RunnerServices>({
       Stream.runForEach((event) =>
         registration.events
           .emit('event', event)
-          .pipe(Effect.catchCause((cause) => Effect.logError('a live test event was not delivered', cause))),
+          .pipe(Effect.catchCause((cause) => Log.error('a live test event was not delivered', {cause}))),
       ),
       Effect.forkScoped({startImmediately: true}),
     )

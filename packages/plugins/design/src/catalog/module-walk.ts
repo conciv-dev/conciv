@@ -12,6 +12,7 @@ import {FrameworksMachine} from './frameworks-machine.js'
 import {ParseModuleMachine} from './parse-module-machine.js'
 import {ReadmeMachine} from './readme-machine.js'
 import {WalkMachine} from './walk-machine.js'
+import {Log} from '@conciv/backend-plugin-api/effect'
 
 export interface ModuleWalkShape {
   readonly scan: (cwd: string) => Effect.Effect<Scan, EvlogError>
@@ -47,9 +48,7 @@ export const moduleWalkLayer = (cwd: string) =>
       const readText = (file: string) =>
         fs.readFileString(file).pipe(
           Effect.catchReason('PlatformError', 'NotFound', () => Effect.succeed(null)),
-          Effect.catch((cause) =>
-            Effect.as(Effect.logDebug('design walk skipped an unreadable file', file, cause), null),
-          ),
+          Effect.catch((cause) => Effect.as(Log.debug('design walk skipped an unreadable file', {file, cause}), null)),
         )
 
       const parseCode = (file: string, source: string) =>
@@ -60,9 +59,7 @@ export const moduleWalkLayer = (cwd: string) =>
           Effect.map((parsed) =>
             ParseModuleMachine.readModule({file, program: parsed.program, comments: parsed.comments, source}),
           ),
-          Effect.catch((cause) =>
-            Effect.as(Effect.logDebug('design walk skipped an unparsed file', file, cause), null),
-          ),
+          Effect.catch((cause) => Effect.as(Log.debug('design walk skipped an unparsed file', {file, cause}), null)),
         )
 
       const htmlScripts = (file: string, html: string) =>
@@ -71,7 +68,7 @@ export const moduleWalkLayer = (cwd: string) =>
           catch: (cause) => designErrors.UNPARSED({file, detail: String(cause), ...causeFrom(cause)}),
         }).pipe(
           Effect.map(WalkMachine.moduleScripts),
-          Effect.catch((cause) => Effect.as(Effect.logDebug('design walk skipped an unparsed page', file, cause), [])),
+          Effect.catch((cause) => Effect.as(Log.debug('design walk skipped an unparsed page', {file, cause}), [])),
         )
 
       const resolve = (
@@ -84,7 +81,7 @@ export const moduleWalkLayer = (cwd: string) =>
           catch: (cause) => designErrors.WALK({detail: `${request} from ${directory}: ${String(cause)}`}),
         }).pipe(
           Effect.catch((cause) =>
-            Effect.as(Effect.logDebug('design walk could not resolve', request, directory, cause), UNRESOLVED),
+            Effect.as(Log.debug('design walk could not resolve', {request, directory, cause}), UNRESOLVED),
           ),
         )
 
@@ -210,7 +207,7 @@ export const moduleWalkLayer = (cwd: string) =>
                     : {jsxImportSource: options.jsxImportSource ?? null, jsx: options.jsx ?? null},
               })),
               Effect.catch((cause) =>
-                Effect.as(Effect.logDebug('design walk could not read a tsconfig', file, cause), {file, config: null}),
+                Effect.as(Log.debug('design walk could not read a tsconfig', {file, cause}), {file, config: null}),
               ),
             )
           const configs = yield* Effect.forEach(FrameworksMachine.unframed(visited), readJsxConfig)

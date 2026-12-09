@@ -5,6 +5,7 @@ import type {Content as ImageContent, Limits} from '@conciv/backend-app-api/core
 import {causeFrom, imageErrors} from '@conciv/errors'
 import * as PhotonNormalize from './photon-normalize.js'
 import type {Reply, Request} from './photon-worker.js'
+import {Log} from '@internal/log'
 
 const WORKER_IDLE_MILLIS = 10_000
 
@@ -108,9 +109,9 @@ export function makeWith(spawn: Effect.Effect<Worker, EvlogError>, idleMillis = 
           Effect.catchIf(isWorkerUnavailable, (error) => {
             if (!useWorker) return inProcess(content, limits)
             useWorker = false
-            return Effect.logWarning('photon worker unavailable, resizing images on the main thread', {
-              cause: error.cause,
-            }).pipe(Effect.andThen(inProcess(content, limits)))
+            return Log.warn('photon worker unavailable, resizing images on the main thread', {cause: error.cause}).pipe(
+              Effect.andThen(inProcess(content, limits)),
+            )
           }),
         )
       : yield* inProcess(content, limits)

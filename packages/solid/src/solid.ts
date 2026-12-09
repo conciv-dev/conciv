@@ -1,4 +1,3 @@
-import {log} from 'evlog'
 import {createEffect, onCleanup, type JSX} from 'solid-js'
 import {isServer} from 'solid-js/web'
 import {createConciv, type ConcivHandle, type ConcivInit} from '@conciv/app'
@@ -20,13 +19,10 @@ export function ConcivWidget(props: ConcivWidgetProps): JSX.Element {
       grabProvider: props.grabProvider,
       engineToken: props.engineToken,
       engine: props.engine,
-      logLevel: props.logLevel,
     }
     handle?.unmount()
     handle = createConciv(init)
-    handle
-      .mount(el)
-      .catch((error: unknown) => log.error({action: 'widget', message: 'the widget failed to mount', error}))
+    handle.mount(el).catch(reportError)
   })
   onCleanup(() => handle?.unmount())
   return el

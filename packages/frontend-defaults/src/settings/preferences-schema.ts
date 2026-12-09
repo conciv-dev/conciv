@@ -5,7 +5,7 @@ import {LogSettingsSchema} from '@conciv/types/config-types'
 
 const SkinSchema = z.custom<SkinName>((value) => typeof value === 'string' && isSkinName(value))
 
-const ShortcutCommandSchema = z.enum(['togglePanel', 'quickTerminal', 'quickNewPane'])
+const ShortcutCommandSchema = z.enum(['togglePanel', 'quickTerminal', 'quickNewPane', 'toggleMagnetic'])
 
 const LauncherChoiceSchema = z.enum(['mascot', 'native', 'hidden'])
 
@@ -36,6 +36,7 @@ export const SHORTCUT_DEFAULTS: Record<ShortcutCommand, string[]> = {
   togglePanel: ['Mod+.'],
   quickTerminal: ['Mod+`'],
   quickNewPane: ['Mod+D'],
+  toggleMagnetic: ['Alt+M'],
 }
 
 export type PreferencesApi = {

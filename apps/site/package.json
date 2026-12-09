@@ -34,6 +34,7 @@
     "@huggingface/transformers": "~4.2.0",
     "@internal/brand": "workspace:*",
     "@internal/brand-react": "workspace:*",
+    "@internal/log": "workspace:*",
     "@sentry/cloudflare": "catalog:",
     "@sentry/tanstackstart-react": "catalog:",
     "@shikijs/magic-move": "catalog:",

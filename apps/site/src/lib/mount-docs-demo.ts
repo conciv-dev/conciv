@@ -5,6 +5,6 @@ export function mountDocsDemo(host: HTMLElement): () => void {
     host,
     script: 'docs/ask',
     editPage: () => undefined,
-    onFailure: (error) => console.error('conciv docs demo did not start', error),
+    onFailure: reportError,
   }).stop
 }

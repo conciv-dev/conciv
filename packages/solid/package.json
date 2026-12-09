@@ -39,8 +39,7 @@
     "attw": "attw --pack . --profile esm-only"
   },
   "dependencies": {
-    "@conciv/app": "workspace:^",
-    "evlog": "catalog:"
+    "@conciv/app": "workspace:^"
   },
   "devDependencies": {
     "@internal/tsconfig": "workspace:*",

@@ -84,6 +84,7 @@
   },
   "devDependencies": {
     "@effect/vitest": "catalog:",
+    "@internal/log": "workspace:*",
     "@internal/tsconfig": "workspace:*",
     "@internal/vitest-config": "workspace:*",
     "@types/node": "catalog:",

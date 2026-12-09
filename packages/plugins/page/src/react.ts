@@ -93,7 +93,7 @@ export async function framesForElement(el: Element, log: BaseContext['log']): Pr
   const fiber = getFiberFromHostInstance(el)
   if (!fiber) return []
   return rawFrames(fiber).catch((error: unknown) => {
-    log.warn({action: 'page', message: 'react source frames unavailable', error})
+    log.warn({message: 'react source frames unavailable', action: 'page', cause: error})
     return []
   })
 }
@@ -625,7 +625,7 @@ function subscribeCommits(
       unsubscribe: instrument({onCommitFiberRoot: (_rendererID: number, root: Fiber) => onCommit(root)}),
     }
   } catch (error) {
-    log.warn({action: 'page', message: 'react render tracking unavailable', error})
+    log.warn({message: 'react render tracking unavailable', action: 'page', cause: error})
     return {ok: false, unsubscribe: () => {}}
   }
 }

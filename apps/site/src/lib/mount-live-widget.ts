@@ -30,7 +30,7 @@ function followTryParam(router: RegisteredRouter, panel: PanelDefinition): () =>
     const isRequested = tryRequested(toLocation)
     if (isRequested === tryRequested(fromLocation)) return
     const command = isRequested ? panel.open() : panel.close()
-    command.catch((error: unknown) => console.error('conciv panel did not follow ?try', error))
+    command.catch(reportError)
   })
 }
 
@@ -38,7 +38,7 @@ function clearTryParam(router: RegisteredRouter): void {
   if (!tryRequested(router.state.location)) return
   void router
     .navigate({to: '.', search: (previous) => ({...previous, try: undefined}), replace: true, resetScroll: false})
-    .catch((error: unknown) => console.error('conciv try param could not be cleared', error))
+    .catch(reportError)
 }
 
 function insideCaptureFrame(): boolean {
@@ -95,7 +95,7 @@ async function startWidget(options: MountOptions, signal: AbortSignal): Promise<
 export function mountLiveWidget(options: MountOptions): () => void {
   const lifetime = new AbortController()
   const started = startWidget(options, lifetime.signal).catch((error: unknown) => {
-    console.error('conciv live widget mount failed', error)
+    reportError(error)
     return undefined
   })
   return () => {

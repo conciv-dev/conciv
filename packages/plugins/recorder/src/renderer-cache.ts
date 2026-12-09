@@ -2,6 +2,7 @@ export * as RendererCacheModel from './renderer-cache.js'
 import {Context, Effect, Layer, Option, RcMap, type Scope} from 'effect'
 import type {EvlogError} from 'evlog'
 import type {KeyframeRenderer} from './render.js'
+import {Log} from '@conciv/backend-plugin-api/effect'
 
 const RENDERER_IDLE = '5 minutes'
 
@@ -25,7 +26,7 @@ export function rendererCacheLayer<Requirements>(
           RcMap.get(renderers, 'chromium').pipe(
             Effect.map(Option.some),
             Effect.catch((unavailable) =>
-              Effect.logWarning('the keyframe renderer could not launch', unavailable).pipe(
+              Log.warn('the keyframe renderer could not launch', {cause: unavailable}).pipe(
                 Effect.andThen(RcMap.invalidate(renderers, 'chromium')),
                 Effect.as(Option.none()),
               ),

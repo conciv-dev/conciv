@@ -6,6 +6,7 @@ import type {Grab} from '@conciv/grab'
 import {NativeToPageSchema, type GrabMode, type PageToNativeMessage} from './rpc.js'
 import {IosBridgeMachine} from './bridge-machine.js'
 import {iosErrors} from './errors/errors.js'
+import {Log} from '@conciv/frontend-plugin-api'
 
 export type NativeTransport = {
   readonly calls: Stream.Stream<unknown>
@@ -90,7 +91,7 @@ export const makeNativeClient = Effect.fn('ios.bridge.makeClient')(function* (op
         yield* PubSub.publish(signals, effect.signal)
         return
       }
-      yield* Effect.logWarning(effect.message).pipe(Effect.annotateLogs({plugin: 'ios', part: 'bridge'}))
+      yield* Log.warn('the iOS bridge warned', {plugin: 'ios', part: 'bridge', detail: effect.message})
     },
   )
 

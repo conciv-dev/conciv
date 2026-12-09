@@ -1,43 +1,44 @@
-import {ConfigProvider, Effect, Logger} from 'effect'
-import {describe, expect, test} from 'vitest'
+import {ConfigProvider} from 'effect'
+import {describe, expect} from 'vitest'
+import {test} from '../utils/engine-parts.js'
 import {resolveHarnessModels} from '@conciv/harness'
 import {codex} from '@conciv/harness/codex'
+import {log} from 'evlog'
 import {tempDir} from '@internal/vitest-config/temp-dir'
 import {makeApp, withSavedModels} from '../../src/engine/app.js'
 import {resolveConfig} from '../../src/engine/config.js'
 import {makeMaker} from '@conciv/protocol/schema/identifier'
+import {linesRuntime} from '../utils/runtime.js'
 
 describe('the saved model list', () => {
-  test('a model probe that fails after a good listing keeps answering the last good list, across restarts', async () => {
+  test('a model probe that fails after a good listing keeps answering the last good list, across restarts, and logs the failed refresh on its harness.models-refresh event, the error carrying the sentence and the failure of the CLI as its cause', async ({
+    unitsRuntime: units,
+  }) => {
     const stateDir = tempDir('saved-models-')
     const signal = new AbortController().signal
-    const adapter = codex(ConfigProvider.fromEnvRecord({CODEX_HOME: tempDir('codex-home-')}))
+    const adapter = codex(ConfigProvider.fromEnvRecord({CODEX_HOME: tempDir('codex-home-')}), log)
     const listed = [{id: 'gpt-5.6-sol', name: 'GPT 5.6 Sol'}]
     const signedOut = () => Promise.reject(new Error('the CLI is signed out'))
-    const unlogged = {runFork: () => undefined}
+    const unlogged = linesRuntime()
 
     const first = await withSavedModels({...adapter, models: () => Promise.resolve(listed)}, stateDir, signal, unlogged)
     await expect(resolveHarnessModels(first.harness, {signal})).resolves.toEqual(listed)
     await first.settled()
 
-    const forked: Effect.Effect<void>[] = []
-    const failing = await withSavedModels({...adapter, models: signedOut}, stateDir, signal, {
-      runFork: (effect) => forked.push(effect),
-    })
+    const failing = await withSavedModels({...adapter, models: signedOut}, stateDir, signal, units.runtime)
     await expect(resolveHarnessModels(failing.harness, {signal})).resolves.toEqual(listed)
-    const logged: unknown[] = []
-    await Effect.runPromise(
-      Effect.all(forked, {discard: true}).pipe(
-        Effect.provide(Logger.layer([Logger.make(({message}) => logged.push(message))])),
-      ),
-    )
-    expect(logged).toEqual([
-      [
-        '[core] the model list could not be refreshed',
-        {harness: adapter.id, error: new Error('the CLI is signed out')},
-      ],
-    ])
     await failing.settled()
+    expect(await units.nextEvent()).toEqual(
+      expect.objectContaining({
+        action: 'harness.models-refresh',
+        level: 'error',
+        harness: adapter.id,
+        error: expect.objectContaining({
+          message: '[core] the model list could not be refreshed',
+          cause: expect.objectContaining({message: 'the CLI is signed out'}),
+        }),
+      }),
+    )
 
     const afterFailure = await withSavedModels({...adapter, models: signedOut}, stateDir, signal, unlogged)
     await expect(resolveHarnessModels(afterFailure.harness, {signal})).resolves.toEqual(listed)
@@ -45,7 +46,7 @@ describe('the saved model list', () => {
   })
 
   test('the engine lists no harness models when it starts', async () => {
-    const adapter = codex(ConfigProvider.fromEnvRecord({CODEX_HOME: tempDir('codex-home-')}))
+    const adapter = codex(ConfigProvider.fromEnvRecord({CODEX_HOME: tempDir('codex-home-')}), log)
     const listed = [{id: 'gpt-5.6-sol', name: 'GPT 5.6 Sol'}]
     const listings: string[] = []
     const recorded = {

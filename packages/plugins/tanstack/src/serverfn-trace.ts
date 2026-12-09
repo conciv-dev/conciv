@@ -2,6 +2,7 @@ import type * as Bundler from '@conciv/protocol/schema/bundler'
 import {Context, Effect, Layer, Option, Ref, Schema} from 'effect'
 import {uniqBy} from 'es-toolkit'
 import type {ServerFnTrace, ServerFnTraces} from './rpc.js'
+import {Log} from '@conciv/backend-plugin-api/effect'
 
 type RequestTraceDiagnostic = Extract<Bundler.Diagnostic, {kind: 'request-trace'}>
 
@@ -55,9 +56,7 @@ const make = Effect.fn('tanstack.serverFnTrace.make')(function* () {
   ) {
     const decoded = yield* decodeServerFn(segment).pipe(
       Effect.tapError((error) =>
-        Effect.logDebug('tanstack: undecodable server-function request').pipe(
-          Effect.annotateLogs({url: diagnostic.url, reason: error.message}),
-        ),
+        Log.debug('tanstack: undecodable server-function request', {url: diagnostic.url, reason: error.message}),
       ),
       Effect.option,
     )

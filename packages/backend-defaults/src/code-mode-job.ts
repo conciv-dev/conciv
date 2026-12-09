@@ -29,6 +29,8 @@ import {
   type ProgramEnd,
   type ProgramEvent,
 } from './codemode/program.js'
+import {Log} from '@internal/log'
+import {unit} from '@internal/log/server'
 
 export const CODE_MODE_HAND_OFF = Duration.seconds(10)
 
@@ -145,9 +147,7 @@ const storeStopped = (store: ProgramSave, at: number) => (live: LiveProgram) =>
       ),
     ),
     Effect.flatMap((row) => Effect.promise(() => store(live.sessionID, row))),
-    Effect.catchCause((cause) =>
-      Effect.logWarning('A Code Mode program could not store its row at engine stop', cause),
-    ),
+    Effect.catchCause((cause) => Log.warn('A Code Mode program could not store its row at engine stop', {cause})),
   )
 
 export const makeCodeModePrograms = Effect.fn('CodeModePrograms.make')(function* (
@@ -266,7 +266,7 @@ export function runCodeModeJob<Value>(ids: Maker, programs: CodeModePrograms, in
     const saveRow = (row: CodeModeProgram) =>
       Effect.promise(() => programs.save(sessionID, row)).pipe(
         Effect.uninterruptible,
-        Effect.catchCause((cause) => Effect.logWarning(`Code Mode script ${id} could not save its row`, cause)),
+        Effect.catchCause((cause) => Log.warn('a Code Mode script could not save its row', {programId: id, cause})),
       )
     const saver = yield* SubscriptionRef.changes(program).pipe(
       Stream.buffer({capacity: 1, strategy: 'sliding'}),
@@ -340,7 +340,10 @@ export function runCodeModeJob<Value>(ids: Maker, programs: CodeModePrograms, in
         const job = yield* jobs.background(id)
         if (job?.notificationID === undefined) return yield* settled
         yield* deliver(id, sessionID, (info) => Effect.succeed(notice(info))).pipe(
-          Effect.catchCause((cause) => Effect.logWarning(`Code Mode script ${id} could not reach its session`, cause)),
+          Effect.catchCause((cause) =>
+            Log.warn('a Code Mode script could not reach its session', {programId: id, cause}),
+          ),
+          unit('job.deliver', {fields: {jobId: id}}),
           Effect.forkIn(programs.scope),
         )
         return input.handedOff(id)

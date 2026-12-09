@@ -95,6 +95,7 @@ const primitives: Readonly<Partial<Record<string, Primitive>>> = {
   'checkbox-group': {name: 'checkbox'},
   'password-input': {held: [{key: 'visible', change: 'onVisibleChange'}]},
   drawer: {held: [{key: 'snapPoint', change: 'onSnapPointChange'}]},
+  'floating-panel': {held: [{key: 'size', change: 'onSizeChange', commit: 'onSizeChangeEnd'}]},
   select: {actions: [same('setOpen'), same('setValue'), clear]},
   editable: {actions: [same('setValue'), clear]},
   listbox: {actions: [same('setValue'), clear, same('selectAll')]},

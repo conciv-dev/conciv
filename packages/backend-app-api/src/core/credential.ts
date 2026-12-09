@@ -9,6 +9,7 @@ import * as Bus from './bus.js'
 import {EffectFlock} from '../util/effect-flock.js'
 import * as ErrorSummary from '../util/error-summary.js'
 import {CredentialTable} from './credential/sql.js'
+import {Log} from '@internal/log'
 
 export const Id = Credential.Id
 export type Id = Credential.Id
@@ -133,7 +134,7 @@ export const layer = Layer.effect(
         effect.pipe(
           Effect.catchCause((cause) => {
             const errors = summary(cause)
-            return Effect.logError(message, {...fields, errors}).pipe(
+            return Log.error('a credential operation failed', {...fields, detail: message, errors}).pipe(
               Effect.andThen(Effect.die(new Error(`${message}: ${errors.map((error) => error.type).join(', ')}`))),
             )
           }),
@@ -196,7 +197,7 @@ export const layer = Layer.effect(
         .get()
         .pipe(logFailure('credential update lookup failed', {credentialId: id}))
       if (!credential?.integrationId) {
-        yield* Effect.logWarning('credential update skipped', {credentialId: id, reason: 'credential_missing'})
+        yield* Log.warn('credential update skipped', {credentialId: id, reason: 'credential_missing'})
         return
       }
       if (updates.label === credential.label && updates.value === undefined) return
@@ -208,10 +209,10 @@ export const layer = Layer.effect(
         .get()
         .pipe(logFailure('credential update failed', {credentialId: id, integrationId: credential.integrationId}))
       if (!updated) {
-        yield* Effect.logWarning('credential update skipped', {credentialId: id, reason: 'credential_removed'})
+        yield* Log.warn('credential update skipped', {credentialId: id, reason: 'credential_removed'})
         return
       }
-      yield* Effect.logInfo('credential updated', {
+      yield* Log.info('credential updated', {
         credentialId: id,
         integrationId: credential.integrationId,
         valueChanged: updates.value !== undefined,
@@ -229,7 +230,7 @@ export const layer = Layer.effect(
             const current = yield* get(id)
             if (current?.value.type !== 'oauth') return undefined
             if (!input.stale(current.value, yield* Clock.currentTimeMillis)) {
-              yield* Effect.logInfo('credential refresh skipped', {credentialId: id, reason: 'already_refreshed'})
+              yield* Log.info('credential refresh skipped', {credentialId: id, reason: 'already_refreshed'})
               return current.value
             }
             const value = yield* input.refresh(current.value).pipe(Effect.timeout('30 seconds'))
@@ -239,10 +240,7 @@ export const layer = Layer.effect(
               !sameSecret(latest.value.access, current.value.access) ||
               !sameSecret(latest.value.refresh, current.value.refresh)
             ) {
-              yield* Effect.logWarning('credential refresh discarded', {
-                credentialId: id,
-                reason: 'changed_meanwhile',
-              })
+              yield* Log.warn('credential refresh discarded', {credentialId: id, reason: 'changed_meanwhile'})
               return latest.value
             }
             yield* update(id, {value})
@@ -287,7 +285,7 @@ export const layer = Layer.effect(
               integrationId: credential.integrationId,
             }),
           )
-        yield* Effect.logInfo('credential created', {
+        yield* Log.info('credential created', {
           credentialId: credential.id,
           integrationId: credential.integrationId,
           type: credential.value.type,
@@ -320,7 +318,7 @@ export const layer = Layer.effect(
           )
           .pipe(logFailure('credential activate failed', {credentialId: id}))
         if (integrationId) {
-          yield* Effect.logInfo('credential activated', {integrationId, credentialId: id})
+          yield* Log.info('credential activated', {integrationId, credentialId: id})
           yield* bus.publish(Event.Switched, {integrationId, credentialId: id}, {global: true})
         }
       }),
@@ -351,7 +349,7 @@ export const layer = Layer.effect(
           )
           .pipe(logFailure('credential remove failed', {credentialId: id}))
         if (!removed) return
-        yield* Effect.logInfo('credential removed', {
+        yield* Log.info('credential removed', {
           credentialId: id,
           integrationId: removed.integrationId,
           active: removed.switched,

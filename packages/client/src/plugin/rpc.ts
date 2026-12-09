@@ -1,4 +1,5 @@
-import {log} from 'evlog'
+import {Effect} from 'effect'
+import {Log} from '@internal/log'
 import type {EngineClient} from '../connection/rpc-client.js'
 import {z} from 'zod'
 import type * as Rpc from '@conciv/protocol/schema/rpc'
@@ -181,24 +182,26 @@ export function makeRpc(
                 try {
                   await handler(event)
                 } catch (error) {
-                  log.error({
-                    action: 'plugin',
-                    message: 'an rpc event handler failed',
-                    plugin: definition.id,
-                    event: name,
-                    error,
-                  })
+                  Effect.runFork(
+                    Log.error('an rpc event handler failed', {
+                      action: 'plugin',
+                      plugin: definition.id,
+                      event: name,
+                      cause: error,
+                    }),
+                  )
                 }
               }
             }
             void deliver().catch((error: unknown) =>
-              log.error({
-                action: 'plugin',
-                message: 'the rpc event subscription failed',
-                plugin: definition.id,
-                event: name,
-                error,
-              }),
+              Effect.runFork(
+                Log.error('the rpc event subscription failed', {
+                  action: 'plugin',
+                  plugin: definition.id,
+                  event: name,
+                  cause: error,
+                }),
+              ),
             )
             return () => controller.abort()
           },

@@ -29,6 +29,7 @@ import {
 import type {CanvasBackground} from './stores.js'
 import {useWhiteboardRuntime} from './solid-runtime.js'
 import {canvasErrors} from './errors/canvas-errors.js'
+import {Log} from '@conciv/frontend-plugin-api'
 
 const CAPTURE_NEVER: CaptureUpdateActionType = 'NEVER'
 const PENDING_REMOVE_RETRY_MS = 100
@@ -76,9 +77,7 @@ export function Island(props: {
   const runtime = useWhiteboardRuntime()
   const reportMountError = (error: unknown): void =>
     void runtime.runFork(
-      Effect.logError('the excalidraw canvas failed to mount', error).pipe(
-        Effect.annotateLogs({plugin: 'whiteboard', surface: 'canvas'}),
-      ),
+      Log.error('the excalidraw canvas failed to mount', {plugin: 'whiteboard', surface: 'canvas', cause: error}),
     )
   let container: HTMLDivElement | undefined
   const islandScope = runtime.runSync(Scope.make())

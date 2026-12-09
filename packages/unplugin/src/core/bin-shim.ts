@@ -19,7 +19,7 @@ export async function installConcivBinShim(stateDir: string): Promise<string> {
     await mkdir(binDir, {recursive: true})
     await linkConcivBin(binDir)
   } catch (error) {
-    log.error({action: 'unplugin', message: 'could not link the conciv command', path: binDir, error})
+    log.error({message: 'could not link the conciv command', action: 'unplugin', path: binDir, error})
   }
   return `${binDir}${delimiter}${process.env.PATH ?? ''}`
 }

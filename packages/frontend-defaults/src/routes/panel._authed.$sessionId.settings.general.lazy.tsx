@@ -1,8 +1,11 @@
 import {createLazyFileRoute} from '@tanstack/solid-router'
-import type {JSX} from 'solid-js'
+import {Show, type JSX} from 'solid-js'
 import {SKIN_NAMES} from '@conciv/ui-kit-system'
 import type {LogLevel} from '@conciv/types/config-types'
 import {useHostTheme, usePreferences} from '../app/context.js'
+import {usePanelChrome} from '../app/panel-chrome.js'
+import {POSITIONS, chooseDock, readPosition} from '../shell/panel/position-menu.js'
+import {SelectRow} from '../settings/setting-fields.js'
 import {PreferencesForm} from '../settings/preferences-form.js'
 import {Group} from '@internal/frontend-app-api/plugin/settings-layout'
 import {PluginSettingsSections} from '../runtime/plugin/settings-page-view.js'
@@ -19,6 +22,8 @@ const CHAT_WIDTHS = [
   {value: 'centered', label: 'Centered'},
   {value: 'focused', label: 'Focused'},
 ]
+
+const PANEL_POSITIONS = POSITIONS.map((position) => ({value: position.value, label: position.label}))
 
 const LOG_LEVELS: readonly {value: LogLevel; label: string}[] = [
   {value: 'off', label: 'Off'},
@@ -39,6 +44,7 @@ export const Route = createLazyFileRoute('/panel/_authed/$sessionId/settings/gen
 function GeneralSettings(): JSX.Element {
   const theme = useHostTheme()
   const preferences = usePreferences()
+  const place = usePanelChrome().place
   const launchers = () =>
     preferences.launcher() === 'native' ? [{value: 'native', label: 'Native'}, ...WEB_LAUNCHERS] : WEB_LAUNCHERS
   return (
@@ -95,6 +101,14 @@ function GeneralSettings(): JSX.Element {
                 <field.SwitchField label="Close on outside click" hint="Clicking the page closes the panel." />
               )}
             </form.AppField>
+            <Show when={place.positionable()}>
+              <SelectRow
+                label="Position"
+                options={PANEL_POSITIONS}
+                value={readPosition(place)}
+                onValueChange={(value) => chooseDock({place, value})}
+              />
+            </Show>
           </Group>
           <Group title="Logs" description="What conciv records while it runs">
             <form.AppField name="logLevel">

@@ -23,7 +23,7 @@ function createStateDirNow(stateDir: string): void {
   try {
     writeFileSync(ignoreFile, STATE_GITIGNORE, {flag: 'wx'})
   } catch (error) {
-    log.error({action: 'unplugin', message: 'could not write the state folder ignore file', path: ignoreFile, error})
+    log.error({message: 'could not write the state folder ignore file', action: 'unplugin', path: ignoreFile, error})
   }
 }
 
@@ -34,8 +34,8 @@ function writeWidgetClient(
   const {askedPort, port, logs} = client
   if (!isEnginePort(port)) {
     log.error({
-      action: 'unplugin',
       message: 'the engine port must be an integer from 1 to 65535, so the page gets no widget',
+      action: 'unplugin',
       port: String(port),
     })
     return undefined
@@ -44,18 +44,18 @@ function writeWidgetClient(
   const path = join(stateDir, `widget-client.${String(askedPort)}.gen.js`)
   const source = [
     `import {startConcivWidget} from '${WIDGET_START_SPECIFIER}'`,
-    `startConcivWidget(${String(port)}, ${JSON.stringify(logs.level)}, ${JSON.stringify(logs.redact)})`,
+    `startConcivWidget(${String(port)}, ${JSON.stringify(logs.redact)})`,
     '',
   ].join('\n')
   try {
     createStateDirNow(stateDir)
     writeFileSync(path, source, 'utf8')
   } catch (error) {
-    const cause = error instanceof Error ? error.message : String(error)
     log.error({
+      message: 'could not write the widget client, so the page gets no widget',
       action: 'unplugin',
-      message: `could not write the widget client, so the page gets no widget: ${cause}`,
       path,
+      error,
     })
     return undefined
   }
@@ -130,7 +130,7 @@ export function createConcivUnplugin(builtins: Builtins = {}): UnpluginInstance<
           (engine) => engine.stop(),
           () => undefined,
         )
-        .catch((error: unknown) => log.error({action: 'unplugin', message: 'stopping the engine failed', error}))
+        .catch((error: unknown) => log.error({message: 'stopping the engine failed', action: 'unplugin', error}))
         .then(() => {
           state.slot = {stage: 'idle'}
         })

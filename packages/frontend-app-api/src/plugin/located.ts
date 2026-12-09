@@ -1,4 +1,4 @@
-import {log} from 'evlog'
+import {useLog} from '@conciv/frontend-plugin-api/host'
 import {batch, createEffect, createMemo, createSignal, getOwner, onCleanup, untrack} from 'solid-js'
 import type {SessionRef} from '@conciv/frontend-plugin-api'
 import {same} from '../persistence/equality'
@@ -12,6 +12,7 @@ import {
 } from './located-machine'
 
 export function createLocatedWrites() {
+  const log = useLog()
   const [writesState, setWritesState] = createSignal(createLocatedWritesState())
   const refs = new Map<string, SessionRef>()
   const timers = new Map<number, ReturnType<typeof setTimeout>>()
@@ -24,7 +25,7 @@ export function createLocatedWrites() {
     next.effects.forEach((effect) => {
       if (effect.type === 'run')
         return void Promise.try(effect.run).catch((cause: unknown) =>
-          log.error({action: 'plugin', message: 'a located write failed', error: cause}),
+          log.error({message: 'a located write failed', action: 'plugin', error: cause}),
         )
 
       if (effect.type === 'drain')

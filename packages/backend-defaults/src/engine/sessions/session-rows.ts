@@ -28,16 +28,18 @@ import type {
 } from '@conciv/types/harness-types'
 import {SessionId as SessionIdMaker} from '@conciv/protocol/schema/session-id'
 import {anchorKey, chatMetadata, chatRuns, TRANSCRIPT_NAMESPACE} from '../../db/run-schema.js'
-import {drafts} from '../../db/schema.js'
+import {drafts, markers} from '../../db/schema.js'
+import {MarkerId} from '../../marker-id.js'
+import type {UsageSnapshot} from '@conciv/types/usage-types'
 import {sessions} from '@conciv/backend-app-api/core/session/sql'
-import type {ConcivDb} from '../../db/connection.js'
+import type {ConcivDb, RowStore} from '../../db/connection.js'
 import {realpathOrSelf, sameCwd} from '@conciv/harness/cwd'
 import {pageAfter} from '@conciv/harness/page'
 import type {EngineRuntime} from '../lib/logging.js'
 import {engineRuntimeErrors} from '@conciv/errors'
+import {Log} from '@internal/log'
 
-export type RowScope = {
-  db: ConcivDb
+export type RowScope = RowStore & {
   harnessKind: string
   cwd: string
   publishCreated: (born: SessionRecord) => Promise<void>
@@ -86,19 +88,19 @@ export function storedSessionRules(db: ConcivDb, id: SessionId) {
     .pipe(Effect.map((row) => (row === undefined ? null : decodeStoredRules(row.permissions))))
 }
 
-export async function rowById(db: ConcivDb, id: SessionId): Promise<SessionRecord | null> {
-  const rows = await Effect.runPromise(db.select(sessionColumns).from(sessions).where(eq(sessions.id, id)))
+export async function rowById(store: RowStore, id: SessionId): Promise<SessionRecord | null> {
+  const rows = await store.run(store.db.select(sessionColumns).from(sessions).where(eq(sessions.id, id)))
   return rows[0] ? sessionRecord(rows[0]) : null
 }
 
-export async function currentRow(db: ConcivDb, id: SessionId): Promise<SessionRecord | null> {
-  const row = await Effect.runPromise(db.select(sessionColumns).from(sessions).where(eq(sessions.id, id)).get())
+export async function currentRow(store: RowStore, id: SessionId): Promise<SessionRecord | null> {
+  const row = await store.run(store.db.select(sessionColumns).from(sessions).where(eq(sessions.id, id)).get())
   return row === undefined ? null : sessionRecord(row)
 }
 
-export async function rowByNativeRef(db: ConcivDb, ref: NativeSessionRef): Promise<SessionRecord | null> {
-  const rows = await Effect.runPromise(
-    db
+export async function rowByNativeRef(store: RowStore, ref: NativeSessionRef): Promise<SessionRecord | null> {
+  const rows = await store.run(
+    store.db
       .select(sessionColumns)
       .from(sessions)
       .where(
@@ -120,7 +122,7 @@ function freshRecord(input: FreshRowInput): SessionRecord {
 }
 
 async function insertBorn(scope: RowScope, record: SessionRecord): Promise<void> {
-  const born = await Effect.runPromise(
+  const born = await scope.run(
     scope.db
       .insert(sessions)
       .values(record)
@@ -156,22 +158,22 @@ async function claimNativeRow(
     updatedAt: now,
   })
   await insertBorn(scope, record)
-  const settled = await rowByNativeRef(scope.db, ref)
+  const settled = await rowByNativeRef(scope, ref)
   if (settled === null) throw engineRuntimeErrors.NATIVE_ROW_VANISHED({nativeId: ref.nativeId})
   return settled
 }
 
-export const nativeIdFor = async (db: ConcivDb, id: SessionId): Promise<HarnessSessionId | null> =>
-  (await rowById(db, id))?.harnessSessionId ?? null
+export const nativeIdFor = async (store: RowStore, id: SessionId): Promise<HarnessSessionId | null> =>
+  (await rowById(store, id))?.harnessSessionId ?? null
 
 export async function recordNativeId(
-  db: ConcivDb,
+  store: RowStore,
   id: SessionId,
   harnessKind: string,
   nativeId: HarnessSessionId,
 ): Promise<void> {
-  await Effect.runPromise(
-    db
+  await store.run(
+    store.db
       .update(sessions)
       .set({harnessSessionId: nativeId, updatedAt: Date.now()})
       .where(and(eq(sessions.id, id), eq(sessions.harnessKind, harnessKind))),
@@ -179,7 +181,7 @@ export async function recordNativeId(
 }
 
 export async function ensureRow(scope: RowScope, id: SessionId): Promise<void> {
-  if (await rowById(scope.db, id)) return
+  if (await rowById(scope, id)) return
   await createRow(scope, {
     id,
     harnessSessionId: null,
@@ -198,7 +200,7 @@ const LATEST_ROW_WINDOW = 50
 const cwdSpellings = (cwd: string): string[] => [...new Set([cwd, realpathOrSelf(cwd)])]
 
 async function latestRow(scope: RowScope): Promise<SessionRecord | null> {
-  const rows = await Effect.runPromise(
+  const rows = await scope.run(
     scope.db
       .select(sessionColumns)
       .from(sessions)
@@ -214,7 +216,7 @@ async function latestRow(scope: RowScope): Promise<SessionRecord | null> {
 
 export async function resolveRow(scope: RowScope, body: {id?: string}): Promise<{sessionId: SessionId} | null> {
   if (body.id && isSessionId(body.id)) {
-    const existing = await rowById(scope.db, body.id)
+    const existing = await rowById(scope, body.id)
     if (existing) return existing.deletedAt === null ? {sessionId: existing.id} : null
     await ensureRow(scope, body.id)
     return {sessionId: body.id}
@@ -222,7 +224,7 @@ export async function resolveRow(scope: RowScope, body: {id?: string}): Promise<
   const nativeId = HarnessSessionIdSchema.safeParse(body.id)
   if (nativeId.success) {
     const ref: NativeSessionRef = {harnessKind: scope.harnessKind, cwd: scope.cwd, nativeId: nativeId.data}
-    const wrapped = await rowByNativeRef(scope.db, ref)
+    const wrapped = await rowByNativeRef(scope, ref)
     if (wrapped) return wrapped.deletedAt === null ? {sessionId: wrapped.id} : null
     const claimed = await claimNativeRow(scope, ref, 'external')
     return {sessionId: claimed.id}
@@ -235,35 +237,33 @@ export async function resolveRow(scope: RowScope, body: {id?: string}): Promise<
 }
 
 export async function openNativeRow(scope: RowScope, ref: NativeSessionRef): Promise<{sessionId: SessionId} | null> {
-  const existing = await rowByNativeRef(scope.db, ref)
+  const existing = await rowByNativeRef(scope, ref)
   if (existing) return existing.deletedAt === null ? {sessionId: existing.id} : null
   const claimed = await claimNativeRow(scope, ref, 'external')
   return {sessionId: claimed.id}
 }
 
-export async function tombstoneRow(db: ConcivDb, id: SessionId): Promise<void> {
-  await Effect.runPromise(
-    db.update(sessions).set({deletedAt: Date.now(), updatedAt: Date.now()}).where(eq(sessions.id, id)),
+export async function tombstoneRow(store: RowStore, id: SessionId): Promise<void> {
+  await store.run(
+    store.db.update(sessions).set({deletedAt: Date.now(), updatedAt: Date.now()}).where(eq(sessions.id, id)),
   )
 }
 
-export async function restoreRow(db: ConcivDb, id: SessionId): Promise<void> {
-  await Effect.runPromise(db.update(sessions).set({deletedAt: null, updatedAt: Date.now()}).where(eq(sessions.id, id)))
+export async function restoreRow(store: RowStore, id: SessionId): Promise<void> {
+  await store.run(store.db.update(sessions).set({deletedAt: null, updatedAt: Date.now()}).where(eq(sessions.id, id)))
 }
 
-export async function setPermissions(db: ConcivDb, id: SessionId, rules: PermissionRule[]): Promise<void> {
-  await Effect.runPromise(
-    db.update(sessions).set({permissions: rules, updatedAt: Date.now()}).where(eq(sessions.id, id)),
-  )
+export async function setPermissions(store: RowStore, id: SessionId, rules: PermissionRule[]): Promise<void> {
+  await store.run(store.db.update(sessions).set({permissions: rules, updatedAt: Date.now()}).where(eq(sessions.id, id)))
 }
 
-export async function setMetadata(db: ConcivDb, id: SessionId, metadata: SessionMetadata): Promise<void> {
-  await Effect.runPromise(db.update(sessions).set({metadata, updatedAt: Date.now()}).where(eq(sessions.id, id)))
+export async function setMetadata(store: RowStore, id: SessionId, metadata: SessionMetadata): Promise<void> {
+  await store.run(store.db.update(sessions).set({metadata, updatedAt: Date.now()}).where(eq(sessions.id, id)))
 }
 
 export async function ensureAgentRow(scope: RowScope, nativeId: HarnessSessionId): Promise<SessionRecord> {
   const ref: NativeSessionRef = {harnessKind: scope.harnessKind, cwd: scope.cwd, nativeId}
-  const existing = await rowByNativeRef(scope.db, ref)
+  const existing = await rowByNativeRef(scope, ref)
   if (existing) return existing
   return claimNativeRow(scope, ref, 'agent')
 }
@@ -284,7 +284,7 @@ export async function mintExternalRow(scope: RowScope): Promise<SessionId> {
 }
 
 export async function anonymousExternalRow(scope: RowScope): Promise<SessionId> {
-  const rows = await Effect.runPromise(
+  const rows = await scope.run(
     scope.db
       .select(sessionColumns)
       .from(sessions)
@@ -305,9 +305,9 @@ export async function anonymousExternalRow(scope: RowScope): Promise<SessionId> 
   return mintExternalRow(scope)
 }
 
-export async function recordActivity(db: ConcivDb, sessionId: SessionId, title: string, at: number): Promise<void> {
-  await Effect.runPromise(
-    db
+export async function recordActivity(store: RowStore, sessionId: SessionId, title: string, at: number): Promise<void> {
+  await store.run(
+    store.db
       .update(sessions)
       .set({
         updatedAt: sql`max(${sessions.updatedAt}, ${at})`,
@@ -317,16 +317,16 @@ export async function recordActivity(db: ConcivDb, sessionId: SessionId, title: 
   )
 }
 
-export async function sweepEmptyRows(db: ConcivDb): Promise<void> {
-  await Effect.runPromise(
-    db.delete(sessions).where(
+export async function sweepEmptyRows(store: RowStore): Promise<void> {
+  await store.run(
+    store.db.delete(sessions).where(
       and(
         inArray(sessions.origin, ['chat', 'external']),
         isNull(sessions.harnessSessionId),
         isNull(sessions.title),
         isNull(sessions.deletedAt),
         notExists(
-          db
+          store.db
             .select({sessionId: drafts.sessionId})
             .from(drafts)
             .where(
@@ -350,13 +350,13 @@ const EARLIER_NATIVES_NAMESPACE = 'conciv.session.earlierNatives'
 const EarlierNativesSchema = z.array(z.object({harnessKind: z.string(), nativeId: HarnessSessionIdSchema})).catch([])
 
 export async function switchRowHarness(
-  db: ConcivDb,
+  store: RowStore,
   id: SessionId,
   harnessKind: string,
   model: string | null,
 ): Promise<void> {
-  await Effect.runPromise(
-    db.transaction((tx) =>
+  await store.run(
+    store.db.transaction((tx) =>
       Effect.gen(function* () {
         const outgoing = yield* tx
           .select({harnessKind: sessions.harnessKind, nativeId: sessions.harnessSessionId})
@@ -397,7 +397,7 @@ export type NativePage = {harnessKind: string; page: HarnessSessionPage; found?:
 const NOT_FOUND: Found = {excerpt: null, matched: []}
 
 type MetaContext = {
-  db: ConcivDb
+  store: RowStore
   running: ReadonlySet<string>
 }
 
@@ -433,7 +433,7 @@ export async function listSessionMetas(
   const merged = pageAfter(covered, input.page, (entry) => entry.cursor)
   const listed = await listedSessions(merged.items, input)
   const lastRuns = await lastRunStarts(
-    input.db,
+    input.store,
     listed.map((session) => session.row.id),
   )
   return {
@@ -448,14 +448,14 @@ export async function listSessionMetas(
 }
 
 export async function buildSessionMeta(context: MetaContext, session: ListedSession): Promise<SessionMeta> {
-  const lastRuns = await lastRunStarts(context.db, [session.row.id])
+  const lastRuns = await lastRunStarts(context.store, [session.row.id])
   return rowMeta(session, context, lastRuns[session.row.id] ?? null)
 }
 
-async function lastRunStarts(db: ConcivDb, sessionIds: readonly string[]): Promise<Record<string, number>> {
+async function lastRunStarts(store: RowStore, sessionIds: readonly string[]): Promise<Record<string, number>> {
   if (sessionIds.length === 0) return {}
-  const newest = await Effect.runPromise(
-    db
+  const newest = await store.run(
+    store.db
       .select({threadId: chatRuns.threadId, startedAt: max(chatRuns.startedAt)})
       .from(chatRuns)
       .where(inArray(chatRuns.threadId, [...sessionIds]))
@@ -482,8 +482,8 @@ async function concivOnlyEntries(
   input: SessionListInput,
 ): Promise<{entries: PageEntry[]; next: HarnessListCursor | null}> {
   const after = input.page.after
-  const rows = await Effect.runPromise(
-    input.db
+  const rows = await input.store.run(
+    input.store.db
       .select(sessionColumns)
       .from(sessions)
       .where(
@@ -564,8 +564,8 @@ function olderThan(cursor: HarnessListCursor, other: HarnessListCursor): boolean
 async function currentOwners(input: SessionListInput, natives: NativeSession[]): Promise<Map<string, SessionRecord>> {
   if (natives.length === 0) return new Map()
   const homes = resolveHomes(natives, input)
-  const rows = await Effect.runPromise(
-    input.db
+  const rows = await input.store.run(
+    input.store.db
       .select(sessionColumns)
       .from(sessions)
       .where(
@@ -593,8 +593,8 @@ async function earlierOwners(input: SessionListInput, natives: NativeSession[]):
   if (natives.length === 0) return new Map()
   const wanted = new Set(natives.map(buildNativeKey))
   const nativeId = sql`json_extract(earlier.value, '$.nativeId')`
-  const found = await Effect.runPromise(
-    input.db.all(
+  const found = await input.store.run(
+    input.store.db.all(
       sql`select ${chatMetadata.key} as ownerId, json_extract(earlier.value, '$.harnessKind') as harnessKind, ${nativeId} as nativeId from ${chatMetadata}, json_each(${chatMetadata.valueJson}) as earlier where ${eq(chatMetadata.namespace, EARLIER_NATIVES_NAMESPACE)} and ${inArray(
         nativeId,
         natives.map(({meta}) => meta.id),
@@ -605,8 +605,8 @@ async function earlierOwners(input: SessionListInput, natives: NativeSession[]):
     (claim) => wanted.has(nativeKey(claim.harnessKind, claim.nativeId)),
   )
   if (claims.length === 0) return new Map()
-  const ownerRows = await Effect.runPromise(
-    input.db
+  const ownerRows = await input.store.run(
+    input.store.db
       .select(sessionColumns)
       .from(sessions)
       .where(
@@ -651,7 +651,7 @@ function isListed(row: SessionRecord, input: SessionListInput): boolean {
 async function materializedRow(native: NativeSession, input: SessionListInput): Promise<SessionRecord | null> {
   const cwd = resolveHome(native, input)
   const scope: RowScope = {
-    db: input.db,
+    ...input.store,
     harnessKind: native.harnessKind,
     cwd,
     publishCreated: input.publishCreated,
@@ -663,7 +663,7 @@ async function materializedRow(native: NativeSession, input: SessionListInput): 
     nativeId: native.meta.id,
   })
   if (opened === null) return null
-  const row = await rowById(input.db, opened.sessionId)
+  const row = await rowById(input.store, opened.sessionId)
   if (row === null) throw engineRuntimeErrors.LISTED_ROW_VANISHED({sessionId: opened.sessionId})
   return row
 }
@@ -687,8 +687,9 @@ function validRows<T>(schema: z.ZodType<T>, rows: unknown[], what: string, runti
     .map((row) => schema.safeParse(row))
     .filter((parsed) => {
       if (!parsed.success)
-        runtime.runFork(
-          Effect.logError('[core] a row failed its schema and is left out of the listing', {what, error: parsed.error}),
+        runtime.logInUnit(
+          'sessions.list',
+          Log.error('[core] a row failed its schema and is left out of the listing', {what, cause: parsed.error}),
         )
       return parsed.success
     })
@@ -727,4 +728,14 @@ function rowFacts(
 function readNativeRef(row: SessionRecord): NativeSessionRef | null {
   if (!row.harnessSessionId) return null
   return {harnessKind: row.harnessKind, cwd: row.cwd, nativeId: row.harnessSessionId}
+}
+
+export async function markNew(scope: RowScope, sessionId: SessionId): Promise<void> {
+  await scope.run(
+    scope.db.insert(markers).values({id: MarkerId.create(scope.ids), sessionId, afterMessageId: null, kind: 'new'}),
+  )
+}
+
+export async function recordSessionUsage(store: RowStore, sessionId: SessionId, usage: UsageSnapshot): Promise<void> {
+  await store.run(store.db.update(sessions).set({usage, updatedAt: Date.now()}).where(eq(sessions.id, sessionId)))
 }

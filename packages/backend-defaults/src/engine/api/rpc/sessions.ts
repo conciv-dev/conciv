@@ -42,6 +42,7 @@ import {os, type ChatContext, type EngineRpcContext, type RpcDeps} from './mount
 import {inSpan} from '../../../ai.js'
 import {causeFrom, engineErrors, harnessErrors} from '@conciv/errors'
 import type {EvlogError} from 'evlog'
+import {Log} from '@internal/log'
 
 async function loadNativePage(
   chat: ChatContext,
@@ -56,10 +57,11 @@ async function loadNativePage(
     )
     return {harnessKind: harness.id, page: listed}
   } catch (error) {
-    chat.runtime.runFork(
-      Effect.logError('[core] listing the native sessions failed, its sessions list from their rows', {
+    chat.runtime.logInUnit(
+      'sessions.list',
+      Log.error('[core] listing the native sessions failed, its sessions list from their rows', {
         harness: harness.id,
-        error,
+        cause: error,
       }),
     )
     return null
@@ -76,8 +78,9 @@ async function loadNativeMeta(chat: ChatContext, row: SessionRecord): Promise<Ha
     )
     return meta ?? undefined
   } catch (error) {
-    chat.runtime.runFork(
-      Effect.logError('[core] reading a native session failed', {harness: row.harnessKind, nativeId, error}),
+    chat.runtime.logInUnit(
+      'sessions.list',
+      Log.error('[core] reading a native session failed', {harness: row.harnessKind, nativeId, cause: error}),
     )
     return undefined
   }
@@ -96,7 +99,7 @@ async function loadTranscriptTail(
 ): Promise<TranscriptPage | null> {
   const history = chat.harnesses.find((harness) => harness.id === harnessKind)?.history
   if (history === undefined)
-    return loadSavedPage(chat, await rowByNativeRef(chat.db, {harnessKind, cwd, nativeId}), options)
+    return loadSavedPage(chat, await rowByNativeRef(chat.rows, {harnessKind, cwd, nativeId}), options)
   if (history.withinProject && !(await history.withinProject(cwd, nativeId))) return null
   try {
     const page = await inSpan(chat.tracer, 'Sessions.readTranscriptTail', {'conciv.harness.id': harnessKind}, () =>
@@ -105,8 +108,9 @@ async function loadTranscriptTail(
     return nullWhenFirstPageEmpty(page, options.before)
   } catch (error) {
     if (options.signal?.aborted) throw error
-    chat.runtime.runFork(
-      Effect.logError('[core] previewing a native session failed', {harness: harnessKind, nativeId, error}),
+    chat.runtime.logInUnit(
+      'sessions.list',
+      Log.error('[core] previewing a native session failed', {harness: harnessKind, nativeId, cause: error}),
     )
     return null
   }
@@ -133,9 +137,9 @@ async function listedPages(chat: ChatContext, page: HarnessListPage): Promise<Na
 type ListedHit = Omit<SessionHit, 'resume'>
 
 export async function rpcSessionMeta(chat: ChatContext, sessionId: SessionId): Promise<SessionMeta | null> {
-  const row = await rowById(chat.db, sessionId)
+  const row = await rowById(chat.rows, sessionId)
   if (!row) return null
-  const context = {db: chat.db, running: await chat.plane.running()}
+  const context = {store: chat.rows, running: await chat.plane.running()}
   return buildSessionMeta(context, {row, native: await loadNativeMeta(chat, row)})
 }
 
@@ -148,7 +152,7 @@ async function sessionPage(
 ): Promise<{sessions: ListedHit[]; next: HarnessListCursor | null}> {
   const page: HarnessListPage = {after: input.cursor ?? null, limit: input.limit - returned.length}
   const listed = await listSessionMetas({
-    db: chat.db,
+    store: chat.rows,
     cwd: chat.cwd,
     publishCreated: chat.rows.publishCreated,
     ids: chat.rows.ids,
@@ -193,8 +197,7 @@ export function buildHarnessMeta(harness: HarnessAdapter): HarnessMeta {
 
 function recoverWith<A>(harness: HarnessAdapter, fallback: A) {
   return (error: EvlogError) =>
-    Effect.logWarning(`[core] ${error.message}`).pipe(
-      Effect.annotateLogs({harness: harness.id, error}),
+    Log.warn('[core] a harness session read failed, using the fallback', {harness: harness.id, cause: error}).pipe(
       Effect.as(fallback),
     )
 }
@@ -258,7 +261,7 @@ const sameEffort = (effort: ReasoningEffort | null) =>
 
 async function ensuredRow(chat: ChatContext, sessionId: SessionId): Promise<SessionRecord | null> {
   await ensureRow(chat.rows, sessionId)
-  return rowById(chat.db, sessionId)
+  return rowById(chat.rows, sessionId)
 }
 
 export function switchSessionModel(
@@ -338,7 +341,6 @@ export function searchedSessionPage(
 
 export function sessionsRouter(deps: RpcDeps): ContractedRouter<typeof contract.sessions, EngineRpcContext> {
   const chat = deps.chat
-  const db = chat.db
   const scope = chat.rows
   const search = deps.search
   return {
@@ -370,7 +372,7 @@ export function sessionsRouter(deps: RpcDeps): ContractedRouter<typeof contract.
         const options = {limit: input.limit, before: input.before, signal}
         const page = yield* Effect.promise(async () =>
           'sessionId' in input
-            ? loadSavedPage(chat, await rowById(db, input.sessionId), options)
+            ? loadSavedPage(chat, await rowById(scope, input.sessionId), options)
             : loadTranscriptTail(chat, input.harness, input.nativeId, input.cwd ?? chat.cwd, options),
         )
         if (page === null) return yield* Effect.fail(engineErrors.NOT_FOUND())
@@ -404,14 +406,14 @@ export function sessionsRouter(deps: RpcDeps): ContractedRouter<typeof contract.
     ),
     restore: os.sessions.restore.handler(
       handlerGen(function* ({input}) {
-        yield* Effect.promise(() => restoreRow(db, input.sessionId))
+        yield* Effect.promise(() => restoreRow(scope, input.sessionId))
         return {sessionId: input.sessionId}
       }),
     ),
     rename: os.sessions.rename.handler(
       handlerGen(function* ({input}) {
         const outcome = yield* Effect.promise(() =>
-          renameSession({db, search, pluginHost: deps.pluginHost}, input.sessionId, input.title),
+          renameSession({store: scope, search, pluginHost: deps.pluginHost}, input.sessionId, input.title),
         )
         if (outcome === 'missing') return yield* Effect.fail(engineErrors.NOT_FOUND())
         return outcome
@@ -420,7 +422,10 @@ export function sessionsRouter(deps: RpcDeps): ContractedRouter<typeof contract.
     delete: os.sessions.delete.handler(
       handlerGen(function* ({input}) {
         yield* Effect.promise(() =>
-          deleteSession({db, plane: chat.plane, runtime: deps.runtime, pluginHost: deps.pluginHost}, input.sessionId),
+          deleteSession(
+            {store: scope, plane: chat.plane, runtime: deps.runtime, pluginHost: deps.pluginHost},
+            input.sessionId,
+          ),
         )
         return {ok: true as const}
       }),
@@ -443,7 +448,7 @@ export function sessionsRouter(deps: RpcDeps): ContractedRouter<typeof contract.
     ),
     switchHarness: os.sessions.switchHarness.handler(
       handlerGen(function* ({input}) {
-        const row = yield* Effect.promise(() => rowById(db, input.sessionId))
+        const row = yield* Effect.promise(() => rowById(scope, input.sessionId))
         if (!row) return yield* Effect.fail(engineErrors.NOT_FOUND())
         const target = chat.harnesses.find((harness) => harness.id === input.harnessId)
         if (!target) return yield* Effect.fail(engineErrors.UNKNOWN_HARNESS())
@@ -459,13 +464,13 @@ export function sessionsRouter(deps: RpcDeps): ContractedRouter<typeof contract.
             )
         }
         if (chat.plane.driving(input.sessionId)) return yield* Effect.fail(engineErrors.SESSION_RUNNING())
-        yield* Effect.promise(() => switchRowHarness(db, input.sessionId, target.id, model))
+        yield* Effect.promise(() => switchRowHarness(scope, input.sessionId, target.id, model))
         return {harnessId: target.id}
       }),
     ),
     compact: os.sessions.compact.handler(
       handlerGen(function* ({input}) {
-        const row = yield* Effect.promise(() => rowById(db, input.sessionId))
+        const row = yield* Effect.promise(() => rowById(scope, input.sessionId))
         if (row === null || row.deletedAt !== null) return yield* Effect.fail(engineErrors.NOT_FOUND())
         yield* Effect.promise(() => deps.runtime.forSession(input.sessionId).run.compact())
         return {ok: true as const}

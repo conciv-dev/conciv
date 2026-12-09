@@ -36,6 +36,7 @@
     "@conciv/ui-kit-system": "workspace:^",
     "@conciv/ui-kit-tap": "workspace:^",
     "@internal/frontend-app-api": "workspace:*",
+    "@internal/log": "workspace:*",
     "@internal/storage-history": "workspace:*",
     "@orpc/client": "catalog:",
     "@orpc/effect": "catalog:",
@@ -44,9 +45,12 @@
     "@solid-primitives/event-listener": "catalog:",
     "@solid-primitives/keyed": "catalog:",
     "@solid-primitives/media": "catalog:",
+    "@solid-primitives/memo": "catalog:",
     "@solid-primitives/mutation-observer": "^1.2.4",
     "@solid-primitives/resize-observer": "catalog:",
+    "@solid-primitives/spring": "catalog:",
     "@solid-primitives/storage": "catalog:",
+    "@solid-primitives/timer": "catalog:",
     "@standard-schema/spec": "catalog:",
     "@tanstack/hotkeys": "catalog:",
     "@tanstack/pacer": "catalog:",
@@ -54,6 +58,10 @@
     "@tanstack/solid-hotkeys": "catalog:",
     "@tanstack/solid-pacer": "catalog:",
     "@tanstack/solid-router": "catalog:",
+    "@zag-js/anatomy": "catalog:",
+    "@zag-js/core": "catalog:",
+    "@zag-js/dom-query": "catalog:",
+    "@zag-js/solid": "catalog:",
     "dom-accessibility-api": "catalog:",
     "effect": "catalog:",
     "es-toolkit": "catalog:",
@@ -92,6 +100,6 @@
     "vitest": "catalog:"
   },
   "conciv": {
-    "testBudget": 141
+    "testBudget": 148
   }
 }

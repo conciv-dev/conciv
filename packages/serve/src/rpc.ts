@@ -5,8 +5,8 @@ import {RPCHandler as WebsocketRPCHandler, type WebSocketLike} from '@orpc/serve
 import type {Context, MiddlewareHandler} from 'hono'
 import type {WSContext, WSEvents, WSMessageReceive} from 'hono/ws'
 import type {RPCHandlerCodecOptions, StandardHandlerOptions} from '@orpc/server/standard'
-import {EvlogHandlerPlugin, getEvlogLogger, type EvlogLoggerContext} from '@orpc/evlog'
-import type {DrainContext, RequestLogger} from 'evlog'
+import type {RequestLogger} from 'evlog'
+import {requestLogger, rpcEventsPlugin, type EvlogLoggerContext, type LogSettings} from '@internal/log/server'
 import {valid} from 'semver'
 import {z} from 'zod'
 import {serveErrors} from '@conciv/errors'
@@ -122,13 +122,16 @@ function abortedOnLeave(signal: AbortSignal | undefined): AbortSignal | undefine
 
 type RpcCallContext = (logger: RequestLogger | undefined) => Promise<object>
 
-type RpcHandlerSetup = {callContext?: RpcCallContext; drain?: (event: DrainContext) => void}
+type RpcHandlerSetup = {
+  callContext?: RpcCallContext
+  events?: LogSettings.RpcEvents
+}
 
 function rpcHandlerOptions(setup: RpcHandlerSetup, streams?: SocketStreams): RpcHandlerOptions {
-  const {callContext, drain} = setup
+  const {callContext} = setup
   return {
     errorStatusMap: ENGINE_ERROR_STATUS,
-    plugins: drain === undefined ? [] : [new EvlogHandlerPlugin<ServeContext>({drain, logAbort: true})],
+    plugins: [rpcEventsPlugin<ServeContext>(setup.events)],
     routingInterceptors: [
       async (options) =>
         options.next({
@@ -138,7 +141,7 @@ function rpcHandlerOptions(setup: RpcHandlerSetup, streams?: SocketStreams): Rpc
             ...options.context,
             headers: {...options.context.headers, ...options.request.headers},
             clientVersion: readClientVersion(options.request.headers),
-            ...(await callContext?.(getEvlogLogger(options.context))),
+            ...(await callContext?.(requestLogger(options.context))),
           },
         }),
     ],

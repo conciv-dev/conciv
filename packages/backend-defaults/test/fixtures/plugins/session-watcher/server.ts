@@ -7,31 +7,27 @@ export default Plugin.define({
     const idled = Promise.withResolvers<void>()
     const created: unknown[] = []
     const arrived = {next: Promise.withResolvers<void>()}
-    const watchCreated = async () => {
-      for await (const event of ctx.event.subscribe({types: ['session.created']})) {
-        created.push(event.data)
-        arrived.next.resolve()
-        arrived.next = Promise.withResolvers<void>()
-      }
-    }
-    watchCreated().catch((error: unknown) => arrived.next.reject(error))
+    await ctx.event.on(['session.created'], (event) => {
+      ctx.log.info({message: 'the watcher heard a session', sessionID: event.data.sessionID})
+      created.push(event.data)
+      arrived.next.resolve()
+      arrived.next = Promise.withResolvers<void>()
+    })
     const runs: string[] = []
     const ran = {next: Promise.withResolvers<void>()}
-    const watchRuns = async () => {
-      for await (const event of ctx.event.subscribe({
-        types: [
-          'session.execution.started',
-          'session.execution.succeeded',
-          'session.execution.failed',
-          'session.execution.interrupted',
-        ],
-      })) {
+    await ctx.event.on(
+      [
+        'session.execution.started',
+        'session.execution.succeeded',
+        'session.execution.failed',
+        'session.execution.interrupted',
+      ],
+      (event) => {
         runs.push(event.type)
         ran.next.resolve()
         ran.next = Promise.withResolvers<void>()
-      }
-    }
-    watchRuns().catch((error: unknown) => ran.next.reject(error))
+      },
+    )
     const heardRuns = async (count: number): Promise<string[]> => {
       while (runs.length < count) await ran.next.promise
       return [...runs]

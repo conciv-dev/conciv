@@ -1,6 +1,7 @@
 import {Effect} from 'effect'
 import type {ExcalidrawElementSkeleton} from '@excalidraw/excalidraw/data/transform'
 import {svgErrors} from './errors/svg-errors.js'
+import {Log} from '@conciv/frontend-plugin-api'
 
 type ConvertOptions = {x: number; y: number; width: number; roughness: number}
 type Origin = {x: number; y: number}
@@ -188,9 +189,7 @@ function buildPath(node: Element, context: ShapeContext): ExcalidrawElementSkele
       if (line) out.push(line)
     } catch (error) {
       Effect.runSync(
-        Effect.logError('svg path subpath skipped', error).pipe(
-          Effect.annotateLogs({plugin: 'whiteboard', element: node.id || node.tagName}),
-        ),
+        Log.error('svg path subpath skipped', {plugin: 'whiteboard', element: node.id || node.tagName, cause: error}),
       )
     }
   }

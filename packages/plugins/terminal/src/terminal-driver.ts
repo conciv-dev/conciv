@@ -4,6 +4,7 @@ import {catchORPCErrorCode, createEffectClient} from '@orpc/effect'
 import type {MountedSession} from '@conciv/frontend-plugin-api'
 import {initialTerminalRun, transitionTerminal} from './terminal-machine.js'
 import type {LiveTerminal, TerminalEffect, TerminalEvent, TerminalRun} from './terminal-machine.js'
+import {Log} from '@conciv/frontend-plugin-api'
 
 const BUSY_REFUSAL = 'The CLI is busy. Wait for it to finish, then try again.'
 const RESTART_FAILED = 'Couldn’t restart the terminal.'
@@ -49,7 +50,7 @@ export const runTerminal = Effect.fn('terminal.run')(function* (input: TerminalD
     removePty(session, live).pipe(
       Effect.matchEffect({
         onFailure: (cause) =>
-          Effect.logError('[terminal] removing the session terminal failed', cause).pipe(
+          Log.error('[terminal] removing the session terminal failed', {cause}).pipe(
             Effect.andThen(dispatch({type: 'restart.failed', message: restartMessage(cause)})),
           ),
         onSuccess: () => dispatch({type: 'restart.done'}),
@@ -90,7 +91,7 @@ export function followDeletedSessions(client: EventClient, forget: (sessionId: s
     ),
   )
   return events.pipe(
-    Stream.tapError((cause) => Effect.logWarning('[terminal] following deleted sessions failed', cause)),
+    Stream.tapError((cause) => Log.warn('[terminal] following deleted sessions failed', {cause})),
     Stream.retry(FOLLOW_RETRY),
     Stream.runForEach((event) =>
       Effect.sync(() => {

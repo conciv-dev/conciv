@@ -1,4 +1,5 @@
-import {log} from 'evlog'
+import {useLog} from '@conciv/frontend-plugin-api/host'
+import type {Log} from 'evlog'
 import type {AsyncStorage} from '@solid-primitives/storage'
 import {z} from 'zod'
 import {
@@ -55,6 +56,7 @@ export type DraftStore = AsyncStorage & {
   setDocument(key: string, document: unknown): Promise<void>
   keys(): Promise<string[]>
   clear(): Promise<void>
+  log: Log
 }
 const draftTextThreshold = 16 * 1024
 
@@ -104,6 +106,7 @@ async function detach(blob: Blob) {
 }
 
 export function createDraftStore(driver: Driver, options: {grace?: number} = {}): DraftStore {
+  const log = useLog()
   const grace = options.grace ?? retainedBlobGrace
   let retention = createDraftRetentionState()
   const timers = new Map<string, ReturnType<typeof setTimeout>>()
@@ -363,8 +366,8 @@ export function createDraftStore(driver: Driver, options: {grace?: number} = {})
 
     if (unrestored.length)
       log.error({
-        action: 'persistence',
         message: 'the draft references blobs with no bytes to restore',
+        action: 'persistence',
         key,
         blobs: unrestored,
       })
@@ -393,6 +396,7 @@ export function createDraftStore(driver: Driver, options: {grace?: number} = {})
   }
 
   return {
+    log,
     getItem: async (key) => {
       const revision = selectDocumentRevision(retention, storeId, key)
       const value = await driver.get(key)
@@ -402,8 +406,8 @@ export function createDraftStore(driver: Driver, options: {grace?: number} = {})
 
       if (!parsed.success) {
         log.error({
-          action: 'persistence',
           message: 'the draft is not a stored document, read as absent',
+          action: 'persistence',
           key,
           error: parsed.error,
         })
@@ -446,15 +450,17 @@ function split(text: string) {
 }
 
 export function openBrowserDraftStore(writable: () => boolean): DraftStore | undefined {
+  const log = useLog()
   try {
     return createBrowserDraftStore(writable)
   } catch (error) {
-    log.error({action: 'persistence', message: 'drafts stay engine-only', error})
+    log.error({message: 'drafts stay engine-only', action: 'persistence', error})
     return undefined
   }
 }
 
 function createBrowserDraftStore(writable: () => boolean): DraftStore {
+  const log = useLog()
   const request = indexedDB.open('conciv-drafts', 1)
   request.addEventListener('upgradeneeded', () => {
     request.result.createObjectStore('documents')
@@ -486,7 +492,7 @@ function createBrowserDraftStore(writable: () => boolean): DraftStore {
     request.addEventListener('error', () => reject(request.error))
   })
   db.catch((error: unknown) => {
-    log.error({action: 'persistence', message: 'the draft database did not open; drafts stay engine-only', error})
+    log.error({message: 'the draft database did not open; drafts stay engine-only', action: 'persistence', error})
   })
 
   const get = async (store: string, key: string) => {

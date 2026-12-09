@@ -10,6 +10,7 @@ import {Durable} from '../schema/durable-event-manifest.js'
 import * as SessionEvent from '@conciv/protocol/schema/session-event'
 import * as SessionLegacy from '../schema/session-legacy.js'
 import type {SessionId} from '@conciv/protocol/schema/session-id'
+import {Log} from '@internal/log'
 
 export type Subscriber<D extends Event.Definition = Event.Definition> = (event: Event.Payload<D>) => Effect.Effect<void>
 export type Unsubscribe = Effect.Effect<void>
@@ -359,7 +360,7 @@ export function configured(options?: Options) {
         Effect.suspend(() => observer(event)).pipe(
           Effect.catchCauseIf(
             (cause) => !Cause.hasInterrupts(cause),
-            (cause) => Effect.logError('Event listener failed', {eventID: event.id, eventType: event.type, cause}),
+            (cause) => Log.error('Event listener failed', {eventID: event.id, eventType: event.type, cause}),
           ),
         )
 

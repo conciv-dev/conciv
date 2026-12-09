@@ -138,7 +138,7 @@ export const startPlayground: StartPlayground = (options) => {
     .then(() => engine.ready)
     .then(() => settled(root))
     .then(() => options.onReady?.())
-    .catch((error: unknown) => console.error('[playground] the widget did not get ready', error))
+    .catch(reportError)
   const hostRouter = window.__TSR_ROUTER__
   const dispose = render(() => createComponent(ConcivApp, {platform}), container)
   window.__TSR_ROUTER__ = hostRouter
@@ -154,7 +154,7 @@ export const startPlayground: StartPlayground = (options) => {
     setSpeed: engine.setSpeed,
     start: (speed) => {
       engine.setSpeed(speed)
-      engine.play().catch((error: unknown) => console.error('[playground] the script stopped', error))
+      engine.play().catch(reportError)
     },
   }
 }

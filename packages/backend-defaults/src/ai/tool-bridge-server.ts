@@ -19,9 +19,9 @@ import {z} from 'zod'
 import {imageBlocks, imagesIn, withoutImages} from '@conciv/types/chat-message-types'
 import type {HarnessPermissionAsk, HarnessPermissionVerdict} from '@conciv/types/harness-types'
 import {inSpan, type SpanAttributes, type Tracer} from './spans.js'
-import {Effect} from 'effect'
 import type {EngineRuntime} from '../engine/lib/logging.js'
 import {aiErrors} from '@conciv/errors'
+import {Log} from '@internal/log'
 
 export type AskPermission = (
   threadId: string,
@@ -193,7 +193,7 @@ async function provisionToolServer(
         permission: promptPermission(options.permission, ask, options.threadId, signal, tracer),
       })
     answer(coreFor, request, response, tracer).catch((error: unknown) => {
-      runtime.runFork(Effect.logError('[ai] the tool bridge request failed', {error}))
+      runtime.logInUnit('tool-bridge.request', Log.error('[ai] the tool bridge request failed', {cause: error}))
       if (!response.headersSent) response.writeHead(500)
       response.end()
     })

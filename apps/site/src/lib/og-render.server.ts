@@ -43,7 +43,7 @@ export async function renderOgImageResponse(
     await response.ready
     return response
   } catch (error) {
-    console.error('Failed to generate OG image', error)
+    reportError(error)
     return new Response('Failed to generate OG image', {status: 500})
   }
 }

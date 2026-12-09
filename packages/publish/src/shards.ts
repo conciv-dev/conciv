@@ -11,48 +11,36 @@ export type PlannedPackage = {
   browser: boolean
 }
 
-type PlannedEntry = Pick<PlannedPackage, 'name' | 'browser'>
+type PlannedEntry = Pick<PlannedPackage, 'name'>
 
 export type ShardPlan = {shard: string; packages: string[]}
 
 export type E2eShardPlan = {shard: string; harnesses: boolean; packages: string[]}
 
 type ShardSizing = {
-  targetMs: number
+  shardCount: number
   overheadMs: number
-  minShards: number
-  maxShards: number
-  bootstrapShards: number
   splitHeavy: boolean
-  browserPerShard: number
 }
 
 const DEDICATED_JOB_SCRIPT = 'storybook'
 
 const E2E_SCRIPT = 'test:e2e'
 
-const TARGET_SHARD_MS = 150_000
 const DEFAULT_PACKAGE_MS = 5_000
-const BROWSER_SUITES_PER_SHARD = 2
+const PACKAGE_SHARD_COUNT = 8
+const E2E_SHARD_COUNT = 5
 
 const PACKAGE_SHARD_SIZING: ShardSizing = {
-  targetMs: TARGET_SHARD_MS,
+  shardCount: PACKAGE_SHARD_COUNT,
   overheadMs: 0,
-  minShards: 2,
-  maxShards: 8,
-  bootstrapShards: 4,
   splitHeavy: true,
-  browserPerShard: BROWSER_SUITES_PER_SHARD,
 }
 
 export const E2E_SHARD_SIZING: ShardSizing = {
-  targetMs: 300_000,
+  shardCount: E2E_SHARD_COUNT,
   overheadMs: 30_000,
-  minShards: 2,
-  maxShards: 5,
-  bootstrapShards: 3,
   splitHeavy: false,
-  browserPerShard: Number.POSITIVE_INFINITY,
 }
 
 const VALID_PACKAGE_NAME = /^(@[a-z0-9-~][a-z0-9-._~]*\/)?[a-z0-9-~][a-z0-9-._~]*$/
@@ -128,12 +116,17 @@ export function e2ePackages(rootDir: string): PlannedPackage[] {
   return workspacePackages(rootDir).filter(isE2eApp)
 }
 
-export function planE2eShards(
-  packages: Pick<PlannedPackage, 'name' | 'harnessClis' | 'browser'>[],
-  timings: Record<string, number>,
-): E2eShardPlan[] {
+type ShardRequest<Entry> = {
+  packages: Entry[]
+  timings: Record<string, number>
+}
+
+export function planE2eShards({
+  packages,
+  timings,
+}: ShardRequest<Pick<PlannedPackage, 'name' | 'harnessClis'>>): E2eShardPlan[] {
   const needHarnessClis = packages.filter((entry) => entry.harnessClis).map(({name}) => name)
-  return planShards(packages, timings, E2E_SHARD_SIZING).map((plan) => ({
+  return planShards({packages, timings, sizing: E2E_SHARD_SIZING}).map((plan) => ({
     shard: plan.shard,
     harnesses: plan.packages.some((name) => needHarnessClis.includes(name)),
     packages: plan.packages,
@@ -153,9 +146,9 @@ export function readPackagePart(entry: string): PackagePart {
 
 type WeightedEntry = PlannedEntry & {weightMs: number}
 
-function partCount(entry: WeightedEntry, sizing: ShardSizing, limit: number): number {
+function partCount(entry: WeightedEntry, {sizing, evenShareMs}: {sizing: ShardSizing; evenShareMs: number}): number {
   if (!sizing.splitHeavy) return 1
-  return Math.max(Math.min(Math.ceil(entry.weightMs / sizing.targetMs), limit), 1)
+  return Math.max(Math.min(Math.ceil(entry.weightMs / evenShareMs), sizing.shardCount), 1)
 }
 
 function splitHeavy(entry: WeightedEntry, count: number): WeightedEntry[] {
@@ -167,59 +160,33 @@ function splitHeavy(entry: WeightedEntry, count: number): WeightedEntry[] {
   }))
 }
 
-export function planShards(
-  packages: PlannedEntry[],
-  timings: Record<string, number>,
-  sizing: ShardSizing = PACKAGE_SHARD_SIZING,
-): ShardPlan[] {
+export function planShards({
+  packages,
+  timings,
+  sizing = PACKAGE_SHARD_SIZING,
+}: ShardRequest<PlannedEntry> & {sizing?: ShardSizing}): ShardPlan[] {
   if (packages.length === 0) return []
   const measured = packages.map((entry) => ({
     ...entry,
     weightMs: (timings[entry.name] ?? DEFAULT_PACKAGE_MS) + sizing.overheadMs,
   }))
   const totalMs = measured.reduce((sum, entry) => sum + entry.weightMs, 0)
-  const measuredCount = Math.max(Math.ceil(totalMs / sizing.targetMs), sizing.minShards, 1)
-  const entryCount = measured.reduce((sum, entry) => sum + partCount(entry, sizing, sizing.maxShards), 0)
-  const browserCount = measured
-    .filter((entry) => entry.browser)
-    .reduce((sum, entry) => sum + partCount(entry, sizing, sizing.maxShards), 0)
-  const browserShards = Math.ceil(browserCount / sizing.browserPerShard)
-  if (browserShards > sizing.maxShards)
-    throw new Error(
-      `${browserCount} browser suites need ${browserShards} shards at ${sizing.browserPerShard} per shard, over the limit of ${sizing.maxShards}`,
-    )
-  const shardCount = Math.min(
-    Math.max(
-      Object.keys(timings).length === 0 ? Math.max(measuredCount, sizing.bootstrapShards) : measuredCount,
-      browserShards,
-    ),
-    sizing.maxShards,
-    entryCount,
-  )
+  const evenShareMs = Math.max(totalMs / sizing.shardCount, 1)
   const weighted = measured
-    .flatMap((entry) => splitHeavy(entry, partCount(entry, sizing, shardCount)))
+    .flatMap((entry) => splitHeavy(entry, partCount(entry, {sizing, evenShareMs})))
     .toSorted((a, b) => b.weightMs - a.weightMs || a.name.localeCompare(b.name))
-  const bins = Array.from({length: shardCount}, (_, index) => ({
+  const bins = Array.from({length: Math.min(sizing.shardCount, weighted.length)}, (_, index) => ({
     shard: `shard-${index + 1}`,
     loadMs: 0,
-    browsers: 0,
     members: [] as PlannedEntry[],
   }))
   for (const entry of weighted) {
     const owner = readPackagePart(entry.name).name
-    const free = bins.filter(
-      (bin) =>
-        !bin.members.some((member) => readPackagePart(member.name).name === owner) &&
-        (!entry.browser || bin.browsers < sizing.browserPerShard),
-    )
+    const free = bins.filter((bin) => !bin.members.some((member) => readPackagePart(member.name).name === owner))
     const [first, ...rest] = free
-    if (first === undefined)
-      throw new Error(
-        `no shard can take ${entry.name}: every shard holds ${sizing.browserPerShard} browser suites or a part of it`,
-      )
+    if (first === undefined) throw new Error(`no shard can take ${entry.name}: every shard holds a part of it`)
     const lightest = rest.reduce((best, bin) => (bin.loadMs < best.loadMs ? bin : best), first)
     lightest.loadMs += entry.weightMs
-    if (entry.browser) lightest.browsers += 1
     lightest.members.push(entry)
   }
   return bins.map((bin) => ({

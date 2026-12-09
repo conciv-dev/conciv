@@ -1,4 +1,3 @@
-import {log} from 'evlog'
 import type {ChangeSource} from '../agent/modality.js'
 
 type ActionDetails = {source: ChangeSource}
@@ -13,7 +12,6 @@ function runAction(
   },
 ) {
   const failed = (error: unknown) => {
-    log.warn({message: "an action failed. The error is in its part's `error` state.", error})
     handlers.failed(error)
   }
   const outcome: {result: unknown} = {result: undefined}

@@ -139,6 +139,7 @@ function shellEntry(plugin: ShellPlugin): Entry {
 }
 
 export async function mountShell(options: MountShellOptions): Promise<WidgetApi> {
+  forgetPlace()
   const widget = Deferred.makeUnsafe<WidgetApi>()
   const plugins = options.plugins ?? []
   const builtins = plugins.filter((plugin) => plugin.builtin === true)
@@ -175,6 +176,15 @@ export async function mountShell(options: MountShellOptions): Promise<WidgetApi>
 }
 
 const QUICK_HEIGHT_KEY = 'conciv-qt-height'
+
+const PLACE_KEYS = ['launcher-spot', 'panel-size', 'sheet-height', 'dock-width', 'dock-height', 'magnetic']
+
+export function forgetPlace(stored: Record<string, unknown> = {}): void {
+  onTestFinished(() => {
+    for (const key of PLACE_KEYS) localStorage.removeItem(`conciv.global:${key}`)
+  })
+  for (const [key, value] of Object.entries(stored)) localStorage.setItem(`conciv.global:${key}`, JSON.stringify(value))
+}
 
 export function forgetQuickHeight(seeded?: string): void {
   onTestFinished(() => localStorage.removeItem(QUICK_HEIGHT_KEY))

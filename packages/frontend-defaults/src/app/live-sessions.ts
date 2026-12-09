@@ -1,4 +1,4 @@
-import {log} from 'evlog'
+import {useLog} from '@conciv/frontend-plugin-api/host'
 import {createMemo, createRoot, on, onCleanup, untrack, type Accessor} from 'solid-js'
 import {difference, partition, uniq} from 'es-toolkit'
 import {type QueryClient, useChatSession, type ChatSession} from '@conciv/client'
@@ -83,6 +83,7 @@ function clientWorking(chat: ChatSession): boolean {
 }
 
 export function makeLiveSessions(deps: LiveSessionsDeps): LiveSessions {
+  const log = useLog()
   const keepDraft = makeDraftWriteChain()
   const notifyReturnFailed = () => deps.notify(DRAFT_RETURN_FAILED, {tone: 'danger'})
   const [state, setState] = createStore<{
@@ -174,7 +175,7 @@ export function makeLiveSessions(deps: LiveSessionsDeps): LiveSessions {
         session
           .refresh()
           .catch((error: unknown) =>
-            log.error({action: 'sessions', message: 're-hydrating the chat failed', sessionId, error}),
+            log.error({message: 're-hydrating the chat failed', action: 'sessions', sessionId, error}),
           )
       }) ?? (() => {})
     onCleanup(() => {

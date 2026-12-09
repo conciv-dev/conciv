@@ -1,4 +1,3 @@
-import {log} from 'evlog'
 import {createMemo, Show, type Component, type JSX, children, type ParentProps} from 'solid-js'
 import {Dynamic} from 'solid-js/web'
 import Paperclip from 'lucide-solid/icons/paperclip'
@@ -52,7 +51,7 @@ const QUEUE_ROW =
 const QUEUE_ACTION = `${FOCUS} shrink-0 pad-optical-0.75 rounded-chat-sm bg-transparent border-none cursor-pointer font-medium text-chat-xs leading-normal transition-colors duration-120 ease-chat hover:bg-chat-fill-strong`
 
 function reportRemoveFailed(error: unknown): void {
-  log.error({action: 'composer', message: 'could not remove the attachment', error})
+  reportError(error)
 }
 
 export function ComposerAttachment(props: {

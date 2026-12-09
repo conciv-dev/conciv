@@ -45,8 +45,8 @@ export function TerminalPanel(props: {session: MountedSession; terminal: Termina
                 <ErrorBoundary
                   fallback={(cause: unknown, reset) => {
                     ctx.log.error({
-                      action: 'terminal',
                       message: 'loading the session terminal failed',
+                      action: 'terminal',
                       sessionId: props.session.id,
                       error: cause,
                     })

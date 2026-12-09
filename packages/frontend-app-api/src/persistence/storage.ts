@@ -1,4 +1,5 @@
-import {log} from 'evlog'
+import {useLog} from '@conciv/frontend-plugin-api/host'
+import type {Log} from 'evlog'
 import type {EngineClient} from '@conciv/client'
 import type {SettingsScope} from '@conciv/protocol'
 import type {AsyncStorage, SyncStorage} from '@solid-primitives/storage'
@@ -74,9 +75,11 @@ export type LocalPersistence = {
   view: (prefix: string) => LocalStorageView
   noticePending: () => boolean
   acknowledgeNotice: () => void
+  log: Log
 }
 
 export function createLocalPersistence(): LocalPersistence {
+  const log = useLog()
   const [localStorageState, setLocalStorageState] = createSignal(INITIAL_LOCAL_STORAGE_STATE)
 
   function dispatchLocalStorage(event: LocalStorageEvent) {
@@ -166,7 +169,7 @@ export function createLocalPersistence(): LocalPersistence {
       return true
     } catch (error) {
       if (!quota(error) || !canEvict(untrack(localStorageState), Date.now())) {
-        log.error({action: 'persistence', message: 'write failed', key, error})
+        log.error({message: 'write failed', action: 'persistence', key, error})
         dispatchLocalStorage({type: 'write.failed'})
 
         return false
@@ -179,7 +182,7 @@ export function createLocalPersistence(): LocalPersistence {
       return true
     }
 
-    log.error({action: 'persistence', message: "write failed: this browser's storage is full", key})
+    log.error({message: "write failed: this browser's storage is full", action: 'persistence', key})
     dispatchLocalStorage({type: 'eviction.failed', now: Date.now()})
 
     return false
@@ -219,7 +222,7 @@ export function createLocalPersistence(): LocalPersistence {
       try {
         storage.setItem(entry.key, entry.value)
       } catch (error) {
-        log.error({action: 'persistence', message: 'could not put back an evicted entry', key: entry.key, error})
+        log.error({message: 'could not put back an evicted entry', action: 'persistence', key: entry.key, error})
       }
     })
 
@@ -232,7 +235,7 @@ export function createLocalPersistence(): LocalPersistence {
     try {
       return {readable: true, value: localStorage.getItem(name)}
     } catch (error) {
-      log.error({action: 'persistence', message: 'read failed', name, error})
+      log.error({message: 'read failed', action: 'persistence', name, error})
 
       return {readable: false}
     }
@@ -264,13 +267,13 @@ export function createLocalPersistence(): LocalPersistence {
         try {
           localStorage.removeItem(name)
         } catch (error) {
-          log.error({action: 'persistence', message: 'remove failed', name, error})
+          log.error({message: 'remove failed', action: 'persistence', name, error})
         }
       },
     }
   }
 
-  return {view: localStorageView, noticePending, acknowledgeNotice}
+  return {view: localStorageView, noticePending, acknowledgeNotice, log}
 }
 
 function checksum(content: string): string | undefined {
@@ -311,6 +314,7 @@ async function readCurrentAsync(input: {
   key: string
   normalize: Normalize
   canCommit: () => boolean
+  log: Log
 }) {
   const raw = await input.storage.getItem(input.key)
 
@@ -320,11 +324,11 @@ async function readCurrentAsync(input: {
   if (next === undefined) {
     if (input.canCommit())
       await input.storage.removeItem(input.key).catch((error: unknown) =>
-        log.warn({
-          action: 'persistence',
+        input.log.warn({
           message: 'a stored value that is not valid could not be removed, so it is read again next time',
+          action: 'persistence',
           key: input.key,
-          error,
+          cause: error,
         }),
       )
 
@@ -469,6 +473,7 @@ function engineBacking(
   normalize: Normalize,
   canCommit: () => boolean,
 ): Backing {
+  const log = useLog()
   const reading = new AbortController()
 
   if (getOwner()) onCleanup(() => reading.abort())
@@ -484,7 +489,7 @@ function engineBacking(
   return {
     storage: {
       getItem: async (key) => {
-        const value = await readCurrentAsync({storage: current, key, normalize, canCommit})
+        const value = await readCurrentAsync({storage: current, key, normalize, canCommit, log})
 
         if (value !== undefined) return value
 
@@ -522,7 +527,7 @@ function removeFrom(
 
 export function removePersisted(target: PersistTarget, rpc: EngineClient, local: LocalPersistence) {
   const failed = (key: string) => (error: unknown) =>
-    log.error({action: 'persistence', message: 'remove failed', key, error})
+    local.log.error({message: 'remove failed', action: 'persistence', key, error})
 
   if (target.kind === 'browser') return removeFrom(local.view(target.storage), target, failed)
 

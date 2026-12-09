@@ -45,7 +45,7 @@ type TaskConfig = {
   render: Partial<RenderOptions>
   affectedTasks: string[]
   candidates: (rootDir: string) => PlannedPackage[]
-  pack: (packages: PlannedPackage[], timings: Record<string, number>) => (ShardPlan | E2eShardPlan)[]
+  pack: (request: {packages: PlannedPackage[]; timings: Record<string, number>}) => (ShardPlan | E2eShardPlan)[]
 }
 
 const E2E_APPS_CONCURRENCY = '50%'
@@ -59,7 +59,7 @@ const TASKS: Record<string, TaskConfig> = {
     render: {},
     affectedTasks: ['typecheck', 'test'],
     candidates: plannedPackages,
-    pack: (packages, timings) => planShards(packages, timings),
+    pack: planShards,
   },
   e2e: {
     turboRuns: [
@@ -144,7 +144,10 @@ function plan(args: string[]): void {
   const selection = selectPackages(rootDir, config.affectedTasks)
   const affected = selection.packages
   const selected = affected === null ? candidates : candidates.filter(({name}) => affected.includes(name))
-  const shards = config.pack(selected, baseline)
+  const shards = config.pack({
+    packages: selected,
+    timings: baseline,
+  })
   const include = shards.map((shard) => ({...shard, packages: shard.packages.join(' ')}))
   const matrix = JSON.stringify({include})
   const storybook =
@@ -164,7 +167,9 @@ function plan(args: string[]): void {
   process.stdout.write(`${summary}${matrix}\n`)
 }
 
-function turbo(tasks: string[], filters: string[], passed: string[] = []): void {
+type TurboCall = {tasks: string[]; filters: string[]; passed: string[]}
+
+function turbo({tasks, filters, passed}: TurboCall): void {
   execFileSync(
     'pnpm',
     [
@@ -183,27 +188,65 @@ function turbo(tasks: string[], filters: string[], passed: string[] = []): void 
   )
 }
 
+function filtersFor(names: string[]): string[] {
+  return names.map((name) => `--filter=${name}`)
+}
+
+function wholeCalls({
+  runs,
+  names,
+  browserPackages,
+}: {
+  runs: string[][]
+  names: string[]
+  browserPackages: Set<string>
+}): TurboCall[] {
+  if (names.length === 0) return []
+  const node = names.filter((name) => !browserPackages.has(name))
+  const browser = names.filter((name) => browserPackages.has(name))
+  return runs.flatMap((tasks) =>
+    tasks.includes('test')
+      ? [
+          {tasks, filters: filtersFor(node), passed: []},
+          {tasks: [...tasks, '--concurrency=1'], filters: filtersFor(browser), passed: []},
+        ].filter((call) => call.filters.length > 0)
+      : [{tasks, filters: filtersFor(names), passed: []}],
+  )
+}
+
+function partCalls(runs: string[][], {name, part}: {name: string; part: {index: number; count: number}}): TurboCall[] {
+  const checks = runs.flat().filter((task) => task !== 'test' && !task.startsWith('--'))
+  const test = {tasks: ['test'], filters: [`--filter=${name}`], passed: [`--shard=${part.index}/${part.count}`]}
+  if (part.index !== 1 || checks.length === 0) return [test]
+  return [{tasks: checks, filters: [`--filter=${name}`], passed: []}, test]
+}
+
 function run(args: string[]): void {
   const entries = (process.env.SHARD_PACKAGES ?? '').split(' ').filter((name) => name !== '')
   if (entries.length === 0) throw new Error('SHARD_PACKAGES is empty; nothing to run')
   const runs = taskConfig(args).turboRuns
   const parts = entries.map(readPackagePart)
-  const whole = parts.flatMap(({name, part}) => (part === null ? [`--filter=${name}`] : []))
-  const failures: unknown[] = []
-  const attempt = (step: () => void) => {
+  const browserPackages = new Set(
+    workspacePackages(process.cwd())
+      .filter((entry) => entry.browser)
+      .map(({name}) => name),
+  )
+  const calls = [
+    ...wholeCalls({
+      runs,
+      names: parts.flatMap(({name, part}) => (part === null ? [name] : [])),
+      browserPackages,
+    }),
+    ...parts.flatMap(({name, part}) => (part === null ? [] : partCalls(runs, {name, part}))),
+  ]
+  const failures = calls.flatMap((call) => {
     try {
-      step()
+      turbo(call)
+      return []
     } catch (error) {
-      failures.push(error)
+      return [error]
     }
-  }
-  if (whole.length > 0) for (const tasks of runs) attempt(() => turbo(tasks, whole))
-  for (const {name, part} of parts) {
-    if (part === null) continue
-    const checks = runs.flat().filter((task) => task !== 'test' && !task.startsWith('--'))
-    if (part.index === 1 && checks.length > 0) attempt(() => turbo(checks, [`--filter=${name}`]))
-    attempt(() => turbo(['test'], [`--filter=${name}`], [`--shard=${part.index}/${part.count}`]))
-  }
+  })
   if (failures.length > 0) throw new AggregateError(failures, `${failures.length} turbo run(s) failed in this shard`)
 }
 

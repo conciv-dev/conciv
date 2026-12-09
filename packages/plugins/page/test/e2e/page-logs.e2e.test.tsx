@@ -28,7 +28,6 @@ describe('the page plugin in the widget', () => {
       const user = userEvent.setup()
       const engine = await openPage(createEngine, {config: {logLevel: 'debug', permission: {page_eval: 'allow'}}})
       const rpc = widgetClient(engine)
-      await expect.poll(() => widgetEvents(rpc, {text: 'the widget log level is in force'})).not.toHaveLength(0)
       render(() => (
         <main>
           <button
@@ -94,7 +93,8 @@ describe('the page plugin in the widget', () => {
         .toContainEqual(
           expect.objectContaining({
             kind: 'vital',
-            message: expect.stringMatching(/^(LCP|FCP) [\d,]+ ms$/),
+            message: 'the page measured a web vital',
+            formatted: expect.stringMatching(/^[\d,]+ ms$/),
             name: expect.stringMatching(/^(LCP|FCP)$/),
             value: expect.any(Number),
             rating: expect.stringMatching(/^(good|needs-improvement|poor)$/),

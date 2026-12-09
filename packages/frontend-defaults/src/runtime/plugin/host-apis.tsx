@@ -1,4 +1,4 @@
-import {log} from 'evlog'
+import {useLog, WidgetLogContext} from '@conciv/frontend-plugin-api/host'
 import {
   batch,
   createMemo,
@@ -10,6 +10,7 @@ import {
   onCleanup,
   runWithOwner,
   untrack,
+  useContext,
   type Accessor,
 } from 'solid-js'
 import {createStore, produce, type Store} from 'solid-js/store'
@@ -142,6 +143,7 @@ function openInput(file: string, position: {line: number; column?: number} | und
 }
 
 export function createHostApis() {
+  const log = useLog()
   const rpc = useRpc()
   const storeLoads: StoreLoads = new WeakMap()
   const localPersistence = useLocalPersistence()
@@ -203,7 +205,7 @@ export function createHostApis() {
       if (effect.type === 'drop') return effect.items.forEach((item) => item.onDrop?.())
 
       void Promise.try(() => effect.run(effect.attached)).catch((cause: unknown) =>
-        log.error({action: 'plugin', message: 'a drop effect failed', error: cause}),
+        log.error({message: 'a drop effect failed', action: 'plugin', error: cause}),
       )
     })
 
@@ -387,7 +389,7 @@ export function createHostApis() {
             label: action.label,
             run: () =>
               void Promise.try(() => action.run()).catch((cause: unknown) =>
-                log.error({action: 'plugin', message: 'a notice action failed', error: cause}),
+                log.error({message: 'a notice action failed', action: 'plugin', error: cause}),
               ),
           })),
         })
@@ -474,6 +476,8 @@ function useRoutedSessions() {
 }
 
 export function createPluginAttachment(apis: HostApis) {
+  const log = useLog()
+  const widgetLog = useContext(WidgetLogContext)
   const host = usePluginHost()
   const rpc = useRpc()
   const appData = useAppData()
@@ -575,7 +579,7 @@ export function createPluginAttachment(apis: HostApis) {
           browserTab,
           redact: (href) => untrack(() => redact(href)),
           refused: (title) => void notices.notify(title, {tone: 'danger'}),
-        }).pipe(Effect.andThen(Effect.never), Effect.scoped),
+        }).pipe(Effect.andThen(Effect.never), Effect.scoped, Effect.provide(widgetLog.layer)),
       )
       onCleanup(() => void Effect.runFork(Fiber.interrupt(held)))
     }),
@@ -688,7 +692,7 @@ export function createPluginAttachment(apis: HostApis) {
 
   const draft = (plugin: string, prompt: string) =>
     void openDraft(prompt).catch((cause: unknown) =>
-      log.error({action: 'plugin', message: 'the draft did not open', plugin, error: cause}),
+      log.error({message: 'the draft did not open', action: 'plugin', plugin, error: cause}),
     )
 
   const mounted: Omit<Attached, 'directory'> = {
@@ -711,7 +715,7 @@ export function createPluginAttachment(apis: HostApis) {
           search: untrack(inSettings) ? true : {from: untrack(route).view ?? 'chat'},
         })
         .catch((cause: unknown) =>
-          log.error({action: 'plugin', message: 'settings did not open', plugin, error: cause}),
+          log.error({message: 'settings did not open', action: 'plugin', plugin, error: cause}),
         )
     },
     layout: {
@@ -738,7 +742,7 @@ export function createPluginAttachment(apis: HostApis) {
     if (!views.some(isPluginView)) return
     void router
       .invalidate()
-      .catch((cause: unknown) => log.error({action: 'plugin', message: 'Route check failed', error: cause}))
+      .catch((cause: unknown) => log.error({message: 'Route check failed', action: 'plugin', error: cause}))
   }
 
   return {

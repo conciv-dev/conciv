@@ -10,7 +10,6 @@ import type {LiveSessions} from './live-sessions.js'
 import type {WarmSession} from './warm-session.js'
 import type {Attention} from './attention.js'
 import type {HostTheme} from '../lib/color-scheme.js'
-import type {LauncherAnchor} from '../lib/draggable-position.js'
 import type {PreferencesApi} from '../settings/preferences-schema.js'
 import type {ServerBinding} from '@internal/frontend-app-api/plugin/servers'
 import type {LocalPersistence} from '@internal/frontend-app-api/persistence/storage'
@@ -29,8 +28,6 @@ export type AppContextValue = {
   announce: (message: string, assertive?: boolean) => void
   layers: LayerStack
   suppressed: () => '' | undefined
-  fabAnchor: Accessor<LauncherAnchor>
-  panelWidthCap: Accessor<number>
   connected: () => boolean
   arrivedFromConnect: () => boolean
   connectBind: (server: ServerBinding) => Promise<string>
@@ -104,14 +101,6 @@ export function useLayers(): LayerStack {
 
 export function useSuppressed(): () => '' | undefined {
   return useAppScope('useSuppressed', (app) => app.suppressed)
-}
-
-export function useFabAnchor(): Accessor<LauncherAnchor> {
-  return useAppScope('useFabAnchor', (app) => app.fabAnchor)
-}
-
-export function usePanelWidthCap(): Accessor<number> {
-  return useAppScope('usePanelWidthCap', (app) => app.panelWidthCap)
 }
 
 export function useConnected(): () => boolean {

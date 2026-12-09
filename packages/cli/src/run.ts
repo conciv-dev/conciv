@@ -6,7 +6,7 @@ import {LogLevelSchema, type EffectiveLogs} from '@conciv/types/config-types'
 import {projectLogs} from '@conciv/home/log-settings'
 import {routeFailure} from './arguments.js'
 import {readableOutput, writeFailure, writeOutcome} from './envelope.js'
-import {startCliLog} from './log.js'
+import {startStderrLog} from '@internal/log/server'
 import {readHandler} from './router/handler.js'
 import type {main} from './main.js'
 import {runRpc, type CliTarget} from './request.js'
@@ -33,7 +33,7 @@ type Parsed = ReturnType<typeof parse<typeof main>>
 export async function runCli(app: typeof main, argv: string[]): Promise<number> {
   try {
     const logs = flaggedLogs(argv, projectLogs({root: process.cwd(), env: process.env}))
-    startCliLog(logs.level, logs.redact)
+    startStderrLog('conciv-cli', logs.level, logs.redact)
     const tab = SessionId.safeParse(readFlag(argv, TAB_FLAG)).data ?? null
     const result = await settle(parse(app, {argv}), {tab})
     if (!result.ok) throw await routeFailure(result)

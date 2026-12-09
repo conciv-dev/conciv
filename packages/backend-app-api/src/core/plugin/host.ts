@@ -33,6 +33,8 @@ import {FSUtil} from '../../util/fs-util.js'
 import type {Interface} from '../plugin.js'
 import type {BundlerRegistry} from './service.js'
 import type * as State from '../state.js'
+import {Log} from '@internal/log'
+import {eachInUnit, LogSettings, unit} from '@internal/log/server'
 
 const mutable = <T>(value: T) => value as DeepMutable<T>
 type RpcEvent = Event.Payload & {
@@ -90,6 +92,7 @@ export const make = Effect.fn('PluginHost.make')(function* (
   const location = yield* Location.Service
   const rpc = yield* Rpc.Service
   const skill = yield* Skill.Service
+  const logSettings = yield* LogSettings.Service
   const tools = yield* Tool.Service
   const permission = yield* Permission.Service
   const hooks = yield* PluginHooks.Service
@@ -114,6 +117,27 @@ export const make = Effect.fn('PluginHost.make')(function* (
     })
   const response = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
     effect.pipe(Effect.map((data) => ({location: locationInfo(), data})))
+
+  const subscribe = ((input?: {readonly types?: ReadonlyArray<string>}) => {
+    const status = Stream.sync((): Event.Payload<typeof Bundler.Event.Status> => ({
+      id: Event.Id.create(ids),
+      created: Date.now(),
+      type: Bundler.Event.Status.type,
+      data: {status: bundler === undefined ? 'disconnected' : 'connected'},
+    }))
+    if (!input?.types?.length) return Stream.concat(status, bus.subscribe().pipe(Stream.filter(isPublicEvent)))
+    const unknown = new Array<string>()
+    const [first, ...rest] = input.types.flatMap((type) => {
+      if (isRpcType(type)) return [Rpc.eventDefinition(type)]
+      const definition = EventManifest.Server.get(type)
+      if (!definition) unknown.push(type)
+      return definition ? [definition] : []
+    })
+    const live = first ? bus.subscribe([first, ...rest]) : Stream.never
+    const events = input.types.includes(Bundler.Event.Status.type) ? Stream.concat(status, live) : live
+    if (unknown.length === 0) return events
+    return Stream.unwrap(Log.warn('ignoring unknown event types', {pluginId, types: unknown}).pipe(Effect.as(events)))
+  }) as Plugin.Context['event']['subscribe']
 
   const sessionPermission = (input: Parameters<Plugin.Context['permission']['get']>[0]) =>
     permission
@@ -239,28 +263,23 @@ export const make = Effect.fn('PluginHost.make')(function* (
       default: () => response(models.default()),
     },
     event: {
-      subscribe: ((input?: {readonly types?: ReadonlyArray<string>}) => {
-        const status = Stream.sync((): Event.Payload<typeof Bundler.Event.Status> => ({
-          id: Event.Id.create(ids),
-          created: Date.now(),
-          type: Bundler.Event.Status.type,
-          data: {status: bundler === undefined ? 'disconnected' : 'connected'},
-        }))
-        if (!input?.types?.length) return Stream.concat(status, bus.subscribe().pipe(Stream.filter(isPublicEvent)))
-        const unknown = new Array<string>()
-        const [first, ...rest] = input.types.flatMap((type) => {
-          if (isRpcType(type)) return [Rpc.eventDefinition(type)]
-          const definition = EventManifest.Server.get(type)
-          if (!definition) unknown.push(type)
-          return definition ? [definition] : []
-        })
-        const live = first ? bus.subscribe([first, ...rest]) : Stream.never
-        const events = input.types.includes(Bundler.Event.Status.type) ? Stream.concat(status, live) : live
-        if (unknown.length === 0) return events
-        return Stream.unwrap(
-          Effect.logWarning('ignoring unknown event types', {pluginId, types: unknown}).pipe(Effect.as(events)),
-        )
-      }) as Plugin.Context['event']['subscribe'],
+      subscribe,
+      on: (types, handle) =>
+        eachInUnit(
+          (event) => event.type,
+          subscribe({types}),
+          (event) =>
+            handle(event).pipe(
+              Effect.catchCause((cause) => Log.error('a plugin event handler failed', {pluginId, cause})),
+            ),
+        ).pipe(
+          Effect.catchCause((cause) =>
+            Log.warn('a plugin stopped receiving events', {pluginId, types, cause}).pipe(unit('events')),
+          ),
+          Effect.provideService(LogSettings.Service, logSettings),
+          Effect.forkScoped({startImmediately: true}),
+          Effect.asVoid,
+        ),
     },
     experimental: {
       generate: undefined,
@@ -323,7 +342,9 @@ export const make = Effect.fn('PluginHost.make')(function* (
         deliver(input.id, input.sessionID, input.notice).pipe(
           Effect.provideService(Job.Service, jobs),
           Effect.provideService(Session.Service, sessions),
-          Effect.catchCause((cause) => Effect.logWarning(`Job ${input.id} could not reach its session`, cause)),
+          Effect.catchCause((cause) => Log.warn('a job could not reach its session', {jobId: input.id, cause})),
+          unit('job.deliver', {fields: {jobId: input.id}}),
+          Effect.provideService(LogSettings.Service, logSettings),
         ),
     },
     session: {

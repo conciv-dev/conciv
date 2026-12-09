@@ -1,4 +1,4 @@
-import {log} from 'evlog'
+import {useLog} from '@conciv/frontend-plugin-api/host'
 import {
   createEffect,
   createMemo,
@@ -351,6 +351,7 @@ function DraftRestore(props: {
   input: () => ComposerInputHandle | undefined
   onRestore: (restoring: Promise<void>) => void
 }): JSX.Element {
+  const log = useLog()
   const context = useComposerContext()
   const controller = new AbortController()
   onCleanup(() => controller.abort())
@@ -367,7 +368,7 @@ function DraftRestore(props: {
     }, controller.signal)
     props.onRestore(restoring)
     restoring.catch((error: unknown) => {
-      log.error({action: 'drafts', message: 'could not restore the draft', error})
+      log.error({message: 'could not restore the draft', action: 'drafts', error})
     })
   })
   return <></>

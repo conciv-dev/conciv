@@ -1,4 +1,5 @@
-import {log} from 'evlog'
+import type {Log} from 'evlog'
+import {useLog} from '@conciv/frontend-plugin-api/host'
 import {createMemo} from 'solid-js'
 import {useFilter} from '@ark-ui/solid/locale'
 import {useSearch} from '@tanstack/solid-router'
@@ -43,9 +44,9 @@ type WidgetCommand = {
   run: (input?: string) => void
 }
 
-function guardedRun(plugin: string, run: () => unknown): void {
+function guardedRun(plugin: string, run: () => unknown, log: Log): void {
   void Promise.try(run).catch((cause: unknown) =>
-    log.error({action: 'plugin', message: 'a composer trigger failed', plugin, error: cause}),
+    log.error({message: 'a composer trigger failed', action: 'plugin', plugin, error: cause}),
   )
 }
 
@@ -53,7 +54,7 @@ function builtinCommands(props: PaneCommandProps): WidgetCommand[] {
   return [{name: 'model', description: 'Switch the model', run: () => props.openModelMenu()}]
 }
 
-function pluginCommand(item: Item<Command>): WidgetCommand[] {
+function pluginCommand(item: Item<Command>, log: Log): WidgetCommand[] {
   const slash = item.value.slash
   if (!slash || item.value.enabled === false) return []
   return [
@@ -62,7 +63,7 @@ function pluginCommand(item: Item<Command>): WidgetCommand[] {
       description: item.value.description,
       arguments: slash.arguments,
       after: slash.after,
-      run: (input) => guardedRun(item.plugin, () => item.value.run(input)),
+      run: (input) => guardedRun(item.plugin, () => item.value.run(input), log),
     },
   ]
 }
@@ -196,10 +197,11 @@ function settledEntries<Value>(
   result: PromiseSettledResult<Value>,
   catalog: string,
   toEntries: (value: Value) => RichTextFieldTriggerItem[],
+  log: Log,
 ): RichTextFieldTriggerItem[] {
   if (result.status === 'fulfilled') return toEntries(result.value)
   if (!isCancelledError(result.reason))
-    log.error({action: 'composer', message: 'the @ list could not read a catalog', catalog, error: result.reason})
+    log.error({message: 'the @ list could not read a catalog', action: 'composer', catalog, error: result.reason})
   return []
 }
 
@@ -231,8 +233,9 @@ function matchingItems(entries: RichTextFieldTriggerItem[], query: string, match
 
 export function useComposerTriggerSources(props: PaneCommandProps): PaneCommandSources {
   const host = usePluginHost()
+  const log = useLog()
   const widgetCommands = createMemo(() => {
-    const pluginCommands = host.items(Command).flatMap(pluginCommand)
+    const pluginCommands = host.items(Command).flatMap((item) => pluginCommand(item, log))
     return placeAfterSlash(uniqBy([...builtinCommands(props), ...pluginCommands], (command) => command.name))
   })
   const runTyped = (text: string): boolean => {
@@ -308,17 +311,20 @@ export function useComposerTriggerSources(props: PaneCommandProps): PaneCommandS
         ])
         const entries = uniqBy(
           [
-            ...settledEntries(skills, 'skills', (value) => value.data.map(skillEntry)),
-            ...settledEntries(agents, 'agents', (value) => agentEntries(value.data)),
-            ...settledEntries(tools, 'tools', (value) => value.tools.map(toolEntry)),
+            ...settledEntries(skills, 'skills', (value) => value.data.map(skillEntry), log),
+            ...settledEntries(agents, 'agents', (value) => agentEntries(value.data), log),
+            ...settledEntries(tools, 'tools', (value) => value.tools.map(toolEntry), log),
           ],
           (entry) => entry.id,
         )
         const sessionContext = {sessionId: props.sessionId, openIds: openIds()}
-        const titled = settledEntries(sessions, 'sessions', (candidates) =>
-          sessionEntries(candidates, query, sessionContext),
+        const titled = settledEntries(
+          sessions,
+          'sessions',
+          (candidates) => sessionEntries(candidates, query, sessionContext),
+          log,
         )
-        const found = settledEntries(files, 'files', (rows) => rows)
+        const found = settledEntries(files, 'files', (rows) => rows, log)
         const settled = [skills, agents, tools, sessions, files]
         const failures = settled.flatMap((result) => (result.status === 'rejected' ? [result.reason] : []))
         if (failures.length === settled.length) throw failures[0]
