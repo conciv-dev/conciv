@@ -330,21 +330,21 @@ says the same thing.
 
 ## Storybook: the token docs page
 
-One docs page, built the way Panda's "Default Theme" page is built (read in their repo:
+One page, built the way Panda's "Default Theme" page is built (read in their repo:
 `website/content/docs/theming/theme.mdx`, `website/src/components/token-docs/`). It is made after Task 4d, when the
 preset speaks antfu's names, because the page shows the names you write.
 
-- **Generated, never typed.** Panda's `query.ts` imports the preset and reads its tokens. Ours reads the uno preset
-  (`createGenerator({presets: [presetConciv()]})` and its theme) for the classes and values, and the skin contract and
+- **Generated, never typed.** Panda's `query.ts` imports the preset and reads its tokens. Ours reads the uno preset's
+  theme (`@internal/uno-preset/theme`, the same object `presetConciv` uses, safe to load in a browser) for the classes
+  and values, and the skin contract and
   derived tokens for what each one is for. No list of names, values or descriptions lives in the page.
 - **Shape:** one section per kind (colors, radius, shadows, fonts, font sizes, easing, durations): a heading, one
   sentence, then the generated block. Colors: swatch, class, value; click copies the class. Radius: a square with that
   radius, class, value. Shadows: a box with the shadow, class, value. Fonts and sizes: "Ag" in each, class, value.
-- **Solid blocks, one MDX page.** Each kind is a small Solid block with its own story (so axe checks it in all four
-  themes), and one MDX page embeds them with `<Canvas of>`, antfu's Overview pattern. Storybook's React blocks are
-  not used: they cannot render Solid and take fixed values. No demos, sliders or invented examples.
-- **The toolbar theme also themes the docs page,** so values show in the selected skin and scheme (antfu's Storybook
-  recipe: one `theme` global drives the preview root, not only story decorators).
+- **One story page, not an MDX page.** Storybook's docs page keeps its own light chrome whatever the toolbar theme
+  (antfu fixes that with extra CSS, which this repo does not allow), and it wraps each block in a "Show code" frame.
+  A story takes the toolbar theme, is checked by axe in all four themes, and is built from our components. It
+  uses the full width, not the 560px story frame. No demos, sliders or invented examples.
 - **No contrast code of our own.** axe, through the a11y addon in `error` mode, checks every story's text contrast in
   all four themes. axe has no rule for non-text contrast (WCAG 1.4.11), so border mixes are reviewed by the maintainer.
 

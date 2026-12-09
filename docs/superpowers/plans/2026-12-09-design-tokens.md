@@ -283,14 +283,14 @@ The manifest copied names the skin contract and `derived-tokens.ts` already defi
 
 Built the way Panda builds its "Default Theme" page (`website/src/components/token-docs/` in their repo): one small block per kind, each reading the preset. See the spec's "Storybook: the token docs page".
 
-**Files:** `packages/ui-kit-system/src/token-docs/` (one Solid block per kind, `token-docs.stories.tsx` with one story per block, `token-docs.mdx` embedding them with `<Canvas of>`, antfu's Overview pattern); `apps/storybook/src/storybook/main.ts` (MDX glob); `preview.tsx` only if the theme global does not reach the docs root.
+**Files:** `packages/ui-kit-system/src/token-docs/` (`query.ts` reads `@internal/uno-preset/theme`; one Solid block per kind; one story `Foundations/Tokens` with a heading and one sentence per kind); `apps/storybook/src/storybook/preview.tsx` (a story can opt out of the 560px frame). No MDX: Storybook's docs page does not take the toolbar theme.
 
 **Interfaces:**
 
-- Consumes: `presetConciv()` (its `shortcuts` and `theme`, as Panda's `query.ts` reads its preset); `TOKENS` and `DERIVED_TOKENS` for what each variable is for; `getComputedStyle` for the live value.
+- Consumes: `theme`, `colorShortcuts`, `statusColors`, `shadows` from `@internal/uno-preset/theme` (the object `presetConciv` uses); `TOKENS` and `TEXT_STEP_DOCS` for what each variable is for; `getComputedStyle` for the live value.
 
 - [ ] **Step 1:** Grep the page, blocks and stories: no array or object literal of token names, classes, values or descriptions.
-- [ ] **Step 2:** Sections: colors, radius, shadows, fonts, font sizes, easing, durations (as the preset's theme holds them). Each: heading, one sentence, the embedded block. Colors copy the class on click. Storybook's React blocks are not used: they cannot render Solid and take fixed values.
+- [ ] **Step 2:** Sections: colors, radius, shadows, fonts, font sizes, easing, durations (as the preset's theme holds them). Each: heading, one sentence, the block. A row copies its class.
 - [ ] **Step 3:** Typecheck, lint, fallow. Commit: `feat(ui-kit-system): token docs page generated from the preset`.
 - [ ] **Step 4: CHECKPOINT.** The maintainer reviews the page live in Storybook in all four themes before Task 5.
 
