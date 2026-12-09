@@ -1,6 +1,6 @@
 import type {Meta, StoryObj} from 'storybook-solidjs-vite'
 import type {JSX} from 'solid-js'
-import {Colors, Durations, Easing, Fonts, FontSizes, Radius, Shadows} from './token-blocks.js'
+import {Colors, Durations, Easing, Fonts, FontSizes, Radius, Shadows, TokenTheme} from './token-blocks.js'
 
 const meta: Meta = {title: 'Foundations/Tokens', parameters: {layout: 'fullscreen'}}
 export default meta
@@ -22,6 +22,13 @@ function Code(props: {children: string}) {
 const SENTENCE = 'text-chat-body color-muted'
 
 export const Page: Story = {
+  decorators: [
+    (Story) => (
+      <TokenTheme>
+        <Story />
+      </TokenTheme>
+    ),
+  ],
   render: () => (
     <div class="flex flex-col gap-10">
       <header class="flex flex-col gap-2">

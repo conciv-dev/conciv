@@ -1,5 +1,7 @@
-import {createMemo, For, type JSX} from 'solid-js'
+import {createContext, createMemo, For, useContext, type Accessor, type JSX} from 'solid-js'
+import {createStore} from 'solid-js/store'
 import {createIsMounted} from '@solid-primitives/lifecycle'
+import {createMutationObserver} from '@solid-primitives/mutation-observer'
 import {ClipboardCopyButton} from '../clipboard-copy-button.js'
 import {
   colorGroups,
@@ -22,12 +24,26 @@ type TableProps = {
 
 const CELL = 'py-2 pr-3 border-t border-base align-middle'
 
+const RootClass = createContext<Accessor<string>>(() => '')
+
+export function TokenTheme(props: {children: JSX.Element}) {
+  const root = document.documentElement
+  const [html, setHtml] = createStore({className: root.className})
+  createMutationObserver(root, {attributes: true, attributeFilter: ['class']}, () =>
+    setHtml('className', root.className),
+  )
+  const className = createMemo(() => html.className)
+  return <RootClass.Provider value={className}>{props.children}</RootClass.Provider>
+}
+
 function TokenRowView(props: {row: TokenRow; property: string; sampleClass: string; sampleText?: string}) {
   let sample: HTMLElement | undefined
   const mounted = createIsMounted()
-  const live = createMemo(() =>
-    mounted() && sample ? getComputedStyle(sample).getPropertyValue(props.property) : props.row.value,
-  )
+  const rootClass = useContext(RootClass)
+  const live = createMemo(() => {
+    rootClass()
+    return mounted() && sample ? getComputedStyle(sample).getPropertyValue(props.property) : props.row.value
+  })
   const style = (): JSX.CSSProperties => ({[props.property]: props.row.value})
   return (
     <tr class="group">

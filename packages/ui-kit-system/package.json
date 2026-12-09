@@ -62,6 +62,7 @@
     "@solid-primitives/lifecycle": "catalog:",
     "@solid-primitives/map": "catalog:",
     "@solid-primitives/media": "catalog:",
+    "@solid-primitives/mutation-observer": "^1.2.4",
     "@solid-primitives/resize-observer": "catalog:",
     "@solid-primitives/timer": "catalog:",
     "@tanstack/solid-hotkeys": "catalog:",
