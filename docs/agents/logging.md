@@ -132,8 +132,8 @@ whole. Drizzle queries are Effects and run through the runtime the caller holds 
 - `conciv/one-way-to-log` (`packages/oxlint-plugin`): `Effect.log*` and friends, `Logger.*`, the log `References`,
   bare `Effect.run*` in the engine files, `console.*` in product code (the CLI files that print their own output are
   listed in the rule's options; tests, build scripts and config files are not product code), `@internal/log/server` in
-  browser files, `@internal/log` in plugins, the plain `log` from `@internal/log` in the engine files (a type import
-  stays allowed), and a `runUnit`/`runOwnUnit`/`runInCurrentUnit`/`runUnitExit` call whose promise is dropped (`void`
+  browser files, `@internal/log` in plugins, a log message that is not a constant sentence (`Log.*`, and `*.log.*`
+  such as `ctx.log`), and a `runUnit`/`runOwnUnit`/`runInCurrentUnit`/`runUnitExit` call whose promise is dropped (`void`
   or a bare expression statement).
 - Tests are not exempt from the import bans: tests reach logging through the same package.
 - `@internal/publish` is the one exception: CI runs it from source before anything is built, so it keeps its own
