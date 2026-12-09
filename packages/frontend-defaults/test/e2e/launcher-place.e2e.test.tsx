@@ -97,7 +97,7 @@ describe('docking on every edge and leaving the dock', () => {
     expect(screen.getByRole('menuitemradio', {name: 'Left', checked: true})).toBeVisible()
     await user.click(screen.getByRole('menuitemradio', {name: 'Right'}))
     await expect.poll(() => boxOn(reloaded)).toEqual({left: 760, top: 0, width: 520, height: 800})
-    await closeByBorder(user, {panel: reloaded, border: 'Resize chat width'})
+    await closeByBorder(user, {panel: reloaded, border: 'Resize chat width', drag: {x: 420, y: 0}})
     await choosePlace(user, 'Bottom')
     await expect.poll(() => boxOn(reloaded)).toEqual({left: 0, top: 400, width: 1280, height: 400})
     await closeByBorder(user, {panel: reloaded, border: 'Resize chat height', drag: {x: 0, y: 300}})

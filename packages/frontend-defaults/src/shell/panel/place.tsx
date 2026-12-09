@@ -219,6 +219,10 @@ function handleProps({
   }
 }
 
+function startsNoNativeDrag(event: PointerEvent): void {
+  event.preventDefault()
+}
+
 function ResizeSelectionLock(props: {panel: () => HTMLElement | undefined}): undefined {
   onMount(() => {
     const doc = props.panel()?.ownerDocument
@@ -250,6 +254,7 @@ export function PanelHandles(props: {
           {(axis) => (
             <FloatingPanel.ResizeTrigger
               axis={axis}
+              onPointerDown={startsNoNativeDrag}
               class={`${RESIZE} ${RESIZE_AT[axis]}${props.open ? ' pointer-events-auto' : ''}${sheet() ? ` ${SHEET_GRABBER}` : ''}`}
               {...handleProps({
                 axis,

@@ -127,6 +127,10 @@ The preview-branches toolbar, newest copy (backup of 2026-10-31):
   theirs is: arrow keys stop at the minimum and never close. Unlike theirs (which reopens at the tiny dragged
   height), the stored drawer size stays the one from before the press, so the tab reopens it at that size. The
   floating panel keeps no collapse-to-close (`COLLAPSE_BELOW` stays `null`).
+- A press on any resize handle, floating, docked or sheet, cancels its `pointerdown`, so the browser starts no native
+  drag or text selection from it. Without that, once the edge moves off the press point, Chromium starts a native
+  drag of whatever host content is now under it (a link, an image), fires `pointercancel` and the resize stops after
+  its first move (found on the right drawer over the starter's links, 2026-12-09).
 - A press on the docked panel's header or foot dragged past the threshold undocks the same way.
 - At phone width a docked place opens as the bottom sheet; under `surface: 'dock'` or with no launcher shown, no
   edge docks.
