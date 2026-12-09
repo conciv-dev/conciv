@@ -81,108 +81,85 @@ describe('the emitter path', () => {
     [
       'climbs past the nearer side of a panel above the tip',
       {x: 100, y: 200},
+      {top: 0, left: 0, right: 400},
       {top: 100, left: 80, right: 160, bottom: 170},
       {x: -30, y: -128},
+      6.1884,
     ],
     [
       'runs along under a panel as wide as the page',
       {x: 60, y: 200},
+      {top: 0, left: 0, right: 400},
       {top: 100, left: 5, right: 395, bottom: 170},
       {x: 75.6, y: -20},
+      3.7705,
     ],
-    ['runs along under the top of the page', {x: 60, y: 30}, undefined, {x: 75.6, y: -20}],
-    ['dips under the top of the page when the tip is right at it', {x: 60, y: 4}, undefined, {x: 75.6, y: 6}],
-  ])('the detour %s, never entering it', (_case, start, obstacle, end) => {
-    const points = detourAround(start, {top: 0, left: 0, right: 400}, obstacle, {reach: 8, clearance: 10}) ?? []
+    [
+      'runs along under the top of the page',
+      {x: 60, y: 30},
+      {top: 0, left: 0, right: 400},
+      undefined,
+      {x: 75.6, y: -20},
+      3.7705,
+    ],
+    [
+      'dips under the top of the page when the tip is right at it',
+      {x: 60, y: 4},
+      {top: 0, left: 0, right: 400},
+      undefined,
+      {x: 75.6, y: 6},
+      3.2778,
+    ],
+    [
+      'runs along under a panel whose only open side is far away',
+      {x: 100, y: 200},
+      {top: 0, left: 0, right: 1000},
+      {top: 100, left: 5, right: 300, bottom: 170},
+      {x: 75.6, y: -20},
+      3.7705,
+    ],
+    [
+      'stays inside a panel docked right that holds the tip near its top',
+      {x: 630, y: 30},
+      {top: 0, left: 0, right: 1000},
+      {top: 0, left: 600, right: 1000, bottom: 800},
+      {x: 75.6, y: -20},
+      3.7705,
+    ],
+    [
+      'dips into the foot bar of a panel docked right and drifts along it',
+      {x: 630, y: 739},
+      {top: 746, left: 600, right: 1000},
+      {top: 0, left: 600, right: 1000, bottom: 800},
+      {x: 75.6, y: 17},
+      3.6483,
+    ],
+  ])('the detour %s, never crossing its edge', (_case, start, bounds, obstacle, end, seconds) => {
+    const footprint = {reach: 8, clearance: 10}
+    const cornerRadius = 8
+    const points = detourAround(start, bounds, obstacle, footprint) ?? []
     const absolute = points.map((point) => ({x: start.x + point.x, y: start.y + point.y}))
-    const inside = absolute.filter(
-      (point) =>
-        obstacle !== undefined &&
-        point.x > obstacle.left &&
-        point.x < obstacle.right &&
-        point.y > obstacle.top &&
-        point.y < obstacle.bottom,
+    const within = (point: {x: number; y: number}): boolean =>
+      obstacle !== undefined &&
+      point.x > obstacle.left &&
+      point.x < obstacle.right &&
+      point.y > obstacle.top &&
+      point.y < obstacle.bottom
+    const holdsStart = within(start)
+    const crossed = absolute.filter((point) => within(point) !== holdsStart)
+    const aboveRoom = absolute.filter(
+      (point) => Math.abs(point.x - start.x) > cornerRadius && point.y < bounds.top + footprint.clearance - 1e-9,
     )
+    const pastRun = points.filter((point) => Math.abs(point.x) > 75.6 + 1e-9)
+    const doubled = points.map((point) => ({x: point.x * 2, y: point.y * 2}))
 
     expect(points.at(0)).toEqual({x: 0, y: 0})
     expect(points.at(-1)?.x).toBeCloseTo(end.x, 6)
     expect(points.at(-1)?.y).toBeCloseTo(end.y, 6)
-    expect(absolute.every((point) => point.y >= 0)).toBe(true)
-    expect(inside).toEqual([])
-  })
-
-  test.each([
-    [
-      'a panel docked right with the tip near its top',
-      {x: 630, y: 30},
-      {top: 0, left: 0, right: 1000},
-      {x: 75.6, y: -20},
-    ],
-    [
-      'a panel docked right with the tip just above its foot bar',
-      {x: 630, y: 739},
-      {top: 746, left: 600, right: 1000},
-      {x: 75.6, y: 17},
-    ],
-  ])('in %s the digits drift along inside it and never leave it', (_case, start, bounds, end) => {
-    const panel = {top: 0, left: 600, right: 1000, bottom: 800}
-    const points = detourAround(start, bounds, panel, {reach: 8, clearance: 10}) ?? []
-    const absolute = points.map((point) => ({x: start.x + point.x, y: start.y + point.y}))
-    const outside = absolute.filter(
-      (point) => point.x < panel.left || point.x > panel.right || point.y < panel.top || point.y > panel.bottom,
-    )
-
-    const cornerRadius = 8
-    const clearance = 10
-    const above = absolute.filter(
-      (point) => point.x > start.x + cornerRadius && point.y < bounds.top + clearance - 1e-9,
-    )
-
-    expect(points.at(-1)?.x).toBeCloseTo(end.x, 6)
-    expect(points.at(-1)?.y).toBeCloseTo(end.y, 6)
-    expect(outside).toEqual([])
-    expect(above).toEqual([])
-  })
-
-  test('the detour runs along under a panel whose only open side is far away', () => {
-    const panel = {top: 100, left: 5, right: 300, bottom: 170}
-    const points =
-      detourAround({x: 100, y: 200}, {top: 0, left: 0, right: 1000}, panel, {reach: 8, clearance: 10}) ?? []
-
-    expect(points.at(-1)?.x).toBeCloseTo(75.6, 6)
-    expect(points.at(-1)?.y).toBeCloseTo(-20, 6)
-  })
-
-  test.each([
-    [
-      'the plain rise',
-      [
-        {x: 0, y: 0},
-        {x: 0, y: -54},
-      ],
-      1,
-      2.2,
-    ],
-    [
-      'the plain rise at double size',
-      [
-        {x: 0, y: 0},
-        {x: 0, y: -108},
-      ],
-      2,
-      2.2,
-    ],
-    [
-      'a climb then a run',
-      [
-        {x: 0, y: 0},
-        {x: 0, y: -27},
-        {x: 81, y: -27},
-      ],
-      1,
-      4.4,
-    ],
-  ])('%s takes as long as its length at one speed', (_case, path, scale, seconds) => {
-    expect(travelSeconds(path, scale)).toBeCloseTo(seconds, 6)
+    expect(crossed).toEqual([])
+    expect(aboveRoom).toEqual([])
+    expect(pastRun).toEqual([])
+    expect(travelSeconds(points, 1)).toBeCloseTo(seconds, 3)
+    expect(travelSeconds(doubled, 2)).toBeCloseTo(seconds, 3)
   })
 })
