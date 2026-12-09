@@ -1,6 +1,7 @@
 import {createMemo, For, onCleanup, Show, type JSX} from 'solid-js'
 import {createStore} from 'solid-js/store'
 import {makeTimer} from '@solid-primitives/timer'
+import {createEventListener} from '@solid-primitives/event-listener'
 import type {ComposerPillTone, TitlebarItem} from '@conciv/frontend-plugin-api'
 import {useLog} from '@conciv/frontend-plugin-api/host'
 import {HoverCard, prefersReducedMotion} from '@conciv/ui-kit-system'
@@ -11,10 +12,11 @@ import {TONE} from '../lib/tone.js'
 const GROUP = 'relative size-7 shrink-0 z-1'
 const BACKDROP = 'absolute -start-0.5 top-0 h-7 bg-chat-bg pointer-events-none'
 const BACKDROP_FILL = 'block size-full bg-chat-fill'
-const ITEM =
-  'absolute start-0 top-0 inline-flex items-center justify-center size-7 p-0 rounded-chat-sm bg-transparent border-none cursor-pointer trans-chip focus-ring'
+const ITEM_BASE =
+  'absolute start-0 top-0 inline-flex items-center justify-center size-7 p-0 rounded-chat-sm border-none cursor-pointer trans-chip focus-ring'
+const ITEM = `${ITEM_BASE} bg-transparent`
 const ITEM_SPREAD = `${ITEM} hover:bg-chat-fill-strong`
-const ITEM_CURRENT = `${ITEM} bg-chat-fill-strong`
+const ITEM_CURRENT = `${ITEM_BASE} bg-chat-fill-strong`
 const CHIP = 'block rounded-chat-sm'
 const CHIP_REST = `${CHIP} bg-chat-bg`
 const GLYPH = 'block p-0.5 rounded-chat-sm'
@@ -37,6 +39,8 @@ const BACKDROP_TAIL = 22
 const BACKDROP_MASK = 'linear-gradient(to right, #000 calc(100% - 18px), transparent)'
 const DWELL_MS = 220
 const FOLD_DELAY_MS = 160
+const PANEL = '[data-conciv-panel]'
+const PANEL_INSET = 12
 const MOTION_ID = 'status-group'
 
 type Frame = Readonly<Partial<Record<'translate' | 'scale' | 'opacity' | 'width', string>>>
@@ -50,7 +54,7 @@ function rank(tone: ComposerPillTone | undefined): number {
   return tone === 'warning' ? 1 : 2
 }
 
-export function orderTitlebarItems(items: readonly TitlebarItem[]): readonly TitlebarItem[] {
+function orderTitlebarItems(items: readonly TitlebarItem[]): readonly TitlebarItem[] {
   return items.toSorted((a, b) => rank(a.tone) - rank(b.tone))
 }
 
@@ -131,6 +135,7 @@ function Group(props: {items: readonly TitlebarItem[]}): JSX.Element {
   const [card, setCard] = createStore<CardState>({spread: false, open: false, value: null})
   const count = () => props.items.length
   const current = () => props.items.find((item) => item.id === card.value)
+  const shown = createMemo<TitlebarItem | undefined>((last) => current() ?? last)
   let group: HTMLDivElement | undefined
   let backdrop: HTMLSpanElement | undefined
   let badge: HTMLSpanElement | undefined
@@ -165,6 +170,17 @@ function Group(props: {items: readonly TitlebarItem[]}): JSX.Element {
 
   const show = (item: TitlebarItem) => setCard({open: true, value: item.id})
 
+  createEventListener(
+    () => group?.ownerDocument,
+    'keydown',
+    (event) => {
+      if (event.key !== 'Escape' || !card.spread) return
+      event.preventDefault()
+      turn(false)
+    },
+    {capture: true},
+  )
+
   const activate = (item: TitlebarItem) => {
     const run = item.run
     if (!run) return show(item)
@@ -178,8 +194,14 @@ function Group(props: {items: readonly TitlebarItem[]}): JSX.Element {
       open={card.open && current() !== undefined}
       triggerValue={card.value}
       openDelay={DWELL_MS}
-      positioning={{placement: 'bottom'}}
-      onOpenChange={(details) => setCard('open', details.open)}
+      positioning={{
+        placement: 'bottom',
+        boundary: () => group?.closest(PANEL) ?? 'clippingAncestors',
+        overflowPadding: PANEL_INSET,
+      }}
+      onOpenChange={(details) => {
+        if (details.open) setCard('open', true)
+      }}
       onTriggerValueChange={(details) => setCard('value', details.value)}
     >
       <div
@@ -194,9 +216,6 @@ function Group(props: {items: readonly TitlebarItem[]}): JSX.Element {
         on:focusin={() => turn(true)}
         on:focusout={(event: FocusEvent) => {
           if (leaves(group, event.relatedTarget)) scheduleFold()
-        }}
-        onKeyDown={(event) => {
-          if (event.key === 'Escape') turn(false)
         }}
       >
         <span
@@ -234,7 +253,7 @@ function Group(props: {items: readonly TitlebarItem[]}): JSX.Element {
           </span>
         </Show>
         <HoverCard.Content role="group">
-          <Show when={current()}>
+          <Show when={shown()}>
             {(item) => (
               <div class={CARD}>
                 <span class={CARD_ROW}>
