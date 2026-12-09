@@ -31,16 +31,16 @@ The skin system itself is sound. `packages/ui-kit-system/src/skin-contract.ts` d
 `packages/ui-kit-chat/src/theme/tokens.css` hard-code **conciv's** dark hex values inside `light-dark()`, outside the
 skin system. Under the terminal skin they still paint conciv's warm purple greys on terminal's green-black panel:
 
-| Token | Dark value under terminal | Against terminal panel `#0e1110` |
-| --- | --- | --- |
-| `chat-glyph` | `#5f595d` (conciv) | 2.78 |
-| `chat-microlabel` | `#6b666b` (conciv) | 3.38, fails |
-| `chat-faint` | `#5f5a5f` (conciv) | 2.81, fails |
-| `chat-hint` | `#5c575c` (conciv) | 2.69, fails |
-| `chat-separator` | `#454145` (conciv) | 1.89 |
-| `chat-frame-bg` | `#121115` (conciv) | 1.01 |
-| `chat-frame-line` | `#262227` (conciv) | 1.21 |
-| `chat-target` | `#ded8d4` (conciv) | 13.45, but the wrong hue |
+| Token             | Dark value under terminal | Against terminal panel `#0e1110` |
+| ----------------- | ------------------------- | -------------------------------- |
+| `chat-glyph`      | `#5f595d` (conciv)        | 2.78                             |
+| `chat-microlabel` | `#6b666b` (conciv)        | 3.38, fails                      |
+| `chat-faint`      | `#5f5a5f` (conciv)        | 2.81, fails                      |
+| `chat-hint`       | `#5c575c` (conciv)        | 2.69, fails                      |
+| `chat-separator`  | `#454145` (conciv)        | 1.89                             |
+| `chat-frame-bg`   | `#121115` (conciv)        | 1.01                             |
+| `chat-frame-line` | `#262227` (conciv)        | 1.21                             |
+| `chat-target`     | `#ded8d4` (conciv)        | 13.45, but the wrong hue         |
 
 The syntax and ANSI colors (`--shiki-*`) are conciv's only. A code block under terminal uses conciv's clay and brass.
 
@@ -67,27 +67,27 @@ brand crimson in place of its berry:
 - **Warning moves toward yellow** (hue about 82, from 66) so it stays clear of the new vermilion error.
 - **Status is never color alone:** icon and words carry it, color backs it up.
 
-| Anchor | Light | Contrast on panel | Dark | Contrast on panel |
-| --- | --- | --- | --- | --- |
-| `chat-surface` (panel) | `#fcf6f6` | | `#1c1515` | |
-| `chat-text` | `#2f1c1b` | 15.08 | `#e9dede` | 13.68 |
-| `chat-text-secondary` | `#624847` | 7.75 | `#beacab` | 8.29 |
-| `chat-text-muted` | `#745d5c` | 5.68 | `#9e8e8d` | 5.75 |
-| `chat-accent` | `#d7263d` | 4.64 | `#f66c6f` | 6.25 |
-| `chat-danger` | `#c03a00` | 5.11 | `#f38042` | 6.83 |
-| `chat-warn` | about `#8f6500` (hue 82) | at least 4.5 | `#e4b750` | 9.58 |
-| `chat-success` | `#15803d` | 4.69 | `#6fbf8b` | 8.14 |
+| Anchor                 | Light                    | Contrast on panel | Dark      | Contrast on panel |
+| ---------------------- | ------------------------ | ----------------- | --------- | ----------------- |
+| `chat-surface` (panel) | `#fcf6f6`                |                   | `#1c1515` |                   |
+| `chat-text`            | `#2f1c1b`                | 15.08             | `#e9dede` | 13.68             |
+| `chat-text-secondary`  | `#624847`                | 7.75              | `#beacab` | 8.29              |
+| `chat-text-muted`      | `#745d5c`                | 5.68              | `#9e8e8d` | 5.75              |
+| `chat-accent`          | `#d7263d`                | 4.64              | `#f66c6f` | 6.25              |
+| `chat-danger`          | `#c03a00`                | 5.11              | `#f38042` | 6.83              |
+| `chat-warn`            | about `#8f6500` (hue 82) | at least 4.5      | `#e4b750` | 9.58              |
+| `chat-success`         | `#15803d`                | 4.69              | `#6fbf8b` | 8.14              |
 
 These come from the lab's generator. In OKLCH, with the tint hue H = 21.1:
 
-| Anchor | Light | Dark |
-| --- | --- | --- |
-| panel | L .978, C .006 | L .205, C .012 |
-| text | L .25, C .03 | L .91, C .012 |
-| text-secondary | L .43, C .035 | L .76, C .02 |
-| text-muted | L .50, C .03 | L .66, C .02 |
-| accent | L .571, C .209 | L .70, C .17 |
-| danger (H 47) | L .54, C .19 | L .72, C .16 |
+| Anchor         | Light          | Dark           |
+| -------------- | -------------- | -------------- |
+| panel          | L .978, C .006 | L .205, C .012 |
+| text           | L .25, C .03   | L .91, C .012  |
+| text-secondary | L .43, C .035  | L .76, C .02   |
+| text-muted     | L .50, C .03   | L .66, C .02   |
+| accent         | L .571, C .209 | L .70, C .17   |
+| danger (H 47)  | L .54, C .19   | L .72, C .16   |
 
 `canvas`, `raised` and `sunken` take the same hue at the same tint. Step 1 picks their exact values, and the token page
 shows them. The skin files hold plain values, not the generator: a skin stays a list of colors.
@@ -104,23 +104,23 @@ in `derived-tokens.ts` from anchors, the same in every skin.
 
 ### Backgrounds (7)
 
-| Token | Kind | What it is for |
-| --- | --- | --- |
-| `chat-canvas` | anchor | What the thread and its content sit on. Today `chat-bg`: white in conciv light, the panel in dark. |
-| `chat-surface` | anchor | Panel chrome: header, rail, status bar, settings. Today `chat-panel`. |
-| `chat-raised` | anchor | Floating layers: menus, popovers, dialogs, tooltips. Translucent. Today `chat-glass`. |
-| `chat-sunken` | anchor | Inset areas: code, tables, read-only fields, the queue. |
-| `chat-fill` | derived | Hover on a row or button: `color-mix(in oklch, var(--chat-text) 6%, transparent)`. |
-| `chat-fill-strong` | derived | Pressed, selected, active: `color-mix(in oklch, var(--chat-text) 11%, transparent)`. |
-| `chat-backdrop` | anchor | Modal scrim. |
+| Token              | Kind    | What it is for                                                                                     |
+| ------------------ | ------- | -------------------------------------------------------------------------------------------------- |
+| `chat-canvas`      | anchor  | What the thread and its content sit on. Today `chat-bg`: white in conciv light, the panel in dark. |
+| `chat-surface`     | anchor  | Panel chrome: header, rail, status bar, settings. Today `chat-panel`.                              |
+| `chat-raised`      | anchor  | Floating layers: menus, popovers, dialogs, tooltips. Translucent. Today `chat-glass`.              |
+| `chat-sunken`      | anchor  | Inset areas: code, tables, read-only fields, the queue.                                            |
+| `chat-fill`        | derived | Hover on a row or button: `color-mix(in oklch, var(--chat-text) 6%, transparent)`.                 |
+| `chat-fill-strong` | derived | Pressed, selected, active: `color-mix(in oklch, var(--chat-text) 11%, transparent)`.               |
+| `chat-backdrop`    | anchor  | Modal scrim.                                                                                       |
 
 ### Text (3)
 
-| Token | Kind | What it is for | Floor |
-| --- | --- | --- | --- |
-| `chat-text` | anchor | Body text. | 7:1 |
+| Token                 | Kind   | What it is for                                                   | Floor |
+| --------------------- | ------ | ---------------------------------------------------------------- | ----- |
+| `chat-text`           | anchor | Body text.                                                       | 7:1   |
 | `chat-text-secondary` | anchor | Labels, secondary prose, verbs, frame text. Today `chat-text-2`. | 4.5:1 |
-| `chat-text-muted` | anchor | Metadata, timestamps, microlabels, hints. Today `chat-text-3`. | 4.5:1 |
+| `chat-text-muted`     | anchor | Metadata, timestamps, microlabels, hints. Today `chat-text-3`.   | 4.5:1 |
 
 Headings and emphasis use weight, not a brighter color: `chat-text-hi` is gone (shadcn has two text colors).
 Disabled is not a color: it is one opacity token (`opacity-disabled`, 0.5), the way HeroUI does it.
@@ -129,36 +129,41 @@ Disabled is not a color: it is one opacity token (`opacity-disabled`, 0.5), the 
 
 Derived from text over transparent, so they behave the same on `surface`, `sunken` and `canvas`, in every skin.
 
-| Token | Kind | What it is for | Floor (against surface and sunken) |
-| --- | --- | --- | --- |
-| `chat-border` | derived | Every default edge and divider: cards, tables, code blocks, separators, rails. | 1.6:1 |
-| `chat-border-strong` | derived | Emphasized edges: outer card edge where it needs it, hovered fields, rail glyphs, perforation. | 2.3:1 |
-| `chat-border-control` | derived | The edge of an input, checkbox, radio, switch track: anything you must find to use it (WCAG 1.4.11). | 3:1 |
+| Token                 | Kind    | What it is for                                                                                       | Floor (against surface and sunken) |
+| --------------------- | ------- | ---------------------------------------------------------------------------------------------------- | ---------------------------------- |
+| `chat-border`         | derived | Every default edge and divider: cards, tables, code blocks, separators, rails.                       | 1.6:1                              |
+| `chat-border-strong`  | derived | Emphasized edges: outer card edge where it needs it, hovered fields, rail glyphs, perforation.       | 2.3:1                              |
+| `chat-border-control` | derived | The edge of an input, checkbox, radio, switch track: anything you must find to use it (WCAG 1.4.11). | 3:1                                |
 
 The mix percentages are tuned until the floors hold in all four skin × scheme combinations. The token story's test
 proves they do.
 
-### Status (4 colors + 4 soft + 1 = 9)
+### Status (4 colors + 4 text steps + 4 soft + 1 = 13)
 
 For each of `accent`, `danger`, `success`, `warn`:
 
-| Form | Kind | What it is for | Floor |
-| --- | --- | --- | --- |
-| `chat-<color>` | anchor | Text, icons, solid fills, and the border of a field in error. | 4.5:1 on surface and sunken |
-| `chat-<color>-soft` | derived | Tinted background: `color-mix(in oklch, var(--chat-<color>) 12%, transparent)`. | none |
+| Form                | Kind      | What it is for                                                                                                     | Floor                                        |
+| ------------------- | --------- | ------------------------------------------------------------------------------------------------------------------ | -------------------------------------------- |
+| `chat-<color>`      | anchor    | The brand value. Solid fills, icons, borders, the focus ring and the border of a field in error. Never small text. | 3:1 on surface; `chat-on-color` on it 4.5:1  |
+| `chat-<color>-text` | generated | Any text in that color: links, code keywords and strings, badge text on `-soft`, status labels.                    | 4.5:1 on surface, sunken and its own `-soft` |
+| `chat-<color>-soft` | derived   | Tinted background: `color-mix(in oklch, var(--chat-<color>) 12%, transparent)`.                                    | none                                         |
 
 Plus one:
 
-| Token | Kind | What it is for | Floor |
-| --- | --- | --- | --- |
+| Token           | Kind   | What it is for                                                                                                                                                           | Floor                   |
+| --------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------- |
 | `chat-on-color` | anchor | Text and icons on any solid status fill. One token works because the four colors share one lightness (the tinted palette): white-ish in light, the dark surface in dark. | 4.5:1 on all four fills |
 
 Cut, and what replaces them:
 
 - **No `-line` borders.** A tinted card or chip keeps `chat-border` and gets `-soft` behind it, the way AI Elements does;
   an emphasized edge (error field, selected item) uses the solid `chat-<color>`.
-- **No `accent-strong`.** The accent passes 4.5:1 in both schemes on its own, so links use `chat-accent`; hover changes
-  the background (`chat-fill`) or underline, not the color.
+- **The text step replaces `accent-strong`.** The skin sets only the brand value. `gen:tokens` makes each
+  `chat-<color>-text` from it with colorjs.io (the approach of `@antfu/design`'s `generateColorRamp`, used by devframe,
+  Vite DevTools and Nuxt DevTools): light keeps the anchor's OKLCH hue and chroma and sets lightness to
+  `min(L, 0.48)`, mapped into sRGB and written as hex; dark is the dark anchor unchanged. A skin never writes a text
+  step by hand. Decided by the maintainer on 2026-12-09, after the axe gate showed the brand crimson `#d7263d` at
+  4.18:1 on a code box and 3.86:1 on its own tint.
 - **No `focus` token.** The ring is `chat-accent`.
 - **No `selection` token.** Text selection is `chat-accent-soft`.
 
@@ -173,65 +178,65 @@ Conciv light `success` (`#16a34a`, 3.07) changes to a darker green that passes.
 Code-block and terminal colors stop being conciv-only. They are derived from the skin's anchors plus two new syntax
 anchors, so a terminal code block follows the terminal palette.
 
-| Role | Comes from |
-| --- | --- |
-| foreground, parameter | `chat-text` |
-| keyword | `chat-accent` |
-| string, inserted, ANSI green | `chat-success` |
-| deleted, ANSI red | `chat-danger` |
-| changed, ANSI yellow | `chat-warn` |
-| comment, punctuation, ANSI bright black | `chat-text-muted` |
-| function | anchor `chat-syntax-function` |
-| constant, link, ANSI blue and cyan | anchor `chat-syntax-constant` |
-| ANSI white / bright white | `chat-text` |
-| ANSI magenta | `chat-accent` |
-| background | `chat-sunken` over `chat-canvas` |
+| Role                                    | Comes from                       |
+| --------------------------------------- | -------------------------------- |
+| foreground, parameter                   | `chat-text`                      |
+| keyword                                 | `chat-accent`                    |
+| string, inserted, ANSI green            | `chat-success`                   |
+| deleted, ANSI red                       | `chat-danger`                    |
+| changed, ANSI yellow                    | `chat-warn`                      |
+| comment, punctuation, ANSI bright black | `chat-text-muted`                |
+| function                                | anchor `chat-syntax-function`    |
+| constant, link, ANSI blue and cyan      | anchor `chat-syntax-constant`    |
+| ANSI white / bright white               | `chat-text`                      |
+| ANSI magenta                            | `chat-accent`                    |
+| background                              | `chat-sunken` over `chat-canvas` |
 
 The `--shiki-*` and `--diffs-*` variables stay, since pierre and diffs read them, but each is defined from the table
 above, never from a hex value.
 
-**Total:** 7 + 3 + 3 + 9 + 2 + 2 syntax anchors = **26 named colors**, of which 17 are anchors a skin sets (shadcn: 31).
+**Total:** 7 + 3 + 3 + 13 + 2 + 2 syntax anchors = **30 named colors**, of which 17 are anchors a skin sets and 4 are generated from them (shadcn: 31).
 
 ## Old to new
 
 Everything not listed in this table is deleted.
 
-| Old | New |
-| --- | --- |
-| `chat-bg` | `chat-canvas` |
-| `chat-panel`, `chat-panel-sunk`, `chat-rail-bg`, `chat-statusbar-bg`, `chat-panel-60` | `chat-surface` |
-| `chat-ground` (2 uses) | `chat-canvas` (check both uses on screen) |
-| `chat-glass` | `chat-raised` |
-| `chat-sunken`, `chat-frame-bg`, `chat-queue-bg` | `chat-sunken` |
-| `chat-fill-soft`, `chat-fill` | `chat-fill` |
-| `chat-fill-strong` | `chat-fill-strong` |
-| `chat-text`, `chat-text-hi` (headings take weight), `chat-prompt`, `chat-target`, `chat-body-settled`, `chat-summary`, `chat-perm-path` | `chat-text` |
-| `chat-text-2`, `chat-action`, `chat-affordance`, `chat-frame-text`, `chat-mono-lift` | `chat-text-secondary` |
-| `chat-text-3`, `chat-dim`, `chat-microlabel`, `chat-faint`, `chat-hint` | `chat-text-muted` |
-| `chat-glyph`, `chat-separator`, `chat-perforation` | `chat-border-strong` |
-| `chat-code` (inline code) | `chat-text` in mono |
-| `chat-code-path` | `chat-accent` |
-| `chat-line-soft`, `chat-line`, `chat-frame-line` | `chat-border` |
-| `chat-line-2` | `chat-border-strong` |
-| inputs, checkboxes, switches on `line` / `line-2` | `chat-border-control` |
-| `chat-accent-hi`, `chat-accent-link` | `chat-accent` |
-| `chat-accent-08`, `chat-accent-20`, `accent/10` | `chat-accent-soft` |
-| `chat-accent-line`, `accent/42`, `accent/45`, `accent/50` | `chat-border`, or `chat-accent` where the edge marks selection |
-| `chat-danger-10`, `chat-danger-14`, `danger/10` | `chat-danger-soft` |
-| `chat-danger-line`, `chat-frame-line-error`, `danger/35` | `chat-danger` on an error field, `chat-border` on a tinted card |
-| `chat-frame-text-error` | `chat-danger` |
-| `chat-success-18`, `success/4`, `success/10` | `chat-success-soft` |
-| `success/42`, `success/45` | `chat-border` |
-| `chat-warn-20`, `chat-perm-bg`, `chat-perm-chip-bg`, `warn/7`, `warn/10` | `chat-warn-soft` |
-| `chat-perm-line`, `warn/42` | `chat-border` |
-| `chat-perm-label` | `chat-warn` |
-| `chat-status-running` / `-waiting` / `-failed` / `-done` | `chat-accent` / `chat-warn` / `chat-danger` / `chat-success` |
-| `chat-on-accent`, `chat-on-status` | `chat-on-color` |
-| `chat-selection-bg` | `chat-accent-soft` |
-| `chat-dim` as the shimmer base | `chat-text-muted` |
-| `text/30`, `text/55`, `text/80` | the nearest text level or `chat-border-strong`, per use |
-| `chat-read` (0 uses) | deleted |
-| `fill-violet-500`, `fill-amber-400`, `text-white`, `bg-white`, `fill-white`, `bg-black/10`, `ring-white/10` | the matching token per use, or the site moves to the allowlist below if it draws on the host page |
+| Old                                                                                                                                     | New                                                                                               |
+| --------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `chat-bg`                                                                                                                               | `chat-canvas`                                                                                     |
+| `chat-panel`, `chat-panel-sunk`, `chat-rail-bg`, `chat-statusbar-bg`, `chat-panel-60`                                                   | `chat-surface`                                                                                    |
+| `chat-ground` (2 uses)                                                                                                                  | `chat-canvas` (check both uses on screen)                                                         |
+| `chat-glass`                                                                                                                            | `chat-raised`                                                                                     |
+| `chat-sunken`, `chat-frame-bg`, `chat-queue-bg`                                                                                         | `chat-sunken`                                                                                     |
+| `chat-fill-soft`, `chat-fill`                                                                                                           | `chat-fill`                                                                                       |
+| `chat-fill-strong`                                                                                                                      | `chat-fill-strong`                                                                                |
+| `chat-text`, `chat-text-hi` (headings take weight), `chat-prompt`, `chat-target`, `chat-body-settled`, `chat-summary`, `chat-perm-path` | `chat-text`                                                                                       |
+| `chat-text-2`, `chat-action`, `chat-affordance`, `chat-frame-text`, `chat-mono-lift`                                                    | `chat-text-secondary`                                                                             |
+| `chat-text-3`, `chat-dim`, `chat-microlabel`, `chat-faint`, `chat-hint`                                                                 | `chat-text-muted`                                                                                 |
+| `chat-glyph`, `chat-separator`, `chat-perforation`                                                                                      | `chat-border-strong`                                                                              |
+| `chat-code` (inline code)                                                                                                               | `chat-text` in mono                                                                               |
+| `chat-code-path`                                                                                                                        | `chat-accent`                                                                                     |
+| `chat-line-soft`, `chat-line`, `chat-frame-line`                                                                                        | `chat-border`                                                                                     |
+| `chat-line-2`                                                                                                                           | `chat-border-strong`                                                                              |
+| inputs, checkboxes, switches on `line` / `line-2`                                                                                       | `chat-border-control`                                                                             |
+| `chat-accent-hi`, `chat-accent-link`                                                                                                    | `chat-accent`                                                                                     |
+| `chat-accent-08`, `chat-accent-20`, `accent/10`                                                                                         | `chat-accent-soft`                                                                                |
+| `chat-accent-line`, `accent/42`, `accent/45`, `accent/50`                                                                               | `chat-border`, or `chat-accent` where the edge marks selection                                    |
+| `chat-danger-10`, `chat-danger-14`, `danger/10`                                                                                         | `chat-danger-soft`                                                                                |
+| `chat-danger-line`, `chat-frame-line-error`, `danger/35`                                                                                | `chat-danger` on an error field, `chat-border` on a tinted card                                   |
+| `chat-frame-text-error`                                                                                                                 | `chat-danger`                                                                                     |
+| `chat-success-18`, `success/4`, `success/10`                                                                                            | `chat-success-soft`                                                                               |
+| `success/42`, `success/45`                                                                                                              | `chat-border`                                                                                     |
+| `chat-warn-20`, `chat-perm-bg`, `chat-perm-chip-bg`, `warn/7`, `warn/10`                                                                | `chat-warn-soft`                                                                                  |
+| `chat-perm-line`, `warn/42`                                                                                                             | `chat-border`                                                                                     |
+| `chat-perm-label`                                                                                                                       | `chat-warn`                                                                                       |
+| `chat-status-running` / `-waiting` / `-failed` / `-done`                                                                                | `chat-accent` / `chat-warn` / `chat-danger` / `chat-success`                                      |
+| `chat-on-accent`, `chat-on-status`                                                                                                      | `chat-on-color`                                                                                   |
+| `chat-selection-bg`                                                                                                                     | `chat-accent-soft`                                                                                |
+| `chat-dim` as the shimmer base                                                                                                          | `chat-text-muted`                                                                                 |
+| `text/30`, `text/55`, `text/80`                                                                                                         | the nearest text level or `chat-border-strong`, per use                                           |
+| `chat-read` (0 uses)                                                                                                                    | deleted                                                                                           |
+| `fill-violet-500`, `fill-amber-400`, `text-white`, `bg-white`, `fill-white`, `bg-black/10`, `ring-white/10`                             | the matching token per use, or the site moves to the allowlist below if it draws on the host page |
 
 `chat-agent` (the teal agent identity, 3 uses: the Agent icon in the trigger menu) is deleted. That icon uses
 `chat-text-muted`. shadcn's AI Elements has no identity color either.
@@ -341,21 +346,21 @@ plugins/whiteboard, ui-kit-chat, ui-kit-chat-tools, ui-kit-system, ui-kit-tap, u
 
 **Color written in TypeScript:**
 
-| Where | What | Plan |
-| --- | --- | --- |
-| `ui-kit-chat/src/theme/code-theme-tokens.ts` | 18 conciv-only code and ANSI colors, the defaults for `--shiki-*` | derived from the skin (Syntax table) |
-| `ui-kit-chat/src/styled/classes.ts`, `corner-remove-button.tsx` | `text-white`, `fill-white` | `chat-on-color` |
-| `ui-kit-system/src/drawer.tsx` | `bg-black` | `chat-backdrop` |
-| `frontend-defaults/src/shell/panel/bend.ts` | `rgb(${shade},0,128)` | check: debug drawing or real UI; token or allowlist |
-| `frontend-defaults/src/composer/clawd/clawd.tsx` | 3 fixed art colors | allowlist (illustration) |
-| `frontend-plugin-api/src/host-apis.ts` | `#000` / `#fff` in a doc example | rewrite the example with tokens |
-| `uno-preset/src/controls.ts` | raw `rgba()` tooltip shadow, `danger 14%` ring | `chat-shadow-*`, `chat-danger-soft` |
-| `uno-preset/src/loader.ts` | `currentColor` mixes | allowed: derived from the current color, no new color |
-| page plugin `cursor.tsx`, `toast.ts`, `simulator.ts`, `screenshot.ts`, `grab-card.tsx` | draws on the host page | allowlist |
-| whiteboard (`draft-svg`, `stores`, `svg-convert`, `preview`, `island`, cursors) | Excalidraw canvas colors | allowlist |
-| `mascot` effects | the mascot's own art | allowlist |
-| design plugin color machines | reads and computes page colors | allowlist |
-| `tanstack-logo.ts`, `brand`, `brand-react` | logos | allowlist |
+| Where                                                                                  | What                                                              | Plan                                                  |
+| -------------------------------------------------------------------------------------- | ----------------------------------------------------------------- | ----------------------------------------------------- |
+| `ui-kit-chat/src/theme/code-theme-tokens.ts`                                           | 18 conciv-only code and ANSI colors, the defaults for `--shiki-*` | derived from the skin (Syntax table)                  |
+| `ui-kit-chat/src/styled/classes.ts`, `corner-remove-button.tsx`                        | `text-white`, `fill-white`                                        | `chat-on-color`                                       |
+| `ui-kit-system/src/drawer.tsx`                                                         | `bg-black`                                                        | `chat-backdrop`                                       |
+| `frontend-defaults/src/shell/panel/bend.ts`                                            | `rgb(${shade},0,128)`                                             | check: debug drawing or real UI; token or allowlist   |
+| `frontend-defaults/src/composer/clawd/clawd.tsx`                                       | 3 fixed art colors                                                | allowlist (illustration)                              |
+| `frontend-plugin-api/src/host-apis.ts`                                                 | `#000` / `#fff` in a doc example                                  | rewrite the example with tokens                       |
+| `uno-preset/src/controls.ts`                                                           | raw `rgba()` tooltip shadow, `danger 14%` ring                    | `chat-shadow-*`, `chat-danger-soft`                   |
+| `uno-preset/src/loader.ts`                                                             | `currentColor` mixes                                              | allowed: derived from the current color, no new color |
+| page plugin `cursor.tsx`, `toast.ts`, `simulator.ts`, `screenshot.ts`, `grab-card.tsx` | draws on the host page                                            | allowlist                                             |
+| whiteboard (`draft-svg`, `stores`, `svg-convert`, `preview`, `island`, cursors)        | Excalidraw canvas colors                                          | allowlist                                             |
+| `mascot` effects                                                                       | the mascot's own art                                              | allowlist                                             |
+| design plugin color machines                                                           | reads and computes page colors                                    | allowlist                                             |
+| `tanstack-logo.ts`, `brand`, `brand-react`                                             | logos                                                             | allowlist                                             |
 
 **One-off transparencies in product code (11 files):** `frontend-app-api/settings-layout.tsx` (`danger/35`),
 `frontend-defaults/settings-ui.tsx` (`warn/10`, `warn/42`), `frontend-defaults/shortcuts-list.tsx` (`warn/7`),
@@ -379,22 +384,22 @@ The audit scripts and raw output are in the raw data folder below (`audit.py`, `
 The preset sits on `presetWind4` and extends its theme, so every Tailwind default is usable next to ours. The rule is
 the same for every kind of value: only our tokens exist. The generated CSS of all product code uses these defaults today:
 
-| Kind | Distinct values in use | Examples |
-| --- | --- | --- |
-| Default colors | 3 | `bg-black`, `fill-white`, `text-white` |
-| Font size | 3 | `text-xs`, `text-sm`, `text-base` (next to the chat type scale) |
-| Font weight | 4 | `font-normal`, `font-medium`, `font-semibold`, `font-bold` |
-| Line height | 9 defaults | `leading-4`, `leading-5`, `leading-3.5`, `leading-4.5`, `leading-none`, `leading-snug`, `leading-tight`, `leading-normal`, `leading-relaxed`, `leading-loose` |
-| Letter spacing | 6 defaults | `tracking-tighter` … `tracking-widest` |
-| Radius | 17 | `rounded`, `rounded-xs` … `rounded-lg`, `rounded-full`, corner variants |
-| Shadow | 3 | `shadow`, `drop-shadow`, `shadow-none` |
-| Duration | 9 | 1, 80, 110, 120, 140, 150, 160, 200, 300 ms |
-| Easing | 1 | `ease-out` |
-| Opacity | 13 | 0, 32, 40, 45, 50, 55, 60, 62, 65, 70, 80, 90, 100 |
-| z-index | 8 | 0, 1, 2, 3, 10, 50, 2147483646, 2147483647 |
-| Spacing steps | 125 utilities | `p-1` … `p-8`, `gap-*`, `inset-*` and so on |
-| Size steps | 128 utilities | `w-0` … `w-90`, `h-*`, `size-*`, `max-w-*` |
-| Border and ring width | 13 | `border-2`, `ring-1` … `ring-3`, `outline-2` |
+| Kind                  | Distinct values in use | Examples                                                                                                                                                      |
+| --------------------- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Default colors        | 3                      | `bg-black`, `fill-white`, `text-white`                                                                                                                        |
+| Font size             | 3                      | `text-xs`, `text-sm`, `text-base` (next to the chat type scale)                                                                                               |
+| Font weight           | 4                      | `font-normal`, `font-medium`, `font-semibold`, `font-bold`                                                                                                    |
+| Line height           | 9 defaults             | `leading-4`, `leading-5`, `leading-3.5`, `leading-4.5`, `leading-none`, `leading-snug`, `leading-tight`, `leading-normal`, `leading-relaxed`, `leading-loose` |
+| Letter spacing        | 6 defaults             | `tracking-tighter` … `tracking-widest`                                                                                                                        |
+| Radius                | 17                     | `rounded`, `rounded-xs` … `rounded-lg`, `rounded-full`, corner variants                                                                                       |
+| Shadow                | 3                      | `shadow`, `drop-shadow`, `shadow-none`                                                                                                                        |
+| Duration              | 9                      | 1, 80, 110, 120, 140, 150, 160, 200, 300 ms                                                                                                                   |
+| Easing                | 1                      | `ease-out`                                                                                                                                                    |
+| Opacity               | 13                     | 0, 32, 40, 45, 50, 55, 60, 62, 65, 70, 80, 90, 100                                                                                                            |
+| z-index               | 8                      | 0, 1, 2, 3, 10, 50, 2147483646, 2147483647                                                                                                                    |
+| Spacing steps         | 125 utilities          | `p-1` … `p-8`, `gap-*`, `inset-*` and so on                                                                                                                   |
+| Size steps            | 128 utilities          | `w-0` … `w-90`, `h-*`, `size-*`, `max-w-*`                                                                                                                    |
+| Border and ring width | 13                     | `border-2`, `ring-1` … `ring-3`, `outline-2`                                                                                                                  |
 
 **This spec (color):** the theme's colors are replaced, not extended, and rule 1 above proves it.
 
@@ -406,15 +411,15 @@ default.
 
 ## How other systems compare
 
-| System | Color | Radius | Spacing | Type | Shadow | Motion | Other | Total |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| shadcn | 31 | 8 | Tailwind's | Tailwind's | Tailwind's | Tailwind's | 0 | 39 |
-| HeroUI v3 | 74 | 10 | 1 | Tailwind's | 3 | 27 | 8 | 123 |
-| Astryx (Meta) | 99 | 7 | 15 | 61 | 8 | 14 | 8 | 212 |
-| Tamagui v6 | Tailwind's palette + 11 theme steps | ≥9 | Tailwind's | ≥26 | 7 per theme | 0 | 0 | no total published |
-| Ariakit | 0 (ships none) | 0 | Tailwind's in examples | 0 | 0 | 0 | 0 | 0 |
-| Us today | 64 | 8 | 12 | 10 | 4 | 7 | 0 | 105 |
-| Us after this spec | 26 | 8 | 12 | 10 | 4 | 7 | 0 | 67 |
+| System             | Color                               | Radius | Spacing                | Type       | Shadow      | Motion     | Other | Total              |
+| ------------------ | ----------------------------------- | ------ | ---------------------- | ---------- | ----------- | ---------- | ----- | ------------------ |
+| shadcn             | 31                                  | 8      | Tailwind's             | Tailwind's | Tailwind's  | Tailwind's | 0     | 39                 |
+| HeroUI v3          | 74                                  | 10     | 1                      | Tailwind's | 3           | 27         | 8     | 123                |
+| Astryx (Meta)      | 99                                  | 7      | 15                     | 61         | 8           | 14         | 8     | 212                |
+| Tamagui v6         | Tailwind's palette + 11 theme steps | ≥9     | Tailwind's             | ≥26        | 7 per theme | 0          | 0     | no total published |
+| Ariakit            | 0 (ships none)                      | 0      | Tailwind's in examples | 0          | 0           | 0          | 0     | 0                  |
+| Us today           | 64                                  | 8      | 12                     | 10         | 4           | 7          | 0     | 105                |
+| Us after this spec | 26                                  | 8      | 12                     | 10         | 4           | 7          | 0     | 67                 |
 
 Code-highlighting variables are left out of every row. shadcn's AI Elements adds no colors of its own and shows status
 with text, icons, opacity and shimmer, with red only for errors. We keep green and amber, which every system but shadcn

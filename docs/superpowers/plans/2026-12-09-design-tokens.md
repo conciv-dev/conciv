@@ -34,9 +34,10 @@
 
 ---
 
-### Task 1: The 26-token set, the manifest, and temporary aliases
+### Task 1: The 26-token set (30 after Task 4b), the manifest, and temporary aliases
 
 **Files:**
+
 - Create: `packages/ui-kit-system/src/token-manifest.json`
 - Modify: `packages/ui-kit-system/src/skin-contract.ts`, `skin-conciv.ts`, `skin-terminal.ts`, `derived-tokens.ts`
 - Modify: `packages/ui-kit-system/src/scripts/generated-outputs.ts`, `check-tokens.ts`, `contract-docs.ts`
@@ -45,6 +46,7 @@
 - Regenerate: `packages/ui-kit-system/src/tokens.css`, `docs/skin-anchors.md`, `docs/plugin-tokens.md`
 
 **Interfaces:**
+
 - Produces: `token-manifest.json` shaped `{"color": string[], "other": string[]}`, names without the leading `--`.
   - `color` holds exactly the 26 names below.
   - `other` holds every non-color `--chat-*` name declared today in the generated `tokens.css` and in `packages/ui-kit-chat/src/theme/tokens.css` (fonts, radii, easing, durations, space, type scale, trace and inset sizes).
@@ -58,6 +60,7 @@
   - the manifest's `color` list differs from the 17 anchors plus the 9 derived color tokens.
 
   The error lists each missing name and each extra name.
+
 - [ ] **Step 2: Run the check and see it fail.** Run `pnpm --filter @conciv/ui-kit-system gen:check`. Expected: FAIL, listing the new names as missing and the old names as extra.
 - [ ] **Step 3: Rewrite the contract.**
   - `SKIN_SCHEME_ANCHORS` and `SKIN_ANCHOR_DOCS` become the 17 anchors, with the one-line purposes from the spec's token table.
@@ -65,51 +68,53 @@
   - Scalar anchors are unchanged.
 - [ ] **Step 4: Write the conciv skin values.**
 
-  | Anchor | light | dark |
-  | --- | --- | --- |
-  | canvas | `#fffdfd` | `#1c1515` |
-  | surface | `#fcf6f6` | `#1c1515` |
-  | raised | `oklch(0.978 0.006 21.1 / 0.97)` | `oklch(0.205 0.012 21.1 / 0.97)` |
-  | sunken | `oklch(0.25 0.03 21.1 / 0.05)` | `oklch(0 0 0 / 0.35)` |
-  | backdrop | unchanged | unchanged |
-  | text | `#2f1c1b` | `#e9dede` |
-  | text-secondary | `#624847` | `#beacab` |
-  | text-muted | `#745d5c` | `#9e8e8d` |
-  | accent | `#d7263d` | `#f66c6f` |
-  | danger | `#c03a00` | `#f38042` |
-  | success | `#15803d` | `#6fbf8b` |
-  | warn | `#906700` | `#e4b750` |
-  | on-color | `#ffffff` | `#1c1515` |
-  | syntax-function | `#7a4a1f` | `#d8b48a` |
-  | syntax-constant | `#1f5a85` | `#9fb8d0` |
-  | shadows | unchanged | unchanged |
+  | Anchor          | light                            | dark                             |
+  | --------------- | -------------------------------- | -------------------------------- |
+  | canvas          | `#fffdfd`                        | `#1c1515`                        |
+  | surface         | `#fcf6f6`                        | `#1c1515`                        |
+  | raised          | `oklch(0.978 0.006 21.1 / 0.97)` | `oklch(0.205 0.012 21.1 / 0.97)` |
+  | sunken          | `oklch(0.25 0.03 21.1 / 0.05)`   | `oklch(0 0 0 / 0.35)`            |
+  | backdrop        | unchanged                        | unchanged                        |
+  | text            | `#2f1c1b`                        | `#e9dede`                        |
+  | text-secondary  | `#624847`                        | `#beacab`                        |
+  | text-muted      | `#745d5c`                        | `#9e8e8d`                        |
+  | accent          | `#d7263d`                        | `#f66c6f`                        |
+  | danger          | `#c03a00`                        | `#f38042`                        |
+  | success         | `#15803d`                        | `#6fbf8b`                        |
+  | warn            | `#906700`                        | `#e4b750`                        |
+  | on-color        | `#ffffff`                        | `#1c1515`                        |
+  | syntax-function | `#7a4a1f`                        | `#d8b48a`                        |
+  | syntax-constant | `#1f5a85`                        | `#9fb8d0`                        |
+  | shadows         | unchanged                        | unchanged                        |
 
   The skin description becomes: "The default look: warm panels tinted toward the brand crimson, with a crimson accent."
+
 - [ ] **Step 5: Write the terminal skin values.** Map the terminal skin's current values onto the new anchors:
 
-  | New anchor | Takes today's value of |
-  | --- | --- |
-  | canvas | `ground` |
-  | surface | `panel` |
-  | raised | `glass` |
-  | text | `text` |
-  | text-secondary | `text-2` |
-  | text-muted | `text-3` |
-  | on-color | `on-accent` |
-
+  | New anchor     | Takes today's value of |
+  | -------------- | ---------------------- |
+  | canvas         | `ground`               |
+  | surface        | `panel`                |
+  | raised         | `glass`                |
+  | text           | `text`                 |
+  | text-secondary | `text-2`               |
+  | text-muted     | `text-3`               |
+  | on-color       | `on-accent`            |
   - Keep its own accent, danger, success, warn, sunken, backdrop and shadows.
   - syntax-function is `#7a5a00` / `#d4c27a`; syntax-constant is `#1f5f6b` / `#8fc6c0`.
   - If axe flags a terminal text color in Task 4, darken (light) or lighten (dark) that one value. Do not change the anchor list.
+
 - [ ] **Step 6: Write the derived tokens in `DERIVED_TOKENS`.** Keep the non-color derived entries (`chat-duration-fast`, `chat-show-delay`, `chat-shadow`, `chat-shadow-hover`). Delete `chat-agent`, `chat-accent-hi`, `chat-accent-link`, `chat-accent-08`, `chat-accent-20`, `chat-accent-line`, `chat-panel-sunk` and `chat-danger-line`; their old names come back only through `LEGACY_TOKENS`.
 
-  | Token | Value |
-  | --- | --- |
-  | `chat-fill` | `color-mix(in oklch, var(--chat-text) 6%, transparent)` |
-  | `chat-fill-strong` | `color-mix(in oklch, var(--chat-text) 11%, transparent)` |
-  | `chat-border` | `light-dark(color-mix(in oklch, var(--chat-text) 23.5%, transparent), color-mix(in oklch, var(--chat-text) 19.5%, transparent))` |
-  | `chat-border-strong` | same pattern at 38.5% / 31.5% |
-  | `chat-border-control` | same pattern at 48.5% / 41% |
-  | `chat-<color>-soft` | `color-mix(in oklch, var(--chat-<color>) 12%, transparent)` |
+  | Token                 | Value                                                                                                                            |
+  | --------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+  | `chat-fill`           | `color-mix(in oklch, var(--chat-text) 6%, transparent)`                                                                          |
+  | `chat-fill-strong`    | `color-mix(in oklch, var(--chat-text) 11%, transparent)`                                                                         |
+  | `chat-border`         | `light-dark(color-mix(in oklch, var(--chat-text) 23.5%, transparent), color-mix(in oklch, var(--chat-text) 19.5%, transparent))` |
+  | `chat-border-strong`  | same pattern at 38.5% / 31.5%                                                                                                    |
+  | `chat-border-control` | same pattern at 48.5% / 41%                                                                                                      |
+  | `chat-<color>-soft`   | `color-mix(in oklch, var(--chat-<color>) 12%, transparent)`                                                                      |
+
 - [ ] **Step 7: Write `LEGACY_TOKENS`** per the issue's old-to-new table. It covers every old name a call site still uses, the system ones and the ui-kit-chat thread ones (`bg`, `prompt`, `body-settled`, `action`, `mono-lift`, `frame-*`, `perm-*`, `glyph`, `separator`, `microlabel`, `faint`, `hint`, `target` …). Point each one at the new token's `var()`. Delete those thread color declarations, with their hex values, from ui-kit-chat `tokens.css`; its non-color tokens and the `--shiki-*` / `--diffs-*` block stay for Task 2.
 - [ ] **Step 8: Declare derived and legacy tokens for every skin, once.** One rule whose selector list is `:host`, `:root` and every skin selector (`.chat-skin-conciv` included, so a descendant can switch back) declares derived then legacy entries; `var()` resolves at each matching element. The conciv anchors are declared on `:host, :root, .chat-skin-conciv`; each overlay skin keeps its own anchor rule.
 - [ ] **Step 9: Update the contract docs.** In `contract-docs.ts`, the plugin doc lists the closed set and its rule text (spec "The set is closed" quote). Delete the "derive a bespoke color locally" example.
@@ -121,28 +126,31 @@
 ### Task 2: Syntax colors come from the skin
 
 **Files:**
+
 - Modify: `packages/ui-kit-chat/src/theme/tokens.css`
 - Modify: `packages/ui-kit-chat/src/theme/code-theme-tokens.ts`
 
 **Interfaces:**
+
 - Consumes: Task 1's anchors and derived tokens.
 
 - [ ] **Step 1: Define each `--shiki-*` and `--diffs-*` variable from tokens:**
 
-  | Variables | Token |
-  | --- | --- |
-  | foreground, parameter | `--chat-text` |
-  | keyword, ANSI magenta | `--chat-accent` |
-  | string, string-expression, inserted, ANSI green | `--chat-success` |
-  | deleted, ANSI red | `--chat-danger` |
-  | changed, ANSI yellow | `--chat-warn` |
-  | comment, punctuation, ANSI black and bright black | `--chat-text-muted` |
-  | function | `--chat-syntax-function` |
-  | constant, link, ANSI blue and cyan | `--chat-syntax-constant` |
-  | ANSI white and bright white | `--chat-text` |
-  | background | `--chat-sunken` |
+  | Variables                                         | Token                    |
+  | ------------------------------------------------- | ------------------------ |
+  | foreground, parameter                             | `--chat-text`            |
+  | keyword, ANSI magenta                             | `--chat-accent`          |
+  | string, string-expression, inserted, ANSI green   | `--chat-success`         |
+  | deleted, ANSI red                                 | `--chat-danger`          |
+  | changed, ANSI yellow                              | `--chat-warn`            |
+  | comment, punctuation, ANSI black and bright black | `--chat-text-muted`      |
+  | function                                          | `--chat-syntax-function` |
+  | constant, link, ANSI blue and cyan                | `--chat-syntax-constant` |
+  | ANSI white and bright white                       | `--chat-text`            |
+  | background                                        | `--chat-sunken`          |
 
   Bright ANSI variants use the same token as their base. The diffs addition and deletion backgrounds use `--chat-success-soft` / `--chat-danger-soft`. Emphasis uses `color-mix(in oklch, var(--chat-success) 24%, transparent)`, which already exists.
+
 - [ ] **Step 2: Remove the hex defaults.** In `code-theme-tokens.ts`, `VARIABLE_DEFAULTS` maps each key to the matching `var(--chat-…)` string from the same table.
 - [ ] **Step 3: Verify that code follows the skin.** Run `pnpm --filter conciv-storybook storybook`. Open a code-block story and a diff story in `dark terminal`: keywords are terminal green, comments are terminal muted text, and no clay or brass colors remain. Run `rg -n '#[0-9a-fA-F]{3,8}' packages/ui-kit-chat/src/theme`. Expected: no matches.
 - [ ] **Step 4: Run the gates** for `@conciv/ui-kit-chat` (test and typecheck). Expected: PASS.
@@ -151,9 +159,11 @@
 ### Task 3: Storybook "Foundations / Tokens"
 
 **Files:**
+
 - Create: `packages/ui-kit-system/src/tokens.stories.tsx`
 
 **Interfaces:**
+
 - Consumes: `token-manifest.json` (`color`), `SKIN_ANCHOR_DOCS`, `DERIVED_TOKENS` descriptions, `skinClassName()`.
 
 - [ ] **Step 1: Write the story and its play test.**
@@ -164,15 +174,14 @@
   - Text tokens: a sample line on canvas, surface and sunken. Borders: a 1px box on surface and sunken. Status: a soft badge (soft background, `chat-border`, color text) and a solid button with `chat-on-color` text. Syntax: a short highlighted code block. Elevation: a raised box with each shadow.
   - Sliders: three native `<input type="range">` controls labelled "Accent hue", "Tint strength" and "Error hue". On input, each writes `--chat-accent`, `--chat-danger` and the neutral anchors with `style.setProperty` on the conciv wrappers. Build the values with `oklch(L C H)` using the lightness and chroma from the spec's OKLCH table. This needs no reactive state.
 
-  The play test asserts:
+  The play test reads no CSS (`docs/agents/testing.md`; the maintainer dropped the border check on 2026-12-09). It asserts:
 
   ```ts
-  const conciv = within(canvasElement).getByRole('img', {name: 'chat-border dark conciv'})
-  const terminal = within(canvasElement).getByRole('img', {name: 'chat-border dark terminal'})
-  await expect(getComputedStyle(conciv).borderColor).not.toBe(getComputedStyle(terminal).borderColor)
-  await expect(within(canvasElement).getAllByRole('heading', {level: 2}).map((h) => h.textContent)).toEqual([
-    'Backgrounds', 'Text', 'Borders', 'Status', 'Syntax', 'Elevation',
-  ])
+  await expect(
+    within(canvasElement)
+      .getAllByRole('heading', {level: 2})
+      .map((h) => h.textContent),
+  ).toEqual(['Backgrounds', 'Text', 'Borders', 'Status', 'Syntax', 'Elevation'])
   ```
 
 - [ ] **Step 2: Run the story test.** Run `pnpm --filter conciv-storybook vitest run --project storybook -t Tokens`. Expected: PASS. If the conciv and terminal border colors match, Task 1 Step 8 is wrong; fix it there.
@@ -181,6 +190,7 @@
 ### Task 4: axe gates every story in four themes (checkpoint)
 
 **Files:**
+
 - Modify: `apps/storybook/src/storybook/preview.tsx`, `apps/storybook/vite.config.ts`
 - Modify: whatever stories or components axe flags
 
@@ -189,14 +199,15 @@
   - In the decorator, `var(--chat-panel)` becomes `var(--chat-surface)`.
 - [ ] **Step 2: Run each story test once per theme.** In `vite.config.ts`, replace the single `storybook` project with four. Each uses `storybookTest({configDir, initialGlobals: {theme: '<theme>'}})`:
 
-  | Project name | theme |
-  | --- | --- |
-  | `storybook-light` | `light` |
-  | `storybook-dark` | `dark` |
+  | Project name               | theme            |
+  | -------------------------- | ---------------- |
+  | `storybook-light`          | `light`          |
+  | `storybook-dark`           | `dark`           |
   | `storybook-light-terminal` | `light terminal` |
-  | `storybook-dark-terminal` | `dark terminal` |
+  | `storybook-dark-terminal`  | `dark terminal`  |
 
   Everything else stays as it is.
+
 - [ ] **Step 3: Run all four and list the failures.** Run `TURBO_CONCURRENCY=70% turbo run test --filter=conciv-storybook`. Expected: FAIL. List every axe violation by story, theme and rule.
 - [ ] **Step 4: Fix each violation.**
   - Contrast failures caused by an old token: move that call site to the new token now.
@@ -207,14 +218,43 @@
 - [ ] **Step 6: Commit.** Message: `test(storybook): axe fails any story in conciv and terminal, light and dark`.
 - [ ] **Step 7: CHECKPOINT. Stop and send the maintainer screenshots.** Take screenshots of `Foundations/Tokens` in all four themes and send them with the Task 1–4 commit list. Wait for approval before Task 5. Apply any value changes they ask for in a new commit on Task 1's files.
 
+### Task 4b: Brand colors back, text steps generated with colorjs.io
+
+The maintainer kept the brand crimson (2026-12-09). Status anchors go back to their brand values, and text in a status color moves to a generated text step. See the spec's Status section.
+
+**Files:**
+
+- Modify: `packages/ui-kit-system/package.json` (devDependency `colorjs.io`, current major, through the catalog if the repo keeps one)
+- Create: `packages/ui-kit-system/src/scripts/text-step.ts`
+- Modify: `packages/ui-kit-system/src/scripts/generated-outputs.ts`, `src/skin-conciv.ts`, `src/skin-terminal.ts`, `src/token-manifest.json`, `src/scripts/check-tokens.ts`, `src/derived-tokens.ts` (legacy aliases), `src/tokens.stories.tsx`
+- Modify: `packages/ui-kit-chat/src/theme/tokens.css` (the `--shiki-token-*` and `--diffs-*` text colors)
+- Modify: every call site that colors **text** with `chat-accent`, `chat-success`, `chat-warn` or `chat-danger`
+
+**Interfaces:**
+
+- Produces: `textStep(hex: string): string` in `text-step.ts`: colorjs.io `new Color(hex).to('oklch')`, lightness `Math.min(l, 0.48)`, hue and chroma kept, `.toGamut({space: 'srgb'})`, returned as lowercase `#rrggbb`. Build-time only: nothing in `src/` outside `scripts/` imports it, so colorjs.io never ships.
+- Produces: four color tokens `chat-accent-text`, `chat-success-text`, `chat-warn-text`, `chat-danger-text`, emitted in each skin's anchor block as `light-dark(<textStep(pair.light)>, <pair.dark>)`.
+
+- [ ] **Step 1: Restore the brand anchors.** Conciv light: accent `#d7263d`, success `#15803d`, warn `#906700`, danger `#c03a00`. Terminal light: accent and success `#0f7a4a`, warn `#8a6300`. Every other value from `0444392983` stays (the muted-text changes are neutrals, not brand).
+- [ ] **Step 2: Add `textStep` and emit the four tokens.** Add them to `token-manifest.json`'s color list (26 becomes 30) and teach `check-tokens.ts` that the color list is anchors + derived + text steps. Run `pnpm gen:tokens` and `pnpm gen:check` in the package. Expected: conciv light `chat-accent-text` is `#b60022` (±1 per channel from gamut mapping).
+- [ ] **Step 3: Move text to the text step.**
+  - Classes: `text-chat-<color>` becomes `text-chat-<color>-text` wherever it colors text. Icons, fills, borders, rings and `bg-` stay on the anchor.
+  - CSS: `--shiki-token-keyword`, `--shiki-token-string`, `--shiki-token-string-expression`, `--shiki-token-inserted`, `--shiki-token-deleted`, `--shiki-token-changed`, and the ANSI red, green, yellow and magenta entries point at the text steps.
+  - Legacy aliases that are text (`chat-accent-link`, `chat-accent-hi`, `chat-code-path`, `chat-frame-text-error`, `chat-perm-label`, `chat-status-*`) point at the text steps.
+- [ ] **Step 4: Show them.** Foundations/Tokens lists the four text steps in the Status section, each beside its anchor.
+- [ ] **Step 5: Gates.** `pnpm typecheck:affected`, lint, fallow. Commit: `feat(ui-kit-system): brand colors stay, text in a status color uses a generated text step`.
+- [ ] **Step 6: Fable reruns all four storybook projects.** Expected: no color-contrast failure left on status-colored text.
+
 ### Tasks 5–10: Move every call site
 
 These six tasks share one procedure. Each package is its own commit.
 
 **Interfaces:**
+
 - Consumes: the old-to-new table in FIR-122's Agent notes, and Task 1's token names.
 
 **Procedure for each package:**
+
 - [ ] **Screenshots before.** Take screenshots of the package's stories in all four themes, or the dev app's matching screen if it has no stories. Keep them in the scratch directory; do not commit them.
 - [ ] **Find old names.** Run `rg -n -e '<old-name-pattern>' packages/<pkg>`, where the pattern is built from every old name in the table and every `chat-[a-z-]+/[0-9]+` transparency. Expected: a list of call sites.
 - [ ] **Move each call site** to its new token per the table. The table's judgment cells mean:
@@ -226,6 +266,7 @@ These six tasks share one procedure. Each package is its own commit.
 - [ ] **Commit.** Message: `refactor(<pkg>): move to the closed color tokens`.
 
 **The tasks:**
+
 - **Task 5:** `packages/uno-preset` shortcuts.
   - Every color in `src/*.ts` shortcuts moves to a token.
   - The raw `rgba()` tooltip shadow in `controls.ts` becomes `chat-shadow-sm`.
@@ -246,12 +287,14 @@ These six tasks share one procedure. Each package is its own commit.
 ### Task 11: The `conciv/no-color-literal` lint rule
 
 **Files:**
+
 - Create: `packages/oxlint-plugin/src/no-color-literal.js`
 - Create: `packages/oxlint-plugin/test/unit/no-color-literal.unit.test.js`
 - Modify: `packages/oxlint-plugin/src/plugin.js` (register the rule)
 - Modify: `packages/oxlint-plugin/package.json` (`testBudget`, per the budget procedure)
 
 **Interfaces:**
+
 - Produces: rule `conciv/no-color-literal` with options `{manifest: string, allow: Array<{file: string, reason: string}>}`.
   - `manifest` is a repo-relative path to `token-manifest.json`. `allow[].file` is a glob.
   - Message ids: `colorLiteral`, with data `{literal}`, saying "use a color token from the closed set"; and `unknownToken`, with data `{name}`, saying "--{name} is not in the token manifest; ask the maintainer before adding a token".
@@ -272,6 +315,7 @@ These six tasks share one procedure. Each package is its own commit.
   - `"const D = 'bg-[var(--chat-panel)]'"` gives `unknownToken`
   - `"<div style={{'--chat-made-up': '1'}} />"` gives `unknownToken`
   - the template ``"const E = `border ${x} var(--chat-gone)`"`` gives `unknownToken`
+
 - [ ] **Step 2: Run the tests and see them fail.** Run `pnpm vitest run test/unit/no-color-literal.unit.test.js` in `packages/oxlint-plugin`. Expected: FAIL, "Cannot find module '../../src/no-color-literal.js'".
 - [ ] **Step 3: Implement the rule.**
   - It visits string `Literal`, `TemplateElement` and JSX attribute strings.
@@ -285,6 +329,7 @@ These six tasks share one procedure. Each package is its own commit.
 ### Task 12: Close the set
 
 **Files:**
+
 - Modify: `packages/ui-kit-system/src/derived-tokens.ts` and the generator (delete `LEGACY_TOKENS`)
 - Modify: `packages/uno-preset/src/colors.ts`, `uno-preset.ts`, `blocklist.ts`
 - Modify: `.oxlintrc.json`, `.github/CODEOWNERS`, `AGENTS.md`, `packages/ui-kit-system/src/README.md`
