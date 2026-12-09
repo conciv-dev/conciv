@@ -1,5 +1,5 @@
 import {execFile} from 'node:child_process'
-import {mkdirSync} from 'node:fs'
+import {mkdirSync, symlinkSync} from 'node:fs'
 import {join} from 'node:path'
 import {promisify} from 'node:util'
 import {describe, expect} from 'vitest'
@@ -59,8 +59,10 @@ describe('start', () => {
 
     const project = join(tempDir('conciv-start-'), 'ada@example.com')
     mkdirSync(project)
+    const linkedPlugin = join(project, 'greeter-effect')
+    symlinkSync(join(import.meta.dirname, '../fixtures/plugins/greeter-effect'), linkedPlugin)
     const logged = await createEngine(
-      {logLevel: 'info', plugins: [join(import.meta.dirname, '../fixtures/plugins/greeter-effect')]},
+      {logLevel: 'info', plugins: [linkedPlugin]},
       {fs: {filewatcher: true}, directory: project},
     )
     const before = makeRpcClient(logged.address.apiBase, {token: logged.address.token})
