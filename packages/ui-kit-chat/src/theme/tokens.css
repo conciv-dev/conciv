@@ -44,7 +44,7 @@
   --shiki-token-parameter: var(--chat-text);
   --shiki-token-comment: var(--chat-text-muted);
   --shiki-token-punctuation: var(--chat-text-muted);
-  --shiki-token-link: var(--chat-accent);
+  --shiki-token-link: var(--chat-syntax-constant);
   --shiki-token-inserted: var(--chat-success);
   --shiki-token-deleted: var(--chat-danger);
   --shiki-token-changed: var(--chat-warn);
