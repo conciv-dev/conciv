@@ -4,7 +4,7 @@
 
 **Goal:** Cut the 64 named color tokens (plus the one-off `/NN` transparencies and Tailwind colors) down to one closed set of 26 role-named colors (tinted brand crimson), derived per skin, shown on a Storybook token page, checked by axe, and locked by lint.
 
-**Architecture:** The skin contract keeps the anchors a skin sets. Borders, fills and soft tints are derived from those anchors with `color-mix()`, and are declared in every skin block, so each skin resolves its own. A JSON manifest lists every `--chat-*` name. The generator check compares it to the CSS. An oxlint rule reads it, and the UnoCSS preset replaces Tailwind's colors with exactly these tokens. Old names live as temporary aliases until every call site has moved, then they are deleted.
+**Architecture:** The skin contract keeps the anchors a skin sets. Borders, fills and soft tints are derived from those anchors with `color-mix()`, and are declared in every skin block, so each skin resolves its own. The skin contract and derived tokens are the only list of names: they generate `tokens.css`, the oxlint rule reads the names `tokens.css` declares, and the UnoCSS preset replaces Tailwind's colors with exactly these tokens. Old names live as temporary aliases until every call site has moved, then they are deleted.
 
 **Tech Stack:** TypeScript, Solid, UnoCSS (presetWind4 under `@internal/uno-preset`), Storybook 10 with `@storybook/addon-vitest` and `@storybook/addon-a11y` (axe), oxlint JS plugins with `RuleTester`.
 
@@ -34,7 +34,7 @@
 
 ---
 
-### Task 1: The 26-token set (30 after Task 4b), the manifest, and temporary aliases
+### Task 1: The 26-token set (30 after Task 4b), the manifest, and temporary aliases (manifest deleted in Task 4e)
 
 **Files:**
 
@@ -156,7 +156,7 @@
 - [ ] **Step 4: Run the gates** for `@conciv/ui-kit-chat` (test and typecheck). Expected: PASS.
 - [ ] **Step 5: Commit.** Message: `feat(ui-kit-chat): syntax colors come from the active skin`.
 
-### Task 3: Storybook "Foundations / Tokens"
+### Task 3: Storybook "Foundations / Tokens" (deleted in Task 4e; replaced by Task 4f)
 
 **Files:**
 
@@ -216,7 +216,7 @@
   - Never disable an axe rule.
 - [ ] **Step 5: Re-run all four projects.** Expected: PASS in all four.
 - [ ] **Step 6: Commit.** Message: `test(storybook): axe fails any story in conciv and terminal, light and dark`.
-- [ ] **Step 7: CHECKPOINT. Stop and send the maintainer screenshots.** Take screenshots of `Foundations/Tokens` in all four themes and send them with the Task 1–4 commit list. Wait for approval before Task 5. Apply any value changes they ask for in a new commit on Task 1's files.
+- [ ] **Step 7: CHECKPOINT. Stop and send the maintainer screenshots.** Send the Task 1–4 commit list; the maintainer reviews live in Storybook. Wait for approval before Task 5. Apply any value changes they ask for in a new commit on Task 1's files.
 
 ### Task 4b: Brand colors back, text steps generated with colorjs.io
 
@@ -270,6 +270,30 @@ The maintainer picked option E from live buttons (2026-12-09): see the spec's St
 - [ ] **Step 4:** Fable runs it. Expected: PASS.
 - [ ] **Step 5:** Typecheck, lint, fallow. Commit: `feat(uno-preset): antfu's class names for the closed color set`.
 
+### Task 4e: No hand-written token list
+
+The manifest copied names the skin contract and `derived-tokens.ts` already define, and the Tokens story typed its own sections, anchors and sliders. Both go.
+
+**Files:** delete `packages/ui-kit-system/src/token-manifest.json` and `src/tokens.stories.tsx`; modify `src/scripts/check-tokens.ts` (drop the manifest check, keep the drift check), `src/scripts/contract-docs.ts` (color names from the contract and derived tokens), and un-export anything only the story used.
+
+- [ ] **Step 1:** Delete and modify as above. `gen:tokens` produces no change to generated files.
+- [ ] **Step 2:** `gen:check`, typecheck, lint, fallow. Commit: `chore(ui-kit-system): delete the token manifest and the token story page; the skin contract is the only list`.
+
+### Task 4f: The token docs page, generated from the preset (after Task 4d)
+
+Built the way Panda builds its "Default Theme" page (`website/src/components/token-docs/` in their repo): one small block per kind, each reading the preset. See the spec's "Storybook: the token docs page".
+
+**Files:** a docs page (MDX) and its blocks in `packages/ui-kit-chat` (it can use both ui-kit-system and the code block); `apps/storybook/src/storybook/main.ts` (MDX glob), `preview` (the theme global also themes the docs root).
+
+**Interfaces:**
+
+- Consumes: `presetConciv()` through `createGenerator` for class names and theme values (Task 4d names); `SKIN_ANCHOR_DOCS`, `TEXT_STEP_DOCS`, `DERIVED_TOKENS` descriptions.
+
+- [ ] **Step 1:** Grep the page and its blocks: no array or object literal of token names, values or descriptions. Every row comes from the preset or the contract.
+- [ ] **Step 2:** Sections: colors, radius, shadows, fonts, font sizes, easing, durations. Each: heading, one sentence, generated block. Colors click to copy the class. Storybook's `ColorPalette`/`Typeset` blocks where they fit; our components for the rest.
+- [ ] **Step 3:** Typecheck, lint, fallow. Commit: `feat(ui-kit-chat): token docs page generated from the preset`.
+- [ ] **Step 4: CHECKPOINT.** The maintainer reviews the page live in Storybook in all four themes before Task 5.
+
 ### Tasks 5–10: Move every call site
 
 These six tasks share one procedure. Each package is its own commit.
@@ -320,11 +344,11 @@ These six tasks share one procedure. Each package is its own commit.
 
 **Interfaces:**
 
-- Produces: rule `conciv/no-color-literal` with options `{manifest: string, allow: Array<{file: string, reason: string}>}`.
-  - `manifest` is a repo-relative path to `token-manifest.json`. `allow[].file` is a glob.
-  - Message ids: `colorLiteral`, with data `{literal}`, saying "use a color token from the closed set"; and `unknownToken`, with data `{name}`, saying "--{name} is not in the token manifest; ask the maintainer before adding a token".
+- Produces: rule `conciv/no-color-literal` with options `{tokens: string, allow: Array<{file: string, reason: string}>}`.
+  - `tokens` is a repo-relative path to the generated `tokens.css`; the known names are the `--chat-*` names it declares. `allow[].file` is a glob.
+  - Message ids: `colorLiteral`, with data `{literal}`, saying "use a color token from the closed set"; and `unknownToken`, with data `{name}`, saying "--{name} is not a token; ask the maintainer before adding a token".
 
-- [ ] **Step 1: Write the failing tests.** Follow the `optical-text-box` test's setup (`RuleTester`, a filename under `packages/ui-kit-system/src/`). The tests use a fixture manifest at `test/fixtures/no-color-literal/token-manifest.json` with `color: ["chat-text", "chat-accent"]` and `other: ["chat-font"]`.
+- [ ] **Step 1: Write the failing tests.** Follow the `optical-text-box` test's setup (`RuleTester`, a filename under `packages/ui-kit-system/src/`). The tests use a fixture `test/fixtures/no-color-literal/tokens.css` declaring `--chat-text`, `--chat-accent` and `--chat-font`.
 
   Valid:
   - `"const A = 'text-chat-text'"`
@@ -345,7 +369,7 @@ These six tasks share one procedure. Each package is its own commit.
 - [ ] **Step 3: Implement the rule.**
   - It visits string `Literal`, `TemplateElement` and JSX attribute strings.
   - Color literal regex: `/#[0-9a-f]{3,8}\b(?![\w-])|\b(?:rgba?|hsla?|oklch|oklab|lab|lch|color-mix)\(/i`. A `#` followed by a non-hex word (`#heading`) does not match.
-  - Token names: `/--(chat-[a-z0-9-]+)/g`, checked against `color ∪ other` read once from `manifest`, resolved from the repo root (`context.cwd`).
+  - Token names: `/--(chat-[a-z0-9-]+)/g`, checked against the names declared in `tokens`, read once, resolved from the repo root (`context.cwd`).
   - Files matching `allow` skip only the color literal check.
 - [ ] **Step 4: Run the tests.** Expected: PASS.
 - [ ] **Step 5: Run the gates.** Run `turbo run test --filter=@internal/oxlint-plugin`, plus the test budget check from `docs/agents/testing.md`. Expected: PASS.
@@ -367,11 +391,10 @@ These six tasks share one procedure. Each package is its own commit.
   - the same prefixes followed by `(?:white|black|(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-\d{2,3})$`, with message `no Tailwind palette color: use a chat- token`.
 - [ ] **Step 4: Turn on the rules in `.oxlintrc.json`.**
   - Remove `packages/uno-preset/**` from the `unocss/blocklist: off` override.
-  - Add `"conciv/no-color-literal": ["error", {"manifest": "packages/ui-kit-system/src/token-manifest.json", "allow": [...]}]` for `packages/**`.
+  - Add `"conciv/no-color-literal": ["error", {"tokens": "packages/ui-kit-system/src/tokens.css", "allow": [...]}]` for `packages/**`.
   - Turn it off for `**/test/**` and `**/*.test.*`. It stays on for stories.
   - The allowlist, each entry with its reason:
     - the token sources (`packages/ui-kit-system/src/skin-*.ts`, `derived-tokens.ts`, `tokens.css`, `scripts/**`);
-    - `packages/ui-kit-system/src/tokens.stories.tsx` (token lab sliders);
     - page plugin `cursor.tsx`, `toast.ts`, `simulator.ts`, `screenshot.ts` and `grab-card.tsx` (draw on the host page);
     - whiteboard `draft-svg.ts`, `stores.ts`, `svg-convert.ts`, `preview.ts`, `island.tsx`, `agent-cursor.ts` and `live-cursors.ts` (Excalidraw canvas);
     - `packages/mascot/src/**` (mascot art);
@@ -384,7 +407,7 @@ These six tasks share one procedure. Each package is its own commit.
 - [ ] **Step 6: Check both sheets.** Write a scratch file (not committed) containing `text-red-500 bg-white bg-primary/10 bg-chat-accent bg-transparent bg-current color-primary`. Generate CSS with `presetConciv()` and with `presetConciv({sheet: 'plugin'})`. Expected for both: only `bg-transparent`, `bg-current` and `color-primary` produce CSS. Delete the scratch file.
 - [ ] **Step 7: Write the rule text, CODEOWNERS and changeset.**
   - Add the rule text from the spec ("The color token set is closed …") to `AGENTS.md` under Rules, and to the ui-kit-system README.
-  - Add to `.github/CODEOWNERS` under `@omridevk`: `token-manifest.json`, `skin-contract.ts`, `skin-*.ts`, `derived-tokens.ts`, `packages/uno-preset/src/colors.ts`, `packages/uno-preset/src/blocklist.ts`, `packages/ui-kit-chat/src/theme/tokens.css`.
+  - Add to `.github/CODEOWNERS` under `@omridevk`: `skin-contract.ts`, `skin-*.ts`, `derived-tokens.ts`, `packages/uno-preset/src/colors.ts`, `packages/uno-preset/src/blocklist.ts`, `packages/ui-kit-chat/src/theme/tokens.css`.
   - Add the changeset.
 - [ ] **Step 8: Run the full gates.** Run `pnpm test:affected`, `pnpm typecheck:affected`, `pnpm build:affected`, `pnpm lint`, `pnpm format`, `gen:check`, and all four storybook projects. Expected: all PASS.
 - [ ] **Step 9: Commit.** Message: `feat: the color token set is closed: old names gone, preset colors replaced, lint on`.

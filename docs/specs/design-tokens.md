@@ -179,8 +179,8 @@ Derived from text over transparent, so they behave the same on `surface`, `sunke
 | `chat-border-strong`  | derived | Emphasized edges: outer card edge where it needs it, hovered fields, rail glyphs, perforation.       | 2.3:1                              |
 | `chat-border-control` | derived | The edge of an input, checkbox, radio, switch track: anything you must find to use it (WCAG 1.4.11). | 3:1                                |
 
-The mix percentages are tuned until the floors hold in all four skin × scheme combinations. The token story's test
-proves they do.
+The mix percentages are tuned until the floors hold in all four skin × scheme combinations. axe, run on every story in
+all four themes, proves the text floors hold.
 
 ### Status (4 colors + 4 text steps + 4 hover + 4 soft + 1 = 17)
 
@@ -316,47 +316,45 @@ says the same thing.
    - code that draws on the host page outside the widget, each listed by file with its reason. Today that is the page
      plugin's cursor, toast, simulator and screenshot; the whiteboard canvas; the mascot effects; the design plugin's
      color tools; the brand and logo assets.
-4. **No unknown `--chat-*` names.** The same rule flags any `var(--chat-…)` or `--chat-…:` whose name is not in the
-   manifest below. That catches both a removed token and a made-up one.
-5. **The manifest.** `packages/ui-kit-system/src/token-manifest.json` lists every token name. A test fails when the
-   generated `tokens.css` declares a name the manifest doesn't have, or the other way round. The manifest, skins,
+4. **No unknown `--chat-*` names.** The same rule flags any `var(--chat-…)` or `--chat-…:` whose name the generated
+   `tokens.css` does not declare. That catches both a removed token and a made-up one.
+5. **No hand-written token list.** The skin contract and `derived-tokens.ts` define every token and generate
+   `tokens.css`; the preset maps class names onto them. Nothing else lists tokens: no manifest, no array of names or
+   descriptions in a story or a script. Anything that needs the names reads them from those sources. The skins,
    contract, derived tokens, `colors.ts`, `blocklist.ts` and ui-kit-chat's `theme/tokens.css` are added to
    `.github/CODEOWNERS` under @omridevk. A new token can't merge without the maintainer.
 6. **The preset is no longer exempt.** `.oxlintrc.json` drops `packages/uno-preset/**` from the `unocss/blocklist: off`
    override. The preset's own shortcuts must use tokens too: no raw `rgba()` shadows, no raw ms values. Today it has 168
    `[...]` values. Stories and tests stay exempt from the `[...]` rule (demo frame sizes), but not from rules 1–4.
 
-## Storybook: Foundations / Tokens
+## Storybook: the token docs page
 
-`packages/ui-kit-system/src/tokens.stories.tsx` is one live Solid story, not the docs `ColorPalette` block. That block
-takes fixed values, so it can't show a `light-dark()` token resolved in each skin.
+One docs page, built the way Panda's "Default Theme" page is built (read in their repo:
+`website/content/docs/theming/theme.mdx`, `website/src/components/token-docs/`). It is made after Task 4d, when the
+preset speaks antfu's names, because the page shows the names you write.
 
-- **Built from the manifest and the anchor and derived descriptions,** so it can't drift. A new token shows up on its
-  own; a removed one disappears.
-- **Sections:** Backgrounds, Text, Borders, Status, Syntax, Elevation.
-- **Each card shows:**
-  - the name and its one-sentence purpose;
-  - four live swatches side by side: conciv light, conciv dark, terminal light, terminal dark. Each sits inside a
-    wrapper with that skin's class and scheme class, so `var()` resolves for real;
-  - the resolved value on hover, read from `getComputedStyle`.
-- **How each kind is drawn:** text tokens as a line of text on `canvas`, `surface` and `sunken`. Border tokens as a
-  1px box on `surface` and `sunken`. Status as a sample badge (soft background, line, text) and a solid button with
-  its `on-` text. Syntax as a short highlighted code block.
-- **Live controls for trying values:** the accent hue, tint strength and error hue as sliders, like the scratch theme lab.
-  They change the story only; the product reads the skin files.
+- **Generated, never typed.** Panda's `query.ts` imports the preset and reads its tokens. Ours reads the uno preset
+  (`createGenerator({presets: [presetConciv()]})` and its theme) for the classes and values, and the skin contract and
+  derived tokens for what each one is for. No list of names, values or descriptions lives in the page.
+- **Shape:** one section per kind (colors, radius, shadows, fonts, font sizes, easing, durations): a heading, one
+  sentence, then the generated block. Colors: swatch, class, value; click copies the class. Radius: a square with that
+  radius, class, value. Shadows: a box with the shadow, class, value. Fonts and sizes: "Ag" in each, class, value.
+- **Storybook's own blocks where they exist** (`@storybook/addon-docs`, as `brand/Guidelines` uses them), our
+  components for the rest. No demos, sliders or invented examples.
+- **The toolbar theme also themes the docs page,** so values show in the selected skin and scheme (antfu's Storybook
+  recipe: one `theme` global drives the preview root, not only story decorators).
 - **No contrast code of our own.** axe, through the a11y addon in `error` mode, checks every story's text contrast in
-  all four themes, the token page included. axe has no rule for non-text contrast (WCAG 1.4.11), so the border mix
-  percentages are picked on the token page and reviewed by the maintainer; nothing automated checks them.
+  all four themes. axe has no rule for non-text contrast (WCAG 1.4.11), so border mixes are reviewed by the maintainer.
 
 ## Order of work
 
 All on one branch, one commit per step. Nothing merges until the last step.
 
 1. **New tokens.** Rewrite the skin anchors and derived tokens to the new set. Add the syntax anchors to both skins.
-   Fix conciv light `success`. Write the manifest and its test. Regenerate `tokens.css` and the docs. Old names stay
+   Fix conciv light `success`. Regenerate `tokens.css` and the docs. Old names stay
    only until step 3 ends.
-2. **The token story,** and the a11y addon in `error` mode, with axe green in all four themes. Screenshots of the story go to the
-   maintainer for a look **before** any call site moves.
+2. **The a11y addon in `error` mode,** with axe green in all four themes, before any call site moves. Then the preset
+   learns antfu's names, and the generated token docs page is built on them.
 3. **Move every call site,** one package per commit: uno-preset shortcuts, ui-kit-system, ui-kit-chat (thread tokens
    and the `theme/tokens.css` hex block go), frontend-defaults, app, each plugin. Each commit has before/after
    screenshots of that package's stories in all four combinations.
