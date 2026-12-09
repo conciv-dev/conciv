@@ -49,10 +49,12 @@
   --shiki-token-deleted: var(--chat-danger-text);
   --shiki-token-changed: var(--chat-warn-text);
 
-  --diffs-addition-color-override: var(--chat-success);
-  --diffs-deletion-color-override: var(--chat-danger);
+  --diffs-addition-color-override: var(--chat-success-text);
+  --diffs-deletion-color-override: var(--chat-danger-text);
   --diffs-bg-addition-override: var(--chat-success-soft);
   --diffs-bg-deletion-override: var(--chat-danger-soft);
+  --diffs-bg-addition-number-override: var(--chat-success);
+  --diffs-bg-deletion-number-override: var(--chat-danger);
   --diffs-bg-addition-emphasis-override: color-mix(in oklch, var(--chat-success) 24%, transparent);
   --diffs-bg-deletion-emphasis-override: color-mix(in oklch, var(--chat-danger) 24%, transparent);
 
