@@ -133,8 +133,64 @@ export function schemePairValue(pair: SchemePair): string {
   return `light-dark(${pair.light}, ${pair.dark})`
 }
 
+const SHADOW_LENGTH = /^-?(\d+\.?\d*|\.\d+)([a-z]+)?$/
+
+function splitTopLevel(value: string, separator: RegExp): string[] {
+  const parts: string[] = []
+  let depth = 0
+  let current = ''
+  for (const char of value) {
+    if (char === '(') depth += 1
+    if (char === ')') depth -= 1
+    if (depth === 0 && separator.test(char)) {
+      parts.push(current)
+      current = ''
+    } else {
+      current += char
+    }
+  }
+  return [...parts, current].map((part) => part.trim()).filter((part) => part !== '')
+}
+
+function isShadowColor(part: string): boolean {
+  return part !== 'inset' && !SHADOW_LENGTH.test(part)
+}
+
+function shadowMismatch(name: SkinSchemeAnchorName, pair: SchemePair): Error {
+  return new Error(
+    `Shadow anchor --${name}: the light and dark halves may differ only in color, layer by layer. Light: "${pair.light}". Dark: "${pair.dark}".`,
+  )
+}
+
+function shadowLayerValue(name: SkinSchemeAnchorName, layer: SchemePair): string {
+  const light = splitTopLevel(layer.light, /\s/)
+  const dark = splitTopLevel(layer.dark, /\s/)
+  const sameGeometry =
+    light.length === dark.length &&
+    light.every((part, index) => {
+      const darkPart = dark[index] ?? ''
+      return isShadowColor(part) ? isShadowColor(darkPart) : part === darkPart
+    })
+  if (!sameGeometry) throw shadowMismatch(name, layer)
+  return light.map((part, index) => (isShadowColor(part) ? `light-dark(${part}, ${dark[index]})` : part)).join(' ')
+}
+
+function shadowPairValue(name: SkinSchemeAnchorName, pair: SchemePair): string {
+  const light = splitTopLevel(pair.light, /,/)
+  const dark = splitTopLevel(pair.dark, /,/)
+  if (light.length !== dark.length) throw shadowMismatch(name, pair)
+  return light.map((layer, index) => shadowLayerValue(name, {light: layer, dark: dark[index] ?? ''})).join(', ')
+}
+
+function anchorPairValue(name: SkinSchemeAnchorName, pair: SchemePair): string {
+  return SKIN_ANCHOR_DOCS[name].group === 'shadows' ? shadowPairValue(name, pair) : schemePairValue(pair)
+}
+
 export function anchorEntries(skin: Skin): [SkinAnchorName, string][] {
-  const pairs = SKIN_SCHEME_ANCHORS.map((name): [SkinAnchorName, string] => [name, schemePairValue(skin.pairs[name])])
+  const pairs = SKIN_SCHEME_ANCHORS.map((name): [SkinAnchorName, string] => [
+    name,
+    anchorPairValue(name, skin.pairs[name]),
+  ])
   const scalars = SKIN_SCALAR_ANCHORS.map((name): [SkinAnchorName, string] => [name, skin.scalars[name]])
   return [...pairs, ...scalars]
 }

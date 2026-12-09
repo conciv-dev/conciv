@@ -106,7 +106,7 @@ The widget stamps the resolved skin as a class on every render root it owns, so 
 
 ## Rules
 
-- Colour and shadow anchors are `{light, dark}` pairs and are emitted as one `light-dark()` declaration each, so a skin is complete for both schemes by construction.
+- Colour and shadow anchors are `{light, dark}` pairs, so a skin is complete for both schemes by construction. A colour anchor is emitted as one `light-dark()` declaration. A shadow anchor is emitted as one geometry with a `light-dark()` colour in each layer, so its two halves may differ only in colour; `gen:tokens` fails otherwise.
 - The skin class always lands on the same element as the colour-scheme class. That co-location is load-bearing: the production build lowers `light-dark()` into helper custom properties that resolve at the declaring element.
 - Fills, borders and the soft status tints are derived from the anchors with `color-mix()` and declared in every skin block, so they follow the skin wherever its class lands, a descendant included.
 - The color token set is closed. Use only the tokens in the token table. Do not add, rename, split or remove a token, or define a local color (`--my-color`, `color-mix()` of your own, a hex value, a `/NN` transparency) without the maintainer's explicit OK in the conversation. If no token fits, stop and ask; never invent one.
