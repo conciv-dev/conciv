@@ -22,11 +22,7 @@ const TEST_OUTPUT = [
 ].join('\n')
 
 function frame(child: JSX.Element): JSX.Element {
-  return (
-    <div class="p-4 border border-base rounded-[var(--chat-radius-sm)] bg-base w-[36rem] [font-family:var(--chat-font)]">
-      {child}
-    </div>
-  )
+  return <div class="font-sans p-4 border border-base rounded-sm bg-base w-[36rem]">{child}</div>
 }
 
 function toolItem(key: string, projection: ToolRowProjection, live?: boolean): TraceItem {

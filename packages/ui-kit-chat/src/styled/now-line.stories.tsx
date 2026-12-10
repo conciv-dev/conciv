@@ -14,7 +14,7 @@ const SWAP_MS = 1600
 const CHURN_MS = 90
 
 function frame(child: JSX.Element): JSX.Element {
-  return <div class="w-[24rem] [font-family:var(--chat-font)] p-4 bg-secondary">{child}</div>
+  return <div class="font-sans p-4 bg-secondary w-[24rem]">{child}</div>
 }
 
 export const Running: Story = {

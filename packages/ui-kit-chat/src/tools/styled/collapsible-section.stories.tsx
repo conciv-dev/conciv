@@ -8,18 +8,14 @@ export default meta
 type Story = StoryObj
 
 function frame(child: JSX.Element): JSX.Element {
-  return (
-    <div class="p-4 border border-base rounded-[var(--chat-radius-sm)] bg-hover w-[30rem] [font-family:var(--chat-font)]">
-      {child}
-    </div>
-  )
+  return <div class="font-sans p-4 border border-base rounded-sm bg-hover w-[30rem]">{child}</div>
 }
 
 export const NestedInsideCardBody: Story = {
   render: () =>
     frame(
       <>
-        <p class="m-0 mb-2 text-[length:var(--chat-text-md)] color-base">tool-card body content</p>
+        <p class="m-0 mb-2 text-md color-base">tool-card body content</p>
         <CollapsibleSection header={<span>src/utils/format.ts</span>}>
           <span>3 assertions failed</span>
         </CollapsibleSection>

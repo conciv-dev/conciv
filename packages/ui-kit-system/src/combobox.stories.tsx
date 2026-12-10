@@ -10,8 +10,8 @@ export default meta
 type Story = StoryObj<typeof Combobox.Root>
 
 const CONTENT =
-  'p-1 border border-strong rounded-lg bg-base flex flex-col w-64 shadow-lg z-10 [outline:none] data-[state=open]:anim-combo'
-const ITEM = 'flex items-center gap-2 py-1.5 px-2 rounded-sm color-base cursor-pointer data-[highlighted]:bg-active'
+  'p-1 border border-strong rounded-lg bg-base flex flex-col w-64 shadow-lg z-10 outline-none data-open:anim-combo'
+const ITEM = 'flex items-center gap-2 py-1.5 px-2 rounded-sm color-base cursor-pointer data-highlighted:bg-active'
 
 function Demo() {
   const filterFn = useFilter({sensitivity: 'base'})
@@ -27,7 +27,7 @@ function Demo() {
     <Combobox.Root openOnClick collection={collection()} onInputValueChange={(d) => filter(d.inputValue)} class="w-64">
       <Combobox.Control class="relative">
         <Combobox.Input
-          class="color-base font-sans px-3 border border-control rounded-lg bg-hover h-8 w-full [outline:none]"
+          class="color-base font-sans px-3 outline-none border border-control rounded-lg bg-hover h-8 w-full"
           placeholder="Pick a model"
         />
       </Combobox.Control>

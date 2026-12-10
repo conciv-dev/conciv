@@ -174,7 +174,7 @@ function TriggerHarness(props: {mode?: Mode}) {
   return (
     <div class="p-4 flex flex-col gap-3 max-w-100">
       <RichTextField
-        class="text-[0.8125rem] color-base outline-offset-2 border border-control rounded-lg border-solid bg-sunken focus-within:outline-focus [&[data-disabled]]:opacity-60"
+        class="text-md color-base outline-offset-2 border border-control rounded-lg border-solid bg-sunken focus-within:outline-focus data-disabled:opacity-60"
         value={value()}
         onValueChange={setValue}
         onSubmit={() => {

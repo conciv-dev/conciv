@@ -23,22 +23,14 @@ const REPLY: ChatMessage = {
 function Bar(): JSX.Element {
   return (
     <ActionBar.Root class="flex gap-1">
-      <ActionBar.Copy class="text-[0.6875rem] color-muted px-1.5 py-0.5 border border-base rounded-sm">
-        Copy
-      </ActionBar.Copy>
-      <ActionBar.Reload class="text-[0.6875rem] color-muted px-1.5 py-0.5 border border-base rounded-sm">
-        Retry
-      </ActionBar.Reload>
-      <ActionBar.ExportMarkdown class="text-[0.6875rem] color-muted px-1.5 py-0.5 border border-base rounded-sm">
+      <ActionBar.Copy class="text-xs color-muted px-1.5 py-0.5 border border-base rounded-sm">Copy</ActionBar.Copy>
+      <ActionBar.Reload class="text-xs color-muted px-1.5 py-0.5 border border-base rounded-sm">Retry</ActionBar.Reload>
+      <ActionBar.ExportMarkdown class="text-xs color-muted px-1.5 py-0.5 border border-base rounded-sm">
         Export
       </ActionBar.ExportMarkdown>
-      <ActionBar.Edit class="text-[0.6875rem] color-muted px-1.5 py-0.5 border border-base rounded-sm">
-        Edit
-      </ActionBar.Edit>
-      <ActionBar.Speak class="text-[0.6875rem] color-muted px-1.5 py-0.5 border border-base rounded-sm">
-        Speak
-      </ActionBar.Speak>
-      <ActionBar.FeedbackPositive class="text-[0.6875rem] color-muted px-1.5 py-0.5 border border-base rounded-sm">
+      <ActionBar.Edit class="text-xs color-muted px-1.5 py-0.5 border border-base rounded-sm">Edit</ActionBar.Edit>
+      <ActionBar.Speak class="text-xs color-muted px-1.5 py-0.5 border border-base rounded-sm">Speak</ActionBar.Speak>
+      <ActionBar.FeedbackPositive class="text-xs color-muted px-1.5 py-0.5 border border-base rounded-sm">
         Good
       </ActionBar.FeedbackPositive>
     </ActionBar.Root>
@@ -95,7 +87,7 @@ export const GatedActionsLightUpWithHandlers: Story = {
   },
 }
 
-const FLOAT_VISIBILITY = 'opacity-0 data-[active=true]:opacity-100'
+const FLOAT_VISIBILITY = 'opacity-0 data-active-true:opacity-100'
 
 function FloatBar(): JSX.Element {
   return (
@@ -105,9 +97,7 @@ function FloatBar(): JSX.Element {
       autohideFloat="single-branch"
       class={`flex gap-1 ${FLOAT_VISIBILITY}`}
     >
-      <ActionBar.Copy class="text-[0.6875rem] color-muted px-1.5 py-0.5 border border-base rounded-sm">
-        Copy
-      </ActionBar.Copy>
+      <ActionBar.Copy class="text-xs color-muted px-1.5 py-0.5 border border-base rounded-sm">Copy</ActionBar.Copy>
     </ActionBar.Root>
   )
 }

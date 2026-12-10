@@ -5,7 +5,7 @@ import {Button} from '@conciv/ui-kit-system'
 import {RichTextField, type RichTextFieldHandle, type RichTextFieldSelection} from './rich-text-field.js'
 
 const FIELD_SKIN =
-  'bg-sunken text-[0.8125rem] color-base rounded-lg border border-solid border-control focus-within:outline-focus outline-offset-2 [&[data-disabled]]:opacity-60'
+  'bg-sunken text-md color-base rounded-lg border border-solid border-control focus-within:outline-focus outline-offset-2 data-disabled:opacity-60'
 
 function Harness(props: {initialValue?: string; placeholder?: string; disabled?: boolean; consumeFilePaste?: boolean}) {
   const [value, setValue] = createSignal(props.initialValue ?? '')

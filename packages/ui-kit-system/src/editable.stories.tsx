@@ -8,12 +8,12 @@ export default meta
 type Story = StoryObj
 
 const TRIGGER =
-  'inline-flex items-center justify-center size-7 rounded-lg bg-transparent [border:none] color-muted cursor-pointer hover:bg-active focus-ring [&[hidden]]:hidden'
+  'inline-flex items-center justify-center size-7 rounded-lg bg-transparent border-none color-muted cursor-pointer hover:bg-active focus-ring respect-hidden'
 
 function Demo() {
   return (
     <Editable.Root
-      class="text-[0.875rem] color-base font-sans flex gap-1 w-60 items-center"
+      class="text-base color-base font-sans flex gap-1 w-60 items-center"
       defaultValue="Session title"
       activationMode="none"
       translations={{edit: 'Rename', input: 'Title'}}

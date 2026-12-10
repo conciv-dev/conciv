@@ -17,7 +17,7 @@ export const Default: Story = {
       >
         <ScrollArea.Content>
           <For each={Array.from({length: 40}, (_, i) => i + 1)}>
-            {(n) => <div class="text-[0.75rem] color-muted font-mono py-0.5">Line {n}</div>}
+            {(n) => <div class="text-sm color-muted font-mono py-0.5">Line {n}</div>}
           </For>
         </ScrollArea.Content>
       </ScrollArea.Viewport>

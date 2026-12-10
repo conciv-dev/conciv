@@ -9,7 +9,7 @@ export default meta
 type Story = StoryObj
 
 function Card(props: {name: string}): JSX.Element {
-  return <div class="text-[0.75rem] color-base px-2 py-1">{props.name}</div>
+  return <div class="text-sm color-base px-2 py-1">{props.name}</div>
 }
 
 export const CollapsedThenExpand: Story = {

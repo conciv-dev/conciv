@@ -10,7 +10,7 @@ export default meta
 type Story = StoryObj
 
 const STACK = 'flex flex-col gap-5 w-120 max-w-full'
-const NOTE = 'text-[0.75rem] color-muted'
+const NOTE = 'text-sm color-muted'
 const PRESETS = ['#7c5cff', '#2f80ed', '#27ae60', '#f2994a', '#eb5757']
 
 function ColorStates() {

@@ -48,12 +48,10 @@ function ComposerApp(): JSX.Element {
         </Thread.Viewport>
         <Composer.Root class="flex gap-2 items-end">
           <Composer.Input placeholder="Message…" class="flex-1" aria-label="Message" />
-          <Composer.Send class="text-[0.8125rem] color-inverted leading-5 px-3 py-1.5 rounded-lg bg-primary disabled:opacity-40">
+          <Composer.Send class="text-md color-inverted leading-5 px-3 py-1.5 rounded-lg bg-primary disabled:opacity-40">
             Send
           </Composer.Send>
-          <Composer.Cancel class="text-[0.8125rem] color-base leading-5 px-3 py-1.5 rounded-lg bg-active">
-            Stop
-          </Composer.Cancel>
+          <Composer.Cancel class="text-md color-base leading-5 px-3 py-1.5 rounded-lg bg-active">Stop</Composer.Cancel>
         </Composer.Root>
       </Thread.Root>
     </ChatProvider>
@@ -93,12 +91,10 @@ function CancelApp(props: {onCancel: () => void}): JSX.Element {
       <ComposerHandlersProvider value={handlers}>
         <Composer.Root class="flex gap-2 items-end">
           <Composer.Input placeholder="Message…" class="flex-1" aria-label="Message" />
-          <Composer.Send class="text-[0.8125rem] color-inverted leading-5 px-3 py-1.5 rounded-lg bg-primary disabled:opacity-40">
+          <Composer.Send class="text-md color-inverted leading-5 px-3 py-1.5 rounded-lg bg-primary disabled:opacity-40">
             Send
           </Composer.Send>
-          <Composer.Cancel class="text-[0.8125rem] color-base leading-5 px-3 py-1.5 rounded-lg bg-active">
-            Stop
-          </Composer.Cancel>
+          <Composer.Cancel class="text-md color-base leading-5 px-3 py-1.5 rounded-lg bg-active">Stop</Composer.Cancel>
         </Composer.Root>
       </ComposerHandlersProvider>
     </ChatProvider>
@@ -151,7 +147,7 @@ function QueueApp(): JSX.Element {
       <div class="flex flex-col gap-1">
         <Composer.Queue>
           {() => (
-            <div class="text-[0.75rem] color-muted flex gap-2 items-center">
+            <div class="text-sm color-muted flex gap-2 items-center">
               <QueueItem.Text class="flex-1" />
               <QueueItem.Remove class="color-faint">×</QueueItem.Remove>
             </div>

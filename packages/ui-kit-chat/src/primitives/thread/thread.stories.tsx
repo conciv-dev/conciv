@@ -21,7 +21,7 @@ type Story = StoryObj
 
 function FallbackTool(props: ToolCardProps): JSX.Element {
   return (
-    <div class="text-[0.6875rem] color-muted px-2 py-1 border border-base rounded-sm">
+    <div class="text-xs color-muted px-2 py-1 border border-base rounded-sm">
       tool {props.part.name} → {props.result?.content ? String(props.result.content) : '…'}
     </div>
   )
@@ -57,7 +57,7 @@ function ThreadHarness(props: {options: StoryConnectionOptions; expose: (chat: C
           tabIndex={0}
         >
           <Thread.Empty>
-            <div class="text-[0.8125rem] color-faint">Ask anything to begin.</div>
+            <div class="text-md color-faint">Ask anything to begin.</div>
           </Thread.Empty>
           <Thread.Messages components={{UserMessage, AssistantMessage}} />
         </Thread.Viewport>
@@ -110,7 +110,7 @@ const STARTERS: SuggestionData[] = [
 
 function StarterChip(): JSX.Element {
   return (
-    <Suggestion.Trigger send class="text-[0.75rem] color-muted px-2 py-1 border border-base rounded-lg flex gap-1">
+    <Suggestion.Trigger send class="text-sm color-muted px-2 py-1 border border-base rounded-lg flex gap-1">
       <Suggestion.Title class="color-base" />
       <Suggestion.Description />
     </Suggestion.Trigger>

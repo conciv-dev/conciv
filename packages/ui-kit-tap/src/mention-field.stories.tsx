@@ -17,7 +17,7 @@ function Harness(props: {placeholder?: string}) {
   return (
     <div class="flex flex-col gap-3">
       <MentionField items={filter} onSubmit={setSent} placeholder={props.placeholder} ariaLabel="Comment" />
-      <output aria-label="Sent" class="text-[0.6875rem] color-faint">
+      <output aria-label="Sent" class="text-xs color-faint">
         {JSON.stringify(sent())}
       </output>
     </div>

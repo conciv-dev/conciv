@@ -79,7 +79,7 @@ function ActionsFrame(props: {
 
 function ActionLog(props: {value: string}): JSX.Element {
   return (
-    <p aria-live="polite" class="text-[0.75rem] color-muted min-h-4">
+    <p aria-live="polite" class="text-sm color-muted min-h-4">
       <Show when={props.value !== ''} fallback="No action taken yet">
         {`Last action: ${props.value}`}
       </Show>
@@ -244,7 +244,7 @@ export const CappedDefault: Story = {
     const [last, setLast] = createSignal('')
     return (
       <div class="flex flex-col gap-2">
-        <p class="text-[0.75rem] color-muted">
+        <p class="text-sm color-muted">
           The app default: a wide row still keeps every auto action in the overflow menu, pinned actions aside.
         </p>
         <ActionsFrame width={560} maxInlineAuto={0}>
@@ -409,7 +409,7 @@ export const ResizablePlayground: Story = {
     const [last, setLast] = createSignal('')
     return (
       <div class="flex flex-col gap-2">
-        <p class="text-[0.75rem] color-muted">Drag the bottom-right corner to watch actions collapse and expand.</p>
+        <p class="text-sm color-muted">Drag the bottom-right corner to watch actions collapse and expand.</p>
         <ActionsFrame width={420} resizable>
           <GrabAction onAction={setLast} />
           <NewSessionAction onAction={setLast} />

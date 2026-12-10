@@ -22,7 +22,7 @@ function ThreadDump(): JSX.Element {
   const thread = useThread()
   const composer = useComposer()
   return (
-    <div class="text-[0.8125rem] color-base flex flex-col gap-2">
+    <div class="text-md color-base flex flex-col gap-2">
       <div>Turns: {thread.turns.length}</div>
       <div>Running: {String(thread.isRunning)}</div>
       <For each={thread.turns}>

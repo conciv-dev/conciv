@@ -61,11 +61,11 @@ export const CappedVsGrowSideBySide: Story = {
   render: () => (
     <div class="p-3 bg-secondary flex gap-4">
       <div class="w-96">
-        <div class="text-[length:var(--chat-text-xs)] color-faint pb-1.5">grow=false (default)</div>
+        <div class="text-xs color-faint pb-1.5">grow=false (default)</div>
         <Reasoning streaming text={LONG_TEXT} />
       </div>
       <div class="w-96">
-        <div class="text-[length:var(--chat-text-xs)] color-faint pb-1.5">grow=true</div>
+        <div class="text-xs color-faint pb-1.5">grow=true</div>
         <Reasoning streaming grow text={LONG_TEXT} />
       </div>
     </div>

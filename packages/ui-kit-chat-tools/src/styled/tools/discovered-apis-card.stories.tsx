@@ -64,7 +64,7 @@ function fenceText(group: HTMLElement): string {
 }
 
 function frame(child: JSX.Element): JSX.Element {
-  return <div class="w-[34rem] [font-family:var(--chat-font)] p-4 bg-secondary">{child}</div>
+  return <div class="font-sans p-4 bg-secondary w-[34rem]">{child}</div>
 }
 
 export const List: Story = {
