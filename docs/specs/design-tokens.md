@@ -139,6 +139,8 @@ never names a class. Tasks 5–10 rename every call site straight to these names
 - **A fill in a text level** (a status dot, a scroll or switch thumb, a grabber) is `bg-current` with the `color-*`
   class: `bg-current color-faint`. The set has no `bg-` class for a text level, and currentColor keeps it one name per
   variable. It is for an element with no text of its own.
+- **A status surface's edge is the full status color** (a status chip, a callout, a notice, an error row): `border-error`,
+  `border-success`, `border-warning`, `border-primary`. The set has no tinted edge, and a neutral edge loses the status.
 - **Enforced:** after Tasks 5–10 the blocklist refuses every `*-chat-*` color class (`bg-chat-surface`,
   `text-chat-text-muted`) and the CSS variable shorthand (`bg-$chat-surface`), so neither the old names nor a way
   around the new ones can come back.
@@ -248,6 +250,9 @@ anchors, so a terminal code block follows the terminal palette.
 
 The `--shiki-*` and `--diffs-*` variables stay, since pierre and diffs read them, but each is defined from the table
 above, never from a hex value.
+
+A diff marks changed words, not changed lines: the line backgrounds are transparent, and the changed words take
+`chat-success-soft` and `chat-danger-soft`. The gutter bar still marks the line.
 
 **Total:** 7 + 3 + 3 + 17 + 2 + 2 syntax anchors = **34 named colors**, of which 17 are anchors a skin sets, 4 are generated from them and 13 are derived (shadcn: 31).
 
