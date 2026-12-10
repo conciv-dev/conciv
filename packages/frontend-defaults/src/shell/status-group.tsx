@@ -24,11 +24,10 @@ const GLYPH_REST = `${GLYPH} bg-chat-fill`
 const ICON = 'block size-3.75'
 const COUNT =
   'absolute start-6.5 top-0.5 z-10 min-w-3.25 px-0.75 rounded-chat-pill bg-chat-text-3 text-chat-bg text-chat-micro leading-3.25 font-semibold text-center pointer-events-none'
-const CARD = 'flex flex-col gap-1 min-w-40 max-w-70 py-2 px-2.5'
-const CARD_ROW = 'flex items-start gap-2'
-const CARD_ICON = 'block size-3.5 shrink-0'
-const CARD_LABEL = 'font-medium text-chat-text'
-const CARD_DESCRIPTION = 'ps-5.5 text-chat-text-3'
+const CARD = 'grid-icon-body gap-y-0.5 pad-optical-3.25 min-w-40 max-w-70'
+const CARD_ICON = 'col-start-1 row-start-1 flex svg:icon-line svg:block'
+const CARD_LABEL = 'font-medium text-cap-box text-chat-text'
+const CARD_DESCRIPTION = 'text-chat-text-3'
 
 const SLOT = 28
 const REST_STEP = 6
@@ -264,10 +263,10 @@ function Group(props: {items: readonly TitlebarItem[]; ref: (element: HTMLDivEle
           <Show when={shown()}>
             {(item) => (
               <div class={CARD}>
-                <span class={CARD_ROW}>
-                  <Icon name={item().icon} class={`${CARD_ICON} ${toneClass(item().tone)}`} />
-                  <span class={CARD_LABEL}>{item().label}</span>
+                <span data-part="icon" class={`${CARD_ICON} ${toneClass(item().tone)}`}>
+                  <Icon name={item().icon} />
                 </span>
+                <span class={CARD_LABEL}>{item().label}</span>
                 <Show when={item().description}>
                   <span class={CARD_DESCRIPTION}>{item().description}</span>
                 </Show>
