@@ -65,7 +65,7 @@ const NAME =
 const RECORDING = 'block text-cap-box font-mono text-xs leading-inherit color-primary whitespace-nowrap'
 const KEYS = 'flex items-center gap-0.75'
 const KBD =
-  'inline-grid place-items-center min-w-4.5 pad-optical-0.5 rounded-xs border border-strong border-be-2 bg-hover font-mono text-md leading-inherit color-base'
+  'inline-grid place-items-center min-w-4.5 pad-optical-0.5 rounded-xs border border-strong border-be-2 bg-hover font-mono text-xs leading-inherit color-base'
 const NONE = 'block text-cap-box text-sm leading-inherit color-faint whitespace-nowrap'
 const CLEAR =
   'grid place-items-center size-5.5 shrink-0 rounded-sm bg-transparent border-none color-muted cursor-pointer focus-ring trans-bg hover:bg-active hover:color-base'

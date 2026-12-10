@@ -157,13 +157,13 @@ function Pane(props: ConnectPaneProps & {ui: InternalUi}): JSX.Element {
             <Show
               when={localNetworkBlocked()}
               fallback={
-                <p class="text-base color-muted leading-inherit flex gap-2 items-center">
+                <p class="text-md color-muted leading-inherit flex gap-2 items-center">
                   <span class="rounded-pill bg-primary size-1.5 anim-pulse" aria-hidden="true" />
                   Waiting for your agent…
                 </p>
               }
             >
-              <p role="status" class="text-base color-error leading-inherit flex gap-2 items-center">
+              <p role="status" class="text-md color-error leading-inherit flex gap-2 items-center">
                 <props.ui.Icon name="triangle-alert" />
                 Local network access is blocked, so your agent can't reach this tab.
               </p>

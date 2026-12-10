@@ -77,7 +77,7 @@ function bucketTicks(buckets: readonly Bucket[], width: number): number[] {
 }
 
 const TIP =
-  'relative px-2.5 py-1.5 w-max max-w-56 rounded-lg bg-base color-base text-base font-medium leading-[1.2] tracking-chat-tight shadow-tooltip flex flex-col gap-0.5 origin-bottom anim-presence-in'
+  'relative px-2.5 py-1.5 w-max max-w-56 rounded-lg bg-base color-base text-md font-medium leading-[1.2] tracking-chat-tight shadow-tooltip flex flex-col gap-0.5 origin-bottom anim-presence-in'
 const TIP_ARROW = 'absolute bottom-px left-1/2 size-2 -translate-x-1 translate-y-1 rotate-45 rounded-xs bg-base'
 const TIP_PLACEMENT = {use: tooltip, placement: 'top', offset: 6} as const
 

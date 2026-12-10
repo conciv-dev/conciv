@@ -97,7 +97,7 @@ const CHAIN_THEN_REPLY: ChatMessage = {
 function GroupBox(props: ParentProps<{indices: readonly number[]; groupKey: GroupKey}>): JSX.Element {
   return (
     <div data-kind={props.groupKey} class="p-1 border border-base rounded-sm flex flex-col gap-1">
-      <span class="text-md color-faint">{props.groupKey}</span>
+      <span class="text-xs color-faint">{props.groupKey}</span>
       {props.children}
     </div>
   )
@@ -155,7 +155,7 @@ const GROUPED_WITH_STANDALONE: ChatMessage = {
 function CountingGroupBox(props: ParentProps<{indices: readonly number[]; groupKey: GroupKey}>): JSX.Element {
   return (
     <div class="p-1 border border-base rounded-sm flex flex-col gap-1">
-      <span class="text-md color-faint">{`${props.groupKey} holds ${props.indices.length}`}</span>
+      <span class="text-xs color-faint">{`${props.groupKey} holds ${props.indices.length}`}</span>
       {props.children}
     </div>
   )

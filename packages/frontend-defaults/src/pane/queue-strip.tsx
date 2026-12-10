@@ -14,11 +14,11 @@ const HEADER_META = `${CAP} font-mono text-xs leading-inherit color-faint`
 const ROW = 'flex items-center gap-1.5 min-w-0'
 const BRANCH = `${CAP} flex-none font-mono text-sm leading-inherit color-faint`
 const MARK = `${CAP} flex-none text-xs leading-inherit color-faint`
-const TEXT = `${CAP} flex-1 min-w-0 truncate text-base leading-inherit font-sans color-muted`
+const TEXT = `${CAP} flex-1 min-w-0 truncate text-md leading-inherit font-sans color-muted`
 const STATE_TYPE = 'font-mono text-2xs leading-inherit uppercase tracking-widest color-faint'
 const STATE = `${CAP} ${STATE_TYPE}`
 const ACTION =
-  'flex-none pad-optical-1 rounded-sm bg-transparent border-none cursor-pointer text-md leading-inherit trans-color-bg hover:bg-hover focus-visible:outline-focus focus-visible:outline-offset-2'
+  'flex-none pad-optical-1 rounded-sm bg-transparent border-none cursor-pointer text-xs leading-inherit trans-color-bg hover:bg-hover focus-visible:outline-focus focus-visible:outline-offset-2'
 const REMOVE = `${ACTION} color-faint hover:color-error`
 const STEER = `${ACTION} color-primary`
 const MORE_ROW = `${ROW} ${STATE_TYPE}`
