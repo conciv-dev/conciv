@@ -11,7 +11,7 @@ function FailureNotice(props: {error: EvlogError; onRetry: () => void}): JSX.Ele
   return (
     <div class="p-2.5">
       <div
-        class="pad-optical-3.5 text-chat-xs color-base rounded-chat-surface-md bg-error-soft flex items-center justify-between"
+        class="pad-optical-3.5 text-xs color-base rounded-lg bg-error-soft flex items-center justify-between"
         role="alert"
       >
         <span class="flex flex-col gap-1">

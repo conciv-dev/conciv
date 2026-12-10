@@ -49,20 +49,20 @@ const SESSION_SUMMARY = 'the AI drove the live page'
 
 const HEAD = 'flex flex-1 items-center gap-2 min-w-0'
 const HEAD_DOTS = 'flex gap-2 flex-none'
-const HEAD_TITLE = 'flex-initial min-w-9ch text-chat-md color-base leading-chat-gutter'
-const HEAD_COUNT = `hidden @sm:inline flex-none min-w-9ch text-end whitespace-nowrap font-chat-mono text-chat-xs color-faint tabular-nums ${CARD_HEADLINE_TEXT}`
+const HEAD_TITLE = 'flex-initial min-w-9ch text-md color-base leading-chat-gutter'
+const HEAD_COUNT = `hidden @sm:inline flex-none min-w-9ch text-end whitespace-nowrap font-mono text-xs color-faint tabular-nums ${CARD_HEADLINE_TEXT}`
 const HEAD_SPACER = 'flex-1 min-w-0 flex items-center max-h-1lh'
 const HEAD_URL = 'hidden @md:inline-flex anim-combo flex-1'
 const HEAD_STATE =
-  'hidden @xs:grid flex-none min-w-9ch justify-items-end whitespace-nowrap font-chat-mono text-chat-xs leading-inherit'
+  'hidden @xs:grid flex-none min-w-9ch justify-items-end whitespace-nowrap font-mono text-xs leading-inherit'
 const HEAD_STATE_LIVE = 'text-cap-box color-primary'
 const HEAD_STATE_SETTLED = 'text-cap-box color-faint'
 const ACTING_LABEL = 'acting'
 const RAIL_COLUMNS = {'grid-template-columns': 'auto minmax(5rem, max-content) 1fr minmax(0, max-content)'}
 
-const RAIL = 'p-0 list-none grid gap-x-2.5 w-full border border-base rounded-chat-sm overflow-hidden'
+const RAIL = 'p-0 list-none grid gap-x-2.5 w-full border border-base rounded-sm overflow-hidden'
 const ROW =
-  'group pad-optical-1.75 grid grid-cols-subgrid col-span-4 items-center min-w-0 border-solid border-base not-last:border-b transition-background-color duration-140 ease-chat hover:bg-primary-soft'
+  'group pad-optical-1.75 grid grid-cols-subgrid col-span-4 items-center min-w-0 border-solid border-base not-last:border-b transition-background-color duration-140 ease-out hover:bg-primary-soft'
 const ROW_ENTRANCE = 'in-data-open:anim-msg animate-fill-backwards'
 const ROW_DELAYS = [
   'animate-delay-0',
@@ -75,19 +75,19 @@ const ROW_DELAYS = [
   'animate-delay-175',
 ] as const
 const GLYPH_BOX =
-  'flex-none pad-optical-0.75 inline-flex items-center justify-center rounded-md border text-chat-xs leading-inherit font-chat-mono tabular-nums color-faint'
+  'flex-none pad-optical-0.75 inline-flex items-center justify-center rounded-md border text-xs leading-inherit font-mono tabular-nums color-faint'
 const ROW_GLYPH = `${GLYPH_BOX} border-base`
 const ROW_GLYPH_DONE = `${GLYPH_BOX} border-success`
 const ROW_GLYPH_ERROR = `${GLYPH_BOX} border-error`
 const ROW_GLYPH_ACTIVE = `${GLYPH_BOX} border-primary`
 const GLYPH_ICON = 'icon-line inline-flex items-center justify-center'
 const ROW_VERB =
-  'inline-flex items-center gap-1 font-chat-mono text-chat-xs leading-inherit transition-color duration-140 ease-chat'
+  'inline-flex items-center gap-1 font-mono text-xs leading-inherit transition-color duration-140 ease-out'
 const ROW_VERB_NEUTRAL = `${ROW_VERB} color-faint group-hover:color-muted`
 const ROW_VERB_DONE = `${ROW_VERB} color-success`
 const ROW_VERB_ERROR = `${ROW_VERB} color-error`
 const ROW_VERB_LABEL = 'min-w-0 truncate whitespace-nowrap text-cap-box'
-const TARGET = 'flex-1 min-w-0 truncate text-cap-box text-chat-sm leading-inherit'
+const TARGET = 'flex-1 min-w-0 truncate text-cap-box text-sm leading-inherit'
 const ROW_TARGET = `${TARGET} color-base`
 const ROW_TARGET_ERROR = `${TARGET} color-error`
 const ROW_TARGET_ABORTED = `${TARGET} color-faint`

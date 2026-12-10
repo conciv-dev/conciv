@@ -32,15 +32,15 @@ function FabRobot(props: {
 }
 
 const FAB_BASE =
-  'group relative w-max h-13 p-0.75 rounded-chat-pill border border-base bg-base color-primary text-chat-xl leading-inherit cursor-pointer select-none touch-none pointer-events-auto shadow-lg inline-flex items-center font-chat trans-lift anim-fab focus-ring fab-press'
+  'group relative w-max h-13 p-0.75 rounded-pill border border-base bg-base color-primary text-[1.375rem] leading-inherit cursor-pointer select-none touch-none pointer-events-auto shadow-lg inline-flex items-center font-sans trans-lift anim-fab focus-ring fab-press'
 const FAB_LIFT = 'fab-lift'
-const FAB_BUSY = 'conciv-fab-busy absolute -inset-0.75 rounded-chat-pill pointer-events-none'
+const FAB_BUSY = 'conciv-fab-busy absolute -inset-0.75 rounded-pill pointer-events-none'
 const FAB_ATTN = 'border-2 border-primary anim-fab-ring'
 const FAB_LOCK =
   'absolute -bottom-px size-5 inline-flex items-center justify-center color-warning pointer-events-none fab-lock-motion'
 const FAB_LOCK_TOWARD_END = 'left-8 fab-lock-shift-end'
 const FAB_LOCK_TOWARD_START = '-left-0.5 fab-lock-shift-start'
-const FAB_LOCK_CHROME = 'absolute inset-0 rounded-chat-pill border border-base bg-base fab-lock-chrome-motion'
+const FAB_LOCK_CHROME = 'absolute inset-0 rounded-pill border border-base bg-base fab-lock-chrome-motion'
 const FAB_LOCK_ICON = 'relative size-4 fab-lock-icon-motion'
 const FAB_UNAUTHORIZED_TRACK = 'grid fab-unauthorized-track-motion'
 const FAB_UNAUTHORIZED = 'min-w-0 overflow-hidden fab-unauthorized-motion'
@@ -54,7 +54,7 @@ const FAB_FOOT = '!shadow-none !border-transparent !bg-transparent'
 const UNAUTHORIZED_BADGE = 'Unauthorized'
 const FAB_ROBOT = 'conciv-fab-rig relative inline-flex'
 const FAB_COUNT =
-  'absolute -top-1 -end-1 min-w-4.5 pad-optical-2 inline-flex items-center justify-center rounded-chat-pill bg-primary color-inverted text-chat-micro font-semibold tabular-nums ring-2 ring-current pointer-events-none anim-pop'
+  'absolute -top-1 -end-1 min-w-4.5 pad-optical-2 inline-flex items-center justify-center rounded-pill bg-primary color-inverted text-2xs font-semibold tabular-nums ring-2 ring-current pointer-events-none anim-pop'
 
 function waitingSummary(notices: readonly AttentionNotice[]): string | null {
   const latest = notices.at(-1)

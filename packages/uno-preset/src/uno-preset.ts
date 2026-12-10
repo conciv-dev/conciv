@@ -1,11 +1,12 @@
+import type {Theme} from '@unocss/preset-wind4'
 import presetWind4 from '@unocss/preset-wind4'
 import {fileURLToPath} from 'node:url'
 import type {Preset, UserConfig} from 'unocss'
 import {colors, colorShortcuts} from './colors.js'
-import {theme, variablePrefix} from './theme.js'
+import {theme, variablePrefix, radius, font, text} from './theme.js'
 import {fab} from './fab.js'
 import {shadows} from './shadow.js'
-import {motion} from './motion.js'
+import {motion, ease} from './motion.js'
 import {effects} from './effects.js'
 import {typography} from './typography.js'
 import {shortcuts} from './shortcuts.js'
@@ -24,16 +25,15 @@ import {loaderShortcuts, loaderRules, loaderPreflight} from './loader.js'
 import {blocklist} from './blocklist.js'
 
 export {DENSITY_CLASS} from './density.js'
-export {radius as chatRadius} from './radius.js'
-export {font as chatFont} from './fonts.js'
-export {ease as chatEase} from './easing.js'
+export {radius as chatRadius, font as chatFont} from './theme.js'
+export {ease as chatEase} from './motion.js'
 
 export interface PresetConcivOptions {
   readonly sheet?: 'app' | 'plugin'
   readonly blocklist?: boolean
 }
 
-export function presetConciv(options: PresetConcivOptions = {}): Preset {
+export function presetConciv(options: PresetConcivOptions = {}): Preset<Theme> {
   const plugin = options.sheet === 'plugin'
 
   return {
@@ -57,7 +57,14 @@ export function presetConciv(options: PresetConcivOptions = {}): Preset {
     postprocess: (util) => ({...util, noMerge: true}),
     blocklist: options.blocklist === false ? [] : blocklist,
     theme,
-    extendTheme: (base) => ({...base, colors}),
+    extendTheme: (base) => ({
+      ...base,
+      colors,
+      radius: {...base.radius, ...radius},
+      font: {...base.font, ...font},
+      text: {...base.text, ...text},
+      ease: {...base.ease, ...ease},
+    }),
     shortcuts: {
       ...colorShortcuts,
       ...shortcuts,

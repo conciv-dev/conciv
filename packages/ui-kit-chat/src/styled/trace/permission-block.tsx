@@ -9,18 +9,18 @@ import {OUTCOME_TONE} from '../../tools/primitives/tool-presentation.js'
 import {FOCUS} from '../classes.js'
 import {TRACE_MICROLABEL} from './trace-row.js'
 
-const FRAME = 'flex flex-col gap-2 flex-1 min-w-0 rounded-chat-sm px-3 py-2 bg-warning-soft border border-base'
+const FRAME = 'flex flex-col gap-2 flex-1 min-w-0 rounded-sm px-3 py-2 bg-warning-soft border border-base'
 const HEADER = 'flex items-center gap-1.5 min-w-0'
 const HEADER_LABEL = `${TRACE_MICROLABEL} color-warning`
-const WARN_GLYPH = 'text-cap-box select-none flex-none text-chat-xs leading-none color-warning'
-const TARGET = 'min-w-0 break-all text-chat-sm leading-normal font-chat-mono color-base'
-const EXPLANATION = 'min-w-0 text-chat-md leading-snug font-chat color-muted'
+const WARN_GLYPH = 'text-cap-box select-none flex-none text-xs leading-none color-warning'
+const TARGET = 'min-w-0 break-all text-sm leading-normal font-mono color-base'
+const EXPLANATION = 'min-w-0 text-md leading-snug font-sans color-muted'
 const ACTIONS = 'flex flex-wrap items-center gap-2'
-const BUTTON_SHAPE = `inline-flex items-center pad-optical-2.75 rounded-chat-sm text-chat-sm font-medium leading-none font-chat trans-chip motion-reduce:transition-none ${FOCUS}`
+const BUTTON_SHAPE = `inline-flex items-center pad-optical-2.75 rounded-sm text-sm font-medium leading-none font-sans trans-chip motion-reduce:transition-none ${FOCUS}`
 const BUTTON_BASE = `${BUTTON_SHAPE} cursor-pointer`
 const DENY = `${BUTTON_BASE} border border-transparent color-muted hover:bg-hover hover:border-base`
 const ALWAYS = `${BUTTON_BASE} hover:border-base`
-const HINT = 'text-cap-box select-none text-chat-micro leading-none font-chat-mono'
+const HINT = 'text-cap-box select-none text-2xs leading-none font-mono'
 const REQUEST_ITEM = 'list-none min-w-0 relative'
 
 const DECIDED = `${BUTTON_SHAPE} bg-transparent border border-transparent`

@@ -45,14 +45,14 @@ function PlainCode(props: {class: string; text: string}): JSX.Element {
   )
 }
 
-export const SUNKEN_SURFACE = 'bg-sunken border border-base rounded-chat-sm'
+export const SUNKEN_SURFACE = 'bg-sunken border border-base rounded-sm'
 
 const PAINTLESS_HIGHLIGHT = 'shiki-paintless'
 
 const NO_GAPS = 'diffs-gap-0'
 const HEADED_GAP = 'diffs-gap-block-2'
 
-const BOX_BASE = 'relative block w-full min-w-0 overflow-hidden border rounded-chat-sm'
+const BOX_BASE = 'relative block w-full min-w-0 overflow-hidden border rounded-sm'
 const BOX = `${BOX_BASE} bg-sunken clamp-fade-from-chat-sunken`
 const BOX_FOLD = `${BOX_BASE} clamp-fade-from-chat-fill`
 const BOX_TONE: Record<CodeBlockTone, string> = {
@@ -64,27 +64,27 @@ const VIEWPORT_UNDER_HEADER = 'relative min-w-0 overflow-hidden diffs-gap-2 bord
 const CORNER_ACTIONS = 'peer absolute top-1 end-1 z-2 flex items-center gap-0.5'
 const HEADER_ACTIONS = 'flex flex-none items-center gap-0.5'
 const ACTION_BUTTON = 'shrink-0'
-const EXPAND_BUTTON = 'font-chat-mono tabular-nums'
+const EXPAND_BUTTON = 'font-mono tabular-nums'
 const EXPAND_ICON = 'size-3.5'
-const HEADER_ROW_FOLD = 'peer box-border flex items-center min-w-0 pad-optical-1.5 text-chat-xs leading-4'
+const HEADER_ROW_FOLD = 'peer box-border flex items-center min-w-0 pad-optical-1.5 text-xs leading-4'
 const HEADER_ROW = `${HEADER_ROW_FOLD} border-b border-base`
 const HEADER_TEXT: Record<CodeBlockTone, string> = {
-  normal: 'text-cap-box flex-1 min-w-0 text-chat-xs leading-4 font-chat-mono color-muted',
-  error: 'text-cap-box flex-1 min-w-0 text-chat-xs leading-4 font-chat-mono color-error',
+  normal: 'text-cap-box flex-1 min-w-0 text-xs leading-4 font-mono color-muted',
+  error: 'text-cap-box flex-1 min-w-0 text-xs leading-4 font-mono color-error',
 }
 const TITLE_ROW = 'flex flex-1 min-w-0 items-center gap-1.5 color-faint'
 const TITLE_TRIGGER = `group/row ${TITLE_ROW} self-stretch text-start cursor-pointer select-none ${FOCUS_INSET}`
-const CODE_CONTENT = `block w-full min-w-0 ${PAINTLESS_HIGHLIGHT} font-chat-mono`
+const CODE_CONTENT = `block w-full min-w-0 ${PAINTLESS_HIGHLIGHT} font-mono`
 const STANDALONE_LINE = `overflow-auto whitespace-nowrap ${NO_GAPS}`
 
 const TEXT_SIZE = {
-  xs: 'text-chat-xs leading-chat-gutter',
-  sm: 'text-chat-sm',
+  xs: 'text-xs leading-chat-gutter',
+  sm: 'text-sm',
 }
 
 const CODE_TEXT_SIZE = {
   xs: TEXT_SIZE.xs,
-  sm: 'text-chat-sm leading-5',
+  sm: 'text-sm leading-5',
 }
 
 const CAP: Record<'headed' | 'plain', Record<TraceClampSize, string>> = {
@@ -104,7 +104,7 @@ type OverflowLabel = (hiddenLines: number) => string
 
 const CLAMP_SIZE: Record<Exclude<HeightCap, 'none'>, TraceClampSize> = {result: 'default', log: 'tall', scroll: 'tall'}
 
-const diffBlock = cva(`block w-full min-w-0 ${PAINTLESS_HIGHLIGHT} ${HEADED_GAP} font-chat-mono`, {
+const diffBlock = cva(`block w-full min-w-0 ${PAINTLESS_HIGHLIGHT} ${HEADED_GAP} font-mono`, {
   variants: {size: CODE_TEXT_SIZE},
   defaultVariants: {size: 'xs'},
 })

@@ -2,9 +2,8 @@ import {Show, splitProps, type JSX} from 'solid-js'
 import type {ToolResultPart} from '@conciv/types/chat-message-types'
 import {DANGER_TEXT_CLASS, OUTCOME_LABEL, OUTCOME_TONE} from '../primitives/tool-presentation.js'
 
-const LABEL_CLASS = 'text-cap-box uppercase text-chat-micro leading-none tracking-chat-caps font-chat-mono'
-const OUTCOME_TEXT_CLASS =
-  'text-chat-xs leading-chat-gutter whitespace-pre-wrap wrap-anywhere color-muted font-chat-mono'
+const LABEL_CLASS = 'text-cap-box uppercase text-2xs leading-none tracking-chat-caps font-mono'
+const OUTCOME_TEXT_CLASS = 'text-xs leading-chat-gutter whitespace-pre-wrap wrap-anywhere color-muted font-mono'
 const WRAPPER_CLASS = 'flex flex-col gap-1.5 min-w-0'
 
 export function ErrorBlock(props: {

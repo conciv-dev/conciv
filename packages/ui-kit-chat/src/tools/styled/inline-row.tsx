@@ -5,7 +5,7 @@ import type {ToolStatus} from '../primitives/tool-status.js'
 import type {EmbeddedCardHeader} from '../primitives/tool-row.js'
 import {publishCardHeader, useEmbeddedCard} from './card-chrome.js'
 
-const INLINE_ROW = 'color-muted text-chat-md py-0.5 flex gap-2 items-center'
+const INLINE_ROW = 'color-muted text-md py-0.5 flex gap-2 items-center'
 
 export function InlineShell(props: {name: string; status: ToolStatus; children?: JSX.Element}): JSX.Element {
   const embedded = useEmbeddedCard()
@@ -17,7 +17,7 @@ export function InlineShell(props: {name: string; status: ToolStatus; children?:
       </Show>
       <span class="flex gap-1.5 min-w-0 items-center">
         <Show when={!embedded()}>
-          <span class="text-cap-box color-base font-chat-mono font-medium">{props.name}</span>
+          <span class="text-cap-box color-base font-medium font-mono">{props.name}</span>
         </Show>
         {props.children}
       </span>

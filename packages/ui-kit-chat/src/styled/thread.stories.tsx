@@ -20,7 +20,7 @@ type Story = StoryObj
 const WIDE_ARGS = {command: `grep -rn "${'x'.repeat(160)}" packages/`}
 
 function Welcome(): JSX.Element {
-  return <div class="text-chat-md color-faint m-auto">Ask anything to begin.</div>
+  return <div class="text-md color-faint m-auto">Ask anything to begin.</div>
 }
 
 function ThreadApp(props: {expose: (chat: Chat) => void}): JSX.Element {
@@ -37,7 +37,7 @@ function ThreadApp(props: {expose: (chat: Chat) => void}): JSX.Element {
   })
   onMount(() => props.expose(chat))
   return (
-    <div class="rounded-chat-lg bg-secondary h-96 w-96 overflow-hidden">
+    <div class="rounded-xl bg-secondary h-96 w-96 overflow-hidden">
       <ChatProvider chat={chat}>
         <Thread>
           <Thread.Viewport>
@@ -100,7 +100,7 @@ export const Neutral: Story = play()
 
 function Divider(): JSX.Element {
   return (
-    <div class="text-chat-xs color-faint self-center" role="separator">
+    <div class="text-xs color-faint self-center" role="separator">
       New session
     </div>
   )
@@ -117,7 +117,7 @@ function SlotsApp(): JSX.Element {
     }),
   })
   return (
-    <div class="rounded-chat-lg bg-secondary h-96 w-96 overflow-hidden">
+    <div class="rounded-xl bg-secondary h-96 w-96 overflow-hidden">
       <ChatProvider chat={chat}>
         <Thread>
           <Thread.Viewport>
@@ -125,7 +125,7 @@ function SlotsApp(): JSX.Element {
             <NowLine title="Running pnpm test" onStop={() => chat.stop()} />
           </Thread.Viewport>
           <Thread.Composer>
-            <Composer busy={<span class="text-cap-box text-chat-xs color-faint">Compacting…</span>} />
+            <Composer busy={<span class="text-cap-box text-xs color-faint">Compacting…</span>} />
           </Thread.Composer>
         </Thread>
       </ChatProvider>
@@ -143,7 +143,7 @@ function ShiftApp(): JSX.Element {
     ]),
   )
   return (
-    <div class="rounded-chat-lg bg-secondary h-96 w-96 overflow-hidden">
+    <div class="rounded-xl bg-secondary h-96 w-96 overflow-hidden">
       <ChatProvider chat={chat}>
         <Thread>
           <Thread.Viewport>
@@ -276,7 +276,7 @@ function OutsideCardApp(): JSX.Element {
   const chat = createChat({threadId: 'thread', connection: storyConnection()})
   onMount(() => chat.setMessages(OUTSIDE_CARD_MESSAGES))
   return (
-    <div class="rounded-chat-surface-md bg-base h-160 w-96 overflow-hidden">
+    <div class="rounded-lg bg-base h-160 w-96 overflow-hidden">
       <ChatProvider chat={chat}>
         <Thread>
           <Thread.Viewport>

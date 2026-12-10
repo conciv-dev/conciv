@@ -37,14 +37,13 @@ const LABEL: Record<UiInput['kind'], string> = {
   form: 'a form',
 }
 
-const CONTAINER = 'w-full min-w-0 overflow-hidden rounded-chat-sm border border-base'
-const HEADER = 'flex items-center pad-optical-2.5 text-chat-md border-b border-base'
-const MICROLABEL =
-  'text-cap-box uppercase text-chat-micro leading-none tracking-chat-caps font-chat-mono flex-none color-faint'
-const HEADER_TITLE = 'text-cap-box min-w-0 flex-1 truncate text-chat-md color-muted font-medium'
+const CONTAINER = 'w-full min-w-0 overflow-hidden rounded-sm border border-base'
+const HEADER = 'flex items-center pad-optical-2.5 text-md border-b border-base'
+const MICROLABEL = 'text-cap-box uppercase text-2xs leading-none tracking-chat-caps font-mono flex-none color-faint'
+const HEADER_TITLE = 'text-cap-box min-w-0 flex-1 truncate text-md color-muted font-medium'
 const BODY = 'flex flex-col gap-2.5 px-3 py-2.5'
-const QUESTION = 'text-chat-md color-base font-semibold'
-const SENT = 'text-chat-xs leading-normal color-faint'
+const QUESTION = 'text-md color-base font-semibold'
+const SENT = 'text-xs leading-normal color-faint'
 const CHOICE = 'min-h-11 flex-auto'
 const ACTION = 'min-h-11 flex-1'
 

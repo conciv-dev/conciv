@@ -9,8 +9,7 @@ import {Chip} from '../../tools/styled/chip.js'
 import {Icon, type IconProps} from '../../icons/icon.js'
 import {RAIL_MARK, RAIL_RESET} from './rail.js'
 
-export const TRACE_MICROLABEL =
-  'text-cap-box uppercase text-chat-micro leading-none tracking-widest font-chat-mono flex-none'
+export const TRACE_MICROLABEL = 'text-cap-box uppercase text-2xs leading-none tracking-widest font-mono flex-none'
 export const TRACE_LINE = `relative flex items-center gap-2 min-w-0 py-1.5 ${RAIL_MARK}`
 export const TRACE_INDENT = 'ps-chat-gutter'
 const TRACE_END = 'pe-2'
@@ -20,16 +19,16 @@ export const TRACE_LABEL_COLUMN = 'min-w-trace-label'
 
 const ROW = `${TRACE_LINE} ${TRACE_HOVER_INDENT}`
 export const PLAIN_ROW = `${ROW} w-full`
-export const FOLD_ROW = `group/row w-full text-start select-text cursor-pointer rounded-chat-sm trans-bg motion-reduce:transition-none hover:bg-primary-soft disabled:cursor-default disabled:hover:bg-transparent ${FOCUS_INSET}`
-const MARK = 'text-cap-box select-none flex-none w-chat-mark text-center text-chat-xs leading-none font-chat-mono'
+export const FOLD_ROW = `group/row w-full text-start select-text cursor-pointer rounded-sm trans-bg motion-reduce:transition-none hover:bg-primary-soft disabled:cursor-default disabled:hover:bg-transparent ${FOCUS_INSET}`
+const MARK = 'text-cap-box select-none flex-none w-chat-mark text-center text-xs leading-none font-mono'
 const LABEL = `${TRACE_MICROLABEL} ${TRACE_LABEL_COLUMN} color-faint`
 const RUN_LABEL = `${TRACE_MICROLABEL} ${TRACE_LABEL_COLUMN} color-primary`
 const LEAD_ICON = 'flex-none color-faint'
-const TARGET = 'text-cap-box flex-1 min-w-0 truncate text-chat-sm leading-none font-chat-mono color-base'
-const RUN_TEXT = 'text-cap-box flex-1 min-w-0 truncate text-chat-md leading-none font-chat color-muted'
+const TARGET = 'text-cap-box flex-1 min-w-0 truncate text-sm leading-none font-mono color-base'
+const RUN_TEXT = 'text-cap-box flex-1 min-w-0 truncate text-md leading-none font-sans color-muted'
 const TAIL = 'flex-none ms-auto flex items-center gap-2'
 const META_SLOT = 'flex-none flex justify-end min-w-20 max-w-1/2 empty:hidden'
-const META = 'text-cap-box min-w-0 truncate text-chat-xs leading-none font-chat-mono'
+const META = 'text-cap-box min-w-0 truncate text-xs leading-none font-mono'
 export const BLOCK = `flex flex-col gap-1 min-w-0 ${TRACE_CONTENT_INDENT} ${RAIL_RESET}`
 export const ROW_ITEM = 'relative list-none min-w-0'
 export const FOLD_STACK = 'trace-fold min-w-0 w-full'

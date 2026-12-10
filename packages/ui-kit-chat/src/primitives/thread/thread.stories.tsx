@@ -21,7 +21,7 @@ type Story = StoryObj
 
 function FallbackTool(props: ToolCardProps): JSX.Element {
   return (
-    <div class="text-[0.6875rem] color-muted px-2 py-1 border border-base rounded-chat-surface-sm">
+    <div class="text-[0.6875rem] color-muted px-2 py-1 border border-base rounded-sm">
       tool {props.part.name} → {props.result?.content ? String(props.result.content) : '…'}
     </div>
   )
@@ -29,7 +29,7 @@ function FallbackTool(props: ToolCardProps): JSX.Element {
 
 function UserMessage(): JSX.Element {
   return (
-    <Message.Root class="max-w-[80%] color-inverted px-3 py-1.5 rounded-chat-surface-md bg-primary self-end">
+    <Message.Root class="color-inverted px-3 py-1.5 rounded-lg bg-primary max-w-[80%] self-end">
       <Message.Parts />
     </Message.Root>
   )
@@ -110,10 +110,7 @@ const STARTERS: SuggestionData[] = [
 
 function StarterChip(): JSX.Element {
   return (
-    <Suggestion.Trigger
-      send
-      class="text-[0.75rem] color-muted px-2 py-1 border border-base rounded-chat-surface-md flex gap-1"
-    >
+    <Suggestion.Trigger send class="text-[0.75rem] color-muted px-2 py-1 border border-base rounded-lg flex gap-1">
       <Suggestion.Title class="color-base" />
       <Suggestion.Description />
     </Suggestion.Trigger>

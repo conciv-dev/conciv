@@ -2,7 +2,7 @@
   float: none;
   background: var(--chat-surface);
   border: 1px solid var(--chat-border);
-  border-radius: var(--chat-radius-surface-md);
+  border-radius: var(--chat-radius-lg);
   box-shadow: none;
   overflow: hidden;
   font-family: var(--chat-font);

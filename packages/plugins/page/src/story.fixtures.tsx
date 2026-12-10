@@ -8,20 +8,20 @@ import {pageToolCards} from './cards.js'
 
 export type StoryCall = ToolProps & {id: string}
 
-const TRACE_FRAME_CLASS = 'p-4 w-112 bg-base font-chat'
+const TRACE_FRAME_CLASS = 'p-4 w-112 bg-base font-sans'
 
-export const STORY_FRAME_CLASS = 'p-4 w-136 bg-secondary font-chat'
+export const STORY_FRAME_CLASS = 'p-4 w-136 bg-secondary font-sans'
 
-export const SESSION_STAGE_CLASS = 'p-4 w-160 bg-secondary font-chat'
+export const SESSION_STAGE_CLASS = 'p-4 w-160 bg-secondary font-sans'
 
 export const SESSION_STAGE_ROOT_CLASS = 'flex w-full'
 
 export const SESSION_STAGE_PANEL_CLASS = 'min-w-0'
 
 export const SESSION_STAGE_RESIZE_TRIGGER_CLASS =
-  'flex items-center justify-center w-4 shrink-0 cursor-col-resize bg-transparent border-none p-0 rounded-chat-sm focus-visible:outline-focus'
+  'flex items-center justify-center w-4 shrink-0 cursor-col-resize bg-transparent border-none p-0 rounded-sm focus-visible:outline-focus'
 
-export const SESSION_STAGE_RESIZE_INDICATOR_CLASS = 'w-1 h-8 rounded-chat-pill bg-active'
+export const SESSION_STAGE_RESIZE_INDICATOR_CLASS = 'w-1 h-8 rounded-pill bg-active'
 
 function pageCard(name: string) {
   return {render: pageToolCards.find((entry) => entry.tools.includes(name))?.card}

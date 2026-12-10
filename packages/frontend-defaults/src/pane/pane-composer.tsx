@@ -45,11 +45,11 @@ type PaneComposerProps = {
 }
 
 const GHOST =
-  'size-7 rounded-chat-sm border-none cursor-pointer shrink-0 inline-flex items-center justify-center color-muted bg-transparent trans-color-bg enabled:hover:bg-active enabled:hover:color-base disabled:opacity-40 disabled:cursor-default'
-const INPUT = 'font-chat color-base text-chat-md leading-chat placeholder:color-faint'
-const GUTTER = 'flex-none ps-1.5 select-none text-cap-box font-chat-mono text-chat-md leading-chat color-primary'
+  'size-7 rounded-sm border-none cursor-pointer shrink-0 inline-flex items-center justify-center color-muted bg-transparent trans-color-bg enabled:hover:bg-active enabled:hover:color-base disabled:opacity-40 disabled:cursor-default'
+const INPUT = 'font-sans color-base text-md leading-chat placeholder:color-faint'
+const GUTTER = 'flex-none ps-1.5 select-none text-cap-box font-mono text-md leading-chat color-primary'
 const TRAILING_BTN =
-  'flex-none inline-flex items-center justify-center select-none self-center pad-optical-1.75 rounded-chat-chip border-none cursor-pointer font-chat-mono text-chat-micro leading-inherit font-bold tracking-chat-caps uppercase trans-color-bg disabled:cursor-default'
+  'flex-none inline-flex items-center justify-center select-none self-center pad-optical-1.75 rounded-xs border-none cursor-pointer font-mono text-2xs leading-inherit font-bold tracking-chat-caps uppercase trans-color-bg disabled:cursor-default'
 const TRAILING_SEND_ACTIVE = 'bg-primary color-inverted hover:bg-primary-hover'
 const TRAILING_SEND_IDLE = 'bg-active color-muted disabled:opacity-40'
 const TRAILING_STOP = 'bg-active color-base hover:bg-hover'
@@ -57,7 +57,7 @@ const CAP = 'block text-cap-box'
 const SEND_TEXT = 'hidden @narrow:block text-cap-box'
 const SEND_HIT_AREA =
   'relative after:content-empty after:absolute after:-inset-x-3 after:-inset-y-1.5 @narrow:after:hidden'
-const TRAILING_HINT = `${CAP} font-chat-mono text-chat-micro leading-inherit tracking-normal opacity-65`
+const TRAILING_HINT = `${CAP} font-mono text-2xs leading-inherit tracking-normal opacity-65`
 
 const ENGINE_UNREACHABLE_LABEL = 'conciv lost connection to the engine'
 const LOCKED_PLACEHOLDER = 'Log in to continue'

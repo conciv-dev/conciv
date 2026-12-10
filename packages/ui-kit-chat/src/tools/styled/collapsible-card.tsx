@@ -17,20 +17,20 @@ export type CollapsibleCardProps = {
   class?: string
 }
 
-const CARD = 'w-full min-w-0 rounded-chat-md border border-base overflow-hidden'
-const CARD_TERMINAL = 'w-full min-w-0 rounded-chat-sm border border-base overflow-hidden'
+const CARD = 'w-full min-w-0 rounded-sm border border-base overflow-hidden'
+const CARD_TERMINAL = 'w-full min-w-0 rounded-sm border border-base overflow-hidden'
 const CARD_BY_VARIANT: Record<CardVariant, string> = {card: CARD, terminal: CARD_TERMINAL}
-const ROW = 'w-full flex items-center pad-optical-2.5 text-start text-chat-md leading-chat-gutter color-muted'
+const ROW = 'w-full flex items-center pad-optical-2.5 text-start text-md leading-chat-gutter color-muted'
 const ROW_TERMINAL =
-  'w-full flex items-center pad-optical-2.5 text-start text-chat-md leading-chat-gutter color-muted border-b border-base'
-const TRIGGER = `group ${ROW} cursor-pointer select-none transition-colors duration-140 ease-chat hover:bg-active focus-visible:outline-focus -outline-offset-2`
-const TRIGGER_TERMINAL = `group ${ROW_TERMINAL} cursor-pointer select-none transition-colors duration-140 ease-chat hover:bg-hover focus-visible:outline-focus -outline-offset-2`
-const TRIGGER_FLUSH = `group ${ROW} cursor-pointer select-none transition-colors duration-200 ease-chat hover:bg-active focus-visible:outline-focus -outline-offset-2`
+  'w-full flex items-center pad-optical-2.5 text-start text-md leading-chat-gutter color-muted border-b border-base'
+const TRIGGER = `group ${ROW} cursor-pointer select-none transition-colors duration-140 ease-out hover:bg-active focus-visible:outline-focus -outline-offset-2`
+const TRIGGER_TERMINAL = `group ${ROW_TERMINAL} cursor-pointer select-none transition-colors duration-140 ease-out hover:bg-hover focus-visible:outline-focus -outline-offset-2`
+const TRIGGER_FLUSH = `group ${ROW} cursor-pointer select-none transition-colors duration-200 ease-out hover:bg-active focus-visible:outline-focus -outline-offset-2`
 const CHEVRON =
-  'inline-flex shrink-0 color-faint transition-transform duration-150 ease-chat data-closed:-rotate-90 data-open:rotate-0'
-const BODY = 'px-3 py-1.5 text-chat-md color-muted'
-const BODY_TERMINAL = 'px-3 py-2.5 text-chat-md color-muted'
-const BODY_FLUSH = 'flex flex-col gap-2.5 p-2.5 text-chat-md color-muted border-t border-base'
+  'inline-flex shrink-0 color-faint transition-transform duration-150 ease-out data-closed:-rotate-90 data-open:rotate-0'
+const BODY = 'px-3 py-1.5 text-md color-muted'
+const BODY_TERMINAL = 'px-3 py-2.5 text-md color-muted'
+const BODY_FLUSH = 'flex flex-col gap-2.5 p-2.5 text-md color-muted border-t border-base'
 const HEADER_SLOT = 'flex flex-1 gap-2 min-w-0 items-center'
 
 function TriggerBody(props: {header: JSX.Element}): JSX.Element {

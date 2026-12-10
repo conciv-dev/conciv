@@ -10,9 +10,9 @@ import {FOCUS, SPIN} from './classes.js'
 const ANIMATION_DURATION_MS = 200
 
 const ROOT = 'flex flex-col min-w-0 w-full'
-const TRIGGER = `group flex items-center w-full pad-optical-2.5 text-chat-md color-muted cursor-pointer select-none bg-hover border border-base rounded-chat-md transition-colors duration-140 ease-chat hover:bg-active ${FOCUS}`
+const TRIGGER = `group flex items-center w-full pad-optical-2.5 text-md color-muted cursor-pointer select-none bg-hover border border-base rounded-sm transition-colors duration-140 ease-out hover:bg-active ${FOCUS}`
 const CHEVRON =
-  'ml-auto shrink-0 color-faint transition-transform duration-150 ease-chat group-data-closed:-rotate-90 group-data-open:rotate-0'
+  'ml-auto shrink-0 color-faint transition-transform duration-150 ease-out group-data-closed:-rotate-90 group-data-open:rotate-0'
 
 const PLURAL_RULES = new Intl.PluralRules('en')
 

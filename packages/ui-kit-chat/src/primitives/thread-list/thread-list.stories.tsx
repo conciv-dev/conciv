@@ -15,7 +15,7 @@ function session(id: string, title: string): ChatSessionMeta {
 
 function Row(): JSX.Element {
   return (
-    <ThreadListItem.Root class="data-[active]:bg-active px-2 py-1 rounded-chat-surface-sm flex gap-2 items-center">
+    <ThreadListItem.Root class="px-2 py-1 rounded-sm flex gap-2 items-center data-[active]:bg-active">
       <ThreadListItem.Trigger class="text-[0.8125rem] color-muted text-left flex-1">
         <ThreadListItem.Title />
       </ThreadListItem.Trigger>

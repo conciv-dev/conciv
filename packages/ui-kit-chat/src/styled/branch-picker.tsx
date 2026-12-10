@@ -11,7 +11,7 @@ export function BranchPicker(props: {class?: string}): JSX.Element {
   return (
     <BranchPickerPrimitive.Root
       hideWhenSingleBranch
-      class={`text-chat-xs color-faint leading-normal inline-flex gap-0.5 items-center ${props.class ?? ''}`}
+      class={`text-xs color-faint leading-normal inline-flex gap-0.5 items-center ${props.class ?? ''}`}
     >
       <TooltipIconButtonSlot id={previousId} tooltip="Previous" class="size-6" disabled={branch.index <= 0}>
         {(triggerProps) => (

@@ -37,7 +37,7 @@ function Segment(props: {segment: InlineSegment}): JSX.Element {
   const text = (): string => (props.segment.type === 'text' ? props.segment.text : '')
   return (
     <Show when={label()} fallback={text()}>
-      {(value) => <span class="color-primary px-1 rounded-chat-surface-sm bg-primary-soft">@{value()}</span>}
+      {(value) => <span class="color-primary px-1 rounded-sm bg-primary-soft">@{value()}</span>}
     </Show>
   )
 }
@@ -57,7 +57,7 @@ function PartRunView(props: {run: PartRun}): JSX.Element {
   return (
     <Show when={segments()} fallback={<BlockPart part={block()} />}>
       {(inline) => (
-        <p class="text-chat-sm color-base leading-snug whitespace-pre-wrap">
+        <p class="text-sm color-base leading-snug whitespace-pre-wrap">
           <For each={inline()}>{(segment) => <Segment segment={segment} />}</For>
         </p>
       )}
@@ -75,10 +75,8 @@ function CommentEntry(props: {comment: CommentRow}): JSX.Element {
     <article class="py-2 border-t border-base flex flex-col gap-1 first:border-t-0">
       <div class="flex gap-2 items-center">
         <ui.Avatar name={model.displayName(props.comment)} src={props.comment.authorAvatar ?? undefined} />
-        <span class="text-cap-box text-chat-sm color-base font-medium truncate">
-          {model.displayName(props.comment)}
-        </span>
-        <span class="text-cap-box text-chat-xs color-faint shrink-0">
+        <span class="text-cap-box text-sm color-base font-medium truncate">{model.displayName(props.comment)}</span>
+        <span class="text-cap-box text-xs color-faint shrink-0">
           <ui.RelativeTime value={new Date(props.comment.createdAt)} />
         </span>
         <Show when={model.ownedBySelf(props.comment)}>

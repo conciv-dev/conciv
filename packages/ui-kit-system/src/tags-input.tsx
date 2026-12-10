@@ -13,9 +13,9 @@ const ItemInput = nativeFocusPart(Ark.ItemInput, 'input')
 
 const CONTROL = `${INPUT_FRAME} flex-wrap items-center gap-1 py-0.75 px-1.5 data-readonly:!opacity-100 data-readonly:bg-hover data-readonly:color-muted`
 const ITEM_PREVIEW =
-  'inline-flex items-center leading-5 pad-optical-0.25 rounded-chat-chip bg-active border border-strong font-chat-mono text-chat-xs color-base data-highlighted:border-primary-edge data-highlighted:bg-primary-soft'
+  'inline-flex items-center leading-5 pad-optical-0.25 rounded-xs bg-active border border-strong font-mono text-xs color-base data-highlighted:border-primary-edge data-highlighted:bg-primary-soft'
 const INPUT =
-  'flex-1 min-w-24 py-0.5 bg-transparent border-none px-1 text-inherit text-chat-md focus-visible:outline-none placeholder:color-faint read-only:cursor-default'
+  'flex-1 min-w-24 py-0.5 bg-transparent border-none px-1 text-inherit text-md focus-visible:outline-none placeholder:color-faint read-only:cursor-default'
 
 type TagsInputProps = {
   value: string[]

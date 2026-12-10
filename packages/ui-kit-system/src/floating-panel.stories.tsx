@@ -175,7 +175,7 @@ function PreviewUseExample() {
     <div class="flex h-120 w-full items-end justify-end relative">
       <section
         aria-label="Chat"
-        class="color-base p-4 border border-base rounded-chat-lg bg-base flex flex-col gap-2 shadow-lg relative"
+        class="color-base p-4 border border-base rounded-xl bg-base flex flex-col gap-2 shadow-lg relative"
         style={{width: `${panel().size.width}px`, height: `${panel().size.height}px`}}
       >
         <p>

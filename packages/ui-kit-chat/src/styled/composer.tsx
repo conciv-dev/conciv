@@ -33,21 +33,21 @@ export type ComposerProps = {
 }
 
 const GHOST =
-  'self-start pad-optical-1.25 text-chat-base svg:icon-line rounded-chat-sm border-none cursor-pointer shrink-0 inline-flex items-center justify-center color-muted bg-transparent transition-colors duration-120 ease-chat enabled:hover:bg-active enabled:hover:color-base disabled:opacity-40 disabled:cursor-default'
-const INPUT = 'block max-h-30 color-base text-chat-md leading-chat placeholder:color-faint'
-const GUTTER = 'flex-none select-none font-chat-mono text-chat-md color-primary'
-const BUSY = 'self-start flex items-center min-h-1lh text-chat-md leading-chat'
+  'self-start pad-optical-1.25 text-base svg:icon-line rounded-sm border-none cursor-pointer shrink-0 inline-flex items-center justify-center color-muted bg-transparent transition-colors duration-120 ease-out enabled:hover:bg-active enabled:hover:color-base disabled:opacity-40 disabled:cursor-default'
+const INPUT = 'block max-h-30 color-base text-md leading-chat placeholder:color-faint'
+const GUTTER = 'flex-none select-none font-mono text-md color-primary'
+const BUSY = 'self-start flex items-center min-h-1lh text-md leading-chat'
 const ATTACHMENT_LABEL = 'Add an attachment'
 const SEND_LABEL = 'Send message'
 const STOP_LABEL = 'Stop generating'
 const TRAILING_BTN =
-  'flex-none inline-flex items-center pad-optical-1.25 rounded-chat-sm border-none cursor-pointer font-chat text-chat-base font-medium bg-transparent transition-colors duration-120 ease-chat hover:bg-active disabled:opacity-40 disabled:cursor-default'
+  'flex-none inline-flex items-center pad-optical-1.25 rounded-sm border-none cursor-pointer font-sans text-base font-medium bg-transparent transition-colors duration-120 ease-out hover:bg-active disabled:opacity-40 disabled:cursor-default'
 const TRAILING_SEND_ACTIVE = 'color-inverted bg-primary hover:bg-primary-hover'
 const TRAILING_SEND_IDLE = 'color-faint'
 const TRAILING_STOP = 'color-muted'
-const TRAILING_HINT = 'text-cap-box font-chat-mono text-chat-2xs leading-normal'
-const QUEUE_ROW = 'flex items-center pad-optical-2 text-chat-sm color-muted not-first:border-t not-first:border-base'
-const QUEUE_ACTION = `${FOCUS} shrink-0 pad-optical-0.75 rounded-chat-sm bg-transparent border-none cursor-pointer font-medium text-chat-xs leading-normal transition-colors duration-120 ease-chat hover:bg-active`
+const TRAILING_HINT = 'text-cap-box font-mono text-md leading-normal'
+const QUEUE_ROW = 'flex items-center pad-optical-2 text-sm color-muted not-first:border-t not-first:border-base'
+const QUEUE_ACTION = `${FOCUS} shrink-0 pad-optical-0.75 rounded-sm bg-transparent border-none cursor-pointer font-medium text-xs leading-normal transition-colors duration-120 ease-out hover:bg-active`
 
 function reportRemoveFailed(error: unknown): void {
   reportError(error)

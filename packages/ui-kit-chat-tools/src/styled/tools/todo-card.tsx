@@ -36,7 +36,7 @@ function Body(): JSX.Element {
   const view = useTodo()
   return (
     <Show when={view.total()} fallback={<p class={QUIET_TEXT_CLASS}>no to-dos yet</p>}>
-      <ul class="text-chat-md p-0 list-none">
+      <ul class="text-md p-0 list-none">
         <For each={view.todos()}>
           {(todo) => (
             <li class={`${ROW}  ${ROW_STATUS[todo.status]}`}>

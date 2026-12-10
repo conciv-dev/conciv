@@ -27,7 +27,7 @@ const WITH_ATTACHMENTS: ChatMessage = {
 
 function Chip(): JSX.Element {
   return (
-    <Attachment.Root class="px-2 py-1 border border-base rounded-chat-surface-sm">
+    <Attachment.Root class="px-2 py-1 border border-base rounded-sm">
       <Attachment.Name class="text-[0.75rem] color-muted" />
     </Attachment.Root>
   )
@@ -96,8 +96,8 @@ const CHAIN_THEN_REPLY: ChatMessage = {
 
 function GroupBox(props: ParentProps<{indices: readonly number[]; groupKey: GroupKey}>): JSX.Element {
   return (
-    <div data-kind={props.groupKey} class="p-1 border border-base rounded-chat-surface-sm flex flex-col gap-1">
-      <span class="text-chat-2xs color-faint">{props.groupKey}</span>
+    <div data-kind={props.groupKey} class="p-1 border border-base rounded-sm flex flex-col gap-1">
+      <span class="text-md color-faint">{props.groupKey}</span>
       {props.children}
     </div>
   )
@@ -154,8 +154,8 @@ const GROUPED_WITH_STANDALONE: ChatMessage = {
 
 function CountingGroupBox(props: ParentProps<{indices: readonly number[]; groupKey: GroupKey}>): JSX.Element {
   return (
-    <div class="p-1 border border-base rounded-chat-surface-sm flex flex-col gap-1">
-      <span class="text-chat-2xs color-faint">{`${props.groupKey} holds ${props.indices.length}`}</span>
+    <div class="p-1 border border-base rounded-sm flex flex-col gap-1">
+      <span class="text-md color-faint">{`${props.groupKey} holds ${props.indices.length}`}</span>
       {props.children}
     </div>
   )

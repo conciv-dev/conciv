@@ -77,7 +77,7 @@ function bucketTicks(buckets: readonly Bucket[], width: number): number[] {
 }
 
 const TIP =
-  'relative px-2.5 py-1.5 w-max max-w-56 rounded-lg bg-base color-base text-chat-base font-medium leading-chat-tight tracking-chat-tight shadow-tooltip flex flex-col gap-0.5 origin-bottom anim-presence-in'
+  'relative px-2.5 py-1.5 w-max max-w-56 rounded-lg bg-base color-base text-base font-medium leading-[1.2] tracking-chat-tight shadow-tooltip flex flex-col gap-0.5 origin-bottom anim-presence-in'
 const TIP_ARROW = 'absolute bottom-px left-1/2 size-2 -translate-x-1 translate-y-1 rotate-45 rounded-xs bg-base'
 const TIP_PLACEMENT = {use: tooltip, placement: 'top', offset: 6} as const
 
@@ -124,18 +124,13 @@ function Tile(props: {
     )
   })
   return (
-    <div role="group" aria-labelledby={id} class="border border-base rounded-chat-surface-md bg-hover flex min-w-0">
-      <props.ui.Button
-        variant="ghost"
-        size="small"
-        class="rounded-chat-surface-md flex-1 min-w-0"
-        onClick={() => props.onOpen()}
-      >
+    <div role="group" aria-labelledby={id} class="border border-base rounded-lg bg-hover flex min-w-0">
+      <props.ui.Button variant="ghost" size="small" class="rounded-lg flex-1 min-w-0" onClick={() => props.onOpen()}>
         <span class="py-1.5 flex flex-1 flex-col gap-1 min-w-0 items-start">
-          <span id={id} class="text-chat-sm color-muted">
+          <span id={id} class="text-sm color-muted">
             {props.label}
           </span>
-          <span class="text-chat-lg color-base tabular-nums">{props.value}</span>
+          <span class="text-lg color-base tabular-nums">{props.value}</span>
           <span aria-hidden="true" class="h-7 min-w-0 w-full">
             <Show when={props.buckets.length > 1}>
               <Chart definition={definition()} height={28} initialWidth={120} ariaLabel={`${props.label} over time`} />
@@ -158,13 +153,13 @@ function ChartBox(props: {
   const id = createUniqueId()
   return (
     <section aria-labelledby={id} class="flex flex-col gap-2 min-w-0">
-      <h3 id={id} class="text-chat-md color-base font-normal">
+      <h3 id={id} class="text-md color-base font-normal">
         {props.title}
       </h3>
       <Show when={props.empty} fallback={<div class="min-w-0">{props.children}</div>}>
         {(empty) => (
           <props.ui.Empty
-            class="border border-base rounded-chat-surface-md border-dashed flex-none h-40"
+            class="border border-base rounded-lg border-dashed flex-none h-40"
             icon={<props.ui.Icon name={empty().icon} />}
             title={empty().title}
             description={empty().sentence}
@@ -298,7 +293,7 @@ function RunsChart(props: {
                   <For each={counts()}>
                     {(entry) => (
                       <span class="flex gap-1.5 items-center">
-                        <span aria-hidden="true" class={`rounded-chat-pill size-2 ${GROUP_SWATCH[entry.group]}`} />
+                        <span aria-hidden="true" class={`rounded-pill size-2 ${GROUP_SWATCH[entry.group]}`} />
                         <span class="tabular-nums">
                           {entry.group} <Count ui={props.ui} value={entry.count} />
                         </span>

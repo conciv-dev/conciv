@@ -5,14 +5,14 @@ import {Dialog} from './dialog.js'
 type View = 'closed' | 'fit' | 'actual' | {failed: string}
 
 const FOCUS_RING = 'focus-visible:outline-focus focus-visible:-outline-offset-2 focus-visible:!shadow-none'
-const THUMBNAIL_BUTTON = `self-start max-w-full min-w-11 min-h-11 overflow-hidden rounded-chat-sm !border-base !cursor-zoom-in ${FOCUS_RING}`
+const THUMBNAIL_BUTTON = `self-start max-w-full min-w-11 min-h-11 overflow-hidden rounded-sm !border-base !cursor-zoom-in ${FOCUS_RING}`
 const THUMBNAIL_IMAGE = 'block max-w-full max-h-40 w-auto h-auto'
 const FIT_BUTTON = `!flex mx-auto w-fit max-w-full !cursor-zoom-in ${FOCUS_RING}`
 const ACTUAL_BUTTON = `!flex mx-auto w-max !cursor-zoom-out ${FOCUS_RING}`
 const FIT_IMAGE = 'block w-auto h-auto max-w-full max-h-viewport-loose'
 const ACTUAL_IMAGE = 'block w-auto h-auto max-w-none'
 const FOOTER = 'flex justify-end'
-const FAILED = 'color-error text-chat-sm break-words'
+const FAILED = 'color-error text-sm break-words'
 
 export function ZoomableImage(props: {
   src: string

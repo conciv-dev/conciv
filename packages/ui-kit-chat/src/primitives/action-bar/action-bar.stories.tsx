@@ -23,22 +23,22 @@ const REPLY: ChatMessage = {
 function Bar(): JSX.Element {
   return (
     <ActionBar.Root class="flex gap-1">
-      <ActionBar.Copy class="text-[0.6875rem] color-muted px-1.5 py-0.5 border border-base rounded-chat-surface-sm">
+      <ActionBar.Copy class="text-[0.6875rem] color-muted px-1.5 py-0.5 border border-base rounded-sm">
         Copy
       </ActionBar.Copy>
-      <ActionBar.Reload class="text-[0.6875rem] color-muted px-1.5 py-0.5 border border-base rounded-chat-surface-sm">
+      <ActionBar.Reload class="text-[0.6875rem] color-muted px-1.5 py-0.5 border border-base rounded-sm">
         Retry
       </ActionBar.Reload>
-      <ActionBar.ExportMarkdown class="text-[0.6875rem] color-muted px-1.5 py-0.5 border border-base rounded-chat-surface-sm">
+      <ActionBar.ExportMarkdown class="text-[0.6875rem] color-muted px-1.5 py-0.5 border border-base rounded-sm">
         Export
       </ActionBar.ExportMarkdown>
-      <ActionBar.Edit class="text-[0.6875rem] color-muted px-1.5 py-0.5 border border-base rounded-chat-surface-sm">
+      <ActionBar.Edit class="text-[0.6875rem] color-muted px-1.5 py-0.5 border border-base rounded-sm">
         Edit
       </ActionBar.Edit>
-      <ActionBar.Speak class="text-[0.6875rem] color-muted px-1.5 py-0.5 border border-base rounded-chat-surface-sm">
+      <ActionBar.Speak class="text-[0.6875rem] color-muted px-1.5 py-0.5 border border-base rounded-sm">
         Speak
       </ActionBar.Speak>
-      <ActionBar.FeedbackPositive class="text-[0.6875rem] color-muted px-1.5 py-0.5 border border-base rounded-chat-surface-sm">
+      <ActionBar.FeedbackPositive class="text-[0.6875rem] color-muted px-1.5 py-0.5 border border-base rounded-sm">
         Good
       </ActionBar.FeedbackPositive>
     </ActionBar.Root>
@@ -105,7 +105,7 @@ function FloatBar(): JSX.Element {
       autohideFloat="single-branch"
       class={`flex gap-1 ${FLOAT_VISIBILITY}`}
     >
-      <ActionBar.Copy class="text-[0.6875rem] color-muted px-1.5 py-0.5 border border-base rounded-chat-surface-sm">
+      <ActionBar.Copy class="text-[0.6875rem] color-muted px-1.5 py-0.5 border border-base rounded-sm">
         Copy
       </ActionBar.Copy>
     </ActionBar.Root>
@@ -123,7 +123,7 @@ function FloatAssistant(): JSX.Element {
 
 function FloatUser(): JSX.Element {
   return (
-    <Message.Root class="color-inverted px-2 py-1 rounded-chat-surface-md bg-primary self-end">
+    <Message.Root class="color-inverted px-2 py-1 rounded-lg bg-primary self-end">
       <Message.Parts />
     </Message.Root>
   )

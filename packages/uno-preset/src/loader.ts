@@ -2,7 +2,7 @@ import {toEscapedSelector, type Preflight, type Rule, type StaticShortcutMap} fr
 import {REDUCED_MOTION_QUERY} from './media.js'
 
 export const loaderShortcuts = {
-  'loader-arc': 'absolute inset-0 rounded-chat-pill',
+  'loader-arc': 'absolute inset-0 rounded-pill',
 } satisfies StaticShortcutMap
 
 function blockRule(name: string, css: (selector: string) => string): Rule {

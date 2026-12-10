@@ -43,7 +43,7 @@ function StoryToggle(props: {label: string; checked: boolean; onChange: (checked
 }
 
 function SlotPlaceholder(): JSX.Element {
-  return <span aria-hidden="true" class="rounded-chat-surface-sm bg-hover shrink-0 size-8.5 block" />
+  return <span aria-hidden="true" class="rounded-sm bg-hover shrink-0 size-8.5 block" />
 }
 
 function ActionsFrame(props: {
@@ -54,7 +54,7 @@ function ActionsFrame(props: {
 }): JSX.Element {
   return (
     <div
-      class="p-2 border border-base rounded-chat-surface-md bg-base overflow-hidden"
+      class="p-2 border border-base rounded-lg bg-base overflow-hidden"
       style={
         props.resizable === true
           ? {width: `${props.width}px`, resize: 'horizontal', 'min-inline-size': '160px', 'max-inline-size': '720px'}

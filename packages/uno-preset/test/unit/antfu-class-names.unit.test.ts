@@ -21,10 +21,26 @@ describe("antfu's class names", () => {
       ['color-inverted', '--chat-on-color'],
       ['shadow-sm', '--chat-shadow-sm'],
       ['shadow-lg', '--chat-shadow-lg'],
+      ['text-md', '--chat-text-md'],
+      ['text-2xs', '--chat-text-micro'],
+      ['text-base', '--chat-text-body'],
+      ['font-sans', '--chat-font'],
+      ['font-mono', '--chat-mono'],
+      ['rounded-pill', '--chat-radius-pill'],
+      ['rounded-lg', '--chat-radius-lg'],
+      ['ease-out', '--chat-ease'],
+      ['ease-expo', '--chat-ease-expo'],
     ] as const
     const generator = await createGenerator({presets: [presetConciv()]})
+    const {css: themeLayer} = await generator.generate(new Set<string>())
+    const themeValues = new Map(
+      [...themeLayer.matchAll(/(--[\w-]+):\s*([^;]+);/g)].map((match) => [match[1], match[2]]),
+    )
     const cssFor = async (className: string) =>
-      (await generator.generate(new Set([className]), {preflights: false})).css
+      (await generator.generate(new Set([className]), {preflights: false})).css.replace(
+        /var\((--[\w-]+)\)/g,
+        (reference, name: string) => themeValues.get(name) ?? reference,
+      )
 
     for (const [className, variable] of classVariables) {
       expect(await cssFor(className), className).toContain(`var(${variable})`)
@@ -52,5 +68,7 @@ describe("antfu's class names", () => {
     for (const allowed of ['w-[3.25rem]', 'grid-cols-[1fr_auto]', '[background:var(--chat-surface)]', 'mx-auto'])
       expect(await blocked(allowed), allowed).toBe(false)
     expect(await blocked('mt-2')).toBe(true)
+    for (const gone of ['text-chat-md', 'rounded-chat-sm', 'font-chat', 'ease-chat', 'duration-chat-fast'])
+      expect(await blocked(gone), gone).toBe(true)
   })
 })

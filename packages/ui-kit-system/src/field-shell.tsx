@@ -5,16 +5,15 @@ import CircleAlert from 'lucide-solid/icons/circle-alert'
 import {useMachine} from './agent/use-machine.js'
 import * as field from './machines/field/field.js'
 
-const ROOT = 'flex min-w-0 margin-reset p-0 border-none font-chat'
+const ROOT = 'flex min-w-0 margin-reset p-0 border-none font-sans'
 const LAYOUT = {
   row: 'flex-row items-baseline justify-between gap-4',
   stack: 'flex-col gap-2',
 }
 const HEAD = 'flex flex-col gap-0.5 flex-1 min-w-0'
-const LABEL =
-  'inline-flex items-center gap-2 p-0 text-chat-md leading-snug font-medium color-base data-disabled:color-muted'
-const HELP = 'text-chat-sm leading-snug color-muted'
-const ERROR = 'flex items-start gap-1.5 text-chat-sm leading-snug color-error'
+const LABEL = 'inline-flex items-center gap-2 p-0 text-md leading-snug font-medium color-base data-disabled:color-muted'
+const HELP = 'text-sm leading-snug color-muted'
+const ERROR = 'flex items-start gap-1.5 text-sm leading-snug color-error'
 const ICON = 'icon-line shrink-0'
 const CONTROL = {
   row: 'flex items-center shrink-0 justify-end baseline-centre',

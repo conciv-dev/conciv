@@ -5,10 +5,10 @@ import {useMachine} from './agent/use-machine.js'
 import {nativeFocusPart} from './native-focus.js'
 
 const ROOT = 'group flex flex-col gap-1'
-const LABEL = 'text-chat-sm color-muted font-chat'
+const LABEL = 'text-sm color-muted font-sans'
 const CONTROL = 'flex gap-2 group-data-invalid:anim-shake'
 const INPUT =
-  'size-11 min-w-0 text-center font-chat text-base tabular-nums rounded-chat-surface-md bg-hover color-base border border-control focus-ring placeholder:color-faint data-invalid:border-error'
+  'size-11 min-w-0 text-center font-sans text-base tabular-nums rounded-lg bg-hover color-base border border-control focus-ring placeholder:color-faint data-invalid:border-error'
 
 const Input = nativeFocusPart(Ark.Input, 'input')
 

@@ -6,11 +6,11 @@ import {nativeFocusPart} from './native-focus.js'
 
 const ROOT = 'flex flex-col gap-1.5 w-full data-disabled:opacity-50 data-disabled:cursor-not-allowed'
 const CONTROL = 'relative flex items-center h-4.5 cursor-pointer data-disabled:cursor-not-allowed'
-const TRACK = 'relative flex-1 h-1 rounded-chat-pill bg-active overflow-hidden'
+const TRACK = 'relative flex-1 h-1 rounded-pill bg-active overflow-hidden'
 const RANGE = 'absolute h-full bg-primary'
 const THUMB =
-  'size-3.5 rounded-chat-pill bg-current color-base border border-base trans-btn data-dragging:bg-primary data-focus-visible:outline-focus data-focus-visible:outline-offset-2'
-const LABEL = 'text-chat-md font-chat color-muted'
+  'size-3.5 rounded-pill bg-current color-base border border-base trans-btn data-dragging:bg-primary data-focus-visible:outline-focus data-focus-visible:outline-offset-2'
+const LABEL = 'text-md font-sans color-muted'
 
 const NativeThumb = nativeFocusPart(Ark.Thumb, 'div')
 

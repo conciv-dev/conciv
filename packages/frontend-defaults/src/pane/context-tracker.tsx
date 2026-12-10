@@ -77,7 +77,7 @@ function ContextMeter(props: {percent?: number; used: number; max: number}): JSX
       <div class="flex flex-col gap-2 p-3 border-b border-base">
         <div class="text-xs flex justify-between">
           <span>{pct.format(props.percent ?? 0)}</span>
-          <span class="color-muted font-chat-mono">
+          <span class="color-muted font-mono">
             {compact.format(props.used)} / {compact.format(props.max)}
           </span>
         </div>
@@ -144,7 +144,7 @@ export function ContextTracker(props: {usage: UsageSnapshot | null}): JSX.Elemen
       <HoverCard
         class="w-60"
         label="Model context usage"
-        triggerClass="text-xs color-muted pad-optical-0.75 rounded-chat-surface-sm inline-flex cursor-pointer items-center hover:color-base hover:bg-hover"
+        triggerClass="text-xs color-muted pad-optical-0.75 rounded-sm inline-flex cursor-pointer items-center hover:color-base hover:bg-hover"
         trigger={
           <TrackerBadge percent={derived().percent} fallbackTokens={props.usage ? billingTokens(props.usage) : 0} />
         }
@@ -164,13 +164,12 @@ export function ContextTracker(props: {usage: UsageSnapshot | null}): JSX.Elemen
 }
 
 const SUMMARY_ROOT = 'flex flex-col gap-2 px-1 py-1'
-const SUMMARY_HEADLINE =
-  'font-chat-mono text-chat-xs leading-inherit color-muted flex items-baseline gap-1.5 tabular-nums'
-const SUMMARY_BAR_TRACK = 'h-1 rounded-chat-pill overflow-hidden bg-hover'
+const SUMMARY_HEADLINE = 'font-mono text-xs leading-inherit color-muted flex items-baseline gap-1.5 tabular-nums'
+const SUMMARY_BAR_TRACK = 'h-1 rounded-pill overflow-hidden bg-hover'
 const SUMMARY_BAR_FILL = 'h-full bg-primary'
 const SUMMARY_SEPARATOR = 'border-t border-solid border-base'
-const SUMMARY_ROW = 'flex justify-between items-baseline gap-2 text-chat-xs leading-inherit'
-const SUMMARY_LABEL = 'font-chat-mono text-chat-micro leading-inherit uppercase tracking-widest color-faint'
+const SUMMARY_ROW = 'flex justify-between items-baseline gap-2 text-xs leading-inherit'
+const SUMMARY_LABEL = 'font-mono text-2xs leading-inherit uppercase tracking-widest color-faint'
 const SUMMARY_VALUE = 'color-muted tabular-nums'
 const SUMMARY_COST_VALUE = 'color-base font-semibold tabular-nums'
 

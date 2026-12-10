@@ -49,7 +49,7 @@ function ContextUsed(props: {ui: InternalUi; used: number; window: number}): JSX
   const share = () => Math.min(1, props.used / props.window)
   return (
     <div class="flex flex-col gap-1.5">
-      <div class="text-chat-sm flex gap-2 justify-between">
+      <div class="text-sm flex gap-2 justify-between">
         <span class="color-faint">Context used</span>
         <span class="color-base tabular-nums">
           <Count ui={props.ui} value={props.used} /> of <Count ui={props.ui} value={props.window} /> tokens
@@ -62,9 +62,9 @@ function ContextUsed(props: {ui: InternalUi; used: number; window: number}): JSX
         aria-valuemax={100}
         aria-valuenow={Math.round(share() * 100)}
         aria-valuetext={PERCENT.format(share())}
-        class="rounded-chat-pill bg-active h-1.5 overflow-hidden"
+        class="rounded-pill bg-active h-1.5 overflow-hidden"
       >
-        <div class="rounded-chat-pill bg-primary h-full" style={{width: `${share() * 100}%`}} />
+        <div class="rounded-pill bg-primary h-full" style={{width: `${share() * 100}%`}} />
       </div>
     </div>
   )
@@ -100,7 +100,7 @@ function RunBody(props: KindProps<'run'>): JSX.Element {
           <Show when={run().model}>
             {(model) => (
               <Fact label="Model">
-                <span class="font-chat-mono min-w-0 truncate">{model()}</span>
+                <span class="font-mono min-w-0 truncate">{model()}</span>
               </Fact>
             )}
           </Show>
@@ -137,7 +137,7 @@ function RunBody(props: KindProps<'run'>): JSX.Element {
           <DetailsSection title="Error">
             <props.deps.ui.Callout tone="danger" title={error()}>
               <Show when={run().error !== null && run().errorCode}>
-                {(code) => <span class="font-chat-mono">{code()}</span>}
+                {(code) => <span class="font-mono">{code()}</span>}
               </Show>
             </props.deps.ui.Callout>
           </DetailsSection>

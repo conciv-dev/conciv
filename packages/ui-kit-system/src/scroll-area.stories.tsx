@@ -8,7 +8,7 @@ type Story = StoryObj<typeof ScrollArea.Root>
 
 export const Default: Story = {
   render: () => (
-    <ScrollArea.Root class="border border-base rounded-chat-surface-md bg-sunken h-40 w-64">
+    <ScrollArea.Root class="border border-base rounded-lg bg-sunken h-40 w-64">
       <ScrollArea.Viewport
         class="p-3 h-full w-full focus-visible:outline-focus focus-visible:-outline-offset-2"
         role="group"
@@ -17,7 +17,7 @@ export const Default: Story = {
       >
         <ScrollArea.Content>
           <For each={Array.from({length: 40}, (_, i) => i + 1)}>
-            {(n) => <div class="text-[0.75rem] color-muted font-chat-mono py-0.5">Line {n}</div>}
+            {(n) => <div class="text-[0.75rem] color-muted font-mono py-0.5">Line {n}</div>}
           </For>
         </ScrollArea.Content>
       </ScrollArea.Viewport>

@@ -18,8 +18,7 @@ const RAIL_CARD_JOINED = `${RAIL_CARD} before:top-[calc(-1*var(--chat-turn-gap))
 
 const RAIL_CARD_TICK = `after:content-empty after:absolute after:top-[var(--rail-at)] after:start-[calc(var(--chat-trace-gutter)/2+1px)] after:w-[calc(var(--chat-trace-content)-var(--chat-trace-gutter)/2-1px)] after:h-px after:[background-color:var(--chat-border-strong)] after:pointer-events-none`
 
-const RUN_TRAVEL =
-  '[transition:translate_var(--rail-travel,var(--chat-duration-slow))_var(--chat-ease)] motion-reduce:transition-none'
+const RUN_TRAVEL = '[transition:translate_var(--rail-travel,300ms)_var(--chat-ease)] motion-reduce:transition-none'
 
 const RUN_WINDOW = 'absolute start-0 w-[var(--chat-trace-gutter)] h-[var(--rail-height,0px)] overflow-hidden'
 
@@ -33,7 +32,7 @@ export const trace = {
   'pt-trace-row': `[padding-top:${ROW_GAP}]`,
   'trace-fold': `flex flex-col [row-gap:0] [transition:row-gap_${COLLAPSE_CLOSE_DURATION}_var(--chat-ease)] data-open:[row-gap:${ROW_GAP}] data-open:[transition-duration:${COLLAPSE_OPEN_DURATION}] motion-reduce:transition-none`,
   'trace-glide':
-    'absolute top-0 left-0 rounded-chat-sm bg-primary-soft opacity-0 pointer-events-none [transition-property:opacity] [transition-duration:var(--chat-duration-normal)] ease-chat-expo motion-safe:[transition-property:translate,width,height,opacity]',
+    'absolute top-0 left-0 rounded-sm bg-primary-soft opacity-0 pointer-events-none [transition-property:opacity] [transition-duration:200ms] ease-expo motion-safe:[transition-property:translate,width,height,opacity]',
   'trace-glide-area': '[&_[data-rail-line]:hover]:bg-transparent',
   'rail-reset': '[--rail-tick:none] [--rail-elbow:none]',
   'rail-at-half-gutter': `[--rail-at:${HALF_GUTTER}]`,
@@ -45,7 +44,7 @@ export const trace = {
   'rail-run-svg':
     'absolute top-0 start-0 w-[var(--chat-trace-gutter)] overflow-visible pointer-events-none rtl:-scale-x-100 origin-center',
   'rail-run-fade':
-    'absolute top-0 start-0 w-[var(--chat-trace-gutter)] h-0 pointer-events-none [transition:opacity_var(--chat-duration-slow)_var(--chat-ease)] motion-reduce:transition-none',
+    'absolute top-0 start-0 w-[var(--chat-trace-gutter)] h-0 pointer-events-none [transition:opacity_300ms_var(--chat-ease)] motion-reduce:transition-none',
   'rail-run-bottom': `${RUN_WINDOW} bottom-0 [translate:0_var(--rail-bottom,0px)] ${RUN_TRAVEL}`,
   'rail-run-top': `${RUN_WINDOW} top-full [translate:0_calc(var(--rail-top,0px)-var(--rail-bottom,0px))] ${RUN_TRAVEL}`,
   'rail-run-shift': `absolute top-0 start-0 [translate:0_calc(-1*var(--rail-top,0px))] ${RUN_TRAVEL}`,

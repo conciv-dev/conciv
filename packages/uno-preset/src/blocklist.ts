@@ -2,6 +2,8 @@ import {colors as paletteColors} from '@unocss/preset-wind4/theme'
 import type {BlocklistRule} from 'unocss'
 
 const MARGIN = /^-?m[trblxyse]?-(?!auto$)/
+const RETIRED_CHAT_NAME =
+  /^(?:[\w-]+:)*-?(?:bg|text|color|border|ring|outline|fill|stroke|divide|rounded|font|ease|duration)-chat(?:-|$)/
 const COLOR_UTILITY =
   '^(?:[\\w-]+:)*-?(?:bg|text|color|border(?:-[trblxyse])?|ring|outline|fill|stroke|from|via|to|decoration|divide|accent|caret|shadow|placeholder)-'
 const VARIABLE_SHORTHAND = new RegExp(`${COLOR_UTILITY}\\$`)
@@ -12,6 +14,10 @@ export const blocklist: BlocklistRule[] = [
   [
     (raw) => MARGIN.test(raw),
     {message: 'no margin except m*-auto: space boxes with the parent gap or padding (packages/uno-preset/README.md)'},
+  ],
+  [
+    (raw) => RETIRED_CHAT_NAME.test(raw),
+    {message: 'retired chat- name: use the Wind4 key or the antfu color name (docs/specs/uno-preset-thin.md)'},
   ],
   [
     (raw) => VARIABLE_SHORTHAND.test(raw),

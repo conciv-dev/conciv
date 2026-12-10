@@ -64,22 +64,15 @@ The closed set: these 42 colours resolve under every skin and follow the active 
 | `--chat-font` | Body font stack. |
 | `--chat-font-display` | Display font stack for titles and rails. |
 | `--chat-mono` | Monospace font stack for code, paths and terminals. |
-| `--chat-radius-sm` | Inline control radius, smallest step. |
-| `--chat-radius-md` | Inline control radius, default step. |
-| `--chat-radius-lg` | Inline control radius, largest step. |
-| `--chat-radius-chip` | Chip and tag radius. |
-| `--chat-radius-pill` | Fully rounded radius for pills and avatars. |
-| `--chat-radius-surface-sm` | Floating surface radius, smallest step. |
-| `--chat-radius-surface-md` | Floating surface radius, default step. |
-| `--chat-radius-surface-lg` | Floating surface radius, largest step. |
+| `--chat-radius-xs` | Chip and tag radius (`rounded-xs`). |
+| `--chat-radius-sm` | Inline control and small surface radius (`rounded-sm`). |
+| `--chat-radius-lg` | Floating surface radius (`rounded-lg`). |
+| `--chat-radius-xl` | Large control and large surface radius (`rounded-xl`). |
+| `--chat-radius-pill` | Pill and avatar radius (`rounded-pill`). |
 | `--chat-ease` | Default easing curve for state changes. |
 | `--chat-ease-expo` | Decisive easing curve for entrances and exits. |
 | `--chat-ease-in-out` | Symmetric easing curve for a motion that goes and comes back. |
-| `--chat-duration-normal` | Default duration for a state change. |
-| `--chat-duration-slow` | Longer duration for a feedback effect that should stay readable. |
 | `--chat-space` | Spacing base unit of the conversation surfaces (thread and composer). Stay within roughly 8% of 0.25rem; text sizes ride the font scale and do not shrink with it. |
-| `--chat-duration-fast` | Quick feedback duration for hover and press, three fifths of the normal duration. |
-| `--chat-show-delay` | How long a loader waits before it shows, so work that settles sooner shows none. |
 | `--chat-shadow` | Resting elevation for a card or control. |
 | `--chat-shadow-hover` | Raised elevation for a hovered card or control. |
 
@@ -140,14 +133,11 @@ Used as `rounded-*`.
 
 | name | resolves to |
 | --- | --- |
-| `chat-surface-sm` | `var(--chat-radius-surface-sm)` |
-| `chat-surface-md` | `var(--chat-radius-surface-md)` |
-| `chat-surface-lg` | `var(--chat-radius-surface-lg)` |
-| `chat-pill` | `var(--chat-radius-pill)` |
-| `chat-chip` | `var(--chat-radius-chip)` |
-| `chat-sm` | `var(--chat-radius-sm)` |
-| `chat-md` | `var(--chat-radius-md)` |
-| `chat-lg` | `var(--chat-radius-lg)` |
+| `xs` | `var(--chat-radius-xs)` |
+| `sm` | `var(--chat-radius-sm)` |
+| `lg` | `var(--chat-radius-lg)` |
+| `xl` | `var(--chat-radius-xl)` |
+| `pill` | `var(--chat-radius-pill)` |
 
 ### fonts
 
@@ -155,9 +145,9 @@ Used as `font-*`.
 
 | name | resolves to |
 | --- | --- |
-| `chat` | `var(--chat-font)` |
-| `chat-mono` | `var(--chat-mono)` |
-| `chat-display` | `var(--chat-font-display)` |
+| `sans` | `var(--chat-font)` |
+| `mono` | `var(--chat-mono)` |
+| `display` | `var(--chat-font-display)` |
 
 ### easing
 
@@ -165,10 +155,9 @@ Used as `ease-*`.
 
 | name | resolves to |
 | --- | --- |
-| `chat` | `var(--chat-ease)` |
-| `chat-expo` | `var(--chat-ease-expo)` |
-| `chat-in-out` | `var(--chat-ease-in-out)` |
-| `chat-drawer` | `cubic-bezier(0.32, 0.72, 0, 1)` |
+| `out` | `var(--chat-ease)` |
+| `in-out` | `var(--chat-ease-in-out)` |
+| `expo` | `var(--chat-ease-expo)` |
 
 ## Spacing
 

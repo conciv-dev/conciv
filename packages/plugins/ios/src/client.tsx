@@ -101,7 +101,7 @@ function IncompatibleBridgeAlert(props: {view: BridgeView}): JSX.Element {
       {(info) => (
         <div
           role="alert"
-          class="pad-optical-4 text-chat-sm color-inverted font-chat text-center bg-error pointer-events-auto inset-x-0 top-0 fixed z-50"
+          class="pad-optical-4 text-sm color-inverted font-sans text-center bg-error pointer-events-auto inset-x-0 top-0 fixed z-50"
         >
           <span class="text-cap-box block">
             Update the conciv widget or the app SDK: the native app speaks bridge versions {info().nativeMinV} to{' '}
