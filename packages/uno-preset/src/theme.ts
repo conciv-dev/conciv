@@ -12,11 +12,11 @@ export {shadows} from './shadow.js'
 export const variablePrefix = 'unx-'
 
 const text = {
-  '2xs': {fontSize: 'var(--chat-text-micro)', lineHeight: leading.none},
+  '2xs': {fontSize: 'var(--chat-text-2xs)', lineHeight: leading.none},
   xs: {fontSize: 'var(--chat-text-xs)', lineHeight: leading.snug},
   sm: {fontSize: 'var(--chat-text-sm)', lineHeight: leading.normal},
   md: {fontSize: 'var(--chat-text-md)', lineHeight: leading.normal},
-  base: {fontSize: 'var(--chat-text-body)', lineHeight: leading.relaxed},
+  base: {fontSize: 'var(--chat-text-base)', lineHeight: leading.relaxed},
   lg: {fontSize: 'var(--chat-text-lg)', lineHeight: leading.normal},
   xl: {fontSize: '1.375rem', lineHeight: leading.tight},
 } satisfies Theme['text']
