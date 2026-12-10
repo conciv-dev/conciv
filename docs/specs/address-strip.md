@@ -19,8 +19,8 @@ height, yet it is the row you need least while reading.
    10px and it is 10px smaller. When your scrolling stops, it snaps fully open or fully to the strip, whichever is
    nearer: below half collapsed snaps open, at or past half snaps to the strip. A trackpad's momentum is followed the
    same way, and the snap waits until the scroll settles.
-3. **The full bar comes back** when you scroll up (even a little), reach the top of the thread, reach the bottom (the
-   newest message), click the strip, hover the strip (after about a 150ms intent delay), or move keyboard focus into
+3. **The full bar comes back** when you scroll up (even a little; no separate "top of the thread", decision 25), reach
+   the bottom (the newest message), click the strip, hover the strip (after about a 150ms intent delay), or move keyboard focus into
    it.
 4. **Only your own scrolling counts.** When the thread scrolls itself (a reply streams and the thread follows it, the
    Latest button glides you down, a send lands you at the end), the bar stays as it is. Reaching the end that way
@@ -75,8 +75,12 @@ height, yet it is the row you need least while reading.
   (`untouched | holding | touched | aiming-at-end | gliding-to-end`) and is not exposed. The viewport context
   (`primitives/thread/viewport-context.tsx`) exposes `isAtBottom`, `isNearTop`, `scrollToBottom`, `onNearStart`,
   `sendFromUser`, `setScroller`.
+- The thread runs on TanStack Virtual (`@tanstack/solid-virtual`, virtual-core 3.19.9). The virtualizer already
+  tracks `scrollOffset`, `scrollDirection` (`forward` / `backward`) and `isScrolling` (false once scrolling settles,
+  after `isScrollingResetDelay` or `scrollend`), and calls `onChange` on each change. It classifies its own writes
+  versus outside scrolling internally (`_classifyScrollEvent`), but that is private.
 - `isNearTop` is not "at the top": it is true within 3 viewports of the start (`NEAR_START_VIEWPORTS`), the trigger
-  for loading older pages. There is no exact at-top edge, no scroll delta and no "scroll settled" signal today.
+  for loading older pages. The wrapper passes on none of the virtualizer's offset, direction or settling today.
 - The virtualizer also writes the scroll position itself while the reader is scrolling: size corrections of rows
   above the viewport (`scrollToFn` with `adjustments`, `:150-160`). Those are not the reader's scroll.
 - The session header renders in the session layout (`routes/panel._authed.$sessionId.lazy.tsx:57`), above the
@@ -91,46 +95,38 @@ height, yet it is the row you need least while reading.
   `type: 'mouseWheel'` (FIR-128 names `dispatchMouseWheelEvent`, which does not exist). Prior art for CDP input:
   `packages/frontend-defaults/test/utils/launcher-place.ts:82-93`.
 
+## Decisions (Omri, 2026-12-10)
+
+Answers to the open questions, in his words where he gave words.
+
+18. **The strip is 24px, its content scaled** ("24px, scaled"): everything in the bar shrinks together in step with the
+    collapse; the text style never changes. It reclaims 16px.
+19. **The pencil and the settings toggle fade and keep their space** ("Fade, keep space"), so the centred page never
+    slides sideways; they stay reachable by Tab.
+20. **A pointer resting on the status group when the bar turns full spreads it then** ("Spread then").
+21. **Focus leaving shrinks the bar back** ("Shrink back"), after the same pause as leaving a hover, to the collapse it
+    had before.
+22. **No collapse while the address text slides back after a blur** ("Wait for slide", the 380ms `SLIDE_BACK`).
+23. **Escape does nothing new** ("Nothing new"): the group folds, then the suggestion list closes, then the address is
+    left (title bar decision 26); the bar then acts as on any focus out. With the list open, the second Escape leaves
+    the address and closes the panel, as today ("sure", the question from #1509).
+24. **No jump: a spike first** ("Spike first"). Task 0 measures writing the scroll position during a wheel (Chromium
+    and Firefox, mouse wheel and trackpad momentum, with videos) before Omri picks between correcting the scroll
+    position and laying the bar over the thread.
+25. **Like Safari, no "top"** ("please like safari, it starts when you scroll up a bit, it doesn't matter the scroll
+    position"): scrolling up a little opens the bar wherever you are; there is no separate top-of-thread trigger.
+26. **The thread exposes the virtualizer's state** ("Yes, expose state"): the viewport context gains the reader's
+    scroll offset, direction and scrolling flag, taken from TanStack Virtual and counted only while the reader scrolls
+    (the wrapper's reader input, not its own writes). Plain reactive state next to `isAtBottom`; the header works the
+    distance out from the offset. No events, no event bus, no new dependency, nothing new computed. (Omri asked "why
+    do we need event bus" and "aren't we use virtualizer?": we don't, and we do.)
+27. **The journey may read element boxes** ("Allow it"): positions only, no CSS reads, like the launcher journeys.
+
 ## Open questions for Omri (not decided)
 
-Each has a recommendation; none is decided until Omri answers.
+Both wait for a mockup: "I cant answer any of this, I need to see a mockup" (2026-12-10).
 
-1. **Strip size.** The full bar is 40px (`h-10`). What height is the strip, and how does its content shrink?
-   Recommendation: a 24px strip, the bar's content scaled as one (transform, centred) in step with the collapse, so
-   the centring math (decision 23) and the text style never change mid-scroll. That reclaims 16px.
-2. **Hidden controls keep their place?** If the pencil and settings toggle leave the layout, the address re-centres
-   each frame as they shrink. Recommendation: they keep their space and fade with the collapse (opacity, still
-   focusable), so the centred page never moves sideways while you scroll.
-3. **The status group at strip size.** Recommendation: scaled with the rest of the bar (question 1), folded, no card,
-   and not spreadable until the bar is full (decision 8).
-4. **A pointer already resting on the group when the bar turns full.** No new `pointerover` fires, so today it would
-   stay folded until the pointer moves. Recommendation: spread it when the bar turns full if the pointer is over it.
-5. **Focus leaving.** FIR-128 says what leaving a hover does, not what focus leaving does. Recommendation: like hover,
-   shrink back after the same pause to the collapse it had before.
-6. **The address mid-slide.** Decision 10 covers the address while focused. After blur, the text slides back for
-   380ms (`SLIDE_BACK`). Recommendation: no collapse until that slide ends.
-7. **Escape.** FIR-128 gives Escape no role. Recommendation: Escape keeps the current order (the group folds, then the
-   suggestion list closes, then the address is left, title bar decision 26); the bar then follows decision 9 / 5
-   like any focus out. Today, with the suggestion list open, the second Escape leaves the address and also closes
-   the panel (same on main, measured in Firefox on #1509); whether it should is the separate question from #1509.
-8. **"The top of the thread."** Older pages load in as you near the start, so the top moves. Recommendation: the
-   thread's own top (scroll offset within the end threshold of 0), exposed as a new `isAtTop`, not `isNearTop`.
-9. **New signals in ui-kit-chat.** FIR-128 says ui-kit-chat only exposes what the thread already computes, but an
-   exact top, a reader scroll delta and a settle signal are new. Recommendation: allow them: the thread reports the
-   reader's scroll deltas (its own writes, row-size corrections included, never counted), `isAtTop`, and a settle
-   taken from the native `scrollend` event (which waits for momentum). The reader's scroll comes as events: the thread
-   owns the listeners and clears them on its own cleanup. How it holds them is a choice for Omri: a new dependency in
-   ui-kit-chat (`@solid-primitives/event-bus`, not in the pnpm catalog today) or a listener Set owned by the thread.
-   Recommendation: the Set, no new dependency in a ui-kit package.
-10. **No jump: how.** FIR-128 leaves it to the implementer; per the 2026-12-09 rule my choices come to you first.
-    Recommendation: compensate the scroll offset. The header's height change is given back to the thread as its own
-    write (not a reader scroll), so while the bar collapses the content moves exactly with the wheel, as in Safari.
-    Laying the bar over the thread instead would make the thread and every plugin view reserve the bar's height.
-    Risk: a script writing the scroll position during a wheel can cancel Chromium's smooth-wheel animation and a
-    trackpad's momentum (Firefox too), so scrolling could stutter or stop. A small spike measures it first (both
-    browsers, mouse wheel and trackpad momentum), so the choice is made with evidence.
-11. **Timings.** Recommendation: hover intent 150ms (FIR-128); the shrink-back pause 160ms, the status group's fold
-    pause, so the header has one timing; the snap 340ms `POWER3_OUT`, the address slide's open motion.
-12. **The geometry exception for the journey.** The test must read the bar's height and a message's top (decision
-    17), which `docs/agents/testing.md` forbids outside the launcher journeys. Recommendation: approve the same
-    exception for this one journey (element boxes only, no CSS reads).
+1. **The status group in the strip.** Recommendation: it shrinks with the bar, stays stacked, and can't spread or
+   show a card until the bar is full again (decision 8).
+2. **Timings.** Recommendation: hover intent 150ms (FIR-128); the shrink-back pause 160ms, the status group's fold
+   pause; the snap 340ms `POWER3_OUT`, the address slide's open motion.

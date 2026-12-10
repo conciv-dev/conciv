@@ -5,19 +5,20 @@
 > In this repo plan work runs on herdr lanes; lanes run no tests, the orchestrator runs every test.
 
 **Goal:** While the reader scrolls down the chat thread, the address bar shrinks in step to a strip and snaps; it
-comes back on scroll up, the ends, hover, focus and click (FIR-128).
+comes back on scroll up, at the bottom, and on hover, focus and click (FIR-128).
 
-**Architecture:** ui-kit-chat's thread reports what it already judges (the reader's own scroll, its edges) plus three
-new signals (open questions 8, 9) through its viewport context. The chat pane hands that context up through the pane
+**Architecture:** ui-kit-chat's thread passes on what TanStack Virtual already tracks (scroll offset, direction,
+scrolling) while the reader scrolls, as plain reactive state in its viewport context (spec decision 26). The chat pane hands that context up through the pane
 context. The session header owns a pure transition `stripTransition(state, event)`, runs it with timers outside, and
 gives the address bar a collapse amount 0..1; the header's height change is given back to the thread as the thread's
-own write (open question 10), so content tracks the input 1:1.
+own write, if Task 0's spike lets Omri pick that (spec decision 24), so content tracks the input 1:1.
 
 **Tech Stack:** Solid, `@solid-primitives/timer`, `@solid-primitives/event-listener`, WAAPI, UnoCSS preset tokens,
 vitest browser mode (Chromium) with CDP input.
 
-**Spec:** `docs/specs/address-strip.md` (FIR-128 reconciled with #1509). This plan assumes the recommended answer to
-each open question in the spec; any other answer changes the tasks named next to it before work starts.
+**Spec:** `docs/specs/address-strip.md` (FIR-128 reconciled with #1509; Omri's answers are decisions 18-27). Two
+questions still wait for a mockup (the status group in the strip, the timings); this plan assumes their
+recommendations, and a different answer changes Tasks 1 and 3 before work starts. The no-jump method waits for Task 0.
 
 **Base:** branch `feat/address-strip`, on main (`2405cd42f6`, #1509 merged).
 
@@ -28,7 +29,7 @@ each open question in the spec; any other answer changes the tasks named next to
 - Functions, not classes; no IIFEs; no `any`, `as` or `@ts-ignore`; no raw `createSignal`/`createEffect` in new
   code (`createMemo`, `@solid-primitives/*`).
 - UnoCSS classes from the preset's tokens; optical spacing; no new `.css` files or rules; no code comments.
-- Whatever creates a resource releases it (its own `onCleanup`): the function that hands the thread up takes it back, and the function that subscribes to the reader's scroll removes its listener; no caller puts another's release in its own `onCleanup`.
+- Whatever creates a resource releases it (its own `onCleanup`): the function that hands the thread up takes it back; no caller puts another's release in its own `onCleanup`.
 - Snap is instant under `prefersReducedMotion()`; following the scroll is never animated.
 - Testing: ONE frontend-defaults browser e2e journey, real input, fake engine; no unit test of the transition.
 - Lanes commit locally only: no push, no PR.
@@ -49,7 +50,7 @@ each open question in the spec; any other answer changes the tasks named next to
 
 ### Task 0: Spike: does giving the height back as a scroll write break wheel smoothing and momentum?
 
-Throwaway, uncommitted, in `../aidx-strip`. Before Task 1, because its answer picks spec question 10.
+Throwaway, uncommitted, in `../aidx-strip`. Before Task 1, because its answer picks the no-jump method (spec decision 24).
 
 - [ ] **Step 1:** In the running app (tanstack example, a long seeded chat), on each reader `scroll` event shrink a
       test element above the thread by the scroll distance (up to 16px) and write the thread's `scrollTop` back by the
@@ -76,13 +77,17 @@ Throwaway, uncommitted, in `../aidx-strip`. Before Task 1, because its answer pi
 
 - Produces, ui-kit-chat (exported from `ui-kit-chat.tsx` with the existing viewport exports):
   ```ts
-  export type ReaderScroll = {readonly kind: 'moved'; readonly delta: number} | {readonly kind: 'settled'}
+  export type ReaderScroll = {
+    readonly offset: number
+    readonly direction: 'forward' | 'backward' | null
+    readonly scrolling: boolean
+  }
   // ViewportContextValue gains:
-  isAtTop: Accessor<boolean>          // scrollTop <= SCROLL_END_THRESHOLD_PX
-  onReaderScroll: (listener: (scroll: ReaderScroll) => void) => void // removes the listener in its own onCleanup, under the caller's owner
-  absorb: (pixels: number) => void    // scrollTop -= pixels as the thread's own write
+  readerScroll: Accessor<ReaderScroll> // the virtualizer's scrollOffset, scrollDirection, isScrolling,
+  //                                      updated only while the reader scrolls (decision 26)
+  absorb: (pixels: number) => void     // scrollTop -= pixels as the thread's own write (only if Task 0 picks it)
   ```
-  `ThreadScroller` gains `atStart`, `onReaderScroll`, `absorb` to back them. The thread owns the listeners and clears them on its own cleanup; `onReaderScroll` registers its own `onCleanup` that removes the listener, like `createEventListener`. How the thread holds them (a new `@solid-primitives/event-bus` dependency or a listener Set) waits on spec question 9.
+  `ThreadScroller` gains `readerScroll` and `absorb` to back them. No events, no listeners, no new dependency.
 - Produces, frontend-defaults: `PaneContextValue` gains
   `chatThread: Accessor<ViewportContextValue | undefined>` and
   `showChatThread: (viewport: ViewportContextValue) => void` (registers its own `onCleanup` under the caller's owner that empties the slot).
@@ -93,7 +98,7 @@ Throwaway, uncommitted, in `../aidx-strip`. Before Task 1, because its answer pi
   export type StripState = {readonly collapse: number; readonly before: number; readonly holds: ReadonlySet<StripHold>}
   export type StripEvent =
     | {type: 'scrolled'; delta: number; height: number} | {type: 'settled'}
-    | {type: 'reached-top'} | {type: 'reached-bottom'}
+    | {type: 'reached-bottom'}
     | {type: 'held'; hold: StripHold} | {type: 'released'; hold: StripHold}
     | {type: 'reset'}
   export const STRIP_FULL: StripState
@@ -139,30 +144,31 @@ Throwaway, uncommitted, in `../aidx-strip`. Before Task 1, because its answer pi
   })
   ```
 
-  (Geometry reads here wait on spec question 12.)
+  (Geometry reads: allowed for this journey, spec decision 27.)
 
 - [ ] **Step 2: Run it, expect FAIL** — `pnpm vitest run test/e2e/address-strip.e2e.test.tsx` in
       `packages/frontend-defaults`: the bar height stays `full`.
 
-- [ ] **Step 3: ui-kit-chat signals.** In the virtualizer: every `writeScroll`, `landAt` and `scrollToFn` write marks
-      the next scroll event as own (compare the offset it wrote, the way `stillOnTheLanding` does); a scroll event that is
-      not own while `readerInput` is `touched | holding | aiming-at-end` emits `{kind: 'moved', delta}` on the bus (the offset
-      change since the last event); `scrollend` on the element emits `{kind: 'settled'}` when the last movement was the
-      reader's; `atStart` mirrors `liveAtEnd` at offset 0; `absorb(pixels)` is an own write of `scrollTop - pixels`.
-      `Root` wires them into the context value.
+- [ ] **Step 3: ui-kit-chat state.** The virtualizer's `onChange` (already wired to `update()`) also writes
+      `{offset: instance.scrollOffset, direction: instance.scrollDirection, scrolling: instance.isScrolling}` into a
+      store, but only while `readerInput` is `touched | holding | aiming-at-end`; the thread's own writes (`landAt`,
+      `glideToEnd`, following a stream, `scrollToFn` corrections) leave it as it is, except that `scrolling: false`
+      (settle) is always written. `absorb(pixels)` is an own write of `scrollTop - pixels`. `Root` puts
+      `readerScroll` and `absorb` in the context value.
 
 - [ ] **Step 4: Hand the thread up.** `createPaneSession` holds the slot (`createStore` of one field); `PaneProvider` (pop-out and quick panes) gets the same two fields. In `chat-pane.tsx`, inside `<Thread>`,
       a component reads `useThreadViewport()` and calls `pane.showChatThread(viewport)`.
 
 - [ ] **Step 5: The transition and the runner.** `stripTransition`: `scrolled` adds `delta / height` (clamped 0..1)
       only with no holds; a negative delta goes to 0 (decision 3, "even a little"); `settled` snaps (`< 0.5` to 0, else
-      1); `reached-top` / `reached-bottom` / `reset` go to 0 and drop `click`; `held` records `before` (on hover/focus)
+      1); `reached-bottom` / `reset` go to 0 and drop `click`; `held` records `before` (on hover/focus)
       and forces 0; `released` of the last hover/focus hold returns to `before`. `useAddressStrip` feeds it from
-      `thread().onReaderScroll(...)`, `isAtTop()`, `isAtBottom()` (`createMemo` with `on`), and after each change calls
+      `thread().readerScroll()` (a `createMemo` that keeps the previous offset: `scrolled` with the offset difference
+      while `scrolling`, `settled` when `scrolling` turns false) and `isAtBottom()`, and after each change calls
       `thread().absorb(previousHeight - nextHeight)` so the content moves only with the wheel.
 
 - [ ] **Step 6: Render.** `SessionHeader` calls `useAddressStrip({thread: pane.chatThread})` and passes `collapse`
-      to `AddressBar`. The bar's height is `40 - 16 * collapse` px and its content is scaled as one (spec questions 1-3),
+      to `AddressBar`. The bar's height is `40 - 16 * collapse` px and its content is scaled as one (spec decisions 18-19; the status group per open question 1),
       the pencil and settings fade by opacity and keep their place. The snap from `settled` plays as WAAPI on the height,
       340ms `POWER3_OUT`, 0ms under `prefersReducedMotion()`.
 
@@ -172,7 +178,7 @@ Throwaway, uncommitted, in `../aidx-strip`. Before Task 1, because its answer pi
       `pnpm lint`, `pnpm format`, fallow audit, then
       `git commit -m "feat(frontend-defaults): the address bar follows the reader's scroll down to a strip (FIR-128)"`.
 
-### Task 2: Scroll up, the ends, and the thread's own scrolling
+### Task 2: Scroll up, the bottom, and the thread's own scrolling
 
 **Files:**
 
@@ -204,10 +210,11 @@ Throwaway, uncommitted, in `../aidx-strip`. Before Task 1, because its answer pi
   ```
 
 - [ ] **Step 2: Run, expect FAIL** at the first unmet step.
-- [ ] **Step 3: Implement** whatever the run shows missing in the runner's edge feed (`reached-top` on `isAtTop()`
-      turning true, `reached-bottom` on `isAtBottom()` turning true, wherever the scroll came from).
+- [ ] **Step 3: Implement** whatever the run shows missing in the runner's feed: any `backward` direction while
+      the reader scrolls opens the bar wherever the thread is (decision 25, no top trigger); `reached-bottom` on
+      `isAtBottom()` turning true, wherever the scroll came from.
 - [ ] **Step 4: Run, expect PASS.**
-- [ ] **Step 5: Gates and commit** `feat(frontend-defaults): the strip opens on scroll up and at either end (FIR-128)`.
+- [ ] **Step 5: Gates and commit** `feat(frontend-defaults): the strip opens on scroll up and at the bottom (FIR-128)`.
 
 ### Task 3: Hover, focus, click and what holds the bar open
 
@@ -221,10 +228,10 @@ Throwaway, uncommitted, in `../aidx-strip`. Before Task 1, because its answer pi
 
 - Consumes `hold` / `release` from Task 1.
 - Produces: `StatusGroup` gains `armed: boolean` (false while the bar is not full: no spread, no card timers;
-  turning true under a resting pointer spreads it, spec question 4) and `onSpreadChange: (spread: boolean) => void`
+  turning true under a resting pointer spreads it, spec decision 20) and `onSpreadChange: (spread: boolean) => void`
   (the `group` hold). `SiteInfo`'s popover reports `onOpenChange` as the `popup` hold; the session menu's
   `sessionMenu.open()` likewise; `field.naming` is the `rename` hold; `field.editing || field.open || field.sliding`
-  plus the slide-back (spec question 6) is the `focus` hold.
+  plus the slide-back (spec decision 22) is the `focus` hold.
 
 - [ ] **Step 1: Extend the journey (failing)**
 
@@ -238,7 +245,7 @@ Throwaway, uncommitted, in `../aidx-strip`. Before Task 1, because its answer pi
   await user.tab() // into the address from the toolbar
   await expect.element(rename).toBeVisible()
   await user.tab({shift: true})
-  await expect.element(rename).not.toBeVisible() // spec question 5
+  await expect.element(rename).not.toBeVisible() // spec decision 21
   await user.click(address.element())
   await user.keyboard('{Escape}') // close the suggestion list; a second Escape would close the panel
   await user.click(log) // leave the address: focus out, the click still holds
@@ -273,7 +280,8 @@ Throwaway, uncommitted, in `../aidx-strip`. Before Task 1, because its answer pi
       the session menu from a strip: the new session opens full.
 - [ ] **Step 2: Run, expect FAIL.**
 - [ ] **Step 3: Implement** `reset` when `chatThread()` goes undefined (the chat pane released it), when the session
-      id changes, and when the thread cannot scroll (`isAtTop() && isAtBottom()`).
+      id changes, and when the thread cannot scroll (a thread that grows to fit, by a resize or a shorter history, sits at the bottom,
+      so `reached-bottom` covers it; no extra signal).
 - [ ] **Step 4: Run, expect PASS**; then `turbo run test --filter=@internal/frontend-defaults` and
       `turbo run test --filter=@conciv/ui-kit-chat` (both green), and the calm perf gate
       `pnpm --filter @internal/frontend-defaults test:perf` in Chromium (the thread changed).
