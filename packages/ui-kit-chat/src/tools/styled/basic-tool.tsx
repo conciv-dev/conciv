@@ -58,9 +58,10 @@ export interface BasicToolProps {
 const ROW = `${TRACE_LINE} ${TRACE_HOVER_INDENT} ${FOLD_ROW}`
 const TITLE = 'text-cap-box flex-initial min-w-0 max-w-full truncate text-chat-sm leading-none font-chat-mono'
 const TITLE_TONE = 'text-chat-target'
-const SUBTITLE = 'text-cap-box flex-1 min-w-0 truncate text-chat-sm leading-none font-chat-mono text-chat-text-2'
-const ARG =
-  'text-cap-box flex-initial min-w-0 max-w-1/3 truncate text-chat-xs leading-none font-chat-mono text-chat-dim'
+const AFTER_TITLE = 'flex flex-1 items-center gap-2 min-w-0'
+const SUBTITLE = 'text-cap-box min-w-0 truncate text-chat-sm leading-none font-chat-mono text-chat-text-2'
+const LATER_ARGS = 'flex flex-1 items-center justify-end gap-2 min-w-0 overflow-hidden'
+const ARG = 'text-cap-box flex-initial min-w-0 truncate text-chat-xs leading-none font-chat-mono text-chat-dim'
 const DURATION = 'text-cap-box min-w-0 truncate text-chat-xs leading-none font-chat-mono text-chat-dim'
 const TAIL_TEXT = 'flex items-center gap-2 min-w-0'
 const ACTION = 'flex-none inline-flex items-center'
@@ -116,18 +117,22 @@ export function BasicTool(props: BasicToolProps): JSX.Element {
                 {title().title}
               </span>
               <Show when={!pending() || title().subtitle || title().args?.length}>
-                <Show when={title().subtitle}>
-                  {(subtitle) => (
-                    <TruncatedText class={`${SUBTITLE}  ${title().subtitleClass ?? ''}`} text={subtitle()} />
-                  )}
-                </Show>
-                <For each={title().args}>
-                  {(arg) => (
-                    <span class={`${ARG}  ${title().argsClass ?? ''}`} data-agent-hidden="">
-                      {arg}
-                    </span>
-                  )}
-                </For>
+                <span class={AFTER_TITLE}>
+                  <Show when={title().subtitle}>
+                    {(subtitle) => (
+                      <TruncatedText class={`${SUBTITLE}  ${title().subtitleClass ?? ''}`} text={subtitle()} />
+                    )}
+                  </Show>
+                  <span class={LATER_ARGS}>
+                    <For each={title().args}>
+                      {(arg) => (
+                        <span class={`${ARG}  ${title().argsClass ?? ''}`} data-agent-hidden="">
+                          {arg}
+                        </span>
+                      )}
+                    </For>
+                  </span>
+                </span>
               </Show>
               <Show when={!pending() && title().action}>
                 <span class={ACTION}>{title().action}</span>
