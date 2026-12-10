@@ -20,7 +20,7 @@ export function TerminalToolbar(props: {session: MountedSession; terminal: Termi
   }
   return (
     <div
-      class="px-1.5 py-1.5 border-b border-b-chat-line-soft border-b-solid flex shrink-0 gap-1 items-center"
+      class="px-1.5 py-1.5 border-b border-base border-b-solid flex shrink-0 gap-1 items-center"
       role="toolbar"
       aria-label="Terminal"
     >
@@ -90,7 +90,7 @@ function PickElementButton(props: {page: Page; terminal: TerminalState}): JSX.El
           </span>
         )}
       </For>
-      <span class="bg-chat-line-2 shrink-0 h-4 w-px" aria-hidden="true" />
+      <span class="border-s border-strong border-solid shrink-0 h-4 w-0" aria-hidden="true" />
     </>
   )
 }

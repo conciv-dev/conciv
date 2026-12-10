@@ -25,9 +25,9 @@ function resolvedColor(element: Element, scheme: 'light' | 'dark', token: string
 }
 
 function readTerminalTheme(element: Element, scheme: 'light' | 'dark'): TerminalTheme {
-  const text = resolvedColor(element, scheme, '--chat-text-hi')
+  const text = resolvedColor(element, scheme, '--chat-text')
   return {
-    background: resolvedColor(element, scheme, '--chat-bg'),
+    background: resolvedColor(element, scheme, '--chat-canvas'),
     foreground: text,
     cursor: text,
     selectionBackground: resolvedColor(element, scheme, '--chat-fill-strong'),

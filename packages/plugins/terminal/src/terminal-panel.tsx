@@ -11,12 +11,12 @@ function FailureNotice(props: {error: EvlogError; onRetry: () => void}): JSX.Ele
   return (
     <div class="p-2.5">
       <div
-        class="pad-optical-3.5 text-chat-xs text-chat-text border border-chat-danger-line rounded-chat-surface-md bg-chat-fill flex items-center justify-between"
+        class="pad-optical-3.5 text-chat-xs color-base border border-error rounded-chat-surface-md bg-hover flex items-center justify-between"
         role="alert"
       >
         <span class="flex flex-col gap-1">
           <span class="text-cap-box">{props.error.message}</span>
-          <Show when={props.error.fix}>{(fix) => <span class="text-cap-box text-chat-dim">{fix()}</span>}</Show>
+          <Show when={props.error.fix}>{(fix) => <span class="text-cap-box color-faint">{fix()}</span>}</Show>
         </span>
         <ctx.ui.Button variant="contrast" size="small" onClick={() => props.onRetry()}>
           Retry
