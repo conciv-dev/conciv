@@ -2,8 +2,7 @@
 
 Status: decided by Omri, 2026-12-09 and 2026-12-10, by trying a prototype in the real widget (uncommitted, on
 `feat/address-strip`, served on :3461). The prototype's code is thrown away: none of it is kept or copied; the build
-starts from main and this spec. This file holds only his decisions. The open questions at the end are NOT
-decisions: each waits for Omri. It replaces the earlier two-row "24px scaled strip" spec (old decisions 1, 6, 7, 18,
+starts from main and this spec. This file holds only his decisions; none is open. It replaces the earlier two-row "24px scaled strip" spec (old decisions 1, 6, 7, 18,
 19 and 24 are superseded, as noted below).
 
 ## Problem Statement
@@ -80,8 +79,8 @@ move into the connection dot's card.
     size suddenly.
 26. As a user, I want the status group in the address bar when the panel is wide enough, sliding in as it widens, so
     that warnings show at a glance without crowding a narrow bar.
-27. As a user, I want the status items always available as rows in the connection dot's card, so that a narrow panel
-    still reaches them.
+27. As a user of a narrow panel, I want the status items as rows in the connection dot's card when the bar has no room
+    for them, so that I still reach them.
 28. As a user, I want a warning never to disappear without a way to reach it, so that folding the header hides nothing
     for good.
 29. As a user, I want the page name centred in the bar, sliding gradually toward the start when it runs out of room,
@@ -115,9 +114,11 @@ Layout (Omri, 2026-12-10, replaces old decisions 1, 6 and 19)
 2. **The address bar holds the connection dot, the status group (when there is room), the page name and reload**
    (stop in its place while a run works). The pencil and the settings toggle leave the bar.
 3. **The connection dot's card** holds, top to bottom: a "Rename session" row (it starts the bar's existing rename
-   field), the status items as rows (icon, label, tone; activating one runs it), Settings, Panel position (when the
-   panel can move), then the engine information it shows today.
-4. **The status group shows in the bar only when the header is wide enough,** and appears continuously: its width
+   field), the status items as rows (icon, label, tone; activating one runs it) only while the bar has no room for
+   the full status group (header narrower than 440px; Omri, 2026-12-10), Settings, Panel position (when the panel
+   can move), then the engine information it shows today.
+4. **The status group stays exactly as FIR-129 built it** (stacked icons, spreading on hover, its cards, the glide);
+   nothing replaces it. **It shows in the bar only when the header is wide enough,** and appears continuously: its width
    ramps from nothing to full over header widths 400px to 440px, clipped and faded, never a display toggle.
 5. **The bar stops growing at 680px wide and stays centred.**
 6. **Fluid sizing from the header's width** (container query units on the header), every value continuous:
@@ -142,11 +143,16 @@ Fold (Omri, 2026-12-10, replaces old decisions 6, 7, 18 and 24)
 12. **The fold clips the header from the bottom, 1:1 with the reader's travel,** from full height down to a 30px line.
     The bar rises and centres in the line; its background fades out.
 13. **The folded line shows only the page name, at full text size** (no scaling: the scaled text was "small and
-    unreadable"). Every other item fades out over the first half of the fold and stops taking pointer input.
+    unreadable"). Every other item, the status group included ("same as the poc"), fades out over the first half of
+    the fold and stops taking pointer input; all of it returns with the full header.
 14. **The folded line has a 1px edge** in the line colour, and **the thread fades out under it over 20px**.
-15. **Reopening** runs a critically damped spring: stiffness `(2π / response)²`, damping `2√stiffness`.
+15. **Motion uses the existing motion tokens only** (Omri, 2026-12-10; no new tokens, no kit change). Opening and
+    finishing a fold are an interruptible CSS transition on the slow duration (300ms) with the expo ease; the
+    prototype's JS spring goes. The hover intent delay is the existing show delay (300ms). The fold-back pause
+    (160ms) and the settle grace (100ms) are named constants of the fold machine.
 16. **Settling.** When the reader's scrolling stops, a short grace starts; a new step cancels it. When it runs out, an
-    unfinished fold finishes (the rule is open question 1). The grace exists because Chromium fires `scrollend` after
+    unfinished fold finishes in the reader's last direction, like Safari: last step down folds, last step up opens
+    (Omri, 2026-12-10; replaces old decision 2's "nearer" rule). The grace exists because Chromium fires `scrollend` after
     each discrete wheel tick while Firefox fires one at the end of a smooth scroll.
 17. **Each step of travel:** any step up opens; a step down while something holds the header open does nothing;
     otherwise the fold grows by the step divided by the fold's reach (full height minus the line), clamped to 0..1.
@@ -156,6 +162,7 @@ Kept from the 2026-12-09 decisions (still in force)
 
 18. **Reopens on** a step up of any size (no top-of-thread trigger, old decision 25), reaching the newest message, a
     hover after an intent delay, a click (kept open until the next step down), and focus moving in (old decision 3).
+    Only a click counts: a press that becomes a drag of the panel leaves the fold as it is (Omri, 2026-12-10).
 19. **Only the reader's scrolling counts** (old decision 4): the thread following a stream, the Latest glide and a send
     landing at the end leave the fold alone; reaching the end that way still opens it.
 20. **Only the chat thread drives the fold** (old decision 5). Plugin views, Settings, a session change and a thread
@@ -235,15 +242,11 @@ Structure
   sizes, so the prototype set fluid values as inline styles; the real build must not.
 - The dock tests that look for the header's old buttons (Minimize, Panel position) change with this header.
 
-## Open Questions for Omri (not decided)
+## Decided 2026-12-10 (answers to the prototype's open questions)
 
-1. **Snap rule when scrolling stops:** finish in the reader's last direction (Safari; the prototype's default), or
-   whichever end is nearer (old decision 2).
-2. **Timings:** hover intent 150ms, fold-back pause 160ms, spring response 380ms, settle grace 100ms (the prototype's
-   values).
-3. **The dot card's status rows** when the status group is also in the bar: keep both, or show rows only when the bar
-   has no room.
-4. **Folding status icons** (prototype option A/B): all icons fade with the bar, or the first stays until the fold
-   ends.
-5. **A narrow fallback** below the side dock minimum (a bottom bar was chosen before the 22.5rem minimum existed):
-   still needed?
+34. **The session load error is a core status item** with the error tone and a Retry action, shown by the status
+    group like any other item (and as a card row when the bar has no room). The toolbar alert and its layout shift
+    are gone; removing that shift is why this work started.
+35. **No narrow fallback.** Side docks stop at 22.5rem and the floating panel is never narrower; a phone sheet
+    narrower than 360px uses the same row at its smallest sizes, the fluid minimums reaching down to 320px. No
+    bottom bar.
