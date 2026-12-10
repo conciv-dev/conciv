@@ -16,7 +16,7 @@ export type ButtonVariant =
   | 'panel'
   | 'link'
   | 'plain'
-export type ButtonSize = 'xs' | 'sm' | 'md' | 'lg' | 'icon-xs' | 'icon-sm' | 'icon' | 'icon-lg' | 'bare' | 'none'
+export type ButtonSize = 'xs' | 'sm' | 'md' | 'lg' | 'bare' | 'none'
 
 export const buttonClass = cva(
   'inline-flex items-center justify-center svg:block svg:shrink-0 cursor-pointer trans-press border border-solid disabled:opacity-50 disabled:cursor-not-allowed press-scale',
@@ -40,10 +40,6 @@ export const buttonClass = cva(
         sm: 'font-sans focus-ring text-sm leading-5 rounded-sm pad-optical-1 svg:icon-line',
         md: 'font-sans focus-ring text-md leading-5 rounded-lg pad-optical-1.5 svg:icon-line',
         lg: 'font-sans focus-ring text-md leading-5 rounded-lg pad-optical-2.25 svg:icon-line',
-        'icon-xs': 'font-sans focus-ring text-xs leading-4 rounded-sm pad-optical-1 svg:icon-line',
-        'icon-sm': 'font-sans focus-ring text-sm leading-5 rounded-sm pad-optical-1 svg:icon-line',
-        icon: 'font-sans focus-ring text-md leading-5 rounded-lg pad-optical-1.5 svg:icon-line',
-        'icon-lg': 'font-sans focus-ring text-md leading-5 rounded-lg pad-optical-2.25 svg:icon-line',
         bare: 'font-sans focus-ring gap-1.5 text-sm p-0',
         none: 'gap-1.5',
       },

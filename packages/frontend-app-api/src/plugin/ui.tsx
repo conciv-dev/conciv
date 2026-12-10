@@ -73,12 +73,6 @@ const buttonVariant: Record<
 
 const buttonSize: Record<'small' | 'normal' | 'large', ButtonSize> = {small: 'sm', normal: 'md', large: 'lg'}
 
-const iconButtonSize: Record<'small' | 'normal' | 'large', ButtonSize> = {
-  small: 'icon-sm',
-  normal: 'icon',
-  large: 'icon-lg',
-}
-
 const ICON_BUTTON_PRESSED = 'aria-pressed:bg-active aria-pressed:color-base'
 
 const dialogSize: Record<'fit' | 'normal' | 'large' | 'x-large', 'md' | 'lg' | 'xl'> = {
@@ -142,7 +136,7 @@ const publicUi: Ui = {
     <Button
       type="button"
       variant={buttonVariant[props.variant ?? 'ghost-muted'].variant}
-      size={iconButtonSize[props.size ?? 'normal']}
+      size={buttonSize[props.size ?? 'normal']}
       disabled={props.disabled || props.busy}
       aria-label={props.label}
       aria-pressed={props.pressed}
@@ -182,7 +176,7 @@ const publicUi: Ui = {
               <Button
                 {...triggerProps()}
                 variant={buttonVariant['ghost-muted'].variant}
-                size="icon"
+                size="md"
                 disabled={props.disabled}
                 aria-label={props.label}
               >

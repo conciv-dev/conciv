@@ -129,7 +129,7 @@ export function HotkeyRecorder(props: HotkeyRecorderProps): JSX.Element {
             <ButtonLabel id={recordTextId}>{local.value ? 'Change' : 'Record'}</ButtonLabel>
           </Button>
           <Show when={local.value}>
-            <TooltipIconButton tooltip="Clear shortcut" size="icon-sm" onClick={() => finish(null)}>
+            <TooltipIconButton tooltip="Clear shortcut" size="sm" onClick={() => finish(null)}>
               <X aria-hidden="true" />
             </TooltipIconButton>
           </Show>

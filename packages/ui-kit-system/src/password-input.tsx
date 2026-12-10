@@ -87,7 +87,7 @@ export function PasswordInput(props: PasswordInputProps): JSX.Element {
                 asChild={(triggerProps) => (
                   <TooltipIconButton
                     {...triggerProps()}
-                    size="icon-sm"
+                    size="sm"
                     tooltip={current().visible ? 'Hide secret' : 'Show secret'}
                     disabled={disabled()}
                   >
@@ -100,7 +100,7 @@ export function PasswordInput(props: PasswordInputProps): JSX.Element {
             )}
           </Ark.Context>
           <Show when={local.copyable}>
-            <ClipboardCopyButton text={local.value} size="icon-sm" disabled={disabled() || local.value === ''} />
+            <ClipboardCopyButton text={local.value} size="sm" disabled={disabled() || local.value === ''} />
           </Show>
         </span>
       </Ark.Control>

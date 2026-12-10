@@ -72,7 +72,7 @@ function SettingsToggle(props: {sessionId: string}): JSX.Element {
       search: {from: fromView()},
     })
   return (
-    <TooltipIconButtonSlot tooltip="Settings" side="bottom" size="icon" class={CURRENT}>
+    <TooltipIconButtonSlot tooltip="Settings" side="bottom" size="md" class={CURRENT}>
       {(triggerProps) => (
         <Link {...link()} {...triggerProps()} aria-current={exit() === undefined ? undefined : 'page'}>
           <SlidersHorizontal class="size-4 block" strokeWidth={1.75} aria-hidden="true" />
@@ -119,7 +119,7 @@ function HistoryButtons(props: {
         ref={props.backRef}
         tooltip="Back"
         side="bottom"
-        size="icon"
+        size="md"
         disabled={!canGoBack()}
         onClick={() => router.history.back()}
       >
@@ -128,12 +128,12 @@ function HistoryButtons(props: {
       <Show
         when={props.working}
         fallback={
-          <TooltipIconButton tooltip="Reload" side="bottom" size="icon" onClick={props.onReload}>
+          <TooltipIconButton tooltip="Reload" side="bottom" size="md" onClick={props.onReload}>
             <RotateCw class="size-4 block" strokeWidth={1.75} aria-hidden="true" />
           </TooltipIconButton>
         }
       >
-        <TooltipIconButton tooltip="Stop" side="bottom" size="icon" onClick={props.onStop}>
+        <TooltipIconButton tooltip="Stop" side="bottom" size="md" onClick={props.onStop}>
           <Square class="size-3.5 block" strokeWidth={2} aria-hidden="true" />
         </TooltipIconButton>
       </Show>
@@ -214,7 +214,7 @@ export function SessionHeader(props: {views: readonly StatusBarView[]}): JSX.Ele
       >
         <div class={TOOLBAR}>
           <TrafficLights popOut={popOut} />
-          <TooltipIconButtonSlot id={optionsId} tooltip="Session options" side="bottom" size="icon" class={PRESSED}>
+          <TooltipIconButtonSlot id={optionsId} tooltip="Session options" side="bottom" size="md" class={PRESSED}>
             {(triggerProps) => (
               <Popover.Trigger
                 asChild={(popoverProps) => (
@@ -234,7 +234,7 @@ export function SessionHeader(props: {views: readonly StatusBarView[]}): JSX.Ele
           <span id={sessionDescriptionId} hidden>
             {sessionDescription()}
           </span>
-          <TooltipIconButton tooltip="New session" side="bottom" size="icon" onClick={() => void newSession()}>
+          <TooltipIconButton tooltip="New session" side="bottom" size="md" onClick={() => void newSession()}>
             <Plus class="size-4 block" strokeWidth={1.75} aria-hidden="true" />
           </TooltipIconButton>
           <Show when={panelChrome.place.positionable()}>

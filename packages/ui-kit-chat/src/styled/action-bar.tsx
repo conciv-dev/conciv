@@ -55,7 +55,7 @@ function CopyButton(props: {buttonProps: JSX.ButtonHTMLAttributes<HTMLButtonElem
   const status = useCopyStatus()
   return (
     <>
-      <TooltipIconButton {...props.buttonProps} tooltip={COPY_TOOLTIP[status()]} size="icon-xs">
+      <TooltipIconButton {...props.buttonProps} tooltip={COPY_TOOLTIP[status()]} size="xs">
         <CopySwap />
       </TooltipIconButton>
       <span role="status" aria-live="polite" class="sr-only">
@@ -93,7 +93,7 @@ export function AssistantActionBar(props: {
       <Tooltip.Group>
         <ActionBar.Copy render={(buttonProps) => <CopyButton buttonProps={buttonProps} />} />
         <Show when={!props.readOnly}>
-          <TooltipIconButtonSlot id={refreshId} tooltip="Refresh" size="icon-xs" disabled={props.refreshDisabled}>
+          <TooltipIconButtonSlot id={refreshId} tooltip="Refresh" size="xs" disabled={props.refreshDisabled}>
             {(triggerProps) => (
               <ActionBar.Reload
                 id={refreshId}
@@ -140,7 +140,7 @@ export function UserActionBar(): JSX.Element {
       aria-label="Message actions"
       class={`flex flex-col pointer-events-auto items-end data-floating:bottom-0 data-floating:right-0 data-floating:absolute ${AUTOHIDE_VISIBILITY}`}
     >
-      <TooltipIconButtonSlot id={editId} tooltip="Edit" size="icon-xs">
+      <TooltipIconButtonSlot id={editId} tooltip="Edit" size="xs">
         {(triggerProps) => (
           <ActionBar.Edit
             id={editId}

@@ -82,7 +82,7 @@ export function ToolErrorCard(props: ToolErrorCardProps): JSX.Element {
                         resetMs={COPY_RESET_MS}
                         labels={COPY_LABELS}
                         tooltips={COPY_TOOLTIPS}
-                        size="icon-xs"
+                        size="xs"
                       />
                     </div>
                   </Show>

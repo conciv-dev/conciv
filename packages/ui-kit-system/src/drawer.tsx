@@ -218,7 +218,7 @@ function CloseTrigger(props: Omit<ComponentProps<typeof Ark.CloseTrigger>, 'asCh
       {...rest}
       aria-label={local['aria-label'] ?? 'Close'}
       asChild={(triggerProps) => (
-        <Button {...triggerProps()} variant="ghost" size="icon" class={`shrink-0 ${local.class ?? ''}`}>
+        <Button {...triggerProps()} variant="ghost" size="md" class={`shrink-0 ${local.class ?? ''}`}>
           <X size={16} aria-hidden="true" />
         </Button>
       )}

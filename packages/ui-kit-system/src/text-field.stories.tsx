@@ -159,7 +159,7 @@ export const Sizes: Story = {
       <div class="flex gap-2 items-center">
         <TextField placeholder="Medium beside a medium button" aria-label="Medium beside a button" class="flex-1" />
         <Button>Save</Button>
-        <Button variant="outline" size="icon" aria-label="Clear medium">
+        <Button variant="outline" size="md" aria-label="Clear medium">
           <X class="size-4" aria-hidden="true" />
         </Button>
       </div>
@@ -171,7 +171,7 @@ export const Sizes: Story = {
           class="flex-1"
         />
         <Button size="lg">Save</Button>
-        <Button variant="outline" size="icon-lg" aria-label="Clear large">
+        <Button variant="outline" size="lg" aria-label="Clear large">
           <X class="size-4" aria-hidden="true" />
         </Button>
       </div>

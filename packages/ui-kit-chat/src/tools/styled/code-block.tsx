@@ -160,7 +160,7 @@ function CornerExpand(props: {clamp: Clamp}): JSX.Element {
   return (
     <TooltipIconButton
       tooltip={expandLabel(props.clamp, undefined)}
-      size="icon-xs"
+      size="xs"
       class={ACTION_BUTTON}
       aria-expanded={props.clamp.expanded()}
       onClick={() => props.clamp.toggle()}
@@ -300,7 +300,7 @@ export function CodeBlockCopyButton(props: {
   return (
     <ClipboardCopyButton
       text={block.text()}
-      size="icon-xs"
+      size="xs"
       class={ACTION_BUTTON}
       labels={props.labels}
       resetMs={props.resetMs}

@@ -41,7 +41,7 @@ export function PositionMenu(props: {place: PanelPlace; class: string}): JSX.Ele
   const triggerId = createUniqueId()
   return (
     <Menu.Root ids={{trigger: triggerId}} positioning={{placement: 'bottom-end'}}>
-      <TooltipIconButtonSlot id={triggerId} tooltip={MENU_LABEL} side="bottom" size="icon" class={props.class}>
+      <TooltipIconButtonSlot id={triggerId} tooltip={MENU_LABEL} side="bottom" size="md" class={props.class}>
         {(triggerProps) => (
           <Menu.Trigger
             asChild={(menuProps) => (

@@ -83,7 +83,7 @@ export function TraceOutputBlock(props: {
       {(onOpen) => (
         <TooltipIconButton
           tooltip={local.openLabel ?? 'Open'}
-          size="icon-xs"
+          size="xs"
           class={ACTION_BUTTON}
           onClick={() => onOpen()()}
         >

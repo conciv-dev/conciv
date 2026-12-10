@@ -14,7 +14,7 @@ import * as button from './machines/button/button.js'
 
 export type TooltipIconButtonVariant = 'ghost' | 'solid'
 export type TooltipIconButtonSide = 'top' | 'bottom' | 'left' | 'right'
-export type TooltipIconButtonSize = 'icon-xs' | 'icon-sm' | 'icon' | 'icon-lg'
+export type TooltipIconButtonSize = 'xs' | 'sm' | 'md' | 'lg'
 
 const BASE =
   'inline-flex items-center justify-center svg:block svg:shrink-0 cursor-pointer trans-press focus-ring disabled:opacity-50 disabled:cursor-not-allowed press-scale'
@@ -39,7 +39,7 @@ function iconButtonClass(
   custom: string | undefined,
 ): string {
   if (size === undefined && custom !== undefined) return `${BASE}  ${VARIANT[variant ?? 'ghost']}  ${custom}`
-  return buttonClass({variant: variant ?? 'ghost', size: size ?? 'icon', class: custom})
+  return buttonClass({variant: variant ?? 'ghost', size, class: custom})
 }
 
 export type TooltipIconButtonProps = JSX.ButtonHTMLAttributes<HTMLButtonElement> & {

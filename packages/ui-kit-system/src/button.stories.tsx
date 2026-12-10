@@ -36,16 +36,16 @@ export const Sizes: Story = {
         <Button size="lg">Large</Button>
       </div>
       <div class="flex gap-2 items-center">
-        <Button size="icon-xs" aria-label="Icon extra small">
+        <Button size="xs" aria-label="Icon extra small">
           <X class="size-3" aria-hidden="true" />
         </Button>
-        <Button size="icon-sm" aria-label="Icon small">
+        <Button size="sm" aria-label="Icon small">
           <X class="size-3.5" aria-hidden="true" />
         </Button>
-        <Button size="icon" aria-label="Icon">
+        <Button size="md" aria-label="Icon">
           <X class="size-4" aria-hidden="true" />
         </Button>
-        <Button size="icon-lg" aria-label="Icon large">
+        <Button size="lg" aria-label="Icon large">
           <X class="size-4" aria-hidden="true" />
         </Button>
       </div>
