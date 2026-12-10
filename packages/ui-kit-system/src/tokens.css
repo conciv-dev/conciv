@@ -62,7 +62,7 @@
   --chat-success: light-dark(#0f7a4a, #5fd39a);
   --chat-warn: light-dark(#8a6300, #d4ac52);
   --chat-on-color: light-dark(#ffffff, #04120b);
-  --chat-syntax-function: light-dark(#7a5a00, #d4c27a);
+  --chat-syntax-function: light-dark(#725300, #d4c27a);
   --chat-syntax-constant: light-dark(#1f5f6b, #8fc6c0);
   --chat-shadow-sm: 0 1px 2px light-dark(rgba(20, 24, 22, 0.28), rgba(0, 0, 0, 0.7));
   --chat-shadow-lg: 0 10px 30px light-dark(rgba(20, 24, 22, 0.24), rgba(0, 0, 0, 0.72));

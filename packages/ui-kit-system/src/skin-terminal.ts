@@ -21,7 +21,7 @@ export const terminalSkin: Skin = {
     'chat-success': {light: '#0f7a4a', dark: '#5fd39a'},
     'chat-warn': {light: '#8a6300', dark: '#d4ac52'},
     'chat-on-color': {light: '#ffffff', dark: '#04120b'},
-    'chat-syntax-function': {light: '#7a5a00', dark: '#d4c27a'},
+    'chat-syntax-function': {light: '#725300', dark: '#d4c27a'},
     'chat-syntax-constant': {light: '#1f5f6b', dark: '#8fc6c0'},
   },
   shadows: {
