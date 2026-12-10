@@ -103,31 +103,31 @@ Decided by the maintainer on 2026-12-09: code writes the class names of `@antfu/
 because it has no skins. The preset maps each class name to its variable, so a class never names a variable and a skin
 never names a class. Tasks 5–10 rename every call site straight to these names, through this map.
 
-| Class                                          | Variable                                             | antfu's value for it               |
-| ---------------------------------------------- | ---------------------------------------------------- | ---------------------------------- |
-| `bg-base`                                      | `--chat-surface`                                     | `bg-white dark:bg-#111`            |
-| `bg-secondary`                                 | `--chat-canvas`                                      | `bg-#f6f6f6 dark:bg-#101010`       |
-| `bg-raised`                                    | `--chat-raised`                                      | `bg-white/65 dark:bg-black/60`     |
-| `bg-sunken`                                    | `--chat-sunken`                                      | `bg-black/4 dark:bg-white/6`       |
-| `bg-hover`                                     | `--chat-fill`                                        | `bg-#99999915`                     |
-| `bg-active`                                    | `--chat-fill-strong`                                 | `bg-#99999920`                     |
-| `bg-backdrop`                                  | `--chat-backdrop`                                    | none (ours: the modal scrim)       |
-| `color-base`                                   | `--chat-text`                                        | `neutral-800 / 200`                |
-| `color-muted`                                  | `--chat-text-secondary`                              | `neutral-600 / 400`                |
-| `color-faint`                                  | `--chat-text-muted`                                  | `neutral-500`                      |
-| `border-base`                                  | `--chat-border`                                      | `#9992`                            |
-| `border-strong`                                | `--chat-border-strong`                               | none (ours: hovered fields, rails) |
-| `border-control`                               | `--chat-border-control`                              | none (ours: input edges, 3:1)      |
-| `bg-primary`, `border-primary`, `ring-primary` | `--chat-accent`                                      | `primary-500`                      |
-| `bg-primary-hover`                             | `--chat-accent-hover`                                | `primary-600`                      |
-| `bg-primary-soft`                              | `--chat-accent-soft`                                 | `primary-400/10` (`badge-color-*`) |
-| `border-primary-edge`, `ring-primary-edge`     | `--chat-accent-edge`                                 | `primary-600/25` (`border-active`) |
-| `color-primary`                                | `--chat-accent-text`                                 | `primary-700 / 300`                |
-| `bg-error` … `color-error`                     | `--chat-danger`, `-hover`, `-soft`, `-edge`, `-text` | the `error` ramp                   |
-| `bg-success` … `color-success`                 | `--chat-success`, …                                  | the `success` ramp                 |
-| `bg-warning` … `color-warning`                 | `--chat-warn`, …                                     | the `warning` ramp                 |
-| `color-inverted`                               | `--chat-on-color`                                    | `text-white` (Nuxt UI: `inverted`) |
-| `shadow-sm`, `shadow-lg`                       | `--chat-shadow-sm`, `--chat-shadow-lg`               | none                               |
+| Class                                          | Variable                                                       | antfu's value for it               |
+| ---------------------------------------------- | -------------------------------------------------------------- | ---------------------------------- |
+| `bg-base`                                      | `--chat-surface`                                               | `bg-white dark:bg-#111`            |
+| `bg-secondary`                                 | `--chat-canvas`                                                | `bg-#f6f6f6 dark:bg-#101010`       |
+| `bg-raised`                                    | `--chat-raised`                                                | `bg-white/65 dark:bg-black/60`     |
+| `bg-sunken`                                    | `--chat-sunken`                                                | `bg-black/4 dark:bg-white/6`       |
+| `bg-hover`                                     | `--chat-fill`                                                  | `bg-#99999915`                     |
+| `bg-active`                                    | `--chat-fill-strong`                                           | `bg-#99999920`                     |
+| `bg-backdrop`                                  | `--chat-backdrop`                                              | none (ours: the modal scrim)       |
+| `color-base`                                   | `--chat-text`                                                  | `neutral-800 / 200`                |
+| `color-muted`                                  | `--chat-text-secondary`                                        | `neutral-600 / 400`                |
+| `color-faint`                                  | `--chat-text-muted`                                            | `neutral-500`                      |
+| `border-base`                                  | `--chat-border`                                                | `#9992`                            |
+| `border-strong`                                | `--chat-border-strong`                                         | none (ours: hovered fields, rails) |
+| `border-control`                               | `--chat-border-control`                                        | none (ours: input edges, 3:1)      |
+| `bg-primary`, `border-primary`, `ring-primary` | `--chat-accent`                                                | `primary-500`                      |
+| `bg-primary-hover`                             | `--chat-accent-hover`                                          | `primary-600`                      |
+| `bg-primary-soft`                              | `--chat-accent-soft`                                           | `primary-400/10` (`badge-color-*`) |
+| `border-primary-edge`, `ring-primary-edge`     | `--chat-accent-edge`                                           | `primary-600/25` (`border-active`) |
+| `color-primary`                                | `--chat-accent-text`                                           | `primary-700 / 300`                |
+| `bg-error` … `color-error`                     | `--chat-danger`, `-hover`, `-soft`, `-edge`, `-focus`, `-text` | the `error` ramp                   |
+| `bg-success` … `color-success`                 | `--chat-success`, …                                            | the `success` ramp                 |
+| `bg-warning` … `color-warning`                 | `--chat-warn`, …                                               | the `warning` ramp                 |
+| `color-inverted`                               | `--chat-on-color`                                              | `text-white` (Nuxt UI: `inverted`) |
+| `shadow-sm`, `shadow-lg`                       | `--chat-shadow-sm`, `--chat-shadow-lg`                         | none                               |
 
 - **Status colors take antfu's names:** `primary`, `error`, `success`, `warning`. A status class written as text
   (`color-error`) resolves to the text step, never the anchor, so small text in a status color passes by construction;
@@ -144,13 +144,18 @@ never names a class. Tasks 5–10 rename every call site straight to these names
   none: the `-soft` fill and the status text carry the status. A field chip's value is in the status text color, its
   key stays `color-faint`, since the fill alone is 1.2:1. Decided by the maintainer on 2026-12-10, replacing the
   full status edge picked earlier that day.
-- **Active, selected and focused edges are the `-edge` step** (`border-primary-edge`, `ring-primary-edge`,
-  `outline-primary-edge`), a softer primary in the place of antfu's `border-active`: the active tab's underline, a selected card or
-  swatch, a field's focus border, the focus outline, the launcher's magnetic ring. Decided by the maintainer on
-  2026-12-10, focus included. The step is 75%, the lowest that clears 3:1 on the surface in both themes (light 3.37, dark
-  4.03); antfu's 25% measured 1.47, fainter than `border-base`, and the active tab's underline could not be seen. A filled control keeps the
-  solid color (a checked checkbox or switch, a radio mark, a solid button), as antfu's `btn-primary` does, and so does a
-  field in error.
+- **Active and selected edges are the `-edge` step** (`border-primary-edge`, `ring-primary-edge`), a softer primary
+  in the place of antfu's `border-active`: the active tab's underline, a selected card or swatch, an open select, the
+  launcher's magnetic ring. The step is 75%, the lowest that clears 3:1 on the surface in both themes (light 3.37, dark
+  4.03); antfu's 25% measured 1.47, fainter than `border-base`, and the active tab's underline could not be seen.
+  Decided by the maintainer on 2026-12-10.
+- **Focus is the `-focus` step, antfu's focus ring** (`ring-primary-500/40`): primary at 40%, the outline of
+  `outline-focus`. A focused field keeps its border and shows focus by that outline alone, as antfu's inputs do; a
+  field whose only focus mark was its border takes the outline instead. Decided by the maintainer on 2026-12-10 after
+  seeing it in the app beside neutral rings and the 75% step, which read as an error around a field; 40% measures about
+  2:1 on the surface, below the 3:1 a focus indicator wants, and the maintainer accepted that.
+- **A filled control keeps the solid color** (a checked checkbox or switch, a radio mark, a solid button), as antfu's
+  `btn-primary` does, and so does a field in error.
 - **Enforced:** after Tasks 5–10 the blocklist refuses every `*-chat-*` color class (`bg-chat-surface`,
   `text-chat-text-muted`) and the CSS variable shorthand (`bg-$chat-surface`), so neither the old names nor a way
   around the new ones can come back.
@@ -198,7 +203,7 @@ Derived from text over transparent, so they behave the same on `surface`, `sunke
 The mix percentages are tuned until the floors hold in all four skin × scheme combinations. axe, run on every story in
 all four themes, proves the text floors hold.
 
-### Status (4 colors + 4 text steps + 4 hover + 4 soft + 4 edge + 1 = 21)
+### Status (4 colors + 4 text steps + 4 hover + 4 soft + 4 edge + 4 focus + 1 = 25)
 
 For each of `accent`, `danger`, `success`, `warn`:
 
@@ -208,7 +213,8 @@ For each of `accent`, `danger`, `success`, `warn`:
 | `chat-<color>-text`  | generated | Any text in that color: links, code keywords and strings, badge text on `-soft`, status labels.                                                                                                                          | 4.5:1 on surface, sunken and its own `-soft` |
 | `chat-<color>-hover` | derived   | A solid fill on hover: `light-dark(color-mix(in oklch, var(--chat-<color>), black 30%), color-mix(in oklch, var(--chat-<color>), white 30%))`. Darker in light, lighter in dark, so `chat-on-color` only gains contrast. | `chat-on-color` on it 4.5:1                  |
 | `chat-<color>-soft`  | derived   | Tinted background: `color-mix(in oklch, var(--chat-<color>) 12%, transparent)`.                                                                                                                                          | none                                         |
-| `chat-<color>-edge`  | derived   | An active, selected or focused edge: `color-mix(in oklch, var(--chat-<color>) 75%, transparent)`.                                                                                                                        | 3:1 on surface                               |
+| `chat-<color>-edge`  | derived   | An active or selected edge: `color-mix(in oklch, var(--chat-<color>) 75%, transparent)`.                                                                                                                                 | 3:1 on surface                               |
+| `chat-<color>-focus` | derived   | The focus outline: `color-mix(in oklch, var(--chat-<color>) 40%, transparent)` (antfu's `ring-primary-500/40`).                                                                                                          | none (about 2:1, accepted)                   |
 
 Plus one:
 
@@ -265,7 +271,7 @@ above, never from a hex value.
 A diff marks changed words, not changed lines: the line backgrounds are transparent, and the changed words take
 `chat-success-soft` and `chat-danger-soft`. The gutter bar still marks the line.
 
-**Total:** 7 + 3 + 3 + 21 + 2 + 2 syntax anchors = **38 named colors**, of which 17 are anchors a skin sets, 4 are generated from them and 17 are derived (shadcn: 31).
+**Total:** 7 + 3 + 3 + 25 + 2 + 2 syntax anchors = **42 named colors**, of which 17 are anchors a skin sets, 4 are generated from them and 21 are derived (shadcn: 31).
 
 ## Old to new
 
@@ -362,7 +368,7 @@ preset speaks antfu's names, because the page shows the names you write.
   for colors, a card grid for radii and keyframes, a big sample for shadows and fonts, rows for sizes):
   - Surfaces, text and borders: a grid of cards. A card is a large sample (a filled box for `bg-*`, "Aa" for `color-*`,
     a bordered box for `border-*`), then the class, the live value and what it is for, with a copy button.
-  - Status colors: a matrix, one row per status, one column per variant the theme gives (`DEFAULT`, `hover`, `soft`, `edge`)
+  - Status colors: a matrix, one row per status, one column per variant the theme gives (`DEFAULT`, `hover`, `soft`, `edge`, `focus`)
     plus the text shortcut. Rows and columns are read from the theme, never listed.
   - Radius and shadows: a grid of cards, each a box with that radius or shadow, the class and the value.
   - Fonts: one card per font, "Ag" large in it, the class and the font stack.
@@ -497,7 +503,7 @@ default.
 | Tamagui v6         | Tailwind's palette + 11 theme steps | ≥9     | Tailwind's             | ≥26        | 7 per theme | 0          | 0     | no total published |
 | Ariakit            | 0 (ships none)                      | 0      | Tailwind's in examples | 0          | 0           | 0          | 0     | 0                  |
 | Us today           | 64                                  | 8      | 12                     | 10         | 4           | 7          | 0     | 105                |
-| Us after this spec | 30                                  | 8      | 12                     | 10         | 4           | 7          | 0     | 71                 |
+| Us after this spec | 34                                  | 8      | 12                     | 10         | 4           | 7          | 0     | 75                 |
 
 Code-highlighting variables are left out of every row. shadcn's AI Elements adds no colors of its own and shows status
 with text, icons, opacity and shimmer, with red only for errors. We keep green and amber, which every system but shadcn
