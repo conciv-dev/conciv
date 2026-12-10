@@ -15,8 +15,7 @@ const BACKDROP = 'absolute -start-0.5 top-0 h-7 bg-chat-bg'
 const BACKDROP_FILL = 'block size-full bg-chat-fill'
 const ITEM_BASE =
   'absolute start-0 top-0 inline-flex items-center justify-center size-7 p-0 rounded-chat-sm border-none cursor-pointer trans-chip focus-ring'
-const ITEM = `${ITEM_BASE} bg-transparent`
-const ITEM_SPREAD = `${ITEM} hover:bg-chat-fill-strong`
+const ITEM = `${ITEM_BASE} bg-transparent hover:bg-chat-fill-strong`
 const ITEM_CURRENT = `${ITEM_BASE} bg-chat-fill-strong`
 const CHIP = 'block rounded-chat-sm'
 const CHIP_REST = `${CHIP} bg-chat-bg`
@@ -100,8 +99,7 @@ function backdropTiming(spread: boolean): Timing {
 }
 
 function itemClass(card: CardState, id: string): string {
-  if (!card.spread) return ITEM
-  return card.open && card.value === id ? ITEM_CURRENT : ITEM_SPREAD
+  return card.spread && card.open && card.value === id ? ITEM_CURRENT : ITEM
 }
 
 function liveFrame(element: HTMLElement, frame: Frame): Frame {
@@ -219,8 +217,8 @@ function Group(props: {items: readonly TitlebarItem[]; ref: (element: HTMLDivEle
         role="group"
         aria-label="Status"
         class={GROUP}
-        onPointerOver={() => turn(true)}
-        onPointerOut={(event) => {
+        on:pointerover={() => turn(true)}
+        on:pointerout={(event: PointerEvent) => {
           if (leaves(group, event.relatedTarget)) scheduleFold()
         }}
         on:focusin={() => turn(true)}
