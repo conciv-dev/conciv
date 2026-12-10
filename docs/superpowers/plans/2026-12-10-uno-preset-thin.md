@@ -35,7 +35,7 @@ devframe's shared config (`_ref/devframe/design/uno.config.ts`) puts `@antfu/des
 
 Its code writes plain Wind4: `rounded`, `rounded-lg`, `rounded-full`, `duration-300`, `font-mono`. There are no parallel `chat-` scales. We do the same. Where a skin really varies a value, we point that Wind4 key at the skin variable, and everything else is Wind4's own number.
 
-- **Radius.** Five Wind4 keys, pointed at five skin variables. The skin contract's 8 radius tokens become these 5, renamed `--chat-radius-<key>`.
+- **Radius.** Four Wind4 keys and `pill`, on five skin variables `--chat-radius-<key>`; the skin contract's 8 radius tokens become these 5. A pill is not `full`: the skins disagree (999px / 2px), and Wind4 hard-codes `rounded-full` to round, ignoring the theme. `rounded-full` stays Wind4's own, always round (maintainer, 2026-12-10).
 
   | Today (uses)                                          | conciv / terminal   | Becomes        | conciv / terminal after |
   | ----------------------------------------------------- | ------------------- | -------------- | ----------------------- |
@@ -43,7 +43,7 @@ Its code writes plain Wind4: `rounded`, `rounded-lg`, `rounded-full`, `duration-
   | `rounded-chat-sm` (48), `-md` (8), `-surface-sm` (53) | 4 / 2, 4 / 2, 4 / 0 | `rounded-sm`   | 4px / 2px               |
   | `rounded-chat-surface-md` (63)                        | 8px / 2px           | `rounded-lg`   | 8px / 2px               |
   | `rounded-chat-lg` (8), `-surface-lg` (7)              | 11 / 3, 12 / 3      | `rounded-xl`   | 12px / 3px              |
-  | `rounded-chat-pill` (65)                              | 999px / 2px         | `rounded-full` | 999px / 2px             |
+  | `rounded-chat-pill` (65)                              | 999px / 2px         | `rounded-pill` | 999px / 2px             |
 
   Visible change: in terminal, surface-sm goes from 0 to 2px; in conciv, `lg` goes from 11px to 12px. The screenshot diff shows both.
 
@@ -121,7 +121,7 @@ expect(await blocked('mt-2')).toBe(true)
 
 - `text`: `2xs` (micro), `xs`, `sm`, `md`, `base` (body), `lg`, all on `var(--chat-text-*)` with today's line heights.
 - `font`: `sans`, `mono`, `display`.
-- `radius`: `xs`, `sm`, `lg`, `xl`, `full`, each on `var(--chat-radius-<key>)`. The skin contract's 8 radius tokens become these 5:
+- `radius`: `xs`, `sm`, `lg`, `xl`, `pill`, each on `var(--chat-radius-<key>)`; `rounded-full` stays Wind4's own (always round). The skin contract's 8 radius tokens become these 5:
 
   | Old token (and class)                  | New token and class                | conciv / terminal |
   | -------------------------------------- | ---------------------------------- | ----------------- |
@@ -129,7 +129,7 @@ expect(await blocked('mt-2')).toBe(true)
   | `chat-radius-sm`, `-md`, `-surface-sm` | `chat-radius-sm`, `rounded-sm`     | 4px / 2px         |
   | `chat-radius-surface-md`               | `chat-radius-lg`, `rounded-lg`     | 8px / 2px         |
   | `chat-radius-lg`, `-surface-lg`        | `chat-radius-xl`, `rounded-xl`     | 12px / 3px        |
-  | `chat-radius-pill`                     | `chat-radius-full`, `rounded-full` | 999px / 2px       |
+  | `chat-radius-pill`                     | `chat-radius-pill`, `rounded-pill` | 999px / 2px       |
 
 - `ease`: `out` on `var(--chat-ease)`, `in-out` on `var(--chat-ease-in-out)`, `expo` on `var(--chat-ease-expo)`.
 - `duration`: no theme key. Call sites write Wind4 numbers: `duration-chat-fast` becomes `duration-120`, `-normal` becomes `duration-200`, `-slow` becomes `duration-300`. The tokens `chat-duration-fast`, `chat-duration-normal`, `chat-duration-slow` and `chat-show-delay` are deleted, and every `var(--chat-duration-*)` inside a bracket or CSS becomes its number in ms.
@@ -139,7 +139,7 @@ Kept as they are: `leading-chat`, `leading-chat-gutter`, `tracking-chat-caps`, `
 - [ ] **Step 1: Assert the new names in the journey test.** Add pairs to `classVariables`:
   - `['text-md', '--chat-text-md']`, `['text-2xs', '--chat-text-micro']`, `['text-base', '--chat-text-body']`
   - `['font-sans', '--chat-font']`, `['font-mono', '--chat-mono']`
-  - `['rounded-full', '--chat-radius-full']`, `['rounded-lg', '--chat-radius-lg']`
+  - `['rounded-pill', '--chat-radius-pill']`, `['rounded-lg', '--chat-radius-lg']`
   - `['ease-out', '--chat-ease']`, `['ease-expo', '--chat-ease-expo']`
 
   Then: `for (const gone of ['text-chat-md', 'rounded-chat-sm', 'font-chat', 'ease-chat', 'duration-chat-fast']) expect(await blocked(gone), gone).toBe(true)`.
