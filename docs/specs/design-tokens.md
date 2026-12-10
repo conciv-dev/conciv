@@ -141,12 +141,14 @@ never names a class. Tasks 5–10 rename every call site straight to these names
   class: `bg-current color-faint`. The set has no `bg-` class for a text level, and currentColor keeps it one name per
   variable. It is for an element with no text of its own.
 - **A status surface has no edge** (a status chip, a callout, a notice, a toast, an error row), as antfu's badges have
-  none: the `-soft` fill and the status text carry the status. Decided by the maintainer on 2026-12-10, replacing the
+  none: the `-soft` fill and the status text carry the status. A field chip's value is in the status text color, its
+  key stays `color-faint`, since the fill alone is 1.2:1. Decided by the maintainer on 2026-12-10, replacing the
   full status edge picked earlier that day.
 - **Active, selected and focused edges are the `-edge` step** (`border-primary-edge`, `ring-primary-edge`,
-  `outline-primary-edge`), as antfu's `border-active` is `primary/25`: the active tab's underline, a selected card or
+  `outline-primary-edge`), a softer primary in the place of antfu's `border-active`: the active tab's underline, a selected card or
   swatch, a field's focus border, the focus outline, the launcher's magnetic ring. Decided by the maintainer on
-  2026-12-10, focus included, knowing a 25% outline is below the 3:1 a focus indicator wants. A filled control keeps the
+  2026-12-10, focus included. The step is 75%, the lowest that clears 3:1 on the surface in both themes (light 3.37, dark
+  4.03); antfu's 25% measured 1.47, fainter than `border-base`, and the active tab's underline could not be seen. A filled control keeps the
   solid color (a checked checkbox or switch, a radio mark, a solid button), as antfu's `btn-primary` does, and so does a
   field in error.
 - **Enforced:** after Tasks 5–10 the blocklist refuses every `*-chat-*` color class (`bg-chat-surface`,
@@ -206,7 +208,7 @@ For each of `accent`, `danger`, `success`, `warn`:
 | `chat-<color>-text`  | generated | Any text in that color: links, code keywords and strings, badge text on `-soft`, status labels.                                                                                                                          | 4.5:1 on surface, sunken and its own `-soft` |
 | `chat-<color>-hover` | derived   | A solid fill on hover: `light-dark(color-mix(in oklch, var(--chat-<color>), black 30%), color-mix(in oklch, var(--chat-<color>), white 30%))`. Darker in light, lighter in dark, so `chat-on-color` only gains contrast. | `chat-on-color` on it 4.5:1                  |
 | `chat-<color>-soft`  | derived   | Tinted background: `color-mix(in oklch, var(--chat-<color>) 12%, transparent)`.                                                                                                                                          | none                                         |
-| `chat-<color>-edge`  | derived   | An active, selected or focused edge: `color-mix(in oklch, var(--chat-<color>) 25%, transparent)` (antfu's `border-active`).                                                                                              | none                                         |
+| `chat-<color>-edge`  | derived   | An active, selected or focused edge: `color-mix(in oklch, var(--chat-<color>) 75%, transparent)`.                                                                                                                        | 3:1 on surface                               |
 
 Plus one:
 
