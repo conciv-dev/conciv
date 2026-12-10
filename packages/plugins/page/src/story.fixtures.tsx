@@ -21,7 +21,7 @@ export const SESSION_STAGE_PANEL_CLASS = 'min-w-0'
 export const SESSION_STAGE_RESIZE_TRIGGER_CLASS =
   'flex items-center justify-center w-4 shrink-0 cursor-col-resize bg-transparent border-none p-0 rounded-chat-sm focus-visible:outline-focus'
 
-export const SESSION_STAGE_RESIZE_INDICATOR_CLASS = 'w-1 h-8 rounded-chat-pill bg-current color-faint'
+export const SESSION_STAGE_RESIZE_INDICATOR_CLASS = 'w-1 h-8 rounded-chat-pill bg-active'
 
 function pageCard(name: string) {
   return {render: pageToolCards.find((entry) => entry.tools.includes(name))?.card}
