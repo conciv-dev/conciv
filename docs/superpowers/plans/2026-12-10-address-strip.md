@@ -42,6 +42,8 @@ archived diff, for behaviour reference only (none of its code is copied): `~/.cl
 - ui-kit-system does not change; ui-kit-chat changes only to expose the reader's scroll (decision 32).
 - Changeset: `@conciv/app` and `@conciv/ui-kit-chat`, patch.
 
+- Commit order (found in Task 3): the fallow gate blocks any commit while the worktree holds a file or export no product code imports, and stories do not count (`.fallowrc.json` ignores `*.stories.tsx`). Tasks 3-6 add parts only Task 7 wires, so they stay uncommitted in the worktree: Fable reviews and tests each task there and backs its files up to `~/.claude/handoffs/fir-128/wip-t<N>/`; once Task 7 wires them, each task is committed by pathspec in order. No fallow config change, no hook bypass.
+
 ## Review Focus
 
 1. A virtualizer size correction above the viewport while the reader scrolls must not count as travel. Test: Task 4.
