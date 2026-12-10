@@ -16,7 +16,7 @@
 
 - No visual change is the bar. Any story that changes in the screenshot diff is either fixed or shown to the maintainer.
 - A name stays in the preset only if two or more packages use it, or it is preset machinery (spec, "What the preset keeps").
-- Brackets are allowed except where they bypass a token. Blocked: a color literal in a bracket (`#…`, `rgb(`, `rgba(`, `hsl(`, `oklch(`, `oklab(`, `lab(`, `lch(`, `hwb(`, `color(`, or a named color), margin except `m*-auto`, plain `z-<n>`, `!` on any utility. `color-mix(… var(--chat-…) …)` is allowed.
+- Brackets are allowed. Colors stay on tokens through the existing lint rule `conciv/no-color-literal` (FIR-122), the only color check; the blocklist gets none. Blocked by the blocklist: margin except `m*-auto`, `z-<n>` and `z-[…]`, `!` on any utility.
 - A shortcut used in one file is written out in that file. If the file repeats it, it becomes a `const` at the top of the file. It is never exported across packages.
 - A shortcut used by several files of one package becomes one `<thing>-classes.ts` beside its users. The pattern is `packages/ui-kit-chat/src/styled/turn-classes.ts`.
 - A component's `@keyframes` stay in the preset's theme `animation.keyframes`, named after the component.
@@ -85,44 +85,28 @@ Its code writes plain Wind4: `rounded`, `rounded-lg`, `rounded-full`, `duration-
 - [ ] **Step 2:** Build Storybook. Shoot every story in all four themes into `scratchpad/thin/before/`, using the FIR-122 shot tooling (`node_modules/.fir122/shoot-themes.mjs`, reused from the aidx-tokens scratch).
 - [ ] **Step 3:** Rerun the audit (`scratchpad/preset-audit-2/per-file.mjs` and `verdict.py`) on the worktree. If any verdict differs from the inventory, regenerate `docs/specs/uno-preset-thin-inventory.md` and commit it with the plan.
 
-### Task 1: The blocklist allows brackets and bans color literals
+### Task 1: The blocklist allows brackets
 
 **Files:**
 
 - Modify: `packages/uno-preset/src/blocklist.ts`
 - Test: `packages/uno-preset/test/unit/antfu-class-names.unit.test.ts`
 
-**Interfaces:** Produces `blocklist: BlocklistRule[]` with the bracket ban gone and a color-literal ban added. The margin, `$` shorthand, `/NN` transparency and palette entries stay as they are.
+**Interfaces:** `blocklist: BlocklistRule[]` loses the bracket entry. Nothing is added: colors are the lint rule's job.
 
-- [ ] **Step 1: Extend the journey test.** Rename it to `'each class resolves to its skin variable, prose to the skin tokens, and the blocklist keeps colors on tokens'`. Add:
+- [ ] **Step 1: Extend the journey test.** Rename it to `'each class resolves to its skin variable, prose to the skin tokens, and brackets generate while margins do not'`. Add:
 
 ```ts
 const blocked = async (token: string) => (await generator.generate(new Set([token]), {preflights: false})).css === ''
-for (const allowed of [
-  'w-[3.25rem]',
-  'grid-cols-[1fr_auto]',
-  '[background:var(--chat-surface)]',
-  'bg-[color-mix(in_oklch,var(--chat-accent)_12%,transparent)]',
-  'mx-auto',
-])
+for (const allowed of ['w-[3.25rem]', 'grid-cols-[1fr_auto]', '[background:var(--chat-surface)]', 'mx-auto'])
   expect(await blocked(allowed), allowed).toBe(false)
-for (const banned of [
-  'bg-[#fff]',
-  'text-[rgb(0_0_0)]',
-  '[color:red]',
-  'border-[oklch(0.5_0.1_20)]',
-  'bg-[hsl(0_0%_0%)]',
-  'mt-2',
-])
-  expect(await blocked(banned), banned).toBe(true)
+expect(await blocked('mt-2')).toBe(true)
 ```
 
-The test's generator must be built with the preset's blocklist on, which is the default.
-
-- [ ] **Step 2:** `pnpm vitest run test/unit/antfu-class-names.unit.test.ts` in `packages/uno-preset`. Expected: FAIL on `w-[3.25rem]`.
-- [ ] **Step 3:** In `blocklist.ts`, delete `BRACKET` and its entry. Add `COLOR_LITERAL`: a bracket (`[…]`) holding `#[0-9a-f]{3,8}`, or one of `rgb( rgba( hsl( hsla( oklch( oklab( lab( lch( hwb( color(`, or a CSS named color as a whole word. Message: `'no color literal: use a token class (bg-base, color-muted …) or var(--chat-…) inside the bracket'`. Take the named-color list from Wind4's palette keys (already imported as `paletteColors`), plus `white`, `black` and `transparent`; `transparent` stays allowed. The bracket's own `color-mix(`, `var(` and `calc(` pass.
+- [ ] **Step 2:** Run the test. Expected: FAIL on `w-[3.25rem]`.
+- [ ] **Step 3:** In `blocklist.ts`, delete `BRACKET` and its entry.
 - [ ] **Step 4:** Rerun. Expected: PASS. Then `pnpm conciv-publish check-uno-blocklist` and `pnpm lint`.
-- [ ] **Step 5:** Commit `feat(uno-preset): arbitrary values are allowed; a color literal in a bracket is blocked`.
+- [ ] **Step 5:** Commit `feat(uno-preset): arbitrary values are allowed`.
 
 ### Task 2: The theme uses Wind4's names
 

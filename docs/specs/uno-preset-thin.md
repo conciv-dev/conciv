@@ -178,18 +178,17 @@ keyframes, motion shortcuts, reduced-motion), `shortcuts.ts`, `rules.ts`, `varia
 
 ## The new blocklist
 
-Brackets are allowed, except where they would bypass a token. Blocked:
+Brackets are allowed. Colors stay on tokens through the one gate that already exists: the lint rule
+`conciv/no-color-literal` (FIR-122), which reports a color literal in any string under `packages/**/src`, class strings
+included. The blocklist adds no second color check. Blocked by the blocklist:
 
-- A color literal in a bracket: `#…`, `rgb(`, `rgba(`, `hsl(`, `oklch(`, `oklab(`, `lab(`, `lch(`, `hwb(`, `color(`,
-  or a named color, in any utility (`bg-[#fff]`, `text-[rgb(0_0_0)]`, `[color:red]`). A color comes from a token:
-  `bg-base`, or `[background:var(--chat-surface)]` in a one-off bracket.
 - Margin, except `m*-auto` (unchanged).
 - Plain `z-<n>`: use a named layer (`z-overlay`, …).
 - An old color class (`bg-chat-surface`, `text-chat-text-muted`): use its antfu name.
 - `!` on any utility: fix the base class it fights.
 - Spacing and size steps follow `docs/specs/spacing-tokens.md` when that spec lands; this spec adds no spacing rule.
 
-The lint message of each rule says what to use instead. `color-mix(… var(--chat-…) …)` is allowed: it mixes tokens.
+The message of each rule says what to use instead.
 
 ## Rules and docs to update
 
