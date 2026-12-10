@@ -29,7 +29,7 @@ const CONTENT =
   'hidden data-open:flex data-open:anim-popup-in flex-col gap-3 w-60 p-3 z-2147483647 rounded-chat-surface-md bg-base border border-base shadow-lg focus-visible:outline-none'
 const AREA = 'relative h-36 overflow-hidden rounded-chat-surface-sm touch-none'
 const THUMB =
-  'size-3.5 rounded-chat-pill border-2 border-current color-inverted ring-1 ring-primary -translate-x-1/2 -translate-y-1/2 focus-ring'
+  'size-3.5 rounded-chat-pill border-2 border-current color-base drop-shadow-panel -translate-x-1/2 -translate-y-1/2 focus-ring'
 const SLIDER = 'relative h-3 rounded-chat-pill'
 const SLIDER_TRACK = 'h-3 rounded-chat-pill'
 const SLIDER_THUMB = `${THUMB} top-1/2`
