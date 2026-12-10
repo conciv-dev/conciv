@@ -64,8 +64,8 @@ const SKIN_TAG: Record<SkinName, string> = {conciv: 'default', terminal: 'mono'}
 function SkinPreview(props: {name: SkinName}): JSX.Element {
   return (
     <div class={`${SKIN_PREVIEW} ${skinClassName(props.name)}`} aria-hidden="true">
-      <div class={`${SKIN_BAR} w-3/5 box-border border-t-5 border-solid border-strong`} />
-      <div class={`${SKIN_BAR} w-5/6 box-border border-t-5 border-solid border-base`} />
+      <div class={`${SKIN_BAR} w-3/5 bg-active`} />
+      <div class={`${SKIN_BAR} w-5/6 bg-hover`} />
       <div class={`${SKIN_BAR} mt-auto w-6 bg-primary`} />
     </div>
   )
