@@ -21,7 +21,7 @@ const text = {
   xl: {fontSize: '1.375rem', lineHeight: leading.tight},
 } satisfies Theme['text']
 
-export const radius = {
+const radius = {
   xs: 'var(--chat-radius-xs)',
   sm: 'var(--chat-radius-sm)',
   lg: 'var(--chat-radius-lg)',
@@ -29,7 +29,7 @@ export const radius = {
   pill: 'var(--chat-radius-pill)',
 } satisfies Theme['radius']
 
-export const font = {
+const font = {
   sans: 'var(--chat-font)',
   mono: 'var(--chat-mono)',
   display: 'var(--chat-font-display)',

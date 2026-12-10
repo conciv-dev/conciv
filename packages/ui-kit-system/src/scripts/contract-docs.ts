@@ -1,5 +1,4 @@
-import {chatEase, chatFont, chatRadius} from '@internal/uno-preset'
-import {neutralColors, statusColors, statusTextColors, statusTextUtilities} from '@internal/uno-preset/theme'
+import {neutralColors, statusColors, statusTextColors, statusTextUtilities, theme} from '@internal/uno-preset/theme'
 import {
   SKIN_ANCHOR_DOCS,
   SKIN_ANCHOR_GROUPS,
@@ -145,9 +144,9 @@ ${tokenTable(OTHER_TOKEN_NAMES, {...BASE_TOKENS, ...DERIVED_TOKENS})}
 ## Stable utilities
 
 ${utilityTable('colours', 'written; a status colour (`primary`, `error`, `success`, `warning`) also takes `border-`, `ring-`, `outline-`, `fill-` and `stroke-`', closedColorUtilities())}
-${utilityTable('radii', '`rounded-*`', chatRadius)}
-${utilityTable('fonts', '`font-*`', chatFont)}
-${utilityTable('easing', '`ease-*`', chatEase)}
+${utilityTable('radii', '`rounded-*`', theme.radius)}
+${utilityTable('fonts', '`font-*`', theme.font)}
+${utilityTable('easing', '`ease-*`', theme.ease)}
 ## Spacing
 
 Spacing utilities (\`p-*\`, \`gap-*\`, \`m-*\`) are stable. Inside the thread and composer they scale with the active skin's \`--chat-space\`; elsewhere they use the widget default.

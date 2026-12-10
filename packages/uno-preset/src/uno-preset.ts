@@ -95,8 +95,6 @@ const typography = presetTypography({
 })
 
 export {DENSITY_CLASS} from './density.js'
-export {radius as chatRadius, font as chatFont} from './theme.js'
-export {ease as chatEase} from './motion.js'
 
 export interface PresetConcivOptions {
   readonly sheet?: 'app' | 'plugin'
