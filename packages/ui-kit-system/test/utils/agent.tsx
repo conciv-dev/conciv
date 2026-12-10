@@ -66,7 +66,7 @@ export function Region(props: {
         }}
       </Select.Context>
       <Select.Control>
-        <Select.Trigger>
+        <Select.Trigger class="w-full">
           <Select.ValueText placeholder={props.placeholder ?? 'Choose a region'} />
         </Select.Trigger>
       </Select.Control>

@@ -41,7 +41,7 @@ function Choice(props: {
       }}
     >
       <Select.Control>
-        <Select.Trigger>
+        <Select.Trigger class="w-full">
           <Select.ValueText placeholder={props.placeholder ?? 'Choose one'} />
           <ChevronDown class="color-faint shrink-0 size-3.5" aria-hidden="true" />
         </Select.Trigger>

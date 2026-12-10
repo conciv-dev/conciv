@@ -274,7 +274,7 @@ describe('an agent uses a select', () => {
       <Select.Root collection={projects} onValueChange={(details) => projectIds.push(...details.value)}>
         <Select.Label>Project</Select.Label>
         <Select.Control>
-          <Select.Trigger>
+          <Select.Trigger class="w-full">
             <Select.ValueText placeholder="Choose a project" />
           </Select.Trigger>
         </Select.Control>

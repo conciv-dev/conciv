@@ -11,7 +11,7 @@ import {TooltipIconButton} from './tooltip-icon-button.js'
 const Input = nativeFocusPart(Ark.Input, 'input')
 const ItemInput = nativeFocusPart(Ark.ItemInput, 'input')
 
-const CONTROL = `${INPUT_FRAME} flex-wrap items-center gap-1 py-0.75 px-1.5 data-readonly:!opacity-100 data-readonly:bg-hover data-readonly:color-muted`
+const CONTROL = `${INPUT_FRAME} flex-wrap items-center gap-1 py-0.75 px-1.5 data-disabled:not-data-readonly:opacity-50 data-readonly:bg-hover data-readonly:color-muted`
 const ITEM_PREVIEW =
   'inline-flex items-center leading-5 pad-optical-0.25 rounded-xs bg-active border border-strong font-mono text-xs color-base data-highlighted:border-primary-edge data-highlighted:bg-primary-soft'
 const INPUT =

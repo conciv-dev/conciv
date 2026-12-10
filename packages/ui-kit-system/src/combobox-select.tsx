@@ -11,7 +11,7 @@ import type {ChangeDetails} from './agent/use-machine.js'
 import {CAP_TEXT} from './cap-text.js'
 
 const ROOT = 'min-w-0'
-const CONTROL = `${INPUT_FRAME} w-full min-w-48`
+const CONTROL = `${INPUT_FRAME} has-field-disabled:opacity-50 w-full min-w-48`
 const INPUT =
   'flex-1 w-full min-w-0 bg-transparent border-none pad-optical-1.5 text-inherit font-inherit-all focus-visible:outline-none placeholder:color-faint read-only:cursor-default'
 const TRIGGER =

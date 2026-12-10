@@ -4,7 +4,7 @@ import {Button} from '@conciv/ui-kit-system'
 import {FOCUS} from '../../styled/classes.js'
 
 const actionButton = cva(
-  `flex-none inline-flex items-center rounded-sm pad-optical-1.25 font-semibold text-sm leading-none ${FOCUS}`,
+  `flex-none inline-flex items-center justify-center gap-1.5 rounded-sm pad-optical-1.25 font-semibold text-sm leading-none ${FOCUS}`,
   {
     variants: {
       intent: {

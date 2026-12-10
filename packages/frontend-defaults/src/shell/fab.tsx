@@ -32,8 +32,8 @@ function FabRobot(props: {
 }
 
 const FAB_BASE =
-  'group relative w-max h-13 p-0.75 rounded-pill border border-base bg-base color-primary text-xl leading-inherit cursor-pointer select-none touch-none pointer-events-auto shadow-lg inline-flex items-center font-sans trans-lift anim-fab focus-ring fab-press'
-const FAB_LIFT = 'fab-lift'
+  'group relative w-max h-13 p-0.75 rounded-pill border color-primary text-xl leading-inherit cursor-pointer select-none touch-none pointer-events-auto inline-flex items-center font-sans trans-lift anim-fab focus-ring fab-press'
+const FAB_RAISED = 'border-base bg-base shadow-lg fab-lift'
 const FAB_BUSY = 'conciv-fab-busy absolute -inset-0.75 rounded-pill pointer-events-none'
 const FAB_ATTN = 'border-2 border-primary anim-fab-ring'
 const FAB_LOCK =
@@ -49,7 +49,7 @@ const FAB_UNAUTHORIZED_TOWARD_END = 'ps-6.5 pe-2 color-warning'
 const FAB_UNAUTHORIZED_TOWARD_START = 'ps-7.5 pe-1 color-warning'
 const FAB_NOTICE_TOWARD_END = 'ps-2 pe-3 color-base'
 const FAB_NOTICE_TOWARD_START = 'ps-3 pe-2 color-base'
-const FAB_FOOT = '!shadow-none !border-transparent !bg-transparent'
+const FAB_FOOT = 'border-transparent bg-transparent pointer-fine:hover:[transform:translateY(-0.125rem)]'
 
 const UNAUTHORIZED_BADGE = 'Unauthorized'
 const FAB_ROBOT = 'conciv-fab-rig relative inline-flex'
@@ -81,8 +81,7 @@ function footPlacement(footer: boolean, rightHalf: boolean): 'top-start' | 'left
 
 function fabClass(options: {towardStart: boolean; footer: boolean}): string {
   const direction = options.towardStart ? ' flex-row-reverse' : ''
-  const foot = options.footer ? ` ${FAB_FOOT}` : ''
-  return `${FAB_BASE}${direction} ${FAB_LIFT}${foot}`
+  return `${FAB_BASE}${direction} ${options.footer ? FAB_FOOT : FAB_RAISED}`
 }
 
 export function ShellFab(props: {

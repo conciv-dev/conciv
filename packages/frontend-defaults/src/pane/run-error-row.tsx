@@ -4,7 +4,8 @@ import {Button} from '@conciv/ui-kit-system'
 import {errorFix, rpcErrorCode} from '../shell/rpc-error-message.js'
 
 const ERROR = 'flex gap-2 items-center color-error text-sm leading-inherit anim-msg'
-const ACTION = 'pad-optical-1.75 rounded-sm color-error font-semibold text-sm leading-5 shrink-0 hover:bg-error-soft'
+const ACTION =
+  'justify-center gap-1.5 pad-optical-1.75 rounded-sm color-error font-semibold text-sm leading-5 shrink-0 hover:bg-error-soft'
 const CONTEXT_OVERFLOW_MESSAGE = 'This conversation is too long for the model. Compact it to keep going.'
 export const SESSION_DELETED_MESSAGE = 'This session was deleted, so your message was not sent.'
 

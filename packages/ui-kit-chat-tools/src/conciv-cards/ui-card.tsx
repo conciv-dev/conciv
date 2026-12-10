@@ -273,7 +273,7 @@ function SelectField(props: {
     >
       <Select.Label>{props.field.label}</Select.Label>
       <Select.Control>
-        <Select.Trigger class="min-h-11">
+        <Select.Trigger class="min-h-11 w-full">
           <Select.ValueText placeholder="Choose one" />
           <ChevronDown size={14} aria-hidden="true" />
         </Select.Trigger>

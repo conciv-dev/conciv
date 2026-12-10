@@ -365,7 +365,7 @@ const publicUi: Ui = {
       }}
     >
       <Select.Control>
-        <Select.Trigger aria-label={props.label}>
+        <Select.Trigger class="w-full" aria-label={props.label}>
           <Select.ValueText placeholder={props.options.length === 0 ? 'No options' : props.placeholder} />
           <Select.Indicator>
             <Icon name="chevron-down" size="small" class={MUTED_ICON} />

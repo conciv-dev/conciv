@@ -19,7 +19,7 @@ import {TONE} from '../lib/tone'
 const SLOT = 'inline-flex items-center min-w-0 max-w-full'
 
 const PILL =
-  'relative min-w-0 max-w-full !pad-optical-1.25 rounded-pill font-mono text-xs aria-expanded:bg-active focus-ring after:content-empty after:absolute after:-inset-y-2 after:inset-x-0'
+  'relative min-w-0 max-w-full justify-center pad-optical-1.25 rounded-pill font-mono text-xs aria-expanded:bg-active focus-ring after:content-empty after:absolute after:-inset-y-2 after:inset-x-0'
 
 const PANEL = 'w-80 max-w-viewport-inset p-1 font-sans text-sm'
 

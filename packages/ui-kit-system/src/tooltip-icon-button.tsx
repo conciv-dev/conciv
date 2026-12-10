@@ -7,14 +7,14 @@ import {nativeFocusPart} from './native-focus.js'
 import {useTooltipGroup} from './tooltip-group.js'
 import {useSharedTooltip, type SharedTooltip} from './truncated-text.js'
 import {Kbd} from './kbd.js'
-import {buttonClass} from './button.js'
+import {buttonClass, type ButtonSize} from './button.js'
 import {useMachine} from './agent/use-machine.js'
 import {callHandler} from './call-handler.js'
 import * as button from './machines/button/button.js'
 
 export type TooltipIconButtonVariant = 'ghost' | 'solid'
 export type TooltipIconButtonSide = 'top' | 'bottom' | 'left' | 'right'
-export type TooltipIconButtonSize = 'xs' | 'sm' | 'md' | 'lg'
+export type TooltipIconButtonSize = Exclude<ButtonSize, 'bare' | 'none'>
 
 const BASE =
   'inline-flex items-center justify-center svg:block svg:shrink-0 cursor-pointer trans-press focus-ring disabled:opacity-50 disabled:cursor-not-allowed press-scale'

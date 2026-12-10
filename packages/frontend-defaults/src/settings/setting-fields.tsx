@@ -105,7 +105,7 @@ export function SkinField(props: FieldProps & {skins: readonly SkinName[]; shown
   )
 }
 
-const SELECT_TRIGGER = '!w-37.5'
+const SELECT_TRIGGER = 'w-37.5'
 
 export function SelectRow(
   props: FieldProps & {

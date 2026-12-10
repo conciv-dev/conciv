@@ -19,7 +19,7 @@ export type ButtonVariant =
 export type ButtonSize = 'xs' | 'sm' | 'md' | 'lg' | 'bare' | 'none'
 
 export const buttonClass = cva(
-  'inline-flex items-center justify-center svg:block svg:shrink-0 cursor-pointer trans-press border border-solid disabled:opacity-50 disabled:cursor-not-allowed press-scale',
+  'inline-flex items-center svg:block svg:shrink-0 cursor-pointer trans-press border border-solid disabled:opacity-50 disabled:cursor-not-allowed press-scale',
   {
     variants: {
       variant: {
@@ -36,12 +36,12 @@ export const buttonClass = cva(
         plain: 'border-transparent bg-transparent',
       },
       size: {
-        xs: 'font-sans focus-ring text-xs leading-4 rounded-sm pad-optical-1 svg:icon-line',
-        sm: 'font-sans focus-ring text-sm leading-5 rounded-sm pad-optical-1 svg:icon-line',
-        md: 'font-sans focus-ring text-md leading-5 rounded-lg pad-optical-1.5 svg:icon-line',
-        lg: 'font-sans focus-ring text-md leading-5 rounded-lg pad-optical-2.25 svg:icon-line',
-        bare: 'font-sans focus-ring gap-1.5 text-sm p-0',
-        none: 'gap-1.5',
+        xs: 'justify-center font-sans focus-ring text-xs leading-4 rounded-sm pad-optical-1 svg:icon-line',
+        sm: 'justify-center font-sans focus-ring text-sm leading-5 rounded-sm pad-optical-1 svg:icon-line',
+        md: 'justify-center font-sans focus-ring text-md leading-5 rounded-lg pad-optical-1.5 svg:icon-line',
+        lg: 'justify-center font-sans focus-ring text-md leading-5 rounded-lg pad-optical-2.25 svg:icon-line',
+        bare: 'justify-center font-sans focus-ring gap-1.5 text-sm p-0',
+        none: '',
       },
     },
     defaultVariants: {variant: 'solid', size: 'md'},
