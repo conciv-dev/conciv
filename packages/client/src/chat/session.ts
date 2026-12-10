@@ -309,12 +309,13 @@ export function createChatSession(options: CreateChatSessionOptions): ChatSessio
     }),
     release,
   ])
+  const releaseOffTheTransitionStack = (): void => {
+    releaseChat()
+    connection.close()
+  }
   onCleanup(() => {
     runEnded()
-    queueMicrotask(() => {
-      releaseChat()
-      connection.close()
-    })
+    queueMicrotask(releaseOffTheTransitionStack)
   })
   const stopQueued = createMemo(() => {
     const current = run()
