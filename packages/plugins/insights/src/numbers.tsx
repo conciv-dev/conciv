@@ -6,7 +6,7 @@ type NumberProps = {readonly ui: InternalUi; readonly value: number | null | und
 
 export function Blank(): JSX.Element {
   return (
-    <span class="text-chat-text-3">
+    <span class="color-faint">
       <span aria-hidden="true">–</span>
       <span class="sr-only">None</span>
     </span>

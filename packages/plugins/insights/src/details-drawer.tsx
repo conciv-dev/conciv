@@ -124,11 +124,11 @@ function Header(props: {
             <span class="sr-only">Back to </span>
             <span class="min-w-0 truncate">{backName()}</span>
           </props.deps.ui.Button>
-          <span aria-hidden="true" class="text-chat-text-3">
+          <span aria-hidden="true" class="color-faint">
             ›
           </span>
         </Show>
-        <span class="text-sm text-chat-text-hi font-semibold min-w-0 truncate">{props.name}</span>
+        <span class="text-sm color-base font-semibold min-w-0 truncate">{props.name}</span>
       </span>
       <props.deps.ui.Tooltip value="Previous">
         <props.deps.ui.IconButton

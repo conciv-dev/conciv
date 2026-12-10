@@ -30,20 +30,20 @@ const STATUS_GROUPS: readonly StatusGroup[] = ['Completed', 'Failed', 'Other']
 const GROUP_PAINT: Record<StatusGroup, string> = {
   Completed: 'var(--chat-success)',
   Failed: 'var(--chat-danger)',
-  Other: 'var(--chat-text-3)',
+  Other: 'var(--chat-text-muted)',
 }
 const GROUP_SWATCH: Record<StatusGroup, string> = {
-  Completed: 'bg-chat-success',
-  Failed: 'bg-chat-danger',
-  Other: 'bg-chat-text-3',
+  Completed: 'bg-success',
+  Failed: 'bg-error',
+  Other: 'bg-current color-faint',
 }
 
 const THEME = {
   foreground: 'var(--chat-text)',
-  muted: 'var(--chat-text-2)',
-  grid: 'var(--chat-line-soft)',
+  muted: 'var(--chat-text-secondary)',
+  grid: 'var(--chat-border)',
   background: 'transparent',
-  palette: ['var(--chat-accent)', 'var(--chat-success)', 'var(--chat-danger)', 'var(--chat-text-3)'],
+  palette: ['var(--chat-accent)', 'var(--chat-success)', 'var(--chat-danger)', 'var(--chat-text-muted)'],
 }
 
 function readGroup(group: string | null): StatusGroup {
@@ -77,8 +77,8 @@ function bucketTicks(buckets: readonly Bucket[], width: number): number[] {
 }
 
 const TIP =
-  'relative px-2.5 py-1.5 w-max max-w-56 rounded-lg bg-chat-panel text-chat-text text-chat-base font-medium leading-chat-tight tracking-chat-tight shadow-tooltip flex flex-col gap-0.5 origin-bottom anim-presence-in'
-const TIP_ARROW = 'absolute bottom-px left-1/2 size-2 -translate-x-1 translate-y-1 rotate-45 rounded-xs bg-chat-panel'
+  'relative px-2.5 py-1.5 w-max max-w-56 rounded-lg bg-base color-base text-chat-base font-medium leading-chat-tight tracking-chat-tight shadow-tooltip flex flex-col gap-0.5 origin-bottom anim-presence-in'
+const TIP_ARROW = 'absolute bottom-px left-1/2 size-2 -translate-x-1 translate-y-1 rotate-45 rounded-xs bg-base'
 const TIP_PLACEMENT = {use: tooltip, placement: 'top', offset: 6} as const
 
 function TipCard(props: {title: string; children?: JSX.Element}): JSX.Element {
@@ -111,7 +111,7 @@ function Tile(props: {
           lineY(buckets, {
             x: 'start',
             y: 'value',
-            stroke: empty ? 'var(--chat-line-2)' : 'var(--chat-accent)',
+            stroke: empty ? 'var(--chat-border-strong)' : 'var(--chat-accent)',
             strokeWidth: 1.5,
           }),
         ],
@@ -124,11 +124,7 @@ function Tile(props: {
     )
   })
   return (
-    <div
-      role="group"
-      aria-labelledby={id}
-      class="border border-chat-line rounded-chat-surface-md bg-chat-fill-soft flex min-w-0"
-    >
+    <div role="group" aria-labelledby={id} class="border border-base rounded-chat-surface-md bg-hover flex min-w-0">
       <props.ui.Button
         variant="ghost"
         size="small"
@@ -136,10 +132,10 @@ function Tile(props: {
         onClick={() => props.onOpen()}
       >
         <span class="py-1.5 flex flex-1 flex-col gap-1 min-w-0 items-start">
-          <span id={id} class="text-chat-sm text-chat-text-2">
+          <span id={id} class="text-chat-sm color-muted">
             {props.label}
           </span>
-          <span class="text-chat-lg text-chat-text-hi tabular-nums">{props.value}</span>
+          <span class="text-chat-lg color-base tabular-nums">{props.value}</span>
           <span aria-hidden="true" class="h-7 min-w-0 w-full">
             <Show when={props.buckets.length > 1}>
               <Chart definition={definition()} height={28} initialWidth={120} ariaLabel={`${props.label} over time`} />
@@ -162,13 +158,13 @@ function ChartBox(props: {
   const id = createUniqueId()
   return (
     <section aria-labelledby={id} class="flex flex-col gap-2 min-w-0">
-      <h3 id={id} class="text-chat-md text-chat-text font-normal">
+      <h3 id={id} class="text-chat-md color-base font-normal">
         {props.title}
       </h3>
       <Show when={props.empty} fallback={<div class="min-w-0">{props.children}</div>}>
         {(empty) => (
           <props.ui.Empty
-            class="border border-chat-line rounded-chat-surface-md border-dashed flex-none h-40"
+            class="border border-base rounded-chat-surface-md border-dashed flex-none h-40"
             icon={<props.ui.Icon name={empty().icon} />}
             title={empty().title}
             description={empty().sentence}
@@ -344,7 +340,7 @@ function ErrorsChart(props: {
               text: (entry) => formatCount(entry.count),
               anchor: 'start',
               dx: 4,
-              fill: 'var(--chat-text-2)',
+              fill: 'var(--chat-text-secondary)',
             }),
           ),
         ],

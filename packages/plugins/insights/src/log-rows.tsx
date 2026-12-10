@@ -74,7 +74,7 @@ export function logColumns(ui: InternalUi): Column<LogEntry>[] {
         <>
           {readMessage(entry.row)}
           <Show when={entry.count > 1}>
-            <span class="text-chat-text-3" aria-hidden="true">
+            <span class="color-faint" aria-hidden="true">
               {' ×'}
               <Count ui={ui} value={entry.count} />
             </span>

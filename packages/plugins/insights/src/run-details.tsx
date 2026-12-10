@@ -50,8 +50,8 @@ function ContextUsed(props: {ui: InternalUi; used: number; window: number}): JSX
   return (
     <div class="flex flex-col gap-1.5">
       <div class="text-chat-sm flex gap-2 justify-between">
-        <span class="text-chat-text-3">Context used</span>
-        <span class="text-chat-text tabular-nums">
+        <span class="color-faint">Context used</span>
+        <span class="color-base tabular-nums">
           <Count ui={props.ui} value={props.used} /> of <Count ui={props.ui} value={props.window} /> tokens
         </span>
       </div>
@@ -62,9 +62,9 @@ function ContextUsed(props: {ui: InternalUi; used: number; window: number}): JSX
         aria-valuemax={100}
         aria-valuenow={Math.round(share() * 100)}
         aria-valuetext={PERCENT.format(share())}
-        class="rounded-chat-pill bg-chat-fill-strong h-1.5 overflow-hidden"
+        class="rounded-chat-pill bg-active h-1.5 overflow-hidden"
       >
-        <div class="rounded-chat-pill bg-chat-accent h-full" style={{width: `${share() * 100}%`}} />
+        <div class="rounded-chat-pill bg-primary h-full" style={{width: `${share() * 100}%`}} />
       </div>
     </div>
   )
