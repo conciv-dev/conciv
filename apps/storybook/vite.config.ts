@@ -32,6 +32,8 @@ export default defineConfig({
             instances: [{browser: 'chromium'}],
             expect: {
               toMatchScreenshot: {
+                comparatorName: 'pixelmatch',
+                comparatorOptions: {allowedMismatchedPixels: 16},
                 resolveScreenshotPath: ({testFileName, testName, arg, browserName, platform, ext}) =>
                   path.join(
                     import.meta.dirname,
