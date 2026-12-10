@@ -131,7 +131,10 @@ describe('switching sessions while an early session is still held', () => {
           sessionId: id,
           connect: () => {
             const connection: ChatSessionConnection = {
-              subscribe: () => new ReadableStream<ChatEvent>(),
+              subscribe: (abortSignal) =>
+                new ReadableStream<ChatEvent>({
+                  start: (controller) => abortSignal?.addEventListener('abort', () => controller.close(), {once: true}),
+                }),
               send: async () => undefined,
               refresh: async () => ({messages: [], messageHarness: {}, lastRun: null}),
               close: () => closed.push(id),
