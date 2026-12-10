@@ -33,7 +33,8 @@ import {FSUtil} from '../../util/fs-util.js'
 import type {Interface} from '../plugin.js'
 import type {BundlerRegistry} from './service.js'
 import type * as State from '../state.js'
-import {eachInUnit, Log, LogSettings, unit} from '@internal/log'
+import {Log} from '@internal/log'
+import {eachInUnit, LogSettings, unit} from '@internal/log/server'
 
 const mutable = <T>(value: T) => value as DeepMutable<T>
 type RpcEvent = Event.Payload & {

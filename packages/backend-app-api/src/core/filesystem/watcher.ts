@@ -8,7 +8,8 @@ import {watch} from 'node:fs'
 import {realpath} from 'node:fs/promises'
 import path from 'path'
 import loadBinding from './watcher-binding.js'
-import {contextUnitRuntime, Log, type LogSettings, unit, type UnitRuntime} from '@internal/log'
+import {Log} from '@internal/log'
+import {contextUnitRuntime, type LogSettings, unit, type UnitRuntime} from '@internal/log/server'
 
 const SUBSCRIBE_TIMEOUT_MS = 10_000
 

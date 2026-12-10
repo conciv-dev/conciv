@@ -10,7 +10,7 @@ const TRACKED_PACKAGES: Record<string, string[]> = {
   '@conciv/backend-defaults': ['@conciv/backend-defaults', '@conciv/backend-defaults/backend'],
   '@conciv/home': ['@conciv/home'],
   '@conciv/backend-app-api': ['@conciv/backend-app-api'],
-  '@conciv/serve': ['@conciv/serve', '@conciv/serve/rpc', '@conciv/serve/rpc-handler-options'],
+  '@conciv/serve': ['@conciv/serve', '@conciv/serve/rpc'],
 }
 
 const OWN_LABEL = '@conciv/backend-defaults'

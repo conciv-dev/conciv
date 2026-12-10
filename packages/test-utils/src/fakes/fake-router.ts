@@ -1,6 +1,5 @@
 import {handlerGen} from '@orpc/effect'
-import {implement, type AnyRouter} from '@orpc/server'
-import {testKitErrors} from '@conciv/errors'
+import {implement, ORPCError, type AnyRouter} from '@orpc/server'
 import {Effect} from 'effect'
 import {ProcedureContract, type RouterContract} from '@orpc/contract'
 import type {FakeEngineHandlers} from './fake-types.js'
@@ -23,9 +22,9 @@ export function withSendRecorded(
   }
 }
 
-function unscripted(path: string, unanswered: string[]) {
+export function notImplemented(path: string, unanswered: string[]): never {
   unanswered.push(path)
-  return Effect.fail(testKitErrors.FAKE_UNSUPPORTED({domain: path}))
+  throw new ORPCError('NOT_IMPLEMENTED', {message: `the fake engine has no handler for ${path}`})
 }
 
 export function lookup(handlers: unknown, path: readonly string[]): unknown {
@@ -49,7 +48,7 @@ export function buildRouter(
     return implement(node).handler(
       handlerGen(function* ({input, signal}) {
         const handler = layers.map((layer) => lookup(layer, path)).find((found) => typeof found === 'function')
-        if (typeof handler !== 'function') return yield* unscripted(name, unanswered)
+        if (typeof handler !== 'function') return notImplemented(name, unanswered)
         const answer: unknown = yield* Effect.tryPromise({
           try: async () => {
             const held = holds.get(name)

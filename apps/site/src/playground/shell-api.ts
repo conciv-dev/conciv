@@ -2,7 +2,7 @@ import {z} from 'zod'
 import type {PlaygroundScriptId} from './playground-scripts'
 import type {PageEdit, PlaygroundProgress} from './script'
 
-type StartPlaygroundOptions = {
+export type StartPlaygroundOptions = {
   readonly host: HTMLElement
   readonly script: PlaygroundScriptId
   readonly reducedMotion: boolean
@@ -187,7 +187,7 @@ async function loadPlayground(): Promise<StartPlayground> {
   return ShellModule.parse(loaded).startPlayground
 }
 
-type MountPlaygroundOptions = Omit<StartPlaygroundOptions, 'reducedMotion'> & {
+export type MountPlaygroundOptions = Omit<StartPlaygroundOptions, 'reducedMotion'> & {
   readonly onFailure: (error: unknown) => void
   readonly hostInert?: boolean
 }

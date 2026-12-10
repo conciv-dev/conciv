@@ -251,12 +251,10 @@ describe('stopping and sending again', () => {
     await user.type(await screen.findByRole('textbox', {name: 'Message the conciv agent'}), 'Wait for it')
     await user.click(screen.getByRole('button', {name: 'Send message'}))
     await gate.started
-    const stop = engine.hold('chat.stop')
     await user.click(await screen.findByRole('button', {name: 'Stop generating'}))
-    await stop.started
-    expect(within(bar).getByText('STOPPING')).toBeVisible()
+
+    expect(await within(bar).findByText('STOPPING')).toBeVisible()
     expect(screen.getByRole('button', {name: 'Stopping the run'})).toBeVisible()
-    stop.release()
     expect(await within(bar).findByText('STOPPED')).toBeVisible()
     expect(screen.queryByRole('button', {name: 'Stopping the run'})).not.toBeInTheDocument()
     expect(await screen.findByRole('separator', {name: 'Stopped'})).toBeVisible()
@@ -890,12 +888,15 @@ describe('the agent runs a program', () => {
 describe('an outside agent calls a tool', () => {
   test('a panel opened while an outside call waits on its ask shows the running call, its result once allowed always with the ask and its notice gone, and later calls in the open panel too; the agent tag shows once per run of calls from one agent, and each agent gets its result', async () => {
     const user = userEvent.setup()
-    const engine = paneEngine({
-      tools: {
-        release_ship: {ask: {title: 'release_ship main', always: true}, run: () => ({shipped: true})},
-        release_window: {run: () => ({window: 'noon to two'})},
-      },
-    })
+    const engine = shellEngine(
+      createFakeEngine({
+        sessions: [{id: PANE_SESSION, title: 'New session'}],
+        tools: {
+          release_ship: {ask: {title: 'release_ship main', always: true}, run: () => ({shipped: true})},
+          release_window: {run: () => ({window: 'noon to two'})},
+        },
+      }),
+    )
     const outside = engine.outside({client: 'conciv-test', session: PANE_SESSION})
     const shipReply = outside.call('release_ship', {branch: 'main'})
     await mountShell({engine, initialEntries: [SESSION_ADDRESS]})

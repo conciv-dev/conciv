@@ -4,7 +4,7 @@ import {render, screen, within} from '@solidjs/testing-library'
 import userEvent from '@testing-library/user-event'
 import {test, TestLLM} from '@conciv/backend-test-utils'
 import {renderTestApp} from '@internal/frontend-test-utils/app'
-import {builtins} from '@internal/plugin-page/builtins'
+import {pageTestPlugin} from '@internal/plugin-page/test-utils'
 import {boardCall, insertComment, nextWrite, seedComments, showBoard, WHITEBOARD} from '../utils/board-comment.js'
 
 describe('the agent draws on the open canvas', () => {
@@ -386,7 +386,7 @@ describe('the user comments on an element of the page', () => {
     const room = engine.session.id
     await renderTestApp({
       engine,
-      plugins: [builtins[0]],
+      plugins: [pageTestPlugin],
       initialEntries: [`/panel/${room}?open=true`],
     })
     render(() => (

@@ -9,7 +9,8 @@ import * as PluginModule from './module.js'
 import {pluginHostErrors} from '@conciv/errors'
 import * as SdkPlugins from './sdk.js'
 import * as PluginUpdate from './update.js'
-import {Log, LogSettings, unit} from '@internal/log'
+import {Log} from '@internal/log'
+import {LogSettings, unit} from '@internal/log/server'
 
 export interface Builtins {
   readonly pre: readonly Plugin.Generation[]
