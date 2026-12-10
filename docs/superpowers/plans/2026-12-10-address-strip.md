@@ -36,15 +36,19 @@ recommendations, and a different answer changes Tasks 1 and 3 before work starts
 
 ## Review Focus
 
-1. Row-size corrections while the reader scrolls (rows above measured late): no strip movement, since they are the
+1. Older pages loading while the reader scrolls up near the start: the virtualizer's size correction moves
+   `scrollTop` thousands of px forward while `readerInput` is still `touched`. Read raw, that is a big `forward`
+   delta that collapses the bar mid scroll-up (against decisions 4 and 25). The store's `travel` excludes every own
+   write (Task 1 Step 3); pinned in Task 2 (scroll up until older pages load: the bar stays full).
+2. Row-size corrections while the reader scrolls (rows above measured late): no strip movement, since they are the
    thread's own writes. Pinned in Task 1, step "wheel down part way".
-2. The bar's own height change fed back as scroll: the compensation write must never come back as a reader delta, or
+3. The bar's own height change fed back as scroll: the compensation write must never come back as a reader delta, or
    the bar runs away. Pinned in Task 1 (the bar shrinks by exactly the wheel distance, not twice).
-3. A stream that follows the end while the bar is a strip: the strip stays, then opens when the end is reached.
+4. A stream that follows the end while the bar is a strip: the strip stays, then opens when the end is reached.
    Pinned in Task 2.
-4. Opening a header popover or renaming while the bar is mid-collapse: the bar opens and holds. Pinned in Task 3
+5. Opening a header popover or renaming while the bar is mid-collapse: the bar opens and holds. Pinned in Task 3
    (rename step).
-5. Switching session while a strip: the new session opens full. Pinned in Task 4.
+6. Switching session while a strip: the new session opens full. Pinned in Task 4.
 
 ---
 
@@ -78,7 +82,7 @@ Throwaway, uncommitted, in `../aidx-strip`. Before Task 1, because its answer pi
 - Produces, ui-kit-chat (exported from `ui-kit-chat.tsx` with the existing viewport exports):
   ```ts
   export type ReaderScroll = {
-    readonly offset: number
+    readonly travel: number // the reader's own scroll travel: scrollOffset minus every own write
     readonly direction: 'forward' | 'backward' | null
     readonly scrolling: boolean
   }
@@ -149,12 +153,15 @@ Throwaway, uncommitted, in `../aidx-strip`. Before Task 1, because its answer pi
 - [ ] **Step 2: Run it, expect FAIL** — `pnpm vitest run test/e2e/address-strip.e2e.test.tsx` in
       `packages/frontend-defaults`: the bar height stays `full`.
 
-- [ ] **Step 3: ui-kit-chat state.** The virtualizer's `onChange` (already wired to `update()`) also writes
-      `{offset: instance.scrollOffset, direction: instance.scrollDirection, scrolling: instance.isScrolling}` into a
-      store, but only while `readerInput` is `touched | holding | aiming-at-end`; the thread's own writes (`landAt`,
-      `glideToEnd`, following a stream, `scrollToFn` corrections) leave it as it is, except that `scrolling: false`
-      (settle) is always written. `absorb(pixels)` is an own write of `scrollTop - pixels`. `Root` puts
-      `readerScroll` and `absorb` in the context value.
+- [ ] **Step 3: ui-kit-chat state.** The thread keeps a running total of its own writes while the reader scrolls:
+      `scrollToFn` adds each `correction` (`options.adjustments`, rows resizing above the viewport, older pages
+      loading) and `absorb(pixels)` adds its `-pixels`. The virtualizer's `onChange` (already wired to `update()`)
+      writes `{travel: instance.scrollOffset - ownWrites, direction, scrolling: instance.isScrolling}` into a store,
+      only while `readerInput` is `touched | holding | aiming-at-end`; `direction` comes from the sign of the change
+      in `travel`, never from `instance.scrollDirection` (which a correction flips). A correction therefore moves
+      neither `travel` nor `direction`. The other own writes (`landAt`, `glideToEnd`, following a stream) leave the
+      store as it is, except that `scrolling: false` (settle) is always written. `absorb(pixels)` is an own write of
+      `scrollTop - pixels`. `Root` puts `readerScroll` and `absorb` in the context value.
 
 - [ ] **Step 4: Hand the thread up.** `createPaneSession` holds the slot (`createStore` of one field); `PaneProvider` (pop-out and quick panes) gets the same two fields. In `chat-pane.tsx`, inside `<Thread>`,
       a component reads `useThreadViewport()` and calls `pane.showChatThread(viewport)`.
@@ -163,7 +170,7 @@ Throwaway, uncommitted, in `../aidx-strip`. Before Task 1, because its answer pi
       only with no holds; a negative delta goes to 0 (decision 3, "even a little"); `settled` snaps (`< 0.5` to 0, else
       1); `reached-bottom` / `reset` go to 0 and drop `click`; `held` records `before` (on hover/focus)
       and forces 0; `released` of the last hover/focus hold returns to `before`. `useAddressStrip` feeds it from
-      `thread().readerScroll()` (a `createMemo` that keeps the previous offset: `scrolled` with the offset difference
+      `thread().readerScroll()` (a `createMemo` that keeps the previous `travel`: `scrolled` with the `travel` difference
       while `scrolling`, `settled` when `scrolling` turns false) and `isAtBottom()`, and after each change calls
       `thread().absorb(previousHeight - nextHeight)` so the content moves only with the wheel.
 
@@ -200,6 +207,12 @@ Throwaway, uncommitted, in `../aidx-strip`. Before Task 1, because its answer pi
   engine.reply(FakeLLM.text('A streamed answer'))
   await sendFromElsewhere(engine, 'One more question')
   expect(await screen.findByText('A streamed answer')).toBeVisible()
+  await expect.element(rename).toBeVisible()
+  // scroll up into history until older pages load: the size correction is the thread's own write, the bar stays full
+  await wheel({at: log, deltaY: 40})
+  await expect.element(rename).not.toBeVisible()
+  await browserInput.keyboard('{Home}') // reader input; reaches the start, older pages load (pane.e2e.test.tsx:96-98)
+  expect(await screen.findByRole('article', {name: 'You: Question 1'})).toBeVisible()
   await expect.element(rename).toBeVisible()
   // from a strip in history, Latest glides down: the strip stays until it arrives, then opens
   await wheel({at: log, deltaY: -1500})
