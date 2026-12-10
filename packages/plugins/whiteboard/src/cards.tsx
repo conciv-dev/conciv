@@ -65,13 +65,13 @@ function failureMessage(failure: Failure): string {
 }
 
 const VALUE_TONE: Record<FieldTone, string> = {
-  default: 'text-chat-target',
-  danger: 'text-chat-danger-text',
+  default: 'color-base',
+  danger: 'color-error',
 }
 
 const OP_TAG_TONE: Record<FieldTone, string> = {
-  default: 'text-chat-microlabel',
-  danger: 'text-chat-danger-text',
+  default: 'color-faint',
+  danger: 'color-error',
 }
 
 const MICROLABEL = 'text-chat-micro font-chat-mono uppercase tracking-wider'
@@ -83,9 +83,7 @@ function FieldRows(props: {rows: Field[]}): JSX.Element {
         <For each={props.rows}>
           {(field) => (
             <div class="flex gap-2 min-w-0 items-baseline">
-              <span class={`${MICROLABEL} text-chat-microlabel leading-4.5 flex-none w-20 truncate`}>
-                {field.label}
-              </span>
+              <span class={`${MICROLABEL} color-faint leading-4.5 flex-none w-20 truncate`}>{field.label}</span>
               <span
                 class={`text-chat-sm font-chat-mono flex-1 min-w-0 truncate ${VALUE_TONE[field.tone ?? 'default']}`}
               >
@@ -445,7 +443,7 @@ const COMMENT_DESTRUCTIVE: ReadonlyArray<string> = ['resolve', 'delete']
 
 const CLOCK_FORMAT = new Intl.DateTimeFormat(undefined, {hour: 'numeric', minute: '2-digit'})
 
-const THREAD_TEXT = 'text-chat-sm text-chat-text-2 min-w-0 break-words'
+const THREAD_TEXT = 'text-chat-sm color-muted min-w-0 break-words'
 
 function readCommentOperation(name: string): string {
   if (name === PIN_TOOL) return 'pin'
@@ -505,18 +503,18 @@ function ThreadRows(props: {rows: CommentRow[]}): JSX.Element {
           {(row) => (
             <div class="flex flex-col gap-0.5 min-w-0">
               <div class="text-chat-micro leading-4 font-chat-mono flex gap-1.5 min-w-0 items-baseline">
-                <span class="text-chat-dim flex-none">{authorLabel(row)}</span>
+                <span class="color-faint flex-none">{authorLabel(row)}</span>
                 <Show when={row.createdAt}>
-                  {(createdAt) => <span class="text-chat-faint flex-none">{CLOCK_FORMAT.format(createdAt())}</span>}
+                  {(createdAt) => <span class="color-faint flex-none">{CLOCK_FORMAT.format(createdAt())}</span>}
                 </Show>
                 <Show when={row.status}>
-                  {(status) => <span class="text-chat-microlabel tracking-wider flex-none uppercase">{status()}</span>}
+                  {(status) => <span class="color-faint tracking-wider flex-none uppercase">{status()}</span>}
                 </Show>
               </div>
               <Show when={readText(row.parts)}>{(text) => <p class={THREAD_TEXT}>{text()}</p>}</Show>
               <Show when={readAnchor(row)}>
                 {(target) => (
-                  <p class="text-chat-micro text-chat-target leading-4 font-chat-mono min-w-0 truncate">{target()}</p>
+                  <p class="text-chat-micro color-base leading-4 font-chat-mono min-w-0 truncate">{target()}</p>
                 )}
               </Show>
             </div>
