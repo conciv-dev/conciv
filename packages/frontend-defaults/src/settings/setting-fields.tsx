@@ -65,7 +65,7 @@ function SkinPreview(props: {name: SkinName}): JSX.Element {
   return (
     <div class={`${SKIN_PREVIEW} ${skinClassName(props.name)}`} aria-hidden="true">
       <div class={`${SKIN_BAR} w-3/5 bg-chat-border-strong`} />
-      <div class={`${SKIN_BAR} w-[85%] bg-chat-border`} />
+      <div class={`${SKIN_BAR} w-5/6 bg-chat-border`} />
       <div class={`${SKIN_BAR} mt-auto w-6 bg-chat-accent`} />
     </div>
   )
