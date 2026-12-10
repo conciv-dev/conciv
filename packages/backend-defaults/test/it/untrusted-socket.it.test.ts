@@ -1,13 +1,15 @@
+import {makeBrowserEngineConnection, makeEngineRpcClient} from '@conciv/client'
 import {describe, expect} from 'vitest'
 import {z} from 'zod'
 import {test} from '../utils/engine-test.js'
 
 describe('untrusted socket', () => {
-  test('a browser that has not logged in may call only the login procedures, an agent sees its page as one to authorize and cannot act in it, the page is gone once it closes or logs in, and the browser may call everything once it logs in', async ({
+  test('a browser that has not logged in may call only the login procedures, an agent sees its page as one to authorize and cannot act in it, the page is gone once it closes or logs in, the browser may call everything once it logs in, and a browser holding a token from an earlier engine is asked to log in rather than told the engine is unreachable, and may call everything once it logs in with the printed code', async ({
     createEngine,
     untrusted,
     mcpAgent,
   }) => {
+    const earlier = await createEngine()
     const about = {href: 'http://localhost:5173/about', title: 'About us'}
     const pricing = {href: 'http://localhost:5173/pricing', title: 'Pricing'}
     const engine = await createEngine()
@@ -47,5 +49,16 @@ describe('untrusted socket', () => {
     expect(await listedTabs({})).toEqual([])
     await expect(browser.rpc.sessions.list({})).resolves.toMatchObject({sessions: expect.any(Array)})
     await expect(browser.rpc.auth.issueCode()).rejects.toMatchObject({code: 'FORBIDDEN'})
+
+    const restarted = makeBrowserEngineConnection(engine.address.apiBase, {
+      tokenSource: () => Promise.resolve(earlier.address.token),
+    })
+    expect(await restarted.trust.requestTrust()).toBe(false)
+    expect(restarted.trust.status()).toBe('revoked')
+    expect(await restarted.trust.requestTrustWithCode(await engine.loginCode())).toEqual({token: expect.any(String)})
+    await expect(makeEngineRpcClient(() => restarted).sessions.list({})).resolves.toMatchObject({
+      sessions: expect.any(Array),
+    })
+    restarted.dispose()
   })
 })
