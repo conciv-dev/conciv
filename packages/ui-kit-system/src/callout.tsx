@@ -32,6 +32,10 @@ const TONE: Record<CalloutTone, ToneStyle> = {
   },
 }
 
+export function calloutIcon(tone: CalloutTone): Pick<ToneStyle, 'glyph' | 'icon'> {
+  return TONE[tone]
+}
+
 function defaultTone(): CalloutTone {
   return 'info'
 }

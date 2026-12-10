@@ -31,3 +31,32 @@ export const Default: Story = {
     await waitFor(() => expect(c.queryByText('Session compacted')).toBeNull())
   },
 }
+
+export const Status: Story = {
+  render: () => {
+    const toaster = createToaster({placement: 'bottom-end', overlap: false, gap: 12})
+    return (
+      <div>
+        <Button
+          onClick={() => {
+            toaster.create({
+              title: 'Figma is connected',
+              description: 'The agent can read your frames.',
+              type: 'success',
+            })
+            toaster.create({title: 'Could not start the session', description: 'The engine stopped.', type: 'error'})
+          }}
+        >
+          Notify
+        </Button>
+        <Toast.Toaster toaster={toaster} />
+      </div>
+    )
+  },
+  play: async ({canvasElement}) => {
+    const c = within(canvasElement)
+    await userEvent.click(c.getByText('Notify'))
+    await waitFor(() => expect(c.getByText('Figma is connected')).toBeVisible())
+    await waitFor(() => expect(c.getByText('Could not start the session')).toBeVisible())
+  },
+}

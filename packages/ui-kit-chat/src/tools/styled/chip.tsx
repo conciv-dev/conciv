@@ -2,6 +2,8 @@ import {Show, splitProps, type JSX} from 'solid-js'
 import {cva} from 'class-variance-authority'
 import {CLIP_REVEAL, createClipReveal, revealTriggerProps, Tooltip} from '@conciv/ui-kit-system'
 
+const ACCENT = 'bg-primary-soft border border-transparent color-primary'
+
 const chip = cva(
   'inline-flex min-w-0 items-center overflow-hidden text-ellipsis whitespace-nowrap leading-none rounded-chat-pill font-chat-mono text-chat-xs',
   {
@@ -22,18 +24,15 @@ const chip = cva(
       },
     },
     compoundVariants: [
+      {kind: 'field', tone: ['neutral', 'accent'], class: ACCENT},
+      {kind: 'pill', tone: 'accent', class: ACCENT},
       {
-        kind: 'field',
-        tone: ['neutral', 'accent'],
-        class: 'bg-primary-soft border border-transparent color-primary',
-      },
-      {
-        kind: 'field',
+        kind: ['field', 'pill'],
         tone: 'success',
         class: 'bg-success-soft border border-transparent color-success',
       },
       {
-        kind: 'field',
+        kind: ['field', 'pill'],
         tone: 'danger',
         class: 'bg-error-soft border border-transparent color-error',
       },
@@ -41,21 +40,6 @@ const chip = cva(
         kind: 'pill',
         tone: 'neutral',
         class: 'bg-sunken border border-base color-muted',
-      },
-      {
-        kind: 'pill',
-        tone: 'accent',
-        class: 'bg-primary-soft border border-transparent color-primary',
-      },
-      {
-        kind: 'pill',
-        tone: 'success',
-        class: 'bg-success-soft border border-transparent color-success',
-      },
-      {
-        kind: 'pill',
-        tone: 'danger',
-        class: 'bg-error-soft border border-transparent color-error',
       },
     ],
     defaultVariants: {kind: 'field', tone: 'neutral', compact: false},
