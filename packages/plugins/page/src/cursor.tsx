@@ -85,8 +85,6 @@ const CURSOR_LAYER = 10000
 const CURSOR_SIZE = 'calc(var(--chat-space) * 8)'
 const SPACING_1 = 'var(--chat-space)'
 const SPACING_2 = 'calc(var(--chat-space) * 2)'
-const DURATION_SLOW = '300ms'
-const DURATION_NORMAL = '200ms'
 const EASE_OUT = 'var(--chat-ease)'
 const EASE_IN_OUT = 'var(--chat-ease-in-out)'
 
@@ -155,10 +153,10 @@ export const SIMULATOR_CSS = `
   border-radius: 50%;
 }
 .${CURSOR_CLASS}.${CLICKING_CLASS} .${RIPPLE_CLASS}::after {
-  animation: cv-sim-ripple ${DURATION_SLOW} ${EASE_OUT} forwards;
+  animation: cv-sim-ripple 300ms ${EASE_OUT} forwards;
 }
 .${CURSOR_CLASS}.${SHAKE_CLASS} {
-  animation: cv-sim-shake ${DURATION_NORMAL} ${EASE_IN_OUT};
+  animation: cv-sim-shake 200ms ${EASE_IN_OUT};
 }
 @media (prefers-reduced-motion: reduce) {
   .${CURSOR_CLASS}.${SHAKE_CLASS} {
