@@ -289,7 +289,7 @@ function GalleryFigure(props: GalleryProps): JSX.Element {
         />
       </Show>
       <figcaption style={captionStyle}>
-        <span class="text-chat-text-muted" style={subpathStyle}>
+        <span class="color-faint" style={subpathStyle}>
           {effectSubpath(props.effect)}
         </span>
         <span>{EFFECTS[props.effect].summary}</span>
@@ -313,7 +313,7 @@ function CompoundFigure(): JSX.Element {
         </Mascot>
       </span>
       <figcaption style={captionStyle}>
-        <span class="text-chat-text-muted" style={subpathStyle}>
+        <span class="color-faint" style={subpathStyle}>
           {COMPOUND_USAGE}
         </span>
         <span>
@@ -330,13 +330,13 @@ function MascotIndex(): JSX.Element {
     <article style={{...sectionStyle, gap: '32px'}}>
       <div style={rowStyle}>
         <h1 style={titleStyle}>conciv mascot</h1>
-        <p class="text-chat-text" style={summaryStyle}>
+        <p class="color-base" style={summaryStyle}>
           A rigged pixel robot: three layers a host renders, three controllers that drive them, and{' '}
           <strong>{effectCountLabel(EFFECT_NAMES.length)}</strong> that ride the antenna tip while work is in flight.
         </p>
       </div>
       <section style={sectionStyle}>
-        <h2 class="text-chat-text-muted" style={headingStyle}>
+        <h2 class="color-faint" style={headingStyle}>
           Parts
         </h2>
         <dl style={listStyle}>
@@ -344,7 +344,7 @@ function MascotIndex(): JSX.Element {
             {(part) => (
               <div style={rowStyle}>
                 <dt style={termStyle}>{part.name}</dt>
-                <dd class="text-chat-text" style={summaryStyle}>
+                <dd class="color-base" style={summaryStyle}>
                   {part.summary}
                 </dd>
               </div>
@@ -353,10 +353,10 @@ function MascotIndex(): JSX.Element {
         </dl>
       </section>
       <section style={sectionStyle}>
-        <h2 class="text-chat-text-muted" style={headingStyle}>
+        <h2 class="color-faint" style={headingStyle}>
           Effects
         </h2>
-        <p class="text-chat-text" style={summaryStyle}>
+        <p class="color-base" style={summaryStyle}>
           Each effect is its own subpath entry, so a consumer bundles only the one it mounts.
         </p>
         <dl style={listStyle}>
@@ -364,7 +364,7 @@ function MascotIndex(): JSX.Element {
             {(name) => (
               <div style={rowStyle}>
                 <dt style={{...termStyle, ...subpathStyle}}>{effectSubpath(name)}</dt>
-                <dd class="text-chat-text" style={summaryStyle}>
+                <dd class="color-base" style={summaryStyle}>
                   {EFFECTS[name].summary}
                 </dd>
               </div>
@@ -373,7 +373,7 @@ function MascotIndex(): JSX.Element {
         </dl>
       </section>
       <section style={sectionStyle}>
-        <h2 class="text-chat-text-muted" style={headingStyle}>
+        <h2 class="color-faint" style={headingStyle}>
           Entries
         </h2>
         <dl style={listStyle}>
@@ -381,7 +381,7 @@ function MascotIndex(): JSX.Element {
             {(wrapper) => (
               <div style={rowStyle}>
                 <dt style={{...termStyle, ...subpathStyle}}>{wrapper.subpath}</dt>
-                <dd class="text-chat-text" style={summaryStyle}>
+                <dd class="color-base" style={summaryStyle}>
                   {wrapper.summary}
                 </dd>
               </div>
