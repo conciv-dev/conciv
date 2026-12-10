@@ -63,3 +63,5 @@ have such messages that shift the layout". It comes from `PanelNotices`
     under what `run` opens (a dialog opened over the open card was closed with it).
 20. **Settings opened from the eye closes back to where you were (2026-12-10),** like the address bar's Settings
     button (`from`).
+21. **Every status icon has the hover background of the bar's other icon buttons, always (2026-12-10),** like the
+    Connection button next to it (`SITE` in `address-bar.tsx`), not only while the group is dealt out.
