@@ -4,7 +4,7 @@ import {createStore} from 'solid-js/store'
 import {FieldShell} from './field-shell.js'
 import {TagsInput} from './tags-input.js'
 
-const meta: Meta = {title: 'ui-kit-system/TagsInput'}
+const meta: Meta = {title: 'ui-kit-system/TagsInput', tags: ['visual']}
 export default meta
 type Story = StoryObj
 

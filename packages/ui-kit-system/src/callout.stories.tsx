@@ -4,7 +4,7 @@ import Lock from 'lucide-solid/icons/lock'
 import {Button} from './button.js'
 import {Callout} from './callout.js'
 
-const meta: Meta = {title: 'ui-kit-system/Callout'}
+const meta: Meta = {title: 'ui-kit-system/Callout', tags: ['visual']}
 export default meta
 type Story = StoryObj
 

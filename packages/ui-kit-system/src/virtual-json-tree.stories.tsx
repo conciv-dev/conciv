@@ -5,6 +5,7 @@ import {VirtualJsonTree} from './virtual-json-tree.js'
 
 const meta: Meta<typeof VirtualJsonTree> = {
   title: 'ui-kit-system/VirtualJsonTree',
+  tags: ['visual'],
   component: VirtualJsonTree,
 }
 export default meta

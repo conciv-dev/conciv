@@ -4,7 +4,7 @@ import {createStore} from 'solid-js/store'
 import {FieldShell} from './field-shell.js'
 import {RadioCards} from './radio-cards.js'
 
-const meta: Meta = {title: 'ui-kit-system/RadioCards'}
+const meta: Meta = {title: 'ui-kit-system/RadioCards', tags: ['visual']}
 export default meta
 type Story = StoryObj
 

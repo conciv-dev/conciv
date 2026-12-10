@@ -5,7 +5,7 @@ import {FieldShell} from './field-shell.js'
 import {PasswordInput} from './password-input.js'
 import {storyErrors} from '@conciv/errors'
 
-const meta: Meta = {title: 'ui-kit-system/PasswordInput'}
+const meta: Meta = {title: 'ui-kit-system/PasswordInput', tags: ['visual']}
 export default meta
 type Story = StoryObj
 

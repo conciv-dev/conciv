@@ -10,7 +10,7 @@ import X from 'lucide-solid/icons/x'
 import {FloatingPanel, useFloatingPanel} from './floating-panel.js'
 import {LayerPortal} from './layer-portal.js'
 
-const meta: Meta = {title: 'ui-kit-system/FloatingPanel'}
+const meta: Meta = {title: 'ui-kit-system/FloatingPanel', tags: ['visual']}
 export default meta
 type Story = StoryObj
 

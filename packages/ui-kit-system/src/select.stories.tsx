@@ -7,7 +7,7 @@ import ChevronDown from 'lucide-solid/icons/chevron-down'
 import {FieldShell} from './field-shell.js'
 import {createListCollection, Select} from './select.js'
 
-const meta: Meta = {title: 'ui-kit-system/Select'}
+const meta: Meta = {title: 'ui-kit-system/Select', tags: ['visual']}
 export default meta
 type Story = StoryObj
 

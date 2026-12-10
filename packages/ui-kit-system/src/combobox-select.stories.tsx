@@ -5,7 +5,7 @@ import {Button} from './button.js'
 import {ComboboxSelect} from './combobox-select.js'
 import {FieldShell} from './field-shell.js'
 
-const meta: Meta = {title: 'ui-kit-system/ComboboxSelect'}
+const meta: Meta = {title: 'ui-kit-system/ComboboxSelect', tags: ['visual']}
 export default meta
 type Story = StoryObj
 

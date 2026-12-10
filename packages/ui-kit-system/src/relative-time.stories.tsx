@@ -2,7 +2,7 @@ import type {Meta, StoryObj} from 'storybook-solidjs-vite'
 import {expect, waitFor, within} from 'storybook/test'
 import {RelativeTime} from './relative-time.js'
 
-const meta: Meta<typeof RelativeTime> = {title: 'ui-kit-system/RelativeTime', component: RelativeTime}
+const meta: Meta<typeof RelativeTime> = {title: 'ui-kit-system/RelativeTime', tags: ['visual'], component: RelativeTime}
 export default meta
 type Story = StoryObj<typeof RelativeTime>
 
@@ -16,6 +16,7 @@ export const HoursAgo: Story = {
 }
 
 export const JustNow: Story = {
+  tags: ['!visual'],
   args: {value: ago(-500)},
   play: async ({canvasElement}) => {
     await waitFor(() => expect(within(canvasElement).getByText(/now/i)).toBeInTheDocument())

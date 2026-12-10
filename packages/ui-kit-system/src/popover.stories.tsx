@@ -2,7 +2,7 @@ import type {Meta, StoryObj} from 'storybook-solidjs-vite'
 import {expect, within, userEvent, waitFor} from 'storybook/test'
 import {Popover} from './popover.js'
 
-const meta: Meta = {title: 'ui-kit-system/Popover'}
+const meta: Meta = {title: 'ui-kit-system/Popover', tags: ['visual']}
 export default meta
 type Story = StoryObj
 
@@ -13,7 +13,7 @@ export const Default: Story = {
       <Popover.Positioner>
         <Popover.Content class="p-4 w-60">
           <Popover.Title class="text-[0.8125rem] text-chat-text-hi font-chat">Assistant</Popover.Title>
-          <Popover.Description class="text-[0.75rem] text-chat-text-2 mt-1">
+          <Popover.Description class="text-[0.75rem] mt-1 text-chat-text-2">
             Ask anything about the running app.
           </Popover.Description>
         </Popover.Content>

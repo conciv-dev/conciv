@@ -3,7 +3,7 @@ import type {Meta, StoryObj} from 'storybook-solidjs-vite'
 import {expect, within, userEvent, waitFor} from 'storybook/test'
 import {Swap} from './swap.js'
 
-const meta: Meta = {title: 'ui-kit-system/Swap'}
+const meta: Meta = {title: 'ui-kit-system/Swap', tags: ['visual']}
 export default meta
 type Story = StoryObj
 

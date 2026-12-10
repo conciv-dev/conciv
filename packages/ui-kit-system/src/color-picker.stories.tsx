@@ -5,7 +5,7 @@ import {ColorPicker} from './color-picker.js'
 import {FieldShell} from './field-shell.js'
 import {storyErrors} from '@conciv/errors'
 
-const meta: Meta = {title: 'ui-kit-system/ColorPicker'}
+const meta: Meta = {title: 'ui-kit-system/ColorPicker', tags: ['visual']}
 export default meta
 type Story = StoryObj
 

@@ -5,7 +5,7 @@ import {useFilter} from '@ark-ui/solid/locale'
 import {useListCollection} from '@ark-ui/solid/combobox'
 import {Combobox} from './combobox.js'
 
-const meta: Meta<typeof Combobox.Root> = {title: 'ui-kit-system/Combobox', component: Combobox.Root}
+const meta: Meta<typeof Combobox.Root> = {title: 'ui-kit-system/Combobox', tags: ['visual'], component: Combobox.Root}
 export default meta
 type Story = StoryObj<typeof Combobox.Root>
 
@@ -28,7 +28,7 @@ function Demo() {
     <Combobox.Root openOnClick collection={collection()} onInputValueChange={(d) => filter(d.inputValue)} class="w-64">
       <Combobox.Control class="relative">
         <Combobox.Input
-          class="text-chat-text font-chat px-3 border border-chat-line-2 rounded-chat-surface-md bg-chat-fill h-8 w-full [outline:none]"
+          class="[outline:none] text-chat-text font-chat px-3 border border-chat-line-2 rounded-chat-surface-md bg-chat-fill h-8 w-full"
           placeholder="Pick a model"
         />
       </Combobox.Control>

@@ -6,7 +6,7 @@ import {FieldShell} from './field-shell.js'
 import {Switch} from './switch.js'
 import {storyErrors} from '@conciv/errors'
 
-const meta: Meta = {title: 'ui-kit-system/Switch'}
+const meta: Meta = {title: 'ui-kit-system/Switch', tags: ['visual']}
 export default meta
 type Story = StoryObj
 

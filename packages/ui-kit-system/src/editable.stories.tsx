@@ -3,7 +3,7 @@ import {expect, within, userEvent, waitFor} from 'storybook/test'
 import Pencil from 'lucide-solid/icons/pencil'
 import {Editable} from './editable.js'
 
-const meta: Meta = {title: 'ui-kit-system/Editable'}
+const meta: Meta = {title: 'ui-kit-system/Editable', tags: ['visual']}
 export default meta
 type Story = StoryObj
 

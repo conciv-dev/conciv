@@ -4,7 +4,7 @@ import {expect, userEvent, waitFor, within} from 'storybook/test'
 import {ClipboardCopyButton} from './clipboard-copy-button.js'
 import {storyErrors} from '@conciv/errors'
 
-const meta: Meta = {title: 'ui-kit-system/ClipboardCopyButton'}
+const meta: Meta = {title: 'ui-kit-system/ClipboardCopyButton', tags: ['visual']}
 export default meta
 type Story = StoryObj
 

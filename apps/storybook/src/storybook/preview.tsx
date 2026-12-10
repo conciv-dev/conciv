@@ -6,6 +6,15 @@ import 'virtual:uno.css'
 
 trackFocusVisible()
 
+export const themes = {
+  light: 'light',
+  dark: 'dark',
+  system: '',
+  'light terminal': 'light chat-skin-terminal',
+  'dark terminal': 'dark chat-skin-terminal',
+  'system terminal': 'chat-skin-terminal',
+}
+
 const preview: Preview = {
   parameters: {
     controls: {matchers: {color: /(background|color)$/i, date: /Date$/i}},
@@ -14,14 +23,7 @@ const preview: Preview = {
   },
   decorators: [
     withThemeByClassName({
-      themes: {
-        light: 'light',
-        dark: 'dark',
-        system: '',
-        'light terminal': 'light chat-skin-terminal',
-        'dark terminal': 'dark chat-skin-terminal',
-        'system terminal': 'chat-skin-terminal',
-      },
+      themes,
       defaultTheme: 'dark',
     }),
     (Story) => (

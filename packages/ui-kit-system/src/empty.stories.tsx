@@ -6,7 +6,7 @@ import Sparkles from 'lucide-solid/icons/sparkles'
 import {Button} from './button.js'
 import {Empty} from './empty.js'
 
-const meta: Meta = {title: 'ui-kit-system/Empty'}
+const meta: Meta = {title: 'ui-kit-system/Empty', tags: ['visual']}
 export default meta
 type Story = StoryObj
 

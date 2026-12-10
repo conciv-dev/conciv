@@ -4,7 +4,7 @@ import {createSignal} from 'solid-js'
 import X from 'lucide-solid/icons/x'
 import {Button} from './button.js'
 
-const meta: Meta<typeof Button> = {title: 'ui-kit-system/Button', component: Button}
+const meta: Meta<typeof Button> = {title: 'ui-kit-system/Button', tags: ['visual'], component: Button}
 export default meta
 type Story = StoryObj<typeof Button>
 

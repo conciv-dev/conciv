@@ -1,6 +1,6 @@
 import {onMount, type JSX} from 'solid-js'
 import type {Meta, StoryObj} from 'storybook-solidjs-vite'
-import {expect, within, userEvent, waitFor} from 'storybook/test'
+import {expect, within, userEvent, waitFor, spyOn} from 'storybook/test'
 import {createChat} from '@conciv/client/chat'
 import type {ChatMessage} from '@conciv/types/chat-message-types'
 import {ChatProvider} from '../store/chat-context.js'
@@ -21,7 +21,7 @@ const REPLY: ChatMessage = {
 
 function AssistantMessage(): JSX.Element {
   return (
-    <Message.Root class="flex flex-col gap-1 [color:var(--chat-text)] self-start">
+    <Message.Root class="[color:var(--chat-text)] flex flex-col gap-1 self-start">
       <Message.Parts />
       <AssistantActionBar />
     </Message.Root>
@@ -32,7 +32,7 @@ function Frame(): JSX.Element {
   const chat = createChat({threadId: 'action-bar', connection: storyConnection()})
   onMount(() => chat.setMessages([REPLY]))
   return (
-    <div class="p-3 w-96 [background:var(--chat-bg)]">
+    <div class="[background:var(--chat-bg)] p-3 w-96">
       <ChatProvider chat={chat}>
         <Thread.Root>
           <Thread.Viewport>
@@ -45,6 +45,12 @@ function Frame(): JSX.Element {
 }
 
 export const CopyAndExport: Story = {
+  beforeEach: () => {
+    const refusedWrite = spyOn(navigator.clipboard, 'writeText').mockRejectedValue(
+      new DOMException('Document is not focused.', 'NotAllowedError'),
+    )
+    return () => refusedWrite.mockRestore()
+  },
   render: () => <Frame />,
   play: async ({canvasElement}) => {
     const c = within(canvasElement)
