@@ -42,7 +42,7 @@ function renderDevtoolTitle(id: Devtool): JSX.Element {
   const Icon = product.icon
   return (
     <span class="inline-flex gap-2 items-center">
-      <Icon aria-hidden="true" class="text-chat-text-3 shrink-0 size-4" />
+      <Icon aria-hidden="true" class="color-faint shrink-0 size-4" />
       {product.name}
     </span>
   )
