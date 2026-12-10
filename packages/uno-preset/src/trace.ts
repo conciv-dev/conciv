@@ -8,15 +8,15 @@ const ROW_GAP = 'var(--spacing)'
 const BELOW_ROW_GAP = `bottom-[calc(-1*${ROW_GAP})]`
 
 const JOIN_ABOVE =
-  'before:content-empty before:absolute before:bottom-full before:start-chat-mark before:w-px before:bg-chat-glyph before:pointer-events-none'
+  'before:content-empty before:absolute before:bottom-full before:start-chat-mark before:w-px before:[background-color:var(--chat-border-strong)] before:pointer-events-none'
 
-const RAIL_LINE = 'before:w-px before:bg-chat-glyph before:pointer-events-none'
+const RAIL_LINE = 'before:w-px before:[background-color:var(--chat-border-strong)] before:pointer-events-none'
 
-const RAIL_CARD = `relative [--rail-at:calc(var(--chat-trace-gutter)/2+var(--chat-text-md)*0.625*var(--optical-scale,1)+1px)] before:content-empty before:absolute before:start-[${HALF_GUTTER}] before:border-solid before:border-s before:border-chat-glyph before:pointer-events-none`
+const RAIL_CARD = `relative [--rail-at:calc(var(--chat-trace-gutter)/2+var(--chat-text-md)*0.625*var(--optical-scale,1)+1px)] before:content-empty before:absolute before:start-[${HALF_GUTTER}] before:border-solid before:border-s before:border-strong before:pointer-events-none`
 
 const RAIL_CARD_JOINED = `${RAIL_CARD} before:top-[calc(-1*var(--chat-turn-gap))]`
 
-const RAIL_CARD_TICK = `after:content-empty after:absolute after:top-[var(--rail-at)] after:start-[calc(var(--chat-trace-gutter)/2+1px)] after:w-[calc(var(--chat-trace-content)-var(--chat-trace-gutter)/2-1px)] after:h-px after:bg-chat-glyph after:pointer-events-none`
+const RAIL_CARD_TICK = `after:content-empty after:absolute after:top-[var(--rail-at)] after:start-[calc(var(--chat-trace-gutter)/2+1px)] after:w-[calc(var(--chat-trace-content)-var(--chat-trace-gutter)/2-1px)] after:h-px after:[background-color:var(--chat-border-strong)] after:pointer-events-none`
 
 const RUN_TRAVEL =
   '[transition:translate_var(--rail-travel,var(--chat-duration-slow))_var(--chat-ease)] motion-reduce:transition-none'
@@ -25,15 +25,15 @@ const RUN_WINDOW = 'absolute start-0 w-[var(--chat-trace-gutter)] h-[var(--rail-
 
 export const trace = {
   'rail-spine': `relative [--rail-tick:block] [--rail-elbow:none] before:content-empty before:absolute before:top-0 before:${BELOW_ROW_GAP} before:start-[${HALF_GUTTER}] ${RAIL_LINE}`,
-  'rail-rows': `[&>li]:relative [&>li]:[--rail-tick:block] [&>li]:[--rail-elbow:none] [&>li]:before:content-empty [&>li]:before:absolute [&>li]:before:top-0 [&>li]:before:${BELOW_ROW_GAP} [&>li]:before:start-[${HALF_GUTTER}] [&>li]:before:w-px [&>li]:before:bg-chat-glyph [&>li]:before:pointer-events-none`,
+  'rail-rows': `[&>li]:relative [&>li]:[--rail-tick:block] [&>li]:[--rail-elbow:none] [&>li]:before:content-empty [&>li]:before:absolute [&>li]:before:top-0 [&>li]:before:${BELOW_ROW_GAP} [&>li]:before:start-[${HALF_GUTTER}] [&>li]:before:w-px [&>li]:before:[background-color:var(--chat-border-strong)] [&>li]:before:pointer-events-none`,
   'rail-end':
     '[&>li:last-child]:before:hidden [&>li:last-child]:[--rail-tick:none] [&>li:last-child]:[--rail-elbow:block]',
-  'rail-mark': `before:content-empty before:absolute before:top-[var(--rail-at,50%)] before:start-[calc(var(--chat-trace-gutter)/2+1px)] before:w-[calc(var(--chat-trace-gutter)/2-1px)] before:h-px before:bg-chat-glyph before:pointer-events-none before:[display:var(--rail-tick,none)] after:content-empty after:absolute after:top-0 after:start-[${HALF_GUTTER}] after:w-[${HALF_GUTTER}] after:h-[calc(var(--rail-at,50%)+1px)] after:border-solid after:border-s after:border-b after:border-chat-glyph after:rounded-es-xs after:pointer-events-none after:[display:var(--rail-elbow,none)]`,
+  'rail-mark': `before:content-empty before:absolute before:top-[var(--rail-at,50%)] before:start-[calc(var(--chat-trace-gutter)/2+1px)] before:w-[calc(var(--chat-trace-gutter)/2-1px)] before:h-px before:[background-color:var(--chat-border-strong)] before:pointer-events-none before:[display:var(--rail-tick,none)] after:content-empty after:absolute after:top-0 after:start-[${HALF_GUTTER}] after:w-[${HALF_GUTTER}] after:h-[calc(var(--rail-at,50%)+1px)] after:border-solid after:border-s after:border-b after:border-strong after:rounded-es-xs after:pointer-events-none after:[display:var(--rail-elbow,none)]`,
   'gap-trace-row': `[gap:${ROW_GAP}]`,
   'pt-trace-row': `[padding-top:${ROW_GAP}]`,
   'trace-fold': `flex flex-col [row-gap:0] [transition:row-gap_${COLLAPSE_CLOSE_DURATION}_var(--chat-ease)] data-open:[row-gap:${ROW_GAP}] data-open:[transition-duration:${COLLAPSE_OPEN_DURATION}] motion-reduce:transition-none`,
   'trace-glide':
-    'absolute top-0 left-0 rounded-chat-sm bg-chat-accent-08 opacity-0 pointer-events-none [transition-property:opacity] [transition-duration:var(--chat-duration-normal)] ease-chat-expo motion-safe:[transition-property:translate,width,height,opacity]',
+    'absolute top-0 left-0 rounded-chat-sm bg-primary-soft opacity-0 pointer-events-none [transition-property:opacity] [transition-duration:var(--chat-duration-normal)] ease-chat-expo motion-safe:[transition-property:translate,width,height,opacity]',
   'trace-glide-area': '[&_[data-rail-line]:hover]:bg-transparent',
   'rail-reset': '[--rail-tick:none] [--rail-elbow:none]',
   'rail-at-half-gutter': `[--rail-at:${HALF_GUTTER}]`,
@@ -52,7 +52,7 @@ export const trace = {
   'min-w-trace-label': '[min-width:var(--chat-trace-label)]',
   'max-h-trace-clamp': '[max-height:var(--chat-trace-clamp)]',
   'max-h-trace-clamp-tall': '[max-height:var(--chat-trace-clamp-tall)]',
-  'clamp-fade-up': '[background:linear-gradient(to_top,var(--clamp-fade-from,var(--chat-frame-bg)),transparent)]',
-  'clamp-fade-down': '[background:linear-gradient(to_bottom,var(--clamp-fade-from,var(--chat-frame-bg)),transparent)]',
+  'clamp-fade-up': '[background:linear-gradient(to_top,var(--clamp-fade-from,var(--chat-sunken)),transparent)]',
+  'clamp-fade-down': '[background:linear-gradient(to_bottom,var(--clamp-fade-from,var(--chat-sunken)),transparent)]',
   'shadow-chat-accent-glow': '[box-shadow:0_0_4px_var(--chat-accent)]',
 } satisfies StaticShortcutMap

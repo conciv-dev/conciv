@@ -59,8 +59,8 @@ ${s} [data-part=branch-indicator][data-state=open]{rotate:90deg}
 
 ${s} [data-kind=key],
 ${s} [data-kind=colon],
-${s} [data-kind=preview-text]{color:var(--chat-text-3)}
-${s} [data-type=string]{color:var(--chat-accent-link)}
+${s} [data-kind=preview-text]{color:var(--chat-text-muted)}
+${s} [data-type=string]{color:var(--chat-accent-text)}
 ${s} [data-type=number],
 ${s} [data-type=boolean]{color:var(--chat-success-text)}
 
