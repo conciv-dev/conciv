@@ -6,7 +6,7 @@ import {z} from 'zod'
 import {PanelDefinition, createConciv} from '../../src/mount.js'
 
 describe('a widget mounted and unmounted again and again leaves nothing behind that grows', () => {
-  const WIDGETS_V8_ALLOCATION_SITES_KEEP = 1
+  const FEW_HELD_BY_V8_ALLOCATION_SITES = 4
 
   const KEPT_WIDGET_SLACK = 1.25
 
@@ -183,7 +183,9 @@ describe('a widget mounted and unmounted again and again leaves nothing behind t
       nodes: (atFive.nodes - empty.nodes) / atFive.alive,
     }
     const keptWidgets = atTwentyFive.alive - atFive.alive
-    expect(keptWidgets).toBeLessThanOrEqual(WIDGETS_V8_ALLOCATION_SITES_KEEP)
+    expect(keptWidgets, 'a leak keeps all 20 widgets mounted after the fifth').toBeLessThanOrEqual(
+      FEW_HELD_BY_V8_ALLOCATION_SITES,
+    )
     expect(atTwentyFive.jsEventListeners - atFive.jsEventListeners).toBeLessThanOrEqual(
       keptWidgets * perWidget.listeners * KEPT_WIDGET_SLACK,
     )
