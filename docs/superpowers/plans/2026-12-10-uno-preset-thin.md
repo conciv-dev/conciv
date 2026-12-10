@@ -47,7 +47,7 @@ Its code writes plain Wind4: `rounded`, `rounded-lg`, `rounded-full`, `duration-
 
   Visible change: in terminal, surface-sm goes from 0 to 2px; in conciv, `lg` goes from 11px to 12px. The screenshot diff shows both.
 
-- **Motion.** Both skins use the same durations, so durations become Wind4 numbers, and the `--chat-duration-*` variables and `--chat-show-delay` are deleted:
+- **Motion.** Both skins use the same durations, so durations become Wind4 numbers, and the `--chat-duration-*` variables are deleted:
   - `duration-chat-fast` becomes `duration-120`;
   - `duration-chat-normal` becomes `duration-200`;
   - `duration-chat-slow` becomes `duration-300`;
@@ -132,7 +132,7 @@ expect(await blocked('mt-2')).toBe(true)
   | `chat-radius-pill`                     | `chat-radius-pill`, `rounded-pill` | 999px / 2px       |
 
 - `ease`: `out` on `var(--chat-ease)`, `in-out` on `var(--chat-ease-in-out)`, `expo` on `var(--chat-ease-expo)`.
-- `duration`: no theme key. Call sites write Wind4 numbers: `duration-chat-fast` becomes `duration-120`, `-normal` becomes `duration-200`, `-slow` becomes `duration-300`. The tokens `chat-duration-fast`, `chat-duration-normal`, `chat-duration-slow` and `chat-show-delay` are deleted, and every `var(--chat-duration-*)` inside a bracket or CSS becomes its number in ms.
+- `duration`: no theme key. Call sites write Wind4 numbers: `duration-chat-fast` becomes `duration-120`, `-normal` becomes `duration-200`, `-slow` becomes `duration-300`. The tokens `chat-duration-fast`, `chat-duration-normal` and `chat-duration-slow` are deleted. `chat-show-delay` stays: it is `MIN_DELAY.ms` from `@conciv/types`, the one source the router's pending delay also reads, not a duration step, and every `var(--chat-duration-*)` inside a bracket or CSS becomes its number in ms.
 
 Kept as they are: `leading-chat`, `leading-chat-gutter`, `tracking-chat-caps`, `tracking-chat-tight`, `shadow-chat-lg`.
 
