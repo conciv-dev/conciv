@@ -3,7 +3,7 @@ import {Thread as ThreadPrimitive} from '../primitives/thread/thread.js'
 import type {SuggestionData} from '../primitives/suggestion/suggestion.js'
 import {FOCUS} from './classes.js'
 
-const PILL = `rounded-chat-pill border border-chat-line pad-optical-1.25 text-chat-md text-chat-text-2 bg-chat-bg cursor-pointer transition-colors duration-140 ease-chat hover:bg-chat-fill-strong hover:text-chat-text-hi ${FOCUS}`
+const PILL = `rounded-chat-pill border border-base pad-optical-1.25 text-chat-md color-muted bg-secondary cursor-pointer transition-colors duration-140 ease-chat hover:bg-active hover:color-base ${FOCUS}`
 
 export function FollowUpSuggestions(props: {suggestions: SuggestionData[]}): JSX.Element {
   return (

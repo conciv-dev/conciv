@@ -41,10 +41,10 @@ const ICON: Record<ToolStatus, LucideIcon> = {
 const icon = cva('shrink-0', {
   variants: {
     status: {
-      running: 'text-chat-text-3 anim-tool-spin',
-      complete: 'text-chat-success',
+      running: 'color-faint anim-tool-spin',
+      complete: 'color-success',
       error: OUTCOME_TONE.error.text,
-      approval: 'text-chat-accent',
+      approval: 'color-primary',
       denied: OUTCOME_TONE.denied.text,
       cancelled: OUTCOME_TONE.cancelled.text,
     },

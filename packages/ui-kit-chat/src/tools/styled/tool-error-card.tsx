@@ -25,9 +25,9 @@ export interface ToolErrorCardProps {
 
 const ROW = `${TRACE_LINE} ${TRACE_HOVER_INDENT} ${FOLD_ROW}`
 const ICON = `flex-none inline-flex w-chat-mark justify-center ${OUTCOME_TONE.error.text}`
-const TITLE = 'text-cap-box flex-none min-w-0 truncate text-chat-sm leading-none font-chat-mono text-chat-target'
+const TITLE = 'text-cap-box flex-none min-w-0 truncate text-chat-sm leading-none font-chat-mono color-base'
 const SUBTITLE =
-  'text-cap-box flex-initial min-w-0 max-w-1/2 truncate text-chat-sm leading-none font-chat-mono text-chat-text-2'
+  'text-cap-box flex-initial min-w-0 max-w-1/2 truncate text-chat-sm leading-none font-chat-mono color-muted'
 const SUMMARY = `text-cap-box flex-1 min-w-0 truncate text-chat-sm leading-none font-chat-mono ${OUTCOME_TONE.error.text}`
 const CONTENT = 'relative pe-8'
 const COPY =

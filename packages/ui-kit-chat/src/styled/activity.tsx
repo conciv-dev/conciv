@@ -90,9 +90,7 @@ function Root(props: ActivityProps): JSX.Element {
           groupEntries: () => props.groupEntries ?? parent.groupEntries(),
         }}
       >
-        <div class={`text-chat-text font-chat flex flex-col min-h-0 min-w-0 ${props.class ?? ''}`}>
-          {props.children}
-        </div>
+        <div class={`color-base font-chat flex flex-col min-h-0 min-w-0 ${props.class ?? ''}`}>{props.children}</div>
       </ActivityConfigContext.Provider>
     </ActivityPrimitive.Root>
   )
@@ -114,16 +112,16 @@ function stepGlyph(status: ToolStatus): JSX.Element {
         <Ban size={12} class={`${OUTCOME_TONE.cancelled.text} shrink-0`} aria-hidden="true" />
       </Match>
       <Match when={status === 'approval'}>
-        <ShieldQuestion size={12} class="text-chat-accent shrink-0" aria-hidden="true" />
+        <ShieldQuestion size={12} class="color-primary shrink-0" aria-hidden="true" />
       </Match>
       <Match when={status === 'complete'}>
-        <Check size={12} class="text-chat-success shrink-0" aria-hidden="true" />
+        <Check size={12} class="color-success shrink-0" aria-hidden="true" />
       </Match>
     </Switch>
   )
 }
 
-const STEP_TRIGGER = `group flex w-full items-center pad-optical-1.25 rounded-chat-sm text-chat-sm text-chat-text-2 cursor-pointer select-none hover:bg-chat-fill-strong ${FOCUS_INSET}`
+const STEP_TRIGGER = `group flex w-full items-center pad-optical-1.25 rounded-chat-sm text-chat-sm color-muted cursor-pointer select-none hover:bg-active ${FOCUS_INSET}`
 const STEP_CHEVRON =
   'size-3 shrink-0 ml-auto opacity-0 group-hover:opacity-100 transition-transform duration-150 ease-chat group-data-open:opacity-100 group-data-closed:-rotate-90'
 
@@ -204,18 +202,18 @@ function SubCallGroup(props: {parent: ToolCallPart; subCalls: ToolCallPart[]}): 
 function ThinkingStep(props: {part: Extract<ChatPart, {type: 'thinking'}>}): JSX.Element {
   return (
     <StepShell glyph={stepGlyph('complete')} title="Reasoning">
-      <div class="text-chat-sm text-chat-text-2 leading-chat whitespace-pre-wrap">{props.part.content}</div>
+      <div class="text-chat-sm color-muted leading-chat whitespace-pre-wrap">{props.part.content}</div>
     </StepShell>
   )
 }
 
-const GROUP_TRIGGER = `group flex w-full items-center pad-optical-1.25 rounded-chat-md text-chat-sm text-chat-text-2 cursor-pointer select-none bg-chat-fill inset-ring-1 inset-ring-chat-line hover:bg-chat-fill-strong ${FOCUS_INSET}`
+const GROUP_TRIGGER = `group flex w-full items-center pad-optical-1.25 rounded-chat-md text-chat-sm color-muted cursor-pointer select-none box-border bg-hover border border-solid border-base hover:bg-active ${FOCUS_INSET}`
 const GROUP_CHEVRON =
   'size-3 shrink-0 ml-auto transition-transform duration-150 ease-chat group-data-closed:-rotate-90 group-data-open:rotate-0'
 
-const SUB_GROUP_ROOT = 'w-full rounded-chat-md border border-chat-line bg-chat-fill overflow-hidden'
-const SUB_GROUP_TRIGGER = `group w-full flex items-center pad-optical-2.75 text-chat-sm text-chat-text-2 cursor-pointer select-none font-medium hover:bg-chat-fill-strong ${FOCUS_INSET}`
-const SUB_GROUP_BODY = 'flex flex-col gap-2 px-3 py-2.5 border-t border-chat-line'
+const SUB_GROUP_ROOT = 'w-full rounded-chat-md border border-base bg-hover overflow-hidden'
+const SUB_GROUP_TRIGGER = `group w-full flex items-center pad-optical-2.75 text-chat-sm color-muted cursor-pointer select-none font-medium hover:bg-active ${FOCUS_INSET}`
+const SUB_GROUP_BODY = 'flex flex-col gap-2 px-3 py-2.5 border-t border-base'
 
 function stepIndices(turn: Turn, indices: readonly number[]): number[] {
   return indices.filter((index) => {
@@ -378,7 +376,7 @@ function UserTurnView(props: {turn: Turn}): JSX.Element {
       {(text) => (
         <div
           data-conciv-msg
-          class="pad-optical-2 text-chat-sm text-chat-on-accent leading-chat rounded-chat-md bg-chat-accent max-w-85% wrap-anywhere self-end anim-msg"
+          class="pad-optical-2 text-chat-sm color-inverted leading-chat rounded-chat-md bg-primary max-w-85% wrap-anywhere self-end anim-msg"
         >
           <span class="text-cap-box block">{text()}</span>
         </div>

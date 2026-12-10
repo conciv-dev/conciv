@@ -18,7 +18,7 @@ function partIn(state: ToolCallState): ToolCallPart {
 const CLICKED: ToolResultPart = {type: 'tool-result', toolCallId: 'm1', content: 'clicked', state: 'complete'}
 
 function frame(child: JSX.Element): JSX.Element {
-  return <div class="p-4 w-[28rem] [background:var(--chat-bg)] [font-family:var(--chat-font)]">{child}</div>
+  return <div class="w-[28rem] [font-family:var(--chat-font)] p-4 bg-secondary">{child}</div>
 }
 
 function ApprovalHarness(): JSX.Element {

@@ -5,8 +5,8 @@ import {TRACE_INDENT, TRACE_LINE} from './trace-row.js'
 
 const ROW = `${TRACE_LINE} ${TRACE_INDENT}`
 const BUTTON = `inline-flex flex-none items-center justify-center pad-optical-2.25 rounded-chat-sm text-chat-sm font-medium leading-none cursor-pointer font-chat trans-chip motion-reduce:transition-none disabled:cursor-not-allowed disabled:opacity-60 ${FOCUS}`
-const HINT = 'text-cap-box flex-none text-chat-micro leading-none font-chat-mono text-chat-hint'
-const EXPLAINER = 'text-cap-box flex-1 min-w-0 truncate text-chat-sm leading-normal font-chat text-chat-text-2'
+const HINT = 'text-cap-box flex-none text-chat-micro leading-none font-chat-mono color-faint'
+const EXPLAINER = 'text-cap-box flex-1 min-w-0 truncate text-chat-sm leading-normal font-chat color-muted'
 
 export function TraceActionRow(props: {
   label: string

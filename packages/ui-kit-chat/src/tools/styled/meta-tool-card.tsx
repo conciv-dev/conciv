@@ -12,14 +12,14 @@ import {ShapedValue} from './shaped-content.js'
 import {CodeBlock, CodeBlockActions, CodeBlockContent, CodeBlockCopyButton} from './code-block.js'
 import {ErrorBlock} from './error-block.js'
 
-const SUMMARY = 'text-chat-text-2 text-chat-sm'
-const HINT = 'text-chat-text-3 text-chat-xs leading-normal'
+const SUMMARY = 'color-muted text-chat-sm'
+const HINT = 'color-faint text-chat-xs leading-normal'
 
 const CATEGORY_ACCENT: Record<string, string> = {
-  act: 'inline-flex text-chat-accent',
-  react: 'inline-flex text-chat-text-hi',
+  act: 'inline-flex color-primary',
+  react: 'inline-flex color-base',
 }
-const NEUTRAL_ACCENT = 'inline-flex text-chat-text-3'
+const NEUTRAL_ACCENT = 'inline-flex color-faint'
 
 const InputRecord = z.record(z.string(), z.unknown())
 

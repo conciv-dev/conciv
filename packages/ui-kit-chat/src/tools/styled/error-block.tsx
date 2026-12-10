@@ -4,7 +4,7 @@ import {DANGER_TEXT_CLASS, OUTCOME_LABEL, OUTCOME_TONE} from '../primitives/tool
 
 const LABEL_CLASS = 'text-cap-box uppercase text-chat-micro leading-none tracking-chat-caps font-chat-mono'
 const OUTCOME_TEXT_CLASS =
-  'text-chat-xs leading-chat-gutter whitespace-pre-wrap wrap-anywhere text-chat-text-2 font-chat-mono'
+  'text-chat-xs leading-chat-gutter whitespace-pre-wrap wrap-anywhere color-muted font-chat-mono'
 const WRAPPER_CLASS = 'flex flex-col gap-1.5 min-w-0'
 
 export function ErrorBlock(props: {

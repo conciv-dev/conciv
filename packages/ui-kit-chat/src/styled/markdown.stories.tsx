@@ -19,11 +19,7 @@ const RAMP = [
 ].join('\n')
 
 function frame(child: JSX.Element): JSX.Element {
-  return (
-    <div class="w-[26rem] [background:var(--chat-bg)] [color:var(--chat-text)] [font-family:var(--chat-font)] p-4">
-      {child}
-    </div>
-  )
+  return <div class="w-[26rem] [font-family:var(--chat-font)] color-base p-4 bg-secondary">{child}</div>
 }
 
 export const ProseRamp: Story = {

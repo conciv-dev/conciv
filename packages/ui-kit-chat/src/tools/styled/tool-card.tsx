@@ -11,14 +11,14 @@ import {CollapsibleCard, type CardVariant} from './collapsible-card.js'
 import {publishCardHeader, useEmbeddedCard, useEmbeddedRowLine, useToolCallDuration} from './card-chrome.js'
 import type {EmbeddedCardHeader} from '../primitives/tool-row.js'
 
-const TITLE = `text-chat-text flex-1 min-w-0 truncate ${CARD_HEADLINE_TEXT}`
-const SUBTITLE = `text-chat-text-3 flex-none min-w-0 max-w-45% truncate ${CARD_HEADLINE_TEXT}`
-const METRIC = `text-chat-text-3 text-chat-xs flex-none min-w-0 max-w-35% truncate font-chat-mono tabular-nums ${CARD_HEADLINE_TEXT}`
-const EMBEDDED_SUBTITLE = 'block text-cap-box text-chat-text-3 text-chat-xs min-w-0'
+const TITLE = `color-base flex-1 min-w-0 truncate ${CARD_HEADLINE_TEXT}`
+const SUBTITLE = `color-faint flex-none min-w-0 max-w-45% truncate ${CARD_HEADLINE_TEXT}`
+const METRIC = `color-faint text-chat-xs flex-none min-w-0 max-w-35% truncate font-chat-mono tabular-nums ${CARD_HEADLINE_TEXT}`
+const EMBEDDED_SUBTITLE = 'block text-cap-box color-faint text-chat-xs min-w-0'
 const MICROLABEL =
-  'text-cap-box uppercase text-chat-micro leading-none tracking-chat-caps font-chat-mono flex-none text-chat-microlabel'
-const TERMINAL_TITLE = `min-w-0 flex-1 truncate text-chat-md text-chat-frame-text font-medium ${CARD_HEADLINE_TEXT}`
-const TERMINAL_META = `flex-none min-w-0 max-w-45% truncate text-chat-xs text-chat-text-3 font-chat-mono tabular-nums ${CARD_HEADLINE_TEXT}`
+  'text-cap-box uppercase text-chat-micro leading-none tracking-chat-caps font-chat-mono flex-none color-faint'
+const TERMINAL_TITLE = `min-w-0 flex-1 truncate text-chat-md color-muted font-medium ${CARD_HEADLINE_TEXT}`
+const TERMINAL_META = `flex-none min-w-0 max-w-45% truncate text-chat-xs color-faint font-chat-mono tabular-nums ${CARD_HEADLINE_TEXT}`
 
 function HeadlineText(props: {reveal: boolean; class: string; text: string}): JSX.Element {
   return (
@@ -66,7 +66,7 @@ function HeaderContent(props: {
     <>
       <Show when={props.Icon}>
         {(Icon) => (
-          <span class="text-chat-text-3 inline-flex shrink-0 items-center" aria-hidden="true">
+          <span class="color-faint inline-flex shrink-0 items-center" aria-hidden="true">
             <Dynamic component={Icon()} />
           </span>
         )}

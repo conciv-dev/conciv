@@ -61,10 +61,10 @@ function Harness(): JSX.Element {
         <For each={attachments()}>
           {(draft) => (
             <AttachmentProvider value={draft}>
-              <Attachment.Root class="px-2 py-1 border border-chat-line rounded-chat-surface-sm flex gap-1 items-center">
-                <Attachment.Thumb class="text-[0.625rem] text-chat-text-3" />
-                <Attachment.Name class="text-[0.75rem] text-chat-text-2" />
-                <Attachment.Remove class="text-chat-text-3" aria-label={`Remove ${draft.name}`}>
+              <Attachment.Root class="px-2 py-1 border border-base rounded-chat-surface-sm flex gap-1 items-center">
+                <Attachment.Thumb class="text-[0.625rem] color-faint" />
+                <Attachment.Name class="text-[0.75rem] color-muted" />
+                <Attachment.Remove class="color-faint" aria-label={`Remove ${draft.name}`}>
                   ×
                 </Attachment.Remove>
               </Attachment.Root>

@@ -25,37 +25,37 @@ const chip = cva(
       {
         kind: 'field',
         tone: ['neutral', 'accent'],
-        class: 'bg-chat-accent/10 border border-chat-accent/42 text-chat-accent-link',
+        class: 'bg-primary-soft border border-base color-primary',
       },
       {
         kind: 'field',
         tone: 'success',
-        class: 'bg-chat-success/10 border border-chat-success/42 text-chat-success-text',
+        class: 'bg-success-soft border border-base color-success',
       },
       {
         kind: 'field',
         tone: 'danger',
-        class: 'bg-chat-danger/10 border border-chat-danger-line text-chat-danger-text',
+        class: 'bg-error-soft border border-base color-error',
       },
       {
         kind: 'pill',
         tone: 'neutral',
-        class: 'bg-chat-sunken border border-chat-line-soft text-chat-text-2',
+        class: 'bg-sunken border border-base color-muted',
       },
       {
         kind: 'pill',
         tone: 'accent',
-        class: 'bg-chat-sunken border border-chat-accent/45 text-chat-accent-text',
+        class: 'bg-sunken border border-base color-primary',
       },
       {
         kind: 'pill',
         tone: 'success',
-        class: 'bg-chat-sunken border border-chat-success/45 text-chat-success-text',
+        class: 'bg-sunken border border-base color-success',
       },
       {
         kind: 'pill',
         tone: 'danger',
-        class: 'bg-chat-sunken border border-chat-danger-line text-chat-danger-text',
+        class: 'bg-sunken border border-base color-error',
       },
     ],
     defaultVariants: {kind: 'field', tone: 'neutral', compact: false},
@@ -64,8 +64,8 @@ const chip = cva(
 
 export const CHIP = chip({kind: 'field', tone: 'neutral', compact: false})
 
-const FIELD_KEY = 'text-cap-box text-chat-text-3'
-const FIELD_VALUE = 'text-cap-box whitespace-nowrap text-ellipsis overflow-hidden text-chat-text'
+const FIELD_KEY = 'text-cap-box color-faint'
+const FIELD_VALUE = 'text-cap-box whitespace-nowrap text-ellipsis overflow-hidden color-base'
 const PILL_VALUE = 'text-cap-box min-w-0 overflow-hidden text-ellipsis whitespace-nowrap'
 const ROW = 'p-0 flex flex-wrap gap-1.5'
 

@@ -14,7 +14,7 @@ export type ReasoningProps = {
 const PREVIEW = `max-h-64 overflow-y-auto flex flex-col-reverse mask-fade-y ${FOCUS_INSET}`
 
 export function ReasoningText(props: {text: string}): JSX.Element {
-  return <div class="text-chat-text leading-chat whitespace-pre-wrap">{props.text}</div>
+  return <div class="color-base leading-chat whitespace-pre-wrap">{props.text}</div>
 }
 
 export function Reasoning(props: ReasoningProps): JSX.Element {
@@ -29,7 +29,7 @@ export function Reasoning(props: ReasoningProps): JSX.Element {
       open={collapse.open()}
       onOpenChange={collapse.setOpen}
       header={
-        <span class={props.streaming ? `text-cap-box ${SHIMMER}` : 'text-cap-box text-chat-text-2'}>
+        <span class={props.streaming ? `text-cap-box ${SHIMMER}` : 'text-cap-box color-muted'}>
           {props.streaming ? 'Thinking…' : 'Reasoning'}
         </span>
       }

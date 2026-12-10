@@ -25,10 +25,10 @@ export type TraceItem = {key: string; live?: boolean; render: (branch: TraceBran
 const HEADER_ITEM = 'min-w-0 w-full'
 const HEADER_ROW = `${TRACE_LINE} ${TRACE_CONTENT_INDENT} ${FOLD_ROW}`
 const ARM =
-  'absolute inset-y-0 start-0 box-content w-0 ps-chat-trace-content pointer-events-none before:content-empty before:absolute before:top-1/2 before:start-chat-gutter before:end-0 before:h-px before:bg-chat-glyph'
-const HEADER_LABEL = `${TRACE_MICROLABEL} ${TRACE_LABEL_COLUMN} text-chat-microlabel`
-const SUMMARY = 'text-cap-box flex-1 min-w-0 truncate text-chat-md leading-none font-chat text-chat-summary'
-const COMPACT_LINE = 'text-cap-box flex-1 min-w-0 truncate text-chat-xs leading-none font-chat-mono text-chat-text-3'
+  'absolute inset-y-0 start-0 box-content w-0 ps-chat-trace-content pointer-events-none before:content-empty before:absolute before:top-1/2 before:start-chat-gutter before:end-0 before:h-0 before:border-t before:border-solid before:border-strong'
+const HEADER_LABEL = `${TRACE_MICROLABEL} ${TRACE_LABEL_COLUMN} color-faint`
+const SUMMARY = 'text-cap-box flex-1 min-w-0 truncate text-chat-md leading-none font-chat color-base'
+const COMPACT_LINE = 'text-cap-box flex-1 min-w-0 truncate text-chat-xs leading-none font-chat-mono color-faint'
 const ROOT = `relative ${FOLD_STACK}`
 const AREA_ROOT = `${ROOT} trace-glide-area`
 const ROWS = `relative flex flex-col gap-trace-row min-w-0 p-0 list-none ${RAIL_ROWS}`

@@ -45,7 +45,7 @@ function PlainCode(props: {class: string; text: string}): JSX.Element {
   )
 }
 
-export const SUNKEN_SURFACE = 'bg-chat-sunken border border-chat-line rounded-chat-sm'
+export const SUNKEN_SURFACE = 'bg-sunken border border-base rounded-chat-sm'
 
 const PAINTLESS_HIGHLIGHT = 'shiki-paintless'
 
@@ -53,26 +53,26 @@ const NO_GAPS = 'diffs-gap-0'
 const HEADED_GAP = 'diffs-gap-block-2'
 
 const BOX_BASE = 'relative block w-full min-w-0 overflow-hidden border rounded-chat-sm'
-const BOX = `${BOX_BASE} bg-chat-sunken clamp-fade-from-chat-sunken`
+const BOX = `${BOX_BASE} bg-sunken clamp-fade-from-chat-sunken`
 const BOX_FOLD = `${BOX_BASE} clamp-fade-from-chat-fill`
 const BOX_TONE: Record<CodeBlockTone, string> = {
-  normal: 'border-chat-line',
-  error: 'border-chat-danger-line',
+  normal: 'border-base',
+  error: 'border-error',
 }
 const VIEWPORT = `relative min-w-0 overflow-hidden ${NO_GAPS} peer-data-code-corner:pe-14 peer-data-code-header:diffs-gap-2`
-const VIEWPORT_UNDER_HEADER = 'relative min-w-0 overflow-hidden diffs-gap-2 border-t border-chat-line'
+const VIEWPORT_UNDER_HEADER = 'relative min-w-0 overflow-hidden diffs-gap-2 border-t border-base'
 const CORNER_ACTIONS = 'peer absolute top-1 end-1 z-2 flex items-center gap-0.5'
 const HEADER_ACTIONS = 'flex flex-none items-center gap-0.5'
 const ACTION_BUTTON = 'shrink-0'
 const EXPAND_BUTTON = 'font-chat-mono tabular-nums'
 const EXPAND_ICON = 'size-3.5'
 const HEADER_ROW_FOLD = 'peer box-border flex items-center min-w-0 pad-optical-1.5 text-chat-xs leading-4'
-const HEADER_ROW = `${HEADER_ROW_FOLD} border-b border-chat-line`
+const HEADER_ROW = `${HEADER_ROW_FOLD} border-b border-base`
 const HEADER_TEXT: Record<CodeBlockTone, string> = {
-  normal: 'text-cap-box flex-1 min-w-0 text-chat-xs leading-4 font-chat-mono text-chat-text-2',
-  error: 'text-cap-box flex-1 min-w-0 text-chat-xs leading-4 font-chat-mono text-chat-danger-text',
+  normal: 'text-cap-box flex-1 min-w-0 text-chat-xs leading-4 font-chat-mono color-muted',
+  error: 'text-cap-box flex-1 min-w-0 text-chat-xs leading-4 font-chat-mono color-error',
 }
-const TITLE_ROW = 'flex flex-1 min-w-0 items-center gap-1.5 text-chat-text-3'
+const TITLE_ROW = 'flex flex-1 min-w-0 items-center gap-1.5 color-faint'
 const TITLE_TRIGGER = `group/row ${TITLE_ROW} self-stretch text-start cursor-pointer select-none ${FOCUS_INSET}`
 const CODE_CONTENT = `block w-full min-w-0 ${PAINTLESS_HIGHLIGHT} font-chat-mono`
 const STANDALONE_LINE = `overflow-auto whitespace-nowrap ${NO_GAPS}`
