@@ -59,8 +59,9 @@ When this spec is done, each of these holds, checked by Fable with the command b
 - No `!` override in any class string (24 today in 12 files: `session-header.tsx`, `setting-fields.tsx`,
   `zoomable-image.tsx`, `place.tsx`, `harness-model-selector.tsx`, `whiteboard/inbox.tsx` …). Each is a class
   fighting its component's base; the fix is a component variant or a base that does not set the value.
-- No plain `z-<n>` (69 today: `z-10`, `z-50`, `z-2147483647` …). Stacking uses named layers in `theme.ts`, as
-  antfu's README asks of its users; the layer list is a checkpoint for the maintainer before any call site moves.
+- No plain `z-<n>` (69 today: `z-10`, `z-50`, `z-2147483647` …). Stacking uses devframe's named layers (`z-nav`, `z-dropdown`, `z-tooltip`,
+  `z-toast`, `z-modal-backdrop`, `z-modal-content`, `z-drawer-backdrop`, `z-drawer-content`) as shortcuts, and `z-<n>` and
+  `z-[…]` are blocked, as antfu's preset does (maintainer, 2026-12-10).
 - No README paragraph describing a single component.
 
 ## What the preset keeps
@@ -150,14 +151,14 @@ A skin changes CSS variables and nothing else: colors, shadows, fonts, radii, ea
 class name means. It does that by overriding Wind4's own scale keys, the way Nuxt UI overrides Tailwind's `rounded-*`
 with its `--radius-*`, instead of adding a parallel `chat-` scale:
 
-| Today                                                                                                 | After                                                                                                                |
-| ----------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| `text-chat-micro`, `-xs`, `-sm`, `-md`, `-body`, `-lg`                                                | `text-2xs`, `text-xs`, `text-sm`, `text-md`, `text-base`, `text-lg`: Wind4's keys, set to our values (`md` is added) |
-| `text-chat-2xs` (10.5px, 6 files), `text-chat-base` (12.5px, 7 files), `text-chat-xl` (22px, 2 files) | The nearest step above; a site that visibly needs its own size writes a bracket, and the screenshot diff shows it    |
-| `rounded-chat-*`                                                                                      | `rounded-sm`, `rounded-md`, `rounded-lg`, `rounded-full`, pointed at the skin's `--chat-radius-*`                    |
-| `font-chat`, `font-chat-mono`, `font-chat-display`                                                    | `font-sans`, `font-mono`, `font-display`, pointed at the skin's fonts                                                |
-| `ease-chat*`, `duration-chat-*`                                                                       | `ease-out`, `ease-in-out`, `duration-normal`, `duration-slow`, pointed at the skin's values                          |
-| `leading-chat-tight` (1 file)                                                                         | Written at the call site                                                                                             |
+| Today                                                                                                 | After                                                                                                                                                                       |
+| ----------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `text-chat-micro`, `-xs`, `-sm`, `-md`, `-body`, `-lg`                                                | `text-2xs`, `text-xs`, `text-sm`, `text-md`, `text-base`, `text-lg`: Wind4's keys, set to our values (`md` is added)                                                        |
+| `text-chat-2xs` (10.5px, 6 files), `text-chat-base` (12.5px, 7 files), `text-chat-xl` (22px, 2 files) | The nearest step above; a site that visibly needs its own size writes a bracket, and the screenshot diff shows it                                                           |
+| `rounded-chat-*` (8 skin values)                                                                      | `rounded-xs`, `rounded-sm`, `rounded-lg`, `rounded-xl`, `rounded-full` on 5 skin values `--chat-radius-<key>` (maintainer, 2026-12-10, devframe's way)                      |
+| `font-chat`, `font-chat-mono`, `font-chat-display`                                                    | `font-sans`, `font-mono`, `font-display`, pointed at the skin's fonts                                                                                                       |
+| `ease-chat*`, `duration-chat-*`                                                                       | `ease-out`, `ease-in-out`, `ease-expo` on the skin curves; durations are Wind4 numbers (`duration-120`, `-200`, `-300`), the duration variables go (maintainer, 2026-12-10) |
+| `leading-chat-tight` (1 file)                                                                         | Written at the call site                                                                                                                                                    |
 
 `prose-chat` is `@unocss/preset-typography` (66.13), configured. It stays, thinned: its `colorScheme` points each
 element at a token (the preset's defaults are its own grey steps), and its `cssExtend` keeps only what differs from the
