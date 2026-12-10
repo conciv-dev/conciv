@@ -3,11 +3,13 @@ import {describe, expect} from 'vitest'
 import {test as it} from '../utils/engine-test.js'
 
 describe('the SDK client keeps its event stream open over the engine socket', () => {
-  it('the stream connects, comes back on Retry after the engine restarts, reopens when it goes silent, and is connecting again once the last reader leaves', async ({
+  it('the stream connects, asks only the health route while the engine is unreachable, Retry included, comes back by itself once the restarted engine answers, reopens when it goes silent, and is connecting again once the last reader leaves', async ({
     createEngine,
+    network,
   }) => {
     const engine = await createEngine({}, {timeouts: {eventHeartbeatIntervalMs: 60_000}})
-    const steadyConnection = makeBrowserEngineConnection(engine.address.apiBase, {token: engine.address.token})
+    const engineLink = await network(engine)
+    const steadyConnection = makeBrowserEngineConnection(engineLink.apiBase, {token: engine.address.token})
     const watchedConnection = makeBrowserEngineConnection(engine.address.apiBase, {
       token: engine.address.token,
       timings: {idleTimeoutMs: 50},
@@ -31,9 +33,12 @@ describe('the SDK client keeps its event stream open over the engine socket', ()
         resolve(status)
       })
     })
-    await engine.restart()
+    engineLink.cut()
     expect(await dropped).toBe('reconnecting')
+    await engine.restart()
     steadyConnection.reset()
+    expect(await engineLink.refused(3)).toEqual(['GET /health', 'GET /health', 'GET /health'])
+    engineLink.mend()
     expect((await steadyEvents.next()).value).toMatchObject({type: 'server.connected'})
     expect(steady.connection.status()).toBe('connected')
 

@@ -1,4 +1,5 @@
 import {writeFileSync} from 'node:fs'
+import {connect as connectTcp, createServer, type Server, type Socket} from 'node:net'
 import {join} from 'node:path'
 import {test as base, vi, type TestAPI} from 'vitest'
 import {tempDir} from '@internal/vitest-config/temp-dir'
@@ -36,6 +37,80 @@ async function stopAll(running: Running[]): Promise<void> {
   if (failures.length > 0) throw new AggregateError(failures, 'a launched engine did not stop cleanly')
 }
 
+type EngineNetwork = {
+  apiBase: string
+  cut: () => void
+  mend: () => void
+  refused: (count: number) => Promise<string[]>
+}
+
+function requestLine(chunk: Buffer): string {
+  const [method = '', target = ''] = chunk.toString('latin1').split('\r\n', 1)[0]?.split(' ') ?? []
+  return `${method} ${new URL(target, 'http://engine').pathname}`
+}
+
+function listening(server: Server): Promise<number> {
+  return new Promise((resolve, reject) => {
+    server.once('error', reject)
+    server.listen(0, '127.0.0.1', () => {
+      const address = server.address()
+      resolve(typeof address === 'object' && address !== null ? address.port : 0)
+    })
+  })
+}
+
+async function engineNetwork(engine: Engine, teardowns: Array<() => void>): Promise<EngineNetwork> {
+  const target = new URL(engine.address.apiBase)
+  const piped = new Set<Socket>()
+  const refusedLines: string[] = []
+  const waits: Array<() => boolean> = []
+  const link = {up: true}
+  const pipe = (incoming: Socket): void => {
+    const outgoing = connectTcp(Number(target.port), target.hostname)
+    for (const end of [incoming, outgoing]) {
+      piped.add(end)
+      end.on('close', () => piped.delete(end))
+      end.on('error', () => end.destroy())
+    }
+    incoming.on('close', () => outgoing.destroy())
+    outgoing.on('close', () => incoming.destroy())
+    incoming.pipe(outgoing).pipe(incoming)
+  }
+  const refuse = (incoming: Socket): void => {
+    incoming.on('error', () => incoming.destroy())
+    incoming.once('data', (chunk: Buffer) => {
+      refusedLines.push(requestLine(chunk))
+      incoming.destroy()
+      waits.push(...waits.splice(0).filter((settled) => !settled()))
+    })
+  }
+  const server = createServer((incoming) => (link.up ? pipe(incoming) : refuse(incoming)))
+  teardowns.push(() => {
+    server.close()
+    for (const end of piped) end.destroy()
+  })
+  const port = await listening(server)
+  return {
+    apiBase: `http://127.0.0.1:${port}${target.pathname === '/' ? '' : target.pathname}`,
+    cut: () => {
+      link.up = false
+      for (const end of piped) end.destroy()
+    },
+    mend: () => {
+      link.up = true
+    },
+    refused: (count) =>
+      new Promise((resolve) => {
+        const settled = (): boolean => {
+          if (refusedLines.length < count) return false
+          resolve(refusedLines.slice(0, count))
+          return true
+        }
+        if (!settled()) waits.push(settled)
+      }),
+  }
+}
+
 type Fixtures = EngineFixtures & {
   engine: Engine
   launch: (config?: ConcivConfig, options?: EngineStart) => Promise<Launched>
@@ -49,6 +124,7 @@ type Fixtures = EngineFixtures & {
   agentPath: (bins: string[]) => string
   openTab: (engine: Engine) => Promise<void>
   mcpAgent: (engine: Engine, headers?: Record<string, string>) => Promise<Client>
+  network: (engine: Engine) => Promise<EngineNetwork>
   fakeTimers: (config: Parameters<typeof vi.useFakeTimers>[0]) => void
 }
 
@@ -122,6 +198,11 @@ export const test: TestAPI<Fixtures> = base.extend<Fixtures>({
       return client
     })
     await Promise.all(clients.map((client) => client.close()))
+  },
+  network: async ({task: _task}, use) => {
+    const teardowns: Array<() => void> = []
+    await use((engine) => engineNetwork(engine, teardowns))
+    for (const teardown of teardowns) teardown()
   },
   agentPath: async ({task: _task}, use) => {
     await use((bins) => {
