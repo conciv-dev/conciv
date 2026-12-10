@@ -12,14 +12,14 @@ type ErrorScreenProps = {
 export function ErrorScreen(props: ErrorScreenProps): JSX.Element {
   return (
     <div
-      class="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center text-chat-text"
+      class="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center color-base"
       role="alert"
       data-conciv-error-screen
     >
-      <AlertTriangle class="size-8 text-chat-danger" aria-hidden="true" />
-      <p class="text-chat-body leading-chat text-chat-text-2 max-w-72">{props.message}</p>
+      <AlertTriangle class="size-8 color-error" aria-hidden="true" />
+      <p class="text-chat-body leading-chat color-muted max-w-72">{props.message}</p>
       <Show when={props.detail}>
-        <p class="text-chat-sm leading-chat text-chat-text-3 max-w-72">{props.detail}</p>
+        <p class="text-chat-sm leading-chat color-faint max-w-72">{props.detail}</p>
       </Show>
       <Button variant="outline-danger" onClick={props.onRetry} ref={(element) => props.retryRef?.(element)}>
         Retry

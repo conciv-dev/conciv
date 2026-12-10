@@ -22,7 +22,7 @@ export function mountOverlay(
 ): {readonly element: HTMLElement; dispose(): void} {
   return createRoot((disposeRoot) => {
     const host = <div class={themeClasses(theme())} />
-    const element = <div class={`font-chat text-chat-text ${themeClasses(theme())}`} />
+    const element = <div class={`font-chat color-base ${themeClasses(theme())}`} />
 
     if (!(host instanceof HTMLElement)) throw widgetPluginErrors.OVERLAY_NOT_RENDERED({part: 'host'})
     if (!(element instanceof HTMLElement)) throw widgetPluginErrors.OVERLAY_NOT_RENDERED({part: 'element'})

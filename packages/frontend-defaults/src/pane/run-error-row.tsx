@@ -3,9 +3,9 @@ import {CONTEXT_OVERFLOW_CODE, SESSION_DELETED_CODE} from '@conciv/types/chat-ev
 import {Button} from '@conciv/ui-kit-system'
 import {errorFix, rpcErrorCode} from '../shell/rpc-error-message.js'
 
-const ERROR = 'flex gap-2 items-center text-chat-danger-text text-chat-sm leading-inherit anim-msg'
+const ERROR = 'flex gap-2 items-center color-error text-chat-sm leading-inherit anim-msg'
 const ACTION =
-  'pad-optical-1.75 rounded-chat-surface-sm border-chat-danger-line text-chat-danger-text font-semibold text-chat-sm leading-5 shrink-0 hover:bg-chat-danger-14'
+  'pad-optical-1.75 rounded-chat-surface-sm border-error color-error font-semibold text-chat-sm leading-5 shrink-0 hover:bg-error-soft'
 const CONTEXT_OVERFLOW_MESSAGE = 'This conversation is too long for the model. Compact it to keep going.'
 export const SESSION_DELETED_MESSAGE = 'This session was deleted, so your message was not sent.'
 
@@ -43,7 +43,7 @@ export function RunErrorRow(props: RunErrorRowProps): JSX.Element {
         <span id={messageId}>{rowMessage(props.error)}</span>
         <Show when={fix()}>
           {(text) => (
-            <span id={fixId} class="text-chat-text-2">
+            <span id={fixId} class="color-muted">
               {text()}
             </span>
           )}

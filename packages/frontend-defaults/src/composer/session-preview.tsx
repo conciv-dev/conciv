@@ -32,8 +32,8 @@ const BACK_TO_SEARCH = 'Alt+ArrowLeft'
 const CLOSE = 'Escape'
 const RESUME_TOOLTIPS = {idle: 'Copy resume command', copied: 'Copied', failed: 'Copy failed'}
 const FROM_THE_INPUT = {enableOnFormTags: true, preventDefault: true}
-const FAILED = 'flex items-center pad-optical-2 text-chat-danger-text text-chat-sm leading-inherit'
-const EARLIER = 'absolute inset-inline-0 top-0 z-1 flex flex-col gap-2 px-5 py-2.5 bg-chat-panel'
+const FAILED = 'flex items-center pad-optical-2 color-error text-chat-sm leading-inherit'
+const EARLIER = 'absolute inset-inline-0 top-0 z-1 flex flex-col gap-2 px-5 py-2.5 bg-base'
 
 export function SessionPreview(props: {
   target: PreviewTarget | null
@@ -91,13 +91,13 @@ function PreviewBody(props: {target: PreviewTarget; input: () => HTMLElement | n
   })
   return (
     <div class="flex flex-col h-90 min-h-0 anim-combo">
-      <header class="text-chat-md leading-inherit pad-optical-2.5 border-b border-b-chat-line-soft flex min-w-0 items-center">
-        <Popover.Title class="text-cap-box text-chat-text-hi font-medium flex-1 min-w-0">
+      <header class="text-chat-md leading-inherit pad-optical-2.5 border-b border-base flex min-w-0 items-center">
+        <Popover.Title class="text-cap-box color-base font-medium flex-1 min-w-0">
           <span class="sr-only">Preview of </span>
           <TruncatedText text={props.target.title} />
         </Popover.Title>
         <TruncatedText
-          class="text-cap-box text-chat-xs leading-inherit text-chat-text-3 max-w-2/5"
+          class="text-cap-box text-chat-xs leading-inherit color-faint max-w-2/5"
           text={props.target.project}
         />
         <Show when={props.target.resume}>{(command) => <ResumeCopyButton command={command()} />}</Show>
@@ -137,7 +137,7 @@ function PreviewBody(props: {target: PreviewTarget; input: () => HTMLElement | n
           </Switch>
         </Suspense>
       </div>
-      <footer class="text-chat-xs leading-inherit text-chat-text-3 pad-optical-2.25 border-t border-t-chat-line-soft flex items-center">
+      <footer class="text-chat-xs leading-inherit color-faint pad-optical-2.25 border-t border-base flex items-center">
         <span class="flex items-center gap-1">
           <Kbd>{formatHotkey(FOCUS_THREAD)}</Kbd>
           <span class="block text-cap-box">read</span>

@@ -45,14 +45,14 @@ type PaneComposerProps = {
 }
 
 const GHOST =
-  'size-7 rounded-chat-sm border-none cursor-pointer shrink-0 inline-flex items-center justify-center text-chat-text-2 bg-transparent trans-color-bg enabled:hover:bg-chat-fill-strong enabled:hover:text-chat-text-hi disabled:opacity-40 disabled:cursor-default'
-const INPUT = 'font-chat text-chat-text-hi text-chat-md leading-chat placeholder:text-chat-text-3'
-const GUTTER = 'flex-none ps-1.5 select-none text-cap-box font-chat-mono text-chat-md leading-chat text-chat-accent'
+  'size-7 rounded-chat-sm border-none cursor-pointer shrink-0 inline-flex items-center justify-center color-muted bg-transparent trans-color-bg enabled:hover:bg-active enabled:hover:color-base disabled:opacity-40 disabled:cursor-default'
+const INPUT = 'font-chat color-base text-chat-md leading-chat placeholder:color-faint'
+const GUTTER = 'flex-none ps-1.5 select-none text-cap-box font-chat-mono text-chat-md leading-chat color-primary'
 const TRAILING_BTN =
   'flex-none inline-flex items-center justify-center select-none self-center pad-optical-1.75 rounded-chat-chip border-none cursor-pointer font-chat-mono text-chat-micro leading-inherit font-bold tracking-chat-caps uppercase trans-color-bg disabled:cursor-default'
-const TRAILING_SEND_ACTIVE = 'bg-chat-accent text-chat-on-accent hover:bg-chat-accent-hover'
-const TRAILING_SEND_IDLE = 'bg-chat-fill-strong text-chat-text-2 disabled:opacity-40'
-const TRAILING_STOP = 'bg-chat-fill-strong text-chat-text-hi hover:bg-chat-fill'
+const TRAILING_SEND_ACTIVE = 'bg-primary color-inverted hover:bg-primary-hover'
+const TRAILING_SEND_IDLE = 'bg-active color-muted disabled:opacity-40'
+const TRAILING_STOP = 'bg-active color-base hover:bg-hover'
 const CAP = 'block text-cap-box'
 const SEND_TEXT = 'hidden @narrow:block text-cap-box'
 const SEND_HIT_AREA =
@@ -142,7 +142,7 @@ export function PaneComposer(props: PaneComposerProps): JSX.Element {
       draftStorage={props.draftStorage}
       draftWriter={props.draftWriter}
       draftKey={props.draftKey}
-      class="flex flex-col relative shrink-0 bg-chat-rail-bg border-bs border-chat-line"
+      class="flex flex-col relative shrink-0 bg-base border-bs border-base"
     >
       <div class="flex flex-nowrap gap-2 overflow-x-auto scrollbar-hidden px-2 py-1.5 shrink-0 empty:hidden">
         {props.notes}

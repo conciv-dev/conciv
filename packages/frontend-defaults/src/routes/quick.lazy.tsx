@@ -25,14 +25,14 @@ import {Link} from '../lib/link.js'
 import {PluginSession} from '../shell/plugin-surfaces.js'
 
 const CLOSE =
-  'bg-transparent border-none text-chat-text-2 text-chat-xl leading-inherit cursor-pointer inline-flex items-center justify-center size-8 rounded-chat-surface-sm trans-color-bg hover:text-chat-text hover:bg-chat-fill-strong'
+  'bg-transparent border-none color-muted text-chat-xl leading-inherit cursor-pointer inline-flex items-center justify-center size-8 rounded-chat-surface-sm trans-color-bg hover:color-base hover:bg-active'
 
-const PANE_ACTION = 'text-chat-text-3 text-xs leading-3.5 pad-optical-1.75 svg:icon-line'
+const PANE_ACTION = 'color-faint text-xs leading-3.5 pad-optical-1.75 svg:icon-line'
 
 export const Route = createLazyFileRoute('/quick')({component: QuickLayer})
 
 function qtShellClass(): string {
-  return 'text-sm text-chat-text leading-chat font-normal font-chat border-b border-b-chat-line rounded-b-chat-surface-lg bg-chat-glass flex flex-col pointer-events-auto transition-transform duration-300 ease-chat-expo shadow-chat-lg left-0 right-0 top-0 fixed backdrop-blur-20 backdrop-saturate-140 after:accent-sweep after:opacity-55 after:h-px after:content-empty after:inset-x-0 after:absolute after:-bottom-px translate-y-0 starting:-translate-y-full'
+  return 'text-sm color-base leading-chat font-normal font-chat border-b border-base rounded-b-chat-surface-lg bg-raised flex flex-col pointer-events-auto transition-transform duration-300 ease-chat-expo shadow-lg left-0 right-0 top-0 fixed backdrop-blur-20 backdrop-saturate-140 after:accent-sweep after:opacity-55 after:h-px after:content-empty after:inset-x-0 after:absolute after:-bottom-px translate-y-0 starting:-translate-y-full'
 }
 
 function resetPaneFlex(row: HTMLDivElement | undefined): void {
@@ -87,14 +87,14 @@ function QuickTerminalHeader(props: {
   exit: ReturnType<typeof quickExitOptions>
 }): JSX.Element {
   return (
-    <header class="pad-optical-3.5 border-b border-b-chat-line-soft flex shrink-0 items-center">
+    <header class="pad-optical-3.5 border-b border-base flex shrink-0 items-center">
       <span class="tracking-chat-tight font-semibold flex gap-2 items-center">
-        <span class="text-base text-chat-accent" aria-hidden="true">
+        <span class="text-base color-primary" aria-hidden="true">
           ✦
         </span>
         <span class="block text-cap-box">conciv</span>
       </span>
-      <span class="text-chat-xs text-chat-text-3 leading-4 tracking-widest font-medium font-chat-mono pad-optical-1 border border-chat-line-2 rounded-chat-pill uppercase">
+      <span class="text-chat-xs color-faint leading-4 tracking-widest font-medium font-chat-mono pad-optical-1 border border-strong rounded-chat-pill uppercase">
         <span class="block text-cap-box">quick terminal</span>
       </span>
       <span class="flex-1" />
@@ -253,7 +253,7 @@ function QuickLayer(): JSX.Element {
               <>
                 <Show when={index() > 0}>
                   <div
-                    class="shrink-0 grow-0 basis-1.75 cursor-col-resize relative before:bg-chat-line before:content-empty before:transition-colors before:duration-120 before:ease-chat before:inset-x-0.75 before:inset-y-0 before:absolute hover:before:bg-chat-accent-line"
+                    class="shrink-0 grow-0 basis-1.75 cursor-col-resize relative before:bg-active before:content-empty before:transition-colors before:duration-120 before:ease-chat before:inset-x-0.75 before:inset-y-0 before:absolute hover:before:bg-primary"
                     aria-hidden="true"
                     onPointerDown={onGutterDown}
                   />
@@ -270,13 +270,13 @@ function QuickLayer(): JSX.Element {
                     aria-labelledby={sessionPillId}
                     data-conciv-qt-pane
                     data-agent-hidden={focusedIndex() === index() ? undefined : ''}
-                    class={`flex flex-1 flex-col min-h-0 min-w-55 transition-opacity duration-160 ease-chat relative ${focusedIndex() === index() ? 'before:content-empty before:absolute before:inset-x-0 before:top-0 before:h-0.5 before:bg-chat-accent before:opacity-90' : 'opacity-62'}`}
+                    class={`flex flex-1 flex-col min-h-0 min-w-55 transition-opacity duration-160 ease-chat relative ${focusedIndex() === index() ? 'before:content-empty before:absolute before:inset-x-0 before:top-0 before:h-0.5 before:bg-primary before:opacity-90' : 'opacity-62'}`}
                     onPointerDown={() => focusPane(index())}
                     on:focusin={() => {
                       if (focusedIndex() !== index()) focusPane(index())
                     }}
                   >
-                    <div class="text-xs text-chat-text-3 font-chat-mono pad-optical-2.25 border-b border-b-chat-line-soft flex shrink-0 items-center">
+                    <div class="text-xs color-faint font-chat-mono pad-optical-2.25 border-b border-base flex shrink-0 items-center">
                       <Suspense fallback={<SessionPillPending />}>
                         <SessionSelector
                           activeId={() => id}
@@ -312,7 +312,7 @@ function QuickLayer(): JSX.Element {
         </For>
       </div>
       <div
-        class="rounded-full bg-chat-line-2 h-2 w-11.5 cursor-ns-resize bottom-1.25 left-1/2 absolute z-2 focus-visible:outline-none focus-visible:bg-chat-accent hover:bg-chat-text-3 -translate-x-1/2"
+        class="rounded-full bg-active color-faint h-2 w-11.5 cursor-ns-resize bottom-1.25 left-1/2 absolute z-2 focus-visible:outline-none focus-visible:bg-primary hover:bg-current -translate-x-1/2"
         role="separator"
         aria-orientation="horizontal"
         aria-label="Resize quick terminal height"

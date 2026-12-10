@@ -52,7 +52,7 @@ function UsageRow(props: {label: string; tokens?: number}): JSX.Element {
   return (
     <Show when={props.tokens}>
       <div class="text-xs flex justify-between">
-        <span class="text-chat-text-2">{props.label}</span>
+        <span class="color-muted">{props.label}</span>
         <span>{compact.format(props.tokens ?? 0)}</span>
       </div>
     </Show>
@@ -74,21 +74,21 @@ function TrackerBadge(props: {percent?: number; fallbackTokens: number}): JSX.El
 function ContextMeter(props: {percent?: number; used: number; max: number}): JSX.Element {
   return (
     <Show when={props.percent !== undefined}>
-      <div class="flex flex-col gap-2 p-3 border-b border-b-chat-line-soft">
+      <div class="flex flex-col gap-2 p-3 border-b border-base">
         <div class="text-xs flex justify-between">
           <span>{pct.format(props.percent ?? 0)}</span>
-          <span class="text-chat-text-2 font-chat-mono">
+          <span class="color-muted font-chat-mono">
             {compact.format(props.used)} / {compact.format(props.max)}
           </span>
         </div>
         <div
-          class="rounded-full bg-chat-fill-soft h-1.5 overflow-hidden"
+          class="rounded-full bg-hover h-1.5 overflow-hidden"
           role="progressbar"
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuenow={Math.round((props.percent ?? 0) * 100)}
         >
-          <div class="bg-chat-accent h-full" style={{width: `${Math.min(100, (props.percent ?? 0) * 100)}%`}} />
+          <div class="bg-primary h-full" style={{width: `${Math.min(100, (props.percent ?? 0) * 100)}%`}} />
         </div>
       </div>
     </Show>
@@ -98,7 +98,7 @@ function ContextMeter(props: {percent?: number; used: number; max: number}): JSX
 const CostRow = (props: {value?: number}): JSX.Element => (
   <Show when={props.value !== undefined}>
     <div class="text-xs flex justify-between">
-      <span class="text-chat-text-2">Total cost</span>
+      <span class="color-muted">Total cost</span>
       <span>{usd.format(props.value ?? 0)}</span>
     </div>
   </Show>
@@ -107,7 +107,7 @@ const CostRow = (props: {value?: number}): JSX.Element => (
 const TurnsRow = (props: {value?: number}): JSX.Element => (
   <Show when={props.value !== undefined}>
     <div class="text-xs flex justify-between">
-      <span class="text-chat-text-2">Turns</span>
+      <span class="color-muted">Turns</span>
       <span>{props.value}</span>
     </div>
   </Show>
@@ -116,7 +116,7 @@ const TurnsRow = (props: {value?: number}): JSX.Element => (
 function CostFooter(props: {totalCostUsd?: number; numTurns?: number}): JSX.Element {
   return (
     <Show when={props.totalCostUsd !== undefined || props.numTurns !== undefined}>
-      <div class="p-3 border-t border-t-chat-line-soft bg-chat-panel-sunk flex flex-col gap-1.5">
+      <div class="p-3 border-t border-base bg-base flex flex-col gap-1.5">
         <CostRow value={props.totalCostUsd} />
         <TurnsRow value={props.numTurns} />
       </div>
@@ -144,7 +144,7 @@ export function ContextTracker(props: {usage: UsageSnapshot | null}): JSX.Elemen
       <HoverCard
         class="w-60"
         label="Model context usage"
-        triggerClass="text-xs text-chat-text-2 pad-optical-0.75 rounded-chat-surface-sm inline-flex cursor-pointer items-center hover:text-chat-text-hi hover:bg-chat-fill-soft"
+        triggerClass="text-xs color-muted pad-optical-0.75 rounded-chat-surface-sm inline-flex cursor-pointer items-center hover:color-base hover:bg-hover"
         trigger={
           <TrackerBadge percent={derived().percent} fallbackTokens={props.usage ? billingTokens(props.usage) : 0} />
         }
@@ -165,14 +165,14 @@ export function ContextTracker(props: {usage: UsageSnapshot | null}): JSX.Elemen
 
 const SUMMARY_ROOT = 'flex flex-col gap-2 px-1 py-1'
 const SUMMARY_HEADLINE =
-  'font-chat-mono text-chat-xs leading-inherit text-chat-text-2 flex items-baseline gap-1.5 tabular-nums'
-const SUMMARY_BAR_TRACK = 'h-1 rounded-chat-pill overflow-hidden bg-chat-fill'
-const SUMMARY_BAR_FILL = 'h-full bg-chat-accent'
-const SUMMARY_SEPARATOR = 'h-px bg-chat-line-soft'
+  'font-chat-mono text-chat-xs leading-inherit color-muted flex items-baseline gap-1.5 tabular-nums'
+const SUMMARY_BAR_TRACK = 'h-1 rounded-chat-pill overflow-hidden bg-hover'
+const SUMMARY_BAR_FILL = 'h-full bg-primary'
+const SUMMARY_SEPARATOR = 'border-t border-solid border-base'
 const SUMMARY_ROW = 'flex justify-between items-baseline gap-2 text-chat-xs leading-inherit'
-const SUMMARY_LABEL = 'font-chat-mono text-chat-micro leading-inherit uppercase tracking-widest text-chat-microlabel'
-const SUMMARY_VALUE = 'text-chat-text-2 tabular-nums'
-const SUMMARY_COST_VALUE = 'text-chat-text-hi font-semibold tabular-nums'
+const SUMMARY_LABEL = 'font-chat-mono text-chat-micro leading-inherit uppercase tracking-widest color-faint'
+const SUMMARY_VALUE = 'color-muted tabular-nums'
+const SUMMARY_COST_VALUE = 'color-base font-semibold tabular-nums'
 
 function SummaryRow(props: {label: string; tokens?: number}): JSX.Element {
   return (
@@ -194,7 +194,7 @@ export function ContextSummary(props: {usage: UsageSnapshot | null}): JSX.Elemen
         <Show when={derived().percent !== undefined}>
           <div class={SUMMARY_HEADLINE}>
             <span>{pct.format(derived().percent ?? 0)}</span>
-            <span class="text-chat-separator">·</span>
+            <span class="color-faint">·</span>
             <span>
               {compact.format(derived().used ?? 0)} / {compact.format(derived().maxTokens ?? 0)}
             </span>

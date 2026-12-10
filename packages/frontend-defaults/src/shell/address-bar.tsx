@@ -25,38 +25,38 @@ import {usePlaces} from './places.js'
 import type {StatusBarView} from '../pane/status-bar.js'
 
 const ADDRESS_FRAME = 'relative flex items-center gap-1 h-10 ps-1 pe-1.5 rounded-chat-lg trans-chip'
-const ADDRESS = `${ADDRESS_FRAME} bg-chat-fill data-focus:bg-chat-bg data-focus:outline-focus`
-const ADDRESS_RENAMING = `${ADDRESS_FRAME} bg-chat-bg outline-focus`
+const ADDRESS = `${ADDRESS_FRAME} bg-hover data-focus:bg-secondary data-focus:outline-focus`
+const ADDRESS_RENAMING = `${ADDRESS_FRAME} bg-secondary outline-focus`
 const RENAME_ROW = 'absolute inset-0 flex items-center min-w-0 text-chat-md leading-inherit whitespace-nowrap'
 const RENAME_ROOT = 'contents'
 const RENAME_INPUT =
-  'flex-1 min-w-0 h-full bg-transparent border-none p-0 text-chat-md leading-inherit text-chat-text-hi font-medium focus:outline-none shadow-none focus-visible:shadow-none'
+  'flex-1 min-w-0 h-full bg-transparent border-none p-0 text-chat-md leading-inherit color-base font-medium focus:outline-none shadow-none focus-visible:shadow-none'
 const RENAME_BUTTON = 'size-8 rounded-chat-surface-md focus-ring'
 const RENAME_ICON = 'size-4 block'
-const EMPTY = 'py-1.5 px-optical-inset text-chat-md text-chat-text-3'
+const EMPTY = 'py-1.5 px-optical-inset text-chat-md color-faint'
 const FIELD = 'relative flex-1 min-w-0 h-full flex items-center'
 const INPUT =
-  'w-full min-w-0 h-full bg-transparent border-none p-0 text-chat-md leading-inherit text-chat-text-hi focus:outline-none'
+  'w-full min-w-0 h-full bg-transparent border-none p-0 text-chat-md leading-inherit color-base focus:outline-none'
 const INPUT_IDLE = 'text-transparent caret-transparent'
 const SHOWN = 'absolute inset-0 flex items-center min-w-0 pointer-events-none text-chat-md leading-inherit'
 const SHOWN_TEXT = 'flex items-center min-w-0 overflow-hidden whitespace-nowrap leading-none'
-const PATH = 'shrink-0 text-chat-text-3'
-const HERE = 'min-w-0 truncate text-chat-text-hi font-medium'
+const PATH = 'shrink-0 color-faint'
+const HERE = 'min-w-0 truncate color-base font-medium'
 const SITE =
-  'inline-flex items-center justify-center size-7 shrink-0 rounded-chat-sm bg-transparent border border-transparent cursor-pointer trans-chip hover:bg-chat-fill-strong aria-expanded:bg-chat-fill-strong'
+  'inline-flex items-center justify-center size-7 shrink-0 rounded-chat-sm bg-transparent border border-transparent cursor-pointer trans-chip hover:bg-active aria-expanded:bg-active'
 const INFO = 'p-1.5 w-80 flex flex-col'
 const INFO_ROW = 'flex items-baseline gap-3 px-2.5 py-2'
 const INFO_STACK = 'flex-1 min-w-0 flex flex-col gap-1'
-const INFO_LINE = 'min-w-0 truncate text-chat-sm text-chat-text-3'
-const INFO_KEY = 'w-20 shrink-0 text-chat-sm text-chat-text-3'
-const INFO_VALUE = 'flex-1 min-w-0 truncate text-chat-md text-chat-text-hi'
-const INFO_SUB = 'text-chat-text-3'
+const INFO_LINE = 'min-w-0 truncate text-chat-sm color-faint'
+const INFO_KEY = 'w-20 shrink-0 text-chat-sm color-faint'
+const INFO_VALUE = 'flex-1 min-w-0 truncate text-chat-md color-base'
+const INFO_SUB = 'color-faint'
 const INFO_SEPARATOR = 'px-2.5 py-1'
-const INFO_RULE = 'w-full border-chat-line-soft'
+const INFO_RULE = 'w-full border-base'
 const CONTENT = `hidden data-open:flex flex-col max-h-90 overflow-y-auto data-open:anim-combo ${LIST_PANEL}`
-const ITEM = `${LIST_PANEL_ITEM} gap-3 data-highlighted:bg-chat-fill-strong data-highlighted:text-chat-text-hi`
-const ITEM_HINT = 'flex-1 min-w-0 truncate text-chat-sm text-chat-text-3'
-const ITEM_LABEL = 'shrink-0 text-chat-md text-chat-text-hi'
+const ITEM = `${LIST_PANEL_ITEM} gap-3 data-highlighted:bg-active data-highlighted:color-base`
+const ITEM_HINT = 'flex-1 min-w-0 truncate text-chat-sm color-faint'
+const ITEM_LABEL = 'shrink-0 text-chat-md color-base'
 
 function readAddress(project: string, tail: string): string {
   return tail === '/' ? project : `${project}${tail}`

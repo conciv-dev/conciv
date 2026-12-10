@@ -21,7 +21,7 @@
 :where(button, [role='button'], [role='tab']):focus-visible {
   outline: none;
   box-shadow:
-    0 0 0 2px var(--chat-panel),
+    0 0 0 2px var(--chat-surface),
     0 0 0 4px var(--chat-accent);
 }
 

@@ -11,23 +11,23 @@ import type {Axis, PanelSize} from './size.js'
 import {BandFilter, bandFilter, type Band} from './band.js'
 import {shadowReach} from './bend.js'
 
-const PANEL_BASE = 'fixed flex flex-col text-chat-text font-normal text-chat-body leading-chat font-chat container-size'
-const PANEL_CARD = 'bg-chat-bg border border-chat-line rounded-chat-lg shadow-chat-lg'
+const PANEL_BASE = 'fixed flex flex-col color-base font-normal text-chat-body leading-chat font-chat container-size'
+const PANEL_CARD = 'bg-secondary border border-base rounded-chat-lg shadow-lg'
 const PANEL_DOCKED: Record<TriggerEdge, string> = {
-  left: 'bg-chat-bg border-e border-chat-line shadow-chat-lg rounded-none',
-  right: 'bg-chat-bg border-s border-chat-line shadow-chat-lg rounded-none',
-  top: 'bg-chat-bg border-b border-chat-line shadow-chat-lg rounded-none',
-  bottom: 'bg-chat-bg border-t border-chat-line shadow-chat-lg rounded-none',
+  left: 'bg-secondary border-e border-base shadow-lg rounded-none',
+  right: 'bg-secondary border-s border-base shadow-lg rounded-none',
+  top: 'bg-secondary border-b border-base shadow-lg rounded-none',
+  bottom: 'bg-secondary border-t border-base shadow-lg rounded-none',
 }
-const PANEL_FILL = 'bg-chat-bg inset-0 w-full h-full rounded-none pad-safe'
-const PANEL_SHEET = 'bg-chat-bg border-t border-chat-line shadow-chat-lg rounded-t-chat-lg rounded-b-none pad-safe'
+const PANEL_FILL = 'bg-secondary inset-0 w-full h-full rounded-none pad-safe'
+const PANEL_SHEET = 'bg-secondary border-t border-base shadow-lg rounded-t-chat-lg rounded-b-none pad-safe'
 const PANEL_OPEN =
   'pointer-events-auto visible trans-pop-in opacity-100 transform-none starting:opacity-0 starting:transform-pop-from'
 const PANEL_CLOSING = 'pointer-events-none invisible trans-pop-out opacity-0 transform-pop-from'
 const PANEL_DOCKED_OPEN = 'pointer-events-auto visible'
 const PANEL_DOCKED_CLOSED = 'pointer-events-none invisible'
 
-const RULER = 'absolute pointer-events-none bg-chat-perforation lit:bg-chat-text trans-ruler'
+const RULER = 'absolute pointer-events-none bg-active color-base lit:bg-current trans-ruler'
 const RULER_X = 'inset-inline-0 h-1.25 mask-perforation-x lit:h-2.5'
 const RULER_Y = 'inset-block-0 w-1 -z-1 mask-perforation-y lit:w-2.5'
 const RULER_AT: Record<RulerAxis, string> = {
@@ -57,7 +57,7 @@ const HANDLE_LAYER_DRAWER: Record<TriggerEdge, string> = {
   bottom: 'inset-x-0 -top-px bottom-0',
 }
 const SHEET_GRABBER = 'grid place-items-center select-none'
-const SHEET_GRABBER_BAR = 'w-10 h-1 rounded-chat-pill bg-chat-line'
+const SHEET_GRABBER_BAR = 'w-10 h-1 rounded-chat-pill bg-active'
 
 export type PanelLook = 'fill' | 'sheet' | 'float'
 type RulerAxis = 'n' | 's' | 'e' | 'w'

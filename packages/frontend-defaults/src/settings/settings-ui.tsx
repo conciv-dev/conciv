@@ -6,16 +6,16 @@ import {SettingNote} from './setting-note.js'
 import {HEADLINE, HINT, LABEL, ROW, TEXT} from '@internal/frontend-app-api/plugin/settings-layout'
 
 export const MICRO =
-  'block text-cap-box font-chat-mono text-chat-micro leading-inherit font-normal uppercase tracking-chat-caps text-chat-dim whitespace-nowrap'
+  'block text-cap-box font-chat-mono text-chat-micro leading-inherit font-normal uppercase tracking-chat-caps color-faint whitespace-nowrap'
 const BUTTON_SHAPE =
   'inline-flex shrink-0 items-center pad-optical-1.5 rounded-chat-sm border font-chat text-chat-sm leading-inherit cursor-pointer focus-ring trans-bg disabled:opacity-50 disabled:cursor-not-allowed'
-export const BUTTON_WARN = `${BUTTON_SHAPE} bg-transparent border-chat-warn/42 text-chat-warn-text hover:bg-chat-warn/10`
-export const BUTTON_DANGER_FILL = `${BUTTON_SHAPE} bg-chat-danger border-chat-danger text-chat-on-color hover:bg-chat-danger-hover`
+export const BUTTON_WARN = `${BUTTON_SHAPE} bg-transparent border-base color-warning hover:bg-warning-soft`
+export const BUTTON_DANGER_FILL = `${BUTTON_SHAPE} bg-error border-error color-inverted hover:bg-error-hover`
 const STACK = 'flex flex-col gap-2.5 p-3'
-export const NOTE_TEXT = 'font-chat-mono text-chat-2xs leading-inherit text-chat-dim'
+export const NOTE_TEXT = 'font-chat-mono text-chat-2xs leading-inherit color-faint'
 export const LOCK = `inline-flex items-center gap-1.25 ${NOTE_TEXT}`
 const NOTE = `flex-1 min-w-0 truncate ${NOTE_TEXT}`
-const ERROR = 'text-chat-sm leading-snug text-chat-danger-text'
+const ERROR = 'text-chat-sm leading-snug color-error'
 
 type RowTextProps = {label: JSX.Element; hint?: JSX.Element; lock?: string; note?: string; error?: string}
 
@@ -97,7 +97,7 @@ export function FieldRow(props: SettingRowProps): JSX.Element {
   )
 }
 
-const FAILED = 'flex flex-col items-start gap-2 text-chat-md leading-inherit text-chat-text-2'
+const FAILED = 'flex flex-col items-start gap-2 text-chat-md leading-inherit color-muted'
 
 type SettingsLoadProps = {status: 'pending' | 'error' | 'success'; retry: () => void; children: JSX.Element}
 
@@ -114,7 +114,7 @@ export function SettingsLoad(props: SettingsLoadProps): JSX.Element {
         </div>
       </Match>
       <Match when={props.status === 'pending'}>
-        <Loader.Root class="py-6 text-chat-text-2" translations={{value: () => 'Loading settings'}}>
+        <Loader.Root class="py-6 color-muted" translations={{value: () => 'Loading settings'}}>
           <Loader.Indicator />
           <Loader.Text>
             <Loader.Label>Loading settings…</Loader.Label>

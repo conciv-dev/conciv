@@ -30,44 +30,43 @@ type StatusBarProps = {
   children: JSX.Element
 }
 
-const BAR =
-  'flex items-stretch select-none bg-chat-statusbar-bg border-t border-t-solid border-t-chat-line-soft font-chat-mono'
+const BAR = 'flex items-stretch select-none bg-base border-t border-t-solid border-base font-chat-mono'
 type ChipKind = Exclude<SessionStatusKind, 'unstarted'>
 type ChipStatus = SessionStatus & {kind: ChipKind}
 
 const CHIP: Record<ChipKind, string> = {
-  running: 'bg-chat-status-running',
-  stopping: 'bg-chat-status-waiting',
-  waiting: 'bg-chat-status-waiting',
-  failed: 'bg-chat-status-failed',
-  stopped: 'bg-chat-status-done',
-  done: 'bg-chat-status-done',
+  running: 'bg-primary',
+  stopping: 'bg-warning',
+  waiting: 'bg-warning',
+  failed: 'bg-error',
+  stopped: 'bg-success',
+  done: 'bg-success',
 }
 const CHIP_BASE =
-  'flex-none flex items-center gap-1.5 px-2.5 text-chat-micro font-bold uppercase tracking-chat-caps text-chat-on-status'
+  'flex-none flex items-center gap-1.5 px-2.5 text-chat-micro font-bold uppercase tracking-chat-caps color-inverted'
 const CAP = 'block text-cap-box'
-const CHIP_DOT = 'chat-statusbar-chip-dot flex-none size-1.5 rounded-chat-pill bg-chat-on-status anim-run-ring'
-const CELL_BOX = 'flex-none items-center pad-optical-4.25 text-chat-xs text-chat-text-2'
+const CHIP_DOT = 'chat-statusbar-chip-dot flex-none size-1.5 rounded-chat-pill bg-current color-inverted anim-run-ring'
+const CELL_BOX = 'flex-none items-center pad-optical-4.25 text-chat-xs color-muted'
 const CELL = `flex ${CELL_BOX}`
-const DIFF = `hidden @sm:flex ${CELL_BOX} border-s border-s-solid border-s-chat-line-soft`
-const DIFF_FILES = `${CAP} text-chat-text-3`
-const DIFF_ADDS = `${CAP} text-chat-success-text`
-const DIFF_DELS = `${CAP} text-chat-danger-text`
+const DIFF = `hidden @sm:flex ${CELL_BOX} border-s border-s-solid border-base`
+const DIFF_FILES = `${CAP} color-faint`
+const DIFF_ADDS = `${CAP} color-success`
+const DIFF_DELS = `${CAP} color-error`
 const VIEW_GROUP = 'flex-1 flex flex-col min-w-0'
 const VIEW_SCROLL = 'flex flex-1 justify-end min-w-0'
 const VIEW_VIEWPORT = 'flex min-w-0 scroll-px-6 scrollbar-hidden mask-scroll-fade-x'
 const VIEW_CONTENT = 'flex'
 const VIEW_LIST = 'relative flex items-stretch'
 const VIEW_BTN =
-  'flex-none flex items-center pad-optical-4.25 text-chat-xs font-medium text-chat-text-2 bg-transparent border-none border-s border-s-solid border-s-chat-line-soft cursor-pointer trans-color-bg motion-reduce:transition-none hover:bg-chat-fill data-selected:text-chat-text-hi data-selected:bg-chat-fill'
+  'flex-none flex items-center pad-optical-4.25 text-chat-xs font-medium color-muted bg-transparent border-none border-s border-s-solid border-base cursor-pointer trans-color-bg motion-reduce:transition-none hover:bg-hover data-selected:color-base data-selected:bg-hover'
 const VIEW_LINE = 'flex items-center gap-1.5 min-w-0'
 const VIEW_ICON = 'flex-none icon-line'
 const VIEW_LABEL = 'hidden @sm:block text-cap-box font-chat truncate max-w-24'
 const PLUGIN_LABEL =
   'flex items-baseline gap-1.5 min-w-0 max-w-24 overflow-hidden whitespace-nowrap font-chat svg:flex-none svg:self-center svg:size-3'
-const VIEW_HINT = 'font-chat text-chat-hint ps-1.5 border-s border-s-solid border-s-chat-frame-line'
+const VIEW_HINT = 'font-chat color-faint ps-1.5 border-s border-s-solid border-base'
 const VIEW_HINT_DIGIT = `${CAP} font-chat-mono text-chat-micro`
-const VIEW_INDICATOR = 'chat-view-indicator top-0 h-0.5 bg-chat-accent w-$width left-$left indicator-motion'
+const VIEW_INDICATOR = 'chat-view-indicator top-0 h-0.5 bg-primary w-$width left-$left indicator-motion'
 
 const REVEAL: ScrollIntoViewOptions = {block: 'nearest', inline: 'nearest'}
 

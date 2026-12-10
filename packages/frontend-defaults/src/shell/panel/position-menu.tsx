@@ -11,9 +11,9 @@ import {z} from 'zod'
 import type {PanelPlace} from './place.js'
 
 const MENU_LABEL = 'Panel position'
-const ITEM = `${LIST_PANEL_ITEM} gap-2 data-highlighted:bg-chat-fill-strong data-highlighted:text-chat-text`
-const ITEM_ICON = 'ms-auto inline-flex text-chat-text-3'
-const ITEM_CHECK = 'inline-flex text-chat-accent'
+const ITEM = `${LIST_PANEL_ITEM} gap-2 data-highlighted:bg-active data-highlighted:color-base`
+const ITEM_ICON = 'ms-auto inline-flex color-faint'
+const ITEM_CHECK = 'inline-flex color-primary'
 
 const PositionSchema = z.enum(['float', 'top', 'bottom', 'left', 'right'])
 type Position = z.infer<typeof PositionSchema>
