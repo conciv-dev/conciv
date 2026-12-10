@@ -1,7 +1,11 @@
 import {colors as paletteColors} from '@unocss/preset-wind4/theme'
 import type {BlocklistRule} from 'unocss'
 
-const BRACKET = /[[\]]/
+const NAMED_COLORS = Object.keys(paletteColors).filter((name) => name !== 'light' && name !== 'dark')
+const COLOR_LITERAL = new RegExp(
+  `\\[[^\\]]*(?:#[0-9a-f]{3,8}(?![a-z\\d-])|(?<![a-z\\d-])(?:rgba?|hsla?|oklch|oklab|lab|lch|hwb|color)\\(|(?<![a-z\\d-])(?:${NAMED_COLORS.join('|')})(?![a-z\\d-]))`,
+  'i',
+)
 const MARGIN = /^-?m[trblxyse]?-(?!auto$)/
 const COLOR_UTILITY =
   '^(?:[\\w-]+:)*-?(?:bg|text|color|border(?:-[trblxyse])?|ring|outline|fill|stroke|from|via|to|decoration|divide|accent|caret|shadow|placeholder)-'
@@ -11,8 +15,8 @@ const PALETTE = new RegExp(`${COLOR_UTILITY}(?:${Object.keys(paletteColors).join
 
 export const blocklist: BlocklistRule[] = [
   [
-    (raw) => BRACKET.test(raw),
-    {message: 'no arbitrary value: use a preset token, shortcut or named variant (packages/uno-preset/README.md)'},
+    (raw) => COLOR_LITERAL.test(raw),
+    {message: 'no color literal: use a token class (bg-base, color-muted …) or var(--chat-…) inside the bracket'},
   ],
   [
     (raw) => MARGIN.test(raw),
