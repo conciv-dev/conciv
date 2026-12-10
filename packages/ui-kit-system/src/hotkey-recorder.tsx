@@ -23,7 +23,7 @@ import {CAP_TEXT} from './cap-text.js'
 const ROW = 'flex items-center gap-2'
 const KEYS = 'flex items-center gap-1'
 const KBD =
-  'inline-grid place-items-center min-w-5.5 pad-optical-0.5 rounded-sm bg-hover font-chat-mono text-chat-xs color-base border border-strong border-b-2 leading-normal'
+  'inline-grid place-items-center min-w-5.5 pad-optical-0.5 rounded-sm bg-hover font-chat-mono text-chat-xs border border-strong border-b-2 leading-normal'
 const EMPTY = 'text-cap-box text-chat-sm color-faint'
 const PANEL = 'flex flex-col gap-2.5 p-3 rounded-chat-surface-md border border-primary bg-primary-soft anim-pop'
 const CAPTURE =
@@ -109,9 +109,9 @@ export function HotkeyRecorder(props: HotkeyRecorderProps): JSX.Element {
         if (event.key === 'Escape' && editing()) finish(undefined)
       }}
     >
-      <div class={ROW} classList={{'opacity-50': Boolean(disabled())}}>
+      <div class={ROW}>
         <Show when={local.value} fallback={<span class={EMPTY}>Not set</span>}>
-          {(value) => <Keys hotkey={value()} />}
+          {(value) => <Keys hotkey={value()} disabled={Boolean(disabled())} />}
         </Show>
         <Show when={editable()}>
           <Button
@@ -192,14 +192,18 @@ export function HotkeyRecorder(props: HotkeyRecorderProps): JSX.Element {
   )
 }
 
-function Keys(props: {hotkey: string}): JSX.Element {
+function Keys(props: {hotkey: string; disabled?: boolean}): JSX.Element {
   const parts = () => formatForDisplay(props.hotkey, {parts: true})
   return (
     <span class={KEYS}>
       <span class="sr-only">{formatForDisplay(props.hotkey, {useSymbols: false})}</span>
       <For each={parts()}>
         {(part) => (
-          <kbd class={KBD} aria-hidden="true">
+          <kbd
+            class={KBD}
+            classList={{'color-base': !props.disabled, 'color-faint': props.disabled}}
+            aria-hidden="true"
+          >
             <span class={CAP_TEXT}>{part}</span>
           </kbd>
         )}
