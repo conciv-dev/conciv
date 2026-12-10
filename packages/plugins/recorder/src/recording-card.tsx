@@ -61,11 +61,11 @@ export function RecordingCard(props: NoteCardProps & {runtime: RecorderRuntime})
 
   return (
     <div class="flex gap-2 min-w-0 items-center">
-      <ctx.ui.Icon name="clapperboard" size="small" class="text-chat-text-3 shrink-0" />
+      <ctx.ui.Icon name="clapperboard" size="small" class="color-faint shrink-0" />
       <span class="flex flex-1 flex-col min-w-0">
-        <span class="text-chat-sm text-chat-text-hi font-chat truncate">{props.note.label}</span>
+        <span class="text-chat-sm color-base font-chat truncate">{props.note.label}</span>
         <Show when={props.note.subtitle}>
-          {(subtitle) => <span class="text-chat-xs text-chat-text-3 font-chat truncate">{subtitle()}</span>}
+          {(subtitle) => <span class="text-chat-xs color-faint font-chat truncate">{subtitle()}</span>}
         </Show>
       </span>
       <Show when={props.note.href}>
