@@ -64,9 +64,9 @@ const ACTION_LINK = buttonClass({variant: 'link', size: 'bare', class: ACTION})
 const DISMISS = 'shrink-0 size-5 rounded-chat-pill'
 
 const TONE_INFO = 'border-base bg-hover color-muted'
-const TONE_SUCCESS = 'border-base bg-hover color-muted'
-const TONE_WARN = 'border-base bg-hover color-warning'
-const TONE_DANGER = 'border-base bg-error-soft color-error'
+const TONE_SUCCESS = 'border-success bg-hover color-muted'
+const TONE_WARN = 'border-warning bg-hover color-warning'
+const TONE_DANGER = 'border-error bg-error-soft color-error'
 
 function toneClass(type: string | undefined): string {
   if (type === 'success') return TONE_SUCCESS
