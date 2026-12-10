@@ -18,7 +18,7 @@ import {ContextTracker} from '../pane/context-tracker.js'
 import {SessionSelector} from '../composer/session-selector.js'
 import {SessionPillPending, UsagePending} from '../shell/pending.js'
 import {NoticeSurface} from '../shell/notice-context.js'
-import {EngineStaleNotice, EngineUnreachableNotice} from '../shell/engine-notice.js'
+import {EngineUnreachableNotice} from '../shell/engine-notice.js'
 import {quickExitOptions, quickSearchFor} from '../lib/quick-search.js'
 import {usePopOut} from '../shell/pop-out.js'
 import {Link} from '../lib/link.js'
@@ -231,7 +231,6 @@ function QuickLayer(): JSX.Element {
       role="dialog"
       aria-label="conciv quick terminal"
     >
-      <EngineStaleNotice />
       <EngineUnreachableNotice />
       <QuickTerminalHeader
         splitShortcut={splitBinding()}

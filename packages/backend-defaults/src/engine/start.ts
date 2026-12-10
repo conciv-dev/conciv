@@ -10,7 +10,6 @@ import type * as Bundler from '@conciv/protocol/schema/bundler'
 import {harnessRegistry, type HarnessAdapter} from '@conciv/harness'
 import type {Plugin, Services} from '@conciv/backend-plugin-api/effect/plugin'
 import {Plugin as PluginRegistry} from '@conciv/backend-app-api'
-import type {EngineStaleness} from '@conciv/protocol'
 import {makeApp, type EngineLogs, type MadeApp, type MakeAppOpts} from './app.js'
 import {EngineId} from './lib/engine-id.js'
 import {makeMaker, type Maker} from '@conciv/protocol/schema/identifier'
@@ -129,7 +128,6 @@ export type BackendOptions = {
   uiAnswerWaitMs?: number
   eventHeartbeatIntervalMs?: number
   stopGraceMs?: number
-  staleness?: () => EngineStaleness | undefined
   app?: {version?: () => string | undefined}
   simulation?: StartSimulation
 }
@@ -453,7 +451,6 @@ async function startEngine(engine: EngineStart): Promise<Engine> {
     uiAnswerWaitMs: opts.uiAnswerWaitMs,
     eventHeartbeatIntervalMs: opts.eventHeartbeatIntervalMs,
     stopGraceMs: opts.stopGraceMs,
-    staleness: opts.staleness,
     app: opts.app,
     observability,
     announce: opts.announce,

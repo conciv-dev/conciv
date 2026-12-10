@@ -15,7 +15,6 @@ export type {
   FakeEngine,
   FakeEngineHandlers,
   FakeEngineOptions,
-  FakeEngineReading,
   FakeGate,
   FakeHarness,
   FakeOutside,

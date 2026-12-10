@@ -14,12 +14,7 @@ import {usePluginHost} from '@internal/frontend-app-api/plugin/host'
 import {Contribution} from '@internal/frontend-app-api/plugin/render'
 import {PluginLoader} from '@internal/frontend-app-api/plugin/plugin-loader'
 import {Badge} from '../lib/badge'
-
-const TONE: Record<ComposerPillTone, string> = {
-  success: 'color-success',
-  warning: 'color-warning',
-  danger: 'color-error',
-}
+import {TONE} from '../lib/tone'
 
 const SLOT = 'inline-flex items-center min-w-0 max-w-full'
 

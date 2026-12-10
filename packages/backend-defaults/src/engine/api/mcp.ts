@@ -3,7 +3,7 @@ import {aiErrors, declaredText} from '@conciv/errors'
 import {Hono} from 'hono'
 import {z} from 'zod'
 import {defineTool} from '@conciv/types/chat-tool-types'
-import {failureText, safeStringify, type CodeReply, type EngineStaleness} from '@conciv/protocol'
+import {failureText, safeStringify, type CodeReply} from '@conciv/protocol'
 import {HTTPException} from 'hono/http-exception'
 import {
   CONCIV_CLAUDE_SESSION_HEADER,
@@ -77,12 +77,12 @@ type InSession = (
   run: (code: CodeSession) => Promise<CodeReply>,
 ) => Promise<CodeReply>
 
-function sandboxTools(catalog: ToolCatalog, staleness: EngineStaleness, inSession: InSession) {
+function sandboxTools(catalog: ToolCatalog, inSession: InSession) {
   if (catalog.inventory === null) return []
   return [
     defineTool({
       name: EXECUTE_TOOL_NAME,
-      description: executeDescription(catalog.inventory, staleness),
+      description: executeDescription(catalog.inventory),
       inputSchema: ExecuteToolSchema,
     }).server((args) => inSession(args.tab, 'act', (code) => code.execute(args.typescriptCode))),
     defineTool({
@@ -109,7 +109,7 @@ function listTabsTool(deps: CallDeps, request: CallRequest) {
   })
 }
 
-async function engineTools(deps: CallDeps, catalog: ToolCatalog, staleness: EngineStaleness, request: CallRequest) {
+async function engineTools(deps: CallDeps, catalog: ToolCatalog, request: CallRequest) {
   const inSession: InSession = (tab, kind, run) =>
     admit(deps, request, tab, kind)
       .then(async (admitted) =>
@@ -140,7 +140,7 @@ async function engineTools(deps: CallDeps, catalog: ToolCatalog, staleness: Engi
   const unavailable = [...catalog.unavailable, ...leftOut]
   unavailable.forEach(deps.unavailable)
   return {
-    tools: [...sandboxTools(catalog, staleness, inSession), ...directTools, listTabsTool(deps, request)],
+    tools: [...sandboxTools(catalog, inSession), ...directTools, listTabsTool(deps, request)],
     unavailable,
   }
 }
@@ -182,8 +182,8 @@ async function handleMcp(deps: McpVars['mcp'], raw: Request): Promise<Response> 
     trace: callTrace((name) => raw.headers.get(name), deps.ids),
     signal: raw.signal,
   }
-  const [catalog, staleness] = await Promise.all([deps.catalog(), deps.staleness()])
-  const {tools, unavailable} = await engineTools(deps, catalog, staleness, request)
+  const catalog = await deps.catalog()
+  const {tools, unavailable} = await engineTools(deps, catalog, request)
   const refused = await unavailableCall(raw, unavailable)
   if (refused !== null) return Response.json(refused)
   const server = createMCPServer({

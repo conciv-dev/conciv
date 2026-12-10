@@ -377,7 +377,6 @@ function missingPluginOutcome<Success>(
 export function makeRpcRouter(deps: RpcDeps): ContractedRouter<typeof contract, EngineRpcContext> {
   const chat = deps.chat
   const db = chat.db
-  const engine = deps.runtime.engine
   const sessionOs = makeSessionOs(deps)
   const toolCallOs = makeToolCallOs(deps)
   const engineOs = os.use(makeEngineLevelGate()).use(makeHubAdmission(deps))
@@ -614,11 +613,6 @@ export function makeRpcRouter(deps: RpcDeps): ContractedRouter<typeof contract, 
       tools: os.meta.tools.handler(
         handlerGen(function* ({input}) {
           return {tools: yield* Effect.promise(() => deps.tools(input.sessionId))}
-        }),
-      ),
-      engine: os.meta.engine.handler(
-        handlerGen(function* () {
-          return yield* Effect.promise(() => engine.staleness())
         }),
       ),
       project: os.meta.project.handler(

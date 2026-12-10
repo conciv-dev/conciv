@@ -687,9 +687,12 @@ describe('an agent opens overlays and resizes panels', () => {
     reversed.unmount()
 
     const card = mountWithAgent(() => (
-      <HoverCard trigger="Ada" label="Ada's card">
-        Ada Lovelace
-      </HoverCard>
+      <HoverCard.Root>
+        <HoverCard.Trigger aria-label="Ada's card">Ada</HoverCard.Trigger>
+        <HoverCard.Content aria-label="Ada's card" role="group">
+          Ada Lovelace
+        </HoverCard.Content>
+      </HoverCard.Root>
     ))
     const ada = card.agent.snapshot().find((entry) => entry.component === 'hover-card')
     const textual = await card.agent.act({steps: [{ref: ada?.ref ?? '', action: 'setOpen', args: ['false']}]})

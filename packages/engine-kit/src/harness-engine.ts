@@ -9,7 +9,6 @@ import {rpcStream} from '@conciv/client/chat'
 import type {Plugin, Services} from '@conciv/backend-plugin-api/effect/plugin'
 import {makeRpcClient, type EngineClient} from '@conciv/client'
 import {browserClient} from './browser-client.js'
-import {type EngineStaleness} from '@conciv/protocol'
 import type {HarnessAdapter} from '@conciv/harness'
 import {ChatEventType, runLifecycleEvent, type ChatEvent} from '@conciv/types/chat-event-types'
 import type {ChatMessage} from '@conciv/types/chat-message-types'
@@ -68,7 +67,6 @@ export type BackendStart = {
   uiAnswerWaitMs?: number
   eventHeartbeatIntervalMs?: number
   stopGraceMs?: number
-  staleness: () => EngineStaleness | undefined
   app: {version: () => string | undefined}
   homeDir: string
   devEndpointDir: string
@@ -150,7 +148,6 @@ export type HarnessEngine = {
   clock: HarnessEngineClock
   outside: (agent?: OutsideAgent) => Outside
   reply: (...replies: Reply[]) => Promise<void>
-  stale: (staleness: EngineStaleness) => Promise<void>
   version: (version: string) => Promise<void>
   write: (path: string, content: string) => Promise<void>
   commit: (message: string) => Promise<void>
@@ -176,7 +173,7 @@ type Started = StartedBackend
 
 type Running = {started: Started; close: () => void}
 
-type Live = {staleness: EngineStaleness | undefined; version: string | undefined}
+type Live = {version: string | undefined}
 
 type Boot = {
   createBackend: CreateBackend
@@ -559,7 +556,6 @@ function bootApp(
     harness,
     harnesses: others,
     ...options.timeouts,
-    staleness: () => live.staleness,
     app: {version: () => live.version},
     homeDir: home,
     devEndpointDir: join(home, 'dev-endpoint'),
@@ -661,7 +657,7 @@ export async function createHarnessEngine(
   }
   const harnesses = engineHarnesses(options, script, project, config.harness, root)
   const opened: HarnessEngineOpened[] = []
-  const live: Live = {staleness: undefined, version: undefined}
+  const live: Live = {version: undefined}
   const removeRoot = (): Promise<void> => rm(root, {recursive: true, force: true, maxRetries: 10, retryDelay: 50})
   const heldClock = options.clock === 'test' ? await holdTestClock() : undefined
   const closeClock = async (): Promise<void> => heldClock?.close()
@@ -747,9 +743,6 @@ export async function createHarnessEngine(
     outside: (agent) => outsideAgent(apiBase, token, agent),
     reply: async (...replies) => {
       script.add(replies)
-    },
-    stale: async (staleness) => {
-      live.staleness = staleness
     },
     version: async (version) => {
       live.version = version

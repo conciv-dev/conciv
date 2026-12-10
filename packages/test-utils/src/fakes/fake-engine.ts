@@ -15,13 +15,7 @@ import {createLogs} from './fake-logs.js'
 import {createTabs} from './fake-tabs.js'
 import {createHistory} from './fake-history.js'
 import {createUiAgent} from './fake-ui-agent.js'
-import type {
-  FakeConnectOptions,
-  FakeEngine,
-  FakeEngineHandlers,
-  FakeEngineOptions,
-  FakeEngineReading,
-} from './fake-types.js'
+import type {FakeConnectOptions, FakeEngine, FakeEngineHandlers, FakeEngineOptions} from './fake-types.js'
 
 function isWireRow(value: unknown): value is ModelMessage & {readonly content: unknown} {
   return typeof value === 'object' && value !== null && 'role' in value && typeof value.role === 'string'
@@ -104,8 +98,7 @@ export function createFakeEngine(options: FakeEngineOptions = {}): FakeEngine {
     unanswered,
     up: undefined,
   }
-  const reading: {engine: FakeEngineReading; version: string | null} = {
-    engine: {stale: false, changed: [], tracked: [], bootedAt: 0, fingerprint: 'fake'},
+  const reading: {version: string | null} = {
     version: manifest.version,
   }
   const builtins: FakeEngineHandlers = {
@@ -128,7 +121,6 @@ export function createFakeEngine(options: FakeEngineOptions = {}): FakeEngine {
       ...store.meta,
       tools: () => ({tools: []}),
       project: () => ({name: null, root: directory, branch: null, instructions: null}),
-      engine: () => ({...reading.engine, changed: [...reading.engine.changed], tracked: [...reading.engine.tracked]}),
       hubAgents: async function* (_input, call) {
         yield {installs: [], connections: []}
         if (call.signal !== undefined) await aborted(call.signal)
@@ -201,9 +193,6 @@ export function createFakeEngine(options: FakeEngineOptions = {}): FakeEngine {
     reconnect: () => {
       drop()
       recover()
-    },
-    stale: (engine) => {
-      reading.engine = engine
     },
     version: (version) => {
       reading.version = version

@@ -1,5 +1,5 @@
 import {Show, type JSX} from 'solid-js'
-import {HoverCard} from '@conciv/ui-kit-system'
+import {HoverCard} from '@conciv/ui-kit-chat'
 import {contextUsedTokens, type UsageSnapshot} from '@conciv/types/usage-types'
 
 const pct = new Intl.NumberFormat('en-US', {style: 'percent', maximumFractionDigits: 1})

@@ -247,12 +247,6 @@ function VirtualMessages(props: {
     if (viewport && list) {
       measureViewportMetrics()
       createResizeObserver(viewport, scheduleMetricsRefresh)
-      let lastWidth = list.clientWidth
-      createResizeObserver(list, ({width}) => {
-        if (width === lastWidth) return
-        lastWidth = width
-        scheduleEstimateRefresh()
-      })
       const siblings = new MutationObserver(scheduleMetricsRefresh)
       siblings.observe(list.parentElement ?? viewport, {childList: true})
       onCleanup(() => siblings.disconnect())

@@ -63,6 +63,10 @@ in a tool that does not.
 - A plugin's code lives only in its own package under `packages/plugins/`, engine and browser part together.
 - Add nothing to the `ui-kit-*` packages or the internal plugin ui without the maintainer's specific request; a plugin
   that misses a part builds it in its own package.
+- The design system has layers; put a component in its layer (`docs/agents/packages.md`, "The design system"):
+  `ui-kit-system` is compound parts wrapped around Ark UI, under Ark's own part and prop names; a composed component
+  with props lives in a `styled/` folder or in `ctx.ui`, never in the kit. Extend the existing part; never add a
+  sibling component next to it.
 - A harness runs turns through `chat()`; never spawn or decode a CLI yourself, and never special-case a CLI in core
   or the widget.
 - State is created by its owner and passed in; no module-level state, in product or test code.

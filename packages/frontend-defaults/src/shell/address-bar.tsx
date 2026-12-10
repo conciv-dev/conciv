@@ -1,7 +1,8 @@
-import {createMemo, For, Show, type JSX} from 'solid-js'
+import {createMemo, For, Show, type Accessor, type JSX} from 'solid-js'
 import {createStore} from 'solid-js/store'
 import Pencil from 'lucide-solid/icons/pencil'
 import Check from 'lucide-solid/icons/check'
+import {createElementSize} from '@solid-primitives/resize-observer'
 import {useMutation, useQuery} from '@conciv/client'
 import {
   Combobox,
@@ -15,6 +16,7 @@ import {
   LIST_PANEL_ITEM,
   TooltipIconButton,
   Swap,
+  prefersReducedMotion,
 } from '@conciv/ui-kit-system'
 import {useEngineReachability} from '../app/reachability.js'
 import {useAnnounce, useAppData} from '../app/context.js'
@@ -23,9 +25,12 @@ import {useFilter} from '@ark-ui/solid/locale'
 import type {AddressItem, AddressSource} from './address-item.js'
 import {usePlaces} from './places.js'
 import type {StatusBarView} from '../pane/status-bar.js'
+import type {TitlebarItem} from '@conciv/frontend-plugin-api'
+import {StatusGroup} from './status-group.js'
+import {POWER1_OUT, POWER3_IN_OUT, POWER3_OUT} from '../lib/easing.js'
 
 const ADDRESS_FRAME = 'relative flex items-center gap-1 h-10 ps-1 pe-1.5 rounded-chat-lg trans-chip'
-const ADDRESS = `${ADDRESS_FRAME} bg-hover data-focus:bg-secondary data-focus:outline-focus`
+const ADDRESS = `${ADDRESS_FRAME} bg-hover outline-2 outline-solid outline-transparent data-focus:bg-secondary data-focus:outline-primary-focus`
 const ADDRESS_RENAMING = `${ADDRESS_FRAME} bg-secondary outline-focus`
 const RENAME_ROW = 'absolute inset-0 flex items-center min-w-0 text-chat-md leading-inherit whitespace-nowrap'
 const RENAME_ROOT = 'contents'
@@ -38,7 +43,8 @@ const FIELD = 'relative flex-1 min-w-0 h-full flex items-center'
 const INPUT =
   'w-full min-w-0 h-full bg-transparent border-none p-0 text-chat-md leading-inherit color-base focus:outline-none'
 const INPUT_IDLE = 'text-transparent caret-transparent'
-const SHOWN = 'absolute inset-0 flex items-center min-w-0 pointer-events-none text-chat-md leading-inherit'
+const SHOWN = 'absolute inset-y-0 left-0 flex items-center min-w-0 pointer-events-none text-chat-md leading-inherit'
+const SHOWN_HIDDEN = `${SHOWN} invisible`
 const SHOWN_TEXT = 'flex items-center min-w-0 overflow-hidden whitespace-nowrap leading-none'
 const PATH = 'shrink-0 color-faint'
 const HERE = 'min-w-0 truncate color-base font-medium'
@@ -57,6 +63,22 @@ const CONTENT = `hidden data-open:flex flex-col max-h-90 overflow-y-auto data-op
 const ITEM = `${LIST_PANEL_ITEM} gap-3 data-highlighted:bg-active data-highlighted:color-base`
 const ITEM_HINT = 'flex-1 min-w-0 truncate text-chat-sm color-faint'
 const ITEM_LABEL = 'shrink-0 text-chat-md color-base'
+
+const SLIDE_OPEN = {duration: 340, easing: POWER3_OUT}
+const SLIDE_BACK = {duration: 380, easing: POWER3_IN_OUT}
+const RING_FADE = {duration: 200, easing: POWER1_OUT}
+const RING_COLOR = 'var(--chat-accent-focus)'
+
+type Motion = {readonly duration: number; readonly easing: string}
+type Rest = {readonly x: number; readonly room: number}
+type BarSizes = {
+  readonly width: number
+  readonly left: number
+  readonly fieldLeft: number
+  readonly fieldWidth: number
+  readonly text: number
+}
+type BarParts = {bar?: HTMLElement; group?: HTMLElement; field?: HTMLElement; text?: HTMLElement}
 
 function readAddress(project: string, tail: string): string {
   return tail === '/' ? project : `${project}${tail}`
@@ -169,12 +191,77 @@ function useSession(sessionId: () => string): {
   }
 }
 
-function AddressText(props: {project: string; tail: string}): JSX.Element {
+function readRest(sizes: BarSizes): Rest {
+  const side = Math.max(sizes.left, sizes.width - sizes.fieldLeft - sizes.fieldWidth)
+  const room = Math.max(0, sizes.width - 2 * side)
+  return {room, x: sizes.width / 2 - Math.min(sizes.text, room) / 2 - sizes.fieldLeft}
+}
+
+function readRightEdge(element: HTMLElement | undefined): number {
+  return element?.isConnected ? element.offsetLeft + element.offsetWidth : 0
+}
+
+function afterFocusFrame(run: () => void): void {
+  requestAnimationFrame(() => requestAnimationFrame(run))
+}
+
+function useRest(parts: BarParts): Accessor<Rest> {
+  const bar = createElementSize(() => parts.bar)
+  const field = createElementSize(() => parts.field)
+  const text = createElementSize(() => parts.text)
+  return createMemo(() => {
+    const fieldLeft = parts.field?.offsetLeft ?? 0
+    return readRest({
+      width: bar.width ?? 0,
+      left: Math.max(fieldLeft, readRightEdge(parts.group)),
+      fieldLeft,
+      fieldWidth: field.width ?? 0,
+      text: text.width ?? 0,
+    })
+  })
+}
+
+function motionTiming(motion: Motion): KeyframeAnimationOptions {
+  return {duration: prefersReducedMotion() ? 0 : motion.duration, easing: motion.easing}
+}
+
+function slide(
+  element: HTMLElement | undefined,
+  move: {readonly x: number; readonly motion: Motion},
+): Promise<unknown> {
+  element?.getAnimations().forEach((animation) => animation.cancel())
+  const animation = element?.animate([{translate: `${move.x}px 0px`, offset: 0}], motionTiming(move.motion))
+  return animation?.finished ?? Promise.resolve()
+}
+
+function fadeRing(element: HTMLElement | undefined, from: string): void {
+  element?.animate([{outlineColor: from, offset: 0}], motionTiming(RING_FADE))
+}
+
+function AddressText(props: {
+  project: string
+  tail: string
+  full: boolean
+  shown: boolean
+  rest: Rest
+  ref: (element: HTMLSpanElement) => void
+}): JSX.Element {
   return (
-    <span class={SHOWN} aria-hidden="true">
+    <span
+      ref={props.ref}
+      class={props.shown ? SHOWN : SHOWN_HIDDEN}
+      style={
+        props.full
+          ? {translate: '0px 0px', 'max-width': '100%'}
+          : {translate: `${props.rest.x}px 0px`, 'max-width': `${props.rest.room}px`}
+      }
+      aria-hidden="true"
+    >
       <span class={SHOWN_TEXT}>
         <Show when={props.tail !== '/'} fallback={<span class={HERE}>{props.project}</span>}>
-          <span class={PATH}>{readParent(props.project, props.tail)}</span>
+          <Show when={props.full}>
+            <span class={PATH}>{readParent(props.project, props.tail)}</span>
+          </Show>
           <span class={HERE}>{props.tail.slice(props.tail.lastIndexOf('/') + 1)}</span>
         </Show>
       </span>
@@ -263,25 +350,34 @@ function useProject(): {name: () => string; root: () => string; branch: () => st
   }
 }
 
-function selectOnFirstClick(props: {onFocus: () => void; onBlur: () => void}): {
+function selectOnFirstClick(props: {onFocus: () => void; onBlur: () => void; onFirstClick: () => void}): {
   blur: () => void
+  selectAll: () => void
   handlers: JSX.InputHTMLAttributes<HTMLInputElement>
 } {
   let element: HTMLInputElement | undefined
   let keepSelection = false
+  const blur = () => element?.blur()
   return {
-    blur: () => element?.blur(),
+    blur,
+    selectAll: () => {
+      element?.setSelectionRange(0, element.value.length, 'backward')
+      if (element) element.scrollLeft = 0
+    },
     handlers: {
       ref: (input) => (element = input),
       onMouseDown: (event) => {
         keepSelection = !event.currentTarget.matches(':focus')
       },
-      onFocus: (event) => {
-        props.onFocus()
-        event.currentTarget.select()
+      onFocus: () => props.onFocus(),
+      onKeyDown: (event) => {
+        if ((event.key === 'Escape' || event.key === 'Enter') && !event.isComposing) requestAnimationFrame(blur)
       },
       onMouseUp: (event) => {
         if (keepSelection) event.preventDefault()
+      },
+      onClick: () => {
+        if (keepSelection) afterFocusFrame(props.onFirstClick)
         keepSelection = false
       },
       onBlur: () => {
@@ -298,15 +394,26 @@ export function AddressBar(props: {
   sources?: readonly AddressSource[]
   actions: JSX.Element
   working: boolean
+  status: readonly TitlebarItem[]
 }): JSX.Element {
   const project = useProject()
   const projectName = project.name
   const session = useSession(() => props.sessionId)
-  const [field, setField] = createStore<{typed: string | null; naming: boolean; open: boolean}>({
+  const [field, setField] = createStore<{
+    typed: string | null
+    naming: boolean
+    open: boolean
+    editing: boolean
+    sliding: boolean
+  }>({
     typed: null,
     naming: false,
     open: false,
+    editing: false,
+    sliding: false,
   })
+  const [parts, setParts] = createStore<BarParts>({})
+  const rest = useRest(parts)
   const places = usePlaces({
     sessionId: () => props.sessionId,
     views: () => props.views,
@@ -327,9 +434,26 @@ export function AddressBar(props: {
       groupBy: (item) => item.group,
     }),
   )
+  const settle = () => {
+    if (!field.sliding && field.typed === address()) input.selectAll()
+  }
+  const opened = () => {
+    setField('sliding', false)
+    settle()
+  }
   const input = selectOnFirstClick({
-    onFocus: () => setField('typed', address()),
-    onBlur: () => setField('typed', null),
+    onFocus: () => {
+      const from = rest().x
+      setField({editing: true, sliding: true, typed: address()})
+      fadeRing(parts.bar, 'transparent')
+      void slide(parts.text, {x: from, motion: SLIDE_OPEN}).then(opened, () => undefined)
+    },
+    onBlur: () => {
+      setField({editing: false, sliding: false, typed: null})
+      fadeRing(parts.bar, RING_COLOR)
+      void slide(parts.text, {x: 0, motion: SLIDE_BACK}).catch(() => undefined)
+    },
+    onFirstClick: settle,
   })
   let renameButton: HTMLButtonElement | undefined
   const act = (item: AddressItem | undefined) => {
@@ -357,7 +481,7 @@ export function AddressBar(props: {
       selectionBehavior="preserve"
       positioning={{strategy: 'fixed', placement: 'bottom-start', gutter: 6, sameWidth: true}}
     >
-      <Combobox.Control class={field.naming ? ADDRESS_RENAMING : ADDRESS}>
+      <Combobox.Control ref={(element) => setParts('bar', element)} class={field.naming ? ADDRESS_RENAMING : ADDRESS}>
         <SiteInfo
           project={projectName()}
           root={project.root()}
@@ -366,6 +490,7 @@ export function AddressBar(props: {
           model={session.model()}
           working={props.working}
         />
+        <StatusGroup items={props.status} ref={(element) => setParts('group', element)} />
         <Editable.Root
           class={RENAME_ROOT}
           activationMode="none"
@@ -377,16 +502,21 @@ export function AddressBar(props: {
             if (renameButton && event.detail.originalEvent.composedPath().includes(renameButton)) event.preventDefault()
           }}
         >
-          <span class={FIELD}>
+          <span ref={(element) => setParts('field', element)} class={FIELD}>
             <Combobox.Label class="sr-only">Widget URL</Combobox.Label>
             <Combobox.Input
               {...input.handlers}
-              class={field.typed === null ? `${INPUT} ${INPUT_IDLE}` : INPUT}
+              class={field.typed === null || field.sliding ? `${INPUT} ${INPUT_IDLE}` : INPUT}
               spellcheck={false}
             />
-            <Show when={!field.naming && field.typed === null}>
-              <AddressText project={projectName()} tail={tail()} />
-            </Show>
+            <AddressText
+              project={projectName()}
+              tail={tail()}
+              full={field.editing}
+              shown={!field.naming && (field.typed === null || field.sliding)}
+              rest={rest()}
+              ref={(element) => setParts('text', element)}
+            />
             <NameField parent={readParent(projectName(), tail())} shown={field.naming} />
           </span>
           <Show when={places.current()?.value === 'view:chat' && session.ready()}>
