@@ -143,10 +143,10 @@ export function textStepName(anchor: TextStepAnchorName): TextStepName {
 }
 
 const TEXT_STEP_USES: Record<TextStepAnchorName, string> = {
-  'chat-accent': 'links, code keywords, accent labels and badge text on `chat-accent-soft`',
-  'chat-danger': 'error messages, deleted lines and badge text on `chat-danger-soft`',
-  'chat-success': 'code strings, inserted lines, success labels and badge text on `chat-success-soft`',
-  'chat-warn': 'warnings, permission labels and badge text on `chat-warn-soft`',
+  'chat-accent': 'links, code keywords, accent labels and badge text on `bg-primary-soft`',
+  'chat-danger': 'error messages, deleted lines and badge text on `bg-error-soft`',
+  'chat-success': 'code strings, inserted lines, success labels and badge text on `bg-success-soft`',
+  'chat-warn': 'warnings, permission labels and badge text on `bg-warning-soft`',
 }
 
 function textStepDoc(anchor: TextStepAnchorName): {description: string} {

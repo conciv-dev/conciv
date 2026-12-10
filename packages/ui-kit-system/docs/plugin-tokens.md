@@ -31,19 +31,19 @@ The closed set: these 34 colours resolve under every skin and follow the active 
 | `--chat-syntax-constant` | Constants, links, and ANSI blue and cyan in code. |
 | `--chat-shadow-sm` | Tight elevation for small controls. |
 | `--chat-shadow-lg` | Wide elevation for floating surfaces. |
-| `--chat-accent-text` | Text in the accent color: links, code keywords, accent labels and badge text on `chat-accent-soft`. Generated from the anchor; a skin never sets it. |
-| `--chat-danger-text` | Text in the danger color: error messages, deleted lines and badge text on `chat-danger-soft`. Generated from the anchor; a skin never sets it. |
-| `--chat-success-text` | Text in the success color: code strings, inserted lines, success labels and badge text on `chat-success-soft`. Generated from the anchor; a skin never sets it. |
-| `--chat-warn-text` | Text in the warn color: warnings, permission labels and badge text on `chat-warn-soft`. Generated from the anchor; a skin never sets it. |
+| `--chat-accent-text` | Text in the accent color: links, code keywords, accent labels and badge text on `bg-primary-soft`. Generated from the anchor; a skin never sets it. |
+| `--chat-danger-text` | Text in the danger color: error messages, deleted lines and badge text on `bg-error-soft`. Generated from the anchor; a skin never sets it. |
+| `--chat-success-text` | Text in the success color: code strings, inserted lines, success labels and badge text on `bg-success-soft`. Generated from the anchor; a skin never sets it. |
+| `--chat-warn-text` | Text in the warn color: warnings, permission labels and badge text on `bg-warning-soft`. Generated from the anchor; a skin never sets it. |
 | `--chat-fill` | Hover on a row or button. |
 | `--chat-fill-strong` | Pressed, selected, active. |
 | `--chat-border` | Every default edge and divider: cards, tables, code blocks, separators, rails. |
 | `--chat-border-strong` | Emphasized edges: hovered fields, rail glyphs, perforation. |
 | `--chat-border-control` | The edge of an input, checkbox, radio or switch track: anything you must find to use it. |
-| `--chat-accent-hover` | A solid accent fill on hover: darker in light, lighter in dark, so chat-on-color only gains contrast. |
-| `--chat-danger-hover` | A solid danger fill on hover: darker in light, lighter in dark, so chat-on-color only gains contrast. |
-| `--chat-success-hover` | A solid success fill on hover: darker in light, lighter in dark, so chat-on-color only gains contrast. |
-| `--chat-warn-hover` | A solid warn fill on hover: darker in light, lighter in dark, so chat-on-color only gains contrast. |
+| `--chat-accent-hover` | A solid accent fill on hover: darker in light, lighter in dark, so color-inverted text only gains contrast. |
+| `--chat-danger-hover` | A solid danger fill on hover: darker in light, lighter in dark, so color-inverted text only gains contrast. |
+| `--chat-success-hover` | A solid success fill on hover: darker in light, lighter in dark, so color-inverted text only gains contrast. |
+| `--chat-warn-hover` | A solid warn fill on hover: darker in light, lighter in dark, so color-inverted text only gains contrast. |
 | `--chat-accent-soft` | Tinted accent background, and text selection. |
 | `--chat-danger-soft` | Tinted error background. |
 | `--chat-success-soft` | Tinted success background. |

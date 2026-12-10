@@ -9,7 +9,7 @@ function textBorder(light: string, dark: string): string {
 function solidHover(anchor: string): DerivedTokenDefinition {
   return {
     value: `light-dark(color-mix(in oklch, var(--${anchor}), black 30%), color-mix(in oklch, var(--${anchor}), white 30%))`,
-    description: `A solid ${anchor.slice('chat-'.length)} fill on hover: darker in light, lighter in dark, so chat-on-color only gains contrast.`,
+    description: `A solid ${anchor.slice('chat-'.length)} fill on hover: darker in light, lighter in dark, so color-inverted text only gains contrast.`,
   }
 }
 
