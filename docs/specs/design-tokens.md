@@ -136,6 +136,9 @@ never names a class. Tasks 5–10 rename every call site straight to these names
 - **Not taken:** his `op-fade` / `op-mute` (they fade text below 4.5:1), his color ramps (a skin needs variables), his
   `bg-glass` and `bg-tooltip` (ours is `bg-raised`), and his `btn-*` / `badge-*` shortcuts (ours are the `Button` and
   `Chip` components).
+- **A fill in a text level** (a status dot, a scroll or switch thumb, a grabber) is `bg-current` with the `color-*`
+  class: `bg-current color-faint`. The set has no `bg-` class for a text level, and currentColor keeps it one name per
+  variable. It is for an element with no text of its own.
 - **Enforced:** after Tasks 5–10 the blocklist refuses every `*-chat-*` color class (`bg-chat-surface`,
   `text-chat-text-muted`) and the CSS variable shorthand (`bg-$chat-surface`), so neither the old names nor a way
   around the new ones can come back.
