@@ -1,8 +1,9 @@
 import {describe, expect, test} from 'vitest'
-import {createRoot, observable} from 'solid-js'
+import {cdp} from 'vitest/browser'
+import {createComponent, createMemo, createRoot, createSignal, observable, startTransition, Suspense} from 'solid-js'
 import {ChatEventType, type ChatEvent} from '@conciv/types/chat-event-types'
 import type {ChatMessage} from '@conciv/types/chat-message-types'
-import {createChatSession, type ChatSessionHydration} from '../../src/chat/session.js'
+import {createChatSession, type ChatSessionConnection, type ChatSessionHydration} from '../../src/chat/session.js'
 
 describe('a refresh racing a send', () => {
   test('keeps the sent message and its streamed reply alongside the older history the refresh fetched, and keeps a message the server has not stored yet until a fetch holds it', async () => {
@@ -115,5 +116,54 @@ describe('a burst of streamed chunks', () => {
 
     await expect.poll(() => shown.at(-1)).toBe('Count to five | One two three four five.')
     expect(shown).toEqual(['', 'Count to five', 'Count to five | One two three four five.'])
+  })
+})
+
+describe('switching sessions while an early session is still held', () => {
+  test('closes each left session once its switch commits, and the held session keeps none of the sessions after it alive', async () => {
+    const closed: string[] = []
+    const connections = new Map<string, WeakRef<ChatSessionConnection>>()
+    const [sessionId, setSessionId] = createSignal('first')
+    const session = createRoot(() => {
+      const current = createMemo(() => {
+        const id = sessionId()
+        return createChatSession({
+          sessionId: id,
+          connect: () => {
+            const connection: ChatSessionConnection = {
+              subscribe: (abortSignal) =>
+                new ReadableStream<ChatEvent>({
+                  start: (controller) => abortSignal?.addEventListener('abort', () => controller.close(), {once: true}),
+                }),
+              send: async () => undefined,
+              refresh: async () => ({messages: [], messageHarness: {}, lastRun: null}),
+              close: () => closed.push(id),
+            }
+            connections.set(id, new WeakRef(connection))
+            return connection
+          },
+          stop: async () => undefined,
+          decide: async () => undefined,
+        })
+      })
+      createComponent(Suspense, {
+        get children() {
+          return current().status()
+        },
+      })
+      return current
+    })
+    const held = session()
+
+    for (const next of ['second', 'third', 'fourth']) await startTransition(() => setSessionId(next))
+
+    await expect.poll(() => closed).toEqual(['first', 'second', 'third'])
+    await expect
+      .poll(async () => {
+        await cdp().send('HeapProfiler.collectGarbage')
+        return ['second', 'third'].filter((id) => connections.get(id)?.deref() !== undefined)
+      })
+      .toEqual([])
+    expect(held.messages()).toEqual([])
   })
 })
