@@ -55,7 +55,7 @@ describe('the connection machine', () => {
     expect(reconnectDelay(retries, timings)).toBe(delayMs)
   })
 
-  it('a socket that keeps closing waits longer each time and starts over once it stayed open, and a hidden tab tries nothing until it is shown', () => {
+  it('a socket that closed asks the health route before it opens again, waits longer each time the engine stays unreachable, starts over once it stayed open, and a hidden tab tries nothing until it is shown', () => {
     const called = transitionConnection(createConnectionState('token-a', timings), {type: 'call-started'})
     expect(called.effects).toEqual([{type: 'schedule-retry', attempt: 1, delayMs: 0}])
 
@@ -69,15 +69,15 @@ describe('the connection machine', () => {
       {type: 'close-peer'},
     ])
 
-    const secondConnecting = transitionConnection(firstClose.state, {type: 'retry-due', attempt: 2})
-    const secondClose = transitionConnection(secondConnecting.state, {type: 'socket-closed', attempt: 2, code: 1006})
-    expect(secondClose.effects).toEqual([
-      {type: 'schedule-retry', attempt: 3, delayMs: 200},
-      {type: 'publish', signal: {type: 'reachable', reachable: false}},
-      {type: 'close-peer'},
-    ])
+    const secondProbing = transitionConnection(firstClose.state, {type: 'retry-due', attempt: 2})
+    expect(secondProbing.effects).toEqual([{type: 'check-health', attempt: 2}])
+    const secondUnanswered = transitionConnection(secondProbing.state, {type: 'health-unanswered', attempt: 2})
+    expect(secondUnanswered.effects).toEqual([{type: 'schedule-retry', attempt: 3, delayMs: 200}])
+    expect(transitionConnection(secondUnanswered.state, {type: 'health-answered', attempt: 2}).effects).toEqual([])
 
-    const thirdConnecting = transitionConnection(secondClose.state, {type: 'retry-due', attempt: 3})
+    const thirdProbing = transitionConnection(secondUnanswered.state, {type: 'retry-due', attempt: 3})
+    const thirdConnecting = transitionConnection(thirdProbing.state, {type: 'health-answered', attempt: 3})
+    expect(thirdConnecting.effects).toEqual([{type: 'open-socket', attempt: 3}])
     const opened = transitionConnection(thirdConnecting.state, {type: 'socket-opened', attempt: 3})
     expect(opened.effects).toEqual([
       {type: 'send-trust-frame', token: 'token-a'},
@@ -107,7 +107,8 @@ describe('the connection machine', () => {
     const shown = transitionPage(hiddenWhileWaiting.state, {type: 'page-visible'})
     expect(shown.effects).toEqual([{type: 'schedule-retry', attempt: 6, delayMs: 0}])
 
-    const connectingAgain = transitionPage(shown.state, {type: 'retry-due', attempt: 6})
+    const probingAgain = transitionPage(shown.state, {type: 'retry-due', attempt: 6})
+    const connectingAgain = transitionPage(probingAgain.state, {type: 'health-answered', attempt: 6})
     const hiddenWhileConnecting = transitionPage(connectingAgain.state, {type: 'page-hidden'})
     expect(hiddenWhileConnecting.effects).toEqual([
       {type: 'close-socket'},
@@ -119,6 +120,7 @@ describe('the connection machine', () => {
     const toHiddenOpen: PageEvent[] = [
       {type: 'page-visible'},
       {type: 'retry-due', attempt: 8},
+      {type: 'health-answered', attempt: 8},
       {type: 'socket-opened', attempt: 8},
       {type: 'page-hidden'},
     ]
@@ -146,7 +148,7 @@ describe('the connection machine', () => {
       {type: 'trust-unanswered'},
       {type: 'socket-closed', attempt: 1, code: 1006},
       {type: 'retry-due', attempt: 2},
-      {type: 'socket-closed', attempt: 2, code: 1006},
+      {type: 'health-unanswered', attempt: 2},
     ]
     const waiting = failing.reduce(
       (state, event) => transitionConnection(state, event).state,
@@ -160,7 +162,9 @@ describe('the connection machine', () => {
     const staleTimer = transitionConnection(retried.state, {type: 'retry-due', attempt: 3})
     expect(staleTimer.effects).toEqual([])
 
-    const connecting = transitionConnection(staleTimer.state, {type: 'retry-due', attempt: 4})
+    const probing = transitionConnection(staleTimer.state, {type: 'retry-due', attempt: 4})
+    expect(probing.effects).toEqual([{type: 'check-health', attempt: 4}])
+    const connecting = transitionConnection(probing.state, {type: 'health-answered', attempt: 4})
     const closed = transitionConnection(connecting.state, {type: 'socket-closed', attempt: 4, code: 1006})
     expect(closed.effects).toEqual([
       {type: 'schedule-retry', attempt: 5, delayMs: 100},
@@ -168,20 +172,42 @@ describe('the connection machine', () => {
       {type: 'close-peer'},
     ])
 
-    const hanging = transitionConnection(closed.state, {type: 'retry-due', attempt: 5})
-    const retriedWhileHanging = transitionConnection(hanging.state, {type: 'reset-requested'})
-    expect(retriedWhileHanging.effects).toEqual([
+    const hangingCheck = transitionConnection(closed.state, {type: 'retry-due', attempt: 5})
+    const retriedWhileChecking = transitionConnection(hangingCheck.state, {type: 'reset-requested'})
+    expect(retriedWhileChecking.effects).toEqual([
       {type: 'close-socket'},
       {type: 'schedule-retry', attempt: 6, delayMs: 0},
+    ])
+    expect(transitionConnection(retriedWhileChecking.state, {type: 'health-answered', attempt: 5}).effects).toEqual([])
+
+    const toHanging: ConnectionEvent[] = [
+      {type: 'retry-due', attempt: 6},
+      {type: 'health-answered', attempt: 6},
+    ]
+    const hanging = toHanging.reduce(
+      (state, event) => transitionConnection(state, event).state,
+      retriedWhileChecking.state,
+    )
+    const retriedWhileHanging = transitionConnection(hanging, {type: 'reset-requested'})
+    expect(retriedWhileHanging.effects).toEqual([
+      {type: 'close-socket'},
+      {type: 'schedule-retry', attempt: 7, delayMs: 0},
       {type: 'publish', signal: {type: 'reachable', reachable: false}},
       {type: 'close-peer'},
     ])
 
-    const reconnecting = transitionConnection(retriedWhileHanging.state, {type: 'retry-due', attempt: 6})
-    const reopened = transitionConnection(reconnecting.state, {type: 'socket-opened', attempt: 6})
+    const toReconnecting: ConnectionEvent[] = [
+      {type: 'retry-due', attempt: 7},
+      {type: 'health-answered', attempt: 7},
+    ]
+    const reconnecting = toReconnecting.reduce(
+      (state, event) => transitionConnection(state, event).state,
+      retriedWhileHanging.state,
+    )
+    const reopened = transitionConnection(reconnecting, {type: 'socket-opened', attempt: 7})
     expect(reopened.effects).toEqual([
       {type: 'send-trust-frame', token: ''},
-      {type: 'schedule-uptime', attempt: 6},
+      {type: 'schedule-uptime', attempt: 7},
       {type: 'publish', signal: {type: 'reachable', reachable: true}},
       {type: 'ask-trust'},
     ])
@@ -276,12 +302,13 @@ describe('the connection machine', () => {
     })
 
     expect(transitionConnection(stalled.state, {type: 'retry-due', attempt: 2}).effects).toEqual([
-      {type: 'open-socket', attempt: 2},
+      {type: 'check-health', attempt: 2},
     ])
 
     const opened = (state: typeof open, attempt: number) => {
       const steps: ConnectionEvent[] = [
         {type: 'retry-due', attempt},
+        {type: 'health-answered', attempt},
         {type: 'socket-opened', attempt},
       ]
       return steps.reduce((held, event) => transitionConnection(held, event).state, state)

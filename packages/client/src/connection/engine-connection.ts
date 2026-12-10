@@ -51,6 +51,7 @@ import {CONCIV_SESSION_HEADER} from '@conciv/types/chat-types'
 import {CONCIV_AUTH_TOKEN_QUERY_PARAM, CONCIV_VERSION_HEADER, RPC_WS_PATH} from '@conciv/types/rpc-types'
 import {contract, contractCode, SOCKET_TRUST_FRAME, type ExchangeResult, type SocketPage} from '@conciv/protocol'
 import {EvlogError} from 'evlog'
+import {z} from 'zod'
 import {
   createConnectionState,
   defaultEngineConnectionTimings,
@@ -106,6 +107,9 @@ const EVENT_STREAM_ENDED_MESSAGE = 'The engine ended the event stream.'
 const EVENT_STREAM_PATH = 'event.subscribe'
 const RETRY_PLUGIN = '~retry'
 const TOKEN_STORAGE_PREFIX = 'conciv:engine-token:'
+const HEALTH_PATH = '/health'
+
+const EngineHealthSchema = z.object({ok: z.literal(true)})
 
 export type EngineUnreachable = EvlogError
 
@@ -292,6 +296,7 @@ export const makeEngineConnection = Effect.fn('EngineConnection.make')(function*
   const state = yield* SubscriptionRef.make(createConnectionState(yield* readStoredToken(key), timings))
   const signals = yield* PubSub.unbounded<ConnectionSignal>()
   const attempts = yield* FiberHandle.make<void, never>()
+  const healthChecks = yield* FiberHandle.make<void, never>()
   const retryTimer = yield* FiberHandle.make<void, never>()
   const uptimeTimer = yield* FiberHandle.make<void, never>()
   const asking = yield* Ref.make(Option.none<Deferred.Deferred<boolean, unknown>>())
@@ -426,6 +431,19 @@ export const makeEngineConnection = Effect.fn('EngineConnection.make')(function*
       }).pipe(Effect.catch((error) => dispatch({type: 'socket-closed', attempt, code: closeCode(error)}))),
     )
 
+  const checkHealth = (attempt: number): Effect.Effect<void> =>
+    Effect.tryPromise({
+      try: async (signal) => (await fetch(`${key}${HEALTH_PATH}`, {signal})).json(),
+      catch: (error) => error,
+    }).pipe(
+      Effect.map((health) => EngineHealthSchema.safeParse(health).success),
+      Effect.timeout(Duration.millis(timings.openTimeoutMs)),
+      Effect.catch(() => Effect.succeed(false)),
+      Effect.flatMap((answered) =>
+        dispatch(answered ? {type: 'health-answered', attempt} : {type: 'health-unanswered', attempt}),
+      ),
+    )
+
   const sendTrustFrame = (token: string) =>
     writer
       .write(JSON.stringify({type: SOCKET_TRUST_FRAME, token, page: page?.()}))
@@ -443,9 +461,11 @@ export const makeEngineConnection = Effect.fn('EngineConnection.make')(function*
             after(Duration.millis(retry.delayMs), {type: 'retry-due', attempt: retry.attempt}),
             {startImmediately: true},
           ).pipe(Effect.asVoid),
+        'check-health': (checking) =>
+          FiberHandle.run(healthChecks, checkHealth(checking.attempt), {startImmediately: true}).pipe(Effect.asVoid),
         'open-socket': (opening) =>
           FiberHandle.run(attempts, connectAttempt(opening.attempt), {startImmediately: true}).pipe(Effect.asVoid),
-        'close-socket': () => FiberHandle.clear(attempts),
+        'close-socket': () => Effect.andThen(FiberHandle.clear(healthChecks), FiberHandle.clear(attempts)),
         'close-peer': () => closePeer(engineUnreachable(CONNECTION_CLOSED_MESSAGE)),
         'send-trust-frame': (trustFrame) => sendTrustFrame(trustFrame.token),
         'schedule-uptime': (uptime) =>
@@ -741,7 +761,7 @@ export const makeEngineConnection = Effect.fn('EngineConnection.make')(function*
       runDetached(dispatch({type: 'reset-requested'}))
     },
     subscribeReachability: (listener) => follow(Effect.succeed(reachability), listener),
-    version: async () => (await fetch(`${key}/health`)).headers.get(CONCIV_VERSION_HEADER),
+    version: async () => (await fetch(`${key}${HEALTH_PATH}`)).headers.get(CONCIV_VERSION_HEADER),
   }
   return connection
 })
