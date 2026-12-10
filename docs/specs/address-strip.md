@@ -118,7 +118,10 @@ Each has a recommendation; none is decided until Omri answers.
 9. **New signals in ui-kit-chat.** FIR-128 says ui-kit-chat only exposes what the thread already computes, but an
    exact top, a reader scroll delta and a settle signal are new. Recommendation: allow them: the thread reports the
    reader's scroll deltas (its own writes, row-size corrections included, never counted), `isAtTop`, and a settle
-   taken from the native `scrollend` event (which waits for momentum).
+   taken from the native `scrollend` event (which waits for momentum). The reader's scroll comes as events: the thread
+   owns the listeners and clears them on its own cleanup. How it holds them is a choice for Omri: a new dependency in
+   ui-kit-chat (`@solid-primitives/event-bus`, not in the pnpm catalog today) or a listener Set owned by the thread.
+   Recommendation: the Set, no new dependency in a ui-kit package.
 10. **No jump: how.** FIR-128 leaves it to the implementer; per the 2026-12-09 rule my choices come to you first.
     Recommendation: compensate the scroll offset. The header's height change is given back to the thread as its own
     write (not a reader scroll), so while the bar collapses the content moves exactly with the wheel, as in Safari.

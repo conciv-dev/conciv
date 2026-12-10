@@ -28,7 +28,7 @@ each open question in the spec; any other answer changes the tasks named next to
 - Functions, not classes; no IIFEs; no `any`, `as` or `@ts-ignore`; no raw `createSignal`/`createEffect` in new
   code (`createMemo`, `@solid-primitives/*`).
 - UnoCSS classes from the preset's tokens; optical spacing; no new `.css` files or rules; no code comments.
-- Whatever creates a resource releases it (its own `onCleanup`): the chat pane that hands the thread up takes it back.
+- Whatever creates a resource releases it (its own `onCleanup`): the function that hands the thread up takes it back, and the function that subscribes to the reader's scroll removes its listener; no caller puts another's release in its own `onCleanup`.
 - Snap is instant under `prefersReducedMotion()`; following the scroll is never animated.
 - Testing: ONE frontend-defaults browser e2e journey, real input, fake engine; no unit test of the transition.
 - Lanes commit locally only: no push, no PR.
@@ -79,13 +79,13 @@ Throwaway, uncommitted, in `../aidx-strip`. Before Task 1, because its answer pi
   export type ReaderScroll = {readonly kind: 'moved'; readonly delta: number} | {readonly kind: 'settled'}
   // ViewportContextValue gains:
   isAtTop: Accessor<boolean>          // scrollTop <= SCROLL_END_THRESHOLD_PX
-  onReaderScroll: (listener: (scroll: ReaderScroll) => void) => () => void // subscribe; returns the release
+  onReaderScroll: (listener: (scroll: ReaderScroll) => void) => void // removes the listener in its own onCleanup, under the caller's owner
   absorb: (pixels: number) => void    // scrollTop -= pixels as the thread's own write
   ```
-  `ThreadScroller` gains `atStart`, `onReaderScroll`, `absorb` to back them. The thread owns the listeners (`createEventBus` from `@solid-primitives/event-bus`, added to ui-kit-chat if absent) and clears them on its own cleanup; a subscriber calls the release from its own `onCleanup`.
+  `ThreadScroller` gains `atStart`, `onReaderScroll`, `absorb` to back them. The thread owns the listeners and clears them on its own cleanup; `onReaderScroll` registers its own `onCleanup` that removes the listener, like `createEventListener`. How the thread holds them (a new `@solid-primitives/event-bus` dependency or a listener Set) waits on spec question 9.
 - Produces, frontend-defaults: `PaneContextValue` gains
   `chatThread: Accessor<ViewportContextValue | undefined>` and
-  `showChatThread: (viewport: ViewportContextValue) => () => void` (returns the release).
+  `showChatThread: (viewport: ViewportContextValue) => void` (registers its own `onCleanup` under the caller's owner that empties the slot).
 - Produces, `shell/address-strip.ts`:
 
   ```ts
@@ -151,15 +151,14 @@ Throwaway, uncommitted, in `../aidx-strip`. Before Task 1, because its answer pi
       reader's; `atStart` mirrors `liveAtEnd` at offset 0; `absorb(pixels)` is an own write of `scrollTop - pixels`.
       `Root` wires them into the context value.
 
-- [ ] **Step 4: Hand the thread up.** `createPaneSession` holds the slot (`createStore` of one field) and its
-      release; `PaneProvider` (pop-out and quick panes) gets the same two fields. In `chat-pane.tsx`, inside `<Thread>`,
-      a component reads `useThreadViewport()` and calls `onCleanup(pane.showChatThread(viewport))`.
+- [ ] **Step 4: Hand the thread up.** `createPaneSession` holds the slot (`createStore` of one field); `PaneProvider` (pop-out and quick panes) gets the same two fields. In `chat-pane.tsx`, inside `<Thread>`,
+      a component reads `useThreadViewport()` and calls `pane.showChatThread(viewport)`.
 
 - [ ] **Step 5: The transition and the runner.** `stripTransition`: `scrolled` adds `delta / height` (clamped 0..1)
       only with no holds; a negative delta goes to 0 (decision 3, "even a little"); `settled` snaps (`< 0.5` to 0, else
       1); `reached-top` / `reached-bottom` / `reset` go to 0 and drop `click`; `held` records `before` (on hover/focus)
       and forces 0; `released` of the last hover/focus hold returns to `before`. `useAddressStrip` feeds it from
-      `thread().onReaderScroll(...)` (released in its own `onCleanup`), `isAtTop()`, `isAtBottom()` (`createMemo` with `on`), and after each change calls
+      `thread().onReaderScroll(...)`, `isAtTop()`, `isAtBottom()` (`createMemo` with `on`), and after each change calls
       `thread().absorb(previousHeight - nextHeight)` so the content moves only with the wheel.
 
 - [ ] **Step 6: Render.** `SessionHeader` calls `useAddressStrip({thread: pane.chatThread})` and passes `collapse`
