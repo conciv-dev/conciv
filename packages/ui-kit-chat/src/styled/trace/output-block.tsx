@@ -16,7 +16,7 @@ export type TraceOutputTone = 'normal' | 'error'
 const FRAME = 'relative min-w-0 rounded-chat-sm px-2.5 py-2 bg-sunken'
 const FRAME_TONE: Record<TraceOutputTone, string> = {
   normal: 'border border-base color-muted',
-  error: 'border border-error color-error',
+  error: 'border border-transparent color-error',
 }
 const YIELD_TO_CODE =
   'has-data-code-surface:border-transparent has-data-code-surface:bg-transparent has-data-code-surface:p-0'

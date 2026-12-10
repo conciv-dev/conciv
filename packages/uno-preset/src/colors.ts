@@ -4,7 +4,12 @@ import type {StaticShortcutMap} from 'unocss'
 const statusStems = {primary: 'accent', error: 'danger', success: 'success', warning: 'warn'} as const
 
 function statusColor(stem: string) {
-  return {DEFAULT: `var(--chat-${stem})`, hover: `var(--chat-${stem}-hover)`, soft: `var(--chat-${stem}-soft)`}
+  return {
+    DEFAULT: `var(--chat-${stem})`,
+    hover: `var(--chat-${stem}-hover)`,
+    soft: `var(--chat-${stem}-soft)`,
+    edge: `var(--chat-${stem}-edge)`,
+  }
 }
 
 const statuses = Object.entries(statusStems)

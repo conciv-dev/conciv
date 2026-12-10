@@ -57,7 +57,7 @@ const BOX = `${BOX_BASE} bg-sunken clamp-fade-from-chat-sunken`
 const BOX_FOLD = `${BOX_BASE} clamp-fade-from-chat-fill`
 const BOX_TONE: Record<CodeBlockTone, string> = {
   normal: 'border-base',
-  error: 'border-error',
+  error: 'border-transparent',
 }
 const VIEWPORT = `relative min-w-0 overflow-hidden ${NO_GAPS} peer-data-code-corner:pe-14 peer-data-code-header:diffs-gap-2`
 const VIEWPORT_UNDER_HEADER = 'relative min-w-0 overflow-hidden diffs-gap-2 border-t border-base'

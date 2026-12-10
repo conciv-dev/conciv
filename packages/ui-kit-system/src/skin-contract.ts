@@ -91,7 +91,8 @@ export const SKIN_ANCHOR_DOCS: Record<SkinAnchorName, AnchorDoc> = {
   'chat-text-muted': {group: 'text', description: 'Metadata, timestamps, microlabels, hints.'},
   'chat-accent': {
     group: 'status',
-    description: 'Brand accent: icons, solid fills, the focus ring and a selected edge. Never text.',
+    description:
+      'Brand accent: icons and solid fills; the focus ring and a selected edge take `chat-accent-edge`. Never text.',
   },
   'chat-danger': {
     group: 'status',

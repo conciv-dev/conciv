@@ -108,6 +108,10 @@
   --chat-danger-soft: color-mix(in oklch, var(--chat-danger) 12%, transparent);
   --chat-success-soft: color-mix(in oklch, var(--chat-success) 12%, transparent);
   --chat-warn-soft: color-mix(in oklch, var(--chat-warn) 12%, transparent);
+  --chat-accent-edge: color-mix(in oklch, var(--chat-accent) 25%, transparent);
+  --chat-danger-edge: color-mix(in oklch, var(--chat-danger) 25%, transparent);
+  --chat-success-edge: color-mix(in oklch, var(--chat-success) 25%, transparent);
+  --chat-warn-edge: color-mix(in oklch, var(--chat-warn) 25%, transparent);
   --chat-duration-fast: calc(var(--chat-duration-normal) * 0.6);
   --chat-show-delay: 300ms;
   --chat-shadow: var(--chat-shadow-sm);

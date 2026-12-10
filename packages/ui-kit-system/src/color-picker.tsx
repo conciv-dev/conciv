@@ -22,7 +22,7 @@ const HEX_INPUT =
   'flex-1 w-full min-w-0 bg-transparent border-none pad-optical-1.75 text-inherit font-chat-mono text-chat-sm leading-5 uppercase focus-visible:outline-none read-only:cursor-default'
 const PRESETS = 'flex flex-wrap items-center gap-1.5'
 const PRESET =
-  'grid place-items-center size-6 p-0 rounded-chat-pill bg-transparent border-2 border-transparent cursor-pointer trans-border focus-ring data-checked:border-primary data-disabled:opacity-50 data-disabled:cursor-not-allowed'
+  'grid place-items-center size-6 p-0 rounded-chat-pill bg-transparent border-2 border-transparent cursor-pointer trans-border focus-ring data-checked:border-primary-edge data-disabled:opacity-50 data-disabled:cursor-not-allowed'
 const PRESET_SWATCH = 'grid place-items-center size-4.5 rounded-chat-pill'
 const PRESET_CHECK = 'size-3 color-inverted drop-shadow-panel'
 const CONTENT =

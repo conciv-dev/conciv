@@ -12,7 +12,7 @@ import {nativeFocusPart} from './native-focus.js'
 import {CAP_TEXT, CapText} from './cap-text.js'
 
 const TRIGGER =
-  'flex items-center justify-between w-full pad-optical-1.5 svg:icon-line rounded-chat-surface-md bg-sunken color-base text-chat-md leading-5 font-chat border border-solid border-control cursor-pointer trans-border focus-ring data-open:border-primary data-invalid:border-error data-invalid:ring-danger data-readonly:bg-hover data-readonly:color-muted data-readonly:cursor-default data-disabled:opacity-50 data-disabled:cursor-not-allowed'
+  'flex items-center justify-between w-full pad-optical-1.5 svg:icon-line rounded-chat-surface-md bg-sunken color-base text-chat-md leading-5 font-chat border border-solid border-control cursor-pointer trans-border focus-ring data-open:border-primary-edge data-invalid:border-error data-invalid:ring-danger data-readonly:bg-hover data-readonly:color-muted data-readonly:cursor-default data-disabled:opacity-50 data-disabled:cursor-not-allowed'
 const CONTENT =
   'hidden data-open:flex data-open:anim-popup-in flex-col gap-0.5 z-2147483647 min-w-$reference-width max-h-60 overflow-y-auto rounded-chat-surface-md bg-base color-base border border-base shadow-lg p-1 text-chat-md optical-inset-2 font-chat focus-visible:outline-none'
 const ITEM =

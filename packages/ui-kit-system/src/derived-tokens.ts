@@ -13,8 +13,16 @@ function solidHover(anchor: string): DerivedTokenDefinition {
   }
 }
 
+function tint(anchor: string, amount: string): string {
+  return `color-mix(in oklch, var(--${anchor}) ${amount}, transparent)`
+}
+
 function softTint(anchor: string): string {
-  return `color-mix(in oklch, var(--${anchor}) 12%, transparent)`
+  return tint(anchor, '12%')
+}
+
+function edgeTint(anchor: string): DerivedTokenDefinition {
+  return {value: tint(anchor, '25%'), description: 'An active, selected or focused edge.'}
 }
 
 export const DERIVED_COLOR_TOKENS: Record<string, DerivedTokenDefinition> = {
@@ -46,6 +54,10 @@ export const DERIVED_COLOR_TOKENS: Record<string, DerivedTokenDefinition> = {
   'chat-danger-soft': {value: softTint('chat-danger'), description: 'Tinted error background.'},
   'chat-success-soft': {value: softTint('chat-success'), description: 'Tinted success background.'},
   'chat-warn-soft': {value: softTint('chat-warn'), description: 'Tinted warning background.'},
+  'chat-accent-edge': edgeTint('chat-accent'),
+  'chat-danger-edge': edgeTint('chat-danger'),
+  'chat-success-edge': edgeTint('chat-success'),
+  'chat-warn-edge': edgeTint('chat-warn'),
 }
 
 export const DERIVED_TOKENS: Record<string, DerivedTokenDefinition> = {

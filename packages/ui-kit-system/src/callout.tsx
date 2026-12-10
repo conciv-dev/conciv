@@ -18,14 +18,14 @@ type ToneStyle = {surface: string; icon: string; role: 'note' | 'status' | 'aler
 const TONE: Record<CalloutTone, ToneStyle> = {
   info: {surface: 'border-base bg-hover', icon: 'color-muted', role: 'note', glyph: Info},
   success: {
-    surface: 'border-success bg-hover',
+    surface: 'border-transparent bg-success-soft',
     icon: 'color-success',
     role: 'note',
     glyph: CircleCheck,
   },
-  warn: {surface: 'border-warning bg-hover', icon: 'color-warning', role: 'status', glyph: TriangleAlert},
+  warn: {surface: 'border-transparent bg-warning-soft', icon: 'color-warning', role: 'status', glyph: TriangleAlert},
   danger: {
-    surface: 'border-error bg-error-soft',
+    surface: 'border-transparent bg-error-soft',
     icon: 'color-error',
     role: 'alert',
     glyph: CircleX,

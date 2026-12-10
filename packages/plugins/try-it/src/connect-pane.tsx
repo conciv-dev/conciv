@@ -38,7 +38,7 @@ function StepMarker(props: {ui: InternalUi; index: number; state: StepState}): J
       fallback={
         <span
           data-state={props.state}
-          class="pad-optical-0.25 text-chat-xs color-faint leading-inherit border border-base rounded-chat-pill shrink-0 grid trans-cbb place-items-center data-current:color-primary data-current:border-primary"
+          class="pad-optical-0.25 text-chat-xs color-faint leading-inherit border border-base rounded-chat-pill shrink-0 grid trans-cbb place-items-center data-current:color-primary data-current:border-primary-edge"
         >
           <span class="icon-line grid place-items-center">
             <span class="text-cap-box">{props.index}</span>

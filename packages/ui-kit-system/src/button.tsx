@@ -28,7 +28,7 @@ export const buttonClass = cva(
         outline: 'border-base bg-hover color-base hover:bg-active',
         danger: 'border-transparent bg-error color-inverted hover:bg-error-hover',
         warn: 'border-transparent bg-warning color-inverted hover:bg-warning-hover',
-        'accent-soft': 'border-primary bg-primary-soft color-base hover:border-primary-hover',
+        'accent-soft': 'border-primary-edge bg-primary-soft color-base hover:border-primary',
         'outline-danger':
           'border-strong bg-transparent color-base hover:border-error hover:color-error hover:bg-transparent',
         panel: 'border-base bg-base color-base hover:bg-active',

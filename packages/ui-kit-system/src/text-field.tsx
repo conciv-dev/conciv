@@ -107,7 +107,7 @@ function valueText(value: string | number | string[] | undefined): string | unde
 }
 
 const TEXTAREA =
-  'w-full resize-none font-chat text-chat-md leading-chat rounded-chat-surface-md bg-sunken color-base border border-control pad-optical-1.5 trans-composer hover-editable:border-strong focus-ring focus-visible:border-primary aria-invalid:border-error read-only:bg-hover read-only:color-muted disabled:opacity-50 disabled:cursor-not-allowed placeholder:color-faint'
+  'w-full resize-none font-chat text-chat-md leading-chat rounded-chat-surface-md bg-sunken color-base border border-control pad-optical-1.5 trans-composer hover-editable:border-strong focus-ring focus-visible:border-primary-edge aria-invalid:border-error read-only:bg-hover read-only:color-muted disabled:opacity-50 disabled:cursor-not-allowed placeholder:color-faint'
 
 const TEXTAREA_BARE = 'w-full resize-none bg-transparent border-none font-inherit-all focus-visible:outline-none'
 

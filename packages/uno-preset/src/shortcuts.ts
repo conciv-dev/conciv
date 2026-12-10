@@ -7,7 +7,7 @@ export const shortcuts = {
     'pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)]',
   'details-marker-hidden': 'list-none [&::-webkit-details-marker]:hidden',
   'scrollbar-hidden': 'scrollbar-none [&::-webkit-scrollbar]:hidden',
-  'outline-focus': 'outline-2 outline-solid outline-primary',
+  'outline-focus': 'outline-2 outline-solid outline-primary-edge',
   'max-w-viewport-inset': 'max-w-[calc(100vw-2rem)]',
   'content-middot': 'content-["·"]',
   'progress-circle-sm': '[--size:0.75rem] [--thickness:0.125rem]',

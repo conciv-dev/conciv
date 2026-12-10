@@ -23,7 +23,7 @@ function holds(active: Element): boolean {
 
 const LAUNCHER_PLACE = 'fixed flex w-max pointer-events-auto touch-none select-none rounded-chat-pill'
 const LAUNCHER_FOOT = '!rounded-none border border-base bg-base cursor-grab active:cursor-grabbing'
-const LAUNCHER_MAGNETIC = 'ring-2 ring-primary'
+const LAUNCHER_MAGNETIC = 'ring-2 ring-primary-edge'
 const LAUNCHER_HIDDEN = 'invisible'
 const MARK =
   'fixed pointer-events-none z-2147483646 border-primary bg-primary opacity-32 transition-opacity duration-150 ease-chat starting:opacity-0 motion-reduce:transition-none'
