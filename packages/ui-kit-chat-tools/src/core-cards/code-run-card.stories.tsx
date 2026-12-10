@@ -38,7 +38,7 @@ function transportFailResult(message: string): ToolResultPart {
 const garbageFailResult = transportFailResult('sandbox process crashed')
 
 function frame(child: JSX.Element): JSX.Element {
-  return <div class="p-4 w-[34rem] [background:var(--chat-bg)] [font-family:var(--chat-font)]">{child}</div>
+  return <div class="w-[34rem] [font-family:var(--chat-font)] p-4 bg-secondary">{child}</div>
 }
 
 async function codeText(root: HTMLElement): Promise<string> {
@@ -148,7 +148,7 @@ export const Themed: Story = {
 
 function traceGallery(summary: string, callPart: ToolCallPart, callResult: ToolResultPart | undefined): JSX.Element {
   return (
-    <div class="p-4 w-[28rem] [background:var(--chat-panel)] [font-family:var(--chat-font)]">
+    <div class="w-[28rem] [font-family:var(--chat-font)] p-4 bg-base">
       <Trace
         summary={summary}
         compactLine={summary}

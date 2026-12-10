@@ -17,15 +17,15 @@ const STATUS_ICON: Record<TodoItemStatus, LucideIcon> = {
 
 const ROW = 'flex items-start gap-1.75 py-0.5'
 const ROW_STATUS: Record<TodoItemStatus, string> = {
-  pending: 'text-chat-text-2',
-  in_progress: 'text-chat-text-hi',
-  completed: 'text-chat-text-3 line-through',
+  pending: 'color-muted',
+  in_progress: 'color-base',
+  completed: 'color-faint line-through',
 }
 const DOT = 'flex-none inline-flex items-center h-1lh'
 const DOT_STATUS: Record<TodoItemStatus, string> = {
   pending: '',
-  in_progress: 'text-chat-accent',
-  completed: 'text-chat-success',
+  in_progress: 'color-primary',
+  completed: 'color-success',
 }
 
 function Icon(): JSX.Element {

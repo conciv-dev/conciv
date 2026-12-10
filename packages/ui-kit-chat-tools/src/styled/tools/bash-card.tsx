@@ -23,7 +23,7 @@ function outputLanguage(text: string): string {
 
 function Icon(): JSX.Element {
   const bash = useBash()
-  return <Terminal size={14} class={bash.isError() ? 'text-chat-danger' : undefined} aria-hidden="true" />
+  return <Terminal size={14} class={bash.isError() ? 'color-error' : undefined} aria-hidden="true" />
 }
 
 function outputText(stdout: string | undefined, stderr: string | undefined): string {
@@ -61,7 +61,7 @@ function Body(): JSX.Element {
     <Show when={bash.outcome() === undefined} fallback={<StoppedBody />}>
       <Show
         when={bash.hasOutput() && text()}
-        fallback={<span class="text-chat-xs text-chat-text-3 leading-normal font-chat-mono">no output</span>}
+        fallback={<span class="text-chat-xs color-faint leading-normal font-chat-mono">no output</span>}
       >
         {(value) => (
           <CodeBlock
