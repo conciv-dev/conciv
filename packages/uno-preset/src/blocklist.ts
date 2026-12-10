@@ -11,10 +11,7 @@ const TRANSPARENCY = new RegExp(`${COLOR_UTILITY}[\\w-]+\\/[\\d.]+$`)
 const PALETTE = new RegExp(`${COLOR_UTILITY}(?:${Object.keys(paletteColors).join('|')})(?:-\\d{2,3})?$`)
 
 export const blocklist: BlocklistRule[] = [
-  [
-    (raw) => MARGIN.test(raw),
-    {message: 'no margin except m*-auto: space boxes with the parent gap or padding (packages/uno-preset/README.md)'},
-  ],
+  [(raw) => MARGIN.test(raw), {message: 'no margin except m*-auto: space boxes with the parent gap or padding'}],
   [
     (raw) => RETIRED_CHAT_NAME.test(raw),
     {message: 'retired chat- name: use the Wind4 key or the antfu color name (docs/specs/uno-preset-thin.md)'},
