@@ -1,5 +1,5 @@
 import {chatEase, chatFont, chatRadius} from '@internal/uno-preset'
-import {colorShortcuts, statusColors} from '@internal/uno-preset/theme'
+import {neutralColors, statusColors, statusTextColors, statusTextUtilities} from '@internal/uno-preset/theme'
 import {
   SKIN_ANCHOR_DOCS,
   SKIN_ANCHOR_GROUPS,
@@ -118,11 +118,13 @@ function closedColorUtilities(): Record<string, string> {
       value,
     ]),
   )
-  const shortcuts = Object.entries(colorShortcuts).map(([name, expansion]): [string, string] => [
-    name,
-    expansion.replace(/^.*\$/, 'var(--') + ')',
-  ])
-  return Object.fromEntries([...statuses, ...shortcuts])
+  const neutrals = Object.entries(neutralColors).flatMap(([utility, names]) =>
+    Object.entries(names).map(([name, variable]): [string, string] => [`${utility}-${name}`, `var(--${variable})`]),
+  )
+  const statusText = Object.entries(statusTextColors).flatMap(([name, variable]) =>
+    statusTextUtilities.map((utility): [string, string] => [`${utility}-${name}`, `var(--${variable})`]),
+  )
+  return Object.fromEntries([...statuses, ...neutrals, ...statusText])
 }
 
 export function renderPluginContractDoc(): string {

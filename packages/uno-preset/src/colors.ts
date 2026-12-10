@@ -9,27 +9,32 @@ function statusColor(stem: string) {
 
 const statuses = Object.entries(statusStems)
 
-export const colorShortcuts = {
-  'bg-base': 'bg-$chat-surface',
-  'bg-secondary': 'bg-$chat-canvas',
-  'bg-raised': 'bg-$chat-raised',
-  'bg-sunken': 'bg-$chat-sunken',
-  'bg-hover': 'bg-$chat-fill',
-  'bg-active': 'bg-$chat-fill-strong',
-  'bg-backdrop': 'bg-$chat-backdrop',
-  'color-base': 'color-$chat-text',
-  'color-muted': 'color-$chat-text-secondary',
-  'color-faint': 'color-$chat-text-muted',
-  'color-inverted': 'color-$chat-on-color',
-  'border-base': 'border-$chat-border',
-  'border-strong': 'border-$chat-border-strong',
-  'border-control': 'border-$chat-border-control',
-  ...Object.fromEntries(
-    statuses.flatMap(([name, stem]) =>
-      ['color', 'text'].map((utility) => [`${utility}-${name}`, `color-$chat-${stem}-text`]),
-    ),
+export const neutralColors = {
+  bg: {
+    base: 'chat-surface',
+    secondary: 'chat-canvas',
+    raised: 'chat-raised',
+    sunken: 'chat-sunken',
+    hover: 'chat-fill',
+    active: 'chat-fill-strong',
+    backdrop: 'chat-backdrop',
+  },
+  color: {base: 'chat-text', muted: 'chat-text-secondary', faint: 'chat-text-muted', inverted: 'chat-on-color'},
+  border: {base: 'chat-border', strong: 'chat-border-strong', control: 'chat-border-control'},
+} as const
+
+export const statusTextUtilities = ['color', 'text'] as const
+
+export const statusTextColors = Object.fromEntries(statuses.map(([name, stem]) => [name, `chat-${stem}-text`]))
+
+export const colorShortcuts = Object.fromEntries([
+  ...Object.entries(neutralColors).flatMap(([utility, names]) =>
+    Object.entries(names).map(([name, variable]) => [`${utility}-${name}`, `${utility}-$${variable}`]),
   ),
-} satisfies StaticShortcutMap
+  ...Object.entries(statusTextColors).flatMap(([name, variable]) =>
+    statusTextUtilities.map((utility) => [`${utility}-${name}`, `color-$${variable}`]),
+  ),
+]) satisfies StaticShortcutMap
 
 export const statusColors = Object.fromEntries(
   statuses.map(([name, stem]): [string, ReturnType<typeof statusColor>] => [name, statusColor(stem)]),

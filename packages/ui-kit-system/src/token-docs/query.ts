@@ -1,4 +1,4 @@
-import {colorShortcuts, shadows, statusColors, theme} from '@internal/uno-preset/theme'
+import {neutralColors, shadows, statusColors, statusTextColors, theme} from '@internal/uno-preset/theme'
 import {SKIN_ANCHOR_DOCS, TEXT_STEP_DOCS} from '../skin-contract.js'
 import {TOKENS} from '../tokens.js'
 
@@ -27,24 +27,20 @@ function toRows(values: Record<string, string>, utility: string): TokenRow[] {
   return Object.entries(values).map(([key, value]) => toRow(`${utility}-${key}`, value))
 }
 
-const shortcutColors = Object.entries(colorShortcuts).flatMap(([name, value]): ColorRow[] => {
-  const utility = name.slice(0, name.indexOf('-'))
-  const prefix = `${utility}-$`
-  return value.startsWith(prefix) ? [{utility, ...toRow(name, `var(--${value.slice(prefix.length)})`)}] : []
-})
-
-function readSubject(row: ColorRow): string {
-  return row.name.slice(row.utility.length + 1)
+function colorRow(utility: string, name: string, variable: string): ColorRow {
+  return {utility, ...toRow(`${utility}-${name}`, `var(--${variable})`)}
 }
 
-const statuses = Object.keys(statusColors)
-
-const roleColors = shortcutColors.filter((row) => !statuses.includes(readSubject(row)))
-
-export const colorGroups: ColorGroup[] = [...new Set(roleColors.map((row) => row.utility))].map((utility) => ({
+export const colorGroups: ColorGroup[] = Object.entries(neutralColors).map(([utility, names]) => ({
   utility,
-  rows: roleColors.filter((row) => row.utility === utility),
+  rows: Object.entries(names).map(([name, variable]) => colorRow(utility, name, variable)),
 }))
+
+function statusTextCells(status: string): ColorRow[] {
+  return Object.entries(statusTextColors).flatMap(([name, variable]) =>
+    name === status ? [colorRow('color', name, variable)] : [],
+  )
+}
 
 const statusRows: StatusRow[] = Object.entries(statusColors).map(([status, steps]) => ({
   status,
@@ -53,7 +49,7 @@ const statusRows: StatusRow[] = Object.entries(statusColors).map(([status, steps
       utility: 'bg',
       ...toRow(step === 'DEFAULT' ? `bg-${status}` : `bg-${status}-${step}`, value),
     })),
-    ...shortcutColors.filter((row) => readSubject(row) === status),
+    ...statusTextCells(status),
   ],
 }))
 

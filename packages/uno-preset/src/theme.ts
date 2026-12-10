@@ -9,7 +9,7 @@ import {duration} from './duration.js'
 import {dataStates, ariaStates} from './variants.js'
 import {container} from './panel.js'
 
-export {colorShortcuts, statusColors} from './colors.js'
+export {neutralColors, statusColors, statusTextColors, statusTextUtilities} from './colors.js'
 export {shadows} from './shadow.js'
 
 export const theme = {
