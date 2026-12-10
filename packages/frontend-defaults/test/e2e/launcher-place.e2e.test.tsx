@@ -400,8 +400,8 @@ describe('docking on every edge and leaving the dock', () => {
 
     await mountPlaced({'launcher-spot': DOCKED_LEFT, 'dock-width': {width: 100}})
     const narrowest = await screen.findByRole('dialog', PANEL)
-    await expect.poll(() => boxOn(narrowest)).toEqual({left: 0, top: 0, width: 192, height: 800})
-    expect(screen.getByRole('separator', {name: 'Resize chat width', value: {now: 192}})).toBeVisible()
+    await expect.poll(() => boxOn(narrowest)).toEqual({left: 0, top: 0, width: 360, height: 800})
+    expect(screen.getByRole('separator', {name: 'Resize chat width', value: {now: 360}})).toBeVisible()
 
     await page.viewport(905, 855)
     const tall = await mountCornered({width: 792, height: 690})
