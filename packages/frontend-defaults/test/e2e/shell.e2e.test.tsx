@@ -743,12 +743,12 @@ describe('the engine asks for an update', () => {
     engine.version('0.0.1')
     await mountShell({engine})
 
-    expect(await screen.findByText(/but the conciv engine is older\. Update your @conciv packages/)).toBeVisible()
+    expect(await screen.findByRole('button', {name: /engine is older\. Update your @conciv packages/})).toBeVisible()
   })
 })
 
 describe('logging in', () => {
-  test('a sign-in link already spent opens the code entry and says so, a browser with no token logs in with the code the dev server prints, is told when the engine revokes it with the composer locked and focus on Log in, and logging in again gives the composer its focus back', async () => {
+  test('a sign-in link already spent opens the code entry and says so, a browser with no token logs in with the code the dev server prints, is told in the address bar when the engine revokes it, with the composer locked, and logging in again gives the composer its focus back', async () => {
     const user = userEvent.setup()
     const engine = shellEngine(createFakeEngine({loggedIn: false}))
     const history = createMemoryHistory({initialEntries: ['/']})
@@ -810,17 +810,17 @@ describe('logging in', () => {
     const session = history.location.pathname
     expect(session).toMatch(/^\/panel\/ses_[^/]+$/)
     engine.revokeBrowsers()
-    expect(await screen.findByText('This browser is no longer authorized to use conciv.')).toBeVisible()
-    expect(screen.getByRole('button', {name: 'This browser is no longer authorized to use conciv.'})).toBeDisabled()
-    const logIn = screen.getByRole('link', {name: 'Log in'})
-    expect(logIn).toBeVisible()
-    await expect.element(logIn).toHaveFocus()
+    const status = await screen.findByRole('group', {name: 'Status'})
+    const lockedItem = await within(status).findByRole('button', {name: /no longer authorized to use conciv/})
+    expect(screen.getAllByRole('button', {name: /no longer authorized/})[1]).toBeDisabled()
     const lockedComposer = screen.getByRole('textbox', {name: 'Message the conciv agent'})
     await user.type(lockedComposer, 'Ship it')
     expect(lockedComposer).toHaveTextContent('')
     expect(screen.queryByText('Ship it')).not.toBeInTheDocument()
 
-    await user.click(logIn)
+    await user.hover(lockedItem)
+    await expect.element(page.getByRole('group', {name: 'Status'}).getByRole('group')).toHaveTextContent('Log in')
+    await user.click(lockedItem)
     const again = await screen.findByRole('dialog', {name: 'Authorize conciv'})
     expect(history.location.pathname).toBe(`${session}/login`)
     await expect.poll(() => engine.loginCode()).toMatch(/^\d{6}$/)
@@ -828,7 +828,7 @@ describe('logging in', () => {
     await user.keyboard(engine.loginCode())
     await expect.element(screen.getByRole('textbox', {name: 'Message the conciv agent'})).toHaveFocus()
     expect(history.location.pathname).toBe(session)
-    expect(screen.queryByRole('link', {name: 'Log in'})).not.toBeInTheDocument()
+    expect(lockedItem).not.toBeInTheDocument()
   })
 })
 

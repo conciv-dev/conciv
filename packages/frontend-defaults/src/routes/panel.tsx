@@ -5,7 +5,7 @@ import {usePanelChrome} from '../app/panel-chrome.js'
 import {Contribution} from '@internal/frontend-app-api/plugin/render'
 import {usePluginServers} from '@internal/frontend-app-api/plugin/servers'
 import {PanelFocusTrap} from '../shell/panel-focus-trap.js'
-import {PanelNotices} from '../shell/panel-notices.js'
+import {EngineUnreachableNotice} from '../shell/engine-notice.js'
 import {usePanelMotion} from '../shell/panel-motion.js'
 import {
   PanelBend,
@@ -98,7 +98,7 @@ function PanelLayout(): JSX.Element {
             />
           </Show>
           <PanelClip rulers={panelRulers({place, look: look()})}>
-            <PanelNotices />
+            <EngineUnreachableNotice />
             <PluginServerCover>
               <Outlet />
             </PluginServerCover>

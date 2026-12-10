@@ -320,6 +320,39 @@ export interface ComposerPill {
   menu?(input: ComposerPillMenuProps): JSX.Element
 }
 
+/**
+ * A status icon in the address bar. The host owns every pixel; the item only says what to show.
+ * - `id`: the item's name; the host keeps its element while the id stays.
+ * - `label`: the icon's accessible name, shown in its card.
+ * - `icon`: drawn bare in the tone's colour.
+ * - `tone`: `danger` sorts first, then `warning`, then the rest in registration order.
+ * - `title`: the accessible name when it differs from `label`.
+ * - `description`: what the item does, shown in its card with `label`.
+ * - `busy`: shows the item as working.
+ * - `pressed`: shows the item pressed (`aria-pressed`).
+ * - `run`: what a click on the icon does. Without it, a click opens the icon's card.
+ *
+ * @example
+ * ```ts
+ * ctx.add(TitlebarItem, () =>
+ *   locked()
+ *     ? {id: 'locked', label: 'Engine locked', icon: 'lock', tone: 'warning', description: 'Log in', run: openLogin}
+ *     : undefined,
+ * )
+ * ```
+ */
+export type TitlebarItem = {
+  readonly id: string
+  readonly label: string
+  readonly icon: IconName
+  readonly tone?: ComposerPillTone
+  readonly title?: string
+  readonly description?: string
+  readonly busy?: boolean
+  readonly pressed?: boolean
+  readonly run?: () => void
+}
+
 export interface CodeBlockProps {
   readonly code: string
   readonly language: string
@@ -473,6 +506,21 @@ export const LinkHandler = Registry.define<LinkHandler>('link-handler')
  * ```
  */
 export const ComposerPill = Registry.define<ComposerPill>('composer-pill')
+
+/**
+ * The registry of status icons in the address bar. The host draws every item, core's and the plugins', as one group.
+ * `ctx.add` takes the item, or a function that returns it; a function that returns `undefined` hides its item.
+ *
+ * @example
+ * ```ts
+ * ctx.add(TitlebarItem, () =>
+ *   locked()
+ *     ? {id: 'locked', label: 'Engine locked', icon: 'lock', tone: 'warning', description: 'Log in', run: openLogin}
+ *     : undefined,
+ * )
+ * ```
+ */
+export const TitlebarItem = Registry.define<TitlebarItem>('titlebar-item')
 
 /**
  * The registry of renderers for fenced code blocks, by language.

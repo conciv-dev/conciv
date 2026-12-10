@@ -265,6 +265,27 @@ What `show` returns:
 - `run`: what a click does.
 - `rows`: a menu of rows, each with its own `run`, in place of `run`.
 
+### TitlebarItem
+
+<auto-type-table type="import('@conciv/frontend-plugin-api').TitlebarItem" />
+
+- `id`: the item's name.
+- `label`: the icon's accessible name, shown in its card; `title` overrides the accessible name.
+- `icon` and `tone`: the bare icon, and its colour for success, warning or danger. `danger` sorts first, then `warning`.
+- `description`: what the item does, shown in its card with `label`.
+- `busy`: shows the item as working, and `pressed` shows it pressed.
+- `run`: what a click on the icon does. Without it, a click opens the icon's card.
+
+`ctx.add` takes the item, or a function that returns it. Return `undefined` to hide the item:
+
+```ts
+ctx.add(TitlebarItem, () =>
+  locked()
+    ? {id: 'locked', label: 'Engine locked', icon: 'lock', tone: 'warning', description: 'Log in', run: openLogin}
+    : undefined,
+)
+```
+
 ### SettingsPage
 
 <auto-type-table type="import('@conciv/frontend-plugin-api').SettingsPage" />

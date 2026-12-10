@@ -19,7 +19,7 @@ export type NoticeTone = 'info' | 'success' | 'warn' | 'danger'
 
 type NoticeAction = {label: string; run: () => void}
 
-export type NoticeLinkAction = {label: string; link: LinkOptions; onClick?: (event: MouseEvent) => void}
+type NoticeLinkAction = {label: string; link: LinkOptions; onClick?: (event: MouseEvent) => void}
 
 type NoticeIcon = IconName
 
@@ -110,13 +110,7 @@ function NoticeIconSlot(props: {type: string | undefined; icon: NoticeIcon | und
   )
 }
 
-export function StandingNotice(props: {
-  message: string
-  action?: NoticeAction
-  linkAction?: NoticeLinkAction
-  tone?: 'warn' | 'danger'
-  actionRef?: (element: HTMLElement) => void
-}): JSX.Element {
+export function StandingNotice(props: {message: string; action?: NoticeAction; tone?: 'warn' | 'danger'}): JSX.Element {
   const warn = (): boolean => props.tone === 'warn'
   return (
     <div class="p-2.5">
@@ -124,27 +118,9 @@ export function StandingNotice(props: {
         <p class="flex-1 min-w-0 text-cap-box">{props.message}</p>
         <Show when={props.action}>
           {(action) => (
-            <Button
-              variant="link"
-              size="bare"
-              class={ACTION}
-              ref={(button: HTMLButtonElement) => props.actionRef?.(button)}
-              onClick={() => action().run()}
-            >
+            <Button variant="link" size="bare" class={ACTION} onClick={() => action().run()}>
               {action().label}
             </Button>
-          )}
-        </Show>
-        <Show when={props.linkAction}>
-          {(action) => (
-            <Link
-              {...action().link}
-              class={ACTION_LINK}
-              ref={(element: HTMLAnchorElement) => props.actionRef?.(element)}
-              onClick={(event) => action().onClick?.(event)}
-            >
-              <ButtonLabel>{action().label}</ButtonLabel>
-            </Link>
           )}
         </Show>
       </div>

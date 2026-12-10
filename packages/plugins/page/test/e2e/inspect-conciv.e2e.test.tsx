@@ -34,7 +34,7 @@ describe('the agent inspects conciv itself', () => {
     await user.click(await screen.findByRole('link', {name: 'Settings'}))
     await user.click(await screen.findByRole('tab', {name: 'Advanced'}))
     await user.click(await screen.findByRole('switch', {name: 'Let the agent inspect conciv'}))
-    expect(await screen.findByText('The agent can inspect conciv')).toBeVisible()
+    expect(await screen.findByRole('button', {name: 'The agent can inspect conciv'})).toBeVisible()
     await user.click(screen.getByRole('link', {name: 'Settings', current: 'page'}))
 
     await user.type(screen.getByRole('textbox', {name: 'Message the conciv agent'}), 'Change the price')

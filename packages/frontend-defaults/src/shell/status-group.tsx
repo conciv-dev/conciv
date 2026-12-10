@@ -1,0 +1,280 @@
+import {createMemo, For, onCleanup, Show, type JSX} from 'solid-js'
+import {createStore} from 'solid-js/store'
+import {makeTimer} from '@solid-primitives/timer'
+import {createEventListener} from '@solid-primitives/event-listener'
+import type {ComposerPillTone, TitlebarItem} from '@conciv/frontend-plugin-api'
+import {useLog} from '@conciv/frontend-plugin-api/host'
+import {HoverCard, prefersReducedMotion} from '@conciv/ui-kit-system'
+import {Icon} from '@conciv/ui-kit-chat'
+import {backOut, POWER2_OUT, POWER3_IN_OUT, POWER3_OUT} from '../lib/easing.js'
+import {TONE} from '../lib/tone.js'
+
+const FOOTPRINT = 'w-11.5 h-7 shrink-0'
+const GROUP = 'absolute w-16 h-7 z-1'
+const BACKDROP = 'absolute -start-0.5 top-0 h-7 bg-chat-bg'
+const BACKDROP_FILL = 'block size-full bg-chat-fill'
+const ITEM_BASE =
+  'absolute start-0 top-0 inline-flex items-center justify-center size-7 p-0 rounded-chat-sm border-none cursor-pointer trans-chip focus-ring'
+const ITEM = `${ITEM_BASE} bg-transparent hover:bg-chat-fill-strong`
+const ITEM_CURRENT = `${ITEM_BASE} bg-chat-fill-strong`
+const CHIP = 'block rounded-chat-sm'
+const CHIP_REST = `${CHIP} bg-chat-bg`
+const GLYPH = 'block p-0.5 rounded-chat-sm'
+const GLYPH_REST = `${GLYPH} bg-chat-fill`
+const ICON = 'block size-3.75'
+const COUNT =
+  'absolute start-6.5 top-0.5 z-10 min-w-3.25 px-0.75 rounded-chat-pill bg-chat-text-3 text-chat-bg text-chat-micro leading-3.25 font-semibold text-center pointer-events-none'
+const CARD = 'grid-icon-body gap-y-0.5 pad-optical-3.25 min-w-40 max-w-70'
+const CARD_ICON = 'col-start-1 row-start-1 flex svg:icon-line svg:block'
+const CARD_LABEL = 'font-medium text-cap-box text-chat-text'
+const CARD_DESCRIPTION = 'text-chat-text-3'
+
+const SLOT = 28
+const REST_STEP = 6
+const REST_DEPTH = 3
+const REST_SCALE = [1, 0.88, 0.76, 0.76]
+const REST_OPACITY = [1, 0.55, 0.3, 0]
+const BACKDROP_TAIL = 22
+const BACKDROP_MASK = 'linear-gradient(to right, #000 calc(100% - 18px), transparent)'
+const DWELL_MS = 220
+const FOLD_DELAY_MS = 160
+const PANEL = '[data-conciv-panel]'
+const PANEL_INSET = 12
+const MOTION_ID = 'status-group'
+
+type Frame = Readonly<Partial<Record<'translate' | 'scale' | 'opacity' | 'width', string>>>
+type Timing = {readonly duration: number; readonly delay: number; readonly easing: string}
+type Move = {readonly element: HTMLElement; readonly frame: Frame; readonly timing: Timing}
+type Place = {readonly index: number; readonly count: number}
+type CardState = {spread: boolean; open: boolean; value: string | null}
+
+function rank(tone: ComposerPillTone | undefined): number {
+  if (tone === 'danger') return 0
+  return tone === 'warning' ? 1 : 2
+}
+
+function orderTitlebarItems(items: readonly TitlebarItem[]): readonly TitlebarItem[] {
+  return items.toSorted((a, b) => rank(a.tone) - rank(b.tone))
+}
+
+function toneClass(tone: ComposerPillTone | undefined): string {
+  return tone ? TONE[tone] : 'text-chat-text-3'
+}
+
+function timing(duration: number, rest: {readonly delay?: number; readonly easing: string}): Timing {
+  if (prefersReducedMotion()) return {duration: 0, delay: 0, easing: rest.easing}
+  return {duration, delay: rest.delay ?? 0, easing: rest.easing}
+}
+
+function iconFrame(spread: boolean, index: number): Frame {
+  if (spread) return {translate: `${index * SLOT}px 0px`, scale: '1', opacity: '1'}
+  const depth = Math.min(index, REST_DEPTH)
+  return {
+    translate: `${depth * REST_STEP}px 0px`,
+    scale: String(REST_SCALE[depth] ?? 0),
+    opacity: String(REST_OPACITY[depth] ?? 0),
+  }
+}
+
+function iconTiming(spread: boolean, place: Place): Timing {
+  if (spread) return timing(500, {delay: place.index * 35, easing: backOut(1.5)})
+  return timing(340, {delay: (place.count - 1 - place.index) * 25, easing: POWER3_IN_OUT})
+}
+
+function countFrame(spread: boolean): Frame {
+  return spread ? {scale: '0.4', opacity: '0'} : {scale: '1', opacity: '1'}
+}
+
+function countTiming(spread: boolean): Timing {
+  return spread ? timing(180, {easing: POWER2_OUT}) : timing(240, {delay: 220, easing: backOut(2)})
+}
+
+function backdropFrame(spread: boolean, count: number): Frame {
+  return spread ? {width: `${count * SLOT + BACKDROP_TAIL}px`, opacity: '1'} : {width: '0px', opacity: '0'}
+}
+
+function backdropTiming(spread: boolean): Timing {
+  return spread ? timing(420, {easing: POWER3_OUT}) : timing(340, {delay: 40, easing: POWER3_IN_OUT})
+}
+
+function itemClass(card: CardState, id: string): string {
+  return card.spread && card.open && card.value === id ? ITEM_CURRENT : ITEM
+}
+
+function liveFrame(element: HTMLElement, frame: Frame): Frame {
+  const style = getComputedStyle(element)
+  return Object.fromEntries(Object.keys(frame).map((key) => [key, style.getPropertyValue(key)]))
+}
+
+function play(element: HTMLElement, move: {readonly from: Frame; readonly to: Frame; readonly timing: Timing}): void {
+  element
+    .getAnimations()
+    .filter((animation) => animation.id === MOTION_ID)
+    .forEach((animation) => animation.cancel())
+  if (move.timing.duration === 0) return
+  element.animate([move.from, move.to], {id: MOTION_ID, ...move.timing, fill: 'backwards'})
+}
+
+function leaves(group: HTMLElement | undefined, next: EventTarget | null): boolean {
+  return !(next instanceof Node && group?.contains(next))
+}
+
+export function StatusGroup(props: {
+  items: readonly TitlebarItem[]
+  ref: (element: HTMLDivElement) => void
+}): JSX.Element {
+  const ordered = createMemo(() => orderTitlebarItems(props.items))
+  return (
+    <Show when={ordered().length > 0}>
+      <div class={FOOTPRINT}>
+        <Group items={ordered()} ref={props.ref} />
+      </div>
+    </Show>
+  )
+}
+
+function Group(props: {items: readonly TitlebarItem[]; ref: (element: HTMLDivElement) => void}): JSX.Element {
+  const log = useLog()
+  const [card, setCard] = createStore<CardState>({spread: false, open: false, value: null})
+  const count = () => props.items.length
+  const current = () => props.items.find((item) => item.id === card.value)
+  const shown = createMemo<TitlebarItem | undefined>((last) => current() ?? last)
+  let group: HTMLDivElement | undefined
+  let backdrop: HTMLSpanElement | undefined
+  let badge: HTMLSpanElement | undefined
+  let cancelFold = () => {}
+  onCleanup(() => cancelFold())
+
+  const moves = (spread: boolean): readonly Move[] => {
+    const icons = [...(group?.querySelectorAll<HTMLElement>('[data-part="trigger"]') ?? [])].map((element, index) => ({
+      element,
+      frame: iconFrame(spread, index),
+      timing: iconTiming(spread, {index, count: count()}),
+    }))
+    const veil = backdrop
+      ? [{element: backdrop, frame: backdropFrame(spread, count()), timing: backdropTiming(spread)}]
+      : []
+    const tally = badge?.isConnected ? [{element: badge, frame: countFrame(spread), timing: countTiming(spread)}] : []
+    return [...icons, ...veil, ...tally]
+  }
+
+  const turn = (spread: boolean) => {
+    cancelFold()
+    if (card.spread === spread) return
+    const planned = moves(spread).map((move) => ({...move, from: liveFrame(move.element, move.frame)}))
+    setCard(spread ? {spread} : {spread, open: false})
+    planned.forEach((move) => play(move.element, {from: move.from, to: move.frame, timing: move.timing}))
+  }
+
+  const scheduleFold = () => {
+    cancelFold()
+    cancelFold = makeTimer(() => turn(false), FOLD_DELAY_MS, setTimeout)
+  }
+
+  const show = (item: TitlebarItem) => setCard({open: true, value: item.id})
+
+  createEventListener(
+    () => group?.ownerDocument,
+    'keydown',
+    (event) => {
+      if (event.key !== 'Escape' || !card.spread) return
+      event.preventDefault()
+      turn(false)
+    },
+    {capture: true},
+  )
+
+  const activate = (item: TitlebarItem) => {
+    const run = item.run
+    if (!run) return show(item)
+    turn(false)
+    void Promise.try(run).catch((cause: unknown) =>
+      log.error({message: 'a titlebar item action failed', action: 'plugin', error: cause}),
+    )
+  }
+
+  return (
+    <HoverCard.Root
+      open={card.open && current() !== undefined}
+      triggerValue={card.value}
+      openDelay={DWELL_MS}
+      positioning={{
+        placement: 'bottom',
+        boundary: () => group?.closest(PANEL) ?? 'clippingAncestors',
+        overflowPadding: PANEL_INSET,
+      }}
+      onOpenChange={(details) => {
+        if (details.open) setCard('open', true)
+      }}
+      onTriggerValueChange={(details) => setCard('value', details.value)}
+    >
+      <div
+        ref={(element) => {
+          group = element
+          props.ref(element)
+        }}
+        role="group"
+        aria-label="Status"
+        class={GROUP}
+        on:pointerover={() => turn(true)}
+        on:pointerout={(event: PointerEvent) => {
+          if (leaves(group, event.relatedTarget)) scheduleFold()
+        }}
+        on:focusin={() => turn(true)}
+        on:focusout={(event: FocusEvent) => {
+          if (leaves(group, event.relatedTarget)) scheduleFold()
+        }}
+      >
+        <span
+          ref={(element) => (backdrop = element)}
+          class={BACKDROP}
+          style={{...backdropFrame(card.spread, count()), 'mask-image': BACKDROP_MASK}}
+          aria-hidden="true"
+        >
+          <span class={BACKDROP_FILL} />
+        </span>
+        <For each={props.items}>
+          {(item, index) => (
+            <HoverCard.Trigger
+              type="button"
+              value={item.id}
+              class={itemClass(card, item.id)}
+              style={{...iconFrame(card.spread, index()), 'z-index': count() - index()}}
+              aria-label={item.title ?? item.label}
+              aria-pressed={item.pressed}
+              aria-busy={item.busy}
+              onFocus={() => show(item)}
+              onClick={() => activate(item)}
+            >
+              <span class={card.spread ? CHIP : CHIP_REST}>
+                <span class={card.spread ? GLYPH : GLYPH_REST}>
+                  <Icon name={item.icon} class={`${ICON} ${toneClass(item.tone)}`} />
+                </span>
+              </span>
+            </HoverCard.Trigger>
+          )}
+        </For>
+        <Show when={count() > 1}>
+          <span ref={(element) => (badge = element)} class={COUNT} style={countFrame(card.spread)} aria-hidden="true">
+            {count()}
+          </span>
+        </Show>
+        <HoverCard.Content role="group">
+          <Show when={shown()}>
+            {(item) => (
+              <div class={CARD}>
+                <span data-part="icon" class={`${CARD_ICON} ${toneClass(item().tone)}`}>
+                  <Icon name={item().icon} />
+                </span>
+                <span class={CARD_LABEL}>{item().label}</span>
+                <Show when={item().description}>
+                  <span class={CARD_DESCRIPTION}>{item().description}</span>
+                </Show>
+              </div>
+            )}
+          </Show>
+        </HoverCard.Content>
+      </div>
+    </HoverCard.Root>
+  )
+}
