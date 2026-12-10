@@ -10,7 +10,8 @@ The preset is the only source of spacing, type and colour. No class holds `[...]
 class sets a margin except the centring ones (`m-auto`, `mx-auto`, `my-auto`, `ms-auto`, `me-auto`, and the other
 `m*-auto`). Spacing is padding and the parent's `gap`; layout is flex and grid.
 
-- `blocklist` (`src/blocklist.ts`) holds both rules, and `presetConciv` carries it, so every config that uses the
+- `blocklist` (`src/blocklist.ts`) holds both rules, plus the closed color set's three (a CSS variable shorthand, a
+  one-off transparency or a palette color on a color utility), and `presetConciv` carries it, so every config that uses the
   preset generates nothing for a blocked class: the app, the shell, the kits and every plugin sheet. The repo-root
   `uno.config.ts` is the preset alone, and the lint's generator reads it, so `unocss/blocklist` (`.oxlintrc.json`,
   error) reports a bracket or margin class in a JSX `class` literal. Stories, tests, `apps/site`, `apps/examples`,
