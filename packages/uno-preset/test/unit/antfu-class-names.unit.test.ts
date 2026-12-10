@@ -62,6 +62,8 @@ describe("antfu's class names", () => {
     expect(css).toMatch(new RegExp(`:where\\(a\\)[^{]*\\{[^}]*color:var\\(${prose}links\\)`))
     expect(defined.get(`${prose}hr`)).toBe('var(--chat-border)')
     expect(defined.get(`${prose}links`)).toBe('var(--chat-accent-text)')
+    expect(await cssFor('prose-chat')).not.toContain('!important')
+    expect(css).toContain('}font-size:0.875rem;line-height:1.45;')
 
     const blocked = async (token: string) =>
       (await generator.generate(new Set([token]), {preflights: false})).css === ''
