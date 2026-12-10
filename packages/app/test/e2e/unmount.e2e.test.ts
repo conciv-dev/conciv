@@ -91,7 +91,8 @@ describe('a widget mounted and unmounted again and again leaves nothing behind t
       settings: {surface: 'dock', launcher: false},
       engine: OpaqueEngine.createInstance('v1', {connection: engine.connection, apiBase: engine.apiBase}),
     })
-    const shadow: Shadow = () => container.querySelector('[data-conciv-root]')?.shadowRoot ?? null
+    const host = new WeakRef(container)
+    const shadow: Shadow = () => host.deref()?.querySelector('[data-conciv-root]')?.shadowRoot ?? null
     try {
       await handle.mount(container)
       await handle.rpc(PanelDefinition).open()
