@@ -14,19 +14,19 @@ export const loaderRules: Rule[] = [
     'loader-size',
     (s) => `
 ${s} {
-  --chat-loader-size: 8rem;
-  --chat-loader-label-size: 1rem;
-  --chat-loader-description-size: 0.875rem;
+  --loader-size: 8rem;
+  --loader-label-size: 1rem;
+  --loader-description-size: 0.875rem;
 }
 ${s}[data-size='sm'] {
-  --chat-loader-size: 5rem;
-  --chat-loader-label-size: 0.875rem;
-  --chat-loader-description-size: 0.75rem;
+  --loader-size: 5rem;
+  --loader-label-size: 0.875rem;
+  --loader-description-size: 0.75rem;
 }
 ${s}[data-size='lg'] {
-  --chat-loader-size: 10rem;
-  --chat-loader-label-size: 1.125rem;
-  --chat-loader-description-size: 1rem;
+  --loader-size: 10rem;
+  --loader-label-size: 1.125rem;
+  --loader-description-size: 1rem;
 }
 ${s}[data-size='lg'] .loader-label {
   font-weight: 600;
@@ -38,8 +38,8 @@ ${s}[data-size='lg'] .loader-label {
     (s) => `
 ${s} {
   position: relative;
-  inline-size: var(--chat-loader-size);
-  block-size: var(--chat-loader-size);
+  inline-size: var(--loader-size);
+  block-size: var(--loader-size);
   animation: chat-loader-breathe 4s cubic-bezier(0.4, 0, 0.6, 1) infinite;
 }
 @media ${REDUCED_MOTION_QUERY} {
@@ -54,7 +54,7 @@ ${s} {
     (s) => `
 ${s} {
   opacity: 0.8;
-  background: conic-gradient(from var(--chat-loader-angle-a), transparent 0deg, currentColor 90deg, transparent 180deg);
+  background: conic-gradient(from var(--loader-angle-a), transparent 0deg, currentColor 90deg, transparent 180deg);
   mask: radial-gradient(
     circle at 50% 50%,
     transparent calc(36.5% - 2px),
@@ -77,7 +77,7 @@ ${s} {
 ${s} {
   opacity: 0.9;
   background: conic-gradient(
-    from var(--chat-loader-angle-b),
+    from var(--loader-angle-b),
     transparent 0deg,
     currentColor 120deg,
     color-mix(in srgb, currentColor 50%, transparent) 240deg,
@@ -106,7 +106,7 @@ ${s} {
 ${s} {
   opacity: 0.35;
   background: conic-gradient(
-    from var(--chat-loader-angle-c),
+    from var(--loader-angle-c),
     transparent 0deg,
     color-mix(in srgb, currentColor 60%, transparent) 45deg,
     transparent 90deg
@@ -133,7 +133,7 @@ ${s} {
 ${s} {
   opacity: 0.5;
   background: conic-gradient(
-    from var(--chat-loader-angle-d),
+    from var(--loader-angle-d),
     transparent 0deg,
     color-mix(in srgb, currentColor 40%, transparent) 20deg,
     transparent 40deg
@@ -178,7 +178,7 @@ ${s} {
     (s) => `
 ${s} {
   font-weight: 500;
-  font-size: var(--chat-loader-label-size);
+  font-size: var(--loader-label-size);
   line-height: 1.15;
   letter-spacing: -0.02em;
   text-wrap: balance;
@@ -196,7 +196,7 @@ ${s} {
     'loader-description',
     (s) => `
 ${s} {
-  font-size: var(--chat-loader-description-size);
+  font-size: var(--loader-description-size);
   line-height: 1.45;
   letter-spacing: -0.01em;
   text-wrap: pretty;
@@ -216,22 +216,22 @@ export const loaderPreflight: Preflight = {
   getCSS: () => `
 @keyframes chat-loader-sweep-a {
   to {
-    --chat-loader-angle-a: 360deg;
+    --loader-angle-a: 360deg;
   }
 }
 @keyframes chat-loader-sweep-b {
   to {
-    --chat-loader-angle-b: 360deg;
+    --loader-angle-b: 360deg;
   }
 }
 @keyframes chat-loader-sweep-c {
   to {
-    --chat-loader-angle-c: -180deg;
+    --loader-angle-c: -180deg;
   }
 }
 @keyframes chat-loader-sweep-d {
   to {
-    --chat-loader-angle-d: 630deg;
+    --loader-angle-d: 630deg;
   }
 }
 @keyframes chat-loader-breathe {
@@ -243,22 +243,22 @@ export const loaderPreflight: Preflight = {
     transform: scale(1.02);
   }
 }
-@property --chat-loader-angle-a {
+@property --loader-angle-a {
   syntax: '<angle>';
   inherits: false;
   initial-value: 0deg;
 }
-@property --chat-loader-angle-b {
+@property --loader-angle-b {
   syntax: '<angle>';
   inherits: false;
   initial-value: 0deg;
 }
-@property --chat-loader-angle-c {
+@property --loader-angle-c {
   syntax: '<angle>';
   inherits: false;
   initial-value: 180deg;
 }
-@property --chat-loader-angle-d {
+@property --loader-angle-d {
   syntax: '<angle>';
   inherits: false;
   initial-value: 270deg;

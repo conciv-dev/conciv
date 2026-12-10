@@ -6,7 +6,7 @@ const meta: Meta = {title: 'ui-kit-system/ZoomableImage'}
 export default meta
 type Story = StoryObj
 
-const SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="2400" height="1500"><defs><linearGradient id="g" x2="1" y2="1"><stop stop-color="#3b82f6"/><stop offset="1" stop-color="#f59e0b"/></linearGradient></defs><rect width="2400" height="1500" fill="url(#g)"/><circle cx="1200" cy="750" r="420" fill="#fff" fill-opacity=".35"/></svg>`
+const SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="2400" height="1500"><defs><linearGradient id="g" x2="1" y2="1"><stop stop-color="currentColor" stop-opacity=".15"/><stop offset="1" stop-color="currentColor" stop-opacity=".6"/></linearGradient></defs><rect width="2400" height="1500" fill="url(#g)"/><circle cx="1200" cy="750" r="420" fill="currentColor" fill-opacity=".35"/></svg>`
 const WIDE_IMAGE = `data:image/svg+xml,${encodeURIComponent(SVG)}`
 
 export const Default: Story = {

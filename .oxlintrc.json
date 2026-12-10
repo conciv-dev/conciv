@@ -911,6 +911,114 @@
         ],
         "conciv/one-way-to-log": "off"
       }
+    },
+    {
+      "files": ["packages/**/src/**"],
+      "rules": {
+        "conciv/no-color-literal": [
+          "error",
+          {
+            "tokens": ["packages/ui-kit-system/src/tokens.css", "packages/ui-kit-chat/src/theme/tokens.css"],
+            "allow": [
+              {
+                "file": "packages/ui-kit-system/src/skin-*.ts",
+                "reason": "the token sources: they define the values the closed set names"
+              },
+              {
+                "file": "packages/ui-kit-system/src/derived-tokens.ts",
+                "reason": "the token sources: they define the values the closed set names"
+              },
+              {
+                "file": "packages/ui-kit-system/src/tokens.css",
+                "reason": "the token sources: they define the values the closed set names"
+              },
+              {
+                "file": "packages/ui-kit-system/src/scripts/**",
+                "reason": "the token sources: they define the values the closed set names"
+              },
+              {
+                "file": "packages/plugins/page/src/cursor.tsx",
+                "reason": "draws on the host page, outside the widget and its skin"
+              },
+              {
+                "file": "packages/plugins/page/src/toast.ts",
+                "reason": "draws on the host page, outside the widget and its skin"
+              },
+              {
+                "file": "packages/plugins/page/src/simulator.ts",
+                "reason": "draws on the host page, outside the widget and its skin"
+              },
+              {
+                "file": "packages/plugins/page/src/screenshot.ts",
+                "reason": "draws on the host page, outside the widget and its skin"
+              },
+              {
+                "file": "packages/plugins/page/src/grab-card.tsx",
+                "reason": "draws on the host page, outside the widget and its skin"
+              },
+              {
+                "file": "packages/plugins/whiteboard/src/draft-svg.ts",
+                "reason": "draws on the Excalidraw canvas, whose colors are Excalidraw data"
+              },
+              {
+                "file": "packages/plugins/whiteboard/src/stores.ts",
+                "reason": "draws on the Excalidraw canvas, whose colors are Excalidraw data"
+              },
+              {
+                "file": "packages/plugins/whiteboard/src/svg-convert.ts",
+                "reason": "draws on the Excalidraw canvas, whose colors are Excalidraw data"
+              },
+              {
+                "file": "packages/plugins/whiteboard/src/preview.ts",
+                "reason": "draws on the Excalidraw canvas, whose colors are Excalidraw data"
+              },
+              {
+                "file": "packages/plugins/whiteboard/src/island.tsx",
+                "reason": "draws on the Excalidraw canvas, whose colors are Excalidraw data"
+              },
+              {
+                "file": "packages/plugins/whiteboard/src/agent-cursor.ts",
+                "reason": "draws on the Excalidraw canvas, whose colors are Excalidraw data"
+              },
+              {
+                "file": "packages/plugins/whiteboard/src/live-cursors.ts",
+                "reason": "draws on the Excalidraw canvas, whose colors are Excalidraw data"
+              },
+              {"file": "packages/mascot/src/**", "reason": "mascot art: its colors are the drawing"},
+              {"file": "packages/plugins/design/src/**", "reason": "reads and computes the host page's colors"},
+              {"file": "packages/plugins/tanstack/src/tanstack-logo.ts", "reason": "a logo keeps its brand colors"},
+              {"file": "packages/brand/**", "reason": "a logo keeps its brand colors"},
+              {"file": "packages/brand-react/**", "reason": "a logo keeps its brand colors"},
+              {
+                "file": "packages/frontend-defaults/src/composer/clawd/clawd.tsx",
+                "reason": "an illustration: its colors are the drawing"
+              },
+              {
+                "file": "packages/uno-preset/src/loader.ts",
+                "reason": "the loader mixes currentColor, which follows its context"
+              },
+              {
+                "file": "packages/ui-kit-system/src/color-picker.stories.tsx",
+                "reason": "a color picker's sample values are arbitrary colors by nature"
+              },
+              {
+                "file": "packages/plugins/page/src/story.fixtures.tsx",
+                "reason": "a captured host page's own CSS, replayed as the user's page"
+              },
+              {
+                "file": "packages/frontend-defaults/src/shell/panel/bend.ts",
+                "reason": "a displacement map: its color channels encode offsets, not colors"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["**/test/**", "**/*.test.*"],
+      "rules": {
+        "conciv/no-color-literal": "off"
+      }
     }
   ],
   "ignorePatterns": [
