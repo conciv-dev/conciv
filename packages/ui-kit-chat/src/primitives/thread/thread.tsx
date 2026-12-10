@@ -17,6 +17,7 @@ import {Dynamic} from 'solid-js/web'
 import {keyBy} from 'es-toolkit'
 import {createStore} from 'solid-js/store'
 import {createResizeObserver} from '@solid-primitives/resize-observer'
+import {Debouncer} from '@tanstack/pacer'
 import {SyntheticMetadataSchema, type ChatMessage} from '@conciv/types/chat-message-types'
 import {button, useMachine} from '@conciv/ui-kit-system/agent'
 import {runClick} from '../util/run-click.js'
@@ -41,6 +42,7 @@ import {useTurnEstimator, type TurnEstimate} from './turn-estimate.js'
 import {VIRTUALIZE_THRESHOLD} from './virtualize-threshold.js'
 
 const ROW_ESTIMATE_PX = 72
+const WIDTH_SETTLE_MS = 150
 const EVICTING_OVERSCAN = 8
 const SPACER = 'relative w-full flex-none'
 const ROW = 'absolute top-0 start-0 w-full flex flex-col'
@@ -226,6 +228,8 @@ function VirtualMessages(props: {
         virtualizer.remeasure()
       })
     }
+    const refreshWhenWidthSettles = new Debouncer(scheduleEstimateRefresh, {wait: WIDTH_SETTLE_MS})
+    onCleanup(() => refreshWhenWidthSettles.cancel())
     let pendingMetricsFrame: number | undefined
     onCleanup(() => {
       if (pendingMetricsFrame !== undefined) cancelAnimationFrame(pendingMetricsFrame)
@@ -247,6 +251,12 @@ function VirtualMessages(props: {
     if (viewport && list) {
       measureViewportMetrics()
       createResizeObserver(viewport, scheduleMetricsRefresh)
+      let lastWidth = list.clientWidth
+      createResizeObserver(list, ({width}) => {
+        if (width === lastWidth) return
+        lastWidth = width
+        refreshWhenWidthSettles.maybeExecute()
+      })
       const siblings = new MutationObserver(scheduleMetricsRefresh)
       siblings.observe(list.parentElement ?? viewport, {childList: true})
       onCleanup(() => siblings.disconnect())
