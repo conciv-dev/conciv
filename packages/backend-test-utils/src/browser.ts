@@ -114,7 +114,6 @@ function engineOn(handle: EngineHandle, options: EngineStart): Engine {
     reply: async (...replies) => {
       await commands.concivReply(id, replies.map(crossing))
     },
-    stale: (staleness) => commands.concivStale(id, staleness),
     version: (version) => commands.concivVersion(id, version),
     write: (path, content) => commands.concivWrite(id, path, content),
     commit: (message) => commands.concivCommit(id, message),

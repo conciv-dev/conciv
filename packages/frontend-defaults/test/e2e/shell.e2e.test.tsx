@@ -737,32 +737,13 @@ describe('a page that docks the chat', () => {
   })
 })
 
-describe('the engine asks for a restart or an update', () => {
-  const STALE =
-    'Engine is running outdated code: the server code on disk is newer than the running engine. Restart the dev server.'
-
-  test('an engine running code older than the disk asks the user to restart the dev server', async () => {
-    const engine = shellEngine()
-    engine.stale({
-      stale: true,
-      changed: ['src/app.ts'],
-      tracked: ['src/app.ts'],
-      bootedAt: 0,
-      fingerprint: 'disk-1',
-    })
-    await mountShell({engine})
-
-    await expect.element(page.getByText(STALE, {exact: true})).toBeVisible()
-    expect(screen.queryByText(/but the conciv engine is older/)).not.toBeInTheDocument()
-  })
-
+describe('the engine asks for an update', () => {
   test('an engine older than the widget asks the user to update the conciv packages', async () => {
     const engine = shellEngine()
     engine.version('0.0.1')
     await mountShell({engine})
 
     expect(await screen.findByText(/but the conciv engine is older\. Update your @conciv packages/)).toBeVisible()
-    expect(screen.queryByText(STALE)).not.toBeInTheDocument()
   })
 })
 

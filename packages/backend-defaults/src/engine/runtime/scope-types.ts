@@ -1,7 +1,7 @@
 import type {ChatEvent} from '@conciv/types/chat-event-types'
 import type {ChatMessage} from '@conciv/types/chat-message-types'
 import type {SessionId} from '@conciv/types/chat-types'
-import type {ChatHistoryWindow, ChatHydration, EngineStaleness} from '@conciv/protocol'
+import type {ChatHistoryWindow, ChatHydration} from '@conciv/protocol'
 import type {UiAnswer} from '@conciv/types/ui-types'
 
 export type SessionStream = {
@@ -34,11 +34,6 @@ export type SessionScope = {
   run: SessionRun
 }
 
-export type EngineScope = {
-  staleness: () => Promise<EngineStaleness>
-}
-
 export type CoreRuntime = {
   forSession: (id: SessionId) => SessionScope
-  engine: EngineScope
 }

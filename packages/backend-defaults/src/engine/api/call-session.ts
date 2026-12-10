@@ -12,7 +12,6 @@ import {
   toolValueReply,
   type CodeExecuteResult,
   type CodeReply,
-  type EngineStaleness,
 } from '@conciv/protocol'
 import type {HarnessSessionId, SessionId} from '@conciv/types/chat-types'
 import {EXECUTE_TOOL_NAME, ExecuteResultSchema, type ExecuteResult} from '@conciv/protocol/execute-schemas'
@@ -60,7 +59,6 @@ export type CallDeps = {
   tabRows: (only: SessionId | undefined) => Promise<TabRow[]>
   admitOutside: (scope: SessionScope, client: string | null, signal: AbortSignal) => Promise<string | null>
   hubRefusal: (client: string | null) => Promise<string | null>
-  staleness: () => Promise<EngineStaleness>
   runtime: EngineRuntime
   requestUnit: RequestUnit
   ids: Maker

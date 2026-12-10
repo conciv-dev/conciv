@@ -11,51 +11,17 @@ import {
 import lt from 'semver/functions/lt'
 import valid from 'semver/functions/valid'
 import {version as appVersion} from '../../package.json' with {type: 'json'}
-import {useApiBase, useAppData, useConnected} from '../app/context.js'
+import {useApiBase, useConnected} from '../app/context.js'
 import {useEngineReachability} from '../app/reachability.js'
 import {useNotices} from './notice-context.js'
 import {StandingNotice, type NoticeLinkAction} from './notices.js'
 import {usePanelComposerFocus} from '../app/panel-focus.js'
 import {lockedMessage} from './engine-lock-messages.js'
 
-const ENGINE_STALE_MESSAGE =
-  'Engine is running outdated code: the server code on disk is newer than the running engine. Restart the dev server.'
-
 const ENGINE_OUTDATED_MESSAGE = `This widget is version ${appVersion} but the conciv engine is older. Update your @conciv packages to ${appVersion}, then restart your dev server.`
 
 const ENGINE_UNREACHABLE_KEY = 'engine-unreachable'
 const ENGINE_UNREACHABLE_MESSAGE = 'conciv lost connection to the engine.'
-
-export function EngineStaleNotice(): JSX.Element {
-  const appData = useAppData()
-  const connected = useConnected()
-  const notices = useNotices()
-  const engine = useQuery(() => ({
-    ...appData.utils.meta.engine.queryOptions(),
-    enabled: connected(),
-    refetchOnReconnect: 'always',
-  }))
-  const standing = {fingerprint: null as string | null}
-  const clear = (): void => {
-    if (standing.fingerprint === null) return
-    notices.remove(standing.fingerprint)
-    standing.fingerprint = null
-  }
-  onCleanup(clear)
-  createEffect(() => {
-    const reading = engine.data
-    if (reading === undefined) return
-    if (!reading.stale) {
-      clear()
-      return
-    }
-    if (standing.fingerprint === reading.fingerprint) return
-    clear()
-    standing.fingerprint = reading.fingerprint
-    notices.notify(ENGINE_STALE_MESSAGE, {key: reading.fingerprint, tone: 'danger', persist: true})
-  })
-  return null
-}
 
 export function EngineOutdatedNotice(): JSX.Element {
   const apiBase = useApiBase()

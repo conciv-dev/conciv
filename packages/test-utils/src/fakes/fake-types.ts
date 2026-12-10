@@ -75,14 +75,6 @@ export type FakePastSession = {
 
 export type FakeHarness = ChatModels & {readonly commands?: readonly ChatCommand[]}
 
-export type FakeEngineReading = {
-  readonly stale: boolean
-  readonly changed: readonly string[]
-  readonly tracked: readonly string[]
-  readonly bootedAt: number
-  readonly fingerprint: string
-}
-
 export type FakeAsk = {readonly title?: string; readonly always?: boolean}
 
 export type FakeTool = {readonly ask?: FakeAsk; readonly run?: (input: unknown) => unknown}
@@ -140,7 +132,6 @@ export type FakeEngine = {
   drop(): void
   recover(): void
   reconnect(): void
-  stale(reading: FakeEngineReading): void
   version(version: string | null): void
   loginCode(): string
   revokeBrowsers(): void

@@ -2,7 +2,7 @@
 
 ## Overview
 
-Server helpers for the engine: loopback-only Host/Origin CORS middleware (`cors.ts`), the `EngineRuntime` type (`logging.ts`), the dev-endpoint discovery file in ~/.conciv (`dev-endpoint.ts`), a probe that reports when loaded engine modules change on disk (`engine-stamp.ts`), the home db watch (`home-db-watch.ts`), the engine's env and config provider (`engine-env.ts`, `default-config-provider.ts`), harness lookup (`require-harness.ts`), the default chat system prompt, the shutdown step runner and the simulation seam `createBackend` takes (`simulation.ts`). The persisted server port and the state file layout live in `../start.ts`.
+Server helpers for the engine: loopback-only Host/Origin CORS middleware (`cors.ts`), the `EngineRuntime` type (`logging.ts`), the dev-endpoint discovery file in ~/.conciv (`dev-endpoint.ts`), the home db watch (`home-db-watch.ts`), the engine's env and config provider (`engine-env.ts`, `default-config-provider.ts`), harness lookup (`require-harness.ts`), the default chat system prompt, the shutdown step runner and the simulation seam `createBackend` takes (`simulation.ts`). The persisted server port and the state file layout live in `../start.ts`.
 
 ## Invariants
 
@@ -18,12 +18,10 @@ Server helpers for the engine: loopback-only Host/Origin CORS middleware (`cors.
 - `readPersistedPort` (`../start.ts`): an integer 1-65535 or undefined
 - `writePersistedPort` (`../start.ts`): returns a step that puts back the record it replaced (or removes the file when there was none), only while the file still holds what this write put there, so it never touches a record another engine wrote since
 - `withSavedModels` (`../app.ts`): a saved file is used only when it parses as a model list; every successful live list overwrites it, an empty one included (a harness with nothing usable, such as OpenCode with no credentials, stops offering models), while a failed probe never replaces a good list; once `signal` is aborted no refresh starts, a listing that answers anyway is not saved, and its failure is not logged as a failed refresh; a static `models` array passes through untouched
-- `makeStalenessProbe` (`engine-stamp.ts`): the fingerprint is the first 12 hex chars of sha256 over current digests
 
 ## Side Effects
 
 - `logging.ts`: holds only the `EngineRuntime` type; the engine's logs go through evlog (`../../util/observability.ts`)
 - `writeDevEndpoint` / `removeDevEndpoint` (`dev-endpoint.ts`): write or delete files under ~/.conciv by default
-- `engine-stamp.ts`: on load resolves modules with `import.meta.resolve` and starts hashing them without blocking; each `engineStaleness` call awaits those first digests and re-reads the files
 - `writeText` (`../start.ts`), `writePersistedPort` (`../start.ts`): write files
 - `homeDbReads` (`home-db-watch.ts`): never creates `home.db`; once the file exists each call holds its own connection to it and a one-second timer until `signal` aborts or the caller stops reading

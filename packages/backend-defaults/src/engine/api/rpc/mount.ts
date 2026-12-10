@@ -7,7 +7,6 @@ import {z} from 'zod'
 import {CONCIV_SESSION_HEADER, isSessionId, SessionId} from '@conciv/types/chat-types'
 import {rpcHeader, type RpcContext} from '@conciv/types/rpc-types'
 import type {ChatTool} from '@conciv/types/chat-types'
-import type {EngineStaleness} from '@conciv/protocol'
 import type {ChatPlane} from '../../../backend-defaults.js'
 import type {ConcivDb} from '../../../db/connection.js'
 import type {ConcivServerTool} from '../../../tools.js'
@@ -113,7 +112,6 @@ export type RpcDeps = {
   tools: (sessionId: SessionId) => Promise<ChatTool[]>
   runtime: CoreRuntime
   allowedOrigins: ReadonlySet<string>
-  staleness: () => Promise<EngineStaleness>
   auth: AuthRouter
   admitOutside: (scope: SessionScope, client: string | null, signal: AbortSignal) => Promise<string | null>
   search: ReturnType<typeof createSessionSearch>

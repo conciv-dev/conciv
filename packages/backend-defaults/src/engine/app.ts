@@ -4,7 +4,7 @@ import {access, readFile} from 'node:fs/promises'
 import {join} from 'node:path'
 import {Hono, type MiddlewareHandler} from 'hono'
 import {z} from 'zod'
-import {EngineStalenessSchema, LogsQueryInput, type EngineStaleness} from '@conciv/protocol'
+import {LogsQueryInput} from '@conciv/protocol'
 import {parseInput} from './runtime/plugin-sessions.js'
 import {upgradeWebSocket, type ServeFetch} from '@conciv/serve'
 import {HTTPException} from 'hono/http-exception'
@@ -112,7 +112,6 @@ import {RPC_PREFIX, rpcFetchMiddleware, rpcWebsocketRoute} from '@conciv/serve/r
 import {GROUP_EXIT_TIMEOUT_MS} from '@conciv/harness/local-sandbox'
 import {inSpan, loadIsolateDriver, type Tracer} from '../ai.js'
 import {runInOrder, type ShutdownStep} from './lib/shutdown.js'
-import {engineStaleness} from './lib/engine-stamp.js'
 import {causeFrom, engineRuntimeErrors} from '@conciv/errors'
 import {
   connectToken,
@@ -263,8 +262,6 @@ export type MakeAppOpts = {
 
   plugins?: readonly EffectPlugin<Services>[]
 
-  staleness?: () => EngineStaleness | undefined
-
   app?: {version?: () => string | undefined}
 
   home?: string
@@ -358,7 +355,6 @@ function assertUniqueCapabilityNames(sources: [string, string[]][]): void {
 const HealthSchema = z.object({
   ok: z.literal(true),
   harness: z.string(),
-  engine: EngineStalenessSchema.pick({stale: true}),
   id: z.string(),
 })
 
@@ -369,7 +365,6 @@ function composeRoutes(
   rpc: ReturnType<typeof makeRpcRouter>,
   deps: {
     engineId: string
-    staleness: () => Promise<EngineStaleness>
     version: (() => string | undefined) | undefined
     onShutdown?: () => void
     trust: ConnectionTrust
@@ -396,11 +391,7 @@ function composeRoutes(
     .use(corsMiddleware(deps.version))
   if (deps.tracer !== undefined) app.use('/api/mcp', mcpSpan(deps.tracer))
   return app
-    .get('/health', async (c) =>
-      c.json(
-        HealthSchema.parse({ok: true, harness: vars.harnessId, engine: await deps.staleness(), id: deps.engineId}),
-      ),
-    )
+    .get('/health', (c) => c.json(HealthSchema.parse({ok: true, harness: vars.harnessId, id: deps.engineId})))
     .post('/api/shutdown', (c) => {
       if (!deps.onShutdown) return c.json({message: 'shutdown not supported'}, 404)
       c.env.outgoing.once('close', deps.onShutdown)
@@ -609,7 +600,6 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
       Effect.forEach(listings, endListing, {concurrency: 'unbounded', discard: true}),
     )
   }
-  const staleness = async (): Promise<EngineStaleness> => opts.staleness?.() ?? engineStaleness()
   const home = await earlyRuntime.runUnit(
     'engine.start',
     openHomeDatabase(appEnv.home).pipe(
@@ -1026,7 +1016,6 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
     primitives,
     plane,
     model: sessionModel,
-    staleness,
     interruptIdle,
     cancelCodeModeJobs: (sessionId) => pluginHost.runUnit('codemode.cancel', cancelCodeModeJobs(sessionId)),
     outsideCalls,
@@ -1074,7 +1063,6 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
     tabRows: (only) => readTabRows(tabRowDeps, only),
     admitOutside,
     hubRefusal: hub.refusal,
-    staleness,
     runtime: pluginHost,
     requestUnit: requestUnits(logSettings),
     ids: opts.ids,
@@ -1106,7 +1094,6 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
     tools: sessionTools,
     runtime,
     allowedOrigins: new Set(opts.allowedOrigins),
-    staleness,
     admitOutside,
     hub,
     assist: (sessionId) => concivSandboxTools(makeToolCtx(sessionId)),
@@ -1129,7 +1116,6 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
     rpc,
     {
       engineId,
-      staleness,
       version: opts.app?.version,
       onShutdown: opts.onShutdown,
       trust,
