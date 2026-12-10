@@ -115,7 +115,8 @@ archived diff, for behaviour reference only (none of its code is copied): `~/.cl
 | `titlebar-dot`          | the connection dot button `width`/`height: clamp(22px,7cqi,28px)`; the status dot inside it `0.5lh` square                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | `titlebar-content`      | `grid-area: 1/1`; `min-height: 0`; mask transparent above the visible edge (expression as in `titlebar-fold`), opaque 20px below                                                                                                                                                                                                                                                                                                                                                                                                            |
 | `titlebar-thread-inset` | `padding-top: calc(var(--titlebar-height, 0px) + 12px)`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| `titlebar-fold-motion`  | transitions `clip-path`, `translate`, `opacity` on `var(--chat-duration-slow)` `var(--chat-ease-expo)`; none under reduced motion                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `titlebar-fold-motion`  | transitions only `--fold` (registered with `@property` as an inheriting `<number>`, so every expression reading it follows one animated value) on `var(--chat-duration-slow)` `var(--chat-ease-expo)`; none under reduced motion                                                                                                                                                                                                                                                                                                            |
+| `titlebar-fade`         | `opacity: max(0, calc(1 - 2 * var(--fold,0)))` (added after Task 2's review)                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 
 - [ ] **Step 1: Write the failing test** `titlebar shortcuts generate the spec's fluid values`: generate CSS for each
       shortcut with `presetConciv()` and assert the key values, e.g. `clamp(30px,9cqi,40px)`, `minmax(0,680px)`,
@@ -136,7 +137,7 @@ archived diff, for behaviour reference only (none of its code is copied): `~/.cl
 - Consumes: Task 2 shortcuts.
 - Produces: `TitleBar.Root` (`titlebar-frame`, provides `TitleBarContext`); `TitleBar.Bar` (the `<header>`,
   `titlebar-row titlebar-fold`, spreads element attributes such as the drag-handle props); `TitleBar.Start` (items
-  pushed to its end), `TitleBar.Center`, `TitleBar.End` (items at its start); `TitleBar.Content` (`titlebar-content`);
+  pushed to its end), `TitleBar.Center`, `TitleBar.End` (items at its start); `TitleBar.Content` (`titlebar-content`; `data-overlay` while a chat thread is registered: without it the content is padded below the row and unmasked, with it the thread scrolls under the row and the mask applies);
   `TitleBar.Keep` and `TitleBar.Fade` (`asChild` markers for what stays in the folded line and what fades);
   `useTitleBar(): TitleBarApi | undefined`. Parts carry `data-scope="title-bar"` and `data-part`.
 
@@ -206,8 +207,8 @@ archived diff, for behaviour reference only (none of its code is copied): `~/.cl
   Accessor<string>` (a change resets to full: session id plus view), `enabled: Accessor<boolean>` (a thread is
   registered).
 - Produces `FoldApi`: `fold: number`; `roomy: boolean` (frame ≥ 440px, from zag `resizeObserverBorderBox` in
-  `fold.dom.ts`, used by Task 6's card rows, never for layout); `getRootProps()` (`--fold`, `data-folded`);
-  `getBarProps()`; `getKeepProps()`; `getFadeProps()` (opacity `1 - 2·fold`, `inert` at full fold);
+  `fold.dom.ts`, used by Task 6's card rows, never for layout); `getRootProps()` (`--fold`, `data-folded`; transition on via `titlebar-fold-motion` except while following the reader);
+  `getBarProps()` (also carries `data-folded`, which `titlebar-row` styles); `getKeepProps()`; `getFadeProps()` (the `titlebar-fade` class, `inert` at full fold; no inline opacity);
   `hold(source: string)`, `release(source: string)` for popups that portal outside the header.
 - Machine:
 
@@ -258,7 +259,7 @@ archived diff, for behaviour reference only (none of its code is copied): `~/.cl
 - Produces: `SiteCard.Row` (`asChild` row: icon, label, the card row look); `SiteCard.StatusRows` (each `TitlebarItem`
   as a row: `icon-line` icon, label, tone; activating runs `run`; rendered only while `roomy` is false).
 - Address bar: no pencil; the card's first row "Rename session" starts the existing rename field (the address bar owns
-  Ark `Editable`'s controlled `edit` state); Reload/Stop inside the bar with `titlebar-bar-icon`; the connection dot with `titlebar-dot`; the dot, the status
+  Ark `Editable`'s controlled `edit` state); Reload/Stop inside the bar with `titlebar-bar-icon`; the connection dot with `titlebar-dot`. Shortcuts sit in the `shortcuts` layer, before utilities, so remove the utility they replace on the same element (`size-7` from `SITE`, Back's and the row buttons' `size="icon"` sizing); the dot, the status
   group (in a `titlebar-status-slot`) and Reload/Stop are `TitleBar.Fade`; the name is `TitleBar.Keep`; the card's
   open change calls `hold('site')`/`release('site')`. The idle name's position (`readRest`, decision 8) becomes the
   centred position clamped to `[0, fieldWidth - shown]` with `room = fieldWidth`. The field clips its text (`overflow-hidden`) so a focused address never runs under Reload; in the rename row the parent path truncates at half the row (`min-w-0 max-w-1/2 truncate`). The status group's glyph sizes from
