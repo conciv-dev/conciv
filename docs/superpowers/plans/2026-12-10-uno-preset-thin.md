@@ -112,40 +112,49 @@ expect(await blocked('mt-2')).toBe(true)
 
 **Files:**
 
-- Modify: `packages/uno-preset/src/{theme,type-scale,radius,fonts,easing,duration}.ts`. After this task, type scale, radius and fonts live in `theme.ts`, and easing and duration in `motion.ts`.
-- Modify: every call site in `packages/`, `apps/storybook` and `apps/site/src/playground` (`rg -l 'text-chat-|rounded-chat-|font-chat|ease-chat|duration-chat'`).
+- Modify: `packages/uno-preset/src/{theme,type-scale,radius,fonts,easing,duration,motion}.ts`. After this task, type scale, radius and fonts live in `theme.ts`, easing in `motion.ts`; `type-scale.ts`, `radius.ts`, `fonts.ts`, `easing.ts`, `duration.ts` are gone.
+- Modify: the skin contract and its sources in `packages/ui-kit-system/src` (`skin-contract.ts`, `skin-conciv.ts`, `skin-terminal.ts`, `derived-tokens.ts`, `tokens.css`) and their docs (`packages/ui-kit-system/docs/*.md`).
+- Modify: every call site in `packages/` and `apps/` (`rg -l 'text-chat-|rounded-chat-|font-chat|ease-chat|duration-chat|chat-radius-|chat-duration-|chat-show-delay'`), CSS files included (`packages/ui-kit-chat/src/theme/tokens.css`, `packages/plugins/recorder/src/assets/player-theme.css`).
 - Test: the journey test.
 
-**Interfaces:** Produces these theme keys:
+**Interfaces:** These theme keys, and no others for these scales:
 
 - `text`: `2xs` (micro), `xs`, `sm`, `md`, `base` (body), `lg`, all on `var(--chat-text-*)` with today's line heights.
 - `font`: `sans`, `mono`, `display`.
-- `radius`: `xs`, `sm`, `lg`, `xl`, `full` on `--chat-radius-<key>` (skin contract renamed, 8 to 5).
-- `ease`: `out`, `in-out`, `expo` on the skin curves.
-- `duration`: none; call sites write Wind4 numbers.
-- `duration`: `fast`, `normal`, `slow`, `show`.
+- `radius`: `xs`, `sm`, `lg`, `xl`, `full`, each on `var(--chat-radius-<key>)`. The skin contract's 8 radius tokens become these 5:
 
-Kept as they are: `leading-chat`, `leading-chat-gutter`, `tracking-chat-caps`, `tracking-chat-tight`.
+  | Old token (and class)                  | New token and class                | conciv / terminal |
+  | -------------------------------------- | ---------------------------------- | ----------------- |
+  | `chat-radius-chip`                     | `chat-radius-xs`, `rounded-xs`     | 3px / 0           |
+  | `chat-radius-sm`, `-md`, `-surface-sm` | `chat-radius-sm`, `rounded-sm`     | 4px / 2px         |
+  | `chat-radius-surface-md`               | `chat-radius-lg`, `rounded-lg`     | 8px / 2px         |
+  | `chat-radius-lg`, `-surface-lg`        | `chat-radius-xl`, `rounded-xl`     | 12px / 3px        |
+  | `chat-radius-pill`                     | `chat-radius-full`, `rounded-full` | 999px / 2px       |
+
+- `ease`: `out` on `var(--chat-ease)`, `in-out` on `var(--chat-ease-in-out)`, `expo` on `var(--chat-ease-expo)`.
+- `duration`: no theme key. Call sites write Wind4 numbers: `duration-chat-fast` becomes `duration-120`, `-normal` becomes `duration-200`, `-slow` becomes `duration-300`. The tokens `chat-duration-fast`, `chat-duration-normal`, `chat-duration-slow` and `chat-show-delay` are deleted, and every `var(--chat-duration-*)` inside a bracket or CSS becomes its number in ms.
+
+Kept as they are: `leading-chat`, `leading-chat-gutter`, `tracking-chat-caps`, `tracking-chat-tight`, `shadow-chat-lg`.
 
 - [ ] **Step 1: Assert the new names in the journey test.** Add pairs to `classVariables`:
   - `['text-md', '--chat-text-md']`, `['text-2xs', '--chat-text-micro']`, `['text-base', '--chat-text-body']`
   - `['font-sans', '--chat-font']`, `['font-mono', '--chat-mono']`
-  - `['rounded-full', '--chat-radius-pill']`, `['rounded-surface-md', '--chat-radius-surface-md']`
-  - `['ease-out', '--chat-ease']`, `['duration-fast', '--chat-duration-fast']`
+  - `['rounded-full', '--chat-radius-full']`, `['rounded-lg', '--chat-radius-lg']`
+  - `['ease-out', '--chat-ease']`, `['ease-expo', '--chat-ease-expo']`
 
-  Then add `for (const gone of ['text-chat-md', 'rounded-chat-sm', 'font-chat', 'ease-chat', 'duration-chat-fast']) expect(await blocked(gone), gone).toBe(true)`.
+  Then: `for (const gone of ['text-chat-md', 'rounded-chat-sm', 'font-chat', 'ease-chat', 'duration-chat-fast']) expect(await blocked(gone), gone).toBe(true)`.
 
 - [ ] **Step 2:** Run the test. Expected: FAIL.
-- [ ] **Step 3:** Rename the theme keys. Rewrite every call site with a word-boundary `sed` per old→new pair: variant prefixes stay, and template strings are rewritten by hand.
+- [ ] **Step 3:** Rename the theme keys and the skin tokens. Rewrite every call site with a word-boundary `sed` per old to new pair; variant prefixes stay, and template strings are rewritten by hand (`rg` each stem in template strings before its key goes).
   - `text-chat-2xs` (10.5px) and `text-chat-base` (12.5px) become the next step up: `text-md` and `text-base`.
   - `text-chat-xl` (22px) becomes `text-[1.375rem]` at its 2 sites.
   - `leading-chat-tight` becomes `leading-[1.2]`.
   - `ease-chat-drawer` becomes `ease-[cubic-bezier(0.32,0.72,0,1)]` in `drawer.tsx`.
-  - Before any key goes, `rg` its stem in template strings.
-  - Add the blocklist rule for retired names: `/^(?:[\w-]+:)*-?(?:bg|text|color|border|ring|outline|fill|stroke|divide|rounded|font|ease|duration)-chat(?:-|$)/`. Message: `'retired chat- name: use the Wind4 key or the antfu color name (docs/specs/uno-preset-thin.md)'`. `shadow-chat-lg`, `leading-chat*` and `tracking-chat-*` stay allowed.
-- [ ] **Step 4:** Run the test (PASS), then `pnpm lint`, `TURBO_CONCURRENCY=70% pnpm typecheck:affected` and `TURBO_CONCURRENCY=70% pnpm build:affected`.
+  - `tokens.css` follows the skin sources the way FIR-122 made it: if a script generates it, run the script, never hand-edit.
+  - Add the blocklist rule for retired names: `/^(?:[\w-]+:)*-?(?:bg|text|color|border|ring|outline|fill|stroke|divide|rounded|font|ease|duration)-chat(?:-|$)/`. Message: `'retired chat- name: use the Wind4 key or the antfu color name (docs/specs/uno-preset-thin.md)'`.
+- [ ] **Step 4:** Run the test (PASS), then `pnpm lint`, `pnpm conciv-publish check-uno-blocklist`, `TURBO_CONCURRENCY=70% pnpm typecheck:affected` and `TURBO_CONCURRENCY=70% pnpm build:affected`.
 - [ ] **Step 5:** Commit `refactor(uno-preset): the theme points Wind4's own keys at the skin`.
-- [ ] **Step 6 (Fable):** Run the screenshot diff. Expected changes are only the 2xs and base sites; I show them to the maintainer.
+- [ ] **Step 6 (Fable):** Run the screenshot diff. Expected changes only: the 2xs and base sites, terminal surface-sm 0 to 2px, conciv lg 11 to 12px. I show them to the maintainer.
 
 ### Task 3: prose-chat on the built-in `sm` size, without `!`
 
