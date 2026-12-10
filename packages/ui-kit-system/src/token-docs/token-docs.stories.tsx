@@ -32,7 +32,7 @@ export const Page: Story = {
   render: () => (
     <div class="flex flex-col gap-10">
       <header class="flex flex-col gap-2">
-        <h1 class="text-[1.375rem] color-base font-medium">Tokens</h1>
+        <h1 class="text-xl color-base font-medium">Tokens</h1>
         <p class={SENTENCE}>
           Every value below is read from the uno preset and shown in the theme picked in the toolbar. Each sample names
           the class you write; its copy button copies it.

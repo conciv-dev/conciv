@@ -57,12 +57,12 @@ const COLOR_LOOKS: Record<string, ColorLooks> = {
   color: {
     card: {
       property: 'color',
-      class: 'h-16 grid overflow-hidden rounded-sm border border-base',
+      class: 'grid overflow-hidden rounded-sm border border-base text-xl',
       content: (token) =>
         token.group === 'status' ? (
-          <span class="text-[1.375rem] bg-primary flex items-center justify-center">Aa</span>
+          <span class="pad-optical-3.25 bg-primary flex items-center justify-center">Aa</span>
         ) : (
-          <span class="text-[1.375rem] bg-base flex items-center justify-center">Aa</span>
+          <span class="pad-optical-3.25 bg-base flex items-center justify-center">Aa</span>
         ),
       format: toHex,
     },
@@ -292,10 +292,7 @@ export function Shadows() {
 
 export function Fonts() {
   return (
-    <CardGrid
-      tokens={fontRows}
-      look={{property: 'font-family', class: 'text-[1.375rem] color-base', content: () => 'Ag'}}
-    />
+    <CardGrid tokens={fontRows} look={{property: 'font-family', class: 'text-xl color-base', content: () => 'Ag'}} />
   )
 }
 

@@ -32,7 +32,7 @@ function FabRobot(props: {
 }
 
 const FAB_BASE =
-  'group relative w-max h-13 p-0.75 rounded-pill border border-base bg-base color-primary text-[1.375rem] leading-inherit cursor-pointer select-none touch-none pointer-events-auto shadow-lg inline-flex items-center font-sans trans-lift anim-fab focus-ring fab-press'
+  'group relative w-max h-13 p-0.75 rounded-pill border border-base bg-base color-primary text-xl leading-inherit cursor-pointer select-none touch-none pointer-events-auto shadow-lg inline-flex items-center font-sans trans-lift anim-fab focus-ring fab-press'
 const FAB_LIFT = 'fab-lift'
 const FAB_BUSY = 'conciv-fab-busy absolute -inset-0.75 rounded-pill pointer-events-none'
 const FAB_ATTN = 'border-2 border-primary anim-fab-ring'

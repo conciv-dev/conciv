@@ -25,7 +25,7 @@ import {Link} from '../lib/link.js'
 import {PluginSession} from '../shell/plugin-surfaces.js'
 
 const CLOSE =
-  'bg-transparent border-none color-muted text-[1.375rem] leading-inherit cursor-pointer inline-flex items-center justify-center size-8 rounded-sm trans-color-bg hover:color-base hover:bg-active'
+  'bg-transparent border-none color-muted text-xl leading-inherit cursor-pointer inline-flex items-center justify-center size-8 rounded-sm trans-color-bg hover:color-base hover:bg-active'
 
 const PANE_ACTION = 'color-faint text-xs leading-3.5 pad-optical-1.75 svg:icon-line'
 

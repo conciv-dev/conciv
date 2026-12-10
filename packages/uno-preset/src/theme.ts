@@ -18,6 +18,7 @@ const text = {
   md: {fontSize: 'var(--chat-text-md)', lineHeight: leading.normal},
   base: {fontSize: 'var(--chat-text-body)', lineHeight: leading.relaxed},
   lg: {fontSize: 'var(--chat-text-lg)', lineHeight: leading.normal},
+  xl: {fontSize: '1.375rem', lineHeight: leading.tight},
 } satisfies Theme['text']
 
 export const radius = {
