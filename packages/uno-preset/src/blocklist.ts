@@ -1,3 +1,4 @@
+import {colors as paletteColors} from '@unocss/preset-wind4/theme'
 import type {BlocklistRule} from 'unocss'
 
 const BRACKET = /[[\]]/
@@ -6,9 +7,7 @@ const COLOR_UTILITY =
   '^(?:[\\w-]+:)*-?(?:bg|text|color|border(?:-[trblxyse])?|ring|outline|fill|stroke|from|via|to|decoration|divide|accent|caret|shadow|placeholder)-'
 const VARIABLE_SHORTHAND = new RegExp(`${COLOR_UTILITY}\\$`)
 const TRANSPARENCY = new RegExp(`${COLOR_UTILITY}[\\w-]+\\/[\\d.]+$`)
-const PALETTE = new RegExp(
-  `${COLOR_UTILITY}(?:white|black|(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-\\d{2,3})$`,
-)
+const PALETTE = new RegExp(`${COLOR_UTILITY}(?:${Object.keys(paletteColors).join('|')})(?:-\\d{2,3})?$`)
 
 export const blocklist: BlocklistRule[] = [
   [
