@@ -111,7 +111,8 @@ Each has a recommendation; none is decided until Omri answers.
    380ms (`SLIDE_BACK`). Recommendation: no collapse until that slide ends.
 7. **Escape.** FIR-128 gives Escape no role. Recommendation: Escape keeps the current order (the group folds, then the
    suggestion list closes, then the address is left, title bar decision 26); the bar then follows decision 9 / 5
-   like any focus out. (Whether a further Escape closes the panel is the separate question from #1509.)
+   like any focus out. Today, with the suggestion list open, the second Escape leaves the address and also closes
+   the panel (same on main, measured in Firefox on #1509); whether it should is the separate question from #1509.
 8. **"The top of the thread."** Older pages load in as you near the start, so the top moves. Recommendation: the
    thread's own top (scroll offset within the end threshold of 0), exposed as a new `isAtTop`, not `isNearTop`.
 9. **New signals in ui-kit-chat.** FIR-128 says ui-kit-chat only exposes what the thread already computes, but an
@@ -122,6 +123,9 @@ Each has a recommendation; none is decided until Omri answers.
     Recommendation: compensate the scroll offset. The header's height change is given back to the thread as its own
     write (not a reader scroll), so while the bar collapses the content moves exactly with the wheel, as in Safari.
     Laying the bar over the thread instead would make the thread and every plugin view reserve the bar's height.
+    Risk: a script writing the scroll position during a wheel can cancel Chromium's smooth-wheel animation and a
+    trackpad's momentum (Firefox too), so scrolling could stutter or stop. A small spike measures it first (both
+    browsers, mouse wheel and trackpad momentum), so the choice is made with evidence.
 11. **Timings.** Recommendation: hover intent 150ms (FIR-128); the shrink-back pause 160ms, the status group's fold
     pause, so the header has one timing; the snap 340ms `POWER3_OUT`, the address slide's open motion.
 12. **The geometry exception for the journey.** The test must read the bar's height and a message's top (decision

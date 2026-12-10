@@ -19,8 +19,7 @@ vitest browser mode (Chromium) with CDP input.
 **Spec:** `docs/specs/address-strip.md` (FIR-128 reconciled with #1509). This plan assumes the recommended answer to
 each open question in the spec; any other answer changes the tasks named next to it before work starts.
 
-**Base:** branch `feat/address-strip`, on `feat/titlebar-status` (PR #1509, head `f54786585f`). Rebase onto main once
-#1509 merges.
+**Base:** branch `feat/address-strip`, on main (`2405cd42f6`, #1509 merged).
 
 ## Global Constraints
 
@@ -48,6 +47,18 @@ each open question in the spec; any other answer changes the tasks named next to
 
 ---
 
+### Task 0: Spike: does giving the height back as a scroll write break wheel smoothing and momentum?
+
+Throwaway, uncommitted, in `../aidx-strip`. Before Task 1, because its answer picks spec question 10.
+
+- [ ] **Step 1:** In the running app (tanstack example, a long seeded chat), on each reader `scroll` event shrink a
+      test element above the thread by the scroll distance (up to 16px) and write the thread's `scrollTop` back by the
+      same amount.
+- [ ] **Step 2:** In Chromium and Firefox, with a mouse wheel (smooth scrolling on) and a trackpad flick, record a
+      video and the scroll offsets per frame: does the smooth-wheel animation or the momentum stop or stutter at the
+      write?
+- [ ] **Step 3:** Report to Omri with the videos: compensation as recommended, or the overlay. Delete the spike.
+
 ### Task 1: The thread reports the reader's scroll; the bar follows it, snaps, and nothing jumps
 
 **Files:**
@@ -68,10 +79,10 @@ each open question in the spec; any other answer changes the tasks named next to
   export type ReaderScroll = {readonly kind: 'moved'; readonly delta: number} | {readonly kind: 'settled'}
   // ViewportContextValue gains:
   isAtTop: Accessor<boolean>          // scrollTop <= SCROLL_END_THRESHOLD_PX
-  readerScroll: Accessor<ReaderScroll | undefined> // {equals: false}; one value per reader scroll event
+  onReaderScroll: (listener: (scroll: ReaderScroll) => void) => () => void // subscribe; returns the release
   absorb: (pixels: number) => void    // scrollTop -= pixels as the thread's own write
   ```
-  `ThreadScroller` gains `atStart`, `readerScroll`, `absorb` to back them.
+  `ThreadScroller` gains `atStart`, `onReaderScroll`, `absorb` to back them. The thread owns the listeners (`createEventBus` from `@solid-primitives/event-bus`, added to ui-kit-chat if absent) and clears them on its own cleanup; a subscriber calls the release from its own `onCleanup`.
 - Produces, frontend-defaults: `PaneContextValue` gains
   `chatThread: Accessor<ViewportContextValue | undefined>` and
   `showChatThread: (viewport: ViewportContextValue) => () => void` (returns the release).
@@ -135,7 +146,7 @@ each open question in the spec; any other answer changes the tasks named next to
 
 - [ ] **Step 3: ui-kit-chat signals.** In the virtualizer: every `writeScroll`, `landAt` and `scrollToFn` write marks
       the next scroll event as own (compare the offset it wrote, the way `stillOnTheLanding` does); a scroll event that is
-      not own while `readerInput` is `touched | holding | aiming-at-end` emits `{kind: 'moved', delta}` (the offset
+      not own while `readerInput` is `touched | holding | aiming-at-end` emits `{kind: 'moved', delta}` on the bus (the offset
       change since the last event); `scrollend` on the element emits `{kind: 'settled'}` when the last movement was the
       reader's; `atStart` mirrors `liveAtEnd` at offset 0; `absorb(pixels)` is an own write of `scrollTop - pixels`.
       `Root` wires them into the context value.
@@ -148,7 +159,7 @@ each open question in the spec; any other answer changes the tasks named next to
       only with no holds; a negative delta goes to 0 (decision 3, "even a little"); `settled` snaps (`< 0.5` to 0, else
       1); `reached-top` / `reached-bottom` / `reset` go to 0 and drop `click`; `held` records `before` (on hover/focus)
       and forces 0; `released` of the last hover/focus hold returns to `before`. `useAddressStrip` feeds it from
-      `thread().readerScroll()`, `isAtTop()`, `isAtBottom()` (`createMemo` with `on`), and after each change calls
+      `thread().onReaderScroll(...)` (released in its own `onCleanup`), `isAtTop()`, `isAtBottom()` (`createMemo` with `on`), and after each change calls
       `thread().absorb(previousHeight - nextHeight)` so the content moves only with the wheel.
 
 - [ ] **Step 6: Render.** `SessionHeader` calls `useAddressStrip({thread: pane.chatThread})` and passes `collapse`
@@ -180,13 +191,17 @@ each open question in the spec; any other answer changes the tasks named next to
   await expect.element(rename).not.toBeVisible()
   await wheel({at: log, deltaY: 100_000}) // to the bottom
   await expect.element(rename).toBeVisible()
-  // back to a strip in history, then a reply streams and the thread follows the end:
+  // at the bottom (full), a reply streams and the thread follows it: the bar stays full
   engine.reply(FakeLLM.text('A streamed answer'))
   await sendFromElsewhere(engine, 'One more question')
   expect(await screen.findByText('A streamed answer')).toBeVisible()
-  await expect.element(rename).not.toBeVisible() // the thread's own writes leave the strip
+  await expect.element(rename).toBeVisible()
+  // from a strip in history, Latest glides down: the strip stays until it arrives, then opens
+  await wheel({at: log, deltaY: -1500})
+  await wheel({at: log, deltaY: 40})
+  await expect.element(rename).not.toBeVisible()
   await page.getByRole('button', {name: 'Scroll to bottom', includeHidden: true}).click()
-  await expect.element(rename).toBeVisible() // the glide reached the bottom
+  await expect.element(rename).toBeVisible()
   ```
 
 - [ ] **Step 2: Run, expect FAIL** at the first unmet step.
@@ -226,7 +241,8 @@ each open question in the spec; any other answer changes the tasks named next to
   await user.tab({shift: true})
   await expect.element(rename).not.toBeVisible() // spec question 5
   await user.click(address.element())
-  await user.keyboard('{Escape}{Escape}') // leave the address: focus out, the click still holds
+  await user.keyboard('{Escape}') // close the suggestion list; a second Escape would close the panel
+  await user.click(log) // leave the address: focus out, the click still holds
   await user.unhover(address.element())
   await expect.element(rename).toBeVisible() // a click holds until the next wheel down
   await user.click(rename) // renaming holds too
