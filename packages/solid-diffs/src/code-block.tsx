@@ -3,6 +3,7 @@ import {unwrap} from 'solid-js/store'
 import {File, type FileContents, type FileOptions} from '@pierre/diffs'
 import {syncRender} from './render-sync.js'
 import {withHighlights} from './highlighter.js'
+import {withScrollableCode} from './scrollable-code.js'
 
 export type SolidCodeBlockProps = {
   file: FileContents
@@ -17,7 +18,7 @@ export function SolidCodeBlock(props: SolidCodeBlockProps): JSX.Element {
   let instance: File<undefined> | null = null
   const metadata = children(() => props.headerMetadata)
   const customHeader = children(() => props.customHeader)
-  const options = createMemo(() => withHighlights(props.options))
+  const options = createMemo(() => withHighlights(withScrollableCode(props.options ?? {})))
 
   const requestRender = syncRender({
     target: () => instance,

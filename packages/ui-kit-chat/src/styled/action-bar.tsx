@@ -14,9 +14,9 @@ import {FOCUS, HIGHLIGHT} from './classes.js'
 const ICON = 14
 const MORE_LABEL = 'More message actions'
 
-const TRIGGER = `inline-flex items-center justify-center pad-optical-1.5 text-chat-xs leading-4 svg:icon-line rounded-chat-sm text-chat-text-2 cursor-pointer transition-colors duration-140 ease-chat hover:text-chat-text-hi hover:bg-chat-fill-strong data-open:bg-chat-fill-strong ${FOCUS}`
-const MENU = 'min-w-32 p-1.5 rounded-chat-md border border-chat-line bg-chat-panel shadow-chat-lg anim-presence-in'
-const ITEM = `flex items-center pad-optical-2 text-chat-sm rounded-chat-sm cursor-pointer select-none text-chat-text-2 hover:bg-chat-fill-strong hover:text-chat-text-hi outline-none ${HIGHLIGHT}`
+const TRIGGER = `inline-flex items-center justify-center pad-optical-1.5 text-chat-xs leading-4 svg:icon-line rounded-chat-sm color-muted cursor-pointer transition-colors duration-140 ease-chat hover:color-base hover:bg-active data-open:bg-active ${FOCUS}`
+const MENU = 'min-w-32 p-1.5 rounded-chat-md border border-base bg-base shadow-chat-lg anim-presence-in'
+const ITEM = `flex items-center pad-optical-2 text-chat-sm rounded-chat-sm cursor-pointer select-none color-muted hover:bg-active hover:color-base outline-none ${HIGHLIGHT}`
 
 function ExportMarkdownItem(): JSX.Element {
   const exportMarkdown = useExportMarkdown()
@@ -41,7 +41,7 @@ function CopySwap(): JSX.Element {
     <Swap.Root swap={status() !== 'idle'}>
       <Swap.Indicator type="on">
         <Show when={status() === 'failed'} fallback={<Check size={ICON} />}>
-          <TriangleAlert size={ICON} class="text-chat-danger" />
+          <TriangleAlert size={ICON} class="color-error" />
         </Show>
       </Swap.Indicator>
       <Swap.Indicator type="off">

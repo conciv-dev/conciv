@@ -7,14 +7,16 @@ const JSON_TREE_ROOT = `json-tree font-chat-mono text-chat-xs leading-normal max
 
 export function JsonTree(props: {data: unknown}): JSX.Element {
   return (
-    <VirtualJsonTree
-      data={props.data}
-      defaultExpandedDepth={1}
-      collapseStringsAfterLength={60}
-      maxPreviewItems={5}
-      groupArraysAfterLength={20}
-      class={JSON_TREE_ROOT}
-      arrow={<ChevronRight size={12} aria-hidden="true" />}
-    />
+    <div data-code-surface="" class="min-w-0">
+      <VirtualJsonTree
+        data={props.data}
+        defaultExpandedDepth={1}
+        collapseStringsAfterLength={60}
+        maxPreviewItems={5}
+        groupArraysAfterLength={20}
+        class={JSON_TREE_ROOT}
+        arrow={<ChevronRight size={12} aria-hidden="true" />}
+      />
+    </div>
   )
 }

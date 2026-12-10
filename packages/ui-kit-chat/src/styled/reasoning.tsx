@@ -2,6 +2,7 @@ import {untrack, type JSX} from 'solid-js'
 import {CollapsibleCard} from '../tools/styled/collapsible-card.js'
 import {createSettleFold} from '../primitives/util/create-settle-fold.js'
 import {SHIMMER} from './shimmer.js'
+import {FOCUS_INSET} from './classes.js'
 
 export type ReasoningProps = {
   text: string
@@ -10,10 +11,10 @@ export type ReasoningProps = {
   grow?: boolean
 }
 
-const PREVIEW = 'max-h-64 overflow-y-auto flex flex-col-reverse mask-fade-y'
+const PREVIEW = `max-h-64 overflow-y-auto flex flex-col-reverse mask-fade-y ${FOCUS_INSET}`
 
 export function ReasoningText(props: {text: string}): JSX.Element {
-  return <div class="text-chat-text leading-chat whitespace-pre-wrap">{props.text}</div>
+  return <div class="color-base leading-chat whitespace-pre-wrap">{props.text}</div>
 }
 
 export function Reasoning(props: ReasoningProps): JSX.Element {
@@ -28,12 +29,17 @@ export function Reasoning(props: ReasoningProps): JSX.Element {
       open={collapse.open()}
       onOpenChange={collapse.setOpen}
       header={
-        <span class={props.streaming ? `text-cap-box ${SHIMMER}` : 'text-cap-box text-chat-text-2'}>
+        <span class={props.streaming ? `text-cap-box ${SHIMMER}` : 'text-cap-box color-muted'}>
           {props.streaming ? 'Thinking…' : 'Reasoning'}
         </span>
       }
     >
-      <div class={capped() ? PREVIEW : ''}>
+      <div
+        class={capped() ? PREVIEW : ''}
+        role={capped() ? 'group' : undefined}
+        tabIndex={capped() ? 0 : undefined}
+        aria-label={capped() ? 'Reasoning text' : undefined}
+      >
         <ReasoningText text={props.text} />
       </div>
     </CollapsibleCard>

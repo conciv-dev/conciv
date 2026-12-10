@@ -109,7 +109,7 @@ type RpcOutputs = InferClientOutputs<EngineClient>
 
 const SKILL_ICON: RichTextFieldTriggerItem['icon'] = {component: BookOpen, name: 'Skill'}
 
-const AGENT_ICON: RichTextFieldTriggerItem['icon'] = {component: Brain, name: 'Agent', tone: 'chat-agent'}
+const AGENT_ICON: RichTextFieldTriggerItem['icon'] = {component: Brain, name: 'Agent', tone: 'faint'}
 
 const SESSION_ICON: RichTextFieldTriggerItem['icon'] = {component: MessageCircle, name: 'Session'}
 

@@ -13,7 +13,6 @@ const config: StorybookConfig = {
     '../../../../packages/plugins/page/src/**/*.stories.@(js|jsx|mjs|ts|tsx)',
     '../../../../packages/backend/src/**/*.stories.@(js|jsx|mjs|ts|tsx)',
     '../../../../packages/ui-kit-tap/src/**/*.stories.@(js|jsx|mjs|ts|tsx)',
-    '../../../../packages/solid-diffs/src/**/*.stories.@(js|jsx|mjs|ts|tsx)',
     '../../../../packages/solid-streamdown/src/**/*.stories.@(js|jsx|mjs|ts|tsx)',
     '../../../../packages/frontend-defaults/src/**/*.stories.@(js|jsx|mjs|ts|tsx)',
     '../../../../packages/frontend-app-api/src/**/*.stories.@(js|jsx|mjs|ts|tsx)',

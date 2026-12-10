@@ -17,7 +17,7 @@ const RUN_FADE_CLASS = 'rail-run-fade'
 const RUN_BOTTOM_CLASS = 'rail-run-bottom'
 const RUN_TOP_CLASS = 'rail-run-top'
 const RUN_SHIFT_CLASS = 'rail-run-shift'
-const RUN_PATH_CLASS = 'stroke-chat-accent stroke-1 fill-none'
+const RUN_PATH_CLASS = 'stroke-primary stroke-1 fill-none'
 
 type RunGeometry = {
   gutter: number

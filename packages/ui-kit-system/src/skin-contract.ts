@@ -1,30 +1,24 @@
 export type SchemePair = {light: string; dark: string}
 
 export const SKIN_SCHEME_ANCHORS = [
-  'chat-panel',
-  'chat-glass',
+  'chat-canvas',
+  'chat-surface',
+  'chat-raised',
   'chat-sunken',
-  'chat-ground',
   'chat-backdrop',
   'chat-text',
-  'chat-text-hi',
-  'chat-text-2',
-  'chat-text-3',
-  'chat-fill',
-  'chat-fill-soft',
-  'chat-fill-strong',
-  'chat-line',
-  'chat-line-soft',
-  'chat-line-2',
+  'chat-text-secondary',
+  'chat-text-muted',
   'chat-accent',
-  'chat-on-accent',
   'chat-danger',
   'chat-success',
   'chat-warn',
-  'chat-dim',
-  'chat-shadow-sm',
-  'chat-shadow-lg',
+  'chat-on-color',
+  'chat-syntax-function',
+  'chat-syntax-constant',
 ] as const
+
+export const SKIN_SHADOW_ANCHORS = ['chat-shadow-sm', 'chat-shadow-lg'] as const
 
 export const SKIN_SCALAR_ANCHORS = [
   'chat-font',
@@ -47,10 +41,13 @@ export const SKIN_SCALAR_ANCHORS = [
 ] as const
 
 type SkinSchemeAnchorName = (typeof SKIN_SCHEME_ANCHORS)[number]
+type SkinShadowAnchorName = (typeof SKIN_SHADOW_ANCHORS)[number]
 export type SkinScalarAnchorName = (typeof SKIN_SCALAR_ANCHORS)[number]
-export type SkinAnchorName = SkinSchemeAnchorName | SkinScalarAnchorName
+export type SkinAnchorName = SkinSchemeAnchorName | SkinShadowAnchorName | SkinScalarAnchorName
 
 export type SkinColorPairs = Record<SkinSchemeAnchorName, SchemePair>
+export type SkinShadow = SchemePair & {geometry: string}
+export type SkinShadows = Record<SkinShadowAnchorName, SkinShadow>
 export type SkinScalars = Record<SkinScalarAnchorName, string>
 
 export type Skin = {
@@ -58,52 +55,56 @@ export type Skin = {
   label: string
   description: string
   pairs: SkinColorPairs
+  shadows: SkinShadows
   scalars: SkinScalars
 }
 
 export const SKIN_ANCHOR_GROUPS = [
-  'surfaces',
-  'ink',
-  'overlays',
-  'accent',
+  'backgrounds',
+  'text',
   'status',
   'shadows',
+  'syntax',
   'type',
   'radii',
   'motion',
   'density',
 ] as const
 
-export type SkinAnchorGroup = (typeof SKIN_ANCHOR_GROUPS)[number]
+type SkinAnchorGroup = (typeof SKIN_ANCHOR_GROUPS)[number]
 
 export type AnchorDoc = {group: SkinAnchorGroup; description: string}
 
 export type TokenDefinition = {value: string; description: string}
 
 export const SKIN_ANCHOR_DOCS: Record<SkinAnchorName, AnchorDoc> = {
-  'chat-panel': {group: 'surfaces', description: 'Opaque panel body. The widget reads as this colour.'},
-  'chat-glass': {group: 'surfaces', description: 'Translucent floating surface (menus, popovers, dialogs).'},
-  'chat-sunken': {group: 'surfaces', description: 'Recessed surface for code blocks and read-only fields.'},
-  'chat-ground': {group: 'surfaces', description: 'Deepest ground behind the panel body.'},
-  'chat-backdrop': {group: 'surfaces', description: 'Modal scrim. Dark in both schemes by convention.'},
-  'chat-text': {group: 'ink', description: 'Primary body ink.'},
-  'chat-text-hi': {group: 'ink', description: 'Emphasis ink for headings and strong text.'},
-  'chat-text-2': {group: 'ink', description: 'Secondary ink for labels and muted prose.'},
-  'chat-text-3': {group: 'ink', description: 'Faint ink for metadata and timestamps.'},
-  'chat-fill': {group: 'overlays', description: 'Neutral fill layered over the panel.'},
-  'chat-fill-soft': {group: 'overlays', description: 'Lightest neutral fill.'},
-  'chat-fill-strong': {group: 'overlays', description: 'Strongest neutral fill, used for hover and active.'},
-  'chat-line': {group: 'overlays', description: 'Default hairline.'},
-  'chat-line-soft': {group: 'overlays', description: 'Quietest hairline, for internal dividers.'},
-  'chat-line-2': {group: 'overlays', description: 'Emphasised hairline, for focused and outer edges.'},
-  'chat-accent': {group: 'accent', description: 'Brand accent. Drives links, focus rings and primary fills.'},
-  'chat-on-accent': {group: 'accent', description: 'Ink placed on an accent fill.'},
-  'chat-danger': {group: 'status', description: 'Error ink and error borders.'},
-  'chat-success': {group: 'status', description: 'Success ink and success borders.'},
-  'chat-warn': {group: 'status', description: 'Warning ink and warning borders.'},
-  'chat-dim': {group: 'status', description: 'Base colour of the pending and thinking shimmer.'},
+  'chat-canvas': {group: 'backgrounds', description: 'What the thread and its content sit on.'},
+  'chat-surface': {group: 'backgrounds', description: 'Panel chrome: header, rail, status bar, settings.'},
+  'chat-raised': {
+    group: 'backgrounds',
+    description: 'Floating layers: menus, popovers, dialogs, tooltips. Translucent.',
+  },
+  'chat-sunken': {group: 'backgrounds', description: 'Inset areas: code, tables, read-only fields, the queue.'},
+  'chat-backdrop': {group: 'backgrounds', description: 'Modal scrim.'},
+  'chat-text': {group: 'text', description: 'Body text.'},
+  'chat-text-secondary': {group: 'text', description: 'Labels, secondary prose, verbs, frame text.'},
+  'chat-text-muted': {group: 'text', description: 'Metadata, timestamps, microlabels, hints.'},
+  'chat-accent': {
+    group: 'status',
+    description:
+      'Brand accent: icons and solid fills; the focus ring takes `chat-accent-focus` and a selected edge `chat-accent-edge`. Never text.',
+  },
+  'chat-danger': {
+    group: 'status',
+    description: 'Error: icons, solid fills and the border of a field in error. Never text.',
+  },
+  'chat-success': {group: 'status', description: 'Success: icons and solid fills. Never text.'},
+  'chat-warn': {group: 'status', description: 'Warning: icons and solid fills. Never text.'},
+  'chat-on-color': {group: 'status', description: 'Text and icons on any solid status fill.'},
   'chat-shadow-sm': {group: 'shadows', description: 'Tight elevation for small controls.'},
   'chat-shadow-lg': {group: 'shadows', description: 'Wide elevation for floating surfaces.'},
+  'chat-syntax-function': {group: 'syntax', description: 'Function names in code.'},
+  'chat-syntax-constant': {group: 'syntax', description: 'Constants, links, and ANSI blue and cyan in code.'},
   'chat-font': {group: 'type', description: 'Body font stack.'},
   'chat-font-display': {group: 'type', description: 'Display font stack for titles and rails.'},
   'chat-mono': {group: 'type', description: 'Monospace font stack for code, paths and terminals.'},
@@ -130,6 +131,38 @@ export const SKIN_ANCHOR_DOCS: Record<SkinAnchorName, AnchorDoc> = {
   },
 }
 
+export const TEXT_STEP_ANCHORS = ['chat-accent', 'chat-danger', 'chat-success', 'chat-warn'] as const
+
+type TextStepAnchorName = (typeof TEXT_STEP_ANCHORS)[number]
+
+type TextStepName = `${TextStepAnchorName}-text`
+
+export const TEXT_STEP_MAX_LIGHTNESS = 0.48
+
+export function textStepName(anchor: TextStepAnchorName): TextStepName {
+  return `${anchor}-text`
+}
+
+const TEXT_STEP_USES: Record<TextStepAnchorName, string> = {
+  'chat-accent': 'links, code keywords, accent labels and badge text on `bg-primary-soft`',
+  'chat-danger': 'error messages, deleted lines and badge text on `bg-error-soft`',
+  'chat-success': 'code strings, inserted lines, success labels and badge text on `bg-success-soft`',
+  'chat-warn': 'warnings, permission labels and badge text on `bg-warning-soft`',
+}
+
+function textStepDoc(anchor: TextStepAnchorName): {description: string} {
+  return {
+    description: `Text in the ${anchor.slice('chat-'.length)} color: ${TEXT_STEP_USES[anchor]}. Generated from the anchor; a skin never sets it.`,
+  }
+}
+
+export const TEXT_STEP_DOCS: Record<TextStepName, {description: string}> = {
+  'chat-accent-text': textStepDoc('chat-accent'),
+  'chat-danger-text': textStepDoc('chat-danger'),
+  'chat-success-text': textStepDoc('chat-success'),
+  'chat-warn-text': textStepDoc('chat-warn'),
+}
+
 export const SKIN_CLASS_PREFIX = 'chat-skin-'
 
 export function skinClassName(name: string): string {
@@ -140,10 +173,18 @@ export function schemePairValue(pair: SchemePair): string {
   return `light-dark(${pair.light}, ${pair.dark})`
 }
 
+function shadowValue(shadow: SkinShadow): string {
+  return `${shadow.geometry} ${schemePairValue(shadow)}`
+}
+
 export function anchorEntries(skin: Skin): [SkinAnchorName, string][] {
   const pairs = SKIN_SCHEME_ANCHORS.map((name): [SkinAnchorName, string] => [name, schemePairValue(skin.pairs[name])])
+  const shadows = SKIN_SHADOW_ANCHORS.map((name): [SkinAnchorName, string] => {
+    const shadow = skin.shadows[name]
+    return [name, shadowValue(shadow)]
+  })
   const scalars = SKIN_SCALAR_ANCHORS.map((name): [SkinAnchorName, string] => [name, skin.scalars[name]])
-  return [...pairs, ...scalars]
+  return [...pairs, ...shadows, ...scalars]
 }
 
 export function anchorTokenDefinitions(skin: Skin): Record<string, TokenDefinition> {
@@ -154,11 +195,15 @@ export function anchorTokenDefinitions(skin: Skin): Record<string, TokenDefiniti
   return Object.fromEntries(entries)
 }
 
-export function declarationBlock(entries: [string, string][]): string {
+function declarationBlock(entries: [string, string][]): string {
   return entries.map(([name, value]) => `  --${name}: ${value};`).join('\n')
 }
 
-export function renderSkinCss(skin: Skin): string {
+export function skinSelectors(skin: Skin): string[] {
   const selector = skinClassName(skin.name)
-  return `:host(.${selector}),\n.${selector} {\n${declarationBlock(anchorEntries(skin))}\n}\n`
+  return [`:host(.${selector})`, `.${selector}`]
+}
+
+export function renderRule(selectors: string[], entries: [string, string][]): string {
+  return `${selectors.join(',\n')} {\n${declarationBlock(entries)}\n}\n`
 }

@@ -13,11 +13,9 @@ type Story = StoryObj
 export const TriggerOpensPanel: Story = {
   render: () => (
     <AssistantModal.Root>
-      <AssistantModal.Trigger class="text-chat-on-accent rounded-chat-pill bg-chat-accent size-10">
-        AI
-      </AssistantModal.Trigger>
-      <AssistantModal.Content class="p-3 w-72">
-        <div class="text-[0.8125rem] text-chat-text">The chat panel lives here.</div>
+      <AssistantModal.Trigger class="color-inverted rounded-chat-pill bg-primary size-10">AI</AssistantModal.Trigger>
+      <AssistantModal.Content class="p-3 w-72" aria-label="Assistant">
+        <div class="text-[0.8125rem] color-base">The chat panel lives here.</div>
       </AssistantModal.Content>
     </AssistantModal.Root>
   ),
@@ -40,11 +38,11 @@ function RunStartFrame(): JSX.Element {
           start run
         </button>
         <AssistantModal.Root openOnRunStart>
-          <AssistantModal.Trigger class="text-chat-on-accent rounded-chat-pill bg-chat-accent size-10">
+          <AssistantModal.Trigger class="color-inverted rounded-chat-pill bg-primary size-10">
             AI
           </AssistantModal.Trigger>
-          <AssistantModal.Content class="p-3 w-72">
-            <div class="text-[0.8125rem] text-chat-text">Panel opened by the run.</div>
+          <AssistantModal.Content class="p-3 w-72" aria-label="Assistant">
+            <div class="text-[0.8125rem] color-base">Panel opened by the run.</div>
           </AssistantModal.Content>
         </AssistantModal.Root>
       </div>

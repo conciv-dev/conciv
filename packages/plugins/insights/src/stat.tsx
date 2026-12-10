@@ -17,12 +17,12 @@ function Root(props: ComponentProps<'dl'>): JSX.Element {
 
 function Label(props: ComponentProps<'dt'>): JSX.Element {
   const [local, rest] = splitProps(props, ['class'])
-  return <dt {...rest} class={`text-chat-sm text-chat-text-3 ${local.class ?? ''}`} />
+  return <dt {...rest} class={`text-chat-sm color-faint ${local.class ?? ''}`} />
 }
 
 function ValueText(props: ComponentProps<'dd'>): JSX.Element {
   const [local, rest] = splitProps(props, ['class'])
-  return <dd {...rest} class={`text-chat-lg text-chat-text-hi truncate tabular-nums ${local.class ?? ''}`} />
+  return <dd {...rest} class={`text-chat-lg color-base truncate tabular-nums ${local.class ?? ''}`} />
 }
 
 export const Stat = {Group, Root, Label, ValueText}

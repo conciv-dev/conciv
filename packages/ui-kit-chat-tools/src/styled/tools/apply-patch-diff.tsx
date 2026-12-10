@@ -40,7 +40,7 @@ function counts(info: ApplyPatchInfo): string | undefined {
 function Body(): JSX.Element {
   const patch = useApplyPatch()
   return (
-    <div class="flex flex-col gap-1.5">
+    <div class="flex flex-col gap-1.5" data-code-surface="">
       <ApplyPatch.Diffs class={diffBlockClass('sm')} options={diffOptions(patch.blocks().length === 1)} />
     </div>
   )

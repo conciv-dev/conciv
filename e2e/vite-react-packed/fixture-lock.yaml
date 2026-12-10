@@ -1430,6 +1430,11 @@ packages:
     peerDependencies:
       solid-js: ^1.6.12
 
+  '@solid-primitives/mutation-observer@1.2.6':
+    resolution: {integrity: sha512-hTdGss7LFDK7+Q5L0bSxc2mzqUyANBXyBd2BtFMO9QVbKF66EQhcpt/N4F9RuJuH0j5wcnFQK/1cNMJGHGH4rw==}
+    peerDependencies:
+      solid-js: ^1.6.12
+
   '@solid-primitives/refs@1.1.4':
     resolution: {integrity: sha512-bLjwIs6ZPu8NQnuw04sU3Zc8qKSpbc0umUU/O4SHf6oWOdO4+dHY8vb1T7C4b/Tg103+9WGr6sEE0+NFlbaB/A==}
     peerDependencies:
@@ -1467,6 +1472,11 @@ packages:
 
   '@solid-primitives/utils@6.4.1':
     resolution: {integrity: sha512-ISSB5QX1qP2ynrheIpYwc4oKR5Ny4siNuUyf1qZniy+Il+p/PtDB0QK1Dnle8noiHpwRD3gpPdubOC3qI/Zamg==}
+    peerDependencies:
+      solid-js: ^1.6.12
+
+  '@solid-primitives/utils@6.4.3':
+    resolution: {integrity: sha512-pA2KlF4s+tQEFWB403KY7+iRxykvd6GFjzTazgGSV54hi+p+Q52cChe4kU2+z0ietQu67VmHh7xxNmU1NEqUnw==}
     peerDependencies:
       solid-js: ^1.6.12
 
@@ -2752,10 +2762,12 @@ packages:
   glob@13.0.5:
     resolution: {integrity: sha512-BzXxZg24Ibra1pbQ/zE7Kys4Ua1ks7Bn6pKLkVPZ9FZe4JQS6/Q7ef3LG1H+k7lUf5l4T3PLSyYyYJVYUvfgTw==}
     engines: {node: 20 || >=22}
+    deprecated: Old versions of glob are not supported, and contain widely publicized security vulnerabilities, which have been fixed in the current version. Please update. Support for old versions may be purchased (at exorbitant rates) by contacting i@izs.me
 
   glob@13.0.7:
     resolution: {integrity: sha512-wfsFgXQ8A3SEI9XGf7Nl3Y9l7ffSrGh7SUCT7vU/2CzYPep9kjxAn1S40F9OPKxAMGCVl7HtNlJhrCJUeUq83g==}
     engines: {node: 18 || 20 || >=22}
+    deprecated: Old versions of glob are not supported, and contain widely publicized security vulnerabilities, which have been fixed in the current version. Please update. Support for old versions may be purchased (at exorbitant rates) by contacting i@izs.me
 
   gopd@1.2.0:
     resolution: {integrity: sha512-ZUKRh6/kUFoAiTAtTYPZJ3hw9wNxx+BIBOijnlG9PnrJsCcSjs1wyyD6vJpaYtgnzDrKYRSqf3OO6Rfa93xsRg==}
@@ -4265,8 +4277,8 @@ snapshots:
       '@conciv/mascot': file:../tarballs/conciv-mascot-0.0.25.tgz(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(effect@4.1.5)(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(ofetch@1.5.1)(react@19.3.1)(solid-js@1.9.20)(vite@8.3.5(@types/node@26.6.6)(jiti@2.7.0)(yaml@2.9.1))
       '@conciv/plugin-ios': file:../tarballs/conciv-plugin-ios-0.0.25.tgz(a19912a16809d5fd7711f33a901f0aea)
       '@conciv/protocol': file:../tarballs/conciv-protocol-0.0.25.tgz(@opentelemetry/api@1.9.1)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(ofetch@1.5.1)(react@19.3.1)(vite@8.3.5(@types/node@26.6.6)(jiti@2.7.0)(yaml@2.9.1))
-      '@conciv/solid-diffs': file:../tarballs/conciv-solid-diffs-0.0.25.tgz(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@shikijs/themes@4.6.0)(effect@4.1.5)(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(ofetch@1.5.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(solid-js@1.9.20)(vite@8.3.5(@types/node@26.6.6)(jiti@2.7.0)(yaml@2.9.1))
-      '@conciv/solid-streamdown': file:../tarballs/conciv-solid-streamdown-0.0.25.tgz(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(effect@4.1.5)(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(ofetch@1.5.1)(react@19.3.1)(solid-js@1.9.20)(vite@8.3.5(@types/node@26.6.6)(jiti@2.7.0)(yaml@2.9.1))
+      '@conciv/solid-diffs': file:../tarballs/conciv-solid-diffs-0.0.25.tgz(@shikijs/themes@4.6.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(solid-js@1.9.20)
+      '@conciv/solid-streamdown': file:../tarballs/conciv-solid-streamdown-0.0.25.tgz(solid-js@1.9.20)
       '@conciv/types': file:../tarballs/conciv-types-0.0.25.tgz(@opentelemetry/api@1.9.1)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(ofetch@1.5.1)(react@19.3.1)(vite@8.3.5(@types/node@26.6.6)(jiti@2.7.0)(yaml@2.9.1))
       '@conciv/ui-kit-chat': file:../tarballs/conciv-ui-kit-chat-0.0.25.tgz(@opentelemetry/api@1.9.1)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@shikijs/themes@4.6.0)(@tanstack/ai@1.11.0(@opentelemetry/api@1.9.1)(zod@4.6.7))(crossws@0.4.17(srvx@1.0.8))(effect@4.1.5)(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(ofetch@1.5.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(solid-js@1.9.20)(vite@8.3.5(@types/node@26.6.6)(jiti@2.7.0)(yaml@2.9.1))
       '@conciv/ui-kit-chat-tools': file:../tarballs/conciv-ui-kit-chat-tools-0.0.25.tgz(@opentelemetry/api@1.9.1)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@shikijs/themes@4.6.0)(@tanstack/ai@1.11.0(@opentelemetry/api@1.9.1)(zod@4.6.7))(crossws@0.4.17(srvx@1.0.8))(effect@4.1.5)(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(ofetch@1.5.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(solid-js@1.9.20)(vite@8.3.5(@types/node@26.6.6)(jiti@2.7.0)(yaml@2.9.1))
@@ -4450,8 +4462,10 @@ snapshots:
       '@orpc/client': 2.0.0-beta.53
       '@orpc/contract': 2.0.0-beta.53
       '@orpc/effect': 2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8))(effect@4.1.5)
+      '@orpc/evlog': 2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8))(evlog@2.39.0(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(effect@4.1.5)(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(ofetch@1.5.1)(react@19.3.1)(vite@8.3.5(@types/node@26.6.6)(jiti@2.7.0)(yaml@2.9.1)))
       '@orpc/opentelemetry': 2.0.0-beta.53(@opentelemetry/api@1.9.1)(@opentelemetry/instrumentation@0.220.0(@opentelemetry/api@1.9.1))
       '@orpc/server': 2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8))
+      '@orpc/shared': 2.0.0-beta.53
       '@silvia-odwyer/photon-node': 0.3.4
       '@tanstack/ai': 1.11.0(@opentelemetry/api@1.9.1)(zod@4.6.7)
       '@tanstack/ai-code-mode': 1.2.0(@tanstack/ai@1.11.0(@opentelemetry/api@1.9.1)(zod@4.6.7))(zod@4.6.7)
@@ -5425,40 +5439,19 @@ snapshots:
       - vite
       - vitest
 
-  '@conciv/solid-diffs@file:../tarballs/conciv-solid-diffs-0.0.25.tgz(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@shikijs/themes@4.6.0)(effect@4.1.5)(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(ofetch@1.5.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(solid-js@1.9.20)(vite@8.3.5(@types/node@26.6.6)(jiti@2.7.0)(yaml@2.9.1))':
+  '@conciv/solid-diffs@file:../tarballs/conciv-solid-diffs-0.0.25.tgz(@shikijs/themes@4.6.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(solid-js@1.9.20)':
     dependencies:
       '@pierre/diffs': 1.7.2(@shikijs/themes@4.6.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@tanstack/solid-pacer': 0.24.0(solid-js@1.9.20)
-      evlog: 2.39.0(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(effect@4.1.5)(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(ofetch@1.5.1)(react@19.3.1)(vite@8.3.5(@types/node@26.6.6)(jiti@2.7.0)(yaml@2.9.1))
       solid-js: 1.9.20
     transitivePeerDependencies:
-      - '@nestjs/common'
-      - '@nestjs/core'
-      - '@nuxt/kit'
-      - '@orpc/server'
       - '@shikijs/themes'
-      - '@tanstack/start-client-core'
-      - ai
-      - effect
-      - elysia
-      - eve
-      - express
-      - fastify
-      - h3
-      - hono
-      - next
-      - nitro
-      - nitropack
-      - ofetch
       - react
       - react-dom
-      - react-router
-      - vite
 
-  '@conciv/solid-streamdown@file:../tarballs/conciv-solid-streamdown-0.0.25.tgz(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(effect@4.1.5)(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(ofetch@1.5.1)(react@19.3.1)(solid-js@1.9.20)(vite@8.3.5(@types/node@26.6.6)(jiti@2.7.0)(yaml@2.9.1))':
+  '@conciv/solid-streamdown@file:../tarballs/conciv-solid-streamdown-0.0.25.tgz(solid-js@1.9.20)':
     dependencies:
       '@zag-js/highlight-word': 1.47.0
-      evlog: 2.39.0(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(effect@4.1.5)(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(ofetch@1.5.1)(react@19.3.1)(vite@8.3.5(@types/node@26.6.6)(jiti@2.7.0)(yaml@2.9.1))
       marked: 18.2.0
       rehype-harden: 1.1.9
       rehype-raw: 7.0.0
@@ -5470,27 +5463,7 @@ snapshots:
       solid-js: 1.9.20
       unified: 11.0.5
     transitivePeerDependencies:
-      - '@nestjs/common'
-      - '@nestjs/core'
-      - '@nuxt/kit'
-      - '@orpc/server'
-      - '@tanstack/start-client-core'
-      - ai
-      - effect
-      - elysia
-      - eve
-      - express
-      - fastify
-      - h3
-      - hono
-      - next
-      - nitro
-      - nitropack
-      - ofetch
-      - react
-      - react-router
       - supports-color
-      - vite
 
   '@conciv/types@file:../tarballs/conciv-types-0.0.25.tgz(@opentelemetry/api@1.9.1)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(ofetch@1.5.1)(react@19.3.1)(vite@8.3.5(@types/node@26.6.6)(jiti@2.7.0)(yaml@2.9.1))':
     dependencies:
@@ -5524,7 +5497,7 @@ snapshots:
     dependencies:
       '@conciv/errors': file:../tarballs/conciv-errors-0.0.25.tgz(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(effect@4.1.5)(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(ofetch@1.5.1)(react@19.3.1)(vite@8.3.5(@types/node@26.6.6)(jiti@2.7.0)(yaml@2.9.1))
       '@conciv/protocol': file:../tarballs/conciv-protocol-0.0.25.tgz(@opentelemetry/api@1.9.1)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(ofetch@1.5.1)(react@19.3.1)(vite@8.3.5(@types/node@26.6.6)(jiti@2.7.0)(yaml@2.9.1))
-      '@conciv/solid-diffs': file:../tarballs/conciv-solid-diffs-0.0.25.tgz(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@shikijs/themes@4.6.0)(effect@4.1.5)(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(ofetch@1.5.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(solid-js@1.9.20)(vite@8.3.5(@types/node@26.6.6)(jiti@2.7.0)(yaml@2.9.1))
+      '@conciv/solid-diffs': file:../tarballs/conciv-solid-diffs-0.0.25.tgz(@shikijs/themes@4.6.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(solid-js@1.9.20)
       '@conciv/types': file:../tarballs/conciv-types-0.0.25.tgz(@opentelemetry/api@1.9.1)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(ofetch@1.5.1)(react@19.3.1)(vite@8.3.5(@types/node@26.6.6)(jiti@2.7.0)(yaml@2.9.1))
       '@conciv/ui-kit-chat': file:../tarballs/conciv-ui-kit-chat-0.0.25.tgz(@opentelemetry/api@1.9.1)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@shikijs/themes@4.6.0)(@tanstack/ai@1.11.0(@opentelemetry/api@1.9.1)(zod@4.6.7))(crossws@0.4.17(srvx@1.0.8))(effect@4.1.5)(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(ofetch@1.5.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(solid-js@1.9.20)(vite@8.3.5(@types/node@26.6.6)(jiti@2.7.0)(yaml@2.9.1))
       '@conciv/ui-kit-system': file:../tarballs/conciv-ui-kit-system-0.0.25.tgz(@opentelemetry/api@1.9.1)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(effect@4.1.5)(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(ofetch@1.5.1)(react@19.3.1)(solid-js@1.9.20)(vite@8.3.5(@types/node@26.6.6)(jiti@2.7.0)(yaml@2.9.1))
@@ -5571,8 +5544,8 @@ snapshots:
       '@chenglou/pretext': 1.0.0
       '@conciv/errors': file:../tarballs/conciv-errors-0.0.25.tgz(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(effect@4.1.5)(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(ofetch@1.5.1)(react@19.3.1)(vite@8.3.5(@types/node@26.6.6)(jiti@2.7.0)(yaml@2.9.1))
       '@conciv/frontend-plugin-api': file:../tarballs/conciv-frontend-plugin-api-0.0.25.tgz(@opentelemetry/api@1.9.1)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@tanstack/ai@1.11.0(@opentelemetry/api@1.9.1)(zod@4.6.7))(crossws@0.4.17(srvx@1.0.8))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(ofetch@1.5.1)(react@19.3.1)(solid-js@1.9.20)(vite@8.3.5(@types/node@26.6.6)(jiti@2.7.0)(yaml@2.9.1))
-      '@conciv/solid-diffs': file:../tarballs/conciv-solid-diffs-0.0.25.tgz(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@shikijs/themes@4.6.0)(effect@4.1.5)(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(ofetch@1.5.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(solid-js@1.9.20)(vite@8.3.5(@types/node@26.6.6)(jiti@2.7.0)(yaml@2.9.1))
-      '@conciv/solid-streamdown': file:../tarballs/conciv-solid-streamdown-0.0.25.tgz(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(effect@4.1.5)(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(ofetch@1.5.1)(react@19.3.1)(solid-js@1.9.20)(vite@8.3.5(@types/node@26.6.6)(jiti@2.7.0)(yaml@2.9.1))
+      '@conciv/solid-diffs': file:../tarballs/conciv-solid-diffs-0.0.25.tgz(@shikijs/themes@4.6.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(solid-js@1.9.20)
+      '@conciv/solid-streamdown': file:../tarballs/conciv-solid-streamdown-0.0.25.tgz(solid-js@1.9.20)
       '@conciv/types': file:../tarballs/conciv-types-0.0.25.tgz(@opentelemetry/api@1.9.1)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(ofetch@1.5.1)(react@19.3.1)(vite@8.3.5(@types/node@26.6.6)(jiti@2.7.0)(yaml@2.9.1))
       '@conciv/ui-kit-system': file:../tarballs/conciv-ui-kit-system-0.0.25.tgz(@opentelemetry/api@1.9.1)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(effect@4.1.5)(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(ofetch@1.5.1)(react@19.3.1)(solid-js@1.9.20)(vite@8.3.5(@types/node@26.6.6)(jiti@2.7.0)(yaml@2.9.1))
       '@fontsource/archivo': 5.3.0
@@ -5637,6 +5610,7 @@ snapshots:
       '@solid-primitives/lifecycle': 0.1.2(solid-js@1.9.20)
       '@solid-primitives/map': 0.7.4(solid-js@1.9.20)
       '@solid-primitives/media': 2.3.6(solid-js@1.9.20)
+      '@solid-primitives/mutation-observer': 1.2.6(solid-js@1.9.20)
       '@solid-primitives/resize-observer': 2.2.0(solid-js@1.9.20)
       '@solid-primitives/timer': 1.4.4(solid-js@1.9.20)
       '@tanstack/solid-hotkeys': 0.17.1(solid-js@1.9.20)
@@ -5652,6 +5626,7 @@ snapshots:
       '@zag-js/dom-query': 1.47.0
       '@zag-js/drawer': 1.47.0
       '@zag-js/editable': 1.47.0
+      '@zag-js/floating-panel': 1.47.0
       '@zag-js/hover-card': 1.47.0
       '@zag-js/json-tree-utils': 1.47.0
       '@zag-js/listbox': 1.47.0
@@ -5774,6 +5749,7 @@ snapshots:
       '@conciv/backend': file:../tarballs/conciv-backend-0.0.25.tgz(@anthropic-ai/sdk@1.7.0(zod@4.6.7))(@effect/sql-sqlite-node@4.1.5(effect@4.1.5))(@modelcontextprotocol/sdk@1.32.2(@cfworker/json-schema@4.1.6)(zod@4.6.7))(@opentelemetry/api@1.9.1)(@opentelemetry/semantic-conventions@1.45.0)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@tanstack/ai-persistence@1.2.0(@tanstack/ai@1.11.0(@opentelemetry/api@1.9.1)(zod@4.6.7)))(@tanstack/ai@1.11.0(@opentelemetry/api@1.9.1)(zod@4.6.7))(crossws@0.4.17(srvx@1.0.8))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(ofetch@1.5.1)(react@19.3.1)(redis@6.3.1(@opentelemetry/api@1.9.1))(srvx@1.0.8)(vite@8.3.5(@types/node@26.6.6)(jiti@2.7.0)(yaml@2.9.1))
       '@conciv/backend-defaults': file:../tarballs/conciv-backend-defaults-0.0.25.tgz(@anthropic-ai/sdk@1.7.0(zod@4.6.7))(@modelcontextprotocol/sdk@1.32.2(@cfworker/json-schema@4.1.6)(zod@4.6.7))(@opentelemetry/semantic-conventions@1.45.0)(crossws@0.4.17(srvx@1.0.8))(express@5.3.0)(h3@1.15.11)(ofetch@1.5.1)(react@19.3.1)(redis@6.3.1(@opentelemetry/api@1.9.1))(srvx@1.0.8)(vite@8.3.5(@types/node@26.6.6)(jiti@2.7.0)(yaml@2.9.1))
       '@conciv/cli': file:../tarballs/conciv-cli-0.0.25.tgz
+      '@conciv/client': file:../tarballs/conciv-client-0.0.25.tgz(@opentelemetry/api@1.9.1)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@tanstack/ai@1.11.0(@opentelemetry/api@1.9.1)(zod@4.6.7))(crossws@0.4.17(srvx@1.0.8))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(ofetch@1.5.1)(react@19.3.1)(vite@8.3.5(@types/node@26.6.6)(jiti@2.7.0)(yaml@2.9.1))
       '@conciv/errors': file:../tarballs/conciv-errors-0.0.25.tgz(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(effect@4.1.5)(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(ofetch@1.5.1)(react@19.3.1)(vite@8.3.5(@types/node@26.6.6)(jiti@2.7.0)(yaml@2.9.1))
       '@conciv/home': file:../tarballs/conciv-home-0.0.25.tgz(@effect/sql-sqlite-node@4.1.5(effect@4.1.5))(@opentelemetry/api@1.9.1)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(effect@4.1.5)(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(ofetch@1.5.1)(react@19.3.1)(vite@8.3.5(@types/node@26.6.6)(jiti@2.7.0)(yaml@2.9.1))
       '@conciv/protocol': file:../tarballs/conciv-protocol-0.0.25.tgz(@opentelemetry/api@1.9.1)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(ofetch@1.5.1)(react@19.3.1)(vite@8.3.5(@types/node@26.6.6)(jiti@2.7.0)(yaml@2.9.1))
@@ -6863,6 +6839,11 @@ snapshots:
       '@solid-primitives/utils': 6.4.1(solid-js@1.9.20)
       solid-js: 1.9.20
 
+  '@solid-primitives/mutation-observer@1.2.6(solid-js@1.9.20)':
+    dependencies:
+      '@solid-primitives/utils': 6.4.3(solid-js@1.9.20)
+      solid-js: 1.9.20
+
   '@solid-primitives/refs@1.1.4(solid-js@1.9.20)':
     dependencies:
       '@solid-primitives/utils': 6.4.1(solid-js@1.9.20)
@@ -6900,6 +6881,10 @@ snapshots:
       solid-js: 1.9.20
 
   '@solid-primitives/utils@6.4.1(solid-js@1.9.20)':
+    dependencies:
+      solid-js: 1.9.20
+
+  '@solid-primitives/utils@6.4.3(solid-js@1.9.20)':
     dependencies:
       solid-js: 1.9.20
 

@@ -62,7 +62,7 @@ export function PositionMenu(props: {place: PanelPlace; class: string}): JSX.Ele
             <For each={POSITIONS}>
               {(position) => (
                 <Menu.RadioItem value={position.value}>
-                  <position.icon class="text-chat-text-3" strokeWidth={ICON_STROKE} aria-hidden="true" />
+                  <position.icon class="color-faint" strokeWidth={ICON_STROKE} aria-hidden="true" />
                   <Menu.ItemText>{position.label}</Menu.ItemText>
                   <Menu.ItemIndicator>
                     <Check strokeWidth={ICON_STROKE} aria-hidden="true" />

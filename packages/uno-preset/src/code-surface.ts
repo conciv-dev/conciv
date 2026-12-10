@@ -8,6 +8,7 @@ function steps(count: string): string {
 
 export const codeSurfaceRules: Rule[] = [
   ['shiki-paintless', {'--shiki-background': 'transparent'}],
+  ['diffs-overflow-clip', {'--diffs-overflow-override': 'clip'}],
   [/^diffs-line-(\d+(?:\.\d+)?)$/, ([, count = '0']) => ({'--diffs-line-height': steps(count)})],
   [
     /^diffs-gap-(\d+(?:\.\d+)?)$/,

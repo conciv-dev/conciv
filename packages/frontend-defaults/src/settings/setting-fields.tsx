@@ -6,8 +6,8 @@ import {
   Select,
   Switch,
   createListCollection,
+  skinClassName,
   skinDefinition,
-  type SchemePair,
   type SkinName,
 } from '@conciv/ui-kit-system'
 import {useFieldContext} from './form-context.js'
@@ -17,9 +17,9 @@ type Option = {value: string; label: string}
 
 type FieldProps = {label: string; hint?: string; lock?: string}
 
-const SEGMENT_ROOT = '!grid w-full !gap-0.5 !p-0.5 !bg-chat-sunken !border-chat-line-soft !rounded-chat-sm'
+const SEGMENT_ROOT = '!grid w-full !gap-0.5 !p-0.5 !bg-sunken !border-base !rounded-chat-sm'
 const SEGMENT_ITEM = '!text-chat-sm !leading-inherit !rounded-chat-chip'
-const SEGMENT_INDICATOR = '!rounded-chat-chip !bg-chat-fill-strong !border-chat-line-2 !shadow-none'
+const SEGMENT_INDICATOR = '!rounded-chat-chip !bg-active !border-strong !shadow-none'
 
 export function SegmentField(props: FieldProps & {options: readonly Option[]}): JSX.Element {
   const [local] = splitProps(props, ['label', 'hint', 'lock', 'options'])
@@ -54,34 +54,19 @@ export function SegmentField(props: FieldProps & {options: readonly Option[]}): 
 
 const SKINS = 'grid grid-cols-2 gap-2'
 const SKIN =
-  'flex flex-col overflow-hidden rounded-chat-sm border border-chat-line cursor-pointer trans-border data-checked:border-chat-accent data-checked:shadow-chat-ring-accent data-focus-visible:outline-focus data-focus-visible:outline-offset-2 data-readonly:cursor-default'
-const SKIN_PREVIEW = 'flex flex-col gap-1.25 h-14.5 p-2'
-const SKIN_BAR = 'h-1.25'
+  'flex flex-col overflow-hidden rounded-chat-sm border border-base cursor-pointer trans-border data-checked:border-primary-edge data-checked:shadow-chat-ring-accent data-focus-visible:outline-focus data-focus-visible:outline-offset-2 data-readonly:cursor-default'
+const SKIN_PREVIEW = 'flex flex-col gap-1.25 h-14.5 p-2 bg-base'
+const SKIN_BAR = 'h-1.25 rounded-chat-chip'
 const SKIN_CAPTION =
-  'flex items-center justify-between py-1.75 px-2.25 border-bs border-chat-line-soft text-chat-sm leading-inherit text-chat-text-hi'
+  'flex items-center justify-between py-1.75 px-2.25 border-bs border-base text-chat-sm leading-inherit color-base'
 const SKIN_TAG: Record<SkinName, string> = {conciv: 'default', terminal: 'mono'}
 
-function schemeColor(pair: SchemePair): string {
-  return `light-dark(${pair.light}, ${pair.dark})`
-}
-
 function SkinPreview(props: {name: SkinName}): JSX.Element {
-  const skin = () => skinDefinition(props.name)
-  const radius = () => skin().scalars['chat-radius-chip']
   return (
-    <div class={SKIN_PREVIEW} style={{background: schemeColor(skin().pairs['chat-panel'])}} aria-hidden="true">
-      <div
-        class={SKIN_BAR}
-        style={{width: '60%', background: schemeColor(skin().pairs['chat-line-2']), 'border-radius': radius()}}
-      />
-      <div
-        class={SKIN_BAR}
-        style={{width: '85%', background: schemeColor(skin().pairs['chat-line']), 'border-radius': radius()}}
-      />
-      <div
-        class={`${SKIN_BAR} mt-auto w-6`}
-        style={{background: schemeColor(skin().pairs['chat-accent']), 'border-radius': radius()}}
-      />
+    <div class={`${SKIN_PREVIEW} ${skinClassName(props.name)}`} aria-hidden="true">
+      <div class={`${SKIN_BAR} w-3/5 bg-active`} />
+      <div class={`${SKIN_BAR} w-5/6 bg-hover`} />
+      <div class={`${SKIN_BAR} mt-auto w-6 bg-primary`} />
     </div>
   )
 }
@@ -160,7 +145,7 @@ export function SelectRow(
           <Select.Trigger class={SELECT_TRIGGER}>
             <Select.ValueText />
             <Select.Indicator>
-              <ChevronDown class="size-3 text-chat-dim" aria-hidden="true" />
+              <ChevronDown class="size-3 color-faint" aria-hidden="true" />
             </Select.Indicator>
           </Select.Trigger>
         </Select.Control>

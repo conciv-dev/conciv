@@ -11,7 +11,7 @@ export default meta
 type Story = StoryObj<typeof VirtualJsonTree>
 
 const SHELL =
-  '[font-family:var(--chat-mono)] text-[length:var(--chat-text-xs)] max-h-[13.75rem] w-full bg-chat-sunken border border-chat-line-soft rounded-chat-sm overflow-auto p-1.5 text-chat-text-2'
+  '[font-family:var(--chat-mono)] text-[length:var(--chat-text-xs)] max-h-[13.75rem] w-full bg-sunken border border-base rounded-chat-sm overflow-auto p-1.5 color-muted'
 
 const ROLES = ['button', 'link', 'textbox', 'heading', 'listitem']
 

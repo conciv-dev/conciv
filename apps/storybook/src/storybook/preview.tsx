@@ -9,7 +9,7 @@ trackFocusVisible()
 const preview: Preview = {
   parameters: {
     controls: {matchers: {color: /(background|color)$/i, date: /Date$/i}},
-    a11y: {test: 'todo'},
+    a11y: {test: 'error'},
     backgrounds: {disable: true},
   },
   decorators: [
@@ -24,14 +24,14 @@ const preview: Preview = {
       },
       defaultTheme: 'dark',
     }),
-    (Story) => (
+    (Story, context) => (
       <div
         style={{
-          background: 'var(--chat-panel)',
+          background: 'var(--chat-surface)',
           color: 'var(--chat-text)',
           'font-family': 'var(--chat-font)',
           padding: '24px',
-          'max-width': '560px',
+          'max-width': context.parameters.layout === 'fullscreen' ? undefined : '560px',
         }}
       >
         <Story />

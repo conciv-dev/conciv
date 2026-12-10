@@ -37,14 +37,14 @@ const LABEL: Record<UiInput['kind'], string> = {
   form: 'a form',
 }
 
-const CONTAINER = 'w-full min-w-0 overflow-hidden rounded-chat-sm border border-chat-frame-line bg-chat-frame-bg'
-const HEADER = 'flex items-center pad-optical-2.5 text-chat-md border-b border-chat-frame-line'
+const CONTAINER = 'w-full min-w-0 overflow-hidden rounded-chat-sm border border-base'
+const HEADER = 'flex items-center pad-optical-2.5 text-chat-md border-b border-base'
 const MICROLABEL =
-  'text-cap-box uppercase text-chat-micro leading-none tracking-chat-caps font-chat-mono flex-none text-chat-microlabel'
-const HEADER_TITLE = 'text-cap-box min-w-0 flex-1 truncate text-chat-md text-chat-frame-text font-medium'
+  'text-cap-box uppercase text-chat-micro leading-none tracking-chat-caps font-chat-mono flex-none color-faint'
+const HEADER_TITLE = 'text-cap-box min-w-0 flex-1 truncate text-chat-md color-muted font-medium'
 const BODY = 'flex flex-col gap-2.5 px-3 py-2.5'
-const QUESTION = 'text-chat-md text-chat-text font-semibold'
-const SENT = 'text-chat-xs leading-normal text-chat-text-3'
+const QUESTION = 'text-chat-md color-base font-semibold'
+const SENT = 'text-chat-xs leading-normal color-faint'
 const CHOICE = 'min-h-11 flex-auto'
 const ACTION = 'min-h-11 flex-1'
 
@@ -364,7 +364,7 @@ export function UiCard(props: ToolCardProps): JSX.Element {
   return (
     <div class={CONTAINER}>
       <div class={HEADER}>
-        <span class="text-chat-frame-text inline-flex shrink-0 items-center" aria-hidden="true">
+        <span class="color-muted inline-flex shrink-0 items-center" aria-hidden="true">
           <Icon />
         </span>
         <span class={MICROLABEL}>UI</span>

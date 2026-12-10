@@ -53,20 +53,20 @@ const FUSE_MS = 6_000
 const TOAST_TYPE: Record<NoticeTone, string> = {info: 'info', success: 'success', warn: 'warning', danger: 'error'}
 
 const NOTICE =
-  'w-full flex items-center text-chat-sm leading-snug font-medium font-chat pad-optical-2.5 border rounded-chat-surface-md shadow-chat-lg wrap-anywhere'
-const STACKED = 'w-full overflow-hidden rounded-chat-surface-md bg-chat-panel toast-stacked'
+  'w-full flex items-center text-chat-sm leading-snug font-medium font-chat pad-optical-2.5 border rounded-chat-surface-md shadow-lg wrap-anywhere'
+const STACKED = 'w-full overflow-hidden rounded-chat-surface-md bg-base toast-stacked'
 const ICON_SLOT = 'shrink-0 flex'
 const ICON = 'icon-line block'
-const DESCRIPTION = 'text-cap-box font-normal text-chat-text-3'
+const DESCRIPTION = 'text-cap-box font-normal color-faint'
 const ACTION_ROW = 'flex flex-wrap gap-x-3 gap-y-1'
 const ACTION = 'shrink-0 font-semibold'
 const ACTION_LINK = buttonClass({variant: 'link', size: 'bare', class: ACTION})
 const DISMISS = 'shrink-0 size-5 rounded-chat-pill'
 
-const TONE_INFO = 'border-chat-line bg-chat-fill text-chat-text-2'
-const TONE_SUCCESS = 'border-chat-success-18 bg-chat-fill text-chat-text-2'
-const TONE_WARN = 'border-chat-warn-20 bg-chat-fill text-chat-warn'
-const TONE_DANGER = 'border-chat-danger-line bg-chat-danger-10 text-chat-danger'
+const TONE_INFO = 'border-base bg-hover color-muted'
+const TONE_SUCCESS = 'border-transparent bg-success-soft color-muted'
+const TONE_WARN = 'border-transparent bg-warning-soft color-warning'
+const TONE_DANGER = 'border-transparent bg-error-soft color-error'
 
 function toneClass(type: string | undefined): string {
   if (type === 'success') return TONE_SUCCESS

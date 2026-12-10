@@ -39,7 +39,7 @@ function row(
 
 function gallery(summary: string, items: TraceItem[]): JSX.Element {
   return (
-    <div class="p-4 max-w-[28rem] w-full [background:var(--chat-panel)] [font-family:var(--chat-font)]">
+    <div class="max-w-[28rem] [font-family:var(--chat-font)] p-4 bg-base w-full">
       <Trace summary={summary} compactLine={summary} items={items} defaultOpen />
     </div>
   )

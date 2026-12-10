@@ -22,7 +22,7 @@ export const Default: Story = {
     return (
       <>
         <Tooltip.Root openDelay={0} closeDelay={0}>
-          <Tooltip.Trigger class="text-chat-accent-link underline cursor-pointer">Reload</Tooltip.Trigger>
+          <Tooltip.Trigger class="color-primary underline cursor-pointer">Reload</Tooltip.Trigger>
           <Tooltip.Positioner>
             <Tooltip.Content ref={setContent}>Regenerate this response</Tooltip.Content>
           </Tooltip.Positioner>

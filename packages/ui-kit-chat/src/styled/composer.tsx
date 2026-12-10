@@ -33,22 +33,21 @@ export type ComposerProps = {
 }
 
 const GHOST =
-  'self-start pad-optical-1.25 text-chat-base svg:icon-line rounded-chat-sm border-none cursor-pointer shrink-0 inline-flex items-center justify-center text-chat-text-2 bg-transparent transition-colors duration-120 ease-chat enabled:hover:bg-chat-fill-strong enabled:hover:text-chat-text-hi disabled:opacity-40 disabled:cursor-default'
-const INPUT = 'block max-h-30 text-chat-text-hi text-chat-md leading-chat placeholder:text-chat-text-3'
-const GUTTER = 'flex-none select-none font-chat-mono text-chat-md text-chat-accent'
+  'self-start pad-optical-1.25 text-chat-base svg:icon-line rounded-chat-sm border-none cursor-pointer shrink-0 inline-flex items-center justify-center color-muted bg-transparent transition-colors duration-120 ease-chat enabled:hover:bg-active enabled:hover:color-base disabled:opacity-40 disabled:cursor-default'
+const INPUT = 'block max-h-30 color-base text-chat-md leading-chat placeholder:color-faint'
+const GUTTER = 'flex-none select-none font-chat-mono text-chat-md color-primary'
 const BUSY = 'self-start flex items-center min-h-1lh text-chat-md leading-chat'
 const ATTACHMENT_LABEL = 'Add an attachment'
 const SEND_LABEL = 'Send message'
 const STOP_LABEL = 'Stop generating'
 const TRAILING_BTN =
-  'flex-none inline-flex items-center pad-optical-1.25 rounded-chat-sm border-none cursor-pointer font-chat text-chat-base font-medium bg-transparent transition-colors duration-120 ease-chat hover:bg-chat-fill-strong disabled:opacity-40 disabled:cursor-default'
-const TRAILING_SEND_ACTIVE = 'text-chat-on-accent bg-chat-accent hover:bg-chat-accent-hi'
-const TRAILING_SEND_IDLE = 'text-chat-text-3'
-const TRAILING_STOP = 'text-chat-text-2'
-const TRAILING_HINT = 'text-cap-box font-chat-mono text-chat-2xs leading-normal opacity-70'
-const QUEUE_ROW =
-  'flex items-center pad-optical-2 text-chat-sm text-chat-text-2 not-first:border-t not-first:border-chat-line-soft'
-const QUEUE_ACTION = `${FOCUS} shrink-0 pad-optical-0.75 rounded-chat-sm bg-transparent border-none cursor-pointer font-medium text-chat-xs leading-normal transition-colors duration-120 ease-chat hover:bg-chat-fill-strong`
+  'flex-none inline-flex items-center pad-optical-1.25 rounded-chat-sm border-none cursor-pointer font-chat text-chat-base font-medium bg-transparent transition-colors duration-120 ease-chat hover:bg-active disabled:opacity-40 disabled:cursor-default'
+const TRAILING_SEND_ACTIVE = 'color-inverted bg-primary hover:bg-primary-hover'
+const TRAILING_SEND_IDLE = 'color-faint'
+const TRAILING_STOP = 'color-muted'
+const TRAILING_HINT = 'text-cap-box font-chat-mono text-chat-2xs leading-normal'
+const QUEUE_ROW = 'flex items-center pad-optical-2 text-chat-sm color-muted not-first:border-t not-first:border-base'
+const QUEUE_ACTION = `${FOCUS} shrink-0 pad-optical-0.75 rounded-chat-sm bg-transparent border-none cursor-pointer font-medium text-chat-xs leading-normal transition-colors duration-120 ease-chat hover:bg-active`
 
 function reportRemoveFailed(error: unknown): void {
   reportError(error)
@@ -133,17 +132,17 @@ export function Composer(props: ComposerProps): JSX.Element {
   return (
     <ComposerPrimitive.Root
       attachmentAdapter={props.attachmentAdapter}
-      class="border-t border-chat-line bg-chat-rail-bg flex flex-col relative"
+      class="border-t border-base bg-base flex flex-col relative"
     >
-      <div class="border-b border-chat-line-soft flex flex-col empty:hidden">
+      <div class="border-b border-base flex flex-col empty:hidden">
         <ComposerPrimitive.Queue>
           {() => (
             <div class={QUEUE_ROW}>
               <QueueItem.Text class="text-cap-box flex-1 min-w-0 truncate" />
-              <QueueItem.Steer class={`${QUEUE_ACTION} text-chat-accent`}>
+              <QueueItem.Steer class={`${QUEUE_ACTION} color-primary`}>
                 <span class="text-cap-box block">Steer</span>
               </QueueItem.Steer>
-              <QueueItem.Remove class={`${QUEUE_ACTION} text-chat-text-3 hover:text-chat-text`}>
+              <QueueItem.Remove class={`${QUEUE_ACTION} color-faint hover:color-base`}>
                 <span class="text-cap-box block">Remove</span>
               </QueueItem.Remove>
             </div>

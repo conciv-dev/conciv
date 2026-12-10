@@ -1057,6 +1057,7 @@
     "apps/site/playground-shell/start-playground.ts",
     "packages/backend-app-api/src/core/database/**",
     "packages/brand/src/brand-guidelines.mdx",
+    "packages/ui-kit-system/src/token-docs/token-blocks.tsx",
     "packages/app/src/global-entry.ts",
     "packages/app/src/native-entry.ts",
     "packages/it/src/plugin/*.ts",
@@ -1066,6 +1067,7 @@
     "packages/publish/turbo/generators/config.ts",
     "packages/*/test/utils/warm-lazy-chunks.{ts,tsx}",
     "packages/harness/test/fixtures/acp/agent.mjs",
+    "packages/oxlint-plugin/test/fixtures/no-color-literal/*.css",
     "packages/plugins/tanstack/src/devtools-wrapper/{router,query,unified}.ts"
   ],
   "framework": [

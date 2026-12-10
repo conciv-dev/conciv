@@ -32,30 +32,29 @@ function FabRobot(props: {
 }
 
 const FAB_BASE =
-  'group relative w-max h-13 p-0.75 rounded-chat-pill border border-chat-line bg-chat-panel text-chat-accent text-chat-xl leading-inherit cursor-pointer select-none touch-none pointer-events-auto shadow-chat-lg inline-flex items-center font-chat trans-lift anim-fab focus-ring fab-press'
+  'group relative w-max h-13 p-0.75 rounded-chat-pill border border-base bg-base color-primary text-chat-xl leading-inherit cursor-pointer select-none touch-none pointer-events-auto shadow-lg inline-flex items-center font-chat trans-lift anim-fab focus-ring fab-press'
 const FAB_LIFT = 'fab-lift'
 const FAB_BUSY = 'conciv-fab-busy absolute -inset-0.75 rounded-chat-pill pointer-events-none'
-const FAB_ATTN = 'border-2 border-chat-accent anim-fab-ring'
+const FAB_ATTN = 'border-2 border-primary anim-fab-ring'
 const FAB_LOCK =
-  'absolute -bottom-px size-5 inline-flex items-center justify-center text-chat-warn pointer-events-none fab-lock-motion'
+  'absolute -bottom-px size-5 inline-flex items-center justify-center color-warning pointer-events-none fab-lock-motion'
 const FAB_LOCK_TOWARD_END = 'left-8 fab-lock-shift-end'
 const FAB_LOCK_TOWARD_START = '-left-0.5 fab-lock-shift-start'
-const FAB_LOCK_CHROME =
-  'absolute inset-0 rounded-chat-pill border border-chat-line bg-chat-panel fab-lock-chrome-motion'
+const FAB_LOCK_CHROME = 'absolute inset-0 rounded-chat-pill border border-base bg-base fab-lock-chrome-motion'
 const FAB_LOCK_ICON = 'relative size-4 fab-lock-icon-motion'
 const FAB_UNAUTHORIZED_TRACK = 'grid fab-unauthorized-track-motion'
 const FAB_UNAUTHORIZED = 'min-w-0 overflow-hidden fab-unauthorized-motion'
 const FAB_LABEL = 'block text-cap-box w-max max-w-64 truncate text-sm leading-5 font-medium whitespace-nowrap'
-const FAB_UNAUTHORIZED_TOWARD_END = 'ps-6.5 pe-2 text-chat-warn'
-const FAB_UNAUTHORIZED_TOWARD_START = 'ps-7.5 pe-1 text-chat-warn'
-const FAB_NOTICE_TOWARD_END = 'ps-2 pe-3 text-chat-text-hi'
-const FAB_NOTICE_TOWARD_START = 'ps-3 pe-2 text-chat-text-hi'
+const FAB_UNAUTHORIZED_TOWARD_END = 'ps-6.5 pe-2 color-warning'
+const FAB_UNAUTHORIZED_TOWARD_START = 'ps-7.5 pe-1 color-warning'
+const FAB_NOTICE_TOWARD_END = 'ps-2 pe-3 color-base'
+const FAB_NOTICE_TOWARD_START = 'ps-3 pe-2 color-base'
 const FAB_FOOT = '!shadow-none !border-transparent !bg-transparent'
 
 const UNAUTHORIZED_BADGE = 'Unauthorized'
 const FAB_ROBOT = 'conciv-fab-rig relative inline-flex'
 const FAB_COUNT =
-  'absolute -top-1 -end-1 min-w-4.5 pad-optical-2 inline-flex items-center justify-center rounded-chat-pill bg-chat-accent text-chat-on-accent text-chat-micro font-semibold tabular-nums ring-2 ring-chat-panel pointer-events-none anim-pop'
+  'absolute -top-1 -end-1 min-w-4.5 pad-optical-2 inline-flex items-center justify-center rounded-chat-pill bg-primary color-inverted text-chat-micro font-semibold tabular-nums ring-2 ring-current pointer-events-none anim-pop'
 
 function waitingSummary(notices: readonly AttentionNotice[]): string | null {
   const latest = notices.at(-1)

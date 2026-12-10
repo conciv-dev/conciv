@@ -13,9 +13,9 @@ import {decodeNotes} from './note-schema'
 import {readPromptPresentation} from './comment-note'
 
 const FRAME =
-  'group relative flex flex-1 flex-col gap-0.5 min-w-0 p-3 rounded-chat-surface-sm border border-chat-line bg-chat-fill text-chat-sm text-chat-text-hi'
-const HEADING = 'block truncate text-chat-sm text-chat-text-hi'
-const META = 'flex items-center gap-1 min-w-0 text-chat-xs text-chat-text-3'
+  'group relative flex flex-1 flex-col gap-0.5 min-w-0 p-3 rounded-chat-surface-sm border border-base bg-hover text-chat-sm color-base'
+const HEADING = 'block truncate text-chat-sm color-base'
+const META = 'flex items-center gap-1 min-w-0 text-chat-xs color-faint'
 
 function isNoteIconName(name: string): name is IconName {
   return isIconName(name) || isRegisteredIconName(name)

@@ -9,13 +9,13 @@ type Story = StoryObj<typeof HoverCard.Root>
 export const Default: Story = {
   render: () => (
     <HoverCard.Root>
-      <HoverCard.Trigger aria-label="Context usage" class="text-chat-accent-link underline cursor-pointer">
+      <HoverCard.Trigger aria-label="Context usage" class="color-primary underline cursor-pointer">
         Hover me
       </HoverCard.Trigger>
       <HoverCard.Content aria-label="Context usage" role="group">
         <div class="p-3">
-          <div class="text-chat-text-hi font-medium">Context usage</div>
-          <div class="mt-1 text-chat-text-2">42% of the window used this turn.</div>
+          <div class="color-base font-medium">Context usage</div>
+          <div class="mt-1 color-muted">42% of the window used this turn.</div>
         </div>
       </HoverCard.Content>
     </HoverCard.Root>
@@ -35,7 +35,7 @@ const CARDS: Record<string, string> = {
   inspect: 'The agent can inspect conciv',
 }
 
-const TRIGGER = 'px-2 py-1 rounded-chat-sm hover:bg-chat-fill-strong'
+const TRIGGER = 'px-2 py-1 rounded-chat-sm hover:bg-active'
 
 export const Triggers: Story = {
   render: () => (

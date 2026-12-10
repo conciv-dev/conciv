@@ -17,11 +17,11 @@ type MenuGroup = {id: string; label?: string; rows: MenuRow[]}
 
 type TriggerMenuItemContent = (item: RichTextFieldTriggerItem) => JSX.Element
 
-const BACK = 'w-full gap-1.5 min-h-11 px-2.5 text-chat-md text-chat-text-2'
+const BACK = 'w-full gap-1.5 min-h-11 px-2.5 text-chat-md color-muted'
 const BACK_LABEL = 'flex-1 text-start truncate'
 const ROW_LINE = 'flex items-start gap-2 min-w-0'
 const ROW_ICON = 'inline-flex shrink-0 items-center h-1lh'
-const ICON_TONE = {neutral: 'text-chat-text-2', 'chat-agent': 'text-chat-agent'}
+const ICON_TONE = {neutral: 'color-muted', faint: 'color-faint'}
 
 export type TriggerMenuController = {
   state: () => TriggerMenuState | null
@@ -55,7 +55,7 @@ export function triggerPopupAttributes(menu: TriggerMenuController): Record<stri
   const activeOption = listbox?.activeOptionId()
   return {
     'aria-haspopup': 'listbox',
-    'aria-expanded': menu.state() !== null ? 'true' : 'false',
+    'aria-autocomplete': 'list',
     ...(listbox ? {'aria-controls': listbox.listboxId} : {}),
     ...(activeOption ? {'aria-activedescendant': activeOption} : {}),
   }

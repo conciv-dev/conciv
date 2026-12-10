@@ -26,6 +26,11 @@
       "import": "./dist/panel.js",
       "default": "./dist/panel.js"
     },
+    "./theme": {
+      "types": "./src/theme.ts",
+      "import": "./dist/theme.js",
+      "default": "./dist/theme.js"
+    },
     "./media": {
       "types": "./src/media.ts",
       "import": "./dist/media.js",
@@ -39,7 +44,8 @@
   },
   "scripts": {
     "build": "tsdown",
-    "typecheck": "tsc -p tsconfig.json --noEmit"
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
   },
   "dependencies": {
     "@unocss/preset-typography": "^66.13.0",
@@ -50,12 +56,16 @@
     "@types/node": "catalog:",
     "tsdown": "catalog:",
     "typescript": "catalog:",
-    "unocss": "catalog:"
+    "unocss": "catalog:",
+    "vitest": "catalog:"
   },
   "peerDependencies": {
     "unocss": "^66.7.2"
   },
   "engines": {
     "node": ">=22.19.0"
+  },
+  "conciv": {
+    "testBudget": 1
   }
 }

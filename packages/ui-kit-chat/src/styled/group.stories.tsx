@@ -9,12 +9,12 @@ export default meta
 type Story = StoryObj
 
 function Card(props: {name: string}): JSX.Element {
-  return <div class="text-[0.75rem] px-2 py-1 [color:var(--chat-text)]">{props.name}</div>
+  return <div class="text-[0.75rem] color-base px-2 py-1">{props.name}</div>
 }
 
 export const CollapsedThenExpand: Story = {
   render: () => (
-    <div class="p-3 w-96 [background:var(--chat-bg)]">
+    <div class="p-3 bg-secondary w-96">
       <Group.Root>
         <Group.Trigger icon={<Wrench size={14} />} label="tool call" count={3} />
         <Group.Content class="pt-2">
@@ -38,7 +38,7 @@ export const CollapsedThenExpand: Story = {
 
 export const SingularLabelOpen: Story = {
   render: () => (
-    <div class="p-3 w-96 [background:var(--chat-bg)]">
+    <div class="p-3 bg-secondary w-96">
       <Group.Root defaultOpen>
         <Group.Trigger icon={<Wrench size={14} />} label="tool call" count={1} />
         <Group.Content class="pt-2">
@@ -57,7 +57,7 @@ export const SingularLabelOpen: Story = {
 
 export const Streaming: Story = {
   render: () => (
-    <div class="p-3 w-96 [background:var(--chat-bg)]">
+    <div class="p-3 bg-secondary w-96">
       <Group.Root streaming autoOpen>
         <Group.Trigger icon={<Wrench size={14} />} label="Working…" />
         <Group.Content class="pt-2">

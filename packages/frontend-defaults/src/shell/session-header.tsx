@@ -38,7 +38,7 @@ import {PositionMenu} from './panel/position-menu.js'
 
 const sessionRoute = getRouteApi('/panel/_authed/$sessionId')
 
-const RAIL = 'relative flex flex-col shrink-0 gap-2.5 p-3 border-be border-chat-line-soft'
+const RAIL = 'relative flex flex-col shrink-0 gap-2.5 p-3 border-be border-base'
 const RAIL_MOVABLE = 'touch-none cursor-grab active:cursor-grabbing'
 const TOOLBAR = 'flex items-center gap-1 h-8 pe-1.5'
 const LIGHTS = 'flex items-center gap-2 ps-2.5 pe-2.5'
@@ -46,19 +46,19 @@ const LIGHT =
   '!size-3.5 shrink-0 !p-0 border-0 !rounded-chat-pill cursor-pointer focus-ring trans-color-bg hover:opacity-80'
 const TOOLBAR_FILL = 'flex-1 min-w-0 flex justify-center'
 const ROW_FAILED = 'Couldn’t load this session'
-const PRESSED = 'aria-expanded:bg-chat-fill-strong aria-expanded:text-chat-text-hi'
-const CURRENT = 'aria-current:bg-chat-fill-strong aria-current:text-chat-text-hi'
+const PRESSED = 'aria-expanded:bg-active aria-expanded:color-base'
+const CURRENT = 'aria-current:bg-active aria-current:color-base'
 const RAIL_MENU_CONTENT = 'p-2 w-72 optical-inset-1.25 cursor-auto'
 const RAIL_MENU_CONTENT_STYLE = {
-  background: 'var(--chat-bg)',
-  'border-color': 'var(--chat-line)',
+  background: 'var(--chat-canvas)',
+  'border-color': 'var(--chat-border)',
   'border-radius': 'var(--chat-radius-md)',
 }
 const RAIL_MENU_LABEL =
-  'font-chat-mono text-chat-micro leading-inherit uppercase tracking-widest text-chat-microlabel block px-optical-inset py-0.5'
-const RAIL_MENU_SEPARATOR = 'w-full border-chat-line-soft'
+  'font-chat-mono text-chat-micro leading-inherit uppercase tracking-widest color-faint block px-optical-inset py-0.5'
+const RAIL_MENU_SEPARATOR = 'w-full border-base'
 const RAIL_MENU_ROW =
-  '!justify-start !pad-optical-2.25 rounded-chat-sm text-chat-base leading-inherit text-chat-text-2 w-full text-start focus-ring trans-color-bg hover:bg-chat-fill hover:text-chat-text-hi disabled:opacity-40 disabled:cursor-default'
+  '!justify-start !pad-optical-2.25 rounded-chat-sm text-chat-base leading-inherit color-muted w-full text-start focus-ring trans-color-bg hover:bg-hover hover:color-base disabled:opacity-40 disabled:cursor-default'
 
 const POP_OUT_LOST_KEY = 'pop-out-lost'
 
@@ -90,16 +90,16 @@ function TrafficLights(props: {popOut: ReturnType<typeof usePopOut>}): JSX.Eleme
     <span class={LIGHTS}>
       <Show
         when={settings.surface !== 'dock'}
-        fallback={<span class={`${LIGHT} !bg-chat-danger opacity-40`} aria-hidden="true" />}
+        fallback={<span class={`${LIGHT} !bg-error opacity-40`} aria-hidden="true" />}
       >
         <TooltipIconButton
           tooltip="Close chat"
           side="bottom"
-          class={`${LIGHT} !bg-chat-danger`}
+          class={`${LIGHT} !bg-error`}
           onClick={() => panelChrome.close()}
         />
       </Show>
-      <TooltipIconButtonSlot tooltip="Pop out" side="bottom" class={`${LIGHT} !bg-chat-warn`}>
+      <TooltipIconButtonSlot tooltip="Pop out" side="bottom" class={`${LIGHT} !bg-warning`}>
         {(triggerProps) => <Link {...props.popOut.link()} {...triggerProps({onClick: props.popOut.click})} />}
       </TooltipIconButtonSlot>
     </span>

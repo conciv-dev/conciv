@@ -1,20 +1,30 @@
 import {fileURLToPath} from 'node:url'
 import {renderPluginContractDoc, renderSkinContractDoc} from './contract-docs.ts'
-import {anchorEntries, declarationBlock, renderSkinCss} from '../skin-contract.ts'
+import {anchorEntries, renderRule, skinSelectors, type Skin} from '../skin-contract.ts'
 import {DERIVED_TOKENS} from '../derived-tokens.ts'
-import {BASE_SKIN, OVERLAY_SKINS} from './generated-skins.ts'
+import {ALL_SKINS, BASE_SKIN, OVERLAY_SKINS} from './generated-skins.ts'
+import {textStepEntries} from './text-step.ts'
+
+const ROOT_SELECTORS = [':host', ':root']
 
 const SCHEME_RULES = ['.light {\n  color-scheme: light;\n}', '.dark {\n  color-scheme: dark;\n}'].join('\n\n')
 
-function renderBaseTokensCss(): string {
-  const anchors = anchorEntries(BASE_SKIN).map(([name, value]): [string, string] => [name, value])
-  const derived = Object.entries(DERIVED_TOKENS).map(([name, def]): [string, string] => [name, def.value])
-  const root = `:host,\n:root {\n  color-scheme: light dark;\n${declarationBlock([...anchors, ...derived])}\n}`
-  return `${root}\n\n${SCHEME_RULES}\n`
+function sharedEntries(): [string, string][] {
+  return Object.entries(DERIVED_TOKENS).map(([name, def]): [string, string] => [name, def.value])
+}
+
+function skinEntries(skin: Skin): [string, string][] {
+  return [...anchorEntries(skin), ...textStepEntries(skin)]
 }
 
 function renderTokensCss(): string {
-  return [renderBaseTokensCss(), ...OVERLAY_SKINS.map(renderSkinCss)].join('\n')
+  const rules = [
+    `${ROOT_SELECTORS.join(',\n')} {\n  color-scheme: light dark;\n}\n`,
+    renderRule([...ROOT_SELECTORS, ...skinSelectors(BASE_SKIN)], skinEntries(BASE_SKIN)),
+    ...OVERLAY_SKINS.map((skin) => renderRule(skinSelectors(skin), skinEntries(skin))),
+    renderRule([...ROOT_SELECTORS, ...ALL_SKINS.flatMap(skinSelectors)], sharedEntries()),
+  ]
+  return `${rules.join('\n')}\n${SCHEME_RULES}\n`
 }
 
 export type GeneratedOutput = {path: string; label: string; content: string}

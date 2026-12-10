@@ -149,9 +149,9 @@ function makeToolViewCtx(deps: ToolViewCtxDeps): ToolViewCtx {
   }
 }
 
-const OVERLAY = 'absolute inset-inline-0 top-0 z-1 flex flex-col gap-2 px-chat-inset py-2.5 bg-chat-bg'
+const OVERLAY = 'absolute inset-inline-0 top-0 z-1 flex flex-col gap-2 px-chat-inset py-2.5 bg-secondary'
 const DEFERRED = 'anim-msg animate-delay-200 animate-fill-mode-backwards'
-const FAILED = 'flex items-center gap-2 text-chat-danger text-chat-sm leading-inherit'
+const FAILED = 'flex items-center gap-2 color-error text-chat-sm leading-inherit'
 
 function createOlderMessages(sessionId: string, chat: ChatSession) {
   const load = useMutation(() => ({
@@ -318,16 +318,16 @@ function sentByAgent(content: string | SendContent): SendContent {
 const THREAD_COMPONENTS = {SystemMessage: SyntheticNotice}
 
 const ABOVE_COMPOSER =
-  'flex flex-row flex-wrap items-center min-h-0 shrink max-h-40 overflow-y-auto pe-chat-inset ps-chat-inset gap-x-2 bg-chat-queue-bg shadow-chat-hairline-top text-chat-text-3 font-chat-mono text-chat-xs leading-snug'
+  'flex flex-row flex-wrap items-center min-h-0 shrink max-h-40 overflow-y-auto pe-chat-inset ps-chat-inset gap-x-2 bg-sunken shadow-chat-hairline-top color-faint font-chat-mono text-chat-xs leading-snug'
 const STATUS_TEXTS =
-  'flex flex-row flex-wrap items-center min-w-0 py-2 empty:hidden *:not-first:before:content-middot *:not-first:before:px-1 *:not-first:before:text-chat-separator'
+  'flex flex-row flex-wrap items-center min-w-0 py-2 empty:hidden *:not-first:before:content-middot *:not-first:before:px-1 *:not-first:before:color-faint'
 const PILL_GROUP = 'flex flex-row flex-wrap items-center gap-1.5 min-w-0 py-2 empty:hidden'
 const NOW_ROW = 'shrink-0 self-stretch min-w-0'
 const HEADER_SLOT =
   'flex flex-row flex-wrap items-center gap-x-2 shrink-0 min-w-0 ps-chat-inset pe-chat-inset py-2 empty:hidden'
 const THINKING_TITLE = 'Thinking…'
 const RESPONDING_TITLE = 'Responding…'
-const HARNESS_LABEL = 'self-start ps-chat-gutter text-chat-micro leading-loose font-chat-mono text-chat-faint'
+const HARNESS_LABEL = 'self-start ps-chat-gutter text-chat-micro leading-loose font-chat-mono color-faint'
 const LOAD_FAILED = 'Couldn’t load this conversation'
 
 type ComposerApi = {

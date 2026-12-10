@@ -20,13 +20,13 @@ export const TRACE_LABEL_COLUMN = 'min-w-trace-label'
 
 const ROW = `${TRACE_LINE} ${TRACE_HOVER_INDENT}`
 export const PLAIN_ROW = `${ROW} w-full`
-export const FOLD_ROW = `group/row w-full text-start select-text cursor-pointer rounded-chat-sm trans-bg motion-reduce:transition-none hover:bg-chat-accent-08 disabled:cursor-default disabled:hover:bg-transparent ${FOCUS_INSET}`
+export const FOLD_ROW = `group/row w-full text-start select-text cursor-pointer rounded-chat-sm trans-bg motion-reduce:transition-none hover:bg-primary-soft disabled:cursor-default disabled:hover:bg-transparent ${FOCUS_INSET}`
 const MARK = 'text-cap-box select-none flex-none w-chat-mark text-center text-chat-xs leading-none font-chat-mono'
-const LABEL = `${TRACE_MICROLABEL} ${TRACE_LABEL_COLUMN} text-chat-microlabel`
-const RUN_LABEL = `${TRACE_MICROLABEL} ${TRACE_LABEL_COLUMN} text-chat-accent`
-const LEAD_ICON = 'flex-none text-chat-dim'
-const TARGET = 'text-cap-box flex-1 min-w-0 truncate text-chat-sm leading-none font-chat-mono text-chat-target'
-const RUN_TEXT = 'text-cap-box flex-1 min-w-0 truncate text-chat-md leading-none font-chat text-chat-text-2'
+const LABEL = `${TRACE_MICROLABEL} ${TRACE_LABEL_COLUMN} color-faint`
+const RUN_LABEL = `${TRACE_MICROLABEL} ${TRACE_LABEL_COLUMN} color-primary`
+const LEAD_ICON = 'flex-none color-faint'
+const TARGET = 'text-cap-box flex-1 min-w-0 truncate text-chat-sm leading-none font-chat-mono color-base'
+const RUN_TEXT = 'text-cap-box flex-1 min-w-0 truncate text-chat-md leading-none font-chat color-muted'
 const TAIL = 'flex-none ms-auto flex items-center gap-2'
 const META_SLOT = 'flex-none flex justify-end min-w-20 max-w-1/2 empty:hidden'
 const META = 'text-cap-box min-w-0 truncate text-chat-xs leading-none font-chat-mono'
@@ -34,26 +34,26 @@ export const BLOCK = `flex flex-col gap-1 min-w-0 ${TRACE_CONTENT_INDENT} ${RAIL
 export const ROW_ITEM = 'relative list-none min-w-0'
 export const FOLD_STACK = 'trace-fold min-w-0 w-full'
 const FOLD_SLOT = 'flex-none inline-flex w-3 justify-center'
-const FOLD_TURN = `${FOLD_SLOT} text-chat-affordance data-closed:-rotate-90 trans-op-rotate motion-reduce:transition-none`
+const FOLD_TURN = `${FOLD_SLOT} color-muted data-closed:-rotate-90 trans-op-rotate motion-reduce:transition-none`
 const FOLD = `${FOLD_TURN} opacity-0 group-hover/row:opacity-70 group-focus-visible/row:opacity-100 data-closed:opacity-70`
 const FOLD_SHOWN = `${FOLD_TURN} opacity-70 group-focus-visible/row:opacity-100`
 
 const RING =
-  'relative flex-none inline-flex items-center justify-center size-chat-mark rounded-full border-1.5 border-chat-accent'
-const RING_DOT = 'size-chat-mark-dot rounded-full bg-chat-accent shadow-chat-accent-glow anim-run-ring'
-const NOTE_GLYPH = `${MARK} text-chat-dim`
+  'relative flex-none inline-flex items-center justify-center size-chat-mark rounded-full border-1.5 border-primary'
+const RING_DOT = 'size-chat-mark-dot rounded-full bg-primary shadow-chat-accent-glow anim-run-ring'
+const NOTE_GLYPH = `${MARK} color-faint`
 
 type MarkFace = {glyph: string; label: string; tone: string}
 
 const SETTLED_FACES: Record<Exclude<ToolRowMark, 'run'>, MarkFace> = {
-  pass: {glyph: '✓', label: 'succeeded', tone: 'text-chat-success'},
-  warn: {glyph: '✓', label: 'completed with warnings', tone: 'text-chat-warn'},
+  pass: {glyph: '✓', label: 'succeeded', tone: 'color-success'},
+  warn: {glyph: '✓', label: 'completed with warnings', tone: 'color-warning'},
   fail: {glyph: '✕', label: 'failed', tone: OUTCOME_TONE.error.text},
   denied: {glyph: '⊘', label: 'denied', tone: OUTCOME_TONE.denied.text},
   cancelled: {glyph: '⊘', label: 'cancelled', tone: OUTCOME_TONE.cancelled.text},
 }
 
-const PENDING_FACE: MarkFace = {glyph: '·', label: 'pending', tone: 'text-chat-dim'}
+const PENDING_FACE: MarkFace = {glyph: '·', label: 'pending', tone: 'color-faint'}
 
 function markFace(mark: ToolRowMark): MarkFace {
   if (mark === 'run') return PENDING_FACE
@@ -66,8 +66,8 @@ function metaTone(mark: ToolRowMark, meta: string): string {
   if (mark === 'fail') return OUTCOME_TONE.error.text
   if (mark === 'denied' || mark === 'cancelled') return OUTCOME_TONE[mark].text
   const added = ADDED_COUNT.exec(meta)
-  if (added && Number(added[1]) > 0) return 'text-chat-success'
-  return 'text-chat-dim'
+  if (added && Number(added[1]) > 0) return 'color-success'
+  return 'color-faint'
 }
 
 export function TraceMark(props: {mark: ToolRowMark}): JSX.Element {
@@ -183,7 +183,7 @@ export function TraceRunRow(props: {
       <span class={RUN_LABEL}>{local.label}</span>
       <TruncatedText class={RUN_TEXT} text={local.text} />
       <TraceTail>
-        {local.meta ? <TruncatedText class={`${META} text-chat-dim`} text={local.meta ?? ''} /> : undefined}
+        {local.meta ? <TruncatedText class={`${META} color-faint`} text={local.meta ?? ''} /> : undefined}
       </TraceTail>
     </>
   )

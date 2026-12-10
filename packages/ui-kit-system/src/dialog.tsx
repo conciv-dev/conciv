@@ -8,13 +8,13 @@ import {LayerPortal} from './layer-portal.js'
 
 const TOP_LAYER = 'z-2147483647'
 const LAYER = `fixed ${TOP_LAYER}`
-const BACKDROP = 'fixed inset-0 z-2147483646 bg-chat-backdrop data-open:anim-backdrop-in data-closed:anim-backdrop-out'
+const BACKDROP = 'fixed inset-0 z-2147483646 bg-backdrop data-open:anim-backdrop-in data-closed:anim-backdrop-out'
 const POSITIONER = `fixed inset-0 ${TOP_LAYER} flex items-start justify-center p-4 overflow-y-auto`
 const CONTENT_BASE =
-  'my-auto max-w-viewport rounded-chat-surface-lg bg-chat-panel text-chat-text font-chat font-normal text-chat-body leading-chat border border-chat-line shadow-chat-lg overflow-hidden focus-visible:outline-none data-open:anim-presence-in data-closed:anim-presence-out'
+  'my-auto max-w-viewport rounded-chat-surface-lg bg-base color-base font-chat font-normal text-chat-body leading-chat border border-base shadow-lg overflow-hidden focus-visible:outline-none data-open:anim-presence-in data-closed:anim-presence-out'
 const SHELL = 'flex flex-col min-h-0 max-h-viewport'
 const HEADER = 'shrink-0 px-4 pt-4 flex items-center gap-2'
-const TITLE = 'text-chat-text-hi text-sm font-semibold margin-reset flex-1 min-w-0'
+const TITLE = 'color-base text-sm font-semibold margin-reset flex-1 min-w-0'
 const BODY = 'flex-1 min-h-0 min-w-0 p-4 overflow-x-auto overflow-y-auto'
 const FOOTER = 'shrink-0 px-4 pb-4'
 const CONTENT_SIZE = {

@@ -4,51 +4,63 @@
 
 Plugin panels and views are components inside the widget's surface, not owners of its look. Style exclusively through the tokens and utilities below and your plugin renders correctly under every skin and colour scheme with no per-skin work.
 
-There is no per-plugin theme override. If you need a bespoke colour, derive it locally from a public token:
+> The color token set is closed. Use only the tokens in the token table. Do not add, rename, split or remove a token, or define a local color (`--my-color`, `color-mix()` of your own, a hex value, a `/NN` transparency) without the maintainer's explicit OK in the conversation. If no token fits, stop and ask; never invent one.
 
-```css
-.my-plugin-card {
-  --my-card-tint: color-mix(in oklch, var(--chat-accent) 12%, transparent);
-  background: var(--my-card-tint);
-  border: 1px solid var(--chat-line);
-  border-radius: var(--chat-radius-md);
-  color: var(--chat-text);
-}
-```
+There is no per-plugin theme override. Never key off a skin class: `.chat-skin-terminal` and friends are an internal application mechanism, not a selector surface.
 
-Never key off a skin class: `.chat-skin-terminal` and friends are an internal application mechanism, not a selector surface.
+## Colour tokens
 
-## Stable tokens
-
-These resolve under every skin. Colour tokens follow the active colour scheme on their own.
-
-### anchors
+The closed set: these 42 colours resolve under every skin and follow the active colour scheme on their own.
 
 | token | meaning |
 | --- | --- |
-| `--chat-panel` | Opaque panel body. The widget reads as this colour. |
-| `--chat-glass` | Translucent floating surface (menus, popovers, dialogs). |
-| `--chat-sunken` | Recessed surface for code blocks and read-only fields. |
-| `--chat-ground` | Deepest ground behind the panel body. |
-| `--chat-backdrop` | Modal scrim. Dark in both schemes by convention. |
-| `--chat-text` | Primary body ink. |
-| `--chat-text-hi` | Emphasis ink for headings and strong text. |
-| `--chat-text-2` | Secondary ink for labels and muted prose. |
-| `--chat-text-3` | Faint ink for metadata and timestamps. |
-| `--chat-fill` | Neutral fill layered over the panel. |
-| `--chat-fill-soft` | Lightest neutral fill. |
-| `--chat-fill-strong` | Strongest neutral fill, used for hover and active. |
-| `--chat-line` | Default hairline. |
-| `--chat-line-soft` | Quietest hairline, for internal dividers. |
-| `--chat-line-2` | Emphasised hairline, for focused and outer edges. |
-| `--chat-accent` | Brand accent. Drives links, focus rings and primary fills. |
-| `--chat-on-accent` | Ink placed on an accent fill. |
-| `--chat-danger` | Error ink and error borders. |
-| `--chat-success` | Success ink and success borders. |
-| `--chat-warn` | Warning ink and warning borders. |
-| `--chat-dim` | Base colour of the pending and thinking shimmer. |
+| `--chat-canvas` | What the thread and its content sit on. |
+| `--chat-surface` | Panel chrome: header, rail, status bar, settings. |
+| `--chat-raised` | Floating layers: menus, popovers, dialogs, tooltips. Translucent. |
+| `--chat-sunken` | Inset areas: code, tables, read-only fields, the queue. |
+| `--chat-backdrop` | Modal scrim. |
+| `--chat-text` | Body text. |
+| `--chat-text-secondary` | Labels, secondary prose, verbs, frame text. |
+| `--chat-text-muted` | Metadata, timestamps, microlabels, hints. |
+| `--chat-accent` | Brand accent: icons and solid fills; the focus ring takes `chat-accent-focus` and a selected edge `chat-accent-edge`. Never text. |
+| `--chat-danger` | Error: icons, solid fills and the border of a field in error. Never text. |
+| `--chat-success` | Success: icons and solid fills. Never text. |
+| `--chat-warn` | Warning: icons and solid fills. Never text. |
+| `--chat-on-color` | Text and icons on any solid status fill. |
+| `--chat-syntax-function` | Function names in code. |
+| `--chat-syntax-constant` | Constants, links, and ANSI blue and cyan in code. |
 | `--chat-shadow-sm` | Tight elevation for small controls. |
 | `--chat-shadow-lg` | Wide elevation for floating surfaces. |
+| `--chat-accent-text` | Text in the accent color: links, code keywords, accent labels and badge text on `bg-primary-soft`. Generated from the anchor; a skin never sets it. |
+| `--chat-danger-text` | Text in the danger color: error messages, deleted lines and badge text on `bg-error-soft`. Generated from the anchor; a skin never sets it. |
+| `--chat-success-text` | Text in the success color: code strings, inserted lines, success labels and badge text on `bg-success-soft`. Generated from the anchor; a skin never sets it. |
+| `--chat-warn-text` | Text in the warn color: warnings, permission labels and badge text on `bg-warning-soft`. Generated from the anchor; a skin never sets it. |
+| `--chat-fill` | Hover on a row or button. |
+| `--chat-fill-strong` | Pressed, selected, active. |
+| `--chat-border` | Every default edge and divider: cards, tables, code blocks, separators, rails. |
+| `--chat-border-strong` | Emphasized edges: hovered fields, rail glyphs, perforation. |
+| `--chat-border-control` | The edge of an input, checkbox, radio or switch track: anything you must find to use it. |
+| `--chat-accent-hover` | A solid accent fill on hover: darker in light, lighter in dark, so color-inverted text only gains contrast. |
+| `--chat-danger-hover` | A solid danger fill on hover: darker in light, lighter in dark, so color-inverted text only gains contrast. |
+| `--chat-success-hover` | A solid success fill on hover: darker in light, lighter in dark, so color-inverted text only gains contrast. |
+| `--chat-warn-hover` | A solid warn fill on hover: darker in light, lighter in dark, so color-inverted text only gains contrast. |
+| `--chat-accent-soft` | Tinted accent background, and text selection. |
+| `--chat-danger-soft` | Tinted error background. |
+| `--chat-success-soft` | Tinted success background. |
+| `--chat-warn-soft` | Tinted warning background. |
+| `--chat-accent-edge` | An active, selected or focused edge. |
+| `--chat-danger-edge` | An active, selected or focused edge. |
+| `--chat-success-edge` | An active, selected or focused edge. |
+| `--chat-warn-edge` | An active, selected or focused edge. |
+| `--chat-accent-focus` | The focus outline. |
+| `--chat-danger-focus` | The focus outline. |
+| `--chat-success-focus` | The focus outline. |
+| `--chat-warn-focus` | The focus outline. |
+
+## Other tokens
+
+| token | meaning |
+| --- | --- |
 | `--chat-font` | Body font stack. |
 | `--chat-font-display` | Display font stack for titles and rails. |
 | `--chat-mono` | Monospace font stack for code, paths and terminals. |
@@ -66,100 +78,61 @@ These resolve under every skin. Colour tokens follow the active colour scheme on
 | `--chat-duration-normal` | Default duration for a state change. |
 | `--chat-duration-slow` | Longer duration for a feedback effect that should stay readable. |
 | `--chat-space` | Spacing base unit of the conversation surfaces (thread and composer). Stay within roughly 8% of 0.25rem; text sizes ride the font scale and do not shrink with it. |
-
-### derived
-
-| token | meaning |
-| --- | --- |
-| `--chat-accent-hi` | accent hover, mixed toward black on light and toward white on dark |
-| `--chat-accent-link` | accent links |
-| `--chat-accent-08` | accent tint 8% |
-| `--chat-accent-20` | accent tint 20% |
-| `--chat-accent-line` | accent border |
-| `--chat-panel-sunk` | deepest field bg |
-| `--chat-agent` | fixed agent hue (teal), darkened toward the ink anchor on light |
-| `--chat-danger-line` | error border |
-| `--chat-duration-fast` | quick feedback duration for hover and press, three fifths of the normal duration |
-| `--chat-show-delay` | how long a loader waits before it shows, so work that settles sooner shows none |
-| `--chat-shadow` | elevation |
-| `--chat-shadow-hover` | elevation hover |
+| `--chat-duration-fast` | Quick feedback duration for hover and press, three fifths of the normal duration. |
+| `--chat-show-delay` | How long a loader waits before it shows, so work that settles sooner shows none. |
+| `--chat-shadow` | Resting elevation for a card or control. |
+| `--chat-shadow-hover` | Raised elevation for a hovered card or control. |
 
 ## Stable utilities
 
 ### colours
 
-Used as `bg-*`, `text-*`, `border-*`.
+Used as written; a status colour (`primary`, `error`, `success`, `warning`) also takes `border-`, `ring-`, `outline-`, `fill-` and `stroke-`.
 
 | name | resolves to |
 | --- | --- |
-| `chat-accent` | `var(--chat-accent)` |
-| `chat-accent-hi` | `var(--chat-accent-hi)` |
-| `chat-accent-link` | `var(--chat-accent-link)` |
-| `chat-accent-08` | `var(--chat-accent-08)` |
-| `chat-accent-20` | `var(--chat-accent-20)` |
-| `chat-accent-line` | `var(--chat-accent-line)` |
-| `chat-panel` | `var(--chat-panel)` |
-| `chat-panel-sunk` | `var(--chat-panel-sunk)` |
-| `chat-glass` | `var(--chat-glass)` |
-| `chat-fill` | `var(--chat-fill)` |
-| `chat-fill-soft` | `var(--chat-fill-soft)` |
-| `chat-fill-strong` | `var(--chat-fill-strong)` |
-| `chat-sunken` | `var(--chat-sunken)` |
-| `chat-text` | `var(--chat-text)` |
-| `chat-text-hi` | `var(--chat-text-hi)` |
-| `chat-text-2` | `var(--chat-text-2)` |
-| `chat-text-3` | `var(--chat-text-3)` |
-| `chat-on-accent` | `var(--chat-on-accent)` |
-| `chat-agent` | `var(--chat-agent)` |
-| `chat-danger` | `var(--chat-danger)` |
-| `chat-danger-line` | `var(--chat-danger-line)` |
-| `chat-success` | `var(--chat-success)` |
-| `chat-warn` | `var(--chat-warn)` |
-| `chat-dim` | `var(--chat-dim)` |
-| `chat-line` | `var(--chat-line)` |
-| `chat-line-2` | `var(--chat-line-2)` |
-| `chat-line-soft` | `var(--chat-line-soft)` |
-| `chat-read` | `color-mix(in oklch, var(--chat-accent) 30%, var(--chat-agent))` |
-| `chat-danger-10` | `color-mix(in oklch, var(--chat-danger) 10%, transparent)` |
-| `chat-danger-14` | `color-mix(in oklch, var(--chat-danger) 14%, transparent)` |
-| `chat-success-18` | `color-mix(in oklch, var(--chat-success) 18%, transparent)` |
-| `chat-warn-20` | `color-mix(in oklch, var(--chat-warn) 20%, transparent)` |
-| `chat-panel-60` | `color-mix(in srgb, var(--chat-panel) 60%, transparent)` |
-| `chat-status-running` | `var(--chat-status-running)` |
-| `chat-status-waiting` | `var(--chat-status-waiting)` |
-| `chat-status-failed` | `var(--chat-status-failed)` |
-| `chat-status-done` | `var(--chat-status-done)` |
-| `chat-on-status` | `var(--chat-on-status)` |
-| `chat-glyph` | `var(--chat-glyph)` |
-| `chat-target` | `var(--chat-target)` |
-| `chat-summary` | `var(--chat-summary)` |
-| `chat-prompt` | `var(--chat-prompt)` |
-| `chat-body-settled` | `var(--chat-body-settled)` |
-| `chat-action` | `var(--chat-action)` |
-| `chat-mono-lift` | `var(--chat-mono-lift)` |
-| `chat-microlabel` | `var(--chat-microlabel)` |
-| `chat-faint` | `var(--chat-faint)` |
-| `chat-hint` | `var(--chat-hint)` |
-| `chat-separator` | `var(--chat-separator)` |
-| `chat-affordance` | `var(--chat-affordance)` |
-| `chat-queue-bg` | `var(--chat-queue-bg)` |
-| `chat-frame-bg` | `var(--chat-frame-bg)` |
-| `chat-frame-line` | `var(--chat-frame-line)` |
-| `chat-frame-line-error` | `var(--chat-frame-line-error)` |
-| `chat-frame-text` | `var(--chat-frame-text)` |
-| `chat-frame-text-error` | `var(--chat-frame-text-error)` |
-| `chat-perm-bg` | `var(--chat-perm-bg)` |
-| `chat-perm-line` | `var(--chat-perm-line)` |
-| `chat-perm-chip-bg` | `var(--chat-perm-chip-bg)` |
-| `chat-perm-label` | `var(--chat-perm-label)` |
-| `chat-perm-path` | `var(--chat-perm-path)` |
-| `chat-rail-bg` | `var(--chat-rail-bg)` |
-| `chat-statusbar-bg` | `var(--chat-statusbar-bg)` |
-| `chat-ground` | `var(--chat-ground)` |
-| `chat-bg` | `var(--chat-bg)` |
-| `chat-backdrop` | `var(--chat-backdrop)` |
-| `chat-perforation` | `var(--chat-perforation)` |
-| `chat-selection-bg` | `var(--chat-selection-bg)` |
+| `bg-primary` | `var(--chat-accent)` |
+| `bg-primary-hover` | `var(--chat-accent-hover)` |
+| `bg-primary-soft` | `var(--chat-accent-soft)` |
+| `bg-primary-edge` | `var(--chat-accent-edge)` |
+| `bg-primary-focus` | `var(--chat-accent-focus)` |
+| `bg-error` | `var(--chat-danger)` |
+| `bg-error-hover` | `var(--chat-danger-hover)` |
+| `bg-error-soft` | `var(--chat-danger-soft)` |
+| `bg-error-edge` | `var(--chat-danger-edge)` |
+| `bg-error-focus` | `var(--chat-danger-focus)` |
+| `bg-success` | `var(--chat-success)` |
+| `bg-success-hover` | `var(--chat-success-hover)` |
+| `bg-success-soft` | `var(--chat-success-soft)` |
+| `bg-success-edge` | `var(--chat-success-edge)` |
+| `bg-success-focus` | `var(--chat-success-focus)` |
+| `bg-warning` | `var(--chat-warn)` |
+| `bg-warning-hover` | `var(--chat-warn-hover)` |
+| `bg-warning-soft` | `var(--chat-warn-soft)` |
+| `bg-warning-edge` | `var(--chat-warn-edge)` |
+| `bg-warning-focus` | `var(--chat-warn-focus)` |
+| `bg-base` | `var(--chat-surface)` |
+| `bg-secondary` | `var(--chat-canvas)` |
+| `bg-raised` | `var(--chat-raised)` |
+| `bg-sunken` | `var(--chat-sunken)` |
+| `bg-hover` | `var(--chat-fill)` |
+| `bg-active` | `var(--chat-fill-strong)` |
+| `bg-backdrop` | `var(--chat-backdrop)` |
+| `color-base` | `var(--chat-text)` |
+| `color-muted` | `var(--chat-text-secondary)` |
+| `color-faint` | `var(--chat-text-muted)` |
+| `color-inverted` | `var(--chat-on-color)` |
+| `border-base` | `var(--chat-border)` |
+| `border-strong` | `var(--chat-border-strong)` |
+| `border-control` | `var(--chat-border-control)` |
+| `color-primary` | `var(--chat-accent-text)` |
+| `text-primary` | `var(--chat-accent-text)` |
+| `color-error` | `var(--chat-danger-text)` |
+| `text-error` | `var(--chat-danger-text)` |
+| `color-success` | `var(--chat-success-text)` |
+| `text-success` | `var(--chat-success-text)` |
+| `color-warning` | `var(--chat-warn-text)` |
+| `text-warning` | `var(--chat-warn-text)` |
 
 ### radii
 

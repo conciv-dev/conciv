@@ -21,7 +21,7 @@ type Story = StoryObj
 
 function UserMessage(): JSX.Element {
   return (
-    <Message.Root class="text-chat-on-accent px-3 py-1.5 rounded-chat-surface-md bg-chat-accent self-end">
+    <Message.Root class="color-inverted px-3 py-1.5 rounded-chat-surface-md bg-primary self-end">
       <Message.Parts />
     </Message.Root>
   )
@@ -29,7 +29,7 @@ function UserMessage(): JSX.Element {
 
 function AssistantMessage(): JSX.Element {
   return (
-    <Message.Root class="text-chat-text self-start">
+    <Message.Root class="color-base self-start">
       <Message.Parts />
     </Message.Root>
   )
@@ -48,10 +48,10 @@ function ComposerApp(): JSX.Element {
         </Thread.Viewport>
         <Composer.Root class="flex gap-2 items-end">
           <Composer.Input placeholder="Message…" class="flex-1" aria-label="Message" />
-          <Composer.Send class="text-[0.8125rem] text-chat-on-accent leading-5 px-3 py-1.5 rounded-chat-surface-md bg-chat-accent disabled:opacity-40">
+          <Composer.Send class="text-[0.8125rem] color-inverted leading-5 px-3 py-1.5 rounded-chat-surface-md bg-primary disabled:opacity-40">
             Send
           </Composer.Send>
-          <Composer.Cancel class="text-[0.8125rem] text-chat-text leading-5 px-3 py-1.5 rounded-chat-surface-md bg-chat-fill-strong">
+          <Composer.Cancel class="text-[0.8125rem] color-base leading-5 px-3 py-1.5 rounded-chat-surface-md bg-active">
             Stop
           </Composer.Cancel>
         </Composer.Root>
@@ -93,10 +93,10 @@ function CancelApp(props: {onCancel: () => void}): JSX.Element {
       <ComposerHandlersProvider value={handlers}>
         <Composer.Root class="flex gap-2 items-end">
           <Composer.Input placeholder="Message…" class="flex-1" aria-label="Message" />
-          <Composer.Send class="text-[0.8125rem] text-chat-on-accent leading-5 px-3 py-1.5 rounded-chat-surface-md bg-chat-accent disabled:opacity-40">
+          <Composer.Send class="text-[0.8125rem] color-inverted leading-5 px-3 py-1.5 rounded-chat-surface-md bg-primary disabled:opacity-40">
             Send
           </Composer.Send>
-          <Composer.Cancel class="text-[0.8125rem] text-chat-text leading-5 px-3 py-1.5 rounded-chat-surface-md bg-chat-fill-strong">
+          <Composer.Cancel class="text-[0.8125rem] color-base leading-5 px-3 py-1.5 rounded-chat-surface-md bg-active">
             Stop
           </Composer.Cancel>
         </Composer.Root>
@@ -151,9 +151,9 @@ function QueueApp(): JSX.Element {
       <div class="flex flex-col gap-1">
         <Composer.Queue>
           {() => (
-            <div class="text-[0.75rem] text-chat-text-2 flex gap-2 items-center">
+            <div class="text-[0.75rem] color-muted flex gap-2 items-center">
               <QueueItem.Text class="flex-1" />
-              <QueueItem.Remove class="text-chat-text-3">×</QueueItem.Remove>
+              <QueueItem.Remove class="color-faint">×</QueueItem.Remove>
             </div>
           )}
         </Composer.Queue>

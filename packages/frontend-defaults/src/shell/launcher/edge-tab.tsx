@@ -17,7 +17,7 @@ const NEEDS_YOU: Record<Intl.LDMLPluralRule, string> = {
 }
 
 export const EDGE_TAB_BUTTON =
-  'group inline-flex items-center justify-center svg:block svg:shrink-0 cursor-pointer trans-press press-scale rounded-chat-surface-md bg-chat-accent text-chat-on-accent hover:bg-chat-accent-hi'
+  'group inline-flex items-center justify-center svg:block svg:shrink-0 cursor-pointer trans-press press-scale rounded-chat-surface-md bg-primary color-inverted hover:bg-primary-hover'
 export const EDGE_TAB_RING = {own: 'focus-ring', onLabel: 'focus-visible:outline-none'}
 const EDGE_CHEVRON: Record<TriggerEdge, string> = {
   left: 'size-3',
@@ -27,12 +27,12 @@ const EDGE_CHEVRON: Record<TriggerEdge, string> = {
 }
 const EDGE_SPINNER = 'size-3 anim-tool-spin'
 const EDGE_COUNT =
-  'inline-flex min-w-3.5 items-center justify-center rounded-chat-pill bg-chat-panel text-chat-accent pad-optical-1 font-chat text-chat-micro font-semibold tabular-nums'
+  'inline-flex min-w-3.5 items-center justify-center rounded-chat-pill bg-base color-primary pad-optical-1 font-chat text-chat-micro font-semibold tabular-nums'
 const EDGE_COUNT_DIGITS = 'block text-cap-box'
 const EDGE_LOCK_SHOWN = 'edge-lock-track edge-lock-shown'
 const EDGE_LOCK_GONE = 'edge-lock-track edge-lock-gone'
 const EDGE_LOCK_CELL = 'min-h-0 min-w-0 overflow-hidden'
-const EDGE_LOCK_BADGE = 'flex size-4 items-center justify-center rounded-chat-pill bg-chat-panel text-chat-warn'
+const EDGE_LOCK_BADGE = 'flex size-4 items-center justify-center rounded-chat-pill bg-base color-warning'
 const EDGE_LOCK_GAP: Record<TriggerEdge, string> = {
   left: 'block pb-1',
   right: 'block pb-1',
@@ -40,7 +40,7 @@ const EDGE_LOCK_GAP: Record<TriggerEdge, string> = {
   bottom: 'block pe-1',
 }
 const EDGE_LABEL =
-  'absolute inset-y-0 flex w-max min-w-full items-center justify-center font-chat text-chat-sm rounded-chat-surface-md bg-chat-accent pointer-events-none pointer-fine:group-hover:bg-chat-accent-hi pointer-fine:group-hover:shadow-chat-lg group-focus-visible:shadow-chat-lg edge-label-ring'
+  'absolute inset-y-0 flex w-max min-w-full items-center justify-center font-chat text-chat-sm rounded-chat-surface-md bg-primary pointer-events-none pointer-fine:group-hover:bg-primary-hover pointer-fine:group-hover:shadow-lg group-focus-visible:shadow-lg edge-label-ring'
 const EDGE_LABEL_AT: Record<EdgeLabelGrowth, string> = {right: 'left-0', left: 'right-0'}
 const EDGE_LABEL_GLYPH = 'icon-line flex shrink-0 items-center justify-center'
 const EDGE_LABEL_CELL = 'min-w-0 overflow-hidden'

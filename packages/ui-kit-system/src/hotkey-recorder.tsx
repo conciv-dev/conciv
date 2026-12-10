@@ -23,15 +23,15 @@ import {CAP_TEXT} from './cap-text.js'
 const ROW = 'flex items-center gap-2'
 const KEYS = 'flex items-center gap-1'
 const KBD =
-  'inline-grid place-items-center min-w-5.5 pad-optical-0.5 rounded-sm bg-chat-fill font-chat-mono text-chat-xs text-chat-text-hi border border-chat-line-2 border-b-2 leading-normal'
-const EMPTY = 'text-cap-box text-chat-sm text-chat-text-3'
-const PANEL = 'flex flex-col gap-2.5 p-3 rounded-chat-surface-md border border-chat-accent bg-chat-accent-08 anim-pop'
+  'inline-grid place-items-center min-w-5.5 pad-optical-0.5 rounded-sm bg-hover font-chat-mono text-chat-xs border border-strong border-b-2 leading-normal'
+const EMPTY = 'text-cap-box text-chat-sm color-faint'
+const PANEL = 'flex flex-col gap-2.5 p-3 rounded-chat-surface-md border border-transparent bg-primary-soft anim-pop'
 const CAPTURE =
-  'grid place-items-center pad-optical-3.25 rounded-chat-surface-sm border border-dashed border-chat-line-2 font-chat-mono text-chat-sm text-chat-text-hi focus-ring'
+  'grid place-items-center pad-optical-3.25 rounded-chat-surface-sm border border-dashed border-control font-chat-mono text-chat-sm color-base focus-ring'
 const MODIFIERS = 'flex items-center gap-1'
 const MODIFIER =
-  'inline-grid place-items-center min-w-8 pad-optical-1.75 rounded-chat-surface-sm bg-transparent border border-chat-line-2 font-chat-mono text-chat-xs text-chat-text-2 cursor-pointer trans-cbb focus-ring data-on:bg-chat-accent data-on:border-chat-accent data-on:text-chat-on-accent'
-const WARNING = 'flex items-start gap-1.5 text-chat-sm leading-snug text-chat-warn'
+  'inline-grid place-items-center min-w-8 pad-optical-1.75 rounded-chat-surface-sm bg-transparent border border-strong font-chat-mono text-chat-xs color-muted cursor-pointer trans-cbb focus-ring data-on:bg-primary data-on:border-primary data-on:color-inverted'
+const WARNING = 'flex items-start gap-1.5 text-chat-sm leading-snug color-warning'
 const ACTIONS = 'flex items-center justify-end gap-1.5'
 
 const MODIFIER_ORDER: CanonicalModifier[] = ['Meta', 'Control', 'Alt', 'Shift']
@@ -109,9 +109,9 @@ export function HotkeyRecorder(props: HotkeyRecorderProps): JSX.Element {
         if (event.key === 'Escape' && editing()) finish(undefined)
       }}
     >
-      <div class={ROW} classList={{'opacity-50': Boolean(disabled())}}>
+      <div class={ROW}>
         <Show when={local.value} fallback={<span class={EMPTY}>Not set</span>}>
-          {(value) => <Keys hotkey={value()} />}
+          {(value) => <Keys hotkey={value()} disabled={Boolean(disabled())} />}
         </Show>
         <Show when={editable()}>
           <Button
@@ -147,7 +147,7 @@ export function HotkeyRecorder(props: HotkeyRecorderProps): JSX.Element {
           >
             <Show
               when={state.draft}
-              fallback={<span class="text-cap-box text-chat-text-2">Press a shortcut. Esc cancels.</span>}
+              fallback={<span class="text-cap-box color-muted">Press a shortcut. Esc cancels.</span>}
             >
               {(draft) => <Keys hotkey={draft()} />}
             </Show>
@@ -192,14 +192,18 @@ export function HotkeyRecorder(props: HotkeyRecorderProps): JSX.Element {
   )
 }
 
-function Keys(props: {hotkey: string}): JSX.Element {
+function Keys(props: {hotkey: string; disabled?: boolean}): JSX.Element {
   const parts = () => formatForDisplay(props.hotkey, {parts: true})
   return (
     <span class={KEYS}>
       <span class="sr-only">{formatForDisplay(props.hotkey, {useSymbols: false})}</span>
       <For each={parts()}>
         {(part) => (
-          <kbd class={KBD} aria-hidden="true">
+          <kbd
+            class={KBD}
+            classList={{'color-base': !props.disabled, 'color-faint': props.disabled}}
+            aria-hidden="true"
+          >
             <span class={CAP_TEXT}>{part}</span>
           </kbd>
         )}

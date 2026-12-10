@@ -10,13 +10,6 @@
 
 :root,
 :host {
-  --chat-bg: light-dark(var(--chat-ground), var(--chat-panel));
-
-  --chat-prompt: light-dark(var(--chat-text), #c9c1c2);
-  --chat-body-settled: light-dark(var(--chat-text-2), #c2bcb9);
-  --chat-action: light-dark(var(--chat-text-2), #b0a9a9);
-  --chat-mono-lift: light-dark(var(--chat-text-3), #9a9391);
-
   --chat-inset-step: 5;
   --chat-inset-step-narrow: 2;
   --chat-trace-gutter: 18px;
@@ -25,43 +18,45 @@
   --chat-trace-clamp: 13rem;
   --chat-trace-clamp-tall: 20rem;
 
-  --shiki-foreground: light-dark(#26303f, #b9b2b0);
-  --shiki-background: light-dark(#f7f8fa, #121115);
-  --shiki-ansi-black: light-dark(#3f4650, #4a4548);
-  --shiki-ansi-green: light-dark(#15803d, #6fbf8b);
-  --shiki-ansi-red: light-dark(#b91c1c, #d98070);
-  --shiki-ansi-blue: light-dark(#1d4ed8, #c9a86a);
-  --shiki-ansi-yellow: light-dark(#a16207, #c9a86a);
-  --shiki-ansi-magenta: light-dark(#9b3d6b, #c9857f);
-  --shiki-ansi-cyan: light-dark(#0e7490, #8fb4b0);
-  --shiki-ansi-white: light-dark(#26303f, #ded8d4);
-  --shiki-ansi-bright-black: light-dark(#5b6675, #6b666b);
-  --shiki-ansi-bright-green: light-dark(#16a34a, #8fd6a6);
-  --shiki-ansi-bright-red: light-dark(#dc2626, #e59a8c);
-  --shiki-ansi-bright-blue: light-dark(#2563eb, #d8bd8a);
-  --shiki-ansi-bright-yellow: light-dark(#ca8a04, #d8bd8a);
-  --shiki-ansi-bright-magenta: light-dark(#b4457c, #d89d97);
-  --shiki-ansi-bright-cyan: light-dark(#0891b2, #a8ccc8);
-  --shiki-ansi-bright-white: light-dark(#0b0d10, #f0ebe8);
-  --shiki-token-keyword: light-dark(#9b3d6b, #c9857f);
-  --shiki-token-function: light-dark(#7a4a1f, #d8b48a);
-  --shiki-token-string: light-dark(#1f6b45, #8fb48c);
-  --shiki-token-string-expression: light-dark(#1f6b45, #8fb48c);
-  --shiki-token-constant: light-dark(#1f5a85, #9fb8d0);
-  --shiki-token-parameter: light-dark(#26303f, #b9b2b0);
-  --shiki-token-comment: light-dark(#5b6675, #8a8482);
-  --shiki-token-punctuation: light-dark(#5b6675, #8a8588);
-  --shiki-token-link: light-dark(#1d4ed8, #c9857f);
-  --shiki-token-inserted: light-dark(#15803d, #6fbf8b);
-  --shiki-token-deleted: light-dark(#b91c1c, #d98070);
-  --shiki-token-changed: light-dark(#a16207, #c9a86a);
+  --shiki-foreground: var(--chat-text);
+  --shiki-background: var(--chat-sunken);
+  --shiki-ansi-black: var(--chat-text-muted);
+  --shiki-ansi-green: var(--chat-success-text);
+  --shiki-ansi-red: var(--chat-danger-text);
+  --shiki-ansi-blue: var(--chat-syntax-constant);
+  --shiki-ansi-yellow: var(--chat-warn-text);
+  --shiki-ansi-magenta: var(--chat-accent-text);
+  --shiki-ansi-cyan: var(--chat-syntax-constant);
+  --shiki-ansi-white: var(--chat-text);
+  --shiki-ansi-bright-black: var(--chat-text-muted);
+  --shiki-ansi-bright-green: var(--chat-success-text);
+  --shiki-ansi-bright-red: var(--chat-danger-text);
+  --shiki-ansi-bright-blue: var(--chat-syntax-constant);
+  --shiki-ansi-bright-yellow: var(--chat-warn-text);
+  --shiki-ansi-bright-magenta: var(--chat-accent-text);
+  --shiki-ansi-bright-cyan: var(--chat-syntax-constant);
+  --shiki-ansi-bright-white: var(--chat-text);
+  --shiki-token-keyword: var(--chat-accent-text);
+  --shiki-token-function: var(--chat-syntax-function);
+  --shiki-token-string: var(--chat-success-text);
+  --shiki-token-string-expression: var(--chat-success-text);
+  --shiki-token-constant: var(--chat-syntax-constant);
+  --shiki-token-parameter: var(--chat-text);
+  --shiki-token-comment: var(--chat-text-muted);
+  --shiki-token-punctuation: var(--chat-text-muted);
+  --shiki-token-link: var(--chat-syntax-constant);
+  --shiki-token-inserted: var(--chat-success-text);
+  --shiki-token-deleted: var(--chat-danger-text);
+  --shiki-token-changed: var(--chat-warn-text);
 
-  --diffs-addition-color-override: var(--chat-success);
-  --diffs-deletion-color-override: var(--chat-danger);
-  --diffs-bg-addition-override: light-dark(color-mix(in oklch, var(--chat-success) 14%, var(--chat-bg)), #16241c);
-  --diffs-bg-deletion-override: light-dark(color-mix(in oklch, var(--chat-danger) 14%, var(--chat-bg)), #2a1a18);
-  --diffs-bg-addition-emphasis-override: color-mix(in oklch, var(--chat-success) 24%, transparent);
-  --diffs-bg-deletion-emphasis-override: color-mix(in oklch, var(--chat-danger) 24%, transparent);
+  --diffs-addition-color-override: var(--chat-success-text);
+  --diffs-deletion-color-override: var(--chat-danger-text);
+  --diffs-bg-addition-override: transparent;
+  --diffs-bg-deletion-override: transparent;
+  --diffs-bg-addition-number-override: var(--chat-success);
+  --diffs-bg-deletion-number-override: var(--chat-danger);
+  --diffs-bg-addition-emphasis-override: var(--chat-success-soft);
+  --diffs-bg-deletion-emphasis-override: var(--chat-danger-soft);
 
   --chat-text-xs: 0.6875rem;
   --chat-text-sm: 0.75rem;
@@ -70,42 +65,6 @@
   --chat-text-lg: 1rem;
   --chat-text-micro: 0.59375rem;
   --chat-focus: 0.125rem solid var(--chat-accent);
-
-  --chat-status-running: var(--chat-accent);
-  --chat-status-waiting: var(--chat-warn);
-  --chat-status-failed: var(--chat-danger);
-  --chat-status-done: var(--chat-success);
-  --chat-on-status: var(--chat-on-accent);
-
-  --chat-glyph: light-dark(rgba(15, 18, 24, 0.28), #5f595d);
-  --chat-target: light-dark(var(--chat-text-2), #ded8d4);
-  --chat-code: light-dark(var(--chat-text-2), var(--chat-accent-hi));
-  --chat-code-path: light-dark(#2c47c8, #c3d4fd);
-  --chat-summary: light-dark(var(--chat-text-2), #c4beba);
-  --chat-microlabel: light-dark(var(--chat-text-3), #6b666b);
-  --chat-faint: light-dark(var(--chat-text-3), #5f5a5f);
-  --chat-hint: light-dark(var(--chat-text-3), #5c575c);
-  --chat-separator: light-dark(var(--chat-glyph), #454145);
-  --chat-affordance: light-dark(var(--chat-text-2), #928c8c);
-  --chat-queue-bg: light-dark(var(--chat-sunken), #151418);
-
-  --chat-frame-bg: light-dark(var(--chat-sunken), #121115);
-  --chat-frame-line: light-dark(var(--chat-line), #262227);
-  --chat-frame-line-error: light-dark(var(--chat-danger-line), #4a2b28);
-  --chat-frame-text: light-dark(var(--chat-text-2), #9a9294);
-  --chat-frame-text-error: light-dark(var(--chat-danger), #d9a099);
-
-  --chat-perm-bg: light-dark(rgba(202, 138, 4, 0.08), #1a1712);
-  --chat-perm-line: light-dark(rgba(202, 138, 4, 0.35), #4a3d22);
-  --chat-perm-chip-bg: light-dark(rgba(202, 138, 4, 0.14), #2a2314);
-  --chat-perm-label: light-dark(#92620a, #c9a86a);
-  --chat-perm-path: light-dark(var(--chat-text), #d8bd8a);
-
-  --chat-rail-bg: light-dark(var(--chat-panel), #1b191d);
-  --chat-statusbar-bg: light-dark(var(--chat-panel), #141317);
-
-  --chat-selection-bg: light-dark(rgba(37, 99, 235, 0.25), #453739);
-  --chat-perforation: light-dark(var(--chat-line), var(--chat-line-2));
 }
 
 :root,
@@ -122,12 +81,12 @@
    through utility variants on the prose-chat shortcut. */
 .prose-chat :is(h1, h2, h3, h4, h5, h6),
 .prose-chat strong {
-  color: var(--chat-text-hi);
+  color: var(--chat-text);
 }
 
 .prose-chat :not(pre) > code {
   background: transparent;
-  color: var(--chat-code);
+  color: var(--chat-text);
   padding: 0;
   font-size: 12px;
 }
@@ -136,7 +95,7 @@
    the host opens files (`data-local-links` on the Streamdown root), the path and a local link take a
    pointer, the path underlines on hover and shows the kit's focus ring on keyboard focus; a path inside a link reads as that link's label. */
 .prose-chat :not(pre) > code[data-inline-code-kind='path'] {
-  color: var(--chat-code-path);
+  color: var(--chat-accent-text);
   transition: color var(--chat-duration-fast) var(--chat-ease);
 }
 
@@ -147,7 +106,7 @@
 
 .prose-chat[data-local-links] :not(pre) > code[data-inline-code-kind='path']:not(a > code):hover {
   text-decoration: underline;
-  text-decoration-color: color-mix(in oklch, var(--chat-code-path) 40%, transparent);
+  text-decoration-color: var(--chat-accent);
   text-underline-offset: 2px;
 }
 
@@ -172,13 +131,13 @@
 .prose-chat .chat-diagram {
   margin-block: calc(var(--chat-space) * 5);
   overflow-x: auto;
-  --pele-bg: var(--chat-bg);
+  --pele-bg: var(--chat-canvas);
   --pele-fg: var(--chat-text);
-  --pele-muted: var(--chat-text-2);
-  --pele-line: var(--chat-text-3);
+  --pele-muted: var(--chat-text-secondary);
+  --pele-line: var(--chat-text-muted);
   --pele-surface: var(--chat-fill-strong);
-  --pele-surface-alt: var(--chat-fill-soft);
-  --pele-border: var(--chat-line-2);
+  --pele-surface-alt: var(--chat-fill);
+  --pele-border: var(--chat-border-strong);
   --pele-accent: var(--chat-accent);
   --pele-error: var(--chat-danger);
   --pele-critical: var(--chat-danger);
@@ -216,7 +175,7 @@
 
 .chat-markdown-compact code {
   font-family: var(--chat-mono);
-  color: var(--chat-code);
+  color: var(--chat-text);
 }
 
 /* @pierre/diffs (tool-card code blocks) resolves its dual theme via CSS `color-scheme`, but sets

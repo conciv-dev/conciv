@@ -25,9 +25,9 @@ export type MentionFieldApi = {focus: () => void; clear: () => void; submit: () 
 type JsonNode = {type?: string; text?: string; attrs?: Record<string, unknown>; content?: JsonNode[]}
 
 const EDITOR =
-  'min-h-7 max-h-32 overflow-auto bg-chat-sunken text-chat-md text-chat-text rounded-chat-surface-md border border-chat-line px-2 py-1.5 outline-none focus-within:border-chat-accent-line'
-const MENTION = 'text-chat-accent-hi bg-chat-accent-08 rounded-chat-surface-sm px-0.5'
-const PLACEHOLDER = 'pointer-events-none absolute left-2 top-1.5 text-chat-md text-chat-text-3 select-none'
+  'min-h-7 max-h-32 overflow-auto bg-sunken text-chat-md color-base rounded-chat-surface-md border border-control px-2 py-1.5 outline-none focus-within:outline-focus outline-offset-2'
+const MENTION = 'color-base bg-primary-soft rounded-chat-surface-sm px-0.5'
+const PLACEHOLDER = 'pointer-events-none absolute left-2 top-1.5 text-chat-md color-faint select-none'
 const OPTION_ROW = 'flex items-center gap-2 min-w-0'
 
 const avatarInitial = (label: string): string => label.trim().charAt(0).toUpperCase() || '?'

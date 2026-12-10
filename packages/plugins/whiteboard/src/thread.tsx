@@ -37,7 +37,7 @@ function Segment(props: {segment: InlineSegment}): JSX.Element {
   const text = (): string => (props.segment.type === 'text' ? props.segment.text : '')
   return (
     <Show when={label()} fallback={text()}>
-      {(value) => <span class="text-chat-accent-hi px-1 rounded-chat-surface-sm bg-chat-accent-08">@{value()}</span>}
+      {(value) => <span class="color-primary px-1 rounded-chat-surface-sm bg-primary-soft">@{value()}</span>}
     </Show>
   )
 }
@@ -57,7 +57,7 @@ function PartRunView(props: {run: PartRun}): JSX.Element {
   return (
     <Show when={segments()} fallback={<BlockPart part={block()} />}>
       {(inline) => (
-        <p class="text-chat-sm text-chat-text leading-snug whitespace-pre-wrap">
+        <p class="text-chat-sm color-base leading-snug whitespace-pre-wrap">
           <For each={inline()}>{(segment) => <Segment segment={segment} />}</For>
         </p>
       )}
@@ -72,13 +72,13 @@ function CommentEntry(props: {comment: CommentRow}): JSX.Element {
     groupPartRuns(Array.isArray(props.comment.parts) ? props.comment.parts : []),
   )
   return (
-    <article class="py-2 border-t border-chat-line-soft flex flex-col gap-1 first:border-t-0">
+    <article class="py-2 border-t border-base flex flex-col gap-1 first:border-t-0">
       <div class="flex gap-2 items-center">
         <ui.Avatar name={model.displayName(props.comment)} src={props.comment.authorAvatar ?? undefined} />
-        <span class="text-cap-box text-chat-sm text-chat-text font-medium truncate">
+        <span class="text-cap-box text-chat-sm color-base font-medium truncate">
           {model.displayName(props.comment)}
         </span>
-        <span class="text-cap-box text-chat-xs text-chat-text-3 shrink-0">
+        <span class="text-cap-box text-chat-xs color-faint shrink-0">
           <ui.RelativeTime value={new Date(props.comment.createdAt)} />
         </span>
         <Show when={model.ownedBySelf(props.comment)}>
@@ -125,7 +125,7 @@ function ThreadHeader(props: {root: CommentRow}): JSX.Element {
     )
   }
   return (
-    <header class="pb-1.5 border-b border-chat-line-soft flex gap-0.5 items-center">
+    <header class="pb-1.5 border-b border-base flex gap-0.5 items-center">
       <ui.Tooltip value={PREVIOUS_THREAD} placement="bottom">
         <ui.IconButton
           icon="chevron-left"
@@ -166,7 +166,7 @@ function ThreadReply(props: {onReady: (field: HTMLElement) => void}): JSX.Elemen
   const mentionable = (query: string): MentionItem[] =>
     model.participants().filter((item) => item.label.toLowerCase().includes(query.toLowerCase()))
   return (
-    <div class="pt-2 border-t border-chat-line-soft flex gap-2 items-end">
+    <div class="pt-2 border-t border-base flex gap-2 items-end">
       <ui.Avatar name="You" />
       <div class="flex-1 min-w-0" data-agent-confirm="Posts this reply as you">
         <ui.MentionField

@@ -2,12 +2,12 @@ import type {StaticShortcutMap} from 'unocss'
 
 export const shortcuts = {
   'prose-chat':
-    'prose !max-w-none !text-[0.875rem] !leading-[1.45] [overflow-wrap:anywhere] [&>:first-child]:mt-0 [&>:last-child]:mb-0',
+    'prose-default !max-w-none !text-[0.875rem] !leading-[1.45] [overflow-wrap:anywhere] [&>:first-child]:mt-0 [&>:last-child]:mb-0',
   'pad-safe':
     'pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)]',
   'details-marker-hidden': 'list-none [&::-webkit-details-marker]:hidden',
   'scrollbar-hidden': 'scrollbar-none [&::-webkit-scrollbar]:hidden',
-  'outline-focus': 'outline-2 outline-solid outline-chat-accent',
+  'outline-focus': 'outline-2 outline-solid outline-primary-focus',
   'max-w-viewport-inset': 'max-w-[calc(100vw-2rem)]',
   'content-middot': 'content-["·"]',
   'progress-circle-sm': '[--size:0.75rem] [--thickness:0.125rem]',
@@ -22,7 +22,7 @@ export const shortcuts = {
     '[mask-image:repeating-linear-gradient(180deg,#000_0_1px,transparent_1px_60px),repeating-linear-gradient(180deg,#000_0_1px,transparent_1px_12px)] [mask-size:100%_100%,50%_100%] [mask-repeat:no-repeat] [mask-position:0_0] [&[data-axis=e]]:[mask-position:0_0,100%_0]',
   'mask-fade-bottom': '[mask-image:linear-gradient(to_bottom,#000_2.5rem,transparent_3rem)]',
   'highlight-marks':
-    '[&_mark]:bg-chat-accent-20 [&_mark]:text-chat-text [&_mark]:rounded-chat-chip [&_mark]:[box-shadow:inset_0_-1px_var(--chat-accent)] [&_mark]:anim-mark',
+    '[&_mark]:bg-primary-soft [&_mark]:color-base [&_mark]:rounded-chat-chip [&_mark]:[box-shadow:inset_0_-1px_var(--chat-accent)] [&_mark]:anim-mark',
   'mask-scroll-fade-x':
     '[--fade-start:0rem] [--fade-end:0rem] [&[data-overflow-x]:not([data-at-left])]:[--fade-start:1.5rem] [&[data-overflow-x]:not([data-at-right])]:[--fade-end:1.5rem] [&[data-overflow-x]]:[mask-image:linear-gradient(to_right,transparent,#000_var(--fade-start),#000_calc(100%_-_var(--fade-end)),transparent)]',
 } satisfies StaticShortcutMap

@@ -16,7 +16,7 @@ export function LoadingState(props: {title: string}): JSX.Element {
       <Empty.Root>
         <Empty.Header>
           <Empty.Media>
-            <Icon name="loader-circle" aria-hidden="true" class="size-6 text-chat-text-3 anim-tool-spin" />
+            <Icon name="loader-circle" aria-hidden="true" class="size-6 color-faint anim-tool-spin" />
           </Empty.Media>
           <Empty.Title>{props.title}</Empty.Title>
         </Empty.Header>

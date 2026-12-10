@@ -56,13 +56,12 @@ export const controls = {
     '[--transition-timing-function:var(--chat-ease-expo)] [--transition-duration:240ms] motion-reduce:[--transition-duration:0ms]',
   'indicator-slide-fast':
     '[--transition-timing-function:var(--chat-ease-expo)] [--transition-duration:200ms] motion-reduce:[--transition-duration:0.01ms]',
-  'drop-shadow-panel': '[filter:drop-shadow(0_0_1px_var(--chat-panel))]',
-  'underline-line': '[box-shadow:inset_0_-0.125rem_0_var(--chat-line)]',
+  'drop-shadow-panel': '[filter:drop-shadow(0_0_1px_var(--chat-surface))]',
+  'underline-line': '[box-shadow:inset_0_-0.125rem_0_var(--chat-border-control)]',
   'underline-accent': '[box-shadow:inset_0_-0.125rem_0_var(--chat-accent)]',
-  'ring-danger': '[box-shadow:0_0_0_0.1875rem_color-mix(in_oklch,var(--chat-danger)_14%,transparent)]',
-  'kbd-face':
-    '[color:color-mix(in_oklch,currentColor_72%,transparent)] [background:color-mix(in_oklch,currentColor_9%,transparent)] [box-shadow:inset_0_-1px_0_color-mix(in_oklch,currentColor_12%,transparent)]',
-  'shadow-tooltip': '[box-shadow:0_1px_2px_rgba(0,0,0,0.12),0_8px_24px_-8px_rgba(0,0,0,0.45)]',
+  'ring-danger': 'ring-3 ring-error-soft',
+  'kbd-face': 'color-muted bg-active [box-shadow:inset_0_-1px_0_var(--chat-fill-strong)]',
+  'shadow-tooltip': 'shadow-sm',
   'max-w-viewport': 'max-w-[calc(100vw-2rem)]',
   'max-h-viewport': 'max-h-[calc(100dvh-2rem)]',
   'max-h-viewport-loose': 'max-h-[calc(100dvh-8rem)]',

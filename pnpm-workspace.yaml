@@ -106,6 +106,7 @@ catalog:
   '@solid-primitives/map': '^0.7.4'
   '@solid-primitives/media': '^2.3.6'
   '@solid-primitives/memo': '^1.5.1'
+  '@solid-primitives/mutation-observer': '^1.2.4'
   '@solid-primitives/resize-observer': '^2.2.0'
   '@solid-primitives/scheduled': '^1.5.3'
   '@solid-primitives/spring': '^0.1.2'
@@ -174,6 +175,7 @@ catalog:
   bippy: 0.6.1
   button-sounds: 1.0.0
   color-blend: ^4.0.0
+  colorjs.io: ^0.7.1
   citty: '^0.2.2'
   class-variance-authority: '^0.7.1'
   cli-truncate: '^6.2.0'
@@ -348,6 +350,8 @@ minimumReleaseAgeExclude:
   - 'fumadocs-core@16.19.8'
   - 'fumadocs-ui@16.19.8'
   - 'fumadocs-typescript@5.6.3'
+  # remove after 2026-12-11 15:00Z, when it ages out (published 2026-12-09 14:57Z, two days after its 0.3.339 siblings)
+  - '@anthropic-ai/claude-agent-sdk-win32-arm64@0.3.339'
 patchedDependencies:
   # TanStack/query#11230: cached data resolves the query resource synchronously so background refetches stop
   # re-suspending (focus loss in the composer and model search). The patch only reaches users because

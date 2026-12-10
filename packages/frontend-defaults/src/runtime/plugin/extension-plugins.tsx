@@ -14,8 +14,8 @@ import {errorFix} from '../../shell/rpc-error-message'
 import {useBuiltinPlugin, usePluginManager, useReservedPlugins} from './root'
 import {widgetPluginErrors} from '@conciv/errors'
 
-const STATUS = 'text-chat-xs text-chat-text-2'
-const FAILURE = 'font-chat-mono text-chat-xs text-chat-danger whitespace-pre-wrap break-words'
+const STATUS = 'text-chat-xs color-muted'
+const FAILURE = 'font-chat-mono text-chat-xs color-error whitespace-pre-wrap break-words'
 
 type PluginRows = ReturnType<typeof createPluginRows>
 
@@ -144,7 +144,7 @@ function OwnServerPlugins(props: {rows: PluginRows}) {
 
     return (
       <ActionRow
-        leading={<Box class="size-3.75 shrink-0 text-chat-text-2" aria-hidden="true" />}
+        leading={<Box class="size-3.75 shrink-0 color-muted" aria-hidden="true" />}
         label={
           <>
             <bdi dir="ltr" class="min-w-0 truncate">
@@ -169,7 +169,7 @@ function OwnServerPlugins(props: {rows: PluginRows}) {
           <>
             <Show when={error()}>{(text) => <PluginError error={text()} fix={props.rows.fixOf(live())} />}</Show>
             <Show when={state() === 'reserved'}>
-              <span class="text-chat-danger">Not loaded. A built-in plugin already uses this ID.</span>
+              <span class="color-error">Not loaded. A built-in plugin already uses this ID.</span>
             </Show>
           </>
         }

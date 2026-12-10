@@ -21,7 +21,7 @@ const REPLY: ChatMessage = {
 
 function AssistantMessage(): JSX.Element {
   return (
-    <Message.Root class="flex flex-col gap-1 [color:var(--chat-text)] self-start">
+    <Message.Root class="color-base flex flex-col gap-1 self-start">
       <Message.Parts />
       <AssistantActionBar />
     </Message.Root>
@@ -32,7 +32,7 @@ function Frame(): JSX.Element {
   const chat = createChat({threadId: 'action-bar', connection: storyConnection()})
   onMount(() => chat.setMessages([REPLY]))
   return (
-    <div class="p-3 w-96 [background:var(--chat-bg)]">
+    <div class="p-3 bg-secondary w-96">
       <ChatProvider chat={chat}>
         <Thread.Root>
           <Thread.Viewport>

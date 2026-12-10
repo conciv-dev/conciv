@@ -83,7 +83,7 @@ export function runColumns(ui: InternalUi): Column<Run>[] {
       id: 'error',
       header: 'Error',
       shownFrom: 'md',
-      cell: (run) => <span class="text-chat-danger">{run.status === 'failed' ? (run.error ?? '') : ''}</span>,
+      cell: (run) => <span class="color-error">{run.status === 'failed' ? (run.error ?? '') : ''}</span>,
     },
   ]
 }

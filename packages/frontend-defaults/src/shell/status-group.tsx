@@ -11,23 +11,23 @@ import {TONE} from '../lib/tone.js'
 
 const FOOTPRINT = 'w-11.5 h-7 shrink-0'
 const GROUP = 'absolute w-16 h-7 z-1'
-const BACKDROP = 'absolute -start-0.5 top-0 h-7 bg-chat-bg'
-const BACKDROP_FILL = 'block size-full bg-chat-fill'
+const BACKDROP = 'absolute -start-0.5 top-0 h-7 bg-secondary'
+const BACKDROP_FILL = 'block size-full bg-hover'
 const ITEM_BASE =
   'absolute start-0 top-0 inline-flex items-center justify-center size-7 p-0 rounded-chat-sm border-none cursor-pointer trans-chip focus-ring'
-const ITEM = `${ITEM_BASE} bg-transparent hover:bg-chat-fill-strong`
-const ITEM_CURRENT = `${ITEM_BASE} bg-chat-fill-strong`
+const ITEM = `${ITEM_BASE} bg-transparent hover:bg-active`
+const ITEM_CURRENT = `${ITEM_BASE} bg-active`
 const CHIP = 'block rounded-chat-sm'
-const CHIP_REST = `${CHIP} bg-chat-bg`
+const CHIP_REST = `${CHIP} bg-secondary`
 const GLYPH = 'block p-0.5 rounded-chat-sm'
-const GLYPH_REST = `${GLYPH} bg-chat-fill`
+const GLYPH_REST = `${GLYPH} bg-hover`
 const ICON = 'block size-3.75'
 const COUNT =
-  'absolute start-6.5 top-0.5 z-10 min-w-3.25 px-0.75 rounded-chat-pill bg-chat-text-3 text-chat-bg text-chat-micro leading-3.25 font-semibold text-center pointer-events-none'
+  'absolute start-6.5 top-0.5 z-10 min-w-3.25 px-0.75 rounded-chat-pill bg-active color-base text-chat-micro leading-3.25 font-semibold text-center pointer-events-none'
 const CARD = 'grid-icon-body gap-y-0.5 pad-optical-3.25 min-w-40 max-w-70'
 const CARD_ICON = 'col-start-1 row-start-1 flex svg:icon-line svg:block'
-const CARD_LABEL = 'font-medium text-cap-box text-chat-text'
-const CARD_DESCRIPTION = 'text-chat-text-3'
+const CARD_LABEL = 'font-medium text-cap-box color-base'
+const CARD_DESCRIPTION = 'color-faint'
 
 const SLOT = 28
 const REST_STEP = 6
@@ -35,7 +35,7 @@ const REST_DEPTH = 3
 const REST_SCALE = [1, 0.88, 0.76, 0.76]
 const REST_OPACITY = [1, 0.55, 0.3, 0]
 const BACKDROP_TAIL = 22
-const BACKDROP_MASK = 'linear-gradient(to right, #000 calc(100% - 18px), transparent)'
+const BACKDROP_MASK = 'linear-gradient(to right, black calc(100% - 18px), transparent)'
 const DWELL_MS = 220
 const FOLD_DELAY_MS = 160
 const PANEL = '[data-conciv-panel]'
@@ -58,7 +58,7 @@ function orderTitlebarItems(items: readonly TitlebarItem[]): readonly TitlebarIt
 }
 
 function toneClass(tone: ComposerPillTone | undefined): string {
-  return tone ? TONE[tone] : 'text-chat-text-3'
+  return tone ? TONE[tone] : 'color-faint'
 }
 
 function timing(duration: number, rest: {readonly delay?: number; readonly easing: string}): Timing {

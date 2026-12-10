@@ -26,7 +26,7 @@ function Frame(): JSX.Element {
   })
   onMount(() => chat.setMessages([REPLY]))
   return (
-    <div class="p-3 w-96 [background:var(--chat-bg)]">
+    <div class="p-3 bg-secondary w-96">
       <ChatProvider chat={chat}>
         <FollowUpSuggestions suggestions={SUGGESTIONS} />
       </ChatProvider>

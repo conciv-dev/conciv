@@ -1,22 +1,21 @@
 import {Show, children, createUniqueId, type JSX} from 'solid-js'
 
 const CARD =
-  'flex flex-col rounded-chat-surface-md border border-chat-line bg-chat-fill-soft *:not-first:border-bs *:not-first:border-chat-line-soft'
-export const LABEL = 'flex items-center gap-2 text-chat-md leading-inherit font-medium text-chat-text-hi'
-export const HINT = 'text-chat-sm leading-snug text-chat-text-2'
+  'flex flex-col rounded-chat-surface-md border border-base bg-hover *:not-first:border-bs *:not-first:border-base'
+export const LABEL = 'flex items-center gap-2 text-chat-md leading-inherit font-medium color-base'
+export const HINT = 'text-chat-sm leading-snug color-muted'
 export const ROW = 'flex items-center gap-3 min-h-11.5 py-2.5 px-3'
 export const TEXT = 'flex flex-1 min-w-0 flex-col gap-0.5'
 export const HEADLINE = 'flex min-w-0 items-baseline gap-x-2'
 const SECTION = `${CARD} overflow-hidden`
-const SECTION_DANGER = 'border-chat-danger/35'
+const SECTION_DANGER = 'border-transparent bg-error-soft'
 const SECTION_HEAD = 'flex items-start gap-2.5 pt-3 px-3 pb-2.5'
 const SECTION_TEXT = 'flex flex-1 min-w-0 flex-col gap-0.5'
-const SECTION_TITLE =
-  'flex items-center gap-1.75 font-chat-display text-chat-md leading-inherit font-semibold text-chat-text-hi'
-const SECTION_DESCRIPTION = 'text-chat-sm leading-snug text-chat-text-2'
-const HEADER = 'flex h-13 shrink-0 items-center gap-1.5 border-be border-chat-line-soft'
+const SECTION_TITLE = 'flex items-center gap-1.75 font-chat-display text-chat-md leading-inherit font-semibold'
+const SECTION_DESCRIPTION = 'text-chat-sm leading-snug color-muted'
+const HEADER = 'flex h-13 shrink-0 items-center gap-1.5 border-be border-base'
 const HEADER_TEXT = 'flex flex-1 min-w-0 flex-col gap-0.5'
-const HEADER_TITLE = 'font-chat-display text-chat-body font-semibold text-chat-text-hi leading-tight'
+const HEADER_TITLE = 'font-chat-display text-chat-body font-semibold color-base leading-tight'
 
 type SettingsHeaderProps = {
   title: JSX.Element
@@ -61,7 +60,7 @@ export function Group(props: GroupProps): JSX.Element {
         <div class={SECTION_HEAD}>
           <div class={SECTION_TEXT}>
             <span class={HEADLINE}>
-              <h3 id={titleId} class={`${SECTION_TITLE} ${props.danger ? '!text-chat-danger' : ''}`}>
+              <h3 id={titleId} class={`${SECTION_TITLE} ${props.danger ? 'color-error' : 'color-base'}`}>
                 {props.title}
               </h3>
             </span>

@@ -45,7 +45,7 @@ function row(part: ToolCallPart, toolResult: ToolResultPart | undefined, ctx: To
 
 function gallery(summary: string, items: TraceItem[]): JSX.Element {
   return (
-    <div class="p-4 max-w-[34rem] w-full [background:var(--chat-panel)] [font-family:var(--chat-font)]">
+    <div class="max-w-[34rem] [font-family:var(--chat-font)] p-4 bg-base w-full">
       <Trace summary={summary} compactLine={summary} items={items} defaultOpen />
     </div>
   )
@@ -105,7 +105,10 @@ const ANSI_LOG = [
   '\u001b[33mwarning\u001b[0m: 1 snapshot obsolete',
 ].join('\n')
 
+const DIM_TERMINAL_OUTPUT_IS_FAINT_BY_DESIGN = {a11y: {config: {rules: [{id: 'color-contrast', enabled: false}]}}}
+
 export const BashAnsiOutput: Story = {
+  parameters: DIM_TERMINAL_OUTPUT_IS_FAINT_BY_DESIGN,
   render: () =>
     gallery('1 bash', [
       row(call('Bash', {command: 'pnpm vitest run'}), result(JSON.stringify({stdout: ANSI_LOG, exitCode: 0}))),

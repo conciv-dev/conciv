@@ -11,8 +11,7 @@ export default meta
 type Story = StoryObj
 
 const ROW = 'flex flex-wrap items-center gap-1.5'
-const ITEM =
-  'shrink-0 flex items-center justify-center h-12 rounded-chat-surface-md border border-chat-line bg-chat-fill'
+const ITEM = 'shrink-0 flex items-center justify-center h-12 rounded-chat-surface-md border border-base bg-hover'
 const PLACEMENTS = ['bottom', 'top', 'start', 'end'] as const
 const USERS = [
   {id: '1', name: 'Alice Johnson', email: 'alice@example.com'},
@@ -166,7 +165,7 @@ function NonDraggableExample() {
 
 function IndentBackgroundExample() {
   return (
-    <div class="border border-chat-line rounded-chat-surface-lg max-w-168 min-h-80 w-full relative overflow-hidden">
+    <div class="border border-base rounded-chat-surface-lg max-w-168 min-h-80 w-full relative overflow-hidden">
       <Drawer.Stack>
         <Drawer.IndentBackground />
         <Drawer.Indent class="flex min-h-80 items-center justify-center">
@@ -274,7 +273,7 @@ function ContainedExample() {
   let list: HTMLUListElement | undefined
   const show = (user: (typeof USERS)[number]) => setState({open: true, user})
   return (
-    <div class="p-4 border border-chat-line rounded-chat-surface-lg bg-chat-panel-sunk flex flex-col gap-2 h-100 w-90 relative overflow-hidden">
+    <div class="p-4 border border-base rounded-chat-surface-lg bg-base flex flex-col gap-2 h-100 w-90 relative overflow-hidden">
       <p class="m-0">Pick a teammate to read their details.</p>
       <ul
         ref={(node) => {
@@ -320,7 +319,7 @@ function RunStepsExample() {
   const [state, setState] = createStore({steps: [] as string[]})
   const runStep = () => setState('steps', state.steps.length, `Step ${state.steps.length + 1}`)
   return (
-    <div class="p-4 border border-chat-line rounded-chat-surface-lg bg-chat-panel-sunk flex flex-col gap-2 h-100 w-90 relative overflow-hidden">
+    <div class="p-4 border border-base rounded-chat-surface-lg bg-base flex flex-col gap-2 h-100 w-90 relative overflow-hidden">
       <Button onClick={runStep}>Run a step</Button>
       <Drawer
         open={state.steps.length > 0}

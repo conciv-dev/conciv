@@ -45,7 +45,7 @@ export function WhiteboardNotices(props: {
   layer: HTMLElement
 }): JSX.Element {
   return (
-    <div class="text-chat-text font-chat pointer-events-none inset-0 fixed -z-1">
+    <div class="color-base font-chat pointer-events-none inset-0 fixed -z-1">
       <Switch>
         <Match when={props.surface.isLoading}>
           <Notice toast={props.ctx.toast} title="Loading the whiteboard…" variant="loading" />

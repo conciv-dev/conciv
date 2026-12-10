@@ -42,11 +42,11 @@ const COL_SHOWN_FROM: Record<Size, string> = {
   '3xl': 'hidden @3xl:table-column',
 }
 
-const HEADER_CELL = 'text-chat-text-2 font-medium px-1.5 py-0.5 text-start bg-chat-panel truncate top-0 sticky'
+const HEADER_CELL = 'color-muted font-medium px-1.5 py-0.5 text-start bg-base truncate top-0 sticky'
 const CELL = 'px-1.5 py-0.5 truncate'
-const ROW = 'border-b border-chat-line'
+const ROW = 'border-b border-base'
 const ACTION_ROW =
-  'border-b border-chat-line cursor-pointer trans-bg hover:bg-chat-fill aria-current:bg-chat-fill-strong outline-none focus-visible:outline-focus focus-visible:-outline-offset-2'
+  'border-b border-base cursor-pointer trans-bg hover:bg-hover aria-current:bg-active outline-none focus-visible:outline-focus focus-visible:-outline-offset-2'
 
 function readShownClass<Row>(column: Column<Row>, classes: Record<Size, string>): string {
   return column.shownFrom === undefined ? '' : classes[column.shownFrom]
@@ -98,7 +98,7 @@ export function Table<Row>(props: TableProps<Row>): JSX.Element {
       <table
         aria-label={props.label}
         aria-busy={props.busy === true ? 'true' : undefined}
-        class="text-chat-md text-chat-text font-chat w-full border-collapse table-fixed aria-busy:opacity-60"
+        class="text-chat-md color-base font-chat w-full border-collapse table-fixed aria-busy:opacity-60"
       >
         <colgroup>
           <For each={props.columns}>

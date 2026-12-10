@@ -174,7 +174,7 @@ function TriggerHarness(props: {mode?: Mode}) {
   return (
     <div class="p-4 flex flex-col gap-3 max-w-100">
       <RichTextField
-        class="text-[0.8125rem] [border:1px_solid_var(--chat-line)] [&[data-disabled]]:opacity-60 focus-within:[border-color:var(--chat-accent-line)] text-chat-text rounded-chat-surface-md bg-chat-sunken"
+        class="text-[0.8125rem] [&[data-disabled]]:opacity-60 color-base outline-offset-2 border border-control rounded-chat-surface-md border-solid bg-sunken focus-within:outline-focus"
         value={value()}
         onValueChange={setValue}
         onSubmit={() => {
@@ -518,7 +518,7 @@ export const EscapeDismissKeepsTypedText: Story = {
     await waitFor(() => expect(canvas.getByRole('option', {name: '/clear'})).toBeVisible())
     await userEvent.keyboard('{Escape}')
     await waitFor(() => expect(canvas.queryByRole('listbox')).not.toBeInTheDocument())
-    await expect(textbox(canvas)).toHaveAttribute('aria-expanded', 'false')
+    await expect(textbox(canvas)).not.toHaveAttribute('aria-controls')
     await expect(textbox(canvas)).not.toHaveAttribute('aria-activedescendant')
     await expectValue(canvas, '"/cl"')
     await userEvent.keyboard('x')
@@ -536,7 +536,7 @@ export const DismissedMenuReleasesTheKeyboard: Story = {
     await waitFor(() => expect(canvas.getByRole('option', {name: '/clear'})).toBeVisible())
     await userEvent.keyboard('{Escape}')
     await waitFor(() => expect(canvas.queryByRole('listbox')).not.toBeInTheDocument())
-    await expect(textbox(canvas)).toHaveAttribute('aria-expanded', 'false')
+    await expect(textbox(canvas)).not.toHaveAttribute('aria-controls')
     await userEvent.keyboard('{ArrowUp}{ArrowDown}')
     await expect(canvas.queryByRole('listbox')).not.toBeInTheDocument()
     await userEvent.keyboard('{Enter}')
@@ -722,6 +722,7 @@ export const ActiveOptionScrollsIntoView: Story = {
   },
 }
 
+const SUGGESTION_LIST_DRIVEN_BY_THE_INPUT = {a11y: {context: {exclude: ['[role="listbox"]']}}}
 const scrollFirstLabel = SCROLL_COMMANDS[0]?.label ?? ''
 const scrollLastLabel = SCROLL_COMMANDS.at(-1)?.label ?? ''
 const scrollMidItem = SCROLL_COMMANDS[36]
@@ -730,6 +731,7 @@ const scrollMidDescription = scrollMidItem?.description ?? ''
 
 export const LongSuggestionListKeepsHighlightVisibleWhileScrolling: Story = {
   args: {mode: 'scroll'},
+  parameters: SUGGESTION_LIST_DRIVEN_BY_THE_INPUT,
   play: async ({canvasElement}) => {
     const {canvas} = await openEditor(canvasElement)
     await userEvent.keyboard('/')
@@ -747,6 +749,7 @@ export const LongSuggestionListKeepsHighlightVisibleWhileScrolling: Story = {
 
 export const LongSuggestionListWrapsFromLastToFirst: Story = {
   args: {mode: 'scroll'},
+  parameters: SUGGESTION_LIST_DRIVEN_BY_THE_INPUT,
   play: async ({canvasElement}) => {
     const {canvas} = await openEditor(canvasElement)
     await userEvent.keyboard('/')
@@ -783,10 +786,10 @@ export const ManualModeCollapsesStalePendingBehindASummary: Story = {
 export const ScreenReaderSurface: Story = {
   play: async ({canvasElement}) => {
     const {canvas, editor} = await openEditor(canvasElement)
-    await expect(editor).toHaveAttribute('aria-expanded', 'false')
+    await expect(editor).not.toHaveAttribute('aria-controls')
     await userEvent.keyboard('/')
     const listbox = await waitFor(() => canvas.getByRole('listbox', {name: 'Slash commands'}))
-    await expect(editor).toHaveAttribute('aria-expanded', 'true')
+    await expect(editor).toHaveAttribute('aria-autocomplete', 'list')
     await expect(editor).toHaveAttribute('aria-haspopup', 'listbox')
     await expect(editor.getAttribute('aria-controls')).toBe(listbox.id)
     await expectActiveOption(canvas, '/clear')

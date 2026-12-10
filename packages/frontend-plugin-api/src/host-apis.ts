@@ -498,7 +498,7 @@ export interface Appearance {
    *
    * @example
    * ```ts
-   * const background = () => (ctx.appearance.mode() === "dark" ? "#000" : "#fff")
+   * const background = () => (ctx.appearance.mode() === "dark" ? "var(--chat-sunken)" : "var(--chat-canvas)")
    * ```
    */
   mode(): 'light' | 'dark'

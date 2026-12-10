@@ -36,7 +36,7 @@ export type AnchoredListboxHandle = {
 
 const CONTENT = 'flex flex-col max-h-64 max-w-80 overflow-y-auto overscroll-contain outline-none'
 const LISTBOX = 'flex flex-col min-h-0'
-const ITEM = `${LIST_PANEL_ITEM} flex-col items-stretch justify-center gap-0.5 min-h-11 data-active:bg-chat-fill-strong data-active:text-chat-text`
+const ITEM = `${LIST_PANEL_ITEM} flex-col items-stretch justify-center gap-0.5 min-h-11 data-active:bg-active data-active:color-base`
 const HIDDEN_INPUT = 'sr-only'
 
 function Root(props: {
@@ -50,6 +50,7 @@ function Root(props: {
 }): JSX.Element {
   let inputElement: HTMLInputElement | undefined
   const listboxId = createUniqueId()
+  const labelId = `${listboxId}-label`
   const service = useMachine({
     machine: zagListbox,
     props: {
@@ -58,7 +59,7 @@ function Root(props: {
       },
       value: [],
       loopFocus: true,
-      ids: {content: listboxId, item: (value: string | number) => `${listboxId}-option-${value}`},
+      ids: {content: listboxId, label: labelId, item: (value: string | number) => `${listboxId}-option-${value}`},
       onSelect: (details: ListboxSelectionDetails) => props.onSelect(details.value),
     },
     agent: {actions: ['selectValue']},
@@ -128,13 +129,14 @@ function Root(props: {
           )
           return (
             <Popover.Positioner>
-              <Popover.ListContent>
+              <Popover.ListContent aria-labelledby={labelId}>
                 <Listbox.RootProvider value={listbox} class={LISTBOX}>
                   <Listbox.Input
                     ref={(element) => (inputElement = element)}
                     readOnly
                     class={HIDDEN_INPUT}
                     tabIndex={-1}
+                    aria-hidden="true"
                   />
                   {props.children}
                 </Listbox.RootProvider>

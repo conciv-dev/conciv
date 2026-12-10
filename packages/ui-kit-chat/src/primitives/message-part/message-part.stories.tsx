@@ -117,7 +117,7 @@ function AccessorProbes(): JSX.Element {
 
 function ProbeAssistant(): JSX.Element {
   return (
-    <Message.Root class="text-chat-text flex flex-col gap-1 self-start">
+    <Message.Root class="color-base flex flex-col gap-1 self-start">
       <Message.Parts>{() => <AccessorProbes />}</Message.Parts>
     </Message.Root>
   )

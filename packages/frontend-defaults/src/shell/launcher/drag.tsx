@@ -22,11 +22,11 @@ function holds(active: Element): boolean {
 }
 
 const LAUNCHER_PLACE = 'fixed flex w-max pointer-events-auto touch-none select-none rounded-chat-pill'
-const LAUNCHER_FOOT = '!rounded-none border border-chat-line bg-chat-panel cursor-grab active:cursor-grabbing'
-const LAUNCHER_MAGNETIC = 'ring-2 ring-chat-accent'
+const LAUNCHER_FOOT = '!rounded-none border border-base bg-base cursor-grab active:cursor-grabbing'
+const LAUNCHER_MAGNETIC = 'ring-2 ring-primary-edge'
 const LAUNCHER_HIDDEN = 'invisible'
 const MARK =
-  'fixed pointer-events-none z-2147483646 border-chat-accent bg-chat-accent opacity-32 transition-opacity duration-150 ease-chat starting:opacity-0 motion-reduce:transition-none'
+  'fixed pointer-events-none z-2147483646 border-primary bg-primary opacity-32 transition-opacity duration-150 ease-chat starting:opacity-0 motion-reduce:transition-none'
 const HOT_CORNER_AT: Record<TriggerCorner, string> = {
   'top-left': 'size-28 top-0 left-0 rounded-br-full border-b-2 border-r-2',
   'top-right': 'size-28 top-0 right-0 rounded-bl-full border-b-2 border-l-2',
@@ -39,7 +39,7 @@ const DOCK_MARK_AT: Record<TriggerEdge, string> = {
   top: 'inset-x-0 top-0 border-b-2',
   bottom: 'inset-x-0 bottom-0 border-t-2',
 }
-const EDGE_TAB = 'fixed z-2147483647 shadow-chat-lg touch-none select-none before:content-empty before:absolute'
+const EDGE_TAB = 'fixed z-2147483647 shadow-lg touch-none select-none before:content-empty before:absolute'
 const EDGE_TAB_AT: Record<TriggerEdge, string> = {
   left: 'w-4.5 h-11 flex-col rounded-l-none before:inset-y-0 before:left-0 before:w-11',
   right: 'w-4.5 h-11 flex-col rounded-r-none before:inset-y-0 before:right-0 before:w-11',

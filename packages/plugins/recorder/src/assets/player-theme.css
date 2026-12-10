@@ -1,7 +1,7 @@
 .rr-player {
   float: none;
-  background: var(--chat-panel);
-  border: 1px solid var(--chat-line-soft);
+  background: var(--chat-surface);
+  border: 1px solid var(--chat-border);
   border-radius: var(--chat-radius-surface-md);
   box-shadow: none;
   overflow: hidden;
@@ -10,14 +10,14 @@
 }
 
 .rr-player__frame {
-  background: var(--chat-panel-sunk);
+  background: var(--chat-surface);
 }
 
 .rr-controller {
-  background: var(--chat-panel);
-  border-top: 1px solid var(--chat-line-soft);
+  background: var(--chat-surface);
+  border-top: 1px solid var(--chat-border);
   border-radius: 0;
-  color: var(--chat-text-2);
+  color: var(--chat-text-secondary);
   height: 80px;
   gap: 2px;
 }
@@ -33,7 +33,7 @@
   width: auto;
   flex: none;
   white-space: nowrap;
-  color: var(--chat-text-3);
+  color: var(--chat-text-muted);
   font-family: var(--chat-mono);
   font-size: 11px;
   font-variant-numeric: tabular-nums;
@@ -50,7 +50,7 @@
 }
 
 .rr-progress__step {
-  background: var(--chat-accent-20);
+  background: var(--chat-accent-soft);
   border-radius: var(--chat-radius-pill);
 }
 
@@ -70,14 +70,14 @@
 .rr-controller__btns {
   font-size: 12px;
   gap: 2px;
-  color: var(--chat-text-2);
+  color: var(--chat-text-secondary);
   max-width: 100%;
   padding: 0 8px;
   box-sizing: border-box;
 }
 
 .rr-controller__btns button {
-  color: var(--chat-text-2);
+  color: var(--chat-text-secondary);
   transition:
     background-color 150ms var(--chat-ease),
     color 150ms var(--chat-ease),
@@ -86,22 +86,22 @@
 
 .rr-controller__btns button:hover {
   background: var(--chat-fill-strong);
-  color: var(--chat-text-hi);
+  color: var(--chat-text);
 }
 
 .rr-controller__btns button:active {
-  background: var(--chat-accent-08);
+  background: var(--chat-accent-soft);
   transform: scale(0.94);
 }
 
 .rr-controller__btns button:focus-visible {
-  outline: 2px solid var(--chat-accent-line);
+  outline: 2px solid var(--chat-accent);
   outline-offset: 2px;
 }
 
 .rr-controller__btns button.active {
   background: var(--chat-accent);
-  color: var(--chat-on-accent);
+  color: var(--chat-on-color);
 }
 
 .rr-controller__btns button svg {

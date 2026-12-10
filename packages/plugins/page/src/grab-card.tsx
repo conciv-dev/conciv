@@ -13,9 +13,9 @@ type GrabPreview = NonNullable<StoredGrab['preview']>
 const CARD = 'text-chat-xs leading-inherit font-chat-mono flex flex-col gap-2.5 items-start min-w-0'
 const PREVIEW_SLOT = 'relative max-w-full'
 const OPEN_BUTTON = 'absolute inset-0 cursor-pointer focus-visible:outline-focus focus-visible:-outline-offset-2'
-const SOURCE_LINE = 'text-chat-text-2 flex gap-1.5 break-all items-start'
-const SOURCE_ICON = 'icon-line flex-none inline-flex items-center justify-center text-chat-accent'
-const AGENT_TEXT = 'text-chat-text-2 font-chat-mono text-xs whitespace-pre-wrap break-all'
+const SOURCE_LINE = 'color-muted flex gap-1.5 break-all items-start'
+const SOURCE_ICON = 'icon-line flex-none inline-flex items-center justify-center color-primary'
+const AGENT_TEXT = 'color-muted font-chat-mono text-xs whitespace-pre-wrap break-all'
 const CARD_SNAPSHOT = 'block w-auto h-auto max-w-full max-h-40cqh'
 
 const STAGED_SNAPSHOT = 'block h-14 w-40 object-contain'
@@ -148,7 +148,7 @@ function StoredGrabCard(props: {session: MountedSession; id: GrabId; staged: boo
       fallback={
         <div class={LOADING_ROW} aria-busy="true">
           <Loader.Root size="sm" bare translations={{value: () => READING_LABEL}}>
-            <Loader.Indicator class="text-chat-text-3 size-4" />
+            <Loader.Indicator class="color-faint size-4" />
           </Loader.Root>
           <span class={`text-cap-box ${AGENT_TEXT}`}>{`${READING_LABEL}…`}</span>
         </div>
@@ -183,7 +183,7 @@ function safeColor(value: string, fallback: string): string {
 function readSurface(node: Element): Surface {
   const styles = getComputedStyle(node)
   return {
-    base: safeColor(styles.getPropertyValue('--chat-panel'), BASE_FALLBACK),
+    base: safeColor(styles.getPropertyValue('--chat-surface'), BASE_FALLBACK),
     overlay: safeColor(styles.getPropertyValue('--chat-fill'), OVERLAY_FALLBACK),
   }
 }

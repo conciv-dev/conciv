@@ -9,26 +9,32 @@ const meta: Meta<typeof ConcivMark> = {title: 'brand/Mark', component: ConcivMar
 export default meta
 type Story = StoryObj<typeof ConcivMark>
 
+const CAPTION = 'text-xs color-faint'
+
 export const Tones: Story = {
   render: () => (
     <div class="flex gap-6 items-center">
       <figure class="flex flex-col gap-2 items-center">
         <ConcivMark class="h-16 w-16" />
-        <figcaption class="text-xs">crimson</figcaption>
+        <figcaption class={CAPTION}>crimson</figcaption>
       </figure>
-      <figure class="p-2 rounded flex flex-col gap-2 items-center" style={{background: '#15161A'}}>
-        <img src={markWhite} alt="conciv mark, mono, white ink" class="h-16 w-16" />
-        <figcaption class="text-xs">mono</figcaption>
+      <figure class="flex flex-col gap-2 items-center">
+        <div class="dark p-2 rounded bg-secondary">
+          <img src={markWhite} alt="conciv mark, mono, white ink" class="h-16 w-16 block" />
+        </div>
+        <figcaption class={CAPTION}>mono</figcaption>
       </figure>
-      <figure class="p-2 rounded flex flex-col gap-2 items-center" style={{background: '#F3EEE4'}}>
-        <img src={markCharcoal} alt="conciv mark, charcoal" class="h-16 w-16" />
-        <figcaption class="text-xs" style={{color: '#15161A'}}>
-          charcoal
-        </figcaption>
+      <figure class="flex flex-col gap-2 items-center">
+        <div class="light p-2 rounded bg-secondary">
+          <img src={markCharcoal} alt="conciv mark, charcoal" class="h-16 w-16 block" />
+        </div>
+        <figcaption class={CAPTION}>charcoal</figcaption>
       </figure>
-      <figure class="p-2 rounded flex flex-col gap-2 items-center" style={{background: '#15161A'}}>
-        <img src={markCream} alt="conciv mark, cream" class="h-16 w-16" />
-        <figcaption class="text-xs">cream</figcaption>
+      <figure class="flex flex-col gap-2 items-center">
+        <div class="dark p-2 rounded bg-secondary">
+          <img src={markCream} alt="conciv mark, cream" class="h-16 w-16 block" />
+        </div>
+        <figcaption class={CAPTION}>cream</figcaption>
       </figure>
     </div>
   ),
@@ -39,19 +45,19 @@ export const Sizes: Story = {
     <div class="flex gap-6 items-end">
       <figure class="flex flex-col gap-2 items-center">
         <ConcivMark class="h-32 w-32" />
-        <figcaption class="text-xs">128px</figcaption>
+        <figcaption class={CAPTION}>128px</figcaption>
       </figure>
       <figure class="flex flex-col gap-2 items-center">
         <ConcivMark class="h-16 w-16" />
-        <figcaption class="text-xs">64px</figcaption>
+        <figcaption class={CAPTION}>64px</figcaption>
       </figure>
       <figure class="flex flex-col gap-2 items-center">
         <ConcivMark class="h-8 w-8" />
-        <figcaption class="text-xs">32px</figcaption>
+        <figcaption class={CAPTION}>32px</figcaption>
       </figure>
       <figure class="flex flex-col gap-2 items-center">
         <img src={mark16} alt="conciv mark, 16px cut" class="h-4 w-4" />
-        <figcaption class="text-xs">16px (favicon cut, fused ears)</figcaption>
+        <figcaption class={CAPTION}>16px (favicon cut, fused ears)</figcaption>
       </figure>
     </div>
   ),

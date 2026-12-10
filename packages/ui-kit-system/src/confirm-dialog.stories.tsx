@@ -15,7 +15,7 @@ function DeleteProject() {
       <Button variant="outline-danger" onClick={() => setState('open', true)}>
         Delete project
       </Button>
-      <span class="text-[0.75rem] text-chat-text-2">Deletions: {state.deletions}</span>
+      <span class="text-[0.75rem] color-muted">Deletions: {state.deletions}</span>
       <ConfirmDialog
         open={state.open}
         onOpenChange={(open) => setState('open', open)}

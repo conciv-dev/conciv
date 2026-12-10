@@ -2,6 +2,8 @@ import {Show, splitProps, type JSX} from 'solid-js'
 import {cva} from 'class-variance-authority'
 import {CLIP_REVEAL, createClipReveal, revealTriggerProps, Tooltip} from '@conciv/ui-kit-system'
 
+const ACCENT = 'bg-primary-soft border border-transparent color-primary'
+
 const chip = cva(
   'inline-flex min-w-0 items-center overflow-hidden text-ellipsis whitespace-nowrap leading-none rounded-chat-pill font-chat-mono text-chat-xs',
   {
@@ -22,40 +24,22 @@ const chip = cva(
       },
     },
     compoundVariants: [
+      {kind: 'field', tone: 'neutral', class: 'bg-primary-soft border border-transparent color-base'},
+      {kind: ['field', 'pill'], tone: 'accent', class: ACCENT},
       {
-        kind: 'field',
-        tone: ['neutral', 'accent'],
-        class: 'bg-chat-accent/10 border border-chat-accent/42 text-chat-accent-link',
-      },
-      {
-        kind: 'field',
+        kind: ['field', 'pill'],
         tone: 'success',
-        class: 'bg-chat-success/10 border border-chat-success/42 text-chat-success',
+        class: 'bg-success-soft border border-transparent color-success',
       },
       {
-        kind: 'field',
+        kind: ['field', 'pill'],
         tone: 'danger',
-        class: 'bg-chat-danger/10 border border-chat-danger-line text-chat-danger',
+        class: 'bg-error-soft border border-transparent color-error',
       },
       {
         kind: 'pill',
         tone: 'neutral',
-        class: 'bg-chat-sunken border border-chat-line-soft text-chat-text-2',
-      },
-      {
-        kind: 'pill',
-        tone: 'accent',
-        class: 'bg-chat-sunken border border-chat-accent/45 text-chat-accent',
-      },
-      {
-        kind: 'pill',
-        tone: 'success',
-        class: 'bg-chat-sunken border border-chat-success/45 text-chat-success',
-      },
-      {
-        kind: 'pill',
-        tone: 'danger',
-        class: 'bg-chat-sunken border border-chat-danger-line text-chat-danger',
+        class: 'bg-sunken border border-base color-muted',
       },
     ],
     defaultVariants: {kind: 'field', tone: 'neutral', compact: false},
@@ -64,8 +48,8 @@ const chip = cva(
 
 export const CHIP = chip({kind: 'field', tone: 'neutral', compact: false})
 
-const FIELD_KEY = 'text-cap-box text-chat-text-3'
-const FIELD_VALUE = 'text-cap-box whitespace-nowrap text-ellipsis overflow-hidden text-chat-text'
+const FIELD_KEY = 'text-cap-box color-faint'
+const FIELD_VALUE = 'text-cap-box whitespace-nowrap text-ellipsis overflow-hidden'
 const PILL_VALUE = 'text-cap-box min-w-0 overflow-hidden text-ellipsis whitespace-nowrap'
 const ROW = 'p-0 flex flex-wrap gap-1.5'
 

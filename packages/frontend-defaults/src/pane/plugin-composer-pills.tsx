@@ -19,7 +19,7 @@ import {TONE} from '../lib/tone'
 const SLOT = 'inline-flex items-center min-w-0 max-w-full'
 
 const PILL =
-  'relative min-w-0 max-w-full !pad-optical-1.25 rounded-chat-pill font-chat-mono text-chat-xs aria-expanded:bg-chat-fill-strong focus-ring after:content-empty after:absolute after:-inset-y-2 after:inset-x-0'
+  'relative min-w-0 max-w-full !pad-optical-1.25 rounded-chat-pill font-chat-mono text-chat-xs aria-expanded:bg-active focus-ring after:content-empty after:absolute after:-inset-y-2 after:inset-x-0'
 
 const PANEL = 'w-80 max-w-viewport-inset p-1 font-chat text-chat-sm'
 
@@ -191,9 +191,7 @@ function PillContent(props: {view: ComposerPillView}): JSX.Element {
 function PillIcon(props: {name?: IconName; tone?: ComposerPillTone}): JSX.Element {
   return (
     <Show when={props.name}>
-      {(name) => (
-        <Icon name={name()} class={`shrink-0 icon-line ${props.tone ? TONE[props.tone] : 'text-chat-text-3'}`} />
-      )}
+      {(name) => <Icon name={name()} class={`shrink-0 icon-line ${props.tone ? TONE[props.tone] : 'color-faint'}`} />}
     </Show>
   )
 }

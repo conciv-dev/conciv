@@ -10,6 +10,7 @@ export type ButtonVariant =
   | 'ghost'
   | 'outline'
   | 'danger'
+  | 'warn'
   | 'accent-soft'
   | 'outline-danger'
   | 'panel'
@@ -22,15 +23,16 @@ export const buttonClass = cva(
   {
     variants: {
       variant: {
-        solid: 'border-transparent bg-chat-accent text-chat-on-accent hover:bg-chat-accent-hi',
-        ghost: 'border-transparent bg-transparent text-chat-text-2 hover:text-chat-text hover:bg-chat-fill-strong',
-        outline: 'border-chat-line bg-chat-fill text-chat-text hover:bg-chat-fill-strong',
-        danger: 'border-transparent bg-chat-danger text-chat-on-accent hover:opacity-90',
-        'accent-soft': 'border-chat-accent-line bg-chat-accent-08 text-chat-text hover:bg-chat-accent-20',
+        solid: 'border-transparent bg-primary color-inverted hover:bg-primary-hover',
+        ghost: 'border-transparent bg-transparent color-muted hover:color-base hover:bg-active',
+        outline: 'border-base bg-hover color-base hover:bg-active',
+        danger: 'border-transparent bg-error color-inverted hover:bg-error-hover',
+        warn: 'border-transparent bg-warning color-inverted hover:bg-warning-hover',
+        'accent-soft': 'border-primary-edge bg-primary-soft color-base hover:border-primary',
         'outline-danger':
-          'border-chat-line-2 bg-transparent text-chat-text hover:border-chat-danger hover:text-chat-danger hover:bg-transparent',
-        panel: 'border-chat-line bg-chat-panel text-chat-text hover:bg-chat-fill-strong',
-        link: 'border-transparent bg-transparent text-chat-accent-link underline underline-offset-3 hover:text-chat-accent-hi',
+          'border-strong bg-transparent color-base hover:border-error hover:color-error hover:bg-transparent',
+        panel: 'border-base bg-base color-base hover:bg-active',
+        link: 'border-transparent bg-transparent color-primary underline underline-offset-3',
         plain: 'border-transparent bg-transparent',
       },
       size: {

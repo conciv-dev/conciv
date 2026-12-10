@@ -14,12 +14,12 @@ function Item(props: ComponentProps<'div'>): JSX.Element {
 
 function ItemLabel(props: ComponentProps<'dt'>): JSX.Element {
   const [local, rest] = splitProps(props, ['class'])
-  return <dt {...rest} class={`text-chat-text-3 ${local.class ?? ''}`} />
+  return <dt {...rest} class={`color-faint ${local.class ?? ''}`} />
 }
 
 function ItemValue(props: ComponentProps<'dd'>): JSX.Element {
   const [local, rest] = splitProps(props, ['class'])
-  return <dd {...rest} class={`text-chat-text flex gap-1 min-w-0 items-center ${local.class ?? ''}`} />
+  return <dd {...rest} class={`color-base flex gap-1 min-w-0 items-center ${local.class ?? ''}`} />
 }
 
 export const DataList = {Root, Item, ItemLabel, ItemValue}

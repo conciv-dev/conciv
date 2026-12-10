@@ -27,11 +27,11 @@ type AltPress = {id: symbol; whileEditing: boolean}
 const SRC_SELECTOR = '[data-tsd-source]'
 const GLIDE = 'transition-transform duration-80 ease-chat'
 const BOX =
-  'fixed left-0 top-0 pointer-events-none rounded-chat-surface-sm bg-chat-accent-08 outline-focus shadow-chat-pick'
+  'fixed left-0 top-0 pointer-events-none rounded-chat-surface-sm bg-primary-soft outline-focus shadow-chat-pick'
 const LABEL =
-  'fixed left-0 -top-1 pointer-events-none inline-flex items-center pad-optical-1.5 max-w-80vw whitespace-nowrap text-chat-xs font-chat-mono rounded-chat-surface-md bg-chat-panel border border-chat-line shadow-chat-lg'
+  'fixed left-0 -top-1 pointer-events-none inline-flex items-center pad-optical-1.5 max-w-80vw whitespace-nowrap text-chat-xs font-chat-mono rounded-chat-surface-md bg-base border border-base shadow-chat-lg'
 const HINT =
-  'fixed top-3 left-1/2 -translate-x-1/2 pointer-events-none inline-flex items-center pad-optical-1.5 rounded-chat-pill bg-chat-panel text-chat-text-2 border border-chat-line shadow-chat-lg text-xs'
+  'fixed top-3 left-1/2 -translate-x-1/2 pointer-events-none inline-flex items-center pad-optical-1.5 rounded-chat-pill bg-base color-muted border border-base shadow-chat-lg text-xs'
 
 const OPEN_RESULT: Record<OpenedSource, {variant: 'success' | 'error'; label: (target: string) => string}> = {
   opened: {variant: 'success', label: (target) => `Opened ${target}`},
@@ -169,9 +169,9 @@ function HighlightInspector(props: HighlightOptions & {onExit: () => void}): JSX
                 class={`${LABEL}  ${glide}`}
                 style={{transform: `translate(${hovered().rect.left}px, ${hovered().rect.top}px) translateY(-100%)`}}
               >
-                <span class="text-cap-box text-chat-accent font-semibold">{`<${hovered().tag}>`}</span>
+                <span class="text-cap-box color-primary font-semibold">{`<${hovered().tag}>`}</span>
                 <Show when={hovered().file}>
-                  <span class="text-cap-box text-chat-text-2 text-ellipsis overflow-hidden">{hovered().file}</span>
+                  <span class="text-cap-box color-muted text-ellipsis overflow-hidden">{hovered().file}</span>
                 </Show>
               </div>
             </>

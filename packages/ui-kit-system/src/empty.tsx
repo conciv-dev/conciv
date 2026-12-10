@@ -14,13 +14,13 @@ const media = cva('flex shrink-0 items-center justify-center svg:pointer-events-
   variants: {
     variant: {
       default: 'bg-transparent',
-      icon: 'flex shrink-0 items-center justify-center size-10 rounded-chat-surface-md bg-chat-fill text-chat-text svg:size-6',
+      icon: 'flex shrink-0 items-center justify-center size-10 rounded-chat-surface-md bg-hover color-base svg:size-6',
     },
   },
   defaultVariants: {variant: 'default'},
 })
-const title = cva('text-chat-lg text-chat-text-hi font-medium tracking-tight')
-const description = cva('text-chat-sm text-chat-text-3 leading-relaxed')
+const title = cva('text-chat-lg color-base font-medium tracking-tight')
+const description = cva('text-chat-sm color-faint leading-relaxed')
 const content = cva('flex flex-col items-center gap-4 w-full max-w-sm min-w-0 text-chat-sm text-balance')
 
 function Root(props: HTMLArkProps<'div'>): JSX.Element {

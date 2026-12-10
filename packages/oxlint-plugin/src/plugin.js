@@ -2,6 +2,7 @@ import {isIdentifier} from './ast-walk.js'
 import lucidePerIcon from './lucide-per-icon.js'
 import opticalTextBox from './optical-text-box.js'
 import noAwaitEffectQuery from './no-await-effect-query.js'
+import noColorLiteral from './no-color-literal.js'
 import noComments from './no-comments.js'
 import noForcedClick from './no-forced-click.js'
 import noHandMadeTempDir from './no-hand-made-temp-dir.js'
@@ -259,6 +260,7 @@ export default {
     'optical-text-box': opticalTextBox,
     'playwright-test-in-e2e': playwrightTestInE2e,
     'no-await-effect-query': noAwaitEffectQuery,
+    'no-color-literal': noColorLiteral,
     'no-comments': noComments,
     'no-delegated-focus': noDelegatedFocus,
     'no-forced-click': noForcedClick,

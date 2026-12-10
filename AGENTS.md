@@ -79,6 +79,10 @@ in a tool that does not.
   changeset naming only `@conciv/*` packages (`@conciv/app` for frontend-defaults), or takes the `no-changeset`
   label. Check with `pnpm conciv-publish check-changesets --require-coverage --base origin/main`.
 - CI publishes to npm. Add a changeset and leave `pnpm release` and `release:version` to CI.
+- The color token set is closed. Use only the tokens in the token table
+  (`packages/ui-kit-system/docs/plugin-tokens.md`). Do not add, rename, split or remove a token, or define a local
+  color (`--my-color`, `color-mix()` of your own, a hex value, a `/NN` transparency) without the maintainer's explicit
+  OK in the conversation. If no token fits, stop and ask; never invent one.
 
 ## Code style lint does not catch
 

@@ -9,7 +9,8 @@ function committed(path: string): string | null {
   }
 }
 
-const drifted = generatedOutputs().filter((output) => committed(output.path) !== output.content)
+const outputs = generatedOutputs()
+const drifted = outputs.filter((output) => committed(output.path) !== output.content)
 
 if (drifted.length > 0) {
   const list = drifted.map((output) => `  - ${output.label}`).join('\n')
@@ -19,4 +20,4 @@ if (drifted.length > 0) {
   process.exit(1)
 }
 
-console.log(`Generated token outputs are up to date (${generatedOutputs().length} files).`)
+console.log(`Generated token outputs are up to date (${outputs.length} files).`)

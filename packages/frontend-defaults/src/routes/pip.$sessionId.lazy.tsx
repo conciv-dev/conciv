@@ -15,9 +15,8 @@ import {PluginSession} from '../shell/plugin-surfaces.js'
 import {PluginStyles} from '@internal/frontend-app-api/plugin/render'
 import {Link} from '../lib/link.js'
 
-const PIP_ACTION =
-  'text-chat-text-2 text-sm leading-3.5 pad-optical-2.5 svg:icon-line hover:text-chat-text hover:bg-chat-fill-strong'
-const POPPED_OUT = 'fixed inset-0 pointer-events-auto bg-chat-bg text-chat-text'
+const PIP_ACTION = 'color-muted text-sm leading-3.5 pad-optical-2.5 svg:icon-line hover:color-base hover:bg-active'
+const POPPED_OUT = 'fixed inset-0 pointer-events-auto bg-secondary color-base'
 
 export const Route = createLazyFileRoute('/pip/$sessionId')({component: PipSession})
 
@@ -84,7 +83,7 @@ function PipSession(): JSX.Element {
                 {(key) => (
                   <PaneProvider sessionId={key.sessionId}>
                     <PluginSession sessionId={key.sessionId} />
-                    <div class="container-size flex flex-col h-full min-h-0 bg-chat-panel text-chat-text font-chat text-chat-body leading-chat">
+                    <div class="container-size flex flex-col h-full min-h-0 bg-base color-base font-chat text-chat-body leading-chat">
                       <EngineUnreachableNotice />
                       <div class="flex justify-end px-2 py-1">
                         <RefreshButton class={PIP_ACTION} />

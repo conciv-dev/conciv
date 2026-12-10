@@ -13,15 +13,15 @@ import {CAP_TEXT} from './cap-text.js'
 const ROOT = 'min-w-0'
 const CONTROL = `${INPUT_FRAME} w-full min-w-48`
 const INPUT =
-  'flex-1 w-full min-w-0 bg-transparent border-none pad-optical-1.5 text-inherit font-inherit-all focus-visible:outline-none placeholder:text-chat-text-3 read-only:cursor-default'
+  'flex-1 w-full min-w-0 bg-transparent border-none pad-optical-1.5 text-inherit font-inherit-all focus-visible:outline-none placeholder:color-faint read-only:cursor-default'
 const TRIGGER =
-  'flex items-center justify-center shrink-0 pad-optical-1.5 svg:icon-line bg-transparent border-none text-chat-text-3 cursor-pointer hover:text-chat-text-hi disabled:cursor-not-allowed'
+  'flex items-center justify-center shrink-0 pad-optical-1.5 svg:icon-line bg-transparent border-none color-faint cursor-pointer hover:color-base disabled:cursor-not-allowed'
 const CONTENT =
-  'hidden data-open:flex data-open:anim-popup-in flex-col gap-0.5 z-2147483647 min-w-$reference-width max-h-60 overflow-y-auto rounded-chat-surface-md bg-chat-panel text-chat-text border border-chat-line shadow-chat-lg p-1 text-chat-md optical-inset-2 font-chat focus-visible:outline-none'
+  'hidden data-open:flex data-open:anim-popup-in flex-col gap-0.5 z-2147483647 min-w-$reference-width max-h-60 overflow-y-auto rounded-chat-surface-md bg-base color-base border border-base shadow-lg p-1 text-chat-md optical-inset-2 font-chat focus-visible:outline-none'
 const ITEM =
-  'flex items-center justify-between pad-optical-2 svg:icon-line rounded-chat-surface-sm text-chat-md text-chat-text cursor-pointer select-none data-highlighted:bg-chat-fill-strong data-highlighted:text-chat-text-hi data-disabled:opacity-50 data-disabled:cursor-not-allowed'
-const META = 'text-cap-box font-chat-mono text-chat-xs text-chat-text-3'
-const EMPTY = 'py-2 px-optical-inset text-chat-sm text-chat-text-3'
+  'flex items-center justify-between pad-optical-2 svg:icon-line rounded-chat-surface-sm text-chat-md color-base cursor-pointer select-none data-highlighted:bg-active data-highlighted:color-base data-disabled:opacity-50 data-disabled:cursor-not-allowed'
+const META = 'text-cap-box font-chat-mono text-chat-xs color-faint'
+const EMPTY = 'py-2 px-optical-inset text-chat-sm color-faint'
 
 type ComboboxOption = {value: string; label: string; meta?: string}
 
@@ -93,7 +93,7 @@ export function ComboboxSelect(props: ComboboxSelectProps): JSX.Element {
                 <span class="inline-flex gap-2 items-center">
                   <Show when={item.meta}>{(meta) => <span class={META}>{meta()}</span>}</Show>
                   <Combobox.ItemIndicator>
-                    <Check class="text-chat-accent" aria-hidden="true" />
+                    <Check class="color-primary" aria-hidden="true" />
                   </Combobox.ItemIndicator>
                 </span>
               </Combobox.Item>

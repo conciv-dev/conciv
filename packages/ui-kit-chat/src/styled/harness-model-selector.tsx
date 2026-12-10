@@ -44,7 +44,7 @@ import {
 } from '../primitives/model-selector/model-menu.js'
 
 const MODEL_SELECTOR_TRIGGER =
-  'text-chat-sm font-chat text-chat-text-2 leading-4 pad-optical-1 max-w-42 min-w-0 shrink inline-flex items-center cursor-pointer rounded-chat-pill !bg-chat-fill border !border-chat-line transition-colors duration-120 ease-chat motion-reduce:transition-none hover:text-chat-text-hi hover:!bg-chat-fill-strong'
+  'text-chat-sm font-chat color-muted leading-4 pad-optical-1 max-w-42 min-w-0 shrink inline-flex items-center cursor-pointer rounded-chat-pill !bg-hover border !border-base transition-colors duration-120 ease-chat motion-reduce:transition-none hover:color-base hover:!bg-active'
 
 const MODELS_UNAVAILABLE = 'Couldn’t load models'
 const MODELS_LOADING = 'Loading models'
@@ -79,48 +79,49 @@ const EFFORT_DEFAULT_NAME = 'Default'
 
 const PROMPT_FONT = 'font-chat-mono text-chat-md leading-chat'
 const PROMPT_SLOT = 'min-w-0 shrink-4 flex items-center gap-1.5 min-h-7 select-none'
-const PROMPT = `inline-flex items-center gap-1 min-w-0 min-h-7 overflow-hidden px-1.5 rounded-chat-sm focus-ring trans-bg hover:bg-chat-fill-strong data-open:bg-chat-fill-strong ${PROMPT_FONT}`
+const PROMPT = `inline-flex items-center gap-1 min-w-0 min-h-7 overflow-hidden px-1.5 rounded-chat-sm focus-ring trans-bg hover:bg-active data-open:bg-active ${PROMPT_FONT}`
 const PROMPT_MODEL =
-  'text-cap-box min-w-0 max-w-16 @narrow:max-w-32ch truncate text-chat-text-3 anim-word-in tracking-tighter word-spacing-tight'
-const PROMPT_GLYPH = 'text-chat-accent'
+  'text-cap-box min-w-0 max-w-16 @narrow:max-w-32ch truncate color-faint anim-word-in tracking-tighter word-spacing-tight'
+const PROMPT_GLYPH = 'color-primary'
 const PILL_NAME = 'text-cap-box min-w-0 truncate'
 const PILL_STACK = 'grid grid-cols-1 min-w-0'
 const PILL_LAYER = 'col-start-1 row-start-1 inline-flex items-center gap-1 min-w-0'
 const PILL_GHOST = `${PILL_LAYER} invisible`
 const PILL_GHOST_NAME = `${PILL_NAME} before:content-data-label`
 const PILL_STATES = [PILL_LOADING, PILL_FAILED, PILL_EMPTY]
-const FAILED_ICON = 'text-chat-text-3 shrink-0 size-3.5 block'
+const FAILED_ICON = 'color-faint shrink-0 size-3.5 block'
 const BARS = 'shrink-0 inline-flex items-end gap-0.5 h-0.75em'
-const BAR = 'w-0.5 rounded-full transition-colors duration-160 ease-chat motion-reduce:transition-none'
+const BAR =
+  'w-0 border-s-2 border-solid rounded-full transition-colors duration-160 ease-chat motion-reduce:transition-none'
 const BAR_STEP_MS = 45
-const BAR_ON = `${BAR} bg-chat-text-3`
-const BAR_OFF = `${BAR} bg-chat-line-2`
+const BAR_ON = `${BAR} border-current color-faint`
+const BAR_OFF = `${BAR} border-strong`
 const CONTENT = 'w-80 max-w-available p-1 font-chat'
-const SEARCH_ROW = 'flex items-center gap-2 px-2.5 pb-1 border-b border-b-chat-line-soft text-chat-text-3'
+const SEARCH_ROW = 'flex items-center gap-2 px-2.5 pb-1 border-b border-base color-faint'
 const SEARCH_INPUT =
-  'flex-1 min-w-0 pad-optical-2 bg-transparent border-none text-chat-md text-chat-text placeholder:text-chat-text-3 focus:outline-none'
+  'flex-1 min-w-0 pad-optical-2 bg-transparent border-none text-chat-md color-base placeholder:color-faint focus:outline-none'
 const LIST = 'max-h-80 overflow-y-auto overscroll-contain'
 const GROUP_TRIGGER =
-  'group flex w-full items-center pad-optical-2 text-chat-body rounded-chat-surface-sm border-none bg-transparent text-start cursor-pointer select-none focus-ring trans-bg hover:bg-chat-fill'
+  'group flex w-full items-center pad-optical-2 text-chat-body rounded-chat-surface-sm border-none bg-transparent text-start cursor-pointer select-none focus-ring trans-bg hover:bg-hover'
 const GROUP_CHEVRON =
-  'icon-line block text-chat-text-3 transition-transform duration-200 ease-chat-expo group-data-open:rotate-90 motion-reduce:transition-none'
+  'icon-line block color-faint transition-transform duration-200 ease-chat-expo group-data-open:rotate-90 motion-reduce:transition-none'
 const RETRY =
-  'flex w-full items-center pad-optical-2 rounded-chat-surface-sm text-chat-body text-chat-text-hi focus-ring trans-bg hover:bg-chat-fill'
+  'flex w-full items-center pad-optical-2 rounded-chat-surface-sm text-chat-body color-base focus-ring trans-bg hover:bg-hover'
 const RETRY_TEXT = 'text-cap-box flex-1 min-w-0 truncate text-start'
-const MESSAGE = 'py-2 px-2.5 text-chat-sm text-chat-text-2'
+const MESSAGE = 'py-2 px-2.5 text-chat-sm color-muted'
 const ROW_BODY = 'flex flex-col flex-1 min-w-0'
-const ROW_NAME = 'block truncate text-chat-body text-chat-text-hi'
-const ROW_DESCRIPTION = 'block truncate text-chat-sm text-chat-text-2'
-const ROW_END = 'size-4 shrink-0 grid place-items-center text-chat-text-hi'
-const SEPARATOR = 'box-content h-px px-1.5 py-1 bg-chat-line bg-clip-content'
+const ROW_NAME = 'block truncate text-chat-body color-base'
+const ROW_DESCRIPTION = 'block truncate text-chat-sm color-muted'
+const ROW_END = 'size-4 shrink-0 grid place-items-center color-base'
+const SEPARATOR = 'px-1.5 py-1 before:block before:content-empty before:border-t before:border-solid before:border-base'
 const EFFORT = 'flex flex-col gap-2 px-1.5 py-1.75'
 const EFFORT_HEAD = 'flex items-baseline justify-between'
-const EFFORT_TITLE = 'text-chat-sm font-medium text-chat-text-hi'
-const EFFORT_HINT_TEXT = 'text-chat-xs leading-normal text-chat-text-3 touch:hidden'
+const EFFORT_TITLE = 'text-chat-sm font-medium color-base'
+const EFFORT_HINT_TEXT = 'text-chat-xs leading-normal color-faint touch:hidden'
 const EFFORT_TRACK = 'flex w-full'
 const EFFORT_SEGMENT = 'flex-1 basis-0 min-w-0 text-chat-sm'
 const EFFORT_NOTE_BOX = 'h-8'
-const EFFORT_NOTE_TEXT = 'text-chat-sm leading-4 text-chat-text-2'
+const EFFORT_NOTE_TEXT = 'text-chat-sm leading-4 color-muted'
 
 type Announce = (message: string, assertive?: boolean) => void
 
@@ -179,7 +180,7 @@ function RetryRow(props: {reason: string; onRetry: () => void}): JSX.Element {
         aria-label={`${props.reason}: ${RETRY_LABEL}`}
         onClick={props.onRetry}
       >
-        <RotateCw class="icon-line text-chat-text-3 shrink-0 block" aria-hidden="true" />
+        <RotateCw class="icon-line color-faint shrink-0 block" aria-hidden="true" />
         <span class={RETRY_TEXT}>{RETRY_LABEL}</span>
       </Button>
     </>
@@ -363,7 +364,7 @@ function SwitchConfirm(props: {
         </div>
       }
     >
-      <p class="text-chat-md text-chat-text">
+      <p class="text-chat-md color-base">
         Switching to {local.target.harness.name} sends this chat’s history (about {historyTokensLabel(local.history)}).
       </p>
     </Dialog>

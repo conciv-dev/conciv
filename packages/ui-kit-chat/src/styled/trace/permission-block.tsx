@@ -9,26 +9,24 @@ import {OUTCOME_TONE} from '../../tools/primitives/tool-presentation.js'
 import {FOCUS} from '../classes.js'
 import {TRACE_MICROLABEL} from './trace-row.js'
 
-const FRAME =
-  'flex flex-col gap-2 flex-1 min-w-0 rounded-chat-sm px-3 py-2 bg-chat-perm-bg border border-chat-perm-line'
+const FRAME = 'flex flex-col gap-2 flex-1 min-w-0 rounded-chat-sm px-3 py-2 bg-warning-soft border border-base'
 const HEADER = 'flex items-center gap-1.5 min-w-0'
-const HEADER_LABEL = `${TRACE_MICROLABEL} text-chat-perm-label`
-const WARN_GLYPH = 'text-cap-box select-none flex-none text-chat-xs leading-none text-chat-perm-label'
-const TARGET = 'min-w-0 break-all text-chat-sm leading-normal font-chat-mono text-chat-target'
-const EXPLANATION = 'min-w-0 text-chat-md leading-snug font-chat text-chat-text-2'
+const HEADER_LABEL = `${TRACE_MICROLABEL} color-warning`
+const WARN_GLYPH = 'text-cap-box select-none flex-none text-chat-xs leading-none color-warning'
+const TARGET = 'min-w-0 break-all text-chat-sm leading-normal font-chat-mono color-base'
+const EXPLANATION = 'min-w-0 text-chat-md leading-snug font-chat color-muted'
 const ACTIONS = 'flex flex-wrap items-center gap-2'
 const BUTTON_SHAPE = `inline-flex items-center pad-optical-2.75 rounded-chat-sm text-chat-sm font-medium leading-none font-chat trans-chip motion-reduce:transition-none ${FOCUS}`
 const BUTTON_BASE = `${BUTTON_SHAPE} cursor-pointer`
-const APPROVE = `${BUTTON_BASE} !bg-chat-perm-chip-bg border !border-chat-perm-line text-chat-perm-label hover:!bg-chat-perm-bg hover:!border-chat-warn`
-const DENY = `${BUTTON_BASE} border border-transparent text-chat-text-2 hover:bg-chat-fill hover:border-chat-line`
-const ALWAYS = `${BUTTON_BASE} border !border-chat-line text-chat-text-2 hover:bg-chat-fill hover:!border-chat-perm-line`
-const HINT = 'text-cap-box select-none text-chat-micro leading-none font-chat-mono opacity-70'
+const DENY = `${BUTTON_BASE} border border-transparent color-muted hover:bg-hover hover:border-base`
+const ALWAYS = `${BUTTON_BASE} hover:border-base`
+const HINT = 'text-cap-box select-none text-chat-micro leading-none font-chat-mono'
 const REQUEST_ITEM = 'list-none min-w-0 relative'
 
 const DECIDED = `${BUTTON_SHAPE} bg-transparent border border-transparent`
 
 const DECISION_CHIP = {
-  approved: {label: 'Allowed', class: `${DECIDED} text-chat-text-2`},
+  approved: {label: 'Allowed', class: `${DECIDED} color-muted`},
   denied: {label: 'Denied', class: `${DECIDED} ${OUTCOME_TONE.error.text}`},
 } as const
 
@@ -84,7 +82,7 @@ function Block(props: {target: string; explanation?: string}): JSX.Element {
                 </Show>
               }
             >
-              <Button variant="plain" size="none" class={APPROVE} onClick={permission.approve}>
+              <Button variant="warn" size="none" class={BUTTON_BASE} onClick={permission.approve}>
                 Allow once
                 <span class={HINT} aria-hidden="true">
                   ⌘⏎
@@ -92,7 +90,7 @@ function Block(props: {target: string; explanation?: string}): JSX.Element {
               </Button>
               <Show when={permission.savable()}>
                 <Button
-                  variant="plain"
+                  variant="outline"
                   size="none"
                   class={ALWAYS}
                   title="Allows this in this project from now on"

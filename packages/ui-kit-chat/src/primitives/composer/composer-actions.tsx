@@ -130,7 +130,7 @@ export function ComposerActionsHost(props: ComposerActionsHostProps): JSX.Elemen
               trailingElement = element
               observe(element)
             }}
-            class={`ml-auto ps-2 border-s border-chat-line-soft ${REGION_CLASS}`}
+            class={`ml-auto ps-2 border-s border-base ${REGION_CLASS}`}
           >
             {coordinator.slotRender('trailing')?.()}
           </div>

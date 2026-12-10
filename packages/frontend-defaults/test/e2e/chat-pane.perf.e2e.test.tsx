@@ -127,7 +127,7 @@ describe('the calm chat plane', () => {
     held.release()
     await end
     await expect.element(page.getByText('That is the whole helper.', {exact: true})).toBeVisible()
-    const code = page.getByRole('region', {name: 'ts code'})
+    const code = page.getByRole('group', {name: 'ts code'})
     const lastLine = code.getByText('return [step0]')
     await expect.element(lastLine).not.toBeInViewport()
     await expect.element(page.getByRole('button', {name: /^\d+ more lines?$/})).not.toBeInTheDocument()
