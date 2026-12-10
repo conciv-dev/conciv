@@ -1,132 +1,234 @@
-# The address bar shrinks to a strip while you scroll down the chat (FIR-128)
+# A one-row Safari header that folds to the page name while you read (FIR-128)
 
-Status: decided by Omri on 2026-12-09 (Linear FIR-128). This file holds only his decisions, reconciled with what the
-title bar status work built (PR #1509, `docs/specs/titlebar-status.md`, decisions 1-26). Anything not here is not
-decided yet. The open questions at the end are NOT decisions: each waits for Omri.
+Status: decided by Omri, 2026-12-09 and 2026-12-10, by trying a prototype in the real widget (uncommitted, on
+`feat/address-strip`, served on :3461). The prototype's code is thrown away: none of it is kept or copied; the build
+starts from main and this spec. This file holds only his decisions. The open questions at the end are NOT
+decisions: each waits for Omri. It replaces the earlier two-row "24px scaled strip" spec (old decisions 1, 6, 7, 18,
+19 and 24 are superseded, as noted below).
 
-## Problem
+## Problem Statement
 
-The session header takes two full rows at the top of the panel: the browser toolbar, then the address bar (the
-connection dot, the status group, the centred address, the pencil and the settings toggle). When you read back
-through a long chat, above all in a docked drawer about 400px tall, the address bar keeps a large slice of the
-height, yet it is the row you need least while reading.
+The session header takes two full rows at the top of the panel: a browser toolbar, then the address bar with the
+connection dot, the status group, the centred address, a pencil and a settings toggle. Reading back through a long
+chat, above all in a docked drawer about 400px tall, that header keeps a large slice of the height, yet it is what you
+need least while reading. The first try (the address bar scaled down to a 24px strip) gained almost nothing and
+"looks nothing like Safari". The header also crams too many buttons, which overflow in a narrow panel, has three
+different tooltip looks, and its traffic lights are hard to hit because the header around them is a drag handle.
 
-## Decisions (FIR-128, 2026-12-09)
+## Solution
 
-1. **Safari's address bar, plus hover and keyboard focus**, because the panel runs on desktop. A strip, never a full
-   hide. The browser toolbar row above it never changes.
-2. **It follows your scroll.** When you scroll the chat thread down yourself, the address bar shrinks in step: scroll
-   10px and it is 10px smaller. When your scrolling stops, it snaps fully open or fully to the strip, whichever is
-   nearer: below half collapsed snaps open, at or past half snaps to the strip. A trackpad's momentum is followed the
-   same way, and the snap waits until the scroll settles.
-3. **The full bar comes back** when you scroll up (even a little; no separate "top of the thread", decision 25), reach
-   the bottom (the newest message), click the strip, hover the strip (after about a 150ms intent delay), or move keyboard focus into
-   it.
-4. **Only your own scrolling counts.** When the thread scrolls itself (a reply streams and the thread follows it, the
-   Latest button glides you down, a send lands you at the end), the bar stays as it is. Reaching the end that way
-   still counts as reaching the bottom, so the bar opens there.
-5. **Only the chat thread drives it.** Plugin views and Settings always show the full bar. Leaving the chat view, a
-   session change, and a thread that can't scroll all reset it to full.
-6. **What the strip shows:** the connection dot (still pulsing during a run), the status group when it has items, and
-   the current page, centred like the full bar's (title bar decisions 5, 12, 23). The pencil and the settings toggle
-   are hidden visually but stay in the accessibility tree; focusing one opens the bar. Collapsing is only visual: the
-   bar keeps its name and controls for screen readers and for an agent acting by label.
-7. **A warning never disappears because you scrolled.** The status group stays in the strip, at the strip's size. With
-   no items there is no group, as in the full bar.
-8. **One hover at a time.** Hovering the strip opens the full bar first. The status group spreads only from the full
-   bar, on its own hover or focus (title bar decision 16). A pointer resting on the group while the strip is still
-   opening does not start the group's timers until the bar is full.
-9. **Leaving.** Leaving a hover-opened bar shrinks it after a short pause, back to the collapse it had before, unless
-   an upward scroll or an end opened it meanwhile. When the group is spread, the group folds back first, then the
-   bar's pause starts. A click on the strip keeps the bar open until the next scroll down.
-10. **Never collapses while** the address is focused or its suggestion list is open, a rename is in progress, a header
-    popover anchored to the bar (the connection popover, the session menu) is open, or the status group is spread out
-    or shows a card. The engine locking and focus moving to the lock icon counts as focus in.
-11. **No jump.** The header's height change never moves the content under the reader: the thread content tracks the
-    input 1:1 while the bar shrinks.
-12. **Reduced motion:** the snap is instant. Following the scroll is not an animation and stays.
-13. **Dragging and resizing.** The strip is still the panel's drag handle. Resizing or docking the panel keeps the
-    bar's state, unless the resize brings you to an end of the thread.
-14. **One owner.** The session header owns the collapse state; the address bar renders full or strip from it. The
-    state is a pure transition `(state, event) => state`; timers run outside it. It holds how far the bar is collapsed
-    (0 to 1) and what holds it open (click, hover, focus, an open popup, a rename).
-15. **Where "your own scroll" comes from.** The chat thread's scroller in ui-kit-chat already tells the reader's input
-    (wheel, touch, keys, pointer) from its own writes (`landOnEnd`, `glideToEnd`, following a stream). The header
-    reads the thread's judgement through the thread's viewport context, handed up through the pane context; nothing
-    re-derives who scrolled from raw scroll events. Other views hand nothing up, so the bar stays full there.
-16. **Kits.** No change to ui-kit-system. ui-kit-chat changes only to expose what the thread knows. Styling with
-    UnoCSS classes from the preset's tokens, optical spacing, no new CSS.
-17. **Testing:** one frontend-defaults browser e2e journey (no unit tests of the transition), fake engine, a seeded
-    long thread, real input (wheel, hover, keyboard), asserting what a person sees: strip versus full bar, and the
-    content not jumping. Steps in one test: open a long chat (full); wheel down part way (shrinks in step); stop at
-    the threshold (snaps); wheel up a little (full); wheel down to the strip, hover (full after the delay), leave
-    (strip); Tab into the address (full while focused); click the strip (full until the next wheel down); wheel to
-    the bottom (full); a streamed reply that follows the end leaves the bar alone; switch to a plugin view (full).
+The header becomes one row, laid out like Safari: traffic lights and Back on the left, the address bar in the centre
+(connection dot, status group when there is room, the page name, reload), New session and the session list on the
+right, both sides the same width so the bar sits in the middle. Everything in the row scales smoothly with the
+panel's width; nothing jumps at a breakpoint.
 
-## Out of scope
+The header lies over the top of the chat thread. When you scroll the chat down yourself, the header folds in step
+with your scroll until only a thin line with the page name is left; the chat content never moves under you. Scrolling
+up a little, reaching the newest message, hovering, clicking or tabbing into the line brings the full row back with
+a spring. Session actions that used to crowd the bar (rename, settings, panel position, the status items as rows)
+move into the connection dot's card.
 
-- The status group itself (its items, look and motion): `docs/specs/titlebar-status.md`.
-- Plugin views and Settings driving the collapse (needs a plugin API for a view's scroll; a follow-up if wanted).
-- Collapsing the toolbar row; hiding the address bar completely; phone-only gestures.
+## User Stories
 
-## Facts found while reconciling (from the code, 2026-12-10)
+1. As a reader of a long chat, I want the header to fold away while I scroll down, so that I get the panel's height
+   for the conversation.
+2. As a reader, I want the fold to follow my scroll 1:1, so that it feels attached to my hand rather than animated
+   at me.
+3. As a reader, I want the chat content to stay exactly where my scroll puts it while the header folds, so that I
+   never lose my place.
+4. As a reader, I want the folded header to keep the page name readable at full text size, so that I always know
+   which page this chat is about.
+5. As a reader, I want a clear edge under the folded line, with the chat fading out under it, so that the line does
+   not blur into the text scrolling beneath.
+6. As a reader, I want scrolling up even a little to bring the full header back, wherever I am in the thread, so
+   that it behaves like Safari.
+7. As a reader, I want the full header back when I reach the newest message, so that the controls are there when the
+   conversation is current.
+8. As a reader, I want a half-done fold to finish on its own when I stop scrolling, so that the header never rests
+   halfway.
+9. As a reader with a mouse wheel in Chromium, I want quick wheel ticks to fold the header evenly, so that it does
+   not reopen between ticks.
+10. As a pointer user, I want hovering the folded line to open the full header after a short intent delay, so that a
+    passing pointer does not flicker it.
+11. As a pointer user, I want the header to fold back after I leave it, so that hovering is a peek, not a mode.
+12. As a pointer user, I want clicking the folded line to keep the header open until I next scroll down, so that I can
+    use it without it running away.
+13. As a keyboard user, I want tabbing into the folded header to open it fully, so that every control is visible
+    while it has focus.
+14. As a keyboard user, I want the header to fold back after focus leaves, so that it acts like a hover.
+15. As a screen reader or agent user, I want the folded header to keep its names and controls, so that folding is only
+    visual.
+16. As a user, I want the header to stay open while I edit the address, rename the session, or have a card or menu
+    from it open, so that it never folds out from under what I am doing.
+17. As a user, I want only my own scrolling to fold the header, so that a streaming reply, the Latest button or a send
+    never changes it.
+18. As a user, I want older pages loading at the top of the thread not to count as my scroll, so that the header does
+    not fold by itself.
+19. As a user, I want the header full in plugin views and Settings, and after switching sessions, so that only the chat
+    thread drives the fold.
+20. As a user who prefers reduced motion, I want the snap and the reopen to be instant, so that nothing springs at me;
+    following my scroll stays.
+21. As a user, I want the header in one row like Safari (lights and Back left, address centre, New session and the
+    session list right), so that it takes one row instead of two.
+22. As a user, I want both sides of the address bar the same width, so that the bar and the page name sit in the
+    middle of the panel.
+23. As a user of a wide panel, I want the address bar to stop growing at a comfortable width and stay centred, so that
+    it does not stretch across a huge drawer.
+24. As a user of a narrow panel, I want the whole row (height, bar, text, buttons, gaps) to scale down smoothly, so that
+    everything fits at 360px.
+25. As a user resizing the panel, I want no jumps at any width, so that nothing pops in, snaps sideways or changes
+    size suddenly.
+26. As a user, I want the status group in the address bar when the panel is wide enough, sliding in as it widens, so
+    that warnings show at a glance without crowding a narrow bar.
+27. As a user, I want the status items always available as rows in the connection dot's card, so that a narrow panel
+    still reaches them.
+28. As a user, I want a warning never to disappear without a way to reach it, so that folding the header hides nothing
+    for good.
+29. As a user, I want the page name centred in the bar, sliding gradually toward the start when it runs out of room,
+    so that a long name truncates calmly instead of snapping.
+30. As a user, I want to rename the session from a "Rename session" row in the dot's card, so that the bar has no
+    pencil competing with the name.
+31. As a user, I want Settings and Panel position as rows in the dot's card, so that the bar keeps only dot, name and
+    reload.
+32. As a user, I want reload inside the address bar, smaller than the toolbar icons, and stop in its place while a run
+    works, so that it reads as part of the address like Safari's.
+33. As a user, I want every icon in the row sized from the line it sits in, so that icons scale with the text and none
+    is a pixel off its neighbours.
+34. As a pointer user, I want the traffic lights to be easy to hit, with a hit area larger than the dot, so that I do
+    not grab the header by mistake.
+35. As a user, I want the header to stay the panel's drag handle, folded or full, so that I can still move the panel by
+    it.
+36. As a user docking the panel to a side, I want it never narrower than the floating panel's minimum, so that the
+    header row always fits.
+37. As a user, I want resizing or docking the panel to keep the header's fold, unless it brings me to the end of the
+    thread, so that layout changes do not fight my reading.
+38. As a maintainer, I want the header built as a compound component with Storybook stories, so that it can be seen
+    and tested in isolation.
 
-- The thread's reader-input state lives in `packages/ui-kit-chat/src/behaviors/create-thread-virtualizer.ts:31,163-181`
-  (`untouched | holding | touched | aiming-at-end | gliding-to-end`) and is not exposed. The viewport context
-  (`primitives/thread/viewport-context.tsx`) exposes `isAtBottom`, `isNearTop`, `scrollToBottom`, `onNearStart`,
-  `sendFromUser`, `setScroller`.
-- The thread runs on TanStack Virtual (`@tanstack/solid-virtual`, virtual-core 3.19.9). The virtualizer already
-  tracks `scrollOffset`, `scrollDirection` (`forward` / `backward`) and `isScrolling` (false once scrolling settles,
-  after `isScrollingResetDelay` or `scrollend`), and calls `onChange` on each change. It classifies its own writes
-  versus outside scrolling internally (`_classifyScrollEvent`), but that is private.
-- `isNearTop` is not "at the top": it is true within 3 viewports of the start (`NEAR_START_VIEWPORTS`), the trigger
-  for loading older pages. The wrapper passes on none of the virtualizer's offset, direction or settling today.
-- The virtualizer also writes the scroll position itself while the reader is scrolling: size corrections of rows
-  above the viewport (`scrollToFn` with `adjustments`, `:150-160`). Those are not the reader's scroll.
-- The session header renders in the session layout (`routes/panel._authed.$sessionId.lazy.tsx:57`), above the
-  route `Outlet`; the thread sits inside the chat route (`pane/chat-pane.tsx:622`). `PaneContextValue`
-  (`app/pane-context.ts`) has no slot for the thread today.
-- The connection popover (`SiteInfo`, `shell/address-bar.tsx:102`) is uncontrolled: its open state is not visible to
-  the header today. The address keeps `field.naming`, `field.open`, `field.editing` and `field.sliding`.
-- The status group spreads on `pointerover` / `focusin` and folds 160ms after leaving (`FOLD_DELAY_MS`); Escape on
-  the document (capture) folds it first (`shell/status-group.tsx`).
-- `docs/agents/testing.md` forbids geometry reads in tests, except the maintainer-approved launcher motion journeys.
-- vitest 5.1's `userEvent` has no wheel; native wheel input is CDP `Input.dispatchMouseEvent` with
-  `type: 'mouseWheel'` (FIR-128 names `dispatchMouseWheelEvent`, which does not exist). Prior art for CDP input:
-  `packages/frontend-defaults/test/utils/launcher-place.ts:82-93`.
+## Implementation Decisions
 
-## Decisions (Omri, 2026-12-10)
+Layout (Omri, 2026-12-10, replaces old decisions 1, 6 and 19)
 
-Answers to the open questions, in his words where he gave words.
+1. **One row, Safari's layout.** Left side: the traffic lights, then Back. Centre: the address bar. Right side: New
+   session, then the session list menu. The two sides take the same width (the wider side's), the slack at the outer
+   edges, so the bar is centred. The separate toolbar row is gone.
+2. **The address bar holds the connection dot, the status group (when there is room), the page name and reload**
+   (stop in its place while a run works). The pencil and the settings toggle leave the bar.
+3. **The connection dot's card** holds, top to bottom: a "Rename session" row (it starts the bar's existing rename
+   field), the status items as rows (icon, label, tone; activating one runs it), Settings, Panel position (when the
+   panel can move), then the engine information it shows today.
+4. **The status group shows in the bar only when the header is wide enough,** and appears continuously: its width
+   ramps from nothing to full over header widths 400px to 440px, clipped and faded, never a display toggle.
+5. **The bar stops growing at 680px wide and stays centred.**
+6. **Fluid sizing from the header's width** (container query units on the header), every value continuous:
+   - header height about 57px at a 500px panel down to 44px at 360px;
+   - bar height 30px to 40px, bar text 12px to 14px;
+   - toolbar buttons 24px to 32px, toolbar icons 16px to 20px;
+   - reload and the bar's status icons 14px to 16px, the status dot half a line;
+   - edge and gap spacing optically even (icon padding excluded from the visible gap).
+     Measured in the prototype: no value moves more than 3px for a 2px change of panel width, 340px to 560px.
+7. **Icons take their size from the line** (the preset's `icon-line`, one line height), never a fixed size class.
+8. **The page name sits centred and clamps to the field:** its position is the centred position, clamped between
+   the field's start and the field's end minus the name's width, so it slides rather than snapping to the start.
+9. **The traffic lights stay 14px dots with a 24px hit area** around each; the dots' visible spacing is unchanged.
+10. **A side dock is at least 22.5rem wide**, the floating panel's minimum; a top or bottom dock keeps its 12rem
+    minimum height.
 
-18. **The strip is 24px, its content scaled** ("24px, scaled"): everything in the bar shrinks together in step with the
-    collapse; the text style never changes. It reclaims 16px.
-19. **The pencil and the settings toggle fade and keep their space** ("Fade, keep space"), so the centred page never
-    slides sideways; they stay reachable by Tab.
-20. **A pointer resting on the status group when the bar turns full spreads it then** ("Spread then").
-21. **Focus leaving shrinks the bar back** ("Shrink back"), after the same pause as leaving a hover, to the collapse it
-    had before.
-22. **No collapse while the address text slides back after a blur** ("Wait for slide", the 380ms `SLIDE_BACK`).
-23. **Escape does nothing new** ("Nothing new"): the group folds, then the suggestion list closes, then the address is
-    left (title bar decision 26); the bar then acts as on any focus out. With the list open, the second Escape leaves
-    the address and closes the panel, as today ("sure", the question from #1509).
-24. **No jump: a spike first** ("Spike first"). Task 0 measures writing the scroll position during a wheel (Chromium
-    and Firefox, mouse wheel and trackpad momentum, with videos) before Omri picks between correcting the scroll
-    position and laying the bar over the thread.
-25. **Like Safari, no "top"** ("please like safari, it starts when you scroll up a bit, it doesn't matter the scroll
-    position"): scrolling up a little opens the bar wherever you are; there is no separate top-of-thread trigger.
-26. **The thread exposes the virtualizer's state** ("Yes, expose state"): the viewport context gains the reader's
-    scroll offset, direction and scrolling flag, taken from TanStack Virtual and counted only while the reader scrolls
-    (the wrapper's reader input, not its own writes). Plain reactive state next to `isAtBottom`; the header works the
-    distance out from the offset. No events, no event bus, no new dependency, nothing new computed. (Omri asked "why
-    do we need event bus" and "aren't we use virtualizer?": we don't, and we do.)
-27. **The journey may read element boxes** ("Allow it"): positions only, no CSS reads, like the launcher journeys.
+Fold (Omri, 2026-12-10, replaces old decisions 6, 7, 18 and 24)
 
-## Open questions for Omri (not decided)
+11. **The header lies over the thread.** It is opaque, above the thread, and takes no layout height of its own; the
+    thread's top padding is the header's full height plus the usual gap. Writing the scroll position to absorb the
+    fold is ruled out ("awful" when tried by hand).
+12. **The fold clips the header from the bottom, 1:1 with the reader's travel,** from full height down to a 30px line.
+    The bar rises and centres in the line; its background fades out.
+13. **The folded line shows only the page name, at full text size** (no scaling: the scaled text was "small and
+    unreadable"). Every other item fades out over the first half of the fold and stops taking pointer input.
+14. **The folded line has a 1px edge** in the line colour, and **the thread fades out under it over 20px**.
+15. **Reopening** runs a critically damped spring: stiffness `(2π / response)²`, damping `2√stiffness`.
+16. **Settling.** When the reader's scrolling stops, a short grace starts; a new step cancels it. When it runs out, an
+    unfinished fold finishes (the rule is open question 1). The grace exists because Chromium fires `scrollend` after
+    each discrete wheel tick while Firefox fires one at the end of a smooth scroll.
+17. **Each step of travel:** any step up opens; a step down while something holds the header open does nothing;
+    otherwise the fold grows by the step divided by the fold's reach (full height minus the line), clamped to 0..1.
+    A step clears a pending settle and any click pin.
 
-Both wait for a mockup: "I cant answer any of this, I need to see a mockup" (2026-12-10).
+Kept from the 2026-12-09 decisions (still in force)
 
-1. **The status group in the strip.** Recommendation: it shrinks with the bar, stays stacked, and can't spread or
-   show a card until the bar is full again (decision 8).
-2. **Timings.** Recommendation: hover intent 150ms (FIR-128); the shrink-back pause 160ms, the status group's fold
-   pause; the snap 340ms `POWER3_OUT`, the address slide's open motion.
+18. **Reopens on** a step up of any size (no top-of-thread trigger, old decision 25), reaching the newest message, a
+    hover after an intent delay, a click (kept open until the next step down), and focus moving in (old decision 3).
+19. **Only the reader's scrolling counts** (old decision 4): the thread following a stream, the Latest glide and a send
+    landing at the end leave the fold alone; reaching the end that way still opens it.
+20. **Only the chat thread drives the fold** (old decision 5). Plugin views, Settings, a session change and a thread
+    that can't scroll show the full header.
+21. **Never folds while** the address is focused or its suggestion list open, a rename runs, a card or menu anchored to
+    the header is open, or the address text slides back after a blur (old decisions 10 and 22).
+22. **Leaving** a hover- or focus-opened header folds it back after a short pause, to the fold it had before, unless a
+    step up or an end opened it meanwhile (old decisions 9 and 21).
+23. **Reduced motion:** the snap and the reopen are instant; following the scroll stays (old decision 12).
+24. **The header stays the drag handle,** folded or full; resizing or docking keeps the fold unless it lands the reader
+    at an end (old decision 13).
+25. **Escape does nothing new** (old decision 23).
+26. **One owner** (old decision 14): the session header owns the fold, as a pure transition `(state, event) => state`
+    with timers outside it, holding the fold amount (0 to 1) and what holds it open.
+
+The thread's reader scroll (Omri decision 26, as built in the prototype)
+
+27. **The chat thread exposes the reader's scroll** next to `isAtBottom` in its viewport context, handed up to the
+    session header through the pane context. Travel is measured from the scroller's position; each write the thread
+    makes itself (landing, gliding, size corrections) moves only the last known position at the moment it writes, so
+    it never counts as travel. Steps count only while the reader's input owns the scroll. Settling comes from the
+    native `scrollend`. It carries the total travel, the last direction (forward, backward or none yet) and whether
+    the reader is scrolling.
+
+Structure
+
+28. **The header stays in frontend-defaults** and becomes a proper compound component, like the rest of the widget's
+    parts, with a Storybook story per state. No kit gains a part for it; ui-kit-chat changes only to expose the
+    reader's scroll; ui-kit-system does not change. Styling with UnoCSS classes from the preset's tokens; where the
+    preset cannot express a fluid value, the plan proposes how before any code.
+
+## Testing Decisions
+
+- **Seam: Storybook play functions** on the header's stories (Omri, 2026-12-10), run by the Storybook Vitest project.
+  The header is composed with a real thread holding a seeded long chat beneath it; no mocks.
+- **Only user behaviour is tested**: roles, labels, text and real input (wheel, hover, click, keyboard), asserting what
+  a person sees (full header versus folded line, which controls are reachable, the content not jumping). No test of
+  the transition function, the spring or the CSS.
+- Stories cover at least: full at a wide and a narrow width; folded; opened by hover; opened by focus; the dot's card
+  open; a long page name; the status group present and absent.
+- One journey per play function where steps follow each other: open full; wheel down part way (folds in step); stop
+  (finishes); wheel up a little (full); wheel to the folded line, hover (full after the delay), leave (folded); Tab
+  in (full while focused); click (full until the next wheel down); wheel to the newest message (full); rename from the
+  dot's card.
+- Prior art: play functions with `within`, `userEvent` and `expect` in the ui-kit-chat-tools stories (the bash card's
+  tooltip and expand stories); frontend-defaults already ships stories for the status bar and strips.
+- Element boxes may be read for the "content does not jump" check (old decision 27); no computed-style reads.
+
+## Out of Scope
+
+- **One tooltip for the whole widget** (today three: each button's own tooltip, the composer's gliding group label,
+  and the truncated-text shared label). Its own spec under FIR-130, after this header lands; the header uses
+  whichever tooltip exists until then.
+- Plugin views and Settings driving the fold.
+- Folding on a phone-style bottom bar.
+- The status group's own items, look and motion (`docs/specs/titlebar-status.md`).
+
+## Further Notes
+
+- Prototype findings: headless Firefox renders text sharp through `backdrop-filter`, so glass behind the folded line
+  cannot be judged headless (the line is opaque). The repo's thin UnoCSS preset does not generate bracket `clamp()`
+  sizes, so the prototype set fluid values as inline styles; the real build must not.
+- The dock tests that look for the header's old buttons (Minimize, Panel position) change with this header.
+
+## Open Questions for Omri (not decided)
+
+1. **Snap rule when scrolling stops:** finish in the reader's last direction (Safari; the prototype's default), or
+   whichever end is nearer (old decision 2).
+2. **Timings:** hover intent 150ms, fold-back pause 160ms, spring response 380ms, settle grace 100ms (the prototype's
+   values).
+3. **The dot card's status rows** when the status group is also in the bar: keep both, or show rows only when the bar
+   has no room.
+4. **Folding status icons** (prototype option A/B): all icons fade with the bar, or the first stays until the fold
+   ends.
+5. **A narrow fallback** below the side dock minimum (a bottom bar was chosen before the 22.5rem minimum existed):
+   still needed?
