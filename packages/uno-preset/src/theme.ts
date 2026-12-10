@@ -12,6 +12,8 @@ import {container} from './panel.js'
 export {neutralColors, statusColors, statusTextColors, statusTextUtilities} from './colors.js'
 export {shadows} from './shadow.js'
 
+export const variablePrefix = 'unx-'
+
 export const theme = {
   colors,
   radius,

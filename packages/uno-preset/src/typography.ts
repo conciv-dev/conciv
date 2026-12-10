@@ -1,24 +1,33 @@
 import presetTypography from '@unocss/preset-typography'
+import {variablePrefix} from './theme.js'
+
+const proseColors = {
+  body: 'inherit',
+  headings: 'inherit',
+  bold: 'inherit',
+  code: 'inherit',
+  kbd: 'inherit',
+  'pre-code': 'inherit',
+  bullets: 'currentColor',
+  counters: 'currentColor',
+  lead: 'var(--chat-text-secondary)',
+  links: 'var(--chat-accent-text)',
+  quotes: 'var(--chat-text-secondary)',
+  captions: 'var(--chat-text-muted)',
+  'quote-borders': 'var(--chat-border-strong)',
+  hr: 'var(--chat-border)',
+  'th-borders': 'var(--chat-border-strong)',
+  'td-borders': 'var(--chat-border)',
+  'pre-bg': 'var(--chat-sunken)',
+}
+
+const proseVariables = Object.fromEntries(
+  Object.entries(proseColors).map(([element, color]) => [`--${variablePrefix}prose-${element}`, color]),
+)
 
 export const typography = presetTypography({
   cssExtend: {
-    '--un-prose-body': 'inherit',
-    '--un-prose-headings': 'inherit',
-    '--un-prose-bold': 'inherit',
-    '--un-prose-code': 'inherit',
-    '--un-prose-kbd': 'inherit',
-    '--un-prose-pre-code': 'inherit',
-    '--un-prose-bullets': 'currentColor',
-    '--un-prose-counters': 'currentColor',
-    '--un-prose-lead': 'var(--chat-text-secondary)',
-    '--un-prose-links': 'var(--chat-accent-text)',
-    '--un-prose-quotes': 'var(--chat-text-secondary)',
-    '--un-prose-captions': 'var(--chat-text-muted)',
-    '--un-prose-quote-borders': 'var(--chat-border-strong)',
-    '--un-prose-hr': 'var(--chat-border)',
-    '--un-prose-th-borders': 'var(--chat-border-strong)',
-    '--un-prose-td-borders': 'var(--chat-border)',
-    '--un-prose-pre-bg': 'var(--chat-sunken)',
+    ...proseVariables,
     p: {margin: '0 0 0.5rem'},
     'ul,ol': {margin: '0 0 0.5rem', 'padding-left': '1.25rem'},
     li: {margin: '0.125rem 0', 'padding-left': '0'},
@@ -46,6 +55,7 @@ export const typography = presetTypography({
       'font-size': '0.75rem',
       'line-height': '1.5',
     },
+    kbd: {'box-shadow': 'none'},
     'code::before': {content: 'none'},
     'code::after': {content: 'none'},
     code: {

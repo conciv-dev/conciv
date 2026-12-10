@@ -2,7 +2,7 @@ import presetWind4 from '@unocss/preset-wind4'
 import {fileURLToPath} from 'node:url'
 import type {Preset, UserConfig} from 'unocss'
 import {colors, colorShortcuts} from './colors.js'
-import {theme} from './theme.js'
+import {theme, variablePrefix} from './theme.js'
 import {fab} from './fab.js'
 import {shadows} from './shadow.js'
 import {motion} from './motion.js'
@@ -39,10 +39,7 @@ export function presetConciv(options: PresetConcivOptions = {}): Preset {
   return {
     name: '@internal/uno-preset',
 
-    presets: [
-      presetWind4({preflights: {reset: false, theme: !plugin}, variablePrefix: 'unx-', dark: 'class'}),
-      typography,
-    ],
+    presets: [presetWind4({preflights: {reset: false, theme: !plugin}, variablePrefix, dark: 'class'}), typography],
     rules: [
       jsonTree,
       ...densityRules,
