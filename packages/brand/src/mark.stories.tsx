@@ -9,7 +9,7 @@ const meta: Meta<typeof ConcivMark> = {title: 'brand/Mark', component: ConcivMar
 export default meta
 type Story = StoryObj<typeof ConcivMark>
 
-const CAPTION = 'text-xs text-chat-text-muted'
+const CAPTION = 'text-xs color-faint'
 
 export const Tones: Story = {
   render: () => (
@@ -19,19 +19,19 @@ export const Tones: Story = {
         <figcaption class={CAPTION}>crimson</figcaption>
       </figure>
       <figure class="flex flex-col gap-2 items-center">
-        <div class="dark p-2 rounded bg-chat-canvas">
+        <div class="dark p-2 rounded bg-secondary">
           <img src={markWhite} alt="conciv mark, mono, white ink" class="h-16 w-16 block" />
         </div>
         <figcaption class={CAPTION}>mono</figcaption>
       </figure>
       <figure class="flex flex-col gap-2 items-center">
-        <div class="light p-2 rounded bg-chat-canvas">
+        <div class="light p-2 rounded bg-secondary">
           <img src={markCharcoal} alt="conciv mark, charcoal" class="h-16 w-16 block" />
         </div>
         <figcaption class={CAPTION}>charcoal</figcaption>
       </figure>
       <figure class="flex flex-col gap-2 items-center">
-        <div class="dark p-2 rounded bg-chat-canvas">
+        <div class="dark p-2 rounded bg-secondary">
           <img src={markCream} alt="conciv mark, cream" class="h-16 w-16 block" />
         </div>
         <figcaption class={CAPTION}>cream</figcaption>
