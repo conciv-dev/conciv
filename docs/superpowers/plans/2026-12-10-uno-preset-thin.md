@@ -277,6 +277,12 @@ About 50 sites in 12 files (Fable's scan, 2026-12-10):
 - [ ] **Step 2:** Run the leftover checks from the spec's "No leftovers" list:
   - `rg` finds no `*-chat-*` color class, no `!` override and no plain `z-<n>`.
   - `fallow` finds no unused export.
+- [ ] **Step 2b: Leaner, measured against `2ba1593209` (main before FIR-126).** The branch fails acceptance unless every line holds:
+  - the whole diff outside `docs/` removes more lines than it adds;
+  - `packages/uno-preset/src` goes from 32 files and 1430 lines to about 11 files and well under half the lines;
+  - preset names (shortcuts, rules, theme keys) drop from the inventory's 380 to the kept set (118 plus the theme);
+  - no list exists twice: no rule duplicates a lint rule, a blocklist entry or a checker (Task 1's lesson), and fallow reports no new duplicate block;
+  - no alias, compatibility name or shim was added, and every `chat-` token deleted is gone from code and docs.
 - [ ] **Step 3:** Rerun the full screenshot diff against `before/` in all four themes. Every change is fixed or shown to the maintainer.
 - [ ] **Step 4:** `TURBO_CONCURRENCY=70% pnpm test:affected --continue`. All four Storybook projects pass, axe included.
 - [ ] **Step 5:** Build the widget and open it in the playground.
