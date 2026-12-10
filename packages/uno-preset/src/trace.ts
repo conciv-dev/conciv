@@ -12,11 +12,15 @@ const JOIN_ABOVE =
 
 const RAIL_LINE = 'before:w-px before:bg-chat-glyph before:pointer-events-none'
 
+const RAIL_AT = 'var(--rail-at,50%)'
+
+const HALF_STROKE = '0.5px'
+
 const RAIL_CARD = `relative [--rail-at:calc(var(--chat-trace-gutter)/2+var(--chat-text-md)*0.625*var(--optical-scale,1)+1px)] before:content-empty before:absolute before:start-[${HALF_GUTTER}] before:border-solid before:border-s before:border-chat-glyph before:pointer-events-none`
 
 const RAIL_CARD_JOINED = `${RAIL_CARD} before:top-[calc(-1*var(--chat-turn-gap))]`
 
-const RAIL_CARD_TICK = `after:content-empty after:absolute after:top-[var(--rail-at)] after:start-[calc(var(--chat-trace-gutter)/2+1px)] after:w-[calc(var(--chat-trace-content)-var(--chat-trace-gutter)/2-1px)] after:h-px after:bg-chat-glyph after:pointer-events-none`
+const RAIL_CARD_TICK = `after:content-empty after:absolute after:top-[calc(var(--rail-at)-${HALF_STROKE})] after:start-[calc(var(--chat-trace-gutter)/2+1px)] after:w-[calc(var(--chat-trace-content)-var(--chat-trace-gutter)/2-1px)] after:h-0 after:border-solid after:border-t after:border-chat-glyph after:pointer-events-none`
 
 const RUN_TRAVEL =
   '[transition:translate_var(--rail-travel,var(--chat-duration-slow))_var(--chat-ease)] motion-reduce:transition-none'
@@ -28,7 +32,8 @@ export const trace = {
   'rail-rows': `[&>li]:relative [&>li]:[--rail-tick:block] [&>li]:[--rail-elbow:none] [&>li]:before:content-empty [&>li]:before:absolute [&>li]:before:top-0 [&>li]:before:${BELOW_ROW_GAP} [&>li]:before:start-[${HALF_GUTTER}] [&>li]:before:w-px [&>li]:before:bg-chat-glyph [&>li]:before:pointer-events-none`,
   'rail-end':
     '[&>li:last-child]:before:hidden [&>li:last-child]:[--rail-tick:none] [&>li:last-child]:[--rail-elbow:block]',
-  'rail-mark': `before:content-empty before:absolute before:top-[var(--rail-at,50%)] before:start-[calc(var(--chat-trace-gutter)/2+1px)] before:w-[calc(var(--chat-trace-gutter)/2-1px)] before:h-px before:bg-chat-glyph before:pointer-events-none before:[display:var(--rail-tick,none)] after:content-empty after:absolute after:top-0 after:start-[${HALF_GUTTER}] after:w-[${HALF_GUTTER}] after:h-[calc(var(--rail-at,50%)+1px)] after:border-solid after:border-s after:border-b after:border-chat-glyph after:rounded-es-xs after:pointer-events-none after:[display:var(--rail-elbow,none)]`,
+  'rail-mark': `before:content-empty before:absolute before:top-[calc(${RAIL_AT}-${HALF_STROKE})] before:start-[calc(var(--chat-trace-gutter)/2+1px)] before:w-[calc(var(--chat-trace-gutter)/2-1px)] before:h-px before:bg-chat-glyph before:pointer-events-none before:[display:var(--rail-tick,none)] after:content-empty after:absolute after:top-0 after:start-[${HALF_GUTTER}] after:w-[${HALF_GUTTER}] after:h-[calc(${RAIL_AT}+${HALF_STROKE})] after:border-solid after:border-s after:border-b after:border-chat-glyph after:rounded-es-xs after:pointer-events-none after:[display:var(--rail-elbow,none)]`,
+  'rail-arm': `before:content-empty before:absolute before:top-[calc(50%-${HALF_STROKE})] before:start-chat-gutter before:end-0 before:h-px before:bg-chat-glyph`,
   'gap-trace-row': `[gap:${ROW_GAP}]`,
   'pt-trace-row': `[padding-top:${ROW_GAP}]`,
   'trace-fold': `flex flex-col [row-gap:0] [transition:row-gap_${COLLAPSE_CLOSE_DURATION}_var(--chat-ease)] data-open:[row-gap:${ROW_GAP}] data-open:[transition-duration:${COLLAPSE_OPEN_DURATION}] motion-reduce:transition-none`,
@@ -39,7 +44,7 @@ export const trace = {
   'rail-at-half-gutter': `[--rail-at:${HALF_GUTTER}]`,
   'rail-join-above': `${JOIN_ABOVE} before:h-chat-turn`,
   'rail-join-row': `${JOIN_ABOVE} before:h-[${ROW_GAP}]`,
-  'rail-card-elbow': `${RAIL_CARD_JOINED} before:w-[calc(var(--chat-trace-content)-var(--chat-trace-gutter)/2)] before:h-[calc(var(--chat-turn-gap)+var(--rail-at)+1px)] before:border-b before:rounded-es-xs`,
+  'rail-card-elbow': `${RAIL_CARD_JOINED} before:box-content before:w-[calc(var(--chat-trace-content)-var(--chat-trace-gutter)/2-1px)] before:h-[calc(var(--chat-turn-gap)+var(--rail-at)-${HALF_STROKE})] before:border-b before:rounded-es-xs`,
   'rail-card-tee': `${RAIL_CARD_JOINED} before:bottom-0 ${RAIL_CARD_TICK}`,
   'rail-card-head': `${RAIL_CARD} before:inset-y-0 ${RAIL_CARD_TICK}`,
   'rail-run-svg':
