@@ -38,7 +38,7 @@ have such messages that shift the layout". It comes from `PanelNotices`
    (approved: "ok much better", then "lgtm" after the centred address).
 7. **No GSAP in the product.** The mockup's GSAP is translated to our own animation code.
 8. **Core's items (2026-12-10).** Besides the eye, "engine locked" (Log in) and "engine outdated" are items too.
-   "Engine stale" and "engine unreachable" stay toasts.
+   "Engine unreachable" stays a toast. ("Engine stale" is gone: #1506 deleted the engine staleness check, 2026-12-10.)
 9. **Order (2026-12-10).** Icons sort by tone, danger first.
 10. **Place.** The group sits right after the connection dot, as in the mockup.
 11. **The card (2026-12-10).** The host draws it from the item: the icon in its tone, `label`, and `description`.
