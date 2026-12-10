@@ -21,7 +21,7 @@ function PluginSettings() {
     <div class="flex flex-col gap-2 items-start">
       <Dialog.Root open={state.open} onOpenChange={(details) => setState('open', details.open)}>
         <Dialog.Trigger asChild={(triggerProps) => <Button {...triggerProps()}>Open plugin settings</Button>} />
-        <span class="text-[0.75rem] text-chat-text-2">Saves: {state.saves}</span>
+        <span class="text-[0.75rem] color-muted">Saves: {state.saves}</span>
         <Dialog.Portal>
           <Dialog.Backdrop />
           <Dialog.Positioner>
@@ -31,7 +31,7 @@ function PluginSettings() {
                 <Dialog.CloseTrigger />
               </Dialog.Header>
               <Dialog.Body>
-                <Dialog.Description class="text-chat-text-2 m-0">
+                <Dialog.Description class="m-0 color-muted">
                   Choose what the plugin may read from this project.
                 </Dialog.Description>
               </Dialog.Body>

@@ -20,8 +20,8 @@ const BASE =
   'inline-flex items-center justify-center svg:block svg:shrink-0 cursor-pointer trans-press focus-ring disabled:opacity-50 disabled:cursor-not-allowed press-scale'
 
 const VARIANT: Record<TooltipIconButtonVariant, string> = {
-  ghost: 'rounded-chat-surface-md bg-transparent text-chat-text-2 hover:text-chat-text hover:bg-chat-fill-strong',
-  solid: 'rounded-chat-surface-md bg-chat-accent text-chat-on-accent hover:bg-chat-accent-hover',
+  ghost: 'rounded-chat-surface-md bg-transparent color-muted hover:color-base hover:bg-active',
+  solid: 'rounded-chat-surface-md bg-primary color-inverted hover:bg-primary-hover',
 }
 
 function TooltipLabel(props: {tooltip: string; shortcut: string | undefined}): JSX.Element {

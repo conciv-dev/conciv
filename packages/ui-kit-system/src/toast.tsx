@@ -4,11 +4,11 @@ import XIcon from 'lucide-solid/icons/x'
 import {nativeFocusPart} from './native-focus.js'
 
 const ROOT =
-  'relative w-80 max-w-viewport flex flex-col gap-1 items-start py-3 pl-3.5 pr-9 rounded-chat-surface-md bg-chat-panel text-chat-text border border-chat-line shadow-chat-lg translate-x-$x translate-y-$y scale-$scale z-$z-index h-$height opacity-$opacity trans-toast data-type-error:border-chat-danger data-type-success:border-chat-success'
-const TITLE = 'text-chat-md font-chat text-chat-text-hi'
-const DESCRIPTION = 'text-chat-sm text-chat-text-2'
+  'relative w-80 max-w-viewport flex flex-col gap-1 items-start py-3 pl-3.5 pr-9 rounded-chat-surface-md bg-base color-base border border-base shadow-lg translate-x-$x translate-y-$y scale-$scale z-$z-index h-$height opacity-$opacity trans-toast data-type-error:border-error data-type-success:border-success'
+const TITLE = 'text-chat-md font-chat color-base'
+const DESCRIPTION = 'text-chat-sm color-muted'
 const CLOSE =
-  'absolute top-1.5 right-1.5 inline-flex items-center justify-center text-chat-sm leading-5 pad-optical-1 svg:icon-line border border-transparent rounded-chat-surface-sm text-chat-text-3 cursor-pointer hover:text-chat-text hover:bg-chat-fill-strong focus-ring'
+  'absolute top-1.5 right-1.5 inline-flex items-center justify-center text-chat-sm leading-5 pad-optical-1 svg:icon-line border border-transparent rounded-chat-surface-sm color-faint cursor-pointer hover:color-base hover:bg-active focus-ring'
 
 type ToasterInstance = CreateToasterReturn
 

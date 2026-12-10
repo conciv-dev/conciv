@@ -8,25 +8,25 @@ import TriangleAlert from 'lucide-solid/icons/triangle-alert'
 export type CalloutTone = 'info' | 'success' | 'warn' | 'danger'
 
 const ROOT =
-  'grid-icon-body gap-y-0.5 pad-optical-3.25 border rounded-chat-surface-md font-chat text-chat-sm text-chat-text wrap-anywhere'
+  'grid-icon-body gap-y-0.5 pad-optical-3.25 border rounded-chat-surface-md font-chat text-chat-sm color-base wrap-anywhere'
 const ICON = 'col-start-1 row-start-1 flex svg:icon-line svg:block'
 const TITLE = 'font-medium text-cap-box'
-const DESCRIPTION = 'text-chat-text-2'
+const DESCRIPTION = 'color-muted'
 
 type ToneStyle = {surface: string; icon: string; role: 'note' | 'status' | 'alert'; glyph: typeof Info}
 
 const TONE: Record<CalloutTone, ToneStyle> = {
-  info: {surface: 'border-chat-line bg-chat-fill', icon: 'text-chat-text-2', role: 'note', glyph: Info},
+  info: {surface: 'border-base bg-hover', icon: 'color-muted', role: 'note', glyph: Info},
   success: {
-    surface: 'border-chat-success-18 bg-chat-fill',
-    icon: 'text-chat-success',
+    surface: 'border-base bg-hover',
+    icon: 'color-success',
     role: 'note',
     glyph: CircleCheck,
   },
-  warn: {surface: 'border-chat-warn-20 bg-chat-fill', icon: 'text-chat-warn', role: 'status', glyph: TriangleAlert},
+  warn: {surface: 'border-base bg-hover', icon: 'color-warning', role: 'status', glyph: TriangleAlert},
   danger: {
-    surface: 'border-chat-danger-line bg-chat-danger-10',
-    icon: 'text-chat-danger',
+    surface: 'border-base bg-error-soft',
+    icon: 'color-error',
     role: 'alert',
     glyph: CircleX,
   },

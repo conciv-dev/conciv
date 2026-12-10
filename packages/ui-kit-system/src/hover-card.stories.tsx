@@ -8,13 +8,10 @@ type Story = StoryObj<typeof HoverCard>
 
 export const Default: Story = {
   render: () => (
-    <HoverCard
-      label="Context usage"
-      trigger={<span class="text-chat-accent-link underline cursor-pointer">Hover me</span>}
-    >
+    <HoverCard label="Context usage" trigger={<span class="color-primary underline cursor-pointer">Hover me</span>}>
       <div class="p-3">
-        <div class="text-chat-text-hi font-medium">Context usage</div>
-        <div class="text-chat-text-2 mt-1">42% of the window used this turn.</div>
+        <div class="color-base font-medium">Context usage</div>
+        <div class="mt-1 color-muted">42% of the window used this turn.</div>
       </div>
     </HoverCard>
   ),

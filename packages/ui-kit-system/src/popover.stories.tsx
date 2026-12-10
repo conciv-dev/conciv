@@ -9,11 +9,11 @@ type Story = StoryObj
 export const Default: Story = {
   render: () => (
     <Popover.Root>
-      <Popover.Trigger class="text-chat-text underline cursor-pointer">Open assistant</Popover.Trigger>
+      <Popover.Trigger class="color-base underline cursor-pointer">Open assistant</Popover.Trigger>
       <Popover.Positioner>
         <Popover.Content class="p-4 w-60">
-          <Popover.Title class="text-[0.8125rem] text-chat-text-hi font-chat">Assistant</Popover.Title>
-          <Popover.Description class="text-[0.75rem] text-chat-text-2 mt-1">
+          <Popover.Title class="text-[0.8125rem] color-base font-chat">Assistant</Popover.Title>
+          <Popover.Description class="text-[0.75rem] mt-1 color-muted">
             Ask anything about the running app.
           </Popover.Description>
         </Popover.Content>

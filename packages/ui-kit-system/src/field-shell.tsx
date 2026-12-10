@@ -12,9 +12,9 @@ const LAYOUT = {
 }
 const HEAD = 'flex flex-col gap-0.5 flex-1 min-w-0'
 const LABEL =
-  'inline-flex items-center gap-2 p-0 text-chat-md leading-snug font-medium text-chat-text-hi data-disabled:text-chat-text-2'
-const HELP = 'text-chat-sm leading-snug text-chat-text-2'
-const ERROR = 'flex items-start gap-1.5 text-chat-sm leading-snug text-chat-danger-text'
+  'inline-flex items-center gap-2 p-0 text-chat-md leading-snug font-medium color-base data-disabled:color-muted'
+const HELP = 'text-chat-sm leading-snug color-muted'
+const ERROR = 'flex items-start gap-1.5 text-chat-sm leading-snug color-error'
 const ICON = 'icon-line shrink-0'
 const CONTROL = {
   row: 'flex items-center shrink-0 justify-end baseline-centre',

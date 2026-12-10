@@ -31,10 +31,10 @@ import {LayerPortal} from './layer-portal.js'
 const TOP_LAYER = 'z-2147483647'
 const PLACE = {page: 'fixed', contained: 'absolute'}
 const BACKDROP =
-  'inset-0 z-2147483646 is-hidden:hidden bg-chat-backdrop data-open:anim-drawer-backdrop-in data-closed:anim-drawer-backdrop-out'
+  'inset-0 z-2147483646 is-hidden:hidden bg-backdrop data-open:anim-drawer-backdrop-in data-closed:anim-drawer-backdrop-out'
 const POSITIONER = `inset-0 ${TOP_LAYER} flex is-hidden:hidden pointer-events-none items-end justify-center data-swipe-up:items-start data-swipe-left:items-stretch data-swipe-left:justify-start data-swipe-right:items-stretch data-swipe-right:justify-end`
 const CONTENT =
-  'relative flex is-hidden:hidden pointer-events-auto flex-col min-h-0 min-w-0 bg-chat-panel text-chat-text font-chat font-normal text-chat-body leading-chat border-chat-line data-pass-through:border-chat-line-2 data-pass-through:isolate data-pass-through:before:content-empty data-pass-through:before:absolute data-pass-through:before:inset-0 data-pass-through:before:-z-1 data-pass-through:before:rounded-inherit data-pass-through:before:bg-chat-fill-soft data-pass-through:before:pointer-events-none shadow-chat-lg focus-visible:outline-none trans-drawer after:content-empty after:absolute after:bg-inherit after:pointer-events-none'
+  'relative flex is-hidden:hidden pointer-events-auto flex-col min-h-0 min-w-0 bg-base color-base font-chat font-normal text-chat-body leading-chat border-base data-pass-through:border-strong data-pass-through:isolate data-pass-through:before:content-empty data-pass-through:before:absolute data-pass-through:before:inset-0 data-pass-through:before:-z-1 data-pass-through:before:rounded-inherit data-pass-through:before:bg-hover data-pass-through:before:pointer-events-none shadow-lg focus-visible:outline-none trans-drawer after:content-empty after:absolute after:bg-inherit after:pointer-events-none'
 const BOTTOM =
   'data-swipe-down:w-full data-swipe-down:h-full data-swipe-down:max-h-96% data-swipe-down:border-t data-swipe-down:pad-drawer-translate data-swipe-down:rounded-t-chat-surface-lg data-swipe-down:after:inset-x-0 data-swipe-down:after:top-full data-swipe-down:after:h-12 data-swipe-down:data-open:anim-drawer-in-bottom data-swipe-down:data-closed:anim-drawer-out-bottom'
 const TOP =
@@ -45,15 +45,15 @@ const RIGHT =
   'data-swipe-right:w-full data-swipe-right:max-w-100 data-swipe-right:border-l data-swipe-right:rounded-l-chat-surface-lg data-swipe-right:after:inset-y-0 data-swipe-right:after:left-full data-swipe-right:after:w-12 data-swipe-right:data-open:anim-drawer-in-right data-swipe-right:data-closed:anim-drawer-out-right'
 const GRABBER =
   'group shrink-0 flex justify-center items-end h-3 cursor-grab active:cursor-grabbing touch-none select-none'
-const GRABBER_INDICATOR = 'w-10 h-1 rounded-chat-pill bg-chat-line-2 trans-bg group-hover:bg-chat-text-3'
+const GRABBER_INDICATOR = 'w-10 h-1 rounded-chat-pill bg-active color-faint trans-bg group-hover:bg-current'
 const SWIPE_AREA =
   'z-2147483646 data-swipe-up:inset-x-0 data-swipe-up:bottom-0 data-swipe-up:h-6 data-swipe-down:inset-x-0 data-swipe-down:top-0 data-swipe-down:h-6 data-swipe-left:inset-y-0 data-swipe-left:right-0 data-swipe-left:w-6 data-swipe-right:inset-y-0 data-swipe-right:left-0 data-swipe-right:w-6'
-const INDENT_BACKGROUND = 'absolute inset-0 bg-black'
+const INDENT_BACKGROUND = 'absolute inset-0 bg-backdrop'
 const INDENT =
-  'relative z-0 bg-chat-panel origin-top will-change-transform drawer-indent ease-chat-drawer motion-reduce:transition-none'
+  'relative z-0 bg-base origin-top will-change-transform drawer-indent ease-chat-drawer motion-reduce:transition-none'
 const HEADER = 'shrink-0 px-4 pt-4 after-grabber:pt-2 flex items-center gap-2'
-const TITLE = 'text-chat-text-hi text-sm font-semibold margin-reset flex-1 min-w-0'
-const DESCRIPTION = 'text-chat-text-2 text-chat-xs margin-reset'
+const TITLE = 'color-base text-sm font-semibold margin-reset flex-1 min-w-0'
+const DESCRIPTION = 'color-muted text-chat-xs margin-reset'
 const BODY =
   'flex-1 min-h-0 min-w-0 p-4 after-grabber:pt-2 after-header:pt-2 overflow-x-auto overflow-y-auto overscroll-contain'
 const SWIPE_DIRECTION = {bottom: 'down', top: 'up', start: 'start', end: 'end'} as const

@@ -23,10 +23,10 @@ import {clamp, createFrameLoop, prefersReducedMotion, springSettled, springStep,
 const ROOT =
   'inline-flex items-center gap-2 cursor-pointer select-none data-disabled:opacity-50 data-disabled:cursor-not-allowed'
 const CONTROL =
-  'relative inline-flex items-center w-8 h-4.5 rounded-chat-pill bg-chat-fill-strong border border-chat-line trans-switch touch-pan-y data-checked:bg-chat-accent data-checked:border-chat-accent data-focus-visible:outline-focus data-focus-visible:outline-offset-2'
+  'relative inline-flex items-center w-8 h-4.5 rounded-chat-pill bg-active border border-control trans-switch touch-pan-y data-checked:bg-primary data-checked:border-primary data-focus-visible:outline-focus data-focus-visible:outline-offset-2'
 const THUMB =
-  'size-3.5 rounded-chat-pill bg-chat-text translate-x-0.5 trans-switch-thumb data-checked:translate-x-3.5 data-checked:bg-chat-on-accent'
-const LABEL = 'text-chat-md font-chat text-chat-text-2'
+  'size-3.5 rounded-chat-pill bg-current color-base translate-x-0.5 trans-switch-thumb data-checked:translate-x-3.5 data-checked:color-inverted'
+const LABEL = 'text-chat-md font-chat color-muted'
 
 const THUMB_INSET = 2
 const POSITION_SPRING = {stiffness: 170, damping: 21.5, mass: 0.9}

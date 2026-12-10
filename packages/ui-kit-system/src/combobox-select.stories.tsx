@@ -10,7 +10,7 @@ export default meta
 type Story = StoryObj
 
 const STACK = 'flex flex-col gap-5 w-120 max-w-full'
-const NOTE = 'text-[0.75rem] text-chat-text-2'
+const NOTE = 'text-[0.75rem] color-muted'
 const CITIES = [
   {value: 'lisbon', label: 'Lisbon', meta: 'Portugal'},
   {value: 'lyon', label: 'Lyon', meta: 'France'},

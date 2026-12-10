@@ -92,11 +92,8 @@ export function ClipboardCopyButton(props: ClipboardCopyButtonProps): JSX.Elemen
         >
           <Swap.Root swap={clipboard.status() !== 'idle'}>
             <Swap.Indicator type="on">
-              <Show
-                when={clipboard.failed()}
-                fallback={<Check class={`${ICON} text-chat-accent`} aria-hidden="true" />}
-              >
-                <TriangleAlert class={`${ICON} text-chat-danger`} aria-hidden="true" />
+              <Show when={clipboard.failed()} fallback={<Check class={`${ICON} color-primary`} aria-hidden="true" />}>
+                <TriangleAlert class={`${ICON} color-error`} aria-hidden="true" />
               </Show>
             </Swap.Indicator>
             <Swap.Indicator type="off">

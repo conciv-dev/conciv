@@ -11,16 +11,15 @@ import {applyAutosize} from './autosize.js'
 import {INPUT_FRAME} from './input-frame.js'
 
 const ROOT = 'flex flex-col gap-1'
-const LABEL = 'text-chat-sm text-chat-text-2 font-chat'
+const LABEL = 'text-chat-sm color-muted font-chat'
 const INPUT =
-  'flex-1 self-center w-full min-w-0 bg-transparent border-none text-inherit font-inherit-all focus-visible:outline-none placeholder:text-chat-text-3 read-only:cursor-default disabled:cursor-not-allowed'
+  'flex-1 self-center w-full min-w-0 bg-transparent border-none text-inherit font-inherit-all focus-visible:outline-none placeholder:color-faint read-only:cursor-default disabled:cursor-not-allowed'
 const INPUT_SIZE = {md: `${INPUT} pad-optical-1.5`, lg: `${INPUT} pad-optical-2.25`}
 const MONO = 'font-chat-mono text-chat-sm'
 const ADDON =
-  'flex items-center gap-1.5 shrink-0 px-2.5 text-chat-text-3 font-chat-mono text-chat-sm whitespace-nowrap border-e border-chat-line-soft'
-const SUFFIX =
-  'flex items-center gap-1.5 shrink-0 px-2.5 text-chat-text-3 font-chat-mono text-chat-sm whitespace-nowrap'
-const END = 'flex items-center shrink-0 border-s border-chat-line-soft'
+  'flex items-center gap-1.5 shrink-0 px-2.5 color-faint font-chat-mono text-chat-sm whitespace-nowrap border-e border-base'
+const SUFFIX = 'flex items-center gap-1.5 shrink-0 px-2.5 color-faint font-chat-mono text-chat-sm whitespace-nowrap'
+const END = 'flex items-center shrink-0 border-s border-base'
 
 type TextFieldProps = Omit<JSX.InputHTMLAttributes<HTMLInputElement>, 'size'> & {
   size?: 'md' | 'lg'
@@ -108,7 +107,7 @@ function valueText(value: string | number | string[] | undefined): string | unde
 }
 
 const TEXTAREA =
-  'w-full resize-none font-chat text-chat-md leading-chat rounded-chat-surface-md bg-chat-sunken text-chat-text-hi border border-chat-line-2 pad-optical-1.5 trans-composer hover-editable:border-chat-text/30 focus-ring focus-visible:border-chat-accent aria-invalid:border-chat-danger read-only:bg-chat-fill-soft read-only:text-chat-text-2 disabled:opacity-50 disabled:cursor-not-allowed placeholder:text-chat-text-3'
+  'w-full resize-none font-chat text-chat-md leading-chat rounded-chat-surface-md bg-sunken color-base border border-control pad-optical-1.5 trans-composer hover-editable:border-strong focus-ring focus-visible:border-primary aria-invalid:border-error read-only:bg-hover read-only:color-muted disabled:opacity-50 disabled:cursor-not-allowed placeholder:color-faint'
 
 const TEXTAREA_BARE = 'w-full resize-none bg-transparent border-none font-inherit-all focus-visible:outline-none'
 

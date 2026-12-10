@@ -47,7 +47,7 @@ export const DefaultMedia: Story = {
       <Empty.Root>
         <Empty.Header>
           <Empty.Media variant="default">
-            <Inbox class="text-chat-text-3 size-12" />
+            <Inbox class="color-faint size-12" />
           </Empty.Media>
           <Empty.Title>Your inbox is empty</Empty.Title>
           <Empty.Description>Comments the agent leaves on the page land here.</Empty.Description>
@@ -65,7 +65,7 @@ export const DefaultMedia: Story = {
 export const InChartFrame: Story = {
   render: () => (
     <div class="mx-auto max-w-120 w-full">
-      <Empty.Root class="border border-chat-line rounded-chat-surface-md border-dashed h-40">
+      <Empty.Root class="border border-base rounded-chat-surface-md border-dashed h-40">
         <Empty.Header>
           <Empty.Media variant="icon">
             <Sparkles />

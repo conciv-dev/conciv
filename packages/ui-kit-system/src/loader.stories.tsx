@@ -51,7 +51,7 @@ export const TitleOnly: Story = {
 
 export const OnAccent: Story = {
   render: () => (
-    <div class="text-chat-on-accent rounded-chat-surface-lg bg-chat-accent">
+    <div class="color-inverted rounded-chat-surface-lg bg-primary">
       <Loader.Root translations={{value: () => 'Loading conciv'}}>
         <Loader.Indicator />
         <Loader.Text>
@@ -67,7 +67,7 @@ export const SwappedIndicator: Story = {
   render: () => (
     <Loader.Root translations={{value: () => 'Loading conciv'}}>
       <Loader.Indicator class="grid place-items-center">
-        <span class="border-2 border-chat-line border-t-chat-accent rounded-chat-pill size-6 anim-compact" />
+        <span class="border-2 border-base border-t-primary rounded-chat-pill size-6 anim-compact" />
       </Loader.Indicator>
       <Loader.Text>
         <Loader.Label>Loading conciv…</Loader.Label>
@@ -79,7 +79,7 @@ export const SwappedIndicator: Story = {
 
 export const Bare: Story = {
   render: () => (
-    <div class="text-chat-text-2 px-2.5 py-2 border border-chat-line rounded-chat-surface-md inline-flex gap-2 items-center">
+    <div class="color-muted px-2.5 py-2 border border-base rounded-chat-surface-md inline-flex gap-2 items-center">
       <Loader.Root size="sm" bare translations={{value: () => 'Installing the plugin'}}>
         <Loader.Indicator class="size-3.5" />
       </Loader.Root>
