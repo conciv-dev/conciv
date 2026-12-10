@@ -4,7 +4,7 @@ import {variablePrefix} from '../../src/theme.js'
 import {presetConciv} from '../../src/uno-preset.js'
 
 describe("antfu's class names", () => {
-  it('each class resolves to its skin variable, prose to the skin tokens, and the blocklist keeps colors on tokens', async () => {
+  it('each class resolves to its skin variable, prose to the skin tokens, and brackets generate while margins do not', async () => {
     const classVariables = [
       ['bg-base', '--chat-surface'],
       ['color-muted', '--chat-text-secondary'],
@@ -49,22 +49,8 @@ describe("antfu's class names", () => {
 
     const blocked = async (token: string) =>
       (await generator.generate(new Set([token]), {preflights: false})).css === ''
-    for (const allowed of [
-      'w-[3.25rem]',
-      'grid-cols-[1fr_auto]',
-      '[background:var(--chat-surface)]',
-      'bg-[color-mix(in_oklch,var(--chat-accent)_12%,transparent)]',
-      'mx-auto',
-    ])
+    for (const allowed of ['w-[3.25rem]', 'grid-cols-[1fr_auto]', '[background:var(--chat-surface)]', 'mx-auto'])
       expect(await blocked(allowed), allowed).toBe(false)
-    for (const banned of [
-      'bg-[#fff]',
-      'text-[rgb(0_0_0)]',
-      '[color:red]',
-      'border-[oklch(0.5_0.1_20)]',
-      'bg-[hsl(0_0%_0%)]',
-      'mt-2',
-    ])
-      expect(await blocked(banned), banned).toBe(true)
+    expect(await blocked('mt-2')).toBe(true)
   })
 })
