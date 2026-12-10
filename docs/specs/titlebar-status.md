@@ -65,3 +65,12 @@ have such messages that shift the layout". It comes from `PanelNotices`
     button (`from`).
 21. **Every status icon has the hover background of the bar's other icon buttons, always (2026-12-10),** like the
     Connection button next to it (`SITE` in `address-bar.tsx`), not only while the group is dealt out.
+22. **Locked while typing: keep focus as is (2026-12-10).** Omri locked the engine while typing and it works fine;
+    nothing moves focus (decision 15 stands).
+23. **The address re-centres instantly (2026-12-10)** when its width changes (navigation, an item appears, a resize).
+24. **A long address keeps its folder path whole while it slides into edit mode (2026-12-10)** and cuts the page name
+    with "…", so the slide ends showing what the input shows next.
+25. **Clicking away mid-slide keeps the mockup's jump (2026-12-10):** the text jumps to the input's start, then slides
+    back to the centre.
+26. **Escape takes two presses with the suggestion list open (2026-12-10):** the first closes the list, the second
+    leaves the address.
