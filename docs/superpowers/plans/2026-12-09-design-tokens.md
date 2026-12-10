@@ -326,6 +326,7 @@ These six tasks share one procedure. Each package is its own commit.
   - `input-frame.ts`, `text-field.tsx` and `scroll-area.tsx`: their transparencies move.
   - Control edges (inputs, checkbox, radio, switch) move to `chat-border-control`.
 - **Task 7:** `packages/ui-kit-chat`, then `packages/ui-kit-chat-tools`. Two commits.
+  - The diff's changed-word highlight (`--diffs-bg-*-emphasis-override` in `theme/tokens.css`) is a one-off `color-mix(… 12%)`. On it, light keywords, strings and comments sit at 4.0–4.4:1 (measured after the rebase onto #1449). Replace it with a token from the set or drop it for another cue; show the maintainer the options in the running app before choosing. Every syntax and text color drawn on a diff line must reach 4.5:1 on its ground.
   - `chip.tsx`, `tool-fallback.tsx`, `classes.ts` and `corner-remove-button.tsx` (`text-white` / `fill-white` become `chat-on-color`).
 - **Task 8:** `packages/ui-kit-tap`, `packages/ui-kit-terminal` and `packages/frontend-app-api`. Three commits.
   - `chat-agent` in ui-kit-tap becomes `chat-text-muted`.
