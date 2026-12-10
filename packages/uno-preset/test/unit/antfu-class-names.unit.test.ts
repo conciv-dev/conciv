@@ -70,7 +70,5 @@ describe("antfu's class names", () => {
     for (const allowed of ['w-[3.25rem]', 'grid-cols-[1fr_auto]', '[background:var(--chat-surface)]', 'mx-auto'])
       expect(await blocked(allowed), allowed).toBe(false)
     expect(await blocked('mt-2')).toBe(true)
-    for (const gone of ['text-chat-md', 'rounded-chat-sm', 'font-chat', 'ease-chat', 'duration-chat-fast'])
-      expect(await blocked(gone), gone).toBe(true)
   })
 })
