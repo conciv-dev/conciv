@@ -26,6 +26,20 @@ tester.run('no-color-literal', rule, {
   ],
   invalid: [
     {name: 'a hex literal', code: "const A = '#d7263d'", options, filename, errors: [{messageId: 'colorLiteral'}]},
+    {
+      name: 'a hex beside "_" in a bracket',
+      code: "const A = '[box-shadow:0_0_0_1px_#fff_inset]'",
+      options,
+      filename,
+      errors: [{messageId: 'colorLiteral'}],
+    },
+    {
+      name: 'a hex after "," and before "_"',
+      code: "const A = 'linear-gradient(to_bottom,#000_2.5rem,transparent)'",
+      options,
+      filename,
+      errors: [{messageId: 'colorLiteral'}],
+    },
     {name: 'rgb()', code: "const B = 'rgb(0, 0, 0)'", options, filename, errors: [{messageId: 'colorLiteral'}]},
     {name: 'hsl()', code: "const B = 'hsl(0 0% 0%)'", options, filename, errors: [{messageId: 'colorLiteral'}]},
     {name: 'oklch()', code: "const B = 'oklch(0.5 0.1 20)'", options, filename, errors: [{messageId: 'colorLiteral'}]},

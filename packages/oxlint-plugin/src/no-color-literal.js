@@ -1,7 +1,7 @@
 import {readFileSync} from 'node:fs'
 import {join, matchesGlob} from 'node:path'
 
-const COLOR_LITERAL = /(?<![\w/])#[0-9a-f]{3,8}\b(?![\w-])|\b(?:rgba?|hsla?|oklch|oklab|lab|lch|color-mix)\(/i
+const COLOR_LITERAL = /(?<![a-z\d/])#[0-9a-f]{3,8}(?![a-z\d-])|\b(?:rgba?|hsla?|oklch|oklab|lab|lch|color-mix)\(/i
 const TOKEN_NAME = /--(chat-[a-z0-9-]+)/g
 const DECLARED_NAME = /--(chat-[a-z0-9-]+)\s*:/g
 const MODULE_SOURCE_PARENTS = [
