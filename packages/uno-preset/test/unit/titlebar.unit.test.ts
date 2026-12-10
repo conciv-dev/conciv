@@ -10,9 +10,10 @@ describe('the title bar scales with the panel and folds to one line', () => {
     const edge = 'calc(var(--titlebar-height) - var(--fold,0) * (var(--titlebar-height) - 30px))'
     const expected: Record<string, string[]> = {
       'titlebar-frame': [
-        'container-type:inline-size',
-        'display:grid',
-        '--titlebar-height:clamp(44px,calc(10.57px + 9.29cqi),57px)',
+        "@property --fold {\n  syntax: '<number>';\n  inherits: true;\n  initial-value: 0;\n}",
+        'container-type: inline-size;',
+        'display: grid;',
+        '--titlebar-height: clamp(44px, calc(10.57px + 9.29cqi), 57px);',
       ],
       'titlebar-row': [
         'grid-area:1/1',
@@ -39,7 +40,10 @@ describe('the title bar scales with the panel and folds to one line', () => {
         'height:clamp(30px,9cqi,40px)',
         'font-size:clamp(12px,3.6cqi,14px)',
         'translate:0 calc(var(--fold,0) * -1 * (var(--titlebar-height) - 30px) / 2)',
+        'position:relative;isolation:isolate;',
+        '.titlebar-bar::before{border-radius:inherit;background-color:var(--chat-fill);opacity:calc(1 - var(--fold,0));content:"";inset:calc(var(--spacing) * 0);position:absolute;z-index:-1;}',
       ],
+      'titlebar-fade': ['opacity:max(0,calc(1 - 2 * var(--fold,0)))'],
       'titlebar-button': [
         'width:clamp(24px,6.5cqi,32px)',
         'height:clamp(24px,6.5cqi,32px)',
@@ -57,12 +61,13 @@ describe('the title bar scales with the panel and folds to one line', () => {
         '.titlebar-dot>span{width:0.5lh;height:0.5lh;}',
       ],
       'titlebar-content': [
+        '.titlebar-content{padding-top:var(--titlebar-height);',
         'grid-area:1/1',
-        `mask-image:linear-gradient(to bottom,transparent ${edge},#000 calc(${edge} + 20px))`,
+        `.titlebar-content[data-overlay]{padding-top:calc(var(--spacing) * 0);mask-image:linear-gradient(to bottom,transparent ${edge},#000 calc(${edge} + 20px));}`,
       ],
       'titlebar-thread-inset': ['padding-top:calc(var(--titlebar-height,0px) + 12px)'],
       'titlebar-fold-motion': [
-        'transition:clip-path var(--chat-duration-slow) var(--chat-ease-expo),translate var(--chat-duration-slow) var(--chat-ease-expo),opacity var(--chat-duration-slow) var(--chat-ease-expo)',
+        '.titlebar-fold-motion{transition:--fold var(--chat-duration-slow) var(--chat-ease-expo);}',
         '@media (prefers-reduced-motion: reduce){\n.titlebar-fold-motion{transition:none;}',
       ],
     }
@@ -73,5 +78,6 @@ describe('the title bar scales with the panel and folds to one line', () => {
         expect(css, className).toContain(declaration)
       }
     }
+    expect(await cssFor('titlebar-content')).not.toMatch(/\.titlebar-content\{[^}]*mask/)
   })
 })
