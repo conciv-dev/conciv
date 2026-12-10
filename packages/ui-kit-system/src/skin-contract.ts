@@ -178,7 +178,10 @@ function shadowValue(shadow: SkinShadow): string {
 
 export function anchorEntries(skin: Skin): [SkinAnchorName, string][] {
   const pairs = SKIN_SCHEME_ANCHORS.map((name): [SkinAnchorName, string] => [name, schemePairValue(skin.pairs[name])])
-  const shadows = SKIN_SHADOW_ANCHORS.map((name): [SkinAnchorName, string] => [name, shadowValue(skin.shadows[name])])
+  const shadows = SKIN_SHADOW_ANCHORS.map((name): [SkinAnchorName, string] => {
+    const shadow = skin.shadows[name]
+    return [name, shadowValue(shadow)]
+  })
   const scalars = SKIN_SCALAR_ANCHORS.map((name): [SkinAnchorName, string] => [name, skin.scalars[name]])
   return [...pairs, ...shadows, ...scalars]
 }
