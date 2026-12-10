@@ -182,10 +182,25 @@ The thread's reader scroll (Omri decision 26, as built in the prototype)
 
 Structure
 
-28. **The header stays in frontend-defaults** and becomes a proper compound component, like the rest of the widget's
-    parts, with a Storybook story per state. No kit gains a part for it; ui-kit-chat changes only to expose the
-    reader's scroll; ui-kit-system does not change. Styling with UnoCSS classes from the preset's tokens; where the
-    preset cannot express a fluid value, the plan proposes how before any code.
+28. **Designed properly, not ported from the prototype** (Omri, 2026-12-10): the prototype proved the UX with hacks;
+    the build designs it fresh.
+29. **All logic lives in machines.** The fold is a state machine with named states, events and guards (following
+    the reader, settling, peeking on hover, held by focus or an open popup, pinned by a click), its timers (intent,
+    pause, grace, spring) run as the machine's effects, never as loose timeouts in components. The machine is the
+    one owner of decision 26; components only send events and read state.
+30. **Compound components, composition over props.** The header is built from parts composed as children (the
+    root, the two sides, the lights, Back, the address bar and its parts, the dot card and its rows, the right-side
+    actions), each part reading what it needs from context; no configuration props, no element slots passed as
+    props, no runtime DOM queries to find another part.
+31. **Layout by CSS, not measurement.** Equal sides, the centred bar, its maximum width and the fluid sizes come
+    from layout and container-relative sizing, never from reading widths at runtime and writing inline styles.
+32. **The header stays in frontend-defaults** and is a compound component like the rest of the widget's parts,
+    with a Storybook story per state. No kit gains a part for it; ui-kit-chat changes only to expose the
+    reader's scroll; ui-kit-system does not change.
+33. **Every colour, size, radius, motion and spacing value uses the design tokens now on main** (FIR-122, merged in
+    #1503: the closed colour set with antfu's class names), through UnoCSS classes. The prototype predates that
+    merge and used the old `--chat-*` names; none of its values carry over. Where the preset cannot express a fluid
+    value, the plan proposes how before any code.
 
 ## Testing Decisions
 
