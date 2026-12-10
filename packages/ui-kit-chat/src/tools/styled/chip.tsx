@@ -24,8 +24,8 @@ const chip = cva(
       },
     },
     compoundVariants: [
-      {kind: 'field', tone: ['neutral', 'accent'], class: ACCENT},
-      {kind: 'pill', tone: 'accent', class: ACCENT},
+      {kind: 'field', tone: 'neutral', class: 'bg-primary-soft border border-transparent color-base'},
+      {kind: ['field', 'pill'], tone: 'accent', class: ACCENT},
       {
         kind: ['field', 'pill'],
         tone: 'success',
@@ -49,7 +49,7 @@ const chip = cva(
 export const CHIP = chip({kind: 'field', tone: 'neutral', compact: false})
 
 const FIELD_KEY = 'text-cap-box color-faint'
-const FIELD_VALUE = 'text-cap-box whitespace-nowrap text-ellipsis overflow-hidden color-base'
+const FIELD_VALUE = 'text-cap-box whitespace-nowrap text-ellipsis overflow-hidden'
 const PILL_VALUE = 'text-cap-box min-w-0 overflow-hidden text-ellipsis whitespace-nowrap'
 const ROW = 'p-0 flex flex-wrap gap-1.5'
 

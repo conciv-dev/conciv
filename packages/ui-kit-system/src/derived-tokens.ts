@@ -22,7 +22,7 @@ function softTint(anchor: string): string {
 }
 
 function edgeTint(anchor: string): DerivedTokenDefinition {
-  return {value: tint(anchor, '25%'), description: 'An active, selected or focused edge.'}
+  return {value: tint(anchor, '75%'), description: 'An active, selected or focused edge.'}
 }
 
 export const DERIVED_COLOR_TOKENS: Record<string, DerivedTokenDefinition> = {
