@@ -9,7 +9,7 @@ RuleTester.it = it
 const cwd = fileURLToPath(new URL('../..', import.meta.url))
 const tester = new RuleTester({cwd})
 const filename = '/repo/packages/ui-kit-system/src/chip.tsx'
-const tokens = 'test/fixtures/no-color-literal/tokens.css'
+const tokens = ['test/fixtures/no-color-literal/tokens.css', 'test/fixtures/no-color-literal/chat-tokens.css']
 const options = [{tokens, allow: []}]
 const allowed = [{tokens, allow: [{file: 'packages/ui-kit-system/src/chip.tsx', reason: 'draws on the host page'}]}]
 
@@ -19,6 +19,9 @@ tester.run('no-color-literal', rule, {
     {name: 'a known token in a template', code: 'const B = `var(--chat-accent)`', options, filename},
     {name: 'a known token as a style key', code: "const C = {'--chat-font': 'x'}", options, filename},
     {name: 'a fragment, not a color', code: "const D = '#heading'", options, filename},
+    {name: 'a token from the second token file', code: 'const F = `var(--chat-mark)`', options, filename},
+    {name: 'an issue reference, not a color', code: "const G = 'see conciv-dev/conciv#177'", options, filename},
+    {name: 'a module source, not a color', code: "import * as Fff from '#fff'", options, filename},
     {name: 'a hex literal in an allowed file', code: "const E = '#d7263d'", options: allowed, filename},
   ],
   invalid: [
