@@ -5,7 +5,7 @@
 @unocss all;
 
 body {
-  background: var(--chat-ground);
+  background: var(--chat-canvas);
   color: var(--chat-text);
 }
 
