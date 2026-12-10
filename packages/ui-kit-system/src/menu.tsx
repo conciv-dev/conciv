@@ -9,6 +9,7 @@ import {LIST_PANEL, LIST_PANEL_GROUP_LABEL, LIST_PANEL_ITEM} from './list-panel.
 const POSITIONER = 'flex flex-col'
 const CONTENT = `hidden data-open:flex flex-col min-h-0 data-open:anim-popup-in ${LIST_PANEL}`
 const ITEM = `${LIST_PANEL_ITEM} data-highlighted:bg-chat-fill-strong data-highlighted:text-chat-text data-disabled:opacity-50 data-disabled:cursor-not-allowed`
+const ITEM_INDICATOR = 'ms-auto hidden data-checked:inline-flex text-chat-accent'
 const ITEM_GROUP_LABEL = LIST_PANEL_GROUP_LABEL
 const SEPARATOR = 'box-content h-px py-1 margin-reset border-0 bg-clip-content bg-chat-line'
 
@@ -54,6 +55,21 @@ function ItemText(props: ComponentProps<typeof Ark.ItemText>) {
   return <Ark.ItemText {...rest} class={[CAP_TEXT, local.class].filter(Boolean).join(' ')} />
 }
 
+function RadioItem(props: ComponentProps<typeof Ark.RadioItem>) {
+  const [local, rest] = splitProps(props, ['class'])
+  return <Ark.RadioItem {...rest} class={[ITEM, local.class].filter(Boolean).join(' ')} />
+}
+
+function CheckboxItem(props: ComponentProps<typeof Ark.CheckboxItem>) {
+  const [local, rest] = splitProps(props, ['class'])
+  return <Ark.CheckboxItem {...rest} class={[ITEM, local.class].filter(Boolean).join(' ')} />
+}
+
+function ItemIndicator(props: ComponentProps<typeof Ark.ItemIndicator>) {
+  const [local, rest] = splitProps(props, ['class'])
+  return <Ark.ItemIndicator {...rest} class={[ITEM_INDICATOR, local.class].filter(Boolean).join(' ')} />
+}
+
 function ItemGroupLabel(props: ComponentProps<typeof Ark.ItemGroupLabel>) {
   const [local, rest] = splitProps(props, ['class'])
   return <Ark.ItemGroupLabel {...rest} class={[ITEM_GROUP_LABEL, local.class].filter(Boolean).join(' ')} />
@@ -64,4 +80,17 @@ function Separator(props: ComponentProps<typeof Ark.Separator>) {
   return <Ark.Separator {...rest} class={[SEPARATOR, local.class].filter(Boolean).join(' ')} />
 }
 
-export const Menu = {...Ark, Root, Trigger, Positioner, Content, Item, ItemText, ItemGroupLabel, Separator}
+export const Menu = {
+  ...Ark,
+  Root,
+  Trigger,
+  Positioner,
+  Content,
+  Item,
+  ItemText,
+  RadioItem,
+  CheckboxItem,
+  ItemIndicator,
+  ItemGroupLabel,
+  Separator,
+}
