@@ -1,3 +1,5 @@
+import {MIN_DELAY} from '@conciv/types/min-delay'
+
 export type DerivedTokenDefinition = {value: string; description: string}
 
 function textBorder(light: string, dark: string): string {
@@ -68,6 +70,10 @@ export const DERIVED_COLOR_TOKENS: Record<string, DerivedTokenDefinition> = {
 
 export const DERIVED_TOKENS: Record<string, DerivedTokenDefinition> = {
   ...DERIVED_COLOR_TOKENS,
+  'chat-show-delay': {
+    value: `${MIN_DELAY.ms}ms`,
+    description: 'How long a loader waits before it shows, so work that settles sooner shows none.',
+  },
   'chat-shadow': {value: 'var(--chat-shadow-sm)', description: 'Resting elevation for a card or control.'},
   'chat-shadow-hover': {value: 'var(--chat-shadow-lg)', description: 'Raised elevation for a hovered card or control.'},
 }

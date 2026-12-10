@@ -1,12 +1,12 @@
 import type {Theme} from '@unocss/preset-wind4'
 import presetWind4 from '@unocss/preset-wind4'
 import {fileURLToPath} from 'node:url'
-import type {Preset, UserConfig} from 'unocss'
+import {mergeDeep, type Preset, type UserConfig} from 'unocss'
 import {colors, colorShortcuts} from './colors.js'
-import {theme, variablePrefix, radius, font, text} from './theme.js'
+import {theme, variablePrefix} from './theme.js'
 import {fab} from './fab.js'
 import {shadows} from './shadow.js'
-import {motion, ease} from './motion.js'
+import {motion} from './motion.js'
 import {effects} from './effects.js'
 import {typography} from './typography.js'
 import {shortcuts} from './shortcuts.js'
@@ -56,15 +56,7 @@ export function presetConciv(options: PresetConcivOptions = {}): Preset<Theme> {
     separators: [':'],
     postprocess: (util) => ({...util, noMerge: true}),
     blocklist: options.blocklist === false ? [] : blocklist,
-    theme,
-    extendTheme: (base) => ({
-      ...base,
-      colors,
-      radius: {...base.radius, ...radius},
-      font: {...base.font, ...font},
-      text: {...base.text, ...text},
-      ease: {...base.ease, ...ease},
-    }),
+    extendTheme: (base) => ({...mergeDeep(base, theme), colors}),
     shortcuts: {
       ...colorShortcuts,
       ...shortcuts,

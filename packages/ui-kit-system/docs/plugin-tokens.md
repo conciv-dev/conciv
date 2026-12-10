@@ -73,6 +73,7 @@ The closed set: these 42 colours resolve under every skin and follow the active 
 | `--chat-ease-expo` | Decisive easing curve for entrances and exits. |
 | `--chat-ease-in-out` | Symmetric easing curve for a motion that goes and comes back. |
 | `--chat-space` | Spacing base unit of the conversation surfaces (thread and composer). Stay within roughly 8% of 0.25rem; text sizes ride the font scale and do not shrink with it. |
+| `--chat-show-delay` | How long a loader waits before it shows, so work that settles sooner shows none. |
 | `--chat-shadow` | Resting elevation for a card or control. |
 | `--chat-shadow-hover` | Raised elevation for a hovered card or control. |
 

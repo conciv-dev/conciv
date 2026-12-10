@@ -23,7 +23,8 @@ export const motion = {
     'animate-chat-fade-in-up animate-duration-[320ms] animate-ease-expo animate-fill-mode-backwards motion-reduce:animate-none',
   'anim-rise-d':
     'animate-chat-fade-in-up animate-duration-[320ms] animate-ease-expo animate-delay-[40ms] animate-fill-mode-backwards motion-reduce:animate-none',
-  'anim-show-delayed': 'animate-chat-show animate-duration-0 animate-delay-[300ms] animate-fill-mode-both',
+  'anim-show-delayed':
+    'animate-chat-show animate-duration-0 animate-delay-[var(--chat-show-delay)] animate-fill-mode-both',
   'anim-switching': 'animate-pulse animate-duration-[1.2s] motion-reduce:animate-none',
 
   'anim-combo': 'animate-fade-in animate-duration-[120ms] animate-ease-out motion-reduce:animate-none',

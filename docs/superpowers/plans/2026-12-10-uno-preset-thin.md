@@ -146,7 +146,7 @@ Kept as they are: `leading-chat`, `leading-chat-gutter`, `tracking-chat-caps`, `
 
 - [ ] **Step 2:** Run the test. Expected: FAIL.
 - [ ] **Step 3:** Rename the theme keys and the skin tokens. Rewrite every call site with a word-boundary `sed` per old to new pair; variant prefixes stay, and template strings are rewritten by hand (`rg` each stem in template strings before its key goes).
-  - `text-chat-2xs` (10.5px) and `text-chat-base` (12.5px) become the next step up: `text-md` and `text-base`.
+  - `text-chat-2xs` (10.5px) and `text-chat-base` (12.5px) become the nearest step above (spec): `text-xs` (11px) and `text-md` (13px).
   - `text-chat-xl` (22px) becomes `text-[1.375rem]` at its 2 sites.
   - `leading-chat-tight` becomes `leading-[1.2]`.
   - `ease-chat-drawer` becomes `ease-[cubic-bezier(0.32,0.72,0,1)]` in `drawer.tsx`.

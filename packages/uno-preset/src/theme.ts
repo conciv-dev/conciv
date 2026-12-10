@@ -11,7 +11,7 @@ export {shadows} from './shadow.js'
 
 export const variablePrefix = 'unx-'
 
-export const text = {
+const text = {
   '2xs': {fontSize: 'var(--chat-text-micro)', lineHeight: leading.none},
   xs: {fontSize: 'var(--chat-text-xs)', lineHeight: leading.snug},
   sm: {fontSize: 'var(--chat-text-sm)', lineHeight: leading.normal},
