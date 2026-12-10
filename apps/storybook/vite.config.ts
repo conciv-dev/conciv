@@ -39,6 +39,14 @@ export default defineConfig({
                     testFileName,
                     `${testName}-${arg}-${browserName}-${platform}${ext}`,
                   ),
+                resolveDiffPath: ({testFileName, testName, arg, browserName, platform, ext}) =>
+                  path.join(
+                    import.meta.dirname,
+                    '.vitest',
+                    'screenshot-diffs',
+                    testFileName,
+                    `${testName}-${arg}-${browserName}-${platform}${ext}`,
+                  ),
               },
             },
           },

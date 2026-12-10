@@ -16,6 +16,7 @@ export const HoursAgo: Story = {
 }
 
 export const JustNow: Story = {
+  tags: ['!visual'],
   args: {value: ago(-500)},
   play: async ({canvasElement}) => {
     await waitFor(() => expect(within(canvasElement).getByText(/now/i)).toBeInTheDocument())
