@@ -71,8 +71,14 @@ const RING_COLOR = 'var(--chat-accent)'
 
 type Motion = {readonly duration: number; readonly easing: string}
 type Rest = {readonly x: number; readonly room: number}
-type BarSizes = {readonly width: number; readonly fieldLeft: number; readonly fieldWidth: number; readonly text: number}
-type BarParts = {bar?: HTMLElement; field?: HTMLElement; text?: HTMLElement}
+type BarSizes = {
+  readonly width: number
+  readonly left: number
+  readonly fieldLeft: number
+  readonly fieldWidth: number
+  readonly text: number
+}
+type BarParts = {bar?: HTMLElement; group?: HTMLElement; field?: HTMLElement; text?: HTMLElement}
 
 function readAddress(project: string, tail: string): string {
   return tail === '/' ? project : `${project}${tail}`
@@ -186,23 +192,33 @@ function useSession(sessionId: () => string): {
 }
 
 function readRest(sizes: BarSizes): Rest {
-  const side = Math.max(sizes.fieldLeft, sizes.width - sizes.fieldLeft - sizes.fieldWidth)
+  const side = Math.max(sizes.left, sizes.width - sizes.fieldLeft - sizes.fieldWidth)
   const room = Math.max(0, sizes.width - 2 * side)
   return {room, x: sizes.width / 2 - Math.min(sizes.text, room) / 2 - sizes.fieldLeft}
+}
+
+function readRightEdge(element: HTMLElement | undefined): number {
+  return element?.isConnected ? element.offsetLeft + element.offsetWidth : 0
+}
+
+function afterFocusFrame(run: () => void): void {
+  requestAnimationFrame(() => requestAnimationFrame(run))
 }
 
 function useRest(parts: BarParts): Accessor<Rest> {
   const bar = createElementSize(() => parts.bar)
   const field = createElementSize(() => parts.field)
   const text = createElementSize(() => parts.text)
-  return createMemo(() =>
-    readRest({
+  return createMemo(() => {
+    const fieldLeft = parts.field?.offsetLeft ?? 0
+    return readRest({
       width: bar.width ?? 0,
-      fieldLeft: parts.field?.offsetLeft ?? 0,
+      left: Math.max(fieldLeft, readRightEdge(parts.group)),
+      fieldLeft,
       fieldWidth: field.width ?? 0,
       text: text.width ?? 0,
-    }),
-  )
+    })
+  })
 }
 
 function motionTiming(motion: Motion): KeyframeAnimationOptions {
@@ -334,7 +350,7 @@ function useProject(): {name: () => string; root: () => string; branch: () => st
   }
 }
 
-function selectOnFirstClick(props: {onFocus: () => void; onBlur: () => void}): {
+function selectOnFirstClick(props: {onFocus: () => void; onBlur: () => void; onFirstClick: () => void}): {
   blur: () => void
   selectAll: () => void
   handlers: JSX.InputHTMLAttributes<HTMLInputElement>
@@ -359,6 +375,9 @@ function selectOnFirstClick(props: {onFocus: () => void; onBlur: () => void}): {
       },
       onMouseUp: (event) => {
         if (keepSelection) event.preventDefault()
+      },
+      onClick: () => {
+        if (keepSelection) afterFocusFrame(props.onFirstClick)
         keepSelection = false
       },
       onBlur: () => {
@@ -415,9 +434,12 @@ export function AddressBar(props: {
       groupBy: (item) => item.group,
     }),
   )
+  const settle = () => {
+    if (!field.sliding && field.typed === address()) input.selectAll()
+  }
   const opened = () => {
     setField('sliding', false)
-    if (field.typed === address()) input.selectAll()
+    settle()
   }
   const input = selectOnFirstClick({
     onFocus: () => {
@@ -431,6 +453,7 @@ export function AddressBar(props: {
       fadeRing(parts.bar, RING_COLOR)
       void slide(parts.text, {x: 0, motion: SLIDE_BACK}).catch(() => undefined)
     },
+    onFirstClick: settle,
   })
   let renameButton: HTMLButtonElement | undefined
   const act = (item: AddressItem | undefined) => {
@@ -467,7 +490,7 @@ export function AddressBar(props: {
           model={session.model()}
           working={props.working}
         />
-        <StatusGroup items={props.status} />
+        <StatusGroup items={props.status} ref={(element) => setParts('group', element)} />
         <Editable.Root
           class={RENAME_ROOT}
           activationMode="none"

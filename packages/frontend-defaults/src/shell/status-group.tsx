@@ -9,7 +9,8 @@ import {Icon} from '@conciv/ui-kit-chat'
 import {backOut, POWER2_OUT, POWER3_IN_OUT, POWER3_OUT} from '../lib/easing.js'
 import {TONE} from '../lib/tone.js'
 
-const GROUP = 'relative size-7 shrink-0 z-1'
+const FOOTPRINT = 'w-11.5 h-7 shrink-0'
+const GROUP = 'absolute w-16 h-7 z-1'
 const BACKDROP = 'absolute -start-0.5 top-0 h-7 bg-chat-bg'
 const BACKDROP_FILL = 'block size-full bg-chat-fill'
 const ITEM_BASE =
@@ -121,16 +122,21 @@ function leaves(group: HTMLElement | undefined, next: EventTarget | null): boole
   return !(next instanceof Node && group?.contains(next))
 }
 
-export function StatusGroup(props: {items: readonly TitlebarItem[]}): JSX.Element {
+export function StatusGroup(props: {
+  items: readonly TitlebarItem[]
+  ref: (element: HTMLDivElement) => void
+}): JSX.Element {
   const ordered = createMemo(() => orderTitlebarItems(props.items))
   return (
     <Show when={ordered().length > 0}>
-      <Group items={ordered()} />
+      <div class={FOOTPRINT}>
+        <Group items={ordered()} ref={props.ref} />
+      </div>
     </Show>
   )
 }
 
-function Group(props: {items: readonly TitlebarItem[]}): JSX.Element {
+function Group(props: {items: readonly TitlebarItem[]; ref: (element: HTMLDivElement) => void}): JSX.Element {
   const log = useLog()
   const [card, setCard] = createStore<CardState>({spread: false, open: false, value: null})
   const count = () => props.items.length
@@ -206,7 +212,10 @@ function Group(props: {items: readonly TitlebarItem[]}): JSX.Element {
       onTriggerValueChange={(details) => setCard('value', details.value)}
     >
       <div
-        ref={(element) => (group = element)}
+        ref={(element) => {
+          group = element
+          props.ref(element)
+        }}
         role="group"
         aria-label="Status"
         class={GROUP}
