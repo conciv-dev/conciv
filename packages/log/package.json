@@ -12,13 +12,6 @@
   },
   "type": "module",
   "sideEffects": false,
-  "imports": {
-    "#unit-storage": {
-      "types": "./dist/unit-storage.node.d.ts",
-      "node": "./dist/unit-storage.node.js",
-      "default": "./dist/unit-storage.default.js"
-    }
-  },
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",

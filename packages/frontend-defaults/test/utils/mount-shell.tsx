@@ -28,8 +28,8 @@ const TIMINGS: NonNullable<Platform['timings']> = {
 }
 
 export function shellEngine(engine: FakeEngine = createFakeEngine()): FakeEngine {
-  onTestFinished(async () => {
-    await engine.dispose()
+  onTestFinished(() => {
+    engine.dispose()
     const unanswered = engine.unanswered()
     if (unanswered.length > 0)
       throw new Error(`the fake engine was asked for what no test gave it: ${unanswered.join(', ')}`)

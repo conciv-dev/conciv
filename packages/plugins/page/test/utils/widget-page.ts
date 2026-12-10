@@ -1,7 +1,7 @@
 import type {EngineFixtures} from '@conciv/backend-test-utils'
 import type {TestPlugin} from '@internal/frontend-test-utils'
 import {renderTestApp} from '@internal/frontend-test-utils/app'
-import {builtins} from '../../src/builtins.js'
+import {pageTestPlugin} from '../../src/test-utils.js'
 
 type OpenPage = {
   readonly config?: Parameters<EngineFixtures['createEngine']>[0]
@@ -23,7 +23,7 @@ export async function openPage(createEngine: EngineFixtures['createEngine'], opt
   const served = await pageServes(engine, engine.session.id)
   await renderTestApp({
     engine,
-    plugins: [options.page ?? builtins[0], ...(options.plugins ?? [])],
+    plugins: [options.page ?? pageTestPlugin, ...(options.plugins ?? [])],
     initialEntries: options.initialEntries,
   })
   await served.arrived

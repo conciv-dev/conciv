@@ -9,7 +9,7 @@ import userEvent from '@testing-library/user-event'
 import {createFakeEngine, type FakeBundle} from '@internal/test-utils'
 import {createExtensionTester, renderInTestApp, useFakeEngine} from '@internal/frontend-test-utils'
 import {renderTestApp, servePluginBundle} from '@internal/frontend-test-utils/app'
-import {builtins} from '@internal/plugin-page/builtins'
+import {pageTestPlugin} from '@internal/plugin-page/test-utils'
 import tanstack from '../../src/plugin-experimental.js'
 import {importDevtools, startPlantShop} from '../utils/plant-shop.js'
 
@@ -58,7 +58,7 @@ describe('a TanStack page operation runs in the tab the platform picks', () => {
     const updatedFocused = await engine.event('tab.updated', focusedTab)
     await renderTestApp({
       engine,
-      plugins: [builtins[0]],
+      plugins: [pageTestPlugin],
     })
     await served.arrived
     await Promise.race([openedFocused.arrived, updatedFocused.arrived])
@@ -82,7 +82,7 @@ describe("the app's own TanStack devtools in the pane", () => {
   test('no tab lists on a page with neither a router nor a query client, then the app mounts a loading screen and still none lists, then the same root renders its providers, both tabs list, and they open on its routes and cached queries', async () => {
     const user = userEvent.setup()
     const engine = useFakeEngine(createFakeEngine())
-    await renderInTestApp({engine, plugins: [builtins[0], {id: '@conciv/plugin-tanstack', plugin: tanstack}]})
+    await renderInTestApp({engine, plugins: [pageTestPlugin, {id: '@conciv/plugin-tanstack', plugin: tanstack}]})
     await importDevtools()
 
     expect(screen.queryByRole('tab', {name: 'Router'})).not.toBeInTheDocument()
@@ -122,7 +122,7 @@ describe("the app's own floating TanStack devtools", () => {
 
   const PAGE_BUILTIN: FakeBundle = {
     info: {
-      id: builtins[0].id,
+      id: pageTestPlugin.id,
       source: {type: 'builtin'},
       features: {server: true},
       state: {status: 'active'},
@@ -140,7 +140,7 @@ describe("the app's own floating TanStack devtools", () => {
   test("with the widget minimized the Router and Query buttons stay with no toast, opening the widget hides both with one toast each, the Router toast brings its button back, TanStack's settings page hides it again and shows the Query one, and a new shell with an empty localStorage keeps those choices from the engine and flies nothing", async () => {
     const user = userEvent.setup()
     const engine = devtoolsEngine()
-    await renderTestApp({engine, plugins: [builtins[0]], initialEntries: ['/panel?open=true']})
+    await renderTestApp({engine, plugins: [pageTestPlugin], initialEntries: ['/panel?open=true']})
     const {
       router: {TanStackRouterDevtools},
       query: {ReactQueryDevtools},
@@ -187,7 +187,7 @@ describe("the app's own floating TanStack devtools", () => {
     await expect.element(QUERY_BUTTON).not.toBeInTheDocument()
     cleanup()
     localStorage.clear()
-    await renderTestApp({engine, plugins: [builtins[0]], initialEntries: ['/panel?open=true']})
+    await renderTestApp({engine, plugins: [pageTestPlugin], initialEntries: ['/panel?open=true']})
     expect(await screen.findByRole('tab', {name: 'Router'})).toBeVisible()
     shop.render(devtools)
     await expect.element(QUERY_BUTTON).toBeVisible()
@@ -198,7 +198,7 @@ describe("the app's own floating TanStack devtools", () => {
   test("on a TanStack Router app the unified TanStack Devtools button flies into the Router and Query tabs with one toast naming them, and TanStack's settings switch shows and hides it", async () => {
     const user = userEvent.setup()
     const engine = devtoolsEngine()
-    await renderTestApp({engine, plugins: [builtins[0]], initialEntries: ['/']})
+    await renderTestApp({engine, plugins: [pageTestPlugin], initialEntries: ['/']})
     const {
       devtools: {TanStackDevtools},
       router: {TanStackRouterDevtoolsPanel},
@@ -235,7 +235,7 @@ describe("the app's own floating TanStack devtools", () => {
   test("TanStack's buttons hidden in conciv's tabs come back when the widget goes away", async () => {
     await renderTestApp({
       engine: devtoolsEngine(),
-      plugins: [builtins[0]],
+      plugins: [pageTestPlugin],
       initialEntries: ['/panel?open=true'],
     })
     const {
@@ -263,7 +263,7 @@ describe("the app's own floating TanStack devtools", () => {
     const user = userEvent.setup()
     await renderTestApp({
       engine: devtoolsEngine(),
-      plugins: [builtins[0]],
+      plugins: [pageTestPlugin],
       initialEntries: ['/panel?open=true'],
     })
     const {

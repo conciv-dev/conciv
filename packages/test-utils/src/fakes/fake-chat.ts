@@ -1,4 +1,5 @@
-import {engineErrors, testKitErrors} from '@conciv/errors'
+import {testKitErrors} from '@conciv/errors'
+import {ORPCError} from '@orpc/server'
 import type {ChatHydration, SessionMeta} from '@conciv/protocol'
 import {
   ChatEventType,
@@ -15,7 +16,6 @@ import {transitionPermission, type PermissionEvent, type PermissionRows} from '@
 import type {UiAnswerValue} from '@conciv/types/ui-types'
 import type {UsageSnapshot} from '@conciv/types/usage-types'
 import {aborted, channel, type Channel} from './fake-channel.js'
-import type {FakeHost} from './fake-host.js'
 import {
   executeTool,
   NOT_APPROVED,
@@ -109,10 +109,6 @@ const COMPACTION = {conciv: {compaction: true}}
 
 function inputRecord(input: unknown): Record<string, unknown> {
   return typeof input === 'object' && input !== null && !Array.isArray(input) ? {...input} : {}
-}
-
-function promptText(message: ChatMessage): string {
-  return message.parts.flatMap((part) => (part.type === 'text' ? [part.content] : [])).join('\n')
 }
 
 function wake(run: Run): void {
@@ -275,7 +271,6 @@ export function createChat(
   store: ChatStore,
   options: Pick<FakeEngineOptions, 'tools' | 'tokensPerSecond'>,
   readTurn: (messages: readonly unknown[]) => ChatMessage[],
-  host: Pick<FakeHost, 'execute' | 'prompt' | 'idle'>,
 ) {
   const script: Held[] = []
   const runs = new Map<string, Run>()
@@ -374,7 +369,6 @@ export function createChat(
   }
   const executeDeps = (sessionId: string): ExecuteDeps => ({
     tools: options.tools,
-    host: (call, signal) => host.execute({...call, sessionId}, signal),
     ask: (call, request, signal) => ask(sessionId, call, request, signal),
     answer,
   })
@@ -404,7 +398,6 @@ export function createChat(
     run.ended = {status: phase, finishedAt: Date.now(), error, errorCode}
     wake(run)
     setRunning(run.sessionId, false)
-    if (phase === 'completed') host.idle(run.sessionId)
     return true
   }
   const result = (turn: Turn, toolCallId: string, content: string, metadata?: Record<string, unknown>): void =>
@@ -541,19 +534,11 @@ export function createChat(
     }
     return callTool(turn, reply)
   }
-  const play = async (run: Run, prepare: (signal: AbortSignal) => Promise<void>): Promise<void> => {
+  const play = async (run: Run): Promise<void> => {
     const turn: Turn = {run, messageId: `msg_${crypto.randomUUID()}`, parts: []}
     record(run, {type: ChatEventType.RUN_STARTED, threadId: run.sessionId, runId: run.id})
     record(run, lifecycle(run, 'running', null))
     setRunning(run.sessionId, true)
-    const refused = await prepare(run.stopped.signal).then(
-      () => undefined,
-      (error: unknown) => (error instanceof Error ? error.message : String(error)),
-    )
-    if (refused !== undefined) {
-      finish(turn, 'failed', {type: ChatEventType.RUN_ERROR, message: refused}, refused)
-      return
-    }
     for (;;) {
       const reply = await Promise.race([next(), aborted(run.stopped.signal).then(() => undefined)])
       if (reply === undefined || run.stopped.signal.aborted) {
@@ -563,10 +548,7 @@ export function createChat(
       if (await playReply(turn, reply)) return
     }
   }
-  const start = (
-    {sessionId, runId, kind}: {readonly sessionId: string; readonly runId: string; readonly kind: RunKind},
-    prepare: (signal: AbortSignal) => Promise<void> = async () => undefined,
-  ): Run => {
+  const start = (sessionId: string, runId: string, kind: RunKind): Run => {
     const session = store.sessions.get(sessionId)
     const run: Run = {
       id: runId,
@@ -582,7 +564,7 @@ export function createChat(
       ended: null,
     }
     runs.set(runId, run)
-    void play(run, prepare)
+    void play(run)
     sessionPush(sessionId).push(sessionRunEvent.create({runId}))
     return run
   }
@@ -641,14 +623,14 @@ export function createChat(
     })
     store.touch()
     if (notice.resume === false) return Promise.resolve()
-    return runEnded(start({sessionId, runId: `run_${crypto.randomUUID()}`, kind: 'turn'}))
+    return runEnded(start(sessionId, `run_${crypto.randomUUID()}`, 'turn'))
   }
   const compact = async (sessionId: string): Promise<{ok: true}> => {
     const active = [...runs.values()].filter((run) => run.sessionId === sessionId && run.ended === null)
     active.forEach((run) => run.stopped.abort())
     await Promise.all(active.map(runEnded))
     store.addMarker(sessionId, store.history.get(sessionId)?.at(-1)?.id ?? null)
-    await runEnded(start({sessionId, runId: `run_${crypto.randomUUID()}`, kind: 'compact'}))
+    await runEnded(start(sessionId, `run_${crypto.randomUUID()}`, 'compact'))
     return {ok: true}
   }
   const listRuns = (query: RunsQuery) => {
@@ -687,12 +669,7 @@ export function createChat(
         const history = store.history.get(sessionId) ?? []
         const ids = new Set(history.map((message) => message.id))
         store.history.set(sessionId, [...history, ...turn.filter((message) => !ids.has(message.id))])
-        const prompt = turn.findLast((message) => message.role === 'user')
-        const prepare = (signal: AbortSignal) =>
-          prompt === undefined
-            ? Promise.resolve()
-            : host.prompt({sessionId, messageId: prompt.id, text: promptText(prompt)}, signal)
-        return follow(start({sessionId, runId, kind: 'turn'}, prepare), call.signal)
+        return follow(start(sessionId, runId, 'turn'), call.signal)
       },
       join: ({runId}: {runId: string}, call: Call) => {
         const run = runs.get(runId)
@@ -728,13 +705,13 @@ export function createChat(
       },
       permissionDecision: ({approvalId, reply}: {approvalId: string; reply: PermissionReply}) => {
         const card = pending.find((found) => found.approvalId === approvalId)
-        if (card === undefined) throw engineErrors.UNKNOWN_REQUEST()
+        if (card === undefined) throw new ORPCError('UNKNOWN_REQUEST', {message: 'no pending approval'})
         card.settle(reply)
         return {ok: true as const}
       },
       uiReply: ({toolCallId, value}: {toolCallId: string; value: UiAnswerValue}) => {
         const waiting = questions.get(toolCallId)
-        if (waiting === undefined) throw engineErrors.UNKNOWN_REQUEST({message: 'no pending ui question'})
+        if (waiting === undefined) throw new ORPCError('UNKNOWN_REQUEST', {message: 'no pending ui question'})
         questions.delete(toolCallId)
         waiting(value)
         return {ok: true as const}

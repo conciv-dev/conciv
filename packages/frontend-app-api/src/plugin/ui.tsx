@@ -631,9 +631,11 @@ function MenuRadioGroup(props: UiMenuRadioGroup): JSX.Element {
       <Show when={props.label}>{(label) => <Menu.ItemGroupLabel>{label()}</Menu.ItemGroupLabel>}</Show>
       <For each={props.items}>
         {(item) => (
-          <Menu.RadioItem value={scoped(item.value)} valueText={item.label} disabled={item.disabled} class={MENU_ITEM}>
-            <MenuItemCheck />
+          <Menu.RadioItem value={scoped(item.value)} valueText={item.label} disabled={item.disabled}>
             <Menu.ItemText class="min-w-0 truncate">{item.label}</Menu.ItemText>
+            <Menu.ItemIndicator>
+              <Icon name="check" />
+            </Menu.ItemIndicator>
           </Menu.RadioItem>
         )}
       </For>
@@ -652,21 +654,12 @@ function MenuCheckbox(props: UiMenuCheckbox): JSX.Element {
       disabled={props.disabled}
       closeOnSelect={props.closeOnSelect}
       onCheckedChange={(checked) => props.onCheckedChange(checked)}
-      class={MENU_ITEM}
     >
-      <MenuItemCheck />
       <Menu.ItemText class="min-w-0 truncate">{props.label}</Menu.ItemText>
-    </Menu.CheckboxItem>
-  )
-}
-
-function MenuItemCheck(): JSX.Element {
-  return (
-    <span class="flex size-4 shrink-0 items-center justify-center">
       <Menu.ItemIndicator>
-        <Icon name="check" size="small" />
+        <Icon name="check" />
       </Menu.ItemIndicator>
-    </span>
+    </Menu.CheckboxItem>
   )
 }
 

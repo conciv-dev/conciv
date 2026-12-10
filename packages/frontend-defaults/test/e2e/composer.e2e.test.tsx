@@ -484,7 +484,7 @@ describe('switching the harness', () => {
     await user.keyboard('{Enter}')
     await gate.started
     expect(await screen.findByRole('button', {name: 'Stop generating'})).toBeVisible()
-    await user.click(await screen.findByRole('button', {name: 'Model: Opus 5.5'}))
+    await user.click(screen.getByRole('button', {name: 'Model: Opus 5.5'}))
     await expect.element(page.getByRole('option', {name: /^Sonnet 5\.5/, disabled: false})).toBeVisible()
     expect(screen.queryByRole('option', {name: 'Fast 1 (second)'})).not.toBeInTheDocument()
     expect(screen.queryByText('second is not logged in. Run `second login` in a terminal.')).not.toBeInTheDocument()
