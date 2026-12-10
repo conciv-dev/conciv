@@ -1,7 +1,7 @@
 import presetWind4 from '@unocss/preset-wind4'
 import {fileURLToPath} from 'node:url'
 import type {Preset, UserConfig} from 'unocss'
-import {colorShortcuts} from './colors.js'
+import {colors, colorShortcuts} from './colors.js'
 import {theme} from './theme.js'
 import {fab} from './fab.js'
 import {shadows} from './shadow.js'
@@ -24,7 +24,6 @@ import {loaderShortcuts, loaderRules, loaderPreflight} from './loader.js'
 import {blocklist} from './blocklist.js'
 
 export {DENSITY_CLASS} from './density.js'
-export {colors as chatColors} from './colors.js'
 export {radius as chatRadius} from './radius.js'
 export {font as chatFont} from './fonts.js'
 export {ease as chatEase} from './easing.js'
@@ -61,6 +60,7 @@ export function presetConciv(options: PresetConcivOptions = {}): Preset {
     postprocess: (util) => ({...util, noMerge: true}),
     blocklist: options.blocklist === false ? [] : blocklist,
     theme,
+    extendTheme: (base) => ({...base, colors}),
     shortcuts: {
       ...colorShortcuts,
       ...shortcuts,

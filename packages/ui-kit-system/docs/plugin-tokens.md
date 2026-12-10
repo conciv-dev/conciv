@@ -79,42 +79,44 @@ The closed set: these 34 colours resolve under every skin and follow the active 
 
 ### colours
 
-Used as `bg-*`, `text-*`, `border-*`.
+Used as written; a status colour (`primary`, `error`, `success`, `warning`) also takes `border-`, `ring-`, `outline-`, `fill-` and `stroke-`.
 
 | name | resolves to |
 | --- | --- |
-| `chat-canvas` | `var(--chat-canvas)` |
-| `chat-surface` | `var(--chat-surface)` |
-| `chat-raised` | `var(--chat-raised)` |
-| `chat-sunken` | `var(--chat-sunken)` |
-| `chat-backdrop` | `var(--chat-backdrop)` |
-| `chat-text` | `var(--chat-text)` |
-| `chat-text-secondary` | `var(--chat-text-secondary)` |
-| `chat-text-muted` | `var(--chat-text-muted)` |
-| `chat-accent` | `var(--chat-accent)` |
-| `chat-danger` | `var(--chat-danger)` |
-| `chat-success` | `var(--chat-success)` |
-| `chat-warn` | `var(--chat-warn)` |
-| `chat-accent-text` | `var(--chat-accent-text)` |
-| `chat-danger-text` | `var(--chat-danger-text)` |
-| `chat-success-text` | `var(--chat-success-text)` |
-| `chat-warn-text` | `var(--chat-warn-text)` |
-| `chat-on-color` | `var(--chat-on-color)` |
-| `chat-syntax-function` | `var(--chat-syntax-function)` |
-| `chat-syntax-constant` | `var(--chat-syntax-constant)` |
-| `chat-fill` | `var(--chat-fill)` |
-| `chat-fill-strong` | `var(--chat-fill-strong)` |
-| `chat-border` | `var(--chat-border)` |
-| `chat-border-strong` | `var(--chat-border-strong)` |
-| `chat-border-control` | `var(--chat-border-control)` |
-| `chat-accent-hover` | `var(--chat-accent-hover)` |
-| `chat-danger-hover` | `var(--chat-danger-hover)` |
-| `chat-success-hover` | `var(--chat-success-hover)` |
-| `chat-warn-hover` | `var(--chat-warn-hover)` |
-| `chat-accent-soft` | `var(--chat-accent-soft)` |
-| `chat-danger-soft` | `var(--chat-danger-soft)` |
-| `chat-success-soft` | `var(--chat-success-soft)` |
-| `chat-warn-soft` | `var(--chat-warn-soft)` |
+| `bg-primary` | `var(--chat-accent)` |
+| `bg-primary-hover` | `var(--chat-accent-hover)` |
+| `bg-primary-soft` | `var(--chat-accent-soft)` |
+| `bg-error` | `var(--chat-danger)` |
+| `bg-error-hover` | `var(--chat-danger-hover)` |
+| `bg-error-soft` | `var(--chat-danger-soft)` |
+| `bg-success` | `var(--chat-success)` |
+| `bg-success-hover` | `var(--chat-success-hover)` |
+| `bg-success-soft` | `var(--chat-success-soft)` |
+| `bg-warning` | `var(--chat-warn)` |
+| `bg-warning-hover` | `var(--chat-warn-hover)` |
+| `bg-warning-soft` | `var(--chat-warn-soft)` |
+| `bg-base` | `var(--chat-surface)` |
+| `bg-secondary` | `var(--chat-canvas)` |
+| `bg-raised` | `var(--chat-raised)` |
+| `bg-sunken` | `var(--chat-sunken)` |
+| `bg-hover` | `var(--chat-fill)` |
+| `bg-active` | `var(--chat-fill-strong)` |
+| `bg-backdrop` | `var(--chat-backdrop)` |
+| `color-base` | `var(--chat-text)` |
+| `color-muted` | `var(--chat-text-secondary)` |
+| `color-faint` | `var(--chat-text-muted)` |
+| `color-inverted` | `var(--chat-on-color)` |
+| `border-base` | `var(--chat-border)` |
+| `border-strong` | `var(--chat-border-strong)` |
+| `border-control` | `var(--chat-border-control)` |
+| `color-primary` | `var(--chat-accent-text)` |
+| `text-primary` | `var(--chat-accent-text)` |
+| `color-error` | `var(--chat-danger-text)` |
+| `text-error` | `var(--chat-danger-text)` |
+| `color-success` | `var(--chat-success-text)` |
+| `text-success` | `var(--chat-success-text)` |
+| `color-warning` | `var(--chat-warn-text)` |
+| `text-warning` | `var(--chat-warn-text)` |
 
 ### radii
 

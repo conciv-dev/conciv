@@ -1,4 +1,5 @@
-import {chatColors, chatEase, chatFont, chatRadius} from '@internal/uno-preset'
+import {chatEase, chatFont, chatRadius} from '@internal/uno-preset'
+import {colorShortcuts, statusColors} from '@internal/uno-preset/theme'
 import {
   SKIN_ANCHOR_DOCS,
   SKIN_ANCHOR_GROUPS,
@@ -111,7 +112,17 @@ function utilityTable(title: string, usage: string, entries: Record<string, stri
 }
 
 function closedColorUtilities(): Record<string, string> {
-  return Object.fromEntries(Object.entries(chatColors).filter(([name]) => COLOR_NAMES.includes(name)))
+  const statuses = Object.entries(statusColors).flatMap(([status, steps]) =>
+    Object.entries(steps).map(([step, value]): [string, string] => [
+      step === 'DEFAULT' ? `bg-${status}` : `bg-${status}-${step}`,
+      value,
+    ]),
+  )
+  const shortcuts = Object.entries(colorShortcuts).map(([name, expansion]): [string, string] => [
+    name,
+    expansion.replace(/^.*\$/, 'var(--') + ')',
+  ])
+  return Object.fromEntries([...statuses, ...shortcuts])
 }
 
 export function renderPluginContractDoc(): string {
@@ -131,7 +142,7 @@ ${tokenTable(COLOR_NAMES, COLOR_TOKENS)}
 ${tokenTable(OTHER_TOKEN_NAMES, {...BASE_TOKENS, ...DERIVED_TOKENS})}
 ## Stable utilities
 
-${utilityTable('colours', '`bg-*`, `text-*`, `border-*`', closedColorUtilities())}
+${utilityTable('colours', 'written; a status colour (`primary`, `error`, `success`, `warning`) also takes `border-`, `ring-`, `outline-`, `fill-` and `stroke-`', closedColorUtilities())}
 ${utilityTable('radii', '`rounded-*`', chatRadius)}
 ${utilityTable('fonts', '`font-*`', chatFont)}
 ${utilityTable('easing', '`ease-*`', chatEase)}
