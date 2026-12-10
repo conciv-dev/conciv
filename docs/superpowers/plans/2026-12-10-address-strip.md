@@ -38,8 +38,8 @@ recommendations, and a different answer changes Tasks 1 and 3 before work starts
 
 1. Older pages loading while the reader scrolls up near the start: the virtualizer's size correction moves
    `scrollTop` thousands of px forward while `readerInput` is still `touched`. Read raw, that is a big `forward`
-   delta that collapses the bar mid scroll-up (against decisions 4 and 25). The store's `travel` excludes every own
-   write (Task 1 Step 3); pinned in Task 2 (scroll up until older pages load: the bar stays full).
+   delta that collapses the bar mid scroll-up (against decisions 4 and 25). `travel` sums only the reader's steps
+   (Task 1 Step 3); pinned in Task 2 (scroll up until older pages load: the bar stays full).
 2. Row-size corrections while the reader scrolls (rows above measured late): no strip movement, since they are the
    thread's own writes. Pinned in Task 1, step "wheel down part way".
 3. The bar's own height change fed back as scroll: the compensation write must never come back as a reader delta, or
@@ -82,7 +82,7 @@ Throwaway, uncommitted, in `../aidx-strip`. Before Task 1, because its answer pi
 - Produces, ui-kit-chat (exported from `ui-kit-chat.tsx` with the existing viewport exports):
   ```ts
   export type ReaderScroll = {
-    readonly travel: number // the reader's own scroll travel: scrollOffset minus every own write
+    readonly travel: number // the reader's own scroll travel, summed from reader steps only (own writes never count)
     readonly direction: 'forward' | 'backward' | null
     readonly scrolling: boolean
   }
@@ -153,15 +153,17 @@ Throwaway, uncommitted, in `../aidx-strip`. Before Task 1, because its answer pi
 - [ ] **Step 2: Run it, expect FAIL** — `pnpm vitest run test/e2e/address-strip.e2e.test.tsx` in
       `packages/frontend-defaults`: the bar height stays `full`.
 
-- [ ] **Step 3: ui-kit-chat state.** The thread keeps a running total of its own writes while the reader scrolls:
-      `scrollToFn` adds each `correction` (`options.adjustments`, rows resizing above the viewport, older pages
-      loading) and `absorb(pixels)` adds its `-pixels`. The virtualizer's `onChange` (already wired to `update()`)
-      writes `{travel: instance.scrollOffset - ownWrites, direction, scrolling: instance.isScrolling}` into a store,
-      only while `readerInput` is `touched | holding | aiming-at-end`; `direction` comes from the sign of the change
-      in `travel`, never from `instance.scrollDirection` (which a correction flips). A correction therefore moves
-      neither `travel` nor `direction`. The other own writes (`landAt`, `glideToEnd`, following a stream) leave the
-      store as it is, except that `scrolling: false` (settle) is always written. `absorb(pixels)` is an own write of
-      `scrollTop - pixels`. `Root` puts `readerScroll` and `absorb` in the context value.
+- [ ] **Step 3: ui-kit-chat state.** `travel` is continuous, with the accounting done at write time. The thread
+      keeps `lastOffset`; on every `onChange` (already wired to `update()`) it takes
+      `step = instance.scrollOffset - lastOffset`, sets `lastOffset = instance.scrollOffset`, and adds `step` to
+      `travel` only when `readerInput` is `touched | holding | aiming-at-end` (`readerInput` alone decides; no offset
+      matching). Every synchronous own write (`landAt`, stream-following, `scrollToFn` corrections from rows resizing
+      above or older pages loading, `absorb`) does `lastOffset += written - element.scrollTop`, read just before the
+      write, so the next `step` already excludes it however scroll events coalesce. The smooth glide (`glideToEnd`)
+      runs with `readerInput` at `gliding-to-end`, so its frames never count. `direction` is the sign of the last
+      reader `step`, never `instance.scrollDirection`. The store `{travel, direction, scrolling: instance.isScrolling}`
+      always takes `scrolling: false` (settle). `absorb(pixels)` is an own write of `scrollTop - pixels`. `Root` puts
+      `readerScroll` and `absorb` in the context value.
 
 - [ ] **Step 4: Hand the thread up.** `createPaneSession` holds the slot (`createStore` of one field); `PaneProvider` (pop-out and quick panes) gets the same two fields. In `chat-pane.tsx`, inside `<Thread>`,
       a component reads `useThreadViewport()` and calls `pane.showChatThread(viewport)`.
@@ -219,6 +221,8 @@ Throwaway, uncommitted, in `../aidx-strip`. Before Task 1, because its answer pi
   await wheel({at: log, deltaY: 40})
   await expect.element(rename).not.toBeVisible()
   await page.getByRole('button', {name: 'Scroll to bottom', includeHidden: true}).click()
+  await expect.element(rename).toBeVisible()
+  await wheel({at: log, deltaY: -40}) // after the glide, a scroll up: the glide's distance never counts as travel
   await expect.element(rename).toBeVisible()
   ```
 
