@@ -103,19 +103,26 @@ export function fakeConnection(
     }
     const lifetime = new AbortController()
     access.links.add(lifetime)
+    const release = (): void => {
+      access.links.delete(lifetime)
+      lifetime.abort()
+    }
     const ended = signal === undefined ? lifetime.signal : AbortSignal.any([signal, lifetime.signal])
-    ended.addEventListener('abort', () => access.links.delete(lifetime), {once: true})
+    ended.addEventListener('abort', release, {once: true})
     try {
       const result: unknown = await callProcedure(procedure, input, {signal: ended})
-      if (!isAsyncIterable(result)) access.links.delete(lifetime)
-      return heldOpen(result, path, {
+      if (!isAsyncIterable(result)) {
+        release()
+        return result
+      }
+      return heldOpen(result, path, release, {
         link: lifetime.signal,
         caller: signal,
         back: () => backAndTrusted(signal),
         reopen: () => invoke(path, input, signal),
       })
     } catch (error) {
-      access.links.delete(lifetime)
+      release()
       if (refusedTrust(error)) dispatch({type: 'unauthorized', token: sent})
       throw error instanceof ORPCError ? await reconcileORPCError(procedure['~orpc'].errorMap, error) : error
     }
@@ -222,9 +229,13 @@ function isAsyncIterable(value: unknown): value is AsyncIterable<unknown> {
   return typeof value === 'object' && value !== null && Symbol.asyncIterator in value
 }
 
-function heldOpen(result: unknown, path: readonly string[], dropped: DroppedStream): unknown {
-  if (!isAsyncIterable(result) || path[0] === 'chat') return result
-  return reopenedAfterDrop(result, dropped)
+function heldOpen(
+  stream: AsyncIterable<unknown>,
+  path: readonly string[],
+  release: () => void,
+  dropped: DroppedStream,
+): AsyncGenerator<unknown> {
+  return releasedAtEnd(path[0] === 'chat' ? stream : reopenedAfterDrop(stream, dropped), release)
 }
 
 type DroppedStream = {
@@ -232,6 +243,14 @@ type DroppedStream = {
   readonly caller: AbortSignal | undefined
   readonly back: () => Promise<void>
   readonly reopen: () => Promise<unknown>
+}
+
+async function* releasedAtEnd(stream: AsyncIterable<unknown>, release: () => void): AsyncGenerator<unknown> {
+  try {
+    yield* stream
+  } finally {
+    release()
+  }
 }
 
 async function* reopenedAfterDrop(stream: AsyncIterable<unknown>, dropped: DroppedStream): AsyncGenerator<unknown> {
