@@ -16,6 +16,7 @@ describe("antfu's class names", () => {
       ['bg-warning-soft', '--chat-warn-soft'],
       ['border-primary-edge', '--chat-accent-edge'],
       ['ring-error-edge', '--chat-danger-edge'],
+      ['outline-primary-focus', '--chat-accent-focus'],
       ['color-inverted', '--chat-on-color'],
       ['shadow-sm', '--chat-shadow-sm'],
       ['shadow-lg', '--chat-shadow-lg'],

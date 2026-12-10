@@ -92,7 +92,7 @@ export const SKIN_ANCHOR_DOCS: Record<SkinAnchorName, AnchorDoc> = {
   'chat-accent': {
     group: 'status',
     description:
-      'Brand accent: icons and solid fills; the focus ring and a selected edge take `chat-accent-edge`. Never text.',
+      'Brand accent: icons and solid fills; the focus ring takes `chat-accent-focus` and a selected edge `chat-accent-edge`. Never text.',
   },
   'chat-danger': {
     group: 'status',

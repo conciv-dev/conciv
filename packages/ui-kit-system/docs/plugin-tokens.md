@@ -10,7 +10,7 @@ There is no per-plugin theme override. Never key off a skin class: `.chat-skin-t
 
 ## Colour tokens
 
-The closed set: these 38 colours resolve under every skin and follow the active colour scheme on their own.
+The closed set: these 42 colours resolve under every skin and follow the active colour scheme on their own.
 
 | token | meaning |
 | --- | --- |
@@ -22,7 +22,7 @@ The closed set: these 38 colours resolve under every skin and follow the active 
 | `--chat-text` | Body text. |
 | `--chat-text-secondary` | Labels, secondary prose, verbs, frame text. |
 | `--chat-text-muted` | Metadata, timestamps, microlabels, hints. |
-| `--chat-accent` | Brand accent: icons and solid fills; the focus ring and a selected edge take `chat-accent-edge`. Never text. |
+| `--chat-accent` | Brand accent: icons and solid fills; the focus ring takes `chat-accent-focus` and a selected edge `chat-accent-edge`. Never text. |
 | `--chat-danger` | Error: icons, solid fills and the border of a field in error. Never text. |
 | `--chat-success` | Success: icons and solid fills. Never text. |
 | `--chat-warn` | Warning: icons and solid fills. Never text. |
@@ -52,6 +52,10 @@ The closed set: these 38 colours resolve under every skin and follow the active 
 | `--chat-danger-edge` | An active, selected or focused edge. |
 | `--chat-success-edge` | An active, selected or focused edge. |
 | `--chat-warn-edge` | An active, selected or focused edge. |
+| `--chat-accent-focus` | The focus outline. |
+| `--chat-danger-focus` | The focus outline. |
+| `--chat-success-focus` | The focus outline. |
+| `--chat-warn-focus` | The focus outline. |
 
 ## Other tokens
 
@@ -91,18 +95,22 @@ Used as written; a status colour (`primary`, `error`, `success`, `warning`) also
 | `bg-primary-hover` | `var(--chat-accent-hover)` |
 | `bg-primary-soft` | `var(--chat-accent-soft)` |
 | `bg-primary-edge` | `var(--chat-accent-edge)` |
+| `bg-primary-focus` | `var(--chat-accent-focus)` |
 | `bg-error` | `var(--chat-danger)` |
 | `bg-error-hover` | `var(--chat-danger-hover)` |
 | `bg-error-soft` | `var(--chat-danger-soft)` |
 | `bg-error-edge` | `var(--chat-danger-edge)` |
+| `bg-error-focus` | `var(--chat-danger-focus)` |
 | `bg-success` | `var(--chat-success)` |
 | `bg-success-hover` | `var(--chat-success-hover)` |
 | `bg-success-soft` | `var(--chat-success-soft)` |
 | `bg-success-edge` | `var(--chat-success-edge)` |
+| `bg-success-focus` | `var(--chat-success-focus)` |
 | `bg-warning` | `var(--chat-warn)` |
 | `bg-warning-hover` | `var(--chat-warn-hover)` |
 | `bg-warning-soft` | `var(--chat-warn-soft)` |
 | `bg-warning-edge` | `var(--chat-warn-edge)` |
+| `bg-warning-focus` | `var(--chat-warn-focus)` |
 | `bg-base` | `var(--chat-surface)` |
 | `bg-secondary` | `var(--chat-canvas)` |
 | `bg-raised` | `var(--chat-raised)` |

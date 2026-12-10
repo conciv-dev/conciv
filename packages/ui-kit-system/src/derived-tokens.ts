@@ -21,6 +21,10 @@ function softTint(anchor: string): string {
   return tint(anchor, '12%')
 }
 
+function focusTint(anchor: string): DerivedTokenDefinition {
+  return {value: tint(anchor, '40%'), description: 'The focus outline.'}
+}
+
 function edgeTint(anchor: string): DerivedTokenDefinition {
   return {value: tint(anchor, '75%'), description: 'An active, selected or focused edge.'}
 }
@@ -58,6 +62,10 @@ export const DERIVED_COLOR_TOKENS: Record<string, DerivedTokenDefinition> = {
   'chat-danger-edge': edgeTint('chat-danger'),
   'chat-success-edge': edgeTint('chat-success'),
   'chat-warn-edge': edgeTint('chat-warn'),
+  'chat-accent-focus': focusTint('chat-accent'),
+  'chat-danger-focus': focusTint('chat-danger'),
+  'chat-success-focus': focusTint('chat-success'),
+  'chat-warn-focus': focusTint('chat-warn'),
 }
 
 export const DERIVED_TOKENS: Record<string, DerivedTokenDefinition> = {

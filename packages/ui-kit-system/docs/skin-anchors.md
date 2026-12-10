@@ -47,7 +47,7 @@ The widget stamps the resolved skin as a class on every render root it owns, so 
 
 | anchor | shape | meaning |
 | --- | --- | --- |
-| `--chat-accent` | `{light, dark}` | Brand accent: icons and solid fills; the focus ring and a selected edge take `chat-accent-edge`. Never text. |
+| `--chat-accent` | `{light, dark}` | Brand accent: icons and solid fills; the focus ring takes `chat-accent-focus` and a selected edge `chat-accent-edge`. Never text. |
 | `--chat-danger` | `{light, dark}` | Error: icons, solid fills and the border of a field in error. Never text. |
 | `--chat-success` | `{light, dark}` | Success: icons and solid fills. Never text. |
 | `--chat-warn` | `{light, dark}` | Warning: icons and solid fills. Never text. |

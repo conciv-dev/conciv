@@ -9,6 +9,7 @@ function statusColor(stem: string) {
     hover: `var(--chat-${stem}-hover)`,
     soft: `var(--chat-${stem}-soft)`,
     edge: `var(--chat-${stem}-edge)`,
+    focus: `var(--chat-${stem}-focus)`,
   }
 }
 
