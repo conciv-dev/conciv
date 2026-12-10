@@ -1,309 +1,304 @@
-# Address Strip Implementation Plan
+# One-row Safari title bar that folds to the page name (FIR-128) Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or
 > superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 > In this repo plan work runs on herdr lanes; lanes run no tests, the orchestrator runs every test.
 
-**Goal:** While the reader scrolls down the chat thread, the address bar shrinks in step to a strip and snaps; it
-comes back on scroll up, at the bottom, and on hover, focus and click (FIR-128).
+**Goal:** Replace the two-row session header with a one-row Safari title bar that lies over the chat thread and folds
+to a 30px page-name line while the reader scrolls down.
 
-**Architecture:** ui-kit-chat's thread passes on what TanStack Virtual already tracks (scroll offset, direction,
-scrolling) while the reader scrolls, as plain reactive state in its viewport context (spec decision 26). The chat pane hands that context up through the pane
-context. The session header owns a pure transition `stripTransition(state, event)`, runs it with timers outside, and
-gives the address bar a collapse amount 0..1; the header's height change is given back to the thread as the thread's
-own write, if Task 0's spike lets Omri pick that (spec decision 24), so content tracks the input 1:1.
+**Architecture:** A new compound `TitleBar` in frontend-defaults owns the layout (CSS grid, fluid sizes from new
+uno-preset shortcuts) and a zag fold machine. The chat thread exposes the reader's scroll through its viewport
+context, handed up through the pane context. The existing app-bound pieces (address field, session menu, traffic
+lights, settings, panel position) are passed into the title bar as children; their internals are not rewritten now
+(Omri, 2026-12-10).
 
-**Tech Stack:** Solid, `@solid-primitives/timer`, `@solid-primitives/event-listener`, WAAPI, UnoCSS preset tokens,
-vitest browser mode (Chromium) with CDP input.
+**Tech Stack:** Solid, zag (`@zag-js/core`; `useMachine` from `@conciv/ui-kit-system/agent`), Ark parts from
+ui-kit-system, TanStack Virtual (ui-kit-chat thread), UnoCSS (`@internal/uno-preset`), Storybook play functions run
+by the Storybook Vitest project (`apps/storybook`).
 
-**Spec:** `docs/specs/address-strip.md` (FIR-128 reconciled with #1509; Omri's answers are decisions 18-27). Two
-questions still wait for a mockup (the status group in the strip, the timings); this plan assumes their
-recommendations, and a different answer changes Tasks 1 and 3 before work starts. The no-jump method waits for Task 0.
-
-**Base:** branch `feat/address-strip`, on main (`2405cd42f6`, #1509 merged).
+**Spec:** `docs/specs/address-strip.md` (02302647fc). Decision numbers below are the spec's. Prototype inventory and
+archived diff, for behaviour reference only (none of its code is copied): `~/.claude/handoffs/fir-128/poc-inventory.md`.
 
 ## Global Constraints
 
-- No change to ui-kit-system. ui-kit-chat changes only in the thread's viewport context and virtualizer.
-- State is a pure transition `(state, event) => state`; timers, WAAPI and DOM writes run outside it.
-- Functions, not classes; no IIFEs; no `any`, `as` or `@ts-ignore`; no raw `createSignal`/`createEffect` in new
-  code (`createMemo`, `@solid-primitives/*`).
-- UnoCSS classes from the preset's tokens; optical spacing; no new `.css` files or rules; no code comments.
-- Whatever creates a resource releases it (its own `onCleanup`): the function that hands the thread up takes it back; no caller puts another's release in its own `onCleanup`.
-- Snap is instant under `prefersReducedMotion()`; following the scroll is never animated.
-- Testing: ONE frontend-defaults browser e2e journey, real input, fake engine; no unit test of the transition.
-- Lanes commit locally only: no push, no PR.
+- Branch `feat/address-strip`, rebased on `origin/main` first (it must contain #1503's tokens). Commit locally, do NOT
+  push, do NOT open a PR.
+- Implementers run no tests; Fable runs every gate. Implementers may run typecheck, lint and build.
+- AGENTS.md rules: functions not classes, no IIFEs, no comments, no `any`/`as`/`@ts-ignore`, ≤2 params else one
+  options object, no raw `createSignal`/`createEffect` in new code, no module-level state, the creator releases its
+  own resources (`onCleanup` where created).
+- Styling: preset classes and the FIR-122 closed token set only; no bracket classes in source (blocklist), no margins
+  except `m*-auto`, no new `.css`. Fluid values live in the preset (Task 2).
+- Logic in machines (decision 29): the fold is a zag machine; its timers are machine effects; components send events
+  and read the machine's `api` only.
+- Compound parts as children (decision 30): a Root takes machine props; parts take only Ark-style `asChild` and
+  element attributes; no element slots as props; no DOM queries for another part.
+- Layout by CSS (decision 31): no width reads to size or place the row.
+- Motion uses existing tokens (decision 15): `--chat-duration-slow` (300ms) with `--chat-ease-expo`; hover intent =
+  `--chat-show-delay` (300ms); fold-back pause 160ms; settle grace 100ms; instant under reduced motion.
+- Copy, verbatim: "Rename session", "Settings", "Panel position", "Couldn’t load this session" (existing `ROW_FAILED`),
+  "Back", "New session", "Session options", "Reload", "Stop".
+- ui-kit-system does not change; ui-kit-chat changes only to expose the reader's scroll (decision 32).
+- Changeset: `@conciv/app` and `@conciv/ui-kit-chat`, patch.
 
 ## Review Focus
 
-1. Older pages loading while the reader scrolls up near the start: the virtualizer's size correction moves
-   `scrollTop` thousands of px forward while `readerInput` is still `touched`. Read raw, that is a big `forward`
-   delta that collapses the bar mid scroll-up (against decisions 4 and 25). `travel` sums only the reader's steps
-   (Task 1 Step 3); pinned in Task 2 (scroll up until older pages load: the bar stays full).
-2. Row-size corrections while the reader scrolls (rows above measured late): no strip movement, since they are the
-   thread's own writes. Pinned in Task 1, step "wheel down part way".
-3. The bar's own height change fed back as scroll: the compensation write must never come back as a reader delta, or
-   the bar runs away. Pinned in Task 1 (the bar shrinks by exactly the wheel distance, not twice).
-4. A stream that follows the end while the bar is a strip: the strip stays, then opens when the end is reached.
-   Pinned in Task 2.
-5. Opening a header popover or renaming while the bar is mid-collapse: the bar opens and holds. Pinned in Task 3
-   (rename step).
-6. Switching session while a strip: the new session opens full. Pinned in Task 4.
+1. A virtualizer size correction above the viewport while the reader scrolls must not count as travel. Test: Task 4.
+2. Older pages prepending at the top must not fold or open the bar. Test: Task 4.
+3. A card or menu opened from the bar (its content portals outside the header) holds the bar open while the thread
+   scrolls behind it. Test: Task 5.
+4. A press that becomes a panel drag leaves the fold unchanged; a click in place opens and pins. Test: Task 5.
+5. Width sweep 340–560px: no jump (status slot, centred name, sides), the bar stays centred. Test: Task 3.
 
 ---
 
-### Task 0: Spike: does giving the height back as a scroll write break wheel smoothing and momentum?
+## File Structure
 
-Throwaway, uncommitted, in `../aidx-strip`. Before Task 1, because its answer picks the no-jump method (spec decision 24).
+- `packages/uno-preset/src/titlebar.ts` (create): the title bar's fluid shortcuts.
+- `packages/frontend-defaults/src/shell/title-bar/` (create):
+  - `fold.types.ts`, `fold.machine.ts`, `fold.connect.ts`, `fold.dom.ts`, `fold.anatomy.ts`, `fold.ts`: the zag fold
+    machine, laid out like `shell/launcher/place/`.
+  - `title-bar.tsx`: compound `TitleBar = {Root, Bar, Start, Center, End, Content, Keep, Fade}`, `useTitleBar()`.
+  - `site-card.tsx`: compound `SiteCard = {Row, StatusRows}` for the connection dot's card.
+  - `title-bar.stories.tsx`: stories with play functions.
+- Modify: `shell/session-header.tsx`, `shell/address-bar.tsx`, `shell/core-titlebar-items.ts`, `shell/panel/dock.ts`,
+  `shell/panel/position-menu.tsx`, `routes/panel._authed.$sessionId.lazy.tsx`, `app/pane-context.ts`,
+  `app/pane-session.ts`, `app/pane-provider.tsx`, `pane/chat-pane.tsx` (all under `packages/frontend-defaults/src`).
+- Modify: `packages/ui-kit-chat/src/behaviors/create-thread-virtualizer.ts`, `primitives/thread/viewport-context.tsx`,
+  `primitives/thread/thread.tsx`.
 
-- [ ] **Step 1:** In the running app (tanstack example, a long seeded chat), on each reader `scroll` event shrink a
-      test element above the thread by the scroll distance (up to 16px) and write the thread's `scrollTop` back by the
-      same amount.
-- [ ] **Step 2:** In Chromium and Firefox, with a mouse wheel (smooth scrolling on) and a trackpad flick, record a
-      video and the scroll offsets per frame: does the smooth-wheel animation or the momentum stop or stutter at the
-      write?
-- [ ] **Step 3:** Report to Omri with the videos: compensation as recommended, or the overlay. Delete the spike.
+---
 
-### Task 1: The thread reports the reader's scroll; the bar follows it, snaps, and nothing jumps
+### Task 1: Side docks keep the floating panel's minimum width
 
 **Files:**
 
-- Modify: `packages/ui-kit-chat/src/primitives/thread/viewport-context.tsx`
-- Modify: `packages/ui-kit-chat/src/primitives/thread/thread.tsx:50-71,200-212`
-- Modify: `packages/ui-kit-chat/src/behaviors/create-thread-virtualizer.ts`
-- Modify: `packages/frontend-defaults/src/app/pane-context.ts`, `src/app/pane-session.ts`, `src/app/pane-provider.tsx`
-- Modify: `packages/frontend-defaults/src/pane/chat-pane.tsx:622`
-- Create: `packages/frontend-defaults/src/shell/address-strip.ts`
-- Modify: `packages/frontend-defaults/src/shell/session-header.tsx`, `src/shell/address-bar.tsx`
-- Test: `packages/frontend-defaults/test/e2e/address-strip.e2e.test.tsx` (new), `test/utils/native-wheel.ts` (new)
+- Modify: `packages/frontend-defaults/src/shell/panel/dock.ts`
+- Test: `packages/frontend-defaults/test/e2e/launcher-place.e2e.test.tsx` (the `'dock-width': {width: 100}` step)
 
 **Interfaces:**
 
-- Produces, ui-kit-chat (exported from `ui-kit-chat.tsx` with the existing viewport exports):
-  ```ts
-  export type ReaderScroll = {
-    readonly travel: number // the reader's own scroll travel, summed from reader steps only (own writes never count)
-    readonly direction: 'forward' | 'backward' | null
-    readonly scrolling: boolean
-  }
-  // ViewportContextValue gains:
-  readerScroll: Accessor<ReaderScroll> // the virtualizer's scrollOffset, scrollDirection, isScrolling,
-  //                                      updated only while the reader scrolls (decision 26)
-  absorb: (pixels: number) => void     // scrollTop -= pixels as the thread's own write (only if Task 0 picks it)
-  ```
-  `ThreadScroller` gains `readerScroll` and `absorb` to back them. No events, no listeners, no new dependency.
-- Produces, frontend-defaults: `PaneContextValue` gains
-  `chatThread: Accessor<ViewportContextValue | undefined>` and
-  `showChatThread: (viewport: ViewportContextValue) => void` (registers its own `onCleanup` under the caller's owner that empties the slot).
-- Produces, `shell/address-strip.ts`:
+- Produces: `createDock(...).minSize()` is 22.5rem in px for a side edge, 12rem for top/bottom; `size(edge)` uses the
+  edge's own minimum. Signatures unchanged.
 
-  ```ts
-  export type StripHold = 'click' | 'hover' | 'focus' | 'popup' | 'rename' | 'group'
-  export type StripState = {readonly collapse: number; readonly before: number; readonly holds: ReadonlySet<StripHold>}
-  export type StripEvent =
-    | {type: 'scrolled'; delta: number; height: number} | {type: 'settled'}
-    | {type: 'reached-bottom'}
-    | {type: 'held'; hold: StripHold} | {type: 'released'; hold: StripHold}
-    | {type: 'reset'}
-  export const STRIP_FULL: StripState
-  export function stripTransition(state: StripState, event: StripEvent): StripState
-  export function useAddressStrip(input: {thread: Accessor<ViewportContextValue | undefined>}): {
-    collapse: Accessor<number>
-    hold: (hold: StripHold) => void
-    release: (hold: StripHold) => void
-  }
-  ```
+- [ ] **Step 1: Update the test**: the left dock stored at width 100 shows at `{left: 0, top: 0, width: 360, height:
+  800}` and the "Resize chat width" separator has `value: {now: 360}`.
+- [ ] **Step 2: Fable runs it, expect FAIL** (192):
+      `cd packages/frontend-defaults && pnpm vitest run test/e2e/launcher-place.e2e.test.tsx`
+- [ ] **Step 3: Implement** `DOCK_MIN_WIDTH_REM = 22.5`, `DOCK_MIN_HEIGHT_REM = 12`, picked by `isSideEdge`.
+- [ ] **Step 4: Fable runs it, expect PASS.**
+- [ ] **Step 5: Commit** `fix(frontend-defaults): a side dock is never narrower than the floating panel (FIR-128)`
 
-  `height` is the collapsible distance in px (full height minus strip height), so `delta / height` is the collapse
-  step. `AddressBar` gains `collapse: number` and `onHold` / `onRelease` props.
-
-- [ ] **Step 1: Write the native wheel helper and the journey's first steps (failing)**
-
-  `test/utils/native-wheel.ts`: `export async function wheel(options: {at: Element; deltaY: number}): Promise<void>`
-  sends CDP `Input.dispatchMouseEvent` `{type: 'mouseWheel', x, y, deltaX: 0, deltaY}` at the element's centre,
-  scaled through `window.frameElement` like `launcher-place.ts:82-93`.
-
-  ```ts
-  describe('the address bar shrinks to a strip while the reader scrolls down the chat', () => {
-    test('…', async () => {
-      await page.viewport(1280, 500)
-      // seed 26 turns like pane.e2e.test.tsx:77-89, mount at SESSION_ADDRESS
-      const rename = page.getByRole('button', {name: 'Rename session'})
-      const settings = page.getByRole('button', {name: 'Settings'})
-      const log = screen.getByRole('log')
-      await expect.element(rename).toBeVisible()
-      await wheel({at: log, deltaY: -1500}) // from the end into the middle of the history: still full
-      await expect.element(rename).toBeVisible()
-      const top = log.getBoundingClientRect().top // the thread's top edge = the header's bottom
-      const reference = screen.getAllByRole('article').at(-3)
-      const before = reference.getBoundingClientRect().top
-      await wheel({at: log, deltaY: 6})
-      await expect.poll(() => log.getBoundingClientRect().top).toBe(top - 6) // the bar is 6px shorter
-      expect(reference.getBoundingClientRect().top).toBe(before - 6) // the content moved by the wheel, not 12
-      await wheel({at: log, deltaY: 4}) // 10 of 16px: past half
-      await expect.element(rename).not.toBeVisible() // snapped to the strip after settle
-      await expect.element(settings).not.toBeVisible()
-      await expect.element(rename).toBeInTheDocument() // still in the accessibility tree
-    })
-  })
-  ```
-
-  (Geometry reads: allowed for this journey, spec decision 27.)
-
-- [ ] **Step 2: Run it, expect FAIL** — `pnpm vitest run test/e2e/address-strip.e2e.test.tsx` in
-      `packages/frontend-defaults`: the bar height stays `full`.
-
-- [ ] **Step 3: ui-kit-chat state.** `travel` is continuous, with the accounting done at write time. The thread
-      keeps `lastOffset`; on every `onChange` (already wired to `update()`) it takes
-      `step = instance.scrollOffset - lastOffset`, sets `lastOffset = instance.scrollOffset`, and adds `step` to
-      `travel` only when `readerInput` is `touched | holding | aiming-at-end` (`readerInput` alone decides; no offset
-      matching). Every synchronous own write (`landAt`, stream-following, `scrollToFn` corrections from rows resizing
-      above or older pages loading, `absorb`) does `lastOffset += written - element.scrollTop`, read just before the
-      write, so the next `step` already excludes it however scroll events coalesce. The smooth glide (`glideToEnd`)
-      runs with `readerInput` at `gliding-to-end`, so its frames never count. `direction` is the sign of the last
-      reader `step`, never `instance.scrollDirection`. The store `{travel, direction, scrolling: instance.isScrolling}`
-      always takes `scrolling: false` (settle). `absorb(pixels)` is an own write of `scrollTop - pixels`. `Root` puts
-      `readerScroll` and `absorb` in the context value.
-
-- [ ] **Step 4: Hand the thread up.** `createPaneSession` holds the slot (`createStore` of one field); `PaneProvider` (pop-out and quick panes) gets the same two fields. In `chat-pane.tsx`, inside `<Thread>`,
-      a component reads `useThreadViewport()` and calls `pane.showChatThread(viewport)`.
-
-- [ ] **Step 5: The transition and the runner.** `stripTransition`: `scrolled` adds `delta / height` (clamped 0..1)
-      only with no holds; a negative delta goes to 0 (decision 3, "even a little"); `settled` snaps (`< 0.5` to 0, else
-      1); `reached-bottom` / `reset` go to 0 and drop `click`; `held` records `before` (on hover/focus)
-      and forces 0; `released` of the last hover/focus hold returns to `before`. `useAddressStrip` feeds it from
-      `thread().readerScroll()` (a `createMemo` that keeps the previous `travel`: `scrolled` with the `travel` difference
-      while `scrolling`, `settled` when `scrolling` turns false) and `isAtBottom()`, and after each change calls
-      `thread().absorb(previousHeight - nextHeight)` so the content moves only with the wheel.
-
-- [ ] **Step 6: Render.** `SessionHeader` calls `useAddressStrip({thread: pane.chatThread})` and passes `collapse`
-      to `AddressBar`. The bar's height is `40 - 16 * collapse` px and its content is scaled as one (spec decisions 18-19; the status group per open question 1),
-      the pencil and settings fade by opacity and keep their place. The snap from `settled` plays as WAAPI on the height,
-      340ms `POWER3_OUT`, 0ms under `prefersReducedMotion()`.
-
-- [ ] **Step 7: Run it, expect PASS** — same command.
-
-- [ ] **Step 8: Gates and commit.** `turbo run typecheck --filter=@conciv/ui-kit-chat --filter=@internal/frontend-defaults`,
-      `pnpm lint`, `pnpm format`, fallow audit, then
-      `git commit -m "feat(frontend-defaults): the address bar follows the reader's scroll down to a strip (FIR-128)"`.
-
-### Task 2: Scroll up, the bottom, and the thread's own scrolling
+### Task 2: Fluid title bar shortcuts in the preset
 
 **Files:**
 
-- Modify: `packages/frontend-defaults/src/shell/address-strip.ts`
-- Test: `packages/frontend-defaults/test/e2e/address-strip.e2e.test.tsx`
-
-**Interfaces:** Consumes Task 1's `StripEvent`, `useAddressStrip`, `wheel`.
-
-- [ ] **Step 1: Extend the journey (failing where marked)**
-
-  ```ts
-  await wheel({at: log, deltaY: -2})
-  await expect.element(rename).toBeVisible() // scroll up a little: full
-  await wheel({at: log, deltaY: 40})
-  await expect.element(rename).not.toBeVisible()
-  await wheel({at: log, deltaY: 100_000}) // to the bottom
-  await expect.element(rename).toBeVisible()
-  // at the bottom (full), a reply streams and the thread follows it: the bar stays full
-  engine.reply(FakeLLM.text('A streamed answer'))
-  await sendFromElsewhere(engine, 'One more question')
-  expect(await screen.findByText('A streamed answer')).toBeVisible()
-  await expect.element(rename).toBeVisible()
-  // scroll up into history until older pages load: the size correction is the thread's own write, the bar stays full
-  await wheel({at: log, deltaY: 40})
-  await expect.element(rename).not.toBeVisible()
-  await browserInput.keyboard('{Home}') // reader input; reaches the start, older pages load (pane.e2e.test.tsx:96-98)
-  expect(await screen.findByRole('article', {name: 'You: Question 1'})).toBeVisible()
-  await expect.element(rename).toBeVisible()
-  // from a strip in history, Latest glides down: the strip stays until it arrives, then opens
-  await wheel({at: log, deltaY: -1500})
-  await wheel({at: log, deltaY: 40})
-  await expect.element(rename).not.toBeVisible()
-  await page.getByRole('button', {name: 'Scroll to bottom', includeHidden: true}).click()
-  await expect.element(rename).toBeVisible()
-  await wheel({at: log, deltaY: -40}) // after the glide, a scroll up: the glide's distance never counts as travel
-  await expect.element(rename).toBeVisible()
-  ```
-
-- [ ] **Step 2: Run, expect FAIL** at the first unmet step.
-- [ ] **Step 3: Implement** whatever the run shows missing in the runner's feed: any `backward` direction while
-      the reader scrolls opens the bar wherever the thread is (decision 25, no top trigger); `reached-bottom` on
-      `isAtBottom()` turning true, wherever the scroll came from.
-- [ ] **Step 4: Run, expect PASS.**
-- [ ] **Step 5: Gates and commit** `feat(frontend-defaults): the strip opens on scroll up and at the bottom (FIR-128)`.
-
-### Task 3: Hover, focus, click and what holds the bar open
-
-**Files:**
-
-- Modify: `packages/frontend-defaults/src/shell/address-strip.ts`, `src/shell/address-bar.tsx`,
-  `src/shell/session-header.tsx`, `src/shell/status-group.tsx`
-- Test: `packages/frontend-defaults/test/e2e/address-strip.e2e.test.tsx`
+- Create: `packages/uno-preset/src/titlebar.ts` (registered with the preset's shortcuts)
+- Modify: `packages/uno-preset/src/README.md` (one bullet per shortcut)
+- Test: `packages/uno-preset/test/unit/titlebar.unit.test.ts` (prior art: `antfu-class-names.unit.test.ts`)
 
 **Interfaces:**
 
-- Consumes `hold` / `release` from Task 1.
-- Produces: `StatusGroup` gains `armed: boolean` (false while the bar is not full: no spread, no card timers;
-  turning true under a resting pointer spreads it, spec decision 20) and `onSpreadChange: (spread: boolean) => void`
-  (the `group` hold). `SiteInfo`'s popover reports `onOpenChange` as the `popup` hold; the session menu's
-  `sessionMenu.open()` likewise; `field.naming` is the `rename` hold; `field.editing || field.open || field.sliding`
-  plus the slide-back (spec decision 22) is the `focus` hold.
+- Produces these shortcuts. `cqi` is relative to `titlebar-frame` (the panel body); `--fold` (0..1) is set by the fold
+  machine. Brackets are allowed inside preset shortcuts (as in `controls.ts`).
 
-- [ ] **Step 1: Extend the journey (failing)**
+| Shortcut                | Must generate                                                                                                                                                                                                                                                                                                                           |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `titlebar-frame`        | `container-type: inline-size`; `display: grid`; `--titlebar-height: clamp(44px, calc(10.57px + 9.29cqi), 57px)`                                                                                                                                                                                                                         |
+| `titlebar-row`          | `grid-area: 1/1`; stacked above content; `align-self: start`; `height: var(--titlebar-height)`; `display: grid`; `grid-template-columns: minmax(max-content,1fr) minmax(0,680px) minmax(max-content,1fr)`; `align-items: center`; `padding-inline: clamp(8px,2.6cqi,14px)`; `column-gap: clamp(4px,1.6cqi,8px)`; opaque base background |
+| `titlebar-fold`         | `clip-path: inset(0 0 calc(var(--fold,0) * (var(--titlebar-height) - 30px)) 0)`; a 1px line-token edge at the visible bottom, `calc(var(--titlebar-height) - var(--fold,0) * (var(--titlebar-height) - 30px))`, shown only while `--fold` > 0                                                                                           |
+| `titlebar-bar`          | `height: clamp(30px,9cqi,40px)`; `font-size: clamp(12px,3.6cqi,14px)`; `translate: 0 calc(var(--fold,0) * -1 * (var(--titlebar-height) - 30px) / 2)` (the bar's centre meets the line's centre at full fold)                                                                                                                            |
+| `titlebar-button`       | `width`/`height: clamp(24px,6.5cqi,32px)`; `line-height: clamp(16px,4.4cqi,20px)` (icons are `icon-line`)                                                                                                                                                                                                                               |
+| `titlebar-bar-icon`     | `line-height: clamp(14px,4cqi,16px)`                                                                                                                                                                                                                                                                                                    |
+| `titlebar-status-slot`  | `width: clamp(0px, calc((100cqi - 400px) * 1.15), 46px)`; `overflow: clip`                                                                                                                                                                                                                                                              |
+| `titlebar-content`      | `grid-area: 1/1`; `min-height: 0`; mask transparent above the visible edge (expression as in `titlebar-fold`), opaque 20px below                                                                                                                                                                                                        |
+| `titlebar-thread-inset` | `padding-top: calc(var(--titlebar-height, 0px) + 12px)`                                                                                                                                                                                                                                                                                 |
+| `titlebar-fold-motion`  | transitions `clip-path`, `translate`, `opacity` on `var(--chat-duration-slow)` `var(--chat-ease-expo)`; none under reduced motion                                                                                                                                                                                                       |
 
-  ```ts
-  const address = page.getByRole('combobox', {name: 'Widget URL'})
-  // from a strip:
-  await user.hover(address.element())
-  await expect.element(rename).toBeVisible() // after the 150ms intent, polled, no sleep
-  await user.unhover(address.element())
-  await expect.element(rename).not.toBeVisible() // after the 160ms pause, back to the strip
-  await user.tab() // into the address from the toolbar
-  await expect.element(rename).toBeVisible()
-  await user.tab({shift: true})
-  await expect.element(rename).not.toBeVisible() // spec decision 21
-  await user.click(address.element())
-  await user.keyboard('{Escape}') // close the suggestion list; a second Escape would close the panel
-  await user.click(log) // leave the address: focus out, the click still holds
-  await user.unhover(address.element())
-  await expect.element(rename).toBeVisible() // a click holds until the next wheel down
-  await user.click(rename) // renaming holds too
-  await wheel({at: log, deltaY: 40})
-  await expect.element(page.getByRole('textbox', {name: /name/i})).toBeVisible()
-  await user.keyboard('{Escape}')
-  await wheel({at: log, deltaY: 40})
-  await expect.element(rename).not.toBeVisible()
-  ```
+- [ ] **Step 1: Write the failing test** `titlebar shortcuts generate the spec's fluid values`: generate CSS for each
+      shortcut with `presetConciv()` and assert the key values, e.g. `clamp(30px,9cqi,40px)`, `minmax(0,680px)`,
+      `(100cqi - 400px)`, `var(--chat-duration-slow)`, `container-type:inline-size` (match the generator's spacing).
+- [ ] **Step 2: Fable runs it, expect FAIL**: `TURBO_CONCURRENCY=70% turbo run test --filter=@internal/uno-preset`
+- [ ] **Step 3: Implement** `titlebar.ts`; colours only from the closed token set.
+- [ ] **Step 4: Fable runs it, expect PASS.**
+- [ ] **Step 5: Commit** `feat(uno-preset): fluid title bar shortcuts (FIR-128)`
 
-- [ ] **Step 2: Run, expect FAIL.**
-- [ ] **Step 3: Implement.** Hover intent 150ms and leave pause 160ms with `makeTimer` in `useAddressStrip`
-      (`on:pointerover` / `on:pointerout` on the bar: the widget lives in a shadow root, delegated `onPointerOver` never
-      fires). `on:focusin` / `on:focusout` on the bar. A click on the strip holds `click` until the next positive
-      `scrolled`. The group folds first, then the pause starts (decision 9).
-- [ ] **Step 4: Run, expect PASS**, and rerun `test/e2e/titlebar-status.e2e.test.tsx` (the group's own journey).
-- [ ] **Step 5: Gates and commit** `feat(frontend-defaults): hover, focus and click open the strip; popups and renaming hold it (FIR-128)`.
-
-### Task 4: Resets, the plugin view, and the test budget
+### Task 3: The `TitleBar` compound and its layout stories
 
 **Files:**
 
-- Modify: `packages/frontend-defaults/src/shell/address-strip.ts`, `packages/frontend-defaults/package.json`
-  (`conciv.testBudget` 143 → 144)
-- Test: `packages/frontend-defaults/test/e2e/address-strip.e2e.test.tsx`
+- Create: `packages/frontend-defaults/src/shell/title-bar/title-bar.tsx`, `title-bar.stories.tsx`
 
-- [ ] **Step 1: Extend the journey (failing)** — from a strip, open a sample plugin's view tab (a plugin from
-      `test/utils/sample-plugins.ts` that adds a view): `rename` visible; back to Chat: visible; switch session through
-      the session menu from a strip: the new session opens full.
-- [ ] **Step 2: Run, expect FAIL.**
-- [ ] **Step 3: Implement** `reset` when `chatThread()` goes undefined (the chat pane released it), when the session
-      id changes, and when the thread cannot scroll (a thread that grows to fit, by a resize or a shorter history, sits at the bottom,
-      so `reached-bottom` covers it; no extra signal).
-- [ ] **Step 4: Run, expect PASS**; then `turbo run test --filter=@internal/frontend-defaults` and
-      `turbo run test --filter=@conciv/ui-kit-chat` (both green), and the calm perf gate
-      `pnpm --filter @internal/frontend-defaults test:perf` in Chromium (the thread changed).
-- [ ] **Step 5: Test budget account** (for the PR body): one new case,
-      `address-strip.e2e.test.tsx` › the journey. Checked `pane.e2e.test.tsx` › "a long saved session" (scrolls a long
-      thread, but asserts loading and Latest, nothing in the header) and `titlebar-status.e2e.test.tsx` (the group on a
-      full bar, no scroll); folding the strip into either would mix two flows in one `describe`. Raise 143 → 144.
-- [ ] **Step 6: Gates and commit** `feat(frontend-defaults): the address bar resets to full off the chat and on a new session (FIR-128)`.
+**Interfaces:**
+
+- Consumes: Task 2 shortcuts.
+- Produces: `TitleBar.Root` (`titlebar-frame`, provides `TitleBarContext`); `TitleBar.Bar` (the `<header>`,
+  `titlebar-row titlebar-fold`, spreads element attributes such as the drag-handle props); `TitleBar.Start` (items
+  pushed to its end), `TitleBar.Center`, `TitleBar.End` (items at its start); `TitleBar.Content` (`titlebar-content`);
+  `TitleBar.Keep` and `TitleBar.Fade` (`asChild` markers for what stays in the folded line and what fades);
+  `useTitleBar(): TitleBarApi | undefined`. Parts carry `data-scope="title-bar"` and `data-part`.
+
+- [ ] **Step 1: Write the failing stories** (title `conciv/shell/TitleBar`), rendering `TitleBar.Root > Bar(Start(buttons
+  "Close chat", "Back"), Center(a frame with Fade button "Connection", Keep text "page-explanation-request", Fade
+  button "Reload"), End(buttons "New session", "Session options")) + Content`. Stories `Wide` (500px) and `Narrow`
+      (360px), play:
+
+  ```ts
+  const bar = c.getByRole('banner').getBoundingClientRect()
+  const centre = c.getByText('page-explanation-request').closest('[data-part="center"]')!.getBoundingClientRect()
+  expect(Math.abs(centre.left + centre.width / 2 - (bar.left + bar.width / 2))).toBeLessThan(2)
+  expect(c.getByRole('button', {name: 'Close chat'}).getBoundingClientRect().left).toBeGreaterThan(bar.left)
+  expect(c.getByRole('button', {name: 'Session options'}).getBoundingClientRect().right).toBeLessThan(bar.right)
+  ```
+
+  Story `Sweep` (Review Focus 5): the play widens the frame from 340 to 560px in 2px steps and asserts the banner's
+  height, the centre's width and the name's left each change by at most 3px per step.
+
+- [ ] **Step 2: Fable runs them, expect FAIL**: `TURBO_CONCURRENCY=70% turbo run test --filter=conciv-storybook`
+- [ ] **Step 3: Implement** `title-bar.tsx`.
+- [ ] **Step 4: Fable runs them, expect PASS** (axe included: the preview runs a11y as `error`).
+- [ ] **Step 5: Commit** `feat(frontend-defaults): TitleBar compound, one Safari row (FIR-128)`
+
+### Task 4: The thread exposes the reader's scroll, handed up through the pane
+
+**Files:**
+
+- Modify: `packages/ui-kit-chat/src/behaviors/create-thread-virtualizer.ts`, `primitives/thread/viewport-context.tsx`,
+  `primitives/thread/thread.tsx`
+- Modify: `packages/frontend-defaults/src/app/pane-context.ts`, `app/pane-session.ts`, `app/pane-provider.tsx`,
+  `pane/chat-pane.tsx`
+- Test: story `ReaderScroll` in `title-bar.stories.tsx` (a real styled `Thread`, seeded long chat, in `TitleBar.Content`)
+
+**Interfaces:**
+
+- Produces in ui-kit-chat: `export type ReaderScroll = {readonly travel: number; readonly direction: 'forward' |
+  'backward' | null; readonly scrolling: boolean}`; `ThreadScroller.readerScroll: Accessor<ReaderScroll>`;
+  `ViewportContextValue.readerScroll: Accessor<ReaderScroll>` (an idle value without a scroller).
+- Produces in frontend-defaults: `PaneContextValue.chatThread: Accessor<ViewportContextValue | undefined>`;
+  `PaneContextValue.showChatThread(viewport: ViewportContextValue): void` (registers its own `onCleanup`).
+- Rule (decision 27): travel comes from `scrollTop`; each write the virtualizer makes itself (landing, gliding,
+  `scrollToFn` size `adjustments`, prepend anchoring) moves the last known position at write time; steps count only
+  while `readerInput` is `touched | holding | aiming-at-end`; `scrolling` turns false on native `scrollend`.
+
+- [ ] **Step 1: Write the failing story** `ReaderScroll`: the play wheels the thread with CDP `Input.dispatchMouseEvent`
+      `type: 'mouseWheel'` (prior art `packages/frontend-defaults/test/utils/launcher-place.ts:82-93`) and checks Review
+      Focus 1 and 2 through the page: after rows above the viewport grow, and after older pages prepend, the reader's
+      first visible message is unchanged and the banner's visible height is unchanged.
+- [ ] **Step 2: Fable runs it, expect FAIL.**
+- [ ] **Step 3: Implement** the exposure and the pane slot; `chat-pane.tsx` registers the viewport from a part inside
+      `Thread` and gives `Thread.Viewport` the `titlebar-thread-inset` class.
+- [ ] **Step 4: Fable runs it, expect PASS.**
+- [ ] **Step 5: Commit** `feat(ui-kit-chat): the thread exposes the reader's scroll (FIR-128)`
+
+### Task 5: The fold machine
+
+**Files:**
+
+- Create: `packages/frontend-defaults/src/shell/title-bar/fold.{types,machine,connect,dom,anatomy}.ts`, `fold.ts`
+- Modify: `title-bar.tsx` (Root runs the machine; Bar, Keep, Fade spread its props), `title-bar.stories.tsx`
+
+**Interfaces:**
+
+- Consumes: Task 4 `ReaderScroll`; `ViewportContextValue.isAtBottom`.
+- Produces `FoldProps` on `TitleBar.Root`: `reader: Accessor<ReaderScroll>`, `atEnd: Accessor<boolean>`, `resetKey:
+  Accessor<string>` (a change resets to full: session id plus view), `enabled: Accessor<boolean>` (a thread is
+  registered).
+- Produces `FoldApi`: `fold: number`; `roomy: boolean` (frame ≥ 440px, from zag `resizeObserverBorderBox` in
+  `fold.dom.ts`, used by Task 6's card rows, never for layout); `getRootProps()` (`--fold`, `data-folded`);
+  `getBarProps()`; `getKeepProps()`; `getFadeProps()` (opacity `1 - 2·fold`, `inert` at full fold);
+  `hold(source: string)`, `release(source: string)` for popups that portal outside the header.
+- Machine:
+
+| From                              | Event                        | Guard                | To / action                                                                |
+| --------------------------------- | ---------------------------- | -------------------- | -------------------------------------------------------------------------- |
+| any                               | `RESET`, `enabled` false     |                      | `open`, fold 0                                                             |
+| `open`, `following`               | `TRAVEL` delta > 0           | no hold, not peeking | `following`, fold += delta / reach, clamped, no transition                 |
+| `following`, `settling`, `folded` | `TRAVEL` delta < 0, `AT_END` |                      | `open`, with transition                                                    |
+| `following`                       | `SCROLL_END`                 |                      | `settling` (effect: grace 100ms)                                           |
+| `settling`                        | grace done                   | 0 < fold < 1         | last direction forward: `folded`, else `open` (transition)                 |
+| `settling`                        | `TRAVEL`                     |                      | `following` (grace cancelled)                                              |
+| `following`, `folded`             | `POINTER_ENTER`              |                      | effect: intent = `--chat-show-delay`, then `peeking` (remember fold, open) |
+| `peeking`                         | `POINTER_LEAVE`, `FOCUS_OUT` | no hold left         | effect: pause 160ms, then the remembered fold                              |
+| any but `open`                    | `FOCUS_IN`                   |                      | `peeking`                                                                  |
+| any                               | `CLICK`                      | pointer moved < 3px  | `open`, pinned until the next `TRAVEL` delta > 0                           |
+| any                               | `HOLD` / `RELEASE` (source)  |                      | track sources; while any is held nothing folds                             |
+
+`reach` = header height − 30px, read in `fold.dom.ts` when a fold starts (its only layout read).
+
+- Holds (decision 21): the address focused or its list open, a rename running, the dot card open, the session menu
+  open, the status group spread, the address slide-back. Each owner calls `hold`/`release` from its own open change.
+
+- [ ] **Step 1: Write the failing play journey** `FoldJourney` (one story, consecutive steps; Review Focus 3–4): full
+      → wheel down 30px (the banner's visible height shrinks by 30px; the first message's top moves exactly with the
+      wheel) → stop (finishes folded: "page-explanation-request" visible, "Reload" not visible) → wheel up 12px (full) →
+      wheel to folded, hover the banner (full after the delay), leave (folded) → Tab to "Back" (full while focused) →
+      click the banner (full; wheel up then down 5px stays full until the next wheel down) → press and drag the banner
+      40px (fold unchanged) → open "Connection", wheel the thread (stays full) → wheel to the end (full). Assert with
+      `toBeVisible`, accessible names and banner boxes only.
+- [ ] **Step 2: Fable runs it, expect FAIL.**
+- [ ] **Step 3: Implement** the machine and connect. Root turns `reader`/`atEnd` changes into `TRAVEL`, `SCROLL_END`,
+      `AT_END`; Bar sends pointer and focus events and `CLICK` for a press that did not move.
+- [ ] **Step 4: Fable runs it, expect PASS** in Chromium and Firefox.
+- [ ] **Step 5: Commit** `feat(frontend-defaults): the title bar folds with the reader's scroll (FIR-128)`
+
+### Task 6: The dot card's rows and the session load error item
+
+**Files:**
+
+- Create: `packages/frontend-defaults/src/shell/title-bar/site-card.tsx`
+- Modify: `shell/address-bar.tsx`, `shell/core-titlebar-items.ts`, `title-bar.stories.tsx`
+- Test: story `SiteCard`; a step in `packages/frontend-defaults/test/e2e/sessions.e2e.test.tsx` for the app flows
+  (prior art: its "Couldn't load sessions" step)
+
+**Interfaces:**
+
+- Consumes: `FoldApi.roomy`, `hold`/`release`.
+- Produces: `SiteCard.Row` (`asChild` row: icon, label, the card row look); `SiteCard.StatusRows` (each `TitlebarItem`
+  as a row: `icon-line` icon, label, tone; activating runs `run`; rendered only while `roomy` is false).
+- Address bar: no pencil; the card's first row "Rename session" starts the existing rename field (the address bar owns
+  Ark `Editable`'s controlled `edit` state); Reload/Stop inside the bar with `titlebar-bar-icon`; the dot, the status
+  group (in a `titlebar-status-slot`) and Reload/Stop are `TitleBar.Fade`; the name is `TitleBar.Keep`; the card's
+  open change calls `hold('site')`/`release('site')`. The idle name's position (`readRest`, decision 8) becomes the
+  centred position clamped to `[0, fieldWidth - shown]` with `room = fieldWidth`. The status group's glyph sizes from
+  the line (`icon-line` replaces `size-3.75`, decision 7).
+- Core item while the session query errors: `{id: 'session-unavailable', label: 'Couldn’t load this session', icon:
+  'triangle-alert', tone: 'danger', run: () => void session.refetch()}`.
+
+- [ ] **Step 1: Write the failing tests.** Story `SiteCard`: at 360px the open card lists the status rows, at 500px it
+      does not; activating a row calls its `run` (`fn()` from `storybook/test`). e2e step: the fake engine fails
+      `sessions.get`; a button named "Couldn’t load this session" shows in the status group; clicking it retries and it
+      goes away; then "Connection" → "Rename session" focuses a textbox holding the session's title.
+- [ ] **Step 2: Fable runs both, expect FAIL.**
+- [ ] **Step 3: Implement**; delete the toolbar `PaneAlert` and `TOOLBAR_FILL`, and `RenameButton`.
+- [ ] **Step 4: Fable runs both, expect PASS.**
+- [ ] **Step 5: Commit** `feat(frontend-defaults): session actions in the connection card, load error as a status item (FIR-128)`
+
+### Task 7: Wire the one-row header into the panel and update the journeys
+
+**Files:**
+
+- Modify: `shell/session-header.tsx`, `routes/panel._authed.$sessionId.lazy.tsx`, `shell/panel/position-menu.tsx` (the
+  card row trigger by `asChild` composition, no `row` flag), `shell/README.md`
+- Modify journeys that find the old header: `packages/frontend-defaults/test/e2e/{launcher-place,shell,pane,sessions,
+  settings,agent,composer}.e2e.test.tsx`, `test/utils/launcher-place.ts`, root `e2e/vite-react/test/{browser-controls,
+  pop-out-refused,reload}.spec.ts`
+- Create: `.changeset/<name>.md`
+
+**Interfaces:**
+
+- Layout: `TitleBar.Root` (fold props from `usePane().chatThread()`, `resetKey` from the session id and view) holds
+  `TitleBar.Bar` (drag-handle props) → `Start` (traffic lights with a `relative before:absolute before:-inset-1.25`
+  hit area, Back) / `Center` (`AddressBar`) / `End` (New session; Session options popover, placement `bottom-end`,
+  keeping `persistentElements` for Back), and `TitleBar.Content` (`NoticeSurface`, `PluginRegion`, `Outlet`). The
+  `StatusBar` stays below, outside the frame. The session menu's open change calls `hold('sessions')`/`release`.
+
+- [ ] **Step 1: Update the journeys** to the new places (Settings and Panel position inside "Connection") without
+      weakening any assertion; add to `shell.e2e` "the side dock cannot be dragged narrower than 360px".
+- [ ] **Step 2: Fable runs** `TURBO_CONCURRENCY=70% pnpm test:affected`, expect the updated journeys to FAIL.
+- [ ] **Step 3: Implement** the wiring; delete the old toolbar, `HistoryButtons`, `SettingsToggle` and the two-row
+      `RAIL`.
+- [ ] **Step 4: Fable runs** `pnpm test:affected`, `pnpm typecheck:affected`, `pnpm lint`, `fallow audit --format json
+  --quiet --explain --gate-marker agent`, builds the widget, and checks the tanstack example against main in
+      Chromium and Firefox at 360 and 500px: full, folded, hover, focus, card open, docked left, plugin view, Settings.
+- [ ] **Step 5: Commit** `feat(frontend-defaults): the session header is one Safari row (FIR-128)`
