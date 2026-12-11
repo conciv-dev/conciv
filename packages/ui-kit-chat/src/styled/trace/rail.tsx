@@ -1,12 +1,12 @@
 import {createEffect, onCleanup, onMount, type Accessor, type JSX} from 'solid-js'
 import {createResizeObserver} from '@solid-primitives/resize-observer'
 
-const RUN_TRAVEL = '[transition:translate_var(--rail-travel,300ms)_var(--chat-ease)] motion-reduce:transition-none'
+const RUN_TRAVEL = '[transition:translate_var(--rail-travel,300ms)_var(--ease-out)] motion-reduce:transition-none'
 const RUN_WINDOW = 'absolute start-0 w-[var(--chat-trace-gutter)] h-[var(--rail-height,0px)] overflow-hidden'
 const SVG_CLASS =
   'absolute top-0 start-0 w-[var(--chat-trace-gutter)] overflow-visible pointer-events-none rtl:-scale-x-100 origin-center'
 const RUN_FADE_CLASS =
-  'absolute top-0 start-0 w-[var(--chat-trace-gutter)] h-0 pointer-events-none [transition:opacity_300ms_var(--chat-ease)] motion-reduce:transition-none'
+  'absolute top-0 start-0 w-[var(--chat-trace-gutter)] h-0 pointer-events-none [transition:opacity_300ms_var(--ease-out)] motion-reduce:transition-none'
 const RUN_BOTTOM_CLASS = `${RUN_WINDOW} bottom-0 [translate:0_var(--rail-bottom,0px)] ${RUN_TRAVEL}`
 const RUN_TOP_CLASS = `${RUN_WINDOW} top-full [translate:0_calc(var(--rail-top,0px)-var(--rail-bottom,0px))] ${RUN_TRAVEL}`
 const RUN_SHIFT_CLASS = `absolute top-0 start-0 [translate:0_calc(-1*var(--rail-top,0px))] ${RUN_TRAVEL}`

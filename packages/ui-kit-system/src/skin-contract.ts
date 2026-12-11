@@ -20,7 +20,7 @@ export const SKIN_SCHEME_ANCHORS = [
 
 export const SKIN_SHADOW_ANCHORS = ['chat-shadow-sm', 'chat-shadow-lg'] as const
 
-export const SKIN_SCALAR_ANCHORS = ['chat-ease', 'chat-ease-expo', 'chat-ease-in-out', 'chat-space'] as const
+export const SKIN_SCALAR_ANCHORS = ['chat-space'] as const
 
 export const SKIN_THEME_ANCHORS = [
   'font-sans',
@@ -31,6 +31,9 @@ export const SKIN_THEME_ANCHORS = [
   'radius-lg',
   'radius-xl',
   'radius-pill',
+  'ease-out',
+  'ease-expo',
+  'ease-in-out',
 ] as const
 
 type SkinSchemeAnchorName = (typeof SKIN_SCHEME_ANCHORS)[number]
@@ -109,9 +112,12 @@ export const SKIN_ANCHOR_DOCS: Record<SkinAnchorName, AnchorDoc> = {
   'radius-lg': {group: 'radii', description: 'Floating surface radius (`rounded-lg`).'},
   'radius-xl': {group: 'radii', description: 'Large control and large surface radius (`rounded-xl`).'},
   'radius-pill': {group: 'radii', description: 'Pill and avatar radius (`rounded-pill`).'},
-  'chat-ease': {group: 'motion', description: 'Default easing curve for state changes.'},
-  'chat-ease-expo': {group: 'motion', description: 'Decisive easing curve for entrances and exits.'},
-  'chat-ease-in-out': {group: 'motion', description: 'Symmetric easing curve for a motion that goes and comes back.'},
+  'ease-out': {group: 'motion', description: 'Default easing curve for state changes (`ease-out`).'},
+  'ease-expo': {group: 'motion', description: 'Decisive easing curve for entrances and exits (`ease-expo`).'},
+  'ease-in-out': {
+    group: 'motion',
+    description: 'Symmetric easing curve for a motion that goes and comes back (`ease-in-out`).',
+  },
   'chat-space': {
     group: 'density',
     description:

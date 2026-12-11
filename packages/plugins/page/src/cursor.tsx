@@ -141,10 +141,10 @@ export const SIMULATOR_CSS = `
   border-radius: 50%;
 }
 .${CURSOR_CLASS}.${CLICKING_CLASS} .${RIPPLE_CLASS}::after {
-  animation: cv-sim-ripple 300ms var(--chat-ease) forwards;
+  animation: cv-sim-ripple 300ms var(--ease-out) forwards;
 }
 .${CURSOR_CLASS}.${SHAKE_CLASS} {
-  animation: cv-sim-shake 200ms var(--chat-ease-in-out);
+  animation: cv-sim-shake 200ms var(--ease-in-out);
 }
 @media (prefers-reduced-motion: reduce) {
   .${CURSOR_CLASS}.${SHAKE_CLASS} {

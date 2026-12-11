@@ -24,14 +24,14 @@ const PANEL_SAFE_AREA =
 const PANEL_FILL = `bg-secondary inset-0 w-full h-full rounded-none ${PANEL_SAFE_AREA}`
 const PANEL_SHEET = `bg-secondary border-t border-base shadow-lg rounded-t-xl rounded-b-none ${PANEL_SAFE_AREA}`
 const PANEL_OPEN =
-  'pointer-events-auto visible [transition:opacity_200ms_var(--chat-ease),transform_240ms_var(--chat-ease-expo),visibility_0s] opacity-100 transform-none starting:opacity-0 starting:[transform:translateY(8px)_scale(0.98)]'
+  'pointer-events-auto visible [transition:opacity_200ms_var(--ease-out),transform_240ms_var(--ease-expo),visibility_0s] opacity-100 transform-none starting:opacity-0 starting:[transform:translateY(8px)_scale(0.98)]'
 const PANEL_CLOSING =
-  'pointer-events-none invisible [transition:opacity_200ms_var(--chat-ease),transform_240ms_var(--chat-ease-expo),visibility_0s_linear_240ms] opacity-0 [transform:translateY(8px)_scale(0.98)]'
+  'pointer-events-none invisible [transition:opacity_200ms_var(--ease-out),transform_240ms_var(--ease-expo),visibility_0s_linear_240ms] opacity-0 [transform:translateY(8px)_scale(0.98)]'
 const PANEL_DOCKED_OPEN = 'pointer-events-auto visible'
 const PANEL_DOCKED_CLOSED = 'pointer-events-none invisible'
 
 const RULER =
-  'absolute pointer-events-none bg-active color-base [transition:width_200ms_var(--chat-ease),height_200ms_var(--chat-ease),background-color_200ms_var(--chat-ease)] motion-reduce:[transition:none]'
+  'absolute pointer-events-none bg-active color-base [transition:width_200ms_var(--ease-out),height_200ms_var(--ease-out),background-color_200ms_var(--ease-out)] motion-reduce:[transition:none]'
 const RULER_X =
   'inset-inline-0 h-1.25 [mask-image:repeating-linear-gradient(90deg,black_0_1px,transparent_1px_60px),repeating-linear-gradient(90deg,black_0_1px,transparent_1px_12px)] [mask-size:100%_100%,100%_50%] [mask-repeat:no-repeat] [mask-position:0_0] [&[data-axis=s]]:[mask-position:0_0,0_100%]'
 const RULER_Y =

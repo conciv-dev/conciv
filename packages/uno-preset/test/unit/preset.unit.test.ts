@@ -24,8 +24,8 @@ describe('presetConciv', () => {
     }
 
     const themeClasses = {
-      'ease-out': ['--ease-out', 'var(--chat-ease)'],
-      'ease-expo': ['--ease-expo', 'var(--chat-ease-expo)'],
+      'ease-out': ['--ease-out', 'cubic-bezier(0.22, 1, 0.36, 1)'],
+      'ease-expo': ['--ease-expo', 'cubic-bezier(0.16, 1, 0.3, 1)'],
       'font-sans': ['--font-sans', "'Source Sans 3',"],
       'font-mono': ['--font-mono', "'JetBrains Mono',"],
       'rounded-pill': ['--radius-pill', '999px'],

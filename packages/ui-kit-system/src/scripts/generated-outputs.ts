@@ -26,6 +26,9 @@ const THEME_DEFAULTS: Record<SkinThemeAnchorName, string> = {
   'radius-lg': theme.radius.lg,
   'radius-xl': theme.radius.xl,
   'radius-pill': theme.radius.pill,
+  'ease-out': theme.ease.out,
+  'ease-expo': theme.ease.expo,
+  'ease-in-out': theme.ease['in-out'],
 }
 
 function themeEntries(skin: Skin): [string, string][] {

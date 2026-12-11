@@ -1,12 +1,6 @@
 import type {Theme} from '@unocss/preset-wind4'
 import type {StaticShortcutMap} from 'unocss'
 
-export const ease = {
-  out: 'var(--chat-ease)',
-  'in-out': 'var(--chat-ease-in-out)',
-  expo: 'var(--chat-ease-expo)',
-} satisfies Theme['ease']
-
 const QUICK = '120ms'
 
 const DRAWER_REST = 'translate3d(var(--drawer-translate-x,0),var(--drawer-translate-y,0),0)'
@@ -83,12 +77,12 @@ export const motion = {
   'trans-color-bg': transition({color: QUICK, 'background-color': QUICK}),
   'trans-colors': transition({color: QUICK, 'border-color': QUICK, 'background-color': QUICK}),
   'trans-op-rotate': transition({opacity: QUICK, rotate: QUICK}),
-  'trans-indicator': `[--transition-timing-function:${ease.expo}] motion-reduce:[--transition-duration:0ms]`,
+  'trans-indicator': '[--transition-timing-function:var(--ease-expo)] motion-reduce:[--transition-duration:0ms]',
   'trans-toast': `${transition({translate: '400ms', scale: '400ms', opacity: '240ms', height: '400ms'})} motion-reduce:${transition({opacity: '240ms'})}`,
   'trans-press': `${transition({'background-color': QUICK, 'border-color': QUICK, color: QUICK, opacity: QUICK, transform: '160ms'})} motion-reduce:[transition-property:background-color,border-color,color,opacity]`,
 } satisfies StaticShortcutMap
 
 function transition(durations: Record<string, string>): string {
-  const transitions = Object.entries(durations).map(([property, duration]) => `${property}_${duration}_${ease.out}`)
+  const transitions = Object.entries(durations).map(([property, duration]) => `${property}_${duration}_var(--ease-out)`)
   return `[transition:${transitions.join(',')}]`
 }

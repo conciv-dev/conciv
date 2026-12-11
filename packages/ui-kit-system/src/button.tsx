@@ -1,9 +1,10 @@
-import {createMemo, splitProps, type ComponentProps, type JSX} from 'solid-js'
+import {createMemo, splitProps, type Accessor, type ComponentProps, type JSX} from 'solid-js'
 import {cva} from 'class-variance-authority'
 import {useMachine} from './agent/use-machine.js'
 import {callHandler} from './call-handler.js'
 import {CAP_TEXT, CapText} from './cap-text.js'
 import * as zagButton from './machines/button/button.js'
+import type {ButtonApi} from './machines/button/button.types.js'
 
 export type ButtonVariant =
   | 'solid'
@@ -17,6 +18,8 @@ export type ButtonVariant =
   | 'link'
   | 'plain'
 export type ButtonSize = 'xs' | 'sm' | 'md' | 'lg' | 'bare' | 'none'
+
+type UseButtonProps = Pick<JSX.ButtonHTMLAttributes<HTMLButtonElement>, 'id' | 'type' | 'disabled' | 'onClick'>
 
 const PADDED_SIZE = 'font-sans svg:icon-line'
 
@@ -53,26 +56,12 @@ export const buttonClass = cva(
 export function Button(
   props: JSX.ButtonHTMLAttributes<HTMLButtonElement> & {variant?: ButtonVariant; size?: ButtonSize},
 ): JSX.Element {
-  const [local, rest] = splitProps(props, ['variant', 'size', 'class', 'id', 'type', 'disabled', 'onClick', 'children'])
-  const service = useMachine({
-    machine: zagButton,
-    props: {
-      get id() {
-        return local.id
-      },
-      get ids() {
-        return local.id === undefined ? undefined : {root: local.id}
-      },
-      get type() {
-        return local.type ?? 'button'
-      },
-      get disabled() {
-        return local.disabled
-      },
-      action: (event) => callHandler({handler: local.onClick, event}),
-    },
-  })
-  const api = createMemo(() => zagButton.connect(service, service.normalize))
+  const [local, machine, rest] = splitProps(
+    props,
+    ['variant', 'size', 'class', 'children'],
+    ['id', 'type', 'disabled', 'onClick'],
+  )
+  const api = useButton(machine)
   return (
     <button
       {...api().getRootProps()}
@@ -82,6 +71,28 @@ export function Button(
       <CapText>{local.children}</CapText>
     </button>
   )
+}
+
+export function useButton(props: UseButtonProps): Accessor<ButtonApi> {
+  const service = useMachine({
+    machine: zagButton,
+    props: {
+      get id() {
+        return props.id
+      },
+      get ids() {
+        return props.id === undefined ? undefined : {root: props.id}
+      },
+      get type() {
+        return props.type ?? 'button'
+      },
+      get disabled() {
+        return props.disabled
+      },
+      action: (event) => callHandler({handler: props.onClick, event}),
+    },
+  })
+  return createMemo(() => zagButton.connect(service, service.normalize))
 }
 
 export function ButtonLabel(props: ComponentProps<'span'>): JSX.Element {

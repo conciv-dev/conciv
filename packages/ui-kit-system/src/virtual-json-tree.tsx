@@ -18,7 +18,7 @@ const TREE =
   'flex flex-col [&_:is([data-kind=key],[data-kind=colon],[data-kind=preview-text])]:color-faint [&_[data-type=string]]:color-primary [&_:is([data-type=number],[data-type=boolean])]:color-success svg:size-[0.75rem] svg:shrink-0'
 const BRANCH = 'h-full'
 const ROW =
-  'flex items-center gap-[0.25rem] box-border h-full leading-[1rem] py-[0.125rem] pe-[0.25rem] ps-[calc((var(--depth)-1)*0.75rem)] hover:bg-hover focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-primary focus-visible:-outline-offset-2'
+  'flex items-center gap-[0.25rem] box-border h-full leading-[1rem] py-[0.125rem] pe-[0.25rem] ps-[calc((var(--depth)-1)*0.75rem)] hover:bg-hover focus-visible:outline-focus focus-visible:-outline-offset-2'
 const BRANCH_ROW = `${ROW} cursor-pointer`
 const ROW_TEXT = 'flex-1 min-w-0 overflow-hidden text-ellipsis whitespace-nowrap text-cap-box'
 const INDICATOR =

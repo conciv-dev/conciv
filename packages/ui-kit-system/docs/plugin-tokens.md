@@ -61,9 +61,6 @@ The closed set: these 42 colors resolve under every skin and follow the active c
 
 | token | meaning |
 | --- | --- |
-| `--chat-ease` | Default easing curve for state changes. |
-| `--chat-ease-expo` | Decisive easing curve for entrances and exits. |
-| `--chat-ease-in-out` | Symmetric easing curve for a motion that goes and comes back. |
 | `--chat-space` | Spacing base unit of the conversation surfaces (thread and composer). Stay within roughly 8% of 0.25rem; text sizes ride the font scale and do not shrink with it. |
 | `--font-sans` | Body font stack (`font-sans`). |
 | `--font-display` | Display font stack for titles and rails (`font-display`). |
@@ -73,6 +70,9 @@ The closed set: these 42 colors resolve under every skin and follow the active c
 | `--radius-lg` | Floating surface radius (`rounded-lg`). |
 | `--radius-xl` | Large control and large surface radius (`rounded-xl`). |
 | `--radius-pill` | Pill and avatar radius (`rounded-pill`). |
+| `--ease-out` | Default easing curve for state changes (`ease-out`). |
+| `--ease-expo` | Decisive easing curve for entrances and exits (`ease-expo`). |
+| `--ease-in-out` | Symmetric easing curve for a motion that goes and comes back (`ease-in-out`). |
 | `--chat-show-delay` | How long a loader waits before it shows, so work that settles sooner shows none. |
 
 ## Stable utilities
@@ -154,9 +154,9 @@ Used as `ease-*`.
 
 | name | resolves to |
 | --- | --- |
-| `out` | `var(--chat-ease)` |
-| `in-out` | `var(--chat-ease-in-out)` |
-| `expo` | `var(--chat-ease-expo)` |
+| `out` | `cubic-bezier(0.22, 1, 0.36, 1)` |
+| `in-out` | `cubic-bezier(0.4, 0, 0.2, 1)` |
+| `expo` | `cubic-bezier(0.16, 1, 0.3, 1)` |
 
 ## Spacing
 

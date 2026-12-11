@@ -74,7 +74,7 @@ function skinTable(): string {
 export function renderSkinContractDoc(): string {
   const intro = `A skin is a typed object in \`packages/ui-kit-system/src/skin-<name>.ts\`. It sets **only** the ${ALL_ANCHORS.length} anchors below; every other color \`--chat-*\` custom property is derived from these anchors, declared again in every skin block, and not writable by a skin. Omitting one of the ${REQUIRED_ANCHORS.length} required anchors, or either half of a \`{light, dark}\` pair, is a compile error.
 
-The \`--font-*\` and \`--radius-*\` anchors are preset-wind4's own theme variables, read by \`font-*\` and \`rounded-*\`. Their defaults live in the UnoCSS theme, \`packages/uno-preset/src/theme.ts\`; a skin's \`theme\` overrides any of them, and \`gen:tokens\` writes every one into every skin block, the default where the skin is silent.
+The \`--font-*\`, \`--radius-*\` and \`--ease-*\` anchors are preset-wind4's own theme variables, read by \`font-*\`, \`rounded-*\` and \`ease-*\`. Their defaults live in the UnoCSS theme, \`packages/uno-preset/src/theme.ts\`; a skin's \`theme\` overrides any of them, and \`gen:tokens\` writes every one into every skin block, the default where the skin is silent.
 
 A host page selects a skin by declaring the \`--conciv-skin\` custom property on \`html\` or \`body\`:
 

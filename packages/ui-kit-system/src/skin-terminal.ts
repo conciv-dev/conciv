@@ -27,9 +27,6 @@ export const terminalSkin: Skin = {
     'chat-shadow-lg': {geometry: '0 10px 30px', light: 'rgba(20, 24, 22, 0.24)', dark: 'rgba(0, 0, 0, 0.72)'},
   },
   scalars: {
-    'chat-ease': 'cubic-bezier(0.2, 0, 0, 1)',
-    'chat-ease-expo': 'cubic-bezier(0.12, 0.9, 0.1, 1)',
-    'chat-ease-in-out': 'cubic-bezier(0.4, 0, 0.2, 1)',
     'chat-space': '0.235rem',
   },
   theme: {
@@ -40,5 +37,7 @@ export const terminalSkin: Skin = {
     'radius-lg': '2px',
     'radius-xl': '3px',
     'radius-pill': '2px',
+    'ease-out': 'cubic-bezier(0.2, 0, 0, 1)',
+    'ease-expo': 'cubic-bezier(0.12, 0.9, 0.1, 1)',
   },
 }

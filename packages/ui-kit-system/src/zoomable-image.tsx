@@ -1,9 +1,6 @@
-import {Show, createMemo, createSignal, splitProps, type JSX} from 'solid-js'
-import {useMachine} from './agent/use-machine.js'
-import {Button} from './button.js'
-import {callHandler} from './call-handler.js'
+import {Show, createSignal, splitProps, type JSX} from 'solid-js'
+import {Button, useButton} from './button.js'
 import {Dialog} from './dialog.js'
-import * as zagButton from './machines/button/button.js'
 
 type View = 'closed' | 'fit' | 'actual' | {failed: string}
 
@@ -19,24 +16,8 @@ const FOOTER = 'flex justify-end'
 const FAILED = 'color-error text-xs break-words'
 
 function ZoomButton(props: JSX.ButtonHTMLAttributes<HTMLButtonElement>): JSX.Element {
-  const [local, rest] = splitProps(props, ['id', 'disabled', 'onClick'])
-  const service = useMachine({
-    machine: zagButton,
-    props: {
-      get id() {
-        return local.id
-      },
-      get ids() {
-        return local.id === undefined ? undefined : {root: local.id}
-      },
-      type: 'button',
-      get disabled() {
-        return local.disabled
-      },
-      action: (event) => callHandler({handler: local.onClick, event}),
-    },
-  })
-  const api = createMemo(() => zagButton.connect(service, service.normalize))
+  const [machine, rest] = splitProps(props, ['id', 'type', 'disabled', 'onClick'])
+  const api = useButton(machine)
   return <button {...api().getRootProps()} {...rest} />
 }
 

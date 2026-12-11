@@ -17,8 +17,8 @@ type Travel = {from: Box; to: Box; layout: Box; reveal: boolean}
 type Point = {x: number; y: number}
 
 const MORPH_ID = 'conciv-morph'
-const EASE_TOKEN = '--chat-ease'
-const REVEAL_EASE_TOKEN = '--chat-ease-in-out'
+const EASE_TOKEN = '--ease-out'
+const REVEAL_EASE_TOKEN = '--ease-in-out'
 const MORPH_MS = 300
 const FALLBACK_EASE = 'ease-out'
 const DRIFT_BUDGET_PX = 0.25

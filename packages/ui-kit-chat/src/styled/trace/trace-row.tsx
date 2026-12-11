@@ -32,7 +32,7 @@ const META = 'text-cap-box min-w-0 truncate text-xs leading-none font-mono'
 export const BLOCK = `flex flex-col gap-1 min-w-0 ${TRACE_CONTENT_INDENT} ${RAIL_RESET}`
 export const ROW_ITEM = 'relative list-none min-w-0'
 export const FOLD_STACK =
-  'flex flex-col [row-gap:0] [transition:row-gap_150ms_var(--chat-ease)] data-open:[row-gap:var(--spacing)] data-open:[transition-duration:200ms] motion-reduce:transition-none min-w-0 w-full'
+  'flex flex-col [row-gap:0] [transition:row-gap_150ms_var(--ease-out)] data-open:[row-gap:var(--spacing)] data-open:[transition-duration:200ms] motion-reduce:transition-none min-w-0 w-full'
 const FOLD_SLOT = 'flex-none inline-flex w-3 justify-center'
 const FOLD_TURN = `${FOLD_SLOT} color-muted data-closed:-rotate-90 trans-op-rotate motion-reduce:transition-none`
 const FOLD = `${FOLD_TURN} opacity-0 group-hover/row:opacity-70 group-focus-visible/row:opacity-100 data-closed:opacity-70`

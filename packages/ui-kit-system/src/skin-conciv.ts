@@ -26,9 +26,6 @@ export const concivSkin: Skin = {
     'chat-shadow-lg': {geometry: '0 16px 44px', light: 'rgba(15, 18, 24, 0.18)', dark: 'rgba(0, 0, 0, 0.6)'},
   },
   scalars: {
-    'chat-ease': 'cubic-bezier(0.22, 1, 0.36, 1)',
-    'chat-ease-expo': 'cubic-bezier(0.16, 1, 0.3, 1)',
-    'chat-ease-in-out': 'cubic-bezier(0.4, 0, 0.2, 1)',
     'chat-space': '0.25rem',
   },
 }

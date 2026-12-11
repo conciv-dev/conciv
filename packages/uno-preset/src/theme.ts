@@ -1,5 +1,5 @@
 import type {Theme} from '@unocss/preset-wind4'
-import {animation, ease} from './motion.js'
+import {animation} from './motion.js'
 
 export {neutralColors, statusColors, statusTextColors, statusTextUtilities} from './colors.js'
 export {shadows} from './shortcuts.js'
@@ -20,6 +20,12 @@ const font = {
   mono: "'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace",
   display: "'Archivo', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif",
 } satisfies Theme['font']
+
+const ease = {
+  out: 'cubic-bezier(0.22, 1, 0.36, 1)',
+  'in-out': 'cubic-bezier(0.4, 0, 0.2, 1)',
+  expo: 'cubic-bezier(0.16, 1, 0.3, 1)',
+} satisfies Theme['ease']
 
 export const theme = {
   radius,

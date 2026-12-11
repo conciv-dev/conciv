@@ -9,7 +9,7 @@ const CONTROL = 'relative flex items-center h-4.5 cursor-pointer data-disabled:c
 const TRACK = 'relative flex-1 h-1 rounded-pill bg-active overflow-hidden'
 const RANGE = 'absolute h-full bg-primary'
 const THUMB =
-  'size-3.5 rounded-pill bg-current color-base border border-base [transition:transform_100ms_var(--chat-ease),background-color_120ms_var(--chat-ease),border-color_120ms_var(--chat-ease),color_120ms_var(--chat-ease)] data-[dragging]:bg-primary data-focus-visible:outline-focus data-focus-visible:outline-offset-2'
+  'size-3.5 rounded-pill bg-current color-base border border-base [transition:transform_100ms_var(--ease-out),background-color_120ms_var(--ease-out),border-color_120ms_var(--ease-out),color_120ms_var(--ease-out)] data-[dragging]:bg-primary data-focus-visible:outline-focus data-focus-visible:outline-offset-2'
 const LABEL = 'text-sm font-sans color-muted'
 
 const NativeThumb = nativeFocusPart(Ark.Thumb, 'div')

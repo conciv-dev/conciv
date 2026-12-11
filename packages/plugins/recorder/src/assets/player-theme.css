@@ -60,7 +60,7 @@
   top: 3px;
   background: var(--chat-accent);
   box-shadow: var(--chat-shadow-sm);
-  transition: transform 150ms var(--chat-ease);
+  transition: transform 150ms var(--ease-out);
 }
 
 .rr-progress:hover .rr-progress__handler {
@@ -79,9 +79,9 @@
 .rr-controller__btns button {
   color: var(--chat-text-secondary);
   transition:
-    background-color 150ms var(--chat-ease),
-    color 150ms var(--chat-ease),
-    transform 150ms var(--chat-ease);
+    background-color 150ms var(--ease-out),
+    color 150ms var(--ease-out),
+    transform 150ms var(--ease-out);
 }
 
 .rr-controller__btns button:hover {

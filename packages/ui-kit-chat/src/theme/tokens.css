@@ -90,7 +90,7 @@
    pointer, the path underlines on hover and shows the kit's focus ring on keyboard focus; a path inside a link reads as that link's label. */
 .prose-chat :not(pre) > code[data-inline-code-kind='path'] {
   color: var(--chat-accent-text);
-  transition: color 120ms var(--chat-ease);
+  transition: color 120ms var(--ease-out);
 }
 
 .prose-chat a[data-local-link],
