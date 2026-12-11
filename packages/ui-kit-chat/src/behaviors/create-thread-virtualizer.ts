@@ -446,6 +446,14 @@ export function createThreadVirtualizer(config: ThreadVirtualizerConfig): Thread
     if (followingReader()) landOnEnd()
   })
 
+  const recordEstimateThatMatched = (element: Element): void => {
+    const item = instance.measurementsCache[instance.indexFromElement(element)]
+    if (!item || instance.itemSizeCache.has(item.key)) return
+    if (instance.options.measureElement(element, undefined, instance) === item.size) {
+      instance.itemSizeCache.set(item.key, item.size)
+    }
+  }
+
   return {
     items,
     totalSize,
@@ -457,14 +465,18 @@ export function createThreadVirtualizer(config: ThreadVirtualizerConfig): Thread
     glideToEnd,
     measureRow: (element) =>
       queueMicrotask(() => {
-        if (element.isConnected) instance.measureElement(element)
+        if (!element.isConnected) return
+        instance.measureElement(element)
+        recordEstimateThatMatched(element)
       }),
     remeasure: () => {
       instance.measureElement(null)
       instance.measure()
       for (const element of instance.elementsCache.values()) {
         const index = instance.indexFromElement(element)
-        if (index >= 0) instance.resizeItem(index, instance.options.measureElement(element, undefined, instance))
+        if (index < 0) continue
+        instance.resizeItem(index, instance.options.measureElement(element, undefined, instance))
+        recordEstimateThatMatched(element)
       }
     },
   }
