@@ -12,7 +12,7 @@ const CONTENT = `hidden data-open:flex flex-col min-h-0 ${OPEN_POPUP_ANIMATION} 
 const ITEM = `${LIST_PANEL_ITEM} data-highlighted:bg-active data-highlighted:color-base data-disabled:opacity-50 data-disabled:cursor-not-allowed`
 const ITEM_INDICATOR = 'ms-auto hidden data-checked:inline-flex color-primary'
 const ITEM_GROUP_LABEL = LIST_PANEL_GROUP_LABEL
-const SEPARATOR = 'box-content h-px py-1 margin-reset border-0 bg-clip-content bg-active'
+const SEPARATOR = 'box-content h-px py-1 m-0 border-0 bg-clip-content bg-active'
 
 const Trigger = nativeFocusPart(Ark.Trigger, 'button')
 

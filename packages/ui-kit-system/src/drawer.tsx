@@ -51,8 +51,8 @@ const SWIPE_AREA =
 const INDENT_BACKGROUND = 'absolute inset-0 bg-backdrop'
 const INDENT = `relative bg-base origin-top will-change-transform transition-[transform,border-radius] [transition-duration:calc(400ms*(1-clamp(0,calc(var(--drawer-swipe-progress,0)*100000),1))),calc(250ms*(1-clamp(0,calc(var(--drawer-swipe-progress,0)*100000),1)))] data-[active]:[transform:scale(calc(0.97+(0.03*var(--drawer-swipe-progress,0))))_translateY(calc(0.5rem*(1-var(--drawer-swipe-progress,0))))] data-[active]:[border-start-start-radius:calc(var(--radius-xl)*(1-var(--drawer-swipe-progress,0)))] data-[active]:[border-start-end-radius:calc(var(--radius-xl)*(1-var(--drawer-swipe-progress,0)))] ${DRAWER_CURVE} ease-[var(--drawer-curve)] motion-reduce:transition-none`
 const HEADER = 'shrink-0 px-4 pt-4 [[data-part=grabber]+&]:pt-2 flex items-center gap-2'
-const TITLE = 'color-base text-xs font-semibold margin-reset flex-1 min-w-0'
-const DESCRIPTION = 'color-muted text-xs margin-reset'
+const TITLE = 'color-base text-xs font-semibold m-0 flex-1 min-w-0'
+const DESCRIPTION = 'color-muted text-xs m-0'
 const BODY =
   'flex-1 min-h-0 min-w-0 p-4 [[data-part=grabber]+&]:pt-2 [[data-part=header]+&]:pt-2 overflow-x-auto overflow-y-auto overscroll-contain'
 const SWIPE_DIRECTION = {bottom: 'down', top: 'up', start: 'start', end: 'end'} as const

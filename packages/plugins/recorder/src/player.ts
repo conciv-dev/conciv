@@ -17,7 +17,7 @@ function detachEvents(events: RrwebEvent[]): RrwebEvent[] {
 const metaSize = z.object({width: z.number(), height: z.number()})
 const controllerTime = z.object({payload: z.number()})
 
-const PHONE_PLAYER_CSS = `@container (max-width: 520px) {
+const NARROW_PLAYER_CSS = `@container (max-width: 520px) {
   .rr-timeline {
     padding: 0 10px;
     gap: 6px;
@@ -68,7 +68,7 @@ export function loadPlayerKit(): Promise<PlayerKit> {
     import('rrweb/dist/style.css?inline'),
   ]).then(([player, playerStyles, rrwebStyles]) => ({
     Player: player.default,
-    css: `@layer rrweb {\n${rrwebStyles.default}\n${playerStyles.default}\n}\n${themeCss}\n${PHONE_PLAYER_CSS}`,
+    css: `@layer rrweb {\n${rrwebStyles.default}\n${playerStyles.default}\n}\n${themeCss}\n${NARROW_PLAYER_CSS}`,
   }))
 }
 

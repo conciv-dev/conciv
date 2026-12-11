@@ -31,7 +31,7 @@ function PluginSettings() {
                 <Dialog.CloseTrigger />
               </Dialog.Header>
               <Dialog.Body>
-                <Dialog.Description class="m-0 color-muted">
+                <Dialog.Description class="color-muted m-0">
                   Choose what the plugin may read from this project.
                 </Dialog.Description>
               </Dialog.Body>

@@ -73,7 +73,6 @@
     "@fontsource/source-sans-3": "^5.3.1",
     "@solid-primitives/event-listener": "catalog:",
     "@solid-primitives/keyed": "catalog:",
-    "@solid-primitives/media": "catalog:",
     "@solid-primitives/resize-observer": "catalog:",
     "@solid-primitives/timer": "catalog:",
     "@tanstack/pacer": "catalog:",

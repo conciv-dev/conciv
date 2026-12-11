@@ -5,7 +5,7 @@ import CircleAlert from 'lucide-solid/icons/circle-alert'
 import {useMachine} from './agent/use-machine.js'
 import * as field from './machines/field/field.js'
 
-const ROOT = 'flex min-w-0 margin-reset p-0 border-none font-sans'
+const ROOT = 'flex min-w-0 m-0 p-0 border-none font-sans'
 const LAYOUT = {
   row: 'flex-row items-baseline justify-between gap-4',
   stack: 'flex-col gap-2',

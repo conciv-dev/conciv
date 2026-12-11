@@ -14,7 +14,7 @@
 - `motion.ts`: the theme `ease` and keyframes, the shared `anim-*` and `trans-*` shortcuts (every `anim-*` has a `motion-reduce` fallback), and the loader's `@property` registrations (app sheet only). A keyframe one component uses lives here too, named after it, since the theme is the only place UnoCSS emits keyframes.
 - `rules.ts`: the panel inset (`px-chat-inset`, `ps-chat-inset`), the timeline gutter (`ps-chat-gutter`), and optical spacing from the font, where `(1lh - 1cap) / 2` is the slack above the capitals: `pad-optical-<n>` (padding and gap in `0.25em` steps, scaled by `--optical-scale`), `optical-inset-<n>` with `px-optical-inset` (a list's text inset, an `@property` length so rows inherit pixels), `icon-line` and `text-cap-box`.
 - `variants.ts`: `touch:` (`@media (hover: none)`) and the `data`/`aria` state maps (`data-open:` is `[data-state="open"]`).
-- `blocklist.ts`: margin except `m*-auto`, plain z-index, `!`, color variable shorthand, one-off transparency and Tailwind palette colors, each with the message the lint shows.
+- `blocklist.ts`: margin except `m*-auto` and `m*-0`, plain z-index, `!`, color variable shorthand, one-off transparency and Tailwind palette colors, each with the message the lint shows.
 
 - `postprocess` (`uno-preset.ts`): every utility is `noMerge`. Vite 8's lightningcss wraps a merged selector list holding `:has()` in `:is()`, which gave every selector the specificity of the most specific one.
 - `typography` (`uno-preset.ts`): every prose color variable is set to a closed-set variable, named with `variablePrefix`; `prose-chat` is `prose-default prose-sm`, since `prose` adds the palette's `prose-gray`.
