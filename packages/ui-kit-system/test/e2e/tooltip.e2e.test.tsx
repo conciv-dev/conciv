@@ -1,5 +1,6 @@
 import {render} from '@solidjs/testing-library'
-import type {JSX} from 'solid-js'
+import {Show, type JSX} from 'solid-js'
+import {createStore} from 'solid-js/store'
 import {describe, expect, onTestFinished, test} from 'vitest'
 import {cdp, page, userEvent} from 'vitest/browser'
 import {EnvironmentProvider, Tooltip} from '../../src/ui-kit-system.js'
@@ -17,10 +18,10 @@ describe('the one tooltip waits when cold and not when warm', () => {
     return new Promise((resolve) => requestAnimationFrame(resolve))
   }
 
-  function Tip(props: {name: string}): JSX.Element {
+  function Tip(props: {name: string; onClick?: () => void}): JSX.Element {
     return (
-      <Tooltip.Root>
-        <Tooltip.Trigger>{props.name}</Tooltip.Trigger>
+      <Tooltip.Root closeOnClick={props.onClick === undefined}>
+        <Tooltip.Trigger onClick={() => props.onClick?.()}>{props.name}</Tooltip.Trigger>
         <Tooltip.Positioner>
           <Tooltip.Content>{`${props.name} the selection`}</Tooltip.Content>
         </Tooltip.Positioner>
@@ -28,9 +29,10 @@ describe('the one tooltip waits when cold and not when warm', () => {
     )
   }
 
-  test('the person points at Copy and waits for its tooltip, moves on to Paste and it shows at once, and once the warm window is over Cut waits again', async () => {
+  test('the person points at Copy and waits for its tooltip, moves on to Paste and it shows at once, and once the warm window is over Cut waits again, and closing a toolbar while one of its tooltips shows leaves the others working', async () => {
     onTestFinished(() => preferMotion('reduce'))
     await preferMotion('no-preference')
+    const [toolbar, setToolbar] = createStore({open: true})
     render(() => (
       <EnvironmentProvider>
         <Tip name="Copy" />
@@ -38,6 +40,16 @@ describe('the one tooltip waits when cold and not when warm', () => {
         <Tooltip.Provider warmWindow={1}>
           <Tip name="Cut" />
         </Tooltip.Provider>
+        <Show when={toolbar.open}>
+          <div role="toolbar" aria-label="Format">
+            <Tooltip.Provider>
+              <Tip name="Bold" />
+              <Tip name="Italic" />
+              <Tip name="Close" onClick={() => setToolbar('open', false)} />
+            </Tooltip.Provider>
+            <Tip name="Underline" />
+          </div>
+        </Show>
       </EnvironmentProvider>
     ))
     const tooltip = page.getByRole('tooltip')
@@ -63,5 +75,15 @@ describe('the one tooltip waits when cold and not when warm', () => {
     await userEvent.hover(button('Cut'))
     expect(tooltip.query()).toBeNull()
     await expect.element(tooltip).toHaveTextContent('Cut the selection')
+    await userEvent.unhover(button('Cut'))
+    await expect.element(tooltip).not.toBeInTheDocument()
+
+    await userEvent.hover(button('Close'))
+    await expect.element(tooltip).toHaveTextContent('Close the selection')
+    await userEvent.click(button('Close'))
+    await expect.element(page.getByRole('toolbar', {name: 'Format'})).not.toBeInTheDocument()
+    await expect.element(tooltip).not.toBeInTheDocument()
+    await userEvent.hover(button('Copy'))
+    await expect.element(tooltip).toHaveTextContent('Copy the selection')
   })
 })

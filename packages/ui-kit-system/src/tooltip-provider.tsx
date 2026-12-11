@@ -1,8 +1,10 @@
 import {
   createContext,
   createMemo,
+  createRenderEffect,
   createUniqueId,
   mergeProps,
+  on,
   onMount,
   Show,
   useContext,
@@ -268,15 +270,36 @@ export function TooltipProvider(props: TooltipProviderProps): JSX.Element {
   const service = useMachine({machine: tooltip, props: machine, agent: {shown: () => false}})
   const api = createMemo(() => tooltip.connect(service, service.normalize))
 
+  const orphan = createMemo(() => {
+    const value = current()
+    return value !== null && active() === undefined ? value : null
+  })
+
+  createRenderEffect(
+    on(
+      orphan,
+      (value) => {
+        if (value === null) return
+        service.send({type: 'pointer.leave'})
+        api().setOpen(false)
+      },
+      {defer: true},
+    ),
+  )
+
   const show = (value: string): void => {
     api().setTriggerValue(value)
     api().setOpen(true)
   }
 
-  const triggerAt = (event: Event): FoundTrigger | undefined => {
+  const triggerElementAt = (event: Event): Element | null => {
     const target = event.target
-    if (!(target instanceof environment().getWindow().Element)) return undefined
-    const element = target.closest(`[data-scope="tooltip"][data-part="trigger"][data-ownedby~="${CSS.escape(id)}"]`)
+    if (!(target instanceof environment().getWindow().Element)) return null
+    return target.closest(`[data-ownedby~="${CSS.escape(id)}"]`)
+  }
+
+  const triggerAt = (event: Event): FoundTrigger | undefined => {
+    const element = triggerElementAt(event)
     if (element === null) return undefined
     const sub = element.getAttribute('data-value') ?? undefined
     return [...members.values()]
@@ -298,6 +321,12 @@ export function TooltipProvider(props: TooltipProviderProps): JSX.Element {
     const found = triggerAt(event)
     if (found === undefined) return
     if (found.member.props.disabled || (event.buttons !== 0 && closesOnPress(found.member))) event.preventDefault()
+  }
+
+  const onPointerOver = (event: PointerEvent): void => {
+    const opener = service.context.get('hasPointerMoveOpened')
+    if (opener !== null && triggerElementAt(event)?.id !== opener) service.send({type: 'pointer.leave'})
+    blockHover(event)
   }
 
   const onPointerDown = (event: PointerEvent): void => {
@@ -329,7 +358,7 @@ export function TooltipProvider(props: TooltipProviderProps): JSX.Element {
     if (!isDocument(root) && !isShadowRoot(root)) return
     makeEventListener<RootEvents, 'pointerdown'>(root, 'pointerdown', onPointerDown, {capture: true})
     makeEventListener<RootEvents, 'pointermove'>(root, 'pointermove', onPointerMove, {capture: true})
-    makeEventListener<RootEvents, 'pointerover'>(root, 'pointerover', blockHover, {capture: true})
+    makeEventListener<RootEvents, 'pointerover'>(root, 'pointerover', onPointerOver, {capture: true})
     makeEventListener<RootEvents, 'pointerup'>(root, 'pointerup', releaseHold, {capture: true})
     makeEventListener<RootEvents, 'pointercancel'>(root, 'pointercancel', releaseHold, {capture: true})
     makeEventListener<RootEvents, 'contextmenu'>(
@@ -367,14 +396,7 @@ export function TooltipProvider(props: TooltipProviderProps): JSX.Element {
     api,
     show,
     join: (member) => members.set(member.key, member),
-    leave: (key) => {
-      const value = current()
-      const owned = ownsValue({key, value})
-      members.delete(key)
-      if (!owned) return
-      service.send({type: 'pointer.leave'})
-      api().setOpen(false)
-    },
+    leave: (key) => members.delete(key),
     present: ({key, content}) => {
       if (content === undefined) contents.delete(key)
       else contents.set(key, content)

@@ -1,10 +1,13 @@
 import {
+  children,
   createContext,
   createMemo,
+  createRenderEffect,
   createUniqueId,
   onCleanup,
   onMount,
   Show,
+  splitProps,
   untrack,
   useContext,
   type Component,
@@ -60,7 +63,8 @@ function Member(props: {provider: TooltipProviderApi; root: TooltipRootProps}): 
   const provider = untrack(() => props.provider)
   const root = untrack(() => props.root)
   const key = `tooltip-member-${createUniqueId()}`
-  provider.join({key, props: root})
+  const [, settings] = splitProps(root, ['children'])
+  createRenderEffect(() => provider.join({key, props: {...settings}}))
   onCleanup(() => provider.leave(key))
   onMount(() => {
     if (untrack(() => root.defaultOpen)) provider.show(key)
@@ -97,7 +101,9 @@ function Positioner(props: ComponentProps<typeof Ark.Positioner>): JSX.Element {
 
 function Content(props: TooltipContentProps): JSX.Element {
   const present = useContext(PresentContext)
-  present?.(props)
+  const [local, rest] = splitProps(props, ['children'])
+  const resolved = children(() => local.children)
+  createRenderEffect(() => present?.({...rest, children: resolved()}))
   onCleanup(() => present?.(undefined))
   return undefined
 }
