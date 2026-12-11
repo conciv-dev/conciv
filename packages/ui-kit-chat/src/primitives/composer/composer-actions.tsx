@@ -12,7 +12,7 @@ import {
 } from 'solid-js'
 import {createStore} from 'solid-js/store'
 import {makeResizeObserver} from '@solid-primitives/resize-observer'
-import {Menu, Tooltip, TooltipIconButton, TooltipIconButtonSlot} from '@conciv/ui-kit-system'
+import {Menu, TooltipIconButton, TooltipIconButtonSlot} from '@conciv/ui-kit-system'
 import {
   createActionsCoordinator,
   type ActionMenuEntry,
@@ -76,66 +76,64 @@ export function ComposerActionsHost(props: ComposerActionsHostProps): JSX.Elemen
 
   return (
     <CoordinatorContext.Provider value={coordinator}>
-      <Tooltip.Group>
+      <div
+        ref={(element) => {
+          rowElement = element
+          observe(element)
+        }}
+        class="flex gap-1 min-w-0 items-center"
+      >
         <div
           ref={(element) => {
-            rowElement = element
+            leadingElement = element
             observe(element)
           }}
-          class="flex gap-1 min-w-0 items-center"
+          class={REGION_CLASS}
         >
-          <div
-            ref={(element) => {
-              leadingElement = element
-              observe(element)
-            }}
-            class={REGION_CLASS}
-          >
-            {coordinator.slotRender('leading')?.()}
-          </div>
-          <div class={CHILDREN_CLASS}>{local.children}</div>
-          <Show
-            when={coordinator.anyCollapsed()}
-            fallback={<span aria-hidden="true" class={`${ACTION_CLASS} shrink-0 invisible`} />}
-          >
-            <Menu.Root ids={{trigger: triggerId}}>
-              <TooltipIconButtonSlot id={triggerId} tooltip={TRIGGER_TOOLTIP} class={TRIGGER_CLASS}>
-                {(triggerProps) => (
-                  <Menu.Trigger
-                    asChild={(menuProps) => (
-                      <button {...triggerProps(menuProps())}>{coordinator.slotRender('trigger')?.()}</button>
-                    )}
-                  />
-                )}
-              </TooltipIconButtonSlot>
-              <Menu.Positioner>
-                <Menu.Content aria-label={TRIGGER_TOOLTIP}>
-                  <For each={coordinator.menuActions()}>{(action) => <OverflowGroup action={action} />}</For>
-                </Menu.Content>
-              </Menu.Positioner>
-              <Menu.Context>
-                {(api) => (
-                  <Show when={api().open}>
-                    <OverflowDismissal
-                      collapsed={coordinator.anyCollapsed}
-                      onDismissed={() => local.onOverflowDismissed?.()}
-                    />
-                  </Show>
-                )}
-              </Menu.Context>
-            </Menu.Root>
-          </Show>
-          <div
-            ref={(element) => {
-              trailingElement = element
-              observe(element)
-            }}
-            class={`ml-auto ps-2 border-s border-base ${REGION_CLASS}`}
-          >
-            {coordinator.slotRender('trailing')?.()}
-          </div>
+          {coordinator.slotRender('leading')?.()}
         </div>
-      </Tooltip.Group>
+        <div class={CHILDREN_CLASS}>{local.children}</div>
+        <Show
+          when={coordinator.anyCollapsed()}
+          fallback={<span aria-hidden="true" class={`${ACTION_CLASS} shrink-0 invisible`} />}
+        >
+          <Menu.Root ids={{trigger: triggerId}}>
+            <TooltipIconButtonSlot id={triggerId} tooltip={TRIGGER_TOOLTIP} class={TRIGGER_CLASS}>
+              {(triggerProps) => (
+                <Menu.Trigger
+                  asChild={(menuProps) => (
+                    <button {...triggerProps(menuProps())}>{coordinator.slotRender('trigger')?.()}</button>
+                  )}
+                />
+              )}
+            </TooltipIconButtonSlot>
+            <Menu.Positioner>
+              <Menu.Content aria-label={TRIGGER_TOOLTIP}>
+                <For each={coordinator.menuActions()}>{(action) => <OverflowGroup action={action} />}</For>
+              </Menu.Content>
+            </Menu.Positioner>
+            <Menu.Context>
+              {(api) => (
+                <Show when={api().open}>
+                  <OverflowDismissal
+                    collapsed={coordinator.anyCollapsed}
+                    onDismissed={() => local.onOverflowDismissed?.()}
+                  />
+                </Show>
+              )}
+            </Menu.Context>
+          </Menu.Root>
+        </Show>
+        <div
+          ref={(element) => {
+            trailingElement = element
+            observe(element)
+          }}
+          class={`ml-auto ps-2 border-s border-base ${REGION_CLASS}`}
+        >
+          {coordinator.slotRender('trailing')?.()}
+        </div>
+      </div>
     </CoordinatorContext.Provider>
   )
 }

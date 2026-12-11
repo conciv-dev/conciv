@@ -1,82 +1,28 @@
+import {Tooltip as Ark} from '@ark-ui/solid/tooltip'
+import {cx} from 'class-variance-authority'
 import {
-  children,
   createContext,
   createMemo,
   createRenderEffect,
   createUniqueId,
+  on,
   onCleanup,
   onMount,
   Show,
   splitProps,
-  untrack,
   useContext,
-  type Component,
   type ComponentProps,
   type JSX,
 } from 'solid-js'
-import {Tooltip as Ark} from '@ark-ui/solid/tooltip'
+import {Portal} from 'solid-js/web'
+import {CapText} from './cap-text.js'
 import {nativeFocusPart} from './native-focus.js'
-import {
-  memberValue,
-  ownsValue,
-  readSubValue,
-  TooltipProvider,
-  useTooltipProvider,
-  type TooltipApi,
-  type TooltipContentProps,
-  type TooltipProviderApi,
-  type TooltipRootProps,
-} from './tooltip-provider.js'
+import {decodeTrigger, encodeTrigger, type TooltipApi, type TooltipRootProps} from './tooltip-machine.js'
+import {TooltipProvider, useTooltipProvider, type TooltipProviderApi} from './tooltip-provider.js'
 
-type Present = (content: TooltipContentProps | undefined) => void
+const TEXT = 'flex shrink-0 items-center justify-center w-max max-w-56 text-center'
 
-const PresentContext = createContext<Present>()
-
-function scopeApi(options: {api: TooltipApi; key: string; show: (value: string) => void}): TooltipApi {
-  const {api, key, show} = options
-  const owned = ownsValue({key, value: api.triggerValue})
-  return {
-    ...api,
-    open: api.open && owned,
-    triggerValue: owned ? readSubValue({key, value: api.triggerValue}) : null,
-    setOpen: (open) => {
-      if (open) show(owned && api.triggerValue !== null ? api.triggerValue : key)
-      if (!open && owned) api.setOpen(false)
-    },
-    setTriggerValue: (value) => api.setTriggerValue(value === null ? null : memberValue({key, value})),
-    getTriggerProps: (trigger) => {
-      const value = memberValue({key, value: trigger?.value})
-      const shown = api.open && api.triggerValue === value
-      const own = api.getTriggerProps({value})
-      return {
-        ...own,
-        'data-value': trigger?.value,
-        'aria-describedby': shown ? own['aria-describedby'] : undefined,
-        'data-state': shown ? 'open' : 'closed',
-        'data-expanded': shown ? '' : undefined,
-      }
-    },
-  }
-}
-
-function Member(props: {provider: TooltipProviderApi; root: TooltipRootProps}): JSX.Element {
-  const provider = untrack(() => props.provider)
-  const root = untrack(() => props.root)
-  const key = `tooltip-member-${createUniqueId()}`
-  const [, settings] = splitProps(root, ['children'])
-  createRenderEffect(() => provider.join({key, props: {...settings}}))
-  onCleanup(() => provider.leave(key))
-  onMount(() => {
-    if (untrack(() => root.open ?? root.defaultOpen)) provider.show(key)
-  })
-  const scoped = createMemo(() => scopeApi({api: provider.api(), key, show: provider.show}))
-  const present: Present = (content) => provider.present({key, content})
-  return (
-    <Ark.RootProvider value={scoped}>
-      <PresentContext.Provider value={present}>{root.children}</PresentContext.Provider>
-    </Ark.RootProvider>
-  )
-}
+const MemberKeyContext = createContext<string>()
 
 function Root(props: TooltipRootProps): JSX.Element {
   return (
@@ -88,7 +34,7 @@ function Root(props: TooltipRootProps): JSX.Element {
         </TooltipProvider>
       }
     >
-      {(provider) => <Member provider={provider()} root={props} />}
+      {(provider) => renderMember({provider: provider(), root: props})}
     </Show>
   )
 }
@@ -99,18 +45,80 @@ function Positioner(props: ComponentProps<typeof Ark.Positioner>): JSX.Element {
   return <>{props.children}</>
 }
 
-function Content(props: TooltipContentProps): JSX.Element {
-  const present = useContext(PresentContext)
-  const [local, rest] = splitProps(props, ['children'])
-  const resolved = children(() => local.children)
-  createRenderEffect(() => present?.({...rest, children: resolved()}))
-  onCleanup(() => present?.(undefined))
+function Content(props: ComponentProps<typeof Ark.Content>): JSX.Element {
+  const provider = useTooltipProvider()
+  const key = useContext(MemberKeyContext)
+  return (
+    <Show when={key !== undefined && provider?.activeBox(key)}>
+      {(mount) => (
+        <Portal mount={mount()}>
+          <div class={cx(TEXT, props.class)} ref={props.ref}>
+            <CapText>{props.children}</CapText>
+          </div>
+        </Portal>
+      )}
+    </Show>
+  )
+}
+
+function Arrow(_props: ComponentProps<typeof Ark.Arrow>): JSX.Element {
   return undefined
 }
 
-const Arrow: Component<ComponentProps<typeof Ark.Arrow>> = () => undefined
+function ArrowTip(_props: ComponentProps<typeof Ark.ArrowTip>): JSX.Element {
+  return undefined
+}
 
-const ArrowTip: Component<ComponentProps<typeof Ark.ArrowTip>> = () => undefined
+function renderMember(options: {provider: TooltipProviderApi; root: TooltipRootProps}): JSX.Element {
+  const {provider, root} = options
+  const key = `tooltip-member-${createUniqueId()}`
+  const [, settings] = splitProps(root, ['children'])
+  createRenderEffect(
+    on(
+      () => ({...settings}),
+      (snapshot) => provider.join({key, props: snapshot}),
+    ),
+  )
+  onCleanup(() => provider.leave(key))
+  onMount(() => {
+    if (root.open ?? root.defaultOpen) provider.show(key)
+  })
+  const scoped = createMemo(() => scopeApi({api: provider.api(), key, show: provider.show}))
+  return (
+    <Ark.RootProvider value={scoped}>
+      <MemberKeyContext.Provider value={key}>{root.children}</MemberKeyContext.Provider>
+    </Ark.RootProvider>
+  )
+}
+
+function scopeApi(options: {api: TooltipApi; key: string; show: (value: string) => void}): TooltipApi {
+  const {api, key, show} = options
+  const active = api.triggerValue === null ? undefined : decodeTrigger(api.triggerValue)
+  const mine = active?.key === key ? active : undefined
+  return {
+    ...api,
+    open: api.open && mine !== undefined,
+    triggerValue: mine?.value ?? null,
+    setOpen: (open) => {
+      if (open) show(mine === undefined ? key : encodeTrigger(mine))
+      else if (mine !== undefined) api.setOpen(false)
+    },
+    setTriggerValue: (value) => api.setTriggerValue(value === null ? null : encodeTrigger({key, value})),
+    getTriggerProps: (trigger) => {
+      const value = encodeTrigger({key, value: trigger?.value})
+      const isShown = api.open && api.triggerValue === value
+      const machineProps = api.getTriggerProps({value})
+      return {
+        ...machineProps,
+        'data-value': trigger?.value,
+        'data-tooltip-value': value,
+        'aria-describedby': isShown ? machineProps['aria-describedby'] : undefined,
+        'data-state': isShown ? 'open' : 'closed',
+        'data-expanded': isShown ? '' : undefined,
+      }
+    },
+  }
+}
 
 export const Tooltip = Object.assign({}, Ark, {
   Provider: TooltipProvider,
@@ -120,5 +128,4 @@ export const Tooltip = Object.assign({}, Ark, {
   Content,
   Arrow,
   ArrowTip,
-  Group: TooltipProvider,
 })

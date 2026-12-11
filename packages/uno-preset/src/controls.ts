@@ -62,7 +62,6 @@ export const controls = {
   'ring-danger': 'ring-3 ring-error-soft',
   'kbd-face': 'color-muted bg-active [box-shadow:inset_0_-1px_0_var(--chat-fill-strong)]',
   'shadow-tooltip': 'shadow-sm',
-  'pad-tooltip': 'px-[10px] py-[6px]',
   'tooltip-arrow': '[--arrow-size:8px]',
   'max-w-viewport': 'max-w-[calc(100vw-2rem)]',
   'max-h-viewport': 'max-h-[calc(100dvh-2rem)]',

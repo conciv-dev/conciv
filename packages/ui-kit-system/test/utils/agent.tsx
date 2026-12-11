@@ -208,7 +208,7 @@ export function EmptyLogs(props: {onPress: (heard: string) => void}) {
 export function ClipboardToolbar() {
   const [shown, setShown] = createSignal(true)
   return (
-    <Tooltip.Group>
+    <Tooltip.Provider>
       <div
         onKeyDown={(event) => {
           if (event.key === 'Delete') setShown(false)
@@ -220,6 +220,6 @@ export function ClipboardToolbar() {
           <TooltipIconButton tooltip="Paste">P</TooltipIconButton>
         </Show>
       </div>
-    </Tooltip.Group>
+    </Tooltip.Provider>
   )
 }

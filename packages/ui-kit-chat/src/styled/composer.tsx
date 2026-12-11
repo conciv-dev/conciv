@@ -1,7 +1,7 @@
 import {createMemo, Show, type Component, type JSX, children, type ParentProps} from 'solid-js'
 import {Dynamic} from 'solid-js/web'
 import Paperclip from 'lucide-solid/icons/paperclip'
-import {Tooltip, TooltipIconButtonSlot} from '@conciv/ui-kit-system'
+import {TooltipIconButtonSlot} from '@conciv/ui-kit-system'
 import {button, useMachine} from '@conciv/ui-kit-system/agent'
 import {Composer as ComposerPrimitive} from '../primitives/composer/composer.js'
 import {useComposerContext} from '../primitives/composer/composer-context.js'
@@ -157,32 +157,30 @@ export function Composer(props: ComposerProps): JSX.Element {
         />
       </div>
       <div class="ps-chat-inset pb-2.25 pe-3 pt-2.25 flex gap-2 min-h-11 items-baseline">
-        <Tooltip.Group>
-          <span class={GUTTER} aria-hidden="true">
-            ❯
-          </span>
-          <ComposerPrimitive.Input
-            unstyled
-            ref={props.inputRef}
-            placeholder={props.placeholder ?? 'Ask anything…'}
-            class={`${INPUT} flex-1`}
-            aria-label={props.inputLabel ?? 'Message'}
-            addAttachmentOnPaste={props.attachmentAdapter !== undefined}
-          />
-          <Show when={props.attachmentAdapter}>
-            <TooltipIconButtonSlot tooltip={ATTACHMENT_LABEL}>
-              {(triggerProps) => (
-                <ComposerPrimitive.AddAttachment {...triggerProps()} class={GHOST}>
-                  <Paperclip size={16} aria-hidden="true" />
-                </ComposerPrimitive.AddAttachment>
-              )}
-            </TooltipIconButtonSlot>
-          </Show>
-          <Slot>{props.children}</Slot>
-          <Slot fallback={<TrailingControls />} class={BUSY}>
-            {props.busy}
-          </Slot>
-        </Tooltip.Group>
+        <span class={GUTTER} aria-hidden="true">
+          ❯
+        </span>
+        <ComposerPrimitive.Input
+          unstyled
+          ref={props.inputRef}
+          placeholder={props.placeholder ?? 'Ask anything…'}
+          class={`${INPUT} flex-1`}
+          aria-label={props.inputLabel ?? 'Message'}
+          addAttachmentOnPaste={props.attachmentAdapter !== undefined}
+        />
+        <Show when={props.attachmentAdapter}>
+          <TooltipIconButtonSlot tooltip={ATTACHMENT_LABEL}>
+            {(triggerProps) => (
+              <ComposerPrimitive.AddAttachment {...triggerProps()} class={GHOST}>
+                <Paperclip size={16} aria-hidden="true" />
+              </ComposerPrimitive.AddAttachment>
+            )}
+          </TooltipIconButtonSlot>
+        </Show>
+        <Slot>{props.children}</Slot>
+        <Slot fallback={<TrailingControls />} class={BUSY}>
+          {props.busy}
+        </Slot>
       </div>
     </ComposerPrimitive.Root>
   )

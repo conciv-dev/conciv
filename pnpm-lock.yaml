@@ -6266,6 +6266,9 @@ importers:
       '@solid-primitives/resize-observer':
         specifier: 'catalog:'
         version: 2.2.0(solid-js@1.9.20)
+      '@solid-primitives/scheduled':
+        specifier: 'catalog:'
+        version: 1.5.3(solid-js@1.9.20)
       '@solid-primitives/timer':
         specifier: 1.4.4
         version: 1.4.4(solid-js@1.9.20)

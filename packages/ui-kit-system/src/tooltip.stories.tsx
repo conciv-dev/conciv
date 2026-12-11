@@ -12,7 +12,7 @@ import {TooltipIconButton} from './tooltip-icon-button.js'
 import {EnvironmentProvider} from './environment.js'
 import {buttonClass} from './button.js'
 
-type ToolbarArgs = {openDelay: number; warmWindow: number; travel: number; lean: number; fuse: boolean}
+type ToolbarArgs = {openDelay: number; warmWindow: number}
 
 const meta: Meta = {title: 'ui-kit-system/Tooltip'}
 export default meta
@@ -44,23 +44,14 @@ export const Default: Story = {
 }
 
 export const Toolbar: ToolbarStory = {
-  args: {openDelay: 1200, warmWindow: 600, travel: 320, lean: 6, fuse: true},
+  args: {openDelay: 1200, warmWindow: 600},
   argTypes: {
     openDelay: {control: {type: 'range', min: 0, max: 2000, step: 50}},
     warmWindow: {control: {type: 'range', min: 0, max: 2000, step: 50}},
-    travel: {control: {type: 'range', min: 0, max: 1000, step: 20}},
-    lean: {control: {type: 'range', min: 0, max: 20, step: 1}},
-    fuse: {control: 'boolean'},
   },
   render: (args) => (
     <div role="toolbar" aria-label="Formatting" class="pt-12 flex gap-1">
-      <Tooltip.Group
-        openDelay={args.openDelay}
-        warmWindow={args.warmWindow}
-        travel={args.travel}
-        lean={args.lean}
-        fuse={args.fuse}
-      >
+      <Tooltip.Provider openDelay={args.openDelay} warmWindow={args.warmWindow}>
         <TooltipIconButton tooltip="Strikethrough" shortcut="⌘⇧X">
           <Strikethrough class="size-4" aria-hidden="true" />
         </TooltipIconButton>
@@ -76,7 +67,7 @@ export const Toolbar: ToolbarStory = {
         <TooltipIconButton tooltip="Code">
           <Code class="size-4" aria-hidden="true" />
         </TooltipIconButton>
-      </Tooltip.Group>
+      </Tooltip.Provider>
     </div>
   ),
   play: async ({canvasElement}) => {

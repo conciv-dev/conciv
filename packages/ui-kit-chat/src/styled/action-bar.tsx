@@ -6,7 +6,7 @@ import MoreHorizontal from 'lucide-solid/icons/ellipsis'
 import Pencil from 'lucide-solid/icons/pencil'
 import RefreshCw from 'lucide-solid/icons/refresh-cw'
 import TriangleAlert from 'lucide-solid/icons/triangle-alert'
-import {Swap, Tooltip, TooltipIconButton, TooltipIconButtonSlot, type ClipboardCopyStatus} from '@conciv/ui-kit-system'
+import {Swap, TooltipIconButton, TooltipIconButtonSlot, type ClipboardCopyStatus} from '@conciv/ui-kit-system'
 import {ActionBar, useCopyStatus, useExportMarkdown} from '../primitives/action-bar/action-bar.js'
 import {ActionBarMore} from '../primitives/action-bar-more/action-bar-more.js'
 import {FOCUS, HIGHLIGHT} from './classes.js'
@@ -90,41 +90,39 @@ export function AssistantActionBar(props: {
       aria-label="Message actions"
       class={ASSISTANT_BAR_CLASS}
     >
-      <Tooltip.Group>
-        <ActionBar.Copy render={(buttonProps) => <CopyButton buttonProps={buttonProps} />} />
-        <Show when={!props.readOnly}>
-          <TooltipIconButtonSlot id={refreshId} tooltip="Refresh" size="icon-xs" disabled={props.refreshDisabled}>
+      <ActionBar.Copy render={(buttonProps) => <CopyButton buttonProps={buttonProps} />} />
+      <Show when={!props.readOnly}>
+        <TooltipIconButtonSlot id={refreshId} tooltip="Refresh" size="icon-xs" disabled={props.refreshDisabled}>
+          {(triggerProps) => (
+            <ActionBar.Reload
+              id={refreshId}
+              aria-label="Refresh"
+              disabled={props.refreshDisabled}
+              render={(actionProps) => (
+                <button {...triggerProps(actionProps)}>
+                  <RefreshCw size={ICON} />
+                </button>
+              )}
+            />
+          )}
+        </TooltipIconButtonSlot>
+        <ActionBarMore.Root ids={{trigger: moreId}}>
+          <TooltipIconButtonSlot id={moreId} tooltip={MORE_LABEL}>
             {(triggerProps) => (
-              <ActionBar.Reload
-                id={refreshId}
-                aria-label="Refresh"
-                disabled={props.refreshDisabled}
-                render={(actionProps) => (
-                  <button {...triggerProps(actionProps)}>
-                    <RefreshCw size={ICON} />
+              <ActionBarMore.Trigger
+                asChild={(menuProps) => (
+                  <button {...triggerProps(menuProps())} class={TRIGGER}>
+                    <MoreHorizontal size={ICON} />
                   </button>
                 )}
               />
             )}
           </TooltipIconButtonSlot>
-          <ActionBarMore.Root ids={{trigger: moreId}}>
-            <TooltipIconButtonSlot id={moreId} tooltip={MORE_LABEL}>
-              {(triggerProps) => (
-                <ActionBarMore.Trigger
-                  asChild={(menuProps) => (
-                    <button {...triggerProps(menuProps())} class={TRIGGER}>
-                      <MoreHorizontal size={ICON} />
-                    </button>
-                  )}
-                />
-              )}
-            </TooltipIconButtonSlot>
-            <ActionBarMore.Content class={MENU}>
-              <ExportMarkdownItem />
-            </ActionBarMore.Content>
-          </ActionBarMore.Root>
-        </Show>
-      </Tooltip.Group>
+          <ActionBarMore.Content class={MENU}>
+            <ExportMarkdownItem />
+          </ActionBarMore.Content>
+        </ActionBarMore.Root>
+      </Show>
     </ActionBar.Root>
   )
 }
