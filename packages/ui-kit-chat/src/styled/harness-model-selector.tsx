@@ -118,8 +118,7 @@ const EFFORT = 'flex flex-col gap-2 px-1.5 py-1.75'
 const EFFORT_HEAD = 'flex items-baseline justify-between'
 const EFFORT_TITLE = 'text-sm font-medium color-base'
 const EFFORT_HINT_TEXT = 'text-xs leading-normal color-faint touch:hidden'
-const EFFORT_TRACK = 'flex w-full'
-const EFFORT_SEGMENT = 'flex-1 basis-0 min-w-0 text-sm'
+const EFFORT_TRACK = 'w-full'
 const EFFORT_NOTE_BOX = 'h-8'
 const EFFORT_NOTE_TEXT = 'text-sm leading-4 color-muted'
 
@@ -311,13 +310,13 @@ function EffortSection(props: {
         aria-label={EFFORT_LABEL}
       >
         <SegmentGroup.Indicator />
-        <SegmentGroup.Item class={EFFORT_SEGMENT} value={EFFORT_DEFAULT}>
+        <SegmentGroup.Item value={EFFORT_DEFAULT}>
           <SegmentGroup.ItemText>{EFFORT_DEFAULT_NAME}</SegmentGroup.ItemText>
           <SegmentGroup.ItemHiddenInput />
         </SegmentGroup.Item>
         <For each={effortLevels(local.efforts)}>
           {(level) => (
-            <SegmentGroup.Item class={EFFORT_SEGMENT} value={level}>
+            <SegmentGroup.Item value={level}>
               <SegmentGroup.ItemText>{EFFORT_NAME[level]}</SegmentGroup.ItemText>
               <SegmentGroup.ItemHiddenInput />
             </SegmentGroup.Item>

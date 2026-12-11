@@ -17,19 +17,14 @@ type Option = {value: string; label: string}
 
 type FieldProps = {label: string; hint?: string; lock?: string}
 
-const SEGMENT_ROOT = '!grid w-full !gap-0.5 !p-0.5 !bg-sunken !border-base !rounded-sm'
-const SEGMENT_ITEM = '!text-sm !leading-inherit !rounded-xs'
-const SEGMENT_INDICATOR = '!rounded-xs !bg-active !border-strong !shadow-none'
-
 export function SegmentField(props: FieldProps & {options: readonly Option[]}): JSX.Element {
   const [local] = splitProps(props, ['label', 'hint', 'lock', 'options'])
   const field = useFieldContext<string>()
   return (
     <FieldRow label={local.label} hint={local.hint} lock={local.lock} layout="stack">
       <SegmentGroup.Root
-        class={SEGMENT_ROOT}
+        class="w-full"
         aria-label={local.label}
-        style={{'grid-template-columns': `repeat(${local.options.length}, minmax(0, 1fr))`}}
         name={field().name}
         value={field().state.value}
         readOnly={Boolean(local.lock)}
@@ -37,10 +32,10 @@ export function SegmentField(props: FieldProps & {options: readonly Option[]}): 
           if (details.value) field().handleChange(details.value)
         }}
       >
-        <SegmentGroup.Indicator class={SEGMENT_INDICATOR} />
+        <SegmentGroup.Indicator />
         <For each={local.options}>
           {(option) => (
-            <SegmentGroup.Item class={SEGMENT_ITEM} value={option.value}>
+            <SegmentGroup.Item value={option.value}>
               <SegmentGroup.ItemText>{option.label}</SegmentGroup.ItemText>
               <SegmentGroup.ItemControl />
               <SegmentGroup.ItemHiddenInput />
