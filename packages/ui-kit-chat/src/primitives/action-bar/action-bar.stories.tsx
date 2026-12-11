@@ -87,7 +87,7 @@ export const GatedActionsLightUpWithHandlers: Story = {
   },
 }
 
-const FLOAT_VISIBILITY = 'opacity-0 data-active-true:opacity-100'
+const FLOAT_VISIBILITY = 'opacity-0 data-[active=true]:opacity-100'
 
 function FloatBar(): JSX.Element {
   return (

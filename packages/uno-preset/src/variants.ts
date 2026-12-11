@@ -1,15 +1,5 @@
 import type {VariantObject} from 'unocss'
 
-const IN_THREAD = 'in-thread:'
-
-export const inThread: VariantObject = {
-  name: 'in-thread',
-  match: (matcher) =>
-    matcher.startsWith(IN_THREAD)
-      ? {matcher: matcher.slice(IN_THREAD.length), selector: (selector) => `[data-thread-list] ${selector}`}
-      : undefined,
-}
-
 function mediaVariant(name: string, query: string): VariantObject {
   const prefix = `${name}:`
   return {
@@ -42,7 +32,6 @@ const SVG = 'svg:'
 
 export const deviceVariants: VariantObject[] = [
   mediaVariant('touch', '(hover: none)'),
-  mediaVariant('can-hover', '(hover: hover)'),
   mediaVariant('pointer-fine', '(hover: hover) and (pointer: fine)'),
   {
     name: 'svg',
@@ -61,9 +50,6 @@ export const dataStates = {
   pending: 'state="pending"',
   vertical: 'orientation="vertical"',
   horizontal: 'orientation="horizontal"',
-  floating: 'floating="true"',
-  autohide: 'autohide="true"',
-  'active-true': 'active="true"',
   disabled: 'disabled',
   readonly: 'readonly',
   highlighted: 'highlighted',
@@ -72,12 +58,8 @@ export const dataStates = {
   focus: 'focus',
   'focus-visible': 'focus-visible',
   recording: 'recording',
-  shown: 'shown',
   acting: 'acting',
   empty: 'empty',
-  'code-header': 'code-header',
-  'code-corner': 'code-corner',
-  'code-surface': 'code-surface',
 }
 
 export const ariaStates = {

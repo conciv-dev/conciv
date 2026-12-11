@@ -80,13 +80,13 @@ const PROMPT_FONT = 'font-mono text-md leading-chat'
 const PROMPT_SLOT = 'min-w-0 shrink-4 flex items-center gap-1.5 min-h-7 select-none'
 const PROMPT = `gap-1.5 min-w-0 min-h-7 overflow-hidden px-1.5 rounded-sm hover:bg-active data-open:bg-active ${PROMPT_FONT}`
 const PROMPT_MODEL =
-  'text-cap-box min-w-0 max-w-16 @narrow:max-w-32ch truncate color-faint anim-word-in tracking-tighter word-spacing-tight'
+  'text-cap-box min-w-0 max-w-16 @narrow:max-w-32ch truncate color-faint animate-chat-word-in animate-duration-200 animate-ease-out motion-reduce:animate-none tracking-tighter [word-spacing:-0.3em]'
 const PROMPT_GLYPH = 'color-primary'
 const PILL_NAME = 'text-cap-box min-w-0 truncate'
 const PILL_STACK = 'grid grid-cols-1 min-w-0'
 const PILL_LAYER = 'col-start-1 row-start-1 inline-flex items-center gap-1 min-w-0'
 const PILL_GHOST = `${PILL_LAYER} invisible`
-const PILL_GHOST_NAME = `${PILL_NAME} before:content-data-label`
+const PILL_GHOST_NAME = `${PILL_NAME} before:content-[attr(data-label)]`
 const PILL_STATES = [PILL_LOADING, PILL_FAILED, PILL_EMPTY]
 const FAILED_ICON = 'color-faint shrink-0 size-3.5 block'
 const BARS = 'shrink-0 inline-flex items-end gap-0.5 h-0.75em'
@@ -95,7 +95,7 @@ const BAR =
 const BAR_STEP_MS = 45
 const BAR_ON = `${BAR} border-current color-faint`
 const BAR_OFF = `${BAR} border-strong`
-const CONTENT = 'w-80 max-w-available p-1 font-sans'
+const CONTENT = 'w-80 [max-width:var(--available-width)] p-1 font-sans'
 const SEARCH_ROW = 'flex items-center gap-2 px-2.5 pb-1 border-b border-base color-faint'
 const SEARCH_INPUT =
   'flex-1 min-w-0 pad-optical-2 bg-transparent border-none text-md color-base placeholder:color-faint focus:outline-none'

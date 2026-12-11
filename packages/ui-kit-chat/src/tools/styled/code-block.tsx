@@ -47,20 +47,20 @@ function PlainCode(props: {class: string; text: string}): JSX.Element {
 
 export const SUNKEN_SURFACE = 'bg-sunken border border-base rounded-sm'
 
-const PAINTLESS_HIGHLIGHT = 'shiki-paintless'
+export const PAINTLESS_HIGHLIGHT = '[--shiki-background:transparent]'
 
-const NO_GAPS = 'diffs-gap-0'
-const HEADED_GAP = 'diffs-gap-block-2'
+const NO_GAPS = '[--diffs-gap-block:0rem] [--diffs-gap-inline:0rem]'
+const HEADED_GAP = '[--diffs-gap-block:0.5rem]'
 
 const BOX_BASE = 'relative block w-full min-w-0 overflow-hidden border rounded-sm'
-const BOX = `${BOX_BASE} bg-sunken clamp-fade-from-chat-sunken`
-const BOX_FOLD = `${BOX_BASE} clamp-fade-from-chat-fill`
+const BOX = `${BOX_BASE} bg-sunken [--clamp-fade-from:var(--chat-sunken)]`
+const BOX_FOLD = `${BOX_BASE} [--clamp-fade-from:var(--chat-fill)]`
 const BOX_TONE: Record<CodeBlockTone, string> = {
   normal: 'border-base',
   error: 'border-transparent',
 }
-const VIEWPORT = `relative min-w-0 overflow-hidden ${NO_GAPS} peer-data-code-corner:pe-14 peer-data-code-header:diffs-gap-2`
-const VIEWPORT_UNDER_HEADER = 'relative min-w-0 overflow-hidden diffs-gap-2 border-t border-base'
+const VIEWPORT = `relative min-w-0 overflow-hidden ${NO_GAPS} peer-data-[code-corner]:pe-14 peer-data-[code-header]:[--diffs-gap-block:0.5rem] peer-data-[code-header]:[--diffs-gap-inline:0.5rem]`
+const VIEWPORT_UNDER_HEADER = `relative min-w-0 overflow-hidden ${HEADED_GAP} [--diffs-gap-inline:0.5rem] border-t border-base`
 const CORNER_ACTIONS = 'peer absolute top-1 end-1 z-2 flex items-center gap-0.5'
 const HEADER_ACTIONS = 'flex flex-none items-center gap-0.5'
 const ACTION_BUTTON = 'shrink-0'
@@ -88,7 +88,7 @@ const CODE_TEXT_SIZE = {
 }
 
 const CAP: Record<'headed' | 'plain', Record<TraceClampSize, string>> = {
-  headed: {default: 'max-h-headed-11lh', tall: 'max-h-headed-17lh'},
+  headed: {default: '[max-height:calc(2.5rem_+_11lh)]', tall: '[max-height:calc(2.5rem_+_17lh)]'},
   plain: {default: 'max-h-11lh', tall: 'max-h-17lh'},
 }
 

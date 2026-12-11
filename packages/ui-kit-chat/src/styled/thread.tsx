@@ -92,7 +92,7 @@ import {outsideTag} from '../tools/styled/tool-call-card.js'
 import {Trace, type TraceBranch, type TraceItem, type TraceJoin} from './trace/trace.js'
 import {TraceRunRow} from './trace/trace-row.js'
 import {TraceBodyFrame} from './trace/output-block.js'
-import {RAIL_CARD_ELBOW, RAIL_CARD_HEAD, RAIL_CARD_TEE} from './trace/rail.js'
+import {GLIDE_AREA, RAIL_CARD_ELBOW, RAIL_CARD_HEAD, RAIL_CARD_TEE} from './trace-classes.js'
 import {AssistantActionBar} from './action-bar.js'
 import {FOCUS} from './classes.js'
 
@@ -692,10 +692,10 @@ function ThreadRoot(props: ThreadRootProps): JSX.Element {
   )
 }
 
-const THREAD_COLUMN_CONTENT = `${THREAD_COLUMN_CLASS} relative trace-glide-area flex grow shrink-0 flex-col gap-chat-turn`
+const THREAD_COLUMN_CONTENT = `${THREAD_COLUMN_CLASS} relative ${GLIDE_AREA} flex grow shrink-0 flex-col [gap:var(--chat-turn-gap)]`
 
 const LATEST_STRIP =
-  'absolute inset-inline-0 bottom-1.5 flex justify-center pointer-events-none opacity-0 translate-y-1 trans-tf-op motion-reduce:transition-none data-shown:opacity-100 data-shown:translate-y-0'
+  'absolute inset-inline-0 bottom-1.5 flex justify-center pointer-events-none opacity-0 translate-y-1 [transition:transform_200ms_var(--chat-ease),opacity_120ms_var(--chat-ease)] motion-reduce:transition-none data-[shown]:opacity-100 data-[shown]:translate-y-0'
 
 const LATEST_CHIP = `pointer-events-auto font-mono text-xs leading-none uppercase tracking-widest pad-optical-1.75 rounded-xs inline-flex cursor-pointer bg-base border border-base color-muted trans-cbb motion-reduce:transition-none items-center hover:border-base hover:color-base ${FOCUS}`
 

@@ -66,7 +66,7 @@ function CopyButton(props: {buttonProps: JSX.ButtonHTMLAttributes<HTMLButtonElem
 }
 
 const AUTOHIDE_VISIBILITY =
-  'transition-opacity duration-110 ease-out motion-reduce:transition-none data-autohide:opacity-0 data-autohide:pointer-events-none data-autohide:data-active-true:opacity-100 data-autohide:data-active-true:pointer-events-auto data-autohide:focus-within:opacity-100 data-autohide:focus-within:pointer-events-auto'
+  'transition-opacity duration-110 ease-out motion-reduce:transition-none data-[autohide=true]:opacity-0 data-[autohide=true]:pointer-events-none data-[autohide=true]:data-[active=true]:opacity-100 data-[autohide=true]:data-[active=true]:pointer-events-auto data-[autohide=true]:focus-within:opacity-100 data-[autohide=true]:focus-within:pointer-events-auto'
 
 const ASSISTANT_BAR_CLASS = `flex gap-0.5 pointer-events-auto ${AUTOHIDE_VISIBILITY}`
 
@@ -138,7 +138,7 @@ export function UserActionBar(): JSX.Element {
       autohideFloat="always"
       role="toolbar"
       aria-label="Message actions"
-      class={`flex flex-col pointer-events-auto items-end data-floating:bottom-0 data-floating:right-0 data-floating:absolute ${AUTOHIDE_VISIBILITY}`}
+      class={`flex flex-col pointer-events-auto items-end data-[floating=true]:bottom-0 data-[floating=true]:right-0 data-[floating=true]:absolute ${AUTOHIDE_VISIBILITY}`}
     >
       <TooltipIconButtonSlot id={editId} tooltip="Edit" size="xs">
         {(triggerProps) => (

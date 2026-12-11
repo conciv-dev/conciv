@@ -4,6 +4,8 @@ import {makeResizeObserver} from '@solid-primitives/resize-observer'
 import {transitionGlide, type GlideEffect, type GlideEvent, type GlideState} from './row-glide-machine.js'
 
 const ROW = 'button[data-rail-line]:not(:disabled)'
+const GLIDE =
+  'absolute top-0 left-0 rounded-sm bg-primary-soft opacity-0 pointer-events-none [transition-property:opacity] duration-200 ease-expo motion-safe:[transition-property:translate,width,height,opacity]'
 const NEAREST = `${ROW}, [data-row-body], [data-rail-line], [data-trace]`
 
 const GlideAreaContext = createContext(false)
@@ -100,7 +102,7 @@ export function RowGlide(): JSX.Element {
     const area = block?.parentElement
     if (area && block) followRows(area, block)
   })
-  return <div ref={(element) => (block = element)} aria-hidden="true" class="trace-glide" />
+  return <div ref={(element) => (block = element)} aria-hidden="true" class={GLIDE} />
 }
 
 export function GlideArea(props: ParentProps): JSX.Element {

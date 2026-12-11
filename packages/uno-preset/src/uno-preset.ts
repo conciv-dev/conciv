@@ -15,12 +15,8 @@ import {jsonTree} from './json-tree.js'
 import {densityRules} from './density.js'
 import {insetRules} from './inset.js'
 import {gutterRules} from './gutter.js'
-import {inThread, litRuler, deviceVariants} from './variants.js'
+import {litRuler, deviceVariants} from './variants.js'
 import {opticalRules} from './optical.js'
-import {columnRules} from './column.js'
-import {codeSurfaceRules} from './code-surface.js'
-import {trace} from './trace.js'
-import {chat, chatRules} from './chat.js'
 import {loaderAnglePreflight} from './loader.js'
 import {blocklist} from './blocklist.js'
 
@@ -108,17 +104,8 @@ export function presetConciv(options: PresetConcivOptions = {}): Preset<Theme> {
     name: '@internal/uno-preset',
 
     presets: [presetWind4({preflights: {reset: false, theme: !plugin}, variablePrefix, dark: 'class'}), typography],
-    rules: [
-      jsonTree,
-      ...densityRules,
-      ...insetRules,
-      ...gutterRules,
-      ...opticalRules,
-      ...columnRules,
-      ...codeSurfaceRules,
-      ...chatRules,
-    ],
-    variants: [inThread, litRuler, ...deviceVariants],
+    rules: [jsonTree, ...densityRules, ...insetRules, ...gutterRules, ...opticalRules],
+    variants: [litRuler, ...deviceVariants],
     preflights: plugin ? [] : [loaderAnglePreflight],
     separators: [':'],
     postprocess: (util) => ({...util, noMerge: true}),
@@ -131,9 +118,7 @@ export function presetConciv(options: PresetConcivOptions = {}): Preset<Theme> {
       ...motion,
       ...effects,
       ...shadows,
-      ...trace,
       ...fab,
-      ...chat,
     },
   }
 }

@@ -116,7 +116,7 @@ function MermaidDiagram(props: {code: string}): JSX.Element {
 
 const NO_LINK_PREFIXES: string[] = []
 
-const PROSE = 'prose-chat code-surface-gap-2'
+const PROSE = 'prose-chat [&>[data-code-surface]]:[margin-block:calc(var(--spacing)_*_2)]'
 
 function RenderedFenceContent(props: {language: string; code: string; fallback: () => void}): JSX.Element {
   const markdown = useMarkdown()
