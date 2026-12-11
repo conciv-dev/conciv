@@ -169,7 +169,7 @@ const SUMMARY_BAR_TRACK = 'h-1 rounded-pill overflow-hidden bg-hover'
 const SUMMARY_BAR_FILL = 'h-full bg-primary'
 const SUMMARY_SEPARATOR = 'border-t border-solid border-base'
 const SUMMARY_ROW = 'flex justify-between items-baseline gap-2 text-xs leading-inherit'
-const SUMMARY_LABEL = 'font-mono text-2xs leading-inherit uppercase tracking-widest color-faint'
+const SUMMARY_LABEL = 'font-mono text-xs leading-inherit uppercase tracking-widest color-faint'
 const SUMMARY_VALUE = 'color-muted tabular-nums'
 const SUMMARY_COST_VALUE = 'color-base font-semibold tabular-nums'
 

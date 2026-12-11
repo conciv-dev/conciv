@@ -11,7 +11,7 @@ import type {Axis, PanelSize} from './size.js'
 import {BandFilter, bandFilter, type Band} from './band.js'
 import {shadowReach} from './bend.js'
 
-const PANEL_BASE = 'fixed flex flex-col color-base font-normal text-base leading-chat font-sans container-size'
+const PANEL_BASE = 'fixed flex flex-col color-base font-normal text-sm leading-normal font-sans container-size'
 const PANEL_CARD = 'bg-secondary border border-base rounded-xl shadow-lg'
 const PANEL_DOCKED: Record<TriggerEdge, string> = {
   left: 'bg-secondary border-e border-base shadow-lg rounded-none',

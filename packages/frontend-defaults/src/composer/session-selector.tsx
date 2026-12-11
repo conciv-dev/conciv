@@ -315,7 +315,7 @@ export function SessionSelector(props: {
       <Combobox.Control class="inline-flex min-w-0 max-w-full">
         <Combobox.Trigger
           focusable
-          class="group text-sm leading-inherit color-muted border border-transparent rounded-pill bg-transparent inline-flex pad-optical-1.5 min-w-0 cursor-pointer trans-cbb items-center hover:color-base aria-disabled:opacity-55 aria-disabled:cursor-not-allowed max-w-full font-mono"
+          class="group text-xs leading-inherit color-muted border border-transparent rounded-pill bg-transparent inline-flex pad-optical-1.5 min-w-0 cursor-pointer trans-cbb items-center hover:color-base aria-disabled:opacity-55 aria-disabled:cursor-not-allowed max-w-full font-mono"
           data-empty={canRename() ? undefined : ''}
           aria-label={`Session: ${triggerLabel()}`}
         >
@@ -343,7 +343,7 @@ export function SessionSelector(props: {
                 ref={(element) => {
                   input = element
                 }}
-                class="text-md leading-inherit color-base pad-optical-2 bg-transparent flex-1 min-w-0 border-none placeholder:color-faint focus:outline-none"
+                class="text-sm leading-inherit color-base pad-optical-2 bg-transparent flex-1 min-w-0 border-none placeholder:color-faint focus:outline-none"
                 placeholder="Search sessions…"
                 onPointerDown={(event) => event.stopPropagation()}
               />
@@ -388,7 +388,7 @@ export function SessionSelector(props: {
               <Switch.Control>
                 <Switch.Thumb />
               </Switch.Control>
-              <Switch.Label class="text-sm leading-inherit">All projects</Switch.Label>
+              <Switch.Label class="text-xs leading-inherit">All projects</Switch.Label>
               <Switch.HiddenInput />
             </Switch.Root>
           </search>
@@ -402,7 +402,7 @@ export function SessionSelector(props: {
           </Show>
           <Show when={shown().isError && !shown().isFetchNextPageError}>
             <div
-              class="text-sm leading-inherit color-faint px-optical-inset py-2.5 flex gap-2 items-center justify-between"
+              class="text-xs leading-inherit color-faint px-optical-inset py-2.5 flex gap-2 items-center justify-between"
               role="status"
             >
               <span class="block text-cap-box">Couldn't load sessions</span>
@@ -412,7 +412,7 @@ export function SessionSelector(props: {
             </div>
           </Show>
           <Show when={shown().isSuccess && sessionsLoaded().length === 0 && !shown().hasNextPage}>
-            <div class="text-sm leading-inherit color-faint px-optical-inset py-2.5" role="status">
+            <div class="text-xs leading-inherit color-faint px-optical-inset py-2.5" role="status">
               <span class="block text-cap-box">{search() ? 'No sessions match' : 'No other sessions yet'}</span>
             </div>
           </Show>
@@ -436,7 +436,7 @@ export function SessionSelector(props: {
                         when={shown().isFetchNextPageError}
                         fallback={
                           <div
-                            class="text-sm leading-inherit color-faint px-optical-inset flex gap-2 min-h-11 items-center"
+                            class="text-xs leading-inherit color-faint px-optical-inset flex gap-2 min-h-11 items-center"
                             role="status"
                             aria-busy="true"
                           >
@@ -449,7 +449,7 @@ export function SessionSelector(props: {
                         }
                       >
                         <div
-                          class="text-sm leading-inherit color-faint px-optical-inset py-1.5 flex gap-2 items-center justify-between"
+                          class="text-xs leading-inherit color-faint px-optical-inset py-1.5 flex gap-2 items-center justify-between"
                           role="status"
                         >
                           <span class="block text-cap-box">Couldn't load more sessions</span>
@@ -554,7 +554,7 @@ function SessionOption(props: {session: PickerSession; suffix: string; copied: s
         </TruncatedText>
         <Show when={excerpt()}>
           {(text) => (
-            <div id={excerptId} class="text-sm color-muted leading-4 max-h-12 overflow-hidden mask-fade-bottom">
+            <div id={excerptId} class="text-xs color-muted leading-4 max-h-12 overflow-hidden mask-fade-bottom">
               <Markdown content={text()} compact highlight={readMatched(props.session)} />
             </div>
           )}

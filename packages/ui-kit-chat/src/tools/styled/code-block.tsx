@@ -79,12 +79,12 @@ const STANDALONE_LINE = `overflow-auto whitespace-nowrap ${NO_GAPS}`
 
 const TEXT_SIZE = {
   xs: 'text-xs leading-chat-gutter',
-  sm: 'text-sm',
+  sm: 'text-xs',
 }
 
 const CODE_TEXT_SIZE = {
   xs: TEXT_SIZE.xs,
-  sm: 'text-sm leading-5',
+  sm: 'text-xs leading-5',
 }
 
 const CAP: Record<'headed' | 'plain', Record<TraceClampSize, string>> = {

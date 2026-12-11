@@ -50,7 +50,7 @@ const LEVEL_QUIET = `${LEVEL} color-faint`
 const LEVEL_DANGER = `${LEVEL} color-error`
 const TIME = 'text-cap-box text-xs leading-inherit flex-none color-faint font-mono tabular-nums'
 const TEXT =
-  'text-cap-box text-sm leading-inherit flex-1 min-w-0 whitespace-pre-wrap color-base font-mono wrap-anywhere'
+  'text-cap-box text-xs leading-inherit flex-1 min-w-0 whitespace-pre-wrap color-base font-mono wrap-anywhere'
 const TEXT_DANGER = `text-cap-box ${DANGER_TEXT_CLASS} flex-1 min-w-0 wrap-anywhere`
 
 const ERROR_LEVELS: readonly string[] = ['error', 'uncaught', 'unhandled']
@@ -123,7 +123,7 @@ const [SingleEffect, EffectList] = pageOperation('effect').output.options
 const EFFECT_NAME_KEYS: readonly string[] = ['effect']
 
 const EFFECT_LIST = 'p-0 list-none flex flex-col gap-1.5'
-const ROW = 'text-sm leading-inherit flex gap-2 items-center'
+const ROW = 'text-xs leading-inherit flex gap-2 items-center'
 const EFFECT_NAME = 'color-base font-mono min-w-0 wrap-anywhere'
 const DESCRIPTION = 'text-xs leading-inherit flex-1 min-w-0 color-faint'
 const STATE = 'text-xs leading-inherit flex-none color-muted'
@@ -200,7 +200,7 @@ const TrackPayload: z.ZodType<Pick<TrackReport, 'components' | 'note'>> = z.loos
   note: z.string().optional(),
 })
 
-const HEADLINE = 'text-sm leading-inherit flex flex-wrap gap-x-2 gap-y-0.5 items-baseline'
+const HEADLINE = 'text-xs leading-inherit flex flex-wrap gap-x-2 gap-y-0.5 items-baseline'
 const COMPONENT_NAME = 'color-base font-mono min-w-0 wrap-anywhere'
 const SOURCE_LOCATION = 'text-xs leading-inherit color-faint font-mono min-w-0 wrap-anywhere'
 

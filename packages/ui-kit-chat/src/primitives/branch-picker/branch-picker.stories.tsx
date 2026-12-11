@@ -8,7 +8,7 @@ type Story = StoryObj
 
 export const InertSingleBranch: Story = {
   render: () => (
-    <BranchPicker.Root class="text-sm color-muted flex gap-1 items-center">
+    <BranchPicker.Root class="text-xs color-muted flex gap-1 items-center">
       <BranchPicker.Previous class="px-1 disabled:opacity-40">‹</BranchPicker.Previous>
       <span>
         <BranchPicker.Number /> / <BranchPicker.Count />

@@ -15,7 +15,7 @@ const ACTUAL_BUTTON = `flex items-center justify-center gap-1.5 mx-auto w-max bo
 const FIT_IMAGE = 'block w-auto h-auto max-w-full max-h-[calc(100dvh-8rem)]'
 const ACTUAL_IMAGE = 'block w-auto h-auto max-w-none'
 const FOOTER = 'flex justify-end'
-const FAILED = 'color-error text-sm break-words'
+const FAILED = 'color-error text-xs break-words'
 
 function ZoomButton(props: JSX.ButtonHTMLAttributes<HTMLButtonElement>): JSX.Element {
   const [local, rest] = splitProps(props, ['id', 'disabled', 'onClick'])

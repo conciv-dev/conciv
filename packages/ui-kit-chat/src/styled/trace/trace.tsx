@@ -28,7 +28,7 @@ const HEADER_ROW = `${TRACE_LINE} ${TRACE_CONTENT_INDENT} ${FOLD_ROW}`
 const ARM =
   'absolute inset-y-0 start-0 box-content w-0 ps-[var(--chat-trace-content)] pointer-events-none before:content-empty before:absolute before:top-1/2 before:start-[var(--chat-trace-gutter)] before:end-0 before:h-0 before:border-t before:border-solid before:border-strong'
 const HEADER_LABEL = `${TRACE_MICROLABEL} ${TRACE_LABEL_COLUMN} color-faint`
-const SUMMARY = 'text-cap-box flex-1 min-w-0 truncate text-md leading-none font-sans color-base'
+const SUMMARY = 'text-cap-box flex-1 min-w-0 truncate text-sm leading-none font-sans color-base'
 const COMPACT_LINE = 'text-cap-box flex-1 min-w-0 truncate text-xs leading-none font-mono color-faint'
 const ROOT = `relative ${FOLD_STACK}`
 const AREA_ROOT = `${ROOT} ${GLIDE_AREA}`

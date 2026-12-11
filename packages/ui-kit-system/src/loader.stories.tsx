@@ -83,7 +83,7 @@ export const Bare: Story = {
       <Loader.Root size="sm" bare translations={{value: () => 'Installing the plugin'}}>
         <Loader.Indicator class="size-3.5" />
       </Loader.Root>
-      <span class="text-sm">Installing the plugin</span>
+      <span class="text-xs">Installing the plugin</span>
     </div>
   ),
 }

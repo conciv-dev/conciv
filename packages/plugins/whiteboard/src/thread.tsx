@@ -57,7 +57,7 @@ function PartRunView(props: {run: PartRun}): JSX.Element {
   return (
     <Show when={segments()} fallback={<BlockPart part={block()} />}>
       {(inline) => (
-        <p class="text-sm color-base leading-snug whitespace-pre-wrap">
+        <p class="text-xs color-base leading-snug whitespace-pre-wrap">
           <For each={inline()}>{(segment) => <Segment segment={segment} />}</For>
         </p>
       )}
@@ -75,7 +75,7 @@ function CommentEntry(props: {comment: CommentRow}): JSX.Element {
     <article class="py-2 border-t border-base flex flex-col gap-1 first:border-t-0">
       <div class="flex gap-2 items-center">
         <ui.Avatar name={model.displayName(props.comment)} src={props.comment.authorAvatar ?? undefined} />
-        <span class="text-cap-box text-sm color-base font-medium truncate">{model.displayName(props.comment)}</span>
+        <span class="text-cap-box text-xs color-base font-medium truncate">{model.displayName(props.comment)}</span>
         <span class="text-cap-box text-xs color-faint shrink-0">
           <ui.RelativeTime value={new Date(props.comment.createdAt)} />
         </span>

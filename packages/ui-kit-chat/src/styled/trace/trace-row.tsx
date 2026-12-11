@@ -9,7 +9,7 @@ import {Chip} from '../../tools/styled/chip.js'
 import {Icon, type IconProps} from '../../icons/icon.js'
 import {RAIL_MARK, RAIL_RESET} from '../trace-classes.js'
 
-export const TRACE_MICROLABEL = 'text-cap-box uppercase text-2xs leading-none tracking-widest font-mono flex-none'
+export const TRACE_MICROLABEL = 'text-cap-box uppercase text-xs leading-none tracking-widest font-mono flex-none'
 export const TRACE_LINE = `relative flex items-center gap-2 min-w-0 py-1.5 ${RAIL_MARK}`
 export const TRACE_INDENT = 'ps-chat-gutter'
 const TRACE_END = 'pe-2'
@@ -24,8 +24,8 @@ const MARK = 'text-cap-box select-none flex-none w-[var(--chat-mark)] text-cente
 const LABEL = `${TRACE_MICROLABEL} ${TRACE_LABEL_COLUMN} color-faint`
 const RUN_LABEL = `${TRACE_MICROLABEL} ${TRACE_LABEL_COLUMN} color-primary`
 const LEAD_ICON = 'flex-none color-faint'
-const TARGET = 'text-cap-box flex-1 min-w-0 truncate text-sm leading-none font-mono color-base'
-const RUN_TEXT = 'text-cap-box flex-1 min-w-0 truncate text-md leading-none font-sans color-muted'
+const TARGET = 'text-cap-box flex-1 min-w-0 truncate text-xs leading-none font-mono color-base'
+const RUN_TEXT = 'text-cap-box flex-1 min-w-0 truncate text-sm leading-none font-sans color-muted'
 const TAIL = 'flex-none ms-auto flex items-center gap-2'
 const META_SLOT = 'flex-none flex justify-end min-w-20 max-w-1/2 empty:hidden'
 const META = 'text-cap-box min-w-0 truncate text-xs leading-none font-mono'

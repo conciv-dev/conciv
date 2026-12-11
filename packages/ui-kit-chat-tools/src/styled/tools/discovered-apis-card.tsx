@@ -40,7 +40,7 @@ function ChipCloud(props: {tools: CatalogEntryValue[]}): JSX.Element {
 function ApiStub(props: {detail: CatalogDetailValue}): JSX.Element {
   return (
     <div class="flex flex-col gap-1.5 min-w-0">
-      <span class="text-sm color-muted">{props.detail.description}</span>
+      <span class="text-xs color-muted">{props.detail.description}</span>
       <Markdown content={`\`\`\`ts\n${props.detail.typeStub}\n\`\`\``} />
     </div>
   )

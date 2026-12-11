@@ -11,11 +11,11 @@ const LAYOUT = {
   stack: 'flex-col gap-2',
 }
 const HEAD = 'flex flex-col gap-0.5 flex-1 min-w-0'
-const LABEL = 'inline-flex items-center gap-2 p-0 text-md leading-snug font-medium color-base data-disabled:color-muted'
-const HELP = 'text-sm leading-snug color-muted'
-const ERROR = 'flex items-start gap-1.5 text-sm leading-snug color-error'
+const LABEL = 'inline-flex items-center gap-2 p-0 text-sm leading-snug font-medium color-base data-disabled:color-muted'
+const HELP = 'text-xs leading-snug color-muted'
+const ERROR = 'flex items-start gap-1.5 text-xs leading-snug color-error'
 const ICON = 'icon-line shrink-0'
-const BASELINE_CENTRE = String.raw`before:content-['\200b'] before:w-0 before:self-center before:text-md before:leading-snug`
+const BASELINE_CENTRE = String.raw`before:content-['\200b'] before:w-0 before:self-center before:text-sm before:leading-snug`
 const CONTROL = {
   row: `flex items-center shrink-0 justify-end ${BASELINE_CENTRE}`,
   stack: 'flex flex-col gap-1 min-w-0',

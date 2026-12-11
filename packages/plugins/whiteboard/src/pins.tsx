@@ -23,7 +23,7 @@ function DragPrompt(props: DragPromptProps): JSX.Element {
       onOpenChange={(open) => open || props.onCancel()}
       label="Pin drift"
     >
-      <div class="optical-inset-1 text-sm leading-5 flex flex-col min-w-45 pointer-events-auto">
+      <div class="optical-inset-1 text-xs leading-5 flex flex-col min-w-45 pointer-events-auto">
         <Show when={props.source}>
           {(source) => (
             <h2 class="px-optical-inset text-xs color-muted font-mono py-0.5">
@@ -63,7 +63,7 @@ const UNREAD_HALO = 'absolute -top-1.5 -right-1.5 size-3.5 rounded-pill bg-base 
 const UNREAD_DOT = 'block size-full rounded-pill bg-primary'
 
 const ANCHOR_TAG =
-  'font-mono text-2xs color-muted bg-base border border-base rounded-sm pad-optical-0.5 whitespace-nowrap'
+  'font-mono text-xs color-muted bg-base border border-base rounded-sm pad-optical-0.5 whitespace-nowrap'
 
 const AnchorLine = z.object({source: z.object({line: z.number().nullable().optional()})})
 

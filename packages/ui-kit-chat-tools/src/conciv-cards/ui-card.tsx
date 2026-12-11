@@ -38,11 +38,11 @@ const LABEL: Record<UiInput['kind'], string> = {
 }
 
 const CONTAINER = 'w-full min-w-0 overflow-hidden rounded-sm border border-base'
-const HEADER = 'flex items-center pad-optical-2.5 text-md border-b border-base'
-const MICROLABEL = 'text-cap-box uppercase text-2xs leading-none tracking-chat-caps font-mono flex-none color-faint'
-const HEADER_TITLE = 'text-cap-box min-w-0 flex-1 truncate text-md color-muted font-medium'
+const HEADER = 'flex items-center pad-optical-2.5 text-sm border-b border-base'
+const MICROLABEL = 'text-cap-box uppercase text-xs leading-none tracking-widest font-mono flex-none color-faint'
+const HEADER_TITLE = 'text-cap-box min-w-0 flex-1 truncate text-sm color-muted font-medium'
 const BODY = 'flex flex-col gap-2.5 px-3 py-2.5'
-const QUESTION = 'text-md color-base font-semibold'
+const QUESTION = 'text-sm color-base font-semibold'
 const SENT = 'text-xs leading-normal color-faint'
 const CHOICE = 'min-h-11 flex-auto'
 const ACTION = 'min-h-11 flex-1'

@@ -32,7 +32,7 @@ const BACK_TO_SEARCH = 'Alt+ArrowLeft'
 const CLOSE = 'Escape'
 const RESUME_TOOLTIPS = {idle: 'Copy resume command', copied: 'Copied', failed: 'Copy failed'}
 const FROM_THE_INPUT = {enableOnFormTags: true, preventDefault: true}
-const FAILED = 'flex items-center pad-optical-2 color-error text-sm leading-inherit'
+const FAILED = 'flex items-center pad-optical-2 color-error text-xs leading-inherit'
 const EARLIER = 'absolute inset-inline-0 top-0 z-earlier-messages flex flex-col gap-2 px-5 py-2.5 bg-base'
 
 export function SessionPreview(props: {
@@ -91,7 +91,7 @@ function PreviewBody(props: {target: PreviewTarget; input: () => HTMLElement | n
   })
   return (
     <div class="flex flex-col h-90 min-h-0 anim-combo">
-      <header class="text-md leading-inherit pad-optical-2.5 border-b border-base flex min-w-0 items-center">
+      <header class="text-sm leading-inherit pad-optical-2.5 border-b border-base flex min-w-0 items-center">
         <Popover.Title class="text-cap-box color-base font-medium flex-1 min-w-0">
           <span class="sr-only">Preview of </span>
           <TruncatedText text={props.target.title} />

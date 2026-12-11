@@ -89,7 +89,7 @@ const MUTED_ICON = 'shrink-0 color-faint'
 const MENU_CONTENT = 'w-max max-w-viewport-inset'
 
 const COLLAPSIBLE_TRIGGER =
-  'text-sm leading-inherit color-faint w-fit cursor-pointer focus-ring trans-color-bg hover:color-muted'
+  'text-xs leading-inherit color-faint w-fit cursor-pointer focus-ring trans-color-bg hover:color-muted'
 
 const subtitleTone = {
   default: '',

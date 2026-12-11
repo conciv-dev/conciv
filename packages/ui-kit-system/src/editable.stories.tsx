@@ -13,7 +13,7 @@ const TRIGGER =
 function Demo() {
   return (
     <Editable.Root
-      class="text-base color-base font-sans flex gap-1 w-60 items-center"
+      class="text-sm color-base font-sans flex gap-1 w-60 items-center"
       defaultValue="Session title"
       activationMode="none"
       translations={{edit: 'Rename', input: 'Title'}}

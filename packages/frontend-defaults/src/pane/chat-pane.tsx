@@ -95,7 +95,7 @@ import {Button, Empty} from '@conciv/ui-kit-system'
 const STARTERS = ['Explain this page', 'Change the primary color', "Why doesn't this layout fit?"]
 const CONNECT_HEADLINE = 'Agent connected. It’s driving this page from your machine.'
 const DEFAULT_HEADLINE = 'How can I help you today?'
-const STARTER = 'font-sans text-md leading-5 pad-optical-1.5 rounded-pill anim-rise'
+const STARTER = 'font-sans text-sm leading-5 pad-optical-1.5 rounded-pill anim-rise'
 
 function EmptyState(props: {onStarter: (text: string) => void}): JSX.Element {
   const arrivedFromConnect = useArrivedFromConnect()
@@ -152,7 +152,7 @@ function makeToolViewCtx(deps: ToolViewCtxDeps): ToolViewCtx {
 
 const OVERLAY = 'absolute inset-inline-0 top-0 z-earlier-messages flex flex-col gap-2 px-chat-inset py-2.5 bg-secondary'
 const DEFERRED = 'anim-msg animate-delay-200 animate-fill-mode-backwards'
-const FAILED = 'flex items-center gap-2 color-error text-sm leading-inherit'
+const FAILED = 'flex items-center gap-2 color-error text-xs leading-inherit'
 
 function createOlderMessages(sessionId: string, chat: ChatSession) {
   const load = useMutation(() => ({
@@ -328,7 +328,7 @@ const HEADER_SLOT =
   'flex flex-row flex-wrap items-center gap-x-2 shrink-0 min-w-0 ps-chat-inset pe-chat-inset py-2 empty:hidden'
 const THINKING_TITLE = 'Thinking…'
 const RESPONDING_TITLE = 'Responding…'
-const HARNESS_LABEL = 'self-start ps-chat-gutter text-2xs leading-loose font-mono color-faint'
+const HARNESS_LABEL = 'self-start ps-chat-gutter text-xs leading-loose font-mono color-faint'
 const LOAD_FAILED = 'Couldn’t load this conversation'
 
 type ComposerApi = {

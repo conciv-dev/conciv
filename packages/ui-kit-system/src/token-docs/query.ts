@@ -1,4 +1,4 @@
-import {neutralColors, shadows, statusColors, statusTextColors, theme} from '@internal/uno-preset/theme'
+import {neutralColors, shadows, statusColors, statusTextColors, text, theme} from '@internal/uno-preset/theme'
 import {SKIN_ANCHOR_DOCS, TEXT_STEP_DOCS} from '../skin-contract.js'
 import {TOKENS} from '../tokens.js'
 
@@ -66,5 +66,5 @@ export const shadowRows = Object.entries(shadows).map(([name, value]) =>
 
 export const radiusRows = toRows(theme.radius, 'rounded')
 export const fontRows = toRows(theme.font, 'font')
-export const fontSizeRows = Object.entries(theme.text).map(([key, size]) => toRow(`text-${key}`, size.fontSize))
+export const fontSizeRows = Object.entries(text).map(([key, size]) => toRow(`text-${key}`, size.fontSize))
 export const easeRows = toRows(theme.ease, 'ease')

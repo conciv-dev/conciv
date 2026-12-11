@@ -9,7 +9,7 @@ type Story = StoryObj
 function Section(props: {title: string; children: JSX.Element}) {
   return (
     <section class="flex flex-col gap-2">
-      <h2 class="text-lg color-base font-medium">{props.title}</h2>
+      <h2 class="text-base color-base font-medium">{props.title}</h2>
       {props.children}
     </section>
   )
@@ -19,7 +19,7 @@ function Code(props: {children: string}) {
   return <code class="color-base font-mono">{props.children}</code>
 }
 
-const SENTENCE = 'text-base color-muted'
+const SENTENCE = 'text-sm color-muted'
 
 export const Page: Story = {
   decorators: [

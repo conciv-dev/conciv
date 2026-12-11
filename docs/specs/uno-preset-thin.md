@@ -36,17 +36,17 @@ is shared design. Everything single-use goes back to the component that uses it.
 rules, two preflights and a blocklist, in 10 files and 710 lines, and nothing per component. Ours ends the same way:
 `presetConciv()` next to `presetWind4()`, with these files and nothing else:
 
-| File                                          | Holds                                                                                              | antfu's counterpart                                    |
-| --------------------------------------------- | -------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
-| `uno-preset.ts`                               | `presetConciv()`, `pluginSheetConfig`, `buildPluginSheet`                                          | `index.ts`                                             |
-| `colors.ts`                                   | the class names of `design-tokens.md` ("Class names: antfu's vocabulary") mapped to `--chat-*`     | `shortcuts.ts` (text, surfaces, borders) + `colors.ts` |
-| `theme.ts`                                    | Wind4 keys pointed at our values: text sizes, radius, fonts, easings, durations, shadows, z layers | `options.ts`                                           |
-| `shortcuts.ts`                                | shared shortcuts (two packages or more)                                                            | `shortcuts.ts` (buttons, badges, type)                 |
-| `motion.ts`                                   | shared `trans-*` / `anim-*` and their keyframes                                                    | `shimmer.ts`                                           |
-| `rules.ts`                                    | shared rules: density, optical                                                                     | `rules.ts`, `patterns.ts`, `scroll-fade.ts`            |
-| `variants.ts`                                 | `touch`, `svg`, shared data/aria states                                                            | none                                                   |
-| `blocklist.ts`                                | the rules below                                                                                    | `blocklist.ts`                                         |
-| `build-shadow-css.ts`, `media.ts`, `panel.ts` | machinery and constants other packages import                                                      | none                                                   |
+| File                                          | Holds                                                                                          | antfu's counterpart                                    |
+| --------------------------------------------- | ---------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| `uno-preset.ts`                               | `presetConciv()`, `pluginSheetConfig`, `buildPluginSheet`                                      | `index.ts`                                             |
+| `colors.ts`                                   | the class names of `design-tokens.md` ("Class names: antfu's vocabulary") mapped to `--chat-*` | `shortcuts.ts` (text, surfaces, borders) + `colors.ts` |
+| `theme.ts`                                    | Wind4 keys pointed at our values: radius, fonts, easings, durations, shadows, z layers         | `options.ts`                                           |
+| `shortcuts.ts`                                | shared shortcuts (two packages or more)                                                        | `shortcuts.ts` (buttons, badges, type)                 |
+| `motion.ts`                                   | shared `trans-*` / `anim-*` and their keyframes                                                | `shimmer.ts`                                           |
+| `rules.ts`                                    | shared rules: density, optical                                                                 | `rules.ts`, `patterns.ts`, `scroll-fade.ts`            |
+| `variants.ts`                                 | `touch`, `svg`, shared data/aria states                                                        | none                                                   |
+| `blocklist.ts`                                | the rules below                                                                                | `blocklist.ts`                                         |
+| `build-shadow-css.ts`, `media.ts`, `panel.ts` | machinery and constants other packages import                                                  | none                                                   |
 
 ## No leftovers
 
@@ -68,7 +68,7 @@ When this spec is done, each of these holds, checked by Fable with the command b
 
 A thing stays in the preset only if it is one of these:
 
-1. **Theme**: the token mapping (`colors`, `radius`, `font`, `ease`, `duration`, `text`, `leading`, `tracking`,
+1. **Theme**: the token mapping (`colors`, `radius`, `font`, `ease`, `duration`, `leading`,
    `container`, `data`/`aria` state maps) and `@keyframes` that a theme `animation` entry needs.
 2. **Shared shortcuts**: used in two or more packages today. The audit found 32: `focus-ring`, `outline-focus`,
    `prose-chat`, `scrollbar-hidden`, `margin-reset`, `font-inherit-all`, `max-w-viewport-inset`, `press-scale`,
@@ -146,33 +146,33 @@ between the skin's steps.
 ### The theme only points Wind4's own names at our values
 
 A skin changes CSS variables and nothing else: colors, shadows, fonts, radii, easing, durations and the spacing step
-(`--chat-space`). The type sizes are not even skin-set; they are fixed values in `ui-kit-chat`'s `tokens.css`
-(`--chat-text-xs: 0.6875rem` …). So the preset's whole job for type, radius, fonts and motion is to say which value a
-class name means. It does that by overriding Wind4's own scale keys, the way Nuxt UI overrides Tailwind's `rounded-*`
+(`--chat-space`). Type is not skin-set at all: the widget has one type scale, preset-wind4's own `text-*` sizes,
+untouched, as `@antfu/design` does (maintainer, 2026-12-11). So the preset's whole job for radius, fonts and motion is
+to say which value a class name means. It does that by overriding Wind4's own scale keys, the way Nuxt UI overrides Tailwind's `rounded-*`
 with its `--radius-*`, instead of adding a parallel `chat-` scale:
 
-| Today                                                                                                 | After                                                                                                                                                                       |
-| ----------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `text-chat-micro`, `-xs`, `-sm`, `-md`, `-body`, `-lg`                                                | `text-2xs`, `text-xs`, `text-sm`, `text-md`, `text-base`, `text-lg`: Wind4's keys, set to our values (`md` is added)                                                        |
-| `text-chat-2xs` (10.5px, 6 files), `text-chat-base` (12.5px, 7 files), `text-chat-xl` (22px, 2 files) | The nearest step above; a site that visibly needs its own size writes a bracket, and the screenshot diff shows it                                                           |
-| `rounded-chat-*` (8 skin values)                                                                      | `rounded-xs`, `rounded-sm`, `rounded-lg`, `rounded-xl`, `rounded-pill` on 5 skin values `--chat-radius-<key>` (maintainer, 2026-12-10, devframe's way)                      |
-| `font-chat`, `font-chat-mono`, `font-chat-display`                                                    | `font-sans`, `font-mono`, `font-display`, pointed at the skin's fonts                                                                                                       |
-| `ease-chat*`, `duration-chat-*`                                                                       | `ease-out`, `ease-in-out`, `ease-expo` on the skin curves; durations are Wind4 numbers (`duration-120`, `-200`, `-300`), the duration variables go (maintainer, 2026-12-10) |
-| `leading-chat-tight` (1 file)                                                                         | Written at the call site                                                                                                                                                    |
+| Today                                                                 | After                                                                                                                                                                                                     |
+| --------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `text-chat-micro`, `-xs`, `-sm`, `-md`, `-body`, `-lg`, `-xl`         | Wind4's own `text-xs` (9.5, 11 and 12px), `text-sm` (13 and 14px), `text-base` (16px), `text-xl` (22px becomes 20px); no `--chat-text-*` variables, no named extras, no brackets (maintainer, 2026-12-11) |
+| `text-chat-2xs` (10.5px, 6 files), `text-chat-base` (12.5px, 7 files) | The same mapping by pixel size                                                                                                                                                                            |
+| `rounded-chat-*` (8 skin values)                                      | `rounded-xs`, `rounded-sm`, `rounded-lg`, `rounded-xl`, `rounded-pill` on 5 skin values `--chat-radius-<key>` (maintainer, 2026-12-10, devframe's way)                                                    |
+| `font-chat`, `font-chat-mono`, `font-chat-display`                    | `font-sans`, `font-mono`, `font-display`, pointed at the skin's fonts                                                                                                                                     |
+| `ease-chat*`, `duration-chat-*`                                       | `ease-out`, `ease-in-out`, `ease-expo` on the skin curves; durations are Wind4 numbers (`duration-120`, `-200`, `-300`), the duration variables go (maintainer, 2026-12-10)                               |
+| `leading-chat-tight` (1 file)                                         | Written at the call site                                                                                                                                                                                  |
 
 `prose-chat` is `@unocss/preset-typography` (66.13), configured. It stays, thinned: its `colorScheme` points each
 element at a token (the preset's defaults are its own grey steps), and its `cssExtend` keeps only what differs from the
 preset's built-in `sm` size, which is blog-sized (14px body, `1.14em` paragraph gaps, `h1` at `2.14em`) and too loose
 for a chat turn. The plan lists each override it keeps beside the built-in value it replaces.
 
-Kept as they are: `tracking-chat-caps`, `tracking-chat-tight` and `leading-chat-gutter` (shared across packages).
+`leading-chat` becomes `leading-normal`, `tracking-chat-caps` becomes `tracking-widest` and `tracking-chat-tight` goes (Wind4's nearest is `tracking-normal`, the default). `leading-chat-gutter` stays: it reads `--chat-trace-gutter`, which the narrow container swaps, so the trace rows keep the rail's alignment.
 
 Colors take antfu's class names (`bg-base`, `color-muted`, `bg-error`), set by `design-tokens.md` Tasks 5–10 before
 this spec starts; Wind4's palette names (`red-500`) are blocked by the closed color set.
 
 The exact key-to-value table is the plan's first task, with the old and new pixel value of every step side by side.
 
-File layout after: `uno-preset.ts`, `theme.ts` (colors, radius, fonts, type scale), `motion.ts` (easing, duration,
+File layout after: `uno-preset.ts`, `theme.ts` (colors, radius, fonts), `motion.ts` (easing, duration,
 keyframes, motion shortcuts, reduced-motion), `shortcuts.ts`, `rules.ts`, `variants.ts`, `blocklist.ts`,
 `build-shadow-css.ts`, `media.ts`, `panel.ts`. About ten files.
 

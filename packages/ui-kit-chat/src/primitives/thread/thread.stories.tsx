@@ -57,7 +57,7 @@ function ThreadHarness(props: {options: StoryConnectionOptions; expose: (chat: C
           tabIndex={0}
         >
           <Thread.Empty>
-            <div class="text-md color-faint">Ask anything to begin.</div>
+            <div class="text-sm color-faint">Ask anything to begin.</div>
           </Thread.Empty>
           <Thread.Messages components={{UserMessage, AssistantMessage}} />
         </Thread.Viewport>
@@ -110,7 +110,7 @@ const STARTERS: SuggestionData[] = [
 
 function StarterChip(): JSX.Element {
   return (
-    <Suggestion.Trigger send class="text-sm color-muted px-2 py-1 border border-base rounded-lg flex gap-1">
+    <Suggestion.Trigger send class="text-xs color-muted px-2 py-1 border border-base rounded-lg flex gap-1">
       <Suggestion.Title class="color-base" />
       <Suggestion.Description />
     </Suggestion.Trigger>

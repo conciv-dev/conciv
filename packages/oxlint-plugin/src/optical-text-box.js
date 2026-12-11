@@ -1,6 +1,6 @@
 const PADDING = /^p([tb])-(.+)$/
 const FIXED_HEIGHT = /^h-(\d+(\.\d+)?|\[.+\])$/
-const TEXT_SIZE = /^text-(\[\d.*\]|2xs|xs|sm|md|base|lg|\d?xl)$/
+const TEXT_SIZE = /^text-(\[\d.*\]|xs|sm|base|lg|\d?xl)$/
 
 function readClassProblem(text) {
   const tokens = text.split(/\s+/)

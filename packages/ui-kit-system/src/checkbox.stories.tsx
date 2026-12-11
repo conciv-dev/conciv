@@ -10,7 +10,7 @@ export default meta
 type Story = StoryObj
 
 const STACK = 'flex flex-col gap-5 w-120 max-w-full'
-const NOTE = 'text-sm color-muted'
+const NOTE = 'text-xs color-muted'
 const DAYS = [
   {value: 'mon', label: 'Monday'},
   {value: 'tue', label: 'Tuesday'},

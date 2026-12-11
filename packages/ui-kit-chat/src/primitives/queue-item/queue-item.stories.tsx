@@ -47,7 +47,7 @@ function Queue(props: {onSteer: () => Promise<void>}): JSX.Element {
         <div class="flex flex-col gap-1">
           <Composer.Queue>
             {() => (
-              <div class="text-sm color-muted flex gap-2 items-center">
+              <div class="text-xs color-muted flex gap-2 items-center">
                 <QueueItem.Text class="flex-1" />
                 <QueueItem.Steer class="color-faint">Steer</QueueItem.Steer>
                 <QueueItem.Remove class="color-faint">×</QueueItem.Remove>

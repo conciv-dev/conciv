@@ -58,12 +58,6 @@
   --diffs-bg-addition-emphasis-override: var(--chat-success-soft);
   --diffs-bg-deletion-emphasis-override: var(--chat-danger-soft);
 
-  --chat-text-xs: 0.6875rem;
-  --chat-text-sm: 0.75rem;
-  --chat-text-md: 0.8125rem;
-  --chat-text-base: 0.875rem;
-  --chat-text-lg: 1rem;
-  --chat-text-2xs: 0.59375rem;
   --chat-focus: 0.125rem solid var(--chat-accent);
 }
 

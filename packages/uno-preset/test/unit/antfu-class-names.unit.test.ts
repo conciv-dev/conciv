@@ -21,9 +21,6 @@ describe("antfu's class names", () => {
       ['color-inverted', '--chat-on-color'],
       ['shadow-sm', '--chat-shadow-sm'],
       ['shadow-lg', '--chat-shadow-lg'],
-      ['text-md', '--chat-text-md'],
-      ['text-2xs', '--chat-text-2xs'],
-      ['text-base', '--chat-text-base'],
       ['font-sans', '--chat-font'],
       ['font-mono', '--chat-mono'],
       ['rounded-pill', '--chat-radius-pill'],
@@ -45,6 +42,8 @@ describe("antfu's class names", () => {
     for (const [className, variable] of classVariables) {
       expect(await cssFor(className), className).toContain(`var(${variable})`)
     }
+    expect(await cssFor('text-xs')).toContain('font-size:0.75rem')
+    expect(await cssFor('text-sm')).toContain('font-size:0.875rem')
     expect(await cssFor('hover:bg-hover')).toMatch(/:hover\{[^}]*var\(--chat-fill\)/)
     expect(await cssFor('color-error')).not.toMatch(/var\(--chat-danger[),]/)
     expect(await cssFor('text-error')).not.toMatch(/var\(--chat-danger[),]/)
@@ -83,7 +82,18 @@ describe("antfu's class names", () => {
       'z-panel-side-ruler',
     ])
       expect(await blocked(allowed), allowed).toBe(false)
-    for (const blockedClass of ['mt-2', '!p-0', 'hover:!bg-active', '!size-5', 'p-0!', 'z-10', '-z-1', 'z-[5]'])
+    for (const blockedClass of [
+      'text-2xs',
+      'text-md',
+      'mt-2',
+      '!p-0',
+      'hover:!bg-active',
+      '!size-5',
+      'p-0!',
+      'z-10',
+      '-z-1',
+      'z-[5]',
+    ])
       expect(await blocked(blockedClass), blockedClass).toBe(true)
   })
 })

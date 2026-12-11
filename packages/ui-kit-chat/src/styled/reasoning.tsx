@@ -14,7 +14,7 @@ export type ReasoningProps = {
 const PREVIEW = `max-h-64 overflow-y-auto flex flex-col-reverse [mask-image:linear-gradient(to_bottom,transparent,black_1.5rem,black_calc(100%-1.5rem),transparent)] ${FOCUS_INSET}`
 
 export function ReasoningText(props: {text: string}): JSX.Element {
-  return <div class="color-base leading-chat whitespace-pre-wrap">{props.text}</div>
+  return <div class="color-base leading-normal whitespace-pre-wrap">{props.text}</div>
 }
 
 export function Reasoning(props: ReasoningProps): JSX.Element {

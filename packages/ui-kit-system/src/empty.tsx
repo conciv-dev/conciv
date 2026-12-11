@@ -19,9 +19,9 @@ const media = cva('flex shrink-0 items-center justify-center svg:pointer-events-
   },
   defaultVariants: {variant: 'default'},
 })
-const title = cva('text-lg color-base font-medium tracking-tight')
-const description = cva('text-sm color-faint leading-relaxed')
-const content = cva('flex flex-col items-center gap-4 w-full max-w-sm min-w-0 text-sm text-balance')
+const title = cva('text-base color-base font-medium tracking-tight')
+const description = cva('text-xs color-faint leading-relaxed')
+const content = cva('flex flex-col items-center gap-4 w-full max-w-sm min-w-0 text-xs text-balance')
 
 function Root(props: HTMLArkProps<'div'>): JSX.Element {
   const [local, rest] = splitProps(props, ['class', 'children'])

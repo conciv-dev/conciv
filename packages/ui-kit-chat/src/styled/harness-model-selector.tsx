@@ -43,7 +43,7 @@ import {
   type OlderModelGroup,
 } from '../primitives/model-selector/model-menu.js'
 
-const MODEL_SELECTOR_TRIGGER = 'text-sm font-sans leading-4 pad-optical-1 max-w-42 min-w-0 shrink gap-1.5 rounded-pill'
+const MODEL_SELECTOR_TRIGGER = 'text-xs font-sans leading-4 pad-optical-1 max-w-42 min-w-0 shrink gap-1.5 rounded-pill'
 
 const MODELS_UNAVAILABLE = 'Couldn’t load models'
 const MODELS_LOADING = 'Loading models'
@@ -76,7 +76,7 @@ const EFFORT_DEFAULT_NOTE = 'Using the model’s default effort.'
 const EFFORT_DEFAULT = 'default'
 const EFFORT_DEFAULT_NAME = 'Default'
 
-const PROMPT_FONT = 'font-mono text-md leading-chat'
+const PROMPT_FONT = 'font-mono text-sm leading-normal'
 const PROMPT_SLOT = 'min-w-0 shrink-4 flex items-center gap-1.5 min-h-7 select-none'
 const PROMPT = `gap-1.5 min-w-0 min-h-7 overflow-hidden px-1.5 rounded-sm hover:bg-active data-open:bg-active ${PROMPT_FONT}`
 const PROMPT_MODEL =
@@ -98,27 +98,27 @@ const BAR_OFF = `${BAR} border-strong`
 const CONTENT = 'w-80 [max-width:var(--available-width)] p-1 font-sans'
 const SEARCH_ROW = 'flex items-center gap-2 px-2.5 pb-1 border-b border-base color-faint'
 const SEARCH_INPUT =
-  'flex-1 min-w-0 pad-optical-2 bg-transparent border-none text-md color-base placeholder:color-faint focus:outline-none'
+  'flex-1 min-w-0 pad-optical-2 bg-transparent border-none text-sm color-base placeholder:color-faint focus:outline-none'
 const LIST = 'max-h-80 overflow-y-auto overscroll-contain'
 const GROUP_TRIGGER =
-  'group flex w-full items-center pad-optical-2 text-base rounded-sm border-none bg-transparent text-start cursor-pointer select-none focus-ring trans-bg hover:bg-hover'
+  'group flex w-full items-center pad-optical-2 text-sm rounded-sm border-none bg-transparent text-start cursor-pointer select-none focus-ring trans-bg hover:bg-hover'
 const GROUP_CHEVRON =
   'icon-line block color-faint transition-transform duration-200 ease-expo group-data-open:rotate-90 motion-reduce:transition-none'
-const RETRY = 'w-full gap-1.5 pad-optical-2 rounded-sm text-base color-base hover:bg-hover'
+const RETRY = 'w-full gap-1.5 pad-optical-2 rounded-sm text-sm color-base hover:bg-hover'
 const RETRY_TEXT = 'text-cap-box flex-1 min-w-0 truncate text-start'
-const MESSAGE = 'py-2 px-2.5 text-sm color-muted'
+const MESSAGE = 'py-2 px-2.5 text-xs color-muted'
 const ROW_BODY = 'flex flex-col flex-1 min-w-0'
-const ROW_NAME = 'block truncate text-base color-base'
-const ROW_DESCRIPTION = 'block truncate text-sm color-muted'
+const ROW_NAME = 'block truncate text-sm color-base'
+const ROW_DESCRIPTION = 'block truncate text-xs color-muted'
 const ROW_END = 'size-4 shrink-0 grid place-items-center color-base'
 const SEPARATOR = 'px-1.5 py-1 before:block before:content-empty before:border-t before:border-solid before:border-base'
 const EFFORT = 'flex flex-col gap-2 px-1.5 py-1.75'
 const EFFORT_HEAD = 'flex items-baseline justify-between'
-const EFFORT_TITLE = 'text-sm font-medium color-base'
+const EFFORT_TITLE = 'text-xs font-medium color-base'
 const EFFORT_HINT_TEXT = 'text-xs leading-normal color-faint touch:hidden'
 const EFFORT_TRACK = 'w-full'
 const EFFORT_NOTE_BOX = 'h-8'
-const EFFORT_NOTE_TEXT = 'text-sm leading-4 color-muted'
+const EFFORT_NOTE_TEXT = 'text-xs leading-4 color-muted'
 
 type Announce = (message: string, assertive?: boolean) => void
 
@@ -361,7 +361,7 @@ function SwitchConfirm(props: {
         </div>
       }
     >
-      <p class="text-md color-base">
+      <p class="text-sm color-base">
         Switching to {local.target.harness.name} sends this chat’s history (about {historyTokensLabel(local.history)}).
       </p>
     </Dialog>

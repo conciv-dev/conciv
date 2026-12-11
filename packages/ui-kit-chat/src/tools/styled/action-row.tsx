@@ -2,7 +2,7 @@ import {splitProps, type JSX} from 'solid-js'
 import {cva} from 'class-variance-authority'
 import {Button} from '@conciv/ui-kit-system'
 
-const actionButton = cva('flex-none gap-1.5 rounded-sm pad-optical-1.25 font-semibold text-sm leading-none', {
+const actionButton = cva('flex-none gap-1.5 rounded-sm pad-optical-1.25 font-semibold text-xs leading-none', {
   variants: {
     intent: {
       neutral: '',

@@ -53,7 +53,7 @@ const SKIN =
 const SKIN_PREVIEW = 'flex flex-col gap-1.25 h-14.5 p-2 bg-base'
 const SKIN_BAR = 'h-1.25 rounded-xs'
 const SKIN_CAPTION =
-  'flex items-center justify-between py-1.75 px-2.25 border-bs border-base text-sm leading-inherit color-base'
+  'flex items-center justify-between py-1.75 px-2.25 border-bs border-base text-xs leading-inherit color-base'
 const SKIN_TAG: Record<SkinName, string> = {conciv: 'default', terminal: 'mono'}
 
 function SkinPreview(props: {name: SkinName}): JSX.Element {

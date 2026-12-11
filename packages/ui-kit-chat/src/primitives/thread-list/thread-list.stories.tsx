@@ -16,7 +16,7 @@ function session(id: string, title: string): ChatSessionMeta {
 function Row(): JSX.Element {
   return (
     <ThreadListItem.Root class="px-2 py-1 rounded-sm flex gap-2 items-center data-active:bg-active">
-      <ThreadListItem.Trigger class="text-md color-muted text-left flex-1">
+      <ThreadListItem.Trigger class="text-sm color-muted text-left flex-1">
         <ThreadListItem.Title />
       </ThreadListItem.Trigger>
       <ThreadListItem.Archive class="text-xs color-faint">Archive</ThreadListItem.Archive>
@@ -41,7 +41,7 @@ export const SelectAndCreate: Story = {
         }}
       >
         <ThreadList.Root class="flex flex-col gap-1 w-60">
-          <ThreadList.New class="text-sm color-primary px-2 text-left">+ New chat</ThreadList.New>
+          <ThreadList.New class="text-xs color-primary px-2 text-left">+ New chat</ThreadList.New>
           <ThreadList.Items components={{ThreadListItem: Row}} />
           <div>Active: {activeId()}</div>
           <div>Log: {log()}</div>

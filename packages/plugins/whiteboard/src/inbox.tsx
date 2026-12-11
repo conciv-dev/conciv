@@ -9,7 +9,7 @@ const PANEL =
   'flex-1 min-h-0 w-96 max-w-full pointer-events-auto flex flex-col bg-base color-base border border-base rounded-xl shadow-lg overflow-hidden anim-presence-in'
 const TOGGLE = 'pointer-events-auto shadow-lg'
 const FEED_ITEM =
-  'inline-flex w-full items-center text-start font-sans text-sm leading-normal pad-optical-2.5 color-base bg-transparent border border-solid border-transparent cursor-pointer trans-press press-scale hover:bg-active focus-ring'
+  'inline-flex w-full items-center text-start font-sans text-xs leading-normal pad-optical-2.5 color-base bg-transparent border border-solid border-transparent cursor-pointer trans-press press-scale hover:bg-active focus-ring'
 
 const TextPart = z.object({text: z.string()})
 const MentionPart = z.object({label: z.string()})
@@ -44,8 +44,8 @@ function FeedItem(props: {root: CommentRow}): JSX.Element {
           <span
             class={
               unread()
-                ? 'text-cap-box text-sm color-base font-semibold truncate'
-                : 'text-cap-box text-sm color-muted truncate'
+                ? 'text-cap-box text-xs color-base font-semibold truncate'
+                : 'text-cap-box text-xs color-muted truncate'
             }
           >
             {model.displayName(props.root)}
@@ -58,7 +58,7 @@ function FeedItem(props: {root: CommentRow}): JSX.Element {
             <ui.RelativeTime value={new Date(activity())} />
           </span>
         </span>
-        <span class="text-cap-box text-sm color-muted truncate">{readText(props.root)}</span>
+        <span class="text-cap-box text-xs color-muted truncate">{readText(props.root)}</span>
         <Show when={replies() > 0}>
           <span class="text-cap-box">
             <span class="text-xs color-faint">{replyLabel(replies())}</span>
@@ -106,7 +106,7 @@ export function Inbox(): JSX.Element {
   return (
     <Show when={model.inboxOpen()}>
       <aside class={PANEL} aria-label="Comments inbox">
-        <header class="pad-optical-4.25 text-sm border-b border-base flex items-center justify-between">
+        <header class="pad-optical-4.25 text-xs border-b border-base flex items-center justify-between">
           <span class="text-cap-box color-base font-medium">Comments</span>
           <span class="icon-line flex items-center justify-center">
             <ui.Tooltip value="Close inbox" placement="bottom">

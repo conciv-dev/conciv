@@ -21,7 +21,7 @@ function PluginSettings() {
     <div class="flex flex-col gap-2 items-start">
       <Dialog.Root open={state.open} onOpenChange={(details) => setState('open', details.open)}>
         <Dialog.Trigger asChild={(triggerProps) => <Button {...triggerProps()}>Open plugin settings</Button>} />
-        <span class="text-sm color-muted">Saves: {state.saves}</span>
+        <span class="text-xs color-muted">Saves: {state.saves}</span>
         <Dialog.Portal>
           <Dialog.Backdrop />
           <Dialog.Positioner>

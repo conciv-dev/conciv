@@ -42,10 +42,10 @@ const PRESSED = 'aria-expanded:bg-active aria-expanded:color-base'
 const CURRENT = 'aria-current:bg-active aria-current:color-base'
 const RAIL_MENU_CONTENT = 'p-2 w-72 optical-inset-1.25 cursor-auto'
 const RAIL_MENU_LABEL =
-  'font-mono text-2xs leading-inherit uppercase tracking-widest color-faint block px-optical-inset py-0.5'
+  'font-mono text-xs leading-inherit uppercase tracking-widest color-faint block px-optical-inset py-0.5'
 const RAIL_MENU_SEPARATOR = 'w-full border-base'
 const RAIL_MENU_ROW =
-  'inline-flex items-center w-full pad-optical-2.25 rounded-sm border border-solid border-transparent bg-transparent text-md leading-inherit text-start color-muted cursor-pointer focus-ring trans-press press-scale hover:bg-hover hover:color-base disabled:opacity-50 disabled:cursor-not-allowed'
+  'inline-flex items-center w-full pad-optical-2.25 rounded-sm border border-solid border-transparent bg-transparent text-sm leading-inherit text-start color-muted cursor-pointer focus-ring trans-press press-scale hover:bg-hover hover:color-base disabled:opacity-50 disabled:cursor-not-allowed'
 
 const POP_OUT_LOST_KEY = 'pop-out-lost'
 

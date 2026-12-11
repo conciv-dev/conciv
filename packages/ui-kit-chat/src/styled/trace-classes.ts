@@ -3,7 +3,7 @@ const RAIL_LINE = 'before:w-px before:[background-color:var(--chat-border-strong
 const JOIN_ABOVE = `before:content-empty before:absolute before:bottom-full before:start-[var(--chat-mark)] ${RAIL_LINE}`
 
 const RAIL_CARD =
-  'relative [--rail-at:calc(var(--chat-trace-gutter)/2+var(--chat-text-md)*0.625*var(--optical-scale,1)+1px)] before:content-empty before:absolute before:start-[calc(var(--chat-trace-gutter)/2)] before:border-solid before:border-s before:border-strong before:pointer-events-none'
+  'relative [--rail-at:calc(var(--chat-trace-gutter)/2+var(--text-sm-fontSize)*0.625*var(--optical-scale,1)+1px)] before:content-empty before:absolute before:start-[calc(var(--chat-trace-gutter)/2)] before:border-solid before:border-s before:border-strong before:pointer-events-none'
 
 const RAIL_CARD_JOINED = `${RAIL_CARD} before:top-[calc(-1*var(--chat-turn-gap))]`
 

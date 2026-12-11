@@ -28,7 +28,7 @@ const WITH_ATTACHMENTS: ChatMessage = {
 function Chip(): JSX.Element {
   return (
     <Attachment.Root class="px-2 py-1 border border-base rounded-sm">
-      <Attachment.Name class="text-sm color-muted" />
+      <Attachment.Name class="text-xs color-muted" />
     </Attachment.Root>
   )
 }

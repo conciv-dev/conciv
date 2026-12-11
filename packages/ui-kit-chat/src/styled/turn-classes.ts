@@ -19,14 +19,14 @@ export const PROMPT_ROOT_CLASS = `relative flex items-start gap-0 min-w-0 self-s
 export const PROMPT_NOTES_ROW_CLASS = `${PROMPT_ROOT_CLASS} ${TURN_INDENT_CLASS}`
 
 export const PROMPT_GUTTER_CLASS =
-  'flex-none select-none w-[var(--chat-trace-gutter)] text-md leading-normal font-mono color-primary'
+  'flex-none select-none w-[var(--chat-trace-gutter)] text-sm leading-normal font-mono color-primary'
 
 export const PROMPT_BODY_CLASS = 'flex flex-1 flex-col gap-2 min-w-0'
 
-export const PROMPT_TEXT_CLASS = 'min-w-0 whitespace-pre-wrap wrap-anywhere text-md leading-normal font-mono color-base'
+export const PROMPT_TEXT_CLASS = 'min-w-0 whitespace-pre-wrap wrap-anywhere text-sm leading-normal font-mono color-base'
 
 export const PROMPT_TIME_CLASS =
-  'flex-none self-start text-end tabular-nums text-2xs leading-loose font-mono color-faint'
+  'flex-none self-start text-end tabular-nums text-xs leading-loose font-mono color-faint'
 
 export const ASSISTANT_ROOT_CLASS = `flex flex-col gap-1.5 min-w-0 color-base self-stretch relative anim-msg ${TURN_MEASURE_CLASS}`
 
@@ -38,6 +38,6 @@ export const GROUP_ROW_JOINED_CLASS = `${GROUP_ROW_CLASS} [[data-thread-list]_&]
 
 export const ANSWER_ACTION_ROW_CLASS = `flex items-start h-6 min-w-0 ${TURN_INDENT_CLASS}`
 
-export const ANSWER_CONTENT_CLASS = 'flex-1 min-w-0 text-base leading-relaxed color-base'
+export const ANSWER_CONTENT_CLASS = 'flex-1 min-w-0 text-sm leading-relaxed color-base'
 
-export const ANSWER_CONTENT_SETTLED_CLASS = 'flex-1 min-w-0 text-base leading-relaxed text-pretty color-base'
+export const ANSWER_CONTENT_SETTLED_CLASS = 'flex-1 min-w-0 text-sm leading-relaxed text-pretty color-base'

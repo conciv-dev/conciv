@@ -13,12 +13,12 @@ import {CAP_TEXT, CapText} from './cap-text.js'
 import {OPEN_POPUP_ANIMATION} from './control-classes.js'
 
 const TRIGGER =
-  'flex items-center justify-between pad-optical-1.5 svg:icon-line rounded-lg bg-sunken color-base text-md leading-5 font-sans border border-solid border-control cursor-pointer trans-border focus-ring data-open:border-primary-edge data-[invalid]:border-error data-[invalid]:ring-3 data-[invalid]:ring-error-soft data-readonly:bg-hover data-readonly:color-muted data-readonly:cursor-default data-disabled:opacity-50 data-disabled:cursor-not-allowed'
-const CONTENT = `hidden data-open:flex ${OPEN_POPUP_ANIMATION} flex-col gap-0.5 z-dropdown min-w-$reference-width max-h-60 overflow-y-auto rounded-lg bg-base color-base border border-base shadow-lg p-1 text-md optical-inset-2 font-sans focus-visible:outline-none`
+  'flex items-center justify-between pad-optical-1.5 svg:icon-line rounded-lg bg-sunken color-base text-sm leading-5 font-sans border border-solid border-control cursor-pointer trans-border focus-ring data-open:border-primary-edge data-[invalid]:border-error data-[invalid]:ring-3 data-[invalid]:ring-error-soft data-readonly:bg-hover data-readonly:color-muted data-readonly:cursor-default data-disabled:opacity-50 data-disabled:cursor-not-allowed'
+const CONTENT = `hidden data-open:flex ${OPEN_POPUP_ANIMATION} flex-col gap-0.5 z-dropdown min-w-$reference-width max-h-60 overflow-y-auto rounded-lg bg-base color-base border border-base shadow-lg p-1 text-sm optical-inset-2 font-sans focus-visible:outline-none`
 const ITEM =
-  'flex items-center justify-between pad-optical-2 svg:icon-line rounded-sm text-md color-muted cursor-pointer select-none outline-none data-highlighted:bg-active data-highlighted:color-base data-checked:color-primary data-disabled:opacity-50 data-disabled:cursor-not-allowed'
+  'flex items-center justify-between pad-optical-2 svg:icon-line rounded-sm text-sm color-muted cursor-pointer select-none outline-none data-highlighted:bg-active data-highlighted:color-base data-checked:color-primary data-disabled:opacity-50 data-disabled:cursor-not-allowed'
 const ITEM_GROUP_LABEL = 'py-1.5 px-optical-inset text-xs font-sans color-faint uppercase tracking-wide'
-const LABEL = 'text-sm color-muted font-sans'
+const LABEL = 'text-xs color-muted font-sans'
 
 type RootProps<Item extends CollectionItem> = SelectRootComponentProps<
   Item,

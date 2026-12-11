@@ -1,7 +1,7 @@
 import type {JSX} from 'solid-js'
 import {Button} from '@conciv/ui-kit-system'
 
-const ERROR = 'flex gap-2 items-center color-error text-sm anim-msg'
+const ERROR = 'flex gap-2 items-center color-error text-xs anim-msg'
 
 export function PaneAlert(props: {message: string; busy: boolean; onRetry: () => void}): JSX.Element {
   return (

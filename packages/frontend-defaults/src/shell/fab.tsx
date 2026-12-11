@@ -44,7 +44,7 @@ const FAB_LOCK_CHROME = 'absolute inset-0 rounded-pill border border-base bg-bas
 const FAB_LOCK_ICON = 'relative size-4 fab-lock-icon-motion'
 const FAB_UNAUTHORIZED_TRACK = 'grid fab-unauthorized-track-motion'
 const FAB_UNAUTHORIZED = 'min-w-0 overflow-hidden fab-unauthorized-motion'
-const FAB_LABEL = 'block text-cap-box w-max max-w-64 truncate text-base leading-5 font-medium whitespace-nowrap'
+const FAB_LABEL = 'block text-cap-box w-max max-w-64 truncate text-sm leading-5 font-medium whitespace-nowrap'
 const FAB_UNAUTHORIZED_TOWARD_END = 'ps-6.5 pe-2 color-warning'
 const FAB_UNAUTHORIZED_TOWARD_START = 'ps-7.5 pe-1 color-warning'
 const FAB_NOTICE_TOWARD_END = 'ps-2 pe-3 color-base'
@@ -54,7 +54,7 @@ const FAB_FOOT = 'border-transparent bg-transparent pointer-fine:hover:[transfor
 const UNAUTHORIZED_BADGE = 'Unauthorized'
 const FAB_ROBOT = 'conciv-fab-rig relative inline-flex'
 const FAB_COUNT =
-  'absolute -top-1 -end-1 min-w-4.5 pad-optical-2 inline-flex items-center justify-center rounded-pill bg-primary color-inverted text-2xs font-semibold tabular-nums ring-2 ring-current pointer-events-none anim-pop'
+  'absolute -top-1 -end-1 min-w-6 pad-optical-2 inline-flex items-center justify-center rounded-pill bg-primary color-inverted text-xs leading-none font-semibold tabular-nums ring-2 ring-current pointer-events-none anim-pop'
 
 function waitingSummary(notices: readonly AttentionNotice[]): string | null {
   const latest = notices.at(-1)

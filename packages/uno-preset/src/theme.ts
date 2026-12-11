@@ -1,5 +1,4 @@
 import type {Theme} from '@unocss/preset-wind4'
-import {leading} from '@unocss/preset-wind4/theme'
 import {colors} from './colors.js'
 import {ease} from './motion.js'
 import {animation} from './animation.js'
@@ -8,18 +7,9 @@ import {container} from './panel.js'
 
 export {neutralColors, statusColors, statusTextColors, statusTextUtilities} from './colors.js'
 export {shadows} from './shadow.js'
+export {text} from '@unocss/preset-wind4/theme'
 
 export const variablePrefix = 'unx-'
-
-const text = {
-  '2xs': {fontSize: 'var(--chat-text-2xs)', lineHeight: leading.none},
-  xs: {fontSize: 'var(--chat-text-xs)', lineHeight: leading.snug},
-  sm: {fontSize: 'var(--chat-text-sm)', lineHeight: leading.normal},
-  md: {fontSize: 'var(--chat-text-md)', lineHeight: leading.normal},
-  base: {fontSize: 'var(--chat-text-base)', lineHeight: leading.relaxed},
-  lg: {fontSize: 'var(--chat-text-lg)', lineHeight: leading.normal},
-  xl: {fontSize: '1.375rem', lineHeight: leading.tight},
-} satisfies Theme['text']
 
 const radius = {
   xs: 'var(--chat-radius-xs)',
@@ -41,14 +31,8 @@ export const theme = {
   font,
   ease,
   animation,
-  text,
   leading: {
-    chat: '1.45',
     'chat-gutter': 'var(--chat-trace-gutter)',
-  },
-  tracking: {
-    'chat-caps': '0.13em',
-    'chat-tight': '-0.012em',
   },
   data: dataStates,
   aria: ariaStates,

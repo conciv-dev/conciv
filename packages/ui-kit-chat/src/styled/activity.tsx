@@ -121,7 +121,7 @@ function stepGlyph(status: ToolStatus): JSX.Element {
   )
 }
 
-const STEP_TRIGGER = `group flex w-full items-center pad-optical-1.25 rounded-sm text-sm color-muted cursor-pointer select-none hover:bg-active ${FOCUS_INSET}`
+const STEP_TRIGGER = `group flex w-full items-center pad-optical-1.25 rounded-sm text-xs color-muted cursor-pointer select-none hover:bg-active ${FOCUS_INSET}`
 const STEP_CHEVRON =
   'size-3 shrink-0 ml-auto opacity-0 group-hover:opacity-100 transition-transform duration-150 ease-out group-data-open:opacity-100 group-data-closed:-rotate-90'
 
@@ -202,17 +202,17 @@ function SubCallGroup(props: {parent: ToolCallPart; subCalls: ToolCallPart[]}): 
 function ThinkingStep(props: {part: Extract<ChatPart, {type: 'thinking'}>}): JSX.Element {
   return (
     <StepShell glyph={stepGlyph('complete')} title="Reasoning">
-      <div class="text-sm color-muted leading-chat whitespace-pre-wrap">{props.part.content}</div>
+      <div class="text-xs color-muted leading-normal whitespace-pre-wrap">{props.part.content}</div>
     </StepShell>
   )
 }
 
-const GROUP_TRIGGER = `group flex w-full items-center pad-optical-1.25 rounded-sm text-sm color-muted cursor-pointer select-none box-border bg-hover border border-solid border-base hover:bg-active ${FOCUS_INSET}`
+const GROUP_TRIGGER = `group flex w-full items-center pad-optical-1.25 rounded-sm text-xs color-muted cursor-pointer select-none box-border bg-hover border border-solid border-base hover:bg-active ${FOCUS_INSET}`
 const GROUP_CHEVRON =
   'size-3 shrink-0 ml-auto transition-transform duration-150 ease-out group-data-closed:-rotate-90 group-data-open:rotate-0'
 
 const SUB_GROUP_ROOT = 'w-full rounded-sm border border-base bg-hover overflow-hidden'
-const SUB_GROUP_TRIGGER = `group w-full flex items-center pad-optical-2.75 text-sm color-muted cursor-pointer select-none font-medium hover:bg-active ${FOCUS_INSET}`
+const SUB_GROUP_TRIGGER = `group w-full flex items-center pad-optical-2.75 text-xs color-muted cursor-pointer select-none font-medium hover:bg-active ${FOCUS_INSET}`
 const SUB_GROUP_BODY = 'flex flex-col gap-2 px-3 py-2.5 border-t border-base'
 
 function stepIndices(turn: Turn, indices: readonly number[]): number[] {
@@ -376,7 +376,7 @@ function UserTurnView(props: {turn: Turn}): JSX.Element {
       {(text) => (
         <div
           data-conciv-msg
-          class="pad-optical-2 text-sm color-inverted leading-chat rounded-sm bg-primary max-w-85% wrap-anywhere self-end anim-msg"
+          class="pad-optical-2 text-xs color-inverted leading-normal rounded-sm bg-primary max-w-85% wrap-anywhere self-end anim-msg"
         >
           <span class="text-cap-box block">{text()}</span>
         </div>

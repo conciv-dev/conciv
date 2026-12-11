@@ -26,7 +26,7 @@ const ACTION_BUTTON = 'shrink-0'
 
 const TONE_NAME: Record<TraceOutputTone, string> = {normal: 'Output', error: 'Error output'}
 
-const BODY_CONTENT = 'min-w-0 flex flex-col gap-1.5 text-sm'
+const BODY_CONTENT = 'min-w-0 flex flex-col gap-1.5 text-xs'
 
 const BARE_FRAME = 'relative min-w-0'
 

@@ -3,9 +3,9 @@ import {Button, TruncatedText} from '@conciv/ui-kit-system'
 import {TRACE_INDENT, TRACE_LINE} from './trace-row.js'
 
 const ROW = `${TRACE_LINE} ${TRACE_INDENT}`
-const BUTTON = `flex-none pad-optical-2.25 rounded-sm text-sm font-medium leading-none font-sans`
-const HINT = 'text-cap-box flex-none text-2xs leading-none font-mono color-faint'
-const EXPLAINER = 'text-cap-box flex-1 min-w-0 truncate text-sm leading-normal font-sans color-muted'
+const BUTTON = `flex-none pad-optical-2.25 rounded-sm text-xs font-medium leading-none font-sans`
+const HINT = 'text-cap-box flex-none text-xs leading-none font-mono color-faint'
+const EXPLAINER = 'text-cap-box flex-1 min-w-0 truncate text-xs leading-normal font-sans color-muted'
 
 export function TraceActionRow(props: {
   label: string

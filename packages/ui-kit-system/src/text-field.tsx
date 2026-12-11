@@ -12,14 +12,14 @@ import {BORDER_SHADOW_TRANSITION, EDITABLE_HOVER_BORDER} from './control-classes
 import {INPUT_FRAME} from './input-frame.js'
 
 const ROOT = 'flex flex-col gap-1'
-const LABEL = 'text-sm color-muted font-sans'
+const LABEL = 'text-xs color-muted font-sans'
 const INPUT =
   'flex-1 self-center w-full min-w-0 bg-transparent border-none text-inherit font-inherit-all focus-visible:outline-none placeholder:color-faint read-only:cursor-default disabled:cursor-not-allowed'
 const INPUT_SIZE = {md: `${INPUT} pad-optical-1.5`, lg: `${INPUT} pad-optical-2.25`}
-const MONO = 'font-mono text-sm'
+const MONO = 'font-mono text-xs'
 const ADDON =
-  'flex items-center gap-1.5 shrink-0 px-2.5 color-faint font-mono text-sm whitespace-nowrap border-e border-base'
-const SUFFIX = 'flex items-center gap-1.5 shrink-0 px-2.5 color-faint font-mono text-sm whitespace-nowrap'
+  'flex items-center gap-1.5 shrink-0 px-2.5 color-faint font-mono text-xs whitespace-nowrap border-e border-base'
+const SUFFIX = 'flex items-center gap-1.5 shrink-0 px-2.5 color-faint font-mono text-xs whitespace-nowrap'
 const END = 'flex items-center shrink-0 border-s border-base'
 
 type TextFieldProps = Omit<JSX.InputHTMLAttributes<HTMLInputElement>, 'size'> & {
@@ -107,7 +107,7 @@ function valueText(value: string | number | string[] | undefined): string | unde
   return Array.isArray(value) ? value.join(',') : String(value)
 }
 
-const TEXTAREA = `w-full resize-none font-sans text-md leading-chat rounded-lg bg-sunken color-base border border-control pad-optical-1.5 ${BORDER_SHADOW_TRANSITION} ${EDITABLE_HOVER_BORDER} focus-ring aria-invalid:border-error read-only:bg-hover read-only:color-muted disabled:opacity-50 disabled:cursor-not-allowed placeholder:color-faint`
+const TEXTAREA = `w-full resize-none font-sans text-sm leading-normal rounded-lg bg-sunken color-base border border-control pad-optical-1.5 ${BORDER_SHADOW_TRANSITION} ${EDITABLE_HOVER_BORDER} focus-ring aria-invalid:border-error read-only:bg-hover read-only:color-muted disabled:opacity-50 disabled:cursor-not-allowed placeholder:color-faint`
 
 const TEXTAREA_BARE = 'w-full resize-none bg-transparent border-none font-inherit-all focus-visible:outline-none'
 

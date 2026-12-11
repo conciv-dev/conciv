@@ -22,7 +22,7 @@ const STEP_TITLES: Record<TryStep, string> = {
 
 function CopyRow(props: {ui: InternalUi; label: string; text: string; onCopy: () => void}): JSX.Element {
   return (
-    <div class="pad-optical-3.75 text-sm leading-inherit font-mono border border-base rounded-lg bg-hover flex items-center">
+    <div class="pad-optical-3.75 text-xs leading-inherit font-mono border border-base rounded-lg bg-hover flex items-center">
       <props.ui.TruncatedText class="text-cap-box color-muted text-start flex-1 min-w-0" text={props.text} />
       <span class="icon-line flex items-center justify-center">
         <props.ui.CopyButton text={props.text} label={props.label} onCopied={() => props.onCopy()} />
@@ -64,7 +64,7 @@ function Step(props: {
     <li data-state={props.state} class="group flex gap-3 items-start">
       <StepMarker ui={props.ui} index={props.index} state={props.state} />
       <div class="flex flex-1 flex-col gap-2 min-w-0">
-        <p class="text-cap-box text-md color-base leading-inherit font-semibold trans-color-bg group-data-pending:color-faint">
+        <p class="text-cap-box text-sm color-base leading-inherit font-semibold trans-color-bg group-data-pending:color-faint">
           {props.title}
         </p>
         {props.children}
@@ -111,8 +111,8 @@ function Pane(props: ConnectPaneProps & {ui: InternalUi}): JSX.Element {
   return (
     <div ref={autofocus} autofocus tabindex={-1} class="p-5 outline-none flex flex-col gap-3.5 h-full">
       <div class="flex shrink-0 flex-col gap-1.5 anim-rise">
-        <h2 class="text-base color-base leading-inherit font-semibold">Drive this page with your agent.</h2>
-        <p class="text-md color-muted leading-relaxed">
+        <h2 class="text-sm color-base leading-inherit font-semibold">Drive this page with your agent.</h2>
+        <p class="text-sm color-muted leading-relaxed">
           Your coding agent connects from <span class="color-base font-medium">your</span> machine and takes the wheel.
           Nothing to sign up for.
         </p>
@@ -124,25 +124,25 @@ function Pane(props: ConnectPaneProps & {ui: InternalUi}): JSX.Element {
           <props.ui.Collapsible trigger="or hand it to your coding agent">
             <div class="pt-2 flex flex-col gap-1.5">
               <CopyRow ui={props.ui} label="Copy agent prompt" text={promptText()} onCopy={props.onCopied} />
-              <p class="text-sm color-faint leading-inherit">
+              <p class="text-xs color-faint leading-inherit">
                 Some agents will ask you to run the command yourself, and that works too.
               </p>
             </div>
           </props.ui.Collapsible>
         </Step>
         <Step ui={props.ui} index={2} state={states().run} title={STEP_TITLES.run}>
-          <p class="text-sm color-faint leading-inherit">First run installs the package (~30s).</p>
+          <p class="text-xs color-faint leading-inherit">First run installs the package (~30s).</p>
         </Step>
         <Step ui={props.ui} index={3} state={states().approve} title={STEP_TITLES.approve}>
           <Show
             when={localNetworkBlocked()}
             fallback={
-              <p class="text-sm color-faint leading-relaxed">
+              <p class="text-xs color-faint leading-relaxed">
                 Chrome asks to allow local network access. That's your agent connecting. Approve it.
               </p>
             }
           >
-            <p role="alert" class="text-sm color-error leading-relaxed">
+            <p role="alert" class="text-xs color-error leading-relaxed">
               Local network access was blocked. Click the site icon in the address bar, allow local network access, and
               reload.
             </p>
@@ -157,13 +157,13 @@ function Pane(props: ConnectPaneProps & {ui: InternalUi}): JSX.Element {
             <Show
               when={localNetworkBlocked()}
               fallback={
-                <p class="text-md color-muted leading-inherit flex gap-2 items-center">
+                <p class="text-sm color-muted leading-inherit flex gap-2 items-center">
                   <span class="rounded-pill bg-primary size-1.5 anim-pulse" aria-hidden="true" />
                   Waiting for your agent…
                 </p>
               }
             >
-              <p role="status" class="text-md color-error leading-inherit flex gap-2 items-center">
+              <p role="status" class="text-sm color-error leading-inherit flex gap-2 items-center">
                 <props.ui.Icon name="triangle-alert" />
                 Local network access is blocked, so your agent can't reach this tab.
               </p>
@@ -172,14 +172,14 @@ function Pane(props: ConnectPaneProps & {ui: InternalUi}): JSX.Element {
         >
           <p
             role="status"
-            class="text-md color-primary leading-inherit font-semibold flex gap-2 items-center anim-rise"
+            class="text-sm color-primary leading-inherit font-semibold flex gap-2 items-center anim-rise"
           >
             <props.ui.Icon name="check" />
             Agent connected
           </p>
         </Show>
         <Show when={slow() && !connected() && !localNetworkBlocked()}>
-          <p class="text-sm color-faint leading-inherit">
+          <p class="text-xs color-faint leading-inherit">
             Taking a while? See the{' '}
             <a href="/docs" class="color-primary underline underline-offset-2">
               quickstart
@@ -187,7 +187,7 @@ function Pane(props: ConnectPaneProps & {ui: InternalUi}): JSX.Element {
             for setup help.
           </p>
         </Show>
-        <p class="text-sm color-faint leading-relaxed">
+        <p class="text-xs color-faint leading-relaxed">
           Everything stays on your machine: prompts, code, and page snapshots never touch our servers.
         </p>
       </div>

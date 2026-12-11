@@ -50,7 +50,7 @@ const DOT_TONE: Record<TestRow['state'], string> = {
 }
 
 const SUMMARY =
-  'w-full py-1 flex gap-1.5 items-center text-start text-sm color-muted cursor-pointer select-none transition-colors duration-120 ease-out motion-reduce:transition-none hover:color-base focus-ring details-marker-hidden'
+  'w-full py-1 flex gap-1.5 items-center text-start text-xs color-muted cursor-pointer select-none transition-colors duration-120 ease-out motion-reduce:transition-none hover:color-base focus-ring details-marker-hidden'
 const CHEVRON =
   'color-faint flex shrink-0 transition-transform duration-120 ease-out motion-reduce:transition-none -rotate-90'
 const LEVEL = {
@@ -80,7 +80,7 @@ function Disclosure(props: {
           <props.ui.Icon name="chevron-down" class="icon-line" />
         </span>
       </summary>
-      <div class="text-sm color-muted py-1.25 ps-4">{props.children}</div>
+      <div class="text-xs color-muted py-1.25 ps-4">{props.children}</div>
     </details>
   )
 }
@@ -90,7 +90,7 @@ function TestLine(props: {test: TestRow; labelId?: string}): JSX.Element {
     <>
       <span class={`rounded-pill shrink-0 size-1.75 inline-block ${DOT_TONE[props.test.state]}`} />
       <span class="sr-only">{STATE_LABEL[props.test.state]}: </span>
-      <span id={props.labelId} class="text-cap-box text-sm color-muted font-mono flex-1 min-w-0 truncate">
+      <span id={props.labelId} class="text-cap-box text-xs color-muted font-mono flex-1 min-w-0 truncate">
         {props.test.name}
       </span>
       <Show when={shortDuration(props.test.durationMs)}>
@@ -109,7 +109,7 @@ function Failure(props: Actions & {error: TestError}): JSX.Element {
   return (
     <div class="flex flex-col gap-2">
       <div class="flex flex-col gap-1.5 min-w-0">
-        <p class="text-cap-box text-2xs color-error leading-none tracking-widest font-mono uppercase">{location()}</p>
+        <p class="text-cap-box text-xs color-error leading-none tracking-widest font-mono uppercase">{location()}</p>
         <p class="text-xs color-error leading-normal font-mono whitespace-pre-wrap break-anywhere">
           {props.error.message}
         </p>
@@ -149,7 +149,7 @@ function FileSection(props: Actions & {group: FileGroup; accordion: string}): JS
       open
       header={(labelId) => (
         <>
-          <span id={labelId} class="text-cap-box text-sm color-base font-mono font-semibold min-w-0 truncate">
+          <span id={labelId} class="text-cap-box text-xs color-base font-mono font-semibold min-w-0 truncate">
             {pathTail(props.group.file)}
           </span>
           <Show when={failed() > 0}>
@@ -250,7 +250,7 @@ function LiveRunCard(props: Actions & {runtime: TestRunnerRuntime; client: () =>
       <Match when={unavailable()}>
         {(view) => (
           <div class="flex flex-col gap-1">
-            <p role="status" aria-live="polite" class="text-sm color-muted">
+            <p role="status" aria-live="polite" class="text-xs color-muted">
               The test runner is unavailable
             </p>
             <p class="text-xs color-muted font-mono whitespace-pre-wrap break-words">{view().reason}</p>

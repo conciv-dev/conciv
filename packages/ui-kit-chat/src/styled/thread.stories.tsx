@@ -20,7 +20,7 @@ type Story = StoryObj
 const WIDE_ARGS = {command: `grep -rn "${'x'.repeat(160)}" packages/`}
 
 function Welcome(): JSX.Element {
-  return <div class="text-md color-faint m-auto">Ask anything to begin.</div>
+  return <div class="text-sm color-faint m-auto">Ask anything to begin.</div>
 }
 
 function ThreadApp(props: {expose: (chat: Chat) => void}): JSX.Element {

@@ -25,9 +25,9 @@ export interface ToolErrorCardProps {
 
 const ROW = `${TRACE_LINE} ${TRACE_HOVER_INDENT} ${FOLD_ROW}`
 const ICON = `flex-none inline-flex w-[var(--chat-mark)] justify-center ${OUTCOME_TONE.error.text}`
-const TITLE = 'text-cap-box flex-none min-w-0 truncate text-sm leading-none font-mono color-base'
-const SUBTITLE = 'text-cap-box flex-initial min-w-0 max-w-1/2 truncate text-sm leading-none font-mono color-muted'
-const SUMMARY = `text-cap-box flex-1 min-w-0 truncate text-sm leading-none font-mono ${OUTCOME_TONE.error.text}`
+const TITLE = 'text-cap-box flex-none min-w-0 truncate text-xs leading-none font-mono color-base'
+const SUBTITLE = 'text-cap-box flex-initial min-w-0 max-w-1/2 truncate text-xs leading-none font-mono color-muted'
+const SUMMARY = `text-cap-box flex-1 min-w-0 truncate text-xs leading-none font-mono ${OUTCOME_TONE.error.text}`
 const CONTENT = 'relative pe-8'
 const COPY =
   'absolute top-0 end-0 transition-opacity duration-150 ease-out motion-reduce:transition-none [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:pointer-events-none [@media(hover:hover)]:group-hover/error:opacity-100 [@media(hover:hover)]:group-hover/error:pointer-events-auto [@media(hover:hover)]:group-focus-within/error:opacity-100 [@media(hover:hover)]:group-focus-within/error:pointer-events-auto'

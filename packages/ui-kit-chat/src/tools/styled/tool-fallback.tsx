@@ -43,7 +43,7 @@ function Trigger(): JSX.Element {
   return (
     <Show when={!embedded()}>
       <Collapsible.Trigger
-        class={`group text-md color-muted py-1.5 flex gap-2 max-w-full min-w-0 w-fit cursor-pointer transition-colors duration-120 ease-out items-center hover:color-base ${FOCUS}`}
+        class={`group text-sm color-muted py-1.5 flex gap-2 max-w-full min-w-0 w-fit cursor-pointer transition-colors duration-120 ease-out items-center hover:color-base ${FOCUS}`}
       >
         <StatusVisual status={tool.status()} form="icon" />
         <span class="text-cap-box leading-none text-start shrink-0 relative">
@@ -75,7 +75,7 @@ function Trigger(): JSX.Element {
   )
 }
 
-const FALLBACK_BODY = 'text-md flex flex-col gap-1.75 min-w-0'
+const FALLBACK_BODY = 'text-sm flex flex-col gap-1.75 min-w-0'
 const SECTION = 'min-w-0 flex flex-col gap-1.5'
 const SECTION_LABEL = `${TRACE_MICROLABEL} color-faint`
 const RESULT_BODY = 'min-w-0 rounded-e-sm ps-2 py-1 border-s-2 border-success'

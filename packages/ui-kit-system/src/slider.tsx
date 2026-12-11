@@ -10,7 +10,7 @@ const TRACK = 'relative flex-1 h-1 rounded-pill bg-active overflow-hidden'
 const RANGE = 'absolute h-full bg-primary'
 const THUMB =
   'size-3.5 rounded-pill bg-current color-base border border-base [transition:transform_100ms_var(--chat-ease),background-color_120ms_var(--chat-ease),border-color_120ms_var(--chat-ease),color_120ms_var(--chat-ease)] data-[dragging]:bg-primary data-focus-visible:outline-focus data-focus-visible:outline-offset-2'
-const LABEL = 'text-md font-sans color-muted'
+const LABEL = 'text-sm font-sans color-muted'
 
 const NativeThumb = nativeFocusPart(Ark.Thumb, 'div')
 
