@@ -221,7 +221,7 @@ function Group(props: {items: readonly TitlebarItem[]}): JSX.Element {
         role="group"
         aria-label="Status"
         class={GROUP}
-        inert={titleBar?.().roomy === false ? true : undefined}
+        inert={titleBar?.().statusShown === false ? true : undefined}
         on:pointerover={() => turn(true)}
         on:pointerout={(event: PointerEvent) => {
           if (leaves(group, event.relatedTarget)) scheduleFold()

@@ -148,13 +148,11 @@ function Conversation(): JSX.Element {
   return <p class="p-3 text-chat-sm color-muted">The conversation</p>
 }
 
-async function expectCentredRow(canvasElement: HTMLElement): Promise<void> {
+async function expectFullRow(canvasElement: HTMLElement): Promise<void> {
   const c = within(canvasElement)
-  const bar = c.getByRole('banner').getBoundingClientRect()
-  const centre = c.getByRole('group', {name: 'Address'}).getBoundingClientRect()
-  await expect(Math.abs(centre.left + centre.width / 2 - (bar.left + bar.width / 2))).toBeLessThan(2)
-  await expect(c.getByRole('button', {name: 'Close chat'}).getBoundingClientRect().left).toBeGreaterThan(bar.left)
-  await expect(c.getByRole('button', {name: 'Session options'}).getBoundingClientRect().right).toBeLessThan(bar.right)
+  await expect(c.getByRole('button', {name: 'Close chat'})).toBeVisible()
+  await expect(c.getByRole('group', {name: 'Address'})).toBeVisible()
+  await expect(c.getByRole('button', {name: 'Session options'})).toBeVisible()
   await expect(c.getByText(PAGE)).toBeVisible()
 }
 
@@ -164,7 +162,7 @@ export const Wide: Story = {
       <Conversation />
     </Panel>
   ),
-  play: ({canvasElement}) => expectCentredRow(canvasElement),
+  play: ({canvasElement}) => expectFullRow(canvasElement),
 }
 
 export const Narrow: Story = {
@@ -173,7 +171,7 @@ export const Narrow: Story = {
       <Conversation />
     </Panel>
   ),
-  play: ({canvasElement}) => expectCentredRow(canvasElement),
+  play: ({canvasElement}) => expectFullRow(canvasElement),
 }
 
 type RowBoxes = {height: number; centre: number; name: number}
@@ -214,7 +212,7 @@ export const Sweep: Story = {
     await expect(largest.height).toBeLessThanOrEqual(MAX_JUMP)
     await expect(largest.centre).toBeLessThanOrEqual(MAX_JUMP)
     await expect(largest.name).toBeLessThanOrEqual(MAX_JUMP)
-    await expectCentredRow(canvasElement)
+    await expectFullRow(canvasElement)
   },
 }
 

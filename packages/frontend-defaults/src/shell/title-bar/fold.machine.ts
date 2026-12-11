@@ -11,6 +11,7 @@ const PAUSE_MS = 160
 const GRACE_MS = 100
 const CLICK_SLOP = 3
 const ROOMY_WIDTH = 440
+const STATUS_WIDTH = 400
 const IDLE_READER: ReaderScroll = {travel: 0, direction: null, scrolling: false}
 
 type FoldParams = Params<FoldSchema>
@@ -77,6 +78,7 @@ const machine = createMachine<FoldSchema>({
       pointerInside: bindable(() => ({defaultValue: false})),
       focusInside: bindable(() => ({defaultValue: false})),
       roomy: bindable(() => ({defaultValue: true})),
+      statusShown: bindable(() => ({defaultValue: true})),
     }
   },
   refs: ({prop}) => ({
@@ -88,7 +90,7 @@ const machine = createMachine<FoldSchema>({
   effects: ['trackRoomy'],
   watch(params) {
     const {track, refs, send} = params
-    track([() => params.prop('scroll') === undefined], () => followNewScroll(params))
+    track([() => params.prop('generation')], () => followNewScroll(params))
     track([() => readReader(params).travel], () => {
       if (followNewScroll(params)) return
       const travel = readReader(params).travel
@@ -219,7 +221,7 @@ const machine = createMachine<FoldSchema>({
         if (!root) return
         return resizeObserverBorderBox.observe(root, (entry) => {
           const width = entry.borderBoxSize[0]?.inlineSize ?? root.offsetWidth
-          send({type: 'RESIZE', roomy: width >= ROOMY_WIDTH})
+          send({type: 'RESIZE', roomy: width >= ROOMY_WIDTH, statusShown: width > STATUS_WIDTH})
         })
       },
       waitForGrace: (params) => wait(params, {ms: GRACE_MS, done: 'GRACE_DONE'}),
@@ -279,7 +281,9 @@ const machine = createMachine<FoldSchema>({
         if (event.type === 'PRESS') refs.set('pressedAt', event.point)
       },
       setRoomy({context, event}) {
-        if (event.type === 'RESIZE') context.set('roomy', event.roomy)
+        if (event.type !== 'RESIZE') return
+        context.set('roomy', event.roomy)
+        context.set('statusShown', event.statusShown)
       },
     },
   },

@@ -15,6 +15,7 @@ interface FoldProps {
   ids?: {root?: string; bar?: string}
   getRootNode?: () => ShadowRoot | Document | Node
   scroll?: TitleBarScroll | undefined
+  generation: number
 }
 
 type FoldState = 'open' | 'following' | 'settling' | 'folded' | 'aiming' | 'peeking' | 'leaving'
@@ -29,6 +30,7 @@ interface FoldSchema {
     pointerInside: boolean
     focusInside: boolean
     roomy: boolean
+    statusShown: boolean
   }
   state: FoldState
   refs: {scroll: TitleBarScroll | undefined; travel: number; reach: number; pressedAt: Point | null}
@@ -53,7 +55,7 @@ interface FoldSchema {
     | {type: 'PRESS'; point: Point}
     | {type: 'CLICK'; point: Point; keyboard: boolean}
     | {type: 'HOLD' | 'RELEASE'; source: string}
-    | {type: 'RESIZE'; roomy: boolean}
+    | {type: 'RESIZE'; roomy: boolean; statusShown: boolean}
     | {
         type:
           | 'SCROLL_END'
@@ -75,6 +77,7 @@ interface FoldApi<T extends PropTypes = PropTypes> {
   fold: number
   folded: boolean
   roomy: boolean
+  statusShown: boolean
   hold(source: string): void
   release(source: string): void
   getRootProps(): T['element']

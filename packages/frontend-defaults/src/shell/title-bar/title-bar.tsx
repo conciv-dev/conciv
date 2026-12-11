@@ -31,13 +31,29 @@ export function useTitleBar(): Accessor<FoldApi> | undefined {
 }
 
 type RootProps = ComponentProps<'div'> & {scroll?: TitleBarScroll | undefined}
+type ScrollGeneration = {scroll: TitleBarScroll | undefined; generation: number}
 
 type Marked = {class?: string}
 type MarkerProps = {asChild: (markedProps: <Own extends object>(own: Own) => Marked & Own) => JSX.Element}
 
 function Root(props: RootProps): JSX.Element {
   const [machineProps, local, rest] = splitProps(props, FOLD_PROPS, ['class', 'children'])
-  const service = useMachine({machine: fold, props: machineProps})
+  const adapter = createMemo<ScrollGeneration>(
+    (last) =>
+      machineProps.scroll === last.scroll ? last : {scroll: machineProps.scroll, generation: last.generation + 1},
+    {scroll: undefined, generation: 0},
+  )
+  const service = useMachine({
+    machine: fold,
+    props: {
+      get scroll() {
+        return adapter().scroll
+      },
+      get generation() {
+        return adapter().generation
+      },
+    },
+  })
   const api = createMemo(() => fold.connect(service, service.normalize))
   return (
     <TitleBarContext.Provider value={api}>

@@ -28,6 +28,7 @@ function connect(service: FoldService, normalize: typeof normalizeProps): FoldAp
     fold,
     folded,
     roomy: context.get('roomy'),
+    statusShown: context.get('statusShown'),
     hold(source) {
       send({type: 'HOLD', source})
     },
