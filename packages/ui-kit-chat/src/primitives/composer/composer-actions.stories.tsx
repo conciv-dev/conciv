@@ -158,7 +158,7 @@ function LaunchAction(props: {onAction: (label: string) => void; optionsUnavaila
         <TooltipIconButton
           tooltip={LAUNCH_LABEL}
           size="none"
-          class="focus-ring rounded-lg size-8.5 justify-center"
+          class="rounded-lg size-8.5"
           onClick={() => props.onAction(LAUNCH_LABEL)}
         >
           <SquareTerminal class="size-5 block" aria-hidden="true" />

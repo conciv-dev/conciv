@@ -31,7 +31,7 @@ type ActionPairing = {
 }
 
 const TRIGGER_TOOLTIP = 'More composer actions'
-const TRIGGER_CLASS = 'size-8 shrink-0 justify-center focus-ring rounded-lg'
+const TRIGGER_CLASS = 'size-8 shrink-0 rounded-lg'
 const ACTION_CLASS = 'size-8'
 const REGION_CLASS = 'empty:hidden flex gap-1 items-center shrink-0'
 const CHILDREN_CLASS = 'empty:hidden flex flex-wrap gap-1 items-center min-w-0 overflow-x-clip'
@@ -251,7 +251,7 @@ function ActionButton(props: ComposerActionsActionButtonProps): JSX.Element {
         tooltip={local.tooltip}
         variant={local.variant}
         size="none"
-        class={local.class ?? `${ACTION_CLASS} justify-center focus-ring rounded-lg`}
+        class={local.class ?? `${ACTION_CLASS} rounded-lg`}
         disabled={disabled()}
         aria-busy={local.busy}
         onClick={() => local.onClick()}

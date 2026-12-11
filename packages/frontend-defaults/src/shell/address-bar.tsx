@@ -36,7 +36,7 @@ const RENAME_ROW = 'absolute inset-0 flex items-center min-w-0 text-md leading-i
 const RENAME_ROOT = 'contents'
 const RENAME_INPUT =
   'flex-1 min-w-0 h-full bg-transparent border-none p-0 text-md leading-inherit color-base font-medium focus:outline-none shadow-none focus-visible:shadow-none'
-const RENAME_BUTTON = 'size-8 justify-center rounded-lg focus-ring'
+const RENAME_BUTTON = 'size-8 rounded-lg'
 const RENAME_ICON = 'size-4 block'
 const EMPTY = 'py-1.5 px-optical-inset text-md color-faint'
 const FIELD = 'relative flex-1 min-w-0 h-full flex items-center'
@@ -49,7 +49,7 @@ const SHOWN_TEXT = 'flex items-center min-w-0 overflow-hidden whitespace-nowrap 
 const PATH = 'shrink-0 color-faint'
 const HERE = 'min-w-0 truncate color-base font-medium'
 const SITE =
-  'inline-flex items-center justify-center size-7 shrink-0 rounded-sm bg-transparent border border-transparent cursor-pointer trans-chip hover:bg-active aria-expanded:bg-active focus-ring'
+  'inline-flex items-center size-7 shrink-0 rounded-sm bg-transparent border border-transparent cursor-pointer trans-chip hover:bg-active aria-expanded:bg-active'
 const INFO = 'p-1.5 w-80 flex flex-col'
 const INFO_ROW = 'flex items-baseline gap-3 px-2.5 py-2'
 const INFO_STACK = 'flex-1 min-w-0 flex flex-col gap-1'

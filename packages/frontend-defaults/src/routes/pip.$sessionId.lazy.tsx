@@ -16,7 +16,7 @@ import {PluginStyles} from '@internal/frontend-app-api/plugin/render'
 import {Link} from '../lib/link.js'
 
 const PIP_ACTION =
-  'justify-center color-muted text-sm leading-3.5 pad-optical-2.5 svg:icon-line rounded-lg border-0 hover:color-base hover:bg-active focus-ring'
+  'color-muted text-sm leading-3.5 pad-optical-2.5 svg:icon-line rounded-lg border-0 hover:color-base hover:bg-active'
 const POPPED_OUT = 'fixed inset-0 pointer-events-auto bg-secondary color-base'
 
 export const Route = createLazyFileRoute('/pip/$sessionId')({component: PipSession})

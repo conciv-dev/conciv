@@ -91,7 +91,7 @@ export function TagsInput(props: TagsInputProps): JSX.Element {
                         {...triggerProps()}
                         tooltip={`Remove ${tag}`}
                         size="none"
-                        class="icon-line focus-ring rounded-lg justify-center"
+                        class="icon-line rounded-lg"
                       >
                         <X class="size-3" aria-hidden="true" />
                       </TooltipIconButton>

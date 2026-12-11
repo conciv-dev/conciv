@@ -19,7 +19,7 @@ const CARD = 'flex flex-col w-full p-chat-gutter'
 const CARD_CONTENT = 'w-80 max-w-$available-width'
 const NOTE = 'max-w-60 p-2 text-xs color-muted'
 const DISCONNECT =
-  'icon-line justify-center rounded-pill relative after:content-empty after:absolute after:-inset-3 color-faint hover:color-base focus-ring'
+  'icon-line rounded-pill relative after:content-empty after:absolute after:-inset-3 color-faint hover:color-base'
 
 export type AgentActivity = {
   readonly harnessId: string

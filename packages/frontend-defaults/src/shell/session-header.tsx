@@ -1,13 +1,6 @@
 import {getRouteApi, linkOptions, useCanGoBack, useMatch, useMatchRoute, useRouter} from '@tanstack/solid-router'
 import {useQuery} from '@conciv/client'
-import {
-  Button,
-  ButtonLabel,
-  Popover,
-  TooltipIconButton,
-  TooltipIconButtonSlot,
-  buttonClass,
-} from '@conciv/ui-kit-system'
+import {Button, ButtonLabel, Popover, TooltipIconButton, TooltipIconButtonSlot} from '@conciv/ui-kit-system'
 import SlidersHorizontal from 'lucide-solid/icons/sliders-horizontal'
 import MessagesSquare from 'lucide-solid/icons/messages-square'
 import ArrowLeft from 'lucide-solid/icons/arrow-left'
@@ -52,7 +45,7 @@ const RAIL_MENU_LABEL =
   'font-mono text-2xs leading-inherit uppercase tracking-widest color-faint block px-optical-inset py-0.5'
 const RAIL_MENU_SEPARATOR = 'w-full border-base'
 const RAIL_MENU_ROW =
-  'pad-optical-2.25 rounded-sm text-md leading-inherit color-muted w-full text-start focus-ring trans-color-bg hover:bg-hover hover:color-base disabled:opacity-40 disabled:cursor-default'
+  'inline-flex items-center w-full pad-optical-2.25 rounded-sm border border-solid border-transparent bg-transparent text-md leading-inherit text-start color-muted cursor-pointer focus-ring trans-press press-scale hover:bg-hover hover:color-base disabled:opacity-50 disabled:cursor-not-allowed'
 
 const POP_OUT_LOST_KEY = 'pop-out-lost'
 
@@ -279,27 +272,22 @@ export function SessionHeader(props: {views: readonly StatusBarView[]}): JSX.Ele
               <Show when={chatShown()}>
                 <Popover.CloseTrigger
                   asChild={(closeProps) => (
-                    <Button
+                    <button
                       {...closeProps({
                         'aria-label': 'Refresh the conversation',
                         onClick: () => pane.refresh(),
                       })}
-                      variant="plain"
-                      size="none"
+                      type="button"
                       class={RAIL_MENU_ROW}
                       disabled={pane.chat().runInProgress() || pane.isRefreshing()}
                     >
                       <RefreshCw class="icon-line block shrink-0" aria-hidden="true" />
-                      Refresh the conversation
-                    </Button>
+                      <ButtonLabel>Refresh the conversation</ButtonLabel>
+                    </button>
                   )}
                 />
               </Show>
-              <Link
-                {...popOut.link()}
-                class={buttonClass({variant: 'plain', size: 'none', class: RAIL_MENU_ROW})}
-                onClick={popOut.click}
-              >
+              <Link {...popOut.link()} class={RAIL_MENU_ROW} onClick={popOut.click}>
                 <PictureInPicture2 class="icon-line block shrink-0" aria-hidden="true" />
                 <ButtonLabel>Pop out to a window</ButtonLabel>
               </Link>

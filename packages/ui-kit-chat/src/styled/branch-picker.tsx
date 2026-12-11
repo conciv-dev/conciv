@@ -17,7 +17,7 @@ export function BranchPicker(props: {class?: string}): JSX.Element {
         id={previousId}
         tooltip="Previous"
         size="none"
-        class="focus-ring rounded-lg size-6 justify-center"
+        class="rounded-lg size-6"
         disabled={branch.index <= 0}
       >
         {(triggerProps) => (
@@ -38,7 +38,7 @@ export function BranchPicker(props: {class?: string}): JSX.Element {
         id={nextId}
         tooltip="Next"
         size="none"
-        class="focus-ring rounded-lg size-6 justify-center"
+        class="rounded-lg size-6"
         disabled={branch.index >= branch.count - 1}
       >
         {(triggerProps) => (

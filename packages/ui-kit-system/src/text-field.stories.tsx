@@ -107,7 +107,7 @@ function TextStates() {
               text={`https://${state.website}`}
               tooltips={{idle: 'Copy link'}}
               size="none"
-              class="focus-ring rounded-lg size-8 justify-center"
+              class="rounded-lg size-8"
             />
           }
           onInput={(event) => setState('website', event.currentTarget.value)}
@@ -163,7 +163,7 @@ export const Sizes: Story = {
               text="https://example.com/"
               tooltips={{idle: 'Copy link'}}
               size="none"
-              class="focus-ring rounded-lg size-8 justify-center"
+              class="rounded-lg size-8"
             />
           }
         />
