@@ -171,7 +171,7 @@ function IndentBackgroundExample() {
         <Drawer.Indent class="flex min-h-80 items-center justify-center">
           <Drawer.Root lazyMount unmountOnExit>
             <Opener label="Open Drawer" />
-            <SheetParts title="Stacked Drawer" contained class="!h-auto !max-h-[85%]">
+            <SheetParts title="Stacked Drawer" contained>
               <p class="m-0">This drawer uses indent background and indent effects when swiped.</p>
             </SheetParts>
           </Drawer.Root>
