@@ -29,7 +29,7 @@ const preview: Preview = {
         style={{
           background: 'var(--chat-surface)',
           color: 'var(--chat-text)',
-          'font-family': 'var(--chat-font)',
+          'font-family': 'var(--font-sans)',
           padding: '24px',
           'max-width': context.parameters.layout === 'fullscreen' ? undefined : '560px',
         }}

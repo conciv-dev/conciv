@@ -2,10 +2,10 @@
   float: none;
   background: var(--chat-surface);
   border: 1px solid var(--chat-border);
-  border-radius: var(--chat-radius-lg);
+  border-radius: var(--radius-lg);
   box-shadow: none;
   overflow: hidden;
-  font-family: var(--chat-font);
+  font-family: var(--font-sans);
   container-type: inline-size;
 }
 
@@ -34,7 +34,7 @@
   flex: none;
   white-space: nowrap;
   color: var(--chat-text-muted);
-  font-family: var(--chat-mono);
+  font-family: var(--font-mono);
   font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
@@ -46,12 +46,12 @@
   border-top: solid 8px transparent;
   border-bottom: solid 8px transparent;
   background-clip: content-box;
-  border-radius: var(--chat-radius-pill);
+  border-radius: var(--radius-pill);
 }
 
 .rr-progress__step {
   background: var(--chat-accent-soft);
-  border-radius: var(--chat-radius-pill);
+  border-radius: var(--radius-pill);
 }
 
 .rr-progress__handler {

@@ -135,9 +135,9 @@
   --pele-accent: var(--chat-accent);
   --pele-error: var(--chat-danger);
   --pele-critical: var(--chat-danger);
-  --pele-font: var(--chat-font);
-  --pele-font-mono: var(--chat-mono);
-  --pele-radius: var(--chat-radius-sm);
+  --pele-font: var(--font-sans);
+  --pele-font-mono: var(--font-mono);
+  --pele-radius: var(--radius-sm);
 }
 
 .prose-chat .chat-diagram > svg {
@@ -168,7 +168,7 @@
 }
 
 .chat-markdown-compact code {
-  font-family: var(--chat-mono);
+  font-family: var(--font-mono);
   color: var(--chat-text);
 }
 

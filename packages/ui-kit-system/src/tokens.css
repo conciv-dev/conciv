@@ -6,6 +6,7 @@
 :host,
 :root,
 :host(.chat-skin-conciv),
+:root.chat-skin-conciv,
 .chat-skin-conciv {
   --chat-canvas: light-dark(#fffdfd, #1c1515);
   --chat-surface: light-dark(#fcf6f6, #1c1515);
@@ -24,18 +25,18 @@
   --chat-syntax-constant: light-dark(#1f5a85, #9fb8d0);
   --chat-shadow-sm: 0 2px 10px light-dark(rgba(15, 18, 24, 0.14), rgba(0, 0, 0, 0.5));
   --chat-shadow-lg: 0 16px 44px light-dark(rgba(15, 18, 24, 0.18), rgba(0, 0, 0, 0.6));
-  --chat-font: 'Source Sans 3', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-  --chat-font-display: 'Archivo', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  --chat-mono: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
-  --chat-radius-xs: 3px;
-  --chat-radius-sm: 4px;
-  --chat-radius-lg: 8px;
-  --chat-radius-xl: 12px;
-  --chat-radius-pill: 999px;
   --chat-ease: cubic-bezier(0.22, 1, 0.36, 1);
   --chat-ease-expo: cubic-bezier(0.16, 1, 0.3, 1);
   --chat-ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
   --chat-space: 0.25rem;
+  --font-sans: 'Source Sans 3', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-display: 'Archivo', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+  --radius-xs: 3px;
+  --radius-sm: 4px;
+  --radius-lg: 8px;
+  --radius-xl: 12px;
+  --radius-pill: 999px;
   --chat-accent-text: light-dark(#b60022, #f66c6f);
   --chat-danger-text: light-dark(#ab2300, #f38042);
   --chat-success-text: light-dark(#00722f, #6fbf8b);
@@ -43,6 +44,7 @@
 }
 
 :host(.chat-skin-terminal),
+:root.chat-skin-terminal,
 .chat-skin-terminal {
   --chat-canvas: light-dark(#fbfaf6, #070908);
   --chat-surface: light-dark(#f4f2ec, #0e1110);
@@ -61,18 +63,18 @@
   --chat-syntax-constant: light-dark(#1f5f6b, #8fc6c0);
   --chat-shadow-sm: 0 1px 2px light-dark(rgba(20, 24, 22, 0.28), rgba(0, 0, 0, 0.7));
   --chat-shadow-lg: 0 10px 30px light-dark(rgba(20, 24, 22, 0.24), rgba(0, 0, 0, 0.72));
-  --chat-font: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
-  --chat-font-display: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
-  --chat-mono: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
-  --chat-radius-xs: 0px;
-  --chat-radius-sm: 2px;
-  --chat-radius-lg: 2px;
-  --chat-radius-xl: 3px;
-  --chat-radius-pill: 2px;
   --chat-ease: cubic-bezier(0.2, 0, 0, 1);
   --chat-ease-expo: cubic-bezier(0.12, 0.9, 0.1, 1);
   --chat-ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
   --chat-space: 0.235rem;
+  --font-sans: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+  --font-display: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+  --font-mono: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+  --radius-xs: 0px;
+  --radius-sm: 2px;
+  --radius-lg: 2px;
+  --radius-xl: 3px;
+  --radius-pill: 2px;
   --chat-accent-text: light-dark(#007141, #5fd39a);
   --chat-danger-text: light-dark(#a92218, #e0796a);
   --chat-success-text: light-dark(#007141, #5fd39a);
@@ -82,8 +84,10 @@
 :host,
 :root,
 :host(.chat-skin-conciv),
+:root.chat-skin-conciv,
 .chat-skin-conciv,
 :host(.chat-skin-terminal),
+:root.chat-skin-terminal,
 .chat-skin-terminal {
   --chat-fill: color-mix(in oklch, var(--chat-text) 6%, transparent);
   --chat-fill-strong: color-mix(in oklch, var(--chat-text) 11%, transparent);

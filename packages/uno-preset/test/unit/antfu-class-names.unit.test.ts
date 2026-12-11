@@ -4,7 +4,7 @@ import {variablePrefix} from '../../src/theme.js'
 import {presetConciv} from '../../src/uno-preset.js'
 
 describe("antfu's class names", () => {
-  it('each class resolves to its skin variable, prose to the skin tokens, and brackets generate while margins do not', async () => {
+  it('each class resolves to its skin variable or theme value, prose to the skin tokens, and brackets generate while margins do not', async () => {
     const classVariables = [
       ['bg-base', '--chat-surface'],
       ['color-muted', '--chat-text-secondary'],
@@ -21,10 +21,6 @@ describe("antfu's class names", () => {
       ['color-inverted', '--chat-on-color'],
       ['shadow-sm', '--chat-shadow-sm'],
       ['shadow-lg', '--chat-shadow-lg'],
-      ['font-sans', '--chat-font'],
-      ['font-mono', '--chat-mono'],
-      ['rounded-pill', '--chat-radius-pill'],
-      ['rounded-lg', '--chat-radius-lg'],
       ['ease-out', '--chat-ease'],
       ['ease-expo', '--chat-ease-expo'],
     ] as const
@@ -42,6 +38,10 @@ describe("antfu's class names", () => {
     for (const [className, variable] of classVariables) {
       expect(await cssFor(className), className).toContain(`var(${variable})`)
     }
+    expect(await cssFor('font-sans')).toContain("font-family:'Source Sans 3',")
+    expect(await cssFor('font-mono')).toContain("font-family:'JetBrains Mono',")
+    expect(await cssFor('rounded-pill')).toContain('border-radius:999px')
+    expect(await cssFor('rounded-lg')).toContain('border-radius:8px')
     expect(await cssFor('text-xs')).toContain('font-size:0.75rem')
     expect(await cssFor('text-sm')).toContain('font-size:0.875rem')
     expect(await cssFor('hover:bg-hover')).toMatch(/:hover\{[^}]*var\(--chat-fill\)/)

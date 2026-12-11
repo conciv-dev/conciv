@@ -20,30 +20,30 @@ export const SKIN_SCHEME_ANCHORS = [
 
 export const SKIN_SHADOW_ANCHORS = ['chat-shadow-sm', 'chat-shadow-lg'] as const
 
-export const SKIN_SCALAR_ANCHORS = [
-  'chat-font',
-  'chat-font-display',
-  'chat-mono',
-  'chat-radius-xs',
-  'chat-radius-sm',
-  'chat-radius-lg',
-  'chat-radius-xl',
-  'chat-radius-pill',
-  'chat-ease',
-  'chat-ease-expo',
-  'chat-ease-in-out',
-  'chat-space',
+export const SKIN_SCALAR_ANCHORS = ['chat-ease', 'chat-ease-expo', 'chat-ease-in-out', 'chat-space'] as const
+
+export const SKIN_THEME_ANCHORS = [
+  'font-sans',
+  'font-display',
+  'font-mono',
+  'radius-xs',
+  'radius-sm',
+  'radius-lg',
+  'radius-xl',
+  'radius-pill',
 ] as const
 
 type SkinSchemeAnchorName = (typeof SKIN_SCHEME_ANCHORS)[number]
 type SkinShadowAnchorName = (typeof SKIN_SHADOW_ANCHORS)[number]
 export type SkinScalarAnchorName = (typeof SKIN_SCALAR_ANCHORS)[number]
-export type SkinAnchorName = SkinSchemeAnchorName | SkinShadowAnchorName | SkinScalarAnchorName
+export type SkinThemeAnchorName = (typeof SKIN_THEME_ANCHORS)[number]
+export type SkinAnchorName = SkinSchemeAnchorName | SkinShadowAnchorName | SkinScalarAnchorName | SkinThemeAnchorName
 
 export type SkinColorPairs = Record<SkinSchemeAnchorName, SchemePair>
 export type SkinShadow = SchemePair & {geometry: string}
 export type SkinShadows = Record<SkinShadowAnchorName, SkinShadow>
 export type SkinScalars = Record<SkinScalarAnchorName, string>
+export type SkinTheme = Partial<Record<SkinThemeAnchorName, string>>
 
 export type Skin = {
   name: string
@@ -52,6 +52,7 @@ export type Skin = {
   pairs: SkinColorPairs
   shadows: SkinShadows
   scalars: SkinScalars
+  theme?: SkinTheme
 }
 
 export const SKIN_ANCHOR_GROUPS = [
@@ -100,14 +101,14 @@ export const SKIN_ANCHOR_DOCS: Record<SkinAnchorName, AnchorDoc> = {
   'chat-shadow-lg': {group: 'shadows', description: 'Wide elevation for floating surfaces.'},
   'chat-syntax-function': {group: 'syntax', description: 'Function names in code.'},
   'chat-syntax-constant': {group: 'syntax', description: 'Constants, links, and ANSI blue and cyan in code.'},
-  'chat-font': {group: 'type', description: 'Body font stack.'},
-  'chat-font-display': {group: 'type', description: 'Display font stack for titles and rails.'},
-  'chat-mono': {group: 'type', description: 'Monospace font stack for code, paths and terminals.'},
-  'chat-radius-xs': {group: 'radii', description: 'Chip and tag radius (`rounded-xs`).'},
-  'chat-radius-sm': {group: 'radii', description: 'Inline control and small surface radius (`rounded-sm`).'},
-  'chat-radius-lg': {group: 'radii', description: 'Floating surface radius (`rounded-lg`).'},
-  'chat-radius-xl': {group: 'radii', description: 'Large control and large surface radius (`rounded-xl`).'},
-  'chat-radius-pill': {group: 'radii', description: 'Pill and avatar radius (`rounded-pill`).'},
+  'font-sans': {group: 'type', description: 'Body font stack (`font-sans`).'},
+  'font-display': {group: 'type', description: 'Display font stack for titles and rails (`font-display`).'},
+  'font-mono': {group: 'type', description: 'Monospace font stack for code, paths and terminals (`font-mono`).'},
+  'radius-xs': {group: 'radii', description: 'Chip and tag radius (`rounded-xs`).'},
+  'radius-sm': {group: 'radii', description: 'Inline control and small surface radius (`rounded-sm`).'},
+  'radius-lg': {group: 'radii', description: 'Floating surface radius (`rounded-lg`).'},
+  'radius-xl': {group: 'radii', description: 'Large control and large surface radius (`rounded-xl`).'},
+  'radius-pill': {group: 'radii', description: 'Pill and avatar radius (`rounded-pill`).'},
   'chat-ease': {group: 'motion', description: 'Default easing curve for state changes.'},
   'chat-ease-expo': {group: 'motion', description: 'Decisive easing curve for entrances and exits.'},
   'chat-ease-in-out': {group: 'motion', description: 'Symmetric easing curve for a motion that goes and comes back.'},
@@ -188,7 +189,7 @@ function declarationBlock(entries: [string, string][]): string {
 
 export function skinSelectors(skin: Skin): string[] {
   const selector = skinClassName(skin.name)
-  return [`:host(.${selector})`, `.${selector}`]
+  return [`:host(.${selector})`, `:root.${selector}`, `.${selector}`]
 }
 
 export function renderRule(selectors: string[], entries: [string, string][]): string {

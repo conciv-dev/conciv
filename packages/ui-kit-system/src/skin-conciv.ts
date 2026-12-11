@@ -1,10 +1,5 @@
 import type {Skin} from './skin-contract.js'
 
-const SANS =
-  "'Source Sans 3', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
-const DISPLAY = "'Archivo', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif"
-const MONO = "'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace"
-
 export const concivSkin: Skin = {
   name: 'conciv',
   label: 'Conciv',
@@ -31,14 +26,6 @@ export const concivSkin: Skin = {
     'chat-shadow-lg': {geometry: '0 16px 44px', light: 'rgba(15, 18, 24, 0.18)', dark: 'rgba(0, 0, 0, 0.6)'},
   },
   scalars: {
-    'chat-font': SANS,
-    'chat-font-display': DISPLAY,
-    'chat-mono': MONO,
-    'chat-radius-xs': '3px',
-    'chat-radius-sm': '4px',
-    'chat-radius-lg': '8px',
-    'chat-radius-xl': '12px',
-    'chat-radius-pill': '999px',
     'chat-ease': 'cubic-bezier(0.22, 1, 0.36, 1)',
     'chat-ease-expo': 'cubic-bezier(0.16, 1, 0.3, 1)',
     'chat-ease-in-out': 'cubic-bezier(0.4, 0, 0.2, 1)',

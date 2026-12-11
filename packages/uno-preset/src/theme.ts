@@ -12,17 +12,17 @@ export {text} from '@unocss/preset-wind4/theme'
 export const variablePrefix = 'unx-'
 
 const radius = {
-  xs: 'var(--chat-radius-xs)',
-  sm: 'var(--chat-radius-sm)',
-  lg: 'var(--chat-radius-lg)',
-  xl: 'var(--chat-radius-xl)',
-  pill: 'var(--chat-radius-pill)',
+  xs: '3px',
+  sm: '4px',
+  lg: '8px',
+  xl: '12px',
+  pill: '999px',
 } satisfies Theme['radius']
 
 const font = {
-  sans: 'var(--chat-font)',
-  mono: 'var(--chat-mono)',
-  display: 'var(--chat-font-display)',
+  sans: "'Source Sans 3', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif",
+  mono: "'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace",
+  display: "'Archivo', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif",
 } satisfies Theme['font']
 
 export const theme = {

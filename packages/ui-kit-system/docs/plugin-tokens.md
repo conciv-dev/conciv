@@ -61,18 +61,18 @@ The closed set: these 42 colours resolve under every skin and follow the active 
 
 | token | meaning |
 | --- | --- |
-| `--chat-font` | Body font stack. |
-| `--chat-font-display` | Display font stack for titles and rails. |
-| `--chat-mono` | Monospace font stack for code, paths and terminals. |
-| `--chat-radius-xs` | Chip and tag radius (`rounded-xs`). |
-| `--chat-radius-sm` | Inline control and small surface radius (`rounded-sm`). |
-| `--chat-radius-lg` | Floating surface radius (`rounded-lg`). |
-| `--chat-radius-xl` | Large control and large surface radius (`rounded-xl`). |
-| `--chat-radius-pill` | Pill and avatar radius (`rounded-pill`). |
 | `--chat-ease` | Default easing curve for state changes. |
 | `--chat-ease-expo` | Decisive easing curve for entrances and exits. |
 | `--chat-ease-in-out` | Symmetric easing curve for a motion that goes and comes back. |
 | `--chat-space` | Spacing base unit of the conversation surfaces (thread and composer). Stay within roughly 8% of 0.25rem; text sizes ride the font scale and do not shrink with it. |
+| `--font-sans` | Body font stack (`font-sans`). |
+| `--font-display` | Display font stack for titles and rails (`font-display`). |
+| `--font-mono` | Monospace font stack for code, paths and terminals (`font-mono`). |
+| `--radius-xs` | Chip and tag radius (`rounded-xs`). |
+| `--radius-sm` | Inline control and small surface radius (`rounded-sm`). |
+| `--radius-lg` | Floating surface radius (`rounded-lg`). |
+| `--radius-xl` | Large control and large surface radius (`rounded-xl`). |
+| `--radius-pill` | Pill and avatar radius (`rounded-pill`). |
 | `--chat-show-delay` | How long a loader waits before it shows, so work that settles sooner shows none. |
 | `--chat-shadow` | Resting elevation for a card or control. |
 | `--chat-shadow-hover` | Raised elevation for a hovered card or control. |
@@ -134,11 +134,11 @@ Used as `rounded-*`.
 
 | name | resolves to |
 | --- | --- |
-| `xs` | `var(--chat-radius-xs)` |
-| `sm` | `var(--chat-radius-sm)` |
-| `lg` | `var(--chat-radius-lg)` |
-| `xl` | `var(--chat-radius-xl)` |
-| `pill` | `var(--chat-radius-pill)` |
+| `xs` | `3px` |
+| `sm` | `4px` |
+| `lg` | `8px` |
+| `xl` | `12px` |
+| `pill` | `999px` |
 
 ### fonts
 
@@ -146,9 +146,9 @@ Used as `font-*`.
 
 | name | resolves to |
 | --- | --- |
-| `sans` | `var(--chat-font)` |
-| `mono` | `var(--chat-mono)` |
-| `display` | `var(--chat-font-display)` |
+| `sans` | `'Source Sans 3', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif` |
+| `mono` | `'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace` |
+| `display` | `'Archivo', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif` |
 
 ### easing
 

@@ -344,7 +344,7 @@ export function createHostApis() {
       inspectable: () => preferences.stored().inspectable,
     }),
     appearance: () => ({
-      font: () => 'var(--chat-mono)',
+      font: () => 'var(--font-mono)',
       mode: () => current()?.mode() ?? (systemDark() ? 'dark' : 'light'),
     }),
     overlay: (_plugin, _owner, context, register) => (options) => {

@@ -5,6 +5,7 @@ import {
   SKIN_SCALAR_ANCHORS,
   SKIN_SCHEME_ANCHORS,
   SKIN_SHADOW_ANCHORS,
+  SKIN_THEME_ANCHORS,
   TEXT_STEP_DOCS,
   anchorTokenDefinitions,
   skinClassName,
@@ -15,12 +16,15 @@ import {ALL_SKINS, BASE_SKIN} from './generated-skins.ts'
 
 const GENERATED_BY = 'packages/ui-kit-system/src/scripts/gen-tokens.ts'
 
-const ALL_ANCHORS: SkinAnchorName[] = [...SKIN_SCHEME_ANCHORS, ...SKIN_SHADOW_ANCHORS, ...SKIN_SCALAR_ANCHORS]
+const REQUIRED_ANCHORS: SkinAnchorName[] = [...SKIN_SCHEME_ANCHORS, ...SKIN_SHADOW_ANCHORS, ...SKIN_SCALAR_ANCHORS]
+const ALL_ANCHORS: SkinAnchorName[] = [...REQUIRED_ANCHORS, ...SKIN_THEME_ANCHORS]
 const SHADOW_ANCHORS = new Set<string>(SKIN_SHADOW_ANCHORS)
 const SCHEME_ANCHORS = new Set<string>(SKIN_SCHEME_ANCHORS)
+const THEME_ANCHORS = new Set<string>(SKIN_THEME_ANCHORS)
 
 function anchorShape(name: string): string {
   if (SHADOW_ANCHORS.has(name)) return '`{geometry, light, dark}`'
+  if (THEME_ANCHORS.has(name)) return 'optional single value'
   return SCHEME_ANCHORS.has(name) ? '`{light, dark}`' : 'single value'
 }
 
@@ -34,6 +38,7 @@ const COLOR_NAMES: string[] = [
 ]
 const OTHER_TOKEN_NAMES = [
   ...SKIN_SCALAR_ANCHORS,
+  ...SKIN_THEME_ANCHORS,
   ...Object.keys(DERIVED_TOKENS).filter((name) => !COLOR_NAMES.includes(name)),
 ]
 const CLOSED_SET_RULE =
@@ -67,7 +72,9 @@ function skinTable(): string {
 }
 
 export function renderSkinContractDoc(): string {
-  const intro = `A skin is a typed object in \`packages/ui-kit-system/src/skin-<name>.ts\`. It sets **only** the ${ALL_ANCHORS.length} anchors below; every other colour \`--chat-*\` custom property is derived from these anchors, declared again in every skin block, and not writable by a skin. Omitting an anchor, or either half of a \`{light, dark}\` pair, is a compile error.
+  const intro = `A skin is a typed object in \`packages/ui-kit-system/src/skin-<name>.ts\`. It sets **only** the ${ALL_ANCHORS.length} anchors below; every other colour \`--chat-*\` custom property is derived from these anchors, declared again in every skin block, and not writable by a skin. Omitting one of the ${REQUIRED_ANCHORS.length} required anchors, or either half of a \`{light, dark}\` pair, is a compile error.
+
+The \`--font-*\` and \`--radius-*\` anchors are preset-wind4's own theme variables, read by \`font-*\` and \`rounded-*\`. Their defaults live in the UnoCSS theme, \`packages/uno-preset/src/theme.ts\`; a skin's \`theme\` overrides any of them, and \`gen:tokens\` writes every one into every skin block, the default where the skin is silent.
 
 A host page selects a skin by declaring the \`--conciv-skin\` custom property on \`html\` or \`body\`:
 
@@ -140,7 +147,7 @@ The closed set: these ${COLOR_NAMES.length} colours resolve under every skin and
 ${tokenTable(COLOR_NAMES, COLOR_TOKENS)}
 ## Other tokens
 
-${tokenTable(OTHER_TOKEN_NAMES, {...BASE_TOKENS, ...DERIVED_TOKENS})}
+${tokenTable(OTHER_TOKEN_NAMES, {...SKIN_ANCHOR_DOCS, ...DERIVED_TOKENS})}
 ## Stable utilities
 
 ${utilityTable('colours', 'written; a status colour (`primary`, `error`, `success`, `warning`) also takes `border-`, `ring-`, `outline-`, `fill-` and `stroke-`', closedColorUtilities())}
