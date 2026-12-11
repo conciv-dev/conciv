@@ -48,11 +48,6 @@ const ROW_FAILED = 'Couldn’t load this session'
 const PRESSED = 'aria-expanded:bg-active aria-expanded:color-base'
 const CURRENT = 'aria-current:bg-active aria-current:color-base'
 const RAIL_MENU_CONTENT = 'p-2 w-72 optical-inset-1.25 cursor-auto'
-const RAIL_MENU_CONTENT_STYLE = {
-  background: 'var(--chat-canvas)',
-  'border-color': 'var(--chat-border)',
-  'border-radius': 'var(--chat-radius-sm)',
-}
 const RAIL_MENU_LABEL =
   'font-mono text-2xs leading-inherit uppercase tracking-widest color-faint block px-optical-inset py-0.5'
 const RAIL_MENU_SEPARATOR = 'w-full border-base'
@@ -257,7 +252,7 @@ export function SessionHeader(props: {views: readonly StatusBarView[]}): JSX.Ele
           />
         </div>
         <Popover.Positioner>
-          <Popover.Content aria-label="Session options" class={RAIL_MENU_CONTENT} style={RAIL_MENU_CONTENT_STYLE}>
+          <Popover.Content aria-label="Session options" class={RAIL_MENU_CONTENT}>
             <div>
               <span class={RAIL_MENU_LABEL}>
                 <span class="block text-cap-box">Session</span>
