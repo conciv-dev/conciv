@@ -69,8 +69,16 @@ describe("antfu's class names", () => {
 
     const blocked = async (token: string) =>
       (await generator.generate(new Set([token]), {preflights: false})).css === ''
-    for (const allowed of ['w-[3.25rem]', 'grid-cols-[1fr_auto]', '[background:var(--chat-surface)]', 'mx-auto'])
+    for (const allowed of [
+      'w-[3.25rem]',
+      'grid-cols-[1fr_auto]',
+      '[background:var(--chat-surface)]',
+      'mx-auto',
+      'p-0',
+      'not-disabled:aria-busy:opacity-60',
+    ])
       expect(await blocked(allowed), allowed).toBe(false)
-    expect(await blocked('mt-2')).toBe(true)
+    for (const override of ['mt-2', '!p-0', 'hover:!bg-active', '!size-5', 'p-0!'])
+      expect(await blocked(override), override).toBe(true)
   })
 })
