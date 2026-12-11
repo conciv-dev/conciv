@@ -61,7 +61,9 @@ export const CopyAndExport: Story = {
 
     const more = c.getByRole('button', {name: 'More message actions'})
     await userEvent.hover(more)
-    await waitFor(() => expect(c.getByRole('tooltip')).toHaveTextContent('More message actions'))
+    await waitFor(() =>
+      expect(within(canvasElement.ownerDocument.body).getByRole('tooltip')).toHaveTextContent('More message actions'),
+    )
 
     await userEvent.click(more)
     await waitFor(() => expect(c.getByText('Export as Markdown')).toBeVisible())
