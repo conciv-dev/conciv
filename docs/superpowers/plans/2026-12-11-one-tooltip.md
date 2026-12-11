@@ -4,7 +4,7 @@
 
 **Goal:** Every tooltip in the widget is one live tooltip that looks and behaves like today's `Tooltip.Group`, behind Ark's unchanged tooltip API.
 
-**Architecture:** A `Tooltip.Provider` mounted once per widget owns one zag tooltip machine (`@zag-js/tooltip` 1.47.0, several triggers through `triggerValue`) and renders the one label. Each call site's `Tooltip.Root` owns no machine: it joins the provider as one trigger value, and hands Ark's own context a view of the one machine scoped to that value, so Ark's `Trigger` and `Context` work unchanged. Our code adds only what zag lacks: the glide/swap/pop motion (`tooltip-motion.ts`), the warm window, the touch hold, press-keeps-closed, lean and fuse.
+**Architecture:** A `Tooltip.Provider`, rendered by the kit's `EnvironmentProvider` (so once per widget root), owns one zag tooltip machine (`@zag-js/tooltip` 1.47.0, several triggers through `triggerValue`) and renders the one label. Each call site's `Tooltip.Root` owns no machine: it joins the provider as one trigger value, and hands Ark's own context a view of the one machine scoped to that value, so Ark's `Trigger` and `Context` work unchanged. Our code adds only what zag lacks: the glide/swap/pop motion (`tooltip-motion.ts`), the warm window, the touch hold, press-keeps-closed, lean and fuse.
 
 **Tech Stack:** Solid, Ark UI Solid 5.40 tooltip parts, zag tooltip 1.47.0, UnoCSS preset, Storybook play functions, Vitest browser e2e.
 
@@ -37,6 +37,7 @@
 
 - Modify: `packages/ui-kit-system/src/tooltip.tsx` (rewrite)
 - Create: `packages/ui-kit-system/src/tooltip-provider.tsx` (the one machine and the one label)
+- Modify: `packages/ui-kit-system/src/environment.tsx` (the kit's `EnvironmentProvider` = Ark's `EnvironmentProvider` around a `Tooltip.Provider`, instead of a re-export)
 - Delete: `packages/ui-kit-system/src/tooltip-group.tsx`
 - Modify: `packages/ui-kit-system/src/tooltip-icon-button.tsx` (drop `useTooltipGroup`/`useSharedTooltip`; it is a `Tooltip.Root` around its button until Task 4 deletes it)
 - Modify: `packages/ui-kit-system/src/ui-kit-system.tsx` (exports), `packages/ui-kit-system/src/README.md`
@@ -49,8 +50,9 @@
   - `Root(props: Ark.RootProps)`: joins the nearest `Provider`; with none, it wraps itself in one.
   - `Group` is `Provider` (kept only until Task 4).
   - `useTooltipProvider(): TooltipProviderApi | undefined`.
+  - `EnvironmentProvider(props: Ark's EnvironmentProviderProps)`: renders the one `Tooltip.Provider` inside Ark's; a nested `Tooltip.Provider` replaces it for its subtree.
 
-- [ ] **Step 1: Write the failing journey `OneTooltip` in `tooltip.stories.tsx`**: three `Tooltip.Root` call sites in one `Tooltip.Provider` ("Copy", "Paste", "Cut", top), one disabled root ("Locked"), one controlled root (`open` from a story store, "Pinned"), one root whose trigger unmounts on a button. Steps, each with `waitFor` on `getByRole('tooltip')`:
+- [ ] **Step 1: Write the failing journey `OneTooltip` in `tooltip.stories.tsx`**: three `Tooltip.Root` call sites under one `EnvironmentProvider` ("Copy", "Paste", "Cut", top), one disabled root ("Locked"), one controlled root (`open` from a story store, "Pinned"), one root whose trigger unmounts on a button. Steps, each with `waitFor` on `getByRole('tooltip')`:
   - hover Copy: no tooltip at once, then `toHaveTextContent('Copy')` (cold);
   - unhover, re-hover Paste within the warm window: shows Paste with no delay;
   - unhover, wait out 300ms, hover Cut: delayed again;
@@ -109,13 +111,13 @@
 - [ ] **Step 4: Run the story and `turbo run test --filter=@conciv/ui-kit-system --filter=@conciv/ui-kit-chat`.** Expected: PASS.
 - [ ] **Step 5: Commit** `feat(ui-kit-system): clipped text reveals through the one tooltip (FIR-130)`.
 
-### Task 4: TooltipIconButton and Tooltip.Group go; the widget mounts the provider
+### Task 4: TooltipIconButton and Tooltip.Group go
 
 **Files:**
 
 - Delete: `packages/ui-kit-system/src/tooltip-icon-button.tsx`; drop `Group` from `Tooltip`
 - Modify (callers become `Tooltip.Root` + kit `Button`, `Tooltip.Group` becomes nothing inside the widget): `ui-kit-system` `clipboard-copy-button.tsx`, `tags-input.tsx`, `password-input.tsx`, `hotkey-recorder.tsx`, `test/utils/agent.tsx`, `test/e2e/agent.e2e.test.tsx`, `tooltip.stories.tsx`; `ui-kit-chat` `action-bar.tsx`, `branch-picker.tsx`, `composer.tsx`, `primitives/composer/composer-actions.tsx` (+ story), `tools/styled/code-block.tsx`, `styled/trace/output-block.tsx`; `frontend-defaults` `shell/session-header.tsx`, `routes/quick.lazy.tsx`, `shell/address-bar.tsx`, `composer/session-selector.tsx`, `shell/refresh-button.tsx`, `shell/notices.tsx`, `pane/pane-composer.tsx`, `composer/connected-agents.tsx`, `composer/actions.tsx`, `shell/title-bar/title-bar.stories.tsx`; `frontend-app-api/src/plugin/ui.tsx`
-- Modify (mount `Tooltip.Provider` once): `frontend-defaults/src/routes/__root.tsx` (inside `EnvironmentProvider`), `frontend-defaults/src/routes/pip.$sessionId.lazy.tsx`, `apps/storybook/src/storybook/preview.tsx` (decorator)
+- Modify: `apps/storybook/src/storybook/preview.tsx` (an `EnvironmentProvider` decorator; `__root.tsx` and the pop-out route already render the kit's `EnvironmentProvider`, so they get the one tooltip with no change)
 - Test: `frontend-defaults/test/e2e/shell.e2e.test.tsx`, `sessions.e2e.test.tsx`
 
 **Interfaces:**
@@ -125,9 +127,9 @@
 
 - [ ] **Step 1: Update tests first**: the shell e2e test at line 267 ("a composer toolbar button shows its TooltipGroup label…") keeps its steps and is renamed to "a composer toolbar button shows the tooltip on hover and on Tab focus…"; add one step to it: hover the composer's send button, then the header's New session button within 300ms: the tooltip shows "New session" at once. Add a step to the sessions e2e pop-out journey: in the popped-out window, hovering a header button shows `role="tooltip"` in that window's document.
 - [ ] **Step 2: Run them and see the new steps fail.**
-- [ ] **Step 3: Migrate every caller listed**: `<TooltipIconButton tooltip="X" shortcut="K" side="bottom" …>` becomes `Tooltip.Root positioning={{placement: 'bottom'}}` + `Tooltip.Trigger asChild` on the kit `Button` (`variant`, `size` as before) + `Tooltip.Positioner`/`Tooltip.Content` with `X` and `<Kbd>K</Kbd>`; `keepOpenOnClick` becomes `closeOnClick={false}`; `ClipboardCopyButton`'s "Copied" text is its content. Mount `Tooltip.Provider` in the three places.
+- [ ] **Step 3: Migrate every caller listed**: `<TooltipIconButton tooltip="X" shortcut="K" side="bottom" …>` becomes `Tooltip.Root positioning={{placement: 'bottom'}}` + `Tooltip.Trigger asChild` on the kit `Button` (`variant`, `size` as before) + `Tooltip.Positioner`/`Tooltip.Content` with `X` and `<Kbd>K</Kbd>`; `keepOpenOnClick` becomes `closeOnClick={false}`; `ClipboardCopyButton`'s "Copied" text is its content. Add the Storybook decorator.
 - [ ] **Step 4: Run** `TURBO_CONCURRENCY=70% pnpm turbo run test --filter=@conciv/ui-kit-system --filter=@conciv/ui-kit-chat --filter=@internal/frontend-defaults`, then the full Storybook suite (`cd apps/storybook && pnpm exec vitest run`). Expected: PASS.
-- [ ] **Step 5: Commit** `refactor: TooltipIconButton and Tooltip.Group go; the widget mounts one Tooltip.Provider (FIR-130)`.
+- [ ] **Step 5: Commit** `refactor: TooltipIconButton and Tooltip.Group go (FIR-130)`.
 
 ### Task 5: Native title tooltips, plugin API, docs, changeset
 
