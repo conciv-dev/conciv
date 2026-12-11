@@ -52,7 +52,6 @@
     "@conciv/types": "workspace:^",
     "@orpc/client": "catalog:",
     "@orpc/contract": "catalog:",
-    "@orpc/effect": "catalog:",
     "@orpc/tanstack-query": "catalog:",
     "@solid-primitives/event-listener": "catalog:",
     "@solid-primitives/scheduled": "catalog:",
@@ -69,8 +68,6 @@
     "zod": "catalog:"
   },
   "devDependencies": {
-    "@effect/vitest": "catalog:",
-    "@internal/log": "workspace:*",
     "@internal/tsconfig": "workspace:*",
     "@internal/vitest-config": "workspace:*",
     "@types/node": "catalog:",

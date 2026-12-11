@@ -1,6 +1,6 @@
 import {createDefu} from 'defu'
-import {Effect} from 'effect'
-import {Log} from '@internal/log'
+import type {Log} from 'evlog'
+import {consoleLog} from '../connection/engine-connection.js'
 import {z} from 'zod'
 import type {EngineClient} from '../connection/rpc-client.js'
 import type {SettingsScope, SettingsSnapshot} from '@conciv/protocol'
@@ -61,10 +61,11 @@ export function createClientSettings<T extends object = Record<string, unknown>>
   rpc: EngineClient,
   namespace: string,
   signal?: AbortSignal,
+  log: Log = consoleLog,
 ): Settings<T> {
   return {
-    global: createSettingsStore<T>(mirroredState(rpc, {scope: 'global', namespace}, signal)),
-    project: createSettingsStore<T>(mirroredState(rpc, {scope: 'project', namespace}, signal)),
+    global: createSettingsStore<T>(mirroredState(rpc, {scope: 'global', namespace}, signal, log)),
+    project: createSettingsStore<T>(mirroredState(rpc, {scope: 'project', namespace}, signal, log)),
   }
 }
 
@@ -74,6 +75,7 @@ function mirroredState(
   rpc: EngineClient,
   target: SettingsTarget,
   signal: AbortSignal | undefined,
+  log: Log,
 ): () => Promise<SettingsState> {
   const listeners = new Set<(snapshot: SettingsSnapshot) => void>()
   const mirror: {latest: SettingsSnapshot; following?: Promise<SettingsState>; queue: Promise<unknown>} = {
@@ -90,7 +92,7 @@ function mirroredState(
   const inOrder = <Result>(run: () => Promise<Result>): Promise<Result> => {
     const result = mirror.queue.then(run)
     mirror.queue = result.catch((error: unknown) =>
-      Effect.runFork(Log.debug('a settings call failed; its caller has the error', {action: 'settings', cause: error})),
+      log.debug({message: 'a settings call failed; its caller has the error', action: 'settings', cause: error}),
     )
     return result
   }
@@ -119,14 +121,13 @@ function mirroredState(
   const forget = (error?: unknown): void => {
     mirror.following = undefined
     if (error !== undefined && signal?.aborted !== true)
-      Effect.runFork(
-        Log.error('following the settings failed', {
-          action: 'settings',
-          scope: target.scope,
-          namespace: target.namespace,
-          cause: error,
-        }),
-      )
+      log.error({
+        message: 'following the settings failed',
+        action: 'settings',
+        scope: target.scope,
+        namespace: target.namespace,
+        cause: error,
+      })
   }
   return () => {
     mirror.following ??= follow().catch((error: unknown) => {

@@ -1,5 +1,4 @@
-import {Effect, Exit, Scope} from 'effect'
-import {Socket} from 'effect/socket'
+import type {Log} from 'evlog'
 import {SOCKET_PAGE_HREF_MAX_LENGTH, SOCKET_PAGE_TITLE_MAX_LENGTH, type SocketPage} from '@conciv/protocol'
 import {
   makeEngineConnection,
@@ -40,6 +39,7 @@ export type BrowserEngineConnectionOptions = {
   readonly tokenSource?: EngineTokenSource
   readonly timings?: Partial<EngineConnectionTimings>
   readonly page?: PageSource
+  readonly log?: Log
 }
 
 function currentPage(): SocketPage | undefined {
@@ -60,20 +60,12 @@ export function makeBrowserEngineConnection(
   apiBase: string,
   options: BrowserEngineConnectionOptions = {},
 ): BrowserEngineConnection {
-  const scope = Scope.makeUnsafe()
-  const connection = Effect.runSync(
-    makeEngineConnection(
-      normalizeApiBase(apiBase),
-      {...defaultEngineConnectionTimings, ...options.timings},
-      options.token,
-      options.tokenSource,
-      options.page ?? currentPage,
-    ).pipe(Scope.provide(scope), Effect.provide(Socket.layerWebSocketConstructorGlobal)),
+  return makeEngineConnection(
+    normalizeApiBase(apiBase),
+    {...defaultEngineConnectionTimings, ...options.timings},
+    options.token,
+    options.tokenSource,
+    options.page ?? currentPage,
+    options.log,
   )
-  return {
-    ...connection,
-    dispose: () => {
-      Effect.runFork(Scope.close(scope, Exit.void))
-    },
-  }
 }

@@ -1,11 +1,7 @@
-import {it} from '@effect/vitest'
-import {Effect} from 'effect'
-import {Socket} from 'effect/socket'
-import {TestClock} from 'effect/testing'
 import {once} from 'node:events'
 import {createServer, type IncomingMessage} from 'node:http'
 import type {AddressInfo, Socket as NetSocket} from 'node:net'
-import {describe, expect} from 'vitest'
+import {describe, expect, test, vi} from 'vitest'
 import {WebSocketServer, type WebSocket} from 'ws'
 import {makeEngineConnection} from '../../src/connection/engine-connection.js'
 import {defaultEngineConnectionTimings} from '../../src/connection/engine-connection-machine.js'
@@ -13,8 +9,18 @@ import {defaultEngineConnectionTimings} from '../../src/connection/engine-connec
 describe('the trust check on a socket that is slow to open', () => {
   type Upgrade = {readonly request: IncomingMessage; readonly socket: NetSocket; readonly head: Buffer}
 
-  const engineThatNeverAnswers = Effect.acquireRelease(
-    Effect.promise(async () => {
+  type Engine = {
+    readonly origin: string
+    readonly nextUpgrade: () => Promise<Upgrade>
+    readonly acceptUntilTrustAsked: (upgrade: Upgrade) => Promise<WebSocket>
+  }
+
+  const it = test.extend<{clock: typeof vi; engine: Engine; connection: ReturnType<typeof makeEngineConnection>}>({
+    clock: async ({task: _task}, use) => {
+      await use(vi.useFakeTimers({toFake: ['setTimeout', 'clearTimeout', 'Date']}))
+      vi.useRealTimers()
+    },
+    engine: async ({task: _task}, use) => {
       const waiting: PromiseWithResolvers<Upgrade>[] = []
       const arrived: Upgrade[] = []
       const sockets: NetSocket[] = []
@@ -52,40 +58,36 @@ describe('the trust check on a socket that is slow to open', () => {
         })
         return asked.promise
       }
-      return {origin: `http://127.0.0.1:${address.port}`, nextUpgrade, acceptUntilTrustAsked, server, sockets}
-    }),
-    ({server, sockets}) =>
-      Effect.promise(async () => {
-        for (const socket of sockets) socket.destroy()
-        server.closeAllConnections()
-        server.close()
-        await once(server, 'close')
-      }),
-  )
+      await use({origin: `http://127.0.0.1:${address.port}`, nextUpgrade, acceptUntilTrustAsked})
+      for (const socket of sockets) socket.destroy()
+      server.closeAllConnections()
+      server.close()
+      await once(server, 'close')
+    },
+    connection: async ({clock: _clock, engine}, use) => {
+      const connection = makeEngineConnection(engine.origin, defaultEngineConnectionTimings)
+      await use(connection)
+      connection.dispose()
+    },
+  })
 
-  it.effect(
-    'waits as checking while the socket connects, turns unreachable when a stuck connect is given up after 5 s and tries again, and asks again on the next open',
-    () =>
-      Effect.scoped(
-        Effect.gen(function* () {
-          const engine = yield* engineThatNeverAnswers
-          const connection = yield* makeEngineConnection(engine.origin, defaultEngineConnectionTimings).pipe(
-            Effect.provide(Socket.layerWebSocketConstructorGlobal),
-          )
-          const asked = connection.trust.requestTrust()
+  it('waits as checking while the socket connects, turns unreachable when a stuck connect is given up after 5 s and tries again, and asks again on the next open', async ({
+    clock,
+    engine,
+    connection,
+  }) => {
+    const asked = connection.trust.requestTrust()
 
-          yield* Effect.promise(engine.nextUpgrade)
-          yield* TestClock.adjust(defaultEngineConnectionTimings.authTimeoutMs + 1)
-          expect(connection.trust.status()).toBe('checking')
+    await engine.nextUpgrade()
+    await clock.advanceTimersByTimeAsync(defaultEngineConnectionTimings.authTimeoutMs + 1)
+    expect(connection.trust.status()).toBe('checking')
 
-          yield* TestClock.adjust(5_000 - defaultEngineConnectionTimings.authTimeoutMs)
-          expect(yield* Effect.promise(() => asked)).toBe(false)
-          expect(connection.trust.status()).toBe('unreachable')
+    await clock.advanceTimersByTimeAsync(5_000 - defaultEngineConnectionTimings.authTimeoutMs)
+    expect(await asked).toBe(false)
+    expect(connection.trust.status()).toBe('unreachable')
 
-          yield* TestClock.adjust(defaultEngineConnectionTimings.reconnectMinDelayMs)
-          yield* Effect.promise(() => engine.nextUpgrade().then(engine.acceptUntilTrustAsked))
-          expect(connection.trust.status()).toBe('unreachable')
-        }),
-      ),
-  )
+    await clock.advanceTimersByTimeAsync(defaultEngineConnectionTimings.reconnectMinDelayMs)
+    await engine.nextUpgrade().then(engine.acceptUntilTrustAsked)
+    expect(connection.trust.status()).toBe('unreachable')
+  })
 })

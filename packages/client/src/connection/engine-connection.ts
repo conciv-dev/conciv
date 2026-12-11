@@ -12,7 +12,6 @@ import {
   type StandardLinkPlugin,
   type StandardLinkTransport,
 } from '@orpc/client/standard'
-import {createEffectClient} from '@orpc/effect'
 import {RetryLinkPlugin, type RetryLinkPluginAttemptOptions, type RetryLinkPluginContext} from '@orpc/client/plugins'
 import {
   getAsyncIteratorObjectSchemasDetails,
@@ -27,37 +26,17 @@ import {
   isServerPeerSendMessage,
   type ClientPeerSendMessage,
 } from '@standard-server/peer'
-import {
-  Clock,
-  Deferred,
-  Duration,
-  Effect,
-  Exit,
-  FiberHandle,
-  Match,
-  Option,
-  PubSub,
-  Queue,
-  RcRef,
-  Ref,
-  Scope,
-  Semaphore,
-  Stream,
-  SubscriptionRef,
-} from 'effect'
-import {Socket} from 'effect/socket'
 import {focusManager} from '@tanstack/query-core'
 import {CONCIV_SESSION_HEADER} from '@conciv/types/chat-types'
 import {CONCIV_AUTH_TOKEN_QUERY_PARAM, CONCIV_VERSION_HEADER, RPC_WS_PATH} from '@conciv/types/rpc-types'
 import {contract, contractCode, SOCKET_TRUST_FRAME, type ExchangeResult, type SocketPage} from '@conciv/protocol'
-import {EvlogError} from 'evlog'
+import {EvlogError, type Log} from 'evlog'
 import {z} from 'zod'
 import {
   createConnectionState,
   defaultEngineConnectionTimings,
   transitionPage,
   type ConnectionEffect,
-  type ConnectionEvent,
   type ConnectionSignal,
   type ConnectionState,
   type EngineConnectionTimings,
@@ -65,7 +44,6 @@ import {
   type TrustStatus,
 } from './engine-connection-machine.js'
 import {clientErrors, engineErrors} from '@conciv/errors'
-import {Log} from '@internal/log'
 
 export type RpcClientContext = RetryLinkPluginContext & {concivSessionId?: string}
 
@@ -97,7 +75,7 @@ export type EngineConnection = {
   readonly version: () => Promise<string | null>
 }
 
-const MIN_UPTIME = Duration.seconds(1)
+const MIN_UPTIME_MS = 1000
 const NORMAL_CLOSE_CODE = 1000
 const ABNORMAL_CLOSE_CODE = 1006
 const WEBSOCKET_OPEN = 1
@@ -129,53 +107,34 @@ function tokenStorage(): Storage | undefined {
   return typeof window === 'undefined' ? undefined : (localStorage ?? undefined)
 }
 
-function storageEffect<A>(io: () => A, fallback: A): Effect.Effect<A> {
-  return Effect.try({try: io, catch: (error) => error}).pipe(
-    Effect.catch((error) =>
-      storageRefused(error)
-        ? Effect.succeed(fallback)
-        : Log.error('[conciv] the engine token storage failed', {cause: error}).pipe(Effect.as(fallback)),
-    ),
-  )
+function guardedStorage<A>(io: () => A, fallback: A, log: Log): A {
+  try {
+    return io()
+  } catch (error) {
+    if (!storageRefused(error)) log.error({message: '[conciv] the engine token storage failed', cause: error})
+    return fallback
+  }
 }
 
 function tokenStorageKey(key: string): string {
   return `${TOKEN_STORAGE_PREFIX}${key}`
 }
 
-function readStoredToken(key: string): Effect.Effect<string | undefined> {
-  return storageEffect(() => tokenStorage()?.getItem(tokenStorageKey(key)) ?? undefined, undefined)
+function readStoredToken(key: string, log: Log): string | undefined {
+  return guardedStorage(() => tokenStorage()?.getItem(tokenStorageKey(key)) ?? undefined, undefined, log)
 }
 
-function storeToken(key: string, token: string): Effect.Effect<void> {
-  return storageEffect(() => tokenStorage()?.setItem(tokenStorageKey(key), token), undefined)
+function storeToken(key: string, token: string, log: Log): void {
+  guardedStorage(() => tokenStorage()?.setItem(tokenStorageKey(key), token), undefined, log)
 }
 
-function storedTokens(key: string): Stream.Stream<StorageEvent> {
-  return Stream.fromEventListener<StorageEvent>(window, 'storage').pipe(
-    Stream.filter((event) => event.key === tokenStorageKey(key) && event.newValue !== null),
-  )
+function forgetToken(key: string, token: string, log: Log): void {
+  if (readStoredToken(key, log) !== token) return
+  guardedStorage(() => tokenStorage()?.removeItem(tokenStorageKey(key)), undefined, log)
 }
 
 function pageFocus(focused: boolean): PageEvent {
   return focused ? {type: 'page-visible'} : {type: 'page-hidden'}
-}
-
-function focusChanges(): Stream.Stream<boolean> {
-  return Stream.callback<boolean>((queue) =>
-    Effect.acquireRelease(
-      Effect.sync(() => focusManager.subscribe((focused) => Queue.offerUnsafe(queue, focused))),
-      (unsubscribe) => Effect.sync(unsubscribe),
-    ),
-  )
-}
-
-function forgetToken(key: string, token: string): Effect.Effect<void> {
-  return readStoredToken(key).pipe(
-    Effect.flatMap((stored) =>
-      stored === token ? storageEffect(() => tokenStorage()?.removeItem(tokenStorageKey(key)), undefined) : Effect.void,
-    ),
-  )
 }
 
 function rpcSocketUrl(key: string, token: string | undefined): string {
@@ -193,12 +152,9 @@ function isStreamingCall(path: readonly string[]): boolean {
   )
 }
 
-function peerFrame(raw: string | Uint8Array): string | Uint8Array<ArrayBuffer> {
-  return typeof raw === 'string' ? raw : Uint8Array.from(raw)
-}
-
-function closeCode(error: Socket.SocketError): number {
-  return error.reason instanceof Socket.SocketCloseError ? error.reason.code : ABNORMAL_CLOSE_CODE
+function peerFrame(raw: unknown): string | Uint8Array<ArrayBuffer> {
+  if (typeof raw === 'string') return raw
+  return new Uint8Array(raw instanceof ArrayBuffer ? raw : new ArrayBuffer(0))
 }
 
 function sessionHeaders(options: ClientOptions<RpcClientContext>): Record<string, string> {
@@ -212,16 +168,6 @@ function isEventIterator(value: unknown): value is AsyncIteratorObject<unknown, 
 
 function unauthorized(error: unknown): boolean {
   return error instanceof ORPCError && error.code === contractCode(engineErrors.UNAUTHORIZED)
-}
-
-function untilAborted(signal: AbortSignal | undefined): Effect.Effect<void> {
-  if (signal === undefined) return Effect.never
-  return Effect.callback<void>((resume) => {
-    if (signal.aborted) return resume(Effect.void)
-    const settle = (): void => resume(Effect.void)
-    signal.addEventListener('abort', settle, {once: true})
-    return Effect.sync(() => signal.removeEventListener('abort', settle))
-  })
 }
 
 function isTrusted(status: TrustStatus): boolean {
@@ -256,139 +202,157 @@ async function* heldWhileOpen<A>(output: AsyncIterable<A>, release: () => void):
   }
 }
 
-function sourcedToken(source: EngineTokenSource): Effect.Effect<string | undefined> {
-  return Effect.tryPromise({try: source, catch: (error) => error}).pipe(
-    Effect.catch((error) =>
-      Log.error('[conciv] the host could not provide an engine token', {cause: error}).pipe(Effect.as(undefined)),
-    ),
-  )
+function dropped(): void {}
+
+export const consoleLog: Log = {
+  trace: dropped,
+  debug: dropped,
+  info: (...line: unknown[]) => console.info(...line),
+  warn: (...line: unknown[]) => console.warn(...line),
+  error: (...line: unknown[]) => console.error(...line),
+  fatal: (...line: unknown[]) => console.error(...line),
 }
 
-export const makeEngineConnection = Effect.fn('EngineConnection.make')(function* (
+async function sourcedToken(source: EngineTokenSource, log: Log): Promise<string | undefined> {
+  try {
+    return await source()
+  } catch (error) {
+    log.error({message: '[conciv] the host could not provide an engine token', cause: error})
+    return undefined
+  }
+}
+
+export function makeEngineConnection(
   key: string,
   timings: EngineConnectionTimings = defaultEngineConnectionTimings,
   engineToken?: string,
   engineTokenSource?: EngineTokenSource,
   page?: PageSource,
-) {
-  const services = yield* Effect.context<never>()
-  const run = Effect.runPromiseWith(services)
-  const runNow = Effect.runSyncWith(services)
-  const runDetached = Effect.runForkWith(services)
-  const lifetime = yield* Effect.scope
-  const makeWebSocket = yield* Socket.WebSocketConstructor
-  const live = yield* Ref.make(Option.none<Socket.WebSocketLike>())
-  const connectToken = Effect.gen(function* () {
-    if (engineToken !== undefined) return engineToken
-    return engineTokenSource === undefined ? undefined : yield* sourcedToken(engineTokenSource)
-  })
-  const socket = yield* Socket.fromWebSocket(
-    Effect.acquireRelease(
-      connectToken.pipe(
-        Effect.map((token) => makeWebSocket(rpcSocketUrl(key, token))),
-        Effect.tap((ws) => Ref.set(live, Option.some(ws))),
-      ),
-      (ws) => Effect.sync(() => ws.close(NORMAL_CLOSE_CODE)),
-    ),
-    {openTimeout: Duration.millis(timings.openTimeoutMs)},
-  )
-  const writer = yield* socket.writer
-  const state = yield* SubscriptionRef.make(createConnectionState(yield* readStoredToken(key), timings))
-  const signals = yield* PubSub.unbounded<ConnectionSignal>()
-  const attempts = yield* FiberHandle.make<void, never>()
-  const healthChecks = yield* FiberHandle.make<void, never>()
-  const retryTimer = yield* FiberHandle.make<void, never>()
-  const uptimeTimer = yield* FiberHandle.make<void, never>()
-  const asking = yield* Ref.make(Option.none<Deferred.Deferred<boolean, unknown>>())
-  const transitions = yield* Semaphore.make(1)
-  const frames = yield* PubSub.sliding<void>(1)
-  const visible = yield* Ref.make(true)
+  log: Log = consoleLog,
+): EngineConnection & {readonly dispose: () => void} {
+  let state = createConnectionState(readStoredToken(key, log), timings)
+  let visible = true
+  let dispatching = false
+  const queued: PageEvent[] = []
+  const stateListeners = new Set<(next: ConnectionState) => void>()
+  const signalListeners = new Set<(signal: ConnectionSignal) => void>()
+  let live: WebSocket | undefined
+  let endAttempt = (): void => {}
+  let healthCheck: AbortController | undefined
+  let retryTimer: ReturnType<typeof setTimeout> | undefined
+  let uptimeTimer: ReturnType<typeof setTimeout> | undefined
+  let idleTimer: ReturnType<typeof setTimeout> | undefined
+  let watching = 0
+  let asking: Promise<boolean> | undefined
+  let delivering = Promise.resolve()
 
-  const current = (): ConnectionState => SubscriptionRef.getUnsafe(state)
-  const disposed = (): boolean => current().socket === 'disposed'
+  const current = (): ConnectionState => state
+  const disposed = (): boolean => state.socket === 'disposed'
 
-  const dispatch = (event: PageEvent): Effect.Effect<void> =>
-    transitions.withPermits(1)(
-      Effect.gen(function* () {
-        const before = yield* SubscriptionRef.get(state)
-        const next = transitionPage({connection: before, visible: yield* Ref.get(visible)}, event)
-        yield* Ref.set(visible, next.state.visible)
-        if (next.state.connection !== before) yield* SubscriptionRef.set(state, next.state.connection)
-        yield* Effect.forEach(next.effects, perform, {discard: true})
-      }),
+  const safely = <A>(listener: (value: A) => void, value: A): void => {
+    try {
+      listener(value)
+    } catch (error) {
+      log.error({message: '[conciv] a connection listener failed', cause: error})
+    }
+  }
+
+  const transition = (event: PageEvent): void => {
+    const before = state
+    const next = transitionPage({connection: before, visible}, event)
+    visible = next.state.visible
+    if (next.state.connection !== before) {
+      state = next.state.connection
+      for (const listener of stateListeners) listener(state)
+    }
+    for (const effect of next.effects) perform(effect)
+  }
+
+  const dispatch = (event: PageEvent): void => {
+    queued.push(event)
+    if (dispatching) return
+    dispatching = true
+    try {
+      for (let next = queued.shift(); next !== undefined; next = queued.shift()) transition(next)
+    } finally {
+      dispatching = false
+    }
+  }
+
+  const until = (
+    holds: (next: ConnectionState) => boolean,
+    signal?: AbortSignal,
+  ): Promise<ConnectionState | undefined> =>
+    new Promise((resolve) => {
+      if (holds(state)) return resolve(state)
+      if (signal?.aborted === true) return resolve(undefined)
+      const stop = (reached: ConnectionState | undefined): void => {
+        stateListeners.delete(check)
+        signal?.removeEventListener('abort', aborted)
+        resolve(reached)
+      }
+      const check = (next: ConnectionState): void => {
+        if (holds(next)) stop(next)
+      }
+      const aborted = (): void => stop(undefined)
+      stateListeners.add(check)
+      signal?.addEventListener('abort', aborted, {once: true})
+    })
+
+  const writeIfOpen = (data: string | Uint8Array<ArrayBuffer>): boolean => {
+    if (current().socket !== 'open' || live?.readyState !== WEBSOCKET_OPEN) return false
+    live.send(data)
+    return true
+  }
+
+  const settled = async (signal: AbortSignal | undefined): Promise<void> => {
+    dispatch({type: 'call-started'})
+    const start = current()
+    if (start.socket === 'open' || start.socket === 'disposed') return
+    await until(
+      (next) =>
+        next.socket === 'open' ||
+        next.socket === 'closed' ||
+        next.socket === 'disposed' ||
+        next.attempt !== start.attempt,
+      signal,
     )
+  }
 
-  const writeIfOpen = (data: string | Uint8Array<ArrayBuffer>): Effect.Effect<boolean, Socket.SocketError> =>
-    transitions.withPermits(1)(
-      Effect.gen(function* () {
-        const ws = yield* Ref.get(live)
-        const open = current().socket === 'open' && Option.exists(ws, (held) => held.readyState === WEBSOCKET_OPEN)
-        if (!open) return false
-        yield* writer.write(data)
-        return true
-      }),
-    )
-
-  const settled = (signal: AbortSignal | undefined): Effect.Effect<void> =>
-    Effect.gen(function* () {
-      yield* dispatch({type: 'call-started'})
-      const start = yield* SubscriptionRef.get(state)
-      if (start.socket === 'open' || start.socket === 'disposed') return
-      yield* SubscriptionRef.changes(state).pipe(
-        Stream.filter(
-          (next) =>
-            next.socket === 'open' ||
-            next.socket === 'closed' ||
-            next.socket === 'disposed' ||
-            next.attempt !== start.attempt,
-        ),
-        Stream.runHead,
-      )
-    }).pipe(Effect.raceFirst(untilAborted(signal)))
-
-  const reopened = (signal: AbortSignal | undefined): Effect.Effect<void> =>
-    SubscriptionRef.changes(state).pipe(
-      Stream.filter((next) => next.socket === 'open' || next.socket === 'disposed'),
-      Stream.runHead,
-      Effect.asVoid,
-      Effect.raceFirst(untilAborted(signal)),
-    )
+  const reopened = (signal: AbortSignal | undefined) =>
+    until((next) => next.socket === 'open' || next.socket === 'disposed', signal)
 
   const sendFrame = async (message: ClientPeerSendMessage): Promise<void> => {
     const encoded = await encodePeerMessage(message)
     const cancelling = message.kind === 'cancel'
-    if (!cancelling) await run(settled(undefined))
-    const written = await run(writeIfOpen(encoded))
+    if (!cancelling) await settled(undefined)
+    const written = writeIfOpen(encoded)
     if (!written && !cancelling) throw engineUnreachable(SOCKET_NOT_OPEN_MESSAGE)
   }
 
   const peer = new ClientPeer(sendFrame)
 
-  const closePeer = (reason: unknown): Effect.Effect<void> =>
-    Effect.tryPromise({try: () => peer.close(reason), catch: (error) => error}).pipe(
-      Effect.catch((error) => Log.error('[conciv] the rpc peer did not close cleanly', {cause: error})),
-    )
+  const closePeer = (reason: unknown): Promise<void> =>
+    peer.close(reason).catch((error: unknown) => {
+      log.error({message: '[conciv] the rpc peer did not close cleanly', cause: error})
+    })
 
-  const idleWatch = yield* RcRef.make({
-    acquire: PubSub.subscribe(frames).pipe(
-      Effect.flatMap((received) =>
-        PubSub.take(received).pipe(
-          Effect.timeoutOption(Duration.millis(timings.idleTimeoutMs)),
-          Effect.flatMap((frame) => (Option.isNone(frame) ? dispatch({type: 'stalled'}) : Effect.void)),
-          Effect.forever,
-          Effect.forkScoped,
-        ),
-      ),
-      Effect.asVoid,
-    ),
-  })
+  const watchIdle = (): void => {
+    clearTimeout(idleTimer)
+    if (watching === 0) return
+    idleTimer = setTimeout(() => {
+      dispatch({type: 'stalled'})
+      watchIdle()
+    }, timings.idleTimeoutMs)
+  }
 
   const watchedWhileOpen = async (call: () => Promise<unknown>): Promise<unknown> => {
-    const held = Scope.makeUnsafe()
+    watching += 1
+    if (watching === 1) watchIdle()
     const release = (): void => {
-      runDetached(Scope.close(held, Exit.void))
+      watching -= 1
+      if (watching === 0) watchIdle()
     }
-    runNow(Scope.provide(RcRef.get(idleWatch), held))
     const output = await call().catch((error: unknown) => {
       release()
       throw error
@@ -400,128 +364,133 @@ export const makeEngineConnection = Effect.fn('EngineConnection.make')(function*
     return heldWhileOpen(output, release)
   }
 
-  const deliver = (raw: string | Uint8Array): Effect.Effect<void> =>
-    PubSub.publish(frames, undefined).pipe(
-      Effect.andThen(
-        Effect.tryPromise({
-          try: async () => {
-            const decoded = decodePeerMessage(peerFrame(raw))
-            if (!decoded.matched || !isServerPeerSendMessage(decoded.message)) throw clientErrors.NOT_AN_RPC_FRAME()
-            await peer.message(decoded.message)
-          },
-          catch: (error) => error,
-        }),
-      ),
-      Effect.catch((error) =>
-        Log.error('[conciv] the dev server sent a frame the rpc client could not read', {cause: error}).pipe(
-          Effect.andThen(closePeer(error)),
-        ),
-      ),
-    )
-
-  const connectAttempt = (attempt: number): Effect.Effect<void> =>
-    Effect.scoped(
-      Effect.gen(function* () {
-        const reader = yield* socket.reader
-        yield* dispatch({type: 'socket-opened', attempt})
-        return yield* reader.pull.pipe(
-          Effect.flatMap((chunk) => Effect.forEach(chunk, deliver, {discard: true})),
-          Effect.forever,
-        )
-      }).pipe(Effect.catch((error) => dispatch({type: 'socket-closed', attempt, code: closeCode(error)}))),
-    )
-
-  const checkHealth = (attempt: number): Effect.Effect<void> =>
-    Effect.tryPromise({
-      try: async (signal) => (await fetch(`${key}${HEALTH_PATH}`, {signal})).json(),
-      catch: (error) => error,
-    }).pipe(
-      Effect.map((health) => EngineHealthSchema.safeParse(health).success),
-      Effect.timeout(Duration.millis(timings.openTimeoutMs)),
-      Effect.catch(() => Effect.succeed(false)),
-      Effect.flatMap((answered) =>
-        dispatch(answered ? {type: 'health-answered', attempt} : {type: 'health-unanswered', attempt}),
-      ),
-    )
-
-  const sendTrustFrame = (token: string) =>
-    writer
-      .write(JSON.stringify({type: SOCKET_TRUST_FRAME, token, page: page?.()}))
-      .pipe(Effect.catch((error) => Log.error('[conciv] the trust frame could not be sent', {cause: error})))
-
-  const after = (delay: Duration.Duration, event: ConnectionEvent) =>
-    Effect.andThen(Duration.isZero(delay) ? Effect.void : Effect.sleep(delay), dispatch(event))
-
-  const perform = (effect: ConnectionEffect): Effect.Effect<void> =>
-    Match.value(effect).pipe(
-      Match.discriminatorsExhaustive('type')({
-        'schedule-retry': (retry) =>
-          FiberHandle.run(
-            retryTimer,
-            after(Duration.millis(retry.delayMs), {type: 'retry-due', attempt: retry.attempt}),
-            {startImmediately: true},
-          ).pipe(Effect.asVoid),
-        'check-health': (checking) =>
-          FiberHandle.run(healthChecks, checkHealth(checking.attempt), {startImmediately: true}).pipe(Effect.asVoid),
-        'open-socket': (opening) =>
-          FiberHandle.run(attempts, connectAttempt(opening.attempt), {startImmediately: true}).pipe(Effect.asVoid),
-        'close-socket': () => Effect.andThen(FiberHandle.clear(healthChecks), FiberHandle.clear(attempts)),
-        'close-peer': () => closePeer(engineUnreachable(CONNECTION_CLOSED_MESSAGE)),
-        'send-trust-frame': (trustFrame) => sendTrustFrame(trustFrame.token),
-        'schedule-uptime': (uptime) =>
-          FiberHandle.run(uptimeTimer, after(MIN_UPTIME, {type: 'uptime-reached', attempt: uptime.attempt}), {
-            startImmediately: true,
-          }).pipe(Effect.asVoid),
-        publish: (published) => PubSub.publish(signals, published.signal).pipe(Effect.asVoid),
-        'ask-trust': () => Effect.forkIn(requestTrust(false), lifetime).pipe(Effect.asVoid),
-        'check-stored-token': () => Effect.forkIn(requestTrust(true), lifetime).pipe(Effect.asVoid),
-        'store-token': (stored) => storeToken(key, stored.token),
-        'forget-token': (forgotten) => forgetToken(key, forgotten.token),
-      }),
-    )
-
-  const follow = <A>(
-    source: Effect.Effect<Stream.Stream<A>, never, Scope.Scope>,
-    handle: (value: A) => void,
-  ): (() => void) => {
-    const scope = Scope.makeUnsafe()
-    runNow(
-      Scope.provide(
-        source.pipe(
-          Effect.flatMap((values) =>
-            values.pipe(
-              Stream.runForEach((value) =>
-                Effect.try({try: () => handle(value), catch: (error) => error}).pipe(
-                  Effect.catch((error) => Log.error('[conciv] a connection listener failed', {cause: error})),
-                ),
-              ),
-              Effect.forkScoped,
-            ),
-          ),
-        ),
-        scope,
-      ),
-    )
-    return () => {
-      runDetached(Scope.close(scope, Exit.void))
+  const deliver = async (raw: unknown): Promise<void> => {
+    try {
+      const decoded = decodePeerMessage(peerFrame(raw))
+      if (!decoded.matched || !isServerPeerSendMessage(decoded.message)) throw clientErrors.NOT_AN_RPC_FRAME()
+      await peer.message(decoded.message)
+    } catch (error) {
+      log.error({message: '[conciv] the dev server sent a frame the rpc client could not read', cause: error})
+      await closePeer(error)
     }
   }
 
-  const listen = (handle: (signal: ConnectionSignal) => void): (() => void) =>
-    follow(Effect.map(PubSub.subscribe(signals), Stream.fromSubscription), handle)
-
-  const reachability = SubscriptionRef.changes(state).pipe(
-    Stream.filter((next) => next.attempt > 0),
-    Stream.map((next) => next.socket === 'open'),
-    Stream.changes,
-  )
-
-  const refused = async <E>(error: E, credential: string | undefined): Promise<E> => {
-    if (unauthorized(error)) await run(dispatch({type: 'unauthorized', token: credential}))
-    return error
+  const connectAttempt = (attempt: number): void => {
+    endAttempt()
+    const listening = new AbortController()
+    let ws: WebSocket | undefined
+    let openTimer: ReturnType<typeof setTimeout> | undefined
+    const end = (): void => {
+      listening.abort()
+      clearTimeout(openTimer)
+      ws?.close(NORMAL_CLOSE_CODE)
+    }
+    const closed = (code: number): void => {
+      if (listening.signal.aborted) return
+      end()
+      dispatch({type: 'socket-closed', attempt, code})
+    }
+    endAttempt = end
+    const sourcing = engineToken ?? (engineTokenSource && sourcedToken(engineTokenSource, log))
+    void Promise.resolve(sourcing).then((token) => {
+      if (listening.signal.aborted) return
+      const socket = new WebSocket(rpcSocketUrl(key, token))
+      const {signal} = listening
+      ws = socket
+      live = socket
+      socket.binaryType = 'arraybuffer'
+      openTimer = setTimeout(() => closed(ABNORMAL_CLOSE_CODE), timings.openTimeoutMs)
+      socket.addEventListener(
+        'open',
+        () => {
+          clearTimeout(openTimer)
+          dispatch({type: 'socket-opened', attempt})
+        },
+        {signal},
+      )
+      socket.addEventListener(
+        'message',
+        (message) => {
+          watchIdle()
+          delivering = delivering.then(() => deliver(message.data))
+        },
+        {signal},
+      )
+      socket.addEventListener('close', (event) => closed(event.code), {signal})
+      socket.addEventListener('error', () => closed(ABNORMAL_CLOSE_CODE), {signal})
+    })
   }
 
-  const now = (): number => runNow(Clock.currentTimeMillis)
+  const checkHealth = async (attempt: number): Promise<void> => {
+    healthCheck?.abort()
+    const checking = new AbortController()
+    healthCheck = checking
+    const answered = await fetch(`${key}${HEALTH_PATH}`, {
+      signal: AbortSignal.any([checking.signal, AbortSignal.timeout(timings.openTimeoutMs)]),
+    })
+      .then((response) => response.json())
+      .then(
+        (health) => EngineHealthSchema.safeParse(health).success,
+        () => false,
+      )
+    if (!checking.signal.aborted)
+      dispatch(answered ? {type: 'health-answered', attempt} : {type: 'health-unanswered', attempt})
+  }
+
+  const sendTrustFrame = (token: string): void => {
+    try {
+      live?.send(JSON.stringify({type: SOCKET_TRUST_FRAME, token, page: page?.()}))
+    } catch (error) {
+      log.error({message: '[conciv] the trust frame could not be sent', cause: error})
+    }
+  }
+
+  const perform = (effect: ConnectionEffect): void => {
+    switch (effect.type) {
+      case 'schedule-retry': {
+        clearTimeout(retryTimer)
+        const due: PageEvent = {type: 'retry-due', attempt: effect.attempt}
+        if (effect.delayMs === 0) return dispatch(due)
+        retryTimer = setTimeout(() => dispatch(due), effect.delayMs)
+        return
+      }
+      case 'check-health':
+        return void checkHealth(effect.attempt)
+      case 'open-socket':
+        return connectAttempt(effect.attempt)
+      case 'close-socket':
+        healthCheck?.abort()
+        return endAttempt()
+      case 'close-peer':
+        return void closePeer(engineUnreachable(CONNECTION_CLOSED_MESSAGE))
+      case 'send-trust-frame':
+        return sendTrustFrame(effect.token)
+      case 'schedule-uptime':
+        clearTimeout(uptimeTimer)
+        uptimeTimer = setTimeout(() => dispatch({type: 'uptime-reached', attempt: effect.attempt}), MIN_UPTIME_MS)
+        return
+      case 'publish':
+        for (const listener of signalListeners) safely(listener, effect.signal)
+        return
+      case 'ask-trust':
+        return void requestTrust(false)
+      case 'check-stored-token':
+        return void requestTrust(true)
+      case 'store-token':
+        return storeToken(key, effect.token, log)
+      case 'forget-token':
+        return forgetToken(key, effect.token, log)
+      default: {
+        const unhandled: never = effect
+        return unhandled
+      }
+    }
+  }
+
+  const refused = async <E>(error: E, credential: string | undefined): Promise<E> => {
+    if (unauthorized(error)) dispatch({type: 'unauthorized', token: credential})
+    return error
+  }
 
   const retriable = (options: RetryLinkPluginAttemptOptions<RetryLinkPluginContext>): boolean =>
     !disposed() && options.signal?.aborted !== true && !(options.error instanceof ORPCError)
@@ -539,15 +508,15 @@ export const makeEngineConnection = Effect.fn('EngineConnection.make')(function*
 
   const retryDelay = async (options: RetryLinkPluginAttemptOptions<RetryLinkPluginContext>): Promise<number> => {
     if (unauthorized(options.error)) await trustedAgain(trust, options.signal)
-    if (!isStreamingCall(options.path))
-      return run(Effect.sleep(Duration.millis(callRetryDelayMs(options))).pipe(Effect.as(0)))
-    return run(reopened(options.signal).pipe(Effect.as(0)))
+    if (isStreamingCall(options.path)) await reopened(options.signal)
+    else await new Promise((resolve) => setTimeout(resolve, callRetryDelayMs(options)))
+    return 0
   }
 
   async function* endedAsDrop(output: AsyncIteratorObject<unknown, unknown, void>, signal: AbortSignal | undefined) {
     yield* output
     if (signal?.aborted === true) return
-    await run(dispatch({type: 'stream-ended'}))
+    dispatch({type: 'stream-ended'})
     throw engineUnreachable(EVENT_STREAM_ENDED_MESSAGE)
   }
 
@@ -580,7 +549,7 @@ export const makeEngineConnection = Effect.fn('EngineConnection.make')(function*
 
   const socketTransport: StandardLinkTransport<RpcClientContext> = {
     send: async (request) => {
-      await run(settled(request.signal))
+      await settled(request.signal)
       request.signal?.throwIfAborted()
       if (current().socket !== 'open') throw engineUnreachable(SOCKET_NOT_OPEN_MESSAGE)
       return peer.request(request)
@@ -614,7 +583,7 @@ export const makeEngineConnection = Effect.fn('EngineConnection.make')(function*
 
   const link: ClientLink<RpcClientContext> = {
     call: (path, input, options) => {
-      runDetached(dispatch({type: 'call-started'}))
+      dispatch({type: 'call-started'})
       if (isStreamingCall(path))
         return watchedWhileOpen(() =>
           rpc.call(path, input, {
@@ -622,12 +591,12 @@ export const makeEngineConnection = Effect.fn('EngineConnection.make')(function*
             context: {shouldRetry: streamRetriable, ...options.context, ...announcedRetry(options.context.onRetry)},
           }),
         )
-      const deadline = now() + timings.callDeadlineMs
+      const deadline = Date.now() + timings.callDeadlineMs
       const asked = options.context.shouldRetry
       const callerRetries = async (
         attempt: RetryLinkPluginAttemptOptions<RetryLinkPluginContext>,
       ): Promise<boolean> => {
-        if (asked === undefined) return now() < deadline && retriable(attempt)
+        if (asked === undefined) return Date.now() < deadline && retriable(attempt)
         return typeof asked === 'function' ? asked(attempt) : asked
       }
       const shouldRetry = async (attempt: RetryLinkPluginAttemptOptions<RetryLinkPluginContext>): Promise<boolean> => {
@@ -639,129 +608,127 @@ export const makeEngineConnection = Effect.fn('EngineConnection.make')(function*
     },
   }
 
-  const auth = createEffectClient(createORPCClient<RouterContractClient<typeof contract, RpcClientContext>>(link)).auth
+  const auth = createORPCClient<RouterContractClient<typeof contract, RpcClientContext>>(link).auth
 
-  const answered = <A>(call: Effect.Effect<A, unknown>): Effect.Effect<A, unknown> =>
-    call.pipe(Effect.timeout(Duration.millis(timings.authTimeoutMs)))
+  const authDeadline = (): {signal: AbortSignal} => ({signal: AbortSignal.timeout(timings.authTimeoutMs)})
 
-  const socketOpen = dispatch({type: 'call-started'}).pipe(
-    Effect.andThen(
-      SubscriptionRef.changes(state).pipe(
-        Stream.filter(
-          (next) =>
-            next.socket === 'open' || next.socket === 'disposed' || (next.socket === 'waiting' && next.retries > 0),
-        ),
-        Stream.runHead,
-      ),
-    ),
-    Effect.flatMap((reached) =>
-      Option.exists(reached, (next) => next.socket === 'waiting')
-        ? Effect.fail(engineUnreachable(SOCKET_NOT_OPEN_MESSAGE))
-        : Effect.void,
-    ),
-  )
-
-  const trustAnswer = (token: string): Effect.Effect<boolean, unknown> =>
-    socketOpen.pipe(
-      Effect.andThen(answered(auth.trust({token}, {context: {retry: 0}}))),
-      Effect.map(({trusted}) => trusted),
-      Effect.catchIf(unauthorized, () => Effect.succeed(false)),
+  const socketOpen = async (): Promise<void> => {
+    dispatch({type: 'call-started'})
+    const reached = await until(
+      (next) => next.socket === 'open' || next.socket === 'disposed' || (next.socket === 'waiting' && next.retries > 0),
     )
+    if (reached?.socket === 'waiting') throw engineUnreachable(SOCKET_NOT_OPEN_MESSAGE)
+  }
 
-  const settle = (token: string, trusted: boolean): Effect.Effect<boolean> =>
-    dispatch(trusted ? {type: 'trusted', token} : {type: 'trust-refused', token}).pipe(Effect.as(trusted))
+  const trustAnswer = async (token: string): Promise<boolean> => {
+    try {
+      await socketOpen()
+      return (await auth.trust({token}, {context: {retry: 0}, ...authDeadline()})).trusted
+    } catch (error) {
+      if (unauthorized(error)) return false
+      throw error
+    }
+  }
 
-  const askWithToken = (token: string): Effect.Effect<boolean, unknown> =>
-    trustAnswer(token).pipe(Effect.flatMap((trusted) => settle(token, trusted)))
+  const settle = (token: string, trusted: boolean): boolean => {
+    dispatch(trusted ? {type: 'trusted', token} : {type: 'trust-refused', token})
+    return trusted
+  }
 
-  const askHeldThenSource = (held: string, source: EngineTokenSource, storedOnly: boolean) =>
-    Effect.gen(function* () {
-      if (yield* trustAnswer(held)) return yield* settle(held, true)
-      if (storedOnly) return false
-      const sourced = yield* sourcedToken(source)
-      if (sourced === undefined) return yield* settle(held, false)
-      if (yield* trustAnswer(sourced)) return yield* settle(sourced, true)
-      yield* settle(held, false)
-      return yield* settle(sourced, false)
-    })
+  const askWithToken = async (token: string): Promise<boolean> => settle(token, await trustAnswer(token))
 
-  const ask = (storedOnly: boolean): Effect.Effect<boolean> =>
-    Effect.gen(function* () {
-      const held = current().token ?? (yield* readStoredToken(key)) ?? ''
-      const source = engineTokenSource
-      if (source === undefined) return yield* askWithToken(held)
-      return yield* askHeldThenSource(held, source, storedOnly)
-    }).pipe(
-      Effect.catch((error) =>
-        Log.error('[conciv] the dev server could not be reached for the trust check', {cause: error}).pipe(
-          Effect.andThen(dispatch({type: 'trust-unanswered'})),
-          Effect.as(false),
-        ),
-      ),
-    )
+  const askHeldThenSource = async (held: string, source: EngineTokenSource, storedOnly: boolean): Promise<boolean> => {
+    if (await trustAnswer(held)) return settle(held, true)
+    if (storedOnly) return false
+    const sourced = await sourcedToken(source, log)
+    if (sourced === undefined) return settle(held, false)
+    if (await trustAnswer(sourced)) return settle(sourced, true)
+    settle(held, false)
+    return settle(sourced, false)
+  }
 
-  const pending = (asked: Effect.Effect<boolean, unknown>): Effect.Effect<Deferred.Deferred<boolean, unknown>> =>
-    Effect.gen(function* () {
-      const answer = yield* Deferred.make<boolean, unknown>()
-      yield* Ref.set(asking, Option.some(answer))
-      const clear = Ref.update(asking, (held) => (Option.isSome(held) && held.value === answer ? Option.none() : held))
-      yield* asked.pipe(
-        Effect.onExit((exit) => Deferred.done(answer, exit)),
-        Effect.ensuring(clear),
-        Effect.forkIn(lifetime),
-      )
-      return answer
-    })
+  const ask = async (storedOnly: boolean): Promise<boolean> => {
+    try {
+      const held = current().token ?? readStoredToken(key, log) ?? ''
+      if (engineTokenSource === undefined) return await askWithToken(held)
+      return await askHeldThenSource(held, engineTokenSource, storedOnly)
+    } catch (error) {
+      if (disposed()) return false
+      log.error({message: '[conciv] the dev server could not be reached for the trust check', cause: error})
+      dispatch({type: 'trust-unanswered'})
+      return false
+    }
+  }
 
-  const requestTrust = (storedOnly: boolean): Effect.Effect<boolean> =>
-    Effect.gen(function* () {
-      if (current().trust === 'trusted') return true
-      const inFlight = yield* Ref.get(asking)
-      const answer = Option.isSome(inFlight) ? inFlight.value : yield* pending(ask(storedOnly))
-      return yield* Deferred.await(answer).pipe(Effect.catchCause(() => Effect.succeed(false)))
-    })
+  const pending = (asked: () => Promise<boolean>): Promise<boolean> => {
+    const answer = Promise.resolve()
+      .then(asked)
+      .finally(() => {
+        if (asking === answer) asking = undefined
+      })
+    asking = answer
+    return answer
+  }
+
+  const requestTrust = async (storedOnly: boolean): Promise<boolean> => {
+    if (current().trust === 'trusted') return true
+    return (asking ?? pending(() => ask(storedOnly))).catch(() => false)
+  }
 
   const trust: EngineTrust = {
     isTrusted: () => current().trust === 'trusted',
     status: () => current().trust,
-    subscribe: (listener) =>
-      listen((signal) => {
+    subscribe: (listener) => {
+      const onSignal = (signal: ConnectionSignal): void => {
         if (signal.type === 'status') listener(signal.status, signal.previous)
-      }),
-    requestTrust: (options = {}) => run(requestTrust(options.storedOnly ?? false)),
-    requestTrustWithToken: (token) => run(pending(askWithToken(token)).pipe(Effect.flatMap(Deferred.await))),
-    requestTrustWithCode: (code) =>
-      run(
-        answered(auth.exchange({code})).pipe(
-          Effect.tap((result) => ('token' in result ? dispatch({type: 'trusted', token: result.token}) : Effect.void)),
-        ),
-      ),
-    requestAuthCode: (options = {}) =>
-      run(answered(auth.requestCode({reissue: options.reissue ?? false})).pipe(Effect.asVoid)),
+      }
+      signalListeners.add(onSignal)
+      return () => signalListeners.delete(onSignal)
+    },
+    requestTrust: (options = {}) => requestTrust(options.storedOnly ?? false),
+    requestTrustWithToken: (token) => pending(() => askWithToken(token)),
+    requestTrustWithCode: async (code) => {
+      const result = await auth.exchange({code}, authDeadline())
+      if ('token' in result) dispatch({type: 'trusted', token: result.token})
+      return result
+    },
+    requestAuthCode: async (options = {}) => {
+      await auth.requestCode({reissue: options.reissue ?? false}, authDeadline())
+    },
   }
 
-  if (typeof window !== 'undefined')
-    yield* storedTokens(key).pipe(
-      Stream.runForEach(() => dispatch({type: 'token-stored'})),
-      Effect.forkIn(lifetime),
-    )
+  const onStorage = (event: StorageEvent): void => {
+    if (event.key === tokenStorageKey(key) && event.newValue !== null) dispatch({type: 'token-stored'})
+  }
+  if (typeof window !== 'undefined') window.addEventListener('storage', onStorage)
 
-  yield* dispatch(pageFocus(focusManager.isFocused()))
-  yield* focusChanges().pipe(
-    Stream.runForEach((focused) => dispatch(pageFocus(focused))),
-    Effect.forkIn(lifetime),
-  )
+  dispatch(pageFocus(focusManager.isFocused()))
+  const stopFocus = focusManager.subscribe((focused) => dispatch(pageFocus(focused)))
 
-  yield* Effect.addFinalizer(() => dispatch({type: 'disposed'}))
-
-  const connection: EngineConnection = {
+  return {
     link,
     trust,
-    reset: () => {
-      runDetached(dispatch({type: 'reset-requested'}))
+    reset: () => dispatch({type: 'reset-requested'}),
+    subscribeReachability: (listener) => {
+      let reachable: boolean | undefined
+      const follow = (next: ConnectionState): void => {
+        if (next.attempt === 0 || (next.socket === 'open') === reachable) return
+        reachable = next.socket === 'open'
+        safely(listener, reachable)
+      }
+      follow(state)
+      stateListeners.add(follow)
+      return () => stateListeners.delete(follow)
     },
-    subscribeReachability: (listener) => follow(Effect.succeed(reachability), listener),
     version: async () => (await fetch(`${key}${HEALTH_PATH}`)).headers.get(CONCIV_VERSION_HEADER),
+    dispose: () => {
+      dispatch({type: 'disposed'})
+      clearTimeout(retryTimer)
+      clearTimeout(uptimeTimer)
+      watching = 0
+      watchIdle()
+      if (typeof window !== 'undefined') window.removeEventListener('storage', onStorage)
+      stopFocus()
+    },
   }
-  return connection
-})
+}

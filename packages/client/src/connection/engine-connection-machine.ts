@@ -1,5 +1,3 @@
-import {Match} from 'effect'
-
 export type TrustStatus = 'checking' | 'trusted' | 'untrusted' | 'revoked' | 'unreachable'
 
 export type SocketPhase = 'closed' | 'waiting' | 'probing' | 'connecting' | 'open' | 'disposed'
@@ -231,32 +229,47 @@ function dispose(state: ConnectionState): ConnectionTransition {
   return {state: {...state, socket: 'disposed'}, effects: [{type: 'close-socket'}, {type: 'close-peer'}]}
 }
 
+type EventByType = {readonly [Event in ConnectionEvent as Event['type']]: Event}
+
+type EventTransitions = {
+  readonly [Type in keyof EventByType]: (state: ConnectionState, event: EventByType[Type]) => ConnectionTransition
+}
+
+const eventTransitions: EventTransitions = {
+  'call-started': (state) => (state.socket === 'closed' ? reconnect(state) : unchanged(state)),
+  'reset-requested': (state) => resetSocket(state),
+  stalled: (state) => (state.socket === 'open' ? dropAndReconnect({...state, healthFirst: true}) : unchanged(state)),
+  'stream-ended': (state) => (state.socket === 'open' ? endAndReconnect(state) : unchanged(state)),
+  'retry-due': (state, due) => retryDue(state, due.attempt),
+  'health-answered': (state, answered) =>
+    current(state, answered.attempt, 'probing') ? openSocket(state, answered.attempt) : unchanged(state),
+  'health-unanswered': (state, unanswered) =>
+    current(state, unanswered.attempt, 'probing') ? connect(state) : unchanged(state),
+  'socket-opened': (state, opened) => (current(state, opened.attempt, 'connecting') ? open(state) : unchanged(state)),
+  'socket-closed': (state, closed) =>
+    current(state, closed.attempt, 'connecting', 'open') ? close(state, closed.code) : unchanged(state),
+  'uptime-reached': (state, reached) =>
+    unchanged(current(state, reached.attempt, 'open') ? {...state, retries: 0} : state),
+  trusted: (state, trusted) => trustWith(state, trusted.token),
+  'trust-refused': (state, refused) => refuse(state, refused.token),
+  unauthorized: (state, unauthorized) => distrust(state, unauthorized.token),
+  'trust-unanswered': (state) => (state.trust === 'checking' ? withTrust(state, 'unreachable') : unchanged(state)),
+  'token-stored': (state) => checkStoredToken(state),
+  disposed: (state) => dispose(state),
+}
+
+function transitionWith<Type extends keyof EventByType>(
+  state: ConnectionState,
+  type: Type,
+  event: EventByType[Type],
+): ConnectionTransition {
+  const handle: EventTransitions[Type] = eventTransitions[type]
+  return handle(state, event)
+}
+
 export function transitionConnection(state: ConnectionState, event: ConnectionEvent): ConnectionTransition {
   if (state.socket === 'disposed') return unchanged(state)
-  return Match.value(event).pipe(
-    Match.discriminatorsExhaustive('type')({
-      'call-started': () => (state.socket === 'closed' ? reconnect(state) : unchanged(state)),
-      'reset-requested': () => resetSocket(state),
-      stalled: () => (state.socket === 'open' ? dropAndReconnect({...state, healthFirst: true}) : unchanged(state)),
-      'stream-ended': () => (state.socket === 'open' ? endAndReconnect(state) : unchanged(state)),
-      'retry-due': (due) => retryDue(state, due.attempt),
-      'health-answered': (answered) =>
-        current(state, answered.attempt, 'probing') ? openSocket(state, answered.attempt) : unchanged(state),
-      'health-unanswered': (unanswered) =>
-        current(state, unanswered.attempt, 'probing') ? connect(state) : unchanged(state),
-      'socket-opened': (opened) => (current(state, opened.attempt, 'connecting') ? open(state) : unchanged(state)),
-      'socket-closed': (closed) =>
-        current(state, closed.attempt, 'connecting', 'open') ? close(state, closed.code) : unchanged(state),
-      'uptime-reached': (reached) =>
-        unchanged(current(state, reached.attempt, 'open') ? {...state, retries: 0} : state),
-      trusted: (trusted) => trustWith(state, trusted.token),
-      'trust-refused': (refused) => refuse(state, refused.token),
-      unauthorized: (unauthorized) => distrust(state, unauthorized.token),
-      'trust-unanswered': () => (state.trust === 'checking' ? withTrust(state, 'unreachable') : unchanged(state)),
-      'token-stored': () => checkStoredToken(state),
-      disposed: () => dispose(state),
-    }),
-  )
+  return transitionWith(state, event.type, event)
 }
 
 export type PageEvent = ConnectionEvent | {readonly type: 'page-hidden'} | {readonly type: 'page-visible'}
