@@ -1,4 +1,4 @@
-import {For, onCleanup, onMount, Show, type Accessor, type JSX, type ParentProps} from 'solid-js'
+import {For, onCleanup, onMount, Show, splitProps, type Accessor, type JSX, type ParentProps} from 'solid-js'
 import {disableTextSelection} from '@zag-js/dom-query'
 import {FloatingPanel} from '@conciv/ui-kit-system'
 import {remToPx, type LauncherLayout} from '../launcher/layout.js'
@@ -36,16 +36,16 @@ const RULER_AT: Record<RulerAxis, string> = {
   w: `left-0 ${RULER_Y}`,
   e: `right-0 ${RULER_Y}`,
 }
-const RESIZE = 'focus-visible:outline-none'
+const RESIZE = 'absolute z-1 touch-none focus-visible:outline-none'
 const RESIZE_AT: Record<Axis, string> = {
-  n: '!-top-1.5 !h-3',
-  s: '!-bottom-1.5 !h-3',
-  e: '!-right-1.5 !w-3',
-  w: '!-left-1.5 !w-3',
-  ne: '!-top-2.5 !-right-2.5 !size-5',
-  nw: '!-top-2.5 !-left-2.5 !size-5',
-  se: '!-bottom-2.5 !-right-2.5 !size-5',
-  sw: '!-bottom-2.5 !-left-2.5 !size-5',
+  n: 'inset-x-0 -top-1.5 h-3 cursor-n-resize',
+  s: 'inset-x-0 -bottom-1.5 h-3 cursor-s-resize',
+  e: 'inset-y-0 -right-1.5 w-3 cursor-e-resize',
+  w: 'inset-y-0 -left-1.5 w-3 cursor-w-resize',
+  ne: '-top-2.5 -right-2.5 size-5 cursor-ne-resize',
+  nw: '-top-2.5 -left-2.5 size-5 cursor-nw-resize',
+  se: '-bottom-2.5 -right-2.5 size-5 cursor-se-resize',
+  sw: '-bottom-2.5 -left-2.5 size-5 cursor-sw-resize',
 }
 const HANDLE_LAYER = 'absolute z-3 pointer-events-none'
 const HANDLE_LAYER_CARD = '-inset-px'
@@ -217,6 +217,10 @@ function handleProps({
   }
 }
 
+function withoutPlacement(triggerProps: HandleProps): HandleProps {
+  return splitProps(triggerProps, ['style', 'class'])[1]
+}
+
 function startsNoNativeDrag(event: PointerEvent): void {
   event.preventDefault()
 }
@@ -253,7 +257,12 @@ export function PanelHandles(props: {
             <FloatingPanel.ResizeTrigger
               axis={axis}
               onPointerDown={startsNoNativeDrag}
-              class={`${RESIZE} ${RESIZE_AT[axis]}${props.open ? ' pointer-events-auto' : ''}${sheet() ? ` ${SHEET_GRABBER}` : ''}`}
+              asChild={(triggerProps) => (
+                <div
+                  {...withoutPlacement(triggerProps())}
+                  class={`${RESIZE} ${RESIZE_AT[axis]}${props.open ? ' pointer-events-auto' : ''}${sheet() ? ` ${SHEET_GRABBER}` : ''}`}
+                />
+              )}
               {...handleProps({
                 axis,
                 size: props.place.size,
