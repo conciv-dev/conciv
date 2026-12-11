@@ -35,7 +35,7 @@ const RAIL = 'relative flex flex-col shrink-0 gap-2.5 p-3 border-be border-base'
 const RAIL_MOVABLE = 'touch-none cursor-grab active:cursor-grabbing'
 const TOOLBAR = 'flex items-center gap-1 h-8 pe-1.5'
 const LIGHTS = 'flex items-center gap-2 ps-2.5 pe-2.5'
-const LIGHT = 'size-3.5 shrink-0 p-0 border-0 rounded-pill cursor-pointer focus-ring trans-color-bg hover:opacity-80'
+const LIGHT = 'size-3.5 shrink-0 p-0 border-0 rounded-pill'
 const TOOLBAR_FILL = 'flex-1 min-w-0 flex justify-center'
 const ROW_FAILED = 'Couldn’t load this session'
 const PRESSED = 'aria-expanded:bg-active aria-expanded:color-base'
@@ -82,13 +82,13 @@ function TrafficLights(props: {popOut: ReturnType<typeof usePopOut>}): JSX.Eleme
         <TooltipIconButton
           tooltip="Close chat"
           side="bottom"
-          variant="plain"
+          variant="danger"
           size="none"
-          class={`${LIGHT} !bg-error`}
+          class={LIGHT}
           onClick={() => panelChrome.close()}
         />
       </Show>
-      <TooltipIconButtonSlot tooltip="Pop out" side="bottom" variant="plain" size="none" class={`${LIGHT} !bg-warning`}>
+      <TooltipIconButtonSlot tooltip="Pop out" side="bottom" variant="warn" size="none" class={LIGHT}>
         {(triggerProps) => <Link {...props.popOut.link()} {...triggerProps({onClick: props.popOut.click})} />}
       </TooltipIconButtonSlot>
     </span>
