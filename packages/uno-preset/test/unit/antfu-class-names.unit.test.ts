@@ -67,6 +67,7 @@ describe("antfu's class names", () => {
     expect(proseChat).toContain('font-size:0.875rem')
     expect(proseChat).toContain('line-height:1.45')
     expect(await cssFor('z-dropdown')).toContain('z-index:2147483647')
+    expect(await cssFor('z-panel-side-ruler')).toContain('z-index:-1')
 
     const blocked = async (token: string) =>
       (await generator.generate(new Set([token]), {preflights: false})).css === ''
@@ -77,9 +78,12 @@ describe("antfu's class names", () => {
       'mx-auto',
       'p-0',
       'not-disabled:aria-busy:opacity-60',
+      'z-auto',
+      'z-dropdown',
+      'z-panel-side-ruler',
     ])
       expect(await blocked(allowed), allowed).toBe(false)
-    for (const blockedClass of ['mt-2', '!p-0', 'hover:!bg-active', '!size-5', 'p-0!'])
+    for (const blockedClass of ['mt-2', '!p-0', 'hover:!bg-active', '!size-5', 'p-0!', 'z-10', '-z-1', 'z-[5]'])
       expect(await blocked(blockedClass), blockedClass).toBe(true)
   })
 })

@@ -1,6 +1,18 @@
 import type {StaticShortcutMap} from 'unocss'
 
 export const zLayers = {
+  'z-panel-side-ruler': 'z-[-1]',
+  'z-drawer-pass-through-fill': 'z-[-1]',
+  'z-whiteboard': 'z-[-1]',
+  'z-earlier-messages': 'z-[1]',
+  'z-status-group': 'z-[1]',
+  'z-quick-grabber': 'z-[2]',
+  'z-code-actions': 'z-[2]',
+  'z-panel-handles': 'z-[3]',
+  'z-permission-strip': 'z-[10]',
+  'z-status-count': 'z-[10]',
+  'z-drag-preview': 'z-[2147483646]',
+  'z-error-banner': 'z-[2147483646]',
   'z-modal-backdrop': 'z-[2147483646]',
   'z-drawer-backdrop': 'z-[2147483646]',
   'z-toast': 'z-[2147483646]',

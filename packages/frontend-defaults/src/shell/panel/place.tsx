@@ -29,7 +29,7 @@ const PANEL_DOCKED_CLOSED = 'pointer-events-none invisible'
 
 const RULER = 'absolute pointer-events-none bg-active color-base lit:bg-current trans-ruler'
 const RULER_X = 'inset-inline-0 h-1.25 mask-perforation-x lit:h-2.5'
-const RULER_Y = 'inset-block-0 w-1 -z-1 mask-perforation-y lit:w-2.5'
+const RULER_Y = 'inset-block-0 w-1 z-panel-side-ruler mask-perforation-y lit:w-2.5'
 const RULER_AT: Record<RulerAxis, string> = {
   n: `top-0 ${RULER_X}`,
   s: `bottom-0 ${RULER_X}`,
@@ -47,7 +47,7 @@ const RESIZE_AT: Record<Axis, string> = {
   se: '-bottom-2.5 -right-2.5 size-5 cursor-se-resize',
   sw: '-bottom-2.5 -left-2.5 size-5 cursor-sw-resize',
 }
-const HANDLE_LAYER = 'absolute z-3 pointer-events-none'
+const HANDLE_LAYER = 'absolute z-panel-handles pointer-events-none'
 const HANDLE_LAYER_CARD = '-inset-px'
 const HANDLE_LAYER_SHEET = 'inset-x-0 -top-px bottom-0'
 const HANDLE_LAYER_DRAWER: Record<TriggerEdge, string> = {

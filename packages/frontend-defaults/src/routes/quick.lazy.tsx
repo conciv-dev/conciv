@@ -317,7 +317,7 @@ function QuickLayer(): JSX.Element {
         </For>
       </div>
       <div
-        class="rounded-full bg-active color-faint h-2 w-11.5 cursor-ns-resize bottom-1.25 left-1/2 absolute z-2 focus-visible:outline-none focus-visible:bg-primary hover:bg-current -translate-x-1/2"
+        class="rounded-full bg-active color-faint h-2 w-11.5 cursor-ns-resize bottom-1.25 left-1/2 absolute z-quick-grabber focus-visible:outline-none focus-visible:bg-primary hover:bg-current -translate-x-1/2"
         role="separator"
         aria-orientation="horizontal"
         aria-label="Resize quick terminal height"

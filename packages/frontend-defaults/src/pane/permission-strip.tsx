@@ -9,7 +9,7 @@ import {Presence, ScrollArea} from '@conciv/ui-kit-system'
 
 const HEIGHT_MOTION =
   'grid grid-rows-1 motion-safe:data-open:anim-collapse-open motion-safe:data-closed:anim-collapse-closed'
-const ANCHOR = 'relative h-0 z-10'
+const ANCHOR = 'relative h-0 z-permission-strip'
 const STRIP_MOTION =
   'absolute bottom-0 inset-x-0 flex flex-col origin-bottom motion-safe:data-open:anim-presence-in motion-safe:data-closed:anim-presence-out'
 const ITEM = 'list-none min-w-0'

@@ -150,7 +150,7 @@ function makeToolViewCtx(deps: ToolViewCtxDeps): ToolViewCtx {
   }
 }
 
-const OVERLAY = 'absolute inset-inline-0 top-0 z-1 flex flex-col gap-2 px-chat-inset py-2.5 bg-secondary'
+const OVERLAY = 'absolute inset-inline-0 top-0 z-earlier-messages flex flex-col gap-2 px-chat-inset py-2.5 bg-secondary'
 const DEFERRED = 'anim-msg animate-delay-200 animate-fill-mode-backwards'
 const FAILED = 'flex items-center gap-2 color-error text-sm leading-inherit'
 

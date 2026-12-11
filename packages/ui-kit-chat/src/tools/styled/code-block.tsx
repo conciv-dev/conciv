@@ -61,7 +61,7 @@ const BOX_TONE: Record<CodeBlockTone, string> = {
 }
 const VIEWPORT = `relative min-w-0 overflow-hidden ${NO_GAPS} peer-data-[code-corner]:pe-14 peer-data-[code-header]:[--diffs-gap-block:0.5rem] peer-data-[code-header]:[--diffs-gap-inline:0.5rem]`
 const VIEWPORT_UNDER_HEADER = `relative min-w-0 overflow-hidden ${HEADED_GAP} [--diffs-gap-inline:0.5rem] border-t border-base`
-const CORNER_ACTIONS = 'peer absolute top-1 end-1 z-2 flex items-center gap-0.5'
+const CORNER_ACTIONS = 'peer absolute top-1 end-1 z-code-actions flex items-center gap-0.5'
 const HEADER_ACTIONS = 'flex flex-none items-center gap-0.5'
 const ACTION_BUTTON = 'shrink-0'
 const EXPAND_BUTTON = 'tabular-nums'

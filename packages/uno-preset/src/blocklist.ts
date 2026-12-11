@@ -2,6 +2,7 @@ import {colors as paletteColors} from '@unocss/preset-wind4/theme'
 import type {BlocklistRule} from 'unocss'
 
 const MARGIN = /^-?m[trblxyse]?-(?!auto$)/
+const PLAIN_Z_INDEX = /^-?z-(?:\d+|\[[^\]]+\])$/
 const IMPORTANT = /(?:^|:)(?:!|important[:-])|!$/
 const COLOR_UTILITY =
   '^(?:[\\w-]+:)*-?(?:bg|text|color|border(?:-[trblxyse])?|ring|outline|fill|stroke|from|via|to|decoration|divide|accent|caret|shadow|placeholder)-'
@@ -11,6 +12,7 @@ const PALETTE = new RegExp(`${COLOR_UTILITY}(?:${Object.keys(paletteColors).join
 
 export const blocklist: BlocklistRule[] = [
   [(raw) => MARGIN.test(raw), {message: 'no margin except m*-auto: space boxes with the parent gap or padding'}],
+  [(raw) => PLAIN_Z_INDEX.test(raw), {message: 'no plain z-index: use a named layer (z-dropdown, z-modal-content …)'}],
   [
     (raw) => IMPORTANT.test(raw),
     {message: 'no ! override: fix the base class it fights (a variant, or a base that does not set the value)'},

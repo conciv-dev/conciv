@@ -26,7 +26,7 @@ const LAUNCHER_FOOT = 'border border-base bg-base cursor-grab active:cursor-grab
 const LAUNCHER_MAGNETIC = 'ring-2 ring-primary-edge'
 const LAUNCHER_HIDDEN = 'invisible'
 const MARK =
-  'fixed pointer-events-none z-2147483646 border-primary bg-primary opacity-32 transition-opacity duration-150 ease-out starting:opacity-0 motion-reduce:transition-none'
+  'fixed pointer-events-none z-drag-preview border-primary bg-primary opacity-32 transition-opacity duration-150 ease-out starting:opacity-0 motion-reduce:transition-none'
 const HOT_CORNER_AT: Record<TriggerCorner, string> = {
   'top-left': 'size-28 top-0 left-0 rounded-br-full border-b-2 border-r-2',
   'top-right': 'size-28 top-0 right-0 rounded-bl-full border-b-2 border-l-2',

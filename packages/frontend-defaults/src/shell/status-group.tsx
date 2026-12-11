@@ -10,7 +10,7 @@ import {backOut, POWER2_OUT, POWER3_IN_OUT, POWER3_OUT} from '../lib/easing.js'
 import {TONE} from '../lib/tone.js'
 
 const FOOTPRINT = 'w-11.5 h-7 shrink-0'
-const GROUP = 'absolute w-16 h-7 z-1'
+const GROUP = 'absolute w-16 h-7 z-status-group'
 const BACKDROP = 'absolute -start-0.5 top-0 h-7 bg-secondary'
 const BACKDROP_FILL = 'block size-full bg-hover'
 const ITEM_BASE =
@@ -23,7 +23,7 @@ const GLYPH = 'block p-0.5 rounded-sm'
 const GLYPH_REST = `${GLYPH} bg-hover`
 const ICON = 'block size-3.75'
 const COUNT =
-  'absolute start-6.5 top-0.5 z-10 min-w-3.25 px-0.75 rounded-pill bg-active color-base text-2xs leading-3.25 font-semibold text-center pointer-events-none'
+  'absolute start-6.5 top-0.5 z-status-count min-w-3.25 px-0.75 rounded-pill bg-active color-base text-2xs leading-3.25 font-semibold text-center pointer-events-none'
 const CARD = 'grid-icon-body gap-y-0.5 pad-optical-3.25 min-w-40 max-w-70'
 const CARD_ICON = 'col-start-1 row-start-1 flex svg:icon-line svg:block'
 const CARD_LABEL = 'font-medium text-cap-box color-base'
