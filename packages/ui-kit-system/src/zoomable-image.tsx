@@ -1,18 +1,43 @@
-import {Show, createSignal, splitProps, type JSX} from 'solid-js'
+import {Show, createMemo, createSignal, splitProps, type JSX} from 'solid-js'
+import {useMachine} from './agent/use-machine.js'
 import {Button} from './button.js'
+import {callHandler} from './call-handler.js'
 import {Dialog} from './dialog.js'
+import * as zagButton from './machines/button/button.js'
 
 type View = 'closed' | 'fit' | 'actual' | {failed: string}
 
-const FOCUS_RING = 'focus-visible:outline-focus focus-visible:-outline-offset-2 focus-visible:!shadow-none'
-const THUMBNAIL_BUTTON = `self-start max-w-full min-w-11 min-h-11 overflow-hidden rounded-sm !border-base !cursor-zoom-in ${FOCUS_RING}`
+const ZOOM = 'trans-press press-scale focus-visible:outline-focus focus-visible:-outline-offset-2'
+const THUMBNAIL_BUTTON = `inline-flex items-center justify-center gap-1.5 self-start max-w-full min-w-11 min-h-11 overflow-hidden rounded-sm border border-base cursor-zoom-in ${ZOOM}`
 const THUMBNAIL_IMAGE = 'block max-w-full max-h-40 w-auto h-auto'
-const FIT_BUTTON = `!flex justify-center gap-1.5 mx-auto w-fit max-w-full !cursor-zoom-in ${FOCUS_RING}`
-const ACTUAL_BUTTON = `!flex justify-center gap-1.5 mx-auto w-max !cursor-zoom-out ${FOCUS_RING}`
+const FIT_BUTTON = `flex items-center justify-center gap-1.5 mx-auto w-fit max-w-full border border-transparent cursor-zoom-in ${ZOOM}`
+const ACTUAL_BUTTON = `flex items-center justify-center gap-1.5 mx-auto w-max border border-transparent cursor-zoom-out ${ZOOM}`
 const FIT_IMAGE = 'block w-auto h-auto max-w-full max-h-viewport-loose'
 const ACTUAL_IMAGE = 'block w-auto h-auto max-w-none'
 const FOOTER = 'flex justify-end'
 const FAILED = 'color-error text-sm break-words'
+
+function ZoomButton(props: JSX.ButtonHTMLAttributes<HTMLButtonElement>): JSX.Element {
+  const [local, rest] = splitProps(props, ['id', 'disabled', 'onClick'])
+  const service = useMachine({
+    machine: zagButton,
+    props: {
+      get id() {
+        return local.id
+      },
+      get ids() {
+        return local.id === undefined ? undefined : {root: local.id}
+      },
+      type: 'button',
+      get disabled() {
+        return local.disabled
+      },
+      action: (event) => callHandler({handler: local.onClick, event}),
+    },
+  })
+  const api = createMemo(() => zagButton.connect(service, service.normalize))
+  return <button {...api().getRootProps()} {...rest} />
+}
 
 export function ZoomableImage(props: {
   src: string
@@ -43,29 +68,25 @@ export function ZoomableImage(props: {
         </div>
       }
     >
-      <Button
-        variant="plain"
-        size="none"
+      <ZoomButton
         class={actual() ? ACTUAL_BUTTON : FIT_BUTTON}
         aria-label={actual() ? 'Fit to window' : 'Show actual size'}
         onClick={() => setView(actual() ? 'fit' : 'actual')}
       >
         <img src={local.src} alt={local.alt} class={actual() ? ACTUAL_IMAGE : FIT_IMAGE} onError={fail} />
-      </Button>
+      </ZoomButton>
     </Dialog>
   )
   return (
     <Show when={!failed()} fallback={<p class={FAILED}>Could not load {local.alt}</p>}>
-      <Button
+      <ZoomButton
         {...local.thumbnail}
-        variant="plain"
-        size="none"
-        class={`${local.thumbnail?.class ?? THUMBNAIL_BUTTON} gap-1.5 justify-center`}
+        class={local.thumbnail?.class ?? THUMBNAIL_BUTTON}
         aria-label={`Open ${local.alt}`}
         onClick={() => setView('fit')}
       >
         <img src={local.src} alt={local.alt} class={local.imageClass ?? THUMBNAIL_IMAGE} onError={fail} />
-      </Button>
+      </ZoomButton>
       {viewer()}
     </Show>
   )
