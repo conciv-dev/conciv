@@ -352,6 +352,9 @@ minimumReleaseAgeExclude:
   - 'fumadocs-typescript@5.6.3'
   # remove after 2026-12-11 15:00Z, when it ages out (published 2026-12-09 14:57Z, two days after its 0.3.339 siblings)
   - '@anthropic-ai/claude-agent-sdk-win32-arm64@0.3.339'
+  # remove after 2026-12-12 01:45Z: a fresh install resolves the SDK to 0.3.340, whose win32-arm64 binary
+  # was published 2026-12-10 01:44Z, a day after the SDK itself
+  - '@anthropic-ai/claude-agent-sdk-win32-arm64@0.3.340'
 patchedDependencies:
   # TanStack/query#11230: cached data resolves the query resource synchronously so background refetches stop
   # re-suspending (focus loss in the composer and model search). The patch only reaches users because
