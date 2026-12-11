@@ -22,7 +22,7 @@ export type Playback = {
 
 export type StartPlayground = (options: StartPlaygroundOptions) => Playback
 
-export const PLAYGROUND_HOST_CLASS = 'pointer-events-none fixed inset-0 z-playground-host'
+export const PLAYGROUND_HOST_CLASS = 'pointer-events-none fixed inset-0 z-2147483000'
 
 const PLAYGROUND_SHELL_URL = '/playground-shell/start-playground.js'
 
