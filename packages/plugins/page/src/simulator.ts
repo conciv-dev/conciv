@@ -4,8 +4,8 @@ import {createComponent} from 'solid-js'
 import {render} from 'solid-js/web'
 import {prefersReducedMotion} from '@conciv/ui-kit-system'
 import {
-  AGENT_BLUE,
-  AGENT_PURPLE,
+  AGENT_GRADIENT_FROM,
+  AGENT_GRADIENT_TO,
   HINT_CLASS,
   HINT_SHOWN_CLASS,
   MASK_CLASS,
@@ -36,8 +36,8 @@ const BLOCKED_EVENTS = ['click', 'mousedown', 'mouseup', 'mousemove', 'wheel', '
 export const MOUSE_POINTER = {pointerId: 1, pointerType: 'mouse', isPrimary: true}
 const PRIMARY_BUTTON = 0
 const GLOW_COLORS: [CSSRgbString, CSSRgbString, CSSRgbString, CSSRgbString] = [
-  AGENT_BLUE,
-  AGENT_PURPLE,
+  AGENT_GRADIENT_FROM,
+  AGENT_GRADIENT_TO,
   'rgb(255, 87, 51)',
   'rgb(255, 214, 0)',
 ]

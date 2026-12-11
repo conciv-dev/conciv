@@ -6,6 +6,8 @@ const LINE_SLACK = '(1lh - 1cap) / 2'
 
 const EM_STEP = 'calc(var(--optical-scale, 1) * 0.25em)'
 
+export const opticalInset = {name: '--optical-inset', syntax: '<length>', inherits: true, initial: '0px'}
+
 export const rules: Rule[] = [
   ['px-chat-inset', {'padding-inline': CHAT_INSET}],
   ['ps-chat-inset', {'padding-inline-start': CHAT_INSET}],
@@ -22,13 +24,9 @@ export const rules: Rule[] = [
   ],
   [
     /^optical-inset-(\d+(?:\.\d+)?)$/,
-    ([, step], {rawSelector}) =>
-      [
-        `@property --optical-inset {\n  syntax: '<length>';\n  inherits: true;\n  initial-value: 0px;\n}`,
-        `${toEscapedSelector(rawSelector)} {\n  --optical-inset: calc(${EM_STEP} * ${step} + ${LINE_SLACK});\n}`,
-      ].join('\n'),
+    ([, step]) => ({[opticalInset.name]: `calc(${EM_STEP} * ${step} + ${LINE_SLACK})`}),
   ],
-  ['px-optical-inset', {'padding-inline': 'var(--optical-inset)'}],
+  ['px-optical-inset', {'padding-inline': `var(${opticalInset.name})`}],
   [
     'icon-line',
     {width: '1lh', height: '1lh', 'margin-inline': 'calc(var(--optical-py, 0px) - var(--optical-px, 0px))'},

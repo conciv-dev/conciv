@@ -7,4 +7,4 @@ export const EDITABLE_HOVER_BORDER =
   '[&:hover:not(:focus-visible,:disabled,[readonly],[aria-invalid=true],:has(:is(input,textarea):is(:focus-visible,:disabled,[readonly]),[aria-invalid=true]))]:border-strong'
 
 export const OPEN_POPUP_ANIMATION =
-  'data-open:origin-[var(--transform-origin)] data-open:animate-chat-presence-in data-open:animate-duration-150 data-open:animate-ease-out data-open:motion-reduce:animate-none'
+  'data-open:origin-[var(--transform-origin)] data-open:animate-presence-in data-open:animate-duration-150 data-open:animate-ease-out data-open:motion-reduce:animate-none'

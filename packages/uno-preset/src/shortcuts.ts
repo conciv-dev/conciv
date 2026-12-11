@@ -31,7 +31,6 @@ export const shadows = {
 } satisfies StaticShortcutMap
 
 export const shortcuts = {
-  'prose-chat': 'prose-default prose-sm break-anywhere [&>:first-child]:mt-0 [&>:last-child]:mb-0',
   'scrollbar-hidden': 'scrollbar-none [&::-webkit-scrollbar]:hidden',
   'outline-focus': 'outline-2 outline-solid outline-primary-focus',
   'focus-ring': 'focus-visible:outline-focus focus-visible:outline-offset-2',

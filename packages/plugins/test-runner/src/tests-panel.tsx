@@ -15,6 +15,7 @@ import {
 } from './view.js'
 import {testRunnerErrors} from './errors/errors.js'
 import {selectEndedFiles, selectSummary, selectTests, type RunView, type RunViewStatus} from './run-state.js'
+import {ERROR_TEXT, FILE_NAME, TEST_DURATION, TEST_NAME} from './test-classes.js'
 
 type TestsPanelProps = {
   readonly ui: Ui
@@ -49,10 +50,8 @@ function TestLine(props: {ui: Ui; test: TestRow}): JSX.Element {
         <props.ui.Icon name={STATE_ICON[props.test.state]} class="icon-line" />
       </span>
       <span class="sr-only">{STATE_LABEL[props.test.state]}: </span>
-      <span class="text-cap-box text-xs color-muted font-mono flex-1 min-w-0 truncate">{props.test.name}</span>
-      <span class="text-cap-box text-xs color-faint font-mono shrink-0 tabular-nums">
-        {duration(props.test.durationMs)}
-      </span>
+      <span class={TEST_NAME}>{props.test.name}</span>
+      <span class={TEST_DURATION}>{duration(props.test.durationMs)}</span>
     </li>
   )
 }
@@ -73,12 +72,12 @@ function FileRow(props: {ui: Ui; group: FileGroup; directory: string; running: b
         <span class={`flex shrink-0 ${tone()}`}>
           <props.ui.Icon name={icon()} class="icon-line" />
         </span>
-        <span class="text-cap-box text-xs color-base font-mono font-semibold flex-1 min-w-0 truncate">
+        <span class={`${FILE_NAME} flex-1`}>
           <span class="sr-only">{props.running ? 'Running' : 'Finished'}: </span>
           {relativePath(props.group.file, props.directory)}
         </span>
         <Show when={failed() > 0}>
-          <span class="pad-optical-0.75 text-xs color-error rounded-pill bg-error-soft shrink-0 proportional-nums">
+          <span class="pad-optical-0.75 color-error rounded-pill bg-error-soft shrink-0 proportional-nums">
             <span class="text-cap-box block">{failingLabel(failed())}</span>
           </span>
         </Show>
@@ -105,10 +104,10 @@ function FailureCard(props: {
         <span class="color-error flex shrink-0">
           <props.ui.Icon name="circle-x" class="icon-line" />
         </span>
-        <span class="text-cap-box text-xs color-base font-semibold flex-1 min-w-0 truncate">{props.error.name}</span>
+        <span class="text-cap-box color-base font-semibold flex-1 min-w-0 truncate">{props.error.name}</span>
       </div>
-      <span class="text-cap-box text-xs color-faint font-mono truncate">{location()}</span>
-      <p class="text-xs color-muted font-mono whitespace-pre-wrap break-words">{props.error.message}</p>
+      <span class="text-cap-box color-faint font-mono truncate">{location()}</span>
+      <p class={`color-muted ${ERROR_TEXT}`}>{props.error.message}</p>
       <div class="text-cap-box flex flex-wrap gap-2">
         <Show when={props.canOpen}>
           <props.ui.Button
@@ -171,7 +170,7 @@ export function TestsPanel(props: TestsPanelProps): JSX.Element {
             </Match>
           </Switch>
         </div>
-        <span class="text-cap-box text-xs color-faint font-mono shrink-0 tabular-nums">
+        <span class={`text-xs ${TEST_DURATION}`}>
           {props.run.status === 'done' ? duration(selectSummary(props.run).durationMs) : ''}
         </span>
       </div>

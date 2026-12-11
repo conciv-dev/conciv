@@ -43,7 +43,7 @@ export function createPaneSession(input: {sessionId: Accessor<string>; activeVie
       view: input.activeView(),
       cls:
         input.activeView() === 'chat' && prev.view !== null && prev.view !== 'chat'
-          ? 'animate-chat-slide-in-left animate-duration-200 animate-ease-expo motion-reduce:animate-none'
+          ? 'animate-pane-slide-in animate-duration-200 animate-ease-expo motion-reduce:animate-none'
           : '',
     }),
     {view: null, cls: ''},

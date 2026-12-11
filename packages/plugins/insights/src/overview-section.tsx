@@ -26,11 +26,22 @@ const NAME_MAX = 16
 const CHART_HEIGHT = 160
 const MOTION = {duration: 350, easing: 'ease-out'} as const
 
+const PAINT = {
+  text: 'var(--chat-text)',
+  muted: 'var(--chat-text-secondary)',
+  faint: 'var(--chat-text-muted)',
+  grid: 'var(--chat-border)',
+  edge: 'var(--chat-border-strong)',
+  accent: 'var(--chat-accent)',
+  success: 'var(--chat-success)',
+  danger: 'var(--chat-danger)',
+}
+
 const STATUS_GROUPS: readonly StatusGroup[] = ['Completed', 'Failed', 'Other']
 const GROUP_PAINT: Record<StatusGroup, string> = {
-  Completed: 'var(--chat-success)',
-  Failed: 'var(--chat-danger)',
-  Other: 'var(--chat-text-muted)',
+  Completed: PAINT.success,
+  Failed: PAINT.danger,
+  Other: PAINT.faint,
 }
 const GROUP_SWATCH: Record<StatusGroup, string> = {
   Completed: 'bg-success',
@@ -39,11 +50,11 @@ const GROUP_SWATCH: Record<StatusGroup, string> = {
 }
 
 const THEME = {
-  foreground: 'var(--chat-text)',
-  muted: 'var(--chat-text-secondary)',
-  grid: 'var(--chat-border)',
+  foreground: PAINT.text,
+  muted: PAINT.muted,
+  grid: PAINT.grid,
   background: 'transparent',
-  palette: ['var(--chat-accent)', 'var(--chat-success)', 'var(--chat-danger)', 'var(--chat-text-muted)'],
+  palette: [PAINT.accent, PAINT.success, PAINT.danger, PAINT.faint],
 }
 
 function readGroup(group: string | null): StatusGroup {
@@ -111,7 +122,7 @@ function Tile(props: {
           lineY(buckets, {
             x: 'start',
             y: 'value',
-            stroke: empty ? 'var(--chat-border-strong)' : 'var(--chat-accent)',
+            stroke: empty ? PAINT.edge : PAINT.accent,
             strokeWidth: 1.5,
           }),
         ],
@@ -181,7 +192,7 @@ function CostChart(props: {
     const buckets = props.buckets
     return defineChart(
       ({width}) => ({
-        marks: [barY(buckets, {x: 'start', y: 'value', key: 'start', fill: 'var(--chat-accent)'})],
+        marks: [barY(buckets, {x: 'start', y: 'value', key: 'start', fill: PAINT.accent})],
         scales: {
           x: {
             scale: () => scaleBand<number>().padding(0.2),
@@ -326,7 +337,7 @@ function ErrorsChart(props: {
     return defineChart(
       ({width}) => ({
         marks: [
-          barX(services, {x: 'count', y: 'service', key: 'service', fill: 'var(--chat-danger)'}),
+          barX(services, {x: 'count', y: 'service', key: 'service', fill: PAINT.danger}),
           decorative(
             text(services, {
               x: 'count',
@@ -335,7 +346,7 @@ function ErrorsChart(props: {
               text: (entry) => formatCount(entry.count),
               anchor: 'start',
               dx: 4,
-              fill: 'var(--chat-text-secondary)',
+              fill: PAINT.muted,
             }),
           ),
         ],

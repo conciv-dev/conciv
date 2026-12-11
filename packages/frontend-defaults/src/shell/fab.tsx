@@ -36,7 +36,7 @@ const FAB_LOCK_SLIDE =
   '[transition:transform_240ms_var(--chat-ease-expo)_120ms] media-mouse:group-hover:[transition:transform_240ms_var(--chat-ease-expo)] group-focus-visible:[transition:transform_240ms_var(--chat-ease-expo)] media-touch:[transition:transform_240ms_var(--chat-ease-expo)]'
 
 const FAB_BASE =
-  'group relative w-max h-13 p-0.75 rounded-pill border color-primary text-xl leading-inherit cursor-pointer select-none touch-none pointer-events-auto inline-flex items-center font-sans [transition:transform_140ms_var(--chat-ease),box-shadow_140ms_var(--chat-ease)] animate-chat-zoom-in animate-duration-360 animate-ease-expo motion-reduce:animate-none focus-ring active:[transform:translateY(0)_scale(0.94)]'
+  'group relative w-max h-13 p-0.75 rounded-pill border color-primary text-xl leading-inherit cursor-pointer select-none touch-none pointer-events-auto inline-flex items-center font-sans [transition:transform_140ms_var(--chat-ease),box-shadow_140ms_var(--chat-ease)] animate-fab-in animate-duration-360 animate-ease-expo motion-reduce:animate-none focus-ring active:[transform:translateY(0)_scale(0.94)]'
 const FAB_RAISED = `border-base bg-base shadow-lg ${FAB_HOVER_LIFT} media-mouse:hover:[box-shadow:var(--chat-shadow-hover)]`
 const FAB_BUSY = 'conciv-fab-busy absolute -inset-0.75 rounded-pill pointer-events-none'
 const FAB_ATTN = 'border-2 border-primary anim-fab-ring'

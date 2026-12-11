@@ -118,7 +118,7 @@ function Pane(props: ConnectPaneProps & {ui: InternalUi}): JSX.Element {
         </p>
       </div>
 
-      <ol class="p-0 list-none flex flex-1 flex-col gap-3.5 min-h-0 overflow-y-auto animate-chat-fade-in-up animate-duration-320 animate-delay-[40ms] animate-ease-expo animate-fill-mode-backwards motion-reduce:animate-none">
+      <ol class="p-0 list-none flex flex-1 flex-col gap-3.5 min-h-0 overflow-y-auto animate-rise animate-duration-320 animate-delay-[40ms] animate-ease-expo animate-fill-mode-backwards motion-reduce:animate-none">
         <Step ui={props.ui} index={1} state={states().copy} title={STEP_TITLES.copy}>
           <CopyRow ui={props.ui} label="Copy connect command" text={npxText()} onCopy={props.onCopied} />
           <props.ui.Collapsible trigger="or hand it to your coding agent">

@@ -64,17 +64,17 @@ function failureMessage(failure: Failure): string {
   return failure.reason ? `${failure.error} · ${failure.reason}` : failure.error
 }
 
-const VALUE_TONE: Record<FieldTone, string> = {
-  default: 'color-base',
-  danger: 'color-error',
-}
-
 const OP_TAG_TONE: Record<FieldTone, string> = {
   default: 'color-faint',
   danger: 'color-error',
 }
 
-const MICROLABEL = 'text-xs font-mono uppercase tracking-wider'
+const CARD_LABEL = 'text-xs font-mono uppercase tracking-wider'
+const VALUE_TEXT = 'text-xs font-mono min-w-0 truncate'
+const CARD_VALUE: Record<FieldTone, string> = {
+  default: `${VALUE_TEXT} color-base`,
+  danger: `${VALUE_TEXT} color-error`,
+}
 
 function FieldRows(props: {rows: Field[]}): JSX.Element {
   return (
@@ -83,10 +83,8 @@ function FieldRows(props: {rows: Field[]}): JSX.Element {
         <For each={props.rows}>
           {(field) => (
             <div class="flex gap-2 min-w-0 items-baseline">
-              <span class={`${MICROLABEL} color-faint leading-4.5 flex-none w-20 truncate`}>{field.label}</span>
-              <span class={`text-xs font-mono flex-1 min-w-0 truncate ${VALUE_TONE[field.tone ?? 'default']}`}>
-                {field.value}
-              </span>
+              <span class={`${CARD_LABEL} color-faint leading-4.5 flex-none w-20 truncate`}>{field.label}</span>
+              <span class={`${CARD_VALUE[field.tone ?? 'default']} flex-1`}>{field.value}</span>
             </div>
           )}
         </For>
@@ -97,14 +95,14 @@ function FieldRows(props: {rows: Field[]}): JSX.Element {
 
 function OpTag(props: {op: string; tone?: FieldTone}): JSX.Element {
   return (
-    <span class={`${MICROLABEL} leading-4 inline-flex flex-none items-center ${OP_TAG_TONE[props.tone ?? 'default']}`}>
+    <span class={`${CARD_LABEL} leading-4 inline-flex flex-none items-center ${OP_TAG_TONE[props.tone ?? 'default']}`}>
       {props.op}
     </span>
   )
 }
 
 function MonoLine(props: {text: string; tone?: FieldTone}): JSX.Element {
-  return <p class={`text-xs font-mono min-w-0 truncate ${VALUE_TONE[props.tone ?? 'default']}`}>{props.text}</p>
+  return <p class={CARD_VALUE[props.tone ?? 'default']}>{props.text}</p>
 }
 
 const AnchorInput = z.object({cid: z.string()})
@@ -440,6 +438,7 @@ const COMMENT_DESTRUCTIVE: ReadonlyArray<string> = ['resolve', 'delete']
 const CLOCK_FORMAT = new Intl.DateTimeFormat(undefined, {hour: 'numeric', minute: '2-digit'})
 
 const THREAD_TEXT = 'text-xs color-muted min-w-0 break-words'
+const THREAD_LINE = 'text-xs leading-4 font-mono'
 
 function readCommentOperation(name: string): string {
   if (name === PIN_TOOL) return 'pin'
@@ -498,7 +497,7 @@ function ThreadRows(props: {rows: CommentRow[]}): JSX.Element {
         <For each={props.rows}>
           {(row) => (
             <div class="flex flex-col gap-0.5 min-w-0">
-              <div class="text-xs leading-4 font-mono flex gap-1.5 min-w-0 items-baseline">
+              <div class={`${THREAD_LINE} flex gap-1.5 min-w-0 items-baseline`}>
                 <span class="color-faint flex-none">{authorLabel(row)}</span>
                 <Show when={row.createdAt}>
                   {(createdAt) => <span class="color-faint flex-none">{CLOCK_FORMAT.format(createdAt())}</span>}
@@ -509,7 +508,7 @@ function ThreadRows(props: {rows: CommentRow[]}): JSX.Element {
               </div>
               <Show when={readText(row.parts)}>{(text) => <p class={THREAD_TEXT}>{text()}</p>}</Show>
               <Show when={readAnchor(row)}>
-                {(target) => <p class="text-xs color-base leading-4 font-mono min-w-0 truncate">{target()}</p>}
+                {(target) => <p class={`${THREAD_LINE} color-base min-w-0 truncate`}>{target()}</p>}
               </Show>
             </div>
           )}

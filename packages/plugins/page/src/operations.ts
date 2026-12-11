@@ -109,8 +109,8 @@ function waitFor(
     try: () => {
       signal?.throwIfAborted()
       const el = selectDeep(page.scope, selector, hidden)[0]
-      const visible = el !== undefined && isHtml(el) && el.offsetParent !== null
-      return visible === (state === 'visible')
+      const current = el !== undefined && isHtml(el) && el.offsetParent !== null ? 'visible' : 'hidden'
+      return current === state
     },
     catch: (error) => error,
   })

@@ -1,20 +1,6 @@
 import type {Theme} from '@unocss/preset-wind4'
 import type {StaticShortcutMap} from 'unocss'
 
-const statusStems = {primary: 'accent', error: 'danger', success: 'success', warning: 'warn'} as const
-
-function statusColor(stem: string) {
-  return {
-    DEFAULT: `var(--chat-${stem})`,
-    hover: `var(--chat-${stem}-hover)`,
-    soft: `var(--chat-${stem}-soft)`,
-    edge: `var(--chat-${stem}-edge)`,
-    focus: `var(--chat-${stem}-focus)`,
-  }
-}
-
-const statuses = Object.entries(statusStems)
-
 export const neutralColors = {
   bg: {
     base: 'chat-surface',
@@ -31,7 +17,7 @@ export const neutralColors = {
 
 export const statusTextUtilities = ['color', 'text'] as const
 
-export const statusTextColors = Object.fromEntries(statuses.map(([name, stem]) => [name, `chat-${stem}-text`]))
+export const statusTextColors = mapStatuses((stem) => `chat-${stem}-text`)
 
 export const colorShortcuts = Object.fromEntries([
   ...Object.entries(neutralColors).flatMap(([utility, names]) =>
@@ -42,9 +28,7 @@ export const colorShortcuts = Object.fromEntries([
   ),
 ]) satisfies StaticShortcutMap
 
-export const statusColors = Object.fromEntries(
-  statuses.map(([name, stem]): [string, ReturnType<typeof statusColor>] => [name, statusColor(stem)]),
-)
+export const statusColors = mapStatuses(statusColor)
 
 export const colors = {
   ...statusColors,
@@ -52,3 +36,17 @@ export const colors = {
   current: 'currentColor',
   inherit: 'inherit',
 } satisfies Theme['colors']
+
+function mapStatuses<T>(value: (stem: string) => T) {
+  return {primary: value('accent'), error: value('danger'), success: value('success'), warning: value('warn')}
+}
+
+function statusColor(stem: string) {
+  return {
+    DEFAULT: `var(--chat-${stem})`,
+    hover: `var(--chat-${stem}-hover)`,
+    soft: `var(--chat-${stem}-soft)`,
+    edge: `var(--chat-${stem}-edge)`,
+    focus: `var(--chat-${stem}-focus)`,
+  }
+}

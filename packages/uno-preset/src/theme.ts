@@ -1,5 +1,4 @@
 import type {Theme} from '@unocss/preset-wind4'
-import {colors} from './colors.js'
 import {animation, ease} from './motion.js'
 
 export {neutralColors, statusColors, statusTextColors, statusTextUtilities} from './colors.js'
@@ -23,7 +22,6 @@ const font = {
 } satisfies Theme['font']
 
 export const theme = {
-  colors,
   radius,
   font,
   ease,
