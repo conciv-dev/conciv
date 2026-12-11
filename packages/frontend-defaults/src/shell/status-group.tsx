@@ -12,14 +12,14 @@ import {TONE} from '../lib/tone.js'
 
 const FOOTPRINT = 'titlebar-status-slot relative z-1 h-7 shrink-0'
 const GROUP = 'absolute w-16 h-7 z-1'
-const BACKDROP = 'absolute -start-0.5 top-0 h-7 bg-secondary'
+const BACKDROP = 'absolute -start-0.5 top-0 h-7 bg-base'
 const BACKDROP_FILL = 'block size-full bg-hover'
 const ITEM_BASE =
   'absolute start-0 top-0 inline-flex items-center justify-center size-7 p-0 rounded-chat-sm border-none cursor-pointer trans-chip focus-ring'
 const ITEM = `${ITEM_BASE} bg-transparent hover:bg-active`
 const ITEM_CURRENT = `${ITEM_BASE} bg-active`
 const CHIP = 'block rounded-chat-sm'
-const CHIP_REST = `${CHIP} bg-secondary`
+const CHIP_REST = `${CHIP} bg-base`
 const GLYPH = 'block p-0.5 rounded-chat-sm'
 const GLYPH_REST = `${GLYPH} bg-hover`
 const ICON = 'block icon-line'
