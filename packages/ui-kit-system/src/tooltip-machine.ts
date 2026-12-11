@@ -34,7 +34,7 @@ export type TooltipMachine = {
 
 type TooltipState = {activeTriggerValue: string | null; warm: boolean; shownKey: string | null; entrance: Entrance}
 
-type Shared = {
+type Group = {
   id: string
   timings: TooltipTimings
   environment: Accessor<UseEnvironmentContext>
@@ -45,40 +45,39 @@ type Shared = {
   endWarm: Scheduled<[]>
 }
 
-type Machine = Shared & {zag: {service: zagTooltip.Service; api: Accessor<TooltipApi>}}
+type ZagService = zagTooltip.Service & Pick<ReturnType<typeof useMachine>, 'normalize'>
 
-type ZagCallbacks = {
-  onOpenChange: (details: zagTooltip.OpenChangeDetails, change?: ChangeDetails) => void
-  onTriggerValueChange: (details: zagTooltip.TriggerValueChangeDetails) => void
-}
-type ZagCause = {src?: string | undefined}
+type Machine = Group & {zag: {service: ZagService; api: Accessor<TooltipApi>}}
+
+type ZagCallbacks = Pick<UseTooltipProps, 'onOpenChange' | 'onTriggerValueChange'>
+type ZagCause = ReturnType<zagTooltip.Service['event']['current']>
 type OpenRequest = {details: zagTooltip.OpenChangeDetails; change: ChangeDetails | undefined; cause: ZagCause}
 type TriggerSwitch = {details: zagTooltip.TriggerValueChangeDetails; close: () => void}
+type Refusal = {member: TooltipMember; asked: boolean; cancel: () => void; close?: () => void}
 type MemberChange = {member: TooltipMember; previous: TooltipMember}
 
 const SEPARATOR = ':'
 const CLOSE_DELAY = 80
 const POSITIONING = {strategy: 'fixed', placement: 'top', gutter: 6} as const
 const HIDDEN_FROM_AGENT = {shown: () => false}
-const CLOSE = {type: 'close', replaces: 'open'}
 const INITIAL_STATE: TooltipState = {activeTriggerValue: null, warm: false, shownKey: null, entrance: 'cold'}
 
 export function createTooltipMachine(options: TooltipMachineOptions): TooltipMachine {
-  const shared = createShared(options)
+  const group = createGroup(options)
   const service = useMachine({
     machine: zagTooltip,
-    props: zagProps(shared, {
-      onOpenChange: (details, change) => {
-        onOpenChange(shared, {details, change, cause: service.event.current()})
+    props: zagProps(group, {
+      onOpenChange: (details, change?: ChangeDetails) => {
+        onOpenChange(group, {details, change, cause: service.event.current()})
       },
       onTriggerValueChange: (details) => {
-        onTriggerValueChange(shared, {details, close: () => service.send(CLOSE)})
+        onTriggerValueChange(group, {details, close: () => close(service)})
       },
     }),
     agent: HIDDEN_FROM_AGENT,
   })
-  const api = createMemo(() => zagTooltip.connect(service, service.normalize))
-  const machine: Machine = {...shared, zag: {service, api}}
+  const api = createMemo(() => connectZag(service))
+  const machine: Machine = {...group, zag: {service, api}}
   createEventListener(
     () => options.environment().getDocument(),
     'visibilitychange',
@@ -97,7 +96,7 @@ export function decodeTrigger(encoded: string): MemberTrigger {
   return {key: encoded.slice(0, at), value: encoded.slice(at + SEPARATOR.length)}
 }
 
-function createShared(options: TooltipMachineOptions): Shared {
+function createGroup(options: TooltipMachineOptions): Group {
   const [state, setState] = createStore<TooltipState>({...INITIAL_STATE})
   return {
     id: `tooltip-${createUniqueId()}`,
@@ -111,16 +110,20 @@ function createShared(options: TooltipMachineOptions): Shared {
   }
 }
 
-function zagProps(shared: Shared, callbacks: ZagCallbacks) {
-  const ownIds = {trigger: (value: string | undefined) => triggerId(shared, value)}
-  return mergeProps(() => machineProps(shared), {id: shared.id, ids: ownIds}, callbacks)
+function zagProps(group: Group, callbacks: ZagCallbacks) {
+  const ownIds = {trigger: (value: string | undefined) => triggerId(group, value)}
+  return mergeProps(() => machineProps(group), {id: group.id, ids: ownIds}, callbacks)
 }
 
-function machineProps(shared: Shared): UseTooltipProps {
-  const member = activeMember(shared)?.props
-  const openDelay = member?.openDelay ?? shared.timings.openDelay
+function connectZag(service: ZagService): TooltipApi {
+  return zagTooltip.connect(service, service.normalize)
+}
+
+function machineProps(group: Group): UseTooltipProps {
+  const member = activeMember(group)?.props
+  const openDelay = member?.openDelay ?? group.timings.openDelay
   return {
-    openDelay: shared.state.warm || prefersReducedMotion() ? 0 : openDelay,
+    openDelay: group.state.warm || prefersReducedMotion() ? 0 : openDelay,
     closeDelay: member?.closeDelay ?? CLOSE_DELAY,
     interactive: member?.interactive,
     closeOnClick: member?.closeOnClick,
@@ -132,80 +135,88 @@ function machineProps(shared: Shared): UseTooltipProps {
   }
 }
 
-function activeMember(shared: Shared): TooltipMember | undefined {
-  const trigger = activeTrigger(shared)
-  return trigger === undefined ? undefined : shared.members.get(trigger.key)
+function activeMember(group: Group): TooltipMember | undefined {
+  const trigger = activeTrigger(group)
+  return trigger === undefined ? undefined : group.members.get(trigger.key)
 }
 
-function activeTrigger(shared: Shared): MemberTrigger | undefined {
-  const value = shared.state.activeTriggerValue
+function activeTrigger(group: Group): MemberTrigger | undefined {
+  const value = group.state.activeTriggerValue
   return value === null ? undefined : decodeTrigger(value)
 }
 
-function triggerId(shared: Shared, encoded: string | undefined): string {
-  if (encoded === undefined) return `${shared.id}-trigger`
+function triggerId(group: Group, encoded: string | undefined): string {
+  if (encoded === undefined) return `${group.id}-trigger`
   const trigger = decodeTrigger(encoded)
-  const memberIds = shared.members.get(trigger.key)?.props.ids?.trigger
+  const memberIds = group.members.get(trigger.key)?.props.ids?.trigger
   if (typeof memberIds === 'function') return memberIds(trigger.value)
   if (typeof memberIds === 'string' && trigger.value === undefined) return memberIds
-  return `${shared.id}-trigger-${encoded}`
+  return `${group.id}-trigger-${encoded}`
 }
 
-function onOpenChange(shared: Shared, request: OpenRequest): void {
+function onOpenChange(group: Group, request: OpenRequest): void {
   const {open} = request.details
-  const member = activeMember(shared)
+  const member = activeMember(group)
   if (member !== undefined && isRefused(member, request.details)) {
-    request.change?.cancel()
-    announce(shared, {key: member.key, open})
+    refuse({member, asked: open, cancel: () => request.change?.cancel()})
     return
   }
-  const wasShown = shared.state.shownKey !== null
-  if (open) shared.setState({entrance: readEntrance(shared, request.cause), warm: false})
-  else if (wasShown) startWarm(shared)
-  moveShown(shared, open ? (member?.key ?? null) : null)
+  const wasShown = group.state.shownKey !== null
+  if (open) group.setState({entrance: readEntrance(group, request.cause), warm: false})
+  else if (wasShown) startWarm(group)
+  moveShown(group, open ? (member?.key ?? null) : null)
 }
 
 function isRefused(member: TooltipMember, request: zagTooltip.OpenChangeDetails): boolean {
   return member.props.open !== undefined && member.props.open !== request.open
 }
 
-function announce(shared: Shared, change: {key: string | null; open: boolean}): void {
-  const member = change.key === null ? undefined : shared.members.get(change.key)
+function refuse(refusal: Refusal): void {
+  refusal.cancel()
+  refusal.member.props.onOpenChange?.({open: refusal.asked})
+  refusal.close?.()
+}
+
+function readEntrance(group: Group, cause: ZagCause): Entrance {
+  if (group.state.warm) return 'warm'
+  return cause.src === 'trigger.focus' ? 'instant' : 'cold'
+}
+
+function startWarm(group: Group): void {
+  if (group.timings.warmWindow === 0) return
+  group.setState('warm', true)
+  group.endWarm()
+}
+
+function moveShown(group: Group, key: string | null): void {
+  const previous = group.state.shownKey
+  if (previous === key) return
+  group.setState('shownKey', key)
+  announce(group, {key: previous, open: false})
+  announce(group, {key, open: true})
+}
+
+function announce(group: Group, change: {key: string | null; open: boolean}): void {
+  const member = change.key === null ? undefined : group.members.get(change.key)
   if (member === undefined || member.props.open === change.open) return
   member.props.onOpenChange?.({open: change.open})
 }
 
-function readEntrance(shared: Shared, cause: ZagCause): Entrance {
-  if (shared.state.warm) return 'warm'
-  return cause.src === 'trigger.focus' ? 'instant' : 'cold'
-}
-
-function startWarm(shared: Shared): void {
-  if (shared.timings.warmWindow === 0) return
-  shared.setState('warm', true)
-  shared.endWarm()
-}
-
-function moveShown(shared: Shared, key: string | null): void {
-  const previous = shared.state.shownKey
-  if (previous === key) return
-  shared.setState('shownKey', key)
-  announce(shared, {key: previous, open: false})
-  announce(shared, {key, open: true})
-}
-
-function onTriggerValueChange(shared: Shared, change: TriggerSwitch): void {
-  const previous = activeMember(shared)
-  shared.setState('activeTriggerValue', change.details.value)
-  const member = activeMember(shared)
-  announceTriggerValue(shared, {previous, member, triggerElement: change.details.triggerElement})
-  if (shared.state.shownKey === null) return
-  if (member !== undefined && isRefused(member, {open: true})) refuseSwitch(shared, {member, close: change.close})
-  else moveShown(shared, member?.key ?? null)
+function onTriggerValueChange(group: Group, change: TriggerSwitch): void {
+  const previous = activeMember(group)
+  group.setState('activeTriggerValue', change.details.value)
+  const member = activeMember(group)
+  announceTriggerValue(group, {previous, member, triggerElement: change.details.triggerElement})
+  if (group.state.shownKey === null) return
+  if (member !== undefined && isRefused(member, {open: true})) {
+    refuse({member, asked: true, cancel: () => moveShown(group, null), close: change.close})
+    return
+  }
+  moveShown(group, member?.key ?? null)
 }
 
 function announceTriggerValue(
-  shared: Shared,
+  group: Group,
   change: {previous?: TooltipMember; member?: TooltipMember; triggerElement: HTMLElement | null},
 ): void {
   const {previous, member} = change
@@ -213,19 +224,13 @@ function announceTriggerValue(
     previous.props.onTriggerValueChange?.({value: null, triggerElement: null})
   }
   member?.props.onTriggerValueChange?.({
-    value: activeTrigger(shared)?.value ?? null,
+    value: activeTrigger(group)?.value ?? null,
     triggerElement: change.triggerElement,
   })
 }
 
-function refuseSwitch(shared: Shared, refusal: {member: TooltipMember; close: () => void}): void {
-  moveShown(shared, null)
-  announce(shared, {key: refusal.member.key, open: true})
-  refusal.close()
-}
-
 function closeOnHiddenPage(machine: Machine): void {
-  if (machine.environment().getDocument().visibilityState === 'hidden') close(machine)
+  if (machine.environment().getDocument().visibilityState === 'hidden') close(machine.zag.service)
 }
 
 function exposeMachine(machine: Machine): TooltipMachine {
@@ -240,24 +245,20 @@ function exposeMachine(machine: Machine): TooltipMachine {
       leave: (key) => leave(machine, key),
       show: (key) => showMember(machine, key),
     },
-    triggers: {
-      add: (value) => {
-        machine.triggers.add(value)
-      },
-      remove: (value) => removeTrigger(machine, value),
-    },
+    triggers: {add: (value) => addTrigger(machine, value), remove: (value) => removeTrigger(machine, value)},
     active: {trigger: () => activeTrigger(machine), member: () => activeMember(machine)},
   }
 }
 
 function show(machine: Machine, value: string): void {
+  if (isClosing(machine)) return
   const api = machine.zag.api()
-  if (!api.open) openAt(machine, value)
-  else if (machine.zag.service.state.matches('open') && api.triggerValue !== value) api.setTriggerValue(value)
+  if (!api.open) openAtTrigger(machine, value)
+  else if (api.triggerValue !== value) api.setTriggerValue(value)
 }
 
-function openAt(machine: Machine, value: string): void {
-  machine.zag.service.send({type: 'open', value, replaces: 'open'})
+function isClosing(machine: Machine): boolean {
+  return machine.zag.service.state.matches('closing')
 }
 
 function showMember(machine: Machine, key: string): void {
@@ -293,7 +294,7 @@ function followOpen(machine: Machine, {member, previous}: MemberChange): void {
   if (open === undefined || open === previous.props.open) return
   const isShown = machine.state.shownKey === member.key
   if (open && !isShown) showMember(machine, member.key)
-  if (!open && isShown) close(machine)
+  if (!open && isShown) close(machine.zag.service)
 }
 
 function followTriggerValue(machine: Machine, {member, previous}: MemberChange): void {
@@ -304,24 +305,32 @@ function followTriggerValue(machine: Machine, {member, previous}: MemberChange):
 
 function closeWhenDisabled(machine: Machine, {member, previous}: MemberChange): void {
   const isShown = machine.state.shownKey === member.key
-  if (member.props.disabled && !previous.props.disabled && isShown) close(machine)
+  if (member.props.disabled && !previous.props.disabled && isShown) close(machine.zag.service)
 }
 
 function leave(machine: Machine, key: string): void {
   machine.members.delete(key)
-  if (activeTrigger(machine)?.key === key) dropActiveTrigger(machine)
+  if (activeTrigger(machine)?.key === key) dropRemovedTrigger(machine)
+}
+
+function addTrigger(machine: Machine, value: string): void {
+  machine.triggers.add(value)
 }
 
 function removeTrigger(machine: Machine, value: string): void {
   machine.triggers.delete(value)
-  if (machine.state.activeTriggerValue === value) dropActiveTrigger(machine)
+  if (machine.state.activeTriggerValue === value) dropRemovedTrigger(machine)
 }
 
-function dropActiveTrigger(machine: Machine): void {
+function close(service: ZagService): void {
+  connectZag(service).setOpen(false)
+}
+
+function openAtTrigger(machine: Machine, value: string): void {
+  machine.zag.service.send({type: 'open', value, replaces: 'open'})
+}
+
+function dropRemovedTrigger(machine: Machine): void {
   machine.zag.service.send({type: 'pointer.leave'})
-  close(machine)
-}
-
-function close(machine: Machine): void {
-  machine.zag.service.send(CLOSE)
+  machine.zag.service.send({type: 'close', replaces: 'open'})
 }

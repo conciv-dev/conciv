@@ -1,6 +1,5 @@
 import {createEventListenerMap} from '@solid-primitives/event-listener'
 import {debounce, type Scheduled} from '@solid-primitives/scheduled'
-import type {JSX} from 'solid-js'
 import {isDocumentOrShadowRoot} from './realm.js'
 import type {TooltipApi, TooltipMachine, TooltipMember} from './tooltip-machine.js'
 
@@ -8,13 +7,10 @@ export type GestureTrigger = {value: string; member: TooltipMember}
 
 export type TriggerGestures = {handlersFor: (trigger: GestureTrigger) => TriggerHandlers}
 
-type TriggerHandlers = {
-  onPointerDown: JSX.EventHandler<Element, PointerEvent>
-  onPointerMove: JSX.EventHandler<Element, PointerEvent>
-  onPointerOver: JSX.EventHandler<Element, PointerEvent>
-  onContextMenu: JSX.EventHandler<Element, MouseEvent>
-  onTouchEnd: JSX.EventHandler<Element, TouchEvent>
-}
+type TriggerHandlers = Pick<
+  ReturnType<TooltipApi['getTriggerProps']>,
+  'onPointerDown' | 'onPointerMove' | 'onPointerOver' | 'onContextMenu' | 'onTouchEnd'
+>
 
 type TriggerPress = {trigger: GestureTrigger; event: PointerEvent & {currentTarget: Element}}
 
@@ -23,23 +19,26 @@ type Press = {value: string; element: Element; x: number; y: number; pointerId: 
 type Hold =
   | {phase: 'idle'}
   | {phase: 'holding'; press: Press}
-  | {phase: 'held'; element: Element}
-  | {phase: 'released'; element: Element}
+  | {phase: 'held'; press: Press}
+  | {phase: 'released'; press: Press}
+
+type HoldStep = {type: 'press'; press: Press} | {type: 'fire' | 'lift' | 'cancel' | 'end'}
 
 type Gestures = {machine: TooltipMachine; hold: Hold; holdTimer: Scheduled<[Gestures]>}
 
 const LONG_PRESS = 500
 const HOLD_SLOP = 10
+const IDLE: Hold = {phase: 'idle'}
 
 export function createTriggerGestures(machine: TooltipMachine): TriggerGestures {
-  const gestures: Gestures = {machine, hold: {phase: 'idle'}, holdTimer: debounce(fireHold, LONG_PRESS)}
+  const gestures: Gestures = {machine, hold: IDLE, holdTimer: debounce(fireHold, LONG_PRESS)}
   createEventListenerMap(
     () => environmentRoots(machine),
     {
-      pointerdown: (event: PointerEvent) => endHoldOnPress(gestures, event),
+      pointerdown: (event: PointerEvent) => pressAnywhere(gestures, event),
       pointermove: (event: PointerEvent) => cancelHoldPastSlop(gestures, event),
-      pointerup: () => cancelHold(gestures),
-      pointercancel: () => cancelHold(gestures),
+      pointerup: () => moveHold(gestures, {type: 'cancel'}),
+      pointercancel: () => moveHold(gestures, {type: 'cancel'}),
     },
     {capture: true},
   )
@@ -51,33 +50,41 @@ function environmentRoots(machine: TooltipMachine): (Document | ShadowRoot)[] {
   return isDocumentOrShadowRoot(root) ? [root] : []
 }
 
-function endHoldOnPress(gestures: Gestures, event: PointerEvent): void {
-  const {hold} = gestures
-  gestures.holdTimer.clear()
-  gestures.hold = {phase: 'idle'}
-  if (isPressAwayFromHold(hold, event)) gestures.machine.api().setOpen(false)
+function moveHold(gestures: Gestures, step: HoldStep): void {
+  gestures.hold = nextHold(gestures.hold, step)
+  if (step.type === 'press') gestures.holdTimer(gestures)
+  else if (gestures.hold.phase !== 'holding') gestures.holdTimer.clear()
 }
 
-function isPressAwayFromHold(hold: Hold, event: PointerEvent): boolean {
+function nextHold(hold: Hold, step: HoldStep): Hold {
+  if (step.type === 'press') return {phase: 'holding', press: step.press}
+  if (step.type === 'end') return IDLE
+  if (hold.phase === 'holding' && step.type === 'fire') return {phase: 'held', press: hold.press}
+  if (hold.phase === 'holding' && step.type === 'cancel') return IDLE
+  if (hold.phase === 'held' && step.type === 'lift') return {phase: 'released', press: hold.press}
+  return hold
+}
+
+function pressAnywhere(gestures: Gestures, event: PointerEvent): void {
+  closeWhenPressedAwayFromHold(gestures, event)
+  moveHold(gestures, {type: 'end'})
+}
+
+function closeWhenPressedAwayFromHold(gestures: Gestures, event: PointerEvent): void {
+  const {hold} = gestures
   const isShownByHold = hold.phase === 'held' || hold.phase === 'released'
-  return isShownByHold && !event.composedPath().includes(hold.element)
+  if (isShownByHold && !event.composedPath().includes(hold.press.element)) gestures.machine.api().setOpen(false)
 }
 
 function cancelHoldPastSlop(gestures: Gestures, event: PointerEvent): void {
   const {hold} = gestures
   if (hold.phase === 'holding' && hold.press.pointerId === event.pointerId && isPastSlop(hold.press, event)) {
-    cancelHold(gestures)
+    moveHold(gestures, {type: 'cancel'})
   }
 }
 
 function isPastSlop(press: Press, event: PointerEvent): boolean {
   return Math.hypot(event.clientX - press.x, event.clientY - press.y) > HOLD_SLOP
-}
-
-function cancelHold(gestures: Gestures): void {
-  if (gestures.hold.phase !== 'holding') return
-  gestures.holdTimer.clear()
-  gestures.hold = {phase: 'idle'}
 }
 
 function triggerHandlers(gestures: Gestures, trigger: GestureTrigger): TriggerHandlers {
@@ -105,23 +112,20 @@ function cancelPendingOpen(api: TooltipApi): void {
 
 function startHold(gestures: Gestures, {trigger, event}: TriggerPress): void {
   if (event.pointerType === 'mouse') return
-  gestures.hold = {
-    phase: 'holding',
-    press: {
-      value: trigger.value,
-      element: event.currentTarget,
-      x: event.clientX,
-      y: event.clientY,
-      pointerId: event.pointerId,
-    },
+  const press = {
+    value: trigger.value,
+    element: event.currentTarget,
+    x: event.clientX,
+    y: event.clientY,
+    pointerId: event.pointerId,
   }
-  gestures.holdTimer(gestures)
+  moveHold(gestures, {type: 'press', press})
 }
 
 function fireHold(gestures: Gestures): void {
   if (gestures.hold.phase !== 'holding') return
-  const {value, element} = gestures.hold.press
-  gestures.hold = {phase: 'held', element}
+  const {value} = gestures.hold.press
+  moveHold(gestures, {type: 'fire'})
   gestures.machine.show(value)
 }
 
@@ -136,5 +140,5 @@ function suppressHoldMenu(gestures: Gestures, event: MouseEvent): void {
 function endHeldTouch(gestures: Gestures, event: TouchEvent): void {
   if (gestures.hold.phase !== 'held') return
   event.preventDefault()
-  gestures.hold = {phase: 'released', element: gestures.hold.element}
+  moveHold(gestures, {type: 'lift'})
 }

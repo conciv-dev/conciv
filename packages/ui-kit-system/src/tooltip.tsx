@@ -25,13 +25,28 @@ import {TooltipProvider, useTooltipProvider, type TooltipProviderValue} from './
 
 type MemberScope = {provider: TooltipProviderValue; key: string}
 
-type TriggerPropsOptions = MemberScope & {api: TooltipApi; value: string | undefined}
+type MemberProps = {joins: TooltipProviderValue; rootProps: TooltipRootProps}
+
+type TriggerScope = MemberScope & {api: TooltipApi; value: string | undefined}
 
 type TriggerProps = ReturnType<TooltipApi['getTriggerProps']>
 
 const TEXT = 'flex shrink-0 items-center justify-center w-max max-w-56 text-center'
 
+const ZAG_TRIGGER_HANDLERS = [
+  'onClick',
+  'onFocusIn',
+  'onFocusOut',
+  'onPointerDown',
+  'onPointerMove',
+  'onPointerOver',
+  'onPointerLeave',
+  'onPointerCancel',
+] as const satisfies readonly (keyof TriggerProps)[]
+
 const MemberContext = createContext<MemberScope>()
+
+const NativeTrigger = nativeFocusPart(Ark.Trigger, 'button')
 
 function Root(props: TooltipRootProps): JSX.Element {
   return (
@@ -43,27 +58,27 @@ function Root(props: TooltipRootProps): JSX.Element {
         </TooltipProvider>
       }
     >
-      {(provider) => <Member provider={provider()} root={props} />}
+      {(provider) => <Member joins={provider()} rootProps={props} />}
     </Show>
   )
 }
 
-function Member(props: {provider: TooltipProviderValue; root: TooltipRootProps}): JSX.Element {
-  const provider = untrack(() => props.provider)
-  const root = untrack(() => props.root)
+function Member(props: MemberProps): JSX.Element {
+  const provider = untrack(() => props.joins)
+  const rootProps = untrack(() => props.rootProps)
   const {members} = provider.machine
   const key = `tooltip-member-${createUniqueId()}`
-  const [, settings] = splitProps(root, ['children'])
+  const [, settings] = splitProps(rootProps, ['children'])
   const readSettings = () => ({...settings})
   createRenderEffect(on(readSettings, (snapshot) => members.join({key, props: snapshot})))
   onCleanup(() => members.leave(key))
   onMount(() => {
-    if (root.open ?? root.defaultOpen) members.show(key)
+    if (rootProps.open ?? rootProps.defaultOpen) members.show(key)
   })
   const scoped = createMemo(() => scopeApi({provider, key}))
   return (
     <Ark.RootProvider value={scoped}>
-      <MemberContext.Provider value={{provider, key}}>{root.children}</MemberContext.Provider>
+      <MemberContext.Provider value={{provider, key}}>{rootProps.children}</MemberContext.Provider>
     </Ark.RootProvider>
   )
 }
@@ -82,32 +97,31 @@ function scopeApi(scope: MemberScope): TooltipApi {
       else if (ownTrigger !== undefined) api.setOpen(false)
     },
     setTriggerValue: (value) => api.setTriggerValue(value === null ? null : encodeTrigger({key, value})),
-    getTriggerProps: (trigger) => triggerProps({...scope, api, value: trigger?.value}),
+    getTriggerProps: (trigger) => scopeTriggerProps({...scope, api, value: trigger?.value}),
   }
 }
 
-function triggerProps(options: TriggerPropsOptions): TriggerProps {
-  const {api, provider, key} = options
-  const value = encodeTrigger({key, value: options.value})
-  const isShown = api.open && api.triggerValue === value
+function scopeTriggerProps(scope: TriggerScope): TriggerProps {
+  const {api, provider, key} = scope
+  const value = encodeTrigger({key, value: scope.value})
+  const isShownHere = api.open && api.triggerValue === value
   const zagProps = api.getTriggerProps({value})
-  const attributes = {
+  const scoped = {
     ...zagProps,
-    'data-value': options.value,
-    'aria-describedby': isShown ? zagProps['aria-describedby'] : undefined,
-    'data-state': isShown ? 'open' : 'closed',
-    'data-expanded': isShown ? '' : undefined,
+    'data-value': scope.value,
+    'aria-describedby': isShownHere ? zagProps['aria-describedby'] : undefined,
+    'data-state': isShownHere ? 'open' : 'closed',
+    'data-expanded': isShownHere ? '' : undefined,
   }
   const member = provider.machine.members.find(key)
-  if (member === undefined || member.props.disabled) return withoutHandlers(attributes)
-  return mergeProps(attributes, provider.gestures.handlersFor({value, member}))
+  if (member === undefined || member.props.disabled) return withoutZagHandlers(scoped)
+  return mergeProps(scoped, provider.gestures.handlersFor({value, member}))
 }
 
-function withoutHandlers(props: TriggerProps): TriggerProps {
-  return Object.fromEntries(Object.entries(props).filter(([name]) => !name.startsWith('on')))
+function withoutZagHandlers(props: TriggerProps): TriggerProps {
+  const [, attributes] = splitProps(props, ZAG_TRIGGER_HANDLERS)
+  return attributes
 }
-
-const NativeTrigger = nativeFocusPart(Ark.Trigger, 'button')
 
 function Trigger(props: ComponentProps<typeof Ark.Trigger>): JSX.Element {
   const member = useContext(MemberContext)
