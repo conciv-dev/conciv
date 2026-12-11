@@ -1,11 +1,9 @@
-import {createMemo, createUniqueId, onCleanup, onMount, Show, splitProps, type ComponentProps, type JSX} from 'solid-js'
+import {createMemo, createUniqueId, Show, splitProps, type ComponentProps, type JSX} from 'solid-js'
 import {Dynamic} from 'solid-js/web'
 import {mergeProps} from '@zag-js/solid'
 import {Tooltip as ArkTooltip} from '@ark-ui/solid/tooltip'
 import {Tooltip} from './tooltip.js'
 import {nativeFocusPart} from './native-focus.js'
-import {useTooltipGroup} from './tooltip-group.js'
-import {useSharedTooltip, type SharedTooltip} from './truncated-text.js'
 import {Kbd} from './kbd.js'
 import {buttonClass} from './button.js'
 import {useMachine} from './agent/use-machine.js'
@@ -51,83 +49,7 @@ export type TooltipIconButtonProps = JSX.ButtonHTMLAttributes<HTMLButtonElement>
   keepOpenOnClick?: boolean
 }
 
-function sharedTooltipFor(side: TooltipIconButtonSide | undefined): SharedTooltip | undefined {
-  if (useTooltipGroup() !== undefined) return undefined
-  return useSharedTooltip(side)
-}
-
 export function TooltipIconButton(props: TooltipIconButtonProps): JSX.Element {
-  return (
-    <Show when={sharedTooltipFor(props.side)} fallback={<OwnTooltipIconButton {...props} />}>
-      {(shared) => <SharedTooltipIconButton {...props} shared={shared()} />}
-    </Show>
-  )
-}
-
-function SharedTooltipIconButton(props: TooltipIconButtonProps & {shared: SharedTooltip}): JSX.Element {
-  const [local, rest] = splitProps(props, [
-    'tooltip',
-    'shortcut',
-    'side',
-    'variant',
-    'size',
-    'class',
-    'keepOpenOnClick',
-    'shared',
-    'children',
-    'ref',
-    'id',
-    'type',
-    'disabled',
-    'onClick',
-  ])
-  const generated = `button:${createUniqueId()}`
-  const rootId = () => local.id ?? generated
-  const service = useMachine({
-    machine: button,
-    props: {
-      get id() {
-        return rootId()
-      },
-      get ids() {
-        return {root: rootId()}
-      },
-      get type() {
-        return local.type ?? 'button'
-      },
-      get disabled() {
-        return local.disabled
-      },
-      action: (event) => callHandler({handler: local.onClick, event}),
-    },
-  })
-  const api = createMemo(() => button.connect(service, service.normalize))
-  onMount(() => {
-    const shared = local.shared
-    const value = rootId()
-    shared.register(value, {
-      kind: 'label',
-      keepOpenOnClick: local.keepOpenOnClick,
-      render: () => <TooltipLabel tooltip={local.tooltip} shortcut={local.shortcut} />,
-    })
-    onCleanup(() => shared.release(value))
-  })
-  return (
-    <Tooltip.Trigger
-      value={rootId()}
-      class={iconButtonClass(local.variant, local.size, local.class)}
-      {...rest}
-      aria-label={local.tooltip}
-      asChild={(triggerProps) => (
-        <button {...mergeProps(api().getRootProps(), local.shared.describe(rootId(), triggerProps()))} ref={local.ref}>
-          {local.children}
-        </button>
-      )}
-    />
-  )
-}
-
-function OwnTooltipIconButton(props: TooltipIconButtonProps): JSX.Element {
   const [local, rest] = splitProps(props, [
     'tooltip',
     'shortcut',
@@ -167,7 +89,7 @@ function OwnTooltipIconButton(props: TooltipIconButtonProps): JSX.Element {
   return (
     <Tooltip.Root
       ids={{trigger: rootId()}}
-      positioning={{strategy: 'fixed', placement: local.side ?? 'top', gutter: 6}}
+      positioning={{placement: local.side ?? 'top'}}
       closeOnPointerDown={!local.keepOpenOnClick}
       closeOnClick={!local.keepOpenOnClick}
     >
@@ -227,7 +149,7 @@ export function TooltipIconButtonSlot(props: TooltipIconButtonSlotProps): JSX.El
   return (
     <Tooltip.Root
       ids={{trigger: local.id ?? generated}}
-      positioning={{strategy: 'fixed', placement: local.side ?? 'top', gutter: 6}}
+      positioning={{placement: local.side ?? 'top'}}
       disabled={local.disabled}
     >
       <SlotTrigger

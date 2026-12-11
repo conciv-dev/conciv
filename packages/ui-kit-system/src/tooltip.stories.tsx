@@ -1,5 +1,6 @@
 import type {Meta, StoryObj} from 'storybook-solidjs-vite'
-import {createSignal} from 'solid-js'
+import {createSignal, For, Show, type JSX} from 'solid-js'
+import {createStore} from 'solid-js/store'
 import {expect, within, userEvent, waitFor} from 'storybook/test'
 import Strikethrough from 'lucide-solid/icons/strikethrough'
 import Italic from 'lucide-solid/icons/italic'
@@ -8,6 +9,8 @@ import Link from 'lucide-solid/icons/link'
 import Code from 'lucide-solid/icons/code'
 import {Tooltip} from './tooltip.js'
 import {TooltipIconButton} from './tooltip-icon-button.js'
+import {EnvironmentProvider} from './environment.js'
+import {buttonClass} from './button.js'
 
 type ToolbarArgs = {openDelay: number; warmWindow: number; travel: number; lean: number; fuse: boolean}
 
@@ -78,29 +81,30 @@ export const Toolbar: ToolbarStory = {
   ),
   play: async ({canvasElement}) => {
     const c = within(canvasElement)
+    const page = within(canvasElement.ownerDocument.body)
     const strikethrough = c.getByRole('button', {name: 'Strikethrough'})
     const italic = c.getByRole('button', {name: 'Italic'})
     const underline = c.getByRole('button', {name: 'Underline'})
-    await expect(c.queryAllByRole('tooltip', {hidden: true})).toHaveLength(0)
+    await expect(page.queryAllByRole('tooltip', {hidden: true})).toHaveLength(0)
 
     await userEvent.tab()
     await expect(strikethrough).toHaveFocus()
-    const label = await c.findByRole('tooltip')
+    const label = await page.findByRole('tooltip')
     await expect(label).toHaveTextContent('Strikethrough')
-    await expect(c.getAllByRole('tooltip', {hidden: true})).toHaveLength(1)
+    await expect(page.getAllByRole('tooltip', {hidden: true})).toHaveLength(1)
 
     await userEvent.hover(italic)
-    await waitFor(() => expect(c.getByRole('tooltip')).toHaveTextContent('Italic'))
-    await expect(c.getByRole('tooltip')).toBe(label)
-    await expect(c.getAllByRole('tooltip', {hidden: true})).toHaveLength(1)
+    await waitFor(() => expect(page.getByRole('tooltip')).toHaveTextContent('Italic'))
+    await expect(page.getByRole('tooltip')).toBe(label)
+    await expect(page.getAllByRole('tooltip', {hidden: true})).toHaveLength(1)
     await expect(italic).toHaveAttribute('aria-describedby', label.id)
     await expect(italic).toHaveAccessibleDescription('Italic ⌘I')
 
     await userEvent.unhover(italic)
-    await waitFor(() => expect(c.queryByRole('tooltip')).toBeNull())
+    await waitFor(() => expect(page.queryByRole('tooltip')).toBeNull())
 
     await userEvent.hover(underline)
-    const reopened = await c.findByRole('tooltip')
+    const reopened = await page.findByRole('tooltip')
     await expect(reopened).toHaveTextContent('Underline')
     await expect(underline).toHaveAttribute('aria-describedby', reopened.id)
     await expect(reopened).toBeVisible()
@@ -108,7 +112,155 @@ export const Toolbar: ToolbarStory = {
     await userEvent.hover(italic)
     await userEvent.hover(c.getByRole('button', {name: 'Insert link to another page'}))
     await userEvent.hover(c.getByRole('button', {name: 'Code'}))
-    await waitFor(() => expect(c.getByRole('tooltip').textContent).toBe('Code'))
-    await expect(c.getAllByRole('tooltip', {hidden: true})).toHaveLength(1)
+    await waitFor(() => expect(page.getByRole('tooltip').textContent).toBe('Code'))
+    await expect(page.getAllByRole('tooltip', {hidden: true})).toHaveLength(1)
+  },
+}
+
+const TRIGGER = buttonClass({variant: 'outline', size: 'sm'})
+
+const EDIT = [
+  {name: 'Copy', tip: 'Copy the selection'},
+  {name: 'Paste', tip: 'Paste the clipboard'},
+  {name: 'Cut', tip: 'Cut the selection'},
+]
+
+const FORMAT = [
+  {name: 'Bold', tip: 'Bold text'},
+  {name: 'Italic', tip: 'Italic text'},
+]
+
+type OneTooltipDemo = {log: string[]; pinned: boolean; dismissable: boolean}
+
+function SimpleTooltip(props: {name: string; tip: string; onOpenChange?: (details: {open: boolean}) => void}) {
+  return (
+    <Tooltip.Root onOpenChange={props.onOpenChange}>
+      <Tooltip.Trigger class={TRIGGER}>{props.name}</Tooltip.Trigger>
+      <Tooltip.Positioner>
+        <Tooltip.Content>{props.tip}</Tooltip.Content>
+      </Tooltip.Positioner>
+    </Tooltip.Root>
+  )
+}
+
+function OneTooltipDemo(): JSX.Element {
+  const [demo, setDemo] = createStore<OneTooltipDemo>({log: [], pinned: false, dismissable: true})
+  const record = (name: string) => (details: {open: boolean}) =>
+    setDemo('log', (log) => [...log, `${name} ${details.open ? 'opened' : 'closed'}`])
+  return (
+    <EnvironmentProvider>
+      <div class="pt-12 flex flex-col gap-4 items-start">
+        <div role="toolbar" aria-label="Edit" class="flex gap-2">
+          <For each={EDIT}>{(item) => <SimpleTooltip {...item} onOpenChange={record(item.name)} />}</For>
+          <Tooltip.Root disabled onOpenChange={record('Locked')}>
+            <Tooltip.Trigger class={TRIGGER}>Locked</Tooltip.Trigger>
+            <Tooltip.Positioner>
+              <Tooltip.Content>Locked for editing</Tooltip.Content>
+            </Tooltip.Positioner>
+          </Tooltip.Root>
+          <Tooltip.Root
+            open={demo.pinned}
+            onOpenChange={(details) => {
+              record('Pinned')(details)
+              setDemo('pinned', details.open)
+            }}
+          >
+            <Tooltip.Trigger class={TRIGGER}>Pinned</Tooltip.Trigger>
+            <Tooltip.Positioner>
+              <Tooltip.Content>Pinned by its owner</Tooltip.Content>
+            </Tooltip.Positioner>
+          </Tooltip.Root>
+          <Show when={demo.dismissable}>
+            <Tooltip.Root closeOnClick={false} onOpenChange={record('Dismiss')}>
+              <Tooltip.Trigger class={TRIGGER} onClick={() => setDemo('dismissable', false)}>
+                Dismiss
+              </Tooltip.Trigger>
+              <Tooltip.Positioner>
+                <Tooltip.Content>Removes this button</Tooltip.Content>
+              </Tooltip.Positioner>
+            </Tooltip.Root>
+          </Show>
+        </div>
+        <Tooltip.Provider warmWindow={0}>
+          <div role="toolbar" aria-label="Format" class="flex gap-2">
+            <For each={FORMAT}>{(item) => <SimpleTooltip {...item} />}</For>
+          </div>
+        </Tooltip.Provider>
+        <output aria-label="Open changes">{demo.log.join(', ')}</output>
+      </div>
+    </EnvironmentProvider>
+  )
+}
+
+export const OneTooltip: Story = {
+  render: () => <OneTooltipDemo />,
+  play: async ({canvasElement}) => {
+    const c = within(canvasElement)
+    const page = within(canvasElement.ownerDocument.body)
+    const button = (name: string) => c.getByRole('button', {name})
+    const log = c.getByRole('status', {name: 'Open changes'})
+    const shows = async (text: string) => {
+      await waitFor(() => expect(page.getByRole('tooltip')).toHaveTextContent(text))
+      await expect(page.getAllByRole('tooltip')).toHaveLength(1)
+    }
+    const hidden = () => waitFor(() => expect(page.queryByRole('tooltip')).toBeNull())
+    const fast = async (options: {act: () => Promise<void>; text: string}) => {
+      const started = performance.now()
+      await options.act()
+      await shows(options.text)
+      await expect(performance.now() - started).toBeLessThan(400)
+    }
+
+    await userEvent.pointer([
+      {keys: '[TouchA>]', target: button('Cut'), coords: {clientX: 10, clientY: 10}},
+      {pointerName: 'TouchA', coords: {clientX: 21, clientY: 10}},
+      {keys: '[/TouchA]'},
+    ])
+
+    await userEvent.pointer({keys: '[MouseLeft>]', target: button('Paste')})
+    await waitFor(() => expect(log).toHaveTextContent('Paste closed'))
+    await expect(page.queryByRole('tooltip')).toBeNull()
+    await userEvent.pointer({keys: '[/MouseLeft]', target: button('Paste')})
+
+    await userEvent.hover(button('Copy'))
+    await expect(page.queryByRole('tooltip')).toBeNull()
+    await shows('Copy the selection')
+
+    await userEvent.unhover(button('Copy'))
+    await hidden()
+    await userEvent.hover(button('Locked'))
+    await fast({act: () => userEvent.hover(button('Paste')), text: 'Paste the clipboard'})
+
+    await userEvent.unhover(button('Paste'))
+    await hidden()
+    await fast({act: () => userEvent.tab({shift: true}), text: 'Copy the selection'})
+    await expect(button('Copy')).toHaveFocus()
+    await expect(log).not.toHaveTextContent('Cut opened')
+    await expect(log).not.toHaveTextContent('Locked opened')
+
+    await userEvent.pointer({keys: '[TouchA>]', target: button('Cut')})
+    await shows('Cut the selection')
+    await userEvent.pointer({keys: '[/TouchA]', target: button('Cut')})
+    await userEvent.keyboard('{Escape}')
+    await hidden()
+
+    await userEvent.hover(button('Pinned'))
+    await shows('Pinned by its owner')
+    await expect(log).toHaveTextContent(/Cut closed, Pinned opened$/)
+
+    await userEvent.hover(button('Dismiss'))
+    await shows('Removes this button')
+    await userEvent.click(button('Dismiss'))
+    await expect(c.queryByRole('button', {name: 'Dismiss'})).toBeNull()
+    await hidden()
+
+    await userEvent.hover(button('Bold'))
+    await expect(page.queryByRole('tooltip')).toBeNull()
+    await shows('Bold text')
+    await userEvent.unhover(button('Bold'))
+    await hidden()
+    await userEvent.hover(button('Italic'))
+    await expect(page.queryByRole('tooltip')).toBeNull()
+    await shows('Italic text')
   },
 }
