@@ -4,13 +4,12 @@ import {createStore} from 'solid-js/store'
 import {Button} from './button.js'
 import {ComboboxSelect} from './combobox-select.js'
 import {FieldShell} from './field-shell.js'
+import {STORY_NOTE, STORY_STACK} from './story-classes.fixtures.js'
 
 const meta: Meta = {title: 'ui-kit-system/ComboboxSelect'}
 export default meta
 type Story = StoryObj
 
-const STACK = 'flex flex-col gap-5 w-120 max-w-full'
-const NOTE = 'text-xs color-muted'
 const CITIES = [
   {value: 'lisbon', label: 'Lisbon', meta: 'Portugal'},
   {value: 'lyon', label: 'Lyon', meta: 'France'},
@@ -26,7 +25,7 @@ function ComboboxStates() {
   })
   const arrivalError = () => (state.arrival === state.departure ? 'Pick a city other than the departure.' : undefined)
   return (
-    <div class={STACK}>
+    <div class={STORY_STACK}>
       <FieldShell label="Departure" description="Type to filter the list.">
         <ComboboxSelect
           options={CITIES}
@@ -50,7 +49,7 @@ function ComboboxStates() {
       <FieldShell label="Stopover" description="Direct flights only." disabled>
         <ComboboxSelect options={CITIES} value={undefined} placeholder="None" />
       </FieldShell>
-      <p class={NOTE}>Departure {state.departure}</p>
+      <p class={STORY_NOTE}>Departure {state.departure}</p>
     </div>
   )
 }

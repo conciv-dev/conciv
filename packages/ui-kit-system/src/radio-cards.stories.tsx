@@ -3,13 +3,12 @@ import {expect, within, userEvent, waitFor} from 'storybook/test'
 import {createStore} from 'solid-js/store'
 import {FieldShell} from './field-shell.js'
 import {RadioCards} from './radio-cards.js'
+import {STORY_NOTE, STORY_STACK} from './story-classes.fixtures.js'
 
 const meta: Meta = {title: 'ui-kit-system/RadioCards'}
 export default meta
 type Story = StoryObj
 
-const STACK = 'flex flex-col gap-5 w-120 max-w-full'
-const NOTE = 'text-xs color-muted'
 const SHIPPING = [
   {value: 'standard', title: 'Standard', description: 'Arrives in 3 to 5 business days.'},
   {value: 'express', title: 'Express', description: 'Arrives the next business day.'},
@@ -24,7 +23,7 @@ function RadioStates() {
   const [state, setState] = createStore({shipping: 'standard', payment: 'invoice'})
   const paymentError = () => (state.payment === 'invoice' ? 'Invoices need a company account.' : undefined)
   return (
-    <div class={STACK}>
+    <div class={STORY_STACK}>
       <FieldShell label="Shipping" group>
         <RadioCards options={SHIPPING} value={state.shipping} onValueChange={(value) => setState('shipping', value)} />
       </FieldShell>
@@ -56,7 +55,7 @@ function RadioStates() {
           disabled
         />
       </FieldShell>
-      <p class={NOTE}>
+      <p class={STORY_NOTE}>
         Shipping {state.shipping}, payment {state.payment}
       </p>
     </div>

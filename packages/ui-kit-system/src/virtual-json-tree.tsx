@@ -14,6 +14,16 @@ const ROW_HEIGHT = 20
 const OVERSCAN = 10
 const SCOPE = {'data-scope': 'json-tree-view'}
 
+const TREE =
+  'flex flex-col [&_:is([data-kind=key],[data-kind=colon],[data-kind=preview-text])]:color-faint [&_[data-type=string]]:color-primary [&_:is([data-type=number],[data-type=boolean])]:color-success svg:size-[0.75rem] svg:shrink-0'
+const BRANCH = 'h-full'
+const ROW =
+  'flex items-center gap-[0.25rem] box-border h-full leading-[1rem] py-[0.125rem] pe-[0.25rem] ps-[calc((var(--depth)-1)*0.75rem)] hover:bg-hover focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-primary focus-visible:-outline-offset-2'
+const BRANCH_ROW = `${ROW} cursor-pointer`
+const ROW_TEXT = 'flex-1 min-w-0 overflow-hidden text-ellipsis whitespace-nowrap text-cap-box'
+const INDICATOR =
+  'inline-flex items-center justify-center shrink-0 transition-transform duration-150 ease-out data-open:rotate-90'
+
 type JsonTreeOptions = Partial<JsonNodePreviewOptions>
 
 export type VirtualJsonTreeProps = {
@@ -82,19 +92,21 @@ function JsonRow(props: {node: JsonNode; arrow?: JSX.Element; options: JsonTreeO
     <Show
       when={nodeState().isBranch}
       fallback={
-        <TreeItem {...SCOPE} aria-label={description()}>
-          <TreeView.ItemText {...SCOPE}>
+        <TreeItem {...SCOPE} class={ROW} aria-label={description()}>
+          <TreeView.ItemText {...SCOPE} class={ROW_TEXT}>
             <JsonLabel node={props.node} options={props.options} />
           </TreeView.ItemText>
         </TreeItem>
       }
     >
-      <TreeView.Branch {...SCOPE}>
-        <TreeBranchControl {...SCOPE} aria-label={description()}>
+      <TreeView.Branch {...SCOPE} class={BRANCH}>
+        <TreeBranchControl {...SCOPE} class={BRANCH_ROW} aria-label={description()}>
           <Show when={props.arrow}>
-            <TreeView.BranchIndicator {...SCOPE}>{props.arrow}</TreeView.BranchIndicator>
+            <TreeView.BranchIndicator {...SCOPE} class={INDICATOR}>
+              {props.arrow}
+            </TreeView.BranchIndicator>
           </Show>
-          <TreeView.BranchText {...SCOPE}>
+          <TreeView.BranchText {...SCOPE} class={ROW_TEXT}>
             <JsonLabel node={props.node} options={props.options} />
           </TreeView.BranchText>
         </TreeBranchControl>
@@ -134,7 +146,7 @@ export function VirtualJsonTree(props: VirtualJsonTreeProps): JSX.Element {
         ref={(element: HTMLDivElement) => {
           scrollBox = element
         }}
-        class={local.class}
+        class={`${TREE}  ${local.class ?? ''}`}
         data-agent-hidden=""
       >
         <div role="presentation" style={{position: 'relative', 'min-block-size': `${virtualizer.getTotalSize()}px`}}>

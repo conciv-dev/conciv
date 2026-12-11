@@ -27,7 +27,6 @@ import {
   springEasing,
   swapIn,
   swapOut,
-  TRANSFORM_ORIGIN,
   type TooltipGeometry,
   type TooltipSide,
 } from './tooltip-motion.js'
@@ -93,8 +92,9 @@ const FUSE_INSET = 4
 const FUSE_OFFSET = 4
 const FUSE_THICKNESS = 2
 
-const LABEL = 'fixed top-0 left-0 z-tooltip pointer-events-none block'
-const BOX = 'absolute inset-0 rounded-lg bg-base color-base text-sm font-medium leading-tight shadow-sm'
+const LABEL = 'group/tooltip fixed top-0 left-0 z-tooltip pointer-events-none block'
+const BOX =
+  'absolute inset-0 rounded-lg bg-base color-base text-sm font-medium leading-tight shadow-sm group-data-[side=top]/tooltip:origin-bottom group-data-[side=bottom]/tooltip:origin-top group-data-[side=left]/tooltip:origin-right group-data-[side=right]/tooltip:origin-left'
 const LAYER = 'absolute inset-0 flex items-center justify-center'
 const TEXT = 'flex shrink-0 items-center justify-center w-max max-w-56 text-center'
 const ARROW_BASE = 'absolute size-2 rotate-45 rounded-xs bg-base'
@@ -105,7 +105,7 @@ const ARROW: Record<TooltipSide, string> = {
   right: `${ARROW_BASE} left-px -translate-x-1 -translate-y-1`,
 }
 const PROBE = 'fixed top-0 left-0 size-0 pointer-events-none invisible'
-const FUSE = 'fixed top-0 left-0 z-tooltip pointer-events-none rounded-full bg-primary'
+const FUSE = 'fixed top-0 left-0 z-tooltip pointer-events-none rounded-pill bg-primary'
 
 const GroupContext = createContext<TooltipGroupApi>()
 
@@ -524,7 +524,7 @@ export function TooltipGroup(props: TooltipGroupProps): JSX.Element {
           height: `${state.geometry.height}px`,
         }}
       >
-        <div ref={setBox} class={BOX} style={{'transform-origin': TRANSFORM_ORIGIN[state.geometry.side]}}>
+        <div ref={setBox} class={BOX}>
           <For each={state.layers}>{(layer) => <LayerView layer={layer} onReady={settle} onResize={resize} />}</For>
           <span
             ref={setArrow}

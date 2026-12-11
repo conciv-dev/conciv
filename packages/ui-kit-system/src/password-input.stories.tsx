@@ -1,21 +1,20 @@
 import type {Meta, StoryObj} from 'storybook-solidjs-vite'
 import {expect, within, userEvent, waitFor} from 'storybook/test'
 import {createStore} from 'solid-js/store'
+import {storyErrors} from '@conciv/errors'
 import {FieldShell} from './field-shell.js'
 import {PasswordInput} from './password-input.js'
-import {storyErrors} from '@conciv/errors'
+import {STORY_STACK} from './story-classes.fixtures.js'
 
 const meta: Meta = {title: 'ui-kit-system/PasswordInput'}
 export default meta
 type Story = StoryObj
 
-const STACK = 'flex flex-col gap-5 w-120 max-w-full'
-
 function PasswordStates() {
   const [state, setState] = createStore({apiKey: 'key_0000', token: 'pk-live'})
   const tokenError = () => (state.token.startsWith('tok_') ? undefined : 'Tokens start with tok_.')
   return (
-    <div class={STACK}>
+    <div class={STORY_STACK}>
       <FieldShell label="API key" description="Paste the key from your provider.">
         <PasswordInput value={state.apiKey} copyable onValueChange={(value) => setState('apiKey', value)} />
       </FieldShell>

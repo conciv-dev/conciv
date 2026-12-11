@@ -4,13 +4,12 @@ import {createStore} from 'solid-js/store'
 import {Checkbox} from './checkbox.js'
 import {CheckboxGroup} from './checkbox-group.js'
 import {FieldShell} from './field-shell.js'
+import {STORY_NOTE, STORY_STACK} from './story-classes.fixtures.js'
 
 const meta: Meta = {title: 'ui-kit-system/Checkbox'}
 export default meta
 type Story = StoryObj
 
-const STACK = 'flex flex-col gap-5 w-120 max-w-full'
-const NOTE = 'text-xs color-muted'
 const DAYS = [
   {value: 'mon', label: 'Monday'},
   {value: 'tue', label: 'Tuesday'},
@@ -31,7 +30,7 @@ export const Default: Story = {
         <Checkbox label="Keep a copy" disabled />
         <Checkbox label="Accept the terms" invalid />
         <Checkbox label="Archived" checked readOnly />
-        <span class={NOTE}>Remember me: {state.checked ? 'yes' : 'no'}</span>
+        <span class={STORY_NOTE}>Remember me: {state.checked ? 'yes' : 'no'}</span>
       </div>
     )
   },
@@ -53,7 +52,7 @@ function DayGroups() {
   const [state, setState] = createStore<{open: string[]; delivery: string[]}>({open: ['mon', 'tue'], delivery: []})
   const deliveryError = () => (state.delivery.length === 0 ? 'Pick at least one day.' : undefined)
   return (
-    <div class={STACK}>
+    <div class={STORY_STACK}>
       <FieldShell label="Open days" description="Days the store is open." group>
         <CheckboxGroup options={DAYS} value={state.open} onValueChange={(value) => setState('open', value)} />
       </FieldShell>
@@ -71,7 +70,7 @@ function DayGroups() {
       <FieldShell label="Late hours" description="Needs an evening shift first." group disabled>
         <CheckboxGroup options={DAYS} value={['wed']} disabled />
       </FieldShell>
-      <p class={NOTE}>Open {state.open.join(', ')}</p>
+      <p class={STORY_NOTE}>Open {state.open.join(', ')}</p>
     </div>
   )
 }

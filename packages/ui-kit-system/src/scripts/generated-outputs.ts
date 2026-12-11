@@ -1,6 +1,6 @@
-import {theme} from '@internal/uno-preset/theme'
 import {fileURLToPath} from 'node:url'
-import {renderPluginContractDoc, renderSkinContractDoc} from './contract-docs.ts'
+import {theme} from '@internal/uno-preset/theme'
+import {DERIVED_TOKENS} from '../derived-tokens.ts'
 import {
   SKIN_THEME_ANCHORS,
   anchorEntries,
@@ -9,7 +9,7 @@ import {
   type Skin,
   type SkinThemeAnchorName,
 } from '../skin-contract.ts'
-import {DERIVED_TOKENS} from '../derived-tokens.ts'
+import {renderPluginContractDoc, renderSkinContractDoc} from './contract-docs.ts'
 import {ALL_SKINS, BASE_SKIN, OVERLAY_SKINS} from './generated-skins.ts'
 import {textStepEntries} from './text-step.ts'
 

@@ -11,7 +11,7 @@ const TRIGGER =
 const ROOT = 'flex flex-col gap-3 data-vertical:flex-row'
 const CONTENT = 'focus-visible:outline-none'
 const INDICATOR =
-  'absolute bottom-0 h-0.5 bg-primary-edge w-$width left-$left [--transition-timing-function:var(--chat-ease-expo)] [--transition-duration:240ms] motion-reduce:[--transition-duration:0ms]'
+  'absolute bottom-0 h-0.5 bg-primary-edge w-$width left-$left motion-safe:[--transition-duration:240ms] trans-indicator'
 
 type RootProps = Omit<TabsRootProps, 'onValueChange'> & {
   onValueChange?: (details: TabsValueChangeDetails, change: ChangeDetails) => void

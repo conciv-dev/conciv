@@ -2,9 +2,10 @@ import {createSignal} from 'solid-js'
 import type {Meta, StoryObj} from 'storybook-solidjs-vite'
 import {expect, within, userEvent, waitFor} from 'storybook/test'
 import {createStore} from 'solid-js/store'
-import {FieldShell} from './field-shell.js'
-import {Switch} from './switch.js'
 import {storyErrors} from '@conciv/errors'
+import {FieldShell} from './field-shell.js'
+import {STORY_STACK} from './story-classes.fixtures.js'
+import {Switch} from './switch.js'
 
 const meta: Meta = {title: 'ui-kit-system/Switch'}
 export default meta
@@ -68,8 +69,6 @@ export const Default: Story = {
   },
 }
 
-const STACK = 'flex flex-col gap-5 w-120 max-w-full'
-
 function Toggle(props: {checked: boolean; onCheckedChange?: (checked: boolean) => void}) {
   return (
     <Switch.Root checked={props.checked} onCheckedChange={(details) => props.onCheckedChange?.(details.checked)}>
@@ -84,7 +83,7 @@ function Toggle(props: {checked: boolean; onCheckedChange?: (checked: boolean) =
 function SwitchStates() {
   const [state, setState] = createStore({email: true, terms: false, archived: true})
   return (
-    <div class={STACK}>
+    <div class={STORY_STACK}>
       <FieldShell label="Email notifications" description="A message when someone replies." layout="row">
         <Toggle checked={state.email} onCheckedChange={(checked) => setState('email', checked)} />
       </FieldShell>

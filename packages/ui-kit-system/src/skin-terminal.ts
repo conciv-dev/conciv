@@ -1,7 +1,5 @@
 import type {Skin} from './skin-contract.js'
 
-const MONO = "'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace"
-
 export const terminalSkin: Skin = {
   name: 'terminal',
   label: 'Terminal',
@@ -35,8 +33,8 @@ export const terminalSkin: Skin = {
     'chat-space': '0.235rem',
   },
   theme: {
-    'font-sans': MONO,
-    'font-display': MONO,
+    'font-sans': 'var(--font-mono)',
+    'font-display': 'var(--font-mono)',
     'radius-xs': '0px',
     'radius-sm': '2px',
     'radius-lg': '2px',

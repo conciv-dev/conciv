@@ -48,8 +48,8 @@ export const Page: Story = {
       </Section>
       <Section title="Radius">
         <p class={SENTENCE}>
-          Radius rounds the corners of a box: inline controls take the small steps, floating surfaces the{' '}
-          <Code>surface</Code> steps.
+          Radius rounds the corners of a box, from <Code>rounded-xs</Code> to <Code>rounded-xl</Code>;{' '}
+          <Code>rounded-pill</Code> makes a pill.
         </p>
         <Radius />
       </Section>

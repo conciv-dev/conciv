@@ -83,6 +83,8 @@ export const motion = {
   'trans-color-bg': transition({color: QUICK, 'background-color': QUICK}),
   'trans-colors': transition({color: QUICK, 'border-color': QUICK, 'background-color': QUICK}),
   'trans-op-rotate': transition({opacity: QUICK, rotate: QUICK}),
+  'trans-indicator': `[--transition-timing-function:${ease.expo}] motion-reduce:[--transition-duration:0ms]`,
+  'trans-toast': `${transition({translate: '400ms', scale: '400ms', opacity: '240ms', height: '400ms'})} motion-reduce:${transition({opacity: '240ms'})}`,
   'trans-press': `${transition({'background-color': QUICK, 'border-color': QUICK, color: QUICK, opacity: QUICK, transform: '160ms'})} motion-reduce:[transition-property:background-color,border-color,color,opacity]`,
 } satisfies StaticShortcutMap
 

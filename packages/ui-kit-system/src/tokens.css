@@ -67,8 +67,8 @@
   --chat-ease-expo: cubic-bezier(0.12, 0.9, 0.1, 1);
   --chat-ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
   --chat-space: 0.235rem;
-  --font-sans: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
-  --font-display: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+  --font-sans: var(--font-mono);
+  --font-display: var(--font-mono);
   --font-mono: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
   --radius-xs: 0px;
   --radius-sm: 2px;

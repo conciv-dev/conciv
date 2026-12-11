@@ -12,7 +12,6 @@ import {useMachine} from './agent/use-machine.js'
 import {callHandler} from './call-handler.js'
 import * as button from './machines/button/button.js'
 
-export type TooltipIconButtonVariant = ButtonVariant
 export type TooltipIconButtonSide = 'top' | 'bottom' | 'left' | 'right'
 export type TooltipIconButtonSize = Exclude<ButtonSize, 'bare'>
 
@@ -29,9 +28,13 @@ export type TooltipIconButtonProps = JSX.ButtonHTMLAttributes<HTMLButtonElement>
   tooltip: string
   shortcut?: string
   side?: TooltipIconButtonSide
-  variant?: TooltipIconButtonVariant
+  variant?: ButtonVariant
   size?: TooltipIconButtonSize
   keepOpenOnClick?: boolean
+}
+
+function triggerClass(trigger: {variant?: ButtonVariant; size?: TooltipIconButtonSize; class?: string}): string {
+  return buttonClass({variant: trigger.variant ?? 'ghost', size: trigger.size, class: trigger.class})
 }
 
 function sharedTooltipFor(side: TooltipIconButtonSide | undefined): SharedTooltip | undefined {
@@ -98,7 +101,7 @@ function SharedTooltipIconButton(props: TooltipIconButtonProps & {shared: Shared
   return (
     <Tooltip.Trigger
       value={rootId()}
-      class={buttonClass({variant: local.variant ?? 'ghost', size: local.size, class: local.class})}
+      class={triggerClass(local)}
       {...rest}
       aria-label={local.tooltip}
       asChild={(triggerProps) => (
@@ -155,7 +158,7 @@ function OwnTooltipIconButton(props: TooltipIconButtonProps): JSX.Element {
       closeOnClick={!local.keepOpenOnClick}
     >
       <Tooltip.Trigger
-        class={buttonClass({variant: local.variant ?? 'ghost', size: local.size, class: local.class})}
+        class={triggerClass(local)}
         {...rest}
         aria-label={local.tooltip}
         asChild={(triggerProps) => (
@@ -186,7 +189,7 @@ export type TooltipIconButtonSlotProps = {
   tooltip: string
   shortcut?: string
   side?: TooltipIconButtonSide
-  variant?: TooltipIconButtonVariant
+  variant?: ButtonVariant
   size?: TooltipIconButtonSize
   class?: string
   id?: string
@@ -214,7 +217,7 @@ export function TooltipIconButtonSlot(props: TooltipIconButtonSlotProps): JSX.El
       disabled={local.disabled}
     >
       <SlotTrigger
-        class={buttonClass({variant: local.variant ?? 'ghost', size: local.size, class: local.class})}
+        class={triggerClass(local)}
         aria-label={local.tooltip}
         asChild={(triggerProps) => local.children(triggerProps)}
       />

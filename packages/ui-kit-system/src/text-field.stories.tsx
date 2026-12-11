@@ -6,6 +6,7 @@ import X from 'lucide-solid/icons/x'
 import {Button} from './button.js'
 import {ClipboardCopyButton} from './clipboard-copy-button.js'
 import {FieldShell} from './field-shell.js'
+import {STORY_STACK} from './story-classes.fixtures.js'
 import {TextArea, TextField} from './text-field.js'
 
 const meta: Meta = {title: 'ui-kit-system/TextField'}
@@ -42,7 +43,7 @@ export const RefitsWhenWidthShrinks: Story = {
 
 export const FitsWhenThePageTransitionsTextareas: Story = {
   render: () => (
-    <div style={{width: '600px'}}>
+    <div class="w-150">
       <style>{'textarea { transition: padding 60s linear !important }'}</style>
       <TextArea placeholder="Plain note" unstyled minRows={1} maxRows={12} value={WRAPPING_TEXT} />
       <TextArea placeholder="Padded note" unstyled class="p-5" minRows={1} maxRows={12} value={WRAPPING_TEXT} />
@@ -76,7 +77,7 @@ export const Autosize: Story = {
   },
 }
 
-const STACK = 'flex flex-col gap-5 w-120 max-w-full'
+const COPY_ACTION = 'rounded-lg size-8'
 const COUNTER = 'self-end font-mono text-xs color-faint tabular-nums'
 const NOTE_LIMIT = 80
 const COUNT_FORMAT = new Intl.NumberFormat()
@@ -93,7 +94,7 @@ function TextStates() {
     /^[a-z0-9_]+$/.test(state.username) ? undefined : 'Use lowercase letters, digits and underscores.'
   const bioError = () => (state.bio.length > NOTE_LIMIT ? `Keep it under ${NOTE_LIMIT} characters.` : undefined)
   return (
-    <div class={STACK}>
+    <div class={STORY_STACK}>
       <FieldShell label="Full name" description="Shown on your profile." error={nameError()}>
         <TextField value={state.name} onInput={(event) => setState('name', event.currentTarget.value)} />
       </FieldShell>
@@ -107,7 +108,7 @@ function TextStates() {
               text={`https://${state.website}`}
               tooltips={{idle: 'Copy link'}}
               size="none"
-              class="rounded-lg size-8"
+              class={COPY_ACTION}
             />
           }
           onInput={(event) => setState('website', event.currentTarget.value)}
@@ -144,7 +145,7 @@ export const States: Story = {render: () => <TextStates />}
 
 export const Sizes: Story = {
   render: () => (
-    <div class={STACK}>
+    <div class={STORY_STACK}>
       <FieldShell label="Medium">
         <TextField placeholder="Search plugins" />
       </FieldShell>
@@ -163,7 +164,7 @@ export const Sizes: Story = {
               text="https://example.com/"
               tooltips={{idle: 'Copy link'}}
               size="none"
-              class="rounded-lg size-8"
+              class={COPY_ACTION}
             />
           }
         />

@@ -3,14 +3,10 @@ import {createEventSignal} from '@solid-primitives/event-listener'
 import Check from 'lucide-solid/icons/check'
 import Copy from 'lucide-solid/icons/copy'
 import TriangleAlert from 'lucide-solid/icons/triangle-alert'
+import type {ButtonVariant} from './button.js'
 import {createClipboardCopy, writeClipboardText, type ClipboardCopy, type ClipboardCopyLabels} from './clipboard.js'
 import {Swap} from './swap.js'
-import {
-  TooltipIconButton,
-  type TooltipIconButtonSide,
-  type TooltipIconButtonSize,
-  type TooltipIconButtonVariant,
-} from './tooltip-icon-button.js'
+import {TooltipIconButton, type TooltipIconButtonSide, type TooltipIconButtonSize} from './tooltip-icon-button.js'
 
 export type ClipboardCopyTooltips = {idle: string; copied: string; failed: string}
 
@@ -23,7 +19,7 @@ export type ClipboardCopyButtonProps = {
   labels?: Partial<ClipboardCopyLabels>
   resetMs?: number
   side?: TooltipIconButtonSide
-  variant?: TooltipIconButtonVariant
+  variant?: ButtonVariant
   size?: TooltipIconButtonSize
   class?: string
   disabled?: boolean

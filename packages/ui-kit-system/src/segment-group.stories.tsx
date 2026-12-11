@@ -8,6 +8,7 @@ import {createStore} from 'solid-js/store'
 import {useFieldsetContext} from '@ark-ui/solid/fieldset'
 import {FieldShell} from './field-shell.js'
 import {SegmentGroup} from './segment-group.js'
+import {STORY_NOTE, STORY_STACK} from './story-classes.fixtures.js'
 
 const meta: Meta = {title: 'ui-kit-system/SegmentGroup'}
 export default meta
@@ -120,8 +121,6 @@ export const Disabled: Story = {
   ),
 }
 
-const STACK = 'flex flex-col gap-5 w-120 max-w-full'
-const NOTE = 'text-xs color-muted'
 const THEMES = [
   {value: 'auto', label: 'Auto', icon: Monitor},
   {value: 'light', label: 'Light', icon: Sun},
@@ -179,7 +178,7 @@ function SegmentStates() {
   const [state, setState] = createStore({theme: 'auto', size: 'large'})
   const sizeError = () => (state.size === 'large' ? 'Large is out of stock.' : undefined)
   return (
-    <div class={STACK}>
+    <div class={STORY_STACK}>
       <FieldShell label="Theme" description="Auto follows the system." group>
         <Segments options={THEMES} value={state.theme} onValueChange={(theme) => setState('theme', theme)} />
       </FieldShell>
@@ -206,7 +205,7 @@ function SegmentStates() {
           disabled
         />
       </FieldShell>
-      <p class={NOTE}>
+      <p class={STORY_NOTE}>
         Theme {state.theme}, size {state.size}
       </p>
     </div>

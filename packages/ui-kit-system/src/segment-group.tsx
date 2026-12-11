@@ -13,7 +13,7 @@ import {CapText} from './cap-text.js'
 const ROOT =
   'relative inline-grid grid-flow-col auto-cols-fr items-center gap-0.5 p-0.5 rounded-sm bg-sunken border border-base data-vertical:grid-flow-row data-vertical:items-stretch data-disabled:opacity-50'
 const INDICATOR =
-  'rounded-xs bg-active border border-strong w-$width h-$height left-$left top-$top [--transition-timing-function:var(--chat-ease-expo)] [--transition-duration:200ms] motion-reduce:[--transition-duration:0.01ms]'
+  'rounded-xs bg-active border border-strong w-$width h-$height left-$left top-$top motion-safe:[--transition-duration:200ms] trans-indicator'
 const ITEM =
   'relative inline-flex items-center justify-center pad-optical-2 svg:icon-line rounded-xs text-xs leading-inherit font-sans color-faint whitespace-nowrap cursor-pointer select-none trans-color-bg hover:color-muted data-checked:color-base data-focus-visible:outline-focus data-focus-visible:outline-offset-2 data-disabled:opacity-50 data-disabled:cursor-not-allowed'
 const ITEM_TEXT = 'inline-flex items-center gap-1.5'

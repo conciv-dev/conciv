@@ -8,7 +8,7 @@ import {useMachine} from './agent/use-machine.js'
 import * as input from './machines/input/input.js'
 import * as textarea from './machines/textarea/textarea.js'
 import {applyAutosize} from './autosize.js'
-import {BORDER_SHADOW_TRANSITION, EDITABLE_HOVER_BORDER, INPUT_FRAME} from './input-classes.js'
+import {BORDER_SHADOW_TRANSITION, EDITABLE_HOVER_BORDER, FIELD_SURFACE, INPUT_FRAME} from './input-classes.js'
 
 const ROOT = 'flex flex-col gap-1'
 const LABEL = 'text-xs color-muted font-sans'
@@ -16,10 +16,9 @@ const INPUT =
   'flex-1 self-center w-full min-w-0 bg-transparent border-none text-inherit font-inherit-all focus-visible:outline-none placeholder:color-faint read-only:cursor-default disabled:cursor-not-allowed'
 const INPUT_SIZE = {md: `${INPUT} pad-optical-1.5`, lg: `${INPUT} pad-optical-2.25`}
 const MONO = 'font-mono text-xs'
-const ADDON =
-  'flex items-center gap-1.5 shrink-0 px-2.5 color-faint font-mono text-xs whitespace-nowrap border-e border-base'
-const SUFFIX = 'flex items-center gap-1.5 shrink-0 px-2.5 color-faint font-mono text-xs whitespace-nowrap'
-const END = 'flex items-center shrink-0 border-s border-base'
+const ADDON = `flex items-center gap-1.5 shrink-0 px-2.5 color-faint ${MONO} whitespace-nowrap`
+const ADDON_START = `${ADDON} border-e border-base`
+const ACTION = 'flex items-center shrink-0 border-s border-base'
 
 type TextFieldProps = Omit<JSX.InputHTMLAttributes<HTMLInputElement>, 'size'> & {
   size?: 'md' | 'lg'
@@ -66,7 +65,7 @@ export function TextField(props: TextFieldProps): JSX.Element {
     <div class={INPUT_FRAME}>
       <Show when={local.addonStart}>
         {(addon) => (
-          <span class={ADDON}>
+          <span class={ADDON_START}>
             <span class="text-cap-box">{addon()}</span>
           </span>
         )}
@@ -77,12 +76,12 @@ export function TextField(props: TextFieldProps): JSX.Element {
       />
       <Show when={local.addonEnd}>
         {(addon) => (
-          <span class={SUFFIX}>
+          <span class={ADDON}>
             <span class="text-cap-box">{addon()}</span>
           </span>
         )}
       </Show>
-      <Show when={local.action}>{(action) => <span class={END}>{action()}</span>}</Show>
+      <Show when={local.action}>{(action) => <span class={ACTION}>{action()}</span>}</Show>
     </div>
   )
   return (
@@ -106,7 +105,7 @@ function valueText(value: string | number | string[] | undefined): string | unde
   return Array.isArray(value) ? value.join(',') : String(value)
 }
 
-const TEXTAREA = `w-full resize-none font-sans text-sm leading-normal rounded-lg bg-sunken color-base border border-control pad-optical-1.5 ${BORDER_SHADOW_TRANSITION} ${EDITABLE_HOVER_BORDER} focus-ring aria-invalid:border-error read-only:bg-hover read-only:color-muted disabled:opacity-50 disabled:cursor-not-allowed placeholder:color-faint`
+const TEXTAREA = `w-full resize-none ${FIELD_SURFACE} leading-normal pad-optical-1.5 ${BORDER_SHADOW_TRANSITION} ${EDITABLE_HOVER_BORDER} focus-ring aria-invalid:border-error read-only:bg-hover read-only:color-muted disabled:opacity-50 disabled:cursor-not-allowed placeholder:color-faint`
 
 const TEXTAREA_BARE = 'w-full resize-none bg-transparent border-none font-inherit-all focus-visible:outline-none'
 

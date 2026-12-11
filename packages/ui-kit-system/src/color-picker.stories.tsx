@@ -1,16 +1,15 @@
 import type {Meta, StoryObj} from 'storybook-solidjs-vite'
 import {expect, within, userEvent, waitFor} from 'storybook/test'
 import {createStore} from 'solid-js/store'
+import {storyErrors} from '@conciv/errors'
 import {ColorPicker} from './color-picker.js'
 import {FieldShell} from './field-shell.js'
-import {storyErrors} from '@conciv/errors'
+import {STORY_NOTE, STORY_STACK} from './story-classes.fixtures.js'
 
 const meta: Meta = {title: 'ui-kit-system/ColorPicker'}
 export default meta
 type Story = StoryObj
 
-const STACK = 'flex flex-col gap-5 w-120 max-w-full'
-const NOTE = 'text-xs color-muted'
 const PRESETS = ['#7c5cff', '#2f80ed', '#27ae60', '#f2994a', '#eb5757']
 
 function ColorStates() {
@@ -18,7 +17,7 @@ function ColorStates() {
   const textError = () =>
     state.text.toLowerCase() === '#ffffff' ? 'White text disappears on light backgrounds.' : undefined
   return (
-    <div class={STACK}>
+    <div class={STORY_STACK}>
       <FieldShell label="Background" description="Fills the card behind the text.">
         <ColorPicker
           value={state.background}
@@ -36,7 +35,7 @@ function ColorStates() {
       <FieldShell label="Border color" description="Turn on borders first." disabled>
         <ColorPicker value="#27ae60" />
       </FieldShell>
-      <p class={NOTE}>Committed {state.committed}</p>
+      <p class={STORY_NOTE}>Committed {state.committed}</p>
     </div>
   )
 }

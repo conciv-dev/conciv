@@ -2,14 +2,12 @@ import type {Meta, StoryObj} from 'storybook-solidjs-vite'
 import {expect, within, userEvent, waitFor} from 'storybook/test'
 import {createStore} from 'solid-js/store'
 import {FieldShell} from './field-shell.js'
+import {STORY_NOTE, STORY_STACK} from './story-classes.fixtures.js'
 import {TagsInput} from './tags-input.js'
 
 const meta: Meta = {title: 'ui-kit-system/TagsInput'}
 export default meta
 type Story = StoryObj
-
-const STACK = 'flex flex-col gap-5 w-120 max-w-full'
-const NOTE = 'text-xs color-muted'
 
 function TagStates() {
   const [state, setState] = createStore<{topics: string[]; recipients: string[]}>({
@@ -18,7 +16,7 @@ function TagStates() {
   })
   const recipientsError = () => (state.recipients.length > 2 ? 'At most 2 recipients.' : undefined)
   return (
-    <div class={STACK}>
+    <div class={STORY_STACK}>
       <FieldShell label="Topics" description="Press Enter or comma to add one.">
         <TagsInput
           value={state.topics}
@@ -35,7 +33,7 @@ function TagStates() {
       <FieldShell label="Keywords" description="Publish the page first." disabled>
         <TagsInput value={['draft']} />
       </FieldShell>
-      <p class={NOTE}>Topics {state.topics.join(', ')}</p>
+      <p class={STORY_NOTE}>Topics {state.topics.join(', ')}</p>
     </div>
   )
 }

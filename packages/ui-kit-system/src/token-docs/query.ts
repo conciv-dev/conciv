@@ -27,8 +27,8 @@ function toRows(values: Record<string, string>, utility: string): TokenRow[] {
   return Object.entries(values).map(([key, value]) => toRow(`${utility}-${key}`, value))
 }
 
-function themeRows(values: Record<string, string>, utility: string, anchor: string): TokenRow[] {
-  return Object.entries(values).map(([key, value]) => {
+function themeRows(anchor: 'radius' | 'font', utility: string): TokenRow[] {
+  return Object.entries(theme[anchor]).map(([key, value]) => {
     const doc = ANCHORS[`${anchor}-${key}`]
     return {name: `${utility}-${key}`, value, description: doc?.description, group: doc?.group}
   })
@@ -71,7 +71,7 @@ export const shadowRows = Object.entries(shadows).map(([name, value]) =>
   toRow(name, value.replace(BOX_SHADOW, '$<value>').replaceAll('_', ' ')),
 )
 
-export const radiusRows = themeRows(theme.radius, 'rounded', 'radius')
-export const fontRows = themeRows(theme.font, 'font', 'font')
+export const radiusRows = themeRows('radius', 'rounded')
+export const fontRows = themeRows('font', 'font')
 export const fontSizeRows = Object.entries(text).map(([key, size]) => toRow(`text-${key}`, size.fontSize))
 export const easeRows = toRows(theme.ease, 'ease')

@@ -5,8 +5,8 @@ export type TooltipSide = 'top' | 'bottom' | 'left' | 'right'
 export type TooltipPoint = {x: number; y: number}
 
 export const EASE_OUT = 'cubic-bezier(0.23, 1, 0.32, 1)'
-export const POP_DURATION = 160
-export const SWAP_DURATION = 140
+const POP_DURATION = 160
+const SWAP_DURATION = 140
 
 const POP_SCALE = 0.94
 const POP_BLUR = 4
@@ -19,13 +19,6 @@ const FULL_LEAN_SPEED = 1200
 const LEAN_SPRING = {stiffness: 260, damping: 22, mass: 0.4}
 const SPRING_SAMPLES = 40
 const SPRING_SETTLE = 6.2
-
-export const TRANSFORM_ORIGIN: Record<TooltipSide, string> = {
-  top: 'center bottom',
-  bottom: 'center top',
-  left: 'right center',
-  right: 'left center',
-}
 
 const TOWARD_TRIGGER: Record<TooltipSide, TooltipPoint> = {
   top: {x: 0, y: 1},

@@ -1,16 +1,15 @@
 import type {Meta, StoryObj} from 'storybook-solidjs-vite'
 import {expect, within, userEvent, waitFor} from 'storybook/test'
 import {createStore} from 'solid-js/store'
+import {storyErrors} from '@conciv/errors'
 import {FieldShell} from './field-shell.js'
 import {HotkeyRecorder} from './hotkey-recorder.js'
-import {storyErrors} from '@conciv/errors'
+import {STORY_NOTE, STORY_STACK} from './story-classes.fixtures.js'
 
 const meta: Meta = {title: 'ui-kit-system/HotkeyRecorder'}
 export default meta
 type Story = StoryObj
 
-const STACK = 'flex flex-col gap-5 w-120 max-w-full'
-const NOTE = 'text-xs color-muted'
 const MOD = /Mac|iPhone|iPad/.test(navigator.platform) ? 'Meta' : 'Control'
 
 function HotkeyStates() {
@@ -21,7 +20,7 @@ function HotkeyStates() {
   })
   const conflict = (hotkey: string) => (hotkey === state.search ? 'Already used by Search.' : undefined)
   return (
-    <div class={STACK}>
+    <div class={STORY_STACK}>
       <FieldShell label="Search" description="Works from any page." layout="row">
         <HotkeyRecorder value={state.search} onValueChange={(value) => setState('search', value)} />
       </FieldShell>
@@ -37,7 +36,7 @@ function HotkeyStates() {
       <FieldShell label="Redo" description="Turn on history first." layout="row" disabled>
         <HotkeyRecorder value="Mod+Shift+Z" />
       </FieldShell>
-      <p class={NOTE}>Search {String(state.search)}</p>
+      <p class={STORY_NOTE}>Search {String(state.search)}</p>
     </div>
   )
 }

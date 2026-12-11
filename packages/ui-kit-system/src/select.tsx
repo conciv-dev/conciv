@@ -8,12 +8,12 @@ import {
 } from '@ark-ui/solid/select'
 import * as select from '@zag-js/select'
 import {useMachine, type ChangeDetails} from './agent/use-machine.js'
-import {nativeFocusPart} from './native-focus.js'
 import {CAP_TEXT, CapText} from './cap-text.js'
+import {FIELD_SURFACE} from './input-classes.js'
+import {nativeFocusPart} from './native-focus.js'
 import {OPTION_ITEM, OPTION_LIST} from './popup-classes.js'
 
-const TRIGGER =
-  'flex items-center justify-between pad-optical-1.5 svg:icon-line rounded-lg bg-sunken color-base text-sm leading-5 font-sans border border-solid border-control cursor-pointer trans-border focus-ring data-open:border-primary-edge data-[invalid]:border-error data-[invalid]:ring-3 data-[invalid]:ring-error-soft data-readonly:bg-hover data-readonly:color-muted data-readonly:cursor-default data-disabled:opacity-50 data-disabled:cursor-not-allowed'
+const TRIGGER = `flex items-center justify-between pad-optical-1.5 svg:icon-line ${FIELD_SURFACE} leading-5 border-solid cursor-pointer trans-border focus-ring data-open:border-primary-edge data-[invalid]:border-error data-[invalid]:ring-3 data-[invalid]:ring-error-soft data-readonly:bg-hover data-readonly:color-muted data-readonly:cursor-default data-disabled:opacity-50 data-disabled:cursor-not-allowed`
 const ITEM = `${OPTION_ITEM} color-muted data-checked:color-primary`
 const ITEM_GROUP_LABEL = 'py-1.5 px-optical-inset text-xs font-sans color-faint uppercase tracking-wide'
 const LABEL = 'text-xs color-muted font-sans'

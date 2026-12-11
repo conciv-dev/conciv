@@ -8,10 +8,11 @@ import * as zagButton from './machines/button/button.js'
 type View = 'closed' | 'fit' | 'actual' | {failed: string}
 
 const ZOOM = 'trans-press press-scale focus-visible:outline-focus focus-visible:-outline-offset-2'
-const THUMBNAIL_BUTTON = `inline-flex items-center justify-center gap-1.5 self-start max-w-full min-w-11 min-h-11 overflow-hidden rounded-sm border border-base cursor-zoom-in ${ZOOM}`
+const THUMBNAIL_BUTTON = `inline-flex items-center justify-center self-start max-w-full min-w-11 min-h-11 overflow-hidden rounded-sm border border-base cursor-zoom-in ${ZOOM}`
 const THUMBNAIL_IMAGE = 'block max-w-full max-h-40 w-auto h-auto'
-const FIT_BUTTON = `flex items-center justify-center gap-1.5 mx-auto w-fit max-w-full border border-transparent cursor-zoom-in ${ZOOM}`
-const ACTUAL_BUTTON = `flex items-center justify-center gap-1.5 mx-auto w-max border border-transparent cursor-zoom-out ${ZOOM}`
+const VIEWER_BUTTON = `flex items-center justify-center mx-auto border border-transparent ${ZOOM}`
+const FIT_BUTTON = `${VIEWER_BUTTON} w-fit max-w-full cursor-zoom-in`
+const ACTUAL_BUTTON = `${VIEWER_BUTTON} w-max cursor-zoom-out`
 const FIT_IMAGE = 'block w-auto h-auto max-w-full max-h-[calc(100dvh-8rem)]'
 const ACTUAL_IMAGE = 'block w-auto h-auto max-w-none'
 const FOOTER = 'flex justify-end'

@@ -6,13 +6,12 @@ import Check from 'lucide-solid/icons/check'
 import ChevronDown from 'lucide-solid/icons/chevron-down'
 import {FieldShell} from './field-shell.js'
 import {createListCollection, Select} from './select.js'
+import {STORY_NOTE, STORY_STACK} from './story-classes.fixtures.js'
 
 const meta: Meta = {title: 'ui-kit-system/Select'}
 export default meta
 type Story = StoryObj
 
-const STACK = 'flex flex-col gap-5 w-120 max-w-full'
-const NOTE = 'text-xs color-muted'
 const LANGUAGES = [
   {value: 'en', label: 'English'},
   {value: 'fr', label: 'French'},
@@ -68,7 +67,7 @@ function Choice(props: {
 function SelectStates() {
   const [state, setState] = createStore({language: 'en', country: ''})
   return (
-    <div class={STACK}>
+    <div class={STORY_STACK}>
       <FieldShell label="Language" description="Used for dates and numbers." layout="row">
         <Choice options={LANGUAGES} value={state.language} onValueChange={(value) => setState('language', value)} />
       </FieldShell>
@@ -86,7 +85,7 @@ function SelectStates() {
       <FieldShell label="Region" description="Choose a country first." layout="row" disabled>
         <Choice options={[{value: 'north', label: 'North'}]} value="" placeholder="None" />
       </FieldShell>
-      <p class={NOTE}>Language {state.language}</p>
+      <p class={STORY_NOTE}>Language {state.language}</p>
     </div>
   )
 }

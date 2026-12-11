@@ -6,6 +6,7 @@ import {useFieldContext} from '@ark-ui/solid/field'
 import {FieldShell} from './field-shell.js'
 import {NumberInput} from './number-input.js'
 import {Slider} from './slider.js'
+import {STORY_STACK} from './story-classes.fixtures.js'
 
 const meta: Meta = {title: 'ui-kit-system/Slider'}
 export default meta
@@ -62,7 +63,6 @@ export const Disabled: Story = {
   },
 }
 
-const STACK = 'flex flex-col gap-5 w-120 max-w-full'
 const MARKER = 'font-mono text-xs color-faint -translate-x-1/2'
 
 function SliderWithInput(props: {
@@ -131,7 +131,7 @@ function SliderWithInput(props: {
 function SliderStates() {
   const [state, setState] = createStore({volume: 40, quality: 70, size: 28})
   return (
-    <div class={STACK}>
+    <div class={STORY_STACK}>
       <FieldShell label="Volume" description="Applies to every sound.">
         <SliderWithInput
           value={state.volume}

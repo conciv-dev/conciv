@@ -3,13 +3,11 @@ import {expect, within, userEvent, waitFor} from 'storybook/test'
 import {createStore} from 'solid-js/store'
 import {FieldShell} from './field-shell.js'
 import {NumberInput} from './number-input.js'
+import {STORY_NOTE, STORY_STACK} from './story-classes.fixtures.js'
 
 const meta: Meta = {title: 'ui-kit-system/NumberInput'}
 export default meta
 type Story = StoryObj
-
-const STACK = 'flex flex-col gap-5 w-120 max-w-full'
-const NOTE = 'text-xs color-muted'
 
 function quantityError(quantity: number | undefined) {
   if (quantity === undefined) return 'Enter a quantity.'
@@ -29,7 +27,7 @@ function NumberStates() {
     committed: 'nothing yet',
   })
   return (
-    <div class={STACK}>
+    <div class={STORY_STACK}>
       <FieldShell label="Quantity" description="How many to order." layout="row" error={quantityError(state.quantity)}>
         <NumberInput
           value={state.quantity}
@@ -48,7 +46,7 @@ function NumberStates() {
       <FieldShell label="Gift boxes" description="Choose a gift option first." layout="row" disabled>
         <NumberInput value={0} unit="pcs" />
       </FieldShell>
-      <p class={NOTE}>Committed {state.committed}</p>
+      <p class={STORY_NOTE}>Committed {state.committed}</p>
     </div>
   )
 }

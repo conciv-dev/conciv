@@ -19,7 +19,6 @@ type Look = {
   property: string
   class: string
   content?: (token: TokenRow) => JSX.Element
-  style?: JSX.CSSProperties
   format?: (value: string) => string
 }
 
@@ -30,6 +29,20 @@ type ColorLooks = {card: Look; cell: Look}
 const CELL = 'py-2 pr-3 border-t border-base align-middle'
 
 const CARD = 'flex flex-col gap-3 p-3 rounded-lg border border-base text-xs'
+
+const LABEL_ROW = 'flex gap-2 items-start justify-between'
+
+const LABEL = 'flex flex-col gap-1 min-w-0'
+
+const NAME = 'color-base font-mono break-words'
+
+const VALUE = 'color-muted font-mono break-words'
+
+const SWATCH_TEXT = 'pad-optical-3.25 flex items-center justify-center'
+
+const TABLE = 'text-xs color-base text-left w-full border-collapse table-fixed'
+
+const HEADER_CELL = 'font-medium py-2 pr-3'
 
 const MOTION_SAMPLE =
   'size-6 rounded-sm bg-primary transition-transform duration-200 motion-safe:group-hover:translate-x-12'
@@ -58,12 +71,9 @@ const COLOR_LOOKS: Record<string, ColorLooks> = {
     card: {
       property: 'color',
       class: 'grid overflow-hidden rounded-sm border border-base text-xl',
-      content: (token) =>
-        token.group === 'status' ? (
-          <span class="pad-optical-3.25 bg-primary flex items-center justify-center">Aa</span>
-        ) : (
-          <span class="pad-optical-3.25 bg-base flex items-center justify-center">Aa</span>
-        ),
+      content: (token) => (
+        <span class={`${SWATCH_TEXT}  ${token.group === 'status' ? 'bg-primary' : 'bg-base'}`}>Aa</span>
+      ),
       format: toHex,
     },
     cell: {property: 'color', class: 'text-base', content: () => 'Aa', format: toHex},
@@ -85,7 +95,7 @@ function createLiveSample(props: SampleProps) {
       return props.look.format ? props.look.format(computed) : computed
     }),
   )
-  const style = (): JSX.CSSProperties => ({...props.look.style, [props.look.property]: props.token.value})
+  const style = (): JSX.CSSProperties => ({[props.look.property]: props.token.value})
   const sample = (
     <div ref={(node) => (element = node)} class={props.look.class} style={style()} aria-hidden="true">
       {props.look.content?.(props.token)}
@@ -117,10 +127,10 @@ function TokenCard(props: SampleProps) {
   return (
     <div class={CARD}>
       {live.sample}
-      <div class="flex gap-2 items-start justify-between">
-        <div class="flex flex-col gap-1 min-w-0">
-          <span class="color-base font-mono break-words">{props.token.name}</span>
-          <span class="color-muted font-mono break-words">{live.value()}</span>
+      <div class={LABEL_ROW}>
+        <div class={LABEL}>
+          <span class={NAME}>{props.token.name}</span>
+          <span class={VALUE}>{live.value()}</span>
         </div>
         <CopyClass name={props.token.name} />
       </div>
@@ -147,11 +157,11 @@ function StatusCell(props: SampleProps) {
   const live = createLiveSample(props)
   return (
     <td class={CELL}>
-      <div class="flex gap-2 items-start justify-between">
-        <div class="flex flex-col gap-1 min-w-0">
+      <div class={LABEL_ROW}>
+        <div class={LABEL}>
           {live.sample}
-          <span class="color-base font-mono break-words">{props.token.name}</span>
-          <span class="color-muted font-mono break-words">{live.value()}</span>
+          <span class={NAME}>{props.token.name}</span>
+          <span class={VALUE}>{live.value()}</span>
         </div>
         <CopyClass name={props.token.name} />
       </div>
@@ -161,15 +171,15 @@ function StatusCell(props: SampleProps) {
 
 function StatusMatrix() {
   return (
-    <table class="text-xs color-base text-left w-full border-collapse table-fixed">
+    <table class={TABLE}>
       <thead>
         <tr class="color-muted">
-          <th scope="col" class="font-medium py-2 pr-3 w-24">
+          <th scope="col" class={`${HEADER_CELL} w-24`}>
             <span class="sr-only">Status</span>
           </th>
           <For each={statusMatrix.columns}>
             {(column) => (
-              <th scope="col" class="font-medium font-mono py-2 pr-3">
+              <th scope="col" class={`${HEADER_CELL} font-mono`}>
                 {column}
               </th>
             )}
@@ -204,7 +214,7 @@ function TokenRowView(props: SampleProps & {described: boolean}) {
     <tr class="group">
       <td class={CELL}>{live.sample}</td>
       <td class={`${CELL} color-base font-mono`}>{props.token.name}</td>
-      <td class={`${CELL} color-muted font-mono break-words`}>{live.value()}</td>
+      <td class={`${CELL}  ${VALUE}`}>{live.value()}</td>
       <Show when={props.described}>
         <td class={`${CELL} color-muted`}>
           <Description text={props.token.description} />
@@ -220,7 +230,7 @@ function TokenRowView(props: SampleProps & {described: boolean}) {
 function TokenTable(props: {tokens: TokenRow[]; look: Look}) {
   const described = createMemo(() => props.tokens.some((token) => token.description !== undefined))
   return (
-    <table class="text-xs color-base text-left w-full border-collapse table-fixed">
+    <table class={TABLE}>
       <colgroup>
         <col class="w-20" />
         <col class="w-56" />
@@ -232,21 +242,21 @@ function TokenTable(props: {tokens: TokenRow[]; look: Look}) {
       </colgroup>
       <thead>
         <tr class="color-muted">
-          <th scope="col" class="font-medium py-2 pr-3">
+          <th scope="col" class={HEADER_CELL}>
             Sample
           </th>
-          <th scope="col" class="font-medium py-2 pr-3">
+          <th scope="col" class={HEADER_CELL}>
             Class
           </th>
-          <th scope="col" class="font-medium py-2 pr-3">
+          <th scope="col" class={HEADER_CELL}>
             Value
           </th>
           <Show when={described()}>
-            <th scope="col" class="font-medium py-2 pr-3">
+            <th scope="col" class={HEADER_CELL}>
               Used for
             </th>
           </Show>
-          <th scope="col" class="font-medium py-2 pr-3">
+          <th scope="col" class={HEADER_CELL}>
             <span class="sr-only">Copy</span>
           </th>
         </tr>

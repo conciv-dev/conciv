@@ -4,7 +4,7 @@ import {Swap as Ark} from '@ark-ui/solid/swap'
 const ROOT = 'inline-grid place-items-center'
 
 const INDICATOR =
-  'col-start-1 row-start-1 inline-flex [transition:opacity_150ms_var(--chat-ease),scale_150ms_var(--chat-ease)] [&[hidden]]:opacity-0 [&[hidden]]:scale-92'
+  'col-start-1 row-start-1 inline-flex [transition-property:opacity,scale] duration-150 ease-out [&[hidden]]:opacity-0 [&[hidden]]:scale-92'
 
 function Root(props: ComponentProps<typeof Ark.Root>) {
   const [local, rest] = splitProps(props, ['class'])
