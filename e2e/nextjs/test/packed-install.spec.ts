@@ -1,8 +1,8 @@
-import {execFile, execFileSync} from 'node:child_process'
+import {execFileSync} from 'node:child_process'
 import {mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs'
 import {join} from 'node:path'
-import {promisify} from 'node:util'
 import {expect, test} from '@internal/e2e-utils/fixtures'
+import {firewalledPnpm, run} from '@internal/e2e-utils/pack'
 import {collectFailures, expectWidgetBoots, loginWidget} from '@internal/e2e-utils/widget'
 import {PACKED_ROOT} from '../packed/packed-app-dir.ts'
 
@@ -62,11 +62,7 @@ test.describe('installing the packed @conciv/it into a fresh project under pnpm 
       ].join('\n'),
     )
 
-    await promisify(execFile)('sfw', ['pnpm', 'add', '-D', concivIt], {
-      cwd: root,
-      env: {...process.env, CI: 'true'},
-      maxBuffer: 64 * 1024 * 1024,
-    })
+    await run(...firewalledPnpm(['add', '-D', concivIt]), root)
 
     const lock = readFileSync(join(root, 'pnpm-lock.yaml'), 'utf8')
     expect(lock).not.toMatch(/resolution: \{[^}]*(tarball: (?!file:)|type: git|commit: )/)
