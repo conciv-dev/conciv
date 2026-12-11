@@ -5,17 +5,14 @@ import {fileURLToPath} from 'node:url'
 import {mergeDeep, type Preset, type UserConfig} from 'unocss'
 import {colors, colorShortcuts} from './colors.js'
 import {theme, variablePrefix} from './theme.js'
-import {fab} from './fab.js'
 import {shadows} from './shadow.js'
 import {motion} from './motion.js'
 import {effects} from './effects.js'
 import {shortcuts, zLayers} from './shortcuts.js'
 import {controls} from './controls.js'
-import {jsonTree} from './json-tree.js'
-import {densityRules} from './density.js'
 import {insetRules} from './inset.js'
 import {gutterRules} from './gutter.js'
-import {litRuler, deviceVariants} from './variants.js'
+import {deviceVariants} from './variants.js'
 import {opticalRules} from './optical.js'
 import {loaderAnglePreflight} from './loader.js'
 import {blocklist} from './blocklist.js'
@@ -90,8 +87,6 @@ const typography = presetTypography({
   },
 })
 
-export {DENSITY_CLASS} from './density.js'
-
 export interface PresetConcivOptions {
   readonly sheet?: 'app' | 'plugin'
   readonly blocklist?: boolean
@@ -104,8 +99,8 @@ export function presetConciv(options: PresetConcivOptions = {}): Preset<Theme> {
     name: '@internal/uno-preset',
 
     presets: [presetWind4({preflights: {reset: false, theme: !plugin}, variablePrefix, dark: 'class'}), typography],
-    rules: [jsonTree, ...densityRules, ...insetRules, ...gutterRules, ...opticalRules],
-    variants: [litRuler, ...deviceVariants],
+    rules: [...insetRules, ...gutterRules, ...opticalRules],
+    variants: deviceVariants,
     preflights: plugin ? [] : [loaderAnglePreflight],
     separators: [':'],
     postprocess: (util) => ({...util, noMerge: true}),
@@ -119,7 +114,6 @@ export function presetConciv(options: PresetConcivOptions = {}): Preset<Theme> {
       ...motion,
       ...effects,
       ...shadows,
-      ...fab,
     },
   }
 }

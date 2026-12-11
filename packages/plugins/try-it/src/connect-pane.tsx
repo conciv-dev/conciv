@@ -38,7 +38,7 @@ function StepMarker(props: {ui: InternalUi; index: number; state: StepState}): J
       fallback={
         <span
           data-state={props.state}
-          class="pad-optical-0.25 text-xs color-faint leading-inherit border border-base rounded-pill shrink-0 grid trans-cbb place-items-center data-current:color-primary data-current:border-primary-edge"
+          class="pad-optical-0.25 text-xs color-faint leading-inherit border border-base rounded-pill shrink-0 grid trans-cbb place-items-center data-[state=active]:color-primary data-[state=active]:border-primary-edge"
         >
           <span class="icon-line grid place-items-center">
             <span class="text-cap-box">{props.index}</span>
@@ -64,7 +64,7 @@ function Step(props: {
     <li data-state={props.state} class="group flex gap-3 items-start">
       <StepMarker ui={props.ui} index={props.index} state={props.state} />
       <div class="flex flex-1 flex-col gap-2 min-w-0">
-        <p class="text-cap-box text-sm color-base leading-inherit font-semibold trans-color-bg group-data-pending:color-faint">
+        <p class="text-cap-box text-sm color-base leading-inherit font-semibold trans-color-bg group-data-[state=pending]:color-faint">
           {props.title}
         </p>
         {props.children}
@@ -118,7 +118,7 @@ function Pane(props: ConnectPaneProps & {ui: InternalUi}): JSX.Element {
         </p>
       </div>
 
-      <ol class="p-0 list-none flex flex-1 flex-col gap-3.5 min-h-0 overflow-y-auto anim-rise-d">
+      <ol class="p-0 list-none flex flex-1 flex-col gap-3.5 min-h-0 overflow-y-auto animate-chat-fade-in-up animate-duration-320 animate-delay-[40ms] animate-ease-expo animate-fill-mode-backwards motion-reduce:animate-none">
         <Step ui={props.ui} index={1} state={states().copy} title={STEP_TITLES.copy}>
           <CopyRow ui={props.ui} label="Copy connect command" text={npxText()} onCopy={props.onCopied} />
           <props.ui.Collapsible trigger="or hand it to your coding agent">

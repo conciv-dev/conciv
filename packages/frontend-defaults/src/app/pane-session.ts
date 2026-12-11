@@ -41,7 +41,10 @@ export function createPaneSession(input: {sessionId: Accessor<string>; activeVie
   const chatEntrance = createMemo<{view: string | null; cls: string}>(
     (prev) => ({
       view: input.activeView(),
-      cls: input.activeView() === 'chat' && prev.view !== null && prev.view !== 'chat' ? 'anim-tab-left' : '',
+      cls:
+        input.activeView() === 'chat' && prev.view !== null && prev.view !== 'chat'
+          ? 'animate-chat-slide-in-left animate-duration-200 animate-ease-expo motion-reduce:animate-none'
+          : '',
     }),
     {view: null, cls: ''},
   )

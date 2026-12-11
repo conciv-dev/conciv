@@ -16,6 +16,7 @@ import type {HarnessSessionId, SessionId} from '@conciv/types/chat-types'
 import {useAnnounce, useAppData} from '../app/context.js'
 import {ConversationSkeleton} from '../pane/indicators.js'
 import {createResumeCopy} from './resume-copy.js'
+import {HIGHLIGHT_MARKS} from '../shell/shell-classes.js'
 import {widgetErrors} from '@conciv/errors'
 
 type PreviewTarget = {
@@ -99,7 +100,7 @@ function PreviewBody(props: {target: PreviewTarget; input: () => HTMLElement | n
         <TruncatedText class="text-cap-box text-xs leading-inherit color-faint max-w-2/5" text={props.target.project} />
         <Show when={props.target.resume}>{(command) => <ResumeCopyButton command={command()} />}</Show>
       </header>
-      <div class="flex flex-1 flex-col min-h-0 highlight-marks">
+      <div class={`flex flex-1 flex-col min-h-0 ${HIGHLIGHT_MARKS}`}>
         <Suspense fallback={<PreviewLoading />}>
           <Switch>
             <Match when={pages.isError && pages.data === undefined}>

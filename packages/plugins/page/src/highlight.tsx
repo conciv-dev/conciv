@@ -26,7 +26,8 @@ type AltPress = {id: symbol; whileEditing: boolean}
 
 const SRC_SELECTOR = '[data-tsd-source]'
 const GLIDE = 'transition-transform duration-80 ease-out'
-const BOX = 'fixed left-0 top-0 pointer-events-none rounded-sm bg-primary-soft outline-focus shadow-chat-pick'
+const BOX =
+  'fixed left-0 top-0 pointer-events-none rounded-sm bg-primary-soft outline-focus [box-shadow:0_0_0_1px_var(--chat-accent),0_0_16px_var(--chat-accent-soft)]'
 const LABEL =
   'fixed left-0 -top-1 pointer-events-none inline-flex items-center pad-optical-1.5 max-w-80vw whitespace-nowrap text-xs font-mono rounded-lg bg-base border border-base shadow-chat-lg'
 const HINT =

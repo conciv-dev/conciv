@@ -2,7 +2,7 @@ import {splitProps, type ComponentProps, type JSX} from 'solid-js'
 
 function Root(props: ComponentProps<'dl'>): JSX.Element {
   const [local, rest] = splitProps(props, ['class'])
-  return <dl {...rest} class={`text-xs gap-x-4 gap-y-2 grid grid-cols-label-value ${local.class ?? ''}`} />
+  return <dl {...rest} class={`text-xs gap-x-4 gap-y-2 grid grid-cols-[auto_minmax(0,1fr)] ${local.class ?? ''}`} />
 }
 
 function Item(props: ComponentProps<'div'>): JSX.Element {

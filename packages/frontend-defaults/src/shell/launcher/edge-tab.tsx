@@ -29,8 +29,10 @@ const EDGE_SPINNER = 'size-3 anim-tool-spin'
 const EDGE_COUNT =
   'inline-flex min-w-4.5 items-center justify-center rounded-pill bg-base color-primary pad-optical-1 font-sans text-xs leading-none font-semibold tabular-nums'
 const EDGE_COUNT_DIGITS = 'block text-cap-box'
-const EDGE_LOCK_SHOWN = 'edge-lock-track edge-lock-shown'
-const EDGE_LOCK_GONE = 'edge-lock-track edge-lock-gone'
+const EDGE_LOCK_TRACK =
+  'grid place-items-center [transition:grid-template-rows_240ms_var(--chat-ease-expo),grid-template-columns_240ms_var(--chat-ease-expo),opacity_120ms_var(--chat-ease)] motion-reduce:transition-none'
+const EDGE_LOCK_SHOWN = `${EDGE_LOCK_TRACK} grid-rows-[1fr] grid-cols-[1fr] opacity-100`
+const EDGE_LOCK_GONE = `${EDGE_LOCK_TRACK} grid-rows-[0fr] grid-cols-[0fr] opacity-0`
 const EDGE_LOCK_CELL = 'min-h-0 min-w-0 overflow-hidden'
 const EDGE_LOCK_BADGE = 'flex size-4 items-center justify-center rounded-pill bg-base color-warning'
 const EDGE_LOCK_GAP: Record<TriggerEdge, string> = {
@@ -40,9 +42,11 @@ const EDGE_LOCK_GAP: Record<TriggerEdge, string> = {
   bottom: 'block pe-1',
 }
 const EDGE_LABEL =
-  'absolute inset-y-0 flex w-max min-w-full items-center justify-center font-sans text-xs rounded-lg bg-primary pointer-events-none pointer-fine:group-hover:bg-primary-hover pointer-fine:group-hover:shadow-lg group-focus-visible:shadow-lg edge-label-ring'
+  'absolute inset-y-0 flex w-max min-w-full items-center justify-center font-sans text-xs rounded-lg bg-primary pointer-events-none [@media(hover:hover)_and_(pointer:fine)]:group-hover:bg-primary-hover [@media(hover:hover)_and_(pointer:fine)]:group-hover:shadow-lg group-focus-visible:shadow-lg group-focus-visible:outline-focus group-focus-visible:outline-offset-2'
 const EDGE_LABEL_AT: Record<EdgeLabelGrowth, string> = {right: 'left-0', left: 'right-0'}
 const EDGE_LABEL_GLYPH = 'icon-line flex shrink-0 items-center justify-center'
+const EDGE_LABEL_MOTION =
+  'grid grid-cols-[0fr] [transition:grid-template-columns_240ms_var(--chat-ease-expo)] [@media(hover:hover)_and_(pointer:fine)]:group-hover:grid-cols-[1fr] group-focus-visible:grid-cols-[1fr] motion-reduce:transition-none'
 const EDGE_LABEL_CELL = 'min-w-0 overflow-hidden'
 const EDGE_LABEL_PAD = 'block pad-optical-0 font-medium'
 const EDGE_LABEL_TEXT = 'block text-cap-box whitespace-nowrap'
@@ -110,7 +114,7 @@ export function EdgeTabFace(props: {edge: TriggerEdge; grows: EdgeLabelGrowth; s
           <span class={EDGE_LABEL_GLYPH}>
             <EdgeSignal edge={props.edge} state={props.state} />
           </span>
-          <span class="edge-label-motion">
+          <span class={EDGE_LABEL_MOTION}>
             <span class={EDGE_LABEL_CELL}>
               <span class={EDGE_LABEL_PAD}>
                 <span class={EDGE_LABEL_TEXT}>

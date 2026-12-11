@@ -15,9 +15,9 @@ const STRIP_MOTION =
 const ITEM = 'list-none min-w-0'
 const ITEM_MOTION = `group min-w-0 ${HEIGHT_MOTION}`
 const CARD_MOTION = 'group-data-open:anim-presence-in group-data-closed:anim-presence-out'
-const STRIP = 'flex flex-col min-h-0 max-h-30cqh overflow-hidden bg-secondary border-bs border-base shadow-chat'
-const VIEWPORT =
-  'flex-1 min-h-0 scrollbar-hidden overflow-y-auto overscroll-contain scroll-py-2 py-1.25 pe-chat-inset ps-chat-inset'
+const STRIP =
+  'flex flex-col min-h-0 max-h-30cqh overflow-hidden bg-secondary border-bs border-base [box-shadow:var(--chat-shadow)]'
+const VIEWPORT = 'flex-1 min-h-0 scrollbar-hidden overflow-y-auto overscroll-contain scroll-py-2 py-1.25 px-chat-inset'
 const LIST = 'flex flex-col min-w-0 p-0 list-none'
 const ITEM_BODY = `min-h-0 min-w-0 overflow-y-clip py-0.75 list-none ${CARD_MOTION}`
 

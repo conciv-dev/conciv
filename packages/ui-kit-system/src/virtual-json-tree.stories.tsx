@@ -11,7 +11,7 @@ export default meta
 type Story = StoryObj<typeof VirtualJsonTree>
 
 const SHELL =
-  'font-mono text-xs max-h-[13.75rem] w-full bg-sunken border border-base rounded-sm overflow-auto p-1.5 color-muted'
+  'font-mono text-xs max-h-[13.75rem] w-full bg-sunken border border-base rounded-sm overflow-auto p-1.5 color-muted flex flex-col [&_:is([data-part=branch-control],[data-part=item])]:flex [&_:is([data-part=branch-control],[data-part=item])]:items-center [&_:is([data-part=branch-control],[data-part=item])]:gap-1 [&_:is([data-part=branch-control],[data-part=item])]:ps-[calc((var(--depth)-1)*0.75rem)] [&_[data-part=branch-indicator][data-state=open]]:rotate-90 svg:size-3'
 
 const ROLES = ['button', 'link', 'textbox', 'heading', 'listitem']
 
@@ -39,7 +39,7 @@ function Demo() {
         collapseStringsAfterLength={60}
         maxPreviewItems={5}
         groupArraysAfterLength={20}
-        class={`json-tree ${SHELL}`}
+        class={SHELL}
         arrow={<ChevronRight size={12} aria-hidden="true" />}
       />
     </div>

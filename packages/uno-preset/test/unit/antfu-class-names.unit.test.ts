@@ -67,6 +67,7 @@ describe("antfu's class names", () => {
     expect(proseChat).toContain('line-height:1.45')
     expect(await cssFor('z-dropdown')).toContain('z-index:2147483647')
     expect(await cssFor('z-panel-side-ruler')).toContain('z-index:-1')
+    expect(await cssFor('z-toast-stack')).toContain('z-index:var(--z-index)')
 
     const blocked = async (token: string) =>
       (await generator.generate(new Set([token]), {preflights: false})).css === ''

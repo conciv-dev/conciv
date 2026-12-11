@@ -47,7 +47,7 @@ function HostedStrip(props: {asks: ApprovalAsk[]; respond: StripArgs['respond']}
     },
   }
   return (
-    <div class="container-size flex flex-col h-120 overflow-hidden border border-base rounded-sm bg-secondary">
+    <div class="[container-type:size] flex flex-col h-120 overflow-hidden border border-base rounded-sm bg-secondary">
       <p class="flex-1 min-h-0 p-3 text-xs color-muted">The thread</p>
       <PermissionStrip asks={host.asks} ctx={ctx} />
       <p class="p-3 border-bs border-base text-xs color-faint">Message the conciv agent</p>

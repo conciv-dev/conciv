@@ -34,6 +34,7 @@ import {useAnnounce, useAppData} from '../app/context.js'
 import {useHarnesses} from '../data/harness-meta.js'
 import {createResumeCopy} from './resume-copy.js'
 import {SessionPreview} from './session-preview.js'
+import {HIGHLIGHT_MARKS, SKELETON} from '../shell/shell-classes.js'
 
 const ACT = 'size-7 shrink-0 rounded-sm aria-disabled:opacity-50 aria-disabled:cursor-not-allowed'
 
@@ -43,7 +44,7 @@ const SEARCHING_LABEL = 'Searching sessions'
 
 const PAGE_SIZE = 30
 
-const SKEL = 'h-8 rounded-sm skel-bg anim-skel'
+const SKEL = `h-8 rounded-sm ${SKELETON}`
 
 const SEARCH_WAIT_MS = 250
 const PREVIEW_WAIT_MS = 600
@@ -322,7 +323,7 @@ export function SessionSelector(props: {
           <Show when={canRename()} fallback={<Sparkles class="color-primary shrink-0 icon-line" aria-hidden="true" />}>
             <span class="rounded-pill bg-primary shrink-0 size-1.75" aria-hidden="true" />
           </Show>
-          <TruncatedText class="text-cap-box min-w-0 group-data-empty:color-muted" text={triggerLabel()} />
+          <TruncatedText class="text-cap-box min-w-0 group-data-[empty]:color-muted" text={triggerLabel()} />
           <ChevronDown
             class="opacity-45 shrink-0 icon-line trans-op-rotate group-data-open:opacity-90 group-hover:opacity-90 group-data-open:rotate-180"
             aria-hidden="true"
@@ -522,7 +523,7 @@ function SessionOption(props: {session: PickerSession; suffix: string; copied: s
     <Combobox.Item
       ref={(element) => setRow('element', element)}
       item={props.session}
-      class="color-base pad-optical-2 rounded-sm flex cursor-pointer items-center data-highlighted:color-base data-highlighted:bg-active highlight-marks"
+      class={`color-base pad-optical-2 rounded-sm flex cursor-pointer items-center data-highlighted:color-base data-highlighted:bg-active ${HIGHLIGHT_MARKS}`}
       aria-labelledby={labelId}
       aria-describedby={excerpt() === null ? undefined : excerptId}
     >
@@ -554,7 +555,10 @@ function SessionOption(props: {session: PickerSession; suffix: string; copied: s
         </TruncatedText>
         <Show when={excerpt()}>
           {(text) => (
-            <div id={excerptId} class="text-xs color-muted leading-4 max-h-12 overflow-hidden mask-fade-bottom">
+            <div
+              id={excerptId}
+              class="text-xs color-muted leading-4 max-h-12 overflow-hidden [mask-image:linear-gradient(to_bottom,black_2.5rem,transparent_3rem)]"
+            >
               <Markdown content={text()} compact highlight={readMatched(props.session)} />
             </div>
           )}

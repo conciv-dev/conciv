@@ -59,7 +59,7 @@ export const SHORTCUT_SECTIONS: ShortcutSection[] = [
 const SHORTCUT_COMMANDS: ShortcutEntry[] = SHORTCUT_SECTIONS.flatMap((section) => section.commands)
 
 const ROW =
-  'flex items-center gap-2.5 min-h-10.5 py-1.5 pe-2 ps-3 data-recording:bg-primary-soft data-recording:shadow-chat-rule-left-accent'
+  'flex items-center gap-2.5 min-h-10.5 py-1.5 pe-2 ps-3 data-[recording]:bg-primary-soft data-[recording]:[box-shadow:inset_2px_0_0_var(--chat-accent)]'
 const NAME =
   'flex flex-auto shrink-0 flex-col items-start gap-0.5 p-0 bg-transparent border-none font-sans text-sm leading-inherit text-start color-base cursor-pointer focus-ring rounded-xs disabled:cursor-default'
 const RECORDING = 'block text-cap-box font-mono text-xs leading-inherit color-primary whitespace-nowrap'

@@ -50,7 +50,7 @@ const DOT_TONE: Record<TestRow['state'], string> = {
 }
 
 const SUMMARY =
-  'w-full py-1 flex gap-1.5 items-center text-start text-xs color-muted cursor-pointer select-none transition-colors duration-120 ease-out motion-reduce:transition-none hover:color-base focus-ring details-marker-hidden'
+  'w-full py-1 flex gap-1.5 items-center text-start text-xs color-muted cursor-pointer select-none transition-colors duration-120 ease-out motion-reduce:transition-none hover:color-base focus-ring list-none [&::-webkit-details-marker]:hidden'
 const CHEVRON =
   'color-faint flex shrink-0 transition-transform duration-120 ease-out motion-reduce:transition-none -rotate-90'
 const LEVEL = {

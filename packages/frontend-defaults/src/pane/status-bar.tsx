@@ -54,7 +54,8 @@ const DIFF_ADDS = `${CAP} color-success`
 const DIFF_DELS = `${CAP} color-error`
 const VIEW_GROUP = 'flex-1 flex flex-col min-w-0'
 const VIEW_SCROLL = 'flex flex-1 justify-end min-w-0'
-const VIEW_VIEWPORT = 'flex min-w-0 scroll-px-6 scrollbar-hidden mask-scroll-fade-x'
+const VIEW_VIEWPORT =
+  'flex min-w-0 scroll-px-6 scrollbar-hidden [--fade-start:0rem] [--fade-end:0rem] [&[data-overflow-x]:not([data-at-left])]:[--fade-start:1.5rem] [&[data-overflow-x]:not([data-at-right])]:[--fade-end:1.5rem] [&[data-overflow-x]]:[mask-image:linear-gradient(to_right,transparent,black_var(--fade-start),black_calc(100%_-_var(--fade-end)),transparent)]'
 const VIEW_CONTENT = 'flex'
 const VIEW_LIST = 'relative flex items-stretch'
 const VIEW_BTN =
@@ -66,7 +67,8 @@ const PLUGIN_LABEL =
   'flex items-baseline gap-1.5 min-w-0 max-w-24 overflow-hidden whitespace-nowrap font-sans svg:flex-none svg:self-center svg:size-3'
 const VIEW_HINT = 'font-sans color-faint ps-1.5 border-s border-s-solid border-base'
 const VIEW_HINT_DIGIT = `${CAP} font-mono text-xs`
-const VIEW_INDICATOR = 'chat-view-indicator top-0 h-0.5 bg-primary w-$width left-$left indicator-motion'
+const VIEW_INDICATOR =
+  'chat-view-indicator top-0 h-0.5 bg-primary w-$width left-$left [--transition-duration:200ms] [--transition-timing-function:var(--chat-ease-expo)] motion-reduce:[--transition-duration:0ms]'
 
 const REVEAL: ScrollIntoViewOptions = {block: 'nearest', inline: 'nearest'}
 

@@ -152,6 +152,8 @@ function makeToolViewCtx(deps: ToolViewCtxDeps): ToolViewCtx {
 
 const OVERLAY = 'absolute inset-inline-0 top-0 z-earlier-messages flex flex-col gap-2 px-chat-inset py-2.5 bg-secondary'
 const DEFERRED = 'anim-msg animate-delay-200 animate-fill-mode-backwards'
+const DENSITY =
+  'chat-density [--spacing:var(--chat-space,0.25rem)] [--optical-scale:tan(atan2(var(--chat-space,0.25rem),0.25rem))] [@container(max-width:400px)]:[--chat-inset-step:var(--chat-inset-step-narrow)] [@container(max-width:400px)]:[--chat-trace-gutter:var(--chat-trace-gutter-narrow)]'
 const FAILED = 'flex items-center gap-2 color-error text-xs leading-inherit'
 
 function createOlderMessages(sessionId: string, chat: ChatSession) {
@@ -319,13 +321,12 @@ function sentByAgent(content: string | SendContent): SendContent {
 const THREAD_COMPONENTS = {SystemMessage: SyntheticNotice}
 
 const ABOVE_COMPOSER =
-  'flex flex-row flex-wrap items-center min-h-0 shrink max-h-40 overflow-y-auto pe-chat-inset ps-chat-inset gap-x-2 bg-sunken shadow-chat-hairline-top color-faint font-mono text-xs leading-snug'
+  'flex flex-row flex-wrap items-center min-h-0 shrink max-h-40 overflow-y-auto px-chat-inset gap-x-2 bg-sunken [box-shadow:inset_0_1px_0_var(--chat-border)] color-faint font-mono text-xs leading-snug'
 const STATUS_TEXTS =
-  'flex flex-row flex-wrap items-center min-w-0 py-2 empty:hidden *:not-first:before:content-middot *:not-first:before:px-1 *:not-first:before:color-faint'
+  'flex flex-row flex-wrap items-center min-w-0 py-2 empty:hidden *:not-first:before:content-["·"] *:not-first:before:px-1 *:not-first:before:color-faint'
 const PILL_GROUP = 'flex flex-row flex-wrap items-center gap-1.5 min-w-0 py-2 empty:hidden'
 const NOW_ROW = 'shrink-0 self-stretch min-w-0'
-const HEADER_SLOT =
-  'flex flex-row flex-wrap items-center gap-x-2 shrink-0 min-w-0 ps-chat-inset pe-chat-inset py-2 empty:hidden'
+const HEADER_SLOT = 'flex flex-row flex-wrap items-center gap-x-2 shrink-0 min-w-0 px-chat-inset py-2 empty:hidden'
 const THINKING_TITLE = 'Thinking…'
 const RESPONDING_TITLE = 'Responding…'
 const HARNESS_LABEL = 'self-start ps-chat-gutter text-xs leading-loose font-mono color-faint'
@@ -617,7 +618,7 @@ function OpenedChatPane(props: {opened: OpenedChat; sessionId: string; viewTab?:
         <div
           ref={(element) => (paneBody = element)}
           {...viewTabPanelAttributes(props.viewTab)}
-          class={`chat-density flex flex-1 flex-col min-h-0 ${pane.chatEntrance()}`}
+          class={`${DENSITY} flex flex-1 flex-col min-h-0 ${pane.chatEntrance()}`}
         >
           <SessionLinks pane={pluginSession}>
             <Thread onNearStart={older.reachedStart}>
