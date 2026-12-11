@@ -43,8 +43,7 @@ import {
   type OlderModelGroup,
 } from '../primitives/model-selector/model-menu.js'
 
-const MODEL_SELECTOR_TRIGGER =
-  'text-sm font-sans leading-4 pad-optical-1 max-w-42 min-w-0 shrink gap-1.5 rounded-pill transition-colors duration-120 ease-out motion-reduce:transition-none'
+const MODEL_SELECTOR_TRIGGER = 'text-sm font-sans leading-4 pad-optical-1 max-w-42 min-w-0 shrink gap-1.5 rounded-pill'
 
 const MODELS_UNAVAILABLE = 'Couldn’t load models'
 const MODELS_LOADING = 'Loading models'

@@ -5,8 +5,8 @@ import {Button} from '@conciv/ui-kit-system'
 const actionButton = cva('flex-none gap-1.5 rounded-sm pad-optical-1.25 font-semibold text-sm leading-none', {
   variants: {
     intent: {
-      neutral: 'color-muted',
-      deny: 'color-muted hover:color-error',
+      neutral: '',
+      deny: 'hover:color-error',
       allow: '',
     },
   },

@@ -95,7 +95,7 @@ import {Button, Empty} from '@conciv/ui-kit-system'
 const STARTERS = ['Explain this page', 'Change the primary color', "Why doesn't this layout fit?"]
 const CONNECT_HEADLINE = 'Agent connected. It’s driving this page from your machine.'
 const DEFAULT_HEADLINE = 'How can I help you today?'
-const STARTER = 'rounded-pill anim-rise'
+const STARTER = 'font-sans text-md leading-5 pad-optical-1.5 rounded-pill anim-rise'
 
 function EmptyState(props: {onStarter: (text: string) => void}): JSX.Element {
   const arrivedFromConnect = useArrivedFromConnect()
@@ -111,6 +111,7 @@ function EmptyState(props: {onStarter: (text: string) => void}): JSX.Element {
             {(starter, index) => (
               <Button
                 variant="outline"
+                size="none"
                 class={STARTER}
                 style={{'animation-delay': `${100 + index() * 60}ms`}}
                 onClick={() => props.onStarter(starter)}

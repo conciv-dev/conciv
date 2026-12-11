@@ -65,11 +65,7 @@ function ConnectAgentsMenu(props: {class: string}): JSX.Element {
   )
 }
 
-const ACT = 'size-8 rounded-pill shrink-0'
-
-function busyClass(busy: boolean): string {
-  return busy ? `${ACT} opacity-60 cursor-progress` : ACT
-}
+const ACT = 'size-8 rounded-pill shrink-0 aria-busy:opacity-60 aria-busy:cursor-progress'
 
 export function ComposerActions(props: {
   compacting: boolean
@@ -105,7 +101,7 @@ export function ComposerActions(props: {
         disabled={grabDisabled}
         tooltip={grabDisabled() ? 'Nothing on this screen to select' : 'Select an element from the page'}
         busy={picking()}
-        class={busyClass(picking())}
+        class={ACT}
         onClick={() => void pick()}
       >
         <Crosshair class="size-5 block" />
@@ -117,7 +113,8 @@ export function ComposerActions(props: {
         priority={20}
         disabled={() => props.compacting}
         tooltip="Compress the conversation"
-        class={busyClass(props.compacting)}
+        busy={props.compacting}
+        class={ACT}
         onClick={() => props.onCompact()}
       >
         <FoldVertical class="size-5 block" />
