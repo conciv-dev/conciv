@@ -96,6 +96,7 @@
     "@zag-js/switch": "1.47.0",
     "@zag-js/tabs": "1.47.0",
     "@zag-js/tags-input": "1.47.0",
+    "@zag-js/tooltip": "1.47.0",
     "@zag-js/types": "1.47.0",
     "class-variance-authority": "catalog:",
     "evlog": "catalog:",
@@ -124,6 +125,6 @@
     "solid-js": "^1.9.13"
   },
   "conciv": {
-    "testBudget": 17
+    "testBudget": 18
   }
 }

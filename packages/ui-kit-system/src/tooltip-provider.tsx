@@ -11,11 +11,13 @@ import {
   type JSX,
 } from 'solid-js'
 import {createStore} from 'solid-js/store'
-import {Tooltip as Ark, useTooltip, type UseTooltipProps, type UseTooltipReturn} from '@ark-ui/solid/tooltip'
+import {Tooltip as Ark, type UseTooltipProps, type UseTooltipReturn} from '@ark-ui/solid/tooltip'
 import {useEnvironmentContext} from '@ark-ui/solid/environment'
 import {makeEventListener} from '@solid-primitives/event-listener'
 import {ReactiveMap} from '@solid-primitives/map'
 import {createTimer} from '@solid-primitives/timer'
+import * as tooltip from '@zag-js/tooltip'
+import {useMachine} from './agent/use-machine.js'
 import {CapText} from './cap-text.js'
 import {LayerPortal} from './layer-portal.js'
 import {prefersReducedMotion} from './motion.js'
@@ -262,7 +264,9 @@ export function TooltipProvider(props: TooltipProviderProps): JSX.Element {
     }
   }
 
-  const api = useTooltip(machineProps)
+  const machine = mergeProps(machineProps)
+  const service = useMachine({machine: tooltip, props: machine, agent: {shown: () => false}})
+  const api = createMemo(() => tooltip.connect(service, service.normalize))
 
   const show = (value: string): void => {
     api().setTriggerValue(value)
@@ -366,10 +370,10 @@ export function TooltipProvider(props: TooltipProviderProps): JSX.Element {
     leave: (key) => {
       const value = current()
       const owned = ownsValue({key, value})
-      const trigger = owned ? triggerElement(value) : null
       members.delete(key)
-      trigger?.dispatchEvent(new (environment().getWindow().PointerEvent)('pointerleave'))
-      if (owned) api().setOpen(false)
+      if (!owned) return
+      service.send({type: 'pointer.leave'})
+      api().setOpen(false)
     },
     present: ({key, content}) => {
       if (content === undefined) contents.delete(key)
