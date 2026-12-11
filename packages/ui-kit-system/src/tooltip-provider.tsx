@@ -26,7 +26,7 @@ export type TooltipRootProps = ComponentProps<typeof Ark.Root>
 export type TooltipContentProps = ComponentProps<typeof Ark.Content>
 export type TooltipApi = ReturnType<UseTooltipReturn>
 
-export type TooltipMember = {key: string; props: TooltipRootProps; content?: TooltipContentProps | undefined}
+export type TooltipMember = {key: string; props: TooltipRootProps}
 
 export type TooltipProviderProps = {
   openDelay?: number
@@ -147,6 +147,7 @@ export function TooltipProvider(props: TooltipProviderProps): JSX.Element {
   const id = `tooltip-${createUniqueId()}`
   const environment = useEnvironmentContext()
   const members = new ReactiveMap<string, TooltipMember>()
+  const contents = new ReactiveMap<string, TooltipContentProps>()
   const [state, setState] = createStore<ProviderState>({
     value: null,
     open: false,
@@ -165,6 +166,10 @@ export function TooltipProvider(props: TooltipProviderProps): JSX.Element {
     return pin.key
   })
   const active = createMemo(() => memberFor(current()))
+  const activeContent = createMemo(() => {
+    const member = active()
+    return member === undefined ? undefined : contents.get(member.key)
+  })
   const machineOpen = (): boolean => {
     if (pinned() !== undefined) return true
     return isControlled(active()) ? false : state.open
@@ -348,7 +353,7 @@ export function TooltipProvider(props: TooltipProviderProps): JSX.Element {
   })
 
   const mountLabel = (element: HTMLDivElement): void => {
-    const content = active()?.content
+    const content = activeContent()
     const placement = element.dataset.placement ?? active()?.props.positioning?.placement
     if (state.entrance === 'cold') popIn({element, side: sideFromPlacement(placement)})
     if (typeof content?.ref === 'function') content.ref(element)
@@ -367,8 +372,8 @@ export function TooltipProvider(props: TooltipProviderProps): JSX.Element {
       if (owned) api().setOpen(false)
     },
     present: ({key, content}) => {
-      const member = members.get(key)
-      if (member) members.set(key, {...member, content})
+      if (content === undefined) contents.delete(key)
+      else contents.set(key, content)
     },
   }
 
@@ -377,7 +382,7 @@ export function TooltipProvider(props: TooltipProviderProps): JSX.Element {
       {props.children}
       <LayerPortal>
         <Ark.RootProvider value={api} lazyMount unmountOnExit>
-          <Show when={active()?.content}>{(content) => <Label content={content()} onMount={mountLabel} />}</Show>
+          <Show when={activeContent()}>{(content) => <Label content={content()} onMount={mountLabel} />}</Show>
         </Ark.RootProvider>
       </LayerPortal>
       <Show when={state.warm}>
