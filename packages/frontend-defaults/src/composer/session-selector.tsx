@@ -35,8 +35,7 @@ import {useHarnesses} from '../data/harness-meta.js'
 import {createResumeCopy} from './resume-copy.js'
 import {SessionPreview} from './session-preview.js'
 
-const ACT =
-  'inline-flex items-center size-7 shrink-0 border-0 rounded-sm bg-transparent color-muted cursor-pointer hover:bg-active hover:color-base aria-disabled:opacity-50 aria-disabled:cursor-not-allowed'
+const ACT = 'size-7 shrink-0 border-0 rounded-sm aria-disabled:opacity-50 aria-disabled:cursor-not-allowed'
 
 const RUNNING_LABEL = 'running'
 
