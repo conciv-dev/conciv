@@ -15,6 +15,8 @@ Rules for work under `packages/plugins/`. Repo-wide rules are in the root `AGENT
   `@internal/frontend-app-api`) without the maintainer's specific request. A plugin that misses a part builds it in
   its own package.
 - Import CSS with `?inline` and contribute it through `ctx.add(Style, css)`.
+- A plugin restyles a kit part by passing its own class, for example `class="justify-start"` on `ui.Button`. It wins
+  because the widget adopts each plugin sheet after its own (`frontend-app-api/src/plugin/render.tsx`). Never use `!`.
 - Whiteboard (TanStack DB collections): never write to the db inside a collection subscription,
   effect, or render body: it triggers a re-render storm. Writes go in event handlers only.
 - The widget bundle must externalize the shared Ark/Solid deps; a second bundled copy splits the
