@@ -1,24 +1,12 @@
 import type {VariantObject} from 'unocss'
 
-function mediaVariant(name: string, query: string): VariantObject {
-  const prefix = `${name}:`
-  return {
-    name,
-    match: (matcher) =>
-      matcher.startsWith(prefix) ? {matcher: matcher.slice(prefix.length), parent: `@media ${query}`} : undefined,
-  }
-}
+const TOUCH = 'touch:'
 
-const SVG = 'svg:'
-
-export const deviceVariants: VariantObject[] = [
-  mediaVariant('touch', '(hover: none)'),
+export const variants: VariantObject[] = [
   {
-    name: 'svg',
+    name: 'touch',
     match: (matcher) =>
-      matcher.startsWith(SVG)
-        ? {matcher: matcher.slice(SVG.length), selector: (selector) => `${selector} svg`}
-        : undefined,
+      matcher.startsWith(TOUCH) ? {matcher: matcher.slice(TOUCH.length), parent: '@media (hover: none)'} : undefined,
   },
 ]
 

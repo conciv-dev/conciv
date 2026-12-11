@@ -1,10 +1,15 @@
 import {toEscapedSelector, type Rule} from 'unocss'
 
+const CHAT_INSET = 'calc(var(--spacing) * var(--chat-inset-step))'
+
 const LINE_SLACK = '(1lh - 1cap) / 2'
 
 const EM_STEP = 'calc(var(--optical-scale, 1) * 0.25em)'
 
-export const opticalRules: Rule[] = [
+export const rules: Rule[] = [
+  ['px-chat-inset', {'padding-inline': CHAT_INSET}],
+  ['ps-chat-inset', {'padding-inline-start': CHAT_INSET}],
+  ['ps-chat-gutter', {'padding-inline-start': 'var(--chat-trace-gutter)'}],
   [
     /^pad-optical-(\d+(?:\.\d+)?)$/,
     ([, step]) => ({

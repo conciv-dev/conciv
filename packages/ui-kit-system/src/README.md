@@ -25,7 +25,7 @@ Source of the conciv SolidJS design system. Most files wrap `@ark-ui/solid` prim
 - `Loader` always forces `value={null}`; `Loader.Root` pads itself with `p-8` unless `bare` is set, since a caller padding class is not sure to win over it (`loader.tsx`).
 - Every skin defines all `SKIN_SCHEME_ANCHORS` and `SKIN_SCALAR_ANCHORS` (`SkinColorPairs`, `SkinScalars` record types), and `SKIN_ANCHOR_DOCS` covers every `SkinAnchorName` (`skin-contract.ts`). `isSkinName` accepts only keys of `SKINS`.
 - `createFrameLoop` clamps frame delta to [1/240s, 1/20s]; `springSettled` uses precision 0.001 (`motion.ts`).
-- `prefersReducedMotion` (`motion.ts`, exported through `ui-kit-system.tsx`) is the widget's reactive read of `REDUCED_MOTION_QUERY` (`@internal/uno-preset/media`, inlined into the build as a devDependency); frontend-defaults' panel motion skips its transitions on it.
+- `prefersReducedMotion` (`motion.ts`, exported through `ui-kit-system.tsx`) is the widget's reactive read of `(prefers-reduced-motion: reduce)`; frontend-defaults' panel motion skips its transitions on it.
 - `createResizable` clamps to `[min, max()]`, ignores non-finite or below-min stored values, starts drags only on button 0, and calls `onCollapse` below `collapseAt` (`resize.ts`). `readStorage` / `writeStorage` swallow storage errors; `writeStorage` removes the key for null/undefined.
 - `Switch.Control` ignores presses when disabled, not button 0, or already captured; slop `TAP_SLOP` 4px (fine) / 8px (touch); Escape or pointercancel restores `checkedAtPress`; with `prefersReducedMotion()` it sets translateX without a spring (`switch.tsx`).
 - Inside a `TooltipGroup`, member content id is `group.labelId`, Positioner and Content render no DOM, and a warm group opens members with delay 0; it returns to idle after `warmWindow` ms (`tooltip.tsx`, `tooltip-group.tsx`). Long press opens after `LONG_PRESS` 500ms and cancels past `HOLD_SLOP` 10px. Labels flip sides when they do not fit, with `EDGE_MARGIN` 8px and `ARROW_INSET` 10px (`labelGeometry`, `tooltip-motion.ts`).
@@ -45,7 +45,7 @@ Source of the conciv SolidJS design system. Most files wrap `@ark-ui/solid` prim
 - `AnchoredListbox` dispatches cloned `KeyboardEvent`s on its hidden input and augments `solid-js` `JSX.ExplicitAttributes` with `tabindex` (`anchored-listbox.tsx`).
 - localStorage reads and writes (`storage.ts`; `createResizable` with `storageKey`).
 - Window `pointermove` / `pointerup` listeners during resize drags (`resize.ts`); a window `keydown` listener per `Switch.Control`; pointer capture and inline `transform` writes on the Switch thumb (`switch.tsx`).
-- `requestAnimationFrame` loops (`createFrameLoop`) and `REDUCED_MOTION_QUERY` media query reads (`motion.ts`).
+- `requestAnimationFrame` loops (`createFrameLoop`) and `(prefers-reduced-motion: reduce)` media query reads (`motion.ts`).
 - Web Animations API calls for tooltip pop, swap, glide, arrow and fuse; inline `rotate` writes for lean (`tooltip-motion.ts`, `tooltip-group.tsx`).
 - While a group label is shown: capture-phase `keydown`, `focusout`, `pointerdown`, `scroll` and `resize` on window, `visibilitychange` on document, and `scroll` on the trigger's ShadowRoot; pointer and touch listeners on each grouped trigger (`tooltip-group.tsx`, `tooltip.tsx`).
 - Fixed overlays at z-index 2147483647 (tooltip label, fuse bar, probe span, popover content).

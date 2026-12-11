@@ -153,7 +153,7 @@ function makeToolViewCtx(deps: ToolViewCtxDeps): ToolViewCtx {
 const OVERLAY = 'absolute inset-inline-0 top-0 z-earlier-messages flex flex-col gap-2 px-chat-inset py-2.5 bg-secondary'
 const DEFERRED = 'anim-msg animate-delay-200 animate-fill-mode-backwards'
 const DENSITY =
-  'chat-density [--spacing:var(--chat-space,0.25rem)] [--optical-scale:tan(atan2(var(--chat-space,0.25rem),0.25rem))] [@container(max-width:400px)]:[--chat-inset-step:var(--chat-inset-step-narrow)] [@container(max-width:400px)]:[--chat-trace-gutter:var(--chat-trace-gutter-narrow)]'
+  'chat-density [--spacing:var(--chat-space,0.25rem)] [--optical-scale:tan(atan2(var(--chat-space,0.25rem),0.25rem))] [@container(max-width:theme(container.narrow))]:[--chat-inset-step:var(--chat-inset-step-narrow)] [@container(max-width:theme(container.narrow))]:[--chat-trace-gutter:var(--chat-trace-gutter-narrow)]'
 const FAILED = 'flex items-center gap-2 color-error text-xs leading-inherit'
 
 function createOlderMessages(sessionId: string, chat: ChatSession) {

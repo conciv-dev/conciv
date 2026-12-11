@@ -1,6 +1,5 @@
 import {createMediaQuery} from '@solid-primitives/media'
 import {createRoot, onCleanup, type Accessor} from 'solid-js'
-import {REDUCED_MOTION_QUERY} from '@internal/uno-preset/media'
 
 export type Spring = {value: number; velocity: number}
 
@@ -13,7 +12,7 @@ const SUBSTEP_SECONDS = 1 / 240
 const reducedMotionQuery: {accessor?: Accessor<boolean>} = {}
 
 export function prefersReducedMotion(): boolean {
-  reducedMotionQuery.accessor ??= createRoot(() => createMediaQuery(REDUCED_MOTION_QUERY))
+  reducedMotionQuery.accessor ??= createRoot(() => createMediaQuery('(prefers-reduced-motion: reduce)'))
   return reducedMotionQuery.accessor()
 }
 

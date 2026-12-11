@@ -1,12 +1,10 @@
 import type {Theme} from '@unocss/preset-wind4'
 import {colors} from './colors.js'
-import {ease} from './motion.js'
-import {animation} from './animation.js'
-import {dataStates, ariaStates} from './variants.js'
-import {container} from './panel.js'
+import {animation, ease} from './motion.js'
+import {ariaStates, dataStates} from './variants.js'
 
 export {neutralColors, statusColors, statusTextColors, statusTextUtilities} from './colors.js'
-export {shadows} from './shadow.js'
+export {shadows} from './shortcuts.js'
 export {text} from '@unocss/preset-wind4/theme'
 
 export const variablePrefix = 'unx-'
@@ -36,5 +34,5 @@ export const theme = {
   },
   data: dataStates,
   aria: ariaStates,
-  container,
+  container: {narrow: '400px'},
 } satisfies Theme

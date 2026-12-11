@@ -1,6 +1,5 @@
 import {createRoot} from 'solid-js'
 import {makeMediaQueryListener} from '@solid-primitives/media'
-import {REDUCED_MOTION_QUERY} from '@internal/uno-preset/media'
 import {isDocument, prefersReducedMotion} from '@conciv/ui-kit-system'
 import {chatKitErrors} from '@conciv/errors'
 
@@ -160,7 +159,7 @@ export function createIconRegistry(): IconRegistry {
     state.sprites.set(
       root,
       createRoot((dispose) => {
-        makeMediaQueryListener(REDUCED_MOTION_QUERY, (event) => settle(event.matches))
+        makeMediaQueryListener('(prefers-reduced-motion: reduce)', (event) => settle(event.matches))
 
         return dispose
       }),

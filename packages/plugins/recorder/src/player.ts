@@ -2,7 +2,6 @@ import {Effect, Queue, Stream, SubscriptionRef, type Scope} from 'effect'
 import {z} from 'zod'
 import type {eventWithTime} from '@rrweb/types'
 import themeCss from './assets/player-theme.css?inline'
-import {PHONE_WIDTH} from '@internal/uno-preset/panel'
 import type Player from 'rrweb-player'
 import {RrwebEventSchema, type RrwebEvent} from './rpc.js'
 import type {ReplaySource} from './player-follow.js'
@@ -18,7 +17,7 @@ function detachEvents(events: RrwebEvent[]): RrwebEvent[] {
 const metaSize = z.object({width: z.number(), height: z.number()})
 const controllerTime = z.object({payload: z.number()})
 
-const PHONE_PLAYER_CSS = `@container (max-width: ${PHONE_WIDTH}) {
+const PHONE_PLAYER_CSS = `@container (max-width: 520px) {
   .rr-timeline {
     padding: 0 10px;
     gap: 6px;

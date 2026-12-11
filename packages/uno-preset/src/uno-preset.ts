@@ -5,16 +5,10 @@ import {fileURLToPath} from 'node:url'
 import {mergeDeep, type Preset, type UserConfig} from 'unocss'
 import {colors, colorShortcuts} from './colors.js'
 import {theme, variablePrefix} from './theme.js'
-import {shadows} from './shadow.js'
-import {motion} from './motion.js'
-import {effects} from './effects.js'
-import {shortcuts, zLayers} from './shortcuts.js'
-import {controls} from './controls.js'
-import {insetRules} from './inset.js'
-import {gutterRules} from './gutter.js'
-import {deviceVariants} from './variants.js'
-import {opticalRules} from './optical.js'
-import {loaderAnglePreflight} from './loader.js'
+import {loaderAnglePreflight, motion} from './motion.js'
+import {shadows, shortcuts, zLayers} from './shortcuts.js'
+import {rules} from './rules.js'
+import {variants} from './variants.js'
 import {blocklist} from './blocklist.js'
 
 const proseColors = {
@@ -99,22 +93,14 @@ export function presetConciv(options: PresetConcivOptions = {}): Preset<Theme> {
     name: '@internal/uno-preset',
 
     presets: [presetWind4({preflights: {reset: false, theme: !plugin}, variablePrefix, dark: 'class'}), typography],
-    rules: [...insetRules, ...gutterRules, ...opticalRules],
-    variants: deviceVariants,
+    rules,
+    variants,
     preflights: plugin ? [] : [loaderAnglePreflight],
     separators: [':'],
     postprocess: (util) => ({...util, noMerge: true}),
     blocklist: options.blocklist === false ? [] : blocklist,
     extendTheme: (base) => ({...mergeDeep(base, theme), colors}),
-    shortcuts: {
-      ...colorShortcuts,
-      ...shortcuts,
-      ...zLayers,
-      ...controls,
-      ...motion,
-      ...effects,
-      ...shadows,
-    },
+    shortcuts: {...colorShortcuts, ...shortcuts, ...zLayers, ...motion, ...shadows},
   }
 }
 

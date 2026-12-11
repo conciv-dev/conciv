@@ -8,7 +8,7 @@ export default meta
 type Story = StoryObj
 
 const TRIGGER =
-  'inline-flex items-center justify-center size-7 rounded-lg bg-transparent border-none color-muted cursor-pointer hover:bg-active focus-ring respect-hidden'
+  'inline-flex items-center justify-center size-7 rounded-lg bg-transparent border-none color-muted cursor-pointer hover:bg-active focus-ring [&[hidden]]:hidden'
 
 function Demo() {
   return (

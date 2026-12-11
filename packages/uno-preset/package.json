@@ -21,20 +21,10 @@
       "import": "./dist/uno-preset.js",
       "default": "./dist/uno-preset.js"
     },
-    "./panel": {
-      "types": "./src/panel.ts",
-      "import": "./dist/panel.js",
-      "default": "./dist/panel.js"
-    },
     "./theme": {
       "types": "./src/theme.ts",
       "import": "./dist/theme.js",
       "default": "./dist/theme.js"
-    },
-    "./media": {
-      "types": "./src/media.ts",
-      "import": "./dist/media.js",
-      "default": "./dist/media.js"
     },
     "./build-shadow-css": {
       "types": "./src/build-shadow-css.ts",

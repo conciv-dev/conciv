@@ -2,7 +2,7 @@ import type {Meta, StoryObj} from 'storybook-solidjs-vite'
 import {expect, waitFor} from 'storybook/test'
 import {SolidFileDiff, type FileDiffOptions} from '@conciv/solid-diffs'
 import {codeTheme} from '../../theme/code-theme.js'
-import {PAINTLESS_HIGHLIGHT, SUNKEN_SURFACE} from './code-block.js'
+import {SUNKEN_SURFACE} from './code-block.js'
 
 const SHIPPED_THEME: FileDiffOptions<undefined, undefined> = {theme: codeTheme(), themeType: 'system'}
 
@@ -12,7 +12,7 @@ const meta: Meta<typeof SolidFileDiff> = {
   args: {options: SHIPPED_THEME},
   render: (args) => (
     <div class={SUNKEN_SURFACE}>
-      <SolidFileDiff {...args} class={`${PAINTLESS_HIGHLIGHT} font-mono`} />
+      <SolidFileDiff {...args} class="font-mono [--shiki-background:transparent]" />
     </div>
   ),
 }
