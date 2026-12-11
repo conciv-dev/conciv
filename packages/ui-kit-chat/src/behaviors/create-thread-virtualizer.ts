@@ -30,6 +30,14 @@ type ViewportAnchor = {mode: 'resume-following'} | {mode: 'preserve-reader-ancho
 
 type ReaderInput = 'untouched' | 'holding' | 'touched' | 'aiming-at-end' | 'gliding-to-end'
 
+const READER_OWNED: ReaderInput[] = ['touched', 'holding', 'aiming-at-end']
+
+export type ReaderScroll = {
+  readonly travel: number
+  readonly direction: 'forward' | 'backward' | null
+  readonly scrolling: boolean
+}
+
 type OffsetRecovery =
   | {phase: 'viewport-attached'}
   | {phase: 'offset-discarded'; anchor: ViewportAnchor}
@@ -85,6 +93,7 @@ export type ThreadVirtualizer = {
   measured: Accessor<boolean>
   atEnd: Accessor<boolean>
   nearStart: Accessor<boolean>
+  readerScroll: Accessor<ReaderScroll>
   landOnEnd: () => void
   glideToEnd: () => void
   measureRow: (element: Element) => void
@@ -93,9 +102,23 @@ export type ThreadVirtualizer = {
 
 export function createThreadVirtualizer(config: ThreadVirtualizerConfig): ThreadVirtualizer {
   let landedOffset: number | undefined
+  let lastReaderTop = 0
+  const [reader, setReader] = createStore<ReaderScroll>({travel: 0, direction: null, scrolling: false})
 
   const writeScroll = (offset: number, behavior: ScrollBehavior | undefined): void => {
     elementScroll(offset, {adjustments: undefined, behavior}, instance)
+    lastReaderTop = instance.scrollElement?.scrollTop ?? lastReaderTop
+  }
+
+  const followReader = (element: HTMLElement): void => {
+    const step = element.scrollTop - lastReaderTop
+    lastReaderTop = element.scrollTop
+    if (step === 0 || !READER_OWNED.includes(readerInput)) return
+    setReader({travel: reader.travel + step, direction: step > 0 ? 'forward' : 'backward', scrolling: true})
+  }
+
+  const endReaderScroll = (): void => {
+    setReader({scrolling: false})
   }
 
   const landAt = (element: HTMLElement, offset: number): void => {
@@ -221,6 +244,8 @@ export function createThreadVirtualizer(config: ThreadVirtualizerConfig): Thread
   }
 
   const onScrolled = (): void => {
+    const element = config.scrollElement()
+    if (element) followReader(element)
     if (recovery.phase === 'deferred-behind-gesture') {
       const {anchor} = recovery
       recovery = {phase: 'viewport-attached'}
@@ -229,7 +254,6 @@ export function createThreadVirtualizer(config: ThreadVirtualizerConfig): Thread
         return
       }
     }
-    const element = config.scrollElement()
     if (element) settleLanding(element)
     syncAtEnd()
     if (element?.isConnected) rememberAnchor(element)
@@ -353,7 +377,9 @@ export function createThreadVirtualizer(config: ThreadVirtualizerConfig): Thread
     const element = config.scrollElement()
     createResizeObserver(element, onViewportResized)
     if (element) {
+      lastReaderTop = element.scrollTop
       makeEventListener(element, 'scroll', onScrolled, {passive: true})
+      makeEventListener(element, 'scrollend', endReaderScroll, {passive: true})
       makeEventListener(element, 'pointerdown', holdViewport, {passive: true})
       makeEventListener(element, 'wheel', noteWheel, {passive: true})
       makeEventListener(element, 'touchmove', noteReaderInput, {passive: true})
@@ -418,24 +444,37 @@ export function createThreadVirtualizer(config: ThreadVirtualizerConfig): Thread
     if (followingReader()) landOnEnd()
   })
 
+  const recordEstimateThatMatched = (element: Element): void => {
+    const item = instance.measurementsCache[instance.indexFromElement(element)]
+    if (!item || instance.itemSizeCache.has(item.key)) return
+    if (instance.options.measureElement(element, undefined, instance) === item.size) {
+      instance.itemSizeCache.set(item.key, item.size)
+    }
+  }
+
   return {
     items,
     totalSize,
     measured,
     atEnd: () => edges.atEnd,
     nearStart: () => edges.start !== undefined,
+    readerScroll: () => reader,
     landOnEnd: returnToEnd,
     glideToEnd,
     measureRow: (element) =>
       queueMicrotask(() => {
-        if (element.isConnected) instance.measureElement(element)
+        if (!element.isConnected) return
+        instance.measureElement(element)
+        recordEstimateThatMatched(element)
       }),
     remeasure: () => {
       instance.measureElement(null)
       instance.measure()
       for (const element of instance.elementsCache.values()) {
         const index = instance.indexFromElement(element)
-        if (index >= 0) instance.resizeItem(index, instance.options.measureElement(element, undefined, instance))
+        if (index < 0) continue
+        instance.resizeItem(index, instance.options.measureElement(element, undefined, instance))
+        recordEstimateThatMatched(element)
       }
     },
   }

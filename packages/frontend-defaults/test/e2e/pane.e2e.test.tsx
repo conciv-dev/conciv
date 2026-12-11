@@ -6,6 +6,7 @@ import {createFakeEngine, FakeLLM} from '@internal/test-utils'
 import {approveFromElsewhere, sendFromElsewhere, uiAnswers} from '../utils/engine-client.js'
 import {PANE_SESSION, SESSION_ADDRESS} from '../utils/sample-data.js'
 import {paneEngine} from '../utils/sample-engines.js'
+import {pressSettings} from '../utils/connection-card.js'
 import {mountShell, shellEngine} from '../utils/mount-shell.js'
 import {localBundle, releaseTrainSlotsPlugin, reviewNotesPlugin} from '../utils/sample-plugins.js'
 import releaseTrain from '../fixtures/plugins/release-train/plugin-experimental.js?raw'
@@ -675,7 +676,7 @@ describe('a plugin draws its own tool cards', () => {
     expect(document.querySelector(`symbol${href}`)).toHaveAttribute('viewBox', '0 0 16 16')
     const sprite = document.querySelector(`symbol${href}`)?.parentElement
 
-    await user.click(screen.getByRole('link', {name: 'Settings'}))
+    await pressSettings(user)
     const schedule = await screen.findByRole('tab', {name: 'Release schedule'})
     expect(schedule.querySelector('use')).toHaveAttribute('href', href)
     await user.click(screen.getByRole('tab', {name: 'Plugins'}))

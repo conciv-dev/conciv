@@ -19,6 +19,7 @@ import {opticalRules} from './optical.js'
 import {columnRules} from './column.js'
 import {codeSurfaceRules} from './code-surface.js'
 import {trace} from './trace.js'
+import {titlebar, titlebarRules} from './titlebar.js'
 import {chat, chatRules} from './chat.js'
 import {loaderShortcuts, loaderRules, loaderPreflight} from './loader.js'
 import {blocklist} from './blocklist.js'
@@ -49,6 +50,7 @@ export function presetConciv(options: PresetConcivOptions = {}): Preset {
       ...columnRules,
       ...codeSurfaceRules,
       ...chatRules,
+      ...titlebarRules,
       ...loaderRules,
     ],
     variants: [inThread, litRuler, ...controlVariants, ...deviceVariants],
@@ -66,6 +68,7 @@ export function presetConciv(options: PresetConcivOptions = {}): Preset {
       ...effects,
       ...shadows,
       ...trace,
+      ...titlebar,
       ...fab,
       ...chat,
       ...loaderShortcuts,

@@ -788,21 +788,40 @@ describe('quick pane context usage', () => {
 })
 
 describe('rename a session', () => {
-  test('the user cancels a rename with Escape and the panel stays open, hears a rename fail, then renames the session, and a rename made in another browser shows in the open rail', async () => {
+  test('the user retries a session that did not load, cancels a rename from the connection card with Escape and the panel stays open, hears a rename fail, then renames the session, and a rename made in another browser shows in the open rail', async () => {
     const user = userEvent.setup()
-    const engine = shellEngine()
+    const startRename = async (): Promise<HTMLElement> => {
+      await user.click(screen.getByRole('button', {name: 'Connection'}))
+      const card = await screen.findByRole('dialog', {name: 'Connection'})
+      await user.click(within(card).getByRole('button', {name: 'Rename session'}))
+      return screen.findByRole('textbox', {name: 'Session title'})
+    }
+    const unreadable: {get?: (() => never) | undefined} = {
+      get: () => {
+        throw new ORPCError('INTERNAL_SERVER_ERROR', {message: 'the session could not be read'})
+      },
+    }
+    const engine = shellEngine(createFakeEngine({handlers: {sessions: unreadable}}))
     await mountShell({engine})
 
+    const status = await screen.findByRole('group', {name: 'Status'})
+    const retry = await within(status).findByRole('button', {name: 'Couldn’t load this session'})
+    expect(retry).toBeVisible()
+    unreadable.get = undefined
+    await user.click(retry)
+    await expect.element(page.getByRole('button', {name: 'Couldn’t load this session'})).not.toBeInTheDocument()
+
     expect(await screen.findByRole('button', {name: 'Session options', description: 'New session'})).toBeVisible()
-    await user.click(screen.getByRole('button', {name: 'Rename session'}))
-    await expect.element(page.getByRole('textbox', {name: 'Session title'})).toHaveFocus()
+    const draftField = await startRename()
+    expect(draftField).toHaveValue('New session')
+    await expect.element(draftField).toHaveFocus()
+    await expect.element(page.getByRole('dialog', {name: 'Connection'})).not.toBeInTheDocument()
     await browserInput.keyboard('Draft{Escape}')
     await expect.element(page.getByRole('textbox', {name: 'Session title'})).not.toBeInTheDocument()
     expect(screen.getByRole('button', {name: 'Session options', description: 'New session'})).toBeVisible()
     expect(screen.queryByRole('button', {name: 'Open conciv chat'})).not.toBeInTheDocument()
 
-    await user.click(screen.getByRole('button', {name: 'Rename session'}))
-    const titleField = await screen.findByRole('textbox', {name: 'Session title'})
+    const titleField = await startRename()
     expect(titleField).toHaveValue('New session')
     await expect.element(titleField).toHaveFocus()
     await user.clear(titleField)
@@ -811,8 +830,7 @@ describe('rename a session', () => {
     expect(await screen.findByText('Rename failed')).toBeVisible()
     expect(await screen.findByRole('button', {name: 'Session options', description: 'New session'})).toBeVisible()
 
-    await user.click(await screen.findByRole('button', {name: 'Rename session'}))
-    const retryField = await screen.findByRole('textbox', {name: 'Session title'})
+    const retryField = await startRename()
     expect(retryField).toHaveValue('New session')
     await expect.element(retryField).toHaveFocus()
     await user.clear(retryField)

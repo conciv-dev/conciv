@@ -11,7 +11,8 @@ export const DockHeightSchema = z.object({height: z.number()})
 export const DOCK_DEFAULT_WIDTH = 500
 export const DOCK_DEFAULT_HEIGHT = 400
 export const DOCK_MAX_FRACTION = 0.9
-const DOCK_MIN_REM = 12
+const DOCK_MIN_WIDTH_REM = 22.5
+const DOCK_MIN_HEIGHT_REM = 12
 
 function drawerLength(options: {stored: number; length: number; least: number}): number {
   const most = options.length * DOCK_MAX_FRACTION
@@ -26,13 +27,15 @@ export function createDock(options: {
   const {drawer, viewport, stored} = options
 
   const kept = (edge: TriggerEdge): Kept<number> => (isSideEdge(edge) ? stored.width : stored.height)
-  const minSize = (): number => remToPx(DOCK_MIN_REM)
+  const least = (edge: TriggerEdge | null): number =>
+    remToPx(isSideEdge(edge) ? DOCK_MIN_WIDTH_REM : DOCK_MIN_HEIGHT_REM)
+  const minSize = (): number => least(drawer())
   const dragged = (edge: TriggerEdge): boolean => kept(edge).value() !== kept(edge).stored()
   const size = (edge: TriggerEdge): number =>
     drawerLength({
       stored: kept(edge).value(),
       length: isSideEdge(edge) ? viewport().width : viewport().height,
-      least: dragged(edge) ? 0 : minSize(),
+      least: dragged(edge) ? 0 : least(edge),
     })
 
   return {

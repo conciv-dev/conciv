@@ -1,4 +1,5 @@
 import {describe, expect} from 'vitest'
+import {page} from 'vitest/browser'
 import {render, screen, within} from '@solidjs/testing-library'
 import userEvent from '@testing-library/user-event'
 import {z} from 'zod'
@@ -31,11 +32,22 @@ describe('the agent inspects conciv itself', () => {
       await engine.session.tool('page_click').failure({selector: '[aria-label="Message the conciv agent"]'}),
     ).toMatchObject(READ_ONLY)
 
-    await user.click(await screen.findByRole('link', {name: 'Settings'}))
+    await user.click(await screen.findByRole('button', {name: 'Connection'}))
+    await user.click(
+      within(await screen.findByRole('dialog', {name: 'Connection'})).getByRole('link', {name: 'Settings'}),
+    )
     await user.click(await screen.findByRole('tab', {name: 'Advanced'}))
     await user.click(await screen.findByRole('switch', {name: 'Let the agent inspect conciv'}))
     expect(await screen.findByRole('button', {name: 'The agent can inspect conciv'})).toBeVisible()
-    await user.click(screen.getByRole('link', {name: 'Settings', current: 'page'}))
+    await user.click(await screen.findByRole('button', {name: 'Connection'}))
+    await user.click(
+      within(await screen.findByRole('dialog', {name: 'Connection'})).getByRole('link', {
+        name: 'Settings',
+        current: 'page',
+      }),
+    )
+    await expect.element(page.getByRole('dialog', {name: 'Connection', exact: true})).not.toBeInTheDocument()
+    await expect.element(page.getByRole('button', {name: 'Connection', exact: true})).toHaveFocus()
 
     await user.type(screen.getByRole('textbox', {name: 'Message the conciv agent'}), 'Change the price')
     await user.click(await screen.findByRole('button', {name: 'Send message'}))

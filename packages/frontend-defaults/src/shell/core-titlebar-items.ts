@@ -3,13 +3,15 @@ import {getRouteApi, linkOptions, useParams, useRouteContext, useRouter, type Li
 import {useQuery} from '@conciv/client'
 import {widgetErrors} from '@conciv/errors'
 import type {TitlebarItem} from '@conciv/frontend-plugin-api'
-import {useApiBase, useConnected, usePreferences} from '../app/context.js'
+import {useApiBase, useAppData, useConnected, usePreferences} from '../app/context.js'
 import {useEngineReachability} from '../app/reachability.js'
 import {useSettingsReturnView} from '../lib/view-link.js'
 import {lockedMessage} from './engine-lock-messages.js'
 import {ENGINE_OUTDATED_MESSAGE, engineOlderThanWidget, engineVersionQueryOptions} from './engine-notice.js'
 
 const sessionRoute = getRouteApi('/panel/_authed/$sessionId')
+
+export const SESSION_UNAVAILABLE = 'Couldn’t load this session'
 
 const OUTDATED: TitlebarItem = {
   id: 'engine-outdated',
@@ -25,6 +27,7 @@ function loginLink(sessionId: string, view: string | undefined): LinkOptions {
 
 export function useCoreTitlebarItems(): Accessor<readonly TitlebarItem[]> {
   const preferences = usePreferences()
+  const appData = useAppData()
   const router = useRouter()
   const reachability = useEngineReachability()
   const apiBase = useApiBase()
@@ -35,6 +38,7 @@ export function useCoreTitlebarItems(): Accessor<readonly TitlebarItem[]> {
   const connection = useRouteContext({strict: false, select: (context) => context.connection})
   const returnView = useSettingsReturnView()
   const engineVersion = useQuery(() => engineVersionQueryOptions(apiBase(), connection()?.(), connected()))
+  const session = useQuery(() => appData.utils.sessions.get.queryOptions({input: {sessionId: sessionId()}}))
 
   const inspect: TitlebarItem = {
     id: 'inspect',
@@ -63,9 +67,20 @@ export function useCoreTitlebarItems(): Accessor<readonly TitlebarItem[]> {
     }
   })
   const outdated = createMemo(() => engineVersion.isSuccess && engineOlderThanWidget(engineVersion.data))
+  const unavailable = createMemo((): TitlebarItem | undefined => {
+    if (!session.isError) return undefined
+    return {
+      id: 'session-unavailable',
+      label: SESSION_UNAVAILABLE,
+      icon: 'triangle-alert',
+      tone: 'danger',
+      busy: session.isFetching,
+      run: () => void session.refetch(),
+    }
+  })
 
   return createMemo(() =>
-    [inspectable() ? inspect : undefined, locked(), outdated() ? OUTDATED : undefined].filter(
+    [unavailable(), inspectable() ? inspect : undefined, locked(), outdated() ? OUTDATED : undefined].filter(
       (item) => item !== undefined,
     ),
   )

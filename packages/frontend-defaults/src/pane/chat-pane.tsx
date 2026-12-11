@@ -28,6 +28,7 @@ import {
   useModelMenu,
   useMessage,
   useThread,
+  useThreadViewport,
   type ComposerDraft,
   defaultGrouper,
   type GroupEntry,
@@ -56,7 +57,7 @@ import {useAnnounce, useAppData, useConnected, useLiveSessions, useArrivedFromCo
 import {useHarnesses, useSessionHarness} from '../data/harness-meta.js'
 import {usePanelComposerFocus} from '../app/panel-focus.js'
 import type {PaneDraftSinks} from '../app/live-sessions.js'
-import {usePane} from '../app/pane-context.js'
+import {threadScroll, usePane} from '../app/pane-context.js'
 import {useComposerTriggerSources} from './trigger-sources.js'
 import {CompactSpinner, ConversationSkeleton, Divider, Notice} from './indicators.js'
 import {ComposerActionsPending} from '../shell/pending.js'
@@ -333,6 +334,13 @@ const LOAD_FAILED = 'Couldn’t load this conversation'
 type ComposerApi = {
   addAttachment: (file: File) => Promise<string | null>
   addItem: (item: DraftItem) => void
+}
+
+function ChatThreadInPane(): JSX.Element {
+  const pane = usePane()
+  const viewport = useThreadViewport()
+  onMount(() => pane.showChatScroll(threadScroll(viewport)))
+  return <></>
 }
 
 function ComposerWiring(props: {onReady: (api: ComposerApi) => void}): JSX.Element {
@@ -620,6 +628,7 @@ function OpenedChatPane(props: {opened: OpenedChat; sessionId: string; viewTab?:
         >
           <SessionLinks pane={pluginSession}>
             <Thread onNearStart={older.reachedStart}>
+              <ChatThreadInPane />
               <Thread.Viewport>
                 <Suspense fallback={<ConversationSkeleton />}>
                   <Show

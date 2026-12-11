@@ -6,22 +6,23 @@ import type {ComposerPillTone, TitlebarItem} from '@conciv/frontend-plugin-api'
 import {useLog} from '@conciv/frontend-plugin-api/host'
 import {HoverCard, prefersReducedMotion} from '@conciv/ui-kit-system'
 import {Icon} from '@conciv/ui-kit-chat'
+import {TitleBar, useTitleBar} from './title-bar/title-bar.js'
 import {backOut, POWER2_OUT, POWER3_IN_OUT, POWER3_OUT} from '../lib/easing.js'
 import {TONE} from '../lib/tone.js'
 
-const FOOTPRINT = 'w-11.5 h-7 shrink-0'
+const FOOTPRINT = 'titlebar-status-slot relative z-1 h-7 shrink-0'
 const GROUP = 'absolute w-16 h-7 z-1'
-const BACKDROP = 'absolute -start-0.5 top-0 h-7 bg-secondary'
+const BACKDROP = 'absolute -start-0.5 top-0 h-7 bg-base'
 const BACKDROP_FILL = 'block size-full bg-hover'
 const ITEM_BASE =
   'absolute start-0 top-0 inline-flex items-center justify-center size-7 p-0 rounded-chat-sm border-none cursor-pointer trans-chip focus-ring'
 const ITEM = `${ITEM_BASE} bg-transparent hover:bg-active`
 const ITEM_CURRENT = `${ITEM_BASE} bg-active`
 const CHIP = 'block rounded-chat-sm'
-const CHIP_REST = `${CHIP} bg-secondary`
+const CHIP_REST = `${CHIP} bg-base`
 const GLYPH = 'block p-0.5 rounded-chat-sm'
 const GLYPH_REST = `${GLYPH} bg-hover`
-const ICON = 'block size-3.75'
+const ICON = 'block icon-line'
 const COUNT =
   'absolute start-6.5 top-0.5 z-10 min-w-3.25 px-0.75 rounded-chat-pill bg-active color-base text-chat-micro leading-3.25 font-semibold text-center pointer-events-none'
 const CARD = 'grid-icon-body gap-y-0.5 pad-optical-3.25 min-w-40 max-w-70'
@@ -53,12 +54,20 @@ function rank(tone: ComposerPillTone | undefined): number {
   return tone === 'warning' ? 1 : 2
 }
 
-function orderTitlebarItems(items: readonly TitlebarItem[]): readonly TitlebarItem[] {
+export function orderTitlebarItems(items: readonly TitlebarItem[]): readonly TitlebarItem[] {
   return items.toSorted((a, b) => rank(a.tone) - rank(b.tone))
 }
 
-function toneClass(tone: ComposerPillTone | undefined): string {
+export function toneClass(tone: ComposerPillTone | undefined): string {
   return tone ? TONE[tone] : 'color-faint'
+}
+
+export function runTitlebarItem(item: TitlebarItem, log: ReturnType<typeof useLog>): void {
+  const run = item.run
+  if (!run) return
+  void Promise.try(run).catch((cause: unknown) =>
+    log.error({message: 'a titlebar item action failed', action: 'plugin', error: cause}),
+  )
 }
 
 function timing(duration: number, rest: {readonly delay?: number; readonly easing: string}): Timing {
@@ -119,22 +128,24 @@ function leaves(group: HTMLElement | undefined, next: EventTarget | null): boole
   return !(next instanceof Node && group?.contains(next))
 }
 
-export function StatusGroup(props: {
-  items: readonly TitlebarItem[]
-  ref: (element: HTMLDivElement) => void
-}): JSX.Element {
+export function StatusGroup(props: {items: readonly TitlebarItem[]}): JSX.Element {
   const ordered = createMemo(() => orderTitlebarItems(props.items))
   return (
     <Show when={ordered().length > 0}>
-      <div class={FOOTPRINT}>
-        <Group items={ordered()} ref={props.ref} />
-      </div>
+      <TitleBar.Fade
+        asChild={(fadeProps) => (
+          <div {...fadeProps({class: FOOTPRINT})}>
+            <Group items={ordered()} />
+          </div>
+        )}
+      />
     </Show>
   )
 }
 
-function Group(props: {items: readonly TitlebarItem[]; ref: (element: HTMLDivElement) => void}): JSX.Element {
+function Group(props: {items: readonly TitlebarItem[]}): JSX.Element {
   const log = useLog()
+  const titleBar = useTitleBar()
   const [card, setCard] = createStore<CardState>({spread: false, open: false, value: null})
   const count = () => props.items.length
   const current = () => props.items.find((item) => item.id === card.value)
@@ -185,12 +196,9 @@ function Group(props: {items: readonly TitlebarItem[]; ref: (element: HTMLDivEle
   )
 
   const activate = (item: TitlebarItem) => {
-    const run = item.run
-    if (!run) return show(item)
+    if (!item.run) return show(item)
     turn(false)
-    void Promise.try(run).catch((cause: unknown) =>
-      log.error({message: 'a titlebar item action failed', action: 'plugin', error: cause}),
-    )
+    runTitlebarItem(item, log)
   }
 
   return (
@@ -209,13 +217,11 @@ function Group(props: {items: readonly TitlebarItem[]; ref: (element: HTMLDivEle
       onTriggerValueChange={(details) => setCard('value', details.value)}
     >
       <div
-        ref={(element) => {
-          group = element
-          props.ref(element)
-        }}
+        ref={(element) => (group = element)}
         role="group"
         aria-label="Status"
         class={GROUP}
+        inert={titleBar?.().statusShown === false ? true : undefined}
         on:pointerover={() => turn(true)}
         on:pointerout={(event: PointerEvent) => {
           if (leaves(group, event.relatedTarget)) scheduleFold()

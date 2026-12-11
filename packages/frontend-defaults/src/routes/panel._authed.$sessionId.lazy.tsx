@@ -11,6 +11,7 @@ import {createMountedSession} from '../runtime/plugin/mounted-session.js'
 import {createPluginTabs, PluginRegion, PluginWindowBottom} from '../shell/plugin-surfaces.js'
 import {SessionHeader} from '../shell/session-header.js'
 import {NoticeSurface} from '../shell/notice-context.js'
+import {TitleBar} from '../shell/title-bar/title-bar.js'
 
 export const Route = createLazyFileRoute('/panel/_authed/$sessionId')({component: PanelSession})
 
@@ -54,12 +55,16 @@ function PanelSession(): JSX.Element {
 
   return (
     <PaneContext.Provider value={session.pane}>
-      <SessionHeader views={statusBarViews()} />
-      <NoticeSurface />
-      <Show when={mounted.view()}>
-        {(view) => <PluginRegion view={view} screen={mounted.screen} tabs={() => pluginTabs.tabs} />}
-      </Show>
-      <Outlet />
+      <TitleBar.Root scroll={session.pane.chatScroll()}>
+        <SessionHeader views={statusBarViews()} />
+        <TitleBar.Content>
+          <NoticeSurface />
+          <Show when={mounted.view()}>
+            {(view) => <PluginRegion view={view} screen={mounted.screen} tabs={() => pluginTabs.tabs} />}
+          </Show>
+          <Outlet />
+        </TitleBar.Content>
+      </TitleBar.Root>
       <StatusBar
         status={session.status()}
         elapsedLabel={session.elapsedLabel()}

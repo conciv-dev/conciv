@@ -2,7 +2,7 @@ import type {JSX} from 'solid-js'
 import {useRouter} from '@tanstack/solid-router'
 import {useQuery} from '@conciv/client'
 import {useAnnounce, useAppData, useAppQueryClient, useLiveSessions, usePaneChat} from './context.js'
-import {PaneContext, makePendingAttachmentQueue, type PaneContextValue} from './pane-context.js'
+import {PaneContext, createChatScrollSlot, makePendingAttachmentQueue, type PaneContextValue} from './pane-context.js'
 import {makeRefreshCoordinator} from '../pane/refresh-coordinator.js'
 import {useStartSession} from './start-session.js'
 import {createPaneStatus} from './pane-status.js'
@@ -55,6 +55,7 @@ export function PaneProvider(props: {
     refresh: coordinator.refresh,
     isRefreshing: coordinator.isRefreshing,
     status,
+    ...createChatScrollSlot(),
   }
 
   return <PaneContext.Provider value={value}>{props.children}</PaneContext.Provider>
