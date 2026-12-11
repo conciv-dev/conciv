@@ -350,11 +350,11 @@ minimumReleaseAgeExclude:
   - 'fumadocs-core@16.19.8'
   - 'fumadocs-ui@16.19.8'
   - 'fumadocs-typescript@5.6.3'
-  # remove after 2026-12-11 15:00Z, when it ages out (published 2026-12-09 14:57Z, two days after its 0.3.339 siblings)
-  - '@anthropic-ai/claude-agent-sdk-win32-arm64@0.3.339'
-  # remove after 2026-12-12 01:45Z: a fresh install resolves the SDK to 0.3.340, whose win32-arm64 binary
-  # was published 2026-12-10 01:44Z, a day after the SDK itself
-  - '@anthropic-ai/claude-agent-sdk-win32-arm64@0.3.340'
+  # Late-published win32-arm64 binaries, a day or two after their SDK release. pnpm reads one entry per
+  # package name, so every version goes in this one entry. Remove 0.3.339 after 2026-12-11 15:00Z
+  # (published 2026-12-09 14:57Z) and 0.3.340 after 2026-12-12 01:45Z (published 2026-12-10 01:44Z),
+  # which a fresh install resolves the SDK to.
+  - '@anthropic-ai/claude-agent-sdk-win32-arm64@0.3.339 || 0.3.340'
 patchedDependencies:
   # TanStack/query#11230: cached data resolves the query resource synchronously so background refetches stop
   # re-suspending (focus loss in the composer and model search). The patch only reaches users because
