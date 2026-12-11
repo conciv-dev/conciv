@@ -3,7 +3,7 @@ import {Button, TruncatedText} from '@conciv/ui-kit-system'
 import {TRACE_INDENT, TRACE_LINE} from './trace-row.js'
 
 const ROW = `${TRACE_LINE} ${TRACE_INDENT}`
-const BUTTON = `flex-none pad-optical-2.25 rounded-sm text-sm font-medium leading-none font-sans trans-chip motion-reduce:transition-none disabled:opacity-60`
+const BUTTON = `flex-none pad-optical-2.25 rounded-sm text-sm font-medium leading-none font-sans motion-reduce:transition-none disabled:opacity-60`
 const HINT = 'text-cap-box flex-none text-2xs leading-none font-mono color-faint'
 const EXPLAINER = 'text-cap-box flex-1 min-w-0 truncate text-sm leading-normal font-sans color-muted'
 

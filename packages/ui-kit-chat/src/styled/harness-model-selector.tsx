@@ -79,7 +79,7 @@ const EFFORT_DEFAULT_NAME = 'Default'
 
 const PROMPT_FONT = 'font-mono text-md leading-chat'
 const PROMPT_SLOT = 'min-w-0 shrink-4 flex items-center gap-1.5 min-h-7 select-none'
-const PROMPT = `gap-1.5 min-w-0 min-h-7 overflow-hidden px-1.5 rounded-sm trans-bg hover:bg-active data-open:bg-active ${PROMPT_FONT}`
+const PROMPT = `gap-1.5 min-w-0 min-h-7 overflow-hidden px-1.5 rounded-sm hover:bg-active data-open:bg-active ${PROMPT_FONT}`
 const PROMPT_MODEL =
   'text-cap-box min-w-0 max-w-16 @narrow:max-w-32ch truncate color-faint anim-word-in tracking-tighter word-spacing-tight'
 const PROMPT_GLYPH = 'color-primary'
@@ -105,7 +105,7 @@ const GROUP_TRIGGER =
   'group flex w-full items-center pad-optical-2 text-base rounded-sm border-none bg-transparent text-start cursor-pointer select-none focus-ring trans-bg hover:bg-hover'
 const GROUP_CHEVRON =
   'icon-line block color-faint transition-transform duration-200 ease-expo group-data-open:rotate-90 motion-reduce:transition-none'
-const RETRY = 'flex w-full gap-1.5 pad-optical-2 rounded-sm text-base color-base trans-bg hover:bg-hover'
+const RETRY = 'w-full gap-1.5 pad-optical-2 rounded-sm text-base color-base hover:bg-hover'
 const RETRY_TEXT = 'text-cap-box flex-1 min-w-0 truncate text-start'
 const MESSAGE = 'py-2 px-2.5 text-sm color-muted'
 const ROW_BODY = 'flex flex-col flex-1 min-w-0'

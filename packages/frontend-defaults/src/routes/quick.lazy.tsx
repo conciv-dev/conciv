@@ -24,9 +24,9 @@ import {usePopOut} from '../shell/pop-out.js'
 import {Link} from '../lib/link.js'
 import {PluginSession} from '../shell/plugin-surfaces.js'
 
-const CLOSE = 'border-none text-xl leading-inherit size-8 rounded-sm trans-color-bg'
+const CLOSE = 'text-xl leading-inherit size-8 rounded-sm'
 
-const PANE_ACTION = 'color-faint text-xs leading-3.5 pad-optical-1.75 svg:icon-line rounded-lg border-0'
+const PANE_ACTION = 'text-xs leading-3.5 pad-optical-1.75 svg:icon-line rounded-lg border-0'
 
 export const Route = createLazyFileRoute('/quick')({component: QuickLayer})
 
