@@ -30,7 +30,7 @@ const CAPTURE =
   'grid place-items-center pad-optical-3.25 rounded-sm border border-dashed border-control font-mono text-xs color-base focus-ring'
 const MODIFIERS = 'flex items-center gap-1'
 const MODIFIER =
-  'inline-grid place-items-center min-w-8 pad-optical-1.75 rounded-sm bg-transparent border border-strong font-mono text-xs color-muted cursor-pointer trans-cbb focus-ring data-[state=on]:bg-primary data-[state=on]:border-primary data-[state=on]:color-inverted'
+  'inline-grid place-items-center min-w-8 pad-optical-1.75 rounded-sm bg-transparent border border-strong font-mono text-xs color-muted cursor-pointer trans-colors focus-ring data-[state=on]:bg-primary data-[state=on]:border-primary data-[state=on]:color-inverted'
 const WARNING = 'flex items-start gap-1.5 text-xs leading-snug color-warning'
 const ACTIONS = 'flex items-center justify-end gap-1.5'
 

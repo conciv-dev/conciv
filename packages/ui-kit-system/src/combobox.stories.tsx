@@ -10,7 +10,7 @@ export default meta
 type Story = StoryObj<typeof Combobox.Root>
 
 const CONTENT =
-  'p-1 border border-strong rounded-lg bg-base flex flex-col w-64 shadow-lg z-dropdown outline-none data-open:anim-combo'
+  'p-1 border border-strong rounded-lg bg-base flex flex-col w-64 shadow-lg z-dropdown outline-none data-open:anim-fade-in'
 const ITEM = 'flex items-center gap-2 py-1.5 px-2 rounded-sm color-base cursor-pointer data-highlighted:bg-active'
 
 function Demo() {

@@ -17,7 +17,9 @@ function detachEvents(events: RrwebEvent[]): RrwebEvent[] {
 const metaSize = z.object({width: z.number(), height: z.number()})
 const controllerTime = z.object({payload: z.number()})
 
-const NARROW_PLAYER_CSS = `@container (max-width: 520px) {
+const NARROW_PLAYER_WIDTH = '520px'
+
+const NARROW_PLAYER_CSS = `@container (max-width: ${NARROW_PLAYER_WIDTH}) {
   .rr-timeline {
     padding: 0 10px;
     gap: 6px;

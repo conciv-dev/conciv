@@ -31,7 +31,7 @@ Hairline geometry (`1px`/`1.5px` borders) stays px.
 1. **The conciv UnoCSS preset first** (`packages/uno-preset/src`). It already has `theme` (`colors`, `radius`, `font`,
    `ease`, `animation`), `motion.ts` (`anim-*` and `trans-*` shortcuts), `density.ts`, `typography.ts`, `effects.ts`,
    `shortcuts.ts`. If a shortcut or theme key already expresses the value (e.g. `trans-color-bg`, `trans-border`,
-   `trans-cbb`), use it; never re-spell it as an arbitrary value.
+   `trans-colors`), use it; never re-spell it as an arbitrary value.
 2. **Existing CSS tokens** in `packages/ui-kit-system/src/tokens.css` and the skin contract (`skin-contract.ts`,
    `skin-conciv.ts`, `skin-terminal.ts`): `--chat-space`, `--chat-text-micro`, `--chat-ease`, `--chat-ease-expo`,
    `--chat-radius-*`, `--chat-trace-gutter`, and the motion tokens added on `feat/page-agent-simulator`

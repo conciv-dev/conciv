@@ -316,7 +316,7 @@ export function SessionSelector(props: {
       <Combobox.Control class="inline-flex min-w-0 max-w-full">
         <Combobox.Trigger
           focusable
-          class="group text-xs leading-inherit color-muted border border-transparent rounded-pill bg-transparent inline-flex pad-optical-1.5 min-w-0 cursor-pointer trans-cbb items-center hover:color-base aria-disabled:opacity-55 aria-disabled:cursor-not-allowed max-w-full font-mono"
+          class="group text-xs leading-inherit color-muted border border-transparent rounded-pill bg-transparent inline-flex pad-optical-1.5 min-w-0 cursor-pointer trans-colors items-center hover:color-base aria-disabled:opacity-55 aria-disabled:cursor-not-allowed max-w-full font-mono"
           data-empty={canRename() ? undefined : ''}
           aria-label={`Session: ${triggerLabel()}`}
         >
@@ -335,7 +335,7 @@ export function SessionSelector(props: {
           ref={(element) => {
             content = element
           }}
-          class="p-1 optical-inset-2 border border-strong rounded-lg bg-base flex-col gap-1 max-h-90 w-70 hidden shadow-lg z-dropdown focus-visible:outline-none data-open:flex data-open:anim-combo"
+          class="p-1 optical-inset-2 border border-strong rounded-lg bg-base flex-col gap-1 max-h-90 w-70 hidden shadow-lg z-dropdown focus-visible:outline-none data-open:flex data-open:anim-fade-in"
         >
           <search role="search" class="border-b border-base flex flex-col">
             <div class="flex gap-1 items-center">

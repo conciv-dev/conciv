@@ -75,9 +75,9 @@ export const motion = {
   'anim-rise':
     'animate-rise animate-duration-320 animate-ease-expo animate-fill-mode-backwards motion-reduce:animate-none',
   'anim-show-delayed': 'animate-show animate-duration-0 animate-delay-[var(--chat-show-delay)] animate-fill-mode-both',
-  'anim-combo': 'animate-fade-in animate-duration-120 animate-ease-out motion-reduce:animate-none',
+  'anim-fade-in': 'animate-fade-in animate-duration-120 animate-ease-out motion-reduce:animate-none',
   'anim-compact': 'animate-spin animate-duration-850 motion-reduce:animate-none',
-  'anim-fab-ring':
+  'anim-ripple':
     'animate-ripple animate-duration-1600 animate-ease-out animate-iteration-count-infinite motion-reduce:animate-none',
   'anim-collapse-open': 'animate-collapse-open animate-duration-200 animate-ease-out motion-reduce:animate-none',
   'anim-collapse-closed':
@@ -94,7 +94,7 @@ export const motion = {
   'trans-border': transition({'border-color': QUICK}),
   'trans-chip': transition({'border-color': QUICK, 'background-color': QUICK}),
   'trans-color-bg': transition({color: QUICK, 'background-color': QUICK}),
-  'trans-cbb': transition({color: QUICK, 'border-color': QUICK, 'background-color': QUICK}),
+  'trans-colors': transition({color: QUICK, 'border-color': QUICK, 'background-color': QUICK}),
   'trans-op-rotate': transition({opacity: QUICK, rotate: QUICK}),
   'trans-press': `${transition({'background-color': QUICK, 'border-color': QUICK, color: QUICK, opacity: QUICK, transform: '160ms'})} motion-reduce:[transition-property:background-color,border-color,color,opacity]`,
 } satisfies StaticShortcutMap

@@ -4,6 +4,7 @@ export const zLayers = {
   'z-whiteboard': 'z-[-30]',
   'z-panel-side-ruler': 'z-[-20]',
   'z-drawer-pass-through-fill': 'z-[-10]',
+  'z-agent-mask': 'z-[-5]',
   'z-earlier-messages': 'z-[10]',
   'z-status-group': 'z-[20]',
   'z-quick-grabber': 'z-[30]',

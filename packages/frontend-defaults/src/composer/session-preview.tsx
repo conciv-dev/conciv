@@ -91,7 +91,7 @@ function PreviewBody(props: {target: PreviewTarget; input: () => HTMLElement | n
     ],
   })
   return (
-    <div class="flex flex-col h-90 min-h-0 anim-combo">
+    <div class="flex flex-col h-90 min-h-0 anim-fade-in">
       <header class="text-sm leading-inherit pad-optical-2.5 border-b border-base flex min-w-0 items-center">
         <Popover.Title class="text-cap-box color-base font-medium flex-1 min-w-0">
           <span class="sr-only">Preview of </span>

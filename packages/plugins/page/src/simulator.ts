@@ -8,7 +8,7 @@ import {
   AGENT_GRADIENT_TO,
   HINT_CLASS,
   HINT_SHOWN_CLASS,
-  MASK_CLASS,
+  MASK_LOOK,
   SHAKE_CLASS,
   SIMULATOR_CSS,
   VISIBLE_CLASS,
@@ -141,7 +141,7 @@ function interrupt<Key>(fibers: FiberMap.FiberMap<Key>, key: Key): void {
 function mountRun(options: {root: ParentNode; cursors: Cursors; onClick: () => void; log: BaseContext['log']}): Run {
   const style = document.createElement('style')
   style.textContent = SIMULATOR_CSS
-  const layer = div(MASK_CLASS)
+  const layer = div(MASK_LOOK)
   layer.setAttribute('role', 'status')
   layer.setAttribute('aria-label', 'Agent is using this page')
   for (const type of BLOCKED_EVENTS) layer.addEventListener(type, block)

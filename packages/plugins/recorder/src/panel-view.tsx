@@ -199,13 +199,11 @@ function LiveBadge(): JSX.Element {
     <div class="pad-optical-1.5 text-xs border border-base rounded-pill bg-hover flex select-none items-center">
       <span class="icon-line grid place-items-center">
         <span class="size-1.5 relative">
-          <span class="rounded-full bg-error inset-0 absolute anim-fab-ring" />
+          <span class="rounded-full bg-error inset-0 absolute anim-ripple" />
           <span class="rounded-full bg-error inset-0 absolute" />
         </span>
       </span>
-      <span class="text-cap-box color-base tracking-widest font-sans font-semibold [margin-inline-end:calc(var(--unx-tracking,0em)*-1)]">
-        LIVE
-      </span>
+      <span class="text-cap-box color-base tracking-widest font-sans font-semibold">LIVE</span>
     </div>
   )
 }

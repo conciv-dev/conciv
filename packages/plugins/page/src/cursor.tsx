@@ -63,7 +63,8 @@ function svgUrl(svg: string): string {
   return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`
 }
 
-export const MASK_CLASS = 'cv-sim-mask'
+const MASK_CLASS = 'cv-sim-mask'
+export const MASK_LOOK = `${MASK_CLASS} z-agent-mask`
 export const VISIBLE_CLASS = 'cv-sim-visible'
 const CURSOR_CLASS = 'cv-sim-cursor'
 const ARROW_CLASS = 'cv-sim-arrow'
@@ -86,7 +87,6 @@ export const SIMULATOR_CSS = `
 .${MASK_CLASS} {
   position: fixed;
   inset: 0;
-  z-index: -1;
   cursor: default;
   overflow: hidden;
   pointer-events: auto;

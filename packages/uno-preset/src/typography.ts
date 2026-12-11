@@ -53,7 +53,7 @@ export const typography = presetTypography({
     pre: {
       margin: '0.5rem 0',
       padding: '0.625rem 0.75rem',
-      'border-radius': '0.5625rem',
+      'border-radius': 'var(--radius-lg)',
       'font-size': '0.75rem',
       'line-height': '1.5',
     },
@@ -63,7 +63,7 @@ export const typography = presetTypography({
     code: {
       'background-color': skin(neutralColors.bg.active),
       padding: '1px 5px',
-      'border-radius': '5px',
+      'border-radius': 'var(--radius-sm)',
       'font-weight': '400',
       'overflow-wrap': 'anywhere',
     },

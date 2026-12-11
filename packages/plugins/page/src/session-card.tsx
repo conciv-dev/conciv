@@ -52,7 +52,7 @@ const HEAD_DOTS = 'flex gap-2 flex-none'
 const HEAD_TITLE = 'flex-initial min-w-9ch text-sm color-base leading-chat-gutter'
 const HEAD_COUNT = `hidden @sm:inline flex-none min-w-9ch text-end whitespace-nowrap font-mono text-xs color-faint tabular-nums ${CARD_HEADLINE_TEXT}`
 const HEAD_SPACER = 'flex-1 min-w-0 flex items-center max-h-1lh'
-const HEAD_URL = 'hidden @md:inline-flex anim-combo flex-1'
+const HEAD_URL = 'hidden @md:inline-flex anim-fade-in flex-1'
 const HEAD_STATE =
   'hidden @xs:grid flex-none min-w-9ch justify-items-end whitespace-nowrap font-mono text-xs leading-inherit'
 const HEAD_STATE_LIVE = 'text-cap-box color-primary'
@@ -92,7 +92,7 @@ const ROW_TARGET = `${TARGET} color-base`
 const ROW_TARGET_ERROR = `${TARGET} color-error`
 const ROW_TARGET_ABORTED = `${TARGET} color-faint`
 const ROW_TARGET_ACTIVE = `${TARGET} ${SHIMMER}`
-const ROW_VALUE = 'hidden @sm:inline-flex anim-combo min-w-0 leading-none'
+const ROW_VALUE = 'hidden @sm:inline-flex anim-fade-in min-w-0 leading-none'
 
 const RoutePayload = pageOperation('route').output.pick({href: true})
 

@@ -148,7 +148,7 @@ The preview is one ui-kit-system `Popover` per picker, not one per row and not a
 
 ### Motion
 
-- The kit Popover content already enters with `anim-pop` on `data-[state=open]`. Exit goes through Ark's presence (`lazyMount`/`unmountOnExit` with the `data-[state=closed]` exit animation), so it isn't hand-rolled. A content swap between rows crossfades with `anim-combo`. Every animation is off under reduced motion (the shortcuts already carry `motion-reduce`).
+- The kit Popover content already enters with `anim-pop` on `data-[state=open]`. Exit goes through Ark's presence (`lazyMount`/`unmountOnExit` with the `data-[state=closed]` exit animation), so it isn't hand-rolled. A content swap between rows crossfades with `anim-fade-in`. Every animation is off under reduced motion (the shortcuts already carry `motion-reduce`).
 
 ### Accessibility
 
