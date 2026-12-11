@@ -37,7 +37,7 @@ const FAB_LOCK_SLIDE =
 
 const FAB_BASE =
   'group relative w-max h-13 p-0.75 rounded-pill border color-primary text-xl leading-inherit cursor-pointer select-none touch-none pointer-events-auto inline-flex items-center font-sans [transition:transform_140ms_var(--chat-ease),box-shadow_140ms_var(--chat-ease)] animate-fab-in animate-duration-360 animate-ease-expo motion-reduce:animate-none focus-ring active:[transform:translateY(0)_scale(0.94)]'
-const FAB_RAISED = `border-base bg-base shadow-lg ${FAB_HOVER_LIFT} media-mouse:hover:[box-shadow:var(--chat-shadow-hover)]`
+const FAB_RAISED = `border-base bg-base shadow-lg ${FAB_HOVER_LIFT}`
 const FAB_BUSY = 'conciv-fab-busy absolute -inset-0.75 rounded-pill pointer-events-none'
 const FAB_ATTN = 'border-2 border-primary anim-ripple'
 const FAB_LOCK = `absolute -bottom-px size-5 inline-flex items-center justify-center color-warning pointer-events-none ${FAB_LOCK_SLIDE}`

@@ -74,6 +74,4 @@ export const DERIVED_TOKENS: Record<string, DerivedTokenDefinition> = {
     value: `${MIN_DELAY.ms}ms`,
     description: 'How long a loader waits before it shows, so work that settles sooner shows none.',
   },
-  'chat-shadow': {value: 'var(--chat-shadow-sm)', description: 'Resting elevation for a card or control.'},
-  'chat-shadow-hover': {value: 'var(--chat-shadow-lg)', description: 'Raised elevation for a hovered card or control.'},
 }

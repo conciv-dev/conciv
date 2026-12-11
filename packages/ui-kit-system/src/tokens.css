@@ -111,8 +111,6 @@
   --chat-success-focus: color-mix(in oklch, var(--chat-success) 40%, transparent);
   --chat-warn-focus: color-mix(in oklch, var(--chat-warn) 40%, transparent);
   --chat-show-delay: 300ms;
-  --chat-shadow: var(--chat-shadow-sm);
-  --chat-shadow-hover: var(--chat-shadow-lg);
 }
 
 .light {

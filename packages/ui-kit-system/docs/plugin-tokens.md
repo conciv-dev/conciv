@@ -74,8 +74,6 @@ The closed set: these 42 colors resolve under every skin and follow the active c
 | `--radius-xl` | Large control and large surface radius (`rounded-xl`). |
 | `--radius-pill` | Pill and avatar radius (`rounded-pill`). |
 | `--chat-show-delay` | How long a loader waits before it shows, so work that settles sooner shows none. |
-| `--chat-shadow` | Resting elevation for a card or control. |
-| `--chat-shadow-hover` | Raised elevation for a hovered card or control. |
 
 ## Stable utilities
 
