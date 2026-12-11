@@ -34,8 +34,7 @@ const ADDRESS = `${ADDRESS_FRAME} bg-hover outline-2 outline-solid outline-trans
 const ADDRESS_RENAMING = `${ADDRESS_FRAME} bg-secondary outline-focus`
 const RENAME_ROW = 'absolute inset-0 flex items-center min-w-0 text-md leading-inherit whitespace-nowrap'
 const RENAME_ROOT = 'contents'
-const RENAME_INPUT =
-  'flex-1 min-w-0 h-full bg-transparent border-none p-0 text-md leading-inherit color-base font-medium focus:outline-none shadow-none focus-visible:shadow-none'
+const RENAME_INPUT = 'flex-1 h-full text-md color-base font-medium'
 const RENAME_BUTTON = 'size-8 rounded-lg'
 const RENAME_ICON = 'size-4 block'
 const EMPTY = 'py-1.5 px-optical-inset text-md color-faint'

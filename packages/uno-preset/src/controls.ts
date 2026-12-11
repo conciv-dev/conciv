@@ -9,8 +9,6 @@ export const controls = {
   'grid-icon-body': 'grid grid-cols-[auto_minmax(0,1fr)] [&>:not([data-part=icon])]:col-start-2',
   'trans-toast':
     '[transition:translate_400ms_var(--chat-ease),scale_400ms_var(--chat-ease),opacity_240ms_var(--chat-ease),height_400ms_var(--chat-ease)]',
-  'underline-line': '[box-shadow:inset_0_-0.125rem_0_var(--chat-border-control)]',
-  'underline-accent': '[box-shadow:inset_0_-0.125rem_0_var(--chat-accent)]',
   'shadow-tooltip': 'shadow-sm',
   'grid-cols-label-value': 'grid-cols-[auto_minmax(0,1fr)]',
   'grid-rows-label-value': 'grid-rows-[auto_auto]',
