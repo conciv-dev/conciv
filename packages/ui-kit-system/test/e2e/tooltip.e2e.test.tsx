@@ -29,7 +29,7 @@ describe('the one tooltip waits when cold and not when warm', () => {
     )
   }
 
-  test('the person points at Copy and waits for its tooltip, moves on to Paste and it shows at once, and once the warm window is over Cut waits again, and closing a toolbar while one of its tooltips shows leaves the others working', async () => {
+  test('the person points at Copy and waits for its tooltip, moves on to Paste and it shows at once, and once the warm window is over Cut waits again, and closing a toolbar while one of its tooltips shows leaves the others working, and a mail toolbar open from the start shows its tooltip at its first trigger, follows the pointer to Archive, and closes when Archive is deleted under the pointer', async () => {
     onTestFinished(() => preferMotion('reduce'))
     await preferMotion('no-preference')
     const [toolbar, setToolbar] = createStore({open: true})
@@ -85,5 +85,35 @@ describe('the one tooltip waits when cold and not when warm', () => {
     await expect.element(tooltip).not.toBeInTheDocument()
     await userEvent.hover(button('Copy'))
     await expect.element(tooltip).toHaveTextContent('Copy the selection')
+
+    const [mail, setMail] = createStore({archivable: true})
+    render(() => (
+      <EnvironmentProvider>
+        <div
+          role="toolbar"
+          aria-label="Mail"
+          onKeyDown={(event) => {
+            if (event.key === 'Delete') setMail('archivable', false)
+          }}
+        >
+          <Tooltip.Root defaultOpen closeOnClick={false}>
+            <Tooltip.Trigger value="report">Report</Tooltip.Trigger>
+            <Show when={mail.archivable}>
+              <Tooltip.Trigger value="archive">Archive</Tooltip.Trigger>
+            </Show>
+            <Tooltip.Positioner>
+              <Tooltip.Content>Mail actions</Tooltip.Content>
+            </Tooltip.Positioner>
+          </Tooltip.Root>
+        </div>
+      </EnvironmentProvider>
+    ))
+    await expect.element(button('Report')).toHaveAccessibleDescription('Mail actions')
+    await userEvent.click(button('Report'))
+    await userEvent.hover(button('Archive'))
+    await expect.element(button('Archive')).toHaveAccessibleDescription('Mail actions')
+    await userEvent.keyboard('{Delete}')
+    await expect.element(button('Archive')).not.toBeInTheDocument()
+    await expect.element(tooltip).not.toBeInTheDocument()
   })
 })
