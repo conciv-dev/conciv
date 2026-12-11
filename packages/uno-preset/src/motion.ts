@@ -11,26 +11,12 @@ const QUICK = '120ms'
 
 const DRAWER_REST = 'translate3d(var(--drawer-translate-x,0),var(--drawer-translate-y,0),0)'
 
-const DRAWER_AWAY = {
-  bottom: 'translate3d(0,100%,0)',
-  top: 'translate3d(0,-100%,0)',
-  left: 'translate3d(-100%,0,0)',
-  right: 'translate3d(100%,0,0)',
-}
-
 const LOADER_SWEEPS = {
   a: {from: '0deg', to: '360deg'},
   b: {from: '0deg', to: '360deg'},
   c: {from: '180deg', to: '-180deg'},
   d: {from: '270deg', to: '630deg'},
 }
-
-const drawerKeyframes = Object.fromEntries(
-  Object.entries(DRAWER_AWAY).flatMap(([side, away]) => [
-    [`drawer-in-${side}`, `{from{transform:${away}}to{transform:${DRAWER_REST}}}`],
-    [`drawer-out-${side}`, `{from{transform:${DRAWER_REST}}to{transform:${away}}}`],
-  ]),
-)
 
 const loaderKeyframes = Object.fromEntries(
   Object.entries(LOADER_SWEEPS).map(([arc, sweep]) => [
@@ -64,7 +50,8 @@ export const animation = {
     'fab-in': '{from{opacity:0;transform:scale(0.9)}to{opacity:1;transform:scale(1)}}',
     'pin-input-shake':
       '{0%,100%{transform:translateX(0)}20%{transform:translateX(-6px)}40%{transform:translateX(5px)}60%{transform:translateX(-3px)}80%{transform:translateX(2px)}}',
-    ...drawerKeyframes,
+    'drawer-in': `{from{transform:var(--drawer-away)}to{transform:${DRAWER_REST}}}`,
+    'drawer-out': `{from{transform:${DRAWER_REST}}to{transform:var(--drawer-away)}}`,
     'loader-breathe': '{0%,100%{transform:scale(1)}50%{transform:scale(1.02)}}',
     ...loaderKeyframes,
   },

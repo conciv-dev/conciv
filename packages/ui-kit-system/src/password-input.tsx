@@ -6,7 +6,7 @@ import EyeOff from 'lucide-solid/icons/eye-off'
 import {useMachine} from './agent/use-machine.js'
 import * as passwordField from './machines/password-field/password-field.js'
 import {ClipboardCopyButton} from './clipboard-copy-button.js'
-import {INPUT_FRAME} from './input-frame.js'
+import {INPUT_FRAME} from './input-classes.js'
 import {TooltipIconButton} from './tooltip-icon-button.js'
 
 const INPUT =

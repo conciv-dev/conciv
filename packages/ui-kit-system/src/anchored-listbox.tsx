@@ -14,7 +14,7 @@ import {
   LIST_PANEL_ITEM_DESCRIPTION,
   LIST_PANEL_ITEM_LABEL,
   LIST_PANEL_MESSAGE,
-} from './list-panel.js'
+} from './popup-classes.js'
 import {Popover} from './popover.js'
 
 declare module 'solid-js' {

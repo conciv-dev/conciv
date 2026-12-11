@@ -16,7 +16,7 @@ export type ClipboardCopyTooltips = {idle: string; copied: string; failed: strin
 
 const DEFAULT_TOOLTIPS: ClipboardCopyTooltips = {idle: 'Copy', copied: 'Copied', failed: 'Copy failed'}
 
-const ICON = 'size-3.5 block'
+const ICON = 'size-3.5'
 
 export type ClipboardCopyButtonProps = {
   tooltips?: Partial<ClipboardCopyTooltips>

@@ -56,7 +56,7 @@ export {
   LIST_PANEL_ITEM_DESCRIPTION,
   LIST_PANEL_ITEM_LABEL,
   LIST_PANEL_MESSAGE,
-} from './list-panel.js'
+} from './popup-classes.js'
 export {AnchoredListbox, type AnchoredListboxHandle, type AnchoredListboxRect} from './anchored-listbox.js'
 export {Popover, usePopover, type PopoverApi, type PopoverMachine} from './popover.js'
 export {Listbox} from './listbox.js'

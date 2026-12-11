@@ -6,7 +6,7 @@ import * as numberInput from '@zag-js/number-input'
 import ChevronDown from 'lucide-solid/icons/chevron-down'
 import ChevronUp from 'lucide-solid/icons/chevron-up'
 import {useMachine, type CommitDetails} from './agent/use-machine.js'
-import {INPUT_FRAME} from './input-frame.js'
+import {INPUT_FRAME} from './input-classes.js'
 import {nativeFocusPart} from './native-focus.js'
 
 const ROOT = 'inline-flex min-w-0'

@@ -1,15 +1,15 @@
 import {createMemo, For, Show, splitProps, type JSX} from 'solid-js'
 import {createStore} from 'solid-js/store'
-import {useFieldContext} from '@ark-ui/solid/field'
 import {createListCollection} from '@ark-ui/solid/combobox'
-import {Combobox} from './combobox.js'
+import {useFieldContext} from '@ark-ui/solid/field'
 import {useFilter} from '@ark-ui/solid/locale'
 import Check from 'lucide-solid/icons/check'
 import ChevronsUpDown from 'lucide-solid/icons/chevrons-up-down'
-import {OPEN_POPUP_ANIMATION} from './control-classes.js'
-import {INPUT_FRAME} from './input-frame.js'
 import type {ChangeDetails} from './agent/use-machine.js'
 import {CAP_TEXT} from './cap-text.js'
+import {Combobox} from './combobox.js'
+import {INPUT_FRAME} from './input-classes.js'
+import {OPTION_ITEM, OPTION_LIST} from './popup-classes.js'
 
 const ROOT = 'min-w-0'
 const CONTROL = `${INPUT_FRAME} w-full min-w-48`
@@ -17,9 +17,7 @@ const INPUT =
   'flex-1 w-full min-w-0 bg-transparent border-none pad-optical-1.5 text-inherit font-inherit-all focus-visible:outline-none placeholder:color-faint read-only:cursor-default'
 const TRIGGER =
   'flex items-center justify-center shrink-0 pad-optical-1.5 svg:icon-line bg-transparent border-none color-faint cursor-pointer hover:color-base disabled:cursor-not-allowed'
-const CONTENT = `hidden data-open:flex ${OPEN_POPUP_ANIMATION} flex-col gap-0.5 z-dropdown min-w-$reference-width max-h-60 overflow-y-auto rounded-lg bg-base color-base border border-base shadow-lg p-1 text-sm optical-inset-2 font-sans focus-visible:outline-none`
-const ITEM =
-  'flex items-center justify-between pad-optical-2 svg:icon-line rounded-sm text-sm color-base cursor-pointer select-none data-highlighted:bg-active data-highlighted:color-base data-disabled:opacity-50 data-disabled:cursor-not-allowed'
+const ITEM = `${OPTION_ITEM} color-base`
 const META = 'text-cap-box font-mono text-xs color-faint'
 const EMPTY = 'py-2 px-optical-inset text-xs color-faint'
 
@@ -84,7 +82,7 @@ export function ComboboxSelect(props: ComboboxSelectProps): JSX.Element {
         </Combobox.Trigger>
       </Combobox.Control>
       <Combobox.Positioner>
-        <Combobox.Content class={CONTENT}>
+        <Combobox.Content class={OPTION_LIST}>
           <Combobox.Empty class={EMPTY}>{local.emptyText ?? 'No matches'}</Combobox.Empty>
           <For each={collection().items}>
             {(item) => (

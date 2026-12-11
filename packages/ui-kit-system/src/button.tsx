@@ -18,6 +18,8 @@ export type ButtonVariant =
   | 'plain'
 export type ButtonSize = 'xs' | 'sm' | 'md' | 'lg' | 'bare' | 'none'
 
+const PADDED_SIZE = 'font-sans svg:icon-line'
+
 export const buttonClass = cva(
   'inline-flex items-center justify-center focus-ring svg:block svg:shrink-0 cursor-pointer trans-press border border-solid disabled:opacity-50 disabled:cursor-not-allowed press-scale',
   {
@@ -36,10 +38,10 @@ export const buttonClass = cva(
         plain: 'border-transparent bg-transparent',
       },
       size: {
-        xs: 'font-sans text-xs leading-4 rounded-sm pad-optical-1 svg:icon-line',
-        sm: 'font-sans text-xs leading-5 rounded-sm pad-optical-1 svg:icon-line',
-        md: 'font-sans text-sm leading-5 rounded-lg pad-optical-1.5 svg:icon-line',
-        lg: 'font-sans text-sm leading-5 rounded-lg pad-optical-2.25 svg:icon-line',
+        xs: `${PADDED_SIZE} text-xs leading-4 rounded-sm pad-optical-1`,
+        sm: `${PADDED_SIZE} text-xs leading-5 rounded-sm pad-optical-1`,
+        md: `${PADDED_SIZE} text-sm leading-5 rounded-lg pad-optical-1.5`,
+        lg: `${PADDED_SIZE} text-sm leading-5 rounded-lg pad-optical-2.25`,
         bare: 'font-sans gap-1.5 text-xs p-0',
         none: '',
       },

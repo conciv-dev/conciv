@@ -4,14 +4,11 @@ import * as menu from '@zag-js/menu'
 import {useMachine, type ChangeDetails} from './agent/use-machine.js'
 import {nativeFocusPart} from './native-focus.js'
 import {CAP_TEXT, CapText} from './cap-text.js'
-import {OPEN_POPUP_ANIMATION} from './control-classes.js'
-import {LIST_PANEL, LIST_PANEL_GROUP_LABEL, LIST_PANEL_ITEM} from './list-panel.js'
+import {LIST_ITEM_STATES, LIST_PANEL_GROUP_LABEL, LIST_PANEL_ITEM, MENU_LIST} from './popup-classes.js'
 
 const POSITIONER = 'flex flex-col'
-const CONTENT = `hidden data-open:flex flex-col min-h-0 ${OPEN_POPUP_ANIMATION} ${LIST_PANEL}`
-const ITEM = `${LIST_PANEL_ITEM} data-highlighted:bg-active data-highlighted:color-base data-disabled:opacity-50 data-disabled:cursor-not-allowed`
+const ITEM = `${LIST_PANEL_ITEM} ${LIST_ITEM_STATES}`
 const ITEM_INDICATOR = 'ms-auto hidden data-checked:inline-flex color-primary'
-const ITEM_GROUP_LABEL = LIST_PANEL_GROUP_LABEL
 const SEPARATOR = 'box-content h-px py-1 m-0 border-0 bg-clip-content bg-active'
 
 const Trigger = nativeFocusPart(Ark.Trigger, 'button')
@@ -39,7 +36,7 @@ function Positioner(props: ComponentProps<typeof Ark.Positioner>) {
 
 function Content(props: ComponentProps<typeof Ark.Content>) {
   const [local, rest] = splitProps(props, ['class'])
-  return <Ark.Content {...rest} class={[CONTENT, local.class].filter(Boolean).join(' ')} />
+  return <Ark.Content {...rest} class={[MENU_LIST, local.class].filter(Boolean).join(' ')} />
 }
 
 function Item(props: ComponentProps<typeof Ark.Item>) {
@@ -73,7 +70,7 @@ function ItemIndicator(props: ComponentProps<typeof Ark.ItemIndicator>) {
 
 function ItemGroupLabel(props: ComponentProps<typeof Ark.ItemGroupLabel>) {
   const [local, rest] = splitProps(props, ['class'])
-  return <Ark.ItemGroupLabel {...rest} class={[ITEM_GROUP_LABEL, local.class].filter(Boolean).join(' ')} />
+  return <Ark.ItemGroupLabel {...rest} class={[LIST_PANEL_GROUP_LABEL, local.class].filter(Boolean).join(' ')} />
 }
 
 function Separator(props: ComponentProps<typeof Ark.Separator>) {

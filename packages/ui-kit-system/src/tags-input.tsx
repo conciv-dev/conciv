@@ -2,10 +2,10 @@ import {createMemo, For, Show, splitProps, type JSX} from 'solid-js'
 import {useFieldContext} from '@ark-ui/solid/field'
 import {TagsInput as Ark, type TagsInputValueChangeDetails} from '@ark-ui/solid/tags-input'
 import * as tagsInput from '@zag-js/tags-input'
-import {useMachine, type ChangeDetails} from './agent/use-machine.js'
-import {nativeFocusPart} from './native-focus.js'
 import X from 'lucide-solid/icons/x'
-import {INPUT_FRAME} from './input-frame.js'
+import {useMachine, type ChangeDetails} from './agent/use-machine.js'
+import {INPUT_FRAME} from './input-classes.js'
+import {nativeFocusPart} from './native-focus.js'
 import {TooltipIconButton} from './tooltip-icon-button.js'
 
 const Input = nativeFocusPart(Ark.Input, 'input')

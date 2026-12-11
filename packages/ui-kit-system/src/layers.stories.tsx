@@ -62,7 +62,7 @@ function OverModals() {
   const [state, setState] = createStore<{surface: Surface}>({surface: 'none'})
   const toaster = createToaster({placement: 'bottom-end'})
   const done = () => setState('surface', 'none')
-  const closes = (open: boolean) => {
+  const doneWhenClosed = (open: boolean) => {
     if (!open) done()
   }
   return (
@@ -71,12 +71,12 @@ function OverModals() {
       <Button onClick={() => setState('surface', 'drawer')}>Open run output</Button>
       <Switch>
         <Match when={state.surface === 'dialog'}>
-          <Dialog title="Settings" open onOpenChange={closes}>
+          <Dialog title="Settings" open onOpenChange={doneWhenClosed}>
             <Controls saved="Settings saved" toaster={toaster} done={done} />
           </Dialog>
         </Match>
         <Match when={state.surface === 'drawer'}>
-          <Drawer title="Run output" open onOpenChange={closes}>
+          <Drawer title="Run output" open onOpenChange={doneWhenClosed}>
             <Controls saved="Run output saved" toaster={toaster} done={done} />
           </Drawer>
         </Match>
@@ -88,7 +88,7 @@ function OverModals() {
 
 function paintsOnTop(element: Element): boolean {
   const {left, top, width, height} = element.getBoundingClientRect()
-  return element.contains(document.elementFromPoint(left + width / 2, top + height / 2))
+  return element.contains(element.ownerDocument.elementFromPoint(left + width / 2, top + height / 2))
 }
 
 async function openEveryLayer(surface: HTMLElement, saved: string): Promise<void> {
@@ -119,6 +119,7 @@ export const OverDialogAndDrawer: Story = {
     const dialog = await page.findByRole('dialog', {name: 'Settings'})
     await openEveryLayer(dialog, 'Settings saved')
     await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(page.queryByRole('listbox', {name: 'Language'})).toBeNull())
     await userEvent.click(within(dialog).getByRole('button', {name: 'Done'}))
     await waitFor(() => expect(page.queryByRole('dialog', {name: 'Settings'})).toBeNull())
 

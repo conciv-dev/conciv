@@ -23,38 +23,39 @@ import * as zagDrawer from '@zag-js/drawer'
 import {getActiveElement, whenNode} from '@zag-js/dom-query'
 import {useEnvironmentContext} from '@ark-ui/solid/environment'
 import {mergeProps as mergePartProps, normalizeProps} from '@zag-js/solid'
-import {useMachine, type ChangeDetails} from './agent/use-machine.js'
 import X from 'lucide-solid/icons/x'
+import {useMachine, type ChangeDetails} from './agent/use-machine.js'
 import {Button} from './button.js'
-import {HIDDEN_ATTRIBUTE_HIDES} from './control-classes.js'
 import {LayerPortal} from './layer-portal.js'
+import {MODAL_BODY, MODAL_HEADER, MODAL_TITLE} from './modal-classes.js'
 
-const TOP_LAYER = 'z-drawer-content'
 const DRAWER_CURVE = '[--drawer-curve:cubic-bezier(0.32,0.72,0,1)]'
 const PLACE = {page: 'fixed', contained: 'absolute'}
-const BACKDROP = `inset-0 z-drawer-backdrop ${HIDDEN_ATTRIBUTE_HIDES} bg-backdrop ${DRAWER_CURVE} data-open:animate-fade-in data-open:animate-duration-500 data-open:animate-ease-[var(--drawer-curve)] data-open:motion-reduce:animate-none data-closed:animate-fade-out data-closed:animate-duration-300 data-closed:animate-ease-in-out data-closed:animate-fill-mode-forwards data-closed:motion-reduce:animate-none`
-const POSITIONER = `inset-0 ${TOP_LAYER} flex ${HIDDEN_ATTRIBUTE_HIDES} pointer-events-none items-end justify-center data-[swipe-direction=up]:items-start data-[swipe-direction=left]:items-stretch data-[swipe-direction=left]:justify-start data-[swipe-direction=right]:items-stretch data-[swipe-direction=right]:justify-end`
-const CONTENT = `relative flex ${HIDDEN_ATTRIBUTE_HIDES} pointer-events-auto flex-col min-h-0 min-w-0 bg-base color-base font-sans font-normal text-sm leading-normal border-base data-[pass-through]:border-strong data-[pass-through]:isolate data-[pass-through]:before:content-empty data-[pass-through]:before:absolute data-[pass-through]:before:inset-0 data-[pass-through]:before:z-drawer-pass-through-fill data-[pass-through]:before:rounded-inherit data-[pass-through]:before:bg-hover data-[pass-through]:before:pointer-events-none shadow-lg focus-visible:outline-none ${DRAWER_CURVE} transition-transform duration-500 ease-[var(--drawer-curve)] motion-reduce:transition-none after:content-empty after:absolute after:bg-inherit after:pointer-events-none`
+const OPEN_MOTION =
+  'data-open:animate-duration-500 data-open:animate-ease-[var(--drawer-curve)] data-open:motion-reduce:animate-none'
+const CLOSE_MOTION =
+  'data-closed:animate-duration-300 data-closed:animate-ease-in-out data-closed:animate-fill-mode-forwards data-closed:motion-reduce:animate-none'
+const BACKDROP = `inset-0 z-drawer-backdrop [&[hidden]]:hidden bg-backdrop ${DRAWER_CURVE} data-open:animate-fade-in data-closed:animate-fade-out ${OPEN_MOTION} ${CLOSE_MOTION}`
+const POSITIONER = `inset-0 z-drawer-content flex [&[hidden]]:hidden pointer-events-none items-end justify-center data-[swipe-direction=up]:items-start data-[swipe-direction=left]:items-stretch data-[swipe-direction=left]:justify-start data-[swipe-direction=right]:items-stretch data-[swipe-direction=right]:justify-end`
+const CONTENT = `relative flex [&[hidden]]:hidden pointer-events-auto flex-col min-h-0 min-w-0 bg-base color-base font-sans font-normal text-sm leading-normal border-base data-[pass-through]:border-strong data-[pass-through]:isolate data-[pass-through]:before:content-empty data-[pass-through]:before:absolute data-[pass-through]:before:inset-0 data-[pass-through]:before:z-drawer-pass-through-fill data-[pass-through]:before:rounded-inherit data-[pass-through]:before:bg-hover data-[pass-through]:before:pointer-events-none shadow-lg focus-visible:outline-none ${DRAWER_CURVE} data-open:animate-drawer-in data-closed:animate-drawer-out ${OPEN_MOTION} ${CLOSE_MOTION} transition-transform duration-500 ease-[var(--drawer-curve)] motion-reduce:transition-none after:content-empty after:absolute after:bg-inherit after:pointer-events-none`
 const BOTTOM =
-  'data-[swipe-direction=down]:w-full data-[swipe-direction=down]:h-full data-[swipe-direction=down]:max-h-96% data-[swipe-direction=down]:border-t data-[swipe-direction=down]:[padding-block-end:max(0px,var(--drawer-translate-y))] data-[swipe-direction=down]:rounded-t-xl data-[swipe-direction=down]:after:inset-x-0 data-[swipe-direction=down]:after:top-full data-[swipe-direction=down]:after:h-12 data-[swipe-direction=down]:data-open:animate-drawer-in-bottom data-[swipe-direction=down]:data-open:animate-duration-500 data-[swipe-direction=down]:data-open:animate-ease-[var(--drawer-curve)] data-[swipe-direction=down]:data-open:motion-reduce:animate-none data-[swipe-direction=down]:data-closed:animate-drawer-out-bottom data-[swipe-direction=down]:data-closed:animate-duration-300 data-[swipe-direction=down]:data-closed:animate-ease-in-out data-[swipe-direction=down]:data-closed:animate-fill-mode-forwards data-[swipe-direction=down]:data-closed:motion-reduce:animate-none'
+  'data-[swipe-direction=down]:w-full data-[swipe-direction=down]:h-full data-[swipe-direction=down]:max-h-96% data-[swipe-direction=down]:border-t data-[swipe-direction=down]:[padding-block-end:max(0px,var(--drawer-translate-y))] data-[swipe-direction=down]:rounded-t-xl data-[swipe-direction=down]:after:inset-x-0 data-[swipe-direction=down]:after:top-full data-[swipe-direction=down]:after:h-12 data-[swipe-direction=down]:[--drawer-away:translate3d(0,100%,0)]'
 const TOP =
-  'data-[swipe-direction=up]:w-full data-[swipe-direction=up]:h-full data-[swipe-direction=up]:max-h-96% data-[swipe-direction=up]:border-b data-[swipe-direction=up]:rounded-b-xl data-[swipe-direction=up]:after:inset-x-0 data-[swipe-direction=up]:after:bottom-full data-[swipe-direction=up]:after:h-12 data-[swipe-direction=up]:data-open:animate-drawer-in-top data-[swipe-direction=up]:data-open:animate-duration-500 data-[swipe-direction=up]:data-open:animate-ease-[var(--drawer-curve)] data-[swipe-direction=up]:data-open:motion-reduce:animate-none data-[swipe-direction=up]:data-closed:animate-drawer-out-top data-[swipe-direction=up]:data-closed:animate-duration-300 data-[swipe-direction=up]:data-closed:animate-ease-in-out data-[swipe-direction=up]:data-closed:animate-fill-mode-forwards data-[swipe-direction=up]:data-closed:motion-reduce:animate-none [&>[data-part=grabber]]:data-[swipe-direction=up]:items-start'
+  'data-[swipe-direction=up]:w-full data-[swipe-direction=up]:h-full data-[swipe-direction=up]:max-h-96% data-[swipe-direction=up]:border-b data-[swipe-direction=up]:rounded-b-xl data-[swipe-direction=up]:after:inset-x-0 data-[swipe-direction=up]:after:bottom-full data-[swipe-direction=up]:after:h-12 data-[swipe-direction=up]:[--drawer-away:translate3d(0,-100%,0)] [&>[data-part=grabber]]:data-[swipe-direction=up]:items-start'
 const LEFT =
-  'data-[swipe-direction=left]:w-full data-[swipe-direction=left]:max-w-100 data-[swipe-direction=left]:border-r data-[swipe-direction=left]:rounded-r-xl data-[swipe-direction=left]:after:inset-y-0 data-[swipe-direction=left]:after:right-full data-[swipe-direction=left]:after:w-12 data-[swipe-direction=left]:data-open:animate-drawer-in-left data-[swipe-direction=left]:data-open:animate-duration-500 data-[swipe-direction=left]:data-open:animate-ease-[var(--drawer-curve)] data-[swipe-direction=left]:data-open:motion-reduce:animate-none data-[swipe-direction=left]:data-closed:animate-drawer-out-left data-[swipe-direction=left]:data-closed:animate-duration-300 data-[swipe-direction=left]:data-closed:animate-ease-in-out data-[swipe-direction=left]:data-closed:animate-fill-mode-forwards data-[swipe-direction=left]:data-closed:motion-reduce:animate-none'
+  'data-[swipe-direction=left]:w-full data-[swipe-direction=left]:max-w-100 data-[swipe-direction=left]:border-r data-[swipe-direction=left]:rounded-r-xl data-[swipe-direction=left]:after:inset-y-0 data-[swipe-direction=left]:after:right-full data-[swipe-direction=left]:after:w-12 data-[swipe-direction=left]:[--drawer-away:translate3d(-100%,0,0)]'
 const RIGHT =
-  'data-[swipe-direction=right]:w-full data-[swipe-direction=right]:max-w-100 data-[swipe-direction=right]:border-l data-[swipe-direction=right]:rounded-l-xl data-[swipe-direction=right]:after:inset-y-0 data-[swipe-direction=right]:after:left-full data-[swipe-direction=right]:after:w-12 data-[swipe-direction=right]:data-open:animate-drawer-in-right data-[swipe-direction=right]:data-open:animate-duration-500 data-[swipe-direction=right]:data-open:animate-ease-[var(--drawer-curve)] data-[swipe-direction=right]:data-open:motion-reduce:animate-none data-[swipe-direction=right]:data-closed:animate-drawer-out-right data-[swipe-direction=right]:data-closed:animate-duration-300 data-[swipe-direction=right]:data-closed:animate-ease-in-out data-[swipe-direction=right]:data-closed:animate-fill-mode-forwards data-[swipe-direction=right]:data-closed:motion-reduce:animate-none'
+  'data-[swipe-direction=right]:w-full data-[swipe-direction=right]:max-w-100 data-[swipe-direction=right]:border-l data-[swipe-direction=right]:rounded-l-xl data-[swipe-direction=right]:after:inset-y-0 data-[swipe-direction=right]:after:left-full data-[swipe-direction=right]:after:w-12 data-[swipe-direction=right]:[--drawer-away:translate3d(100%,0,0)]'
 const GRABBER =
   'group shrink-0 flex justify-center items-end h-3 cursor-grab active:cursor-grabbing touch-none select-none'
 const GRABBER_INDICATOR = 'w-10 h-1 rounded-pill bg-active color-faint trans-bg group-hover:bg-current'
 const SWIPE_AREA =
   'z-drawer-backdrop data-[swipe-direction=up]:inset-x-0 data-[swipe-direction=up]:bottom-0 data-[swipe-direction=up]:h-6 data-[swipe-direction=down]:inset-x-0 data-[swipe-direction=down]:top-0 data-[swipe-direction=down]:h-6 data-[swipe-direction=left]:inset-y-0 data-[swipe-direction=left]:right-0 data-[swipe-direction=left]:w-6 data-[swipe-direction=right]:inset-y-0 data-[swipe-direction=right]:left-0 data-[swipe-direction=right]:w-6'
 const INDENT_BACKGROUND = 'absolute inset-0 bg-backdrop'
-const INDENT = `relative bg-base origin-top will-change-transform transition-[transform,border-radius] [transition-duration:calc(400ms*(1-clamp(0,calc(var(--drawer-swipe-progress,0)*100000),1))),calc(250ms*(1-clamp(0,calc(var(--drawer-swipe-progress,0)*100000),1)))] data-[active]:[transform:scale(calc(0.97+(0.03*var(--drawer-swipe-progress,0))))_translateY(calc(0.5rem*(1-var(--drawer-swipe-progress,0))))] data-[active]:[border-start-start-radius:calc(var(--radius-xl)*(1-var(--drawer-swipe-progress,0)))] data-[active]:[border-start-end-radius:calc(var(--radius-xl)*(1-var(--drawer-swipe-progress,0)))] ${DRAWER_CURVE} ease-[var(--drawer-curve)] motion-reduce:transition-none`
-const HEADER = 'shrink-0 px-4 pt-4 [[data-part=grabber]+&]:pt-2 flex items-center gap-2'
-const TITLE = 'color-base text-xs font-semibold m-0 flex-1 min-w-0'
+const INDENT = `relative bg-base origin-top will-change-transform transition-[transform,border-radius] [--drawer-at-rest:calc(1-clamp(0,calc(var(--drawer-swipe-progress,0)*100000),1))] [transition-duration:calc(400ms*var(--drawer-at-rest)),calc(250ms*var(--drawer-at-rest))] data-[active]:[transform:scale(calc(0.97+(0.03*var(--drawer-swipe-progress,0))))_translateY(calc(0.5rem*(1-var(--drawer-swipe-progress,0))))] data-[active]:[border-start-start-radius:calc(var(--radius-xl)*(1-var(--drawer-swipe-progress,0)))] data-[active]:[border-start-end-radius:calc(var(--radius-xl)*(1-var(--drawer-swipe-progress,0)))] ${DRAWER_CURVE} ease-[var(--drawer-curve)] motion-reduce:transition-none`
+const HEADER = `${MODAL_HEADER} [[data-part=grabber]+&]:pt-2`
 const DESCRIPTION = 'color-muted text-xs m-0'
-const BODY =
-  'flex-1 min-h-0 min-w-0 p-4 [[data-part=grabber]+&]:pt-2 [[data-part=header]+&]:pt-2 overflow-x-auto overflow-y-auto overscroll-contain'
+const BODY = `${MODAL_BODY} [[data-part=grabber]+&]:pt-2 [[data-part=header]+&]:pt-2 overscroll-contain`
 const SWIPE_DIRECTION = {bottom: 'down', top: 'up', start: 'start', end: 'end'} as const
 
 type Placement = keyof typeof SWIPE_DIRECTION
@@ -197,7 +198,7 @@ function Header(props: ComponentProps<'div'>): JSX.Element {
 
 function Title(props: ComponentProps<typeof Ark.Title>): JSX.Element {
   const [local, rest] = splitProps(props, ['class'])
-  return <Ark.Title {...rest} class={`${TITLE}  ${local.class ?? ''}`} />
+  return <Ark.Title {...rest} class={`${MODAL_TITLE}  ${local.class ?? ''}`} />
 }
 
 function Description(props: ComponentProps<typeof Ark.Description>): JSX.Element {

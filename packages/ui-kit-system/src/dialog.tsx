@@ -5,17 +5,14 @@ import X from 'lucide-solid/icons/x'
 import {useMachine, type ChangeDetails} from './agent/use-machine.js'
 import {Button} from './button.js'
 import {LayerPortal} from './layer-portal.js'
+import {MODAL_BODY, MODAL_HEADER, MODAL_TITLE} from './modal-classes.js'
 
-const TOP_LAYER = 'z-modal-content'
-const LAYER = `fixed ${TOP_LAYER}`
+const LAYER = 'fixed z-modal-content'
 const BACKDROP =
   'fixed inset-0 z-modal-backdrop bg-backdrop data-open:animate-fade-in data-open:animate-duration-180 data-open:animate-ease-out data-open:motion-reduce:animate-none data-closed:animate-fade-out data-closed:animate-duration-120 data-closed:animate-ease-out data-closed:animate-fill-mode-forwards data-closed:motion-reduce:animate-none'
-const POSITIONER = `fixed inset-0 ${TOP_LAYER} flex items-start justify-center p-4 overflow-y-auto`
+const POSITIONER = 'fixed inset-0 z-modal-content flex items-start justify-center p-4 overflow-y-auto'
 const CONTENT_BASE = `my-auto max-w-viewport-inset rounded-xl bg-base color-base font-sans font-normal text-sm leading-normal border border-base shadow-lg overflow-hidden focus-visible:outline-none data-open:anim-presence-in data-closed:anim-presence-out`
 const SHELL = 'flex flex-col min-h-0 max-h-[calc(100dvh-2rem)]'
-const HEADER = 'shrink-0 px-4 pt-4 flex items-center gap-2'
-const TITLE = 'color-base text-xs font-semibold m-0 flex-1 min-w-0'
-const BODY = 'flex-1 min-h-0 min-w-0 p-4 overflow-x-auto overflow-y-auto'
 const FOOTER = 'shrink-0 px-4 pb-4'
 const CONTENT_SIZE = {
   md: 'w-90',
@@ -64,17 +61,17 @@ function Content(props: ComponentProps<typeof Ark.Content> & {size?: 'md' | 'lg'
 
 function Header(props: ComponentProps<'div'>): JSX.Element {
   const [local, rest] = splitProps(props, ['class'])
-  return <div {...rest} class={`${HEADER}  ${local.class ?? ''}`} />
+  return <div {...rest} class={`${MODAL_HEADER}  ${local.class ?? ''}`} />
 }
 
 function Title(props: ComponentProps<typeof Ark.Title>): JSX.Element {
   const [local, rest] = splitProps(props, ['class'])
-  return <Ark.Title {...rest} class={`${TITLE}  ${local.class ?? ''}`} />
+  return <Ark.Title {...rest} class={`${MODAL_TITLE}  ${local.class ?? ''}`} />
 }
 
 function Body(props: ComponentProps<'div'>): JSX.Element {
   const [local, rest] = splitProps(props, ['class'])
-  return <div {...rest} class={`${BODY}  ${local.class ?? ''}`} />
+  return <div {...rest} class={`${MODAL_BODY}  ${local.class ?? ''}`} />
 }
 
 function Footer(props: ComponentProps<'div'>): JSX.Element {

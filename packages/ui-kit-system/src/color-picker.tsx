@@ -2,11 +2,11 @@ import {createMemo, For, Show, splitProps, type JSX} from 'solid-js'
 import {useFieldContext} from '@ark-ui/solid/field'
 import {ColorPicker as Ark, parseColor} from '@ark-ui/solid/color-picker'
 import * as colorPicker from '@zag-js/color-picker'
-import {useMachine, type ChangeDetails, type CommitDetails} from './agent/use-machine.js'
-import {nativeFocusPart} from './native-focus.js'
 import Check from 'lucide-solid/icons/check'
-import {OPEN_POPUP_ANIMATION} from './control-classes.js'
-import {INPUT_FRAME} from './input-frame.js'
+import {useMachine, type ChangeDetails, type CommitDetails} from './agent/use-machine.js'
+import {INPUT_FRAME} from './input-classes.js'
+import {nativeFocusPart} from './native-focus.js'
+import {POPUP_OPEN_STATE, POPUP_SURFACE} from './popup-classes.js'
 
 const Trigger = nativeFocusPart(Ark.Trigger, 'button')
 const AreaThumb = nativeFocusPart(Ark.AreaThumb, 'div')
@@ -25,11 +25,11 @@ const PRESETS = 'flex flex-wrap items-center gap-1.5'
 const PRESET =
   'grid place-items-center size-6 p-0 rounded-pill bg-transparent border-2 border-transparent cursor-pointer trans-border focus-ring data-checked:border-primary-edge data-disabled:opacity-50 data-disabled:cursor-not-allowed'
 const PRESET_SWATCH = 'grid place-items-center size-4.5 rounded-pill'
-const PANEL_DROP_SHADOW = '[filter:drop-shadow(0_0_1px_var(--chat-surface))]'
-const PRESET_CHECK = `size-3 color-inverted ${PANEL_DROP_SHADOW}`
-const CONTENT = `hidden data-open:flex ${OPEN_POPUP_ANIMATION} flex-col gap-3 w-60 p-3 z-dropdown rounded-lg bg-base border border-base shadow-lg focus-visible:outline-none`
+const SWATCH_MARK_HALO = '[filter:drop-shadow(0_0_1px_var(--chat-surface))]'
+const PRESET_CHECK = `size-3 color-inverted ${SWATCH_MARK_HALO}`
+const CONTENT = `${POPUP_OPEN_STATE} gap-3 w-60 p-3 rounded-lg ${POPUP_SURFACE}`
 const AREA = 'relative h-36 overflow-hidden rounded-sm touch-none'
-const THUMB = `size-3.5 rounded-pill border-2 border-current color-base ${PANEL_DROP_SHADOW} -translate-x-1/2 -translate-y-1/2 focus-ring`
+const THUMB = `size-3.5 rounded-pill border-2 border-current color-base ${SWATCH_MARK_HALO} -translate-x-1/2 -translate-y-1/2 focus-ring`
 const SLIDER = 'relative h-3 rounded-pill'
 const SLIDER_TRACK = 'h-3 rounded-pill'
 const SLIDER_THUMB = `${THUMB} top-1/2`
