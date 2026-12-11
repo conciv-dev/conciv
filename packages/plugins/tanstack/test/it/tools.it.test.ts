@@ -113,6 +113,6 @@ describe('the plugin brings a stylesheet of its own utilities, merged into the a
 
     expect(css).toContain('.whitespace-nowrap{')
     expect(css).toContain('@property --unx-ring-shadow')
-    expect(css).not.toMatch(/:root|:host|box-sizing|@keyframes chat-loader/)
+    expect(css).not.toMatch(/:root|:host|box-sizing|@keyframes loader-/)
   })
 })

@@ -10,7 +10,8 @@ const TRIGGER =
   'relative inline-flex items-center pad-optical-1.75 svg:icon-line text-md leading-5 font-sans color-faint cursor-pointer select-none trans-press press-scale hover:color-muted data-selected:color-base focus-ring disabled:opacity-50 disabled:cursor-not-allowed'
 const ROOT = 'flex flex-col gap-3 data-vertical:flex-row'
 const CONTENT = 'focus-visible:outline-none'
-const INDICATOR = 'absolute bottom-0 h-0.5 bg-primary-edge w-$width left-$left indicator-slide'
+const INDICATOR =
+  'absolute bottom-0 h-0.5 bg-primary-edge w-$width left-$left [--transition-timing-function:var(--chat-ease-expo)] [--transition-duration:240ms] motion-reduce:[--transition-duration:0ms]'
 
 type RootProps = Omit<TabsRootProps, 'onValueChange'> & {
   onValueChange?: (details: TabsValueChangeDetails, change: ChangeDetails) => void

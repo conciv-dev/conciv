@@ -1,2 +1,3 @@
-export const INPUT_FRAME =
-  'flex items-stretch min-w-0 rounded-lg bg-sunken color-base font-sans text-md leading-5 border border-control trans-composer hover-editable:border-strong has-field-focus:outline-focus outline-offset-2 has-aria-invalid:border-error has-aria-invalid:ring-danger has-field-disabled:not-data-readonly:opacity-50 has-field-disabled:cursor-not-allowed has-readonly:bg-hover has-readonly:color-muted'
+import {BORDER_SHADOW_TRANSITION, EDITABLE_HOVER_BORDER} from './control-classes.js'
+
+export const INPUT_FRAME = `flex items-stretch min-w-0 rounded-lg bg-sunken color-base font-sans text-md leading-5 border border-control ${BORDER_SHADOW_TRANSITION} ${EDITABLE_HOVER_BORDER} [&:has(:is(input,textarea):focus-visible)]:outline-focus outline-offset-2 has-aria-invalid:border-error has-aria-invalid:ring-3 has-aria-invalid:ring-error-soft [&:has(:is(input,textarea):disabled)]:not-data-readonly:opacity-50 [&:has(:is(input,textarea):disabled)]:cursor-not-allowed [&:has([readonly])]:bg-hover [&:has([readonly])]:color-muted`

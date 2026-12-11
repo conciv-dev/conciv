@@ -8,7 +8,7 @@ import * as collapsible from '@zag-js/collapsible'
 import {useMachine, type ChangeDetails} from './agent/use-machine.js'
 
 const CONTENT =
-  'grid grid-rows-1 data-open:anim-collapse-open data-closed:anim-collapse-closed data-closed:invisible data-closed:trans-visibility-out'
+  'grid grid-rows-1 data-open:anim-collapse-open data-closed:anim-collapse-closed data-closed:invisible data-closed:[transition:visibility_0s_linear_150ms]'
 
 type RootProps = Omit<CollapsibleRootProps, 'onOpenChange'> & {
   onOpenChange?: (details: CollapsibleOpenChangeDetails, change: ChangeDetails) => void

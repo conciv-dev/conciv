@@ -23,9 +23,9 @@ import {clamp, createFrameLoop, prefersReducedMotion, springSettled, springStep,
 const ROOT =
   'inline-flex items-center gap-2 cursor-pointer select-none data-disabled:opacity-50 data-disabled:cursor-not-allowed'
 const CONTROL =
-  'relative inline-flex items-center w-8 h-4.5 rounded-pill bg-active border border-control trans-switch touch-pan-y data-checked:bg-primary data-checked:border-primary data-focus-visible:outline-focus data-focus-visible:outline-offset-2'
+  'relative inline-flex items-center w-8 h-4.5 rounded-pill bg-active border border-control [transition:background-color_320ms_ease,border-color_320ms_ease] motion-reduce:duration-1 touch-pan-y data-checked:bg-primary data-checked:border-primary data-focus-visible:outline-focus data-focus-visible:outline-offset-2'
 const THUMB =
-  'size-3.5 rounded-pill bg-current color-base translate-x-0.5 trans-switch-thumb data-checked:translate-x-3.5 data-checked:color-inverted'
+  'size-3.5 rounded-pill bg-current color-base translate-x-0.5 [transition:background-color_320ms_ease] motion-reduce:duration-1 data-checked:translate-x-3.5 data-checked:color-inverted'
 const LABEL = 'text-md font-sans color-muted'
 
 const THUMB_INSET = 2

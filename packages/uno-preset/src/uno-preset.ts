@@ -10,7 +10,7 @@ import {shadows} from './shadow.js'
 import {motion} from './motion.js'
 import {effects} from './effects.js'
 import {shortcuts} from './shortcuts.js'
-import {controls, controlVariants} from './controls.js'
+import {controls} from './controls.js'
 import {jsonTree} from './json-tree.js'
 import {densityRules} from './density.js'
 import {insetRules} from './inset.js'
@@ -21,7 +21,7 @@ import {columnRules} from './column.js'
 import {codeSurfaceRules} from './code-surface.js'
 import {trace} from './trace.js'
 import {chat, chatRules} from './chat.js'
-import {loaderShortcuts, loaderRules, loaderPreflight} from './loader.js'
+import {loaderAnglePreflight} from './loader.js'
 import {blocklist} from './blocklist.js'
 
 const proseColors = {
@@ -117,10 +117,9 @@ export function presetConciv(options: PresetConcivOptions = {}): Preset<Theme> {
       ...columnRules,
       ...codeSurfaceRules,
       ...chatRules,
-      ...loaderRules,
     ],
-    variants: [inThread, litRuler, ...controlVariants, ...deviceVariants],
-    preflights: plugin ? [] : [loaderPreflight],
+    variants: [inThread, litRuler, ...deviceVariants],
+    preflights: plugin ? [] : [loaderAnglePreflight],
     separators: [':'],
     postprocess: (util) => ({...util, noMerge: true}),
     blocklist: options.blocklist === false ? [] : blocklist,
@@ -135,7 +134,6 @@ export function presetConciv(options: PresetConcivOptions = {}): Preset<Theme> {
       ...trace,
       ...fab,
       ...chat,
-      ...loaderShortcuts,
     },
   }
 }

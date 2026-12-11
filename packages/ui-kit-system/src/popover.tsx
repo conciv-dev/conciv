@@ -7,11 +7,11 @@ import {
 } from '@ark-ui/solid/popover'
 import * as popover from '@zag-js/popover'
 import {useMachine, type ChangeDetails} from './agent/use-machine.js'
+import {OPEN_POPUP_ANIMATION} from './control-classes.js'
 import {LIST_PANEL} from './list-panel.js'
 
-const CONTENT =
-  'hidden data-open:flex flex-col min-h-0 data-open:anim-popup-in z-2147483647 rounded-xl bg-base color-base border border-base shadow-lg focus-visible:outline-none'
-const LIST_CONTENT = `hidden data-open:flex flex-col min-h-0 data-open:anim-popup-in ${LIST_PANEL}`
+const CONTENT = `hidden data-open:flex flex-col min-h-0 ${OPEN_POPUP_ANIMATION} z-2147483647 rounded-xl bg-base color-base border border-base shadow-lg focus-visible:outline-none`
+const LIST_CONTENT = `hidden data-open:flex flex-col min-h-0 ${OPEN_POPUP_ANIMATION} ${LIST_PANEL}`
 const POSITIONER = 'flex flex-col'
 const POSITIONING = {strategy: 'fixed', placement: 'top-end', gutter: 8, fitViewport: true} as const
 

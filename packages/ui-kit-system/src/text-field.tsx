@@ -8,6 +8,7 @@ import {useMachine} from './agent/use-machine.js'
 import * as input from './machines/input/input.js'
 import * as textarea from './machines/textarea/textarea.js'
 import {applyAutosize} from './autosize.js'
+import {BORDER_SHADOW_TRANSITION, EDITABLE_HOVER_BORDER} from './control-classes.js'
 import {INPUT_FRAME} from './input-frame.js'
 
 const ROOT = 'flex flex-col gap-1'
@@ -106,8 +107,7 @@ function valueText(value: string | number | string[] | undefined): string | unde
   return Array.isArray(value) ? value.join(',') : String(value)
 }
 
-const TEXTAREA =
-  'w-full resize-none font-sans text-md leading-chat rounded-lg bg-sunken color-base border border-control pad-optical-1.5 trans-composer hover-editable:border-strong focus-ring aria-invalid:border-error read-only:bg-hover read-only:color-muted disabled:opacity-50 disabled:cursor-not-allowed placeholder:color-faint'
+const TEXTAREA = `w-full resize-none font-sans text-md leading-chat rounded-lg bg-sunken color-base border border-control pad-optical-1.5 ${BORDER_SHADOW_TRANSITION} ${EDITABLE_HOVER_BORDER} focus-ring aria-invalid:border-error read-only:bg-hover read-only:color-muted disabled:opacity-50 disabled:cursor-not-allowed placeholder:color-faint`
 
 const TEXTAREA_BARE = 'w-full resize-none bg-transparent border-none font-inherit-all focus-visible:outline-none'
 

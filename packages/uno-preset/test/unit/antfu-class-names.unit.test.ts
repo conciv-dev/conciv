@@ -78,7 +78,7 @@ describe("antfu's class names", () => {
       'not-disabled:aria-busy:opacity-60',
     ])
       expect(await blocked(allowed), allowed).toBe(false)
-    for (const override of ['mt-2', '!p-0', 'hover:!bg-active', '!size-5', 'p-0!'])
-      expect(await blocked(override), override).toBe(true)
+    for (const blockedClass of ['mt-2', '!p-0', 'hover:!bg-active', '!size-5', 'p-0!'])
+      expect(await blocked(blockedClass), blockedClass).toBe(true)
   })
 })

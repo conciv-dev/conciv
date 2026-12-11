@@ -995,7 +995,7 @@
                 "reason": "an illustration: its colors are the drawing"
               },
               {
-                "file": "packages/uno-preset/src/loader.ts",
+                "file": "packages/ui-kit-system/src/loader.tsx",
                 "reason": "the loader mixes currentColor, which follows its context"
               },
               {
