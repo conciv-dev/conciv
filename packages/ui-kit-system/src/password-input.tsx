@@ -73,7 +73,7 @@ export function PasswordInput(props: PasswordInputProps): JSX.Element {
   const api = createMemo(() => passwordField.connect(service, service.normalize))
   return (
     <Ark.RootProvider value={api} class={`min-w-0 ${local.class ?? ''}`}>
-      <Ark.Control class={`${INPUT_FRAME} has-field-disabled:opacity-50`}>
+      <Ark.Control class={INPUT_FRAME}>
         <Ark.Input
           class={INPUT}
           placeholder={local.placeholder}

@@ -63,7 +63,7 @@ export function TextField(props: TextFieldProps): JSX.Element {
   })
   const api = createMemo(() => input.connect(service, service.normalize))
   const frame = (): JSX.Element => (
-    <div class={`${INPUT_FRAME} has-field-disabled:opacity-50`}>
+    <div class={INPUT_FRAME}>
       <Show when={local.addonStart}>
         {(addon) => (
           <span class={ADDON}>
