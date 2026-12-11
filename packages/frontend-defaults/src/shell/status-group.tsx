@@ -6,7 +6,7 @@ import type {ComposerPillTone, TitlebarItem} from '@conciv/frontend-plugin-api'
 import {useLog} from '@conciv/frontend-plugin-api/host'
 import {HoverCard, prefersReducedMotion} from '@conciv/ui-kit-system'
 import {Icon} from '@conciv/ui-kit-chat'
-import {TitleBar} from './title-bar/title-bar.js'
+import {TitleBar, useTitleBar} from './title-bar/title-bar.js'
 import {backOut, POWER2_OUT, POWER3_IN_OUT, POWER3_OUT} from '../lib/easing.js'
 import {TONE} from '../lib/tone.js'
 
@@ -145,6 +145,7 @@ export function StatusGroup(props: {items: readonly TitlebarItem[]}): JSX.Elemen
 
 function Group(props: {items: readonly TitlebarItem[]}): JSX.Element {
   const log = useLog()
+  const titleBar = useTitleBar()
   const [card, setCard] = createStore<CardState>({spread: false, open: false, value: null})
   const count = () => props.items.length
   const current = () => props.items.find((item) => item.id === card.value)
@@ -220,6 +221,7 @@ function Group(props: {items: readonly TitlebarItem[]}): JSX.Element {
         role="group"
         aria-label="Status"
         class={GROUP}
+        inert={titleBar?.().roomy === false ? true : undefined}
         on:pointerover={() => turn(true)}
         on:pointerout={(event: PointerEvent) => {
           if (leaves(group, event.relatedTarget)) scheduleFold()

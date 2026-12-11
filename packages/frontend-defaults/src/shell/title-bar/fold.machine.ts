@@ -2,6 +2,7 @@ import {createMachine, type Params} from '@zag-js/core'
 import {resizeObserverBorderBox} from '@zag-js/dom-query'
 import {clamp} from 'es-toolkit'
 import {MIN_DELAY} from '@conciv/types/min-delay'
+import type {ReaderScroll} from '@conciv/ui-kit-chat'
 import * as dom from './fold.dom.js'
 import type {FoldSchema} from './fold.types.js'
 
@@ -10,6 +11,7 @@ const PAUSE_MS = 160
 const GRACE_MS = 100
 const CLICK_SLOP = 3
 const ROOMY_WIDTH = 440
+const IDLE_READER: ReaderScroll = {travel: 0, direction: null, scrolling: false}
 
 type FoldParams = Params<FoldSchema>
 
@@ -17,9 +19,33 @@ function readTravel({event}: FoldParams): number {
   return event.type === 'TRAVEL' ? event.delta : 0
 }
 
+function readReader({prop}: Pick<FoldParams, 'prop'>): ReaderScroll {
+  return prop('scroll')?.reader() ?? IDLE_READER
+}
+
+function readAtEnd({prop}: Pick<FoldParams, 'prop'>): boolean {
+  return prop('scroll')?.atEnd() ?? true
+}
+
+function followNewScroll(params: FoldParams): boolean {
+  const {prop, refs, send} = params
+  const scroll = prop('scroll')
+  if (scroll === refs.get('scroll')) return false
+  refs.set('scroll', scroll)
+  refs.set('travel', readReader(params).travel)
+  send({type: 'RESET'})
+  return true
+}
+
 function isFree(params: FoldParams): boolean {
   const {prop, context} = params
-  return prop('enabled') && readTravel(params) > 0 && !context.get('focusInside') && context.get('holds').length === 0
+  return (
+    prop('scroll') !== undefined &&
+    !readAtEnd(params) &&
+    readTravel(params) > 0 &&
+    !context.get('focusInside') &&
+    context.get('holds').length === 0
+  )
 }
 
 function pointerStays({context, event}: FoldParams): boolean {
@@ -53,24 +79,28 @@ const machine = createMachine<FoldSchema>({
       roomy: bindable(() => ({defaultValue: true})),
     }
   },
-  refs: ({prop}) => ({travel: prop('reader').travel, reach: 0, pressedAt: null}),
+  refs: ({prop}) => ({
+    scroll: prop('scroll'),
+    travel: readReader({prop}).travel,
+    reach: 0,
+    pressedAt: null,
+  }),
   effects: ['trackRoomy'],
-  watch({track, prop, refs, send}) {
-    track([() => prop('reader').travel], () => {
-      const travel = prop('reader').travel
+  watch(params) {
+    const {track, refs, send} = params
+    track([() => params.prop('scroll') === undefined], () => followNewScroll(params))
+    track([() => readReader(params).travel], () => {
+      if (followNewScroll(params)) return
+      const travel = readReader(params).travel
       const delta = travel - refs.get('travel')
       refs.set('travel', travel)
       if (delta !== 0) send({type: 'TRAVEL', delta})
     })
-    track([() => prop('reader').scrolling], () => {
-      if (!prop('reader').scrolling) send({type: 'SCROLL_END'})
+    track([() => readReader(params).scrolling], () => {
+      if (!followNewScroll(params) && !readReader(params).scrolling) send({type: 'SCROLL_END'})
     })
-    track([() => prop('atEnd')], () => {
-      if (prop('atEnd')) send({type: 'AT_END'})
-    })
-    track([() => prop('resetKey')], () => send({type: 'RESET'}))
-    track([() => prop('enabled')], () => {
-      if (!prop('enabled')) send({type: 'RESET'})
+    track([() => readAtEnd(params)], () => {
+      if (!followNewScroll(params) && readAtEnd(params)) send({type: 'AT_END'})
     })
   },
   on: {
@@ -177,7 +207,7 @@ const machine = createMachine<FoldSchema>({
       },
       foldsForward({context, prop}) {
         const fold = context.get('fold')
-        return fold >= 1 || (fold > 0 && prop('reader').direction === 'forward')
+        return fold >= 1 || (fold > 0 && readReader({prop}).direction === 'forward')
       },
       letsGo: (params) => !pointerStays(params) && !focusStays(params) && !holdStays(params),
       restsFolded: ({context}) => context.get('rest') >= 1,

@@ -106,10 +106,8 @@ export function createThreadVirtualizer(config: ThreadVirtualizerConfig): Thread
   const [reader, setReader] = createStore<ReaderScroll>({travel: 0, direction: null, scrolling: false})
 
   const writeScroll = (offset: number, behavior: ScrollBehavior | undefined): void => {
-    const element = instance.scrollElement
-    const before = element?.scrollTop ?? 0
     elementScroll(offset, {adjustments: undefined, behavior}, instance)
-    lastReaderTop += (element?.scrollTop ?? 0) - before
+    lastReaderTop = instance.scrollElement?.scrollTop ?? lastReaderTop
   }
 
   const followReader = (element: HTMLElement): void => {

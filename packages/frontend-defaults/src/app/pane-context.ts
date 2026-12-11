@@ -1,8 +1,9 @@
 import {createContext, onCleanup, useContext, type Accessor} from 'solid-js'
 import {createStore} from 'solid-js/store'
 import type {ChatSession} from '@conciv/client'
-import type {SessionStatus, ViewportContextValue} from '@conciv/ui-kit-chat'
 import {widgetErrors} from '@conciv/errors'
+import type {SessionStatus, ViewportContextValue} from '@conciv/ui-kit-chat'
+import type {TitleBarScroll} from '../shell/title-bar/fold.types.js'
 
 type PendingAttachmentQueue = {
   enqueue: (file: File) => void
@@ -18,8 +19,8 @@ export type PaneContextValue = {
   refresh: () => void
   isRefreshing: Accessor<boolean>
   status: Accessor<SessionStatus>
-  chatThread: Accessor<ViewportContextValue | undefined>
-  showChatThread: (viewport: ViewportContextValue) => void
+  chatScroll: Accessor<TitleBarScroll | undefined>
+  showChatScroll: (scroll: TitleBarScroll) => void
 }
 
 export function makePendingAttachmentQueue(): PendingAttachmentQueue {
@@ -32,14 +33,18 @@ export function makePendingAttachmentQueue(): PendingAttachmentQueue {
   }
 }
 
-export function createChatThreadSlot(): Pick<PaneContextValue, 'chatThread' | 'showChatThread'> {
-  const [shown, setShown] = createStore<{threads: Accessor<ViewportContextValue>[]}>({threads: []})
+export function threadScroll(viewport: ViewportContextValue): TitleBarScroll {
+  return {reader: viewport.readerScroll, atEnd: viewport.isAtBottom}
+}
+
+export function createChatScrollSlot(): Pick<PaneContextValue, 'chatScroll' | 'showChatScroll'> {
+  const [shown, setShown] = createStore<{scrolls: Accessor<TitleBarScroll>[]}>({scrolls: []})
   return {
-    chatThread: () => shown.threads.at(-1)?.(),
-    showChatThread: (viewport) => {
-      const thread = () => viewport
-      setShown('threads', (list) => [...list, thread])
-      onCleanup(() => setShown('threads', (list) => list.filter((entry) => entry !== thread)))
+    chatScroll: () => shown.scrolls.at(-1)?.(),
+    showChatScroll: (scroll) => {
+      const entry = () => scroll
+      setShown('scrolls', (list) => [...list, entry])
+      onCleanup(() => setShown('scrolls', (list) => list.filter((other) => other !== entry)))
     },
   }
 }

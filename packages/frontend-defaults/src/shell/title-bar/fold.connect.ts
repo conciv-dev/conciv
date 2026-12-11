@@ -70,7 +70,7 @@ function connect(service: FoldService, normalize: typeof normalizeProps): FoldAp
       })
     },
     getContentProps() {
-      return normalize.element({...parts.content.attrs, 'data-overlay': prop('enabled') ? '' : undefined})
+      return normalize.element({...parts.content.attrs, 'data-overlay': prop('scroll') ? '' : undefined})
     },
     getKeepProps() {
       return normalize.element({...parts.keep.attrs})

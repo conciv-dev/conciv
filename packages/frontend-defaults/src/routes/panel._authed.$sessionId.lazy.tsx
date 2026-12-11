@@ -1,7 +1,6 @@
 import {Outlet, createLazyFileRoute, useMatch} from '@tanstack/solid-router'
 import {Show, createMemo, type JSX} from 'solid-js'
 import {Key} from '@solid-primitives/keyed'
-import type {ReaderScroll} from '@conciv/ui-kit-chat'
 import {useAnnounce} from '../app/context.js'
 import {PaneContext} from '../app/pane-context.js'
 import {createPaneSession} from '../app/pane-session.js'
@@ -13,10 +12,6 @@ import {createPluginTabs, PluginRegion, PluginWindowBottom} from '../shell/plugi
 import {SessionHeader} from '../shell/session-header.js'
 import {NoticeSurface} from '../shell/notice-context.js'
 import {TitleBar} from '../shell/title-bar/title-bar.js'
-
-const FRAME = 'flex-1 min-h-0'
-const CONTENT = 'flex flex-col min-w-0'
-const IDLE_READER: ReaderScroll = {travel: 0, direction: null, scrolling: false}
 
 export const Route = createLazyFileRoute('/panel/_authed/$sessionId')({component: PanelSession})
 
@@ -53,12 +48,6 @@ function PanelSession(): JSX.Element {
   const mounted = createMountedSession({id: () => params().sessionId})
   const pluginTabs = createPluginTabs({view: activeView, open: openView})
 
-  const thread = () => session.pane.chatThread()
-  const reader = () => thread()?.readerScroll() ?? IDLE_READER
-  const atEnd = () => thread()?.isAtBottom() ?? true
-  const folds = () => chatShown() === true && thread() !== undefined
-  const foldKey = () => `${params().sessionId}:${activeView() ?? 'settings'}`
-
   const statusBarViews = createMemo<StatusBarView[]>(() => [
     {id: 'chat', label: 'Chat', icon: 'message-square'},
     ...pluginTabs.views(),
@@ -66,9 +55,9 @@ function PanelSession(): JSX.Element {
 
   return (
     <PaneContext.Provider value={session.pane}>
-      <TitleBar.Root class={FRAME} reader={reader()} atEnd={atEnd()} enabled={folds()} resetKey={foldKey()}>
+      <TitleBar.Root scroll={session.pane.chatScroll()}>
         <SessionHeader views={statusBarViews()} />
-        <TitleBar.Content class={CONTENT}>
+        <TitleBar.Content>
           <NoticeSurface />
           <Show when={mounted.view()}>
             {(view) => <PluginRegion view={view} screen={mounted.screen} tabs={() => pluginTabs.tabs} />}

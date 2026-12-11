@@ -6,23 +6,17 @@ import type {TitlebarItem} from '@conciv/frontend-plugin-api'
 import {createChat} from '@conciv/client/chat'
 import type {ChatMessage} from '@conciv/types/chat-message-types'
 import {storyErrors} from '@conciv/errors'
-import {
-  ChatProvider,
-  Thread,
-  useThreadViewport,
-  type ReaderScroll,
-  type ViewportContextValue,
-  VIRTUALIZE_THRESHOLD,
-} from '@conciv/ui-kit-chat'
+import {ChatProvider, Thread, useThreadViewport, VIRTUALIZE_THRESHOLD} from '@conciv/ui-kit-chat'
 import {storyConnection} from '@internal/test-utils'
 import {Popover, StatusDot, TooltipIconButton} from '@conciv/ui-kit-system'
 import ArrowLeft from 'lucide-solid/icons/arrow-left'
 import MessagesSquare from 'lucide-solid/icons/messages-square'
 import Plus from 'lucide-solid/icons/plus'
 import RotateCw from 'lucide-solid/icons/rotate-cw'
-import {createChatThreadSlot} from '../../app/pane-context.js'
+import {createChatScrollSlot, threadScroll} from '../../app/pane-context.js'
 import {TitleBar, useTitleBar} from './title-bar.js'
 import {SiteCard} from './site-card.js'
+import type {TitleBarScroll} from './fold.types.js'
 
 const meta: Meta = {title: 'conciv/shell/TitleBar', parameters: {layout: 'fullscreen'}}
 export default meta
@@ -43,7 +37,6 @@ const PANEL_WIDE = 'w-125 h-60 flex flex-col bg-base'
 const PANEL_NARROW = 'w-90 h-60 flex flex-col bg-base'
 const PANEL_TALL = 'w-125 h-96 flex flex-col bg-base'
 const SITE_HOLD = 'site'
-const IDLE_READER: ReaderScroll = {travel: 0, direction: null, scrolling: false}
 const SWEEP_FROM = 340
 const SWEEP_TO = 560
 const SWEEP_STEP = 2
@@ -83,17 +76,11 @@ function ConnectionCard(props: {items: readonly TitlebarItem[]}): JSX.Element {
   )
 }
 
-type RowData = {thread?: ViewportContextValue | undefined; items?: readonly TitlebarItem[]}
+type RowData = {scroll?: TitleBarScroll | undefined; items?: readonly TitlebarItem[]}
 
 function Row(props: ParentProps<RowData>): JSX.Element {
   return (
-    <TitleBar.Root
-      class="flex-1 min-h-0"
-      reader={props.thread?.readerScroll() ?? IDLE_READER}
-      atEnd={props.thread?.isAtBottom() ?? true}
-      enabled={props.thread !== undefined}
-      resetKey={PAGE}
-    >
+    <TitleBar.Root scroll={props.scroll}>
       <TitleBar.Bar>
         <TitleBar.Start>
           <TitleBar.Fade
@@ -150,7 +137,7 @@ function Row(props: ParentProps<RowData>): JSX.Element {
 function Panel(props: ParentProps<RowData & {class: string}>): JSX.Element {
   return (
     <div role="group" aria-label="Panel" class={props.class}>
-      <Row thread={props.thread} items={props.items}>
+      <Row scroll={props.scroll} items={props.items}>
         {props.children}
       </Row>
     </div>
@@ -307,10 +294,11 @@ const SEEDED = Array.from({length: SEEDED_PAIRS}, (_, index) => seededPair(index
 
 function FoldingThread(): JSX.Element {
   const chat = createChat({threadId: 'title-bar-fold', connection: storyConnection()})
-  const slot = createChatThreadSlot()
+  const slot = createChatScrollSlot()
   onMount(() => chat.setMessages(SEEDED))
   const ShowThread = (): JSX.Element => {
-    slot.showChatThread(useThreadViewport())
+    const viewport = useThreadViewport()
+    onMount(() => slot.showChatScroll(threadScroll(viewport)))
     return <></>
   }
   const expandFirstReply = () =>
@@ -334,7 +322,7 @@ function FoldingThread(): JSX.Element {
           Load older messages
         </button>
       </div>
-      <Panel class={PANEL_TALL} thread={slot.chatThread()}>
+      <Panel class={PANEL_TALL} scroll={slot.chatScroll()}>
         <ChatProvider chat={chat}>
           <Thread>
             <ShowThread />

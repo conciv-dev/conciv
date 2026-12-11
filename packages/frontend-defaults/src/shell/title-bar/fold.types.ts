@@ -1,17 +1,20 @@
+import type {Accessor} from 'solid-js'
 import type {Service} from '@zag-js/core'
 import type {PropTypes} from '@zag-js/solid'
 import type {ReaderScroll} from '@conciv/ui-kit-chat'
 
 type Point = {x: number; y: number}
 
+interface TitleBarScroll {
+  reader: Accessor<ReaderScroll>
+  atEnd: Accessor<boolean>
+}
+
 interface FoldProps {
   id?: string
   ids?: {root?: string; bar?: string}
   getRootNode?: () => ShadowRoot | Document | Node
-  reader: ReaderScroll
-  atEnd: boolean
-  resetKey: string
-  enabled: boolean
+  scroll?: TitleBarScroll | undefined
 }
 
 type FoldState = 'open' | 'following' | 'settling' | 'folded' | 'aiming' | 'peeking' | 'leaving'
@@ -28,7 +31,7 @@ interface FoldSchema {
     roomy: boolean
   }
   state: FoldState
-  refs: {travel: number; reach: number; pressedAt: Point | null}
+  refs: {scroll: TitleBarScroll | undefined; travel: number; reach: number; pressedAt: Point | null}
   guard: 'canFold' | 'isBackward' | 'isClick' | 'foldsForward' | 'letsGo' | 'restsFolded' | 'restsOpen'
   effect: 'trackRoomy' | 'waitForGrace' | 'waitForIntent' | 'waitForPause'
   action:
@@ -81,4 +84,4 @@ interface FoldApi<T extends PropTypes = PropTypes> {
   getFadeProps(): T['element']
 }
 
-export type {FoldApi, FoldProps, FoldSchema, FoldService}
+export type {FoldApi, FoldProps, FoldSchema, FoldService, TitleBarScroll}

@@ -10,20 +10,19 @@ import {
 } from 'solid-js'
 import {mergeProps} from '@zag-js/solid'
 import {useMachine} from '@conciv/ui-kit-system/agent'
-import type {ReaderScroll} from '@conciv/ui-kit-chat'
 import * as fold from './fold.js'
 import {parts} from './fold.anatomy.js'
-import type {FoldApi} from './fold.types.js'
+import type {FoldApi, TitleBarScroll} from './fold.types.js'
 
 const SCOPE = 'title-bar'
-const ROOT = 'titlebar-frame'
+const ROOT = 'titlebar-frame flex-1 min-h-0'
 const BAR = 'titlebar-row titlebar-fold'
 const START = 'flex items-center justify-end gap-x-inherit min-w-0'
 const CENTER = 'titlebar-bar flex items-center min-w-0 rounded-chat-lg'
 const END = 'flex items-center justify-start gap-x-inherit min-w-0'
-const CONTENT = 'titlebar-content'
+const CONTENT = 'titlebar-content flex flex-col min-w-0'
 const FADE = 'titlebar-fade'
-const FOLD_PROPS = ['reader', 'atEnd', 'resetKey', 'enabled'] as const
+const FOLD_PROPS = ['scroll'] as const
 
 const TitleBarContext = createContext<Accessor<FoldApi>>()
 
@@ -31,12 +30,7 @@ export function useTitleBar(): Accessor<FoldApi> | undefined {
   return useContext(TitleBarContext)
 }
 
-type RootProps = ComponentProps<'div'> & {
-  reader: ReaderScroll
-  atEnd: boolean
-  resetKey: string
-  enabled: boolean
-}
+type RootProps = ComponentProps<'div'> & {scroll?: TitleBarScroll | undefined}
 
 type Marked = {class?: string}
 type MarkerProps = {asChild: (markedProps: <Own extends object>(own: Own) => Marked & Own) => JSX.Element}
