@@ -12,7 +12,6 @@ export const zLayers = {
   'z-permission-strip': 'z-[60]',
   'z-status-count': 'z-[70]',
   'z-error-banner': 'z-[90]',
-  'z-nav': 'z-[100]',
   'z-floating-panel': 'z-[110]',
   'z-toast': 'z-[120]',
   'z-toast-stack': 'z-[var(--z-index)]',
@@ -23,6 +22,7 @@ export const zLayers = {
   'z-dropdown': 'z-[180]',
   'z-tooltip': 'z-[190]',
   'z-drag-preview': 'z-[200]',
+  'z-edge-tab': 'z-[210]',
 } satisfies StaticShortcutMap
 
 export const shadows = {

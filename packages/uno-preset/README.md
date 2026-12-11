@@ -2,7 +2,7 @@
 
 ## Overview
 
-Private shared UnoCSS preset reused by other packages' `uno.config.ts` files, built with tsdown into `dist`. It holds only shared design: the theme, and the shortcuts, rules and variants two packages or more use. A class one package needs is written in that package, with brackets where no utility fits. The lint's `unocss/order` rule reads the repo-root `uno.config.ts` (`.oxlintrc.json` `settings.unocss.configPath`), which loads this preset from its source, so the lint needs no build of it. Source: [src/README.md](./src/README.md).
+Private shared UnoCSS preset reused by other packages' `uno.config.ts` files, built with tsdown into `dist`. It holds only shared design: the theme, and the shortcuts and rules two packages or more use. A class one package needs is written in that package, with brackets where no utility fits. The lint's `unocss/order` rule reads the repo-root `uno.config.ts` (`.oxlintrc.json` `settings.unocss.configPath`), which loads this preset from its source, so the lint needs no build of it. Source: [src/README.md](./src/README.md).
 
 ## Invariants
 

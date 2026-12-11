@@ -1,5 +1,4 @@
-import type {Theme} from '@unocss/preset-wind4'
-import presetWind4 from '@unocss/preset-wind4'
+import presetWind4, {type Theme} from '@unocss/preset-wind4'
 import presetTypography from '@unocss/preset-typography'
 import {fileURLToPath} from 'node:url'
 import {mergeDeep, type Preset, type UserConfig} from 'unocss'
@@ -8,7 +7,6 @@ import {theme, variablePrefix} from './theme.js'
 import {loaderAnglePreflight, motion} from './motion.js'
 import {shadows, shortcuts, zLayers} from './shortcuts.js'
 import {rules} from './rules.js'
-import {variants} from './variants.js'
 import {blocklist} from './blocklist.js'
 
 const proseColors = {
@@ -94,7 +92,6 @@ export function presetConciv(options: PresetConcivOptions = {}): Preset<Theme> {
 
     presets: [presetWind4({preflights: {reset: false, theme: !plugin}, variablePrefix, dark: 'class'}), typography],
     rules,
-    variants,
     preflights: plugin ? [] : [loaderAnglePreflight],
     separators: [':'],
     postprocess: (util) => ({...util, noMerge: true}),

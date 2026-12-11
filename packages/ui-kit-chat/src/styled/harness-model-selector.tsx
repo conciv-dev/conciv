@@ -1,6 +1,11 @@
 import {createMemo, For, Match, onCleanup, onMount, Show, splitProps, Switch, type JSX} from 'solid-js'
 import {partition} from 'es-toolkit'
 import {useFilter} from '@ark-ui/solid/locale'
+import RotateCw from 'lucide-solid/icons/rotate-cw'
+import Check from 'lucide-solid/icons/check'
+import ChevronRight from 'lucide-solid/icons/chevron-right'
+import ChevronsUpDown from 'lucide-solid/icons/chevrons-up-down'
+import Search from 'lucide-solid/icons/search'
 import {
   Button,
   Collapsible,
@@ -11,11 +16,6 @@ import {
   Popover,
   SegmentGroup,
 } from '@conciv/ui-kit-system'
-import RotateCw from 'lucide-solid/icons/rotate-cw'
-import Check from 'lucide-solid/icons/check'
-import ChevronRight from 'lucide-solid/icons/chevron-right'
-import ChevronsUpDown from 'lucide-solid/icons/chevrons-up-down'
-import Search from 'lucide-solid/icons/search'
 import {
   ReasoningEffortSchema,
   type ChatModels,
@@ -115,7 +115,7 @@ const SEPARATOR = 'px-1.5 py-1 before:block before:content-empty before:border-t
 const EFFORT = 'flex flex-col gap-2 px-1.5 py-1.75'
 const EFFORT_HEAD = 'flex items-baseline justify-between'
 const EFFORT_TITLE = 'text-xs font-medium color-base'
-const EFFORT_HINT_TEXT = 'text-xs leading-normal color-faint touch:hidden'
+const EFFORT_HINT_TEXT = 'text-xs leading-normal color-faint media-touch:hidden'
 const EFFORT_TRACK = 'w-full'
 const EFFORT_NOTE_BOX = 'h-8'
 const EFFORT_NOTE_TEXT = 'text-xs leading-4 color-muted'

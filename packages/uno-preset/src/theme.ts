@@ -1,7 +1,6 @@
 import type {Theme} from '@unocss/preset-wind4'
 import {colors} from './colors.js'
 import {animation, ease} from './motion.js'
-import {ariaStates, dataStates} from './variants.js'
 
 export {neutralColors, statusColors, statusTextColors, statusTextUtilities} from './colors.js'
 export {shadows} from './shortcuts.js'
@@ -32,7 +31,22 @@ export const theme = {
   leading: {
     'chat-gutter': 'var(--chat-trace-gutter)',
   },
-  data: dataStates,
-  aria: ariaStates,
+  data: {
+    open: 'state="open"',
+    closed: 'state="closed"',
+    checked: 'state="checked"',
+    vertical: 'orientation="vertical"',
+    horizontal: 'orientation="horizontal"',
+    disabled: 'disabled',
+    readonly: 'readonly',
+    highlighted: 'highlighted',
+    selected: 'selected',
+    active: 'active',
+    'focus-visible': 'focus-visible',
+  },
+  aria: {
+    invalid: 'invalid="true"',
+    current: 'current',
+  },
   container: {narrow: '400px'},
 } satisfies Theme
