@@ -25,9 +25,10 @@ import {Link} from '../lib/link.js'
 import {PluginSession} from '../shell/plugin-surfaces.js'
 
 const CLOSE =
-  'bg-transparent border-none color-muted text-xl leading-inherit cursor-pointer inline-flex items-center justify-center size-8 rounded-sm trans-color-bg hover:color-base hover:bg-active'
+  'bg-transparent border-none color-muted text-xl leading-inherit cursor-pointer inline-flex items-center justify-center size-8 rounded-sm trans-color-bg hover:color-base hover:bg-active focus-ring'
 
-const PANE_ACTION = 'color-faint text-xs leading-3.5 pad-optical-1.75 svg:icon-line'
+const PANE_ACTION =
+  'justify-center color-faint text-xs leading-3.5 pad-optical-1.75 svg:icon-line rounded-lg border-0 focus-ring'
 
 export const Route = createLazyFileRoute('/quick')({component: QuickLayer})
 
@@ -70,7 +71,7 @@ function createGutterDrag(): (e: PointerEvent) => void {
 function PopOutLink(props: {sessionId: string}): JSX.Element {
   const popOut = usePopOut(() => props.sessionId)
   return (
-    <TooltipIconButtonSlot tooltip="Pop out to a window" class={CLOSE}>
+    <TooltipIconButtonSlot tooltip="Pop out to a window" size="none" class={CLOSE}>
       {(triggerProps) => (
         <Link {...popOut.link()} {...triggerProps({onClick: popOut.click})}>
           <PictureInPicture2 class="size-5 block" aria-hidden="true" />
@@ -99,10 +100,16 @@ function QuickTerminalHeader(props: {
       </span>
       <span class="flex-1" />
       <Show when={props.focusedPane}>{(sessionId) => <PopOutLink sessionId={sessionId()} />}</Show>
-      <TooltipIconButton tooltip="Split pane" shortcut={props.splitShortcut} class={CLOSE} onClick={props.onSplit}>
+      <TooltipIconButton
+        tooltip="Split pane"
+        shortcut={props.splitShortcut}
+        size="none"
+        class={CLOSE}
+        onClick={props.onSplit}
+      >
         <Columns2 class="size-5 block" aria-hidden="true" />
       </TooltipIconButton>
-      <TooltipIconButtonSlot tooltip="Close quick terminal" class={CLOSE}>
+      <TooltipIconButtonSlot tooltip="Close quick terminal" size="none" class={CLOSE}>
         {(triggerProps) => (
           <Link {...props.exit} {...triggerProps()}>
             <ChevronUp class="size-1em block" aria-hidden="true" />
@@ -291,6 +298,7 @@ function QuickLayer(): JSX.Element {
                       <RefreshButton class={PANE_ACTION} />
                       <TooltipIconButton
                         tooltip="Close pane"
+                        size="none"
                         class={PANE_ACTION}
                         onClick={(e) => {
                           e.stopPropagation()

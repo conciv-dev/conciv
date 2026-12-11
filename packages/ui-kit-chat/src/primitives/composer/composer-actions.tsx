@@ -31,7 +31,7 @@ type ActionPairing = {
 }
 
 const TRIGGER_TOOLTIP = 'More composer actions'
-const TRIGGER_CLASS = 'size-8 shrink-0'
+const TRIGGER_CLASS = 'size-8 shrink-0 justify-center focus-ring rounded-lg'
 const ACTION_CLASS = 'size-8'
 const REGION_CLASS = 'empty:hidden flex gap-1 items-center shrink-0'
 const CHILDREN_CLASS = 'empty:hidden flex flex-wrap gap-1 items-center min-w-0 overflow-x-clip'
@@ -99,7 +99,7 @@ export function ComposerActionsHost(props: ComposerActionsHostProps): JSX.Elemen
             fallback={<span aria-hidden="true" class={`${ACTION_CLASS} shrink-0 invisible`} />}
           >
             <Menu.Root ids={{trigger: triggerId}}>
-              <TooltipIconButtonSlot id={triggerId} tooltip={TRIGGER_TOOLTIP} class={TRIGGER_CLASS}>
+              <TooltipIconButtonSlot id={triggerId} tooltip={TRIGGER_TOOLTIP} size="none" class={TRIGGER_CLASS}>
                 {(triggerProps) => (
                   <Menu.Trigger
                     asChild={(menuProps) => (
@@ -250,7 +250,8 @@ function ActionButton(props: ComposerActionsActionButtonProps): JSX.Element {
       <TooltipIconButton
         tooltip={local.tooltip}
         variant={local.variant}
-        class={local.class ?? ACTION_CLASS}
+        size="none"
+        class={local.class ?? `${ACTION_CLASS} justify-center focus-ring rounded-lg`}
         disabled={disabled()}
         aria-busy={local.busy}
         onClick={() => local.onClick()}

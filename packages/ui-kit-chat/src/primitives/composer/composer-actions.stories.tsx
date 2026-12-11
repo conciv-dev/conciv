@@ -155,7 +155,12 @@ function LaunchAction(props: {onAction: (label: string) => void; optionsUnavaila
   return (
     <ComposerActions.Action priority={10}>
       <ComposerActions.Inline>
-        <TooltipIconButton tooltip={LAUNCH_LABEL} class="size-8.5" onClick={() => props.onAction(LAUNCH_LABEL)}>
+        <TooltipIconButton
+          tooltip={LAUNCH_LABEL}
+          size="none"
+          class="focus-ring rounded-lg size-8.5 justify-center"
+          onClick={() => props.onAction(LAUNCH_LABEL)}
+        >
           <SquareTerminal class="size-5 block" aria-hidden="true" />
         </TooltipIconButton>
       </ComposerActions.Inline>

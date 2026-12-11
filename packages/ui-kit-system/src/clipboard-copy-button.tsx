@@ -73,7 +73,7 @@ export function ClipboardCopyButton(props: ClipboardCopyButtonProps): JSX.Elemen
         tooltip={tooltip()}
         side={local.side}
         variant={local.variant}
-        size={local.size ?? (local.class === undefined ? 'sm' : undefined)}
+        size={local.size ?? 'sm'}
         class={local.class}
         disabled={local.disabled}
         keepOpenOnClick

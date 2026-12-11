@@ -20,7 +20,7 @@ function ConnectAgentsMenu(props: {class: string}): JSX.Element {
       <Action.Action priority={10}>
         <Action.Inline>
           <Menu.Root ids={{trigger: triggerId}}>
-            <TooltipIconButtonSlot id={triggerId} tooltip={MENU_LABEL} class={props.class}>
+            <TooltipIconButtonSlot id={triggerId} tooltip={MENU_LABEL} size="none" class={props.class}>
               {(triggerProps) => (
                 <Menu.Trigger
                   asChild={(menuProps) => (
@@ -66,7 +66,7 @@ function ConnectAgentsMenu(props: {class: string}): JSX.Element {
 }
 
 const ACT =
-  'size-8 rounded-pill border-none bg-transparent color-muted cursor-pointer shrink-0 inline-flex items-center justify-center trans-color-bg hover:color-base hover:bg-active'
+  'size-8 rounded-pill border-none bg-transparent color-muted cursor-pointer shrink-0 inline-flex items-center justify-center trans-color-bg hover:color-base hover:bg-active focus-ring'
 
 function busyClass(busy: boolean): string {
   return busy ? `${ACT} opacity-60 cursor-progress` : ACT

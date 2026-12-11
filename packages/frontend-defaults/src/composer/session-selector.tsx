@@ -36,7 +36,7 @@ import {createResumeCopy} from './resume-copy.js'
 import {SessionPreview} from './session-preview.js'
 
 const ACT =
-  'inline-flex items-center justify-center size-7 shrink-0 border-0 rounded-sm bg-transparent color-muted cursor-pointer hover:bg-active hover:color-base aria-disabled:opacity-50 aria-disabled:cursor-not-allowed'
+  'inline-flex items-center justify-center size-7 shrink-0 border-0 rounded-sm bg-transparent color-muted cursor-pointer hover:bg-active hover:color-base aria-disabled:opacity-50 aria-disabled:cursor-not-allowed focus-ring'
 
 const RUNNING_LABEL = 'running'
 
@@ -363,6 +363,7 @@ export function SessionSelector(props: {
                   <Presence present={api().inputValue !== ''} lazyMount unmountOnExit class="flex shrink-0">
                     <TooltipIconButton
                       tooltip="Clear search"
+                      size="none"
                       class={ACT}
                       onClick={() => {
                         api().setInputValue('', 'clear-trigger')
@@ -374,7 +375,7 @@ export function SessionSelector(props: {
                   </Presence>
                 )}
               </Combobox.Context>
-              <TooltipIconButton tooltip="New session" class={ACT} onClick={() => props.onNewSession()}>
+              <TooltipIconButton tooltip="New session" size="none" class={ACT} onClick={() => props.onNewSession()}>
                 <Plus class="size-5 block" aria-hidden="true" />
               </TooltipIconButton>
             </div>

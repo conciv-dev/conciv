@@ -9,6 +9,7 @@ export function RefreshButton(props: {class?: string}): JSX.Element {
   return (
     <TooltipIconButton
       tooltip={pane.isRefreshing() ? 'Refreshing the conversation' : 'Refresh the conversation'}
+      size="none"
       class={props.class}
       disabled={pane.chat().runInProgress() || pane.isRefreshing()}
       aria-busy={pane.isRefreshing()}

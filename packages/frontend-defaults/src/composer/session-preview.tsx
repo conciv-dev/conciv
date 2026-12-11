@@ -159,7 +159,8 @@ function ResumeCopyButton(props: {command: string}): JSX.Element {
     <ClipboardCopyButton
       clipboard={resume}
       tooltips={RESUME_TOOLTIPS}
-      class="size-7 shrink-0 relative after:absolute after:-inset-2 after:content-empty"
+      size="none"
+      class="size-7 shrink-0 justify-center focus-ring rounded-lg relative after:absolute after:-inset-2 after:content-empty"
     />
   )
 }

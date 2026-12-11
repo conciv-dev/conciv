@@ -19,7 +19,7 @@ const CARD = 'flex flex-col w-full p-chat-gutter'
 const CARD_CONTENT = 'w-80 max-w-$available-width'
 const NOTE = 'max-w-60 p-2 text-xs color-muted'
 const DISCONNECT =
-  'icon-line rounded-pill relative after:content-empty after:absolute after:-inset-3 color-faint hover:color-base'
+  'icon-line justify-center rounded-pill relative after:content-empty after:absolute after:-inset-3 color-faint hover:color-base focus-ring'
 
 export type AgentActivity = {
   readonly harnessId: string
@@ -66,6 +66,7 @@ function AgentButton(props: {
   return (
     <TooltipIconButton
       tooltip={props.activity ? `Stop ${props.name}` : `Disconnect ${props.name}`}
+      size="none"
       class={`${DISCONNECT} group`}
       data-acting={props.activity ? '' : undefined}
       onClick={() => (props.activity ? props.activity.stop() : props.onDisconnect())}

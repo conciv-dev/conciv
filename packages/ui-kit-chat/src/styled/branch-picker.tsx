@@ -13,7 +13,13 @@ export function BranchPicker(props: {class?: string}): JSX.Element {
       hideWhenSingleBranch
       class={`text-xs color-faint leading-normal inline-flex gap-0.5 items-center ${props.class ?? ''}`}
     >
-      <TooltipIconButtonSlot id={previousId} tooltip="Previous" class="size-6" disabled={branch.index <= 0}>
+      <TooltipIconButtonSlot
+        id={previousId}
+        tooltip="Previous"
+        size="none"
+        class="focus-ring rounded-lg size-6 justify-center"
+        disabled={branch.index <= 0}
+      >
         {(triggerProps) => (
           <BranchPickerPrimitive.Previous
             id={previousId}
@@ -28,7 +34,13 @@ export function BranchPicker(props: {class?: string}): JSX.Element {
       <span class="font-medium tabular-nums">
         <BranchPickerPrimitive.Number /> / <BranchPickerPrimitive.Count />
       </span>
-      <TooltipIconButtonSlot id={nextId} tooltip="Next" class="size-6" disabled={branch.index >= branch.count - 1}>
+      <TooltipIconButtonSlot
+        id={nextId}
+        tooltip="Next"
+        size="none"
+        class="focus-ring rounded-lg size-6 justify-center"
+        disabled={branch.index >= branch.count - 1}
+      >
         {(triggerProps) => (
           <BranchPickerPrimitive.Next
             id={nextId}

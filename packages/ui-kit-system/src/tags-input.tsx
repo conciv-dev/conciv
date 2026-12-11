@@ -87,7 +87,12 @@ export function TagsInput(props: TagsInputProps): JSX.Element {
                 <Show when={!readOnly() && !disabled()}>
                   <Ark.ItemDeleteTrigger
                     asChild={(triggerProps) => (
-                      <TooltipIconButton {...triggerProps()} tooltip={`Remove ${tag}`} class="icon-line rounded-0.75">
+                      <TooltipIconButton
+                        {...triggerProps()}
+                        tooltip={`Remove ${tag}`}
+                        size="none"
+                        class="icon-line focus-ring rounded-lg justify-center"
+                      >
                         <X class="size-3" aria-hidden="true" />
                       </TooltipIconButton>
                     )}

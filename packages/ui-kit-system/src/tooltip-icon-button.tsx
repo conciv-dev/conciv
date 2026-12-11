@@ -7,22 +7,14 @@ import {nativeFocusPart} from './native-focus.js'
 import {useTooltipGroup} from './tooltip-group.js'
 import {useSharedTooltip, type SharedTooltip} from './truncated-text.js'
 import {Kbd} from './kbd.js'
-import {buttonClass, type ButtonSize} from './button.js'
+import {buttonClass, type ButtonSize, type ButtonVariant} from './button.js'
 import {useMachine} from './agent/use-machine.js'
 import {callHandler} from './call-handler.js'
 import * as button from './machines/button/button.js'
 
-export type TooltipIconButtonVariant = 'ghost' | 'solid'
+export type TooltipIconButtonVariant = ButtonVariant
 export type TooltipIconButtonSide = 'top' | 'bottom' | 'left' | 'right'
-export type TooltipIconButtonSize = Exclude<ButtonSize, 'bare' | 'none'>
-
-const BASE =
-  'inline-flex items-center justify-center svg:block svg:shrink-0 cursor-pointer trans-press focus-ring disabled:opacity-50 disabled:cursor-not-allowed press-scale'
-
-const VARIANT: Record<TooltipIconButtonVariant, string> = {
-  ghost: 'rounded-lg bg-transparent color-muted hover:color-base hover:bg-active',
-  solid: 'rounded-lg bg-primary color-inverted hover:bg-primary-hover',
-}
+export type TooltipIconButtonSize = Exclude<ButtonSize, 'bare'>
 
 function TooltipLabel(props: {tooltip: string; shortcut: string | undefined}): JSX.Element {
   return (
@@ -31,15 +23,6 @@ function TooltipLabel(props: {tooltip: string; shortcut: string | undefined}): J
       <Show when={props.shortcut}>{(shortcut) => <Kbd>{shortcut()}</Kbd>}</Show>
     </>
   )
-}
-
-function iconButtonClass(
-  variant: TooltipIconButtonVariant | undefined,
-  size: TooltipIconButtonSize | undefined,
-  custom: string | undefined,
-): string {
-  if (size === undefined && custom !== undefined) return `${BASE}  ${VARIANT[variant ?? 'ghost']}  ${custom}`
-  return buttonClass({variant: variant ?? 'ghost', size, class: custom})
 }
 
 export type TooltipIconButtonProps = JSX.ButtonHTMLAttributes<HTMLButtonElement> & {
@@ -115,7 +98,7 @@ function SharedTooltipIconButton(props: TooltipIconButtonProps & {shared: Shared
   return (
     <Tooltip.Trigger
       value={rootId()}
-      class={iconButtonClass(local.variant, local.size, local.class)}
+      class={buttonClass({variant: local.variant ?? 'ghost', size: local.size, class: local.class})}
       {...rest}
       aria-label={local.tooltip}
       asChild={(triggerProps) => (
@@ -172,7 +155,7 @@ function OwnTooltipIconButton(props: TooltipIconButtonProps): JSX.Element {
       closeOnClick={!local.keepOpenOnClick}
     >
       <Tooltip.Trigger
-        class={iconButtonClass(local.variant, local.size, local.class)}
+        class={buttonClass({variant: local.variant ?? 'ghost', size: local.size, class: local.class})}
         {...rest}
         aria-label={local.tooltip}
         asChild={(triggerProps) => (
@@ -231,7 +214,7 @@ export function TooltipIconButtonSlot(props: TooltipIconButtonSlotProps): JSX.El
       disabled={local.disabled}
     >
       <SlotTrigger
-        class={iconButtonClass(local.variant, local.size, local.class)}
+        class={buttonClass({variant: local.variant ?? 'ghost', size: local.size, class: local.class})}
         aria-label={local.tooltip}
         asChild={(triggerProps) => local.children(triggerProps)}
       />

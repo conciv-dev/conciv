@@ -103,7 +103,12 @@ function TextStates() {
           addonStart="https://"
           mono
           action={
-            <ClipboardCopyButton text={`https://${state.website}`} tooltips={{idle: 'Copy link'}} class="size-8" />
+            <ClipboardCopyButton
+              text={`https://${state.website}`}
+              tooltips={{idle: 'Copy link'}}
+              size="none"
+              class="focus-ring rounded-lg size-8 justify-center"
+            />
           }
           onInput={(event) => setState('website', event.currentTarget.value)}
         />
@@ -153,7 +158,14 @@ export const Sizes: Story = {
           addonStart="https://"
           addonEnd="/"
           mono
-          action={<ClipboardCopyButton text="https://example.com/" tooltips={{idle: 'Copy link'}} class="size-8" />}
+          action={
+            <ClipboardCopyButton
+              text="https://example.com/"
+              tooltips={{idle: 'Copy link'}}
+              size="none"
+              class="focus-ring rounded-lg size-8 justify-center"
+            />
+          }
         />
       </FieldShell>
       <div class="flex gap-2 items-center">
