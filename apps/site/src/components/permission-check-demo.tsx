@@ -19,31 +19,31 @@ type Case = {
 const CASES: readonly Case[] = [
   {
     fields: [
-      ['action', 'page_eval'],
-      ['resource', "document.querySelectorAll('button').length"],
+      ['action', 'server_restart'],
+      ['resource', 'vite'],
       ['config', '{}'],
     ],
     rules: [
       {label: 'build profile, *', effect: 'allow'},
-      {label: 'page_eval fallback', effect: 'ask', decides: true},
+      {label: 'server_restart fallback', effect: 'ask', decides: true},
       {label: 'saved answers', effect: 'none'},
     ],
     effect: 'ask',
-    result: 'Allowed once, returned 12',
+    result: 'Allowed once, the dev server restarted',
   },
   {
     fields: [
-      ['action', 'page_eval'],
-      ['resource', "document.querySelectorAll('button').length"],
-      ['config', "{page_eval: 'allow'}"],
+      ['action', 'server_restart'],
+      ['resource', 'vite'],
+      ['config', "{server_restart: 'allow'}"],
     ],
     rules: [
       {label: 'build profile, *', effect: 'allow'},
-      {label: 'config, page_eval', effect: 'allow', decides: true},
-      {label: 'page_eval fallback', effect: 'skipped'},
+      {label: 'config, server_restart', effect: 'allow', decides: true},
+      {label: 'server_restart fallback', effect: 'skipped'},
     ],
     effect: 'allow',
-    result: 'Ran with no card, returned 12',
+    result: 'Ran with no card, the dev server restarted',
   },
   {
     fields: [

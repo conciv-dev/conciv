@@ -61,8 +61,8 @@ query and hash values and secret route params. The same answer reaches the model
 the terminal and the thread's tool card.
 
 The terminal runs the page tools as `conciv tools page <verb>`: the engine's `registry.invoke` runs the plugin's
-tool for the session `--tab` or `CONCIV_SESSION_ID` names; `eval` from there asks as the cli README's 'Who is asked'
-says. Inside a chat turn the `eval` tool asks the user first.
+tool for the session `--tab` or `CONCIV_SESSION_ID` names. No page tool asks for permission, `eval` included: each runs
+once the session has an open tab.
 
 A queue hands its work to the core job service: `runQueue` (`src/connection.ts`) starts a job (`ctx.job.start`, id
 `pq_<queueId>`, recovery `{kind: 'page-queue', sessionID, queueId, caller}`) whose run waits for the queue to finish. A
@@ -86,7 +86,7 @@ nothing is left to receive it.
 The engine activates the plugins it is given in the host's post position (`InstancePlugins.bound([], {post:
 input.plugins})`, `packages/backend-defaults/src/engine/runtime/plugin-runtime.ts`), so the page half, which
 `@conciv/backend` passes from this package's `./engine-builtins` list, runs after every project plugin: the half
-pushes its page rules and the `page_eval` ask onto every agent. A tool call that arrives while its plugin restarts
+pushes its page rules onto every agent. A tool call that arrives while its plugin restarts
 after a reload meets the restart window: work started after the reload waits for activation (`Plugin.awaitActivation`
 in `@conciv/backend-app-api`), a call already in flight does not.
 
@@ -106,8 +106,6 @@ A page failure is the plugin's own error, a `[page.<code>]` message:
 - a dropped request's page is told to stop (a `cancel` control for that request id) and the request is gone
   (`command` for it answers unavailable `Page request is no longer available.`); a late result for it is accepted and
   ignored.
-- `page_eval` asks inside the tool, so it is not in the hub session's MCP listing: an outside agent reaches it in code
-  mode.
 - with no tab open an outside run is offered no page tools, so a call answers
   `external_page_<name> is not defined` and `discover_tools` does not list it.
 

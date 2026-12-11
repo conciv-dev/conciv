@@ -252,28 +252,13 @@ describe('the page never answers what the agent asked', () => {
     expect(await ended).toBe('closed')
   })
 
-  it('a page call that outlasts the reply window comes back as a timeout, and an eval the user denies never reaches the page', async ({
-    createEngine,
-  }) => {
-    const engine = await createEngine(
-      {plugins: [['conciv.page', {pageReplyTimeoutMs: 1}]], permission: {page_eval: 'deny'}},
-      {plugins: [page]},
-    )
+  it('a page call that outlasts the reply window comes back as a timeout', async ({createEngine}) => {
+    const engine = await createEngine({plugins: [['conciv.page', {pageReplyTimeoutMs: 1}]]}, {plugins: [page]})
     const {ended} = await openPage(engine)
-    const timeout = expect.stringContaining('[page.timeout] page.wait did not finish within 0.001 seconds')
 
     expect(await engine.session.tool('page_wait').failure({selector: '#never', state: 'visible'})).toMatchObject({
-      message: timeout,
+      message: expect.stringContaining('[page.timeout] page.wait did not finish within 0.001 seconds'),
     })
-    const afterEval = await nextCommand(engine)
-    expect(
-      await engine.session.tool('page_eval').failure({code: "document.querySelector('#price').textContent = 'free'"}),
-    ).toMatchObject({message: expect.stringContaining('Permission denied: page_eval')})
-    const nextWait = await nextCommand(engine)
-    expect(await engine.session.tool('page_wait').failure({selector: '#never', state: 'visible'})).toMatchObject({
-      message: timeout,
-    })
-    expect((await afterEval.arrived).data).toEqual((await nextWait.arrived).data)
     await engine.restart()
     expect(await ended).toBe('closed')
   })

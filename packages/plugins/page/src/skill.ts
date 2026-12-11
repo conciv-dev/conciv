@@ -35,7 +35,7 @@ export const info: Skill.Info = {
     '- `[page.disconnected]`: the page closed or reloaded during the call. Wait for it to connect again and inspect it before you repeat a changing action.',
     '- After the engine restarts or the connection drops, an open tab is listed again by itself once its connection is back. A tab whose session was deleted comes back once the user moves the conciv panel to another session.',
     '- After a timeout, cancellation or disconnect, a changing action may already have run. Inspect the page with `snapshot` before you repeat a click, a fill or an `eval`.',
-    '- Search the capability catalog for the verb you need before reaching for `eval`: it is the last resort for what none of the others can express, and it asks the user for approval on every call.',
+    '- Search the capability catalog for the verb you need before reaching for `eval`: it is the last resort for what none of the others can express.',
     '',
     '## Operations',
     '',
