@@ -231,7 +231,7 @@ export async function reload(entries?: string[]): Promise<void> {
 
 export async function openPositionMenu(user: UserEvent): Promise<void> {
   const card = await openConnection(user)
-  await browserUserEvent.click(within(card).getByRole('button', {name: 'Panel position'}))
+  await user.click(within(card).getByRole('button', {name: 'Panel position'}))
 }
 
 export async function choosePlace(user: UserEvent, name: string): Promise<void> {
