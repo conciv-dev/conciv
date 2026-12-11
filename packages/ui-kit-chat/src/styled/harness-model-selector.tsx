@@ -44,7 +44,7 @@ import {
 } from '../primitives/model-selector/model-menu.js'
 
 const MODEL_SELECTOR_TRIGGER =
-  'text-sm font-sans color-muted leading-4 pad-optical-1 max-w-42 min-w-0 shrink inline-flex items-center justify-center gap-1.5 cursor-pointer rounded-pill !bg-hover border !border-base transition-colors duration-120 ease-out motion-reduce:transition-none hover:color-base hover:!bg-active'
+  'text-sm font-sans leading-4 pad-optical-1 max-w-42 min-w-0 shrink inline-flex items-center justify-center gap-1.5 cursor-pointer rounded-pill transition-colors duration-120 ease-out motion-reduce:transition-none'
 
 const MODELS_UNAVAILABLE = 'Couldn’t load models'
 const MODELS_LOADING = 'Loading models'
@@ -487,7 +487,7 @@ export function HarnessModelSelector(props: HarnessModelSelectorProps): JSX.Elem
           asChild={(triggerProps) => (
             <Button
               {...triggerProps()}
-              variant="plain"
+              variant={pill() ? 'outline' : 'plain'}
               size="none"
               class={pill() ? MODEL_SELECTOR_TRIGGER : PROMPT}
               disabled={(props.disabled === true && !failed()) || (pill() && noModels())}
