@@ -494,9 +494,14 @@ describe('the agent moves to another session on the same widget', () => {
       expect.arrayContaining([expect.objectContaining({source: 'agent', otherSession: true})]),
     )
 
-    expect(await unwatched.tool('agent_act').call({steps: [{ref: 'Settings', action: 'press'}]})).toEqual(
-      expect.objectContaining({ok: true}),
-    )
+    expect(
+      await unwatched.tool('agent_act').call({
+        steps: [
+          {ref: 'Connection', action: 'press'},
+          {ref: 'Settings', action: 'press'},
+        ],
+      }),
+    ).toEqual(expect.objectContaining({ok: true}))
     expect(await screen.findByRole('tab', {name: 'General', selected: true})).toBeVisible()
     expect(await unwatched.tool('agent_snapshot').call({})).toEqual(
       expect.arrayContaining([

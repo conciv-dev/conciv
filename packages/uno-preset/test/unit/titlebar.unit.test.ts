@@ -29,7 +29,7 @@ describe('the title bar scales with the panel and folds to one line', () => {
         '.titlebar-row[data-folded]{cursor:pointer;}',
       ],
       'titlebar-fold': [
-        'clip-path:inset(0 0 calc(var(--fold,0) * (var(--titlebar-height) - 30px)) 0)',
+        'clip-path:inset(-100vh -100vw calc(var(--fold,0) * (var(--titlebar-height) - 30px) - (1 - min(1,var(--fold,0) * 100000)) * 100vh) -100vw)',
         `var(--chat-border) ${edge},transparent ${edge}`,
         'clamp(0px,var(--fold,0) * 100000px,1px)',
       ],
@@ -44,6 +44,7 @@ describe('the title bar scales with the panel and folds to one line', () => {
         '.titlebar-bar::before{border-radius:inherit;background-color:var(--chat-fill);opacity:calc(1 - var(--fold,0));content:"";inset:calc(var(--spacing) * 0);position:absolute;z-index:-1;}',
       ],
       'titlebar-fade': ['opacity:max(0,calc(1 - 2 * var(--fold,0)))'],
+      'titlebar-line': ['.titlebar-line *{pointer-events:none;}'],
       'titlebar-button': [
         'width:clamp(24px,6.5cqi,32px)',
         'height:clamp(24px,6.5cqi,32px)',
@@ -52,7 +53,7 @@ describe('the title bar scales with the panel and folds to one line', () => {
       'titlebar-bar-icon': ['line-height:clamp(14px,4cqi,16px)'],
       'titlebar-status-slot': [
         'width:clamp(0px,calc((100cqi - 400px) * 1.15),46px)',
-        'overflow:clip',
+        'clip-path:inset(-100vh min(0px,calc((46px - 100%) * 100000 - 100vw)) -100vh -100vw)',
         'line-height:clamp(14px,4cqi,16px)',
       ],
       'titlebar-dot': [
@@ -64,8 +65,8 @@ describe('the title bar scales with the panel and folds to one line', () => {
         '.titlebar-content{padding-top:var(--titlebar-height);',
         'grid-area:1/1',
         `.titlebar-content[data-overlay]{padding-top:calc(var(--spacing) * 0);mask-image:linear-gradient(to bottom,transparent ${edge},#000 calc(${edge} + 20px));}`,
+        '.titlebar-content[data-overlay] [data-thread-viewport]{padding-top:calc(var(--titlebar-height) + 12px);}',
       ],
-      'titlebar-thread-inset': ['padding-top:calc(var(--titlebar-height,0px) + 12px)'],
       'titlebar-fold-motion': [
         '.titlebar-fold-motion{transition:--fold var(--chat-duration-slow) var(--chat-ease-expo);}',
         '@media (prefers-reduced-motion: reduce){\n.titlebar-fold-motion{transition:none;}',

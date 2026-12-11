@@ -358,7 +358,10 @@ describe('the whiteboard settings', () => {
     const engine = await createEngine(WHITEBOARD)
     await showBoard(engine)
 
-    await user.click(await screen.findByRole('link', {name: 'Settings'}))
+    await user.click(await screen.findByRole('button', {name: 'Connection'}))
+    await user.click(
+      within(await screen.findByRole('dialog', {name: 'Connection'})).getByRole('link', {name: 'Settings'}),
+    )
     const general = await screen.findByRole('tab', {name: 'General', selected: true})
     const background = await screen.findByRole('switch', {name: 'Canvas background: see the page through the canvas'})
     expect(background).toBeChecked()
@@ -368,7 +371,10 @@ describe('the whiteboard settings', () => {
     await user.click(general)
     await expect.element(general).toHaveFocus()
     await user.keyboard('{Escape}')
-    await user.click(await screen.findByRole('link', {name: 'Settings'}))
+    await user.click(await screen.findByRole('button', {name: 'Connection'}))
+    await user.click(
+      within(await screen.findByRole('dialog', {name: 'Connection'})).getByRole('link', {name: 'Settings'}),
+    )
     expect(await screen.findByRole('tab', {name: 'General', selected: true})).toBeVisible()
     expect(
       await screen.findByRole('switch', {name: 'Canvas background: see the page through the canvas'}),
@@ -477,7 +483,10 @@ describe('the user draws on the canvas', () => {
     const reply = screen.getByRole('article', {name: 'Reply to: What did I draw?'})
     expect(within(reply).getByRole('button', {name: /whiteboard_canvas_read\s*1 element/})).toBeVisible()
 
-    await realInput.click(page.getByRole('link', {name: 'Settings'}))
+    await realInput.click(page.getByRole('button', {name: 'Connection', exact: true}))
+    await realInput.click(
+      page.getByRole('dialog', {name: 'Connection', exact: true}).getByRole('link', {name: 'Settings'}),
+    )
     await expect.element(page.getByRole('heading', {name: 'Settings'})).toBeVisible()
   })
 })

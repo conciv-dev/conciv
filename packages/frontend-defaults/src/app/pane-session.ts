@@ -3,7 +3,7 @@ import {useRouter} from '@tanstack/solid-router'
 import {useQuery} from '@conciv/client'
 import {createRunClock, formatElapsed, createSessionTotals} from '@conciv/ui-kit-chat'
 import {useAnnounce, useAppData, useAppQueryClient, useLiveSessions, usePaneChat} from './context.js'
-import {makePendingAttachmentQueue, type PaneContextValue} from './pane-context.js'
+import {createChatThreadSlot, makePendingAttachmentQueue, type PaneContextValue} from './pane-context.js'
 import {createPaneStatus} from './pane-status.js'
 import {useStartSession} from './start-session.js'
 import {makeRefreshCoordinator} from '../pane/refresh-coordinator.js'
@@ -61,6 +61,7 @@ export function createPaneSession(input: {sessionId: Accessor<string>; activeVie
     refresh: coordinator.refresh,
     isRefreshing: coordinator.isRefreshing,
     status,
+    ...createChatThreadSlot(),
   }
 
   return {pane, status, diff, elapsedLabel}

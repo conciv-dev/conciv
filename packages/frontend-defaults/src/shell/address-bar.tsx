@@ -1,7 +1,8 @@
-import {createMemo, For, Show, type Accessor, type JSX} from 'solid-js'
+import {createMemo, For, Show, type Accessor, type JSX, type ParentProps} from 'solid-js'
 import {createStore} from 'solid-js/store'
 import Pencil from 'lucide-solid/icons/pencil'
-import Check from 'lucide-solid/icons/check'
+import RotateCw from 'lucide-solid/icons/rotate-cw'
+import Square from 'lucide-solid/icons/square'
 import {createElementSize} from '@solid-primitives/resize-observer'
 import {useMutation, useQuery} from '@conciv/client'
 import {
@@ -15,7 +16,6 @@ import {
   LIST_PANEL_GROUP_LABEL,
   LIST_PANEL_ITEM,
   TooltipIconButton,
-  Swap,
   prefersReducedMotion,
 } from '@conciv/ui-kit-system'
 import {useEngineReachability} from '../app/reachability.js'
@@ -27,19 +27,21 @@ import {usePlaces} from './places.js'
 import type {StatusBarView} from '../pane/status-bar.js'
 import type {TitlebarItem} from '@conciv/frontend-plugin-api'
 import {StatusGroup} from './status-group.js'
+import {TitleBar, useTitleBar} from './title-bar/title-bar.js'
+import {SiteCard} from './title-bar/site-card.js'
 import {POWER1_OUT, POWER3_IN_OUT, POWER3_OUT} from '../lib/easing.js'
 
-const ADDRESS_FRAME = 'relative flex items-center gap-1 h-10 ps-1 pe-1.5 rounded-chat-lg trans-chip'
-const ADDRESS = `${ADDRESS_FRAME} bg-hover outline-2 outline-solid outline-transparent data-focus:bg-secondary data-focus:outline-primary-focus`
+const ROOT = 'flex flex-1 min-w-0 h-full'
+const ADDRESS_FRAME = 'relative flex flex-1 items-center gap-1 min-w-0 h-full ps-1 pe-1.5 rounded-chat-lg trans-chip'
+const ADDRESS = `${ADDRESS_FRAME} outline-2 outline-solid outline-transparent data-focus:bg-secondary data-focus:outline-primary-focus`
 const ADDRESS_RENAMING = `${ADDRESS_FRAME} bg-secondary outline-focus`
 const RENAME_ROW = 'absolute inset-0 flex items-center min-w-0 text-chat-md leading-inherit whitespace-nowrap'
 const RENAME_ROOT = 'contents'
 const RENAME_INPUT =
   'flex-1 min-w-0 h-full bg-transparent border-none p-0 text-chat-md leading-inherit color-base font-medium focus:outline-none shadow-none focus-visible:shadow-none'
-const RENAME_BUTTON = 'size-8 rounded-chat-surface-md focus-ring'
-const RENAME_ICON = 'size-4 block'
+const RENAME_PATH = 'min-w-0 max-w-1/2 truncate color-faint'
 const EMPTY = 'py-1.5 px-optical-inset text-chat-md color-faint'
-const FIELD = 'relative flex-1 min-w-0 h-full flex items-center'
+const FIELD = 'relative flex-1 min-w-0 h-full flex items-center overflow-hidden'
 const INPUT =
   'w-full min-w-0 h-full bg-transparent border-none p-0 text-chat-md leading-inherit color-base focus:outline-none'
 const INPUT_IDLE = 'text-transparent caret-transparent'
@@ -49,7 +51,7 @@ const SHOWN_TEXT = 'flex items-center min-w-0 overflow-hidden whitespace-nowrap 
 const PATH = 'shrink-0 color-faint'
 const HERE = 'min-w-0 truncate color-base font-medium'
 const SITE =
-  'inline-flex items-center justify-center size-7 shrink-0 rounded-chat-sm bg-transparent border border-transparent cursor-pointer trans-chip hover:bg-active aria-expanded:bg-active'
+  'inline-flex items-center justify-center titlebar-dot shrink-0 rounded-chat-sm bg-transparent border border-transparent cursor-pointer trans-chip hover:bg-active aria-expanded:bg-active'
 const INFO = 'p-1.5 w-80 flex flex-col'
 const INFO_ROW = 'flex items-baseline gap-3 px-2.5 py-2'
 const INFO_STACK = 'flex-1 min-w-0 flex flex-col gap-1'
@@ -59,6 +61,9 @@ const INFO_VALUE = 'flex-1 min-w-0 truncate text-chat-md color-base'
 const INFO_SUB = 'color-faint'
 const INFO_SEPARATOR = 'px-2.5 py-1'
 const INFO_RULE = 'w-full border-base'
+const BAR_ACTION = 'titlebar-bar-icon p-1 shrink-0'
+const BAR_ACTION_ICON = 'icon-line block'
+const SITE_HOLD = 'site'
 const CONTENT = `hidden data-open:flex flex-col max-h-90 overflow-y-auto data-open:anim-combo ${LIST_PANEL}`
 const ITEM = `${LIST_PANEL_ITEM} gap-3 data-highlighted:bg-active data-highlighted:color-base`
 const ITEM_HINT = 'flex-1 min-w-0 truncate text-chat-sm color-faint'
@@ -73,12 +78,11 @@ type Motion = {readonly duration: number; readonly easing: string}
 type Rest = {readonly x: number; readonly room: number}
 type BarSizes = {
   readonly width: number
-  readonly left: number
   readonly fieldLeft: number
   readonly fieldWidth: number
   readonly text: number
 }
-type BarParts = {bar?: HTMLElement; group?: HTMLElement; field?: HTMLElement; text?: HTMLElement}
+type BarParts = {bar?: HTMLElement; field?: HTMLElement; text?: HTMLElement}
 
 function readAddress(project: string, tail: string): string {
   return tail === '/' ? project : `${project}${tail}`
@@ -89,29 +93,46 @@ function readDotTone(online: boolean, working: boolean): StatusDotTone {
   return working ? 'working' : 'success'
 }
 
-function SiteInfo(props: {
-  project: string
-  root: string
-  branch: string | null
-  agent: string
-  model: string | null | undefined
-  working: boolean
-}): JSX.Element {
+function SiteInfo(
+  props: ParentProps<{
+    project: string
+    root: string
+    branch: string | null
+    agent: string
+    model: string | null | undefined
+    working: boolean
+  }>,
+): JSX.Element {
   const reachability = useEngineReachability()
+  const titleBar = useTitleBar()
   return (
-    <Popover.Root positioning={{placement: 'bottom-start', gutter: 8}}>
-      <Popover.Trigger
-        asChild={(triggerProps) => (
-          <TooltipIconButton {...triggerProps()} tooltip="Connection" side="bottom" class={SITE}>
-            <StatusDot
-              tone={readDotTone(reachability.online(), props.working)}
-              pulse={reachability.online() && props.working}
-            />
-          </TooltipIconButton>
+    <Popover.Root
+      positioning={{placement: 'bottom-start', gutter: 8}}
+      onOpenChange={(details) => {
+        if (details.open) titleBar?.().hold(SITE_HOLD)
+        else titleBar?.().release(SITE_HOLD)
+      }}
+    >
+      <TitleBar.Fade
+        asChild={(fadeProps) => (
+          <Popover.Trigger
+            asChild={(triggerProps) => (
+              <TooltipIconButton {...triggerProps(fadeProps({class: SITE}))} tooltip="Connection" side="bottom">
+                <StatusDot
+                  tone={readDotTone(reachability.online(), props.working)}
+                  pulse={reachability.online() && props.working}
+                />
+              </TooltipIconButton>
+            )}
+          />
         )}
       />
       <Popover.Positioner>
         <Popover.Content aria-label="Connection" class={INFO}>
+          {props.children}
+          <div class={INFO_SEPARATOR}>
+            <hr class={INFO_RULE} />
+          </div>
           <div class={INFO_ROW}>
             <span class={INFO_KEY}>Engine</span>
             <span class={INFO_VALUE}>{reachability.online() ? 'Connected' : 'Offline'}</span>
@@ -192,13 +213,10 @@ function useSession(sessionId: () => string): {
 }
 
 function readRest(sizes: BarSizes): Rest {
-  const side = Math.max(sizes.left, sizes.width - sizes.fieldLeft - sizes.fieldWidth)
-  const room = Math.max(0, sizes.width - 2 * side)
-  return {room, x: sizes.width / 2 - Math.min(sizes.text, room) / 2 - sizes.fieldLeft}
-}
-
-function readRightEdge(element: HTMLElement | undefined): number {
-  return element?.isConnected ? element.offsetLeft + element.offsetWidth : 0
+  const room = sizes.fieldWidth
+  const shown = Math.min(sizes.text, room)
+  const centred = sizes.width / 2 - shown / 2 - sizes.fieldLeft
+  return {room, x: Math.min(Math.max(centred, 0), room - shown)}
 }
 
 function afterFocusFrame(run: () => void): void {
@@ -209,16 +227,14 @@ function useRest(parts: BarParts): Accessor<Rest> {
   const bar = createElementSize(() => parts.bar)
   const field = createElementSize(() => parts.field)
   const text = createElementSize(() => parts.text)
-  return createMemo(() => {
-    const fieldLeft = parts.field?.offsetLeft ?? 0
-    return readRest({
+  return createMemo(() =>
+    readRest({
       width: bar.width ?? 0,
-      left: Math.max(fieldLeft, readRightEdge(parts.group)),
-      fieldLeft,
+      fieldLeft: parts.field?.offsetLeft ?? 0,
       fieldWidth: field.width ?? 0,
       text: text.width ?? 0,
-    })
-  })
+    }),
+  )
 }
 
 function motionTiming(motion: Motion): KeyframeAnimationOptions {
@@ -272,7 +288,7 @@ function AddressText(props: {
 function NameField(props: {parent: string; shown: boolean}): JSX.Element {
   return (
     <span class={props.shown ? RENAME_ROW : 'hidden'}>
-      <span class={PATH}>{props.parent}</span>
+      <span class={RENAME_PATH}>{props.parent}</span>
       <Editable.Area class="flex-1">
         <Editable.Input class={RENAME_INPUT} spellcheck={false} />
       </Editable.Area>
@@ -284,32 +300,33 @@ function keepsOpen(reason: string | undefined, matches: number): boolean {
   return matches === 0 && reason !== 'escape-key' && reason !== 'interact-outside'
 }
 
-function RenameButton(props: {saved: string; ref: (element: HTMLButtonElement) => void}): JSX.Element {
+function RenameRow(props: {onRename: () => void}): JSX.Element {
   return (
-    <Editable.Context>
-      {(editor) => (
+    <SiteCard.Row
+      asChild={(rowProps) => (
+        <button type="button" {...rowProps({onClick: () => props.onRename()})}>
+          <Pencil strokeWidth={1.75} aria-hidden="true" />
+          Rename session
+        </button>
+      )}
+    />
+  )
+}
+
+function BarAction(props: ParentProps<{tooltip: string; onClick: () => void}>): JSX.Element {
+  return (
+    <TitleBar.Fade
+      asChild={(fadeProps) => (
         <TooltipIconButton
-          ref={props.ref}
-          tooltip={editor().editing ? 'Save name' : 'Rename session'}
+          {...fadeProps({class: BAR_ACTION})}
+          tooltip={props.tooltip}
           side="bottom"
-          class={RENAME_BUTTON}
-          onClick={() => {
-            if (editor().editing) return editor().submit()
-            editor().setValue(props.saved)
-            editor().edit()
-          }}
+          onClick={() => props.onClick()}
         >
-          <Swap.Root swap={editor().editing}>
-            <Swap.Indicator type="on">
-              <Check class={RENAME_ICON} strokeWidth={2} aria-hidden="true" />
-            </Swap.Indicator>
-            <Swap.Indicator type="off">
-              <Pencil class={RENAME_ICON} strokeWidth={1.75} aria-hidden="true" />
-            </Swap.Indicator>
-          </Swap.Root>
+          {props.children}
         </TooltipIconButton>
       )}
-    </Editable.Context>
+    />
   )
 }
 
@@ -388,26 +405,31 @@ function selectOnFirstClick(props: {onFocus: () => void; onBlur: () => void; onF
   }
 }
 
-export function AddressBar(props: {
-  sessionId: string
-  views: readonly StatusBarView[]
-  sources?: readonly AddressSource[]
-  actions: JSX.Element
-  working: boolean
-  status: readonly TitlebarItem[]
-}): JSX.Element {
+export function AddressBar(
+  props: ParentProps<{
+    sessionId: string
+    views: readonly StatusBarView[]
+    sources?: readonly AddressSource[]
+    working: boolean
+    status: readonly TitlebarItem[]
+    onReload: () => void
+    onStop: () => void
+  }>,
+): JSX.Element {
   const project = useProject()
   const projectName = project.name
   const session = useSession(() => props.sessionId)
   const [field, setField] = createStore<{
     typed: string | null
     naming: boolean
+    draft: string
     open: boolean
     editing: boolean
     sliding: boolean
   }>({
     typed: null,
     naming: false,
+    draft: '',
     open: false,
     editing: false,
     sliding: false,
@@ -455,7 +477,8 @@ export function AddressBar(props: {
     },
     onFirstClick: settle,
   })
-  let renameButton: HTMLButtonElement | undefined
+  const idle = () => field.typed === null || field.sliding
+  const renamable = () => places.current()?.value === 'view:chat' && session.ready()
   const act = (item: AddressItem | undefined) => {
     setField('typed', null)
     requestAnimationFrame(input.blur)
@@ -463,6 +486,7 @@ export function AddressBar(props: {
   }
   return (
     <Combobox.Root
+      class={ROOT}
       collection={collection()}
       inputValue={field.typed ?? address()}
       onInputValueChange={(details) => {
@@ -489,41 +513,59 @@ export function AddressBar(props: {
           agent={session.agent()}
           model={session.model()}
           working={props.working}
-        />
-        <StatusGroup items={props.status} ref={(element) => setParts('group', element)} />
+        >
+          <Show when={renamable()}>
+            <RenameRow onRename={() => setField({draft: session.saved(), naming: true})} />
+          </Show>
+          <SiteCard.StatusRows items={props.status} />
+          {props.children}
+        </SiteInfo>
+        <StatusGroup items={props.status} />
         <Editable.Root
           class={RENAME_ROOT}
           activationMode="none"
           submitMode="both"
           translations={{edit: 'Rename session', input: 'Session title', submit: 'Save name'}}
+          edit={field.naming}
+          value={field.draft}
+          onValueChange={(details) => setField('draft', details.value)}
           onEditChange={(details) => setField('naming', details.edit)}
           onValueCommit={(details) => session.save(details.value)}
-          onInteractOutside={(event) => {
-            if (renameButton && event.detail.originalEvent.composedPath().includes(renameButton)) event.preventDefault()
-          }}
         >
-          <span ref={(element) => setParts('field', element)} class={FIELD}>
-            <Combobox.Label class="sr-only">Widget URL</Combobox.Label>
-            <Combobox.Input
-              {...input.handlers}
-              class={field.typed === null || field.sliding ? `${INPUT} ${INPUT_IDLE}` : INPUT}
-              spellcheck={false}
-            />
-            <AddressText
-              project={projectName()}
-              tail={tail()}
-              full={field.editing}
-              shown={!field.naming && (field.typed === null || field.sliding)}
-              rest={rest()}
-              ref={(element) => setParts('text', element)}
-            />
-            <NameField parent={readParent(projectName(), tail())} shown={field.naming} />
-          </span>
-          <Show when={places.current()?.value === 'view:chat' && session.ready()}>
-            <RenameButton saved={session.saved()} ref={(element) => (renameButton = element)} />
-          </Show>
+          <TitleBar.Keep
+            asChild={(keepProps) => (
+              <span {...keepProps({class: FIELD})} ref={(element) => setParts('field', element)}>
+                <Combobox.Label class="sr-only">Widget URL</Combobox.Label>
+                <Combobox.Input
+                  {...input.handlers}
+                  class={idle() ? `${INPUT} ${INPUT_IDLE}` : INPUT}
+                  spellcheck={false}
+                />
+                <AddressText
+                  project={projectName()}
+                  tail={tail()}
+                  full={field.editing}
+                  shown={!field.naming && idle()}
+                  rest={rest()}
+                  ref={(element) => setParts('text', element)}
+                />
+                <NameField parent={readParent(projectName(), tail())} shown={field.naming} />
+              </span>
+            )}
+          />
         </Editable.Root>
-        {props.actions}
+        <Show
+          when={props.working}
+          fallback={
+            <BarAction tooltip="Reload" onClick={props.onReload}>
+              <RotateCw class={BAR_ACTION_ICON} strokeWidth={1.75} aria-hidden="true" />
+            </BarAction>
+          }
+        >
+          <BarAction tooltip="Stop" onClick={props.onStop}>
+            <Square class={BAR_ACTION_ICON} strokeWidth={2} aria-hidden="true" />
+          </BarAction>
+        </Show>
       </Combobox.Control>
       <ItemList groups={collection().group()} query={query().trim()} />
     </Combobox.Root>

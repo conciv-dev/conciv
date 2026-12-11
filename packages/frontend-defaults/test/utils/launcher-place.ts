@@ -3,6 +3,7 @@ import {cdp, userEvent as browserUserEvent} from 'vitest/browser'
 import {cleanup, render, screen, within} from '@solidjs/testing-library'
 import type {UserEvent} from '@testing-library/user-event'
 import type {ConcivSettingsInit} from '@conciv/types/config-types'
+import {expectConnectionClosed, openConnection} from './connection-card.js'
 import {recordSettling} from './frames.js'
 import {mountShell} from './mount-shell.js'
 import {returningUser} from './returning-user.js'
@@ -228,9 +229,15 @@ export async function reload(entries?: string[]): Promise<void> {
   await mountShell({engine: returningUser({}), settings: SETTINGS, ...(entries ? {initialEntries: entries} : {})})
 }
 
+export async function openPositionMenu(user: UserEvent): Promise<void> {
+  const card = await openConnection(user)
+  await browserUserEvent.click(within(card).getByRole('button', {name: 'Panel position'}))
+}
+
 export async function choosePlace(user: UserEvent, name: string): Promise<void> {
-  await browserUserEvent.click(screen.getByRole('button', {name: 'Panel position'}))
+  await openPositionMenu(user)
   await user.click(await screen.findByRole('menuitemradio', {name}))
+  await expectConnectionClosed()
 }
 
 export async function reopenOverDelayedLoader(user: UserEvent, pane: HTMLElement): Promise<void> {

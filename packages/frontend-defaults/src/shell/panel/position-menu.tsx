@@ -1,12 +1,11 @@
-import {For, createUniqueId, type JSX} from 'solid-js'
+import {For, type ComponentProps, type JSX} from 'solid-js'
 import Check from 'lucide-solid/icons/check'
 import PanelBottom from 'lucide-solid/icons/panel-bottom'
 import PanelLeft from 'lucide-solid/icons/panel-left'
 import PanelRight from 'lucide-solid/icons/panel-right'
 import PanelTop from 'lucide-solid/icons/panel-top'
-import PanelsTopLeft from 'lucide-solid/icons/panels-top-left'
 import PictureInPicture2 from 'lucide-solid/icons/picture-in-picture-2'
-import {Button, Menu, TooltipIconButtonSlot} from '@conciv/ui-kit-system'
+import {Menu} from '@conciv/ui-kit-system'
 import {z} from 'zod'
 import type {PanelPlace} from './place.js'
 
@@ -37,26 +36,20 @@ export function chooseDock(options: {place: PanelPlace; value: string}): void {
   else api.dock(parsed.data)
 }
 
-export function PositionMenu(props: {place: PanelPlace; class: string}): JSX.Element {
-  const triggerId = createUniqueId()
+type TriggerProps = Required<Pick<ComponentProps<typeof Menu.Trigger>, 'asChild'>>
+
+export function PositionMenu(props: TriggerProps & {place: PanelPlace; onValueChange?: () => void}): JSX.Element {
   return (
-    <Menu.Root ids={{trigger: triggerId}} positioning={{placement: 'bottom-end'}}>
-      <TooltipIconButtonSlot id={triggerId} tooltip={MENU_LABEL} side="bottom" size="icon" class={props.class}>
-        {(triggerProps) => (
-          <Menu.Trigger
-            asChild={(menuProps) => (
-              <Button {...triggerProps(menuProps())} variant="plain" size="none">
-                <PanelsTopLeft class="size-4 block" strokeWidth={1.75} aria-hidden="true" />
-              </Button>
-            )}
-          />
-        )}
-      </TooltipIconButtonSlot>
+    <Menu.Root positioning={{placement: 'bottom-end'}}>
+      <Menu.Trigger asChild={props.asChild} />
       <Menu.Positioner>
         <Menu.Content aria-label={MENU_LABEL}>
           <Menu.RadioItemGroup
             value={readPosition(props.place)}
-            onValueChange={(details) => chooseDock({place: props.place, value: details.value})}
+            onValueChange={(details) => {
+              chooseDock({place: props.place, value: details.value})
+              props.onValueChange?.()
+            }}
           >
             <Menu.ItemGroupLabel>Position</Menu.ItemGroupLabel>
             <For each={POSITIONS}>

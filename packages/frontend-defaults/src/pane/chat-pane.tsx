@@ -28,6 +28,7 @@ import {
   useModelMenu,
   useMessage,
   useThread,
+  useThreadViewport,
   type ComposerDraft,
   defaultGrouper,
   type GroupEntry,
@@ -335,6 +336,11 @@ type ComposerApi = {
   addItem: (item: DraftItem) => void
 }
 
+function ChatThreadInPane(): JSX.Element {
+  usePane().showChatThread(useThreadViewport())
+  return <></>
+}
+
 function ComposerWiring(props: {onReady: (api: ComposerApi) => void}): JSX.Element {
   const pane = usePane()
   const context = useComposerContext()
@@ -620,6 +626,7 @@ function OpenedChatPane(props: {opened: OpenedChat; sessionId: string; viewTab?:
         >
           <SessionLinks pane={pluginSession}>
             <Thread onNearStart={older.reachedStart}>
+              <ChatThreadInPane />
               <Thread.Viewport>
                 <Suspense fallback={<ConversationSkeleton />}>
                   <Show

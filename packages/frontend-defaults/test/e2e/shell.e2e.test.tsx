@@ -14,6 +14,7 @@ import {createORPCClient} from '@orpc/client'
 import type {EngineClient} from '@conciv/client'
 import {BrowserTabId, type HistoryCommand} from '@conciv/protocol/schema/browser-tab'
 import {boardEngine} from '../utils/sample-engines.js'
+import {expectConnectionClosed, findSettingsRow, openConnection, pressSettings} from '../utils/connection-card.js'
 import {
   BOTTOM_LEFT,
   PANEL,
@@ -21,6 +22,7 @@ import {
   boxOn,
   button,
   centreOn,
+  dragBelowAndBack,
   dragTo,
   edgesOn,
   expectNoNotice,
@@ -205,7 +207,7 @@ describe('the launcher corner sets where the panel grows', () => {
     expect(screen.queryByRole('dialog', PANEL)).not.toBeInTheDocument()
 
     await user.click(button('Open conciv chat'))
-    await user.click(await screen.findByRole('link', {name: 'Settings'}))
+    await pressSettings(user)
     await user.click(await screen.findByRole('tab', {name: 'Advanced'}))
     await user.click(await screen.findByRole('button', {name: 'Reset position and size'}))
     expect(await screen.findByText('Position and size reset')).toBeVisible()
@@ -218,45 +220,45 @@ describe('settings inside the session', () => {
   test('a Shift-click on the board tab leaves the chat on screen, settings keep the session header and the session tabs with the view they were opened from selected, Tab reaches it and Enter on it returns to that view, the pressed Settings button or Escape return to the board, and settings a plugin opens from the board return to the board too', async () => {
     const user = userEvent.setup()
     await mountShell({engine: boardEngine()})
-    expect(await screen.findByRole('link', {name: 'Settings', current: false})).toBeVisible()
+    expect(await findSettingsRow(user, false)).toBeVisible()
     await browserInput.keyboard('{Shift>}')
     await browserInput.click(await screen.findByRole('tab', {name: 'Board'}))
     await browserInput.keyboard('{/Shift}')
-    await user.click(screen.getByRole('link', {name: 'Settings'}))
+    await pressSettings(user)
     expect(await screen.findByRole('tab', {name: 'General', selected: true})).toBeVisible()
     await user.keyboard('{Escape}')
     expect(await screen.findByRole('textbox', {name: 'Message the conciv agent'})).toBeVisible()
 
     await user.click(await screen.findByRole('tab', {name: 'Board'}))
-    await user.click(screen.getByRole('link', {name: 'Settings'}))
+    await pressSettings(user)
     const general = await screen.findByRole('tab', {name: 'General', selected: true})
     const views = screen.getByRole('tablist', {name: 'Session views'})
     expect(views).toBeVisible()
     expect(within(views).getByRole('tab', {name: 'Board'})).toHaveAttribute('aria-selected', 'true')
     expect(screen.getByRole('button', {name: 'Session options'})).toBeVisible()
-    expect(screen.getByRole('link', {name: 'Settings', current: 'page'})).toBeVisible()
+    expect(await findSettingsRow(user, 'page')).toBeVisible()
     await user.click(screen.getByRole('switch', {name: 'All projects'}))
     await user.click(screen.getByRole('switch', {name: 'All projects'}))
     await user.click(general)
     await user.keyboard('{Tab>10/}')
     expect(within(views).getByRole('tab', {name: 'Board', selected: true})).toHaveFocus()
     await user.keyboard('{Enter}')
-    expect(await screen.findByRole('link', {name: 'Settings', current: false})).toBeVisible()
+    expect(await findSettingsRow(user, false)).toBeVisible()
     expect(within(views).getByRole('tab', {name: 'Board', selected: true})).toBeVisible()
-    await user.click(screen.getByRole('link', {name: 'Settings'}))
+    await pressSettings(user)
     await user.click(await screen.findByRole('tab', {name: 'Shortcuts'}))
     await user.keyboard('{Escape}')
     expect(await screen.findByRole('tab', {name: 'Board', selected: true})).toBeVisible()
-    await user.click(screen.getByRole('link', {name: 'Settings'}))
+    await pressSettings(user)
     await user.click(await screen.findByRole('tab', {name: 'Plugins'}))
-    await user.click(screen.getByRole('link', {name: 'Settings', current: 'page'}))
-    expect(await screen.findByRole('link', {name: 'Settings', current: false})).toBeVisible()
+    await pressSettings(user, 'page')
+    expect(await findSettingsRow(user, false)).toBeVisible()
     const board = await screen.findByRole('tabpanel', {name: 'Board'})
     expect(within(views).getByRole('tab', {name: 'Board', selected: true})).toBeVisible()
 
     await user.click(within(board).getByRole('button', {name: 'Open the deploy targets'}))
     expect(await screen.findByText('Ship to staging first')).toBeVisible()
-    await user.click(screen.getByRole('link', {name: 'Settings', current: 'page'}))
+    await pressSettings(user, 'page')
     expect(await screen.findByRole('tabpanel', {name: 'Board'})).toBeVisible()
   })
 })
@@ -309,7 +311,7 @@ describe('notices', () => {
 })
 
 describe('phone width', () => {
-  test('the panel opens as a bottom sheet the grabber resizes from the keyboard, the launcher pinned to a top corner floats over its bottom, and the launcher dragged past an edge docks into a tab that opens the panel, which a wide window shows as the left drawer and a phone width as the sheet again, kept inside a window shorter than its minimum', async () => {
+  test('the panel opens as a bottom sheet the grabber resizes from the keyboard, the launcher pinned to a top corner floats over its bottom, and the launcher dragged past an edge docks into a tab that opens the panel, which a wide window shows as the left drawer and a phone width as the sheet again, kept inside a window shorter than its minimum, and the wide drawer cannot be dragged narrower than 360px', async () => {
     await page.viewport(375, 800)
     const user = userEvent.setup()
     await mountShell({engine: shellEngine(), initialEntries: ['/']})
@@ -320,7 +322,11 @@ describe('phone width', () => {
     expect(await screen.findByRole('separator', {name: 'Resize chat sheet', value: {now: 560}})).toBeVisible()
     expect(screen.queryByRole('separator', {name: 'Resize chat height'})).not.toBeInTheDocument()
     expect(screen.queryByRole('separator', {name: 'Resize chat width'})).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', {name: 'Panel position'})).not.toBeInTheDocument()
+    const connection = await openConnection(user)
+    expect(within(connection).getByRole('link', {name: 'Settings'})).toBeVisible()
+    expect(within(connection).queryByRole('button', {name: 'Panel position'})).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', {name: 'Connection'}))
+    await expectConnectionClosed()
     button('Minimize conciv chat').focus()
     await user.keyboard('{Shift>}{ArrowUp}{/Shift}')
     await expect.poll(() => edgesOn(button('Minimize conciv chat'))).toMatchObject({bottom: 784})
@@ -350,6 +356,13 @@ describe('phone width', () => {
     await page.viewport(1280, 800)
     expect(await screen.findByRole('separator', {name: 'Resize chat width', value: {now: 500}})).toBeVisible()
     await expect.poll(() => boxOn(panel)).toEqual({left: 0, top: 0, width: 500, height: 800})
+    const drawerEdge = centreOn(screen.getByRole('separator', {name: 'Resize chat width'}))
+    await dragTo(screen.getByRole('separator', {name: 'Resize chat width'}), {x: drawerEdge.x - 140, y: drawerEdge.y})
+    expect(await screen.findByRole('separator', {name: 'Resize chat width', value: {now: 360}})).toBeVisible()
+    await expect.poll(() => boxOn(panel)).toEqual({left: 0, top: 0, width: 360, height: 800})
+    await dragBelowAndBack({panel, border: 'Resize chat width', below: {x: -40, y: 0}, back: {x: 0, y: 0}})
+    await expect.poll(() => boxOn(panel)).toEqual({left: 0, top: 0, width: 360, height: 800})
+    expect(screen.getByRole('separator', {name: 'Resize chat width', value: {now: 360}})).toBeVisible()
     await page.viewport(375, 320)
     await expect.element(page.getByRole('button', {name: 'Close chat'})).toBeInViewport()
   })
@@ -565,7 +578,7 @@ describe('a named widget across a remount', () => {
     await mountShell({engine, browserTab, navigation: {widget: 'docs'}})
     await user.click(await screen.findByRole('button', {name: 'Open conciv chat'}))
     await user.click(await screen.findByRole('tab', {name: 'Board'}))
-    await user.click(await screen.findByRole('link', {name: 'Settings'}))
+    await pressSettings(user)
     await user.click(await screen.findByRole('tab', {name: 'Shortcuts'}))
     expect(await screen.findByRole('tab', {name: 'Shortcuts', selected: true})).toBeVisible()
     cleanup()
@@ -631,7 +644,7 @@ describe('a named widget across a remount', () => {
     expect(await screen.findByRole('tab', {name: 'Shortcuts', selected: true})).toBeVisible()
     const {sessionId} = await createORPCClient<EngineClient>(engine.connect().link).sessions.resolve({})
     expect((await browserTabsOnceCounted(engine, sessionId, 1)).tabs[0]?.id).toBe(browserTab)
-    await user.click(screen.getByRole('link', {name: 'Settings', current: 'page'}))
+    await pressSettings(user, 'page')
     expect(await screen.findByRole('tab', {name: 'Board', selected: true})).toBeVisible()
     const rebinding = widget.engine.rebind({apiBase: second.apiBase})
     expect(screen.getByRole('dialog', {name: 'conciv chat agent'})).toBeVisible()
@@ -640,8 +653,8 @@ describe('a named widget across a remount', () => {
     secondToken.resolve('second-token')
     await rebinding
     expect(screen.getByRole('dialog', {name: 'conciv chat agent'})).toBeVisible()
-    await user.click(await screen.findByRole('link', {name: 'Settings'}))
-    await user.click(await screen.findByRole('link', {name: 'Settings', current: 'page'}))
+    await pressSettings(user)
+    await pressSettings(user, 'page')
     expect(await screen.findByRole('textbox', {name: 'Message the conciv agent'})).toBeVisible()
     expect(screen.queryByRole('tab', {name: 'Board', selected: true})).not.toBeInTheDocument()
     expect(await writtenToSecond.promise).not.toContain(sessionId)

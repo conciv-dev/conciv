@@ -1,6 +1,7 @@
-import {createContext, useContext, type Accessor} from 'solid-js'
+import {createContext, onCleanup, useContext, type Accessor} from 'solid-js'
+import {createStore} from 'solid-js/store'
 import type {ChatSession} from '@conciv/client'
-import type {SessionStatus} from '@conciv/ui-kit-chat'
+import type {SessionStatus, ViewportContextValue} from '@conciv/ui-kit-chat'
 import {widgetErrors} from '@conciv/errors'
 
 type PendingAttachmentQueue = {
@@ -17,6 +18,8 @@ export type PaneContextValue = {
   refresh: () => void
   isRefreshing: Accessor<boolean>
   status: Accessor<SessionStatus>
+  chatThread: Accessor<ViewportContextValue | undefined>
+  showChatThread: (viewport: ViewportContextValue) => void
 }
 
 export function makePendingAttachmentQueue(): PendingAttachmentQueue {
@@ -26,6 +29,18 @@ export function makePendingAttachmentQueue(): PendingAttachmentQueue {
       files.push(file)
     },
     drain: () => files.splice(0),
+  }
+}
+
+export function createChatThreadSlot(): Pick<PaneContextValue, 'chatThread' | 'showChatThread'> {
+  const [shown, setShown] = createStore<{threads: Accessor<ViewportContextValue>[]}>({threads: []})
+  return {
+    chatThread: () => shown.threads.at(-1)?.(),
+    showChatThread: (viewport) => {
+      const thread = () => viewport
+      setShown('threads', (list) => [...list, thread])
+      onCleanup(() => setShown('threads', (list) => list.filter((entry) => entry !== thread)))
+    },
   }
 }
 
