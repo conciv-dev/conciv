@@ -67,7 +67,7 @@ function Member(props: {provider: TooltipProviderApi; root: TooltipRootProps}): 
   createRenderEffect(() => provider.join({key, props: {...settings}}))
   onCleanup(() => provider.leave(key))
   onMount(() => {
-    if (untrack(() => root.defaultOpen)) provider.show(key)
+    if (untrack(() => root.open ?? root.defaultOpen)) provider.show(key)
   })
   const scoped = createMemo(() => scopeApi({api: provider.api(), key, show: provider.show}))
   const present: Present = (content) => provider.present({key, content})
