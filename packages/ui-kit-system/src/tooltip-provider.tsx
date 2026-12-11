@@ -251,7 +251,7 @@ export function TooltipProvider(props: TooltipProviderProps): JSX.Element {
       closeOnClick: member?.closeOnClick,
       closeOnPointerDown: member?.closeOnPointerDown,
       closeOnEscape: member?.closeOnEscape,
-      closeOnScroll: member?.closeOnScroll,
+      closeOnScroll: member?.closeOnScroll ?? false,
       'aria-label': member?.['aria-label'],
       positioning: {...POSITIONING, ...member?.positioning},
     }
@@ -268,9 +268,11 @@ export function TooltipProvider(props: TooltipProviderProps): JSX.Element {
     const target = event.target
     if (!(target instanceof environment().getWindow().Element)) return undefined
     const element = target.closest(`[data-scope="tooltip"][data-part="trigger"][data-ownedby~="${CSS.escape(id)}"]`)
-    const value = element?.getAttribute('data-value')
-    const member = value ? memberFor(value) : undefined
-    return value && member ? {value, member} : undefined
+    if (element === null) return undefined
+    const sub = element.getAttribute('data-value') ?? undefined
+    return [...members.values()]
+      .map((member) => ({value: memberValue({key: member.key, value: sub}), member}))
+      .find((found) => triggerId(found.value) === element.id)
   }
 
   const releaseHold = (): void => {
@@ -357,8 +359,12 @@ export function TooltipProvider(props: TooltipProviderProps): JSX.Element {
     show,
     join: (member) => members.set(member.key, member),
     leave: (key) => {
+      const value = current()
+      const owned = ownsValue({key, value})
+      const trigger = owned ? triggerElement(value) : null
       members.delete(key)
-      if (ownsValue({key, value: current()})) api().setOpen(false)
+      trigger?.dispatchEvent(new (environment().getWindow().PointerEvent)('pointerleave'))
+      if (owned) api().setOpen(false)
     },
     present: ({key, content}) => {
       const member = members.get(key)

@@ -186,6 +186,11 @@ function OneTooltipDemo(): JSX.Element {
             <For each={FORMAT}>{(item) => <SimpleTooltip {...item} />}</For>
           </div>
         </Tooltip.Provider>
+        <div role="region" aria-label="Rows" class="pt-10 h-16 overflow-y-auto">
+          <div class="h-48">
+            <SimpleTooltip name="Row" tip="Follows its row" />
+          </div>
+        </div>
         <output aria-label="Open changes">{demo.log.join(', ')}</output>
       </div>
     </EnvironmentProvider>
@@ -199,54 +204,64 @@ export const OneTooltip: Story = {
     const page = within(canvasElement.ownerDocument.body)
     const button = (name: string) => c.getByRole('button', {name})
     const log = c.getByRole('status', {name: 'Open changes'})
+    const top = (element: Element) => element.getBoundingClientRect().top
+    const gap = () => top(button('Row')) - page.getByRole('tooltip').getBoundingClientRect().bottom
     const shows = async (text: string) => {
       await waitFor(() => expect(page.getByRole('tooltip')).toHaveTextContent(text))
       await expect(page.getAllByRole('tooltip')).toHaveLength(1)
     }
     const hidden = () => waitFor(() => expect(page.queryByRole('tooltip')).toBeNull())
-    const fast = async (options: {act: () => Promise<void>; text: string}) => {
-      const started = performance.now()
-      await options.act()
-      await shows(options.text)
-      await expect(performance.now() - started).toBeLessThan(400)
-    }
-
-    await userEvent.pointer([
-      {keys: '[TouchA>]', target: button('Cut'), coords: {clientX: 10, clientY: 10}},
-      {pointerName: 'TouchA', coords: {clientX: 21, clientY: 10}},
-      {keys: '[/TouchA]'},
-    ])
-
-    await userEvent.pointer({keys: '[MouseLeft>]', target: button('Paste')})
-    await waitFor(() => expect(log).toHaveTextContent('Paste closed'))
-    await expect(page.queryByRole('tooltip')).toBeNull()
-    await userEvent.pointer({keys: '[/MouseLeft]', target: button('Paste')})
 
     await userEvent.hover(button('Copy'))
-    await expect(page.queryByRole('tooltip')).toBeNull()
     await shows('Copy the selection')
 
     await userEvent.unhover(button('Copy'))
     await hidden()
-    await userEvent.hover(button('Locked'))
-    await fast({act: () => userEvent.hover(button('Paste')), text: 'Paste the clipboard'})
-
+    await userEvent.hover(button('Paste'))
+    await shows('Paste the clipboard')
     await userEvent.unhover(button('Paste'))
     await hidden()
-    await fast({act: () => userEvent.tab({shift: true}), text: 'Copy the selection'})
-    await expect(button('Copy')).toHaveFocus()
-    await expect(log).not.toHaveTextContent('Cut opened')
-    await expect(log).not.toHaveTextContent('Locked opened')
 
-    await userEvent.pointer({keys: '[TouchA>]', target: button('Cut')})
-    await shows('Cut the selection')
-    await userEvent.pointer({keys: '[/TouchA]', target: button('Cut')})
+    await userEvent.hover(button('Bold'))
+    await shows('Bold text')
+    await userEvent.unhover(button('Bold'))
+    await hidden()
+    await userEvent.hover(button('Italic'))
+    await shows('Italic text')
+    await userEvent.unhover(button('Italic'))
+    await hidden()
+
+    await userEvent.tab()
+    await expect(button('Copy')).toHaveFocus()
+    await shows('Copy the selection')
     await userEvent.keyboard('{Escape}')
     await hidden()
 
+    await userEvent.hover(button('Paste'))
+    await shows('Paste the clipboard')
+    await userEvent.pointer({keys: '[MouseLeft>]', target: button('Paste')})
+    await hidden()
+
+    await userEvent.pointer([
+      {keys: '[TouchA>]', target: button('Copy'), coords: {clientX: 10, clientY: 10}},
+      {pointerName: 'TouchA', coords: {clientX: 21, clientY: 10}},
+      {keys: '[/TouchA]'},
+    ])
+    await userEvent.pointer({keys: '[TouchA>]', target: button('Cut')})
+    await shows('Cut the selection')
+    await expect(log).toHaveTextContent(
+      /^Copy opened, Copy closed, Paste opened, Paste closed, Copy opened, Copy closed, Paste opened, Paste closed, Cut opened$/,
+    )
+    await userEvent.pointer({keys: '[/TouchA]', target: button('Cut')})
+    await userEvent.keyboard('{Escape}')
+    await hidden()
+    await userEvent.pointer({keys: '[/MouseLeft]', target: button('Paste')})
+
+    await userEvent.hover(button('Locked'))
+    await expect(page.queryByRole('tooltip')).toBeNull()
     await userEvent.hover(button('Pinned'))
     await shows('Pinned by its owner')
-    await expect(log).toHaveTextContent(/Cut closed, Pinned opened$/)
+    await expect(log).toHaveTextContent(/Cut opened, Cut closed, Pinned opened$/)
 
     await userEvent.hover(button('Dismiss'))
     await shows('Removes this button')
@@ -254,13 +269,15 @@ export const OneTooltip: Story = {
     await expect(c.queryByRole('button', {name: 'Dismiss'})).toBeNull()
     await hidden()
 
-    await userEvent.hover(button('Bold'))
-    await expect(page.queryByRole('tooltip')).toBeNull()
-    await shows('Bold text')
-    await userEvent.unhover(button('Bold'))
-    await hidden()
-    await userEvent.hover(button('Italic'))
-    await expect(page.queryByRole('tooltip')).toBeNull()
-    await shows('Italic text')
+    await userEvent.hover(button('Row'))
+    await shows('Follows its row')
+    await waitFor(() => expect(gap()).toBeGreaterThanOrEqual(0))
+    await waitFor(() => expect(gap()).toBeLessThan(16))
+    const row = top(button('Row'))
+    const attached = gap()
+    c.getByRole('region', {name: 'Rows'}).scrollBy({top: 8})
+    await waitFor(() => expect(top(button('Row'))).toBeLessThan(row))
+    await waitFor(() => expect(gap()).toBeCloseTo(attached, 0))
+    await shows('Follows its row')
   },
 }

@@ -47,6 +47,7 @@ function scopeApi(options: {api: TooltipApi; key: string; show: (value: string) 
       const own = api.getTriggerProps({value})
       return {
         ...own,
+        'data-value': trigger?.value,
         'aria-describedby': shown ? own['aria-describedby'] : undefined,
         'data-state': shown ? 'open' : 'closed',
         'data-expanded': shown ? '' : undefined,
