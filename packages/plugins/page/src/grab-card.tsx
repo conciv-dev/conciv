@@ -12,7 +12,7 @@ type GrabPreview = NonNullable<StoredGrab['preview']>
 
 const CARD = 'text-xs leading-inherit font-mono flex flex-col gap-2.5 items-start min-w-0'
 const PREVIEW_SLOT = 'relative max-w-full'
-const OPEN_BUTTON = 'absolute inset-0 focus-visible:-outline-offset-2'
+const OPEN_BUTTON = 'absolute inset-0'
 const SOURCE_LINE = 'color-muted flex gap-1.5 break-all items-start'
 const SOURCE_ICON = 'icon-line flex-none inline-flex items-center justify-center color-primary'
 const AGENT_TEXT = 'color-muted font-mono text-xs whitespace-pre-wrap break-all'

@@ -65,7 +65,7 @@ function ConnectAgentsMenu(props: {class: string}): JSX.Element {
   )
 }
 
-const ACT = 'size-8 rounded-pill shrink-0 aria-busy:opacity-60 aria-busy:cursor-progress'
+const ACT = 'size-8 rounded-pill shrink-0 not-disabled:aria-busy:opacity-60 not-disabled:aria-busy:cursor-progress'
 
 export function ComposerActions(props: {
   compacting: boolean
