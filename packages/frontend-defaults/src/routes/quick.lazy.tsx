@@ -26,7 +26,7 @@ import {PluginSession} from '../shell/plugin-surfaces.js'
 
 const CLOSE = 'text-xl leading-inherit size-8 rounded-sm'
 
-const PANE_ACTION = 'text-xs leading-3.5 pad-optical-1.75 svg:icon-line rounded-lg border-0'
+const PANE_ACTION = 'text-xs leading-3.5 pad-optical-1.75 svg:icon-line rounded-lg'
 
 export const Route = createLazyFileRoute('/quick')({component: QuickLayer})
 
