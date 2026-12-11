@@ -66,6 +66,7 @@ describe("antfu's class names", () => {
     expect(proseChat).not.toContain('!important')
     expect(proseChat).toContain('font-size:0.875rem')
     expect(proseChat).toContain('line-height:1.45')
+    expect(await cssFor('z-dropdown')).toContain('z-index:2147483647')
 
     const blocked = async (token: string) =>
       (await generator.generate(new Set([token]), {preflights: false})).css === ''

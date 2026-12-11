@@ -39,7 +39,7 @@ const DOCK_MARK_AT: Record<TriggerEdge, string> = {
   top: 'inset-x-0 top-0 border-b-2',
   bottom: 'inset-x-0 bottom-0 border-t-2',
 }
-const EDGE_TAB = 'fixed z-2147483647 shadow-lg touch-none select-none before:content-empty before:absolute'
+const EDGE_TAB = 'fixed z-nav shadow-lg touch-none select-none before:content-empty before:absolute'
 const EDGE_TAB_AT: Record<TriggerEdge, string> = {
   left: 'w-4.5 h-11 flex-col rounded-l-none before:inset-y-0 before:left-0 before:w-11',
   right: 'w-4.5 h-11 flex-col rounded-r-none before:inset-y-0 before:right-0 before:w-11',

@@ -7,10 +7,10 @@ import {Button} from './button.js'
 import {VIEWPORT_MAX_WIDTH} from './control-classes.js'
 import {LayerPortal} from './layer-portal.js'
 
-const TOP_LAYER = 'z-2147483647'
+const TOP_LAYER = 'z-modal-content'
 const LAYER = `fixed ${TOP_LAYER}`
 const BACKDROP =
-  'fixed inset-0 z-2147483646 bg-backdrop data-open:animate-fade-in data-open:animate-duration-180 data-open:animate-ease-out data-open:motion-reduce:animate-none data-closed:animate-fade-out data-closed:animate-duration-120 data-closed:animate-ease-out data-closed:animate-fill-mode-forwards data-closed:motion-reduce:animate-none'
+  'fixed inset-0 z-modal-backdrop bg-backdrop data-open:animate-fade-in data-open:animate-duration-180 data-open:animate-ease-out data-open:motion-reduce:animate-none data-closed:animate-fade-out data-closed:animate-duration-120 data-closed:animate-ease-out data-closed:animate-fill-mode-forwards data-closed:motion-reduce:animate-none'
 const POSITIONER = `fixed inset-0 ${TOP_LAYER} flex items-start justify-center p-4 overflow-y-auto`
 const CONTENT_BASE = `my-auto ${VIEWPORT_MAX_WIDTH} rounded-xl bg-base color-base font-sans font-normal text-base leading-chat border border-base shadow-lg overflow-hidden focus-visible:outline-none data-open:anim-presence-in data-closed:anim-presence-out`
 const SHELL = 'flex flex-col min-h-0 max-h-[calc(100dvh-2rem)]'

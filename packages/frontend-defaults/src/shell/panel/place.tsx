@@ -36,7 +36,7 @@ const RULER_AT: Record<RulerAxis, string> = {
   w: `left-0 ${RULER_Y}`,
   e: `right-0 ${RULER_Y}`,
 }
-const RESIZE = 'absolute z-1 touch-none focus-visible:outline-none'
+const RESIZE = 'absolute touch-none focus-visible:outline-none'
 const RESIZE_AT: Record<Axis, string> = {
   n: 'inset-x-0 -top-1.5 h-3 cursor-n-resize',
   s: 'inset-x-0 -bottom-1.5 h-3 cursor-s-resize',

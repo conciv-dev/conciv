@@ -1,5 +1,5 @@
 export const LIST_PANEL =
-  'z-2147483647 min-w-44 rounded-lg bg-base color-base border border-base shadow-lg p-1 text-md optical-inset-2 font-sans focus-visible:outline-none'
+  'z-dropdown min-w-44 rounded-lg bg-base color-base border border-base shadow-lg p-1 text-md optical-inset-2 font-sans focus-visible:outline-none'
 
 export const LIST_PANEL_ITEM =
   'flex items-center pad-optical-2 svg:icon-line rounded-sm text-md color-muted cursor-pointer select-none outline-none'

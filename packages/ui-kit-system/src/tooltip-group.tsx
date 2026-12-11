@@ -93,7 +93,7 @@ const FUSE_INSET = 4
 const FUSE_OFFSET = 4
 const FUSE_THICKNESS = 2
 
-const LABEL = 'fixed top-0 left-0 z-2147483647 pointer-events-none block'
+const LABEL = 'fixed top-0 left-0 z-tooltip pointer-events-none block'
 const BOX =
   'absolute inset-0 rounded-lg bg-base color-base text-md font-medium leading-tight tracking-chat-tight shadow-tooltip'
 const LAYER = 'absolute inset-0 flex items-center justify-center'
@@ -106,7 +106,7 @@ const ARROW: Record<TooltipSide, string> = {
   right: `${ARROW_BASE} left-px -translate-x-1 -translate-y-1`,
 }
 const PROBE = 'fixed top-0 left-0 size-0 pointer-events-none invisible'
-const FUSE = 'fixed top-0 left-0 z-2147483647 pointer-events-none rounded-full bg-primary'
+const FUSE = 'fixed top-0 left-0 z-tooltip pointer-events-none rounded-full bg-primary'
 
 const GroupContext = createContext<TooltipGroupApi>()
 

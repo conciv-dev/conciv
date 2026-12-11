@@ -9,7 +9,7 @@ import {fab} from './fab.js'
 import {shadows} from './shadow.js'
 import {motion} from './motion.js'
 import {effects} from './effects.js'
-import {shortcuts} from './shortcuts.js'
+import {shortcuts, zLayers} from './shortcuts.js'
 import {controls} from './controls.js'
 import {jsonTree} from './json-tree.js'
 import {densityRules} from './density.js'
@@ -114,6 +114,7 @@ export function presetConciv(options: PresetConcivOptions = {}): Preset<Theme> {
     shortcuts: {
       ...colorShortcuts,
       ...shortcuts,
+      ...zLayers,
       ...controls,
       ...motion,
       ...effects,

@@ -27,7 +27,7 @@ const SPLIT = 'flex flex-1 min-h-0 flex-row'
 const RAIL =
   'relative flex flex-col shrink-0 gap-0.5 w-37.5 py-2.5 ps-chat-inset pe-2 overflow-x-hidden overflow-y-auto scrollbar-none border-e border-base'
 const TAB =
-  'group relative z-1 flex shrink-0 items-center pad-optical-2.5 rounded-sm bg-transparent border-none font-sans text-md leading-inherit font-medium whitespace-nowrap text-start color-muted cursor-pointer trans-color hover:color-base data-selected:color-base data-focus-visible:outline-focus data-focus-visible:-outline-offset-2'
+  'group relative flex shrink-0 items-center pad-optical-2.5 rounded-sm bg-transparent border-none font-sans text-md leading-inherit font-medium whitespace-nowrap text-start color-muted cursor-pointer trans-color hover:color-base data-selected:color-base data-focus-visible:outline-focus data-focus-visible:-outline-offset-2'
 const TAB_ICON = 'icon-line shrink-0 group-data-selected:color-primary'
 const INDICATOR =
   'rounded-sm bg-active left-$left top-$top w-$width h-$height indicator-motion-slow before:content-empty before:absolute before:start-0 before:top-1.25 before:bottom-1.25 before:w-0.5 before:rounded-pill before:bg-primary'

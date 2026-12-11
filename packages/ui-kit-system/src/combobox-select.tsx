@@ -17,7 +17,7 @@ const INPUT =
   'flex-1 w-full min-w-0 bg-transparent border-none pad-optical-1.5 text-inherit font-inherit-all focus-visible:outline-none placeholder:color-faint read-only:cursor-default'
 const TRIGGER =
   'flex items-center justify-center shrink-0 pad-optical-1.5 svg:icon-line bg-transparent border-none color-faint cursor-pointer hover:color-base disabled:cursor-not-allowed'
-const CONTENT = `hidden data-open:flex ${OPEN_POPUP_ANIMATION} flex-col gap-0.5 z-2147483647 min-w-$reference-width max-h-60 overflow-y-auto rounded-lg bg-base color-base border border-base shadow-lg p-1 text-md optical-inset-2 font-sans focus-visible:outline-none`
+const CONTENT = `hidden data-open:flex ${OPEN_POPUP_ANIMATION} flex-col gap-0.5 z-dropdown min-w-$reference-width max-h-60 overflow-y-auto rounded-lg bg-base color-base border border-base shadow-lg p-1 text-md optical-inset-2 font-sans focus-visible:outline-none`
 const ITEM =
   'flex items-center justify-between pad-optical-2 svg:icon-line rounded-sm text-md color-base cursor-pointer select-none data-highlighted:bg-active data-highlighted:color-base data-disabled:opacity-50 data-disabled:cursor-not-allowed'
 const META = 'text-cap-box font-mono text-xs color-faint'

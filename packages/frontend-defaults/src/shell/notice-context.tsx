@@ -29,7 +29,7 @@ export function useNotices(): NoticeStore {
 
 export function NoticeSurface(): JSX.Element {
   const store = useNotices()
-  return <div class="relative z-2147483646 h-0">{store.Toaster()}</div>
+  return <div class="relative z-toast h-0">{store.Toaster()}</div>
 }
 
 export function useReportFailure(): (message: string, error: unknown) => void {
