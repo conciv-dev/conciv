@@ -8,7 +8,8 @@ import {useComments} from './comments.js'
 const PANEL =
   'flex-1 min-h-0 w-96 max-w-full pointer-events-auto flex flex-col bg-base color-base border border-base rounded-xl shadow-lg overflow-hidden anim-presence-in'
 const TOGGLE = 'pointer-events-auto shadow-lg'
-const FEED_ITEM = 'w-full h-auto justify-start text-start !text-sm !leading-normal !pad-optical-2.5 rounded-none'
+const FEED_ITEM =
+  'inline-flex w-full items-center text-start font-sans text-sm leading-normal pad-optical-2.5 color-base bg-transparent border border-solid border-transparent cursor-pointer trans-press press-scale hover:bg-active focus-ring'
 
 const TextPart = z.object({text: z.string()})
 const MentionPart = z.object({label: z.string()})
@@ -37,7 +38,7 @@ function FeedItem(props: {root: CommentRow}): JSX.Element {
     model.openThread(props.root.cid)
   }
   return (
-    <ui.Button variant="ghost" class={FEED_ITEM} onClick={select}>
+    <button type="button" class={FEED_ITEM} onClick={select}>
       <span class="flex flex-1 flex-col gap-1 min-w-0">
         <span class="flex gap-2 items-center">
           <span
@@ -65,7 +66,7 @@ function FeedItem(props: {root: CommentRow}): JSX.Element {
         </Show>
         <span class="sr-only">{model.threadParticipants(props.root.cid).join(', ')}</span>
       </span>
-    </ui.Button>
+    </button>
   )
 }
 
