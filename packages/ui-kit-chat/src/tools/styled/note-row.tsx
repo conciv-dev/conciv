@@ -1,17 +1,10 @@
 import type {JSX} from 'solid-js'
 
-export type NoteRowTone = 'link' | 'accent'
+const NOTE_ROW = 'text-xs leading-normal flex gap-1.5 items-center color-primary'
 
-const NOTE_ROW = 'text-xs leading-normal flex gap-1.5 items-center'
-
-const NOTE_ROW_TONE: Record<NoteRowTone, string> = {
-  link: `${NOTE_ROW} color-primary`,
-  accent: `${NOTE_ROW} color-primary`,
-}
-
-export function NoteRow(props: {icon: JSX.Element; tone: NoteRowTone; children: JSX.Element}): JSX.Element {
+export function NoteRow(props: {icon: JSX.Element; children: JSX.Element}): JSX.Element {
   return (
-    <p class={NOTE_ROW_TONE[props.tone]}>
+    <p class={NOTE_ROW}>
       {props.icon}
       <span>{props.children}</span>
     </p>

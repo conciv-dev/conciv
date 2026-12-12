@@ -93,24 +93,14 @@ function Answered(props: {answer: UiAnswer | null}): JSX.Element {
   }
   return (
     <div role="status" class="flex flex-col gap-1.5">
-      <For each={chosen()}>
-        {(value) => (
-          <NoteRow icon={<Check size={12} aria-hidden="true" />} tone="accent">
-            {value}
-          </NoteRow>
-        )}
-      </For>
+      <For each={chosen()}>{(value) => <NoteRow icon={<Check size={12} aria-hidden="true" />}>{value}</NoteRow>}</For>
       <Show when={filled().length > 0}>
         <ChipRow>
           <For each={filled()}>{([name, value]) => <Chip name={name} value={value} />}</For>
         </ChipRow>
       </Show>
       <Show when={note()}>
-        {(text) => (
-          <NoteRow icon={<MessageCircleOff size={12} aria-hidden="true" />} tone="link">
-            {text()}
-          </NoteRow>
-        )}
+        {(text) => <NoteRow icon={<MessageCircleOff size={12} aria-hidden="true" />}>{text()}</NoteRow>}
       </Show>
     </div>
   )
