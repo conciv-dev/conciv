@@ -68,7 +68,6 @@
           "packages/plugins/ios/src/builtins.ts",
           "packages/plugins/page/src/capture.ts",
           "packages/plugins/page/src/operations.ts",
-          "packages/plugins/recorder/src/solid-runtime.ts",
           "packages/plugins/tanstack/src/devtools-flight.ts",
           "packages/plugins/tanstack/src/solid-runtime.ts",
           "packages/plugins/whiteboard/src/svg-convert.ts"
@@ -733,7 +732,23 @@
       }
     },
     {
-      "files": ["packages/frontend-plugin-api/src/**"],
+      "files": [
+        "packages/frontend-plugin-api/src/**",
+        "packages/plugins/recorder/src/boot.ts",
+        "packages/plugins/recorder/src/capture-session.ts",
+        "packages/plugins/recorder/src/capture.ts",
+        "packages/plugins/recorder/src/driver.ts",
+        "packages/plugins/recorder/src/flusher.ts",
+        "packages/plugins/recorder/src/notices.tsx",
+        "packages/plugins/recorder/src/page-capture.ts",
+        "packages/plugins/recorder/src/panel-view.tsx",
+        "packages/plugins/recorder/src/panel.ts",
+        "packages/plugins/recorder/src/player-kit.tsx",
+        "packages/plugins/recorder/src/player.ts",
+        "packages/plugins/recorder/src/plugin-experimental.tsx",
+        "packages/plugins/recorder/src/recording-card.tsx",
+        "packages/plugins/recorder/src/visibility-pause.ts"
+      ],
       "rules": {
         "no-restricted-imports": [
           "error",

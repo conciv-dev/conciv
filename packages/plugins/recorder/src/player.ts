@@ -1,13 +1,19 @@
-import {Effect, Queue, Stream, SubscriptionRef, type Scope} from 'effect'
 import {z} from 'zod'
 import type {eventWithTime} from '@rrweb/types'
 import themeCss from './assets/player-theme.css?inline'
 import {PHONE_WIDTH} from '@internal/uno-preset/panel'
 import type Player from 'rrweb-player'
 import {RrwebEventSchema, type RrwebEvent} from './rpc.js'
-import type {ReplaySource} from './player-follow.js'
-import {makeMachineDriver} from './machine-driver.js'
+import {createDriver} from './driver.js'
 import {RecorderPlayerMachine, type Playback} from './player-machine.js'
+
+export type ReplaySource = {readonly events: RrwebEvent[]; readonly cursor: number}
+
+export type ReplayFollow = (
+  cursor: number,
+  onFresh: (fresh: ReplaySource) => void,
+  signal: AbortSignal,
+) => Promise<void>
 
 const playerEvent = z.custom<eventWithTime>()
 const playerEvents = z.array(playerEvent)
@@ -78,43 +84,35 @@ function knownStyles(container: HTMLDivElement): {scope: Document | ShadowRoot; 
   return {scope, known: [...scope.querySelectorAll('style')]}
 }
 
-const nextFrame: Effect.Effect<void> = Effect.callback<void>((resume) => {
-  const frame = requestAnimationFrame(() => resume(Effect.void))
-  return Effect.sync(() => cancelAnimationFrame(frame))
-})
-
-function whenConnected(container: HTMLDivElement): Effect.Effect<void> {
-  return Effect.suspend(() =>
-    container.isConnected ? Effect.void : Effect.andThen(nextFrame, whenConnected(container)),
-  )
+function whenConnected(container: HTMLDivElement, connected: () => void): () => void {
+  let frame = 0
+  const check = (): void => {
+    if (container.isConnected) connected()
+    else frame = requestAnimationFrame(check)
+  }
+  check()
+  return () => cancelAnimationFrame(frame)
 }
 
 function followContainerSize(
   container: HTMLDivElement,
   aspect: () => number,
   resize: (size: {width: number; height: number}) => void,
-): Effect.Effect<void, never, Scope.Scope> {
-  return Stream.callback<void>((queue) =>
-    Effect.acquireRelease(
-      Effect.sync(() => {
-        const observer = new ResizeObserver(() => void Queue.offerUnsafe(queue, undefined))
-        observer.observe(container)
-        return observer
-      }),
-      (observer) => Effect.sync(() => observer.disconnect()),
-    ),
-  ).pipe(
-    Stream.switchMap(() => Stream.fromEffect(nextFrame)),
-    Stream.runForEach(() =>
-      Effect.sync(() => {
-        if (document.fullscreenElement) return
-        const size = playerSize(container, aspect())
-        if (size.width >= 80) resize(size)
-      }),
-    ),
-    Effect.forkScoped,
-    Effect.asVoid,
-  )
+): () => void {
+  let frame = 0
+  const observer = new ResizeObserver(() => {
+    cancelAnimationFrame(frame)
+    frame = requestAnimationFrame(() => {
+      if (document.fullscreenElement) return
+      const size = playerSize(container, aspect())
+      if (size.width >= 80) resize(size)
+    })
+  })
+  observer.observe(container)
+  return () => {
+    observer.disconnect()
+    cancelAnimationFrame(frame)
+  }
 }
 
 const SCRUB_STEP_MS = 5000
@@ -186,104 +184,93 @@ function buildPlayer(
   return player
 }
 
+function resizePlayer(view: {player: Player | undefined}): (size: {width: number; height: number}) => void {
+  return (size) => {
+    view.player?.$set(size)
+    view.player?.triggerResize()
+  }
+}
+
 export function streamPlayer(
   kit: PlayerKit,
   container: HTMLDivElement,
   initial: ReplaySource,
   hooks: {
-    follow: (cursor: number) => Stream.Stream<ReplaySource>
-    goLiveRequests: Stream.Stream<void>
+    follow: ReplayFollow
+    goLive: (listener: () => void) => () => void
     onLive: (live: boolean) => void
   },
-): Effect.Effect<void, never, Scope.Scope> {
-  return Effect.gen(function* () {
-    const buffer = detachEvents(initial.events)
-    const view: {player: Player | undefined} = {player: undefined}
-    const observations = yield* Queue.unbounded<void>()
-    const observe = (): void => void Queue.offerUnsafe(observations, undefined)
-    const append = (events: readonly RrwebEvent[], to: 'buffer' | 'edge' | 'player'): void => {
-      buffer.push(...events)
-      const player = view.player
-      if (!player || to === 'buffer') return
-      for (const event of events) {
-        const parsed = playerEvent.parse(event)
-        if (to === 'edge') player.getReplayer().addEvent(parsed)
-        else player.addEvent(parsed)
-      }
+): () => void {
+  const buffer = detachEvents(initial.events)
+  const view: {player: Player | undefined} = {player: undefined}
+  const following = new AbortController()
+  const observe = (): void =>
+    queueMicrotask(() => {
+      if (driver.current().status !== 'disposed')
+        driver.dispatch({type: 'observed', playback: readPlayback(view.player)})
+    })
+  const append = (events: readonly RrwebEvent[], to: 'buffer' | 'edge' | 'player'): void => {
+    buffer.push(...events)
+    const player = view.player
+    if (!player || to === 'buffer') return
+    for (const event of events) {
+      const parsed = playerEvent.parse(event)
+      if (to === 'edge') player.getReplayer().addEvent(parsed)
+      else player.addEvent(parsed)
     }
-    const build = (): void => {
-      const player = buildPlayer(kit, container, buffer, {liveMode: true})
-      player.addEventListener('ui-update-player-state', observe)
-      player.addEventListener('ui-update-current-time', observe)
-      player.getReplayer().on('event-cast', observe)
-      view.player = player
-    }
-    const perform = (command: RecorderPlayerMachine.PlayerEffect): void => {
+  }
+  const build = (): void => {
+    const player = buildPlayer(kit, container, buffer, {liveMode: true})
+    player.addEventListener('ui-update-player-state', observe)
+    player.addEventListener('ui-update-current-time', observe)
+    player.getReplayer().on('event-cast', observe)
+    view.player = player
+  }
+  const driver = createDriver({
+    initial: RecorderPlayerMachine.initialPlayer(buffer, initial.cursor),
+    transition: RecorderPlayerMachine.transitionPlayer,
+    run: (command: RecorderPlayerMachine.PlayerEffect) => {
       if (command.type === 'announce') hooks.onLive(command.live)
       else if (command.type === 'destroy') view.player?.$destroy()
       else if (command.type === 'seek') view.player?.goto(command.offset, true)
       else if (command.type === 'build') build()
       else append(command.events, command.to)
-    }
-    const run = (command: RecorderPlayerMachine.PlayerEffect): Effect.Effect<void> =>
-      Effect.sync(() => perform(command))
-    const driver = yield* makeMachineDriver({
-      initial: RecorderPlayerMachine.initialPlayer(buffer, initial.cursor),
-      transition: RecorderPlayerMachine.transitionPlayer,
-      run,
-    })
-    yield* Effect.addFinalizer(() => driver.dispatch({type: 'disposed'}))
-    yield* followContainerSize(
-      container,
-      () => recordedAspect(buffer),
-      (size) => {
-        view.player?.$set(size)
-        view.player?.triggerResize()
-      },
-    )
-    yield* whenConnected(container).pipe(Effect.andThen(driver.dispatch({type: 'connected'})), Effect.forkScoped)
-    yield* Stream.suspend(() => hooks.follow(SubscriptionRef.getUnsafe(driver.state).cursor)).pipe(
-      Stream.runForEach((fresh) =>
-        driver.dispatch({
-          type: 'arrived',
-          events: fresh.events,
-          cursor: fresh.cursor,
-          playback: readPlayback(view.player),
-        }),
-      ),
-      Effect.forkScoped,
-    )
-    yield* Stream.fromQueue(observations).pipe(
-      Stream.runForEach(() => driver.dispatch({type: 'observed', playback: readPlayback(view.player)})),
-      Effect.forkScoped,
-    )
-    yield* hooks.goLiveRequests.pipe(
-      Stream.runForEach(() => driver.dispatch({type: 'go-live'})),
-      Effect.forkScoped,
-    )
+    },
   })
+  const stopResizing = followContainerSize(container, () => recordedAspect(buffer), resizePlayer(view))
+  const stopWaiting = whenConnected(container, () => driver.dispatch({type: 'connected'}))
+  void hooks.follow(
+    driver.current().cursor,
+    (fresh) =>
+      driver.dispatch({
+        type: 'arrived',
+        events: fresh.events,
+        cursor: fresh.cursor,
+        playback: readPlayback(view.player),
+      }),
+    following.signal,
+  )
+  const stopGoLive = hooks.goLive(() => driver.dispatch({type: 'go-live'}))
+  return () => {
+    stopGoLive()
+    following.abort()
+    stopWaiting()
+    stopResizing()
+    driver.dispatch({type: 'disposed'})
+  }
 }
 
-export function mountPlayer(
-  kit: PlayerKit,
-  container: HTMLDivElement,
-  events: RrwebEvent[],
-): Effect.Effect<void, never, Scope.Scope> {
-  return Effect.gen(function* () {
-    const detached = detachEvents(events)
-    const view: {player: Player | undefined} = {player: undefined}
-    yield* Effect.addFinalizer(() => Effect.sync(() => view.player?.$destroy()))
-    yield* followContainerSize(
-      container,
-      () => recordedAspect(detached),
-      (size) => {
-        view.player?.$set(size)
-        view.player?.triggerResize()
-      },
-    )
-    yield* whenConnected(container).pipe(
-      Effect.andThen(Effect.sync(() => void (view.player = buildPlayer(kit, container, detached, {liveMode: false})))),
-      Effect.forkScoped,
-    )
-  })
+export function mountPlayer(kit: PlayerKit, container: HTMLDivElement, events: RrwebEvent[]): () => void {
+  const detached = detachEvents(events)
+  const view: {player: Player | undefined} = {player: undefined}
+  const stopResizing = followContainerSize(container, () => recordedAspect(detached), resizePlayer(view))
+  const stopWaiting = whenConnected(
+    container,
+    () => void (view.player = buildPlayer(kit, container, detached, {liveMode: false})),
+  )
+  return () => {
+    stopWaiting()
+    stopResizing()
+    view.player?.$destroy()
+  }
 }

@@ -1,93 +1,86 @@
-import {Duration, Effect, FiberHandle, FiberSet, Schedule, Stream, SubscriptionRef, type Scope} from 'effect'
-import type {EvlogError} from 'evlog'
+import type {Log} from 'evlog'
 import type {RrwebEvent} from './rpc.js'
 import {RecorderFlusherMachine} from './flusher-machine.js'
-import {makeMachineDriver, type MachineDriver} from './machine-driver.js'
-import {Log} from '@conciv/frontend-plugin-api'
+import {createDriver, sleep} from './driver.js'
 
 export type Flusher = {
-  readonly state: SubscriptionRef.SubscriptionRef<RecorderFlusherMachine.FlusherState>
-  readonly push: (event: RrwebEvent) => Effect.Effect<void>
-  readonly setLive: (live: boolean) => Effect.Effect<void>
-  readonly requestFlush: Effect.Effect<void>
-  readonly flushNow: Effect.Effect<void>
+  readonly push: (event: RrwebEvent) => void
+  readonly setLive: (live: boolean) => void
+  readonly requestFlush: () => void
+  readonly flushNow: () => Promise<void>
+  readonly dispose: () => void
 }
 
-type FlusherDriver = MachineDriver<RecorderFlusherMachine.FlusherState, RecorderFlusherMachine.FlusherEvent>
+type SendCommand = Extract<RecorderFlusherMachine.FlusherEffect, {readonly type: 'send'}>
 
-const FLUSH_RETRY = Schedule.max([Schedule.exponential('1 second'), Schedule.recurs(3)])
+const LIVE_CADENCE_MS = 200
+const IDLE_CADENCE_MS = 5000
+const FLUSH_RETRIES = 3
+const FLUSH_RETRY_BASE_MS = 1000
 
 function isSettled(state: RecorderFlusherMachine.FlusherState): boolean {
   return state.status === 'waiting' || state.status === 'disposed'
 }
 
-export const makeFlusher = Effect.fn('recorder.flusher')(function* (options: {
-  readonly send: (events: readonly RrwebEvent[]) => Effect.Effect<void, EvlogError>
-  readonly idle?: Duration.Input
-  readonly live?: Duration.Input
-}): Effect.fn.Return<Flusher, never, Scope.Scope> {
-  const arming = yield* FiberHandle.make()
-  const sending = yield* FiberSet.make()
-  const cadence = (live: boolean): Duration.Input =>
-    live ? (options.live ?? '200 millis') : (options.idle ?? '5 seconds')
+export function makeFlusher(options: {
+  readonly send: (events: readonly RrwebEvent[]) => Promise<void>
+  readonly log: Log
+}): Flusher {
+  let arming: ReturnType<typeof setTimeout> | undefined
 
-  const send = (
-    command: Extract<RecorderFlusherMachine.FlusherEffect, {readonly type: 'send'}>,
-    driver: FlusherDriver,
-  ) =>
-    options.send(command.events).pipe(
-      Effect.tapError((error) => Log.warn('recorder: a flush failed', {cause: error})),
-      Effect.retry({
-        schedule: FLUSH_RETRY,
-        while: () =>
-          Effect.map(
-            SubscriptionRef.get(driver.state),
-            (current) => current.status === 'draining' && current.attempt === command.attempt,
-          ),
-      }),
-      Effect.matchEffect({
-        onSuccess: () => driver.dispatch({type: 'chunk.sent', attempt: command.attempt}),
-        onFailure: () => driver.dispatch({type: 'chunk.failed', attempt: command.attempt}),
-      }),
-    )
+  const stillDraining = (attempt: number): boolean => {
+    const current = driver.current()
+    return current.status === 'draining' && current.attempt === attempt
+  }
 
-  const arm = (live: boolean, driver: FlusherDriver) =>
-    Effect.asVoid(
-      FiberHandle.run(
-        arming,
-        Effect.andThen(
-          Effect.sleep(cadence(live)),
-          FiberSet.run(sending, driver.dispatch({type: 'drain.requested'}), {startImmediately: false}),
-        ),
-      ),
-    )
+  const send = async (command: SendCommand, retry = 0): Promise<void> => {
+    try {
+      await options.send(command.events)
+    } catch (error) {
+      options.log.warn({message: 'recorder: a flush failed', action: 'recorder', error})
+      if (retry === FLUSH_RETRIES || !stillDraining(command.attempt))
+        return driver.dispatch({type: 'chunk.failed', attempt: command.attempt})
+      await sleep(FLUSH_RETRY_BASE_MS * 2 ** retry)
+      return send(command, retry + 1)
+    }
+    driver.dispatch({type: 'chunk.sent', attempt: command.attempt})
+  }
 
-  const driver = yield* makeMachineDriver({
+  const arm = (live: boolean): void => {
+    clearTimeout(arming)
+    arming = setTimeout(() => driver.dispatch({type: 'drain.requested'}), live ? LIVE_CADENCE_MS : IDLE_CADENCE_MS)
+  }
+
+  const driver = createDriver({
     initial: RecorderFlusherMachine.initialFlusher,
     transition: RecorderFlusherMachine.transitionFlusher,
-    run: (command: RecorderFlusherMachine.FlusherEffect, current: FlusherDriver) => {
-      if (command.type === 'arm') return arm(command.live, current)
-      if (command.type === 'cancel-arm') return FiberHandle.clear(arming)
-      if (command.type === 'send')
-        return Effect.asVoid(FiberSet.run(sending, send(command, current), {startImmediately: false}))
-      return Effect.void
+    run: (command: RecorderFlusherMachine.FlusherEffect) => {
+      if (command.type === 'arm') arm(command.live)
+      else if (command.type === 'cancel-arm') clearTimeout(arming)
+      else if (command.type === 'send') void send(command)
     },
   })
 
-  const awaitSettled = SubscriptionRef.changes(driver.state).pipe(
-    Stream.filter(isSettled),
-    Stream.runHead,
-    Effect.asVoid,
-  )
+  const settled = (): Promise<void> =>
+    new Promise((resolve) => {
+      if (isSettled(driver.current())) return resolve()
+      const stop = driver.subscribe((state) => {
+        if (!isSettled(state)) return
+        stop()
+        resolve()
+      })
+    })
 
-  yield* Effect.addFinalizer(() => Effect.andThen(driver.dispatch({type: 'disposed'}), awaitSettled))
-  yield* arm(false, driver)
+  arm(false)
 
   return {
-    state: driver.state,
     push: (event) => driver.dispatch({type: 'pushed', event}),
     setLive: (live) => driver.dispatch({type: 'live.changed', live}),
-    requestFlush: driver.dispatch({type: 'drain.requested'}),
-    flushNow: Effect.andThen(driver.dispatch({type: 'drain.requested'}), awaitSettled),
+    requestFlush: () => driver.dispatch({type: 'drain.requested'}),
+    flushNow: () => {
+      driver.dispatch({type: 'drain.requested'})
+      return settled()
+    },
+    dispose: () => driver.dispatch({type: 'disposed'}),
   }
-})
+}

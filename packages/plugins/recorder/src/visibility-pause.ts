@@ -1,40 +1,31 @@
-import {Effect, FiberHandle, Stream, type Scope, type SubscriptionRef} from 'effect'
-import {makeMachineDriver} from './machine-driver.js'
+import {createDriver} from './driver.js'
 import {RecorderVisibilityPauseMachine} from './visibility-pause-machine.js'
 
-export const runVisibilityPause = Effect.fn('recorder.visibilityPause')(function* (options: {
-  readonly hidden: Stream.Stream<boolean>
-  readonly pause: Effect.Effect<void>
-  readonly resume: Effect.Effect<void>
-}): Effect.fn.Return<
-  SubscriptionRef.SubscriptionRef<RecorderVisibilityPauseMachine.VisibilityPauseState>,
-  never,
-  Scope.Scope
-> {
-  const waiting = yield* FiberHandle.make()
-  const driver = yield* makeMachineDriver({
+export function runVisibilityPause(options: {
+  readonly pause: () => void
+  readonly resume: () => void
+  readonly signal: AbortSignal
+}): void {
+  let waiting: ReturnType<typeof setTimeout> | undefined
+  const driver = createDriver({
     initial: RecorderVisibilityPauseMachine.initialVisibilityPause,
     transition: RecorderVisibilityPauseMachine.transitionVisibilityPause,
-    run: (command: RecorderVisibilityPauseMachine.VisibilityPauseEffect, current) => {
-      if (command.type === 'wait')
-        return Effect.asVoid(
-          FiberHandle.run(
-            waiting,
-            Effect.andThen(
-              Effect.sleep(RecorderVisibilityPauseMachine.HIDDEN_PAUSE_MS),
-              current.dispatch({type: 'hide.elapsed', attempt: command.attempt}),
-            ),
-          ),
+    run: (command: RecorderVisibilityPauseMachine.VisibilityPauseEffect) => {
+      if (command.type === 'wait') {
+        clearTimeout(waiting)
+        waiting = setTimeout(
+          () => driver.dispatch({type: 'hide.elapsed', attempt: command.attempt}),
+          RecorderVisibilityPauseMachine.HIDDEN_PAUSE_MS,
         )
-      if (command.type === 'cancel-wait') return FiberHandle.clear(waiting)
-      if (command.type === 'pause') return options.pause
-      return options.resume
+      } else if (command.type === 'cancel-wait') clearTimeout(waiting)
+      else if (command.type === 'pause') options.pause()
+      else options.resume()
     },
   })
-  yield* Effect.addFinalizer(() => driver.dispatch({type: 'disposed'}))
-  yield* options.hidden.pipe(
-    Stream.runForEach((hidden) => driver.dispatch(hidden ? {type: 'hidden'} : {type: 'shown'})),
-    Effect.forkScoped,
+  document.addEventListener(
+    'visibilitychange',
+    () => driver.dispatch(document.visibilityState === 'hidden' ? {type: 'hidden'} : {type: 'shown'}),
+    {signal: options.signal},
   )
-  return driver.state
-})
+  options.signal.addEventListener('abort', () => driver.dispatch({type: 'disposed'}), {once: true})
+}

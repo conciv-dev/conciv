@@ -1,85 +1,72 @@
-import {Effect, FiberHandle, FiberSet, Stream, SubscriptionRef, type Scope} from 'effect'
-import type {EvlogError} from 'evlog'
+import {from, onCleanup, type Accessor} from 'solid-js'
+import type {Log} from 'evlog'
+import {createKeyed} from '@conciv/frontend-plugin-api'
 import type {RecorderControl} from './rpc.js'
 import {RecorderBootMachine} from './boot-machine.js'
-import {makeMachineDriver} from './machine-driver.js'
-import {Log} from '@conciv/frontend-plugin-api'
+import {createDriver} from './driver.js'
 
-export function runBoot<Prepared, PrepareFailed>(options: {
-  readonly connected: Stream.Stream<boolean>
-  readonly readLive: Effect.Effect<boolean, EvlogError>
-  readonly controls: Stream.Stream<RecorderControl>
-  readonly selector: Stream.Stream<string | undefined>
-  readonly prepare: (selector: string) => Effect.Effect<Prepared, PrepareFailed>
-  readonly open: (prepared: Prepared, onFailed: Effect.Effect<void>) => Effect.Effect<void, never, Scope.Scope>
-}): Effect.Effect<SubscriptionRef.SubscriptionRef<RecorderBootMachine.BootState>, never, Scope.Scope> {
-  return Effect.gen(function* () {
-    const reading = yield* FiberHandle.make()
-    const preparing = yield* FiberSet.make()
-    const session = yield* FiberHandle.make()
-    const driver = yield* makeMachineDriver({
-      initial: RecorderBootMachine.initialBoot,
-      transition: (state: RecorderBootMachine.BootState, event: RecorderBootMachine.BootEvent<Prepared>) =>
-        RecorderBootMachine.transitionBoot(state, event),
-      run: (command: RecorderBootMachine.BootEffect<Prepared>, current) => {
-        if (command.type === 'prepare')
-          return Effect.asVoid(
-            FiberSet.run(
-              preparing,
-              options.prepare(command.selector).pipe(
-                Effect.matchEffect({
-                  onSuccess: (prepared) => current.dispatch({type: 'prepared', attempt: command.attempt, prepared}),
-                  onFailure: (error) => current.dispatch({type: 'start.failed', attempt: command.attempt, error}),
-                }),
-              ),
-              {startImmediately: false},
-            ),
-          )
-        if (command.type === 'open-session')
-          return Effect.asVoid(
-            FiberHandle.run(
-              session,
-              Effect.scoped(
-                Effect.andThen(
-                  options.open(command.prepared, current.dispatch({type: 'session.failed', attempt: command.attempt})),
-                  Effect.never,
-                ),
-              ),
-            ),
-          )
-        if (command.type === 'finish-session') return FiberHandle.clear(session)
-        return Log.error('recorder: the page capture could not start', {cause: command.error})
-      },
-    })
-    yield* Effect.addFinalizer(() => driver.dispatch({type: 'disposed'}))
-
-    const readLive = options.readLive.pipe(
-      Effect.matchEffect({
-        onSuccess: (live) => driver.dispatch({type: 'live.read', live}),
-        onFailure: (error) => Log.error('recorder: the recorder state could not be read', {cause: error}),
-      }),
-    )
-    yield* options.connected.pipe(
-      Stream.runForEach((connected) =>
-        connected ? Effect.asVoid(FiberHandle.run(reading, readLive)) : FiberHandle.clear(reading),
-      ),
-      Effect.forkScoped,
-    )
-    yield* options.controls.pipe(
-      Stream.runForEach((control) =>
-        control.live === undefined ? Effect.void : driver.dispatch({type: 'live.read', live: control.live}),
-      ),
-      Effect.forkScoped,
-    )
-    yield* options.selector.pipe(
-      Stream.zipLatest(SubscriptionRef.changes(driver.state).pipe(Stream.map((state) => state.live))),
-      Stream.map(([selector, live]) => (live ? selector : undefined)),
-      Stream.changes,
-      Stream.runForEach((selector) =>
-        driver.dispatch(selector === undefined ? {type: 'selector.cleared'} : {type: 'selector.set', selector}),
-      ),
-      Effect.forkScoped,
-    )
-    return driver.state
+export function runBoot<Prepared>(options: {
+  readonly connected: Accessor<boolean>
+  readonly readLive: (signal: AbortSignal) => Promise<boolean>
+  readonly onControl: (listener: (control: RecorderControl) => void, signal: AbortSignal) => void
+  readonly selector: Accessor<string | undefined>
+  readonly prepare: (selector: string, signal: AbortSignal) => Promise<Prepared>
+  readonly open: (prepared: Prepared, onFailed: () => void, signal: AbortSignal) => void
+  readonly log: Log
+}): Accessor<RecorderBootMachine.BootState> {
+  const lifetime = new AbortController()
+  let session: AbortController | undefined
+  const driver = createDriver({
+    initial: RecorderBootMachine.initialBoot,
+    transition: (state: RecorderBootMachine.BootState, event: RecorderBootMachine.BootEvent<Prepared>) =>
+      RecorderBootMachine.transitionBoot(state, event),
+    run: (command: RecorderBootMachine.BootEffect<Prepared>) => {
+      if (command.type === 'prepare')
+        options.prepare(command.selector, lifetime.signal).then(
+          (prepared) => driver.dispatch({type: 'prepared', attempt: command.attempt, prepared}),
+          (error: unknown) => driver.dispatch({type: 'start.failed', attempt: command.attempt, error}),
+        )
+      else if (command.type === 'open-session') {
+        session?.abort()
+        session = new AbortController()
+        const failed = (): void => driver.dispatch({type: 'session.failed', attempt: command.attempt})
+        options.open(command.prepared, failed, session.signal)
+      } else if (command.type === 'finish-session') session?.abort()
+      else
+        options.log.error({
+          message: 'recorder: the page capture could not start',
+          action: 'recorder',
+          error: command.error,
+        })
+    },
   })
+  onCleanup(() => {
+    driver.dispatch({type: 'disposed'})
+    lifetime.abort()
+  })
+
+  createKeyed(options.connected, () => {
+    const reading = new AbortController()
+    onCleanup(() => reading.abort())
+    options.readLive(reading.signal).then(
+      (live) => {
+        if (!reading.signal.aborted) driver.dispatch({type: 'live.read', live})
+      },
+      (error: unknown) => {
+        if (!reading.signal.aborted)
+          options.log.error({message: 'recorder: the recorder state could not be read', action: 'recorder', error})
+      },
+    )
+  })
+  options.onControl((control) => {
+    if (control.live !== undefined) driver.dispatch({type: 'live.read', live: control.live})
+  }, lifetime.signal)
+
+  const state = from(driver, driver.current())
+  createKeyed(
+    () => (state().live ? options.selector() : undefined),
+    (selector) => driver.dispatch({type: 'selector.set', selector}),
+    {otherwise: () => driver.dispatch({type: 'selector.cleared'})},
+  )
+  return state
 }
