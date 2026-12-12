@@ -1,5 +1,16 @@
 import {toEscapedSelector, type Rule} from 'unocss'
 
+const CHAT_INSET = 'calc(var(--spacing) * var(--chat-inset-step))'
+
+const SIDES = [
+  ['px', 'padding-inline'],
+  ['ps', 'padding-inline-start'],
+] as const
+
+export const insetRules: Rule[] = SIDES.map(([prefix, property]) => [`${prefix}-chat-inset`, {[property]: CHAT_INSET}])
+
+export const gutterRules: Rule[] = [['ps-chat-gutter', {'padding-inline-start': 'var(--chat-trace-gutter)'}]]
+
 const LINE_SLACK = '(1lh - 1cap) / 2'
 
 const EM_STEP = 'calc(var(--optical-scale, 1) * 0.25em)'

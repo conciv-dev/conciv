@@ -7,3 +7,25 @@ export const shortcuts = {
   'outline-focus': 'outline-2 outline-solid outline-primary-focus',
   'max-w-viewport-inset': 'max-w-[calc(100vw-2rem)]',
 } satisfies StaticShortcutMap
+
+export const controls = {
+  'margin-reset': 'm-0',
+  'font-inherit-all': 'font-inherit text-size-inherit fw-inherit leading-inherit',
+  'press-scale': 'active:not-disabled:[transform:scale(0.97)]',
+  'trans-press':
+    '[transition:background-color_120ms_var(--ease-out),border-color_120ms_var(--ease-out),color_120ms_var(--ease-out),opacity_120ms_var(--ease-out),transform_160ms_var(--ease-out)] motion-reduce:[transition-property:background-color,border-color,color,opacity]',
+  'grid-icon-body': 'grid grid-cols-[auto_minmax(0,1fr)] [&>:not([data-part=icon])]:col-start-2',
+  'shadow-tooltip': 'shadow-sm',
+} satisfies StaticShortcutMap
+
+export const effects = {
+  'focus-ring': 'focus-visible:outline-focus focus-visible:outline-offset-2',
+} satisfies StaticShortcutMap
+
+export const shadows = {
+  'shadow-chat': '[box-shadow:var(--chat-shadow)]',
+  'shadow-chat-ring-accent': 'ring-1 ring-primary-edge',
+  'shadow-chat-rule-left-accent': '[box-shadow:inset_2px_0_0_var(--chat-accent)]',
+  'shadow-chat-hairline-top': '[box-shadow:inset_0_1px_0_var(--chat-border)]',
+  'shadow-chat-pick': '[box-shadow:0_0_0_1px_var(--chat-accent),0_0_16px_var(--chat-accent-soft)]',
+} satisfies StaticShortcutMap
