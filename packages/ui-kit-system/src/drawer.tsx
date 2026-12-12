@@ -52,7 +52,7 @@ const INDENT_BACKGROUND = 'absolute inset-0 bg-backdrop'
 const INDENT =
   'relative z-0 bg-base origin-top will-change-transform drawer-indent ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none'
 const HEADER = 'shrink-0 px-4 pt-4 after-grabber:pt-2 flex items-center gap-2'
-const TITLE = 'color-base text-sm font-semibold margin-reset flex-1 min-w-0'
+const TITLE = 'color-base text-base font-semibold margin-reset flex-1 min-w-0'
 const DESCRIPTION = 'color-muted text-xs margin-reset'
 const BODY =
   'flex-1 min-h-0 min-w-0 p-4 after-grabber:pt-2 after-header:pt-2 overflow-x-auto overflow-y-auto overscroll-contain'

@@ -27,12 +27,12 @@ import {PluginSession} from '../shell/plugin-surfaces.js'
 const CLOSE =
   'bg-transparent border-none color-muted text-xl leading-inherit cursor-pointer inline-flex items-center justify-center size-8 rounded-md trans-color-bg hover:color-base hover:bg-active'
 
-const PANE_ACTION = 'color-faint text-xs leading-3.5 pad-optical-1.75 svg:icon-line'
+const PANE_ACTION = 'color-faint text-sm leading-3.5 pad-optical-1.75 svg:icon-line'
 
 export const Route = createLazyFileRoute('/quick')({component: QuickLayer})
 
 function qtShellClass(): string {
-  return 'text-sm color-base leading-chat font-normal font-sans border-b border-base rounded-b-xl bg-raised flex flex-col pointer-events-auto transition-transform duration-300 ease-expo shadow-lg left-0 right-0 top-0 fixed backdrop-blur-20 backdrop-saturate-140 after:accent-sweep after:opacity-55 after:h-px after:content-empty after:inset-x-0 after:absolute after:-bottom-px translate-y-0 starting:-translate-y-full'
+  return 'text-base color-base leading-chat font-normal font-sans border-b border-base rounded-b-xl bg-raised flex flex-col pointer-events-auto transition-transform duration-300 ease-expo shadow-lg left-0 right-0 top-0 fixed backdrop-blur-20 backdrop-saturate-140 after:accent-sweep after:opacity-55 after:h-px after:content-empty after:inset-x-0 after:absolute after:-bottom-px translate-y-0 starting:-translate-y-full'
 }
 
 function resetPaneFlex(row: HTMLDivElement | undefined): void {
@@ -89,7 +89,7 @@ function QuickTerminalHeader(props: {
   return (
     <header class="pad-optical-3.5 border-b border-base flex shrink-0 items-center">
       <span class="tracking-chat-tight font-semibold flex gap-2 items-center">
-        <span class="text-base color-primary" aria-hidden="true">
+        <span class="text-lg color-primary" aria-hidden="true">
           ✦
         </span>
         <span class="block text-cap-box">conciv</span>
@@ -275,7 +275,7 @@ function QuickLayer(): JSX.Element {
                       if (focusedIndex() !== index()) focusPane(index())
                     }}
                   >
-                    <div class="text-xs color-faint font-mono pad-optical-2.25 border-b border-base flex shrink-0 items-center">
+                    <div class="text-sm color-faint font-mono pad-optical-2.25 border-b border-base flex shrink-0 items-center">
                       <Suspense fallback={<SessionPillPending />}>
                         <SessionSelector
                           activeId={() => id}

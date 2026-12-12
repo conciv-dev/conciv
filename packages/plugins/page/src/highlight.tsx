@@ -30,7 +30,7 @@ const BOX = 'fixed left-0 top-0 pointer-events-none rounded-md bg-primary-soft o
 const LABEL =
   'fixed left-0 -top-1 pointer-events-none inline-flex items-center pad-optical-1.5 max-w-80vw whitespace-nowrap text-xs font-mono rounded-lg bg-base border border-base shadow-lg'
 const HINT =
-  'fixed top-3 left-1/2 -translate-x-1/2 pointer-events-none inline-flex items-center pad-optical-1.5 rounded-pill bg-base color-muted border border-base shadow-lg text-xs'
+  'fixed top-3 left-1/2 -translate-x-1/2 pointer-events-none inline-flex items-center pad-optical-1.5 rounded-pill bg-base color-muted border border-base shadow-lg text-sm'
 
 const OPEN_RESULT: Record<OpenedSource, {variant: 'success' | 'error'; label: (target: string) => string}> = {
   opened: {variant: 'success', label: (target) => `Opened ${target}`},

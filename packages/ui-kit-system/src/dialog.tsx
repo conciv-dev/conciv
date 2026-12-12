@@ -14,7 +14,7 @@ const CONTENT_BASE =
   'my-auto max-w-viewport rounded-xl bg-base color-base font-sans font-normal text-base leading-chat border border-base shadow-lg overflow-hidden focus-visible:outline-none data-open:anim-presence-in data-closed:anim-presence-out'
 const SHELL = 'flex flex-col min-h-0 max-h-viewport'
 const HEADER = 'shrink-0 px-4 pt-4 flex items-center gap-2'
-const TITLE = 'color-base text-sm font-semibold margin-reset flex-1 min-w-0'
+const TITLE = 'color-base text-base font-semibold margin-reset flex-1 min-w-0'
 const BODY = 'flex-1 min-h-0 min-w-0 p-4 overflow-x-auto overflow-y-auto'
 const FOOTER = 'shrink-0 px-4 pb-4'
 const CONTENT_SIZE = {

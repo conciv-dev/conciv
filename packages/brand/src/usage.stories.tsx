@@ -20,7 +20,7 @@ export const Rules: Story = {
     <ul class="flex flex-col gap-2 max-w-md">
       <For each={RULES}>
         {(rule) => (
-          <li class="text-sm flex gap-2 items-start">
+          <li class="text-base flex gap-2 items-start">
             <span aria-hidden="true">{rule.ok ? '✅' : '🚫'}</span>
             <span>{rule.text}</span>
           </li>
@@ -34,7 +34,7 @@ export const Reference: Story = {
   render: () => (
     <div class="flex gap-4 items-center">
       <ConcivMark class="h-16 w-16" />
-      <p class="text-sm max-w-xs">
+      <p class="text-base max-w-xs">
         The mark is a rounded-rect chat bubble with a bottom-left tail, a knocked-out {'>'}_ prompt face, a ball
         antenna, and two detached ear pills.
       </p>
