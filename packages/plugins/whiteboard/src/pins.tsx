@@ -63,7 +63,7 @@ const UNREAD_HALO = 'absolute -top-1.5 -right-1.5 size-3.5 rounded-pill bg-base 
 const UNREAD_DOT = 'block size-full rounded-pill bg-primary'
 
 const ANCHOR_TAG =
-  'font-mono text-xs color-muted bg-base border border-base rounded-md pad-optical-0.5 whitespace-nowrap'
+  'font-mono text-xs leading-none color-muted bg-base border border-base rounded-md pad-optical-0.5 whitespace-nowrap'
 
 const AnchorLine = z.object({source: z.object({line: z.number().nullable().optional()})})
 
