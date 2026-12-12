@@ -41,6 +41,7 @@
     "@internal/tsconfig": "workspace:*",
     "@types/node": "catalog:",
     "tsdown": "catalog:",
+    "tsnapi": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:",
     "vitest": "catalog:"

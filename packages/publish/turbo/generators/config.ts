@@ -11,6 +11,7 @@ const VERSION_SOURCE = 'packages/it/package.json'
 const FALLOW_CONFIG = '.fallowrc.json'
 const REPOSITORY_URL = 'git+https://github.com/conciv-dev/conciv.git'
 const TEST_FOLDERS = ['unit', 'it', 'e2e', 'fixtures', 'utils']
+const API_TEST: [string, string] = ['test/unit/api.unit.test.ts', 'api.unit.test.ts']
 
 const Kind = Schema.Literals(['published', 'internal', 'plugin'])
 const Runtime = Schema.Literals(['node', 'browser', 'both'])
@@ -138,10 +139,11 @@ function publishedManifest(spec: Spec, version: string, node: string): object {
     scripts: {
       build: 'tsdown',
       typecheck: 'tsc -p tsconfig.json --noEmit',
+      test: 'vitest run',
       publint: 'publint',
       attw: 'attw --pack . --profile esm-only',
     },
-    devDependencies: devDependencies(spec, {tsdown: 'catalog:'}),
+    devDependencies: devDependencies(spec, {tsdown: 'catalog:', tsnapi: 'catalog:'}),
     ...(spec.runtime === 'browser' ? {} : {engines: {node}}),
   }
 }
@@ -200,11 +202,12 @@ function pluginManifest(spec: Spec, version: string, node: string): object {
     scripts: {
       ...pluginBuild(spec),
       typecheck: 'tsc -p tsconfig.json --noEmit',
+      test: 'vitest run',
       publint: 'publint',
       attw: 'attw --pack . --profile esm-only',
     },
     ...(hasEngine(spec) ? {dependencies: {effect: 'catalog:'}} : {}),
-    devDependencies: devDependencies(spec, {...pluginPeers(spec), ...browser, tsdown: 'catalog:'}),
+    devDependencies: devDependencies(spec, {...pluginPeers(spec), ...browser, tsdown: 'catalog:', tsnapi: 'catalog:'}),
     peerDependencies: pluginPeers(spec),
     engines: {node},
   }
@@ -234,6 +237,7 @@ function pluginFiles(spec: Spec): Array<[string, string]> {
       : [['vitest.config.ts', 'vitest.config.ts'] as [string, string]]),
     ['tsdown.config.ts', 'plugin-tsdown.config.ts'],
     ['README.md', 'README.md'],
+    API_TEST,
   ]
 }
 
@@ -248,7 +252,7 @@ function templatedFiles(spec: Spec): Array<[string, string]> {
     case 'internal':
       return shared
     case 'published':
-      return [...shared, ['tsdown.config.ts', 'tsdown.config.ts']]
+      return [...shared, ['tsdown.config.ts', 'tsdown.config.ts'], API_TEST]
   }
 }
 
@@ -337,7 +341,9 @@ const writePackage = Effect.fn('writePackage')(function* (context: GeneratorCont
   for (const [file, value] of jsonFiles(spec, version, engines.node)) {
     yield* writeFile(paths.join(folder, file), `${JSON.stringify(value, null, 2)}\n`)
   }
-  for (const testFolder of TEST_FOLDERS) {
+  const emptyFolders =
+    spec.kind === 'internal' ? TEST_FOLDERS : TEST_FOLDERS.filter((testFolder) => testFolder !== 'unit')
+  for (const testFolder of emptyFolders) {
     yield* writeFile(paths.join(folder, 'test', testFolder, '.gitkeep'), '')
   }
   return `${directory(spec)}: written`

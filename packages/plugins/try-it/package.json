@@ -62,6 +62,7 @@
     "@types/node": "catalog:",
     "solid-js": "catalog:",
     "tsdown": "catalog:",
+    "tsnapi": "catalog:",
     "typescript": "catalog:",
     "unocss": "catalog:",
     "unplugin-solid": "catalog:",

@@ -76,6 +76,7 @@
     "@types/node": "catalog:",
     "@types/ws": "catalog:",
     "tsdown": "catalog:",
+    "tsnapi": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:",
     "vitest": "catalog:",

@@ -106,6 +106,7 @@
     "@types/node": "catalog:",
     "@vitejs/devtools": "catalog:",
     "tsdown": "catalog:",
+    "tsnapi": "catalog:",
     "typescript": "catalog:",
     "unplugin-solid": "catalog:",
     "vite": "catalog:",

@@ -249,6 +249,7 @@ catalog:
   string-width: '^8.3.0'
   tailwindcss: '^4.3.3'
   tsdown: 0.23.7
+  tsnapi: '^1.6.1'
   tsx: '^4.23.15'
   typedoc: '^0.28.20'
   typescript: '^7.0.2'

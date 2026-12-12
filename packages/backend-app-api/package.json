@@ -72,6 +72,7 @@
     "@types/pacote": "catalog:",
     "@types/which": "catalog:",
     "tsdown": "catalog:",
+    "tsnapi": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:",
     "vitest": "catalog:"

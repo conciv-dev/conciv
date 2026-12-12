@@ -91,6 +91,7 @@
     "@types/ws": "catalog:",
     "get-port": "catalog:",
     "tsdown": "catalog:",
+    "tsnapi": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:",
     "vitest": "catalog:"

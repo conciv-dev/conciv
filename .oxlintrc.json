@@ -1031,6 +1031,7 @@
     "**/*.gen.ts",
     "**/*.gen.tsx",
     "**/test-results",
+    "**/__snapshots__/**",
     "packages/oxlint-plugin/test/fixtures/test-file-budget",
     "e2e/solid-start/src",
     "e2e/svelte/src",
