@@ -203,7 +203,9 @@ function LiveBadge(): JSX.Element {
           <span class="rounded-full bg-error inset-0 absolute" />
         </span>
       </span>
-      <span class="tracking-trim text-cap-box color-base tracking-widest font-sans font-semibold">LIVE</span>
+      <span class="text-cap-box color-base tracking-widest font-sans font-semibold [margin-inline-end:calc(var(--unx-tracking,0em)*-1)]">
+        LIVE
+      </span>
     </div>
   )
 }
