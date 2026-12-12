@@ -210,8 +210,9 @@ describe('the page plugin in the widget', () => {
       ))
 
       const masked = screen.findByRole('status', {name: 'Agent is using this page'})
+      const [shown] = BrowserTabList.parse(await engine.session.tool('browser_tabs_list').call({})).tabs
       const answered = engine
-        .outside({tab: engine.session.id})
+        .outside({tab: z.string().parse(shown?.id)})
         .execute(
           [
             `await external_page_fill({selector: '#name', value: 'Ada'})`,

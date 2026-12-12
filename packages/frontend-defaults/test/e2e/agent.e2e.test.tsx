@@ -4,6 +4,7 @@ import {page, userEvent} from 'vitest/browser'
 import {cleanup, screen, within} from '@solidjs/testing-library'
 import {makeRpcClient} from '@conciv/client'
 import {test, TestLLM} from '@conciv/backend-test-utils'
+import {BrowserTabList} from '@conciv/protocol/schema/browser-tab'
 import {mountShell} from '../utils/mount-shell.js'
 import {releaseDesk, shipSentence, showWidget, startEngine} from '../utils/agent-widget.js'
 
@@ -307,8 +308,11 @@ describe('the agent writes in the composer', () => {
     const engine = await startEngine(createEngine)
     const fresh = await engine.newSession()
     await showWidget(engine)
+    const tab = z
+      .string()
+      .parse(BrowserTabList.parse(await engine.session.tool('browser_tabs_list').call({})).tabs[0]?.id)
 
-    const outsideAct = await engine.outside({client: 'conciv-test', tab: engine.session.id}).call('agent_act', {
+    const outsideAct = await engine.outside({client: 'conciv-test', tab}).call('agent_act', {
       steps: [
         {ref: 'Model: Opus 5.5', action: 'press'},
         {ref: 'Model', action: 'setValue', args: ['Sonnet 5.5']},
@@ -330,7 +334,7 @@ describe('the agent writes in the composer', () => {
 
     const beforeShelving = (await engine.requests()).length
     await engine.reply(TestLLM.text('Shelved'))
-    const typedThenShip = engine.outside({client: 'conciv-test', tab: engine.session.id}).call('agent_act', {
+    const typedThenShip = engine.outside({client: 'conciv-test', tab}).call('agent_act', {
       steps: [
         {ref: 'Message the conciv agent', action: 'setValue', args: ['Shelve the crates']},
         {ref: 'Ship the release', action: 'press'},
@@ -452,7 +456,10 @@ describe('the agent moves to another session on the same widget', () => {
     const engine = await startEngine(createEngine)
     const unwatched = await engine.newSession('Unwatched')
     await showWidget(engine)
-    const outsideAct = await engine.outside({client: 'conciv-test', tab: engine.session.id}).call('agent_act', {
+    const tab = z
+      .string()
+      .parse(BrowserTabList.parse(await engine.session.tool('browser_tabs_list').call({})).tabs[0]?.id)
+    const outsideAct = await engine.outside({client: 'conciv-test', tab}).call('agent_act', {
       steps: [
         {ref: 'Model: Opus 5.5', action: 'press'},
         {ref: 'Model', action: 'setValue', args: ['Sonnet 5.5']},
