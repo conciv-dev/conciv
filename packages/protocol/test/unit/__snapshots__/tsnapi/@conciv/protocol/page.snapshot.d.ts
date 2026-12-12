@@ -1251,6 +1251,17 @@ export declare const Operations: readonly [{
       level: z.ZodString;
       ts: z.ZodNumber;
       text: z.ZodString;
+      frames: z.ZodOptional<z.ZodArray<z.ZodObject<{
+        fileName: z.ZodOptional<z.ZodString>;
+        line: z.ZodOptional<z.ZodNumber>;
+        column: z.ZodOptional<z.ZodNumber>;
+        fn: z.ZodOptional<z.ZodString>;
+      }, z.core.$strip>>>;
+      source: z.ZodOptional<z.ZodObject<{
+        file: z.ZodString;
+        line: z.ZodNumber;
+        column: z.ZodNumber;
+      }, z.core.$strip>>;
     }, z.core.$strip>>;
   }, z.core.$strip>;
   action: z.ZodObject<{
