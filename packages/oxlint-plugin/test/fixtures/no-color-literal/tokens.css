@@ -2,5 +2,4 @@
 :root {
   --chat-text: light-dark(#2f1c1b, #e9dede);
   --chat-accent: light-dark(#d7263d, #f66c6f);
-  --chat-font: system-ui;
 }

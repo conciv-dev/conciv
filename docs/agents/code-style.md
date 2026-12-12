@@ -18,5 +18,5 @@ repeats only what they do not catch.
   or `@solid-primitives/*`; if none fits, say why in the PR and get maintainer sign-off. React (`apps/site`): no `useEffect`/`useLayoutEffect`. Full review laws:
   `.github/skills/code-review/SKILL.md`.
 - Style with UnoCSS classes. Colors come from tokens; arbitrary values are fine for one-off geometry. Add to the preset
-  only what two packages share. No new `.css` files.
+  only what two packages share. No new `.css` files or rules.
 - oxfmt: no semicolons, single quotes, no bracket spacing, trailing commas, printWidth 120.

@@ -33,8 +33,13 @@ export const colors = {
   inherit: 'inherit',
 } satisfies Theme['colors']
 
-function mapStatuses<T>(value: (stem: string) => T) {
-  return {primary: value('accent'), error: value('danger'), success: value('success'), warning: value('warn')}
+function mapStatuses<T>(fromSkinStem: (stem: string) => T) {
+  return {
+    primary: fromSkinStem('accent'),
+    error: fromSkinStem('danger'),
+    success: fromSkinStem('success'),
+    warning: fromSkinStem('warn'),
+  }
 }
 
 function statusColor(stem: string) {

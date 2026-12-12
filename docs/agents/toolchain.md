@@ -24,7 +24,7 @@
   through tsdown's `deps` (`alwaysBundle`, `neverBundle`, `onlyImport`), never a hand-written list. A library that
   bundles dependencies on purpose builds its JS bundled and its declarations in a second `dts: {dtsOnly: true}` config.
   A plugin's UnoCSS sheet is generated before tsdown, by its `build:css` script: `scripts/build-css.ts` is one line,
-  `console.log(await buildPluginSheet(import.meta.url))` (`@internal/uno-preset/build-shadow-css`), which runs
+  `console.log(await buildPluginSheet(import.meta.url))` (`@internal/uno-preset/plugin-sheet`), which runs
   `pluginSheetConfig` over the plugin's `src` and
   writes `src/.generated/css.ts` (`export default "<css>"`, gitignored); `build` runs `build:css` first, the browser
   part imports `./.generated/css.js`, and the turbo `build:css` task (outputs `src/.generated/**`, also a `build`

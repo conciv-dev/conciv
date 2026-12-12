@@ -3,6 +3,8 @@ import type {StaticShortcutMap} from 'unocss'
 import {neutralColors, statusTextColors} from './colors.js'
 import {variablePrefix} from './theme.js'
 
+const PARAGRAPH_GAP = '0 0 0.5rem'
+
 const proseColors = {
   body: 'inherit',
   headings: 'inherit',
@@ -30,8 +32,8 @@ export const typography = presetTypography({
     ),
     'max-width': 'none',
     'line-height': '1.45',
-    p: {margin: '0 0 0.5rem'},
-    'ul,ol': {margin: '0 0 0.5rem', 'padding-left': '1.25rem'},
+    p: {margin: PARAGRAPH_GAP},
+    'ul,ol': {margin: PARAGRAPH_GAP, 'padding-left': '1.25rem'},
     li: {margin: '0.125rem 0', 'padding-left': '0'},
     'h1,h2,h3,h4,h5,h6': {
       margin: '0.75rem 0 0.375rem',
@@ -43,7 +45,7 @@ export const typography = presetTypography({
     h2: {'font-size': '1.07em'},
     h3: {'font-size': '1em'},
     blockquote: {
-      margin: '0 0 0.5rem',
+      margin: PARAGRAPH_GAP,
       'padding-left': '0.625rem',
       'border-left-width': '2px',
       'border-left-style': 'solid',

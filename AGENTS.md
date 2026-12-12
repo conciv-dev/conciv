@@ -93,7 +93,7 @@ in a tool that does not.
   `@solid-primitives/*`, and if none fits, say why in the PR and get maintainer sign-off. React (`apps/site`): no
   `useEffect`/`useLayoutEffect`.
 - Style with UnoCSS classes. Colors come from tokens; arbitrary values are fine for one-off geometry. Add to the preset
-  only what two packages share. No new `.css` files.
+  only what two packages share. No new `.css` files or rules.
 - Write no code comments (lint deletes them); name things so the code explains itself.
 
 ## Tests

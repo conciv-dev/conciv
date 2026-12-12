@@ -17,7 +17,7 @@ tester.run('no-color-literal', rule, {
   valid: [
     {name: 'a token class', code: "const A = 'color-base'", options, filename},
     {name: 'a known token in a template', code: 'const B = `var(--chat-accent)`', options, filename},
-    {name: 'a known token as a style key', code: "const C = {'--chat-font': 'x'}", options, filename},
+    {name: 'a known token as a style key', code: "const C = {'--chat-text': 'x'}", options, filename},
     {name: 'a fragment, not a color', code: "const D = '#heading'", options, filename},
     {name: 'a token from the second token file', code: 'const F = `var(--chat-mark)`', options, filename},
     {name: 'an issue reference, not a color', code: "const G = 'see conciv-dev/conciv#177'", options, filename},
