@@ -92,6 +92,7 @@ import type {DeclaredToolGroup} from '../runtime/plugin/builtins.js'
 import {useEngineReachability} from '../app/reachability.js'
 import {StandingNotice} from '../shell/notices.js'
 import {Button, Empty} from '@conciv/ui-kit-system'
+import {CHAT_INSET_END} from './inset-classes.js'
 
 const CHAT_DENSITY_NARROW =
   '[@container_(max-width:theme(container.narrow))]:[--chat-inset-step:var(--chat-inset-step-narrow)] [@container_(max-width:theme(container.narrow))]:[--chat-trace-gutter:var(--chat-trace-gutter-narrow)]'
@@ -322,14 +323,12 @@ function sentByAgent(content: string | SendContent): SendContent {
 
 const THREAD_COMPONENTS = {SystemMessage: SyntheticNotice}
 
-const ABOVE_COMPOSER =
-  'flex flex-row flex-wrap items-center min-h-0 shrink max-h-40 overflow-y-auto pe-chat-inset ps-chat-inset gap-x-2 bg-sunken shadow-chat-hairline-top color-faint font-mono text-xs leading-snug'
+const ABOVE_COMPOSER = `flex flex-row flex-wrap items-center min-h-0 shrink max-h-40 overflow-y-auto ${CHAT_INSET_END} ps-chat-inset gap-x-2 bg-sunken shadow-chat-hairline-top color-faint font-mono text-xs leading-snug`
 const STATUS_TEXTS =
   'flex flex-row flex-wrap items-center min-w-0 py-2 empty:hidden *:not-first:before:content-middot *:not-first:before:px-1 *:not-first:before:color-faint'
 const PILL_GROUP = 'flex flex-row flex-wrap items-center gap-1.5 min-w-0 py-2 empty:hidden'
 const NOW_ROW = 'shrink-0 self-stretch min-w-0'
-const HEADER_SLOT =
-  'flex flex-row flex-wrap items-center gap-x-2 shrink-0 min-w-0 ps-chat-inset pe-chat-inset py-2 empty:hidden'
+const HEADER_SLOT = `flex flex-row flex-wrap items-center gap-x-2 shrink-0 min-w-0 ps-chat-inset ${CHAT_INSET_END} py-2 empty:hidden`
 const THINKING_TITLE = 'Thinking…'
 const RESPONDING_TITLE = 'Responding…'
 const HARNESS_LABEL = 'self-start ps-chat-gutter text-xs leading-loose font-mono color-faint'

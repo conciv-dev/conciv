@@ -20,6 +20,7 @@ import {panelKey} from '@internal/frontend-app-api/plugin/panel-keys'
 import type {IconName} from '@conciv/frontend-plugin-api'
 import {Icon} from '@conciv/ui-kit-chat'
 import {Route as SettingsRoute} from './panel._authed.$sessionId.settings'
+import {CHAT_INSET_END} from '../pane/inset-classes.js'
 
 const PAGE = 'flex flex-1 flex-col min-h-0'
 const SCOPE = 'min-h-11 px-1.5'
@@ -32,8 +33,7 @@ const TAB_ICON = 'icon-line shrink-0 group-data-selected:color-primary'
 const INDICATOR =
   'rounded-sm bg-active left-$left top-$top w-$width h-$height indicator-motion-slow before:content-empty before:absolute before:start-0 before:top-1.25 before:bottom-1.25 before:w-0.5 before:rounded-pill before:bg-primary'
 const SPACER = 'flex-1 min-h-3'
-const BODY =
-  'flex flex-1 min-h-0 min-w-0 flex-col overflow-y-auto py-3.5 ps-3.5 pe-chat-inset focus-visible:outline-none'
+const BODY = `flex flex-1 min-h-0 min-w-0 flex-col overflow-y-auto py-3.5 ps-3.5 ${CHAT_INSET_END} focus-visible:outline-none`
 const TAB_PAGE = 'flex shrink-0 flex-col gap-3.5 anim-rise *:shrink-0'
 const FOOTER = 'flex shrink-0 items-center justify-between py-2.5 ps-chat-inset pe-3 border-bs border-base'
 const SAVED_DOT = 'inline-block size-1.5 rounded-pill bg-success'
