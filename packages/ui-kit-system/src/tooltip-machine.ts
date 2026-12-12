@@ -26,6 +26,7 @@ export type TooltipMachine = {
   entrance: () => TooltipEntrance
   arming: () => TooltipArming | null
   glide: {current: () => TooltipGlide | null; settle: () => void; endSwap: (leavingKey: string) => void}
+  exit: {playing: () => boolean; end: () => void}
   show: {trigger: (trigger: TooltipTrigger) => void; member: (key: string) => void; cancel: () => void}
   members: {
     find: (key: string) => TooltipMember | undefined
@@ -44,6 +45,7 @@ type TooltipState = {
   activeTriggerElement: HTMLElement | null
   announcedOpenKey: string | null
   glide: TooltipGlide | null
+  exiting: boolean
   warm: boolean
   entrance: TooltipEntrance
 }
@@ -90,6 +92,7 @@ const INITIAL_STATE: TooltipState = {
   activeTriggerElement: null,
   announcedOpenKey: null,
   glide: null,
+  exiting: false,
   warm: false,
   entrance: 'cold',
 }
@@ -160,7 +163,7 @@ function machineProps(core: Core): UseTooltipProps {
 }
 
 function readOpenDelay(core: Core): number {
-  if (core.state.warm || prefersReducedMotion()) return 0
+  if (core.state.warm || core.state.exiting || prefersReducedMotion()) return 0
   return activeMember(core)?.props.openDelay ?? core.timings.openDelay
 }
 
@@ -196,11 +199,22 @@ function onOpenChange(machine: Machine, request: OpenRequest): void {
     refuse({member, asked: open, undo: () => request.cancelable?.cancel()})
     return
   }
+  if (open) onOpened(machine)
+  else onClosed(machine)
+  announceOpenMember(machine, open ? (member?.key ?? null) : null)
+}
+
+function onOpened(machine: Machine): void {
+  const isRevival = machine.state.exiting
+  if (!isRevival) machine.setState('glide', null)
+  machine.setState({entrance: readEntrance(machine), warm: false, exiting: false})
+}
+
+function onClosed(machine: Machine): void {
   const wasAnnounced = machine.state.announcedOpenKey !== null
   machine.setState('glide', null)
-  if (open) machine.setState({entrance: readEntrance(machine), warm: false})
-  else if (wasAnnounced) startWarm(machine)
-  announceOpenMember(machine, open ? (member?.key ?? null) : null)
+  if (wasAnnounced) startExit(machine)
+  else machine.setState('exiting', false)
 }
 
 function isRefused(member: TooltipMember, details: zagTooltip.OpenChangeDetails): boolean {
@@ -213,12 +227,17 @@ function refuse(refusal: Refusal): void {
 }
 
 function readEntrance(machine: Machine): TooltipEntrance {
-  if (machine.state.warm) return 'warm'
-  return readCause(machine).src === 'trigger.focus' || prefersReducedMotion() ? 'instant' : 'cold'
+  if (readCause(machine).src === 'trigger.focus' || prefersReducedMotion()) return 'instant'
+  return machine.state.warm ? 'warm' : 'cold'
 }
 
 function readCause(machine: Machine): ZagCause {
   return machine.zag.service.event.current()
+}
+
+function startExit(machine: Machine): void {
+  machine.setState('exiting', machine.state.entrance !== 'instant')
+  startWarm(machine)
 }
 
 function startWarm(machine: Machine): void {
@@ -269,8 +288,8 @@ function readGlide(machine: Machine, details: zagTooltip.TriggerValueChangeDetai
 }
 
 function isGlideCause(machine: Machine): boolean {
-  const isAnnounced = machine.state.announcedOpenKey !== null
-  return isAnnounced && readCause(machine).src !== 'trigger.focus' && !prefersReducedMotion()
+  const isShown = machine.state.announcedOpenKey !== null || machine.state.exiting
+  return isShown && readCause(machine).src !== 'trigger.focus' && !prefersReducedMotion()
 }
 
 function announceHandOff(machine: Machine, {leaving, entering}: HandOff): void {
@@ -314,6 +333,7 @@ function exposeMachine(machine: Machine): TooltipMachine {
       settle: () => machine.setState('glide', null),
       endSwap: (leavingKey) => endSwap(machine, leavingKey),
     },
+    exit: {playing: () => machine.state.exiting, end: () => endExitUnlessReopening(machine)},
     show: {
       trigger: (trigger) => show(machine, encodeTrigger(trigger)),
       member: (key) => showMember(machine, key),
@@ -346,6 +366,10 @@ function isOpen(machine: Machine): boolean {
 
 function isOpening(machine: Machine): boolean {
   return machine.zag.service.state.matches('opening')
+}
+
+function endExitUnlessReopening(machine: Machine): void {
+  if (!isOpening(machine)) machine.setState('exiting', false)
 }
 
 function endSwap(machine: Machine, leavingKey: string): void {

@@ -18,9 +18,23 @@ import {
 } from 'solid-js'
 import {createStore, type SetStoreFunction} from 'solid-js/store'
 import {LayerPortal} from './layer-portal.js'
-import {createFrameLoop, popIn, sideFromPlacement, type FrameLoop, type FrameTick, type Spring} from './motion.js'
+import {
+  createFrameLoop,
+  popIn,
+  popOut,
+  sideFromPlacement,
+  type FrameLoop,
+  type FrameTick,
+  type Spring,
+} from './motion.js'
 import {createTriggerGestures, type TriggerGestures} from './tooltip-gestures.js'
-import {createTooltipMachine, type TooltipArming, type TooltipMachine, type TooltipTimings} from './tooltip-machine.js'
+import {
+  createTooltipMachine,
+  type TooltipApi,
+  type TooltipArming,
+  type TooltipMachine,
+  type TooltipTimings,
+} from './tooltip-machine.js'
 import {
   burnFuse,
   fuseOrientation,
@@ -113,9 +127,10 @@ function OneTooltip(props: {stage: Stage}): JSX.Element {
   const leanLoop = createFrameLoop((seconds) => tiltBox(stage, seconds))
   const layerKeys = createMemo(() => readLayerKeys(machine))
   const arming = createMemo(() => (motion.fuse ? machine.arming() : null), null, {equals: isSameArmedTrigger})
+  const boxApi = createMemo(() => keepShownWhileExiting(machine))
   return (
     <>
-      <Ark.RootProvider value={machine.api} lazyMount unmountOnExit>
+      <Ark.RootProvider value={boxApi} lazyMount unmountOnExit>
         <Ark.Positioner
           class={cx(POSITIONER, machine.glide.current() && 'tooltip-glide')}
           ref={(element) => mountPositioner(stage, element)}
@@ -133,8 +148,16 @@ function OneTooltip(props: {stage: Stage}): JSX.Element {
       <Show when={arming()} keyed>
         {(armed) => <Fuse arming={armed} />}
       </Show>
+      <Show when={machine.exit.playing()}>
+        <BoxExit stage={stage} />
+      </Show>
     </>
   )
+}
+
+function keepShownWhileExiting(machine: TooltipMachine): TooltipApi {
+  const api = machine.api()
+  return machine.exit.playing() ? {...api, open: true} : api
 }
 
 function readLayerKeys(machine: TooltipMachine): string[] {
@@ -194,6 +217,30 @@ function mountBox(stage: Stage, box: HTMLDivElement): void {
   onCleanup(() => stage.setParts('box', null))
   if (stage.machine.entrance() === 'cold') popIn({element: box, side: sideFromPlacement(box.dataset.side)})
 }
+
+function BoxExit(props: {stage: Stage}): JSX.Element {
+  const {machine, parts} = untrack(() => props.stage)
+  if (parts.box === null) {
+    machine.exit.end()
+    return undefined
+  }
+  const exit = popOut({element: parts.box, side: sideFromPlacement(parts.box.dataset.side)})
+  exit.effect?.updateTiming({fill: 'forwards'})
+  exit.finished.then(() => endExit(machine, exit), dropUnstartedExit)
+  onCleanup(() => reviveBox(exit))
+  return undefined
+}
+
+function endExit(machine: TooltipMachine, exit: Animation): void {
+  if (exit.playbackRate > 0) machine.exit.end()
+}
+
+function reviveBox(exit: Animation): void {
+  if (exit.pending) exit.cancel()
+  else exit.reverse()
+}
+
+function dropUnstartedExit(): void {}
 
 function Layer(props: {stage: Stage; memberKey: string}): JSX.Element {
   const isLeaving = () => props.stage.machine.glide.current()?.leavingKey === props.memberKey

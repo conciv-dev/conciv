@@ -18,16 +18,16 @@ describe('the one tooltip waits when cold and not when warm', () => {
     return new Promise((resolve) => requestAnimationFrame(resolve))
   }
 
-  function Tip(props: {name: string; onClick?: () => void}): JSX.Element {
+  function Tip(props: {name: string; onClick?: () => void; closeDelay?: number}): JSX.Element {
     return (
-      <Tooltip.Root closeOnClick={props.onClick === undefined}>
+      <Tooltip.Root closeOnClick={props.onClick === undefined} closeDelay={props.closeDelay}>
         <Tooltip.Trigger onClick={() => props.onClick?.()}>{props.name}</Tooltip.Trigger>
         <Tooltip.Content>{`${props.name} the selection`}</Tooltip.Content>
       </Tooltip.Root>
     )
   }
 
-  test('the person points at Copy and waits for its tooltip, moves on to Paste and it shows at once, and once the warm window is over Cut waits again, and closing a toolbar while one of its tooltips shows leaves the others working, and a mail toolbar open from the start shows its tooltip at its first trigger, follows the pointer to Archive, and closes when Archive is deleted under the pointer, and with lean and fuse on a bar burns under Print while its tooltip waits, then moving on to Save swaps the text at once in the one tooltip, and moving from Rename to a clipped file name glides the one tooltip to its full name', async () => {
+  test('the person points at Copy and waits for its tooltip, moves on to Paste and it shows at once, and once the warm window is over Cut waits again, and closing a toolbar while one of its tooltips shows leaves the others working, and a mail toolbar open from the start shows its tooltip at its first trigger, follows the pointer to Archive, and closes when Archive is deleted under the pointer, and with lean and fuse on a bar burns under Print while its tooltip waits, then moving on to Save swaps the text at once in the one tooltip, and moving from Rename to a clipped file name glides the one tooltip to its full name, and leaving Undo for the empty toolbar and reaching Redo while the tooltip fades out glides that same tooltip to Redo', async () => {
     onTestFinished(() => preferMotion('reduce'))
     await preferMotion('no-preference')
     const [toolbar, setToolbar] = createStore({open: true})
@@ -150,5 +150,26 @@ describe('the one tooltip waits when cold and not when warm', () => {
     expect(tooltip.element()).toHaveTextContent(fileName)
     expect(tooltip.all()).toHaveLength(1)
     await expect.element(tooltip).not.toHaveTextContent('Rename the selection')
+    await userEvent.unhover(page.getByText(fileName))
+    await expect.element(tooltip).not.toBeInTheDocument()
+
+    render(() => (
+      <EnvironmentProvider>
+        <div role="toolbar" aria-label="History" style={{display: 'flex', gap: '6rem'}}>
+          <Tip name="Undo" closeDelay={0} />
+          <Tip name="Redo" closeDelay={0} />
+        </div>
+      </EnvironmentProvider>
+    ))
+    await userEvent.hover(button('Undo'))
+    await expect.element(tooltip).toHaveTextContent('Undo the selection')
+    const fadingTooltip = tooltip.element()
+    await userEvent.hover(page.getByRole('toolbar', {name: 'History'}))
+    await expect.element(button('Undo')).not.toHaveAccessibleDescription()
+    await userEvent.hover(button('Redo'))
+    await expect.element(button('Redo')).toHaveAccessibleDescription('Redo the selection')
+    expect(tooltip.all()).toHaveLength(1)
+    expect(tooltip.element()).toBe(fadingTooltip)
+    await expect.element(tooltip).not.toHaveTextContent('Undo the selection')
   })
 })
