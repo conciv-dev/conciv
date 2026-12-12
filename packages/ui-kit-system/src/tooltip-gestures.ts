@@ -50,9 +50,18 @@ export function createTriggerGestures(
 
 function fireHold(gestures: Gestures): void {
   if (gestures.hold.phase !== 'holding') return
-  const {trigger} = gestures.hold.press
+  const {press} = gestures.hold
+  if (isStale(gestures, press)) {
+    stepHold(gestures, {type: 'cancel'})
+    return
+  }
   stepHold(gestures, {type: 'fire'})
-  gestures.machine.show.trigger(trigger)
+  gestures.machine.show.trigger(press.trigger)
+}
+
+function isStale(gestures: Gestures, press: Press): boolean {
+  const member = gestures.machine.members.find(press.trigger.key)
+  return member === undefined || member.props.disabled === true || !press.element.isConnected
 }
 
 function environmentRoots(environment: UseEnvironmentContext): (Document | ShadowRoot)[] {
@@ -128,7 +137,7 @@ function preventZagOpenWhilePressed(gestures: Gestures, pointer: TriggerPointer)
 }
 
 function suppressHoldMenu(gestures: Gestures, event: MouseEvent): void {
-  if (gestures.hold.phase === 'holding') event.preventDefault()
+  if (gestures.hold.phase === 'holding' || gestures.hold.phase === 'held') event.preventDefault()
 }
 
 function endHeldTouch(gestures: Gestures, event: TouchEvent): void {

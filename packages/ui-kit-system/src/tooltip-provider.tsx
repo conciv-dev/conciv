@@ -6,8 +6,10 @@ import {cx} from 'class-variance-authority'
 import {
   createContext,
   createMemo,
+  createRenderEffect,
   For,
   mergeProps,
+  on,
   onCleanup,
   onMount,
   Show,
@@ -257,6 +259,13 @@ function enterLayer(stage: Stage, layer: {key: string; element: HTMLElement}): v
   stage.setParts('layers', layer.key, layer.element)
   onCleanup(() => stage.setParts('layers', layer.key, undefined))
   onMount(() => swapLayers(stage, layer.element))
+  createRenderEffect(on(stage.machine.glide.current, () => swapWhenReentered(stage, layer), {defer: true}))
+}
+
+function swapWhenReentered(stage: Stage, layer: {key: string; element: HTMLElement}): void {
+  const leavingKey = stage.machine.glide.current()?.leavingKey
+  const isEntering = stage.machine.active.trigger()?.key === layer.key
+  if (isEntering && leavingKey !== undefined && leavingKey !== null) swapLayers(stage, layer.element)
 }
 
 function swapLayers(stage: Stage, entering: HTMLElement): void {

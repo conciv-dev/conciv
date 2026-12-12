@@ -42,7 +42,7 @@ export function createClipCheck(): ClipCheck {
   return {
     trigger: (element) => {
       const measure = () => setClip('isClipped', isOverflowing(measured.text ?? element))
-      createEventListenerMap(element, {pointerover: measure, focus: measure})
+      createEventListenerMap(element, {pointerover: measure, pointermove: measure, focus: measure})
     },
     text: (element) => {
       measured.text = element
