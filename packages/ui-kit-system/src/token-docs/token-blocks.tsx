@@ -58,7 +58,7 @@ const COLOR_LOOKS: Record<string, ColorLooks> = {
   color: {
     card: {
       property: 'color',
-      class: 'h-16 grid overflow-hidden rounded-sm border border-base text-xl',
+      class: 'min-h-16 grid overflow-hidden rounded-sm border border-base text-xl',
       content: (token) =>
         token.name === 'color-inverted' ? (
           <span class="bg-primary flex items-center justify-center">Aa</span>
