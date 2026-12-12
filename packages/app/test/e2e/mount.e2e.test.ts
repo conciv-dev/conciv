@@ -1,13 +1,14 @@
 import {describe, expect, onTestFinished, test as baseTest, vi} from 'vitest'
 import {cdp, page, userEvent} from 'vitest/browser'
 import {widgetErrors} from '@conciv/errors'
-import {mountWidget} from '@internal/frontend-defaults'
+import {mountWidget, openBrowserDraftStore} from '@internal/frontend-defaults'
 import {createFakeEngine, FakeLLM, type FakeEngine} from '@internal/test-utils'
 import {Layer} from 'effect'
 import {makeEngineRpcClient} from '@conciv/client'
 import {Command, createScopedRuntime, Log, Plugin} from '@conciv/frontend-plugin-api'
 import {compose} from '@conciv/frontend-plugin-api/host'
 import {EngineDefinition, PanelDefinition, createConciv, mountConciv, type PluginEntry} from '../../src/mount.js'
+import {builtins} from '../../src/widget.js'
 import {givenEngine} from '../utils/given-engine.js'
 
 describe('the host page drives the widget through its handle', () => {
@@ -41,7 +42,7 @@ describe('the host page drives the widget through its handle', () => {
     },
   })
 
-  test('a call before mount fails NOT_MOUNTED, an open sent while the widget mounts opens it once it is ready, the panel closes and toggles, a second widget on the page, bound to no engine, stays closed and rejects a rebind with NO_ENGINE_TO_REBIND, a rebind waits for the other engine token, a call waiting at unmount fails UNMOUNTED, and a remount in the same tab reopens its last screen', async ({
+  test('a call before mount fails NOT_MOUNTED, an open sent while the widget mounts opens it once it is ready, a second widget on the page, bound to no engine, stays closed and rejects a rebind with NO_ENGINE_TO_REBIND, a call waiting at unmount fails UNMOUNTED, the panel closes and toggles, a rebind waits for the other engine token, and a remount in the same tab reopens its last screen', async ({
     element,
     otherElement,
     engine,
@@ -65,15 +66,7 @@ describe('the host page drives the widget through its handle', () => {
     await opening
     const openPanel = page.getByRole('dialog', {name: 'conciv chat agent'})
     await expect.element(openPanel).toBeVisible()
-    const dialog = openPanel.element()
     const launcher = page.elementLocator(element).getByRole('button', {name: 'Open conciv chat'})
-    await panel.close()
-    await expect.element(dialog).not.toBeVisible()
-    await expect.element(launcher).toBeVisible()
-    await panel.toggle()
-    await expect.element(dialog).toBeVisible()
-    await panel.toggle()
-    await expect.element(dialog).not.toBeVisible()
 
     const other = createConciv({plugins: [[{id: 'servers-mode-host'}, {}]]})
     handles.push(other)
@@ -84,28 +77,12 @@ describe('the host page drives the widget through its handle', () => {
       message: widgetErrors.NO_ENGINE_TO_REBIND().message,
     })
     await panel.open()
-    await expect.element(dialog).toBeVisible()
+    await expect.element(openPanel).toBeVisible()
     await expect
       .element(page.elementLocator(otherElement).getByRole('button', {name: 'Open conciv chat'}))
       .toBeVisible()
     await expect.element(page.elementLocator(otherElement).getByRole('dialog')).not.toBeInTheDocument()
     other.unmount()
-    await panel.close()
-
-    const asked = Promise.withResolvers<void>()
-    const nextToken = Promise.withResolvers<string>()
-    bound.token = () => {
-      asked.resolve()
-      return nextToken.promise
-    }
-    const rebinding = handle.rpc(EngineDefinition).rebind({apiBase: 'http://127.0.0.1:10'})
-    expect(await Promise.race([rebinding.then(() => 'rebound'), asked.promise.then(() => 'asked for a token')])).toBe(
-      'asked for a token',
-    )
-    nextToken.resolve(crypto.randomUUID())
-    await rebinding
-    await panel.open()
-    await expect.element(page.getByRole('dialog', {name: 'conciv chat agent'})).toBeVisible()
 
     handle.unmount()
     await expect.element(launcher).not.toBeInTheDocument()
@@ -114,6 +91,46 @@ describe('the host page drives the widget through its handle', () => {
     handle.unmount()
     await expect(waiting).rejects.toMatchObject({code: 'widget.UNMOUNTED'})
     await remounting
+
+    const fast = mountWidget(
+      {page: element},
+      {
+        engine: {kind: 'browser', apiBase: 'http://127.0.0.1:9', tokenSource: () => bound.token()},
+        navigation: {widget: 'host', tab: 'claim'},
+        builtins,
+        draftStore: openBrowserDraftStore,
+        timings: {engine: {callDeadlineMs: 100}},
+      },
+    )
+    handles.push(fast)
+    const parts = await fast.parts
+    await parts.panel.open()
+    await expect.element(openPanel).toBeVisible()
+    const dialog = openPanel.element()
+    await parts.panel.close()
+    await expect.element(dialog).not.toBeVisible()
+    await expect.element(launcher).toBeVisible()
+    await parts.panel.toggle()
+    await expect.element(dialog).toBeVisible()
+    await parts.panel.toggle()
+    await expect.element(dialog).not.toBeVisible()
+
+    const asked = Promise.withResolvers<void>()
+    const nextToken = Promise.withResolvers<string>()
+    bound.token = () => {
+      asked.resolve()
+      return nextToken.promise
+    }
+    const rebinding = parts.engine.rebind({apiBase: 'http://127.0.0.1:10'})
+    expect(await Promise.race([rebinding.then(() => 'rebound'), asked.promise.then(() => 'asked for a token')])).toBe(
+      'asked for a token',
+    )
+    nextToken.resolve(crypto.randomUUID())
+    await rebinding
+    await parts.panel.open()
+    await expect.element(page.getByRole('dialog', {name: 'conciv chat agent'})).toBeVisible()
+    fast.unmount()
+
     const trustedOptions = givenEngine(engine, {navigation: {widget: 'host', tab: 'claim'}})
     const trusted = mountWidget({page: element}, trustedOptions)
     handles.push(trusted)
