@@ -9,7 +9,7 @@ import {CornerRemoveButton} from './corner-remove-button.js'
 const ROOT = 'group relative shrink-0 anim-presence-in'
 const TILE = 'size-14 overflow-hidden rounded-sm border border-base bg-hover cursor-default'
 
-const IMAGE_TRIGGER = `size-full block cursor-zoom-in trans-press press-scale focus-ring-inset`
+const IMAGE_TRIGGER = 'size-full block cursor-zoom-in'
 
 type AttachmentState = ReturnType<typeof useAttachment>
 type ImagePart = Extract<AttachmentContentPart, {type: 'image'}>
