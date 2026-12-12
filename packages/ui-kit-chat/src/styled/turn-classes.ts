@@ -18,8 +18,7 @@ export const PROMPT_ROOT = `relative flex items-start gap-0 min-w-0 self-stretch
 
 export const PROMPT_NOTES_ROW = `${PROMPT_ROOT} ${TURN_INDENT}`
 
-export const PROMPT_GUTTER =
-  'flex-none select-none w-[var(--chat-trace-gutter)] text-sm leading-normal font-mono color-primary'
+export const PROMPT_GUTTER = 'flex-none select-none w-trace-gutter text-sm leading-normal font-mono color-primary'
 
 export const PROMPT_BODY = 'flex flex-1 flex-col gap-2 min-w-0'
 

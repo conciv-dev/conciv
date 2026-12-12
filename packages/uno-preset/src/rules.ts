@@ -19,6 +19,7 @@ export const rules: Rule[] = [
   ['px-inset', {'padding-inline': INSET}],
   ['ps-inset', {'padding-inline-start': INSET}],
   ['ps-trace-gutter', {'padding-inline-start': 'var(--chat-trace-gutter)'}],
+  ['w-trace-gutter', {width: 'var(--chat-trace-gutter)'}],
   [
     /^pad-optical-(\d+(?:\.\d+)?)(?:\/(\d+(?:\.\d+)?))?$/,
     ([, step, gap]) => ({

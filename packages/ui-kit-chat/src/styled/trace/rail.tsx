@@ -2,7 +2,7 @@ import {createEffect, onCleanup, onMount, type Accessor, type JSX} from 'solid-j
 import {createResizeObserver} from '@solid-primitives/resize-observer'
 
 const RUN_TRAVEL = 'transition-[translate] duration-[var(--rail-travel,300ms)] ease-out motion-reduce:transition-none'
-const GUTTER_COLUMN = 'absolute start-0 w-[var(--chat-trace-gutter)]'
+const GUTTER_COLUMN = 'absolute start-0 w-trace-gutter'
 const RUN_WINDOW = `${GUTTER_COLUMN} h-[var(--rail-height,0px)] overflow-hidden`
 const RUN_SVG = `${GUTTER_COLUMN} top-0 overflow-visible pointer-events-none rtl:-scale-x-100 origin-center`
 const RUN_FADE = `${GUTTER_COLUMN} top-0 h-0 opacity-0 pointer-events-none transition-[opacity] duration-300 ease-out motion-reduce:transition-none`
