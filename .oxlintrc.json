@@ -428,6 +428,8 @@
         "packages/frontend-defaults/src/entry-standalone.tsx",
         "packages/frontend-defaults/src/app/context.ts",
         "packages/frontend-defaults/src/app/engine-login.tsx",
+        "packages/frontend-defaults/src/app/sessions.tsx",
+        "packages/frontend-defaults/src/app/pane-session.tsx",
         "packages/frontend-defaults/src/shell/shell.tsx",
         "packages/frontend-defaults/src/runtime/browser-tab/tab-claim.tsx",
         "packages/frontend-defaults/src/lib/widget-styles.ts",

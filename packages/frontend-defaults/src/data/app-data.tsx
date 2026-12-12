@@ -16,7 +16,6 @@ import {
 import {Conciv, type ConcivClient} from '@conciv/client'
 import type {DraftStore} from '../runtime/persistence/drafts.js'
 import {dropLeavingCopies} from '../runtime/persistence/leaving-copy.js'
-import {followEngineSessions} from './forget-deleted-sessions.js'
 import {DraftRowSchema, SessionMetaSchema, type DraftRow, type SessionMeta} from '@conciv/protocol'
 import type {EngineClient} from '@conciv/client'
 import {PersistenceContext, useAppQueryClient, useEngine} from '../app/context.js'
@@ -95,6 +94,7 @@ export type AppData = {
   cachedDraft: (sessionId: string) => DraftRow | null | undefined
   saveDraft: (save: DraftSave) => Promise<boolean>
   sessionDeleted: (sessionId: string) => boolean
+  forgetDeletedSession: (sessionId: string) => void
   forgetGoneDrafts: (shown: readonly string[]) => Promise<void>
   forgetLocalDrafts: () => Promise<void>
   lockedOut: () => boolean
@@ -275,12 +275,6 @@ function makeAppData(
       (data) => withoutSessionInPages(data, sessionId),
     )
   }
-  const stopFollowingSessions = followEngineSessions({
-    client,
-    server,
-    forget: forgetDeletedSession,
-    refreshSearch: () => void queryClient.invalidateQueries({queryKey: utils.sessions.search.key()}),
-  })
   return {
     utils,
     client,
@@ -293,15 +287,13 @@ function makeAppData(
     readDraft: (sessionId) => queryClient.ensureQueryData(draftQuery(sessionId)),
     cachedDraft: (sessionId) => queryClient.getQueryData(draftQuery(sessionId).queryKey),
     saveDraft,
+    forgetDeletedSession,
     forgetGoneDrafts,
     forgetLocalDrafts,
     lockedOut,
     log,
     sessionDeleted: (sessionId) => queryClient.getQueryData(sessionKey(sessionId))?.hidden === true,
-    dispose: () => {
-      reading.abort()
-      stopFollowingSessions()
-    },
+    dispose: () => reading.abort(),
   }
 }
 

@@ -21,6 +21,7 @@ import {
   type WidgetTimings,
 } from './app/context.js'
 import {EngineProvider, type WidgetEngine} from './app/engine-login.js'
+import {SessionsProvider} from './app/sessions.js'
 import {PersistenceProvider} from './data/app-data.js'
 import {parseConcivSettings, type ConcivSettings} from './data/settings.js'
 import {WIDGET_LAYER} from './lib/widget-layer.js'
@@ -190,15 +191,17 @@ function Widget(props: {
       <Suspense fallback={<PendingPane />}>
         <CatchBoundary getResetKey={shown} errorComponent={defaultErrorComponent}>
           <ShellProvider>
-            <DialogProvider>
-              <PluginRoot composed={plugins} builtins={builtins} servers={useEngine().servers}>
-                <PluginAttachment>
-                  <PluginPanelKeys />
-                  <ShellChrome expose={(panel: PanelDefinition) => expose({panel})}>{wrap.children}</ShellChrome>
-                  <PluginOverlay />
-                </PluginAttachment>
-              </PluginRoot>
-            </DialogProvider>
+            <SessionsProvider>
+              <DialogProvider>
+                <PluginRoot composed={plugins} builtins={builtins} servers={useEngine().servers}>
+                  <PluginAttachment>
+                    <PluginPanelKeys />
+                    <ShellChrome expose={(panel: PanelDefinition) => expose({panel})}>{wrap.children}</ShellChrome>
+                    <PluginOverlay />
+                  </PluginAttachment>
+                </PluginRoot>
+              </DialogProvider>
+            </SessionsProvider>
           </ShellProvider>
         </CatchBoundary>
       </Suspense>

@@ -2,7 +2,7 @@ import {createFileRoute, redirect, retainSearchParams} from '@tanstack/solid-rou
 import {SYSTEM_MOVE} from '@internal/storage-history'
 import {quickSearchSchema} from '../lib/quick-search-schemas.js'
 import {ensureLoggedIn} from '../app/engine-login.js'
-import {newestSessionId} from '../app/warm-session.js'
+import {newestSessionId} from '../app/sessions.js'
 
 export const Route = createFileRoute('/quick')({
   validateSearch: quickSearchSchema,

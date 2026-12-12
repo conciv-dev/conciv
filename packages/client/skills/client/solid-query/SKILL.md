@@ -26,7 +26,7 @@ From `packages/frontend-defaults/src/pane/chat-pane.tsx:456`:
 const markers = useQuery(() => appData.utils.markers.list.queryOptions({input: {sessionId}}))
 ```
 
-A query `enabled` only while `connected()`, from `packages/frontend-defaults/src/app/warm-session.ts:11-14`:
+A query `enabled` only while `connected()`, from `createWarmSession` in `packages/frontend-defaults/src/app/sessions.tsx`:
 
 ```ts
 const newest = useQuery(

@@ -1,5 +1,5 @@
 import {Show, createEffect, createMemo, createReaction, createSignal, on, untrack, type JSX} from 'solid-js'
-import {getRouteApi, useLocation, useRouter, useRouterState, type AnyRouter} from '@tanstack/solid-router'
+import {useLocation, useRouter, useRouterState, type AnyRouter} from '@tanstack/solid-router'
 import {createEventListener, makeEventListener} from '@solid-primitives/event-listener'
 import {createHotkeys} from '@tanstack/solid-hotkeys'
 import {useQuery} from '@conciv/client'
@@ -12,6 +12,8 @@ import type {ServerBinding} from '@internal/frontend-app-api/plugin/servers'
 import {
   ShellContext,
   useShell,
+  useActiveSession,
+  useLiveSessions,
   useWarmSession,
   useAppData,
   useAppQueryClient,
@@ -20,15 +22,12 @@ import {
   useLocalPersistence,
   usePreferences,
   useSettings,
-  useTimings,
 } from '../app/context.js'
-import {makeLiveSessions} from '../app/live-sessions.js'
-import {createWarmSession, newestSessionId} from '../app/warm-session.js'
+import {newestSessionId} from '../app/sessions.js'
 import {createAttention} from '../app/attention.js'
 import {followCoreAttention} from '../app/attention-sources.js'
 import {engineLocked} from '../app/engine-login.js'
 import {PanelChromeContext} from '../app/panel-chrome.js'
-import {useNotices} from './notice-context.js'
 import {ShellFab} from './fab.js'
 import {createLauncherLayout} from './launcher/layout.js'
 import {seedPlace} from './launcher/place.js'
@@ -84,30 +83,6 @@ function createStoredRunning(activeSession: () => string | null, connected: () =
   return () => (activeRow.isSuccess ? activeRow.data.running : false)
 }
 
-function createActiveSession(warm: () => string | undefined): () => string | null {
-  const engine = useEngine()
-  const panelParams = getRouteApi('/panel/_authed/$sessionId').useParams({shouldThrow: false})
-  const pipParams = getRouteApi('/pip/$sessionId').useParams({shouldThrow: false})
-  const quickSearch = getRouteApi('/quick').useSearch({shouldThrow: false})
-  const sessionFromRoute = (): string | null => {
-    const panel = panelParams()
-    if (panel) return panel.sessionId
-    const pip = pipParams()
-    if (pip) return pip.sessionId
-    const quick = quickSearch()
-    if (!quick) return null
-    return quick.panes[Math.min(quick.focus, quick.panes.length - 1)] ?? null
-  }
-  const sessionThisConnection = createMemo(
-    on(engine.connectionGeneration, () =>
-      createMemo<string | null>((previous) => sessionFromRoute() ?? previous ?? warm() ?? null, null),
-    ),
-  )
-  const activeSession = (): string | null => sessionThisConnection()()
-  engine.bindActiveSession(activeSession)
-  return activeSession
-}
-
 function createAnnouncer() {
   const [polite, setPolite] = createSignal('')
   const [assertive, setAssertive] = createSignal('')
@@ -134,7 +109,6 @@ function openShell() {
   const engine = useEngine()
   const data = useAppData()
   const queryClient = useAppQueryClient()
-  const notices = useNotices()
   const announcer = createAnnouncer()
   const layers = makeLayerStack()
   const suppressed = (): '' | undefined => (layers.anyHiding() ? '' : undefined)
@@ -145,19 +119,6 @@ function openShell() {
     setArrivedFromConnect(true)
     return sessionId
   }
-  const warm = createWarmSession(data, engine.connected, queryClient)
-  const activeSession = createActiveSession(warm.sessionId)
-  const liveSessions = makeLiveSessions({
-    active: activeSession,
-    rpc: engine.rpc,
-    connection: engine.connection,
-    generation: engine.connectionGeneration,
-    appData: data,
-    queryClient,
-    announce: announcer.announce,
-    notify: notices.notify,
-    timings: useTimings(),
-  })
   const attention = createAttention()
   createEffect(() => {
     const isConnected = engine.connected()
@@ -165,9 +126,6 @@ function openShell() {
   })
 
   return {
-    liveSessions,
-    warmSession: warm,
-    activeSession,
     attention,
     announce: announcer.announce,
     layers,
@@ -190,7 +148,9 @@ export function ShellProvider(props: {children: JSX.Element}): JSX.Element {
 }
 
 export function ShellChrome(props: {expose: (panel: PanelDefinition) => void; children: JSX.Element}): JSX.Element {
-  const {liveSessions, activeSession, attention, layers, suppressed, messages} = useShell()
+  const {attention, layers, suppressed, messages} = useShell()
+  const liveSessions = useLiveSessions()
+  const activeSession = useActiveSession()
   const warm = useWarmSession()
   const engine = useEngine()
   const settings = useSettings()

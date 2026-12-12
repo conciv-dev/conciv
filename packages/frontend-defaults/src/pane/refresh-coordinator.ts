@@ -1,14 +1,14 @@
 import {createSignal, type Accessor} from 'solid-js'
 import type {QueryClient, QueryKey, ChatSession} from '@conciv/client'
 import type {AppData} from '../data/app-data.js'
-import type {LiveSessions} from '../app/live-sessions.js'
+import type {LiveSessions} from '../app/sessions.js'
 
-export type RefreshCoordinator = {
+type RefreshCoordinator = {
   refresh: () => void
   isRefreshing: Accessor<boolean>
 }
 
-export type RefreshCoordinatorDeps = {
+type RefreshCoordinatorDeps = {
   chat: Accessor<ChatSession>
   liveSessions: LiveSessions
   sessionId: Accessor<string>

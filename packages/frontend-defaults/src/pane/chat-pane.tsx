@@ -56,7 +56,7 @@ import {composerDraftSink, paneAttachments, returnQueueToDraft} from './pane-att
 import {useAnnounce, useAppData, useConnected, useLiveSessions, useArrivedFromConnect} from '../app/context.js'
 import {useHarnesses, useSessionHarness} from '../data/harness-meta.js'
 import {usePanelComposerFocus} from '../app/panel-focus.js'
-import type {PaneDraftSinks} from '../app/live-sessions.js'
+import type {PaneDraftSinks} from '../app/sessions.js'
 import {threadScroll, usePane} from '../app/pane-context.js'
 import {useComposerTriggerSources} from './trigger-sources.js'
 import {CompactSpinner, ConversationSkeleton, Divider, Notice} from './indicators.js'

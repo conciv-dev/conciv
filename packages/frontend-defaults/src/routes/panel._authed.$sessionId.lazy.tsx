@@ -1,6 +1,7 @@
 import {Outlet, createLazyFileRoute, useMatch} from '@tanstack/solid-router'
 import {Show, createMemo, type JSX} from 'solid-js'
 import {Key} from '@solid-primitives/keyed'
+import {createRunClock, createSessionTotals, formatElapsed} from '@conciv/ui-kit-chat'
 import {useAnnounce} from '../app/context.js'
 import {PaneContext} from '../app/pane-context.js'
 import {createPaneSession} from '../app/pane-session.js'
@@ -44,7 +45,19 @@ function PanelSession(): JSX.Element {
     void navigate(viewLink(view))
   }
 
-  const session = createPaneSession({sessionId: () => params().sessionId, activeView})
+  const session = createPaneSession({
+    get sessionId() {
+      return params().sessionId
+    },
+    activeView,
+    announceStart: true,
+  })
+  const diff = createSessionTotals(session.turns)
+  const clock = createRunClock(() => session.pane.chat().runSource())
+  const elapsedLabel = () => {
+    const state = clock()
+    return state.elapsedMs === null ? '--' : formatElapsed(state.elapsedMs)
+  }
   const mounted = createMountedSession({id: () => params().sessionId})
   const pluginTabs = createPluginTabs({view: activeView, open: openView})
 
@@ -67,8 +80,8 @@ function PanelSession(): JSX.Element {
       </TitleBar.Root>
       <StatusBar
         status={session.status()}
-        elapsedLabel={session.elapsedLabel()}
-        diff={session.diff()}
+        elapsedLabel={elapsedLabel()}
+        diff={diff()}
         activeView={selectedView()}
         onSelectView={openView}
       >

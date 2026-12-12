@@ -63,7 +63,7 @@ import {
   usePreferences,
   useRpc,
 } from '../../app/context'
-import {createSessionRun} from '../../app/live-sessions.js'
+import {createSessionRun} from '../../app/sessions.js'
 import {createMediaQuery, createPrefersDark} from '@solid-primitives/media'
 import {PHONE_MEDIA_QUERY} from '@internal/frontend-app-api/lib/media-query'
 import {quickSearchFor} from '../../lib/quick-search'

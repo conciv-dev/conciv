@@ -1,9 +1,10 @@
 import {useLog} from '@conciv/frontend-plugin-api/host'
-import {createMemo, createRoot, on, onCleanup, untrack, type Accessor} from 'solid-js'
+import {createMemo, createRoot, on, onCleanup, untrack, type Accessor, type JSX} from 'solid-js'
+import {getRouteApi} from '@tanstack/solid-router'
 import {difference, partition, uniq} from 'es-toolkit'
-import {type QueryClient, useChatSession, type ChatSession} from '@conciv/client'
+import {useChatSession, useQuery, type ChatSession, type ConcivClient, type QueryClient} from '@conciv/client'
 import {createStore, unwrap} from 'solid-js/store'
-import type {EngineConnection, EngineClient} from '@conciv/client'
+import type {EngineConnection} from '@conciv/client'
 import {isRunPhaseTerminal, type RunLifecycle} from '@conciv/types/chat-event-types'
 import type {ApprovalAsk} from '@conciv/types/permission-rows'
 import type {QueuedMessage} from '@conciv/types/chat-message-types'
@@ -17,8 +18,8 @@ import {
   type DraftWriteChain,
 } from '../pane/draft-storage.js'
 import {becameTrusted} from './engine-login.js'
-import type {Notify} from '../shell/notices.js'
-import type {WidgetTimings} from './context.js'
+import {useNotices} from '../shell/notice-context.js'
+import {SessionsContext, useAnnounce, useAppData, useAppQueryClient, useEngine} from './context.js'
 import {widgetErrors} from '@conciv/errors'
 import type {SessionRun} from '@conciv/frontend-plugin-api'
 
@@ -56,16 +57,14 @@ export type LiveSessions = {
   keepDraft: DraftWriteChain
 }
 
-type LiveSessionsDeps = {
-  active: Accessor<string | null>
-  rpc: EngineClient
-  connection: Accessor<EngineConnection | undefined>
-  generation: Accessor<number>
-  appData: AppData
-  queryClient: QueryClient
-  announce: (message: string) => void
-  notify: Notify
-  timings?: WidgetTimings
+export type WarmSession = {
+  sessionId: () => string | undefined
+}
+
+export type Sessions = {
+  liveSessions: LiveSessions
+  warmSession: WarmSession
+  activeSession: Accessor<string | null>
 }
 
 const DRAFT_RETURN_FAILED = 'The queued message could not be put back in its draft.'
@@ -82,10 +81,15 @@ function clientWorking(chat: ChatSession): boolean {
   return status === 'ready' && untrack(chat.queue).length > 0
 }
 
-export function makeLiveSessions(deps: LiveSessionsDeps): LiveSessions {
+function makeLiveSessions(active: Accessor<string | null>): LiveSessions {
   const log = useLog()
+  const engine = useEngine()
+  const appData = useAppData()
+  const queryClient = useAppQueryClient()
+  const announce = useAnnounce()
+  const {notify} = useNotices()
   const keepDraft = makeDraftWriteChain()
-  const notifyReturnFailed = () => deps.notify(DRAFT_RETURN_FAILED, {tone: 'danger'})
+  const notifyReturnFailed = () => notify(DRAFT_RETURN_FAILED, {tone: 'danger'})
   const [state, setState] = createStore<{
     openers: Accessor<string>[]
     runs: Record<string, RunWatch>
@@ -102,8 +106,8 @@ export function makeLiveSessions(deps: LiveSessionsDeps): LiveSessions {
     Object.entries(state.runs).flatMap(([sessionId, run]) => (run.live === null ? [] : [sessionId])),
   )
   const wanted = createMemo(() => {
-    const active = deps.active()
-    return uniq([...opened(), ...watched(), ...(active === null ? [] : [active])])
+    const current = active()
+    return uniq([...opened(), ...watched(), ...(current === null ? [] : [current])])
   })
 
   const readRun = (sessionId: string): RunWatch => state.runs[sessionId] ?? IDLE_RUN
@@ -120,9 +124,9 @@ export function makeLiveSessions(deps: LiveSessionsDeps): LiveSessions {
     const run = readRun(sessionId)
     if (lifecycle.runId === run.settled || !(lifecycle.runId === run.live || sentHere)) return
     setState('runs', sessionId, {live: null, settled: lifecycle.runId})
-    void deps.appData.invalidateSession(sessionId)
-    void deps.queryClient.invalidateQueries({queryKey: deps.appData.utils.markers.list.key({input: {sessionId}})})
-    if (lifecycle.phase === 'completed') deps.announce('conciv replied.')
+    void appData.invalidateSession(sessionId)
+    void queryClient.invalidateQueries({queryKey: appData.utils.markers.list.key({input: {sessionId}})})
+    if (lifecycle.phase === 'completed') announce('conciv replied.')
   }
 
   const hydrated = (sessionId: string, lastRun: RunLifecycle | null) => {
@@ -135,13 +139,13 @@ export function makeLiveSessions(deps: LiveSessionsDeps): LiveSessions {
     returnQueueToDraft(
       session,
       state.paneDraftSinks[sessionId]?.queue ??
-        draftCacheSink(keepDraft, deps.appData, sessionId, appendDraft, notifyReturnFailed),
+        draftCacheSink(keepDraft, appData, sessionId, appendDraft, notifyReturnFailed),
     )
   }
 
   const liveChat = (sessionId: string, dispose: () => void): LiveChat => {
     const chat = createMemo(
-      on([deps.generation, deps.connection, () => state.retired[sessionId]], ([, connection, retired]) =>
+      on([engine.connectionGeneration, engine.connection, () => state.retired[sessionId]], ([, connection, retired]) =>
         openChat(sessionId, connection, retired !== undefined),
       ),
     )
@@ -150,10 +154,10 @@ export function makeLiveSessions(deps: LiveSessionsDeps): LiveSessions {
 
   const openChat = (sessionId: string, connection: EngineConnection | undefined, reopened: boolean): ChatSession => {
     const session = useChatSession({
-      rpc: deps.rpc,
+      rpc: engine.rpc,
       sessionId,
       onError: () => {
-        if (reopened && session.loadFailed()) deps.announce('conciv could not load this conversation. Try again.')
+        if (reopened && session.loadFailed()) announce('conciv could not load this conversation. Try again.')
         returnLostQueue(sessionId, session)
       },
       connection: {
@@ -180,7 +184,7 @@ export function makeLiveSessions(deps: LiveSessionsDeps): LiveSessions {
       }) ?? (() => {})
     onCleanup(() => {
       stopTrust()
-      if (untrack(session.runInProgress)) void deps.appData.invalidateSession(sessionId)
+      if (untrack(session.runInProgress)) void appData.invalidateSession(sessionId)
     })
     return session
   }
@@ -245,8 +249,113 @@ export function makeLiveSessions(deps: LiveSessionsDeps): LiveSessions {
       putBackInDraft(
         [item],
         state.paneDraftSinks[sessionId]?.steered ??
-          draftCacheSink(keepDraft, deps.appData, sessionId, prependDraft, notifyReturnFailed),
+          draftCacheSink(keepDraft, appData, sessionId, prependDraft, notifyReturnFailed),
       )
     },
   }
+}
+
+function newestListQuery(data: AppData) {
+  return {...data.utils.sessions.list.queryOptions({input: {limit: 1}}), networkMode: 'always' as const, retry: false}
+}
+
+function newestResolveQuery(data: AppData, id: string | undefined) {
+  return {...data.utils.sessions.resolve.queryOptions({input: {id}}), networkMode: 'always' as const, retry: false}
+}
+
+function createWarmSession(): WarmSession {
+  const data = useAppData()
+  const {connected} = useEngine()
+  const queryClient = useAppQueryClient()
+  const client = (): QueryClient => queryClient
+  const newest = useQuery(() => ({...newestListQuery(data), enabled: connected()}), client)
+  const warmInput = createMemo<{id: string | undefined} | undefined>((settled) =>
+    newest.isSuccess ? (settled ?? {id: newest.data.sessions[0]?.id}) : undefined,
+  )
+  const resolved = useQuery(
+    () => ({...newestResolveQuery(data, warmInput()?.id), enabled: connected() && warmInput() !== undefined}),
+    client,
+  )
+  return {sessionId: () => (connected() && resolved.isSuccess ? resolved.data.sessionId : undefined)}
+}
+
+export async function newestSessionId(queryClient: QueryClient, data: AppData): Promise<string> {
+  const newest = await queryClient.fetchQuery({...newestListQuery(data), staleTime: 0})
+  const resolved = await queryClient.ensureQueryData(newestResolveQuery(data, newest.sessions[0]?.id))
+  return resolved.sessionId
+}
+
+function createActiveSession(warm: () => string | undefined): Accessor<string | null> {
+  const engine = useEngine()
+  const panelParams = getRouteApi('/panel/_authed/$sessionId').useParams({shouldThrow: false})
+  const pipParams = getRouteApi('/pip/$sessionId').useParams({shouldThrow: false})
+  const quickSearch = getRouteApi('/quick').useSearch({shouldThrow: false})
+  const sessionFromRoute = (): string | null => {
+    const panel = panelParams()
+    if (panel) return panel.sessionId
+    const pip = pipParams()
+    if (pip) return pip.sessionId
+    const quick = quickSearch()
+    if (!quick) return null
+    return quick.panes[Math.min(quick.focus, quick.panes.length - 1)] ?? null
+  }
+  const sessionThisConnection = createMemo(
+    on(engine.connectionGeneration, () =>
+      createMemo<string | null>((previous) => sessionFromRoute() ?? previous ?? warm() ?? null, null),
+    ),
+  )
+  const activeSession = (): string | null => sessionThisConnection()()
+  engine.bindActiveSession(activeSession)
+  return activeSession
+}
+
+async function readDeletedSessions(client: ConcivClient, signal: AbortSignal, forget: (id: string) => void) {
+  for await (const event of client.event.subscribe({signal})) {
+    if (event.type === 'session.deleted') forget(event.data.sessionID)
+  }
+}
+
+async function readIndexChanges(client: ConcivClient, signal: AbortSignal, refreshSearch: () => void) {
+  let last: number | undefined
+  for await (const {version} of await client.sessions.changes(undefined, {signal})) {
+    if (last !== undefined && version !== last) refreshSearch()
+    last = version
+  }
+}
+
+function followEngineSessions(): Accessor<boolean> {
+  const log = useLog()
+  const engine = useEngine()
+  const data = useAppData()
+  const queryClient = useAppQueryClient()
+  const reading = new AbortController()
+  onCleanup(() => reading.abort())
+  const logUnlessAborted = (message: string) => (error: unknown) => {
+    if (!reading.signal.aborted) log.error({message, action: 'sessions', error})
+  }
+  const refreshSearch = () => void queryClient.invalidateQueries({queryKey: data.utils.sessions.search.key()})
+  return createMemo((started: boolean) => {
+    if (started || engine.apiBase() === '') return started
+    untrack(() => {
+      readDeletedSessions(data.client, reading.signal, data.forgetDeletedSession).catch(
+        logUnlessAborted('[conciv] stopped reading session deletions'),
+      )
+      readIndexChanges(data.client, reading.signal, refreshSearch).catch(
+        logUnlessAborted('[conciv] stopped following the session search index'),
+      )
+    })
+    return true
+  }, false)
+}
+
+export function SessionsProvider(props: {children: JSX.Element}): JSX.Element {
+  const warmSession = createWarmSession()
+  const activeSession = createActiveSession(warmSession.sessionId)
+  const liveSessions = makeLiveSessions(activeSession)
+  followEngineSessions()
+  return (
+    <SessionsContext.Provider value={{liveSessions, warmSession, activeSession}}>
+      {props.children}
+    </SessionsContext.Provider>
+  )
 }

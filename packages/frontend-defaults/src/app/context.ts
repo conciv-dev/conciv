@@ -5,8 +5,7 @@ import type {GrabProvider} from '@conciv/grab'
 import type {AppData} from '../data/app-data.js'
 import type {ConcivSettings} from '../data/settings.js'
 import type {LayerStack} from '@internal/frontend-app-api/lib/layers'
-import type {LiveSessions} from './live-sessions.js'
-import type {WarmSession} from './warm-session.js'
+import type {LiveSessions, Sessions, WarmSession} from './sessions.js'
 import type {Attention} from './attention.js'
 import type {HostTheme} from '../lib/color-scheme.js'
 import type {PreferencesApi} from '../settings/preferences-schema.js'
@@ -38,6 +37,7 @@ export const PersistenceContext = createContext<{data: AppData; localPersistence
 export const PreferencesContext = createContext<{preferences: PreferencesApi; theme: Accessor<HostTheme>}>()
 export const ShellContext = createContext<Shell>()
 export const BrowserTabContext = createContext<ClaimedTab | undefined>()
+export const SessionsContext = createContext<Sessions>()
 
 function readProvided<Value>(context: Context<Value | undefined>, hook: string, provider: string): Value {
   const value = useContext(context)
@@ -82,7 +82,7 @@ export function useEnvironment(): WidgetHost['environment'] {
 }
 
 export function useLiveSessions(): LiveSessions {
-  return readProvided(ShellContext, 'useLiveSessions', 'ShellProvider').liveSessions
+  return readProvided(SessionsContext, 'useLiveSessions', 'SessionsProvider').liveSessions
 }
 
 export function usePaneChat(sessionId: Accessor<string>): Accessor<ChatSession> {
@@ -90,11 +90,11 @@ export function usePaneChat(sessionId: Accessor<string>): Accessor<ChatSession> 
 }
 
 export function useWarmSession(): WarmSession {
-  return readProvided(ShellContext, 'useWarmSession', 'ShellProvider').warmSession
+  return readProvided(SessionsContext, 'useWarmSession', 'SessionsProvider').warmSession
 }
 
 export function useActiveSession(): Accessor<string | null> {
-  return readProvided(ShellContext, 'useActiveSession', 'ShellProvider').activeSession
+  return readProvided(SessionsContext, 'useActiveSession', 'SessionsProvider').activeSession
 }
 
 export function useAttention(): Attention {
