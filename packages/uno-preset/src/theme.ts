@@ -1,8 +1,6 @@
 import type {Theme} from '@unocss/preset-wind4'
+import type {StaticShortcutMap} from 'unocss'
 import {animation} from './motion.js'
-
-export {neutralColors, statusColors, statusTextColors, statusTextUtilities} from './colors.js'
-export {text} from '@unocss/preset-wind4/theme'
 
 export const variablePrefix = 'unx-'
 
@@ -20,7 +18,7 @@ const font = {
   display: "'Archivo', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif",
 } satisfies Theme['font']
 
-export const ease = {
+const ease = {
   out: 'cubic-bezier(0.22, 1, 0.36, 1)',
   'in-out': 'cubic-bezier(0.4, 0, 0.2, 1)',
   expo: 'cubic-bezier(0.16, 1, 0.3, 1)',
@@ -62,3 +60,29 @@ export const theme = {
   },
   container: {narrow: '400px'},
 } satisfies Theme
+
+export const zLayers = {
+  'z-whiteboard': 'z-[-30]',
+  'z-panel-side-ruler': 'z-[-20]',
+  'z-drawer-pass-through-fill': 'z-[-10]',
+  'z-agent-mask': 'z-[-5]',
+  'z-earlier-messages': 'z-[10]',
+  'z-status-group': 'z-[20]',
+  'z-quick-grabber': 'z-[30]',
+  'z-code-actions': 'z-[40]',
+  'z-panel-handles': 'z-[50]',
+  'z-permission-strip': 'z-[60]',
+  'z-status-count': 'z-[70]',
+  'z-error-banner': 'z-[90]',
+  'z-floating-panel': 'z-[110]',
+  'z-toast': 'z-[120]',
+  'z-toast-stack': 'z-[var(--z-index)]',
+  'z-modal-backdrop': 'z-[140]',
+  'z-modal-content': 'z-[150]',
+  'z-drawer-backdrop': 'z-[160]',
+  'z-drawer-content': 'z-[170]',
+  'z-dropdown': 'z-[180]',
+  'z-tooltip': 'z-[190]',
+  'z-drag-preview': 'z-[200]',
+  'z-edge-tab': 'z-[210]',
+} satisfies StaticShortcutMap

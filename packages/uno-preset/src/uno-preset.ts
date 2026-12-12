@@ -3,10 +3,10 @@ import presetWind4, {type Theme} from '@unocss/preset-wind4'
 import {mergeDeep, type Preflight, type Preset, type UserConfig} from 'unocss'
 import {blocklist} from './blocklist.js'
 import {colors, colorShortcuts} from './colors.js'
-import {loaderAngles, motion} from './motion.js'
-import {animationEase, opticalInset, rules} from './rules.js'
-import {shortcuts, zLayers} from './shortcuts.js'
-import {theme, variablePrefix} from './theme.js'
+import {animationEaseAfterWind4, loaderAngles, motion} from './motion.js'
+import {opticalInset, rules} from './rules.js'
+import {shortcuts} from './shortcuts.js'
+import {theme, variablePrefix, zLayers} from './theme.js'
 import {proseShortcuts, typography} from './typography.js'
 
 const registeredProperties = [...loaderAngles, opticalInset]
@@ -29,7 +29,7 @@ export function presetConciv(options: PresetConcivOptions = {}): Preset<Theme> {
     presets: [
       presetWind4({preflights: {reset: false, theme: !plugin}, variablePrefix, dark: 'class'}),
       typography,
-      animationEase,
+      animationEaseAfterWind4(theme.ease),
     ],
     rules,
     preflights: plugin ? [] : [propertyPreflight],

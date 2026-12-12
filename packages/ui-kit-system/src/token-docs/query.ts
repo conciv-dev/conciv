@@ -1,4 +1,6 @@
-import {neutralColors, statusColors, statusTextColors, text, theme} from '@internal/uno-preset/theme'
+import {neutralColors, statusColors, statusTextColors} from '@internal/uno-preset/colors'
+import {theme} from '@internal/uno-preset/theme'
+import {theme as wind4} from 'unocss/preset-wind4'
 import {SKIN_ANCHOR_DOCS, TEXT_STEP_DOCS, type AnchorDoc} from '../skin-contract.js'
 import {TOKENS} from '../tokens.js'
 
@@ -66,5 +68,5 @@ export const shadowRows = themeRows('shadow', 'shadow')
 
 export const radiusRows = themeRows('radius', 'rounded')
 export const fontRows = themeRows('font', 'font')
-export const fontSizeRows = Object.entries(text).map(([key, size]) => toRow(`text-${key}`, size.fontSize))
+export const fontSizeRows = Object.entries(wind4.text).map(([key, size]) => toRow(`text-${key}`, size.fontSize))
 export const easeRows = themeRows('ease', 'ease')

@@ -1,5 +1,6 @@
 import type {Theme} from '@unocss/preset-wind4'
-import type {StaticShortcutMap} from 'unocss'
+import {generateThemeVariable} from '@unocss/preset-wind4/utils'
+import type {Preset, Rule, StaticShortcutMap} from 'unocss'
 
 const DRAWER_REST = 'translate3d(var(--drawer-translate-x,0),var(--drawer-translate-y,0),0)'
 
@@ -79,3 +80,13 @@ export const motion = {
   'trans-colors-op-transform':
     'transition-[background-color,border-color,color,opacity,transform] duration-[120ms,120ms,120ms,120ms,160ms] ease-out motion-reduce:transition-[background-color,border-color,color,opacity]',
 } satisfies StaticShortcutMap
+
+export function animationEaseAfterWind4(ease: Theme['ease']): Preset {
+  return {
+    name: '@internal/uno-preset/animation-ease-after-wind4',
+    rules: Object.keys(ease ?? {}).map((key): Rule => [
+      `animate-ease-${key}`,
+      {'animation-timing-function': generateThemeVariable('ease', key)},
+    ]),
+  }
+}

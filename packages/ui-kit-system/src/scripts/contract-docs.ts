@@ -1,4 +1,5 @@
-import {neutralColors, statusColors, statusTextColors, statusTextUtilities, theme} from '@internal/uno-preset/theme'
+import {neutralColors, statusColors, statusTextColors, statusTextUtilities} from '@internal/uno-preset/colors'
+import {theme} from '@internal/uno-preset/theme'
 import {
   SKIN_ANCHOR_DOCS,
   SKIN_ANCHOR_GROUPS,
