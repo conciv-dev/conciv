@@ -21,7 +21,7 @@ const font = {
   display: "'Archivo', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif",
 } satisfies Theme['font']
 
-const ease = {
+export const ease = {
   out: 'cubic-bezier(0.22, 1, 0.36, 1)',
   'in-out': 'cubic-bezier(0.4, 0, 0.2, 1)',
   expo: 'cubic-bezier(0.16, 1, 0.3, 1)',

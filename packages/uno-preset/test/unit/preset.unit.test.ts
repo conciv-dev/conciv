@@ -66,6 +66,18 @@ describe('presetConciv', () => {
       expect(await cssFor(className), className).toContain(`var(${variable})`)
       expect(theme, variable).toContain(`${variable}: ${value}`)
     }
+    for (const key of ['out', 'expo', 'in-out']) {
+      expect(await cssFor(`animate-ease-${key}`), key).toContain(`animation-timing-function:var(--ease-${key})`)
+    }
+    expect(await cssFor('animate-ease-linear')).toContain('animation-timing-function:linear;')
+    expect(await cssFor('animate-ease-[var(--drawer-curve)]')).toContain(
+      'animation-timing-function:var(--drawer-curve)',
+    )
+    expect(await cssFor('anim-pop')).toMatch(/animation:rise[^}]*animation-timing-function:var\(--ease-expo\)/)
+    const animationSheet = (
+      await generator.generate(new Set(['animate-ease-out', 'animate-rise']), {preflights: false})
+    ).css
+    expect(animationSheet.indexOf('.animate-ease-out{')).toBeGreaterThan(animationSheet.indexOf('.animate-rise{'))
     for (const [className, zIndex] of Object.entries(zLayers)) {
       expect(await cssFor(className), className).toContain(`z-index:${zIndex}`)
     }

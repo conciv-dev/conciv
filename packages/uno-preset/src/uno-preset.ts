@@ -4,7 +4,7 @@ import {mergeDeep, type Preflight, type Preset, type UserConfig} from 'unocss'
 import {blocklist} from './blocklist.js'
 import {colors, colorShortcuts} from './colors.js'
 import {loaderAngles, motion} from './motion.js'
-import {opticalInset, rules} from './rules.js'
+import {animationEase, opticalInset, rules} from './rules.js'
 import {shadows, shortcuts, zLayers} from './shortcuts.js'
 import {theme, variablePrefix} from './theme.js'
 import {proseShortcuts, typography} from './typography.js'
@@ -26,7 +26,11 @@ export function presetConciv(options: PresetConcivOptions = {}): Preset<Theme> {
   return {
     name: '@internal/uno-preset',
 
-    presets: [presetWind4({preflights: {reset: false, theme: !plugin}, variablePrefix, dark: 'class'}), typography],
+    presets: [
+      presetWind4({preflights: {reset: false, theme: !plugin}, variablePrefix, dark: 'class'}),
+      typography,
+      animationEase,
+    ],
     rules,
     preflights: plugin ? [] : [propertyPreflight],
     separators: [':'],

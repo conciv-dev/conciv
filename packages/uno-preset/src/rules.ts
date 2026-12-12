@@ -1,4 +1,6 @@
-import {toEscapedSelector, type Rule} from 'unocss'
+import {generateThemeVariable} from '@unocss/preset-wind4/utils'
+import {toEscapedSelector, type Preset, type Rule} from 'unocss'
+import {ease} from './theme.js'
 
 const CHAT_INSET = 'calc(var(--spacing) * var(--chat-inset-step))'
 
@@ -7,6 +9,14 @@ const LINE_SLACK = '(1lh - 1cap) / 2'
 const EM_STEP = 'calc(var(--optical-scale, 1) * 0.25em)'
 
 export const opticalInset = {name: '--optical-inset', syntax: '<length>', inherits: true, initial: '0px'}
+
+export const animationEase: Preset = {
+  name: '@internal/uno-preset/animation-ease',
+  rules: Object.keys(ease).map((key): Rule => [
+    `animate-ease-${key}`,
+    {'animation-timing-function': generateThemeVariable('ease', key)},
+  ]),
+}
 
 export const rules: Rule[] = [
   ['px-chat-inset', {'padding-inline': CHAT_INSET}],
