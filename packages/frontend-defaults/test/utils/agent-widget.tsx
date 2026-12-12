@@ -60,6 +60,6 @@ export async function showWidget(engine: Engine): Promise<void> {
   await shown.arrived
 }
 
-export async function widgetTab(engine: Engine): Promise<string | undefined> {
-  return (await engine.outside().tabs()).find((row) => row.session === engine.session.id)?.tab
+export async function widgetTab(engine: Engine, session: string = engine.session.id): Promise<string | undefined> {
+  return (await engine.outside().tabs()).find((row) => row.session === session)?.tab
 }
