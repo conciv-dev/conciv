@@ -93,7 +93,12 @@ describe('settings for this project and for all projects', () => {
     await pressSettings(user)
 
     expect(await screen.findByRole('radio', {name: 'Dark'})).toBeChecked()
-    expect(screen.getByText('From all projects')).toBeVisible()
+    const fromAllProjects = screen.getByText('From all projects')
+    expect(fromAllProjects).toBeVisible()
+    await user.hover(fromAllProjects)
+    await expect.element(page.getByRole('tooltip')).toHaveTextContent('From all projects')
+    await user.unhover(fromAllProjects)
+    await expect.element(page.getByRole('tooltip')).not.toBeInTheDocument()
 
     await user.click(screen.getByRole('switch', {name: 'All projects'}))
     expect(await screen.findByRole('switch', {name: 'All projects', checked: true})).toBeChecked()

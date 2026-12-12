@@ -547,6 +547,8 @@ describe('the session status chip', () => {
     expect(await screen.findByRole('alert', {name: 'The model is unavailable'})).toBeVisible()
     const failed = page.getByRole('toolbar', {name: 'Session status', exact: true}).getByRole('status')
     await expect.element(failed).toHaveTextContent('FAILED')
+    await user.hover(within(bar).getByRole('status'))
+    await expect.element(page.getByRole('tooltip')).toHaveTextContent('The model is unavailable')
     await expect.element(failed).toHaveAccessibleDescription('The model is unavailable')
   })
 

@@ -6,6 +6,7 @@ import Lock from 'lucide-solid/icons/lock'
 import TriangleAlert from 'lucide-solid/icons/triangle-alert'
 import X from 'lucide-solid/icons/x'
 import type {SettingsScope} from '@conciv/protocol'
+import {Tooltip} from '@conciv/ui-kit-system'
 import {button, useMachine} from '@conciv/ui-kit-system/agent'
 import {usePreferences} from '../app/context.js'
 import type {Preferences, ShortcutCommand} from './preferences-schema.js'
@@ -203,9 +204,16 @@ function ShortcutRow(props: ShortcutRowProps): JSX.Element {
         </button>
         <Show when={note()}>
           {(text) => (
-            <span class={ROW_NOTE} title={text()}>
-              {text()}
-            </span>
+            <Tooltip.Root>
+              <Tooltip.Trigger
+                asChild={(triggerProps) => (
+                  <span {...triggerProps()} class={ROW_NOTE}>
+                    {text()}
+                  </span>
+                )}
+              />
+              <Tooltip.Content>{text()}</Tooltip.Content>
+            </Tooltip.Root>
           )}
         </Show>
         <Show

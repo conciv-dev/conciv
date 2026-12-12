@@ -17,6 +17,7 @@ import {
   LIST_PANEL_GROUP_LABEL,
   LIST_PANEL_ITEM,
   Tooltip,
+  TruncatedText,
   prefersReducedMotion,
 } from '@conciv/ui-kit-system'
 import {useEngineReachability} from '../app/reachability.js'
@@ -55,7 +56,7 @@ const SITE = 'focus-ring rounded-chat-surface-md titlebar-dot shrink-0 aria-expa
 const INFO = 'p-1.5 w-80 flex flex-col'
 const INFO_ROW = 'flex items-baseline gap-3 px-2.5 py-2'
 const INFO_STACK = 'flex-1 min-w-0 flex flex-col gap-1'
-const INFO_LINE = 'min-w-0 truncate text-chat-sm color-faint'
+const INFO_LINE = 'min-w-0 text-chat-sm color-faint'
 const INFO_KEY = 'w-20 shrink-0 text-chat-sm color-faint'
 const INFO_VALUE = 'flex-1 min-w-0 truncate text-chat-md color-base'
 const INFO_SUB = 'color-faint'
@@ -149,9 +150,7 @@ function SiteInfo(
             <span class={INFO_KEY}>Project</span>
             <span class={INFO_STACK}>
               <span class={INFO_VALUE}>{props.project}</span>
-              <span class={INFO_LINE} title={props.root}>
-                {props.root}
-              </span>
+              <TruncatedText class={INFO_LINE} text={props.root} />
             </span>
           </div>
           <Show when={props.branch}>

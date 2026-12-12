@@ -1,5 +1,5 @@
 import {Match, Show, Switch, splitProps, useContext, type JSX} from 'solid-js'
-import {Button, FieldPrimitive as Field, Loader} from '@conciv/ui-kit-system'
+import {Button, FieldPrimitive as Field, Loader, Tooltip} from '@conciv/ui-kit-system'
 import Lock from 'lucide-solid/icons/lock'
 import {useFieldContext} from './form-context.js'
 import {SettingNote} from './setting-note.js'
@@ -25,9 +25,18 @@ function RowText(props: RowTextProps): JSX.Element {
       <span class={HEADLINE}>
         <Field.Label class={LABEL}>{props.label}</Field.Label>
         <Show when={props.note}>
-          <span class={NOTE} title={props.note}>
-            {props.note}
-          </span>
+          {(note) => (
+            <Tooltip.Root>
+              <Tooltip.Trigger
+                asChild={(triggerProps) => (
+                  <span {...triggerProps()} class={NOTE}>
+                    {note()}
+                  </span>
+                )}
+              />
+              <Tooltip.Content>{note()}</Tooltip.Content>
+            </Tooltip.Root>
+          )}
         </Show>
       </span>
       <Show when={props.hint}>
