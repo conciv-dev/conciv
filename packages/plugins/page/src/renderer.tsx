@@ -1,28 +1,27 @@
-import {Effect, Fiber, Layer, Scope} from 'effect'
 import {z} from 'zod'
 import {onCleanup} from 'solid-js'
-import {useQueryClient} from '@conciv/client'
+import {useQueryClient, type QueryClient} from '@conciv/client'
 import {
-  createScopedRuntime,
   createKeyed,
   Plugin,
   Slot,
   Style,
   ToolRegistry,
   type BaseContext,
+  type MountedSession,
 } from '@conciv/frontend-plugin-api'
 import {NoteCard, OpaqueNoteCard} from '@internal/frontend-app-api'
 import {BrowserTabUrl, Page, PageOperation, ReactTree} from '@conciv/frontend-plugin-api/page'
 import {GrabPicker} from '@conciv/frontend-plugin-api/grab'
 import {answerCommands} from './attachment.js'
 import {makeHighlight} from './highlight.js'
-import {symbolicateInSession} from './open-source.js'
 import {makePageOperations} from './operations.js'
 import {GrabNoteCard} from './grab-card.js'
 import {PageFailedTool, PageToolCard} from './cards.js'
 import {SessionCaptures} from './captures.js'
 import {Definition, Operations} from '@conciv/protocol/page'
 import {PAGE_TOOL_PREFIX, GRAB_NOTE_ORIGIN} from './page-helpers.js'
+import {pageErrors} from './errors/errors.js'
 import {makeSimulator} from './simulator.js'
 import {CONCIV_UI_SELECTOR} from './conciv-ui.js'
 import {addRef, type Refs} from './snapshot.js'
@@ -55,19 +54,17 @@ export default Plugin.define({
       toast: (title, variant) => void ctx.toast.show({title, variant}),
       root,
     })
-    const {runtime, scope} = createScopedRuntime(Layer.empty)
-    const simulator = runtime.runSync(
-      makeSimulator({
-        session: () => attached()?.id ?? null,
-        taskTimeoutMs: () => PageOptionsSchema.parse(ctx.options).taskTimeoutMs,
-        log: ctx.log,
-        onStop: (sessionId) => {
-          const session = attached()
+    const simulator = makeSimulator({
+      session: () => attached()?.id ?? null,
+      taskTimeoutMs: () => PageOptionsSchema.parse(ctx.options).taskTimeoutMs,
+      log: ctx.log,
+      signal: ctx.signal,
+      onStop: (sessionId) => {
+        const session = attached()
 
-          if (session?.id === sessionId) void session.run.interrupt()
-        },
-      }).pipe(Scope.provide(scope)),
-    )
+        if (session?.id === sessionId) void session.run.interrupt()
+      },
+    })
     const tracker = makeTracker(ctx.log)
     onCleanup(tracker.dispose)
     const operations = makePageOperations(
@@ -88,11 +85,13 @@ export default Plugin.define({
         return session?.server.compatible && session.server.connected ? session : undefined
       },
       (session) => {
-        const answering = Effect.runFork(
-          answerCommands({session, operations, registered: () => ctx.list(PageOperation), log: ctx.log}),
+        const answering = new AbortController()
+        void answerCommands(
+          {session, operations, registered: () => ctx.list(PageOperation), log: ctx.log},
+          answering.signal,
         )
 
-        onCleanup(() => void Effect.runFork(Fiber.interrupt(answering)))
+        onCleanup(() => answering.abort())
       },
     )
 
@@ -110,11 +109,7 @@ export default Plugin.define({
 
         return session?.server.connected && going ? session : undefined
       },
-      (session) => {
-        const holding = runtime.runFork(Effect.scoped(simulator.hold(session.id).pipe(Effect.andThen(Effect.never))))
-
-        onCleanup(() => void runtime.runFork(Fiber.interrupt(holding)))
-      },
+      (session) => onCleanup(simulator.hold(session.id)),
     )
 
     createKeyed(
@@ -186,5 +181,17 @@ function makeReactTree(log: BaseContext['log']): ReactTree {
     describe,
     locate: (element) => locate(element, (found) => addRef(found, refs)),
     frames: (element) => reactBridge.framesForElement(element, log),
+  }
+}
+
+function symbolicateInSession(routed: () => MountedSession | undefined, queryClient: QueryClient) {
+  return (frames: Parameters<Page['symbolicate']>[0]['frames']) => {
+    const session = routed()
+
+    if (!session) return Promise.reject(pageErrors.SESSION_NOT_ROUTED())
+
+    return queryClient.fetchQuery(
+      session.server.client.rpc(Definition).symbolicate.queryOptions({input: {frames: [...frames]}}),
+    )
   }
 }

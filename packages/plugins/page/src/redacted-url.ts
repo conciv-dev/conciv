@@ -1,4 +1,3 @@
-import {Predicate} from 'effect'
 import {z} from 'zod'
 import {isEqual} from 'es-toolkit'
 import type {ReactFiber} from '@conciv/frontend-plugin-api/page'
@@ -18,15 +17,19 @@ type Router = {
   readonly buildLocation: (options: {to: string; params: Record<string, unknown>}) => {pathname: string}
 }
 
+function isRecord(value: unknown): value is {readonly [key: PropertyKey]: unknown} {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
 function isRouter(candidate: unknown): candidate is Router {
-  if (!Predicate.isObject(candidate)) return false
+  if (!isRecord(candidate)) return false
   const state = candidate.state
-  return Predicate.isObject(state) && Array.isArray(state.matches) && Predicate.isFunction(candidate.buildLocation)
+  return isRecord(state) && Array.isArray(state.matches) && typeof candidate.buildLocation === 'function'
 }
 
 function routerIn(fiber: ReactFiber): Router | undefined {
   const props: unknown = fiber.memoizedProps
-  const candidate = Predicate.isObject(props) ? props.router : undefined
+  const candidate = isRecord(props) ? props.router : undefined
   return isRouter(candidate) ? candidate : undefined
 }
 
