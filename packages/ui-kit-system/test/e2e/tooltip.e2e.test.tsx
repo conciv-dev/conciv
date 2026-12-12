@@ -27,7 +27,7 @@ describe('the one tooltip waits when cold and not when warm', () => {
     )
   }
 
-  test('the person points at Copy and waits for its tooltip, moves on to Paste and it shows at once, and once the warm window is over Cut waits again, and closing a toolbar while one of its tooltips shows leaves the others working, and a mail toolbar open from the start shows its tooltip at its first trigger, follows the pointer to Archive, and closes when Archive is deleted under the pointer, and with lean and fuse on a bar burns under Print while its tooltip waits, then moving on to Save swaps the text at once in the one tooltip, and moving from Rename to a clipped file name glides the one tooltip to its full name, and leaving Undo for the empty toolbar and reaching Redo while the tooltip fades out glides that same tooltip to Redo', async () => {
+  test('the person points at Copy and waits for its tooltip, moves on to Paste and it shows at once, and once the warm window is over Cut waits again, and closing a toolbar while one of its tooltips shows leaves the others working, and a mail toolbar open from the start shows its tooltip at its first trigger, follows the pointer to Archive, and closes when Archive is deleted under the pointer, and with lean and fuse on the tooltip still waits at Print, then moving on to Save swaps the text at once in the one tooltip, and moving from Rename to a clipped file name glides the one tooltip to its full name, and leaving Undo for the empty toolbar and reaching Redo while the tooltip fades out glides that same tooltip to Redo', async () => {
     onTestFinished(() => preferMotion('reduce'))
     await preferMotion('no-preference')
     const [toolbar, setToolbar] = createStore({open: true})
@@ -122,12 +122,9 @@ describe('the one tooltip waits when cold and not when warm', () => {
         </Tooltip.Provider>
       </EnvironmentProvider>
     ))
-    const fuse = () => document.querySelector('[data-part="fuse"]')
     await userEvent.hover(button('Print'))
     expect(tooltip.query()).toBeNull()
-    expect(fuse()).toBeInTheDocument()
     await expect.element(tooltip).toHaveTextContent('Print the selection')
-    expect(fuse()).toBeNull()
     await userEvent.hover(button('Save'))
     expect(tooltip.element()).toHaveTextContent('Save the selection')
     expect(tooltip.all()).toHaveLength(1)

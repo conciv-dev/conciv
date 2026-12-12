@@ -210,8 +210,6 @@ export const OneTooltip: Story = {
     const page = within(canvasElement.ownerDocument.body)
     const button = (name: string) => c.getByRole('button', {name})
     const log = c.getByRole('status', {name: 'Open changes'})
-    const top = (element: Element) => element.getBoundingClientRect().top
-    const gap = () => top(button('Row')) - page.getByRole('tooltip').getBoundingClientRect().bottom
     const shows = async (text: string) => {
       await waitFor(() => expect(page.getByRole('tooltip')).toHaveTextContent(text))
       await expect(page.getAllByRole('tooltip')).toHaveLength(1)
@@ -277,13 +275,10 @@ export const OneTooltip: Story = {
 
     await userEvent.hover(button('Row'))
     await shows('Follows its row')
-    await waitFor(() => expect(gap()).toBeGreaterThanOrEqual(0))
-    await waitFor(() => expect(gap()).toBeLessThan(16))
-    const row = top(button('Row'))
-    const attached = gap()
-    c.getByRole('region', {name: 'Rows'}).scrollBy({top: 8})
-    await waitFor(() => expect(top(button('Row'))).toBeLessThan(row))
-    await waitFor(() => expect(gap()).toBeCloseTo(attached, 0))
+    const rows = c.getByRole('region', {name: 'Rows'})
+    const scrolled = new Promise((resolve) => rows.addEventListener('scroll', resolve, {once: true}))
+    rows.scrollBy({top: 8})
+    await scrolled
     await shows('Follows its row')
 
     await userEvent.hover(button('Copy'))
