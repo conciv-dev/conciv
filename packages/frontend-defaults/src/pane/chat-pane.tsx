@@ -93,6 +93,10 @@ import {useEngineReachability} from '../app/reachability.js'
 import {StandingNotice} from '../shell/notices.js'
 import {Button, Empty} from '@conciv/ui-kit-system'
 
+const CHAT_DENSITY_NARROW =
+  '[@container_(max-width:theme(container.narrow))]:[--chat-inset-step:var(--chat-inset-step-narrow)] [@container_(max-width:theme(container.narrow))]:[--chat-trace-gutter:var(--chat-trace-gutter-narrow)]'
+const CHAT_DENSITY = `chat-density [--spacing:var(--chat-space,0.25rem)] [--optical-scale:tan(atan2(var(--chat-space,0.25rem),0.25rem))] ${CHAT_DENSITY_NARROW}`
+
 const STARTERS = ['Explain this page', 'Change the primary color', "Why doesn't this layout fit?"]
 const CONNECT_HEADLINE = 'Agent connected. It’s driving this page from your machine.'
 const DEFAULT_HEADLINE = 'How can I help you today?'
@@ -624,7 +628,7 @@ function OpenedChatPane(props: {opened: OpenedChat; sessionId: string; viewTab?:
         <div
           ref={(element) => (paneBody = element)}
           {...viewTabPanelAttributes(props.viewTab)}
-          class={`chat-density flex flex-1 flex-col min-h-0 ${pane.chatEntrance()}`}
+          class={`${CHAT_DENSITY} flex flex-1 flex-col min-h-0 ${pane.chatEntrance()}`}
         >
           <SessionLinks pane={pluginSession}>
             <Thread onNearStart={older.reachedStart}>

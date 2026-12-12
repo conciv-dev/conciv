@@ -10,14 +10,11 @@ import {typography} from './typography.js'
 import {shortcuts} from './shortcuts.js'
 import {controls} from './controls.js'
 import {jsonTree} from './json-tree.js'
-import {densityRules} from './density.js'
 import {insetRules} from './inset.js'
 import {gutterRules} from './gutter.js'
 import {inThread, litRuler, deviceVariants} from './variants.js'
 import {opticalRules} from './optical.js'
 import {blocklist} from './blocklist.js'
-
-export {DENSITY_CLASS} from './density.js'
 
 const animationEase: Preset<Theme> = {
   name: '@internal/uno-preset/animation-ease',
@@ -64,7 +61,7 @@ export function presetConciv(options: PresetConcivOptions = {}): Preset<Theme> {
       typography,
       animationEase,
     ],
-    rules: [jsonTree, ...densityRules, ...insetRules, ...gutterRules, ...opticalRules],
+    rules: [jsonTree, ...insetRules, ...gutterRules, ...opticalRules],
     variants: [inThread, litRuler, ...deviceVariants],
     preflights: plugin ? [] : [registeredProperties],
     separators: [':'],
