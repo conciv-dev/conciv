@@ -22,9 +22,7 @@ export default meta
 type Story = StoryObj
 
 const ATTACHMENT_ROW = 'flex gap-1 self-end'
-
 const GROUP_BOX = 'p-1 border border-base rounded-sm flex flex-col gap-1'
-
 const GROUP_LABEL = 'text-xs color-faint'
 
 const WITH_ATTACHMENTS: ChatMessage = {
