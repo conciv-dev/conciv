@@ -1,4 +1,4 @@
-import {command, description, dynamic, extend, name, route, type AnyRoute} from '@bomb.sh/router'
+import {command, description, dynamic, extend, name, route, toggle, type AnyRoute} from '@bomb.sh/router'
 import {groupBy, partition} from 'es-toolkit'
 import {z} from 'zod'
 import {ToolCommandSignatureSchema, type ToolCommandSignature} from '@conciv/protocol'
@@ -40,8 +40,9 @@ const tabsCommand = handler(
     description('list the open conciv tabs of every running conciv dev server on this machine'),
     envelopeFlag,
     tabFlag,
+    toggle(name('closed'), description('also list the 10 most recently closed tabs')),
   ),
-  async () => ({report: 'json', data: await listTabs(concivHome({env: process.env}))}),
+  async ({closed}) => ({report: 'json', data: await listTabs(concivHome({env: process.env}), closed)}),
 )
 
 export const toolsRoute = route(

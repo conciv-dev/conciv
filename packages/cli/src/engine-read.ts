@@ -91,22 +91,22 @@ export function askTabs(rows: EngineRow[], tab: BrowserTabId, timeoutMs: number)
   return Promise.all(rows.map((row) => askTab(row, tab, timeoutMs)))
 }
 
-export async function listTabs(home: string): Promise<TabsListing> {
+export async function listTabs(home: string, closed: boolean): Promise<TabsListing> {
   const checked = await runningEngines(home)
-  const listings = await Promise.all(checked.live.map(engineTabs))
+  const listings = await Promise.all(checked.live.map((row) => engineTabs(row, {closed})))
   return {
     tabs: listings.flatMap((listing) => listing.tabs),
     unreachable: [...checked.unreachable, ...listings.flatMap((listing) => listing.unreachable)],
   }
 }
 
-async function engineTabs(row: EngineRow): Promise<TabsListing> {
+async function engineTabs(row: EngineRow, args: Record<string, unknown>): Promise<TabsListing> {
   const mcp = loopbackMcpUrl(row)
   if (mcp.url === null) return {tabs: [], unreachable: [{root: row.root, error: mcp.failure}]}
   const signal = AbortSignal.timeout(ENGINE_READ_MS)
   try {
     const answer = await withEngineMcp(mcp.url, {}, signal, (client) =>
-      client.request({method: 'tools/call', params: {name: 'list_tabs', arguments: {}}}, {signal}),
+      client.request({method: 'tools/call', params: {name: 'list_tabs', arguments: args}}, {signal}),
     )
     const read = readTabsAnswer(answer)
     return read.tabs === null
