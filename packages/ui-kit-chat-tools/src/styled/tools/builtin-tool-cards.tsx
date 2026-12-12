@@ -10,7 +10,7 @@ import {todoTool} from './todo-card.js'
 import {Show, type JSX} from 'solid-js'
 import Wrench from 'lucide-solid/icons/wrench'
 import {z} from 'zod'
-import {Chip, QUIET_TEXT_CLASS, ToolCard, parseInput} from '@conciv/ui-kit-chat/tools'
+import {Chip, QUIET_TEXT, ToolCard, parseInput} from '@conciv/ui-kit-chat/tools'
 
 const LookupInput = z.object({query: z.string().optional()})
 
@@ -22,7 +22,7 @@ export function ToolLookupCard(props: ToolCardProps): JSX.Element {
   const query = () => parseInput(LookupInput, props.part)?.query
   return (
     <ToolCard Icon={Icon} title="Loaded tools" part={props.part} result={props.result}>
-      <Show when={query()} fallback={<p class={QUIET_TEXT_CLASS}>no query</p>}>
+      <Show when={query()} fallback={<p class={QUIET_TEXT}>no query</p>}>
         {(value) => <Chip kind="pill" value={value()} />}
       </Show>
     </ToolCard>

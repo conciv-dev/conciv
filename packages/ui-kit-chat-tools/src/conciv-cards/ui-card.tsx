@@ -4,7 +4,7 @@ import Check from 'lucide-solid/icons/check'
 import ChevronDown from 'lucide-solid/icons/chevron-down'
 import LayoutTemplate from 'lucide-solid/icons/layout-template'
 import MessageCircleOff from 'lucide-solid/icons/message-circle-off'
-import {Button, createListCollection, Select, TextField, TruncatedText} from '@conciv/ui-kit-system'
+import {Button, createListCollection, Select, TextField} from '@conciv/ui-kit-system'
 import type {ToolCallPart, ToolResultPart} from '@conciv/types/chat-message-types'
 import {
   UiAnswerSchema,
@@ -27,8 +27,8 @@ import {
   NoteRow,
   parseInput,
   parseResultPayload,
-  QUIET_TEXT_CLASS,
-  StatusVisual,
+  QUIET_TEXT,
+  TerminalCard,
   toolStatus,
 } from '@conciv/ui-kit-chat/tools'
 const LABEL: Record<UiInput['kind'], string> = {
@@ -38,18 +38,10 @@ const LABEL: Record<UiInput['kind'], string> = {
   form: 'a form',
 }
 
-const CONTAINER = 'w-full min-w-0 overflow-hidden rounded-sm border border-base'
-const HEADER = 'flex items-center pad-optical-2.5 text-sm border-b border-base'
-const MICROLABEL = 'text-cap-box uppercase text-xs leading-none tracking-widest font-mono flex-none color-faint'
-const HEADER_TITLE = 'text-cap-box min-w-0 flex-1 truncate text-sm color-muted font-medium'
 const BODY = 'flex flex-col gap-2.5 px-3 py-2.5'
 const QUESTION = 'text-sm color-base font-semibold'
 const CHOICE = 'min-h-11 flex-auto'
 const ACTION = 'min-h-11 flex-1'
-
-function Icon(): JSX.Element {
-  return <LayoutTemplate size={14} aria-hidden="true" />
-}
 
 function title(kind: UiInput['kind'] | undefined): string {
   return kind ? `Rendered ${LABEL[kind]}` : 'Rendered UI'
@@ -361,28 +353,25 @@ export function UiCard(props: ToolCardProps): JSX.Element {
     void props.addResult(value).catch(() => setSent(false))
   }
   return (
-    <div class={CONTAINER}>
-      <div class={HEADER}>
-        <span class="color-muted inline-flex shrink-0 items-center" aria-hidden="true">
-          <Icon />
-        </span>
-        <span class={MICROLABEL}>UI</span>
-        <TruncatedText class={HEADER_TITLE} text={title(input()?.kind)} />
-        <StatusVisual status={toolStatus(props.part, props.result)} form="dot" />
-      </div>
+    <TerminalCard
+      icon={<LayoutTemplate size={14} />}
+      label="UI"
+      title={title(input()?.kind)}
+      status={toolStatus(props.part, props.result)}
+    >
       <div class={BODY}>
         <Show when={question()}>{(text) => <p class={QUESTION}>{text()}</p>}</Show>
         <Show when={!settled()} fallback={<Answered answer={answer()} />}>
-          <Show when={input()} fallback={<p class={QUIET_TEXT_CLASS}>waiting for the form</p>}>
+          <Show when={input()} fallback={<p class={QUIET_TEXT}>waiting for the form</p>}>
             {(spec) => <Pending spec={spec()} disabled={sent()} onAnswer={answerWith} />}
           </Show>
           <Show when={sent()}>
-            <p role="status" class={QUIET_TEXT_CLASS}>
+            <p role="status" class={QUIET_TEXT}>
               Sending your answer…
             </p>
           </Show>
         </Show>
       </div>
-    </div>
+    </TerminalCard>
   )
 }

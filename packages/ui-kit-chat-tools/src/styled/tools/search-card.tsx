@@ -20,10 +20,10 @@ import {
   CodeBlockHeader,
   CodeBlockTitle,
   countLabel,
-  DANGER_TEXT_CLASS,
+  DANGER_TEXT,
   ErrorBlock,
   formatDuration,
-  QUIET_TEXT_CLASS,
+  QUIET_TEXT,
   StatusVisual,
   toolStatus,
   ToolCard,
@@ -49,7 +49,7 @@ function emptyLabel(status: ToolStatus): string {
 }
 
 function emptyClass(status: ToolStatus): string {
-  return status === 'error' ? DANGER_TEXT_CLASS : QUIET_TEXT_CLASS
+  return status === 'error' ? DANGER_TEXT : QUIET_TEXT
 }
 
 function plainTitle(verb: string, pattern: string): string {

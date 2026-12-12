@@ -3,7 +3,7 @@ import {For, Show, type JSX} from 'solid-js'
 import {Dynamic} from 'solid-js/web'
 import {z} from 'zod'
 import type {ToolCardProps, ToolViewMeta} from '@conciv/types/tool-view-types'
-import {QUIET_TEXT_CLASS} from '../../styled/classes.js'
+import {QUIET_TEXT} from '../../styled/classes.js'
 import {cardPhase, clip, displayValue, type CardPhase} from '../primitives/tool-presentation.js'
 import {toolStatus, type ToolStatus} from '../primitives/tool-status.js'
 import {parseInput} from '../primitives/tool-util.js'
@@ -68,7 +68,7 @@ function InputChipsRow(props: {
     return lead === undefined ? detail : [lead, ...detail]
   }
   return (
-    <Show when={chips().length > 0} fallback={<p class={QUIET_TEXT_CLASS}>no input</p>}>
+    <Show when={chips().length > 0} fallback={<p class={QUIET_TEXT}>no input</p>}>
       <ChipRow>
         <For each={chips()}>{(chip) => <Chip name={chip.name} value={chip.value} />}</For>
       </ChipRow>

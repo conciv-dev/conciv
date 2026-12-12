@@ -97,8 +97,6 @@ function pageToolMutating(tool: string): boolean {
 
 export const ELEMENT_TARGET_KEYS: readonly string[] = ['selector', 'ref', 'name']
 
-export const QUIET_TEXT_CLASS = 'text-xs leading-inherit color-faint'
-
 export const LIST_ROW_CLASS =
   'pad-optical-1.5 flex items-start leading-chat-gutter not-first:border-t not-first:border-base'
 

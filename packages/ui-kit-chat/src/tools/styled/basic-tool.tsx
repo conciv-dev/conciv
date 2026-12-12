@@ -14,7 +14,7 @@ import {
   TraceTail,
 } from '../../styled/trace/trace-row.js'
 import {TraceBodyFrame} from '../../styled/trace/output-block.js'
-import {QUIET_TEXT_CLASS, SHIMMER} from '../../styled/classes.js'
+import {QUIET_TEXT, SHIMMER} from '../../styled/classes.js'
 import {formatDuration} from '../primitives/tool-util.js'
 import type {ToolRowMark} from '../primitives/tool-row.js'
 import {useToolCallAnswer, useToolCallDuration, useToolCallTag} from './card-chrome.js'
@@ -180,7 +180,7 @@ export function BasicTool(props: BasicToolProps): JSX.Element {
           <div class={BLOCK}>
             <TraceBodyFrame tone={props.status === 'error' ? 'error' : 'normal'}>
               {hasChildren() ? props.children : undefined}
-              <Show when={stopText()}>{(text) => <p class={QUIET_TEXT_CLASS}>{text()}</p>}</Show>
+              <Show when={stopText()}>{(text) => <p class={QUIET_TEXT}>{text()}</p>}</Show>
             </TraceBodyFrame>
           </div>
         </Collapsible.Content>

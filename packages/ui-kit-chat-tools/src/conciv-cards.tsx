@@ -3,7 +3,7 @@ import type {ToolCardEntry} from '@conciv/ui-kit-chat/tools'
 import {UiCard} from './conciv-cards/ui-card.js'
 import type {JSX} from 'solid-js'
 import FileText from 'lucide-solid/icons/file-text'
-import {parseInput, QUIET_TEXT_CLASS, toolStatus, ToolCard, type ToolStatus} from '@conciv/ui-kit-chat/tools'
+import {parseInput, QUIET_TEXT, toolStatus, ToolCard, type ToolStatus} from '@conciv/ui-kit-chat/tools'
 import {z} from 'zod'
 
 const OpenInput = z.object({
@@ -46,7 +46,7 @@ function OpenCard(props: ToolCardProps): JSX.Element {
       part={props.part}
       result={props.result}
     >
-      <p class={QUIET_TEXT_CLASS}>{statusNote(status())}</p>
+      <p class={QUIET_TEXT}>{statusNote(status())}</p>
     </ToolCard>
   )
 }

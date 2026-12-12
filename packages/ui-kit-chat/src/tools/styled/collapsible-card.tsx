@@ -1,7 +1,8 @@
-import {Show, splitProps, type JSX, type Ref} from 'solid-js'
+import {Show, splitProps, type JSX} from 'solid-js'
 import ChevronDown from 'lucide-solid/icons/chevron-down'
 import {Collapsible, Tooltip} from '@conciv/ui-kit-system'
 import {useScrollLock} from '../../behaviors/use-scroll-lock.js'
+import {CardFrame, HEADER_ROW, TERMINAL_HEADER} from './card-frame.js'
 
 const ANIMATION_DURATION_MS = 200
 
@@ -17,15 +18,11 @@ export type CollapsibleCardProps = {
   class?: string
 }
 
-const CARD = 'w-full min-w-0 rounded-sm border border-base overflow-hidden'
-const CARD_TERMINAL = 'w-full min-w-0 rounded-sm border border-base overflow-hidden'
-const CARD_BY_VARIANT: Record<CardVariant, string> = {card: CARD, terminal: CARD_TERMINAL}
-const ROW = 'w-full flex items-center pad-optical-2.5 text-start text-sm leading-chat-gutter color-muted'
-const ROW_TERMINAL =
-  'w-full flex items-center pad-optical-2.5 text-start text-sm leading-chat-gutter color-muted border-b border-base'
-const TRIGGER = `group ${ROW} cursor-pointer select-none transition-colors duration-140 ease-out hover:bg-active focus-visible:outline-focus -outline-offset-2`
-const TRIGGER_TERMINAL = `group ${ROW_TERMINAL} cursor-pointer select-none transition-colors duration-140 ease-out hover:bg-hover focus-visible:outline-focus -outline-offset-2`
-const TRIGGER_FLUSH = `group ${ROW} cursor-pointer select-none transition-colors duration-200 ease-out hover:bg-active focus-visible:outline-focus -outline-offset-2`
+const TRIGGER_ROW =
+  'w-full text-start leading-chat-gutter color-muted cursor-pointer select-none transition-colors ease-out focus-visible:outline-focus -outline-offset-2'
+const TRIGGER = `group ${HEADER_ROW} ${TRIGGER_ROW} duration-140 hover:bg-active`
+const TRIGGER_TERMINAL = `group ${TERMINAL_HEADER} ${TRIGGER_ROW} duration-140 hover:bg-hover`
+const TRIGGER_FLUSH = `group ${HEADER_ROW} ${TRIGGER_ROW} duration-200 hover:bg-active`
 const CHEVRON =
   'inline-flex shrink-0 color-faint transition-transform duration-150 ease-out data-closed:-rotate-90 data-open:rotate-0'
 const BODY = 'px-3 py-1.5 text-sm color-muted'
@@ -41,19 +38,6 @@ function TriggerBody(props: {header: JSX.Element}): JSX.Element {
         <ChevronDown size={14} aria-hidden="true" />
       </Collapsible.Indicator>
     </>
-  )
-}
-
-function CardFrame(props: {
-  variant: CardVariant
-  class: string | undefined
-  ref?: Ref<HTMLDivElement>
-  children: JSX.Element
-}): JSX.Element {
-  return (
-    <div ref={props.ref} class={`${CARD_BY_VARIANT[props.variant]}  ${props.class ?? ''}`}>
-      {props.children}
-    </div>
   )
 }
 
@@ -129,7 +113,7 @@ export function CollapsibleCard(
       defaultOpen={local.defaultOpen}
       onOpenChange={(details) => handleOpenChange(details.open)}
     >
-      <CardFrame variant={variant()} class={local.class} ref={(el) => (cardEl = el)}>
+      <CardFrame class={local.class} ref={(el) => (cardEl = el)}>
         <CardTrigger tooltip={local.tooltip} flush={flush()} variant={variant()} header={local.header} />
         <Collapsible.Content>
           <div class={pickBodyClass(variant(), flush())}>{local.children}</div>

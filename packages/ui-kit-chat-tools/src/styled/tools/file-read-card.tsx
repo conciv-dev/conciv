@@ -12,7 +12,7 @@ import {
   CodeBlockHeader,
   CodeBlockTitle,
   countLabel,
-  QUIET_TEXT_CLASS,
+  QUIET_TEXT,
   ToolCard,
 } from '@conciv/ui-kit-chat/tools'
 
@@ -43,7 +43,7 @@ function Body(): JSX.Element {
       ) : view.path() ? (
         <Chip kind="pill" value={`${view.path()}${view.range() ?? ''}`} />
       ) : (
-        <p class={QUIET_TEXT_CLASS}>waiting for the file</p>
+        <p class={QUIET_TEXT}>waiting for the file</p>
       )}
     </>
   )

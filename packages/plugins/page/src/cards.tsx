@@ -3,7 +3,7 @@ import {Dynamic} from 'solid-js/web'
 import {PAGE_TOOL_PREFIX, pageOperation, pageVerbOfTool} from './page-helpers.js'
 import {Show, type JSX, For, Match, Switch} from 'solid-js'
 import {
-  DANGER_TEXT_CLASS,
+  DANGER_TEXT,
   JsonTree,
   SUNKEN_SURFACE,
   ResultImage,
@@ -15,13 +15,13 @@ import {
   CodeBlockTitle,
   Chip,
   GenericTool,
+  QUIET_TEXT,
 } from '@conciv/ui-kit-chat/tools'
 import {
   ELEMENT_TARGET_KEYS,
   PageTool,
   elementTarget,
   LIST_ROW_CLASS,
-  QUIET_TEXT_CLASS,
   countLabel,
   outputPayload,
   ChipRow,
@@ -51,7 +51,8 @@ const LEVEL_DANGER = `${LEVEL} color-error`
 const TIME = 'text-cap-box text-xs leading-inherit flex-none color-faint font-mono tabular-nums'
 const TEXT =
   'text-cap-box text-xs leading-inherit flex-1 min-w-0 whitespace-pre-wrap color-base font-mono wrap-anywhere'
-const TEXT_DANGER = `text-cap-box ${DANGER_TEXT_CLASS} flex-1 min-w-0 wrap-anywhere`
+const TEXT_DANGER = `text-cap-box ${DANGER_TEXT} flex-1 min-w-0 wrap-anywhere`
+const QUIET_NOTE = `${QUIET_TEXT} leading-inherit`
 
 const ERROR_LEVELS: readonly string[] = ['error', 'uncaught', 'unhandled']
 
@@ -90,7 +91,7 @@ export function ConsoleCard(props: ToolProps): JSX.Element {
             {(entries) => (
               <Show
                 when={entries().length > 0}
-                fallback={<p class={QUIET_TEXT_CLASS}>the page logged nothing to the console</p>}
+                fallback={<p class={QUIET_NOTE}>the page logged nothing to the console</p>}
               >
                 <p>
                   <PageValueChip value={lineLabel(entries().length)} />
@@ -171,7 +172,7 @@ export function EffectCard(props: ToolProps): JSX.Element {
         <Switch>
           <Match when={rows()}>
             {(list) => (
-              <Show when={list().length > 0} fallback={<p class={QUIET_TEXT_CLASS}>the page registered no effects</p>}>
+              <Show when={list().length > 0} fallback={<p class={QUIET_NOTE}>the page registered no effects</p>}>
                 <ul class={EFFECT_LIST}>
                   <For each={list()}>
                     {(row) => (
@@ -267,11 +268,11 @@ export function ReactCard(props: ToolProps): JSX.Element {
               <>
                 <Show
                   when={report().components.length > 0}
-                  fallback={<p class={QUIET_TEXT_CLASS}>no re-renders were recorded</p>}
+                  fallback={<p class={QUIET_NOTE}>no re-renders were recorded</p>}
                 >
                   <ChipRow chips={renderChips(report())} />
                 </Show>
-                <Show when={report().note}>{(note) => <p class={QUIET_TEXT_CLASS}>{note()}</p>}</Show>
+                <Show when={report().note}>{(note) => <p class={QUIET_NOTE}>{note()}</p>}</Show>
               </>
             )}
           </Match>
@@ -334,7 +335,7 @@ export function ReadBulkCard(props: ToolProps): JSX.Element {
       <div class="flex flex-col gap-1.5">
         <Switch>
           <Match when={markup() !== undefined}>
-            <Show when={markup()} fallback={<p class={QUIET_TEXT_CLASS}>the element has no markup</p>}>
+            <Show when={markup()} fallback={<p class={QUIET_NOTE}>the element has no markup</p>}>
               {(value) => <PageHtmlBlock markup={value()} />}
             </Show>
           </Match>
@@ -342,7 +343,7 @@ export function ReadBulkCard(props: ToolProps): JSX.Element {
             {(list) => (
               <Show
                 when={list().length > 0}
-                fallback={<p class={QUIET_TEXT_CLASS}>the snapshot found no accessible nodes</p>}
+                fallback={<p class={QUIET_NOTE}>the snapshot found no accessible nodes</p>}
               >
                 <A11yNodeList nodes={list()} />
               </Show>

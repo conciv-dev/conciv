@@ -19,7 +19,7 @@ import {CardChromeProvider, ToolPartProvider, type EmbeddedHeaderChannel} from '
 import {TraceToolRow} from '../../styled/trace/trace-row.js'
 import {toolStatus} from '../primitives/tool-status.js'
 import {stoppedMessage} from '../primitives/tool-util.js'
-import {QUIET_TEXT_CLASS} from '../../styled/classes.js'
+import {QUIET_TEXT} from '../../styled/classes.js'
 import {TraceBodyFrame, type TraceOutputTone} from '../../styled/trace/output-block.js'
 
 export type ToolCallCardProps = Omit<ToolCardProps, 'addResult'> & {
@@ -130,7 +130,7 @@ export function ToolTraceRow(props: ToolTraceRowProps): JSX.Element {
   const cardBody = (): JSX.Element => (
     <TraceBodyFrame tone={bodyTone()} chrome={framed() && !entry()?.bareBody}>
       {embeddedCard()}
-      <Show when={stopText()}>{(text) => <p class={QUIET_TEXT_CLASS}>{text()}</p>}</Show>
+      <Show when={stopText()}>{(text) => <p class={QUIET_TEXT}>{text()}</p>}</Show>
     </TraceBodyFrame>
   )
   return (

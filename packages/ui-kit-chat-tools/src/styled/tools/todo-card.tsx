@@ -8,7 +8,7 @@ import type {LucideIcon} from 'lucide-solid'
 import type {ToolCardProps} from '@conciv/types/tool-view-types'
 import type {ToolCardEntry} from '@conciv/ui-kit-chat/tools'
 import {Todo, useTodo, type TodoItemStatus} from '../../primitives/tools/todo.js'
-import {QUIET_TEXT_CLASS, ToolCard} from '@conciv/ui-kit-chat/tools'
+import {QUIET_TEXT, ToolCard} from '@conciv/ui-kit-chat/tools'
 const STATUS_ICON: Record<TodoItemStatus, LucideIcon> = {
   pending: CircleDashed,
   in_progress: Circle,
@@ -35,7 +35,7 @@ function Icon(): JSX.Element {
 function Body(): JSX.Element {
   const view = useTodo()
   return (
-    <Show when={view.total()} fallback={<p class={QUIET_TEXT_CLASS}>no to-dos yet</p>}>
+    <Show when={view.total()} fallback={<p class={QUIET_TEXT}>no to-dos yet</p>}>
       <ul class="text-sm p-0 list-none">
         <For each={view.todos()}>
           {(todo) => (

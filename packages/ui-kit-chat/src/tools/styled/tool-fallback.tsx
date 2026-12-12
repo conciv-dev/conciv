@@ -9,7 +9,7 @@ import {Permission, usePermission} from '../primitives/permission.js'
 import {StatusVisual} from '../primitives/status-visual.js'
 import {formatDuration, resultText} from '../primitives/tool-util.js'
 import {OUTCOME_LABEL, OUTCOME_TONE} from '../primitives/tool-presentation.js'
-import {QUIET_TEXT_CLASS, SHIMMER} from '../../styled/classes.js'
+import {QUIET_TEXT, SHIMMER} from '../../styled/classes.js'
 import {QUIET_MICROLABEL, TRACE_MICROLABEL} from '../../styled/trace/trace-row.js'
 import {ActionRow, ActionButton} from './action-row.js'
 import {ShapedText} from './shaped-content.js'
@@ -111,7 +111,7 @@ function Args(): JSX.Element {
   const hasInput = () => filledArguments(tool.part()).length > 0
   const placeholder = (): JSX.Element => (
     <Show when={!embedded()}>
-      <p class={QUIET_TEXT_CLASS}>no input</p>
+      <p class={QUIET_TEXT}>no input</p>
     </Show>
   )
   return (

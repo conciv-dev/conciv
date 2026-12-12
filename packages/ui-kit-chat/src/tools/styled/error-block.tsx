@@ -1,6 +1,6 @@
 import {Show, splitProps, type JSX} from 'solid-js'
 import type {ToolResultPart} from '@conciv/types/chat-message-types'
-import {DANGER_TEXT_CLASS, OUTCOME_TEXT} from '../../styled/classes.js'
+import {DANGER_TEXT, OUTCOME_TEXT} from '../../styled/classes.js'
 import {TRACE_MICROLABEL} from '../../styled/trace/trace-row.js'
 import {OUTCOME_LABEL, OUTCOME_TONE} from '../primitives/tool-presentation.js'
 
@@ -20,7 +20,7 @@ export function ErrorBlock(props: {
     <div class={wrapperClass()}>
       <p class={labelClass()}>{local.label ?? OUTCOME_LABEL[local.outcome ?? 'error']}</p>
       <Show when={local.message}>
-        <p class={local.outcome === undefined ? DANGER_TEXT_CLASS : OUTCOME_MESSAGE}>{local.message}</p>
+        <p class={local.outcome === undefined ? DANGER_TEXT : OUTCOME_MESSAGE}>{local.message}</p>
       </Show>
     </div>
   )
