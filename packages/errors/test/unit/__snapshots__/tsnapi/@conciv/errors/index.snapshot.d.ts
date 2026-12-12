@@ -3208,11 +3208,6 @@ export declare const widgetErrors: import("evlog").ErrorCatalog<"widget", {
     readonly message: "the conciv widget did not mount";
     readonly fix: "Read the cause for the step that failed; the widget's logs carry it too.";
   };
-  readonly NO_ENGINE_TO_REBIND: {
-    readonly message: "this widget is bound to no engine, so it cannot rebind";
-    readonly why: "The widget runs in servers mode: it picks an engine from the servers list, not from a rebind.";
-    readonly fix: "Mount the widget with an apiBase, then rebind it.";
-  };
   readonly LOGIN_CODE_MISMATCH: {
     readonly status: 401;
     readonly message: "That code didn't match. Check your terminal and try again.";

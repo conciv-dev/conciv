@@ -141,6 +141,19 @@ describe('the widget history reaches the engine once it is trusted, one write at
       state: 'idle',
     },
     {
+      name: 'a write whose row is gone again right after the read again stops the writing, so an engine that keeps no row is not asked forever',
+      events: [trusted, read(), system(), done('gone'), read(), done('gone'), system(second), left],
+      effects: [
+        {type: 'read'},
+        {type: 'restore', stack: row},
+        {type: 'settled'},
+        {type: 'write', stack: first, base: row},
+        {type: 'read'},
+        {type: 'write', stack: first, base: undefined},
+      ],
+      state: 'stale',
+    },
+    {
       name: 'a write whose row is gone keeps the stack it sent for the read again, and the read again that fails is sent again on the page left',
       events: [trusted, read(), system(), done('gone'), readFailed, left, nothingToRestore],
       effects: [

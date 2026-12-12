@@ -517,29 +517,12 @@ describe('where the app opens', () => {
     },
   )
 
-  test('the address of a session this engine never saw opens that session empty, not the newest one, a rebind to another engine waits for its token and leaves for that engine’s session, and a widget unmounted as it mounts asks its engine for nothing', async () => {
-    const user = userEvent.setup()
+  test('the address of a session this engine never saw opens that session empty, not the newest one, and a widget unmounted as it mounts asks its engine for nothing', async () => {
     const left = shellEngine()
     void mountShell({engine: left})
     cleanup()
     const engine = shellEngine(createFakeEngine({sessions: [{id: 'ses_release', title: 'Plan the release'}]}))
-    const second = shellEngine(
-      createFakeEngine({
-        token: 'second-token',
-        sessions: [{id: 'ses_second', title: 'Work on the second engine'}, {id: 'ses_second_fresh'}],
-      }),
-    )
-    const asked = Promise.withResolvers<void>()
-    const secondToken = Promise.withResolvers<string>()
-    const widget = await mountShell({
-      engine,
-      rebinds: [second],
-      engineToken: () => {
-        asked.resolve()
-        return secondToken.promise
-      },
-      initialEntries: ['/panel/ses_shared-by-a-teammate?open=true'],
-    })
+    await mountShell({engine, initialEntries: ['/panel/ses_shared-by-a-teammate?open=true']})
 
     expect(await screen.findByRole('dialog', {name: 'conciv chat agent'})).toBeVisible()
     expect(await screen.findByRole('button', {name: 'Session options', description: 'New session'})).toBeVisible()
@@ -547,18 +530,6 @@ describe('where the app opens', () => {
       screen.queryByRole('button', {name: 'Session options', description: 'Plan the release'}),
     ).not.toBeInTheDocument()
 
-    const rebinding = widget.engine.rebind({apiBase: second.apiBase})
-    expect(await Promise.race([rebinding.then(() => 'rebound'), asked.promise.then(() => 'asked for a token')])).toBe(
-      'asked for a token',
-    )
-    secondToken.resolve('second-token')
-    await rebinding
-    await user.click(
-      await screen.findByRole('button', {name: 'Session options', description: 'Work on the second engine'}),
-    )
-    await user.click(await screen.findByRole('button', {name: 'Session: Work on the second engine'}))
-    await expect.element(page.getByRole('option', {name: /^Work on the second engine, /})).toBeVisible()
-    expect(page.getByRole('option', {name: /^New session, /}).elements()).toHaveLength(1)
     expect((await createORPCClient<EngineClient>(left.connection.link).sessions.list()).sessions).toEqual([])
   })
 })
@@ -569,7 +540,7 @@ describe('a named widget across a remount', () => {
     {type: 'index', index: 0},
   ]
 
-  test('a named widget comes back where it was with the way back, even when it opens on load, a tab opened from it starts there, a rebind starts over on the other engine, a rebind to an engine that kept this tab’s place opens there even when it answers while the rebind’s own move is still resolving, and the first engine still opens where the user left it, nothing shows until the engine answers and then it opens where it was and one click closes it, a draft this browser kept for a session deleted while it was away still moves when the widget reopens on its quick pane over a connection the host already trusted, and an unnamed one starts over', async () => {
+  test('a named widget comes back where it was with the way back, even when it opens on load, a tab opened from it starts there, nothing shows until the engine answers and then it opens where it was and one click closes it, a draft this browser kept for a session deleted while it was away still moves when the widget reopens on its quick pane over a connection the host already trusted, and an unnamed one starts over', async () => {
     const user = userEvent.setup()
     const engine = boardEngine()
     const browserTab = BrowserTabId.parse('tab_00000000-0000-4000-8000-000000000001')
@@ -586,92 +557,12 @@ describe('a named widget across a remount', () => {
     expect(await screen.findByRole('tab', {name: 'Shortcuts', selected: true})).toBeVisible()
     cleanup()
 
-    const writtenToSecond = Promise.withResolvers<string>()
-    const second = shellEngine(
-      createFakeEngine({
-        token: 'second-token',
-        handlers: {
-          history: {
-            append: ({commands}) => {
-              writtenToSecond.resolve(JSON.stringify(commands))
-              return 'written'
-            },
-          },
-        },
-      }),
-    )
-    const latestAskedOfThird = Promise.withResolvers<void>()
-    const latestOnThird = Promise.withResolvers<void>()
-    const third = shellEngine(
-      createFakeEngine({
-        token: 'second-token',
-        sessions: [
-          {id: 'ses_newest', title: 'Newest on the third engine'},
-          {id: 'ses_saved', title: 'Left open on the third engine'},
-        ],
-        handlers: {
-          sessions: {
-            resolve: async ({id}) => {
-              if (id === 'ses_newest') {
-                latestAskedOfThird.resolve()
-                await latestOnThird.promise
-              }
-              return {sessionId: id ?? 'ses_newest'}
-            },
-          },
-        },
-      }),
-    )
-    const thirdHistory = createORPCClient<EngineClient>(third.connect({token: 'second-token'}).link).history
-    const seeded = {widget: 'docs', tab: browserTab, writer: crypto.randomUUID()}
-    await thirdHistory.read(seeded)
-    await thirdHistory.append({...seeded, commands: openedOn('/panel/ses_saved?open=true'), truncate: true})
-    const secondAsked = Promise.withResolvers<void>()
-    const secondToken = Promise.withResolvers<string>()
-    const widget = await mountShell({
-      engine,
-      browserTab,
-      navigation: {widget: 'docs'},
-      rebinds: [second, third],
-      engineToken: () => {
-        secondAsked.resolve()
-        return secondToken.promise
-      },
-      settings: {defaultOpen: true},
-    })
+    await mountShell({engine, browserTab, navigation: {widget: 'docs'}, settings: {defaultOpen: true}})
     expect(await screen.findByRole('tab', {name: 'Shortcuts', selected: true})).toBeVisible()
     const {sessionId} = await createORPCClient<EngineClient>(engine.connect().link).sessions.resolve({})
     expect((await browserTabsOnceCounted(engine, sessionId, 1)).tabs[0]?.id).toBe(browserTab)
     await pressSettings(user, 'page')
     expect(await screen.findByRole('tab', {name: 'Board', selected: true})).toBeVisible()
-    const rebinding = widget.engine.rebind({apiBase: second.apiBase})
-    expect(screen.getByRole('dialog', {name: 'conciv chat agent'})).toBeVisible()
-    await secondAsked.promise
-    expect(screen.getByRole('dialog', {name: 'conciv chat agent'})).toBeVisible()
-    secondToken.resolve('second-token')
-    await rebinding
-    expect(screen.getByRole('dialog', {name: 'conciv chat agent'})).toBeVisible()
-    await pressSettings(user)
-    await pressSettings(user, 'page')
-    expect(await screen.findByRole('textbox', {name: 'Message the conciv agent'})).toBeVisible()
-    expect(screen.queryByRole('tab', {name: 'Board', selected: true})).not.toBeInTheDocument()
-    expect(await writtenToSecond.promise).not.toContain(sessionId)
-    const secondSessions = await createORPCClient<EngineClient>(
-      second.connect({token: 'second-token'}).link,
-    ).sessions.list()
-    expect(secondSessions.sessions.map((session) => session.id)).not.toContain(sessionId)
-    const rebindingThird = widget.engine.rebind({apiBase: third.apiBase})
-    await latestAskedOfThird.promise
-    expect(
-      await screen.findByRole('button', {name: 'Session options', description: 'Left open on the third engine'}),
-    ).toBeVisible()
-    latestOnThird.resolve()
-    await rebindingThird
-    expect(
-      await screen.findByRole('button', {name: 'Session options', description: 'Left open on the third engine'}),
-    ).toBeVisible()
-    const savedOnThird = await thirdHistory.read({widget: 'docs', tab: browserTab, writer: crypto.randomUUID()})
-    expect(JSON.stringify(savedOnThird.commands)).toContain('ses_saved')
     cleanup()
 
     await mountShell({engine, browserTab, navigation: {widget: 'docs'}})

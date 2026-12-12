@@ -5,11 +5,6 @@
 export interface Engine {
   readonly $$type: '@conciv/Engine';
 }
-export interface EngineDefinition {
-  rebind(_: {
-    apiBase: string;
-  }): Promise<void>;
-}
 export interface PanelDefinition {
   open(): Promise<void>;
   close(): Promise<void>;
@@ -17,7 +12,6 @@ export interface PanelDefinition {
 }
 export interface WidgetApi {
   panel: PanelDefinition;
-  engine: EngineDefinition;
 }
 // #endregion
 

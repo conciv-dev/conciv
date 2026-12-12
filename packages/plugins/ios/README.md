@@ -32,8 +32,8 @@ plugins: [['@conciv/plugin-ios', {projectRoot: 'ios/PayApp', bundleId: 'dev.conc
   does not support. Its `grabProvider` picks native views through the bridge (`undefined` off the bridge), and
   `apiBase` is the engine api base derived from the native page's location.
 - Side effect: the service's scope owns `window.__concivNative`, the `conciv:panel-toggled` listener and the fibers
-  that follow the bridge; it posts to the app through the handler. The app's `open`, `close` and new api base go to
-  the widget through `rpc('panel')` and `rpc('engine').rebind`, each one Effect step that fails with
+  that follow the bridge; it posts to the app through the handler. The app's `open` and `close` go to
+  the widget through `rpc('panel')`, each one Effect step that fails with
   `WIDGET_COMMAND_FAILED` (logged as a warning when the app asked for it), so a pick closes the panel and waits for
   it to close before it starts. Closing the scope removes all of them.
 - `pnpm --filter @conciv/plugin-ios gen:fixtures` writes the bridge fixtures from `test/fixtures/bridge/bridge.fixtures.ts`
@@ -137,7 +137,7 @@ in any log line.
 
 Same-engine port drift self-heals without relaunch: when the current base stops
 responding, the SDK re-discovers and, if the pairing-file `pid` is unchanged (the same
-engine process), re-sends the handshake so the page rebinds in place. A different `pid`
+engine process), re-sends the handshake at the new base and reloads the page from it. A different `pid`
 is a fresh mount at the new origin.
 
 ## Manual verification protocol
