@@ -144,14 +144,14 @@ Answer permission cards ahead of time, when you already know the answer.
 ```ts twoslash title="vite.config.ts"
 import conciv from '@conciv/it/plugin/vite'
 // ---cut---
-conciv({permission: {page_eval: 'allow'}})
+conciv({permission: {server_restart: 'allow'}})
 ```
 
 `permission` takes three short forms:
 
 - One effect for every action: `'allow'`.
-- One effect per action: `{page_eval: 'deny'}`.
-- One effect per action and resource: `{page_eval: {'document.title': 'allow'}}`.
+- One effect per action: `{server_restart: 'deny'}`.
+- One effect per action and resource: `{server_restart: {vite: 'allow'}}`.
 
 The effect is `allow`, `deny` or `ask`. Learn more in [Agents and permissions](/docs/agents-and-permissions).
 
@@ -162,7 +162,7 @@ Write permission rules in full, as a list.
 ```ts twoslash title="vite.config.ts"
 import conciv from '@conciv/it/plugin/vite'
 // ---cut---
-conciv({permissions: [{action: 'page_eval', resource: '*', effect: 'ask'}]})
+conciv({permissions: [{action: 'skill', resource: '*', effect: 'ask'}]})
 ```
 
 These rules apply after the short forms in `permission`. A saved **Allow always** answer still beats an `ask` rule.

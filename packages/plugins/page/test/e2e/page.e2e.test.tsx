@@ -764,26 +764,6 @@ describe('the page plugin in the widget', () => {
     })
   })
 
-  describe('the agent runs code on the page', () => {
-    test('the eval does not run when the user denies it', async ({createEngine}) => {
-      const user = userEvent.setup()
-      const engine = await openPage(createEngine, {config: {permission: {page_eval: 'ask'}}})
-      await engine.reply(
-        pageCall('c1', 'eval', {code: "document.querySelector('#price').textContent = 'free'"}),
-        TestLLM.text('I left the price alone'),
-      )
-      render(() => <p id="price">12 euros</p>)
-
-      await user.click(await screen.findByRole('button', {name: 'Explain this page'}))
-      const ask = await screen.findByRole('group', {name: 'Permission request'})
-      await user.click(within(ask).getByRole('button', {name: 'Deny'}))
-
-      expect(await screen.findByText('I left the price alone')).toBeVisible()
-      expect(screen.getByText('12 euros')).toBeVisible()
-      expect(await engine.session.tool('page_changes').call({})).toEqual({changes: []})
-    })
-  })
-
   describe('the agent reads the page during a reply', () => {
     test('the thread shows a card for the read and one for the read that failed', async ({createEngine}) => {
       const user = userEvent.setup()
@@ -894,7 +874,7 @@ describe('the page plugin in the widget', () => {
     }) => {
       const user = userEvent.setup()
       const engine = await openPage(createEngine, {
-        config: {plugins: [['conciv.page', {root: '#preview'}]], permission: {page_eval: 'allow'}},
+        config: {plugins: [['conciv.page', {root: '#preview'}]]},
       })
       render(() => (
         <main>

@@ -16,13 +16,8 @@ describe('the agent inspects conciv itself', () => {
     })
     const COMPOSER = {role: 'textbox', name: 'Message the conciv agent'}
     const READ_ONLY = {message: expect.stringContaining("conciv's own UI")}
-    const engine = await openPage(createEngine, {config: {permission: {page_eval: 'ask'}}})
-    await engine.reply(
-      TestLLM.toolCall('c1', 'execute_typescript', {
-        typescriptCode: `return await external_page_eval(${JSON.stringify({code: "document.querySelector('#price').textContent = 'free'"})})`,
-      }),
-      TestLLM.text('I left the price alone'),
-    )
+    const engine = await openPage(createEngine, {config: {permission: {skill: {conciv: 'ask'}}}})
+    await engine.reply(TestLLM.toolCall('c1', 'skill', {id: 'conciv'}), TestLLM.text('I did not load the conciv skill'))
     render(() => <p id="price">12 euros</p>)
     expect(await screen.findByRole('button', {name: 'Send message'})).toBeVisible()
 
@@ -49,7 +44,7 @@ describe('the agent inspects conciv itself', () => {
     await expect.element(page.getByRole('dialog', {name: 'Connection', exact: true})).not.toBeInTheDocument()
     await expect.element(page.getByRole('button', {name: 'Connection', exact: true})).toHaveFocus()
 
-    await user.type(screen.getByRole('textbox', {name: 'Message the conciv agent'}), 'Change the price')
+    await user.type(screen.getByRole('textbox', {name: 'Message the conciv agent'}), 'Load the conciv skill')
     await user.click(await screen.findByRole('button', {name: 'Send message'}))
     const ask = await screen.findByRole('group', {name: 'Permission request'})
     const on = SnapshotSchema.parse(await engine.session.tool('page_snapshot').call({}))
@@ -63,7 +58,6 @@ describe('the agent inspects conciv itself', () => {
 
     expect(within(ask).getByRole('button', {name: 'Deny'})).toBeVisible()
     await user.click(within(ask).getByRole('button', {name: 'Deny'}))
-    expect(await screen.findByText('I left the price alone')).toBeVisible()
-    expect(screen.getByText('12 euros')).toBeVisible()
+    expect(await screen.findByText('I did not load the conciv skill')).toBeVisible()
   })
 })
