@@ -17,10 +17,10 @@ export type CollapsibleCardProps = {
   class?: string
 }
 
-const TRIGGER_ROW = `group w-full text-start leading-trace-gutter color-muted cursor-pointer select-none transition-colors ease-out focus-ring-inset`
-const TRIGGER = `${CARD_HEADER_ROW} ${TRIGGER_ROW} duration-140 hover:bg-active`
-const TRIGGER_TERMINAL = `${TERMINAL_HEADER} ${TRIGGER_ROW} duration-140 hover:bg-hover`
-const TRIGGER_FLUSH = `${CARD_HEADER_ROW} ${TRIGGER_ROW} duration-200 hover:bg-active`
+const TRIGGER_ROW = `group w-full text-start leading-trace-gutter color-muted cursor-pointer select-none transition-colors duration-140 ease-out focus-ring-inset`
+const TRIGGER = `${CARD_HEADER_ROW} ${TRIGGER_ROW} hover:bg-active`
+const TRIGGER_TERMINAL = `${TERMINAL_HEADER} ${TRIGGER_ROW} hover:bg-hover`
+const TRIGGER_FLUSH = `${CARD_HEADER_ROW} ${TRIGGER_ROW} hover:bg-active`
 const CHEVRON = `inline-flex shrink-0 color-faint ${INDICATOR_TURN}`
 const BODY = 'px-3 py-1.5 text-sm color-muted'
 const BODY_TERMINAL = 'px-3 py-2.5 text-sm color-muted'
