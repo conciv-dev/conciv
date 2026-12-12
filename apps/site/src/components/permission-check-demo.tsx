@@ -176,7 +176,7 @@ function RulesPane({current, step}: {current: Case; step: number}) {
           current.effect === 'ask' && decided ? 'opacity-100' : 'opacity-0',
         )}
       >
-        <span className="truncate text-sm">Run JavaScript in the page</span>
+        <span className="truncate text-sm">Restart the dev server</span>
         <span className="flex shrink-0 gap-1.5">
           <Button variant="outline" size="xs" tabIndex={-1}>
             Deny

@@ -16,7 +16,7 @@ import conciv from '@conciv/it/plugin/vite'
 export default defineConfig({
   plugins: [
     conciv({
-      permission: {skill: 'ask'}, // <- asks before the agent loads a skill
+      permission: {skill: 'ask'}, // <- asks before the agent loads a skill; an open tab still allows the page skill
       permissions: [
         {action: 'server_restart', resource: '*', effect: 'deny'}, // <- never restarts the dev server
       ],
