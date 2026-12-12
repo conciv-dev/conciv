@@ -1,7 +1,13 @@
 import {Context, type Effect, type Scope, type Stream} from 'effect'
 import type {EvlogError} from 'evlog'
 import type {SessionId} from '@conciv/types/chat-types'
-import type {BrowserTab, BrowserTabOpen, BrowserTabList, BrowserTabsChange} from '@conciv/protocol/schema/browser-tab'
+import type {
+  BrowserTab,
+  BrowserTabId,
+  BrowserTabOpen,
+  BrowserTabList,
+  BrowserTabsChange,
+} from '@conciv/protocol/schema/browser-tab'
 
 export type Outcome = 'closed' | 'replaced'
 
@@ -17,6 +23,10 @@ export interface Interface {
   readonly list: (sessionId: SessionId) => Effect.Effect<BrowserTabList>
   readonly resolve: (sessionId: SessionId, tabId?: string) => Effect.Effect<BrowserTab, EvlogError>
   readonly sessions: () => Effect.Effect<SessionId[]>
+  readonly owner: (tabId: BrowserTabId) => Effect.Effect<{sessionId: SessionId; open: boolean} | undefined>
+  readonly rows: (
+    closed: number,
+  ) => Effect.Effect<ReadonlyArray<{sessionId: SessionId; open: boolean; tab: BrowserTab}>>
   readonly changes: Stream.Stream<BrowserTabsChange>
 }
 

@@ -195,6 +195,42 @@ export const layer = Layer.effect(
           .pipe(Effect.orDie)
         return rows.map((row) => row.sessionId)
       }),
+      owner: Effect.fn('Tab.owner')(function* (tabId) {
+        const [row] = yield* db
+          .select({sessionId: TabTable.session_id, open: TabTable.open})
+          .from(TabTable)
+          .where(eq(TabTable.id, tabId))
+          .all()
+          .pipe(Effect.orDie)
+        return row
+      }),
+      rows: Effect.fn('Tab.rows')(function* (closed) {
+        const open = yield* db
+          .select()
+          .from(TabTable)
+          .where(eq(TabTable.open, true))
+          .orderBy(desc(TabTable.updated_at))
+          .all()
+          .pipe(Effect.orDie)
+        const shut =
+          closed === 0
+            ? []
+            : yield* db
+                .select()
+                .from(TabTable)
+                .where(eq(TabTable.open, false))
+                .orderBy(desc(TabTable.updated_at))
+                .limit(closed)
+                .all()
+                .pipe(Effect.orDie)
+        const [last] = open.toSorted(byLastFocused)
+        const focusedTabId = last === undefined || last.focused_at === null ? null : last.id
+        return [...open.toSorted(byServing), ...shut].map((row) => ({
+          sessionId: row.session_id,
+          open: row.open,
+          tab: readTab(row, focusedTabId),
+        }))
+      }),
       changes: SubscriptionRef.changes(version).pipe(Stream.map((current) => ({version: current}))),
     })
   }),
