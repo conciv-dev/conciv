@@ -62,7 +62,7 @@ import {leaveScreen} from '../lib/leave-screen.js'
 import {latestSettingsExitLink} from '../lib/view-link.js'
 import {sessionPickerSearchSchema} from '../lib/session-search-schemas.js'
 import {PanelChromeContext} from '../app/panel-chrome.js'
-import {applySchemeClass, applySkinClass, createHostTheme, themeClasses} from '../lib/color-scheme.js'
+import {applySchemeClass, applySkin, createHostTheme} from '../lib/color-scheme.js'
 import {createPreferences} from '../settings/create-preferences.js'
 import {DialogProvider} from '@internal/frontend-app-api/plugin/dialog-stack'
 import {PluginAttachment, PluginRoot} from '../runtime/plugin/root.js'
@@ -215,7 +215,7 @@ function AppRoot() {
     const node = app.environment.rootNode
     if (!(node instanceof ShadowRoot)) return
     applySchemeClass(node.host, theme().scheme)
-    applySkinClass(node.host, theme().skin)
+    applySkin(node.host, theme().skin)
   })
 
   createEffect(() => {
@@ -550,7 +550,8 @@ function RootChrome(props: {
 
   return (
     <div
-      class={themeClasses(theme())}
+      class={theme().scheme}
+      data-theme={theme().skin}
       data-chat-width={preferences.stored().chatWidth}
       ref={(el) => (rootEl = el)}
       onKeyDown={onKeyDown}

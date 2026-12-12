@@ -1,5 +1,5 @@
 import type {Preview} from 'storybook-solidjs-vite'
-import {withThemeByClassName} from '@storybook/addon-themes'
+import {withThemeByClassName, withThemeByDataAttribute} from '@storybook/addon-themes'
 import {trackFocusVisible} from '@zag-js/focus-visible'
 import './storybook.css'
 import 'virtual:uno.css'
@@ -18,9 +18,20 @@ const preview: Preview = {
         light: 'light',
         dark: 'dark',
         system: '',
-        'light terminal': 'light chat-skin-terminal',
-        'dark terminal': 'dark chat-skin-terminal',
-        'system terminal': 'chat-skin-terminal',
+        'light terminal': 'light',
+        'dark terminal': 'dark',
+        'system terminal': '',
+      },
+      defaultTheme: 'dark',
+    }),
+    withThemeByDataAttribute({
+      themes: {
+        light: 'conciv',
+        dark: 'conciv',
+        system: 'conciv',
+        'light terminal': 'terminal',
+        'dark terminal': 'terminal',
+        'system terminal': 'terminal',
       },
       defaultTheme: 'dark',
     }),

@@ -1,8 +1,6 @@
 import {neutralColors, shadows, statusColors, statusTextColors, theme} from '@internal/uno-preset/theme'
-import {SKIN_ANCHOR_DOCS, TEXT_STEP_DOCS} from '../skin-contract.js'
-import {TOKENS} from '../tokens.js'
 
-export type TokenRow = {name: string; value: string; description: string | undefined; group: string | undefined}
+export type TokenRow = {name: string; value: string}
 
 export type ColorRow = TokenRow & {utility: string}
 
@@ -10,17 +8,10 @@ export type ColorGroup = {utility: string; rows: ColorRow[]}
 
 export type StatusRow = {status: string; cells: ColorRow[]}
 
-const DOCS: Record<string, {description: string}> = {...TOKENS, ...TEXT_STEP_DOCS}
-
-const ANCHORS: Record<string, {group: string}> = SKIN_ANCHOR_DOCS
-
-const VARIABLE = /^var\(--(?<name>[\w-]+)\)$/
 const BOX_SHADOW = /^\[box-shadow:(?<value>.+)\]$/
 
 function toRow(name: string, value: string): TokenRow {
-  const variable = VARIABLE.exec(value)?.groups?.name
-  if (variable === undefined) return {name, value, description: undefined, group: undefined}
-  return {name, value, description: DOCS[variable]?.description, group: ANCHORS[variable]?.group}
+  return {name, value}
 }
 
 function toRows(values: Record<string, string>, utility: string): TokenRow[] {

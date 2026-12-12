@@ -8,13 +8,13 @@ Source of the conciv SolidJS design system. Most files wrap `@ark-ui/solid` prim
 
 - `ui-kit-system.tsx` (export `.`): the entry.
 - One file per component, each with its `*.stories.tsx`; most wrap an `@ark-ui/solid` part with the preset's classes and default positioning.
-- Skins and tokens: `tokens.ts`, `derived-tokens.ts`, `skin-contract.ts`, `skins.ts`, `skin-conciv.ts`, `skin-terminal.ts`; `tokens.css` is generated from them by `src/scripts`.
+- Skins and tokens: `tokens.css` holds every token, written by hand: the defaults on `:root`, `:host` and `[data-theme=conciv]`, a skin's overrides under `[data-theme=<name>]`; `skins.ts` lists each skin's name, label and description.
 - Helpers: `clipboard.ts`, `autosize.ts`, `motion.ts`, `realm.ts` (DOM realms and shadow roots), `storage.ts` (localStorage), `resize.ts`, `native-focus.tsx`.
 - `HoverCard` (`hover-card.tsx`): compound parts around Ark's hover card, Ark's names: `Root` (Ark's machine props; `openDelay` 0, `closeDelay` 120, `bottom-start` placement by default), `Trigger` (Ark's `value`; several triggers share the one card), `Content` (positioner included; `aria-label` and `role` pass through) and `Context` (Ark's, for `triggerValue`, `setTriggerValue` and `setOpen`).
 
 ## Invariants
 
-- The color token set is closed. Use only the tokens in the token table (`../docs/plugin-tokens.md`). Do not add, rename, split or remove a token, or define a local color (`--my-color`, `color-mix()` of your own, a hex value, a `/NN` transparency) without the maintainer's explicit OK in the conversation. If no token fits, stop and ask; never invent one. The preset knows no other color, its blocklist refuses `$` shorthand, `/NN` transparency and palette colors, and `conciv/no-color-literal` refuses color literals outside the token sources.
+- The color token set is closed. Use only the tokens in the token table (`tokens.css`). Do not add, rename, split or remove a token, or define a local color (`--my-color`, `color-mix()` of your own, a hex value, a `/NN` transparency) without the maintainer's explicit OK in the conversation. If no token fits, stop and ask; never invent one. The preset knows no other color, its blocklist refuses `$` shorthand, `/NN` transparency and palette colors, and `conciv/no-color-literal` refuses color literals outside the token sources.
 - `Dialog` takes exactly one of `title` or `label` (`DialogName` union), is always `modal`, and closes on Escape or outside click only when `dismissable`. Its backdrop and positioner portal into the environment's shadow root (or the document body), so a dialog opened inside a transformed or clipped ancestor such as a virtualized thread row still covers the viewport.
 - `Button` defaults `type` to `'button'` (`button.tsx`).
 - `FloatingPanel` (`floating-panel.tsx`) owns its machine through `useMachine` with `@zag-js/floating-panel` and renders Ark's `RootProvider`; `useFloatingPanel` returns the connected api for a caller that renders only some parts (`FloatingPanel.RootProvider` with the parts it needs). The agent key is `setOpen`, `setSize`, `setPosition`, `minimize`, `maximize`, `restore`, and `size` is a held key (`agent/primitives.ts`), so `onSizeChange` gets the change details with its `source` (`agent` for an agent call) and `onSizeChangeEnd` is the commit. Resize triggers are invisible hit areas, 8 px on a side and 14 px on a corner, sized by `data-axis-*`.
@@ -23,7 +23,7 @@ Source of the conciv SolidJS design system. Most files wrap `@ark-ui/solid` prim
 - `createClipboardCopy` returns to `'idle'` after `resetMs` (default `RESET_MS` 2000); its status signal uses `equals: false`, and synchronous throws from `writeText` become `'failed'` (`clipboard.ts`).
 - `fitHeight` clamps to `rowHeight * [minRows, maxRows]` and sets `overflowY: 'auto'` only above max; `TextArea` refits in the next animation frame when `createResizeObserver` reports a new size (`text-field.tsx`). `TextArea` calls `onHeightChange` only when the height changes.
 - `Loader` always forces `value={null}`; `Loader.Root` pads itself with `p-8` unless `bare` is set, since a caller padding class is not sure to win over it (`loader.tsx`).
-- Every skin defines all `SKIN_SCHEME_ANCHORS` and `SKIN_SCALAR_ANCHORS` (`SkinColorPairs`, `SkinScalars` record types), and `SKIN_ANCHOR_DOCS` covers every `SkinAnchorName` (`skin-contract.ts`). `isSkinName` accepts only keys of `SKINS`.
+- `isSkinName` accepts only keys of `SKINS`.
 - `createFrameLoop` clamps frame delta to [1/240s, 1/20s]; `springSettled` uses precision 0.001 (`motion.ts`).
 - `prefersReducedMotion` (`motion.ts`, exported through `ui-kit-system.tsx`) is the widget's reactive read of `REDUCED_MOTION_QUERY` (`@internal/uno-preset/media`, inlined into the build as a devDependency); frontend-defaults' panel motion skips its transitions on it.
 - `createResizable` clamps to `[min, max()]`, ignores non-finite or below-min stored values, starts drags only on button 0, and calls `onCollapse` below `collapseAt` (`resize.ts`). `readStorage` / `writeStorage` swallow storage errors; `writeStorage` removes the key for null/undefined.
@@ -36,7 +36,6 @@ Source of the conciv SolidJS design system. Most files wrap `@ark-ui/solid` prim
 - `ZoomableImage` shows the error fallback only for the failed `src` (`failed`).
 - `HoverCard`: the content box takes its children's size: they sit in an `absolute w-max` body whose border box a `ResizeObserver` measures into `--card-width` / `--card-height`, so a caller sizes the card with a child, not with `Content`'s `class`. Moving to another trigger while the card is open keeps it open and glides it there, as the title bar mockup's `show()` does: the positioner transitions `transform` and the box `width` / `height` over 300 ms `power3.out`, and the body fades from 0.2 to 1 over 180 ms `power1.out`; none of it when the card opens from closed (the kit's `anim-popup-in`) or under reduced motion. A tap opens a card through `Context`: `setTriggerValue(value)` then `setOpen(true)`, since zag's hover card ignores touch. The agent `OPEN` guard is the one the single-trigger card had.
 - Wrappers append the caller's `class` after defaults, and caller `positioning` overrides defaults (Menu, Popover, Select).
-- `tokens.css` is generated by `gen:tokens` and checked by `gen:check` (`src/scripts/generated-outputs.ts`).
 
 ## Side Effects
 

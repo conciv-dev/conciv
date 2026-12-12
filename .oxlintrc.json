@@ -53,8 +53,7 @@
           "packages/cli/src/run.ts",
           "packages/frontend-plugin-api/src/internal.ts",
           "packages/log/src/client/widget-log.ts",
-          "packages/skills/src/cli.ts",
-          "packages/ui-kit-system/src/scripts/**"
+          "packages/skills/src/cli.ts"
         ],
         "browserFiles": [
           "packages/client/**",
@@ -922,19 +921,7 @@
             "tokens": ["packages/ui-kit-system/src/tokens.css", "packages/ui-kit-chat/src/theme/tokens.css"],
             "allow": [
               {
-                "file": "packages/ui-kit-system/src/skin-*.ts",
-                "reason": "the token sources: they define the values the closed set names"
-              },
-              {
-                "file": "packages/ui-kit-system/src/derived-tokens.ts",
-                "reason": "the token sources: they define the values the closed set names"
-              },
-              {
                 "file": "packages/ui-kit-system/src/tokens.css",
-                "reason": "the token sources: they define the values the closed set names"
-              },
-              {
-                "file": "packages/ui-kit-system/src/scripts/**",
                 "reason": "the token sources: they define the values the closed set names"
               },
               {

@@ -1,6 +1,6 @@
 import {createRoot, For, type Accessor} from 'solid-js'
 import {PLUGIN_OVERLAY_ATTR} from '@conciv/types/ui-types'
-import {themeClasses, type HostTheme} from '../../lib/color-scheme'
+import type {HostTheme} from '../../lib/color-scheme'
 import {createStyleSheet} from '@internal/frontend-app-api/lib/style-sheet'
 import {widgetSheet} from '../../lib/widget-styles'
 import {WIDGET_LAYER} from '../../lib/widget-layer'
@@ -21,8 +21,8 @@ export function mountOverlay(
   pluginStyles: Accessor<readonly string[]>,
 ): {readonly element: HTMLElement; dispose(): void} {
   return createRoot((disposeRoot) => {
-    const host = <div class={themeClasses(theme())} />
-    const element = <div class={`font-sans color-base ${themeClasses(theme())}`} />
+    const host = <div class={theme().scheme} data-theme={theme().skin} />
+    const element = <div class={`font-sans color-base ${theme().scheme}`} data-theme={theme().skin} />
 
     if (!(host instanceof HTMLElement)) throw widgetPluginErrors.OVERLAY_NOT_RENDERED({part: 'host'})
     if (!(element instanceof HTMLElement)) throw widgetPluginErrors.OVERLAY_NOT_RENDERED({part: 'element'})

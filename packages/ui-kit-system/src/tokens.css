@@ -3,11 +3,9 @@
   color-scheme: light dark;
 }
 
-:host,
 :root,
-:host(.chat-skin-conciv),
-:root.chat-skin-conciv,
-.chat-skin-conciv {
+:host,
+[data-theme='conciv'] {
   --chat-canvas: light-dark(#fffdfd, #1c1515);
   --chat-surface: light-dark(#fcf6f6, #1c1515);
   --chat-raised: light-dark(oklch(0.978 0.006 21.1 / 0.97), oklch(0.205 0.012 21.1 / 0.97));
@@ -30,7 +28,8 @@
   --radius-lg: 8px;
   --radius-xl: 12px;
   --radius-pill: 999px;
-  --font-sans: 'Source Sans 3', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-sans:
+    'Source Sans 3', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
   --font-display: 'Archivo', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
@@ -44,9 +43,8 @@
   --chat-warn-text: light-dark(#7d5500, #e4b750);
 }
 
-:host(.chat-skin-terminal),
-:root.chat-skin-terminal,
-.chat-skin-terminal {
+[data-theme='terminal'],
+:host([data-theme='terminal']) {
   --chat-canvas: light-dark(#fbfaf6, #070908);
   --chat-surface: light-dark(#f4f2ec, #0e1110);
   --chat-raised: light-dark(rgba(244, 242, 236, 0.97), rgba(14, 17, 16, 0.97));
@@ -70,10 +68,8 @@
   --radius-xl: 3px;
   --radius-pill: 2px;
   --font-sans: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
-  --font-mono: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
   --font-display: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
   --ease-out: cubic-bezier(0.2, 0, 0, 1);
-  --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
   --ease-expo: cubic-bezier(0.12, 0.9, 0.1, 1);
   --shadow-sm: 0 1px 2px light-dark(rgba(20, 24, 22, 0.28), rgba(0, 0, 0, 0.7));
   --shadow-lg: 0 10px 30px light-dark(rgba(20, 24, 22, 0.24), rgba(0, 0, 0, 0.72));
@@ -83,23 +79,39 @@
   --chat-warn-text: light-dark(#7c5600, #d4ac52);
 }
 
-:host,
 :root,
-:host(.chat-skin-conciv),
-:root.chat-skin-conciv,
-.chat-skin-conciv,
-:host(.chat-skin-terminal),
-:root.chat-skin-terminal,
-.chat-skin-terminal {
+:host,
+[data-theme] {
   --chat-fill: color-mix(in oklch, var(--chat-text) 6%, transparent);
   --chat-fill-strong: color-mix(in oklch, var(--chat-text) 11%, transparent);
-  --chat-border: light-dark(color-mix(in oklch, var(--chat-text) 23.5%, transparent), color-mix(in oklch, var(--chat-text) 19.5%, transparent));
-  --chat-border-strong: light-dark(color-mix(in oklch, var(--chat-text) 38.5%, transparent), color-mix(in oklch, var(--chat-text) 31.5%, transparent));
-  --chat-border-control: light-dark(color-mix(in oklch, var(--chat-text) 48.5%, transparent), color-mix(in oklch, var(--chat-text) 41%, transparent));
-  --chat-accent-hover: light-dark(color-mix(in oklch, var(--chat-accent), black 30%), color-mix(in oklch, var(--chat-accent), white 30%));
-  --chat-danger-hover: light-dark(color-mix(in oklch, var(--chat-danger), black 30%), color-mix(in oklch, var(--chat-danger), white 30%));
-  --chat-success-hover: light-dark(color-mix(in oklch, var(--chat-success), black 30%), color-mix(in oklch, var(--chat-success), white 30%));
-  --chat-warn-hover: light-dark(color-mix(in oklch, var(--chat-warn), black 30%), color-mix(in oklch, var(--chat-warn), white 30%));
+  --chat-border: light-dark(
+    color-mix(in oklch, var(--chat-text) 23.5%, transparent),
+    color-mix(in oklch, var(--chat-text) 19.5%, transparent)
+  );
+  --chat-border-strong: light-dark(
+    color-mix(in oklch, var(--chat-text) 38.5%, transparent),
+    color-mix(in oklch, var(--chat-text) 31.5%, transparent)
+  );
+  --chat-border-control: light-dark(
+    color-mix(in oklch, var(--chat-text) 48.5%, transparent),
+    color-mix(in oklch, var(--chat-text) 41%, transparent)
+  );
+  --chat-accent-hover: light-dark(
+    color-mix(in oklch, var(--chat-accent), black 30%),
+    color-mix(in oklch, var(--chat-accent), white 30%)
+  );
+  --chat-danger-hover: light-dark(
+    color-mix(in oklch, var(--chat-danger), black 30%),
+    color-mix(in oklch, var(--chat-danger), white 30%)
+  );
+  --chat-success-hover: light-dark(
+    color-mix(in oklch, var(--chat-success), black 30%),
+    color-mix(in oklch, var(--chat-success), white 30%)
+  );
+  --chat-warn-hover: light-dark(
+    color-mix(in oklch, var(--chat-warn), black 30%),
+    color-mix(in oklch, var(--chat-warn), white 30%)
+  );
   --chat-accent-soft: color-mix(in oklch, var(--chat-accent) 12%, transparent);
   --chat-danger-soft: color-mix(in oklch, var(--chat-danger) 12%, transparent);
   --chat-success-soft: color-mix(in oklch, var(--chat-success) 12%, transparent);

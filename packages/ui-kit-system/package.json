@@ -19,7 +19,6 @@
   },
   "files": [
     "dist",
-    "docs",
     "src/host.css",
     "src/tokens.css"
   ],
@@ -43,9 +42,7 @@
     "access": "public"
   },
   "scripts": {
-    "gen:tokens": "node src/scripts/gen-tokens.ts",
-    "gen:check": "node src/scripts/check-tokens.ts",
-    "build": "pnpm gen:tokens && tsdown",
+    "build": "tsdown",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "publint": "publint",
     "attw": "attw --pack . --profile esm-only --exclude-entrypoints tokens.css host.css",
@@ -55,7 +52,6 @@
     "@ark-ui/solid": "catalog:",
     "@conciv/errors": "workspace:^",
     "@conciv/protocol": "workspace:^",
-    "@conciv/types": "workspace:^",
     "@solid-primitives/clipboard": "^1.6.6",
     "@solid-primitives/event-listener": "catalog:",
     "@solid-primitives/keyed": "catalog:",

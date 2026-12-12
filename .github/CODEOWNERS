@@ -9,8 +9,7 @@
 /pnpm-lock.yaml          @omridevk
 
 # The closed color token set.
-/packages/ui-kit-system/src/skin-*.ts                @omridevk
-/packages/ui-kit-system/src/derived-tokens.ts        @omridevk
+/packages/ui-kit-system/src/tokens.css              @omridevk
 /packages/uno-preset/src/colors.ts                   @omridevk
 /packages/uno-preset/src/blocklist.ts                @omridevk
 /packages/ui-kit-chat/src/theme/tokens.css           @omridevk

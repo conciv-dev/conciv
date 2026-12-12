@@ -34,13 +34,14 @@ const CARD = 'flex flex-col gap-3 p-3 rounded-lg border border-base text-chat-sm
 
 const MOTION_SAMPLE = 'size-6 rounded-sm bg-primary transition-transform motion-safe:group-hover:translate-x-12'
 
-const RootClass = createContext<{className: string}>({className: ''})
+const RootClass = createContext<{theme: string}>({theme: ''})
 
 export function TokenTheme(props: {children: JSX.Element}) {
   const root = document.documentElement
-  const [html, setHtml] = createStore({className: root.className})
-  createMutationObserver(root, {attributes: true, attributeFilter: ['class']}, () =>
-    setHtml('className', root.className),
+  const theme = () => `${root.className} ${root.dataset.theme ?? ''}`
+  const [html, setHtml] = createStore({theme: theme()})
+  createMutationObserver(root, {attributes: true, attributeFilter: ['class', 'data-theme']}, () =>
+    setHtml('theme', theme()),
   )
   return <RootClass.Provider value={html}>{props.children}</RootClass.Provider>
 }
@@ -59,7 +60,7 @@ const COLOR_LOOKS: Record<string, ColorLooks> = {
       property: 'color',
       class: 'h-16 grid overflow-hidden rounded-sm border border-base text-chat-xl',
       content: (token) =>
-        token.group === 'status' ? (
+        token.name === 'color-inverted' ? (
           <span class="bg-primary flex items-center justify-center">Aa</span>
         ) : (
           <span class="bg-base flex items-center justify-center">Aa</span>
@@ -79,7 +80,7 @@ function createLiveSample(props: SampleProps) {
   const mounted = createIsMounted()
   const root = useContext(RootClass)
   const value = createMemo(
-    on([() => root.className, mounted], ([, isMounted]) => {
+    on([() => root.theme, mounted], ([, isMounted]) => {
       if (!isMounted || !element) return props.token.value
       const computed = getComputedStyle(element).getPropertyValue(props.look.property)
       return props.look.format ? props.look.format(computed) : computed
@@ -92,18 +93,6 @@ function createLiveSample(props: SampleProps) {
     </div>
   )
   return {sample, value}
-}
-
-function splitCodeSpans(text: string | undefined): {text: string; code: boolean}[] {
-  return (text ?? '').split('`').map((part, index) => ({text: part, code: index % 2 === 1}))
-}
-
-function Description(props: {text: string | undefined}) {
-  return (
-    <For each={splitCodeSpans(props.text)}>
-      {(part) => (part.code ? <code class="color-base font-mono">{part.text}</code> : part.text)}
-    </For>
-  )
 }
 
 function CopyClass(props: {name: string}) {
@@ -124,11 +113,6 @@ function TokenCard(props: SampleProps) {
         </div>
         <CopyClass name={props.token.name} />
       </div>
-      <Show when={props.token.description}>
-        <p class="text-chat-xs color-muted">
-          <Description text={props.token.description} />
-        </p>
-      </Show>
     </div>
   )
 }
@@ -198,18 +182,13 @@ function StatusMatrix() {
   )
 }
 
-function TokenRowView(props: SampleProps & {described: boolean}) {
+function TokenRowView(props: SampleProps) {
   const live = createLiveSample(props)
   return (
     <tr class="group">
       <td class={CELL}>{live.sample}</td>
       <td class={`${CELL} color-base font-mono`}>{props.token.name}</td>
       <td class={`${CELL} color-muted font-mono break-words`}>{live.value()}</td>
-      <Show when={props.described}>
-        <td class={`${CELL} color-muted`}>
-          <Description text={props.token.description} />
-        </td>
-      </Show>
       <td class={CELL}>
         <CopyClass name={props.token.name} />
       </td>
@@ -218,16 +197,12 @@ function TokenRowView(props: SampleProps & {described: boolean}) {
 }
 
 function TokenTable(props: {tokens: TokenRow[]; look: Look}) {
-  const described = createMemo(() => props.tokens.some((token) => token.description !== undefined))
   return (
     <table class="text-chat-sm color-base text-left w-full border-collapse table-fixed">
       <colgroup>
         <col class="w-20" />
         <col class="w-56" />
-        <Show when={described()} fallback={<col />}>
-          <col class="w-60" />
-          <col />
-        </Show>
+        <col />
         <col class="w-10" />
       </colgroup>
       <thead>
@@ -241,20 +216,13 @@ function TokenTable(props: {tokens: TokenRow[]; look: Look}) {
           <th scope="col" class="font-medium py-2 pr-3">
             Value
           </th>
-          <Show when={described()}>
-            <th scope="col" class="font-medium py-2 pr-3">
-              Used for
-            </th>
-          </Show>
           <th scope="col" class="font-medium py-2 pr-3">
             <span class="sr-only">Copy</span>
           </th>
         </tr>
       </thead>
       <tbody>
-        <For each={props.tokens}>
-          {(token) => <TokenRowView token={token} look={props.look} described={described()} />}
-        </For>
+        <For each={props.tokens}>{(token) => <TokenRowView token={token} look={props.look} />}</For>
       </tbody>
     </table>
   )

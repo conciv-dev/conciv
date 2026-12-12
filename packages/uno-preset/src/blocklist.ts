@@ -20,8 +20,7 @@ export const blocklist: BlocklistRule[] = [
   [
     (raw) => TRANSPARENCY.test(raw),
     {
-      message:
-        'no one-off transparency: use a -soft token from the closed set (packages/ui-kit-system/docs/plugin-tokens.md)',
+      message: 'no one-off transparency: use a -soft token from the closed set (packages/ui-kit-system/src/tokens.css)',
     },
   ],
   [

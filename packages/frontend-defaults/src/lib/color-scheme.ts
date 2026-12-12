@@ -2,7 +2,7 @@ import {useLog} from '@conciv/frontend-plugin-api/host'
 import {createEffect, createMemo, type Accessor} from 'solid-js'
 import {createStore} from 'solid-js/store'
 import {createMutationObserver} from '@solid-primitives/mutation-observer'
-import {DEFAULT_SKIN_NAME, SKIN_NAMES, isSkinName, skinClassName, type SkinName} from '@conciv/ui-kit-system'
+import {DEFAULT_SKIN_NAME, isSkinName, type SkinName} from '@conciv/ui-kit-system'
 import {createPrefersDark} from '@solid-primitives/media'
 
 type ColorScheme = 'light' | 'dark'
@@ -74,15 +74,8 @@ export function applySchemeClass(element: Element, scheme: ColorScheme): void {
   element.classList.toggle('light', scheme === 'light')
 }
 
-export function applySkinClass(element: Element, skin: SkinName): void {
-  for (const name of SKIN_NAMES) {
-    element.classList.toggle(skinClassName(name), name !== DEFAULT_SKIN_NAME && name === skin)
-  }
-}
-
-export function themeClasses(theme: HostTheme): string {
-  if (theme.skin === DEFAULT_SKIN_NAME) return theme.scheme
-  return `${theme.scheme} ${skinClassName(theme.skin)}`
+export function applySkin(element: Element, skin: SkinName): void {
+  element.setAttribute('data-theme', skin)
 }
 
 export function createHostTheme(mountHost: Element | undefined, choice: Accessor<ThemeChoice>): Accessor<HostTheme> {
