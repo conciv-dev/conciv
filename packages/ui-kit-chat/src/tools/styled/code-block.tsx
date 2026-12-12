@@ -68,9 +68,10 @@ const EXPAND_BUTTON = 'tabular-nums'
 const EXPAND_ICON = 'size-3.5'
 const HEADER_ROW_FOLD = 'peer box-border flex items-center min-w-0 pad-optical-1.5 text-xs leading-4'
 const HEADER_ROW = `${HEADER_ROW_FOLD} border-b border-base`
-const HEADER_TEXT: Record<CodeBlockTone, string> = {
-  normal: 'text-cap-box flex-1 min-w-0 text-xs leading-4 font-mono color-muted',
-  error: 'text-cap-box flex-1 min-w-0 text-xs leading-4 font-mono color-error',
+const HEADER_TEXT = 'text-cap-box flex-1 min-w-0 text-xs leading-4 font-mono'
+const HEADER_TONE: Record<CodeBlockTone, string> = {
+  normal: 'color-muted',
+  error: 'color-error',
 }
 const TITLE_ROW = 'flex flex-1 min-w-0 items-center gap-1.5 color-faint'
 const TITLE_TRIGGER = `group/row ${TITLE_ROW} self-stretch text-start cursor-pointer select-none ${FOCUS_INSET}`
@@ -88,7 +89,7 @@ const CODE_TEXT_SIZE = {
 }
 
 const CAP: Record<'headed' | 'plain', Record<TraceClampSize, string>> = {
-  headed: {default: '[max-height:calc(2.5rem_+_11lh)]', tall: '[max-height:calc(2.5rem_+_17lh)]'},
+  headed: {default: 'max-h-[calc(2.5rem+11lh)]', tall: 'max-h-[calc(2.5rem+17lh)]'},
   plain: {default: 'max-h-11lh', tall: 'max-h-17lh'},
 }
 
@@ -257,19 +258,20 @@ export function CodeBlockHeader(props: {children: JSX.Element}): JSX.Element {
 
 export function CodeBlockTitle(props: {icon?: JSX.Element; children: string}): JSX.Element {
   const block = useCodeBlock()
+  const text = () => `${HEADER_TEXT} ${HEADER_TONE[block.tone()]}`
   return (
     <Show
       when={block.collapsed()}
       fallback={
         <span class={TITLE_ROW}>
           {props.icon}
-          <TruncatedText class={HEADER_TEXT[block.tone()]} text={props.children} />
+          <TruncatedText class={text()} text={props.children} />
         </span>
       }
     >
       <Collapsible.Trigger class={TITLE_TRIGGER}>
         {props.icon}
-        <TruncatedText class={HEADER_TEXT[block.tone()]} text={props.children} />
+        <TruncatedText class={text()} text={props.children} />
         <FoldIndicator />
       </Collapsible.Trigger>
     </Show>

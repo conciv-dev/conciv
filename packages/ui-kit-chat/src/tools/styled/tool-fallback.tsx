@@ -9,8 +9,8 @@ import {Permission, usePermission} from '../primitives/permission.js'
 import {StatusVisual} from '../primitives/status-visual.js'
 import {formatDuration, resultText} from '../primitives/tool-util.js'
 import {OUTCOME_LABEL, OUTCOME_TONE} from '../primitives/tool-presentation.js'
-import {QUIET_TEXT, SHIMMER} from '../../styled/classes.js'
-import {QUIET_MICROLABEL, TRACE_MICROLABEL} from '../../styled/trace/trace-row.js'
+import {CHEVRON_TURN, QUIET_TEXT, SHIMMER} from '../../styled/classes.js'
+import {QUIET_MICROLABEL, TRACE_META, TRACE_MICROLABEL} from '../../styled/trace/trace-row.js'
 import {ActionRow, ActionButton} from './action-row.js'
 import {ShapedText} from './shaped-content.js'
 import {useEmbeddedCard} from './card-chrome.js'
@@ -32,7 +32,6 @@ function FallbackRoot(props: {children: JSX.Element}): JSX.Element {
 
 const TOOL_NAME = 'color-base font-mono'
 const TRIGGER_SUBTITLE = 'text-cap-box color-faint min-w-0 truncate leading-none'
-const TRIGGER_ARGS = 'text-cap-box color-faint text-xs min-w-0 truncate leading-none font-mono'
 
 function Trigger(): JSX.Element {
   const tool = useToolFallback()
@@ -56,17 +55,11 @@ function Trigger(): JSX.Element {
         <Show when={headline().subtitle}>
           {(subtitle) => <TruncatedText class={TRIGGER_SUBTITLE} text={subtitle()} />}
         </Show>
-        <Show when={headline().args.join(' ')}>{(args) => <TruncatedText class={TRIGGER_ARGS} text={args()} />}</Show>
+        <Show when={headline().args.join(' ')}>{(args) => <TruncatedText class={TRACE_META} text={args()} />}</Show>
         <Show when={tool.durationMs()}>
-          {(ms) => (
-            <span class="text-cap-box text-xs color-faint leading-normal tabular-nums">{formatDuration(ms())}</span>
-          )}
+          {(ms) => <span class={`text-cap-box tabular-nums ${QUIET_TEXT}`}>{formatDuration(ms())}</span>}
         </Show>
-        <ChevronDown
-          size={16}
-          class="color-faint shrink-0 transition-transform duration-150 ease-out group-data-open:rotate-0 group-data-closed:-rotate-90"
-          aria-hidden="true"
-        />
+        <ChevronDown size={16} class={`color-faint shrink-0 ${CHEVRON_TURN}`} aria-hidden="true" />
       </Collapsible.Trigger>
     </Show>
   )

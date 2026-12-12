@@ -46,7 +46,7 @@ import {ToolCallCard} from '../tools/styled/tool-call-card.js'
 import {Group} from './group.js'
 import {toolFallbackCardView} from '../tools/styled/tool-fallback.js'
 import {Markdown} from './markdown.js'
-import {FOCUS_INSET, SHIMMER, SPIN} from './classes.js'
+import {CHEVRON_TURN, FOCUS_INSET, SHIMMER, SPIN} from './classes.js'
 
 type ActivityConfig = {
   tools: () => ToolCardEntry[]
@@ -120,9 +120,9 @@ function stepGlyph(status: ToolStatus): JSX.Element {
   )
 }
 
-const STEP_TRIGGER = `group flex w-full items-center pad-optical-1.25 rounded-sm text-xs color-muted cursor-pointer select-none hover:bg-active ${FOCUS_INSET}`
-const STEP_CHEVRON =
-  'size-3 shrink-0 ml-auto opacity-0 group-hover:opacity-100 transition-transform duration-150 ease-out group-data-open:opacity-100 group-data-closed:-rotate-90'
+const ROW_TRIGGER = `group flex w-full items-center text-xs color-muted cursor-pointer select-none hover:bg-active ${FOCUS_INSET}`
+const STEP_TRIGGER = `${ROW_TRIGGER} pad-optical-1.25 rounded-sm`
+const STEP_CHEVRON = `size-3 shrink-0 ml-auto opacity-0 group-hover:opacity-100 group-data-open:opacity-100 ${CHEVRON_TURN}`
 
 function asThinking(part: ChatPart | undefined): Extract<ChatPart, {type: 'thinking'}> | null {
   return part?.type === 'thinking' && part.content.trim().length > 0 ? part : null
@@ -206,12 +206,11 @@ function ThinkingStep(props: {part: Extract<ChatPart, {type: 'thinking'}>}): JSX
   )
 }
 
-const GROUP_TRIGGER = `group flex w-full items-center pad-optical-1.25 rounded-sm text-xs color-muted cursor-pointer select-none box-border bg-hover border border-solid border-base hover:bg-active ${FOCUS_INSET}`
-const GROUP_CHEVRON =
-  'size-3 shrink-0 ml-auto transition-transform duration-150 ease-out group-data-closed:-rotate-90 group-data-open:rotate-0'
+const GROUP_TRIGGER = `${STEP_TRIGGER} box-border bg-hover border border-solid border-base`
+const GROUP_CHEVRON = `size-3 shrink-0 ml-auto ${CHEVRON_TURN}`
 
 const SUB_GROUP_ROOT = 'w-full rounded-sm border border-base bg-hover overflow-hidden'
-const SUB_GROUP_TRIGGER = `group w-full flex items-center pad-optical-2.75 text-xs color-muted cursor-pointer select-none font-medium hover:bg-active ${FOCUS_INSET}`
+const SUB_GROUP_TRIGGER = `${ROW_TRIGGER} pad-optical-2.75 font-medium`
 const SUB_GROUP_BODY = 'flex flex-col gap-2 px-3 py-2.5 border-t border-base'
 
 function stepIndices(turn: Turn, indices: readonly number[]): number[] {
@@ -390,7 +389,7 @@ function Timeline(props: {id?: string; 'aria-label'?: string; class?: string; ch
     <div
       id={props.id}
       aria-label={props['aria-label']}
-      class={`px-2.5 py-2.5 flex flex-1 flex-col-reverse min-h-0 min-w-0 overflow-y-auto ${props.class ?? ''}`}
+      class={`p-2.5 flex flex-1 flex-col-reverse min-h-0 min-w-0 overflow-y-auto ${props.class ?? ''}`}
       role="log"
       aria-live="polite"
     >

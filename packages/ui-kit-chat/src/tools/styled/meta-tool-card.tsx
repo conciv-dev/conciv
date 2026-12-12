@@ -2,6 +2,7 @@ import {Match, Show, Switch, type JSX} from 'solid-js'
 import {z} from 'zod'
 import type {ToolCallPart, ToolResultPart} from '@conciv/types/chat-message-types'
 import type {ToolCardProps, ToolViewCtx, ToolViewError, ToolViewMeta} from '@conciv/types/tool-view-types'
+import {QUIET_TEXT} from '../../styled/classes.js'
 import {parseInput, parseResultPayload, resultText} from '../primitives/tool-util.js'
 import {clip, displayValue} from '../primitives/tool-presentation.js'
 import {namedArgument} from '../primitives/tool-row.js'
@@ -13,13 +14,13 @@ import {CodeBlock, CodeBlockActions, CodeBlockContent, CodeBlockCopyButton} from
 import {ErrorBlock} from './error-block.js'
 
 const SUMMARY = 'color-muted text-xs'
-const HINT = 'color-faint text-xs leading-normal'
+const ICON = 'inline-flex'
 
 const CATEGORY_ACCENT: Record<string, string> = {
-  act: 'inline-flex color-primary',
-  react: 'inline-flex color-base',
+  act: 'color-primary',
+  react: 'color-base',
 }
-const NEUTRAL_ACCENT = 'inline-flex color-faint'
+const NEUTRAL_ACCENT = 'color-faint'
 
 const InputRecord = z.record(z.string(), z.unknown())
 
@@ -152,7 +153,7 @@ export function MetaToolCard(props: ToolCardProps): JSX.Element {
   const ownBody = (): JSX.Element => (
     <>
       <Show when={bodySummary()}>{(summary) => <p class={SUMMARY}>{summary()}</p>}</Show>
-      <Show when={meta()?.hint}>{(hint) => <p class={HINT}>{hint()}</p>}</Show>
+      <Show when={meta()?.hint}>{(hint) => <p class={QUIET_TEXT}>{hint()}</p>}</Show>
       <Show when={errorMessage()}>
         {(message) => <ErrorBlock message={message()} outcome={props.result?.outcome} />}
       </Show>
@@ -168,7 +169,7 @@ export function MetaToolCard(props: ToolCardProps): JSX.Element {
       part={props.part}
       result={props.result}
       durationMs={props.durationMs}
-      iconClass={accent()}
+      iconClass={`${ICON} ${accent()}`}
     >
       {ownBody()}
     </CardShell>

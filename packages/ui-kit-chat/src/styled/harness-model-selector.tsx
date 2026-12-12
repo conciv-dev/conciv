@@ -42,8 +42,9 @@ import {
   type ModelSwitchTarget,
   type OlderModelGroup,
 } from '../primitives/model-selector/model-menu.js'
+import {WORD_IN} from './classes.js'
 
-const MODEL_SELECTOR_TRIGGER = 'text-xs font-sans leading-4 pad-optical-1 max-w-42 min-w-0 shrink gap-1.5 rounded-pill'
+const PILL = 'text-xs font-sans leading-4 pad-optical-1 max-w-42 min-w-0 shrink gap-1.5 rounded-pill'
 
 const MODELS_UNAVAILABLE = 'Couldn’t load models'
 const MODELS_LOADING = 'Loading models'
@@ -79,8 +80,7 @@ const EFFORT_DEFAULT_NAME = 'Default'
 const PROMPT_FONT = 'font-mono text-sm leading-normal'
 const PROMPT_SLOT = 'min-w-0 shrink-4 flex items-center gap-1.5 min-h-7 select-none'
 const PROMPT = `gap-1.5 min-w-0 min-h-7 overflow-hidden px-1.5 rounded-sm hover:bg-active data-open:bg-active ${PROMPT_FONT}`
-const PROMPT_MODEL =
-  'text-cap-box min-w-0 max-w-16 @narrow:max-w-32ch truncate color-faint animate-word-in animate-duration-200 animate-ease-out motion-reduce:animate-none tracking-tighter [word-spacing:-0.3em]'
+const PROMPT_MODEL = `text-cap-box min-w-0 max-w-16 @narrow:max-w-32ch truncate color-faint ${WORD_IN} tracking-tighter [word-spacing:-0.3em]`
 const PROMPT_GLYPH = 'color-primary'
 const PILL_NAME = 'text-cap-box min-w-0 truncate'
 const PILL_STACK = 'grid grid-cols-1 min-w-0'
@@ -487,7 +487,7 @@ export function HarnessModelSelector(props: HarnessModelSelectorProps): JSX.Elem
               {...triggerProps()}
               variant={pill() ? 'outline' : 'plain'}
               size="none"
-              class={pill() ? MODEL_SELECTOR_TRIGGER : PROMPT}
+              class={pill() ? PILL : PROMPT}
               disabled={(props.disabled === true && !failed()) || (pill() && noModels())}
               title={pill() ? pillLabel() : failed() ? MODELS_UNAVAILABLE : shownName()}
               aria-label={pill() ? pillLabel() : failed() ? MODELS_UNAVAILABLE : promptAriaLabel(shownName(), effort())}

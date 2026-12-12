@@ -4,15 +4,12 @@ import Loader from 'lucide-solid/icons/loader'
 import {Collapsible} from '@conciv/ui-kit-system'
 import {createSettleFold} from '../primitives/util/create-settle-fold.js'
 import {useScrollLock} from '../behaviors/use-scroll-lock.js'
-import {SHIMMER, SPIN} from './classes.js'
-
-const ANIMATION_DURATION_MS = 200
+import {CHEVRON_TURN, SHIMMER, SPIN} from './classes.js'
 
 const ROOT = 'flex flex-col min-w-0 w-full'
 const TRIGGER =
   'group flex items-center w-full pad-optical-2.5 text-sm color-muted cursor-pointer select-none bg-hover border border-base rounded-sm transition-colors duration-140 ease-out hover:bg-active focus-ring'
-const CHEVRON =
-  'ml-auto shrink-0 color-faint transition-transform duration-150 ease-out group-data-closed:-rotate-90 group-data-open:rotate-0'
+const CHEVRON = `ml-auto shrink-0 color-faint ${CHEVRON_TURN}`
 
 const PLURAL_RULES = new Intl.PluralRules('en')
 
@@ -52,7 +49,7 @@ function Root(props: GroupRootProps): JSX.Element {
   })
   const open = () => props.open ?? fold.open()
   let rootElement: HTMLDivElement | undefined
-  const lockScroll = useScrollLock(() => rootElement, ANIMATION_DURATION_MS)
+  const lockScroll = useScrollLock(() => rootElement)
   const handleOpenChange = (next: boolean) => {
     lockScroll()
     fold.setOpen(next)

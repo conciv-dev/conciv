@@ -28,7 +28,7 @@ const MARKDOWN_SYNTAX = /[*_~`#>[\]|]|\n\s*\n|(^|\n)\s*([-+]\s|\d+[.)]\s|-{3,})/
 const PARAGRAPH_BREAK = /\n[^\S\n]*\n+/
 const COLLAPSED_TRACE_APPROX_PX = 23
 const COLLAPSED_CARD_APPROX_PX = 32
-const PROMPT_GAP_PX = 6
+const PROBE = 'absolute inset-x-0 top-0 invisible pointer-events-none'
 
 type RowStyle = {
   font: string
@@ -48,6 +48,7 @@ type Metrics = {
   user: RowStyle
   assistant: RowStyle
   turnPadY: number
+  promptGapY: number
   assistantRootY: number
   assistantGapY: number
   assistantActionY: number
@@ -126,7 +127,7 @@ function promptRow(text: string): {row: HTMLDivElement; bubble: HTMLSpanElement;
 function resolveMetrics(viewport: HTMLElement): Metrics {
   const probe = document.createElement('div')
   probe.setAttribute('data-thread-list', '')
-  probe.style.cssText = 'position:absolute;top:0;left:0;right:0;visibility:hidden;pointer-events:none;'
+  probe.className = PROBE
   const column = document.createElement('div')
   column.className = THREAD_COLUMN
   probe.appendChild(column)
@@ -173,6 +174,7 @@ function resolveMetrics(viewport: HTMLElement): Metrics {
     user,
     assistant,
     turnPadY: num(frameStyle.paddingTop) + num(frameStyle.paddingBottom),
+    promptGapY: num(frameStyle.rowGap),
     assistantRootY:
       num(rootStyle.paddingTop) +
       num(rootStyle.paddingBottom) +
@@ -259,7 +261,7 @@ export function createTurnEstimator(
     )
     if (bubbles.length === 0) return undefined
     const height =
-      resolved.turnPadY + bubbles.reduce((sum, bubble) => sum + bubble, 0) + PROMPT_GAP_PX * (bubbles.length - 1)
+      resolved.turnPadY + bubbles.reduce((sum, bubble) => sum + bubble, 0) + resolved.promptGapY * (bubbles.length - 1)
     return {height, exact: bubbles.length === 1}
   }
 

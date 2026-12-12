@@ -1,11 +1,11 @@
 import {splitProps, type JSX} from 'solid-js'
 import ChevronDown from 'lucide-solid/icons/chevron-down'
 import {Collapsible} from '@conciv/ui-kit-system'
+import {CHEVRON_TURN} from '../../styled/classes.js'
 
 const TRIGGER =
   'group w-full flex items-center pad-optical-0 text-start text-xs color-muted rounded-sm cursor-pointer select-none bg-transparent trans-colors hover:color-base focus-ring'
-const CHEVRON =
-  'icon-line shrink-0 color-faint transition-transform duration-150 ease-out group-data-closed:-rotate-90 group-data-open:rotate-0'
+const CHEVRON = `icon-line shrink-0 color-faint ${CHEVRON_TURN}`
 const HEADER_SLOT = 'text-cap-box flex-1 min-w-0'
 const BODY = 'pt-2 text-xs color-muted'
 

@@ -1,10 +1,10 @@
 export const THREAD_COLUMN =
   'w-full [[data-chat-width=wide]_&]:max-w-[62rem] [[data-chat-width=centered]_&]:max-w-[46rem] [[data-chat-width=focused]_&]:max-w-[30.5rem] px-inset'
 
-export const TURN_MEASURE =
+const TURN_MEASURE =
   'w-full max-w-[max(68ch,_86cqi)] [[data-chat-width=wide]_&]:max-w-none [[data-chat-width=centered]_&]:max-w-none [[data-chat-width=focused]_&]:max-w-none'
 
-export const TURN_INDENT = '[[data-thread-list]_&]:ps-trace-gutter'
+const TURN_INDENT = '[[data-thread-list]_&]:ps-trace-gutter'
 
 export const TURN_FRAME = 'flex flex-col gap-1.5'
 

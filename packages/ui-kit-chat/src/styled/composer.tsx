@@ -31,23 +31,23 @@ export type ComposerProps = {
   AttachmentComponent?: Component<{onRemove?: RemoveAttachment}>
 }
 
-const GHOST =
-  'self-start pad-optical-1.25 text-sm svg:icon-line rounded-sm border-none cursor-pointer shrink-0 inline-flex items-center justify-center color-muted bg-transparent trans-colors enabled:hover:bg-active enabled:hover:color-base disabled:opacity-40 disabled:cursor-default'
+const BARE_BUTTON = 'rounded-sm border-none cursor-pointer trans-colors'
+const DIM_DISABLED = 'disabled:opacity-40 disabled:cursor-default'
+const GHOST = `self-start pad-optical-1.25 text-sm svg:icon-line shrink-0 inline-flex items-center justify-center color-muted bg-transparent ${BARE_BUTTON} enabled:hover:bg-active enabled:hover:color-base ${DIM_DISABLED}`
 const INPUT = 'block max-h-30 color-base text-sm leading-normal placeholder:color-faint'
 const GUTTER = 'flex-none select-none font-mono text-sm color-primary'
 const BUSY = 'self-start flex items-center min-h-1lh text-sm leading-normal'
 const ATTACHMENT_LABEL = 'Add an attachment'
 const SEND_LABEL = 'Send message'
 const STOP_LABEL = 'Stop generating'
-const TRAILING_BTN =
-  'flex-none inline-flex items-center pad-optical-1.25 rounded-sm border-none cursor-pointer font-sans text-sm font-medium bg-transparent trans-colors hover:bg-active disabled:opacity-40 disabled:cursor-default'
+const TRAILING_BTN = `flex-none inline-flex items-center pad-optical-1.25 font-sans text-sm font-medium ${BARE_BUTTON} ${DIM_DISABLED}`
+const TRAILING_QUIET = 'bg-transparent hover:bg-active'
 const TRAILING_SEND_ACTIVE = 'color-inverted bg-primary hover:bg-primary-hover'
-const TRAILING_SEND_IDLE = 'color-faint'
-const TRAILING_STOP = 'color-muted'
+const TRAILING_SEND_IDLE = `color-faint ${TRAILING_QUIET}`
+const TRAILING_STOP = `color-muted ${TRAILING_QUIET}`
 const TRAILING_HINT = 'text-cap-box font-mono text-xs leading-normal'
 const QUEUE_ROW = 'flex items-center pad-optical-2 text-xs color-muted not-first:border-t not-first:border-base'
-const QUEUE_ACTION =
-  'focus-ring shrink-0 pad-optical-0.75 rounded-sm bg-transparent border-none cursor-pointer font-medium text-xs leading-normal trans-colors hover:bg-active'
+const QUEUE_ACTION = `focus-ring shrink-0 pad-optical-0.75 font-medium text-xs leading-normal bg-transparent ${BARE_BUTTON} hover:bg-active`
 
 function reportRemoveFailed(error: unknown): void {
   reportError(error)
@@ -156,7 +156,7 @@ export function Composer(props: ComposerProps): JSX.Element {
           )}
         />
       </div>
-      <div class="ps-inset pb-2.25 pe-3 pt-2.25 flex gap-2 min-h-11 items-baseline">
+      <div class="ps-inset py-2.25 pe-3 flex gap-2 min-h-11 items-baseline">
         <Tooltip.Group>
           <span class={GUTTER} aria-hidden="true">
             ❯

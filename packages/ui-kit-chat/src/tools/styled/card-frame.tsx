@@ -7,13 +7,11 @@ import type {ToolStatus} from '../primitives/tool-status.js'
 const FRAME = 'w-full min-w-0 rounded-sm border border-base overflow-hidden'
 const TERMINAL_ICON = 'color-muted inline-flex shrink-0 items-center'
 
-export const HEADER_ROW = 'flex items-center pad-optical-2.5 text-sm'
+export const CARD_HEADER_ROW = 'flex items-center pad-optical-2.5 text-sm'
 
-export const TERMINAL_HEADER = `${HEADER_ROW} border-b border-base`
+export const TERMINAL_HEADER = `${CARD_HEADER_ROW} border-b border-base`
 
-export const TERMINAL_TITLE_TEXT = 'min-w-0 flex-1 truncate text-sm color-muted font-medium'
-
-const TERMINAL_TITLE = `${TERMINAL_TITLE_TEXT} text-cap-box`
+export const TERMINAL_TITLE = 'min-w-0 flex-1 truncate color-muted font-medium text-cap-box'
 
 export function CardFrame(props: {ref?: Ref<HTMLDivElement>; class?: string; children: JSX.Element}): JSX.Element {
   return (

@@ -8,17 +8,18 @@ import {StatusVisual} from '../primitives/status-visual.js'
 import {createSettleFold} from '../../primitives/util/create-settle-fold.js'
 import {QUIET_MICROLABEL} from '../../styled/trace/trace-row.js'
 import {CardHeadline, CARD_HEADLINE_TEXT} from './card-headline.js'
-import {TERMINAL_TITLE_TEXT} from './card-frame.js'
+import {TERMINAL_TITLE} from './card-frame.js'
 import {CollapsibleCard, type CardVariant} from './collapsible-card.js'
 import {publishCardHeader, useEmbeddedCard, useEmbeddedRowLine, useToolCallDuration} from './card-chrome.js'
 import type {EmbeddedCardHeader} from '../primitives/tool-row.js'
 
 const TITLE = `color-base flex-1 min-w-0 truncate ${CARD_HEADLINE_TEXT}`
 const SUBTITLE = `color-faint flex-none min-w-0 max-w-45% truncate ${CARD_HEADLINE_TEXT}`
-const METRIC = `color-faint text-xs flex-none min-w-0 max-w-35% truncate font-mono tabular-nums ${CARD_HEADLINE_TEXT}`
+const META = `color-faint text-xs flex-none min-w-0 truncate font-mono tabular-nums ${CARD_HEADLINE_TEXT}`
+const METRIC = `${META} max-w-35%`
 const EMBEDDED_SUBTITLE = 'cap-text color-faint text-xs min-w-0'
-const TERMINAL_TITLE = `${TERMINAL_TITLE_TEXT} ${CARD_HEADLINE_TEXT}`
-const TERMINAL_META = `flex-none min-w-0 max-w-45% truncate text-xs color-faint font-mono tabular-nums ${CARD_HEADLINE_TEXT}`
+const TERMINAL_HEADLINE_TITLE = `${TERMINAL_TITLE} leading-trace-gutter`
+const TERMINAL_META = `${META} max-w-45%`
 
 function HeadlineText(props: {reveal: boolean; class: string; text: string}): JSX.Element {
   return (
@@ -40,7 +41,7 @@ function TerminalHeaderContent(props: {
     <>
       <span class={QUIET_MICROLABEL}>{props.label}</span>
       <CardHeadline class="flex-1">
-        <HeadlineText reveal={props.reveal} class={TERMINAL_TITLE} text={props.title} />
+        <HeadlineText reveal={props.reveal} class={TERMINAL_HEADLINE_TITLE} text={props.title} />
         <Show when={props.meta}>
           {(meta) => <HeadlineText reveal={props.reveal} class={TERMINAL_META} text={meta()} />}
         </Show>

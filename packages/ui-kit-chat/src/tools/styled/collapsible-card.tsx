@@ -2,9 +2,8 @@ import {Show, splitProps, type JSX} from 'solid-js'
 import ChevronDown from 'lucide-solid/icons/chevron-down'
 import {Collapsible, Tooltip} from '@conciv/ui-kit-system'
 import {useScrollLock} from '../../behaviors/use-scroll-lock.js'
-import {CardFrame, HEADER_ROW, TERMINAL_HEADER} from './card-frame.js'
-
-const ANIMATION_DURATION_MS = 200
+import {FOCUS_INSET, INDICATOR_TURN} from '../../styled/classes.js'
+import {CardFrame, CARD_HEADER_ROW, TERMINAL_HEADER} from './card-frame.js'
 
 export type CardVariant = 'card' | 'terminal'
 
@@ -18,13 +17,11 @@ export type CollapsibleCardProps = {
   class?: string
 }
 
-const TRIGGER_ROW =
-  'w-full text-start leading-trace-gutter color-muted cursor-pointer select-none transition-colors ease-out focus-visible:outline-focus -outline-offset-2'
-const TRIGGER = `group ${HEADER_ROW} ${TRIGGER_ROW} duration-140 hover:bg-active`
-const TRIGGER_TERMINAL = `group ${TERMINAL_HEADER} ${TRIGGER_ROW} duration-140 hover:bg-hover`
-const TRIGGER_FLUSH = `group ${HEADER_ROW} ${TRIGGER_ROW} duration-200 hover:bg-active`
-const CHEVRON =
-  'inline-flex shrink-0 color-faint transition-transform duration-150 ease-out data-closed:-rotate-90 data-open:rotate-0'
+const TRIGGER_ROW = `group w-full text-start leading-trace-gutter color-muted cursor-pointer select-none transition-colors ease-out ${FOCUS_INSET}`
+const TRIGGER = `${CARD_HEADER_ROW} ${TRIGGER_ROW} duration-140 hover:bg-active`
+const TRIGGER_TERMINAL = `${TERMINAL_HEADER} ${TRIGGER_ROW} duration-140 hover:bg-hover`
+const TRIGGER_FLUSH = `${CARD_HEADER_ROW} ${TRIGGER_ROW} duration-200 hover:bg-active`
+const CHEVRON = `inline-flex shrink-0 color-faint ${INDICATOR_TURN}`
 const BODY = 'px-3 py-1.5 text-sm color-muted'
 const BODY_TERMINAL = 'px-3 py-2.5 text-sm color-muted'
 const BODY_FLUSH = 'flex flex-col gap-2.5 p-2.5 text-sm color-muted border-t border-base'
@@ -102,7 +99,7 @@ export function CollapsibleCard(
   const flush = () => local.flush === true
   const variant = (): CardVariant => local.variant ?? 'card'
   let cardEl: HTMLDivElement | undefined
-  const lockScroll = useScrollLock(() => cardEl, ANIMATION_DURATION_MS)
+  const lockScroll = useScrollLock(() => cardEl)
   const handleOpenChange = (open: boolean) => {
     lockScroll()
     local.onOpenChange?.(open)
