@@ -28,6 +28,7 @@ export default defineConfig({
   platform: 'node',
   tsconfig: 'tsconfig.build.json',
   dts: true,
+  exports: true,
   unbundle: true,
   fixedExtension: false,
 })

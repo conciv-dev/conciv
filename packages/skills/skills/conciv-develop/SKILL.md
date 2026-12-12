@@ -50,7 +50,7 @@ The engine part, `Plugin.define` with `setup` (the promise entry), from `apps/ex
 
 ```ts
 import {Plugin, Skill} from '@conciv/backend-plugin-api'
-import {AbsolutePath} from '@conciv/protocol/schema/schema'
+import {AbsolutePath} from '@conciv/protocol/schema'
 import {Deploy} from './rpc.js'
 
 const description = 'Deploy the current branch'
@@ -144,7 +144,7 @@ Call it from a terminal in the project: `conciv plugin call deploy run --data '{
 plugin conciv ships uses it. `Plugin.define({id, effect})` runs `effect(ctx)` in a scope that closes
 when the plugin stops, reloads or is turned off: every tool, skill and RPC handler it registered goes
 with it, and so does a fiber started with `Effect.forkScoped`. The test runner, from
-`packages/plugins/test-runner/src/test-runner.ts:58-77`:
+`packages/plugins/test-runner/src/index.ts:58-77`:
 
 ```ts
 export default Plugin.define<RunnerServices>({
@@ -344,8 +344,8 @@ job (`apps/site/content/docs/plugins/guides/testing.mdx`). Test the engine part 
 
 ## Publishing
 
-Export `.` and `./server` (the engine part), `./rpc` and `./plugin-experimental` (the `.cjs`), as the
-test runner does (`packages/plugins/test-runner/package.json`). The test runner builds with
+Export `.` (the engine part; the engine also looks for a `./server` export first), `./rpc` and
+`./plugin-experimental` (the `.cjs`), as the test runner does (`packages/plugins/test-runner/package.json`). The test runner builds with
 `tsdown && vite build`: `tsdown.config.ts` builds the engine part and the bundle's types, then `vite.config.ts`
 builds the `./plugin-experimental` bundle with `experimental()`. `@conciv/backend-plugin-api` and
 `@conciv/frontend-plugin-api` are peer dependencies (and dev dependencies); `effect`, `zod` and
@@ -371,7 +371,7 @@ builds the `./plugin-experimental` bundle with `experimental()`. `@conciv/backen
 - `packages/backend-plugin-api/package.json`
 - `packages/backend-plugin-api/src/host.ts`
 - `packages/backend-plugin-api/src/effect/plugin.ts`
-- `packages/backend-plugin-api/src/promise/promise.ts`
+- `packages/backend-plugin-api/src/index.ts`
 - `packages/backend-app-api/src/core/config/plugin/source.ts`
 - `packages/backend-app-api/src/core/plugin/supervisor.ts`
 - `packages/backend-app-api/src/core/tool.ts`
@@ -383,7 +383,7 @@ builds the `./plugin-experimental` bundle with `experimental()`. `@conciv/backen
 - `packages/frontend-plugin-api/src/reactive.ts`
 - `packages/frontend-plugin-api/src/vite.ts`
 - `packages/frontend-plugin-api/src/modules.ts`
-- `packages/backend-test-utils/src/backend-test-utils.ts`
+- `packages/backend-test-utils/src/index.ts`
 - `packages/engine-kit/src/plugin-directory.ts`
 - `apps/examples/tanstack-start/conciv/plugins/deploy/index.ts`
 - `apps/examples/tanstack-start/conciv/plugins/deploy/rpc.ts`
@@ -391,7 +391,7 @@ builds the `./plugin-experimental` bundle with `experimental()`. `@conciv/backen
 - `apps/examples/tanstack-start/conciv/plugins/deploy/vite.config.ts`
 - `apps/examples/tanstack-start/conciv/README.md`
 - `packages/plugins/test-runner/package.json`
-- `packages/plugins/test-runner/src/test-runner.ts`
+- `packages/plugins/test-runner/src/index.ts`
 - `packages/plugins/test-runner/src/rpc.ts`
 - `packages/plugins/test-runner/src/follow.ts`
 - `packages/plugins/test-runner/test/it/tools.it.test.ts`

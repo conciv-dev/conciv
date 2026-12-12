@@ -28,4 +28,5 @@
   `homepage: https://conciv.dev` + a `repository` block with its `directory` (matches every public manifest).
 - Before opening a release PR: `pnpm typecheck && pnpm build && pnpm test`, run
   `pnpm exec fallow audit --changed-since main --format json` and fix anything INTRODUCED (see the fallow
-  section). `pnpm release:check` (build + publint + attw) mirrors the CI validate step locally.
+  section). `pnpm release:check` (build + publint + attw) mirrors the CI validate step locally. CI's `repo-checks`
+  job runs the same publint and attw on every PR.

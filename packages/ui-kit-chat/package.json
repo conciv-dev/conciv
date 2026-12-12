@@ -100,6 +100,7 @@
     "storybook": "catalog:",
     "storybook-solidjs-vite": "catalog:",
     "tsdown": "catalog:",
+    "tsnapi": "catalog:",
     "typescript": "catalog:",
     "unocss": "catalog:",
     "vite": "catalog:",

@@ -8,7 +8,7 @@ import type {Plugin, Rolldown, ViteDevServer} from 'vite'
 import {crawlFrameworkPkgs} from 'vitefu'
 import {readPackageJSON} from 'pkg-types'
 import {concivStateDir, createConcivStateDir} from '@conciv/home/state-dir'
-import type {Engine} from '@conciv/backend/start'
+import type {Engine} from '@conciv/backend'
 import type {ConcivConfig, ConcivSettingsInit} from '@conciv/types/config-types'
 import {installConcivBinShim} from './bin-shim.js'
 import {htmlTags, makeWidgetInject, type Middleware} from './widget-middleware.js'
@@ -21,7 +21,7 @@ import {
   resolveWidgetModule,
 } from './widget-module.js'
 import {makeOpenInEditor} from './open-editor.js'
-import {makeViteBridge} from './vite-bridge.js'
+import {makeViteBridge} from '../vite-bridge.js'
 import {createShutdownTracker, install as installShutdownDeadline, type ShutdownTracker} from './shutdown-deadline.js'
 import type {Builtins} from './boot.js'
 import {addSourceToJsx} from '@tanstack/devtools-bundler-core'
@@ -231,7 +231,7 @@ async function bootEngine(
   agentPath: string,
   widgetPageDir: string | undefined,
 ): Promise<Engine> {
-  const {start} = await import('@conciv/backend/start')
+  const {start} = await import('@conciv/backend')
   const engine = await start({
     options,
     root: server.config.root,

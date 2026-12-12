@@ -6,6 +6,7 @@
     "**/build/**",
     "**/.turbo/**",
     "**/*.d.ts",
+    "**/__snapshots__/**",
     "**/*.generated.ts",
     "**/routeTree.gen.ts",
     "apps/examples/**",

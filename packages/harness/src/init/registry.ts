@@ -1,5 +1,5 @@
 import type {HarnessInitContribution, InitHarnessId} from '@conciv/types/harness-types'
-import {claudeInit} from './claude/init.js'
+import {claudeInit} from './claude.js'
 import {CONCIV_MCP_SERVER} from './claude/names.js'
 
 const piInit: HarnessInitContribution<'pi'> = {

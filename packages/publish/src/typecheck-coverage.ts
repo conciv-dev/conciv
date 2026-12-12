@@ -6,7 +6,7 @@ import {z} from 'zod'
 import {COMPILER_LIMIT, findOwner, mapInChunks, readWorkspacePackages, type WorkspacePackage} from './workspace.ts'
 import {causeFrom, publishErrors} from './errors/errors.ts'
 
-const TYPESCRIPT_PATHSPECS = ['*.ts', '*.tsx', '*.mts', '*.cts']
+const TYPESCRIPT_PATHSPECS = ['*.ts', '*.tsx', '*.mts', '*.cts', ':(exclude,glob)**/__snapshots__/**']
 const PRESET_PREFIX = '@internal/tsconfig/'
 const PRESET_OWNED_KEYS = ['include', 'exclude', 'files']
 const OFF_PRESET_PACKAGES = [

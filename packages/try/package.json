@@ -26,10 +26,8 @@
     "./dist/bin.js"
   ],
   "exports": {
-    ".": {
-      "types": "./dist/connect.d.ts",
-      "import": "./dist/connect.js"
-    }
+    ".": "./dist/index.js",
+    "./package.json": "./package.json"
   },
   "publishConfig": {
     "access": "public"
@@ -58,6 +56,7 @@
     "@internal/vitest-config": "workspace:*",
     "@types/node": "catalog:",
     "tsdown": "catalog:",
+    "tsnapi": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:",
     "vitest": "catalog:"

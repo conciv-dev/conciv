@@ -1,5 +1,5 @@
 import {Schema} from 'effect'
-import {AbsolutePath} from '@conciv/protocol/schema/schema'
+import {AbsolutePath} from '@conciv/protocol/schema'
 import {ProjectId} from '@conciv/protocol/schema/project-id'
 
 export const Id = ProjectId

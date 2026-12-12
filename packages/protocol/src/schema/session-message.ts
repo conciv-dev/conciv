@@ -1,6 +1,6 @@
 import {Schema} from 'effect'
 import type {Maker} from './identifier.js'
-import {statics} from './schema.js'
+import {statics} from '../schema.js'
 
 export const Id = Schema.String.check(Schema.isStartingWith('msg_')).pipe(
   Schema.brand('Session.Message.ID'),

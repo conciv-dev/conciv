@@ -6,7 +6,7 @@ Wraps the TanStack harness text adapters (Claude Code, Codex, opencode, ACP) beh
 
 ## Invariants
 
-- The custom-stream adapter (`DelegatingTextAdapter` behind `makeTextAdapter`, the one class in the repo, which the library's typing forces) always rejects structured output with `harness '<name>' does not support structured output` (`adapters.ts`).
+- The custom-stream adapter (`DelegatingTextAdapter` behind `makeTextAdapter`, the one class in the repo, which the library's typing forces) always rejects structured output with `harness '<name>' does not support structured output` (`../adapters.ts`).
 
 ## Side Effects
 

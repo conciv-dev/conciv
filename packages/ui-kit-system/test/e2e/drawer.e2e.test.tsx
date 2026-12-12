@@ -2,7 +2,7 @@ import {render} from '@solidjs/testing-library'
 import {createSignal} from 'solid-js'
 import {describe, expect, test} from 'vitest'
 import {page, userEvent} from 'vitest/browser'
-import {Drawer} from '../../src/ui-kit-system.js'
+import {Drawer} from '../../src/index.js'
 import {mountWithAgent} from '../utils/agent.js'
 
 describe('an agent opens a drawer', () => {

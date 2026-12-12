@@ -1,5 +1,5 @@
 import type {RegisteredErrorCatalogs} from 'evlog'
-import type {} from '../../src/errors.js'
+import type {} from '../../src/index.js'
 
 type ReservedParam = 'message' | 'status' | 'why' | 'fix' | 'link' | 'cause' | 'internal'
 

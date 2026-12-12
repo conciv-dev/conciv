@@ -4,7 +4,7 @@ import {ephemeral, inventory} from './event.js'
 import * as Form from './form.js'
 import type {Maker} from './identifier.js'
 import {IntegrationId, IntegrationMethodId} from './integration-id.js'
-import {optional, statics} from './schema.js'
+import {optional, statics} from '../schema.js'
 
 export const Id = IntegrationId
 export type Id = typeof Id.Type

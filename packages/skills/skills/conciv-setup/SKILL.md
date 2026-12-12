@@ -12,7 +12,7 @@ metadata:
 conciv is a dev-only chat widget plus an engine that lets a coding agent read and act on the running
 app. An app installs one package, `@conciv/it`, as a dev dependency. It is a bundler plugin that starts
 the engine AND puts the widget on the page, on Vite, Next.js, webpack and Rspack. Its Rollup and esbuild
-entries exist but do nothing (`packages/unplugin/src/unplugin.ts:158-159`,
+entries exist but do nothing (`packages/unplugin/src/index.ts:158-159`,
 `apps/site/content/docs/bundlers/index.mdx`).
 
 The fastest path is `npx @conciv/cli@latest init` in the app's folder: it finds the framework, installs
@@ -20,7 +20,7 @@ The fastest path is `npx @conciv/cli@latest init` in the app's folder: it finds 
 
 conciv runs in the dev server only. The Vite plugin applies to `vite dev` alone (`apply: 'serve'`,
 `packages/unplugin/src/core/vite.ts:314`). webpack and Rspack do nothing in a `production` mode build,
-and an unset `mode` counts as production (`packages/unplugin/src/unplugin.ts:132`). Next.js starts no
+and an unset `mode` counts as production (`packages/unplugin/src/index.ts:132`). Next.js starts no
 engine in production (`packages/unplugin/src/core/nextjs.ts:137`). `enabled: false` turns it off
 everywhere (default `true`, `packages/backend-defaults/src/engine/config.ts:86`).
 
@@ -89,7 +89,7 @@ module.exports = {
 
 Set `mode: 'development'` (or pass `--mode development`). In any mode but production the plugin writes
 `.conciv/widget-client.<port>.gen.js` and adds it as an entry of every chunk, then starts the engine on
-the compiler's first watch run (`packages/unplugin/src/unplugin.ts:131-150`). A one-off build starts no
+the compiler's first watch run (`packages/unplugin/src/index.ts:131-150`). A one-off build starts no
 engine. Rspack is the same with `@conciv/it/plugin/rspack`.
 
 ## Placing the widget yourself
@@ -118,7 +118,7 @@ render(
 )
 ```
 
-`ConcivWidget`'s props are `ConcivInit` (`packages/react/src/react.ts:6`): `plugins`, `settings`,
+`ConcivWidget`'s props are `ConcivInit` (`packages/react/src/index.ts:6`): `plugins`, `settings`,
 `apiBase`, `grabProvider`, `engineToken`. Pass `apiBase` when the engine is not on the page's origin, as
 the Next.js component host does (`e2e/nextjs-component/app/conciv-widget-client.tsx:7-10`).
 
@@ -141,7 +141,7 @@ widget this way (`apps/site/src/lib/mount-live-widget.ts:66`).
 
 `@conciv/react`'s `ConcivWidget` is the reference wrapper: it creates the handle in an effect, mounts it
 on its own div, unmounts in the effect's cleanup, and makes a new handle only when its config changes
-(`packages/react/src/react.ts:14-36`).
+(`packages/react/src/index.ts:14-36`).
 
 ## Connecting a harness
 
@@ -149,7 +149,7 @@ on its own div, unmounts in the effect's cleanup, and makes a new handle only wh
 `gemini-cli` or `pi` (`apps/site/content/docs/reference/configuration.mdx`). The CLI must be on the `PATH` of the
 shell that starts the dev server, and logged in. `pi` has no chat today: its `chatConfig` always ends
 the run with `pi is not installed or not yet supported` (`unsupportedChatConfig`,
-`packages/harness/src/pi/pi.ts:9-16`, wired at `packages/harness/src/pi/pi.ts:36`).
+`packages/harness/src/pi.ts:9-16`, wired at `packages/harness/src/pi.ts:36`).
 
 ```ts
 conciv({harness: 'codex'})
@@ -204,15 +204,15 @@ conciv({widget: {modal: false}})
 
 - `packages/app/src/mount.ts`
 - `packages/app/package.json`
-- `packages/react/src/react.ts`
+- `packages/react/src/index.ts`
 - `packages/it/package.json`
 - `packages/it/README.md`
-- `packages/unplugin/src/unplugin.ts`
+- `packages/unplugin/src/index.ts`
 - `packages/unplugin/src/core/vite.ts`
 - `packages/unplugin/src/core/nextjs.ts`
 - `packages/backend-defaults/src/engine/config.ts`
 - `packages/types/src/config-types.ts`
-- `packages/harness/src/pi/pi.ts`
+- `packages/harness/src/pi.ts`
 - `packages/cli/src/hub.ts`
 - `e2e/vite-solid-component/src/vite-solid-component.tsx`
 - `e2e/nextjs-component/app/conciv-widget-client.tsx`

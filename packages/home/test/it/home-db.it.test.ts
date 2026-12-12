@@ -5,7 +5,7 @@ import {DatabaseSync} from 'node:sqlite'
 import {promisify} from 'node:util'
 import {describe, expect, it} from 'vitest'
 import {tempDir} from '@internal/vitest-config/temp-dir'
-import {isHomeFolderRefused, listEngines, prepareHome, registerEngine, withHomeDb} from '../../src/home.js'
+import {isHomeFolderRefused, listEngines, prepareHome, registerEngine, withHomeDb} from '../../src/index.js'
 
 describe('home folder', () => {
   it('prepareHome refuses a symlink, a file or a folder another user owns, and makes a new home folder private with its database and lock files readable by the owner only', async () => {

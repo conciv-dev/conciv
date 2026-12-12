@@ -1,5 +1,5 @@
 import type {SessionId} from '@conciv/types/chat-types'
-import type {ChatPlane} from '../../backend-defaults.js'
+import type {ChatPlane} from '../../index.js'
 import {sessionRunEvent, type ChatEvent} from '@conciv/types/chat-event-types'
 import type {EngineRuntime} from '../lib/logging.js'
 import type {SessionPrimitives} from './primitives.js'

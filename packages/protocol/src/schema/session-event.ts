@@ -1,5 +1,5 @@
 import {Schema} from 'effect'
-import {optional} from './schema.js'
+import {optional} from '../schema.js'
 import * as EventDefinition from './event.js'
 import * as Instruction from './instruction.js'
 import {SessionId} from './session-id.js'
