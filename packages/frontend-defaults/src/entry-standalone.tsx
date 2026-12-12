@@ -1,6 +1,4 @@
 import {render} from 'solid-js/web'
-import {Deferred} from 'effect'
-import type {WidgetApi} from '@conciv/protocol/widget'
 import {ConcivApp, createBrowserEngine, openBrowserDraftStore} from './frontend-defaults.js'
 import {readSettingsInit} from './data/settings.js'
 
@@ -17,7 +15,7 @@ function start(root: HTMLElement): void {
           root: document,
           settings: readSettingsInit(params.get('settings') ?? ''),
           draftStore: openBrowserDraftStore,
-          widget: Deferred.makeUnsafe<WidgetApi>(),
+          element: root,
         }}
       />
     ),

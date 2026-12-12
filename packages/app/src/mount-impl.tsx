@@ -2,8 +2,6 @@ import {untrack} from 'solid-js'
 import {render} from 'solid-js/web'
 import {makeEventListener} from '@solid-primitives/event-listener'
 import {createMemoryHistory} from '@tanstack/solid-router'
-import type {Deferred} from 'effect'
-import type {WidgetApi} from '@conciv/protocol/widget'
 import {
   ConcivApp,
   WIDGET_LAYER,
@@ -155,7 +153,7 @@ function mountEngine(init: ConcivInit): MountEngine {
   })
 }
 
-export function mountImpl(init: ConcivInit, el: HTMLElement, widget: Deferred.Deferred<WidgetApi>): () => void {
+export function mountImpl(init: ConcivInit, el: HTMLElement): () => void {
   const hostRouter = window.__TSR_ROUTER__
   const settings = init.settings ?? metaSettings()
   const engine = mountEngine(init)
@@ -175,7 +173,7 @@ export function mountImpl(init: ConcivInit, el: HTMLElement, widget: Deferred.De
     grabProvider: init.grabProvider,
     loginCode: init.loginCode,
     logRedact: init.logRedact,
-    widget,
+    element: el,
     timings: init.timings,
     draftStore: openBrowserDraftStore,
   }

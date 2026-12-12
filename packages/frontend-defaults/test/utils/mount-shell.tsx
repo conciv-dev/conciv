@@ -1,8 +1,6 @@
 import {render} from '@solidjs/testing-library'
 import {createStore} from 'solid-js/store'
 import {onTestFinished} from 'vitest'
-import {Deferred, Effect} from 'effect'
-import type {WidgetApi} from '@conciv/protocol/widget'
 import {createMemoryHistory, type RouterHistory} from '@tanstack/solid-router'
 import {createFakeEngine, type FakeEngine} from '@internal/test-utils'
 import type {ConcivSettingsInit} from '@conciv/types/config-types'
@@ -136,9 +134,9 @@ function shellEntry(plugin: ShellPlugin): Entry {
   return {...declarations, id: plugin.id, windowEntry: setup && (async () => ({default: setup}))}
 }
 
-export async function mountShell(options: MountShellOptions): Promise<WidgetApi> {
+export function mountShell(options: MountShellOptions): HTMLElement {
   forgetPlace()
-  const widget = Deferred.makeUnsafe<WidgetApi>()
+  const container = document.createElement('div')
   const plugins = options.plugins ?? []
   const builtins = plugins.filter((plugin) => plugin.builtin === true)
   const binding = shellBinding(options)
@@ -158,9 +156,8 @@ export async function mountShell(options: MountShellOptions): Promise<WidgetApi>
     timings: TIMINGS,
     draftStore: () => options.drafts ?? memoryDrafts(),
     loginCode: options.loginCode,
-    widget,
+    element: container,
   }
-  const container = document.createElement('div')
   container.setAttribute('data-conciv-root', '')
   container.style.position = 'fixed'
   container.style.inset = '0'
@@ -169,7 +166,7 @@ export async function mountShell(options: MountShellOptions): Promise<WidgetApi>
   document.body.append(container)
   onTestFinished(() => container.remove())
   render(() => <ConcivApp platform={platform} />, {container})
-  return Effect.runPromise(Deferred.await(widget))
+  return container
 }
 
 const QUICK_HEIGHT_KEY = 'conciv-qt-height'

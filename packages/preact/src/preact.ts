@@ -53,10 +53,9 @@ export function ConcivWidget(props: ConcivWidgetProps): JSX.Element {
       setPortals((current) => [...current, portal])
       return () => setPortals((current) => current.filter((entry) => entry !== portal))
     })
-    const handle = createConciv(config.init)
-    handle.mount(host).catch(reportError)
+    const conciv = createConciv(host, config.init)
     return () => {
-      handle.unmount()
+      conciv.unmount()
       stopListening()
     }
   }, [host, config])

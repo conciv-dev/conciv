@@ -8,7 +8,7 @@ export function logWidgetFailure(error: unknown): void {
 
 async function mountWidget(logRedact: boolean, loginCode: string | undefined): Promise<void> {
   const {mountConciv} = await import('@conciv/app')
-  await mountConciv({logRedact, loginCode})
+  mountConciv({logRedact, loginCode})
 }
 
 export function isEnginePort(port: number): boolean {

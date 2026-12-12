@@ -531,7 +531,7 @@ describe('where the app opens', () => {
     )
     const asked = Promise.withResolvers<void>()
     const secondToken = Promise.withResolvers<string>()
-    const widget = await mountShell({
+    const widget = mountShell({
       engine,
       rebinds: [second],
       engineToken: () => {
@@ -547,12 +547,9 @@ describe('where the app opens', () => {
       screen.queryByRole('button', {name: 'Session options', description: 'Plan the release'}),
     ).not.toBeInTheDocument()
 
-    const rebinding = widget.engine.rebind({apiBase: second.apiBase})
-    expect(await Promise.race([rebinding.then(() => 'rebound'), asked.promise.then(() => 'asked for a token')])).toBe(
-      'asked for a token',
-    )
+    widget.dispatchEvent(new CustomEvent('conciv:engine', {detail: {apiBase: second.apiBase}}))
+    await asked.promise
     secondToken.resolve('second-token')
-    await rebinding
     await user.click(
       await screen.findByRole('button', {name: 'Session options', description: 'Work on the second engine'}),
     )
@@ -632,7 +629,7 @@ describe('a named widget across a remount', () => {
     const secondAsked = Promise.withResolvers<void>()
     const secondToken = Promise.withResolvers<string>()
     sessionStorage.setItem('conciv-tab-id:docs', browserTab)
-    const widget = await mountShell({
+    const widget = mountShell({
       engine,
       navigation: {widget: 'docs'},
       rebinds: [second, third],
@@ -647,13 +644,12 @@ describe('a named widget across a remount', () => {
     expect((await browserTabsOnceCounted(engine, sessionId, 1)).tabs[0]?.id).toBe(browserTab)
     await pressSettings(user, 'page')
     expect(await screen.findByRole('tab', {name: 'Board', selected: true})).toBeVisible()
-    const rebinding = widget.engine.rebind({apiBase: second.apiBase})
+    widget.dispatchEvent(new CustomEvent('conciv:engine', {detail: {apiBase: second.apiBase}}))
     expect(screen.getByRole('dialog', {name: 'conciv chat agent'})).toBeVisible()
     await secondAsked.promise
     expect(screen.getByRole('dialog', {name: 'conciv chat agent'})).toBeVisible()
     secondToken.resolve('second-token')
-    await rebinding
-    expect(screen.getByRole('dialog', {name: 'conciv chat agent'})).toBeVisible()
+    await expect.element(page.getByRole('dialog', {name: 'conciv chat agent'})).toBeVisible()
     await pressSettings(user)
     await pressSettings(user, 'page')
     expect(await screen.findByRole('textbox', {name: 'Message the conciv agent'})).toBeVisible()
@@ -663,13 +659,12 @@ describe('a named widget across a remount', () => {
       second.connect({token: 'second-token'}).link,
     ).sessions.list()
     expect(secondSessions.sessions.map((session) => session.id)).not.toContain(sessionId)
-    const rebindingThird = widget.engine.rebind({apiBase: third.apiBase})
+    widget.dispatchEvent(new CustomEvent('conciv:engine', {detail: {apiBase: third.apiBase}}))
     await latestAskedOfThird.promise
     expect(
       await screen.findByRole('button', {name: 'Session options', description: 'Left open on the third engine'}),
     ).toBeVisible()
     latestOnThird.resolve()
-    await rebindingThird
     expect(
       await screen.findByRole('button', {name: 'Session options', description: 'Left open on the third engine'}),
     ).toBeVisible()

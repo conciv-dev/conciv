@@ -25,9 +25,9 @@ function composeNative(plugins: typeof native.builtins): PluginEntry[] {
 }
 
 const scope = Effect.runSync(Scope.make())
-const native = Effect.runSync(builtins((ref) => handle.rpc(ref)).pipe(Scope.provide(scope)))
+const native = Effect.runSync(builtins(root).pipe(Scope.provide(scope)))
 
-const handle = createConciv({
+const handle = createConciv(root, {
   plugins: composeNative(native.builtins),
   settings: {launcher: readLauncher(window.location.search)},
   ...engineAddress(native.apiBase, window.location.search),
@@ -39,5 +39,3 @@ window.addEventListener('pagehide', (event) => {
   handle.unmount()
   void Effect.runPromise(Scope.close(scope, Exit.void))
 })
-
-handle.mount(root).catch(reportError)

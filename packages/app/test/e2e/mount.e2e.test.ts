@@ -1,20 +1,12 @@
 import {describe, expect, onTestFinished, test as baseTest, vi} from 'vitest'
 import {cdp, page, userEvent} from 'vitest/browser'
-import {widgetErrors} from '@conciv/errors'
 import {OpaqueEngine} from '@internal/frontend-app-api'
 import {createFakeEngine, FakeLLM, type FakeEngine} from '@internal/test-utils'
 import {Layer} from 'effect'
 import {makeEngineRpcClient} from '@conciv/client'
 import {Command, createScopedRuntime, Log, Plugin} from '@conciv/frontend-plugin-api'
 import {compose} from '@conciv/frontend-plugin-api/host'
-import {
-  EngineDefinition,
-  PanelDefinition,
-  createConciv,
-  mountConciv,
-  type ConcivHandle,
-  type PluginEntry,
-} from '../../src/mount.js'
+import {createConciv, mountConciv, type ConcivHandle, type ConcivInit, type PluginEntry} from '../../src/mount.js'
 
 describe('the host page drives the widget through its handle', () => {
   const test = baseTest.extend<{
@@ -47,57 +39,54 @@ describe('the host page drives the widget through its handle', () => {
     },
   })
 
-  test('a call before mount fails NOT_MOUNTED, an open sent while the widget mounts opens it once it is ready, the panel closes and toggles, a second widget on the page, bound to no engine, stays closed and rejects a rebind with NO_ENGINE_TO_REBIND, a rebind waits for the other engine token, a call waiting at unmount fails UNMOUNTED, and a remount in the same tab reopens its last screen', async ({
+  test('the panel opens, closes and toggles, a second widget on the page, bound to no engine, stays closed after an engine command, a rebind waits for the other engine token, a widget unmounted as it mounts leaves nothing behind, and a remount in the same tab reopens its last screen', async ({
     element,
     otherElement,
     engine,
     handles,
   }) => {
-    await expect(createConciv({id: 'not valid!'}).mount(element)).rejects.toMatchObject({code: 'widget.INVALID_ID'})
+    expect(() => createConciv(element, {id: 'not valid!'})).toThrow(
+      expect.objectContaining({code: 'widget.INVALID_ID'}),
+    )
     const bound: {token: () => Promise<string>} = {token: () => Promise.resolve(crypto.randomUUID())}
-    const handle = createConciv({
+    const hostInit: ConcivInit = {
       id: 'host',
       apiBase: 'http://127.0.0.1:9',
       engineToken: () => bound.token(),
       timings: {engine: {callDeadlineMs: 100}},
-    })
+    }
+    const handle = createConciv(element, hostInit)
     handles.push(handle)
-    const panel = handle.rpc(PanelDefinition)
 
-    await expect(panel.open()).rejects.toMatchObject({code: 'widget.NOT_MOUNTED'})
-
-    const mounting = handle.mount(element)
-    const opening = panel.open()
-    await mounting
-    await opening
+    await expect.element(page.elementLocator(element).getByRole('button', {name: 'Open conciv chat'})).toBeVisible()
+    element.dispatchEvent(new CustomEvent('conciv:panel', {detail: 'open'}))
     const openPanel = page.getByRole('dialog', {name: 'conciv chat agent'})
     await expect.element(openPanel).toBeVisible()
     const dialog = openPanel.element()
     const launcher = page.elementLocator(element).getByRole('button', {name: 'Open conciv chat'})
-    await panel.close()
+    element.dispatchEvent(new CustomEvent('conciv:panel', {detail: 'close'}))
     await expect.element(dialog).not.toBeVisible()
     await expect.element(launcher).toBeVisible()
-    await panel.toggle()
+    element.dispatchEvent(new CustomEvent('conciv:panel', {detail: 'toggle'}))
     await expect.element(dialog).toBeVisible()
-    await panel.toggle()
+    element.dispatchEvent(new CustomEvent('conciv:panel', {detail: 'toggle'}))
     await expect.element(dialog).not.toBeVisible()
 
-    const other = createConciv({plugins: [[{id: 'servers-mode-host'}, {}]]})
+    const other = createConciv(otherElement, {plugins: [[{id: 'servers-mode-host'}, {}]]})
     handles.push(other)
-    await other.mount(otherElement)
-    await expect(other.rpc(EngineDefinition).rebind({apiBase: 'http://127.0.0.1:10'})).rejects.toMatchObject({
-      name: 'EvlogError',
-      code: 'widget.NO_ENGINE_TO_REBIND',
-      message: widgetErrors.NO_ENGINE_TO_REBIND().message,
-    })
-    await panel.open()
+    await expect
+      .element(page.elementLocator(otherElement).getByRole('button', {name: 'Open conciv chat'}))
+      .toBeVisible()
+    otherElement.dispatchEvent(new CustomEvent('conciv:engine', {detail: {apiBase: 'http://127.0.0.1:10'}}))
+    element.dispatchEvent(new CustomEvent('conciv:panel', {detail: 'open'}))
     await expect.element(dialog).toBeVisible()
     await expect
       .element(page.elementLocator(otherElement).getByRole('button', {name: 'Open conciv chat'}))
       .toBeVisible()
     await expect.element(page.elementLocator(otherElement).getByRole('dialog')).not.toBeInTheDocument()
     other.unmount()
-    await panel.close()
+    element.dispatchEvent(new CustomEvent('conciv:panel', {detail: 'close'}))
+    await expect.element(dialog).not.toBeVisible()
 
     const asked = Promise.withResolvers<void>()
     const nextToken = Promise.withResolvers<string>()
@@ -105,33 +94,30 @@ describe('the host page drives the widget through its handle', () => {
       asked.resolve()
       return nextToken.promise
     }
-    const rebinding = handle.rpc(EngineDefinition).rebind({apiBase: 'http://127.0.0.1:10'})
-    expect(await Promise.race([rebinding.then(() => 'rebound'), asked.promise.then(() => 'asked for a token')])).toBe(
-      'asked for a token',
-    )
+    element.dispatchEvent(new CustomEvent('conciv:engine', {detail: {apiBase: 'http://127.0.0.1:10'}}))
+    await asked.promise
     nextToken.resolve(crypto.randomUUID())
-    await rebinding
-    await panel.open()
+    element.dispatchEvent(new CustomEvent('conciv:panel', {detail: 'open'}))
     await expect.element(page.getByRole('dialog', {name: 'conciv chat agent'})).toBeVisible()
 
     handle.unmount()
     await expect.element(launcher).not.toBeInTheDocument()
-    const remounting = handle.mount(element)
-    const waiting = panel.toggle()
-    handle.unmount()
-    await expect(waiting).rejects.toMatchObject({code: 'widget.UNMOUNTED'})
-    await remounting
-    const trusted = createConciv({
+    const remounted = createConciv(element, hostInit)
+    element.dispatchEvent(new CustomEvent('conciv:panel', {detail: 'toggle'}))
+    remounted.unmount()
+    await expect.element(launcher).not.toBeInTheDocument()
+    const trustedInit: ConcivInit = {
       id: 'host',
       engine: OpaqueEngine.createInstance('v1', {connection: engine.connection, apiBase: engine.apiBase}),
-    })
+    }
+    const trusted = createConciv(element, trustedInit)
     handles.push(trusted)
-    await trusted.mount(element)
-    await trusted.rpc(PanelDefinition).open()
+    await expect.element(page.elementLocator(element).getByRole('button', {name: 'Open conciv chat'})).toBeVisible()
+    element.dispatchEvent(new CustomEvent('conciv:panel', {detail: 'open'}))
     await expect.element(page.getByRole('dialog', {name: 'conciv chat agent'})).toBeVisible()
     trusted.unmount()
     await expect.element(page.getByRole('dialog', {name: 'conciv chat agent'})).not.toBeInTheDocument()
-    await trusted.mount(element)
+    handles.push(createConciv(element, trustedInit))
     await expect.element(page.getByRole('dialog', {name: 'conciv chat agent'})).toBeVisible()
   })
 })
@@ -150,8 +136,8 @@ describe('the script tag mounts one widget', () => {
   test('a second mountConciv call keeps the one widget the first call mounted', async ({apiBaseTag}) => {
     apiBaseTag.content = 'http://127.0.0.1:9'
 
-    await mountConciv()
-    await mountConciv()
+    mountConciv()
+    mountConciv()
 
     await expect.element(page.getByRole('button', {name: 'Open conciv chat'})).toBeVisible()
   })
@@ -252,12 +238,12 @@ describe('the host page hands the widget an engine', () => {
     }
 
     engine.reply(FakeLLM.text('The engine you gave me answered.'))
-    const handle = createConciv({
+    const handle = createConciv(element, {
       engine: OpaqueEngine.createInstance('v1', {connection: engine.connection, apiBase: engine.apiBase}),
       plugins: notesPlugin('first'),
     })
-    await handle.mount(element)
-    await handle.rpc(PanelDefinition).open()
+    await expect.element(page.elementLocator(element).getByRole('button', {name: 'Open conciv chat'})).toBeVisible()
+    element.dispatchEvent(new CustomEvent('conciv:panel', {detail: 'open'}))
 
     await userEvent.fill(page.getByRole('textbox', {name: 'Message the conciv agent'}), 'Who answers')
     await userEvent.click(page.getByRole('button', {name: 'Send message'}))
@@ -270,12 +256,14 @@ describe('the host page hands the widget an engine', () => {
     await runNote(element)
     expect(await nextNotes(firstNotes)).toEqual(matchNotes('first'))
 
-    const other = createConciv({
+    const other = createConciv(otherElement, {
       engine: OpaqueEngine.createInstance('v1', {connection: otherEngine.connection, apiBase: otherEngine.apiBase}),
       plugins: notesPlugin('second'),
     })
-    await other.mount(otherElement)
-    await other.rpc(PanelDefinition).open()
+    await expect
+      .element(page.elementLocator(otherElement).getByRole('button', {name: 'Open conciv chat'}))
+      .toBeVisible()
+    otherElement.dispatchEvent(new CustomEvent('conciv:panel', {detail: 'open'}))
     await runNote(otherElement)
     expect(await nextNotes(otherNotes)).toEqual(matchNotes('second'))
 
@@ -301,12 +289,9 @@ describe('the host page hands the widget an engine', () => {
   })
 
   test('an engine a host builds itself, copying the public shape, is refused and mounts nothing', async ({element}) => {
-    const forged = createConciv({engine: {$$type: '@conciv/Engine'}})
-
-    await expect(forged.mount(element)).rejects.toMatchObject({
-      code: 'widget.MOUNT_FAILED',
-      cause: {code: 'widget.OPAQUE_WRONG_VERSION'},
-    })
+    expect(() => createConciv(element, {engine: {$$type: '@conciv/Engine'}})).toThrow(
+      expect.objectContaining({code: 'widget.OPAQUE_WRONG_VERSION'}),
+    )
     await expect
       .element(page.elementLocator(element).getByRole('button', {name: 'Open conciv chat'}))
       .not.toBeInTheDocument()

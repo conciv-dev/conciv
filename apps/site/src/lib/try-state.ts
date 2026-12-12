@@ -1,3 +1,5 @@
+export const CONNECTED_KEY = ['conciv-connected']
+
 export function shouldAutoOpen(opts: {
   widgetOpen: boolean
   tryParam: boolean

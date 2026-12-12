@@ -1,18 +1,24 @@
 import type {ParsedLocation, RegisteredRouter} from '@tanstack/react-router'
-import type {ConcivHandle, PanelDefinition, PluginEntry} from '@conciv/app'
-import {PANEL_TOGGLED_EVENT, type WidgetPanelToggledDetail} from '@conciv/types/event-bus'
+import type {QueryClient} from '@tanstack/react-query'
+import type {PluginEntry} from '@conciv/app'
+import {
+  CONNECTION_CHANGED_EVENT,
+  PANEL_COMMAND_EVENT,
+  PANEL_TOGGLED_EVENT,
+  type PanelCommand,
+  type WidgetConnectionChangedDetail,
+  type WidgetPanelToggledDetail,
+} from '@conciv/types/event-bus'
 import {rootSearchSchema} from './search-schemas'
 import {dismissTry, getTrySession} from './try-session.functions'
-import {readPanelToggle, shouldAutoOpen} from './try-state'
+import {CONNECTED_KEY, readPanelToggle, shouldAutoOpen} from './try-state'
 import {siteErrors} from '@conciv/errors'
 
-declare global {
-  interface WindowEventMap {
-    [PANEL_TOGGLED_EVENT]: CustomEvent<WidgetPanelToggledDetail>
-  }
+type MountOptions = {
+  readonly host: HTMLElement
+  readonly router: RegisteredRouter
+  readonly queryClient: QueryClient
 }
-
-type MountOptions = {readonly host: HTMLElement; readonly router: RegisteredRouter}
 
 function tryRequested(location: ParsedLocation | undefined): boolean {
   if (location === undefined) return false
@@ -25,12 +31,12 @@ function widgetRequested(router: RegisteredRouter): boolean {
   return requested ?? router.matchRoutes(location).some((match) => match.routeId === '/')
 }
 
-function followTryParam(router: RegisteredRouter, panel: PanelDefinition): () => void {
+function followTryParam(router: RegisteredRouter, host: HTMLElement): () => void {
   return router.subscribe('onResolved', ({fromLocation, toLocation}) => {
     const isRequested = tryRequested(toLocation)
     if (isRequested === tryRequested(fromLocation)) return
-    const command = isRequested ? panel.open() : panel.close()
-    command.catch(reportError)
+    const command: PanelCommand = isRequested ? 'open' : 'close'
+    host.dispatchEvent(new CustomEvent(PANEL_COMMAND_EVENT, {detail: command}))
   })
 }
 
@@ -49,12 +55,14 @@ function insideCaptureFrame(): boolean {
   }
 }
 
-function dismissWhenClosedUnconnected(router: RegisteredRouter, signal: AbortSignal): void {
+function dismissWhenClosedUnconnected(options: MountOptions, signal: AbortSignal): void {
+  const {router} = options
   const seen = {open: false}
-  window.addEventListener(
+  options.host.addEventListener(
     PANEL_TOGGLED_EVENT,
     (event) => {
-      const detail = event.detail
+      if (!(event instanceof CustomEvent)) return
+      const detail: WidgetPanelToggledDetail | null = event.detail
       if (!detail) return
       const action = readPanelToggle({wasOpen: seen.open, open: detail.open, connected: detail.connected})
       seen.open = detail.open
@@ -66,8 +74,21 @@ function dismissWhenClosedUnconnected(router: RegisteredRouter, signal: AbortSig
   )
 }
 
-async function startWidget(options: MountOptions, signal: AbortSignal): Promise<ConcivHandle | undefined> {
-  if (insideCaptureFrame()) return undefined
+function followConnection(options: MountOptions, signal: AbortSignal): void {
+  options.queryClient.setQueryDefaults(CONNECTED_KEY, {gcTime: Infinity})
+  options.host.addEventListener(
+    CONNECTION_CHANGED_EVENT,
+    (event) => {
+      if (!(event instanceof CustomEvent)) return
+      const detail: WidgetConnectionChangedDetail = event.detail
+      options.queryClient.setQueryData(CONNECTED_KEY, detail.connected)
+    },
+    {signal},
+  )
+}
+
+async function startWidget(options: MountOptions, signal: AbortSignal): Promise<void> {
+  if (insideCaptureFrame()) return
   const tryParam = tryRequested(options.router.state.location)
   const widgetOpen = widgetRequested(options.router)
   const {token, dismissed} = await getTrySession()
@@ -77,7 +98,7 @@ async function startWidget(options: MountOptions, signal: AbortSignal): Promise<
     import('@conciv/plugin-try-it'),
     import('@conciv/frontend-plugin-api/host'),
   ])
-  if (signal.aborted) return undefined
+  if (signal.aborted) return
   const setup = tryIt.default.setup
   if (setup === undefined) throw siteErrors.TRY_IT_NO_SETUP()
   const plugins = host
@@ -85,21 +106,15 @@ async function startWidget(options: MountOptions, signal: AbortSignal): Promise<
       'try-it': {...tryIt.default, windowEntry: async () => ({default: setup})},
     })
     .map((entry): PluginEntry => [entry, {token}])
-  const conciv = embed.createConciv({plugins, settings: {defaultOpen}})
-  signal.addEventListener('abort', followTryParam(options.router, conciv.rpc(embed.PanelDefinition)), {once: true})
-  dismissWhenClosedUnconnected(options.router, signal)
-  await conciv.mount(options.host)
-  return conciv
+  signal.addEventListener('abort', followTryParam(options.router, options.host), {once: true})
+  dismissWhenClosedUnconnected(options, signal)
+  followConnection(options, signal)
+  const conciv = embed.createConciv(options.host, {plugins, settings: {defaultOpen}})
+  signal.addEventListener('abort', () => conciv.unmount(), {once: true})
 }
 
 export function mountLiveWidget(options: MountOptions): () => void {
   const lifetime = new AbortController()
-  const started = startWidget(options, lifetime.signal).catch((error: unknown) => {
-    reportError(error)
-    return undefined
-  })
-  return () => {
-    lifetime.abort()
-    void started.then((conciv) => conciv?.unmount())
-  }
+  startWidget(options, lifetime.signal).catch(reportError)
+  return () => lifetime.abort()
 }

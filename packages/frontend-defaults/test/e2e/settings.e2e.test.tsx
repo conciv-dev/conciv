@@ -358,7 +358,7 @@ describe('the general settings change the panel', () => {
     const user = userEvent.setup()
     const history = createMemoryHistory({initialEntries: ['/panel?open=true']})
     const engine = shellEngine()
-    const widget = await mountShell({engine, history})
+    const widget = mountShell({engine, history})
     const panel = await screen.findByRole('dialog', {name: 'conciv chat agent'})
     await pressSettings(user)
 
@@ -406,12 +406,11 @@ describe('the general settings change the panel', () => {
     const unsubscribe = history.subscribe(({location}) => {
       if (!location.search.includes('open=true')) closed.resolve(location.pathname)
     })
-    const opening = widget.panel.open()
-    const closing = widget.panel.close()
+    widget.dispatchEvent(new CustomEvent('conciv:panel', {detail: 'open'}))
+    widget.dispatchEvent(new CustomEvent('conciv:panel', {detail: 'close'}))
     expect(await closed.promise).toMatch(/^\/panel\//)
-    await Promise.all([opening, closing])
     unsubscribe()
-    expect(screen.getByRole('button', {name: 'Open conciv chat'})).toBeVisible()
+    expect(await screen.findByRole('button', {name: 'Open conciv chat'})).toBeVisible()
     await expect.element(panel).not.toBeVisible()
     cleanup()
 

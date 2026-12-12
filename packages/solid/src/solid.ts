@@ -21,8 +21,7 @@ export function ConcivWidget(props: ConcivWidgetProps): JSX.Element {
       engine: props.engine,
     }
     handle?.unmount()
-    handle = createConciv(init)
-    handle.mount(el).catch(reportError)
+    handle = createConciv(el, init)
   })
   onCleanup(() => handle?.unmount())
   return el

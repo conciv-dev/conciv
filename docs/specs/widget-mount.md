@@ -38,6 +38,12 @@ Every piece moves toward one shape, and no piece may step away from it:
   client, login, widget log, plugin host, sessions, page guards, panel commands, host events) is created by one provider
   or component inside that render tree and released by its `onCleanup`, the way opencode's `app.tsx` composes its
   providers.
+- **One composition layer (Omri, 12-12).** Exactly one component lists every provider in order, as opencode's
+  `app.tsx` does: `ConcivApp`. Everything the widget owns is added there and nowhere else. No piece adds a wrapper or a
+  layer; each piece removes one into it (`mount-impl.tsx` now, `BoundApp`/`ServersApp` in piece 2, `RootChrome` in piece
+  3). `mountWidget(el, options)` in `frontend-defaults` creates the host element and renders `ConcivApp`, composing
+  nothing; `createConciv(el, init)` in `@conciv/app` reads the browser defaults and calls it; tests call it with a fake
+  engine.
 - **One cleanup.** `unmount()` disposes the render root and removes the host element. Nothing else releases anything.
 - **Events reach owners that exist at render.** The host-event owner and the panel commands sit high in the tree and
   render at once, so a command sent right after `mount` is heard.
