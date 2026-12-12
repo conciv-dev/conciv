@@ -375,6 +375,7 @@ describe('docking on every edge and leaving the dock', () => {
     expect(floating).toBeVisible()
     expect(screen.queryByRole('button', {name: 'Show conciv launcher'})).not.toBeInTheDocument()
 
+    await pointAway()
     await reload()
     const swapping = await screen.findByRole('dialog', PANEL)
     const startAt = boxOn(button('Minimize conciv chat'))
