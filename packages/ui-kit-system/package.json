@@ -62,6 +62,7 @@
     "@solid-primitives/scheduled": "catalog:",
     "@solid-primitives/timer": "catalog:",
     "@tanstack/solid-hotkeys": "catalog:",
+    "@tanstack/solid-pacer": "catalog:",
     "@tanstack/solid-virtual": "catalog:",
     "@zag-js/anatomy": "catalog:",
     "@zag-js/checkbox": "1.47.0",

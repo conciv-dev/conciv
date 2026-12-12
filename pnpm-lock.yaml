@@ -6443,6 +6443,9 @@ importers:
       '@tanstack/solid-hotkeys':
         specifier: 'catalog:'
         version: 0.17.0(solid-js@1.9.20)
+      '@tanstack/solid-pacer':
+        specifier: 'catalog:'
+        version: 0.24.0(solid-js@1.9.20)
       '@tanstack/solid-virtual':
         specifier: 'catalog:'
         version: 3.13.51(solid-js@1.9.20)

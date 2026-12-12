@@ -3,16 +3,9 @@ import type {Tooltip as Ark, UseTooltipProps, UseTooltipReturn} from '@ark-ui/so
 import {createEventListener} from '@solid-primitives/event-listener'
 import {ReactiveMap} from '@solid-primitives/map'
 import {REDUCED_MOTION_QUERY} from '@internal/uno-preset/media'
+import {createDebouncer, type SolidDebouncer} from '@tanstack/solid-pacer'
 import * as zagTooltip from '@zag-js/tooltip'
-import {
-  createMemo,
-  createSelector,
-  createUniqueId,
-  mergeProps,
-  onCleanup,
-  type Accessor,
-  type ComponentProps,
-} from 'solid-js'
+import {createMemo, createSelector, createUniqueId, mergeProps, type Accessor, type ComponentProps} from 'solid-js'
 import {createStore, type SetStoreFunction} from 'solid-js/store'
 import {useMachine, type ChangeDetails} from './agent/use-machine.js'
 import {prefersReducedMotion, sideFromPlacement, type PlacementSide} from './motion.js'
@@ -74,7 +67,7 @@ type Core = {
   triggers: Set<string>
   state: TooltipState
   setState: SetStoreFunction<TooltipState>
-  endWarm: (wait: number) => void
+  endWarm: SolidDebouncer<() => void>
 }
 
 type Machine = Core & {zag: Zag}
@@ -148,16 +141,7 @@ function createCore(options: TooltipMachineOptions): Core {
     triggers: new Set(),
     state,
     setState,
-    endWarm: createRestartingTimeout(() => setState('warm', false)),
-  }
-}
-
-function createRestartingTimeout(run: () => void): (wait: number) => void {
-  const pending: {timeout?: ReturnType<typeof setTimeout>} = {}
-  onCleanup(() => clearTimeout(pending.timeout))
-  return (wait) => {
-    clearTimeout(pending.timeout)
-    pending.timeout = setTimeout(run, wait)
+    endWarm: createDebouncer(() => setState('warm', false), {wait: () => timings.warmWindow}),
   }
 }
 
@@ -276,7 +260,7 @@ function startExit(machine: Machine): void {
 function startWarm(machine: Machine): void {
   if (machine.timings.warmWindow === 0) return
   machine.setState('warm', true)
-  machine.endWarm(machine.timings.warmWindow)
+  machine.endWarm.maybeExecute()
 }
 
 function announceOpenMember(machine: Machine, key: string | null): void {
