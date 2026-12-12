@@ -3,7 +3,7 @@ import {createStore} from 'solid-js/store'
 import {onTestFinished} from 'vitest'
 import {Deferred, Effect} from 'effect'
 import type {WidgetApi} from '@conciv/protocol/widget'
-import type {BrowserTabId} from '@conciv/protocol/schema/browser-tab'
+import {BrowserTabId} from '@conciv/protocol/schema/browser-tab'
 import {createMemoryHistory, type RouterHistory} from '@tanstack/solid-router'
 import {createFakeEngine, type FakeEngine} from '@internal/test-utils'
 import type {ConcivSettingsInit} from '@conciv/types/config-types'
@@ -94,11 +94,12 @@ function noEngineAt(apiBase: string): never {
   throw new Error(`no fake engine answers at ${apiBase}`)
 }
 
-function shellBinding(options: MountShellOptions) {
+function shellBinding(options: MountShellOptions, browserTab: BrowserTabId) {
   if ('address' in options.engine) {
     const {address, timings} = options.engine
     const browser = createBrowserEngine({
       apiBase: address.apiBase,
+      browserTab,
       tokenSource: () => Promise.resolve(address.token),
       timings: {...TIMINGS.engine, ...timings},
     })
@@ -143,12 +144,13 @@ export async function mountShell(options: MountShellOptions): Promise<WidgetApi>
   const widget = Deferred.makeUnsafe<WidgetApi>()
   const plugins = options.plugins ?? []
   const builtins = plugins.filter((plugin) => plugin.builtin === true)
-  const binding = shellBinding(options)
+  const browserTab = options.browserTab ?? BrowserTabId.parse(`tab_${crypto.randomUUID()}`)
+  const binding = shellBinding(options, browserTab)
   const platform: Platform = {
     engine: binding.engine,
     connect: binding.connect,
     navigation: shellNavigation(options),
-    browserTab: options.browserTab,
+    browserTab,
     root: document,
     settings: options.settings,
     plugins: plugins

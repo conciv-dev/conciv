@@ -3,6 +3,7 @@ import {render} from 'solid-js/web'
 import {createMemoryHistory} from '@tanstack/solid-router'
 import {Deferred, Effect} from 'effect'
 import type {WidgetApi} from '@conciv/protocol/widget'
+import {BrowserTabId} from '@conciv/protocol/schema/browser-tab'
 import {compose, type Entry} from '@conciv/frontend-plugin-api/host'
 import type {Plugin} from '@conciv/frontend-plugin-api'
 import {WidgetDrive} from '@conciv/protocol/simulation'
@@ -128,6 +129,7 @@ export const startPlayground: StartPlayground = (options) => {
   const platform: Platform = {
     engine: () => binding,
     navigation: {history: createMemoryHistory({initialEntries: [START[script.screen]]})},
+    browserTab: BrowserTabId.parse(`tab_${crypto.randomUUID()}`),
     root,
     ...(script.screen === 'launcher' ? {} : {settings: DOCKED}),
     plugins: localPlugins(script),

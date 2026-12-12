@@ -5,6 +5,7 @@ import {
   type BrowserEngineConnection,
   type BrowserEngineConnectionOptions,
 } from '@conciv/client'
+import type {BrowserTabId} from '@conciv/protocol/schema/browser-tab'
 import type {Platform, PlatformEngine} from './platform.js'
 
 export type BrowserEngine = {
@@ -15,6 +16,7 @@ export type BrowserEngine = {
 
 type BrowserEngineOptions = Omit<BrowserEngineConnectionOptions, 'token'> & {
   readonly apiBase: string | undefined
+  readonly browserTab: BrowserTabId
 }
 
 function enteredApiBase(apiBase: string): string {
@@ -26,7 +28,12 @@ export function createBrowserEngine(options: BrowserEngineOptions): BrowserEngin
   const open = (apiBase: string, token: string | undefined): PlatformEngine => {
     held.connection?.dispose()
     const tokenSource = token === undefined ? options.tokenSource : undefined
-    const connection = makeBrowserEngineConnection(apiBase, {token, tokenSource, timings: options.timings})
+    const connection = makeBrowserEngineConnection(apiBase, {
+      token,
+      tokenSource,
+      timings: options.timings,
+      tab: options.browserTab,
+    })
     held.connection = connection
     return {kind: 'bound', apiBase, connection}
   }

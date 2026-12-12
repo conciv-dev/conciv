@@ -15,7 +15,6 @@ import {
 } from 'solid-js'
 import {createStore, produce, type Store} from 'solid-js/store'
 import {Effect, Fiber, Stream, SubscriptionRef} from 'effect'
-import {BrowserTabId} from '@conciv/protocol/schema/browser-tab'
 import {BrowserTabUrl} from '@conciv/frontend-plugin-api/page'
 import {openBrowserTab} from '../browser-tab/open-browser-tab'
 import type {StandardSchemaV1} from '@standard-schema/spec'
@@ -540,7 +539,7 @@ export function createPluginAttachment(apis: HostApis) {
   })
 
   const browserTab = Object.freeze({
-    id: router.options.context.platform.browserTab ?? BrowserTabId.parse(`tab_${crypto.randomUUID()}`),
+    id: router.options.context.platform.browserTab,
     connectionId: crypto.randomUUID(),
   })
   const notices = useNotices()

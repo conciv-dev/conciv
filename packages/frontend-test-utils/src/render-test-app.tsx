@@ -2,6 +2,7 @@ import {render} from '@solidjs/testing-library'
 import {onTestFinished} from 'vitest'
 import {Deferred, Effect} from 'effect'
 import type {WidgetApi} from '@conciv/protocol/widget'
+import {BrowserTabId} from '@conciv/protocol/schema/browser-tab'
 import {createMemoryHistory} from '@tanstack/solid-router'
 import {z} from 'zod'
 import type {PluginOptions} from '@conciv/frontend-plugin-api'
@@ -62,7 +63,10 @@ function isBuiltin(plugin: TestPlugin): boolean {
   return plugin.builtin === true || !pluginIdAvailable(plugin.id, [])
 }
 
-function shellEngine(engine: FakeEngine | RealEngine | undefined): Pick<Platform, 'engine' | 'connect'> {
+function shellEngine(
+  engine: FakeEngine | RealEngine | undefined,
+  browserTab: BrowserTabId,
+): Pick<Platform, 'engine' | 'connect'> {
   if (engine !== undefined && 'connection' in engine) {
     const bound: ReturnType<Platform['engine']> = {
       kind: 'bound',
@@ -73,6 +77,7 @@ function shellEngine(engine: FakeEngine | RealEngine | undefined): Pick<Platform
   }
   const browser = createBrowserEngine({
     apiBase: engine?.address.apiBase,
+    browserTab,
     tokenSource: engine === undefined ? undefined : engineToken(engine),
   })
   onTestFinished(browser.dispose)
@@ -85,8 +90,10 @@ export async function renderTestApp(options: RenderTestAppOptions = {}): Promise
   const widget = Deferred.makeUnsafe<WidgetApi>()
   const plugins = options.plugins ?? []
   const builtins = plugins.filter(isBuiltin)
+  const browserTab = BrowserTabId.parse(`tab_${crypto.randomUUID()}`)
   const platform: Platform = {
-    ...shellEngine(engine),
+    ...shellEngine(engine, browserTab),
+    browserTab,
     navigation: {history: createMemoryHistory({initialEntries: [...(options.initialEntries ?? [start])]})},
     root: document,
     settings: options.settings,
