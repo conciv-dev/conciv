@@ -3,7 +3,8 @@ import {OpaqueUi, type InternalUi} from '@internal/frontend-app-api'
 import {autofocus} from '@solid-primitives/autofocus'
 import {Show, type Accessor, type JSX} from 'solid-js'
 import type {TryItConnectMachine} from './connect-machine.js'
-import type {LocalNetworkAccessState} from './local-network-access.js'
+
+export type LocalNetworkAccessState = 'unknown' | 'unsupported' | PermissionState
 
 type TryStep = 'copy' | 'run' | 'approve'
 type StepState = 'pending' | 'active' | 'done'

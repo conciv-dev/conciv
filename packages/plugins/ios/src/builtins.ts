@@ -1,4 +1,3 @@
-import {Effect, Exit, Scope} from 'effect'
 import type {Plugin} from '@conciv/frontend-plugin-api'
 import type {GrabProvider} from '@conciv/grab'
 import type {WidgetRpc} from '@conciv/protocol/widget'
@@ -12,12 +11,12 @@ type IosBuiltins = {
 }
 
 export function builtins(rpc: WidgetRpc): IosBuiltins {
-  const scope = Effect.runSync(Scope.make())
-  const native = Effect.runSync(makeNativeService(rpc).pipe(Scope.provide(scope)))
+  const lifetime = new AbortController()
+  const native = makeNativeService(rpc, lifetime.signal)
   return {
     builtins: native ? [{id: 'ios', plugin: {setup: native.setup}}] : [],
     grabProvider: native?.grabProvider,
     apiBase: window.location.origin,
-    dispose: () => void Effect.runPromise(Scope.close(scope, Exit.void)),
+    dispose: () => lifetime.abort(),
   }
 }
