@@ -8,7 +8,7 @@ export const TURN_INDENT_CLASS = 'in-thread:ps-chat-gutter'
 
 export const TURN_FRAME_CLASS = 'flex flex-col gap-1.5'
 
-export const TURN_SPACED_FRAME_CLASS = `${TURN_FRAME_CLASS} in-thread:pt-chat-turn`
+export const TURN_SPACED_FRAME_CLASS = `${TURN_FRAME_CLASS} in-thread:pt-[var(--chat-turn-gap)]`
 
 export const TURN_JOINED_FRAME_CLASS = `${TURN_FRAME_CLASS} in-thread:pt-1`
 
@@ -18,7 +18,8 @@ export const PROMPT_ROOT_CLASS = `relative flex items-start gap-0 min-w-0 self-s
 
 export const PROMPT_NOTES_ROW_CLASS = `${PROMPT_ROOT_CLASS} ${TURN_INDENT_CLASS}`
 
-export const PROMPT_GUTTER_CLASS = 'flex-none select-none w-chat-gutter text-sm leading-normal font-mono color-primary'
+export const PROMPT_GUTTER_CLASS =
+  'flex-none select-none w-[var(--chat-trace-gutter)] text-sm leading-normal font-mono color-primary'
 
 export const PROMPT_BODY_CLASS = 'flex flex-1 flex-col gap-2 min-w-0'
 
@@ -33,7 +34,7 @@ export const ANSWER_ROW_CLASS = `flex min-w-0 w-full ${TURN_INDENT_CLASS}`
 
 export const GROUP_ROW_CLASS = 'min-w-0'
 
-export const GROUP_ROW_JOINED_CLASS = `${GROUP_ROW_CLASS} in-thread:ps-chat-trace-content`
+export const GROUP_ROW_JOINED_CLASS = `${GROUP_ROW_CLASS} in-thread:ps-[var(--chat-trace-content)]`
 
 export const ANSWER_ACTION_ROW_CLASS = `flex items-start h-6 min-w-0 ${TURN_INDENT_CLASS}`
 

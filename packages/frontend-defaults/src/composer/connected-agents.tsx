@@ -15,7 +15,7 @@ const BAR =
   'absolute left-1/2 top-1/2 -translate-1/2 w-0.375 h-2.75 rounded-xs bg-current trans-morph group-data-acting:size-2'
 const BAR_A = `${BAR} rotate-45 group-data-acting:rotate-90`
 const BAR_B = `${BAR} -rotate-45 group-data-acting:rotate-0`
-const CARD = 'flex flex-col w-full p-chat-gutter'
+const CARD = 'flex flex-col w-full p-[var(--chat-trace-gutter)]'
 const CARD_CONTENT = 'w-80 max-w-$available-width'
 const NOTE = 'max-w-60 p-2 text-xs color-muted'
 const DISCONNECT =
