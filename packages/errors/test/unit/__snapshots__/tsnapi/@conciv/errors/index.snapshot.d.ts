@@ -524,6 +524,14 @@ export declare const aiErrors: import("evlog").ErrorCatalog<"ai", {
     readonly why: "The page runs the conciv widget but has not paired with its dev server: the widget waits for the code the dev server printed.";
     readonly fix: "ask the user to enter, in that page, the 6-digit code printed in the terminal running the dev server, or to open the Link line printed there; then call list_tabs again";
   };
+  readonly TAB_CLOSED: {
+    readonly status: 410;
+    readonly message: ({ tab }: {
+      tab: string;
+    }) => string;
+    readonly why: "The browser tab's page was closed.";
+    readonly fix: "Call list_tabs and pass the id of an open tab.";
+  };
   readonly TAB_NOT_YOURS: {
     readonly status: 403;
     readonly message: ({ tab }: {
