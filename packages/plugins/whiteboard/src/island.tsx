@@ -13,7 +13,6 @@ import type {
 } from '@excalidraw/excalidraw/types'
 import type {OrderedExcalidrawElement} from '@excalidraw/excalidraw/element/types'
 import type {CaptureUpdateActionType} from '@excalidraw/excalidraw/store'
-import {Deferred, Effect, Exit, Ref, Scope, Stream, SubscriptionRef} from 'effect'
 import {useWhiteboardDb} from './db.js'
 import type {LiveCursors} from './live-cursors.js'
 import type {CursorEvent} from './rows.js'
@@ -27,9 +26,8 @@ import {
   type SceneElement,
 } from './island-model.js'
 import type {CanvasBackground} from './stores.js'
-import {useWhiteboardRuntime} from './solid-runtime.js'
 import {canvasErrors} from './errors/canvas-errors.js'
-import {Log} from '@conciv/frontend-plugin-api'
+import {usePlugin} from '@conciv/frontend-plugin-api'
 
 const CAPTURE_NEVER: CaptureUpdateActionType = 'NEVER'
 const PENDING_REMOVE_RETRY_MS = 100
@@ -74,70 +72,72 @@ export function Island(props: {
   cursors: LiveCursors
 }): JSX.Element {
   const db = useWhiteboardDb()
-  const runtime = useWhiteboardRuntime()
+  const log = usePlugin().log
   const reportMountError = (error: unknown): void =>
-    void runtime.runFork(
-      Log.error('the excalidraw canvas failed to mount', {plugin: 'whiteboard', surface: 'canvas', cause: error}),
-    )
+    log.error({
+      message: 'the excalidraw canvas failed to mount',
+      action: 'whiteboard',
+      plugin: 'whiteboard',
+      surface: 'canvas',
+      error,
+    })
   let container: HTMLDivElement | undefined
-  const islandScope = runtime.runSync(Scope.make())
-  const scene = runtime.runSync(makeSceneVersions())
-  const attached = Ref.makeUnsafe<ExcalidrawImperativeAPI | undefined>(undefined)
+  let attached: ExcalidrawImperativeAPI | undefined
+  const closing = new AbortController()
+  const onClose = (release: () => void): void => {
+    if (closing.signal.aborted) return release()
+    closing.signal.addEventListener('abort', release, {once: true})
+  }
+  const scene = makeSceneVersions()
 
   const applyRemote = (): void => {
-    const instance = Ref.getUnsafe(attached)
+    const instance = attached
     const rows = [...db.canvasElements.state.values()]
-    if (!instance || !runtime.runSync(scene.acceptRemote(rows, instance.getSceneElementsIncludingDeleted()))) return
+    if (!instance || !scene.acceptRemote(rows, instance.getSceneElementsIncludingDeleted())) return
     instance.updateScene({elements: rowsToScene(rows), captureUpdate: CAPTURE_NEVER})
   }
 
   const writeLocal = (next: readonly SceneElement[]): void =>
-    elementsToRows(db.room, runtime.runSync(scene.takeLocal(next))).forEach((row) => db.canvasElements.utils.write(row))
+    elementsToRows(db.room, scene.takeLocal(next)).forEach((row) => db.canvasElements.utils.write(row))
 
   const initialScene = () => {
     const rows = [...db.canvasElements.state.values()]
-    runtime.runSync(scene.seed(rows))
+    scene.seed(rows)
     return {elements: rowsToScene(rows), appState: {viewBackgroundColor: props.background}}
   }
 
-  const skipOnPointer = (skipped: Deferred.Deferred<void>) => {
-    const skip = (): void => void runtime.runSync(Deferred.succeed(skipped, undefined))
-    return Effect.acquireRelease(
-      Effect.sync(() => container?.addEventListener('pointerdown', skip, {once: true})),
-      () => Effect.sync(() => container?.removeEventListener('pointerdown', skip)),
-    )
-  }
+  const skipOnPointer = (signal: AbortSignal): Promise<void> =>
+    new Promise((resolve) => container?.addEventListener('pointerdown', () => resolve(), {once: true, signal}))
 
   const canvas: CanvasPort = {
     toElements: (skeletons) => convertToExcalidrawElements(skeletons, {regenerateIds: false}),
-    liveElements: () => Ref.getUnsafe(attached)?.getSceneElements(),
+    liveElements: () => attached?.getSceneElements(),
     render: (elements) =>
       exportToBlob({
         elements,
-        files: Ref.getUnsafe(attached)?.getFiles() ?? {},
+        files: attached?.getFiles() ?? {},
         appState: {exportBackground: true, viewBackgroundColor: EXPORT_BACKGROUND},
       }),
     skipOnPointer,
-    drawAt: (point) => void runtime.runFork(props.cursors.drawAt(point)),
+    drawAt: (point) => props.cursors.drawAt(point),
   }
 
   const sceneSubscription = db.canvasElements.subscribeChanges(applyRemote, {includeInitialState: true})
-  const pending = runtime.runSync(
-    makeCanvasPending(db, canvas, {removeRetryMs: PENDING_REMOVE_RETRY_MS}).pipe(Scope.provide(islandScope)),
-  )
+  const pending = makeCanvasPending(db, canvas, {removeRetryMs: PENDING_REMOVE_RETRY_MS, log, signal: closing.signal})
   const pendingSubscription = db.canvasPending.subscribeChanges(
-    () => runtime.runFork(pending.see([...db.canvasPending.state.values()])),
+    () => pending.see([...db.canvasPending.state.values()]),
     {includeInitialState: true},
   )
 
   onCleanup(() => {
     sceneSubscription.unsubscribe()
     pendingSubscription.unsubscribe()
-    runtime.runFork(Scope.close(islandScope, Exit.void))
+    closing.abort()
   })
 
   const themes = observable(() => props.theme)
   const backgrounds = observable(() => props.background)
+  const cursorChanges = observable(() => props.cursors.cursors())
   const subscribeTheme = (onChange: () => void): (() => void) => {
     const subscription = themes.subscribe(() => onChange())
     return () => subscription.unsubscribe()
@@ -149,7 +149,7 @@ export function Island(props: {
   }
 
   const closeLayersOnCanvasPointer = (): void => {
-    const api = Ref.getUnsafe(attached)
+    const api = attached
     const state = api?.getAppState()
     if (!api || !state) return
     const openSidebar = keptSidebar(state)
@@ -162,12 +162,7 @@ export function Island(props: {
       return reportMountError(canvasErrors.CONTAINER_DETACHED())
     }
     const root = createRoot(container)
-    runtime.runSync(
-      Scope.addFinalizer(
-        islandScope,
-        Effect.sync(() => root.unmount()),
-      ),
-    )
+    onClose(() => root.unmount())
     root.render(
       createElement(
         ErrorBoundary,
@@ -178,16 +173,11 @@ export function Island(props: {
           viewModeEnabled: false,
           isCollaborating: true,
           excalidrawAPI: (instance: ExcalidrawImperativeAPI) => {
-            runtime.runSync(Ref.set(attached, instance))
+            attached = instance
             const background = backgrounds.subscribe((viewBackgroundColor) =>
               instance.updateScene({appState: {viewBackgroundColor}, captureUpdate: CAPTURE_NEVER}),
             )
-            runtime.runSync(
-              Scope.addFinalizer(
-                islandScope,
-                Effect.sync(() => background.unsubscribe()),
-              ),
-            )
+            onClose(() => background.unsubscribe())
             const pushViewport = (): void => {
               const state = instance.getAppState()
               props.onViewport({
@@ -200,14 +190,11 @@ export function Island(props: {
             }
             pushViewport()
             const unsubscribeScroll = instance.onScrollChange(pushViewport)
-            runtime.runSync(Scope.addFinalizer(islandScope, Effect.sync(unsubscribeScroll)))
-            runtime.runFork(
-              Stream.runForEach(SubscriptionRef.changes(props.cursors.cursors), (cursors) =>
-                Effect.sync(() =>
-                  instance.updateScene({collaborators: collaboratorsFrom(cursors), captureUpdate: CAPTURE_NEVER}),
-                ),
-              ).pipe(Effect.forkIn(islandScope)),
+            onClose(unsubscribeScroll)
+            const collaborators = cursorChanges.subscribe((cursors) =>
+              instance.updateScene({collaborators: collaboratorsFrom(cursors), captureUpdate: CAPTURE_NEVER}),
             )
+            onClose(() => collaborators.unsubscribe())
             props.registerPan((sceneX, sceneY) => {
               const state = instance.getAppState()
               instance.updateScene({

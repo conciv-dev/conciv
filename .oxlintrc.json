@@ -70,8 +70,7 @@
           "packages/plugins/page/src/operations.ts",
           "packages/plugins/recorder/src/solid-runtime.ts",
           "packages/plugins/tanstack/src/devtools-flight.ts",
-          "packages/plugins/tanstack/src/solid-runtime.ts",
-          "packages/plugins/whiteboard/src/svg-convert.ts"
+          "packages/plugins/tanstack/src/solid-runtime.ts"
         ],
         "outsideUnits": {
           "packages/backend-defaults/src/engine/config.ts#resolveConfig": "reads the config before any engine runtime exists",
@@ -733,7 +732,41 @@
       }
     },
     {
-      "files": ["packages/frontend-plugin-api/src/**"],
+      "files": [
+        "packages/frontend-plugin-api/src/**",
+        "packages/plugins/whiteboard/src/canvas-machine.ts",
+        "packages/plugins/whiteboard/src/canvas-surface.tsx",
+        "packages/plugins/whiteboard/src/cards.tsx",
+        "packages/plugins/whiteboard/src/change-feed-machine.ts",
+        "packages/plugins/whiteboard/src/change-feed.ts",
+        "packages/plugins/whiteboard/src/comment-compose-machine.ts",
+        "packages/plugins/whiteboard/src/comment-compose.ts",
+        "packages/plugins/whiteboard/src/comment-writes.ts",
+        "packages/plugins/whiteboard/src/comments-model.ts",
+        "packages/plugins/whiteboard/src/comments-view-machine.ts",
+        "packages/plugins/whiteboard/src/comments.tsx",
+        "packages/plugins/whiteboard/src/compose-popover.tsx",
+        "packages/plugins/whiteboard/src/coords.ts",
+        "packages/plugins/whiteboard/src/db.tsx",
+        "packages/plugins/whiteboard/src/drain-machine.ts",
+        "packages/plugins/whiteboard/src/drain.ts",
+        "packages/plugins/whiteboard/src/inbox.tsx",
+        "packages/plugins/whiteboard/src/island-model.ts",
+        "packages/plugins/whiteboard/src/island.tsx",
+        "packages/plugins/whiteboard/src/lifetime.ts",
+        "packages/plugins/whiteboard/src/live-cursors.ts",
+        "packages/plugins/whiteboard/src/overlay.tsx",
+        "packages/plugins/whiteboard/src/pin-drag-machine.ts",
+        "packages/plugins/whiteboard/src/pin-drag.ts",
+        "packages/plugins/whiteboard/src/pins.tsx",
+        "packages/plugins/whiteboard/src/plugin-experimental.tsx",
+        "packages/plugins/whiteboard/src/stores.ts",
+        "packages/plugins/whiteboard/src/svg-caps.ts",
+        "packages/plugins/whiteboard/src/svg-convert.ts",
+        "packages/plugins/whiteboard/src/thread.tsx",
+        "packages/plugins/whiteboard/src/whiteboard-collection.ts",
+        "packages/plugins/whiteboard/src/whiteboard-db.ts"
+      ],
       "rules": {
         "no-restricted-imports": [
           "error",

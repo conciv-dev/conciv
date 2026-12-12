@@ -1,72 +1,66 @@
 export * as WhiteboardDrain from './drain.js'
-import {Effect, FiberMap, Queue, Schedule} from 'effect'
-import type {EvlogError} from 'evlog'
+import type {Log} from 'evlog'
 import type {PendingRow} from './rows.js'
 import {WhiteboardDrainMachine} from './drain-machine.js'
-import {makeMachineDriver} from './machine-driver.js'
-import {Log} from '@conciv/frontend-plugin-api'
+import {queuedDispatch, retrying} from './lifetime.js'
 
 type PendingWork = {
-  readonly claim: (row: PendingRow) => Effect.Effect<boolean, unknown>
-  readonly perform: (row: PendingRow) => Effect.Effect<void, unknown>
-  readonly remove: (row: PendingRow) => Effect.Effect<void, EvlogError>
+  readonly claim: (row: PendingRow) => Promise<boolean>
+  readonly perform: (row: PendingRow, signal: AbortSignal) => Promise<void>
+  readonly remove: (row: PendingRow) => Promise<void>
 }
 
-const REMOVE_MAX_WAIT_MS = 10_000
+export function makePendingDrain(work: PendingWork, options: {removeRetryMs: number; log: Log; signal: AbortSignal}) {
+  const {log, signal} = options
+  const rows = new Map<string, AbortController>()
+  let state = WhiteboardDrainMachine.startDrain().state
 
-export const makePendingDrain = Effect.fn('whiteboard.pendingDrain')(function* (
-  work: PendingWork,
-  options: {removeRetryMs: number},
-) {
-  const start = WhiteboardDrainMachine.startDrain()
-  const inbox = yield* Queue.unbounded<WhiteboardDrainMachine.DrainEvent>()
-  const rows = yield* FiberMap.make<string>()
-  const retry = Schedule.min([Schedule.exponential(options.removeRetryMs), Schedule.spaced(REMOVE_MAX_WAIT_MS)]).pipe(
-    Schedule.jittered,
-  )
-  const offer = (event: WhiteboardDrainMachine.DrainEvent) => Queue.offer(inbox, event)
-
-  const run = ({type, attempt, row}: WhiteboardDrainMachine.DrainEffect): Effect.Effect<unknown> => {
-    const label = `pending ${row.kind} ${row.id}`
-    if (type === 'claim')
-      return FiberMap.run(
-        rows,
-        row.id,
-        work.claim(row).pipe(
-          Effect.catchCause((cause) =>
-            Log.error('claiming a drained row failed', {row: label, cause}).pipe(Effect.as(false)),
-          ),
-          Effect.flatMap((claimed) => offer({type: 'claimed', id: row.id, attempt, claimed})),
-        ),
-      )
-    if (type === 'run')
-      return FiberMap.run(
-        rows,
-        row.id,
-        work.perform(row).pipe(
-          Effect.catchCause((cause) => Log.error('running a drained row failed', {row: label, cause})),
-          Effect.andThen(offer({type: 'ran', id: row.id, attempt})),
-        ),
-      )
-    return FiberMap.run(
-      rows,
-      row.id,
-      work.remove(row).pipe(
-        Effect.tapError((failure) => Log.warn('removing a drained row failed; retrying', {row: label, cause: failure})),
-        Effect.retry(retry),
-        Effect.andThen(offer({type: 'removed', id: row.id, attempt})),
-      ),
-    )
+  const runRow = (id: string, task: (rowSignal: AbortSignal) => Promise<void>): void => {
+    rows.get(id)?.abort()
+    const controller = new AbortController()
+    rows.set(id, controller)
+    void task(AbortSignal.any([signal, controller.signal])).finally(() => {
+      if (rows.get(id) === controller) rows.delete(id)
+    })
   }
 
-  const driver = yield* makeMachineDriver({
-    initial: start.state,
-    transition: WhiteboardDrainMachine.transitionDrain,
-    run: (command: WhiteboardDrainMachine.DrainEffect) => Effect.asVoid(run(command)),
+  const run = ({type, attempt, row}: WhiteboardDrainMachine.DrainEffect): void => {
+    const label = `pending ${row.kind} ${row.id}`
+    if (type === 'claim')
+      return runRow(row.id, async (rowSignal) => {
+        const claimed = await work.claim(row).catch((error: unknown) => {
+          if (!rowSignal.aborted)
+            log.error({message: 'claiming a drained row failed', action: 'whiteboard', row: label, error})
+          return false
+        })
+        if (!rowSignal.aborted) dispatch({type: 'claimed', id: row.id, attempt, claimed})
+      })
+    if (type === 'run')
+      return runRow(row.id, async (rowSignal) => {
+        await work.perform(row, rowSignal).catch((error: unknown) => {
+          if (!rowSignal.aborted)
+            log.error({message: 'running a drained row failed', action: 'whiteboard', row: label, error})
+        })
+        if (!rowSignal.aborted) dispatch({type: 'ran', id: row.id, attempt})
+      })
+    runRow(row.id, async (rowSignal) => {
+      await retrying(() => work.remove(row), {
+        baseMs: options.removeRetryMs,
+        signal: rowSignal,
+        failed: (error) =>
+          log.warn({message: 'removing a drained row failed; retrying', action: 'whiteboard', row: label, error}),
+      })
+      if (!rowSignal.aborted) dispatch({type: 'removed', id: row.id, attempt})
+    })
+  }
+
+  const dispatch = queuedDispatch<WhiteboardDrainMachine.DrainEvent>((event) => {
+    const transition = WhiteboardDrainMachine.transitionDrain(state, event)
+    state = transition.state
+    transition.effects.forEach(run)
   })
 
-  yield* Queue.take(inbox).pipe(Effect.flatMap(driver.dispatch), Effect.forever, Effect.forkScoped)
-  yield* Effect.addFinalizer(() => driver.dispatch({type: 'disposed'}))
+  signal.addEventListener('abort', () => dispatch({type: 'disposed'}), {once: true})
 
-  return {state: driver.state, see: (seen: readonly PendingRow[]) => offer({type: 'seen', rows: seen})}
-})
+  return {see: (seen: readonly PendingRow[]) => dispatch({type: 'seen', rows: seen})}
+}
