@@ -63,7 +63,7 @@ Pieces, in order, each a branch that compiles and passes its gates:
    I can open the widget from my own UI.
 4. As a host page author, I want to close and toggle the panel the same way, so that one event covers every panel
    command.
-5. As a host page author, I want a panel event dispatched right after `createConciv(el, init)` to take effect, so that I never wait
+5. (Piece 3, Omri 12-12: until then an event sent before the widget is ready is not heard.) As a host page author, I want a panel event dispatched right after `createConciv(el, init)` to take effect, so that I never wait
    for the widget to be ready before sending a command.
 6. As a host page author, I want to point the widget at another engine by dispatching `conciv:engine` with its `apiBase`,
    so that the widget follows an engine that moved.
@@ -93,7 +93,7 @@ Pieces, in order, each a branch that compiles and passes its gates:
     panel changes of its own widget only.
 19. As a widget user, I want the panel and chat to load while the launcher is already on screen, so that the page is not
     held up by the widget's heavy code.
-20. As a widget user, I want a panel open sent before the panel's code has loaded to show the panel once it loads, so that
+20. (Piece 3.) As a widget user, I want a panel open sent before the panel's code has loaded to show the panel once it loads, so that
     no command is lost.
 21. As a widget user, I want a rebind to tear down the old connection's session and start on the new engine, so that I
     never see the old engine's data under the new one.
@@ -162,7 +162,7 @@ Pieces, in order, each a branch that compiles and passes its gates:
   listens for incoming ones there. Nothing in the widget dispatches on or listens to `window` for these events.
 - **One host-command component.** A component inside the tree binds the incoming events with `makeEventListener` on the
   mount element: `conciv:panel` runs the panel's open, close or toggle, `conciv:engine` runs main's existing rebind. Its
-  owner releases the listeners. No class, no queue, no retry: the listener exists as soon as `mount` returns.
+  owner releases the listeners. No class, no queue, no retry. In this piece the listeners sit beside the panel code in the root route, so an event sent before the widget is on screen is not heard (Omri, 12-12); piece 3 moves them high in the tree.
 - **Callers.**
   - React, Preact and Solid wrappers call `mount` and `unmount` synchronously; their `.catch(reportError)` goes.
   - The unplugin dock module listens for `conciv:dock-reveal` on the element it mounts.
