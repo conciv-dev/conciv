@@ -18,7 +18,7 @@ import {
 } from 'solid-js'
 import {createStore, type SetStoreFunction} from 'solid-js/store'
 import {LayerPortal} from './layer-portal.js'
-import {createFrameLoop, popIn, sideFromPlacement, type FrameLoop, type Spring} from './motion.js'
+import {createFrameLoop, popIn, sideFromPlacement, type FrameLoop, type FrameTick, type Spring} from './motion.js'
 import {createTriggerGestures, type TriggerGestures} from './tooltip-gestures.js'
 import {createTooltipMachine, type TooltipArming, type TooltipMachine, type TooltipTimings} from './tooltip-machine.js'
 import {
@@ -52,10 +52,10 @@ type Stage = {
   motion: TooltipMotion
   parts: Parts
   setParts: SetStoreFunction<Parts>
-  lean: Lean
+  lean: {spring: Spring; position: number | undefined}
 }
-type Lean = {loop: FrameLoop; spring: Spring; position: number | undefined}
 type PositionerTransition = TransitionEvent & {currentTarget: HTMLDivElement}
+type LeanStart = {stage: Stage; loop: FrameLoop; event: PositionerTransition}
 
 const DEFAULT_TIMINGS: TooltipTimings = {openDelay: 400, warmWindow: 300}
 const DEFAULT_MOTION: TooltipMotion = {lean: 0, fuse: false}
@@ -63,9 +63,6 @@ const RESTING: Spring = {value: 0, velocity: 0}
 const FUSE_GAP = 2
 
 const POSITIONER = 'z-2147483647 pointer-events-none'
-const BOX =
-  'relative flex items-center rounded-lg bg-base color-base pad-optical-2 text-chat-base font-chat font-medium leading-tight tracking-chat-tight shadow-tooltip origin-trigger tooltip-size tooltip-lean focus-visible:outline-none'
-const LEAVING = 'absolute inset-0'
 
 const ProviderContext = createContext<TooltipProviderValue>()
 
@@ -77,17 +74,17 @@ export function TooltipProvider(props: TooltipProviderProps): JSX.Element {
   const [local, timingOptions, motionOptions] = splitProps(props, ['children'], ['openDelay', 'warmWindow'])
   const timings = mergeProps(DEFAULT_TIMINGS, timingOptions)
   const motion = mergeProps(DEFAULT_MOTION, motionOptions)
-  const machine = createTooltipMachine({timings, environment: useEnvironmentContext()})
+  const environment = useEnvironmentContext()
+  const machine = createTooltipMachine({timings, environment})
   const [parts, setParts] = createStore<Parts>({box: null, positioner: null, layers: {}})
-  const lean: Lean = {loop: createFrameLoop((seconds) => tiltBox(stage, seconds)), spring: RESTING, position: undefined}
-  const stage: Stage = {machine, motion, parts, setParts, lean}
+  const stage: Stage = {machine, motion, parts, setParts, lean: {spring: RESTING, position: undefined}}
   createResizeObserver(
     () => activeLayer(stage),
     (size) => sizeBox(stage, size),
   )
   const value: TooltipProviderValue = {
     machine,
-    gestures: createTriggerGestures(machine),
+    gestures: createTriggerGestures(machine, environment),
     layer: (key) => parts.layers[key],
   }
   return (
@@ -100,7 +97,7 @@ export function TooltipProvider(props: TooltipProviderProps): JSX.Element {
   )
 }
 
-function tiltBox(stage: Stage, seconds: number): boolean {
+function tiltBox(stage: Stage, seconds: number): FrameTick {
   const {positioner, box} = stage.parts
   if (positioner === null || box === null) return restBox(stage)
   const side = sideFromPlacement(box.dataset.side)
@@ -111,14 +108,13 @@ function tiltBox(stage: Stage, seconds: number): boolean {
   stage.lean.position = position
   if (!isGliding && isLeanSettled(stage.lean.spring)) return restBox(stage)
   box.style.setProperty('--tooltip-lean', leanRotation({spring: stage.lean.spring, lean: stage.motion.lean, side}))
-  return true
+  return 'next-frame'
 }
 
-function restBox(stage: Stage): boolean {
-  stage.lean.spring = RESTING
-  stage.lean.position = undefined
+function restBox(stage: Stage): FrameTick {
+  stage.lean = {spring: RESTING, position: undefined}
   stage.parts.box?.style.removeProperty('--tooltip-lean')
-  return false
+  return 'done'
 }
 
 function activeLayer(stage: Stage): HTMLElement | undefined {
@@ -134,6 +130,7 @@ function sizeBox(stage: Stage, size: {width: number; height: number}): void {
 function OneTooltip(props: {stage: Stage}): JSX.Element {
   const stage = untrack(() => props.stage)
   const {machine, motion} = stage
+  const leanLoop = createFrameLoop((seconds) => tiltBox(stage, seconds))
   const layerKeys = createMemo(() => readLayerKeys(machine))
   const arming = createMemo(() => (motion.fuse ? machine.arming() : undefined), undefined, {equals: isSameArmedTrigger})
   return (
@@ -142,10 +139,10 @@ function OneTooltip(props: {stage: Stage}): JSX.Element {
         <Ark.Positioner
           class={cx(POSITIONER, machine.glide.current() && 'tooltip-glide')}
           ref={(element) => mountPositioner(stage, element)}
-          onTransitionRun={(event) => startLean(stage, event)}
+          onTransitionRun={(event) => startLean({stage, loop: leanLoop, event})}
           onTransitionEnd={(event) => settleGlide(stage, event)}
         >
-          <Ark.Content class={BOX} ref={(element) => mountBox(stage, element)}>
+          <Ark.Content class="tooltip-box" ref={(element) => mountBox(stage, element)}>
             <Ark.Arrow class="tooltip-arrow">
               <Ark.ArrowTip />
             </Ark.Arrow>
@@ -176,10 +173,10 @@ function mountPositioner(stage: Stage, element: HTMLDivElement): void {
   onCleanup(() => stage.setParts('positioner', null))
 }
 
-function startLean(stage: Stage, event: PositionerTransition): void {
+function startLean({stage, loop, event}: LeanStart): void {
   if (stage.motion.lean === 0 || !isOwnTransform(event)) return
   stage.lean.position = undefined
-  stage.lean.loop.start()
+  loop.start()
 }
 
 function settleGlide(stage: Stage, event: PositionerTransition): void {
@@ -191,8 +188,8 @@ function isOwnTransform(event: PositionerTransition): boolean {
 }
 
 function mountBox(stage: Stage, box: HTMLDivElement): void {
-  const isAlreadyMounted = stage.parts.box === box
-  if (isAlreadyMounted) return
+  const isArkPresenceRecall = stage.parts.box === box
+  if (isArkPresenceRecall) return
   stage.setParts('box', box)
   onCleanup(() => stage.setParts('box', null))
   if (stage.machine.entrance() === 'cold') popIn({element: box, side: sideFromPlacement(box.dataset.side)})
@@ -202,7 +199,7 @@ function Layer(props: {stage: Stage; memberKey: string}): JSX.Element {
   const isLeaving = () => props.stage.machine.glide.current()?.leavingKey === props.memberKey
   return (
     <span
-      class={cx('tooltip-layer', isLeaving() && LEAVING)}
+      class={cx('tooltip-layer', isLeaving() && 'absolute inset-0')}
       aria-hidden={isLeaving() ? 'true' : undefined}
       ref={(element) => enterLayer(props.stage, {key: props.memberKey, element})}
     />
@@ -219,11 +216,14 @@ function swapLayers(stage: Stage, entering: HTMLElement): void {
   const glide = stage.machine.glide.current()
   if (glide === undefined || glide.leavingKey === null) return
   const {leavingKey, travel} = glide
+  const endSwap = () => stage.machine.glide.endSwap(leavingKey)
   const leaving = stage.parts.layers[leavingKey]
-  if (leaving === undefined) stage.machine.glide.endSwap(leavingKey)
-  else swapOut({element: leaving, travel}).onfinish = () => stage.machine.glide.endSwap(leavingKey)
+  if (leaving === undefined) endSwap()
+  else swapOut({element: leaving, travel}).finished.then(endSwap, yieldToNewerSwap)
   swapIn({element: entering, travel})
 }
+
+function yieldToNewerSwap(): void {}
 
 function Fuse(props: {arming: TooltipArming}): JSX.Element {
   const orientation = () => fuseOrientation(props.arming.side)

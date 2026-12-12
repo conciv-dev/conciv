@@ -1,5 +1,7 @@
+import type {UseEnvironmentContext} from '@ark-ui/solid/environment'
 import {createEventListenerMap} from '@solid-primitives/event-listener'
 import {debounce, type Scheduled} from '@solid-primitives/scheduled'
+import type {Accessor} from 'solid-js'
 import {isDocumentOrShadowRoot} from './realm.js'
 import type {TooltipMachine, TooltipTrigger, ZagTriggerProps} from './tooltip-machine.js'
 
@@ -28,10 +30,13 @@ const LONG_PRESS = 500
 const HOLD_SLOP = 10
 const IDLE: Hold = {phase: 'idle'}
 
-export function createTriggerGestures(machine: TooltipMachine): TriggerGestures {
+export function createTriggerGestures(
+  machine: TooltipMachine,
+  environment: Accessor<UseEnvironmentContext>,
+): TriggerGestures {
   const gestures: Gestures = {machine, hold: IDLE, holdTimer: debounce(() => fireHold(gestures), LONG_PRESS)}
   createEventListenerMap(
-    () => environmentRoots(machine),
+    () => environmentRoots(environment()),
     {
       pointerdown: (event: PointerEvent) => pressAnywhere(gestures, event),
       pointermove: (event: PointerEvent) => cancelHoldPastSlop(gestures, event),
@@ -50,8 +55,8 @@ function fireHold(gestures: Gestures): void {
   gestures.machine.show.trigger(trigger)
 }
 
-function environmentRoots(machine: TooltipMachine): (Document | ShadowRoot)[] {
-  const root = machine.environment().getRootNode()
+function environmentRoots(environment: UseEnvironmentContext): (Document | ShadowRoot)[] {
+  const root = environment.getRootNode()
   return isDocumentOrShadowRoot(root) ? [root] : []
 }
 
@@ -103,18 +108,13 @@ function triggerHandlers(gestures: Gestures, trigger: TooltipTrigger): TriggerHa
 }
 
 function pressTrigger(gestures: Gestures, pointer: TriggerPointer): void {
-  if (isClosedByPress(gestures, pointer.trigger)) cancelPendingOpen(gestures)
+  if (isClosedByPress(gestures, pointer.trigger)) gestures.machine.show.cancel()
   startHold(gestures, pointer)
 }
 
 function isClosedByPress(gestures: Gestures, trigger: TooltipTrigger): boolean {
   const props = gestures.machine.members.find(trigger.key)?.props
   return props?.closeOnPointerDown ?? props?.closeOnClick ?? true
-}
-
-function cancelPendingOpen(gestures: Gestures): void {
-  const api = gestures.machine.api()
-  if (!api.open) api.setOpen(false)
 }
 
 function startHold(gestures: Gestures, {trigger, event}: TriggerPointer): void {

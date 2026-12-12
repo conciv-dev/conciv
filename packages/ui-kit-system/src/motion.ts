@@ -9,7 +9,9 @@ export type SpringConfig = {stiffness: number; damping: number; mass: number}
 
 export type PlacementSide = 'top' | 'bottom' | 'left' | 'right'
 
-type Offset = {x: number; y: number}
+export type Offset = {x: number; y: number}
+
+export type FrameTick = 'next-frame' | 'done'
 
 const MAX_FRAME_SECONDS = 1 / 20
 const MIN_FRAME_SECONDS = 1 / 240
@@ -75,14 +77,15 @@ function springProgress(options: {time: number; bounce: number}): number {
   const {time, bounce} = options
   const damping = 1 - bounce
   const natural = SPRING_SETTLE / damping
-  const damped = natural * Math.sqrt(1 - damping * damping)
   const envelope = Math.exp(-damping * natural * time)
+  if (bounce === 0) return 1 - envelope * (1 + natural * time)
+  const damped = natural * Math.sqrt(1 - damping * damping)
   return 1 - envelope * (Math.cos(damped * time) + ((damping * natural) / damped) * Math.sin(damped * time))
 }
 
 export type FrameLoop = {start: () => void; stop: () => void; running: () => boolean}
 
-export function createFrameLoop(tick: (seconds: number) => boolean): FrameLoop {
+export function createFrameLoop(tick: (seconds: number) => FrameTick): FrameLoop {
   const frame = {id: 0, time: 0}
   const stop = (): void => {
     cancelAnimationFrame(frame.id)
@@ -91,7 +94,7 @@ export function createFrameLoop(tick: (seconds: number) => boolean): FrameLoop {
   const step = (time: number): void => {
     const seconds = clamp({value: (time - frame.time) / 1000, min: MIN_FRAME_SECONDS, max: MAX_FRAME_SECONDS})
     frame.time = time
-    if (!tick(seconds)) {
+    if (tick(seconds) === 'done') {
       frame.id = 0
       return
     }
@@ -107,23 +110,23 @@ export function createFrameLoop(tick: (seconds: number) => boolean): FrameLoop {
 }
 
 export function sideFromPlacement(placement: string | undefined): PlacementSide {
-  const [side] = (placement ?? 'top').split('-')
+  const side = placement?.split('-')[0]
   if (side === 'bottom' || side === 'left' || side === 'right') return side
   return 'top'
 }
 
-export function readSkinEase(element: Element): string | undefined {
+export function readChatEase(element: Element): string | undefined {
   return resolveView(element).getComputedStyle(element).getPropertyValue('--chat-ease').trim() || undefined
 }
 
 export function popIn(options: {element: HTMLElement; side: PlacementSide}): void {
   const {element, side} = options
-  element.animate([hiddenPop(side), SHOWN_POP], {duration: POP_IN_DURATION, easing: readSkinEase(element)})
+  element.animate([hiddenPop(side), SHOWN_POP], {duration: POP_IN_DURATION, easing: readChatEase(element)})
 }
 
 export function popOut(options: {element: HTMLElement; side: PlacementSide}): Animation {
   const {element, side} = options
-  return element.animate([SHOWN_POP, hiddenPop(side)], {duration: POP_OUT_DURATION, easing: readSkinEase(element)})
+  return element.animate([SHOWN_POP, hiddenPop(side)], {duration: POP_OUT_DURATION, easing: readChatEase(element)})
 }
 
 function hiddenPop(side: PlacementSide): Keyframe {

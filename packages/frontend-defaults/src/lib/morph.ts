@@ -1,5 +1,5 @@
 import {clamp} from 'es-toolkit'
-import {prefersReducedMotion} from '@conciv/ui-kit-system'
+import {prefersReducedMotion, springEasing} from '@conciv/ui-kit-system'
 import type {PartBox} from '../shell/launcher/boxes.js'
 import type {Box} from '../shell/launcher/layout.js'
 
@@ -23,8 +23,7 @@ const REVEAL_EASE_TOKEN = '--chat-ease-in-out'
 const FALLBACK_MS = 300
 const FALLBACK_EASE = 'ease-out'
 const DRIFT_BUDGET_PX = 0.25
-const SPRING_SAMPLES = 40
-const SPRING_SETTLE = 6.2
+const NO_BOUNCE = 0
 
 function sameBox(options: {a: Box; b: Box}): boolean {
   const {a, b} = options
@@ -46,20 +45,9 @@ function readMs(element: HTMLElement): number {
   return raw.endsWith('ms') ? value : value * 1000
 }
 
-function springAt(progress: number): number {
-  if (progress >= 1) return 1
-  const elapsed = progress * SPRING_SETTLE
-  return 1 - (1 + elapsed) * Math.exp(-elapsed)
-}
-
-function springEasing(): string {
-  const points = Array.from({length: SPRING_SAMPLES + 1}, (_, index) => springAt(index / SPRING_SAMPLES))
-  return `linear(${points.map((point) => point.toFixed(4)).join(', ')})`
-}
-
 function readEasing(options: {element: HTMLElement; travel: Travel; motion: MorphMotion}): string {
   const {element, travel, motion} = options
-  if (motion === 'spring') return springEasing()
+  if (motion === 'spring') return springEasing(NO_BOUNCE)
   return readToken({element, name: travel.reveal ? REVEAL_EASE_TOKEN : EASE_TOKEN}) || FALLBACK_EASE
 }
 

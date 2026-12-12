@@ -1,5 +1,6 @@
 import {ark} from '@ark-ui/solid/factory'
 import {Tooltip as Ark} from '@ark-ui/solid/tooltip'
+import {dataAttr} from '@zag-js/dom-query'
 import {mergeProps} from '@zag-js/solid'
 import {cx} from 'class-variance-authority'
 import {
@@ -35,7 +36,7 @@ type MemberProps = {provider: TooltipProviderValue; rootProps: TooltipRootProps}
 
 type TriggerScope = MemberScope & {api: TooltipApi; shown: TooltipTrigger | undefined; value: string | undefined}
 
-const TEXT = 'tooltip-layer w-max max-w-56 text-center'
+const TEXT = 'flex shrink-0 items-center w-max max-w-56 text-center'
 
 const ZAG_TRIGGER_HANDLER_NAMES = [
   'onClick',
@@ -115,7 +116,7 @@ function scopeTriggerProps(scope: TriggerScope): ZagTriggerProps {
     'data-value': scope.value,
     'aria-describedby': isShownHere ? zagProps['aria-describedby'] : undefined,
     'data-state': isShownHere ? 'open' : 'closed',
-    'data-expanded': isShownHere ? '' : undefined,
+    'data-expanded': dataAttr(isShownHere),
   }
   const member = provider.machine.members.find(key)
   if (member === undefined || member.props.disabled) return withoutZagHandlers(ownProps)

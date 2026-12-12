@@ -22,12 +22,11 @@ type TooltipMachineOptions = {timings: TooltipTimings; environment: Accessor<Use
 type Entrance = 'cold' | 'warm' | 'instant'
 
 export type TooltipMachine = {
-  environment: Accessor<UseEnvironmentContext>
   api: Accessor<TooltipApi>
   entrance: () => Entrance
   arming: () => TooltipArming | undefined
   glide: {current: () => TooltipGlide | undefined; settle: () => void; endSwap: (leavingKey: string) => void}
-  show: {trigger: (trigger: TooltipTrigger) => void; member: (key: string) => void}
+  show: {trigger: (trigger: TooltipTrigger) => void; member: (key: string) => void; cancel: () => void}
   members: {
     find: (key: string) => TooltipMember | undefined
     join: (member: TooltipMember) => void
@@ -50,7 +49,7 @@ type ZagService = zagTooltip.Service & Pick<ReturnType<typeof useMachine>, 'norm
 
 type Zag = {service: ZagService; api: Accessor<TooltipApi>}
 
-type Machine = {
+type Group = {
   id: string
   timings: TooltipTimings
   environment: Accessor<UseEnvironmentContext>
@@ -59,27 +58,26 @@ type Machine = {
   state: TooltipState
   setState: SetStoreFunction<TooltipState>
   endWarm: Scheduled<[]>
-  zag: Zag
 }
 
-type MachineBeforeZag = Omit<Machine, 'zag'>
-
-type ZagCallbacks = {
-  onOpenChange: (details: zagTooltip.OpenChangeDetails, cancelable?: ChangeDetails) => void
-  onTriggerValueChange: (details: zagTooltip.TriggerValueChangeDetails) => void
-}
+type Machine = Group & {zag: Zag}
 
 type ZagCause = ReturnType<zagTooltip.Service['event']['current']>
 type OpenRequest = {details: zagTooltip.OpenChangeDetails; cancelable: ChangeDetails | undefined}
 type Refusal = {member: TooltipMember; asked: boolean; undo: () => void}
 type MemberUpdate = {member: TooltipMember; previous: TooltipMember}
 type Announcement = {key: string | null; open: boolean}
-type EventTheApiLacks = {type: 'open'; value: string; replaces: 'open'} | {type: 'pointer.leave'}
+type RawZagEvent =
+  | {type: 'open'; value: string; replaces: 'open'}
+  | {type: 'pointer.leave'}
+  | {type: 'close'; replaces: 'open'}
 
 const SEPARATOR = ':'
 const CLOSE_DELAY = 80
 const POSITIONING = {strategy: 'fixed', placement: 'top', gutter: 6} as const
 const HIDDEN_FROM_AGENT = {shown: () => false}
+const LEAVE_REMOVED_TRIGGER: RawZagEvent = {type: 'pointer.leave'}
+const CLOSE_WITHOUT_READING_DISPOSED_API: RawZagEvent = {type: 'close', replaces: 'open'}
 const INITIAL_STATE: TooltipState = {
   encodedActiveTrigger: null,
   activeTriggerElement: null,
@@ -90,21 +88,10 @@ const INITIAL_STATE: TooltipState = {
 }
 
 export function createTooltipMachine(options: TooltipMachineOptions): TooltipMachine {
-  const {timings, environment} = options
-  const [state, setState] = createStore<TooltipState>({...INITIAL_STATE})
-  const endWarm = debounce(() => setState('warm', false), timings.warmWindow)
-  const id = `tooltip-${createUniqueId()}`
-  const members = new ReactiveMap<string, TooltipMember>()
-  const beforeZag: MachineBeforeZag = {id, timings, environment, members, triggers: new Set(), state, setState, endWarm}
-  const machine: Machine = {
-    ...beforeZag,
-    zag: createZag(beforeZag, {
-      onOpenChange: (details, cancelable) => onOpenChange(machine, {details, cancelable}),
-      onTriggerValueChange: (details) => onTriggerValueChange(machine, details),
-    }),
-  }
+  const group = createGroup(options)
+  const machine: Machine = {...group, zag: createZag(group, () => machine)}
   createEventListener(
-    () => environment().getDocument(),
+    () => group.environment().getDocument(),
     'visibilitychange',
     () => closeOnHiddenPage(machine),
   )
@@ -115,21 +102,39 @@ export function encodeTrigger(trigger: TooltipTrigger): string {
   return trigger.value === undefined ? trigger.key : `${trigger.key}${SEPARATOR}${trigger.value}`
 }
 
-function createZag(machine: MachineBeforeZag, callbacks: ZagCallbacks): Zag {
-  const props = mergeProps(() => machineProps(machine), {
-    id: machine.id,
-    ids: {trigger: (encoded: string | undefined) => triggerId(machine, encoded)},
-    ...callbacks,
+function createGroup(options: TooltipMachineOptions): Group {
+  const {timings, environment} = options
+  const [state, setState] = createStore<TooltipState>({...INITIAL_STATE})
+  return {
+    id: `tooltip-${createUniqueId()}`,
+    timings,
+    environment,
+    members: new ReactiveMap(),
+    triggers: new Set(),
+    state,
+    setState,
+    endWarm: debounce(() => setState('warm', false), timings.warmWindow),
+  }
+}
+
+function createZag(group: Group, machineOnEvent: Accessor<Machine>): Zag {
+  const props = mergeProps(() => machineProps(group), {
+    id: group.id,
+    ids: {trigger: (encoded: string | undefined) => triggerId(group, encoded)},
+    onOpenChange: (details: zagTooltip.OpenChangeDetails, cancelable?: ChangeDetails) =>
+      onOpenChange(machineOnEvent(), {details, cancelable}),
+    onTriggerValueChange: (details: zagTooltip.TriggerValueChangeDetails) =>
+      onTriggerValueChange(machineOnEvent(), details),
   })
   const service = useMachine({machine: zagTooltip, props, agent: HIDDEN_FROM_AGENT})
   const api = createMemo(() => zagTooltip.connect(service, service.normalize))
   return {service, api}
 }
 
-function machineProps(machine: MachineBeforeZag): UseTooltipProps {
-  const member = activeMember(machine)?.props
+function machineProps(group: Group): UseTooltipProps {
+  const member = activeMember(group)?.props
   return {
-    openDelay: readOpenDelay(machine),
+    openDelay: readOpenDelay(group),
     closeDelay: member?.closeDelay ?? CLOSE_DELAY,
     interactive: member?.interactive,
     closeOnClick: member?.closeOnClick,
@@ -141,18 +146,18 @@ function machineProps(machine: MachineBeforeZag): UseTooltipProps {
   }
 }
 
-function readOpenDelay(machine: MachineBeforeZag): number {
-  if (machine.state.warm || prefersReducedMotion()) return 0
-  return activeMember(machine)?.props.openDelay ?? machine.timings.openDelay
+function readOpenDelay(group: Group): number {
+  if (group.state.warm || prefersReducedMotion()) return 0
+  return activeMember(group)?.props.openDelay ?? group.timings.openDelay
 }
 
-function activeMember(machine: MachineBeforeZag): TooltipMember | undefined {
-  const trigger = activeTrigger(machine)
-  return trigger === undefined ? undefined : machine.members.get(trigger.key)
+function activeMember(group: Group): TooltipMember | undefined {
+  const trigger = activeTrigger(group)
+  return trigger === undefined ? undefined : group.members.get(trigger.key)
 }
 
-function activeTrigger(machine: MachineBeforeZag): TooltipTrigger | undefined {
-  const encoded = machine.state.encodedActiveTrigger
+function activeTrigger(group: Group): TooltipTrigger | undefined {
+  const encoded = group.state.encodedActiveTrigger
   return encoded === null ? undefined : decodeTrigger(encoded)
 }
 
@@ -162,13 +167,13 @@ function decodeTrigger(encoded: string): TooltipTrigger {
   return {key: encoded.slice(0, at), value: encoded.slice(at + SEPARATOR.length)}
 }
 
-function triggerId(machine: MachineBeforeZag, encoded: string | undefined): string {
-  if (encoded === undefined) return `${machine.id}-trigger`
+function triggerId(group: Group, encoded: string | undefined): string {
+  if (encoded === undefined) return `${group.id}-trigger`
   const trigger = decodeTrigger(encoded)
-  const memberIds = machine.members.get(trigger.key)?.props.ids?.trigger
+  const memberIds = group.members.get(trigger.key)?.props.ids?.trigger
   if (typeof memberIds === 'function') return memberIds(trigger.value)
   if (typeof memberIds === 'string' && trigger.value === undefined) return memberIds
-  return `${machine.id}-trigger-${encoded}`
+  return `${group.id}-trigger-${encoded}`
 }
 
 function onOpenChange(machine: Machine, request: OpenRequest): void {
@@ -231,7 +236,7 @@ function onTriggerValueChange(machine: Machine, details: zagTooltip.TriggerValue
     glide: readGlide(machine, details),
   })
   const member = activeMember(machine)
-  announceTriggerValue(machine, {previous, member, triggerElement: details.triggerElement})
+  announceTriggerValue(machine, {previous, member})
   if (machine.state.announcedOpenKey === null) return
   if (member !== undefined && isRefused(member, {open: true})) {
     refuse({member, asked: true, undo: () => closeUnannounced(machine)})
@@ -255,17 +260,13 @@ function isGlideCause(machine: Machine): boolean {
   return isOpen && readCause(machine).src !== 'trigger.focus' && !prefersReducedMotion()
 }
 
-function announceTriggerValue(
-  machine: Machine,
-  update: {previous?: TooltipMember; member?: TooltipMember; triggerElement: HTMLElement | null},
-): void {
-  const {previous, member} = update
+function announceTriggerValue(machine: Machine, {member, previous}: Partial<MemberUpdate>): void {
   if (previous !== undefined && previous.key !== member?.key) {
     previous.props.onTriggerValueChange?.({value: null, triggerElement: null})
   }
   member?.props.onTriggerValueChange?.({
     value: activeTrigger(machine)?.value ?? null,
-    triggerElement: update.triggerElement,
+    triggerElement: machine.state.activeTriggerElement,
   })
 }
 
@@ -284,7 +285,6 @@ function closeOnHiddenPage(machine: Machine): void {
 
 function exposeMachine(machine: Machine): TooltipMachine {
   return {
-    environment: machine.environment,
     api: machine.zag.api,
     entrance: () => machine.state.entrance,
     arming: () => readArming(machine),
@@ -296,6 +296,7 @@ function exposeMachine(machine: Machine): TooltipMachine {
     show: {
       trigger: (trigger) => show(machine, encodeTrigger(trigger)),
       member: (key) => showMember(machine, key),
+      cancel: () => cancelOpening(machine),
     },
     members: {
       find: (key) => machine.members.get(key),
@@ -310,24 +311,33 @@ function exposeMachine(machine: Machine): TooltipMachine {
 function readArming(machine: Machine): TooltipArming | undefined {
   const element = machine.state.activeTriggerElement
   const delay = readOpenDelay(machine)
-  if (element === null || delay === 0 || !machine.zag.service.state.matches('opening')) return undefined
+  if (element === null || delay === 0 || !isOpening(machine)) return undefined
   const placement = activeMember(machine)?.props.positioning?.placement ?? POSITIONING.placement
   return {element, delay, side: sideFromPlacement(placement)}
 }
 
+function isOpening(machine: Machine): boolean {
+  return machine.zag.service.state.matches('opening')
+}
+
 function endSwap(machine: Machine, leavingKey: string): void {
-  if (machine.state.glide?.leavingKey === leavingKey) machine.setState('glide', {leavingKey: null})
+  const {glide} = machine.state
+  if (glide?.leavingKey === leavingKey) machine.setState('glide', {leavingKey: null, travel: glide.travel})
 }
 
 function show(machine: Machine, encoded: string): void {
   if (isClosing(machine)) return
   const api = machine.zag.api()
-  if (!api.open) sendEventTheApiLacks(machine, {type: 'open', value: encoded, replaces: 'open'})
+  if (!api.open) sendRawZagEvent(machine, {type: 'open', value: encoded, replaces: 'open'})
   else if (api.triggerValue !== encoded) api.setTriggerValue(encoded)
 }
 
 function isClosing(machine: Machine): boolean {
   return machine.zag.service.state.matches('closing')
+}
+
+function cancelOpening(machine: Machine): void {
+  if (isOpening(machine)) close(machine)
 }
 
 function showMember(machine: Machine, key: string): void {
@@ -394,14 +404,10 @@ function removeTrigger(machine: Machine, trigger: TooltipTrigger): void {
 }
 
 function dropTriggerInCleanup(machine: Machine): void {
-  sendEventTheApiLacks(machine, {type: 'pointer.leave'})
-  closeInCleanup(machine)
+  sendRawZagEvent(machine, LEAVE_REMOVED_TRIGGER)
+  sendRawZagEvent(machine, CLOSE_WITHOUT_READING_DISPOSED_API)
 }
 
-function sendEventTheApiLacks(machine: Machine, event: EventTheApiLacks): void {
+function sendRawZagEvent(machine: Machine, event: RawZagEvent): void {
   machine.zag.service.send(event)
-}
-
-function closeInCleanup(machine: Machine): void {
-  machine.zag.service.send({type: 'close', replaces: 'open'})
 }
