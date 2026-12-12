@@ -17,7 +17,6 @@ import {inThread, litRuler, deviceVariants} from './variants.js'
 import {opticalRules} from './optical.js'
 import {columnRules} from './column.js'
 import {codeSurfaceRules} from './code-surface.js'
-import {chat, chatRules} from './chat.js'
 import {blocklist} from './blocklist.js'
 
 export {DENSITY_CLASS} from './density.js'
@@ -75,7 +74,6 @@ export function presetConciv(options: PresetConcivOptions = {}): Preset<Theme> {
       ...opticalRules,
       ...columnRules,
       ...codeSurfaceRules,
-      ...chatRules,
     ],
     variants: [inThread, litRuler, ...controlVariants, ...deviceVariants],
     preflights: plugin ? [] : [registeredProperties],
@@ -99,7 +97,6 @@ export function presetConciv(options: PresetConcivOptions = {}): Preset<Theme> {
       ...motion,
       ...effects,
       ...shadows,
-      ...chat,
     },
   }
 }
