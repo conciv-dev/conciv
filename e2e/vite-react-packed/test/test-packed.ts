@@ -7,7 +7,7 @@ import {PACKED_APP_DIR, PACKED_ROOT} from './packed-app-dir.ts'
 
 const SOURCE_APP = join(WORKSPACE_ROOT, 'e2e/vite-react')
 const SCAFFOLD_ENTRIES = ['index.html', 'src', 'public']
-const CONSUMER_PACKAGES = ['@conciv/it', 'react', 'react-dom']
+const CONSUMER_PACKAGES = ['@conciv/it', '@tanstack/history', 'react', 'react-dom']
 const VITE_TOOLING = ['vite', '@vitejs/plugin-react']
 const TARBALL_DIR = join(PACKED_ROOT, 'tarballs')
 const LOCK_PATH = join(import.meta.dirname, '..', 'fixture-lock.yaml')

@@ -285,6 +285,9 @@ catalogs:
     '@tanstack/devtools-vite':
       specifier: ^0.8.5
       version: 0.8.5
+    '@tanstack/history':
+      specifier: ^1.162.5
+      version: 1.162.5
     '@tanstack/hotkeys':
       specifier: ^0.18.0
       version: 0.18.0
@@ -1912,7 +1915,7 @@ importers:
         specifier: workspace:*
         version: link:../../packages/plugins/recorder
       '@tanstack/history':
-        specifier: ^1.162.5
+        specifier: 'catalog:'
         version: 1.162.5
       react:
         specifier: 'catalog:'
@@ -6016,7 +6019,7 @@ importers:
         specifier: workspace:*
         version: link:../log
       '@tanstack/history':
-        specifier: ^1.162.5
+        specifier: 'catalog:'
         version: 1.162.5
       effect:
         specifier: 'catalog:'
