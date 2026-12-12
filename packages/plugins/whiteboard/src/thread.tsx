@@ -8,6 +8,7 @@ import type {CommentRow} from './rows.js'
 import {useComments} from './comments.js'
 import {useWhiteboardRuntime} from './solid-runtime.js'
 
+export const COMMENT_TIME = 'text-cap-box text-xs color-faint shrink-0'
 const TextPart = z.object({type: z.literal('text'), text: z.string()})
 const MentionPart = z.object({type: z.literal('mention'), id: z.string(), label: z.string()})
 const ToolPart = z.object({
@@ -76,7 +77,7 @@ function CommentEntry(props: {comment: CommentRow}): JSX.Element {
       <div class="flex gap-2 items-center">
         <ui.Avatar name={model.displayName(props.comment)} src={props.comment.authorAvatar ?? undefined} />
         <span class="text-cap-box text-xs color-base font-medium truncate">{model.displayName(props.comment)}</span>
-        <span class="text-cap-box text-xs color-faint shrink-0">
+        <span class={COMMENT_TIME}>
           <ui.RelativeTime value={new Date(props.comment.createdAt)} />
         </span>
         <Show when={model.ownedBySelf(props.comment)}>

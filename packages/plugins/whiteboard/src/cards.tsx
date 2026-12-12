@@ -69,8 +69,10 @@ const OP_TAG_TONE: Record<FieldTone, string> = {
   danger: 'color-error',
 }
 
-const CARD_LABEL = 'text-xs font-mono uppercase tracking-wider'
+const LABEL_CASE = 'uppercase tracking-wider'
+const CARD_LABEL = `text-xs font-mono ${LABEL_CASE}`
 const VALUE_TEXT = 'text-xs font-mono min-w-0 truncate'
+const THREAD_STATUS = `${LABEL_CASE} color-faint flex-none`
 const CARD_VALUE: Record<FieldTone, string> = {
   default: `${VALUE_TEXT} color-base`,
   danger: `${VALUE_TEXT} color-error`,
@@ -502,9 +504,7 @@ function ThreadRows(props: {rows: CommentRow[]}): JSX.Element {
                 <Show when={row.createdAt}>
                   {(createdAt) => <span class="color-faint flex-none">{CLOCK_FORMAT.format(createdAt())}</span>}
                 </Show>
-                <Show when={row.status}>
-                  {(status) => <span class="color-faint tracking-wider flex-none uppercase">{status()}</span>}
-                </Show>
+                <Show when={row.status}>{(status) => <span class={THREAD_STATUS}>{status()}</span>}</Show>
               </div>
               <Show when={readText(row.parts)}>{(text) => <p class={THREAD_TEXT}>{text()}</p>}</Show>
               <Show when={readAnchor(row)}>

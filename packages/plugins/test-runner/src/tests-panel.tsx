@@ -15,7 +15,6 @@ import {
 } from './view.js'
 import {testRunnerErrors} from './errors/errors.js'
 import {selectEndedFiles, selectSummary, selectTests, type RunView, type RunViewStatus} from './run-state.js'
-import {ERROR_TEXT, FILE_NAME, TEST_DURATION, TEST_NAME} from './test-classes.js'
 
 type TestsPanelProps = {
   readonly ui: Ui
@@ -25,6 +24,14 @@ type TestsPanelProps = {
   readonly onOpen: (error: TestError) => void
   readonly onFix: (error: TestError) => void
 }
+
+export const TEST_NAME = 'text-cap-box color-muted font-mono flex-1 min-w-0 truncate'
+export const TEST_DURATION = 'text-cap-box color-faint font-mono shrink-0 tabular-nums'
+export const FILE_NAME = 'text-cap-box color-base font-mono font-semibold min-w-0 truncate'
+export const MESSAGE_TEXT = 'font-mono whitespace-pre-wrap break-words'
+const SECTION_HEADING = 'text-xs color-base font-semibold'
+const ERROR_MESSAGE = `color-muted ${MESSAGE_TEXT}`
+const UNAVAILABLE_REASON = `block ${MESSAGE_TEXT}`
 
 const STATE_ICON: Record<TestRow['state'], IconName> = {
   pass: 'circle-check-big',
@@ -107,7 +114,7 @@ function FailureCard(props: {
         <span class="text-cap-box color-base font-semibold flex-1 min-w-0 truncate">{props.error.name}</span>
       </div>
       <span class="text-cap-box color-faint font-mono truncate">{location()}</span>
-      <p class={`color-muted ${ERROR_TEXT}`}>{props.error.message}</p>
+      <p class={ERROR_MESSAGE}>{props.error.message}</p>
       <div class="text-cap-box flex flex-wrap gap-2">
         <Show when={props.canOpen}>
           <props.ui.Button
@@ -161,7 +168,7 @@ export function TestsPanel(props: TestsPanelProps): JSX.Element {
                   title="The test runner could not start"
                   description={
                     <>
-                      <span class="font-mono block whitespace-pre-wrap break-words">{view().reason}</span>
+                      <span class={UNAVAILABLE_REASON}>{view().reason}</span>
                       <span class="block">{testRunnerErrors.RUNNER_UNAVAILABLE.fix}</span>
                     </>
                   }
@@ -183,7 +190,7 @@ export function TestsPanel(props: TestsPanelProps): JSX.Element {
       </Show>
       <Show when={failures().length > 0}>
         <section aria-labelledby={failingHeading} class="flex flex-col gap-2">
-          <h3 id={failingHeading} class="text-xs color-base font-semibold">
+          <h3 id={failingHeading} class={SECTION_HEADING}>
             {failingLabel(failures().length)}
           </h3>
           <ul class="flex flex-col gap-2">
@@ -204,7 +211,7 @@ export function TestsPanel(props: TestsPanelProps): JSX.Element {
       </Show>
       <Show when={files().length > 0}>
         <section aria-labelledby={filesHeading} class="flex flex-col gap-2">
-          <h3 id={filesHeading} class="text-xs color-base font-semibold">
+          <h3 id={filesHeading} class={SECTION_HEADING}>
             Files
           </h3>
           <ul class="flex flex-col gap-3">

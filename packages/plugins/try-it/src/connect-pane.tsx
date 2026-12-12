@@ -14,6 +14,16 @@ function stepStates(opts: {copied: boolean; connected: boolean}): Record<TryStep
   return {copy: 'active', run: 'pending', approve: 'pending'}
 }
 
+const STEP_MARK = 'pad-optical-0.25 text-xs leading-inherit border rounded-pill shrink-0 grid place-items-center'
+const STEP_NUMBER = `${STEP_MARK} color-faint border-base trans-colors data-[state=active]:color-primary data-[state=active]:border-primary-edge`
+const STEP_DONE = `${STEP_MARK} color-inverted border-primary bg-primary anim-rise-quick`
+const NOTE = 'text-xs color-faint leading-inherit'
+const PROSE_NOTE = 'text-xs color-faint leading-relaxed'
+const STATUS_LINE = 'text-sm leading-inherit flex gap-2 items-center'
+const WAITING_LINE = `${STATUS_LINE} color-muted`
+const FAILED_LINE = `${STATUS_LINE} color-error`
+const CONNECTED_LINE = `${STATUS_LINE} color-primary font-semibold anim-rise`
+
 const STEP_TITLES: Record<TryStep, string> = {
   copy: 'Copy the connect command',
   run: 'Run it in your terminal',
@@ -36,17 +46,14 @@ function StepMarker(props: {ui: InternalUi; index: number; state: StepState}): J
     <Show
       when={props.state === 'done'}
       fallback={
-        <span
-          data-state={props.state}
-          class="pad-optical-0.25 text-xs color-faint leading-inherit border border-base rounded-pill shrink-0 grid trans-colors place-items-center data-[state=active]:color-primary data-[state=active]:border-primary-edge"
-        >
+        <span data-state={props.state} class={STEP_NUMBER}>
           <span class="icon-line grid place-items-center">
             <span class="text-cap-box">{props.index}</span>
           </span>
         </span>
       }
     >
-      <span class="pad-optical-0.25 text-xs color-inverted leading-inherit border border-primary rounded-pill bg-primary shrink-0 grid place-items-center anim-rise-quick">
+      <span class={STEP_DONE}>
         <props.ui.Icon name="check" class="icon-line" />
       </span>
     </Show>
@@ -124,20 +131,18 @@ function Pane(props: ConnectPaneProps & {ui: InternalUi}): JSX.Element {
           <props.ui.Collapsible trigger="or hand it to your coding agent">
             <div class="pt-2 flex flex-col gap-1.5">
               <CopyRow ui={props.ui} label="Copy agent prompt" text={promptText()} onCopy={props.onCopied} />
-              <p class="text-xs color-faint leading-inherit">
-                Some agents will ask you to run the command yourself, and that works too.
-              </p>
+              <p class={NOTE}>Some agents will ask you to run the command yourself, and that works too.</p>
             </div>
           </props.ui.Collapsible>
         </Step>
         <Step ui={props.ui} index={2} state={states().run} title={STEP_TITLES.run}>
-          <p class="text-xs color-faint leading-inherit">First run installs the package (~30s).</p>
+          <p class={NOTE}>First run installs the package (~30s).</p>
         </Step>
         <Step ui={props.ui} index={3} state={states().approve} title={STEP_TITLES.approve}>
           <Show
             when={localNetworkBlocked()}
             fallback={
-              <p class="text-xs color-faint leading-relaxed">
+              <p class={PROSE_NOTE}>
                 Chrome asks to allow local network access. That's your agent connecting. Approve it.
               </p>
             }
@@ -157,29 +162,26 @@ function Pane(props: ConnectPaneProps & {ui: InternalUi}): JSX.Element {
             <Show
               when={localNetworkBlocked()}
               fallback={
-                <p class="text-sm color-muted leading-inherit flex gap-2 items-center">
+                <p class={WAITING_LINE}>
                   <span class="rounded-pill bg-primary size-1.5 anim-pulse" aria-hidden="true" />
                   Waiting for your agent…
                 </p>
               }
             >
-              <p role="status" class="text-sm color-error leading-inherit flex gap-2 items-center">
+              <p role="status" class={FAILED_LINE}>
                 <props.ui.Icon name="triangle-alert" />
                 Local network access is blocked, so your agent can't reach this tab.
               </p>
             </Show>
           }
         >
-          <p
-            role="status"
-            class="text-sm color-primary leading-inherit font-semibold flex gap-2 items-center anim-rise"
-          >
+          <p role="status" class={CONNECTED_LINE}>
             <props.ui.Icon name="check" />
             Agent connected
           </p>
         </Show>
         <Show when={slow() && !connected() && !localNetworkBlocked()}>
-          <p class="text-xs color-faint leading-inherit">
+          <p class={NOTE}>
             Taking a while? See the{' '}
             <a href="/docs" class="color-primary underline underline-offset-2">
               quickstart
@@ -187,7 +189,7 @@ function Pane(props: ConnectPaneProps & {ui: InternalUi}): JSX.Element {
             for setup help.
           </p>
         </Show>
-        <p class="text-xs color-faint leading-relaxed">
+        <p class={PROSE_NOTE}>
           Everything stays on your machine: prompts, code, and page snapshots never touch our servers.
         </p>
       </div>

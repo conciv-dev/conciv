@@ -16,8 +16,7 @@ import {OpaqueUi, type InternalUi} from '@internal/frontend-app-api'
 import type {Summary, TestError, TestRow} from './events.js'
 import {followRunView, type TestRunnerRuntime} from './follow.js'
 import {initialRunView, selectSummary, selectTests, type RunView} from './run-state.js'
-import {ERROR_TEXT, FILE_NAME, TEST_DURATION, TEST_NAME} from './test-classes.js'
-import {TestsPanel} from './tests-panel.js'
+import {FILE_NAME, MESSAGE_TEXT, TEST_DURATION, TEST_NAME, TestsPanel} from './tests-panel.js'
 import {testRunnerErrors} from './errors/errors.js'
 import {
   countLabel,
@@ -50,9 +49,13 @@ const DOT_TONE: Record<TestRow['state'], string> = {
   skip: 'bg-current color-faint',
 }
 
-const DISCLOSURE_MOTION = 'duration-120 ease-out motion-reduce:transition-none'
-const SUMMARY = `w-full py-1 flex gap-1.5 items-center text-start text-xs color-muted cursor-pointer select-none transition-colors ${DISCLOSURE_MOTION} hover:color-base focus-ring list-none [&::-webkit-details-marker]:hidden`
-const CHEVRON = `color-faint flex shrink-0 transition-transform ${DISCLOSURE_MOTION} -rotate-90`
+const SUMMARY =
+  'w-full py-1 flex gap-1.5 items-center text-start text-xs color-muted cursor-pointer select-none trans-colors motion-reduce:transition-none hover:color-base focus-ring list-none [&::-webkit-details-marker]:hidden'
+const CHEVRON =
+  'color-faint flex shrink-0 transition-transform duration-120 ease-out motion-reduce:transition-none -rotate-90'
+const WRAPPED_MONO = 'leading-normal font-mono whitespace-pre-wrap break-anywhere'
+const FAILURE_MESSAGE = `color-error ${WRAPPED_MONO}`
+const FAILURE_STACK = `color-base ${WRAPPED_MONO} px-1.5 py-1 bg-sunken max-h-80 overflow-auto`
 const LEVEL = {
   file: {details: 'group/file min-w-0 w-full', chevron: `${CHEVRON} group-open/file:rotate-0`},
   test: {details: 'group/test min-w-0 w-full', chevron: `${CHEVRON} group-open/test:rotate-0`},
@@ -108,15 +111,9 @@ function Failure(props: Actions & {error: TestError}): JSX.Element {
     <div class="flex flex-col gap-2">
       <div class="flex flex-col gap-1.5 min-w-0">
         <p class="text-cap-box color-error leading-none tracking-widest font-mono uppercase">{location()}</p>
-        <p class="color-error leading-normal font-mono whitespace-pre-wrap break-anywhere">{props.error.message}</p>
+        <p class={FAILURE_MESSAGE}>{props.error.message}</p>
       </div>
-      <Show when={stack()}>
-        {(trace) => (
-          <p class="color-base leading-normal font-mono px-1.5 py-1 bg-sunken max-h-80 whitespace-pre-wrap break-anywhere overflow-auto">
-            {trace()}
-          </p>
-        )}
-      </Show>
+      <Show when={stack()}>{(trace) => <p class={FAILURE_STACK}>{trace()}</p>}</Show>
       <div class="flex flex-wrap gap-2 items-center">
         <Show when={props.canOpen}>
           <props.ui.Button
@@ -249,7 +246,7 @@ function LiveRunCard(props: Actions & {runtime: TestRunnerRuntime; client: () =>
             <p role="status" aria-live="polite">
               The test runner is unavailable
             </p>
-            <p class={ERROR_TEXT}>{view().reason}</p>
+            <p class={MESSAGE_TEXT}>{view().reason}</p>
             <p>{testRunnerErrors.RUNNER_UNAVAILABLE.fix}</p>
           </div>
         )}

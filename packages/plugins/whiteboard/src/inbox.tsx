@@ -4,11 +4,13 @@ import {z} from 'zod'
 import {usePlugin} from '@conciv/frontend-plugin-api'
 import type {CommentRow} from './rows.js'
 import {useComments} from './comments.js'
+import {COMMENT_TIME} from './thread.js'
 
 const PANEL =
   'flex-1 min-h-0 w-96 max-w-full pointer-events-auto flex flex-col bg-base color-base border border-base rounded-xl shadow-lg overflow-hidden anim-presence-in'
 const TOGGLE = 'pointer-events-auto shadow-lg'
 const FEED_ITEM = 'w-full text-start text-xs leading-normal pad-optical-2.5 rounded-none'
+const FEED_TIME = `${COMMENT_TIME} ms-auto`
 
 const TextPart = z.object({text: z.string()})
 const MentionPart = z.object({label: z.string()})
@@ -53,7 +55,7 @@ function FeedItem(props: {root: CommentRow}): JSX.Element {
             <span class="sr-only">unread</span>
             <span class="rounded-full bg-primary shrink-0 size-2" aria-hidden="true" />
           </Show>
-          <span class="text-cap-box text-xs color-faint ms-auto shrink-0">
+          <span class={FEED_TIME}>
             <ui.RelativeTime value={new Date(activity())} />
           </span>
         </span>
