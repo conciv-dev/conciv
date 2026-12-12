@@ -62,11 +62,11 @@
   --chat-syntax-constant: light-dark(#1f5f6b, #8fc6c0);
   --chat-space: 0.235rem;
   --radius-xs: 0px;
-  --radius-sm: 2px;
+  --radius-sm: 0px;
   --radius-md: 0px;
-  --radius-lg: 2px;
-  --radius-xl: 3px;
-  --radius-pill: 2px;
+  --radius-lg: 0px;
+  --radius-xl: 0px;
+  --radius-pill: 999px;
   --font-sans: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
   --font-display: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
   --ease-out: cubic-bezier(0.2, 0, 0, 1);
