@@ -11,7 +11,7 @@ import {useMachine, type ChangeDetails} from './agent/use-machine.js'
 import {CapText} from './cap-text.js'
 import {FIELD_LABEL, FIELD_SURFACE} from './input-classes.js'
 import {nativeFocusPart} from './native-focus.js'
-import {LIST_GROUP_LABEL, LIST_OPTION, LIST_OPTIONS} from './popup-classes.js'
+import {LIST_OPTION, LIST_OPTIONS, LIST_PANEL_GROUP_LABEL} from './popup-classes.js'
 
 const TRIGGER = `flex items-center justify-between pad-optical-1.5 svg:icon-line ${FIELD_SURFACE} leading-5 border-solid cursor-pointer trans-colors focus-ring data-open:border-primary-edge data-[invalid]:border-error data-[invalid]:ring-3 data-[invalid]:ring-error-soft data-readonly:bg-hover data-readonly:color-muted data-readonly:cursor-default data-disabled:dim-not-allowed`
 const ITEM = `${LIST_OPTION} color-muted data-checked:color-primary`
@@ -73,7 +73,7 @@ function ValueText(props: ComponentProps<typeof Ark.ValueText>) {
 
 function ItemGroupLabel(props: ComponentProps<typeof Ark.ItemGroupLabel>) {
   const [local, rest] = splitProps(props, ['class'])
-  return <Ark.ItemGroupLabel {...rest} class={`${LIST_GROUP_LABEL}  ${local.class ?? ''}`} />
+  return <Ark.ItemGroupLabel {...rest} class={`${LIST_PANEL_GROUP_LABEL}  ${local.class ?? ''}`} />
 }
 
 function Label(props: ComponentProps<typeof Ark.Label>) {

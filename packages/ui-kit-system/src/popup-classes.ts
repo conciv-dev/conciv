@@ -23,9 +23,7 @@ export const LIST_OPTION = `${LIST_ROW} items-center justify-between ${LIST_ITEM
 
 const LIST_NOTE_INSET = 'py-1.5 px-optical-inset'
 
-export const LIST_GROUP_LABEL = `${LIST_NOTE_INSET} text-xs font-sans color-faint uppercase tracking-wide`
-
-export const LIST_PANEL_GROUP_LABEL = `${LIST_GROUP_LABEL} leading-normal`
+export const LIST_PANEL_GROUP_LABEL = `${LIST_NOTE_INSET} text-xs leading-normal font-sans color-faint uppercase tracking-wide`
 
 export const LIST_PANEL_MESSAGE = `${LIST_NOTE_INSET} text-sm color-faint`
 
