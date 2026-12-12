@@ -16,6 +16,7 @@ export const dataStates = {
   checked: 'state="checked"',
   disabled: 'disabled',
   readonly: 'readonly',
+  invalid: 'invalid',
   highlighted: 'highlighted',
   selected: 'selected',
   active: 'active',
