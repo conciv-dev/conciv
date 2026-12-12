@@ -12,7 +12,7 @@ import {useHubConnections} from './hub-connections.js'
 
 const MENU_LABEL = 'Connect agents'
 
-function ConnectAgentsMenu(props: {class: string}): JSX.Element {
+function ConnectAgentsMenu(): JSX.Element {
   const hub = useHubConnections()
   const triggerId = createUniqueId()
   return (
@@ -22,7 +22,7 @@ function ConnectAgentsMenu(props: {class: string}): JSX.Element {
           <Menu.Root ids={{trigger: triggerId}}>
             <Tooltip.Root ids={{trigger: triggerId}}>
               <Tooltip.Trigger
-                class={buttonClass({variant: 'ghost', size: 'icon-custom', class: props.class})}
+                class={buttonClass({variant: 'ghost', size: 'icon'})}
                 aria-label={MENU_LABEL}
                 asChild={(triggerProps) => (
                   <Menu.Trigger
@@ -70,11 +70,8 @@ function ConnectAgentsMenu(props: {class: string}): JSX.Element {
   )
 }
 
-const ACT =
-  'size-8 rounded-chat-pill border-none bg-transparent color-muted cursor-pointer shrink-0 inline-flex items-center justify-center trans-color-bg hover:color-base hover:bg-active'
-
-function busyClass(busy: boolean): string {
-  return busy ? `${ACT} opacity-60 cursor-progress` : ACT
+function busyClass(busy: boolean): string | undefined {
+  return busy ? 'opacity-60 cursor-progress' : undefined
 }
 
 export function ComposerActions(props: {
@@ -116,7 +113,7 @@ export function ComposerActions(props: {
       >
         <Crosshair class="size-5 block" />
       </Action.ActionButton>
-      <Action.ActionButton priority={30} tooltip="Start a new session" class={ACT} onClick={() => props.onNewSession()}>
+      <Action.ActionButton priority={30} tooltip="Start a new session" onClick={() => props.onNewSession()}>
         <SquarePen class="size-5 block" />
       </Action.ActionButton>
       <Action.ActionButton
@@ -128,7 +125,7 @@ export function ComposerActions(props: {
       >
         <FoldVertical class="size-5 block" />
       </Action.ActionButton>
-      <ConnectAgentsMenu class={ACT} />
+      <ConnectAgentsMenu />
     </>
   )
 }

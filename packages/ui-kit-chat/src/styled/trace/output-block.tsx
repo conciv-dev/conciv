@@ -84,10 +84,15 @@ export function TraceOutputBlock(props: {
       {(onOpen) => (
         <Tooltip.Root>
           <Tooltip.Trigger
-            onClick={() => onOpen()()}
             asChild={(triggerProps) => (
-              <Button {...triggerProps()} variant="ghost" size="icon-xs" class={ACTION_BUTTON} aria-label={openLabel()}>
-                <Maximize2 class="size-3.5" aria-hidden="true" />
+              <Button
+                {...triggerProps({onClick: () => onOpen()()})}
+                variant="ghost"
+                size="icon-xs"
+                class={ACTION_BUTTON}
+                aria-label={openLabel()}
+              >
+                <Maximize2 aria-hidden="true" />
               </Button>
             )}
           />

@@ -1,4 +1,4 @@
-import {createMemo, createUniqueId, mapArray, Show, type JSX, type ParentProps} from 'solid-js'
+import {createMemo, createUniqueId, mapArray, Show, type JSX} from 'solid-js'
 import {createStore, reconcile} from 'solid-js/store'
 import {
   Button,
@@ -32,9 +32,6 @@ import {useAnnounce, useAppData} from '../app/context.js'
 import {useHarnesses} from '../data/harness-meta.js'
 import {createResumeCopy} from './resume-copy.js'
 import {SessionPreview} from './session-preview.js'
-
-const ACT =
-  'inline-flex items-center justify-center size-7 shrink-0 border-0 rounded-chat-surface-sm bg-transparent color-muted cursor-pointer hover:bg-active hover:color-base aria-disabled:opacity-50 aria-disabled:cursor-not-allowed'
 
 const RUNNING_LABEL = 'running'
 
@@ -359,21 +356,44 @@ export function SessionSelector(props: {
               <Combobox.Context>
                 {(api) => (
                   <Presence present={api().inputValue !== ''} lazyMount unmountOnExit class="flex shrink-0">
-                    <PickerAction
-                      label="Clear search"
-                      onPress={() => {
-                        api().setInputValue('', 'clear-trigger')
-                        api().focus()
-                      }}
-                    >
-                      <X class="size-5 block" aria-hidden="true" />
-                    </PickerAction>
+                    <Tooltip.Root>
+                      <Tooltip.Trigger
+                        asChild={(triggerProps) => (
+                          <Button
+                            {...triggerProps({
+                              onClick: () => {
+                                api().setInputValue('', 'clear-trigger')
+                                api().focus()
+                              },
+                            })}
+                            variant="ghost"
+                            size="icon-sm"
+                            aria-label="Clear search"
+                          >
+                            <X class="size-5 block" aria-hidden="true" />
+                          </Button>
+                        )}
+                      />
+                      <Tooltip.Content>Clear search</Tooltip.Content>
+                    </Tooltip.Root>
                   </Presence>
                 )}
               </Combobox.Context>
-              <PickerAction label="New session" onPress={() => props.onNewSession()}>
-                <Plus class="size-5 block" aria-hidden="true" />
-              </PickerAction>
+              <Tooltip.Root>
+                <Tooltip.Trigger
+                  asChild={(triggerProps) => (
+                    <Button
+                      {...triggerProps({onClick: () => props.onNewSession()})}
+                      variant="ghost"
+                      size="icon-sm"
+                      aria-label="New session"
+                    >
+                      <Plus class="size-5 block" aria-hidden="true" />
+                    </Button>
+                  )}
+                />
+                <Tooltip.Content>New session</Tooltip.Content>
+              </Tooltip.Root>
             </div>
             <Switch.Root
               class="px-optical-inset min-h-11"
@@ -504,22 +524,6 @@ function SessionSize(props: {sizeBytes: number | undefined}): JSX.Element {
         </>
       )}
     </Show>
-  )
-}
-
-function PickerAction(props: ParentProps<{label: string; onPress: () => void}>): JSX.Element {
-  return (
-    <Tooltip.Root>
-      <Tooltip.Trigger
-        onClick={() => props.onPress()}
-        asChild={(triggerProps) => (
-          <Button {...triggerProps()} variant="ghost" size="icon-custom" class={ACT} aria-label={props.label}>
-            {props.children}
-          </Button>
-        )}
-      />
-      <Tooltip.Content>{props.label}</Tooltip.Content>
-    </Tooltip.Root>
   )
 }
 

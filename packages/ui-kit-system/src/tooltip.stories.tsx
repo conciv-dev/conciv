@@ -1,5 +1,6 @@
 import type {Meta, StoryObj} from 'storybook-solidjs-vite'
 import {createSignal, For, Show, type JSX} from 'solid-js'
+import {Dynamic} from 'solid-js/web'
 import {createStore} from 'solid-js/store'
 import {expect, within, userEvent, waitFor} from 'storybook/test'
 import Strikethrough from 'lucide-solid/icons/strikethrough'
@@ -41,23 +42,13 @@ export const Default: Story = {
   },
 }
 
-function FormatButton(props: {label: string; shortcut?: string; children: JSX.Element}): JSX.Element {
-  return (
-    <Tooltip.Root>
-      <Tooltip.Trigger
-        asChild={(triggerProps) => (
-          <Button {...triggerProps()} variant="ghost" size="icon" aria-label={props.label}>
-            {props.children}
-          </Button>
-        )}
-      />
-      <Tooltip.Content>
-        {props.label}
-        <Show when={props.shortcut}>{(shortcut) => <Kbd>{shortcut()}</Kbd>}</Show>
-      </Tooltip.Content>
-    </Tooltip.Root>
-  )
-}
+const FORMATTING = [
+  {label: 'Strikethrough', shortcut: '⌘⇧X', Icon: Strikethrough},
+  {label: 'Italic', shortcut: '⌘I', Icon: Italic},
+  {label: 'Underline', shortcut: '⌘U', Icon: Underline},
+  {label: 'Insert link to another page', shortcut: '⌘K', Icon: Link},
+  {label: 'Code', shortcut: undefined, Icon: Code},
+]
 
 export const Toolbar: ToolbarStory = {
   args: {openDelay: 1200, warmWindow: 600},
@@ -68,21 +59,23 @@ export const Toolbar: ToolbarStory = {
   render: (args) => (
     <div role="toolbar" aria-label="Formatting" class="pt-12 flex gap-1">
       <Tooltip.Provider openDelay={args.openDelay} warmWindow={args.warmWindow}>
-        <FormatButton label="Strikethrough" shortcut="⌘⇧X">
-          <Strikethrough class="size-4" aria-hidden="true" />
-        </FormatButton>
-        <FormatButton label="Italic" shortcut="⌘I">
-          <Italic class="size-4" aria-hidden="true" />
-        </FormatButton>
-        <FormatButton label="Underline" shortcut="⌘U">
-          <Underline class="size-4" aria-hidden="true" />
-        </FormatButton>
-        <FormatButton label="Insert link to another page" shortcut="⌘K">
-          <Link class="size-4" aria-hidden="true" />
-        </FormatButton>
-        <FormatButton label="Code">
-          <Code class="size-4" aria-hidden="true" />
-        </FormatButton>
+        <For each={FORMATTING}>
+          {(item) => (
+            <Tooltip.Root>
+              <Tooltip.Trigger
+                asChild={(triggerProps) => (
+                  <Button {...triggerProps()} variant="ghost" size="icon" aria-label={item.label}>
+                    <Dynamic component={item.Icon} aria-hidden="true" />
+                  </Button>
+                )}
+              />
+              <Tooltip.Content>
+                {item.label}
+                <Show when={item.shortcut}>{(shortcut) => <Kbd>{shortcut()}</Kbd>}</Show>
+              </Tooltip.Content>
+            </Tooltip.Root>
+          )}
+        </For>
       </Tooltip.Provider>
     </div>
   ),
@@ -139,15 +132,6 @@ const FORMAT = [
 
 type OneTooltipDemo = {log: string[]; pinned: boolean; dismissable: boolean; copied: boolean}
 
-function SimpleTooltip(props: {name: string; tip: string; onOpenChange?: (details: {open: boolean}) => void}) {
-  return (
-    <Tooltip.Root onOpenChange={props.onOpenChange}>
-      <Tooltip.Trigger class={TRIGGER}>{props.name}</Tooltip.Trigger>
-      <Tooltip.Content>{props.tip}</Tooltip.Content>
-    </Tooltip.Root>
-  )
-}
-
 function OneTooltipDemo(): JSX.Element {
   const [demo, setDemo] = createStore<OneTooltipDemo>({log: [], pinned: false, dismissable: true, copied: false})
   const record = (name: string) => (details: {open: boolean}) =>
@@ -156,7 +140,14 @@ function OneTooltipDemo(): JSX.Element {
     <EnvironmentProvider>
       <div class="pt-12 flex flex-col gap-4 items-start">
         <div role="toolbar" aria-label="Edit" class="flex gap-2">
-          <For each={EDIT}>{(item) => <SimpleTooltip {...item} onOpenChange={record(item.name)} />}</For>
+          <For each={EDIT}>
+            {(item) => (
+              <Tooltip.Root onOpenChange={record(item.name)}>
+                <Tooltip.Trigger class={TRIGGER}>{item.name}</Tooltip.Trigger>
+                <Tooltip.Content>{item.tip}</Tooltip.Content>
+              </Tooltip.Root>
+            )}
+          </For>
           <Tooltip.Root disabled onOpenChange={record('Locked')}>
             <Tooltip.Trigger class={TRIGGER}>Locked</Tooltip.Trigger>
             <Tooltip.Content>Locked for editing</Tooltip.Content>
@@ -188,12 +179,22 @@ function OneTooltipDemo(): JSX.Element {
         </div>
         <Tooltip.Provider warmWindow={0}>
           <div role="toolbar" aria-label="Format" class="flex gap-2">
-            <For each={FORMAT}>{(item) => <SimpleTooltip {...item} />}</For>
+            <For each={FORMAT}>
+              {(item) => (
+                <Tooltip.Root>
+                  <Tooltip.Trigger class={TRIGGER}>{item.name}</Tooltip.Trigger>
+                  <Tooltip.Content>{item.tip}</Tooltip.Content>
+                </Tooltip.Root>
+              )}
+            </For>
           </div>
         </Tooltip.Provider>
         <div role="region" aria-label="Rows" class="pt-10 h-16 overflow-y-auto">
           <div class="h-48">
-            <SimpleTooltip name="Row" tip="Follows its row" />
+            <Tooltip.Root>
+              <Tooltip.Trigger class={TRIGGER}>Row</Tooltip.Trigger>
+              <Tooltip.Content>Follows its row</Tooltip.Content>
+            </Tooltip.Root>
           </div>
         </div>
         <output aria-label="Open changes">{demo.log.join(', ')}</output>
@@ -307,7 +308,14 @@ export const LeanAndFuse: Story = {
     <EnvironmentProvider>
       <Tooltip.Provider lean={6} fuse>
         <div role="toolbar" aria-label="Edit" class="pt-12 flex gap-2">
-          <For each={EDIT}>{(item) => <SimpleTooltip {...item} />}</For>
+          <For each={EDIT}>
+            {(item) => (
+              <Tooltip.Root>
+                <Tooltip.Trigger class={TRIGGER}>{item.name}</Tooltip.Trigger>
+                <Tooltip.Content>{item.tip}</Tooltip.Content>
+              </Tooltip.Root>
+            )}
+          </For>
         </div>
       </Tooltip.Provider>
     </EnvironmentProvider>

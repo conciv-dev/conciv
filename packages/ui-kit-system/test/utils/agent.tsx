@@ -206,8 +206,9 @@ export function CopyForm(props: {onCopy: () => void; onSubmit: () => void}) {
     >
       <Tooltip.Root>
         <Tooltip.Trigger
-          onClick={() => props.onCopy()}
-          asChild={(triggerProps) => <Button {...triggerProps()} type="submit" aria-label="Copy" />}
+          asChild={(triggerProps) => (
+            <Button {...triggerProps({onClick: () => props.onCopy()})} type="submit" aria-label="Copy" />
+          )}
         />
         <Tooltip.Content>Copy</Tooltip.Content>
       </Tooltip.Root>

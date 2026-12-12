@@ -62,7 +62,7 @@ const INFO_VALUE = 'flex-1 min-w-0 truncate text-chat-md color-base'
 const INFO_SUB = 'color-faint'
 const INFO_SEPARATOR = 'px-2.5 py-1'
 const INFO_RULE = 'w-full border-base'
-const BAR_ACTION = 'titlebar-bar-icon p-1 shrink-0'
+const BAR_ACTION = 'border-0 focus-ring rounded-chat-surface-md titlebar-bar-icon p-1 shrink-0'
 const BAR_ACTION_ICON = 'icon-line block'
 const SITE_HOLD = 'site'
 const CONTENT = `hidden data-open:flex flex-col max-h-90 overflow-y-auto data-open:anim-combo ${LIST_PANEL}`
@@ -320,27 +320,6 @@ function RenameRow(props: {onRename: () => void}): JSX.Element {
   )
 }
 
-function BarAction(props: ParentProps<{tooltip: string; onClick: () => void}>): JSX.Element {
-  return (
-    <TitleBar.Fade
-      asChild={(fadeProps) => (
-        <Tooltip.Root positioning={{placement: 'bottom'}}>
-          <Tooltip.Trigger
-            {...fadeProps({class: BAR_ACTION})}
-            onClick={() => props.onClick()}
-            asChild={(triggerProps) => (
-              <Button {...triggerProps()} variant="ghost" size="icon-custom" aria-label={props.tooltip}>
-                {props.children}
-              </Button>
-            )}
-          />
-          <Tooltip.Content>{props.tooltip}</Tooltip.Content>
-        </Tooltip.Root>
-      )}
-    />
-  )
-}
-
 function ItemList(props: {groups: readonly (readonly [string, AddressItem[]])[]; query: string}): JSX.Element {
   return (
     <Combobox.Positioner>
@@ -568,14 +547,48 @@ export function AddressBar(
         <Show
           when={props.working}
           fallback={
-            <BarAction tooltip="Reload" onClick={props.onReload}>
-              <RotateCw class={BAR_ACTION_ICON} strokeWidth={1.75} aria-hidden="true" />
-            </BarAction>
+            <TitleBar.Fade
+              asChild={(fadeProps) => (
+                <Tooltip.Root positioning={{placement: 'bottom'}}>
+                  <Tooltip.Trigger
+                    {...fadeProps({class: BAR_ACTION})}
+                    asChild={(triggerProps) => (
+                      <Button
+                        {...triggerProps({onClick: () => props.onReload()})}
+                        variant="ghost"
+                        size="none"
+                        aria-label="Reload"
+                      >
+                        <RotateCw class={BAR_ACTION_ICON} strokeWidth={1.75} aria-hidden="true" />
+                      </Button>
+                    )}
+                  />
+                  <Tooltip.Content>Reload</Tooltip.Content>
+                </Tooltip.Root>
+              )}
+            />
           }
         >
-          <BarAction tooltip="Stop" onClick={props.onStop}>
-            <Square class={BAR_ACTION_ICON} strokeWidth={2} aria-hidden="true" />
-          </BarAction>
+          <TitleBar.Fade
+            asChild={(fadeProps) => (
+              <Tooltip.Root positioning={{placement: 'bottom'}}>
+                <Tooltip.Trigger
+                  {...fadeProps({class: BAR_ACTION})}
+                  asChild={(triggerProps) => (
+                    <Button
+                      {...triggerProps({onClick: () => props.onStop()})}
+                      variant="ghost"
+                      size="none"
+                      aria-label="Stop"
+                    >
+                      <Square class={BAR_ACTION_ICON} strokeWidth={2} aria-hidden="true" />
+                    </Button>
+                  )}
+                />
+                <Tooltip.Content>Stop</Tooltip.Content>
+              </Tooltip.Root>
+            )}
+          />
         </Show>
       </Combobox.Control>
       <ItemList groups={collection().group()} query={query().trim()} />

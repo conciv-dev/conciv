@@ -52,28 +52,6 @@ function CopySwap(): JSX.Element {
   )
 }
 
-function CopyButton(props: {buttonProps: JSX.ButtonHTMLAttributes<HTMLButtonElement>}): JSX.Element {
-  const status = useCopyStatus()
-  return (
-    <>
-      <Tooltip.Root>
-        <Tooltip.Trigger
-          {...props.buttonProps}
-          asChild={(triggerProps) => (
-            <Button {...triggerProps()} variant="ghost" size="icon-xs" aria-label={COPY_TOOLTIP[status()]}>
-              <CopySwap />
-            </Button>
-          )}
-        />
-        <Tooltip.Content>{COPY_TOOLTIP[status()]}</Tooltip.Content>
-      </Tooltip.Root>
-      <span role="status" aria-live="polite" class="sr-only">
-        {COPY_MESSAGE[status()]}
-      </span>
-    </>
-  )
-}
-
 const AUTOHIDE_VISIBILITY =
   'transition-opacity duration-110 ease-chat motion-reduce:transition-none data-autohide:opacity-0 data-autohide:pointer-events-none data-autohide:data-active-true:opacity-100 data-autohide:data-active-true:pointer-events-auto data-autohide:focus-within:opacity-100 data-autohide:focus-within:pointer-events-auto'
 
@@ -99,7 +77,29 @@ export function AssistantActionBar(props: {
       aria-label="Message actions"
       class={ASSISTANT_BAR_CLASS}
     >
-      <ActionBar.Copy render={(buttonProps) => <CopyButton buttonProps={buttonProps} />} />
+      <ActionBar.Copy
+        render={(buttonProps) => {
+          const status = useCopyStatus()
+          return (
+            <>
+              <Tooltip.Root>
+                <Tooltip.Trigger
+                  {...buttonProps}
+                  asChild={(triggerProps) => (
+                    <Button {...triggerProps()} variant="ghost" size="icon-xs" aria-label={COPY_TOOLTIP[status()]}>
+                      <CopySwap />
+                    </Button>
+                  )}
+                />
+                <Tooltip.Content>{COPY_TOOLTIP[status()]}</Tooltip.Content>
+              </Tooltip.Root>
+              <span role="status" aria-live="polite" class="sr-only">
+                {COPY_MESSAGE[status()]}
+              </span>
+            </>
+          )
+        }}
+      />
       <Show when={!props.readOnly}>
         <Tooltip.Root ids={{trigger: refreshId}} disabled={props.refreshDisabled}>
           <Tooltip.Trigger

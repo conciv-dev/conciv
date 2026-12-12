@@ -156,32 +156,6 @@ function HeaderExpand(props: {clamp: Clamp; overflowLabel?: OverflowLabel}): JSX
   )
 }
 
-function CornerExpand(props: {clamp: Clamp}): JSX.Element {
-  const label = () => expandLabel(props.clamp, undefined)
-  return (
-    <Tooltip.Root>
-      <Tooltip.Trigger
-        onClick={() => props.clamp.toggle()}
-        asChild={(triggerProps) => (
-          <Button
-            {...triggerProps()}
-            variant="ghost"
-            size="icon-xs"
-            class={ACTION_BUTTON}
-            aria-label={label()}
-            aria-expanded={props.clamp.expanded()}
-          >
-            <Show when={props.clamp.expanded()} fallback={<ChevronsUpDown class={EXPAND_ICON} aria-hidden="true" />}>
-              <ChevronsDownUp class={EXPAND_ICON} aria-hidden="true" />
-            </Show>
-          </Button>
-        )}
-      />
-      <Tooltip.Content>{label()}</Tooltip.Content>
-    </Tooltip.Root>
-  )
-}
-
 export type CodeBlockProps = {
   text: string
   label: string
@@ -292,7 +266,30 @@ export function CodeBlockActions(props: {children?: JSX.Element}): JSX.Element {
   return (
     <div class={inHeader ? HEADER_ACTIONS : CORNER_ACTIONS} data-code-corner={inHeader ? undefined : ''}>
       <Show when={block.clamp.overflowing() || block.clamp.expanded()}>
-        <Show when={inHeader} fallback={<CornerExpand clamp={block.clamp} />}>
+        <Show
+          when={inHeader}
+          fallback={
+            <Tooltip.Root>
+              <Tooltip.Trigger
+                asChild={(triggerProps) => (
+                  <Button
+                    {...triggerProps({onClick: () => block.clamp.toggle()})}
+                    variant="ghost"
+                    size="icon-xs"
+                    class={ACTION_BUTTON}
+                    aria-label={expandLabel(block.clamp, undefined)}
+                    aria-expanded={block.clamp.expanded()}
+                  >
+                    <Show when={block.clamp.expanded()} fallback={<ChevronsUpDown aria-hidden="true" />}>
+                      <ChevronsDownUp aria-hidden="true" />
+                    </Show>
+                  </Button>
+                )}
+              />
+              <Tooltip.Content>{expandLabel(block.clamp, undefined)}</Tooltip.Content>
+            </Tooltip.Root>
+          }
+        >
           <HeaderExpand clamp={block.clamp} overflowLabel={block.overflowLabel()} />
         </Show>
       </Show>

@@ -102,14 +102,7 @@ function TextStates() {
           value={state.website}
           addonStart="https://"
           mono
-          action={
-            <ClipboardCopyButton
-              text={`https://${state.website}`}
-              tooltips={{idle: 'Copy link'}}
-              size="icon-custom"
-              class="size-8"
-            />
-          }
+          action={<ClipboardCopyButton text={`https://${state.website}`} tooltips={{idle: 'Copy link'}} size="icon" />}
           onInput={(event) => setState('website', event.currentTarget.value)}
         />
       </FieldShell>
@@ -158,21 +151,14 @@ export const Sizes: Story = {
           addonStart="https://"
           addonEnd="/"
           mono
-          action={
-            <ClipboardCopyButton
-              text="https://example.com/"
-              tooltips={{idle: 'Copy link'}}
-              size="icon-custom"
-              class="size-8"
-            />
-          }
+          action={<ClipboardCopyButton text="https://example.com/" tooltips={{idle: 'Copy link'}} size="icon" />}
         />
       </FieldShell>
       <div class="flex gap-2 items-center">
         <TextField placeholder="Medium beside a medium button" aria-label="Medium beside a button" class="flex-1" />
         <Button>Save</Button>
         <Button variant="outline" size="icon" aria-label="Clear medium">
-          <X class="size-4" aria-hidden="true" />
+          <X aria-hidden="true" />
         </Button>
       </div>
       <div class="flex gap-2 items-center">
@@ -184,7 +170,7 @@ export const Sizes: Story = {
         />
         <Button size="lg">Save</Button>
         <Button variant="outline" size="icon-lg" aria-label="Clear large">
-          <X class="size-4" aria-hidden="true" />
+          <X aria-hidden="true" />
         </Button>
       </div>
     </div>

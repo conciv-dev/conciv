@@ -13,7 +13,7 @@ export type ClipboardCopyTooltips = {idle: string; copied: string; failed: strin
 
 const DEFAULT_TOOLTIPS: ClipboardCopyTooltips = {idle: 'Copy', copied: 'Copied', failed: 'Copy failed'}
 
-const ICON = 'size-3.5 block'
+const ICON = 'block'
 
 export type ClipboardCopyButtonProps = {
   tooltips?: Partial<ClipboardCopyTooltips>
@@ -21,7 +21,7 @@ export type ClipboardCopyButtonProps = {
   resetMs?: number
   side?: PlacementSide
   variant?: Extract<ButtonVariant, 'ghost' | 'solid'>
-  size?: Extract<ButtonSize, 'icon-xs' | 'icon-sm' | 'icon' | 'icon-lg' | 'icon-custom'>
+  size?: Extract<ButtonSize, 'icon-xs' | 'icon-sm' | 'icon' | 'icon-lg'>
   class?: string
   disabled?: boolean
   writeText?: (text: string) => Promise<void>
@@ -68,10 +68,9 @@ export function ClipboardCopyButton(props: ClipboardCopyButtonProps): JSX.Elemen
     <>
       <Tooltip.Root positioning={{placement: local.side ?? 'top'}} closeOnClick={false} closeOnPointerDown={false}>
         <Tooltip.Trigger
-          onClick={clipboard.copy}
           asChild={(triggerProps) => (
             <Button
-              {...triggerProps()}
+              {...triggerProps({onClick: clipboard.copy})}
               variant={local.variant ?? 'ghost'}
               size={local.size ?? 'icon-sm'}
               class={local.class}

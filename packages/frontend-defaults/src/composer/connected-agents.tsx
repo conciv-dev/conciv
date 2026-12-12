@@ -19,7 +19,7 @@ const CARD = 'flex flex-col w-full p-chat-gutter'
 const CARD_CONTENT = 'w-80 max-w-$available-width'
 const NOTE = 'max-w-60 p-2 text-chat-xs color-muted'
 const DISCONNECT =
-  'icon-line rounded-chat-pill relative after:content-empty after:absolute after:-inset-3 color-faint hover:color-base'
+  'focus-ring icon-line rounded-chat-pill relative after:content-empty after:absolute after:-inset-3 color-faint hover:color-base'
 
 export type AgentActivity = {
   readonly harnessId: string
@@ -36,54 +36,44 @@ export function ConnectedAgents(props: {acting: AgentActivity | undefined; onDis
     <Show when={visible()}>
       <div class={ROW} role="group" aria-label="Connected agents">
         <For each={settled()}>
-          {(connection) => (
-            <span class={CHIP}>
-              <AgentLabel
-                harnessId={connection.harnessId}
-                name={connection.name}
-                activity={activityFor(connection.harnessId)}
-              />
-              <AgentButton
-                name={connection.name}
-                activity={activityFor(connection.harnessId)}
-                onDisconnect={() => hub.disconnect(connection, props.onDisconnected)}
-              />
-            </span>
-          )}
+          {(connection) => {
+            const activity = () => activityFor(connection.harnessId)
+            const label = () => (activity() ? `Stop ${connection.name}` : `Disconnect ${connection.name}`)
+            return (
+              <span class={CHIP}>
+                <AgentLabel harnessId={connection.harnessId} name={connection.name} activity={activity()} />
+                <Tooltip.Root>
+                  <Tooltip.Trigger
+                    asChild={(triggerProps) => (
+                      <Button
+                        {...triggerProps({
+                          onClick: () => {
+                            const acting = activity()
+                            if (acting) acting.stop()
+                            else hub.disconnect(connection, props.onDisconnected)
+                          },
+                        })}
+                        variant="ghost"
+                        size="none"
+                        class={`${DISCONNECT} group`}
+                        aria-label={label()}
+                        data-acting={activity() ? '' : undefined}
+                      >
+                        <span class={BAR_A} aria-hidden="true" />
+                        <span class={BAR_B} aria-hidden="true" />
+                      </Button>
+                    )}
+                  />
+                  <Tooltip.Content>{label()}</Tooltip.Content>
+                </Tooltip.Root>
+              </span>
+            )
+          }}
         </For>
         <For each={hub.disconnecting()}>{(agent) => <PendingChip label={`Disconnecting ${agent.name}…`} />}</For>
         <For each={hub.connecting()}>{(agent) => <PendingChip label={`Connecting ${agent.name}…`} />}</For>
       </div>
     </Show>
-  )
-}
-
-function AgentButton(props: {
-  name: string
-  activity: AgentActivity | undefined
-  onDisconnect: () => void
-}): JSX.Element {
-  const label = () => (props.activity ? `Stop ${props.name}` : `Disconnect ${props.name}`)
-  return (
-    <Tooltip.Root>
-      <Tooltip.Trigger
-        onClick={() => (props.activity ? props.activity.stop() : props.onDisconnect())}
-        asChild={(triggerProps) => (
-          <Button
-            {...triggerProps()}
-            variant="ghost"
-            size="icon-custom"
-            class={`${DISCONNECT} group`}
-            aria-label={label()}
-            data-acting={props.activity ? '' : undefined}
-          >
-            <span class={BAR_A} aria-hidden="true" />
-            <span class={BAR_B} aria-hidden="true" />
-          </Button>
-        )}
-      />
-      <Tooltip.Content>{label()}</Tooltip.Content>
-    </Tooltip.Root>
   )
 }
 

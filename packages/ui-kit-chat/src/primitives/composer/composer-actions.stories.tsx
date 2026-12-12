@@ -151,27 +151,26 @@ function CommentAction(props: {onAction: (label: string) => void}): JSX.Element 
   )
 }
 
-function LaunchButton(props: {onLaunch: () => void}): JSX.Element {
-  return (
-    <Tooltip.Root>
-      <Tooltip.Trigger
-        onClick={() => props.onLaunch()}
-        asChild={(triggerProps) => (
-          <Button {...triggerProps()} variant="ghost" size="icon-custom" class="size-8.5" aria-label={LAUNCH_LABEL}>
-            <SquareTerminal class="size-5 block" aria-hidden="true" />
-          </Button>
-        )}
-      />
-      <Tooltip.Content>{LAUNCH_LABEL}</Tooltip.Content>
-    </Tooltip.Root>
-  )
-}
-
 function LaunchAction(props: {onAction: (label: string) => void; optionsUnavailable?: boolean}): JSX.Element {
   return (
     <ComposerActions.Action priority={10}>
       <ComposerActions.Inline>
-        <LaunchButton onLaunch={() => props.onAction(LAUNCH_LABEL)} />
+        <Tooltip.Root>
+          <Tooltip.Trigger
+            asChild={(triggerProps) => (
+              <Button
+                {...triggerProps({onClick: () => props.onAction(LAUNCH_LABEL)})}
+                variant="ghost"
+                size="none"
+                class="focus-ring rounded-chat-surface-md size-8.5"
+                aria-label={LAUNCH_LABEL}
+              >
+                <SquareTerminal class="size-5 block" aria-hidden="true" />
+              </Button>
+            )}
+          />
+          <Tooltip.Content>{LAUNCH_LABEL}</Tooltip.Content>
+        </Tooltip.Root>
       </ComposerActions.Inline>
       <Show
         when={props.optionsUnavailable === true}

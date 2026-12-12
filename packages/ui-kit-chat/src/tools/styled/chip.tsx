@@ -6,8 +6,6 @@ type ChipKind = 'field' | 'pill'
 
 type ChipText = {kind: ChipKind; name: string | undefined; value: string; valueRef: (node: HTMLElement) => void}
 
-type ChipTooltipTextProps = {isValueClipped: boolean; value: string; tooltip: string | undefined}
-
 type ChipProps = {
   name?: string
   value: string
@@ -96,7 +94,12 @@ export function Chip(props: ChipProps): JSX.Element {
           </Tooltip.Trigger>
         </div>
       </Show>
-      <ChipTooltipText isValueClipped={clip.isClipped()} value={local.value} tooltip={local.tooltip} />
+      <Tooltip.Content class="wrap-anywhere">
+        <Show when={clip.isClipped()}>
+          <span class="text-cap-box block">{local.value}</span>
+        </Show>
+        <Show when={local.tooltip}>{(tooltip) => <span class="text-cap-box block">{tooltip()}</span>}</Show>
+      </Tooltip.Content>
     </Tooltip.Root>
   )
 }
@@ -130,17 +133,6 @@ function pillValue(text: ChipText): JSX.Element {
     <span ref={text.valueRef} class={PILL_VALUE}>
       {text.value}
     </span>
-  )
-}
-
-function ChipTooltipText(props: ChipTooltipTextProps): JSX.Element {
-  return (
-    <Tooltip.Content class="wrap-anywhere">
-      <Show when={props.isValueClipped}>
-        <span class="text-cap-box block">{props.value}</span>
-      </Show>
-      <Show when={props.tooltip}>{(tooltip) => <span class="text-cap-box block">{tooltip()}</span>}</Show>
-    </Tooltip.Content>
   )
 }
 

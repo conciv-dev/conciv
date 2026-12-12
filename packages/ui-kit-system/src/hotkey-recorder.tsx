@@ -131,9 +131,13 @@ export function HotkeyRecorder(props: HotkeyRecorderProps): JSX.Element {
           <Show when={local.value}>
             <Tooltip.Root>
               <Tooltip.Trigger
-                onClick={() => finish(null)}
                 asChild={(triggerProps) => (
-                  <Button {...triggerProps()} variant="ghost" size="icon-sm" aria-label="Clear shortcut">
+                  <Button
+                    {...triggerProps({onClick: () => finish(null)})}
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label="Clear shortcut"
+                  >
                     <X aria-hidden="true" />
                   </Button>
                 )}
