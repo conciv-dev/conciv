@@ -11,7 +11,7 @@ import type {Axis, PanelSize} from './size.js'
 import {BandFilter, bandFilter, type Band} from './band.js'
 import {shadowReach} from './bend.js'
 
-const PANEL_BASE = 'fixed flex flex-col color-base font-normal text-base leading-chat font-sans container-size'
+const PANEL_BASE = 'fixed flex flex-col color-base font-normal text-base leading-chat font-sans [container-type:size]'
 const PANEL_CARD = 'bg-secondary border border-base rounded-xl shadow-lg'
 const PANEL_DOCKED: Record<TriggerEdge, string> = {
   left: 'bg-secondary border-e border-base shadow-lg rounded-none',
@@ -19,8 +19,10 @@ const PANEL_DOCKED: Record<TriggerEdge, string> = {
   top: 'bg-secondary border-b border-base shadow-lg rounded-none',
   bottom: 'bg-secondary border-t border-base shadow-lg rounded-none',
 }
-const PANEL_FILL = 'bg-secondary inset-0 w-full h-full rounded-none pad-safe'
-const PANEL_SHEET = 'bg-secondary border-t border-base shadow-lg rounded-t-xl rounded-b-none pad-safe'
+const SAFE_AREA_PADDING =
+  '[padding:env(safe-area-inset-top)_env(safe-area-inset-right)_env(safe-area-inset-bottom)_env(safe-area-inset-left)]'
+const PANEL_FILL = `bg-secondary inset-0 w-full h-full rounded-none ${SAFE_AREA_PADDING}`
+const PANEL_SHEET = `bg-secondary border-t border-base shadow-lg rounded-t-xl rounded-b-none ${SAFE_AREA_PADDING}`
 const PANEL_OPEN =
   'pointer-events-auto visible [transition:opacity_200ms_var(--ease-out),transform_240ms_var(--ease-expo),visibility_0s] opacity-100 transform-none starting:opacity-0'
 const PANEL_CLOSING =
@@ -30,8 +32,12 @@ const PANEL_DOCKED_CLOSED = 'pointer-events-none invisible'
 
 const RULER =
   'absolute pointer-events-none bg-active color-base lit:bg-current [transition:width_200ms_var(--ease-out),height_200ms_var(--ease-out),background-color_200ms_var(--ease-out)] motion-reduce:[transition:none]'
-const RULER_X = 'inset-inline-0 h-1.25 mask-perforation-x lit:h-2.5'
-const RULER_Y = 'inset-block-0 w-1 -z-1 mask-perforation-y lit:w-2.5'
+const PERFORATION_X =
+  '[mask-image:repeating-linear-gradient(90deg,#000_0_1px,transparent_1px_60px),repeating-linear-gradient(90deg,#000_0_1px,transparent_1px_12px)] [mask-size:100%_100%,100%_50%] [mask-repeat:no-repeat] [mask-position:0_0] [&[data-axis=s]]:[mask-position:0_0,0_100%]'
+const PERFORATION_Y =
+  '[mask-image:repeating-linear-gradient(180deg,#000_0_1px,transparent_1px_60px),repeating-linear-gradient(180deg,#000_0_1px,transparent_1px_12px)] [mask-size:100%_100%,50%_100%] [mask-repeat:no-repeat] [mask-position:0_0] [&[data-axis=e]]:[mask-position:0_0,100%_0]'
+const RULER_X = `inset-inline-0 h-1.25 ${PERFORATION_X} lit:h-2.5`
+const RULER_Y = `inset-block-0 w-1 -z-1 ${PERFORATION_Y} lit:w-2.5`
 const RULER_AT: Record<RulerAxis, string> = {
   n: `top-0 ${RULER_X}`,
   s: `bottom-0 ${RULER_X}`,

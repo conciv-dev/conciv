@@ -63,6 +63,7 @@ export const animation = {
   },
   durations: {
     'chat-popup-in': '150ms',
+    'chat-mark-in': '200ms',
     'chat-backdrop-in': '180ms',
     'chat-backdrop-out': '120ms',
     'chat-word-in': '200ms',
@@ -86,6 +87,7 @@ export const animation = {
   },
   timingFns: {
     'chat-popup-in': 'var(--ease-out)',
+    'chat-mark-in': 'var(--ease-out)',
     'chat-backdrop-in': 'var(--ease-out)',
     'chat-backdrop-out': 'var(--ease-out)',
     'chat-word-in': 'var(--ease-out)',

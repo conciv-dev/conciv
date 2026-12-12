@@ -57,7 +57,7 @@ export function CompactSpinner(): JSX.Element {
       role="status"
       aria-label="Compacting context…"
     >
-      <Progress.Root value={25} class="block progress-circle-md" aria-hidden="true">
+      <Progress.Root value={25} class="block [--size:1.375rem] [--thickness:0.15625rem]" aria-hidden="true">
         <Progress.Circle class="origin-center anim-compact">
           <Progress.CircleTrack class="stroke-current color-faint" />
           <Progress.CircleRange class="stroke-cap-round stroke-primary" />

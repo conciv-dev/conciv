@@ -17,7 +17,6 @@ export const motion = {
   'anim-collapse-open': `animate-chat-collapse-open animate-duration-[${COLLAPSE_OPEN_DURATION}] animate-ease-out motion-reduce:animate-none`,
   'anim-collapse-closed': `animate-chat-collapse-close animate-duration-[${COLLAPSE_CLOSE_DURATION}] animate-ease-out animate-fill-mode-forwards motion-reduce:animate-none`,
 
-  'anim-mark': 'animate-chat-mark-in animate-duration-200 animate-ease-out motion-reduce:animate-none',
   'anim-pop': 'animate-chat-fade-in-up animate-duration-[200ms] animate-ease-expo motion-reduce:animate-none',
   'anim-presence-in': 'animate-chat-presence-in animate-duration-[180ms] animate-ease-expo motion-reduce:animate-none',
   'anim-presence-out':

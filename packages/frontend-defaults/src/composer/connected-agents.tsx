@@ -116,7 +116,7 @@ function PendingChip(props: {label: string}): JSX.Element {
   return (
     <span class={CHIP} role="status" aria-live="polite">
       <span class={ICON} aria-hidden="true">
-        <Progress.Root value={25} class="block progress-circle-sm">
+        <Progress.Root value={25} class="block [--size:0.75rem] [--thickness:0.125rem]">
           <Progress.Circle class="origin-center anim-compact">
             <Progress.CircleTrack class="stroke-current color-faint" />
             <Progress.CircleRange class="stroke-cap-round stroke-primary" />

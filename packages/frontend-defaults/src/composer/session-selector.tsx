@@ -35,6 +35,7 @@ import {useHarnesses} from '../data/harness-meta.js'
 import {createResumeCopy} from './resume-copy.js'
 import {SessionPreview} from './session-preview.js'
 import {SKELETON_FILL, SKELETON_PULSE} from '../shell/skeleton-classes.js'
+import {HIGHLIGHT_MARKS} from './highlight-classes.js'
 
 const ACT =
   'inline-flex items-center justify-center size-7 shrink-0 border-0 rounded-md bg-transparent color-muted cursor-pointer hover:bg-active hover:color-base aria-disabled:opacity-50 aria-disabled:cursor-not-allowed'
@@ -523,7 +524,7 @@ function SessionOption(props: {session: PickerSession; suffix: string; copied: s
     <Combobox.Item
       ref={(element) => setRow('element', element)}
       item={props.session}
-      class="color-base pad-optical-2 rounded-md flex cursor-pointer items-center data-highlighted:color-base data-highlighted:bg-active highlight-marks"
+      class={`color-base pad-optical-2 rounded-md flex cursor-pointer items-center data-highlighted:color-base data-highlighted:bg-active ${HIGHLIGHT_MARKS}`}
       aria-labelledby={labelId}
       aria-describedby={excerpt() === null ? undefined : excerptId}
     >
@@ -555,7 +556,10 @@ function SessionOption(props: {session: PickerSession; suffix: string; copied: s
         </TruncatedText>
         <Show when={excerpt()}>
           {(text) => (
-            <div id={excerptId} class="text-sm color-muted leading-4 max-h-12 overflow-hidden mask-fade-bottom">
+            <div
+              id={excerptId}
+              class="text-sm color-muted leading-4 max-h-12 overflow-hidden [mask-image:linear-gradient(to_bottom,#000_2.5rem,transparent_3rem)]"
+            >
               <Markdown content={text()} compact highlight={readMatched(props.session)} />
             </div>
           )}

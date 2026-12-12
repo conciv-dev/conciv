@@ -325,7 +325,7 @@ const THREAD_COMPONENTS = {SystemMessage: SyntheticNotice}
 
 const ABOVE_COMPOSER = `flex flex-row flex-wrap items-center min-h-0 shrink max-h-40 overflow-y-auto ${CHAT_INSET_END} ps-chat-inset gap-x-2 bg-sunken shadow-chat-hairline-top color-faint font-mono text-xs leading-snug`
 const STATUS_TEXTS =
-  'flex flex-row flex-wrap items-center min-w-0 py-2 empty:hidden *:not-first:before:content-middot *:not-first:before:px-1 *:not-first:before:color-faint'
+  'flex flex-row flex-wrap items-center min-w-0 py-2 empty:hidden *:not-first:before:content-["·"] *:not-first:before:px-1 *:not-first:before:color-faint'
 const PILL_GROUP = 'flex flex-row flex-wrap items-center gap-1.5 min-w-0 py-2 empty:hidden'
 const NOW_ROW = 'shrink-0 self-stretch min-w-0'
 const HEADER_SLOT = `flex flex-row flex-wrap items-center gap-x-2 shrink-0 min-w-0 ps-chat-inset ${CHAT_INSET_END} py-2 empty:hidden`
