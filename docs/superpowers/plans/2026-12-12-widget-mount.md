@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** `createConciv(init)` becomes `{mount(el): void, unmount(): void}` that renders once, and the two layers that
+**Goal:** `createConciv(el, init)` mounts at once and returns `{unmount(): void}`, rendering once, and the two layers that
 created resources before `render` (`packages/app/src/mount.ts`'s promise machine and `mount-impl.tsx`) go: what they made
 is created and released inside the tree, and hosts talk to the widget through typed events on the mount element.
 
@@ -174,16 +174,16 @@ No tests are added, so each line is checked by hand in the running app (Task 5),
     [DOCK_REVEAL_EVENT]: CustomEvent<undefined>
   }
   ```
-- `ConcivHandle` becomes `{mount: (el: HTMLElement) => void; unmount: () => void}`. `mount` throws
-  `widget.INVALID_ID` for a bad id and does nothing when already mounted. `mountConciv(init): void`.
+- `createConciv(el: HTMLElement, init?: ConcivInit): ConcivHandle` with `ConcivHandle = {unmount: () => void}`; it throws
+  `widget.INVALID_ID` for a bad id. `mountConciv(init): void`.
 - `mountShell(options): HTMLElement` returns the container it mounted on; `renderTestApp(options): void`.
 - iOS: `builtins(element: HTMLElement)` replaces `builtins(rpc: WidgetRpc)`.
 
 - [ ] **Step 1: Port the tests.** Assertions unchanged; only the driving changes:
   - `mount.e2e.test.ts`: `handle.rpc(PanelDefinition).open()` becomes
     `element.dispatchEvent(new CustomEvent('conciv:panel', {detail: 'open'}))`, likewise `close` and `toggle`;
-    `rpc(EngineDefinition).rebind({apiBase})` becomes `conciv:engine` with `{apiBase}`; `await handle.mount(el)` becomes
-    `handle.mount(el)`; `await expect(...mount(...)).rejects` for the bad id becomes `expect(() => ...mount(...)).toThrow`
+    `rpc(EngineDefinition).rebind({apiBase})` becomes `conciv:engine` with `{apiBase}`; `createConciv(init)` + `await handle.mount(el)` becomes
+    `createConciv(el, init)`; `await expect(...mount(...)).rejects` for the bad id becomes `expect(() => createConciv(el, {id: 'not valid!'})).toThrow`
     matching `{code: 'widget.INVALID_ID'}`. Steps that only checked the removed promise machine (`NOT_MOUNTED` before
     mount, `UNMOUNTED` for a call waiting at unmount, the race on the rebind token) wait for what the user sees instead:
     the rebind step waits for the token request and then for the dialog after the token resolves; the
@@ -205,10 +205,10 @@ No tests are added, so each line is checked by hand in the running app (Task 5),
       `call`, `clients`, the `Effect`/`Deferred` imports and the `PanelDefinition`/`EngineDefinition` exports go.
       `mount-impl.tsx` passes `element: el` instead of `widget`. `global-entry.ts` calls `mountConciv()`.
 - [ ] **Step 5: Move the callers.**
-  - Wrappers: `handle.mount(host)` without `.catch`.
+  - Wrappers: `const conciv = createConciv(host, config.init)` in the effect, `conciv.unmount()` in its cleanup.
   - `widget-start.ts`: `mountConciv({logRedact, loginCode})` without `await`.
   - `widget-module.ts`: the page line calls `mountConciv(...)` inside `try`/`catch(logWidgetFailure)`; the dock renderer
-    calls `conciv.mount(panel)` likewise and listens for `conciv:dock-reveal` on `panel`, not `window`.
+    calls `createConciv(panel, {...})` likewise and listens for `conciv:dock-reveal` on `panel`, not `window`.
   - Site: `live-widget.tsx` passes `useQueryClient()` into `mountLiveWidget`; `mount-live-widget.ts` dispatches
     `conciv:panel` on `options.host` in `followTryParam`, listens for `conciv:panel-toggled` and
     `conciv:connection-changed` on `options.host` (the latter writes `['conciv-connected']` into the query cache) and
@@ -216,7 +216,7 @@ No tests are added, so each line is checked by hand in the running app (Task 5),
     on `window`. Their `WindowEventMap` declarations go.
   - iOS: `builtins(element)`; `followSignal` dispatches `conciv:panel`/`conciv:engine` on the element;
     `listenPanelToggled` listens on the element; `widgetCommand`'s promise wrapper goes.
-  - `native-entry.ts`: `builtins(root)`, then `createConciv(...).mount(root)`; the `pagehide` unmount stays.
+  - `native-entry.ts`: `builtins(root)`, then `createConciv(root, {...})`; the `pagehide` unmount stays.
   - `start-playground.ts`, `entry-standalone.tsx`, `mount-shell.tsx`, `render-test-app.tsx`: pass `element: container`
     instead of the deferred; drop the `await` on it (`start-playground` chains `engine.ready` directly).
   - Delete what fallow reports unused (protocol widget types, widget errors).

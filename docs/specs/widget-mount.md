@@ -20,17 +20,42 @@ Electron desktop app) drives the app from a component inside the tree.
 
 ## Solution
 
-`mount(el)` renders the widget synchronously and returns nothing. Everything the widget needs is created inside the
-render tree by the component that owns it and released by that owner. The handle is only `{mount, unmount}`.
+`createConciv(el, init)` renders the widget into `el` synchronously and returns `{unmount}`. Everything the widget
+needs is created inside the render tree by the component that owns it and released by that owner.
 
 Hosts talk to a widget through typed DOM events on the element they mounted it on, in both directions. A host page opens
 or closes the panel, or points the widget at another engine, by dispatching an event on that element. The widget
 announces its connection, its panel state and a dock reveal by dispatching events on the same element. Two widgets on
 one page never hear each other.
 
+## End State (Omri, 12-12)
+
+Every piece moves toward one shape, and no piece may step away from it:
+
+- **One call.** A host calls `createConciv(el, init)` with the element and plain options. That call is the only thing
+  outside the tree. It creates the host element and the render root and nothing else.
+- **One tree does everything.** Every resource the widget has (engine connection, tab claim, history, router, query
+  client, login, widget log, plugin host, sessions, page guards, panel commands, host events) is created by one provider
+  or component inside that render tree and released by its `onCleanup`, the way opencode's `app.tsx` composes its
+  providers.
+- **One cleanup.** `unmount()` disposes the render root and removes the host element. Nothing else releases anything.
+- **Events reach owners that exist at render.** The host-event owner and the panel commands sit high in the tree and
+  render at once, so a command sent right after `mount` is heard.
+
+Pieces, in order, each a branch that compiles and passes its gates:
+
+1. **This spec:** the `mount.ts` promise machine and `mount-impl.tsx` go; the tab claim is inside the tree; events on
+   the mount element replace `rpc`.
+2. **Engine and `Platform`:** an engine provider owning `apiBase` (rebind as a keyed `Show`); `ConcivApp`, `BoundApp`
+   and `ServersApp` become providers; the `Platform` bag goes.
+3. **Root:** `__root.tsx`'s `RootChrome` splits into owners: panel commands and host events high in the tree (rendered at
+   once), launcher and panel drawing below; the outgoing events move to the host-event owner.
+4. **Inside:** history persistence, browser-tab opener, plugin host, UI agent and plugin browser parts lose Effect and
+   become owners.
+
 ## User Stories
 
-1. As a host page author, I want `mount(el)` to return as soon as the widget is rendered, so that I don't await or catch
+1. As a host page author, I want `createConciv(el, init)` to return as soon as the widget is rendered, so that I don't await or catch
    a Promise to put the widget on my page.
 2. As a host page author, I want `unmount()` to release everything the widget made, so that unmounting leaves no socket,
    listener, lock or element behind.
@@ -38,7 +63,7 @@ one page never hear each other.
    I can open the widget from my own UI.
 4. As a host page author, I want to close and toggle the panel the same way, so that one event covers every panel
    command.
-5. As a host page author, I want a panel event dispatched right after `mount(el)` to take effect, so that I never wait
+5. As a host page author, I want a panel event dispatched right after `createConciv(el, init)` to take effect, so that I never wait
    for the widget to be ready before sending a command.
 6. As a host page author, I want to point the widget at another engine by dispatching `conciv:engine` with its `apiBase`,
    so that the widget follows an engine that moved.
@@ -91,10 +116,10 @@ one page never hear each other.
 
 ## Implementation Decisions
 
-- **Synchronous mount.** `createConciv(init)` returns `{mount(el): void, unmount(): void}`. `mount` validates the widget
+- **One call mounts (Omri, 12-12).** `createConciv(el, init)` mounts at once and returns `{unmount(): void}`; there is no
+  separate `mount` step and no "already mounted" state: a remount is a new call. It validates the widget
   id, creates the host element and its shadow root, and calls Solid `render` once. `unmount` disposes that render root and
-  removes the host element, nothing else. A second `mount` on a mounted handle does nothing. `mountConciv` (script tag)
-  becomes synchronous too.
+  removes the host element, nothing else. `mountConciv` (script tag) becomes synchronous too.
 - **No `rpc`.** The handle's `rpc`, the `Panel` and `Engine` definitions it hands out, the `WidgetApi` deferred the tree
   resolves and the call queue all go. `NOT_MOUNTED`, `UNMOUNTED` and `NO_ENGINE_TO_REBIND` stop being handle errors.
 - **No code split at mount (Omri, 12-12).** The dynamic import that made `mount` async goes: the package entry imports
@@ -150,7 +175,7 @@ one page never hear each other.
 
 ## Testing Decisions
 
-- **One seam: the mount element.** Tests act as a host page: `createConciv(init).mount(el)`, dispatch events on `el`,
+- **One seam: the mount element.** Tests act as a host page: `createConciv(el, init)`, dispatch events on `el`,
   listen to events on `el`, and read the widget through roles and text. Nothing reaches inside the tree.
 - **No tests are added (Omri, 12-12).** Existing tests keep their steps and assertions and change only how they drive
   the widget: handle calls and the deferred become events on the element, awaited Promises become waiting for what the
