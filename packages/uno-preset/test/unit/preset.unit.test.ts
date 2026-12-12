@@ -78,6 +78,9 @@ describe('presetConciv', () => {
       await generator.generate(new Set(['animate-ease-out', 'animate-rise']), {preflights: false})
     ).css
     expect(animationSheet.indexOf('.animate-ease-out{')).toBeGreaterThan(animationSheet.indexOf('.animate-rise{'))
+    expect(await cssFor('group-data-[invalid]:animate-pin-input-shake')).toContain(
+      'animation:pin-input-shake 300ms var(--ease-out) 1;',
+    )
     for (const [className, zIndex] of Object.entries(zLayers)) {
       expect(await cssFor(className), className).toContain(`z-index:${zIndex}`)
     }
