@@ -1,12 +1,10 @@
 import {For, Show, createMemo, type JSX} from 'solid-js'
 import {createStore} from 'solid-js/store'
-import {Effect} from 'effect'
 import {z} from 'zod'
-import {Log, usePlugin} from '@conciv/frontend-plugin-api'
+import {usePlugin} from '@conciv/frontend-plugin-api'
 import {OpaqueUi, type MentionFieldApi, type MentionItem} from '@internal/frontend-app-api'
 import type {CommentRow} from './rows.js'
 import {useComments} from './comments.js'
-import {useWhiteboardRuntime} from './solid-runtime.js'
 
 const TextPart = z.object({type: z.literal('text'), text: z.string()})
 const MentionPart = z.object({type: z.literal('mention'), id: z.string(), label: z.string()})
@@ -105,24 +103,25 @@ function ThreadHeader(props: {root: CommentRow}): JSX.Element {
   const ctx = usePlugin()
   const ui = ctx.ui
   const model = useComments()
-  const runtime = useWhiteboardRuntime()
-  const confirmDelete = (): void => {
+  const confirmDelete = async (): Promise<void> => {
     const root = props.root
-    runtime.runFork(
-      Effect.tryPromise(() =>
-        ctx.dialogs.confirm({
-          title: 'Delete this thread?',
-          description: 'This removes the comment, all its replies, and its pin.',
-          confirm: 'Delete',
-          danger: true,
-        }),
-      ).pipe(
-        Effect.map((confirmed) => confirmed && model.deleteThread(root)),
-        Effect.catchCause((cause) =>
-          Log.error('the delete confirm failed', {plugin: 'whiteboard', thread: root.id, cause}),
-        ),
-      ),
-    )
+    try {
+      const confirmed = await ctx.dialogs.confirm({
+        title: 'Delete this thread?',
+        description: 'This removes the comment, all its replies, and its pin.',
+        confirm: 'Delete',
+        danger: true,
+      })
+      if (confirmed) model.deleteThread(root)
+    } catch (error) {
+      ctx.log.error({
+        message: 'the delete confirm failed',
+        action: 'whiteboard',
+        plugin: 'whiteboard',
+        thread: root.id,
+        error,
+      })
+    }
   }
   return (
     <header class="pb-1.5 border-b border-base flex gap-0.5 items-center">
@@ -147,7 +146,7 @@ function ThreadHeader(props: {root: CommentRow}): JSX.Element {
         <ui.IconButton icon="check" label="Resolve thread" variant="ghost-muted" onClick={() => model.resolve()} />
       </ui.Tooltip>
       <ui.Tooltip value="Delete thread" placement="bottom">
-        <ui.IconButton icon="trash" label="Delete thread" variant="ghost-muted" onClick={confirmDelete} />
+        <ui.IconButton icon="trash" label="Delete thread" variant="ghost-muted" onClick={() => void confirmDelete()} />
       </ui.Tooltip>
       <ui.Tooltip value="Close thread" placement="bottom">
         <ui.IconButton icon="x" label="Close thread" variant="ghost-muted" onClick={() => model.closeThread()} />

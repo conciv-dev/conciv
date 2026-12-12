@@ -5,14 +5,12 @@ import type {
   SyncConfig,
   UpdateMutationFnParams,
 } from '@tanstack/solid-db'
-import {Effect, Fiber, Option, Ref, Stream} from 'effect'
-import type {WhiteboardRuntime} from './solid-runtime.js'
+import type {Log} from 'evlog'
 import {z} from 'zod'
 import {elementRow, type ElementRow} from './rows.js'
 import type {ChangeFeed, ChangeMessage} from './change-feed.js'
 import {canvasErrors} from './errors/canvas-errors.js'
 import {causeFrom} from './errors/cause.js'
-import {Log} from '@conciv/frontend-plugin-api'
 
 const ELEMENT_WRITE_THROTTLE_MS = 50
 
@@ -25,87 +23,88 @@ type Confirmed<Row extends object> =
   | {readonly type: 'write'; readonly row: Row}
   | {readonly type: 'delete'; readonly key: string}
 
-const callRpc = <A>(call: () => Promise<A>) => Effect.tryPromise({try: call, catch: (cause) => cause})
+type Lifetime = {readonly feed: ChangeFeed; readonly log: Log; readonly signal: AbortSignal}
 
 function confirmRows<Row extends object>(
-  params: Ref.Ref<Option.Option<SyncParams<Row>>>,
+  sync: SyncParams<Row> | undefined,
   confirmed: readonly Confirmed<Row>[],
-): Effect.Effect<void> {
-  return Ref.get(params).pipe(
-    Effect.map(
-      Option.map((sync) => {
-        sync.begin()
-        for (const entry of confirmed) {
-          if (entry.type === 'delete') sync.write({type: 'delete', key: entry.key})
-          else sync.write({type: 'update', value: entry.row})
-        }
-        sync.commit()
-      }),
-    ),
-  )
+): void {
+  if (!sync) return
+  sync.begin()
+  for (const entry of confirmed) {
+    if (entry.type === 'delete') sync.write({type: 'delete', key: entry.key})
+    else sync.write({type: 'update', value: entry.row})
+  }
+  sync.commit()
 }
 
-const readRows = <Row>(read: () => Promise<Row>) =>
-  Effect.tryPromise({
-    try: read,
-    catch: (cause) =>
-      NotFound.safeParse(cause).success ? canvasErrors.ROW_MISSING() : canvasErrors.ROWS_UNREADABLE(causeFrom(cause)),
-  })
+async function readRows<Row>(read: () => Promise<Row>): Promise<Row> {
+  try {
+    return await read()
+  } catch (cause) {
+    throw NotFound.safeParse(cause).success
+      ? canvasErrors.ROW_MISSING()
+      : canvasErrors.ROWS_UNREADABLE(causeFrom(cause))
+  }
+}
 
-const buildSync = <Row extends object>(deps: {
-  runtime: WhiteboardRuntime
-  feed: ChangeFeed
-  table: string
-  loadRows: () => Promise<Row[]>
-  readRow: (key: string) => Promise<Row>
-  onReady: (params: SyncParams<Row>) => void
-}): SyncConfig<Row, string> => {
-  const {runtime, feed, table, loadRows, readRow, onReady} = deps
+const buildSync = <Row extends object>(
+  deps: Lifetime & {
+    table: string
+    loadRows: () => Promise<Row[]>
+    readRow: (key: string) => Promise<Row>
+    onReady: (params: SyncParams<Row>) => void
+  },
+): SyncConfig<Row, string> => {
+  const {feed, log, table, loadRows, readRow, onReady} = deps
   return {
     rowUpdateMode: 'full',
     sync: (params) => {
       onReady(params)
+      const stopped = new AbortController()
+      const alive = AbortSignal.any([deps.signal, stopped.signal])
       const write = (key: string, row: Row | undefined): void => {
         params.begin()
         if (!row) params.write({type: 'delete', key})
         if (row) params.write({type: 'update', value: row})
         params.commit()
       }
-      const load = (replace: boolean) =>
-        readRows(loadRows).pipe(
-          Effect.map((loaded) => {
-            params.begin()
-            if (replace) params.truncate()
-            loaded.forEach((row) => params.write({type: 'insert', value: row}))
-            params.commit()
-          }),
-        )
-      const apply = (message: ChangeMessage) => {
-        if (message.type === 'reload') return load(true)
-        if (message.type === 'delete') return Effect.sync(() => write(message.key, undefined))
-        return readRows(() => readRow(message.key)).pipe(
-          Effect.catchIf(
-            (error) => error.code === canvasErrors.ROW_MISSING.code,
-            () => Effect.succeed(undefined),
-          ),
-          Effect.map((row) => write(message.key, row)),
-        )
+      const load = async (replace: boolean): Promise<void> => {
+        const loaded = await readRows(loadRows)
+        if (alive.aborted) return
+        params.begin()
+        if (replace) params.truncate()
+        loaded.forEach((row) => params.write({type: 'insert', value: row}))
+        params.commit()
       }
-      const consume = Effect.gen(function* () {
-        const messages = yield* feed.follow(table)
-        yield* feed.opened
-        yield* load(false).pipe(
-          Effect.catch((failure) => Log.error('the whiteboard rows could not be loaded', {table, cause: failure})),
+      const apply = async (message: ChangeMessage): Promise<void> => {
+        if (message.type === 'reload') return load(true)
+        if (message.type === 'delete') return write(message.key, undefined)
+        const row = await readRow(message.key).catch((cause: unknown) => {
+          if (NotFound.safeParse(cause).success) return undefined
+          throw canvasErrors.ROWS_UNREADABLE(causeFrom(cause))
+        })
+        if (!alive.aborted) write(message.key, row)
+      }
+      let applying = feed.opened.then(async () => {
+        await load(false).catch((error: unknown) =>
+          log.error({message: 'the whiteboard rows could not be loaded', action: 'whiteboard', table, error}),
         )
-        params.markReady()
-        yield* Stream.runForEach(messages, (message) =>
-          apply(message).pipe(
-            Effect.catch((failure) => Log.error('a whiteboard change could not be applied', {table, cause: failure})),
-          ),
-        )
-      }).pipe(Effect.scoped)
-      const consumer = runtime.runFork(consume)
-      return () => void runtime.runFork(Fiber.interrupt(consumer))
+        if (!alive.aborted) params.markReady()
+      })
+      const unfollow = feed.follow(table, (message) => {
+        applying = applying.then(async () => {
+          if (alive.aborted) return
+          await apply(message).catch((error: unknown) => {
+            if (!alive.aborted)
+              log.error({message: 'a whiteboard change could not be applied', action: 'whiteboard', table, error})
+          })
+        })
+      })
+      return () => {
+        stopped.abort()
+        unfollow()
+      }
     },
   }
 }
@@ -118,58 +117,55 @@ type TableClient<Row extends {id: string}, Insert> = {
   remove: (id: string) => Promise<{deleted: boolean}>
 }
 
-export function whiteboardCollectionOptions<Row extends {id: string}, Insert>(deps: {
-  runtime: WhiteboardRuntime
-  feed: ChangeFeed
-  room: string
-  table: string
-  ops: TableClient<Row, Insert>
-  toInsert: (row: Row) => Insert
-  onWriteFailed: (error: unknown) => void
-}) {
-  const {runtime, feed, room, table, ops, toInsert, onWriteFailed} = deps
-  const params = Ref.makeUnsafe<Option.Option<SyncParams<Row>>>(Option.none())
-  const confirm = (entry: Confirmed<Row>) => confirmRows(params, [entry])
-  const reported = <Mutation>(
+export function whiteboardCollectionOptions<Row extends {id: string}, Insert>(
+  deps: Lifetime & {
+    room: string
+    table: string
+    ops: TableClient<Row, Insert>
+    toInsert: (row: Row) => Insert
+    onWriteFailed: (error: unknown) => void
+  },
+) {
+  const {room, table, ops, toInsert, onWriteFailed} = deps
+  let params: SyncParams<Row> | undefined
+  const reported = async <Mutation>(
     mutations: readonly Mutation[],
-    save: (mutation: Mutation) => Effect.Effect<Confirmed<Row>, unknown>,
-  ) =>
-    runtime.runPromise(
-      Effect.forEach(mutations, (mutation) => Effect.flatMap(save(mutation), confirm), {discard: true}).pipe(
-        Effect.tapError((error) => Effect.sync(() => onWriteFailed(error))),
-        Effect.asVoid,
-      ),
-    )
+    save: (mutation: Mutation) => Promise<Confirmed<Row>>,
+  ): Promise<void> => {
+    try {
+      for (const mutation of mutations) confirmRows(params, [await save(mutation)])
+    } catch (error) {
+      onWriteFailed(error)
+      throw error
+    }
+  }
 
   return {
     id: `${table}:${room}`,
     getKey: (row: Row) => row.id,
     sync: buildSync<Row>({
-      runtime,
-      feed,
-      table,
+      ...deps,
       loadRows: ops.list,
       readRow: ops.get,
-      onReady: (ready) => runtime.runSync(Ref.set(params, Option.some(ready))),
+      onReady: (ready) => {
+        params = ready
+      },
     }),
     onInsert: ({transaction}: InsertMutationFnParams<Row, string>) =>
-      reported(transaction.mutations, (mutation) =>
-        callRpc(() => ops.insert(toInsert(mutation.modified))).pipe(
-          Effect.map((row) => ({type: 'write', row}) as const),
-        ),
-      ),
+      reported(transaction.mutations, async (mutation) => ({
+        type: 'write',
+        row: await ops.insert(toInsert(mutation.modified)),
+      })),
     onUpdate: ({transaction}: UpdateMutationFnParams<Row, string>) =>
-      reported(transaction.mutations, (mutation) =>
-        callRpc(() => ops.update(String(mutation.key), mutation.changes)).pipe(
-          Effect.map((row) => ({type: 'write', row}) as const),
-        ),
-      ),
+      reported(transaction.mutations, async (mutation) => ({
+        type: 'write',
+        row: await ops.update(String(mutation.key), mutation.changes),
+      })),
     onDelete: ({transaction}: DeleteMutationFnParams<Row, string>) =>
-      reported(transaction.mutations, (mutation) =>
-        callRpc(() => ops.remove(String(mutation.key))).pipe(
-          Effect.as({type: 'delete', key: String(mutation.key)} as const),
-        ),
-      ),
+      reported(transaction.mutations, async (mutation) => {
+        await ops.remove(String(mutation.key))
+        return {type: 'delete', key: String(mutation.key)}
+      }),
   }
 }
 
@@ -181,35 +177,35 @@ type ElementClient = {
   bulkDelete: (elementIds: string[]) => Promise<{deleted: number}>
 }
 
-export function whiteboardElementOptions(deps: {
-  runtime: WhiteboardRuntime
-  feed: ChangeFeed
-  room: string
-  scope: 'live' | 'draft'
-  ops: ElementClient
-}) {
-  const {runtime, feed, room, scope, ops} = deps
+export function whiteboardElementOptions(
+  deps: Lifetime & {
+    room: string
+    scope: 'live' | 'draft'
+    ops: ElementClient
+  },
+) {
+  const {room, scope, ops} = deps
   const table = scope === 'draft' ? 'canvasDraftElements' : 'canvasElements'
-  const params = Ref.makeUnsafe<Option.Option<SyncParams<ElementRow>>>(Option.none())
-  const confirm = (rows: readonly ElementRow[]) =>
+  let params: SyncParams<ElementRow> | undefined
+  const confirm = (rows: readonly ElementRow[]): void =>
     confirmRows(
       params,
       rows.map((row) => ({type: 'write', row}) as const),
     )
-  const putElement = (row: ElementRow) =>
-    callRpc(() => ops.upsert(row)).pipe(
-      Effect.catch((error) => {
-        const conflict = Conflict.safeParse(error)
-        return conflict.success ? Effect.succeed(conflict.data.data.current) : Effect.fail(error)
-      }),
-      Effect.flatMap((stored) => confirm([stored])),
-    )
+  const putElement = async (row: ElementRow): Promise<void> => {
+    const stored = await ops.upsert(row).catch((error: unknown) => {
+      const conflict = Conflict.safeParse(error)
+      if (conflict.success) return conflict.data.data.current
+      throw error
+    })
+    confirm([stored])
+  }
 
   const strategy = throttleStrategy({wait: ELEMENT_WRITE_THROTTLE_MS, leading: true, trailing: true})
   const pacedWrite = createPacedMutations<ElementRow, ElementRow>({
     strategy,
     onMutate: (row) => {
-      const sync = Option.getOrUndefined(Ref.getUnsafe(params))
+      const sync = params
       if (!sync) return
       if (sync.collection.has(row.elementId))
         return void sync.collection.update(row.elementId, (draft) => {
@@ -218,14 +214,11 @@ export function whiteboardElementOptions(deps: {
         })
       sync.collection.insert(row)
     },
-    mutationFn: ({transaction}) => {
+    mutationFn: async ({transaction}) => {
       const modified = transaction.mutations.map((mutation) => mutation.modified)
       const [first] = modified
-      return runtime.runPromise(
-        modified.length === 1 && first
-          ? putElement(first)
-          : callRpc(() => ops.bulkUpsert(modified)).pipe(Effect.flatMap(({rows}) => confirm(rows))),
-      )
+      if (modified.length === 1 && first) return putElement(first)
+      confirm((await ops.bulkUpsert(modified)).rows)
     },
   })
 
@@ -233,19 +226,17 @@ export function whiteboardElementOptions(deps: {
     id: `${table}:${room}`,
     getKey: (row: ElementRow) => row.elementId,
     sync: buildSync<ElementRow>({
-      runtime,
-      feed,
+      ...deps,
       table,
       loadRows: ops.list,
       readRow: ops.get,
-      onReady: (ready) => runtime.runSync(Ref.set(params, Option.some(ready))),
+      onReady: (ready) => {
+        params = ready
+      },
     }),
-    onDelete: ({transaction}: DeleteMutationFnParams<ElementRow, string>) =>
-      runtime.runPromise(
-        callRpc(() => ops.bulkDelete(transaction.mutations.map((mutation) => String(mutation.key)))).pipe(
-          Effect.asVoid,
-        ),
-      ),
+    onDelete: async ({transaction}: DeleteMutationFnParams<ElementRow, string>): Promise<void> => {
+      await ops.bulkDelete(transaction.mutations.map((mutation) => String(mutation.key)))
+    },
     utils: {
       write: (row: ElementRow) => pacedWrite(row),
       cleanupStrategy: strategy.cleanup,
