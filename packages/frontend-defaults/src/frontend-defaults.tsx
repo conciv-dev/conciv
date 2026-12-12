@@ -33,13 +33,14 @@ import {readLogRedact} from '@conciv/types/config-types'
 import {persistWidgetHistory, type WidgetHistoryKey} from './runtime/persistence/widget-history.js'
 import {widgetErrors} from '@conciv/errors'
 import {useLog, WidgetLogContext} from '@conciv/frontend-plugin-api/host'
+import type {WidgetId} from '@conciv/protocol/schema/browser-tab'
+import {createBrowserTabClaim} from './runtime/browser-tab/browser-tab-claim.js'
+import type {ClaimedTab} from './runtime/browser-tab/tab-claim.js'
 import type {Log} from 'evlog'
 
 export {createDraftStore, openBrowserDraftStore, type DraftStore} from './runtime/persistence/drafts.js'
 export {WIDGET_LAYER} from './lib/widget-layer.js'
 export {createBrowserEngine, type BrowserEngine} from './app/browser-engine.js'
-export {claimBrowserTab, type ClaimedTab} from './runtime/browser-tab/tab-claim.js'
-export {readSessionStorage} from './runtime/persistence/session-storage.js'
 export type {BuiltinPlugins, DeclaredToolGroup} from './runtime/plugin/builtins.js'
 export type {ComposedPlugin} from './runtime/plugin/root.js'
 export type {EngineBinding, Platform, PlatformEngine} from './app/platform.js'
@@ -82,23 +83,26 @@ function navigationHistory(navigation: Platform['navigation']): Navigation {
   return {history: stored.history, stored, settled: stored.settled}
 }
 
-function widgetHistoryKey(platform: Platform): WidgetHistoryKey | undefined {
-  const navigation = platform.navigation
-  if (navigation === 'browser' || 'history' in navigation) return undefined
-  if (navigation.widget === undefined || !navigation.persist || platform.browserTab === undefined) return undefined
-  return {widget: navigation.widget, tab: platform.browserTab}
+function namedWidget(navigation: Platform['navigation']): WidgetId | undefined {
+  return navigation === 'browser' || 'history' in navigation ? undefined : navigation.widget
+}
+
+function widgetHistoryKey(widget: WidgetId | undefined, claimed: ClaimedTab): WidgetHistoryKey | undefined {
+  return widget === undefined || !claimed.persist ? undefined : {widget, tab: claimed.tab}
 }
 
 function followWidgetHistory(
   stored: StoredHistory | undefined,
   connection: Accessor<EngineConnection>,
-  key: WidgetHistoryKey | undefined,
+  widget: WidgetId | undefined,
+  claim: Accessor<ClaimedTab | undefined>,
 ): () => void {
   if (stored === undefined) return () => {}
   const bound = {close: () => {}}
   createRenderEffect(
-    on(connection, (current) => {
-      bound.close = persistWidgetHistory(stored, current, key)
+    on([connection, claim], ([current, claimed]) => {
+      if (claimed === undefined) return
+      bound.close = persistWidgetHistory(stored, current, widgetHistoryKey(widget, claimed))
       onCleanup(bound.close)
     }),
   )
@@ -115,9 +119,11 @@ function routerConfig(
   rpc: EngineClient,
   navigation: Pick<Navigation, 'history' | 'settled'>,
   session: {read: () => string | null},
+  browserTab: Accessor<ClaimedTab | undefined>,
 ) {
   return {
     rpc,
+    browserTab,
     history: navigation.history,
     historySettled: navigation.settled,
     environment: {rootNode: parts.platform.root, document},
@@ -226,7 +232,9 @@ function BoundApp(props: AppParts & EngineRpc & {binding: EngineBinding}): JSX.E
   const log = useLog()
   const login = createEngineLogin(connection, platform.loginCode ?? consumeMagicLinkCode())
   const navigation = navigationHistory(platform.navigation)
-  const leaveHistory = followWidgetHistory(navigation.stored, connection, widgetHistoryKey(platform))
+  const widget = namedWidget(platform.navigation)
+  const browserTab = createBrowserTabClaim(widget)
+  const leaveHistory = followWidgetHistory(navigation.stored, connection, widget, browserTab)
   const connectionGeneration = createMemo(
     on(apiBase, (_apiBase, _previous, generation: number | undefined) =>
       generation === undefined ? 0 : generation + 1,
@@ -243,6 +251,7 @@ function BoundApp(props: AppParts & EngineRpc & {binding: EngineBinding}): JSX.E
       client,
       navigation,
       session,
+      browserTab,
     ),
     connected: () => engineConnected(login.status()),
     apiBase,
@@ -306,6 +315,7 @@ function ServersApp(props: AppParts & EngineRpc): JSX.Element {
       client,
       navigation,
       session,
+      createBrowserTabClaim(undefined),
     ),
     servers: true,
     connected: () => binding() !== undefined,

@@ -3,7 +3,6 @@ import {createStore} from 'solid-js/store'
 import {onTestFinished} from 'vitest'
 import {Deferred, Effect} from 'effect'
 import type {WidgetApi} from '@conciv/protocol/widget'
-import type {BrowserTabId} from '@conciv/protocol/schema/browser-tab'
 import {createMemoryHistory, type RouterHistory} from '@tanstack/solid-router'
 import {createFakeEngine, type FakeEngine} from '@internal/test-utils'
 import type {ConcivSettingsInit} from '@conciv/types/config-types'
@@ -82,8 +81,7 @@ type MountShellOptions = {
   readonly initialEntries?: readonly string[]
   readonly settings?: ConcivSettingsInit
   readonly history?: RouterHistory
-  readonly navigation?: {readonly widget: string | undefined; readonly persist?: boolean}
-  readonly browserTab?: BrowserTabId
+  readonly navigation?: {readonly widget: string | undefined}
   readonly rebinds?: readonly FakeEngine[]
   readonly engineToken?: () => Promise<string>
   readonly drafts?: DraftStore
@@ -130,7 +128,7 @@ function shellNavigation(options: MountShellOptions): Platform['navigation'] {
       history:
         options.history ?? createMemoryHistory({initialEntries: [...(options.initialEntries ?? ['/panel?open=true'])]}),
     }
-  return {widget: navigation.widget, persist: navigation.persist ?? true}
+  return {widget: navigation.widget}
 }
 
 function shellEntry(plugin: ShellPlugin): Entry {
@@ -148,7 +146,6 @@ export async function mountShell(options: MountShellOptions): Promise<WidgetApi>
     engine: binding.engine,
     connect: binding.connect,
     navigation: shellNavigation(options),
-    browserTab: options.browserTab,
     root: document,
     settings: options.settings,
     plugins: plugins

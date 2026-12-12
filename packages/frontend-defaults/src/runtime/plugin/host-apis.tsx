@@ -15,7 +15,6 @@ import {
 } from 'solid-js'
 import {createStore, produce, type Store} from 'solid-js/store'
 import {Effect, Fiber, Stream, SubscriptionRef} from 'effect'
-import {BrowserTabId} from '@conciv/protocol/schema/browser-tab'
 import {BrowserTabUrl} from '@conciv/frontend-plugin-api/page'
 import {openBrowserTab} from '../browser-tab/open-browser-tab'
 import type {StandardSchemaV1} from '@standard-schema/spec'
@@ -539,9 +538,11 @@ export function createPluginAttachment(apis: HostApis) {
     return key && view?.key === key ? view : undefined
   })
 
-  const browserTab = Object.freeze({
-    id: router.options.context.platform.browserTab ?? BrowserTabId.parse(`tab_${crypto.randomUUID()}`),
-    connectionId: crypto.randomUUID(),
+  const connectionId = crypto.randomUUID()
+  const browserTab = createMemo(() => {
+    const claimed = router.options.context.browserTab()
+
+    return claimed === undefined ? undefined : Object.freeze({id: claimed.tab, connectionId})
   })
   const notices = useNotices()
   const redact = (href: string) => host.list(BrowserTabUrl).reduce((url, entry) => entry.redact(url), href)
@@ -550,8 +551,9 @@ export function createPluginAttachment(apis: HostApis) {
 
   const attached = createMemo((): AttachedSession | undefined => {
     const id = active()
+    const tab = browserTab()
 
-    if (id === null) return undefined
+    if (id === null || tab === undefined) return undefined
 
     return {
       key: sessionKey(id),
@@ -559,7 +561,7 @@ export function createPluginAttachment(apis: HostApis) {
       tab: id,
       server: engine,
       pending: false,
-      browserTab,
+      browserTab: tab,
       run: createSessionRun(liveSessions, id),
       get location() {
         const root = attachedRoot()
@@ -576,7 +578,7 @@ export function createPluginAttachment(apis: HostApis) {
         openBrowserTab({
           client: session.server.client,
           sessionId: session.id,
-          browserTab,
+          browserTab: session.browserTab,
           redact: (href) => untrack(() => redact(href)),
           refused: (title) => void notices.notify(title, {tone: 'danger'}),
         }).pipe(Effect.andThen(Effect.never), Effect.scoped, Effect.provide(widgetLog.layer)),

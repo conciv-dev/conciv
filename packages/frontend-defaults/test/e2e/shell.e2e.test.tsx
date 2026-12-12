@@ -1,4 +1,4 @@
-import {describe, expect, test, it} from 'vitest'
+import {describe, expect, test, it, onTestFinished} from 'vitest'
 import {lazy, type Component} from 'solid-js'
 import {Panel, Plugin} from '@conciv/frontend-plugin-api'
 import {page, userEvent as browserUserEvent, userEvent as browserInput} from 'vitest/browser'
@@ -573,7 +573,9 @@ describe('a named widget across a remount', () => {
     const user = userEvent.setup()
     const engine = boardEngine()
     const browserTab = BrowserTabId.parse('tab_00000000-0000-4000-8000-000000000001')
-    await mountShell({engine, browserTab, navigation: {widget: 'docs'}})
+    onTestFinished(() => sessionStorage.removeItem('conciv-tab-id:docs'))
+    sessionStorage.setItem('conciv-tab-id:docs', browserTab)
+    await mountShell({engine, navigation: {widget: 'docs'}})
     await user.click(await screen.findByRole('button', {name: 'Open conciv chat'}))
     await user.click(await screen.findByRole('tab', {name: 'Board'}))
     await pressSettings(user)
@@ -582,7 +584,8 @@ describe('a named widget across a remount', () => {
     cleanup()
 
     const opened = BrowserTabId.parse(`${browserTab}.00000000-0000-4000-8000-000000000002`)
-    await mountShell({engine, browserTab: opened, navigation: {widget: 'docs'}})
+    sessionStorage.setItem('conciv-tab-id:docs', opened)
+    await mountShell({engine, navigation: {widget: 'docs'}})
     expect(await screen.findByRole('tab', {name: 'Shortcuts', selected: true})).toBeVisible()
     cleanup()
 
@@ -628,9 +631,9 @@ describe('a named widget across a remount', () => {
     await thirdHistory.append({...seeded, commands: openedOn('/panel/ses_saved?open=true'), truncate: true})
     const secondAsked = Promise.withResolvers<void>()
     const secondToken = Promise.withResolvers<string>()
+    sessionStorage.setItem('conciv-tab-id:docs', browserTab)
     const widget = await mountShell({
       engine,
-      browserTab,
       navigation: {widget: 'docs'},
       rebinds: [second, third],
       engineToken: () => {
@@ -674,7 +677,8 @@ describe('a named widget across a remount', () => {
     expect(JSON.stringify(savedOnThird.commands)).toContain('ses_saved')
     cleanup()
 
-    await mountShell({engine, browserTab, navigation: {widget: 'docs'}})
+    sessionStorage.setItem('conciv-tab-id:docs', browserTab)
+    await mountShell({engine, navigation: {widget: 'docs'}})
     expect(await screen.findByRole('tab', {name: 'Board', selected: true})).toBeVisible()
     cleanup()
 
@@ -694,7 +698,8 @@ describe('a named widget across a remount', () => {
         },
       }),
     )
-    const mounted = mountShell({engine: slow, browserTab, navigation: {widget: 'docs'}})
+    sessionStorage.setItem('conciv-tab-id:docs', browserTab)
+    const mounted = mountShell({engine: slow, navigation: {widget: 'docs'}})
     await asked.promise
     expect(screen.queryByRole('button', {name: /conciv chat$/})).not.toBeInTheDocument()
     answer.resolve()
@@ -725,7 +730,8 @@ describe('a named widget across a remount', () => {
     )
     await createORPCClient<EngineClient>(away.connect().link).sessions.delete({sessionId: 'ses_away'})
     await away.connection.trust.requestTrust()
-    await mountShell({engine: away, drafts, browserTab, navigation: {widget: 'docs'}})
+    sessionStorage.setItem('conciv-tab-id:docs', browserTab)
+    await mountShell({engine: away, drafts, navigation: {widget: 'docs'}})
     expect(await screen.findByText('This session was deleted')).toBeVisible()
     await user.click(screen.getByRole('button', {name: 'New session'}))
     const carried = await screen.findByRole('textbox', {name: 'Message the conciv agent'})

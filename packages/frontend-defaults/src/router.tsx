@@ -16,6 +16,7 @@ import type {ConcivSettings} from './data/settings.js'
 import {PendingPane} from './shell/pending.js'
 import {becameTrusted, engineLock, engineLocked, engineLoginQueryOptions, type EngineLogin} from './app/engine-login.js'
 import type {ConcivTimings, Platform} from './app/platform.js'
+import type {ClaimedTab} from './runtime/browser-tab/tab-claim.js'
 import type {ComposedPlugin} from './runtime/plugin/root.js'
 import {withShellBuiltins, type BuiltinPlugins} from './runtime/plugin/builtins.js'
 import {ErrorScreen} from './shell/error-screen.js'
@@ -74,6 +75,7 @@ export type ConcivRouterContext = {
   bindApiBase?: (apiBase: string, token: string | undefined) => void
   rebind: (apiBase: string) => Promise<void>
   platform: Platform
+  browserTab: () => ClaimedTab | undefined
   apiBase: () => string
   connection: () => EngineConnection | undefined
   connectionGeneration: () => number
@@ -101,6 +103,7 @@ export type ConcivRouterConfig = {
   bindApiBase?: (apiBase: string, token: string | undefined) => void
   rebind: (apiBase: string) => Promise<void>
   platform: Platform
+  browserTab: () => ClaimedTab | undefined
   apiBase: () => string
   connection: () => EngineConnection | undefined
   connectionGeneration?: () => number
@@ -214,6 +217,7 @@ export function createConcivRouter(config: ConcivRouterConfig) {
       bindApiBase: config.bindApiBase,
       rebind: config.rebind,
       platform: config.platform,
+      browserTab: config.browserTab,
       apiBase,
       connection: config.connection,
       connectionGeneration: config.connectionGeneration ?? (() => 0),

@@ -264,7 +264,9 @@ export function PluginAttachment(props: ParentProps) {
 
   return (
     <PluginAttachmentProvider value={attachment}>
-      <UiAgentTab />
+      <Show when={attachment.browserTab()} keyed>
+        {(tab) => <UiAgentTab tabId={tab.id} />}
+      </Show>
       <Show when={plugins?.source()}>
         {(source) => (
           <PluginExperimentalLoader

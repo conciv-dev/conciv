@@ -257,7 +257,13 @@ export function createMountedSession(session: {readonly id: Accessor<string>}) {
     focused: undefined,
   }
 
-  const create = (input: {id: string; directory: string; tab: string; visit: object}): MountedSession => {
+  const create = (input: {
+    id: string
+    directory: string
+    tab: string
+    visit: object
+    browserTab: MountedSession['browserTab']
+  }): MountedSession => {
     const id = input.id
     const directory = input.directory
 
@@ -265,7 +271,7 @@ export function createMountedSession(session: {readonly id: Accessor<string>}) {
       key: `${engine.id}\n${id}`,
       id,
       tab: input.tab,
-      browserTab: attachment.browserTab,
+      browserTab: input.browserTab,
       visit: input.visit,
       server: engine,
       pending: false,
@@ -288,8 +294,9 @@ export function createMountedSession(session: {readonly id: Accessor<string>}) {
     const id = session.id()
     const directory = listed.isSuccess ? listed.data?.root : undefined
     const tab = id
+    const browserTab = attachment.browserTab()
 
-    if (directory === undefined) return
+    if (directory === undefined || browserTab === undefined) return
 
     if (previous && previous.id === id && previous.directory === directory && previous.tab === tab) return previous
 
@@ -300,7 +307,7 @@ export function createMountedSession(session: {readonly id: Accessor<string>}) {
         root.dispose?.()
         root.dispose = dispose
 
-        return create({id, directory, tab, visit})
+        return create({id, directory, tab, visit, browserTab})
       }, owner),
     )
   })

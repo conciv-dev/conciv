@@ -4,7 +4,7 @@ import {useLog} from '@conciv/frontend-plugin-api/host'
 import {agentErrors, toolErrors} from '@conciv/errors'
 import {z} from 'zod'
 import {Effect, Semaphore} from 'effect'
-import {createContext, onCleanup, useContext, type ParentProps} from 'solid-js'
+import {createContext, onCleanup, untrack, useContext, type ParentProps} from 'solid-js'
 import {
   AgentRegistryProvider,
   createAgent,
@@ -16,7 +16,6 @@ import {
 } from '@conciv/ui-kit-system/agent'
 import {AgentActionSchema, UiAgent, type AgentOutcome, type AgentRequest} from '@conciv/protocol/ui-agent'
 import {useAppData} from '../app/context.js'
-import {usePluginAttachment} from '../runtime/plugin/attachment.js'
 
 type HistoryRequest = Extract<AgentRequest, {type: 'history'}>
 
@@ -333,10 +332,9 @@ export function UiAgentHost(props: ParentProps) {
   )
 }
 
-export function UiAgentTab() {
+export function UiAgentTab(props: {tabId: string}) {
   const host = useContext(UiAgentContext)
-  const tabId = usePluginAttachment().browserTab.id
-  if (host) onCleanup(host.serve({tabId}))
+  if (host) onCleanup(host.serve({tabId: untrack(() => props.tabId)}))
   return null
 }
 
