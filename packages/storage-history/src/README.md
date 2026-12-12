@@ -24,8 +24,7 @@ TanStack's history callbacks are synchronous; only the adapter's read and append
   `trust(listener)`, which calls `listener` with `'trusted' | 'checking' | 'untrusted'` now and on every change, and
   returns the unsubscribe. A failure is a value, never a rejection. `engineHistoryAdapter({rpc, key: {widget, tab}, trust})`
   makes its `writer` uuid when made and calls `history.read` (with the signal, so an aborted read cancels the call) /
-  `history.append`; a failed call is `persistence.HISTORY_NOT_READ` / `HISTORY_NOT_STORED`; it maps the engine's
-  trust status to the three the machine knows. `memoryHistoryAdapter()` keeps the commands it was given (`truncate`
+  `history.append`; a failed call is `persistence.HISTORY_NOT_READ` / `HISTORY_NOT_STORED`; its `trust` is given already in the machine's three words (the caller maps the engine's trust status). `memoryHistoryAdapter()` keeps the commands it was given (`truncate`
   replaces them), reads them back (none before any append), always answers `written` and is always trusted.
 - `transitionHistoryPersist(state, event)` (`history-persist-machine.ts`): states `waiting-trust`, `reading`, `idle`,
   `writing`, `stale`, `closing`, `closed`; events `trusted`, `checking`, `untrusted`, `read-done {stack}`, `read-failed`, `changed {stack,

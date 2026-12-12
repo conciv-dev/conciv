@@ -11,8 +11,19 @@ import {
   type JSX,
 } from 'solid-js'
 import {RouterProvider, createBrowserHistory, type RouterHistory} from '@tanstack/solid-router'
-import {createStoredHistory, engineHistoryAdapter, memoryHistoryAdapter} from '@internal/storage-history'
-import {makeEngineRpcClient, trustedAgain, type EngineConnection, type EngineClient} from '@conciv/client'
+import {
+  createStoredHistory,
+  engineHistoryAdapter,
+  memoryHistoryAdapter,
+  type HistoryTrust,
+} from '@internal/storage-history'
+import {
+  makeEngineRpcClient,
+  trustedAgain,
+  type EngineConnection,
+  type EngineClient,
+  type TrustStatus,
+} from '@conciv/client'
 import {createConcivRouter, disposeConcivRouter, type ConcivRouterConfig} from './router.js'
 import {parseConcivSettings, type ConcivSettings} from './data/settings.js'
 import {styleRoot} from './lib/shadow.js'
@@ -67,6 +78,17 @@ type Navigation = {
   readonly teardown: ReadonlyArray<() => void>
 }
 
+function historyTrust(status: TrustStatus): HistoryTrust {
+  return status === 'trusted' || status === 'checking' ? status : 'untrusted'
+}
+
+function watchHistoryTrust(trust: EngineConnection['trust']) {
+  return (listener: (trust: HistoryTrust) => void): (() => void) => {
+    listener(historyTrust(trust.status()))
+    return trust.subscribe((status) => listener(historyTrust(status)))
+  }
+}
+
 function navigationHistory(platform: Platform, connection: EngineConnection | undefined, log: Log): Navigation {
   const navigation = platform.navigation
   if (navigation === 'browser') return {history: createBrowserHistory(), settled: Promise.resolve(), teardown: []}
@@ -78,7 +100,7 @@ function navigationHistory(platform: Platform, connection: EngineConnection | un
       ? engineHistoryAdapter({
           rpc: makeEngineRpcClient(() => connection).history,
           key: {widget, tab},
-          trust: connection.trust,
+          trust: watchHistoryTrust(connection.trust),
         })
       : memoryHistoryAdapter()
   const stored = createStoredHistory({adapter, log})

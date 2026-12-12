@@ -24,20 +24,10 @@ type HistoryRpc = {
   readonly append: (input: WidgetHistoryAppend) => Promise<WidgetHistoryAppendOutcome>
 }
 
-type EngineTrust = {
-  readonly status: () => string
-  readonly subscribe: (listener: (status: string) => void) => () => void
-}
-
-function historyTrust(status: string): HistoryTrust {
-  if (status === 'trusted' || status === 'checking') return status
-  return 'untrusted'
-}
-
 export function engineHistoryAdapter(options: {
   readonly rpc: HistoryRpc
   readonly key: {readonly widget: WidgetId; readonly tab: BrowserTabId}
-  readonly trust: EngineTrust
+  readonly trust: HistoryAdapter['trust']
 }): HistoryAdapter {
   const {rpc, key, trust} = options
   const writer = crypto.randomUUID()
@@ -56,10 +46,7 @@ export function engineHistoryAdapter(options: {
         return persistenceErrors.HISTORY_NOT_STORED({widget: key.widget, ...causeFrom(cause)})
       }
     },
-    trust: (listener) => {
-      listener(historyTrust(trust.status()))
-      return trust.subscribe((status) => listener(historyTrust(status)))
-    },
+    trust,
   }
 }
 

@@ -17,7 +17,7 @@ import {
 } from './history-persist-machine.js'
 import {emptyStack, step, type StackEvent} from './stack.js'
 
-export {engineHistoryAdapter, memoryHistoryAdapter, type HistoryAdapter} from './adapter.js'
+export {engineHistoryAdapter, memoryHistoryAdapter, type HistoryAdapter, type HistoryTrust} from './adapter.js'
 
 declare module '@tanstack/history' {
   interface HistoryState {
