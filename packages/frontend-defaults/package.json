@@ -54,6 +54,7 @@
     "@standard-schema/spec": "catalog:",
     "@tanstack/hotkeys": "catalog:",
     "@tanstack/pacer": "catalog:",
+    "@tanstack/router-core": "catalog:",
     "@tanstack/solid-form": "^1.33.5",
     "@tanstack/solid-hotkeys": "catalog:",
     "@tanstack/solid-pacer": "catalog:",

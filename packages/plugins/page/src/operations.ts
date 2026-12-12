@@ -50,7 +50,6 @@ import {isElement, isField, isHtml} from './elements.js'
 import {insidePage, resolvePage, rootFrameLoad, type Page} from './page-root.js'
 import {createEventListener} from '@solid-primitives/event-listener'
 import type {BaseContext} from '@conciv/frontend-plugin-api'
-import {onCLS, onFCP, onINP, onLCP, onTTFB, type MetricType} from 'web-vitals'
 
 type Locator = Omit<Extract<Action, {type: 'dom'}>, 'type'>
 
@@ -1047,29 +1046,6 @@ function logRequest(capture: Capture, entry: PerformanceResourceTiming): void {
   capture.log[status !== undefined && status >= 400 ? 'warn' : 'info']({message: 'the page made a request', ...fields})
 }
 
-const vitalFormats = {
-  unitless: new Intl.NumberFormat('en', {maximumFractionDigits: 3}),
-  milliseconds: new Intl.NumberFormat('en', {style: 'unit', unit: 'millisecond', maximumFractionDigits: 0}),
-}
-
-function logVital(capture: Capture, metric: MetricType): void {
-  const format = metric.name === 'CLS' ? vitalFormats.unitless : vitalFormats.milliseconds
-  const fields = tagged(capture, performance.now(), {
-    action: 'page',
-    kind: 'vital',
-    name: metric.name,
-    value: metric.value,
-    rating: metric.rating,
-    navigationType: metric.navigationType,
-    url: redactedUrl(window.location.href),
-  })
-  capture.log[metric.rating === 'poor' ? 'warn' : 'info']({
-    message: 'the page measured a web vital',
-    ...fields,
-    formatted: format.format(metric.value),
-  })
-}
-
 const pageCapture = Effect.fnUntraced(function* (capture: Capture) {
   yield* Effect.acquireRelease(
     Effect.sync(() => {
@@ -1083,20 +1059,6 @@ const pageCapture = Effect.fnUntraced(function* (capture: Capture) {
     }),
     (observer) => Effect.sync(() => observer.disconnect()),
   )
-  const vitals = {open: true}
-  yield* Effect.addFinalizer(() =>
-    Effect.sync(() => {
-      vitals.open = false
-    }),
-  )
-  const report = (metric: MetricType): void => {
-    if (vitals.open) logVital(capture, metric)
-  }
-  onLCP(report)
-  onINP(report)
-  onCLS(report)
-  onFCP(report)
-  onTTFB(report)
 })
 
 function thrownText(thrown: unknown, fallback: string): string {

@@ -68,7 +68,6 @@
     "lucide-solid": "catalog:",
     "react-grab": "catalog:",
     "rrweb-snapshot": "catalog:",
-    "web-vitals": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {
