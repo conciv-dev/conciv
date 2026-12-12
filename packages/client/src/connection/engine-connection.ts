@@ -50,6 +50,7 @@ import {focusManager} from '@tanstack/query-core'
 import {CONCIV_SESSION_HEADER} from '@conciv/types/chat-types'
 import {CONCIV_AUTH_TOKEN_QUERY_PARAM, CONCIV_VERSION_HEADER, RPC_WS_PATH} from '@conciv/types/rpc-types'
 import {contract, contractCode, SOCKET_TRUST_FRAME, type ExchangeResult, type SocketPage} from '@conciv/protocol'
+import type {LinkCode} from '@conciv/protocol/magic-link'
 import {EvlogError} from 'evlog'
 import {z} from 'zod'
 import {
@@ -85,7 +86,7 @@ export type EngineTrust = {
   subscribe: (listener: TrustListener) => () => void
   requestTrust: (options?: {storedOnly?: boolean}) => Promise<boolean>
   requestTrustWithToken: (token: string) => Promise<boolean>
-  requestTrustWithCode: (code: string) => Promise<ExchangeResult>
+  requestTrustWithCode: (link: LinkCode) => Promise<ExchangeResult>
   requestAuthCode: (options?: {reissue?: boolean}) => Promise<void>
 }
 
@@ -730,9 +731,9 @@ export const makeEngineConnection = Effect.fn('EngineConnection.make')(function*
       }),
     requestTrust: (options = {}) => run(requestTrust(options.storedOnly ?? false)),
     requestTrustWithToken: (token) => run(pending(askWithToken(token)).pipe(Effect.flatMap(Deferred.await))),
-    requestTrustWithCode: (code) =>
+    requestTrustWithCode: (link) =>
       run(
-        answered(auth.exchange({code})).pipe(
+        answered(auth.exchange(link)).pipe(
           Effect.tap((result) => ('token' in result ? dispatch({type: 'trusted', token: result.token}) : Effect.void)),
         ),
       ),

@@ -17,6 +17,9 @@ import {ChatEventType, type ChatEvent} from '@conciv/types/chat-event-types'
 import type {ConcivConfig} from '@conciv/types/config-types'
 import {concivStateDir} from '@conciv/home/state-dir'
 import {makeBrowserEngineConnection, makeEngineRpcClient, type EngineClient} from '@conciv/client'
+import {CONCIV_AUTH_TOKEN_QUERY_PARAM} from '@conciv/types/rpc-types'
+import {Client} from '@modelcontextprotocol/sdk/client/index.js'
+import {StreamableHTTPClientTransport} from '@modelcontextprotocol/sdk/client/streamableHttp.js'
 
 type BrowserRpcClient = {rpc: EngineClient; close: () => void}
 
@@ -149,6 +152,7 @@ type UnpluginFixtures = {
   viteDev: (options: ConcivConfig, setup?: ViteDevSetup) => Promise<RecordedEngine & {url: string}>
   started: number[]
   browser: (url: string, token: string) => BrowserRpcClient
+  engineMcp: (engine: RecordedEngine) => Promise<Client>
   hang: (deadline: number) => Hung
   project: (name: string) => string
   serve: (config: InlineConfig) => Promise<ViteDevServer>
@@ -288,6 +292,18 @@ export const test = base.extend<UnpluginFixtures>({
       return client
     })
     for (const client of clients) client.close()
+  },
+  engineMcp: async ({task: _task}, use) => {
+    const clients: Client[] = []
+    await use(async (engine) => {
+      const url = new URL('/api/mcp', `http://127.0.0.1:${engine.port}`)
+      url.searchParams.set(CONCIV_AUTH_TOKEN_QUERY_PARAM, engine.token)
+      const client = new Client({name: 'conciv-test', version: '0.0.0'})
+      await client.connect(new StreamableHTTPClientTransport(url))
+      clients.push(client)
+      return client
+    })
+    await Promise.all(clients.map((client) => client.close()))
   },
   started: async ({task: _task}, use) => {
     const started: number[] = []

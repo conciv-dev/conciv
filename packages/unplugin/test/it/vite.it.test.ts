@@ -119,11 +119,12 @@ describe.concurrent('the vite dev server', () => {
     expect(unlinked).not.toContain('ada@example.com')
   })
 
-  test("a dev server whose engine port is taken still boots, with its engine on another port, a dev server started with CONCIV_SIMULATE runs its engine in simulation, and that server's plugin bundler part transforms a served module after the source stamp, serves a virtual module, and swaps its transform when its file is rewritten, while the server with widget false stamps no source, and the widget module the first server serves carries the redaction saved for its project after a change", async ({
+  test("a dev server whose engine port is taken still boots, with its engine on another port, an engine with no page open hands out a sign-in link for its dev server's URL, a dev server started with CONCIV_SIMULATE runs its engine in simulation, and that server's plugin bundler part transforms a served module after the source stamp, serves a virtual module, and swaps its transform when its file is rewritten, while the server with widget false stamps no source, and the widget module the first server serves carries the redaction saved for its project after a change", async ({
     project,
     viteDev,
     holdPort,
     browser: openBrowser,
+    engineMcp,
     expect,
   }) => {
     const plugin = (name: string) => join(import.meta.dirname, '..', 'fixtures', 'plugins', name)
@@ -150,6 +151,15 @@ describe.concurrent('the vite dev server', () => {
     expect(second.port).not.toBe(taken)
     expect((await fetch(`http://127.0.0.1:${first.port}/health`)).status).toBe(200)
     expect((await fetch(`http://127.0.0.1:${second.port}/health`)).status).toBe(200)
+    const noPage = z
+      .object({
+        tabs: z.array(z.unknown()),
+        signIn: z.object({link: z.string(), expiresAt: z.string(), next: z.string()}),
+      })
+      .parse((await (await engineMcp(first)).callTool({name: 'list_tabs', arguments: {}})).structuredContent)
+    expect(noPage.tabs).toEqual([])
+    expect(noPage.signIn.link.replace(/#conciv_otp=\d{6}&conciv_opener=agent$/, '')).toBe(first.url)
+    expect(noPage.signIn.next).toContain(noPage.signIn.link)
 
     const browser = openBrowser(`http://127.0.0.1:${first.port}`, first.token)
     const {sessionId} = await browser.rpc.sessions.create()

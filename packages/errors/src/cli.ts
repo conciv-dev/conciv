@@ -117,6 +117,17 @@ export const cliErrors = /* @__PURE__ */ defineErrorCatalog('cli', {
       `tab ${tab} is not open in any of the ${count} running conciv dev servers${unanswered}.`,
     fix: 'conciv tools tabs lists the open tabs; open the page again if it was closed.',
   },
+  TAB_TO_PICK: {
+    status: 409,
+    message: ({count, tabs}: {count: number; tabs: string}) =>
+      `${count} conciv tabs are open for this project: ${tabs}; pass --tab with the id of the one to act in.`,
+    fix: 'conciv tools tabs lists each tab with its page and session.',
+  },
+  NO_TAB_OPEN: {
+    status: 404,
+    message: ({next}: {next: string}) => `no conciv tab is open for this project: ${next}`,
+    fix: 'once the page is signed in, run the command again; conciv tools tabs lists the open tabs.',
+  },
   OFFLINE: {
     status: 404,
     message: ({host}: {host: string}) => `No conciv dev server on ${host}.`,
@@ -144,14 +155,15 @@ export const cliErrors = /* @__PURE__ */ defineErrorCatalog('cli', {
   },
   HUB_TAB_NOT_OPEN: {
     status: 404,
-    message: ({tab}: {tab: string}) => `TAB_NOT_OPEN: tab ${tab} is not open; call list_tabs`,
+    message: ({tab}: {tab: string}) =>
+      `TAB_NOT_OPEN: tab ${tab} is not open; call list_tabs: it lists the open tabs, and when none is open it answers with a sign-in link to open as the page's URL in your own browser`,
   },
   NO_HANDLER: {status: 500, message: ({route}: {route: string}) => `the route ${route} has no handler`},
   EMPTY_CATALOG: {status: 500, message: 'the registry catalog returned no data'},
   NO_ENGINE_RUNNING: {
     status: 503,
     message: ({home}: {home: string}) =>
-      `no conciv dev server is running; start one and open its page (conciv home folder read: ${home})`,
+      `no conciv dev server is running; start the project's dev server (its dev script, for example pnpm dev), then list the tabs again: with no page open, the list answers with a sign-in link to open as the page's URL in your own browser (conciv home folder read: ${home})`,
   },
   HOME_UNREADABLE: {
     status: 500,

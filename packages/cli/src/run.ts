@@ -1,7 +1,7 @@
 import {parse, printHelp, printVersion} from '@bomb.sh/router'
 import {z} from 'zod'
 import {ToolCommandSignatureSchema} from '@conciv/protocol'
-import {SessionId} from '@conciv/types/chat-types'
+import {BrowserTabId} from '@conciv/protocol/schema/browser-tab'
 import {LogLevelSchema, type EffectiveLogs} from '@conciv/types/config-types'
 import {projectLogs} from '@conciv/home/log-settings'
 import {routeFailure} from './arguments.js'
@@ -24,7 +24,7 @@ const VERBOSE_FLAG = '--verbose'
 
 const JSON_FLAG = '--json'
 
-const TabModelSchema = z.object({tab: SessionId.optional()}).loose()
+const TabModelSchema = z.object({tab: BrowserTabId.optional()}).loose()
 
 const ModelsSchema = z.record(z.string(), TabModelSchema)
 
@@ -34,7 +34,7 @@ export async function runCli(app: typeof main, argv: string[]): Promise<number> 
   try {
     const logs = flaggedLogs(argv, projectLogs({root: process.cwd(), env: process.env}))
     startStderrLog('conciv-cli', logs.level, logs.redact)
-    const tab = SessionId.safeParse(readFlag(argv, TAB_FLAG)).data ?? null
+    const tab = BrowserTabId.safeParse(readFlag(argv, TAB_FLAG)).data ?? null
     const result = await settle(parse(app, {argv}), {tab})
     if (!result.ok) throw await routeFailure(result)
     if (result.method === 'help') {

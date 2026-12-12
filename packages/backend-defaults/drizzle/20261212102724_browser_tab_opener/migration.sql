@@ -1,0 +1,1 @@
+ALTER TABLE `tabs` ADD `opener` text DEFAULT 'user' NOT NULL;

@@ -4,6 +4,7 @@ import type {Deferred} from 'effect'
 import type {EngineConnection, EngineConnectionTimings} from '@conciv/client'
 import type {GrabProvider} from '@conciv/grab'
 import type {WidgetApi} from '@conciv/protocol/widget'
+import type {LinkCode} from '@conciv/protocol/magic-link'
 import type {BrowserTabId, WidgetId} from '@conciv/protocol/schema/browser-tab'
 import type {ConcivSettingsInit} from '@conciv/types/config-types'
 import type {ComposedPlugin} from '../runtime/plugin/root.js'
@@ -31,7 +32,7 @@ export type Platform = {
   plugins?: readonly ComposedPlugin[]
   builtins?: BuiltinPlugins
   grabProvider?: GrabProvider
-  loginCode?: string
+  loginCode?: LinkCode
   logRedact?: boolean
   widget: Deferred.Deferred<WidgetApi>
   timings?: ConcivTimings

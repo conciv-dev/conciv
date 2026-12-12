@@ -8,7 +8,7 @@ import {BrowserTabList} from '@conciv/protocol/schema/browser-tab'
 import {test, TestLLM} from '@conciv/backend-test-utils'
 import {renderTestApp} from '@internal/frontend-test-utils/app'
 import {pageTestPlugin} from '../../src/test-utils.js'
-import {openPage, pageServes} from '../utils/widget-page.js'
+import {openPage, pageServes, pageTab} from '../utils/widget-page.js'
 import basketReader from '../fixtures/plugins/basket-reader.js'
 import pageComment from '../fixtures/plugins/page-comment.js'
 
@@ -211,7 +211,7 @@ describe('the page plugin in the widget', () => {
 
       const masked = screen.findByRole('status', {name: 'Agent is using this page'})
       const answered = engine
-        .outside({tab: engine.session.id})
+        .outside({tab: await pageTab(engine)})
         .execute(
           [
             `await external_page_fill({selector: '#name', value: 'Ada'})`,

@@ -3,8 +3,10 @@
  */
 // #region Functions
 export function magicLinkUrl(_, _) {}
+export function takeMagicLinkCode(_) {}
 // #endregion
 
 // #region Variables
+export var MAGIC_LINK_OPENER_PARAM /* const */
 export var MAGIC_LINK_PARAM /* const */
 // #endregion

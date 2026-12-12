@@ -23,7 +23,14 @@ type Live = {
 type Row = typeof TabTable.$inferSelect
 
 function readTab(row: Row, focusedTabId: string | null): BrowserTab {
-  return {id: row.id, url: row.url, title: row.title, focused: row.id === focusedTabId, visible: row.visible}
+  return {
+    id: row.id,
+    url: row.url,
+    title: row.title,
+    focused: row.id === focusedTabId,
+    visible: row.visible,
+    opener: row.opener,
+  }
 }
 
 function byLastFocused(left: Row, right: Row) {
@@ -194,6 +201,15 @@ export const layer = Layer.effect(
           .all()
           .pipe(Effect.orDie)
         return rows.map((row) => row.sessionId)
+      }),
+      locate: Effect.fn('Tab.locate')(function* (tabId: string) {
+        const [row] = yield* db
+          .select({sessionId: TabTable.session_id, open: TabTable.open, updatedAt: TabTable.updated_at})
+          .from(TabTable)
+          .where(eq(TabTable.id, tabId))
+          .all()
+          .pipe(Effect.orDie)
+        return row
       }),
       changes: SubscriptionRef.changes(version).pipe(Stream.map((current) => ({version: current}))),
     })

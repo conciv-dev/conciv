@@ -503,9 +503,9 @@ export declare const aiErrors: import("evlog").ErrorCatalog<"ai", {
   };
   readonly NO_TAB: {
     readonly status: 409;
-    readonly message: "pass tab to execute_typescript; list_tabs lists the open tabs";
+    readonly message: "pass tab to execute_typescript: call list_tabs and pass the id of an open tab; when no tab is open, list_tabs answers with a sign-in link to open as the page's URL in your own browser";
     readonly why: "An outside run has no tab, and this capability works on the page of one.";
-    readonly fix: "Call list_tabs, then pass the id of an open tab as tab to execute_typescript.";
+    readonly fix: "Call list_tabs, then pass the id of an open tab as tab to execute_typescript; with none open, open the sign-in link list_tabs gives first.";
   };
   readonly TAB_NOT_OPEN: {
     readonly status: 404;
@@ -515,14 +515,48 @@ export declare const aiErrors: import("evlog").ErrorCatalog<"ai", {
     readonly why: "The tab closed, or it is open on another engine.";
     readonly fix: "Call list_tabs and pass the id of an open tab.";
   };
+  readonly TAB_CLOSED: {
+    readonly status: 404;
+    readonly message: ({ tab, closedAt }: {
+      tab: string;
+      closedAt: string;
+    }) => string;
+    readonly why: "The browser tab closed; a reload or a session switch keeps its id, so it does not come back by itself.";
+    readonly fix: "Call list_tabs and pass the id of an open tab; wait_jobs with this tab still returns the jobs you started in it.";
+  };
   readonly TAB_NOT_AUTHORIZED: {
     readonly status: 403;
-    readonly message: ({ tab, href }: {
+    readonly message: ({ tab, href, authorize }: {
       tab: string;
       href: string;
+      authorize: string;
     }) => string;
-    readonly why: "The page runs the conciv widget but has not paired with its dev server: the widget waits for the code the dev server printed.";
-    readonly fix: "ask the user to enter, in that page, the 6-digit code printed in the terminal running the dev server, or to open the Link line printed there; then call list_tabs again";
+    readonly why: "The page runs the conciv widget but has not signed in to its dev server yet.";
+    readonly fix: "Open the sign-in link list_tabs gives for the tab as the page's URL, then call list_tabs again.";
+  };
+  readonly SIGN_IN_AGENT_PAGE: {
+    readonly status: 403;
+    readonly message: ({ signInLink }: {
+      signInLink: string;
+    }) => string;
+  };
+  readonly SIGN_IN_USER_PAGE: {
+    readonly status: 403;
+    readonly message: ({ signInLink }: {
+      signInLink: string;
+    }) => string;
+  };
+  readonly NO_PAGE_OPEN: {
+    readonly status: 404;
+    readonly message: ({ signInLink }: {
+      signInLink: string;
+    }) => string;
+  };
+  readonly NO_PAGE_OPEN_NO_URL: {
+    readonly status: 404;
+    readonly message: ({ root }: {
+      root: string;
+    }) => string;
   };
   readonly TAB_NOT_YOURS: {
     readonly status: 403;
@@ -918,6 +952,21 @@ export declare const cliErrors: import("evlog").ErrorCatalog<"cli", {
       unanswered: string;
     }) => string;
     readonly fix: "conciv tools tabs lists the open tabs; open the page again if it was closed.";
+  };
+  readonly TAB_TO_PICK: {
+    readonly status: 409;
+    readonly message: ({ count, tabs }: {
+      count: number;
+      tabs: string;
+    }) => string;
+    readonly fix: "conciv tools tabs lists each tab with its page and session.";
+  };
+  readonly NO_TAB_OPEN: {
+    readonly status: 404;
+    readonly message: ({ next }: {
+      next: string;
+    }) => string;
+    readonly fix: "once the page is signed in, run the command again; conciv tools tabs lists the open tabs.";
   };
   readonly OFFLINE: {
     readonly status: 404;

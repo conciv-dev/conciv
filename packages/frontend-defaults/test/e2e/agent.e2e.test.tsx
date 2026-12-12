@@ -5,7 +5,7 @@ import {cleanup, screen, within} from '@solidjs/testing-library'
 import {makeRpcClient} from '@conciv/client'
 import {test, TestLLM} from '@conciv/backend-test-utils'
 import {mountShell} from '../utils/mount-shell.js'
-import {releaseDesk, shipSentence, showWidget, startEngine} from '../utils/agent-widget.js'
+import {releaseDesk, shipSentence, showWidget, startEngine, widgetTab} from '../utils/agent-widget.js'
 
 describe('an agent reaches the widget that shows its session', () => {
   test('a session with no widget says so; each widget answers only for its own session and names the plugin a component comes from; the history never holds a control kept from agents; an agent sets the model of its own widget only; a step with a value outside args comes back as the ui-sdk correction; a marked step asks the person even under a rule that allows it, offers no always, and their no comes back; a closed query reads what the other tabs hold; a step the app rules deny reads as the app refusing it; a launcher moved where the panel would be cramped moves to where the panel keeps its minimum', async ({
@@ -308,7 +308,7 @@ describe('the agent writes in the composer', () => {
     const fresh = await engine.newSession()
     await showWidget(engine)
 
-    const outsideAct = await engine.outside({client: 'conciv-test', tab: engine.session.id}).call('agent_act', {
+    const outsideAct = await engine.outside({client: 'conciv-test', tab: await widgetTab(engine)}).call('agent_act', {
       steps: [
         {ref: 'Model: Opus 5.5', action: 'press'},
         {ref: 'Model', action: 'setValue', args: ['Sonnet 5.5']},
@@ -330,7 +330,7 @@ describe('the agent writes in the composer', () => {
 
     const beforeShelving = (await engine.requests()).length
     await engine.reply(TestLLM.text('Shelved'))
-    const typedThenShip = engine.outside({client: 'conciv-test', tab: engine.session.id}).call('agent_act', {
+    const typedThenShip = engine.outside({client: 'conciv-test', tab: await widgetTab(engine)}).call('agent_act', {
       steps: [
         {ref: 'Message the conciv agent', action: 'setValue', args: ['Shelve the crates']},
         {ref: 'Ship the release', action: 'press'},
@@ -429,12 +429,14 @@ describe('the agent writes in the composer', () => {
     expect(await screen.findByRole('button', {name: 'Session options', description: 'Audit the shelf'})).toBeVisible()
 
     await engine.reply(TestLLM.failAfter(new Error('The model is unavailable')))
-    const failedSend = engine.outside({client: 'conciv-test', tab: fresh.id}).call('agent_act', {
-      steps: [
-        {ref: 'Message the conciv agent', action: 'setValue', args: ['Count the crates']},
-        {ref: 'Message the conciv agent', action: 'submit'},
-      ],
-    })
+    const failedSend = engine
+      .outside({client: 'conciv-test', tab: await widgetTab(engine, fresh.id)})
+      .call('agent_act', {
+        steps: [
+          {ref: 'Message the conciv agent', action: 'setValue', args: ['Count the crates']},
+          {ref: 'Message the conciv agent', action: 'submit'},
+        ],
+      })
     const countAsk = await screen.findByRole('group', {name: 'Permission request'})
     await userEvent.click(within(countAsk).getByRole('button', {name: 'Allow once'}))
     await expect.element(countAsk).not.toBeInTheDocument()
@@ -452,7 +454,7 @@ describe('the agent moves to another session on the same widget', () => {
     const engine = await startEngine(createEngine)
     const unwatched = await engine.newSession('Unwatched')
     await showWidget(engine)
-    const outsideAct = await engine.outside({client: 'conciv-test', tab: engine.session.id}).call('agent_act', {
+    const outsideAct = await engine.outside({client: 'conciv-test', tab: await widgetTab(engine)}).call('agent_act', {
       steps: [
         {ref: 'Model: Opus 5.5', action: 'press'},
         {ref: 'Model', action: 'setValue', args: ['Sonnet 5.5']},

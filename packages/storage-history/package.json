@@ -23,7 +23,7 @@
     "@conciv/errors": "workspace:*",
     "@conciv/protocol": "workspace:*",
     "@internal/log": "workspace:*",
-    "@tanstack/history": "^1.162.5",
+    "@tanstack/history": "catalog:",
     "effect": "catalog:",
     "evlog": "catalog:"
   },

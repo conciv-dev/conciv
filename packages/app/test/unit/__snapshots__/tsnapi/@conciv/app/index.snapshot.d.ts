@@ -14,7 +14,7 @@ export type ConcivInit = {
   apiBase?: string;
   grabProvider?: GrabProvider;
   engineToken?: () => Promise<string>;
-  loginCode?: string;
+  loginCode?: LinkCode;
   engine?: Engine$1;
   timings?: {
     engine?: Partial<EngineConnectionTimings>;
@@ -29,7 +29,7 @@ export type PluginEntry = readonly [plugin: Entry, options: PluginOptions];
 
 // #region Functions
 export declare function createConciv(_?: ConcivInit): ConcivHandle;
-export declare function mountConciv(_?: Pick<ConcivInit, 'plugins' | 'logRedact' | 'loginCode'>): Promise<void>;
+export declare function mountConciv(_?: Pick<ConcivInit, 'plugins' | 'logRedact' | 'loginCode'>): Promise<WidgetRpc$1 | undefined>;
 // #endregion
 
 // #region Variables

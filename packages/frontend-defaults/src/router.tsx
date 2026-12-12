@@ -7,6 +7,7 @@ import type {RouterHistory} from '@tanstack/solid-router'
 import type {IconName} from '@conciv/frontend-plugin-api'
 import {QueryClient, QueryClientProvider, setupEngineReachability} from '@conciv/client'
 import {MIN_DELAY} from '@conciv/types/min-delay'
+import type {LinkCode} from '@conciv/protocol/magic-link'
 import {createRoot, getOwner, onCleanup, runWithOwner, untrack, type JSX, createMemo, onMount} from 'solid-js'
 import type {EngineConnection, EngineTrust, EngineClient, TrustListener} from '@conciv/client'
 import {routeTree} from './routeTree.gen'
@@ -14,7 +15,14 @@ import {quickSearchSchema} from './lib/quick-search-schemas.js'
 import {makeAppData, type AppData} from './data/app-data.js'
 import type {ConcivSettings} from './data/settings.js'
 import {PendingPane} from './shell/pending.js'
-import {becameTrusted, engineLock, engineLocked, engineLoginQueryOptions, type EngineLogin} from './app/engine-login.js'
+import {
+  becameTrusted,
+  engineLock,
+  engineLocked,
+  engineLoginQueryOptions,
+  exchangeLinkCode,
+  type EngineLogin,
+} from './app/engine-login.js'
 import type {ConcivTimings, Platform} from './app/platform.js'
 import type {ComposedPlugin} from './runtime/plugin/root.js'
 import {withShellBuiltins, type BuiltinPlugins} from './runtime/plugin/builtins.js'
@@ -73,6 +81,7 @@ export type ConcivRouterContext = {
   servers: boolean
   bindApiBase?: (apiBase: string, token: string | undefined) => void
   rebind: (apiBase: string) => Promise<void>
+  signIn: (link: LinkCode) => Promise<void>
   platform: Platform
   apiBase: () => string
   connection: () => EngineConnection | undefined
@@ -213,6 +222,7 @@ export function createConcivRouter(config: ConcivRouterConfig) {
       servers: config.servers ?? false,
       bindApiBase: config.bindApiBase,
       rebind: config.rebind,
+      signIn,
       platform: config.platform,
       apiBase,
       connection: config.connection,
@@ -235,6 +245,10 @@ export function createConcivRouter(config: ConcivRouterConfig) {
       search: {redirect: leaf?.routeId === '/' ? undefined : redirect, notice: 'linkRefused'},
       replace: atLogin,
     })
+  }
+  async function signIn(link: LinkCode): Promise<void> {
+    if (config.login === undefined) return
+    if ((await exchangeLinkCode(config.login, link)) === 'refused') await openRefusedLinkLogin()
   }
   if (config.login !== undefined)
     void queryClient

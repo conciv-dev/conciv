@@ -34,7 +34,10 @@ export async function runLink(options: LinkOptions): Promise<CliOutcome> {
   }
   const {origin, token} = scopedOrigin(engine.port, engine.token)
   const issued = await engineAnswer(origin, makeRpcClient(origin, {token}).auth.issueCode())
-  return {report: 'json', data: {link: magicLinkUrl(options.url, issued.code), expiresAt: issued.expiresAt}}
+  return {
+    report: 'json',
+    data: {link: magicLinkUrl(options.url, {code: issued.code, opener: 'agent'}), expiresAt: issued.expiresAt},
+  }
 }
 
 export async function runRevoke(options: RevokeOptions): Promise<CliOutcome> {

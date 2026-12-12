@@ -48,12 +48,16 @@ export type WidgetHistoryLog = z.infer<typeof WidgetHistoryLog>
 export const WidgetHistoryAppendOutcome = z.enum(['written', 'taken', 'gone', 'full'])
 export type WidgetHistoryAppendOutcome = z.infer<typeof WidgetHistoryAppendOutcome>
 
+export const PageOpener = z.enum(['user', 'agent'])
+export type PageOpener = z.infer<typeof PageOpener>
+
 export const BrowserTab = z.object({
   id: BrowserTabId,
   url: z.string().max(16_384),
   title: z.string().max(2_048),
   focused: z.boolean(),
   visible: z.boolean(),
+  opener: PageOpener,
 })
 export type BrowserTab = z.infer<typeof BrowserTab>
 
@@ -69,3 +73,43 @@ export type BrowserTabOpen = z.infer<typeof BrowserTabOpen>
 
 export const BrowserTabsChange = z.object({version: z.number().int().nonnegative()})
 export type BrowserTabsChange = z.infer<typeof BrowserTabsChange>
+
+const TabProject = z.object({
+  tab: BrowserTabId,
+  project: z.string().optional(),
+  branch: z.string().optional(),
+  root: z.string(),
+})
+
+const TabPage = z.object({href: z.string(), pageTitle: z.string(), opener: PageOpener})
+
+const TabSession = z.object({
+  session: SessionId,
+  sessionTitle: z.string(),
+  lastActive: z.string(),
+  running: z.boolean(),
+  harness: z.string(),
+  instructions: z.string().optional(),
+})
+
+export const TabRow = z.discriminatedUnion('state', [
+  TabProject.extend(TabPage.shape).extend({
+    state: z.literal('unauthorized'),
+    lastActive: z.string(),
+    authorize: z.string(),
+  }),
+  TabProject.extend(TabPage.shape)
+    .extend(TabSession.shape)
+    .extend({state: z.enum(['visible', 'hidden'])}),
+  TabProject.extend(TabSession.shape).extend({state: z.literal('closed'), closedAt: z.string()}),
+])
+export type TabRow = z.infer<typeof TabRow>
+
+export const TabSignIn = z.union([
+  z.object({link: z.string(), expiresAt: z.string(), next: z.string()}),
+  z.object({next: z.string()}),
+])
+export type TabSignIn = z.infer<typeof TabSignIn>
+
+export const TabListing = z.object({tabs: z.array(TabRow), signIn: TabSignIn.optional()})
+export type TabListing = z.infer<typeof TabListing>

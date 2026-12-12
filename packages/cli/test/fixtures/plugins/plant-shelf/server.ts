@@ -100,6 +100,14 @@ export default Plugin.define({
         execute: async (_input, tool) => ({output: {origin: tool.origin}}),
       })
       tools.add({
+        name: 'shelf_look',
+        description: 'Look at the shelf on the page open in a browser tab',
+        input: z.object({}),
+        output: z.object({tab: z.string()}),
+        options: {inTab: true},
+        execute: async (_input, context) => ({output: {tab: context.tab.id}}),
+      })
+      tools.add({
         name: 'shelf_restock',
         description: 'Restock a plant on the shelf, after the user allows it',
         input: Plant,

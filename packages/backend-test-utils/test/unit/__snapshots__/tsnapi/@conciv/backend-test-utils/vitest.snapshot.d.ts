@@ -42,6 +42,7 @@ type EngineCommands = {
   concivOutsideCall: (_: string, _: OutsideAgent, _: string, _: unknown, _?: OutsideCallOptions) => Promise<OutsideReply>;
   concivOutsideExecute: (_: string, _: OutsideAgent, _: string, _?: OutsideCallOptions) => Promise<OutsideReply>;
   concivOutsideWait: (_: string, _: OutsideAgent, _: string[] | undefined) => Promise<OutsideReply>;
+  concivOutsideTabs: (_: string, _: OutsideAgent) => Promise<OutsideTab[]>;
   concivReply: (_: string, _: (Reply | "hang")[]) => Promise<void>;
   concivVersion: (_: string, _: string) => Promise<void>;
   concivCommit: (_: string, _: string) => Promise<void>;

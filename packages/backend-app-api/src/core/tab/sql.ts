@@ -15,6 +15,7 @@ export const TabTable = sqliteTable(
     title: text().notNull(),
     focused_at: integer(),
     visible: integer({mode: 'boolean'}).notNull(),
+    opener: text().$type<'user' | 'agent'>().notNull().default('user'),
     open: integer({mode: 'boolean'}).notNull(),
     updated_at: integer().notNull(),
   },

@@ -3,7 +3,13 @@ import {readFile} from 'node:fs/promises'
 import {join} from 'node:path'
 import {text} from 'node:stream/consumers'
 import {expect, test} from '@internal/e2e-utils/fixtures'
-import {collectFailures, expectWidgetBoots, loginWidget, openLoginFromLockedLauncher} from '@internal/e2e-utils/widget'
+import {
+  collectFailures,
+  expectWidgetBoots,
+  loginWidget,
+  openLoginFromLockedLauncher,
+  signInLink,
+} from '@internal/e2e-utils/widget'
 
 test.describe('signing in to the widget on a vite react page', () => {
   test.use({signedIn: false})
@@ -17,8 +23,9 @@ test.describe('signing in to the widget on a vite react page', () => {
     await expectWidgetBoots(page, failures)
   })
 
-  test('the code the dev server prints in its log signs the browser in, and a tab of it that is already open too', async ({
+  test('the code the dev server prints in its log signs the browser in, and a tab of it that is already open too; a page of another browser, already open on a hash route and waiting at sign-in, signs in when navigated to its sign-in link, stays on its route, and its hash router never sees the code', async ({
     page,
+    browser,
   }) => {
     const openTab = await page.context().newPage()
     await openTab.goto('/', {waitUntil: 'domcontentloaded', timeout: 60_000})
@@ -29,6 +36,19 @@ test.describe('signing in to the widget on a vite react page', () => {
 
     await expect(page.getByRole('dialog', {name: 'Authorize conciv'})).not.toBeVisible()
     await expect(openTab.getByRole('button', {name: /conciv chat$/})).toBeVisible()
+
+    const routed = await browser.newPage()
+    await routed.goto(new URL('/#/orders', page.url()).href, {waitUntil: 'domcontentloaded', timeout: 60_000})
+    await expect(routed.getByRole('button', {name: 'Unauthorized. Authorize conciv'})).toBeVisible()
+    const seenRoutes = routed.getByText(/^Hash routes the router saw:/)
+    await expect(seenRoutes).toHaveText('Hash routes the router saw: /orders')
+
+    await routed.goto(await signInLink(routed), {waitUntil: 'commit'})
+
+    await expect(routed.getByRole('button', {name: /conciv chat$/})).toBeVisible()
+    await expect(routed).toHaveURL(/\/#\/orders$/)
+    await expect(seenRoutes).toHaveText(/^Hash routes the router saw: \/orders( \/orders)+$/)
+    await routed.close()
   })
 })
 

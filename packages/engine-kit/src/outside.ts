@@ -24,12 +24,23 @@ export type OutsideReply = CodeReply
 
 export type OutsideCallOptions = {waitJob?: boolean}
 
+export type OutsideTab = {tab: string; state: string; session?: string}
+
+const OutsideTabSchema: z.ZodType<OutsideTab> = z.object({
+  tab: z.string(),
+  state: z.string(),
+  session: z.string().optional(),
+})
+
+const ListedTabsSchema = z.object({structuredContent: z.object({tabs: z.array(OutsideTabSchema)})})
+
 export type Outside = {
   describe: () => Promise<{execute: string; discover: string | null}>
   discover: (toolNames: string[], options?: OutsideCallOptions) => Promise<OutsideReply>
   call: (name: string, input?: unknown, options?: OutsideCallOptions) => Promise<OutsideReply>
   execute: (typescriptCode: string, options?: OutsideCallOptions) => Promise<OutsideReply>
   wait: (jobs?: string[]) => Promise<OutsideReply>
+  tabs: () => Promise<OutsideTab[]>
 }
 
 const RunningSchema = z.object({job: z.string(), status: z.literal('running')})
@@ -116,5 +127,13 @@ export function outsideAgent(apiBase: string, token: string, agent: OutsideAgent
         .then((program) => execute(program, options)),
     execute,
     wait: waitJobs,
+    tabs: () =>
+      connected(
+        apiBase,
+        token,
+        client,
+        async (mcp) =>
+          ListedTabsSchema.parse(await mcp.callTool({name: 'list_tabs', arguments: {}})).structuredContent.tabs,
+      ),
   }
 }

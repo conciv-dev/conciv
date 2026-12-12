@@ -47,7 +47,7 @@ type Fixtures = EngineFixtures & {
   connect: (engine: Engine) => EngineClient
   untrusted: (engine: Engine, page?: SocketPage) => BrowserClient
   agentPath: (bins: string[]) => string
-  openTab: (engine: Engine) => Promise<void>
+  openTab: (engine: Engine) => Promise<string>
   mcpAgent: (engine: Engine, headers?: Record<string, string>) => Promise<Client>
   fakeTimers: (config: Parameters<typeof vi.useFakeTimers>[0]) => void
 }
@@ -97,13 +97,21 @@ export const test: TestAPI<Fixtures> = base.extend<Fixtures>({
       const changes = (await client.rpc.tabs.changes())[Symbol.asyncIterator]()
       await changes.next()
       const gone = new AbortController()
-      const tab = {id: BROWSER_TAB, url: 'http://localhost:5173/', title: 'Home', focused: true, visible: true}
+      const tab = {
+        id: BROWSER_TAB,
+        url: 'http://localhost:5173/',
+        title: 'Home',
+        focused: true,
+        visible: true,
+        opener: 'user' as const,
+      }
       const closed = client.rpc.tabs
         .open({sessionId: engine.session.id, connectionId: 'widget-1', tab}, {signal: gone.signal})
         .catch(() => 'closed')
       opened.push({client, gone, closed})
       await changes.next()
       await changes.return?.()
+      return BROWSER_TAB
     })
     for (const {client, gone, closed} of opened) {
       gone.abort()

@@ -24,7 +24,6 @@ import {
   type contract,
 } from '@conciv/protocol'
 import {widgetCaller} from '../../lib/cors.js'
-import {engineMcpUrl} from '../../engine-login.js'
 import {rowById} from '../../sessions/session-rows.js'
 import {buildHarnessMenuEntry, buildHarnessMeta, sessionsRouter, streamHarnessMenu} from './sessions.js'
 import {relayEvents} from './relay-events.js'
@@ -47,7 +46,7 @@ import {
   type SessionOs,
 } from './mount.js'
 import type {SessionScope} from '../../runtime/scope-types.js'
-import {rpcHeader, type RpcContext} from '@conciv/types/rpc-types'
+import {engineMcpUrl, rpcHeader, type RpcContext} from '@conciv/types/rpc-types'
 import {callTrace, type CallEnd} from '../call-trace.js'
 import {readHeldExit} from '../../runtime/outside-calls.js'
 import {callPluginTool, pluginSignature, pluginSignatures} from '../../runtime/plugin-signatures.js'

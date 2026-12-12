@@ -1,14 +1,16 @@
 /// <reference lib="dom" />
 import {readLogRedact} from '@conciv/types/config-types'
-import {consumeMagicLinkCode} from '@conciv/client/magic-link'
+import {consumeMagicLinkCode, watchMagicLinkCodes} from '@conciv/client/magic-link'
+import type {WidgetRpc} from '@conciv/app'
+import type {LinkCode} from '@conciv/protocol/magic-link'
 
 export function logWidgetFailure(error: unknown): void {
   reportError(error)
 }
 
-async function mountWidget(logRedact: boolean, loginCode: string | undefined): Promise<void> {
+async function mountWidget(logRedact: boolean, loginCode: LinkCode | undefined): Promise<WidgetRpc | undefined> {
   const {mountConciv} = await import('@conciv/app')
-  await mountConciv({logRedact, loginCode})
+  return mountConciv({logRedact, loginCode})
 }
 
 export function isEnginePort(port: number): boolean {
@@ -19,16 +21,28 @@ function canMount(port: number): boolean {
   return typeof window !== 'undefined' && process.env.NODE_ENV !== 'production' && isEnginePort(port)
 }
 
+function documentReady(): Promise<void> {
+  if (document.readyState !== 'loading') return Promise.resolve()
+  return new Promise((resolve) => document.addEventListener('DOMContentLoaded', () => resolve(), {once: true}))
+}
+
+export function mountWithSignInLinks(mount: (loginCode: LinkCode | undefined) => Promise<WidgetRpc | undefined>): void {
+  const widget = Promise.resolve(consumeMagicLinkCode())
+    .then(mount)
+    .catch((error: unknown) => {
+      logWidgetFailure(error)
+      return undefined
+    })
+  watchMagicLinkCodes((link) => {
+    widget.then((rpc) => rpc?.('engine').signIn(link)).catch(logWidgetFailure)
+  })
+}
+
 export function startConcivWidget(port: number, redact?: boolean): void {
   if (!canMount(port)) return
   const redacting = readLogRedact({config: redact})
   window.__CONCIV_API_BASE__ ??= `http://127.0.0.1:${port}`
-  const loginCode = consumeMagicLinkCode()
-  const startWhenReady = (): void => {
-    mountWidget(redacting, loginCode).catch(logWidgetFailure)
-  }
-  if (document.readyState !== 'loading') return startWhenReady()
-  document.addEventListener('DOMContentLoaded', startWhenReady, {once: true})
+  mountWithSignInLinks((loginCode) => documentReady().then(() => mountWidget(redacting, loginCode)))
 }
 
 declare global {

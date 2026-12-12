@@ -4,6 +4,7 @@ import {onTestFinished} from 'vitest'
 import {Deferred, Effect} from 'effect'
 import type {WidgetApi} from '@conciv/protocol/widget'
 import type {BrowserTabId} from '@conciv/protocol/schema/browser-tab'
+import type {LinkCode} from '@conciv/protocol/magic-link'
 import {createMemoryHistory, type RouterHistory} from '@tanstack/solid-router'
 import {createFakeEngine, type FakeEngine} from '@internal/test-utils'
 import type {ConcivSettingsInit} from '@conciv/types/config-types'
@@ -87,7 +88,7 @@ type MountShellOptions = {
   readonly rebinds?: readonly FakeEngine[]
   readonly engineToken?: () => Promise<string>
   readonly drafts?: DraftStore
-  readonly loginCode?: string
+  readonly loginCode?: LinkCode
 }
 
 function noEngineAt(apiBase: string): never {

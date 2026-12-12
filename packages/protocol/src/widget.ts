@@ -1,3 +1,5 @@
+import type {LinkCode} from './magic-link.js'
+
 /** @internal */
 export interface Engine {
   readonly $$type: '@conciv/Engine'
@@ -11,6 +13,7 @@ export interface PanelDefinition {
 
 export interface EngineDefinition {
   rebind(input: {apiBase: string}): Promise<void>
+  signIn(input: LinkCode): Promise<void>
 }
 
 export interface WidgetApi {

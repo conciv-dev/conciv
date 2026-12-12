@@ -285,6 +285,9 @@ catalogs:
     '@tanstack/devtools-vite':
       specifier: ^0.8.5
       version: 0.8.5
+    '@tanstack/history':
+      specifier: ^1.162.5
+      version: 1.162.5
     '@tanstack/hotkeys':
       specifier: ^0.18.0
       version: 0.18.0
@@ -1447,6 +1450,9 @@ importers:
       '@conciv/home':
         specifier: workspace:*
         version: link:../../packages/home
+      '@conciv/protocol':
+        specifier: workspace:*
+        version: link:../../packages/protocol
       '@playwright/test':
         specifier: 'catalog:'
         version: 1.64.1
@@ -1908,6 +1914,9 @@ importers:
       '@conciv/plugin-recorder':
         specifier: workspace:*
         version: link:../../packages/plugins/recorder
+      '@tanstack/history':
+        specifier: 'catalog:'
+        version: 1.162.5
       react:
         specifier: 'catalog:'
         version: 19.3.1
@@ -6010,7 +6019,7 @@ importers:
         specifier: workspace:*
         version: link:../log
       '@tanstack/history':
-        specifier: ^1.162.5
+        specifier: 'catalog:'
         version: 1.162.5
       effect:
         specifier: 'catalog:'
@@ -6853,6 +6862,9 @@ importers:
       '@internal/vitest-config':
         specifier: workspace:*
         version: link:../vitest-config
+      '@modelcontextprotocol/sdk':
+        specifier: 'catalog:'
+        version: 1.32.2(@cfworker/json-schema@4.1.1)(zod@4.6.7)
       '@rspack/core':
         specifier: 'catalog:'
         version: 2.3.2(@swc/helpers@0.5.23)
@@ -17023,7 +17035,6 @@ packages:
   dts-resolver@3.0.0:
     resolution: {integrity: sha512-1T1f+z+4tl9XD+m+0HBgWoL/nm0bOIffyWaUuUSBlFg/86IWvfx+wjNaO/ybU0AJzG9/Mi5hBUgGV6zCmWEN7Q==}
     engines: {node: ^22.18.0 || >=24.0.0}
-    deprecated: 'Deprecated: oxc-resolver now has a built-in .d.ts resolver. Use ResolverFactory#resolveDtsSync from oxc-resolver >= 11.25.0 instead. See https://github.com/sxzz/dts-resolver#migration'
     peerDependencies:
       oxc-resolver: '>=11.0.0'
     peerDependenciesMeta:
@@ -19022,7 +19033,6 @@ packages:
   marked-terminal@7.3.0:
     resolution: {integrity: sha512-t4rBvPsHc57uE/2nJOLmMbZCQ4tgAccAED3ngXQqW6g+TxA488JzJ+FK3lQkzBQOI1mRV/r/Kq+1ZlJ4D0owQw==}
     engines: {node: '>=16.0.0'}
-    deprecated: Contains a bug, please upgrade to 7.3.1
     peerDependencies:
       marked: '>=1 <16'
 

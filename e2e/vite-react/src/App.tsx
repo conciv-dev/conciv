@@ -18,10 +18,13 @@ function readKeysReceived() {
   return keysReceived
 }
 
-function App() {
+export type HashRoutes = {subscribe: (listener: () => void) => () => void; seen: () => readonly string[]}
+
+function App(props: {hashRoutes: HashRoutes}) {
   const [count, setCount] = useState(0)
   const [query, setQuery] = useState('')
   const keys = useSyncExternalStore(subscribeToKeys, readKeysReceived)
+  const hashRoutes = useSyncExternalStore(props.hashRoutes.subscribe, props.hashRoutes.seen)
 
   return (
     <>
@@ -45,6 +48,7 @@ function App() {
         </label>
         <output name="query">{query === '' ? '' : `Searching for ${query}`}</output>
         <output name="keys">Keys the page received: {keys}</output>
+        <output name="hash-routes">Hash routes the router saw: {hashRoutes.join(' ')}</output>
       </section>
 
       <div className="ticks"></div>

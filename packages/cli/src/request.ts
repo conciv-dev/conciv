@@ -12,7 +12,9 @@ import {contractCode, ENGINE_ERROR_STATUS, ErrorDetailSchema, WherePositionSchem
 import {initContributions} from '@conciv/harness/init/registry'
 import {INIT_HARNESS_IDS} from '@conciv/types/harness-types'
 import type {JsonOutcome} from './envelope.js'
-import {engineOrigin} from './engine-origin.js'
+import type {BrowserTabId, TabRow} from '@conciv/protocol/schema/browser-tab'
+import {engineOrigin, type EngineOrigin} from './engine-origin.js'
+import {ENGINE_READ_MS, isOpenRow, readProjectTabs} from './engine-read.js'
 import type {Rejection, RpcFields} from './failure.js'
 import {cliErrors, engineErrors} from '@conciv/errors'
 
@@ -62,14 +64,16 @@ async function sessionId(origin: string, token: string | undefined): Promise<Ses
   return resolved.sessionId
 }
 
-export type CliTarget = {tab: SessionId | null}
+export type CliTarget = {tab: BrowserTabId | null}
 
 type RpcCall<Answer> = (rpc: EngineClient, sessionId: SessionId) => Promise<Answer>
 
-type EngineOrigin = Awaited<ReturnType<typeof engineOrigin>>
+type TabCall<Answer> = (rpc: EngineClient, tab: BrowserTabId) => Promise<Answer>
 
-async function withSession<Answer>(engine: EngineOrigin, target: CliTarget, call: RpcCall<Answer>): Promise<Answer> {
-  const id = target.tab ?? (await sessionId(engine.origin, engine.token))
+type PlacedTab = {engine: EngineOrigin; tab: BrowserTabId}
+
+async function withSession<Answer>(engine: EngineOrigin, call: RpcCall<Answer>): Promise<Answer> {
+  const id = engine.tabSession ?? (await sessionId(engine.origin, engine.token))
   const session = {[CONCIV_SESSION_HEADER]: id}
   const hub = {[CONCIV_ORIGIN_HEADER]: 'hub', [CONCIV_CLIENT_HEADER]: callingAgent(process.env)}
   return call(
@@ -92,7 +96,37 @@ export async function runRpc<Answer>(
   where?: string,
 ): Promise<JsonOutcome<Answer>> {
   const engine = await engineOrigin(process.cwd(), process.env, target.tab)
-  return {report: 'json', data: await engineAnswer(engine.origin, withSession(engine, target, call), where)}
+  return {report: 'json', data: await engineAnswer(engine.origin, withSession(engine, call), where)}
+}
+
+export async function runInTab<Answer>(
+  target: CliTarget,
+  call: TabCall<Answer>,
+  where?: string,
+): Promise<JsonOutcome<Answer>> {
+  const engine = await engineOrigin(process.cwd(), process.env, target.tab)
+  const placed = target.tab === null ? await onlyOpenTab(engine) : {engine, tab: target.tab}
+  const answer = withSession(placed.engine, (rpc) => call(rpc, placed.tab))
+  return {report: 'json', data: await engineAnswer(engine.origin, answer, where)}
+}
+
+async function onlyOpenTab(engine: EngineOrigin): Promise<PlacedTab> {
+  const {rows, signIn} = await engineAnswer(
+    engine.origin,
+    readProjectTabs(engine.origin, engine.token ?? '', ENGINE_READ_MS),
+  )
+  const open = rows.filter(isOpenRow)
+  const [only, ...more] = open
+  if (only !== undefined && more.length === 0)
+    return {engine: {...engine, outside: true, tabSession: only.session}, tab: only.tab}
+  if (only !== undefined) throw cliErrors.TAB_TO_PICK({count: open.length, tabs: open.map(tabLine).join('; ')})
+  const waiting = rows.flatMap((row) => (row.state === 'unauthorized' ? [`${tabLine(row)}: ${row.authorize}`] : []))
+  throw cliErrors.NO_TAB_OPEN({next: waiting.length > 0 ? waiting.join('; ') : (signIn?.next ?? '')})
+}
+
+function tabLine(row: TabRow): string {
+  const shown = row.state === 'closed' ? [row.state] : [row.href, row.state, `opener ${row.opener}`]
+  return `${row.tab} (${shown.join(', ')})`
 }
 
 function callingAgent(env: NodeJS.ProcessEnv): string {

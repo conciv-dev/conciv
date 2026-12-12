@@ -12,6 +12,7 @@ const TrustedBrowserSchema = z.object({
   browser: z.string(),
   origin: z.string(),
   grantedAt: z.number(),
+  opener: z.enum(['user', 'agent']).default('user'),
 })
 
 const TrustFileSchema = z.object({browsers: z.array(TrustedBrowserSchema)})
@@ -19,6 +20,10 @@ const TrustFileSchema = z.object({browsers: z.array(TrustedBrowserSchema)})
 export type TrustedBrowser = z.infer<typeof TrustedBrowserSchema>
 
 export type BrowserRequester = {browser: string; origin: string}
+
+export type BrowserOpener = TrustedBrowser['opener']
+
+export type BrowserGrant = BrowserRequester & {opener: BrowserOpener}
 
 function trustFile(stateDir: string): string {
   return join(stateDir, TRUSTED_BROWSERS_FILE)
@@ -65,12 +70,12 @@ export async function writeTrustedBrowsers(stateDir: string, browsers: readonly 
   }
 }
 
-export async function grantBrowser(stateDir: string, requester: BrowserRequester, grantedAt: number): Promise<string> {
+export async function grantBrowser(stateDir: string, grant: BrowserGrant, grantedAt: number): Promise<string> {
   const token = randomBytes(32).toString('base64url')
   const hash = tokenHash(token)
   await writeTrustedBrowsers(stateDir, [
     ...(await readTrustedBrowsers(stateDir)),
-    {id: hash.slice(0, 8), hash, browser: requester.browser, origin: requester.origin, grantedAt},
+    {id: hash.slice(0, 8), hash, browser: grant.browser, origin: grant.origin, grantedAt, opener: grant.opener},
   ])
   return token
 }

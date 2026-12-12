@@ -3,7 +3,7 @@ import {describe, expect, it} from 'vitest'
 import {consumeMagicLinkCode} from '../../src/magic-link.js'
 
 describe('taking the magic-link code from the page URL', () => {
-  it('returns the code once and removes only it, drops only the Next router mark from the history state, and ignores a page with no code or an empty one', () => {
+  it('returns the code once and removes only it, drops only the Next router mark from the history state, keeps a hash route and its query, strips the agent mark with the code and says the link was handed to an agent, and ignores a page with no code or an empty one', () => {
     history.replaceState(null, '', '/shop#tab=cart')
     expect(consumeMagicLinkCode()).toBeUndefined()
     expect(location.href).toBe('http://localhost:3000/shop#tab=cart')
@@ -17,9 +17,13 @@ describe('taking the magic-link code from the page URL', () => {
       '',
       '/shop#tab=cart&conciv_otp=482913',
     )
-    expect(consumeMagicLinkCode()).toBe('482913')
+    expect(consumeMagicLinkCode()).toEqual({code: '482913', opener: 'user'})
     expect(location.href).toBe('http://localhost:3000/shop#tab=cart')
     expect(history.state).toEqual({__PRIVATE_NEXTJS_INTERNALS_TREE: {tree: 'root'}, __TSR_index: 2})
     expect(consumeMagicLinkCode()).toBeUndefined()
+
+    history.replaceState(null, '', '/#/orders?status=open&conciv_otp=482913&conciv_opener=agent')
+    expect(consumeMagicLinkCode()).toEqual({code: '482913', opener: 'agent'})
+    expect(location.href).toBe('http://localhost:3000/#/orders?status=open')
   })
 })

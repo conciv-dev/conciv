@@ -1,6 +1,7 @@
 import {Effect, Exit, Scope} from 'effect'
 import {Socket} from 'effect/socket'
 import {SOCKET_PAGE_HREF_MAX_LENGTH, SOCKET_PAGE_TITLE_MAX_LENGTH, type SocketPage} from '@conciv/protocol'
+import type {BrowserTabId} from '@conciv/protocol/schema/browser-tab'
 import {
   makeEngineConnection,
   type EngineConnection,
@@ -40,13 +41,17 @@ export type BrowserEngineConnectionOptions = {
   readonly tokenSource?: EngineTokenSource
   readonly timings?: Partial<EngineConnectionTimings>
   readonly page?: PageSource
+  readonly browserTab?: BrowserTabId
 }
 
-function currentPage(): SocketPage | undefined {
-  if (typeof location === 'undefined' || typeof document === 'undefined') return undefined
+function currentPage(tab: BrowserTabId | undefined): SocketPage | undefined {
+  if (tab === undefined || typeof location === 'undefined' || typeof document === 'undefined') return undefined
   return {
+    tab,
     href: `${location.origin}${location.pathname}`.slice(0, SOCKET_PAGE_HREF_MAX_LENGTH),
     title: document.title.slice(0, SOCKET_PAGE_TITLE_MAX_LENGTH),
+    opener: navigator.webdriver ? 'agent' : 'user',
+    loadedAt: Math.round(performance.timeOrigin),
   }
 }
 
@@ -67,7 +72,7 @@ export function makeBrowserEngineConnection(
       {...defaultEngineConnectionTimings, ...options.timings},
       options.token,
       options.tokenSource,
-      options.page ?? currentPage,
+      options.page ?? (() => currentPage(options.browserTab)),
     ).pipe(Scope.provide(scope), Effect.provide(Socket.layerWebSocketConstructorGlobal)),
   )
   return {

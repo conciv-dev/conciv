@@ -13,6 +13,7 @@ import type {
 } from '@conciv/protocol/widget'
 import type {ConcivSettingsInit} from '@conciv/types/config-types'
 import {WidgetId} from '@conciv/protocol/schema/browser-tab'
+import type {LinkCode} from '@conciv/protocol/magic-link'
 
 export type {ConcivSettingsInit} from '@conciv/types/config-types'
 export type {Engine, WidgetRpc} from '@conciv/protocol/widget'
@@ -32,7 +33,7 @@ export type ConcivInit = {
   apiBase?: string
   grabProvider?: GrabProvider
   engineToken?: () => Promise<string>
-  loginCode?: string
+  loginCode?: LinkCode
   /** @internal */
   engine?: Engine
   timings?: {
@@ -135,6 +136,7 @@ export function createConciv(init: ConcivInit = {}): ConcivHandle {
     },
     engine: {
       rebind: (input) => call((widget) => widget.engine.rebind(input)),
+      signIn: (input) => call((widget) => widget.engine.signIn(input)),
     },
   }
 
@@ -153,17 +155,21 @@ function insideCaptureFrame(): boolean {
   }
 }
 
-export function mountConciv(init: Pick<ConcivInit, 'plugins' | 'logRedact' | 'loginCode'> = {}): Promise<void> {
-  if (typeof document === 'undefined') return Promise.resolve()
-  if (insideCaptureFrame()) return Promise.resolve()
-  if (document.querySelector('[data-conciv-script-root]')) return Promise.resolve()
+export function mountConciv(
+  init: Pick<ConcivInit, 'plugins' | 'logRedact' | 'loginCode'> = {},
+): Promise<WidgetRpc | undefined> {
+  if (typeof document === 'undefined') return Promise.resolve(undefined)
+  if (insideCaptureFrame()) return Promise.resolve(undefined)
+  if (document.querySelector('[data-conciv-script-root]')) return Promise.resolve(undefined)
   const el = document.createElement('div')
   el.setAttribute('data-conciv-script-root', '')
   document.body.appendChild(el)
-  return createConciv({...init, id: 'conciv'})
-    .mount(el)
-    .catch((error: unknown) => {
+  const handle = createConciv({...init, id: 'conciv'})
+  return handle.mount(el).then(
+    () => handle.rpc,
+    (error: unknown) => {
       el.remove()
       throw error
-    })
+    },
+  )
 }

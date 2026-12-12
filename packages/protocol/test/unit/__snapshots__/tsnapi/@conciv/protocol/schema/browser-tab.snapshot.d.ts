@@ -8,6 +8,10 @@ export type BrowserTabList = z.infer<typeof BrowserTabList>;
 export type BrowserTabOpen = z.infer<typeof BrowserTabOpen>;
 export type BrowserTabsChange = z.infer<typeof BrowserTabsChange>;
 export type HistoryCommand = z.infer<typeof HistoryCommand>;
+export type PageOpener = z.infer<typeof PageOpener>;
+export type TabListing = z.infer<typeof TabListing>;
+export type TabRow = z.infer<typeof TabRow>;
+export type TabSignIn = z.infer<typeof TabSignIn>;
 export type WidgetHistoryAppend = z.infer<typeof WidgetHistoryAppend>;
 export type WidgetHistoryAppendOutcome = z.infer<typeof WidgetHistoryAppendOutcome>;
 export type WidgetHistoryBatch = z.infer<typeof WidgetHistoryBatch>;
@@ -23,6 +27,10 @@ export declare const BrowserTab: z.ZodObject<{
   title: z.ZodString;
   focused: z.ZodBoolean;
   visible: z.ZodBoolean;
+  opener: z.ZodEnum<{
+    agent: "agent";
+    user: "user";
+  }>;
 }, z.core.$strip>;
 export declare const BrowserTabId: z.ZodString;
 export declare const BrowserTabList: z.ZodObject<{
@@ -32,6 +40,10 @@ export declare const BrowserTabList: z.ZodObject<{
     title: z.ZodString;
     focused: z.ZodBoolean;
     visible: z.ZodBoolean;
+    opener: z.ZodEnum<{
+      agent: "agent";
+      user: "user";
+    }>;
   }, z.core.$strip>>;
   focusedTabId: z.ZodNullable<z.ZodString>;
 }, z.core.$strip>;
@@ -44,6 +56,10 @@ export declare const BrowserTabOpen: z.ZodObject<{
     title: z.ZodString;
     focused: z.ZodBoolean;
     visible: z.ZodBoolean;
+    opener: z.ZodEnum<{
+      agent: "agent";
+      user: "user";
+    }>;
   }, z.core.$strip>;
 }, z.core.$strip>;
 export declare const BrowserTabsChange: z.ZodObject<{
@@ -67,6 +83,124 @@ export declare const HistoryCommand: z.ZodDiscriminatedUnion<[z.ZodObject<{
   type: z.ZodLiteral<"drop">;
   count: z.ZodNumber;
 }, z.core.$strip>], "type">;
+export declare const PageOpener: z.ZodEnum<{
+  agent: "agent";
+  user: "user";
+}>;
+export declare const TabListing: z.ZodObject<{
+  tabs: z.ZodArray<z.ZodDiscriminatedUnion<[z.ZodObject<{
+    tab: z.ZodString;
+    project: z.ZodOptional<z.ZodString>;
+    branch: z.ZodOptional<z.ZodString>;
+    root: z.ZodString;
+    href: z.ZodString;
+    pageTitle: z.ZodString;
+    opener: z.ZodEnum<{
+      agent: "agent";
+      user: "user";
+    }>;
+    state: z.ZodLiteral<"unauthorized">;
+    lastActive: z.ZodString;
+    authorize: z.ZodString;
+  }, z.core.$strip>, z.ZodObject<{
+    tab: z.ZodString;
+    project: z.ZodOptional<z.ZodString>;
+    branch: z.ZodOptional<z.ZodString>;
+    root: z.ZodString;
+    href: z.ZodString;
+    pageTitle: z.ZodString;
+    opener: z.ZodEnum<{
+      agent: "agent";
+      user: "user";
+    }>;
+    session: z.core.$ZodBranded<z.ZodString, "ConcivSessionId", "out">;
+    sessionTitle: z.ZodString;
+    lastActive: z.ZodString;
+    running: z.ZodBoolean;
+    harness: z.ZodString;
+    instructions: z.ZodOptional<z.ZodString>;
+    state: z.ZodEnum<{
+      hidden: "hidden";
+      visible: "visible";
+    }>;
+  }, z.core.$strip>, z.ZodObject<{
+    tab: z.ZodString;
+    project: z.ZodOptional<z.ZodString>;
+    branch: z.ZodOptional<z.ZodString>;
+    root: z.ZodString;
+    session: z.core.$ZodBranded<z.ZodString, "ConcivSessionId", "out">;
+    sessionTitle: z.ZodString;
+    lastActive: z.ZodString;
+    running: z.ZodBoolean;
+    harness: z.ZodString;
+    instructions: z.ZodOptional<z.ZodString>;
+    state: z.ZodLiteral<"closed">;
+    closedAt: z.ZodString;
+  }, z.core.$strip>], "state">>;
+  signIn: z.ZodOptional<z.ZodUnion<readonly [z.ZodObject<{
+    link: z.ZodString;
+    expiresAt: z.ZodString;
+    next: z.ZodString;
+  }, z.core.$strip>, z.ZodObject<{
+    next: z.ZodString;
+  }, z.core.$strip>]>>;
+}, z.core.$strip>;
+export declare const TabRow: z.ZodDiscriminatedUnion<[z.ZodObject<{
+  tab: z.ZodString;
+  project: z.ZodOptional<z.ZodString>;
+  branch: z.ZodOptional<z.ZodString>;
+  root: z.ZodString;
+  href: z.ZodString;
+  pageTitle: z.ZodString;
+  opener: z.ZodEnum<{
+    agent: "agent";
+    user: "user";
+  }>;
+  state: z.ZodLiteral<"unauthorized">;
+  lastActive: z.ZodString;
+  authorize: z.ZodString;
+}, z.core.$strip>, z.ZodObject<{
+  tab: z.ZodString;
+  project: z.ZodOptional<z.ZodString>;
+  branch: z.ZodOptional<z.ZodString>;
+  root: z.ZodString;
+  href: z.ZodString;
+  pageTitle: z.ZodString;
+  opener: z.ZodEnum<{
+    agent: "agent";
+    user: "user";
+  }>;
+  session: z.core.$ZodBranded<z.ZodString, "ConcivSessionId", "out">;
+  sessionTitle: z.ZodString;
+  lastActive: z.ZodString;
+  running: z.ZodBoolean;
+  harness: z.ZodString;
+  instructions: z.ZodOptional<z.ZodString>;
+  state: z.ZodEnum<{
+    hidden: "hidden";
+    visible: "visible";
+  }>;
+}, z.core.$strip>, z.ZodObject<{
+  tab: z.ZodString;
+  project: z.ZodOptional<z.ZodString>;
+  branch: z.ZodOptional<z.ZodString>;
+  root: z.ZodString;
+  session: z.core.$ZodBranded<z.ZodString, "ConcivSessionId", "out">;
+  sessionTitle: z.ZodString;
+  lastActive: z.ZodString;
+  running: z.ZodBoolean;
+  harness: z.ZodString;
+  instructions: z.ZodOptional<z.ZodString>;
+  state: z.ZodLiteral<"closed">;
+  closedAt: z.ZodString;
+}, z.core.$strip>], "state">;
+export declare const TabSignIn: z.ZodUnion<readonly [z.ZodObject<{
+  link: z.ZodString;
+  expiresAt: z.ZodString;
+  next: z.ZodString;
+}, z.core.$strip>, z.ZodObject<{
+  next: z.ZodString;
+}, z.core.$strip>]>;
 export declare const WIDGET_HISTORY_MAX_BYTES: number;
 export declare const WidgetHistoryAppend: z.ZodObject<{
   widget: z.ZodString;

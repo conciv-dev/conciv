@@ -37,7 +37,7 @@ export async function openPage(engine: Engine, opened?: OpenedTab): Promise<{end
     {
       sessionId: tab.session.id,
       connectionId: `connection-${tab.id}`,
-      tab: {id: tab.id, url: tab.url, title: tab.title, focused: true, visible: true},
+      tab: {id: tab.id, url: tab.url, title: tab.title, focused: true, visible: true, opener: 'agent'},
     },
     {signal: tab.signal},
   )

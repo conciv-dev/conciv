@@ -2,9 +2,9 @@ import {log} from 'evlog'
 import {checkEngines, type EngineRow} from '@conciv/home'
 import {z} from 'zod'
 import {createMCPClient, type MCPClient} from '@tanstack/ai-mcp'
-import {makeRpcClient, type EngineClient} from '@conciv/client'
-import type {BrowserTabList} from '@conciv/protocol/schema/browser-tab'
+import {TabListing, TabRow, type BrowserTabId, type TabSignIn} from '@conciv/protocol/schema/browser-tab'
 import type {SessionId} from '@conciv/types/chat-types'
+import {engineMcpUrl} from '@conciv/types/rpc-types'
 import {causeFrom, cliErrors} from '@conciv/errors'
 
 export const ENGINE_READ_MS = 2_000
@@ -13,7 +13,9 @@ export const PROBE_MS = 300
 
 const LOOPBACK_HOSTS: readonly string[] = ['127.0.0.1', '[::1]', 'localhost']
 
-const TabsAnswerSchema = z.object({structuredContent: z.object({tabs: z.array(z.unknown())})})
+const TabsAnswerSchema = z.object({structuredContent: TabListing.extend({tabs: z.array(z.unknown())})})
+
+type OpenRow = Extract<TabRow, {state: 'visible' | 'hidden'}>
 
 const AnswerTextSchema = z.object({content: z.array(z.unknown())})
 
@@ -23,15 +25,19 @@ export type Checked = Awaited<ReturnType<typeof checkEngines>>
 
 export type Silent = Checked['unreachable']
 
-type TabOpen = {open: boolean; instructions: string | null}
+type TabOpen = {open: boolean; session: SessionId | null}
 
-export type TabAsk<Row = EngineRow> = {row: Row; answer: TabOpen | null; failure: unknown}
+export type TabAsk = {row: EngineRow; answer: TabOpen | null; failure: unknown}
 
 type Unreachable = {root: string; error: string}
 
-export type TabsListing = {tabs: unknown[]; unreachable: Unreachable[]}
+type RootSignIn = TabSignIn & {root: string}
 
-type Signal = {signal: AbortSignal}
+export type TabsListing = {tabs: unknown[]; unreachable: Unreachable[]; signIn?: RootSignIn[]}
+
+type TabsRead = {tabs: unknown[]; signIn: TabSignIn | undefined; failure: null} | {tabs: null; failure: string}
+
+type ProjectTabs = {rows: TabRow[]; signIn: TabSignIn | undefined}
 
 export function askAgain(home: string, silent: Silent): Promise<Checked> {
   return checkEngines(home, {timeoutMs: ENGINE_READ_MS, roots: silent.map((entry) => entry.root)})
@@ -57,38 +63,63 @@ export function homeRead(home: string, reading: Promise<Checked>): Promise<Check
   })
 }
 
-function readState(rpc: EngineClient, sessionId: SessionId, options: Signal): Promise<BrowserTabList> {
-  return rpc.tabs.list({sessionId}, options)
+export function isOpenRow(row: TabRow): row is OpenRow {
+  return row.state === 'visible' || row.state === 'hidden'
 }
 
-function askTab<Row extends {apiBase: string; token: string}>(
-  row: Row,
-  tab: SessionId,
-  timeoutMs: number,
-): Promise<TabAsk<Row>> {
-  const rpc = makeRpcClient(row.apiBase, {token: row.token})
-  const options = {signal: AbortSignal.timeout(timeoutMs)}
-  return Promise.all([readState(rpc, tab, options), rpc.meta.project(undefined, options)]).then(
-    ([state, project]): TabAsk<Row> => ({
-      row,
-      answer: {open: state.tabs.length > 0, instructions: project.instructions},
-      failure: null,
-    }),
-    (failure: unknown): TabAsk<Row> => ({row, answer: null, failure}),
+async function readTabRows(mcpUrl: string, args: {tab?: BrowserTabId}, signal: AbortSignal): Promise<ProjectTabs> {
+  const answer = await withEngineMcp(mcpUrl, {}, signal, (client) =>
+    client.request({method: 'tools/call', params: {name: 'list_tabs', arguments: args}}, {signal}),
   )
+  const read = readTabsAnswer(answer)
+  if (read.tabs === null) throw new Error(read.failure)
+  return {rows: read.tabs.flatMap((row) => TabRow.safeParse(row).data ?? []), signIn: read.signIn}
 }
 
-export function askTabs(rows: EngineRow[], tab: SessionId, timeoutMs: number): Promise<TabAsk[]> {
+export function readProjectTabs(origin: string, token: string, timeoutMs: number): Promise<ProjectTabs> {
+  return readTabRows(engineMcpUrl(origin, token), {}, AbortSignal.timeout(timeoutMs))
+}
+
+async function askTab(row: EngineRow, tab: BrowserTabId, timeoutMs: number): Promise<TabAsk> {
+  const mcp = loopbackMcpUrl(row)
+  if (mcp.url === null) return {row, answer: null, failure: new Error(mcp.failure)}
+  try {
+    const {rows} = await readTabRows(mcp.url, {tab}, AbortSignal.timeout(timeoutMs))
+    const [listed] = rows
+    return {
+      row,
+      answer: {
+        open: listed !== undefined && isOpenRow(listed),
+        session: listed === undefined || listed.state === 'unauthorized' ? null : listed.session,
+      },
+      failure: null,
+    }
+  } catch (failure) {
+    return {row, answer: null, failure}
+  }
+}
+
+export function askTabs(rows: EngineRow[], tab: BrowserTabId, timeoutMs: number): Promise<TabAsk[]> {
   return Promise.all(rows.map((row) => askTab(row, tab, timeoutMs)))
 }
 
 export async function listTabs(home: string): Promise<TabsListing> {
   const checked = await runningEngines(home)
   const listings = await Promise.all(checked.live.map(engineTabs))
-  return {
+  return withSignIns({
     tabs: listings.flatMap((listing) => listing.tabs),
     unreachable: [...checked.unreachable, ...listings.flatMap((listing) => listing.unreachable)],
-  }
+    signIn: listings.flatMap((listing) => listing.signIn ?? []),
+  })
+}
+
+export function withSignIns(listing: Required<TabsListing>): TabsListing {
+  const {signIn, ...rest} = listing
+  return signIn.length === 0 ? rest : listing
+}
+
+export function rootSignIns(root: string, read: TabsRead): RootSignIn[] {
+  return read.tabs === null || read.signIn === undefined ? [] : [{root, ...read.signIn}]
 }
 
 async function engineTabs(row: EngineRow): Promise<TabsListing> {
@@ -102,7 +133,7 @@ async function engineTabs(row: EngineRow): Promise<TabsListing> {
     const read = readTabsAnswer(answer)
     return read.tabs === null
       ? {tabs: [], unreachable: [{root: row.root, error: read.failure}]}
-      : {tabs: read.tabs, unreachable: []}
+      : {tabs: read.tabs, unreachable: [], signIn: rootSignIns(row.root, read)}
   } catch (error) {
     return {tabs: [], unreachable: [{root: row.root, error: errorText(error)}]}
   }
@@ -140,10 +171,10 @@ function fetchUntil(signal: AbortSignal): typeof fetch {
     fetch(input, {...init, signal: AbortSignal.any(init?.signal ? [signal, init.signal] : [signal])})
 }
 
-export function readTabsAnswer(answer: unknown): {tabs: unknown[]; failure: null} | {tabs: null; failure: string} {
+export function readTabsAnswer(answer: unknown): TabsRead {
   const tabs = TabsAnswerSchema.safeParse(answer)
   return tabs.success
-    ? {tabs: tabs.data.structuredContent.tabs, failure: null}
+    ? {tabs: tabs.data.structuredContent.tabs, signIn: tabs.data.structuredContent.signIn, failure: null}
     : {tabs: null, failure: answerText(answer)}
 }
 
