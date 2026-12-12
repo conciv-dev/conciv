@@ -2,6 +2,7 @@ import {describe} from 'vitest'
 import {z} from 'zod'
 import {test} from '../utils/engine-test.js'
 import {aiErrors, toolErrors} from '@conciv/errors'
+import {CONCIV_SESSION_HEADER} from '@conciv/types/chat-types'
 
 describe.concurrent('agent tools', () => {
   test('a capability answers, an oversized answer is truncated, a photo comes back as an image, and a direct tool is called by name', async ({
@@ -27,14 +28,17 @@ describe.concurrent('agent tools', () => {
     expect(await engine.session.tool('shelf_reset').call({})).toEqual({reset: true})
   })
 
-  test('the outside agent lists the tools of the engine without a session row being written, reads the tool description and catalog, lists every capability and discovers one, and a call with no tab fails with its declared code; a direct tool acts in the tab it names, and only an open one, and its input is checked against its schema; a tool whose definition is invalid is left out of the list, and discover_tools and a call by its name answer its declared error', async ({
+  test('the outside agent lists the tools of the engine without a session row being written, reads the tool description and catalog, lists every capability and discovers one, and a call with no tab fails with its declared code; a direct tool acts in the tab it names, and only an open one, and its input is checked against its schema; a tool whose definition is invalid is left out of the list, and discover_tools and a call by its name answer its declared error; a caller bound to the session that names its second tab runs an in-tab tool in that tab', async ({
     createEngine,
     connect,
     openTab,
     mcpAgent,
     expect,
   }) => {
-    const engine = await createEngine({plugins: ['./test/fixtures/plugins/shelf'], hubAccess: 'open'})
+    const engine = await createEngine({
+      plugins: ['./test/fixtures/plugins/shelf', './test/fixtures/plugins/toolbox'],
+      hubAccess: 'open',
+    })
     const widget = connect(engine)
     const before = await widget.sessions.list({includeHidden: true})
     const outside = engine.outside()
@@ -140,6 +144,27 @@ describe.concurrent('agent tools', () => {
       content: [{type: 'text', text: `${aiErrors.TAB_NOT_OPEN.code}: ${aiErrors.TAB_NOT_OPEN({tab: closed}).message}`}],
       isError: true,
     })
+
+    const SECOND_TAB = 'tab_00000000-0000-4000-8000-000000000002'
+    const changes = (await widget.tabs.changes())[Symbol.asyncIterator]()
+    await changes.next()
+    const behind = new AbortController()
+    const second = widget.tabs.open(
+      {
+        sessionId: engine.session.id,
+        connectionId: 'widget-2',
+        tab: {id: SECOND_TAB, url: 'http://localhost:5173/cart', title: 'Cart', focused: false, visible: false},
+      },
+      {signal: behind.signal},
+    )
+    await changes.next()
+    await changes.return?.()
+    const bound = await mcpAgent(engine, {[CONCIV_SESSION_HEADER]: engine.session.id})
+    expect(
+      await bound.callTool({name: 'measure_in_tab_direct', arguments: {tab: SECOND_TAB, input: {length: 1}}}),
+    ).toEqual({content: [{type: 'text', text: JSON.stringify({tab: SECOND_TAB, input: {length: 1}})}]})
+    behind.abort()
+    await expect(second).rejects.toThrow()
   })
 
   test('a malformed session header is refused', async ({createEngine, expect}) => {

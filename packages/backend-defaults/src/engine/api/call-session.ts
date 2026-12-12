@@ -186,7 +186,7 @@ export async function openCodeSession(deps: CallDeps, admitted: Admitted, reques
   const hub = request.trace.hub
   const caller: Caller =
     hub === null
-      ? {origin: 'mcp', client: null, clientSession: null, browserTabId: null}
+      ? {origin: 'mcp', client: null, clientSession: null, browserTabId: tab}
       : {origin: 'hub', client: hub.client, clientSession: request.nativeId, browserTabId: tab}
   const run = {threadId: scope.id, live: await scope.run.live()}
   const mirror = request.trace.mirror(run, {
