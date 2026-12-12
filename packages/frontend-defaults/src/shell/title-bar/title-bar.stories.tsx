@@ -394,11 +394,11 @@ function nextFrame(): Promise<void> {
 }
 
 async function landsAtEnd(canvasElement: HTMLElement): Promise<void> {
-  const last = within(canvasElement).getByText(LAST_REPLY)
+  const c = within(canvasElement)
   await waitFor(async () => {
-    const bottom = last.getBoundingClientRect().bottom
+    const bottom = c.getByText(LAST_REPLY).getBoundingClientRect().bottom
     await nextFrame()
-    await expect(last.getBoundingClientRect().bottom).toBe(bottom)
+    await expect(c.getByText(LAST_REPLY).getBoundingClientRect().bottom).toBe(bottom)
   })
 }
 
