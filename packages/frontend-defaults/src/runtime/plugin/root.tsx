@@ -1,90 +1,75 @@
-import {IconRegistryProvider} from '@conciv/ui-kit-chat'
+import {useIconRegistry} from '@conciv/ui-kit-chat'
 import {
   createMemo,
   createResource,
   createSignal,
+  For,
   lazy,
   on,
   onCleanup,
   Show,
   Suspense,
   untrack,
+  useContext,
   type ParentProps,
 } from 'solid-js'
 import type {Entry} from '@conciv/frontend-plugin-api/host'
 import {pluginIdAvailable} from '@internal/frontend-app-api/plugin/installed'
 import type {PluginOptions} from '@conciv/frontend-plugin-api'
-import type {ConcivClient} from '@conciv/client'
 import {useApiBase, useAppData, useEngine, useEnvironment} from '../../app/context'
 import type {BuiltinPlugins} from './builtins'
-import {
-  createBundleSource,
-  type BundleSource,
-  type PluginManager,
-} from '@internal/frontend-app-api/plugin/bundle-source'
+import {createBundleSource, type BundleSource} from '@internal/frontend-app-api/plugin/bundle-source'
 import {
   PluginExperimentalLoader,
   type PluginExperimental,
   type PluginExperimentalSource,
 } from '@internal/frontend-app-api/plugin/plugins'
-import {PluginHostProvider, usePluginHost} from '@internal/frontend-app-api/plugin/host'
+import {createHost, PluginHostContext, usePluginHost} from '@internal/frontend-app-api/plugin/host'
 import type {InstalledSource} from '@internal/frontend-app-api/plugin/startup'
 import {createPluginAttachment, createHostApis, PluginAttachmentProvider} from './host-apis'
-import {HostApisProvider, useHostApis} from './host-apis-context'
-import {PluginServersProvider} from '@internal/frontend-app-api/plugin/servers'
+import {createPluginServers} from '@internal/frontend-app-api/plugin/servers'
 import {PluginStyles} from '@internal/frontend-app-api/plugin/render'
-import {createContext, useContext} from 'solid-js'
 import {widgetPluginErrors} from '@conciv/errors'
-import {UiAgentHost, UiAgentTab} from '../../agent/ui-agent'
-
-const PluginsContext = createContext<{
-  source: () => PluginExperimentalSource | undefined
-  client: () => ConcivClient | undefined
-  manager: () => PluginManager | undefined
-  onPluginListChange: (listener: () => void) => () => void
-  set: (plugins: readonly PluginExperimental[], reserved: readonly string[]) => void
-  reserved: () => readonly string[]
-  reported: () => readonly string[] | undefined
-  builtin: (id: string) => boolean
-}>()
+import {UiAgentTab} from '../../agent/ui-agent'
+import {PluginOverlayLayer} from './overlay'
+import {PluginOverlay, PluginPanelKeys} from '../../shell/plugin-surfaces'
 
 const PluginHotReload = import.meta.env.DEV ? lazy(() => import('@internal/frontend-app-api/plugin/hmr')) : undefined
 
+function useWidgetPlugins() {
+  return useContext(PluginHostContext)?.widget
+}
+
+export function useHostApis() {
+  const plugins = useWidgetPlugins()
+
+  if (!plugins) throw widgetPluginErrors.HOST_APIS_UNAVAILABLE()
+
+  return plugins
+}
+
 export function useBuiltinPlugin() {
-  const plugins = useContext(PluginsContext)
+  const plugins = useWidgetPlugins()
 
   return (id: string) => plugins?.builtin(id) ?? false
 }
 
 export function useReservedPlugins() {
-  const plugins = useContext(PluginsContext)
+  const plugins = useWidgetPlugins()
 
   return () => plugins?.reserved() ?? []
 }
 
 export function usePluginManager() {
-  const plugins = useContext(PluginsContext)
+  const plugins = useWidgetPlugins()
 
   return () => plugins?.manager()
 }
 
 export function usePluginListChange(listener: () => void) {
-  const plugins = useContext(PluginsContext)
+  const plugins = useWidgetPlugins()
 
   onCleanup(plugins?.onPluginListChange(listener) ?? (() => undefined))
-}
-
-export function usePluginsKnown() {
-  const plugins = useContext(PluginsContext)
-  const host = usePluginHost()
-
-  return createMemo(() => {
-    const reported = plugins ? plugins.reported() : []
-
-    if (reported === undefined) return 'pending'
-
-    return reported.some((id) => (host.status(id) ?? 'loading') === 'loading') ? 'pending' : 'known'
-  })
 }
 
 export type ComposedPlugin = readonly [plugin: Entry, options: PluginOptions]
@@ -102,7 +87,7 @@ export function reserveComposedPlugins(
   return composed
 }
 
-export function PluginRoot(
+export function PluginHostProvider(
   props: ParentProps<{composed: readonly ComposedPlugin[]; builtins: BuiltinPlugins; servers: boolean}>,
 ) {
   const apis = createHostApis()
@@ -113,12 +98,9 @@ export function PluginRoot(
   const {login, connection} = useEngine()
   const composed = untrack(() => props.composed)
   const builtins = untrack(() => props.builtins)
+  const servers = untrack(() => props.servers)
   const local = [...builtins.entries, ...composed.map(([plugin]) => plugin)]
-  const trusted = createMemo(() => {
-    const engine = login
-
-    return engine === undefined || engine.status() === 'trusted'
-  })
+  const trusted = createMemo(() => login === undefined || login.status() === 'trusted')
   const first = Promise.withResolvers<BundleSource>()
   const listeners = new Set<Parameters<InstalledSource['on']>[0]>()
   const experimentalListeners = new Set<Parameters<PluginExperimentalSource['on']>[0]>()
@@ -155,13 +137,13 @@ export function PluginRoot(
   )
 
   const installed: InstalledSource = {
-    ...(props.servers ? {} : {initial: first.promise.then((created) => created.manager.initial)}),
+    ...(servers ? {} : {initial: first.promise.then((created) => created.manager.initial)}),
     list: async () => {
       const current = untrack(bundle)
 
       if (current) return current.manager.list()
 
-      if (props.servers) return []
+      if (servers) return []
 
       return (await first.promise).manager.list()
     },
@@ -189,92 +171,86 @@ export function PluginRoot(
     reserved: readonly string[]
   }>({settled: false, plugins: [], reserved: []})
 
-  const definitions = createMemo<readonly Entry[]>(
-    () => [...local, ...loaded().plugins.map((plugin) => plugin.definition)],
-    [],
+  const host = createHost(
     {
-      equals: (a, b) => a.length === b.length && a.every((definition, index) => definition === b[index]),
+      definitions: createMemo<readonly Entry[]>(
+        () => [...local, ...loaded().plugins.map((plugin) => plugin.definition)],
+        [],
+        {equals: (a, b) => a.length === b.length && a.every((definition, index) => definition === b[index])},
+      ),
+      installed,
+      builtins: new Set(local.map((builtin) => builtin.id)),
+      servers,
+      options: (id) => composed.find(([plugin]) => plugin.id === id)?.[1] ?? untrack(bundle)?.builtinOptions(id),
+      apis: apis.apis,
+      storeLoads: apis.storeLoads,
+      whenMounted: apis.whenMounted,
+      plugin: (id) => loaded().plugins.find((plugin) => plugin.definition.id === id),
+      unavailableClient: apis.unavailableClient,
+      queryClient: apis.queryClient,
     },
+    useIconRegistry(),
   )
 
-  const builtinIds = new Set(local.map((builtin) => builtin.id))
+  const widget = {
+    source: () => (ready.state === 'ready' ? experimental : undefined),
+    client: () => apis.engine.client,
+    manager: () => bundle()?.manager,
+    onPluginListChange(listener: () => void) {
+      pluginListListeners.add(listener)
+
+      return () => pluginListListeners.delete(listener)
+    },
+    set: (plugins: readonly PluginExperimental[], reserved: readonly string[]) =>
+      setLoaded({settled: true, plugins, reserved}),
+    reserved: () => loaded().reserved,
+    builtin: (id: string) => builtins.entries.some((definition) => definition.id === id),
+    reported: () => {
+      if ((login?.status() ?? 'trusted') !== 'trusted') return undefined
+
+      return loaded().settled ? loaded().plugins.map((plugin) => plugin.definition.id) : undefined
+    },
+    servers: createPluginServers(host, servers, apiBase),
+    engine: apis.engine,
+    attach: apis.attach,
+  }
 
   return (
-    <HostApisProvider value={apis}>
-      <PluginsContext.Provider
-        value={{
-          source: () => (ready.state === 'ready' ? experimental : undefined),
-          client: () => apis.engine.client,
-          manager: () => bundle()?.manager,
-          onPluginListChange(listener) {
-            pluginListListeners.add(listener)
-
-            return () => pluginListListeners.delete(listener)
-          },
-          set: (plugins, reserved) => setLoaded({settled: true, plugins, reserved}),
-          reserved: () => loaded().reserved,
-          builtin: (id) => builtins.entries.some((definition) => definition.id === id),
-          reported: () => {
-            if ((login?.status() ?? 'trusted') !== 'trusted') return undefined
-
-            return loaded().settled ? loaded().plugins.map((plugin) => plugin.definition.id) : undefined
-          },
-        }}
-      >
-        <IconRegistryProvider>
-          <UiAgentHost>
-            <PluginHostProvider
-              definitions={definitions}
-              installed={installed}
-              builtins={builtinIds}
-              servers={props.servers}
-              options={(id) =>
-                composed.find(([plugin]) => plugin.id === id)?.[1] ?? untrack(bundle)?.builtinOptions(id)
-              }
-              apis={apis.apis}
-              storeLoads={apis.storeLoads}
-              whenMounted={apis.whenMounted}
-              plugin={(id) => loaded().plugins.find((plugin) => plugin.definition.id === id)}
-              unavailableClient={apis.unavailableClient}
-              queryClient={apis.queryClient}
-            >
-              <PluginStyles root={environment.rootNode} />
-              {PluginHotReload && (
-                <Suspense>
-                  <PluginHotReload />
-                </Suspense>
-              )}
-              <PluginServersProvider servers={props.servers} apiBase={apiBase}>
-                {props.children}
-              </PluginServersProvider>
-            </PluginHostProvider>
-          </UiAgentHost>
-        </IconRegistryProvider>
-      </PluginsContext.Provider>
-    </HostApisProvider>
+    <PluginHostContext.Provider value={{...host, widget}}>
+      <PluginStyles root={environment.rootNode} />
+      {PluginHotReload && (
+        <Suspense>
+          <PluginHotReload />
+        </Suspense>
+      )}
+      {props.children}
+      <PluginOverlay />
+      <For each={apis.overlays()}>{(layer) => <PluginOverlayLayer layer={layer} theme={apis.theme} />}</For>
+    </PluginHostContext.Provider>
   )
 }
 
 export function PluginAttachment(props: ParentProps) {
   const host = usePluginHost()
-  const attachment = createPluginAttachment(useHostApis())
-  const plugins = useContext(PluginsContext)
+  const plugins = useHostApis()
+  const attachment = createPluginAttachment(plugins)
 
   return (
     <PluginAttachmentProvider value={attachment}>
       <UiAgentTab />
-      <Show when={plugins?.source()}>
+      <Show when={plugins.source()}>
         {(source) => (
           <PluginExperimentalLoader
             source={source()}
-            client={plugins?.client ?? (() => undefined)}
-            onChange={(loaded, reserved) => plugins?.set(loaded, reserved)}
+            client={plugins.client}
+            onChange={(loaded, reserved) => plugins.set(loaded, reserved)}
           />
         )}
       </Show>
       <Show when={host.ready() ? attachment.root() : undefined}>
         {(root) => <MountedInterface attach={() => attachment.attach(root())} />}
       </Show>
+      <PluginPanelKeys />
       {props.children}
     </PluginAttachmentProvider>
   )

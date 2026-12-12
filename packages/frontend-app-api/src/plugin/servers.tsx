@@ -1,42 +1,21 @@
-import {
-  createContext,
-  createMemo,
-  createRenderEffect,
-  untrack,
-  useContext,
-  type Accessor,
-  type ParentProps,
-} from 'solid-js'
+import {createMemo, createRenderEffect, untrack, type Accessor} from 'solid-js'
 import {createKeyed, Server, type ServerEntry} from '@conciv/frontend-plugin-api'
-import {usePluginHost} from './host'
+import {usePluginHost, type createHost} from './host'
 import {widgetPluginErrors} from '@conciv/errors'
 
 type PluginServer = {readonly key: string; readonly plugin: string; readonly entry: ServerEntry}
 
 export type ServerBinding = {readonly apiBase: string; readonly token: string | undefined}
 
-const ServersContext = createContext<ReturnType<typeof createPluginServers>>()
-
 export function usePluginServers() {
-  const value = useContext(ServersContext)
+  const value = usePluginHost().widget?.servers
 
   if (!value) throw widgetPluginErrors.SERVERS_UNAVAILABLE()
 
   return value
 }
 
-export function PluginServersProvider(props: ParentProps<{servers: boolean; apiBase: Accessor<string>}>) {
-  const value = createPluginServers(
-    untrack(() => props.servers),
-    () => props.apiBase(),
-  )
-
-  return <ServersContext.Provider value={value}>{props.children}</ServersContext.Provider>
-}
-
-function createPluginServers(servers: boolean, apiBase: Accessor<string>) {
-  const host = usePluginHost()
-
+export function createPluginServers(host: ReturnType<typeof createHost>, servers: boolean, apiBase: Accessor<string>) {
   host.gate({type: 'inventory.settled'})
 
   const sources = createMemo(() => host.items(Server).toSorted((a, b) => (a.value.order ?? 0) - (b.value.order ?? 0)))

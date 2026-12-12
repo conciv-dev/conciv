@@ -1,4 +1,4 @@
-import {useLog, WidgetLogContext} from '@conciv/frontend-plugin-api/host'
+import {useLog} from '@conciv/frontend-plugin-api/host'
 import {
   batch,
   createMemo,
@@ -10,11 +10,9 @@ import {
   onCleanup,
   runWithOwner,
   untrack,
-  useContext,
   type Accessor,
 } from 'solid-js'
 import {createStore, produce, type Store} from 'solid-js/store'
-import {Effect, Fiber, Stream, SubscriptionRef} from 'effect'
 import {BrowserTabId} from '@conciv/protocol/schema/browser-tab'
 import {BrowserTabUrl} from '@conciv/frontend-plugin-api/page'
 import {openBrowserTab} from '../browser-tab/open-browser-tab'
@@ -30,7 +28,6 @@ import {Conciv, type ClientConnectionStatus, type ConcivClient} from '@conciv/cl
 import {AbsolutePath} from '@conciv/protocol/schema/schema'
 import type {
   AttachedSession,
-  Layout,
   MountedSession,
   PanelState,
   ServerRef,
@@ -56,7 +53,6 @@ import {
   useAttention,
   useAppQueryClient,
   useConnected,
-  useGrabProvider,
   useHostTheme,
   useLiveSessions,
   useLocalPersistence,
@@ -82,10 +78,15 @@ import {
   transitionHostApiAttach,
   type HostApiAttachEvent,
 } from './attach-machine'
-import {usePluginHost, type HostApiFactories} from '@internal/frontend-app-api/plugin/host'
+import {
+  usePluginHost,
+  type HostApiFactories,
+  type HostAttachment,
+  type WidgetPlugins,
+} from '@internal/frontend-app-api/plugin/host'
 import {createLocatedWrites} from '@internal/frontend-app-api/plugin/located'
 import {createMobileViews} from './mobile'
-import {mountOverlay} from './overlay'
+import {openOverlayLayer, type OverlayLayer} from './overlay'
 import {isPluginView, panelKey} from '@internal/frontend-app-api/plugin/panel-keys'
 import type {Region} from '@internal/frontend-app-api/plugin/panels'
 import {
@@ -99,22 +100,6 @@ import {
 } from '@internal/frontend-app-api/plugin/stores'
 import {ui} from '@internal/frontend-app-api/plugin/ui'
 import {causeFrom, widgetPluginErrors} from '@conciv/errors'
-
-type Attached = {
-  sessions: Accessor<readonly SessionRef[]>
-  current: Accessor<MountedSession | undefined>
-  attached: Accessor<AttachedSession | undefined>
-  tabs: Omit<Tabs, 'move'>
-  screen: Accessor<SessionScreen | undefined>
-  layout: Pick<Layout, 'open' | 'close' | 'toggle' | 'hide' | 'state'> & {
-    stored(plugin: string, session: SessionRef): readonly string[]
-  }
-  settings: (plugin: string, page: string) => void
-  draft: (plugin: string, prompt: string) => void
-  mode: Accessor<'light' | 'dark'>
-  routing: Accessor<boolean>
-  directory: string
-}
 
 export type ComposerBinding = {
   readonly composer: {readonly text: Accessor<string>; readonly setText: (value: string) => void} & Pick<
@@ -157,7 +142,8 @@ export function createHostApis() {
   const theme = useHostTheme()
   const preferences = usePreferences()
   const systemDark = createPrefersDark()
-  const [attachState, setAttachState] = createSignal(createHostApiAttachState<Attached>())
+  const [attachState, setAttachState] = createSignal(createHostApiAttachState<HostAttachment>())
+  const [overlays, setOverlays] = createSignal<readonly OverlayLayer[]>([])
   const attached = createMemo(() => selectAttached(attachState()))
   const memory = new Map<string, ReturnType<Storage['memory']>>()
   const current = () => attached()
@@ -197,7 +183,7 @@ export function createHostApis() {
     },
   }
 
-  const dispatchAttach = (event: HostApiAttachEvent<Attached>) => {
+  const dispatchAttach = (event: HostApiAttachEvent<HostAttachment>) => {
     const next = transitionHostApiAttach(untrack(attachState), event)
 
     setAttachState(next.state)
@@ -219,7 +205,7 @@ export function createHostApis() {
       while (selectDraining(untrack(attachState), attempt)) dispatchAttach({type: 'drain.next', attempt})
     })
 
-  const write = (run: (value: Attached) => void, onDrop?: () => void) => {
+  const write = (run: (value: HostAttachment) => void, onDrop?: () => void) => {
     const id = dispatchAttach({type: 'write', run, onDrop})
 
     return () => {
@@ -234,7 +220,7 @@ export function createHostApis() {
     key: string,
     scope: Exclude<StorageScope, 'global'>,
     from: StoreFrom | readonly StoreFrom[] | undefined,
-    connected: Attached,
+    connected: HostAttachment,
   ) => {
     const name = storeName(plugin, key)
 
@@ -261,7 +247,7 @@ export function createHostApis() {
         return runWithOwner(getOwner() ?? owner, () => {
           if (!scope || scope === 'global') return open(globalStoreTarget(plugin, key, options.from))
 
-          const scoped = (connected: Attached | undefined) =>
+          const scoped = (connected: HostAttachment | undefined) =>
             connected && open(target(plugin, key, scope, options.from, connected))
 
           if (typeof scope === 'string') return deferredHandle(createMemo(on(attached, scoped)), storeLoads)
@@ -297,7 +283,7 @@ export function createHostApis() {
         if (!scope || scope === 'global')
           return removePersisted(globalStoreTarget(plugin, key, options?.from), rpc, localPersistence)
 
-        const run = (connected: Attached) =>
+        const run = (connected: HostAttachment) =>
           removePersisted(target(plugin, key, scope, options?.from, connected), rpc, localPersistence)
 
         write((connected) => {
@@ -350,9 +336,16 @@ export function createHostApis() {
       mode: () => current()?.mode() ?? (systemDark() ? 'dark' : 'light'),
     }),
     overlay: (_plugin, _owner, context, register) => (options) => {
-      const mounted = mountOverlay(theme, options?.styles, () => context.list(Style))
+      const layer = openOverlayLayer(options?.styles, () => context.list(Style))
+      setOverlays((open) => [...open, layer])
 
-      return {element: mounted.element, dispose: register(mounted.dispose)}
+      return {
+        element: layer.element,
+        dispose: register(() => {
+          layer.host.remove()
+          setOverlays((open) => open.filter((item) => item !== layer))
+        }),
+      }
     },
     router: () => ({
       routing: () => current()?.routing() ?? false,
@@ -444,11 +437,12 @@ export function createHostApis() {
     apis,
     storeLoads,
     engine,
-    grabProvider: useGrabProvider(),
+    overlays,
+    theme,
     unavailableClient: (): ConcivClient => unavailable,
     queryClient: useAppQueryClient(),
     whenMounted: (run: () => void) => write(() => run()),
-    attach(value: Attached) {
+    attach(value: HostAttachment) {
       dispatchAttach({type: 'attach', attached: value})
       const attempt = selectAttachAttempt(untrack(attachState))
 
@@ -456,8 +450,6 @@ export function createHostApis() {
     },
   }
 }
-
-export type HostApis = ReturnType<typeof createHostApis>
 
 export {PluginAttachmentProvider} from './attachment'
 
@@ -479,9 +471,8 @@ function useRoutedSessions() {
   })
 }
 
-export function createPluginAttachment(apis: HostApis) {
+export function createPluginAttachment(apis: Pick<WidgetPlugins, 'engine' | 'attach'>) {
   const log = useLog()
-  const widgetLog = useContext(WidgetLogContext)
   const host = usePluginHost()
   const rpc = useRpc()
   const appData = useAppData()
@@ -576,16 +567,17 @@ export function createPluginAttachment(apis: HostApis) {
   createRenderEffect(
     on([attached, connection, attachedRoot], ([session, connected, root]) => {
       if (!session || !connected || root === undefined || !session.server.compatible) return
-      const held = Effect.runFork(
-        openBrowserTab({
-          client: session.server.client,
-          sessionId: session.id,
-          browserTab,
-          redact: (href) => untrack(() => redact(href)),
-          refused: (title) => void notices.notify(title, {tone: 'danger'}),
-        }).pipe(Effect.andThen(Effect.never), Effect.scoped, Effect.provide(widgetLog.layer)),
-      )
-      onCleanup(() => void Effect.runFork(Fiber.interrupt(held)))
+      const opened = new AbortController()
+      onCleanup(() => opened.abort())
+      openBrowserTab({
+        client: session.server.client,
+        sessionId: session.id,
+        browserTab,
+        redact: (href) => untrack(() => redact(href)),
+        refused: (title) => void notices.notify(title, {tone: 'danger'}),
+        signal: opened.signal,
+        log,
+      })
     }),
   )
 
@@ -604,15 +596,7 @@ export function createPluginAttachment(apis: HostApis) {
 
   const [region, setRegion] = createSignal<Region>()
 
-  const motionRef = Effect.runSync(SubscriptionRef.make<Accessor<boolean> | undefined>(undefined))
-
-  const motion = from<Accessor<boolean> | undefined>((set) => {
-    const following = Effect.runFork(
-      Stream.runForEach(SubscriptionRef.changes(motionRef), (value) => Effect.sync(() => set(() => value))),
-    )
-
-    return () => void Effect.runFork(Fiber.interrupt(following))
-  }, undefined)
+  const [motion, setMotion] = createSignal<Accessor<boolean>>()
 
   const mountedRegion = (session: SessionRef) => (current()?.key === session.key ? region() : undefined)
 
@@ -699,7 +683,7 @@ export function createPluginAttachment(apis: HostApis) {
       log.error({message: 'the draft did not open', action: 'plugin', plugin, error: cause}),
     )
 
-  const mounted: Omit<Attached, 'directory'> = {
+  const mounted: Omit<HostAttachment, 'directory'> = {
     sessions,
     current,
     attached,
@@ -789,10 +773,9 @@ export function createPluginAttachment(apis: HostApis) {
       }
     },
     motion(value: Accessor<boolean>) {
-      Effect.runSync(SubscriptionRef.set(motionRef, value))
+      setMotion(() => value)
 
-      return () =>
-        Effect.runSync(SubscriptionRef.update(motionRef, (current) => (current === value ? undefined : current)))
+      return () => setMotion((current) => (current === value ? undefined : current))
     },
     region(value: Region) {
       setRegion(() => value)

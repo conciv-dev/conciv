@@ -5,6 +5,7 @@ import {makeEventListener} from '@solid-primitives/event-listener'
 import {once} from 'es-toolkit'
 import {QueryClient, QueryClientProvider, type EngineClient} from '@conciv/client'
 import {EnvironmentProvider} from '@conciv/ui-kit-system'
+import {IconRegistryProvider} from '@conciv/ui-kit-chat'
 import {CHAT_FONTS} from '@conciv/ui-kit-chat/theme/fonts'
 import {WidgetLogContext} from '@conciv/frontend-plugin-api/host'
 import type {GrabProvider} from '@conciv/grab'
@@ -31,10 +32,15 @@ import {PendingPane} from './shell/pending.js'
 import {BrowserTabProvider} from './runtime/browser-tab/tab-claim.js'
 import type {DraftStore} from './runtime/persistence/drafts.js'
 import {withShellBuiltins, type BuiltinPlugins} from './runtime/plugin/builtins.js'
-import {PluginAttachment, PluginRoot, reserveComposedPlugins, type ComposedPlugin} from './runtime/plugin/root.js'
+import {
+  PluginAttachment,
+  PluginHostProvider,
+  reserveComposedPlugins,
+  type ComposedPlugin,
+} from './runtime/plugin/root.js'
+import {UiAgentProvider} from './agent/ui-agent.js'
 import {PreferencesProvider} from './settings/create-preferences.js'
 import {NoticeContextProvider} from './shell/notice-context.js'
-import {PluginOverlay, PluginPanelKeys} from './shell/plugin-surfaces.js'
 import {ShellChrome, ShellProvider} from './shell/shell.js'
 import './styles.css'
 import 'virtual:uno.css'
@@ -193,13 +199,15 @@ function Widget(props: {
           <ShellProvider>
             <SessionsProvider>
               <DialogProvider>
-                <PluginRoot composed={plugins} builtins={builtins} servers={useEngine().servers}>
-                  <PluginAttachment>
-                    <PluginPanelKeys />
-                    <ShellChrome expose={(panel: PanelDefinition) => expose({panel})}>{wrap.children}</ShellChrome>
-                    <PluginOverlay />
-                  </PluginAttachment>
-                </PluginRoot>
+                <IconRegistryProvider>
+                  <UiAgentProvider>
+                    <PluginHostProvider composed={plugins} builtins={builtins} servers={useEngine().servers}>
+                      <PluginAttachment>
+                        <ShellChrome expose={(panel: PanelDefinition) => expose({panel})}>{wrap.children}</ShellChrome>
+                      </PluginAttachment>
+                    </PluginHostProvider>
+                  </UiAgentProvider>
+                </IconRegistryProvider>
               </DialogProvider>
             </SessionsProvider>
           </ShellProvider>

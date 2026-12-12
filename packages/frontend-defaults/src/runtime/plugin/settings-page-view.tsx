@@ -1,6 +1,6 @@
 import {For, Show, createMemo} from 'solid-js'
 import {Navigate, getRouteApi} from '@tanstack/solid-router'
-import {usePluginsKnown} from './root'
+import {usePluginsKnown} from '../../shell/plugin-surfaces'
 import {panelKey} from '@internal/frontend-app-api/plugin/panel-keys'
 import {Contribution} from '@internal/frontend-app-api/plugin/render'
 import {createSettingsPages} from '@internal/frontend-app-api/plugin/settings-pages'

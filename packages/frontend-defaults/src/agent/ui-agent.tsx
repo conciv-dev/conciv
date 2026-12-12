@@ -3,7 +3,6 @@ import type {Log} from 'evlog'
 import {useLog} from '@conciv/frontend-plugin-api/host'
 import {agentErrors, toolErrors} from '@conciv/errors'
 import {z} from 'zod'
-import {Effect, Semaphore} from 'effect'
 import {createContext, onCleanup, useContext, type ParentProps} from 'solid-js'
 import {
   AgentRegistryProvider,
@@ -83,7 +82,7 @@ function logAct({steps, result}: {steps: readonly {ref: string; action: string}[
   })
 }
 
-export function UiAgentHost(props: ParentProps) {
+export function UiAgentProvider(props: ParentProps) {
   const log = useLog()
   const rpc = useAppData().client.rpc(UiAgent)
   const calls = new Map<string, OpenCall>()
@@ -207,14 +206,14 @@ export function UiAgentHost(props: ParentProps) {
     return null
   }
 
-  const historyTurn = Effect.runSync(Semaphore.make(1))
+  const historyTurn = {last: Promise.resolve<unknown>(undefined)}
 
-  const historyOp = (request: HistoryRequest) =>
-    request.op === 'entries'
-      ? historyStep(request)
-      : Effect.runPromise(
-          historyTurn.withPermits(1)(Effect.tryPromise({try: () => historyStep(request), catch: (error) => error})),
-        )
+  const historyOp = (request: HistoryRequest) => {
+    if (request.op === 'entries') return historyStep(request)
+    const step = historyTurn.last.then(() => historyStep(request))
+    historyTurn.last = step.catch(() => undefined)
+    return step
+  }
 
   const query = async ({request, signal}: {request: QueryRequest; signal: AbortSignal}) => {
     const input = {

@@ -5,7 +5,7 @@ import {ToolRegistry, type ToolComponent, type ToolProps} from '@conciv/frontend
 import {GenericTool, ToolErrorCard} from '@conciv/ui-kit-chat/tools'
 import {usePluginHost, type Item} from '@internal/frontend-app-api/plugin/host'
 import {Contribution} from '@internal/frontend-app-api/plugin/render'
-import {usePluginsKnown} from '../runtime/plugin/root'
+import {usePluginsKnown} from '../shell/plugin-surfaces'
 import {useEngineReachability} from '../app/context'
 
 function contributed(item: Item<ToolRegistry>, render: ToolComponent, Fallback: ToolComponent): ToolComponent {

@@ -1,33 +1,12 @@
-import type {EvlogError} from 'evlog'
-import {isEqual, uniqBy} from 'es-toolkit'
-import {observable, untrack, useContext, type Accessor} from 'solid-js'
+import {delay, isEqual, uniqBy} from 'es-toolkit'
+import {observable, untrack, type Accessor} from 'solid-js'
 import {z} from 'zod'
-import {
-  Cause,
-  Context,
-  Deferred,
-  Duration,
-  Effect,
-  Fiber,
-  FiberSet,
-  FiberHandle,
-  Layer,
-  ManagedRuntime,
-  Match,
-  Option,
-  PubSub,
-  Queue,
-  Ref,
-  Scope,
-  Semaphore,
-  Stream,
-} from 'effect'
-import {Log} from '@internal/log'
 import type {EngineConnection} from '@conciv/client'
-import type {ConcivClient} from '@conciv/client'
+import type {ConcivClient, ConcivEvent} from '@conciv/client'
 import {minDelay} from '@conciv/client'
 import type {PluginOptions} from '@conciv/frontend-plugin-api'
-import {useLog, WidgetLogContext, type Entry} from '@conciv/frontend-plugin-api/host'
+import type {SettingsScope} from '@conciv/protocol'
+import {useLog, type Entry} from '@conciv/frontend-plugin-api/host'
 import {pluginEnabled, pluginIdAvailable, shipsPluginExperimental, type EnableState, type Installed} from './installed'
 import {
   createHostState,
@@ -37,7 +16,6 @@ import {
   type HostEndpoint,
   type HostEvent,
 } from './host-machine'
-import {createManager} from './manager'
 import type {PluginExperimentalSource} from './plugins'
 import type {BridgePluginExperimental, BridgePluginExperimentals, InstalledSource} from './startup'
 import {widgetPluginErrors} from '@conciv/errors'
@@ -57,15 +35,17 @@ const PluginExperimentalSchema = z.object({
 
 const ReservedSchema = z.array(id)
 
-type Parts = {
-  readonly server: ReadonlySet<string>
-  readonly unreadable: ReadonlyMap<string, string>
+const EnableRowSchema = z.object({id: z.string().min(1), enabled: z.boolean()})
+
+const ENABLE_STATE: {readonly scope: SettingsScope; readonly namespace: string} = {
+  scope: 'global',
+  namespace: 'plugin-enable',
 }
 
 type Listing = {
   readonly plugins: ReadonlyMap<string, BridgePluginExperimental>
   readonly reserved: readonly string[]
-  readonly parts: Parts
+  readonly parts: {readonly server: ReadonlySet<string>; readonly unreadable: ReadonlyMap<string, string>}
   readonly builtinOptions: ReadonlyMap<string, PluginOptions>
   readonly builtinsListed: ReadonlySet<string>
 }
@@ -80,43 +60,9 @@ type BundleSignal =
   | {readonly type: 'plugin-list-changed'}
   | {readonly type: 'sessions-changed'; readonly sessionId: string | undefined}
 
-type ListedPlugin = Parameters<typeof shipsPluginExperimental>[0]
+type Task = 'credentials' | 'watch' | 'watchRetry' | 'enableFollow' | 'list'
 
 const BuiltinOptionsSchema = z.record(z.string(), z.json())
-
-type BundleData = Awaited<ReturnType<ConcivClient['plugin']['experimental']>>['data']
-
-type EngineEvent = ReturnType<ConcivClient['event']['subscribe']> extends AsyncIterable<infer Event> ? Event : never
-
-type EngineSignal =
-  | {readonly type: 'session.changed'; readonly sessionId: string}
-  | {readonly type: 'server.connected'}
-  | {readonly type: 'plugin.updated'}
-
-type PluginEngineShape = {
-  readonly reachability: (url: string) => Effect.Effect<Stream.Stream<boolean>, never, Scope.Scope>
-  readonly events: Stream.Stream<EngineSignal, unknown>
-  readonly list: Effect.Effect<readonly ListedPlugin[], unknown>
-  readonly bundle: (pluginId: string) => Effect.Effect<BundleData, unknown>
-  readonly enableState: Stream.Stream<readonly EnableState[], unknown>
-  readonly setEnabled: (pluginId: string, enabled: boolean) => Effect.Effect<void, unknown>
-}
-
-const PluginEngine = Context.Service<PluginEngineShape>('@internal/frontend-app-api/PluginEngine')
-
-type BundleDriverShape = {
-  readonly following: Effect.Effect<boolean>
-  readonly pluginExperimentals: Effect.Effect<BridgePluginExperimentals, EvlogError>
-  readonly enableLoaded: Effect.Effect<readonly EnableState[], unknown>
-  readonly installed: Effect.Effect<readonly Installed[]>
-  readonly builtinOptions: (pluginId: string) => PluginOptions | undefined
-  readonly listen: (handle: (signal: BundleSignal) => void) => Effect.Effect<Fiber.Fiber<void>>
-  readonly setEnabled: (pluginId: string, value: boolean) => Effect.Effect<void, unknown>
-  readonly reload: (pluginId: string) => Effect.Effect<void, unknown>
-  readonly stop: Effect.Effect<void>
-}
-
-const BundleDriver = Context.Service<BundleDriverShape>('@internal/frontend-app-api/BundleDriver')
 
 export type PluginManager = InstalledSource & {
   readonly enable: (id: string) => Promise<void>
@@ -136,75 +82,17 @@ function endpointFor(url: string): HostEndpoint | undefined {
   return url === '' ? undefined : {url, authorization: undefined}
 }
 
-function readEngineSignal(event: EngineEvent): readonly EngineSignal[] {
-  if (event.type === 'session.deleted' || event.type === 'session.renamed')
-    return [{type: 'session.changed', sessionId: event.data.sessionID}]
-  if (event.type === 'server.connected' || event.type === 'plugin.updated') return [{type: event.type}]
-
-  return []
-}
-
-function callbackStream<A>(subscribe: (emit: (value: A) => void, fail: (cause: unknown) => void) => () => void) {
-  return Stream.callback<A, unknown>((queue) =>
-    Effect.acquireRelease(
-      Effect.sync(() =>
-        subscribe(
-          (value) => Queue.offerUnsafe(queue, value),
-          (cause) => Queue.failCauseUnsafe(queue, Cause.fail(cause)),
-        ),
-      ),
-      (unsubscribe) => Effect.sync(unsubscribe),
-    ),
-  )
-}
-
-function livePluginEngine(
-  client: ConcivClient,
-  builtins: readonly string[],
-  connection: () => EngineConnection | undefined,
-) {
-  const enableStore = createManager(client, builtins)
-
-  return Layer.succeed(PluginEngine, {
-    reachability: () =>
-      Effect.gen(function* () {
-        const votes = yield* Queue.unbounded<boolean>()
-        yield* Effect.acquireRelease(
-          Effect.sync(
-            () => connection()?.subscribeReachability((reachable) => Queue.offerUnsafe(votes, reachable)) ?? (() => {}),
-          ),
-          (unsubscribe) => Effect.sync(unsubscribe),
-        )
-
-        return Stream.fromQueue(votes)
-      }),
-    events: Stream.suspend(() => Stream.fromAsyncIterable(client.event.subscribe(), (cause) => cause)).pipe(
-      Stream.map(readEngineSignal),
-      Stream.flattenIterable,
-    ),
-    list: Effect.tryPromise({
-      try: (signal) => client.plugin.list(undefined, {signal}).then((result) => result.data),
-      catch: (cause) => cause,
-    }),
-    bundle: (pluginId) =>
-      Effect.tryPromise({
-        try: (signal) => minDelay(client.plugin.experimental({id: pluginId}, {signal})).then((result) => result.data),
-        catch: (cause) => cause,
-      }),
-    enableState: callbackStream<readonly EnableState[]>((emit, fail) => enableStore.on(emit, fail)),
-    setEnabled: (pluginId, enabled) =>
-      Effect.tryPromise({try: () => enableStore.setEnabled(pluginId, enabled), catch: (cause) => cause}),
-  })
-}
-
-const makeBundleSource = Effect.fn('BundleSource.make')(function* (input: {
-  readonly address: string
-  readonly addresses: Stream.Stream<string>
+export function createBundleSource(input: {
+  readonly client: ConcivClient
+  readonly apiBase: Accessor<string>
   readonly builtins: readonly Entry[]
   readonly serverBuiltins: readonly string[]
-}) {
-  const engine = yield* PluginEngine
+  readonly connection: () => EngineConnection | undefined
+}): BundleSource {
+  const log = useLog()
+  const client = input.client
   const local = input.builtins.map((definition) => definition.id)
+  const disposed = new AbortController()
   const plugins = new Map<string, BridgePluginExperimental>()
   const inventory: {
     reserved: readonly string[]
@@ -212,146 +100,174 @@ const makeBundleSource = Effect.fn('BundleSource.make')(function* (input: {
     unreadable: ReadonlyMap<string, string>
     builtinOptions: ReadonlyMap<string, PluginOptions>
     builtinsListed: ReadonlySet<string> | undefined
-  } = {reserved: [], server: new Set(), unreadable: new Map(), builtinOptions: new Map(), builtinsListed: undefined}
-  const enableState: {rows: readonly EnableState[] | undefined} = {rows: undefined}
-  const machine = yield* Ref.make(createHostState())
-  const signals = yield* PubSub.unbounded<BundleSignal>()
-  const transitions = yield* Semaphore.make(1)
-  const credentials = yield* FiberHandle.make<void, never>()
-  const watch = yield* FiberHandle.make<void, never>()
-  const watchRetry = yield* FiberHandle.make<void, never>()
-  const enableFollow = yield* FiberHandle.make<void, never>()
-  const listFiber = yield* FiberHandle.make<void, never>()
-  const reports = yield* FiberSet.make<void, never>()
-  const listeners = yield* FiberSet.make<void, never>()
-  const firstListing = yield* Deferred.make<void, EvlogError>()
-  const loaded = yield* Deferred.make<readonly EnableState[], unknown>()
-  const followed = () => {
-    const state = Ref.getUnsafe(machine)
-
-    return state.status === 'following' ? state.endpoint : undefined
+    rows: readonly EnableState[] | undefined
+    machine: ReturnType<typeof createHostState>
+    firstListed: boolean
+  } = {
+    reserved: [],
+    server: new Set(),
+    unreadable: new Map(),
+    builtinOptions: new Map(),
+    builtinsListed: undefined,
+    rows: undefined,
+    machine: createHostState(),
+    firstListed: false,
   }
+  const listeners = new Set<(signal: BundleSignal) => void>()
+  const tasks = new Map<Task, AbortController>()
+  const queue: HostEvent<Listing>[] = []
+  const firstListing = Promise.withResolvers<void>()
+  const loaded = Promise.withResolvers<readonly EnableState[]>()
+  firstListing.promise.catch(() => undefined)
+  loaded.promise.catch(() => undefined)
 
-  const start = (handle: FiberHandle.FiberHandle<void, never>, effect: Effect.Effect<void>) =>
-    FiberHandle.run(handle, effect).pipe(Effect.asVoid)
+  const followed = () => (inventory.machine.status === 'following' ? inventory.machine.endpoint : undefined)
 
-  const dispatch = (event: HostEvent<Listing>): Effect.Effect<void> =>
-    transitions.withPermits(1)(
-      Effect.gen(function* () {
-        const next = transitionHost(yield* Ref.get(machine), event)
-        yield* Ref.set(machine, next.state)
-        yield* Effect.forEach(next.commands, perform, {discard: true})
-      }),
-    )
-
-  const perform = (command: HostCommand<Listing>): Effect.Effect<void> =>
-    Match.value(command).pipe(
-      Match.discriminatorsExhaustive('type')({
-        'subscribe-credentials': () => start(credentials, followEndpoint),
-        'unsubscribe-credentials': () => FiberHandle.clear(credentials),
-        'start-watch': (watching) =>
-          Effect.andThen(start(enableFollow, followEnableState), start(watch, watchPlugins(watching.attempt))),
-        'schedule-watch-retry': (retry) =>
-          start(
-            watchRetry,
-            Effect.andThen(
-              Effect.sleep(Duration.millis(retry.delayMs)),
-              dispatch({type: 'watch.retry-due', attempt: retry.attempt, quitting: false}),
-            ),
-          ),
-        'cancel-watch': () =>
-          Effect.all([FiberHandle.clear(enableFollow), FiberHandle.clear(watch), FiberHandle.clear(watchRetry)], {
-            discard: true,
-          }),
-        'start-list': (requested) => start(listFiber, listPlugins(requested.attempt, requested.timeoutMs)),
-        'cancel-list': () => FiberHandle.clear(listFiber),
-        'apply-listing': (applied) => Effect.andThen(applyPlugins(applied.listing), firstListed),
-        'log-list-error': (failed) =>
-          Effect.andThen(Log.error('[plugin] plugin listing failed', {cause: failed.cause}), firstListed),
-      }),
-      Effect.catchCauseIf(
-        (cause) => !Cause.hasInterrupts(cause),
-        (cause) => Log.error('[plugin] plugin host command failed', {command: command.type, cause}),
-      ),
-    )
-
-  const followEndpoint: Effect.Effect<void> = input.addresses.pipe(
-    Stream.switchMap((url) =>
-      url === ''
-        ? Stream.make({url, reachable: Option.none<boolean>()})
-        : Stream.unwrap(
-            Effect.map(engine.reachability(url), (votes) =>
-              Stream.concat(
-                Stream.make({url, reachable: Option.none<boolean>()}),
-                Stream.map(votes, (reachable) => ({url, reachable: Option.some(reachable)})),
-              ),
-            ),
-          ),
-    ),
-    Stream.runForEach(({url, reachable}) => {
-      if (Option.isSome(reachable))
-        return dispatch({
-          type: 'endpoint.changed',
-          endpoint: reachable.value ? endpointFor(url) : undefined,
-          quitting: false,
-        })
-
-      if (followed()?.url === endpointFor(url)?.url) return Effect.void
-
-      return dispatch({type: 'endpoint.changed', endpoint: endpointFor(url), quitting: false})
-    }),
-  )
-
-  const followEnableState: Effect.Effect<void> = engine.enableState.pipe(
-    Stream.runForEach((rows) => Effect.andThen(settle(rows), Deferred.succeed(loaded, rows))),
-    Effect.catch((cause) => Deferred.fail(loaded, cause)),
-    Effect.asVoid,
-  )
-
-  const onEngineSignal = (signal: EngineSignal, attempt: number): Effect.Effect<void> =>
-    Match.value(signal).pipe(
-      Match.discriminatorsExhaustive('type')({
-        'session.changed': (changed) =>
-          PubSub.publish(signals, {type: 'sessions-changed', sessionId: changed.sessionId}).pipe(Effect.asVoid),
-        'server.connected': () =>
-          PubSub.publish(signals, {type: 'sessions-changed', sessionId: undefined}).pipe(
-            Effect.andThen(relist(attempt)),
-          ),
-        'plugin.updated': () => relist(attempt),
-      }),
-    )
-
-  const relist = (attempt: number) =>
-    PubSub.publish(signals, {type: 'plugin-list-changed'}).pipe(
-      Effect.andThen(dispatch({type: 'relist.requested', watchAttempt: attempt, quitting: false})),
-    )
-
-  const watchPlugins = (attempt: number): Effect.Effect<void> =>
-    Effect.gen(function* () {
-      if (isCurrentHostWatch(yield* Ref.get(machine), attempt))
-        yield* engine.events.pipe(
-          Stream.runForEach((signal) => onEngineSignal(signal, attempt)),
-          Effect.ignore,
-          Effect.catchDefect(() => Effect.void),
-        )
-
-      yield* dispatch({type: 'watch.ended', attempt, quitting: false})
+  const publish = (signal: BundleSignal) =>
+    listeners.forEach((listener) => {
+      try {
+        listener(signal)
+      } catch (error) {
+        log.error({message: '[plugin] a plugin source listener failed', action: 'plugin', error})
+      }
     })
 
-  const listPlugins = (attempt: number, timeoutMs: number): Effect.Effect<void> =>
-    readListing.pipe(
-      Effect.match({
-        onSuccess: (listing): HostEvent<Listing> => ({type: 'list.succeeded', attempt, listing, quitting: false}),
-        onFailure: (cause): HostEvent<Listing> => ({type: 'list.failed', attempt, cause, quitting: false}),
-      }),
-      Effect.timeoutOption(Duration.millis(timeoutMs)),
-      Effect.map(Option.getOrElse((): HostEvent<Listing> => ({type: 'list.timed-out', attempt, quitting: false}))),
-      Effect.flatMap((event) => FiberSet.run(reports, dispatch(event))),
-      Effect.asVoid,
-    )
+  const clear = (task: Task) => {
+    tasks.get(task)?.abort()
+    tasks.delete(task)
+  }
 
-  const readListing: Effect.Effect<Listing, unknown> = Effect.gen(function* () {
-    const listed = yield* engine.list
+  const start = (task: Task, run: (signal: AbortSignal) => Promise<void> | void) => {
+    clear(task)
+    const controller = new AbortController()
+    tasks.set(task, controller)
+    void Promise.try(() => run(controller.signal)).catch((error: unknown) => {
+      if (!controller.signal.aborted)
+        log.error({message: '[plugin] plugin host command failed', action: 'plugin', command: task, error})
+    })
+  }
+
+  const dispatch = (event: HostEvent<Listing>) => {
+    queue.push(event)
+    if (queue.length > 1) return
+    while (queue.length > 0) {
+      const next = transitionHost(inventory.machine, queue[0] ?? event)
+      inventory.machine = next.state
+      next.commands.forEach(perform)
+      queue.shift()
+    }
+  }
+
+  const perform = (command: HostCommand<Listing>) => {
+    try {
+      if (command.type === 'subscribe-credentials') return start('credentials', followEndpoint)
+      if (command.type === 'unsubscribe-credentials') return clear('credentials')
+      if (command.type === 'start-watch') {
+        start('enableFollow', followEnableState)
+        return start('watch', (signal) => watchPlugins(command.attempt, signal))
+      }
+      if (command.type === 'schedule-watch-retry')
+        return start('watchRetry', async (signal) => {
+          await delay(command.delayMs, {signal})
+          dispatch({type: 'watch.retry-due', attempt: command.attempt, quitting: false})
+        })
+      if (command.type === 'cancel-watch') return (['enableFollow', 'watch', 'watchRetry'] as const).forEach(clear)
+      if (command.type === 'start-list')
+        return start('list', (signal) => listPlugins(command.attempt, command.timeoutMs, signal))
+      if (command.type === 'cancel-list') return clear('list')
+      if (command.type === 'apply-listing') {
+        applyPlugins(command.listing)
+        return listedFirst()
+      }
+      log.error({message: '[plugin] plugin listing failed', action: 'plugin', error: command.cause})
+      listedFirst()
+    } catch (error) {
+      log.error({message: '[plugin] plugin host command failed', action: 'plugin', command: command.type, error})
+    }
+  }
+
+  const followEndpoint = (signal: AbortSignal) => {
+    const reach = {stop: () => {}}
+    const subscription = observable(input.apiBase).subscribe((url) => {
+      reach.stop()
+      reach.stop = () => {}
+      if (followed()?.url !== endpointFor(url)?.url)
+        dispatch({type: 'endpoint.changed', endpoint: endpointFor(url), quitting: false})
+      if (url === '') return
+      reach.stop =
+        input
+          .connection()
+          ?.subscribeReachability((reachable) =>
+            dispatch({type: 'endpoint.changed', endpoint: reachable ? endpointFor(url) : undefined, quitting: false}),
+          ) ?? reach.stop
+    })
+    signal.addEventListener(
+      'abort',
+      () => {
+        subscription.unsubscribe()
+        reach.stop()
+      },
+      {once: true},
+    )
+  }
+
+  const followEnableState = async (signal: AbortSignal) => {
+    try {
+      for await (const snapshot of await client.settings.changes(ENABLE_STATE, {signal})) {
+        const rows = Object.entries(snapshot.value).flatMap(([plugin, enabled]) => {
+          const row = EnableRowSchema.safeParse({id: plugin, enabled})
+          if (row.success) return [row.data]
+          log.error({message: 'dropped the stored enable state', action: 'plugins', plugin, error: row.error})
+          return []
+        })
+        settle(rows)
+        loaded.resolve(rows)
+      }
+      throw widgetPluginErrors.ENABLE_STREAM_ENDED()
+    } catch (error) {
+      if (signal.aborted) return
+      log.error({message: 'following the plugin enable state failed', action: 'plugins', error})
+      loaded.reject(error)
+    }
+  }
+
+  const writeEnabled = async (pluginId: string, value: boolean) => {
+    if (local.includes(pluginId)) throw widgetPluginErrors.BUILTIN()
+    await client.settings.set({...ENABLE_STATE, key: pluginId, value})
+  }
+
+  const followEvent = (event: ConcivEvent, attempt: number) => {
+    if (event.type === 'session.deleted' || event.type === 'session.renamed')
+      publish({type: 'sessions-changed', sessionId: event.data.sessionID})
+    if (event.type === 'server.connected') publish({type: 'sessions-changed', sessionId: undefined})
+    if (event.type !== 'server.connected' && event.type !== 'plugin.updated') return
+    publish({type: 'plugin-list-changed'})
+    dispatch({type: 'relist.requested', watchAttempt: attempt, quitting: false})
+  }
+
+  const watchPlugins = async (attempt: number, signal: AbortSignal) => {
+    if (isCurrentHostWatch(inventory.machine, attempt))
+      try {
+        for await (const event of client.event.subscribe({signal})) followEvent(event, attempt)
+      } catch {}
+    if (!signal.aborted) dispatch({type: 'watch.ended', attempt, quitting: false})
+  }
+
+  const listPlugins = async (attempt: number, timeoutMs: number, signal: AbortSignal) => {
+    const timer = new AbortController()
+    const outcome = await Promise.race([
+      readListing(signal).then(
+        (listing): HostEvent<Listing> => ({type: 'list.succeeded', attempt, listing, quitting: false}),
+        (cause: unknown): HostEvent<Listing> => ({type: 'list.failed', attempt, cause, quitting: false}),
+      ),
+      delay(timeoutMs, {signal: AbortSignal.any([signal, timer.signal])}).then(() => 'timed out' as const),
+    ]).finally(() => timer.abort())
+    if (signal.aborted) return
+    dispatch(outcome === 'timed out' ? {type: 'list.timed-out', attempt, quitting: false} : outcome)
+  }
+
+  const readListing = async (signal: AbortSignal): Promise<Listing> => {
+    const listed = (await client.plugin.list(undefined, {signal})).data
     const shipped = listed.filter(shipsPluginExperimental)
     const builtinOptions = new Map(
       listed.flatMap((plugin) => {
@@ -361,25 +277,18 @@ const makeBundleSource = Effect.fn('BundleSource.make')(function* (input: {
           : []
       }),
     )
-    const reserved = yield* Effect.try({
-      try: () =>
-        ReservedSchema.parse(
-          shipped.flatMap((plugin) => (pluginIdAvailable(plugin.id, input.builtins) ? [] : [plugin.id])),
-        ),
-      catch: (cause) => cause,
-    })
-
+    const reserved = ReservedSchema.parse(
+      shipped.flatMap((plugin) => (pluginIdAvailable(plugin.id, input.builtins) ? [] : [plugin.id])),
+    )
     const parts = {
       server: new Set(shipped.flatMap((plugin) => (plugin.features.server ? [plugin.id] : []))),
       unreadable: new Map<string, string>(),
     }
-
-    const read = yield* Effect.forEach(
-      shipped.filter((plugin) => !reserved.includes(plugin.id)),
-      (plugin) => readPlugin(plugin.id, parts.unreadable),
-      {concurrency: 'unbounded'},
+    const read = await Promise.all(
+      shipped
+        .filter((plugin) => !reserved.includes(plugin.id))
+        .map((plugin) => readPlugin(plugin.id, parts.unreadable, signal)),
     )
-
     const builtinsListed = new Set(
       listed.flatMap((plugin) => (plugin.source.type === 'builtin' && plugin.id !== undefined ? [plugin.id] : [])),
     )
@@ -391,63 +300,55 @@ const makeBundleSource = Effect.fn('BundleSource.make')(function* (input: {
       builtinOptions,
       builtinsListed,
     }
-  })
-
-  const readPlugin = (pluginId: string, unreadable: Map<string, string>) => {
-    const previous = plugins.get(pluginId)
-
-    return engine.bundle(pluginId).pipe(
-      Effect.flatMap((data) =>
-        Effect.try({try: () => PluginExperimentalSchema.parse({id: pluginId, ...data}), catch: (cause) => cause}),
-      ),
-      Effect.map((bundle) =>
-        previous?.revision === bundle.revision ? ([pluginId, previous] as const) : ([pluginId, bundle] as const),
-      ),
-      Effect.catch((cause) =>
-        Log.error('[plugin] plugin bundle read failed', {pluginId, cause}).pipe(
-          Effect.andThen(
-            Effect.sync(() => {
-              if (!previous) unreadable.set(pluginId, cause instanceof Error ? cause.message : String(cause))
-            }),
-          ),
-          Effect.as(previous && ([pluginId, previous] as const)),
-        ),
-      ),
-    )
   }
 
-  const applyPlugins = (next: Listing): Effect.Effect<void> =>
-    Effect.suspend(() => {
-      inventory.builtinOptions = next.builtinOptions
-      const removed = [...plugins.keys()].filter((pluginId) => !next.plugins.has(pluginId))
-      const changes = [...next.plugins].filter(([pluginId, plugin]) => plugins.get(pluginId) !== plugin)
+  const readPlugin = async (pluginId: string, unreadable: Map<string, string>, signal: AbortSignal) => {
+    const previous = plugins.get(pluginId)
 
-      if (
-        removed.length === 0 &&
-        changes.length === 0 &&
-        next.reserved.join('\n') === inventory.reserved.join('\n') &&
-        [...next.parts.server].join('\n') === [...inventory.server].join('\n') &&
-        [...next.parts.unreadable].join('\n') === [...inventory.unreadable].join('\n') &&
-        [...next.builtinsListed].join('\n') === [...(inventory.builtinsListed ?? [])].join('\n')
-      )
-        return Effect.void
-      removed.forEach((pluginId) => plugins.delete(pluginId))
-      changes.forEach(([pluginId, plugin]) => plugins.set(pluginId, plugin))
-      inventory.reserved = next.reserved
-      inventory.server = next.parts.server
-      inventory.unreadable = next.parts.unreadable
-      inventory.builtinsListed = next.builtinsListed
+    try {
+      const data = (await minDelay(client.plugin.experimental({id: pluginId}, {signal}))).data
+      const bundle = PluginExperimentalSchema.parse({id: pluginId, ...data})
 
-      return Effect.andThen(changed, publish)
-    })
+      return previous?.revision === bundle.revision ? ([pluginId, previous] as const) : ([pluginId, bundle] as const)
+    } catch (error) {
+      if (signal.aborted) throw error
+      log.error({message: '[plugin] plugin bundle read failed', action: 'plugin', plugin: pluginId, error})
+      if (!previous) unreadable.set(pluginId, error instanceof Error ? error.message : String(error))
 
-  const firstListed = Deferred.succeed(firstListing, undefined).pipe(
-    Effect.flatMap((first) => (first && plugins.size === 0 ? publish : Effect.void)),
-  )
+      return previous && ([pluginId, previous] as const)
+    }
+  }
 
-  const publish = Effect.suspend(() =>
-    PubSub.publish(signals, {type: 'pluginExperimentals', ...pluginExperimentals()}),
-  ).pipe(Effect.asVoid)
+  const applyPlugins = (next: Listing) => {
+    inventory.builtinOptions = next.builtinOptions
+    const removed = [...plugins.keys()].filter((pluginId) => !next.plugins.has(pluginId))
+    const changes = [...next.plugins].filter(([pluginId, plugin]) => plugins.get(pluginId) !== plugin)
+
+    if (
+      removed.length === 0 &&
+      changes.length === 0 &&
+      next.reserved.join('\n') === inventory.reserved.join('\n') &&
+      [...next.parts.server].join('\n') === [...inventory.server].join('\n') &&
+      [...next.parts.unreadable].join('\n') === [...inventory.unreadable].join('\n') &&
+      [...next.builtinsListed].join('\n') === [...(inventory.builtinsListed ?? [])].join('\n')
+    )
+      return
+    removed.forEach((pluginId) => plugins.delete(pluginId))
+    changes.forEach(([pluginId, plugin]) => plugins.set(pluginId, plugin))
+    inventory.reserved = next.reserved
+    inventory.server = next.parts.server
+    inventory.unreadable = next.parts.unreadable
+    inventory.builtinsListed = next.builtinsListed
+    changed()
+    publish({type: 'pluginExperimentals', ...pluginExperimentals()})
+  }
+
+  const listedFirst = () => {
+    const first = !inventory.firstListed && !disposed.signal.aborted
+    inventory.firstListed = true
+    firstListing.resolve()
+    if (first && plugins.size === 0) publish({type: 'pluginExperimentals', ...pluginExperimentals()})
+  }
 
   const pluginExperimentals = (): BridgePluginExperimentals => ({
     plugins: [...plugins.values()],
@@ -455,7 +356,7 @@ const makeBundleSource = Effect.fn('BundleSource.make')(function* (input: {
   })
 
   const enabled = (pluginId: string) =>
-    pluginEnabled({id: pluginId, builtin: local.includes(pluginId)}, enableState.rows ?? [])
+    pluginEnabled({id: pluginId, builtin: local.includes(pluginId)}, inventory.rows ?? [])
 
   const known = (pluginId: string) => local.includes(pluginId) || plugins.has(pluginId)
 
@@ -483,134 +384,45 @@ const makeBundleSource = Effect.fn('BundleSource.make')(function* (input: {
     })),
   ]
 
-  const changed = Effect.suspend(() =>
-    enableState.rows === undefined ? Effect.void : PubSub.publish(signals, {type: 'installed', list: installed()}),
-  ).pipe(Effect.asVoid)
-
-  const settle = (rows: readonly EnableState[]) =>
-    Effect.suspend(() => {
-      const before = enableState.rows === undefined ? [] : installed()
-      enableState.rows = rows
-
-      return isEqual(before, installed()) ? Effect.void : changed
-    })
-
-  const setEnabled = (pluginId: string, value: boolean) =>
-    Effect.gen(function* () {
-      if (!known(pluginId)) return yield* Effect.fail(widgetPluginErrors.NOT_FOUND())
-
-      yield* Deferred.await(loaded)
-      const previous = enableState.rows
-      enableState.rows = uniqBy([{id: pluginId, enabled: value}, ...(previous ?? [])], (row) => row.id)
-      yield* changed
-
-      yield* engine.setEnabled(pluginId, value).pipe(
-        Effect.tapError(() =>
-          Effect.suspend(() => {
-            enableState.rows = previous
-
-            return changed
-          }),
-        ),
-      )
-    })
-
-  const signalStream = Stream.fromPubSub(signals)
-
-  const stop = Effect.all(
-    [
-      Deferred.fail(loaded, widgetPluginErrors.SOURCE_DISPOSED()),
-      Deferred.fail(firstListing, widgetPluginErrors.TRUST_ENDED_BEFORE_LISTING()),
-      dispatch({type: 'stopped'}),
-    ],
-    {discard: true},
-  )
-
-  yield* dispatch({type: 'started', endpoint: endpointFor(input.address), quitting: false})
-
-  yield* Effect.addFinalizer(() => stop)
-
-  const driver: BundleDriverShape = {
-    following: Effect.sync(() => followed() !== undefined),
-    pluginExperimentals: Deferred.await(firstListing).pipe(Effect.map(pluginExperimentals)),
-    enableLoaded: Deferred.await(loaded),
-    installed: Effect.sync(installed),
-    builtinOptions: (pluginId) => inventory.builtinOptions.get(pluginId),
-    listen: (handle) =>
-      FiberSet.run(
-        listeners,
-        signalStream.pipe(
-          Stream.runForEach((signal) =>
-            Effect.try({try: () => handle(signal), catch: (cause) => cause}).pipe(
-              Effect.catch((cause) => Log.error('[plugin] a plugin source listener failed', {cause})),
-            ),
-          ),
-        ),
-      ),
-    setEnabled,
-    reload: (pluginId) => (known(pluginId) ? changed : Effect.fail(widgetPluginErrors.NOT_FOUND())),
-    stop,
+  const changed = () => {
+    if (inventory.rows !== undefined) publish({type: 'installed', list: installed()})
   }
 
-  return driver
-})
+  const settle = (rows: readonly EnableState[]) => {
+    const before = inventory.rows === undefined ? [] : installed()
+    inventory.rows = rows
+    if (!isEqual(before, installed())) changed()
+  }
 
-function followApiBase(apiBase: Accessor<string>): Stream.Stream<string> {
-  return callbackStream<string>((emit) => {
-    const subscription = observable(apiBase).subscribe(emit)
+  const setEnabled = async (pluginId: string, value: boolean) => {
+    if (!known(pluginId)) throw widgetPluginErrors.NOT_FOUND()
 
-    return () => subscription.unsubscribe()
-  }).pipe(Stream.orDie)
-}
+    await loaded.promise
+    const previous = inventory.rows
+    inventory.rows = uniqBy([{id: pluginId, enabled: value}, ...(previous ?? [])], (row) => row.id)
+    changed()
+    await writeEnabled(pluginId, value).catch((error: unknown) => {
+      inventory.rows = previous
+      changed()
+      throw error
+    })
+  }
 
-export function createBundleSource(input: {
-  readonly client: ConcivClient
-  readonly apiBase: Accessor<string>
-  readonly builtins: readonly Entry[]
-  readonly serverBuiltins: readonly string[]
-  readonly connection: () => EngineConnection | undefined
-}): BundleSource {
-  const log = useLog()
-  const runtime = ManagedRuntime.make(
-    Layer.effect(
-      BundleDriver,
-      makeBundleSource({
-        address: untrack(input.apiBase),
-        addresses: followApiBase(input.apiBase),
-        builtins: input.builtins,
-        serverBuiltins: input.serverBuiltins,
-      }),
-    ).pipe(
-      Layer.provide(
-        livePluginEngine(
-          input.client,
-          input.builtins.map((definition) => definition.id),
-          input.connection,
-        ),
-      ),
-      Layer.provideMerge(useContext(WidgetLogContext).layer),
-    ),
-  )
-  const driver = runtime.runSync(
-    Effect.gen(function* () {
-      return yield* BundleDriver
-    }),
-  )
-  const enableLoaded = runtime.runPromise(driver.enableLoaded)
-  const following = runtime.runSync(driver.following)
-  enableLoaded.catch((error: unknown) =>
+  const listen = (handle: (signal: BundleSignal) => void) => {
+    listeners.add(handle)
+
+    return () => void listeners.delete(handle)
+  }
+
+  dispatch({type: 'started', endpoint: endpointFor(untrack(input.apiBase)), quitting: false})
+
+  const following = followed() !== undefined
+  loaded.promise.catch((error: unknown) =>
     log.warn({message: 'the stored plugin enable state did not load', action: 'plugin', error}),
   )
-  const listen = (handle: (signal: BundleSignal) => void) => {
-    const fiber = runtime.runSync(driver.listen(handle))
-
-    return () => {
-      runtime.runFork(Fiber.interrupt(fiber))
-    }
-  }
 
   return {
-    pluginExperimentals: () => runtime.runPromise(driver.pluginExperimentals),
+    pluginExperimentals: () => firstListing.promise.then(pluginExperimentals),
     on: (listener) =>
       listen((signal) => {
         if (signal.type === 'pluginExperimentals') listener(signal)
@@ -623,23 +435,32 @@ export function createBundleSource(input: {
       listen((signal) => {
         if (signal.type === 'sessions-changed') listener(signal.sessionId)
       }),
-    builtinOptions: driver.builtinOptions,
+    builtinOptions: (pluginId) => inventory.builtinOptions.get(pluginId),
     manager: {
-      initial: following ? enableLoaded : Promise.resolve(undefined),
-      list: () =>
-        runtime.runSync(driver.following)
-          ? enableLoaded.then(() => runtime.runPromise(driver.installed))
-          : runtime.runPromise(driver.installed),
+      initial: following ? loaded.promise : Promise.resolve(undefined),
+      list: async () => {
+        if (followed() !== undefined) await loaded.promise
+        return installed()
+      },
       on: (listener) =>
         listen((signal) => {
           if (signal.type === 'installed') listener(signal)
         }),
-      enable: (pluginId) => runtime.runPromise(driver.setEnabled(pluginId, true)),
-      disable: (pluginId) => runtime.runPromise(driver.setEnabled(pluginId, false)),
-      reload: (pluginId) => runtime.runPromise(driver.reload(pluginId)),
+      enable: (pluginId) => setEnabled(pluginId, true),
+      disable: (pluginId) => setEnabled(pluginId, false),
+      reload: async (pluginId) => {
+        if (!known(pluginId)) throw widgetPluginErrors.NOT_FOUND()
+        changed()
+      },
     },
     dispose: () => {
-      runtime.runPromise(driver.stop).finally(() => runtime.dispose())
+      loaded.reject(widgetPluginErrors.SOURCE_DISPOSED())
+      firstListing.reject(widgetPluginErrors.TRUST_ENDED_BEFORE_LISTING())
+      dispatch({type: 'stopped'})
+      disposed.abort()
+      tasks.forEach((controller) => controller.abort())
+      tasks.clear()
+      listeners.clear()
     },
   }
 }

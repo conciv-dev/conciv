@@ -318,12 +318,6 @@
         "reason": "copied from opencode packages/app/src/runtime/plugin/render.tsx: createCodeBlocks keeps the source's shape; edited under Night rulings 16, 67; Day ruling 113"
       },
       {
-        "files": ["packages/frontend-defaults/src/runtime/plugin/root.tsx"],
-        "functions": ["PluginRoot"],
-        "maxUnitSize": 99,
-        "reason": "copied from opencode packages/app/src/runtime/plugin/root.tsx: PluginRoot keeps the source's shape; edited under Night rulings 67, 79, Day rulings 82, 83; Day ruling 113"
-      },
-      {
         "files": ["packages/frontend-app-api/src/plugin/startup.ts"],
         "functions": ["createStartupGate"],
         "maxUnitSize": 84,

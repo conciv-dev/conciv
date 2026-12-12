@@ -180,14 +180,9 @@ function addDevtoolsPanel(ctx: Context, targets: FlightTargets, spec: DevtoolsSp
 }
 
 function watchFiber<T>(tree: Accessor<ReactTree | null>, match: (fiber: ReactFiber) => T | null): Accessor<T | null> {
-  const found = Effect.runSync(SubscriptionRef.make<T | null>(null))
-  createKeyed(
-    tree,
-    (current) =>
-      runInOwnerScope(current.watch(match).pipe(Stream.runForEach((value) => SubscriptionRef.set(found, value)))),
-    {otherwise: () => Effect.runSync(SubscriptionRef.set(found, null))},
-  )
-  return follow(found)
+  const current = createMemo(tree)
+  const watched = createMemo(() => current()?.watch(match))
+  return () => watched()?.() ?? null
 }
 
 export function addDevtoolsPanels(

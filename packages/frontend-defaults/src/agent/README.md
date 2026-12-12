@@ -2,9 +2,9 @@
 
 ## Purpose
 
-`UiAgentHost` gives each widget mount its own UI agent: the registry every kit component joins, the agent that reads
-and drives them (`createAgent`), and the history of their changes (`createHistory`). It wraps the plugin host in
-`PluginRoot` (`runtime/plugin/root.tsx`), above the plugin host's `useDialog`, so the shell's own components, every
+`UiAgentProvider` gives each widget mount its own UI agent: the registry every kit component joins, the agent that reads
+and drives them (`createAgent`), and the history of their changes (`createHistory`). It wraps `PluginHostProvider`
+(`runtime/plugin/root.tsx`) in `widget.tsx`, below the dialog stack, so the shell's own components, every
 plugin's views and the dialogs a plugin opens (rendered under the plugin host's owner) are in the registry. Each plugin
 area marks its components with the plugin id (`AgentOwnerScope` in `frontend-app-api`'s `PluginArea`).
 

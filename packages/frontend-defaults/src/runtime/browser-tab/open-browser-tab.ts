@@ -1,8 +1,7 @@
-import {Log} from '@internal/log'
-import {Cause, Duration, Effect, Option, Schedule, Semaphore, Stream} from 'effect'
+import type {Log} from 'evlog'
+import {delay} from 'es-toolkit'
 import {z} from 'zod'
 import {isEngineUnreachable, type ConcivClient} from '@conciv/client'
-import {createEffectClient} from '@orpc/effect'
 import {BrowserTab, type BrowserTabId} from '@conciv/protocol/schema/browser-tab'
 import {SECRET_KEY} from '@conciv/types/secret-key'
 
@@ -12,6 +11,8 @@ type OpenBrowserTab = {
   readonly browserTab: {readonly id: BrowserTabId; readonly connectionId: string}
   readonly redact: (href: string) => string
   readonly refused: (title: string) => void
+  readonly signal: AbortSignal
+  readonly log: Log
 }
 
 const TAB_EVENTS = ['focus', 'blur']
@@ -22,9 +23,9 @@ const TITLE_MAX = BrowserTab.shape.title.maxLength ?? Number.POSITIVE_INFINITY
 
 const REFUSED = 'This page couldn’t open in this session. Reload the page or start a new session.'
 
-const STATE_RETRY = Schedule.max([Schedule.exponential(Duration.millis(250)), Schedule.recurs(6)])
+const RETRY_MS = 250
 
-const REOPEN = Schedule.spaced(Duration.millis(250))
+const STATE_RETRIES = 6
 
 const RpcCode = z.object({code: z.string()})
 
@@ -85,78 +86,72 @@ export function reportBrowserTabChanges(report: () => void, signal: AbortSignal)
   signal.addEventListener('abort', () => titles.disconnect(), {once: true})
 }
 
-const scopedSignal = Effect.acquireRelease(
-  Effect.sync(() => new AbortController()),
-  (controller) => Effect.sync(() => controller.abort()),
-).pipe(Effect.map((controller) => controller.signal))
-
-function sessionCreated(input: OpenBrowserTab, signal: AbortSignal) {
-  return Stream.fromAsyncIterable(
-    input.client.event.subscribe({types: ['session.created'], signal}),
-    (cause) => cause,
-  ).pipe(
-    Stream.filter((event) => event.type === 'session.created' && event.data.sessionID === input.sessionId),
-    Stream.runHead,
-    Effect.map(Option.isSome),
-  )
+async function retried<T>(
+  run: () => Promise<T>,
+  waitMs: (cause: unknown, attempt: number) => number | undefined,
+  signal: AbortSignal,
+  attempt = 1,
+): Promise<T> {
+  try {
+    return await run()
+  } catch (cause) {
+    const wait = waitMs(cause, attempt)
+    if (wait === undefined || signal.aborted) throw cause
+    await delay(wait, {signal})
+    return retried(run, waitMs, signal, attempt + 1)
+  }
 }
 
-function held(input: OpenBrowserTab, signal: AbortSignal): Effect.Effect<void, unknown> {
-  const opened = Effect.suspend(() =>
-    createEffectClient(input.client.tabs).open(
-      {
-        sessionId: input.sessionId,
-        connectionId: input.browserTab.connectionId,
-        tab: readBrowserTab(input.browserTab.id, input.redact),
-      },
-      {signal},
-    ),
-  )
-  return opened.pipe(
-    Effect.retry({schedule: REOPEN, while: isEngineUnreachable}),
-    Effect.asVoid,
-    Effect.catchIf(
-      (cause) => readCode(cause) === 'NOT_FOUND',
-      () => sessionCreated(input, signal).pipe(Effect.flatMap((born) => (born ? held(input, signal) : Effect.void))),
-    ),
-    Effect.catchIf(
-      (cause) => readCode(cause) === 'UNAVAILABLE',
-      () => Effect.sync(() => input.refused(REFUSED)),
-    ),
-  )
+function tabState(input: OpenBrowserTab) {
+  return {
+    sessionId: input.sessionId,
+    connectionId: input.browserTab.connectionId,
+    tab: readBrowserTab(input.browserTab.id, input.redact),
+  }
 }
 
-function reported(input: OpenBrowserTab, signal: AbortSignal) {
-  return createEffectClient(input.client.tabs)
-    .state(
-      {
-        sessionId: input.sessionId,
-        connectionId: input.browserTab.connectionId,
-        tab: readBrowserTab(input.browserTab.id, input.redact),
-      },
-      {signal},
-    )
-    .pipe(
-      Effect.retry({schedule: STATE_RETRY, while: (cause) => readCode(cause) === 'UNAVAILABLE'}),
-      Effect.catch((cause) =>
-        signal.aborted ? Effect.void : Log.warn('reporting the browser tab failed', {action: 'browser tab', cause}),
-      ),
-      Effect.asVoid,
-    )
+async function sessionCreated(input: OpenBrowserTab): Promise<boolean> {
+  for await (const event of input.client.event.subscribe({types: ['session.created'], signal: input.signal}))
+    if (event.type === 'session.created' && event.data.sessionID === input.sessionId) return true
+  return false
 }
 
-export const openBrowserTab = Effect.fn('BrowserTab.open')(function* (input: OpenBrowserTab) {
-  const signal = yield* scopedSignal
-  const outbound = yield* Semaphore.make(1)
-  const runDetached = Effect.runForkWith(yield* Effect.context<never>())
-  const report = () => void runDetached(outbound.withPermit(reported(input, signal)))
-  reportBrowserTabChanges(report, signal)
-  yield* held(input, signal).pipe(
-    Effect.catchCause((cause) =>
-      Cause.hasInterruptsOnly(cause) || signal.aborted
-        ? Effect.void
-        : Log.warn('the browser tab could not open', {action: 'browser tab', cause: Cause.pretty(cause)}),
-    ),
-    Effect.forkScoped,
+async function held(input: OpenBrowserTab): Promise<void> {
+  const opened = retried(
+    () => input.client.tabs.open(tabState(input), {signal: input.signal}),
+    (cause) => (isEngineUnreachable(cause) ? RETRY_MS : undefined),
+    input.signal,
+  ).then(
+    () => undefined,
+    async (cause: unknown) => {
+      if (readCode(cause) !== 'NOT_FOUND') throw cause
+      if (await sessionCreated(input)) await held(input)
+    },
   )
-})
+  await opened.catch((cause: unknown) => {
+    if (readCode(cause) !== 'UNAVAILABLE') throw cause
+    input.refused(REFUSED)
+  })
+}
+
+async function reported(input: OpenBrowserTab): Promise<void> {
+  await retried(
+    () => input.client.tabs.state(tabState(input), {signal: input.signal}),
+    (cause, attempt) =>
+      readCode(cause) === 'UNAVAILABLE' && attempt <= STATE_RETRIES ? RETRY_MS * 2 ** (attempt - 1) : undefined,
+    input.signal,
+  ).catch((error: unknown) => {
+    if (!input.signal.aborted)
+      input.log.warn({message: 'reporting the browser tab failed', action: 'browser tab', error})
+  })
+}
+
+export function openBrowserTab(input: OpenBrowserTab): void {
+  const outbound = {last: Promise.resolve()}
+  reportBrowserTabChanges(() => {
+    outbound.last = outbound.last.then(() => reported(input))
+  }, input.signal)
+  held(input).catch((error: unknown) => {
+    if (!input.signal.aborted) input.log.warn({message: 'the browser tab could not open', action: 'browser tab', error})
+  })
+}

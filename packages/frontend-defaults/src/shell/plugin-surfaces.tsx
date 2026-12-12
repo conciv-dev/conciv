@@ -16,9 +16,21 @@ import {PanelTrigger} from '@internal/frontend-app-api/plugin/panel-trigger'
 import {createRegion, panelInput, RegionContent} from '@internal/frontend-app-api/plugin/panels'
 import {PluginSlot} from '@internal/frontend-app-api/plugin/render'
 import {createTabCrash} from '../runtime/plugin/plugin-boundary'
-import {usePluginsKnown} from '../runtime/plugin/root'
 
 type RouteTabs = Parameters<typeof createRegion>[0]['tabs']
+
+export function usePluginsKnown() {
+  const host = usePluginHost()
+  const plugins = host.widget
+
+  return createMemo(() => {
+    const reported = plugins ? plugins.reported() : []
+
+    if (reported === undefined) return 'pending'
+
+    return reported.some((id) => (host.status(id) ?? 'loading') === 'loading') ? 'pending' : 'known'
+  })
+}
 
 const viewRoute = getRouteApi('/panel/_authed/$sessionId/$view')
 

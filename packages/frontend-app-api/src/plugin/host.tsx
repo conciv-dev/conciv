@@ -36,11 +36,17 @@ import {
   type Links,
   type Live,
   type Persisted,
+  type AttachedSession,
+  type Layout,
+  type MountedSession,
   type PluginOptions,
   type Registry,
   type SelectOptions,
+  type ServerRef,
   type SessionRef,
+  type SessionScreen,
   type SetupContext,
+  type Tabs,
   type Token,
   type TokenValue,
   type PluginIconName,
@@ -73,6 +79,9 @@ import {createStartupGate, type InstalledSource} from './startup'
 import {assertStoreDefinition} from '../persistence/schema'
 import {createSessionStore, loadedHandle, storeName, whenLoaded, type StoreLoads} from './stores'
 import {widgetPluginErrors} from '@conciv/errors'
+import type {PluginManager} from './bundle-source'
+import type {PluginExperimental, PluginExperimentalSource} from './plugins'
+import type {createPluginServers} from './servers'
 
 type Contribution = {key: string; registry: string; plugin: string; value: Accessor<unknown>}
 
@@ -148,10 +157,42 @@ const inactive = {
   failed: {status: 'inactive', reason: 'failed'},
 } as const satisfies Record<string, Absent>
 
-const HostContext = createContext<ReturnType<typeof createHost>>()
+export type HostAttachment = {
+  sessions: Accessor<readonly SessionRef[]>
+  current: Accessor<MountedSession | undefined>
+  attached: Accessor<AttachedSession | undefined>
+  tabs: Omit<Tabs, 'move'>
+  screen: Accessor<SessionScreen | undefined>
+  layout: Pick<Layout, 'open' | 'close' | 'toggle' | 'hide' | 'state'> & {
+    stored(plugin: string, session: SessionRef): readonly string[]
+  }
+  settings: (plugin: string, page: string) => void
+  draft: (plugin: string, prompt: string) => void
+  mode: Accessor<'light' | 'dark'>
+  routing: Accessor<boolean>
+  directory: string
+}
+
+export type WidgetPlugins = {
+  readonly source: () => PluginExperimentalSource | undefined
+  readonly client: () => ConcivClient | undefined
+  readonly manager: () => PluginManager | undefined
+  readonly onPluginListChange: (listener: () => void) => () => void
+  readonly set: (plugins: readonly PluginExperimental[], reserved: readonly string[]) => void
+  readonly reserved: () => readonly string[]
+  readonly reported: () => readonly string[] | undefined
+  readonly builtin: (id: string) => boolean
+  readonly servers: ReturnType<typeof createPluginServers>
+  readonly engine: ServerRef
+  readonly attach: (value: HostAttachment) => () => void
+}
+
+type PluginHost = ReturnType<typeof createHost> & {readonly widget?: WidgetPlugins}
+
+export const PluginHostContext = createContext<PluginHost>()
 
 export function usePluginHost() {
-  const host = useContext(HostContext)
+  const host = useContext(PluginHostContext)
 
   if (!host) throw widgetPluginErrors.HOST_UNAVAILABLE()
 
@@ -176,10 +217,10 @@ type HostInput = {
 export function PluginHostProvider(props: ParentProps<HostInput>) {
   const host = createHost(props, useIconRegistry())
 
-  return <HostContext.Provider value={host}>{props.children}</HostContext.Provider>
+  return <PluginHostContext.Provider value={host}>{props.children}</PluginHostContext.Provider>
 }
 
-function createHost(input: HostInput, iconRegistry: IconRegistry) {
+export function createHost(input: HostInput, iconRegistry: IconRegistry) {
   const log = useLog()
   const owner = getOwner()
   const provided = new Map<string, {live: Live<unknown> & {readonly status: 'active'}}>()
