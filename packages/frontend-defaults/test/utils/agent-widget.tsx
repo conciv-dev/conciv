@@ -59,3 +59,7 @@ export async function showWidget(engine: Engine): Promise<void> {
   await expect.element(page.getByRole('textbox', {name: 'Message the conciv agent'})).toBeVisible()
   await shown.arrived
 }
+
+export async function widgetTab(engine: Engine): Promise<string | undefined> {
+  return (await engine.outside().tabs()).find((row) => row.session === engine.session.id)?.tab
+}

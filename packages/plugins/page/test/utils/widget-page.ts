@@ -29,3 +29,9 @@ export async function openPage(createEngine: EngineFixtures['createEngine'], opt
   await served.arrived
   return engine
 }
+
+export async function pageTab(
+  engine: Awaited<ReturnType<EngineFixtures['createEngine']>>,
+): Promise<string | undefined> {
+  return (await engine.outside().tabs()).find((row) => row.session === engine.session.id)?.tab
+}

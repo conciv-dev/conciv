@@ -9,6 +9,7 @@
 '@conciv/backend-defaults': patch
 '@conciv/cli': patch
 '@conciv/errors': patch
+'@conciv/backend-test-utils': patch
 ---
 
 A conciv tab keeps one id. The hub's `tab`, the `list_tabs` rows, `conciv tools --tab` and the sandbox capabilities'
@@ -30,3 +31,6 @@ false, as in playwright-cli. A code typed in the dialog, or a link handed out fo
 A `conciv tools` command for a tool that runs in a tab (`page …`), run without `--tab`, acts in the project's one open
 tab. With two or more open it fails `cli.TAB_TO_PICK` and lists them. With none it fails `cli.NO_TAB_OPEN` with the
 sign-in step `list_tabs` gives.
+
+The test kit's outside agent gains `tabs()`, the `list_tabs` rows, so a test passes the browser tab id of the
+widget that shows its session as `tab`, as an agent does.

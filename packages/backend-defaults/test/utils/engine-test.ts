@@ -47,7 +47,7 @@ type Fixtures = EngineFixtures & {
   connect: (engine: Engine) => EngineClient
   untrusted: (engine: Engine, page?: SocketPage) => BrowserClient
   agentPath: (bins: string[]) => string
-  openTab: (engine: Engine) => Promise<void>
+  openTab: (engine: Engine) => Promise<string>
   mcpAgent: (engine: Engine, headers?: Record<string, string>) => Promise<Client>
   fakeTimers: (config: Parameters<typeof vi.useFakeTimers>[0]) => void
 }
@@ -111,6 +111,7 @@ export const test: TestAPI<Fixtures> = base.extend<Fixtures>({
       opened.push({client, gone, closed})
       await changes.next()
       await changes.return?.()
+      return BROWSER_TAB
     })
     for (const {client, gone, closed} of opened) {
       gone.abort()

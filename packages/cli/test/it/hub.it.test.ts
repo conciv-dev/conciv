@@ -245,10 +245,12 @@ describe('the hub', () => {
     await openWidget(SECOND_TAB)
     const twoTabs = await cli(['tools', 'shelf', 'look'], {engine})
     const shown = (id: string) => `${id} (${SHELF_URL}, visible, opener user)`
-    expect(JSON.parse(twoTabs.stdout)).toMatchObject({
-      ok: false,
-      error: {message: cliErrors.TAB_TO_PICK({count: 2, tabs: `${shown(tab)}; ${shown(SECOND_TAB)}`}).message},
-    })
+    const picked = z
+      .object({ok: z.literal(false), error: z.object({message: z.string()})})
+      .parse(JSON.parse(twoTabs.stdout)).error.message
+    const pickFrom = (ids: string[]) =>
+      cliErrors.TAB_TO_PICK({count: ids.length, tabs: ids.map(shown).join('; ')}).message
+    expect([pickFrom([tab, SECOND_TAB]), pickFrom([SECOND_TAB, tab])]).toContain(picked)
   })
 
   test('a background job an outside agent starts is its own: wait_jobs returns it to that agent alone and never to the chat, even after the widget tab closed, and still answers it after the engine restarts; a spec 2025 agent with no session still gets its answers (nothing can expire while it idles); and a call with no tab is refused once two dev servers run', async ({

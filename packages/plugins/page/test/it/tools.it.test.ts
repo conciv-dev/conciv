@@ -140,7 +140,7 @@ describe('the agent reads the page in code mode', () => {
     const system = requests[0]?.system.join('\n')
     expect(system).toContain('external_page_click')
     expect(system).toContain('    <id>page</id>')
-    const found = await engine.outside({tab: engine.session.id}).discover(['page_click'])
+    const found = await engine.outside({tab: TAB}).discover(['page_click'])
     expect(found).toMatchObject({content: [{type: 'text', text: expect.stringContaining('page_click')}]})
     expect(found).not.toMatchObject({content: [{type: 'text', text: expect.stringContaining('Unknown tool')}]})
     expect(requests[1]?.messages.at(-1)).toMatchObject({
@@ -176,10 +176,10 @@ describe('the agent reads the page in code mode', () => {
       },
       () => ({value: {ok: true}, files: []}),
     ])
-    const outside = engine.outside({tab: engine.session.id})
+    const outside = engine.outside({tab: TAB})
     await outside.call('page_queue_async', {actions: [{tool: 'page_click', selector: '#buy'}]})
     await outsideAnswered
-    expect(await engine.outside({client: 'conciv-test', tab: engine.session.id}).wait()).toEqual({
+    expect(await engine.outside({client: 'conciv-test', tab: TAB}).wait()).toEqual({
       content: [{type: 'text', text: '{"jobs":[]}'}],
     })
     const waited = await outside.wait([`pq_${outsideQueue.id}`])

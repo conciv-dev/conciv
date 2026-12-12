@@ -43,7 +43,7 @@ describe.concurrent('outside agents', () => {
     expect,
   }) => {
     const engine = await createEngine({plugins: ['./test/fixtures/plugins/asking-notes'], hubAccess: 'open'})
-    await openTab(engine)
+    const tab = await openTab(engine)
     const programRow = (status: string) =>
       expect.objectContaining({
         role: 'activity',
@@ -52,7 +52,7 @@ describe.concurrent('outside agents', () => {
     const rpc = connect(engine)
     const early = (await rpc.chat.events({sessionId: engine.session.id}))[Symbol.asyncIterator]()
 
-    const called = engine.outside({tab: engine.session.id}).call('notes_publish', {title: 'Launch plan'})
+    const called = engine.outside({tab}).call('notes_publish', {title: 'Launch plan'})
     const asking = await readThrough(early, isPendingAskRow)
     const late = (await rpc.chat.events({sessionId: engine.session.id}))[Symbol.asyncIterator]()
     const during = await rpc.chat.hydrate({sessionId: engine.session.id})
@@ -110,10 +110,10 @@ describe.concurrent('outside agents', () => {
     expect,
   }) => {
     const engine = await createEngine({plugins: ['./test/fixtures/plugins/asking-notes'], hubAccess: 'open'})
-    await openTab(engine)
+    const tab = await openTab(engine)
     const rpc = connect(engine)
     const events = (await rpc.chat.events({sessionId: engine.session.id}))[Symbol.asyncIterator]()
-    const outside = engine.outside({tab: engine.session.id})
+    const outside = engine.outside({tab})
     const outsideCalls = (chunks: ChatEvent[]) => chunks.flatMap((chunk) => outsideCallEvent.parse(chunk) ?? [])
 
     const publishing = outside.call('notes_publish', {title: 'Launch plan'})
@@ -252,7 +252,8 @@ describe.concurrent('outside agents', () => {
       {plugins: ['./test/fixtures/plugins/desk', './test/fixtures/plugins/asking-notes'], hubAccess: 'project'},
       {clock: 'test'},
     )
-    await openTab(engine)
+    const tab = await openTab(engine)
+    const session = engine.session.id
     const terminal = (session: string) => ({
       [CONCIV_ORIGIN_HEADER]: 'hub',
       [CONCIV_CLIENT_HEADER]: 'terminal',
@@ -260,7 +261,6 @@ describe.concurrent('outside agents', () => {
     })
     const hub = await mcpAgent(engine, terminal('terminal-one'))
     const sibling = await mcpAgent(engine, terminal('terminal-two'))
-    const tab = engine.session.id
     const readText = (reply: unknown): unknown =>
       JSON.parse(
         z.object({content: z.tuple([z.object({type: z.literal('text'), text: z.string()})])}).parse(reply).content[0]
@@ -292,7 +292,7 @@ describe.concurrent('outside agents', () => {
     const firstAsk = await engine.event('permission.asked')
     const discovered = hub.callTool({name: 'discover_tools', arguments: {toolNames: ['desk_echo'], tab}})
     await firstAsk.arrived
-    expect(pendingAsks((await connect(engine).chat.hydrate({sessionId: tab})).messages)).toHaveLength(1)
+    expect(pendingAsks((await connect(engine).chat.hydrate({sessionId: session})).messages)).toHaveLength(1)
     await engine.session.approve()
     expect(await discovered).toEqual({
       content: [expect.objectContaining({type: 'text', text: expect.stringContaining('desk_echo')})],
@@ -375,7 +375,7 @@ describe.concurrent('outside agents', () => {
     expect(readText(await engine.clock.advance(hub.callTool({name: 'wait_jobs', arguments: {tab}})))).toEqual({
       jobs: [],
     })
-    const own = await mcpAgent(engine, {[CONCIV_SESSION_HEADER]: tab})
+    const own = await mcpAgent(engine, {[CONCIV_SESSION_HEADER]: session})
     const ownWait = own.callTool({name: 'wait_jobs', arguments: {}})
     await engine.session.approve()
     expect(readText(await ownWait)).toEqual({
@@ -396,9 +396,9 @@ describe.concurrent('outside agents', () => {
 
   test('with open access a call into a session runs without asking', async ({createEngine, openTab, expect}) => {
     const engine = await createEngine({plugins: ['./test/fixtures/plugins/desk'], hubAccess: 'open'})
-    await openTab(engine)
+    const tab = await openTab(engine)
 
-    expect(await engine.outside({tab: engine.session.id}).call('desk_echo', {text: 'Hello'})).toEqual({
+    expect(await engine.outside({tab}).call('desk_echo', {text: 'Hello'})).toEqual({
       content: [expect.objectContaining({type: 'text', text: expect.stringContaining('Hello')})],
     })
   })

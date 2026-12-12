@@ -158,7 +158,7 @@ describe.concurrent('the vite dev server', () => {
       })
       .parse((await (await engineMcp(first)).callTool({name: 'list_tabs', arguments: {}})).structuredContent)
     expect(noPage.tabs).toEqual([])
-    expect(noPage.signIn.link.replace(/#conciv_otp=\d{6}$/, '')).toBe(first.url)
+    expect(noPage.signIn.link.replace(/#conciv_otp=\d{6}&conciv_opener=agent$/, '')).toBe(first.url)
     expect(noPage.signIn.next).toContain(noPage.signIn.link)
 
     const browser = openBrowser(`http://127.0.0.1:${first.port}`, first.token)
