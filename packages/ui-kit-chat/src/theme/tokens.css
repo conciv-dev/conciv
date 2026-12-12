@@ -14,9 +14,6 @@
   --chat-inset-step-narrow: 2;
   --chat-trace-gutter: 18px;
   --chat-trace-gutter-narrow: 14px;
-  --chat-trace-label: calc(5 * (1ch + 0.1em));
-  --chat-trace-clamp: 13rem;
-  --chat-trace-clamp-tall: 20rem;
 
   --shiki-foreground: var(--chat-text);
   --shiki-background: var(--chat-sunken);

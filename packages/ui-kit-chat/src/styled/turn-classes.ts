@@ -8,7 +8,7 @@ export const TURN_FRAME_CLASS = 'flex flex-col gap-1.5'
 
 export const TURN_SPACED_FRAME_CLASS = `${TURN_FRAME_CLASS} in-thread:pt-chat-turn`
 
-export const TURN_JOINED_FRAME_CLASS = `${TURN_FRAME_CLASS} in-thread:pt-trace-row`
+export const TURN_JOINED_FRAME_CLASS = `${TURN_FRAME_CLASS} in-thread:pt-1`
 
 export const USER_ROOT_CLASS = 'flex flex-col gap-1.5 min-w-0 self-stretch'
 
