@@ -183,7 +183,7 @@ function declarationBlock(entries: [string, string][]): string {
 
 export function skinSelectors(skin: Skin): string[] {
   const selector = skinClassName(skin.name)
-  return [`:host(.${selector})`, `:root.${selector}`, `.${selector}`]
+  return [`:host(.${selector})`, `.${selector}`]
 }
 
 export function renderRule(selectors: string[], entries: [string, string][]): string {

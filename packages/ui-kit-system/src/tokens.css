@@ -6,7 +6,6 @@
 :host,
 :root,
 :host(.chat-skin-conciv),
-:root.chat-skin-conciv,
 .chat-skin-conciv {
   --chat-canvas: light-dark(#fffdfd, #1c1515);
   --chat-surface: light-dark(#fcf6f6, #1c1515);
@@ -48,7 +47,6 @@
 }
 
 :host(.chat-skin-terminal),
-:root.chat-skin-terminal,
 .chat-skin-terminal {
   --chat-canvas: light-dark(#fbfaf6, #070908);
   --chat-surface: light-dark(#f4f2ec, #0e1110);
@@ -92,10 +90,8 @@
 :host,
 :root,
 :host(.chat-skin-conciv),
-:root.chat-skin-conciv,
 .chat-skin-conciv,
 :host(.chat-skin-terminal),
-:root.chat-skin-terminal,
 .chat-skin-terminal {
   --chat-fill: color-mix(in oklch, var(--chat-text) 6%, transparent);
   --chat-fill-strong: color-mix(in oklch, var(--chat-text) 11%, transparent);
