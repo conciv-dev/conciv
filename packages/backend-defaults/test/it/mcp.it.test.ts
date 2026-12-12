@@ -27,7 +27,7 @@ describe.concurrent('agent tools', () => {
     expect(await engine.session.tool('shelf_reset').call({})).toEqual({reset: true})
   })
 
-  test('the outside agent lists the tools of the engine without a session row being written, reads the tool description and catalog, lists every capability and discovers one, and a call with no tab fails with its declared code; a direct tool acts in the tab it names, and only an open one, and its input is checked against its schema; a tool whose definition is invalid is left out of the list, and discover_tools and a call by its name answer its declared error', async ({
+  test('the outside agent lists the tools of the engine without a session row being written, reads the tool description and catalog, lists every capability and discovers one, lists the open tab without the widget chat prompt, and a call with no tab fails with its declared code; a direct tool acts in the tab it names, and only an open one, and its input is checked against its schema; a tool whose definition is invalid is left out of the list, and discover_tools and a call by its name answer its declared error', async ({
     createEngine,
     connect,
     openTab,
@@ -98,6 +98,11 @@ describe.concurrent('agent tools', () => {
 
     const tab = await openTab(engine)
     const hub = await mcpAgent(engine)
+    const {tabs} = z
+      .object({tabs: z.array(z.record(z.string(), z.unknown()))})
+      .parse((await hub.callTool({name: 'list_tabs', arguments: {}})).structuredContent)
+    expect(tabs).toEqual([expect.objectContaining({tab, session: engine.session.id})])
+    expect(tabs[0]).not.toHaveProperty('instructions')
     const leftOut = (tool: string) =>
       `${toolErrors.DEFINITION_INVALID.code}: ${toolErrors.DEFINITION_INVALID({id: tool, reason: 'BigInt cannot be represented in JSON Schema'}).message}`
     const told = await hub.callTool({
