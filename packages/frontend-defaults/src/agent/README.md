@@ -8,8 +8,8 @@ and drives them (`createAgent`), and the history of their changes (`createHistor
 plugin's views and the dialogs a plugin opens (rendered under the plugin host's owner) are in the registry. Each plugin
 area marks its components with the plugin id (`AgentOwnerScope` in `frontend-app-api`'s `PluginArea`).
 
-`UiAgentTab`, in `PluginAttachment`, connects the host to the engine for the widget's own browser tab, given as its
-`tabId` once the attachment's `browserTab` claim has answered.
+`UiAgentTab`, in `PluginAttachment`, connects the host to the engine for the widget's own browser tab, which the
+attachment creates.
 
 ## Where calls come from
 

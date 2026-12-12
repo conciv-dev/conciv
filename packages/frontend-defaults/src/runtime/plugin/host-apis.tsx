@@ -17,6 +17,7 @@ import {createStore, produce, type Store} from 'solid-js/store'
 import {Effect, Fiber, Stream, SubscriptionRef} from 'effect'
 import {BrowserTabUrl} from '@conciv/frontend-plugin-api/page'
 import {openBrowserTab} from '../browser-tab/open-browser-tab'
+import type {ClaimedTab} from '../browser-tab/tab-claim'
 import type {StandardSchemaV1} from '@standard-schema/spec'
 import {createORPCClient} from '@orpc/client'
 import {useMatch, useParams, useRouteContext, useRouter, useRouterState, useSearch} from '@tanstack/solid-router'
@@ -474,7 +475,7 @@ function useRoutedSessions() {
   })
 }
 
-export function createPluginAttachment(apis: HostApis) {
+export function createPluginAttachment(apis: HostApis, claimed: ClaimedTab) {
   const log = useLog()
   const widgetLog = useContext(WidgetLogContext)
   const host = usePluginHost()
@@ -538,11 +539,9 @@ export function createPluginAttachment(apis: HostApis) {
     return key && view?.key === key ? view : undefined
   })
 
-  const connectionId = crypto.randomUUID()
-  const browserTab = createMemo(() => {
-    const claimed = router.options.context.browserTab()
-
-    return claimed === undefined ? undefined : Object.freeze({id: claimed.tab, connectionId})
+  const browserTab = Object.freeze({
+    id: claimed.tab,
+    connectionId: crypto.randomUUID(),
   })
   const notices = useNotices()
   const redact = (href: string) => host.list(BrowserTabUrl).reduce((url, entry) => entry.redact(url), href)
@@ -551,9 +550,8 @@ export function createPluginAttachment(apis: HostApis) {
 
   const attached = createMemo((): AttachedSession | undefined => {
     const id = active()
-    const tab = browserTab()
 
-    if (id === null || tab === undefined) return undefined
+    if (id === null) return undefined
 
     return {
       key: sessionKey(id),
@@ -561,7 +559,7 @@ export function createPluginAttachment(apis: HostApis) {
       tab: id,
       server: engine,
       pending: false,
-      browserTab: tab,
+      browserTab,
       run: createSessionRun(liveSessions, id),
       get location() {
         const root = attachedRoot()
@@ -578,7 +576,7 @@ export function createPluginAttachment(apis: HostApis) {
         openBrowserTab({
           client: session.server.client,
           sessionId: session.id,
-          browserTab: session.browserTab,
+          browserTab,
           redact: (href) => untrack(() => redact(href)),
           refused: (title) => void notices.notify(title, {tone: 'danger'}),
         }).pipe(Effect.andThen(Effect.never), Effect.scoped, Effect.provide(widgetLog.layer)),

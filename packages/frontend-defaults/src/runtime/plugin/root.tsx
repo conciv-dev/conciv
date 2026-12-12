@@ -15,7 +15,7 @@ import type {Entry} from '@conciv/frontend-plugin-api/host'
 import {pluginIdAvailable} from '@internal/frontend-app-api/plugin/installed'
 import type {PluginOptions} from '@conciv/frontend-plugin-api'
 import type {ConcivClient} from '@conciv/client'
-import {useRouteContext} from '@tanstack/solid-router'
+import {useRouteContext, useRouter} from '@tanstack/solid-router'
 import {useApiBase, useAppData, useEnvironment} from '../../app/context'
 import type {BuiltinPlugins} from './builtins'
 import {
@@ -37,6 +37,7 @@ import {PluginStyles} from '@internal/frontend-app-api/plugin/render'
 import {createContext, useContext} from 'solid-js'
 import {widgetPluginErrors} from '@conciv/errors'
 import {UiAgentHost, UiAgentTab} from '../../agent/ui-agent'
+import type {ClaimedTab} from '../browser-tab/tab-claim'
 
 const PluginsContext = createContext<{
   source: () => PluginExperimentalSource | undefined
@@ -258,15 +259,26 @@ export function PluginRoot(
 }
 
 export function PluginAttachment(props: ParentProps) {
+  const router = useRouter()
+
+  return (
+    <Show when={router.options.context.browserTab()} keyed>
+      {(claimed) => <ClaimedPluginAttachment claimed={claimed}>{props.children}</ClaimedPluginAttachment>}
+    </Show>
+  )
+}
+
+function ClaimedPluginAttachment(props: ParentProps<{claimed: ClaimedTab}>) {
   const host = usePluginHost()
-  const attachment = createPluginAttachment(useHostApis())
+  const attachment = createPluginAttachment(
+    useHostApis(),
+    untrack(() => props.claimed),
+  )
   const plugins = useContext(PluginsContext)
 
   return (
     <PluginAttachmentProvider value={attachment}>
-      <Show when={attachment.browserTab()} keyed>
-        {(tab) => <UiAgentTab tabId={tab.id} />}
-      </Show>
+      <UiAgentTab />
       <Show when={plugins?.source()}>
         {(source) => (
           <PluginExperimentalLoader
