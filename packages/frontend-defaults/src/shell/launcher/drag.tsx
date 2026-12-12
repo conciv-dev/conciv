@@ -23,6 +23,7 @@ function holds(active: Element): boolean {
 
 const LAUNCHER_PLACE = 'fixed flex w-max pointer-events-auto touch-none select-none'
 const LAUNCHER_FOOT = 'border border-base bg-base cursor-grab active:cursor-grabbing'
+const LAUNCHER_RAISED = 'rounded-pill'
 const LAUNCHER_MAGNETIC = 'ring-2 ring-primary-edge'
 const LAUNCHER_HIDDEN = 'invisible'
 const MARK =
@@ -150,7 +151,7 @@ export function DraggableLauncher(props: {
       <div
         {...props.api().getLauncherProps()}
         data-foot={footer() ? '' : undefined}
-        class={`${LAUNCHER_PLACE} ${footer() ? LAUNCHER_FOOT : 'rounded-pill'}${props.magnetic() ? ` ${LAUNCHER_MAGNETIC}` : ''}${props.boxes().launcher.shown ? '' : ` ${LAUNCHER_HIDDEN}`}`}
+        class={`${LAUNCHER_PLACE} ${footer() ? LAUNCHER_FOOT : LAUNCHER_RAISED}${props.magnetic() ? ` ${LAUNCHER_MAGNETIC}` : ''}${props.boxes().launcher.shown ? '' : ` ${LAUNCHER_HIDDEN}`}`}
         style={placeStyle({...props.boxes().launcher, bent: props.band.shown(props.dock.drawer()) !== null})}
         onPointerEnter={(event) => props.layout.hold({holds, launcher: event.currentTarget, pointerInside: true})}
         onPointerLeave={(event) => props.layout.hold({holds, launcher: event.currentTarget, pointerInside: false})}

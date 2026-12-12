@@ -76,7 +76,7 @@ function PanelLayout(): JSX.Element {
     <Show when={mounted()}>
       <PanelFocusTrap open={open()} docked={docked}>
         <section
-          class={panelClass({look: look(), open: open(), docked: place.dock.drawer()})}
+          class={panelClass({look: look(), open: open(), docked: place.dock.drawer(), resizing: place.size.resizing()})}
           data-conciv-panel
           data-conciv-suppressed={suppressed()}
           inert={suppressed() !== undefined}

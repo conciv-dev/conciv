@@ -32,12 +32,11 @@ import type {SessionHit, SessionMeta} from '@conciv/protocol'
 import type {HarnessListCursor} from '@conciv/types/harness-types'
 import {useAnnounce, useAppData} from '../app/context.js'
 import {useHarnesses} from '../data/harness-meta.js'
-import {SKELETON} from '../shell/skeleton-classes.js'
+import {ACTION_ICON, HIGHLIGHT_MARKS, SKELETON} from '../lib/classes.js'
 import {createResumeCopy} from './resume-copy.js'
-import {HIGHLIGHT_MARKS, SessionPreview} from './session-preview.js'
+import {SessionPreview} from './session-preview.js'
 
 const SEARCH_ACTION = 'size-7 shrink-0 rounded-sm aria-disabled:opacity-50 aria-disabled:cursor-not-allowed'
-const SEARCH_ACTION_ICON = 'size-5 block'
 const STATUS_ROW = 'text-xs leading-inherit color-faint px-optical-inset'
 const LIST_FAILED = `${STATUS_ROW} py-2.5 flex gap-2 items-center justify-between`
 const LIST_EMPTY = `${STATUS_ROW} py-2.5`
@@ -378,7 +377,7 @@ export function SessionSelector(props: {
                         api().focus()
                       }}
                     >
-                      <X class={SEARCH_ACTION_ICON} aria-hidden="true" />
+                      <X class={ACTION_ICON} aria-hidden="true" />
                     </TooltipIconButton>
                   </Presence>
                 )}
@@ -389,7 +388,7 @@ export function SessionSelector(props: {
                 class={SEARCH_ACTION}
                 onClick={() => props.onNewSession()}
               >
-                <Plus class={SEARCH_ACTION_ICON} aria-hidden="true" />
+                <Plus class={ACTION_ICON} aria-hidden="true" />
               </TooltipIconButton>
             </div>
             <Switch.Root

@@ -14,7 +14,8 @@ import {ChatProvider, Icon, MarkdownHighlightProvider, Thread, type Chat} from '
 import type {ChatMessage} from '@conciv/types/chat-message-types'
 import type {HarnessSessionId, SessionId} from '@conciv/types/chat-types'
 import {useAnnounce, useAppData} from '../app/context.js'
-import {ConversationSkeleton, EarlierMessages} from '../pane/indicators.js'
+import {HIGHLIGHT_MARKS} from '../lib/classes.js'
+import {ConversationSkeleton, EarlierMessages, type EarlierStatus} from '../pane/indicators.js'
 import {createResumeCopy} from './resume-copy.js'
 import {widgetErrors} from '@conciv/errors'
 
@@ -35,9 +36,6 @@ const FROM_THE_INPUT = {enableOnFormTags: true, preventDefault: true}
 const SESSION_FAILED = 'flex items-center pad-optical-2 color-error text-xs leading-inherit'
 const EARLIER_SURFACE = 'px-5 bg-base'
 const KEY_HINT = 'flex items-center gap-1'
-
-export const HIGHLIGHT_MARKS =
-  '[&_mark]:bg-primary-soft [&_mark]:color-base [&_mark]:rounded-xs [&_mark]:[box-shadow:inset_0_-1px_var(--chat-accent)] [&_mark]:animate-mark-in [&_mark]:animate-duration-200 [&_mark]:animate-ease-out [&_mark]:motion-reduce:animate-none'
 
 export function SessionPreview(props: {
   target: PreviewTarget | null
@@ -122,8 +120,7 @@ function PreviewBody(props: {target: PreviewTarget; input: () => HTMLElement | n
                 <PreviewThread
                   windows={data().pages}
                   matched={props.target.matched}
-                  loading={pages.isFetchingNextPage}
-                  failed={pages.isFetchNextPageError}
+                  earlier={pages.isFetchingNextPage ? 'loading' : pages.isFetchNextPageError ? 'failed' : 'idle'}
                   load={() => void pages.fetchNextPage()}
                   onNearStart={() => {
                     if (pages.hasNextPage && !pages.isFetchingNextPage && !pages.isFetchNextPageError)
@@ -172,8 +169,7 @@ function ResumeCopyButton(props: {command: string}): JSX.Element {
 function PreviewThread(props: {
   windows: readonly {messages: ChatMessage[]}[]
   matched: string[]
-  loading: boolean
-  failed: boolean
+  earlier: EarlierStatus
   load: () => void
   onNearStart: () => void
   onViewport: (element: HTMLElement) => void
@@ -197,12 +193,7 @@ function PreviewThread(props: {
       <ChatProvider chat={chat}>
         <Thread onNearStart={props.onNearStart}>
           <Thread.Viewport ref={props.onViewport}>
-            <EarlierMessages
-              loading={props.loading}
-              failed={props.failed}
-              onRetry={props.load}
-              class={EARLIER_SURFACE}
-            />
+            <EarlierMessages status={props.earlier} onRetry={props.load} class={EARLIER_SURFACE} />
             <Thread.Welcome>
               <Empty.Root>
                 <Empty.Header>

@@ -3,6 +3,7 @@ import TriangleAlert from 'lucide-solid/icons/triangle-alert'
 import {Tooltip} from '@conciv/ui-kit-system'
 import {Mascot, type EmitterRect} from '@conciv/mascot/solid'
 import type {AttentionNotice} from '../app/attention.js'
+import {COUNT_BADGE, REVEAL_MOTION} from '../lib/classes.js'
 import {DraggableLauncher, activateOnClick} from './launcher/drag.js'
 import {LOCKED_LABEL} from './launcher/edge-tab.js'
 import type {LauncherLayout} from './launcher/layout.js'
@@ -32,8 +33,8 @@ function FabRobot(props: {
 }
 
 const FAB_HOVER_LIFT = 'media-mouse:hover:[transform:translateY(-0.125rem)]'
-const FAB_LOCK_SLIDE =
-  'transition-[transform] duration-240 ease-expo delay-120 media-mouse:group-hover:delay-0 group-focus-visible:delay-0 media-touch:delay-0'
+const REVEAL_DELAY = 'delay-120 media-mouse:group-hover:delay-0 group-focus-visible:delay-0 media-touch:delay-0'
+const FAB_LOCK_SLIDE = `transition-[transform] ${REVEAL_MOTION} ${REVEAL_DELAY}`
 
 const FAB_BASE =
   'group relative w-max h-13 p-0.75 rounded-pill border color-primary text-xl leading-inherit cursor-pointer select-none touch-none pointer-events-auto inline-flex items-center font-sans transition-[transform,box-shadow] duration-140 ease-out animate-fab-in animate-duration-360 animate-ease-expo motion-reduce:animate-none focus-ring active:[transform:translateY(0)_scale(0.94)]'
@@ -45,11 +46,9 @@ const FAB_LOCK_TOWARD_END =
   'left-8 media-mouse:group-hover:[transform:translate(1.0625rem,-1rem)] group-focus-visible:[transform:translate(1.0625rem,-1rem)] media-touch:[transform:translate(1.0625rem,-1rem)]'
 const FAB_LOCK_TOWARD_START =
   '-left-0.5 media-mouse:group-hover:[transform:translate(0.6875rem,-1rem)] group-focus-visible:[transform:translate(0.6875rem,-1rem)] media-touch:[transform:translate(0.6875rem,-1rem)]'
-const FAB_LOCK_CHROME =
-  'absolute inset-0 rounded-pill border border-base bg-base transition-[opacity] duration-120 ease-out delay-120 media-mouse:group-hover:opacity-0 group-focus-visible:opacity-0 media-touch:opacity-0 media-mouse:group-hover:delay-0 group-focus-visible:delay-0 media-touch:delay-0'
+const FAB_LOCK_CHROME = `absolute inset-0 rounded-pill border border-base bg-base transition-[opacity] duration-120 ease-out ${REVEAL_DELAY} media-mouse:group-hover:opacity-0 group-focus-visible:opacity-0 media-touch:opacity-0`
 const FAB_LOCK_ICON = `relative size-4 [transform:scale(0.75)] ${FAB_LOCK_SLIDE} media-mouse:group-hover:[transform:none] group-focus-visible:[transform:none] media-touch:[transform:none]`
-const FAB_UNAUTHORIZED_TRACK =
-  'grid grid-cols-[0fr] transition-[grid-template-columns] duration-240 ease-expo delay-120 media-mouse:group-hover:delay-0 group-focus-visible:delay-0 media-touch:delay-0 media-mouse:group-hover:grid-cols-[1fr] group-focus-visible:grid-cols-[1fr] media-touch:grid-cols-[1fr]'
+const FAB_UNAUTHORIZED_TRACK = `grid grid-cols-[0fr] transition-[grid-template-columns] ${REVEAL_MOTION} ${REVEAL_DELAY} media-mouse:group-hover:grid-cols-[1fr] group-focus-visible:grid-cols-[1fr] media-touch:grid-cols-[1fr]`
 const FAB_UNAUTHORIZED =
   'min-w-0 overflow-hidden invisible opacity-0 transition-[opacity,visibility] duration-[120ms,0s] ease-out delay-[0s,120ms] media-mouse:group-hover:visible group-focus-visible:visible media-touch:visible media-mouse:group-hover:opacity-100 group-focus-visible:opacity-100 media-touch:opacity-100 media-mouse:group-hover:duration-[200ms,0s] group-focus-visible:duration-[200ms,0s] media-touch:duration-[200ms,0s] media-mouse:group-hover:delay-[120ms,0s] group-focus-visible:delay-[120ms,0s] media-touch:delay-[120ms,0s]'
 const FAB_LABEL = 'cap-text w-max max-w-64 truncate text-sm leading-5 font-medium whitespace-nowrap'
@@ -61,8 +60,7 @@ const FAB_FOOT = `border-transparent bg-transparent ${FAB_HOVER_LIFT}`
 
 const UNAUTHORIZED_BADGE = 'Unauthorized'
 const FAB_ROBOT = 'conciv-fab-rig relative inline-flex'
-const FAB_COUNT =
-  'absolute -top-1 -end-1 min-w-6 pad-optical-2 inline-flex items-center justify-center rounded-pill bg-primary color-inverted text-xs leading-none font-semibold tabular-nums ring-2 ring-current pointer-events-none anim-rise-quick'
+const FAB_COUNT = `absolute -top-1 -end-1 min-w-6 pad-optical-2 ${COUNT_BADGE} bg-primary color-inverted ring-2 ring-current pointer-events-none anim-rise-quick`
 
 function waitingSummary(notices: readonly AttentionNotice[]): string | null {
   const latest = notices.at(-1)

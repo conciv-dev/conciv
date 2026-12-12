@@ -21,6 +21,7 @@ import {
   type ComposerTriggerSources,
   type SelectionOffsets,
 } from './composer-input-adapter.js'
+import {ICON} from '../lib/classes.js'
 import {lockedMessage} from '../shell/engine-lock-messages.js'
 import {useReportFailure} from '../shell/notice-context.js'
 import {SENDS_AS_YOU} from '../agent/ui-agent.js'
@@ -44,7 +45,7 @@ type PaneComposerProps = {
   onSubmitted?: (draft: string) => void
 }
 
-const GHOST =
+const ATTACHMENT_BUTTON =
   'size-7 rounded-sm border-none cursor-pointer shrink-0 inline-flex items-center justify-center color-muted bg-transparent trans-colors enabled:hover:bg-active enabled:hover:color-base disabled:opacity-40 disabled:cursor-default'
 const INPUT = 'font-sans color-base text-sm leading-normal placeholder:color-faint'
 const GUTTER = 'flex-none ps-1.5 select-none text-cap-box font-mono text-sm leading-normal color-primary'
@@ -180,13 +181,13 @@ export function PaneComposer(props: PaneComposerProps): JSX.Element {
         <div class="shrink-0">
           <ComposerActionsHost maxInlineAuto={MAX_INLINE_AUTO_ACTIONS} onOverflowDismissed={() => inputHandle?.focus()}>
             <ComposerActions.Trigger>
-              <Ellipsis class="size-4 block" aria-hidden="true" />
+              <Ellipsis class={ICON} aria-hidden="true" />
             </ComposerActions.Trigger>
             <ComposerActions.Leading>
               <Show when={props.attachmentAdapter}>
                 <TooltipIconButtonSlot tooltip={ATTACHMENT_LABEL}>
                   {(triggerProps) => (
-                    <ComposerPrimitive.AddAttachment {...triggerProps()} class={GHOST} disabled={locked()}>
+                    <ComposerPrimitive.AddAttachment {...triggerProps()} class={ATTACHMENT_BUTTON} disabled={locked()}>
                       <Plus size={16} aria-hidden="true" />
                     </ComposerPrimitive.AddAttachment>
                   )}

@@ -154,8 +154,12 @@ function makeToolViewCtx(deps: ToolViewCtxDeps): ToolViewCtx {
 }
 
 const EARLIER_SURFACE = 'px-inset bg-secondary'
-const DENSITY =
-  'chat-density [--spacing:var(--chat-space,0.25rem)] [--optical-scale:tan(atan2(var(--spacing),0.25rem))] [@container(max-width:theme(container.narrow))]:[--chat-inset-step:var(--chat-inset-step-narrow)] [@container(max-width:theme(container.narrow))]:[--chat-trace-gutter:var(--chat-trace-gutter-narrow)]'
+const DENSITY_SCALE =
+  'chat-density [--spacing:var(--chat-space,0.25rem)] [--optical-scale:tan(atan2(var(--spacing),0.25rem))]'
+const DENSITY_NARROW =
+  '[@container(max-width:theme(container.narrow))]:[--chat-inset-step:var(--chat-inset-step-narrow)] [@container(max-width:theme(container.narrow))]:[--chat-trace-gutter:var(--chat-trace-gutter-narrow)]'
+const DENSITY = `${DENSITY_SCALE} ${DENSITY_NARROW}`
+const CHAT_ENTRANCE = 'animate-pane-slide-in animate-duration-200 animate-ease-expo motion-reduce:animate-none'
 
 function createOlderMessages(sessionId: string, chat: ChatSession) {
   const load = useMutation(() => ({
@@ -173,8 +177,7 @@ function createOlderMessages(sessionId: string, chat: ChatSession) {
 function OlderMessages(props: {load: CreateMutationResult<void, Error, void>}): JSX.Element {
   return (
     <EarlierMessages
-      loading={props.load.isPending}
-      failed={props.load.isError}
+      status={props.load.isPending ? 'loading' : props.load.isError ? 'failed' : 'idle'}
       onRetry={() => props.load.mutate()}
       class={EARLIER_SURFACE}
     />
@@ -608,7 +611,7 @@ function OpenedChatPane(props: {opened: OpenedChat; sessionId: string; viewTab?:
         <div
           ref={(element) => (paneBody = element)}
           {...viewTabPanelAttributes(props.viewTab)}
-          class={`${DENSITY} flex flex-1 flex-col min-h-0 ${pane.chatEntrance()}`}
+          class={`${DENSITY} flex flex-1 flex-col min-h-0 ${pane.chatEntering() ? CHAT_ENTRANCE : ''}`}
         >
           <SessionLinks pane={pluginSession}>
             <Thread onNearStart={older.reachedStart}>

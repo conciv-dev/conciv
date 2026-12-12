@@ -209,11 +209,11 @@ export function EngineLoginDialog(props: {
           </div>
         }
       >
-        <div class="flex flex-col gap-3">
-          <p class="text-xs color-muted">
+        <div class="flex flex-col gap-3 text-xs">
+          <p class="color-muted">
             conciv can read your project, run commands and open your editor. Confirm it's you before continuing.
           </p>
-          <p class="text-xs color-base">Enter the 6-digit code printed in the terminal running your dev server.</p>
+          <p class="color-base">Enter the 6-digit code printed in the terminal running your dev server.</p>
           <PinInput
             label="One-time authorization code"
             length={CODE_LENGTH}
@@ -237,7 +237,7 @@ export function EngineLoginDialog(props: {
               })
             }
           />
-          <div class="grid min-h-2lh text-xs">
+          <div class="grid min-h-2lh">
             <p role="alert" class="col-start-1 row-start-1 color-error">
               {alerting() ? notice() : ''}
             </p>

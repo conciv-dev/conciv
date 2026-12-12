@@ -1,6 +1,7 @@
 import {For, onCleanup, onMount, Show, splitProps, type Accessor, type JSX, type ParentProps} from 'solid-js'
 import {disableTextSelection} from '@zag-js/dom-query'
 import {FloatingPanel} from '@conciv/ui-kit-system'
+import {PANEL_ROOT} from '../../lib/classes.js'
 import {remToPx, type LauncherLayout} from '../launcher/layout.js'
 import type {TriggerEdge} from '../launcher/geometry.js'
 import type {DockHost} from './dock.js'
@@ -11,14 +12,14 @@ import type {Axis, PanelSize} from './size.js'
 import {BandFilter, bandFilter, type Band} from './band.js'
 import {shadowReach} from './bend.js'
 
-const PANEL_BASE = 'fixed flex flex-col color-base font-normal text-sm leading-normal font-sans [container-type:size]'
+const PANEL_BASE = `fixed flex flex-col font-normal ${PANEL_ROOT}`
 const PANEL_CARD = 'bg-secondary border border-base rounded-xl shadow-lg'
-const PANEL_DRAWER = 'bg-secondary border-base shadow-lg rounded-none'
-const PANEL_DOCKED: Record<TriggerEdge, string> = {
-  left: `${PANEL_DRAWER} border-e`,
-  right: `${PANEL_DRAWER} border-s`,
-  top: `${PANEL_DRAWER} border-b`,
-  bottom: `${PANEL_DRAWER} border-t`,
+const PANEL_DOCKED = 'bg-secondary border-base shadow-lg rounded-none'
+const PANEL_DOCKED_AT: Record<TriggerEdge, string> = {
+  left: `${PANEL_DOCKED} border-e`,
+  right: `${PANEL_DOCKED} border-s`,
+  top: `${PANEL_DOCKED} border-b`,
+  bottom: `${PANEL_DOCKED} border-t`,
 }
 const PANEL_SAFE_AREA =
   '[padding:env(safe-area-inset-top)_env(safe-area-inset-right)_env(safe-area-inset-bottom)_env(safe-area-inset-left)]'
@@ -26,22 +27,25 @@ const PANEL_FILL = `bg-secondary inset-0 w-full h-full rounded-none ${PANEL_SAFE
 const PANEL_SHEET = `inset-x-0 bottom-0 w-full origin-bottom bg-secondary border-t border-base shadow-lg rounded-t-xl rounded-b-none ${PANEL_SAFE_AREA}`
 const PANEL_TRANSITION =
   'transition-[opacity,visibility,transform] duration-[200ms,0s,240ms] ease-[var(--ease-out),linear,var(--ease-expo)]'
-const PANEL_OPEN = `pointer-events-auto visible ${PANEL_TRANSITION} opacity-100 transform-none starting:opacity-0 starting:[transform:translateY(8px)_scale(0.98)]`
-const PANEL_CLOSING = `pointer-events-none invisible ${PANEL_TRANSITION} delay-[0s,240ms,0s] opacity-0 [transform:translateY(8px)_scale(0.98)]`
+const PANEL_SHOWN =
+  'pointer-events-auto visible opacity-100 transform-none starting:opacity-0 starting:[transform:translateY(8px)_scale(0.98)]'
+const PANEL_OPEN = `${PANEL_SHOWN} ${PANEL_TRANSITION}`
+const PANEL_HIDDEN = 'pointer-events-none invisible opacity-0 [transform:translateY(8px)_scale(0.98)]'
+const PANEL_CLOSING = `${PANEL_HIDDEN} ${PANEL_TRANSITION} delay-[0s,240ms,0s]`
 const PANEL_DOCKED_OPEN = 'pointer-events-auto visible'
 const PANEL_DOCKED_CLOSED = 'pointer-events-none invisible'
 
 const RULER =
   'absolute pointer-events-none bg-active color-base transition-[width,height,background-color] duration-200 ease-out motion-reduce:transition-none'
 const RULER_X =
-  'inset-inline-0 h-1.25 [mask-image:repeating-linear-gradient(90deg,black_0_1px,transparent_1px_60px),repeating-linear-gradient(90deg,black_0_1px,transparent_1px_12px)] [mask-size:100%_100%,100%_50%] [mask-repeat:no-repeat] [mask-position:0_0] [&[data-axis=s]]:[mask-position:0_0,0_100%]'
+  'inset-inline-0 h-1.25 [mask-image:repeating-linear-gradient(90deg,black_0_1px,transparent_1px_60px),repeating-linear-gradient(90deg,black_0_1px,transparent_1px_12px)] [mask-size:100%_100%,100%_50%] [mask-repeat:no-repeat]'
 const RULER_Y =
-  'inset-block-0 w-1 z-panel-side-ruler [mask-image:repeating-linear-gradient(180deg,black_0_1px,transparent_1px_60px),repeating-linear-gradient(180deg,black_0_1px,transparent_1px_12px)] [mask-size:100%_100%,50%_100%] [mask-repeat:no-repeat] [mask-position:0_0] [&[data-axis=e]]:[mask-position:0_0,100%_0]'
+  'inset-block-0 w-1 z-panel-side-ruler [mask-image:repeating-linear-gradient(180deg,black_0_1px,transparent_1px_60px),repeating-linear-gradient(180deg,black_0_1px,transparent_1px_12px)] [mask-size:100%_100%,50%_100%] [mask-repeat:no-repeat]'
 const RULER_AT: Record<RulerAxis, string> = {
-  n: `top-0 ${RULER_X} [[data-conciv-panel]:has([data-part=resize-trigger][data-axis*=n]:is(:hover,:focus-visible,:active))_&[data-axis=n]]:bg-current [[data-conciv-panel]:has([data-part=resize-trigger][data-axis*=n]:is(:hover,:focus-visible,:active))_&[data-axis=n]]:h-2.5`,
-  s: `bottom-0 ${RULER_X} [[data-conciv-panel]:has([data-part=resize-trigger][data-axis*=s]:is(:hover,:focus-visible,:active))_&[data-axis=s]]:bg-current [[data-conciv-panel]:has([data-part=resize-trigger][data-axis*=s]:is(:hover,:focus-visible,:active))_&[data-axis=s]]:h-2.5`,
-  w: `left-0 ${RULER_Y} [[data-conciv-panel]:has([data-part=resize-trigger][data-axis*=w]:is(:hover,:focus-visible,:active))_&[data-axis=w]]:bg-current [[data-conciv-panel]:has([data-part=resize-trigger][data-axis*=w]:is(:hover,:focus-visible,:active))_&[data-axis=w]]:w-2.5`,
-  e: `right-0 ${RULER_Y} [[data-conciv-panel]:has([data-part=resize-trigger][data-axis*=e]:is(:hover,:focus-visible,:active))_&[data-axis=e]]:bg-current [[data-conciv-panel]:has([data-part=resize-trigger][data-axis*=e]:is(:hover,:focus-visible,:active))_&[data-axis=e]]:w-2.5`,
+  n: `top-0 ${RULER_X} [mask-position:0_0] [[data-conciv-panel]:has([data-part=resize-trigger][data-axis*=n]:is(:hover,:focus-visible,:active))_&]:bg-current [[data-conciv-panel]:has([data-part=resize-trigger][data-axis*=n]:is(:hover,:focus-visible,:active))_&]:h-2.5`,
+  s: `bottom-0 ${RULER_X} [mask-position:0_0,0_100%] [[data-conciv-panel]:has([data-part=resize-trigger][data-axis*=s]:is(:hover,:focus-visible,:active))_&]:bg-current [[data-conciv-panel]:has([data-part=resize-trigger][data-axis*=s]:is(:hover,:focus-visible,:active))_&]:h-2.5`,
+  w: `left-0 ${RULER_Y} [mask-position:0_0] [[data-conciv-panel]:has([data-part=resize-trigger][data-axis*=w]:is(:hover,:focus-visible,:active))_&]:bg-current [[data-conciv-panel]:has([data-part=resize-trigger][data-axis*=w]:is(:hover,:focus-visible,:active))_&]:w-2.5`,
+  e: `right-0 ${RULER_Y} [mask-position:0_0,100%_0] [[data-conciv-panel]:has([data-part=resize-trigger][data-axis*=e]:is(:hover,:focus-visible,:active))_&]:bg-current [[data-conciv-panel]:has([data-part=resize-trigger][data-axis*=e]:is(:hover,:focus-visible,:active))_&]:w-2.5`,
 }
 const RESIZE = 'absolute touch-none focus-visible:outline-none'
 const RESIZE_AT: Record<Axis, string> = {
@@ -90,19 +94,22 @@ function readOrigin(side: Side): string {
 function lookClass(options: {look: PanelLook; docked: TriggerEdge | null}): string {
   if (options.look === 'fill') return PANEL_FILL
   if (options.look === 'sheet') return PANEL_SHEET
-  return options.docked ? PANEL_DOCKED[options.docked] : PANEL_CARD
+  return options.docked ? PANEL_DOCKED_AT[options.docked] : PANEL_CARD
 }
 
-function shownClass(options: {look: PanelLook; open: boolean; docked: TriggerEdge | null}): string {
+type PanelClassOptions = {look: PanelLook; open: boolean; docked: TriggerEdge | null; resizing: boolean}
+
+function shownClass(options: PanelClassOptions): string {
   if (options.look === 'float' && options.docked) return options.open ? PANEL_DOCKED_OPEN : PANEL_DOCKED_CLOSED
+  if (options.resizing) return options.open ? PANEL_SHOWN : PANEL_HIDDEN
   return options.open ? PANEL_OPEN : PANEL_CLOSING
 }
 
-export function panelClass(options: {look: PanelLook; open: boolean; docked: TriggerEdge | null}): string {
+export function panelClass(options: PanelClassOptions): string {
   return `${PANEL_BASE} ${lookClass(options)} ${shownClass(options)}`
 }
 
-function placeStyle(options: {place: PanelPlace; look: PanelLook}): JSX.CSSProperties | undefined {
+export function panelStyle(options: {place: PanelPlace; look: PanelLook}): JSX.CSSProperties | undefined {
   const {place, look} = options
   if (look === 'fill') return undefined
   const {launcher, panel} = place.boxes()
@@ -118,11 +125,6 @@ function placeStyle(options: {place: PanelPlace; look: PanelLook}): JSX.CSSPrope
     ...(edge ? {'padding-bottom': `${footPad({edge, rem: remToPx(1)})}px`} : {'transform-origin': readOrigin(side)}),
     ...(place.band.shown(edge) ? {filter: bandFilter('panel')} : {}),
   }
-}
-
-export function panelStyle(options: {place: PanelPlace; look: PanelLook}): JSX.CSSProperties | undefined {
-  const style = placeStyle(options)
-  return options.place.size.resizing() ? {...style, transition: 'none'} : style
 }
 
 function isRulerAxis(axis: Axis): axis is RulerAxis {

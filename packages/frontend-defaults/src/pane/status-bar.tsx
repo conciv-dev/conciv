@@ -53,8 +53,11 @@ const DIFF_ADDS = 'cap-text color-success'
 const DIFF_DELS = 'cap-text color-error'
 const VIEW_GROUP = 'flex-1 flex flex-col min-w-0'
 const VIEW_SCROLL = 'flex flex-1 justify-end min-w-0'
-const VIEW_VIEWPORT =
-  'flex min-w-0 scroll-px-6 scrollbar-hidden [--fade-start:0rem] [--fade-end:0rem] [&[data-overflow-x]:not([data-at-left])]:[--fade-start:1.5rem] [&[data-overflow-x]:not([data-at-right])]:[--fade-end:1.5rem] [&[data-overflow-x]]:[mask-image:linear-gradient(to_right,transparent,black_var(--fade-start),black_calc(100%_-_var(--fade-end)),transparent)]'
+const VIEW_FADE_EDGES =
+  '[--fade-start:0rem] [--fade-end:0rem] [&[data-overflow-x]:not([data-at-left])]:[--fade-start:1.5rem] [&[data-overflow-x]:not([data-at-right])]:[--fade-end:1.5rem]'
+const VIEW_FADE_MASK =
+  '[&[data-overflow-x]]:[mask-image:linear-gradient(to_right,transparent,black_var(--fade-start),black_calc(100%_-_var(--fade-end)),transparent)]'
+const VIEW_VIEWPORT = `flex min-w-0 scroll-px-6 scrollbar-hidden ${VIEW_FADE_EDGES} ${VIEW_FADE_MASK}`
 const VIEW_CONTENT = 'flex'
 const VIEW_LIST = 'relative flex items-stretch'
 const VIEW_TAB =

@@ -5,16 +5,15 @@ import FoldVertical from 'lucide-solid/icons/fold-vertical'
 import SquarePen from 'lucide-solid/icons/square-pen'
 import {GrabPicker} from '@conciv/frontend-plugin-api/grab'
 import {usePluginHost} from '@internal/frontend-app-api/plugin/host'
-import {useReportFailure} from '../shell/notice-context.js'
 import {Menu, TooltipIconButtonSlot} from '@conciv/ui-kit-system'
 import Plug from 'lucide-solid/icons/plug'
+import {ACTION_ICON, ICON} from '../lib/classes.js'
+import {useReportFailure} from '../shell/notice-context.js'
 import {useHubConnections} from './hub-connections.js'
 
 const MENU_LABEL = 'Connect agents'
 const ACTION_BUTTON =
   'size-8 rounded-pill shrink-0 not-disabled:aria-busy:opacity-60 not-disabled:aria-busy:cursor-progress'
-const ACTION_ICON = 'size-5 block'
-const MENU_ICON = 'size-4 block'
 
 function ConnectAgentsMenu(props: {class: string}): JSX.Element {
   const hub = useHubConnections()
@@ -44,7 +43,7 @@ function ConnectAgentsMenu(props: {class: string}): JSX.Element {
                       disabled={hub.busy(install.harnessId)}
                       onSelect={() => hub.connect(install)}
                     >
-                      <Plug class={MENU_ICON} aria-hidden="true" />
+                      <Plug class={ICON} aria-hidden="true" />
                       Connect {install.name}
                     </Menu.Item>
                   )}
@@ -60,7 +59,7 @@ function ConnectAgentsMenu(props: {class: string}): JSX.Element {
               disabled={hub.busy(install.harnessId)}
               onSelect={() => hub.connect(install)}
             >
-              <Plug class={MENU_ICON} aria-hidden="true" />
+              <Plug class={ICON} aria-hidden="true" />
             </Action.ActionMenuItem>
           )}
         </For>

@@ -14,7 +14,7 @@ import {readPromptPresentation} from './comment-note'
 
 const FRAME =
   'group relative flex flex-1 flex-col gap-0.5 min-w-0 p-3 rounded-sm border border-base bg-hover text-xs color-base'
-const HEADING = 'block truncate text-xs color-base'
+const HEADING = 'block truncate'
 const META = 'flex items-center gap-1 min-w-0 text-xs color-faint'
 
 function isNoteIconName(name: string): name is IconName {

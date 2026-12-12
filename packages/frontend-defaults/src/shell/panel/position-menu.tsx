@@ -8,10 +8,10 @@ import PanelsTopLeft from 'lucide-solid/icons/panels-top-left'
 import PictureInPicture2 from 'lucide-solid/icons/picture-in-picture-2'
 import {Button, Menu, TooltipIconButtonSlot} from '@conciv/ui-kit-system'
 import {z} from 'zod'
+import {ICON, ICON_STROKE} from '../../lib/classes.js'
 import type {PanelPlace} from './place.js'
 
 const MENU_LABEL = 'Panel position'
-const ICON_STROKE = 1.75
 
 const PositionSchema = z.enum(['float', 'top', 'bottom', 'left', 'right'])
 type Position = z.infer<typeof PositionSchema>
@@ -46,7 +46,7 @@ export function PositionMenu(props: {place: PanelPlace; class: string}): JSX.Ele
           <Menu.Trigger
             asChild={(menuProps) => (
               <Button {...triggerProps(menuProps())} variant="plain" size="none">
-                <PanelsTopLeft class="size-4 block" strokeWidth={1.75} aria-hidden="true" />
+                <PanelsTopLeft class={ICON} strokeWidth={ICON_STROKE} aria-hidden="true" />
               </Button>
             )}
           />

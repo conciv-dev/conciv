@@ -3,16 +3,16 @@ import {z} from 'zod'
 import {useFloatingPanel, type FloatingPanelAxis} from '@conciv/ui-kit-system'
 import {clamp} from 'es-toolkit'
 import {GUTTER, isSideEdge, stackRoom, type TriggerEdge} from '../launcher/geometry.js'
-import {DOCK_MAX_FRACTION, type DockHost} from './dock.js'
-import {
-  CARD_HEIGHT_INSET_REM,
-  PANEL_DEFAULT_HEIGHT,
-  PANEL_DEFAULT_VIEWPORT_SHARE,
-  PANEL_DEFAULT_WIDTH,
-  PANEL_MIN_REM,
-} from './geometry.js'
 import type {Kept} from '../launcher/kept.js'
 import {remToPx, viewportHeight, type LauncherLayout, type Size} from '../launcher/layout.js'
+import {DOCK_MAX_FRACTION, type DockHost} from './dock.js'
+import {
+  CARD_DEFAULT_HEIGHT_PX,
+  CARD_DEFAULT_VIEWPORT_SHARE,
+  CARD_DEFAULT_WIDTH_PX,
+  CARD_HEIGHT_INSET_REM,
+  CARD_MIN_REM,
+} from './geometry.js'
 import type {Boxes} from '../launcher/boxes.js'
 
 export const SHEET_DEFAULT = 0.7
@@ -29,7 +29,7 @@ const HALF_PIXEL = 0.5
 export type Axis = FloatingPanelAxis
 
 export function panelMinSize(rem: number): Size {
-  return {width: PANEL_MIN_REM * rem, height: PANEL_MIN_REM * rem}
+  return {width: CARD_MIN_REM * rem, height: CARD_MIN_REM * rem}
 }
 
 export function sheetHeight(options: {viewport: Size; share: number; rem: number}): number {
@@ -45,10 +45,10 @@ function panelMin(): Size {
 export function panelDefault(): Size {
   const height = viewportHeight()
   return {
-    width: PANEL_DEFAULT_WIDTH,
+    width: CARD_DEFAULT_WIDTH_PX,
     height: Math.min(
-      PANEL_DEFAULT_HEIGHT,
-      height * PANEL_DEFAULT_VIEWPORT_SHARE,
+      CARD_DEFAULT_HEIGHT_PX,
+      height * CARD_DEFAULT_VIEWPORT_SHARE,
       height - remToPx(CARD_HEIGHT_INSET_REM),
     ),
   }

@@ -8,7 +8,7 @@ import {useHubConnections} from './hub-connections.js'
 
 const ROW = 'contents'
 const CHIP = 'inline-flex items-center pad-optical-1.5 select-none rounded-pill bg-hover color-muted'
-const AGENT = 'inline-flex items-center gap-$optical-py rounded-pill focus-visible:outline-focus'
+const AGENT = 'inline-flex items-center gap-[var(--optical-py)] rounded-pill focus-visible:outline-focus'
 const AGENT_ICON = 'inline-flex items-center justify-center'
 const ACTING_ICON = `${AGENT_ICON} anim-pulse`
 const PENDING_ICON = `${AGENT_ICON} icon-line`
@@ -117,7 +117,7 @@ function PendingChip(props: {label: string}): JSX.Element {
   return (
     <span class={CHIP} role="status" aria-live="polite">
       <span class={PENDING_ICON} aria-hidden="true">
-        <SpinningRing class="[--size:0.75rem] [--thickness:0.125rem]" />
+        <SpinningRing size="small" />
       </span>
       <span class="text-cap-box">{props.label}</span>
     </span>

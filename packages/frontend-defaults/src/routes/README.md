@@ -30,7 +30,7 @@ A route file holds the route's config (search, `beforeLoad`, loader, `onEnter`).
 - `/panel/$sessionId/settings/plugins/$page` (`panel._authed.$sessionId.settings.plugins.$page.tsx`): a plugin's own settings page (`PluginSettingsPages`, `runtime/plugin/settings-page-view.tsx`)
 - `/quick` (`quick.tsx`): quick terminal layer, search `quickSearchSchema` (`lib/quick-search-schemas.ts`): `panes`, `focus` and `from`, the router's own `href` of the location the terminal was opened from (a same-origin path, else dropped), retained across the terminal's own navigations (`retainSearchParams`)
 - `/pip/$sessionId` (`pip.$sessionId.tsx`): `PipSession`, renders the session into a popup window
-- `panel.tsx`: the panel height follows the viewport, at most 750 px (`PANEL_DEFAULT_HEIGHT_PX`)
+- `panel.tsx`: the panel height follows the viewport, at most 750 px (`CARD_DEFAULT_HEIGHT_PX`)
 
 ## Invariants
 

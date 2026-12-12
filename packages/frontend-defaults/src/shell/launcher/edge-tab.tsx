@@ -2,6 +2,7 @@ import {Match, Show, Switch, type JSX} from 'solid-js'
 import ChevronRight from 'lucide-solid/icons/chevron-right'
 import LoaderCircle from 'lucide-solid/icons/loader-circle'
 import TriangleAlert from 'lucide-solid/icons/triangle-alert'
+import {COUNT_BADGE, REVEAL_MOTION} from '../../lib/classes.js'
 import type {TriggerEdge} from './geometry.js'
 
 export const LOCKED_LABEL = 'Unauthorized. Authorize conciv'
@@ -26,8 +27,7 @@ const EDGE_CHEVRON: Record<TriggerEdge, string> = {
   bottom: 'size-3 -rotate-90',
 }
 const EDGE_SPINNER = 'size-3 anim-spin'
-const EDGE_COUNT =
-  'inline-flex min-w-4.5 items-center justify-center rounded-pill bg-base color-primary pad-optical-1 font-sans text-xs leading-none font-semibold tabular-nums'
+const EDGE_COUNT = `${COUNT_BADGE} min-w-4.5 bg-base color-primary pad-optical-1 font-sans`
 const EDGE_LOCK_TRACK =
   'grid place-items-center transition-[grid-template-rows,grid-template-columns,opacity] duration-[240ms,240ms,120ms] ease-[var(--ease-expo),var(--ease-expo),var(--ease-out)] motion-reduce:transition-none'
 const EDGE_LOCK_SHOWN = `${EDGE_LOCK_TRACK} grid-rows-[1fr] grid-cols-[1fr] opacity-100`
@@ -44,8 +44,7 @@ const EDGE_LABEL =
   'absolute inset-y-0 flex w-max min-w-full items-center justify-center font-sans text-xs rounded-lg bg-primary pointer-events-none media-mouse:group-hover:bg-primary-hover media-mouse:group-hover:shadow-lg group-focus-visible:shadow-lg group-focus-visible:outline-focus group-focus-visible:outline-offset-2'
 const EDGE_LABEL_AT: Record<EdgeLabelGrowth, string> = {right: 'left-0', left: 'right-0'}
 const EDGE_LABEL_GLYPH = 'icon-line flex shrink-0 items-center justify-center'
-const EDGE_LABEL_MOTION =
-  'grid grid-cols-[0fr] transition-[grid-template-columns] duration-240 ease-expo media-mouse:group-hover:grid-cols-[1fr] group-focus-visible:grid-cols-[1fr] motion-reduce:transition-none'
+const EDGE_LABEL_MOTION = `grid grid-cols-[0fr] transition-[grid-template-columns] ${REVEAL_MOTION} media-mouse:group-hover:grid-cols-[1fr] group-focus-visible:grid-cols-[1fr] motion-reduce:transition-none`
 const EDGE_LABEL_CELL = 'min-w-0 overflow-hidden'
 const EDGE_LABEL_PAD = 'block pad-optical-0 font-medium'
 const EDGE_LABEL_TEXT = 'cap-text whitespace-nowrap'

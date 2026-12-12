@@ -38,7 +38,7 @@ export function PaneProvider(props: {
   })
 
   const value: PaneContextValue = {
-    chatEntrance: () => '',
+    chatEntering: () => false,
     attachments: makePendingAttachmentQueue(),
     newSession: () => {
       if (props.onNewSession) {

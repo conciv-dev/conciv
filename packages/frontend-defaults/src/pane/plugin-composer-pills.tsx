@@ -1,5 +1,5 @@
 import {useLog} from '@conciv/frontend-plugin-api/host'
-import {createMemo, For, Match, Show, Suspense, Switch, untrack, type JSX} from 'solid-js'
+import {createMemo, For, Match, Show, Suspense, Switch, splitProps, untrack, type JSX} from 'solid-js'
 import {
   ComposerPill,
   type ComposerPillMenuProps,
@@ -62,38 +62,14 @@ function PluginPill(props: {plugin: string; pill: ComposerPill; input: ComposerP
     <Show when={view()}>
       {(current) => (
         <span class={SLOT}>
-          <Switch
-            fallback={
-              <Button
-                variant="outline"
-                size="none"
-                class={PILL}
-                aria-label={current().title}
-                onClick={() => run(() => current().run?.())}
-              >
-                <PillContent view={current()} />
-              </Button>
-            }
-          >
+          <Switch fallback={<PillButton view={current()} onClick={() => run(() => current().run?.())} />}>
             <Match when={props.pill.menu}>
               {(menu) => <MenuPill view={current()} menu={menu()} input={props.input} />}
             </Match>
             <Match when={current().rows}>
               {(rows) => (
                 <Menu.Root lazyMount unmountOnExit positioning={PLACEMENT}>
-                  <Menu.Trigger
-                    asChild={(triggerProps) => (
-                      <Button
-                        {...triggerProps()}
-                        variant="outline"
-                        size="none"
-                        class={PILL}
-                        aria-label={current().title}
-                      >
-                        <PillContent view={current()} />
-                      </Button>
-                    )}
-                  />
+                  <Menu.Trigger asChild={(triggerProps) => <PillButton {...triggerProps()} view={current()} />} />
                   <Menu.Positioner>
                     <Menu.Content class={MENU} aria-label={current().title ?? current().label}>
                       <Menu.ItemGroup>
@@ -144,13 +120,7 @@ function MenuPill(props: {
 
   return (
     <Popover.RootProvider value={popover} lazyMount unmountOnExit>
-      <Popover.Trigger
-        asChild={(triggerProps) => (
-          <Button {...triggerProps()} variant="outline" size="none" class={PILL} aria-label={props.view.title}>
-            <PillContent view={props.view} />
-          </Button>
-        )}
-      />
+      <Popover.Trigger asChild={(triggerProps) => <PillButton {...triggerProps()} view={props.view} />} />
       <Popover.Positioner>
         <Popover.Content class={PANEL}>
           <Popover.Title class={HEADING}>
@@ -174,6 +144,15 @@ function MenuPill(props: {
         </Popover.Content>
       </Popover.Positioner>
     </Popover.RootProvider>
+  )
+}
+
+function PillButton(props: JSX.ButtonHTMLAttributes<HTMLButtonElement> & {view: ComposerPillView}): JSX.Element {
+  const [local, rest] = splitProps(props, ['view'])
+  return (
+    <Button {...rest} variant="outline" size="none" class={PILL} aria-label={local.view.title}>
+      <PillContent view={local.view} />
+    </Button>
   )
 }
 

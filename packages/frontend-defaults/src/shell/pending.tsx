@@ -1,7 +1,7 @@
 import {Show, type JSX} from 'solid-js'
 import {useRouteContext} from '@tanstack/solid-router'
 import {Loader} from '@conciv/ui-kit-system'
-import {SKELETON} from './skeleton-classes.js'
+import {SKELETON} from '../lib/classes.js'
 
 const PENDING_PANE_LABEL = 'Loading conciv'
 const ACTION_SKELETON = `${SKELETON} size-8.5 rounded-pill`

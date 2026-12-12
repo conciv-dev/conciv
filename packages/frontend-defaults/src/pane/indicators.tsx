@@ -5,7 +5,7 @@ import FoldVertical from 'lucide-solid/icons/fold-vertical'
 import Square from 'lucide-solid/icons/square'
 import Info from 'lucide-solid/icons/info'
 import {Button, Progress} from '@conciv/ui-kit-system'
-import {SKELETON_PULSE} from '../shell/skeleton-classes.js'
+import {ERROR_ROW, SKELETON_PULSE} from '../lib/classes.js'
 
 const DIVIDER =
   'self-stretch flex items-center gap-2.5 px-0.5 anim-rise-quick before:content-empty before:flex-1 before:h-0 before:border-t before:border-solid before:border-base after:content-empty after:flex-1 after:h-0 after:border-t after:border-solid after:border-base'
@@ -14,7 +14,7 @@ const DEFERRED = 'anim-rise-quick animate-delay-200 animate-fill-mode-backwards'
 const SKELETON_BUBBLE = `rounded-lg bg-active ${SKELETON_PULSE} h-9`
 const EARLIER_OVERLAY = 'absolute inset-inline-0 top-0 z-earlier-messages flex flex-col gap-2 py-2.5'
 const SPIN = 'origin-center animate-spin animate-duration-850 motion-reduce:animate-none'
-const EARLIER_FAILED = 'flex items-center gap-2 color-error text-xs leading-inherit'
+const EARLIER_FAILED = `${ERROR_ROW} leading-inherit`
 
 type DividerKind = 'new' | 'compact' | 'stopped'
 
@@ -51,9 +51,14 @@ export function Notice(props: {label: string}): JSX.Element {
   )
 }
 
-export function SpinningRing(props: {class: string}): JSX.Element {
+const RING_SIZE = {
+  small: '[--size:0.75rem] [--thickness:0.125rem]',
+  large: '[--size:1.375rem] [--thickness:0.15625rem]',
+}
+
+export function SpinningRing(props: {size: keyof typeof RING_SIZE}): JSX.Element {
   return (
-    <Progress.Root value={25} class={`block ${props.class}`} aria-hidden="true">
+    <Progress.Root value={25} class={`block ${RING_SIZE[props.size]}`} aria-hidden="true">
       <Progress.Circle class={SPIN}>
         <Progress.CircleTrack class="stroke-current color-faint" />
         <Progress.CircleRange class="stroke-cap-round stroke-primary" />
@@ -69,7 +74,7 @@ export function CompactSpinner(): JSX.Element {
       role="status"
       aria-label="Compacting context…"
     >
-      <SpinningRing class="[--size:1.375rem] [--thickness:0.15625rem]" />
+      <SpinningRing size="large" />
     </div>
   )
 }
@@ -84,20 +89,17 @@ export function ConversationSkeleton(props: {label?: string}): JSX.Element {
   )
 }
 
-export function EarlierMessages(props: {
-  loading: boolean
-  failed: boolean
-  onRetry: () => void
-  class: string
-}): JSX.Element {
+export type EarlierStatus = 'idle' | 'loading' | 'failed'
+
+export function EarlierMessages(props: {status: EarlierStatus; onRetry: () => void; class: string}): JSX.Element {
   return (
     <>
-      <Show when={props.loading}>
+      <Show when={props.status === 'loading'}>
         <div class={`${EARLIER_OVERLAY} ${DEFERRED} ${props.class}`}>
           <ConversationSkeleton label="Loading earlier messages" />
         </div>
       </Show>
-      <Show when={props.failed}>
+      <Show when={props.status === 'failed'}>
         <div class={`${EARLIER_OVERLAY} ${props.class}`}>
           <div class={EARLIER_FAILED} role="alert">
             <span class="flex-1 text-cap-box">Couldn’t load earlier messages.</span>

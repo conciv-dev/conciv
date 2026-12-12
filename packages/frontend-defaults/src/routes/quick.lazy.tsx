@@ -9,6 +9,7 @@ import Columns2 from 'lucide-solid/icons/columns-2'
 import PictureInPicture2 from 'lucide-solid/icons/picture-in-picture-2'
 import X from 'lucide-solid/icons/x'
 import {useAppData, useConnectionGeneration, usePreferences, useSuppressed} from '../app/context.js'
+import {ACTION_ICON, PANE_ACTION} from '../lib/classes.js'
 import {toRawHotkey} from '../lib/hotkey.js'
 import {PaneProvider} from '../app/pane-provider.js'
 import {useStartFailed} from '../app/start-session.js'
@@ -26,9 +27,8 @@ import {PluginSession} from '../shell/plugin-surfaces.js'
 
 const SHELL =
   'text-xs color-base leading-normal font-normal font-sans border-b border-base rounded-b-xl bg-raised flex flex-col pointer-events-auto transition-transform duration-300 ease-expo shadow-lg left-0 right-0 top-0 fixed backdrop-blur-20 backdrop-saturate-140 after:bg-[linear-gradient(90deg,transparent,var(--chat-accent),transparent)] after:opacity-55 after:h-px after:content-empty after:inset-x-0 after:absolute after:-bottom-px translate-y-0 starting:-translate-y-full'
-const HEADER_ACTION = 'text-xl leading-inherit size-8 rounded-sm'
-const HEADER_ICON = 'size-5 block'
-const PANE_ACTION = 'text-xs leading-3.5 pad-optical-1.75 svg:icon-line rounded-lg'
+const HEADER_ACTION = 'size-8 rounded-sm'
+const QUICK_PANE_ACTION = `${PANE_ACTION} pad-optical-1.75`
 const PANE = 'flex flex-1 flex-col min-h-0 min-w-55 transition-opacity duration-160 ease-out relative'
 const PANE_FOCUSED = `${PANE} before:content-empty before:absolute before:inset-x-0 before:top-0 before:h-0.5 before:bg-primary before:opacity-90`
 const PANE_DIMMED = `${PANE} opacity-62`
@@ -73,7 +73,7 @@ function PopOutLink(props: {sessionId: string}): JSX.Element {
     <TooltipIconButtonSlot tooltip="Pop out to a window" size="none" class={HEADER_ACTION}>
       {(triggerProps) => (
         <Link {...popOut.link()} {...triggerProps({onClick: popOut.click})}>
-          <PictureInPicture2 class={HEADER_ICON} aria-hidden="true" />
+          <PictureInPicture2 class={ACTION_ICON} aria-hidden="true" />
         </Link>
       )}
     </TooltipIconButtonSlot>
@@ -106,12 +106,12 @@ function QuickTerminalHeader(props: {
         class={HEADER_ACTION}
         onClick={props.onSplit}
       >
-        <Columns2 class={HEADER_ICON} aria-hidden="true" />
+        <Columns2 class={ACTION_ICON} aria-hidden="true" />
       </TooltipIconButton>
       <TooltipIconButtonSlot tooltip="Close quick terminal" size="none" class={HEADER_ACTION}>
         {(triggerProps) => (
           <Link {...props.exit} {...triggerProps()}>
-            <ChevronUp class="size-1em block" aria-hidden="true" />
+            <ChevronUp class={ACTION_ICON} aria-hidden="true" />
           </Link>
         )}
       </TooltipIconButtonSlot>
@@ -294,11 +294,11 @@ function QuickLayer(): JSX.Element {
                         <PaneUsage sessionId={id} />
                       </Suspense>
                       <span class="flex-1" />
-                      <RefreshButton class={PANE_ACTION} />
+                      <RefreshButton class={QUICK_PANE_ACTION} />
                       <TooltipIconButton
                         tooltip="Close pane"
                         size="none"
-                        class={PANE_ACTION}
+                        class={QUICK_PANE_ACTION}
                         onClick={(e) => {
                           e.stopPropagation()
                           closePane(index())

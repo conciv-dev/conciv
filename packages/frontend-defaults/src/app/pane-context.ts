@@ -9,7 +9,7 @@ type PendingAttachmentQueue = {
 }
 
 export type PaneContextValue = {
-  chatEntrance: Accessor<string>
+  chatEntering: Accessor<boolean>
   attachments: PendingAttachmentQueue
   newSession: () => void
   replaceSession: (sessionId: string) => Promise<void>

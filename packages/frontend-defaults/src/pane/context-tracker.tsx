@@ -1,6 +1,7 @@
 import {Show, type JSX} from 'solid-js'
 import {HoverCard} from '@conciv/ui-kit-chat'
 import {contextUsedTokens, type UsageSnapshot} from '@conciv/types/usage-types'
+import {MICRO_LABEL} from '../lib/classes.js'
 
 const pct = new Intl.NumberFormat('en-US', {style: 'percent', maximumFractionDigits: 1})
 const compact = new Intl.NumberFormat('en-US', {notation: 'compact'})
@@ -64,6 +65,21 @@ function Ring(props: {percent: number}): JSX.Element {
   )
 }
 
+function UsageBar(props: {class: string; percent: number; label?: string}): JSX.Element {
+  return (
+    <div
+      class={props.class}
+      role="progressbar"
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={Math.round(props.percent * 100)}
+      aria-label={props.label}
+    >
+      <div class={BAR_FILL} style={{width: `${Math.min(100, props.percent * 100)}%`}} />
+    </div>
+  )
+}
+
 function UsageRow(props: {label: string; tokens?: number}): JSX.Element {
   return (
     <Show when={props.tokens}>
@@ -97,15 +113,7 @@ function ContextMeter(props: {percent?: number; used: number; max: number}): JSX
             {compact.format(props.used)} / {compact.format(props.max)}
           </span>
         </div>
-        <div
-          class={METER_TRACK}
-          role="progressbar"
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuenow={Math.round((props.percent ?? 0) * 100)}
-        >
-          <div class={BAR_FILL} style={{width: `${Math.min(100, (props.percent ?? 0) * 100)}%`}} />
-        </div>
+        <UsageBar class={METER_TRACK} percent={props.percent ?? 0} />
       </div>
     </Show>
   )
@@ -184,7 +192,6 @@ const SUMMARY_HEADLINE = 'font-mono text-xs leading-inherit color-muted flex ite
 const SUMMARY_BAR_TRACK = `${BAR_TRACK} h-1`
 const SUMMARY_SEPARATOR = 'border-t border-solid border-base'
 const SUMMARY_ROW = 'flex justify-between items-baseline gap-2 text-xs leading-inherit'
-const SUMMARY_LABEL = 'font-mono text-xs leading-inherit uppercase tracking-widest color-faint'
 const SUMMARY_VALUE = 'color-muted tabular-nums'
 const SUMMARY_COST_VALUE = 'color-base font-semibold tabular-nums'
 
@@ -192,7 +199,7 @@ function SummaryRow(props: {label: string; tokens?: number}): JSX.Element {
   return (
     <Show when={props.tokens}>
       <div class={SUMMARY_ROW}>
-        <span class={SUMMARY_LABEL}>{props.label}</span>
+        <span class={MICRO_LABEL}>{props.label}</span>
         <span class={SUMMARY_VALUE}>{compact.format(props.tokens ?? 0)}</span>
       </div>
     </Show>
@@ -213,16 +220,7 @@ export function ContextSummary(props: {usage: UsageSnapshot | null}): JSX.Elemen
               {compact.format(derived().used ?? 0)} / {compact.format(derived().maxTokens ?? 0)}
             </span>
           </div>
-          <div
-            class={SUMMARY_BAR_TRACK}
-            role="progressbar"
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={Math.round((derived().percent ?? 0) * 100)}
-            aria-label="Model context usage"
-          >
-            <div class={BAR_FILL} style={{width: `${Math.min(100, (derived().percent ?? 0) * 100)}%`}} />
-          </div>
+          <UsageBar class={SUMMARY_BAR_TRACK} percent={derived().percent ?? 0} label="Model context usage" />
         </Show>
         <SummaryRow label="Input" tokens={props.usage?.inputTokens} />
         <SummaryRow label="Output" tokens={props.usage?.outputTokens} />
@@ -231,7 +229,7 @@ export function ContextSummary(props: {usage: UsageSnapshot | null}): JSX.Elemen
         <Show when={props.usage?.totalCostUsd !== undefined}>
           <div class={SUMMARY_SEPARATOR} />
           <div class={SUMMARY_ROW}>
-            <span class={SUMMARY_LABEL}>Total cost</span>
+            <span class={MICRO_LABEL}>Total cost</span>
             <span class={SUMMARY_COST_VALUE}>{usd.format(props.usage?.totalCostUsd ?? 0)}</span>
           </div>
         </Show>

@@ -11,7 +11,8 @@ import {TONE} from '../lib/tone.js'
 
 const FOOTPRINT = 'w-11.5 h-7 shrink-0'
 const GROUP = 'absolute w-16 h-7 z-status-group'
-const BACKDROP = 'absolute -start-0.5 top-0 h-7 bg-secondary'
+const BACKDROP =
+  'absolute -start-0.5 top-0 h-7 bg-secondary [mask-image:linear-gradient(to_right,black_calc(100%_-_18px),transparent)]'
 const BACKDROP_FILL = 'block size-full bg-hover'
 const ITEM_BASE =
   'absolute start-0 top-0 inline-flex items-center justify-center size-7 p-0 rounded-sm border-none cursor-pointer trans-colors focus-ring'
@@ -35,7 +36,6 @@ const REST_DEPTH = 3
 const REST_SCALE = [1, 0.88, 0.76, 0.76]
 const REST_OPACITY = [1, 0.55, 0.3, 0]
 const BACKDROP_TAIL = 22
-const BACKDROP_MASK = 'linear-gradient(to right, black calc(100% - 18px), transparent)'
 const DWELL_MS = 220
 const FOLD_DELAY_MS = 160
 const PANEL = '[data-conciv-panel]'
@@ -228,7 +228,7 @@ function Group(props: {items: readonly TitlebarItem[]; ref: (element: HTMLDivEle
         <span
           ref={(element) => (backdrop = element)}
           class={BACKDROP}
-          style={{...backdropFrame(card.spread, count()), 'mask-image': BACKDROP_MASK}}
+          style={backdropFrame(card.spread, count())}
           aria-hidden="true"
         >
           <span class={BACKDROP_FILL} />

@@ -1,11 +1,11 @@
 import {Show, createUniqueId, type JSX} from 'solid-js'
 import {CONTEXT_OVERFLOW_CODE, SESSION_DELETED_CODE} from '@conciv/types/chat-event-types'
 import {Button} from '@conciv/ui-kit-system'
+import {ERROR_ROW} from '../lib/classes.js'
 import {errorFix, rpcErrorCode} from '../shell/rpc-error-message.js'
 
-const ERROR = 'flex gap-2 items-center color-error text-xs leading-inherit anim-rise-quick'
-const ACTION =
-  'gap-1.5 pad-optical-1.75 rounded-sm color-error font-semibold text-xs leading-5 shrink-0 hover:bg-error-soft'
+const ERROR = `${ERROR_ROW} leading-inherit anim-rise-quick`
+const ACTION = 'pad-optical-1.75 rounded-sm color-error font-semibold text-xs leading-5 shrink-0 hover:bg-error-soft'
 const CONTEXT_OVERFLOW_MESSAGE = 'This conversation is too long for the model. Compact it to keep going.'
 export const SESSION_DELETED_MESSAGE = 'This session was deleted, so your message was not sent.'
 

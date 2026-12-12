@@ -24,6 +24,7 @@ import {PaneAlert} from '../pane/pane-alert.js'
 import {SessionPillPending, UsagePending} from './pending.js'
 import {useNotices} from './notice-context.js'
 import {usePopOut} from './pop-out.js'
+import {ICON, ICON_STROKE, MICRO_LABEL} from '../lib/classes.js'
 import {Link} from '../lib/link.js'
 import {useSettingsExitLink, useSettingsReturnView} from '../lib/view-link.js'
 import {useStartSession} from '../app/start-session.js'
@@ -41,12 +42,9 @@ const ROW_FAILED = 'Couldn’t load this session'
 const PRESSED = 'aria-expanded:bg-active aria-expanded:color-base'
 const CURRENT = 'aria-current:bg-active aria-current:color-base'
 const RAIL_MENU_CONTENT = 'p-2 w-72 optical-inset-1.25 cursor-auto'
-const RAIL_MENU_LABEL =
-  'font-mono text-xs leading-inherit uppercase tracking-widest color-faint block px-optical-inset py-0.5'
+const RAIL_MENU_LABEL = `${MICRO_LABEL} block px-optical-inset py-0.5`
 const RAIL_MENU_SEPARATOR = 'w-full border-base'
 const RAIL_MENU_SEPARATOR_ROW = 'py-0.5'
-const TOOLBAR_ICON = 'size-4 block'
-const TOOLBAR_ICON_STROKE = 1.75
 const RAIL_MENU_ROW =
   'inline-flex items-center w-full pad-optical-2.25 rounded-sm border border-solid border-transparent bg-transparent text-sm leading-inherit text-start color-muted cursor-pointer focus-ring trans-press press-scale hover:bg-hover hover:color-base disabled:opacity-50 disabled:cursor-not-allowed'
 
@@ -82,7 +80,7 @@ function SettingsToggle(props: {sessionId: string}): JSX.Element {
     <TooltipIconButtonSlot tooltip="Settings" side="bottom" size="md" class={CURRENT}>
       {(triggerProps) => (
         <Link {...link()} {...triggerProps()} aria-current={exit() === undefined ? undefined : 'page'}>
-          <SlidersHorizontal class={TOOLBAR_ICON} strokeWidth={TOOLBAR_ICON_STROKE} aria-hidden="true" />
+          <SlidersHorizontal class={ICON} strokeWidth={ICON_STROKE} aria-hidden="true" />
         </Link>
       )}
     </TooltipIconButtonSlot>
@@ -132,13 +130,13 @@ function HistoryButtons(props: {
         disabled={!canGoBack()}
         onClick={() => router.history.back()}
       >
-        <ArrowLeft class={TOOLBAR_ICON} strokeWidth={TOOLBAR_ICON_STROKE} aria-hidden="true" />
+        <ArrowLeft class={ICON} strokeWidth={ICON_STROKE} aria-hidden="true" />
       </TooltipIconButton>
       <Show
         when={props.working}
         fallback={
           <TooltipIconButton tooltip="Reload" side="bottom" size="md" onClick={props.onReload}>
-            <RotateCw class={TOOLBAR_ICON} strokeWidth={TOOLBAR_ICON_STROKE} aria-hidden="true" />
+            <RotateCw class={ICON} strokeWidth={ICON_STROKE} aria-hidden="true" />
           </TooltipIconButton>
         }
       >
@@ -234,7 +232,7 @@ export function SessionHeader(props: {views: readonly StatusBarView[]}): JSX.Ele
                     aria-describedby={sessionDescriptionId}
                     aria-busy={pane.isRefreshing()}
                   >
-                    <MessagesSquare class={TOOLBAR_ICON} strokeWidth={TOOLBAR_ICON_STROKE} aria-hidden="true" />
+                    <MessagesSquare class={ICON} strokeWidth={ICON_STROKE} aria-hidden="true" />
                   </Button>
                 )}
               />
@@ -244,7 +242,7 @@ export function SessionHeader(props: {views: readonly StatusBarView[]}): JSX.Ele
             {sessionDescription()}
           </span>
           <TooltipIconButton tooltip="New session" side="bottom" size="md" onClick={() => void newSession()}>
-            <Plus class={TOOLBAR_ICON} strokeWidth={TOOLBAR_ICON_STROKE} aria-hidden="true" />
+            <Plus class={ICON} strokeWidth={ICON_STROKE} aria-hidden="true" />
           </TooltipIconButton>
           <Show when={panelChrome.place.positionable()}>
             <PositionMenu place={panelChrome.place} class={PRESSED} />

@@ -13,9 +13,11 @@ import {NoticeSurface} from '../shell/notice-context.js'
 import {EngineUnreachableNotice} from '../shell/engine-notice.js'
 import {PluginSession} from '../shell/plugin-surfaces.js'
 import {PluginStyles} from '@internal/frontend-app-api/plugin/render'
+import {PANE_ACTION, PANEL_ROOT} from '../lib/classes.js'
 import {Link} from '../lib/link.js'
 
-const PIP_ACTION = 'text-xs leading-3.5 pad-optical-2.5 svg:icon-line rounded-lg'
+const PIP_ACTION = `${PANE_ACTION} pad-optical-2.5`
+const PIP_ROOT = `flex flex-col h-full min-h-0 bg-base ${PANEL_ROOT}`
 const POPPED_OUT = 'fixed inset-0 pointer-events-auto bg-secondary color-base'
 
 export const Route = createLazyFileRoute('/pip/$sessionId')({component: PipSession})
@@ -83,7 +85,7 @@ function PipSession(): JSX.Element {
                 {(key) => (
                   <PaneProvider sessionId={key.sessionId}>
                     <PluginSession sessionId={key.sessionId} />
-                    <div class="[container-type:size] flex flex-col h-full min-h-0 bg-base color-base font-sans text-sm leading-normal">
+                    <div class={PIP_ROOT}>
                       <EngineUnreachableNotice />
                       <div class="flex justify-end px-2 py-1">
                         <RefreshButton class={PIP_ACTION} />

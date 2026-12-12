@@ -14,6 +14,7 @@ import {
   LIST_PANEL,
   LIST_PANEL_GROUP_LABEL,
   LIST_PANEL_ITEM,
+  LIST_PANEL_MESSAGE,
   TooltipIconButton,
   Swap,
   prefersReducedMotion,
@@ -27,6 +28,7 @@ import {usePlaces} from './places.js'
 import type {StatusBarView} from '../pane/status-bar.js'
 import type {TitlebarItem} from '@conciv/frontend-plugin-api'
 import {StatusGroup} from './status-group.js'
+import {ICON, ICON_STROKE} from '../lib/classes.js'
 import {POWER1_OUT, POWER3_IN_OUT, POWER3_OUT} from '../lib/easing.js'
 
 const ADDRESS_FRAME = 'relative flex items-center gap-1 h-10 ps-1 pe-1.5 rounded-xl trans-colors'
@@ -34,10 +36,8 @@ const ADDRESS = `${ADDRESS_FRAME} bg-hover outline-2 outline-solid outline-trans
 const ADDRESS_RENAMING = `${ADDRESS_FRAME} bg-secondary outline-focus`
 const RENAME_ROW = 'absolute inset-0 flex items-center min-w-0 text-sm leading-inherit whitespace-nowrap'
 const RENAME_ROOT = 'contents'
-const RENAME_INPUT = 'flex-1 h-full text-sm color-base font-medium'
+const RENAME_INPUT = 'flex-1 h-full text-sm font-medium'
 const RENAME_BUTTON = 'size-8 rounded-lg'
-const RENAME_ICON = 'size-4 block'
-const EMPTY = 'py-1.5 px-optical-inset text-sm color-faint'
 const FIELD = 'relative flex-1 min-w-0 h-full flex items-center'
 const INPUT =
   'w-full min-w-0 h-full bg-transparent border-none p-0 text-sm leading-inherit color-base focus:outline-none'
@@ -297,10 +297,10 @@ function RenameButton(props: {saved: string; ref: (element: HTMLButtonElement) =
         >
           <Swap.Root swap={editor().editing}>
             <Swap.Indicator type="on">
-              <Check class={RENAME_ICON} strokeWidth={2} aria-hidden="true" />
+              <Check class={ICON} strokeWidth={2} aria-hidden="true" />
             </Swap.Indicator>
             <Swap.Indicator type="off">
-              <Pencil class={RENAME_ICON} strokeWidth={1.75} aria-hidden="true" />
+              <Pencil class={ICON} strokeWidth={ICON_STROKE} aria-hidden="true" />
             </Swap.Indicator>
           </Swap.Root>
         </TooltipIconButton>
@@ -329,7 +329,7 @@ function ItemList(props: {groups: readonly (readonly [string, AddressItem[]])[];
           )}
         </For>
         <Show when={props.groups.length === 0}>
-          <span class={EMPTY}>Nothing here matches “{props.query}”</span>
+          <span class={LIST_PANEL_MESSAGE}>Nothing here matches “{props.query}”</span>
         </Show>
       </Combobox.Content>
     </Combobox.Positioner>
