@@ -11,7 +11,8 @@ import {
   createToolCallChunks,
   type StoryConnectionOptions,
 } from '@internal/test-utils'
-import {STORY_USER_BUBBLE} from '../../story-classes.fixtures.js'
+import {STORY_COLUMN, STORY_USER_BUBBLE} from '../../story-classes.fixtures.js'
+import {FOCUS_INSET} from '../../styled/classes.js'
 import {Thread} from './thread.js'
 import {Message} from '../message/message.js'
 import {Suggestion, type SuggestionData} from '../suggestion/suggestion.js'
@@ -50,9 +51,9 @@ function ThreadHarness(props: {options: StoryConnectionOptions; expose: (chat: C
   onMount(() => props.expose(chat))
   return (
     <ChatProvider chat={chat}>
-      <Thread.Root class="flex flex-col gap-2">
+      <Thread.Root>
         <Thread.Viewport
-          class="flex flex-col gap-2 max-h-80 overflow-y-auto focus-visible:outline-focus focus-visible:-outline-offset-2"
+          class={`${STORY_COLUMN} max-h-80 overflow-y-auto ${FOCUS_INSET}`}
           role="group"
           aria-label="Messages"
           tabIndex={0}
@@ -126,8 +127,8 @@ export const SuggestionsSendOnClick: Story = {
     })
     return (
       <ChatProvider chat={chat}>
-        <Thread.Root class="flex flex-col gap-2">
-          <Thread.Viewport class="flex flex-col gap-2">
+        <Thread.Root>
+          <Thread.Viewport class={STORY_COLUMN}>
             <Thread.Empty>
               <div class="flex gap-2">
                 <Thread.Suggestions each={STARTERS} components={{Suggestion: StarterChip}} />

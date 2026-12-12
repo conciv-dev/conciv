@@ -4,6 +4,7 @@ import {expect, within, userEvent, waitFor} from 'storybook/test'
 import type {ToolCallPart, ToolResultPart} from '@conciv/types/chat-message-types'
 import type {ToolCatalogView, ToolViewCtx, ToolViewMeta} from '@conciv/types/tool-view-types'
 import {INERT_ADD_RESULT, INERT_TOOL_CTX} from '../../store/tool-context.js'
+import {STORY_CARD_FRAME} from '../../story-classes.fixtures.js'
 import {MetaToolCard} from './meta-tool-card.js'
 
 const meta: Meta = {title: 'ui-kit-chat/styled/MetaToolCard'}
@@ -65,7 +66,7 @@ function result(content: string, state: ToolResultPart['state'] = 'complete'): T
 }
 
 function frame(child: JSX.Element): JSX.Element {
-  return <div class="font-sans p-4 bg-secondary w-[34rem]">{child}</div>
+  return <div class={`${STORY_CARD_FRAME} w-136`}>{child}</div>
 }
 
 export const ReadTool: Story = {

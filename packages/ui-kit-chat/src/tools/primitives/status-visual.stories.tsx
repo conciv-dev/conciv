@@ -1,6 +1,7 @@
 import {For, type JSX} from 'solid-js'
 import type {Meta, StoryObj} from 'storybook-solidjs-vite'
 import {expect, within} from 'storybook/test'
+import {STORY_CARD_FRAME} from '../../story-classes.fixtures.js'
 import {StatusVisual} from './status-visual.js'
 import type {ToolStatus} from './tool-status.js'
 
@@ -19,7 +20,7 @@ const LABELS: Record<ToolStatus, string> = {
 }
 
 function frame(child: JSX.Element): JSX.Element {
-  return <div class="font-sans p-4 bg-secondary flex flex-col gap-4 w-[34rem]">{child}</div>
+  return <div class={`${STORY_CARD_FRAME} flex flex-col gap-4 w-136`}>{child}</div>
 }
 
 function row(form: 'dot' | 'icon'): JSX.Element {

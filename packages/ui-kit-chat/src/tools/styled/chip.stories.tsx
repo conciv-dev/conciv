@@ -1,6 +1,7 @@
 import {For, type JSX} from 'solid-js'
 import type {Meta, StoryObj} from 'storybook-solidjs-vite'
 import {expect, within, userEvent, waitFor} from 'storybook/test'
+import {STORY_CARD_FRAME} from '../../story-classes.fixtures.js'
 import {Chip, ChipGroup, ChipRow} from './chip.js'
 
 const meta: Meta = {title: 'ui-kit-chat/styled/Chip'}
@@ -10,7 +11,7 @@ type Story = StoryObj
 const TONES = ['neutral', 'accent', 'success', 'danger'] as const
 
 function frame(child: JSX.Element): JSX.Element {
-  return <div class="font-sans p-4 bg-secondary w-[34rem]">{child}</div>
+  return <div class={`${STORY_CARD_FRAME} w-136`}>{child}</div>
 }
 
 export const FieldKind: Story = {

@@ -3,6 +3,7 @@ import Wrench from 'lucide-solid/icons/wrench'
 import type {Meta, StoryObj} from 'storybook-solidjs-vite'
 import {expect, within, userEvent, waitFor} from 'storybook/test'
 import type {ToolCallPart, ToolCallState, ToolResultPart} from '@conciv/types/chat-message-types'
+import {STORY_CARD_FRAME} from '../../story-classes.fixtures.js'
 import {ToolCard} from './tool-card.js'
 
 const meta: Meta = {title: 'ui-kit-chat/tools/styled/ToolCard'}
@@ -18,7 +19,7 @@ function partIn(state: ToolCallState): ToolCallPart {
 const CLICKED: ToolResultPart = {type: 'tool-result', toolCallId: 'm1', content: 'clicked', state: 'complete'}
 
 function frame(child: JSX.Element): JSX.Element {
-  return <div class="font-sans p-4 bg-secondary w-[28rem]">{child}</div>
+  return <div class={`${STORY_CARD_FRAME} w-112`}>{child}</div>
 }
 
 function ApprovalHarness(): JSX.Element {

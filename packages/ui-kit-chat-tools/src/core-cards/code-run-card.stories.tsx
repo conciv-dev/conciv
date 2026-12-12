@@ -3,6 +3,7 @@ import type {Meta, StoryObj} from 'storybook-solidjs-vite'
 import {expect, within, userEvent, waitFor} from 'storybook/test'
 import type {ToolCallPart, ToolResultPart} from '@conciv/types/chat-message-types'
 import {INERT_ADD_RESULT, INERT_TOOL_CTX, Trace, ToolTraceRow} from '@conciv/ui-kit-chat/tools'
+import {STORY_CARD_FRAME, STORY_TRACE_FRAME} from '../story-classes.fixtures.js'
 import {CodeRunCard, codeRunTool} from './code-run-card.js'
 
 const meta: Meta = {title: 'core/cards/CodeRunCard'}
@@ -38,7 +39,7 @@ function transportFailResult(message: string): ToolResultPart {
 const garbageFailResult = transportFailResult('sandbox process crashed')
 
 function frame(child: JSX.Element): JSX.Element {
-  return <div class="font-sans p-4 bg-secondary w-[34rem]">{child}</div>
+  return <div class={`${STORY_CARD_FRAME} w-136`}>{child}</div>
 }
 
 async function codeText(root: HTMLElement): Promise<string> {
@@ -148,7 +149,7 @@ export const Themed: Story = {
 
 function traceGallery(summary: string, callPart: ToolCallPart, callResult: ToolResultPart | undefined): JSX.Element {
   return (
-    <div class="font-sans p-4 bg-base w-[28rem]">
+    <div class={`${STORY_TRACE_FRAME} w-112`}>
       <Trace
         summary={summary}
         compactLine={summary}

@@ -25,7 +25,7 @@ const STDERR = [
 const DENIED = 'Denied by user'
 
 function frame(child: JSX.Element): JSX.Element {
-  return <div class={`${STORY_FRAME} bg-base flex flex-col gap-3 w-[34rem]`}>{child}</div>
+  return <div class={`${STORY_FRAME} bg-base flex flex-col gap-3 w-136`}>{child}</div>
 }
 
 export const Normal: Story = {

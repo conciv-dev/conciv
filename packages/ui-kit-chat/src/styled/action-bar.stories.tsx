@@ -4,6 +4,7 @@ import {expect, within, userEvent, waitFor} from 'storybook/test'
 import {createChat} from '@conciv/client/chat'
 import type {ChatMessage} from '@conciv/types/chat-message-types'
 import {ChatProvider} from '../store/chat-context.js'
+import {STORY_ASSISTANT_BUBBLE, STORY_CHAT_FRAME} from '../story-classes.fixtures.js'
 import {storyConnection} from '@internal/test-utils'
 import {Thread} from '../primitives/thread/thread.js'
 import {Message} from '../primitives/message/message.js'
@@ -21,7 +22,7 @@ const REPLY: ChatMessage = {
 
 function AssistantMessage(): JSX.Element {
   return (
-    <Message.Root class="color-base flex flex-col gap-1 self-start">
+    <Message.Root class={STORY_ASSISTANT_BUBBLE}>
       <Message.Parts />
       <AssistantActionBar />
     </Message.Root>
@@ -32,7 +33,7 @@ function Frame(): JSX.Element {
   const chat = createChat({threadId: 'action-bar', connection: storyConnection()})
   onMount(() => chat.setMessages([REPLY]))
   return (
-    <div class="p-3 bg-secondary w-96">
+    <div class={`${STORY_CHAT_FRAME} w-96`}>
       <ChatProvider chat={chat}>
         <Thread.Root>
           <Thread.Viewport>

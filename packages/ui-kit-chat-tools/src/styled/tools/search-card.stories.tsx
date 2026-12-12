@@ -3,6 +3,7 @@ import type {Meta, StoryObj} from 'storybook-solidjs-vite'
 import {expect, within, userEvent, waitFor} from 'storybook/test'
 import type {ToolCallPart, ToolResultPart} from '@conciv/types/chat-message-types'
 import {INERT_ADD_RESULT, INERT_TOOL_CTX} from '@conciv/ui-kit-chat/tools'
+import {STORY_CARD_FRAME} from '../../story-classes.fixtures.js'
 import {SearchCard} from './search-card.js'
 
 const meta: Meta = {title: 'ui-kit-chat-tools/styled/tools/SearchCard'}
@@ -17,7 +18,7 @@ function result(text: string): ToolResultPart {
 }
 
 function frame(child: JSX.Element): JSX.Element {
-  return <div class="font-sans p-4 bg-secondary w-[34rem]">{child}</div>
+  return <div class={`${STORY_CARD_FRAME} w-136`}>{child}</div>
 }
 
 async function codeText(root: HTMLElement): Promise<string> {

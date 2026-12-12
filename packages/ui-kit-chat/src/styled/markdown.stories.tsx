@@ -1,6 +1,7 @@
 import {createSignal, type JSX} from 'solid-js'
 import type {Meta, StoryObj} from 'storybook-solidjs-vite'
 import {expect, userEvent, waitFor, within} from 'storybook/test'
+import {STORY_CARD_FRAME} from '../story-classes.fixtures.js'
 import {Markdown, MarkdownProvider} from './markdown.js'
 
 const meta: Meta = {title: 'ui-kit-chat/styled/Markdown'}
@@ -19,7 +20,7 @@ const RAMP = [
 ].join('\n')
 
 function frame(child: JSX.Element): JSX.Element {
-  return <div class="color-base font-sans p-4 bg-secondary w-[26rem]">{child}</div>
+  return <div class={`${STORY_CARD_FRAME} color-base w-104`}>{child}</div>
 }
 
 export const ProseRamp: Story = {

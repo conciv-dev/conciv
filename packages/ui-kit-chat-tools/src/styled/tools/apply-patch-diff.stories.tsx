@@ -3,6 +3,7 @@ import type {Meta, StoryObj} from 'storybook-solidjs-vite'
 import {expect, within, userEvent, waitFor} from 'storybook/test'
 import type {ToolCallPart, ToolResultPart} from '@conciv/types/chat-message-types'
 import {INERT_ADD_RESULT, INERT_TOOL_CTX} from '@conciv/ui-kit-chat/tools'
+import {STORY_CARD_FRAME} from '../../story-classes.fixtures.js'
 import {ApplyPatchDiff} from './apply-patch-diff.js'
 
 const meta: Meta = {title: 'ui-kit-chat-tools/styled/tools/ApplyPatchDiff'}
@@ -26,7 +27,7 @@ function part(state: ToolCallPart['state']): ToolCallPart {
 const doneResult: ToolResultPart = {type: 'tool-result', toolCallId: 't1', content: 'Applied', state: 'complete'}
 
 function frame(child: JSX.Element): JSX.Element {
-  return <div class="font-sans p-4 bg-secondary w-[34rem]">{child}</div>
+  return <div class={`${STORY_CARD_FRAME} w-136`}>{child}</div>
 }
 
 export const Complete: Story = {

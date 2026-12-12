@@ -6,6 +6,7 @@ import type {ChatMessage} from '@conciv/types/chat-message-types'
 import {ChatProvider} from '../store/chat-context.js'
 import {storyConnection, createTextChunks} from '@internal/test-utils'
 import type {SuggestionData} from '../primitives/suggestion/suggestion.js'
+import {STORY_CHAT_FRAME} from '../story-classes.fixtures.js'
 import {FollowUpSuggestions} from './follow-up-suggestions.js'
 
 const meta: Meta = {title: 'ui-kit-chat/styled/FollowUpSuggestions'}
@@ -26,7 +27,7 @@ function Frame(): JSX.Element {
   })
   onMount(() => chat.setMessages([REPLY]))
   return (
-    <div class="p-3 bg-secondary w-96">
+    <div class={`${STORY_CHAT_FRAME} w-96`}>
       <ChatProvider chat={chat}>
         <FollowUpSuggestions suggestions={SUGGESTIONS} />
       </ChatProvider>

@@ -3,6 +3,7 @@ import type {Meta, StoryObj} from 'storybook-solidjs-vite'
 import {expect, userEvent, waitFor, within} from 'storybook/test'
 import type {ToolCallPart} from '@conciv/types/chat-message-types'
 import type {ToolViewCtx} from '@conciv/types/tool-view-types'
+import {STORY_FRAME} from '../../story-classes.fixtures.js'
 import {TracePermissionBlock} from './permission-block.js'
 
 const meta: Meta = {title: 'ui-kit-chat/styled/trace/PermissionBlock'}
@@ -32,7 +33,7 @@ function askingCtx(): ToolViewCtx {
 
 function frame(child: JSX.Element): JSX.Element {
   return (
-    <div class="font-sans p-4 border border-base rounded-sm bg-base w-[34rem]">
+    <div class={`${STORY_FRAME} bg-base w-136`}>
       <ul class="m-0 p-0 list-none flex flex-col min-w-0">{child}</ul>
     </div>
   )

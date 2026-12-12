@@ -26,12 +26,15 @@ const OPEN_LABEL = 'Open in Claude Code'
 const COPY_LABEL = 'Copy command'
 const RETRY_LABEL = 'Launch options unavailable: retry'
 const LAUNCH_LABEL = 'Launch the session in a terminal'
-
-const FRAME = 'p-2 border border-base rounded-lg bg-base overflow-hidden'
-const RESIZABLE_FRAME = `${FRAME} resize-x min-w-40 max-w-180`
 const OVERFLOW_LABEL = 'More composer actions'
 const DISABLED_TOGGLE = 'Disable both actions'
 const UNAVAILABLE_TOGGLE = 'Launch options unavailable'
+
+const FRAME = 'p-2 border border-base rounded-lg bg-base overflow-hidden'
+const RESIZABLE_FRAME = `${FRAME} resize-x min-w-40 max-w-180`
+const BUTTON_ICON = 'size-5 block'
+const MENU_ICON = 'size-4 block'
+const NOTE = 'text-xs color-muted'
 
 function StoryToggle(props: {label: string; checked: boolean; onChange: (checked: boolean) => void}): JSX.Element {
   return (
@@ -59,7 +62,7 @@ function ActionsFrame(props: {
     <div class={props.resizable === true ? RESIZABLE_FRAME : FRAME} style={{width: `${props.width}px`}}>
       <ComposerActionsHost maxInlineAuto={props.maxInlineAuto}>
         <ComposerActions.Trigger>
-          <Ellipsis class="size-5 block" aria-hidden="true" />
+          <Ellipsis class={BUTTON_ICON} aria-hidden="true" />
         </ComposerActions.Trigger>
         <ComposerActions.Leading>
           <SlotPlaceholder />
@@ -75,7 +78,7 @@ function ActionsFrame(props: {
 
 function ActionLog(props: {value: string}): JSX.Element {
   return (
-    <p aria-live="polite" class="text-xs color-muted min-h-4">
+    <p aria-live="polite" class={`${NOTE} min-h-4`}>
       <Show when={props.value !== ''} fallback="No action taken yet">
         {`Last action: ${props.value}`}
       </Show>
@@ -93,7 +96,7 @@ function GrabAction(props: {onAction: (label: string) => void; disabled?: () => 
       busy={props.busy}
       onClick={() => props.onAction(GRAB_LABEL)}
     >
-      <Crosshair class="size-5 block" aria-hidden="true" />
+      <Crosshair class={BUTTON_ICON} aria-hidden="true" />
     </ComposerActions.ActionButton>
   )
 }
@@ -106,7 +109,7 @@ function NewSessionAction(props: {onAction: (label: string) => void; pinned?: bo
       tooltip={NEW_SESSION_LABEL}
       onClick={() => props.onAction(NEW_SESSION_LABEL)}
     >
-      <SquarePen class="size-5 block" aria-hidden="true" />
+      <SquarePen class={BUTTON_ICON} aria-hidden="true" />
     </ComposerActions.ActionButton>
   )
 }
@@ -119,7 +122,7 @@ function CompactAction(props: {onAction: (label: string) => void; disabled?: () 
       tooltip={COMPACT_LABEL}
       onClick={() => props.onAction(COMPACT_LABEL)}
     >
-      <FoldVertical class="size-5 block" aria-hidden="true" />
+      <FoldVertical class={BUTTON_ICON} aria-hidden="true" />
     </ComposerActions.ActionButton>
   )
 }
@@ -132,7 +135,7 @@ function CanvasAction(props: {onAction: (label: string) => void; pinned?: boolea
       tooltip={CANVAS_LABEL}
       onClick={() => props.onAction(CANVAS_LABEL)}
     >
-      <Presentation class="size-5 block" aria-hidden="true" />
+      <Presentation class={BUTTON_ICON} aria-hidden="true" />
     </ComposerActions.ActionButton>
   )
 }
@@ -141,7 +144,7 @@ function CommentAction(props: {onAction: (label: string) => void}): JSX.Element 
   return (
     <ComposerActions.Action priority={5}>
       <ComposerActions.ActionMenuItem label={COMMENT_LABEL} onSelect={() => props.onAction(COMMENT_LABEL)}>
-        <MessageSquarePlus class="size-4 block" aria-hidden="true" />
+        <MessageSquarePlus class={MENU_ICON} aria-hidden="true" />
       </ComposerActions.ActionMenuItem>
     </ComposerActions.Action>
   )
@@ -157,7 +160,7 @@ function LaunchAction(props: {onAction: (label: string) => void; optionsUnavaila
           class="rounded-lg size-8.5"
           onClick={() => props.onAction(LAUNCH_LABEL)}
         >
-          <SquareTerminal class="size-5 block" aria-hidden="true" />
+          <SquareTerminal class={BUTTON_ICON} aria-hidden="true" />
         </TooltipIconButton>
       </ComposerActions.Inline>
       <Show
@@ -165,16 +168,16 @@ function LaunchAction(props: {onAction: (label: string) => void; optionsUnavaila
         fallback={
           <>
             <ComposerActions.ActionMenuItem label={OPEN_LABEL} onSelect={() => props.onAction(OPEN_LABEL)}>
-              <SquareTerminal class="size-4 block" aria-hidden="true" />
+              <SquareTerminal class={MENU_ICON} aria-hidden="true" />
             </ComposerActions.ActionMenuItem>
             <ComposerActions.ActionMenuItem label={COPY_LABEL} onSelect={() => props.onAction(COPY_LABEL)}>
-              <ClipboardCopy class="size-4 block" aria-hidden="true" />
+              <ClipboardCopy class={MENU_ICON} aria-hidden="true" />
             </ComposerActions.ActionMenuItem>
           </>
         }
       >
         <ComposerActions.ActionMenuItem label={RETRY_LABEL} onSelect={() => props.onAction(RETRY_LABEL)}>
-          <RotateCw class="size-4 block" aria-hidden="true" />
+          <RotateCw class={MENU_ICON} aria-hidden="true" />
         </ComposerActions.ActionMenuItem>
       </Show>
     </ComposerActions.Action>
@@ -245,7 +248,7 @@ export const CappedDefault: Story = {
     const [last, setLast] = createSignal('')
     return (
       <div class="flex flex-col gap-2">
-        <p class="text-xs color-muted">
+        <p class={NOTE}>
           The app default: a wide row still keeps every auto action in the overflow menu, pinned actions aside.
         </p>
         <ActionsFrame width={560} maxInlineAuto={0}>
@@ -410,7 +413,7 @@ export const ResizablePlayground: Story = {
     const [last, setLast] = createSignal('')
     return (
       <div class="flex flex-col gap-2">
-        <p class="text-xs color-muted">Drag the bottom-right corner to watch actions collapse and expand.</p>
+        <p class={NOTE}>Drag the bottom-right corner to watch actions collapse and expand.</p>
         <ActionsFrame width={420} resizable>
           <GrabAction onAction={setLast} />
           <NewSessionAction onAction={setLast} />

@@ -4,6 +4,7 @@ import {expect, within, userEvent, waitFor} from 'storybook/test'
 import type {ToolCallPart, ToolResultPart} from '@conciv/types/chat-message-types'
 import type {ToolViewCtx} from '@conciv/types/tool-view-types'
 import {INERT_ADD_RESULT, INERT_TOOL_CTX} from '../../store/tool-context.js'
+import {STORY_CARD_FRAME} from '../../story-classes.fixtures.js'
 import {ToolFallback} from './tool-fallback.js'
 
 const meta: Meta = {title: 'ui-kit-chat/styled/ToolFallback'}
@@ -19,7 +20,7 @@ function result(text: string, state: ToolResultPart['state'] = 'complete'): Tool
   return {type: 'tool-result', toolCallId: 'x1', content: text, state}
 }
 function frame(child: JSX.Element): JSX.Element {
-  return <div class="font-sans p-4 bg-secondary w-[34rem]">{child}</div>
+  return <div class={`${STORY_CARD_FRAME} w-136`}>{child}</div>
 }
 
 export const Complete: Story = {

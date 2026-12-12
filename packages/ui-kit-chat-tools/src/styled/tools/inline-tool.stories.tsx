@@ -3,6 +3,7 @@ import type {Meta, StoryObj} from 'storybook-solidjs-vite'
 import {expect, within} from 'storybook/test'
 import type {ToolCallPart, ToolResultPart} from '@conciv/types/chat-message-types'
 import {INERT_ADD_RESULT, INERT_TOOL_CTX} from '@conciv/ui-kit-chat/tools'
+import {STORY_CARD_FRAME} from '../../story-classes.fixtures.js'
 import {EditInline, GrepInline, ReadInline, ToolCallInline} from './inline-tool.js'
 
 const meta: Meta = {title: 'ui-kit-chat-tools/styled/tools/InlineTool'}
@@ -15,7 +16,7 @@ function part(name: string, args: Record<string, unknown>, state: ToolCallPart['
 const done: ToolResultPart = {type: 'tool-result', toolCallId: 'x', content: 'ok', state: 'complete'}
 
 function frame(child: JSX.Element): JSX.Element {
-  return <div class="font-sans p-4 bg-secondary flex flex-col gap-1 w-[34rem]">{child}</div>
+  return <div class={`${STORY_CARD_FRAME} flex flex-col gap-1 w-136`}>{child}</div>
 }
 
 export const Rows: Story = {

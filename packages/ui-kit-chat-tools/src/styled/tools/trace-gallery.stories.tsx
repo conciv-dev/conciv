@@ -4,6 +4,7 @@ import {expect, userEvent, waitFor, within} from 'storybook/test'
 import type {ToolCallPart, ToolResultPart} from '@conciv/types/chat-message-types'
 import type {ToolViewCtx} from '@conciv/types/tool-view-types'
 import {INERT_TOOL_CTX, Trace, ToolTraceRow, type TraceItem} from '@conciv/ui-kit-chat/tools'
+import {STORY_TRACE_FRAME} from '../../story-classes.fixtures.js'
 import {builtinToolCards} from './builtin-tool-cards.js'
 
 const meta: Meta = {title: 'ui-kit-chat-tools/styled/tools/TraceGallery'}
@@ -45,7 +46,7 @@ function row(part: ToolCallPart, toolResult: ToolResultPart | undefined, ctx: To
 
 function gallery(summary: string, items: TraceItem[]): JSX.Element {
   return (
-    <div class="font-sans p-4 bg-base max-w-[34rem] w-full">
+    <div class={`${STORY_TRACE_FRAME} max-w-136 w-full`}>
       <Trace summary={summary} compactLine={summary} items={items} defaultOpen />
     </div>
   )

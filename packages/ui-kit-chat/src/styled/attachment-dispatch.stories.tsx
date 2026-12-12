@@ -4,6 +4,7 @@ import {expect, within, userEvent, waitFor} from 'storybook/test'
 import {ComposerProvider} from '../primitives/composer/composer-context.js'
 import type {CompleteAttachment} from '../primitives/attachment/attachment-adapter.js'
 import {AttachmentProvider, useAttachment} from '../primitives/attachment/attachment.js'
+import {STORY_CHAT_FRAME} from '../story-classes.fixtures.js'
 import {AttachmentByMime, type AttachmentCardProps} from './attachment-dispatch.js'
 import {CornerRemoveButton} from './corner-remove-button.js'
 
@@ -73,7 +74,7 @@ function Frame(): JSX.Element {
         submit: () => Promise.resolve(),
       }}
     >
-      <div class="p-3 bg-secondary flex gap-2">
+      <div class={`${STORY_CHAT_FRAME} flex gap-2`}>
         <For each={attachments()}>
           {(draft) => (
             <AttachmentProvider value={draft}>

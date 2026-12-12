@@ -9,11 +9,23 @@ import {defaultGrouper, type GroupKey} from '../../store/grouping.js'
 import {storyConnection} from '@internal/test-utils'
 import {Thread} from '../thread/thread.js'
 import {Attachment} from '../attachment/attachment.js'
+import {
+  STORY_ASSISTANT_BUBBLE,
+  STORY_ATTACHMENT_CHIP,
+  STORY_ATTACHMENT_NAME,
+  STORY_COLUMN,
+} from '../../story-classes.fixtures.js'
 import {Message} from './message.js'
 
 const meta: Meta = {title: 'ui-kit-chat/primitives/Message'}
 export default meta
 type Story = StoryObj
+
+const ATTACHMENT_ROW = 'flex gap-1 self-end'
+
+const GROUP_BOX = 'p-1 border border-base rounded-sm flex flex-col gap-1'
+
+const GROUP_LABEL = 'text-xs color-faint'
 
 const WITH_ATTACHMENTS: ChatMessage = {
   id: 'u-att',
@@ -27,15 +39,15 @@ const WITH_ATTACHMENTS: ChatMessage = {
 
 function Chip(): JSX.Element {
   return (
-    <Attachment.Root class="px-2 py-1 border border-base rounded-sm">
-      <Attachment.Name class="text-xs color-muted" />
+    <Attachment.Root class={STORY_ATTACHMENT_CHIP}>
+      <Attachment.Name class={STORY_ATTACHMENT_NAME} />
     </Attachment.Root>
   )
 }
 
 function AttachmentsUser(): JSX.Element {
   return (
-    <Message.Root class="flex gap-1 self-end">
+    <Message.Root class={ATTACHMENT_ROW}>
       <Message.Attachments components={{Image: Chip, Document: Chip}} />
     </Message.Root>
   )
@@ -48,7 +60,7 @@ function attachmentsApp(component: () => JSX.Element): () => JSX.Element {
     return (
       <ChatProvider chat={chat}>
         <Thread.Root>
-          <Thread.Viewport class="flex flex-col gap-2">
+          <Thread.Viewport class={STORY_COLUMN}>
             <Thread.Messages components={{UserMessage: component}} />
           </Thread.Viewport>
         </Thread.Root>
@@ -68,7 +80,7 @@ export const Attachments: Story = {
 
 function FirstAttachmentUser(): JSX.Element {
   return (
-    <Message.Root class="flex gap-1 self-end">
+    <Message.Root class={ATTACHMENT_ROW}>
       <Message.AttachmentByIndex index={0} components={{Image: Chip, Document: Chip}} />
     </Message.Root>
   )
@@ -96,8 +108,8 @@ const CHAIN_THEN_REPLY: ChatMessage = {
 
 function GroupBox(props: ParentProps<{indices: readonly number[]; groupKey: GroupKey}>): JSX.Element {
   return (
-    <div data-kind={props.groupKey} class="p-1 border border-base rounded-sm flex flex-col gap-1">
-      <span class="text-xs color-faint">{props.groupKey}</span>
+    <div data-kind={props.groupKey} class={GROUP_BOX}>
+      <span class={GROUP_LABEL}>{props.groupKey}</span>
       {props.children}
     </div>
   )
@@ -105,7 +117,7 @@ function GroupBox(props: ParentProps<{indices: readonly number[]; groupKey: Grou
 
 function GroupedAssistant(): JSX.Element {
   return (
-    <Message.Root class="color-base flex flex-col gap-1 self-start">
+    <Message.Root class={STORY_ASSISTANT_BUBBLE}>
       <Message.Unstable_PartsGrouped components={{Group: GroupBox}} />
     </Message.Root>
   )
@@ -118,7 +130,7 @@ export const PartsGrouped: Story = {
     return (
       <ChatProvider chat={chat}>
         <Thread.Root>
-          <Thread.Viewport class="flex flex-col gap-2">
+          <Thread.Viewport class={STORY_COLUMN}>
             <Thread.Messages components={{AssistantMessage: GroupedAssistant}} />
           </Thread.Viewport>
         </Thread.Root>
@@ -154,8 +166,8 @@ const GROUPED_WITH_STANDALONE: ChatMessage = {
 
 function CountingGroupBox(props: ParentProps<{indices: readonly number[]; groupKey: GroupKey}>): JSX.Element {
   return (
-    <div class="p-1 border border-base rounded-sm flex flex-col gap-1">
-      <span class="text-xs color-faint">{`${props.groupKey} holds ${props.indices.length}`}</span>
+    <div class={GROUP_BOX}>
+      <span class={GROUP_LABEL}>{`${props.groupKey} holds ${props.indices.length}`}</span>
       {props.children}
     </div>
   )
@@ -163,7 +175,7 @@ function CountingGroupBox(props: ParentProps<{indices: readonly number[]; groupK
 
 function GroupedWithGrouping(): JSX.Element {
   return (
-    <Message.Root class="color-base flex flex-col gap-1 self-start">
+    <Message.Root class={STORY_ASSISTANT_BUBBLE}>
       <Message.Unstable_PartsGrouped
         components={{Group: CountingGroupBox, tools: {entries: [CONFIRM_ENTRY]}}}
         grouping={{grouper: defaultGrouper, context: {toolEntries: [CONFIRM_ENTRY]}}}
@@ -179,7 +191,7 @@ export const PartsGroupedWithGrouping: Story = {
     return (
       <ChatProvider chat={chat}>
         <Thread.Root>
-          <Thread.Viewport class="flex flex-col gap-2">
+          <Thread.Viewport class={STORY_COLUMN}>
             <Thread.Messages components={{AssistantMessage: GroupedWithGrouping}} />
           </Thread.Viewport>
         </Thread.Root>

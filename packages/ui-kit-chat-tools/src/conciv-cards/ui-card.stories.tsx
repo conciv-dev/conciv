@@ -4,6 +4,7 @@ import {expect, within, userEvent} from 'storybook/test'
 import type {ToolCallPart, ToolResultPart} from '@conciv/types/chat-message-types'
 import type {UiAnswerValue} from '@conciv/types/ui-types'
 import {INERT_ADD_RESULT, INERT_TOOL_CTX} from '@conciv/ui-kit-chat/tools'
+import {STORY_CARD_FRAME} from '../story-classes.fixtures.js'
 import {UiCard} from './ui-card.js'
 
 const meta: Meta = {title: 'tools/cards/UiCard'}
@@ -20,7 +21,7 @@ function unanswered(note: string): ToolResultPart {
   return {type: 'tool-result', toolCallId: 'u1', content: JSON.stringify({answered: false, note}), state: 'complete'}
 }
 function frame(child: JSX.Element): JSX.Element {
-  return <div class="font-sans p-4 bg-secondary w-[28rem]">{child}</div>
+  return <div class={`${STORY_CARD_FRAME} w-112`}>{child}</div>
 }
 
 export const Choices: Story = {

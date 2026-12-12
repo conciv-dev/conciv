@@ -2,6 +2,7 @@ import {type JSX} from 'solid-js'
 import type {Meta, StoryObj} from 'storybook-solidjs-vite'
 import {expect, within} from 'storybook/test'
 import type {ToolCallPart} from '@conciv/types/chat-message-types'
+import {STORY_CARD_FRAME} from '../../story-classes.fixtures.js'
 import {CardShell} from './card-shell.js'
 
 const meta: Meta = {title: 'ui-kit-chat/styled/CardShell'}
@@ -16,7 +17,7 @@ const LONG_SUBTITLE =
   '/dashboard/workspace/settings/billing/invoices/2026/august · 214 matches across 38 files in the workspace'
 
 function frame(child: JSX.Element): JSX.Element {
-  return <div class="font-sans p-4 bg-secondary w-[26rem]">{child}</div>
+  return <div class={`${STORY_CARD_FRAME} w-104`}>{child}</div>
 }
 
 export const LongTitleNoSubtitle: Story = {

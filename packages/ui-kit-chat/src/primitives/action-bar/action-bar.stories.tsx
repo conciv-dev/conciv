@@ -4,6 +4,7 @@ import {expect, within, waitFor, userEvent} from 'storybook/test'
 import {createChat} from '@conciv/client/chat'
 import type {ChatMessage} from '@conciv/types/chat-message-types'
 import {ChatProvider} from '../../store/chat-context.js'
+import {STORY_ASSISTANT_BUBBLE, STORY_USER_BUBBLE} from '../../story-classes.fixtures.js'
 import {storyConnection} from '@internal/test-utils'
 import {Thread} from '../thread/thread.js'
 import {Message} from '../message/message.js'
@@ -37,7 +38,7 @@ function Bar(): JSX.Element {
 
 function AssistantMessage(): JSX.Element {
   return (
-    <Message.Root class="color-base flex flex-col gap-1 self-start">
+    <Message.Root class={STORY_ASSISTANT_BUBBLE}>
       <Message.Parts />
       <Bar />
     </Message.Root>
@@ -85,7 +86,7 @@ export const GatedActionsLightUpWithHandlers: Story = {
   },
 }
 
-const FLOAT_VISIBILITY = 'opacity-0 data-[active=true]:opacity-100'
+const FLOAT_VISIBILITY = 'opacity-0 data-active:opacity-100'
 
 function FloatBar(): JSX.Element {
   return (
@@ -102,7 +103,7 @@ function FloatBar(): JSX.Element {
 
 function FloatAssistant(): JSX.Element {
   return (
-    <Message.Root class="color-base flex flex-col gap-1 self-start">
+    <Message.Root class={STORY_ASSISTANT_BUBBLE}>
       <Message.Parts />
       <FloatBar />
     </Message.Root>
@@ -111,7 +112,7 @@ function FloatAssistant(): JSX.Element {
 
 function FloatUser(): JSX.Element {
   return (
-    <Message.Root class="color-inverted px-2 py-1 rounded-lg bg-primary self-end">
+    <Message.Root class={STORY_USER_BUBBLE}>
       <Message.Parts />
     </Message.Root>
   )

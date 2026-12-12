@@ -8,6 +8,7 @@ import {storyConnection} from '@internal/test-utils'
 import {Thread} from '../thread/thread.js'
 import {Message} from '../message/message.js'
 import {SAMPLE_IMAGE_BASE64, SAMPLE_IMAGE_MIME} from '../../store/sample-image.fixtures.js'
+import {STORY_ASSISTANT_BUBBLE, STORY_COLUMN} from '../../story-classes.fixtures.js'
 import {MessagePart, useMessagePartData, useMessagePartFile, useMessagePartSource} from './message-part.js'
 
 const meta: Meta = {title: 'ui-kit-chat/primitives/MessagePart'}
@@ -40,8 +41,8 @@ export const ImagePart: Story = {
     onMount(() => chat.setMessages([message]))
     return (
       <ChatProvider chat={chat}>
-        <Thread.Root class="flex flex-col gap-2">
-          <Thread.Viewport class="flex flex-col gap-2">
+        <Thread.Root>
+          <Thread.Viewport class={STORY_COLUMN}>
             <Thread.Messages components={{UserMessage}} />
           </Thread.Viewport>
         </Thread.Root>
@@ -117,7 +118,7 @@ function AccessorProbes(): JSX.Element {
 
 function ProbeAssistant(): JSX.Element {
   return (
-    <Message.Root class="color-base flex flex-col gap-1 self-start">
+    <Message.Root class={STORY_ASSISTANT_BUBBLE}>
       <Message.Parts>{() => <AccessorProbes />}</Message.Parts>
     </Message.Root>
   )

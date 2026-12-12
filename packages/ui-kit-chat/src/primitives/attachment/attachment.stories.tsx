@@ -2,6 +2,7 @@ import {createSignal, For, type JSX} from 'solid-js'
 import type {Meta, StoryObj} from 'storybook-solidjs-vite'
 import {expect, within, userEvent, waitFor} from 'storybook/test'
 import {ComposerProvider} from '../composer/composer-context.js'
+import {STORY_ATTACHMENT_CHIP, STORY_ATTACHMENT_NAME} from '../../story-classes.fixtures.js'
 import type {CompleteAttachment} from './attachment-adapter.js'
 import {Attachment, AttachmentProvider} from './attachment.js'
 
@@ -61,9 +62,9 @@ function Harness(): JSX.Element {
         <For each={attachments()}>
           {(draft) => (
             <AttachmentProvider value={draft}>
-              <Attachment.Root class="px-2 py-1 border border-base rounded-sm flex gap-1 items-center">
+              <Attachment.Root class={`${STORY_ATTACHMENT_CHIP} flex gap-1 items-center`}>
                 <Attachment.Thumb class="text-xs color-faint" />
-                <Attachment.Name class="text-xs color-muted" />
+                <Attachment.Name class={STORY_ATTACHMENT_NAME} />
                 <Attachment.Remove class="color-faint" aria-label={`Remove ${draft.name}`}>
                   ×
                 </Attachment.Remove>

@@ -1,6 +1,7 @@
 import {type JSX} from 'solid-js'
 import type {Meta, StoryObj} from 'storybook-solidjs-vite'
 import {expect, within, userEvent, fn} from 'storybook/test'
+import {STORY_CARD_FRAME} from '../../story-classes.fixtures.js'
 import {ActionRow, ActionButton} from './action-row.js'
 
 const meta: Meta = {title: 'ui-kit-chat/styled/tools/ActionRow'}
@@ -8,7 +9,7 @@ export default meta
 type Story = StoryObj
 
 function frame(child: JSX.Element): JSX.Element {
-  return <div class="font-sans p-4 bg-secondary w-[30rem]">{child}</div>
+  return <div class={`${STORY_CARD_FRAME} w-120`}>{child}</div>
 }
 
 export const AllowDeny: Story = {

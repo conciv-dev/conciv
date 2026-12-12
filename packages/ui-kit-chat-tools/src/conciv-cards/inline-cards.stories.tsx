@@ -5,6 +5,7 @@ import type {ToolCallPart, ToolResultPart} from '@conciv/types/chat-message-type
 import type {ToolViewCtx} from '@conciv/types/tool-view-types'
 import {INERT_TOOL_CTX, Trace, ToolTraceRow, type TraceItem} from '@conciv/ui-kit-chat/tools'
 import {concivToolCards} from '../conciv-cards.js'
+import {STORY_TRACE_FRAME} from '../story-classes.fixtures.js'
 
 const meta: Meta = {title: 'tools/cards/InlineCards'}
 export default meta
@@ -39,7 +40,7 @@ function row(
 
 function gallery(summary: string, items: TraceItem[]): JSX.Element {
   return (
-    <div class="font-sans p-4 bg-base max-w-[28rem] w-full">
+    <div class={`${STORY_TRACE_FRAME} max-w-112 w-full`}>
       <Trace summary={summary} compactLine={summary} items={items} defaultOpen />
     </div>
   )

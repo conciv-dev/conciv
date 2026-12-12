@@ -5,6 +5,7 @@ import {ComposerProvider} from '../primitives/composer/composer-context.js'
 import type {CompleteAttachment} from '../primitives/attachment/attachment-adapter.js'
 import {AttachmentProvider} from '../primitives/attachment/attachment.js'
 import {SAMPLE_IMAGE_BASE64, SAMPLE_IMAGE_MIME} from '../store/sample-image.fixtures.js'
+import {STORY_CHAT_FRAME} from '../story-classes.fixtures.js'
 import {AttachmentUI} from './attachment-ui.js'
 
 const meta: Meta = {title: 'ui-kit-chat/styled/AttachmentUI'}
@@ -60,7 +61,7 @@ function Frame(): JSX.Element {
         submit: () => Promise.resolve(),
       }}
     >
-      <div class="p-3 bg-secondary flex gap-2">
+      <div class={`${STORY_CHAT_FRAME} flex gap-2`}>
         <For each={attachments()}>
           {(draft) => (
             <AttachmentProvider value={draft}>

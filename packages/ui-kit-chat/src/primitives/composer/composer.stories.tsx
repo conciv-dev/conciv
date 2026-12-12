@@ -10,7 +10,7 @@ import {Message} from '../message/message.js'
 import {QueueItem} from '../queue-item/queue-item.js'
 import {Attachment} from '../attachment/attachment.js'
 import {createSimpleImageAttachmentAdapter, type AttachmentAdapter} from '../attachment/attachment-adapter.js'
-import {STORY_USER_BUBBLE} from '../../story-classes.fixtures.js'
+import {STORY_COLUMN, STORY_USER_BUBBLE} from '../../story-classes.fixtures.js'
 import {ComposerHandlersProvider} from './composer-handlers.js'
 import type {ComposerDraft} from './composer-context.js'
 import {Composer} from './composer.js'
@@ -20,8 +20,9 @@ const meta: Meta = {title: 'ui-kit-chat/primitives/Composer'}
 export default meta
 type Story = StoryObj
 
-const SEND = 'text-sm color-inverted leading-5 px-3 py-1.5 rounded-lg bg-primary disabled:opacity-40'
-const CANCEL = 'text-sm color-base leading-5 px-3 py-1.5 rounded-lg bg-active'
+const BUTTON = 'text-sm leading-5 px-3 py-1.5 rounded-lg'
+const SEND = `${BUTTON} color-inverted bg-primary disabled:opacity-40`
+const CANCEL = `${BUTTON} color-base bg-active`
 
 function UserMessage(): JSX.Element {
   return (
@@ -56,8 +57,8 @@ function ComposerApp(): JSX.Element {
   })
   return (
     <ChatProvider chat={chat}>
-      <Thread.Root class="flex flex-col gap-2">
-        <Thread.Viewport class="flex flex-col gap-2 min-h-20">
+      <Thread.Root class={STORY_COLUMN}>
+        <Thread.Viewport class={`${STORY_COLUMN} min-h-20`}>
           <Thread.Messages components={{UserMessage, AssistantMessage}} />
         </Thread.Viewport>
         <ComposerRow />

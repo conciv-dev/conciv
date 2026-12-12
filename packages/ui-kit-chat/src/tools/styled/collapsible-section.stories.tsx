@@ -9,7 +9,7 @@ export default meta
 type Story = StoryObj
 
 function frame(child: JSX.Element): JSX.Element {
-  return <div class={`${STORY_FRAME} bg-hover flex flex-col gap-2 w-[30rem]`}>{child}</div>
+  return <div class={`${STORY_FRAME} bg-hover flex flex-col gap-2 w-120`}>{child}</div>
 }
 
 export const NestedInsideCardBody: Story = {

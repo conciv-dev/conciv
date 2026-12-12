@@ -17,6 +17,8 @@ const meta: Meta = {title: 'ui-kit-chat/styled/Thread'}
 export default meta
 type Story = StoryObj
 
+const FRAME = 'rounded-xl bg-secondary h-96 w-96 overflow-hidden'
+
 const WIDE_ARGS = {command: `grep -rn "${'x'.repeat(160)}" packages/`}
 
 function Welcome(): JSX.Element {
@@ -37,7 +39,7 @@ function ThreadApp(props: {expose: (chat: Chat) => void}): JSX.Element {
   })
   onMount(() => props.expose(chat))
   return (
-    <div class="rounded-xl bg-secondary h-96 w-96 overflow-hidden">
+    <div class={FRAME}>
       <ChatProvider chat={chat}>
         <Thread>
           <Thread.Viewport>
@@ -117,7 +119,7 @@ function SlotsApp(): JSX.Element {
     }),
   })
   return (
-    <div class="rounded-xl bg-secondary h-96 w-96 overflow-hidden">
+    <div class={FRAME}>
       <ChatProvider chat={chat}>
         <Thread>
           <Thread.Viewport>
@@ -143,7 +145,7 @@ function ShiftApp(): JSX.Element {
     ]),
   )
   return (
-    <div class="rounded-xl bg-secondary h-96 w-96 overflow-hidden">
+    <div class={FRAME}>
       <ChatProvider chat={chat}>
         <Thread>
           <Thread.Viewport>

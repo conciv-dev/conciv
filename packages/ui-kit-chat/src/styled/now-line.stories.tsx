@@ -2,6 +2,7 @@ import {createSignal, type JSX} from 'solid-js'
 import {createTimer} from '@solid-primitives/timer'
 import type {Meta, StoryObj} from 'storybook-solidjs-vite'
 import {expect, userEvent, waitFor, within} from 'storybook/test'
+import {STORY_CARD_FRAME} from '../story-classes.fixtures.js'
 import {NowLine} from './now-line.js'
 
 const meta: Meta = {title: 'ui-kit-chat/styled/NowLine'}
@@ -14,7 +15,7 @@ const SWAP_MS = 1600
 const CHURN_MS = 90
 
 function frame(child: JSX.Element): JSX.Element {
-  return <div class="font-sans p-4 bg-secondary w-[24rem]">{child}</div>
+  return <div class={`${STORY_CARD_FRAME} w-96`}>{child}</div>
 }
 
 export const Running: Story = {

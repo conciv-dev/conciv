@@ -6,14 +6,16 @@ const meta: Meta = {title: 'ui-kit-chat/primitives/BranchPicker'}
 export default meta
 type Story = StoryObj
 
+const ARROW = 'px-1 disabled:opacity-40'
+
 export const InertSingleBranch: Story = {
   render: () => (
     <BranchPicker.Root class="text-xs color-muted flex gap-1 items-center">
-      <BranchPicker.Previous class="px-1 disabled:opacity-40">‹</BranchPicker.Previous>
+      <BranchPicker.Previous class={ARROW}>‹</BranchPicker.Previous>
       <span>
         <BranchPicker.Number /> / <BranchPicker.Count />
       </span>
-      <BranchPicker.Next class="px-1 disabled:opacity-40">›</BranchPicker.Next>
+      <BranchPicker.Next class={ARROW}>›</BranchPicker.Next>
     </BranchPicker.Root>
   ),
   play: async ({canvasElement}) => {

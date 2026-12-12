@@ -2,6 +2,7 @@ import {For, type JSX} from 'solid-js'
 import type {Meta, StoryObj} from 'storybook-solidjs-vite'
 import {expect, within, userEvent, waitFor} from 'storybook/test'
 import {createChat} from '@conciv/client/chat'
+import {STORY_PRIMARY_PILL} from '../story-classes.fixtures.js'
 import {ChatProvider, useThread, useComposer} from './chat-context.js'
 import {storyConnection, createTextChunks, createReasoningChunks, createToolCallChunks} from '@internal/test-utils'
 import type {ChatPart} from '@conciv/types/chat-message-types'
@@ -34,7 +35,7 @@ function ThreadDump(): JSX.Element {
       </For>
       <button
         type="button"
-        class="color-inverted px-3 py-1.5 rounded-lg bg-primary w-fit"
+        class={`${STORY_PRIMARY_PILL} w-fit`}
         onClick={() => {
           composer.setText('Explain the bug')
           composer.send()

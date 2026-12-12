@@ -1,6 +1,7 @@
 import {type JSX} from 'solid-js'
 import type {Meta, StoryObj} from 'storybook-solidjs-vite'
 import {expect, waitFor} from 'storybook/test'
+import {STORY_CARD_FRAME} from '../../story-classes.fixtures.js'
 import {CodeBlock, CodeBlockActions, CodeBlockContent, CodeBlockCopyButton, DiffBlock} from './code-block.js'
 
 function plainBlock(props: {
@@ -23,7 +24,7 @@ export default meta
 type Story = StoryObj
 
 function frame(child: JSX.Element): JSX.Element {
-  return <div class="font-sans p-4 bg-secondary w-[34rem]">{child}</div>
+  return <div class={`${STORY_CARD_FRAME} w-136`}>{child}</div>
 }
 
 async function diffsText(canvasElement: HTMLElement): Promise<string> {
