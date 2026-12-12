@@ -14,9 +14,8 @@ import {ChatProvider, Icon, MarkdownHighlightProvider, Thread, type Chat} from '
 import type {ChatMessage} from '@conciv/types/chat-message-types'
 import type {HarnessSessionId, SessionId} from '@conciv/types/chat-types'
 import {useAnnounce, useAppData} from '../app/context.js'
-import {ConversationSkeleton} from '../pane/indicators.js'
+import {ConversationSkeleton, EarlierMessages} from '../pane/indicators.js'
 import {createResumeCopy} from './resume-copy.js'
-import {HIGHLIGHT_MARKS} from '../shell/shell-classes.js'
 import {widgetErrors} from '@conciv/errors'
 
 type PreviewTarget = {
@@ -33,8 +32,12 @@ const BACK_TO_SEARCH = 'Alt+ArrowLeft'
 const CLOSE = 'Escape'
 const RESUME_TOOLTIPS = {idle: 'Copy resume command', copied: 'Copied', failed: 'Copy failed'}
 const FROM_THE_INPUT = {enableOnFormTags: true, preventDefault: true}
-const FAILED = 'flex items-center pad-optical-2 color-error text-xs leading-inherit'
-const EARLIER = 'absolute inset-inline-0 top-0 z-earlier-messages flex flex-col gap-2 px-5 py-2.5 bg-base'
+const SESSION_FAILED = 'flex items-center pad-optical-2 color-error text-xs leading-inherit'
+const EARLIER_SURFACE = 'px-5 bg-base'
+const KEY_HINT = 'flex items-center gap-1'
+
+export const HIGHLIGHT_MARKS =
+  '[&_mark]:bg-primary-soft [&_mark]:color-base [&_mark]:rounded-xs [&_mark]:[box-shadow:inset_0_-1px_var(--chat-accent)] [&_mark]:animate-mark-in [&_mark]:animate-duration-200 [&_mark]:animate-ease-out [&_mark]:motion-reduce:animate-none'
 
 export function SessionPreview(props: {
   target: PreviewTarget | null
@@ -104,7 +107,7 @@ function PreviewBody(props: {target: PreviewTarget; input: () => HTMLElement | n
         <Suspense fallback={<PreviewLoading />}>
           <Switch>
             <Match when={pages.isError && pages.data === undefined}>
-              <div class={FAILED} role="alert">
+              <div class={SESSION_FAILED} role="alert">
                 <span class="flex-1 text-cap-box">Couldn’t load this session.</span>
                 <Button variant="outline-danger" onClick={() => void pages.refetch()}>
                   Retry
@@ -136,20 +139,20 @@ function PreviewBody(props: {target: PreviewTarget; input: () => HTMLElement | n
         </Suspense>
       </div>
       <footer class="text-xs leading-inherit color-faint pad-optical-2.25 border-t border-base flex items-center">
-        <span class="flex items-center gap-1">
-          <Kbd>{formatHotkey(FOCUS_THREAD)}</Kbd>
-          <span class="block text-cap-box">read</span>
-        </span>
-        <span class="flex items-center gap-1">
-          <Kbd>{formatHotkey(BACK_TO_SEARCH)}</Kbd>
-          <span class="block text-cap-box">search</span>
-        </span>
-        <span class="flex items-center gap-1">
-          <Kbd>{formatHotkey(CLOSE)}</Kbd>
-          <span class="block text-cap-box">close</span>
-        </span>
+        <KeyHint keys={formatHotkey(FOCUS_THREAD)} label="read" />
+        <KeyHint keys={formatHotkey(BACK_TO_SEARCH)} label="search" />
+        <KeyHint keys={formatHotkey(CLOSE)} label="close" />
       </footer>
     </div>
+  )
+}
+
+function KeyHint(props: {keys: string; label: string}): JSX.Element {
+  return (
+    <span class={KEY_HINT}>
+      <Kbd>{props.keys}</Kbd>
+      <span class="block text-cap-box">{props.label}</span>
+    </span>
   )
 }
 
@@ -194,7 +197,12 @@ function PreviewThread(props: {
       <ChatProvider chat={chat}>
         <Thread onNearStart={props.onNearStart}>
           <Thread.Viewport ref={props.onViewport}>
-            <EarlierMessages loading={props.loading} failed={props.failed} load={props.load} />
+            <EarlierMessages
+              loading={props.loading}
+              failed={props.failed}
+              onRetry={props.load}
+              class={EARLIER_SURFACE}
+            />
             <Thread.Welcome>
               <Empty.Root>
                 <Empty.Header>
@@ -218,27 +226,5 @@ function PreviewLoading(): JSX.Element {
     <div class="px-5 pt-3">
       <ConversationSkeleton label="Loading session preview" />
     </div>
-  )
-}
-
-function EarlierMessages(props: {loading: boolean; failed: boolean; load: () => void}): JSX.Element {
-  return (
-    <>
-      <Show when={props.loading}>
-        <div class={EARLIER}>
-          <ConversationSkeleton label="Loading earlier messages" />
-        </div>
-      </Show>
-      <Show when={props.failed}>
-        <div class={EARLIER}>
-          <div class={FAILED} role="alert">
-            <span class="flex-1 text-cap-box">Couldn’t load earlier messages.</span>
-            <Button variant="outline-danger" onClick={() => props.load()}>
-              Retry
-            </Button>
-          </div>
-        </div>
-      </Show>
-    </>
   )
 }

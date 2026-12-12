@@ -42,7 +42,8 @@ const FIELD = 'relative flex-1 min-w-0 h-full flex items-center'
 const INPUT =
   'w-full min-w-0 h-full bg-transparent border-none p-0 text-sm leading-inherit color-base focus:outline-none'
 const INPUT_IDLE = 'text-transparent caret-transparent'
-const SHOWN = 'absolute inset-y-0 left-0 flex items-center min-w-0 pointer-events-none text-sm leading-inherit'
+const SHOWN =
+  'absolute inset-y-0 left-0 flex items-center min-w-0 max-w-full pointer-events-none text-sm leading-inherit'
 const SHOWN_HIDDEN = `${SHOWN} invisible`
 const SHOWN_TEXT = 'flex items-center min-w-0 overflow-hidden whitespace-nowrap leading-none'
 const PATH = 'shrink-0 color-faint'
@@ -248,11 +249,7 @@ function AddressText(props: {
     <span
       ref={props.ref}
       class={props.shown ? SHOWN : SHOWN_HIDDEN}
-      style={
-        props.full
-          ? {translate: '0px 0px', 'max-width': '100%'}
-          : {translate: `${props.rest.x}px 0px`, 'max-width': `${props.rest.room}px`}
-      }
+      style={props.full ? undefined : {translate: `${props.rest.x}px 0px`, 'max-width': `${props.rest.room}px`}}
       aria-hidden="true"
     >
       <span class={SHOWN_TEXT}>

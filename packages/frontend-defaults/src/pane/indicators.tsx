@@ -1,15 +1,19 @@
-import {type JSX} from 'solid-js'
+import {Show, type JSX} from 'solid-js'
 import {Dynamic} from 'solid-js/web'
 import SquarePen from 'lucide-solid/icons/square-pen'
 import FoldVertical from 'lucide-solid/icons/fold-vertical'
 import Square from 'lucide-solid/icons/square'
 import Info from 'lucide-solid/icons/info'
-import {Progress} from '@conciv/ui-kit-system'
-import {SKELETON_PULSE} from '../shell/shell-classes.js'
+import {Button, Progress} from '@conciv/ui-kit-system'
+import {SKELETON_PULSE} from '../shell/skeleton-classes.js'
 
 const DIVIDER =
   'self-stretch flex items-center gap-2.5 px-0.5 anim-msg before:content-empty before:flex-1 before:h-0 before:border-t before:border-solid before:border-base after:content-empty after:flex-1 after:h-0 after:border-t after:border-solid after:border-base'
 const DIVIDER_LABEL = 'inline-flex items-center gap-1.25 text-xs leading-inherit font-medium tracking-wider uppercase'
+const DEFERRED = 'anim-msg animate-delay-200 animate-fill-mode-backwards'
+const SKELETON_BUBBLE = `rounded-lg bg-active ${SKELETON_PULSE} h-9`
+const EARLIER_OVERLAY = 'absolute inset-inline-0 top-0 z-earlier-messages flex flex-col gap-2 py-2.5'
+const EARLIER_FAILED = 'flex items-center gap-2 color-error text-xs leading-inherit'
 
 type DividerKind = 'new' | 'compact' | 'stopped'
 
@@ -50,6 +54,17 @@ export function Notice(props: {label: string}): JSX.Element {
   )
 }
 
+export function SpinningRing(props: {class: string}): JSX.Element {
+  return (
+    <Progress.Root value={25} class={`block ${props.class}`} aria-hidden="true">
+      <Progress.Circle class="origin-center anim-compact">
+        <Progress.CircleTrack class="stroke-current color-faint" />
+        <Progress.CircleRange class="stroke-cap-round stroke-primary" />
+      </Progress.Circle>
+    </Progress.Root>
+  )
+}
+
 export function CompactSpinner(): JSX.Element {
   return (
     <div
@@ -57,28 +72,44 @@ export function CompactSpinner(): JSX.Element {
       role="status"
       aria-label="Compacting context…"
     >
-      <Progress.Root value={25} class="block progress-circle-md" aria-hidden="true">
-        <Progress.Circle class="origin-center anim-compact">
-          <Progress.CircleTrack class="stroke-current color-faint" />
-          <Progress.CircleRange class="stroke-cap-round stroke-primary" />
-        </Progress.Circle>
-      </Progress.Root>
+      <SpinningRing class="progress-circle-md" />
     </div>
   )
 }
 
-const SKELETON_BUBBLE = `rounded-lg bg-active ${SKELETON_PULSE} h-9`
-
 export function ConversationSkeleton(props: {label?: string}): JSX.Element {
   return (
-    <div
-      class="flex flex-col gap-2.5 anim-msg animate-delay-200 animate-fill-mode-backwards"
-      role="status"
-      aria-label={props.label ?? 'Loading conversation'}
-    >
+    <div class={`flex flex-col gap-2.5 ${DEFERRED}`} role="status" aria-label={props.label ?? 'Loading conversation'}>
       <div class={`${SKELETON_BUBBLE} w-3/5 self-start`} />
       <div class={`${SKELETON_BUBBLE} w-2/5 self-end`} />
       <div class={`${SKELETON_BUBBLE} w-1/2 self-start`} />
     </div>
+  )
+}
+
+export function EarlierMessages(props: {
+  loading: boolean
+  failed: boolean
+  onRetry: () => void
+  class: string
+}): JSX.Element {
+  return (
+    <>
+      <Show when={props.loading}>
+        <div class={`${EARLIER_OVERLAY} ${DEFERRED} ${props.class}`}>
+          <ConversationSkeleton label="Loading earlier messages" />
+        </div>
+      </Show>
+      <Show when={props.failed}>
+        <div class={`${EARLIER_OVERLAY} ${props.class}`}>
+          <div class={EARLIER_FAILED} role="alert">
+            <span class="flex-1 text-cap-box">Couldn’t load earlier messages.</span>
+            <Button variant="outline-danger" onClick={() => props.onRetry()}>
+              Retry
+            </Button>
+          </div>
+        </div>
+      </Show>
+    </>
   )
 }

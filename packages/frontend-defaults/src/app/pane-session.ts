@@ -8,6 +8,8 @@ import {createPaneStatus} from './pane-status.js'
 import {useStartSession} from './start-session.js'
 import {makeRefreshCoordinator} from '../pane/refresh-coordinator.js'
 
+const CHAT_ENTRANCE = 'animate-pane-slide-in animate-duration-200 animate-ease-expo motion-reduce:animate-none'
+
 export function createPaneSession(input: {sessionId: Accessor<string>; activeView: Accessor<string | null>}) {
   const appData = useAppData()
   const queryClient = useAppQueryClient()
@@ -38,15 +40,12 @@ export function createPaneSession(input: {sessionId: Accessor<string>; activeVie
     return state.elapsedMs === null ? '--' : formatElapsed(state.elapsedMs)
   }
 
-  const chatEntrance = createMemo<{view: string | null; cls: string}>(
+  const chatEntrance = createMemo<{view: string | null; className: string}>(
     (prev) => ({
       view: input.activeView(),
-      cls:
-        input.activeView() === 'chat' && prev.view !== null && prev.view !== 'chat'
-          ? 'animate-pane-slide-in animate-duration-200 animate-ease-expo motion-reduce:animate-none'
-          : '',
+      className: input.activeView() === 'chat' && prev.view !== null && prev.view !== 'chat' ? CHAT_ENTRANCE : '',
     }),
-    {view: null, cls: ''},
+    {view: null, className: ''},
   )
 
   const newSession = () =>
@@ -56,7 +55,7 @@ export function createPaneSession(input: {sessionId: Accessor<string>; activeVie
       .catch(() => undefined)
 
   const pane: PaneContextValue = {
-    chatEntrance: () => chatEntrance().cls,
+    chatEntrance: () => chatEntrance().className,
     attachments: makePendingAttachmentQueue(),
     newSession: () => void newSession(),
     replaceSession: (sessionId) => router.navigate({to: '/panel/$sessionId', params: {sessionId}}),

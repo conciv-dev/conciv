@@ -1,9 +1,10 @@
 import {Show, type JSX} from 'solid-js'
 import {useRouteContext} from '@tanstack/solid-router'
 import {Loader} from '@conciv/ui-kit-system'
-import {SKELETON} from './shell-classes.js'
+import {SKELETON} from './skeleton-classes.js'
 
 const PENDING_PANE_LABEL = 'Loading conciv'
+const ACTION_SKELETON = `${SKELETON} size-8.5 rounded-pill`
 
 export function PendingPane(): JSX.Element {
   const connected = useRouteContext({strict: false, select: (context) => context.connected})
@@ -41,9 +42,9 @@ export function UsagePending(): JSX.Element {
 export function ComposerActionsPending(): JSX.Element {
   return (
     <div class="flex gap-1 items-center" role="status">
-      <div class={`${SKELETON} size-8.5 rounded-pill`} aria-hidden="true" />
-      <div class={`${SKELETON} size-8.5 rounded-pill`} aria-hidden="true" />
-      <div class={`${SKELETON} size-8.5 rounded-pill`} aria-hidden="true" />
+      <div class={ACTION_SKELETON} aria-hidden="true" />
+      <div class={ACTION_SKELETON} aria-hidden="true" />
+      <div class={ACTION_SKELETON} aria-hidden="true" />
       <span class="sr-only">Loading composer actions…</span>
     </div>
   )

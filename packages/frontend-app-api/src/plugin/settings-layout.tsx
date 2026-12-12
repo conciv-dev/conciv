@@ -1,19 +1,16 @@
 import {Show, children, createUniqueId, type JSX} from 'solid-js'
 
-const CARD = 'flex flex-col rounded-lg border border-base bg-hover *:not-first:border-bs *:not-first:border-base'
 export const LABEL = 'flex items-center gap-2 text-sm leading-inherit font-medium color-base'
 export const HINT = 'text-xs leading-snug color-muted'
 export const ROW = 'flex items-center gap-3 min-h-11.5 py-2.5 px-3'
 export const TEXT = 'flex flex-1 min-w-0 flex-col gap-0.5'
 export const HEADLINE = 'flex min-w-0 items-baseline gap-x-2'
-const SECTION = `${CARD} overflow-hidden`
-const SECTION_DANGER = 'border-transparent bg-error-soft'
+const SECTION = 'flex flex-col overflow-hidden rounded-lg border *:not-first:border-bs *:not-first:border-base'
+const SECTION_PLAIN = `${SECTION} border-base bg-hover`
+const SECTION_DANGER = `${SECTION} border-transparent bg-error-soft`
 const SECTION_HEAD = 'flex items-start gap-2.5 pt-3 px-3 pb-2.5'
-const SECTION_TEXT = 'flex flex-1 min-w-0 flex-col gap-0.5'
 const SECTION_TITLE = 'flex items-center gap-1.75 font-display text-sm leading-inherit font-semibold'
-const SECTION_DESCRIPTION = 'text-xs leading-snug color-muted'
 const HEADER = 'flex h-13 shrink-0 items-center gap-1.5 border-be border-base'
-const HEADER_TEXT = 'flex flex-1 min-w-0 flex-col gap-0.5'
 const HEADER_TITLE = 'font-display text-sm font-semibold color-base leading-tight'
 
 type SettingsHeaderProps = {
@@ -29,10 +26,10 @@ export function SettingsHeader(props: SettingsHeaderProps): JSX.Element {
   return (
     <header class={props.class === undefined ? HEADER : `${HEADER} ${props.class}`}>
       {props.leading}
-      <div class={HEADER_TEXT}>
+      <div class={TEXT}>
         <h2 class={HEADER_TITLE}>{props.title}</h2>
         <Show when={description()}>
-          <p class={SECTION_DESCRIPTION}>{description()}</p>
+          <p class={HINT}>{description()}</p>
         </Show>
       </div>
       {props.actions}
@@ -52,19 +49,19 @@ export function Group(props: GroupProps): JSX.Element {
   const titleId = createUniqueId()
   return (
     <section
-      class={`${SECTION} ${props.danger ? SECTION_DANGER : ''}`}
+      class={props.danger ? SECTION_DANGER : SECTION_PLAIN}
       aria-labelledby={props.title === undefined ? undefined : titleId}
     >
       <Show when={props.title !== undefined}>
         <div class={SECTION_HEAD}>
-          <div class={SECTION_TEXT}>
+          <div class={TEXT}>
             <span class={HEADLINE}>
               <h3 id={titleId} class={`${SECTION_TITLE} ${props.danger ? 'color-error' : 'color-base'}`}>
                 {props.title}
               </h3>
             </span>
             <Show when={props.description}>
-              <p class={SECTION_DESCRIPTION}>{props.description}</p>
+              <p class={HINT}>{props.description}</p>
             </Show>
           </div>
         </div>

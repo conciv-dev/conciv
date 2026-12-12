@@ -88,6 +88,8 @@ const MUTED_ICON = 'shrink-0 color-faint'
 
 const MENU_CONTENT = 'w-max max-w-viewport-inset'
 
+const TABS_FILL = 'flex flex-1 flex-col min-h-0'
+
 const COLLAPSIBLE_TRIGGER =
   'text-xs leading-inherit color-faint w-fit cursor-pointer focus-ring trans-color-bg hover:color-muted'
 
@@ -532,7 +534,7 @@ export const ui = OpaqueUi.createInstance('v1', {
   ),
   Tabs: (props) => {
     const [local, kit] = splitProps(props, ['label', 'value', 'onValueChange', 'tabs'])
-    const root = mergeProps({class: 'flex flex-1 flex-col min-h-0', lazyMount: true, unmountOnExit: true}, kit)
+    const root = mergeProps({class: TABS_FILL, lazyMount: true, unmountOnExit: true}, kit)
 
     return (
       <Tabs.Root
@@ -549,7 +551,7 @@ export const ui = OpaqueUi.createInstance('v1', {
         </Tabs.List>
         <For each={local.tabs}>
           {(tab) => (
-            <Tabs.Content class="flex flex-1 flex-col min-h-0" value={tab.value}>
+            <Tabs.Content class={TABS_FILL} value={tab.value}>
               {tab.content()}
             </Tabs.Content>
           )}

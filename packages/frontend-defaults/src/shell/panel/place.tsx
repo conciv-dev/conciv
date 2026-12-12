@@ -13,25 +13,26 @@ import {shadowReach} from './bend.js'
 
 const PANEL_BASE = 'fixed flex flex-col color-base font-normal text-sm leading-normal font-sans [container-type:size]'
 const PANEL_CARD = 'bg-secondary border border-base rounded-xl shadow-lg'
+const PANEL_DRAWER = 'bg-secondary border-base shadow-lg rounded-none'
 const PANEL_DOCKED: Record<TriggerEdge, string> = {
-  left: 'bg-secondary border-e border-base shadow-lg rounded-none',
-  right: 'bg-secondary border-s border-base shadow-lg rounded-none',
-  top: 'bg-secondary border-b border-base shadow-lg rounded-none',
-  bottom: 'bg-secondary border-t border-base shadow-lg rounded-none',
+  left: `${PANEL_DRAWER} border-e`,
+  right: `${PANEL_DRAWER} border-s`,
+  top: `${PANEL_DRAWER} border-b`,
+  bottom: `${PANEL_DRAWER} border-t`,
 }
 const PANEL_SAFE_AREA =
   '[padding:env(safe-area-inset-top)_env(safe-area-inset-right)_env(safe-area-inset-bottom)_env(safe-area-inset-left)]'
 const PANEL_FILL = `bg-secondary inset-0 w-full h-full rounded-none ${PANEL_SAFE_AREA}`
-const PANEL_SHEET = `bg-secondary border-t border-base shadow-lg rounded-t-xl rounded-b-none ${PANEL_SAFE_AREA}`
-const PANEL_OPEN =
-  'pointer-events-auto visible [transition:opacity_200ms_var(--ease-out),transform_240ms_var(--ease-expo),visibility_0s] opacity-100 transform-none starting:opacity-0 starting:[transform:translateY(8px)_scale(0.98)]'
-const PANEL_CLOSING =
-  'pointer-events-none invisible [transition:opacity_200ms_var(--ease-out),transform_240ms_var(--ease-expo),visibility_0s_linear_240ms] opacity-0 [transform:translateY(8px)_scale(0.98)]'
+const PANEL_SHEET = `inset-x-0 bottom-0 w-full origin-bottom bg-secondary border-t border-base shadow-lg rounded-t-xl rounded-b-none ${PANEL_SAFE_AREA}`
+const PANEL_TRANSITION =
+  '[transition-property:opacity,transform,visibility] [transition-duration:200ms,240ms,0s] [transition-timing-function:var(--ease-out),var(--ease-expo),linear]'
+const PANEL_OPEN = `pointer-events-auto visible ${PANEL_TRANSITION} opacity-100 transform-none starting:opacity-0 starting:[transform:translateY(8px)_scale(0.98)]`
+const PANEL_CLOSING = `pointer-events-none invisible ${PANEL_TRANSITION} [transition-delay:0s,0s,240ms] opacity-0 [transform:translateY(8px)_scale(0.98)]`
 const PANEL_DOCKED_OPEN = 'pointer-events-auto visible'
 const PANEL_DOCKED_CLOSED = 'pointer-events-none invisible'
 
 const RULER =
-  'absolute pointer-events-none bg-active color-base [transition:width_200ms_var(--ease-out),height_200ms_var(--ease-out),background-color_200ms_var(--ease-out)] motion-reduce:[transition:none]'
+  'absolute pointer-events-none bg-active color-base [transition-property:width,height,background-color] duration-200 ease-out motion-reduce:transition-none'
 const RULER_X =
   'inset-inline-0 h-1.25 [mask-image:repeating-linear-gradient(90deg,black_0_1px,transparent_1px_60px),repeating-linear-gradient(90deg,black_0_1px,transparent_1px_12px)] [mask-size:100%_100%,100%_50%] [mask-repeat:no-repeat] [mask-position:0_0] [&[data-axis=s]]:[mask-position:0_0,0_100%]'
 const RULER_Y =
@@ -106,15 +107,7 @@ function placeStyle(options: {place: PanelPlace; look: PanelLook}): JSX.CSSPrope
   if (look === 'fill') return undefined
   const {launcher, panel} = place.boxes()
   if (look === 'sheet')
-    return {
-      left: '0',
-      right: '0',
-      bottom: '0',
-      width: '100%',
-      height: `${place.size.sheetPx()}px`,
-      'padding-bottom': `${launcher.box.height + GUTTER}px`,
-      'transform-origin': 'bottom center',
-    }
+    return {height: `${place.size.sheetPx()}px`, 'padding-bottom': `${launcher.box.height + GUTTER}px`}
   const {frame, side} = panel
   const edge = place.dock.drawer()
   return {

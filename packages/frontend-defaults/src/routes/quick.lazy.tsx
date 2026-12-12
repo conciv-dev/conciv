@@ -24,15 +24,17 @@ import {usePopOut} from '../shell/pop-out.js'
 import {Link} from '../lib/link.js'
 import {PluginSession} from '../shell/plugin-surfaces.js'
 
-const CLOSE = 'text-xl leading-inherit size-8 rounded-sm'
-
+const SHELL =
+  'text-xs color-base leading-normal font-normal font-sans border-b border-base rounded-b-xl bg-raised flex flex-col pointer-events-auto transition-transform duration-300 ease-expo shadow-lg left-0 right-0 top-0 fixed backdrop-blur-20 backdrop-saturate-140 after:bg-[linear-gradient(90deg,transparent,var(--chat-accent),transparent)] after:opacity-55 after:h-px after:content-empty after:inset-x-0 after:absolute after:-bottom-px translate-y-0 starting:-translate-y-full'
+const HEADER_ACTION = 'text-xl leading-inherit size-8 rounded-sm'
+const HEADER_LABEL = 'block text-cap-box'
+const HEADER_ICON = 'size-5 block'
 const PANE_ACTION = 'text-xs leading-3.5 pad-optical-1.75 svg:icon-line rounded-lg'
+const PANE = 'flex flex-1 flex-col min-h-0 min-w-55 transition-opacity duration-160 ease-out relative'
+const PANE_FOCUSED = `${PANE} before:content-empty before:absolute before:inset-x-0 before:top-0 before:h-0.5 before:bg-primary before:opacity-90`
+const PANE_DIMMED = `${PANE} opacity-62`
 
 export const Route = createLazyFileRoute('/quick')({component: QuickLayer})
-
-function qtShellClass(): string {
-  return 'text-xs color-base leading-normal font-normal font-sans border-b border-base rounded-b-xl bg-raised flex flex-col pointer-events-auto transition-transform duration-300 ease-expo shadow-lg left-0 right-0 top-0 fixed backdrop-blur-20 backdrop-saturate-140 after:bg-[linear-gradient(90deg,transparent,var(--chat-accent),transparent)] after:opacity-55 after:h-px after:content-empty after:inset-x-0 after:absolute after:-bottom-px translate-y-0 starting:-translate-y-full'
-}
 
 function resetPaneFlex(row: HTMLDivElement | undefined): void {
   for (const el of row?.querySelectorAll<HTMLElement>('[data-conciv-qt-pane]') ?? []) el.style.flex = ''
@@ -69,10 +71,10 @@ function createGutterDrag(): (e: PointerEvent) => void {
 function PopOutLink(props: {sessionId: string}): JSX.Element {
   const popOut = usePopOut(() => props.sessionId)
   return (
-    <TooltipIconButtonSlot tooltip="Pop out to a window" size="none" class={CLOSE}>
+    <TooltipIconButtonSlot tooltip="Pop out to a window" size="none" class={HEADER_ACTION}>
       {(triggerProps) => (
         <Link {...popOut.link()} {...triggerProps({onClick: popOut.click})}>
-          <PictureInPicture2 class="size-5 block" aria-hidden="true" />
+          <PictureInPicture2 class={HEADER_ICON} aria-hidden="true" />
         </Link>
       )}
     </TooltipIconButtonSlot>
@@ -91,10 +93,10 @@ function QuickTerminalHeader(props: {
         <span class="text-sm color-primary" aria-hidden="true">
           ✦
         </span>
-        <span class="block text-cap-box">conciv</span>
+        <span class={HEADER_LABEL}>conciv</span>
       </span>
       <span class="text-xs color-faint leading-4 tracking-widest font-medium font-mono pad-optical-1 border border-strong rounded-pill uppercase">
-        <span class="block text-cap-box">quick terminal</span>
+        <span class={HEADER_LABEL}>quick terminal</span>
       </span>
       <span class="flex-1" />
       <Show when={props.focusedPane}>{(sessionId) => <PopOutLink sessionId={sessionId()} />}</Show>
@@ -102,12 +104,12 @@ function QuickTerminalHeader(props: {
         tooltip="Split pane"
         shortcut={props.splitShortcut}
         size="none"
-        class={CLOSE}
+        class={HEADER_ACTION}
         onClick={props.onSplit}
       >
-        <Columns2 class="size-5 block" aria-hidden="true" />
+        <Columns2 class={HEADER_ICON} aria-hidden="true" />
       </TooltipIconButton>
-      <TooltipIconButtonSlot tooltip="Close quick terminal" size="none" class={CLOSE}>
+      <TooltipIconButtonSlot tooltip="Close quick terminal" size="none" class={HEADER_ACTION}>
         {(triggerProps) => (
           <Link {...props.exit} {...triggerProps()}>
             <ChevronUp class="size-1em block" aria-hidden="true" />
@@ -227,7 +229,7 @@ function QuickLayer(): JSX.Element {
 
   return (
     <section
-      class={qtShellClass()}
+      class={SHELL}
       data-conciv-qt
       data-conciv-suppressed={suppressed()}
       inert={suppressed() !== undefined}
@@ -274,7 +276,7 @@ function QuickLayer(): JSX.Element {
                     aria-labelledby={sessionPillId}
                     data-conciv-qt-pane
                     data-agent-hidden={focusedIndex() === index() ? undefined : ''}
-                    class={`flex flex-1 flex-col min-h-0 min-w-55 transition-opacity duration-160 ease-out relative ${focusedIndex() === index() ? 'before:content-empty before:absolute before:inset-x-0 before:top-0 before:h-0.5 before:bg-primary before:opacity-90' : 'opacity-62'}`}
+                    class={focusedIndex() === index() ? PANE_FOCUSED : PANE_DIMMED}
                     onPointerDown={() => focusPane(index())}
                     on:focusin={() => {
                       if (focusedIndex() !== index()) focusPane(index())
@@ -303,7 +305,7 @@ function QuickLayer(): JSX.Element {
                           closePane(index())
                         }}
                       >
-                        <X size={14} aria-hidden="true" />
+                        <X aria-hidden="true" />
                       </TooltipIconButton>
                     </div>
                     <Show when={{sessionId: id, generation: generation()}} keyed>

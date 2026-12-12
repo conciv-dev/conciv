@@ -32,11 +32,20 @@ import type {SessionHit, SessionMeta} from '@conciv/protocol'
 import type {HarnessListCursor} from '@conciv/types/harness-types'
 import {useAnnounce, useAppData} from '../app/context.js'
 import {useHarnesses} from '../data/harness-meta.js'
+import {SKELETON} from '../shell/skeleton-classes.js'
 import {createResumeCopy} from './resume-copy.js'
-import {SessionPreview} from './session-preview.js'
-import {HIGHLIGHT_MARKS, SKELETON} from '../shell/shell-classes.js'
+import {HIGHLIGHT_MARKS, SessionPreview} from './session-preview.js'
 
-const ACT = 'size-7 shrink-0 rounded-sm aria-disabled:opacity-50 aria-disabled:cursor-not-allowed'
+const SEARCH_ACTION = 'size-7 shrink-0 rounded-sm aria-disabled:opacity-50 aria-disabled:cursor-not-allowed'
+const SEARCH_ACTION_ICON = 'size-5 block'
+const STATUS_ROW = 'text-xs leading-inherit color-faint px-optical-inset'
+const LIST_FAILED = `${STATUS_ROW} py-2.5 flex gap-2 items-center justify-between`
+const LIST_EMPTY = `${STATUS_ROW} py-2.5`
+const LOADING_MORE = `${STATUS_ROW} flex gap-2 min-h-11 items-center`
+const MORE_FAILED = `${STATUS_ROW} py-1.5 flex gap-2 items-center justify-between`
+const GROUP_HEADER = `${STATUS_ROW} tracking-wide font-semibold py-1 uppercase`
+const STATUS_TEXT = 'block text-cap-box'
+const DOT = 'rounded-pill shrink-0 size-1.75'
 
 const RUNNING_LABEL = 'running'
 
@@ -44,7 +53,7 @@ const SEARCHING_LABEL = 'Searching sessions'
 
 const PAGE_SIZE = 30
 
-const SKEL = `h-8 rounded-sm ${SKELETON}`
+const SKELETON_ROW = `h-8 rounded-sm ${SKELETON}`
 
 const SEARCH_WAIT_MS = 250
 const PREVIEW_WAIT_MS = 600
@@ -321,7 +330,7 @@ export function SessionSelector(props: {
           aria-label={`Session: ${triggerLabel()}`}
         >
           <Show when={canRename()} fallback={<Sparkles class="color-primary shrink-0 icon-line" aria-hidden="true" />}>
-            <span class="rounded-pill bg-primary shrink-0 size-1.75" aria-hidden="true" />
+            <span class={`${DOT} bg-primary`} aria-hidden="true" />
           </Show>
           <TruncatedText class="text-cap-box min-w-0 group-data-[empty]:color-muted" text={triggerLabel()} />
           <ChevronDown
@@ -364,19 +373,24 @@ export function SessionSelector(props: {
                     <TooltipIconButton
                       tooltip="Clear search"
                       size="none"
-                      class={ACT}
+                      class={SEARCH_ACTION}
                       onClick={() => {
                         api().setInputValue('', 'clear-trigger')
                         api().focus()
                       }}
                     >
-                      <X class="size-5 block" aria-hidden="true" />
+                      <X class={SEARCH_ACTION_ICON} aria-hidden="true" />
                     </TooltipIconButton>
                   </Presence>
                 )}
               </Combobox.Context>
-              <TooltipIconButton tooltip="New session" size="none" class={ACT} onClick={() => props.onNewSession()}>
-                <Plus class="size-5 block" aria-hidden="true" />
+              <TooltipIconButton
+                tooltip="New session"
+                size="none"
+                class={SEARCH_ACTION}
+                onClick={() => props.onNewSession()}
+              >
+                <Plus class={SEARCH_ACTION_ICON} aria-hidden="true" />
               </TooltipIconButton>
             </div>
             <Switch.Root
@@ -395,26 +409,23 @@ export function SessionSelector(props: {
           </search>
           <Show when={shown().isLoading && sessionsLoaded().length === 0}>
             <div class="px-1 py-1.5 flex flex-col gap-1.5" role="status" aria-busy="true">
-              <div class={SKEL} />
-              <div class={SKEL} />
-              <div class={SKEL} />
+              <div class={SKELETON_ROW} />
+              <div class={SKELETON_ROW} />
+              <div class={SKELETON_ROW} />
               <span class="sr-only">Loading sessions…</span>
             </div>
           </Show>
           <Show when={shown().isError && !shown().isFetchNextPageError}>
-            <div
-              class="text-xs leading-inherit color-faint px-optical-inset py-2.5 flex gap-2 items-center justify-between"
-              role="status"
-            >
-              <span class="block text-cap-box">Couldn't load sessions</span>
+            <div class={LIST_FAILED} role="status">
+              <span class={STATUS_TEXT}>Couldn't load sessions</span>
               <Button variant="outline" size="xs" onClick={() => void shown().refetch()}>
                 Retry
               </Button>
             </div>
           </Show>
           <Show when={shown().isSuccess && sessionsLoaded().length === 0 && !shown().hasNextPage}>
-            <div class="text-xs leading-inherit color-faint px-optical-inset py-2.5" role="status">
-              <span class="block text-cap-box">{search() ? 'No sessions match' : 'No other sessions yet'}</span>
+            <div class={LIST_EMPTY} role="status">
+              <span class={STATUS_TEXT}>{search() ? 'No sessions match' : 'No other sessions yet'}</span>
             </div>
           </Show>
           <Combobox.Context>
@@ -436,24 +447,14 @@ export function SessionSelector(props: {
                       <Show
                         when={shown().isFetchNextPageError}
                         fallback={
-                          <div
-                            class="text-xs leading-inherit color-faint px-optical-inset flex gap-2 min-h-11 items-center"
-                            role="status"
-                            aria-busy="true"
-                          >
-                            <span
-                              class="rounded-pill bg-current color-faint shrink-0 size-1.75 anim-pulse"
-                              aria-hidden="true"
-                            />
-                            <span class="block text-cap-box">Loading more…</span>
+                          <div class={LOADING_MORE} role="status" aria-busy="true">
+                            <span class={`${DOT} bg-current color-faint anim-pulse`} aria-hidden="true" />
+                            <span class={STATUS_TEXT}>Loading more…</span>
                           </div>
                         }
                       >
-                        <div
-                          class="text-xs leading-inherit color-faint px-optical-inset py-1.5 flex gap-2 items-center justify-between"
-                          role="status"
-                        >
-                          <span class="block text-cap-box">Couldn't load more sessions</span>
+                        <div class={MORE_FAILED} role="status">
+                          <span class={STATUS_TEXT}>Couldn't load more sessions</span>
                           <Button variant="outline" size="xs" onClick={() => void shown().fetchNextPage()}>
                             Retry
                           </Button>
@@ -465,11 +466,8 @@ export function SessionSelector(props: {
                       <Show
                         when={typeof row === 'string' ? undefined : row}
                         fallback={
-                          <div
-                            class="text-xs leading-inherit color-faint tracking-wide font-semibold px-optical-inset py-1 uppercase"
-                            aria-hidden="true"
-                          >
-                            <span class="block text-cap-box">{typeof row === 'string' ? row : ''}</span>
+                          <div class={GROUP_HEADER} aria-hidden="true">
+                            <span class={STATUS_TEXT}>{typeof row === 'string' ? row : ''}</span>
                           </div>
                         }
                       >
@@ -523,7 +521,7 @@ function SessionOption(props: {session: PickerSession; suffix: string; copied: s
     <Combobox.Item
       ref={(element) => setRow('element', element)}
       item={props.session}
-      class={`color-base pad-optical-2 rounded-sm flex cursor-pointer items-center data-highlighted:color-base data-highlighted:bg-active ${HIGHLIGHT_MARKS}`}
+      class={`color-base pad-optical-2 rounded-sm flex cursor-pointer items-center data-highlighted:bg-active ${HIGHLIGHT_MARKS}`}
       aria-labelledby={labelId}
       aria-describedby={excerpt() === null ? undefined : excerptId}
     >
@@ -581,7 +579,7 @@ function SessionOption(props: {session: PickerSession; suffix: string; copied: s
         <Sparkles class="color-primary opacity-80 shrink-0 icon-line" aria-hidden="true" />
       </Show>
       <Show when={props.session.running}>
-        <span class="rounded-pill bg-success shrink-0 size-1.75 anim-pulse" aria-hidden="true" />
+        <span class={`${DOT} bg-success anim-pulse`} aria-hidden="true" />
       </Show>
       <Combobox.ItemIndicator class="color-primary ml-auto hidden data-checked:inline-flex">
         <Check class="icon-line block" aria-hidden="true" />

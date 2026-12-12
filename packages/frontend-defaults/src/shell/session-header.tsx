@@ -44,10 +44,30 @@ const RAIL_MENU_CONTENT = 'p-2 w-72 optical-inset-1.25 cursor-auto'
 const RAIL_MENU_LABEL =
   'font-mono text-xs leading-inherit uppercase tracking-widest color-faint block px-optical-inset py-0.5'
 const RAIL_MENU_SEPARATOR = 'w-full border-base'
+const RAIL_MENU_SEPARATOR_ROW = 'py-0.5'
+const RAIL_MENU_LABEL_TEXT = 'block text-cap-box'
+const TOOLBAR_ICON = 'size-4 block'
+const TOOLBAR_ICON_STROKE = 1.75
 const RAIL_MENU_ROW =
   'inline-flex items-center w-full pad-optical-2.25 rounded-sm border border-solid border-transparent bg-transparent text-sm leading-inherit text-start color-muted cursor-pointer focus-ring trans-press press-scale hover:bg-hover hover:color-base disabled:opacity-50 disabled:cursor-not-allowed'
 
 const POP_OUT_LOST_KEY = 'pop-out-lost'
+
+function RailMenuLabel(props: {children: string}): JSX.Element {
+  return (
+    <span class={RAIL_MENU_LABEL}>
+      <span class={RAIL_MENU_LABEL_TEXT}>{props.children}</span>
+    </span>
+  )
+}
+
+function RailMenuSeparator(): JSX.Element {
+  return (
+    <div class={RAIL_MENU_SEPARATOR_ROW}>
+      <hr class={RAIL_MENU_SEPARATOR} />
+    </div>
+  )
+}
 
 function SettingsToggle(props: {sessionId: string}): JSX.Element {
   const exit = useSettingsExitLink()
@@ -63,7 +83,7 @@ function SettingsToggle(props: {sessionId: string}): JSX.Element {
     <TooltipIconButtonSlot tooltip="Settings" side="bottom" size="md" class={CURRENT}>
       {(triggerProps) => (
         <Link {...link()} {...triggerProps()} aria-current={exit() === undefined ? undefined : 'page'}>
-          <SlidersHorizontal class="size-4 block" strokeWidth={1.75} aria-hidden="true" />
+          <SlidersHorizontal class={TOOLBAR_ICON} strokeWidth={TOOLBAR_ICON_STROKE} aria-hidden="true" />
         </Link>
       )}
     </TooltipIconButtonSlot>
@@ -113,13 +133,13 @@ function HistoryButtons(props: {
         disabled={!canGoBack()}
         onClick={() => router.history.back()}
       >
-        <ArrowLeft class="size-4 block" strokeWidth={1.75} aria-hidden="true" />
+        <ArrowLeft class={TOOLBAR_ICON} strokeWidth={TOOLBAR_ICON_STROKE} aria-hidden="true" />
       </TooltipIconButton>
       <Show
         when={props.working}
         fallback={
           <TooltipIconButton tooltip="Reload" side="bottom" size="md" onClick={props.onReload}>
-            <RotateCw class="size-4 block" strokeWidth={1.75} aria-hidden="true" />
+            <RotateCw class={TOOLBAR_ICON} strokeWidth={TOOLBAR_ICON_STROKE} aria-hidden="true" />
           </TooltipIconButton>
         }
       >
@@ -215,7 +235,7 @@ export function SessionHeader(props: {views: readonly StatusBarView[]}): JSX.Ele
                     aria-describedby={sessionDescriptionId}
                     aria-busy={pane.isRefreshing()}
                   >
-                    <MessagesSquare class="size-4 block" strokeWidth={1.75} aria-hidden="true" />
+                    <MessagesSquare class={TOOLBAR_ICON} strokeWidth={TOOLBAR_ICON_STROKE} aria-hidden="true" />
                   </Button>
                 )}
               />
@@ -225,7 +245,7 @@ export function SessionHeader(props: {views: readonly StatusBarView[]}): JSX.Ele
             {sessionDescription()}
           </span>
           <TooltipIconButton tooltip="New session" side="bottom" size="md" onClick={() => void newSession()}>
-            <Plus class="size-4 block" strokeWidth={1.75} aria-hidden="true" />
+            <Plus class={TOOLBAR_ICON} strokeWidth={TOOLBAR_ICON_STROKE} aria-hidden="true" />
           </TooltipIconButton>
           <Show when={panelChrome.place.positionable()}>
             <PositionMenu place={panelChrome.place} class={PRESSED} />
@@ -247,9 +267,7 @@ export function SessionHeader(props: {views: readonly StatusBarView[]}): JSX.Ele
         <Popover.Positioner>
           <Popover.Content aria-label="Session options" class={RAIL_MENU_CONTENT}>
             <div>
-              <span class={RAIL_MENU_LABEL}>
-                <span class="block text-cap-box">Session</span>
-              </span>
+              <RailMenuLabel>Session</RailMenuLabel>
               <Suspense fallback={<SessionPillPending />}>
                 <SessionSelector
                   activeId={() => params().sessionId}
@@ -257,18 +275,12 @@ export function SessionHeader(props: {views: readonly StatusBarView[]}): JSX.Ele
                   onNewSession={() => void newSession()}
                 />
               </Suspense>
-              <div class="py-0.5">
-                <hr class={RAIL_MENU_SEPARATOR} />
-              </div>
-              <span class={RAIL_MENU_LABEL}>
-                <span class="block text-cap-box">Context</span>
-              </span>
+              <RailMenuSeparator />
+              <RailMenuLabel>Context</RailMenuLabel>
               <Suspense fallback={<UsagePending />}>
                 <ContextSummary usage={usage()} />
               </Suspense>
-              <div class="py-0.5">
-                <hr class={RAIL_MENU_SEPARATOR} />
-              </div>
+              <RailMenuSeparator />
               <Show when={chatShown()}>
                 <Popover.CloseTrigger
                   asChild={(closeProps) => (

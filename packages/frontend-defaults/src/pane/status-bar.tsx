@@ -44,29 +44,29 @@ const CHIP: Record<ChipKind, string> = {
 }
 const CHIP_BASE =
   'flex-none flex items-center gap-1.5 px-2.5 text-xs font-bold uppercase tracking-widest color-inverted'
-const CAP = 'block text-cap-box'
-const CHIP_DOT = 'chat-statusbar-chip-dot flex-none size-1.5 rounded-pill bg-current color-inverted anim-run-ring'
+const CELL_TEXT = 'block text-cap-box'
+const CHIP_DOT = 'flex-none size-1.5 rounded-pill bg-current color-inverted anim-run-ring'
 const CELL_BOX = 'flex-none items-center pad-optical-4.25 text-xs color-muted'
 const CELL = `flex ${CELL_BOX}`
 const DIFF = `hidden @sm:flex ${CELL_BOX} border-s border-s-solid border-base`
-const DIFF_FILES = `${CAP} color-faint`
-const DIFF_ADDS = `${CAP} color-success`
-const DIFF_DELS = `${CAP} color-error`
+const DIFF_FILES = `${CELL_TEXT} color-faint`
+const DIFF_ADDS = `${CELL_TEXT} color-success`
+const DIFF_DELS = `${CELL_TEXT} color-error`
 const VIEW_GROUP = 'flex-1 flex flex-col min-w-0'
 const VIEW_SCROLL = 'flex flex-1 justify-end min-w-0'
 const VIEW_VIEWPORT =
   'flex min-w-0 scroll-px-6 scrollbar-hidden [--fade-start:0rem] [--fade-end:0rem] [&[data-overflow-x]:not([data-at-left])]:[--fade-start:1.5rem] [&[data-overflow-x]:not([data-at-right])]:[--fade-end:1.5rem] [&[data-overflow-x]]:[mask-image:linear-gradient(to_right,transparent,black_var(--fade-start),black_calc(100%_-_var(--fade-end)),transparent)]'
 const VIEW_CONTENT = 'flex'
 const VIEW_LIST = 'relative flex items-stretch'
-const VIEW_BTN =
-  'flex-none flex items-center pad-optical-4.25 text-xs font-medium color-muted bg-transparent border-none border-s border-s-solid border-base cursor-pointer trans-color-bg motion-reduce:transition-none hover:bg-hover data-selected:color-base data-selected:bg-hover'
+const VIEW_TAB =
+  'flex-none flex items-center pad-optical-4.25 text-xs font-medium color-muted bg-transparent border-s border-s-solid border-base cursor-pointer trans-color-bg motion-reduce:transition-none hover:bg-hover data-selected:color-base data-selected:bg-hover'
 const VIEW_LINE = 'flex items-center gap-1.5 min-w-0'
 const VIEW_ICON = 'flex-none icon-line'
 const VIEW_LABEL = 'hidden @sm:block text-cap-box font-sans truncate max-w-24'
 const PLUGIN_LABEL =
   'flex items-baseline gap-1.5 min-w-0 max-w-24 overflow-hidden whitespace-nowrap font-sans svg:flex-none svg:self-center svg:size-3'
 const VIEW_HINT = 'font-sans color-faint ps-1.5 border-s border-s-solid border-base'
-const VIEW_HINT_DIGIT = `${CAP} font-mono text-xs`
+const VIEW_HINT_DIGIT = `${CELL_TEXT} font-mono text-xs`
 const VIEW_INDICATOR =
   'top-0 h-0.5 bg-primary w-$width left-$left motion-safe:[--transition-duration:200ms] trans-indicator'
 
@@ -98,7 +98,7 @@ export function StatusBarTab(props: StatusBarTabProps): JSX.Element {
         return (
           <Tabs.Trigger
             ref={reveal}
-            class={VIEW_BTN}
+            class={VIEW_TAB}
             value={props.view.id}
             aria-label={content ? (props.view.missing ? props.view.label : undefined) : props.view.label}
             asChild={render(reveal)}
@@ -130,12 +130,12 @@ export function StatusBar(props: StatusBarProps): JSX.Element {
             <Show when={chip().kind === 'running'}>
               <span class={CHIP_DOT} aria-hidden="true" />
             </Show>
-            <span class={CAP}>{chip().label}</span>
+            <span class={CELL_TEXT}>{chip().label}</span>
           </span>
         )}
       </Show>
       <span class={CELL}>
-        <span class={CAP}>{props.elapsedLabel}</span>
+        <span class={CELL_TEXT}>{props.elapsedLabel}</span>
       </span>
       <Show when={props.diff.files > 0}>
         <span class={DIFF}>

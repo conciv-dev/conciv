@@ -11,6 +11,10 @@ import Plug from 'lucide-solid/icons/plug'
 import {useHubConnections} from './hub-connections.js'
 
 const MENU_LABEL = 'Connect agents'
+const ACTION_BUTTON =
+  'size-8 rounded-pill shrink-0 not-disabled:aria-busy:opacity-60 not-disabled:aria-busy:cursor-progress'
+const ACTION_ICON = 'size-5 block'
+const MENU_ICON = 'size-4 block'
 
 function ConnectAgentsMenu(props: {class: string}): JSX.Element {
   const hub = useHubConnections()
@@ -25,7 +29,7 @@ function ConnectAgentsMenu(props: {class: string}): JSX.Element {
                 <Menu.Trigger
                   asChild={(menuProps) => (
                     <button {...triggerProps(menuProps())} aria-busy={hub.connecting().length > 0}>
-                      <Plug class="size-5 block" aria-hidden="true" />
+                      <Plug class={ACTION_ICON} aria-hidden="true" />
                     </button>
                   )}
                 />
@@ -40,7 +44,7 @@ function ConnectAgentsMenu(props: {class: string}): JSX.Element {
                       disabled={hub.busy(install.harnessId)}
                       onSelect={() => hub.connect(install)}
                     >
-                      <Plug class="size-4 block" aria-hidden="true" />
+                      <Plug class={MENU_ICON} aria-hidden="true" />
                       Connect {install.name}
                     </Menu.Item>
                   )}
@@ -56,7 +60,7 @@ function ConnectAgentsMenu(props: {class: string}): JSX.Element {
               disabled={hub.busy(install.harnessId)}
               onSelect={() => hub.connect(install)}
             >
-              <Plug class="size-4 block" aria-hidden="true" />
+              <Plug class={MENU_ICON} aria-hidden="true" />
             </Action.ActionMenuItem>
           )}
         </For>
@@ -64,8 +68,6 @@ function ConnectAgentsMenu(props: {class: string}): JSX.Element {
     </Show>
   )
 }
-
-const ACT = 'size-8 rounded-pill shrink-0 not-disabled:aria-busy:opacity-60 not-disabled:aria-busy:cursor-progress'
 
 export function ComposerActions(props: {
   compacting: boolean
@@ -101,25 +103,30 @@ export function ComposerActions(props: {
         disabled={grabDisabled}
         tooltip={grabDisabled() ? 'Nothing on this screen to select' : 'Select an element from the page'}
         busy={picking()}
-        class={ACT}
+        class={ACTION_BUTTON}
         onClick={() => void pick()}
       >
-        <Crosshair class="size-5 block" />
+        <Crosshair class={ACTION_ICON} />
       </Action.ActionButton>
-      <Action.ActionButton priority={30} tooltip="Start a new session" class={ACT} onClick={() => props.onNewSession()}>
-        <SquarePen class="size-5 block" />
+      <Action.ActionButton
+        priority={30}
+        tooltip="Start a new session"
+        class={ACTION_BUTTON}
+        onClick={() => props.onNewSession()}
+      >
+        <SquarePen class={ACTION_ICON} />
       </Action.ActionButton>
       <Action.ActionButton
         priority={20}
         disabled={() => props.compacting}
         tooltip="Compress the conversation"
         busy={props.compacting}
-        class={ACT}
+        class={ACTION_BUTTON}
         onClick={() => props.onCompact()}
       >
-        <FoldVertical class="size-5 block" />
+        <FoldVertical class={ACTION_ICON} />
       </Action.ActionButton>
-      <ConnectAgentsMenu class={ACT} />
+      <ConnectAgentsMenu class={ACTION_BUTTON} />
     </>
   )
 }

@@ -3,7 +3,7 @@ import {createMediaQuery} from '@solid-primitives/media'
 import {createWindowSize, getWindowSize} from '@solid-primitives/resize-observer'
 import {createTimer} from '@solid-primitives/timer'
 import {Debouncer} from '@tanstack/pacer'
-import {SHEET_MEDIA_QUERY} from '@internal/frontend-app-api/lib/media-query'
+import {SHEET_MEDIA_QUERY} from '../panel/geometry.js'
 
 export type Size = {width: number; height: number}
 export type Box = {left: number; top: number; width: number; height: number}

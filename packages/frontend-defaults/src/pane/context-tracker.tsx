@@ -11,11 +11,27 @@ const ICON_VB = 24
 const ICON_CENTER = 12
 const ICON_SW = 2
 
+const TRIGGER =
+  'text-xs color-muted pad-optical-0.75 rounded-sm inline-flex cursor-pointer items-center hover:color-base hover:bg-hover'
+const BADGE_VALUE = 'block text-cap-box tabular-nums'
+const RING = 'block icon-line'
+const RING_ARC = '-rotate-90 origin-center'
+const CARD_SECTION = 'p-3 flex flex-col'
+const METER = `${CARD_SECTION} gap-2 border-b border-base`
+const CARD_ROWS = `${CARD_SECTION} gap-1.5`
+const COST_FOOTER = `${CARD_ROWS} border-t border-base bg-base`
+const CARD_ROW = 'text-xs flex justify-between'
+const CARD_LABEL = 'color-muted'
+const METER_TOKENS = 'color-muted font-mono'
+const BAR_TRACK = 'rounded-pill overflow-hidden bg-hover'
+const METER_TRACK = `${BAR_TRACK} h-1.5`
+const BAR_FILL = 'h-full bg-primary'
+
 function Ring(props: {percent: number}): JSX.Element {
   const circ = 2 * Math.PI * ICON_R
   return (
     <svg
-      class="block icon-line"
+      class={RING}
       width="16"
       height="16"
       viewBox={`0 0 ${ICON_VB} ${ICON_VB}`}
@@ -42,7 +58,7 @@ function Ring(props: {percent: number}): JSX.Element {
         stroke-linecap="round"
         stroke-dasharray={`${circ} ${circ}`}
         stroke-dashoffset={circ * (1 - props.percent)}
-        style={{transform: 'rotate(-90deg)', 'transform-origin': 'center'}}
+        class={RING_ARC}
       />
     </svg>
   )
@@ -51,8 +67,8 @@ function Ring(props: {percent: number}): JSX.Element {
 function UsageRow(props: {label: string; tokens?: number}): JSX.Element {
   return (
     <Show when={props.tokens}>
-      <div class="text-xs flex justify-between">
-        <span class="color-muted">{props.label}</span>
+      <div class={CARD_ROW}>
+        <span class={CARD_LABEL}>{props.label}</span>
         <span>{compact.format(props.tokens ?? 0)}</span>
       </div>
     </Show>
@@ -63,9 +79,9 @@ function TrackerBadge(props: {percent?: number; fallbackTokens: number}): JSX.El
   return (
     <Show
       when={props.percent !== undefined}
-      fallback={<span class="block text-cap-box tabular-nums">{compact.format(props.fallbackTokens)}</span>}
+      fallback={<span class={BADGE_VALUE}>{compact.format(props.fallbackTokens)}</span>}
     >
-      <span class="block text-cap-box tabular-nums">{pct.format(props.percent ?? 0)}</span>
+      <span class={BADGE_VALUE}>{pct.format(props.percent ?? 0)}</span>
       <Ring percent={props.percent ?? 0} />
     </Show>
   )
@@ -74,21 +90,21 @@ function TrackerBadge(props: {percent?: number; fallbackTokens: number}): JSX.El
 function ContextMeter(props: {percent?: number; used: number; max: number}): JSX.Element {
   return (
     <Show when={props.percent !== undefined}>
-      <div class="flex flex-col gap-2 p-3 border-b border-base">
-        <div class="text-xs flex justify-between">
+      <div class={METER}>
+        <div class={CARD_ROW}>
           <span>{pct.format(props.percent ?? 0)}</span>
-          <span class="color-muted font-mono">
+          <span class={METER_TOKENS}>
             {compact.format(props.used)} / {compact.format(props.max)}
           </span>
         </div>
         <div
-          class="rounded-full bg-hover h-1.5 overflow-hidden"
+          class={METER_TRACK}
           role="progressbar"
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuenow={Math.round((props.percent ?? 0) * 100)}
         >
-          <div class="bg-primary h-full" style={{width: `${Math.min(100, (props.percent ?? 0) * 100)}%`}} />
+          <div class={BAR_FILL} style={{width: `${Math.min(100, (props.percent ?? 0) * 100)}%`}} />
         </div>
       </div>
     </Show>
@@ -97,8 +113,8 @@ function ContextMeter(props: {percent?: number; used: number; max: number}): JSX
 
 const CostRow = (props: {value?: number}): JSX.Element => (
   <Show when={props.value !== undefined}>
-    <div class="text-xs flex justify-between">
-      <span class="color-muted">Total cost</span>
+    <div class={CARD_ROW}>
+      <span class={CARD_LABEL}>Total cost</span>
       <span>{usd.format(props.value ?? 0)}</span>
     </div>
   </Show>
@@ -106,8 +122,8 @@ const CostRow = (props: {value?: number}): JSX.Element => (
 
 const TurnsRow = (props: {value?: number}): JSX.Element => (
   <Show when={props.value !== undefined}>
-    <div class="text-xs flex justify-between">
-      <span class="color-muted">Turns</span>
+    <div class={CARD_ROW}>
+      <span class={CARD_LABEL}>Turns</span>
       <span>{props.value}</span>
     </div>
   </Show>
@@ -116,7 +132,7 @@ const TurnsRow = (props: {value?: number}): JSX.Element => (
 function CostFooter(props: {totalCostUsd?: number; numTurns?: number}): JSX.Element {
   return (
     <Show when={props.totalCostUsd !== undefined || props.numTurns !== undefined}>
-      <div class="p-3 border-t border-base bg-base flex flex-col gap-1.5">
+      <div class={COST_FOOTER}>
         <CostRow value={props.totalCostUsd} />
         <TurnsRow value={props.numTurns} />
       </div>
@@ -144,13 +160,13 @@ export function ContextTracker(props: {usage: UsageSnapshot | null}): JSX.Elemen
       <HoverCard
         class="w-60"
         label="Model context usage"
-        triggerClass="text-xs color-muted pad-optical-0.75 rounded-sm inline-flex cursor-pointer items-center hover:color-base hover:bg-hover"
+        triggerClass={TRIGGER}
         trigger={
           <TrackerBadge percent={derived().percent} fallbackTokens={props.usage ? billingTokens(props.usage) : 0} />
         }
       >
         <ContextMeter percent={derived().percent} used={derived().used ?? 0} max={derived().maxTokens ?? 0} />
-        <div class="p-3 flex flex-col gap-1.5">
+        <div class={CARD_ROWS}>
           <UsageRow label="Input" tokens={props.usage?.inputTokens} />
           <UsageRow label="Output" tokens={props.usage?.outputTokens} />
           <UsageRow label="Cache read" tokens={props.usage?.cacheReadTokens} />
@@ -165,8 +181,7 @@ export function ContextTracker(props: {usage: UsageSnapshot | null}): JSX.Elemen
 
 const SUMMARY_ROOT = 'flex flex-col gap-2 px-1 py-1'
 const SUMMARY_HEADLINE = 'font-mono text-xs leading-inherit color-muted flex items-baseline gap-1.5 tabular-nums'
-const SUMMARY_BAR_TRACK = 'h-1 rounded-pill overflow-hidden bg-hover'
-const SUMMARY_BAR_FILL = 'h-full bg-primary'
+const SUMMARY_BAR_TRACK = `${BAR_TRACK} h-1`
 const SUMMARY_SEPARATOR = 'border-t border-solid border-base'
 const SUMMARY_ROW = 'flex justify-between items-baseline gap-2 text-xs leading-inherit'
 const SUMMARY_LABEL = 'font-mono text-xs leading-inherit uppercase tracking-widest color-faint'
@@ -206,7 +221,7 @@ export function ContextSummary(props: {usage: UsageSnapshot | null}): JSX.Elemen
             aria-valuenow={Math.round((derived().percent ?? 0) * 100)}
             aria-label="Model context usage"
           >
-            <div class={SUMMARY_BAR_FILL} style={{width: `${Math.min(100, (derived().percent ?? 0) * 100)}%`}} />
+            <div class={BAR_FILL} style={{width: `${Math.min(100, (derived().percent ?? 0) * 100)}%`}} />
           </div>
         </Show>
         <SummaryRow label="Input" tokens={props.usage?.inputTokens} />

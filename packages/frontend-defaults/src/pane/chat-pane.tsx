@@ -58,7 +58,7 @@ import {usePanelComposerFocus} from '../app/panel-focus.js'
 import type {PaneDraftSinks} from '../app/live-sessions.js'
 import {usePane} from '../app/pane-context.js'
 import {useComposerTriggerSources} from './trigger-sources.js'
-import {CompactSpinner, ConversationSkeleton, Divider, Notice} from './indicators.js'
+import {CompactSpinner, ConversationSkeleton, Divider, EarlierMessages, Notice} from './indicators.js'
 import {ComposerActionsPending} from '../shell/pending.js'
 import {ComposerActions} from '../composer/actions.js'
 import {promptWithNotes} from '../composer/comment-note.js'
@@ -92,7 +92,11 @@ import {useEngineReachability} from '../app/reachability.js'
 import {StandingNotice} from '../shell/notices.js'
 import {Button, Empty} from '@conciv/ui-kit-system'
 
-const STARTERS = ['Explain this page', 'Change the primary color', "Why doesn't this layout fit?"]
+const STARTERS = [
+  {text: 'Explain this page', delay: 'animate-delay-100'},
+  {text: 'Change the primary color', delay: 'animate-delay-160'},
+  {text: "Why doesn't this layout fit?", delay: 'animate-delay-220'},
+]
 const CONNECT_HEADLINE = 'Agent connected. It’s driving this page from your machine.'
 const DEFAULT_HEADLINE = 'How can I help you today?'
 const STARTER = 'font-sans text-sm leading-5 pad-optical-1.5 rounded-pill anim-rise'
@@ -108,15 +112,14 @@ function EmptyState(props: {onStarter: (text: string) => void}): JSX.Element {
       <Empty.Content ref={(element) => ownComposer({element})} data-agent-confirm={SENDS_AS_YOU}>
         <div class="flex flex-col gap-2">
           <For each={STARTERS}>
-            {(starter, index) => (
+            {(starter) => (
               <Button
                 variant="outline"
                 size="none"
-                class={STARTER}
-                style={{'animation-delay': `${100 + index() * 60}ms`}}
-                onClick={() => props.onStarter(starter)}
+                class={`${STARTER} ${starter.delay}`}
+                onClick={() => props.onStarter(starter.text)}
               >
-                {starter}
+                {starter.text}
               </Button>
             )}
           </For>
@@ -150,11 +153,9 @@ function makeToolViewCtx(deps: ToolViewCtxDeps): ToolViewCtx {
   }
 }
 
-const OVERLAY = 'absolute inset-inline-0 top-0 z-earlier-messages flex flex-col gap-2 px-chat-inset py-2.5 bg-secondary'
-const DEFERRED = 'anim-msg animate-delay-200 animate-fill-mode-backwards'
+const EARLIER_SURFACE = 'px-chat-inset bg-secondary'
 const DENSITY =
-  'chat-density [--spacing:var(--chat-space,0.25rem)] [--optical-scale:tan(atan2(var(--chat-space,0.25rem),0.25rem))] [@container(max-width:theme(container.narrow))]:[--chat-inset-step:var(--chat-inset-step-narrow)] [@container(max-width:theme(container.narrow))]:[--chat-trace-gutter:var(--chat-trace-gutter-narrow)]'
-const FAILED = 'flex items-center gap-2 color-error text-xs leading-inherit'
+  'chat-density [--spacing:var(--chat-space,0.25rem)] [--optical-scale:tan(atan2(var(--spacing),0.25rem))] [@container(max-width:theme(container.narrow))]:[--chat-inset-step:var(--chat-inset-step-narrow)] [@container(max-width:theme(container.narrow))]:[--chat-trace-gutter:var(--chat-trace-gutter-narrow)]'
 
 function createOlderMessages(sessionId: string, chat: ChatSession) {
   const load = useMutation(() => ({
@@ -171,23 +172,12 @@ function createOlderMessages(sessionId: string, chat: ChatSession) {
 
 function OlderMessages(props: {load: CreateMutationResult<void, Error, void>}): JSX.Element {
   return (
-    <>
-      <Show when={props.load.isPending}>
-        <div class={`${OVERLAY} ${DEFERRED}`}>
-          <ConversationSkeleton label="Loading earlier messages" />
-        </div>
-      </Show>
-      <Show when={props.load.isError}>
-        <div class={OVERLAY}>
-          <div class={FAILED} role="alert">
-            <span class="flex-1 text-cap-box">Couldn’t load earlier messages.</span>
-            <Button variant="outline-danger" onClick={() => props.load.mutate()}>
-              Retry
-            </Button>
-          </div>
-        </div>
-      </Show>
-    </>
+    <EarlierMessages
+      loading={props.load.isPending}
+      failed={props.load.isError}
+      onRetry={() => props.load.mutate()}
+      class={EARLIER_SURFACE}
+    />
   )
 }
 
