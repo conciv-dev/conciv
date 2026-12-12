@@ -1,4 +1,3 @@
-import {Effect, Exit} from 'effect'
 import {uniq} from 'es-toolkit'
 import {Show, createMemo, onCleanup, untrack, type JSX} from 'solid-js'
 import {createStore} from 'solid-js/store'
@@ -10,9 +9,19 @@ import {addRef, type Refs} from './snapshot.js'
 import {describe, locate} from './react.js'
 import type {PageEffect} from './operations.js'
 import {CONCIV_UI_SELECTOR} from './conciv-ui.js'
-import {openSource, type OpenedSource, type SourceOpener} from './open-source.js'
+import type {Desktop} from '@conciv/frontend-plugin-api'
+import type {GrabFrame} from '@conciv/frontend-plugin-api/grab'
+import type {LocateResult, SourceLoc} from '@conciv/frontend-plugin-api/page'
 import {isHtml} from './elements.js'
-import {insidePage, resolvePage, rootFrameLoad, type Page} from './page-root.js'
+import {insidePage, readPage, rootFrameLoad, type Page} from './page-root.js'
+
+type OpenedSource = 'opened' | 'no-source' | 'failed'
+
+type SourceOpener = {
+  locate: (element: Element) => Promise<LocateResult | null>
+  symbolicate: (frames: readonly GrabFrame[]) => Promise<SourceLoc | null>
+  desktop: Desktop | undefined
+}
 
 export type HighlightOptions = {
   opener: Omit<SourceOpener, 'locate'>
@@ -61,9 +70,25 @@ function topRect(page: Page, element: Element): DOMRect {
   return new DOMRect(rect.x + offset.x, rect.y + offset.y, rect.width, rect.height)
 }
 
-function rootPage(root: () => string | undefined): Page | undefined {
-  const exit = Effect.runSyncExit(resolvePage(root()))
-  return Exit.isSuccess(exit) ? exit.value : undefined
+async function openSource(opener: SourceOpener, element: Element): Promise<OpenedSource> {
+  try {
+    const located = await opener.locate(element)
+
+    if (!located) return 'no-source'
+    const desktop = opener.desktop
+
+    if (!desktop) return 'failed'
+    const frames = located.frames.flatMap(({fileName, line, column}) =>
+      fileName === undefined || line === undefined ? [] : [{fileName, line, column}],
+    )
+    const source = located.source ?? (frames.length > 0 ? await opener.symbolicate(frames) : null)
+
+    if (!source) return 'no-source'
+    await desktop.launch(source.file, {line: source.line, column: source.column})
+    return 'opened'
+  } catch {
+    return 'failed'
+  }
 }
 
 const isEditing = (): boolean => {
@@ -79,14 +104,13 @@ function HighlightInspector(props: HighlightOptions & {onExit: () => void}): JSX
   const loads = createEventSignal(document, 'load', true)
   const framePage = createMemo<Page | undefined>((previous) => {
     const event = loads()
-    if (event === undefined) return rootPage(props.root)
-    const loaded = Effect.runSyncExit(rootFrameLoad(props.root(), event))
-    return Exit.isSuccess(loaded) ? loaded.value : previous
+    if (event === undefined) return readPage(props.root())
+    return rootFrameLoad(props.root(), event) ?? previous
   })
   const views = createMemo(() => uniq([window, framePage()?.window ?? window]))
 
   const pointAt = (event: MouseEvent) => {
-    const current = rootPage(props.root)
+    const current = readPage(props.root())
     const offset = current === undefined || event.view === window ? {x: 0, y: 0} : frameOffset(current)
     return {x: event.clientX + offset.x, y: event.clientY + offset.y}
   }
@@ -94,7 +118,7 @@ function HighlightInspector(props: HighlightOptions & {onExit: () => void}): JSX
   const resolve = (x: number, y: number) => {
     last.x = x
     last.y = y
-    const current = rootPage(props.root)
+    const current = readPage(props.root())
     const element = current === undefined ? null : elementAt(current, x, y)
     const target = element?.closest(SRC_SELECTOR) ?? element
     if (!current || !target) return setState('hovered', null)
@@ -108,7 +132,7 @@ function HighlightInspector(props: HighlightOptions & {onExit: () => void}): JSX
     event.preventDefault()
     event.stopPropagation()
     const opener = {...props.opener, locate: (element: Element) => locate(element, (ref) => addRef(ref, refs))}
-    const result = await Effect.runPromise(openSource(opener, hovered.host))
+    const result = await openSource(opener, hovered.host)
     const out = OPEN_RESULT[result]
     props.toast(out.label(hovered.file ?? hovered.tag), out.variant)
   }
