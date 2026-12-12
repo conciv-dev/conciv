@@ -2,7 +2,7 @@
 
 ## Purpose
 
-The engine's HTTP surface besides the login: the MCP endpoint that serves the sandboxed TypeScript runner (`mcp.ts`, MCP wiring only: the tool definitions and the route), the run of one MCP call in one session (`call-session.ts`), the tool descriptions (`mcp-descriptions.ts`), the open tab rows (`tab-rows.ts`), the widget host page (`widget-page.ts`), the reading of a call's origin (`call-trace.ts`), and the oRPC router ([./rpc/README.md](./rpc/README.md)).
+The engine's HTTP surface besides the login: the MCP endpoint that serves the sandboxed TypeScript runner (`mcp.ts`, MCP wiring only: the tool definitions and the route), the run of one MCP call in one session (`call-session.ts`), the tool descriptions (`mcp-descriptions.ts`), the open tab rows (`tab-rows.ts`, typed by protocol's `TabRow` and `TabSignIn`), the widget host page (`widget-page.ts`), the reading of a call's origin (`call-trace.ts`), and the oRPC router ([./rpc/README.md](./rpc/README.md)).
 
 ## Invariants
 

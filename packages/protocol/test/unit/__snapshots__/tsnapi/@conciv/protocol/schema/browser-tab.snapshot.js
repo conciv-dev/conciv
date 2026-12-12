@@ -9,6 +9,9 @@ export var BrowserTabOpen /* const */
 export var BrowserTabsChange /* const */
 export var HistoryCommand /* const */
 export var PageOpener /* const */
+export var TabListing /* const */
+export var TabRow /* const */
+export var TabSignIn /* const */
 export var WIDGET_HISTORY_MAX_BYTES /* const */
 export var WidgetHistoryAppend /* const */
 export var WidgetHistoryAppendOutcome /* const */

@@ -19,6 +19,8 @@ row per browser tab with the session its widget shows (`session`, `sessionTitle`
 gone. A call into a tab acts in the session that tab shows at that moment. `wait_jobs` with the tab still finds the
 caller's jobs after the tab switched session or closed. A call into a closed tab fails `ai.TAB_CLOSED` with the time
 it closed.
+The `list_tabs` answer has one schema, `TabListing` in `@conciv/protocol/schema/browser-tab` (with `TabRow` and
+`TabSignIn`), which the engine builds and the CLI parses.
 
 `opener` follows how a page signed in. A link the engine hands out where no page was open (the empty `list_tabs`
 result and `conciv auth link`) carries `conciv_opener=agent` next to the code. The page strips both, sends the

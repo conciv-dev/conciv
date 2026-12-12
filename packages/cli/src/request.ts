@@ -12,9 +12,9 @@ import {contractCode, ENGINE_ERROR_STATUS, ErrorDetailSchema, WherePositionSchem
 import {initContributions} from '@conciv/harness/init/registry'
 import {INIT_HARNESS_IDS} from '@conciv/types/harness-types'
 import type {JsonOutcome} from './envelope.js'
-import type {BrowserTabId} from '@conciv/protocol/schema/browser-tab'
+import type {BrowserTabId, TabRow} from '@conciv/protocol/schema/browser-tab'
 import {engineOrigin, type EngineOrigin} from './engine-origin.js'
-import {ENGINE_READ_MS, isOpenRow, readProjectTabs, type TabRow} from './engine-read.js'
+import {ENGINE_READ_MS, isOpenRow, readProjectTabs} from './engine-read.js'
 import type {Rejection, RpcFields} from './failure.js'
 import {cliErrors, engineErrors} from '@conciv/errors'
 
@@ -117,16 +117,16 @@ async function onlyOpenTab(engine: EngineOrigin): Promise<PlacedTab> {
   )
   const open = rows.filter(isOpenRow)
   const [only, ...more] = open
-  if (only?.session !== undefined && more.length === 0)
+  if (only !== undefined && more.length === 0)
     return {engine: {...engine, outside: true, tabSession: only.session}, tab: only.tab}
   if (only !== undefined) throw cliErrors.TAB_TO_PICK({count: open.length, tabs: open.map(tabLine).join('; ')})
-  const waiting = rows.flatMap((row) => (row.authorize === undefined ? [] : [`${tabLine(row)}: ${row.authorize}`]))
+  const waiting = rows.flatMap((row) => (row.state === 'unauthorized' ? [`${tabLine(row)}: ${row.authorize}`] : []))
   throw cliErrors.NO_TAB_OPEN({next: waiting.length > 0 ? waiting.join('; ') : (signIn?.next ?? '')})
 }
 
 function tabLine(row: TabRow): string {
-  const shown = [row.href, row.state, row.opener === undefined ? undefined : `opener ${row.opener}`]
-  return `${row.tab} (${shown.filter((part) => part !== undefined).join(', ')})`
+  const shown = row.state === 'closed' ? [row.state] : [row.href, row.state, `opener ${row.opener}`]
+  return `${row.tab} (${shown.join(', ')})`
 }
 
 function callingAgent(env: NodeJS.ProcessEnv): string {

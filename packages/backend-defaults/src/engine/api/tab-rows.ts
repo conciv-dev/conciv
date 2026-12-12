@@ -1,20 +1,26 @@
 import * as Tab from '@conciv/backend-app-api/core/tab'
 import type {Project, SocketPage} from '@conciv/protocol'
-import type {BrowserTabId, BrowserTabList, PageOpener} from '@conciv/protocol/schema/browser-tab'
+import type {BrowserTabId, BrowserTabList, PageOpener, TabRow, TabSignIn} from '@conciv/protocol/schema/browser-tab'
 import type {SessionId} from '@conciv/types/chat-types'
 import {aiErrors} from '@conciv/errors'
 import {readProject, type ProjectDeps} from '../lib/project.js'
 import type {ChatContext, PluginHost} from './rpc/mount.js'
 import {rpcSessionMeta} from './rpc/sessions.js'
 
-type SignInLink = {link: string; expiresAt: string}
+type ProjectFields = Pick<TabRow, 'tab' | 'project' | 'branch' | 'root'>
+
+type UnauthorizedRow = Extract<TabRow, {state: 'unauthorized'}>
+
+type OpenRow = Extract<TabRow, {state: 'visible' | 'hidden'}>
+
+type SessionFields = Omit<Extract<TabRow, {state: 'closed'}>, keyof ProjectFields | 'state' | 'closedAt'>
+
+type SignInLink = Omit<Extract<TabSignIn, {link: string}>, 'next'>
 
 type SignInLinks = {
   issue: (pageUrl: string, opener: PageOpener) => SignInLink
   devUrl: () => string | undefined
 }
-
-export type SignIn = (SignInLink & {next: string}) | {next: string}
 
 export type TabRowDeps = {
   chat: ChatContext
@@ -23,42 +29,6 @@ export type TabRowDeps = {
   unauthorized: () => SocketPage[]
   signIn: SignInLinks
 }
-
-type ProjectFields = {
-  tab: BrowserTabId
-  project?: string
-  branch?: string
-  root: string
-}
-
-type SessionFields = {
-  session: SessionId
-  sessionTitle: string
-  lastActive: string
-  running: boolean
-  harness: string
-  instructions?: string
-}
-
-type UnauthorizedRow = ProjectFields & {
-  href: string
-  pageTitle: string
-  state: 'unauthorized'
-  opener: PageOpener
-  lastActive: string
-  authorize: string
-}
-
-type OpenRow = ProjectFields & {
-  href: string
-  pageTitle: string
-  state: 'visible' | 'hidden'
-  opener: PageOpener
-} & SessionFields
-
-type ClosedRow = ProjectFields & {state: 'closed'; closedAt: string} & SessionFields
-
-export type TabRow = UnauthorizedRow | OpenRow | ClosedRow
 
 function openTabs(deps: TabRowDeps, sessionId: SessionId): Promise<BrowserTabList> {
   return deps.pluginHost.runUnit(
@@ -103,7 +73,7 @@ async function readTabRow(deps: TabRowDeps, tab: BrowserTabId): Promise<TabRow[]
   ]
 }
 
-export function readSignIn(deps: TabRowDeps): SignIn {
+export function readSignIn(deps: TabRowDeps): TabSignIn {
   const devUrl = deps.signIn.devUrl()
   if (devUrl === undefined) return {next: aiErrors.NO_PAGE_OPEN_NO_URL({root: deps.project.root}).message}
   const issued = deps.signIn.issue(devUrl, 'agent')

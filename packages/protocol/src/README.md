@@ -14,7 +14,8 @@ those procedures use.
 - `code-reply.ts`: the one formatter from a code execution result to MCP content, used by the engine's MCP endpoint (`packages/backend-defaults/src/engine/api/mcp.ts`) and the CLI hub (`packages/cli/src/hub.ts`).
 - `schema/`: the event, session, message, permission, tool, job and plugin schemas, and the
   browser tab schemas (`browser-tab.ts`) with their durable `tab.opened`, `tab.updated` and `tab.closed` events
-  (`browser-tab-event.ts`).
+  (`browser-tab-event.ts`), and the `list_tabs` answer: `TabListing`, its `TabRow` rows (a union on `state`:
+  `unauthorized`, `visible`, `hidden`, `closed`) and the optional `TabSignIn`, the one shape the engine sends and the CLI reads (`browser-tab.ts`).
 - `execute-schemas.ts`: the `execute_typescript` tool's input and output schemas.
 - `simulation.ts`: the drive contract (`uiContract`) the widget serves in drive mode.
 - `page.ts`: the page plugin's rpc contract (`Definition`, id `experimental.page`) and every schema it reaches: the page operations table (`Operations`, each with its input, output, action, `mutating` and `capture`), `Action`, `Command`, `Result` with its base64 `File` codec, `Outcome`, `Control`, the stored grab, the element captures, the action queue results and the symbolication input. The page plugin (`@internal/plugin-page`) implements it; other plugins call it through `ctx.rpc(Definition)`.

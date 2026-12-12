@@ -14,7 +14,7 @@ import {
   type CodeReply,
 } from '@conciv/protocol'
 import type {HarnessSessionId, SessionId} from '@conciv/types/chat-types'
-import type {BrowserTabId} from '@conciv/protocol/schema/browser-tab'
+import type {BrowserTabId, TabRow, TabSignIn} from '@conciv/protocol/schema/browser-tab'
 import {EXECUTE_TOOL_NAME, ExecuteResultSchema, type ExecuteResult} from '@conciv/protocol/execute-schemas'
 import {aiErrors, declaredText} from '@conciv/errors'
 import {EvlogError} from 'evlog'
@@ -41,7 +41,6 @@ import {
 } from '../../code-mode-job.js'
 import type {callTrace, CallEnd} from './call-trace.js'
 import {runOutsideCall, type OutsideCalls} from '../runtime/outside-calls.js'
-import type {SignIn, TabRow} from './tab-rows.js'
 
 export type CallDeps = {
   codeRunner: (
@@ -57,7 +56,7 @@ export type CallDeps = {
   sessionFor: (header: SessionId | null, nativeId: HarnessSessionId | null) => Promise<SessionScope>
   forSession: (sessionId: SessionId) => SessionScope
   tabRows: (only: BrowserTabId | undefined) => Promise<TabRow[]>
-  signIn: () => SignIn
+  signIn: () => TabSignIn
   admitOutside: (scope: SessionScope, client: string | null, signal: AbortSignal) => Promise<string | null>
   hubRefusal: (client: string | null) => Promise<string | null>
   runtime: EngineRuntime

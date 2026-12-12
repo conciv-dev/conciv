@@ -13,7 +13,7 @@ import {
   type HarnessSessionId,
   type SessionId,
 } from '@conciv/types/chat-types'
-import {BrowserTabId} from '@conciv/protocol/schema/browser-tab'
+import {BrowserTabId, type TabListing} from '@conciv/protocol/schema/browser-tab'
 import corePackage from '../../../package.json' with {type: 'json'}
 import {type CodeCapability, type ToolCatalog, type UnavailableTool} from '../../index.js'
 import {createMCPServer, nestedInput} from '../../ai.js'
@@ -106,7 +106,7 @@ function listTabsTool(deps: CallDeps, request: CallRequest) {
     const refusal = await admitCaller(deps, request)
     if (refusal !== null) return refusedReply(refusal)
     const tabs = await deps.tabRows(args.tab)
-    const listing = args.tab === undefined && tabs.length === 0 ? {tabs, signIn: deps.signIn()} : {tabs}
+    const listing: TabListing = args.tab === undefined && tabs.length === 0 ? {tabs, signIn: deps.signIn()} : {tabs}
     return {content: [{type: 'text', text: safeStringify(listing)}], structuredContent: listing}
   })
 }

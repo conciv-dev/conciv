@@ -2,8 +2,8 @@ import {log} from 'evlog'
 import {checkEngines, type EngineRow} from '@conciv/home'
 import {z} from 'zod'
 import {createMCPClient, type MCPClient} from '@tanstack/ai-mcp'
-import {BrowserTabId} from '@conciv/protocol/schema/browser-tab'
-import {SessionId} from '@conciv/types/chat-types'
+import {TabListing, TabRow, type BrowserTabId, type TabSignIn} from '@conciv/protocol/schema/browser-tab'
+import type {SessionId} from '@conciv/types/chat-types'
 import {engineMcpUrl} from '@conciv/types/rpc-types'
 import {causeFrom, cliErrors} from '@conciv/errors'
 
@@ -13,24 +13,9 @@ export const PROBE_MS = 300
 
 const LOOPBACK_HOSTS: readonly string[] = ['127.0.0.1', '[::1]', 'localhost']
 
-const SignInSchema = z.object({next: z.string(), link: z.string().optional(), expiresAt: z.string().optional()})
+const TabsAnswerSchema = z.object({structuredContent: TabListing.extend({tabs: z.array(z.unknown())})})
 
-const TabsAnswerSchema = z.object({
-  structuredContent: z.object({tabs: z.array(z.unknown()), signIn: SignInSchema.optional()}),
-})
-
-const TabRowSchema = z.looseObject({
-  tab: BrowserTabId,
-  state: z.string(),
-  session: SessionId.optional(),
-  href: z.string().optional(),
-  opener: z.string().optional(),
-  authorize: z.string().optional(),
-})
-
-export type TabRow = z.infer<typeof TabRowSchema>
-
-const OPEN_STATES: readonly string[] = ['visible', 'hidden']
+type OpenRow = Extract<TabRow, {state: 'visible' | 'hidden'}>
 
 const AnswerTextSchema = z.object({content: z.array(z.unknown())})
 
@@ -46,15 +31,13 @@ export type TabAsk = {row: EngineRow; answer: TabOpen | null; failure: unknown}
 
 type Unreachable = {root: string; error: string}
 
-type SignIn = z.infer<typeof SignInSchema>
-
-type RootSignIn = SignIn & {root: string}
+type RootSignIn = TabSignIn & {root: string}
 
 export type TabsListing = {tabs: unknown[]; unreachable: Unreachable[]; signIn?: RootSignIn[]}
 
-type TabsRead = {tabs: unknown[]; signIn: SignIn | undefined; failure: null} | {tabs: null; failure: string}
+type TabsRead = {tabs: unknown[]; signIn: TabSignIn | undefined; failure: null} | {tabs: null; failure: string}
 
-type ProjectTabs = {rows: TabRow[]; signIn: SignIn | undefined}
+type ProjectTabs = {rows: TabRow[]; signIn: TabSignIn | undefined}
 
 export function askAgain(home: string, silent: Silent): Promise<Checked> {
   return checkEngines(home, {timeoutMs: ENGINE_READ_MS, roots: silent.map((entry) => entry.root)})
@@ -80,8 +63,8 @@ export function homeRead(home: string, reading: Promise<Checked>): Promise<Check
   })
 }
 
-export function isOpenRow(row: TabRow): boolean {
-  return OPEN_STATES.includes(row.state)
+export function isOpenRow(row: TabRow): row is OpenRow {
+  return row.state === 'visible' || row.state === 'hidden'
 }
 
 async function readTabRows(mcpUrl: string, args: {tab?: BrowserTabId}, signal: AbortSignal): Promise<ProjectTabs> {
@@ -90,7 +73,7 @@ async function readTabRows(mcpUrl: string, args: {tab?: BrowserTabId}, signal: A
   )
   const read = readTabsAnswer(answer)
   if (read.tabs === null) throw new Error(read.failure)
-  return {rows: read.tabs.flatMap((row) => TabRowSchema.safeParse(row).data ?? []), signIn: read.signIn}
+  return {rows: read.tabs.flatMap((row) => TabRow.safeParse(row).data ?? []), signIn: read.signIn}
 }
 
 export function readProjectTabs(origin: string, token: string, timeoutMs: number): Promise<ProjectTabs> {
@@ -105,7 +88,10 @@ async function askTab(row: EngineRow, tab: BrowserTabId, timeoutMs: number): Pro
     const [listed] = rows
     return {
       row,
-      answer: {open: listed !== undefined && isOpenRow(listed), session: listed?.session ?? null},
+      answer: {
+        open: listed !== undefined && isOpenRow(listed),
+        session: listed === undefined || listed.state === 'unauthorized' ? null : listed.session,
+      },
       failure: null,
     }
   } catch (failure) {
