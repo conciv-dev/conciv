@@ -95,11 +95,19 @@ function Row(props: ParentProps<RowData>): JSX.Element {
             asChild={(fadeProps) => (
               <span {...fadeProps({class: LIGHTS})}>
                 <Tooltip.Root positioning={{placement: 'bottom'}}>
-                  <Tooltip.Trigger class={`${LIGHT} bg-error`} aria-label="Close chat" />
+                  <Tooltip.Trigger
+                    asChild={(triggerProps) => (
+                      <Button {...triggerProps()} variant="danger" size="none" class={LIGHT} aria-label="Close chat" />
+                    )}
+                  />
                   <Tooltip.Content>Close chat</Tooltip.Content>
                 </Tooltip.Root>
                 <Tooltip.Root positioning={{placement: 'bottom'}}>
-                  <Tooltip.Trigger class={`${LIGHT} bg-warning`} aria-label="Pop out" />
+                  <Tooltip.Trigger
+                    asChild={(triggerProps) => (
+                      <Button {...triggerProps()} variant="warn" size="none" class={LIGHT} aria-label="Pop out" />
+                    )}
+                  />
                   <Tooltip.Content>Pop out</Tooltip.Content>
                 </Tooltip.Root>
               </span>

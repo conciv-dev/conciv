@@ -39,7 +39,6 @@ const LIGHT =
 const ROW_BUTTON = 'focus-ring rounded-chat-surface-md titlebar-button'
 const ROW_ICON = 'icon-line block'
 const PRESSED = 'aria-expanded:bg-active aria-expanded:color-base'
-const CLOSE_LIGHT = `${LIGHT} trans-press press-scale bg-error`
 const POP_OUT_LIGHT = `${LIGHT} trans-press press-scale bg-warning`
 const OPTIONS_BUTTON = `${ROW_BUTTON} ${PRESSED}`
 const CURRENT = 'aria-current:bg-active aria-current:color-base'
@@ -126,7 +125,17 @@ function TrafficLights(props: {popOut: ReturnType<typeof usePopOut>}): JSX.Eleme
             fallback={<span class={`${LIGHT} trans-color-bg bg-error opacity-40`} aria-hidden="true" />}
           >
             <Tooltip.Root positioning={{placement: 'bottom'}}>
-              <Tooltip.Trigger class={CLOSE_LIGHT} aria-label="Close chat" onClick={() => panelChrome.close()} />
+              <Tooltip.Trigger
+                asChild={(triggerProps) => (
+                  <Button
+                    {...triggerProps({onClick: () => panelChrome.close()})}
+                    variant="danger"
+                    size="none"
+                    class={LIGHT}
+                    aria-label="Close chat"
+                  />
+                )}
+              />
               <Tooltip.Content>Close chat</Tooltip.Content>
             </Tooltip.Root>
           </Show>
