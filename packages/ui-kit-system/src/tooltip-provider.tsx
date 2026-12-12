@@ -67,7 +67,7 @@ const FUSE_GAP = 2
 
 const POSITIONER = 'z-2147483647 pointer-events-none'
 const BOX =
-  'relative flex items-center rounded-lg bg-base color-base pad-optical-2 text-chat-base font-medium leading-tight tracking-chat-tight shadow-tooltip origin-trigger tooltip-size tooltip-lean focus-visible:outline-none'
+  'relative flex items-center rounded-lg bg-base color-base pad-optical-2 text-chat-base font-chat font-medium leading-tight tracking-chat-tight shadow-tooltip origin-trigger tooltip-size tooltip-lean focus-visible:outline-none'
 const LAYER = 'flex shrink-0 items-center justify-center'
 const LEAVING = 'absolute inset-0'
 
