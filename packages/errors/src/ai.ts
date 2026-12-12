@@ -6,7 +6,10 @@ const SIGN_IN_LINK =
   "The link is the page's URL with a one-time sign-in code in its fragment; the code works once and expires within 5 minutes."
 
 const OWN_BROWSER =
-  'your own browser tool, one that stays open between calls (a Playwright MCP server or playwright-cli, not a one-off script, which closes the browser when it exits); with no such tool, give the link to the user to open'
+  'your own browser tool, one that stays open between calls (a Playwright MCP server or playwright-cli, not a one-off script, which closes the browser when it exits), and use it only to open the page; with no such tool, give the link to the user to open'
+
+export const WORK_IN_CONCIV =
+  "Once it is signed in, do everything in it through conciv, the app's own login included: page_snapshot, then page_fill_form, page_click and page_wait, and check the result there."
 
 export const aiErrors = /* @__PURE__ */ defineErrorCatalog('ai', {
   APPROVAL_DENIED: {
@@ -53,22 +56,22 @@ export const aiErrors = /* @__PURE__ */ defineErrorCatalog('ai', {
   SIGN_IN_AGENT_PAGE: {
     status: 403,
     message: ({signInLink}: {signInLink: string}) =>
-      `this page is in a browser an agent opened (opener agent): navigate that page to ${signInLink}, then call list_tabs again. ${SIGN_IN_LINK}`,
+      `this page is in a browser an agent opened (opener agent): navigate that page to ${signInLink}, then call list_tabs again. ${SIGN_IN_LINK} ${WORK_IN_CONCIV}`,
   },
   SIGN_IN_USER_PAGE: {
     status: 403,
     message: ({signInLink}: {signInLink: string}) =>
-      `this page is in the user's own browser (opener user): give the user ${signInLink} to open in that tab as its URL, then call list_tabs again; do not open a browser of your own while the user's tab waits. ${SIGN_IN_LINK}`,
+      `this page is in the user's own browser (opener user): give the user ${signInLink} to open in that tab as its URL, then call list_tabs again; do not open a browser of your own while the user's tab waits. ${SIGN_IN_LINK} ${WORK_IN_CONCIV}`,
   },
   NO_PAGE_OPEN: {
     status: 404,
     message: ({signInLink}: {signInLink: string}) =>
-      `no page running the conciv widget is open. Open ${signInLink} as the page's URL in ${OWN_BROWSER}. Then call list_tabs again: the page is listed, with opener agent when your browser tool opened it. ${SIGN_IN_LINK}`,
+      `no page running the conciv widget is open. Open ${signInLink} as the page's URL in ${OWN_BROWSER}. Then call list_tabs again: the page is listed, with opener agent when your browser tool opened it. ${SIGN_IN_LINK} ${WORK_IN_CONCIV}`,
   },
   NO_PAGE_OPEN_NO_URL: {
     status: 404,
     message: ({root}: {root: string}) =>
-      `no page running the conciv widget is open, and this dev server did not report its URL. In ${root}, run \`npx @conciv/cli auth link <the URL of the app's page>\`; it prints a sign-in link. Open that link as the page's URL in ${OWN_BROWSER}. Then call list_tabs again. ${SIGN_IN_LINK}`,
+      `no page running the conciv widget is open, and this dev server did not report its URL. In ${root}, run \`npx @conciv/cli auth link <the URL of the app's page>\`; it prints a sign-in link. Open that link as the page's URL in ${OWN_BROWSER}. Then call list_tabs again. ${SIGN_IN_LINK} ${WORK_IN_CONCIV}`,
   },
   TAB_NOT_YOURS: {
     status: 403,

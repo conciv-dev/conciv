@@ -25,7 +25,7 @@ const HEARD_LIMIT = 100
 
 const STOPPED_LIMIT = 16
 
-const options: Tool.Options = {namespace: 'agent', codemode: true}
+const options: Tool.Options = {namespace: 'widget', codemode: true}
 
 const HistoryInput = Schema.Union([
   Schema.Struct({op: Schema.optional(Schema.Literal('entries'))}),
@@ -188,7 +188,7 @@ export const Plugin = {
     const assertAction = ({call, action}: {call: PendingCall; action: AgentAction}) =>
       call.permission
         .assert({
-          action: 'agent.act',
+          action: 'widget.act',
           resources: [action.label ?? action.ref],
           metadata: {confirm: action.confirm},
           ...(action.confirm === undefined ? {} : {fallback: 'ask' as const}),
@@ -234,7 +234,7 @@ export const Plugin = {
           stopped: [
             ...kept.stopped,
             {
-              item: `agent_${call.tool}: ${outcome.type === 'success' ? JSON.stringify(outcome.value) : outcome.message}`,
+              item: `widget_${call.tool}: ${outcome.type === 'success' ? JSON.stringify(outcome.value) : outcome.message}`,
               told: false,
             },
           ].slice(-STOPPED_LIMIT),
@@ -406,7 +406,7 @@ export const Plugin = {
     yield* ctx.tool
       .transform((editor) => {
         editor.namespace({
-          name: 'agent',
+          name: 'widget',
           description:
             "The conciv widget's own components, as the person sees them: list them, act on them, find them, and read or undo what changed.",
         })
@@ -434,7 +434,7 @@ export const Plugin = {
 
     yield* ctx.permission.hook('evaluate', (event) =>
       Effect.sync(() => {
-        if (event.action === 'agent.act' && typeof event.metadata?.confirm === 'string' && event.effect === 'allow')
+        if (event.action === 'widget.act' && typeof event.metadata?.confirm === 'string' && event.effect === 'allow')
           event.effect = 'ask'
       }),
     )

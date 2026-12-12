@@ -46,7 +46,7 @@ envelope with a suggested fix.
   server `serveStdio` pins for the connection, which aborts its engine request, so the engine stops it and takes its
   Allow card away, and the hub sends no answer to the cancelled call.
   `list_tabs` with no `tab` asks every usable engine and concatenates their `structuredContent.tabs` (each row as the
-  engine wrote it, the project's `instructions` included), plus under `unreachable` the engines it cannot use and
+  engine wrote it, `instructions` included when the project set its own), plus under `unreachable` the engines it cannot use and
   each engine whose answer was not a tab list, with that answer's text (an agent the engine refuses, such as a
   disconnected one). The hub validates only `tab`.
 - An engine is usable when `/health` answers its row id (`checkEngines`), its row records a loopback `mcpUrl` and its

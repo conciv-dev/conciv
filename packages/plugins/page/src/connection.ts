@@ -35,7 +35,7 @@ import {
   type SessionCaptures,
 } from '@conciv/protocol/page'
 import {PageChangeEntrySchema, type PageChangeEntry, queueNotice} from './page-helpers.js'
-import {ACCESS, disconnectedBeforeDispatch, reconcilePagePermissions} from './machine.js'
+import {ACCESS, FIND_PAGE_TAB, disconnectedBeforeDispatch, reconcilePagePermissions} from './machine.js'
 import {PageQueue} from './queue.js'
 import type {GrabStore} from './grabs.js'
 import type {Symbolicator} from './symbolicate.js'
@@ -143,18 +143,17 @@ function workName(action: Work): string {
 
 function disconnectedAfterDispatch() {
   return Tool.toolError({
-    message:
-      '[page.disconnected] The page connection closed; the action may already have run. Call browser_tabs.list once the page is open again and inspect it with page.snapshot({}). Do not repeat clicks, fills or evaluations until their outcome is known.',
+    message: `[page.disconnected] The page connection closed; the action may already have run. Once the page is open again, ${FIND_PAGE_TAB}, and read it with page_snapshot. Do not repeat clicks, fills or evaluations until their outcome is known.`,
   })
 }
 
 function dispatchFailed(action: Work, error: unknown) {
-  const message = `[page.not_dispatched] Could not dispatch page.${workName(action)}; it did not run. Check that the page is open and call browser_tabs.list before deciding whether to retry.`
+  const message = `[page.not_dispatched] Could not dispatch page_${workName(action)}; it did not run. Before deciding whether to retry, check that the page is open: ${FIND_PAGE_TAB}.`
   return Tool.toolError({message, metadata: {code: 'not_dispatched', message}, error})
 }
 
 function timedOut(action: Work, timeoutMs: number) {
-  const message = `[page.timeout] page.${workName(action)} did not finish within ${timeoutMs / 1000} seconds; its outcome is unknown. Call browser_tabs.list and inspect the page before you repeat a changing action.`
+  const message = `[page.timeout] page_${workName(action)} did not finish within ${timeoutMs / 1000} seconds; its outcome is unknown. Before you repeat a changing action, ${FIND_PAGE_TAB}, and read the page with page_snapshot.`
   return Tool.toolError({message, metadata: {code: 'timeout', message}})
 }
 

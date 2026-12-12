@@ -35,7 +35,7 @@ const HUB_TOOLS: readonly Tool[] = [
   {
     name: 'list_tabs',
     description:
-      "List the conciv browser tabs of the running app: the live pages running the conciv widget, on every conciv dev server on this machine, each with its project's instructions, and the servers this hub cannot reach with why. Each row says who opened its page: opener agent for a browser an agent drives, opener user for the user's own. A page not signed in to its dev server yet is listed with state unauthorized and authorize, the step that signs it in with a link to open as the page's URL; with no page open, signIn gives that step for each dev server.",
+      "List the conciv browser tabs of the running app: the live pages running the conciv widget, on every conciv dev server on this machine, one row per browser tab with the session its widget shows, and the servers this hub cannot reach with why. A row carries instructions only when its project set its own; follow them on every call into that tab. Each row says who opened its page: opener agent for a browser an agent drives, opener user for the user's own. A page not signed in to its dev server yet is listed with state unauthorized and authorize, the step that signs it in with a link to open as the page's URL; with no page open, signIn gives that step for each dev server.",
     inputSchema: {type: 'object', properties: {tab: {type: 'string', description: 'List only this tab.'}}},
   },
   {
@@ -70,7 +70,7 @@ const HUB_TOOLS: readonly Tool[] = [
 ]
 
 const HUB_INSTRUCTIONS =
-  "Use these conciv tools to see and drive the running app: its live pages with the conciv widget (conciv browser tabs), and the conciv dev server's logs, runs and background jobs. Use them instead of the conciv CLI or a scripted browser. Order: call list_tabs first to find the tab; it also returns each project's instructions. Then call discover_tools with that tab for the typed signatures of the sandbox capabilities you need, and execute_typescript with that tab to run a script that calls them. A script that is still running comes back as a job; read it with wait_jobs. Pass tab on every call when more than one conciv dev server runs."
+  "Use these conciv tools to see and drive the running app: its live pages with the conciv widget (conciv browser tabs), and the conciv dev server's logs, runs and background jobs. Use them instead of the conciv CLI or a scripted browser. Order: call list_tabs first to find the tab; it also returns a project's own instructions when the project set any. Then call discover_tools with that tab for the typed signatures of the sandbox capabilities you need, and execute_typescript with that tab to run a script that calls them. A script that is still running comes back as a job; read it with wait_jobs. Pass tab on every call when more than one conciv dev server runs."
 
 const ArgumentsSchema = z.object({tab: BrowserTabId.optional()}).loose()
 

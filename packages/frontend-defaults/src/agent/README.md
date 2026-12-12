@@ -13,7 +13,7 @@ attachment creates.
 
 ## Where calls come from
 
-The engine's `agent_snapshot`, `agent_act`, `agent_query` and `agent_history` tools (chat, MCP, the hub, the `conciv`
+The engine's `widget_snapshot`, `widget_act`, `widget_query` and `widget_history` tools (chat, MCP, the hub, the `conciv`
 CLI) send a `call` event of the `UiAgent` rpc (`@conciv/protocol/ui-agent`) over the widget's own engine socket. The
 event reaches every widget on the engine, so the host answers only a call whose `tabId` is its own browser tab (the
 one the shell registers for the session it shows) and replies with `result`. A `cancel` event aborts that call.

@@ -28,6 +28,7 @@ import {harnessRegistry, type HarnessRegistry, onPath, transcriptPathWithin} fro
 import {EngineId} from './lib/engine-id.js'
 import type {Maker} from '@conciv/protocol/schema/identifier'
 import {requireHarness} from './lib/require-harness.js'
+import {CHAT_SYSTEM_PROMPT} from './lib/chat-system-prompt.js'
 import {defaultConfigProvider} from './lib/default-config-provider.js'
 import {createSessionSearch} from './sessions/session-search.js'
 import {corsMiddleware, type CorsVars} from './lib/cors.js'
@@ -1046,7 +1047,10 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
   })
   const project = {
     root: opts.cwd,
-    instructions: systemPromptText === undefined || systemPromptText === '' ? null : systemPromptText,
+    instructions:
+      systemPromptText === undefined || systemPromptText === '' || systemPromptText === CHAT_SYSTEM_PROMPT
+        ? null
+        : systemPromptText,
   }
   const codes = makeCodeStore({now: Date.now, runtime: pluginHost, announce: opts.announce ?? printBanner})
   const tabRowDeps: TabRowDeps = {
