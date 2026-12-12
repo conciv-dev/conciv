@@ -23,6 +23,7 @@ const BRANCH_ROW = `${ROW} cursor-pointer`
 const ROW_TEXT = 'flex-1 min-w-0 overflow-hidden text-ellipsis whitespace-nowrap text-cap-box'
 const INDICATOR =
   'inline-flex items-center justify-center shrink-0 transition-transform duration-150 ease-out data-open:rotate-90'
+const ROW_SLOT = 'absolute inset-bs-0 start-0 inline-full'
 
 type JsonTreeOptions = Partial<JsonNodePreviewOptions>
 
@@ -37,14 +38,7 @@ export type VirtualJsonTreeProps = {
 }
 
 function rowStyle(row: {size: number; start: number}): JSX.CSSProperties {
-  return {
-    position: 'absolute',
-    'inset-block-start': '0',
-    'inset-inline-start': '0',
-    'inline-size': '100%',
-    'block-size': `${row.size}px`,
-    transform: `translateY(${row.start}px)`,
-  }
+  return {'block-size': `${row.size}px`, transform: `translateY(${row.start}px)`}
 }
 
 function JsonValue(props: {element: JsonNodeHastElement}): JSX.Element {
@@ -149,7 +143,7 @@ export function VirtualJsonTree(props: VirtualJsonTreeProps): JSX.Element {
         class={`${TREE}  ${local.class ?? ''}`}
         data-agent-hidden=""
       >
-        <div role="presentation" style={{position: 'relative', 'min-block-size': `${virtualizer.getTotalSize()}px`}}>
+        <div role="presentation" class="relative" style={{'min-block-size': `${virtualizer.getTotalSize()}px`}}>
           <For each={virtualizer.getVirtualItems()}>
             {(row) => (
               <Show when={visibleNodes()[row.index]}>
@@ -159,7 +153,7 @@ export function VirtualJsonTree(props: VirtualJsonTreeProps): JSX.Element {
                     equals: (previous, next) => previous.join() === next.join(),
                   })
                   return (
-                    <div role="presentation" style={rowStyle(row)}>
+                    <div role="presentation" class={ROW_SLOT} style={rowStyle(row)}>
                       <TreeView.NodeProvider node={node()} indexPath={indexPath()}>
                         <JsonRow node={node()} arrow={local.arrow} options={options()} />
                       </TreeView.NodeProvider>

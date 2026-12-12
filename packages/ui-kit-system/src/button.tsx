@@ -19,9 +19,11 @@ export type ButtonVariant =
   | 'plain'
 export type ButtonSize = 'xs' | 'sm' | 'md' | 'lg' | 'bare' | 'none'
 
-type UseButtonProps = Pick<JSX.ButtonHTMLAttributes<HTMLButtonElement>, 'id' | 'type' | 'disabled' | 'onClick'>
+export const BUTTON_MACHINE_PROPS = ['id', 'type', 'disabled', 'onClick'] as const
 
-const PADDED_SIZE = 'font-sans svg:icon-line'
+type UseButtonProps = Pick<JSX.ButtonHTMLAttributes<HTMLButtonElement>, (typeof BUTTON_MACHINE_PROPS)[number]>
+
+const CONTENT = 'font-sans svg:icon-line'
 
 export const buttonClass = cva(
   'inline-flex items-center justify-center focus-ring svg:block svg:shrink-0 cursor-pointer trans-press border border-solid disabled:opacity-50 disabled:cursor-not-allowed press-scale',
@@ -41,10 +43,10 @@ export const buttonClass = cva(
         plain: 'border-transparent bg-transparent',
       },
       size: {
-        xs: `${PADDED_SIZE} text-xs leading-4 rounded-sm pad-optical-1`,
-        sm: `${PADDED_SIZE} text-xs leading-5 rounded-sm pad-optical-1`,
-        md: `${PADDED_SIZE} text-sm leading-5 rounded-lg pad-optical-1.5`,
-        lg: `${PADDED_SIZE} text-sm leading-5 rounded-lg pad-optical-2.25`,
+        xs: `${CONTENT} text-xs leading-4 rounded-sm pad-optical-1`,
+        sm: `${CONTENT} text-xs leading-5 rounded-sm pad-optical-1`,
+        md: `${CONTENT} text-sm leading-5 rounded-lg pad-optical-1.5`,
+        lg: `${CONTENT} text-sm leading-5 rounded-lg pad-optical-2.25`,
         bare: 'font-sans gap-1.5 text-xs p-0',
         none: '',
       },
@@ -56,11 +58,7 @@ export const buttonClass = cva(
 export function Button(
   props: JSX.ButtonHTMLAttributes<HTMLButtonElement> & {variant?: ButtonVariant; size?: ButtonSize},
 ): JSX.Element {
-  const [local, machine, rest] = splitProps(
-    props,
-    ['variant', 'size', 'class', 'children'],
-    ['id', 'type', 'disabled', 'onClick'],
-  )
+  const [local, machine, rest] = splitProps(props, ['variant', 'size', 'class', 'children'], BUTTON_MACHINE_PROPS)
   const api = useButton(machine)
   return (
     <button

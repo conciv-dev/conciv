@@ -1,13 +1,14 @@
 import {Show, createSignal, splitProps, type JSX} from 'solid-js'
-import {Button, useButton} from './button.js'
+import {BUTTON_MACHINE_PROPS, Button, useButton} from './button.js'
 import {Dialog} from './dialog.js'
 
 type View = 'closed' | 'fit' | 'actual' | {failed: string}
 
-const ZOOM = 'trans-press press-scale focus-visible:outline-focus focus-visible:-outline-offset-2'
-const THUMBNAIL_BUTTON = `inline-flex items-center justify-center self-start max-w-full min-w-11 min-h-11 overflow-hidden rounded-sm border border-base cursor-zoom-in ${ZOOM}`
+const ZOOM_BUTTON =
+  'items-center justify-center border trans-press press-scale focus-visible:outline-focus focus-visible:-outline-offset-2'
+const THUMBNAIL_BUTTON = `inline-flex self-start max-w-full min-w-11 min-h-11 overflow-hidden rounded-sm border-base cursor-zoom-in ${ZOOM_BUTTON}`
 const THUMBNAIL_IMAGE = 'block max-w-full max-h-40 w-auto h-auto'
-const VIEWER_BUTTON = `flex items-center justify-center mx-auto border border-transparent ${ZOOM}`
+const VIEWER_BUTTON = `flex mx-auto border-transparent ${ZOOM_BUTTON}`
 const FIT_BUTTON = `${VIEWER_BUTTON} w-fit max-w-full cursor-zoom-in`
 const ACTUAL_BUTTON = `${VIEWER_BUTTON} w-max cursor-zoom-out`
 const FIT_IMAGE = 'block w-auto h-auto max-w-full max-h-[calc(100dvh-8rem)]'
@@ -16,7 +17,7 @@ const FOOTER = 'flex justify-end'
 const FAILED = 'color-error text-xs break-words'
 
 function ZoomButton(props: JSX.ButtonHTMLAttributes<HTMLButtonElement>): JSX.Element {
-  const [machine, rest] = splitProps(props, ['id', 'type', 'disabled', 'onClick'])
+  const [machine, rest] = splitProps(props, BUTTON_MACHINE_PROPS)
   const api = useButton(machine)
   return <button {...api().getRootProps()} {...rest} />
 }

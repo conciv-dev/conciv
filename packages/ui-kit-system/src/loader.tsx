@@ -16,8 +16,8 @@ const ARC_C = `${SWEEPING_ARC} opacity-35 [background:conic-gradient(from_var(--
 const ARC_D = `${SWEEPING_ARC} opacity-50 [background:conic-gradient(from_var(--loader-angle-d),transparent_0deg,color-mix(in_srgb,currentColor_40%,transparent)_20deg,transparent_40deg)] [mask:radial-gradient(circle_at_50%_50%,transparent_calc(62%_-_1.5px),black_62%,black_63%,transparent_calc(63%_+_1.5px))] animate-loader-sweep-d animate-duration-3500 animate-ease-linear`
 const TEXT_ENTRANCE = 'animate-rise animate-ease-out animate-fill-mode-backwards motion-reduce:animate-none'
 const TEXT = `flex flex-col items-center gap-[0.75rem] text-center [max-inline-size:22ch] ${TEXT_ENTRANCE} animate-duration-1000 animate-delay-400`
-const LABEL = `text-base group-data-[size=sm]/loader:text-sm group-data-[size=lg]/loader:text-lg font-medium group-data-[size=lg]/loader:font-semibold leading-[1.15] tracking-[-0.02em] text-balance break-anywhere ${TEXT_ENTRANCE} animate-duration-800 animate-delay-600`
-const DESCRIPTION = `text-sm group-data-[size=sm]/loader:text-xs group-data-[size=lg]/loader:text-base leading-[1.45] tracking-[-0.01em] text-pretty break-anywhere ${TEXT_ENTRANCE} animate-duration-800 animate-delay-800`
+const LABEL = `text-base group-data-[size=sm]/loader:text-sm group-data-[size=lg]/loader:text-lg font-medium group-data-[size=lg]/loader:font-semibold leading-[1.15] tracking-[-0.02em] text-balance wrap-anywhere ${TEXT_ENTRANCE} animate-duration-800 animate-delay-600`
+const DESCRIPTION = `text-sm group-data-[size=sm]/loader:text-xs group-data-[size=lg]/loader:text-base leading-[1.45] tracking-[-0.01em] text-pretty wrap-anywhere ${TEXT_ENTRANCE} animate-duration-800 animate-delay-800`
 
 const DEFAULT_TRANSLATIONS = {value: () => 'Loading'}
 
