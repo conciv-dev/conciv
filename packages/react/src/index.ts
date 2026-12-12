@@ -1,6 +1,6 @@
 import {createElement, Fragment, useEffect, useRef, useState, type ReactElement, type ReactNode} from 'react'
 import {createPortal} from 'react-dom'
-import {createConciv, type ConcivInit} from '@conciv/app'
+import {mountConciv, type ConcivInit} from '@conciv/app'
 import {listenForPortals} from '@conciv/frontend-plugin-api'
 import {PORTAL_EVENT} from './portals.js'
 
@@ -52,10 +52,9 @@ export function ConcivWidget(props: ConcivWidgetProps): ReactElement {
       setPortals((current) => [...current, portal])
       return () => setPortals((current) => current.filter((entry) => entry !== portal))
     })
-    const handle = createConciv(config.init)
-    handle.mount(host).catch(reportError)
+    const widget = mountConciv(host, config.init)
     return () => {
-      handle.unmount()
+      widget.unmount()
       stopListening()
     }
   }, [host, config])

@@ -2,18 +2,18 @@
 
 ## Overview
 
-Exports the `ConcivWidget` Solid component (`index.ts`). It creates a detached div, creates and mounts a `createConciv` handle from `@conciv/app` into it, and remounts whenever any `ConcivInit` field (id, apiBase, settings, plugins, grabProvider, engineToken, engine) changes. It re-exports the `ConcivInit` and `ConcivSettingsInit` types.
+Exports the `ConcivWidget` Solid component (`index.ts`). It creates a detached div, mounts the widget into it with `mountConciv` from `@conciv/app`, and remounts whenever any `ConcivInit` field (id, apiBase, settings, plugins, grabProvider, engineToken, engine) changes. It re-exports the `ConcivInit` and `ConcivSettingsInit` types.
 
 ## Invariants
 
 - `ConcivWidget` (`index.ts`): returns null when solid-js/web `isServer` is true
-- `ConcivWidget` (`index.ts`): the createEffect builds the init from every `ConcivInit` prop and tracks each; a change unmounts the previous handle before `createConciv` runs again
-- `ConcivWidget` (`index.ts`): mount() rejections are swallowed
+- `ConcivWidget` (`index.ts`): the createEffect builds the init from every `ConcivInit` prop and tracks each; a change unmounts the previous widget before `mountConciv` runs again
+- `ConcivWidget` (`index.ts`): a failed mount goes to `reportError` (inside `mountConciv`)
 
 ## Side Effects
 
-- `ConcivWidget` (`index.ts`): document.createElement('div') plus createConciv(init).mount(el), which mounts the widget into the DOM
-- `ConcivWidget` (`index.ts`): onCleanup calls handle.unmount()
+- `ConcivWidget` (`index.ts`): document.createElement('div') plus mountConciv(el, init), which mounts the widget into the DOM
+- `ConcivWidget` (`index.ts`): onCleanup calls widget.unmount()
 
 ## Verification
 

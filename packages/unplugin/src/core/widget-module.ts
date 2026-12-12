@@ -27,7 +27,7 @@ const HOST_WIDGET_SETTINGS = [
 function pageMount(logRedact: boolean): string[] {
   return [
     `if (typeof document !== 'undefined' && !document.querySelector(${JSON.stringify(DOCK_SCRIPT_SELECTOR)}))`,
-    `  mountConciv({logRedact: ${JSON.stringify(logRedact)}}).catch(logWidgetFailure)`,
+    `  startConciv({logRedact: ${JSON.stringify(logRedact)}})`,
   ]
 }
 
@@ -37,13 +37,14 @@ function dockRenderer(logRedact: boolean): string[] {
     `  const entry = context.current`,
     `  const settings = {...hostWidgetSettings(), launcher: false, defaultOpen: true, surface: 'dock'}`,
     `  const engineToken = () => context.rpc.call('conciv:engine-token')`,
-    `  const conciv = createConciv({id: 'conciv', settings, engineToken, logRedact: ${JSON.stringify(logRedact)}})`,
+    `  let widget`,
     `  const setInert = (inert) => {`,
     `    if (entry.domElements.panel) entry.domElements.panel.inert = inert`,
     `  }`,
     `  const mount = (panel) => {`,
     `    panel.inert = !entry.isActive`,
-    `    conciv.mount(panel).catch(logWidgetFailure)`,
+    `    widget?.unmount()`,
+    `    widget = mountConciv(panel, {id: 'conciv', settings, engineToken, logRedact: ${JSON.stringify(logRedact)}})`,
     `  }`,
     `  entry.events.on('entry:activated', () => setInert(false))`,
     `  entry.events.on('entry:deactivated', () => setInert(true))`,
@@ -70,8 +71,7 @@ function widgetModuleSource(surface: 'page' | 'dock', options: WidgetModuleOptio
       ? []
       : [`if (typeof window !== 'undefined') window.__CONCIV_API_BASE__ ??= ${JSON.stringify(options.apiBase)}`]
   return [
-    `import {${surface === 'dock' ? 'createConciv' : 'mountConciv'}} from ${JSON.stringify(options.embedEntry)}`,
-    `import {logWidgetFailure} from ${JSON.stringify(WIDGET_START_SPECIFIER)}`,
+    `import {${surface === 'dock' ? 'mountConciv' : 'startConciv'}} from ${JSON.stringify(options.embedEntry)}`,
     ...apiBaseLine,
     ...(surface === 'dock'
       ? [...HOST_WIDGET_SETTINGS, ...dockRenderer(options.logRedact)]

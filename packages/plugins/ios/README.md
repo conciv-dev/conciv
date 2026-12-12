@@ -26,16 +26,16 @@ plugins: [['@conciv/plugin-ios', {projectRoot: 'ios/PayApp', bundleId: 'dev.conc
 
 - `./rpc`: the zod schemas of the versioned page and native messages (`PageToNativeSchema`, `NativeToPageSchema`,
   `BridgeMessageSchema`) and their types, the single source the Swift `BridgeMessages.swift` mirrors.
-- `./builtins`: `builtins(rpc)`, which takes the widget handle's `rpc` (`@conciv/app`) and gives a scoped Effect that, on a page whose `window.webkit.messageHandlers.concivBridge`
+- `./builtins`: `builtins(host)`, which takes the widget's mount element (`mountConciv` of `@conciv/app`) and gives a scoped Effect that, on a page whose `window.webkit.messageHandlers.concivBridge`
   exists, starts the bridge and returns the built-ins `@conciv/app`'s native page composes in (an empty list on any
   other page): the `ios` plugin, a `page.overlay` `Slot` that alerts when the app speaks bridge versions this widget
   does not support. Its `grabProvider` picks native views through the bridge (`undefined` off the bridge), and
   `apiBase` is the engine api base derived from the native page's location.
 - Side effect: the service's scope owns `window.__concivNative`, the `conciv:panel-toggled` listener and the fibers
   that follow the bridge; it posts to the app through the handler. The app's `open`, `close` and new api base go to
-  the widget through `rpc('panel')` and `rpc('engine').rebind`, each one Effect step that fails with
-  `WIDGET_COMMAND_FAILED` (logged as a warning when the app asked for it), so a pick closes the panel and waits for
-  it to close before it starts. Closing the scope removes all of them.
+  the widget as `conciv:panel` and `conciv:engine` events on that element. A pick sends a close and, when the last
+  `conciv:panel-toggled` said the panel was open, waits for one that says it closed before it starts. Closing the
+  scope removes all of them.
 - `pnpm --filter @conciv/plugin-ios gen:fixtures` writes the bridge fixtures from `test/fixtures/bridge/bridge.fixtures.ts`
   to `test/fixtures/bridge/` and to the Swift test copy in `native/swift/ConcivWidget/Tests/ConcivWidgetTests/Fixtures/bridge`.
 
@@ -111,7 +111,7 @@ SDK reads that file to discover the engine deterministically, validates it with
 the engine token. The engine serves `/widget` without a token and reads the token only
 as the `?conciv_auth_token=<token>` query on each URL, so the WebView loads
 `<apiBase>/widget?conciv_auth_token=<token>` and the native page hands that token to its
-engine connection, as the web widget hands its token to `createConciv`. The origin pin
+engine connection, as the web widget hands its token to `mountConciv`. The origin pin
 stays `scheme://host:port`.
 
 The port probe runs whenever the pairing file does not yield a live engine: the file is

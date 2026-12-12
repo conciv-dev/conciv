@@ -41,12 +41,12 @@ skills:
       - '@conciv/cli'
     covers:
       - '@conciv/it plugin exports (vite, nextjs, webpack, rspack, rollup, esbuild)'
-      - 'createConciv / mountConciv manual mount'
+      - 'mountConciv / startConciv manual mount'
       - 'ConcivConfig and ConcivSettingsInit fields'
       - 'production-gating the widget with enabled'
     tasks:
       - 'add @conciv/it to a Vite, Next.js, webpack or Rspack build'
-      - 'wire a manual createConciv/mountConciv setup for a bundler with no plugin'
+      - 'wire a manual mountConciv/startConciv setup for a bundler with no plugin'
       - 'pick and configure a harness (claude/codex)'
       - 'gate the widget out of a production build'
     failure_modes:
@@ -56,8 +56,8 @@ skills:
           import conciv from '@conciv/it/plugin/rollup'
           export default {plugins: [conciv()]}
         correct_pattern: |
-          import {createConciv} from '@conciv/app'
-          createConciv({apiBase}).mount(document.getElementById('conciv-root'))
+          import {mountConciv} from '@conciv/app'
+          mountConciv(document.getElementById('conciv-root'), {apiBase})
         source: 'packages/it/README.md'
         priority: 'HIGH'
         status: 'active'

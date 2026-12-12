@@ -1,12 +1,11 @@
 import {render} from '@solidjs/testing-library'
 import {onTestFinished} from 'vitest'
-import {Deferred, Effect} from 'effect'
-import type {WidgetApi} from '@conciv/protocol/widget'
 import {createMemoryHistory} from '@tanstack/solid-router'
 import {z} from 'zod'
 import type {PluginOptions} from '@conciv/frontend-plugin-api'
 import type {FakeBundle, FakeEngine, FakeEngineOptions} from '@internal/test-utils'
 import type {ConcivSettingsInit} from '@conciv/types/config-types'
+import {PANEL_TOGGLED_EVENT} from '@conciv/types/event-bus'
 import {
   ConcivApp,
   createBrowserEngine,
@@ -82,9 +81,9 @@ function shellEngine(engine: FakeEngine | RealEngine | undefined): Pick<Platform
 export async function renderTestApp(options: RenderTestAppOptions = {}): Promise<void> {
   const engine = options.engine === 'none' ? undefined : (options.engine ?? useFakeEngine())
   const start = engine === undefined ? CONNECT_START : SHELL_START
-  const widget = Deferred.makeUnsafe<WidgetApi>()
   const plugins = options.plugins ?? []
   const builtins = plugins.filter(isBuiltin)
+  const container = document.createElement('div')
   const platform: Platform = {
     ...shellEngine(engine),
     navigation: {history: createMemoryHistory({initialEntries: [...(options.initialEntries ?? [start])]})},
@@ -100,9 +99,8 @@ export async function renderTestApp(options: RenderTestAppOptions = {}): Promise
     },
     timings: SHELL_TIMINGS,
     draftStore: memoryDraftStore,
-    widget,
+    host: container,
   }
-  const container = document.createElement('div')
   container.setAttribute('data-conciv-root', '')
   container.style.position = 'fixed'
   container.style.inset = '0'
@@ -110,8 +108,9 @@ export async function renderTestApp(options: RenderTestAppOptions = {}): Promise
   container.style.zIndex = String(WIDGET_LAYER)
   document.body.append(container)
   onTestFinished(() => container.remove())
+  const ready = new Promise((resolve) => container.addEventListener(PANEL_TOGGLED_EVENT, resolve, {once: true}))
   render(() => <ConcivApp platform={platform} />, {container})
-  await Effect.runPromise(Deferred.await(widget))
+  await ready
 }
 
 const SHELL_START = '/panel?open=true'

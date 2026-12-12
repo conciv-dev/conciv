@@ -242,7 +242,7 @@ describe.concurrent('the vite dev server', () => {
       writeFileSync(join(dependency, 'index.js'), 'export const ready = true\n')
       const embedEntry = join(root, folder, 'mount.js')
       mkdirSync(dirname(embedEntry), {recursive: true})
-      writeFileSync(embedEntry, "import {ready} from 'widget-dependency'\nexport const mountConciv = () => ready\n")
+      writeFileSync(embedEntry, "import {ready} from 'widget-dependency'\nexport const startConciv = () => ready\n")
 
       const config = await resolveConfig(
         {
@@ -290,7 +290,7 @@ describe.concurrent('the vite dev server', () => {
       )
       const embedEntry = join(root, 'widget', 'mount.js')
       mkdirSync(dirname(embedEntry))
-      writeFileSync(embedEntry, "import {ready} from 'widget-dependency'\nexport const mountConciv = () => ready\n")
+      writeFileSync(embedEntry, "import {ready} from 'widget-dependency'\nexport const startConciv = () => ready\n")
 
       const config = await resolveConfig(
         {
@@ -315,7 +315,7 @@ describe.concurrent('the vite dev server', () => {
     mkdirSync(root)
     const embedEntry = join(root, 'widget', 'mount.js')
     mkdirSync(dirname(embedEntry))
-    writeFileSync(embedEntry, 'export const mountConciv = () => true\n')
+    writeFileSync(embedEntry, 'export const startConciv = () => true\n')
 
     const config = await resolveConfig(
       {

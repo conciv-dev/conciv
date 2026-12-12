@@ -1,9 +1,7 @@
 import type {Accessor} from 'solid-js'
 import type {RouterHistory} from '@tanstack/solid-router'
-import type {Deferred} from 'effect'
 import type {EngineConnection, EngineConnectionTimings} from '@conciv/client'
 import type {GrabProvider} from '@conciv/grab'
-import type {WidgetApi} from '@conciv/protocol/widget'
 import type {BrowserTabId, WidgetId} from '@conciv/protocol/schema/browser-tab'
 import type {ConcivSettingsInit} from '@conciv/types/config-types'
 import type {ComposedPlugin} from '../runtime/plugin/root.js'
@@ -33,7 +31,7 @@ export type Platform = {
   grabProvider?: GrabProvider
   loginCode?: string
   logRedact?: boolean
-  widget: Deferred.Deferred<WidgetApi>
+  host: HTMLElement
   timings?: ConcivTimings
   draftStore?: (writable: () => boolean) => DraftStore | undefined
 }

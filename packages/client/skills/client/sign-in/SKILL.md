@@ -41,7 +41,7 @@ Calls go through `answered(...)` (`packages/client/src/connection/engine-connect
 
 1. **Consume the magic link before the host router reads the URL.** Call `consumeMagicLinkCode()` from
    `@conciv/client/magic-link` at the very start of the host entry, then hand the code to the widget as
-   `mountConciv({loginCode})`. The unplugin starter does this (`packages/unplugin/src/core/widget-start.ts:29`);
+   `mountConciv(el, {loginCode})` (or `startConciv({loginCode})`). The unplugin starter does this (`packages/unplugin/src/core/widget-start.ts:22`);
    copy it for any new host. Reading it later lets the host router (Next.js app router above all) copy
    `#conciv_otp=` into its own state and write it back after the widget removed it.
 2. **Never write the URL yourself.** `consumeMagicLinkCode` reads `#conciv_otp=`, removes only that key, and keeps the

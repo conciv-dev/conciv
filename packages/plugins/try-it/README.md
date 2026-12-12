@@ -16,7 +16,7 @@ const plugins = host
     'try-it': {...tryIt.default, windowEntry: async () => ({default: setup})},
   })
   .map((entry): PluginEntry => [entry, {token}])
-await embed.mountConciv({plugins})
+embed.mountConciv(element, {plugins})
 ```
 
 The connect pane draws through conciv's own `ctx.ui` members (`TruncatedText`, `CopyButton`, `Collapsible`), read with

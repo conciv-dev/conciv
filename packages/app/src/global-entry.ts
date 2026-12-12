@@ -1,3 +1,3 @@
-import {mountConciv} from './mount.js'
+import {startConciv} from './mount.js'
 
-mountConciv().catch(reportError)
+startConciv()

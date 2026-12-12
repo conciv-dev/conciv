@@ -1,12 +1,11 @@
 import {render} from '@solidjs/testing-library'
 import {createStore} from 'solid-js/store'
 import {onTestFinished} from 'vitest'
-import {Deferred, Effect} from 'effect'
-import type {WidgetApi} from '@conciv/protocol/widget'
 import type {BrowserTabId} from '@conciv/protocol/schema/browser-tab'
 import {createMemoryHistory, type RouterHistory} from '@tanstack/solid-router'
 import {createFakeEngine, type FakeEngine} from '@internal/test-utils'
 import type {ConcivSettingsInit} from '@conciv/types/config-types'
+import {PANEL_TOGGLED_EVENT} from '@conciv/types/event-bus'
 import type {EngineConnectionTimings} from '@conciv/client'
 import type {Plugin, PluginOptions} from '@conciv/frontend-plugin-api'
 import type {Entry} from '@conciv/frontend-plugin-api/host'
@@ -138,9 +137,9 @@ function shellEntry(plugin: ShellPlugin): Entry {
   return {...declarations, id: plugin.id, windowEntry: setup && (async () => ({default: setup}))}
 }
 
-export async function mountShell(options: MountShellOptions): Promise<WidgetApi> {
+export async function mountShell(options: MountShellOptions): Promise<HTMLElement> {
   forgetPlace()
-  const widget = Deferred.makeUnsafe<WidgetApi>()
+  const container = document.createElement('div')
   const plugins = options.plugins ?? []
   const builtins = plugins.filter((plugin) => plugin.builtin === true)
   const binding = shellBinding(options)
@@ -161,9 +160,8 @@ export async function mountShell(options: MountShellOptions): Promise<WidgetApi>
     timings: TIMINGS,
     draftStore: () => options.drafts ?? memoryDrafts(),
     loginCode: options.loginCode,
-    widget,
+    host: container,
   }
-  const container = document.createElement('div')
   container.setAttribute('data-conciv-root', '')
   container.style.position = 'fixed'
   container.style.inset = '0'
@@ -171,8 +169,10 @@ export async function mountShell(options: MountShellOptions): Promise<WidgetApi>
   container.style.zIndex = String(WIDGET_LAYER)
   document.body.append(container)
   onTestFinished(() => container.remove())
+  const ready = new Promise((resolve) => container.addEventListener(PANEL_TOGGLED_EVENT, resolve, {once: true}))
   render(() => <ConcivApp platform={platform} />, {container})
-  return Effect.runPromise(Deferred.await(widget))
+  await ready
+  return container
 }
 
 const QUICK_HEIGHT_KEY = 'conciv-qt-height'

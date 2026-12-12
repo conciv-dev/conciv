@@ -16,10 +16,16 @@ import {createClientSettings} from '@conciv/client'
 import {createHotkeys} from '@tanstack/solid-hotkeys'
 import {Show, createEffect, createMemo, createReaction, createSignal, on, onCleanup, onMount} from 'solid-js'
 import {createEventListener, makeEventListener} from '@solid-primitives/event-listener'
-import {Deferred, Effect} from 'effect'
 import {SYSTEM_MOVE} from '@internal/storage-history'
-import type {EngineDefinition, PanelDefinition} from '@conciv/protocol/widget'
-import {CONNECTION_CHANGED_EVENT, DOCK_REVEAL_EVENT, PANEL_TOGGLED_EVENT} from '@conciv/types/event-bus'
+import {
+  CONNECTION_CHANGED_EVENT,
+  DOCK_REVEAL_EVENT,
+  ENGINE_EVENT,
+  PANEL_EVENT,
+  PANEL_TOGGLED_EVENT,
+  WidgetEngineDetail,
+  WidgetPanelDetail,
+} from '@conciv/types/event-bus'
 import type {ConcivRouterContext} from '../router.js'
 import {
   AppContext,
@@ -220,7 +226,9 @@ function AppRoot() {
 
   createEffect(() => {
     const isConnected = app.connected()
-    window.dispatchEvent(new CustomEvent(CONNECTION_CHANGED_EVENT, {detail: {connected: isConnected}}))
+    app.platform.host.dispatchEvent(
+      new CustomEvent(CONNECTION_CHANGED_EVENT, {detail: {connected: isConnected}, bubbles: true, composed: true}),
+    )
   })
 
   const reachability = makeEngineReachability(app.connection, app.timings.engine)
@@ -395,9 +403,11 @@ function RootChrome(props: {
   }
   const reportPanelState = () => {
     const open = panelOpen()
-    window.dispatchEvent(
+    context.platform.host.dispatchEvent(
       new CustomEvent(PANEL_TOGGLED_EVENT, {
         detail: {open, connected: connected(), mascotRect: open ? null : mascotRect()},
+        bubbles: true,
+        composed: true,
       }),
     )
   }
@@ -442,8 +452,11 @@ function RootChrome(props: {
     if (widget && !event.composedPath().includes(widget)) void closePanel(false)
   })
   const revealDock = (): boolean =>
-    settings.surface === 'dock' && !window.dispatchEvent(new CustomEvent(DOCK_REVEAL_EVENT, {cancelable: true}))
-  const panel: PanelDefinition = {
+    settings.surface === 'dock' &&
+    !context.platform.host.dispatchEvent(
+      new CustomEvent(DOCK_REVEAL_EVENT, {cancelable: true, bubbles: true, composed: true}),
+    )
+  const panel = {
     open: () => {
       revealDock()
       return showPanel()
@@ -454,7 +467,6 @@ function RootChrome(props: {
     },
     toggle: () => (revealDock() || !panelOpen() ? showPanel() : closePanel()),
   }
-  const engine: EngineDefinition = {rebind: ({apiBase}) => context.rebind(apiBase)}
 
   createEffect(() => {
     panelOpen()
@@ -486,7 +498,17 @@ function RootChrome(props: {
       (settings.surface === 'dock' && panelMatch() && !shutterOpen()) || (settings.defaultOpen && closedMatch())
     if (opensOnLoad()) void showPanel(SYSTEM_MOVE)
     makeEventListener(window, 'resize', reportPanelState)
-    Effect.runSync(Deferred.succeed(context.platform.widget, {panel, engine}))
+    makeEventListener(context.platform.host, PANEL_EVENT, (event) => {
+      const asked = WidgetPanelDetail.safeParse(event instanceof CustomEvent ? event.detail : undefined)
+      if (asked.success) void panel[asked.data]()
+    })
+    makeEventListener(context.platform.host, ENGINE_EVENT, (event) => {
+      const asked = WidgetEngineDetail.safeParse(event instanceof CustomEvent ? event.detail : undefined)
+      if (!asked.success) return
+      context.rebind(asked.data.apiBase).catch((error: unknown) => {
+        context.data.log.error({message: 'the widget did not rebind', action: 'rebind', error})
+      })
+    })
   })
 
   let layerTookEscape = false

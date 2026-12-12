@@ -1,6 +1,6 @@
 import {createEffect, onCleanup, type JSX} from 'solid-js'
 import {isServer} from 'solid-js/web'
-import {createConciv, type ConcivHandle, type ConcivInit} from '@conciv/app'
+import {mountConciv, type ConcivInit} from '@conciv/app'
 
 export type {ConcivInit, ConcivSettingsInit} from '@conciv/app'
 
@@ -9,7 +9,7 @@ export type ConcivWidgetProps = ConcivInit
 export function ConcivWidget(props: ConcivWidgetProps): JSX.Element {
   if (isServer) return null
   const el = document.createElement('div')
-  let handle: ConcivHandle | undefined
+  let widget: ReturnType<typeof mountConciv> | undefined
   createEffect(() => {
     const init: ConcivInit = {
       id: props.id,
@@ -20,10 +20,9 @@ export function ConcivWidget(props: ConcivWidgetProps): JSX.Element {
       engineToken: props.engineToken,
       engine: props.engine,
     }
-    handle?.unmount()
-    handle = createConciv(init)
-    handle.mount(el).catch(reportError)
+    widget?.unmount()
+    widget = mountConciv(el, init)
   })
-  onCleanup(() => handle?.unmount())
+  onCleanup(() => widget?.unmount())
   return el
 }

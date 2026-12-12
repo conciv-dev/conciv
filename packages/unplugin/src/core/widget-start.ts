@@ -2,13 +2,9 @@
 import {readLogRedact} from '@conciv/types/config-types'
 import {consumeMagicLinkCode} from '@conciv/client/magic-link'
 
-export function logWidgetFailure(error: unknown): void {
-  reportError(error)
-}
-
 async function mountWidget(logRedact: boolean, loginCode: string | undefined): Promise<void> {
-  const {mountConciv} = await import('@conciv/app')
-  await mountConciv({logRedact, loginCode})
+  const {startConciv} = await import('@conciv/app')
+  startConciv({logRedact, loginCode})
 }
 
 export function isEnginePort(port: number): boolean {
@@ -25,7 +21,7 @@ export function startConcivWidget(port: number, redact?: boolean): void {
   window.__CONCIV_API_BASE__ ??= `http://127.0.0.1:${port}`
   const loginCode = consumeMagicLinkCode()
   const startWhenReady = (): void => {
-    mountWidget(redacting, loginCode).catch(logWidgetFailure)
+    mountWidget(redacting, loginCode).catch(reportError)
   }
   if (document.readyState !== 'loading') return startWhenReady()
   document.addEventListener('DOMContentLoaded', startWhenReady, {once: true})

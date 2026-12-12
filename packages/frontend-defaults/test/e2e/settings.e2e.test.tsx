@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import {createORPCClient} from '@orpc/client'
 import type {Log as EvlogLog} from 'evlog'
 import {createFakeEngine, type FakePluginInfo} from '@internal/test-utils'
+import {PANEL_EVENT} from '@conciv/types/event-bus'
 import type {EngineClient} from '@conciv/client'
 import {Plugin} from '@conciv/frontend-plugin-api'
 import {pressSettings} from '../utils/connection-card.js'
@@ -406,12 +407,11 @@ describe('the general settings change the panel', () => {
     const unsubscribe = history.subscribe(({location}) => {
       if (!location.search.includes('open=true')) closed.resolve(location.pathname)
     })
-    const opening = widget.panel.open()
-    const closing = widget.panel.close()
+    widget.dispatchEvent(new CustomEvent(PANEL_EVENT, {detail: 'open'}))
+    widget.dispatchEvent(new CustomEvent(PANEL_EVENT, {detail: 'close'}))
     expect(await closed.promise).toMatch(/^\/panel\//)
-    await Promise.all([opening, closing])
     unsubscribe()
-    expect(screen.getByRole('button', {name: 'Open conciv chat'})).toBeVisible()
+    expect(await screen.findByRole('button', {name: 'Open conciv chat'})).toBeVisible()
     await expect.element(panel).not.toBeVisible()
     cleanup()
 

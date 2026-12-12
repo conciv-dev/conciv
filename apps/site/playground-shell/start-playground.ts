@@ -1,8 +1,7 @@
 import {createComponent} from 'solid-js'
 import {render} from 'solid-js/web'
 import {createMemoryHistory} from '@tanstack/solid-router'
-import {Deferred, Effect} from 'effect'
-import type {WidgetApi} from '@conciv/protocol/widget'
+import {PANEL_TOGGLED_EVENT} from '@conciv/types/event-bus'
 import {compose, type Entry} from '@conciv/frontend-plugin-api/host'
 import type {Plugin} from '@conciv/frontend-plugin-api'
 import {WidgetDrive} from '@conciv/protocol/simulation'
@@ -132,9 +131,9 @@ export const startPlayground: StartPlayground = (options) => {
     ...(script.screen === 'launcher' ? {} : {settings: DOCKED}),
     plugins: localPlugins(script),
     builtins,
-    widget: Deferred.makeUnsafe<WidgetApi>(),
+    host: options.host,
   }
-  Effect.runPromise(Deferred.await(platform.widget))
+  new Promise((resolve) => options.host.addEventListener(PANEL_TOGGLED_EVENT, resolve, {once: true}))
     .then(() => engine.ready)
     .then(() => settled(root))
     .then(() => options.onReady?.())

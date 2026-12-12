@@ -1,15 +1,12 @@
 import {Show, type JSX} from 'solid-js'
 import {createStore, reconcile} from 'solid-js/store'
 import {Effect, FiberSet, Queue, Stream, SubscriptionRef} from 'effect'
-import {Log, Plugin, Slot, Style} from '@conciv/frontend-plugin-api'
-import {causeFrom} from '@conciv/errors'
-import type {WidgetRpc} from '@conciv/protocol/widget'
+import {Plugin, Slot, Style} from '@conciv/frontend-plugin-api'
 import type {ElementRect, GrabActions, GrabProvider} from '@conciv/grab'
 import type {GrabMode} from './rpc.js'
 import pluginCss from './.generated/css.js'
 import {IosBridge} from './bridge.js'
 import {IosBridgeMachine} from './bridge-machine.js'
-import {iosErrors} from './errors/errors.js'
 
 type NativeCall = (message: Record<string, unknown>) => void
 
@@ -75,24 +72,13 @@ const listenPanelToggled = (listener: (event: WindowEventMap['conciv:panel-toggl
     () => Effect.sync(() => window.removeEventListener('conciv:panel-toggled', listener)),
   )
 
-function widgetCommand(command: string, run: () => Promise<void>) {
-  return Effect.tryPromise({
-    try: run,
-    catch: (cause) => iosErrors.WIDGET_COMMAND_FAILED({command, ...causeFrom(cause)}),
-  })
+function tellWidget(host: HTMLElement, type: 'conciv:panel' | 'conciv:engine', detail: unknown) {
+  return Effect.sync(() => void host.dispatchEvent(new CustomEvent(type, {detail})))
 }
 
-function warnOnFailure<A>(step: Effect.Effect<A, Error>): Effect.Effect<void> {
-  return step.pipe(
-    Effect.asVoid,
-    Effect.catch((error) => Log.warn('the iOS client failed', {plugin: 'ios', part: 'client', cause: error})),
-  )
-}
-
-function followSignal(rpc: WidgetRpc, signal: IosBridgeMachine.NativeSignal) {
-  if (signal.type === 'open') return widgetCommand('open', () => rpc('panel').open())
-  if (signal.type === 'close') return widgetCommand('close', () => rpc('panel').close())
-  return widgetCommand('rebind', () => rpc('engine').rebind({apiBase: signal.apiBase}))
+function followSignal(host: HTMLElement, signal: IosBridgeMachine.NativeSignal) {
+  if (signal.type === 'rebind') return tellWidget(host, 'conciv:engine', {apiBase: signal.apiBase})
+  return tellWidget(host, 'conciv:panel', signal.type)
 }
 
 function IncompatibleBridgeAlert(props: {view: BridgeView}): JSX.Element {
@@ -113,7 +99,7 @@ function IncompatibleBridgeAlert(props: {view: BridgeView}): JSX.Element {
   )
 }
 
-const startNativeService = Effect.fn('ios.native.start')(function* (rpc: WidgetRpc) {
+const startNativeService = Effect.fn('ios.native.start')(function* (host: HTMLElement) {
   const transport = yield* installTransport
   const client = yield* IosBridge.makeNativeClient({
     transport,
@@ -123,6 +109,7 @@ const startNativeService = Effect.fn('ios.native.start')(function* (rpc: WidgetR
   const run = yield* FiberSet.makeRuntime<never, unknown, unknown>()
   const runPromise = yield* FiberSet.makeRuntimePromise<never, unknown, unknown>()
   const [view, setView] = createStore<BridgeView>({incompatible: null, grabbable: false, picking: false})
+  const panelOpen = yield* SubscriptionRef.make(false)
 
   const followers = yield* FiberSet.make<void, never>()
   yield* FiberSet.run(
@@ -141,28 +128,37 @@ const startNativeService = Effect.fn('ios.native.start')(function* (rpc: WidgetR
   )
   yield* FiberSet.run(
     followers,
-    Stream.runForEach(client.signals, (signal) => warnOnFailure(followSignal(rpc, signal))),
+    Stream.runForEach(client.signals, (signal) => followSignal(host, signal)),
   )
   yield* listenPanelToggled((event) => {
     const detail = event.detail
     if (!detail) return
     run(
-      client.panelToggled({
-        open: detail.open === true,
-        connected: detail.connected === true,
-        mascotRect: detail.mascotRect ?? null,
-      }),
+      SubscriptionRef.set(panelOpen, detail.open === true).pipe(
+        Effect.andThen(
+          client.panelToggled({
+            open: detail.open === true,
+            connected: detail.connected === true,
+            mascotRect: detail.mascotRect ?? null,
+          }),
+        ),
+      ),
     )
   })
 
   const reopenUnlessPicking = SubscriptionRef.get(client.state).pipe(
     Effect.flatMap((state) =>
-      state.pick.status === 'picking' ? Effect.void : warnOnFailure(widgetCommand('open', () => rpc('panel').open())),
+      state.pick.status === 'picking' ? Effect.void : tellWidget(host, 'conciv:panel', 'open'),
     ),
+  )
+  const panelClosed = SubscriptionRef.changes(panelOpen).pipe(
+    Stream.filter((open) => !open),
+    Stream.runHead,
   )
   const pickWith = (mode: GrabMode) =>
     runPromise(
-      widgetCommand('close', () => rpc('panel').close()).pipe(
+      tellWidget(host, 'conciv:panel', 'close').pipe(
+        Effect.andThen(panelClosed),
         Effect.andThen(client.pick(mode)),
         Effect.ensuring(reopenUnlessPicking),
       ),
@@ -184,9 +180,9 @@ const startNativeService = Effect.fn('ios.native.start')(function* (rpc: WidgetR
   return service
 })
 
-export function makeNativeService(rpc: WidgetRpc) {
+export function makeNativeService(host: HTMLElement) {
   return Effect.suspend(() => {
     if (window.webkit?.messageHandlers?.concivBridge === undefined) return Effect.succeed(undefined)
-    return startNativeService(rpc)
+    return startNativeService(host)
   })
 }

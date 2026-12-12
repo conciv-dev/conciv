@@ -1,6 +1,6 @@
 ---
 name: conciv-setup
-description: 'Use when installing or mounting the conciv dev-agent widget in an app: adding @conciv/it to a Vite/webpack/Rspack/Next.js build, rendering <ConcivWidget /> from @conciv/react, @conciv/preact or @conciv/solid, mounting it by hand with createConciv/mountConciv from @conciv/app, choosing a harness (claude/codex/opencode/gemini-cli), or setting the conciv() / ConcivSettingsInit config. Covers first install through a working chat button in dev.'
+description: 'Use when installing or mounting the conciv dev-agent widget in an app: adding @conciv/it to a Vite/webpack/Rspack/Next.js build, rendering <ConcivWidget /> from @conciv/react, @conciv/preact or @conciv/solid, mounting it by hand with mountConciv/startConciv from @conciv/app, choosing a harness (claude/codex/opencode/gemini-cli), or setting the conciv() / ConcivSettingsInit config. Covers first install through a working chat button in dev.'
 metadata:
   package: '@conciv/skills'
 ---
@@ -34,7 +34,7 @@ everywhere (default `true`, `packages/backend-defaults/src/engine/config.ts:86`)
 | Rspack                                      | `@conciv/it/plugin/rspack`                               | yes (a dev entry)            | yes                        |
 | Rollup, esbuild                             | `@conciv/it/plugin/rollup`, `/plugin/esbuild`            | no                           | no                         |
 | You place the widget in your own components | the plugin with `widget: false`, plus `<ConcivWidget />` | you render it                | yes (the plugin)           |
-| No framework wrapper, your own mount point  | `createConciv` / `mountConciv` from `@conciv/app`        | you call `mount(el)`         | no: point `apiBase` at one |
+| No framework wrapper, your own mount point  | `mountConciv` / `startConciv` from `@conciv/app`         | you call `mountConciv(el)`   | no: point `apiBase` at one |
 
 (`packages/it/package.json:24-58` is the `./plugin/*` export map.)
 
@@ -124,24 +124,23 @@ the Next.js component host does (`e2e/nextjs-component/app/conciv-widget-client.
 
 ## Manual mount: `@conciv/app`
 
-`createConciv(init)` returns a handle: `mount(el)`, `unmount()` and `rpc(ref)`
-(`packages/app/src/mount.ts:34-38`, `packages/app/src/mount.ts:70-137`). `mount` does nothing while a
-widget is mounted or mounting, and a failed mount tears down and rejects with `widget.MOUNT_FAILED`.
-`rpc(PanelDefinition)` (`PanelDefinition` and `EngineDefinition` are exported from `@conciv/app`) gives `open()`, `close()` and
-`toggle()`; `rpc(EngineDefinition)` gives `rebind({apiBase})`. Every call goes to this handle's own widget and
-returns a promise: before `mount()` it rejects `widget.NOT_MOUNTED`, while the widget mounts it waits
-until the widget is ready, and a call waiting or running at `unmount()` rejects `widget.UNMOUNTED`. A
-widget bound to no engine (servers mode) rejects `rebind` with `widget.NO_ENGINE_TO_REBIND`. `ConcivInit`
-is `packages/app/src/mount.ts:21-32`.
+`mountConciv(el, init)` mounts one widget on `el` and returns `{unmount}`
+(`packages/app/src/mount.ts:30-44`). Each call mounts a new widget; a failed mount goes to `reportError`.
+The host talks to the widget with events on `el` (`@conciv/types/event-bus`): `conciv:panel` with detail
+`'open'`, `'close'` or `'toggle'`, and `conciv:engine` with detail `{apiBase}`. An event sent before the
+widget listens is dropped: wait for its first `conciv:panel-toggled`, which it sends once it mounts. The
+widget dispatches `conciv:panel-toggled`, `conciv:connection-changed` and `conciv:dock-reveal` on `el`;
+they bubble out of the shadow root to `window`. A widget bound to no engine (servers mode) refuses a
+rebind with `widget.NO_ENGINE_TO_REBIND` in its log. `ConcivInit` is `packages/app/src/mount.ts:13-28`.
 
-`mountConciv({plugins?, logRedact?, loginCode?})` is the one-shot form: it appends a `[data-conciv-script-root]` div to
+`startConciv({plugins?, logRedact?, loginCode?})` is the one-shot form: it appends a `[data-conciv-script-root]` div to
 `document.body` and mounts there, and does nothing when that element already exists or inside a
-capture frame (`packages/app/src/mount.ts:132-146`). It returns no handle. conciv.dev mounts its own
-widget this way (`apps/site/src/lib/mount-live-widget.ts:66`).
+capture frame (`packages/app/src/mount.ts:55-63`). It returns nothing.
 
-`@conciv/react`'s `ConcivWidget` is the reference wrapper: it creates the handle in an effect, mounts it
-on its own div, unmounts in the effect's cleanup, and makes a new handle only when its config changes
-(`packages/react/src/index.ts:14-36`).
+`@conciv/react`'s `ConcivWidget` is the reference wrapper: it calls `mountConciv` in an effect on its
+own div, unmounts in the effect's cleanup, and mounts again only when its config changes
+(`packages/react/src/index.ts:47-61`). conciv.dev mounts its own widget the same way
+(`apps/site/src/lib/mount-live-widget.ts:95`).
 
 ## Connecting a harness
 
@@ -177,7 +176,7 @@ To let an agent session in your own terminal find and drive your open conciv tab
 
 `ConcivSettingsInit` is a **wider** type than `ConcivConfig.widget`: it extends `WidgetConfig` with
 `defaultOpen`, `launcher: 'native' | 'mascot' | false` and `surface`
-(`packages/types/src/config-types.ts:28-34`). It is the `settings` field of `createConciv` and
+(`packages/types/src/config-types.ts:28-34`). It is the `settings` field of `mountConciv` and
 `ConcivWidget`, so `defaultOpen` and `launcher` apply only there, not through `conciv({widget})`.
 From `apps/site/content/docs/reference/configuration.mdx`:
 
@@ -194,10 +193,10 @@ conciv({widget: {modal: false}})
   nothing; serve the app with Vite instead.
 - A webpack or Rspack config with no `mode`: it counts as production, so there is no widget and no
   engine.
-- `<ConcivWidget />` or `createConciv(...).mount(el)` with the plugin's widget still on: the page gets
+- `<ConcivWidget />` or `mountConciv(el)` with the plugin's widget still on: the page gets
   two. Pass `widget: false` to the plugin.
-- `createConciv(...).mount(el)` with no `unmount()` in teardown: the mounted app and its connection stay.
-- `mountConciv` called expecting a handle to unmount later: it returns none; use `createConciv`.
+- `mountConciv(el)` with no `unmount()` in teardown: the mounted app and its connection stay.
+- `startConciv` called expecting a handle to unmount later: it returns none; use `mountConciv`.
 - `harness: 'pi'` for real use: its chat always fails.
 
 ## Sources

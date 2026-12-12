@@ -1,9 +1,10 @@
-import {untrack} from 'solid-js'
-import {render} from 'solid-js/web'
+import {Show, createResource, onCleanup, untrack} from 'solid-js'
+import {insert, render} from 'solid-js/web'
 import {makeEventListener} from '@solid-primitives/event-listener'
 import {createMemoryHistory} from '@tanstack/solid-router'
-import {Effect, type Deferred, type Scope} from 'effect'
-import type {WidgetApi} from '@conciv/protocol/widget'
+import {Effect, Exit, Scope} from 'effect'
+import {widgetErrors} from '@conciv/errors'
+import {WidgetId} from '@conciv/protocol/schema/browser-tab'
 import {
   ConcivApp,
   WIDGET_LAYER,
@@ -74,12 +75,12 @@ function isEditableInsideWidget(root: ShadowRoot, target: EventTarget | undefine
   return EDITABLE_TAGS.includes(target.tagName) || target.isContentEditable
 }
 
-function keepEditableKeysOffTheHostPage(root: ShadowRoot): Array<() => void> {
+function keepEditableKeysOffTheHostPage(root: ShadowRoot): void {
   const guard = (event: KeyboardEvent) => {
     if (!isEditableInsideWidget(root, event.composedPath()[0])) return
     event.stopPropagation()
   }
-  return KEYBOARD_EVENTS.map((type) => makeEventListener(document, type, guard))
+  for (const type of KEYBOARD_EVENTS) makeEventListener(document, type, guard)
 }
 
 function registerSelectionContainment(): void {
@@ -90,22 +91,20 @@ function registerSelectionContainment(): void {
   document.head.appendChild(style)
 }
 
-function keepSelectionInsideTheWidget(host: HTMLElement, root: ShadowRoot): Array<() => void> {
+function keepSelectionInsideTheWidget(host: HTMLElement, root: ShadowRoot): void {
   const release = () => {
     document.documentElement.removeAttribute(SELECTING_ATTRIBUTE)
     host.style.removeProperty('user-select')
   }
-  return [
-    makeEventListener(root, 'pointerdown', () => {
-      host.style.setProperty('user-select', 'text', 'important')
-      document.documentElement.setAttribute(SELECTING_ATTRIBUTE, '')
-    }),
-    makeEventListener(document, 'pointerup', release),
-    makeEventListener(document, 'pointercancel', release),
-    makeEventListener(document, 'dragstart', release),
-    makeEventListener(window, 'blur', release),
-    release,
-  ]
+  makeEventListener(root, 'pointerdown', () => {
+    host.style.setProperty('user-select', 'text', 'important')
+    document.documentElement.setAttribute(SELECTING_ATTRIBUTE, '')
+  })
+  makeEventListener(document, 'pointerup', release)
+  makeEventListener(document, 'pointercancel', release)
+  makeEventListener(document, 'dragstart', release)
+  makeEventListener(window, 'blur', release)
+  onCleanup(release)
 }
 
 function placeHost(host: HTMLElement, surface: ConcivSurface): void {
@@ -122,17 +121,13 @@ function placeHost(host: HTMLElement, surface: ConcivSurface): void {
   host.style.zIndex = String(WIDGET_LAYER)
 }
 
-function createShadowRoot(host: HTMLElement, surface: ConcivSurface): {root: ShadowRoot; dispose: () => void} {
+function createShadowRoot(host: HTMLElement, surface: ConcivSurface): ShadowRoot {
   registerSelectionContainment()
   placeHost(host, surface)
   const root = host.attachShadow({mode: 'open'})
-  const releases = [...keepEditableKeysOffTheHostPage(root), ...keepSelectionInsideTheWidget(host, root)]
-  return {
-    root,
-    dispose: () => {
-      for (const release of releases) release()
-    },
-  }
+  keepEditableKeysOffTheHostPage(root)
+  keepSelectionInsideTheWidget(host, root)
+  return root
 }
 
 function initialApiBase(init: ConcivInit): string | undefined {
@@ -167,7 +162,7 @@ function tabStorage(): Storage | undefined {
   }
 }
 
-export function claimWidgetTab(widget: string | undefined): Effect.Effect<ClaimedTab | undefined, never, Scope.Scope> {
+function claimWidgetTab(widget: string | undefined): Effect.Effect<ClaimedTab | undefined, never, Scope.Scope> {
   if (widget === undefined) return Effect.succeed(undefined)
   return claimBrowserTab({
     widget,
@@ -176,50 +171,57 @@ export function claimWidgetTab(widget: string | undefined): Effect.Effect<Claime
   })
 }
 
-export function mountImpl(
-  init: ConcivInit,
-  el: HTMLElement,
-  widget: Deferred.Deferred<WidgetApi>,
-  claimed: ClaimedTab | undefined,
-): () => void {
-  const hostRouter = window.__TSR_ROUTER__
-  const settings = init.settings ?? metaSettings()
-  const engine = mountEngine(init)
+export function mountImpl(el: HTMLElement, init: ConcivInit): () => void {
   const host = document.createElement('div')
-  host.setAttribute('data-conciv-root', '')
-  el.appendChild(host)
-  const shadow = createShadowRoot(host, settings.surface === 'dock' ? 'dock' : 'page')
-  const servers = untrack(engine.engine).kind === 'servers'
-  const platform: Platform = {
-    engine: engine.engine,
-    connect: engine.connect,
-    navigation: servers
-      ? {history: createMemoryHistory({initialEntries: [connectPath(settings)]})}
-      : {widget: init.id, persist: claimed?.persist === true},
-    browserTab: claimed?.tab,
-    root: shadow.root,
-    settings,
-    plugins: init.plugins,
-    builtins,
-    grabProvider: init.grabProvider,
-    loginCode: init.loginCode,
-    logRedact: init.logRedact,
-    widget,
-    timings: init.timings,
-    draftStore: openBrowserDraftStore,
-  }
-  const container = document.createElement('div')
-  shadow.root.appendChild(container)
-  const disposeApp = render(() => <ConcivApp platform={platform} />, container)
-  window.__TSR_ROUTER__ = hostRouter
-  return (): void => {
-    shadow.dispose()
-    try {
-      disposeApp()
-    } finally {
-      engine.dispose()
-      host.remove()
+  return render(() => {
+    if (!WidgetId.optional().safeParse(init.id).success) throw widgetErrors.INVALID_ID()
+    const engine = mountEngine(init)
+    onCleanup(engine.dispose)
+    const hostRouter = window.__TSR_ROUTER__
+    onCleanup(() => {
       window.__TSR_ROUTER__ = hostRouter
-    }
-  }
+    })
+    const settings = init.settings ?? metaSettings()
+    host.setAttribute('data-conciv-root', '')
+    el.appendChild(host)
+    onCleanup(() => host.remove())
+    const root = createShadowRoot(host, settings.surface === 'dock' ? 'dock' : 'page')
+    const container = document.createElement('div')
+    root.appendChild(container)
+    const tabScope = Effect.runSync(Scope.make())
+    onCleanup(() => Effect.runFork(Scope.close(tabScope, Exit.void)))
+    const [claim] = createResource(() => Effect.runPromise(claimWidgetTab(init.id).pipe(Scope.provide(tabScope))))
+    const servers = untrack(engine.engine).kind === 'servers'
+    insert(container, () => (
+      <Show when={claim.state === 'ready' && {claimed: claim()}}>
+        {(answered) => {
+          const claimed = answered().claimed
+          const app = (
+            <ConcivApp
+              platform={{
+                engine: engine.engine,
+                connect: engine.connect,
+                navigation: servers
+                  ? {history: createMemoryHistory({initialEntries: [connectPath(settings)]})}
+                  : {widget: init.id, persist: claimed?.persist === true},
+                browserTab: claimed?.tab,
+                root,
+                settings,
+                plugins: init.plugins,
+                builtins,
+                grabProvider: init.grabProvider,
+                loginCode: init.loginCode,
+                logRedact: init.logRedact,
+                host: el,
+                timings: init.timings,
+                draftStore: openBrowserDraftStore,
+              }}
+            />
+          )
+          window.__TSR_ROUTER__ = hostRouter
+          return app
+        }}
+      </Show>
+    ))
+  }, host)
 }
