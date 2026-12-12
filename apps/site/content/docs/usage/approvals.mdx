@@ -7,13 +7,13 @@ A Permission card is how the agent asks you before a risky action. The action wa
 
 ## Answer a card
 
-This prompt makes the agent ask before code runs in your page:
+This prompt makes the agent ask before it restarts your dev server:
 
 ```text title="Prompt"
-Run some JavaScript in the page to count the buttons on it.
+Restart the dev server.
 ```
 
-The card names the action and what it acts on, such as the code it would run. Answer it:
+The card names the action and what it acts on, such as the dev server it would restart. Answer it:
 
 - **Allow once** (Cmd Enter or Ctrl Enter) runs it this one time.
 - **Deny** (Escape) refuses it.
@@ -51,7 +51,6 @@ An ask from your agent CLI can be allowed once or denied, never allowed always. 
 
 conciv's own tools that ask, on every CLI:
 
-- running JavaScript in your page. This one asks every time: it has no **Allow always**.
 - restarting the dev server
 - with the iOS plugin: building the app, and running it in the simulator
 - with the whiteboard: deleting an element, clearing the canvas, and resolving or deleting a

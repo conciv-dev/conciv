@@ -68,8 +68,7 @@ server holds it.
 
 ## Who is asked
 
-Some tools ask first: running code in the page,
-clearing or deleting on the whiteboard, resolving or deleting comments, building or running the iOS app.
+Some tools ask first: clearing or deleting on the whiteboard, resolving or deleting comments, building or running the iOS app.
 Restarting the dev server is the agent's `server_restart` tool and it asks too; the terminal has no restart
 command, so restart your own dev server in your terminal. Who is asked depends on how the CLI found the dev
 server:
@@ -108,19 +107,19 @@ With nobody at the tab to answer a permission card, decide ahead of time in the 
 plugin in your bundler config:
 
 ```ts
-conciv({permission: {page_eval: 'allow'}})
+conciv({permission: {server_restart: 'allow'}})
 ```
 
 `permission` takes three short forms: one effect for every tool (`permission: 'allow'`), one effect
-per tool (`permission: {page_eval: 'deny'}`), or one effect per tool and resource
-(`permission: {page_eval: {'document.title': 'allow'}}`). `permissions` takes the full rules,
+per tool (`permission: {server_restart: 'deny'}`), or one effect per tool and resource
+(`permission: {server_restart: {vite: 'allow'}}`). `permissions` takes the full rules,
 `[{action, resource, effect}]`, with `allow`, `deny` or `ask` as the effect. The short forms come
 first and `permissions` after them; when two rules match, the later one wins.
 
 These rules are a project default for every agent. Approvals given in the tab come after them, and
 the page's own guard comes after both: a rule in these options never opens the page tools to a chat whose tab
 has not connected. A blanket allow (`permission: 'allow'`, or a rule whose action is `*`) does not
-switch a tool's own ask off: the rule must name the action, `permission: {page_eval: 'allow'}`.
+switch a tool's own ask off: the rule must name the action, `permission: {server_restart: 'allow'}`.
 
 ## Call a plugin method
 

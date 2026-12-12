@@ -12,7 +12,7 @@ import {
   type Operation,
   type Result,
 } from '@conciv/protocol/page'
-import {CliTools, PAGE_NAMESPACE, PageChangeEntrySchema} from './page-helpers.js'
+import {PAGE_NAMESPACE, PageChangeEntrySchema} from './page-helpers.js'
 import {RawFrameSchema, SourceLocSchema} from '@conciv/protocol'
 import {toolFailure, type Connection} from './connection.js'
 import {PageFiles, type Disk} from './files.js'
@@ -115,14 +115,11 @@ export const register = Effect.fn('PageTools.register')(function* (
     if (action.type === 'locate') return yield* exportResult(yield* located(output, symbolicator), response.files, disk)
     return yield* exportResult(output, response.files, disk)
   })
-  const asked = Effect.fn('PageTools.asked')(function* (operation: Operation, input: unknown, tool: Tool.TabContext) {
+  const invoke = Effect.fn('PageTools.invoke')(function* (operation: Operation, input: unknown, tool: Tool.TabContext) {
     const action = yield* Effect.try({
       try: () => operation.action.parse({...JsonObject.safeParse(input).data, type: operation.name}),
       catch: (error) => Tool.toolError({message: `Invalid input for page.${operation.name}.`, error}),
     })
-    const permission = CliTools[operation.name]?.asks?.(action)
-    if (permission !== undefined)
-      yield* tool.permission.assert({...permission, save: [], fallback: 'ask', metadata: action})
     return yield* execute(operation, action, tool)
   })
 
@@ -147,7 +144,7 @@ export const register = Effect.fn('PageTools.register')(function* (
           pinned: PINNED.includes(operation.name),
           inTab: true,
         },
-        execute: (input, tool) => asked(operation, input, tool),
+        execute: (input, tool) => invoke(operation, input, tool),
       })
     })
     editor.add({
