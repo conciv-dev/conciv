@@ -17,5 +17,5 @@ tab-not-open errors) says to keep working through conciv after sign-in and names
 `instructions` only when the project set its own `systemPrompt`, never conciv's built-in chat agent prompt. Page errors
 name the tab listing each agent has (`browser_tabs.list` in the widget, `list_tabs` or `conciv tools tabs` outside it)
 and the capability names agents call (`page_wait`, `page_snapshot`), and the page namespace says where to start
-(`page_snapshot`, then act). `page_console` entries carry `source`, the app's own call site, source-mapped when the dev
+(`page_snapshot`, then act); `discover_tools` with no names lists the widget's own `agent` namespace last. `page_console` entries carry `source`, the app's own call site, source-mapped when the dev
 server serves a map, instead of conciv's console wrapper.
