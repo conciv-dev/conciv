@@ -69,6 +69,10 @@ describe('untrusted socket', () => {
     expect(pricingRow.authorize).toBe(
       aiErrors.SIGN_IN_USER_PAGE({signInLink: `${pricing.href}#conciv_otp=${code}`}).message,
     )
+    const workInConciv =
+      "Once it is signed in, do everything in it through conciv, the app's own login included: page_snapshot, then page_fill_form, page_click and page_wait, and check the result there."
+    expect(aboutRow.authorize).toContain(workInConciv)
+    expect(pricingRow.authorize).toContain(workInConciv)
     expect(await listedTabs({tab: pricingTab})).toEqual([pricingRow])
     const acted = await agent.callTool({
       name: 'execute_typescript',
@@ -133,9 +137,11 @@ describe('untrusted socket', () => {
         `${aiErrors.TAB_CLOSED.code}: ${aiErrors.TAB_CLOSED({tab: pricingTab, closedAt: closedRow.closedAt}).message}`,
       ),
     })
-    expect(await listing({})).toEqual({
+    const signedOut = await listing({})
+    expect(signedOut).toEqual({
       tabs: [],
       signIn: {next: aiErrors.NO_PAGE_OPEN_NO_URL({root: pricingRow.root}).message},
     })
+    expect(signedOut.signIn?.next).toContain(workInConciv)
   })
 })

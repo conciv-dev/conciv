@@ -1,4 +1,5 @@
 import {defineErrorCatalog} from 'evlog'
+import {WORK_IN_CONCIV} from './ai.js'
 
 const SILENT_HINT =
   'a dev server still starting answers once it is ready; run the command again, or restart the dev server if it stays silent.'
@@ -156,14 +157,14 @@ export const cliErrors = /* @__PURE__ */ defineErrorCatalog('cli', {
   HUB_TAB_NOT_OPEN: {
     status: 404,
     message: ({tab}: {tab: string}) =>
-      `TAB_NOT_OPEN: tab ${tab} is not open; call list_tabs: it lists the open tabs, and when none is open it answers with a sign-in link to open as the page's URL in your own browser`,
+      `TAB_NOT_OPEN: tab ${tab} is not open; call list_tabs: it lists the open tabs, and when none is open it answers with a sign-in link to open as the page's URL in your own browser. ${WORK_IN_CONCIV}`,
   },
   NO_HANDLER: {status: 500, message: ({route}: {route: string}) => `the route ${route} has no handler`},
   EMPTY_CATALOG: {status: 500, message: 'the registry catalog returned no data'},
   NO_ENGINE_RUNNING: {
     status: 503,
     message: ({home}: {home: string}) =>
-      `no conciv dev server is running; start the project's dev server (its dev script, for example pnpm dev), then list the tabs again: with no page open, the list answers with a sign-in link to open as the page's URL in your own browser (conciv home folder read: ${home})`,
+      `no conciv dev server is running; start the project's dev server (its dev script, for example pnpm dev), then list the tabs again: with no page open, the list answers with a sign-in link to open as the page's URL in your own browser. ${WORK_IN_CONCIV} (conciv home folder read: ${home})`,
   },
   HOME_UNREADABLE: {
     status: 500,
