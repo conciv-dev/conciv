@@ -17,13 +17,12 @@ import {
 import TriangleAlert from 'lucide-solid/icons/triangle-alert'
 import X from 'lucide-solid/icons/x'
 import {Button, ButtonLabel} from './button.js'
+import {Kbd} from './kbd.js'
 import {MODAL_ACTIONS} from './modal-classes.js'
 import {TooltipIconButton} from './tooltip-icon-button.js'
 
 const ROW = 'flex items-center gap-2'
 const KEYS = 'flex items-center gap-1'
-const KBD =
-  'inline-grid place-items-center min-w-5.5 pad-optical-0.5 rounded-sm bg-hover font-mono text-xs border border-strong border-b-2 leading-normal'
 const EMPTY = 'text-cap-box text-xs color-faint'
 const PANEL = 'flex flex-col gap-2.5 p-3 rounded-lg border border-transparent bg-primary-soft anim-rise-quick'
 const CAPTURE =
@@ -198,13 +197,9 @@ function Keys(props: {hotkey: string; disabled?: boolean}): JSX.Element {
       <span class="sr-only">{formatForDisplay(props.hotkey, {useSymbols: false})}</span>
       <For each={parts()}>
         {(part) => (
-          <kbd
-            class={KBD}
-            classList={{'color-base': !props.disabled, 'color-faint': props.disabled}}
-            aria-hidden="true"
-          >
-            <span class="cap-text">{part}</span>
-          </kbd>
+          <Kbd aria-hidden="true" data-disabled={props.disabled ? '' : undefined} class="data-disabled:color-faint">
+            {part}
+          </Kbd>
         )}
       </For>
     </span>
