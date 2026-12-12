@@ -6,7 +6,7 @@ import {nativeFocusPart} from './native-focus.js'
 import {calloutIcon, type CalloutTone} from './callout.js'
 
 const ROOT =
-  'relative w-80 max-w-viewport-inset grid-icon-body gap-y-1 items-start py-3 pl-3.5 pr-9 rounded-lg bg-base color-base border border-base shadow-lg translate-x-$x translate-y-$y scale-$scale z-toast-stack h-$height opacity-$opacity trans-translate-scale-op-height'
+  'relative w-80 max-w-viewport-inset grid-icon-body gap-y-1 items-start py-3 pl-3.5 pr-9 rounded-lg bg-base color-base border border-base shadow-lg translate-x-$x translate-y-$y scale-$scale z-toast-stack h-$height opacity-$opacity trans-toast'
 const ICON = 'col-start-1 row-start-1 flex pe-2 text-sm svg:icon-line svg:block'
 const TITLE = 'text-sm font-sans color-base'
 const DESCRIPTION = 'text-xs color-muted'

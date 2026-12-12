@@ -5,7 +5,7 @@ import {usePane} from '../app/pane-context.js'
 
 export function RefreshButton(props: {class?: string}): JSX.Element {
   const pane = usePane()
-  const spinClass = () => (pane.isRefreshing() ? 'origin-center anim-tool-spin' : '')
+  const spinClass = () => (pane.isRefreshing() ? 'origin-center anim-spin' : '')
   return (
     <TooltipIconButton
       tooltip={pane.isRefreshing() ? 'Refreshing the conversation' : 'Refresh the conversation'}

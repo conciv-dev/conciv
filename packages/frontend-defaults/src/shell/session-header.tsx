@@ -48,7 +48,7 @@ const RAIL_MENU_SEPARATOR_ROW = 'py-0.5'
 const TOOLBAR_ICON = 'size-4 block'
 const TOOLBAR_ICON_STROKE = 1.75
 const RAIL_MENU_ROW =
-  'inline-flex items-center w-full pad-optical-2.25 rounded-sm border border-solid border-transparent bg-transparent text-sm leading-inherit text-start color-muted cursor-pointer focus-ring trans-colors-op-transform press-scale hover:bg-hover hover:color-base disabled:opacity-50 disabled:cursor-not-allowed'
+  'inline-flex items-center w-full pad-optical-2.25 rounded-sm border border-solid border-transparent bg-transparent text-sm leading-inherit text-start color-muted cursor-pointer focus-ring trans-press press-scale hover:bg-hover hover:color-base disabled:opacity-50 disabled:cursor-not-allowed'
 
 const POP_OUT_LOST_KEY = 'pop-out-lost'
 

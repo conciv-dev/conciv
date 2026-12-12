@@ -41,7 +41,7 @@ const ICON: Record<ToolStatus, LucideIcon> = {
 const icon = cva('shrink-0', {
   variants: {
     status: {
-      running: 'color-faint anim-tool-spin',
+      running: 'color-faint anim-spin',
       complete: 'color-success',
       error: OUTCOME_TONE.error.text,
       approval: 'color-primary',

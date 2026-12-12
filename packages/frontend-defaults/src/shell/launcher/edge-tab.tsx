@@ -17,7 +17,7 @@ const NEEDS_YOU: Record<Intl.LDMLPluralRule, string> = {
 }
 
 export const EDGE_TAB_BUTTON =
-  'group inline-flex items-center justify-center svg:block svg:shrink-0 cursor-pointer trans-colors-op-transform press-scale rounded-lg bg-primary color-inverted hover:bg-primary-hover'
+  'group inline-flex items-center justify-center svg:block svg:shrink-0 cursor-pointer trans-press press-scale rounded-lg bg-primary color-inverted hover:bg-primary-hover'
 export const EDGE_TAB_RING = {own: 'focus-ring', onLabel: 'focus-visible:outline-none'}
 const EDGE_CHEVRON: Record<TriggerEdge, string> = {
   left: 'size-3',
@@ -25,7 +25,7 @@ const EDGE_CHEVRON: Record<TriggerEdge, string> = {
   right: 'size-3 rotate-180',
   bottom: 'size-3 -rotate-90',
 }
-const EDGE_SPINNER = 'size-3 anim-tool-spin'
+const EDGE_SPINNER = 'size-3 anim-spin'
 const EDGE_COUNT =
   'inline-flex min-w-4.5 items-center justify-center rounded-pill bg-base color-primary pad-optical-1 font-sans text-xs leading-none font-semibold tabular-nums'
 const EDGE_LOCK_TRACK =

@@ -44,7 +44,7 @@ const CHIP: Record<ChipKind, string> = {
 }
 const CHIP_BASE =
   'flex-none flex items-center gap-1.5 px-2.5 text-xs font-bold uppercase tracking-widest color-inverted'
-const CHIP_DOT = 'flex-none size-1.5 rounded-pill bg-current color-inverted anim-run-ring'
+const CHIP_DOT = 'flex-none size-1.5 rounded-pill bg-current color-inverted anim-throb'
 const CELL_BOX = 'flex-none items-center pad-optical-4.25 text-xs color-muted'
 const CELL = `flex ${CELL_BOX}`
 const DIFF = `hidden @sm:flex ${CELL_BOX} border-s border-s-solid border-base`
@@ -67,7 +67,7 @@ const PLUGIN_LABEL =
 const VIEW_HINT = 'font-sans color-faint ps-1.5 border-s border-s-solid border-base'
 const VIEW_HINT_DIGIT = 'cap-text font-mono text-xs'
 const VIEW_INDICATOR =
-  'top-0 h-0.5 bg-primary w-$width left-$left motion-safe:[--transition-duration:200ms] trans-inset-size'
+  'top-0 h-0.5 bg-primary w-$width left-$left motion-safe:[--transition-duration:200ms] trans-indicator'
 
 const REVEAL: ScrollIntoViewOptions = {block: 'nearest', inline: 'nearest'}
 

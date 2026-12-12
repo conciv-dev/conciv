@@ -29,7 +29,7 @@ export const animation = {
   keyframes: {
     ripple: '{0%{opacity:0.7;transform:scale(1)}70%,100%{opacity:0;transform:scale(1.5)}}',
     show: '{from{visibility:hidden}to{visibility:visible}}',
-    'run-pulse': '{0%,100%{opacity:1;transform:scale(1)}50%{opacity:0.35;transform:scale(0.6)}}',
+    throb: '{0%,100%{opacity:1;transform:scale(1)}50%{opacity:0.35;transform:scale(0.6)}}',
     'collapse-open': '{from{grid-template-rows:0fr}to{grid-template-rows:1fr}}',
     'collapse-close': '{from{grid-template-rows:1fr}to{grid-template-rows:0fr}}',
     shimmer: '{to{background-position:-200% 0}}',
@@ -55,8 +55,7 @@ export const animation = {
 export const motion = {
   'anim-rise':
     'animate-rise animate-duration-320 animate-ease-expo animate-fill-mode-backwards motion-reduce:animate-none',
-  'anim-rise-quick': 'animate-rise animate-duration-200 animate-ease-out motion-reduce:animate-none',
-  'anim-rise-snap': 'animate-rise animate-duration-200 animate-ease-expo motion-reduce:animate-none',
+  'anim-rise-quick': 'animate-rise animate-duration-200 animate-ease-expo motion-reduce:animate-none',
   'anim-show-delayed': 'animate-show animate-duration-0 animate-delay-[var(--chat-show-delay)] animate-fill-mode-both',
   'anim-fade-in': 'animate-fade-in animate-duration-120 animate-ease-out motion-reduce:animate-none',
   'anim-ripple':
@@ -68,15 +67,15 @@ export const motion = {
   'anim-presence-out':
     'animate-presence-out animate-duration-120 animate-ease-out animate-fill-mode-both motion-reduce:animate-none',
   'anim-pulse': 'animate-pulse animate-duration-1400 motion-reduce:animate-none',
-  'anim-tool-spin': 'animate-spin animate-duration-700 motion-reduce:animate-none',
-  'anim-run-ring':
-    'animate-run-pulse animate-duration-1500 animate-ease-in-out animate-iteration-count-infinite motion-reduce:animate-none',
+  'anim-spin': 'animate-spin animate-duration-700 motion-reduce:animate-none',
+  'anim-throb':
+    'animate-throb animate-duration-1500 animate-ease-in-out animate-iteration-count-infinite motion-reduce:animate-none',
   'trans-colors': 'transition-[color,background-color,border-color] duration-120 ease-out',
-  'trans-op-rotate': 'transition-[opacity,rotate] duration-120 ease-out',
-  'trans-inset-size': '[--transition-timing-function:var(--ease-expo)] motion-reduce:[--transition-duration:0ms]',
-  'trans-translate-scale-op-height':
+  'trans-fade-turn': 'transition-[opacity,rotate] duration-120 ease-out',
+  'trans-indicator': '[--transition-timing-function:var(--ease-expo)] motion-reduce:[--transition-duration:0ms]',
+  'trans-toast':
     'transition-[translate,scale,opacity,height] duration-[400ms,400ms,240ms,400ms] ease-out motion-reduce:transition-[opacity] motion-reduce:duration-240',
-  'trans-colors-op-transform':
+  'trans-press':
     'transition-[background-color,border-color,color,opacity,transform] duration-[120ms,120ms,120ms,120ms,160ms] ease-out motion-reduce:transition-[background-color,border-color,color,opacity]',
 } satisfies StaticShortcutMap
 

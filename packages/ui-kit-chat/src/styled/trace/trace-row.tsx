@@ -35,14 +35,14 @@ export const ROW_ITEM = 'relative list-none min-w-0'
 export const FOLD_STACK =
   'flex flex-col gap-y-0 data-open:gap-y-1 transition-[gap] duration-150 ease-out data-open:duration-200 motion-reduce:transition-none min-w-0 w-full'
 const FOLD_SLOT = 'flex-none inline-flex w-3 justify-center'
-const FOLD_TURN = `${FOLD_SLOT} color-muted data-closed:-rotate-90 trans-op-rotate motion-reduce:transition-none`
+const FOLD_TURN = `${FOLD_SLOT} color-muted data-closed:-rotate-90 trans-fade-turn motion-reduce:transition-none`
 const FOLD = `${FOLD_TURN} opacity-0 group-hover/row:opacity-70 group-focus-visible/row:opacity-100 data-closed:opacity-70`
 const FOLD_SHOWN = `${FOLD_TURN} opacity-70 group-focus-visible/row:opacity-100`
 
 const RING =
   'relative flex-none inline-flex items-center justify-center size-[var(--chat-mark)] rounded-full border-1.5 border-primary'
 const RING_DOT =
-  'size-[var(--chat-mark-dot)] rounded-full bg-primary [box-shadow:0_0_4px_var(--chat-accent)] anim-run-ring'
+  'size-[var(--chat-mark-dot)] rounded-full bg-primary [box-shadow:0_0_4px_var(--chat-accent)] anim-throb'
 const NOTE_GLYPH = `${MARK} color-faint`
 
 type MarkFace = {glyph: string; label: string; tone: string}

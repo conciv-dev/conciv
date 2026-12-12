@@ -24,7 +24,7 @@ type UseButtonProps = Pick<JSX.ButtonHTMLAttributes<HTMLButtonElement>, 'id' | '
 const PADDED_SIZE = 'font-sans svg:icon-line'
 
 export const buttonClass = cva(
-  'inline-flex items-center justify-center focus-ring svg:block svg:shrink-0 cursor-pointer trans-colors-op-transform border border-solid disabled:opacity-50 disabled:cursor-not-allowed press-scale',
+  'inline-flex items-center justify-center focus-ring svg:block svg:shrink-0 cursor-pointer trans-press border border-solid disabled:opacity-50 disabled:cursor-not-allowed press-scale',
   {
     variants: {
       variant: {

@@ -5,7 +5,7 @@ export const REMOVE =
 
 export const HIGHLIGHT = 'data-highlighted:bg-active data-highlighted:color-base'
 
-export const SPIN = 'shrink-0 anim-tool-spin'
+export const SPIN = 'shrink-0 anim-spin'
 
 export const SHIMMER =
   '[background-image:linear-gradient(90deg,var(--chat-text-muted),var(--chat-text),var(--chat-text-muted))] bg-[length:200%_100%] bg-clip-text color-transparent animate-shimmer animate-duration-1600 animate-ease-linear animate-iteration-count-infinite motion-reduce:animate-none motion-reduce:color-faint'

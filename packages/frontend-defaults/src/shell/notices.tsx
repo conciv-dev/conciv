@@ -55,7 +55,7 @@ const TOAST_TYPE: Record<NoticeTone, string> = {info: 'info', success: 'success'
 const NOTICE =
   'w-full flex items-center text-xs leading-snug font-medium font-sans pad-optical-2.5 border rounded-lg shadow-lg wrap-anywhere'
 const STACKED =
-  'w-full overflow-hidden rounded-lg bg-base [translate:var(--x)_var(--y)] [scale:var(--scale)] z-toast-stack [height:var(--height)] [opacity:var(--opacity)] data-[overlap]:[opacity:calc(var(--opacity)*clamp(0,3_-_var(--index),1))] trans-translate-scale-op-height'
+  'w-full overflow-hidden rounded-lg bg-base [translate:var(--x)_var(--y)] [scale:var(--scale)] z-toast-stack [height:var(--height)] [opacity:var(--opacity)] data-[overlap]:[opacity:calc(var(--opacity)*clamp(0,3_-_var(--index),1))] trans-toast'
 const ICON_SLOT = 'shrink-0 flex'
 const ICON = 'icon-line block'
 const DESCRIPTION = 'text-cap-box font-normal color-faint'

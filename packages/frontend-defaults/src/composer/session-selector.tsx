@@ -333,7 +333,7 @@ export function SessionSelector(props: {
           </Show>
           <TruncatedText class="text-cap-box min-w-0 group-data-[empty]:color-muted" text={triggerLabel()} />
           <ChevronDown
-            class="opacity-45 shrink-0 icon-line trans-op-rotate group-data-open:opacity-90 group-hover:opacity-90 group-data-open:rotate-180"
+            class="opacity-45 shrink-0 icon-line trans-fade-turn group-data-open:opacity-90 group-hover:opacity-90 group-data-open:rotate-180"
             aria-hidden="true"
           />
         </Combobox.Trigger>

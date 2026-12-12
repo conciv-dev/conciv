@@ -46,7 +46,7 @@ function StepMarker(props: {ui: InternalUi; index: number; state: StepState}): J
         </span>
       }
     >
-      <span class="pad-optical-0.25 text-xs color-inverted leading-inherit border border-primary rounded-pill bg-primary shrink-0 grid place-items-center anim-rise-snap">
+      <span class="pad-optical-0.25 text-xs color-inverted leading-inherit border border-primary rounded-pill bg-primary shrink-0 grid place-items-center anim-rise-quick">
         <props.ui.Icon name="check" class="icon-line" />
       </span>
     </Show>
