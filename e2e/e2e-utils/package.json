@@ -17,6 +17,7 @@
   "dependencies": {
     "@conciv/client": "workspace:^",
     "@conciv/home": "workspace:*",
+    "@conciv/protocol": "workspace:*",
     "@playwright/test": "catalog:",
     "get-port": "catalog:",
     "zod": "catalog:"

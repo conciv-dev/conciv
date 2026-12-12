@@ -128,6 +128,10 @@ export async function loginWidget(page: Page, path = '/', projectDir = testProje
   await expect(page.getByRole('button', {name: /conciv chat$/})).toBeVisible()
 }
 
+export function signInLink(page: Page, projectDir = testProjectDir()): Promise<string> {
+  return magicLink(recordedEngineBase(projectDir), page.url())
+}
+
 const PRINTED_CODE = /#conciv_otp=(\d{6})/g
 
 function printedCodes(logPath: string): string[] {

@@ -4,6 +4,7 @@ import {test} from '@playwright/test'
 import {z} from 'zod'
 import {makeRpcClient} from '@conciv/client'
 import {concivStateDir} from '@conciv/home/state-dir'
+import {magicLinkUrl} from '@conciv/protocol/magic-link'
 
 const RecordedEngineSchema = z.object({port: z.number().int().min(1).max(65535), token: z.string().min(1)})
 
@@ -14,7 +15,7 @@ async function issuedCode(engine: RecordedEngine): Promise<string> {
 }
 
 export async function magicLink(engine: RecordedEngine, pageUrl: string): Promise<string> {
-  return `${pageUrl}#conciv_otp=${await issuedCode(engine)}`
+  return magicLinkUrl(pageUrl, await issuedCode(engine))
 }
 
 function refuseOtherEngine(stateFile: string, recordedPort: number, servedOrigin: string): void {
