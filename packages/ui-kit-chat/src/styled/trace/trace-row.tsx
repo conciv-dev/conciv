@@ -12,7 +12,7 @@ import {RAIL_MARK, RAIL_RESET} from '../trace-classes.js'
 export const TRACE_MICROLABEL = 'text-cap-box uppercase text-xs leading-none tracking-widest font-mono flex-none'
 export const QUIET_MICROLABEL = `${TRACE_MICROLABEL} color-faint`
 export const TRACE_LINE = `relative flex items-center gap-2 min-w-0 py-1.5 ${RAIL_MARK}`
-export const TRACE_INDENT = 'ps-chat-gutter'
+export const TRACE_INDENT = 'ps-trace-gutter'
 const TRACE_END = 'pe-2'
 export const TRACE_HOVER_INDENT = `${TRACE_INDENT} ${TRACE_END}`
 export const TRACE_CONTENT_INDENT = `ps-[var(--chat-trace-content)] ${TRACE_END}`

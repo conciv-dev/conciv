@@ -78,7 +78,7 @@ const CODE_CONTENT = `block w-full min-w-0 ${PAINTLESS_HIGHLIGHT} font-mono`
 const STANDALONE_LINE = `overflow-auto whitespace-nowrap ${NO_GAPS}`
 
 const TEXT_SIZE = {
-  xs: 'text-xs leading-chat-gutter',
+  xs: 'text-xs leading-trace-gutter',
   sm: 'text-xs',
 }
 

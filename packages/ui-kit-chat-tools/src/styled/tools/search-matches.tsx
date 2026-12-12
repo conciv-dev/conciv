@@ -9,7 +9,7 @@ export type SearchFileGroup = {file: string; matches: SearchMatch[]}
 
 const RECORD = /^(.+?):(\d+):(.*)$/
 
-const MATCH_LINE = 'leading-chat-gutter'
+const MATCH_LINE = 'leading-trace-gutter'
 const FILE_ROW = 'flex items-baseline gap-2 min-w-0'
 const FILE_PATH = `min-w-0 truncate text-xs ${MATCH_LINE} font-mono color-base`
 const FILE_COUNT = `flex-none text-xs leading-none font-mono color-faint`

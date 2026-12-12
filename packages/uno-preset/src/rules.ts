@@ -2,7 +2,7 @@ import {generateThemeVariable} from '@unocss/preset-wind4/utils'
 import {toEscapedSelector, type Rule} from 'unocss'
 import {shadow} from './theme.js'
 
-const CHAT_INSET = 'calc(var(--spacing) * var(--chat-inset-step))'
+const INSET = 'calc(var(--spacing) * var(--chat-inset-step))'
 
 const LINE_SLACK = '(1lh - 1cap) / 2'
 
@@ -12,9 +12,9 @@ export const opticalInset = {name: '--optical-inset', syntax: '<length>', inheri
 
 export const rules: Rule[] = [
   ...Object.keys(shadow).map((key): Rule => [`shadow-${key}`, {'box-shadow': generateThemeVariable('shadow', key)}]),
-  ['px-chat-inset', {'padding-inline': CHAT_INSET}],
-  ['ps-chat-inset', {'padding-inline-start': CHAT_INSET}],
-  ['ps-chat-gutter', {'padding-inline-start': 'var(--chat-trace-gutter)'}],
+  ['px-inset', {'padding-inline': INSET}],
+  ['ps-inset', {'padding-inline-start': INSET}],
+  ['ps-trace-gutter', {'padding-inline-start': 'var(--chat-trace-gutter)'}],
   [
     /^pad-optical-(\d+(?:\.\d+)?)$/,
     ([, step]) => ({

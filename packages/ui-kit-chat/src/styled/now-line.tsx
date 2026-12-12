@@ -10,7 +10,7 @@ const FRAME_MS = 90
 
 const STOP_LABEL = 'Stop generating'
 
-const ROOT = 'flex items-baseline gap-2 min-w-0 w-full ps-chat-gutter anim-rise-quick'
+const ROOT = 'flex items-baseline gap-2 min-w-0 w-full ps-trace-gutter anim-rise-quick'
 const GLYPH = 'flex-none inline-block w-1ch text-xs leading-normal font-mono color-primary'
 const LABEL = 'text-xs leading-normal font-mono color-muted'
 const STOP =

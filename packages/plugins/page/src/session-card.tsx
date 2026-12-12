@@ -49,7 +49,7 @@ const SESSION_SUMMARY = 'the AI drove the live page'
 
 const HEAD = 'flex flex-1 items-center gap-2 min-w-0'
 const HEAD_DOTS = 'flex gap-2 flex-none'
-const HEAD_TITLE = 'flex-initial min-w-9ch text-sm color-base leading-chat-gutter'
+const HEAD_TITLE = 'flex-initial min-w-9ch text-sm color-base leading-trace-gutter'
 const HEAD_COUNT = `hidden @sm:inline flex-none min-w-9ch text-end whitespace-nowrap font-mono text-xs color-faint tabular-nums ${CARD_HEADLINE_TEXT}`
 const HEAD_SPACER = 'flex-1 min-w-0 flex items-center max-h-1lh'
 const HEAD_URL = 'hidden @md:inline-flex anim-fade-in flex-1'

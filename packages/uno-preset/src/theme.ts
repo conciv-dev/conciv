@@ -39,7 +39,7 @@ export const theme = {
   property,
   animation,
   leading: {
-    'chat-gutter': 'var(--chat-trace-gutter)',
+    'trace-gutter': 'var(--chat-trace-gutter)',
   },
   data: {
     open: 'state="open"',

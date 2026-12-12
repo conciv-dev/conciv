@@ -12,6 +12,6 @@ export const SHIMMER =
 
 export const QUIET_TEXT = 'text-xs leading-normal color-faint'
 
-export const OUTCOME_TEXT = 'text-xs leading-chat-gutter whitespace-pre-wrap wrap-anywhere font-mono'
+export const OUTCOME_TEXT = 'text-xs leading-trace-gutter whitespace-pre-wrap wrap-anywhere font-mono'
 
 export const DANGER_TEXT = `${OUTCOME_TEXT} color-error`

@@ -21,7 +21,7 @@ const FRAME_TONE: Record<TraceOutputTone, string> = {
 const YIELD_TO_CODE =
   'has-data-[code-surface]:border-transparent has-data-[code-surface]:bg-transparent has-data-[code-surface]:p-0'
 const CONTENT =
-  'min-w-0 overflow-x-auto whitespace-pre-wrap px-2.5 py-2 text-xs leading-chat-gutter font-mono color-muted'
+  'min-w-0 overflow-x-auto whitespace-pre-wrap px-2.5 py-2 text-xs leading-trace-gutter font-mono color-muted'
 const ACTION_BUTTON = 'shrink-0'
 
 const TONE_NAME: Record<TraceOutputTone, string> = {normal: 'Output', error: 'Error output'}

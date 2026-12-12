@@ -19,7 +19,7 @@ export type CollapsibleCardProps = {
 }
 
 const TRIGGER_ROW =
-  'w-full text-start leading-chat-gutter color-muted cursor-pointer select-none transition-colors ease-out focus-visible:outline-focus -outline-offset-2'
+  'w-full text-start leading-trace-gutter color-muted cursor-pointer select-none transition-colors ease-out focus-visible:outline-focus -outline-offset-2'
 const TRIGGER = `group ${HEADER_ROW} ${TRIGGER_ROW} duration-140 hover:bg-active`
 const TRIGGER_TERMINAL = `group ${TERMINAL_HEADER} ${TRIGGER_ROW} duration-140 hover:bg-hover`
 const TRIGGER_FLUSH = `group ${HEADER_ROW} ${TRIGGER_ROW} duration-200 hover:bg-active`

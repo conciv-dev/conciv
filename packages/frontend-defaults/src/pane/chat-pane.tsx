@@ -153,7 +153,7 @@ function makeToolViewCtx(deps: ToolViewCtxDeps): ToolViewCtx {
   }
 }
 
-const EARLIER_SURFACE = 'px-chat-inset bg-secondary'
+const EARLIER_SURFACE = 'px-inset bg-secondary'
 const DENSITY =
   'chat-density [--spacing:var(--chat-space,0.25rem)] [--optical-scale:tan(atan2(var(--spacing),0.25rem))] [@container(max-width:theme(container.narrow))]:[--chat-inset-step:var(--chat-inset-step-narrow)] [@container(max-width:theme(container.narrow))]:[--chat-trace-gutter:var(--chat-trace-gutter-narrow)]'
 
@@ -311,15 +311,15 @@ function sentByAgent(content: string | SendContent): SendContent {
 const THREAD_COMPONENTS = {SystemMessage: SyntheticNotice}
 
 const ABOVE_COMPOSER =
-  'flex flex-row flex-wrap items-center min-h-0 shrink max-h-40 overflow-y-auto px-chat-inset gap-x-2 bg-sunken [box-shadow:inset_0_1px_0_var(--chat-border)] color-faint font-mono text-xs leading-snug'
+  'flex flex-row flex-wrap items-center min-h-0 shrink max-h-40 overflow-y-auto px-inset gap-x-2 bg-sunken [box-shadow:inset_0_1px_0_var(--chat-border)] color-faint font-mono text-xs leading-snug'
 const STATUS_TEXTS =
   'flex flex-row flex-wrap items-center min-w-0 py-2 empty:hidden *:not-first:before:content-["·"] *:not-first:before:px-1 *:not-first:before:color-faint'
 const PILL_GROUP = 'flex flex-row flex-wrap items-center gap-1.5 min-w-0 py-2 empty:hidden'
 const NOW_ROW = 'shrink-0 self-stretch min-w-0'
-const HEADER_SLOT = 'flex flex-row flex-wrap items-center gap-x-2 shrink-0 min-w-0 px-chat-inset py-2 empty:hidden'
+const HEADER_SLOT = 'flex flex-row flex-wrap items-center gap-x-2 shrink-0 min-w-0 px-inset py-2 empty:hidden'
 const THINKING_TITLE = 'Thinking…'
 const RESPONDING_TITLE = 'Responding…'
-const HARNESS_LABEL = 'self-start ps-chat-gutter text-xs leading-loose font-mono color-faint'
+const HARNESS_LABEL = 'self-start ps-trace-gutter text-xs leading-loose font-mono color-faint'
 const LOAD_FAILED = 'Couldn’t load this conversation'
 
 type ComposerApi = {
