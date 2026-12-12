@@ -97,7 +97,7 @@ function PanelLayout(): JSX.Element {
               close={panelChrome.close}
             />
           </Show>
-          <PanelClip rulers={panelRulers({place, look: look()})}>
+          <PanelClip rulers={panelRulers({place, look: look()})} lit={place.size.lit}>
             <EngineUnreachableNotice />
             <PluginServerCover>
               <Outlet />
