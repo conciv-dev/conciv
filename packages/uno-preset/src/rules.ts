@@ -18,6 +18,7 @@ export const rules: Rule[] = [
   }),
   ['px-inset', {'padding-inline': INSET}],
   ['ps-inset', {'padding-inline-start': INSET}],
+  ['pe-inset', {'padding-inline-end': INSET}],
   ['ps-trace-gutter', {'padding-inline-start': 'var(--chat-trace-gutter)'}],
   ['w-trace-gutter', {width: 'var(--chat-trace-gutter)'}],
   [
