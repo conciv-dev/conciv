@@ -59,8 +59,8 @@ const PIN = `${PIN_BASE} w-11 grid place-items-center`
 const PIN_TAGGED = `${PIN_BASE} flex gap-1 items-center ps-2.5 pe-1`
 const PIN_MARK = 'relative size-6 rounded-full rounded-bl-none border-2 border-current color-base shadow-sm'
 const PIN_FILL = 'absolute inset-0 rounded-full rounded-bl-none'
-const UNREAD_HALO = 'absolute -top-1.5 -right-1.5 size-3.5 rounded-pill bg-base p-0.5'
-const UNREAD_DOT = 'block size-full rounded-pill bg-primary'
+const UNREAD_HALO = 'absolute -top-1.5 -right-1.5 size-3.5 rounded-full bg-base p-0.5'
+const UNREAD_DOT = 'block size-full rounded-full bg-primary'
 
 const ANCHOR_TAG =
   'font-mono text-xs color-muted bg-base border border-base rounded-sm pad-optical-0.5 whitespace-nowrap'
