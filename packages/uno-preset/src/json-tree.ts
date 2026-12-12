@@ -53,7 +53,7 @@ ${s} [data-part=branch-indicator]{
   align-items:center;
   justify-content:center;
   flex-shrink:0;
-  transition:rotate 150ms var(--chat-ease);
+  transition:rotate 150ms var(--ease-out);
 }
 ${s} [data-part=branch-indicator][data-state=open]{rotate:90deg}
 

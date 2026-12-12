@@ -1,6 +1,6 @@
 import type {Meta, StoryObj} from 'storybook-solidjs-vite'
 import type {JSX} from 'solid-js'
-import {Colors, Durations, Easing, Fonts, FontSizes, Radius, Shadows, TokenTheme} from './token-blocks.js'
+import {Colors, Easing, Fonts, FontSizes, Radius, Shadows, TokenTheme} from './token-blocks.js'
 
 const meta: Meta = {title: 'Foundations/Tokens', parameters: {layout: 'fullscreen'}}
 export default meta
@@ -16,7 +16,7 @@ function Section(props: {title: string; children: JSX.Element}) {
 }
 
 function Code(props: {children: string}) {
-  return <code class="color-base font-chat-mono">{props.children}</code>
+  return <code class="font-chat-mono color-base">{props.children}</code>
 }
 
 const SENTENCE = 'text-chat-body color-muted'
@@ -68,10 +68,6 @@ export const Page: Story = {
       <Section title="Easing">
         <p class={SENTENCE}>Easing sets the curve of a transition; hover a row to see it move.</p>
         <Easing />
-      </Section>
-      <Section title="Durations">
-        <p class={SENTENCE}>Durations set how long a transition takes.</p>
-        <Durations />
       </Section>
     </div>
   ),

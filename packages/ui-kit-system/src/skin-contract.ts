@@ -18,45 +18,41 @@ export const SKIN_SCHEME_ANCHORS = [
   'chat-syntax-constant',
 ] as const
 
-export const SKIN_SHADOW_ANCHORS = ['chat-shadow-sm', 'chat-shadow-lg'] as const
+export const SKIN_SCALAR_ANCHORS = ['chat-space'] as const
 
-export const SKIN_SCALAR_ANCHORS = [
-  'chat-font',
-  'chat-font-display',
-  'chat-mono',
-  'chat-radius-sm',
-  'chat-radius-md',
-  'chat-radius-lg',
-  'chat-radius-chip',
-  'chat-radius-pill',
-  'chat-radius-surface-sm',
-  'chat-radius-surface-md',
-  'chat-radius-surface-lg',
-  'chat-ease',
-  'chat-ease-expo',
-  'chat-ease-in-out',
-  'chat-duration-normal',
-  'chat-duration-slow',
-  'chat-space',
+export const SKIN_THEME_VARIABLES = [
+  'radius-xs',
+  'radius-sm',
+  'radius-md',
+  'radius-lg',
+  'radius-xl',
+  'radius-pill',
+  'font-sans',
+  'font-mono',
+  'font-display',
+  'ease-out',
+  'ease-in-out',
+  'ease-expo',
+  'shadow-sm',
+  'shadow-lg',
 ] as const
 
 type SkinSchemeAnchorName = (typeof SKIN_SCHEME_ANCHORS)[number]
-type SkinShadowAnchorName = (typeof SKIN_SHADOW_ANCHORS)[number]
 export type SkinScalarAnchorName = (typeof SKIN_SCALAR_ANCHORS)[number]
-export type SkinAnchorName = SkinSchemeAnchorName | SkinShadowAnchorName | SkinScalarAnchorName
+type SkinThemeVariable = (typeof SKIN_THEME_VARIABLES)[number]
+export type SkinAnchorName = SkinSchemeAnchorName | SkinScalarAnchorName | SkinThemeVariable
 
 export type SkinColorPairs = Record<SkinSchemeAnchorName, SchemePair>
-export type SkinShadow = SchemePair & {geometry: string}
-export type SkinShadows = Record<SkinShadowAnchorName, SkinShadow>
 export type SkinScalars = Record<SkinScalarAnchorName, string>
+export type SkinTheme = Record<SkinThemeVariable, string>
 
 export type Skin = {
   name: string
   label: string
   description: string
   pairs: SkinColorPairs
-  shadows: SkinShadows
   scalars: SkinScalars
+  theme: SkinTheme
 }
 
 export const SKIN_ANCHOR_GROUPS = [
@@ -101,29 +97,22 @@ export const SKIN_ANCHOR_DOCS: Record<SkinAnchorName, AnchorDoc> = {
   'chat-success': {group: 'status', description: 'Success: icons and solid fills. Never text.'},
   'chat-warn': {group: 'status', description: 'Warning: icons and solid fills. Never text.'},
   'chat-on-color': {group: 'status', description: 'Text and icons on any solid status fill.'},
-  'chat-shadow-sm': {group: 'shadows', description: 'Tight elevation for small controls.'},
-  'chat-shadow-lg': {group: 'shadows', description: 'Wide elevation for floating surfaces.'},
+  'shadow-sm': {group: 'shadows', description: 'Tight elevation for small controls.'},
+  'shadow-lg': {group: 'shadows', description: 'Wide elevation for floating surfaces.'},
   'chat-syntax-function': {group: 'syntax', description: 'Function names in code.'},
   'chat-syntax-constant': {group: 'syntax', description: 'Constants, links, and ANSI blue and cyan in code.'},
-  'chat-font': {group: 'type', description: 'Body font stack.'},
-  'chat-font-display': {group: 'type', description: 'Display font stack for titles and rails.'},
-  'chat-mono': {group: 'type', description: 'Monospace font stack for code, paths and terminals.'},
-  'chat-radius-sm': {group: 'radii', description: 'Inline control radius, smallest step.'},
-  'chat-radius-md': {group: 'radii', description: 'Inline control radius, default step.'},
-  'chat-radius-lg': {group: 'radii', description: 'Inline control radius, largest step.'},
-  'chat-radius-chip': {group: 'radii', description: 'Chip and tag radius.'},
-  'chat-radius-pill': {group: 'radii', description: 'Fully rounded radius for pills and avatars.'},
-  'chat-radius-surface-sm': {group: 'radii', description: 'Floating surface radius, smallest step.'},
-  'chat-radius-surface-md': {group: 'radii', description: 'Floating surface radius, default step.'},
-  'chat-radius-surface-lg': {group: 'radii', description: 'Floating surface radius, largest step.'},
-  'chat-ease': {group: 'motion', description: 'Default easing curve for state changes.'},
-  'chat-ease-expo': {group: 'motion', description: 'Decisive easing curve for entrances and exits.'},
-  'chat-ease-in-out': {group: 'motion', description: 'Symmetric easing curve for a motion that goes and comes back.'},
-  'chat-duration-normal': {group: 'motion', description: 'Default duration for a state change.'},
-  'chat-duration-slow': {
-    group: 'motion',
-    description: 'Longer duration for a feedback effect that should stay readable.',
-  },
+  'font-sans': {group: 'type', description: 'Body font stack.'},
+  'font-display': {group: 'type', description: 'Display font stack for titles and rails.'},
+  'font-mono': {group: 'type', description: 'Monospace font stack for code, paths and terminals.'},
+  'radius-xs': {group: 'radii', description: 'Chip and tag radius.'},
+  'radius-sm': {group: 'radii', description: 'Inline control radius.'},
+  'radius-md': {group: 'radii', description: 'Floating surface radius, smallest step.'},
+  'radius-lg': {group: 'radii', description: 'Floating surface radius, default step.'},
+  'radius-xl': {group: 'radii', description: 'Largest radius: floating surfaces and large controls.'},
+  'radius-pill': {group: 'radii', description: 'Fully rounded radius for pills and avatars.'},
+  'ease-out': {group: 'motion', description: 'Default easing curve for state changes.'},
+  'ease-expo': {group: 'motion', description: 'Decisive easing curve for entrances and exits.'},
+  'ease-in-out': {group: 'motion', description: 'Symmetric easing curve for a motion that goes and comes back.'},
   'chat-space': {
     group: 'density',
     description:
@@ -173,18 +162,11 @@ export function schemePairValue(pair: SchemePair): string {
   return `light-dark(${pair.light}, ${pair.dark})`
 }
 
-function shadowValue(shadow: SkinShadow): string {
-  return `${shadow.geometry} ${schemePairValue(shadow)}`
-}
-
 export function anchorEntries(skin: Skin): [SkinAnchorName, string][] {
   const pairs = SKIN_SCHEME_ANCHORS.map((name): [SkinAnchorName, string] => [name, schemePairValue(skin.pairs[name])])
-  const shadows = SKIN_SHADOW_ANCHORS.map((name): [SkinAnchorName, string] => {
-    const shadow = skin.shadows[name]
-    return [name, shadowValue(shadow)]
-  })
   const scalars = SKIN_SCALAR_ANCHORS.map((name): [SkinAnchorName, string] => [name, skin.scalars[name]])
-  return [...pairs, ...shadows, ...scalars]
+  const theme = SKIN_THEME_VARIABLES.map((name): [SkinAnchorName, string] => [name, skin.theme[name]])
+  return [...pairs, ...scalars, ...theme]
 }
 
 export function anchorTokenDefinitions(skin: Skin): Record<string, TokenDefinition> {
@@ -201,7 +183,7 @@ function declarationBlock(entries: [string, string][]): string {
 
 export function skinSelectors(skin: Skin): string[] {
   const selector = skinClassName(skin.name)
-  return [`:host(.${selector})`, `.${selector}`]
+  return [`:host(.${selector})`, `:root.${selector}`, `.${selector}`]
 }
 
 export function renderRule(selectors: string[], entries: [string, string][]): string {

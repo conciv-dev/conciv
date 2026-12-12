@@ -4,7 +4,7 @@ import {variablePrefix} from '../../src/theme.js'
 import {presetConciv} from '../../src/uno-preset.js'
 
 describe("antfu's class names", () => {
-  it('each class resolves to its skin variable, status text to the text step, prose to the skin tokens', async () => {
+  it('each class resolves to its skin or theme variable, animation curves to the ease variable, status text to the text step, prose to the skin tokens', async () => {
     const classVariables = [
       ['bg-base', '--chat-surface'],
       ['color-muted', '--chat-text-secondary'],
@@ -19,8 +19,11 @@ describe("antfu's class names", () => {
       ['ring-error-edge', '--chat-danger-edge'],
       ['outline-primary-focus', '--chat-accent-focus'],
       ['color-inverted', '--chat-on-color'],
-      ['shadow-sm', '--chat-shadow-sm'],
-      ['shadow-lg', '--chat-shadow-lg'],
+      ['shadow-sm', '--shadow-sm'],
+      ['shadow-lg', '--shadow-lg'],
+      ['rounded-xl', '--radius-xl'],
+      ['font-sans', '--font-sans'],
+      ['ease-expo', '--ease-expo'],
     ] as const
     const generator = await createGenerator({presets: [presetConciv()]})
     const cssFor = async (className: string) =>
@@ -32,6 +35,11 @@ describe("antfu's class names", () => {
     expect(await cssFor('hover:bg-hover')).toMatch(/:hover\{[^}]*var\(--chat-fill\)/)
     expect(await cssFor('color-error')).not.toMatch(/var\(--chat-danger[),]/)
     expect(await cssFor('text-error')).not.toMatch(/var\(--chat-danger[),]/)
+
+    const animation = (await generator.generate(new Set(['animate-chat-shake', 'animate-ease-expo']))).css
+    expect(animation).toContain('--radius-xl: 12px;')
+    expect(animation).toContain('.animate-ease-expo{animation-timing-function:var(--ease-expo);}')
+    expect(animation.indexOf('.animate-ease-expo{')).toBeGreaterThan(animation.indexOf('.animate-chat-shake{'))
 
     const {css} = await generator.generate(new Set(['prose-chat']), {preflights: false})
     const prose = `--${variablePrefix}prose-`

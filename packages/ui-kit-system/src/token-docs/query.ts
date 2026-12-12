@@ -60,15 +60,20 @@ export const statusMatrix = {
   rows: statusRows,
 }
 
-export const shadowRows = Object.entries(shadows).map(([name, value]) =>
-  toRow(name, value.replace(BOX_SHADOW, '$<value>').replaceAll('_', ' ')),
-)
+function themeRows(values: Record<string, string>, utility: string, variable: string): TokenRow[] {
+  return Object.keys(values).map((key) => toRow(`${utility}-${key}`, `var(--${variable}-${key})`))
+}
 
-export const radiusRows = toRows(theme.radius, 'rounded')
-export const fontRows = toRows(theme.font, 'font')
+export const shadowRows = [
+  ...toRows(theme.shadow, 'shadow'),
+  ...Object.entries(shadows).map(([name, value]) =>
+    toRow(name, value.replace(BOX_SHADOW, '$<value>').replaceAll('_', ' ')),
+  ),
+]
+
+export const radiusRows = themeRows(theme.radius, 'rounded', 'radius')
+export const fontRows = themeRows(theme.font, 'font', 'font')
 export const fontSizeRows = Object.entries(theme.text).map(([key, size]) => toRow(`text-${key}`, size.fontSize))
-export const easeRows = toRows(theme.ease, 'ease')
-export const durationRows = toRows(theme.duration, 'duration')
+export const easeRows = themeRows(theme.ease, 'ease', 'ease')
 
-export const normalDuration = theme.duration['chat-normal']
-export const defaultEase = theme.ease.chat
+export const normalDuration = '200ms'

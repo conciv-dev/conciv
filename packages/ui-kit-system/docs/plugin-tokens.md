@@ -10,7 +10,7 @@ There is no per-plugin theme override. Never key off a skin class: `.chat-skin-t
 
 ## Colour tokens
 
-The closed set: these 42 colours resolve under every skin and follow the active colour scheme on their own.
+The closed set: these 40 colours resolve under every skin and follow the active colour scheme on their own.
 
 | token | meaning |
 | --- | --- |
@@ -29,8 +29,6 @@ The closed set: these 42 colours resolve under every skin and follow the active 
 | `--chat-on-color` | Text and icons on any solid status fill. |
 | `--chat-syntax-function` | Function names in code. |
 | `--chat-syntax-constant` | Constants, links, and ANSI blue and cyan in code. |
-| `--chat-shadow-sm` | Tight elevation for small controls. |
-| `--chat-shadow-lg` | Wide elevation for floating surfaces. |
 | `--chat-accent-text` | Text in the accent color: links, code keywords, accent labels and badge text on `bg-primary-soft`. Generated from the anchor; a skin never sets it. |
 | `--chat-danger-text` | Text in the danger color: error messages, deleted lines and badge text on `bg-error-soft`. Generated from the anchor; a skin never sets it. |
 | `--chat-success-text` | Text in the success color: code strings, inserted lines, success labels and badge text on `bg-success-soft`. Generated from the anchor; a skin never sets it. |
@@ -61,27 +59,23 @@ The closed set: these 42 colours resolve under every skin and follow the active 
 
 | token | meaning |
 | --- | --- |
-| `--chat-font` | Body font stack. |
-| `--chat-font-display` | Display font stack for titles and rails. |
-| `--chat-mono` | Monospace font stack for code, paths and terminals. |
-| `--chat-radius-sm` | Inline control radius, smallest step. |
-| `--chat-radius-md` | Inline control radius, default step. |
-| `--chat-radius-lg` | Inline control radius, largest step. |
-| `--chat-radius-chip` | Chip and tag radius. |
-| `--chat-radius-pill` | Fully rounded radius for pills and avatars. |
-| `--chat-radius-surface-sm` | Floating surface radius, smallest step. |
-| `--chat-radius-surface-md` | Floating surface radius, default step. |
-| `--chat-radius-surface-lg` | Floating surface radius, largest step. |
-| `--chat-ease` | Default easing curve for state changes. |
-| `--chat-ease-expo` | Decisive easing curve for entrances and exits. |
-| `--chat-ease-in-out` | Symmetric easing curve for a motion that goes and comes back. |
-| `--chat-duration-normal` | Default duration for a state change. |
-| `--chat-duration-slow` | Longer duration for a feedback effect that should stay readable. |
 | `--chat-space` | Spacing base unit of the conversation surfaces (thread and composer). Stay within roughly 8% of 0.25rem; text sizes ride the font scale and do not shrink with it. |
-| `--chat-duration-fast` | Quick feedback duration for hover and press, three fifths of the normal duration. |
+| `--radius-xs` | Chip and tag radius. |
+| `--radius-sm` | Inline control radius. |
+| `--radius-md` | Floating surface radius, smallest step. |
+| `--radius-lg` | Floating surface radius, default step. |
+| `--radius-xl` | Largest radius: floating surfaces and large controls. |
+| `--radius-pill` | Fully rounded radius for pills and avatars. |
+| `--font-sans` | Body font stack. |
+| `--font-mono` | Monospace font stack for code, paths and terminals. |
+| `--font-display` | Display font stack for titles and rails. |
+| `--ease-out` | Default easing curve for state changes. |
+| `--ease-in-out` | Symmetric easing curve for a motion that goes and comes back. |
+| `--ease-expo` | Decisive easing curve for entrances and exits. |
+| `--shadow-sm` | Tight elevation for small controls. |
+| `--shadow-lg` | Wide elevation for floating surfaces. |
 | `--chat-show-delay` | How long a loader waits before it shows, so work that settles sooner shows none. |
 | `--chat-shadow` | Resting elevation for a card or control. |
-| `--chat-shadow-hover` | Raised elevation for a hovered card or control. |
 
 ## Stable utilities
 
@@ -140,14 +134,12 @@ Used as `rounded-*`.
 
 | name | resolves to |
 | --- | --- |
-| `chat-surface-sm` | `var(--chat-radius-surface-sm)` |
-| `chat-surface-md` | `var(--chat-radius-surface-md)` |
-| `chat-surface-lg` | `var(--chat-radius-surface-lg)` |
-| `chat-pill` | `var(--chat-radius-pill)` |
-| `chat-chip` | `var(--chat-radius-chip)` |
-| `chat-sm` | `var(--chat-radius-sm)` |
-| `chat-md` | `var(--chat-radius-md)` |
-| `chat-lg` | `var(--chat-radius-lg)` |
+| `xs` | `3px` |
+| `sm` | `4px` |
+| `md` | `4px` |
+| `lg` | `8px` |
+| `xl` | `12px` |
+| `pill` | `999px` |
 
 ### fonts
 
@@ -155,9 +147,9 @@ Used as `font-*`.
 
 | name | resolves to |
 | --- | --- |
-| `chat` | `var(--chat-font)` |
-| `chat-mono` | `var(--chat-mono)` |
-| `chat-display` | `var(--chat-font-display)` |
+| `sans` | `'Source Sans 3', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif` |
+| `mono` | `'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace` |
+| `display` | `'Archivo', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif` |
 
 ### easing
 
@@ -165,10 +157,9 @@ Used as `ease-*`.
 
 | name | resolves to |
 | --- | --- |
-| `chat` | `var(--chat-ease)` |
-| `chat-expo` | `var(--chat-ease-expo)` |
-| `chat-in-out` | `var(--chat-ease-in-out)` |
-| `chat-drawer` | `cubic-bezier(0.32, 0.72, 0, 1)` |
+| `out` | `cubic-bezier(0.22, 1, 0.36, 1)` |
+| `in-out` | `cubic-bezier(0.4, 0, 0.2, 1)` |
+| `expo` | `cubic-bezier(0.16, 1, 0.3, 1)` |
 
 ## Spacing
 

@@ -36,8 +36,5 @@ export const titlebar = {
   'titlebar-status-slot': `w-[clamp(0px,calc((100cqi_-_400px)_*_1.15),${STATUS_SLOT})] [clip-path:inset(-100vh_${STATUS_SLOT_END}_-100vh_-100vw)] leading-[${BAR_ICON_LINE}]`,
   'titlebar-dot': 'size-[clamp(22px,7cqi,28px)] [&>span]:size-[0.5lh]',
   'titlebar-content': `[grid-area:1/1] min-h-0 pt-[var(--titlebar-height)] data-[overlay]:pt-0 [&[data-overlay]_[data-thread-viewport]]:pt-[calc(var(--titlebar-height)_+_12px)] data-[overlay]:[mask-image:linear-gradient(to_bottom,transparent_${EDGE},#000_calc(${EDGE}_+_20px))]`,
-  'titlebar-fold-motion': [
-    {transition: '--fold var(--chat-duration-slow) var(--chat-ease-expo)'},
-    'motion-reduce:[transition:none]',
-  ],
+  'titlebar-fold-motion': [{transition: '--fold 300ms var(--ease-expo)'}, 'motion-reduce:[transition:none]'],
 } satisfies StaticShortcutMap

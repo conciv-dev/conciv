@@ -1,4 +1,4 @@
-import presetWind4 from '@unocss/preset-wind4'
+import presetWind4, {type Theme} from '@unocss/preset-wind4'
 import {fileURLToPath} from 'node:url'
 import type {Preset, UserConfig} from 'unocss'
 import {colors, colorShortcuts} from './colors.js'
@@ -25,22 +25,34 @@ import {loaderShortcuts, loaderRules, loaderPreflight} from './loader.js'
 import {blocklist} from './blocklist.js'
 
 export {DENSITY_CLASS} from './density.js'
-export {radius as chatRadius} from './radius.js'
-export {font as chatFont} from './fonts.js'
-export {ease as chatEase} from './easing.js'
+
+const animationEase: Preset<Theme> = {
+  name: '@internal/uno-preset/animation-ease',
+  rules: [
+    [
+      /^animate-ease-(.+)$/,
+      ([, key], {theme}) =>
+        key && theme.ease?.[key] ? {'animation-timing-function': `var(--ease-${key})`} : undefined,
+    ],
+  ],
+}
 
 export interface PresetConcivOptions {
   readonly sheet?: 'app' | 'plugin'
   readonly blocklist?: boolean
 }
 
-export function presetConciv(options: PresetConcivOptions = {}): Preset {
+export function presetConciv(options: PresetConcivOptions = {}): Preset<Theme> {
   const plugin = options.sheet === 'plugin'
 
   return {
     name: '@internal/uno-preset',
 
-    presets: [presetWind4({preflights: {reset: false, theme: !plugin}, variablePrefix, dark: 'class'}), typography],
+    presets: [
+      presetWind4({preflights: {reset: false, theme: !plugin}, variablePrefix, dark: 'class'}),
+      typography,
+      animationEase,
+    ],
     rules: [
       jsonTree,
       ...densityRules,
@@ -59,7 +71,14 @@ export function presetConciv(options: PresetConcivOptions = {}): Preset {
     postprocess: (util) => ({...util, noMerge: true}),
     blocklist: options.blocklist === false ? [] : blocklist,
     theme,
-    extendTheme: (base) => ({...base, colors}),
+    extendTheme: (base) => ({
+      ...base,
+      colors,
+      radius: {...base.radius, ...theme.radius},
+      font: {...base.font, ...theme.font},
+      ease: {...base.ease, ...theme.ease},
+      shadow: {...base.shadow, ...theme.shadow},
+    }),
     shortcuts: {
       ...colorShortcuts,
       ...shortcuts,

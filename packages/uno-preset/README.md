@@ -32,7 +32,7 @@ What to write instead of a bracket. presetWind4 already gives most of it; the pr
 
 | Instead of                                                                                                                                         | Write                                                                                             | From                                     |
 | -------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- | ---------------------------------------- |
-| `[font-family:var(--chat-mono)]`, `var(--chat-font)`, `var(--chat-font-display)`                                                                   | `font-chat-mono`, `font-chat`, `font-chat-display`                                                | `fonts.ts`                               |
+| `[font-family:var(--font-mono)]`, `var(--font-sans)`, `var(--font-display)`                                                                        | `font-mono`, `font-sans`, `font-display`                                                          | `fonts.ts`                               |
 | `[font-family:inherit]`, `[font:inherit]`                                                                                                          | `font-inherit`                                                                                    | wind4                                    |
 | `text-[length:var(--chat-text-*)]`                                                                                                                 | `text-chat-micro` / `-xs` / `-sm` / `-md` / `-body` / `-lg`                                       | `type-scale.ts`                          |
 | `text-[9.5px]`, `text-[0.59375rem]`                                                                                                                | `text-chat-micro` (9.5px)                                                                         | `type-scale.ts`                          |
@@ -56,7 +56,7 @@ What to write instead of a bracket. presetWind4 already gives most of it; the pr
 | `[transition:none]`                                                                                                                                | `transition-none`                                                                                 | wind4                                    |
 | `[outline:none]`                                                                                                                                   | `outline-none`                                                                                    | wind4                                    |
 | `[outline:0.125rem_solid_var(--chat-accent)]`, `[outline:var(--chat-focus)]`                                                                       | `outline-focus` (+ `outline-offset-2` / `-outline-offset-2`)                                      | `shortcuts.ts`                           |
-| `rounded-[var(--chat-radius-md)]`, `-lg`, `-pill`, `-chip`                                                                                         | `rounded-chat-md`, `rounded-chat-lg`, `rounded-chat-pill`, `rounded-chat-chip`                    | `radius.ts`                              |
+| `rounded-[var(--radius-sm)]`, `-lg`, `-pill`, `-chip`                                                                                              | `rounded-sm`, `rounded-xl`, `rounded-pill`, `rounded-xs`                                          | `radius.ts`                              |
 | `[overflow-wrap:anywhere]`, `[word-break:break-all]`                                                                                               | `wrap-anywhere`, `break-all`                                                                      | wind4                                    |
 | `[scrollbar-width:none]` + `[&::-webkit-scrollbar]:hidden`                                                                                         | `scrollbar-hidden`                                                                                | `shortcuts.ts`                           |
 | `[text-wrap:pretty]`, `[font-variant-numeric:tabular-nums]`, `[text-transform:uppercase]`                                                          | `text-pretty`, `tabular-nums`, `uppercase`                                                        | wind4                                    |
@@ -103,7 +103,7 @@ Code surfaces and sibling selectors (`code-surface.ts`, `variants.ts`):
   `diffs-gap-2` / `diffs-gap-block-2`, `clamp-fade-from-chat-x`.
 - `[&>[data-code-header]~[data-code-viewport]]:`: `peer` on the first sibling, `peer-data-code-header:` on the later
   one (`code-header` and `code-corner` are in `dataStates`).
-- `[transition:rotate_150ms_var(--chat-ease)]` (one property, one duration): `transition-transform duration-150 ease-chat`
+- `[transition:rotate_150ms_var(--ease-out)]` (one property, one duration): `transition-transform duration-150 ease-out`
   (`transition-colors`, `transition-opacity`).
 
 ## Invariants

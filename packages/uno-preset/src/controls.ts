@@ -42,20 +42,20 @@ export const controls = {
   'font-inherit-all': 'font-inherit text-size-inherit fw-inherit leading-inherit',
   'press-scale': 'active:not-disabled:[transform:scale(0.97)]',
   'trans-press':
-    '[transition:background-color_120ms_var(--chat-ease),border-color_120ms_var(--chat-ease),color_120ms_var(--chat-ease),opacity_120ms_var(--chat-ease),transform_160ms_var(--chat-ease)] motion-reduce:[transition-property:background-color,border-color,color,opacity]',
+    '[transition:background-color_120ms_var(--ease-out),border-color_120ms_var(--ease-out),color_120ms_var(--ease-out),opacity_120ms_var(--ease-out),transform_160ms_var(--ease-out)] motion-reduce:[transition-property:background-color,border-color,color,opacity]',
   'grid-icon-body': 'grid grid-cols-[auto_minmax(0,1fr)] [&>:not([data-part=icon])]:col-start-2',
-  'trans-op': '[transition:opacity_150ms_var(--chat-ease)]',
-  'trans-op-scale': '[transition:opacity_150ms_var(--chat-ease),scale_150ms_var(--chat-ease)]',
-  'trans-tf-expo': '[transition:transform_var(--chat-duration-fast)_var(--chat-ease-expo)]',
+  'trans-op': '[transition:opacity_150ms_var(--ease-out)]',
+  'trans-op-scale': '[transition:opacity_150ms_var(--ease-out),scale_150ms_var(--ease-out)]',
+  'trans-tf-expo': '[transition:transform_120ms_var(--ease-expo)]',
   'trans-visibility-out': '[transition:visibility_0s_linear_150ms]',
   'trans-switch': '[transition:background-color_320ms_ease,border-color_320ms_ease] motion-reduce:duration-1',
   'trans-switch-thumb': '[transition:background-color_320ms_ease] motion-reduce:duration-1',
   'trans-toast':
-    '[transition:translate_400ms_var(--chat-ease),scale_400ms_var(--chat-ease),opacity_240ms_var(--chat-ease),height_400ms_var(--chat-ease)]',
+    '[transition:translate_400ms_var(--ease-out),scale_400ms_var(--ease-out),opacity_240ms_var(--ease-out),height_400ms_var(--ease-out)]',
   'indicator-slide':
-    '[--transition-timing-function:var(--chat-ease-expo)] [--transition-duration:240ms] motion-reduce:[--transition-duration:0ms]',
+    '[--transition-timing-function:var(--ease-expo)] [--transition-duration:240ms] motion-reduce:[--transition-duration:0ms]',
   'indicator-slide-fast':
-    '[--transition-timing-function:var(--chat-ease-expo)] [--transition-duration:200ms] motion-reduce:[--transition-duration:0.01ms]',
+    '[--transition-timing-function:var(--ease-expo)] [--transition-duration:200ms] motion-reduce:[--transition-duration:0.01ms]',
   'drop-shadow-panel': '[filter:drop-shadow(0_0_1px_var(--chat-surface))]',
   'underline-line': '[box-shadow:inset_0_-0.125rem_0_var(--chat-border-control)]',
   'underline-accent': '[box-shadow:inset_0_-0.125rem_0_var(--chat-accent)]',
@@ -67,7 +67,7 @@ export const controls = {
   'max-h-viewport-loose': 'max-h-[calc(100dvh-8rem)]',
   'w-dialog-lg': 'w-[min(34rem,calc(100vw-2rem))]',
   'drawer-indent':
-    'transition-[transform,border-radius] [transition-duration:calc(400ms*(1-clamp(0,calc(var(--drawer-swipe-progress,0)*100000),1))),calc(250ms*(1-clamp(0,calc(var(--drawer-swipe-progress,0)*100000),1)))] data-[active]:[transform:scale(calc(0.97+(0.03*var(--drawer-swipe-progress,0))))_translateY(calc(0.5rem*(1-var(--drawer-swipe-progress,0))))] data-[active]:[border-start-start-radius:calc(var(--chat-radius-surface-lg)*(1-var(--drawer-swipe-progress,0)))] data-[active]:[border-start-end-radius:calc(var(--chat-radius-surface-lg)*(1-var(--drawer-swipe-progress,0)))]',
+    'transition-[transform,border-radius] [transition-duration:calc(400ms*(1-clamp(0,calc(var(--drawer-swipe-progress,0)*100000),1))),calc(250ms*(1-clamp(0,calc(var(--drawer-swipe-progress,0)*100000),1)))] data-[active]:[transform:scale(calc(0.97+(0.03*var(--drawer-swipe-progress,0))))_translateY(calc(0.5rem*(1-var(--drawer-swipe-progress,0))))] data-[active]:[border-start-start-radius:calc(var(--radius-xl)*(1-var(--drawer-swipe-progress,0)))] data-[active]:[border-start-end-radius:calc(var(--radius-xl)*(1-var(--drawer-swipe-progress,0)))]',
   'w-dialog-xl': 'w-[min(75rem,calc(100vw-2rem))]',
   'pad-drawer-translate': '[padding-block-end:max(0px,var(--drawer-translate-y))]',
   'grid-cols-label-value': 'grid-cols-[auto_minmax(0,1fr)]',

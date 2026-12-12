@@ -6,8 +6,6 @@ import Color from 'colorjs.io'
 import {ClipboardCopyButton} from '../clipboard-copy-button.js'
 import {
   colorGroups,
-  defaultEase,
-  durationRows,
   easeRows,
   fontRows,
   fontSizeRows,
@@ -103,7 +101,7 @@ function splitCodeSpans(text: string | undefined): {text: string; code: boolean}
 function Description(props: {text: string | undefined}) {
   return (
     <For each={splitCodeSpans(props.text)}>
-      {(part) => (part.code ? <code class="color-base font-chat-mono">{part.text}</code> : part.text)}
+      {(part) => (part.code ? <code class="font-chat-mono color-base">{part.text}</code> : part.text)}
     </For>
   )
 }
@@ -121,8 +119,8 @@ function TokenCard(props: SampleProps) {
       {live.sample}
       <div class="flex gap-2 items-start justify-between">
         <div class="flex flex-col gap-1 min-w-0">
-          <span class="color-base font-chat-mono break-words">{props.token.name}</span>
-          <span class="color-muted font-chat-mono break-words">{live.value()}</span>
+          <span class="font-chat-mono color-base break-words">{props.token.name}</span>
+          <span class="font-chat-mono color-muted break-words">{live.value()}</span>
         </div>
         <CopyClass name={props.token.name} />
       </div>
@@ -152,8 +150,8 @@ function StatusCell(props: SampleProps) {
       <div class="flex gap-2 items-start justify-between">
         <div class="flex flex-col gap-1 min-w-0">
           {live.sample}
-          <span class="color-base font-chat-mono break-words">{props.token.name}</span>
-          <span class="color-muted font-chat-mono break-words">{live.value()}</span>
+          <span class="font-chat-mono color-base break-words">{props.token.name}</span>
+          <span class="font-chat-mono color-muted break-words">{live.value()}</span>
         </div>
         <CopyClass name={props.token.name} />
       </div>
@@ -182,7 +180,7 @@ function StatusMatrix() {
         <For each={statusMatrix.rows}>
           {(row) => (
             <tr>
-              <th scope="row" class={`${CELL} color-base font-chat-mono font-medium`}>
+              <th scope="row" class={`${CELL} font-chat-mono color-base font-medium`}>
                 {row.status}
               </th>
               <For each={row.cells}>
@@ -205,8 +203,8 @@ function TokenRowView(props: SampleProps & {described: boolean}) {
   return (
     <tr class="group">
       <td class={CELL}>{live.sample}</td>
-      <td class={`${CELL} color-base font-chat-mono`}>{props.token.name}</td>
-      <td class={`${CELL} color-muted font-chat-mono break-words`}>{live.value()}</td>
+      <td class={`${CELL} font-chat-mono color-base`}>{props.token.name}</td>
+      <td class={`${CELL} font-chat-mono color-muted break-words`}>{live.value()}</td>
       <Show when={props.described}>
         <td class={`${CELL} color-muted`}>
           <Description text={props.token.description} />
@@ -270,7 +268,7 @@ export function Colors() {
           <Show when={COLOR_LOOKS[group.utility]}>
             {(looks) => (
               <div class="flex flex-col gap-2">
-                <h3 class="text-chat-sm color-base font-chat-mono font-medium">{`${group.utility}-*`}</h3>
+                <h3 class="font-chat-mono text-chat-sm color-base font-medium">{`${group.utility}-*`}</h3>
                 <CardGrid tokens={group.rows} look={looks().card} />
               </div>
             )}
@@ -314,15 +312,6 @@ export function Easing() {
         class: MOTION_SAMPLE,
         style: {'transition-duration': normalDuration},
       }}
-    />
-  )
-}
-
-export function Durations() {
-  return (
-    <TokenTable
-      tokens={durationRows}
-      look={{property: 'transition-duration', class: MOTION_SAMPLE, style: {'transition-timing-function': defaultEase}}}
     />
   )
 }

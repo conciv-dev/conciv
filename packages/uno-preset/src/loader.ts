@@ -2,7 +2,7 @@ import {toEscapedSelector, type Preflight, type Rule, type StaticShortcutMap} fr
 import {REDUCED_MOTION_QUERY} from './media.js'
 
 export const loaderShortcuts = {
-  'loader-arc': 'absolute inset-0 rounded-chat-pill',
+  'loader-arc': 'absolute inset-0 rounded-pill',
 } satisfies StaticShortcutMap
 
 function blockRule(name: string, css: (selector: string) => string): Rule {
@@ -164,7 +164,7 @@ ${s} {
   gap: 0.75rem;
   text-align: center;
   max-inline-size: 22ch;
-  animation: chat-fade-in-up 1s var(--chat-ease) 0.4s backwards;
+  animation: chat-fade-in-up 1s var(--ease-out) 0.4s backwards;
 }
 @media ${REDUCED_MOTION_QUERY} {
   ${s} {
@@ -183,7 +183,7 @@ ${s} {
   letter-spacing: -0.02em;
   text-wrap: balance;
   overflow-wrap: anywhere;
-  animation: chat-fade-in-up 0.8s var(--chat-ease) 0.6s backwards;
+  animation: chat-fade-in-up 0.8s var(--ease-out) 0.6s backwards;
 }
 @media ${REDUCED_MOTION_QUERY} {
   ${s} {
@@ -201,7 +201,7 @@ ${s} {
   letter-spacing: -0.01em;
   text-wrap: pretty;
   overflow-wrap: anywhere;
-  animation: chat-fade-in-up 0.8s var(--chat-ease) 0.8s backwards;
+  animation: chat-fade-in-up 0.8s var(--ease-out) 0.8s backwards;
 }
 @media ${REDUCED_MOTION_QUERY} {
   ${s} {
