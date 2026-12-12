@@ -1,6 +1,7 @@
 import {createDebouncer} from '@tanstack/solid-pacer'
 import {For, onCleanup, untrack} from 'solid-js'
 import type {CursorLook, Cursors} from './cursors.js'
+import {FLOATING_CHIP} from './shared.js'
 
 const STILL_MS = 600
 const STOP_HINT = 'Click again to stop me'
@@ -63,9 +64,7 @@ function svgUrl(svg: string): string {
   return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`
 }
 
-const MASK_CLASS = 'cv-sim-mask'
-export const MASK_LOOK = `${MASK_CLASS} z-agent-mask`
-export const VISIBLE_CLASS = 'cv-sim-visible'
+export const MASK_LOOK = 'fixed inset-0 z-agent-mask hidden overflow-hidden cursor-default pointer-events-auto'
 const CURSOR_CLASS = 'cv-sim-cursor'
 const ARROW_CLASS = 'cv-sim-arrow'
 const CLICKING_CLASS = 'cv-sim-clicking'
@@ -74,27 +73,18 @@ const FILL_CLASS = 'cv-sim-fill'
 const BORDER_CLASS = 'cv-sim-border'
 export const SHAKE_CLASS = 'cv-sim-shake'
 export const HINT_CLASS = 'cv-sim-hint'
-const HINT_LOOK = `${HINT_CLASS} rounded-sm bg-base color-base border border-base shadow-lg flex pad-optical-1.5 text-xs leading-inherit font-sans max-w-60`
-export const HINT_SHOWN_CLASS = 'cv-sim-hint-shown'
+const HINT_LOOK = `${HINT_CLASS} absolute bottom-[calc(100%+var(--chat-space)*2)] left-1/2 [translate:-50%_0] invisible whitespace-nowrap rounded-sm color-base flex leading-inherit font-sans max-w-60 ${FLOATING_CHIP}`
 
-export const AGENT_GRADIENT_FROM = 'rgb(57, 182, 255)'
-export const AGENT_GRADIENT_TO = 'rgb(189, 69, 251)'
+export const AGENT_COLORS = {
+  sky: 'rgb(57, 182, 255)',
+  violet: 'rgb(189, 69, 251)',
+  coral: 'rgb(255, 87, 51)',
+  gold: 'rgb(255, 214, 0)',
+} as const
 const CURSOR_SIZE = 'calc(var(--chat-space) * 8)'
 const SPACING_1 = 'var(--chat-space)'
-const SPACING_2 = 'calc(var(--chat-space) * 2)'
 
 export const SIMULATOR_CSS = `
-.${MASK_CLASS} {
-  position: fixed;
-  inset: 0;
-  cursor: default;
-  overflow: hidden;
-  pointer-events: auto;
-  display: none;
-}
-.${MASK_CLASS}.${VISIBLE_CLASS} {
-  display: block;
-}
 .${CURSOR_CLASS} {
   position: absolute;
   top: 0;
@@ -114,7 +104,7 @@ export const SIMULATOR_CSS = `
   margin-top: -24%;
 }
 .${BORDER_CLASS} {
-  background: linear-gradient(45deg, ${AGENT_GRADIENT_FROM}, ${AGENT_GRADIENT_TO});
+  background: linear-gradient(45deg, ${AGENT_COLORS.sky}, ${AGENT_COLORS.violet});
   mask-image: ${svgUrl(CURSOR_BORDER)};
   mask-size: 100% 100%;
   mask-repeat: no-repeat;
@@ -137,7 +127,7 @@ export const SIMULATOR_CSS = `
   opacity: 0;
   position: absolute;
   inset: 0;
-  border: ${SPACING_1} solid ${AGENT_GRADIENT_FROM};
+  border: ${SPACING_1} solid ${AGENT_COLORS.sky};
   border-radius: 50%;
 }
 .${CURSOR_CLASS}.${CLICKING_CLASS} .${RIPPLE_CLASS}::after {
@@ -165,17 +155,6 @@ export const SIMULATOR_CSS = `
 .${ARROW_CLASS} {
   position: absolute;
   inset: 0;
-}
-.${HINT_CLASS} {
-  position: absolute;
-  bottom: calc(100% + ${SPACING_2});
-  left: 50%;
-  translate: -50% 0;
-  white-space: nowrap;
-  visibility: hidden;
-}
-.${HINT_CLASS}.${HINT_SHOWN_CLASS} {
-  visibility: visible;
 }
 @keyframes cv-sim-ripple {
   0% {

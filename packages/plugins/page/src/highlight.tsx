@@ -5,13 +5,14 @@ import {createStore} from 'solid-js/store'
 import {createEventListener, createEventSignal} from '@solid-primitives/event-listener'
 import {createKeyHold} from '@tanstack/solid-hotkeys'
 import {render} from 'solid-js/web'
-import {Kbd, prefersReducedMotion} from '@conciv/ui-kit-system'
+import {Kbd} from '@conciv/ui-kit-system'
 import {addRef, type Refs} from './snapshot.js'
 import {describe, locate} from './react.js'
 import type {PageEffect} from './operations.js'
 import {CONCIV_UI_SELECTOR} from './conciv-ui.js'
 import {openSource, type OpenedSource, type SourceOpener} from './open-source.js'
 import {isHtml} from './elements.js'
+import {FLOATING_CHIP} from './shared.js'
 import {insidePage, resolvePage, rootFrameLoad, type Page} from './page-root.js'
 
 export type HighlightOptions = {
@@ -25,13 +26,10 @@ type Hovered = {rect: DOMRect; tag: string; file: string | null; host: Element}
 type AltPress = {id: symbol; whileEditing: boolean}
 
 const SRC_SELECTOR = '[data-tsd-source]'
-const GLIDE = 'transition-transform duration-80 ease-out'
-const BOX =
-  'fixed left-0 top-0 pointer-events-none rounded-sm bg-primary-soft outline-focus [box-shadow:0_0_0_1px_var(--chat-accent),0_0_16px_var(--chat-accent-soft)]'
-const LABEL =
-  'fixed left-0 -top-1 pointer-events-none inline-flex items-center pad-optical-1.5 max-w-80vw whitespace-nowrap text-xs font-mono rounded-lg bg-base border border-base shadow-lg'
-const HINT =
-  'fixed top-3 left-1/2 -translate-x-1/2 pointer-events-none inline-flex items-center pad-optical-1.5 rounded-pill bg-base color-muted border border-base shadow-lg text-xs'
+const GLIDE = 'transition-transform duration-80 ease-out motion-reduce:transition-none'
+const BOX = `fixed left-0 top-0 pointer-events-none rounded-sm bg-primary-soft outline-focus [box-shadow:0_0_0_1px_var(--chat-accent),0_0_16px_var(--chat-accent-soft)] ${GLIDE}`
+const LABEL = `fixed left-0 -top-1 pointer-events-none inline-flex items-center max-w-80vw whitespace-nowrap font-mono rounded-lg ${FLOATING_CHIP} ${GLIDE}`
+const HINT = `fixed top-3 left-1/2 -translate-x-1/2 pointer-events-none inline-flex items-center rounded-pill color-muted ${FLOATING_CHIP}`
 
 const OPEN_RESULT: Record<OpenedSource, {variant: 'success' | 'error'; label: (target: string) => string}> = {
   opened: {variant: 'success', label: (target) => `Opened ${target}`},
@@ -143,8 +141,6 @@ function HighlightInspector(props: HighlightOptions & {onExit: () => void}): JSX
   createEventListener(views, 'resize', reposition)
   onCleanup(() => cancelAnimationFrame(frame.id))
 
-  const glide = prefersReducedMotion() ? '' : GLIDE
-
   return (
     <>
       <div aria-hidden="true" data-conciv-capture class="cursor-crosshair pointer-events-auto inset-0 fixed" />
@@ -158,7 +154,7 @@ function HighlightInspector(props: HighlightOptions & {onExit: () => void}): JSX
           {(hovered) => (
             <>
               <div
-                class={`${BOX}  ${glide}`}
+                class={BOX}
                 style={{
                   transform: `translate(${hovered().rect.left}px, ${hovered().rect.top}px)`,
                   width: `${hovered().rect.width}px`,
@@ -166,7 +162,7 @@ function HighlightInspector(props: HighlightOptions & {onExit: () => void}): JSX
                 }}
               />
               <div
-                class={`${LABEL}  ${glide}`}
+                class={LABEL}
                 style={{transform: `translate(${hovered().rect.left}px, ${hovered().rect.top}px) translateY(-100%)`}}
               >
                 <span class="text-cap-box color-primary font-semibold">{`<${hovered().tag}>`}</span>

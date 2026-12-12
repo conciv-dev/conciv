@@ -1,5 +1,5 @@
 import type {InternalUi} from '@internal/frontend-app-api'
-import type {Tone} from './details.js'
+import {STATUS_CELL, type Tone} from './details.js'
 import {Cost, Count, Duration} from './numbers.js'
 import type {Run, RunStatus} from './rpc.js'
 import type {Column} from './table.js'
@@ -39,7 +39,7 @@ export function runColumns(ui: InternalUi): Column<Run>[] {
       header: 'Status',
       width: 96,
       cell: (run) => (
-        <span class="inline-flex gap-1.5 items-center">
+        <span class={STATUS_CELL}>
           <ui.StatusDot tone={STATUS_TONE[run.status]} />
           {STATUS_LABEL[run.status]}
         </span>

@@ -10,11 +10,11 @@ import {SessionCard} from './session-card.js'
 import {
   ELEMENT_CAPTURE_FIXTURE_CSS,
   ELEMENT_CAPTURE_FIXTURE_FULL,
-  SESSION_STAGE_CLASS,
-  SESSION_STAGE_PANEL_CLASS,
-  SESSION_STAGE_RESIZE_INDICATOR_CLASS,
-  SESSION_STAGE_RESIZE_TRIGGER_CLASS,
-  SESSION_STAGE_ROOT_CLASS,
+  SESSION_STAGE,
+  SESSION_STAGE_PANEL,
+  SESSION_STAGE_RESIZE_INDICATOR,
+  SESSION_STAGE_RESIZE_TRIGGER,
+  SESSION_STAGE_ROOT,
   storyCaptures,
   storyPart,
   storyResult,
@@ -42,7 +42,7 @@ const meta: Meta = {
   title: 'Plugins/Page/tool/SessionCard',
   decorators: [
     (Story, context) => (
-      <div class={SESSION_STAGE_CLASS}>
+      <div class={SESSION_STAGE}>
         <Splitter.Root
           panels={[
             {id: 'card', minSize: 40},
@@ -50,13 +50,13 @@ const meta: Meta = {
           ]}
           defaultSize={readSplit(context.parameters)}
           keyboardResizeBy={64}
-          class={SESSION_STAGE_ROOT_CLASS}
+          class={SESSION_STAGE_ROOT}
         >
-          <Splitter.Panel id="card" class={SESSION_STAGE_PANEL_CLASS}>
+          <Splitter.Panel id="card" class={SESSION_STAGE_PANEL}>
             <Story />
           </Splitter.Panel>
-          <Splitter.ResizeTrigger id="card:space" aria-label="Resize card" class={SESSION_STAGE_RESIZE_TRIGGER_CLASS}>
-            <Splitter.ResizeTriggerIndicator class={SESSION_STAGE_RESIZE_INDICATOR_CLASS} />
+          <Splitter.ResizeTrigger id="card:space" aria-label="Resize card" class={SESSION_STAGE_RESIZE_TRIGGER}>
+            <Splitter.ResizeTriggerIndicator class={SESSION_STAGE_RESIZE_INDICATOR} />
           </Splitter.ResizeTrigger>
           <Splitter.Panel id="space" />
         </Splitter.Root>

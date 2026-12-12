@@ -3,17 +3,7 @@ import {Effect, FiberMap, Option, type Scope} from 'effect'
 import {createComponent} from 'solid-js'
 import {render} from 'solid-js/web'
 import {prefersReducedMotion} from '@conciv/ui-kit-system'
-import {
-  AGENT_GRADIENT_FROM,
-  AGENT_GRADIENT_TO,
-  HINT_CLASS,
-  HINT_SHOWN_CLASS,
-  MASK_LOOK,
-  SHAKE_CLASS,
-  SIMULATOR_CSS,
-  VISIBLE_CLASS,
-  AimedCursors,
-} from './cursor.js'
+import {AGENT_COLORS, AimedCursors, HINT_CLASS, MASK_LOOK, SHAKE_CLASS, SIMULATOR_CSS} from './cursor.js'
 import {CursorLook, cannotAnimate, makeCursors, pageAt, windowAt, type Cursors, type Point} from './cursors.js'
 import {
   initialSimulatorState,
@@ -36,10 +26,10 @@ const BLOCKED_EVENTS = ['click', 'mousedown', 'mouseup', 'mousemove', 'wheel', '
 export const MOUSE_POINTER = {pointerId: 1, pointerType: 'mouse', isPrimary: true}
 const PRIMARY_BUTTON = 0
 const GLOW_COLORS: [CSSRgbString, CSSRgbString, CSSRgbString, CSSRgbString] = [
-  AGENT_GRADIENT_FROM,
-  AGENT_GRADIENT_TO,
-  'rgb(255, 87, 51)',
-  'rgb(255, 214, 0)',
+  AGENT_COLORS.sky,
+  AGENT_COLORS.violet,
+  AGENT_COLORS.coral,
+  AGENT_COLORS.gold,
 ]
 const DARK_CLASSES = ['dark', 'dark-mode', 'theme-dark', 'night', 'night-mode']
 const THEME_ATTRIBUTES = ['data-theme', 'data-color-mode', 'data-bs-theme', 'data-mui-color-scheme']
@@ -232,7 +222,7 @@ export function makeSimulator(options: SimulatorOptions): Effect.Effect<Simulato
         run.glow?.start()
         run.glow?.fadeIn().catch(warnUnlessCanceled(options.log))
       }
-      run.layer.classList.add(VISIBLE_CLASS)
+      run.layer.classList.replace('hidden', 'block')
       aimAtCenter({run, cursors, agent})
     }
 
@@ -261,12 +251,12 @@ export function makeSimulator(options: SimulatorOptions): Effect.Effect<Simulato
       'unmount-run': unmount,
       'arm-confirm': () => {
         later('confirm', STOP_CONFIRM_MS, {type: 'confirm.expired'})
-        hint({cursors, cursor: handles.cursor})?.classList.add(HINT_SHOWN_CLASS)
+        hint({cursors, cursor: handles.cursor})?.classList.replace('invisible', 'visible')
         shake({cursors, cursor: handles.cursor})
       },
       disarm: () => {
         interrupt(timers, 'confirm')
-        hint({cursors, cursor: handles.cursor})?.classList.remove(HINT_SHOWN_CLASS)
+        hint({cursors, cursor: handles.cursor})?.classList.replace('visible', 'invisible')
       },
       'start-timeout': () => later('timeout', options.taskTimeoutMs() ?? TASK_TIMEOUT_MS, {type: 'task.ended'}),
       'cancel-timeout': () => interrupt(timers, 'timeout'),
@@ -365,9 +355,9 @@ type Layered = {layer: HTMLElement | undefined}
 
 function hitAt(options: {element: Element; point: Point} & Layered): Element | null {
   const {element, point, layer} = options
-  if (layer) layer.style.pointerEvents = 'none'
+  layer?.classList.replace('pointer-events-auto', 'pointer-events-none')
   const hit = element.ownerDocument.elementFromPoint(point.x, point.y)
-  if (layer) layer.style.pointerEvents = ''
+  layer?.classList.replace('pointer-events-none', 'pointer-events-auto')
   return hit
 }
 

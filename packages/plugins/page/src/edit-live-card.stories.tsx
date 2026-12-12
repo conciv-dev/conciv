@@ -1,6 +1,6 @@
 import type {Meta, StoryObj} from 'storybook-solidjs-vite'
 import {expect, within, userEvent, waitFor} from 'storybook/test'
-import {STORY_FRAME_CLASS, storyCall, StoryTool, traceGallery, traceRow} from './story.fixtures.js'
+import {STORY_FRAME, storyCall, StoryTool, traceGallery, traceRow} from './story.fixtures.js'
 
 const meta: Meta = {title: 'Plugins/Page/tool/EditLiveCard'}
 export default meta
@@ -8,7 +8,7 @@ type Story = StoryObj
 
 export const EvalCodeBlock: Story = {
   render: () => (
-    <div class={STORY_FRAME_CLASS}>
+    <div class={STORY_FRAME}>
       <StoryTool call={storyCall('page_eval', {code: 'return document.title'}, {result: 'Storefront'})} />
     </div>
   ),

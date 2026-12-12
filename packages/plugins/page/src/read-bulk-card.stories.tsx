@@ -1,6 +1,6 @@
 import type {Meta, StoryObj} from 'storybook-solidjs-vite'
 import {expect, within, userEvent, waitFor} from 'storybook/test'
-import {STORY_FRAME_CLASS, storyCall, StoryTool, traceGallery, traceRow} from './story.fixtures.js'
+import {STORY_FRAME, storyCall, StoryTool, traceGallery, traceRow} from './story.fixtures.js'
 
 const meta: Meta = {title: 'Plugins/Page/tool/ReadBulkCard'}
 export default meta
@@ -14,7 +14,7 @@ function shadowText(canvasElement: HTMLElement): string {
 
 export const DomMarkup: Story = {
   render: () => (
-    <div class={STORY_FRAME_CLASS}>
+    <div class={STORY_FRAME}>
       <StoryTool
         call={storyCall(
           'page_dom',
@@ -35,7 +35,7 @@ export const DomMarkup: Story = {
 
 export const SnapshotNodes: Story = {
   render: () => (
-    <div class={STORY_FRAME_CLASS}>
+    <div class={STORY_FRAME}>
       <StoryTool
         call={storyCall(
           'page_snapshot',
@@ -60,7 +60,7 @@ export const SnapshotNodes: Story = {
 
 export const QueryMatches: Story = {
   render: () => (
-    <div class={STORY_FRAME_CLASS}>
+    <div class={STORY_FRAME}>
       <StoryTool
         call={storyCall(
           'page_query',
@@ -82,7 +82,7 @@ export const QueryMatches: Story = {
 
 export const EmptySnapshot: Story = {
   render: () => (
-    <div class={STORY_FRAME_CLASS}>
+    <div class={STORY_FRAME}>
       <StoryTool call={storyCall('page_snapshot', {selector: '#empty'}, {nodes: []})} />
     </div>
   ),

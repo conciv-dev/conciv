@@ -58,9 +58,9 @@ const HEAD_STATE =
 const HEAD_STATE_LIVE = 'text-cap-box color-primary'
 const HEAD_STATE_SETTLED = 'text-cap-box color-faint'
 const ACTING_LABEL = 'acting'
-const RAIL_COLUMNS = {'grid-template-columns': 'auto minmax(5rem, max-content) 1fr minmax(0, max-content)'}
 
-const RAIL = 'p-0 list-none grid gap-x-2.5 w-full border border-base rounded-sm overflow-hidden'
+const RAIL =
+  'p-0 list-none grid grid-cols-[auto_minmax(5rem,max-content)_1fr_minmax(0,max-content)] gap-x-2.5 w-full border border-base rounded-sm overflow-hidden'
 const ROW =
   'group pad-optical-1.75 grid grid-cols-subgrid col-span-4 items-center min-w-0 border-solid border-base not-last:border-b transition-background-color duration-140 ease-out hover:bg-primary-soft'
 const ROW_ENTRANCE = 'in-data-open:anim-rise-quick animate-fill-backwards'
@@ -347,7 +347,7 @@ export function SessionCard(props: GroupRenderProps): JSX.Element {
             />
           }
         >
-          <ul class={RAIL} style={RAIL_COLUMNS}>
+          <ul class={RAIL}>
             <Index each={steps()}>
               {(step, index) => <StepRow step={step()} index={index} streaming={props.streaming} />}
             </Index>

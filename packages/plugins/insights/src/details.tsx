@@ -7,6 +7,9 @@ import {Count, Duration} from './numbers.js'
 
 export type Tone = 'neutral' | 'success' | 'warning' | 'danger' | 'running'
 
+export const MONO_VALUE = 'font-mono min-w-0 truncate'
+export const STATUS_CELL = 'inline-flex gap-1.5 items-center'
+
 const EXACT = new Intl.DateTimeFormat(undefined, {dateStyle: 'medium', timeStyle: 'medium'})
 
 export function formatExact(time: number | string): string {
@@ -146,7 +149,7 @@ export function Fact(props: {label: string; children: JSX.Element}): JSX.Element
 export function IdFact(props: {ui: InternalUi; label: string; id: string}): JSX.Element {
   return (
     <Fact label={props.label}>
-      <span class="font-mono min-w-0 truncate">{props.id}</span>
+      <span class={MONO_VALUE}>{props.id}</span>
       <span class="opacity-0 group-focus-within:opacity-100 group-hover:opacity-100">
         <props.ui.CopyButton text={props.id} label={`Copy ${props.label.toLowerCase()}`} />
       </span>

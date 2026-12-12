@@ -97,8 +97,9 @@ function pageToolMutating(tool: string): boolean {
 
 export const ELEMENT_TARGET_KEYS: readonly string[] = ['selector', 'ref', 'name']
 
-export const LIST_ROW_CLASS =
-  'pad-optical-1.5 flex items-start leading-trace-gutter not-first:border-t not-first:border-base'
+export const LIST_ROW = 'pad-optical-1.5 flex items-start leading-trace-gutter not-first:border-t not-first:border-base'
+
+export const FLOATING_CHIP = 'bg-base border border-base shadow-lg pad-optical-1.5 text-xs'
 
 const COUNT_FORMAT = new Intl.NumberFormat()
 const COUNT_PLURAL = new Intl.PluralRules('en')

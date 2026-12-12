@@ -3,7 +3,7 @@ import {partition} from 'es-toolkit'
 import {useQuery} from '@conciv/client'
 import type {InternalUi} from '@internal/frontend-app-api'
 import {sessionOptions, type KindProps} from './details-deps.js'
-import {Details, DetailsSection, Fact, LinkFact, formatExact, type StatusPart} from './details.js'
+import {Details, DetailsSection, Fact, LinkFact, MONO_VALUE, formatExact, type StatusPart} from './details.js'
 import {Cost, Count} from './numbers.js'
 import {RelatedLogs} from './log-details.js'
 import type {Run} from './rpc.js'
@@ -100,7 +100,7 @@ function RunBody(props: KindProps<'run'>): JSX.Element {
           <Show when={run().model}>
             {(model) => (
               <Fact label="Model">
-                <span class="font-mono min-w-0 truncate">{model()}</span>
+                <span class={MONO_VALUE}>{model()}</span>
               </Fact>
             )}
           </Show>

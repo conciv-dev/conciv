@@ -14,6 +14,7 @@ export function openDetails(view: View, section: DetailsSection, target: Target,
 }
 
 const SHORT_NAME_LENGTH = 40
+const TOOLBAR_ROW = 'flex flex-1 gap-1 min-w-0 items-center'
 
 function shortened(text: string): string {
   const characters = [...text]
@@ -106,13 +107,10 @@ function Header(props: {
       }}
       role="toolbar"
       aria-label="Details"
-      class="flex flex-1 gap-1 min-w-0 items-center"
+      class={TOOLBAR_ROW}
       onKeyDown={stepWithKeys}
     >
-      <span
-        class="flex flex-1 gap-1 min-w-0 items-center"
-        classList={{'-translate-x-2.5': previousStep() !== undefined}}
-      >
+      <span class={TOOLBAR_ROW} classList={{'-translate-x-2.5': previousStep() !== undefined}}>
         <Show when={previousStep()}>
           <props.deps.ui.Button
             size="small"

@@ -1,6 +1,6 @@
 import type {Meta, StoryObj} from 'storybook-solidjs-vite'
 import {expect, within, userEvent, waitFor} from 'storybook/test'
-import {STORY_FRAME_CLASS, storyCall, storyFailedCall, StoryTool, traceGallery, traceRow} from './story.fixtures.js'
+import {STORY_FRAME, storyCall, storyFailedCall, StoryTool, traceGallery, traceRow} from './story.fixtures.js'
 
 const meta: Meta = {title: 'Plugins/Page/tool/ReadValueCard'}
 export default meta
@@ -8,7 +8,7 @@ type Story = StoryObj
 
 export const ElementAndValue: Story = {
   render: () => (
-    <div class={STORY_FRAME_CLASS}>
+    <div class={STORY_FRAME}>
       <StoryTool call={storyCall('page_text', {selector: '#headline'}, {text: 'Ship it on Friday'})} />
     </div>
   ),
@@ -23,7 +23,7 @@ export const ElementAndValue: Story = {
 
 export const RootArray: Story = {
   render: () => (
-    <div class={STORY_FRAME_CLASS}>
+    <div class={STORY_FRAME}>
       <StoryTool
         call={storyCall('page_text', {selector: '.item'}, ['Ship the trace redesign', 'Write the session log spec'])}
       />
@@ -40,7 +40,7 @@ export const RootArray: Story = {
 
 export const RouteObject: Story = {
   render: () => (
-    <div class={STORY_FRAME_CLASS}>
+    <div class={STORY_FRAME}>
       <StoryTool
         call={storyCall(
           'page_route',

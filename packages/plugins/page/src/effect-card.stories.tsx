@@ -1,6 +1,6 @@
 import type {Meta, StoryObj} from 'storybook-solidjs-vite'
 import {expect, within, userEvent, waitFor} from 'storybook/test'
-import {STORY_FRAME_CLASS, storyCall, StoryTool, traceGallery, traceRow} from './story.fixtures.js'
+import {STORY_FRAME, storyCall, StoryTool, traceGallery, traceRow} from './story.fixtures.js'
 
 const meta: Meta = {title: 'Plugins/Page/tool/EffectCard'}
 export default meta
@@ -8,7 +8,7 @@ type Story = StoryObj
 
 export const EffectTurnedOn: Story = {
   render: () => (
-    <div class={STORY_FRAME_CLASS}>
+    <div class={STORY_FRAME}>
       <StoryTool
         call={storyCall(
           'page_effect',
@@ -31,7 +31,7 @@ export const EffectTurnedOn: Story = {
 
 export const RegisteredEffects: Story = {
   render: () => (
-    <div class={STORY_FRAME_CLASS}>
+    <div class={STORY_FRAME}>
       <StoryTool
         call={storyCall(
           'page_effect',
@@ -56,7 +56,7 @@ export const RegisteredEffects: Story = {
 
 export const NoEffects: Story = {
   render: () => (
-    <div class={STORY_FRAME_CLASS}>
+    <div class={STORY_FRAME}>
       <StoryTool call={storyCall('page_effect', {action: 'list'}, {effects: []})} />
     </div>
   ),

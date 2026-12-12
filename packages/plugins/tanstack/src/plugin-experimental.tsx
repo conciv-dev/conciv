@@ -52,6 +52,10 @@ function InspectorChip(props: {readonly ui: Ui; readonly logo: IconName}): JSX.E
 
 type Card = (ui: InternalUi, logo: IconName) => ToolComponent
 
+const KIND_TAG = 'tracking-wider shrink-0 uppercase'
+const LOADER_TAG = `${KIND_TAG} color-faint`
+const DYNAMIC_TAG = `${KIND_TAG} color-primary w-16`
+const ROUTE_KIND_TAG = `${KIND_TAG} color-faint w-14`
 const COUNT_FORMAT = new Intl.NumberFormat()
 const COUNT_PLURAL = new Intl.PluralRules('en')
 
@@ -223,7 +227,7 @@ function RouteBranch(props: {ui: InternalUi; node: RouteBranchNode; root: boolea
         </Show>
         <props.ui.TruncatedText class="color-muted min-w-0" text={props.node.id} />
         <Show when={props.node.hasLoader}>
-          <span class="color-faint tracking-wider shrink-0 uppercase">loader</span>
+          <span class={LOADER_TAG}>loader</span>
         </Show>
       </CardRow>
       <Show when={props.node.children.length > 0}>
@@ -411,7 +415,7 @@ const queryCacheCard: Card = (ui, logo) => (props) => {
   )
 }
 
-const LOCATION_CLASS = 'text-xs color-muted leading-trace-gutter font-mono min-w-0 block'
+const LOCATION = 'text-xs color-muted leading-trace-gutter font-mono min-w-0 block'
 
 const AppErrorsSchema = z.array(AppError.pick({message: true, source: true}).partial({source: true}).loose())
 
@@ -441,7 +445,7 @@ const buildErrorsCard: Card = (ui, logo) => (props) => {
           <For each={errors()}>
             {(error) => (
               <div class="flex flex-col gap-1 min-w-0">
-                <Show when={error.where}>{(where) => <ui.TruncatedText class={LOCATION_CLASS} text={where()} />}</Show>
+                <Show when={error.where}>{(where) => <ui.TruncatedText class={LOCATION} text={where()} />}</Show>
                 <ui.ErrorMessage message={error.message} />
               </div>
             )}
@@ -469,10 +473,8 @@ const routeManifestCard: Card = (ui, logo) => (props) => {
               {(route) => (
                 <CardRow>
                   <ui.TruncatedText class="color-muted flex-1 min-w-0" text={route.path} />
-                  <span class="color-primary tracking-wider shrink-0 w-16 uppercase">
-                    {route.dynamic ? 'dynamic' : ''}
-                  </span>
-                  <span class="text-xs color-faint tracking-wider shrink-0 w-14 uppercase">{route.kind}</span>
+                  <span class={DYNAMIC_TAG}>{route.dynamic ? 'dynamic' : ''}</span>
+                  <span class={ROUTE_KIND_TAG}>{route.kind}</span>
                 </CardRow>
               )}
             </For>

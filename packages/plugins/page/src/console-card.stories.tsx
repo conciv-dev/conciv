@@ -1,6 +1,6 @@
 import type {Meta, StoryObj} from 'storybook-solidjs-vite'
 import {expect, within, userEvent, waitFor} from 'storybook/test'
-import {STORY_FRAME_CLASS, storyCall, StoryTool, traceGallery, traceRow} from './story.fixtures.js'
+import {STORY_FRAME, storyCall, StoryTool, traceGallery, traceRow} from './story.fixtures.js'
 
 const meta: Meta = {title: 'Plugins/Page/tool/ConsoleCard'}
 export default meta
@@ -10,7 +10,7 @@ const NOON = Date.UTC(2026, 7, 8, 12, 0, 0)
 
 export const LogLines: Story = {
   render: () => (
-    <div class={STORY_FRAME_CLASS}>
+    <div class={STORY_FRAME}>
       <StoryTool
         call={storyCall(
           'page_console',
@@ -38,7 +38,7 @@ export const LogLines: Story = {
 
 export const NoOutput: Story = {
   render: () => (
-    <div class={STORY_FRAME_CLASS}>
+    <div class={STORY_FRAME}>
       <StoryTool call={storyCall('page_console', {}, {entries: []})} />
     </div>
   ),

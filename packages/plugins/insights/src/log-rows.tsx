@@ -1,7 +1,7 @@
 import {Show} from 'solid-js'
 import {capitalize, groupBy, isPlainObject} from 'es-toolkit'
 import type {InternalUi} from '@internal/frontend-app-api'
-import type {Tone} from './details.js'
+import {STATUS_CELL, type Tone} from './details.js'
 import {countLabel, parseMessageJson, shortId} from './format.js'
 import {Count} from './numbers.js'
 import type {LogRow} from './insights-data.js'
@@ -60,7 +60,7 @@ export function logColumns(ui: InternalUi): Column<LogEntry>[] {
       header: 'Level',
       width: 80,
       cell: (entry) => (
-        <span class="inline-flex gap-1.5 items-center">
+        <span class={STATUS_CELL}>
           <ui.StatusDot tone={LEVEL_TONE[entry.row.level] ?? 'neutral'} />
           {levelLabel(entry.row.level)}
         </span>

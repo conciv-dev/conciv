@@ -27,20 +27,20 @@ const CHART_HEIGHT = 160
 const MOTION = {duration: 350, easing: 'ease-out'} as const
 
 const PAINT = {
-  text: 'var(--chat-text)',
+  base: 'var(--chat-text)',
   muted: 'var(--chat-text-secondary)',
   faint: 'var(--chat-text-muted)',
-  grid: 'var(--chat-border)',
-  edge: 'var(--chat-border-strong)',
-  accent: 'var(--chat-accent)',
+  border: 'var(--chat-border)',
+  borderStrong: 'var(--chat-border-strong)',
+  primary: 'var(--chat-accent)',
   success: 'var(--chat-success)',
-  danger: 'var(--chat-danger)',
+  error: 'var(--chat-danger)',
 }
 
 const STATUS_GROUPS: readonly StatusGroup[] = ['Completed', 'Failed', 'Other']
 const GROUP_PAINT: Record<StatusGroup, string> = {
   Completed: PAINT.success,
-  Failed: PAINT.danger,
+  Failed: PAINT.error,
   Other: PAINT.faint,
 }
 const GROUP_SWATCH: Record<StatusGroup, string> = {
@@ -50,11 +50,11 @@ const GROUP_SWATCH: Record<StatusGroup, string> = {
 }
 
 const THEME = {
-  foreground: PAINT.text,
+  foreground: PAINT.base,
   muted: PAINT.muted,
-  grid: PAINT.grid,
+  grid: PAINT.border,
   background: 'transparent',
-  palette: [PAINT.accent, PAINT.success, PAINT.danger, PAINT.faint],
+  palette: [PAINT.primary, PAINT.success, PAINT.error, PAINT.faint],
 }
 
 function readGroup(group: string | null): StatusGroup {
@@ -122,7 +122,7 @@ function Tile(props: {
           lineY(buckets, {
             x: 'start',
             y: 'value',
-            stroke: empty ? PAINT.edge : PAINT.accent,
+            stroke: empty ? PAINT.borderStrong : PAINT.primary,
             strokeWidth: 1.5,
           }),
         ],
@@ -192,7 +192,7 @@ function CostChart(props: {
     const buckets = props.buckets
     return defineChart(
       ({width}) => ({
-        marks: [barY(buckets, {x: 'start', y: 'value', key: 'start', fill: PAINT.accent})],
+        marks: [barY(buckets, {x: 'start', y: 'value', key: 'start', fill: PAINT.primary})],
         scales: {
           x: {
             scale: () => scaleBand<number>().padding(0.2),
@@ -337,7 +337,7 @@ function ErrorsChart(props: {
     return defineChart(
       ({width}) => ({
         marks: [
-          barX(services, {x: 'count', y: 'service', key: 'service', fill: PAINT.danger}),
+          barX(services, {x: 'count', y: 'service', key: 'service', fill: PAINT.error}),
           decorative(
             text(services, {
               x: 'count',

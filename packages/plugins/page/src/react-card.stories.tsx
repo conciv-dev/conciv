@@ -1,6 +1,6 @@
 import type {Meta, StoryObj} from 'storybook-solidjs-vite'
 import {expect, within, userEvent, waitFor} from 'storybook/test'
-import {STORY_FRAME_CLASS, storyCall, StoryTool, traceGallery, traceRow} from './story.fixtures.js'
+import {STORY_FRAME, storyCall, StoryTool, traceGallery, traceRow} from './story.fixtures.js'
 
 const meta: Meta = {title: 'Plugins/Page/tool/ReactCard'}
 export default meta
@@ -8,7 +8,7 @@ type Story = StoryObj
 
 export const LocatedSource: Story = {
   render: () => (
-    <div class={STORY_FRAME_CLASS}>
+    <div class={STORY_FRAME}>
       <StoryTool
         call={storyCall(
           'page_locate',
@@ -34,7 +34,7 @@ export const LocatedSource: Story = {
 
 export const InspectedProps: Story = {
   render: () => (
-    <div class={STORY_FRAME_CLASS}>
+    <div class={STORY_FRAME}>
       <StoryTool
         call={storyCall(
           'page_inspect',
@@ -59,7 +59,7 @@ export const InspectedProps: Story = {
 
 export const RenderCounts: Story = {
   render: () => (
-    <div class={STORY_FRAME_CLASS}>
+    <div class={STORY_FRAME}>
       <StoryTool
         call={storyCall(
           'page_track',
@@ -88,7 +88,7 @@ export const RenderCounts: Story = {
 
 export const NoRenders: Story = {
   render: () => (
-    <div class={STORY_FRAME_CLASS}>
+    <div class={STORY_FRAME}>
       <StoryTool
         call={storyCall(
           'page_track',

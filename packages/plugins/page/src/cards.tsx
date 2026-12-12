@@ -3,30 +3,30 @@ import {Dynamic} from 'solid-js/web'
 import {PAGE_TOOL_PREFIX, pageOperation, pageVerbOfTool} from './page-helpers.js'
 import {Show, type JSX, For, Match, Switch} from 'solid-js'
 import {
-  DANGER_TEXT,
-  JsonTree,
-  SUNKEN_SURFACE,
-  ResultImage,
+  Chip,
   CodeBlock,
   CodeBlockActions,
   CodeBlockContent,
   CodeBlockCopyButton,
   CodeBlockHeader,
   CodeBlockTitle,
-  Chip,
+  DANGER_TEXT,
   GenericTool,
+  JsonTree,
   QUIET_TEXT,
+  ResultImage,
+  SUNKEN_SURFACE,
 } from '@conciv/ui-kit-chat/tools'
 import {
-  ELEMENT_TARGET_KEYS,
-  PageTool,
-  elementTarget,
-  LIST_ROW_CLASS,
-  countLabel,
-  outputPayload,
   ChipRow,
+  ELEMENT_TARGET_KEYS,
+  LIST_ROW,
+  PageTool,
+  countLabel,
+  elementTarget,
   outputChips,
   outputImageUrl,
+  outputPayload,
   pageTitle,
 } from './shared.js'
 import {z} from 'zod'
@@ -45,14 +45,15 @@ const ConsolePayload = pageOperation('console').output
 const TIME_FORMAT = new Intl.DateTimeFormat(undefined, {hour: '2-digit', minute: '2-digit', second: '2-digit'})
 
 const CONSOLE_LIST = `p-0 list-none block w-full max-h-55 overflow-auto text-xs leading-inherit ${SUNKEN_SURFACE}`
-const LEVEL = 'text-cap-box text-xs leading-inherit flex-none w-10 uppercase font-mono'
+const META_CELL = 'text-cap-box text-xs leading-inherit flex-none font-mono'
+const CODE_NAME = 'color-base font-mono min-w-0 wrap-anywhere'
+const LEVEL = `${META_CELL} w-10 uppercase`
 const LEVEL_QUIET = `${LEVEL} color-faint`
 const LEVEL_DANGER = `${LEVEL} color-error`
-const TIME = 'text-cap-box text-xs leading-inherit flex-none color-faint font-mono tabular-nums'
+const TIME = `${META_CELL} color-faint tabular-nums`
 const TEXT =
   'text-cap-box text-xs leading-inherit flex-1 min-w-0 whitespace-pre-wrap color-base font-mono wrap-anywhere'
 const TEXT_DANGER = `text-cap-box ${DANGER_TEXT} flex-1 min-w-0 wrap-anywhere`
-const QUIET_NOTE = `${QUIET_TEXT} leading-inherit`
 
 const ERROR_LEVELS: readonly string[] = ['error', 'uncaught', 'unhandled']
 
@@ -91,7 +92,7 @@ export function ConsoleCard(props: ToolProps): JSX.Element {
             {(entries) => (
               <Show
                 when={entries().length > 0}
-                fallback={<p class={QUIET_NOTE}>the page logged nothing to the console</p>}
+                fallback={<p class={QUIET_TEXT}>the page logged nothing to the console</p>}
               >
                 <p>
                   <PageValueChip value={lineLabel(entries().length)} />
@@ -99,7 +100,7 @@ export function ConsoleCard(props: ToolProps): JSX.Element {
                 <ul class={CONSOLE_LIST} data-code-surface="">
                   <For each={entries()}>
                     {(entry) => (
-                      <li class={LIST_ROW_CLASS}>
+                      <li class={LIST_ROW}>
                         <span class={TIME}>{TIME_FORMAT.format(entry.ts)}</span>
                         <span class={pickLevelClass(entry.level)}>{entry.level}</span>
                         <span class={pickTextClass(entry.level)}>{entry.text}</span>
@@ -125,7 +126,6 @@ const EFFECT_NAME_KEYS: readonly string[] = ['effect']
 
 const EFFECT_LIST = 'p-0 list-none flex flex-col gap-1.5'
 const ROW = 'text-xs leading-inherit flex gap-2 items-center'
-const EFFECT_NAME = 'color-base font-mono min-w-0 wrap-anywhere'
 const DESCRIPTION = 'text-xs leading-inherit flex-1 min-w-0 color-faint'
 const STATE = 'text-xs leading-inherit flex-none color-muted'
 
@@ -155,7 +155,7 @@ function EffectRowView(props: {row: EffectRow}): JSX.Element {
   return (
     <p class={ROW}>
       <StatusDot tone={pickTone(props.row.enabled)} />
-      <span class={EFFECT_NAME}>{props.row.name}</span>
+      <span class={CODE_NAME}>{props.row.name}</span>
       <Show when={props.row.description}>{(description) => <span class={DESCRIPTION}>{description()}</span>}</Show>
       <span class={STATE}>{stateLabel(props.row.enabled)}</span>
     </p>
@@ -172,7 +172,7 @@ export function EffectCard(props: ToolProps): JSX.Element {
         <Switch>
           <Match when={rows()}>
             {(list) => (
-              <Show when={list().length > 0} fallback={<p class={QUIET_NOTE}>the page registered no effects</p>}>
+              <Show when={list().length > 0} fallback={<p class={QUIET_TEXT}>the page registered no effects</p>}>
                 <ul class={EFFECT_LIST}>
                   <For each={list()}>
                     {(row) => (
@@ -202,7 +202,6 @@ const TrackPayload: z.ZodType<Pick<TrackReport, 'components' | 'note'>> = z.loos
 })
 
 const HEADLINE = 'text-xs leading-inherit flex flex-wrap gap-x-2 gap-y-0.5 items-baseline'
-const COMPONENT_NAME = 'color-base font-mono min-w-0 wrap-anywhere'
 const SOURCE_LOCATION = 'text-xs leading-inherit color-faint font-mono min-w-0 wrap-anywhere'
 
 function renderLabel(renders: number): string {
@@ -258,7 +257,7 @@ export function ReactCard(props: ToolProps): JSX.Element {
       <div class="flex flex-col gap-1.5">
         <Show when={descriptor().component !== undefined || descriptor().location !== undefined}>
           <p class={HEADLINE}>
-            <Show when={descriptor().component}>{(name) => <span class={COMPONENT_NAME}>{name()}</span>}</Show>
+            <Show when={descriptor().component}>{(name) => <span class={CODE_NAME}>{name()}</span>}</Show>
             <Show when={descriptor().location}>{(location) => <span class={SOURCE_LOCATION}>{location()}</span>}</Show>
           </p>
         </Show>
@@ -268,11 +267,11 @@ export function ReactCard(props: ToolProps): JSX.Element {
               <>
                 <Show
                   when={report().components.length > 0}
-                  fallback={<p class={QUIET_NOTE}>no re-renders were recorded</p>}
+                  fallback={<p class={QUIET_TEXT}>no re-renders were recorded</p>}
                 >
                   <ChipRow chips={renderChips(report())} />
                 </Show>
-                <Show when={report().note}>{(note) => <p class={QUIET_NOTE}>{note()}</p>}</Show>
+                <Show when={report().note}>{(note) => <p class={QUIET_TEXT}>{note()}</p>}</Show>
               </>
             )}
           </Match>
@@ -335,7 +334,7 @@ export function ReadBulkCard(props: ToolProps): JSX.Element {
       <div class="flex flex-col gap-1.5">
         <Switch>
           <Match when={markup() !== undefined}>
-            <Show when={markup()} fallback={<p class={QUIET_NOTE}>the element has no markup</p>}>
+            <Show when={markup()} fallback={<p class={QUIET_TEXT}>the element has no markup</p>}>
               {(value) => <PageHtmlBlock markup={value()} />}
             </Show>
           </Match>
@@ -343,7 +342,7 @@ export function ReadBulkCard(props: ToolProps): JSX.Element {
             {(list) => (
               <Show
                 when={list().length > 0}
-                fallback={<p class={QUIET_NOTE}>the snapshot found no accessible nodes</p>}
+                fallback={<p class={QUIET_TEXT}>the snapshot found no accessible nodes</p>}
               >
                 <A11yNodeList nodes={list()} />
               </Show>
@@ -441,12 +440,12 @@ export function EditLiveCard(props: ToolProps): JSX.Element {
   )
 }
 
-const HTML_CLASS = 'max-w-full'
+const HTML = 'max-w-full'
 const A11Y_LIST = `p-0 list-none max-h-55 w-full ${SUNKEN_SURFACE} overflow-auto`
-const LIST_ITEM = `text-xs ${LIST_ROW_CLASS}`
-const ROLE = 'text-cap-box text-xs leading-inherit flex-none color-primary font-mono'
+const LIST_ITEM = `text-xs ${LIST_ROW}`
+const ROLE = `${META_CELL} color-primary`
 const A11Y_NAME = 'text-cap-box flex-1 min-w-0 whitespace-nowrap text-ellipsis color-base overflow-hidden'
-const REF = 'text-cap-box text-xs leading-inherit flex-none color-faint font-mono'
+const REF = `${META_CELL} color-faint`
 
 export type A11yNode = Partial<ReturnType<typeof buildSnapshot>[number]>
 
@@ -472,7 +471,7 @@ export function A11yNodeList(props: {nodes: readonly A11yNode[]}): JSX.Element {
 
 export function PageHtmlBlock(props: {markup: string}): JSX.Element {
   return (
-    <CodeBlock class={HTML_CLASS} maxHeight="log" label="page.html" text={formatHtml(props.markup)}>
+    <CodeBlock class={HTML} maxHeight="log" label="page.html" text={formatHtml(props.markup)}>
       <CodeBlockHeader>
         <CodeBlockTitle>page.html</CodeBlockTitle>
         <CodeBlockActions>

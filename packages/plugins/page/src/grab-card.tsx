@@ -16,6 +16,7 @@ const OPEN_BUTTON = 'absolute inset-0'
 const SOURCE_LINE = 'color-muted flex gap-1.5 break-all items-start'
 const SOURCE_ICON = 'icon-line flex-none inline-flex items-center justify-center color-primary'
 const AGENT_TEXT = 'color-muted font-mono text-xs whitespace-pre-wrap break-all'
+const READING_TEXT = `text-cap-box ${AGENT_TEXT}`
 const CARD_SNAPSHOT = 'block w-auto h-auto max-w-full max-h-40cqh'
 
 const STAGED_SNAPSHOT = 'block h-14 w-40 object-contain'
@@ -150,7 +151,7 @@ function StoredGrabCard(props: {session: MountedSession; id: GrabId; staged: boo
           <Loader.Root size="sm" bare translations={{value: () => READING_LABEL}}>
             <Loader.Indicator class="color-faint size-4" />
           </Loader.Root>
-          <span class={`text-cap-box ${AGENT_TEXT}`}>{`${READING_LABEL}…`}</span>
+          <span class={READING_TEXT}>{`${READING_LABEL}…`}</span>
         </div>
       }
     >

@@ -23,7 +23,7 @@ const SecondsInput = z.object({secondsBack: z.number()}).loose()
 
 const ACTION_LINE = /^\+(\d+(?:\.\d+)?)s \[(\w+)\] (.*)$/
 
-const QUIET_CLASS = 'text-xs color-faint'
+const QUIET_NOTE = 'text-xs color-faint'
 
 const PLURAL_RULES = new Intl.PluralRules('en')
 
@@ -97,7 +97,7 @@ function readActions(recording: Recording): RecordingAction[] | undefined {
 
 function ActionList(props: {ui: InternalUi; actions: RecordingAction[]}): JSX.Element {
   return (
-    <Show when={props.actions.length > 0} fallback={<span class={QUIET_CLASS}>no recorded activity</span>}>
+    <Show when={props.actions.length > 0} fallback={<span class={QUIET_NOTE}>no recorded activity</span>}>
       <div class="flex flex-col gap-0.5">
         <For each={props.actions}>
           {(action) => (
@@ -127,10 +127,10 @@ function recordingToolCard(ui: InternalUi): ToolComponent {
       >
         <Switch>
           <Match when={recording().kind === 'running'}>
-            <span class={QUIET_CLASS}>recording…</span>
+            <span class={QUIET_NOTE}>recording…</span>
           </Match>
           <Match when={readCaptureId(recording())}>
-            {(captureId) => <span class={`${QUIET_CLASS} font-mono`}>{captureId()}</span>}
+            {(captureId) => <span class={`${QUIET_NOTE} font-mono`}>{captureId()}</span>}
           </Match>
           <Match when={readActions(recording())}>{(actions) => <ActionList ui={ui} actions={actions()} />}</Match>
         </Switch>
