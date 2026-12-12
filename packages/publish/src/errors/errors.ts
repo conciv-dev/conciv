@@ -129,7 +129,7 @@ export const publishErrors = /* @__PURE__ */ defineErrorCatalog('publish', {
   UNO_CLASS_BLOCKED: {
     message: ({blocked}: {blocked: string[]}) =>
       `a UnoCSS class the preset's blocklist refuses (packages/uno-preset/src/blocklist.ts) is in a product source the unocss/blocklist override in .oxlintrc.json does not exempt:\n${blocked.join('\n')}`,
-    fix: 'Replace each class with a preset token, shortcut or named variant (packages/uno-preset/src/README.md).',
+    fix: 'Apply the remedy packages/uno-preset/src/blocklist.ts gives the rule each class breaks: the parent gap or padding for a margin, a named z layer for a plain z-index, a fixed base class for a !, a closed-set color class for a variable shorthand, a transparency or a palette color, and color-* for a text color.',
   },
   INVALID_LINT_CONFIG: {
     message: ({path, reason}: {path: string; reason: string}) => `${path}: invalid oxlint config\n${reason}`,

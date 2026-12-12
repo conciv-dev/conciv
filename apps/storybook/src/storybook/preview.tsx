@@ -6,6 +6,9 @@ import 'virtual:uno.css'
 
 trackFocusVisible()
 
+const STORY_FRAME_FULLSCREEN = 'bg-base color-base font-sans p-6'
+const STORY_FRAME = `${STORY_FRAME_FULLSCREEN} max-w-[560px]`
+
 const preview: Preview = {
   parameters: {
     controls: {matchers: {color: /(background|color)$/i, date: /Date$/i}},
@@ -25,15 +28,7 @@ const preview: Preview = {
       defaultTheme: 'dark',
     }),
     (Story, context) => (
-      <div
-        style={{
-          background: 'var(--chat-surface)',
-          color: 'var(--chat-text)',
-          'font-family': 'var(--font-sans)',
-          padding: '24px',
-          'max-width': context.parameters.layout === 'fullscreen' ? undefined : '560px',
-        }}
-      >
+      <div class={context.parameters.layout === 'fullscreen' ? STORY_FRAME_FULLSCREEN : STORY_FRAME}>
         <Story />
       </div>
     ),
