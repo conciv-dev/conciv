@@ -127,21 +127,13 @@ export function lookup(inventory: Inventory) {
   }
 }
 
-export const WIDGET_AGENT_NAMESPACE = 'agent'
-
-function widgetAgentLast(namespace: {readonly name: string}) {
-  return namespace.name === WIDGET_AGENT_NAMESPACE ? 1 : 0
-}
-
 export function names(inventory: Inventory) {
   const tools = new Map(flatten(inventory.tools).tools.map((entry) => [entry.path, entry.tool]))
-  return summarize(inventory, {budget: 0})
-    .namespaces.toSorted((left, right) => widgetAgentLast(left) - widgetAgentLast(right))
-    .map((namespace) => ({
-      name: namespace.name,
-      ...(namespace.description === undefined ? {} : {description: namespace.description}),
-      tools: namespace.tools.map((path) => ({name: capabilityName(path), summary: summary(tools.get(path))})),
-    }))
+  return summarize(inventory, {budget: 0}).namespaces.map((namespace) => ({
+    name: namespace.name,
+    ...(namespace.description === undefined ? {} : {description: namespace.description}),
+    tools: namespace.tools.map((path) => ({name: capabilityName(path), summary: summary(tools.get(path))})),
+  }))
 }
 
 function summary(tool: Tool | undefined) {
