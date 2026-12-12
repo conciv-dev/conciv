@@ -60,9 +60,10 @@ export const motion = {
   'anim-fade-in': 'animate-fade-in animate-duration-120 animate-ease-out motion-reduce:animate-none',
   'anim-ripple':
     'animate-ripple animate-duration-1600 animate-ease-out animate-iteration-count-infinite motion-reduce:animate-none',
-  'anim-collapse-open': 'animate-collapse-open animate-duration-200 animate-ease-out motion-reduce:animate-none',
+  'anim-collapse-open':
+    'animate-collapse-open animate-duration-collapse-open animate-ease-out motion-reduce:animate-none',
   'anim-collapse-close':
-    'animate-collapse-close animate-duration-150 animate-ease-out animate-fill-mode-forwards motion-reduce:animate-none',
+    'animate-collapse-close animate-duration-collapse-close animate-ease-out animate-fill-mode-forwards motion-reduce:animate-none',
   'anim-presence-in': 'animate-presence-in animate-duration-180 animate-ease-expo motion-reduce:animate-none',
   'anim-presence-out':
     'animate-presence-out animate-duration-120 animate-ease-out animate-fill-mode-both motion-reduce:animate-none',

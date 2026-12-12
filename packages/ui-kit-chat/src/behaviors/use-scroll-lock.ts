@@ -2,7 +2,7 @@ import {createRoot, getOwner, type Accessor} from 'solid-js'
 import {makeTimer} from '@solid-primitives/timer'
 
 const SCROLLABLE_OVERFLOW = ['auto', 'scroll']
-const COLLAPSE_OPEN_MS = 200
+const COLLAPSE_OPEN_DURATION = '--duration-collapse-open'
 
 function findScrollableAncestor(element: HTMLElement): HTMLElement | null {
   let current: HTMLElement | null = element
@@ -53,7 +53,7 @@ export function useScrollLock(animatedElement: Accessor<HTMLElement | undefined>
           cleanup = null
           dispose()
         },
-        COLLAPSE_OPEN_MS,
+        Number.parseFloat(computed.getPropertyValue(COLLAPSE_OPEN_DURATION)),
         setTimeout,
       )
 

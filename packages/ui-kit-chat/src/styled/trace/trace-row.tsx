@@ -35,7 +35,7 @@ export const TRACE_META = `${TRACE_TEXT} color-faint`
 export const BLOCK = `flex flex-col gap-1 min-w-0 ${TRACE_CONTENT_INDENT} ${RAIL_RESET}`
 export const ROW_ITEM = 'relative list-none min-w-0'
 export const FOLD_STACK =
-  'flex flex-col gap-y-0 data-open:gap-y-1 transition-[gap] duration-150 ease-out data-open:duration-200 motion-reduce:transition-none min-w-0 w-full'
+  'flex flex-col gap-y-0 data-open:gap-y-1 transition-[gap] duration-collapse-close ease-out data-open:duration-collapse-open motion-reduce:transition-none min-w-0 w-full'
 const FOLD_SLOT = 'flex-none inline-flex w-3 justify-center'
 const FOLD_TURN = `${FOLD_SLOT} color-muted data-closed:-rotate-90 trans-fade-turn motion-reduce:transition-none`
 const FOLD = `${FOLD_TURN} opacity-0 group-hover/row:opacity-70 group-focus-visible/row:opacity-100 data-closed:opacity-70`

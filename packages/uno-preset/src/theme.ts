@@ -24,6 +24,11 @@ const ease = {
   expo: 'cubic-bezier(0.16, 1, 0.3, 1)',
 } satisfies Theme['ease']
 
+export const duration = {
+  'collapse-open': '200ms',
+  'collapse-close': '150ms',
+} satisfies Theme['duration']
+
 export const shadow = {
   sm: '0 2px 10px light-dark(rgba(15, 18, 24, 0.14), rgba(0, 0, 0, 0.5))',
   lg: '0 16px 44px light-dark(rgba(15, 18, 24, 0.18), rgba(0, 0, 0, 0.6))',
@@ -35,6 +40,7 @@ export const theme = {
   radius,
   font,
   ease,
+  duration,
   shadow,
   property,
   animation,
