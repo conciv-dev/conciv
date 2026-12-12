@@ -18,6 +18,7 @@ import {agentErrors, permissionErrors, toolErrors} from '@conciv/errors'
 import {EvlogError} from 'evlog'
 import {Cause, Deferred, Duration, Effect, Fiber, FiberSet, Option, Ref, Schema} from 'effect'
 import {Log} from '@internal/log'
+import {WIDGET_AGENT_NAMESPACE} from '../../codemode/catalog.js'
 
 const ASK_TIMEOUT = Duration.minutes(5)
 
@@ -25,7 +26,7 @@ const HEARD_LIMIT = 100
 
 const STOPPED_LIMIT = 16
 
-const options: Tool.Options = {namespace: 'agent', codemode: true}
+const options: Tool.Options = {namespace: WIDGET_AGENT_NAMESPACE, codemode: true}
 
 const HistoryInput = Schema.Union([
   Schema.Struct({op: Schema.optional(Schema.Literal('entries'))}),
@@ -406,7 +407,7 @@ export const Plugin = {
     yield* ctx.tool
       .transform((editor) => {
         editor.namespace({
-          name: 'agent',
+          name: WIDGET_AGENT_NAMESPACE,
           description:
             "The conciv widget's own components, as the person sees them: list them, act on them, find them, and read or undo what changed.",
         })
