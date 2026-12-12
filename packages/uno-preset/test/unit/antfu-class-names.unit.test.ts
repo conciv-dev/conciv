@@ -37,7 +37,7 @@ describe("antfu's class names", () => {
     expect(await cssFor('text-error')).not.toMatch(/var\(--chat-danger[),]/)
 
     const animation = (await generator.generate(new Set(['animate-chat-shake', 'animate-ease-expo']))).css
-    expect(animation).toContain('--radius-xl: 12px;')
+    expect(animation).not.toContain('--radius-xl:')
     expect(animation).toContain('.animate-ease-expo{animation-timing-function:var(--ease-expo);}')
     expect(animation.indexOf('.animate-ease-expo{')).toBeGreaterThan(animation.indexOf('.animate-chat-shake{'))
 

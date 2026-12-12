@@ -1,6 +1,6 @@
 import presetWind4, {type Theme} from '@unocss/preset-wind4'
 import {fileURLToPath} from 'node:url'
-import type {Preset, UserConfig} from 'unocss'
+import type {CSSEntry, Preset, UserConfig} from 'unocss'
 import {colors, colorShortcuts} from './colors.js'
 import {theme, variablePrefix} from './theme.js'
 import {fab} from './fab.js'
@@ -37,6 +37,10 @@ const animationEase: Preset<Theme> = {
   ],
 }
 
+function dropTokenVariable(entry: CSSEntry): void {
+  if (entry[1] === `var(${entry[0]})`) entry[1] = undefined
+}
+
 export interface PresetConcivOptions {
   readonly sheet?: 'app' | 'plugin'
   readonly blocklist?: boolean
@@ -49,7 +53,11 @@ export function presetConciv(options: PresetConcivOptions = {}): Preset<Theme> {
     name: '@internal/uno-preset',
 
     presets: [
-      presetWind4({preflights: {reset: false, theme: !plugin}, variablePrefix, dark: 'class'}),
+      presetWind4({
+        preflights: {reset: false, theme: plugin ? false : {mode: true, process: dropTokenVariable}},
+        variablePrefix,
+        dark: 'class',
+      }),
       typography,
       animationEase,
     ],

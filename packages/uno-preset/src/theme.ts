@@ -10,20 +10,16 @@ export {shadows} from './shadow.js'
 
 export const variablePrefix = 'unx-'
 
+function tokenVariables(prefix: string, keys: string[]): Record<string, string> {
+  return Object.fromEntries(keys.map((key) => [key, `var(--${prefix}-${key})`]))
+}
+
 export const theme = {
   colors,
-  radius: {xs: '3px', sm: '4px', md: '4px', lg: '8px', xl: '12px', pill: '999px'},
-  font: {
-    sans: "'Source Sans 3', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif",
-    mono: "'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace",
-    display: "'Archivo', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif",
-  },
-  ease: {
-    out: 'cubic-bezier(0.22, 1, 0.36, 1)',
-    'in-out': 'cubic-bezier(0.4, 0, 0.2, 1)',
-    expo: 'cubic-bezier(0.16, 1, 0.3, 1)',
-  },
-  shadow: {sm: 'var(--shadow-sm)', lg: 'var(--shadow-lg)'},
+  radius: tokenVariables('radius', ['xs', 'sm', 'md', 'lg', 'xl', 'pill']),
+  font: tokenVariables('font', ['sans', 'mono', 'display']),
+  ease: tokenVariables('ease', ['out', 'in-out', 'expo']),
+  shadow: tokenVariables('shadow', ['sm', 'lg']),
   animation,
   text,
   leading: lineHeight,
