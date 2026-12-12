@@ -4,7 +4,7 @@ import {createEventListener} from '@solid-primitives/event-listener'
 import {ReactiveMap} from '@solid-primitives/map'
 import {debounce, type Scheduled} from '@solid-primitives/scheduled'
 import * as zagTooltip from '@zag-js/tooltip'
-import {createMemo, createUniqueId, mergeProps, type Accessor, type ComponentProps} from 'solid-js'
+import {createMemo, createSelector, createUniqueId, mergeProps, type Accessor, type ComponentProps} from 'solid-js'
 import {createStore, type SetStoreFunction} from 'solid-js/store'
 import {useMachine, type ChangeDetails} from './agent/use-machine.js'
 import {prefersReducedMotion, sideFromPlacement, type PlacementSide} from './motion.js'
@@ -33,7 +33,11 @@ export type TooltipMachine = {
     leave: (key: string) => void
   }
   triggers: {add: (trigger: TooltipTrigger) => void; remove: (trigger: TooltipTrigger) => void}
-  active: {trigger: () => TooltipTrigger | null; member: () => TooltipMember | undefined}
+  active: {
+    trigger: () => TooltipTrigger | null
+    member: () => TooltipMember | undefined
+    isMember: (key: string) => boolean
+  }
 }
 
 type TooltipState = {
@@ -301,6 +305,7 @@ function closeOnEscape(machine: Machine, event: KeyboardEvent): void {
 }
 
 function exposeMachine(machine: Machine): TooltipMachine {
+  const isActiveMember = createSelector(() => activeTrigger(machine)?.key ?? null)
   return {
     api: machine.zag.api,
     entrance: () => machine.state.entrance,
@@ -321,7 +326,11 @@ function exposeMachine(machine: Machine): TooltipMachine {
       leave: (key) => leave(machine, key),
     },
     triggers: {add: (trigger) => addTrigger(machine, trigger), remove: (trigger) => removeTrigger(machine, trigger)},
-    active: {trigger: () => activeTrigger(machine), member: () => activeMember(machine)},
+    active: {
+      trigger: () => activeTrigger(machine),
+      member: () => activeMember(machine),
+      isMember: isActiveMember,
+    },
   }
 }
 

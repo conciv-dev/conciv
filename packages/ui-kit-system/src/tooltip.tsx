@@ -24,6 +24,7 @@ import {nativeFocusPart, type FocusArgument} from './native-focus.js'
 import {
   encodeTrigger,
   type TooltipApi,
+  type TooltipMember,
   type TooltipRootProps,
   type TooltipTrigger,
   type ZagTriggerProps,
@@ -34,7 +35,14 @@ type MemberScope = {provider: TooltipProviderValue; key: string}
 
 type MemberProps = {provider: TooltipProviderValue; rootProps: TooltipRootProps}
 
-type TriggerScope = MemberScope & {api: TooltipApi; shown: TooltipTrigger | undefined; value: string | undefined}
+type TriggerScope = MemberScope & {
+  member: TooltipMember | undefined
+  ownTrigger: TooltipTrigger | null
+  shown: TooltipTrigger | undefined
+  value: string | undefined
+}
+
+const HANDLER_NAME = /^on[A-Z]/
 
 const CONTENT_ROW = 'flex shrink-0 items-center w-max max-w-56 text-center'
 
@@ -79,43 +87,55 @@ function Member(props: MemberProps): JSX.Element {
 
 function scopeApi(scope: MemberScope): TooltipApi {
   const {provider, key} = scope
-  const api = provider.machine.api()
-  const active = provider.machine.active.trigger()
-  const ownTrigger = active?.key === key ? active : undefined
-  const shown = api.open ? ownTrigger : undefined
+  const {machine} = provider
+  const ownTrigger = machine.active.isMember(key) ? machine.active.trigger() : null
+  const shown = ownTrigger !== null && machine.api().open ? ownTrigger : undefined
+  const member = machine.members.find(key)
   return {
-    ...api,
+    ...untrack(machine.api),
     open: shown !== undefined,
     triggerValue: ownTrigger?.value ?? null,
     setOpen: (open) => {
-      if (open) provider.machine.show.member(key)
-      else if (ownTrigger !== undefined) api.setOpen(false)
+      if (open) machine.show.member(key)
+      else if (ownTrigger !== null) machine.api().setOpen(false)
     },
     setTriggerValue: (value) => {
-      if (shown !== undefined && value !== null) provider.machine.show.trigger({key, value})
+      if (shown !== undefined && value !== null) machine.show.trigger({key, value})
     },
-    getTriggerProps: (trigger) => scopeTriggerProps({...scope, api, shown, value: trigger?.value}),
+    getTriggerProps: (trigger) => scopeTriggerProps({...scope, member, ownTrigger, shown, value: trigger?.value}),
   }
 }
 
 function scopeTriggerProps(scope: TriggerScope): ZagTriggerProps {
-  const {api, provider, key, shown} = scope
-  const isShownHere = shown !== undefined && shown.value === scope.value
-  const zagProps = api.getTriggerProps({value: encodeTrigger({key, value: scope.value})})
+  const {provider, key, member, ownTrigger, shown, value} = scope
+  const isShownHere = shown !== undefined && shown.value === value
+  const readZagProps = () => provider.machine.api().getTriggerProps({value: encodeTrigger({key, value})})
+  const zagProps = untrack(readZagProps)
   const ownProps = {
-    ...zagProps,
-    'data-value': scope.value,
+    ...withLiveHandlers(zagProps, readZagProps),
+    'data-value': value,
+    'data-current': dataAttr(ownTrigger !== null && ownTrigger.value === value),
     'aria-describedby': isShownHere ? zagProps['aria-describedby'] : undefined,
     'data-state': isShownHere ? 'open' : 'closed',
     'data-expanded': dataAttr(isShownHere),
   }
-  const triggerProps = mergeProps(ownProps, provider.gestures.handlersFor({key, value: scope.value}))
-  const member = provider.machine.members.find(key)
+  const triggerProps = mergeProps(ownProps, provider.gestures.handlersFor({key, value}))
   return member === undefined || member.props.disabled ? withHandlersEmptied(triggerProps) : triggerProps
 }
 
+function withLiveHandlers(snapshot: ZagTriggerProps, readLive: () => ZagTriggerProps): ZagTriggerProps {
+  const handlerNames = Object.keys(snapshot).filter((name) => HANDLER_NAME.test(name))
+  const live = handlerNames.map((name) => [name, (event: Event) => callLiveHandler({props: readLive(), name, event})])
+  return {...snapshot, ...Object.fromEntries(live)}
+}
+
+function callLiveHandler(call: {props: ZagTriggerProps; name: string; event: Event}): void {
+  const handler: unknown = Object.entries(call.props).find(([name]) => name === call.name)?.[1]
+  if (typeof handler === 'function') handler(call.event)
+}
+
 function withHandlersEmptied(props: ZagTriggerProps): ZagTriggerProps {
-  const handlerKeys = Object.keys(props).filter((name) => /^on[A-Z]/.test(name))
+  const handlerKeys = Object.keys(props).filter((name) => HANDLER_NAME.test(name))
   return {...props, ...Object.fromEntries(handlerKeys.map((name) => [name, undefined]))}
 }
 
