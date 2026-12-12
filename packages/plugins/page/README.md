@@ -97,7 +97,9 @@ outside agent is offered a page tool, and they are gone again once the last tab 
 A page failure is the plugin's own error, a `[page.<code>]` message:
 
 - no tab open, or a `tabId` that names none: the platform's `tab.NONE_OPEN` / `tab.UNKNOWN`; a tab that went away
-  during the call: `[page.disconnected]`; a tab that does not answer in time: `[page.timeout]`.
+  during the call: `[page.disconnected]`; a tab that does not answer in time: `[page.timeout]`. Both name the tab
+  listing each agent has: `browser_tabs.list` in the widget, `list_tabs` or `conciv tools tabs` outside it
+  (`FIND_PAGE_TAB`, `machine.ts`).
 - a missing target: `[page.invalid-args] <the page's message>`. Input that fails the schema is the tool runtime's own
   failure in a chat turn or code mode (`Invalid arguments for tool "page_<name>":`, one `- <field>: <message>` line
   per failing field, the arguments provided, then `Update the arguments and call the tool again.`), and a user error
@@ -130,7 +132,9 @@ the descriptor), so a click that renames its button still reads `Clicked  button
   `session.prompt` hook adds it as an image file of the message (`grabs.ts:addPictures`).
 - `symbolicate` reads only files whose realpath is inside the project root, fetches source maps only from localhost,
   127.0.0.1 or ::1, skips node_modules results, and runs in the calling host fiber, so its fetch timeout is on the
-  engine's clock (`symbolicate.ts`). Queued page plays fork on the connection's context, so their reply timeouts are
+  engine's clock (`symbolicate.ts`). `page_console` records each entry's stack in the page (the console wrapper's
+  own frame dropped, `consoleEntry` in `operations.ts`) and answers its `source` through the same symbolicator, or
+  the first frame as served when no source map places it (`logged` in `tools.ts`). Queued page plays fork on the connection's context, so their reply timeouts are
   on the engine's clock too (`connection.ts`).
 - A field with `type=password` or an `autocomplete` containing `cc-`, `one-time-code`, `current-password` or
   `new-password` is read as `MASKED_VALUE` (`snapshot.ts:isSensitiveField`, `capture.ts` for captured attributes).

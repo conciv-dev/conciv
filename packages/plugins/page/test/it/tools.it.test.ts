@@ -259,12 +259,16 @@ describe('the page never answers what the agent asked', () => {
     expect(await ended).toBe('closed')
   })
 
-  it('a page call that outlasts the reply window comes back as a timeout', async ({createEngine}) => {
+  it('a page call that outlasts the reply window comes back as a timeout naming the tab listing each agent has', async ({
+    createEngine,
+  }) => {
     const engine = await createEngine({plugins: [['conciv.page', {pageReplyTimeoutMs: 1}]]}, {plugins: [page]})
     const {ended} = await openPage(engine)
 
     expect(await engine.session.tool('page_wait').failure({selector: '#never', state: 'visible'})).toMatchObject({
-      message: expect.stringContaining('[page.timeout] page.wait did not finish within 0.001 seconds'),
+      message: expect.stringContaining(
+        '[page.timeout] page_wait did not finish within 0.001 seconds; its outcome is unknown. Before you repeat a changing action, find its tab with browser_tabs.list (outside the conciv widget: list_tabs, or conciv tools tabs), and read the page with page_snapshot.',
+      ),
     })
     await engine.restart()
     expect(await ended).toBe('closed')

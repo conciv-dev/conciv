@@ -21,7 +21,7 @@ describe('the page plugin in the widget', () => {
   }
 
   describe('the agent works on a page that is open', () => {
-    test('the agent reads what the page logged and waits for a toast the user brings up, and the page requests and vitals reach the log store', async ({
+    test('the agent reads what the page logged, at the call site in the app that logged it, and waits for a toast the user brings up, and the page requests and vitals reach the log store', async ({
       createEngine,
     }) => {
       performance.clearResourceTimings()
@@ -51,7 +51,13 @@ describe('the page plugin in the widget', () => {
       expect(screen.getByText('Added to your cart')).toBeVisible()
       expect(await waited).toEqual({ok: true, state: 'visible'})
       expect(await engine.session.tool('page_console').call({})).toMatchObject({
-        entries: expect.arrayContaining([expect.objectContaining({level: 'info', text: 'Fern added to cart'})]),
+        entries: expect.arrayContaining([
+          expect.objectContaining({
+            level: 'info',
+            text: 'Fern added to cart',
+            source: expect.objectContaining({file: expect.stringContaining('page-logs.e2e.test.tsx')}),
+          }),
+        ]),
       })
 
       expect(
