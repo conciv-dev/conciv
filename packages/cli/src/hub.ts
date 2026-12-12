@@ -27,7 +27,13 @@ const HUB_TOOLS: readonly Tool[] = [
     name: 'list_tabs',
     description:
       "List the conciv browser tabs of the running app: the live pages running the conciv widget, on every conciv dev server on this machine, each with its project's instructions, and the servers this hub cannot reach with why. A page whose widget is not authorized on its dev server yet is listed with state unauthorized and authorize, what to ask the user to do; nothing can act in it until the user does.",
-    inputSchema: {type: 'object', properties: {tab: {type: 'string', description: 'List only this tab.'}}},
+    inputSchema: {
+      type: 'object',
+      properties: {
+        tab: {type: 'string', description: 'List only this tab.'},
+        closed: {type: 'boolean', description: 'Also list the 10 most recently closed tabs.'},
+      },
+    },
   },
   {
     name: 'execute_typescript',
@@ -63,7 +69,7 @@ const HUB_TOOLS: readonly Tool[] = [
 const HUB_INSTRUCTIONS =
   "Use these conciv tools to see and drive the running app: its live pages with the conciv widget (conciv browser tabs), and the conciv dev server's logs, runs and background jobs. Use them instead of the conciv CLI or a scripted browser. Order: call list_tabs first to find the tab; it also returns each project's instructions. Then call discover_tools with that tab for the typed signatures of the sandbox capabilities you need, and execute_typescript with that tab to run a script that calls them. A script that is still running comes back as a job; read it with wait_jobs. Pass tab on every call when more than one conciv dev server runs."
 
-const ArgumentsSchema = z.object({tab: BrowserTabId.optional()}).loose()
+const ArgumentsSchema = z.object({tab: BrowserTabId.optional(), closed: z.boolean().optional()}).loose()
 
 const CauseSchema = z.object({cause: z.unknown()})
 
@@ -143,13 +149,13 @@ export async function runHub(env: NodeJS.ProcessEnv, agent: InitHarnessId): Prom
     )
   }
 
-  async function listAllTabs(context: ServerContext) {
+  async function listAllTabs(closed: boolean | undefined, context: ServerContext) {
     const engines = await readEngines()
     if (engines.usable.length === 0 && engines.unreachable.length === 0)
       return failed(cliErrors.NO_ENGINE_RUNNING({home}).message)
     const answers = await Promise.all(
       engines.usable.map((engine) =>
-        readTabs(engine, {}, context).then(
+        readTabs(engine, {closed}, context).then(
           (answer) => {
             const read = readTabsAnswer(answer)
             if (read.tabs === null) return {tabs: [], failure: {root: engine.row.root, error: read.failure}}
@@ -232,7 +238,7 @@ export async function runHub(env: NodeJS.ProcessEnv, agent: InitHarnessId): Prom
       return failed(cliErrors.HUB_TOOL_UNKNOWN({name: params.name}).message)
     const args = ArgumentsSchema.safeParse(params.arguments ?? {})
     if (!args.success) return failed(cliErrors.HUB_TAB_INVALID().message)
-    if (params.name === 'list_tabs' && args.data.tab === undefined) return listAllTabs(context)
+    if (params.name === 'list_tabs' && args.data.tab === undefined) return listAllTabs(args.data.closed, context)
     return forward(params, args.data.tab, context)
   }
 

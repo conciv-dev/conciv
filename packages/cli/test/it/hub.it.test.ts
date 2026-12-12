@@ -379,6 +379,10 @@ describe('the hub', () => {
     expect(readText(await agent.callTool('list_tabs', {tab}))).toEqual({
       tabs: [expect.objectContaining({tab, state: 'closed'})],
     })
+    expect(readText(await agent.callTool('list_tabs', {closed: true}))).toEqual({
+      tabs: [expect.objectContaining({tab: SECOND_TAB}), expect.objectContaining({tab, state: 'closed'})],
+      unreachable: [],
+    })
 
     const otherServer = await createEngine({}, {home: engine.home})
     expect(otherServer.home).toBe(engine.home)
