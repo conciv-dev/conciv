@@ -18,6 +18,7 @@ const VIEWPORT = {width: 1280, height: 800}
 const WORKSPACE_DIST = /^(?!.*\/node_modules\/).*\/dist\/.*\.m?js$/
 const ISOLATED_HOME = fileURLToPath(new URL('./isolated-home.ts', import.meta.url))
 const UNIT_SETUP = fileURLToPath(new URL('./unit-setup.ts', import.meta.url))
+export const STORYBOOK_SETUP = fileURLToPath(new URL('./storybook-setup.ts', import.meta.url))
 
 const WORKSPACE_MANIFEST = 'pnpm-workspace.yaml'
 
@@ -59,6 +60,7 @@ function testDefaults(test: AuthorTest = {}): AuthorTest {
     testTimeout: TEST_TIMEOUT_MS,
     hookTimeout: HOOK_TIMEOUT_MS,
     expect: {poll: pollDefaults(test.expect)},
+    provide: {concivPollTimeoutMs: POLL_TIMEOUT_MS},
     maxWorkers: test.maxWorkers ?? workerCap(),
     globalSetup: [ISOLATED_HOME],
     env: {CONCIV_TEST: 'true'},

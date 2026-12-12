@@ -25,6 +25,7 @@
   },
   "dependencies": {
     "@conciv/errors": "workspace:*",
+    "@testing-library/dom": "^10.4.2",
     "@testing-library/jest-dom": "catalog:",
     "@vitest/browser-playwright": "catalog:",
     "js-yaml": "catalog:",

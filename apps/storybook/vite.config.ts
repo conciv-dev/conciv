@@ -3,7 +3,7 @@ import {defineConfig} from 'vitest/config'
 import {storybookTest} from '@storybook/addon-vitest/vitest-plugin'
 import {playwright} from '@vitest/browser-playwright'
 import {browserOptimizeDeps} from '@internal/vitest-config'
-import {concivTest} from '@internal/vitest-config/conciv-test'
+import {concivTest, STORYBOOK_SETUP} from '@internal/vitest-config/conciv-test'
 
 const STORY_THEMES = [
   {name: 'storybook-light', theme: 'light'},
@@ -26,6 +26,7 @@ export default defineConfig({
       test: {
         name,
         isolate: false,
+        setupFiles: [STORYBOOK_SETUP],
         browser: {
           enabled: true,
           headless: true,

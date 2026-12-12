@@ -6886,6 +6886,9 @@ importers:
       '@conciv/errors':
         specifier: workspace:*
         version: link:../errors
+      '@testing-library/dom':
+        specifier: ^10.4.2
+        version: 10.4.2
       '@testing-library/jest-dom':
         specifier: 'catalog:'
         version: 6.9.1
