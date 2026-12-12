@@ -20,7 +20,7 @@ import {
 } from 'solid-js'
 import {Portal} from 'solid-js/web'
 import {CapText} from './cap-text.js'
-import {nativeFocusPart} from './native-focus.js'
+import {nativeFocusPart, type FocusArgument} from './native-focus.js'
 import {
   encodeTrigger,
   type TooltipApi,
@@ -40,7 +40,7 @@ const CONTENT_ROW = 'flex shrink-0 items-center w-max max-w-56 text-center'
 
 const MemberContext = createContext<MemberScope>()
 
-const NativeTrigger = nativeFocusPart(Ark.Trigger, 'button')
+const NativeTrigger = nativeFocusPart(Ark.Trigger, 'button', (event) => !cameFromHiddenElement(event))
 
 function Root(props: TooltipRootProps): JSX.Element {
   return (
@@ -130,15 +130,17 @@ function Trigger(props: ComponentProps<typeof Ark.Trigger>): JSX.Element {
   return <NativeTrigger {...props} />
 }
 
+function cameFromHiddenElement(event: FocusArgument): boolean {
+  const view = event.currentTarget.ownerDocument.defaultView
+  const from = event.relatedTarget
+  return view !== null && from instanceof view.Element && !from.checkVisibility()
+}
+
 function registerTrigger(options: {member: MemberScope; value: string | undefined}): void {
   const {triggers} = options.member.provider.machine
   const trigger = {key: options.member.key, value: options.value}
   triggers.add(trigger)
   onCleanup(() => triggers.remove(trigger))
-}
-
-function Positioner(props: ComponentProps<typeof Ark.Positioner>): JSX.Element {
-  return <>{props.children}</>
 }
 
 function Content(props: ComponentProps<typeof Ark.Content>): JSX.Element {
@@ -157,20 +159,4 @@ function Content(props: ComponentProps<typeof Ark.Content>): JSX.Element {
   )
 }
 
-function Arrow(_props: ComponentProps<typeof Ark.Arrow>): JSX.Element {
-  return undefined
-}
-
-function ArrowTip(_props: ComponentProps<typeof Ark.ArrowTip>): JSX.Element {
-  return undefined
-}
-
-export const Tooltip = Object.assign({}, Ark, {
-  Provider: TooltipProvider,
-  Root,
-  Trigger,
-  Positioner,
-  Content,
-  Arrow,
-  ArrowTip,
-})
+export const Tooltip = {Root, Trigger, Content, Context: Ark.Context, Provider: TooltipProvider}

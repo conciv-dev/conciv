@@ -7,10 +7,10 @@ import Italic from 'lucide-solid/icons/italic'
 import Underline from 'lucide-solid/icons/underline'
 import Link from 'lucide-solid/icons/link'
 import Code from 'lucide-solid/icons/code'
-import {Tooltip} from './tooltip.js'
-import {TooltipIconButton} from './tooltip-icon-button.js'
+import {Button, buttonClass} from './button.js'
 import {EnvironmentProvider} from './environment.js'
-import {buttonClass} from './button.js'
+import {Kbd} from './kbd.js'
+import {Tooltip} from './tooltip.js'
 
 type ToolbarArgs = {openDelay: number; warmWindow: number}
 
@@ -26,9 +26,7 @@ export const Default: Story = {
       <>
         <Tooltip.Root openDelay={0} closeDelay={0}>
           <Tooltip.Trigger class="color-primary underline cursor-pointer">Reload</Tooltip.Trigger>
-          <Tooltip.Positioner>
-            <Tooltip.Content ref={setContent}>Regenerate this response</Tooltip.Content>
-          </Tooltip.Positioner>
+          <Tooltip.Content ref={setContent}>Regenerate this response</Tooltip.Content>
         </Tooltip.Root>
         <p>{content() ? 'Content ref attached' : 'Content ref missing'}</p>
       </>
@@ -43,6 +41,24 @@ export const Default: Story = {
   },
 }
 
+function FormatButton(props: {label: string; shortcut?: string; children: JSX.Element}): JSX.Element {
+  return (
+    <Tooltip.Root>
+      <Tooltip.Trigger
+        asChild={(triggerProps) => (
+          <Button {...triggerProps()} variant="ghost" size="icon" aria-label={props.label}>
+            {props.children}
+          </Button>
+        )}
+      />
+      <Tooltip.Content>
+        {props.label}
+        <Show when={props.shortcut}>{(shortcut) => <Kbd>{shortcut()}</Kbd>}</Show>
+      </Tooltip.Content>
+    </Tooltip.Root>
+  )
+}
+
 export const Toolbar: ToolbarStory = {
   args: {openDelay: 1200, warmWindow: 600},
   argTypes: {
@@ -52,21 +68,21 @@ export const Toolbar: ToolbarStory = {
   render: (args) => (
     <div role="toolbar" aria-label="Formatting" class="pt-12 flex gap-1">
       <Tooltip.Provider openDelay={args.openDelay} warmWindow={args.warmWindow}>
-        <TooltipIconButton tooltip="Strikethrough" shortcut="⌘⇧X">
+        <FormatButton label="Strikethrough" shortcut="⌘⇧X">
           <Strikethrough class="size-4" aria-hidden="true" />
-        </TooltipIconButton>
-        <TooltipIconButton tooltip="Italic" shortcut="⌘I">
+        </FormatButton>
+        <FormatButton label="Italic" shortcut="⌘I">
           <Italic class="size-4" aria-hidden="true" />
-        </TooltipIconButton>
-        <TooltipIconButton tooltip="Underline" shortcut="⌘U">
+        </FormatButton>
+        <FormatButton label="Underline" shortcut="⌘U">
           <Underline class="size-4" aria-hidden="true" />
-        </TooltipIconButton>
-        <TooltipIconButton tooltip="Insert link to another page" shortcut="⌘K">
+        </FormatButton>
+        <FormatButton label="Insert link to another page" shortcut="⌘K">
           <Link class="size-4" aria-hidden="true" />
-        </TooltipIconButton>
-        <TooltipIconButton tooltip="Code">
+        </FormatButton>
+        <FormatButton label="Code">
           <Code class="size-4" aria-hidden="true" />
-        </TooltipIconButton>
+        </FormatButton>
       </Tooltip.Provider>
     </div>
   ),
@@ -127,9 +143,7 @@ function SimpleTooltip(props: {name: string; tip: string; onOpenChange?: (detail
   return (
     <Tooltip.Root onOpenChange={props.onOpenChange}>
       <Tooltip.Trigger class={TRIGGER}>{props.name}</Tooltip.Trigger>
-      <Tooltip.Positioner>
-        <Tooltip.Content>{props.tip}</Tooltip.Content>
-      </Tooltip.Positioner>
+      <Tooltip.Content>{props.tip}</Tooltip.Content>
     </Tooltip.Root>
   )
 }
@@ -145,9 +159,7 @@ function OneTooltipDemo(): JSX.Element {
           <For each={EDIT}>{(item) => <SimpleTooltip {...item} onOpenChange={record(item.name)} />}</For>
           <Tooltip.Root disabled onOpenChange={record('Locked')}>
             <Tooltip.Trigger class={TRIGGER}>Locked</Tooltip.Trigger>
-            <Tooltip.Positioner>
-              <Tooltip.Content>Locked for editing</Tooltip.Content>
-            </Tooltip.Positioner>
+            <Tooltip.Content>Locked for editing</Tooltip.Content>
           </Tooltip.Root>
           <Tooltip.Root
             open={demo.pinned}
@@ -157,27 +169,21 @@ function OneTooltipDemo(): JSX.Element {
             }}
           >
             <Tooltip.Trigger class={TRIGGER}>Pinned</Tooltip.Trigger>
-            <Tooltip.Positioner>
-              <Tooltip.Content>Pinned by its owner</Tooltip.Content>
-            </Tooltip.Positioner>
+            <Tooltip.Content>Pinned by its owner</Tooltip.Content>
           </Tooltip.Root>
           <Show when={demo.dismissable}>
             <Tooltip.Root closeOnClick={false} onOpenChange={record('Dismiss')}>
               <Tooltip.Trigger class={TRIGGER} onClick={() => setDemo('dismissable', false)}>
                 Dismiss
               </Tooltip.Trigger>
-              <Tooltip.Positioner>
-                <Tooltip.Content>Removes this button</Tooltip.Content>
-              </Tooltip.Positioner>
+              <Tooltip.Content>Removes this button</Tooltip.Content>
             </Tooltip.Root>
           </Show>
           <Tooltip.Root closeOnClick={false}>
             <Tooltip.Trigger class={TRIGGER} onClick={() => setDemo('copied', true)}>
               Link
             </Tooltip.Trigger>
-            <Tooltip.Positioner>
-              <Tooltip.Content>{demo.copied ? 'Copied' : 'Copy link'}</Tooltip.Content>
-            </Tooltip.Positioner>
+            <Tooltip.Content>{demo.copied ? 'Copied' : 'Copy link'}</Tooltip.Content>
           </Tooltip.Root>
         </div>
         <Tooltip.Provider warmWindow={0}>

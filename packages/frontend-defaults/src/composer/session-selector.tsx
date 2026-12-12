@@ -1,4 +1,4 @@
-import {createMemo, createUniqueId, mapArray, Show, type JSX} from 'solid-js'
+import {createMemo, createUniqueId, mapArray, Show, type JSX, type ParentProps} from 'solid-js'
 import {createStore, reconcile} from 'solid-js/store'
 import {
   Button,
@@ -11,7 +11,6 @@ import {
   RelativeTime,
   Switch,
   Tooltip,
-  TooltipIconButton,
   TruncatedText,
   VirtualList,
 } from '@conciv/ui-kit-system'
@@ -360,22 +359,21 @@ export function SessionSelector(props: {
               <Combobox.Context>
                 {(api) => (
                   <Presence present={api().inputValue !== ''} lazyMount unmountOnExit class="flex shrink-0">
-                    <TooltipIconButton
-                      tooltip="Clear search"
-                      class={ACT}
-                      onClick={() => {
+                    <PickerAction
+                      label="Clear search"
+                      onPress={() => {
                         api().setInputValue('', 'clear-trigger')
                         api().focus()
                       }}
                     >
                       <X class="size-5 block" aria-hidden="true" />
-                    </TooltipIconButton>
+                    </PickerAction>
                   </Presence>
                 )}
               </Combobox.Context>
-              <TooltipIconButton tooltip="New session" class={ACT} onClick={() => props.onNewSession()}>
+              <PickerAction label="New session" onPress={() => props.onNewSession()}>
                 <Plus class="size-5 block" aria-hidden="true" />
-              </TooltipIconButton>
+              </PickerAction>
             </div>
             <Switch.Root
               class="px-optical-inset min-h-11"
@@ -509,6 +507,22 @@ function SessionSize(props: {sizeBytes: number | undefined}): JSX.Element {
   )
 }
 
+function PickerAction(props: ParentProps<{label: string; onPress: () => void}>): JSX.Element {
+  return (
+    <Tooltip.Root>
+      <Tooltip.Trigger
+        onClick={() => props.onPress()}
+        asChild={(triggerProps) => (
+          <Button {...triggerProps()} variant="ghost" size="icon-custom" class={ACT} aria-label={props.label}>
+            {props.children}
+          </Button>
+        )}
+      />
+      <Tooltip.Content>{props.label}</Tooltip.Content>
+    </Tooltip.Root>
+  )
+}
+
 function SessionOption(props: {session: PickerSession; suffix: string; copied: string}): JSX.Element {
   const labelId = createUniqueId()
   const excerptId = createUniqueId()
@@ -537,9 +551,7 @@ function SessionOption(props: {session: PickerSession; suffix: string; copied: s
             open
             positioning={{placement: 'top-end', flip: false, getAnchorElement: () => row.element ?? null}}
           >
-            <Tooltip.Positioner>
-              <Tooltip.Content>{copied()}</Tooltip.Content>
-            </Tooltip.Positioner>
+            <Tooltip.Content>{copied()}</Tooltip.Content>
           </Tooltip.Root>
         )}
       </Show>

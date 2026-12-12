@@ -6,7 +6,7 @@ import SquarePen from 'lucide-solid/icons/square-pen'
 import {GrabPicker} from '@conciv/frontend-plugin-api/grab'
 import {usePluginHost} from '@internal/frontend-app-api/plugin/host'
 import {useReportFailure} from '../shell/notice-context.js'
-import {Menu, TooltipIconButtonSlot} from '@conciv/ui-kit-system'
+import {buttonClass, Menu, Tooltip} from '@conciv/ui-kit-system'
 import Plug from 'lucide-solid/icons/plug'
 import {useHubConnections} from './hub-connections.js'
 
@@ -20,17 +20,22 @@ function ConnectAgentsMenu(props: {class: string}): JSX.Element {
       <Action.Action priority={10}>
         <Action.Inline>
           <Menu.Root ids={{trigger: triggerId}}>
-            <TooltipIconButtonSlot id={triggerId} tooltip={MENU_LABEL} class={props.class}>
-              {(triggerProps) => (
-                <Menu.Trigger
-                  asChild={(menuProps) => (
-                    <button {...triggerProps(menuProps())} aria-busy={hub.connecting().length > 0}>
-                      <Plug class="size-5 block" aria-hidden="true" />
-                    </button>
-                  )}
-                />
-              )}
-            </TooltipIconButtonSlot>
+            <Tooltip.Root ids={{trigger: triggerId}}>
+              <Tooltip.Trigger
+                class={buttonClass({variant: 'ghost', size: 'icon-custom', class: props.class})}
+                aria-label={MENU_LABEL}
+                asChild={(triggerProps) => (
+                  <Menu.Trigger
+                    asChild={(menuProps) => (
+                      <button {...triggerProps(menuProps())} aria-busy={hub.connecting().length > 0}>
+                        <Plug class="size-5 block" aria-hidden="true" />
+                      </button>
+                    )}
+                  />
+                )}
+              />
+              <Tooltip.Content>{MENU_LABEL}</Tooltip.Content>
+            </Tooltip.Root>
             <Menu.Positioner>
               <Menu.Content aria-label={MENU_LABEL}>
                 <For each={hub.installs()}>

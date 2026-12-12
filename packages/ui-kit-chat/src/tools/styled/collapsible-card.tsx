@@ -92,9 +92,7 @@ function CardTrigger(props: {
               </Tooltip.Trigger>
             )}
           />
-          <Tooltip.Positioner>
-            <Tooltip.Content>{tooltip()}</Tooltip.Content>
-          </Tooltip.Positioner>
+          <Tooltip.Content>{tooltip()}</Tooltip.Content>
         </Tooltip.Root>
       )}
     </Show>

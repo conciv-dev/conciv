@@ -10,7 +10,7 @@ import {
   ClipboardCopyButton,
   Collapsible,
   ScrollArea,
-  TooltipIconButton,
+  Tooltip,
   TruncatedText,
   type ClipboardCopyLabels,
 } from '@conciv/ui-kit-system'
@@ -158,17 +158,26 @@ function HeaderExpand(props: {clamp: Clamp; overflowLabel?: OverflowLabel}): JSX
 
 function CornerExpand(props: {clamp: Clamp}): JSX.Element {
   return (
-    <TooltipIconButton
-      tooltip={expandLabel(props.clamp, undefined)}
-      size="icon-xs"
-      class={ACTION_BUTTON}
-      aria-expanded={props.clamp.expanded()}
-      onClick={() => props.clamp.toggle()}
-    >
-      <Show when={props.clamp.expanded()} fallback={<ChevronsUpDown class={EXPAND_ICON} aria-hidden="true" />}>
-        <ChevronsDownUp class={EXPAND_ICON} aria-hidden="true" />
-      </Show>
-    </TooltipIconButton>
+    <Tooltip.Root>
+      <Tooltip.Trigger
+        onClick={() => props.clamp.toggle()}
+        asChild={(triggerProps) => (
+          <Button
+            {...triggerProps()}
+            variant="ghost"
+            size="icon-xs"
+            class={ACTION_BUTTON}
+            aria-label={expandLabel(props.clamp, undefined)}
+            aria-expanded={props.clamp.expanded()}
+          >
+            <Show when={props.clamp.expanded()} fallback={<ChevronsUpDown class={EXPAND_ICON} aria-hidden="true" />}>
+              <ChevronsDownUp class={EXPAND_ICON} aria-hidden="true" />
+            </Show>
+          </Button>
+        )}
+      />
+      <Tooltip.Content>{expandLabel(props.clamp, undefined)}</Tooltip.Content>
+    </Tooltip.Root>
   )
 }
 

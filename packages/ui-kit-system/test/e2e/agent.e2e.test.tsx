@@ -25,10 +25,10 @@ import {
   TagsInput,
   TextArea,
   TextField,
-  TooltipIconButton,
 } from '../../src/ui-kit-system.js'
 import {
   ClipboardToolbar,
+  CopyForm,
   mountInFrame,
   mountInShadow,
   mountWithAgent,
@@ -855,14 +855,7 @@ describe('buttons report how they were pressed', () => {
   test('the agent presses a tooltip submit button and its form submits, and the actions of an empty state by their names, and a press by mouse, keyboard, script, the agent or in a popped-out window reports its source, and a press whose action throws fails the agent step, and a tooltip group whose buttons leave while one shows its tooltip lets the page go on without it', async () => {
     const copies: string[] = []
     const marked = mountWithAgent(() => (
-      <form
-        onSubmit={(event) => {
-          event.preventDefault()
-          copies.push('submit')
-        }}
-      >
-        <TooltipIconButton tooltip="Copy" type="submit" onClick={() => copies.push('copy')} />
-      </form>
+      <CopyForm onCopy={() => copies.push('copy')} onSubmit={() => copies.push('submit')} />
     ))
     const copied = await marked.agent.act({steps: [{ref: 'Copy', action: 'press'}]})
     expect(copied.ok).toBe(true)

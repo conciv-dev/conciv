@@ -9,7 +9,7 @@ import {
   Loader,
   Toast,
   ToastGroup,
-  TooltipIconButton,
+  Tooltip,
   buttonClass,
   createToaster,
 } from '@conciv/ui-kit-system'
@@ -203,10 +203,24 @@ export function createNoticeStore(): NoticeStore {
                   )}
                 </Show>
                 <Toast.CloseTrigger
-                  asChild={(triggerProps) => (
-                    <TooltipIconButton tooltip="Dismiss" class={DISMISS} {...triggerProps()}>
-                      <X class="size-3.5 block" aria-hidden="true" />
-                    </TooltipIconButton>
+                  asChild={(closeProps) => (
+                    <Tooltip.Root ids={{trigger: closeProps().id}}>
+                      <Tooltip.Trigger
+                        {...closeProps()}
+                        asChild={(triggerProps) => (
+                          <Button
+                            {...triggerProps()}
+                            variant="ghost"
+                            size="icon-custom"
+                            class={DISMISS}
+                            aria-label="Dismiss"
+                          >
+                            <X class="size-3.5 block" aria-hidden="true" />
+                          </Button>
+                        )}
+                      />
+                      <Tooltip.Content>Dismiss</Tooltip.Content>
+                    </Tooltip.Root>
                   )}
                 />
               </div>

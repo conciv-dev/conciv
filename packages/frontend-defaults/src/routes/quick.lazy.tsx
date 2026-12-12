@@ -3,7 +3,7 @@ import {useQuery, useMutation} from '@conciv/client'
 import {createHotkeys, formatForDisplay} from '@tanstack/solid-hotkeys'
 import {makeEventListener} from '@solid-primitives/event-listener'
 import {For, Show, Suspense, createMemo, createUniqueId, on, onCleanup, onMount, type JSX} from 'solid-js'
-import {TooltipIconButton, TooltipIconButtonSlot, createResizable} from '@conciv/ui-kit-system'
+import {Button, buttonClass, createResizable, Kbd, Tooltip} from '@conciv/ui-kit-system'
 import ChevronUp from 'lucide-solid/icons/chevron-up'
 import Columns2 from 'lucide-solid/icons/columns-2'
 import PictureInPicture2 from 'lucide-solid/icons/picture-in-picture-2'
@@ -26,6 +26,8 @@ import {PluginSession} from '../shell/plugin-surfaces.js'
 
 const CLOSE =
   'bg-transparent border-none color-muted text-chat-xl leading-inherit cursor-pointer inline-flex items-center justify-center size-8 rounded-chat-surface-sm trans-color-bg hover:color-base hover:bg-active'
+
+const HEADER_LINK = buttonClass({variant: 'ghost', size: 'icon-custom', class: CLOSE})
 
 const PANE_ACTION = 'color-faint text-xs leading-3.5 pad-optical-1.75 svg:icon-line'
 
@@ -70,13 +72,18 @@ function createGutterDrag(): (e: PointerEvent) => void {
 function PopOutLink(props: {sessionId: string}): JSX.Element {
   const popOut = usePopOut(() => props.sessionId)
   return (
-    <TooltipIconButtonSlot tooltip="Pop out to a window" class={CLOSE}>
-      {(triggerProps) => (
-        <Link {...popOut.link()} {...triggerProps({onClick: popOut.click})}>
-          <PictureInPicture2 class="size-5 block" aria-hidden="true" />
-        </Link>
-      )}
-    </TooltipIconButtonSlot>
+    <Tooltip.Root>
+      <Tooltip.Trigger
+        class={HEADER_LINK}
+        aria-label="Pop out to a window"
+        asChild={(triggerProps) => (
+          <Link {...popOut.link()} {...triggerProps({onClick: popOut.click})}>
+            <PictureInPicture2 class="size-5 block" aria-hidden="true" />
+          </Link>
+        )}
+      />
+      <Tooltip.Content>Pop out to a window</Tooltip.Content>
+    </Tooltip.Root>
   )
 }
 
@@ -99,17 +106,64 @@ function QuickTerminalHeader(props: {
       </span>
       <span class="flex-1" />
       <Show when={props.focusedPane}>{(sessionId) => <PopOutLink sessionId={sessionId()} />}</Show>
-      <TooltipIconButton tooltip="Split pane" shortcut={props.splitShortcut} class={CLOSE} onClick={props.onSplit}>
-        <Columns2 class="size-5 block" aria-hidden="true" />
-      </TooltipIconButton>
-      <TooltipIconButtonSlot tooltip="Close quick terminal" class={CLOSE}>
-        {(triggerProps) => (
+      <SplitPaneButton shortcut={props.splitShortcut} onSplit={props.onSplit} />
+      <CloseQuickTerminalLink exit={props.exit} />
+    </header>
+  )
+}
+
+function SplitPaneButton(props: {shortcut: string | undefined; onSplit: () => void}): JSX.Element {
+  return (
+    <Tooltip.Root>
+      <Tooltip.Trigger
+        onClick={props.onSplit}
+        asChild={(triggerProps) => (
+          <Button {...triggerProps()} variant="ghost" size="icon-custom" class={CLOSE} aria-label="Split pane">
+            <Columns2 class="size-5 block" aria-hidden="true" />
+          </Button>
+        )}
+      />
+      <Tooltip.Content>
+        Split pane
+        <Show when={props.shortcut}>{(shortcut) => <Kbd>{shortcut()}</Kbd>}</Show>
+      </Tooltip.Content>
+    </Tooltip.Root>
+  )
+}
+
+function CloseQuickTerminalLink(props: {exit: ReturnType<typeof quickExitOptions>}): JSX.Element {
+  return (
+    <Tooltip.Root>
+      <Tooltip.Trigger
+        class={HEADER_LINK}
+        aria-label="Close quick terminal"
+        asChild={(triggerProps) => (
           <Link {...props.exit} {...triggerProps()}>
             <ChevronUp class="size-1em block" aria-hidden="true" />
           </Link>
         )}
-      </TooltipIconButtonSlot>
-    </header>
+      />
+      <Tooltip.Content>Close quick terminal</Tooltip.Content>
+    </Tooltip.Root>
+  )
+}
+
+function ClosePaneButton(props: {onClose: () => void}): JSX.Element {
+  return (
+    <Tooltip.Root>
+      <Tooltip.Trigger
+        onClick={(event) => {
+          event.stopPropagation()
+          props.onClose()
+        }}
+        asChild={(triggerProps) => (
+          <Button {...triggerProps()} variant="ghost" size="icon-custom" class={PANE_ACTION} aria-label="Close pane">
+            <X size={14} aria-hidden="true" />
+          </Button>
+        )}
+      />
+      <Tooltip.Content>Close pane</Tooltip.Content>
+    </Tooltip.Root>
   )
 }
 
@@ -289,16 +343,7 @@ function QuickLayer(): JSX.Element {
                       </Suspense>
                       <span class="flex-1" />
                       <RefreshButton class={PANE_ACTION} />
-                      <TooltipIconButton
-                        tooltip="Close pane"
-                        class={PANE_ACTION}
-                        onClick={(e) => {
-                          e.stopPropagation()
-                          closePane(index())
-                        }}
-                      >
-                        <X size={14} aria-hidden="true" />
-                      </TooltipIconButton>
+                      <ClosePaneButton onClose={() => closePane(index())} />
                     </div>
                     <Show when={{sessionId: id, generation: generation()}} keyed>
                       {(paneKey) => <ChatPane sessionId={paneKey.sessionId} />}

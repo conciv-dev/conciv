@@ -184,9 +184,7 @@ export function ShellFab(props: {
                 )}
               </Show>
             </Tooltip.Trigger>
-            <Tooltip.Positioner>
-              <Tooltip.Content>{fabLabel(props.open(), null)}</Tooltip.Content>
-            </Tooltip.Positioner>
+            <Tooltip.Content>{fabLabel(props.open(), null)}</Tooltip.Content>
           </Tooltip.Root>
         )
       }}

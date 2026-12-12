@@ -1,5 +1,5 @@
 import {For, Show, type JSX} from 'solid-js'
-import {Progress, TooltipIconButton} from '@conciv/ui-kit-system'
+import {Button, Progress, Tooltip} from '@conciv/ui-kit-system'
 import {HoverCard} from '@conciv/ui-kit-chat'
 import Plug from 'lucide-solid/icons/plug'
 import {Clawd} from './clawd/clawd.js'
@@ -63,16 +63,27 @@ function AgentButton(props: {
   activity: AgentActivity | undefined
   onDisconnect: () => void
 }): JSX.Element {
+  const label = () => (props.activity ? `Stop ${props.name}` : `Disconnect ${props.name}`)
   return (
-    <TooltipIconButton
-      tooltip={props.activity ? `Stop ${props.name}` : `Disconnect ${props.name}`}
-      class={`${DISCONNECT} group`}
-      data-acting={props.activity ? '' : undefined}
-      onClick={() => (props.activity ? props.activity.stop() : props.onDisconnect())}
-    >
-      <span class={BAR_A} aria-hidden="true" />
-      <span class={BAR_B} aria-hidden="true" />
-    </TooltipIconButton>
+    <Tooltip.Root>
+      <Tooltip.Trigger
+        onClick={() => (props.activity ? props.activity.stop() : props.onDisconnect())}
+        asChild={(triggerProps) => (
+          <Button
+            {...triggerProps()}
+            variant="ghost"
+            size="icon-custom"
+            class={`${DISCONNECT} group`}
+            aria-label={label()}
+            data-acting={props.activity ? '' : undefined}
+          >
+            <span class={BAR_A} aria-hidden="true" />
+            <span class={BAR_B} aria-hidden="true" />
+          </Button>
+        )}
+      />
+      <Tooltip.Content>{label()}</Tooltip.Content>
+    </Tooltip.Root>
   )
 }
 

@@ -28,12 +28,6 @@ export {Progress} from './progress.js'
 export {Loader, type LoaderSize} from './loader.js'
 export {Tooltip} from './tooltip.js'
 export {createClipCheck, TruncatedText, type ClipCheck, type TruncatedTextProps} from './truncated-text.js'
-export {
-  TooltipIconButton,
-  TooltipIconButtonSlot,
-  type TooltipIconButtonProps,
-  type TooltipIconButtonSlotProps,
-} from './tooltip-icon-button.js'
 export {Highlight} from './highlight.js'
 export {useFormatHotkey, useHotkeys} from './hotkeys.js'
 export {Kbd} from './kbd.js'

@@ -1,5 +1,5 @@
 import {Show, splitProps, type JSX} from 'solid-js'
-import {TooltipIconButton} from '@conciv/ui-kit-system'
+import {Button, Tooltip} from '@conciv/ui-kit-system'
 import Maximize2 from 'lucide-solid/icons/maximize-2'
 import {TraceClamp, type TraceClampSize} from './clamp.js'
 import {
@@ -81,14 +81,23 @@ export function TraceOutputBlock(props: {
   const openAction = (): JSX.Element => (
     <Show when={local.onOpen}>
       {(onOpen) => (
-        <TooltipIconButton
-          tooltip={local.openLabel ?? 'Open'}
-          size="icon-xs"
-          class={ACTION_BUTTON}
-          onClick={() => onOpen()()}
-        >
-          <Maximize2 class="size-3.5" aria-hidden="true" />
-        </TooltipIconButton>
+        <Tooltip.Root>
+          <Tooltip.Trigger
+            onClick={() => onOpen()()}
+            asChild={(triggerProps) => (
+              <Button
+                {...triggerProps()}
+                variant="ghost"
+                size="icon-xs"
+                class={ACTION_BUTTON}
+                aria-label={local.openLabel ?? 'Open'}
+              >
+                <Maximize2 class="size-3.5" aria-hidden="true" />
+              </Button>
+            )}
+          />
+          <Tooltip.Content>{local.openLabel ?? 'Open'}</Tooltip.Content>
+        </Tooltip.Root>
       )}
     </Show>
   )

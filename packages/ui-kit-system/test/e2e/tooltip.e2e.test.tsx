@@ -22,9 +22,7 @@ describe('the one tooltip waits when cold and not when warm', () => {
     return (
       <Tooltip.Root closeOnClick={props.onClick === undefined}>
         <Tooltip.Trigger onClick={() => props.onClick?.()}>{props.name}</Tooltip.Trigger>
-        <Tooltip.Positioner>
-          <Tooltip.Content>{`${props.name} the selection`}</Tooltip.Content>
-        </Tooltip.Positioner>
+        <Tooltip.Content>{`${props.name} the selection`}</Tooltip.Content>
       </Tooltip.Root>
     )
   }
@@ -101,9 +99,7 @@ describe('the one tooltip waits when cold and not when warm', () => {
             <Show when={mail.archivable}>
               <Tooltip.Trigger value="archive">Archive</Tooltip.Trigger>
             </Show>
-            <Tooltip.Positioner>
-              <Tooltip.Content>Mail actions</Tooltip.Content>
-            </Tooltip.Positioner>
+            <Tooltip.Content>Mail actions</Tooltip.Content>
           </Tooltip.Root>
         </div>
       </EnvironmentProvider>

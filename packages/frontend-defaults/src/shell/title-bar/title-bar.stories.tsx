@@ -8,7 +8,7 @@ import type {ChatMessage} from '@conciv/types/chat-message-types'
 import {storyErrors} from '@conciv/errors'
 import {ChatProvider, Thread, useThreadViewport, VIRTUALIZE_THRESHOLD} from '@conciv/ui-kit-chat'
 import {storyConnection} from '@internal/test-utils'
-import {Popover, StatusDot, TooltipIconButton} from '@conciv/ui-kit-system'
+import {Button, Popover, StatusDot, Tooltip} from '@conciv/ui-kit-system'
 import ArrowLeft from 'lucide-solid/icons/arrow-left'
 import MessagesSquare from 'lucide-solid/icons/messages-square'
 import Plus from 'lucide-solid/icons/plus'
@@ -42,6 +42,24 @@ const SWEEP_TO = 560
 const SWEEP_STEP = 2
 const MAX_JUMP = 3
 
+type BarButtonProps = ParentProps<{label: string; own: JSX.ButtonHTMLAttributes<HTMLButtonElement>}>
+
+function BarButton(props: BarButtonProps): JSX.Element {
+  return (
+    <Tooltip.Root ids={{trigger: props.own.id}} positioning={{placement: 'bottom'}}>
+      <Tooltip.Trigger
+        {...props.own}
+        asChild={(triggerProps) => (
+          <Button {...triggerProps()} variant="ghost" size="icon-custom" aria-label={props.label}>
+            {props.children}
+          </Button>
+        )}
+      />
+      <Tooltip.Content>{props.label}</Tooltip.Content>
+    </Tooltip.Root>
+  )
+}
+
 function ConnectionCard(props: {items: readonly TitlebarItem[]}): JSX.Element {
   const titleBar = useTitleBar()
   return (
@@ -57,9 +75,9 @@ function ConnectionCard(props: {items: readonly TitlebarItem[]}): JSX.Element {
         asChild={(fadeProps) => (
           <Popover.Trigger
             asChild={(triggerProps) => (
-              <TooltipIconButton {...triggerProps(fadeProps({class: DOT}))} tooltip="Connection" side="bottom">
+              <BarButton label="Connection" own={triggerProps(fadeProps({class: DOT}))}>
                 <StatusDot tone="success" />
-              </TooltipIconButton>
+              </BarButton>
             )}
           />
         )}
@@ -86,16 +104,16 @@ function Row(props: ParentProps<RowData>): JSX.Element {
           <TitleBar.Fade
             asChild={(fadeProps) => (
               <span {...fadeProps({class: LIGHTS})}>
-                <TooltipIconButton tooltip="Close chat" side="bottom" class={`${LIGHT} !bg-error`} />
-                <TooltipIconButton tooltip="Pop out" side="bottom" class={`${LIGHT} !bg-warning`} />
+                <BarButton label="Close chat" own={{class: `${LIGHT} !bg-error`}} />
+                <BarButton label="Pop out" own={{class: `${LIGHT} !bg-warning`}} />
               </span>
             )}
           />
           <TitleBar.Fade
             asChild={(fadeProps) => (
-              <TooltipIconButton {...fadeProps({class: ROW_BUTTON})} tooltip="Back" side="bottom">
+              <BarButton label="Back" own={fadeProps({class: ROW_BUTTON})}>
                 <ArrowLeft class={ROW_ICON} strokeWidth={1.75} aria-hidden="true" />
-              </TooltipIconButton>
+              </BarButton>
             )}
           />
         </TitleBar.Start>
@@ -105,9 +123,9 @@ function Row(props: ParentProps<RowData>): JSX.Element {
             <TitleBar.Keep asChild={(keepProps) => <span {...keepProps({class: NAME})}>{PAGE}</span>} />
             <TitleBar.Fade
               asChild={(fadeProps) => (
-                <TooltipIconButton {...fadeProps({class: BAR_ICON})} tooltip="Reload" side="bottom">
+                <BarButton label="Reload" own={fadeProps({class: BAR_ICON})}>
                   <RotateCw class={ROW_ICON} strokeWidth={1.75} aria-hidden="true" />
-                </TooltipIconButton>
+                </BarButton>
               )}
             />
           </div>
@@ -115,16 +133,16 @@ function Row(props: ParentProps<RowData>): JSX.Element {
         <TitleBar.End>
           <TitleBar.Fade
             asChild={(fadeProps) => (
-              <TooltipIconButton {...fadeProps({class: ROW_BUTTON})} tooltip="New session" side="bottom">
+              <BarButton label="New session" own={fadeProps({class: ROW_BUTTON})}>
                 <Plus class={ROW_ICON} strokeWidth={1.75} aria-hidden="true" />
-              </TooltipIconButton>
+              </BarButton>
             )}
           />
           <TitleBar.Fade
             asChild={(fadeProps) => (
-              <TooltipIconButton {...fadeProps({class: ROW_BUTTON})} tooltip="Session options" side="bottom">
+              <BarButton label="Session options" own={fadeProps({class: ROW_BUTTON})}>
                 <MessagesSquare class={ROW_ICON} strokeWidth={1.75} aria-hidden="true" />
-              </TooltipIconButton>
+              </BarButton>
             )}
           />
         </TitleBar.End>

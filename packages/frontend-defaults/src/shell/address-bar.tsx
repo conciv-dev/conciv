@@ -8,6 +8,7 @@ import {useMutation, useQuery} from '@conciv/client'
 import {
   Combobox,
   createListCollection,
+  Button,
   Popover,
   StatusDot,
   type StatusDotTone,
@@ -15,7 +16,7 @@ import {
   LIST_PANEL,
   LIST_PANEL_GROUP_LABEL,
   LIST_PANEL_ITEM,
-  TooltipIconButton,
+  Tooltip,
   prefersReducedMotion,
 } from '@conciv/ui-kit-system'
 import {useEngineReachability} from '../app/reachability.js'
@@ -51,7 +52,7 @@ const SHOWN_TEXT = 'flex items-center min-w-0 overflow-hidden whitespace-nowrap 
 const PATH = 'shrink-0 color-faint'
 const HERE = 'min-w-0 truncate color-base font-medium'
 const SITE =
-  'inline-flex items-center justify-center titlebar-dot shrink-0 rounded-chat-sm bg-transparent border border-transparent cursor-pointer trans-chip hover:bg-active aria-expanded:bg-active'
+  'focus-ring rounded-chat-surface-md inline-flex items-center justify-center titlebar-dot shrink-0 rounded-chat-sm bg-transparent border border-transparent cursor-pointer trans-chip hover:bg-active aria-expanded:bg-active'
 const INFO = 'p-1.5 w-80 flex flex-col'
 const INFO_ROW = 'flex items-baseline gap-3 px-2.5 py-2'
 const INFO_STACK = 'flex-1 min-w-0 flex flex-col gap-1'
@@ -116,13 +117,21 @@ function SiteInfo(
       <TitleBar.Fade
         asChild={(fadeProps) => (
           <Popover.Trigger
-            asChild={(triggerProps) => (
-              <TooltipIconButton {...triggerProps(fadeProps({class: SITE}))} tooltip="Connection" side="bottom">
-                <StatusDot
-                  tone={readDotTone(reachability.online(), props.working)}
-                  pulse={reachability.online() && props.working}
+            asChild={(popoverProps) => (
+              <Tooltip.Root ids={{trigger: popoverProps().id}} positioning={{placement: 'bottom'}}>
+                <Tooltip.Trigger
+                  {...popoverProps(fadeProps({class: SITE}))}
+                  asChild={(triggerProps) => (
+                    <Button {...triggerProps()} variant="ghost" size="none" aria-label="Connection">
+                      <StatusDot
+                        tone={readDotTone(reachability.online(), props.working)}
+                        pulse={reachability.online() && props.working}
+                      />
+                    </Button>
+                  )}
                 />
-              </TooltipIconButton>
+                <Tooltip.Content>Connection</Tooltip.Content>
+              </Tooltip.Root>
             )}
           />
         )}
@@ -317,14 +326,18 @@ function BarAction(props: ParentProps<{tooltip: string; onClick: () => void}>): 
   return (
     <TitleBar.Fade
       asChild={(fadeProps) => (
-        <TooltipIconButton
-          {...fadeProps({class: BAR_ACTION})}
-          tooltip={props.tooltip}
-          side="bottom"
-          onClick={() => props.onClick()}
-        >
-          {props.children}
-        </TooltipIconButton>
+        <Tooltip.Root positioning={{placement: 'bottom'}}>
+          <Tooltip.Trigger
+            {...fadeProps({class: BAR_ACTION})}
+            onClick={() => props.onClick()}
+            asChild={(triggerProps) => (
+              <Button {...triggerProps()} variant="ghost" size="icon-custom" aria-label={props.tooltip}>
+                {props.children}
+              </Button>
+            )}
+          />
+          <Tooltip.Content>{props.tooltip}</Tooltip.Content>
+        </Tooltip.Root>
       )}
     />
   )

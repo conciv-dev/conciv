@@ -3,6 +3,7 @@ import {withThemeByClassName} from '@storybook/addon-themes'
 import {trackFocusVisible} from '@zag-js/focus-visible'
 import './storybook.css'
 import 'virtual:uno.css'
+import {EnvironmentProvider} from '@conciv/ui-kit-system'
 
 trackFocusVisible()
 
@@ -34,7 +35,9 @@ const preview: Preview = {
           'max-width': context.parameters.layout === 'fullscreen' ? undefined : '560px',
         }}
       >
-        <Story />
+        <EnvironmentProvider value={() => document}>
+          <Story />
+        </EnvironmentProvider>
       </div>
     ),
   ],

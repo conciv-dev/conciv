@@ -17,7 +17,7 @@ import {
 import TriangleAlert from 'lucide-solid/icons/triangle-alert'
 import X from 'lucide-solid/icons/x'
 import {Button, ButtonLabel} from './button.js'
-import {TooltipIconButton} from './tooltip-icon-button.js'
+import {Tooltip} from './tooltip.js'
 import {CAP_TEXT} from './cap-text.js'
 
 const ROW = 'flex items-center gap-2'
@@ -129,9 +129,17 @@ export function HotkeyRecorder(props: HotkeyRecorderProps): JSX.Element {
             <ButtonLabel id={recordTextId}>{local.value ? 'Change' : 'Record'}</ButtonLabel>
           </Button>
           <Show when={local.value}>
-            <TooltipIconButton tooltip="Clear shortcut" size="icon-sm" onClick={() => finish(null)}>
-              <X aria-hidden="true" />
-            </TooltipIconButton>
+            <Tooltip.Root>
+              <Tooltip.Trigger
+                onClick={() => finish(null)}
+                asChild={(triggerProps) => (
+                  <Button {...triggerProps()} variant="ghost" size="icon-sm" aria-label="Clear shortcut">
+                    <X aria-hidden="true" />
+                  </Button>
+                )}
+              />
+              <Tooltip.Content>Clear shortcut</Tooltip.Content>
+            </Tooltip.Root>
           </Show>
         </Show>
       </div>

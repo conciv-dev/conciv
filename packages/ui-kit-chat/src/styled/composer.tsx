@@ -1,7 +1,7 @@
 import {createMemo, Show, type Component, type JSX, children, type ParentProps} from 'solid-js'
 import {Dynamic} from 'solid-js/web'
 import Paperclip from 'lucide-solid/icons/paperclip'
-import {TooltipIconButtonSlot} from '@conciv/ui-kit-system'
+import {Tooltip} from '@conciv/ui-kit-system'
 import {button, useMachine} from '@conciv/ui-kit-system/agent'
 import {Composer as ComposerPrimitive} from '../primitives/composer/composer.js'
 import {useComposerContext} from '../primitives/composer/composer-context.js'
@@ -169,13 +169,17 @@ export function Composer(props: ComposerProps): JSX.Element {
           addAttachmentOnPaste={props.attachmentAdapter !== undefined}
         />
         <Show when={props.attachmentAdapter}>
-          <TooltipIconButtonSlot tooltip={ATTACHMENT_LABEL}>
-            {(triggerProps) => (
-              <ComposerPrimitive.AddAttachment {...triggerProps()} class={GHOST}>
-                <Paperclip size={16} aria-hidden="true" />
-              </ComposerPrimitive.AddAttachment>
-            )}
-          </TooltipIconButtonSlot>
+          <Tooltip.Root>
+            <Tooltip.Trigger
+              aria-label={ATTACHMENT_LABEL}
+              asChild={(triggerProps) => (
+                <ComposerPrimitive.AddAttachment {...triggerProps()} class={GHOST}>
+                  <Paperclip size={16} aria-hidden="true" />
+                </ComposerPrimitive.AddAttachment>
+              )}
+            />
+            <Tooltip.Content>{ATTACHMENT_LABEL}</Tooltip.Content>
+          </Tooltip.Root>
         </Show>
         <Slot>{props.children}</Slot>
         <Slot fallback={<TrailingControls />} class={BUSY}>

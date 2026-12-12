@@ -73,6 +73,7 @@ type RawZagEvent =
   | {type: 'pointer.move'; value: string}
   | {type: 'pointer.leave'}
   | {type: 'close'; replaces: 'open'}
+  | {type: 'close'; src: 'keydown.escape'}
 
 const SEPARATOR = ':'
 const CLOSE_DELAY = 80
@@ -80,6 +81,7 @@ const POSITIONING = {strategy: 'fixed', placement: 'top', gutter: 6} as const
 const HIDDEN_FROM_AGENT = {shown: () => false}
 const POINTER_LEAVE: RawZagEvent = {type: 'pointer.leave'}
 const CLOSE_WITHOUT_READING_DISPOSED_API: RawZagEvent = {type: 'close', replaces: 'open'}
+const ESCAPE_CLOSE: RawZagEvent = {type: 'close', src: 'keydown.escape'}
 const INITIAL_STATE: TooltipState = {
   encodedActiveTrigger: null,
   activeTriggerElement: null,
@@ -96,6 +98,12 @@ export function createTooltipMachine(options: TooltipMachineOptions): TooltipMac
     () => group.environment().getDocument(),
     'visibilitychange',
     () => closeOnHiddenPage(machine),
+  )
+  createEventListener(
+    () => group.environment().getDocument(),
+    'keydown',
+    (event) => closeOnEscape(machine, event),
+    {capture: true},
   )
   return exposeMachine(machine)
 }
@@ -258,8 +266,8 @@ function readGlide(machine: Machine, details: zagTooltip.TriggerValueChangeDetai
 }
 
 function isGlideCause(machine: Machine): boolean {
-  const isOpen = machine.state.announcedOpenKey !== null
-  return isOpen && readCause(machine).src !== 'trigger.focus' && !prefersReducedMotion()
+  const isAnnounced = machine.state.announcedOpenKey !== null
+  return isAnnounced && readCause(machine).src !== 'trigger.focus' && !prefersReducedMotion()
 }
 
 function announceHandOff(machine: Machine, {leaving, entering}: HandOff): void {
@@ -283,6 +291,13 @@ function close(machine: Machine): void {
 
 function closeOnHiddenPage(machine: Machine): void {
   if (machine.environment().getDocument().visibilityState === 'hidden') close(machine)
+}
+
+function closeOnEscape(machine: Machine, event: KeyboardEvent): void {
+  if (event.key !== 'Escape' || event.isComposing || !isOpen(machine)) return
+  if (activeMember(machine)?.props.closeOnEscape === false) return
+  event.stopPropagation()
+  sendRawZagEvent(machine, ESCAPE_CLOSE)
 }
 
 function exposeMachine(machine: Machine): TooltipMachine {
@@ -316,6 +331,10 @@ function readArming(machine: Machine): TooltipArming | null {
   if (element === null || delay === 0 || !isOpening(machine)) return null
   const placement = activeMember(machine)?.props.positioning?.placement ?? POSITIONING.placement
   return {element, delay, side: sideFromPlacement(placement)}
+}
+
+function isOpen(machine: Machine): boolean {
+  return machine.zag.service.state.matches('open')
 }
 
 function isOpening(machine: Machine): boolean {
