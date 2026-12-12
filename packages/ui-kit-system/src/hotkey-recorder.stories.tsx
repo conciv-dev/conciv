@@ -4,7 +4,7 @@ import {createStore} from 'solid-js/store'
 import {storyErrors} from '@conciv/errors'
 import {FieldShell} from './field-shell.js'
 import {HotkeyRecorder} from './hotkey-recorder.js'
-import {STORY_NOTE, STORY_STACK} from './story-classes.fixtures.js'
+import {STORY_NOTE, STORY_STACK} from './story.fixtures.js'
 
 const meta: Meta = {title: 'ui-kit-system/HotkeyRecorder'}
 export default meta

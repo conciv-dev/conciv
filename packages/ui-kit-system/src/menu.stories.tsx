@@ -7,6 +7,7 @@ import PictureInPicture2 from 'lucide-solid/icons/picture-in-picture-2'
 import type {Meta, StoryObj} from 'storybook-solidjs-vite'
 import {expect, within, userEvent, waitFor} from 'storybook/test'
 import {Menu} from './menu.js'
+import {STORY_TEXT_TRIGGER} from './story.fixtures.js'
 
 const meta: Meta = {title: 'ui-kit-system/Menu'}
 export default meta
@@ -18,7 +19,7 @@ export const Default: Story = {
     return (
       <div>
         <Menu.Root onSelect={(details) => setPicked(details.value)}>
-          <Menu.Trigger class="color-base underline cursor-pointer">Actions</Menu.Trigger>
+          <Menu.Trigger class={STORY_TEXT_TRIGGER}>Actions</Menu.Trigger>
           <Menu.Positioner>
             <Menu.Content>
               <Menu.Item value="rename">Rename</Menu.Item>
@@ -52,7 +53,7 @@ export const CheckableRows: Story = {
     const [state, setState] = createStore({place: 'float', grid: true, snap: false})
     return (
       <Menu.Root>
-        <Menu.Trigger class="color-base underline cursor-pointer">Layout</Menu.Trigger>
+        <Menu.Trigger class={STORY_TEXT_TRIGGER}>Layout</Menu.Trigger>
         <Menu.Positioner>
           <Menu.Content>
             <Menu.RadioItemGroup value={state.place} onValueChange={(details) => setState('place', details.value)}>

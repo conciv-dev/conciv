@@ -4,7 +4,7 @@ import {createStore} from 'solid-js/store'
 import {Checkbox} from './checkbox.js'
 import {CheckboxGroup} from './checkbox-group.js'
 import {FieldShell} from './field-shell.js'
-import {STORY_NOTE, STORY_STACK} from './story-classes.fixtures.js'
+import {STORY_NOTE, STORY_STACK} from './story.fixtures.js'
 
 const meta: Meta = {title: 'ui-kit-system/Checkbox'}
 export default meta

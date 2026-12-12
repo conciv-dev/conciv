@@ -4,7 +4,7 @@ import {createStore} from 'solid-js/store'
 import {Button} from './button.js'
 import {ComboboxSelect} from './combobox-select.js'
 import {FieldShell} from './field-shell.js'
-import {STORY_NOTE, STORY_STACK} from './story-classes.fixtures.js'
+import {STORY_NOTE, STORY_STACK} from './story.fixtures.js'
 
 const meta: Meta = {title: 'ui-kit-system/ComboboxSelect'}
 export default meta

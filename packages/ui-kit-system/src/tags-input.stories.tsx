@@ -2,7 +2,7 @@ import type {Meta, StoryObj} from 'storybook-solidjs-vite'
 import {expect, within, userEvent, waitFor} from 'storybook/test'
 import {createStore} from 'solid-js/store'
 import {FieldShell} from './field-shell.js'
-import {STORY_NOTE, STORY_STACK} from './story-classes.fixtures.js'
+import {STORY_NOTE, STORY_STACK} from './story.fixtures.js'
 import {TagsInput} from './tags-input.js'
 
 const meta: Meta = {title: 'ui-kit-system/TagsInput'}

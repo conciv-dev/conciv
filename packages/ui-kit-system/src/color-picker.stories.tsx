@@ -4,7 +4,7 @@ import {createStore} from 'solid-js/store'
 import {storyErrors} from '@conciv/errors'
 import {ColorPicker} from './color-picker.js'
 import {FieldShell} from './field-shell.js'
-import {STORY_NOTE, STORY_STACK} from './story-classes.fixtures.js'
+import {STORY_NOTE, STORY_STACK} from './story.fixtures.js'
 
 const meta: Meta = {title: 'ui-kit-system/ColorPicker'}
 export default meta

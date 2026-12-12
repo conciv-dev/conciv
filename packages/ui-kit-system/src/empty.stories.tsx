@@ -10,9 +10,11 @@ const meta: Meta = {title: 'ui-kit-system/Empty'}
 export default meta
 type Story = StoryObj
 
+const FRAME = 'flex flex-col h-80 w-120'
+
 export const IconWithActions: Story = {
   render: () => (
-    <div class="flex flex-col h-80 w-120">
+    <div class={FRAME}>
       <Empty.Root>
         <Empty.Header>
           <Empty.Media variant="icon">
@@ -43,7 +45,7 @@ export const IconWithActions: Story = {
 
 export const DefaultMedia: Story = {
   render: () => (
-    <div class="flex flex-col h-80 w-120">
+    <div class={FRAME}>
       <Empty.Root>
         <Empty.Header>
           <Empty.Media variant="default">
@@ -65,7 +67,7 @@ export const DefaultMedia: Story = {
 export const InChartFrame: Story = {
   render: () => (
     <div class="mx-auto max-w-120 w-full">
-      <Empty.Root class="border border-base rounded-lg border-dashed h-40">
+      <Empty.Root class="border border-base h-40">
         <Empty.Header>
           <Empty.Media variant="icon">
             <Sparkles />

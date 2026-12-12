@@ -4,12 +4,13 @@ import {For} from 'solid-js'
 import {createStore} from 'solid-js/store'
 import {Button} from './button.js'
 import {Dialog} from './dialog.js'
+import {MODAL_ACTIONS} from './modal-classes.js'
+import {STORY_NOTE} from './story.fixtures.js'
 
 const meta: Meta = {title: 'ui-kit-system/Dialog'}
 export default meta
 type Story = StoryObj
 
-const ACTIONS = 'flex items-center justify-end gap-1.5'
 const RELEASE_NOTES = Array.from(
   {length: 40},
   (_, index) => `Change ${index + 1}: the plugin host keeps each plugin's settings in its own store.`,
@@ -21,7 +22,7 @@ function PluginSettings() {
     <div class="flex flex-col gap-2 items-start">
       <Dialog.Root open={state.open} onOpenChange={(details) => setState('open', details.open)}>
         <Dialog.Trigger asChild={(triggerProps) => <Button {...triggerProps()}>Open plugin settings</Button>} />
-        <span class="text-xs color-muted">Saves: {state.saves}</span>
+        <span class={STORY_NOTE}>Saves: {state.saves}</span>
         <Dialog.Portal>
           <Dialog.Backdrop />
           <Dialog.Positioner>
@@ -35,7 +36,7 @@ function PluginSettings() {
                   Choose what the plugin may read from this project.
                 </Dialog.Description>
               </Dialog.Body>
-              <Dialog.Footer class={ACTIONS}>
+              <Dialog.Footer class={MODAL_ACTIONS}>
                 <Button variant="outline" onClick={() => setState('open', false)}>
                   Cancel
                 </Button>
@@ -75,7 +76,7 @@ function ReleaseNotes() {
                   <For each={RELEASE_NOTES}>{(note) => <li>{note}</li>}</For>
                 </ul>
               </Dialog.Body>
-              <Dialog.Footer class={ACTIONS}>
+              <Dialog.Footer class={MODAL_ACTIONS}>
                 <Button onClick={() => setState('open', false)}>Done</Button>
               </Dialog.Footer>
             </Dialog.Content>
@@ -106,7 +107,7 @@ function PluginRules() {
                   Add a rule
                 </Button>
               </Dialog.Body>
-              <Dialog.Footer class={ACTIONS}>
+              <Dialog.Footer class={MODAL_ACTIONS}>
                 <Dialog.Root open={state.second} onOpenChange={(details) => setState('second', details.open)}>
                   <Dialog.Trigger asChild={(triggerProps) => <Button {...triggerProps()}>Open rule details</Button>} />
                   <Dialog.Portal>
@@ -121,7 +122,7 @@ function PluginRules() {
                           <Dialog.Body>
                             <p class="m-0">A rule decides which files the plugin may read.</p>
                           </Dialog.Body>
-                          <Dialog.Footer class={ACTIONS}>
+                          <Dialog.Footer class={MODAL_ACTIONS}>
                             <Button onClick={() => setState('second', false)}>Done</Button>
                           </Dialog.Footer>
                         </Dialog.Content>
@@ -151,7 +152,7 @@ function ReadyMadeExample() {
         title="Connect a running session"
         dismissable
         footer={
-          <div class={ACTIONS}>
+          <div class={MODAL_ACTIONS}>
             <Button variant="outline" onClick={() => setState('open', false)}>
               Close
             </Button>

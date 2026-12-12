@@ -6,7 +6,7 @@ import Check from 'lucide-solid/icons/check'
 import ChevronDown from 'lucide-solid/icons/chevron-down'
 import {FieldShell} from './field-shell.js'
 import {createListCollection, Select} from './select.js'
-import {STORY_NOTE, STORY_STACK} from './story-classes.fixtures.js'
+import {STORY_NOTE, STORY_STACK} from './story.fixtures.js'
 
 const meta: Meta = {title: 'ui-kit-system/Select'}
 export default meta

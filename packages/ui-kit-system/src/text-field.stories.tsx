@@ -6,7 +6,7 @@ import X from 'lucide-solid/icons/x'
 import {Button} from './button.js'
 import {ClipboardCopyButton} from './clipboard-copy-button.js'
 import {FieldShell} from './field-shell.js'
-import {STORY_STACK} from './story-classes.fixtures.js'
+import {STORY_STACK} from './story.fixtures.js'
 import {TextArea, TextField} from './text-field.js'
 
 const meta: Meta = {title: 'ui-kit-system/TextField'}

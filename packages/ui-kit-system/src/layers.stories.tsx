@@ -6,6 +6,7 @@ import {Button} from './button.js'
 import {Dialog} from './dialog.js'
 import {Drawer} from './drawer.js'
 import {createListCollection, Select} from './select.js'
+import {isHitAtCentre} from './story.fixtures.js'
 import {Toast, createToaster, type ToasterInstance} from './toast.js'
 import {Tooltip} from './tooltip.js'
 
@@ -86,11 +87,6 @@ function OverModals() {
   )
 }
 
-function paintsOnTop(element: Element): boolean {
-  const {left, top, width, height} = element.getBoundingClientRect()
-  return element.contains(element.ownerDocument.elementFromPoint(left + width / 2, top + height / 2))
-}
-
 async function openEveryLayer(surface: HTMLElement, saved: string): Promise<void> {
   const page = within(surface.ownerDocument.body)
   const inside = within(surface)
@@ -101,7 +97,7 @@ async function openEveryLayer(surface: HTMLElement, saved: string): Promise<void
   await userEvent.hover(inside.getByRole('button', {name: 'Reload'}))
   const tooltip = await page.findByRole('tooltip', {name: 'Regenerate this response', hidden: true})
   await waitFor(() =>
-    expect({menu: paintsOnTop(menu), tooltip: paintsOnTop(tooltip), toast: paintsOnTop(toast)}).toEqual({
+    expect({menu: isHitAtCentre(menu), tooltip: isHitAtCentre(tooltip), toast: isHitAtCentre(toast)}).toEqual({
       menu: true,
       tooltip: true,
       toast: true,

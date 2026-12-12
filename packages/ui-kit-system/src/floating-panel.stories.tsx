@@ -9,6 +9,7 @@ import Minus from 'lucide-solid/icons/minus'
 import X from 'lucide-solid/icons/x'
 import {FloatingPanel, useFloatingPanel} from './floating-panel.js'
 import {LayerPortal} from './layer-portal.js'
+import {centreOn, isHitAtCentre} from './story.fixtures.js'
 
 const meta: Meta = {title: 'ui-kit-system/FloatingPanel'}
 export default meta
@@ -56,16 +57,6 @@ function Panel(props: {children?: JSX.Element}) {
 
 function Toggle() {
   return <FloatingPanel.Trigger>Toggle Panel</FloatingPanel.Trigger>
-}
-
-function centreOn(element: Element): {x: number; y: number} {
-  const {left, top, width, height} = element.getBoundingClientRect()
-  return {x: left + width / 2, y: top + height / 2}
-}
-
-function hitsAtCentre(element: Element): boolean {
-  const {x, y} = centreOn(element)
-  return element.contains(document.elementFromPoint(x, y))
 }
 
 function BasicExample() {
@@ -175,7 +166,7 @@ function PreviewUseExample() {
     <div class="flex h-120 w-full items-end justify-end relative">
       <section
         aria-label="Chat"
-        class="color-base p-4 border border-base rounded-xl bg-base flex flex-col gap-2 shadow-lg relative"
+        class="shadow-lg color-base p-4 border border-base rounded-xl bg-base flex flex-col gap-2 relative"
         style={{width: `${panel().size.width}px`, height: `${panel().size.height}px`}}
       >
         <p>
@@ -202,10 +193,10 @@ export const Basic: Story = {
     const minimize = within(panel).getByRole('button', {name: 'Minimize window'})
     await userEvent.click(minimize)
     const restore = await within(panel).findByRole('button', {name: 'Restore window'})
-    await expect(hitsAtCentre(minimize)).toBe(false)
+    await expect(isHitAtCentre(minimize)).toBe(false)
     await userEvent.click(restore)
-    await waitFor(() => expect(hitsAtCentre(minimize)).toBe(true))
-    await expect(hitsAtCentre(restore)).toBe(false)
+    await waitFor(() => expect(isHitAtCentre(minimize)).toBe(true))
+    await expect(isHitAtCentre(restore)).toBe(false)
     const shownAt = centreOn(panel)
     await userEvent.click(within(panel).getByRole('button', {name: 'Close Window'}))
     await waitFor(() => expect(page.queryByRole('dialog', {name: 'Floating Panel'})).toBeNull())

@@ -4,7 +4,7 @@ import {expect, within, userEvent, waitFor} from 'storybook/test'
 import {createStore} from 'solid-js/store'
 import {storyErrors} from '@conciv/errors'
 import {FieldShell} from './field-shell.js'
-import {STORY_STACK} from './story-classes.fixtures.js'
+import {STORY_STACK} from './story.fixtures.js'
 import {Switch} from './switch.js'
 
 const meta: Meta = {title: 'ui-kit-system/Switch'}

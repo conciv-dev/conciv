@@ -8,7 +8,7 @@ import {createStore} from 'solid-js/store'
 import {useFieldsetContext} from '@ark-ui/solid/fieldset'
 import {FieldShell} from './field-shell.js'
 import {SegmentGroup} from './segment-group.js'
-import {STORY_NOTE, STORY_STACK} from './story-classes.fixtures.js'
+import {STORY_NOTE, STORY_STACK} from './story.fixtures.js'
 
 const meta: Meta = {title: 'ui-kit-system/SegmentGroup'}
 export default meta

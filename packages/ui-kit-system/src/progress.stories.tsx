@@ -1,5 +1,6 @@
 import type {Meta, StoryObj} from 'storybook-solidjs-vite'
 import {Progress} from './progress.js'
+import {STORY_NOTE} from './story.fixtures.js'
 
 const meta: Meta<typeof Progress.Root> = {title: 'ui-kit-system/Progress', component: Progress.Root}
 export default meta
@@ -19,7 +20,7 @@ export const Circle: Story = {
 export const Bar: Story = {
   render: () => (
     <Progress.Root value={60} class="flex flex-col gap-1 w-64">
-      <Progress.Label class="text-xs color-muted">Uploading</Progress.Label>
+      <Progress.Label class={STORY_NOTE}>Uploading</Progress.Label>
       <Progress.Track class="rounded-pill bg-hover h-2 overflow-hidden">
         <Progress.Range class="bg-primary h-full" />
       </Progress.Track>

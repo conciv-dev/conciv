@@ -6,6 +6,7 @@ import Italic from 'lucide-solid/icons/italic'
 import Underline from 'lucide-solid/icons/underline'
 import Link from 'lucide-solid/icons/link'
 import Code from 'lucide-solid/icons/code'
+import {STORY_LINK_TRIGGER} from './story.fixtures.js'
 import {Tooltip} from './tooltip.js'
 import {TooltipIconButton} from './tooltip-icon-button.js'
 
@@ -22,7 +23,7 @@ export const Default: Story = {
     return (
       <>
         <Tooltip.Root openDelay={0} closeDelay={0}>
-          <Tooltip.Trigger class="color-primary underline cursor-pointer">Reload</Tooltip.Trigger>
+          <Tooltip.Trigger class={STORY_LINK_TRIGGER}>Reload</Tooltip.Trigger>
           <Tooltip.Positioner>
             <Tooltip.Content ref={setContent}>Regenerate this response</Tooltip.Content>
           </Tooltip.Positioner>

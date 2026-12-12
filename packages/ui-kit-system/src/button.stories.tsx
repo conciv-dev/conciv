@@ -42,7 +42,7 @@ export const Sizes: Story = {
         <Button size="sm" aria-label="Icon small">
           <X class="size-3.5" aria-hidden="true" />
         </Button>
-        <Button size="md" aria-label="Icon">
+        <Button size="md" aria-label="Icon medium">
           <X class="size-4" aria-hidden="true" />
         </Button>
         <Button size="lg" aria-label="Icon large">

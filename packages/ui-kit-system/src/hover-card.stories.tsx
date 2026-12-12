@@ -1,6 +1,7 @@
 import type {Meta, StoryObj} from 'storybook-solidjs-vite'
 import {expect, within, userEvent, waitFor} from 'storybook/test'
 import {HoverCard} from './hover-card.js'
+import {STORY_LINK_TRIGGER} from './story.fixtures.js'
 
 const meta: Meta<typeof HoverCard.Root> = {title: 'ui-kit-system/HoverCard', component: HoverCard.Root}
 export default meta
@@ -9,7 +10,7 @@ type Story = StoryObj<typeof HoverCard.Root>
 export const Default: Story = {
   render: () => (
     <HoverCard.Root>
-      <HoverCard.Trigger aria-label="Context usage" class="color-primary underline cursor-pointer">
+      <HoverCard.Trigger aria-label="Context usage" class={STORY_LINK_TRIGGER}>
         Hover me
       </HoverCard.Trigger>
       <HoverCard.Content aria-label="Context usage" role="group">

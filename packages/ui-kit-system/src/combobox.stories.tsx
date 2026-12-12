@@ -4,14 +4,13 @@ import {expect, within, userEvent, waitFor} from 'storybook/test'
 import {useFilter} from '@ark-ui/solid/locale'
 import {useListCollection} from '@ark-ui/solid/combobox'
 import {Combobox} from './combobox.js'
+import {LIST_OPTION, LIST_OPTIONS} from './popup-classes.js'
 
 const meta: Meta<typeof Combobox.Root> = {title: 'ui-kit-system/Combobox', component: Combobox.Root}
 export default meta
 type Story = StoryObj<typeof Combobox.Root>
 
-const CONTENT =
-  'p-1 border border-strong rounded-lg bg-base flex flex-col w-64 shadow-lg z-dropdown outline-none data-open:anim-fade-in'
-const ITEM = 'flex items-center gap-2 py-1.5 px-2 rounded-sm color-base cursor-pointer data-highlighted:bg-active'
+const ITEM = `${LIST_OPTION} color-base`
 
 function Demo() {
   const filterFn = useFilter({sensitivity: 'base'})
@@ -32,7 +31,7 @@ function Demo() {
         />
       </Combobox.Control>
       <Combobox.Positioner>
-        <Combobox.Content class={CONTENT}>
+        <Combobox.Content class={LIST_OPTIONS}>
           <For each={collection().items}>
             {(item) => (
               <Combobox.Item item={item} class={ITEM}>

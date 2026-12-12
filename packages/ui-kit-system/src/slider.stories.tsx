@@ -6,7 +6,7 @@ import {useFieldContext} from '@ark-ui/solid/field'
 import {FieldShell} from './field-shell.js'
 import {NumberInput} from './number-input.js'
 import {Slider} from './slider.js'
-import {STORY_STACK} from './story-classes.fixtures.js'
+import {STORY_STACK} from './story.fixtures.js'
 
 const meta: Meta = {title: 'ui-kit-system/Slider'}
 export default meta
@@ -102,7 +102,7 @@ function SliderWithInput(props: {
         </Slider.Control>
         <Show when={props.marks}>
           {(marks) => (
-            <Slider.MarkerGroup class="mx-[0.4375rem] h-3.5 relative" aria-hidden="true">
+            <Slider.MarkerGroup class="h-3.5 relative" aria-hidden="true">
               <For each={marks()}>
                 {(mark) => (
                   <Slider.Marker value={mark} class={MARKER}>

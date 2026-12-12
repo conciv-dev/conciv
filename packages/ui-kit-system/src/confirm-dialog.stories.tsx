@@ -3,6 +3,7 @@ import {expect, within, userEvent, waitFor} from 'storybook/test'
 import {createStore} from 'solid-js/store'
 import {Button} from './button.js'
 import {ConfirmDialog} from './confirm-dialog.js'
+import {STORY_NOTE} from './story.fixtures.js'
 
 const meta: Meta = {title: 'ui-kit-system/ConfirmDialog'}
 export default meta
@@ -15,7 +16,7 @@ function DeleteProject() {
       <Button variant="outline-danger" onClick={() => setState('open', true)}>
         Delete project
       </Button>
-      <span class="text-xs color-muted">Deletions: {state.deletions}</span>
+      <span class={STORY_NOTE}>Deletions: {state.deletions}</span>
       <ConfirmDialog
         open={state.open}
         onOpenChange={(open) => setState('open', open)}
