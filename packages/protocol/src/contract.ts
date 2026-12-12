@@ -24,6 +24,7 @@ import {INIT_HARNESS_IDS} from '@conciv/types/harness-types'
 import {engineContractErrors, errorStatuses} from './errors.js'
 import {DraftRowSchema, MarkerRowSchema, SessionHitSchema, SessionMetaSchema} from './rows.js'
 import {
+  BrowserTabId,
   BrowserTabOpen,
   BrowserTabList,
   BrowserTabsChange,
@@ -235,6 +236,7 @@ export const SOCKET_PAGE_HREF_MAX_LENGTH = 2_048
 export const SOCKET_PAGE_TITLE_MAX_LENGTH = 256
 
 export const SocketPageSchema = z.object({
+  tab: BrowserTabId,
   href: z.url({protocol: /^https?$/}).max(SOCKET_PAGE_HREF_MAX_LENGTH),
   title: z.string().max(SOCKET_PAGE_TITLE_MAX_LENGTH),
   opener: PageOpener,
@@ -403,7 +405,9 @@ export const contract = {
     trust: oc
       .input(z.object({token: z.string().max(ENGINE_TOKEN_MAX_LENGTH)}))
       .output(z.object({trusted: z.boolean()})),
-    exchange: oc.input(z.object({code: z.string().regex(LOGIN_CODE_PATTERN)})).output(ExchangeResultSchema),
+    exchange: oc
+      .input(z.object({code: z.string().regex(LOGIN_CODE_PATTERN), opener: PageOpener}))
+      .output(ExchangeResultSchema),
     requestCode: oc.input(z.object({reissue: z.boolean().optional()})).output(z.object({expiresAt: z.number()})),
     issueCode: oc
       .errors(engineContractErrors('FORBIDDEN'))

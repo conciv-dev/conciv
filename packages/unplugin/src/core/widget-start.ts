@@ -2,12 +2,13 @@
 import {readLogRedact} from '@conciv/types/config-types'
 import {consumeMagicLinkCode, watchMagicLinkCodes} from '@conciv/client/magic-link'
 import type {WidgetRpc} from '@conciv/app'
+import type {LinkCode} from '@conciv/protocol/magic-link'
 
 export function logWidgetFailure(error: unknown): void {
   reportError(error)
 }
 
-async function mountWidget(logRedact: boolean, loginCode: string | undefined): Promise<WidgetRpc | undefined> {
+async function mountWidget(logRedact: boolean, loginCode: LinkCode | undefined): Promise<WidgetRpc | undefined> {
   const {mountConciv} = await import('@conciv/app')
   return mountConciv({logRedact, loginCode})
 }
@@ -25,15 +26,15 @@ function documentReady(): Promise<void> {
   return new Promise((resolve) => document.addEventListener('DOMContentLoaded', () => resolve(), {once: true}))
 }
 
-export function mountWithSignInLinks(mount: (loginCode: string | undefined) => Promise<WidgetRpc | undefined>): void {
+export function mountWithSignInLinks(mount: (loginCode: LinkCode | undefined) => Promise<WidgetRpc | undefined>): void {
   const widget = Promise.resolve(consumeMagicLinkCode())
     .then(mount)
     .catch((error: unknown) => {
       logWidgetFailure(error)
       return undefined
     })
-  watchMagicLinkCodes((code) => {
-    widget.then((rpc) => rpc?.('engine').signIn({code})).catch(logWidgetFailure)
+  watchMagicLinkCodes((link) => {
+    widget.then((rpc) => rpc?.('engine').signIn(link)).catch(logWidgetFailure)
   })
 }
 

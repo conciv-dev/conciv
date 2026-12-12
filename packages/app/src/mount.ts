@@ -13,6 +13,7 @@ import type {
 } from '@conciv/protocol/widget'
 import type {ConcivSettingsInit} from '@conciv/types/config-types'
 import {WidgetId} from '@conciv/protocol/schema/browser-tab'
+import type {LinkCode} from '@conciv/protocol/magic-link'
 
 export type {ConcivSettingsInit} from '@conciv/types/config-types'
 export type {Engine, WidgetRpc} from '@conciv/protocol/widget'
@@ -32,7 +33,7 @@ export type ConcivInit = {
   apiBase?: string
   grabProvider?: GrabProvider
   engineToken?: () => Promise<string>
-  loginCode?: string
+  loginCode?: LinkCode
   /** @internal */
   engine?: Engine
   timings?: {

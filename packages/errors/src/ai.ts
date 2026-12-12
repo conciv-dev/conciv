@@ -36,6 +36,13 @@ export const aiErrors = /* @__PURE__ */ defineErrorCatalog('ai', {
     why: 'The tab closed, or it is open on another engine.',
     fix: 'Call list_tabs and pass the id of an open tab.',
   },
+  TAB_CLOSED: {
+    status: 404,
+    message: ({tab, closedAt}: {tab: string; closedAt: string}) =>
+      `tab ${tab} closed at ${closedAt}: its page was closed or left the app; call list_tabs and pass the id of an open tab`,
+    why: 'The browser tab closed; a reload or a session switch keeps its id, so it does not come back by itself.',
+    fix: 'Call list_tabs and pass the id of an open tab; wait_jobs with this tab still returns the jobs you started in it.',
+  },
   TAB_NOT_AUTHORIZED: {
     status: 403,
     message: ({tab, href, authorize}: {tab: string; href: string; authorize: string}) =>

@@ -14,10 +14,10 @@ envelope with a suggested fix.
 - The CLI carries no tool declarations of its own: `conciv tools` builds its commands from the running engine's
   registry catalog (`registry.catalog`), one group per tool-name prefix (`page_snapshot` is `page snapshot`) plus the
   fixed `tabs` command, which asks each live engine's own MCP `list_tabs` (`engine-read.ts`, the hub's loopback check
-  and answer parsing), so it prints the rows an agent reads, unauthorized pages included; every group verb calls `registry.invoke` (`tools.ts`), sending `CONCIV_SESSION_ID` (set by the engine for the chat agent's CLI process) as `agentSession`. With no engine running, `conciv tools ...`
+  and answer parsing), so it prints the rows an agent reads, unauthorized pages included; every group verb calls `registry.invoke` (`tools.ts`), sending `CONCIV_SESSION_ID` (set by the engine for the chat agent's CLI process) as `agentSession`. A verb whose input has `tabId` (an `inTab` tool) runs in a tab (`runInTab` in `request.ts`): the `--tab` one, else the one open tab of the project's engine (its `list_tabs`), with that tab as `tabId` unless the call names one; two or more open fail `cli.TAB_TO_PICK` listing them, none fails `cli.NO_TAB_OPEN` with the waiting pages' `authorize` steps or the `signIn` step of the empty list; the call is then an outside call, as with `--tab`. With no engine running, `conciv tools ...`
   (help included) fails with the `No conciv dev server` envelope.
-- Engine lookup (`engine-origin.ts`): with `--tab`, the live engine whose core tab list (`tabs.list`) has the tab open, else a user
-  failure naming the tab; otherwise `CONCIV_PORT`, `.conciv/server.json` in cwd or an ancestor, the most recently
+- Engine lookup (`engine-origin.ts`): with `--tab` (a `BrowserTabId`), the live engine whose `list_tabs` row for the tab is open
+  (visible or hidden), acting in the session that tab shows, else a user failure naming the tab; otherwise `CONCIV_PORT`, `.conciv/server.json` in cwd or an ancestor, the most recently
   registered live engine in the home db (`CONCIV_HOME`), then port 5173. The home db is checked with 300 ms
   (`PROBE_MS`), and engines that stayed silent are asked once more with `ENGINE_READ_MS` (2 s) before the CLI reports
   `<root> did not answer (<error>)` (`engine-read.ts`).

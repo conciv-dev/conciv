@@ -21,12 +21,14 @@ describe('login code', () => {
     const [first] = printed
     const wrong = String((Number(first) + 1) % 1_000_000).padStart(6, '0')
 
-    const tryWrong = () => browser.rpc.auth.exchange({code: wrong})
+    const tryWrong = () => browser.rpc.auth.exchange({code: wrong, opener: 'user'})
     expect(await tryWrong()).toEqual({refused: 'mismatch'})
     expect(await tryWrong()).toEqual({refused: 'mismatch'})
     expect(await tryWrong()).toEqual({refused: 'mismatch'})
     expect(await tryWrong()).toEqual({refused: 'mismatch'})
-    await expect(browser.rpc.auth.exchange({code: 'not a code'})).rejects.toMatchObject({code: 'BAD_REQUEST'})
+    await expect(browser.rpc.auth.exchange({code: 'not a code', opener: 'user'})).rejects.toMatchObject({
+      code: 'BAD_REQUEST',
+    })
     expect(printed).toHaveLength(1)
     expect(drained).toEqual([])
     const trusted = connect(engine)
@@ -43,7 +45,9 @@ describe('login code', () => {
     expect((await trusted.logs.query({text: printed[1] ?? '', limit: 10})).events).toEqual([])
     expect(drained).toContainEqual(expect.objectContaining({message: 'rpc auth.exchange'}))
     expect(JSON.stringify(drained)).not.toContain(printed[1])
-    expect(await browser.rpc.auth.exchange({code: printed[1] ?? ''})).toEqual({token: expect.any(String)})
+    expect(await browser.rpc.auth.exchange({code: printed[1] ?? '', opener: 'user'})).toEqual({
+      token: expect.any(String),
+    })
   })
 
   test('a code is handed out again while it lives and printed again when a browser asks for one, trusted once inside its lifetime and refused after it', () => {

@@ -763,7 +763,7 @@ describe('logging in', () => {
     const user = userEvent.setup()
     const engine = shellEngine(createFakeEngine({loggedIn: false}))
     const history = createMemoryHistory({initialEntries: ['/']})
-    await mountShell({engine, history, loginCode: '123456'})
+    await mountShell({engine, history, loginCode: {code: '123456', opener: 'user'}})
 
     const spent = await screen.findByRole('dialog', {name: 'Authorize conciv'})
     const spentNotice = 'That sign-in link was already used or has expired. Enter the code your terminal prints.'

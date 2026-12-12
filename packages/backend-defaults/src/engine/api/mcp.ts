@@ -10,9 +10,10 @@ import {
   CONCIV_SESSION_HEADER,
   isHarnessSessionId,
   isSessionId,
-  SessionId,
   type HarnessSessionId,
+  type SessionId,
 } from '@conciv/types/chat-types'
+import {BrowserTabId} from '@conciv/protocol/schema/browser-tab'
 import corePackage from '../../../package.json' with {type: 'json'}
 import {type CodeCapability, type ToolCatalog, type UnavailableTool} from '../../index.js'
 import {createMCPServer, nestedInput} from '../../ai.js'
@@ -57,7 +58,7 @@ const DISCOVER_TOOL_NAME = 'discover_tools'
 
 const LIST_TABS_TOOL_NAME = 'list_tabs'
 
-const TabSchema = SessionId.brand<'ConcivSessionId', 'inout'>().optional().describe(TAB_DESCRIPTION)
+const TabSchema = BrowserTabId.optional().describe(TAB_DESCRIPTION)
 
 const ExecuteToolSchema = ExecuteInputSchema.extend({tab: TabSchema})
 
@@ -72,7 +73,7 @@ const DirectArgsSchema = z.object({tab: TabSchema, input: z.unknown()})
 export type McpVars = {mcp: CallDeps}
 
 type InSession = (
-  tab: SessionId | undefined,
+  tab: BrowserTabId | undefined,
   kind: CallKind,
   run: (code: CodeSession) => Promise<CodeReply>,
 ) => Promise<CodeReply>

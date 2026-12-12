@@ -8,11 +8,18 @@ export const RPC_WS_PATH = '/rpc-ws'
 
 export const CONCIV_AUTH_TOKEN_QUERY_PARAM = 'conciv_auth_token'
 
+export function engineMcpUrl(origin: string, token: string): string {
+  const url = new URL('/api/mcp', origin)
+  url.searchParams.set(CONCIV_AUTH_TOKEN_QUERY_PARAM, token)
+  return url.href
+}
+
 export type RpcHeaders = Readonly<Record<string, string | string[] | undefined>>
 
 export type RpcSocketTrust = {
   allows: (path: readonly string[]) => boolean
   admit: (token: string) => boolean
+  openedByAgent: () => boolean
 }
 
 export type RpcContext = {

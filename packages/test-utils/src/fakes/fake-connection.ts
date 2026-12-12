@@ -190,9 +190,9 @@ export function fakeConnection(
     },
     requestTrust: (requested = {}) => requestTrust(requested.storedOnly ?? false),
     requestTrustWithToken: trustWithToken,
-    requestTrustWithCode: async (code) => {
+    requestTrustWithCode: async (link) => {
       failWhileDropped()
-      const result = await auth.exchange({code})
+      const result = await auth.exchange(link)
       if ('token' in result) dispatch({type: 'trusted', token: result.token})
       return result
     },

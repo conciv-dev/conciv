@@ -11,7 +11,7 @@ import {HTTPException} from 'hono/http-exception'
 import {type HarnessAdapter, resolveHarnessModels} from '@conciv/harness'
 import {concivStateDir} from '@conciv/home/state-dir'
 import {idleFailedEvent, type RunLifecycle} from '@conciv/types/chat-event-types'
-import {RPC_WS_PATH} from '@conciv/types/rpc-types'
+import {engineMcpUrl, RPC_WS_PATH} from '@conciv/types/rpc-types'
 import type * as Bundler from '@conciv/protocol/schema/bundler'
 import {magicLinkUrl} from '@conciv/protocol/magic-link'
 import type {
@@ -86,9 +86,10 @@ import {readModel} from '../db/read-model.js'
 import {openDb} from '../db/connection.js'
 import {createSettingsStorage, settingsOnDisk} from './settings/settings-storage.js'
 import {savedLogs} from '@conciv/home/log-settings'
+import type {BrowserRequester} from '@conciv/home/engine-trust'
 import mcpApp, {type McpVars} from './api/mcp.js'
 import {makeOutsideCalls} from './runtime/outside-calls.js'
-import {readSignIn, readTabRows, tabOpen, type TabRowDeps} from './api/tab-rows.js'
+import {readSignIn, readTabRows, type TabRowDeps} from './api/tab-rows.js'
 import {engineCatalog, outsideRunCapabilities} from './runtime/tool-catalog.js'
 import {makeHubInstaller} from './api/rpc/hub.js'
 import {readConcivHome, readProcessEnv, runWithProvider} from './lib/engine-env.js'
@@ -116,7 +117,6 @@ import {runInOrder, type ShutdownStep} from './lib/shutdown.js'
 import {causeFrom, engineRuntimeErrors} from '@conciv/errors'
 import {
   connectToken,
-  engineMcpUrl,
   makeAuthRouter,
   makeCodeStore,
   makeConnectionTrust,
@@ -126,7 +126,6 @@ import {
   type ConnectionTrust,
   type GatedFetch,
   type LoginAnnouncement,
-  type TrustedBrowsers,
 } from './engine-login.js'
 import type {OpenInEditor} from './editor/open.js'
 import {writePrivateFile} from './lib/dev-endpoint.js'
@@ -460,7 +459,7 @@ export type MadeApp = {
   app: AppType
   fetch: EngineFetch
   agentToken: string
-  trustBrowser: TrustedBrowsers['grant']
+  trustBrowser: (requester: BrowserRequester, grantedAt: number) => Promise<string>
   chat: ChatContext
   plane: ChatPlane
   dispose: () => Promise<void>
@@ -1056,9 +1055,12 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
     pluginHost,
     unauthorized: trust.unauthorized.list,
     signIn: {
-      issue: (pageUrl) => {
+      issue: (pageUrl, opener) => {
         const issued = codes.issue()
-        return {link: magicLinkUrl(pageUrl, issued.code), expiresAt: new Date(issued.expiresAt).toISOString()}
+        return {
+          link: magicLinkUrl(pageUrl, {code: issued.code, opener}),
+          expiresAt: new Date(issued.expiresAt).toISOString(),
+        }
       },
       devUrl: () => opts.bridge?.urls().local[0],
     },
@@ -1073,7 +1075,6 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
     unavailable: reportUnavailable,
     sessionFor: async (header, nativeId) => runtime.forSession(await mcpSessionId(rows, header, nativeId)),
     forSession: (sessionId) => runtime.forSession(sessionId),
-    tabOpen: (sessionId) => tabOpen(tabRowDeps, sessionId),
     tabRows: (only) => readTabRows(tabRowDeps, only),
     signIn: () => readSignIn(tabRowDeps),
     admitOutside,
@@ -1227,7 +1228,8 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
       app,
       fetch,
       agentToken,
-      trustBrowser: browsers.grant,
+      trustBrowser: (requester: BrowserRequester, grantedAt: number) =>
+        browsers.grant({...requester, opener: 'user'}, grantedAt),
       chat: chatDeps,
       plane,
       dispose,

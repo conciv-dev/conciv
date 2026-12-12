@@ -149,12 +149,13 @@ function givenEngine(ref: NonNullable<ConcivInit['engine']>): MountEngine {
   return {engine: () => bound, dispose: () => undefined}
 }
 
-function mountEngine(init: ConcivInit): MountEngine {
+function mountEngine(init: ConcivInit, claimed: ClaimedTab | undefined): MountEngine {
   if (init.engine !== undefined) return givenEngine(init.engine)
   return createBrowserEngine({
     apiBase: initialApiBase(init),
     tokenSource: init.engineToken,
     timings: init.timings?.engine,
+    browserTab: claimed?.tab,
   })
 }
 
@@ -184,7 +185,7 @@ export function mountImpl(
 ): () => void {
   const hostRouter = window.__TSR_ROUTER__
   const settings = init.settings ?? metaSettings()
-  const engine = mountEngine(init)
+  const engine = mountEngine(init, claimed)
   const host = document.createElement('div')
   host.setAttribute('data-conciv-root', '')
   el.appendChild(host)

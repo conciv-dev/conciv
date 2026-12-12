@@ -6,7 +6,8 @@ import {concivHome} from '@conciv/home'
 import {envelopeFlag, type CliOutcome} from './envelope.js'
 import {listTabs} from './engine-read.js'
 import {handler} from './router/handler.js'
-import {declaredSessionId, runRpc, type CliTarget} from './request.js'
+import type {EngineClient} from '@conciv/client'
+import {declaredSessionId, runInTab, runRpc, type CliTarget} from './request.js'
 import {tabFlag} from './tab-flag.js'
 import {wireToolCommand} from './tool-command.js'
 
@@ -77,8 +78,11 @@ function readGroup(signature: ToolCommandSignature): string {
   return signature.name.slice(0, signature.name.indexOf('_'))
 }
 
+const InTabInputSchema = z.looseObject({properties: z.looseObject({tabId: z.unknown()})})
+
 function callRegistry(signature: ToolCommandSignature, input: Record<string, unknown>, target: CliTarget) {
-  return runRpc(target, (rpc) =>
-    rpc.registry.invoke({name: signature.name, input, agentSession: declaredSessionId() ?? undefined}),
-  )
+  const invoke = (rpc: EngineClient, placed: Record<string, unknown>) =>
+    rpc.registry.invoke({name: signature.name, input: placed, agentSession: declaredSessionId() ?? undefined})
+  if (!InTabInputSchema.safeParse(signature.inputSchema).success) return runRpc(target, (rpc) => invoke(rpc, input))
+  return runInTab(target, (rpc, tab) => invoke(rpc, {tabId: tab, ...input}))
 }

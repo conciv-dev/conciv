@@ -456,7 +456,7 @@ function RootChrome(props: {
   }
   const engine: EngineDefinition = {
     rebind: ({apiBase}) => context.rebind(apiBase),
-    signIn: ({code}) => context.signIn(code),
+    signIn: (link) => context.signIn(link),
   }
 
   createEffect(() => {

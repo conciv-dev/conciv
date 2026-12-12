@@ -26,7 +26,12 @@ export function createBrowserEngine(options: BrowserEngineOptions): BrowserEngin
   const open = (apiBase: string, token: string | undefined): PlatformEngine => {
     held.connection?.dispose()
     const tokenSource = token === undefined ? options.tokenSource : undefined
-    const connection = makeBrowserEngineConnection(apiBase, {token, tokenSource, timings: options.timings})
+    const connection = makeBrowserEngineConnection(apiBase, {
+      token,
+      tokenSource,
+      timings: options.timings,
+      browserTab: options.browserTab,
+    })
     held.connection = connection
     return {kind: 'bound', apiBase, connection}
   }

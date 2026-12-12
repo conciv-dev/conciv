@@ -1,17 +1,16 @@
 import * as Tab from '@conciv/backend-app-api/core/tab'
-import type {Project} from '@conciv/protocol'
-import type {BrowserTabList, PageOpener} from '@conciv/protocol/schema/browser-tab'
+import type {Project, SocketPage} from '@conciv/protocol'
+import type {BrowserTabId, BrowserTabList, PageOpener} from '@conciv/protocol/schema/browser-tab'
 import type {SessionId} from '@conciv/types/chat-types'
 import {aiErrors} from '@conciv/errors'
 import {readProject, type ProjectDeps} from '../lib/project.js'
 import type {ChatContext, PluginHost} from './rpc/mount.js'
 import {rpcSessionMeta} from './rpc/sessions.js'
-import type {UnauthorizedPage} from '../engine-login.js'
 
 type SignInLink = {link: string; expiresAt: string}
 
 type SignInLinks = {
-  issue: (pageUrl: string) => SignInLink
+  issue: (pageUrl: string, opener: PageOpener) => SignInLink
   devUrl: () => string | undefined
 }
 
@@ -21,17 +20,24 @@ export type TabRowDeps = {
   chat: ChatContext
   project: ProjectDeps
   pluginHost: PluginHost
-  unauthorized: () => UnauthorizedPage[]
+  unauthorized: () => SocketPage[]
   signIn: SignInLinks
 }
 
-type TabState = 'visible' | 'hidden'
-
 type ProjectFields = {
-  tab: SessionId
+  tab: BrowserTabId
   project?: string
   branch?: string
   root: string
+}
+
+type SessionFields = {
+  session: SessionId
+  sessionTitle: string
+  lastActive: string
+  running: boolean
+  harness: string
+  instructions?: string
 }
 
 type UnauthorizedRow = ProjectFields & {
@@ -43,20 +49,16 @@ type UnauthorizedRow = ProjectFields & {
   authorize: string
 }
 
-export type TabRow =
-  | UnauthorizedRow
-  | (ProjectFields & {
-      href?: string
-      pageTitle?: string
-      state: TabState | 'closed'
-      opener?: PageOpener
-      sessionTitle: string
-      lastActive: string
-      running: boolean
-      harness: string
-      browserTabs: Array<{id: string; href?: string; pageTitle?: string; state: TabState; opener: PageOpener}>
-      instructions?: string
-    })
+type OpenRow = ProjectFields & {
+  href: string
+  pageTitle: string
+  state: 'visible' | 'hidden'
+  opener: PageOpener
+} & SessionFields
+
+type ClosedRow = ProjectFields & {state: 'closed'; closedAt: string} & SessionFields
+
+export type TabRow = UnauthorizedRow | OpenRow | ClosedRow
 
 function openTabs(deps: TabRowDeps, sessionId: SessionId): Promise<BrowserTabList> {
   return deps.pluginHost.runUnit(
@@ -65,33 +67,50 @@ function openTabs(deps: TabRowDeps, sessionId: SessionId): Promise<BrowserTabLis
   )
 }
 
-export async function tabOpen(deps: TabRowDeps, sessionId: SessionId): Promise<boolean> {
-  return (await openTabs(deps, sessionId)).tabs.length > 0
+function locateTab(deps: TabRowDeps, tab: BrowserTabId): Promise<Tab.TabPlace | undefined> {
+  return deps.pluginHost.runUnit(
+    'tabs.list',
+    Tab.Service.use((tabs) => tabs.locate(tab)),
+  )
 }
 
-export async function readTabRows(deps: TabRowDeps, only: SessionId | undefined): Promise<TabRow[]> {
-  const unauthorized = deps.unauthorized().filter((page) => only === undefined || page.tab === only)
-  const listed =
-    only === undefined
-      ? await deps.pluginHost.runUnit(
-          'tabs.list',
-          Tab.Service.use((tabs) => tabs.sessions()),
-        )
-      : [only]
+export async function readTabRows(deps: TabRowDeps, only: BrowserTabId | undefined): Promise<TabRow[]> {
+  if (only !== undefined) return readTabRow(deps, only)
+  const unauthorized = deps.unauthorized()
+  const listed = await deps.pluginHost.runUnit(
+    'tabs.list',
+    Tab.Service.use((tabs) => tabs.sessions()),
+  )
   if (listed.length === 0 && unauthorized.length === 0) return []
   const project = await readProject(deps.project)
-  const rows = await Promise.all(listed.map((sessionId) => sessionRow(deps, project, sessionId)))
-  return [...rows.flat(), ...unauthorized.map((page) => unauthorizedRow(deps, project, page))]
+  const rows = (await Promise.all(listed.map((sessionId) => sessionRows(deps, project, sessionId)))).flat()
+  const waiting = unauthorized.filter((page) => !rows.some((row) => row.tab === page.tab))
+  return [...rows, ...waiting.map((page) => unauthorizedRow(deps, project, page))]
+}
+
+async function readTabRow(deps: TabRowDeps, tab: BrowserTabId): Promise<TabRow[]> {
+  const page = deps.unauthorized().find((candidate) => candidate.tab === tab)
+  const place = await locateTab(deps, tab)
+  if (place === undefined && page === undefined) return []
+  const project = await readProject(deps.project)
+  if (place?.open === true) return (await sessionRows(deps, project, place.sessionId)).filter((row) => row.tab === tab)
+  if (page !== undefined) return [unauthorizedRow(deps, project, page)]
+  if (place === undefined) return []
+  const fields = await sessionFields(deps, project, place.sessionId)
+  if (fields === null) return []
+  return [
+    {...projectFields(project, tab), state: 'closed', closedAt: new Date(place.updatedAt).toISOString(), ...fields},
+  ]
 }
 
 export function readSignIn(deps: TabRowDeps): SignIn {
   const devUrl = deps.signIn.devUrl()
   if (devUrl === undefined) return {next: aiErrors.NO_PAGE_OPEN_NO_URL({root: deps.project.root}).message}
-  const issued = deps.signIn.issue(devUrl)
+  const issued = deps.signIn.issue(devUrl, 'agent')
   return {...issued, next: aiErrors.NO_PAGE_OPEN({signInLink: issued.link}).message}
 }
 
-function projectFields(project: Project, tab: SessionId): ProjectFields {
+function projectFields(project: Project, tab: BrowserTabId): ProjectFields {
   return {
     tab,
     ...(project.name === null ? {} : {project: project.name}),
@@ -100,14 +119,14 @@ function projectFields(project: Project, tab: SessionId): ProjectFields {
   }
 }
 
-function signInStep(deps: TabRowDeps, page: UnauthorizedPage): string {
-  const signInLink = deps.signIn.issue(page.href).link
+function signInStep(deps: TabRowDeps, page: SocketPage): string {
+  const signInLink = deps.signIn.issue(page.href, page.opener).link
   return page.opener === 'agent'
     ? aiErrors.SIGN_IN_AGENT_PAGE({signInLink}).message
     : aiErrors.SIGN_IN_USER_PAGE({signInLink}).message
 }
 
-function unauthorizedRow(deps: TabRowDeps, project: Project, page: UnauthorizedPage): UnauthorizedRow {
+function unauthorizedRow(deps: TabRowDeps, project: Project, page: SocketPage): UnauthorizedRow {
   return {
     ...projectFields(project, page.tab),
     href: page.href,
@@ -119,28 +138,28 @@ function unauthorizedRow(deps: TabRowDeps, project: Project, page: UnauthorizedP
   }
 }
 
-async function sessionRow(deps: TabRowDeps, project: Project, sessionId: SessionId): Promise<TabRow[]> {
-  const [meta, state] = await Promise.all([rpcSessionMeta(deps.chat, sessionId), openTabs(deps, sessionId)])
-  if (meta === null || meta.hidden) return []
-  const browserTabs = state.tabs.map((tab) => ({
-    id: tab.id,
+async function sessionFields(deps: TabRowDeps, project: Project, sessionId: SessionId): Promise<SessionFields | null> {
+  const meta = await rpcSessionMeta(deps.chat, sessionId)
+  if (meta === null || meta.hidden) return null
+  return {
+    session: sessionId,
+    sessionTitle: meta.title,
+    lastActive: new Date(meta.updatedAt).toISOString(),
+    running: meta.running,
+    harness: meta.harnessKind,
+    ...(project.instructions === null ? {} : {instructions: project.instructions}),
+  }
+}
+
+async function sessionRows(deps: TabRowDeps, project: Project, sessionId: SessionId): Promise<OpenRow[]> {
+  const [fields, state] = await Promise.all([sessionFields(deps, project, sessionId), openTabs(deps, sessionId)])
+  if (fields === null) return []
+  return state.tabs.map((tab) => ({
+    ...projectFields(project, tab.id),
     href: tab.url,
     pageTitle: tab.title,
-    state: tab.visible ? ('visible' as const) : ('hidden' as const),
+    state: tab.visible ? 'visible' : 'hidden',
     opener: tab.opener,
+    ...fields,
   }))
-  const [first] = browserTabs
-  return [
-    {
-      ...projectFields(project, sessionId),
-      ...(first === undefined ? {} : {href: first.href, pageTitle: first.pageTitle, opener: first.opener}),
-      state: first?.state ?? 'closed',
-      sessionTitle: meta.title,
-      lastActive: new Date(meta.updatedAt).toISOString(),
-      running: meta.running,
-      harness: meta.harnessKind,
-      browserTabs,
-      ...(project.instructions === null ? {} : {instructions: project.instructions}),
-    },
-  ]
 }

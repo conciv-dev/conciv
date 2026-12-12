@@ -14,6 +14,7 @@ import {
   type CodeReply,
 } from '@conciv/protocol'
 import type {HarnessSessionId, SessionId} from '@conciv/types/chat-types'
+import type {BrowserTabId} from '@conciv/protocol/schema/browser-tab'
 import {EXECUTE_TOOL_NAME, ExecuteResultSchema, type ExecuteResult} from '@conciv/protocol/execute-schemas'
 import {aiErrors, declaredText} from '@conciv/errors'
 import {EvlogError} from 'evlog'
@@ -55,8 +56,7 @@ export type CallDeps = {
   driving: ChatPlane['driving']
   sessionFor: (header: SessionId | null, nativeId: HarnessSessionId | null) => Promise<SessionScope>
   forSession: (sessionId: SessionId) => SessionScope
-  tabOpen: (sessionId: SessionId) => Promise<boolean>
-  tabRows: (only: SessionId | undefined) => Promise<TabRow[]>
+  tabRows: (only: BrowserTabId | undefined) => Promise<TabRow[]>
   signIn: () => SignIn
   admitOutside: (scope: SessionScope, client: string | null, signal: AbortSignal) => Promise<string | null>
   hubRefusal: (client: string | null) => Promise<string | null>
@@ -81,7 +81,8 @@ export type CallKind = 'act' | 'read'
 
 export type Admitted = {
   scope: SessionScope
-  tab: SessionId | null
+  tab: BrowserTabId | null
+  jobsIn: SessionId | null
   outside: boolean
   allow: (signal: AbortSignal) => Promise<string | null>
 }
@@ -118,7 +119,7 @@ export function admitCaller(deps: CallDeps, request: CallRequest): Promise<strin
 export async function admit(
   deps: CallDeps,
   request: CallRequest,
-  tab: SessionId | undefined,
+  tab: BrowserTabId | undefined,
   kind: CallKind,
 ): Promise<Admitted | string> {
   const refused = await admitCaller(deps, request)
@@ -127,36 +128,50 @@ export async function admit(
   if (hub !== null) return admitHub(deps, hub.client, request.nativeId, tab, kind)
   if (request.header !== null || request.nativeId !== null) {
     const scope = await deps.sessionFor(request.header, request.nativeId)
-    if (tab !== undefined && tab !== scope.id) return declaredText(aiErrors.TAB_NOT_YOURS({tab}))
-    return {scope, tab: tab ?? null, outside: false, allow: allowed}
+    if (tab !== undefined && (await tabSession(deps, tab)) !== scope.id)
+      return declaredText(aiErrors.TAB_NOT_YOURS({tab}))
+    return {scope, tab: tab ?? null, jobsIn: scope.id, outside: false, allow: allowed}
   }
   if (tab !== undefined) return declaredText(aiErrors.TAB_NOT_YOURS({tab}))
-  return {scope: await deps.sessionFor(null, null), tab: null, outside: false, allow: allowed}
+  const scope = await deps.sessionFor(null, null)
+  return {scope, tab: null, jobsIn: scope.id, outside: false, allow: allowed}
 }
 
-async function tabRefusal(deps: CallDeps, tab: SessionId, kind: CallKind): Promise<string | null> {
-  if (await deps.tabOpen(tab)) return null
+async function tabSession(deps: CallDeps, tab: BrowserTabId): Promise<SessionId | null> {
   const [row] = await deps.tabRows(tab)
-  if (row?.state === 'unauthorized')
-    return declaredText(aiErrors.TAB_NOT_AUTHORIZED({tab, href: row.href, authorize: row.authorize}))
-  if (kind === 'read' && row !== undefined) return null
-  return declaredText(aiErrors.TAB_NOT_OPEN({tab}))
+  return row === undefined || row.state === 'unauthorized' ? null : row.session
+}
+
+type TabPlace = {session: SessionId; refused: null} | {session: null; refused: string}
+
+async function tabPlace(deps: CallDeps, tab: BrowserTabId, kind: CallKind): Promise<TabPlace> {
+  const [row] = await deps.tabRows(tab)
+  const refuse = (refused: string): TabPlace => ({session: null, refused})
+  if (row === undefined) return refuse(declaredText(aiErrors.TAB_NOT_OPEN({tab})))
+  if (row.state === 'unauthorized')
+    return refuse(declaredText(aiErrors.TAB_NOT_AUTHORIZED({tab, href: row.href, authorize: row.authorize})))
+  if (row.state === 'closed' && kind === 'act')
+    return refuse(declaredText(aiErrors.TAB_CLOSED({tab, closedAt: row.closedAt})))
+  return {session: row.session, refused: null}
 }
 
 async function admitHub(
   deps: CallDeps,
   client: string | null,
   nativeId: HarnessSessionId | null,
-  tab: SessionId | undefined,
+  tab: BrowserTabId | undefined,
   kind: CallKind,
 ): Promise<Admitted | string> {
-  if (tab === undefined) return {scope: await deps.sessionFor(null, nativeId), tab: null, outside: true, allow: allowed}
-  const refused = await tabRefusal(deps, tab, kind)
-  if (refused !== null) return refused
-  const scope = deps.forSession(tab)
+  if (tab === undefined) {
+    const scope = await deps.sessionFor(null, nativeId)
+    return {scope, tab: null, jobsIn: scope.id, outside: true, allow: allowed}
+  }
+  const place = await tabPlace(deps, tab, kind)
+  if (place.session === null) return place.refused
+  const scope = deps.forSession(place.session)
   const allow = async (signal: AbortSignal) =>
     (await deps.admitOutside(scope, client, signal)) ?? (await deps.hubRefusal(client))
-  return {scope, tab, outside: false, allow: kind === 'act' ? allow : allowed}
+  return {scope, tab, jobsIn: null, outside: false, allow: kind === 'act' ? allow : allowed}
 }
 
 export function failedReply(error: unknown): CodeReply {
@@ -271,7 +286,7 @@ export async function openCodeSession(deps: CallDeps, admitted: Admitted, reques
         return runDirect(tool, input, calls)
       }),
     wait: async (jobs) => {
-      const waited = cappedValue(waitedReply(await deps.codeModeWait(scope.id, jobs, caller, emit), tab))
+      const waited = cappedValue(waitedReply(await deps.codeModeWait(admitted.jobsIn, jobs, caller, emit), tab))
       return {content: [{type: 'text', text: safeStringify(waited)}]}
     },
   }

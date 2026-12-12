@@ -1,4 +1,4 @@
-import {takeMagicLinkCode} from '@conciv/protocol/magic-link'
+import {takeMagicLinkCode, type LinkCode} from '@conciv/protocol/magic-link'
 
 const LINK_NAVIGATION_EVENTS = ['popstate', 'hashchange']
 
@@ -16,19 +16,19 @@ function readMagicLink(): ReturnType<typeof takeMagicLinkCode> {
   }
 }
 
-export function consumeMagicLinkCode(): string | undefined {
+export function consumeMagicLinkCode(): LinkCode | undefined {
   const taken = readMagicLink()
   if (taken === undefined) return undefined
   try {
     history.replaceState(stateForNextRouterSync(history.state), '', taken.href)
   } catch {}
-  return taken.code
+  return {code: taken.code, opener: taken.opener}
 }
 
-export function watchMagicLinkCodes(signIn: (code: string) => void): void {
+export function watchMagicLinkCodes(signIn: (link: LinkCode) => void): void {
   const consume = (): void => {
-    const code = consumeMagicLinkCode()
-    if (code !== undefined) signIn(code)
+    const link = consumeMagicLinkCode()
+    if (link !== undefined) signIn(link)
   }
   LINK_NAVIGATION_EVENTS.forEach((type) => window.addEventListener(type, consume))
 }

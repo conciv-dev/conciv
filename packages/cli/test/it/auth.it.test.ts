@@ -5,7 +5,7 @@ import {makeRpcClient} from '@conciv/client'
 import {cli} from '../utils/cli.js'
 
 describe('auth', () => {
-  it('link prints a one-time login link, the same live code for a hash route kept as the route, revoke lists and revokes, and an unknown id is a user error', async ({
+  it("link prints a one-time login link marked as an agent's, the same live code for a hash route kept as the route, revoke lists each browser with who signed it in and revokes, and an unknown id is a user error", async ({
     createEngine,
   }) => {
     const engine = await createEngine()
@@ -15,22 +15,29 @@ describe('auth', () => {
     expect(JSON.parse(linked.stdout)).toEqual({
       ok: true,
       data: {
-        link: expect.stringMatching(/^http:\/\/localhost:3001\/shop#tab=cart&conciv_otp=[^&]+$/),
+        link: expect.stringMatching(/^http:\/\/localhost:3001\/shop#tab=cart&conciv_otp=\d{6}&conciv_opener=agent$/),
         expiresAt: expect.any(Number),
       },
     })
     const routed = await cli(['auth', 'link', 'http://localhost:3001/#/orders?status=open'], {cwd: engine.root})
-    const code = /conciv_otp=(\d{6})$/.exec(
+    const code = /conciv_otp=(\d{6})&conciv_opener=agent$/.exec(
       z.object({data: z.object({link: z.string()})}).parse(JSON.parse(linked.stdout)).data.link,
     )?.[1]
     expect(JSON.parse(routed.stdout)).toEqual({
       ok: true,
-      data: {link: `http://localhost:3001/#/orders?status=open&conciv_otp=${code}`, expiresAt: expect.any(Number)},
+      data: {
+        link: `http://localhost:3001/#/orders?status=open&conciv_otp=${code}&conciv_opener=agent`,
+        expiresAt: expect.any(Number),
+      },
     })
 
     const client = makeRpcClient(engine.address.apiBase)
-    const exchanged = z.object({token: z.string()}).parse(await client.auth.exchange({code: await engine.loginCode()}))
-    expect(await client.auth.exchange({code: await engine.loginCode()})).toEqual({token: expect.any(String)})
+    const exchanged = z
+      .object({token: z.string()})
+      .parse(await client.auth.exchange({code: await engine.loginCode(), opener: 'agent'}))
+    expect(await client.auth.exchange({code: await engine.loginCode(), opener: 'user'})).toEqual({
+      token: expect.any(String),
+    })
     await expect(
       makeRpcClient(engine.address.apiBase, {token: exchanged.token}).auth.issueCode(),
     ).rejects.toMatchObject({
@@ -39,9 +46,9 @@ describe('auth', () => {
 
     const listed = await cli(['auth', 'revoke'], {cwd: engine.root})
     const trusted = z
-      .object({data: z.object({trusted: z.array(z.object({id: z.string()}))})})
+      .object({data: z.object({trusted: z.array(z.object({id: z.string(), opener: z.string()}))})})
       .parse(JSON.parse(listed.stdout)).data.trusted
-    expect(trusted).toHaveLength(2)
+    expect(trusted.map((browser) => browser.opener)).toEqual(['agent', 'user'])
     const [first, second] = trusted.map((browser) => browser.id)
 
     const one = await cli(['auth', 'revoke', `${first}`], {cwd: engine.root})

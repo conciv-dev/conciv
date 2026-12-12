@@ -7,6 +7,7 @@ import type {RouterHistory} from '@tanstack/solid-router'
 import type {IconName} from '@conciv/frontend-plugin-api'
 import {QueryClient, QueryClientProvider, setupEngineReachability} from '@conciv/client'
 import {MIN_DELAY} from '@conciv/types/min-delay'
+import type {LinkCode} from '@conciv/protocol/magic-link'
 import {createRoot, getOwner, onCleanup, runWithOwner, untrack, type JSX, createMemo, onMount} from 'solid-js'
 import type {EngineConnection, EngineTrust, EngineClient, TrustListener} from '@conciv/client'
 import {routeTree} from './routeTree.gen'
@@ -80,7 +81,7 @@ export type ConcivRouterContext = {
   servers: boolean
   bindApiBase?: (apiBase: string, token: string | undefined) => void
   rebind: (apiBase: string) => Promise<void>
-  signIn: (code: string) => Promise<void>
+  signIn: (link: LinkCode) => Promise<void>
   platform: Platform
   apiBase: () => string
   connection: () => EngineConnection | undefined
@@ -245,9 +246,9 @@ export function createConcivRouter(config: ConcivRouterConfig) {
       replace: atLogin,
     })
   }
-  async function signIn(code: string): Promise<void> {
+  async function signIn(link: LinkCode): Promise<void> {
     if (config.login === undefined) return
-    if ((await exchangeLinkCode(config.login, code)) === 'refused') await openRefusedLinkLogin()
+    if ((await exchangeLinkCode(config.login, link)) === 'refused') await openRefusedLinkLogin()
   }
   if (config.login !== undefined)
     void queryClient

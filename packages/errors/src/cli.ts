@@ -117,6 +117,17 @@ export const cliErrors = /* @__PURE__ */ defineErrorCatalog('cli', {
       `tab ${tab} is not open in any of the ${count} running conciv dev servers${unanswered}.`,
     fix: 'conciv tools tabs lists the open tabs; open the page again if it was closed.',
   },
+  TAB_TO_PICK: {
+    status: 409,
+    message: ({count, tabs}: {count: number; tabs: string}) =>
+      `${count} conciv tabs are open for this project: ${tabs}; pass --tab with the id of the one to act in.`,
+    fix: 'conciv tools tabs lists each tab with its page and session.',
+  },
+  NO_TAB_OPEN: {
+    status: 404,
+    message: ({next}: {next: string}) => `no conciv tab is open for this project: ${next}`,
+    fix: 'once the page is signed in, run the command again; conciv tools tabs lists the open tabs.',
+  },
   OFFLINE: {
     status: 404,
     message: ({host}: {host: string}) => `No conciv dev server on ${host}.`,

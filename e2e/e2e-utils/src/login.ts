@@ -15,7 +15,7 @@ async function issuedCode(engine: RecordedEngine): Promise<string> {
 }
 
 export async function magicLink(engine: RecordedEngine, pageUrl: string): Promise<string> {
-  return magicLinkUrl(pageUrl, await issuedCode(engine))
+  return magicLinkUrl(pageUrl, {code: await issuedCode(engine), opener: 'user'})
 }
 
 function refuseOtherEngine(stateFile: string, recordedPort: number, servedOrigin: string): void {

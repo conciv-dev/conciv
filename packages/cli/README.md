@@ -64,7 +64,8 @@ as soon as the server loads it; the CLI itself ships no plugin code.
 - `conciv tools tabs` - list every open conciv tab on this machine, from any folder
 
 Add `--tab <id>` (an id from `conciv tools tabs`) to any command to act on that tab, on whichever dev
-server holds it.
+server holds it. A page command without `--tab` acts in the one tab open for this project; with two or more open
+it lists them so you can pick one, and with none it says how to sign a page in.
 
 ## Who is asked
 
