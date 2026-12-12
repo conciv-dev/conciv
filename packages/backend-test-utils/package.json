@@ -51,6 +51,7 @@
     "@modelcontextprotocol/sdk": "catalog:",
     "effect": "catalog:",
     "es-toolkit": "catalog:",
+    "get-port": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {
@@ -69,8 +70,5 @@
   },
   "engines": {
     "node": ">=22.19.0"
-  },
-  "inlinedDependencies": {
-    "get-port": "7.2.0"
   }
 }

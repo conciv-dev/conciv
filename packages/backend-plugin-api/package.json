@@ -47,6 +47,8 @@
     "@conciv/errors": "workspace:*",
     "@conciv/protocol": "workspace:^",
     "@conciv/types": "workspace:^",
+    "@orpc/effect": "catalog:",
+    "@orpc/evlog": "catalog:",
     "effect": "catalog:",
     "evlog": "catalog:",
     "zod": "catalog:"
@@ -67,9 +69,5 @@
   },
   "conciv": {
     "testBudget": 2
-  },
-  "inlinedDependencies": {
-    "@orpc/effect": "2.0.0-beta.53",
-    "@orpc/evlog": "2.0.0-beta.53"
   }
 }

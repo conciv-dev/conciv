@@ -25,19 +25,23 @@ export type ServerFnTraces = z.infer<typeof ServerFnTraces>;
 export declare const Action: z.ZodDiscriminatedUnion<[z.ZodObject<{
   type: z.ZodLiteral<"detect">;
 }, z.core.$strip>, ...(z.ZodObject<{
-  type: z.ZodLiteral<"router_state">;
-}, z.core.$strip> | z.ZodObject<{
-  type: z.ZodLiteral<"route_tree">;
+  type: z.ZodLiteral<"back">;
 }, z.core.$strip> | z.ZodObject<{
   type: z.ZodLiteral<"data_entries">;
-}, z.core.$strip> | z.ZodObject<{
-  type: z.ZodLiteral<"loader_data">;
-  routeId: z.ZodOptional<z.ZodString>;
 }, z.core.$strip> | z.ZodObject<{
   type: z.ZodLiteral<"data_invalidate">;
   routeId: z.ZodString;
 }, z.core.$strip> | z.ZodObject<{
   type: z.ZodLiteral<"errors_snapshot">;
+}, z.core.$strip> | z.ZodObject<{
+  type: z.ZodLiteral<"loader_data">;
+  routeId: z.ZodOptional<z.ZodString>;
+}, z.core.$strip> | z.ZodObject<{
+  type: z.ZodLiteral<"navigate">;
+  to: z.ZodString;
+  params: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodString>>;
+  search: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
+  replace: z.ZodOptional<z.ZodBoolean>;
 }, z.core.$strip> | z.ZodObject<{
   type: z.ZodLiteral<"query_cache">;
 }, z.core.$strip> | z.ZodObject<{
@@ -47,15 +51,11 @@ export declare const Action: z.ZodDiscriminatedUnion<[z.ZodObject<{
   key: z.ZodString;
   type: z.ZodLiteral<"query_refetch">;
 }, z.core.$strip> | z.ZodObject<{
-  type: z.ZodLiteral<"navigate">;
-  to: z.ZodString;
-  params: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodString>>;
-  search: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
-  replace: z.ZodOptional<z.ZodBoolean>;
+  type: z.ZodLiteral<"route_tree">;
 }, z.core.$strip> | z.ZodObject<{
   type: z.ZodLiteral<"router_invalidate">;
 }, z.core.$strip> | z.ZodObject<{
-  type: z.ZodLiteral<"back">;
+  type: z.ZodLiteral<"router_state">;
 }, z.core.$strip>)[]], "type">;
 export declare const AppError: z.ZodObject<{
   id: z.ZodString;

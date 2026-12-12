@@ -46,10 +46,15 @@
     "@npmcli/arborist": "catalog:",
     "@npmcli/config": "catalog:",
     "@opentelemetry/api": "catalog:",
+    "@orpc/contract": "catalog:",
+    "@orpc/effect": "catalog:",
+    "@orpc/evlog": "catalog:",
+    "@orpc/server": "catalog:",
     "@standard-schema/spec": "catalog:",
     "detect-libc": "catalog:",
     "drizzle-orm": "catalog:",
     "effect": "catalog:",
+    "es-toolkit": "catalog:",
     "evlog": "catalog:",
     "glob": "catalog:",
     "npm-package-arg": "catalog:",
@@ -87,13 +92,5 @@
   },
   "conciv": {
     "testBudget": 3
-  },
-  "inlinedDependencies": {
-    "@orpc/contract": "2.0.0-beta.53",
-    "@orpc/effect": "2.0.0-beta.53",
-    "@orpc/evlog": "2.0.0-beta.53",
-    "@orpc/json-schema": "2.0.0-beta.53",
-    "@orpc/server": "2.0.0-beta.53",
-    "es-toolkit": "1.53.0"
   }
 }
