@@ -13,7 +13,11 @@ export const PROBE_MS = 300
 
 const LOOPBACK_HOSTS: readonly string[] = ['127.0.0.1', '[::1]', 'localhost']
 
-const TabsAnswerSchema = z.object({structuredContent: z.object({tabs: z.array(z.unknown())})})
+const SignInSchema = z.object({next: z.string(), link: z.string().optional(), expiresAt: z.string().optional()})
+
+const TabsAnswerSchema = z.object({
+  structuredContent: z.object({tabs: z.array(z.unknown()), signIn: SignInSchema.optional()}),
+})
 
 const AnswerTextSchema = z.object({content: z.array(z.unknown())})
 
@@ -29,7 +33,13 @@ export type TabAsk<Row = EngineRow> = {row: Row; answer: TabOpen | null; failure
 
 type Unreachable = {root: string; error: string}
 
-export type TabsListing = {tabs: unknown[]; unreachable: Unreachable[]}
+type SignIn = z.infer<typeof SignInSchema>
+
+type RootSignIn = SignIn & {root: string}
+
+export type TabsListing = {tabs: unknown[]; unreachable: Unreachable[]; signIn?: RootSignIn[]}
+
+type TabsRead = {tabs: unknown[]; signIn: SignIn | undefined; failure: null} | {tabs: null; failure: string}
 
 type Signal = {signal: AbortSignal}
 
@@ -85,10 +95,20 @@ export function askTabs(rows: EngineRow[], tab: SessionId, timeoutMs: number): P
 export async function listTabs(home: string): Promise<TabsListing> {
   const checked = await runningEngines(home)
   const listings = await Promise.all(checked.live.map(engineTabs))
-  return {
+  return withSignIns({
     tabs: listings.flatMap((listing) => listing.tabs),
     unreachable: [...checked.unreachable, ...listings.flatMap((listing) => listing.unreachable)],
-  }
+    signIn: listings.flatMap((listing) => listing.signIn ?? []),
+  })
+}
+
+export function withSignIns(listing: Required<TabsListing>): TabsListing {
+  const {signIn, ...rest} = listing
+  return signIn.length === 0 ? rest : listing
+}
+
+export function rootSignIns(root: string, read: TabsRead): RootSignIn[] {
+  return read.tabs === null || read.signIn === undefined ? [] : [{root, ...read.signIn}]
 }
 
 async function engineTabs(row: EngineRow): Promise<TabsListing> {
@@ -102,7 +122,7 @@ async function engineTabs(row: EngineRow): Promise<TabsListing> {
     const read = readTabsAnswer(answer)
     return read.tabs === null
       ? {tabs: [], unreachable: [{root: row.root, error: read.failure}]}
-      : {tabs: read.tabs, unreachable: []}
+      : {tabs: read.tabs, unreachable: [], signIn: rootSignIns(row.root, read)}
   } catch (error) {
     return {tabs: [], unreachable: [{root: row.root, error: errorText(error)}]}
   }
@@ -140,10 +160,10 @@ function fetchUntil(signal: AbortSignal): typeof fetch {
     fetch(input, {...init, signal: AbortSignal.any(init?.signal ? [signal, init.signal] : [signal])})
 }
 
-export function readTabsAnswer(answer: unknown): {tabs: unknown[]; failure: null} | {tabs: null; failure: string} {
+export function readTabsAnswer(answer: unknown): TabsRead {
   const tabs = TabsAnswerSchema.safeParse(answer)
   return tabs.success
-    ? {tabs: tabs.data.structuredContent.tabs, failure: null}
+    ? {tabs: tabs.data.structuredContent.tabs, signIn: tabs.data.structuredContent.signIn, failure: null}
     : {tabs: null, failure: answerText(answer)}
 }
 

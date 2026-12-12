@@ -322,6 +322,7 @@ describe.concurrent('session.synthetic', () => {
       title: 'Plant shelf',
       focused,
       visible: true,
+      opener: 'user' as const,
     })
     const widget = makeRpcClient(engine.address.apiBase, {token: engine.address.token})
     const {sessionId} = await widget.sessions.create()

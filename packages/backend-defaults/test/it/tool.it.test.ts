@@ -65,7 +65,7 @@ describe.concurrent('plugin tools', () => {
         {
           sessionId: engine.session.id,
           connectionId: `connection-${id}`,
-          tab: {id, url: `http://localhost:5173/${id}`, title: 'Plant shelf', focused: true, visible},
+          tab: {id, url: `http://localhost:5173/${id}`, title: 'Plant shelf', focused: true, visible, opener: 'user'},
         },
         {signal: tabsGone.signal},
       )

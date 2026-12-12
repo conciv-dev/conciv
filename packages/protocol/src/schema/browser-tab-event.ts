@@ -1,4 +1,5 @@
 import {Schema} from 'effect'
+import {optional} from './schema.js'
 import * as EventDefinition from './event.js'
 import {SessionId} from './session-id.js'
 
@@ -8,6 +9,7 @@ const BrowserTab = Schema.Struct({
   title: Schema.String,
   focused: Schema.Boolean,
   visible: Schema.Boolean,
+  opener: Schema.Literals(['user', 'agent']).pipe(optional),
 })
 
 const Ref = {

@@ -95,6 +95,12 @@ async function exchangeMagicLink(
   return 'token' in exchanged ? 'trusted' : 'refused'
 }
 
+export function exchangeLinkCode(login: EngineLogin, code: string): Promise<'trusted' | 'refused' | 'failed'> {
+  const trust = login.trust()
+  if (trust.isTrusted()) return Promise.resolve('trusted')
+  return exchangeMagicLink(trust, code, login.log)
+}
+
 export function engineLoginQueryOptions(apiBase: string, login: EngineLogin) {
   return {
     queryKey: ['conciv', 'engine-login', apiBase] as const,

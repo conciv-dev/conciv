@@ -1,14 +1,15 @@
 /// <reference lib="dom" />
 import {readLogRedact} from '@conciv/types/config-types'
-import {consumeMagicLinkCode} from '@conciv/client/magic-link'
+import {consumeMagicLinkCode, watchMagicLinkCodes} from '@conciv/client/magic-link'
+import type {WidgetRpc} from '@conciv/app'
 
 export function logWidgetFailure(error: unknown): void {
   reportError(error)
 }
 
-async function mountWidget(logRedact: boolean, loginCode: string | undefined): Promise<void> {
+async function mountWidget(logRedact: boolean, loginCode: string | undefined): Promise<WidgetRpc | undefined> {
   const {mountConciv} = await import('@conciv/app')
-  await mountConciv({logRedact, loginCode})
+  return mountConciv({logRedact, loginCode})
 }
 
 export function isEnginePort(port: number): boolean {
@@ -19,16 +20,25 @@ function canMount(port: number): boolean {
   return typeof window !== 'undefined' && process.env.NODE_ENV !== 'production' && isEnginePort(port)
 }
 
+function documentReady(): Promise<void> {
+  if (document.readyState !== 'loading') return Promise.resolve()
+  return new Promise((resolve) => document.addEventListener('DOMContentLoaded', () => resolve(), {once: true}))
+}
+
 export function startConcivWidget(port: number, redact?: boolean): void {
   if (!canMount(port)) return
   const redacting = readLogRedact({config: redact})
   window.__CONCIV_API_BASE__ ??= `http://127.0.0.1:${port}`
   const loginCode = consumeMagicLinkCode()
-  const startWhenReady = (): void => {
-    mountWidget(redacting, loginCode).catch(logWidgetFailure)
-  }
-  if (document.readyState !== 'loading') return startWhenReady()
-  document.addEventListener('DOMContentLoaded', startWhenReady, {once: true})
+  const widget = documentReady()
+    .then(() => mountWidget(redacting, loginCode))
+    .catch((error: unknown) => {
+      logWidgetFailure(error)
+      return undefined
+    })
+  watchMagicLinkCodes((code) => {
+    widget.then((rpc) => rpc?.('engine').signIn({code})).catch(logWidgetFailure)
+  })
 }
 
 declare global {

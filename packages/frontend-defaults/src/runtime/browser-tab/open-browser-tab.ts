@@ -54,6 +54,7 @@ export function readBrowserTab(id: BrowserTabId, redact: (href: string) => strin
     title: document.title.slice(0, TITLE_MAX),
     focused: document.hasFocus(),
     visible: document.visibilityState === 'visible',
+    opener: navigator.webdriver ? 'agent' : 'user',
   }
 }
 

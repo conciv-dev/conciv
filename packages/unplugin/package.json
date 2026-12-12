@@ -72,11 +72,14 @@
     "zod": "catalog:"
   },
   "devDependencies": {
+    "@conciv/backend-test-utils": "workspace:*",
     "@internal/log": "workspace:*",
     "@internal/tsconfig": "workspace:*",
     "@internal/vitest-config": "workspace:*",
+    "@modelcontextprotocol/sdk": "catalog:",
     "@rspack/core": "catalog:",
     "@tanstack/devtools-vite": "catalog:",
+    "@tanstack/history": "^1.162.5",
     "@types/node": "catalog:",
     "@vitejs/devtools": "catalog:",
     "tsdown": "catalog:",

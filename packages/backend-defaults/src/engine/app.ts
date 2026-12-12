@@ -13,6 +13,7 @@ import {concivStateDir} from '@conciv/home/state-dir'
 import {idleFailedEvent, type RunLifecycle} from '@conciv/types/chat-event-types'
 import {RPC_WS_PATH} from '@conciv/types/rpc-types'
 import type * as Bundler from '@conciv/protocol/schema/bundler'
+import {magicLinkUrl} from '@conciv/protocol/magic-link'
 import type {
   HarnessPermissionAsk,
   HarnessPermissionVerdict,
@@ -87,7 +88,7 @@ import {createSettingsStorage, settingsOnDisk} from './settings/settings-storage
 import {savedLogs} from '@conciv/home/log-settings'
 import mcpApp, {type McpVars} from './api/mcp.js'
 import {makeOutsideCalls} from './runtime/outside-calls.js'
-import {readTabRows, tabOpen, type TabRowDeps} from './api/tab-rows.js'
+import {readSignIn, readTabRows, tabOpen, type TabRowDeps} from './api/tab-rows.js'
 import {engineCatalog, outsideRunCapabilities} from './runtime/tool-catalog.js'
 import {makeHubInstaller} from './api/rpc/hub.js'
 import {readConcivHome, readProcessEnv, runWithProvider} from './lib/engine-env.js'
@@ -1048,7 +1049,20 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
     root: opts.cwd,
     instructions: systemPromptText === undefined || systemPromptText === '' ? null : systemPromptText,
   }
-  const tabRowDeps: TabRowDeps = {chat: chatDeps, project, pluginHost, unauthorized: trust.unauthorized.list}
+  const codes = makeCodeStore({now: Date.now, runtime: pluginHost, announce: opts.announce ?? printBanner})
+  const tabRowDeps: TabRowDeps = {
+    chat: chatDeps,
+    project,
+    pluginHost,
+    unauthorized: trust.unauthorized.list,
+    signIn: {
+      issue: (pageUrl) => {
+        const issued = codes.issue()
+        return {link: magicLinkUrl(pageUrl, issued.code), expiresAt: new Date(issued.expiresAt).toISOString()}
+      },
+      devUrl: () => opts.bridge?.urls().local[0],
+    },
+  }
   const mcp: McpVars['mcp'] = {
     codeRunner: (sessionId, publish, caller, capabilities) =>
       plane.codeRunner(sessionId, publish, caller, capabilities),
@@ -1061,6 +1075,7 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
     forSession: (sessionId) => runtime.forSession(sessionId),
     tabOpen: (sessionId) => tabOpen(tabRowDeps, sessionId),
     tabRows: (only) => readTabRows(tabRowDeps, only),
+    signIn: () => readSignIn(tabRowDeps),
     admitOutside,
     hubRefusal: hub.refusal,
     runtime: pluginHost,
@@ -1100,7 +1115,7 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
     answerPermission: (sessionId, requestId, reply) =>
       pluginHost.runUnit('permission.answer', answerPermission(sessionId, requestId, reply)),
     auth: makeAuthRouter({
-      codes: makeCodeStore({now: Date.now, runtime: pluginHost, announce: opts.announce ?? printBanner}),
+      codes,
       trust,
       browsers,
       now: Date.now,

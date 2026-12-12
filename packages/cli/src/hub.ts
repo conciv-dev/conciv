@@ -15,7 +15,16 @@ import {initContributions} from '@conciv/harness/init/registry'
 import type {InitHarnessId} from '@conciv/types/harness-types'
 import cliManifest from '../package.json' with {type: 'json'}
 import type {CliOutcome} from './envelope.js'
-import {ENGINE_READ_MS, errorText, homeRead, loopbackMcpUrl, readTabsAnswer, withEngineMcp} from './engine-read.js'
+import {
+  ENGINE_READ_MS,
+  errorText,
+  homeRead,
+  loopbackMcpUrl,
+  readTabsAnswer,
+  rootSignIns,
+  withEngineMcp,
+  withSignIns,
+} from './engine-read.js'
 import {cliErrors} from '@conciv/errors'
 
 const NO_TIMEOUT_MS = 2 ** 31 - 1
@@ -30,7 +39,7 @@ const HUB_TOOLS: readonly Tool[] = [
   {
     name: 'list_tabs',
     description:
-      "List the conciv browser tabs of the running app: the live pages running the conciv widget, on every conciv dev server on this machine, each with its project's instructions, and the servers this hub cannot reach with why. A page whose widget is not authorized on its dev server yet is listed with state unauthorized and authorize, what to ask the user to do; nothing can act in it until the user does.",
+      "List the conciv browser tabs of the running app: the live pages running the conciv widget, on every conciv dev server on this machine, each with its project's instructions, and the servers this hub cannot reach with why. Each row says who opened its page: opener agent for a browser an agent drives, opener user for the user's own. A page not signed in to its dev server yet is listed with state unauthorized and authorize, the step that signs it in with a link to open as the page's URL; with no page open, signIn gives that step for each dev server.",
     inputSchema: {type: 'object', properties: {tab: {type: 'string', description: 'List only this tab.'}}},
   },
   {
@@ -156,17 +165,18 @@ export async function runHub(env: NodeJS.ProcessEnv, agent: InitHarnessId): Prom
         readTabs(engine, {}, context).then(
           (answer) => {
             const read = readTabsAnswer(answer)
-            if (read.tabs === null) return {tabs: [], failure: {root: engine.row.root, error: read.failure}}
-            return {tabs: read.tabs, failure: null}
+            if (read.tabs === null) return {tabs: [], signIn: [], failure: {root: engine.row.root, error: read.failure}}
+            return {tabs: read.tabs, signIn: rootSignIns(engine.row.root, read), failure: null}
           },
-          (error: unknown) => ({tabs: [], failure: {root: engine.row.root, error: errorText(error)}}),
+          (error: unknown) => ({tabs: [], signIn: [], failure: {root: engine.row.root, error: errorText(error)}}),
         ),
       ),
     )
-    const listing = {
+    const listing = withSignIns({
       tabs: answers.flatMap((answer) => answer.tabs),
       unreachable: [...engines.unreachable, ...answers.flatMap((answer) => answer.failure ?? [])],
-    }
+      signIn: answers.flatMap((answer) => answer.signIn),
+    })
     return {content: [{type: 'text' as const, text: JSON.stringify(listing)}], structuredContent: listing}
   }
 

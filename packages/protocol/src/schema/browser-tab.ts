@@ -48,12 +48,16 @@ export type WidgetHistoryLog = z.infer<typeof WidgetHistoryLog>
 export const WidgetHistoryAppendOutcome = z.enum(['written', 'taken', 'gone', 'full'])
 export type WidgetHistoryAppendOutcome = z.infer<typeof WidgetHistoryAppendOutcome>
 
+export const PageOpener = z.enum(['user', 'agent'])
+export type PageOpener = z.infer<typeof PageOpener>
+
 export const BrowserTab = z.object({
   id: BrowserTabId,
   url: z.string().max(16_384),
   title: z.string().max(2_048),
   focused: z.boolean(),
   visible: z.boolean(),
+  opener: PageOpener,
 })
 export type BrowserTab = z.infer<typeof BrowserTab>
 

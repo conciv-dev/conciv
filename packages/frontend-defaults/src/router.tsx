@@ -14,7 +14,14 @@ import {quickSearchSchema} from './lib/quick-search-schemas.js'
 import {makeAppData, type AppData} from './data/app-data.js'
 import type {ConcivSettings} from './data/settings.js'
 import {PendingPane} from './shell/pending.js'
-import {becameTrusted, engineLock, engineLocked, engineLoginQueryOptions, type EngineLogin} from './app/engine-login.js'
+import {
+  becameTrusted,
+  engineLock,
+  engineLocked,
+  engineLoginQueryOptions,
+  exchangeLinkCode,
+  type EngineLogin,
+} from './app/engine-login.js'
 import type {ConcivTimings, Platform} from './app/platform.js'
 import type {ComposedPlugin} from './runtime/plugin/root.js'
 import {withShellBuiltins, type BuiltinPlugins} from './runtime/plugin/builtins.js'
@@ -73,6 +80,7 @@ export type ConcivRouterContext = {
   servers: boolean
   bindApiBase?: (apiBase: string, token: string | undefined) => void
   rebind: (apiBase: string) => Promise<void>
+  signIn: (code: string) => Promise<void>
   platform: Platform
   apiBase: () => string
   connection: () => EngineConnection | undefined
@@ -213,6 +221,7 @@ export function createConcivRouter(config: ConcivRouterConfig) {
       servers: config.servers ?? false,
       bindApiBase: config.bindApiBase,
       rebind: config.rebind,
+      signIn,
       platform: config.platform,
       apiBase,
       connection: config.connection,
@@ -235,6 +244,10 @@ export function createConcivRouter(config: ConcivRouterConfig) {
       search: {redirect: leaf?.routeId === '/' ? undefined : redirect, notice: 'linkRefused'},
       replace: atLogin,
     })
+  }
+  async function signIn(code: string): Promise<void> {
+    if (config.login === undefined) return
+    if ((await exchangeLinkCode(config.login, code)) === 'refused') await openRefusedLinkLogin()
   }
   if (config.login !== undefined)
     void queryClient

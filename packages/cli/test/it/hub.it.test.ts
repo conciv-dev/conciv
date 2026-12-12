@@ -56,7 +56,7 @@ describe('the hub', () => {
           {
             sessionId: tab,
             connectionId: 'widget-1',
-            tab: {id: BROWSER_TAB, url: SHELF_URL, title: 'Plant shelf', focused: true, visible: true},
+            tab: {id: BROWSER_TAB, url: SHELF_URL, title: 'Plant shelf', focused: true, visible: true, opener: 'user'},
           },
           {signal: gone.signal},
         )
@@ -123,14 +123,15 @@ describe('the hub', () => {
           href: SHELF_URL,
           pageTitle: 'Plant shelf',
           state: 'visible',
-          browserTabs: [{id: BROWSER_TAB, href: SHELF_URL, pageTitle: 'Plant shelf', state: 'visible'}],
+          opener: 'user',
+          browserTabs: [{id: BROWSER_TAB, href: SHELF_URL, pageTitle: 'Plant shelf', state: 'visible', opener: 'user'}],
           instructions: 'Water plants before noon.',
         }),
       ],
       unreachable: [],
     })
     const unpaired = makeBrowserEngineConnection(new URL(engine.address.apiBase).origin, {
-      page: () => ({href: 'http://localhost:5173/pricing', title: 'Pricing'}),
+      page: () => ({href: 'http://localhost:5173/pricing', title: 'Pricing', opener: 'agent', loadedAt: Date.now()}),
     })
     await expect(makeEngineRpcClient(() => unpaired).sessions.list({})).rejects.toThrow(
       'this connection is not trusted',
@@ -139,7 +140,8 @@ describe('the hub', () => {
       href: 'http://localhost:5173/pricing',
       pageTitle: 'Pricing',
       state: 'unauthorized',
-      authorize: expect.stringContaining('the 6-digit code printed in the terminal running the dev server'),
+      opener: 'agent',
+      authorize: expect.stringMatching(/navigate that page to http:\/\/localhost:5173\/pricing#conciv_otp=\d{6}, /),
     })
     expect(readText(await agent.callTool('list_tabs', {}))).toEqual({
       tabs: [expect.objectContaining({tab, state: 'visible'}), unauthorized],
@@ -350,7 +352,7 @@ describe('the hub', () => {
     })
   })
 
-  test('an engine the hub cannot use is listed as unreachable and a call is refused with why: one that speaks a newer hub protocol, one too old to record an MCP address, one whose MCP address is off this machine, and one that never answers its MCP, which a listing and a tab lookup give up on; a tab call names every engine it could not ask, and with no engine at all says none runs; a call to an engine that refuses the connection is sent once more and then says so', async ({
+  test('with no page open, the hub lists how to get a sign-in link for each dev server, an engine the hub cannot use is listed as unreachable and a call is refused with why: one that speaks a newer hub protocol, one too old to record an MCP address, one whose MCP address is off this machine, and one that never answers its MCP, which a listing and a tab lookup give up on; a tab call names every engine it could not ask, and with no engine at all says none runs; a call to an engine that refuses the connection is sent once more and then says so', async ({
     createEngine,
     hub,
   }) => {
@@ -363,6 +365,11 @@ describe('the hub', () => {
     const {sessionId: tab} = await makeRpcClient(engine.address.apiBase, {
       token: engine.address.token,
     }).sessions.create()
+    expect(readText(await agent.callTool('list_tabs', {}))).toEqual({
+      tabs: [],
+      unreachable: [],
+      signIn: [{root: row.root, next: aiErrors.NO_PAGE_OPEN_NO_URL({root: row.root}).message}],
+    })
     const newer = `the engine speaks hub protocol ${HUB_PROTOCOL + 1} and this hub speaks ${HUB_PROTOCOL}; run \`npx @conciv/cli mcp connect claude\`, which installs the latest hub, then restart your agent`
     withHomeDb(home, (db) => registerEngine(db, {...row, hubProtocol: HUB_PROTOCOL + 1}))
     expect(readText(await agent.callTool('list_tabs', {}))).toEqual({

@@ -27,6 +27,7 @@ import {
   BrowserTabOpen,
   BrowserTabList,
   BrowserTabsChange,
+  PageOpener,
   WidgetHistoryAppend,
   WidgetHistoryAppendOutcome,
   WidgetHistoryLog,
@@ -236,6 +237,8 @@ export const SOCKET_PAGE_TITLE_MAX_LENGTH = 256
 export const SocketPageSchema = z.object({
   href: z.url({protocol: /^https?$/}).max(SOCKET_PAGE_HREF_MAX_LENGTH),
   title: z.string().max(SOCKET_PAGE_TITLE_MAX_LENGTH),
+  opener: PageOpener,
+  loadedAt: z.number().int().nonnegative(),
 })
 
 export type SocketPage = z.infer<typeof SocketPageSchema>

@@ -11,6 +11,7 @@ export interface PanelDefinition {
 
 export interface EngineDefinition {
   rebind(input: {apiBase: string}): Promise<void>
+  signIn(input: {code: string}): Promise<void>
 }
 
 export interface WidgetApi {

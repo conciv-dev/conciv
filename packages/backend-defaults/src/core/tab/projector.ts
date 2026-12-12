@@ -6,7 +6,13 @@ import {TabTable} from '@conciv/backend-app-api/core/tab/sql'
 import * as SessionEvent from '@conciv/protocol/schema/session-event'
 import * as BrowserTabEvent from '@conciv/protocol/schema/browser-tab-event'
 
-type State = {readonly url: string; readonly title: string; readonly focused: boolean; readonly visible: boolean}
+type State = {
+  readonly url: string
+  readonly title: string
+  readonly focused: boolean
+  readonly visible: boolean
+  readonly opener?: 'user' | 'agent'
+}
 
 function readState(tab: State, created: number) {
   return {
@@ -15,6 +21,7 @@ function readState(tab: State, created: number) {
     visible: tab.visible,
     updated_at: created,
     ...(tab.focused ? {focused_at: created} : {}),
+    ...(tab.opener === undefined ? {} : {opener: tab.opener}),
   }
 }
 

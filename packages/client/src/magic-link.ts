@@ -1,4 +1,6 @@
-import {MAGIC_LINK_PARAM} from '@conciv/protocol/magic-link'
+import {takeMagicLinkCode} from '@conciv/protocol/magic-link'
+
+const LINK_NAVIGATION_EVENTS = ['popstate', 'hashchange']
 
 function stateForNextRouterSync(state: unknown): unknown {
   if (typeof state !== 'object' || state === null || !('__NA' in state)) return state
@@ -6,30 +8,27 @@ function stateForNextRouterSync(state: unknown): unknown {
   return rest
 }
 
-function linkFragment(url: URL): URLSearchParams {
-  return new URLSearchParams(url.hash.replace(/^#/, ''))
-}
-
-function readMagicLinkCode(): string | undefined {
+function readMagicLink(): ReturnType<typeof takeMagicLinkCode> {
   try {
-    return linkFragment(new URL(location.href)).get(MAGIC_LINK_PARAM) || undefined
+    return takeMagicLinkCode(location.href)
   } catch {
     return undefined
   }
 }
 
-function stripMagicLinkCode(): void {
+export function consumeMagicLinkCode(): string | undefined {
+  const taken = readMagicLink()
+  if (taken === undefined) return undefined
   try {
-    const url = new URL(location.href)
-    const fragment = linkFragment(url)
-    fragment.delete(MAGIC_LINK_PARAM)
-    url.hash = fragment.toString()
-    history.replaceState(stateForNextRouterSync(history.state), '', url.href)
+    history.replaceState(stateForNextRouterSync(history.state), '', taken.href)
   } catch {}
+  return taken.code
 }
 
-export function consumeMagicLinkCode(): string | undefined {
-  const code = readMagicLinkCode()
-  if (code !== undefined) stripMagicLinkCode()
-  return code
+export function watchMagicLinkCodes(signIn: (code: string) => void): void {
+  const consume = (): void => {
+    const code = consumeMagicLinkCode()
+    if (code !== undefined) signIn(code)
+  }
+  LINK_NAVIGATION_EVENTS.forEach((type) => window.addEventListener(type, consume))
 }

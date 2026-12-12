@@ -23,7 +23,14 @@ type Live = {
 type Row = typeof TabTable.$inferSelect
 
 function readTab(row: Row, focusedTabId: string | null): BrowserTab {
-  return {id: row.id, url: row.url, title: row.title, focused: row.id === focusedTabId, visible: row.visible}
+  return {
+    id: row.id,
+    url: row.url,
+    title: row.title,
+    focused: row.id === focusedTabId,
+    visible: row.visible,
+    opener: row.opener,
+  }
 }
 
 function byLastFocused(left: Row, right: Row) {

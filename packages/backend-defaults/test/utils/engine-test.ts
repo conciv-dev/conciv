@@ -97,7 +97,14 @@ export const test: TestAPI<Fixtures> = base.extend<Fixtures>({
       const changes = (await client.rpc.tabs.changes())[Symbol.asyncIterator]()
       await changes.next()
       const gone = new AbortController()
-      const tab = {id: BROWSER_TAB, url: 'http://localhost:5173/', title: 'Home', focused: true, visible: true}
+      const tab = {
+        id: BROWSER_TAB,
+        url: 'http://localhost:5173/',
+        title: 'Home',
+        focused: true,
+        visible: true,
+        opener: 'user' as const,
+      }
       const closed = client.rpc.tabs
         .open({sessionId: engine.session.id, connectionId: 'widget-1', tab}, {signal: gone.signal})
         .catch(() => 'closed')

@@ -47,6 +47,8 @@ function currentPage(): SocketPage | undefined {
   return {
     href: `${location.origin}${location.pathname}`.slice(0, SOCKET_PAGE_HREF_MAX_LENGTH),
     title: document.title.slice(0, SOCKET_PAGE_TITLE_MAX_LENGTH),
+    opener: navigator.webdriver ? 'agent' : 'user',
+    loadedAt: Math.round(performance.timeOrigin),
   }
 }
 

@@ -46,10 +46,18 @@ describe('login code', () => {
     expect(await browser.rpc.auth.exchange({code: printed[1] ?? ''})).toEqual({token: expect.any(String)})
   })
 
-  test('a code is trusted once inside its lifetime and refused after it', () => {
+  test('a code is handed out again while it lives and printed again when a browser asks for one, trusted once inside its lifetime and refused after it', () => {
     const clock = {now: 0}
-    const store = makeCodeStore({now: () => clock.now, runtime: linesRuntime(), announce: () => undefined})
+    const printed: string[] = []
+    const store = makeCodeStore({
+      now: () => clock.now,
+      runtime: linesRuntime(),
+      announce: ({code}) => printed.push(code),
+    })
     const first = store.issue()
+    expect(store.issue()).toEqual(first)
+    store.request({browser: 'Chrome 140 | macOS', origin: 'http://localhost:5173'}, false)
+    expect(printed).toEqual([first.code])
     clock.now = CODE_LIFETIME_MS - 1
 
     expect(store.exchange(first.code)).toBe('trusted')
