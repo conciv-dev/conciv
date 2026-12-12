@@ -2,7 +2,6 @@ import type {Theme} from '@unocss/preset-wind4'
 import {animation} from './motion.js'
 
 export {neutralColors, statusColors, statusTextColors, statusTextUtilities} from './colors.js'
-export {shadows} from './shortcuts.js'
 export {text} from '@unocss/preset-wind4/theme'
 
 export const variablePrefix = 'unx-'
@@ -27,12 +26,18 @@ export const ease = {
   expo: 'cubic-bezier(0.16, 1, 0.3, 1)',
 } satisfies Theme['ease']
 
+export const shadow = {
+  sm: '0 2px 10px light-dark(rgba(15, 18, 24, 0.14), rgba(0, 0, 0, 0.5))',
+  lg: '0 16px 44px light-dark(rgba(15, 18, 24, 0.18), rgba(0, 0, 0, 0.6))',
+} satisfies Theme['shadow']
+
 const property = {translate: 'translate', scale: 'scale', rotate: 'rotate'} satisfies Theme['property']
 
 export const theme = {
   radius,
   font,
   ease,
+  shadow,
   property,
   animation,
   leading: {

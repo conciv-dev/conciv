@@ -1,4 +1,4 @@
-import {neutralColors, shadows, statusColors, statusTextColors, text, theme} from '@internal/uno-preset/theme'
+import {neutralColors, statusColors, statusTextColors, text, theme} from '@internal/uno-preset/theme'
 import {SKIN_ANCHOR_DOCS, TEXT_STEP_DOCS, type AnchorDoc} from '../skin-contract.js'
 import {TOKENS} from '../tokens.js'
 
@@ -15,7 +15,6 @@ const DOCS: Record<string, {description: string}> = {...TOKENS, ...TEXT_STEP_DOC
 const ANCHORS: Record<string, AnchorDoc> = SKIN_ANCHOR_DOCS
 
 const VARIABLE = /^var\(--(?<name>[\w-]+)\)$/
-const BOX_SHADOW = /^\[box-shadow:(?<value>.+)\]$/
 
 function toRow(name: string, value: string): TokenRow {
   const variable = VARIABLE.exec(value)?.groups?.name
@@ -23,7 +22,7 @@ function toRow(name: string, value: string): TokenRow {
   return {name, value, description: DOCS[variable]?.description, group: ANCHORS[variable]?.group}
 }
 
-function themeRows(anchor: 'radius' | 'font' | 'ease', utility: string): TokenRow[] {
+function themeRows(anchor: 'radius' | 'font' | 'ease' | 'shadow', utility: string): TokenRow[] {
   return Object.entries(theme[anchor]).map(([key, value]) => {
     const doc = ANCHORS[`${anchor}-${key}`]
     return {name: `${utility}-${key}`, value, description: doc?.description, group: doc?.group}
@@ -63,9 +62,7 @@ export const statusMatrix = {
   rows: statusRows,
 }
 
-export const shadowRows = Object.entries(shadows).map(([name, value]) =>
-  toRow(name, value.replace(BOX_SHADOW, '$<value>').replaceAll('_', ' ')),
-)
+export const shadowRows = themeRows('shadow', 'shadow')
 
 export const radiusRows = themeRows('radius', 'rounded')
 export const fontRows = themeRows('font', 'font')

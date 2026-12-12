@@ -29,6 +29,8 @@ const THEME_DEFAULTS: Record<SkinThemeAnchorName, string> = {
   'ease-out': theme.ease.out,
   'ease-expo': theme.ease.expo,
   'ease-in-out': theme.ease['in-out'],
+  'shadow-sm': theme.shadow.sm,
+  'shadow-lg': theme.shadow.lg,
 }
 
 function themeEntries(skin: Skin): [string, string][] {

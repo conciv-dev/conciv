@@ -22,10 +22,6 @@ export const terminalSkin: Skin = {
     'chat-syntax-function': {light: '#725300', dark: '#d4c27a'},
     'chat-syntax-constant': {light: '#1f5f6b', dark: '#8fc6c0'},
   },
-  shadows: {
-    'chat-shadow-sm': {geometry: '0 1px 2px', light: 'rgba(20, 24, 22, 0.28)', dark: 'rgba(0, 0, 0, 0.7)'},
-    'chat-shadow-lg': {geometry: '0 10px 30px', light: 'rgba(20, 24, 22, 0.24)', dark: 'rgba(0, 0, 0, 0.72)'},
-  },
   scalars: {
     'chat-space': '0.235rem',
   },
@@ -39,5 +35,7 @@ export const terminalSkin: Skin = {
     'radius-pill': '2px',
     'ease-out': 'cubic-bezier(0.2, 0, 0, 1)',
     'ease-expo': 'cubic-bezier(0.12, 0.9, 0.1, 1)',
+    'shadow-sm': '0 1px 2px light-dark(rgba(20, 24, 22, 0.28), rgba(0, 0, 0, 0.7))',
+    'shadow-lg': '0 10px 30px light-dark(rgba(20, 24, 22, 0.24), rgba(0, 0, 0, 0.72))',
   },
 }

@@ -59,7 +59,7 @@
   height: 12px;
   top: 3px;
   background: var(--chat-accent);
-  box-shadow: var(--chat-shadow-sm);
+  box-shadow: var(--shadow-sm);
   transition: transform 150ms var(--ease-out);
 }
 

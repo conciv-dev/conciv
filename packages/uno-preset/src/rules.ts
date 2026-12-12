@@ -1,6 +1,6 @@
 import {generateThemeVariable} from '@unocss/preset-wind4/utils'
 import {toEscapedSelector, type Preset, type Rule} from 'unocss'
-import {ease} from './theme.js'
+import {ease, shadow} from './theme.js'
 
 const CHAT_INSET = 'calc(var(--spacing) * var(--chat-inset-step))'
 
@@ -19,6 +19,7 @@ export const animationEase: Preset = {
 }
 
 export const rules: Rule[] = [
+  ...Object.keys(shadow).map((key): Rule => [`shadow-${key}`, {'box-shadow': generateThemeVariable('shadow', key)}]),
   ['px-chat-inset', {'padding-inline': CHAT_INSET}],
   ['ps-chat-inset', {'padding-inline-start': CHAT_INSET}],
   ['ps-chat-gutter', {'padding-inline-start': 'var(--chat-trace-gutter)'}],

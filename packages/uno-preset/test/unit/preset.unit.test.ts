@@ -19,8 +19,8 @@ describe('presetConciv', () => {
       'ring-error-edge': 'var(--chat-danger-edge)',
       'outline-primary-focus': 'var(--chat-accent-focus)',
       'color-inverted': 'var(--chat-on-color)',
-      'shadow-sm': 'var(--chat-shadow-sm)',
-      'shadow-lg': 'var(--chat-shadow-lg)',
+      'shadow-sm': 'var(--shadow-sm)',
+      'shadow-lg': 'var(--shadow-lg)',
     }
 
     const themeClasses = {

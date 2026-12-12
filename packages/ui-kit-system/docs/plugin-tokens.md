@@ -10,7 +10,7 @@ There is no per-plugin theme override. Never key off a skin class: `.chat-skin-t
 
 ## Color tokens
 
-The closed set: these 42 colors resolve under every skin and follow the active color scheme on their own.
+The closed set: these 40 colors resolve under every skin and follow the active color scheme on their own.
 
 | token | meaning |
 | --- | --- |
@@ -29,8 +29,6 @@ The closed set: these 42 colors resolve under every skin and follow the active c
 | `--chat-on-color` | Text and icons on any solid status fill. |
 | `--chat-syntax-function` | Function names in code. |
 | `--chat-syntax-constant` | Constants, links, and ANSI blue and cyan in code. |
-| `--chat-shadow-sm` | Tight elevation for small controls. |
-| `--chat-shadow-lg` | Wide elevation for floating surfaces. |
 | `--chat-accent-text` | Text in the accent color: links, code keywords, accent labels and badge text on `bg-primary-soft`. Generated from the anchor; a skin never sets it. |
 | `--chat-danger-text` | Text in the danger color: error messages, deleted lines and badge text on `bg-error-soft`. Generated from the anchor; a skin never sets it. |
 | `--chat-success-text` | Text in the success color: code strings, inserted lines, success labels and badge text on `bg-success-soft`. Generated from the anchor; a skin never sets it. |
@@ -73,6 +71,8 @@ The closed set: these 42 colors resolve under every skin and follow the active c
 | `--ease-out` | Default easing curve for state changes (`ease-out`). |
 | `--ease-expo` | Decisive easing curve for entrances and exits (`ease-expo`). |
 | `--ease-in-out` | Symmetric easing curve for a motion that goes and comes back (`ease-in-out`). |
+| `--shadow-sm` | Tight elevation for small controls (`shadow-sm`). |
+| `--shadow-lg` | Wide elevation for floating surfaces (`shadow-lg`). |
 | `--chat-show-delay` | How long a loader waits before it shows, so work that settles sooner shows none. |
 
 ## Stable utilities

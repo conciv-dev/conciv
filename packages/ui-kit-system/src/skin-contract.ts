@@ -18,8 +18,6 @@ export const SKIN_SCHEME_ANCHORS = [
   'chat-syntax-constant',
 ] as const
 
-export const SKIN_SHADOW_ANCHORS = ['chat-shadow-sm', 'chat-shadow-lg'] as const
-
 export const SKIN_SCALAR_ANCHORS = ['chat-space'] as const
 
 export const SKIN_THEME_ANCHORS = [
@@ -34,17 +32,16 @@ export const SKIN_THEME_ANCHORS = [
   'ease-out',
   'ease-expo',
   'ease-in-out',
+  'shadow-sm',
+  'shadow-lg',
 ] as const
 
 type SkinSchemeAnchorName = (typeof SKIN_SCHEME_ANCHORS)[number]
-type SkinShadowAnchorName = (typeof SKIN_SHADOW_ANCHORS)[number]
 export type SkinScalarAnchorName = (typeof SKIN_SCALAR_ANCHORS)[number]
 export type SkinThemeAnchorName = (typeof SKIN_THEME_ANCHORS)[number]
-export type SkinAnchorName = SkinSchemeAnchorName | SkinShadowAnchorName | SkinScalarAnchorName | SkinThemeAnchorName
+export type SkinAnchorName = SkinSchemeAnchorName | SkinScalarAnchorName | SkinThemeAnchorName
 
 export type SkinColorPairs = Record<SkinSchemeAnchorName, SchemePair>
-export type SkinShadow = SchemePair & {geometry: string}
-export type SkinShadows = Record<SkinShadowAnchorName, SkinShadow>
 export type SkinScalars = Record<SkinScalarAnchorName, string>
 export type SkinTheme = Partial<Record<SkinThemeAnchorName, string>>
 
@@ -53,7 +50,6 @@ export type Skin = {
   label: string
   description: string
   pairs: SkinColorPairs
-  shadows: SkinShadows
   scalars: SkinScalars
   theme?: SkinTheme
 }
@@ -100,8 +96,6 @@ export const SKIN_ANCHOR_DOCS: Record<SkinAnchorName, AnchorDoc> = {
   'chat-success': {group: 'status', description: 'Success: icons and solid fills. Never text.'},
   'chat-warn': {group: 'status', description: 'Warning: icons and solid fills. Never text.'},
   'chat-on-color': {group: 'status', description: 'Text and icons on any solid status fill.'},
-  'chat-shadow-sm': {group: 'shadows', description: 'Tight elevation for small controls.'},
-  'chat-shadow-lg': {group: 'shadows', description: 'Wide elevation for floating surfaces.'},
   'chat-syntax-function': {group: 'syntax', description: 'Function names in code.'},
   'chat-syntax-constant': {group: 'syntax', description: 'Constants, links, and ANSI blue and cyan in code.'},
   'font-sans': {group: 'type', description: 'Body font stack (`font-sans`).'},
@@ -118,6 +112,8 @@ export const SKIN_ANCHOR_DOCS: Record<SkinAnchorName, AnchorDoc> = {
     group: 'motion',
     description: 'Symmetric easing curve for a motion that goes and comes back (`ease-in-out`).',
   },
+  'shadow-sm': {group: 'shadows', description: 'Tight elevation for small controls (`shadow-sm`).'},
+  'shadow-lg': {group: 'shadows', description: 'Wide elevation for floating surfaces (`shadow-lg`).'},
   'chat-space': {
     group: 'density',
     description:
@@ -167,18 +163,10 @@ export function schemePairValue(pair: SchemePair): string {
   return `light-dark(${pair.light}, ${pair.dark})`
 }
 
-function shadowValue(shadow: SkinShadow): string {
-  return `${shadow.geometry} ${schemePairValue(shadow)}`
-}
-
 export function anchorEntries(skin: Skin): [SkinAnchorName, string][] {
   const pairs = SKIN_SCHEME_ANCHORS.map((name): [SkinAnchorName, string] => [name, schemePairValue(skin.pairs[name])])
-  const shadows = SKIN_SHADOW_ANCHORS.map((name): [SkinAnchorName, string] => {
-    const shadow = skin.shadows[name]
-    return [name, shadowValue(shadow)]
-  })
   const scalars = SKIN_SCALAR_ANCHORS.map((name): [SkinAnchorName, string] => [name, skin.scalars[name]])
-  return [...pairs, ...shadows, ...scalars]
+  return [...pairs, ...scalars]
 }
 
 export function anchorTokenDefinitions(skin: Skin): Record<string, TokenDefinition> {

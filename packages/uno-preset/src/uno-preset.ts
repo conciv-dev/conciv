@@ -5,7 +5,7 @@ import {blocklist} from './blocklist.js'
 import {colors, colorShortcuts} from './colors.js'
 import {loaderAngles, motion} from './motion.js'
 import {animationEase, opticalInset, rules} from './rules.js'
-import {shadows, shortcuts, zLayers} from './shortcuts.js'
+import {shortcuts, zLayers} from './shortcuts.js'
 import {theme, variablePrefix} from './theme.js'
 import {proseShortcuts, typography} from './typography.js'
 
@@ -37,7 +37,7 @@ export function presetConciv(options: PresetConcivOptions = {}): Preset<Theme> {
     postprocess: (util) => ({...util, noMerge: true}),
     blocklist: options.blocklist === false ? [] : blocklist,
     extendTheme: (base) => ({...mergeDeep(base, theme), colors}),
-    shortcuts: {...colorShortcuts, ...proseShortcuts, ...shortcuts, ...zLayers, ...motion, ...shadows},
+    shortcuts: {...colorShortcuts, ...proseShortcuts, ...shortcuts, ...zLayers, ...motion},
   }
 }
 

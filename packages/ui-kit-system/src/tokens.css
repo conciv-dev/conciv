@@ -23,8 +23,6 @@
   --chat-on-color: light-dark(#ffffff, #1c1515);
   --chat-syntax-function: light-dark(#7a4a1f, #d8b48a);
   --chat-syntax-constant: light-dark(#1f5a85, #9fb8d0);
-  --chat-shadow-sm: 0 2px 10px light-dark(rgba(15, 18, 24, 0.14), rgba(0, 0, 0, 0.5));
-  --chat-shadow-lg: 0 16px 44px light-dark(rgba(15, 18, 24, 0.18), rgba(0, 0, 0, 0.6));
   --chat-space: 0.25rem;
   --font-sans: 'Source Sans 3', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   --font-display: 'Archivo', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
@@ -37,6 +35,8 @@
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-expo: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
+  --shadow-sm: 0 2px 10px light-dark(rgba(15, 18, 24, 0.14), rgba(0, 0, 0, 0.5));
+  --shadow-lg: 0 16px 44px light-dark(rgba(15, 18, 24, 0.18), rgba(0, 0, 0, 0.6));
   --chat-accent-text: light-dark(#b60022, #f66c6f);
   --chat-danger-text: light-dark(#ab2300, #f38042);
   --chat-success-text: light-dark(#00722f, #6fbf8b);
@@ -61,8 +61,6 @@
   --chat-on-color: light-dark(#ffffff, #04120b);
   --chat-syntax-function: light-dark(#725300, #d4c27a);
   --chat-syntax-constant: light-dark(#1f5f6b, #8fc6c0);
-  --chat-shadow-sm: 0 1px 2px light-dark(rgba(20, 24, 22, 0.28), rgba(0, 0, 0, 0.7));
-  --chat-shadow-lg: 0 10px 30px light-dark(rgba(20, 24, 22, 0.24), rgba(0, 0, 0, 0.72));
   --chat-space: 0.235rem;
   --font-sans: var(--font-mono);
   --font-display: var(--font-mono);
@@ -75,6 +73,8 @@
   --ease-out: cubic-bezier(0.2, 0, 0, 1);
   --ease-expo: cubic-bezier(0.12, 0.9, 0.1, 1);
   --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
+  --shadow-sm: 0 1px 2px light-dark(rgba(20, 24, 22, 0.28), rgba(0, 0, 0, 0.7));
+  --shadow-lg: 0 10px 30px light-dark(rgba(20, 24, 22, 0.24), rgba(0, 0, 0, 0.72));
   --chat-accent-text: light-dark(#007141, #5fd39a);
   --chat-danger-text: light-dark(#a92218, #e0796a);
   --chat-success-text: light-dark(#007141, #5fd39a);

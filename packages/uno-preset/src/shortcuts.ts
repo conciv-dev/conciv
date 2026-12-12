@@ -26,11 +26,6 @@ export const zLayers = {
   'z-edge-tab': 'z-[210]',
 } satisfies StaticShortcutMap
 
-export const shadows = {
-  'shadow-sm': '[box-shadow:var(--chat-shadow-sm)]',
-  'shadow-lg': '[box-shadow:var(--chat-shadow-lg)]',
-} satisfies StaticShortcutMap
-
 export const shortcuts = {
   'scrollbar-hidden': 'scrollbar-none [&::-webkit-scrollbar]:hidden',
   'outline-focus': 'outline-2 outline-solid outline-primary-focus',

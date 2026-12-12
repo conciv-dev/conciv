@@ -21,10 +21,6 @@ export const concivSkin: Skin = {
     'chat-syntax-function': {light: '#7a4a1f', dark: '#d8b48a'},
     'chat-syntax-constant': {light: '#1f5a85', dark: '#9fb8d0'},
   },
-  shadows: {
-    'chat-shadow-sm': {geometry: '0 2px 10px', light: 'rgba(15, 18, 24, 0.14)', dark: 'rgba(0, 0, 0, 0.5)'},
-    'chat-shadow-lg': {geometry: '0 16px 44px', light: 'rgba(15, 18, 24, 0.18)', dark: 'rgba(0, 0, 0, 0.6)'},
-  },
   scalars: {
     'chat-space': '0.25rem',
   },
