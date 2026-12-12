@@ -22,7 +22,7 @@ const STEP_TITLES: Record<TryStep, string> = {
 
 function CopyRow(props: {ui: InternalUi; label: string; text: string; onCopy: () => void}): JSX.Element {
   return (
-    <div class="pad-optical-3.75 text-chat-sm leading-inherit font-mono border border-base rounded-lg bg-hover flex items-center">
+    <div class="pad-optical-3.75 text-chat-sm leading-inherit font-[ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,'Liberation_Mono','Courier_New',monospace] border border-base rounded-lg bg-hover flex items-center">
       <props.ui.TruncatedText class="text-cap-box color-muted text-start flex-1 min-w-0" text={props.text} />
       <span class="icon-line flex items-center justify-center">
         <props.ui.CopyButton text={props.text} label={props.label} onCopied={() => props.onCopy()} />

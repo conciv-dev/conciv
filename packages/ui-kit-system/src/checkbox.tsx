@@ -13,7 +13,7 @@ import {nativeFocusPart} from './native-focus.js'
 const ROOT =
   'inline-flex items-center gap-2 min-h-8 cursor-pointer select-none font-sans data-disabled:opacity-50 data-disabled:cursor-not-allowed data-readonly:cursor-default'
 const CONTROL =
-  'grid place-items-center shrink-0 size-4 rounded-sm border border-control color-inverted trans-cbb data-checked:bg-primary data-checked:border-primary data-invalid:border-error data-focus-visible:outline-focus data-focus-visible:outline-offset-2'
+  'grid place-items-center shrink-0 size-4 rounded-[0.25rem] border border-control color-inverted trans-cbb data-checked:bg-primary data-checked:border-primary data-invalid:border-error data-focus-visible:outline-focus data-focus-visible:outline-offset-2'
 const INDICATOR = 'size-3 data-checked:anim-presence-in'
 const LABEL = 'block text-cap-box text-chat-md color-base'
 

@@ -23,7 +23,7 @@ import {CAP_TEXT} from './cap-text.js'
 const ROW = 'flex items-center gap-2'
 const KEYS = 'flex items-center gap-1'
 const KBD =
-  'inline-grid place-items-center min-w-5.5 pad-optical-0.5 rounded-sm bg-hover font-mono text-chat-xs border border-strong border-b-2 leading-normal'
+  'inline-grid place-items-center min-w-5.5 pad-optical-0.5 rounded-[0.25rem] bg-hover font-mono text-chat-xs border border-strong border-b-2 leading-normal'
 const EMPTY = 'text-cap-box text-chat-sm color-faint'
 const PANEL = 'flex flex-col gap-2.5 p-3 rounded-lg border border-transparent bg-primary-soft anim-pop'
 const CAPTURE =
