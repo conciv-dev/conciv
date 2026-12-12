@@ -20,7 +20,13 @@ import {
 import {Portal} from 'solid-js/web'
 import {CapText} from './cap-text.js'
 import {nativeFocusPart} from './native-focus.js'
-import {encodeTrigger, type TooltipApi, type TooltipRootProps, type TooltipTrigger} from './tooltip-machine.js'
+import {
+  encodeTrigger,
+  type TooltipApi,
+  type TooltipRootProps,
+  type TooltipTrigger,
+  type ZagTriggerProps,
+} from './tooltip-machine.js'
 import {TooltipProvider, useTooltipProvider, type TooltipProviderValue} from './tooltip-provider.js'
 
 type MemberScope = {provider: TooltipProviderValue; key: string}
@@ -29,11 +35,9 @@ type MemberProps = {provider: TooltipProviderValue; rootProps: TooltipRootProps}
 
 type TriggerScope = MemberScope & {api: TooltipApi; shown: TooltipTrigger | undefined; value: string | undefined}
 
-type TriggerProps = ReturnType<TooltipApi['getTriggerProps']>
+const TEXT = 'tooltip-layer w-max max-w-56 text-center'
 
-const TEXT = 'flex shrink-0 items-center justify-center w-max max-w-56 text-center'
-
-const ZAG_TRIGGER_HANDLERS = [
+const ZAG_TRIGGER_HANDLER_NAMES = [
   'onClick',
   'onFocusIn',
   'onFocusOut',
@@ -42,7 +46,7 @@ const ZAG_TRIGGER_HANDLERS = [
   'onPointerOver',
   'onPointerLeave',
   'onPointerCancel',
-] as const satisfies readonly (keyof TriggerProps)[]
+] as const satisfies readonly (keyof ZagTriggerProps)[]
 
 const MemberContext = createContext<MemberScope>()
 
@@ -69,11 +73,11 @@ function Member(props: MemberProps): JSX.Element {
   const {machine} = provider
   const key = `tooltip-member-${createUniqueId()}`
   const [, settings] = splitProps(rootProps, ['children'])
-  const snapshotEverySetting = () => ({...settings})
-  createRenderEffect(on(snapshotEverySetting, (snapshot) => machine.members.join({key, props: snapshot})))
+  const copySettings = () => ({...settings})
+  createRenderEffect(on(copySettings, (copy) => machine.members.join({key, props: copy})))
   onCleanup(() => machine.members.leave(key))
   onMount(() => {
-    if (rootProps.open ?? rootProps.defaultOpen) machine.showMember(key)
+    if (rootProps.open ?? rootProps.defaultOpen) machine.show.member(key)
   })
   const memberApi = createMemo(() => scopeApi({provider, key}))
   return (
@@ -94,7 +98,7 @@ function scopeApi(scope: MemberScope): TooltipApi {
     open: shown !== undefined,
     triggerValue: ownTrigger?.value ?? null,
     setOpen: (open) => {
-      if (open) provider.machine.showMember(key)
+      if (open) provider.machine.show.member(key)
       else if (ownTrigger !== undefined) api.setOpen(false)
     },
     setTriggerValue: (value) => api.setTriggerValue(value === null ? null : encodeTrigger({key, value})),
@@ -102,7 +106,7 @@ function scopeApi(scope: MemberScope): TooltipApi {
   }
 }
 
-function scopeTriggerProps(scope: TriggerScope): TriggerProps {
+function scopeTriggerProps(scope: TriggerScope): ZagTriggerProps {
   const {api, provider, key, shown} = scope
   const isShownHere = shown !== undefined && shown.value === scope.value
   const zagProps = api.getTriggerProps({value: encodeTrigger({key, value: scope.value})})
@@ -115,11 +119,11 @@ function scopeTriggerProps(scope: TriggerScope): TriggerProps {
   }
   const member = provider.machine.members.find(key)
   if (member === undefined || member.props.disabled) return withoutZagHandlers(ownProps)
-  return mergeProps(ownProps, provider.gestures.handlersFor({member, value: scope.value}))
+  return mergeProps(ownProps, provider.gestures.handlersFor({key, value: scope.value}))
 }
 
-function withoutZagHandlers(props: TriggerProps): TriggerProps {
-  const [, attributes] = splitProps(props, ZAG_TRIGGER_HANDLERS)
+function withoutZagHandlers(props: ZagTriggerProps): ZagTriggerProps {
+  const [, attributes] = splitProps(props, ZAG_TRIGGER_HANDLER_NAMES)
   return attributes
 }
 

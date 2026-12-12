@@ -25,7 +25,7 @@ Source of the conciv SolidJS design system. Most files wrap `@ark-ui/solid` prim
 - `fitHeight` clamps to `rowHeight * [minRows, maxRows]` and sets `overflowY: 'auto'` only above max; `TextArea` refits in the next animation frame when `createResizeObserver` reports a new size (`text-field.tsx`). `TextArea` calls `onHeightChange` only when the height changes.
 - `Loader` always forces `value={null}`; `Loader.Root` pads itself with `p-8` unless `bare` is set, since a caller padding class is not sure to win over it (`loader.tsx`).
 - Every skin defines all `SKIN_SCHEME_ANCHORS` and `SKIN_SCALAR_ANCHORS` (`SkinColorPairs`, `SkinScalars` record types), and `SKIN_ANCHOR_DOCS` covers every `SkinAnchorName` (`skin-contract.ts`). `isSkinName` accepts only keys of `SKINS`.
-- `createFrameLoop` clamps frame delta to [1/240s, 1/20s]; `springSettled` uses precision 0.001 (`motion.ts`).
+- `createFrameLoop` clamps frame delta to [1/240s, 1/20s]; `isSpringSettled` uses precision 0.001 (`motion.ts`). `motion.ts` also holds the pop the tooltip and the hover card share (`popIn` 160ms, `popOut` 128ms, from the side `sideFromPlacement` reads) and `springEasing`, a spring as a CSS `linear()` curve; the pop and the tooltip's swap ease on the skin's `--chat-ease`. Callers skip the pop under reduced motion.
 - `prefersReducedMotion` (`motion.ts`, exported through `ui-kit-system.tsx`) is the widget's reactive read of `REDUCED_MOTION_QUERY` (`@internal/uno-preset/media`, inlined into the build as a devDependency); frontend-defaults' panel motion skips its transitions on it.
 - `createResizable` clamps to `[min, max()]`, ignores non-finite or below-min stored values, starts drags only on button 0, and calls `onCollapse` below `collapseAt` (`resize.ts`). `readStorage` / `writeStorage` swallow storage errors; `writeStorage` removes the key for null/undefined.
 - `Switch.Control` ignores presses when disabled, not button 0, or already captured; slop `TAP_SLOP` 4px (fine) / 8px (touch); Escape or pointercancel restores `checkedAtPress`; with `prefersReducedMotion()` it sets translateX without a spring (`switch.tsx`).
@@ -47,7 +47,7 @@ Source of the conciv SolidJS design system. Most files wrap `@ark-ui/solid` prim
 - localStorage reads and writes (`storage.ts`; `createResizable` with `storageKey`).
 - Window `pointermove` / `pointerup` listeners during resize drags (`resize.ts`); a window `keydown` listener per `Switch.Control`; pointer capture and inline `transform` writes on the Switch thumb (`switch.tsx`).
 - `requestAnimationFrame` loops (`createFrameLoop`) and `REDUCED_MOTION_QUERY` media query reads (`motion.ts`).
-- Web Animations API calls for tooltip pop, swap, glide, arrow and fuse; inline `rotate` writes for lean (`tooltip-motion.ts`).
+- Web Animations API calls for the tooltip and hover card pop (`motion.ts`) and the tooltip swap and fuse (`tooltip-motion.ts`); CSS variable writes for the tooltip's glide easing, size and lean (`tooltip-provider.tsx`).
 - Each `Tooltip.Provider` listens on its environment's root node in the capture phase for `pointerdown` (a press away from a tooltip a touch hold opened closes it), and `pointermove`, `pointerup` and `pointercancel` (the hold's slop and cancel; `tooltip-gestures.ts`); its machine listens for `visibilitychange` on its document (`tooltip-machine.ts`).
 - Fixed overlays at z-index 2147483647 (tooltip label, popover content).
 - `ZoomableImage` opens its viewer in the shared `Dialog`, which portals itself; `VirtualJsonTree` scrolls through `virtualizer.scrollToIndex`.

@@ -18,7 +18,7 @@ import * as zagSwitch from '@zag-js/switch'
 import {callHandler} from './call-handler.js'
 import {useMachine, type ChangeDetails} from './agent/use-machine.js'
 import {nativeFocusPart} from './native-focus.js'
-import {clamp, createFrameLoop, prefersReducedMotion, springSettled, springStep, type Spring} from './motion.js'
+import {clamp, createFrameLoop, isSpringSettled, prefersReducedMotion, springStep, type Spring} from './motion.js'
 
 const ROOT =
   'inline-flex items-center gap-2 cursor-pointer select-none data-disabled:opacity-50 data-disabled:cursor-not-allowed'
@@ -109,9 +109,9 @@ function createSwitchMotion(): SwitchMotion {
 
   const still = (target: number): boolean =>
     motion.drag === undefined &&
-    springSettled({spring: motion.position, target, precision: 0.01}) &&
-    springSettled({spring: motion.flow, target: 0, precision: 1}) &&
-    springSettled({spring: motion.swell, target: motion.swellTarget})
+    isSpringSettled({spring: motion.position, target, precision: 0.01}) &&
+    isSpringSettled({spring: motion.flow, target: 0, precision: 1}) &&
+    isSpringSettled({spring: motion.swell, target: motion.swellTarget})
 
   const advance = (options: {target: number; seconds: number}): void => {
     const {target, seconds} = options
