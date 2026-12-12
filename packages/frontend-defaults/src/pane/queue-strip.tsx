@@ -17,7 +17,7 @@ const TEXT = 'cap-text flex-1 min-w-0 truncate text-sm leading-inherit font-sans
 const STATE_TYPE = 'font-mono text-xs leading-inherit uppercase tracking-widest color-faint'
 const STATE = `cap-text ${STATE_TYPE}`
 const ACTION =
-  'flex-none pad-optical-1 rounded-sm bg-transparent border-none cursor-pointer text-xs leading-inherit trans-color-bg hover:bg-hover focus-visible:outline-focus focus-visible:outline-offset-2'
+  'flex-none pad-optical-1 rounded-sm bg-transparent border-none cursor-pointer text-xs leading-inherit trans-colors hover:bg-hover focus-visible:outline-focus focus-visible:outline-offset-2'
 const REMOVE = `${ACTION} color-faint hover:color-error`
 const STEER = `${ACTION} color-primary`
 const MORE_ROW = `${ROW} ${STATE_TYPE}`

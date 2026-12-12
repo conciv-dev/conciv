@@ -14,7 +14,7 @@ const GROUP = 'absolute w-16 h-7 z-status-group'
 const BACKDROP = 'absolute -start-0.5 top-0 h-7 bg-secondary'
 const BACKDROP_FILL = 'block size-full bg-hover'
 const ITEM_BASE =
-  'absolute start-0 top-0 inline-flex items-center justify-center size-7 p-0 rounded-sm border-none cursor-pointer trans-chip focus-ring'
+  'absolute start-0 top-0 inline-flex items-center justify-center size-7 p-0 rounded-sm border-none cursor-pointer trans-colors focus-ring'
 const ITEM = `${ITEM_BASE} bg-transparent hover:bg-active`
 const ITEM_CURRENT = `${ITEM_BASE} bg-active`
 const CHIP = 'block rounded-sm'

@@ -16,7 +16,7 @@ const INPUT =
 const UNIT = 'flex items-center pe-1.5 color-faint text-xs font-mono whitespace-nowrap'
 const STEPS = 'flex flex-col shrink-0 w-6 border-s border-base'
 const STEP =
-  'flex flex-1 items-center justify-center bg-transparent border-none p-0 color-muted cursor-pointer trans-color-bg hover:not-disabled:bg-active hover:not-disabled:color-base disabled:opacity-40 disabled:cursor-not-allowed'
+  'flex flex-1 items-center justify-center bg-transparent border-none p-0 color-muted cursor-pointer trans-colors hover:not-disabled:bg-active hover:not-disabled:color-base disabled:opacity-40 disabled:cursor-not-allowed'
 
 type NumberInputProps = {
   value: number | undefined

@@ -30,7 +30,7 @@ const TAB =
   'group relative flex shrink-0 items-center pad-optical-2.5 rounded-sm bg-transparent border-none font-sans text-sm leading-inherit font-medium whitespace-nowrap text-start color-muted cursor-pointer hover:color-base data-selected:color-base data-focus-visible:outline-focus data-focus-visible:-outline-offset-2'
 const TAB_ICON = 'icon-line shrink-0 group-data-selected:color-primary'
 const INDICATOR =
-  'rounded-sm bg-active left-$left top-$top w-$width h-$height motion-safe:[--transition-duration:300ms] trans-indicator before:content-empty before:absolute before:start-0 before:top-1.25 before:bottom-1.25 before:w-0.5 before:rounded-pill before:bg-primary'
+  'rounded-sm bg-active left-$left top-$top w-$width h-$height motion-safe:[--transition-duration:300ms] trans-inset-size before:content-empty before:absolute before:start-0 before:top-1.25 before:bottom-1.25 before:w-0.5 before:rounded-pill before:bg-primary'
 const SPACER = 'flex-1 min-h-3'
 const BODY =
   'flex flex-1 min-h-0 min-w-0 flex-col overflow-y-auto py-3.5 ps-3.5 pe-[calc(var(--spacing)*var(--chat-inset-step))] focus-visible:outline-none'

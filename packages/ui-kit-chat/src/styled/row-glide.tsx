@@ -5,7 +5,7 @@ import {transitionGlide, type GlideEffect, type GlideEvent, type GlideState} fro
 
 const ROW = 'button[data-rail-line]:not(:disabled)'
 const GLIDE =
-  'absolute top-0 left-0 rounded-sm bg-primary-soft opacity-0 pointer-events-none [transition-property:opacity] duration-200 ease-expo motion-safe:[transition-property:translate,width,height,opacity]'
+  'absolute top-0 left-0 rounded-sm bg-primary-soft opacity-0 pointer-events-none transition-[opacity] duration-200 ease-expo motion-safe:transition-[translate,width,height,opacity]'
 export const GLIDE_AREA = '[&_[data-rail-line]:hover]:bg-transparent'
 const NEAREST = `${ROW}, [data-row-body], [data-rail-line], [data-trace]`
 

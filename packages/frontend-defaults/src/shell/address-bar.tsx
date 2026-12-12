@@ -29,7 +29,7 @@ import type {TitlebarItem} from '@conciv/frontend-plugin-api'
 import {StatusGroup} from './status-group.js'
 import {POWER1_OUT, POWER3_IN_OUT, POWER3_OUT} from '../lib/easing.js'
 
-const ADDRESS_FRAME = 'relative flex items-center gap-1 h-10 ps-1 pe-1.5 rounded-xl trans-chip'
+const ADDRESS_FRAME = 'relative flex items-center gap-1 h-10 ps-1 pe-1.5 rounded-xl trans-colors'
 const ADDRESS = `${ADDRESS_FRAME} bg-hover outline-2 outline-solid outline-transparent data-[focus]:bg-secondary data-[focus]:outline-primary-focus`
 const ADDRESS_RENAMING = `${ADDRESS_FRAME} bg-secondary outline-focus`
 const RENAME_ROW = 'absolute inset-0 flex items-center min-w-0 text-sm leading-inherit whitespace-nowrap'

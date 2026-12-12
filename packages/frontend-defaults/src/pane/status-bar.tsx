@@ -58,7 +58,7 @@ const VIEW_VIEWPORT =
 const VIEW_CONTENT = 'flex'
 const VIEW_LIST = 'relative flex items-stretch'
 const VIEW_TAB =
-  'flex-none flex items-center pad-optical-4.25 text-xs font-medium color-muted bg-transparent cursor-pointer trans-color-bg motion-reduce:transition-none hover:bg-hover data-selected:color-base data-selected:bg-hover'
+  'flex-none flex items-center pad-optical-4.25 text-xs font-medium color-muted bg-transparent cursor-pointer trans-colors motion-reduce:transition-none hover:bg-hover data-selected:color-base data-selected:bg-hover'
 const VIEW_LINE = 'flex items-center gap-1.5 min-w-0'
 const VIEW_ICON = 'flex-none icon-line'
 const VIEW_LABEL = 'hidden @sm:block text-cap-box font-sans truncate max-w-24'
@@ -67,7 +67,7 @@ const PLUGIN_LABEL =
 const VIEW_HINT = 'font-sans color-faint ps-1.5 border-s border-s-solid border-base'
 const VIEW_HINT_DIGIT = 'cap-text font-mono text-xs'
 const VIEW_INDICATOR =
-  'top-0 h-0.5 bg-primary w-$width left-$left motion-safe:[--transition-duration:200ms] trans-indicator'
+  'top-0 h-0.5 bg-primary w-$width left-$left motion-safe:[--transition-duration:200ms] trans-inset-size'
 
 const REVEAL: ScrollIntoViewOptions = {block: 'nearest', inline: 'nearest'}
 

@@ -20,7 +20,7 @@ const TRACE_LABEL_COLUMN = 'min-w-[var(--chat-trace-label)]'
 
 const ROW = `${TRACE_LINE} ${TRACE_HOVER_INDENT}`
 export const PLAIN_ROW = `${ROW} w-full`
-export const FOLD_ROW = `group/row w-full text-start select-text cursor-pointer rounded-sm trans-bg motion-reduce:transition-none hover:bg-primary-soft disabled:cursor-default disabled:hover:bg-transparent ${FOCUS_INSET}`
+export const FOLD_ROW = `group/row w-full text-start select-text cursor-pointer rounded-sm trans-colors motion-reduce:transition-none hover:bg-primary-soft disabled:cursor-default disabled:hover:bg-transparent ${FOCUS_INSET}`
 const MARK = 'text-cap-box select-none flex-none w-[var(--chat-mark)] text-center text-xs leading-none font-mono'
 export const TRACE_LABEL = `${QUIET_MICROLABEL} ${TRACE_LABEL_COLUMN}`
 const RUN_LABEL = `${TRACE_MICROLABEL} ${TRACE_LABEL_COLUMN} color-primary`
@@ -33,7 +33,7 @@ const META = 'text-cap-box min-w-0 truncate text-xs leading-none font-mono'
 export const BLOCK = `flex flex-col gap-1 min-w-0 ${TRACE_CONTENT_INDENT} ${RAIL_RESET}`
 export const ROW_ITEM = 'relative list-none min-w-0'
 export const FOLD_STACK =
-  'flex flex-col gap-y-0 data-open:gap-y-1 [transition-property:row-gap] duration-150 ease-out data-open:duration-200 motion-reduce:transition-none min-w-0 w-full'
+  'flex flex-col gap-y-0 data-open:gap-y-1 transition-[gap] duration-150 ease-out data-open:duration-200 motion-reduce:transition-none min-w-0 w-full'
 const FOLD_SLOT = 'flex-none inline-flex w-3 justify-center'
 const FOLD_TURN = `${FOLD_SLOT} color-muted data-closed:-rotate-90 trans-op-rotate motion-reduce:transition-none`
 const FOLD = `${FOLD_TURN} opacity-0 group-hover/row:opacity-70 group-focus-visible/row:opacity-100 data-closed:opacity-70`

@@ -91,7 +91,7 @@ const MENU_CONTENT = 'w-max max-w-viewport-inset'
 const TABS_FILL = 'flex flex-1 flex-col min-h-0'
 
 const COLLAPSIBLE_TRIGGER =
-  'text-xs leading-inherit color-faint w-fit cursor-pointer focus-ring trans-color-bg hover:color-muted'
+  'text-xs leading-inherit color-faint w-fit cursor-pointer focus-ring trans-colors hover:color-muted'
 
 const subtitleTone = {
   default: '',

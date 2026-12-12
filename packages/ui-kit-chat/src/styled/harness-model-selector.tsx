@@ -101,7 +101,7 @@ const SEARCH_INPUT =
   'flex-1 min-w-0 pad-optical-2 bg-transparent border-none text-sm color-base placeholder:color-faint focus:outline-none'
 const LIST = 'max-h-80 overflow-y-auto overscroll-contain'
 const GROUP_TRIGGER =
-  'group flex w-full items-center pad-optical-2 text-sm rounded-sm border-none bg-transparent text-start cursor-pointer select-none focus-ring trans-bg hover:bg-hover'
+  'group flex w-full items-center pad-optical-2 text-sm rounded-sm border-none bg-transparent text-start cursor-pointer select-none focus-ring trans-colors hover:bg-hover'
 const GROUP_CHEVRON =
   'icon-line block color-faint transition-transform duration-200 ease-expo group-data-open:rotate-90 motion-reduce:transition-none'
 const RETRY = 'w-full gap-1.5 pad-optical-2 rounded-sm text-sm color-base hover:bg-hover'

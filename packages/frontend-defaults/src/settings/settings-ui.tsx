@@ -8,7 +8,7 @@ import {HEADLINE, HINT, LABEL, ROW, TEXT} from '@internal/frontend-app-api/plugi
 export const MICRO =
   'cap-text font-mono text-xs leading-inherit font-normal uppercase tracking-widest color-faint whitespace-nowrap'
 const BUTTON_SHAPE =
-  'inline-flex shrink-0 items-center pad-optical-1.5 rounded-sm border font-sans text-xs leading-inherit cursor-pointer focus-ring trans-bg disabled:opacity-50 disabled:cursor-not-allowed'
+  'inline-flex shrink-0 items-center pad-optical-1.5 rounded-sm border font-sans text-xs leading-inherit cursor-pointer focus-ring trans-colors disabled:opacity-50 disabled:cursor-not-allowed'
 export const BUTTON_WARN = `${BUTTON_SHAPE} bg-transparent border-warning-edge color-warning hover:bg-warning-soft`
 export const BUTTON_DANGER_FILL = `${BUTTON_SHAPE} bg-error border-error color-inverted hover:bg-error-hover`
 const STACK = 'flex flex-col gap-2.5 p-3'

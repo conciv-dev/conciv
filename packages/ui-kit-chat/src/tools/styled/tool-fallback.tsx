@@ -41,7 +41,7 @@ function Trigger(): JSX.Element {
   const headline = createMemo(() => genericToolHeadline(tool.part()))
   return (
     <Show when={!embedded()}>
-      <Collapsible.Trigger class="group text-sm color-muted py-1.5 focus-ring flex gap-2 max-w-full min-w-0 w-fit cursor-pointer transition-colors duration-120 ease-out items-center hover:color-base">
+      <Collapsible.Trigger class="group text-sm color-muted py-1.5 focus-ring flex gap-2 max-w-full min-w-0 w-fit cursor-pointer trans-colors items-center hover:color-base">
         <StatusVisual status={tool.status()} form="icon" />
         <span class="text-cap-box leading-none text-start shrink-0 relative">
           <span>

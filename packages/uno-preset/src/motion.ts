@@ -1,8 +1,6 @@
 import type {Theme} from '@unocss/preset-wind4'
 import type {StaticShortcutMap} from 'unocss'
 
-const QUICK = '120ms'
-
 const DRAWER_REST = 'translate3d(var(--drawer-translate-x,0),var(--drawer-translate-y,0),0)'
 
 const LOADER_SWEEPS = {
@@ -73,18 +71,11 @@ export const motion = {
   'anim-tool-spin': 'animate-spin animate-duration-700 motion-reduce:animate-none',
   'anim-run-ring':
     'animate-run-pulse animate-duration-1500 animate-ease-in-out animate-iteration-count-infinite motion-reduce:animate-none',
-  'trans-bg': transition({'background-color': QUICK}),
-  'trans-border': transition({'border-color': QUICK}),
-  'trans-chip': transition({'border-color': QUICK, 'background-color': QUICK}),
-  'trans-color-bg': transition({color: QUICK, 'background-color': QUICK}),
-  'trans-colors': transition({color: QUICK, 'border-color': QUICK, 'background-color': QUICK}),
-  'trans-op-rotate': transition({opacity: QUICK, rotate: QUICK}),
-  'trans-indicator': '[--transition-timing-function:var(--ease-expo)] motion-reduce:[--transition-duration:0ms]',
-  'trans-toast': `${transition({translate: '400ms', scale: '400ms', opacity: '240ms', height: '400ms'})} motion-reduce:${transition({opacity: '240ms'})}`,
-  'trans-press': `${transition({'background-color': QUICK, 'border-color': QUICK, color: QUICK, opacity: QUICK, transform: '160ms'})} motion-reduce:[transition-property:background-color,border-color,color,opacity]`,
+  'trans-colors': 'transition-[color,background-color,border-color] duration-120 ease-out',
+  'trans-op-rotate': 'transition-[opacity,rotate] duration-120 ease-out',
+  'trans-inset-size': '[--transition-timing-function:var(--ease-expo)] motion-reduce:[--transition-duration:0ms]',
+  'trans-translate-scale-op-height':
+    'transition-[translate,scale,opacity,height] duration-[400ms,400ms,240ms,400ms] ease-out motion-reduce:transition-[opacity] motion-reduce:duration-240',
+  'trans-colors-op-transform':
+    'transition-[background-color,border-color,color,opacity,transform] duration-[120ms,120ms,120ms,120ms,160ms] ease-out motion-reduce:transition-[background-color,border-color,color,opacity]',
 } satisfies StaticShortcutMap
-
-function transition(durations: Record<string, string>): string {
-  const transitions = Object.entries(durations).map(([property, duration]) => `${property}_${duration}_var(--ease-out)`)
-  return `[transition:${transitions.join(',')}]`
-}

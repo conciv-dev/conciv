@@ -4,7 +4,7 @@ import {Dialog} from './dialog.js'
 
 type View = 'closed' | 'fit' | 'actual' | {failed: string}
 
-const ZOOM = 'trans-press press-scale focus-visible:outline-focus focus-visible:-outline-offset-2'
+const ZOOM = 'trans-colors-op-transform press-scale focus-visible:outline-focus focus-visible:-outline-offset-2'
 const THUMBNAIL_BUTTON = `inline-flex items-center justify-center self-start max-w-full min-w-11 min-h-11 overflow-hidden rounded-sm border border-base cursor-zoom-in ${ZOOM}`
 const THUMBNAIL_IMAGE = 'block max-w-full max-h-40 w-auto h-auto'
 const VIEWER_BUTTON = `flex items-center justify-center mx-auto border border-transparent ${ZOOM}`

@@ -49,7 +49,7 @@ export function SegmentField(props: FieldProps & {options: readonly Option[]}): 
 
 const SKINS = 'grid grid-cols-2 gap-2'
 const SKIN =
-  'flex flex-col overflow-hidden rounded-sm border border-base cursor-pointer trans-border data-checked:border-primary-edge data-checked:ring-1 data-checked:ring-primary-edge data-focus-visible:outline-focus data-focus-visible:outline-offset-2 data-readonly:cursor-default'
+  'flex flex-col overflow-hidden rounded-sm border border-base cursor-pointer trans-colors data-checked:border-primary-edge data-checked:ring-1 data-checked:ring-primary-edge data-focus-visible:outline-focus data-focus-visible:outline-offset-2 data-readonly:cursor-default'
 const SKIN_PREVIEW = 'flex flex-col gap-1.25 h-14.5 p-2 bg-base'
 const SKIN_BAR = 'h-1.25 rounded-xs'
 const SKIN_CAPTION =

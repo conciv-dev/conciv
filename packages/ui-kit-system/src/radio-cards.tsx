@@ -6,9 +6,9 @@ import {nativeFocusPart} from './native-focus.js'
 
 const ROOT = 'flex flex-col gap-1.5 min-w-0'
 const ITEM =
-  'relative flex items-start gap-2.5 text-sm leading-snug pad-optical-3 rounded-lg border border-strong cursor-pointer select-none trans-chip hover:bg-hover data-checked:not-data-[invalid]:border-primary-edge data-checked:bg-primary-soft data-focus-visible:outline-focus data-focus-visible:outline-offset-2 data-[invalid]:border-error data-disabled:opacity-50 data-disabled:cursor-not-allowed data-readonly:cursor-default data-readonly:hover:bg-transparent'
+  'relative flex items-start gap-2.5 text-sm leading-snug pad-optical-3 rounded-lg border border-strong cursor-pointer select-none trans-colors hover:bg-hover data-checked:not-data-[invalid]:border-primary-edge data-checked:bg-primary-soft data-focus-visible:outline-focus data-focus-visible:outline-offset-2 data-[invalid]:border-error data-disabled:opacity-50 data-disabled:cursor-not-allowed data-readonly:cursor-default data-readonly:hover:bg-transparent'
 const CONTROL =
-  'grid place-items-center shrink-0 size-4 rounded-pill border border-control trans-border data-checked:border-primary after:content-empty after:size-2 after:rounded-pill after:bg-primary after:scale-0 after:[transition:transform_120ms_var(--ease-expo)] data-checked:after:scale-100 motion-reduce:after:transition-none'
+  'grid place-items-center shrink-0 size-4 rounded-pill border border-control trans-colors data-checked:border-primary after:content-empty after:size-2 after:rounded-pill after:bg-primary after:scale-0 data-checked:after:scale-100'
 const CONTROL_LINE = 'flex items-center shrink-0 h-1lh'
 const BODY = 'flex flex-col gap-0.5 min-w-0'
 const TITLE = 'text-sm leading-snug font-medium color-base'

@@ -1,11 +1,11 @@
 import {createEffect, onCleanup, onMount, type Accessor, type JSX} from 'solid-js'
 import {createResizeObserver} from '@solid-primitives/resize-observer'
 
-const RUN_TRAVEL = '[transition:translate_var(--rail-travel,300ms)_var(--ease-out)] motion-reduce:transition-none'
+const RUN_TRAVEL = 'transition-[translate] duration-[var(--rail-travel,300ms)] ease-out motion-reduce:transition-none'
 const GUTTER_COLUMN = 'absolute start-0 w-[var(--chat-trace-gutter)]'
 const RUN_WINDOW = `${GUTTER_COLUMN} h-[var(--rail-height,0px)] overflow-hidden`
 const RUN_SVG = `${GUTTER_COLUMN} top-0 overflow-visible pointer-events-none rtl:-scale-x-100 origin-center`
-const RUN_FADE = `${GUTTER_COLUMN} top-0 h-0 opacity-0 pointer-events-none [transition:opacity_300ms_var(--ease-out)] motion-reduce:transition-none`
+const RUN_FADE = `${GUTTER_COLUMN} top-0 h-0 opacity-0 pointer-events-none transition-[opacity] duration-300 ease-out motion-reduce:transition-none`
 const RUN_BOTTOM = `${RUN_WINDOW} bottom-0 [translate:0_var(--rail-bottom,0px)] ${RUN_TRAVEL}`
 const RUN_TOP = `${RUN_WINDOW} top-full [translate:0_calc(var(--rail-top,0px)-var(--rail-bottom,0px))] ${RUN_TRAVEL}`
 const RUN_SHIFT = `absolute top-0 start-0 [translate:0_calc(-1*var(--rail-top,0px))] ${RUN_TRAVEL}`

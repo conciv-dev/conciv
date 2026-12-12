@@ -258,7 +258,7 @@ function QuickLayer(): JSX.Element {
               <>
                 <Show when={index() > 0}>
                   <div
-                    class="shrink-0 grow-0 basis-1.75 cursor-col-resize relative before:bg-active before:content-empty before:transition-colors before:duration-120 before:ease-out before:inset-x-0.75 before:inset-y-0 before:absolute hover:before:bg-primary"
+                    class="shrink-0 grow-0 basis-1.75 cursor-col-resize relative before:bg-active before:content-empty before:trans-colors before:inset-x-0.75 before:inset-y-0 before:absolute hover:before:bg-primary"
                     aria-hidden="true"
                     onPointerDown={onGutterDown}
                   />

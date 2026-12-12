@@ -3,7 +3,7 @@ import ChevronDown from 'lucide-solid/icons/chevron-down'
 import {Collapsible} from '@conciv/ui-kit-system'
 
 const TRIGGER =
-  'group w-full flex items-center pad-optical-0 text-start text-xs color-muted rounded-sm cursor-pointer select-none bg-transparent transition-colors duration-120 ease-out hover:color-base focus-ring'
+  'group w-full flex items-center pad-optical-0 text-start text-xs color-muted rounded-sm cursor-pointer select-none bg-transparent trans-colors hover:color-base focus-ring'
 const CHEVRON =
   'icon-line shrink-0 color-faint transition-transform duration-150 ease-out group-data-closed:-rotate-90 group-data-open:rotate-0'
 const HEADER_SLOT = 'text-cap-box flex-1 min-w-0'

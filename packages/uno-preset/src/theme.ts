@@ -27,10 +27,13 @@ export const ease = {
   expo: 'cubic-bezier(0.16, 1, 0.3, 1)',
 } satisfies Theme['ease']
 
+const property = {translate: 'translate', scale: 'scale', rotate: 'rotate'} satisfies Theme['property']
+
 export const theme = {
   radius,
   font,
   ease,
+  property,
   animation,
   leading: {
     'chat-gutter': 'var(--chat-trace-gutter)',

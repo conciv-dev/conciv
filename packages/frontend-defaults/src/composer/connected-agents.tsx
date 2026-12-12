@@ -13,7 +13,7 @@ const AGENT_ICON = 'inline-flex items-center justify-center'
 const ACTING_ICON = `${AGENT_ICON} anim-pulse`
 const PENDING_ICON = `${AGENT_ICON} icon-line`
 const BAR =
-  'absolute left-1/2 top-1/2 -translate-1/2 w-0.375 h-2.75 rounded-xs bg-current [transition-property:width,height,border-radius,rotate] duration-200 ease-out motion-reduce:transition-none group-data-[acting]:size-2'
+  'absolute left-1/2 top-1/2 -translate-1/2 w-0.375 h-2.75 rounded-xs bg-current transition-[width,height,border-radius,rotate] duration-200 ease-out motion-reduce:transition-none group-data-[acting]:size-2'
 const BAR_A = `${BAR} rotate-45 group-data-[acting]:rotate-90`
 const BAR_B = `${BAR} -rotate-45 group-data-[acting]:rotate-0`
 const CARD = 'flex flex-col w-full p-[var(--chat-trace-gutter)]'

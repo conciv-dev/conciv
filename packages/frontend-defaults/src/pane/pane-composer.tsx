@@ -45,11 +45,11 @@ type PaneComposerProps = {
 }
 
 const GHOST =
-  'size-7 rounded-sm border-none cursor-pointer shrink-0 inline-flex items-center justify-center color-muted bg-transparent trans-color-bg enabled:hover:bg-active enabled:hover:color-base disabled:opacity-40 disabled:cursor-default'
+  'size-7 rounded-sm border-none cursor-pointer shrink-0 inline-flex items-center justify-center color-muted bg-transparent trans-colors enabled:hover:bg-active enabled:hover:color-base disabled:opacity-40 disabled:cursor-default'
 const INPUT = 'font-sans color-base text-sm leading-normal placeholder:color-faint'
 const GUTTER = 'flex-none ps-1.5 select-none text-cap-box font-mono text-sm leading-normal color-primary'
 const TRAILING_BTN =
-  'flex-none inline-flex items-center justify-center select-none self-center pad-optical-1.75 rounded-xs border-none cursor-pointer font-mono text-xs leading-inherit font-bold tracking-widest uppercase trans-color-bg disabled:cursor-default'
+  'flex-none inline-flex items-center justify-center select-none self-center pad-optical-1.75 rounded-xs border-none cursor-pointer font-mono text-xs leading-inherit font-bold tracking-widest uppercase trans-colors disabled:cursor-default'
 const TRAILING_SEND_ACTIVE = 'bg-primary color-inverted hover:bg-primary-hover'
 const TRAILING_SEND_IDLE = 'bg-active color-muted disabled:opacity-40'
 const TRAILING_STOP = 'bg-active color-base hover:bg-hover'
