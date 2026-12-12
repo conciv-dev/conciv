@@ -2,9 +2,8 @@ import {log} from 'evlog'
 import {checkEngines, type EngineRow} from '@conciv/home'
 import {z} from 'zod'
 import {createMCPClient, type MCPClient} from '@tanstack/ai-mcp'
-import {makeRpcClient, type EngineClient} from '@conciv/client'
-import type {BrowserTabList} from '@conciv/protocol/schema/browser-tab'
-import type {SessionId} from '@conciv/types/chat-types'
+import type {BrowserTabId} from '@conciv/protocol/schema/browser-tab'
+import {SessionId} from '@conciv/types/chat-types'
 import {causeFrom, cliErrors} from '@conciv/errors'
 
 export const ENGINE_READ_MS = 2_000
@@ -23,15 +22,13 @@ export type Checked = Awaited<ReturnType<typeof checkEngines>>
 
 export type Silent = Checked['unreachable']
 
-type TabOpen = {open: boolean; instructions: string | null}
+type TabOpen = {open: boolean; sessionId: SessionId | null; instructions: string | null}
 
 export type TabAsk<Row = EngineRow> = {row: Row; answer: TabOpen | null; failure: unknown}
 
 type Unreachable = {root: string; error: string}
 
 export type TabsListing = {tabs: unknown[]; unreachable: Unreachable[]}
-
-type Signal = {signal: AbortSignal}
 
 export function askAgain(home: string, silent: Silent): Promise<Checked> {
   return checkEngines(home, {timeoutMs: ENGINE_READ_MS, roots: silent.map((entry) => entry.root)})
@@ -57,28 +54,40 @@ export function homeRead(home: string, reading: Promise<Checked>): Promise<Check
   })
 }
 
-function readState(rpc: EngineClient, sessionId: SessionId, options: Signal): Promise<BrowserTabList> {
-  return rpc.tabs.list({sessionId}, options)
-}
-
-function askTab<Row extends {apiBase: string; token: string}>(
-  row: Row,
-  tab: SessionId,
-  timeoutMs: number,
-): Promise<TabAsk<Row>> {
-  const rpc = makeRpcClient(row.apiBase, {token: row.token})
-  const options = {signal: AbortSignal.timeout(timeoutMs)}
-  return Promise.all([readState(rpc, tab, options), rpc.meta.project(undefined, options)]).then(
-    ([state, project]): TabAsk<Row> => ({
+async function askTab(row: EngineRow, tab: BrowserTabId, timeoutMs: number): Promise<TabAsk> {
+  const mcp = loopbackMcpUrl(row)
+  if (mcp.url === null) return {row, answer: null, failure: mcp.failure}
+  const signal = AbortSignal.timeout(timeoutMs)
+  try {
+    const answer = await withEngineMcp(mcp.url, {}, signal, (client) =>
+      client.request({method: 'tools/call', params: {name: 'list_tabs', arguments: {tab}}}, {signal}),
+    )
+    const read = readTabsAnswer(answer)
+    if (read.tabs === null) return {row, answer: null, failure: read.failure}
+    const [listed] = z
+      .array(
+        z.object({
+          state: z.string(),
+          session: z.object({id: SessionId}).optional(),
+          instructions: z.string().optional(),
+        }),
+      )
+      .parse(read.tabs)
+    return {
       row,
-      answer: {open: state.tabs.length > 0, instructions: project.instructions},
+      answer: {
+        open: listed?.state === 'visible' || listed?.state === 'hidden',
+        sessionId: listed?.session?.id ?? null,
+        instructions: listed?.instructions ?? null,
+      },
       failure: null,
-    }),
-    (failure: unknown): TabAsk<Row> => ({row, answer: null, failure}),
-  )
+    }
+  } catch (failure) {
+    return {row, answer: null, failure}
+  }
 }
 
-export function askTabs(rows: EngineRow[], tab: SessionId, timeoutMs: number): Promise<TabAsk[]> {
+export function askTabs(rows: EngineRow[], tab: BrowserTabId, timeoutMs: number): Promise<TabAsk[]> {
   return Promise.all(rows.map((row) => askTab(row, tab, timeoutMs)))
 }
 

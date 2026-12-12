@@ -8,6 +8,7 @@ import {
   type SessionId,
 } from '@conciv/types/chat-types'
 import {makeRpcClient, type EngineClient} from '@conciv/client'
+import type {BrowserTabId} from '@conciv/protocol/schema/browser-tab'
 import {contractCode, ENGINE_ERROR_STATUS, ErrorDetailSchema, WherePositionSchema} from '@conciv/protocol'
 import {initContributions} from '@conciv/harness/init/registry'
 import {INIT_HARNESS_IDS} from '@conciv/types/harness-types'
@@ -62,14 +63,14 @@ async function sessionId(origin: string, token: string | undefined): Promise<Ses
   return resolved.sessionId
 }
 
-export type CliTarget = {tab: SessionId | null}
+export type CliTarget = {tab: BrowserTabId | null}
 
 type RpcCall<Answer> = (rpc: EngineClient, sessionId: SessionId) => Promise<Answer>
 
 type EngineOrigin = Awaited<ReturnType<typeof engineOrigin>>
 
-async function withSession<Answer>(engine: EngineOrigin, target: CliTarget, call: RpcCall<Answer>): Promise<Answer> {
-  const id = target.tab ?? (await sessionId(engine.origin, engine.token))
+async function withSession<Answer>(engine: EngineOrigin, call: RpcCall<Answer>): Promise<Answer> {
+  const id = engine.sessionId ?? (await sessionId(engine.origin, engine.token))
   const session = {[CONCIV_SESSION_HEADER]: id}
   const hub = {[CONCIV_ORIGIN_HEADER]: 'hub', [CONCIV_CLIENT_HEADER]: callingAgent(process.env)}
   return call(
@@ -92,7 +93,7 @@ export async function runRpc<Answer>(
   where?: string,
 ): Promise<JsonOutcome<Answer>> {
   const engine = await engineOrigin(process.cwd(), process.env, target.tab)
-  return {report: 'json', data: await engineAnswer(engine.origin, withSession(engine, target, call), where)}
+  return {report: 'json', data: await engineAnswer(engine.origin, withSession(engine, call), where)}
 }
 
 function callingAgent(env: NodeJS.ProcessEnv): string {

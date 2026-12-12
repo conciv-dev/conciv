@@ -5,12 +5,8 @@ import type {MCPClient} from '@tanstack/ai-mcp'
 import {McpServer, type ServerContext, type Tool} from '@modelcontextprotocol/server'
 import {serveStdio} from '@modelcontextprotocol/server/stdio'
 import {checkEngines, concivHome, HUB_PROTOCOL, type EngineRow} from '@conciv/home'
-import {
-  CONCIV_CLAUDE_SESSION_HEADER,
-  CONCIV_CLIENT_HEADER,
-  CONCIV_ORIGIN_HEADER,
-  SessionId,
-} from '@conciv/types/chat-types'
+import {CONCIV_CLAUDE_SESSION_HEADER, CONCIV_CLIENT_HEADER, CONCIV_ORIGIN_HEADER} from '@conciv/types/chat-types'
+import {BrowserTabId} from '@conciv/protocol/schema/browser-tab'
 import {initContributions} from '@conciv/harness/init/registry'
 import type {InitHarnessId} from '@conciv/types/harness-types'
 import cliManifest from '../package.json' with {type: 'json'}
@@ -23,7 +19,7 @@ const NO_TIMEOUT_MS = 2 ** 31 - 1
 const TAB_INPUT = {
   type: 'string',
   description:
-    'The tab to act in: a tab id list_tabs listed. Leave it out when one conciv dev server is running, to act outside any tab.',
+    'The browser tab to act in: a browser tab id from list_tabs. Leave it out when one conciv dev server is running, to act outside any tab.',
 }
 
 const HUB_TOOLS: readonly Tool[] = [
@@ -67,7 +63,7 @@ const HUB_TOOLS: readonly Tool[] = [
 const HUB_INSTRUCTIONS =
   "Use these conciv tools to see and drive the running app: its live pages with the conciv widget (conciv browser tabs), and the conciv dev server's logs, runs and background jobs. Use them instead of the conciv CLI or a scripted browser. Order: call list_tabs first to find the tab; it also returns each project's instructions. Then call discover_tools with that tab for the typed signatures of the sandbox capabilities you need, and execute_typescript with that tab to run a script that calls them. A script that is still running comes back as a job; read it with wait_jobs. Pass tab on every call when more than one conciv dev server runs."
 
-const ArgumentsSchema = z.object({tab: SessionId.optional()}).loose()
+const ArgumentsSchema = z.object({tab: BrowserTabId.optional()}).loose()
 
 const CauseSchema = z.object({cause: z.unknown()})
 
@@ -170,7 +166,7 @@ export async function runHub(env: NodeJS.ProcessEnv, agent: InitHarnessId): Prom
     return {content: [{type: 'text' as const, text: JSON.stringify(listing)}], structuredContent: listing}
   }
 
-  function lookUp(engine: Usable, tab: SessionId, context: ServerContext): Promise<Lookup> {
+  function lookUp(engine: Usable, tab: BrowserTabId, context: ServerContext): Promise<Lookup> {
     return readTabs(engine, {tab}, context).then(
       (answer) => {
         const read = readTabsAnswer(answer)
@@ -181,7 +177,7 @@ export async function runHub(env: NodeJS.ProcessEnv, agent: InitHarnessId): Prom
     )
   }
 
-  async function tabOwner(engines: Engines, tab: SessionId, context: ServerContext): Promise<Target> {
+  async function tabOwner(engines: Engines, tab: BrowserTabId, context: ServerContext): Promise<Target> {
     const lookups = await Promise.all(engines.usable.map((engine) => lookUp(engine, tab, context)))
     const [owner, other] = lookups.flatMap((lookup) => lookup.owner ?? [])
     const missed = [...engines.unreachable, ...lookups.flatMap((lookup) => lookup.failure ?? [])]
@@ -200,7 +196,7 @@ export async function runHub(env: NodeJS.ProcessEnv, agent: InitHarnessId): Prom
     return {engine: owner, failure: null}
   }
 
-  async function target(tab: SessionId | undefined, context: ServerContext): Promise<Target> {
+  async function target(tab: BrowserTabId | undefined, context: ServerContext): Promise<Target> {
     const engines = await readEngines()
     if (tab !== undefined) return tabOwner(engines, tab, context)
     const [only, second] = engines.usable
@@ -217,7 +213,7 @@ export async function runHub(env: NodeJS.ProcessEnv, agent: InitHarnessId): Prom
 
   async function forward(
     params: CallParams,
-    tab: SessionId | undefined,
+    tab: BrowserTabId | undefined,
     context: ServerContext,
     resent = false,
   ): Promise<CallAnswer> {

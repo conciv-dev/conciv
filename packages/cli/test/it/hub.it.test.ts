@@ -18,6 +18,10 @@ import {CONCIV_SESSION_HEADER} from '@conciv/types/chat-types'
 describe('the hub', () => {
   const BROWSER_TAB = 'tab_00000000-0000-4000-8000-000000000001'
 
+  const SECOND_TAB = 'tab_00000000-0000-4000-8000-000000000002'
+
+  const PRICING_TAB = 'tab_00000000-0000-4000-8000-000000000003'
+
   const SHELF_URL = 'http://localhost:5173/shelf'
 
   const CLAUDE_SESSION = '7c0d2f4e-5b1a-4c3d-9e8f-0a1b2c3d4e5f'
@@ -41,22 +45,18 @@ describe('the hub', () => {
       recordHubConnection(db, 'gemini-cli', Date.now())
     })
     const widget = makeRpcClient(engine.address.apiBase, {token: engine.address.token})
-    const {sessionId: tab} = await widget.sessions.create()
-    await widget.sessions.rename({sessionId: tab, title: 'Plant shelf'})
-    const tabWidget = makeRpcClient(engine.address.apiBase, {
-      token: engine.address.token,
-      headers: {[CONCIV_SESSION_HEADER]: tab},
-    })
-    const openWidget = async () => {
+    const {sessionId} = await widget.sessions.create()
+    await widget.sessions.rename({sessionId, title: 'Plant shelf'})
+    const openWidget = async (session = sessionId, connectionId = 'widget-1', id = BROWSER_TAB, visible = true) => {
       const changes = (await widget.tabs.changes())[Symbol.asyncIterator]()
       await changes.next()
       const gone = new AbortController()
       const ended = widget.tabs
         .open(
           {
-            sessionId: tab,
-            connectionId: 'widget-1',
-            tab: {id: BROWSER_TAB, url: SHELF_URL, title: 'Plant shelf', focused: true, visible: true},
+            sessionId: session,
+            connectionId,
+            tab: {id, url: SHELF_URL, title: 'Plant shelf', focused: true, visible},
           },
           {signal: gone.signal},
         )
@@ -71,16 +71,20 @@ describe('the hub', () => {
         expect(await ended).toBeInstanceOf(Error)
       }
     }
-    const allowed = async <Answer>(call: () => Promise<Answer>): Promise<Answer> => {
+    const allowed = async <Answer>(call: () => Promise<Answer>, session = sessionId): Promise<Answer> => {
       const asked = await engine.event('permission.asked')
       const answer = call()
       await asked.arrived
-      const [ask] = pendingAsks((await widget.chat.hydrate({sessionId: tab})).messages)
+      const [ask] = pendingAsks((await widget.chat.hydrate({sessionId: session})).messages)
+      const tabWidget = makeRpcClient(engine.address.apiBase, {
+        token: engine.address.token,
+        headers: {[CONCIV_SESSION_HEADER]: session},
+      })
       await tabWidget.chat.permissionDecision({approvalId: z.string().parse(ask?.approvalId), reply: 'always'})
       return answer
     }
     const watchCards = async () => {
-      const events = (await widget.chat.events({sessionId: tab}))[Symbol.asyncIterator]()
+      const events = (await widget.chat.events({sessionId}))[Symbol.asyncIterator]()
       const settled = async (): Promise<void> => {
         const next = await events.next()
         if (next.done === true) throw new Error('the chat events ended before the Allow card was taken away')
@@ -94,7 +98,7 @@ describe('the hub', () => {
       }
       return settled
     }
-    return {widget, tab, openWidget, allowed, watchCards}
+    return {widget, sessionId, tab: BROWSER_TAB, openWidget, allowed, watchCards}
   }
 
   test("an outside agent lists the open tabs with the project's instructions and a page still waiting for its login code, as conciv tools tabs does, runs a script on one once the user allows it even though its Claude session id came with it, runs one outside any tab in its own agent session, is told a tab no engine has open is not open, and reads a script still running after 10 s with wait_jobs; an agent that cancels its call while the Allow card waits takes the card away, and a disconnected agent is told so", async ({
@@ -103,7 +107,7 @@ describe('the hub', () => {
     rawHub,
   }) => {
     const engine = await createEngine(SHELF, {clock: 'test'})
-    const {widget, tab, openWidget, allowed, watchCards} = await openShelf(engine)
+    const {widget, sessionId, tab, openWidget, allowed, watchCards} = await openShelf(engine)
     await openWidget()
     const agent = await hub(engine.home, 'claude', {CLAUDE_CODE_SESSION_ID: CLAUDE_SESSION})
     const tools = await agent.tools()
@@ -123,19 +127,20 @@ describe('the hub', () => {
           href: SHELF_URL,
           pageTitle: 'Plant shelf',
           state: 'visible',
-          browserTabs: [{id: BROWSER_TAB, href: SHELF_URL, pageTitle: 'Plant shelf', state: 'visible'}],
+          session: expect.objectContaining({id: sessionId, title: 'Plant shelf'}),
           instructions: 'Water plants before noon.',
         }),
       ],
       unreachable: [],
     })
     const unpaired = makeBrowserEngineConnection(new URL(engine.address.apiBase).origin, {
-      page: () => ({href: 'http://localhost:5173/pricing', title: 'Pricing'}),
+      page: () => ({href: 'http://localhost:5173/pricing', title: 'Pricing', tab: PRICING_TAB}),
     })
     await expect(makeEngineRpcClient(() => unpaired).sessions.list({})).rejects.toThrow(
       'this connection is not trusted',
     )
     const unauthorized = expect.objectContaining({
+      tab: PRICING_TAB,
       href: 'http://localhost:5173/pricing',
       pageTitle: 'Pricing',
       state: 'unauthorized',
@@ -162,9 +167,9 @@ describe('the hub', () => {
     expect((await widget.sessions.list({includeHidden: true})).sessions).toContainEqual(
       expect.objectContaining({native: expect.objectContaining({nativeId: CLAUDE_SESSION})}),
     )
-    const {sessionId: closed} = await widget.sessions.create()
-    expect(await agent.callTool('discover_tools', {toolNames: ['shelf_label'], tab: closed})).toMatchObject({
-      content: [{type: 'text', text: `${aiErrors.TAB_NOT_OPEN.code}: ${aiErrors.TAB_NOT_OPEN({tab: closed}).message}`}],
+    const unknown = `tab_${crypto.randomUUID()}`
+    expect(await agent.callTool('discover_tools', {toolNames: ['shelf_label'], tab: unknown})).toMatchObject({
+      content: [{type: 'text', text: cliErrors.HUB_TAB_NOT_OPEN({tab: unknown}).message}],
       isError: true,
     })
 
@@ -174,11 +179,11 @@ describe('the hub', () => {
     const cancel = new AbortController()
     const cancelled = gemini.callTool('discover_tools', {toolNames: ['shelf_label'], tab}, {signal: cancel.signal})
     await asked.arrived
-    expect(pendingAsks((await widget.chat.hydrate({sessionId: tab})).messages)).toHaveLength(1)
+    expect(pendingAsks((await widget.chat.hydrate({sessionId})).messages)).toHaveLength(1)
     cancel.abort()
     await expect(cancelled).rejects.toThrow()
     await geminiCardSettled()
-    expect(pendingAsks((await widget.chat.hydrate({sessionId: tab})).messages)).toEqual([])
+    expect(pendingAsks((await widget.chat.hydrate({sessionId})).messages)).toEqual([])
 
     const opencode = await hub(engine.home, 'opencode')
     const disconnected = expect.stringContaining('is disconnected from conciv')
@@ -211,13 +216,13 @@ describe('the hub', () => {
     })
   })
 
-  test('a background job an outside agent starts is its own: wait_jobs returns it to that agent alone and never to the chat, even after the widget tab closed, and still answers it after the engine restarts; a spec 2025 agent with no session still gets its answers (nothing can expire while it idles); and a call with no tab is refused once two dev servers run', async ({
+  test('a background job an outside agent starts is its own: wait_jobs returns it to that agent alone and never to the chat, even after the widget tab closed, and still answers it after the engine restarts; a spec 2025 agent with no session still gets its answers (nothing can expire while it idles); one browser tab id names the tab across a reload and a session switch, where a page tool with no tabId runs in that tab though its session has two and wait_jobs still finds a job started before the switch, and once the page closes a call is told it closed and list_tabs lists it only when asked for it; and a call with no tab is refused once two dev servers run', async ({
     createEngine,
     hub,
     rawHub,
   }) => {
     const engine = await createEngine(SHELF, {clock: 'test'})
-    const {widget, tab, openWidget, allowed, watchCards} = await openShelf(engine)
+    const {widget, sessionId, tab, openWidget, allowed, watchCards} = await openShelf(engine)
     const closeFirst = await openWidget()
     const agent = await hub(engine.home, 'claude')
     const waterLater = (plant: string) =>
@@ -233,7 +238,7 @@ describe('the hub', () => {
     expect(readText(await agent.callTool('wait_jobs', {tab}))).toEqual({
       jobs: [{job: expect.any(String), status: 'completed', output: 'ivy is watered'}],
     })
-    expect(JSON.stringify((await widget.chat.hydrate({sessionId: tab})).messages)).not.toContain('ivy is watered')
+    expect(JSON.stringify((await widget.chat.hydrate({sessionId})).messages)).not.toContain('ivy is watered')
 
     const closeReopened = await openWidget()
     expect(readText(await waterLater('moss'))).toEqual({result: {plant: 'moss', watering: true}, logs: []})
@@ -293,7 +298,7 @@ describe('the hub', () => {
       params: {name: 'discover_tools', arguments: {toolNames: ['shelf_label'], tab}},
     })
     await rawAsked.arrived
-    expect(pendingAsks((await widget.chat.hydrate({sessionId: tab})).messages)).toHaveLength(1)
+    expect(pendingAsks((await widget.chat.hydrate({sessionId})).messages)).toHaveLength(1)
     v2025.notify('notifications/cancelled', {requestId: 'held'})
     await rawCardSettled()
     await v2025.request('ping', {})
@@ -342,6 +347,39 @@ describe('the hub', () => {
       {id: 5, result: {}},
     ])
 
+    expect(readText(await waterLater('fern'))).toEqual({result: {plant: 'fern', watering: true}, logs: []})
+    const inTab = () =>
+      agent.callTool('execute_typescript', {typescriptCode: 'return await external_shelf_tab({})', tab})
+    await openWidget(sessionId, 'widget-2')
+    expect(readText(await inTab())).toEqual({result: {tab}, logs: []})
+    const {sessionId: switched} = await widget.sessions.create()
+    const closeSwitched = await openWidget(switched, 'widget-3', tab, false)
+    await openWidget(switched, 'widget-4', SECOND_TAB)
+    expect(readText(await agent.callTool('list_tabs', {}))).toEqual({
+      tabs: [
+        expect.objectContaining({tab: SECOND_TAB, state: 'visible', session: expect.objectContaining({id: switched})}),
+        expect.objectContaining({tab, state: 'hidden', session: expect.objectContaining({id: switched})}),
+      ],
+      unreachable: [],
+    })
+    expect(readText(await allowed(inTab, switched))).toEqual({result: {tab}, logs: []})
+    await expect(engine.rpc.call('plant-shelf', 'watered', {plant: 'fern'})).resolves.toEqual({plant: 'fern', told: 1})
+    expect(readText(await agent.callTool('wait_jobs', {tab}))).toEqual({
+      jobs: [{job: expect.any(String), status: 'completed', output: 'fern is watered'}],
+    })
+    await closeSwitched()
+    expect(await inTab()).toMatchObject({
+      content: [{type: 'text', text: `${aiErrors.TAB_CLOSED.code}: ${aiErrors.TAB_CLOSED({tab}).message}`}],
+      isError: true,
+    })
+    expect(readText(await agent.callTool('list_tabs', {}))).toEqual({
+      tabs: [expect.objectContaining({tab: SECOND_TAB})],
+      unreachable: [],
+    })
+    expect(readText(await agent.callTool('list_tabs', {tab}))).toEqual({
+      tabs: [expect.objectContaining({tab, state: 'closed'})],
+    })
+
     const otherServer = await createEngine({}, {home: engine.home})
     expect(otherServer.home).toBe(engine.home)
     expect(await agent.callTool('execute_typescript', {typescriptCode: 'return 1'})).toMatchObject({
@@ -360,9 +398,7 @@ describe('the hub', () => {
     if (row === undefined) throw new Error('the engine registered no row')
     const agent = await hub(engine.home)
 
-    const {sessionId: tab} = await makeRpcClient(engine.address.apiBase, {
-      token: engine.address.token,
-    }).sessions.create()
+    const tab = `tab_${crypto.randomUUID()}`
     const newer = `the engine speaks hub protocol ${HUB_PROTOCOL + 1} and this hub speaks ${HUB_PROTOCOL}; run \`npx @conciv/cli mcp connect claude\`, which installs the latest hub, then restart your agent`
     withHomeDb(home, (db) => registerEngine(db, {...row, hubProtocol: HUB_PROTOCOL + 1}))
     expect(readText(await agent.callTool('list_tabs', {}))).toEqual({

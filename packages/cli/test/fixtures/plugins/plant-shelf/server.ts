@@ -98,6 +98,14 @@ export default Plugin.define({
         },
       })
       tools.add({
+        name: 'shelf_tab',
+        description: 'Say which browser tab a call on the shelf runs in',
+        input: z.object({}),
+        output: z.object({tab: z.string()}),
+        options: {inTab: true},
+        execute: async (_input, tool) => ({output: {tab: tool.tab.id}}),
+      })
+      tools.add({
         name: 'shelf_caller',
         description: 'Say whose agent a call on the shelf runs as',
         input: z.object({}),

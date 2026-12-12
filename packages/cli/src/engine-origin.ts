@@ -4,6 +4,7 @@ import {z} from 'zod'
 import {differenceBy, partition} from 'es-toolkit'
 import {checkEngines, concivHome} from '@conciv/home'
 import type {SessionId} from '@conciv/types/chat-types'
+import type {BrowserTabId} from '@conciv/protocol/schema/browser-tab'
 import {concivStateDir} from '@conciv/home/state-dir'
 import {askAgain, askTabs, ENGINE_READ_MS, PROBE_MS, silence, type Silent, type TabAsk} from './engine-read.js'
 import {cliErrors} from '@conciv/errors'
@@ -37,32 +38,36 @@ export async function discoveredEngine(directory: string): Promise<ServerState |
 
 type EngineAddress = {origin: string; token: string | undefined}
 
-type EngineOrigin = EngineAddress & {outside: boolean}
+type EngineOrigin = EngineAddress & {outside: boolean; sessionId: SessionId | null}
 
-export async function engineOrigin(cwd: string, env: NodeJS.ProcessEnv, tab: SessionId | null): Promise<EngineOrigin> {
+export async function engineOrigin(
+  cwd: string,
+  env: NodeJS.ProcessEnv,
+  tab: BrowserTabId | null,
+): Promise<EngineOrigin> {
   const home = concivHome({env})
   if (tab !== null) return {...(await tabOwner(home, tab)), outside: true}
   const discovered = await discoveredEngine(cwd)
   const port = env.CONCIV_PORT ?? discovered?.port
   const token = env.CONCIV_TOKEN ?? discovered?.token
-  if (port !== undefined) return {...scopedOrigin(port, token), outside: false}
+  if (port !== undefined) return {...scopedOrigin(port, token), outside: false, sessionId: null}
   const first = await checkEngines(home, {timeoutMs: PROBE_MS})
   if (first.live.length === 0 && first.unreachable.length === 0) {
-    return {...scopedOrigin(DEFAULT_ENGINE_PORT, token), outside: false}
+    return {...scopedOrigin(DEFAULT_ENGINE_PORT, token), outside: false, sessionId: null}
   }
   const checked = first.live.length > 0 ? first : await askAgain(home, first.unreachable)
   const latest = checked.live.at(-1)
   if (latest === undefined) {
     throw cliErrors.NO_ENGINE_ANSWERED({silent: silence(checked.unreachable)})
   }
-  return {origin: latest.apiBase, token: latest.token, outside: true}
+  return {origin: latest.apiBase, token: latest.token, outside: true, sessionId: null}
 }
 
 export function scopedOrigin(port: string | number, token: string | undefined): EngineAddress {
   return {origin: `http://127.0.0.1:${port}`, token}
 }
 
-async function tabOwner(home: string, tab: SessionId): Promise<EngineAddress> {
+async function tabOwner(home: string, tab: BrowserTabId): Promise<EngineAddress & {sessionId: SessionId}> {
   const first = await checkEngines(home, {timeoutMs: PROBE_MS})
   if (first.live.length === 0 && first.unreachable.length === 0) {
     throw cliErrors.NO_ENGINE_FOR_TAB({home})
@@ -92,12 +97,17 @@ function isOpen(asked: TabAsk): boolean {
   return asked.answer?.open === true
 }
 
-function ownerAmong(tab: SessionId, answers: TabAsk[], silent: Silent): EngineAddress {
-  const owners = answers.filter(isOpen).map((answer) => answer.row)
+function ownerAmong(tab: BrowserTabId, answers: TabAsk[], silent: Silent): EngineAddress & {sessionId: SessionId} {
+  const owners = answers.flatMap((answer) =>
+    answer.answer?.open === true && answer.answer.sessionId !== null
+      ? [{row: answer.row, sessionId: answer.answer.sessionId}]
+      : [],
+  )
   const [owner, ...others] = owners
-  if (owner !== undefined && others.length === 0) return {origin: owner.apiBase, token: owner.token}
+  if (owner !== undefined && others.length === 0)
+    return {origin: owner.row.apiBase, token: owner.row.token, sessionId: owner.sessionId}
   if (owner !== undefined) {
-    const roots = owners.map((row) => row.root).join(', ')
+    const roots = owners.map((each) => each.row.root).join(', ')
     throw cliErrors.TAB_ON_MANY_ENGINES({tab, count: owners.length, roots})
   }
   if (answers.length === 0) throw cliErrors.TAB_NOT_FOUND({tab, silent: silence(silent)})
