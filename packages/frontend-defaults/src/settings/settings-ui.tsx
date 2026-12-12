@@ -1,17 +1,16 @@
 import {Match, Show, Switch, splitProps, useContext, type JSX} from 'solid-js'
 import {Button, FieldPrimitive as Field, Loader} from '@conciv/ui-kit-system'
 import Lock from 'lucide-solid/icons/lock'
+import {SettingField, SettingFieldText} from '@internal/frontend-app-api/plugin/settings-layout'
+import {MICRO_LABEL} from '../lib/classes.js'
 import {useFieldContext} from './form-context.js'
 import {SettingNote} from './setting-note.js'
-import {HEADLINE, HINT, LABEL, ROW, TEXT} from '@internal/frontend-app-api/plugin/settings-layout'
 
-export const MICRO =
-  'cap-text font-mono text-xs leading-inherit font-normal uppercase tracking-widest color-faint whitespace-nowrap'
+export const MICRO = `cap-text ${MICRO_LABEL} font-normal whitespace-nowrap`
 const BUTTON_SHAPE =
   'inline-flex shrink-0 items-center pad-optical-1.5 rounded-sm border font-sans text-xs leading-inherit cursor-pointer focus-ring trans-colors disabled:opacity-50 disabled:cursor-not-allowed'
 export const BUTTON_WARN = `${BUTTON_SHAPE} bg-transparent border-warning-edge color-warning hover:bg-warning-soft`
 export const BUTTON_DANGER_FILL = `${BUTTON_SHAPE} bg-error border-error color-inverted hover:bg-error-hover`
-const STACK = 'flex flex-col gap-2.5 p-3'
 export const NOTE_TEXT = 'font-mono text-xs leading-inherit color-faint'
 export const LOCK = `inline-flex items-center gap-1.25 ${NOTE_TEXT}`
 const NOTE = `flex-1 min-w-0 truncate ${NOTE_TEXT}`
@@ -21,18 +20,17 @@ type RowTextProps = {label: JSX.Element; hint?: JSX.Element; lock?: string; note
 
 function RowText(props: RowTextProps): JSX.Element {
   return (
-    <span class={TEXT}>
-      <span class={HEADLINE}>
-        <Field.Label class={LABEL}>{props.label}</Field.Label>
+    <SettingFieldText
+      label={props.label}
+      hint={props.hint}
+      note={
         <Show when={props.note}>
           <span class={NOTE} title={props.note}>
             {props.note}
           </span>
         </Show>
-      </span>
-      <Show when={props.hint}>
-        <Field.HelperText class={HINT}>{props.hint}</Field.HelperText>
-      </Show>
+      }
+    >
       <Show when={props.lock}>
         {(reason) => (
           <span class={LOCK}>
@@ -42,7 +40,7 @@ function RowText(props: RowTextProps): JSX.Element {
         )}
       </Show>
       <Field.ErrorText class={ERROR}>{props.error}</Field.ErrorText>
-    </span>
+    </SettingFieldText>
   )
 }
 
@@ -69,14 +67,10 @@ export function useFieldStatus(): {error: () => string | undefined; note: () => 
 export function SettingRow(props: SettingRowProps & {error?: string; note?: string}): JSX.Element {
   const [local] = splitProps(props, ['label', 'hint', 'lock', 'layout', 'children', 'error', 'note'])
   return (
-    <Field.Root
-      class={local.layout === 'stack' ? STACK : ROW}
-      invalid={local.error !== undefined}
-      readOnly={Boolean(local.lock)}
-    >
+    <SettingField layout={local.layout} invalid={local.error !== undefined} readOnly={Boolean(local.lock)}>
       <RowText label={local.label} hint={local.hint} lock={local.lock} note={local.note} error={local.error} />
       {local.children}
-    </Field.Root>
+    </SettingField>
   )
 }
 

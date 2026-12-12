@@ -11,19 +11,15 @@ import {
   Listbox,
   TextField,
 } from '@conciv/ui-kit-system'
-import {ui} from './ui'
+import {DialogHeading, ui} from './ui'
 
 const FOOTER = 'flex justify-end gap-2'
+const BODYLESS_FOOTER = `${FOOTER} pt-4`
 
 function TitleGroup(props: {title: string; description?: string}) {
   return (
     <Dialog.Header>
-      <div class="flex min-w-0 flex-1 flex-col gap-1">
-        <Dialog.Title>{props.title}</Dialog.Title>
-        <Show when={props.description}>
-          <Dialog.Description class="text-xs color-muted">{props.description}</Dialog.Description>
-        </Show>
-      </div>
+      <DialogHeading title={props.title} description={props.description} />
     </Dialog.Header>
   )
 }
@@ -32,7 +28,7 @@ export function PluginConfirmDialog(props: {options: ConfirmOptions; done: (conf
   return (
     <Dialog.Content size="md">
       <TitleGroup title={props.options.title} description={props.options.description} />
-      <Dialog.Footer class={`pt-4 ${FOOTER}`}>
+      <Dialog.Footer class={BODYLESS_FOOTER}>
         <ui.Button variant="ghost" autofocus={!!props.options.danger} onClick={() => props.done(false)}>
           {props.options.cancel ?? 'Cancel'}
         </ui.Button>
@@ -52,7 +48,7 @@ export function PluginAlertDialog(props: {options: AlertOptions; done: () => voi
   return (
     <Dialog.Content size="md">
       <TitleGroup title={props.options.title} description={props.options.description} />
-      <Dialog.Footer class={`pt-4 ${FOOTER}`}>
+      <Dialog.Footer class={BODYLESS_FOOTER}>
         <ui.Button variant="contrast" autofocus onClick={() => props.done()}>
           {props.options.ok ?? 'OK'}
         </ui.Button>

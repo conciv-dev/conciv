@@ -1,10 +1,12 @@
 import {Show, children, createUniqueId, type JSX} from 'solid-js'
+import {FieldPrimitive as Field} from '@conciv/ui-kit-system'
 
-export const LABEL = 'flex items-center gap-2 text-sm leading-inherit font-medium color-base'
-export const HINT = 'text-xs leading-snug color-muted'
-export const ROW = 'flex items-center gap-3 min-h-11.5 py-2.5 px-3'
-export const TEXT = 'flex flex-1 min-w-0 flex-col gap-0.5'
-export const HEADLINE = 'flex min-w-0 items-baseline gap-x-2'
+const LABEL = 'flex items-center gap-2 text-sm leading-inherit font-medium color-base'
+const HINT = 'text-xs leading-snug color-muted'
+const ROW = 'flex items-center gap-3 min-h-11.5 py-2.5 px-3'
+const STACK = 'flex flex-col gap-2.5 p-3'
+const ROW_TEXT = 'flex flex-1 min-w-0 flex-col gap-0.5'
+const HEADLINE = 'flex min-w-0 items-baseline gap-x-2'
 const SECTION = 'flex flex-col overflow-hidden rounded-lg border *:not-first:border-bs *:not-first:border-base'
 const SECTION_PLAIN = `${SECTION} border-base bg-hover`
 const SECTION_DANGER = `${SECTION} border-transparent bg-error-soft`
@@ -26,7 +28,7 @@ export function SettingsHeader(props: SettingsHeaderProps): JSX.Element {
   return (
     <header class={props.class === undefined ? HEADER : `${HEADER} ${props.class}`}>
       {props.leading}
-      <div class={TEXT}>
+      <div class={ROW_TEXT}>
         <h2 class={HEADER_TITLE}>{props.title}</h2>
         <Show when={description()}>
           <p class={HINT}>{description()}</p>
@@ -54,7 +56,7 @@ export function Group(props: GroupProps): JSX.Element {
     >
       <Show when={props.title !== undefined}>
         <div class={SECTION_HEAD}>
-          <div class={TEXT}>
+          <div class={ROW_TEXT}>
             <span class={HEADLINE}>
               <h3 id={titleId} class={`${SECTION_TITLE} ${props.danger ? 'color-error' : 'color-base'}`}>
                 {props.title}
@@ -85,7 +87,7 @@ export function ActionRow(props: ActionRowProps): JSX.Element {
   return (
     <div class={ROW} data-action={props.id}>
       {props.leading}
-      <span class={TEXT}>
+      <span class={ROW_TEXT}>
         <span class={LABEL}>{props.label}</span>
         <Show when={hint()}>
           <span class={HINT}>{hint()}</span>
@@ -93,5 +95,42 @@ export function ActionRow(props: ActionRowProps): JSX.Element {
       </span>
       {props.children}
     </div>
+  )
+}
+
+type SettingFieldProps = {
+  layout?: 'row' | 'stack'
+  invalid: boolean
+  readOnly: boolean
+  children: JSX.Element
+}
+
+export function SettingField(props: SettingFieldProps): JSX.Element {
+  return (
+    <Field.Root class={props.layout === 'stack' ? STACK : ROW} invalid={props.invalid} readOnly={props.readOnly}>
+      {props.children}
+    </Field.Root>
+  )
+}
+
+type SettingFieldTextProps = {
+  label: JSX.Element
+  note?: JSX.Element
+  hint?: JSX.Element
+  children: JSX.Element
+}
+
+export function SettingFieldText(props: SettingFieldTextProps): JSX.Element {
+  return (
+    <span class={ROW_TEXT}>
+      <span class={HEADLINE}>
+        <Field.Label class={LABEL}>{props.label}</Field.Label>
+        {props.note}
+      </span>
+      <Show when={props.hint}>
+        <Field.HelperText class={HINT}>{props.hint}</Field.HelperText>
+      </Show>
+      {props.children}
+    </span>
   )
 }

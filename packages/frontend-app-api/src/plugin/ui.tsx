@@ -265,12 +265,7 @@ const publicUi: Ui = {
     return (
       <Dialog.Content size={dialogSize[props.size ?? 'fit']}>
         <Dialog.Header>
-          <div class="flex min-w-0 flex-1 flex-col gap-1">
-            <Dialog.Title>{props.title}</Dialog.Title>
-            <Show when={props.description}>
-              <Dialog.Description class="text-xs color-muted">{props.description}</Dialog.Description>
-            </Show>
-          </div>
+          <DialogHeading title={props.title} description={props.description} />
           <Show when={props.closable !== false}>
             <Dialog.CloseTrigger />
           </Show>
@@ -590,6 +585,17 @@ function Busy(): JSX.Element {
     <Loader.Root size="sm" bare>
       <Loader.Indicator class={iconSize.small} />
     </Loader.Root>
+  )
+}
+
+export function DialogHeading(props: {title: JSX.Element; description?: JSX.Element}): JSX.Element {
+  return (
+    <div class="flex min-w-0 flex-1 flex-col gap-1">
+      <Dialog.Title>{props.title}</Dialog.Title>
+      <Show when={props.description}>
+        <Dialog.Description class="text-xs color-muted">{props.description}</Dialog.Description>
+      </Show>
+    </div>
   )
 }
 
