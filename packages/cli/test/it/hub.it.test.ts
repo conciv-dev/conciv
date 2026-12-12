@@ -167,7 +167,7 @@ describe('the hub', () => {
       state: 'unauthorized',
       opener: 'agent',
       authorize: expect.stringMatching(
-        /navigate that page to http:\/\/localhost:5173\/pricing#conciv_otp=\d{6}&conciv_opener=agent, /,
+        /open http:\/\/localhost:5173\/pricing#conciv_otp=\d{6}&conciv_opener=agent in a new tab of that same browser; /,
       ),
     })
     expect(readText(await agent.callTool('list_tabs', {}))).toEqual({

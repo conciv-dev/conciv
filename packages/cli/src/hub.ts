@@ -35,7 +35,7 @@ const HUB_TOOLS: readonly Tool[] = [
   {
     name: 'list_tabs',
     description:
-      "List the conciv browser tabs of the running app: the live pages running the conciv widget, on every conciv dev server on this machine, each with its project's instructions, and the servers this hub cannot reach with why. Each row says who opened its page: opener agent for a browser an agent drives, opener user for the user's own. A page not signed in to its dev server yet is listed with state unauthorized and authorize, the step that signs it in with a link to open as the page's URL; with no page open, signIn gives that step for each dev server.",
+      "List the conciv browser tabs of the running app: the live pages running the conciv widget, on every conciv dev server on this machine, each with its project's instructions, and the servers this hub cannot reach with why. Each row says who opened its page: opener agent for a browser an agent drives, opener user for the user's own. A page not signed in to its dev server yet is listed with state unauthorized and authorize, the step that signs it in with a link to open in a new tab of that browser; with no page open, signIn gives that step for each dev server.",
     inputSchema: {type: 'object', properties: {tab: {type: 'string', description: 'List only this tab.'}}},
   },
   {

@@ -23,7 +23,7 @@ test.describe('signing in to the widget on a vite react page', () => {
     await expectWidgetBoots(page, failures)
   })
 
-  test('the code the dev server prints in its log signs the browser in, and a tab of it that is already open too; a page of another browser, already open on a hash route and waiting at sign-in, signs in when navigated to its sign-in link, stays on its route, and its hash router never sees the code', async ({
+  test('the code the dev server prints in its log signs the browser in, and a tab of it that is already open too; a page of another browser, already open on a hash route and waiting at sign-in, signs in when its sign-in link opens in a new tab of that browser, stays on its route, and no hash router sees the code', async ({
     page,
     browser,
   }) => {
@@ -37,18 +37,22 @@ test.describe('signing in to the widget on a vite react page', () => {
     await expect(page.getByRole('dialog', {name: 'Authorize conciv'})).not.toBeVisible()
     await expect(openTab.getByRole('button', {name: /conciv chat$/})).toBeVisible()
 
-    const routed = await browser.newPage()
+    const otherBrowser = await browser.newContext()
+    const routed = await otherBrowser.newPage()
     await routed.goto(new URL('/#/orders', page.url()).href, {waitUntil: 'domcontentloaded', timeout: 60_000})
     await expect(routed.getByRole('button', {name: 'Unauthorized. Authorize conciv'})).toBeVisible()
     const seenRoutes = routed.getByText(/^Hash routes the router saw:/)
     await expect(seenRoutes).toHaveText('Hash routes the router saw: /orders')
 
-    await routed.goto(await signInLink(routed), {waitUntil: 'commit'})
+    const linkTab = await otherBrowser.newPage()
+    await linkTab.goto(await signInLink(routed), {waitUntil: 'commit'})
 
     await expect(routed.getByRole('button', {name: /conciv chat$/})).toBeVisible()
     await expect(routed).toHaveURL(/\/#\/orders$/)
-    await expect(seenRoutes).toHaveText(/^Hash routes the router saw: \/orders( \/orders)+$/)
-    await routed.close()
+    await expect(seenRoutes).toHaveText('Hash routes the router saw: /orders')
+    await expect(linkTab).toHaveURL(/\/#\/orders$/)
+    await expect(linkTab.getByText(/^Hash routes the router saw:/)).toHaveText('Hash routes the router saw: /orders')
+    await otherBrowser.close()
   })
 })
 

@@ -29,7 +29,7 @@ export type PluginEntry = readonly [plugin: Entry, options: PluginOptions];
 
 // #region Functions
 export declare function createConciv(_?: ConcivInit): ConcivHandle;
-export declare function mountConciv(_?: Pick<ConcivInit, 'plugins' | 'logRedact' | 'loginCode'>): Promise<WidgetRpc$1 | undefined>;
+export declare function mountConciv(_?: Pick<ConcivInit, 'plugins' | 'logRedact' | 'loginCode'>): Promise<void>;
 // #endregion
 
 // #region Variables

@@ -9,7 +9,6 @@ export interface EngineDefinition {
   rebind(_: {
     apiBase: string;
   }): Promise<void>;
-  signIn(_: LinkCode): Promise<void>;
 }
 export interface PanelDefinition {
   open(): Promise<void>;

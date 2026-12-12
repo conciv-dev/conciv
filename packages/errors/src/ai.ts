@@ -48,17 +48,17 @@ export const aiErrors = /* @__PURE__ */ defineErrorCatalog('ai', {
     message: ({tab, href, authorize}: {tab: string; href: string; authorize: string}) =>
       `tab ${tab} (${href}) is not signed in to this engine yet, so nothing can act in it: ${authorize}`,
     why: 'The page runs the conciv widget but has not signed in to its dev server yet.',
-    fix: "Open the sign-in link list_tabs gives for the tab as the page's URL, then call list_tabs again.",
+    fix: 'Open the sign-in link list_tabs gives for the tab in a new tab of that browser, then call list_tabs again.',
   },
   SIGN_IN_AGENT_PAGE: {
     status: 403,
     message: ({signInLink}: {signInLink: string}) =>
-      `this page is in a browser an agent opened (opener agent): navigate that page to ${signInLink}, then call list_tabs again. ${SIGN_IN_LINK}`,
+      `this page is in a browser an agent opened (opener agent): open ${signInLink} in a new tab of that same browser; the waiting page signs in with it and keeps its tab id. Then call list_tabs again and keep working in the waiting page's tab. ${SIGN_IN_LINK}`,
   },
   SIGN_IN_USER_PAGE: {
     status: 403,
     message: ({signInLink}: {signInLink: string}) =>
-      `this page is in the user's own browser (opener user): give the user ${signInLink} to open in that tab as its URL, then call list_tabs again; do not open a browser of your own while the user's tab waits. ${SIGN_IN_LINK}`,
+      `this page is in the user's own browser (opener user): give the user ${signInLink} to open in a new tab of that same browser; their waiting tab signs in with it. Then call list_tabs again; do not open a browser of your own while the user's tab waits. ${SIGN_IN_LINK}`,
   },
   NO_PAGE_OPEN: {
     status: 404,

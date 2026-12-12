@@ -136,7 +136,6 @@ export function createConciv(init: ConcivInit = {}): ConcivHandle {
     },
     engine: {
       rebind: (input) => call((widget) => widget.engine.rebind(input)),
-      signIn: (input) => call((widget) => widget.engine.signIn(input)),
     },
   }
 
@@ -155,21 +154,17 @@ function insideCaptureFrame(): boolean {
   }
 }
 
-export function mountConciv(
-  init: Pick<ConcivInit, 'plugins' | 'logRedact' | 'loginCode'> = {},
-): Promise<WidgetRpc | undefined> {
-  if (typeof document === 'undefined') return Promise.resolve(undefined)
-  if (insideCaptureFrame()) return Promise.resolve(undefined)
-  if (document.querySelector('[data-conciv-script-root]')) return Promise.resolve(undefined)
+export function mountConciv(init: Pick<ConcivInit, 'plugins' | 'logRedact' | 'loginCode'> = {}): Promise<void> {
+  if (typeof document === 'undefined') return Promise.resolve()
+  if (insideCaptureFrame()) return Promise.resolve()
+  if (document.querySelector('[data-conciv-script-root]')) return Promise.resolve()
   const el = document.createElement('div')
   el.setAttribute('data-conciv-script-root', '')
   document.body.appendChild(el)
-  const handle = createConciv({...init, id: 'conciv'})
-  return handle.mount(el).then(
-    () => handle.rpc,
-    (error: unknown) => {
+  return createConciv({...init, id: 'conciv'})
+    .mount(el)
+    .catch((error: unknown) => {
       el.remove()
       throw error
-    },
-  )
+    })
 }

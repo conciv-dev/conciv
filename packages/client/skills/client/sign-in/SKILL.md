@@ -41,13 +41,12 @@ Calls go through `answered(...)` (`packages/client/src/connection/engine-connect
 
 1. **Consume the magic link before the host router reads the URL.** Call `consumeMagicLinkCode()` from
    `@conciv/client/magic-link` at the very start of the host entry, then hand the code to the widget as
-   `mountConciv({loginCode})`. Right after, call `watchMagicLinkCodes(signIn)` from the same module: a page that is
-   already open signs in when it is navigated to its link, which changes only the fragment, so the code arrives by
-   `popstate`/`hashchange`; listening before the host router does strips it before the router sees it. Hand each
-   such code to the mounted widget with `rpc('engine').signIn({code})` (`mountConciv` resolves the widget's `rpc`).
-   The unplugin starter does both (`packages/unplugin/src/core/widget-start.ts`); copy it for any new host. Reading
-   the code later lets the host router (Next.js app router above all) copy `#conciv_otp=` into its own state and
-   write it back after the widget removed it.
+   `mountConciv({loginCode})`. The unplugin starter does this (`packages/unplugin/src/core/widget-start.ts`); copy
+   it for any new host. Reading it later lets the host router (Next.js app router above all) copy `#conciv_otp=` into
+   its own state and write it back after the widget removed it. The code is read only at load: a page that is
+   already open and waits at sign-in is not navigated to its link. The link opens in a new tab of the same browser,
+   which loads fresh, signs in with the code and stores the token; the waiting tab signs in from that through the
+   `storage` event and keeps its tab id.
 2. **Never write the URL yourself.** `consumeMagicLinkCode` reads `#conciv_otp=`, removes only that key, and keeps the
    other fragment keys and the host router's history state (it drops only Next's `__NA` mark so Next resyncs,
    `packages/client/src/magic-link.ts:3`). Build a link with `magicLinkUrl(pageUrl, code)` from

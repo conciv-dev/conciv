@@ -532,7 +532,7 @@ export declare const aiErrors: import("evlog").ErrorCatalog<"ai", {
       authorize: string;
     }) => string;
     readonly why: "The page runs the conciv widget but has not signed in to its dev server yet.";
-    readonly fix: "Open the sign-in link list_tabs gives for the tab as the page's URL, then call list_tabs again.";
+    readonly fix: "Open the sign-in link list_tabs gives for the tab in a new tab of that browser, then call list_tabs again.";
   };
   readonly SIGN_IN_AGENT_PAGE: {
     readonly status: 403;

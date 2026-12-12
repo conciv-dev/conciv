@@ -27,8 +27,8 @@ result and `conciv auth link`) carries `conciv_opener=agent` next to the code. T
 opener with `auth.exchange({code, opener})`, and the engine records it with the trusted browser (`conciv auth revoke`
 lists it). Every tab of a browser that signed in that way is `opener: 'agent'`, even when `navigator.webdriver` is
 false, as in playwright-cli. A code typed in the dialog, or a link handed out for the user's own waiting tab, stays
-`user`. `magicLinkUrl` takes a `LinkCode` (`{code, opener}`), and so do `consumeMagicLinkCode`,
-`ConcivInit.loginCode` and the widget's `engine.signIn`.
+`user`. `magicLinkUrl` takes a `LinkCode` (`{code, opener}`), and so do `consumeMagicLinkCode` and
+`ConcivInit.loginCode`.
 
 A `conciv tools` command for a tool that runs in a tab (`page …`), run without `--tab`, acts in the project's one open
 tab. With two or more open it fails `cli.TAB_TO_PICK` and lists them. With none it fails `cli.NO_TAB_OPEN` with the

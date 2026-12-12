@@ -3,5 +3,4 @@
  */
 // #region Functions
 export function consumeMagicLinkCode() {}
-export function watchMagicLinkCodes(_) {}
 // #endregion

@@ -454,10 +454,7 @@ function RootChrome(props: {
     },
     toggle: () => (revealDock() || !panelOpen() ? showPanel() : closePanel()),
   }
-  const engine: EngineDefinition = {
-    rebind: ({apiBase}) => context.rebind(apiBase),
-    signIn: (link) => context.signIn(link),
-  }
+  const engine: EngineDefinition = {rebind: ({apiBase}) => context.rebind(apiBase)}
 
   createEffect(() => {
     panelOpen()

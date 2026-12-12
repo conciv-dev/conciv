@@ -3,5 +3,4 @@
  */
 // #region Functions
 export declare function consumeMagicLinkCode(): LinkCode | undefined;
-export declare function watchMagicLinkCodes(_: (_: LinkCode) => void): void;
 // #endregion
