@@ -3,7 +3,6 @@ import {fileURLToPath} from 'node:url'
 import type {CSSEntry, Preset, UserConfig} from 'unocss'
 import {colors, colorShortcuts} from './colors.js'
 import {theme, variablePrefix} from './theme.js'
-import {fab} from './fab.js'
 import {shadows} from './shadow.js'
 import {motion} from './motion.js'
 import {effects} from './effects.js'
@@ -97,7 +96,6 @@ export function presetConciv(options: PresetConcivOptions = {}): Preset<Theme> {
       ...shadows,
       ...trace,
       ...titlebar,
-      ...fab,
       ...chat,
       ...loaderShortcuts,
     },

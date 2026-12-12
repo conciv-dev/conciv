@@ -95,7 +95,6 @@ export const motion = {
   'trans-send': '[transition:transform_100ms_var(--ease-out),background-color_120ms_var(--ease-out)]',
   'trans-btn':
     '[transition:transform_100ms_var(--ease-out),background-color_120ms_var(--ease-out),border-color_120ms_var(--ease-out),color_120ms_var(--ease-out)]',
-  'trans-lift': '[transition:transform_140ms_var(--ease-out),box-shadow_140ms_var(--ease-out)]',
   'trans-drawer':
     'transition-transform duration-[500ms] ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none',
   'trans-tf150': '[transition:transform_150ms_var(--ease-out)]',
