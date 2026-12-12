@@ -10,7 +10,7 @@
 ---
 
 A coding agent can get conciv working on a page by itself. A page that is already open signs in when it is navigated
-to its sign-in link: the host entry takes a `#conciv_otp=` code that arrives later by `popstate` or `hashchange`
+to its sign-in link: the host entry (the Vite page's `/@conciv/widget.js` and the Next, webpack and rspack starter alike) takes the first code before the app's router starts, and takes a `#conciv_otp=` code that arrives later by `popstate` or `hashchange`
 (`watchMagicLinkCodes` in `@conciv/client/magic-link`), before the host router sees it, strips it the same way, and hands
 it to the mounted widget through its handle (`engine.signIn({code})` on `WidgetApi`; `mountConciv` now resolves the
 widget's `rpc`). `magicLinkUrl` and `conciv auth link` build a working link for a hash route: the code goes in the

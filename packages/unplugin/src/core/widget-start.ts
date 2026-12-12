@@ -25,13 +25,9 @@ function documentReady(): Promise<void> {
   return new Promise((resolve) => document.addEventListener('DOMContentLoaded', () => resolve(), {once: true}))
 }
 
-export function startConcivWidget(port: number, redact?: boolean): void {
-  if (!canMount(port)) return
-  const redacting = readLogRedact({config: redact})
-  window.__CONCIV_API_BASE__ ??= `http://127.0.0.1:${port}`
-  const loginCode = consumeMagicLinkCode()
-  const widget = documentReady()
-    .then(() => mountWidget(redacting, loginCode))
+export function mountWithSignInLinks(mount: (loginCode: string | undefined) => Promise<WidgetRpc | undefined>): void {
+  const widget = Promise.resolve(consumeMagicLinkCode())
+    .then(mount)
     .catch((error: unknown) => {
       logWidgetFailure(error)
       return undefined
@@ -39,6 +35,13 @@ export function startConcivWidget(port: number, redact?: boolean): void {
   watchMagicLinkCodes((code) => {
     widget.then((rpc) => rpc?.('engine').signIn({code})).catch(logWidgetFailure)
   })
+}
+
+export function startConcivWidget(port: number, redact?: boolean): void {
+  if (!canMount(port)) return
+  const redacting = readLogRedact({config: redact})
+  window.__CONCIV_API_BASE__ ??= `http://127.0.0.1:${port}`
+  mountWithSignInLinks((loginCode) => documentReady().then(() => mountWidget(redacting, loginCode)))
 }
 
 declare global {

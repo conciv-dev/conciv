@@ -27,7 +27,7 @@ const HOST_WIDGET_SETTINGS = [
 function pageMount(logRedact: boolean): string[] {
   return [
     `if (typeof document !== 'undefined' && !document.querySelector(${JSON.stringify(DOCK_SCRIPT_SELECTOR)}))`,
-    `  mountConciv({logRedact: ${JSON.stringify(logRedact)}}).catch(logWidgetFailure)`,
+    `  mountWithSignInLinks((loginCode) => mountConciv({logRedact: ${JSON.stringify(logRedact)}, loginCode}))`,
   ]
 }
 
@@ -71,7 +71,7 @@ function widgetModuleSource(surface: 'page' | 'dock', options: WidgetModuleOptio
       : [`if (typeof window !== 'undefined') window.__CONCIV_API_BASE__ ??= ${JSON.stringify(options.apiBase)}`]
   return [
     `import {${surface === 'dock' ? 'createConciv' : 'mountConciv'}} from ${JSON.stringify(options.embedEntry)}`,
-    `import {logWidgetFailure} from ${JSON.stringify(WIDGET_START_SPECIFIER)}`,
+    `import {${surface === 'dock' ? 'logWidgetFailure' : 'mountWithSignInLinks'}} from ${JSON.stringify(WIDGET_START_SPECIFIER)}`,
     ...apiBaseLine,
     ...(surface === 'dock'
       ? [...HOST_WIDGET_SETTINGS, ...dockRenderer(options.logRedact)]
