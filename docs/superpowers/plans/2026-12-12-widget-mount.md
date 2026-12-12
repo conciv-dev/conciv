@@ -228,49 +228,68 @@ No tests are added, so each line is checked by hand in the running app (Task 5),
 - [ ] **Step 7: Commit.** fallow, then
       `git commit -m "feat(app)!: the widget takes commands and sends its events on the mount element; mount is synchronous"`.
 
-### Task 4: `mount-impl.tsx` folds into the tree
+### Task 4: `mount-impl.tsx` folds into the one composition layer
+
+The spec's End State rule: one composition layer, `ConcivApp`. This task adds no wrapper and no `Widget` component.
 
 **Files:**
 
-- Create: `packages/app/src/widget.tsx`
+- Create: `packages/frontend-defaults/src/mount-widget.tsx`
+- Modify: `packages/frontend-defaults/src/frontend-defaults.tsx` (`ConcivApp` takes `element`, `root` and `options`;
+  creates the engine; lists the page guards)
+- Modify: `packages/frontend-defaults/src/router.tsx` (the router's creator saves and restores `window.__TSR_ROUTER__`)
 - Modify: `packages/app/src/mount.ts`
 - Delete: `packages/app/src/mount-impl.tsx`
-- Modify: `packages/app/src/README.md`
+- Modify: `apps/site/playground-shell/start-playground.ts`, `packages/frontend-defaults/src/entry-standalone.tsx`,
+  `packages/frontend-test-utils/src/render-test-app.tsx`, `packages/frontend-defaults/test/utils/mount-shell.tsx`
+  (each calls `mountWidget` instead of building a `Platform` and rendering `ConcivApp` itself)
+- Modify: `packages/app/src/README.md`, `packages/frontend-defaults/src/README.md`
 
 **Interfaces:**
 
-- Consumes: `ConcivApp`, `createBrowserEngine`, `WIDGET_LAYER`, `openBrowserDraftStore` from
-  `@internal/frontend-defaults`; `OpaqueEngine` from `@internal/frontend-app-api`.
-- Produces:
-
+- Produces in `@internal/frontend-defaults`:
   ```ts
-  export function Widget(props: {
-    init: ConcivInit
-    element: HTMLElement
-    root: ShadowRoot
-    host: HTMLElement
-  }): JSX.Element
+  export type WidgetEngine =
+    | {readonly apiBase: string | undefined; readonly tokenSource?: () => Promise<string>}
+    | {readonly binding: EngineBinding}
+  export type WidgetOptions = {
+    id?: WidgetId
+    engine: WidgetEngine
+    settings?: ConcivSettingsInit
+    plugins?: readonly ComposedPlugin[]
+    builtins?: BuiltinPlugins
+    grabProvider?: GrabProvider
+    loginCode?: string
+    logRedact?: boolean
+    timings?: ConcivTimings
+    draftStore?: (writable: () => boolean) => DraftStore | undefined
+  }
+  export function mountWidget(el: HTMLElement, options: WidgetOptions): {unmount: () => void}
   ```
+  `mountWidget` creates the host element (placement styles, `attachShadow`, the container), calls
+  `render(() => <ConcivApp element={el} root={root} options={options} />, container)` and returns `unmount` = dispose +
+  remove the host element. It composes nothing.
+- `createConciv(el, init)` in `@conciv/app`: validates the id, reads the browser defaults (`init.apiBase` else
+  `__CONCIV_API_BASE__`, the `conciv-api-base` meta, `?core=`; `init.settings` else the `conciv-widget` meta), maps
+  `init.engine` (`OpaqueEngine`) to `{binding}`, and returns `mountWidget(el, {...})`.
 
-  `mount.ts` keeps only what exists before `render`: id validation, the host element with its placement styles and
-  `attachShadow`, the container inside it, `render(() => <Widget .../>, container)`, and `unmount` = dispose + remove the
-  host.
-
-- [ ] **Step 1: Move the creators into `Widget`.** Each one created and released in `Widget` by its owner:
-  - the engine: `createBrowserEngine(...)` or the given `OpaqueEngine`, `onCleanup(engine.dispose)`;
-  - the page guards: the editable-key and selection listeners via `makeEventListener` (released by the owner), the
-    selection style registered once per document as today;
-  - the servers-mode memory history at the connect path;
-  - the host router global: read `window.__TSR_ROUTER__` before `ConcivApp`, put it back in `onMount` and `onCleanup`.
-    Then `Widget` returns `<ConcivApp platform={...} />`. `mount-impl.tsx` is deleted; `metaSettings`, `queryCore` and
-    `initialApiBase` live once in `mount.ts` (they are duplicated in both files on main).
-- [ ] **Step 2: Run the mount suite.** `pnpm turbo run build --filter=@conciv/app`, then
-      `pnpm vitest run test/e2e/mount.e2e.test.ts` in `packages/app`. Expected: PASS, including the leak check.
-- [ ] **Step 3: Measure.** Rebuild, then run the closure script on `dist/widget/conciv-widget-*.js` (static imports
-      only) and record raw/gzip next to main's 444 KB/135 KB eager + 4.4 MB/1.4 MB at mount. Compare `packages/app/src`
-      files and lines with main (`git diff --stat origin/main -- packages/app/src`); both must go down.
-- [ ] **Step 4: Gate and commit.** `turbo run test` and `typecheck --filter=@conciv/app`, fallow, then
-      `git commit -m "refactor(app): the mount renders once; the engine, page guards and history are made inside the tree"`.
+- [ ] **Step 1: Move the creators into `ConcivApp`, as entries of its one list.** The engine: `ConcivApp` creates it
+      from `options.engine` (`createBrowserEngine` for `{apiBase}`, the binding as is for `{binding}`) and releases it with
+      `onCleanup`, where it uses `platform.engine` today. The page guards (editable keys kept off the host page, selection
+      kept inside the widget, the selection style once per document): owned by `ConcivApp` with `makeEventListener`. The
+      servers-mode memory history: created where `navigationHistory` already builds histories. The host router global: the
+      code that creates the router saves it before and restores it after creation and in `onCleanup`.
+- [ ] **Step 2: `mount.ts` and every renderer call `mountWidget`.** `mount-impl.tsx` is deleted; `metaSettings`,
+      `queryCore` and the api-base lookup live once in `mount.ts`. The playground, the standalone page and both test helpers
+      call `mountWidget(container, options)` and stop building `Platform` themselves.
+- [ ] **Step 3: Run the suites.** Build `@conciv/app` with turbo, run `test/e2e/mount.e2e.test.ts` in `packages/app`
+      with vitest, then turbo test for `@internal/frontend-defaults`, `@internal/frontend-test-utils`, `@conciv/app` and
+      `site`. Expected: PASS, including the leak check.
+- [ ] **Step 4: Measure.** Count the places that compose the widget (expected: one, `ConcivApp`) and the places that
+      build a `Platform` (expected: only `ConcivApp`). Rebuild and record the widget bundle's eager size next to main's.
+      `git diff --stat origin/main -- packages/app/src` must show fewer files and lines.
+- [ ] **Step 5: Gate and commit.** typecheck for the changed packages, fallow, then commit
+      `refactor(app): one composition layer; mount-impl folds into ConcivApp and every renderer calls mountWidget`.
 
 ### Task 5: Changeset, docs and the running app
 
