@@ -61,21 +61,21 @@ const SHORTCUT_COMMANDS: ShortcutEntry[] = SHORTCUT_SECTIONS.flatMap((section) =
 const ROW =
   'flex items-center gap-2.5 min-h-10.5 py-1.5 pe-2 ps-3 data-recording:bg-primary-soft data-recording:shadow-chat-rule-left-accent'
 const NAME =
-  'flex flex-auto shrink-0 flex-col items-start gap-0.5 p-0 bg-transparent border-none font-chat text-chat-md leading-inherit text-start color-base cursor-pointer focus-ring rounded-chat-chip disabled:cursor-default'
-const RECORDING = 'block text-cap-box font-chat-mono text-chat-xs leading-inherit color-primary whitespace-nowrap'
+  'flex flex-auto shrink-0 flex-col items-start gap-0.5 p-0 bg-transparent border-none font-sans text-chat-md leading-inherit text-start color-base cursor-pointer focus-ring rounded-xs disabled:cursor-default'
+const RECORDING = 'block text-cap-box font-mono text-chat-xs leading-inherit color-primary whitespace-nowrap'
 const KEYS = 'flex items-center gap-0.75'
 const KBD =
-  'inline-grid place-items-center min-w-4.5 pad-optical-0.5 rounded-chat-chip border border-strong border-be-2 bg-hover font-chat-mono text-chat-2xs leading-inherit color-base'
+  'inline-grid place-items-center min-w-4.5 pad-optical-0.5 rounded-xs border border-strong border-be-2 bg-hover font-mono text-chat-2xs leading-inherit color-base'
 const NONE = 'block text-cap-box text-chat-sm leading-inherit color-faint whitespace-nowrap'
 const CLEAR =
-  'grid place-items-center size-5.5 shrink-0 rounded-chat-sm bg-transparent border-none color-muted cursor-pointer focus-ring trans-bg hover:bg-active hover:color-base'
+  'grid place-items-center size-5.5 shrink-0 rounded-sm bg-transparent border-none color-muted cursor-pointer focus-ring trans-bg hover:bg-active hover:color-base'
 const ROW_NOTE = `min-w-0 truncate text-cap-box ${NOTE_TEXT}`
 const FIXED_NAME =
-  'flex min-w-0 flex-auto flex-col items-start gap-0.5 font-chat text-chat-md leading-inherit color-base'
+  'flex min-w-0 flex-auto flex-col items-start gap-0.5 font-sans text-chat-md leading-inherit color-base'
 const FIXED_KEYS = `${KEYS} shrink-0`
 const WARN = 'flex items-start pad-optical-2.5 bg-warning-soft text-chat-sm leading-snug color-warning'
 const WARN_ACTION =
-  'p-0 bg-transparent border-none font-chat text-chat-sm leading-inherit color-base underline underline-offset-2 cursor-pointer focus-ring'
+  'p-0 bg-transparent border-none font-sans text-chat-sm leading-inherit color-base underline underline-offset-2 cursor-pointer focus-ring'
 
 function Keys(props: {hotkey: string}): JSX.Element {
   return (

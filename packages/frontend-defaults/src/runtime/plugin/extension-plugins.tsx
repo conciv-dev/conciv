@@ -15,7 +15,7 @@ import {useBuiltinPlugin, usePluginManager, useReservedPlugins} from './root'
 import {widgetPluginErrors} from '@conciv/errors'
 
 const STATUS = 'text-chat-xs color-muted'
-const FAILURE = 'font-chat-mono text-chat-xs color-error whitespace-pre-wrap break-words'
+const FAILURE = 'font-mono text-chat-xs color-error whitespace-pre-wrap break-words'
 
 type PluginRows = ReturnType<typeof createPluginRows>
 
@@ -212,7 +212,7 @@ function OwnServerPlugins(props: {rows: PluginRows}) {
               <Empty.Title>No plugins installed</Empty.Title>
               <Empty.Description>
                 Add one to the plugins option of conciv() in your build config, as in{' '}
-                <code class="font-chat-mono">conciv({"{plugins: ['@conciv/plugin-test-runner']}"})</code>.
+                <code class="font-mono">conciv({"{plugins: ['@conciv/plugin-test-runner']}"})</code>.
               </Empty.Description>
             </Empty.Header>
           </Empty.Root>

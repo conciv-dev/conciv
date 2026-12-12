@@ -27,7 +27,7 @@ function FakeRecordingCard(props: AttachmentCardProps): JSX.Element {
   const attachment = useAttachment()
   const [playing, setPlaying] = createSignal(false)
   return (
-    <div class="rounded-[var(--chat-radius-pill)] px-3 border border-base flex gap-2 h-10 items-center">
+    <div class="px-3 border border-base rounded-[var(--radius-pill)] flex gap-2 h-10 items-center">
       <span>Screen recording · 8 actions</span>
       <button type="button" onClick={() => setPlaying(true)}>
         {playing() ? 'Playing' : 'Play'}

@@ -16,7 +16,7 @@ function Section(props: {title: string; children: JSX.Element}) {
 }
 
 function Code(props: {children: string}) {
-  return <code class="font-chat-mono color-base">{props.children}</code>
+  return <code class="color-base font-mono">{props.children}</code>
 }
 
 const SENTENCE = 'text-chat-body color-muted'

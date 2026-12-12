@@ -32,7 +32,7 @@ import {SiteCard} from './title-bar/site-card.js'
 import {POWER1_OUT, POWER3_IN_OUT, POWER3_OUT} from '../lib/easing.js'
 
 const ROOT = 'flex flex-1 min-w-0 h-full'
-const ADDRESS_FRAME = 'relative flex flex-1 items-center gap-1 min-w-0 h-full ps-1 pe-1.5 rounded-chat-lg trans-chip'
+const ADDRESS_FRAME = 'relative flex flex-1 items-center gap-1 min-w-0 h-full ps-1 pe-1.5 rounded-xl trans-chip'
 const ADDRESS = `${ADDRESS_FRAME} outline-2 outline-solid outline-transparent data-focus:bg-secondary data-focus:outline-primary-focus`
 const ADDRESS_RENAMING = `${ADDRESS_FRAME} bg-secondary outline-focus`
 const RENAME_ROW = 'absolute inset-0 flex items-center min-w-0 text-chat-md leading-inherit whitespace-nowrap'
@@ -51,7 +51,7 @@ const SHOWN_TEXT = 'flex items-center min-w-0 overflow-hidden whitespace-nowrap 
 const PATH = 'shrink-0 color-faint'
 const HERE = 'min-w-0 truncate color-base font-medium'
 const SITE =
-  'inline-flex items-center justify-center titlebar-dot shrink-0 rounded-chat-sm bg-transparent border border-transparent cursor-pointer trans-chip hover:bg-active aria-expanded:bg-active'
+  'inline-flex items-center justify-center titlebar-dot shrink-0 rounded-sm bg-transparent border border-transparent cursor-pointer trans-chip hover:bg-active aria-expanded:bg-active'
 const INFO = 'p-1.5 w-80 flex flex-col'
 const INFO_ROW = 'flex items-baseline gap-3 px-2.5 py-2'
 const INFO_STACK = 'flex-1 min-w-0 flex flex-col gap-1'

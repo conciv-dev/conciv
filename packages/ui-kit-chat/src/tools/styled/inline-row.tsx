@@ -17,7 +17,7 @@ export function InlineShell(props: {name: string; status: ToolStatus; children?:
       </Show>
       <span class="flex gap-1.5 min-w-0 items-center">
         <Show when={!embedded()}>
-          <span class="text-cap-box color-base font-chat-mono font-medium">{props.name}</span>
+          <span class="text-cap-box color-base font-medium font-mono">{props.name}</span>
         </Show>
         {props.children}
       </span>

@@ -88,7 +88,7 @@ export function logColumns(ui: InternalUi): Column<LogEntry>[] {
       header: 'Session',
       width: 120,
       shownFrom: 'xl',
-      cell: (entry) => <span class="font-chat-mono">{shortId(entry.row.sessionId)}</span>,
+      cell: (entry) => <span class="font-mono">{shortId(entry.row.sessionId)}</span>,
     },
   ]
 }

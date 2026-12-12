@@ -15,7 +15,7 @@ function part(name: string, args: Record<string, unknown>, state: ToolCallPart['
 const doneResult: ToolResultPart = {type: 'tool-result', toolCallId: 'e1', content: 'ok', state: 'complete'}
 
 function frame(child: JSX.Element): JSX.Element {
-  return <div class="w-[34rem] [font-family:var(--chat-font)] p-4 bg-secondary">{child}</div>
+  return <div class="p-4 bg-secondary w-[34rem] [font-family:var(--font-sans)]">{child}</div>
 }
 
 async function diffText(root: HTMLElement): Promise<string> {

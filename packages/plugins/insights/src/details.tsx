@@ -146,7 +146,7 @@ export function Fact(props: {label: string; children: JSX.Element}): JSX.Element
 export function IdFact(props: {ui: InternalUi; label: string; id: string}): JSX.Element {
   return (
     <Fact label={props.label}>
-      <span class="font-chat-mono min-w-0 truncate">{props.id}</span>
+      <span class="font-mono min-w-0 truncate">{props.id}</span>
       <span class="opacity-0 group-focus-within:opacity-100 group-hover:opacity-100">
         <props.ui.CopyButton text={props.id} label={`Copy ${props.label.toLowerCase()}`} />
       </span>

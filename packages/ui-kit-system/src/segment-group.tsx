@@ -11,13 +11,13 @@ import {nativeFocusPart} from './native-focus.js'
 import {CapText} from './cap-text.js'
 
 const ROOT =
-  'relative inline-flex items-center gap-0.5 p-0.5 rounded-chat-surface-sm bg-hover border border-control data-vertical:flex-col data-vertical:items-stretch data-disabled:opacity-50'
+  'relative inline-flex items-center gap-0.5 p-0.5 rounded-md bg-hover border border-control data-vertical:flex-col data-vertical:items-stretch data-disabled:opacity-50'
 const INDICATOR =
-  'rounded-chat-surface-sm bg-active border border-strong shadow-sm w-$width h-$height left-$left top-$top indicator-slide-fast'
+  'rounded-md bg-active border border-strong shadow-sm w-$width h-$height left-$left top-$top indicator-slide-fast'
 const ITEM =
-  'relative inline-flex items-center justify-center pad-optical-2 svg:icon-line rounded-chat-surface-sm text-chat-md font-chat color-faint whitespace-nowrap cursor-pointer select-none trans-color-bg hover:color-muted data-checked:color-base data-focus-visible:outline-focus data-focus-visible:outline-offset-2 data-disabled:opacity-50 data-disabled:cursor-not-allowed'
+  'relative inline-flex items-center justify-center pad-optical-2 svg:icon-line rounded-md text-chat-md font-sans color-faint whitespace-nowrap cursor-pointer select-none trans-color-bg hover:color-muted data-checked:color-base data-focus-visible:outline-focus data-focus-visible:outline-offset-2 data-disabled:opacity-50 data-disabled:cursor-not-allowed'
 const ITEM_TEXT = 'inline-flex items-center gap-1.5'
-const LABEL = 'text-chat-md font-chat color-muted'
+const LABEL = 'text-chat-md font-sans color-muted'
 
 const segmentGroup = {...radioGroup, anatomy: segmentGroupAnatomy}
 

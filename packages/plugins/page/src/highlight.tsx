@@ -25,13 +25,12 @@ type Hovered = {rect: DOMRect; tag: string; file: string | null; host: Element}
 type AltPress = {id: symbol; whileEditing: boolean}
 
 const SRC_SELECTOR = '[data-tsd-source]'
-const GLIDE = 'transition-transform duration-80 ease-chat'
-const BOX =
-  'fixed left-0 top-0 pointer-events-none rounded-chat-surface-sm bg-primary-soft outline-focus shadow-chat-pick'
+const GLIDE = 'transition-transform duration-80 ease-out'
+const BOX = 'fixed left-0 top-0 pointer-events-none rounded-md bg-primary-soft outline-focus shadow-chat-pick'
 const LABEL =
-  'fixed left-0 -top-1 pointer-events-none inline-flex items-center pad-optical-1.5 max-w-80vw whitespace-nowrap text-chat-xs font-chat-mono rounded-chat-surface-md bg-base border border-base shadow-chat-lg'
+  'fixed left-0 -top-1 pointer-events-none inline-flex items-center pad-optical-1.5 max-w-80vw whitespace-nowrap text-chat-xs font-mono rounded-lg bg-base border border-base shadow-lg'
 const HINT =
-  'fixed top-3 left-1/2 -translate-x-1/2 pointer-events-none inline-flex items-center pad-optical-1.5 rounded-chat-pill bg-base color-muted border border-base shadow-chat-lg text-xs'
+  'fixed top-3 left-1/2 -translate-x-1/2 pointer-events-none inline-flex items-center pad-optical-1.5 rounded-pill bg-base color-muted border border-base shadow-lg text-xs'
 
 const OPEN_RESULT: Record<OpenedSource, {variant: 'success' | 'error'; label: (target: string) => string}> = {
   opened: {variant: 'success', label: (target) => `Opened ${target}`},

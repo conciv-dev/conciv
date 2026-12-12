@@ -20,7 +20,7 @@ const GREET = {name: 'greet.ts', contents: 'export function greet(name: string) 
 export const TypeScript: Story = {
   render: () => (
     <div class={SUNKEN_SURFACE}>
-      <SolidCodeBlock class="shiki-paintless font-chat-mono" file={GREET} options={SHIPPED_THEME} />
+      <SolidCodeBlock class="shiki-paintless font-mono" file={GREET} options={SHIPPED_THEME} />
     </div>
   ),
   play: async ({canvasElement}) => {

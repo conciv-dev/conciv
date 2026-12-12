@@ -15,7 +15,7 @@ export default meta
 type Story = StoryObj
 
 function ImageView(): JSX.Element {
-  return <MessagePart.Image alt="attached" class="rounded-chat-surface-sm size-12" />
+  return <MessagePart.Image alt="attached" class="rounded-md size-12" />
 }
 
 function UserMessage(): JSX.Element {

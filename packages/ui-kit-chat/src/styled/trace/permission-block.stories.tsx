@@ -32,7 +32,7 @@ function askingCtx(): ToolViewCtx {
 
 function frame(child: JSX.Element): JSX.Element {
   return (
-    <div class="rounded-[var(--chat-radius-md)] w-[34rem] [font-family:var(--chat-font)] p-4 border border-base bg-base">
+    <div class="p-4 border border-base rounded-[var(--radius-sm)] bg-base w-[34rem] [font-family:var(--font-sans)]">
       <ul class="m-0 p-0 list-none flex flex-col min-w-0">{child}</ul>
     </div>
   )

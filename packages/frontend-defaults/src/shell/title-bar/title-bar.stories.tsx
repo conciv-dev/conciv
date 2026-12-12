@@ -24,12 +24,11 @@ type Story = StoryObj
 
 const PAGE = 'page-explanation-request'
 const LIGHTS = 'flex items-center gap-2'
-const LIGHT =
-  '!size-3.5 shrink-0 !p-0 border-0 !rounded-chat-pill cursor-pointer focus-ring trans-color-bg hover:opacity-80'
+const LIGHT = '!size-3.5 shrink-0 !p-0 border-0 !rounded-pill cursor-pointer focus-ring trans-color-bg hover:opacity-80'
 const ROW_BUTTON = 'titlebar-button'
 const ROW_ICON = 'icon-line block'
 const BAR_FRAME = 'flex flex-1 items-center gap-1 min-w-0 h-full ps-1 pe-1.5'
-const DOT = 'titlebar-dot shrink-0 rounded-chat-sm'
+const DOT = 'titlebar-dot shrink-0 rounded-sm'
 const NAME = 'flex-1 min-w-0 truncate text-center color-base font-medium'
 const BAR_ICON = 'titlebar-bar-icon shrink-0'
 const CARD = 'p-3 text-chat-sm color-base'

@@ -24,7 +24,7 @@ export function PendingPane(): JSX.Element {
 export function SessionPillPending(): JSX.Element {
   return (
     <div class="inline-flex min-w-0 items-center" role="status">
-      <div class={`${SKEL} h-7 w-24 rounded-chat-surface-sm`} aria-hidden="true" />
+      <div class={`${SKEL} h-7 w-24 rounded-md`} aria-hidden="true" />
       <span class="sr-only">Loading sessions…</span>
     </div>
   )
@@ -33,7 +33,7 @@ export function SessionPillPending(): JSX.Element {
 export function UsagePending(): JSX.Element {
   return (
     <div class="inline-flex items-center px-1.5 py-0.5" role="status">
-      <div class={`${SKEL} h-4 w-10 rounded-chat-surface-sm`} aria-hidden="true" />
+      <div class={`${SKEL} h-4 w-10 rounded-md`} aria-hidden="true" />
       <span class="sr-only">Loading context usage…</span>
     </div>
   )
@@ -42,9 +42,9 @@ export function UsagePending(): JSX.Element {
 export function ComposerActionsPending(): JSX.Element {
   return (
     <div class="flex gap-1 items-center" role="status">
-      <div class={`${SKEL} size-8.5 rounded-chat-pill`} aria-hidden="true" />
-      <div class={`${SKEL} size-8.5 rounded-chat-pill`} aria-hidden="true" />
-      <div class={`${SKEL} size-8.5 rounded-chat-pill`} aria-hidden="true" />
+      <div class={`${SKEL} size-8.5 rounded-pill`} aria-hidden="true" />
+      <div class={`${SKEL} size-8.5 rounded-pill`} aria-hidden="true" />
+      <div class={`${SKEL} size-8.5 rounded-pill`} aria-hidden="true" />
       <span class="sr-only">Loading composer actions…</span>
     </div>
   )

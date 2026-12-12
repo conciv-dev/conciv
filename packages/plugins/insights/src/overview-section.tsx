@@ -124,13 +124,8 @@ function Tile(props: {
     )
   })
   return (
-    <div role="group" aria-labelledby={id} class="border border-base rounded-chat-surface-md bg-hover flex min-w-0">
-      <props.ui.Button
-        variant="ghost"
-        size="small"
-        class="rounded-chat-surface-md flex-1 min-w-0"
-        onClick={() => props.onOpen()}
-      >
+    <div role="group" aria-labelledby={id} class="border border-base rounded-lg bg-hover flex min-w-0">
+      <props.ui.Button variant="ghost" size="small" class="rounded-lg flex-1 min-w-0" onClick={() => props.onOpen()}>
         <span class="py-1.5 flex flex-1 flex-col gap-1 min-w-0 items-start">
           <span id={id} class="text-chat-sm color-muted">
             {props.label}
@@ -164,7 +159,7 @@ function ChartBox(props: {
       <Show when={props.empty} fallback={<div class="min-w-0">{props.children}</div>}>
         {(empty) => (
           <props.ui.Empty
-            class="border border-base rounded-chat-surface-md border-dashed flex-none h-40"
+            class="border border-base rounded-lg border-dashed flex-none h-40"
             icon={<props.ui.Icon name={empty().icon} />}
             title={empty().title}
             description={empty().sentence}
@@ -298,7 +293,7 @@ function RunsChart(props: {
                   <For each={counts()}>
                     {(entry) => (
                       <span class="flex gap-1.5 items-center">
-                        <span aria-hidden="true" class={`rounded-chat-pill size-2 ${GROUP_SWATCH[entry.group]}`} />
+                        <span aria-hidden="true" class={`rounded-pill size-2 ${GROUP_SWATCH[entry.group]}`} />
                         <span class="tabular-nums">
                           {entry.group} <Count ui={props.ui} value={entry.count} />
                         </span>

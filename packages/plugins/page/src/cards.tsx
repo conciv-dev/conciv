@@ -45,12 +45,12 @@ const ConsolePayload = pageOperation('console').output
 const TIME_FORMAT = new Intl.DateTimeFormat(undefined, {hour: '2-digit', minute: '2-digit', second: '2-digit'})
 
 const CONSOLE_LIST = `p-0 list-none block w-full max-h-55 overflow-auto text-chat-xs leading-inherit ${SUNKEN_SURFACE}`
-const LEVEL = 'text-cap-box text-chat-xs leading-inherit flex-none w-10 uppercase font-chat-mono'
+const LEVEL = 'text-cap-box text-chat-xs leading-inherit flex-none w-10 uppercase font-mono'
 const LEVEL_QUIET = `${LEVEL} color-faint`
 const LEVEL_DANGER = `${LEVEL} color-error`
-const TIME = 'text-cap-box text-chat-xs leading-inherit flex-none color-faint font-chat-mono tabular-nums'
+const TIME = 'text-cap-box text-chat-xs leading-inherit flex-none color-faint font-mono tabular-nums'
 const TEXT =
-  'text-cap-box text-chat-sm leading-inherit flex-1 min-w-0 whitespace-pre-wrap color-base font-chat-mono wrap-anywhere'
+  'text-cap-box text-chat-sm leading-inherit flex-1 min-w-0 whitespace-pre-wrap color-base font-mono wrap-anywhere'
 const TEXT_DANGER = `text-cap-box ${DANGER_TEXT_CLASS} flex-1 min-w-0 wrap-anywhere`
 
 const ERROR_LEVELS: readonly string[] = ['error', 'uncaught', 'unhandled']
@@ -124,7 +124,7 @@ const EFFECT_NAME_KEYS: readonly string[] = ['effect']
 
 const EFFECT_LIST = 'p-0 list-none flex flex-col gap-1.5'
 const ROW = 'text-chat-sm leading-inherit flex gap-2 items-center'
-const EFFECT_NAME = 'color-base font-chat-mono min-w-0 wrap-anywhere'
+const EFFECT_NAME = 'color-base font-mono min-w-0 wrap-anywhere'
 const DESCRIPTION = 'text-chat-xs leading-inherit flex-1 min-w-0 color-faint'
 const STATE = 'text-chat-xs leading-inherit flex-none color-muted'
 
@@ -201,8 +201,8 @@ const TrackPayload: z.ZodType<Pick<TrackReport, 'components' | 'note'>> = z.loos
 })
 
 const HEADLINE = 'text-chat-sm leading-inherit flex flex-wrap gap-x-2 gap-y-0.5 items-baseline'
-const COMPONENT_NAME = 'color-base font-chat-mono min-w-0 wrap-anywhere'
-const SOURCE_LOCATION = 'text-chat-xs leading-inherit color-faint font-chat-mono min-w-0 wrap-anywhere'
+const COMPONENT_NAME = 'color-base font-mono min-w-0 wrap-anywhere'
+const SOURCE_LOCATION = 'text-chat-xs leading-inherit color-faint font-mono min-w-0 wrap-anywhere'
 
 function renderLabel(renders: number): string {
   return countLabel(renders, 'render', 'renders')
@@ -443,9 +443,9 @@ export function EditLiveCard(props: ToolProps): JSX.Element {
 const HTML_CLASS = 'max-w-full'
 const A11Y_LIST = `p-0 list-none max-h-55 w-full ${SUNKEN_SURFACE} overflow-auto`
 const LIST_ITEM = `text-chat-xs ${LIST_ROW_CLASS}`
-const ROLE = 'text-cap-box text-chat-xs leading-inherit flex-none color-primary font-chat-mono'
+const ROLE = 'text-cap-box text-chat-xs leading-inherit flex-none color-primary font-mono'
 const A11Y_NAME = 'text-cap-box flex-1 min-w-0 whitespace-nowrap text-ellipsis color-base overflow-hidden'
-const REF = 'text-cap-box text-chat-xs leading-inherit flex-none color-faint font-chat-mono'
+const REF = 'text-cap-box text-chat-xs leading-inherit flex-none color-faint font-mono'
 
 export type A11yNode = Partial<ReturnType<typeof buildSnapshot>[number]>
 

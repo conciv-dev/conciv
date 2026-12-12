@@ -88,7 +88,7 @@ function CardRows(props: {children: JSX.Element}): JSX.Element {
 }
 
 function CardRow(props: {children: JSX.Element}): JSX.Element {
-  return <div class="text-chat-xs font-chat-mono flex gap-2 items-baseline">{props.children}</div>
+  return <div class="text-chat-xs font-mono flex gap-2 items-baseline">{props.children}</div>
 }
 
 function CardNote(props: {children: JSX.Element}): JSX.Element {
@@ -411,7 +411,7 @@ const queryCacheCard: Card = (ui, logo) => (props) => {
   )
 }
 
-const LOCATION_CLASS = 'text-chat-xs color-muted leading-chat-gutter font-chat-mono min-w-0 block'
+const LOCATION_CLASS = 'text-chat-xs color-muted leading-chat-gutter font-mono min-w-0 block'
 
 const AppErrorsSchema = z.array(AppError.pick({message: true, source: true}).partial({source: true}).loose())
 

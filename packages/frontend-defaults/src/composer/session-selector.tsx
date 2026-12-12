@@ -36,7 +36,7 @@ import {createResumeCopy} from './resume-copy.js'
 import {SessionPreview} from './session-preview.js'
 
 const ACT =
-  'inline-flex items-center justify-center size-7 shrink-0 border-0 rounded-chat-surface-sm bg-transparent color-muted cursor-pointer hover:bg-active hover:color-base aria-disabled:opacity-50 aria-disabled:cursor-not-allowed'
+  'inline-flex items-center justify-center size-7 shrink-0 border-0 rounded-md bg-transparent color-muted cursor-pointer hover:bg-active hover:color-base aria-disabled:opacity-50 aria-disabled:cursor-not-allowed'
 
 const RUNNING_LABEL = 'running'
 
@@ -44,7 +44,7 @@ const SEARCHING_LABEL = 'Searching sessions'
 
 const PAGE_SIZE = 30
 
-const SKEL = 'h-8 rounded-chat-surface-sm skel-bg anim-skel'
+const SKEL = 'h-8 rounded-md skel-bg anim-skel'
 
 const SEARCH_WAIT_MS = 250
 const PREVIEW_WAIT_MS = 600
@@ -316,12 +316,12 @@ export function SessionSelector(props: {
       <Combobox.Control class="inline-flex min-w-0 max-w-full">
         <Combobox.Trigger
           focusable
-          class="group text-chat-sm leading-inherit color-muted border border-transparent rounded-chat-pill bg-transparent inline-flex pad-optical-1.5 min-w-0 cursor-pointer trans-cbb items-center hover:color-base aria-disabled:opacity-55 aria-disabled:cursor-not-allowed max-w-full font-chat-mono"
+          class="group text-chat-sm leading-inherit color-muted border border-transparent rounded-pill bg-transparent inline-flex pad-optical-1.5 min-w-0 cursor-pointer trans-cbb items-center hover:color-base aria-disabled:opacity-55 aria-disabled:cursor-not-allowed max-w-full font-mono"
           data-empty={canRename() ? undefined : ''}
           aria-label={`Session: ${triggerLabel()}`}
         >
           <Show when={canRename()} fallback={<Sparkles class="color-primary shrink-0 icon-line" aria-hidden="true" />}>
-            <span class="rounded-chat-pill bg-primary shrink-0 size-1.75" aria-hidden="true" />
+            <span class="rounded-pill bg-primary shrink-0 size-1.75" aria-hidden="true" />
           </Show>
           <TruncatedText class="text-cap-box min-w-0 group-data-empty:color-muted" text={triggerLabel()} />
           <ChevronDown
@@ -335,7 +335,7 @@ export function SessionSelector(props: {
           ref={(element) => {
             content = element
           }}
-          class="p-1 optical-inset-2 border border-strong rounded-chat-surface-md bg-base flex-col gap-1 max-h-90 w-70 hidden shadow-lg z-10 focus-visible:outline-none data-open:flex data-open:anim-combo"
+          class="p-1 optical-inset-2 border border-strong rounded-lg bg-base flex-col gap-1 max-h-90 w-70 hidden shadow-lg z-10 focus-visible:outline-none data-open:flex data-open:anim-combo"
         >
           <search role="search" class="border-b border-base flex flex-col">
             <div class="flex gap-1 items-center">
@@ -441,7 +441,7 @@ export function SessionSelector(props: {
                             aria-busy="true"
                           >
                             <span
-                              class="rounded-chat-pill bg-current color-faint shrink-0 size-1.75 anim-pulse"
+                              class="rounded-pill bg-current color-faint shrink-0 size-1.75 anim-pulse"
                               aria-hidden="true"
                             />
                             <span class="block text-cap-box">Loading more…</span>
@@ -522,7 +522,7 @@ function SessionOption(props: {session: PickerSession; suffix: string; copied: s
     <Combobox.Item
       ref={(element) => setRow('element', element)}
       item={props.session}
-      class="color-base pad-optical-2 rounded-chat-surface-sm flex cursor-pointer items-center data-highlighted:color-base data-highlighted:bg-active highlight-marks"
+      class="color-base pad-optical-2 rounded-md flex cursor-pointer items-center data-highlighted:color-base data-highlighted:bg-active highlight-marks"
       aria-labelledby={labelId}
       aria-describedby={excerpt() === null ? undefined : excerptId}
     >
@@ -577,7 +577,7 @@ function SessionOption(props: {session: PickerSession; suffix: string; copied: s
         <Sparkles class="color-primary opacity-80 shrink-0 icon-line" aria-hidden="true" />
       </Show>
       <Show when={props.session.running}>
-        <span class="rounded-chat-pill bg-success shrink-0 size-1.75 anim-pulse" aria-hidden="true" />
+        <span class="rounded-pill bg-success shrink-0 size-1.75 anim-pulse" aria-hidden="true" />
       </Show>
       <Combobox.ItemIndicator class="color-primary ml-auto hidden data-checked:inline-flex">
         <Check class="icon-line block" aria-hidden="true" />

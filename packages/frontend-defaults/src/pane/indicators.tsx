@@ -67,7 +67,7 @@ export function CompactSpinner(): JSX.Element {
   )
 }
 
-const SKELETON_BUBBLE = 'rounded-chat-surface-md bg-active anim-switching h-9'
+const SKELETON_BUBBLE = 'rounded-lg bg-active anim-switching h-9'
 
 export function ConversationSkeleton(props: {label?: string}): JSX.Element {
   return (

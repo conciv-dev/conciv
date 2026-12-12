@@ -56,11 +56,11 @@ export interface BasicToolProps {
 }
 
 const ROW = `${TRACE_LINE} ${TRACE_HOVER_INDENT} ${FOLD_ROW}`
-const TITLE = 'text-cap-box flex-initial min-w-0 max-w-full truncate text-chat-sm leading-none font-chat-mono'
+const TITLE = 'text-cap-box flex-initial min-w-0 max-w-full truncate text-chat-sm leading-none font-mono'
 const TITLE_TONE = 'color-base'
-const SUBTITLE = 'text-cap-box flex-1 min-w-0 truncate text-chat-sm leading-none font-chat-mono color-muted'
-const ARG = 'text-cap-box flex-initial min-w-0 max-w-1/3 truncate text-chat-xs leading-none font-chat-mono color-faint'
-const DURATION = 'text-cap-box min-w-0 truncate text-chat-xs leading-none font-chat-mono color-faint'
+const SUBTITLE = 'text-cap-box flex-1 min-w-0 truncate text-chat-sm leading-none font-mono color-muted'
+const ARG = 'text-cap-box flex-initial min-w-0 max-w-1/3 truncate text-chat-xs leading-none font-mono color-faint'
+const DURATION = 'text-cap-box min-w-0 truncate text-chat-xs leading-none font-mono color-faint'
 const TAIL_TEXT = 'flex items-center gap-2 min-w-0'
 const ACTION = 'flex-none inline-flex items-center'
 

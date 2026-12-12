@@ -9,7 +9,7 @@ type Story = StoryObj
 
 function frame(child: JSX.Element): JSX.Element {
   return (
-    <div class="rounded-[var(--chat-radius-md)] w-[30rem] [font-family:var(--chat-font)] p-4 border border-base bg-hover">
+    <div class="p-4 border border-base rounded-[var(--radius-sm)] bg-hover w-[30rem] [font-family:var(--font-sans)]">
       {child}
     </div>
   )
@@ -19,7 +19,7 @@ export const NestedInsideCardBody: Story = {
   render: () =>
     frame(
       <>
-        <p class="text-[length:var(--chat-text-md)] m-0 mb-2 color-base">tool-card body content</p>
+        <p class="m-0 mb-2 text-[length:var(--chat-text-md)] color-base">tool-card body content</p>
         <CollapsibleSection header={<span>src/utils/format.ts</span>}>
           <span>3 assertions failed</span>
         </CollapsibleSection>

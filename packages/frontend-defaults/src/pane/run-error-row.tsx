@@ -5,7 +5,7 @@ import {errorFix, rpcErrorCode} from '../shell/rpc-error-message.js'
 
 const ERROR = 'flex gap-2 items-center color-error text-chat-sm leading-inherit anim-msg'
 const ACTION =
-  'pad-optical-1.75 rounded-chat-surface-sm color-error font-semibold text-chat-sm leading-5 shrink-0 hover:bg-error-soft'
+  'pad-optical-1.75 rounded-md color-error font-semibold text-chat-sm leading-5 shrink-0 hover:bg-error-soft'
 const CONTEXT_OVERFLOW_MESSAGE = 'This conversation is too long for the model. Compact it to keep going.'
 export const SESSION_DELETED_MESSAGE = 'This session was deleted, so your message was not sent.'
 

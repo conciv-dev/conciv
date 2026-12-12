@@ -74,7 +74,7 @@ const OP_TAG_TONE: Record<FieldTone, string> = {
   danger: 'color-error',
 }
 
-const MICROLABEL = 'text-chat-micro font-chat-mono uppercase tracking-wider'
+const MICROLABEL = 'text-chat-micro font-mono uppercase tracking-wider'
 
 function FieldRows(props: {rows: Field[]}): JSX.Element {
   return (
@@ -84,9 +84,7 @@ function FieldRows(props: {rows: Field[]}): JSX.Element {
           {(field) => (
             <div class="flex gap-2 min-w-0 items-baseline">
               <span class={`${MICROLABEL} color-faint leading-4.5 flex-none w-20 truncate`}>{field.label}</span>
-              <span
-                class={`text-chat-sm font-chat-mono flex-1 min-w-0 truncate ${VALUE_TONE[field.tone ?? 'default']}`}
-              >
+              <span class={`text-chat-sm font-mono flex-1 min-w-0 truncate ${VALUE_TONE[field.tone ?? 'default']}`}>
                 {field.value}
               </span>
             </div>
@@ -106,9 +104,7 @@ function OpTag(props: {op: string; tone?: FieldTone}): JSX.Element {
 }
 
 function MonoLine(props: {text: string; tone?: FieldTone}): JSX.Element {
-  return (
-    <p class={`text-chat-sm font-chat-mono min-w-0 truncate ${VALUE_TONE[props.tone ?? 'default']}`}>{props.text}</p>
-  )
+  return <p class={`text-chat-sm font-mono min-w-0 truncate ${VALUE_TONE[props.tone ?? 'default']}`}>{props.text}</p>
 }
 
 const AnchorInput = z.object({cid: z.string()})
@@ -502,7 +498,7 @@ function ThreadRows(props: {rows: CommentRow[]}): JSX.Element {
         <For each={props.rows}>
           {(row) => (
             <div class="flex flex-col gap-0.5 min-w-0">
-              <div class="text-chat-micro leading-4 font-chat-mono flex gap-1.5 min-w-0 items-baseline">
+              <div class="text-chat-micro leading-4 font-mono flex gap-1.5 min-w-0 items-baseline">
                 <span class="color-faint flex-none">{authorLabel(row)}</span>
                 <Show when={row.createdAt}>
                   {(createdAt) => <span class="color-faint flex-none">{CLOCK_FORMAT.format(createdAt())}</span>}
@@ -513,9 +509,7 @@ function ThreadRows(props: {rows: CommentRow[]}): JSX.Element {
               </div>
               <Show when={readText(row.parts)}>{(text) => <p class={THREAD_TEXT}>{text()}</p>}</Show>
               <Show when={readAnchor(row)}>
-                {(target) => (
-                  <p class="text-chat-micro color-base leading-4 font-chat-mono min-w-0 truncate">{target()}</p>
-                )}
+                {(target) => <p class="text-chat-micro color-base leading-4 font-mono min-w-0 truncate">{target()}</p>}
               </Show>
             </div>
           )}

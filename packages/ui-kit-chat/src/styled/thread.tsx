@@ -684,7 +684,7 @@ function ThreadRoot(props: ThreadRootProps): JSX.Element {
   onMount(warmCodeHighlighterWhenIdle)
   return (
     <ThreadPrimitive.Root
-      class={`color-base font-chat flex flex-col h-full min-h-0 ${props.class ?? ''}`}
+      class={`color-base font-sans flex flex-col h-full min-h-0 ${props.class ?? ''}`}
       onNearStart={props.onNearStart}
     >
       <PlainTextFallbackContext.Provider value={false}>{props.children}</PlainTextFallbackContext.Provider>
@@ -697,7 +697,7 @@ const THREAD_COLUMN_CONTENT = `${THREAD_COLUMN_CLASS} relative trace-glide-area 
 const LATEST_STRIP =
   'absolute inset-inline-0 bottom-1.5 flex justify-center pointer-events-none opacity-0 translate-y-1 trans-tf-op motion-reduce:transition-none data-shown:opacity-100 data-shown:translate-y-0'
 
-const LATEST_CHIP = `pointer-events-auto font-chat-mono text-chat-xs leading-none uppercase tracking-widest pad-optical-1.75 rounded-chat-chip inline-flex cursor-pointer bg-base border border-base color-muted trans-cbb motion-reduce:transition-none items-center hover:border-base hover:color-base ${FOCUS}`
+const LATEST_CHIP = `pointer-events-auto font-mono text-chat-xs leading-none uppercase tracking-widest pad-optical-1.75 rounded-xs inline-flex cursor-pointer bg-base border border-base color-muted trans-cbb motion-reduce:transition-none items-center hover:border-base hover:color-base ${FOCUS}`
 
 function LatestStrip(): JSX.Element {
   const viewport = useThreadViewport()

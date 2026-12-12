@@ -24,10 +24,10 @@ export const OUTCOME_TONE: Record<
 }
 
 export const DANGER_TEXT_CLASS =
-  'text-chat-xs leading-chat-gutter whitespace-pre-wrap wrap-anywhere color-error font-chat-mono'
+  'text-chat-xs leading-chat-gutter whitespace-pre-wrap wrap-anywhere color-error font-mono'
 
 export const FILE_HEADER_CSS =
-  '[data-diffs-header=default]{box-sizing:border-box;block-size:2rem;min-height:0;padding-inline:0.75rem 0.25rem;background-color:var(--chat-fill);border-block-end:1px solid var(--chat-border);color:var(--chat-text-secondary);font-size:var(--chat-text-xs);font-family:var(--chat-mono)}[data-diffs-header]~[data-file] [data-code],[data-diffs-header]~[data-diff] [data-code]{padding-top:var(--diffs-gap-block,var(--diffs-gap-fallback))}'
+  '[data-diffs-header=default]{box-sizing:border-box;block-size:2rem;min-height:0;padding-inline:0.75rem 0.25rem;background-color:var(--chat-fill);border-block-end:1px solid var(--chat-border);color:var(--chat-text-secondary);font-size:var(--chat-text-xs);font-family:var(--font-mono)}[data-diffs-header]~[data-file] [data-code],[data-diffs-header]~[data-diff] [data-code]{padding-top:var(--diffs-gap-block,var(--diffs-gap-fallback))}'
 
 export function displayValue(value: unknown): string {
   if (typeof value === 'string') return value

@@ -184,7 +184,7 @@ export function EngineLoginDialog(props: {
   }
   const alerting = (): boolean => !['none', 'authorizing', 'newCode'].includes(current())
   return (
-    <div class="font-chat color-base">
+    <div class="font-sans color-base">
       <Dialog
         title="Authorize conciv"
         open

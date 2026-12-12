@@ -11,10 +11,10 @@ const RECORD = /^(.+?):(\d+):(.*)$/
 
 const MATCH_LINE = 'leading-chat-gutter'
 const FILE_ROW = 'flex items-baseline gap-2 min-w-0'
-const FILE_PATH = `min-w-0 truncate text-chat-xs ${MATCH_LINE} font-chat-mono color-base`
-const FILE_COUNT = `flex-none text-chat-2xs leading-none font-chat-mono color-faint`
+const FILE_PATH = `min-w-0 truncate text-chat-xs ${MATCH_LINE} font-mono color-base`
+const FILE_COUNT = `flex-none text-chat-2xs leading-none font-mono color-faint`
 const MATCH_ROW = 'flex items-start gap-2 min-w-0'
-const LINE_NUMBER = `flex-none w-8 text-end tabular-nums text-chat-2xs ${MATCH_LINE} font-chat-mono color-faint`
+const LINE_NUMBER = `flex-none w-8 text-end tabular-nums text-chat-2xs ${MATCH_LINE} font-mono color-faint`
 const SNIPPET = `min-w-0 flex-1 overflow-hidden ${MATCH_LINE} diffs-line-4.5 mask-fade-right diffs-overflow-clip`
 const GROUPS = 'flex flex-col min-w-0'
 

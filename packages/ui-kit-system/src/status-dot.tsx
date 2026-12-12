@@ -2,7 +2,7 @@ import {splitProps, type JSX} from 'solid-js'
 
 export type StatusDotTone = 'idle' | 'working' | 'accent' | 'success' | 'warn' | 'danger' | 'dim'
 
-const BASE = 'size-1.75 rounded-chat-pill shrink-0 inline-block'
+const BASE = 'size-1.75 rounded-pill shrink-0 inline-block'
 
 const TONE: Record<StatusDotTone, string> = {
   idle: 'bg-current color-faint',

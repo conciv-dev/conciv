@@ -5,7 +5,7 @@ import type {CursorLook, Cursors} from './cursors.js'
 const STILL_MS = 600
 const STOP_HINT = 'Click again to stop me'
 const TOOLTIP_LOOK =
-  'rounded-chat-surface-sm bg-base color-base border border-base shadow-chat-lg flex pad-optical-1.5 text-chat-xs leading-inherit font-chat max-w-60'
+  'rounded-md bg-base color-base border border-base shadow-lg flex pad-optical-1.5 text-chat-xs leading-inherit font-sans max-w-60'
 
 type RegisterLook = (options: {element: HTMLElement; press?: () => void}) => void
 
@@ -85,10 +85,10 @@ const CURSOR_LAYER = 10000
 const CURSOR_SIZE = 'calc(var(--chat-space) * 8)'
 const SPACING_1 = 'var(--chat-space)'
 const SPACING_2 = 'calc(var(--chat-space) * 2)'
-const DURATION_SLOW = 'var(--chat-duration-slow)'
-const DURATION_NORMAL = 'var(--chat-duration-normal)'
-const EASE_OUT = 'var(--chat-ease)'
-const EASE_IN_OUT = 'var(--chat-ease-in-out)'
+const DURATION_SLOW = '300ms'
+const DURATION_NORMAL = '200ms'
+const EASE_OUT = 'var(--ease-out)'
+const EASE_IN_OUT = 'var(--ease-in-out)'
 
 export const SIMULATOR_CSS = `
 .${MASK_CLASS} {

@@ -37,7 +37,7 @@ function Segment(props: {segment: InlineSegment}): JSX.Element {
   const text = (): string => (props.segment.type === 'text' ? props.segment.text : '')
   return (
     <Show when={label()} fallback={text()}>
-      {(value) => <span class="color-primary px-1 rounded-chat-surface-sm bg-primary-soft">@{value()}</span>}
+      {(value) => <span class="color-primary px-1 rounded-md bg-primary-soft">@{value()}</span>}
     </Show>
   )
 }

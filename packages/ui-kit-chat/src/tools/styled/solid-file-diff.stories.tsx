@@ -12,7 +12,7 @@ const meta: Meta<typeof SolidFileDiff> = {
   args: {options: SHIPPED_THEME},
   render: (args) => (
     <div class={SUNKEN_SURFACE}>
-      <SolidFileDiff {...args} class="shiki-paintless font-chat-mono" />
+      <SolidFileDiff {...args} class="shiki-paintless font-mono" />
     </div>
   ),
 }

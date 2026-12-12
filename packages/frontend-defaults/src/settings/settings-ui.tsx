@@ -6,13 +6,13 @@ import {SettingNote} from './setting-note.js'
 import {HEADLINE, HINT, LABEL, ROW, TEXT} from '@internal/frontend-app-api/plugin/settings-layout'
 
 export const MICRO =
-  'block text-cap-box font-chat-mono text-chat-micro leading-inherit font-normal uppercase tracking-chat-caps color-faint whitespace-nowrap'
+  'block text-cap-box font-mono text-chat-micro leading-inherit font-normal uppercase tracking-chat-caps color-faint whitespace-nowrap'
 const BUTTON_SHAPE =
-  'inline-flex shrink-0 items-center pad-optical-1.5 rounded-chat-sm border font-chat text-chat-sm leading-inherit cursor-pointer focus-ring trans-bg disabled:opacity-50 disabled:cursor-not-allowed'
+  'inline-flex shrink-0 items-center pad-optical-1.5 rounded-sm border font-sans text-chat-sm leading-inherit cursor-pointer focus-ring trans-bg disabled:opacity-50 disabled:cursor-not-allowed'
 export const BUTTON_WARN = `${BUTTON_SHAPE} bg-transparent border-warning-edge color-warning hover:bg-warning-soft`
 export const BUTTON_DANGER_FILL = `${BUTTON_SHAPE} bg-error border-error color-inverted hover:bg-error-hover`
 const STACK = 'flex flex-col gap-2.5 p-3'
-export const NOTE_TEXT = 'font-chat-mono text-chat-2xs leading-inherit color-faint'
+export const NOTE_TEXT = 'font-mono text-chat-2xs leading-inherit color-faint'
 export const LOCK = `inline-flex items-center gap-1.25 ${NOTE_TEXT}`
 const NOTE = `flex-1 min-w-0 truncate ${NOTE_TEXT}`
 const ERROR = 'text-chat-sm leading-snug color-error'

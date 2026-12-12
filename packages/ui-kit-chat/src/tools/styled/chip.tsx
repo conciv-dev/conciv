@@ -5,7 +5,7 @@ import {CLIP_REVEAL, createClipReveal, revealTriggerProps, Tooltip} from '@conci
 const ACCENT = 'bg-primary-soft border border-transparent color-primary'
 
 const chip = cva(
-  'inline-flex min-w-0 items-center overflow-hidden text-ellipsis whitespace-nowrap leading-none rounded-chat-pill font-chat-mono text-chat-xs',
+  'inline-flex min-w-0 items-center overflow-hidden text-ellipsis whitespace-nowrap leading-none rounded-pill font-mono text-chat-xs',
   {
     variants: {
       compact: {

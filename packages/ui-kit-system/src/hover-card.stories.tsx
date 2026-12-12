@@ -35,7 +35,7 @@ const CARDS: Record<string, string> = {
   inspect: 'The agent can inspect conciv',
 }
 
-const TRIGGER = 'px-2 py-1 rounded-chat-sm hover:bg-active'
+const TRIGGER = 'px-2 py-1 rounded-sm hover:bg-active'
 
 export const Triggers: Story = {
   render: () => (

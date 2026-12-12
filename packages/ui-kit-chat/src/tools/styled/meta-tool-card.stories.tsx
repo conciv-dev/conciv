@@ -65,7 +65,7 @@ function result(content: string, state: ToolResultPart['state'] = 'complete'): T
 }
 
 function frame(child: JSX.Element): JSX.Element {
-  return <div class="w-[34rem] [font-family:var(--chat-font)] p-4 bg-secondary">{child}</div>
+  return <div class="p-4 bg-secondary w-[34rem] [font-family:var(--font-sans)]">{child}</div>
 }
 
 export const ReadTool: Story = {

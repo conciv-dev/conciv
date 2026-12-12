@@ -26,7 +26,7 @@ function DragPrompt(props: DragPromptProps): JSX.Element {
       <div class="optical-inset-1 text-chat-sm leading-5 flex flex-col min-w-45 pointer-events-auto">
         <Show when={props.source}>
           {(source) => (
-            <h2 class="px-optical-inset text-chat-xs color-muted font-chat-mono py-0.5">
+            <h2 class="px-optical-inset text-chat-xs color-muted font-mono py-0.5">
               <span class="text-cap-box block">{source()}</span>
             </h2>
           )}
@@ -59,11 +59,11 @@ const PIN = `${PIN_BASE} w-11 grid place-items-center`
 const PIN_TAGGED = `${PIN_BASE} flex gap-1 items-center ps-2.5 pe-1`
 const PIN_MARK = 'relative size-6 rounded-full rounded-bl-none border-2 border-current color-base shadow-sm'
 const PIN_FILL = 'absolute inset-0 rounded-full rounded-bl-none'
-const UNREAD_HALO = 'absolute -top-1.5 -right-1.5 size-3.5 rounded-chat-pill bg-base p-0.5'
-const UNREAD_DOT = 'block size-full rounded-chat-pill bg-primary'
+const UNREAD_HALO = 'absolute -top-1.5 -right-1.5 size-3.5 rounded-pill bg-base p-0.5'
+const UNREAD_DOT = 'block size-full rounded-pill bg-primary'
 
 const ANCHOR_TAG =
-  'font-chat-mono text-chat-micro color-muted bg-base border border-base rounded-chat-surface-sm pad-optical-0.5 whitespace-nowrap'
+  'font-mono text-chat-micro color-muted bg-base border border-base rounded-md pad-optical-0.5 whitespace-nowrap'
 
 const AnchorLine = z.object({source: z.object({line: z.number().nullable().optional()})})
 

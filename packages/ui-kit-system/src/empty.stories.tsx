@@ -65,7 +65,7 @@ export const DefaultMedia: Story = {
 export const InChartFrame: Story = {
   render: () => (
     <div class="mx-auto max-w-120 w-full">
-      <Empty.Root class="border border-base rounded-chat-surface-md border-dashed h-40">
+      <Empty.Root class="border border-base rounded-lg border-dashed h-40">
         <Empty.Header>
           <Empty.Media variant="icon">
             <Sparkles />

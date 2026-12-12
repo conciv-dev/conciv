@@ -34,7 +34,7 @@ function ThreadDump(): JSX.Element {
       </For>
       <button
         type="button"
-        class="color-inverted px-3 py-1.5 rounded-chat-surface-md bg-primary w-fit"
+        class="color-inverted px-3 py-1.5 rounded-lg bg-primary w-fit"
         onClick={() => {
           composer.setText('Explain the bug')
           composer.send()

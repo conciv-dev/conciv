@@ -49,10 +49,8 @@ function TestLine(props: {ui: Ui; test: TestRow}): JSX.Element {
         <props.ui.Icon name={STATE_ICON[props.test.state]} class="icon-line" />
       </span>
       <span class="sr-only">{STATE_LABEL[props.test.state]}: </span>
-      <span class="text-cap-box text-chat-sm color-muted font-chat-mono flex-1 min-w-0 truncate">
-        {props.test.name}
-      </span>
-      <span class="text-cap-box text-chat-xs color-faint font-chat-mono shrink-0 tabular-nums">
+      <span class="text-cap-box text-chat-sm color-muted font-mono flex-1 min-w-0 truncate">{props.test.name}</span>
+      <span class="text-cap-box text-chat-xs color-faint font-mono shrink-0 tabular-nums">
         {duration(props.test.durationMs)}
       </span>
     </li>
@@ -75,12 +73,12 @@ function FileRow(props: {ui: Ui; group: FileGroup; directory: string; running: b
         <span class={`flex shrink-0 ${tone()}`}>
           <props.ui.Icon name={icon()} class="icon-line" />
         </span>
-        <span class="text-cap-box text-chat-sm color-base font-chat-mono font-semibold flex-1 min-w-0 truncate">
+        <span class="text-cap-box text-chat-sm color-base font-mono font-semibold flex-1 min-w-0 truncate">
           <span class="sr-only">{props.running ? 'Running' : 'Finished'}: </span>
           {relativePath(props.group.file, props.directory)}
         </span>
         <Show when={failed() > 0}>
-          <span class="pad-optical-0.75 text-chat-xs color-error rounded-chat-pill bg-error-soft shrink-0 proportional-nums">
+          <span class="pad-optical-0.75 text-chat-xs color-error rounded-pill bg-error-soft shrink-0 proportional-nums">
             <span class="text-cap-box block">{failingLabel(failed())}</span>
           </span>
         </Show>
@@ -102,7 +100,7 @@ function FailureCard(props: {
 }): JSX.Element {
   const location = () => failureLocation(props.error, relativePath(props.error.file, props.directory))
   return (
-    <li class="pad-optical-2.25 text-chat-sm rounded-chat-surface-md bg-error-soft flex flex-col gap-2">
+    <li class="pad-optical-2.25 text-chat-sm rounded-lg bg-error-soft flex flex-col gap-2">
       <div class="flex gap-2 min-w-0 items-center">
         <span class="color-error flex shrink-0">
           <props.ui.Icon name="circle-x" class="icon-line" />
@@ -111,8 +109,8 @@ function FailureCard(props: {
           {props.error.name}
         </span>
       </div>
-      <span class="text-cap-box text-chat-xs color-faint font-chat-mono truncate">{location()}</span>
-      <p class="text-chat-xs color-muted font-chat-mono whitespace-pre-wrap break-words">{props.error.message}</p>
+      <span class="text-cap-box text-chat-xs color-faint font-mono truncate">{location()}</span>
+      <p class="text-chat-xs color-muted font-mono whitespace-pre-wrap break-words">{props.error.message}</p>
       <div class="text-cap-box flex flex-wrap gap-2">
         <Show when={props.canOpen}>
           <props.ui.Button
@@ -166,7 +164,7 @@ export function TestsPanel(props: TestsPanelProps): JSX.Element {
                   title="The test runner could not start"
                   description={
                     <>
-                      <span class="font-chat-mono block whitespace-pre-wrap break-words">{view().reason}</span>
+                      <span class="font-mono block whitespace-pre-wrap break-words">{view().reason}</span>
                       <span class="block">{testRunnerErrors.RUNNER_UNAVAILABLE.fix}</span>
                     </>
                   }
@@ -175,7 +173,7 @@ export function TestsPanel(props: TestsPanelProps): JSX.Element {
             </Match>
           </Switch>
         </div>
-        <span class="text-cap-box text-chat-xs color-faint font-chat-mono shrink-0 tabular-nums">
+        <span class="text-cap-box text-chat-xs color-faint font-mono shrink-0 tabular-nums">
           {props.run.status === 'done' ? duration(selectSummary(props.run).durationMs) : ''}
         </span>
       </div>

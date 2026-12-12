@@ -25,7 +25,7 @@ const DENIED = 'Denied by user'
 
 function frame(child: JSX.Element): JSX.Element {
   return (
-    <div class="rounded-[var(--chat-radius-md)] w-[34rem] [font-family:var(--chat-font)] p-4 border border-base bg-base flex flex-col gap-3">
+    <div class="p-4 border border-base rounded-[var(--radius-sm)] bg-base flex flex-col gap-3 w-[34rem] [font-family:var(--font-sans)]">
       {child}
     </div>
   )

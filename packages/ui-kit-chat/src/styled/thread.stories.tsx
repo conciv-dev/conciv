@@ -37,7 +37,7 @@ function ThreadApp(props: {expose: (chat: Chat) => void}): JSX.Element {
   })
   onMount(() => props.expose(chat))
   return (
-    <div class="rounded-chat-lg bg-secondary h-96 w-96 overflow-hidden">
+    <div class="rounded-xl bg-secondary h-96 w-96 overflow-hidden">
       <ChatProvider chat={chat}>
         <Thread>
           <Thread.Viewport>
@@ -117,7 +117,7 @@ function SlotsApp(): JSX.Element {
     }),
   })
   return (
-    <div class="rounded-chat-lg bg-secondary h-96 w-96 overflow-hidden">
+    <div class="rounded-xl bg-secondary h-96 w-96 overflow-hidden">
       <ChatProvider chat={chat}>
         <Thread>
           <Thread.Viewport>
@@ -143,7 +143,7 @@ function ShiftApp(): JSX.Element {
     ]),
   )
   return (
-    <div class="rounded-chat-lg bg-secondary h-96 w-96 overflow-hidden">
+    <div class="rounded-xl bg-secondary h-96 w-96 overflow-hidden">
       <ChatProvider chat={chat}>
         <Thread>
           <Thread.Viewport>
@@ -276,7 +276,7 @@ function OutsideCardApp(): JSX.Element {
   const chat = createChat({threadId: 'thread', connection: storyConnection()})
   onMount(() => chat.setMessages(OUTSIDE_CARD_MESSAGES))
   return (
-    <div class="rounded-chat-surface-md bg-base h-160 w-96 overflow-hidden">
+    <div class="rounded-lg bg-base h-160 w-96 overflow-hidden">
       <ChatProvider chat={chat}>
         <Thread>
           <Thread.Viewport>

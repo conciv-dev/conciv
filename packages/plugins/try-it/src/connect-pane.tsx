@@ -22,7 +22,7 @@ const STEP_TITLES: Record<TryStep, string> = {
 
 function CopyRow(props: {ui: InternalUi; label: string; text: string; onCopy: () => void}): JSX.Element {
   return (
-    <div class="pad-optical-3.75 text-chat-sm leading-inherit font-mono border border-base rounded-chat-surface-md bg-hover flex items-center">
+    <div class="pad-optical-3.75 text-chat-sm leading-inherit font-mono border border-base rounded-lg bg-hover flex items-center">
       <props.ui.TruncatedText class="text-cap-box color-muted text-start flex-1 min-w-0" text={props.text} />
       <span class="icon-line flex items-center justify-center">
         <props.ui.CopyButton text={props.text} label={props.label} onCopied={() => props.onCopy()} />
@@ -38,7 +38,7 @@ function StepMarker(props: {ui: InternalUi; index: number; state: StepState}): J
       fallback={
         <span
           data-state={props.state}
-          class="pad-optical-0.25 text-chat-xs color-faint leading-inherit border border-base rounded-chat-pill shrink-0 grid trans-cbb place-items-center data-current:color-primary data-current:border-primary-edge"
+          class="pad-optical-0.25 text-chat-xs color-faint leading-inherit border border-base rounded-pill shrink-0 grid trans-cbb place-items-center data-current:color-primary data-current:border-primary-edge"
         >
           <span class="icon-line grid place-items-center">
             <span class="text-cap-box">{props.index}</span>
@@ -46,7 +46,7 @@ function StepMarker(props: {ui: InternalUi; index: number; state: StepState}): J
         </span>
       }
     >
-      <span class="pad-optical-0.25 text-chat-xs color-inverted leading-inherit border border-primary rounded-chat-pill bg-primary shrink-0 grid place-items-center anim-pop">
+      <span class="pad-optical-0.25 text-chat-xs color-inverted leading-inherit border border-primary rounded-pill bg-primary shrink-0 grid place-items-center anim-pop">
         <props.ui.Icon name="check" class="icon-line" />
       </span>
     </Show>
@@ -158,7 +158,7 @@ function Pane(props: ConnectPaneProps & {ui: InternalUi}): JSX.Element {
               when={localNetworkBlocked()}
               fallback={
                 <p class="text-chat-base color-muted leading-inherit flex gap-2 items-center">
-                  <span class="rounded-chat-pill bg-primary size-1.5 anim-pulse" aria-hidden="true" />
+                  <span class="rounded-pill bg-primary size-1.5 anim-pulse" aria-hidden="true" />
                   Waiting for your agent…
                 </p>
               }

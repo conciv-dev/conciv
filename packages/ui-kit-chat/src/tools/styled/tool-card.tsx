@@ -13,12 +13,12 @@ import type {EmbeddedCardHeader} from '../primitives/tool-row.js'
 
 const TITLE = `color-base flex-1 min-w-0 truncate ${CARD_HEADLINE_TEXT}`
 const SUBTITLE = `color-faint flex-none min-w-0 max-w-45% truncate ${CARD_HEADLINE_TEXT}`
-const METRIC = `color-faint text-chat-xs flex-none min-w-0 max-w-35% truncate font-chat-mono tabular-nums ${CARD_HEADLINE_TEXT}`
+const METRIC = `color-faint text-chat-xs flex-none min-w-0 max-w-35% truncate font-mono tabular-nums ${CARD_HEADLINE_TEXT}`
 const EMBEDDED_SUBTITLE = 'block text-cap-box color-faint text-chat-xs min-w-0'
 const MICROLABEL =
-  'text-cap-box uppercase text-chat-micro leading-none tracking-chat-caps font-chat-mono flex-none color-faint'
+  'text-cap-box uppercase text-chat-micro leading-none tracking-chat-caps font-mono flex-none color-faint'
 const TERMINAL_TITLE = `min-w-0 flex-1 truncate text-chat-md color-muted font-medium ${CARD_HEADLINE_TEXT}`
-const TERMINAL_META = `flex-none min-w-0 max-w-45% truncate text-chat-xs color-faint font-chat-mono tabular-nums ${CARD_HEADLINE_TEXT}`
+const TERMINAL_META = `flex-none min-w-0 max-w-45% truncate text-chat-xs color-faint font-mono tabular-nums ${CARD_HEADLINE_TEXT}`
 
 function HeadlineText(props: {reveal: boolean; class: string; text: string}): JSX.Element {
   return (

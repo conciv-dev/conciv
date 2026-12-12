@@ -96,7 +96,7 @@
    pointer, the path underlines on hover and shows the kit's focus ring on keyboard focus; a path inside a link reads as that link's label. */
 .prose-chat :not(pre) > code[data-inline-code-kind='path'] {
   color: var(--chat-accent-text);
-  transition: color var(--chat-duration-fast) var(--chat-ease);
+  transition: color 120ms var(--ease-out);
 }
 
 .prose-chat a[data-local-link],
@@ -141,9 +141,9 @@
   --pele-accent: var(--chat-accent);
   --pele-error: var(--chat-danger);
   --pele-critical: var(--chat-danger);
-  --pele-font: var(--chat-font);
-  --pele-font-mono: var(--chat-mono);
-  --pele-radius: var(--chat-radius-sm);
+  --pele-font: var(--font-sans);
+  --pele-font-mono: var(--font-mono);
+  --pele-radius: var(--radius-sm);
 }
 
 .prose-chat .chat-diagram > svg {
@@ -174,7 +174,7 @@
 }
 
 .chat-markdown-compact code {
-  font-family: var(--chat-mono);
+  font-family: var(--font-mono);
   color: var(--chat-text);
 }
 

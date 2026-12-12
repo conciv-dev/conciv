@@ -15,16 +15,16 @@ const GROUP = 'absolute w-16 h-7 z-1'
 const BACKDROP = 'absolute -start-0.5 top-0 h-7 bg-base'
 const BACKDROP_FILL = 'block size-full bg-hover'
 const ITEM_BASE =
-  'absolute start-0 top-0 inline-flex items-center justify-center size-7 p-0 rounded-chat-sm border-none cursor-pointer trans-chip focus-ring'
+  'absolute start-0 top-0 inline-flex items-center justify-center size-7 p-0 rounded-sm border-none cursor-pointer trans-chip focus-ring'
 const ITEM = `${ITEM_BASE} bg-transparent hover:bg-active`
 const ITEM_CURRENT = `${ITEM_BASE} bg-active`
-const CHIP = 'block rounded-chat-sm'
+const CHIP = 'block rounded-sm'
 const CHIP_REST = `${CHIP} bg-base`
-const GLYPH = 'block p-0.5 rounded-chat-sm'
+const GLYPH = 'block p-0.5 rounded-sm'
 const GLYPH_REST = `${GLYPH} bg-hover`
 const ICON = 'block icon-line'
 const COUNT =
-  'absolute start-6.5 top-0.5 z-10 min-w-3.25 px-0.75 rounded-chat-pill bg-active color-base text-chat-micro leading-3.25 font-semibold text-center pointer-events-none'
+  'absolute start-6.5 top-0.5 z-10 min-w-3.25 px-0.75 rounded-pill bg-active color-base text-chat-micro leading-3.25 font-semibold text-center pointer-events-none'
 const CARD = 'grid-icon-body gap-y-0.5 pad-optical-3.25 min-w-40 max-w-70'
 const CARD_ICON = 'col-start-1 row-start-1 flex svg:icon-line svg:block'
 const CARD_LABEL = 'font-medium text-cap-box color-base'

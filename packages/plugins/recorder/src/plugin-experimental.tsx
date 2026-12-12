@@ -101,7 +101,7 @@ function ActionList(props: {ui: InternalUi; actions: RecordingAction[]}): JSX.El
       <div class="flex flex-col gap-0.5">
         <For each={props.actions}>
           {(action) => (
-            <div class="text-chat-xs leading-chat-gutter font-chat-mono flex gap-2 min-w-0 items-center">
+            <div class="text-chat-xs leading-chat-gutter font-mono flex gap-2 min-w-0 items-center">
               <span class="text-cap-box color-faint flex-none tabular-nums">{action.at}</span>
               <props.ui.Chip value={action.kind} compact />
               <props.ui.TruncatedText class="text-cap-box color-muted flex-1 min-w-0" text={action.detail} />
@@ -130,7 +130,7 @@ function recordingToolCard(ui: InternalUi): ToolComponent {
             <span class={QUIET_CLASS}>recording…</span>
           </Match>
           <Match when={readCaptureId(recording())}>
-            {(captureId) => <span class={`${QUIET_CLASS} font-chat-mono`}>{captureId()}</span>}
+            {(captureId) => <span class={`${QUIET_CLASS} font-mono`}>{captureId()}</span>}
           </Match>
           <Match when={readActions(recording())}>{(actions) => <ActionList ui={ui} actions={actions()} />}</Match>
         </Switch>

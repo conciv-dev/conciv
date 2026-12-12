@@ -8,7 +8,7 @@ import {orderTitlebarItems, runTitlebarItem, toneClass} from '../status-group.js
 import {useTitleBar} from './title-bar.js'
 
 const ROW =
-  'flex items-start gap-2.5 w-full px-2.5 py-2 rounded-chat-sm bg-transparent border-none text-start text-chat-md color-base cursor-pointer focus-ring trans-color-bg hover:bg-hover disabled:opacity-40 disabled:cursor-default svg:icon-line svg:block svg:shrink-0'
+  'flex items-start gap-2.5 w-full px-2.5 py-2 rounded-sm bg-transparent border-none text-start text-chat-md color-base cursor-pointer focus-ring trans-color-bg hover:bg-hover disabled:opacity-40 disabled:cursor-default svg:icon-line svg:block svg:shrink-0'
 const ROW_LABEL = 'flex-1 min-w-0 break-words'
 
 type Styled = {class?: string}

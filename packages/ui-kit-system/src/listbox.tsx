@@ -10,9 +10,9 @@ import {useMachine, type ChangeDetails} from './agent/use-machine.js'
 import {nativeFocusPart} from './native-focus.js'
 import {CAP_TEXT, CapText} from './cap-text.js'
 
-const CONTENT = 'flex flex-col outline-none rounded-chat-surface-sm focus-ring'
+const CONTENT = 'flex flex-col outline-none rounded-md focus-ring'
 const ITEM =
-  'flex items-center gap-3 pad-optical-2 rounded-chat-surface-sm cursor-pointer select-none outline-none trans-bg hover:bg-hover data-highlighted:bg-hover data-disabled:opacity-50 data-disabled:cursor-not-allowed'
+  'flex items-center gap-3 pad-optical-2 rounded-md cursor-pointer select-none outline-none trans-bg hover:bg-hover data-highlighted:bg-hover data-disabled:opacity-50 data-disabled:cursor-not-allowed'
 
 type RootProps<Item extends CollectionItem> = ListboxRootComponentProps<
   Item,

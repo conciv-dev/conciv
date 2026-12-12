@@ -11,8 +11,8 @@ import type {Axis, PanelSize} from './size.js'
 import {BandFilter, bandFilter, type Band} from './band.js'
 import {shadowReach} from './bend.js'
 
-const PANEL_BASE = 'fixed flex flex-col color-base font-normal text-chat-body leading-chat font-chat container-size'
-const PANEL_CARD = 'bg-secondary border border-base rounded-chat-lg shadow-lg'
+const PANEL_BASE = 'fixed flex flex-col color-base font-normal text-chat-body leading-chat font-sans container-size'
+const PANEL_CARD = 'bg-secondary border border-base rounded-xl shadow-lg'
 const PANEL_DOCKED: Record<TriggerEdge, string> = {
   left: 'bg-secondary border-e border-base shadow-lg rounded-none',
   right: 'bg-secondary border-s border-base shadow-lg rounded-none',
@@ -20,7 +20,7 @@ const PANEL_DOCKED: Record<TriggerEdge, string> = {
   bottom: 'bg-secondary border-t border-base shadow-lg rounded-none',
 }
 const PANEL_FILL = 'bg-secondary inset-0 w-full h-full rounded-none pad-safe'
-const PANEL_SHEET = 'bg-secondary border-t border-base shadow-lg rounded-t-chat-lg rounded-b-none pad-safe'
+const PANEL_SHEET = 'bg-secondary border-t border-base shadow-lg rounded-t-xl rounded-b-none pad-safe'
 const PANEL_OPEN =
   'pointer-events-auto visible trans-pop-in opacity-100 transform-none starting:opacity-0 starting:transform-pop-from'
 const PANEL_CLOSING = 'pointer-events-none invisible trans-pop-out opacity-0 transform-pop-from'
@@ -57,7 +57,7 @@ const HANDLE_LAYER_DRAWER: Record<TriggerEdge, string> = {
   bottom: 'inset-x-0 -top-px bottom-0',
 }
 const SHEET_GRABBER = 'grid place-items-center select-none'
-const SHEET_GRABBER_BAR = 'w-10 h-1 rounded-chat-pill bg-active'
+const SHEET_GRABBER_BAR = 'w-10 h-1 rounded-pill bg-active'
 
 export type PanelLook = 'fill' | 'sheet' | 'float'
 type RulerAxis = 'n' | 's' | 'e' | 'w'

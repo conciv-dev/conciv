@@ -83,7 +83,7 @@ function PipSession(): JSX.Element {
                 {(key) => (
                   <PaneProvider sessionId={key.sessionId}>
                     <PluginSession sessionId={key.sessionId} />
-                    <div class="container-size flex flex-col h-full min-h-0 bg-base color-base font-chat text-chat-body leading-chat">
+                    <div class="container-size flex flex-col h-full min-h-0 bg-base color-base font-sans text-chat-body leading-chat">
                       <EngineUnreachableNotice />
                       <div class="flex justify-end px-2 py-1">
                         <RefreshButton class={PIP_ACTION} />

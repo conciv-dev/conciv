@@ -21,7 +21,7 @@ type Story = StoryObj
 
 function UserMessage(): JSX.Element {
   return (
-    <Message.Root class="color-inverted px-3 py-1.5 rounded-chat-surface-md bg-primary self-end">
+    <Message.Root class="color-inverted px-3 py-1.5 rounded-lg bg-primary self-end">
       <Message.Parts />
     </Message.Root>
   )
@@ -48,10 +48,10 @@ function ComposerApp(): JSX.Element {
         </Thread.Viewport>
         <Composer.Root class="flex gap-2 items-end">
           <Composer.Input placeholder="Message…" class="flex-1" aria-label="Message" />
-          <Composer.Send class="text-[0.8125rem] color-inverted leading-5 px-3 py-1.5 rounded-chat-surface-md bg-primary disabled:opacity-40">
+          <Composer.Send class="text-[0.8125rem] color-inverted leading-5 px-3 py-1.5 rounded-lg bg-primary disabled:opacity-40">
             Send
           </Composer.Send>
-          <Composer.Cancel class="text-[0.8125rem] color-base leading-5 px-3 py-1.5 rounded-chat-surface-md bg-active">
+          <Composer.Cancel class="text-[0.8125rem] color-base leading-5 px-3 py-1.5 rounded-lg bg-active">
             Stop
           </Composer.Cancel>
         </Composer.Root>
@@ -93,10 +93,10 @@ function CancelApp(props: {onCancel: () => void}): JSX.Element {
       <ComposerHandlersProvider value={handlers}>
         <Composer.Root class="flex gap-2 items-end">
           <Composer.Input placeholder="Message…" class="flex-1" aria-label="Message" />
-          <Composer.Send class="text-[0.8125rem] color-inverted leading-5 px-3 py-1.5 rounded-chat-surface-md bg-primary disabled:opacity-40">
+          <Composer.Send class="text-[0.8125rem] color-inverted leading-5 px-3 py-1.5 rounded-lg bg-primary disabled:opacity-40">
             Send
           </Composer.Send>
-          <Composer.Cancel class="text-[0.8125rem] color-base leading-5 px-3 py-1.5 rounded-chat-surface-md bg-active">
+          <Composer.Cancel class="text-[0.8125rem] color-base leading-5 px-3 py-1.5 rounded-lg bg-active">
             Stop
           </Composer.Cancel>
         </Composer.Root>

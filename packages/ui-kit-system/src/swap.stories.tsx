@@ -11,11 +11,7 @@ export const Default: Story = {
   render: () => {
     const [on, setOn] = createSignal(false)
     return (
-      <button
-        type="button"
-        class="p-2 border border-base rounded-chat-surface-md inline-flex"
-        onClick={() => setOn((v) => !v)}
-      >
+      <button type="button" class="p-2 border border-base rounded-lg inline-flex" onClick={() => setOn((v) => !v)}>
         <Swap.Root swap={on()}>
           <Swap.Indicator type="on">on</Swap.Indicator>
           <Swap.Indicator type="off">off</Swap.Indicator>

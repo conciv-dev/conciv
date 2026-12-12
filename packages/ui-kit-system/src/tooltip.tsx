@@ -25,7 +25,7 @@ import {LayerPortal} from './layer-portal.js'
 import {CapText} from './cap-text.js'
 
 const CONTENT =
-  'hidden data-open:flex items-center z-2147483647 rounded-chat-surface-sm bg-base color-base border border-base shadow-lg pad-optical-1.5 text-chat-xs leading-normal font-chat max-w-60 focus-visible:outline-none'
+  'hidden data-open:flex items-center z-2147483647 rounded-md bg-base color-base border border-base shadow-lg pad-optical-1.5 text-chat-xs leading-normal font-sans max-w-60 focus-visible:outline-none'
 
 const LONG_PRESS = 500
 const HOLD_SLOP = 10

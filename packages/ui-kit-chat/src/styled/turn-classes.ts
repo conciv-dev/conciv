@@ -17,15 +17,15 @@ export const PROMPT_ROOT_CLASS = `relative flex items-start gap-0 min-w-0 self-s
 export const PROMPT_NOTES_ROW_CLASS = `${PROMPT_ROOT_CLASS} ${TURN_INDENT_CLASS}`
 
 export const PROMPT_GUTTER_CLASS =
-  'flex-none select-none w-chat-gutter text-chat-md leading-normal font-chat-mono color-primary'
+  'flex-none select-none w-chat-gutter text-chat-md leading-normal font-mono color-primary'
 
 export const PROMPT_BODY_CLASS = 'flex flex-1 flex-col gap-2 min-w-0'
 
 export const PROMPT_TEXT_CLASS =
-  'min-w-0 whitespace-pre-wrap wrap-anywhere text-chat-md leading-normal font-chat-mono color-base'
+  'min-w-0 whitespace-pre-wrap wrap-anywhere text-chat-md leading-normal font-mono color-base'
 
 export const PROMPT_TIME_CLASS =
-  'flex-none self-start text-end tabular-nums text-chat-micro leading-loose font-chat-mono color-faint'
+  'flex-none self-start text-end tabular-nums text-chat-micro leading-loose font-mono color-faint'
 
 export const ASSISTANT_ROOT_CLASS = `flex flex-col gap-1.5 min-w-0 color-base self-stretch relative anim-msg ${TURN_MEASURE_CLASS}`
 
