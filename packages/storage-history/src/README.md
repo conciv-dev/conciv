@@ -50,7 +50,7 @@ TanStack's history callbacks are synchronous; only the adapter's read and append
   may or may not hold it), after `full` (the engine holds 1,000 commands for the tab), and after
   `REBUILD_AFTER_APPENDS` (50) appends since the last rebuild. Changes coalesced while a write is in flight give one
   diff from what the engine acknowledged.
-- One write in flight; a newer change replaces the pending one. `taken` (a newer mount read the row) moves to `stale`,
+- One write in flight; a newer change replaces the pending one. `taken` (a newer mount read the row), and `gone` on the first write after a read again (an engine that keeps no row), move to `stale`,
   which writes nothing more. `gone` (the engine evicted the row: unseen for the retention, or past the widget's 200 rows)
   reads the row again (waiting for trust first when the engine does not trust the browser), keeping the stack it sent
   or the newer one pending as the latest: the read makes the row and this
