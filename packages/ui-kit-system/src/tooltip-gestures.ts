@@ -1,9 +1,9 @@
 import {createEventListenerMap} from '@solid-primitives/event-listener'
 import {debounce, type Scheduled} from '@solid-primitives/scheduled'
 import {isDocumentOrShadowRoot} from './realm.js'
-import type {TooltipApi, TooltipMachine, TooltipMember} from './tooltip-machine.js'
+import type {TooltipApi, TooltipMachine, TooltipMember, TooltipTrigger} from './tooltip-machine.js'
 
-export type GestureTrigger = {value: string; member: TooltipMember}
+export type GestureTrigger = {member: TooltipMember; value: string | undefined}
 
 export type TriggerGestures = {handlersFor: (trigger: GestureTrigger) => TriggerHandlers}
 
@@ -14,7 +14,7 @@ type TriggerHandlers = Pick<
 
 type TriggerPress = {trigger: GestureTrigger; event: PointerEvent & {currentTarget: Element}}
 
-type Press = {value: string; element: Element; x: number; y: number; pointerId: number}
+type Press = {trigger: TooltipTrigger; element: Element; x: number; y: number; pointerId: number}
 
 type Hold =
   | {phase: 'idle'}
@@ -24,14 +24,14 @@ type Hold =
 
 type HoldStep = {type: 'press'; press: Press} | {type: 'fire' | 'lift' | 'cancel' | 'end'}
 
-type Gestures = {machine: TooltipMachine; hold: Hold; holdTimer: Scheduled<[Gestures]>}
+type Gestures = {machine: TooltipMachine; hold: Hold; holdTimer: Scheduled<[]>}
 
 const LONG_PRESS = 500
 const HOLD_SLOP = 10
 const IDLE: Hold = {phase: 'idle'}
 
 export function createTriggerGestures(machine: TooltipMachine): TriggerGestures {
-  const gestures: Gestures = {machine, hold: IDLE, holdTimer: debounce(fireHold, LONG_PRESS)}
+  const gestures: Gestures = {machine, hold: IDLE, holdTimer: debounce(() => fireHold(gestures), LONG_PRESS)}
   createEventListenerMap(
     () => environmentRoots(machine),
     {
@@ -45,6 +45,13 @@ export function createTriggerGestures(machine: TooltipMachine): TriggerGestures 
   return {handlersFor: (trigger) => triggerHandlers(gestures, trigger)}
 }
 
+function fireHold(gestures: Gestures): void {
+  if (gestures.hold.phase !== 'holding') return
+  const {trigger} = gestures.hold.press
+  moveHold(gestures, {type: 'fire'})
+  gestures.machine.showTrigger(trigger)
+}
+
 function environmentRoots(machine: TooltipMachine): (Document | ShadowRoot)[] {
   const root = machine.environment().getRootNode()
   return isDocumentOrShadowRoot(root) ? [root] : []
@@ -52,7 +59,7 @@ function environmentRoots(machine: TooltipMachine): (Document | ShadowRoot)[] {
 
 function moveHold(gestures: Gestures, step: HoldStep): void {
   gestures.hold = nextHold(gestures.hold, step)
-  if (step.type === 'press') gestures.holdTimer(gestures)
+  if (step.type === 'press') gestures.holdTimer()
   else if (gestures.hold.phase !== 'holding') gestures.holdTimer.clear()
 }
 
@@ -113,20 +120,13 @@ function cancelPendingOpen(api: TooltipApi): void {
 function startHold(gestures: Gestures, {trigger, event}: TriggerPress): void {
   if (event.pointerType === 'mouse') return
   const press = {
-    value: trigger.value,
+    trigger: {key: trigger.member.key, value: trigger.value},
     element: event.currentTarget,
     x: event.clientX,
     y: event.clientY,
     pointerId: event.pointerId,
   }
   moveHold(gestures, {type: 'press', press})
-}
-
-function fireHold(gestures: Gestures): void {
-  if (gestures.hold.phase !== 'holding') return
-  const {value} = gestures.hold.press
-  moveHold(gestures, {type: 'fire'})
-  gestures.machine.show(value)
 }
 
 function keepClosedWhilePressed(member: TooltipMember, event: PointerEvent): void {

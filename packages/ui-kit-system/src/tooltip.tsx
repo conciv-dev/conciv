@@ -20,14 +20,14 @@ import {
 import {Portal} from 'solid-js/web'
 import {CapText} from './cap-text.js'
 import {nativeFocusPart} from './native-focus.js'
-import {decodeTrigger, encodeTrigger, type TooltipApi, type TooltipRootProps} from './tooltip-machine.js'
+import {encodeTrigger, type TooltipApi, type TooltipRootProps, type TooltipTrigger} from './tooltip-machine.js'
 import {TooltipProvider, useTooltipProvider, type TooltipProviderValue} from './tooltip-provider.js'
 
 type MemberScope = {provider: TooltipProviderValue; key: string}
 
-type MemberProps = {joins: TooltipProviderValue; rootProps: TooltipRootProps}
+type MemberProps = {provider: TooltipProviderValue; rootProps: TooltipRootProps}
 
-type TriggerScope = MemberScope & {api: TooltipApi; value: string | undefined}
+type TriggerScope = MemberScope & {api: TooltipApi; shown: TooltipTrigger | undefined; value: string | undefined}
 
 type TriggerProps = ReturnType<TooltipApi['getTriggerProps']>
 
@@ -58,26 +58,26 @@ function Root(props: TooltipRootProps): JSX.Element {
         </TooltipProvider>
       }
     >
-      {(provider) => <Member joins={provider()} rootProps={props} />}
+      {(provider) => <Member provider={provider()} rootProps={props} />}
     </Show>
   )
 }
 
 function Member(props: MemberProps): JSX.Element {
-  const provider = untrack(() => props.joins)
+  const provider = untrack(() => props.provider)
   const rootProps = untrack(() => props.rootProps)
-  const {members} = provider.machine
+  const {machine} = provider
   const key = `tooltip-member-${createUniqueId()}`
   const [, settings] = splitProps(rootProps, ['children'])
-  const readSettings = () => ({...settings})
-  createRenderEffect(on(readSettings, (snapshot) => members.join({key, props: snapshot})))
-  onCleanup(() => members.leave(key))
+  const snapshotEverySetting = () => ({...settings})
+  createRenderEffect(on(snapshotEverySetting, (snapshot) => machine.members.join({key, props: snapshot})))
+  onCleanup(() => machine.members.leave(key))
   onMount(() => {
-    if (rootProps.open ?? rootProps.defaultOpen) members.show(key)
+    if (rootProps.open ?? rootProps.defaultOpen) machine.showMember(key)
   })
-  const scoped = createMemo(() => scopeApi({provider, key}))
+  const memberApi = createMemo(() => scopeApi({provider, key}))
   return (
-    <Ark.RootProvider value={scoped}>
+    <Ark.RootProvider value={memberApi}>
       <MemberContext.Provider value={{provider, key}}>{rootProps.children}</MemberContext.Provider>
     </Ark.RootProvider>
   )
@@ -86,27 +86,27 @@ function Member(props: MemberProps): JSX.Element {
 function scopeApi(scope: MemberScope): TooltipApi {
   const {provider, key} = scope
   const api = provider.machine.api()
-  const active = api.triggerValue === null ? undefined : decodeTrigger(api.triggerValue)
+  const active = provider.machine.active.trigger()
   const ownTrigger = active?.key === key ? active : undefined
+  const shown = api.open ? ownTrigger : undefined
   return {
     ...api,
-    open: api.open && ownTrigger !== undefined,
+    open: shown !== undefined,
     triggerValue: ownTrigger?.value ?? null,
     setOpen: (open) => {
-      if (open) provider.machine.members.show(key)
+      if (open) provider.machine.showMember(key)
       else if (ownTrigger !== undefined) api.setOpen(false)
     },
     setTriggerValue: (value) => api.setTriggerValue(value === null ? null : encodeTrigger({key, value})),
-    getTriggerProps: (trigger) => scopeTriggerProps({...scope, api, value: trigger?.value}),
+    getTriggerProps: (trigger) => scopeTriggerProps({...scope, api, shown, value: trigger?.value}),
   }
 }
 
 function scopeTriggerProps(scope: TriggerScope): TriggerProps {
-  const {api, provider, key} = scope
-  const value = encodeTrigger({key, value: scope.value})
-  const isShownHere = api.open && api.triggerValue === value
-  const zagProps = api.getTriggerProps({value})
-  const scoped = {
+  const {api, provider, key, shown} = scope
+  const isShownHere = shown !== undefined && shown.value === scope.value
+  const zagProps = api.getTriggerProps({value: encodeTrigger({key, value: scope.value})})
+  const ownProps = {
     ...zagProps,
     'data-value': scope.value,
     'aria-describedby': isShownHere ? zagProps['aria-describedby'] : undefined,
@@ -114,8 +114,8 @@ function scopeTriggerProps(scope: TriggerScope): TriggerProps {
     'data-expanded': isShownHere ? '' : undefined,
   }
   const member = provider.machine.members.find(key)
-  if (member === undefined || member.props.disabled) return withoutZagHandlers(scoped)
-  return mergeProps(scoped, provider.gestures.handlersFor({value, member}))
+  if (member === undefined || member.props.disabled) return withoutZagHandlers(ownProps)
+  return mergeProps(ownProps, provider.gestures.handlersFor({member, value: scope.value}))
 }
 
 function withoutZagHandlers(props: TriggerProps): TriggerProps {
@@ -123,17 +123,22 @@ function withoutZagHandlers(props: TriggerProps): TriggerProps {
   return attributes
 }
 
-function Trigger(props: ComponentProps<typeof Ark.Trigger>): JSX.Element {
+function useMember(): MemberScope {
   const member = useContext(MemberContext)
-  if (member !== undefined) registerTrigger({member, value: untrack(() => props.value)})
+  if (member === undefined) throw new Error('Tooltip parts must be inside Tooltip.Root')
+  return member
+}
+
+function Trigger(props: ComponentProps<typeof Ark.Trigger>): JSX.Element {
+  registerTrigger({member: useMember(), value: untrack(() => props.value)})
   return <NativeTrigger {...props} />
 }
 
 function registerTrigger(options: {member: MemberScope; value: string | undefined}): void {
   const {triggers} = options.member.provider.machine
-  const value = encodeTrigger({key: options.member.key, value: options.value})
-  triggers.add(value)
-  onCleanup(() => triggers.remove(value))
+  const trigger = {key: options.member.key, value: options.value}
+  triggers.add(trigger)
+  onCleanup(() => triggers.remove(trigger))
 }
 
 function Positioner(props: ComponentProps<typeof Ark.Positioner>): JSX.Element {
@@ -142,9 +147,9 @@ function Positioner(props: ComponentProps<typeof Ark.Positioner>): JSX.Element {
 
 function Content(props: ComponentProps<typeof Ark.Content>): JSX.Element {
   const [local, rest] = splitProps(props, ['class', 'children'])
-  const member = useContext(MemberContext)
+  const member = useMember()
   return (
-    <Show when={member?.provider.activeBox(member.key)}>
+    <Show when={member.provider.activeBox(member.key)}>
       {(mount) => (
         <Portal mount={mount()}>
           <ark.div {...rest} class={cx(TEXT, local.class)}>
