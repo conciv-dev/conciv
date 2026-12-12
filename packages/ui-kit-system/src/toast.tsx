@@ -2,6 +2,7 @@ import {Show, type JSX} from 'solid-js'
 import {Dynamic} from 'solid-js/web'
 import {Toast as Ark, Toaster as ArkToaster, createToaster, type CreateToasterReturn} from '@ark-ui/solid/toast'
 import XIcon from 'lucide-solid/icons/x'
+import {Button} from './button.js'
 import {nativeFocusPart} from './native-focus.js'
 import {calloutIcon, type CalloutTone} from './callout.js'
 
@@ -10,8 +11,7 @@ const ROOT =
 const ICON = 'col-start-1 row-start-1 flex pe-2 text-sm svg:icon-line svg:block'
 const TITLE = 'text-sm font-sans color-base'
 const DESCRIPTION = 'text-xs color-muted'
-const CLOSE =
-  'absolute top-1.5 right-1.5 inline-flex items-center justify-center text-xs leading-5 pad-optical-1 svg:icon-line border border-transparent rounded-sm color-faint cursor-pointer hover:color-base hover:bg-active focus-ring'
+const CLOSE = 'absolute top-1.5 right-1.5'
 
 type ToasterInstance = CreateToasterReturn
 
@@ -45,9 +45,14 @@ function Toaster(props: {toaster: ToasterInstance}): JSX.Element {
           <Show when={toast().description}>
             <Ark.Description class={DESCRIPTION}>{toast().description}</Ark.Description>
           </Show>
-          <Ark.CloseTrigger class={CLOSE} aria-label="Dismiss notification">
-            <XIcon />
-          </Ark.CloseTrigger>
+          <Ark.CloseTrigger
+            aria-label="Dismiss notification"
+            asChild={(triggerProps) => (
+              <Button {...triggerProps()} variant="ghost" size="xs" class={CLOSE}>
+                <XIcon aria-hidden="true" />
+              </Button>
+            )}
+          />
         </Ark.Root>
       )}
     </ToastGroup>
