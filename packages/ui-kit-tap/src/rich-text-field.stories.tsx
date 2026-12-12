@@ -3,9 +3,7 @@ import type {Meta, StoryObj} from 'storybook-solidjs-vite'
 import {expect, userEvent, waitFor, within} from 'storybook/test'
 import {Button} from '@conciv/ui-kit-system'
 import {RichTextField, type RichTextFieldHandle, type RichTextFieldSelection} from './rich-text-field.js'
-
-const FIELD_SKIN =
-  'bg-sunken text-sm color-base rounded-lg border border-solid border-control focus-within:outline-focus outline-offset-2 data-disabled:opacity-60'
+import {FIELD_SKIN} from './story-classes.fixtures.js'
 
 function Harness(props: {initialValue?: string; placeholder?: string; disabled?: boolean; consumeFilePaste?: boolean}) {
   const [value, setValue] = createSignal(props.initialValue ?? '')

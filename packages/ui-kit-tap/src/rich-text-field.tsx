@@ -8,7 +8,7 @@ import {Slice, type Schema} from '@tiptap/pm/model'
 import {ScrollArea} from '@conciv/ui-kit-system'
 import {useEditorAgent} from './machines/editor/editor.agent.js'
 import {createEditorInput} from './editor-input.js'
-import {chipExtension, documentExtensions} from './field-schema.js'
+import {CHIP, FIELD_ROOT, PLACEHOLDER, chipExtension, documentExtensions} from './field-schema.js'
 import {buildDocument, offsetToPosition, paragraphFragment, positionToOffset, projectDocument} from './lowering.js'
 import {TriggerMenu, createTriggerMenu, triggerPopupAttributes} from './trigger-menu.js'
 import {
@@ -35,9 +35,8 @@ export type RichTextFieldHandle = {
 
 const VIEWPORT = 'w-full overflow-y-auto scrollbar-hidden'
 const EDITABLE = 'text-cap-box font-sans leading-normal whitespace-pre-wrap break-words outline-none'
-const CHIP = 'color-base bg-primary-soft rounded-sm px-0.5 whitespace-nowrap'
-const PLACEHOLDER =
-  'text-cap-box font-sans pointer-events-none absolute top-0 inset-x-0 leading-normal text-sm color-faint select-none whitespace-nowrap overflow-hidden text-ellipsis'
+const FIELD_CHIP = `${CHIP} whitespace-nowrap`
+const FIELD_PLACEHOLDER = `text-cap-box font-sans top-0 inset-x-0 leading-normal whitespace-nowrap overflow-hidden text-ellipsis ${PLACEHOLDER}`
 
 function plainTextSlice(schema: Schema, text: string): Slice {
   return new Slice(paragraphFragment(schema, text), 1, 1)
@@ -277,7 +276,7 @@ export function RichTextField(props: {
         UndoRedo,
         ChipForwardDelete,
         chipExtension.configure({
-          HTMLAttributes: {'data-chip': '', class: CHIP},
+          HTMLAttributes: {'data-chip': '', class: FIELD_CHIP},
           deleteTriggerWithBackspace: true,
           renderHTML: ({options, node}) => ['span', options.HTMLAttributes, String(node.attrs.label ?? node.attrs.id)],
           suggestions,
@@ -329,10 +328,11 @@ export function RichTextField(props: {
   const viewportClass = () => `${VIEWPORT}  ${props.viewportClass ?? ''}`
   const capHeight = () => ({'max-height': rowHeight(props.maxRows ?? 5)})
   const placeholderText = () => props.value === '' && props.placeholder
+  const rootClass = () => `${FIELD_ROOT} ${props.class ?? ''}`
 
   return (
     <div
-      class={`w-full relative ${props.class ?? ''}`}
+      class={rootClass()}
       data-disabled={props.disabled ? '' : undefined}
       aria-disabled={props.disabled ? 'true' : undefined}
     >
@@ -346,7 +346,7 @@ export function RichTextField(props: {
           <ScrollArea.Thumb />
         </ScrollArea.Scrollbar>
       </ScrollArea.Root>
-      <Show when={placeholderText()}>{(text) => <span class={PLACEHOLDER}>{text()}</span>}</Show>
+      <Show when={placeholderText()}>{(text) => <span class={FIELD_PLACEHOLDER}>{text()}</span>}</Show>
       <TriggerMenu
         menu={menu}
         onDismiss={dismissMenu}

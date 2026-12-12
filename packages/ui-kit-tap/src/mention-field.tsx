@@ -9,6 +9,7 @@ import {Mention} from '@tiptap/extension-mention'
 import {AnchoredListbox, Avatar} from '@conciv/ui-kit-system'
 import {useEditorAgent} from './machines/editor/editor.agent.js'
 import {createEditorInput} from './editor-input.js'
+import {CHIP, FIELD_ROOT, FIELD_SURFACE, PLACEHOLDER} from './field-schema.js'
 import {projectDocument} from './lowering.js'
 import {TriggerMenu, createTriggerMenu, triggerPopupAttributes} from './trigger-menu.js'
 import {
@@ -24,10 +25,8 @@ export type MentionFieldApi = {focus: () => void; clear: () => void; submit: () 
 
 type JsonNode = {type?: string; text?: string; attrs?: Record<string, unknown>; content?: JsonNode[]}
 
-const EDITOR =
-  'min-h-7 max-h-32 overflow-auto bg-sunken text-sm color-base rounded-lg border border-control px-2 py-1.5 outline-none focus-within:outline-focus outline-offset-2'
-const MENTION = 'color-base bg-primary-soft rounded-sm px-0.5'
-const PLACEHOLDER = 'pointer-events-none absolute left-2 top-1.5 text-sm color-faint select-none'
+const EDITOR = `min-h-7 max-h-32 overflow-auto px-2 py-1.5 outline-none ${FIELD_SURFACE}`
+const MENTION_PLACEHOLDER = `${PLACEHOLDER} left-2 top-1.5`
 const OPTION_ROW = 'flex items-center gap-2 min-w-0'
 
 const avatarInitial = (label: string): string => label.trim().charAt(0).toUpperCase() || '?'
@@ -92,7 +91,7 @@ export function MentionField(props: {
   const editorMachine = useEditorAgent({props: {getEditor: () => editor, onSubmit: () => submit()}})
 
   const placeholderText = () => empty() && props.placeholder
-  const rootClass = () => `w-full relative ${props.class ?? ''}`
+  const rootClass = () => `${FIELD_ROOT} ${props.class ?? ''}`
   const source = (): RichTextFieldTriggerSource => ({
     label: 'Mention a participant',
     items: (query) => props.items(query),
@@ -149,7 +148,7 @@ export function MentionField(props: {
         Text,
         HardBreak,
         Mention.configure({
-          HTMLAttributes: {'data-mention': '', class: MENTION},
+          HTMLAttributes: {'data-mention': '', class: CHIP},
           suggestions,
         }),
       ],
@@ -171,7 +170,7 @@ export function MentionField(props: {
   return (
     <div class={rootClass()}>
       <div ref={(element) => (host = element)} class={EDITOR} />
-      <Show when={placeholderText()}>{(text) => <span class={PLACEHOLDER}>{text()}</span>}</Show>
+      <Show when={placeholderText()}>{(text) => <span class={MENTION_PLACEHOLDER}>{text()}</span>}</Show>
       <TriggerMenu menu={menu} onDismiss={dismissMenu} onRefocus={() => editor && focusEditor(editor)}>
         {(item) => <MentionOption label={item.label} />}
       </TriggerMenu>

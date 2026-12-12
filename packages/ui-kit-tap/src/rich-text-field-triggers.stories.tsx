@@ -10,6 +10,7 @@ import {
   type RichTextFieldTriggerItem,
   type RichTextFieldTriggerSource,
 } from './rich-text-field.js'
+import {FIELD_SKIN} from './story-classes.fixtures.js'
 import {storyErrors} from '@conciv/errors'
 
 const COMMANDS: RichTextFieldTriggerItem[] = [
@@ -174,7 +175,7 @@ function TriggerHarness(props: {mode?: Mode}) {
   return (
     <div class="p-4 flex flex-col gap-3 max-w-100">
       <RichTextField
-        class="text-sm color-base outline-offset-2 border border-control rounded-lg border-solid bg-sunken focus-within:outline-focus data-disabled:opacity-60"
+        class={FIELD_SKIN}
         value={value()}
         onValueChange={setValue}
         onSubmit={() => {

@@ -5,6 +5,12 @@ import {Text} from '@tiptap/extension-text'
 import {Mention} from '@tiptap/extension-mention'
 import type {Node as ProseMirrorNode} from '@tiptap/pm/model'
 
+export const FIELD_ROOT = 'w-full relative'
+export const FIELD_SURFACE =
+  'bg-sunken text-sm color-base rounded-lg border border-control focus-within:outline-focus outline-offset-2'
+export const CHIP = 'color-base bg-primary-soft rounded-sm px-0.5'
+export const PLACEHOLDER = 'pointer-events-none absolute text-sm color-faint select-none'
+
 const chipName = Mention.name
 
 function chipLeafText(node: ProseMirrorNode): string {
