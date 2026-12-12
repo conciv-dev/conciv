@@ -14,6 +14,7 @@ import {
   ConcivApp,
   createBrowserEngine,
   createDraftStore,
+  freshId,
   WIDGET_LAYER,
   type DraftStore,
   type Platform,
@@ -94,11 +95,12 @@ function noEngineAt(apiBase: string): never {
   throw new Error(`no fake engine answers at ${apiBase}`)
 }
 
-function shellBinding(options: MountShellOptions) {
+function shellBinding(options: MountShellOptions, browserTab: BrowserTabId) {
   if ('address' in options.engine) {
     const {address, timings} = options.engine
     const browser = createBrowserEngine({
       apiBase: address.apiBase,
+      browserTab,
       tokenSource: () => Promise.resolve(address.token),
       timings: {...TIMINGS.engine, ...timings},
     })
@@ -143,12 +145,13 @@ export async function mountShell(options: MountShellOptions): Promise<WidgetApi>
   const widget = Deferred.makeUnsafe<WidgetApi>()
   const plugins = options.plugins ?? []
   const builtins = plugins.filter((plugin) => plugin.builtin === true)
-  const binding = shellBinding(options)
+  const browserTab = options.browserTab ?? freshId()
+  const binding = shellBinding(options, browserTab)
   const platform: Platform = {
     engine: binding.engine,
     connect: binding.connect,
     navigation: shellNavigation(options),
-    browserTab: options.browserTab,
+    browserTab,
     root: document,
     settings: options.settings,
     plugins: plugins

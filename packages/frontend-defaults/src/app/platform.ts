@@ -25,7 +25,7 @@ export type Platform = {
   engine: Accessor<PlatformEngine>
   connect?: (apiBase: string, token: string | undefined) => void
   navigation: 'browser' | {widget: WidgetId | undefined; persist: boolean} | {history: RouterHistory}
-  browserTab?: BrowserTabId
+  browserTab: BrowserTabId
   root: ShadowRoot | Document
   settings?: ConcivSettingsInit
   plugins?: readonly ComposedPlugin[]
