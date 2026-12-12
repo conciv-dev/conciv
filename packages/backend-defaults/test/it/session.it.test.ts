@@ -294,7 +294,7 @@ describe.concurrent('session.synthetic', () => {
     },
   )
 
-  test('a browser tab opens, a second joins, focus moves, the first reopens, the second closes and its held call is logged as an abort, list_tabs lists the open tab, and the closed one only when asked, newest first and at most 10, and a call into it is told it closed, the engine restarts, a deleted session takes its tabs, and a tab opened while its session is deleted is closed or refused and logged as a refusal', async ({
+  test('a browser tab opens, a second joins, focus moves, the first reopens, the second closes and its held call is logged as an abort, list_tabs lists the open tab, and the closed one only when asked, newest first and at most 10, though its id still finds it past those 10, and a call into it is told it closed, the engine restarts, a deleted session takes its tabs, and a tab opened while its session is deleted is closed or refused and logged as a refusal', async ({
     createEngine,
     mcpAgent,
     expect,
@@ -431,6 +431,11 @@ describe.concurrent('session.synthetic', () => {
     expect(closedRows).toEqual(
       expect.arrayContaining(laterTabs.map((id) => expect.objectContaining({tab: id, state: 'closed'}))),
     )
+    expect(await listedTabs({tab: SECOND_TAB})).toEqual([secondRow])
+    expect(await callAgent('execute_typescript', {typescriptCode: 'return 1', tab: SECOND_TAB})).toEqual({
+      content: [{type: 'text', text: `${aiErrors.TAB_CLOSED.code}: ${aiErrors.TAB_CLOSED({tab: SECOND_TAB}).message}`}],
+      isError: true,
+    })
     const afterRestart = widget.tabs.open({sessionId, connectionId: 'widget-3', tab: openTab(FIRST_TAB, false)})
     await restarted.next()
     await expect(widget.tabs.sessions()).resolves.toEqual([sessionId])

@@ -23,7 +23,9 @@ export interface Interface {
   readonly list: (sessionId: SessionId) => Effect.Effect<BrowserTabList>
   readonly resolve: (sessionId: SessionId, tabId?: string) => Effect.Effect<BrowserTab, EvlogError>
   readonly sessions: () => Effect.Effect<SessionId[]>
-  readonly owner: (tabId: BrowserTabId) => Effect.Effect<{sessionId: SessionId; open: boolean} | undefined>
+  readonly owner: (
+    tabId: BrowserTabId,
+  ) => Effect.Effect<{sessionId: SessionId; open: boolean; tab: BrowserTab} | undefined>
   readonly rows: (
     closed: number,
   ) => Effect.Effect<ReadonlyArray<{sessionId: SessionId; open: boolean; tab: BrowserTab}>>

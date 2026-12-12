@@ -36,12 +36,20 @@ export async function readTabRows(
   closed: boolean,
 ): Promise<TabRow[]> {
   const unauthorized = deps.unauthorized().filter((page) => only === undefined || page.tab === only)
-  const listed = (
+  const recent = (
     await deps.pluginHost.runUnit(
       'tabs.list',
       Tab.Service.use((tabs) => tabs.rows(closed || only !== undefined ? CLOSED_TABS_LISTED : 0)),
     )
   ).filter((row) => only === undefined || row.tab.id === only)
+  const owned =
+    only === undefined || recent.length > 0
+      ? undefined
+      : await deps.pluginHost.runUnit(
+          'tabs.list',
+          Tab.Service.use((tabs) => tabs.owner(only)),
+        )
+  const listed = owned === undefined ? recent : [owned]
   if (listed.length === 0 && unauthorized.length === 0) return []
   const project = await readProject(deps.project)
   const rows = (await Promise.all(listed.map((row) => sessionRow(deps, project, row)))).flat()

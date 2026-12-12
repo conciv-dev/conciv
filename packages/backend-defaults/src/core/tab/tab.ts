@@ -196,13 +196,8 @@ export const layer = Layer.effect(
         return rows.map((row) => row.sessionId)
       }),
       owner: Effect.fn('Tab.owner')(function* (tabId) {
-        const [row] = yield* db
-          .select({sessionId: TabTable.session_id, open: TabTable.open})
-          .from(TabTable)
-          .where(eq(TabTable.id, tabId))
-          .all()
-          .pipe(Effect.orDie)
-        return row
+        const [row] = yield* db.select().from(TabTable).where(eq(TabTable.id, tabId)).all().pipe(Effect.orDie)
+        return row === undefined ? undefined : {sessionId: row.session_id, open: row.open, tab: readTab(row, null)}
       }),
       rows: Effect.fn('Tab.rows')(function* (closed) {
         const open = yield* db
