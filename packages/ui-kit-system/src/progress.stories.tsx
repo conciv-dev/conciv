@@ -7,8 +7,8 @@ type Story = StoryObj<typeof Progress.Root>
 
 export const Circle: Story = {
   render: () => (
-    <Progress.Root value={25} class="block progress-circle-md" aria-label="Working">
-      <Progress.Circle class="origin-center anim-compact">
+    <Progress.Root value={25} class="block [--size:1.375rem] [--thickness:0.15625rem]" aria-label="Working">
+      <Progress.Circle class="origin-center animate-spin animate-duration-850 motion-reduce:animate-none">
         <Progress.CircleTrack class="[stroke:var(--chat-border-strong)]" />
         <Progress.CircleRange class="stroke-primary stroke-cap-round" />
       </Progress.Circle>

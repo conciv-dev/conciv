@@ -6,7 +6,6 @@ export const shortcuts = {
   'focus-ring': 'focus-visible:outline-focus focus-visible:outline-offset-2',
   'cap-text': 'block text-cap-box',
   'max-w-viewport-inset': 'max-w-[calc(100vw-2rem)]',
-  'progress-circle-md': '[--size:1.375rem] [--thickness:0.15625rem]',
   'font-inherit-all': 'font-inherit text-size-inherit fw-inherit leading-inherit',
   'press-scale': 'active:not-disabled:[transform:scale(0.97)]',
   'grid-icon-body': 'grid grid-cols-[auto_minmax(0,1fr)] [&>:not([data-part=icon])]:col-start-2',

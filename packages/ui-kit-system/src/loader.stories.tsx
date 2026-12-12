@@ -67,7 +67,7 @@ export const SwappedIndicator: Story = {
   render: () => (
     <Loader.Root translations={{value: () => 'Loading conciv'}}>
       <Loader.Indicator class="grid place-items-center">
-        <span class="border-2 border-base border-t-primary rounded-pill size-6 anim-compact" />
+        <span class="border-2 border-base border-t-primary rounded-pill size-6 animate-spin animate-duration-850 motion-reduce:animate-none" />
       </Loader.Indicator>
       <Loader.Text>
         <Loader.Label>Loading conciv…</Loader.Label>

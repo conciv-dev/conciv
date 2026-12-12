@@ -13,6 +13,7 @@ const DIVIDER_LABEL = 'inline-flex items-center gap-1.25 text-xs leading-inherit
 const DEFERRED = 'anim-rise-quick animate-delay-200 animate-fill-mode-backwards'
 const SKELETON_BUBBLE = `rounded-lg bg-active ${SKELETON_PULSE} h-9`
 const EARLIER_OVERLAY = 'absolute inset-inline-0 top-0 z-earlier-messages flex flex-col gap-2 py-2.5'
+const SPIN = 'origin-center animate-spin animate-duration-850 motion-reduce:animate-none'
 const EARLIER_FAILED = 'flex items-center gap-2 color-error text-xs leading-inherit'
 
 type DividerKind = 'new' | 'compact' | 'stopped'
@@ -32,11 +33,7 @@ export function Divider(props: {kind: DividerKind; pending?: boolean}): JSX.Elem
       aria-label={label()}
     >
       <span class={DIVIDER_LABEL}>
-        <Dynamic
-          component={icon()}
-          class={`size-3 ${props.pending ? 'origin-center anim-compact' : ''}`}
-          aria-hidden="true"
-        />
+        <Dynamic component={icon()} class={`size-3 ${props.pending ? SPIN : ''}`} aria-hidden="true" />
         {label()}
       </span>
     </div>
@@ -57,7 +54,7 @@ export function Notice(props: {label: string}): JSX.Element {
 export function SpinningRing(props: {class: string}): JSX.Element {
   return (
     <Progress.Root value={25} class={`block ${props.class}`} aria-hidden="true">
-      <Progress.Circle class="origin-center anim-compact">
+      <Progress.Circle class={SPIN}>
         <Progress.CircleTrack class="stroke-current color-faint" />
         <Progress.CircleRange class="stroke-cap-round stroke-primary" />
       </Progress.Circle>
@@ -72,7 +69,7 @@ export function CompactSpinner(): JSX.Element {
       role="status"
       aria-label="Compacting context…"
     >
-      <SpinningRing class="progress-circle-md" />
+      <SpinningRing class="[--size:1.375rem] [--thickness:0.15625rem]" />
     </div>
   )
 }

@@ -59,7 +59,6 @@ export const motion = {
   'anim-rise-snap': 'animate-rise animate-duration-200 animate-ease-expo motion-reduce:animate-none',
   'anim-show-delayed': 'animate-show animate-duration-0 animate-delay-[var(--chat-show-delay)] animate-fill-mode-both',
   'anim-fade-in': 'animate-fade-in animate-duration-120 animate-ease-out motion-reduce:animate-none',
-  'anim-compact': 'animate-spin animate-duration-850 motion-reduce:animate-none',
   'anim-ripple':
     'animate-ripple animate-duration-1600 animate-ease-out animate-iteration-count-infinite motion-reduce:animate-none',
   'anim-collapse-open': 'animate-collapse-open animate-duration-200 animate-ease-out motion-reduce:animate-none',
