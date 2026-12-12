@@ -8,7 +8,7 @@ export default meta
 type Story = StoryObj
 
 function frame(child: JSX.Element): JSX.Element {
-  return <div class="p-4 bg-secondary w-[34rem] [font-family:var(--font-sans)]">{child}</div>
+  return <div class="font-sans p-4 bg-secondary w-[34rem]">{child}</div>
 }
 
 export const Default: Story = {

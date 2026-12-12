@@ -15,7 +15,7 @@ function part(name: string, args: Record<string, unknown>, state: ToolCallPart['
 const done: ToolResultPart = {type: 'tool-result', toolCallId: 'x', content: 'ok', state: 'complete'}
 
 function frame(child: JSX.Element): JSX.Element {
-  return <div class="p-4 bg-secondary flex flex-col gap-1 w-[34rem] [font-family:var(--font-sans)]">{child}</div>
+  return <div class="font-sans p-4 bg-secondary flex flex-col gap-1 w-[34rem]">{child}</div>
 }
 
 export const Rows: Story = {

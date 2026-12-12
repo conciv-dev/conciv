@@ -75,7 +75,7 @@ const ROW_DELAYS = [
   'animate-delay-175',
 ] as const
 const GLYPH_BOX =
-  'flex-none pad-optical-0.75 inline-flex items-center justify-center rounded-[0.375rem] border text-chat-xs leading-inherit font-mono tabular-nums color-faint'
+  'flex-none pad-optical-0.75 inline-flex items-center justify-center rounded-md border text-chat-xs leading-inherit font-mono tabular-nums color-faint'
 const ROW_GLYPH = `${GLYPH_BOX} border-base`
 const ROW_GLYPH_DONE = `${GLYPH_BOX} border-success`
 const ROW_GLYPH_ERROR = `${GLYPH_BOX} border-error`

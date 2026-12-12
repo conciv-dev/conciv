@@ -8,11 +8,7 @@ export default meta
 type Story = StoryObj
 
 function frame(child: JSX.Element): JSX.Element {
-  return (
-    <div class="p-4 border border-base rounded-[var(--radius-sm)] bg-hover w-[30rem] [font-family:var(--font-sans)]">
-      {child}
-    </div>
-  )
+  return <div class="font-sans p-4 border border-base rounded-sm bg-hover w-[30rem]">{child}</div>
 }
 
 export const NestedInsideCardBody: Story = {

@@ -159,7 +159,7 @@ export function LinkFact(props: {ui: InternalUi; label: string; text: string; on
     <Fact label={props.label}>
       <button
         type="button"
-        class="color-primary rounded-[0.125rem] flex gap-1 max-w-full min-h-7 min-w-0 cursor-pointer items-center focus-visible:outline-focus hover:underline"
+        class="color-primary rounded-xs flex gap-1 max-w-full min-h-7 min-w-0 cursor-pointer items-center focus-visible:outline-focus hover:underline"
         onClick={() => props.onOpen()}
       >
         <span class="min-w-0 truncate">{props.text}</span>

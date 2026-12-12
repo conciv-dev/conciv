@@ -17,7 +17,7 @@ function result(text: string, state: ToolResultPart['state'] = 'complete'): Tool
 }
 
 function frame(child: JSX.Element): JSX.Element {
-  return <div class="p-4 bg-secondary w-[34rem] [font-family:var(--font-sans)]">{child}</div>
+  return <div class="font-sans p-4 bg-secondary w-[34rem]">{child}</div>
 }
 
 const SOURCE = '1\texport function add(a, b) {\n2\t  return a + b\n3\t}\n'

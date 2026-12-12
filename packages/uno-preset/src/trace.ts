@@ -27,7 +27,7 @@ export const trace = {
   'rail-rows': `[&>li]:relative [&>li]:[--rail-tick:block] [&>li]:[--rail-elbow:none] [&>li]:before:content-empty [&>li]:before:absolute [&>li]:before:top-0 [&>li]:before:${BELOW_ROW_GAP} [&>li]:before:start-[${HALF_GUTTER}] [&>li]:before:w-px [&>li]:before:[background-color:var(--chat-border-strong)] [&>li]:before:pointer-events-none`,
   'rail-end':
     '[&>li:last-child]:before:hidden [&>li:last-child]:[--rail-tick:none] [&>li:last-child]:[--rail-elbow:block]',
-  'rail-mark': `before:content-empty before:absolute before:top-[var(--rail-at,50%)] before:start-[calc(var(--chat-trace-gutter)/2+1px)] before:w-[calc(var(--chat-trace-gutter)/2-1px)] before:h-px before:[background-color:var(--chat-border-strong)] before:pointer-events-none before:[display:var(--rail-tick,none)] after:content-empty after:absolute after:top-0 after:start-[${HALF_GUTTER}] after:w-[${HALF_GUTTER}] after:h-[calc(var(--rail-at,50%)+1px)] after:border-solid after:border-s after:border-b after:border-strong after:rounded-es-[0.125rem] after:pointer-events-none after:[display:var(--rail-elbow,none)]`,
+  'rail-mark': `before:content-empty before:absolute before:top-[var(--rail-at,50%)] before:start-[calc(var(--chat-trace-gutter)/2+1px)] before:w-[calc(var(--chat-trace-gutter)/2-1px)] before:h-px before:[background-color:var(--chat-border-strong)] before:pointer-events-none before:[display:var(--rail-tick,none)] after:content-empty after:absolute after:top-0 after:start-[${HALF_GUTTER}] after:w-[${HALF_GUTTER}] after:h-[calc(var(--rail-at,50%)+1px)] after:border-solid after:border-s after:border-b after:border-strong after:rounded-es-xs after:pointer-events-none after:[display:var(--rail-elbow,none)]`,
   'gap-trace-row': `[gap:${ROW_GAP}]`,
   'pt-trace-row': `[padding-top:${ROW_GAP}]`,
   'trace-fold': `flex flex-col [row-gap:0] [transition:row-gap_${COLLAPSE_CLOSE_DURATION}_var(--ease-out)] data-open:[row-gap:${ROW_GAP}] data-open:[transition-duration:${COLLAPSE_OPEN_DURATION}] motion-reduce:transition-none`,
@@ -38,7 +38,7 @@ export const trace = {
   'rail-at-half-gutter': `[--rail-at:${HALF_GUTTER}]`,
   'rail-join-above': `${JOIN_ABOVE} before:h-chat-turn`,
   'rail-join-row': `${JOIN_ABOVE} before:h-[${ROW_GAP}]`,
-  'rail-card-elbow': `${RAIL_CARD_JOINED} before:w-[calc(var(--chat-trace-content)-var(--chat-trace-gutter)/2)] before:h-[calc(var(--chat-turn-gap)+var(--rail-at)+1px)] before:border-b before:rounded-es-[0.125rem]`,
+  'rail-card-elbow': `${RAIL_CARD_JOINED} before:w-[calc(var(--chat-trace-content)-var(--chat-trace-gutter)/2)] before:h-[calc(var(--chat-turn-gap)+var(--rail-at)+1px)] before:border-b before:rounded-es-xs`,
   'rail-card-tee': `${RAIL_CARD_JOINED} before:bottom-0 ${RAIL_CARD_TICK}`,
   'rail-card-head': `${RAIL_CARD} before:inset-y-0 ${RAIL_CARD_TICK}`,
   'rail-run-svg':

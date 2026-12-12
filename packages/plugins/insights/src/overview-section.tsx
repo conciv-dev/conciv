@@ -77,8 +77,8 @@ function bucketTicks(buckets: readonly Bucket[], width: number): number[] {
 }
 
 const TIP =
-  'relative px-2.5 py-1.5 w-max max-w-56 rounded-[0.5rem] bg-base color-base text-chat-base font-medium leading-chat-tight tracking-chat-tight shadow-tooltip flex flex-col gap-0.5 origin-bottom anim-presence-in'
-const TIP_ARROW = 'absolute bottom-px left-1/2 size-2 -translate-x-1 translate-y-1 rotate-45 rounded-[0.125rem] bg-base'
+  'relative px-2.5 py-1.5 w-max max-w-56 rounded-lg bg-base color-base text-chat-base font-medium leading-chat-tight tracking-chat-tight shadow-tooltip flex flex-col gap-0.5 origin-bottom anim-presence-in'
+const TIP_ARROW = 'absolute bottom-px left-1/2 size-2 -translate-x-1 translate-y-1 rotate-45 rounded-xs bg-base'
 const TIP_PLACEMENT = {use: tooltip, placement: 'top', offset: 6} as const
 
 function TipCard(props: {title: string; children?: JSX.Element}): JSX.Element {

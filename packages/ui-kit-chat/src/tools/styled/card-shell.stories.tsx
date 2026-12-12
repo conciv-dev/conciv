@@ -16,7 +16,7 @@ const LONG_SUBTITLE =
   '/dashboard/workspace/settings/billing/invoices/2026/august · 214 matches across 38 files in the workspace'
 
 function frame(child: JSX.Element): JSX.Element {
-  return <div class="p-4 bg-secondary w-[26rem] [font-family:var(--font-sans)]">{child}</div>
+  return <div class="font-sans p-4 bg-secondary w-[26rem]">{child}</div>
 }
 
 export const LongTitleNoSubtitle: Story = {
