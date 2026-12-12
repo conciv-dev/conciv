@@ -1,6 +1,7 @@
 import {Effect, Exit, Schedule, Scope, ScopedRef, Option} from 'effect'
 import {z} from 'zod'
 import {EvlogError} from 'evlog'
+import {parseStack} from 'bippy/source'
 import {ok, PAGE_QUEUE_STOPPED, PAGE_QUEUE_STOPPED_MESSAGE, type PageResult} from './page-types.js'
 import {
   PageRaisedErrorSchema,
@@ -637,7 +638,7 @@ function callCtx(
   refs: Refs,
   page: Page,
   inspectable: boolean,
-  consoleBuf: ConsoleEntry[],
+  consoleBuf: ConsoleRecord[],
   slot: TargetSlot,
   queued: Queued | undefined,
   signal: AbortSignal | undefined,
@@ -673,7 +674,7 @@ function callCtx(
     },
     addRef: (el) => addRef(el, refs),
     resetRefs: () => refs.map.clear(),
-    consoleEntries: (since) => consoleBuf.filter((entry) => entry.ts >= (since ?? 0)),
+    consoleEntries: (since) => consoleBuf.filter((entry) => entry.ts >= (since ?? 0)).map(consoleEntry),
   }
 }
 
@@ -785,7 +786,7 @@ type CommandSpan = {readonly toolCallId: string; readonly start: number; end: nu
 
 const RECENT_COMMANDS = 100
 
-type FrameConsole = {readonly document: Document | null; readonly entries: ConsoleEntry[]}
+type FrameConsole = {readonly document: Document | null; readonly entries: ConsoleRecord[]}
 
 export function makePageOperations(
   effects: readonly PageEffect[],
@@ -953,7 +954,11 @@ function transmittedValues(value: object): unknown[] | null {
 
 export type ConsoleEntry = z.output<Extract<Operation, {readonly name: 'console'}>['output']>['entries'][number]
 
-type Push = (level: string, args: unknown[]) => string
+type ConsoleRecord = {level: string; ts: number; text: string; stack: string | undefined; ownFrames: number}
+
+type Push = (level: string, args: unknown[], caller: {stack: string | undefined; ownFrames: number}) => string
+
+const CALL_SITE_FRAMES = 8
 
 const CONSOLE_CAP = 200
 
@@ -971,7 +976,7 @@ function patchConsole(
     Effect.sync(() => {
       const original = sink[level].bind(sink)
       const wrapper = (...args: unknown[]) => {
-        const text = push(level, args)
+        const text = push(level, args, {stack: new Error().stack, ownFrames: 1})
         if (!FORWARD_MARKER.test(text)) original(...args)
       }
       sink[level] = wrapper
@@ -996,20 +1001,42 @@ function listenWindow<Type extends keyof WindowEventMap>(
 }
 
 const consoleBuffer = Effect.fnUntraced(function* (view: Page['window']) {
-  const buf: ConsoleEntry[] = []
-  const push: Push = (level, args) => {
+  const buf: ConsoleRecord[] = []
+  const push: Push = (level, args, caller) => {
     const text = args.map((a) => String(a)).join(' ')
-    buf.push({level, ts: Date.now(), text})
+    buf.push({level, ts: Date.now(), text, ...caller})
     if (buf.length > CONSOLE_CAP) buf.shift()
     return text
   }
   yield* Effect.forEach(CONSOLE_LEVELS, (level) => patchConsole(view, level, push), {discard: true})
-  yield* listenWindow(view, 'error', (event) => push('uncaught', [thrownText(event.error, event.message)]))
+  yield* listenWindow(view, 'error', (event) =>
+    push('uncaught', [thrownText(event.error, event.message)], {stack: thrownStack(event.error), ownFrames: 0}),
+  )
   yield* listenWindow(view, 'unhandledrejection', (event) =>
-    push('unhandled', [thrownText(event.reason, String(event.reason))]),
+    push('unhandled', [thrownText(event.reason, String(event.reason))], {
+      stack: thrownStack(event.reason),
+      ownFrames: 0,
+    }),
   )
   return buf
 })
+
+function consoleEntry({stack, ownFrames, ...entry}: ConsoleRecord): ConsoleEntry {
+  if (stack === undefined) return entry
+  const frames = parseStack(stack)
+    .slice(ownFrames, ownFrames + CALL_SITE_FRAMES)
+    .map((frame) => ({
+      ...(frame.fileName === undefined ? {} : {fileName: frame.fileName}),
+      ...(frame.lineNumber === undefined ? {} : {line: frame.lineNumber}),
+      ...(frame.columnNumber === undefined ? {} : {column: frame.columnNumber}),
+      ...(frame.functionName === undefined ? {} : {fn: frame.functionName}),
+    }))
+  return frames.length === 0 ? entry : {...entry, frames}
+}
+
+function thrownStack(thrown: unknown): string | undefined {
+  return thrown instanceof Error ? thrown.stack : undefined
+}
 
 type Capture = {
   readonly log: BaseContext['log']

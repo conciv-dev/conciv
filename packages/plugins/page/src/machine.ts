@@ -26,9 +26,11 @@ export function reconcilePagePermissions(current: readonly Rule[] | undefined, a
   return unchanged ? undefined : next
 }
 
+export const FIND_PAGE_TAB =
+  'find its tab with browser_tabs.list (outside the conciv widget: list_tabs, or conciv tools tabs)'
+
 export function disconnectedBeforeDispatch() {
   return Tool.toolError({
-    message:
-      '[page.disconnected] The page disconnected before this action was sent; no action ran. Call browser_tabs.list once the page is open again.',
+    message: `[page.disconnected] The page disconnected before this action was sent; no action ran. Once the page is open again, ${FIND_PAGE_TAB}.`,
   })
 }

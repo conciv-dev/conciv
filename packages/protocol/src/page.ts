@@ -2,7 +2,7 @@ import {z} from 'zod'
 import {SessionId} from '@conciv/types/chat-types'
 import * as Rpc from './schema/rpc.js'
 import {BrowserTabId} from './schema/browser-tab.js'
-import {SourceLocSchema} from './source-location.js'
+import {RawFrameSchema, SourceLocSchema} from './source-location.js'
 
 export const ELEMENT_CAPTURE_KINDS = ['before', 'after'] as const
 export type ElementCaptureKind = (typeof ELEMENT_CAPTURE_KINDS)[number]
@@ -267,9 +267,19 @@ export const Operations = [
   ),
   operation(
     'console',
-    'read the buffered browser console output',
+    "read the buffered browser console output, each entry with source, the app's own call site",
     {since: z.coerce.number().optional().describe('only logs after this timestamp (ms)')},
-    z.object({entries: z.array(z.object({level: z.string(), ts: z.number(), text: z.string()}))}),
+    z.object({
+      entries: z.array(
+        z.object({
+          level: z.string(),
+          ts: z.number(),
+          text: z.string(),
+          frames: z.array(RawFrameSchema).optional(),
+          source: SourceLocSchema.optional(),
+        }),
+      ),
+    }),
     reading,
   ),
   operation('text', 'read the visible text of an element', ElementTarget, z.object({text: z.string()}), reading),
