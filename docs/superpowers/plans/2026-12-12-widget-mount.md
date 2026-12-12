@@ -51,12 +51,15 @@ No tests are added, so each line is checked by hand in the running app (Task 5),
 ### Task 1: The tab claim as a plain function
 
 **Files:**
+
 - Modify: `packages/frontend-defaults/src/runtime/browser-tab/tab-claim.ts`
 - Modify: `packages/frontend-defaults/test/unit/tab-claim.unit.test.ts`
 - Keep unchanged: `packages/frontend-defaults/src/runtime/browser-tab/tab-claim-machine.ts` and its unit test
 
 **Interfaces:**
+
 - Produces:
+
   ```ts
   type ClaimBrowserTabInput = {
     readonly widget: string
@@ -66,28 +69,30 @@ No tests are added, so each line is checked by hand in the running app (Task 5),
   }
   export function claimBrowserTab(input: ClaimBrowserTabInput, signal: AbortSignal): Promise<ClaimedTab>
   ```
+
   `ClaimedTab` stays `{tab: BrowserTabId; persist: boolean}` from the machine. `Log` is evlog's (what `useLog()` returns).
 
 - [ ] **Step 1: Port the unit test off Effect.** Same two journeys, same assertions; each `Scope` becomes an
-  `AbortController`, `Scope.close(scope)` becomes `controller.abort()`, and the call becomes
-  `claimBrowserTab({widget: 'docs', storage, locks, log}, controller.signal)`. `log` is a real evlog logger with no
-  drain.
+      `AbortController`, `Scope.close(scope)` becomes `controller.abort()`, and the call becomes
+      `claimBrowserTab({widget: 'docs', storage, locks, log}, controller.signal)`. `log` is a real evlog logger with no
+      drain.
 - [ ] **Step 2: Run it and see it fail.** `cd packages/frontend-defaults && pnpm vitest run test/unit/tab-claim.unit.test.ts`.
-  Expected: FAIL (signature mismatch).
+      Expected: FAIL (signature mismatch).
 - [ ] **Step 3: Rewrite `tab-claim.ts`.** Drive the unchanged machine (`startTabClaim`, `transitionTabClaim`) with a
-  plain `async` loop: `read-id`, `save-id` and `make-uuid` effects are synchronous; the lock effect calls
-  `navigator.locks.request(name, {ifAvailable: true}, callback)`. A granted lock's callback returns a Promise that
-  resolves when `signal` aborts; a grant that arrives after the abort returns at once. A thrown `request` or storage
-  error is `log.warn`'d with the same messages as today and answered as `failed`/`unreadable`/`saved: failed`. The
-  Effect span annotations go.
+      plain `async` loop: `read-id`, `save-id` and `make-uuid` effects are synchronous; the lock effect calls
+      `navigator.locks.request(name, {ifAvailable: true}, callback)`. A granted lock's callback returns a Promise that
+      resolves when `signal` aborts; a grant that arrives after the abort returns at once. A thrown `request` or storage
+      error is `log.warn`'d with the same messages as today and answered as `failed`/`unreadable`/`saved: failed`. The
+      Effect span annotations go.
 - [ ] **Step 4: Run it and see it pass.** Same command. Expected: PASS, both journeys.
 - [ ] **Step 5: Gate and commit.** `turbo run typecheck --filter=@internal/frontend-defaults` will fail only at the one
-  caller, `packages/app/src/mount-impl.tsx:claimWidgetTab`. Fix that caller in Task 2, so commit Tasks 1 and 2 together
-  (fallow and typecheck run once, at Task 2's commit).
+      caller, `packages/app/src/mount-impl.tsx:claimWidgetTab`. Fix that caller in Task 2, so commit Tasks 1 and 2 together
+      (fallow and typecheck run once, at Task 2's commit).
 
 ### Task 2: The tab claim inside the tree
 
 **Files:**
+
 - Create: `packages/frontend-defaults/src/runtime/browser-tab/browser-tab-claim.ts`
 - Modify: `packages/frontend-defaults/src/frontend-defaults.tsx` (`ConcivApp`, `BoundApp`, `widgetHistoryKey`,
   `followWidgetHistory`, exports)
@@ -100,6 +105,7 @@ No tests are added, so each line is checked by hand in the running app (Task 5),
 - Modify: `packages/frontend-defaults/test/e2e/shell.e2e.test.tsx:575-728` (the five `browserTab` call sites)
 
 **Interfaces:**
+
 - Consumes: `claimBrowserTab(input, signal)` from Task 1.
 - Produces:
   ```ts
@@ -113,25 +119,26 @@ No tests are added, so each line is checked by hand in the running app (Task 5),
 
 - [ ] **Step 1: Port the shell tests.** In `shell.e2e.test.tsx`, each `mountShell({..., browserTab: X, navigation:
   {widget: 'docs'}})` becomes: write `sessionStorage.setItem('conciv-tab-id:docs', X)` (removed in `onTestFinished`),
-  then `mountShell({..., navigation: {widget: 'docs'}})`. Assertions unchanged.
+      then `mountShell({..., navigation: {widget: 'docs'}})`. Assertions unchanged.
 - [ ] **Step 2: Run them and see them fail.** `cd packages/frontend-defaults && pnpm vitest run test/e2e/shell.e2e.test.tsx`.
-  Expected: FAIL (the restored history is keyed by a fresh tab id).
+      Expected: FAIL (the restored history is keyed by a fresh tab id).
 - [ ] **Step 3: Claim in `ConcivApp`, wait in the history.** `ConcivApp` calls `createBrowserTabClaim` for a
-  `{widget}` navigation and passes the accessor to `BoundApp` and into the router config. `followWidgetHistory` runs
-  `persistWidgetHistory` on `[connection, claim]` only once the claim has answered, with key
-  `{widget, tab: claim.tab}` when `claim.persist`, else `undefined` (memory adapter). The router's first load already
-  waits for `navigation.settled`, so nothing else waits. `host-apis.tsx` builds `browserTab` as a `createMemo` over
-  `router.options.context.browserTab()` with one `connectionId` per host; `attached` is `undefined` until it exists.
-  `mount-impl.tsx` and `mount.ts` stop claiming.
+      `{widget}` navigation and passes the accessor to `BoundApp` and into the router config. `followWidgetHistory` runs
+      `persistWidgetHistory` on `[connection, claim]` only once the claim has answered, with key
+      `{widget, tab: claim.tab}` when `claim.persist`, else `undefined` (memory adapter). The router's first load already
+      waits for `navigation.settled`, so nothing else waits. `host-apis.tsx` builds `browserTab` as a `createMemo` over
+      `router.options.context.browserTab()` with one `connectionId` per host; `attached` is `undefined` until it exists.
+      `mount-impl.tsx` and `mount.ts` stop claiming.
 - [ ] **Step 4: Run and see them pass.** Same command, plus
-  `pnpm vitest run test/unit/tab-claim.unit.test.ts test/unit/tab-claim-machine.unit.test.ts`. Expected: PASS.
+      `pnpm vitest run test/unit/tab-claim.unit.test.ts test/unit/tab-claim-machine.unit.test.ts`. Expected: PASS.
 - [ ] **Step 5: Gate and commit (Tasks 1 and 2).**
-  `turbo run test --filter=@internal/frontend-defaults --filter=@conciv/app` and the same `typecheck`, fallow, then
-  `git commit -m "refactor(frontend-defaults): the widget claims its browser tab inside its tree, without Effect"`.
+      `turbo run test --filter=@internal/frontend-defaults --filter=@conciv/app` and the same `typecheck`, fallow, then
+      `git commit -m "refactor(frontend-defaults): the widget claims its browser tab inside its tree, without Effect"`.
 
 ### Task 3: Events on the mount element replace the handle's rpc
 
 **Files:**
+
 - Modify: `packages/types/src/event-bus.ts`
 - Modify: `packages/frontend-defaults/src/app/platform.ts` (`widget: Deferred<WidgetApi>` becomes `element: HTMLElement`)
 - Modify: `packages/frontend-defaults/src/routes/__root.tsx:20-22, 220-224, 390-404, 440-490`
@@ -152,6 +159,7 @@ No tests are added, so each line is checked by hand in the running app (Task 5),
   `packages/frontend-defaults/test/e2e/shell.e2e.test.tsx:545-670`, `packages/app/test/e2e/mount.e2e.test.ts`
 
 **Interfaces:**
+
 - Produces in `@conciv/types/event-bus`:
   ```ts
   export const PANEL_COMMAND_EVENT = 'conciv:panel'
@@ -183,19 +191,19 @@ No tests are added, so each line is checked by hand in the running app (Task 5),
   - `shell.e2e` and `settings.e2e`: `widget.panel.open()` and `widget.engine.rebind({apiBase})` become the same
     dispatches on the element `mountShell` returns, then the existing `expect.element(...)` waits.
 - [ ] **Step 2: Run them and see them fail.** `pnpm vitest run test/e2e/mount.e2e.test.ts` in `packages/app` (after
-  `pnpm turbo run build --filter=@conciv/app`), and the two shell files in `packages/frontend-defaults`. Expected: FAIL
-  (no listener on the element).
+      `pnpm turbo run build --filter=@conciv/app`), and the two shell files in `packages/frontend-defaults`. Expected: FAIL
+      (no listener on the element).
 - [ ] **Step 3: Listen and dispatch on the element in `__root.tsx`.** Replace
-  `Effect.runSync(Deferred.succeed(context.platform.widget, {panel, engine}))` with two `makeEventListener` calls on
-  `context.platform.element`: `conciv:panel` parses `event.detail` with `z.enum(['open', 'close', 'toggle'])` and runs
-  the existing `panel[command]()`; `conciv:engine` parses `z.object({apiBase: z.string()})` and runs
-  `context.rebind(apiBase)`. A parse failure is one `log.warn`; a rejected command is `log.error`. The three
-  `window.dispatchEvent` calls dispatch on `context.platform.element` instead (`conciv:dock-reveal` keeps
-  `cancelable: true`). `PanelDefinition`/`EngineDefinition` types leave `__root.tsx`.
+      `Effect.runSync(Deferred.succeed(context.platform.widget, {panel, engine}))` with two `makeEventListener` calls on
+      `context.platform.element`: `conciv:panel` parses `event.detail` with `z.enum(['open', 'close', 'toggle'])` and runs
+      the existing `panel[command]()`; `conciv:engine` parses `z.object({apiBase: z.string()})` and runs
+      `context.rebind(apiBase)`. A parse failure is one `log.warn`; a rejected command is `log.error`. The three
+      `window.dispatchEvent` calls dispatch on `context.platform.element` instead (`conciv:dock-reveal` keeps
+      `cancelable: true`). `PanelDefinition`/`EngineDefinition` types leave `__root.tsx`.
 - [ ] **Step 4: The handle loses rpc.** `mount.ts`: `createConciv` keeps one `dispose` slot, `mount` validates the id,
-  calls `mountImpl(init, el)` synchronously (static import, no `import()`), and `unmount` runs `dispose`; `Mounted`,
-  `call`, `clients`, the `Effect`/`Deferred` imports and the `PanelDefinition`/`EngineDefinition` exports go.
-  `mount-impl.tsx` passes `element: el` instead of `widget`. `global-entry.ts` calls `mountConciv()`.
+      calls `mountImpl(init, el)` synchronously (static import, no `import()`), and `unmount` runs `dispose`; `Mounted`,
+      `call`, `clients`, the `Effect`/`Deferred` imports and the `PanelDefinition`/`EngineDefinition` exports go.
+      `mount-impl.tsx` passes `element: el` instead of `widget`. `global-entry.ts` calls `mountConciv()`.
 - [ ] **Step 5: Move the callers.**
   - Wrappers: `handle.mount(host)` without `.catch`.
   - `widget-start.ts`: `mountConciv({logRedact, loginCode})` without `await`.
@@ -213,28 +221,37 @@ No tests are added, so each line is checked by hand in the running app (Task 5),
     instead of the deferred; drop the `await` on it (`start-playground` chains `engine.ready` directly).
   - Delete what fallow reports unused (protocol widget types, widget errors).
 - [ ] **Step 6: Run and see them pass.** The Step 2 commands, then gates for every changed package:
-  `turbo run test` and `typecheck` with `--filter=@conciv/app --filter=@internal/frontend-defaults --filter=@conciv/types
+      `turbo run test` and `typecheck` with `--filter=@conciv/app --filter=@internal/frontend-defaults --filter=@conciv/types
   --filter=@conciv/protocol --filter=@conciv/errors --filter=@conciv/plugin-ios --filter=@conciv/react
   --filter=@conciv/preact --filter=@conciv/solid --filter=@conciv/unplugin --filter=@internal/frontend-test-utils
   --filter=site`. Expected: PASS.
 - [ ] **Step 7: Commit.** fallow, then
-  `git commit -m "feat(app)!: the widget takes commands and sends its events on the mount element; mount is synchronous"`.
+      `git commit -m "feat(app)!: the widget takes commands and sends its events on the mount element; mount is synchronous"`.
 
 ### Task 4: `mount-impl.tsx` folds into the tree
 
 **Files:**
+
 - Create: `packages/app/src/widget.tsx`
 - Modify: `packages/app/src/mount.ts`
 - Delete: `packages/app/src/mount-impl.tsx`
 - Modify: `packages/app/src/README.md`
 
 **Interfaces:**
+
 - Consumes: `ConcivApp`, `createBrowserEngine`, `WIDGET_LAYER`, `openBrowserDraftStore` from
   `@internal/frontend-defaults`; `OpaqueEngine` from `@internal/frontend-app-api`.
 - Produces:
+
   ```ts
-  export function Widget(props: {init: ConcivInit; element: HTMLElement; root: ShadowRoot; host: HTMLElement}): JSX.Element
+  export function Widget(props: {
+    init: ConcivInit
+    element: HTMLElement
+    root: ShadowRoot
+    host: HTMLElement
+  }): JSX.Element
   ```
+
   `mount.ts` keeps only what exists before `render`: id validation, the host element with its placement styles and
   `attachShadow`, the container inside it, `render(() => <Widget .../>, container)`, and `unmount` = dispose + remove the
   host.
@@ -245,19 +262,20 @@ No tests are added, so each line is checked by hand in the running app (Task 5),
     selection style registered once per document as today;
   - the servers-mode memory history at the connect path;
   - the host router global: read `window.__TSR_ROUTER__` before `ConcivApp`, put it back in `onMount` and `onCleanup`.
-  Then `Widget` returns `<ConcivApp platform={...} />`. `mount-impl.tsx` is deleted; `metaSettings`, `queryCore` and
-  `initialApiBase` live once in `mount.ts` (they are duplicated in both files on main).
+    Then `Widget` returns `<ConcivApp platform={...} />`. `mount-impl.tsx` is deleted; `metaSettings`, `queryCore` and
+    `initialApiBase` live once in `mount.ts` (they are duplicated in both files on main).
 - [ ] **Step 2: Run the mount suite.** `pnpm turbo run build --filter=@conciv/app`, then
-  `pnpm vitest run test/e2e/mount.e2e.test.ts` in `packages/app`. Expected: PASS, including the leak check.
+      `pnpm vitest run test/e2e/mount.e2e.test.ts` in `packages/app`. Expected: PASS, including the leak check.
 - [ ] **Step 3: Measure.** Rebuild, then run the closure script on `dist/widget/conciv-widget-*.js` (static imports
-  only) and record raw/gzip next to main's 444 KB/135 KB eager + 4.4 MB/1.4 MB at mount. Compare `packages/app/src`
-  files and lines with main (`git diff --stat origin/main -- packages/app/src`); both must go down.
+      only) and record raw/gzip next to main's 444 KB/135 KB eager + 4.4 MB/1.4 MB at mount. Compare `packages/app/src`
+      files and lines with main (`git diff --stat origin/main -- packages/app/src`); both must go down.
 - [ ] **Step 4: Gate and commit.** `turbo run test` and `typecheck --filter=@conciv/app`, fallow, then
-  `git commit -m "refactor(app): the mount renders once; the engine, page guards and history are made inside the tree"`.
+      `git commit -m "refactor(app): the mount renders once; the engine, page guards and history are made inside the tree"`.
 
 ### Task 5: Changeset, docs and the running app
 
 **Files:**
+
 - Create: `.changeset/widget-mount-events.md` (`@conciv/app`, `@conciv/types`, `@conciv/protocol`, `@conciv/errors`,
   `@conciv/react`, `@conciv/preact`, `@conciv/solid`, `@conciv/unplugin`, `@conciv/plugin-ios`; each changed published
   package, major-in-v0 wording as other changesets)
@@ -265,13 +283,13 @@ No tests are added, so each line is checked by hand in the running app (Task 5),
   `rg -l "rpc\(Panel|PanelDefinition" apps/site/content`)
 
 - [ ] **Step 1: Write the changeset and docs.** Say what a host does now: `mount` returns nothing; dispatch
-  `conciv:panel`/`conciv:engine` on the mount element; listen there for the three outgoing events.
+      `conciv:panel`/`conciv:engine` on the mount element; listen there for the three outgoing events.
 - [ ] **Step 2: Check coverage.** `pnpm conciv-publish check-changesets --require-coverage --base origin/main`.
-  Expected: pass.
+      Expected: pass.
 - [ ] **Step 3: Run the app and walk the Review Focus by hand,** in Chrome and Firefox: the Vite playground page (open,
-  close, toggle from the console with `dispatchEvent`; a bad detail; a bad `apiBase`; unmount then dispatch), the dock
-  (reveal of an inactive entry), the site's live widget with `?try=1`, and a reload of a named widget restoring its
-  last screen. Record what was seen in the commit message body.
+      close, toggle from the console with `dispatchEvent`; a bad detail; a bad `apiBase`; unmount then dispatch), the dock
+      (reveal of an inactive entry), the site's live widget with `?try=1`, and a reload of a named widget restoring its
+      last screen. Record what was seen in the commit message body.
 - [ ] **Step 4: Whole-branch gates.** `pnpm test:affected`, `pnpm typecheck:affected`, `pnpm build:affected` with
-  `TURBO_CONCURRENCY=70%`. Expected: PASS.
+      `TURBO_CONCURRENCY=70%`. Expected: PASS.
 - [ ] **Step 5: Commit.** fallow, then `git commit -m "docs: hosts talk to the widget through events on its element"`.
