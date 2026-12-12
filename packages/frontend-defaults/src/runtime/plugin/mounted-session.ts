@@ -1,7 +1,6 @@
 import {useLog} from '@conciv/frontend-plugin-api/host'
 import {
   batch,
-  createEffect,
   createMemo,
   createRenderEffect,
   createResource,
@@ -324,7 +323,7 @@ export function createMountedSession(session: {readonly id: Accessor<string>}) {
     bindDraft: (ready: Promise<unknown>) => untrack(composer).draft.resolve(ready),
   }
 
-  createEffect(() =>
+  createRenderEffect(() =>
     batch(() => {
       onCleanup(attachment.screen(screen))
       onCleanup(attachment.mount(mounted))
