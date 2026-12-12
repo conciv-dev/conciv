@@ -59,7 +59,6 @@
     "@solid-primitives/media": "catalog:",
     "@solid-primitives/mutation-observer": "catalog:",
     "@solid-primitives/resize-observer": "catalog:",
-    "@solid-primitives/scheduled": "catalog:",
     "@solid-primitives/timer": "catalog:",
     "@tanstack/solid-hotkeys": "catalog:",
     "@tanstack/solid-pacer": "catalog:",

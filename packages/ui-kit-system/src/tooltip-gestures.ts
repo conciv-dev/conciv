@@ -1,6 +1,6 @@
 import type {UseEnvironmentContext} from '@ark-ui/solid/environment'
 import {createEventListenerMap} from '@solid-primitives/event-listener'
-import {debounce, type Scheduled} from '@solid-primitives/scheduled'
+import {createDebouncer, type SolidDebouncer} from '@tanstack/solid-pacer'
 import type {Accessor} from 'solid-js'
 import {isDocumentOrShadowRoot} from './realm.js'
 import type {TooltipMachine, TooltipTrigger, ZagTriggerProps} from './tooltip-machine.js'
@@ -24,7 +24,7 @@ type Hold =
 
 type HoldStep = {type: 'press'; press: Press} | {type: 'fire' | 'lift' | 'cancel' | 'end'}
 
-type Gestures = {machine: TooltipMachine; hold: Hold; holdTimer: Scheduled<[]>}
+type Gestures = {machine: TooltipMachine; hold: Hold; holdTimer: SolidDebouncer<() => void>}
 
 const LONG_PRESS = 500
 const HOLD_SLOP = 10
@@ -34,7 +34,11 @@ export function createTriggerGestures(
   machine: TooltipMachine,
   environment: Accessor<UseEnvironmentContext>,
 ): TriggerGestures {
-  const gestures: Gestures = {machine, hold: IDLE, holdTimer: debounce(() => fireHold(gestures), LONG_PRESS)}
+  const gestures: Gestures = {
+    machine,
+    hold: IDLE,
+    holdTimer: createDebouncer(() => fireHold(gestures), {wait: LONG_PRESS}),
+  }
   createEventListenerMap(
     () => environmentRoots(environment()),
     {
@@ -71,8 +75,8 @@ function environmentRoots(environment: UseEnvironmentContext): (Document | Shado
 
 function stepHold(gestures: Gestures, step: HoldStep): void {
   gestures.hold = nextHold(gestures.hold, step)
-  if (step.type === 'press') gestures.holdTimer()
-  else if (gestures.hold.phase !== 'holding') gestures.holdTimer.clear()
+  if (step.type === 'press') gestures.holdTimer.maybeExecute()
+  else if (gestures.hold.phase !== 'holding') gestures.holdTimer.cancel()
 }
 
 function nextHold(hold: Hold, step: HoldStep): Hold {
