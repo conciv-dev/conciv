@@ -433,7 +433,7 @@ describe('the agent writes in the composer', () => {
     expect(await screen.findByRole('button', {name: 'Session options', description: 'Audit the shelf'})).toBeVisible()
 
     await engine.reply(TestLLM.failAfter(new Error('The model is unavailable')))
-    const failedSend = engine.outside({client: 'conciv-test', tab: fresh.id}).call('agent_act', {
+    const failedSend = engine.outside({client: 'conciv-test', tab}).call('agent_act', {
       steps: [
         {ref: 'Message the conciv agent', action: 'setValue', args: ['Count the crates']},
         {ref: 'Message the conciv agent', action: 'submit'},
