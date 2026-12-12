@@ -84,17 +84,6 @@ export const pageErrors = /* @__PURE__ */ defineErrorCatalog('page', {
     message: 'Page.symbolicate needs a routed session',
     fix: 'Open a chat session first, then try again.',
   },
-  SOURCE_NOT_FOUND: {
-    status: 404,
-    message: 'No source location was found for the element',
-  },
-  DESKTOP_UNAVAILABLE: {
-    message: 'No desktop is connected to open the source file',
-    fix: 'Start the conciv engine on this machine so it can open files in your editor.',
-  },
-  SOURCE_OPEN_FAILED: {
-    message: 'The source file could not be opened',
-  },
   PATH_OUTSIDE_ROOT: {
     status: 403,
     message: ({path}: {path: string}) => `refused: ${path} outside project root`,

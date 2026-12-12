@@ -1,9 +1,9 @@
-import {Deferred, Duration, Effect, FiberHandle, Stream, SubscriptionRef} from 'effect'
+import {createSignal, untrack} from 'solid-js'
+import type {Log} from 'evlog'
 import type {ElementRect, Grab} from '@conciv/frontend-plugin-api/grab'
 import type {ChatCover, ComposeTarget} from './comments-model.js'
 import {WhiteboardComposeMachine} from './comment-compose-machine.js'
 import {canvasErrors} from './errors/canvas-errors.js'
-import {Log} from '@conciv/frontend-plugin-api'
 
 type ComposeSteps = {
   readonly pick: () => Promise<Grab | null>
@@ -21,74 +21,97 @@ function readComposeTarget(anchor: ElementRect, grab: Grab): ComposeTarget {
   }
 }
 
-const commentsUnbound = () => canvasErrors.COMMENTS_UNBOUND()
+export function makeCommentCompose(options: {bindDeadlineMs: number; log: Log; signal: AbortSignal}) {
+  const {log, signal} = options
+  const [phase, setPhase] = createSignal<WhiteboardComposeMachine.ComposePhase>(WhiteboardComposeMachine.initialCompose)
+  const [cover, setCover] = createSignal<ChatCover | undefined>()
+  const coverWaiters = new Set<(current: ChatCover | undefined) => void>()
+  const step = (event: Parameters<typeof WhiteboardComposeMachine.transitionCompose>[1]): void => {
+    setPhase((current) => WhiteboardComposeMachine.transitionCompose(current, event))
+  }
+  let running = false
 
-export const makeCommentCompose = (bindDeadlineMs: number) =>
-  Effect.gen(function* () {
-    const phase = yield* SubscriptionRef.make(WhiteboardComposeMachine.initialCompose)
-    const step = (event: Parameters<typeof WhiteboardComposeMachine.transitionCompose>[1]) =>
-      SubscriptionRef.update(phase, (current) => WhiteboardComposeMachine.transitionCompose(current, event))
-    const cover = yield* SubscriptionRef.make<ChatCover | undefined>(undefined)
-    const running = yield* FiberHandle.make<void>()
+  const waitForCover = <A>(read: (current: ChatCover | undefined) => A | undefined, until: AbortSignal) =>
+    new Promise<A>((resolve, reject) => {
+      const settle = (): void => {
+        coverWaiters.delete(check)
+        until.removeEventListener('abort', stop)
+      }
+      const check = (current: ChatCover | undefined): void => {
+        const value = read(current)
+        if (value === undefined) return
+        settle()
+        resolve(value)
+      }
+      const stop = (): void => {
+        settle()
+        reject(until.reason)
+      }
+      if (until.aborted) return reject(until.reason)
+      until.addEventListener('abort', stop)
+      coverWaiters.add(check)
+      check(untrack(cover))
+    })
 
-    const boundCover = (room: string | undefined) =>
-      SubscriptionRef.changes(cover).pipe(
-        Stream.filter((next): next is ChatCover => next !== undefined && (room === undefined || next.room === room)),
-        Stream.runHead,
-        Effect.timeout(Duration.millis(bindDeadlineMs)),
-        Effect.flatMap(Effect.fromOption(commentsUnbound)),
-        Effect.mapError(commentsUnbound),
-      )
-
-    const roomLeft = (room: string | undefined) =>
-      SubscriptionRef.changes(cover).pipe(
-        Stream.filter((next) => room !== undefined && next !== undefined && next.room !== room),
-        Stream.runHead,
-        Effect.as(''),
-      )
-
-    const compose = (steps: ComposeSteps) =>
-      Effect.gen(function* () {
-        const room = (yield* SubscriptionRef.get(cover))?.room
-        yield* step({type: 'started'})
-        const grab = yield* Effect.tryPromise(steps.pick).pipe(
-          Effect.tapError((error) => Log.warn('[whiteboard] the element pick failed', {cause: error})),
-          Effect.orElseSucceed(() => null),
-        )
-        if (!grab) return
-        const anchor = grab.rect ?? FALLBACK_ANCHOR
-        const target = readComposeTarget(anchor, grab)
-        const reply = yield* Deferred.make<string>()
-        yield* step({type: 'picked', target, anchor, reply})
-        const text = (yield* Effect.race(Deferred.await(reply), roomLeft(room))).trim()
-        if (!text) return
-        const bound = yield* boundCover(room)
-        const reveal = steps.canvasOpen()
-        bound.addComment(target, text, reveal)
-        if (!reveal) steps.added()
-      }).pipe(
-        Effect.catchIf(
-          (error) => error.code === canvasErrors.COMMENTS_UNBOUND.code,
-          (error) =>
-            Log.warn('[whiteboard] the comments never bound, the comment was not added', {cause: error}).pipe(
-              Effect.andThen(Effect.sync(steps.unbound)),
-            ),
-        ),
-        Effect.ensuring(step({type: 'finished'})),
-      )
-
-    const answer = (text: string) =>
-      SubscriptionRef.get(phase).pipe(
-        Effect.flatMap((current) => {
-          const reply = WhiteboardComposeMachine.selectReply(current)
-          return reply ? Deferred.succeed(reply, text) : Effect.succeed(false)
-        }),
-      )
-
-    return {
-      phase,
-      cover,
-      start: (steps: ComposeSteps) => FiberHandle.run(running, compose(steps), {onlyIfMissing: true}),
-      answer,
+  const compose = async (steps: ComposeSteps): Promise<void> => {
+    const room = cover()?.room
+    step({type: 'started'})
+    const grab = await steps.pick().catch((error: unknown) => {
+      log.warn({message: '[whiteboard] the element pick failed', action: 'whiteboard', error})
+      return null
+    })
+    if (!grab || signal.aborted) return
+    const anchor = grab.rect ?? FALLBACK_ANCHOR
+    const target = readComposeTarget(anchor, grab)
+    const reply = Promise.withResolvers<string>()
+    step({type: 'picked', target, anchor, reply: reply.resolve})
+    const left = new AbortController()
+    const roomLeft = waitForCover(
+      (current) => (room !== undefined && current !== undefined && current.room !== room ? '' : undefined),
+      AbortSignal.any([signal, left.signal]),
+    )
+    const text = (await Promise.race([reply.promise, roomLeft]).finally(() => left.abort())).trim()
+    if (!text) return
+    const deadline = AbortSignal.timeout(options.bindDeadlineMs)
+    const bound = await waitForCover(
+      (current) => (current !== undefined && (room === undefined || current.room === room) ? current : undefined),
+      AbortSignal.any([signal, deadline]),
+    ).catch((error: unknown) => {
+      if (!deadline.aborted || signal.aborted) throw error
+      return undefined
+    })
+    if (!bound) {
+      log.warn({
+        message: '[whiteboard] the comments never bound, the comment was not added',
+        action: 'whiteboard',
+        error: canvasErrors.COMMENTS_UNBOUND(),
+      })
+      return steps.unbound()
     }
-  })
+    const reveal = steps.canvasOpen()
+    bound.addComment(target, text, reveal)
+    if (!reveal) steps.added()
+  }
+
+  return {
+    phase,
+    cover,
+    bind: (next: ChatCover | undefined): void => {
+      setCover(() => next)
+      coverWaiters.forEach((check) => check(next))
+    },
+    start: (steps: ComposeSteps): void => {
+      if (running || signal.aborted) return
+      running = true
+      void compose(steps)
+        .catch((error: unknown) => {
+          if (!signal.aborted) throw error
+        })
+        .finally(() => {
+          running = false
+          step({type: 'finished'})
+        })
+    },
+    answer: (text: string): void => WhiteboardComposeMachine.selectReply(phase())?.(text),
+  }
+}

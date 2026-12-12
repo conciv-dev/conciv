@@ -1,16 +1,15 @@
-import {Effect, FiberSet, PubSub, Schedule, Stream, SubscriptionRef, type Scope} from 'effect'
-import type {EvlogError} from 'evlog'
+import {from, onCleanup, type Accessor} from 'solid-js'
+import {EvlogError, type Log} from 'evlog'
 import {z} from 'zod'
 import type {Context} from '@conciv/frontend-plugin-api'
-import {makeMachineDriver} from './machine-driver.js'
+import {createDriver, sleep} from './driver.js'
 import {RecorderPanelMachine} from './panel-machine.js'
 import {Recorder} from './rpc.js'
 import {causeFrom, recorderErrors} from './errors/errors.js'
-import {Log} from '@conciv/frontend-plugin-api'
 
 const SaveRefusal = z.object({reason: z.enum(['empty', 'too-large', 'io-error'])})
 
-const VIEWER_RENEW = '7 seconds'
+const VIEWER_RENEW_MS = 7000
 
 const SAVE_REFUSALS: Record<RecorderPanelMachine.SaveFailure, string> = {
   empty: 'Nothing to save yet: interact with the page first.',
@@ -18,86 +17,82 @@ const SAVE_REFUSALS: Record<RecorderPanelMachine.SaveFailure, string> = {
   'io-error': 'Could not write the recording to the project folder. Try again.',
 }
 
-type PanelWork = Effect.Effect<void, EvlogError>
+type PanelWork = () => Promise<void>
 
 export type Panel = {
-  readonly state: SubscriptionRef.SubscriptionRef<RecorderPanelMachine.PanelState>
-  readonly requestExport: Effect.Effect<void>
-  readonly requestSend: Effect.Effect<void>
-  readonly requestReset: Effect.Effect<void>
-  readonly live: SubscriptionRef.SubscriptionRef<boolean>
-  readonly goLiveRequests: Stream.Stream<void>
-  readonly requestGoLive: Effect.Effect<void>
+  readonly state: Accessor<RecorderPanelMachine.PanelState>
+  readonly requestExport: () => void
+  readonly requestSend: () => void
+  readonly requestReset: () => void
 }
 
-export const openPanel = Effect.fn('recorder.panel')(function* (options: {
-  readonly presence: (live: boolean) => Effect.Effect<void, EvlogError>
-  readonly exportRecording: Effect.Effect<void, EvlogError>
-  readonly sendToAgent: Effect.Effect<void, EvlogError>
-  readonly reset: Effect.Effect<void, EvlogError>
-  readonly report: (title: string) => Effect.Effect<void>
-}): Effect.fn.Return<Panel, never, Scope.Scope> {
-  const running = yield* FiberSet.make()
-  const following = yield* SubscriptionRef.make(true)
-  const goLive = yield* PubSub.unbounded<void>()
-  const presence = (live: boolean) =>
+export function openPanel(options: {
+  readonly presence: (live: boolean) => Promise<void>
+  readonly exportRecording: PanelWork
+  readonly sendToAgent: PanelWork
+  readonly reset: PanelWork
+  readonly report: (title: string) => void
+  readonly log: Log
+}): Panel {
+  const lifetime = new AbortController()
+  const presence = (live: boolean): Promise<void> =>
     options
       .presence(live)
-      .pipe(Effect.catch((error) => Log.warn('recorder: the viewer lease could not be renewed', {cause: error})))
-
-  const settle = (
-    work: PanelWork,
-    attempt: number,
-    dispatch: (event: Parameters<typeof RecorderPanelMachine.transitionPanel>[1]) => Effect.Effect<void>,
-  ) =>
-    work.pipe(
-      Effect.andThen(dispatch({type: 'settled', attempt})),
-      Effect.catchIf(
-        (error) => error.code === recorderErrors.SAVE_REFUSED.code,
-        (refused) => dispatch({type: 'failed', attempt, refused: SaveRefusal.safeParse(refused.internal).data?.reason}),
-      ),
-      Effect.catch((error) =>
-        Effect.andThen(
-          Log.error('recorder: a panel action failed', {cause: error}),
-          dispatch({type: 'failed', attempt}),
-        ),
-      ),
-    )
-
+      .catch((error: unknown) =>
+        options.log.warn({message: 'recorder: the viewer lease could not be renewed', action: 'recorder', error}),
+      )
   const work = {export: options.exportRecording, send: options.sendToAgent, reset: options.reset}
 
-  const driver = yield* makeMachineDriver({
+  const settle = async (kind: keyof typeof work, attempt: number): Promise<void> => {
+    try {
+      await work[kind]()
+    } catch (error) {
+      if (lifetime.signal.aborted) return
+      if (EvlogError.isEvlogError(error) && error.code === recorderErrors.SAVE_REFUSED.code)
+        return driver.dispatch({type: 'failed', attempt, refused: SaveRefusal.safeParse(error.internal).data?.reason})
+      options.log.error({message: 'recorder: a panel action failed', action: 'recorder', error})
+      return driver.dispatch({type: 'failed', attempt})
+    }
+    driver.dispatch({type: 'settled', attempt})
+  }
+
+  const driver = createDriver({
     initial: RecorderPanelMachine.initialPanel,
     transition: RecorderPanelMachine.transitionPanel,
-    run: (command: RecorderPanelMachine.PanelEffect, current) => {
+    run: (command: RecorderPanelMachine.PanelEffect) => {
       if (command.type === 'export' || command.type === 'send' || command.type === 'reset')
-        return Effect.asVoid(
-          FiberSet.run(running, settle(work[command.type], command.attempt, current.dispatch), {
-            startImmediately: false,
-          }),
-        )
-      if (command.type === 'report-save-refused') return options.report(SAVE_REFUSALS[command.reason])
-      if (command.type === 'report-export-failed') return options.report('Could not export the recording. Try again.')
-      if (command.type === 'report-send-failed') return options.report('Could not save the recording. Try again.')
-      return options.report('Could not start a new recording. Is the page still connected?')
+        void settle(command.type, command.attempt)
+      else if (command.type === 'report-save-refused') options.report(SAVE_REFUSALS[command.reason])
+      else if (command.type === 'report-export-failed') options.report('Could not export the recording. Try again.')
+      else if (command.type === 'report-send-failed') options.report('Could not save the recording. Try again.')
+      else options.report('Could not start a new recording. Is the page still connected?')
     },
   })
 
-  yield* Effect.addFinalizer(() => Effect.andThen(driver.dispatch({type: 'disposed'}), presence(false)))
-  yield* presence(true).pipe(Effect.repeat(Schedule.spaced(VIEWER_RENEW)), Effect.forkScoped)
+  const renewPresence = async (): Promise<void> => {
+    while (!lifetime.signal.aborted) {
+      await presence(true)
+      await sleep(VIEWER_RENEW_MS, lifetime.signal)
+    }
+  }
+  onCleanup(() => {
+    lifetime.abort()
+    driver.dispatch({type: 'disposed'})
+    void presence(false)
+  })
+  void renewPresence()
 
   return {
-    state: driver.state,
-    requestExport: driver.dispatch({type: 'export.requested'}),
-    requestSend: driver.dispatch({type: 'send.requested'}),
-    requestReset: driver.dispatch({type: 'reset.requested'}),
-    live: following,
-    goLiveRequests: Stream.fromPubSub(goLive),
-    requestGoLive: Effect.asVoid(PubSub.publish(goLive, undefined)),
+    state: from(driver, driver.current()),
+    requestExport: () => driver.dispatch({type: 'export.requested'}),
+    requestSend: () => driver.dispatch({type: 'send.requested'}),
+    requestReset: () => driver.dispatch({type: 'reset.requested'}),
   }
-})
+}
 
-export type VideoPiece = {readonly data: string; readonly eof: boolean; readonly name: string; readonly mime: string}
+type VideoPiece = {readonly data: string; readonly eof: boolean; readonly name: string; readonly mime: string}
+
+type ExportVideo = (input: {id: string; offset: number}) => Promise<VideoPiece>
 
 type SavedRecording = {readonly recordingId: string; readonly summary: string}
 
@@ -108,42 +103,33 @@ type SaveOutput =
       readonly error: RecorderPanelMachine.SaveFailure
     }
 
-function saveRecording(options: {
-  readonly flush: Effect.Effect<void>
-  readonly save: Effect.Effect<SaveOutput, EvlogError>
-}): Effect.Effect<SavedRecording, EvlogError> {
-  return Effect.andThen(options.flush, options.save).pipe(
-    Effect.flatMap((stored) =>
-      stored.saved
-        ? Effect.succeed(stored)
-        : Effect.fail(recorderErrors.SAVE_REFUSED({internal: {reason: stored.error}})),
-    ),
-  )
-}
-
 function base64Bytes(data: string): Uint8Array<ArrayBuffer> {
   return Uint8Array.from(atob(data), (character) => character.charCodeAt(0))
 }
 
-export function exportRecording<Failure>(options: {
-  readonly save: Effect.Effect<{readonly recordingId: string}, Failure>
-  readonly readPiece: (id: string, offset: number) => Effect.Effect<VideoPiece, EvlogError>
-  readonly saveFile: (file: File) => Effect.Effect<void>
-}): Effect.Effect<void, Failure | EvlogError> {
-  const readVideo = (
-    id: string,
-    offset: number,
-    parts: readonly Uint8Array<ArrayBuffer>[],
-  ): Effect.Effect<File, EvlogError> =>
-    Effect.flatMap(options.readPiece(id, offset), (piece) => {
-      const bytes = base64Bytes(piece.data)
-      if (piece.eof) return Effect.succeed(new File([...parts, bytes], piece.name, {type: piece.mime}))
-      return readVideo(id, offset + bytes.length, [...parts, bytes])
+function saveFileToDisk(file: File): void {
+  const url = URL.createObjectURL(file)
+  const anchor = document.createElement('a')
+  anchor.href = url
+  anchor.download = file.name
+  anchor.click()
+  URL.revokeObjectURL(url)
+}
+
+export async function exportRecording(
+  save: () => Promise<{readonly recordingId: string}>,
+  exportVideo: ExportVideo,
+): Promise<void> {
+  const readVideo = async (id: string, offset: number, parts: readonly Uint8Array<ArrayBuffer>[]): Promise<File> => {
+    const piece = await exportVideo({id, offset}).catch((cause: unknown) => {
+      throw recorderErrors.EXPORT_FAILED(causeFrom(cause))
     })
-  return options.save.pipe(
-    Effect.flatMap((saved) => readVideo(saved.recordingId, 0, [])),
-    Effect.flatMap(options.saveFile),
-  )
+    const bytes = base64Bytes(piece.data)
+    if (piece.eof) return new File([...parts, bytes], piece.name, {type: piece.mime})
+    return readVideo(id, offset + bytes.length, [...parts, bytes])
+  }
+  const saved = await save()
+  saveFileToDisk(await readVideo(saved.recordingId, 0, []))
 }
 
 export function recorderPanelCalls(options: {
@@ -153,47 +139,44 @@ export function recorderPanelCalls(options: {
   readonly clientId: string
   readonly viewerId: string
   readonly refresh: () => Promise<void>
-  readonly flush: Effect.Effect<void>
-  readonly readPiece: (id: string, offset: number) => Effect.Effect<VideoPiece, EvlogError>
-  readonly saveFile: (file: File) => Effect.Effect<void>
+  readonly flush: () => Promise<void>
+  readonly exportVideo: ExportVideo
   readonly noteSaved: (saved: SavedRecording) => void
 }) {
   const recorder = () => options.client().rpc(Recorder)
-  const save = (failure: (cause: unknown) => EvlogError) =>
-    saveRecording({
-      flush: options.flush,
-      save: Effect.tryPromise({
-        try: () => options.save({clientId: options.clientId}),
-        catch: failure,
-      }),
+  const save = async (failure: (cause: unknown) => EvlogError): Promise<SavedRecording> => {
+    await options.flush()
+    const stored = await options.save({clientId: options.clientId}).catch((cause: unknown) => {
+      throw failure(cause)
     })
+    if (!stored.saved) throw recorderErrors.SAVE_REFUSED({internal: {reason: stored.error}})
+    return stored
+  }
   return {
-    presence: (live: boolean) =>
-      Effect.asVoid(
-        Effect.tryPromise({
-          try: () => recorder().presence({viewerId: options.viewerId, live}),
-          catch: (cause) => recorderErrors.PRESENCE_FAILED(causeFrom(cause)),
-        }),
-      ),
-    exportRecording: exportRecording({
-      save: save((cause) => recorderErrors.EXPORT_FAILED(causeFrom(cause))),
-      readPiece: options.readPiece,
-      saveFile: options.saveFile,
-    }),
-    sendToAgent: save((cause) => recorderErrors.SEND_FAILED(causeFrom(cause))).pipe(
-      Effect.flatMap((saved) =>
-        Effect.try({
-          try: () => options.noteSaved(saved),
-          catch: (cause) => recorderErrors.SEND_FAILED(causeFrom(cause)),
-        }),
-      ),
-    ),
-    reset: Effect.tryPromise({
-      try: async () => {
+    presence: async (live: boolean) => {
+      try {
+        await recorder().presence({viewerId: options.viewerId, live})
+      } catch (cause) {
+        throw recorderErrors.PRESENCE_FAILED(causeFrom(cause))
+      }
+    },
+    exportRecording: () =>
+      exportRecording(() => save((cause) => recorderErrors.EXPORT_FAILED(causeFrom(cause))), options.exportVideo),
+    sendToAgent: async () => {
+      const saved = await save((cause) => recorderErrors.SEND_FAILED(causeFrom(cause)))
+      try {
+        options.noteSaved(saved)
+      } catch (cause) {
+        throw recorderErrors.SEND_FAILED(causeFrom(cause))
+      }
+    },
+    reset: async () => {
+      try {
         await options.reset()
         await options.refresh()
-      },
-      catch: (cause) => recorderErrors.RESET_FAILED(causeFrom(cause)),
-    }),
+      } catch (cause) {
+        throw recorderErrors.RESET_FAILED(causeFrom(cause))
+      }
+    },
   }
 }

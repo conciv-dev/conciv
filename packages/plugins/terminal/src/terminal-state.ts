@@ -1,47 +1,33 @@
-import {Effect, Fiber, Scope, Stream, SubscriptionRef, type ManagedRuntime} from 'effect'
-import {createMemo, from, onCleanup, type Accessor} from 'solid-js'
+import {createMemo, onCleanup} from 'solid-js'
 import {createStore} from 'solid-js/store'
 import type {EvlogError} from 'evlog'
 import {createKeyed, type MountedSession, type SetupContext} from '@conciv/frontend-plugin-api'
 import type {Grab} from '@conciv/frontend-plugin-api/grab'
 import type {terminalDeclarations} from './stores.js'
 import {followDeletedSessions, runTerminal} from './terminal-driver.js'
-import type {LiveTerminal, TerminalEvent} from './terminal-machine.js'
+import type {LiveTerminal} from './terminal-machine.js'
 import {rpcTerminalTransport, type HeldPty, type PtyClient} from './terminal-transport.js'
 
 export const PANEL_KEY = 'terminal:terminal'
 
 export type TerminalContext = SetupContext<typeof terminalDeclarations>
 
-export type TerminalRuntime = ManagedRuntime.ManagedRuntime<never, never>
-
 type EventClient = MountedSession['server']['client']
 
-function follow<A>(runtime: TerminalRuntime, ref: SubscriptionRef.SubscriptionRef<A>): Accessor<A> {
-  return from<A>((set) => {
-    const fiber = runtime.runFork(
-      Stream.runForEach(SubscriptionRef.changes(ref), (value) => Effect.sync(() => set(() => value))),
-    )
-    return () => void runtime.runFork(Fiber.interrupt(fiber))
-  }, SubscriptionRef.getUnsafe(ref))
-}
-
-export function createTerminalState(ctx: TerminalContext, runtime: TerminalRuntime, scope: Scope.Scope) {
+export function createTerminalState(ctx: TerminalContext) {
   const readSession = createMemo((previous: MountedSession | undefined) => ctx.sessions.current() ?? previous)
   const readServer = createMemo(() => readSession()?.server)
   const readModels = createMemo(() => readServer()?.data.meta.models(() => readSession()?.id))
-  const driver = runtime.runSync(
-    runTerminal({
-      toast: (message) => void ctx.toast.show({title: message, variant: 'error'}),
-      savePrefs: (sessionId, model) =>
-        ctx.stores.prefs.update((prefs) => {
-          prefs.model = model
-          prefs.sessions[sessionId] = model
-        }),
-    }).pipe(Scope.provide(scope)),
-  )
-  const run = follow(runtime, driver.state)
-  const send = (event: TerminalEvent) => void runtime.runFork(driver.dispatch(event))
+  const {state: run, dispatch: send} = runTerminal({
+    toast: (message) => void ctx.toast.show({title: message, variant: 'error'}),
+    savePrefs: (sessionId, model) =>
+      ctx.stores.prefs.update((prefs) => {
+        prefs.model = model
+        prefs.sessions[sessionId] = model
+      }),
+    log: ctx.log,
+    signal: ctx.signal,
+  })
   const [held, setHeld] = createStore<{grabs: Grab[]}>({grabs: []})
 
   const meta = (sessionId: string) => {
@@ -80,8 +66,9 @@ export function createTerminalState(ctx: TerminalContext, runtime: TerminalRunti
       ctx.stores.prefs.update((prefs) => {
         delete prefs.sessions[sessionId]
       })
-    const fiber = runtime.runFork(followDeletedSessions(client, forget))
-    onCleanup(() => void runtime.runFork(Fiber.interrupt(fiber)))
+    const following = new AbortController()
+    onCleanup(() => following.abort())
+    void followDeletedSessions(client, forget, ctx.log, following.signal)
   })
 
   createKeyed(
@@ -138,7 +125,7 @@ export function createTerminalState(ctx: TerminalContext, runtime: TerminalRunti
         shown: shownModel(session.id),
         busy: busy(session.id),
       }),
-    transport: (terminal: PtyClient, pty: HeldPty) => rpcTerminalTransport(runtime, terminal, pty, ctx.log),
+    transport: (terminal: PtyClient, pty: HeldPty) => rpcTerminalTransport(terminal, pty, ctx.log, ctx.signal),
   }
 }
 

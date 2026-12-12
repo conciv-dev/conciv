@@ -1,7 +1,5 @@
-import {Effect, Layer, ManagedRuntime} from 'effect'
-import {createMemo, createUniqueId, For, Match, onCleanup, Show, Switch, type JSX} from 'solid-js'
+import {createMemo, createUniqueId, For, Match, Show, Switch, type JSX} from 'solid-js'
 import {
-  Log,
   Panel,
   Plugin,
   Style,
@@ -14,7 +12,7 @@ import {
 } from '@conciv/frontend-plugin-api'
 import {OpaqueUi, type InternalUi} from '@internal/frontend-app-api'
 import type {Summary, TestError, TestRow} from './events.js'
-import {followRunView, type TestRunnerRuntime} from './follow.js'
+import {followRunView} from './follow.js'
 import {initialRunView, selectSummary, selectTests, type RunView} from './run-state.js'
 import {TestsPanel} from './tests-panel.js'
 import {testRunnerErrors} from './errors/errors.js'
@@ -229,10 +227,10 @@ function RunCard(props: Actions & RunCardView): JSX.Element {
 
 type Client = Context['client']
 
-function LiveRunCard(props: Actions & {runtime: TestRunnerRuntime; client: () => Client | undefined}): JSX.Element {
+function LiveRunCard(props: Actions & {log: Context['log']; client: () => Client | undefined}): JSX.Element {
   const follow = createMemo(() => {
     const client = props.client()
-    return client ? followRunView(props.runtime, client) : undefined
+    return client ? followRunView(client, props.log) : undefined
   })
   const run = (): RunView => follow()?.() ?? initialRunView
   const unavailable = () => {
@@ -284,30 +282,25 @@ function parseOutput(output: string | undefined): unknown {
   }
 }
 
-function openFailure(ctx: Context, runtime: TestRunnerRuntime, error: TestError): void {
+function openFailure(ctx: Context, error: TestError): void {
   const desktop = ctx.desktop
   if (!desktop) return
   const position = error.line === undefined ? undefined : {line: error.line}
-  runtime.runFork(
-    Effect.tryPromise(() => desktop.launch(error.file, position)).pipe(
-      Effect.catch((cause) =>
-        Log.error('[test-runner] the failing test did not open', {cause}).pipe(
-          Effect.andThen(
-            Effect.sync(() => ctx.toast.show({title: 'The test file could not open in your editor', variant: 'error'})),
-          ),
-        ),
-      ),
-    ),
-  )
+  const open = async () => desktop.launch(error.file, position)
+  open().catch((cause: unknown) => {
+    if (ctx.signal.aborted) return
+    ctx.log.error({message: '[test-runner] the failing test did not open', error: cause})
+    ctx.toast.show({title: 'The test file could not open in your editor', variant: 'error'})
+  })
 }
 
-function testRunCard(ctx: Context, runtime: TestRunnerRuntime, ui: InternalUi): ToolComponent {
+function testRunCard(ctx: Context, ui: InternalUi): ToolComponent {
   const session = () => ctx.sessions.current()
   const client = () => session()?.server.client
   const actions: Actions = {
     ui,
     canOpen: ctx.desktop !== undefined,
-    onOpen: (error) => openFailure(ctx, runtime, error),
+    onOpen: (error) => openFailure(ctx, error),
     onFix: (error) =>
       ctx.screen.current()?.composer.insert(fixPrompt(error, relativePath(error.file, session()?.directory ?? ''))),
   }
@@ -331,7 +324,7 @@ function testRunCard(ctx: Context, runtime: TestRunnerRuntime, ui: InternalUi): 
         expandable={streams() || finished() !== undefined}
         openWhileRunning
       >
-        <Show when={finished()} fallback={<LiveRunCard {...actions} runtime={runtime} client={client} />}>
+        <Show when={finished()} fallback={<LiveRunCard {...actions} log={ctx.log} client={client} />}>
           {(result) => <RunCard {...actions} summary={result().summary} tests={result().tests} running={false} />}
         </Show>
       </ui.BasicTool>
@@ -342,8 +335,6 @@ function testRunCard(ctx: Context, runtime: TestRunnerRuntime, ui: InternalUi): 
 const runner: Plugin.Definition = Plugin.define({
   setup(ctx) {
     ctx.add(Style, pluginCss)
-    const runtime = ManagedRuntime.make(Layer.empty)
-    onCleanup(() => void runtime.dispose())
     const tab: PanelTab = {
       id: 'tests',
       title: 'Tests',
@@ -366,21 +357,21 @@ const runner: Plugin.Definition = Plugin.define({
       region: 'pane',
       list: () => [tab],
       render: (props) => {
-        const run = followRunView(runtime, ctx.client)
+        const run = followRunView(ctx.client, ctx.log)
         return (
           <TestsPanel
             ui={ctx.ui}
             run={run()}
             directory={props.session.directory}
             canOpen={ctx.desktop !== undefined}
-            onOpen={(error) => openFailure(ctx, runtime, error)}
+            onOpen={(error) => openFailure(ctx, error)}
             onFix={(error) => fixFailure(error, props.screen, props.session, props.session.directory)}
           />
         )
       },
     })
 
-    const render = testRunCard(ctx, runtime, OpaqueUi.toInternal(ctx.ui))
+    const render = testRunCard(ctx, OpaqueUi.toInternal(ctx.ui))
     ctx.add(ToolRegistry, {name: 'test_runner_run', render})
     ctx.add(ToolRegistry, {name: 'test_runner_status', render})
   },

@@ -1,9 +1,8 @@
-import {Effect} from 'effect'
 import type {ExcalidrawElementSkeleton} from '@excalidraw/excalidraw/data/transform'
 import {svgErrors} from './errors/svg-errors.js'
-import {Log} from '@conciv/frontend-plugin-api'
+import type {Log} from 'evlog'
 
-type ConvertOptions = {x: number; y: number; width: number; roughness: number}
+type ConvertOptions = {x: number; y: number; width: number; roughness: number; log: Log}
 type Origin = {x: number; y: number}
 type Style = {fill: string | null; stroke: string | null; strokeWidth: number}
 
@@ -78,7 +77,7 @@ function splitSubpaths(data: string): string[] {
   return chunks && chunks.length > 1 ? chunks : [data]
 }
 
-type ShapeContext = {matrix: DOMMatrix; scale: number; origin: Origin; roughness: number}
+type ShapeContext = {matrix: DOMMatrix; scale: number; origin: Origin; roughness: number; log: Log}
 type ShapeBuilder = (node: Element, context: ShapeContext) => ExcalidrawElementSkeleton[]
 
 const CONTAINERS: readonly string[] = ['g', 'svg']
@@ -188,9 +187,13 @@ function buildPath(node: Element, context: ShapeContext): ExcalidrawElementSkele
       const line = samplePathSubpath(node, subpath, context)
       if (line) out.push(line)
     } catch (error) {
-      Effect.runSync(
-        Log.error('svg path subpath skipped', {plugin: 'whiteboard', element: node.id || node.tagName, cause: error}),
-      )
+      context.log.error({
+        message: 'svg path subpath skipped',
+        action: 'whiteboard',
+        plugin: 'whiteboard',
+        element: node.id || node.tagName,
+        error,
+      })
     }
   }
   return out
@@ -214,16 +217,17 @@ function convertNode(
   origin: Origin,
   roughness: number,
   sink: ExcalidrawElementSkeleton[],
+  log: Log,
 ): void {
   if (sink.length >= MAX_ELEMENTS) return
   const tag = node.tagName
   if (CONTAINERS.includes(tag)) {
-    Array.from(node.children).forEach((child) => convertNode(child, matrix, scale, origin, roughness, sink))
+    Array.from(node.children).forEach((child) => convertNode(child, matrix, scale, origin, roughness, sink, log))
     return
   }
   const builder = BUILDERS[tag]
   if (builder)
-    builder(node, {matrix: nodeMatrix(node, matrix), scale, origin, roughness}).forEach((skeleton) =>
+    builder(node, {matrix: nodeMatrix(node, matrix), scale, origin, roughness, log}).forEach((skeleton) =>
       sink.push(skeleton),
     )
 }
@@ -305,7 +309,7 @@ export function svgToSkeletons(svgMarkup: string, options: ConvertOptions): Exca
   try {
     const {scale, origin} = rootTransform(svg, options)
     const sink: ExcalidrawElementSkeleton[] = []
-    convertNode(svg, svg.createSVGMatrix(), scale, origin, options.roughness, sink)
+    convertNode(svg, svg.createSVGMatrix(), scale, origin, options.roughness, sink, options.log)
     return sink.slice(0, MAX_ELEMENTS)
   } finally {
     host.remove()

@@ -1,40 +1,28 @@
-import {Match, Show, Suspense, Switch, createMemo, type JSX} from 'solid-js'
+import {Match, Show, Suspense, Switch, createMemo, onCleanup, type JSX} from 'solid-js'
 import {useMutation, useQuery} from '@conciv/client'
-import {Log, usePlugin, type NoteCardProps} from '@conciv/frontend-plugin-api'
+import {usePlugin, type NoteCardProps} from '@conciv/frontend-plugin-api'
 import {REPLAY_MIN_EVENTS, Recorder, type RrwebEvent} from './rpc.js'
 import {RecorderErrorNotice} from './notices.js'
 import {mountPlayer, type PlayerKit} from './player.js'
 import {PlayerKitSwitch, usePlayerKit} from './player-kit.js'
 import {createStore} from 'solid-js/store'
-import {Effect} from 'effect'
-import {saveFileToDisk, videoPieceReader} from './download.js'
 import {exportRecording} from './panel.js'
-import {runInOwnerScope, type RecorderRuntime} from './solid-runtime.js'
 
-function ExportVideoButton(props: {recordingId: string; runtime: RecorderRuntime; disabled?: boolean}): JSX.Element {
+function ExportVideoButton(props: {recordingId: string; disabled?: boolean}): JSX.Element {
   const ctx = usePlugin()
   const exportPiece = useMutation(() => ctx.client.rpc(Recorder)['recordings.exportVideo'].mutationOptions())
   const [state, setState] = createStore({exporting: false})
 
-  const exportVideo = (): void => {
+  const exportVideo = async (recordingId: string): Promise<void> => {
     setState('exporting', true)
-    void props.runtime.runPromise(
-      exportRecording({
-        save: Effect.succeed({recordingId: props.recordingId}),
-        readPiece: videoPieceReader(exportPiece.mutateAsync),
-        saveFile: (file) => Effect.sync(() => saveFileToDisk(file)),
-      }).pipe(
-        Effect.catch((error) =>
-          Effect.andThen(
-            Log.error('recorder: the recording could not be exported', {cause: error}),
-            Effect.sync(
-              () => void ctx.toast.show({title: 'Could not export the recording. Try again.', variant: 'error'}),
-            ),
-          ),
-        ),
-        Effect.ensuring(Effect.sync(() => setState('exporting', false))),
-      ),
-    )
+    try {
+      await exportRecording(() => Promise.resolve({recordingId}), exportPiece.mutateAsync)
+    } catch (error) {
+      ctx.log.error({message: 'recorder: the recording could not be exported', action: 'recorder', error})
+      ctx.toast.show({title: 'Could not export the recording. Try again.', variant: 'error'})
+    } finally {
+      setState('exporting', false)
+    }
   }
 
   return (
@@ -43,7 +31,7 @@ function ExportVideoButton(props: {recordingId: string; runtime: RecorderRuntime
       size="small"
       disabled={state.exporting || props.disabled}
       busy={state.exporting}
-      onClick={exportVideo}
+      onClick={() => void exportVideo(props.recordingId)}
     >
       {state.exporting ? 'Exporting…' : 'Export video'}
     </ctx.ui.Button>
@@ -52,12 +40,10 @@ function ExportVideoButton(props: {recordingId: string; runtime: RecorderRuntime
 
 type RecordingNote = {readonly recordingId: string; readonly summary?: string}
 
-export function RecordingCard(props: NoteCardProps & {runtime: RecorderRuntime}): JSX.Element {
+export function RecordingCard(props: NoteCardProps): JSX.Element {
   const ctx = usePlugin()
   const play = (recordingId: string): void =>
-    void ctx.dialogs.open(() => (
-      <RecordingReplay recording={{recordingId, summary: props.note.subtitle}} runtime={props.runtime} />
-    ))
+    void ctx.dialogs.open(() => <RecordingReplay recording={{recordingId, summary: props.note.subtitle}} />)
 
   return (
     <div class="flex gap-2 min-w-0 items-center">
@@ -79,7 +65,7 @@ export function RecordingCard(props: NoteCardProps & {runtime: RecorderRuntime})
   )
 }
 
-function RecordingReplay(props: {recording: RecordingNote; runtime: RecorderRuntime}): JSX.Element {
+function RecordingReplay(props: {recording: RecordingNote}): JSX.Element {
   const ctx = usePlugin()
   const saved = useQuery(() => ({
     ...ctx.client.rpc(Recorder)['recordings.get'].queryOptions({input: {recordingId: props.recording.recordingId}}),
@@ -94,7 +80,7 @@ function RecordingReplay(props: {recording: RecordingNote; runtime: RecorderRunt
   })
   const playerKit = usePlayerKit()
   const replayRef = (kit: PlayerKit, playable: RrwebEvent[]) => (container: HTMLDivElement) => {
-    runInOwnerScope(props.runtime, mountPlayer(kit, container, playable))
+    onCleanup(mountPlayer(kit, container, playable))
   }
 
   return (
@@ -102,13 +88,7 @@ function RecordingReplay(props: {recording: RecordingNote; runtime: RecorderRunt
       title="Screen recording replay"
       description={props.recording.summary}
       size="x-large"
-      footer={
-        <ExportVideoButton
-          recordingId={props.recording.recordingId}
-          runtime={props.runtime}
-          disabled={saved.isFetching || !events()}
-        />
-      }
+      footer={<ExportVideoButton recordingId={props.recording.recordingId} disabled={saved.isFetching || !events()} />}
     >
       <div class="flex flex-col gap-2 min-h-96 w-full">
         <Suspense fallback={<ctx.ui.Loading title="Loading recording…" />}>

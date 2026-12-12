@@ -1,4 +1,3 @@
-import {Duration, Effect, Exit} from 'effect'
 import type {createMirror, Mirror, serializeNodeWithId, stringifyStylesheet} from 'rrweb-snapshot'
 import {CONCIV_UI_SELECTOR} from './conciv-ui.js'
 import {isElement, isImage} from './elements.js'
@@ -38,31 +37,30 @@ export type SnapshotLibrary = {
   stringifyStylesheet: typeof stringifyStylesheet
 }
 
-export function cacheImport<A>(load: () => Promise<A>): Effect.Effect<A> {
-  return Effect.runSync(
-    Effect.cachedWithTTL(Effect.promise(load), (exit) => (Exit.isSuccess(exit) ? Duration.infinity : Duration.zero)),
-  )
+export function cacheImport<A>(load: () => Promise<A>): () => Promise<A> {
+  const cache: {pending: Promise<A> | undefined} = {pending: undefined}
+  return () => {
+    cache.pending ??= load().catch((error: unknown) => {
+      cache.pending = undefined
+      throw error
+    })
+    return cache.pending
+  }
 }
 
 export function makeSnapshotLoader(notify: (message: string) => void) {
   const load = cacheImport(() => import('rrweb-snapshot'))
   const state: {loaded: SnapshotLibrary | null; noticeShown: boolean} = {loaded: null, noticeShown: false}
-  const warm = (): Promise<SnapshotLibrary | null> =>
-    Effect.runPromise(
-      load.pipe(
-        Effect.map((library) => {
-          state.loaded = library
-          return library
-        }),
-        Effect.catchCause(() =>
-          Effect.sync(() => {
-            if (!state.noticeShown) notify(SNAPSHOT_BLOCKED_MESSAGE)
-            state.noticeShown = true
-            return null
-          }),
-        ),
-      ),
-    )
+  const warm = async (): Promise<SnapshotLibrary | null> => {
+    try {
+      state.loaded = await load()
+      return state.loaded
+    } catch {
+      if (!state.noticeShown) notify(SNAPSHOT_BLOCKED_MESSAGE)
+      state.noticeShown = true
+      return null
+    }
+  }
   return {warm, loaded: (): SnapshotLibrary | null => state.loaded}
 }
 

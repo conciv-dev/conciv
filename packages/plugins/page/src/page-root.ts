@@ -1,5 +1,3 @@
-import {Effect} from 'effect'
-import type {EvlogError} from 'evlog'
 import {frameDocument} from './cursors.js'
 import {isIframe, isShadowRoot} from './elements.js'
 import {causeFrom, pageErrors} from './errors/errors.js'
@@ -24,39 +22,43 @@ function stillInitial(frame: HTMLIFrameElement, inner: Document): boolean {
   return frame.srcdoc !== '' || (frame.src !== '' && frame.src !== 'about:blank')
 }
 
-function framePage(frame: HTMLIFrameElement, selector: string): Effect.Effect<Page, EvlogError> {
+function framePage(frame: HTMLIFrameElement, selector: string): Page {
   const inner = frameDocument(frame)
   const view = inner?.defaultView ?? null
   if (inner === null || view === null || inner.readyState !== 'complete' || stillInitial(frame, inner)) {
-    return Effect.fail(pageErrors.ROOT_FRAME_UNREADABLE({selector}))
+    throw pageErrors.ROOT_FRAME_UNREADABLE({selector})
   }
-  return Effect.succeed({document: inner, window: view, scope: inner, body: inner.body ?? inner.documentElement})
+  return {document: inner, window: view, scope: inner, body: inner.body ?? inner.documentElement}
 }
 
-function findRoot(selector: string): Effect.Effect<Element, EvlogError> {
-  return Effect.try({
-    try: () => document.querySelector(selector),
-    catch: (thrown) => pageErrors.ROOT_NOT_FOUND({selector, ...causeFrom(thrown)}),
-  }).pipe(
-    Effect.flatMap((element) =>
-      element === null ? Effect.fail(pageErrors.ROOT_NOT_FOUND({selector})) : Effect.succeed(element),
-    ),
-  )
+function findRoot(selector: string): Element {
+  let element: Element | null
+  try {
+    element = document.querySelector(selector)
+  } catch (thrown) {
+    throw pageErrors.ROOT_NOT_FOUND({selector, ...causeFrom(thrown)})
+  }
+  if (element === null) throw pageErrors.ROOT_NOT_FOUND({selector})
+  return element
 }
 
-export function resolvePage(selector: string | undefined): Effect.Effect<Page, EvlogError> {
-  if (selector === undefined) return Effect.sync(hostPage)
-  return findRoot(selector).pipe(
-    Effect.flatMap((element) =>
-      isIframe(element) ? framePage(element, selector) : Effect.succeed(elementPage(element)),
-    ),
-  )
+export function resolvePage(selector: string | undefined): Page {
+  if (selector === undefined) return hostPage()
+  const element = findRoot(selector)
+  return isIframe(element) ? framePage(element, selector) : elementPage(element)
 }
 
-export function rootFrameLoad(selector: string | undefined, event: Event) {
-  return resolvePage(selector).pipe(
-    Effect.filterOrFail((page) => page.window !== window && page.window.frameElement === event.target),
-  )
+export function readPage(selector: string | undefined): Page | undefined {
+  try {
+    return resolvePage(selector)
+  } catch {
+    return undefined
+  }
+}
+
+export function rootFrameLoad(selector: string | undefined, event: Event): Page | undefined {
+  const page = readPage(selector)
+  return page !== undefined && page.window !== window && page.window.frameElement === event.target ? page : undefined
 }
 
 export function insidePage(page: Page, element: Element): boolean {
