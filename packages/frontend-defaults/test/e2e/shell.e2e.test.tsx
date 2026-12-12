@@ -540,22 +540,6 @@ describe('a named widget across a remount', () => {
     {type: 'index', index: 0},
   ]
 
-  function savedRow(saved: HistoryCommand[], beforeRead: () => Promise<void> = async () => {}) {
-    const row = {commands: saved, writer: ''}
-    return {
-      read: async ({writer}: {writer: string}): Promise<{commands: HistoryCommand[]}> => {
-        await beforeRead()
-        row.writer = writer
-        return {commands: [...row.commands]}
-      },
-      append: (batch: {writer: string; commands: HistoryCommand[]; truncate: boolean}): 'written' | 'taken' => {
-        if (batch.writer !== row.writer) return 'taken'
-        row.commands = batch.truncate ? batch.commands : [...row.commands, ...batch.commands]
-        return 'written'
-      },
-    }
-  }
-
   test('a named widget comes back where it was with the way back, even when it opens on load, a tab opened from it starts there, nothing shows until the engine answers and then it opens where it was and one click closes it, a draft this browser kept for a session deleted while it was away still moves when the widget reopens on its quick pane over a connection the host already trusted, and an unnamed one starts over', async () => {
     const user = userEvent.setup()
     const engine = boardEngine()
@@ -591,10 +575,13 @@ describe('a named widget across a remount', () => {
       createFakeEngine({
         sessions: [{id: 'ses_release', title: 'Plan the release'}],
         handlers: {
-          history: savedRow(openedOn('/panel/ses_release?open=true'), async () => {
-            asked.resolve()
-            await answer.promise
-          }),
+          history: {
+            read: async () => {
+              asked.resolve()
+              await answer.promise
+              return {commands: openedOn('/panel/ses_release?open=true')}
+            },
+          },
         },
       }),
     )
@@ -621,7 +608,9 @@ describe('a named widget across a remount', () => {
       createFakeEngine({
         sessions: [{id: 'ses_away', title: 'Work done elsewhere'}],
         handlers: {
-          history: savedRow(openedOn(`/quick?panes=${JSON.stringify(['ses_away'])}&focus=0`)),
+          history: {
+            read: () => ({commands: openedOn(`/quick?panes=${JSON.stringify(['ses_away'])}&focus=0`)}),
+          },
         },
       }),
     )
