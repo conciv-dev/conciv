@@ -1,7 +1,7 @@
 import {fileURLToPath} from 'node:url'
 import {snapshotApiPerEntry} from 'tsnapi/vitest'
 import {describe, expect, test} from 'vitest'
-import {composeGrabText, sourceLabel} from '../../src/grab.js'
+import {composeGrabText, sourceLabel} from '../../src/index.js'
 
 describe('grab labels', () => {
   test.each([

@@ -23,14 +23,11 @@
   "sideEffects": false,
   "exports": {
     ".": {
-      "types": "./dist/backend-test-utils.d.ts",
       "browser": "./dist/browser.js",
-      "import": "./dist/backend-test-utils.js"
+      "default": "./dist/index.js"
     },
-    "./vitest": {
-      "types": "./dist/vitest.d.ts",
-      "default": "./dist/vitest.js"
-    }
+    "./vitest": "./dist/vitest.js",
+    "./package.json": "./package.json"
   },
   "publishConfig": {
     "access": "public"
@@ -72,5 +69,8 @@
   },
   "engines": {
     "node": ">=22.19.0"
+  },
+  "inlinedDependencies": {
+    "get-port": "7.2.0"
   }
 }

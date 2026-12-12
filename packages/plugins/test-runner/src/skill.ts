@@ -1,5 +1,5 @@
 import {Skill} from '@conciv/backend-plugin-api/effect'
-import {AbsolutePath} from '@conciv/protocol/schema/schema'
+import {AbsolutePath} from '@conciv/protocol/schema'
 
 export const info: Skill.Info = {
   id: Skill.Id.make('test-runner'),

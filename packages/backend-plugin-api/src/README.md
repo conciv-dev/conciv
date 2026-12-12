@@ -11,7 +11,7 @@ A plugin has up to three parts: an engine part (runs inside the conciv engine, a
 an RPC contract shared by both sides (`Rpc.define` from `@conciv/protocol/schema/rpc`), and a browser part (runs in the
 conciv widget, written against `@conciv/frontend-plugin-api`). This package holds the engine part.
 
-### `@conciv/backend-plugin-api` (`promise/promise.ts`)
+### `@conciv/backend-plugin-api` (`index.ts`)
 
 The engine part. `Plugin.define({id, setup})` returns its argument typed; `setup(ctx)` may be async and may return
 a cleanup. `ctx` is `Plugin.Context`: the `tool`, `skill`, `session`, `rpc`, `storage`, `logs`, `permission`, `model`,
@@ -57,7 +57,7 @@ export default Plugin.define({
 })
 ```
 
-### `@conciv/backend-plugin-api/effect` (`effect/effect.ts`)
+### `@conciv/backend-plugin-api/effect` (`effect.ts`)
 
 The engine part on Effect. `Plugin.define({id, effect})` returns its argument typed; `effect(ctx)` returns an `Effect` that runs in the plugin's scope, so what it registers is removed when the
 scope closes. `ctx` has the same domains as the Promise `Plugin.Context`, each returning `Effect` or `Stream`;
@@ -92,12 +92,12 @@ For the engine-side host only: `resolve(target)` finds a plugin's `server`, `rpc
 ### Files and exports
 
 - The browser part of the API is `@conciv/frontend-plugin-api`. The client pieces (the contract client, `makeRpc`, the shared event stream and its feed, `ConcivClient`, `ConcivEvent`, `ServerRef`) are `@conciv/client`'s `src/plugin/` (see that package's README); the schema files are `@conciv/protocol`'s `src/schema/`; `util/` holds `runtime-import.ts` and `runtime/import.node.ts`. `effect/` holds the entry files for the domains conciv declares (list in "Effect entry" below). The src root keeps `host.ts` (an entry) and `app.ts`, `permission.ts`, `storage.ts`, whose types `.` exports by name; `PluginOptions` is `@conciv/protocol/options`.
-- `promise/promise.ts` also exports by name every exported type of `promise/*.ts` and the root `app.ts`, `permission.ts`, `storage.ts` that no namespace carries; there are no `./*` subpaths. `promise/generate.ts` and `promise/session-info.ts` hold the request and response types the domains use, hand-written (no contract procedure serves them). `promise/tool.ts`'s `Info` (the Promise tool, whose `execute` takes `ToolContext`) is `Info` at the root; the names `promise/tool.ts` re-exports from `@conciv/protocol` `schema/tool.ts` stay `Tool.*`.
-- `@conciv/protocol` `schema/rpc.ts` does not re-export itself as `Rpc` (fallow would report that as a cycle): `promise/promise.ts` exports the namespace, and a contract module imports the file as a namespace. There is no `./rpc` entry.
+- `index.ts` also exports by name every exported type of `promise/*.ts` and the root `app.ts`, `permission.ts`, `storage.ts` that no namespace carries; there are no `./*` subpaths. `promise/generate.ts` and `promise/session-info.ts` hold the request and response types the domains use, hand-written (no contract procedure serves them). `promise/tool.ts`'s `Info` (the Promise tool, whose `execute` takes `ToolContext`) is `Info` at the root; the names `promise/tool.ts` re-exports from `@conciv/protocol` `schema/tool.ts` stay `Tool.*`.
+- `@conciv/protocol` `schema/rpc.ts` does not re-export itself as `Rpc` (fallow would report that as a cycle): `index.ts` exports the namespace, and a contract module imports the file as a namespace. There is no `./rpc` entry.
 - `Plugin.Context.servers` lists the running engines; `ServerRef` and `Servers` are `@conciv/client`'s. The engine side's list is `provideServersSource` (`packages/backend-defaults/src/engine/runtime/servers-source.ts`): the conciv home database's engine rows after a health check, refreshed when that database changes and every 10 s, built on a plugin's first read of `servers`. The declarations of `.` and `./host` import neither `solid-js` nor `vite`.
 - `TokenUsage` is the generated client's `TokenUsageInfo`; there is no token usage schema file.
-- `promise/promise.ts` exports `PluginOptions`, the storage types and the `Plugin` namespace; of the schema namespaces it re-exports only those conciv declares (`Agent`, `Location`, `Model`, `Rpc`, `Skill`), plus `Tool` (there is no separate schema package to import it from).
-- `promise/promise.ts` exports `Registration`, `Transform` and `Hooks` (`promise/registration.ts`) and `Rule` and `Ruleset` (`@conciv/protocol` `schema/permission.ts`) by name: the engine host builds a plugin's context from them. `ToolHooks` stays private to `promise/tool.ts`.
+- `index.ts` exports `PluginOptions`, the storage types and the `Plugin` namespace; of the schema namespaces it re-exports only those conciv declares (`Agent`, `Location`, `Model`, `Rpc`, `Skill`), plus `Tool` (there is no separate schema package to import it from).
+- `index.ts` exports `Registration`, `Transform` and `Hooks` (`promise/registration.ts`) and `Rule` and `Ruleset` (`@conciv/protocol` `schema/permission.ts`) by name: the engine host builds a plugin's context from them. `ToolHooks` stays private to `promise/tool.ts`.
 - `@conciv/protocol` `schema/tool.ts` holds the Effect tool `Context`, with Effect's `progress`, `cancel` and `permission`; `promise/tool.ts` adds the Promise `ToolContext` (without those three, plus `signal`, a Promise `progress` and a Promise `permission`) and its `Info`.
 - A tool asks through its call: `context.permission.assert(ask)` takes `Permission.Ask` (`@conciv/protocol` `schema/permission.ts`: `action`, `resources`, `save`, `metadata`, `fallback`), and the engine fills in the session, the agent and `source: {type: 'tool', messageId, id}` from the call (`Permission.forCall`, `@conciv/backend-app-api` `core/permission.ts`), so the ask names the call that made it. It resolves once the ask is allowed and fails as before on a reject. An ask made through the plugin-wide `permission.assert` is not tied to a call. `promise/adapter.ts` bridges the call's `permission` the way it bridges `progress`: `executePromiseTool` decodes the Promise ask with `Permission.Ask` and runs the call's assert with the call fiber's services (so `Permission.Unattended` still applies), settling an interrupt the way the plugin-wide assert does; `promiseExecutor` hands a Promise call's `permission` to an Effect tool.
 - `@conciv/protocol` `schema/bundler.ts` holds the one declaration of a dev server diagnostic and of `BundlerBridge`, the dev server seam the engine reads (`defineBundlerBridge` throws without an id), and the `bundler.diagnostic` server event the engine publishes for each diagnostic of the attached dev server. `bundler.status` says whether one is attached; the bundler is fixed for the engine's life, so the host starts each plugin event subscription that asks for `bundler.status` with the current one, as each subscription starts with `server.connected`. Like `@conciv/protocol` `schema/rpc.ts` it does not re-export itself; callers import it as a namespace.

@@ -9,7 +9,7 @@ import {
   PermissionSaved,
   PluginHooks,
   SessionSchema,
-} from '../../src/backend-app-api.js'
+} from '../../src/index.js'
 
 export const sessionId = SessionSchema.Id.make('ses_permission_test')
 

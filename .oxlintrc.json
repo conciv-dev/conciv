@@ -76,7 +76,7 @@
           "packages/backend-defaults/src/engine/lib/engine-env.ts#runWithProvider": "reads the process env and the conciv home before any engine runtime exists",
           "packages/backend-app-api/src/core/integration.ts#readEnv": "reads one env value through the ConfigProvider synchronously; it logs nothing",
           "packages/harness/src/_shared/optional-config.ts#readOptionalConfig": "reads one optional config value synchronously; it logs nothing",
-          "packages/harness/src/init/claude/init.ts#readClaudeConfigDir": "reads the Claude config dir from the env synchronously; it logs nothing",
+          "packages/harness/src/init/claude.ts#readClaudeConfigDir": "reads the Claude config dir from the env synchronously; it logs nothing",
           "packages/backend-defaults/src/util/observability/log-store.ts#layer": "the log store's own drain batching writes the stored rows: a unit there would log about logging"
         },
         "pluginFiles": ["packages/plugins/*/src/**", "packages/plugins/*/test/**"]
@@ -402,7 +402,7 @@
         "packages/backend-defaults/src/ai.ts",
         "packages/backend-defaults/test/utils/ai-test.ts",
         "packages/backend-defaults/test/unit/run-guard.unit.test.ts",
-        "packages/harness/src/adapters/**",
+        "packages/harness/src/adapters.ts",
         "packages/harness/src/local-sandbox.ts",
         "packages/harness/test/it/gemini-acp.it.test.ts",
         "packages/harness/test/utils/fake-gemini.ts",
@@ -682,7 +682,7 @@
         "packages/backend-defaults/src/ai/**",
         "packages/backend-defaults/src/ai.ts",
         "packages/backend-defaults/test/utils/ai-test.ts",
-        "packages/harness/src/adapters/**",
+        "packages/harness/src/adapters.ts",
         "packages/harness/src/local-sandbox.ts",
         "packages/client/src/chat.ts",
         "packages/client/src/chat/session.ts",

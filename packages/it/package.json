@@ -22,42 +22,20 @@
   ],
   "type": "module",
   "sideEffects": [
-    "./dist/nextjs-widget.js"
+    "./dist/plugin/nextjs/widget.js"
   ],
   "exports": {
-    "./plugin/vite": {
-      "types": "./dist/vite.d.ts",
-      "import": "./dist/vite.js"
-    },
-    "./plugin/webpack": {
-      "types": "./dist/webpack.d.ts",
-      "import": "./dist/webpack.js",
-      "default": "./dist/webpack.js"
-    },
-    "./plugin/rspack": {
-      "types": "./dist/rspack.d.ts",
-      "import": "./dist/rspack.js",
-      "default": "./dist/rspack.js"
-    },
-    "./plugin/rollup": {
-      "types": "./dist/rollup.d.ts",
-      "import": "./dist/rollup.js"
-    },
-    "./plugin/esbuild": {
-      "types": "./dist/esbuild.d.ts",
-      "import": "./dist/esbuild.js"
-    },
+    "./plugin/esbuild": "./dist/plugin/esbuild.js",
     "./plugin/nextjs": {
-      "types": "./dist/nextjs.d.ts",
-      "edge-light": "./dist/nextjs-edge.js",
-      "import": "./dist/nextjs.js",
-      "default": "./dist/nextjs.js"
+      "edge-light": "./dist/plugin/nextjs-edge.js",
+      "default": "./dist/plugin/nextjs.js"
     },
-    "./plugin/nextjs/widget": {
-      "types": "./dist/nextjs-widget.d.ts",
-      "import": "./dist/nextjs-widget.js",
-      "default": "./dist/nextjs-widget.js"
-    }
+    "./plugin/nextjs/widget": "./dist/plugin/nextjs/widget.js",
+    "./plugin/rollup": "./dist/plugin/rollup.js",
+    "./plugin/rspack": "./dist/plugin/rspack.js",
+    "./plugin/vite": "./dist/plugin/vite.js",
+    "./plugin/webpack": "./dist/plugin/webpack.js",
+    "./package.json": "./package.json"
   },
   "publishConfig": {
     "access": "public"

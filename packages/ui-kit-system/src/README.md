@@ -2,11 +2,11 @@
 
 ## Overview
 
-Source of the conciv SolidJS design system. Most files wrap `@ark-ui/solid` primitives with UnoCSS `chat-*` classes and default positioning; a few are custom (`Button` with cva, `TooltipGroup`, `Switch` motion, `AnchoredListbox`, `VirtualJsonTree`, `VirtualList`, `ZoomableImage`). It also holds the skin system and tokens, and helpers for clipboard, textarea autosize, spring motion, DOM realms, localStorage and resizing. `ui-kit-system.tsx` is the public barrel; `autosize.ts`, `motion.ts` and `tooltip-motion.ts` are internal; `realm.ts` exports `activeElementIn` (the focused element of a document or shadow root), `isDocument` and `isShadowRoot` through `ui-kit-system.tsx`. 40 `*.stories.tsx` files are Storybook demos.
+Source of the conciv SolidJS design system. Most files wrap `@ark-ui/solid` primitives with UnoCSS `chat-*` classes and default positioning; a few are custom (`Button` with cva, `TooltipGroup`, `Switch` motion, `AnchoredListbox`, `VirtualJsonTree`, `VirtualList`, `ZoomableImage`). It also holds the skin system and tokens, and helpers for clipboard, textarea autosize, spring motion, DOM realms, localStorage and resizing. `index.tsx` is the public barrel; `autosize.ts`, `motion.ts` and `tooltip-motion.ts` are internal; `realm.ts` exports `activeElementIn` (the focused element of a document or shadow root), `isDocument` and `isShadowRoot` through `index.tsx`. 40 `*.stories.tsx` files are Storybook demos.
 
 ## Interface
 
-- `ui-kit-system.tsx` (export `.`): the entry.
+- `index.tsx` (export `.`): the entry.
 - One file per component, each with its `*.stories.tsx`; most wrap an `@ark-ui/solid` part with the preset's classes and default positioning.
 - Skins and tokens: `tokens.ts`, `derived-tokens.ts`, `skin-contract.ts`, `skins.ts`, `skin-conciv.ts`, `skin-terminal.ts`; `tokens.css` is generated from them by `src/scripts`.
 - Helpers: `clipboard.ts`, `autosize.ts`, `motion.ts`, `realm.ts` (DOM realms and shadow roots), `storage.ts` (localStorage), `resize.ts`, `native-focus.tsx`.
@@ -25,7 +25,7 @@ Source of the conciv SolidJS design system. Most files wrap `@ark-ui/solid` prim
 - `Loader` always forces `value={null}`; `Loader.Root` pads itself with `p-8` unless `bare` is set, since a caller padding class is not sure to win over it (`loader.tsx`).
 - Every skin defines all `SKIN_SCHEME_ANCHORS` and `SKIN_SCALAR_ANCHORS` (`SkinColorPairs`, `SkinScalars` record types), and `SKIN_ANCHOR_DOCS` covers every `SkinAnchorName` (`skin-contract.ts`). `isSkinName` accepts only keys of `SKINS`.
 - `createFrameLoop` clamps frame delta to [1/240s, 1/20s]; `springSettled` uses precision 0.001 (`motion.ts`).
-- `prefersReducedMotion` (`motion.ts`, exported through `ui-kit-system.tsx`) is the widget's reactive read of `REDUCED_MOTION_QUERY` (`@internal/uno-preset/media`, inlined into the build as a devDependency); frontend-defaults' panel motion skips its transitions on it.
+- `prefersReducedMotion` (`motion.ts`, exported through `index.tsx`) is the widget's reactive read of `REDUCED_MOTION_QUERY` (`@internal/uno-preset/media`, inlined into the build as a devDependency); frontend-defaults' panel motion skips its transitions on it.
 - `createResizable` clamps to `[min, max()]`, ignores non-finite or below-min stored values, starts drags only on button 0, and calls `onCollapse` below `collapseAt` (`resize.ts`). `readStorage` / `writeStorage` swallow storage errors; `writeStorage` removes the key for null/undefined.
 - `Switch.Control` ignores presses when disabled, not button 0, or already captured; slop `TAP_SLOP` 4px (fine) / 8px (touch); Escape or pointercancel restores `checkedAtPress`; with `prefersReducedMotion()` it sets translateX without a spring (`switch.tsx`).
 - Inside a `TooltipGroup`, member content id is `group.labelId`, Positioner and Content render no DOM, and a warm group opens members with delay 0; it returns to idle after `warmWindow` ms (`tooltip.tsx`, `tooltip-group.tsx`). Long press opens after `LONG_PRESS` 500ms and cancels past `HOLD_SLOP` 10px. Labels flip sides when they do not fit, with `EDGE_MARGIN` 8px and `ARROW_INSET` 10px (`labelGeometry`, `tooltip-motion.ts`).

@@ -24,10 +24,8 @@
   "type": "module",
   "sideEffects": false,
   "exports": {
-    ".": {
-      "types": "./dist/ui-kit-tap.d.ts",
-      "import": "./dist/ui-kit-tap.js"
-    }
+    ".": "./dist/index.js",
+    "./package.json": "./package.json"
   },
   "publishConfig": {
     "access": "public"

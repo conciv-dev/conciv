@@ -19,7 +19,7 @@ import {
   Slider,
   Tooltip,
   TooltipIconButton,
-} from '../../src/ui-kit-system.js'
+} from '../../src/index.js'
 
 export type ChangeDetails = Parameters<NonNullable<ComponentProps<typeof Select.Root>['onValueChange']>>[1]
 

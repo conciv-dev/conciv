@@ -17,7 +17,7 @@ import {
 } from '@conciv/client'
 import {createFakeEngine, type FakeEngine} from '@internal/test-utils'
 import {Conciv, type ConcivClient} from '@conciv/client'
-import {AbsolutePath} from '@conciv/protocol/schema/schema'
+import {AbsolutePath} from '@conciv/protocol/schema'
 import {WidgetLogContext, type Entry} from '@conciv/frontend-plugin-api/host'
 import {startWidgetLog} from '@internal/log/client'
 import {

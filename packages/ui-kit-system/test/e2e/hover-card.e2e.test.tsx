@@ -1,7 +1,7 @@
 import {render} from '@solidjs/testing-library'
 import {describe, expect, test} from 'vitest'
 import {page, userEvent} from 'vitest/browser'
-import {HoverCard} from '../../src/ui-kit-system.js'
+import {HoverCard} from '../../src/index.js'
 
 describe('one card for several triggers', () => {
   test('the person hovers one trigger, moves to the next and the same card shows its content, a tap opens it, Escape closes it', async () => {

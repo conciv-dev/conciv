@@ -2,7 +2,7 @@ import type {HarnessAdapter} from '@conciv/harness'
 import type {Plugin as EffectPlugin, Services} from '@conciv/backend-plugin-api/effect/plugin'
 import * as Model from '@conciv/protocol/schema/model'
 import * as Identifier from '@conciv/protocol/schema/identifier'
-import type {createChatPlane} from '../../backend-defaults.js'
+import type {createChatPlane} from '../../index.js'
 import type {ConcivDb} from '../../db/connection.js'
 import {dirname, join} from 'node:path'
 import {hostname} from 'node:os'
@@ -10,7 +10,7 @@ import * as NodeChildProcessSpawner from '@effect/platform-node/NodeChildProcess
 import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
 import * as NodePath from '@effect/platform-node/NodePath'
 import {FetchHttpClient, type HttpClient} from 'effect/http'
-import {AbsolutePath} from '@conciv/protocol/schema/schema'
+import {AbsolutePath} from '@conciv/protocol/schema'
 import {
   Agent,
   Bus,
@@ -55,7 +55,7 @@ import {
   DatabaseLayer,
   ImageLayer,
   PluginInternal,
-} from '../../backend-defaults.js'
+} from '../../index.js'
 import {
   ConfigProvider,
   Effect,

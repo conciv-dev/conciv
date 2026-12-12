@@ -25,82 +25,26 @@
   "type": "module",
   "sideEffects": false,
   "exports": {
-    ".": {
-      "types": "./dist/registry.d.ts",
-      "import": "./dist/registry.js"
-    },
-    "./cwd": {
-      "types": "./dist/_shared/cwd.d.ts",
-      "import": "./dist/_shared/cwd.js"
-    },
-    "./page": {
-      "types": "./dist/_shared/page.d.ts",
-      "import": "./dist/_shared/page.js"
-    },
-    "./claude": {
-      "types": "./dist/claude/claude.d.ts",
-      "import": "./dist/claude/claude.js"
-    },
-    "./codex": {
-      "types": "./dist/codex/codex.d.ts",
-      "import": "./dist/codex/codex.js"
-    },
-    "./opencode": {
-      "types": "./dist/opencode/opencode.d.ts",
-      "import": "./dist/opencode/opencode.js"
-    },
-    "./pi": {
-      "types": "./dist/pi/pi.d.ts",
-      "import": "./dist/pi/pi.js"
-    },
-    "./init/registry": {
-      "types": "./dist/init/registry.d.ts",
-      "import": "./dist/init/registry.js"
-    },
-    "./init/hub": {
-      "types": "./dist/init/hub.d.ts",
-      "import": "./dist/init/hub.js"
-    },
-    "./init/detect": {
-      "types": "./dist/init/detect.d.ts",
-      "import": "./dist/init/detect.js"
-    },
-    "./init/agent-guide": {
-      "types": "./dist/init/agent-guide.d.ts",
-      "import": "./dist/init/agent-guide.js"
-    },
-    "./init/claude": {
-      "types": "./dist/init/claude/init.d.ts",
-      "import": "./dist/init/claude/init.js"
-    },
-    "./init/claude/files": {
-      "types": "./dist/init/claude/plugin-files.d.ts",
-      "import": "./dist/init/claude/plugin-files.js"
-    },
-    "./init/claude/names": {
-      "types": "./dist/init/claude/names.d.ts",
-      "import": "./dist/init/claude/names.js"
-    },
-    "./init/claude/state": {
-      "types": "./dist/init/claude/install-state.d.ts",
-      "import": "./dist/init/claude/install-state.js"
-    },
-    "./init/json": {
-      "types": "./dist/init/json.d.ts",
-      "import": "./dist/init/json.js"
-    },
-    "./init/paths": {
-      "types": "./dist/init/paths.d.ts",
-      "import": "./dist/init/paths.js"
-    },
-    "./local-sandbox": {
-      "types": "./dist/local-sandbox.d.ts",
-      "import": "./dist/local-sandbox.js"
-    },
-    "./adapters": {
-      "types": "./dist/adapters/adapters.d.ts",
-      "import": "./dist/adapters/adapters.js"
-    }
+    ".": "./dist/index.js",
+    "./adapters": "./dist/adapters.js",
+    "./claude": "./dist/claude.js",
+    "./codex": "./dist/codex.js",
+    "./cwd": "./dist/cwd.js",
+    "./init/agent-guide": "./dist/init/agent-guide.js",
+    "./init/claude": "./dist/init/claude.js",
+    "./init/claude/files": "./dist/init/claude/files.js",
+    "./init/claude/names": "./dist/init/claude/names.js",
+    "./init/claude/state": "./dist/init/claude/state.js",
+    "./init/detect": "./dist/init/detect.js",
+    "./init/hub": "./dist/init/hub.js",
+    "./init/json": "./dist/init/json.js",
+    "./init/paths": "./dist/init/paths.js",
+    "./init/registry": "./dist/init/registry.js",
+    "./local-sandbox": "./dist/local-sandbox.js",
+    "./opencode": "./dist/opencode.js",
+    "./page": "./dist/page.js",
+    "./pi": "./dist/pi.js",
+    "./package.json": "./package.json"
   },
   "publishConfig": {
     "access": "public"
@@ -147,5 +91,19 @@
   },
   "conciv": {
     "testBudget": 14
+  },
+  "inlinedDependencies": {
+    "@agentclientprotocol/sdk": "1.8.0",
+    "@opencode-ai/sdk": "1.19.5",
+    "@tanstack/ai-acp": "1.1.1",
+    "@tanstack/ai-claude-code": "1.1.0",
+    "@tanstack/ai-codex": "1.2.0",
+    "@tanstack/ai-opencode": "1.1.0",
+    "cross-spawn": "7.0.6",
+    "isexe": "2.0.0",
+    "path-key": "3.1.1",
+    "shebang-command": "2.0.0",
+    "shebang-regex": "3.0.0",
+    "which": "2.0.2"
   }
 }

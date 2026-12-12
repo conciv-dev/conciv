@@ -1,10 +1,11 @@
 import {defineConfig} from 'tsdown'
 
 export default defineConfig({
-  entry: ['src/{{name}}.ts'],
+  entry: ['src/index.ts'],
   platform: '{{platform}}',
   tsconfig: 'tsconfig.build.json',
   dts: true,
+  exports: true,
 {{#if nodePlatform}}
   fixedExtension: false,
 {{/if}}

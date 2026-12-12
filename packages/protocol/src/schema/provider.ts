@@ -1,5 +1,5 @@
 import {Effect, Schema} from 'effect'
-import {optional, statics} from './schema.js'
+import {optional, statics} from '../schema.js'
 
 export const Id = Schema.String.pipe(
   Schema.brand('Provider.ID'),

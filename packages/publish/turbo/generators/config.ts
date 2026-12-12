@@ -134,7 +134,7 @@ function publishedManifest(spec: Spec, version: string, node: string): object {
     repository: {type: 'git', url: REPOSITORY_URL, directory: directory(spec)},
     files: ['dist'],
     type: 'module',
-    exports: {'.': {types: `./dist/${spec.name}.d.ts`, import: `./dist/${spec.name}.js`}},
+    exports: {'.': './dist/index.js', './package.json': './package.json'},
     publishConfig: {access: 'public'},
     scripts: {
       build: 'tsdown',
@@ -149,9 +149,8 @@ function publishedManifest(spec: Spec, version: string, node: string): object {
 }
 
 function pluginExports(spec: Spec): object {
-  const engine = {types: `./dist/${spec.name}.d.ts`, import: `./dist/${spec.name}.js`}
   return {
-    ...(hasEngine(spec) ? {'.': engine, './server': engine} : {}),
+    ...(hasEngine(spec) ? {'.': './dist/index.js'} : {}),
     ...(hasBrowserPart(spec)
       ? {
           './plugin-experimental': {
@@ -226,7 +225,7 @@ function manifest(spec: Spec, version: string, node: string): object {
 
 function pluginFiles(spec: Spec): Array<[string, string]> {
   return [
-    ...(hasEngine(spec) ? [[`src/${spec.name}.ts`, 'plugin-engine.ts'] as [string, string]] : []),
+    ...(hasEngine(spec) ? [['src/index.ts', 'plugin-engine.ts'] as [string, string]] : []),
     ...(hasBrowserPart(spec)
       ? [
           ['src/plugin-experimental.tsx', 'plugin-browser.tsx'] as [string, string],
@@ -244,15 +243,14 @@ function pluginFiles(spec: Spec): Array<[string, string]> {
 function templatedFiles(spec: Spec): Array<[string, string]> {
   if (spec.kind === 'plugin') return pluginFiles(spec)
   const shared: Array<[string, string]> = [
-    [`src/${spec.name}.ts`, 'entry.ts'],
     ['vitest.config.ts', 'vitest.config.ts'],
     ['README.md', 'README.md'],
   ]
   switch (spec.kind) {
     case 'internal':
-      return shared
+      return [[`src/${spec.name}.ts`, 'entry.ts'], ...shared]
     case 'published':
-      return [...shared, ['tsdown.config.ts', 'tsdown.config.ts'], API_TEST]
+      return [['src/index.ts', 'entry.ts'], ...shared, ['tsdown.config.ts', 'tsdown.config.ts'], API_TEST]
   }
 }
 

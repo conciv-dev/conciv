@@ -1,5 +1,5 @@
 import {Schema} from 'effect'
-import {statics} from './schema.js'
+import {statics} from '../schema.js'
 
 export const USD = Schema.Finite.pipe(
   Schema.brand('Money.USD'),

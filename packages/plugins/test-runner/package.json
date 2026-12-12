@@ -27,31 +27,15 @@
     "./dist/vitest-child.js"
   ],
   "exports": {
-    ".": {
-      "types": "./dist/test-runner.d.ts",
-      "import": "./dist/test-runner.js"
-    },
-    "./server": {
-      "types": "./dist/test-runner.d.ts",
-      "import": "./dist/test-runner.js"
-    },
-    "./config": {
-      "types": "./dist/config.d.ts",
-      "import": "./dist/config.js"
-    },
-    "./rpc": {
-      "types": "./dist/rpc.d.ts",
-      "import": "./dist/rpc.js"
-    },
-    "./test-utils": {
-      "types": "./dist/test-utils.d.ts",
-      "import": "./dist/test-utils.js"
-    },
+    ".": "./dist/index.js",
+    "./config": "./dist/config.js",
+    "./rpc": "./dist/rpc.js",
+    "./test-utils": "./dist/test-utils.js",
+    "./package.json": "./package.json",
     "./plugin-experimental": {
       "types": "./dist/plugin-experimental.d.cts",
       "default": "./dist/plugin-experimental.cjs"
-    },
-    "./package.json": "./package.json"
+    }
   },
   "publishConfig": {
     "access": "public"

@@ -21,166 +21,46 @@
   "type": "module",
   "sideEffects": false,
   "exports": {
-    ".": {
-      "types": "./dist/protocol.d.ts",
-      "import": "./dist/protocol.js"
-    },
-    "./schema/agent": {
-      "types": "./dist/schema/agent.d.ts",
-      "import": "./dist/schema/agent.js"
-    },
-    "./schema/bundler": {
-      "types": "./dist/schema/bundler.d.ts",
-      "import": "./dist/schema/bundler.js"
-    },
-    "./schema/event": {
-      "types": "./dist/schema/event.d.ts",
-      "import": "./dist/schema/event.js"
-    },
-    "./schema/event-manifest": {
-      "types": "./dist/schema/event-manifest.d.ts",
-      "import": "./dist/schema/event-manifest.js"
-    },
-    "./schema/identifier": {
-      "types": "./dist/schema/identifier.d.ts",
-      "import": "./dist/schema/identifier.js"
-    },
-    "./schema/instruction-entry": {
-      "types": "./dist/schema/instruction-entry.d.ts",
-      "import": "./dist/schema/instruction-entry.js"
-    },
-    "./schema/instruction": {
-      "types": "./dist/schema/instruction.d.ts",
-      "import": "./dist/schema/instruction.js"
-    },
-    "./schema/location": {
-      "types": "./dist/schema/location.d.ts",
-      "import": "./dist/schema/location.js"
-    },
-    "./schema/model": {
-      "types": "./dist/schema/model.d.ts",
-      "import": "./dist/schema/model.js"
-    },
-    "./schema/permission": {
-      "types": "./dist/schema/permission.d.ts",
-      "import": "./dist/schema/permission.js"
-    },
-    "./schema/plugin": {
-      "types": "./dist/schema/plugin.d.ts",
-      "import": "./dist/schema/plugin.js"
-    },
-    "./schema/project-id": {
-      "types": "./dist/schema/project-id.d.ts",
-      "import": "./dist/schema/project-id.js"
-    },
-    "./schema/rpc": {
-      "types": "./dist/schema/rpc.d.ts",
-      "import": "./dist/schema/rpc.js"
-    },
-    "./schema/schema": {
-      "types": "./dist/schema/schema.d.ts",
-      "import": "./dist/schema/schema.js"
-    },
-    "./schema/session": {
-      "types": "./dist/schema/session.d.ts",
-      "import": "./dist/schema/session.js"
-    },
-    "./schema/session-event": {
-      "types": "./dist/schema/session-event.d.ts",
-      "import": "./dist/schema/session-event.js"
-    },
-    "./schema/session-inbox": {
-      "types": "./dist/schema/session-inbox.d.ts",
-      "import": "./dist/schema/session-inbox.js"
-    },
-    "./schema/session-id": {
-      "types": "./dist/schema/session-id.d.ts",
-      "import": "./dist/schema/session-id.js"
-    },
-    "./schema/session-message": {
-      "types": "./dist/schema/session-message.d.ts",
-      "import": "./dist/schema/session-message.js"
-    },
-    "./schema/skill": {
-      "types": "./dist/schema/skill.d.ts",
-      "import": "./dist/schema/skill.js"
-    },
-    "./schema/browser-tab": {
-      "types": "./dist/schema/browser-tab.d.ts",
-      "import": "./dist/schema/browser-tab.js"
-    },
-    "./schema/job": {
-      "types": "./dist/schema/job.d.ts",
-      "import": "./dist/schema/job.js"
-    },
-    "./schema/browser-tab-event": {
-      "types": "./dist/schema/browser-tab-event.d.ts",
-      "import": "./dist/schema/browser-tab-event.js"
-    },
-    "./schema/tool": {
-      "types": "./dist/schema/tool.d.ts",
-      "import": "./dist/schema/tool.js"
-    },
-    "./schema/workspace-id": {
-      "types": "./dist/schema/workspace-id.d.ts",
-      "import": "./dist/schema/workspace-id.js"
-    },
-    "./execute-schemas": {
-      "types": "./dist/execute-schemas.d.ts",
-      "import": "./dist/execute-schemas.js"
-    },
-    "./schema/provider": {
-      "types": "./dist/schema/provider.d.ts",
-      "import": "./dist/schema/provider.js"
-    },
-    "./options": {
-      "types": "./dist/options.d.ts",
-      "import": "./dist/options.js"
-    },
-    "./schema": {
-      "types": "./dist/schema/schema.d.ts",
-      "import": "./dist/schema/schema.js"
-    },
-    "./simulation": {
-      "types": "./dist/simulation.d.ts",
-      "import": "./dist/simulation.js"
-    },
-    "./page": {
-      "types": "./dist/page.d.ts",
-      "import": "./dist/page.js"
-    },
-    "./schema/integration-id": {
-      "types": "./dist/schema/integration-id.d.ts",
-      "import": "./dist/schema/integration-id.js"
-    },
-    "./schema/credential": {
-      "types": "./dist/schema/credential.d.ts",
-      "import": "./dist/schema/credential.js"
-    },
-    "./schema/connection": {
-      "types": "./dist/schema/connection.d.ts",
-      "import": "./dist/schema/connection.js"
-    },
-    "./schema/form": {
-      "types": "./dist/schema/form.d.ts",
-      "import": "./dist/schema/form.js"
-    },
-    "./schema/integration": {
-      "types": "./dist/schema/integration.d.ts",
-      "import": "./dist/schema/integration.js"
-    },
-    "./ui-agent": {
-      "types": "./dist/ui-agent.d.ts",
-      "import": "./dist/ui-agent.js"
-    },
-    "./widget": {
-      "types": "./dist/widget.d.ts",
-      "import": "./dist/widget.js"
-    },
-    "./magic-link": {
-      "types": "./dist/magic-link.d.ts",
-      "import": "./dist/magic-link.js"
-    }
+    ".": "./dist/index.js",
+    "./execute-schemas": "./dist/execute-schemas.js",
+    "./magic-link": "./dist/magic-link.js",
+    "./options": "./dist/options.js",
+    "./page": "./dist/page.js",
+    "./schema": "./dist/schema.js",
+    "./schema/agent": "./dist/schema/agent.js",
+    "./schema/browser-tab": "./dist/schema/browser-tab.js",
+    "./schema/browser-tab-event": "./dist/schema/browser-tab-event.js",
+    "./schema/bundler": "./dist/schema/bundler.js",
+    "./schema/connection": "./dist/schema/connection.js",
+    "./schema/credential": "./dist/schema/credential.js",
+    "./schema/event": "./dist/schema/event.js",
+    "./schema/event-manifest": "./dist/schema/event-manifest.js",
+    "./schema/form": "./dist/schema/form.js",
+    "./schema/identifier": "./dist/schema/identifier.js",
+    "./schema/instruction": "./dist/schema/instruction.js",
+    "./schema/instruction-entry": "./dist/schema/instruction-entry.js",
+    "./schema/integration": "./dist/schema/integration.js",
+    "./schema/integration-id": "./dist/schema/integration-id.js",
+    "./schema/job": "./dist/schema/job.js",
+    "./schema/location": "./dist/schema/location.js",
+    "./schema/model": "./dist/schema/model.js",
+    "./schema/permission": "./dist/schema/permission.js",
+    "./schema/plugin": "./dist/schema/plugin.js",
+    "./schema/project-id": "./dist/schema/project-id.js",
+    "./schema/provider": "./dist/schema/provider.js",
+    "./schema/rpc": "./dist/schema/rpc.js",
+    "./schema/session": "./dist/schema/session.js",
+    "./schema/session-event": "./dist/schema/session-event.js",
+    "./schema/session-id": "./dist/schema/session-id.js",
+    "./schema/session-inbox": "./dist/schema/session-inbox.js",
+    "./schema/session-message": "./dist/schema/session-message.js",
+    "./schema/skill": "./dist/schema/skill.js",
+    "./schema/tool": "./dist/schema/tool.js",
+    "./schema/workspace-id": "./dist/schema/workspace-id.js",
+    "./simulation": "./dist/simulation.js",
+    "./ui-agent": "./dist/ui-agent.js",
+    "./widget": "./dist/widget.js",
+    "./package.json": "./package.json"
   },
   "publishConfig": {
     "access": "public"

@@ -23,23 +23,13 @@
   "type": "module",
   "sideEffects": false,
   "exports": {
-    ".": {
-      "types": "./dist/whiteboard.d.ts",
-      "import": "./dist/whiteboard.js"
-    },
-    "./server": {
-      "types": "./dist/whiteboard.d.ts",
-      "import": "./dist/whiteboard.js"
-    },
-    "./rpc": {
-      "types": "./dist/rpc.d.ts",
-      "import": "./dist/rpc.js"
-    },
+    ".": "./dist/index.js",
+    "./rpc": "./dist/rpc.js",
+    "./package.json": "./package.json",
     "./plugin-experimental": {
       "types": "./dist/plugin-experimental.d.cts",
       "default": "./dist/plugin-experimental.cjs"
-    },
-    "./package.json": "./package.json"
+    }
   },
   "publishConfig": {
     "access": "public"

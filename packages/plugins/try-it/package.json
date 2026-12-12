@@ -22,10 +22,7 @@
   "type": "module",
   "sideEffects": false,
   "exports": {
-    ".": {
-      "types": "./dist/plugin-experimental.d.ts",
-      "import": "./dist/plugin-experimental.js"
-    },
+    ".": "./dist/index.js",
     "./package.json": "./package.json"
   },
   "publishConfig": {

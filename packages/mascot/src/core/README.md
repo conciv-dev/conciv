@@ -6,7 +6,7 @@ The framework-free mascot service. `createMascot` binds the head, eyes and anten
 
 ## Interface
 
-- `core.ts` is the `@conciv/mascot` entry; `adapter.ts` the `./adapter` entry framework wrappers build on.
+- `../index.ts` is the `@conciv/mascot` entry; `../adapter.ts` the `./adapter` entry framework wrappers build on.
 - Subdirectories: [effects](./effects/README.md), [parts](./parts/README.md).
 
 ## Invariants

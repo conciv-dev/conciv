@@ -23,14 +23,7 @@
   "type": "module",
   "sideEffects": false,
   "exports": {
-    ".": {
-      "types": "./dist/start.d.ts",
-      "import": "./dist/start.js"
-    },
-    "./start": {
-      "types": "./dist/start.d.ts",
-      "import": "./dist/start.js"
-    },
+    ".": "./dist/index.js",
     "./package.json": "./package.json"
   },
   "publishConfig": {

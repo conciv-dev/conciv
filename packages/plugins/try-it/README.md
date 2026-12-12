@@ -7,7 +7,7 @@ Chrome's local-network prompt). It probes the open path `http://127.0.0.1:<port>
 seconds, shows "Agent connected" for a moment once one answers, then turns the entry ready with that engine's URL, and
 the widget binds to it in place.
 
-The window entry is `src/plugin-experimental.tsx`, published as the package root. Only a host composes it, with the pairing token as its option, as conciv.dev does
+The window entry is `src/index.tsx`, published as the package root. Only a host composes it, with the pairing token as its option, as conciv.dev does
 (`apps/site/src/lib/mount-live-widget.ts`, with `host` = `@conciv/frontend-plugin-api/host` and `embed` = `@conciv/app`):
 
 ```ts

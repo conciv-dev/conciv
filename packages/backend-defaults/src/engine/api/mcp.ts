@@ -14,7 +14,7 @@ import {
   type HarnessSessionId,
 } from '@conciv/types/chat-types'
 import corePackage from '../../../package.json' with {type: 'json'}
-import {type CodeCapability, type ToolCatalog, type UnavailableTool} from '../../backend-defaults.js'
+import {type CodeCapability, type ToolCatalog, type UnavailableTool} from '../../index.js'
 import {createMCPServer, nestedInput} from '../../ai.js'
 import {loopbackHostAllowlist} from '../lib/cors.js'
 import {callTrace} from './call-trace.js'

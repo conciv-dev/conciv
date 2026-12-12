@@ -23,11 +23,8 @@
   "type": "module",
   "sideEffects": false,
   "exports": {
-    ".": {
-      "types": "./dist/preact.d.ts",
-      "import": "./dist/preact.js",
-      "default": "./dist/preact.js"
-    }
+    ".": "./dist/index.js",
+    "./package.json": "./package.json"
   },
   "publishConfig": {
     "access": "public"

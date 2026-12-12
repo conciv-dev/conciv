@@ -2,9 +2,10 @@ import {defineConfig} from 'tsdown'
 import solid from 'unplugin-solid/rolldown'
 
 export default defineConfig({
-  entry: ['src/plugin-experimental.tsx'],
+  entry: ['src/index.tsx'],
   platform: 'browser',
   tsconfig: 'tsconfig.build.json',
   dts: true,
+  exports: true,
   plugins: [solid()],
 })

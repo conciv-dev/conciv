@@ -9,7 +9,7 @@ The oRPC contract (procedures plus zod schemas) shared by the engine and its cli
 ## Interface
 
 - [src/README.md](./src/README.md): what each source file holds.
-- `exports` (`package.json`): `.` (`src/protocol.ts`), one subpath per `src/schema/*` file, `./execute-schemas`,
+- `exports` (`package.json`): `.` (`src/index.ts`), one subpath per `src/schema/*` file, `./execute-schemas`,
   `./options`, `./simulation` and `./page`, built by `tsdown` (`tsdown.config.ts`, one file per module).
 
 ## Invariants

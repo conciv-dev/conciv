@@ -21,42 +21,16 @@
   "type": "module",
   "sideEffects": false,
   "exports": {
-    ".": {
-      "types": "./dist/promise/promise.d.ts",
-      "import": "./dist/promise/promise.js"
-    },
-    "./host": {
-      "types": "./dist/host.d.ts",
-      "import": "./dist/host.js"
-    },
-    "./effect": {
-      "types": "./dist/effect/effect.d.ts",
-      "import": "./dist/effect/effect.js"
-    },
-    "./effect/permission": {
-      "types": "./dist/effect/permission.d.ts",
-      "import": "./dist/effect/permission.js"
-    },
-    "./effect/plugin": {
-      "types": "./dist/effect/plugin.d.ts",
-      "import": "./dist/effect/plugin.js"
-    },
-    "./effect/rpc": {
-      "types": "./dist/effect/rpc.d.ts",
-      "import": "./dist/effect/rpc.js"
-    },
-    "./effect/session": {
-      "types": "./dist/effect/session.d.ts",
-      "import": "./dist/effect/session.js"
-    },
-    "./effect/tool": {
-      "types": "./dist/effect/tool.d.ts",
-      "import": "./dist/effect/tool.js"
-    },
-    "./promise/adapter": {
-      "types": "./dist/promise/adapter.d.ts",
-      "import": "./dist/promise/adapter.js"
-    }
+    ".": "./dist/index.js",
+    "./effect": "./dist/effect.js",
+    "./effect/permission": "./dist/effect/permission.js",
+    "./effect/plugin": "./dist/effect/plugin.js",
+    "./effect/rpc": "./dist/effect/rpc.js",
+    "./effect/session": "./dist/effect/session.js",
+    "./effect/tool": "./dist/effect/tool.js",
+    "./host": "./dist/host.js",
+    "./promise/adapter": "./dist/promise/adapter.js",
+    "./package.json": "./package.json"
   },
   "publishConfig": {
     "access": "public"
@@ -93,5 +67,9 @@
   },
   "conciv": {
     "testBudget": 2
+  },
+  "inlinedDependencies": {
+    "@orpc/effect": "2.0.0-beta.53",
+    "@orpc/evlog": "2.0.0-beta.53"
   }
 }

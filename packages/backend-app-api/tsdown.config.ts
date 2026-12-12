@@ -5,6 +5,9 @@ export default defineConfig({
   platform: 'node',
   tsconfig: 'tsconfig.build.json',
   dts: true,
+  exports: {
+    customExports: (exports) => ({'.': exports['.'], './*': './dist/*.js', './package.json': './package.json'}),
+  },
   unbundle: true,
   fixedExtension: false,
 })

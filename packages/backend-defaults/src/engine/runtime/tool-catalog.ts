@@ -5,7 +5,7 @@ import {
   toolDomainCapabilities,
   type CodeCapability,
   type ToolCatalog,
-} from '../../backend-defaults.js'
+} from '../../index.js'
 import {concivSandboxTools, type ConcivToolContext} from '../../tools.js'
 import type {PluginHost} from '../api/rpc/mount.js'
 import {defaultToolDomain} from './permission-cards.js'

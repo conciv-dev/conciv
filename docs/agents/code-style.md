@@ -4,7 +4,7 @@ Lint (`.oxlintrc.json`, the `conciv/*` rules), oxfmt and the commit hook enforce
 repeats only what they do not catch.
 
 - Functions, not classes. (Sole exception: `DelegatingTextAdapter` behind `makeTextAdapter`
-  in `packages/harness/src/adapters/adapters.ts`, which the library's typing forces.)
+  in `packages/harness/src/adapters.ts`, which the library's typing forces.)
 - No IIFEs unless explicitly required.
 - No identifier ending in "Of" (`conciv/no-of-suffix`): name a function with a verb first that says what its body does,
   e.g. `readApprovalAsk`, not `approvalAskOf`. The files in `packages/backend-app-api/src`,

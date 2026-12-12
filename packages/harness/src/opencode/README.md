@@ -2,7 +2,7 @@
 
 ## Overview
 
-OpenCode harness, published as `./opencode` (`opencode.ts`). It chats through `opencode` from `../adapters` (default model `opencode/claude-sonnet-4-5`), lists models with the CLI, and reads session history from OpenCode's SQLite database at `$XDG_DATA_HOME/opencode/opencode.db` (default `~/.local/share` when unset or empty, the same rule opencode follows).
+OpenCode harness, published as `./opencode` (`../opencode.ts`). It chats through `opencode` from `../adapters` (default model `opencode/claude-sonnet-4-5`), lists models with the CLI, and reads session history from OpenCode's SQLite database at `$XDG_DATA_HOME/opencode/opencode.db` (default `~/.local/share` when unset or empty, the same rule opencode follows).
 
 ## Invariants
 

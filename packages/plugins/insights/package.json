@@ -23,19 +23,12 @@
   ],
   "type": "module",
   "exports": {
-    ".": {
-      "types": "./dist/insights.d.ts",
-      "import": "./dist/insights.js"
-    },
-    "./server": {
-      "types": "./dist/insights.d.ts",
-      "import": "./dist/insights.js"
-    },
+    ".": "./dist/index.js",
+    "./package.json": "./package.json",
     "./plugin-experimental": {
       "types": "./dist/plugin-experimental.d.cts",
       "default": "./dist/plugin-experimental.cjs"
-    },
-    "./package.json": "./package.json"
+    }
   },
   "publishConfig": {
     "access": "public"

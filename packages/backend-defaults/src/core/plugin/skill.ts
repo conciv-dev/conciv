@@ -1,6 +1,6 @@
 import {define, type Context} from '@conciv/backend-plugin-api/effect/plugin'
 import {Effect} from 'effect'
-import {AbsolutePath} from '@conciv/protocol/schema/schema'
+import {AbsolutePath} from '@conciv/protocol/schema'
 import * as Skill from '@conciv/backend-app-api/core/skill'
 import * as ConfigPluginSource from '@conciv/backend-app-api/core/config/plugin/source'
 import os from 'os'

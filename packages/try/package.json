@@ -26,10 +26,8 @@
     "./dist/bin.js"
   ],
   "exports": {
-    ".": {
-      "types": "./dist/connect.d.ts",
-      "import": "./dist/connect.js"
-    }
+    ".": "./dist/index.js",
+    "./package.json": "./package.json"
   },
   "publishConfig": {
     "access": "public"

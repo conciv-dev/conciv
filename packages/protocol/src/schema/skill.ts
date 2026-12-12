@@ -1,6 +1,6 @@
 import {Schema} from 'effect'
-import {optional} from './schema.js'
-import {AbsolutePath} from './schema.js'
+import {optional} from '../schema.js'
+import {AbsolutePath} from '../schema.js'
 import {ephemeral, inventory} from './event.js'
 
 export const Id = Schema.String.pipe(Schema.brand('Skill.ID'), Schema.annotate({identifier: 'Skill.ID'}))

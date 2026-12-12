@@ -22,10 +22,8 @@
   "type": "module",
   "sideEffects": false,
   "exports": {
-    ".": {
-      "types": "./dist/ui-kit-chat-tools.d.ts",
-      "import": "./dist/ui-kit-chat-tools.js"
-    }
+    ".": "./dist/index.js",
+    "./package.json": "./package.json"
   },
   "publishConfig": {
     "access": "public"

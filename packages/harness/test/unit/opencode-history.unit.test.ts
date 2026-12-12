@@ -7,7 +7,7 @@ import {ConfigProvider} from 'effect'
 import {describe, expect, it} from 'vitest'
 import {tempDir} from '@internal/vitest-config/temp-dir'
 import {HarnessSessionId} from '@conciv/types/chat-types'
-import {opencode} from '../../src/opencode/opencode.js'
+import {opencode} from '../../src/opencode.js'
 
 describe('history', () => {
   const LOCK_HOLDER = `

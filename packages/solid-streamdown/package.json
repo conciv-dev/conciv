@@ -26,10 +26,8 @@
     "**/*.css"
   ],
   "exports": {
-    ".": {
-      "types": "./dist/solid-streamdown.d.ts",
-      "import": "./dist/solid-streamdown.js"
-    },
+    ".": "./dist/index.js",
+    "./package.json": "./package.json",
     "./styles.css": "./src/styles.css"
   },
   "publishConfig": {

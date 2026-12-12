@@ -23,6 +23,14 @@
   script. Externals are tsdown's defaults (`dependencies` and `peerDependencies` stay external); an exception goes
   through tsdown's `deps` (`alwaysBundle`, `neverBundle`, `onlyImport`), never a hand-written list. A library that
   bundles dependencies on purpose builds its JS bundled and its declarations in a second `dts: {dtsOnly: true}` config.
+- Entries follow antfu's layout: the `.` export is `src/index.ts`, and each subpath `./x` is `src/x.ts` (internals
+  live in folders). `exports: true` makes tsdown write `package.json` `exports` from the entries on every build, so
+  never edit a tsdown-built package's exports map by hand: change the entries and rebuild. An entry that is not an
+  export (a worker, a bin, a child process) goes in `exports.exclude`; what tsdown does not build goes in
+  `exports.customExports` (a `browser`, `edge-light` or `solid` condition, the Vite-built `./plugin-experimental`, CSS
+  served from `src`). The four packages whose JavaScript Vite builds (`@conciv/app`, `solid-diffs`, `ui-kit-chat`,
+  `ui-kit-terminal`) keep a hand-written map. Each export is a plain path to the `.js` file; its types are the `.d.ts`
+  beside it.
   A plugin's UnoCSS sheet is generated before tsdown, by its `build:css` script: `scripts/build-css.ts` is one line,
   `console.log(await buildPluginSheet(import.meta.url))` (`@internal/uno-preset/build-shadow-css`), which runs
   `pluginSheetConfig` over the plugin's `src` and
