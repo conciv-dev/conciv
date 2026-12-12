@@ -14,8 +14,9 @@ uses browser history.
 
 ## Interface
 
-- `exports` (`package.json`): `.` (`src/frontend-defaults.tsx`: `ConcivApp`, `Platform`, `createBrowserEngine` and
-  what a host needs to build one) and `./drive` (`src/drive/drive.ts`, drive mode).
+- `exports` (`package.json`): `.` (`src/frontend-defaults.tsx`: `ConcivProvider`, `Platform`, `createBrowserEngine`
+  and what a host needs to build one), `./shell` (`src/router.tsx`: `Shell`, the router, its own chunk) and `./drive`
+  (`src/drive/drive.ts`, drive mode).
 - scripts (`package.json`): `dev` (vite, port 3000), `generate-routes` (`tsr generate`), `build`, `typecheck`, `test`
   (vitest), `test:perf`
 - `vite.config.ts`: `tanstackRouter({target: 'solid', autoCodeSplitting: false})`, `UnoCSS` (`unocss/vite`),
