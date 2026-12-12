@@ -22,6 +22,10 @@ const ease = {
   out: 'cubic-bezier(0.22, 1, 0.36, 1)',
   'in-out': 'cubic-bezier(0.4, 0, 0.2, 1)',
   expo: 'cubic-bezier(0.16, 1, 0.3, 1)',
+  'power1-out': 'cubic-bezier(0.25, 0.46, 0.45, 0.94)',
+  'power2-out': 'cubic-bezier(0.215, 0.61, 0.355, 1)',
+  'power3-out': 'cubic-bezier(0.165, 0.84, 0.44, 1)',
+  'power3-in-out': 'cubic-bezier(0.77, 0, 0.175, 1)',
 } satisfies Theme['ease']
 
 export const duration = {

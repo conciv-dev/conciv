@@ -21,13 +21,12 @@ import {prefersReducedMotion} from './motion.js'
 import {DROPDOWN_SURFACE} from './popup-classes.js'
 import {popIn, popOut, sideFromPlacement} from './tooltip-motion.js'
 
-const GLIDE = 'data-[gliding]:duration-300 data-[gliding]:ease-[cubic-bezier(0.165,0.84,0.44,1)]'
+const GLIDE = 'data-[gliding]:duration-300 data-[gliding]:ease-power3-out'
 const POSITIONER = `data-[gliding]:transition-transform ${GLIDE}`
 const CONTENT = `hidden data-open:block data-[closing]:block data-[closing]:pointer-events-none relative box-content w-$card-width h-$card-height rounded-lg overflow-hidden text-xs font-sans ${DROPDOWN_SURFACE} data-[gliding]:transition-[width,height] ${GLIDE}`
 const BODY = 'absolute w-max'
 
 const FADE_MS = 180
-const FADE_EASING = 'cubic-bezier(0.25, 0.46, 0.45, 0.94)'
 const FADE_FROM = 0.2
 
 const Trigger = nativeFocusPart(Ark.Trigger, 'button')
@@ -85,7 +84,10 @@ function useCardMotion(): CardMotionContextValue {
 }
 
 function fadeIn(body: HTMLElement): void {
-  body.animate([{opacity: FADE_FROM}, {opacity: 1}], {duration: FADE_MS, easing: FADE_EASING})
+  body.animate([{opacity: FADE_FROM}, {opacity: 1}], {
+    duration: FADE_MS,
+    easing: getComputedStyle(body).getPropertyValue('--ease-power1-out'),
+  })
 }
 
 type RootProps = UseHoverCardProps & {readonly dir?: never; readonly getRootNode?: never; children: JSX.Element}

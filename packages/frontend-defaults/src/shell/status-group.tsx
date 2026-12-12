@@ -6,7 +6,7 @@ import type {ComposerPillTone, TitlebarItem} from '@conciv/frontend-plugin-api'
 import {useLog} from '@conciv/frontend-plugin-api/host'
 import {HoverCard, prefersReducedMotion} from '@conciv/ui-kit-system'
 import {Icon} from '@conciv/ui-kit-chat'
-import {backOut, POWER2_OUT, POWER3_IN_OUT, POWER3_OUT} from '../lib/easing.js'
+import {backOut, themeEase, type Easing} from '../lib/easing.js'
 import {TONE} from '../lib/tone.js'
 
 const FOOTPRINT = 'w-11.5 h-7 shrink-0'
@@ -43,7 +43,7 @@ const PANEL_INSET = 12
 const MOTION_ID = 'status-group'
 
 type Frame = Readonly<Partial<Record<'translate' | 'scale' | 'opacity' | 'width', string>>>
-type Timing = {readonly duration: number; readonly delay: number; readonly easing: string}
+type Timing = {readonly duration: number; readonly delay: number; readonly easing: Easing}
 type Move = {readonly element: HTMLElement; readonly frame: Frame; readonly timing: Timing}
 type Place = {readonly index: number; readonly count: number}
 type CardState = {spread: boolean; open: boolean; value: string | null}
@@ -61,7 +61,7 @@ function toneClass(tone: ComposerPillTone | undefined): string {
   return tone ? TONE[tone] : 'color-faint'
 }
 
-function timing(duration: number, rest: {readonly delay?: number; readonly easing: string}): Timing {
+function timing(duration: number, rest: {readonly delay?: number; readonly easing: Easing}): Timing {
   if (prefersReducedMotion()) return {duration: 0, delay: 0, easing: rest.easing}
   return {duration, delay: rest.delay ?? 0, easing: rest.easing}
 }
@@ -78,7 +78,7 @@ function iconFrame(spread: boolean, index: number): Frame {
 
 function iconTiming(spread: boolean, place: Place): Timing {
   if (spread) return timing(500, {delay: place.index * 35, easing: backOut(1.5)})
-  return timing(340, {delay: (place.count - 1 - place.index) * 25, easing: POWER3_IN_OUT})
+  return timing(340, {delay: (place.count - 1 - place.index) * 25, easing: themeEase('power3-in-out')})
 }
 
 function countFrame(spread: boolean): Frame {
@@ -86,7 +86,7 @@ function countFrame(spread: boolean): Frame {
 }
 
 function countTiming(spread: boolean): Timing {
-  return spread ? timing(180, {easing: POWER2_OUT}) : timing(240, {delay: 220, easing: backOut(2)})
+  return spread ? timing(180, {easing: themeEase('power2-out')}) : timing(240, {delay: 220, easing: backOut(2)})
 }
 
 function backdropFrame(spread: boolean, count: number): Frame {
@@ -94,7 +94,9 @@ function backdropFrame(spread: boolean, count: number): Frame {
 }
 
 function backdropTiming(spread: boolean): Timing {
-  return spread ? timing(420, {easing: POWER3_OUT}) : timing(340, {delay: 40, easing: POWER3_IN_OUT})
+  return spread
+    ? timing(420, {easing: themeEase('power3-out')})
+    : timing(340, {delay: 40, easing: themeEase('power3-in-out')})
 }
 
 function itemClass(card: CardState, id: string): string {
@@ -112,7 +114,12 @@ function play(element: HTMLElement, move: {readonly from: Frame; readonly to: Fr
     .filter((animation) => animation.id === MOTION_ID)
     .forEach((animation) => animation.cancel())
   if (move.timing.duration === 0) return
-  element.animate([move.from, move.to], {id: MOTION_ID, ...move.timing, fill: 'backwards'})
+  element.animate([move.from, move.to], {
+    id: MOTION_ID,
+    ...move.timing,
+    easing: move.timing.easing(element),
+    fill: 'backwards',
+  })
 }
 
 function leaves(group: HTMLElement | undefined, next: EventTarget | null): boolean {

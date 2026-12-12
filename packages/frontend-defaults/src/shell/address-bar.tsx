@@ -29,7 +29,7 @@ import type {StatusBarView} from '../pane/status-bar.js'
 import type {TitlebarItem} from '@conciv/frontend-plugin-api'
 import {StatusGroup} from './status-group.js'
 import {ICON, ICON_STROKE} from '../lib/classes.js'
-import {POWER1_OUT, POWER3_IN_OUT, POWER3_OUT} from '../lib/easing.js'
+import {themeEase, type Easing} from '../lib/easing.js'
 
 const ADDRESS_FRAME = 'relative flex items-center gap-1 h-10 ps-1 pe-1.5 rounded-xl trans-colors'
 const ADDRESS = `${ADDRESS_FRAME} bg-hover outline-2 outline-solid outline-transparent data-[focus]:bg-secondary data-[focus]:outline-primary-focus`
@@ -63,12 +63,12 @@ const ITEM = `${LIST_PANEL_ITEM} gap-3 data-highlighted:bg-active data-highlight
 const ITEM_HINT = 'flex-1 min-w-0 truncate text-xs color-faint'
 const ITEM_LABEL = 'shrink-0 text-sm color-base'
 
-const SLIDE_OPEN = {duration: 340, easing: POWER3_OUT}
-const SLIDE_BACK = {duration: 380, easing: POWER3_IN_OUT}
-const RING_FADE = {duration: 200, easing: POWER1_OUT}
+const SLIDE_OPEN = {duration: 340, easing: themeEase('power3-out')}
+const SLIDE_BACK = {duration: 380, easing: themeEase('power3-in-out')}
+const RING_FADE = {duration: 200, easing: themeEase('power1-out')}
 const RING_COLOR = 'var(--chat-accent-focus)'
 
-type Motion = {readonly duration: number; readonly easing: string}
+type Motion = {readonly duration: number; readonly easing: Easing}
 type Rest = {readonly x: number; readonly room: number}
 type BarSizes = {
   readonly width: number
@@ -220,8 +220,8 @@ function useRest(parts: BarParts): Accessor<Rest> {
   })
 }
 
-function motionTiming(motion: Motion): KeyframeAnimationOptions {
-  return {duration: prefersReducedMotion() ? 0 : motion.duration, easing: motion.easing}
+function motionTiming(element: Element, motion: Motion): KeyframeAnimationOptions {
+  return {duration: prefersReducedMotion() ? 0 : motion.duration, easing: motion.easing(element)}
 }
 
 function slide(
@@ -229,12 +229,12 @@ function slide(
   move: {readonly x: number; readonly motion: Motion},
 ): Promise<unknown> {
   element?.getAnimations().forEach((animation) => animation.cancel())
-  const animation = element?.animate([{translate: `${move.x}px 0px`, offset: 0}], motionTiming(move.motion))
+  const animation = element?.animate([{translate: `${move.x}px 0px`, offset: 0}], motionTiming(element, move.motion))
   return animation?.finished ?? Promise.resolve()
 }
 
 function fadeRing(element: HTMLElement | undefined, from: string): void {
-  element?.animate([{outlineColor: from, offset: 0}], motionTiming(RING_FADE))
+  element?.animate([{outlineColor: from, offset: 0}], motionTiming(element, RING_FADE))
 }
 
 function AddressText(props: {
