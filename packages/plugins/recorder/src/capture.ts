@@ -1,5 +1,3 @@
-import {Effect, type Scope} from 'effect'
-import type {EvlogError} from 'evlog'
 import type {record} from 'rrweb'
 import type {getRecordConsolePlugin} from '@rrweb/rrweb-plugin-console-record'
 import type {eventWithTime} from '@rrweb/types'
@@ -17,19 +15,18 @@ function maskingOptions(masking: RecorderConfig['masking']): {
   return {maskAllInputs: false, maskInputOptions: {password: true}}
 }
 
-type CaptureLibrary = {record: typeof record; getRecordConsolePlugin: typeof getRecordConsolePlugin}
+export type CaptureLibrary = {record: typeof record; getRecordConsolePlugin: typeof getRecordConsolePlugin}
 
-export const loadCaptureLibrary: Effect.Effect<CaptureLibrary, EvlogError> = Effect.tryPromise({
-  try: () => Promise.all([import('rrweb'), import('@rrweb/rrweb-plugin-console-record')]),
-  catch: (cause) => recorderErrors.CAPTURE_LIBRARY_LOAD_FAILED(causeFrom(cause)),
-}).pipe(
-  Effect.map(([rrweb, consoleRecord]) => ({
-    record: rrweb.record,
-    getRecordConsolePlugin: consoleRecord.getRecordConsolePlugin,
-  })),
-)
+export async function loadCaptureLibrary(): Promise<CaptureLibrary> {
+  try {
+    const [rrweb, consoleRecord] = await Promise.all([import('rrweb'), import('@rrweb/rrweb-plugin-console-record')])
+    return {record: rrweb.record, getRecordConsolePlugin: consoleRecord.getRecordConsolePlugin}
+  } catch (cause) {
+    throw recorderErrors.CAPTURE_LIBRARY_LOAD_FAILED(causeFrom(cause))
+  }
+}
 
-function startCapture(
+export function recordPage(
   library: CaptureLibrary,
   config: RecorderConfig,
   exclude: string,
@@ -53,20 +50,4 @@ function startCapture(
       : [],
   })
   return () => stop?.()
-}
-
-export function recordPage(
-  library: CaptureLibrary,
-  exclude: string,
-  emit: (event: RrwebEvent) => void,
-): (config: RecorderConfig) => Effect.Effect<void, never, Scope.Scope> {
-  return (config) =>
-    Effect.acquireRelease(
-      Effect.sync(() => startCapture(library, config, exclude, emit)),
-      (stop) => Effect.sync(stop),
-    )
-}
-
-export function takeFreshSnapshot(library: CaptureLibrary): Effect.Effect<void> {
-  return Effect.sync(() => library.record.takeFullSnapshot(true))
 }

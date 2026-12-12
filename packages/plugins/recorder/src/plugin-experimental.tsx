@@ -1,12 +1,10 @@
-import {Layer, ManagedRuntime} from 'effect'
-import {For, Match, onCleanup, Show, Switch, type JSX} from 'solid-js'
+import {For, Match, Show, Switch, type JSX} from 'solid-js'
 import {z} from 'zod'
 import {Panel, Plugin, Style, ToolRegistry, type PanelTab, type ToolComponent} from '@conciv/frontend-plugin-api'
 import {NoteCard, OpaqueNoteCard, OpaqueUi, type InternalUi} from '@internal/frontend-app-api'
 import {bootCapture} from './page-capture.js'
 import {RecorderPanel} from './panel-view.js'
 import {RecordingCard} from './recording-card.js'
-import {follow, runInOwnerScope} from './solid-runtime.js'
 import pluginCss from './.generated/css.js'
 
 const RECORDING_TOOLS = ['recording_start', 'recording_stop', 'recording_pull'] as const
@@ -153,29 +151,20 @@ const recorder: Plugin.Definition = Plugin.define({
         </>
       ),
     }
-    const runtime = ManagedRuntime.make(Layer.empty)
-    onCleanup(() => void runtime.dispose())
     const clientId = crypto.randomUUID()
-    const capture = runInOwnerScope(runtime, bootCapture(ctx, runtime, clientId))
-    const boot = follow(runtime, capture.boot)
-    const captureFailed = () => boot().status === 'failed'
+    const capture = bootCapture(ctx, clientId)
+    const captureFailed = () => capture.boot().status === 'failed'
     ctx.add(Panel, {
       id: recorderTab.id,
       region: 'pane',
       list: () => [recorderTab],
       render: (host) => (
-        <RecorderPanel
-          clientId={clientId}
-          runtime={runtime}
-          captureFailed={captureFailed}
-          flushNow={capture.flushNow}
-          host={host}
-        />
+        <RecorderPanel clientId={clientId} captureFailed={captureFailed} flushNow={capture.flushNow} host={host} />
       ),
     })
     ctx.add(OpaqueNoteCard.toInternal(NoteCard), {
       origins: [ctx.id],
-      render: (props) => <RecordingCard note={props.note} session={props.session} runtime={runtime} />,
+      render: (props) => <RecordingCard note={props.note} session={props.session} />,
     })
     const render = recordingToolCard(OpaqueUi.toInternal(ctx.ui))
     RECORDING_TOOLS.forEach((name) => ctx.add(ToolRegistry, {name, render}))
