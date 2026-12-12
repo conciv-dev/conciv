@@ -8,8 +8,16 @@ describe('untrusted socket', () => {
     untrusted,
     mcpAgent,
   }) => {
-    const about = {href: 'http://localhost:5173/about', title: 'About us'}
-    const pricing = {href: 'http://localhost:5173/pricing', title: 'Pricing'}
+    const about = {
+      href: 'http://localhost:5173/about',
+      title: 'About us',
+      tab: `tab_${crypto.randomUUID()}`,
+    }
+    const pricing = {
+      href: 'http://localhost:5173/pricing',
+      title: 'Pricing',
+      tab: `tab_${crypto.randomUUID()}`,
+    }
     const engine = await createEngine()
     const agent = await mcpAgent(engine)
     const listedTabs = async (args: {tab?: unknown}) =>

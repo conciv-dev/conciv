@@ -79,7 +79,12 @@ export default Plugin.define({
               kind: 'page-queue',
               sessionID: tool.sessionId,
               queueId: tool.id,
-              caller: {origin: tool.origin, client: tool.client, clientSession: tool.clientSession},
+              caller: {
+                origin: tool.origin,
+                client: tool.client,
+                clientSession: tool.clientSession,
+                browserTabId: tool.browserTabId,
+              },
             },
             metadata: {toolCallId: tool.id, origin: tool.origin},
             run: () => finished.promise,

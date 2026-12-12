@@ -25,6 +25,7 @@ export const Caller: Schema.Codec<ToolCaller, unknown> = Schema.Struct({
   origin: Schema.Literals(['chat', 'mcp', 'hub']),
   client: Schema.NullOr(Schema.String),
   clientSession: Schema.NullOr(Schema.String).pipe(Schema.withDecodingDefaultKey(Effect.succeed(null))),
+  browserTabId: Schema.NullOr(Schema.String).pipe(Schema.withDecodingDefaultKey(Effect.succeed(null))),
 })
 export type Caller = ToolCaller
 

@@ -65,6 +65,7 @@ export interface Snapshot {
     readonly origin: Tool.Origin
     readonly client: string | null
     readonly clientSession: string | null
+    readonly browserTabId: string | null
     readonly progress?: (update: Tool.Metadata) => Effect.Effect<void>
     readonly permission: Tool.CallPermission
     readonly cancel?: Effect.Effect<void>
@@ -286,6 +287,7 @@ export const layer = Layer.effect(
                 origin: input.origin,
                 client: input.client,
                 clientSession: input.clientSession,
+                browserTabId: input.browserTabId,
                 progress: input.progress ?? (() => Effect.void),
                 permission: input.permission,
                 cancel: input.cancel,

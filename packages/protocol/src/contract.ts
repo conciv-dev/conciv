@@ -24,6 +24,7 @@ import {INIT_HARNESS_IDS} from '@conciv/types/harness-types'
 import {engineContractErrors, errorStatuses} from './errors.js'
 import {DraftRowSchema, MarkerRowSchema, SessionHitSchema, SessionMetaSchema} from './rows.js'
 import {
+  BrowserTabId,
   BrowserTabOpen,
   BrowserTabList,
   BrowserTabsChange,
@@ -236,6 +237,7 @@ export const SOCKET_PAGE_TITLE_MAX_LENGTH = 256
 export const SocketPageSchema = z.object({
   href: z.url({protocol: /^https?$/}).max(SOCKET_PAGE_HREF_MAX_LENGTH),
   title: z.string().max(SOCKET_PAGE_TITLE_MAX_LENGTH),
+  tab: BrowserTabId,
 })
 
 export type SocketPage = z.infer<typeof SocketPageSchema>

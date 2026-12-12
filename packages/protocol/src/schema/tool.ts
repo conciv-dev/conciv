@@ -13,7 +13,12 @@ export type CallId = typeof CallId.Type
 
 export type Origin = 'hub' | 'mcp' | 'chat'
 
-export type Caller = {readonly origin: Origin; readonly client: string | null; readonly clientSession: string | null}
+export type Caller = {
+  readonly origin: Origin
+  readonly client: string | null
+  readonly clientSession: string | null
+  readonly browserTabId: string | null
+}
 
 export interface Context {
   readonly sessionId: Session.Id
@@ -23,6 +28,8 @@ export interface Context {
   readonly origin: Origin
   readonly client: string | null
   readonly clientSession: string | null
+  /** @remarks The browser tab the hub call named, the default tab of an `inTab` tool. */
+  readonly browserTabId: string | null
   readonly progress: (update: Metadata) => Effect.Effect<void>
   readonly permission: CallPermission
   readonly cancel?: Effect.Effect<void>
