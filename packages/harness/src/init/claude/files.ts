@@ -46,7 +46,7 @@ function pluginManifest(): string {
 }
 
 const SKILL_DESCRIPTION =
-  'Use for anything about the running app in the browser. Why a page looks or behaves wrong, which React component rendered an element and its source line, live props and state, stale or cached data, elements that cannot be clicked, console errors, re-renders, and the Vite module graph.'
+  'Use for anything about the running app in the browser: checking what a change did, logging in, typing and clicking in the app, why a page looks or behaves wrong, which React component rendered an element and its source line, live props and state, stale or cached data, console errors, re-renders, and the Vite module graph.'
 
 function skillFile(): string {
   return [

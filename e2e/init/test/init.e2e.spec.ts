@@ -110,17 +110,24 @@ test.describe('conciv init on a real project', () => {
       )
       expect(output).toContain('Wrote the conciv section to AGENTS.md')
       const agentsMd = readFileSync(join(project, 'AGENTS.md'), 'utf8')
-      expect(agentsMd).toContain(
-        'For anything about the running app, use the `conciv` MCP tools: `list_tabs`, then `discover_tools` and `execute_typescript` with that tab.',
-      )
-      expect(agentsMd.indexOf('`conciv` MCP tools')).toBeLessThan(agentsMd.indexOf('conciv tools page'))
       expect(output).toContain('Installing the conciv claude plugin')
       expect(output).toContain('claude plugin install conciv-connect@conciv --scope local')
       expect(
         JSON.parse(readFileSync(join(project, '.conciv/claude-connect/.claude-plugin/marketplace.json'), 'utf8')),
       ).toMatchObject({name: 'conciv', plugins: [{name: 'conciv-connect'}]})
       expect(existsSync(join(project, '.conciv/claude-connect/conciv-connect/.mcp.json'))).toBe(false)
-      expect(existsSync(join(project, '.conciv/claude-connect/conciv-connect/skills/conciv/SKILL.md'))).toBe(true)
+      const skill = readFileSync(join(project, '.conciv/claude-connect/conciv-connect/skills/conciv/SKILL.md'), 'utf8')
+      for (const taught of [agentsMd, skill]) {
+        expect(taught).toContain('1. Call `list_tabs` (CLI: `.conciv/bin/conciv tools tabs`).')
+        expect(taught).toContain('With no tab listed, the answer has a sign-in link.')
+        expect(taught).toContain("do everything in that page with conciv, the app's own login included")
+        expect(taught).toContain(
+          '`return await external_page_snapshot({})`, or `.conciv/bin/conciv tools page snapshot`',
+        )
+        expect(taught).toContain('`page_fill_form`')
+        expect(taught).toContain('`page_eval` runs code in the page. It is the last resort')
+        expect(taught).not.toMatch(/getComputedStyle|elementFromPoint|on `window`|only when the `conciv` MCP server/)
+      }
     },
   )
 
