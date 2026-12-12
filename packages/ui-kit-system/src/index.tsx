@@ -27,24 +27,7 @@ export {ConfirmDialog} from './confirm-dialog.js'
 export {Progress} from './progress.js'
 export {Loader, type LoaderSize} from './loader.js'
 export {Tooltip} from './tooltip.js'
-export {TooltipGroup, type TooltipGroupProps} from './tooltip-group.js'
-export {
-  CLIP_REVEAL,
-  createClipReveal,
-  revealTriggerProps,
-  TruncatedText,
-  TruncatedTextGroup,
-  type ClipReveal,
-  type TruncatedTextGroupProps,
-  type TruncatedTextProps,
-  type TruncatedTextSide,
-} from './truncated-text.js'
-export {
-  TooltipIconButton,
-  TooltipIconButtonSlot,
-  type TooltipIconButtonProps,
-  type TooltipIconButtonSlotProps,
-} from './tooltip-icon-button.js'
+export {createClipCheck, TruncatedText, type ClipCheck, type TruncatedTextProps} from './truncated-text.js'
 export {Highlight} from './highlight.js'
 export {useFormatHotkey, useHotkeys} from './hotkeys.js'
 export {Kbd} from './kbd.js'
@@ -95,7 +78,7 @@ export {VirtualJsonTree, type VirtualJsonTreeProps} from './virtual-json-tree.js
 export {VirtualList, type VirtualListProps} from './virtual-list.js'
 export {createResizable, type Grow} from './resize.js'
 export {readStorage, writeStorage} from './storage.js'
-export {prefersReducedMotion} from './motion.js'
+export {prefersReducedMotion, springEasing, type Point} from './motion.js'
 export {TOKENS, type TokenDefinition} from './tokens.js'
 export {DERIVED_TOKENS} from './derived-tokens.js'
 export {

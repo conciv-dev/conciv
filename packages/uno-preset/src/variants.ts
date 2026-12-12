@@ -39,6 +39,7 @@ export const litRuler: VariantObject = {
 }
 
 const SVG = 'svg:'
+const ICON = 'icon:'
 
 export const deviceVariants: VariantObject[] = [
   mediaVariant('touch', '(hover: none)'),
@@ -49,6 +50,13 @@ export const deviceVariants: VariantObject[] = [
     match: (matcher) =>
       matcher.startsWith(SVG)
         ? {matcher: matcher.slice(SVG.length), selector: (selector) => `${selector} svg`}
+        : undefined,
+  },
+  {
+    name: 'icon',
+    match: (matcher) =>
+      matcher.startsWith(ICON)
+        ? {matcher: matcher.slice(ICON.length), selector: (selector) => `:where(${selector} svg)`}
         : undefined,
   },
 ]
@@ -82,6 +90,7 @@ export const dataStates = {
   dragging: 'dragging',
   recording: 'recording',
   shown: 'shown',
+  placed: 'placed',
   hover: 'hover',
   scrolling: 'scrolling',
   overlap: 'overlap',

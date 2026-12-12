@@ -1,13 +1,6 @@
 import {getRouteApi, linkOptions, useCanGoBack, useMatch, useMatchRoute, useRouter} from '@tanstack/solid-router'
 import {useQuery} from '@conciv/client'
-import {
-  Button,
-  ButtonLabel,
-  Popover,
-  TooltipIconButton,
-  TooltipIconButtonSlot,
-  buttonClass,
-} from '@conciv/ui-kit-system'
+import {Button, ButtonLabel, Popover, Tooltip, buttonClass} from '@conciv/ui-kit-system'
 import SlidersHorizontal from 'lucide-solid/icons/sliders-horizontal'
 import MessagesSquare from 'lucide-solid/icons/messages-square'
 import ArrowLeft from 'lucide-solid/icons/arrow-left'
@@ -42,10 +35,13 @@ const sessionRoute = getRouteApi('/panel/_authed/$sessionId')
 const BAR_MOVABLE = 'touch-none cursor-grab active:cursor-grabbing'
 const LIGHTS = 'flex items-center gap-2'
 const LIGHT =
-  'relative before:content-empty before:absolute before:-inset-1.25 !size-3.5 shrink-0 !p-0 border-0 !rounded-chat-pill cursor-pointer focus-ring trans-color-bg hover:opacity-80'
-const ROW_BUTTON = 'titlebar-button'
+  'relative before:content-empty before:absolute before:-inset-1.25 size-3.5 shrink-0 p-0 border-0 rounded-chat-pill cursor-pointer focus-ring hover:opacity-80'
+const ROW_BUTTON = 'focus-ring rounded-chat-surface-md titlebar-button'
 const ROW_ICON = 'icon-line block'
 const PRESSED = 'aria-expanded:bg-active aria-expanded:color-base'
+const CLOSE_LIGHT = `${LIGHT} trans-press press-scale bg-error`
+const POP_OUT_LIGHT = `${LIGHT} trans-press press-scale bg-warning`
+const OPTIONS_BUTTON = `${ROW_BUTTON} ${PRESSED}`
 const CURRENT = 'aria-current:bg-active aria-current:color-base'
 const RAIL_MENU_CONTENT = 'p-2 w-72 optical-inset-1.25 cursor-auto'
 const RAIL_MENU_CONTENT_STYLE = {
@@ -127,40 +123,27 @@ function TrafficLights(props: {popOut: ReturnType<typeof usePopOut>}): JSX.Eleme
         <span {...fadeProps({class: LIGHTS})}>
           <Show
             when={settings.surface !== 'dock'}
-            fallback={<span class={`${LIGHT} !bg-error opacity-40`} aria-hidden="true" />}
+            fallback={<span class={`${LIGHT} trans-color-bg bg-error opacity-40`} aria-hidden="true" />}
           >
-            <TooltipIconButton
-              tooltip="Close chat"
-              side="bottom"
-              class={`${LIGHT} !bg-error`}
-              onClick={() => panelChrome.close()}
-            />
+            <Tooltip.Root positioning={{placement: 'bottom'}}>
+              <Tooltip.Trigger class={CLOSE_LIGHT} aria-label="Close chat" onClick={() => panelChrome.close()} />
+              <Tooltip.Content>Close chat</Tooltip.Content>
+            </Tooltip.Root>
           </Show>
-          <TooltipIconButtonSlot tooltip="Pop out" side="bottom" class={`${LIGHT} !bg-warning`}>
-            {(triggerProps) => <Link {...props.popOut.link()} {...triggerProps({onClick: props.popOut.click})} />}
-          </TooltipIconButtonSlot>
+          <Tooltip.Root positioning={{placement: 'bottom'}}>
+            <Tooltip.Trigger
+              asChild={(triggerProps) => (
+                <Link
+                  {...props.popOut.link()}
+                  {...triggerProps({onClick: props.popOut.click})}
+                  class={POP_OUT_LIGHT}
+                  aria-label="Pop out"
+                />
+              )}
+            />
+            <Tooltip.Content>Pop out</Tooltip.Content>
+          </Tooltip.Root>
         </span>
-      )}
-    />
-  )
-}
-
-function BackButton(props: {ref: (element: HTMLButtonElement) => void}): JSX.Element {
-  const router = useRouter()
-  const canGoBack = useCanGoBack()
-  return (
-    <TitleBar.Fade
-      asChild={(fadeProps) => (
-        <TooltipIconButton
-          {...fadeProps({class: ROW_BUTTON})}
-          ref={props.ref}
-          tooltip="Back"
-          side="bottom"
-          disabled={!canGoBack()}
-          onClick={() => router.history.back()}
-        >
-          <ArrowLeft class={ROW_ICON} strokeWidth={1.75} aria-hidden="true" />
-        </TooltipIconButton>
       )}
     />
   )
@@ -195,6 +178,7 @@ export function SessionHeader(props: {views: readonly StatusBarView[]}): JSX.Ele
   const params = sessionRoute.useParams()
   const appData = useAppData()
   const router = useRouter()
+  const canGoBack = useCanGoBack()
   const pane = usePane()
   const announce = useAnnounce()
   const sessionMenu = useSessionMenu(() => params().sessionId)
@@ -239,10 +223,29 @@ export function SessionHeader(props: {views: readonly StatusBarView[]}): JSX.Ele
     >
       <TitleBar.Start>
         <TrafficLights popOut={popOut} />
-        <BackButton
-          ref={(element) => {
-            backButton = element
-          }}
+        <TitleBar.Fade
+          asChild={(fadeProps) => (
+            <Tooltip.Root positioning={{placement: 'bottom'}}>
+              <Tooltip.Trigger
+                {...fadeProps({class: ROW_BUTTON})}
+                asChild={(triggerProps) => (
+                  <Button
+                    {...triggerProps({onClick: () => router.history.back()})}
+                    ref={(element) => {
+                      backButton = element
+                    }}
+                    variant="ghost"
+                    size="none"
+                    aria-label="Back"
+                    disabled={!canGoBack()}
+                  >
+                    <ArrowLeft class={ROW_ICON} strokeWidth={1.75} aria-hidden="true" />
+                  </Button>
+                )}
+              />
+              <Tooltip.Content>Back</Tooltip.Content>
+            </Tooltip.Root>
+          )}
         />
       </TitleBar.Start>
       <TitleBar.Center>
@@ -263,14 +266,22 @@ export function SessionHeader(props: {views: readonly StatusBarView[]}): JSX.Ele
       <TitleBar.End>
         <TitleBar.Fade
           asChild={(fadeProps) => (
-            <TooltipIconButton
-              {...fadeProps({class: ROW_BUTTON})}
-              tooltip="New session"
-              side="bottom"
-              onClick={() => void newSession()}
-            >
-              <Plus class={ROW_ICON} strokeWidth={1.75} aria-hidden="true" />
-            </TooltipIconButton>
+            <Tooltip.Root positioning={{placement: 'bottom'}}>
+              <Tooltip.Trigger
+                {...fadeProps({class: ROW_BUTTON})}
+                asChild={(triggerProps) => (
+                  <Button
+                    {...triggerProps({onClick: () => void newSession()})}
+                    variant="ghost"
+                    size="none"
+                    aria-label="New session"
+                  >
+                    <Plus class={ROW_ICON} strokeWidth={1.75} aria-hidden="true" />
+                  </Button>
+                )}
+              />
+              <Tooltip.Content>New session</Tooltip.Content>
+            </Tooltip.Root>
           )}
         />
         <Popover.Root
@@ -285,28 +296,28 @@ export function SessionHeader(props: {views: readonly StatusBarView[]}): JSX.Ele
           </Show>
           <TitleBar.Fade
             asChild={(fadeProps) => (
-              <TooltipIconButtonSlot
-                id={optionsId}
-                tooltip="Session options"
-                side="bottom"
-                class={`${ROW_BUTTON} ${PRESSED}`}
-              >
-                {(triggerProps) => (
-                  <Popover.Trigger
-                    asChild={(popoverProps) => (
-                      <Button
-                        {...triggerProps(popoverProps(fadeProps({})))}
-                        variant="plain"
-                        size="none"
-                        aria-describedby={sessionDescriptionId}
-                        aria-busy={pane.isRefreshing()}
-                      >
-                        <MessagesSquare class={ROW_ICON} strokeWidth={1.75} aria-hidden="true" />
-                      </Button>
-                    )}
-                  />
-                )}
-              </TooltipIconButtonSlot>
+              <Tooltip.Root ids={{trigger: optionsId}} positioning={{placement: 'bottom'}}>
+                <Tooltip.Trigger
+                  class={OPTIONS_BUTTON}
+                  aria-label="Session options"
+                  asChild={(triggerProps) => (
+                    <Popover.Trigger
+                      asChild={(popoverProps) => (
+                        <Button
+                          {...triggerProps(popoverProps(fadeProps({})))}
+                          variant="ghost"
+                          size="none"
+                          aria-describedby={sessionDescriptionId}
+                          aria-busy={pane.isRefreshing()}
+                        >
+                          <MessagesSquare class={ROW_ICON} strokeWidth={1.75} aria-hidden="true" />
+                        </Button>
+                      )}
+                    />
+                  )}
+                />
+                <Tooltip.Content>Session options</Tooltip.Content>
+              </Tooltip.Root>
             )}
           />
           <span id={sessionDescriptionId} hidden>

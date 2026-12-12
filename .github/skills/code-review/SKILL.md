@@ -106,8 +106,8 @@ already enforced by a tool (formatting, lint autofix) is not review material.
 - Views are presentation: cross-cutting state and side effects live in one context model
   (`createXModel` + `XProvider` + `useX`), not threaded through props.
 - Reach for Ark UI primitives before hand-rolling menus, popovers, listboxes, tooltips, collapsibles.
-  Icon-only buttons use `TooltipIconButton`, text buttons use `Button` (both from
-  `packages/ui-kit-system`). Do not override Ark's `[hidden]`/visibility contract with CSS.
+  Icon-only buttons are `Tooltip.Root` > `Tooltip.Trigger asChild` on `Button`, text buttons use `Button` (both
+  from `packages/ui-kit-system`). Do not override Ark's `[hidden]`/visibility contract with CSS.
 
 ## React (`apps/site` only)
 

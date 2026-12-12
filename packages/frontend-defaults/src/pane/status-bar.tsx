@@ -1,5 +1,5 @@
 import {Show, createEffect, createMemo, mergeProps, untrack, type ComponentProps, type JSX} from 'solid-js'
-import {ScrollArea, TabsPrimitive as Tabs, TruncatedText} from '@conciv/ui-kit-system'
+import {ScrollArea, TabsPrimitive as Tabs, Tooltip, TruncatedText} from '@conciv/ui-kit-system'
 import type {IconName} from '@conciv/frontend-plugin-api'
 import {Icon, type SessionStatus, type SessionStatusKind} from '@conciv/ui-kit-chat'
 import {viewTabId, viewTabPanelId} from '@internal/frontend-app-api/lib/view-tab-ids'
@@ -124,12 +124,19 @@ export function StatusBar(props: StatusBarProps): JSX.Element {
     <div class={BAR} role="toolbar" aria-label="Session status">
       <Show when={chipStatus(props.status)}>
         {(chip) => (
-          <span class={`${CHIP_BASE} ${CHIP[chip().kind]}`} role="status" title={chip().reason}>
-            <Show when={chip().kind === 'running'}>
-              <span class={CHIP_DOT} aria-hidden="true" />
-            </Show>
-            <span class={CAP}>{chip().label}</span>
-          </span>
+          <Tooltip.Root disabled={chip().reason === undefined}>
+            <Tooltip.Trigger
+              asChild={(triggerProps) => (
+                <span {...triggerProps()} class={`${CHIP_BASE} ${CHIP[chip().kind]}`} role="status">
+                  <Show when={chip().kind === 'running'}>
+                    <span class={CHIP_DOT} aria-hidden="true" />
+                  </Show>
+                  <span class={CAP}>{chip().label}</span>
+                </span>
+              )}
+            />
+            <Tooltip.Content>{chip().reason}</Tooltip.Content>
+          </Tooltip.Root>
         )}
       </Show>
       <span class={CELL}>

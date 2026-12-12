@@ -67,40 +67,6 @@ function pickTriggerClass(variant: CardVariant, flush: boolean): string {
   return flush ? TRIGGER_FLUSH : TRIGGER
 }
 
-function CardTrigger(props: {
-  tooltip: string | undefined
-  flush: boolean
-  variant: CardVariant
-  header: JSX.Element
-}): JSX.Element {
-  const triggerClass = () => pickTriggerClass(props.variant, props.flush)
-  return (
-    <Show
-      when={props.tooltip}
-      fallback={
-        <Collapsible.Trigger class={triggerClass()}>
-          <TriggerBody header={props.header} />
-        </Collapsible.Trigger>
-      }
-    >
-      {(tooltip) => (
-        <Tooltip.Root openDelay={400} unmountOnExit lazyMount>
-          <Collapsible.Trigger
-            asChild={(triggerProps) => (
-              <Tooltip.Trigger {...triggerProps()} class={triggerClass()}>
-                <TriggerBody header={props.header} />
-              </Tooltip.Trigger>
-            )}
-          />
-          <Tooltip.Positioner>
-            <Tooltip.Content>{tooltip()}</Tooltip.Content>
-          </Tooltip.Positioner>
-        </Tooltip.Root>
-      )}
-    </Show>
-  )
-}
-
 export function CollapsibleCard(
   props: CollapsibleCardProps & {header: JSX.Element; children?: JSX.Element},
 ): JSX.Element {
@@ -130,7 +96,27 @@ export function CollapsibleCard(
       onOpenChange={(details) => handleOpenChange(details.open)}
     >
       <CardFrame variant={variant()} class={local.class} ref={(el) => (cardEl = el)}>
-        <CardTrigger tooltip={local.tooltip} flush={flush()} variant={variant()} header={local.header} />
+        <Show
+          when={local.tooltip}
+          fallback={
+            <Collapsible.Trigger class={pickTriggerClass(variant(), flush())}>
+              <TriggerBody header={local.header} />
+            </Collapsible.Trigger>
+          }
+        >
+          {(tooltip) => (
+            <Tooltip.Root openDelay={400} unmountOnExit lazyMount>
+              <Collapsible.Trigger
+                asChild={(triggerProps) => (
+                  <Tooltip.Trigger {...triggerProps()} class={pickTriggerClass(variant(), flush())}>
+                    <TriggerBody header={local.header} />
+                  </Tooltip.Trigger>
+                )}
+              />
+              <Tooltip.Content>{tooltip()}</Tooltip.Content>
+            </Tooltip.Root>
+          )}
+        </Show>
         <Collapsible.Content>
           <div class={pickBodyClass(variant(), flush())}>{local.children}</div>
         </Collapsible.Content>

@@ -1,5 +1,7 @@
 import type {StaticShortcutMap, VariantObject} from 'unocss'
 
+const TOOLTIP_GLIDE = '320ms_var(--tooltip-glide-ease)'
+
 function selectorVariant(name: string, suffix: string): VariantObject {
   const prefix = `${name}:`
   return {
@@ -62,6 +64,27 @@ export const controls = {
   'ring-danger': 'ring-3 ring-error-soft',
   'kbd-face': 'color-muted bg-active [box-shadow:inset_0_-1px_0_var(--chat-fill-strong)]',
   'shadow-tooltip': 'shadow-sm',
+  'tooltip-arrow': '[--arrow-size:8px] [--arrow-background:var(--chat-surface)] *:rounded-xs',
+  'tooltip-box': [
+    'relative flex items-center rounded-lg bg-base color-base pad-optical-2 shadow-tooltip origin-trigger',
+    'text-chat-base font-chat font-medium leading-tight tracking-chat-tight',
+    'tooltip-size tooltip-lean focus-visible:outline-none',
+  ],
+  'tooltip-glide': [
+    `[transition:transform_${TOOLTIP_GLIDE}]`,
+    `[&_[data-part=content]]:[transition:width_${TOOLTIP_GLIDE},height_${TOOLTIP_GLIDE}]`,
+    `[&_[data-part=arrow]]:[transition:left_${TOOLTIP_GLIDE},top_${TOOLTIP_GLIDE}]`,
+  ],
+  'tooltip-size': 'box-content w-[var(--tooltip-width)] h-[var(--tooltip-height)]',
+  'tooltip-lean': '[rotate:var(--tooltip-lean)]',
+  'tooltip-fuse': [
+    'fixed top-0 left-0 invisible data-placed:visible [transform:translate3d(var(--x),var(--y),0)]',
+    'w-[var(--reference-width)] h-0.5 px-1',
+    'data-vertical:(w-0.5 h-[var(--reference-height)] px-0 py-1)',
+    '*:(block size-full rounded-full bg-primary origin-top-left)',
+  ],
+  'tooltip-layer': 'flex shrink-0 items-center justify-center',
+  'origin-trigger': 'origin-[var(--transform-origin)]',
   'max-w-viewport': 'max-w-[calc(100vw-2rem)]',
   'max-h-viewport': 'max-h-[calc(100dvh-2rem)]',
   'max-h-viewport-loose': 'max-h-[calc(100dvh-8rem)]',

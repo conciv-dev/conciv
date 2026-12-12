@@ -10,7 +10,7 @@ import Presentation from 'lucide-solid/icons/presentation'
 import RotateCw from 'lucide-solid/icons/rotate-cw'
 import SquarePen from 'lucide-solid/icons/square-pen'
 import SquareTerminal from 'lucide-solid/icons/square-terminal'
-import {Switch, TooltipIconButton} from '@conciv/ui-kit-system'
+import {Button, Switch, Tooltip} from '@conciv/ui-kit-system'
 import {ComposerActions, ComposerActionsHost} from './composer-actions.js'
 
 const meta: Meta = {title: 'ui-kit-chat/primitives/ComposerActions'}
@@ -155,9 +155,22 @@ function LaunchAction(props: {onAction: (label: string) => void; optionsUnavaila
   return (
     <ComposerActions.Action priority={10}>
       <ComposerActions.Inline>
-        <TooltipIconButton tooltip={LAUNCH_LABEL} class="size-8.5" onClick={() => props.onAction(LAUNCH_LABEL)}>
-          <SquareTerminal class="size-5 block" aria-hidden="true" />
-        </TooltipIconButton>
+        <Tooltip.Root>
+          <Tooltip.Trigger
+            asChild={(triggerProps) => (
+              <Button
+                {...triggerProps({onClick: () => props.onAction(LAUNCH_LABEL)})}
+                variant="ghost"
+                size="none"
+                class="focus-ring rounded-chat-surface-md size-8.5"
+                aria-label={LAUNCH_LABEL}
+              >
+                <SquareTerminal class="size-5 block" aria-hidden="true" />
+              </Button>
+            )}
+          />
+          <Tooltip.Content>{LAUNCH_LABEL}</Tooltip.Content>
+        </Tooltip.Root>
       </ComposerActions.Inline>
       <Show
         when={props.optionsUnavailable === true}

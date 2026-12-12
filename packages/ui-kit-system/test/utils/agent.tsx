@@ -10,16 +10,7 @@ import {
   useMachine,
   type ObservedChange,
 } from '../../src/agent.js'
-import {
-  Button,
-  createListCollection,
-  Empty,
-  EnvironmentProvider,
-  Select,
-  Slider,
-  Tooltip,
-  TooltipIconButton,
-} from '../../src/index.js'
+import {Button, createListCollection, Empty, EnvironmentProvider, Select, Slider, Tooltip} from '../../src/index.js'
 
 export type ChangeDetails = Parameters<NonNullable<ComponentProps<typeof Select.Root>['onValueChange']>>[1]
 
@@ -205,10 +196,35 @@ export function EmptyLogs(props: {onPress: (heard: string) => void}) {
   )
 }
 
+export function CopyForm(props: {onCopy: () => void; onSubmit: () => void}) {
+  return (
+    <form
+      onSubmit={(event) => {
+        event.preventDefault()
+        props.onSubmit()
+      }}
+    >
+      <Tooltip.Root>
+        <Tooltip.Trigger
+          asChild={(triggerProps) => (
+            <Button {...triggerProps({onClick: () => props.onCopy()})} type="submit" aria-label="Copy" />
+          )}
+        />
+        <Tooltip.Content>Copy</Tooltip.Content>
+      </Tooltip.Root>
+    </form>
+  )
+}
+
+const CLIPBOARD_ACTIONS = [
+  {label: 'Copy', key: 'C'},
+  {label: 'Paste', key: 'P'},
+]
+
 export function ClipboardToolbar() {
   const [shown, setShown] = createSignal(true)
   return (
-    <Tooltip.Group>
+    <Tooltip.Provider>
       <div
         onKeyDown={(event) => {
           if (event.key === 'Delete') setShown(false)
@@ -216,10 +232,22 @@ export function ClipboardToolbar() {
       >
         <p>Clipboard</p>
         <Show when={shown()} fallback={<p>Toolbar removed</p>}>
-          <TooltipIconButton tooltip="Copy">C</TooltipIconButton>
-          <TooltipIconButton tooltip="Paste">P</TooltipIconButton>
+          <For each={CLIPBOARD_ACTIONS}>
+            {(action) => (
+              <Tooltip.Root>
+                <Tooltip.Trigger
+                  asChild={(triggerProps) => (
+                    <Button {...triggerProps()} variant="ghost" size="icon" aria-label={action.label}>
+                      {action.key}
+                    </Button>
+                  )}
+                />
+                <Tooltip.Content>{action.label}</Tooltip.Content>
+              </Tooltip.Root>
+            )}
+          </For>
         </Show>
       </div>
-    </Tooltip.Group>
+    </Tooltip.Provider>
   )
 }

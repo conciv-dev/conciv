@@ -6,13 +6,13 @@ import SquarePen from 'lucide-solid/icons/square-pen'
 import {GrabPicker} from '@conciv/frontend-plugin-api/grab'
 import {usePluginHost} from '@internal/frontend-app-api/plugin/host'
 import {useReportFailure} from '../shell/notice-context.js'
-import {Menu, TooltipIconButtonSlot} from '@conciv/ui-kit-system'
+import {buttonClass, Menu, Tooltip} from '@conciv/ui-kit-system'
 import Plug from 'lucide-solid/icons/plug'
 import {useHubConnections} from './hub-connections.js'
 
 const MENU_LABEL = 'Connect agents'
 
-function ConnectAgentsMenu(props: {class: string}): JSX.Element {
+function ConnectAgentsMenu(): JSX.Element {
   const hub = useHubConnections()
   const triggerId = createUniqueId()
   return (
@@ -20,17 +20,22 @@ function ConnectAgentsMenu(props: {class: string}): JSX.Element {
       <Action.Action priority={10}>
         <Action.Inline>
           <Menu.Root ids={{trigger: triggerId}}>
-            <TooltipIconButtonSlot id={triggerId} tooltip={MENU_LABEL} class={props.class}>
-              {(triggerProps) => (
-                <Menu.Trigger
-                  asChild={(menuProps) => (
-                    <button {...triggerProps(menuProps())} aria-busy={hub.connecting().length > 0}>
-                      <Plug class="size-5 block" aria-hidden="true" />
-                    </button>
-                  )}
-                />
-              )}
-            </TooltipIconButtonSlot>
+            <Tooltip.Root ids={{trigger: triggerId}}>
+              <Tooltip.Trigger
+                class={buttonClass({variant: 'ghost', size: 'icon'})}
+                aria-label={MENU_LABEL}
+                asChild={(triggerProps) => (
+                  <Menu.Trigger
+                    asChild={(menuProps) => (
+                      <button {...triggerProps(menuProps())} aria-busy={hub.connecting().length > 0}>
+                        <Plug class="size-5 block" aria-hidden="true" />
+                      </button>
+                    )}
+                  />
+                )}
+              />
+              <Tooltip.Content>{MENU_LABEL}</Tooltip.Content>
+            </Tooltip.Root>
             <Menu.Positioner>
               <Menu.Content aria-label={MENU_LABEL}>
                 <For each={hub.installs()}>
@@ -65,11 +70,8 @@ function ConnectAgentsMenu(props: {class: string}): JSX.Element {
   )
 }
 
-const ACT =
-  'size-8 rounded-chat-pill border-none bg-transparent color-muted cursor-pointer shrink-0 inline-flex items-center justify-center trans-color-bg hover:color-base hover:bg-active'
-
-function busyClass(busy: boolean): string {
-  return busy ? `${ACT} opacity-60 cursor-progress` : ACT
+function busyClass(busy: boolean): string | undefined {
+  return busy ? 'opacity-60 cursor-progress' : undefined
 }
 
 export function ComposerActions(props: {
@@ -111,7 +113,7 @@ export function ComposerActions(props: {
       >
         <Crosshair class="size-5 block" />
       </Action.ActionButton>
-      <Action.ActionButton priority={30} tooltip="Start a new session" class={ACT} onClick={() => props.onNewSession()}>
+      <Action.ActionButton priority={30} tooltip="Start a new session" onClick={() => props.onNewSession()}>
         <SquarePen class="size-5 block" />
       </Action.ActionButton>
       <Action.ActionButton
@@ -123,7 +125,7 @@ export function ComposerActions(props: {
       >
         <FoldVertical class="size-5 block" />
       </Action.ActionButton>
-      <ConnectAgentsMenu class={ACT} />
+      <ConnectAgentsMenu />
     </>
   )
 }

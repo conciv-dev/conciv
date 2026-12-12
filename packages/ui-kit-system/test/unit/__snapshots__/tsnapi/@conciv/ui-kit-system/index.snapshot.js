@@ -14,8 +14,9 @@ export function ColorPicker(_) {}
 export function ComboboxSelect(_) {}
 export function ConfirmDialog(_) {}
 export function createClipboardCopy(_) {}
-export function createClipReveal() {}
+export function createClipCheck() {}
 export function createResizable(_) {}
+export function EnvironmentProvider(_) {}
 export function FieldShell(_) {}
 export function FormatNumber(_) {}
 export function HotkeyRecorder(_) {}
@@ -31,18 +32,14 @@ export function Presence(_) {}
 export function RadioCards(_) {}
 export function readStorage(_, _, _) {}
 export function RelativeTime(_) {}
-export function revealTriggerProps(_, _) {}
 export function skinClassName(_) {}
 export function skinDefinition(_) {}
+export function springEasing(_) {}
 export function StatusDot(_) {}
 export function TagsInput(_) {}
 export function TextArea(_) {}
 export function TextField(_) {}
-export function TooltipGroup(_) {}
-export function TooltipIconButton(_) {}
-export function TooltipIconButtonSlot(_) {}
 export function TruncatedText(_) {}
-export function TruncatedTextGroup(_) {}
 export function useDrawer(_) {}
 export function useFloatingPanel(_) {}
 export function usePopover(_) {}
@@ -59,7 +56,6 @@ export var Avatar /* const */
 export var buttonClass /* const */
 export var Callout /* const */
 export var CheckboxPrimitive /* const */
-export var CLIP_REVEAL /* const */
 export var Collapsible /* const */
 export var Combobox /* const */
 export var DEFAULT_SKIN_NAME /* const */
@@ -105,7 +101,6 @@ export var Tooltip /* const */
 // #region Other
 export { createListCollection }
 export { createToaster }
-export { EnvironmentProvider }
 export { FocusTrap }
 export { Highlight }
 export { Progress }

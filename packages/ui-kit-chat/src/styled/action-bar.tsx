@@ -6,7 +6,7 @@ import MoreHorizontal from 'lucide-solid/icons/ellipsis'
 import Pencil from 'lucide-solid/icons/pencil'
 import RefreshCw from 'lucide-solid/icons/refresh-cw'
 import TriangleAlert from 'lucide-solid/icons/triangle-alert'
-import {Swap, Tooltip, TooltipIconButton, TooltipIconButtonSlot, type ClipboardCopyStatus} from '@conciv/ui-kit-system'
+import {Button, buttonClass, Swap, Tooltip, type ClipboardCopyStatus} from '@conciv/ui-kit-system'
 import {ActionBar, useCopyStatus, useExportMarkdown} from '../primitives/action-bar/action-bar.js'
 import {ActionBarMore} from '../primitives/action-bar-more/action-bar-more.js'
 import {FOCUS, HIGHLIGHT} from './classes.js'
@@ -15,6 +15,7 @@ const ICON = 14
 const MORE_LABEL = 'More message actions'
 
 const TRIGGER = `inline-flex items-center justify-center pad-optical-1.5 text-chat-xs leading-4 svg:icon-line rounded-chat-sm color-muted cursor-pointer transition-colors duration-140 ease-chat hover:color-base hover:bg-active data-open:bg-active ${FOCUS}`
+const ICON_BUTTON = buttonClass({variant: 'ghost', size: 'icon-xs'})
 const MENU = 'min-w-32 p-1.5 rounded-chat-md border border-base bg-base shadow-chat-lg anim-presence-in'
 const ITEM = `flex items-center pad-optical-2 text-chat-sm rounded-chat-sm cursor-pointer select-none color-muted hover:bg-active hover:color-base outline-none ${HIGHLIGHT}`
 
@@ -51,20 +52,6 @@ function CopySwap(): JSX.Element {
   )
 }
 
-function CopyButton(props: {buttonProps: JSX.ButtonHTMLAttributes<HTMLButtonElement>}): JSX.Element {
-  const status = useCopyStatus()
-  return (
-    <>
-      <TooltipIconButton {...props.buttonProps} tooltip={COPY_TOOLTIP[status()]} size="icon-xs">
-        <CopySwap />
-      </TooltipIconButton>
-      <span role="status" aria-live="polite" class="sr-only">
-        {COPY_MESSAGE[status()]}
-      </span>
-    </>
-  )
-}
-
 const AUTOHIDE_VISIBILITY =
   'transition-opacity duration-110 ease-chat motion-reduce:transition-none data-autohide:opacity-0 data-autohide:pointer-events-none data-autohide:data-active-true:opacity-100 data-autohide:data-active-true:pointer-events-auto data-autohide:focus-within:opacity-100 data-autohide:focus-within:pointer-events-auto'
 
@@ -90,11 +77,34 @@ export function AssistantActionBar(props: {
       aria-label="Message actions"
       class={ASSISTANT_BAR_CLASS}
     >
-      <Tooltip.Group>
-        <ActionBar.Copy render={(buttonProps) => <CopyButton buttonProps={buttonProps} />} />
-        <Show when={!props.readOnly}>
-          <TooltipIconButtonSlot id={refreshId} tooltip="Refresh" size="icon-xs" disabled={props.refreshDisabled}>
-            {(triggerProps) => (
+      <ActionBar.Copy
+        render={(buttonProps) => {
+          const status = useCopyStatus()
+          return (
+            <>
+              <Tooltip.Root>
+                <Tooltip.Trigger
+                  {...buttonProps}
+                  asChild={(triggerProps) => (
+                    <Button {...triggerProps()} variant="ghost" size="icon-xs" aria-label={COPY_TOOLTIP[status()]}>
+                      <CopySwap />
+                    </Button>
+                  )}
+                />
+                <Tooltip.Content>{COPY_TOOLTIP[status()]}</Tooltip.Content>
+              </Tooltip.Root>
+              <span role="status" aria-live="polite" class="sr-only">
+                {COPY_MESSAGE[status()]}
+              </span>
+            </>
+          )
+        }}
+      />
+      <Show when={!props.readOnly}>
+        <Tooltip.Root ids={{trigger: refreshId}} disabled={props.refreshDisabled}>
+          <Tooltip.Trigger
+            class={ICON_BUTTON}
+            asChild={(triggerProps) => (
               <ActionBar.Reload
                 id={refreshId}
                 aria-label="Refresh"
@@ -106,10 +116,14 @@ export function AssistantActionBar(props: {
                 )}
               />
             )}
-          </TooltipIconButtonSlot>
-          <ActionBarMore.Root ids={{trigger: moreId}}>
-            <TooltipIconButtonSlot id={moreId} tooltip={MORE_LABEL}>
-              {(triggerProps) => (
+          />
+          <Tooltip.Content>Refresh</Tooltip.Content>
+        </Tooltip.Root>
+        <ActionBarMore.Root ids={{trigger: moreId}}>
+          <Tooltip.Root ids={{trigger: moreId}}>
+            <Tooltip.Trigger
+              aria-label={MORE_LABEL}
+              asChild={(triggerProps) => (
                 <ActionBarMore.Trigger
                   asChild={(menuProps) => (
                     <button {...triggerProps(menuProps())} class={TRIGGER}>
@@ -118,13 +132,14 @@ export function AssistantActionBar(props: {
                   )}
                 />
               )}
-            </TooltipIconButtonSlot>
-            <ActionBarMore.Content class={MENU}>
-              <ExportMarkdownItem />
-            </ActionBarMore.Content>
-          </ActionBarMore.Root>
-        </Show>
-      </Tooltip.Group>
+            />
+            <Tooltip.Content>{MORE_LABEL}</Tooltip.Content>
+          </Tooltip.Root>
+          <ActionBarMore.Content class={MENU}>
+            <ExportMarkdownItem />
+          </ActionBarMore.Content>
+        </ActionBarMore.Root>
+      </Show>
     </ActionBar.Root>
   )
 }
@@ -140,18 +155,23 @@ export function UserActionBar(): JSX.Element {
       aria-label="Message actions"
       class={`flex flex-col pointer-events-auto items-end data-floating:bottom-0 data-floating:right-0 data-floating:absolute ${AUTOHIDE_VISIBILITY}`}
     >
-      <TooltipIconButtonSlot id={editId} tooltip="Edit" size="icon-xs">
-        {(triggerProps) => (
-          <ActionBar.Edit
-            id={editId}
-            render={(actionProps) => (
-              <button {...triggerProps(actionProps)}>
-                <Pencil size={ICON} />
-              </button>
-            )}
-          />
-        )}
-      </TooltipIconButtonSlot>
+      <Tooltip.Root ids={{trigger: editId}}>
+        <Tooltip.Trigger
+          class={ICON_BUTTON}
+          aria-label="Edit"
+          asChild={(triggerProps) => (
+            <ActionBar.Edit
+              id={editId}
+              render={(actionProps) => (
+                <button {...triggerProps(actionProps)}>
+                  <Pencil size={ICON} />
+                </button>
+              )}
+            />
+          )}
+        />
+        <Tooltip.Content>Edit</Tooltip.Content>
+      </Tooltip.Root>
     </ActionBar.Root>
   )
 }

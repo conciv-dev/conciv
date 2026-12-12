@@ -18,7 +18,15 @@ import * as zagSwitch from '@zag-js/switch'
 import {callHandler} from './call-handler.js'
 import {useMachine, type ChangeDetails} from './agent/use-machine.js'
 import {nativeFocusPart} from './native-focus.js'
-import {clamp, createFrameLoop, prefersReducedMotion, springSettled, springStep, type Spring} from './motion.js'
+import {
+  clamp,
+  createFrameLoop,
+  isSpringSettled,
+  prefersReducedMotion,
+  springStep,
+  type FrameTick,
+  type Spring,
+} from './motion.js'
 
 const ROOT =
   'inline-flex items-center gap-2 cursor-pointer select-none data-disabled:opacity-50 data-disabled:cursor-not-allowed'
@@ -97,21 +105,21 @@ function createSwitchMotion(): SwitchMotion {
     element.style.transform = `translateX(${offset}px) scale(${stretch * swell}, ${swell / stretch})`
   }
 
-  const settle = (element: HTMLElement): boolean => {
+  const settle = (element: HTMLElement): FrameTick => {
     motion.previous = undefined
     motion.position = {value: rest(), velocity: 0}
     motion.flow = resting()
     motion.swell = {value: motion.swellTarget, velocity: 0}
     if (motion.swellTarget === 1) element.style.removeProperty('transform')
     if (motion.swellTarget !== 1) paint({element, offset: 0, stretch: 1, swell: motion.swellTarget})
-    return false
+    return 'done'
   }
 
   const still = (target: number): boolean =>
     motion.drag === undefined &&
-    springSettled({spring: motion.position, target, precision: 0.01}) &&
-    springSettled({spring: motion.flow, target: 0, precision: 1}) &&
-    springSettled({spring: motion.swell, target: motion.swellTarget})
+    isSpringSettled({spring: motion.position, target, precision: 0.01}) &&
+    isSpringSettled({spring: motion.flow, target: 0, precision: 1}) &&
+    isSpringSettled({spring: motion.swell, target: motion.swellTarget})
 
   const advance = (options: {target: number; seconds: number}): void => {
     const {target, seconds} = options
@@ -125,9 +133,9 @@ function createSwitchMotion(): SwitchMotion {
     motion.swell = springStep({spring: motion.swell, target: motion.swellTarget, config: SWELL_SPRING, seconds})
   }
 
-  const tick = (seconds: number): boolean => {
+  const tick = (seconds: number): FrameTick => {
     const element = thumb()
-    if (!element?.isConnected) return false
+    if (!element?.isConnected) return 'done'
     const target = motion.drag ?? rest()
     advance({target, seconds})
     if (still(target)) return settle(element)
@@ -135,7 +143,7 @@ function createSwitchMotion(): SwitchMotion {
     const threshold = STRETCH_SPEED * (Math.max(1, max - min) / REFERENCE_TRAVEL)
     const stretch = 1 + Math.min(MAX_STRETCH, Math.abs(motion.flow.value) / threshold) * STRETCH_GAIN
     paint({element, offset: motion.position.value - rest(), stretch, swell: motion.swell.value})
-    return true
+    return 'next-frame'
   }
 
   const loop = createFrameLoop(tick)

@@ -11,9 +11,7 @@ import {
   RelativeTime,
   Switch,
   Tooltip,
-  TooltipIconButton,
   TruncatedText,
-  TruncatedTextGroup,
   VirtualList,
 } from '@conciv/ui-kit-system'
 import {Markdown} from '@conciv/ui-kit-chat'
@@ -34,9 +32,6 @@ import {useAnnounce, useAppData} from '../app/context.js'
 import {useHarnesses} from '../data/harness-meta.js'
 import {createResumeCopy} from './resume-copy.js'
 import {SessionPreview} from './session-preview.js'
-
-const ACT =
-  'inline-flex items-center justify-center size-7 shrink-0 border-0 rounded-chat-surface-sm bg-transparent color-muted cursor-pointer hover:bg-active hover:color-base aria-disabled:opacity-50 aria-disabled:cursor-not-allowed'
 
 const RUNNING_LABEL = 'running'
 
@@ -361,22 +356,44 @@ export function SessionSelector(props: {
               <Combobox.Context>
                 {(api) => (
                   <Presence present={api().inputValue !== ''} lazyMount unmountOnExit class="flex shrink-0">
-                    <TooltipIconButton
-                      tooltip="Clear search"
-                      class={ACT}
-                      onClick={() => {
-                        api().setInputValue('', 'clear-trigger')
-                        api().focus()
-                      }}
-                    >
-                      <X class="size-5 block" aria-hidden="true" />
-                    </TooltipIconButton>
+                    <Tooltip.Root>
+                      <Tooltip.Trigger
+                        asChild={(triggerProps) => (
+                          <Button
+                            {...triggerProps({
+                              onClick: () => {
+                                api().setInputValue('', 'clear-trigger')
+                                api().focus()
+                              },
+                            })}
+                            variant="ghost"
+                            size="icon-sm"
+                            aria-label="Clear search"
+                          >
+                            <X class="size-5 block" aria-hidden="true" />
+                          </Button>
+                        )}
+                      />
+                      <Tooltip.Content>Clear search</Tooltip.Content>
+                    </Tooltip.Root>
                   </Presence>
                 )}
               </Combobox.Context>
-              <TooltipIconButton tooltip="New session" class={ACT} onClick={() => props.onNewSession()}>
-                <Plus class="size-5 block" aria-hidden="true" />
-              </TooltipIconButton>
+              <Tooltip.Root>
+                <Tooltip.Trigger
+                  asChild={(triggerProps) => (
+                    <Button
+                      {...triggerProps({onClick: () => props.onNewSession()})}
+                      variant="ghost"
+                      size="icon-sm"
+                      aria-label="New session"
+                    >
+                      <Plus class="size-5 block" aria-hidden="true" />
+                    </Button>
+                  )}
+                />
+                <Tooltip.Content>New session</Tooltip.Content>
+              </Tooltip.Root>
             </div>
             <Switch.Root
               class="px-optical-inset min-h-11"
@@ -419,70 +436,68 @@ export function SessionSelector(props: {
           <Combobox.Context>
             {(api) => (
               <Show when={api().open}>
-                <TruncatedTextGroup>
-                  <VirtualList
-                    class="flex-1 min-h-0 overflow-y-auto overscroll-contain"
-                    rows={rows()}
-                    readSize={rowSize}
-                    readKey={rowKey}
-                    more={shown().hasNextPage}
-                    moreRowSize={MORE_ROW_SIZE}
-                    onReachMore={loadMore}
-                    onScroller={(scroll) => {
-                      scrollToRow = scroll
-                    }}
-                    moreRow={
-                      <Show
-                        when={shown().isFetchNextPageError}
-                        fallback={
-                          <div
-                            class="text-chat-sm leading-inherit color-faint px-optical-inset flex gap-2 min-h-11 items-center"
-                            role="status"
-                            aria-busy="true"
-                          >
-                            <span
-                              class="rounded-chat-pill bg-current color-faint shrink-0 size-1.75 anim-pulse"
-                              aria-hidden="true"
-                            />
-                            <span class="block text-cap-box">Loading more…</span>
-                          </div>
-                        }
-                      >
+                <VirtualList
+                  class="flex-1 min-h-0 overflow-y-auto overscroll-contain"
+                  rows={rows()}
+                  readSize={rowSize}
+                  readKey={rowKey}
+                  more={shown().hasNextPage}
+                  moreRowSize={MORE_ROW_SIZE}
+                  onReachMore={loadMore}
+                  onScroller={(scroll) => {
+                    scrollToRow = scroll
+                  }}
+                  moreRow={
+                    <Show
+                      when={shown().isFetchNextPageError}
+                      fallback={
                         <div
-                          class="text-chat-sm leading-inherit color-faint px-optical-inset py-1.5 flex gap-2 items-center justify-between"
+                          class="text-chat-sm leading-inherit color-faint px-optical-inset flex gap-2 min-h-11 items-center"
                           role="status"
+                          aria-busy="true"
                         >
-                          <span class="block text-cap-box">Couldn't load more sessions</span>
-                          <Button variant="outline" size="xs" onClick={() => void shown().fetchNextPage()}>
-                            Retry
-                          </Button>
-                        </div>
-                      </Show>
-                    }
-                  >
-                    {(row) => (
-                      <Show
-                        when={typeof row === 'string' ? undefined : row}
-                        fallback={
-                          <div
-                            class="text-chat-xs leading-inherit color-faint tracking-wide font-semibold px-optical-inset py-1 uppercase"
+                          <span
+                            class="rounded-chat-pill bg-current color-faint shrink-0 size-1.75 anim-pulse"
                             aria-hidden="true"
-                          >
-                            <span class="block text-cap-box">{typeof row === 'string' ? row : ''}</span>
-                          </div>
-                        }
-                      >
-                        {(session) => (
-                          <SessionOption
-                            session={session()}
-                            suffix={harnessSuffix(session())}
-                            copied={findResumeCopy(session().id)?.announcement() ?? ''}
                           />
-                        )}
-                      </Show>
-                    )}
-                  </VirtualList>
-                </TruncatedTextGroup>
+                          <span class="block text-cap-box">Loading more…</span>
+                        </div>
+                      }
+                    >
+                      <div
+                        class="text-chat-sm leading-inherit color-faint px-optical-inset py-1.5 flex gap-2 items-center justify-between"
+                        role="status"
+                      >
+                        <span class="block text-cap-box">Couldn't load more sessions</span>
+                        <Button variant="outline" size="xs" onClick={() => void shown().fetchNextPage()}>
+                          Retry
+                        </Button>
+                      </div>
+                    </Show>
+                  }
+                >
+                  {(row) => (
+                    <Show
+                      when={typeof row === 'string' ? undefined : row}
+                      fallback={
+                        <div
+                          class="text-chat-xs leading-inherit color-faint tracking-wide font-semibold px-optical-inset py-1 uppercase"
+                          aria-hidden="true"
+                        >
+                          <span class="block text-cap-box">{typeof row === 'string' ? row : ''}</span>
+                        </div>
+                      }
+                    >
+                      {(session) => (
+                        <SessionOption
+                          session={session()}
+                          suffix={harnessSuffix(session())}
+                          copied={findResumeCopy(session().id)?.announcement() ?? ''}
+                        />
+                      )}
+                    </Show>
+                  )}
+                </VirtualList>
               </Show>
             )}
           </Combobox.Context>
@@ -540,9 +555,7 @@ function SessionOption(props: {session: PickerSession; suffix: string; copied: s
             open
             positioning={{placement: 'top-end', flip: false, getAnchorElement: () => row.element ?? null}}
           >
-            <Tooltip.Positioner>
-              <Tooltip.Content>{copied()}</Tooltip.Content>
-            </Tooltip.Positioner>
+            <Tooltip.Content>{copied()}</Tooltip.Content>
           </Tooltip.Root>
         )}
       </Show>

@@ -9,7 +9,7 @@ import {
   Loader,
   Toast,
   ToastGroup,
-  TooltipIconButton,
+  Tooltip,
   buttonClass,
   createToaster,
 } from '@conciv/ui-kit-system'
@@ -61,7 +61,7 @@ const DESCRIPTION = 'text-cap-box font-normal color-faint'
 const ACTION_ROW = 'flex flex-wrap gap-x-3 gap-y-1'
 const ACTION = 'shrink-0 font-semibold'
 const ACTION_LINK = buttonClass({variant: 'link', size: 'bare', class: ACTION})
-const DISMISS = 'shrink-0 size-5 rounded-chat-pill'
+const DISMISS = 'focus-ring shrink-0 size-5 rounded-chat-pill'
 
 const TONE_INFO = 'border-base bg-hover color-muted'
 const TONE_SUCCESS = 'border-transparent bg-success-soft color-muted'
@@ -203,10 +203,18 @@ export function createNoticeStore(): NoticeStore {
                   )}
                 </Show>
                 <Toast.CloseTrigger
-                  asChild={(triggerProps) => (
-                    <TooltipIconButton tooltip="Dismiss" class={DISMISS} {...triggerProps()}>
-                      <X class="size-3.5 block" aria-hidden="true" />
-                    </TooltipIconButton>
+                  asChild={(closeProps) => (
+                    <Tooltip.Root ids={{trigger: closeProps().id}}>
+                      <Tooltip.Trigger
+                        {...closeProps()}
+                        asChild={(triggerProps) => (
+                          <Button {...triggerProps()} variant="ghost" size="none" class={DISMISS} aria-label="Dismiss">
+                            <X class="size-3.5 block" aria-hidden="true" />
+                          </Button>
+                        )}
+                      />
+                      <Tooltip.Content>Dismiss</Tooltip.Content>
+                    </Tooltip.Root>
                   )}
                 />
               </div>

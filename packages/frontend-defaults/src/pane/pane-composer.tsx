@@ -12,7 +12,7 @@ import {
   type AttachmentAdapter,
   type ComposerDraftWriter,
 } from '@conciv/ui-kit-chat'
-import {TooltipIconButtonSlot} from '@conciv/ui-kit-system'
+import {Tooltip} from '@conciv/ui-kit-system'
 import type {WebStorage} from '@internal/storage-history'
 import {useEngineReachability} from '../app/reachability.js'
 import {
@@ -185,13 +185,17 @@ export function PaneComposer(props: PaneComposerProps): JSX.Element {
             </ComposerActions.Trigger>
             <ComposerActions.Leading>
               <Show when={props.attachmentAdapter}>
-                <TooltipIconButtonSlot tooltip={ATTACHMENT_LABEL}>
-                  {(triggerProps) => (
-                    <ComposerPrimitive.AddAttachment {...triggerProps()} class={GHOST} disabled={locked()}>
-                      <Plus size={16} aria-hidden="true" />
-                    </ComposerPrimitive.AddAttachment>
-                  )}
-                </TooltipIconButtonSlot>
+                <Tooltip.Root>
+                  <Tooltip.Trigger
+                    aria-label={ATTACHMENT_LABEL}
+                    asChild={(triggerProps) => (
+                      <ComposerPrimitive.AddAttachment {...triggerProps()} class={GHOST} disabled={locked()}>
+                        <Plus size={16} aria-hidden="true" />
+                      </ComposerPrimitive.AddAttachment>
+                    )}
+                  />
+                  <Tooltip.Content>{ATTACHMENT_LABEL}</Tooltip.Content>
+                </Tooltip.Root>
               </Show>
             </ComposerActions.Leading>
             <ComposerActions.Trailing>

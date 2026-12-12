@@ -17,8 +17,7 @@ import * as hoverCard from '@zag-js/hover-card'
 import type {EventObject} from '@zag-js/core'
 import {useMachine} from './agent/use-machine.js'
 import {nativeFocusPart} from './native-focus.js'
-import {prefersReducedMotion} from './motion.js'
-import {popIn, popOut, sideFromPlacement} from './tooltip-motion.js'
+import {popIn, popOut, prefersReducedMotion, sideFromPlacement} from './motion.js'
 
 const CONTENT =
   'hidden data-open:block relative box-content z-2147483647 rounded-chat-surface-md overflow-hidden bg-base color-base border border-base shadow-lg text-chat-sm font-chat focus-visible:outline-none'
@@ -149,7 +148,7 @@ function Content(props: JSX.HTMLAttributes<HTMLDivElement> & {children: JSX.Elem
     leaving = undefined
     setExit('closing', false)
     card.settle()
-    if (content) popIn({element: content, side: placedSide(content)})
+    if (content && !prefersReducedMotion()) popIn({element: content, side: placedSide(content)})
   }
   const leave = () => {
     if (!content?.isConnected || prefersReducedMotion()) return

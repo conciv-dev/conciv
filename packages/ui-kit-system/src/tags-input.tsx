@@ -6,7 +6,8 @@ import {useMachine, type ChangeDetails} from './agent/use-machine.js'
 import {nativeFocusPart} from './native-focus.js'
 import X from 'lucide-solid/icons/x'
 import {INPUT_FRAME} from './input-frame.js'
-import {TooltipIconButton} from './tooltip-icon-button.js'
+import {Button} from './button.js'
+import {Tooltip} from './tooltip.js'
 
 const Input = nativeFocusPart(Ark.Input, 'input')
 const ItemInput = nativeFocusPart(Ark.ItemInput, 'input')
@@ -86,10 +87,24 @@ export function TagsInput(props: TagsInputProps): JSX.Element {
                 <Ark.ItemText class="text-cap-box">{tag}</Ark.ItemText>
                 <Show when={!readOnly() && !disabled()}>
                   <Ark.ItemDeleteTrigger
-                    asChild={(triggerProps) => (
-                      <TooltipIconButton {...triggerProps()} tooltip={`Remove ${tag}`} class="icon-line rounded-0.75">
-                        <X class="size-3" aria-hidden="true" />
-                      </TooltipIconButton>
+                    asChild={(deleteProps) => (
+                      <Tooltip.Root ids={{trigger: deleteProps().id}}>
+                        <Tooltip.Trigger
+                          {...deleteProps()}
+                          asChild={(triggerProps) => (
+                            <Button
+                              {...triggerProps()}
+                              variant="ghost"
+                              size="none"
+                              class="icon-line focus-ring rounded-0.75"
+                              aria-label={`Remove ${tag}`}
+                            >
+                              <X class="size-3" aria-hidden="true" />
+                            </Button>
+                          )}
+                        />
+                        <Tooltip.Content>Remove {tag}</Tooltip.Content>
+                      </Tooltip.Root>
                     )}
                   />
                 </Show>

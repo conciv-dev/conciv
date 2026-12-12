@@ -10,6 +10,10 @@ export function isDocument(node: Node | null | undefined): node is Document {
   return node !== undefined && node !== null && node.nodeType === DOCUMENT_NODE
 }
 
+export function isDocumentOrShadowRoot(node: Node | null | undefined): node is Document | ShadowRoot {
+  return isDocument(node) || isShadowRoot(node)
+}
+
 export function isElement(node: Node | null | undefined): node is Element {
   return node !== undefined && node !== null && node.nodeType === ELEMENT_NODE
 }
@@ -24,6 +28,6 @@ export function resolveView(node: Node | null | undefined): Window {
 }
 
 export function activeElementIn(root: Node): Element | null {
-  if (isDocument(root) || isShadowRoot(root)) return root.activeElement
+  if (isDocumentOrShadowRoot(root)) return root.activeElement
   return null
 }

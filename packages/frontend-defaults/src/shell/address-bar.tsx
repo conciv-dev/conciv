@@ -8,6 +8,7 @@ import {useMutation, useQuery} from '@conciv/client'
 import {
   Combobox,
   createListCollection,
+  Button,
   Popover,
   StatusDot,
   type StatusDotTone,
@@ -15,7 +16,8 @@ import {
   LIST_PANEL,
   LIST_PANEL_GROUP_LABEL,
   LIST_PANEL_ITEM,
-  TooltipIconButton,
+  Tooltip,
+  TruncatedText,
   prefersReducedMotion,
 } from '@conciv/ui-kit-system'
 import {useEngineReachability} from '../app/reachability.js'
@@ -50,18 +52,17 @@ const SHOWN_HIDDEN = `${SHOWN} invisible`
 const SHOWN_TEXT = 'flex items-center min-w-0 overflow-hidden whitespace-nowrap leading-none'
 const PATH = 'shrink-0 color-faint'
 const HERE = 'min-w-0 truncate color-base font-medium'
-const SITE =
-  'inline-flex items-center justify-center titlebar-dot shrink-0 rounded-chat-sm bg-transparent border border-transparent cursor-pointer trans-chip hover:bg-active aria-expanded:bg-active'
+const SITE = 'focus-ring rounded-chat-surface-md titlebar-dot shrink-0 aria-expanded:bg-active'
 const INFO = 'p-1.5 w-80 flex flex-col'
 const INFO_ROW = 'flex items-baseline gap-3 px-2.5 py-2'
 const INFO_STACK = 'flex-1 min-w-0 flex flex-col gap-1'
-const INFO_LINE = 'min-w-0 truncate text-chat-sm color-faint'
+const INFO_LINE = 'min-w-0 text-chat-sm color-faint'
 const INFO_KEY = 'w-20 shrink-0 text-chat-sm color-faint'
 const INFO_VALUE = 'flex-1 min-w-0 truncate text-chat-md color-base'
 const INFO_SUB = 'color-faint'
 const INFO_SEPARATOR = 'px-2.5 py-1'
 const INFO_RULE = 'w-full border-base'
-const BAR_ACTION = 'titlebar-bar-icon p-1 shrink-0'
+const BAR_ACTION = 'border-0 focus-ring rounded-chat-surface-md titlebar-bar-icon p-1 shrink-0'
 const BAR_ACTION_ICON = 'icon-line block'
 const SITE_HOLD = 'site'
 const CONTENT = `hidden data-open:flex flex-col max-h-90 overflow-y-auto data-open:anim-combo ${LIST_PANEL}`
@@ -116,13 +117,21 @@ function SiteInfo(
       <TitleBar.Fade
         asChild={(fadeProps) => (
           <Popover.Trigger
-            asChild={(triggerProps) => (
-              <TooltipIconButton {...triggerProps(fadeProps({class: SITE}))} tooltip="Connection" side="bottom">
-                <StatusDot
-                  tone={readDotTone(reachability.online(), props.working)}
-                  pulse={reachability.online() && props.working}
+            asChild={(popoverProps) => (
+              <Tooltip.Root ids={{trigger: popoverProps().id}} positioning={{placement: 'bottom'}}>
+                <Tooltip.Trigger
+                  {...popoverProps(fadeProps({class: SITE}))}
+                  asChild={(triggerProps) => (
+                    <Button {...triggerProps()} variant="ghost" size="none" aria-label="Connection">
+                      <StatusDot
+                        tone={readDotTone(reachability.online(), props.working)}
+                        pulse={reachability.online() && props.working}
+                      />
+                    </Button>
+                  )}
                 />
-              </TooltipIconButton>
+                <Tooltip.Content>Connection</Tooltip.Content>
+              </Tooltip.Root>
             )}
           />
         )}
@@ -141,9 +150,7 @@ function SiteInfo(
             <span class={INFO_KEY}>Project</span>
             <span class={INFO_STACK}>
               <span class={INFO_VALUE}>{props.project}</span>
-              <span class={INFO_LINE} title={props.root}>
-                {props.root}
-              </span>
+              <TruncatedText class={INFO_LINE} text={props.root} />
             </span>
           </div>
           <Show when={props.branch}>
@@ -308,23 +315,6 @@ function RenameRow(props: {onRename: () => void}): JSX.Element {
           <Pencil strokeWidth={1.75} aria-hidden="true" />
           Rename session
         </button>
-      )}
-    />
-  )
-}
-
-function BarAction(props: ParentProps<{tooltip: string; onClick: () => void}>): JSX.Element {
-  return (
-    <TitleBar.Fade
-      asChild={(fadeProps) => (
-        <TooltipIconButton
-          {...fadeProps({class: BAR_ACTION})}
-          tooltip={props.tooltip}
-          side="bottom"
-          onClick={() => props.onClick()}
-        >
-          {props.children}
-        </TooltipIconButton>
       )}
     />
   )
@@ -557,14 +547,48 @@ export function AddressBar(
         <Show
           when={props.working}
           fallback={
-            <BarAction tooltip="Reload" onClick={props.onReload}>
-              <RotateCw class={BAR_ACTION_ICON} strokeWidth={1.75} aria-hidden="true" />
-            </BarAction>
+            <TitleBar.Fade
+              asChild={(fadeProps) => (
+                <Tooltip.Root positioning={{placement: 'bottom'}}>
+                  <Tooltip.Trigger
+                    {...fadeProps({class: BAR_ACTION})}
+                    asChild={(triggerProps) => (
+                      <Button
+                        {...triggerProps({onClick: () => props.onReload()})}
+                        variant="ghost"
+                        size="none"
+                        aria-label="Reload"
+                      >
+                        <RotateCw class={BAR_ACTION_ICON} strokeWidth={1.75} aria-hidden="true" />
+                      </Button>
+                    )}
+                  />
+                  <Tooltip.Content>Reload</Tooltip.Content>
+                </Tooltip.Root>
+              )}
+            />
           }
         >
-          <BarAction tooltip="Stop" onClick={props.onStop}>
-            <Square class={BAR_ACTION_ICON} strokeWidth={2} aria-hidden="true" />
-          </BarAction>
+          <TitleBar.Fade
+            asChild={(fadeProps) => (
+              <Tooltip.Root positioning={{placement: 'bottom'}}>
+                <Tooltip.Trigger
+                  {...fadeProps({class: BAR_ACTION})}
+                  asChild={(triggerProps) => (
+                    <Button
+                      {...triggerProps({onClick: () => props.onStop()})}
+                      variant="ghost"
+                      size="none"
+                      aria-label="Stop"
+                    >
+                      <Square class={BAR_ACTION_ICON} strokeWidth={2} aria-hidden="true" />
+                    </Button>
+                  )}
+                />
+                <Tooltip.Content>Stop</Tooltip.Content>
+              </Tooltip.Root>
+            )}
+          />
         </Show>
       </Combobox.Control>
       <ItemList groups={collection().group()} query={query().trim()} />
