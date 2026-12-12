@@ -78,6 +78,8 @@ type Navigation = {
   readonly teardown: ReadonlyArray<() => void>
 }
 
+const HISTORY_WRITE_DEADLINE_MS = 3000
+
 function historyTrust(status: TrustStatus): HistoryTrust {
   return status === 'trusted' || status === 'checking' ? status : 'untrusted'
 }
@@ -103,7 +105,7 @@ function navigationHistory(platform: Platform, connection: EngineConnection | un
           trust: watchHistoryTrust(connection.trust),
         })
       : memoryHistoryAdapter()
-  const stored = createStoredHistory({adapter, log})
+  const stored = createStoredHistory({adapter, log, writeDeadlineMs: HISTORY_WRITE_DEADLINE_MS})
   return {history: stored.history, settled: stored.ready, teardown: [() => stored.history.destroy()]}
 }
 

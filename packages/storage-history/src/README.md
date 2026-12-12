@@ -10,7 +10,7 @@ TanStack's history callbacks are synchronous; only the adapter's read and append
 
 ## Interface
 
-- `createStoredHistory({adapter, log})` (`storage-history.ts`): `{history, ready}`. `history` is a `RouterHistory` that
+- `createStoredHistory({adapter, log, writeDeadlineMs})` (`storage-history.ts`): `{history, ready}`. `history` is a `RouterHistory` that
   starts at `/`; each TanStack callback applies `step` and sends the machine `changed {stack, user}`. A push or replace
   whose router state carries `SYSTEM_MOVE` (`{conciv: 'system'}`) is `user: false` and the marker is dropped from the
   kept state; every other move (back, forward and go included) is the user's. The machine's `restore` swaps the whole
@@ -62,7 +62,7 @@ TanStack's history callbacks are synchronous; only the adapter's read and append
   (after `restore` when it restores, after the write when it writes); `checking` does not. `disposed` closes: from `idle` it sends the pending write without waiting; from `writing` with a stack pending it
   goes to `closing`, which sends that stack once the write in flight lands `written`, `full` or fails (one last try, a rebuild after
   `full` or a failure) and sends nothing when it lands `taken` or `gone` (a disposed mount never reads again); from `writing` with nothing pending it closes at once.
-- `createStoredHistory` gives every write `AbortSignal.timeout(3000)`, so a write the engine never answers fails after 3 s
+- `createStoredHistory` gives every write `AbortSignal.timeout(writeDeadlineMs)` (3 s in the widget), so a write the engine never answers fails after that
   like any failed write, and after `destroy` nothing waits on a silent engine. It ignores a read that lands after `destroy`; the writes sent at and after `disposed` are not
   aborted, so their results still reach the machine and the closing write goes out.
 - `Stack` (`stack.ts`): one array of `{href, state}` entries and an index; never parallel arrays.

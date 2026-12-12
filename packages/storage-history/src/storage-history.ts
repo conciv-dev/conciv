@@ -29,8 +29,6 @@ export type WebStorage = Pick<Storage, 'getItem' | 'setItem'>
 
 export const SYSTEM_MOVE = {conciv: 'system'} as const
 
-const WRITE_DEADLINE_MS = 3000
-
 export type StoredHistory = {readonly history: RouterHistory; readonly ready: Promise<void>}
 
 function watchLeaving(left: () => void): () => void {
@@ -51,8 +49,12 @@ function writeBatch(effect: Extract<HistoryPersistEffect, {type: 'write'}>): Wid
   return {commands: commandsBetween(effect.base, effect.stack), truncate: false}
 }
 
-export function createStoredHistory(opts: {adapter: HistoryAdapter; log: Pick<Log, 'warn'>}): StoredHistory {
-  const {adapter, log} = opts
+export function createStoredHistory(opts: {
+  adapter: HistoryAdapter
+  log: Pick<Log, 'warn'>
+  writeDeadlineMs: number
+}): StoredHistory {
+  const {adapter, log, writeDeadlineMs} = opts
   const reading = new AbortController()
   const ready = Promise.withResolvers<void>()
   let stack = emptyStack()
@@ -70,7 +72,7 @@ export function createStoredHistory(opts: {adapter: HistoryAdapter; log: Pick<Lo
   }
 
   async function write(effect: Extract<HistoryPersistEffect, {type: 'write'}>): Promise<void> {
-    const outcome = await adapter.append(writeBatch(effect), AbortSignal.timeout(WRITE_DEADLINE_MS))
+    const outcome = await adapter.append(writeBatch(effect), AbortSignal.timeout(writeDeadlineMs))
     dispatch(outcome instanceof EvlogError ? {type: 'write-failed', error: outcome} : {type: 'write-done', outcome})
   }
 

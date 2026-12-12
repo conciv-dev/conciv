@@ -11,7 +11,7 @@ describe('a mounted widget keeps its history in the adapter', () => {
 
   test('a saved row is restored once trusted and the history is ready, one write is in flight with the latest move pending, a failed write is sent again, a system move keeps no marker, a mount another one superseded stops writing, a mount destroyed while its read is pending reads nothing more, and a last write the engine never answers is given up after its deadline', async () => {
     const gated = gatedHistoryAdapter(snapshotCommands(at('/saved')))
-    const {history, ready} = createStoredHistory({adapter: gated.adapter, log: {warn: () => {}}})
+    const {history, ready} = createStoredHistory({adapter: gated.adapter, log: {warn: () => {}}, writeDeadlineMs: 10})
 
     gated.trust.emit('trusted')
     const read = await gated.nextRead()
@@ -52,7 +52,7 @@ describe('a mounted widget keeps its history in the adapter', () => {
     expect(gated.trust.count()).toBe(0)
     expect(current(gated.saved())).toBe('/third')
 
-    const closing = createStoredHistory({adapter: gated.adapter, log: {warn: () => {}}})
+    const closing = createStoredHistory({adapter: gated.adapter, log: {warn: () => {}}, writeDeadlineMs: 10})
     gated.trust.emit('trusted')
     const pending = await gated.nextRead()
     expect(gated.readsOpen()).toBe(1)
@@ -62,7 +62,7 @@ describe('a mounted widget keeps its history in the adapter', () => {
     await Promise.resolve()
     expect(closing.history.location.pathname).toBe('/')
 
-    const silent = createStoredHistory({adapter: gated.adapter, log: {warn: () => {}}})
+    const silent = createStoredHistory({adapter: gated.adapter, log: {warn: () => {}}, writeDeadlineMs: 10})
     gated.trust.emit('trusted')
     ;(await gated.nextRead()).answer()
     await silent.ready
