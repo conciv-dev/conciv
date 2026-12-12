@@ -10,8 +10,8 @@ import {Button, Kbd} from '@conciv/ui-kit-system'
 import {button, useMachine} from '@conciv/ui-kit-system/agent'
 import {usePreferences} from '../app/context.js'
 import type {Preferences, ShortcutCommand} from './preferences-schema.js'
-import {LOCK, NOTE_TEXT} from './settings-ui.js'
 import {SettingNote} from './setting-note.js'
+import {LOCK, NOTE_TEXT} from '@internal/frontend-app-api/plugin/settings-layout'
 
 type ShortcutEntry = {command: ShortcutCommand; label: string}
 

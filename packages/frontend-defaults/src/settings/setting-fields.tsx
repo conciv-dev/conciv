@@ -10,8 +10,9 @@ import {
   skinDefinition,
   type SkinName,
 } from '@conciv/ui-kit-system'
+import {SettingRow} from '@internal/frontend-app-api/plugin/settings-layout'
 import {useFieldContext} from './form-context.js'
-import {FieldRow, MICRO, SettingRow, useFieldStatus} from './settings-ui.js'
+import {FieldRow, MICRO, useFieldStatus} from './settings-ui.js'
 
 type Option = {value: string; label: string}
 
