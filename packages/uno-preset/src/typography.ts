@@ -5,6 +5,8 @@ import {variablePrefix} from './theme.js'
 
 const PARAGRAPH_GAP = '0 0 0.5rem'
 
+const BLOCK_GAP = '0.5rem 0'
+
 const proseColors = {
   body: 'inherit',
   headings: 'inherit',
@@ -53,12 +55,13 @@ export const typography = presetTypography({
       'font-weight': '400',
     },
     pre: {
-      margin: '0.5rem 0',
+      margin: BLOCK_GAP,
       padding: '0.625rem 0.75rem',
       'border-radius': 'var(--radius-lg)',
       'font-size': '0.75rem',
       'line-height': '1.5',
     },
+    '[data-code-surface]': {margin: BLOCK_GAP},
     kbd: {'box-shadow': 'none'},
     'code::before': {content: 'none'},
     'code::after': {content: 'none'},

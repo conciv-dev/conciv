@@ -116,8 +116,6 @@ function MermaidDiagram(props: {code: string}): JSX.Element {
 
 const NO_LINK_PREFIXES: string[] = []
 
-const PROSE = 'prose-chat [&>[data-code-surface]]:[margin-block:calc(var(--spacing)_*_2)]'
-
 function RenderedFenceContent(props: {language: string; code: string; fallback: () => void}): JSX.Element {
   const markdown = useMarkdown()
   const block = createMemo(() => ({code: fenceCode(props.code), language: props.language}))
@@ -228,7 +226,7 @@ function FullMarkdown(props: Omit<MarkdownProps, 'compact'>): JSX.Element {
   return (
     <MarkdownStreamingContext.Provider value={streaming}>
       <Streamdown
-        class={props.streaming ? `${PROSE} chat-caret-live` : PROSE}
+        class={props.streaming ? 'prose-chat chat-caret-live' : 'prose-chat'}
         isAnimating={props.streaming === true}
         caret={props.streaming ? 'block' : false}
         highlightCode={highlightCode}
