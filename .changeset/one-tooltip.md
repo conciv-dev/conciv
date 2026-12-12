@@ -1,7 +1,5 @@
 ---
 '@conciv/app': patch
-'@conciv/ui-kit-system': patch
-'@conciv/ui-kit-chat': patch
 ---
 
 The widget has one tooltip. Every trigger (icon buttons, clipped text, plugin UI) feeds the same live tooltip, so two
