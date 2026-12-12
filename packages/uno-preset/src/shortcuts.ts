@@ -4,6 +4,7 @@ export const shortcuts = {
   'scrollbar-hidden': 'scrollbar-none [&::-webkit-scrollbar]:hidden',
   'outline-focus': 'outline-2 outline-solid outline-primary-focus',
   'focus-ring': 'focus-visible:outline-focus focus-visible:outline-offset-2',
+  'focus-ring-inset': 'focus-visible:outline-focus focus-visible:-outline-offset-2',
   'cap-text': 'block text-cap-box',
   'max-w-viewport-inset': 'max-w-[calc(100vw-2rem)]',
   'font-inherit-all': 'font-inherit text-size-inherit fw-inherit leading-inherit',

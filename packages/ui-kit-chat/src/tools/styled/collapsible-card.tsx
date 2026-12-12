@@ -2,7 +2,7 @@ import {Show, splitProps, type JSX} from 'solid-js'
 import ChevronDown from 'lucide-solid/icons/chevron-down'
 import {Collapsible, Tooltip} from '@conciv/ui-kit-system'
 import {useScrollLock} from '../../behaviors/use-scroll-lock.js'
-import {FOCUS_INSET, INDICATOR_TURN} from '../../styled/classes.js'
+import {INDICATOR_TURN} from '../../styled/classes.js'
 import {CardFrame, CARD_HEADER_ROW, TERMINAL_HEADER} from './card-frame.js'
 
 export type CardVariant = 'card' | 'terminal'
@@ -17,7 +17,7 @@ export type CollapsibleCardProps = {
   class?: string
 }
 
-const TRIGGER_ROW = `group w-full text-start leading-trace-gutter color-muted cursor-pointer select-none transition-colors ease-out ${FOCUS_INSET}`
+const TRIGGER_ROW = `group w-full text-start leading-trace-gutter color-muted cursor-pointer select-none transition-colors ease-out focus-ring-inset`
 const TRIGGER = `${CARD_HEADER_ROW} ${TRIGGER_ROW} duration-140 hover:bg-active`
 const TRIGGER_TERMINAL = `${TERMINAL_HEADER} ${TRIGGER_ROW} duration-140 hover:bg-hover`
 const TRIGGER_FLUSH = `${CARD_HEADER_ROW} ${TRIGGER_ROW} duration-200 hover:bg-active`

@@ -12,7 +12,6 @@ import {
   type StoryConnectionOptions,
 } from '@internal/test-utils'
 import {STORY_COLUMN, STORY_USER_BUBBLE} from '../../story-classes.fixtures.js'
-import {FOCUS_INSET} from '../../styled/classes.js'
 import {Thread} from './thread.js'
 import {Message} from '../message/message.js'
 import {Suggestion, type SuggestionData} from '../suggestion/suggestion.js'
@@ -53,7 +52,7 @@ function ThreadHarness(props: {options: StoryConnectionOptions; expose: (chat: C
     <ChatProvider chat={chat}>
       <Thread.Root>
         <Thread.Viewport
-          class={`${STORY_COLUMN} max-h-80 overflow-y-auto ${FOCUS_INSET}`}
+          class={`${STORY_COLUMN} focus-ring-inset max-h-80 overflow-y-auto`}
           role="group"
           aria-label="Messages"
           tabIndex={0}

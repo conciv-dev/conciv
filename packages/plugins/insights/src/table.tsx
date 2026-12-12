@@ -45,7 +45,7 @@ const COL_SHOWN_FROM: Record<Size, string> = {
 const HEADER_CELL = 'color-muted font-medium px-1.5 py-0.5 text-start bg-base truncate top-0 sticky'
 const CELL = 'px-1.5 py-0.5 truncate'
 const ROW = 'border-b border-base'
-const ACTION_ROW = `${ROW} cursor-pointer trans-colors hover:bg-hover aria-current:bg-active outline-none focus-visible:outline-focus focus-visible:-outline-offset-2`
+const ACTION_ROW = `${ROW} cursor-pointer trans-colors hover:bg-hover aria-current:bg-active outline-none focus-ring-inset`
 
 function readShownClass<Row>(column: Column<Row>, classes: Record<Size, string>): string {
   return column.shownFrom === undefined ? '' : classes[column.shownFrom]

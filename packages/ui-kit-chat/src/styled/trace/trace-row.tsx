@@ -2,7 +2,6 @@ import {createMemo, Show, splitProps, type JSX} from 'solid-js'
 import ChevronDown from 'lucide-solid/icons/chevron-down'
 import {Collapsible, TruncatedText} from '@conciv/ui-kit-system'
 import type {ToolRowMark, ToolRowProjection} from '../../tools/primitives/tool-row.js'
-import {FOCUS_INSET} from '../classes.js'
 import {OUTCOME_TONE} from '../../tools/primitives/tool-presentation.js'
 import {createSettleFold} from '../../primitives/util/create-settle-fold.js'
 import {Chip} from '../../tools/styled/chip.js'
@@ -22,7 +21,7 @@ const TRACE_LABEL_COLUMN = 'min-w-[var(--chat-trace-label)]'
 
 const ROW = `${TRACE_LINE} ${TRACE_HOVER_INDENT}`
 export const PLAIN_ROW = `${ROW} w-full`
-export const FOLD_ROW = `group/row w-full text-start select-text cursor-pointer rounded-sm trans-colors motion-reduce:transition-none disabled:cursor-default ${FOCUS_INSET}`
+export const FOLD_ROW = `group/row w-full text-start select-text cursor-pointer rounded-sm trans-colors motion-reduce:transition-none disabled:cursor-default focus-ring-inset`
 export const FOLD_LINE = `${ROW} ${FOLD_ROW}`
 const MARK = 'text-cap-box select-none flex-none w-[var(--chat-mark)] text-center text-xs leading-none font-mono'
 export const TRACE_LABEL = `${QUIET_MICROLABEL} ${TRACE_LABEL_COLUMN}`

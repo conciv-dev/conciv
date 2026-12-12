@@ -46,7 +46,7 @@ import {ToolCallCard} from '../tools/styled/tool-call-card.js'
 import {Group} from './group.js'
 import {toolFallbackCardView} from '../tools/styled/tool-fallback.js'
 import {Markdown} from './markdown.js'
-import {CHEVRON_TURN, FOCUS_INSET, SHIMMER, SPIN} from './classes.js'
+import {CHEVRON_TURN, SHIMMER, SPIN} from './classes.js'
 
 type ActivityConfig = {
   tools: () => ToolCardEntry[]
@@ -120,7 +120,7 @@ function stepGlyph(status: ToolStatus): JSX.Element {
   )
 }
 
-const ROW_TRIGGER = `group flex w-full items-center text-xs color-muted cursor-pointer select-none hover:bg-active ${FOCUS_INSET}`
+const ROW_TRIGGER = `group flex w-full items-center text-xs color-muted cursor-pointer select-none hover:bg-active focus-ring-inset`
 const STEP_TRIGGER = `${ROW_TRIGGER} pad-optical-1.25 rounded-sm`
 const STEP_CHEVRON = `size-3 shrink-0 ml-auto opacity-0 group-hover:opacity-100 group-data-open:opacity-100 ${CHEVRON_TURN}`
 

@@ -4,13 +4,12 @@ import TriangleAlert from 'lucide-solid/icons/triangle-alert'
 import {Tooltip, ZoomableImage} from '@conciv/ui-kit-system'
 import {Attachment, useAttachment} from '../primitives/attachment/attachment.js'
 import {isCompleteAttachment, type AttachmentContentPart} from '../primitives/attachment/attachment-adapter.js'
-import {FOCUS_INSET} from './classes.js'
 import {CornerRemoveButton} from './corner-remove-button.js'
 
 const ROOT = 'group relative shrink-0 anim-presence-in'
 const TILE = 'size-14 overflow-hidden rounded-sm border border-base bg-hover cursor-default'
 
-const IMAGE_TRIGGER = `size-full block cursor-zoom-in trans-press press-scale ${FOCUS_INSET}`
+const IMAGE_TRIGGER = `size-full block cursor-zoom-in trans-press press-scale focus-ring-inset`
 
 type AttachmentState = ReturnType<typeof useAttachment>
 type ImagePart = Extract<AttachmentContentPart, {type: 'image'}>
@@ -70,7 +69,7 @@ export function AttachmentUI(props: {onRemove?: RemoveAttachment; failure?: stri
           <Show
             when={failure() ? undefined : previewSrc}
             fallback={
-              <Tooltip.Trigger type="button" class={`size-full block ${FOCUS_INSET}`} aria-label={label()}>
+              <Tooltip.Trigger type="button" class={`focus-ring-inset size-full block`} aria-label={label()}>
                 <span class={`flex size-full items-center justify-center ${failure() ? 'color-error' : 'color-faint'}`}>
                   <Show when={failure()} fallback={<FileText size={28} />}>
                     <TriangleAlert size={28} />

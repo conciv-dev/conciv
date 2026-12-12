@@ -17,7 +17,6 @@ import {
 import {countLabel} from '../primitives/tool-row.js'
 import {CLAMP_LINES, ClampFade, createClamp, type Clamp, type TraceClampSize} from '../../styled/trace/clamp.js'
 import {chatKitErrors} from '@conciv/errors'
-import {FOCUS_INSET} from '../../styled/classes.js'
 import {FoldIndicator} from '../../styled/trace/trace-row.js'
 
 function loadCodeDiffView() {
@@ -74,7 +73,7 @@ const HEADER_TONE: Record<CodeBlockTone, string> = {
   error: 'color-error',
 }
 const TITLE_ROW = 'flex flex-1 min-w-0 items-center gap-1.5 color-faint'
-const TITLE_TRIGGER = `group/row ${TITLE_ROW} self-stretch text-start cursor-pointer select-none ${FOCUS_INSET}`
+const TITLE_TRIGGER = `group/row ${TITLE_ROW} self-stretch text-start cursor-pointer select-none focus-ring-inset`
 const CODE_CONTENT = `block w-full min-w-0 ${PAINTLESS_HIGHLIGHT} font-mono`
 const STANDALONE_LINE = `overflow-auto whitespace-nowrap ${NO_GAPS}`
 
@@ -327,7 +326,7 @@ export function CodeBlockViewport(props: {headed?: boolean; children: JSX.Elemen
   const scrollViewport = () => (
     <ScrollArea.Root class={base()}>
       <ScrollArea.Viewport
-        class={`${capClass()} w-full scrollbar-hidden ${FOCUS_INSET}`}
+        class={`${capClass()} focus-ring-inset w-full scrollbar-hidden`}
         role="group"
         tabIndex={0}
         aria-label={`${block.label()} code`}

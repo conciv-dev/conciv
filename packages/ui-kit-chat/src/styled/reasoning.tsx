@@ -1,7 +1,7 @@
 import {untrack, type JSX} from 'solid-js'
 import {CollapsibleCard} from '../tools/styled/collapsible-card.js'
 import {createSettleFold} from '../primitives/util/create-settle-fold.js'
-import {FOCUS_INSET, SHIMMER} from './classes.js'
+import {SHIMMER} from './classes.js'
 
 export type ReasoningProps = {
   text: string
@@ -10,7 +10,7 @@ export type ReasoningProps = {
   grow?: boolean
 }
 
-const PREVIEW = `max-h-64 overflow-y-auto flex flex-col-reverse [mask-image:linear-gradient(to_bottom,transparent,black_1.5rem,black_calc(100%-1.5rem),transparent)] ${FOCUS_INSET}`
+const PREVIEW = `max-h-64 overflow-y-auto flex flex-col-reverse [mask-image:linear-gradient(to_bottom,transparent,black_1.5rem,black_calc(100%-1.5rem),transparent)] focus-ring-inset`
 
 export function ReasoningText(props: {text: string}): JSX.Element {
   return <div class="color-base leading-normal whitespace-pre-wrap">{props.text}</div>
