@@ -1,7 +1,6 @@
-import {Show, type JSX} from 'solid-js'
-import {createStore, reconcile} from 'solid-js/store'
-import {Effect, FiberSet, Queue, Stream, SubscriptionRef} from 'effect'
-import {Log, Plugin, Slot, Style} from '@conciv/frontend-plugin-api'
+import {Show, type Accessor, type JSX} from 'solid-js'
+import type {Log} from 'evlog'
+import {Slot, Style, type Plugin} from '@conciv/frontend-plugin-api'
 import {causeFrom} from '@conciv/errors'
 import type {WidgetRpc} from '@conciv/protocol/widget'
 import type {ElementRect, GrabActions, GrabProvider} from '@conciv/grab'
@@ -36,56 +35,41 @@ declare global {
   }
 }
 
-type Incompatible = {nativeMinV: number; nativeMaxV: number}
-
-type BridgeView = {incompatible: Incompatible | null; grabbable: boolean; picking: boolean}
+const log: Pick<Log, 'warn'> = {warn: (...line: unknown[]) => console.warn(...line)}
 
 type NativeService = {
   readonly grabProvider: GrabProvider
   readonly setup: Plugin.Setup
 }
 
-const installTransport = Effect.acquireRelease(
-  Effect.gen(function* () {
-    const calls = yield* Queue.unbounded<unknown>()
-    const forward =
-      (type: string): NativeCall =>
-      (message) =>
-        void Queue.offerUnsafe(calls, {...message, type})
-    window.__concivNative = {
-      handshake: forward('handshake'),
-      bridgeIncompatible: forward('bridge.incompatible'),
-      open: forward('open'),
-      close: forward('close'),
-      grabResult: forward('grabResult'),
-      grabCapability: forward('grabCapability'),
-    }
-    const transport: IosBridge.NativeTransport = {
-      calls: Stream.fromQueue(calls),
-      post: (message) => Effect.sync(() => window.webkit?.messageHandlers?.concivBridge?.postMessage(message)),
-    }
-    return transport
-  }),
-  () => Effect.sync(() => Reflect.deleteProperty(window, '__concivNative')),
-)
-
-const listenPanelToggled = (listener: (event: WindowEventMap['conciv:panel-toggled']) => void) =>
-  Effect.acquireRelease(
-    Effect.sync(() => window.addEventListener('conciv:panel-toggled', listener)),
-    () => Effect.sync(() => window.removeEventListener('conciv:panel-toggled', listener)),
-  )
-
-function widgetCommand(command: string, run: () => Promise<void>) {
-  return Effect.tryPromise({
-    try: run,
-    catch: (cause) => iosErrors.WIDGET_COMMAND_FAILED({command, ...causeFrom(cause)}),
-  })
+function installTransport(receive: (raw: unknown) => void, signal: AbortSignal): void {
+  const forward =
+    (type: string): NativeCall =>
+    (message) =>
+      receive({...message, type})
+  window.__concivNative = {
+    handshake: forward('handshake'),
+    bridgeIncompatible: forward('bridge.incompatible'),
+    open: forward('open'),
+    close: forward('close'),
+    grabResult: forward('grabResult'),
+    grabCapability: forward('grabCapability'),
+  }
+  signal.addEventListener('abort', () => Reflect.deleteProperty(window, '__concivNative'), {once: true})
 }
 
-function warnOnFailure<A>(step: Effect.Effect<A, Error>): Effect.Effect<void> {
-  return step.pipe(
-    Effect.asVoid,
-    Effect.catch((error) => Log.warn('the iOS client failed', {plugin: 'ios', part: 'client', cause: error})),
+async function widgetCommand(command: string, run: () => Promise<void>): Promise<void> {
+  try {
+    await run()
+  } catch (cause) {
+    throw iosErrors.WIDGET_COMMAND_FAILED({command, ...causeFrom(cause)})
+  }
+}
+
+function warnOnFailure(step: Promise<unknown>): Promise<void> {
+  return step.then(
+    () => undefined,
+    (error: unknown) => log.warn({message: 'the iOS client failed', plugin: 'ios', part: 'client', error}),
   )
 }
 
@@ -95,9 +79,9 @@ function followSignal(rpc: WidgetRpc, signal: IosBridgeMachine.NativeSignal) {
   return widgetCommand('rebind', () => rpc('engine').rebind({apiBase: signal.apiBase}))
 }
 
-function IncompatibleBridgeAlert(props: {view: BridgeView}): JSX.Element {
+function IncompatibleBridgeAlert(props: {state: Accessor<IosBridgeMachine.NativeState>}): JSX.Element {
   return (
-    <Show when={props.view.incompatible}>
+    <Show when={IosBridgeMachine.readIncompatible(props.state())}>
       {(info) => (
         <div
           role="alert"
@@ -113,80 +97,61 @@ function IncompatibleBridgeAlert(props: {view: BridgeView}): JSX.Element {
   )
 }
 
-const startNativeService = Effect.fn('ios.native.start')(function* (rpc: WidgetRpc) {
-  const transport = yield* installTransport
-  const client = yield* IosBridge.makeNativeClient({
-    transport,
+function startNativeService(rpc: WidgetRpc, signal: AbortSignal): NativeService {
+  const following = {last: Promise.resolve()}
+  const client = IosBridge.makeNativeClient({
+    post: (message) => window.webkit?.messageHandlers?.concivBridge?.postMessage(message),
+    publish: (native) => {
+      following.last = following.last.then(() =>
+        signal.aborted ? undefined : warnOnFailure(followSignal(rpc, native)),
+      )
+    },
     clientId: `native-${crypto.randomUUID()}`,
     apiBase: window.location.origin,
+    log,
+    signal,
   })
-  const run = yield* FiberSet.makeRuntime<never, unknown, unknown>()
-  const runPromise = yield* FiberSet.makeRuntimePromise<never, unknown, unknown>()
-  const [view, setView] = createStore<BridgeView>({incompatible: null, grabbable: false, picking: false})
-
-  const followers = yield* FiberSet.make<void, never>()
-  yield* FiberSet.run(
-    followers,
-    Stream.runForEach(SubscriptionRef.changes(client.state), (state) =>
-      Effect.sync(() =>
-        setView(
-          reconcile({
-            incompatible: IosBridgeMachine.readIncompatible(state),
-            grabbable: state.grabbable,
-            picking: state.pick.status === 'picking',
-          }),
-        ),
-      ),
-    ),
-  )
-  yield* FiberSet.run(
-    followers,
-    Stream.runForEach(client.signals, (signal) => warnOnFailure(followSignal(rpc, signal))),
-  )
-  yield* listenPanelToggled((event) => {
-    const detail = event.detail
-    if (!detail) return
-    run(
+  installTransport(client.receive, signal)
+  window.addEventListener(
+    'conciv:panel-toggled',
+    (event) => {
+      const detail = event.detail
+      if (!detail) return
       client.panelToggled({
         open: detail.open === true,
         connected: detail.connected === true,
         mascotRect: detail.mascotRect ?? null,
-      }),
-    )
-  })
-
-  const reopenUnlessPicking = SubscriptionRef.get(client.state).pipe(
-    Effect.flatMap((state) =>
-      state.pick.status === 'picking' ? Effect.void : warnOnFailure(widgetCommand('open', () => rpc('panel').open())),
-    ),
+      })
+    },
+    {signal},
   )
-  const pickWith = (mode: GrabMode) =>
-    runPromise(
-      widgetCommand('close', () => rpc('panel').close()).pipe(
-        Effect.andThen(client.pick(mode)),
-        Effect.ensuring(reopenUnlessPicking),
-      ),
-    )
+
+  const picking = () => client.state().pick.status === 'picking'
+  const pickWith = async (mode: GrabMode) => {
+    try {
+      await widgetCommand('close', () => rpc('panel').close())
+      return await client.pick(mode)
+    } finally {
+      if (!picking()) await warnOnFailure(widgetCommand('open', () => rpc('panel').open()))
+    }
+  }
   const actions: GrabActions = {
     pick: () => pickWith('activate'),
     comment: () => pickWith('comment'),
-    cancel: () => void run(client.cancel),
-    isActive: () => view.picking,
-    grabbable: () => view.grabbable,
+    cancel: () => client.cancel(),
+    isActive: picking,
+    grabbable: () => client.state().grabbable,
   }
-  const service: NativeService = {
+  return {
     grabProvider: () => actions,
     setup: (ctx) => {
       ctx.add(Style, pluginCss)
-      ctx.add(Slot, {at: 'page.overlay', hides: false, render: () => <IncompatibleBridgeAlert view={view} />})
+      ctx.add(Slot, {at: 'page.overlay', hides: false, render: () => <IncompatibleBridgeAlert state={client.state} />})
     },
   }
-  return service
-})
+}
 
-export function makeNativeService(rpc: WidgetRpc) {
-  return Effect.suspend(() => {
-    if (window.webkit?.messageHandlers?.concivBridge === undefined) return Effect.succeed(undefined)
-    return startNativeService(rpc)
-  })
+export function makeNativeService(rpc: WidgetRpc, signal: AbortSignal): NativeService | undefined {
+  if (window.webkit?.messageHandlers?.concivBridge === undefined) return undefined
+  return startNativeService(rpc, signal)
 }

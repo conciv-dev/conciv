@@ -34,9 +34,8 @@
     "@conciv/ui-kit-chat": "workspace:*",
     "@conciv/ui-kit-terminal": "workspace:^",
     "@orpc/client": "catalog:",
-    "@orpc/effect": "catalog:",
     "@solid-primitives/event-listener": "catalog:",
-    "effect": "catalog:",
+    "es-toolkit": "catalog:",
     "evlog": "catalog:",
     "lucide-solid": "catalog:",
     "zod": "catalog:"

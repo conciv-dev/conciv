@@ -54,6 +54,7 @@
           "packages/client/src/connection/engine-connection.ts",
           "packages/frontend-plugin-api/src/internal.ts",
           "packages/log/src/client/widget-log.ts",
+          "packages/plugins/ios/src/client.tsx",
           "packages/skills/src/cli.ts",
           "packages/ui-kit-system/src/scripts/**"
         ],
@@ -733,7 +734,21 @@
       }
     },
     {
-      "files": ["packages/frontend-plugin-api/src/**"],
+      "files": [
+        "packages/frontend-plugin-api/src/**",
+        "packages/plugins/terminal/src/**",
+        "packages/plugins/try-it/src/**",
+        "packages/plugins/ios/src/builtins.ts",
+        "packages/plugins/ios/src/client.tsx",
+        "packages/plugins/ios/src/bridge.ts",
+        "packages/plugins/ios/src/bridge-machine.ts",
+        "packages/plugins/test-runner/src/plugin-experimental.tsx",
+        "packages/plugins/test-runner/src/follow.ts",
+        "packages/plugins/test-runner/src/follow-machine.ts",
+        "packages/plugins/test-runner/src/run-state.ts",
+        "packages/plugins/test-runner/src/tests-panel.tsx",
+        "packages/plugins/test-runner/src/view.ts"
+      ],
       "rules": {
         "no-restricted-imports": [
           "error",
