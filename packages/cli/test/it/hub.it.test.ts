@@ -71,15 +71,15 @@ describe('the hub', () => {
         expect(await ended).toBeInstanceOf(Error)
       }
     }
-    const allowed = async <Answer>(call: () => Promise<Answer>, session = sessionId): Promise<Answer> => {
+    const tabWidget = makeRpcClient(engine.address.apiBase, {
+      token: engine.address.token,
+      headers: {[CONCIV_SESSION_HEADER]: sessionId},
+    })
+    const allowed = async <Answer>(call: () => Promise<Answer>): Promise<Answer> => {
       const asked = await engine.event('permission.asked')
       const answer = call()
       await asked.arrived
-      const [ask] = pendingAsks((await widget.chat.hydrate({sessionId: session})).messages)
-      const tabWidget = makeRpcClient(engine.address.apiBase, {
-        token: engine.address.token,
-        headers: {[CONCIV_SESSION_HEADER]: session},
-      })
+      const [ask] = pendingAsks((await widget.chat.hydrate({sessionId})).messages)
       await tabWidget.chat.permissionDecision({approvalId: z.string().parse(ask?.approvalId), reply: 'always'})
       return answer
     }
@@ -362,7 +362,7 @@ describe('the hub', () => {
       ],
       unreachable: [],
     })
-    expect(readText(await allowed(inTab, switched))).toEqual({result: {tab}, logs: []})
+    expect(readText(await inTab())).toEqual({result: {tab}, logs: []})
     await expect(engine.rpc.call('plant-shelf', 'watered', {plant: 'fern'})).resolves.toEqual({plant: 'fern', told: 1})
     expect(readText(await agent.callTool('wait_jobs', {tab}))).toEqual({
       jobs: [{job: expect.any(String), status: 'completed', output: 'fern is watered'}],
