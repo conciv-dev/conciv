@@ -3,30 +3,30 @@
 ## Overview
 
 The conciv widget's navigation history and its persistence: a pure reducer over the history stack (`stack.ts`), the
-log of commands kept in the engine (`history-log.ts`), a TanStack `RouterHistory` over the in-memory stack
-(`storage-history.ts`), and the machine that keeps the stack in the engine (`history-persist-machine.ts`, run by
-`history-persist.ts` through an adapter from `adapter.ts`). TanStack's history callbacks are synchronous; only the
-adapter's read and appends are async (Effect).
+log of commands kept in the engine (`history-log.ts`), the machine that keeps the stack in the engine
+(`history-persist-machine.ts`), and one TanStack `RouterHistory` that holds the stack in memory and drives that machine
+through an adapter (`storage-history.ts`, `adapter.ts`), the way `createBrowserHistory` keeps its stack in `window.history`.
+TanStack's history callbacks are synchronous; only the adapter's read and appends are async (plain promises).
 
 ## Interface
 
-- `createStoredHistory()` (`storage-history.ts`): `{history, changes, restore, reset, settled, settle}`. `history` is a `RouterHistory` that
-  starts at `/`; each TanStack callback applies `step` and reports `{stack, user}` to every `changes` listener. A push or
-  replace whose router state carries `SYSTEM_MOVE` (`{conciv: 'system'}`) is reported with `user: false` and the marker
-  is dropped from the kept state; every other move (back, forward and go included) is the user's. `restore(stack)`
-  swaps the whole stack and notifies the router, with no report; `reset()` is `restore(emptyStack())`. `createHref` returns `#` plus the widget path, so a Link's
-  `href` is in-page to the host page: a host router that prefetches anchors (as SvelteKit does)
-  or an open in a new tab never asks the host for a widget route; navigation goes through the router as before. `settled` is a
-  promise its owner resolves once with `settle()`. `history.destroy()` drops every listener.
-- `HistoryAdapter` (`adapter.ts`): `read(): Effect<readonly HistoryCommand[], EvlogError>`, `append({commands,
-  truncate}): Effect<'written' | 'taken' | 'gone' | 'full', EvlogError>`. `engineHistoryAdapter(rpc, {widget, tab})` makes its `writer` uuid when made and calls `history.read` (with the
-  read's abort signal, so an interrupted read cancels the call) / `history.append`; a failed call is `persistence.HISTORY_NOT_READ` / `HISTORY_NOT_STORED`. `memoryHistoryAdapter()`
-  keeps the commands it was given (`truncate` replaces them), reads them back (none before any append), and always
-  answers `written`.
-- `persistHistory({adapter, changes, restore, settled, trust})` (`history-persist.ts`, `Effect.fn('History.persist')`, needs a
-  `Scope`): feeds the machine the history's changes, the trust changes (`'trusted' | 'checking' | 'untrusted'`) and `left` (`pagehide`, `visibilitychange`
-  hidden), and runs its effects (`settled` for the machine's `settled`); closing the scope unsubscribes, sends `disposed` and
-  interrupts a pending read.
+- `createStoredHistory({adapter, log})` (`storage-history.ts`): `{history, ready}`. `history` is a `RouterHistory` that
+  starts at `/`; each TanStack callback applies `step` and sends the machine `changed {stack, user}`. A push or replace
+  whose router state carries `SYSTEM_MOVE` (`{conciv: 'system'}`) is `user: false` and the marker is dropped from the
+  kept state; every other move (back, forward and go included) is the user's. The machine's `restore` swaps the whole
+  stack and notifies the router; its `settled` resolves `ready`; its `log` goes to `log.warn` (`persistence`).
+  `createHref` returns `#` plus the widget path, so a Link's `href` is in-page to the host page: a host router that
+  prefetches anchors (as SvelteKit does) or an open in a new tab never asks the host for a widget route.
+  `history.destroy()` stops following trust and the page leaving, aborts a pending read and sends the machine
+  `disposed`, so the last pending stack is still written.
+- `HistoryAdapter` (`adapter.ts`): `read(signal): Promise<readonly HistoryCommand[] | EvlogError>`,
+  `append({commands, truncate}): Promise<'written' | 'taken' | 'gone' | 'full' | EvlogError>`, and
+  `trust(listener)`, which calls `listener` with `'trusted' | 'checking' | 'untrusted'` now and on every change, and
+  returns the unsubscribe. A failure is a value, never a rejection. `engineHistoryAdapter(rpc, {widget, tab}, trust)`
+  makes its `writer` uuid when made and calls `history.read` (with the signal, so an aborted read cancels the call) /
+  `history.append`; a failed call is `persistence.HISTORY_NOT_READ` / `HISTORY_NOT_STORED`; it maps the engine's
+  trust status to the three the machine knows. `memoryHistoryAdapter()` keeps the commands it was given (`truncate`
+  replaces them), reads them back (none before any append), always answers `written` and is always trusted.
 - `transitionHistoryPersist(state, event)` (`history-persist-machine.ts`): states `waiting-trust`, `reading`, `idle`,
   `writing`, `stale`, `closing`, `closed`; events `trusted`, `checking`, `untrusted`, `read-done {stack}`, `read-failed`, `changed {stack,
   user}`, `write-done {outcome}`, `write-failed`, `left`, `disposed`; effects `read`, `restore`, `write {stack, base}`, `log`, `settled`.
@@ -63,9 +63,8 @@ adapter's read and appends are async (Effect).
   (after `restore` when it restores, after the write when it writes); `checking` does not. `disposed` closes: from `idle` it sends the pending write without waiting; from `writing` with a stack pending it
   goes to `closing`, which sends that stack once the write in flight lands `written`, `full` or fails (one last try, a rebuild after
   `full` or a failure) and sends nothing when it lands `taken` or `gone` (a disposed mount never reads again); from `writing` with nothing pending it closes at once.
-- The runtime forks reads into the caller's scope (`Effect.forkIn`), so closing it interrupts a pending read and that
-  read dispatches nothing; it runs writes with `Effect.runFork`, outside the scope, so the writes sent at and after
-  `disposed` are not interrupted when the scope closes and their results still reach the machine.
+- `createStoredHistory` ignores a read that lands after `destroy`; the writes sent at and after `disposed` are not
+  aborted, so their results still reach the machine and the closing write goes out.
 - `Stack` (`stack.ts`): one array of `{href, state}` entries and an index; never parallel arrays.
 - `step` push: drops the entries after `index`, appends, keeps the last `MAX_ENTRIES` (100) and renumbers every kept
   state's `__TSR_index` to its position, so the oldest kept entry cannot go back; replace changes the current entry and
@@ -77,12 +76,12 @@ adapter's read and appends are async (Effect).
 
 ## Side Effects
 
-- `persistHistory`: the adapter's reads and appends; `log.warn` (`persistence`) for a failed read or append; `pagehide` and `visibilitychange` listeners while it runs.
+- `createStoredHistory`: the adapter's reads and appends; `log.warn` (`persistence`) for a failed read or append; `pagehide` and `visibilitychange` listeners until `destroy`.
 - `engineHistoryAdapter`, `freshState` (`stack.ts`, used by `replay`): call `crypto.randomUUID()`.
 
 ## Verification
 
 - Tests: `turbo run test --filter=@internal/storage-history` (`test/unit/stack.unit.test.ts`,
-  `test/unit/history-log.unit.test.ts`, `test/unit/storage-history.unit.test.ts`,
+  `test/unit/history-log.unit.test.ts`,
   `test/unit/history-persist-machine.unit.test.ts`, `test/unit/history-persist.unit.test.ts`)
 - Typecheck and lint: `turbo run typecheck --filter=@internal/storage-history`, then `pnpm lint` at the repo root

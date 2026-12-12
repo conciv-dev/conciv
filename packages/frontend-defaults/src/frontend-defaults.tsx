@@ -1,7 +1,6 @@
 import {
   Show,
   createMemo,
-  createRenderEffect,
   createResource,
   createRoot,
   getOwner,
@@ -12,14 +11,8 @@ import {
   type JSX,
 } from 'solid-js'
 import {RouterProvider, createBrowserHistory, type RouterHistory} from '@tanstack/solid-router'
-import {createStoredHistory, SYSTEM_MOVE, type StoredHistory} from '@internal/storage-history'
-import {
-  makeEngineRpcClient,
-  normalizeApiBase,
-  trustedAgain,
-  type EngineConnection,
-  type EngineClient,
-} from '@conciv/client'
+import {createStoredHistory, engineHistoryAdapter, memoryHistoryAdapter} from '@internal/storage-history'
+import {makeEngineRpcClient, trustedAgain, type EngineConnection, type EngineClient} from '@conciv/client'
 import {createConcivRouter, disposeConcivRouter, type ConcivRouterConfig} from './router.js'
 import {parseConcivSettings, type ConcivSettings} from './data/settings.js'
 import {styleRoot} from './lib/shadow.js'
@@ -30,7 +23,6 @@ import {reserveComposedPlugins, type ComposedPlugin} from './runtime/plugin/root
 import {withShellBuiltins, type BuiltinPlugins} from './runtime/plugin/builtins.js'
 import type {EngineBinding, Platform} from './app/platform.js'
 import {readLogRedact} from '@conciv/types/config-types'
-import {persistWidgetHistory, type WidgetHistoryKey} from './runtime/persistence/widget-history.js'
 import {widgetErrors} from '@conciv/errors'
 import {useLog, WidgetLogContext} from '@conciv/frontend-plugin-api/host'
 import type {Log} from 'evlog'
@@ -71,43 +63,26 @@ function runDisposers(disposers: ReadonlyArray<() => void>, log: Log): void {
 
 type Navigation = {
   readonly history: RouterHistory
-  readonly stored: StoredHistory | undefined
   readonly settled: Promise<void>
+  readonly owned: boolean
 }
 
-function navigationHistory(navigation: Platform['navigation']): Navigation {
-  if (navigation === 'browser') return {history: createBrowserHistory(), stored: undefined, settled: Promise.resolve()}
-  if ('history' in navigation) return {history: navigation.history, stored: undefined, settled: Promise.resolve()}
-  const stored = createStoredHistory()
-  return {history: stored.history, stored, settled: stored.settled}
-}
-
-function widgetHistoryKey(platform: Platform): WidgetHistoryKey | undefined {
+function navigationHistory(platform: Platform, connection: EngineConnection | undefined, log: Log): Navigation {
   const navigation = platform.navigation
-  if (navigation === 'browser' || 'history' in navigation) return undefined
-  if (navigation.widget === undefined || !navigation.persist || platform.browserTab === undefined) return undefined
-  return {widget: navigation.widget, tab: platform.browserTab}
-}
-
-function followWidgetHistory(
-  stored: StoredHistory | undefined,
-  connection: Accessor<EngineConnection>,
-  key: WidgetHistoryKey | undefined,
-): () => void {
-  if (stored === undefined) return () => {}
-  const bound = {close: () => {}}
-  createRenderEffect(
-    on(connection, (current) => {
-      bound.close = persistWidgetHistory(stored, current, key)
-      onCleanup(bound.close)
-    }),
-  )
-  return () => bound.close()
+  if (navigation === 'browser') return {history: createBrowserHistory(), settled: Promise.resolve(), owned: false}
+  if ('history' in navigation) return {history: navigation.history, settled: Promise.resolve(), owned: false}
+  const {widget} = navigation
+  const tab = platform.browserTab
+  const adapter =
+    widget !== undefined && tab !== undefined && navigation.persist && connection !== undefined
+      ? engineHistoryAdapter(makeEngineRpcClient(() => connection).history, {widget, tab}, connection.trust)
+      : memoryHistoryAdapter()
+  const stored = createStoredHistory({adapter, log})
+  return {history: stored.history, settled: stored.ready, owned: true}
 }
 
 function ownedHistoryTeardown(navigation: Navigation): ReadonlyArray<() => void> {
-  const stored = navigation.stored
-  return stored === undefined ? [] : [() => stored.history.destroy()]
+  return navigation.owned ? [() => navigation.history.destroy()] : []
 }
 
 function routerConfig(
@@ -173,15 +148,6 @@ function renderRouter(router: ConcivRouter, navigation: Navigation): JSX.Element
   return tree.view
 }
 
-function readRebindApiBase(apiBase: string, log: Log): string | undefined {
-  try {
-    return normalizeApiBase(apiBase)
-  } catch (error) {
-    log.error({message: 'the rebind names no engine base', action: 'rebind', apiBase, error})
-    return undefined
-  }
-}
-
 function followWidgetLog(client: EngineClient, platform: Pick<Platform, 'timings' | 'logRedact'>): WidgetLog {
   const logs = new AbortController()
   onCleanup(() => logs.abort())
@@ -225,8 +191,7 @@ function BoundApp(props: AppParts & EngineRpc & {binding: EngineBinding}): JSX.E
   const session = untrack(() => props.session)
   const log = useLog()
   const login = createEngineLogin(connection, platform.loginCode ?? consumeMagicLinkCode())
-  const navigation = navigationHistory(platform.navigation)
-  const leaveHistory = followWidgetHistory(navigation.stored, connection, widgetHistoryKey(platform))
+  const navigation = navigationHistory(platform, first.connection, log)
   const connectionGeneration = createMemo(
     on(apiBase, (_apiBase, _previous, generation: number | undefined) =>
       generation === undefined ? 0 : generation + 1,
@@ -249,42 +214,7 @@ function BoundApp(props: AppParts & EngineRpc & {binding: EngineBinding}): JSX.E
     connection,
     connectionGeneration,
     login,
-    rebind,
   })
-  async function rebind(asked: string): Promise<void> {
-    if (asked === '') return
-    const nextApiBase = readRebindApiBase(asked, log)
-    if (nextApiBase === undefined || nextApiBase === apiBase()) return
-    if (platform.connect === undefined) throw widgetErrors.CANNOT_BIND()
-    const search = router.latestLocation.search
-    leaveHistory()
-    navigation.stored?.reset()
-    await router.navigate({to: '/panel', search, replace: true, state: SYSTEM_MOVE}).catch((error: unknown) => {
-      log.error({message: 'the widget did not leave this engine’s session before a rebind', action: 'rebind', error})
-    })
-    platform.connect(nextApiBase, undefined)
-    router.options.context.queryClient.resetQueries().catch((error: unknown) => {
-      log.error({message: 'the queries did not reset after a rebind', action: 'rebind', error})
-    })
-    const trusted = login.requestTrust().catch((error: unknown) => {
-      log.error({message: 'the trust check after a rebind failed', action: 'rebind', error})
-    })
-    const followed = router
-      .navigate({
-        to: '/',
-        search: search.core === undefined ? search : {...search, core: nextApiBase},
-        replace: true,
-        state: SYSTEM_MOVE,
-      })
-      .catch((error: unknown) => {
-        log.error({
-          message: 'the widget did not leave the other engine’s session after a rebind',
-          action: 'rebind',
-          error,
-        })
-      })
-    await Promise.all([trusted, followed])
-  }
   return renderRouter(router, navigation)
 }
 
@@ -294,7 +224,7 @@ function ServersApp(props: AppParts & EngineRpc): JSX.Element {
   const connection = (): EngineConnection | undefined => binding()?.connection
   const client = untrack(() => props.client)
   const session = untrack(() => props.session)
-  const navigation = {...navigationHistory(platform.navigation), settled: Promise.resolve()}
+  const navigation = {...navigationHistory(platform, undefined, useLog()), settled: Promise.resolve()}
   const router = createConcivRouter({
     ...routerConfig(
       {
@@ -311,7 +241,6 @@ function ServersApp(props: AppParts & EngineRpc): JSX.Element {
     connected: () => binding() !== undefined,
     apiBase: () => binding()?.apiBase ?? '',
     connection,
-    rebind: () => Promise.reject(widgetErrors.NO_ENGINE_TO_REBIND()),
     bindApiBase: (nextApiBase, token) => {
       if (platform.connect === undefined) throw widgetErrors.CANNOT_BIND()
       if (binding() !== undefined) throw widgetErrors.ALREADY_BOUND()

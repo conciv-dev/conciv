@@ -22,7 +22,6 @@ export type ConcivInit = {
   };
   logRedact?: boolean;
 };
-export type EngineDefinition = EngineDefinition$1;
 export type PanelDefinition = PanelDefinition$1;
 export type PluginEntry = readonly [plugin: Entry, options: PluginOptions];
 // #endregion
@@ -33,7 +32,6 @@ export declare function mountConciv(_?: Pick<ConcivInit, 'plugins' | 'logRedact'
 // #endregion
 
 // #region Variables
-export declare const EngineDefinition: string;
 export declare const PanelDefinition: string;
 // #endregion
 

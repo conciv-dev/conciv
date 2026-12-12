@@ -91,8 +91,7 @@ function warnOnFailure<A>(step: Effect.Effect<A, Error>): Effect.Effect<void> {
 
 function followSignal(rpc: WidgetRpc, signal: IosBridgeMachine.NativeSignal) {
   if (signal.type === 'open') return widgetCommand('open', () => rpc('panel').open())
-  if (signal.type === 'close') return widgetCommand('close', () => rpc('panel').close())
-  return widgetCommand('rebind', () => rpc('engine').rebind({apiBase: signal.apiBase}))
+  return widgetCommand('close', () => rpc('panel').close())
 }
 
 function IncompatibleBridgeAlert(props: {view: BridgeView}): JSX.Element {

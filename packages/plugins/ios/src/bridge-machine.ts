@@ -63,10 +63,7 @@ export type PickOutcome =
   | {readonly type: 'cancelled'}
   | {readonly type: 'failed'; readonly failure: PickFailure; readonly requestId: string}
 
-export type NativeSignal =
-  | {readonly type: 'open'}
-  | {readonly type: 'close'}
-  | {readonly type: 'rebind'; readonly apiBase: string}
+export type NativeSignal = {readonly type: 'open'} | {readonly type: 'close'}
 
 export type NativeEffect =
   | {readonly type: 'post'; readonly message: PageToNativeMessage}
@@ -232,11 +229,11 @@ function receiveHandshake(
       ],
     }
   }
-  const rebinds = trimBase(message.apiBase) !== trimBase(link.apiBase)
-  const ready: NativeLink = {status: 'ready', version: message.v, apiBase: rebinds ? message.apiBase : link.apiBase}
+  const moved = trimBase(message.apiBase) !== trimBase(link.apiBase)
+  const ready: NativeLink = {status: 'ready', version: message.v, apiBase: moved ? message.apiBase : link.apiBase}
   return {
     state: {...state, link: withLink(state.link, ready)},
-    effects: rebinds ? [{type: 'publish', signal: {type: 'rebind', apiBase: message.apiBase}}] : [],
+    effects: [],
   }
 }
 
