@@ -9,7 +9,6 @@ import {effects} from './effects.js'
 import {typography} from './typography.js'
 import {shortcuts} from './shortcuts.js'
 import {controls} from './controls.js'
-import {jsonTree} from './json-tree.js'
 import {insetRules} from './inset.js'
 import {gutterRules} from './gutter.js'
 import {svgVariant} from './variants.js'
@@ -61,7 +60,7 @@ export function presetConciv(options: PresetConcivOptions = {}): Preset<Theme> {
       typography,
       animationEase,
     ],
-    rules: [jsonTree, ...insetRules, ...gutterRules, ...opticalRules],
+    rules: [...insetRules, ...gutterRules, ...opticalRules],
     variants: [svgVariant],
     preflights: plugin ? [] : [registeredProperties],
     separators: [':'],

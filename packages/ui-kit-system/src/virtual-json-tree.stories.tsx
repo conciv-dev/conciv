@@ -39,7 +39,7 @@ function Demo() {
         collapseStringsAfterLength={60}
         maxPreviewItems={5}
         groupArraysAfterLength={20}
-        class={`json-tree ${SHELL}`}
+        class={SHELL}
         arrow={<ChevronRight size={12} aria-hidden="true" />}
       />
     </div>

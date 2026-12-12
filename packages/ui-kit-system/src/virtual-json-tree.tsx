@@ -14,6 +14,20 @@ const ROW_HEIGHT = 20
 const OVERSCAN = 10
 const SCOPE = {'data-scope': 'json-tree-view'}
 
+const TREE_BOX = 'flex flex-col [&_[data-part=branch]]:h-full'
+const ROW_BOX =
+  '[&_:is([data-part=branch-control],[data-part=item])]:flex [&_:is([data-part=branch-control],[data-part=item])]:items-center [&_:is([data-part=branch-control],[data-part=item])]:gap-1 [&_:is([data-part=branch-control],[data-part=item])]:box-border [&_:is([data-part=branch-control],[data-part=item])]:h-full [&_:is([data-part=branch-control],[data-part=item])]:leading-4 [&_:is([data-part=branch-control],[data-part=item])]:py-0.5 [&_:is([data-part=branch-control],[data-part=item])]:pe-1 [&_:is([data-part=branch-control],[data-part=item])]:ps-[calc((var(--depth)-1)*.75rem)] [&_[data-part=branch-control]]:cursor-pointer'
+const ROW_STATES =
+  '[&_:is([data-part=branch-control],[data-part=item]):hover]:bg-hover [&_:is([data-part=branch-control],[data-part=item]):focus-visible]:outline-2 [&_:is([data-part=branch-control],[data-part=item]):focus-visible]:outline-solid [&_:is([data-part=branch-control],[data-part=item]):focus-visible]:outline-primary [&_:is([data-part=branch-control],[data-part=item]):focus-visible]:-outline-offset-2'
+const ROW_TEXT =
+  '[&_:is([data-part=branch-text],[data-part=item-text])]:flex-1 [&_:is([data-part=branch-text],[data-part=item-text])]:min-w-0 [&_:is([data-part=branch-text],[data-part=item-text])]:truncate [&_:is([data-part=branch-text],[data-part=item-text])]:[text-box:trim-both_cap_alphabetic] [&_:is([data-part=branch-text],[data-part=item-text])]:min-h-1lh supports-[text-box:cap_alphabetic]:[&_:is([data-part=branch-text],[data-part=item-text])]:py-[calc((1lh-1cap)/2)]'
+const INDICATOR =
+  '[&_[data-part=branch-indicator]]:inline-flex [&_[data-part=branch-indicator]]:items-center [&_[data-part=branch-indicator]]:justify-center [&_[data-part=branch-indicator]]:shrink-0 [&_[data-part=branch-indicator]]:[transition:rotate_150ms_var(--ease-out)] [&_[data-part=branch-indicator][data-state=open]]:rotate-90'
+const VALUE_COLORS =
+  '[&_:is([data-kind=key],[data-kind=colon],[data-kind=preview-text])]:color-faint [&_[data-type=string]]:color-primary [&_:is([data-type=number],[data-type=boolean])]:color-success'
+const ICON = 'svg:size-3 svg:shrink-0'
+const TREE = `${TREE_BOX} ${ROW_BOX} ${ROW_STATES} ${ROW_TEXT} ${INDICATOR} ${VALUE_COLORS} ${ICON}`
+
 type JsonTreeOptions = Partial<JsonNodePreviewOptions>
 
 export type VirtualJsonTreeProps = {
@@ -134,7 +148,7 @@ export function VirtualJsonTree(props: VirtualJsonTreeProps): JSX.Element {
         ref={(element: HTMLDivElement) => {
           scrollBox = element
         }}
-        class={local.class}
+        class={`${TREE}  ${local.class ?? ''}`}
         data-agent-hidden=""
       >
         <div role="presentation" style={{position: 'relative', 'min-block-size': `${virtualizer.getTotalSize()}px`}}>
