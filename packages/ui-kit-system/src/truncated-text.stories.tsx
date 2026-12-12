@@ -1,5 +1,7 @@
 import type {Meta, StoryObj} from 'storybook-solidjs-vite'
 import {expect, userEvent, waitFor, within} from 'storybook/test'
+import {EnvironmentProvider} from './environment.js'
+import {Tooltip} from './tooltip.js'
 import {TruncatedText} from './truncated-text.js'
 
 const meta: Meta = {title: 'ui-kit-system/TruncatedText'}
@@ -15,26 +17,46 @@ const FITTING = 'Sign in'
 
 export const Rows: Story = {
   render: () => (
-    <div class="flex flex-col gap-2">
-      <div class={ROW}>
-        <span class={LABEL}>check</span>
-        <TruncatedText class={TARGET} text={CLIPPED} />
+    <EnvironmentProvider>
+      <div class="flex flex-col gap-2">
+        <div class={ROW}>
+          <Tooltip.Root>
+            <Tooltip.Trigger class={LABEL}>check</Tooltip.Trigger>
+            <Tooltip.Content>Check the terms</Tooltip.Content>
+          </Tooltip.Root>
+          <TruncatedText class={TARGET} text={CLIPPED} />
+        </div>
+        <div class={ROW}>
+          <span class={LABEL}>click</span>
+          <TruncatedText class={TARGET} text={FITTING} />
+        </div>
       </div>
-      <div class={ROW}>
-        <span class={LABEL}>click</span>
-        <TruncatedText class={TARGET} text={FITTING} />
-      </div>
-    </div>
+    </EnvironmentProvider>
   ),
   play: async ({canvasElement}) => {
     const c = within(canvasElement)
     const page = within(canvasElement.ownerDocument.body)
     const clipped = c.getByText(CLIPPED)
+    const fitting = c.getByText(FITTING)
+    const shows = (text: string) => waitFor(() => expect(page.getByRole('tooltip')).toHaveTextContent(text))
+    const hidden = () => waitFor(() => expect(page.queryByRole('tooltip')).toBeNull())
+
     await userEvent.hover(clipped)
-    await expect(await page.findByRole('tooltip')).toHaveTextContent(CLIPPED)
+    await shows(CLIPPED)
+    await expect(clipped).toHaveAccessibleDescription(CLIPPED)
     await userEvent.unhover(clipped)
-    await waitFor(() => expect(page.queryByRole('tooltip')).toBeNull())
+    await hidden()
+
+    await userEvent.hover(fitting)
+    await expect(page.queryByRole('tooltip')).toBeNull()
+    await expect(fitting).not.toHaveAccessibleDescription()
+    await userEvent.unhover(fitting)
+
+    await userEvent.hover(c.getByRole('button', {name: 'check'}))
+    await shows('Check the terms')
     await userEvent.hover(clipped)
-    await expect(await page.findByRole('tooltip')).toHaveTextContent(CLIPPED)
+    await expect(page.getByRole('tooltip')).toHaveTextContent(CLIPPED)
+    await expect(page.getAllByRole('tooltip')).toHaveLength(1)
+    await expect(clipped).toHaveAccessibleDescription(CLIPPED)
   },
 }

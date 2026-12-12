@@ -13,7 +13,6 @@ import {
   Tooltip,
   TooltipIconButton,
   TruncatedText,
-  TruncatedTextGroup,
   VirtualList,
 } from '@conciv/ui-kit-system'
 import {Markdown} from '@conciv/ui-kit-chat'
@@ -419,70 +418,68 @@ export function SessionSelector(props: {
           <Combobox.Context>
             {(api) => (
               <Show when={api().open}>
-                <TruncatedTextGroup>
-                  <VirtualList
-                    class="flex-1 min-h-0 overflow-y-auto overscroll-contain"
-                    rows={rows()}
-                    readSize={rowSize}
-                    readKey={rowKey}
-                    more={shown().hasNextPage}
-                    moreRowSize={MORE_ROW_SIZE}
-                    onReachMore={loadMore}
-                    onScroller={(scroll) => {
-                      scrollToRow = scroll
-                    }}
-                    moreRow={
-                      <Show
-                        when={shown().isFetchNextPageError}
-                        fallback={
-                          <div
-                            class="text-chat-sm leading-inherit color-faint px-optical-inset flex gap-2 min-h-11 items-center"
-                            role="status"
-                            aria-busy="true"
-                          >
-                            <span
-                              class="rounded-chat-pill bg-current color-faint shrink-0 size-1.75 anim-pulse"
-                              aria-hidden="true"
-                            />
-                            <span class="block text-cap-box">Loading more…</span>
-                          </div>
-                        }
-                      >
+                <VirtualList
+                  class="flex-1 min-h-0 overflow-y-auto overscroll-contain"
+                  rows={rows()}
+                  readSize={rowSize}
+                  readKey={rowKey}
+                  more={shown().hasNextPage}
+                  moreRowSize={MORE_ROW_SIZE}
+                  onReachMore={loadMore}
+                  onScroller={(scroll) => {
+                    scrollToRow = scroll
+                  }}
+                  moreRow={
+                    <Show
+                      when={shown().isFetchNextPageError}
+                      fallback={
                         <div
-                          class="text-chat-sm leading-inherit color-faint px-optical-inset py-1.5 flex gap-2 items-center justify-between"
+                          class="text-chat-sm leading-inherit color-faint px-optical-inset flex gap-2 min-h-11 items-center"
                           role="status"
+                          aria-busy="true"
                         >
-                          <span class="block text-cap-box">Couldn't load more sessions</span>
-                          <Button variant="outline" size="xs" onClick={() => void shown().fetchNextPage()}>
-                            Retry
-                          </Button>
-                        </div>
-                      </Show>
-                    }
-                  >
-                    {(row) => (
-                      <Show
-                        when={typeof row === 'string' ? undefined : row}
-                        fallback={
-                          <div
-                            class="text-chat-xs leading-inherit color-faint tracking-wide font-semibold px-optical-inset py-1 uppercase"
+                          <span
+                            class="rounded-chat-pill bg-current color-faint shrink-0 size-1.75 anim-pulse"
                             aria-hidden="true"
-                          >
-                            <span class="block text-cap-box">{typeof row === 'string' ? row : ''}</span>
-                          </div>
-                        }
-                      >
-                        {(session) => (
-                          <SessionOption
-                            session={session()}
-                            suffix={harnessSuffix(session())}
-                            copied={findResumeCopy(session().id)?.announcement() ?? ''}
                           />
-                        )}
-                      </Show>
-                    )}
-                  </VirtualList>
-                </TruncatedTextGroup>
+                          <span class="block text-cap-box">Loading more…</span>
+                        </div>
+                      }
+                    >
+                      <div
+                        class="text-chat-sm leading-inherit color-faint px-optical-inset py-1.5 flex gap-2 items-center justify-between"
+                        role="status"
+                      >
+                        <span class="block text-cap-box">Couldn't load more sessions</span>
+                        <Button variant="outline" size="xs" onClick={() => void shown().fetchNextPage()}>
+                          Retry
+                        </Button>
+                      </div>
+                    </Show>
+                  }
+                >
+                  {(row) => (
+                    <Show
+                      when={typeof row === 'string' ? undefined : row}
+                      fallback={
+                        <div
+                          class="text-chat-xs leading-inherit color-faint tracking-wide font-semibold px-optical-inset py-1 uppercase"
+                          aria-hidden="true"
+                        >
+                          <span class="block text-cap-box">{typeof row === 'string' ? row : ''}</span>
+                        </div>
+                      }
+                    >
+                      {(session) => (
+                        <SessionOption
+                          session={session()}
+                          suffix={harnessSuffix(session())}
+                          copied={findResumeCopy(session().id)?.announcement() ?? ''}
+                        />
+                      )}
+                    </Show>
+                  )}
+                </VirtualList>
               </Show>
             )}
           </Combobox.Context>

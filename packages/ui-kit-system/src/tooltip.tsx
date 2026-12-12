@@ -38,16 +38,18 @@ type TriggerScope = MemberScope & {api: TooltipApi; shown: TooltipTrigger | unde
 
 const TEXT = 'flex shrink-0 items-center w-max max-w-56 text-center'
 
-const ZAG_TRIGGER_HANDLER_NAMES = [
-  'onClick',
-  'onFocusIn',
-  'onFocusOut',
-  'onPointerDown',
-  'onPointerMove',
-  'onPointerOver',
-  'onPointerLeave',
-  'onPointerCancel',
-] as const satisfies readonly (keyof ZagTriggerProps)[]
+const EMPTY_HANDLER_SLOTS = {
+  onClick: undefined,
+  onFocusIn: undefined,
+  onFocusOut: undefined,
+  onPointerDown: undefined,
+  onPointerMove: undefined,
+  onPointerOver: undefined,
+  onPointerLeave: undefined,
+  onPointerCancel: undefined,
+  onContextMenu: undefined,
+  onTouchEnd: undefined,
+} satisfies Partial<Record<keyof ZagTriggerProps, undefined>>
 
 const MemberContext = createContext<MemberScope>()
 
@@ -119,13 +121,8 @@ function scopeTriggerProps(scope: TriggerScope): ZagTriggerProps {
     'data-expanded': dataAttr(isShownHere),
   }
   const member = provider.machine.members.find(key)
-  if (member === undefined || member.props.disabled) return withoutZagHandlers(ownProps)
+  if (member === undefined || member.props.disabled) return {...ownProps, ...EMPTY_HANDLER_SLOTS}
   return mergeProps(ownProps, provider.gestures.handlersFor({key, value: scope.value}))
-}
-
-function withoutZagHandlers(props: ZagTriggerProps): ZagTriggerProps {
-  const [, attributes] = splitProps(props, ZAG_TRIGGER_HANDLER_NAMES)
-  return attributes
 }
 
 function useMember(): MemberScope {

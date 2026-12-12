@@ -3,7 +3,7 @@ import {Show, type JSX} from 'solid-js'
 import {createStore} from 'solid-js/store'
 import {describe, expect, onTestFinished, test} from 'vitest'
 import {cdp, page, userEvent} from 'vitest/browser'
-import {EnvironmentProvider, Tooltip} from '../../src/ui-kit-system.js'
+import {EnvironmentProvider, Tooltip, TruncatedText} from '../../src/ui-kit-system.js'
 
 describe('the one tooltip waits when cold and not when warm', () => {
   async function preferMotion(value: 'reduce' | 'no-preference'): Promise<void> {
@@ -29,7 +29,7 @@ describe('the one tooltip waits when cold and not when warm', () => {
     )
   }
 
-  test('the person points at Copy and waits for its tooltip, moves on to Paste and it shows at once, and once the warm window is over Cut waits again, and closing a toolbar while one of its tooltips shows leaves the others working, and a mail toolbar open from the start shows its tooltip at its first trigger, follows the pointer to Archive, and closes when Archive is deleted under the pointer, and with lean and fuse on a bar burns under Print while its tooltip waits, then moving on to Save swaps the text at once in the one tooltip', async () => {
+  test('the person points at Copy and waits for its tooltip, moves on to Paste and it shows at once, and once the warm window is over Cut waits again, and closing a toolbar while one of its tooltips shows leaves the others working, and a mail toolbar open from the start shows its tooltip at its first trigger, follows the pointer to Archive, and closes when Archive is deleted under the pointer, and with lean and fuse on a bar burns under Print while its tooltip waits, then moving on to Save swaps the text at once in the one tooltip, and moving from Rename to a clipped file name glides the one tooltip to its full name', async () => {
     onTestFinished(() => preferMotion('reduce'))
     await preferMotion('no-preference')
     const [toolbar, setToolbar] = createStore({open: true})
@@ -137,5 +137,22 @@ describe('the one tooltip waits when cold and not when warm', () => {
     expect(tooltip.all()).toHaveLength(1)
     await expect.element(tooltip).not.toHaveTextContent('Print the selection')
     await expect.element(button('Save')).toHaveAccessibleDescription('Save the selection')
+
+    const fileName = 'quarterly-report-final-reviewed-by-legal-and-finance.pdf'
+    render(() => (
+      <EnvironmentProvider>
+        <style>{'.truncate {min-width: 0; overflow: hidden; white-space: nowrap}'}</style>
+        <div role="toolbar" aria-label="Files" style={{display: 'flex', width: '10rem'}}>
+          <Tip name="Rename" />
+          <TruncatedText text={fileName} />
+        </div>
+      </EnvironmentProvider>
+    ))
+    await userEvent.hover(button('Rename'))
+    await expect.element(tooltip).toHaveTextContent('Rename the selection')
+    await userEvent.hover(page.getByText(fileName))
+    expect(tooltip.element()).toHaveTextContent(fileName)
+    expect(tooltip.all()).toHaveLength(1)
+    await expect.element(tooltip).not.toHaveTextContent('Rename the selection')
   })
 })

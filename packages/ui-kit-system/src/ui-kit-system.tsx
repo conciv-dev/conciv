@@ -27,17 +27,7 @@ export {ConfirmDialog} from './confirm-dialog.js'
 export {Progress} from './progress.js'
 export {Loader, type LoaderSize} from './loader.js'
 export {Tooltip} from './tooltip.js'
-export {
-  CLIP_REVEAL,
-  createClipReveal,
-  revealTriggerProps,
-  TruncatedText,
-  TruncatedTextGroup,
-  type ClipReveal,
-  type TruncatedTextGroupProps,
-  type TruncatedTextProps,
-  type TruncatedTextSide,
-} from './truncated-text.js'
+export {createClipCheck, TruncatedText, type ClipCheck, type TruncatedTextProps} from './truncated-text.js'
 export {
   TooltipIconButton,
   TooltipIconButtonSlot,
