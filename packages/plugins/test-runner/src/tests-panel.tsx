@@ -78,7 +78,7 @@ function FileRow(props: {ui: Ui; group: FileGroup; directory: string; running: b
         </span>
         <Show when={failed() > 0}>
           <span class="pad-optical-0.75 color-error rounded-pill bg-error-soft shrink-0 proportional-nums">
-            <span class="text-cap-box block">{failingLabel(failed())}</span>
+            <span class="cap-text">{failingLabel(failed())}</span>
           </span>
         </Show>
       </div>

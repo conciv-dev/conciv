@@ -27,7 +27,7 @@ function DragPrompt(props: DragPromptProps): JSX.Element {
         <Show when={props.source}>
           {(source) => (
             <h2 class="px-optical-inset text-xs color-muted font-mono py-0.5">
-              <span class="text-cap-box block">{source()}</span>
+              <span class="cap-text">{source()}</span>
             </h2>
           )}
         </Show>
@@ -135,7 +135,7 @@ export function PinsLayer(): JSX.Element {
                       <Show when={tag()}>
                         {(text) => (
                           <span class={ANCHOR_TAG}>
-                            <span class="text-cap-box block">{text()}</span>
+                            <span class="cap-text">{text()}</span>
                           </span>
                         )}
                       </Show>

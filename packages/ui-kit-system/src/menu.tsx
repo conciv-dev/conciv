@@ -3,7 +3,7 @@ import {Menu as Ark, type MenuOpenChangeDetails} from '@ark-ui/solid/menu'
 import * as menu from '@zag-js/menu'
 import {useMachine, type ChangeDetails} from './agent/use-machine.js'
 import {nativeFocusPart} from './native-focus.js'
-import {CAP_TEXT, CapText} from './cap-text.js'
+import {CapText} from './cap-text.js'
 import {LIST_ITEM_STATES, LIST_PANEL_GROUP_LABEL, LIST_PANEL_ITEM, MENU_LIST} from './popup-classes.js'
 
 const POSITIONER = 'flex flex-col'
@@ -50,7 +50,7 @@ function Item(props: ComponentProps<typeof Ark.Item>) {
 
 function ItemText(props: ComponentProps<typeof Ark.ItemText>) {
   const [local, rest] = splitProps(props, ['class'])
-  return <Ark.ItemText {...rest} class={[CAP_TEXT, local.class].filter(Boolean).join(' ')} />
+  return <Ark.ItemText {...rest} class={['cap-text', local.class].filter(Boolean).join(' ')} />
 }
 
 function RadioItem(props: ComponentProps<typeof Ark.RadioItem>) {

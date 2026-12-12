@@ -44,14 +44,13 @@ const CHIP: Record<ChipKind, string> = {
 }
 const CHIP_BASE =
   'flex-none flex items-center gap-1.5 px-2.5 text-xs font-bold uppercase tracking-widest color-inverted'
-const CELL_TEXT = 'block text-cap-box'
 const CHIP_DOT = 'flex-none size-1.5 rounded-pill bg-current color-inverted anim-run-ring'
 const CELL_BOX = 'flex-none items-center pad-optical-4.25 text-xs color-muted'
 const CELL = `flex ${CELL_BOX}`
 const DIFF = `hidden @sm:flex ${CELL_BOX} border-s border-s-solid border-base`
-const DIFF_FILES = `${CELL_TEXT} color-faint`
-const DIFF_ADDS = `${CELL_TEXT} color-success`
-const DIFF_DELS = `${CELL_TEXT} color-error`
+const DIFF_FILES = 'cap-text color-faint'
+const DIFF_ADDS = 'cap-text color-success'
+const DIFF_DELS = 'cap-text color-error'
 const VIEW_GROUP = 'flex-1 flex flex-col min-w-0'
 const VIEW_SCROLL = 'flex flex-1 justify-end min-w-0'
 const VIEW_VIEWPORT =
@@ -66,7 +65,7 @@ const VIEW_LABEL = 'hidden @sm:block text-cap-box font-sans truncate max-w-24'
 const PLUGIN_LABEL =
   'flex items-baseline gap-1.5 min-w-0 max-w-24 overflow-hidden whitespace-nowrap font-sans svg:flex-none svg:self-center svg:size-3'
 const VIEW_HINT = 'font-sans color-faint ps-1.5 border-s border-s-solid border-base'
-const VIEW_HINT_DIGIT = `${CELL_TEXT} font-mono text-xs`
+const VIEW_HINT_DIGIT = 'cap-text font-mono text-xs'
 const VIEW_INDICATOR =
   'top-0 h-0.5 bg-primary w-$width left-$left motion-safe:[--transition-duration:200ms] trans-indicator'
 
@@ -130,12 +129,12 @@ export function StatusBar(props: StatusBarProps): JSX.Element {
             <Show when={chip().kind === 'running'}>
               <span class={CHIP_DOT} aria-hidden="true" />
             </Show>
-            <span class={CELL_TEXT}>{chip().label}</span>
+            <span class="cap-text">{chip().label}</span>
           </span>
         )}
       </Show>
       <span class={CELL}>
-        <span class={CELL_TEXT}>{props.elapsedLabel}</span>
+        <span class="cap-text">{props.elapsedLabel}</span>
       </span>
       <Show when={props.diff.files > 0}>
         <span class={DIFF}>

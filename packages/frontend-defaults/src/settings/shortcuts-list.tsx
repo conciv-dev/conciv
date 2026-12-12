@@ -6,6 +6,7 @@ import Lock from 'lucide-solid/icons/lock'
 import TriangleAlert from 'lucide-solid/icons/triangle-alert'
 import X from 'lucide-solid/icons/x'
 import type {SettingsScope} from '@conciv/protocol'
+import {Button, Kbd} from '@conciv/ui-kit-system'
 import {button, useMachine} from '@conciv/ui-kit-system/agent'
 import {usePreferences} from '../app/context.js'
 import type {Preferences, ShortcutCommand} from './preferences-schema.js'
@@ -60,16 +61,11 @@ const SHORTCUT_COMMANDS: ShortcutEntry[] = SHORTCUT_SECTIONS.flatMap((section) =
 
 const ROW =
   'flex items-center gap-2.5 min-h-10.5 py-1.5 pe-2 ps-3 data-[recording]:bg-primary-soft data-[recording]:[box-shadow:inset_2px_0_0_var(--chat-accent)]'
-const LABEL_TEXT = 'block text-cap-box'
 const NAME_COLUMN = 'flex flex-auto flex-col items-start gap-0.5 font-sans text-sm leading-inherit color-base'
 const NAME = `${NAME_COLUMN} shrink-0 p-0 bg-transparent border-none text-start cursor-pointer focus-ring rounded-xs disabled:cursor-default`
-const RECORDING = `${LABEL_TEXT} font-mono text-xs leading-inherit color-primary whitespace-nowrap`
+const RECORDING = 'cap-text font-mono text-xs leading-inherit color-primary whitespace-nowrap'
 const KEYS = 'flex items-center gap-0.75'
-const KBD =
-  'inline-grid place-items-center min-w-4.5 pad-optical-0.5 rounded-xs border border-strong border-be-2 bg-hover font-mono text-xs leading-inherit color-base'
-const NONE = `${LABEL_TEXT} text-xs leading-inherit color-faint whitespace-nowrap`
-const CLEAR =
-  'grid place-items-center size-5.5 shrink-0 rounded-sm bg-transparent border-none color-muted cursor-pointer focus-ring trans-bg hover:bg-active hover:color-base'
+const NONE = 'cap-text text-xs leading-inherit color-faint whitespace-nowrap'
 const ROW_NOTE = `min-w-0 truncate text-cap-box ${NOTE_TEXT}`
 const FIXED_NAME = `${NAME_COLUMN} min-w-0`
 const FIXED_KEYS = `${KEYS} shrink-0`
@@ -81,13 +77,7 @@ function Keys(props: {hotkey: string}): JSX.Element {
   return (
     <span class={KEYS}>
       <span class="sr-only">{formatForDisplay(props.hotkey, {useSymbols: false})}</span>
-      <For each={formatForDisplay(props.hotkey, {parts: true})}>
-        {(part) => (
-          <kbd class={KBD} aria-hidden="true">
-            <span class={LABEL_TEXT}>{part}</span>
-          </kbd>
-        )}
-      </For>
+      <For each={formatForDisplay(props.hotkey, {parts: true})}>{(part) => <Kbd aria-hidden="true">{part}</Kbd>}</For>
     </span>
   )
 }
@@ -103,16 +93,6 @@ function readOverrides(field: AnyFieldApi): Preferences['commandShortcuts'] {
   const value: unknown = field.state.value
   if (typeof value !== 'object' || value === null) return {}
   return value
-}
-
-function ClearButton(props: {label: string; onClear: () => void}): JSX.Element {
-  const service = useMachine({machine: button, props: {type: 'button', action: () => props.onClear()}})
-  const api = createMemo(() => button.connect(service, service.normalize))
-  return (
-    <button {...api().getRootProps()} class={CLEAR} aria-label={`Clear ${props.label}`}>
-      <X class="size-3" aria-hidden="true" />
-    </button>
-  )
 }
 
 function SaveButton(props: {onSave: () => void}): JSX.Element {
@@ -191,7 +171,7 @@ function ShortcutRow(props: ShortcutRowProps): JSX.Element {
           aria-pressed={recording()}
           aria-description={recording() ? 'Press keys, Esc to cancel' : 'Press to record a new shortcut'}
         >
-          <span class={LABEL_TEXT}>{props.entry.label}</span>
+          <span class="cap-text">{props.entry.label}</span>
           <Show when={lock()}>
             {(reason) => (
               <span class={LOCK}>
@@ -221,7 +201,15 @@ function ShortcutRow(props: ShortcutRowProps): JSX.Element {
               <>
                 <Keys hotkey={value()} />
                 <Show when={!lock()}>
-                  <ClearButton label={props.entry.label} onClear={() => save(null)} />
+                  <Button
+                    variant="ghost"
+                    size="xs"
+                    class="shrink-0"
+                    aria-label={`Clear ${props.entry.label}`}
+                    onClick={() => save(null)}
+                  >
+                    <X aria-hidden="true" />
+                  </Button>
                 </Show>
               </>
             )}
@@ -259,7 +247,7 @@ function FixedRow(props: {shortcut: FixedShortcut}): JSX.Element {
   return (
     <div class={ROW} role="group" aria-labelledby={labelId}>
       <span class={FIXED_NAME}>
-        <span id={labelId} class={LABEL_TEXT}>
+        <span id={labelId} class="cap-text">
           {props.shortcut.label}
         </span>
         <span class={NOTE_TEXT}>{props.shortcut.when}</span>

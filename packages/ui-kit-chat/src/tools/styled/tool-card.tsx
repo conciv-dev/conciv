@@ -16,7 +16,7 @@ import type {EmbeddedCardHeader} from '../primitives/tool-row.js'
 const TITLE = `color-base flex-1 min-w-0 truncate ${CARD_HEADLINE_TEXT}`
 const SUBTITLE = `color-faint flex-none min-w-0 max-w-45% truncate ${CARD_HEADLINE_TEXT}`
 const METRIC = `color-faint text-xs flex-none min-w-0 max-w-35% truncate font-mono tabular-nums ${CARD_HEADLINE_TEXT}`
-const EMBEDDED_SUBTITLE = 'block text-cap-box color-faint text-xs min-w-0'
+const EMBEDDED_SUBTITLE = 'cap-text color-faint text-xs min-w-0'
 const TERMINAL_TITLE = `${TERMINAL_TITLE_TEXT} ${CARD_HEADLINE_TEXT}`
 const TERMINAL_META = `flex-none min-w-0 max-w-45% truncate text-xs color-faint font-mono tabular-nums ${CARD_HEADLINE_TEXT}`
 

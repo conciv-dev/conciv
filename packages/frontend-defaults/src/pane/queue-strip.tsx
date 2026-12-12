@@ -8,15 +8,14 @@ const VISIBLE_LIMIT = 3
 
 const STRIP = 'flex flex-col gap-0.75 py-2 px-chat-inset bg-sunken border-bs border-base'
 const HEADER = 'flex items-center gap-2.25'
-const CAP = 'block text-cap-box'
-const HEADER_LABEL = `${CAP} font-mono text-xs leading-inherit uppercase tracking-widest color-faint`
-const HEADER_META = `${CAP} font-mono text-xs leading-inherit color-faint`
+const HEADER_LABEL = 'cap-text font-mono text-xs leading-inherit uppercase tracking-widest color-faint'
+const HEADER_META = 'cap-text font-mono text-xs leading-inherit color-faint'
 const ROW = 'flex items-center gap-1.5 min-w-0'
-const BRANCH = `${CAP} flex-none font-mono text-xs leading-inherit color-faint`
-const MARK = `${CAP} flex-none text-xs leading-inherit color-faint`
-const TEXT = `${CAP} flex-1 min-w-0 truncate text-sm leading-inherit font-sans color-muted`
+const BRANCH = 'cap-text flex-none font-mono text-xs leading-inherit color-faint'
+const MARK = 'cap-text flex-none text-xs leading-inherit color-faint'
+const TEXT = 'cap-text flex-1 min-w-0 truncate text-sm leading-inherit font-sans color-muted'
 const STATE_TYPE = 'font-mono text-xs leading-inherit uppercase tracking-widest color-faint'
-const STATE = `${CAP} ${STATE_TYPE}`
+const STATE = `cap-text ${STATE_TYPE}`
 const ACTION =
   'flex-none pad-optical-1 rounded-sm bg-transparent border-none cursor-pointer text-xs leading-inherit trans-color-bg hover:bg-hover focus-visible:outline-focus focus-visible:outline-offset-2'
 const REMOVE = `${ACTION} color-faint hover:color-error`
@@ -51,10 +50,10 @@ export function QueueStrip(props: QueueStripProps): JSX.Element {
                   </span>
                   <QueueItem.Text class={TEXT} />
                   <QueueItem.Steer class={STEER}>
-                    <span class={CAP}>Steer</span>
+                    <span class="cap-text">Steer</span>
                   </QueueItem.Steer>
                   <QueueItem.Remove class={REMOVE}>
-                    <span class={CAP}>Remove</span>
+                    <span class="cap-text">Remove</span>
                   </QueueItem.Remove>
                   <span class={STATE}>queued</span>
                 </li>
@@ -66,7 +65,7 @@ export function QueueStrip(props: QueueStripProps): JSX.Element {
               <span class={BRANCH} aria-hidden="true">
                 └─
               </span>
-              <span class={CAP}>+{overflow()} more</span>
+              <span class="cap-text">+{overflow()} more</span>
             </li>
           </Show>
         </ul>

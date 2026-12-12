@@ -35,6 +35,7 @@ export const shortcuts = {
   'scrollbar-hidden': 'scrollbar-none [&::-webkit-scrollbar]:hidden',
   'outline-focus': 'outline-2 outline-solid outline-primary-focus',
   'focus-ring': 'focus-visible:outline-focus focus-visible:outline-offset-2',
+  'cap-text': 'block text-cap-box',
   'max-w-viewport-inset': 'max-w-[calc(100vw-2rem)]',
   'progress-circle-md': '[--size:1.375rem] [--thickness:0.15625rem]',
   'font-inherit-all': 'font-inherit text-size-inherit fw-inherit leading-inherit',

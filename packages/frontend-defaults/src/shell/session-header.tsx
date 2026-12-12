@@ -45,7 +45,6 @@ const RAIL_MENU_LABEL =
   'font-mono text-xs leading-inherit uppercase tracking-widest color-faint block px-optical-inset py-0.5'
 const RAIL_MENU_SEPARATOR = 'w-full border-base'
 const RAIL_MENU_SEPARATOR_ROW = 'py-0.5'
-const RAIL_MENU_LABEL_TEXT = 'block text-cap-box'
 const TOOLBAR_ICON = 'size-4 block'
 const TOOLBAR_ICON_STROKE = 1.75
 const RAIL_MENU_ROW =
@@ -56,7 +55,7 @@ const POP_OUT_LOST_KEY = 'pop-out-lost'
 function RailMenuLabel(props: {children: string}): JSX.Element {
   return (
     <span class={RAIL_MENU_LABEL}>
-      <span class={RAIL_MENU_LABEL_TEXT}>{props.children}</span>
+      <span class="cap-text">{props.children}</span>
     </span>
   )
 }

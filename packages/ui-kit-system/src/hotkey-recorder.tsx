@@ -18,7 +18,6 @@ import TriangleAlert from 'lucide-solid/icons/triangle-alert'
 import X from 'lucide-solid/icons/x'
 import {Button, ButtonLabel} from './button.js'
 import {TooltipIconButton} from './tooltip-icon-button.js'
-import {CAP_TEXT} from './cap-text.js'
 
 const ROW = 'flex items-center gap-2'
 const KEYS = 'flex items-center gap-1'
@@ -163,7 +162,7 @@ export function HotkeyRecorder(props: HotkeyRecorderProps): JSX.Element {
                       onPressedChange={() => toggle(modifier)}
                       aria-label={modifierName(modifier)}
                     >
-                      <span class={CAP_TEXT}>{modifierLabel(modifier)}</span>
+                      <span class="cap-text">{modifierLabel(modifier)}</span>
                     </Toggle.Root>
                   )}
                 </For>
@@ -204,7 +203,7 @@ function Keys(props: {hotkey: string; disabled?: boolean}): JSX.Element {
             classList={{'color-base': !props.disabled, 'color-faint': props.disabled}}
             aria-hidden="true"
           >
-            <span class={CAP_TEXT}>{part}</span>
+            <span class="cap-text">{part}</span>
           </kbd>
         )}
       </For>

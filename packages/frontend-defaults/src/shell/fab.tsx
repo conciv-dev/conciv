@@ -52,7 +52,7 @@ const FAB_UNAUTHORIZED_TRACK =
   'grid grid-cols-[0fr] [transition:grid-template-columns_240ms_var(--ease-expo)_120ms] media-mouse:group-hover:[transition:grid-template-columns_240ms_var(--ease-expo)] group-focus-visible:[transition:grid-template-columns_240ms_var(--ease-expo)] media-touch:[transition:grid-template-columns_240ms_var(--ease-expo)] media-mouse:group-hover:grid-cols-[1fr] group-focus-visible:grid-cols-[1fr] media-touch:grid-cols-[1fr]'
 const FAB_UNAUTHORIZED =
   'min-w-0 overflow-hidden invisible opacity-0 [transition:opacity_120ms_var(--ease-out),visibility_0s_linear_120ms] media-mouse:group-hover:visible group-focus-visible:visible media-touch:visible media-mouse:group-hover:opacity-100 group-focus-visible:opacity-100 media-touch:opacity-100 media-mouse:group-hover:[transition:opacity_200ms_var(--ease-out)_120ms,visibility_0s] group-focus-visible:[transition:opacity_200ms_var(--ease-out)_120ms,visibility_0s] media-touch:[transition:opacity_200ms_var(--ease-out)_120ms,visibility_0s]'
-const FAB_LABEL = 'block text-cap-box w-max max-w-64 truncate text-sm leading-5 font-medium whitespace-nowrap'
+const FAB_LABEL = 'cap-text w-max max-w-64 truncate text-sm leading-5 font-medium whitespace-nowrap'
 const FAB_UNAUTHORIZED_TOWARD_END = 'ps-6.5 pe-2 color-warning'
 const FAB_UNAUTHORIZED_TOWARD_START = 'ps-7.5 pe-1 color-warning'
 const FAB_NOTICE_TOWARD_END = 'ps-2 pe-3 color-base'
@@ -166,7 +166,7 @@ export function ShellFab(props: {
                 <FabRobot open={props.open} working={props.working} avoid={props.avoid} />
                 <Show when={!props.locked() && props.waiting().length > 0}>
                   <span class={FAB_COUNT} aria-hidden="true">
-                    <span class="block text-cap-box">{props.waiting().length}</span>
+                    <span class="cap-text">{props.waiting().length}</span>
                   </span>
                 </Show>
               </span>

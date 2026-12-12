@@ -27,7 +27,6 @@ import {PluginSession} from '../shell/plugin-surfaces.js'
 const SHELL =
   'text-xs color-base leading-normal font-normal font-sans border-b border-base rounded-b-xl bg-raised flex flex-col pointer-events-auto transition-transform duration-300 ease-expo shadow-lg left-0 right-0 top-0 fixed backdrop-blur-20 backdrop-saturate-140 after:bg-[linear-gradient(90deg,transparent,var(--chat-accent),transparent)] after:opacity-55 after:h-px after:content-empty after:inset-x-0 after:absolute after:-bottom-px translate-y-0 starting:-translate-y-full'
 const HEADER_ACTION = 'text-xl leading-inherit size-8 rounded-sm'
-const HEADER_LABEL = 'block text-cap-box'
 const HEADER_ICON = 'size-5 block'
 const PANE_ACTION = 'text-xs leading-3.5 pad-optical-1.75 svg:icon-line rounded-lg'
 const PANE = 'flex flex-1 flex-col min-h-0 min-w-55 transition-opacity duration-160 ease-out relative'
@@ -93,10 +92,10 @@ function QuickTerminalHeader(props: {
         <span class="text-sm color-primary" aria-hidden="true">
           ✦
         </span>
-        <span class={HEADER_LABEL}>conciv</span>
+        <span class="cap-text">conciv</span>
       </span>
       <span class="text-xs color-faint leading-4 tracking-widest font-medium font-mono pad-optical-1 border border-strong rounded-pill uppercase">
-        <span class={HEADER_LABEL}>quick terminal</span>
+        <span class="cap-text">quick terminal</span>
       </span>
       <span class="flex-1" />
       <Show when={props.focusedPane}>{(sessionId) => <PopOutLink sessionId={sessionId()} />}</Show>

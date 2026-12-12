@@ -6,7 +6,7 @@ import {SettingNote} from './setting-note.js'
 import {HEADLINE, HINT, LABEL, ROW, TEXT} from '@internal/frontend-app-api/plugin/settings-layout'
 
 export const MICRO =
-  'block text-cap-box font-mono text-xs leading-inherit font-normal uppercase tracking-widest color-faint whitespace-nowrap'
+  'cap-text font-mono text-xs leading-inherit font-normal uppercase tracking-widest color-faint whitespace-nowrap'
 const BUTTON_SHAPE =
   'inline-flex shrink-0 items-center pad-optical-1.5 rounded-sm border font-sans text-xs leading-inherit cursor-pointer focus-ring trans-bg disabled:opacity-50 disabled:cursor-not-allowed'
 export const BUTTON_WARN = `${BUTTON_SHAPE} bg-transparent border-warning-edge color-warning hover:bg-warning-soft`

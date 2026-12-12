@@ -377,7 +377,7 @@ function UserTurnView(props: {turn: Turn}): JSX.Element {
           data-conciv-msg
           class="pad-optical-2 text-xs color-inverted leading-normal rounded-sm bg-primary max-w-85% wrap-anywhere self-end anim-msg"
         >
-          <span class="text-cap-box block">{text()}</span>
+          <span class="cap-text">{text()}</span>
         </div>
       )}
     </Show>

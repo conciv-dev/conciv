@@ -2,7 +2,7 @@ import {createMemo, splitProps, type Accessor, type ComponentProps, type JSX} fr
 import {cva} from 'class-variance-authority'
 import {useMachine} from './agent/use-machine.js'
 import {callHandler} from './call-handler.js'
-import {CAP_TEXT, CapText} from './cap-text.js'
+import {CapText} from './cap-text.js'
 import * as zagButton from './machines/button/button.js'
 import type {ButtonApi} from './machines/button/button.types.js'
 
@@ -97,5 +97,5 @@ export function useButton(props: UseButtonProps): Accessor<ButtonApi> {
 
 export function ButtonLabel(props: ComponentProps<'span'>): JSX.Element {
   const [local, rest] = splitProps(props, ['class'])
-  return <span {...rest} class={`${CAP_TEXT}  ${local.class ?? ''}`} />
+  return <span {...rest} class={`cap-text ${local.class ?? ''}`} />
 }

@@ -87,7 +87,7 @@ export function SkinField(props: FieldProps & {skins: readonly SkinName[]; shown
             <RadioGroup.Item class={SKIN} value={name}>
               <SkinPreview name={name} />
               <span class={SKIN_CAPTION}>
-                <RadioGroup.ItemText class="block text-cap-box">{skinDefinition(name).label}</RadioGroup.ItemText>
+                <RadioGroup.ItemText class="cap-text">{skinDefinition(name).label}</RadioGroup.ItemText>
                 <span class={MICRO}>{SKIN_TAG[name]}</span>
               </span>
               <RadioGroup.ItemControl class="hidden" />

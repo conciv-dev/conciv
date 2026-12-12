@@ -13,7 +13,7 @@ const ICON_SW = 2
 
 const TRIGGER =
   'text-xs color-muted pad-optical-0.75 rounded-sm inline-flex cursor-pointer items-center hover:color-base hover:bg-hover'
-const BADGE_VALUE = 'block text-cap-box tabular-nums'
+const BADGE_VALUE = 'cap-text tabular-nums'
 const RING = 'block icon-line'
 const RING_ARC = '-rotate-90 origin-center'
 const CARD_SECTION = 'p-3 flex flex-col'

@@ -140,9 +140,9 @@ export function Chip(props: {
         <Tooltip.Positioner>
           <Tooltip.Content class={reveal.clipped() ? CLIP_REVEAL : undefined}>
             <Show when={reveal.clipped()}>
-              <span class="text-cap-box block">{local.value}</span>
+              <span class="cap-text">{local.value}</span>
             </Show>
-            <Show when={local.tooltip}>{(tooltip) => <span class="text-cap-box block">{tooltip()}</span>}</Show>
+            <Show when={local.tooltip}>{(tooltip) => <span class="cap-text">{tooltip()}</span>}</Show>
           </Tooltip.Content>
         </Tooltip.Positioner>
       </Show>

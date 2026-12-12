@@ -140,10 +140,10 @@ export function Composer(props: ComposerProps): JSX.Element {
             <div class={QUEUE_ROW}>
               <QueueItem.Text class="text-cap-box flex-1 min-w-0 truncate" />
               <QueueItem.Steer class={`${QUEUE_ACTION} color-primary`}>
-                <span class="text-cap-box block">Steer</span>
+                <span class="cap-text">Steer</span>
               </QueueItem.Steer>
               <QueueItem.Remove class={`${QUEUE_ACTION} color-faint hover:color-base`}>
-                <span class="text-cap-box block">Remove</span>
+                <span class="cap-text">Remove</span>
               </QueueItem.Remove>
             </div>
           )}

@@ -1,7 +1,5 @@
 import {children, createMemo, type JSX, type ResolvedJSXElement} from 'solid-js'
 
-export const CAP_TEXT = 'block text-cap-box'
-
 type Run = {kind: 'text'; text: string} | {kind: 'node'; node: ResolvedJSXElement}
 
 function groupRuns(nodes: ResolvedJSXElement[]): Run[] {
@@ -16,7 +14,7 @@ function groupRuns(nodes: ResolvedJSXElement[]): Run[] {
 function renderRun(run: Run): JSX.Element {
   if (run.kind === 'node') return run.node
   if (run.text.trim() === '') return run.text
-  return <span class={CAP_TEXT}>{run.text}</span>
+  return <span class="cap-text">{run.text}</span>
 }
 
 export function CapText(props: {children?: JSX.Element}): JSX.Element {

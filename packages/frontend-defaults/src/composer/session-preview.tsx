@@ -151,7 +151,7 @@ function KeyHint(props: {keys: string; label: string}): JSX.Element {
   return (
     <span class={KEY_HINT}>
       <Kbd>{props.keys}</Kbd>
-      <span class="block text-cap-box">{props.label}</span>
+      <span class="cap-text">{props.label}</span>
     </span>
   )
 }

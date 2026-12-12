@@ -6,7 +6,6 @@ import {useFilter} from '@ark-ui/solid/locale'
 import Check from 'lucide-solid/icons/check'
 import ChevronsUpDown from 'lucide-solid/icons/chevrons-up-down'
 import type {ChangeDetails} from './agent/use-machine.js'
-import {CAP_TEXT} from './cap-text.js'
 import {Combobox} from './combobox.js'
 import {INPUT_FRAME} from './input-classes.js'
 import {OPTION_ITEM, OPTION_LIST} from './popup-classes.js'
@@ -87,7 +86,7 @@ export function ComboboxSelect(props: ComboboxSelectProps): JSX.Element {
           <For each={collection().items}>
             {(item) => (
               <Combobox.Item item={item} class={ITEM}>
-                <Combobox.ItemText class={CAP_TEXT}>{item.label}</Combobox.ItemText>
+                <Combobox.ItemText class="cap-text">{item.label}</Combobox.ItemText>
                 <span class="inline-flex gap-2 items-center">
                   <Show when={item.meta}>{(meta) => <span class={META}>{meta()}</span>}</Show>
                   <Combobox.ItemIndicator>

@@ -60,7 +60,7 @@ function TabTrigger(props: {tab: SettingsTab}): JSX.Element {
   return (
     <Tabs.Trigger class={TAB} value={props.tab.id} asChild={(trigger) => <Link {...trigger()} {...props.tab.link} />}>
       <Icon name={props.tab.icon} class={TAB_ICON} />
-      <span class="block text-cap-box">{props.tab.label}</span>
+      <span class="cap-text">{props.tab.label}</span>
     </Tabs.Trigger>
   )
 }

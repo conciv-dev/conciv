@@ -53,11 +53,10 @@ const TRAILING_BTN =
 const TRAILING_SEND_ACTIVE = 'bg-primary color-inverted hover:bg-primary-hover'
 const TRAILING_SEND_IDLE = 'bg-active color-muted disabled:opacity-40'
 const TRAILING_STOP = 'bg-active color-base hover:bg-hover'
-const CAP = 'block text-cap-box'
 const SEND_TEXT = 'hidden @narrow:block text-cap-box'
 const SEND_HIT_AREA =
   'relative after:content-empty after:absolute after:-inset-x-3 after:-inset-y-1.5 @narrow:after:hidden'
-const TRAILING_HINT = `${CAP} font-mono text-xs leading-inherit tracking-normal opacity-65`
+const TRAILING_HINT = 'cap-text font-mono text-xs leading-inherit tracking-normal opacity-65'
 
 const ENGINE_UNREACHABLE_LABEL = 'conciv lost connection to the engine'
 const LOCKED_PLACEHOLDER = 'Log in to continue'
@@ -103,7 +102,7 @@ function ComposerSendControl(): JSX.Element {
         class={`${TRAILING_BTN} ${TRAILING_STOP}`}
         aria-label={composer.isStopping() ? STOPPING_LABEL : STOP_LABEL}
       >
-        <span class={CAP}>{composer.isStopping() ? 'Stopping…' : 'Stop'}</span>
+        <span class="cap-text">{composer.isStopping() ? 'Stopping…' : 'Stop'}</span>
         <Show when={!composer.isStopping()}>
           <span class={TRAILING_HINT} aria-hidden="true">
             ^C

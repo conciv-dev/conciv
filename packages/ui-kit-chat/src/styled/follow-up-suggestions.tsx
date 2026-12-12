@@ -12,7 +12,7 @@ export function FollowUpSuggestions(props: {suggestions: SuggestionData[]}): JSX
         <ThreadPrimitive.Suggestions each={props.suggestions}>
           {(suggestion) => (
             <ThreadPrimitive.Suggestion prompt={suggestion().prompt} send class={PILL}>
-              <span class="text-cap-box block">{suggestion().prompt}</span>
+              <span class="cap-text">{suggestion().prompt}</span>
             </ThreadPrimitive.Suggestion>
           )}
         </ThreadPrimitive.Suggestions>

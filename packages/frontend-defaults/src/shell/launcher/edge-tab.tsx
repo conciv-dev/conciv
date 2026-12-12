@@ -28,7 +28,6 @@ const EDGE_CHEVRON: Record<TriggerEdge, string> = {
 const EDGE_SPINNER = 'size-3 anim-tool-spin'
 const EDGE_COUNT =
   'inline-flex min-w-4.5 items-center justify-center rounded-pill bg-base color-primary pad-optical-1 font-sans text-xs leading-none font-semibold tabular-nums'
-const EDGE_COUNT_DIGITS = 'block text-cap-box'
 const EDGE_LOCK_TRACK =
   'grid place-items-center [transition:grid-template-rows_240ms_var(--ease-expo),grid-template-columns_240ms_var(--ease-expo),opacity_120ms_var(--ease-out)] motion-reduce:transition-none'
 const EDGE_LOCK_SHOWN = `${EDGE_LOCK_TRACK} grid-rows-[1fr] grid-cols-[1fr] opacity-100`
@@ -49,7 +48,7 @@ const EDGE_LABEL_MOTION =
   'grid grid-cols-[0fr] [transition:grid-template-columns_240ms_var(--ease-expo)] media-mouse:group-hover:grid-cols-[1fr] group-focus-visible:grid-cols-[1fr] motion-reduce:transition-none'
 const EDGE_LABEL_CELL = 'min-w-0 overflow-hidden'
 const EDGE_LABEL_PAD = 'block pad-optical-0 font-medium'
-const EDGE_LABEL_TEXT = 'block text-cap-box whitespace-nowrap'
+const EDGE_LABEL_TEXT = 'cap-text whitespace-nowrap'
 
 export type EdgeTabState = {locked: boolean; working: boolean; waiting: number}
 export type EdgeLabelGrowth = 'left' | 'right'
@@ -89,7 +88,7 @@ function EdgeSignal(props: {edge: TriggerEdge; state: EdgeTabState}): JSX.Elemen
       </Match>
       <Match when={edgeTabSignal(props.state) === 'waiting'}>
         <span class={EDGE_COUNT} aria-hidden="true">
-          <span class={EDGE_COUNT_DIGITS}>{props.state.waiting}</span>
+          <span class="cap-text">{props.state.waiting}</span>
         </span>
       </Match>
     </Switch>

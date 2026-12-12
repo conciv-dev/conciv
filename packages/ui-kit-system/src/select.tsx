@@ -8,7 +8,7 @@ import {
 } from '@ark-ui/solid/select'
 import * as select from '@zag-js/select'
 import {useMachine, type ChangeDetails} from './agent/use-machine.js'
-import {CAP_TEXT, CapText} from './cap-text.js'
+import {CapText} from './cap-text.js'
 import {FIELD_SURFACE} from './input-classes.js'
 import {nativeFocusPart} from './native-focus.js'
 import {OPTION_ITEM, OPTION_LIST} from './popup-classes.js'
@@ -65,12 +65,12 @@ function Item(props: ComponentProps<typeof Ark.Item>) {
 
 function ItemText(props: ComponentProps<typeof Ark.ItemText>) {
   const [local, rest] = splitProps(props, ['class'])
-  return <Ark.ItemText {...rest} class={`${CAP_TEXT}  ${local.class ?? ''}`} />
+  return <Ark.ItemText {...rest} class={`cap-text ${local.class ?? ''}`} />
 }
 
 function ValueText(props: ComponentProps<typeof Ark.ValueText>) {
   const [local, rest] = splitProps(props, ['class'])
-  return <Ark.ValueText {...rest} class={`${CAP_TEXT}  ${local.class ?? ''}`} />
+  return <Ark.ValueText {...rest} class={`cap-text ${local.class ?? ''}`} />
 }
 
 function ItemGroupLabel(props: ComponentProps<typeof Ark.ItemGroupLabel>) {

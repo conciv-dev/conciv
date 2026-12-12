@@ -181,7 +181,7 @@ function PillContent(props: {view: ComposerPillView}): JSX.Element {
   return (
     <>
       <PillIcon name={props.view.icon} tone={props.view.tone} />
-      <span dir="auto" class="block text-cap-box min-w-0 max-w-60 truncate">
+      <span dir="auto" class="cap-text min-w-0 max-w-60 truncate">
         {props.view.label}
       </span>
     </>

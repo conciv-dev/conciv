@@ -44,7 +44,6 @@ const LIST_EMPTY = `${STATUS_ROW} py-2.5`
 const LOADING_MORE = `${STATUS_ROW} flex gap-2 min-h-11 items-center`
 const MORE_FAILED = `${STATUS_ROW} py-1.5 flex gap-2 items-center justify-between`
 const GROUP_HEADER = `${STATUS_ROW} tracking-wide font-semibold py-1 uppercase`
-const STATUS_TEXT = 'block text-cap-box'
 const DOT = 'rounded-pill shrink-0 size-1.75'
 
 const RUNNING_LABEL = 'running'
@@ -417,7 +416,7 @@ export function SessionSelector(props: {
           </Show>
           <Show when={shown().isError && !shown().isFetchNextPageError}>
             <div class={LIST_FAILED} role="status">
-              <span class={STATUS_TEXT}>Couldn't load sessions</span>
+              <span class="cap-text">Couldn't load sessions</span>
               <Button variant="outline" size="xs" onClick={() => void shown().refetch()}>
                 Retry
               </Button>
@@ -425,7 +424,7 @@ export function SessionSelector(props: {
           </Show>
           <Show when={shown().isSuccess && sessionsLoaded().length === 0 && !shown().hasNextPage}>
             <div class={LIST_EMPTY} role="status">
-              <span class={STATUS_TEXT}>{search() ? 'No sessions match' : 'No other sessions yet'}</span>
+              <span class="cap-text">{search() ? 'No sessions match' : 'No other sessions yet'}</span>
             </div>
           </Show>
           <Combobox.Context>
@@ -449,12 +448,12 @@ export function SessionSelector(props: {
                         fallback={
                           <div class={LOADING_MORE} role="status" aria-busy="true">
                             <span class={`${DOT} bg-current color-faint anim-pulse`} aria-hidden="true" />
-                            <span class={STATUS_TEXT}>Loading more…</span>
+                            <span class="cap-text">Loading more…</span>
                           </div>
                         }
                       >
                         <div class={MORE_FAILED} role="status">
-                          <span class={STATUS_TEXT}>Couldn't load more sessions</span>
+                          <span class="cap-text">Couldn't load more sessions</span>
                           <Button variant="outline" size="xs" onClick={() => void shown().fetchNextPage()}>
                             Retry
                           </Button>
@@ -467,7 +466,7 @@ export function SessionSelector(props: {
                         when={typeof row === 'string' ? undefined : row}
                         fallback={
                           <div class={GROUP_HEADER} aria-hidden="true">
-                            <span class={STATUS_TEXT}>{typeof row === 'string' ? row : ''}</span>
+                            <span class="cap-text">{typeof row === 'string' ? row : ''}</span>
                           </div>
                         }
                       >
@@ -561,7 +560,7 @@ function SessionOption(props: {session: PickerSession; suffix: string; copied: s
             </div>
           )}
         </Show>
-        <span class="block text-cap-box text-xs leading-inherit color-faint truncate" aria-hidden="true">
+        <span class="cap-text text-xs leading-inherit color-faint truncate" aria-hidden="true">
           Edited <RelativeTime value={new Date(props.session.updatedAt)} />
           <SessionSize sizeBytes={props.session.sizeBytes} />
           {props.suffix}
