@@ -8,10 +8,10 @@ import {
 import * as popover from '@zag-js/popover'
 import {useMachine, type ChangeDetails} from './agent/use-machine.js'
 import {LIST_PANEL} from './list-panel.js'
+import {POPUP_IN} from './popup-classes.js'
 
-const CONTENT =
-  'hidden data-open:flex flex-col min-h-0 data-open:anim-popup-in z-2147483647 rounded-xl bg-base color-base border border-base shadow-lg focus-visible:outline-none'
-const LIST_CONTENT = `hidden data-open:flex flex-col min-h-0 data-open:anim-popup-in ${LIST_PANEL}`
+const CONTENT = `hidden data-open:flex flex-col min-h-0 ${POPUP_IN} z-2147483647 rounded-xl bg-base color-base border border-base shadow-lg focus-visible:outline-none`
+const LIST_CONTENT = `hidden data-open:flex flex-col min-h-0 ${POPUP_IN} ${LIST_PANEL}`
 const POSITIONER = 'flex flex-col'
 const POSITIONING = {strategy: 'fixed', placement: 'top-end', gutter: 8, fitViewport: true} as const
 

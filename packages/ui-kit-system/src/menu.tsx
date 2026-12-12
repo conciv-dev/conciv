@@ -5,9 +5,10 @@ import {useMachine, type ChangeDetails} from './agent/use-machine.js'
 import {nativeFocusPart} from './native-focus.js'
 import {CAP_TEXT, CapText} from './cap-text.js'
 import {LIST_PANEL, LIST_PANEL_GROUP_LABEL, LIST_PANEL_ITEM} from './list-panel.js'
+import {POPUP_IN} from './popup-classes.js'
 
 const POSITIONER = 'flex flex-col'
-const CONTENT = `hidden data-open:flex flex-col min-h-0 data-open:anim-popup-in ${LIST_PANEL}`
+const CONTENT = `hidden data-open:flex flex-col min-h-0 ${POPUP_IN} ${LIST_PANEL}`
 const ITEM = `${LIST_PANEL_ITEM} data-highlighted:bg-active data-highlighted:color-base data-disabled:opacity-50 data-disabled:cursor-not-allowed`
 const ITEM_INDICATOR = 'ms-auto hidden data-checked:inline-flex color-primary'
 const ITEM_GROUP_LABEL = LIST_PANEL_GROUP_LABEL

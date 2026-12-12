@@ -66,7 +66,8 @@ const PLUGIN_LABEL =
   'flex items-baseline gap-1.5 min-w-0 max-w-24 overflow-hidden whitespace-nowrap font-sans svg:flex-none svg:self-center svg:size-3'
 const VIEW_HINT = 'font-sans color-faint ps-1.5 border-s border-s-solid border-base'
 const VIEW_HINT_DIGIT = `${CAP} font-mono text-xs`
-const VIEW_INDICATOR = 'chat-view-indicator top-0 h-0.5 bg-primary w-$width left-$left indicator-motion'
+const VIEW_INDICATOR =
+  'chat-view-indicator top-0 h-0.5 bg-primary w-$width left-$left [--transition-duration:200ms] [--transition-timing-function:var(--ease-expo)] motion-reduce:[--transition-duration:0ms]'
 
 const REVEAL: ScrollIntoViewOptions = {block: 'nearest', inline: 'nearest'}
 

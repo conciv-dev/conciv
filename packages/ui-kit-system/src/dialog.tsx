@@ -8,7 +8,8 @@ import {LayerPortal} from './layer-portal.js'
 
 const TOP_LAYER = 'z-2147483647'
 const LAYER = `fixed ${TOP_LAYER}`
-const BACKDROP = 'fixed inset-0 z-2147483646 bg-backdrop data-open:anim-backdrop-in data-closed:anim-backdrop-out'
+const BACKDROP =
+  'fixed inset-0 z-2147483646 bg-backdrop data-open:animate-chat-backdrop-in data-open:motion-reduce:animate-none data-closed:animate-chat-backdrop-out data-closed:motion-reduce:animate-none'
 const POSITIONER = `fixed inset-0 ${TOP_LAYER} flex items-start justify-center p-4 overflow-y-auto`
 const CONTENT_BASE =
   'my-auto max-w-[calc(100vw-2rem)] rounded-xl bg-base color-base font-sans font-normal text-base leading-chat border border-base shadow-lg overflow-hidden focus-visible:outline-none data-open:anim-presence-in data-closed:anim-presence-out'

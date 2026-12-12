@@ -35,7 +35,8 @@ function FabRobot(props: {
 
 const FAB_LIFT_MOTION = 'transition-[transform,box-shadow] duration-140 ease-out'
 const FAB_PRESS = 'active:translate-y-0 active:scale-94'
-const FAB_BASE = `group relative w-max h-13 p-0.75 rounded-pill border border-base bg-base color-primary text-xl leading-inherit cursor-pointer select-none touch-none pointer-events-auto shadow-lg inline-flex items-center font-sans ${FAB_LIFT_MOTION} anim-fab focus-ring ${FAB_PRESS}`
+const FAB_ENTER = 'animate-chat-zoom-in animate-duration-[360ms] animate-ease-expo motion-reduce:animate-none'
+const FAB_BASE = `group relative w-max h-13 p-0.75 rounded-pill border border-base bg-base color-primary text-xl leading-inherit cursor-pointer select-none touch-none pointer-events-auto shadow-lg inline-flex items-center font-sans ${FAB_LIFT_MOTION} ${FAB_ENTER} focus-ring ${FAB_PRESS}`
 const FAB_LIFT = 'media-mouse:hover:-translate-y-0.5 media-mouse:hover:shadow-lg'
 const FAB_BUSY = 'conciv-fab-busy absolute -inset-0.75 rounded-pill pointer-events-none'
 const FAB_ATTN = 'border-2 border-primary anim-fab-ring'

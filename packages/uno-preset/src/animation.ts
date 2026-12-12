@@ -1,9 +1,16 @@
 import type {Theme} from '@unocss/preset-wind4'
 
+const SCALE_IN = '{from{opacity:0;transform:scale(0.96)}to{opacity:1;transform:scale(1)}}'
+const FADE_IN = '{from{opacity:0}to{opacity:1}}'
+const FADE_OUT = '{from{opacity:1}to{opacity:0}}'
+const DRAWER_EASE = 'cubic-bezier(0.32,0.72,0,1)'
+const DRAWER_IN = '500ms'
+const DRAWER_OUT = '300ms'
+const HOLD_END = {'animation-fill-mode': 'forwards'}
+
 export const animation = {
   keyframes: {
     'chat-fab-ring': '{0%{opacity:0.7;transform:scale(1)}70%,100%{opacity:0;transform:scale(1.5)}}',
-    'chat-dot': '{0%,60%,100%{transform:translateY(0);opacity:0.4}30%{transform:translateY(-6px);opacity:1}}',
     'chat-show': '{from{visibility:hidden}to{visibility:visible}}',
     'chat-run-pulse': '{0%,100%{opacity:1;transform:scale(1)}50%{opacity:0.35;transform:scale(0.6)}}',
 
@@ -12,10 +19,14 @@ export const animation = {
 
     'chat-think-shimmer': '{to{background-position:-200% 0}}',
 
-    'chat-presence-in': '{from{opacity:0;transform:scale(0.96)}to{opacity:1;transform:scale(1)}}',
+    'chat-presence-in': SCALE_IN,
+    'chat-popup-in': SCALE_IN,
+    'chat-backdrop-in': FADE_IN,
+    'chat-backdrop-out': FADE_OUT,
+    'chat-drawer-backdrop-in': FADE_IN,
+    'chat-drawer-backdrop-out': FADE_OUT,
     'chat-presence-out': '{from{opacity:1;transform:scale(1)}to{opacity:0;transform:scale(0.96)}}',
 
-    'chat-slide-in-right': '{from{opacity:0;transform:translateX(14px)}to{opacity:1;transform:translateX(0)}}',
     'chat-slide-in-left': '{from{opacity:0;transform:translateX(-14px)}to{opacity:1;transform:translateX(0)}}',
 
     'chat-word-in': '{from{opacity:0;transform:translateY(100%)}to{opacity:1;transform:translateY(0)}}',
@@ -51,6 +62,22 @@ export const animation = {
       '{from{transform:translate3d(var(--drawer-translate-x,0),var(--drawer-translate-y,0),0)}to{transform:translate3d(100%,0,0)}}',
   },
   durations: {
+    'chat-popup-in': '150ms',
+    'chat-backdrop-in': '180ms',
+    'chat-backdrop-out': '120ms',
+    'chat-word-in': '200ms',
+    'chat-word-out': '160ms',
+    'chat-shake': '300ms',
+    'chat-drawer-backdrop-in': DRAWER_IN,
+    'chat-drawer-backdrop-out': DRAWER_OUT,
+    'chat-drawer-in-bottom': DRAWER_IN,
+    'chat-drawer-in-top': DRAWER_IN,
+    'chat-drawer-in-left': DRAWER_IN,
+    'chat-drawer-in-right': DRAWER_IN,
+    'chat-drawer-out-bottom': DRAWER_OUT,
+    'chat-drawer-out-top': DRAWER_OUT,
+    'chat-drawer-out-left': DRAWER_OUT,
+    'chat-drawer-out-right': DRAWER_OUT,
     'chat-loader-breathe': '4s',
     'chat-loader-sweep-a': '3s',
     'chat-loader-sweep-b': '2.5s',
@@ -58,6 +85,22 @@ export const animation = {
     'chat-loader-sweep-d': '3.5s',
   },
   timingFns: {
+    'chat-popup-in': 'var(--ease-out)',
+    'chat-backdrop-in': 'var(--ease-out)',
+    'chat-backdrop-out': 'var(--ease-out)',
+    'chat-word-in': 'var(--ease-out)',
+    'chat-word-out': 'var(--ease-out)',
+    'chat-shake': 'var(--ease-out)',
+    'chat-drawer-backdrop-in': DRAWER_EASE,
+    'chat-drawer-backdrop-out': 'var(--ease-in-out)',
+    'chat-drawer-in-bottom': DRAWER_EASE,
+    'chat-drawer-in-top': DRAWER_EASE,
+    'chat-drawer-in-left': DRAWER_EASE,
+    'chat-drawer-in-right': DRAWER_EASE,
+    'chat-drawer-out-bottom': 'var(--ease-in-out)',
+    'chat-drawer-out-top': 'var(--ease-in-out)',
+    'chat-drawer-out-left': 'var(--ease-in-out)',
+    'chat-drawer-out-right': 'var(--ease-in-out)',
     'chat-loader-breathe': 'cubic-bezier(0.4,0,0.6,1)',
     'chat-loader-sweep-b': 'cubic-bezier(0.4,0,0.6,1)',
     'chat-loader-sweep-c': 'cubic-bezier(0.4,0,0.6,1)',
@@ -68,5 +111,13 @@ export const animation = {
     'chat-loader-sweep-b': 'infinite',
     'chat-loader-sweep-c': 'infinite',
     'chat-loader-sweep-d': 'infinite',
+  },
+  properties: {
+    'chat-backdrop-out': HOLD_END,
+    'chat-drawer-backdrop-out': HOLD_END,
+    'chat-drawer-out-bottom': HOLD_END,
+    'chat-drawer-out-top': HOLD_END,
+    'chat-drawer-out-left': HOLD_END,
+    'chat-drawer-out-right': HOLD_END,
   },
 } satisfies Theme['animation']

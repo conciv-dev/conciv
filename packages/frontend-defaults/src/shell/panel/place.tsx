@@ -22,12 +22,14 @@ const PANEL_DOCKED: Record<TriggerEdge, string> = {
 const PANEL_FILL = 'bg-secondary inset-0 w-full h-full rounded-none pad-safe'
 const PANEL_SHEET = 'bg-secondary border-t border-base shadow-lg rounded-t-xl rounded-b-none pad-safe'
 const PANEL_OPEN =
-  'pointer-events-auto visible trans-pop-in opacity-100 transform-none starting:opacity-0 starting:transform-pop-from'
-const PANEL_CLOSING = 'pointer-events-none invisible trans-pop-out opacity-0 transform-pop-from'
+  'pointer-events-auto visible [transition:opacity_200ms_var(--ease-out),transform_240ms_var(--ease-expo),visibility_0s] opacity-100 transform-none starting:opacity-0'
+const PANEL_CLOSING =
+  'pointer-events-none invisible [transition:opacity_200ms_var(--ease-out),transform_240ms_var(--ease-expo),visibility_0s_linear_240ms] opacity-0 [transform:translateY(8px)_scale(0.98)]'
 const PANEL_DOCKED_OPEN = 'pointer-events-auto visible'
 const PANEL_DOCKED_CLOSED = 'pointer-events-none invisible'
 
-const RULER = 'absolute pointer-events-none bg-active color-base lit:bg-current trans-ruler'
+const RULER =
+  'absolute pointer-events-none bg-active color-base lit:bg-current [transition:width_200ms_var(--ease-out),height_200ms_var(--ease-out),background-color_200ms_var(--ease-out)] motion-reduce:[transition:none]'
 const RULER_X = 'inset-inline-0 h-1.25 mask-perforation-x lit:h-2.5'
 const RULER_Y = 'inset-block-0 w-1 -z-1 mask-perforation-y lit:w-2.5'
 const RULER_AT: Record<RulerAxis, string> = {

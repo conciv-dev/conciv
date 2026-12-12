@@ -1,9 +1,9 @@
 import {Show, type JSX} from 'solid-js'
 import {useRouteContext} from '@tanstack/solid-router'
 import {Loader} from '@conciv/ui-kit-system'
-import {SKELETON_FILL} from './skeleton-classes.js'
+import {SKELETON_FILL, SKELETON_PULSE} from './skeleton-classes.js'
 
-const SKEL = `${SKELETON_FILL} anim-skel`
+const SKEL = `${SKELETON_FILL} ${SKELETON_PULSE}`
 
 const PENDING_PANE_LABEL = 'Loading conciv'
 
