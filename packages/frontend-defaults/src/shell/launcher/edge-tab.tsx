@@ -42,7 +42,7 @@ const EDGE_LOCK_GAP: Record<TriggerEdge, string> = {
   bottom: 'block pe-1',
 }
 const EDGE_LABEL =
-  'absolute inset-y-0 flex w-max min-w-full items-center justify-center font-sans text-sm rounded-lg bg-primary pointer-events-none pointer-fine:group-hover:bg-primary-hover pointer-fine:group-hover:shadow-lg group-focus-visible:shadow-lg group-focus-visible:outline-focus group-focus-visible:outline-offset-2'
+  'absolute inset-y-0 flex w-max min-w-full items-center justify-center font-sans text-sm rounded-lg bg-primary pointer-events-none media-mouse:group-hover:bg-primary-hover media-mouse:group-hover:shadow-lg group-focus-visible:shadow-lg group-focus-visible:outline-focus group-focus-visible:outline-offset-2'
 const EDGE_LABEL_AT: Record<EdgeLabelGrowth, string> = {right: 'left-0', left: 'right-0'}
 const EDGE_LABEL_GLYPH = 'icon-line flex shrink-0 items-center justify-center'
 const EDGE_LABEL_TRACK =

@@ -325,7 +325,7 @@ export function SessionSelector(props: {
           <Show when={canRename()} fallback={<Sparkles class="color-primary shrink-0 icon-line" aria-hidden="true" />}>
             <span class="rounded-pill bg-primary shrink-0 size-1.75" aria-hidden="true" />
           </Show>
-          <TruncatedText class="text-cap-box min-w-0 group-data-empty:color-muted" text={triggerLabel()} />
+          <TruncatedText class="text-cap-box min-w-0 group-data-[empty]:color-muted" text={triggerLabel()} />
           <ChevronDown
             class="opacity-45 shrink-0 icon-line trans-op-rotate group-data-open:opacity-90 group-hover:opacity-90 group-data-open:rotate-180"
             aria-hidden="true"

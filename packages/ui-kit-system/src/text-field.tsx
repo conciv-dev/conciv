@@ -106,7 +106,7 @@ function valueText(value: string | number | string[] | undefined): string | unde
   return Array.isArray(value) ? value.join(',') : String(value)
 }
 
-const TEXTAREA = `w-full resize-none font-sans text-sm leading-chat rounded-lg bg-sunken color-base border border-control pad-optical-1.5 ${FIELD_MOTION} ${EDITABLE_HOVER} focus-ring aria-invalid:border-error read-only:bg-hover read-only:color-muted disabled:opacity-50 disabled:cursor-not-allowed placeholder:color-faint`
+const TEXTAREA = `w-full resize-none font-sans text-sm leading-chat rounded-lg bg-sunken color-base border border-control pad-optical-1.5 ${FIELD_MOTION} ${EDITABLE_HOVER} focus-ring aria-[invalid=true]:border-error read-only:bg-hover read-only:color-muted disabled:opacity-50 disabled:cursor-not-allowed placeholder:color-faint`
 
 const TEXTAREA_BARE = 'w-full resize-none bg-transparent border-none font-inherit-all focus-visible:outline-none'
 

@@ -12,7 +12,7 @@ import {controls} from './controls.js'
 import {jsonTree} from './json-tree.js'
 import {insetRules} from './inset.js'
 import {gutterRules} from './gutter.js'
-import {inThread, litRuler, deviceVariants} from './variants.js'
+import {svgVariant} from './variants.js'
 import {opticalRules} from './optical.js'
 import {blocklist} from './blocklist.js'
 
@@ -62,7 +62,7 @@ export function presetConciv(options: PresetConcivOptions = {}): Preset<Theme> {
       animationEase,
     ],
     rules: [jsonTree, ...insetRules, ...gutterRules, ...opticalRules],
-    variants: [inThread, litRuler, ...deviceVariants],
+    variants: [svgVariant],
     preflights: plugin ? [] : [registeredProperties],
     separators: [':'],
     postprocess: (util) => ({...util, noMerge: true}),

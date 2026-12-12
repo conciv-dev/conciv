@@ -34,7 +34,7 @@ import {POWER1_OUT, POWER3_IN_OUT, POWER3_OUT} from '../lib/easing.js'
 
 const ROOT = 'flex flex-1 min-w-0 h-full'
 const ADDRESS_FRAME = 'relative flex flex-1 items-center gap-1 min-w-0 h-full ps-1 pe-1.5 rounded-xl trans-chip'
-const ADDRESS = `${ADDRESS_FRAME} outline-2 outline-solid outline-transparent data-focus:bg-secondary data-focus:outline-primary-focus`
+const ADDRESS = `${ADDRESS_FRAME} outline-2 outline-solid outline-transparent data-[focus]:bg-secondary data-[focus]:outline-primary-focus`
 const ADDRESS_RENAMING = `${ADDRESS_FRAME} bg-secondary outline-focus`
 const RENAME_ROW = 'absolute inset-0 flex items-center min-w-0 text-sm leading-inherit whitespace-nowrap'
 const RENAME_ROOT = 'contents'

@@ -15,7 +15,7 @@ const MAX_HEIGHT: Record<TraceClampSize, string> = {
 
 const VIEWPORT = 'relative min-w-0 overflow-hidden'
 const VIEWPORT_LIVE = 'flex flex-col justify-end'
-const YIELD_TO_CODE = 'has-data-code-surface:max-h-none'
+const YIELD_TO_CODE = 'has-data-[code-surface]:max-h-none'
 const FADE_BASE = 'pointer-events-none absolute inset-inline-0 h-7'
 const FADE_BOTTOM = `${FADE_BASE} bottom-0 [background:linear-gradient(to_top,var(--clamp-fade-from,var(--chat-sunken)),transparent)]`
 const FADE_TOP = `${FADE_BASE} top-0 [background:linear-gradient(to_bottom,var(--clamp-fade-from,var(--chat-sunken)),transparent)]`

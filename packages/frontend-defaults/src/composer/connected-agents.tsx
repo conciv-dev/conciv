@@ -12,9 +12,9 @@ const ICON = 'inline-flex items-center justify-center icon-line'
 const AGENT_ICON = 'inline-flex items-center justify-center'
 const ACTING_ICON = `${AGENT_ICON} anim-pulse`
 const BAR =
-  'absolute left-1/2 top-1/2 -translate-1/2 w-0.375 h-2.75 rounded-xs bg-current [transition:width_200ms_var(--ease-out),height_200ms_var(--ease-out),border-radius_200ms_var(--ease-out),rotate_200ms_var(--ease-out)] motion-reduce:[transition:none] group-data-acting:size-2'
-const BAR_A = `${BAR} rotate-45 group-data-acting:rotate-90`
-const BAR_B = `${BAR} -rotate-45 group-data-acting:rotate-0`
+  'absolute left-1/2 top-1/2 -translate-1/2 w-0.375 h-2.75 rounded-xs bg-current [transition:width_200ms_var(--ease-out),height_200ms_var(--ease-out),border-radius_200ms_var(--ease-out),rotate_200ms_var(--ease-out)] motion-reduce:[transition:none] group-data-[acting]:size-2'
+const BAR_A = `${BAR} rotate-45 group-data-[acting]:rotate-90`
+const BAR_B = `${BAR} -rotate-45 group-data-[acting]:rotate-0`
 const CARD = 'flex flex-col w-full p-[var(--chat-trace-gutter)]'
 const CARD_CONTENT = 'w-80 max-w-$available-width'
 const NOTE = 'max-w-60 p-2 text-xs color-muted'
