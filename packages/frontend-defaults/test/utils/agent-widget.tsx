@@ -43,8 +43,8 @@ export function releaseDesk(): ShellPlugin {
 export function startEngine(createEngine: EngineFixtures['createEngine']): Promise<Engine> {
   return createEngine({
     permissions: [
-      {action: 'agent.act', resource: 'Ship the release', effect: 'allow'},
-      {action: 'agent.act', resource: 'New terminal', effect: 'deny'},
+      {action: 'widget.act', resource: 'Ship the release', effect: 'allow'},
+      {action: 'widget.act', resource: 'New terminal', effect: 'deny'},
     ],
   })
 }

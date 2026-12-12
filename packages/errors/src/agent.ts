@@ -4,7 +4,7 @@ export const agentErrors = /* @__PURE__ */ defineErrorCatalog('agent', {
   MALFORMED: {
     status: 400,
     message: ({explanation}: {explanation: string}) => explanation,
-    why: 'agent_act takes { "steps": [{ "ref": "…", "action": "…", "args": […] }] }, and this call has another shape.',
+    why: 'widget_act takes { "steps": [{ "ref": "…", "action": "…", "args": […] }] }, and this call has another shape.',
     fix: 'Send the call again in the shape the message names, every step in one call.',
   },
   CALLBACK_THREW: {
@@ -19,7 +19,7 @@ export const agentErrors = /* @__PURE__ */ defineErrorCatalog('agent', {
     message: ({action, ref}: {action: string; ref: string}) =>
       `${action} on ${ref} ran outside an agent call, so it didn't run.`,
     why: 'A widget step runs only inside the agent call that asked for it, so the engine can ask the person about it.',
-    fix: 'Run the step again through agent_act.',
+    fix: 'Run the step again through widget_act.',
   },
   ENGINE_SILENT: {
     status: 503,

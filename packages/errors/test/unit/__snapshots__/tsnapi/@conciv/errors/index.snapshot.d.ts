@@ -23,7 +23,7 @@ export declare const agentErrors: import("evlog").ErrorCatalog<"agent", {
     readonly message: ({ explanation }: {
       explanation: string;
     }) => string;
-    readonly why: "agent_act takes { \"steps\": [{ \"ref\": \"…\", \"action\": \"…\", \"args\": […] }] }, and this call has another shape.";
+    readonly why: "widget_act takes { \"steps\": [{ \"ref\": \"…\", \"action\": \"…\", \"args\": […] }] }, and this call has another shape.";
     readonly fix: "Send the call again in the shape the message names, every step in one call.";
   };
   readonly CALLBACK_THREW: {
@@ -43,7 +43,7 @@ export declare const agentErrors: import("evlog").ErrorCatalog<"agent", {
       ref: string;
     }) => string;
     readonly why: "A widget step runs only inside the agent call that asked for it, so the engine can ask the person about it.";
-    readonly fix: "Run the step again through agent_act.";
+    readonly fix: "Run the step again through widget_act.";
   };
   readonly ENGINE_SILENT: {
     readonly status: 503;
