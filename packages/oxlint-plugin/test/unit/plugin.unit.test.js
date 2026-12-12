@@ -156,3 +156,70 @@ tester.run('user-event-only', plugin.rules['user-event-only'], {
     },
   ],
 })
+
+const effectRuntime = (specifier) => [{messageId: 'effectRuntime', data: {specifier}}]
+
+tester.run('no-effect-runtime', plugin.rules['no-effect-runtime'], {
+  valid: [
+    {name: 'Schema', code: "import {Schema} from 'effect'", filename: 'view.ts'},
+    {name: 'a Schema helper', code: "import {Schema, SchemaGetter} from 'effect'", filename: 'view.ts'},
+    {name: 'a type import', code: "import type {Effect, Stream} from 'effect'", filename: 'view.ts'},
+    {name: 'a type specifier', code: "import {Schema, type Scope} from 'effect'", filename: 'view.ts'},
+    {name: 'a type from a subpath', code: "import type {Cause} from 'effect/Cause'", filename: 'view.ts'},
+    {name: 'a type from the log', code: "import type {LogFields} from '@internal/log'", filename: 'view.ts'},
+    {name: 'a re-export of Schema', code: "export {Schema} from 'effect'", filename: 'view.ts'},
+    {name: 'the client log', code: "import {evlogLog} from '@internal/log/client'", filename: 'view.ts'},
+  ],
+  invalid: [
+    {name: 'Effect', code: "import {Effect} from 'effect'", filename: 'view.ts', errors: effectRuntime('effect')},
+    {
+      name: 'Schema with a runtime module',
+      code: "import {Schema, Stream} from 'effect'",
+      filename: 'view.ts',
+      errors: effectRuntime('effect'),
+    },
+    {
+      name: 'a namespace',
+      code: "import * as effect from 'effect'",
+      filename: 'view.ts',
+      errors: effectRuntime('effect'),
+    },
+    {
+      name: 'a subpath',
+      code: "import {Base64} from 'effect/encoding'",
+      filename: 'view.ts',
+      errors: effectRuntime('effect/encoding'),
+    },
+    {
+      name: 'an @effect package',
+      code: "import {NodeRuntime} from '@effect/platform-node/NodeRuntime'",
+      filename: 'view.ts',
+      errors: effectRuntime('@effect/platform-node/NodeRuntime'),
+    },
+    {
+      name: 'the oRPC Effect client',
+      code: "import {createEffectClient} from '@orpc/effect'",
+      filename: 'view.ts',
+      errors: effectRuntime('@orpc/effect'),
+    },
+    {
+      name: 'the Effect log',
+      code: "import {Log} from '@internal/log'",
+      filename: 'view.ts',
+      errors: effectRuntime('@internal/log'),
+    },
+    {
+      name: 'a re-export',
+      code: "export {Log} from '@internal/log'",
+      filename: 'view.ts',
+      errors: effectRuntime('@internal/log'),
+    },
+    {name: 'an export all', code: "export * from 'effect'", filename: 'view.ts', errors: effectRuntime('effect')},
+    {
+      name: 'a dynamic import',
+      code: "const effect = await import('effect')",
+      filename: 'view.ts',
+      errors: effectRuntime('effect'),
+    },
+  ],
+})

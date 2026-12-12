@@ -22,9 +22,8 @@
   "dependencies": {
     "@conciv/errors": "workspace:*",
     "@conciv/protocol": "workspace:*",
-    "@internal/log": "workspace:*",
     "@tanstack/history": "^1.162.5",
-    "effect": "catalog:",
+    "es-toolkit": "catalog:",
     "evlog": "catalog:"
   },
   "devDependencies": {

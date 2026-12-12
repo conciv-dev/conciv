@@ -1,5 +1,4 @@
-import {Context, Effect, Layer, Result} from 'effect'
-import type {EvlogError} from 'evlog'
+import {delay} from 'es-toolkit'
 import {designErrors} from '../errors/errors.js'
 import type {Box} from '../model/design.js'
 import type {Tolerances} from '../tolerances.js'
@@ -39,23 +38,14 @@ type Walk = {
 
 export type PageRead = {readonly page: RawPage; readonly elements: Readonly<Record<string, Element>>}
 
-export interface PageReaderShape {
-  readonly sheets: (doc: Document) => Effect.Effect<readonly RawSheet[]>
-  readonly page: (input: {
-    readonly doc: Document
-    readonly plan: CascadeMachine.Plan
-    readonly size: LiveMachine.Size
-    readonly skip: string
-    readonly errors: readonly RawThrown[]
-    readonly fontsLoading: number | null
-  }) => Effect.Effect<PageRead, EvlogError>
-  readonly stamp: (
-    elements: Readonly<Record<string, Element>>,
-    stamps: readonly LiveMachine.InstanceStamp[],
-  ) => Effect.Effect<void>
+type PageInput = {
+  readonly doc: Document
+  readonly plan: CascadeMachine.Plan
+  readonly size: LiveMachine.Size
+  readonly skip: string
+  readonly errors: readonly RawThrown[]
+  readonly fontsLoading: number | null
 }
-
-export const PageReader = Context.Service<PageReaderShape>('@conciv/plugin-design/PageReader')
 
 const KEY_ATTRIBUTE = 'data-conciv-key'
 const SITE_ATTRIBUTE = 'data-conciv-site'
@@ -71,17 +61,14 @@ const DARK_SCHEME = '(prefers-color-scheme: dark)'
 const PSEUDOS = ['::before', '::after']
 const SIDES = ['top', 'right', 'bottom', 'left'] as const
 
-export const pageReaderLayer = (rules: Tolerances) =>
-  Layer.succeed(PageReader)({
-    sheets: (doc) => Effect.sync(() => readSheets(doc)),
-    page: (input) => readPage(input, rules),
-    stamp: (elements, stamps) =>
-      Effect.sync(() =>
-        stamps.forEach((stamp) => elements[stamp.path]?.setAttribute(INSTANCE_ATTRIBUTE, stamp.instance)),
-      ),
-  })
+export function stampInstances(
+  elements: Readonly<Record<string, Element>>,
+  stamps: readonly LiveMachine.InstanceStamp[],
+): void {
+  stamps.forEach((stamp) => elements[stamp.path]?.setAttribute(INSTANCE_ATTRIBUTE, stamp.instance))
+}
 
-function readSheets(doc: Document): RawSheet[] {
+export function readSheets(doc: Document): RawSheet[] {
   const view = doc.defaultView
   if (view === null) return []
   const sheets = [
@@ -152,80 +139,82 @@ function readRule(rule: CSSRule, view: View): RawRule[] {
   return []
 }
 
-function readPage(
-  input: Parameters<PageReaderShape['page']>[0],
-  rules: Tolerances,
-): Effect.Effect<PageRead, EvlogError> {
+export async function readPage(input: PageInput, rules: Tolerances, signal: AbortSignal): Promise<PageRead> {
   const {doc, plan, size} = input
-  return Effect.gen(function* () {
-    const view = doc.defaultView
-    if (view === null) return yield* Effect.fail(designErrors.PAGE({detail: 'the measured document has no window'}))
-    const walk: Walk = {
-      view,
-      doc,
-      plan,
-      skip: input.skip,
-      marks: MARKS,
-      probe: doc.createElement('span').style,
-      elements: {},
-      walked: {count: 0},
-    }
-    const children = yield* collect(doc.documentElement, '', null, walk, rules)
-    const root = {...readElement(doc.documentElement, {path: '', inheritedSite: null}, walk), children}
-    const overlay = doc.querySelector(VITE_ERROR_OVERLAY)
-    const page: RawPage = {
-      route: doc.location.pathname + doc.location.search,
-      width: size.width,
-      height: size.height,
-      innerWidth: view.innerWidth,
-      scrollWidth: doc.scrollingElement?.scrollWidth ?? 0,
-      bodyHeight: doc.body.scrollHeight,
-      edges: [...doc.body.querySelectorAll('*')].flatMap((element) => {
-        const style = view.getComputedStyle(element)
-        const marginBottom = Number.parseFloat(style.marginBottom)
-        if (!(marginBottom > 0)) return []
-        const bottom = element.getBoundingClientRect().bottom + view.scrollY
-        return [{bottom, marginBottom, fixed: style.position === 'fixed'}]
-      }),
-      rootFontSize: Number.parseFloat(view.getComputedStyle(doc.documentElement).fontSize) || 0,
-      dark: view.matchMedia(DARK_SCHEME).matches,
-      bodyChildren: doc.body.children.length,
-      overlay: overlay === null ? null : (overlay.shadowRoot?.querySelector(OVERLAY_MESSAGE)?.textContent ?? ''),
-      canvases: [...doc.querySelectorAll('canvas')].map((canvas) => rectBox(canvas.getBoundingClientRect())),
-      root,
-      errors: input.errors,
-      fontsLoading: input.fontsLoading,
-    }
-    return {page, elements: walk.elements}
-  })
+  const view = doc.defaultView
+  if (view === null) throw designErrors.PAGE({detail: 'the measured document has no window'})
+  const walk: Walk = {
+    view,
+    doc,
+    plan,
+    skip: input.skip,
+    marks: MARKS,
+    probe: doc.createElement('span').style,
+    elements: {},
+    walked: {count: 0},
+  }
+  const children = await collect(doc.documentElement, '', null, walk, rules, signal)
+  const root = {...readElement(doc.documentElement, {path: '', inheritedSite: null}, walk), children}
+  const overlay = doc.querySelector(VITE_ERROR_OVERLAY)
+  const page: RawPage = {
+    route: doc.location.pathname + doc.location.search,
+    width: size.width,
+    height: size.height,
+    innerWidth: view.innerWidth,
+    scrollWidth: doc.scrollingElement?.scrollWidth ?? 0,
+    bodyHeight: doc.body.scrollHeight,
+    edges: [...doc.body.querySelectorAll('*')].flatMap((element) => {
+      const style = view.getComputedStyle(element)
+      const marginBottom = Number.parseFloat(style.marginBottom)
+      if (!(marginBottom > 0)) return []
+      const bottom = element.getBoundingClientRect().bottom + view.scrollY
+      return [{bottom, marginBottom, fixed: style.position === 'fixed'}]
+    }),
+    rootFontSize: Number.parseFloat(view.getComputedStyle(doc.documentElement).fontSize) || 0,
+    dark: view.matchMedia(DARK_SCHEME).matches,
+    bodyChildren: doc.body.children.length,
+    overlay: overlay === null ? null : (overlay.shadowRoot?.querySelector(OVERLAY_MESSAGE)?.textContent ?? ''),
+    canvases: [...doc.querySelectorAll('canvas')].map((canvas) => rectBox(canvas.getBoundingClientRect())),
+    root,
+    errors: input.errors,
+    fontsLoading: input.fontsLoading,
+  }
+  return {page, elements: walk.elements}
 }
 
-function collect(
+async function collect(
   element: Element,
   path: string,
   site: string | null,
   walk: Walk,
   rules: Tolerances,
-): Effect.Effect<RawElement[]> {
+  signal: AbortSignal,
+): Promise<RawElement[]> {
   const light = [...element.children].map((child, index) => ({child, at: `${path}/${index + 1}`}))
   const shadow = [...(element.shadowRoot?.children ?? [])].map((child, index) => ({
     child,
     at: `${path}/s/${index + 1}`,
   }))
-  return Effect.map(
-    Effect.forEach([...light, ...shadow], ({child, at}) =>
-      Effect.gen(function* () {
-        if (walk.skip !== '' && child.matches(walk.skip)) return []
-        walk.walked.count += 1
-        if (walk.walked.count % rules.measureChunk === 0) yield* Effect.sleep(0)
-        const below = child.getAttribute(SITE_ATTRIBUTE) ?? site
-        if (!child.matches(walk.marks)) return yield* collect(child, at, below, walk, rules)
-        const children = yield* collect(child, at, below, walk, rules)
-        return [{...readElement(child, {path: at, inheritedSite: site}, walk), children}]
-      }),
-    ),
-    (found) => found.flat(),
-  )
+  const found: RawElement[][] = []
+  for (const {child, at} of [...light, ...shadow]) found.push(await collectChild(child, at, site, walk, rules, signal))
+  return found.flat()
+}
+
+async function collectChild(
+  child: Element,
+  at: string,
+  site: string | null,
+  walk: Walk,
+  rules: Tolerances,
+  signal: AbortSignal,
+): Promise<RawElement[]> {
+  if (walk.skip !== '' && child.matches(walk.skip)) return []
+  walk.walked.count += 1
+  if (walk.walked.count % rules.measureChunk === 0) await delay(0, {signal})
+  const below = child.getAttribute(SITE_ATTRIBUTE) ?? site
+  const children = await collect(child, at, below, walk, rules, signal)
+  if (!child.matches(walk.marks)) return children
+  return [{...readElement(child, {path: at, inheritedSite: site}, walk), children}]
 }
 
 function readElement(
@@ -285,10 +274,11 @@ function readElement(
 }
 
 function matchesSafely(element: Element, selector: string): boolean {
-  return Result.getOrElse(
-    Result.try(() => element.matches(selector)),
-    () => false,
-  )
+  try {
+    return element.matches(selector)
+  } catch {
+    return false
+  }
 }
 
 function inlineDeclarations(element: Element, view: View, plan: CascadeMachine.Plan): Declarations {

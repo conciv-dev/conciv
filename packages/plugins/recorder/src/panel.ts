@@ -2,7 +2,8 @@ import {from, onCleanup, type Accessor} from 'solid-js'
 import {EvlogError, type Log} from 'evlog'
 import {z} from 'zod'
 import type {Context} from '@conciv/frontend-plugin-api'
-import {createDriver, sleep} from './driver.js'
+import {delay, noop} from 'es-toolkit'
+import {createDriver} from './driver.js'
 import {RecorderPanelMachine} from './panel-machine.js'
 import {Recorder} from './rpc.js'
 import {causeFrom, recorderErrors} from './errors/errors.js'
@@ -72,7 +73,7 @@ export function openPanel(options: {
   const renewPresence = async (): Promise<void> => {
     while (!lifetime.signal.aborted) {
       await presence(true)
-      await sleep(VIEWER_RENEW_MS, lifetime.signal)
+      await delay(VIEWER_RENEW_MS, {signal: lifetime.signal}).catch(noop)
     }
   }
   onCleanup(() => {

@@ -1,4 +1,3 @@
-import type {EvlogError} from 'evlog'
 import type {WidgetHistoryAppendOutcome} from '@conciv/protocol/schema/browser-tab'
 import type {Stack} from './stack.js'
 
@@ -29,10 +28,10 @@ export type HistoryPersistEvent =
   | {readonly type: 'checking'}
   | {readonly type: 'untrusted'}
   | {readonly type: 'read-done'; readonly stack: Stack | undefined}
-  | {readonly type: 'read-failed'; readonly error: EvlogError}
+  | {readonly type: 'read-failed'; readonly error: unknown}
   | {readonly type: 'changed'; readonly stack: Stack; readonly user: boolean}
   | {readonly type: 'write-done'; readonly outcome: WidgetHistoryAppendOutcome}
-  | {readonly type: 'write-failed'; readonly error: EvlogError}
+  | {readonly type: 'write-failed'; readonly error: unknown}
   | {readonly type: 'left'}
   | {readonly type: 'disposed'}
 
@@ -40,7 +39,7 @@ export type HistoryPersistEffect =
   | {readonly type: 'read'}
   | {readonly type: 'restore'; readonly stack: Stack}
   | {readonly type: 'write'; readonly stack: Stack; readonly base: Stack | undefined}
-  | {readonly type: 'log'; readonly error: EvlogError}
+  | {readonly type: 'log'; readonly error: unknown}
   | {readonly type: 'settled'}
 
 export type HistoryPersistTransition = {

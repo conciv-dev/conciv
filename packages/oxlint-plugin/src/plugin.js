@@ -12,6 +12,7 @@ import noLocatorPoll from './no-locator-poll.js'
 import maxTestTimeout from './max-test-timeout.js'
 import noMocks from './no-mocks.js'
 import noModuleState from './no-module-state.js'
+import noEffectRuntime from './no-effect-runtime.js'
 import noNodeImport from './no-node-import.js'
 import noPredicateWaits from './no-predicate-waits.js'
 import noQueryExistenceAssert from './no-query-existence-assert.js'
@@ -263,6 +264,7 @@ export default {
     'no-color-literal': noColorLiteral,
     'no-comments': noComments,
     'no-delegated-focus': noDelegatedFocus,
+    'no-effect-runtime': noEffectRuntime,
     'no-forced-click': noForcedClick,
     'no-hand-made-temp-dir': noHandMadeTempDir,
     'no-inline-timeouts': noInlineTimeouts,

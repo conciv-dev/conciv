@@ -1,6 +1,6 @@
 import {For, type JSX} from 'solid-js'
 import {createStore} from 'solid-js/store'
-import {Deferred, Effect, Option} from 'effect'
+import {delay} from 'es-toolkit'
 import {Slot, type Context} from '@conciv/frontend-plugin-api'
 import * as FlightMachine from './devtools-flight-machine.js'
 import {tanstackLogo} from './tanstack-logo.js'
@@ -103,45 +103,43 @@ export function addFliers(ctx: Context, targets: FlightTargets) {
     ),
   })
 
-  const flyTo = (tab: Tab, from: DOMRect, flier: Deferred.Deferred<HTMLImageElement>) =>
-    Effect.gen(function* () {
-      const mounted = yield* Deferred.await(flier).pipe(Effect.timeoutOption(WAIT_LIMIT))
-      if (Option.isNone(mounted)) return
-      const element = mounted.value
-      const target = targets.get(tab)
-      if (target === undefined || !hasSize(from) || !hasSize(element.getBoundingClientRect())) return
-      const to = target.getBoundingClientRect()
-      if (!hasSize(to)) return
-      const animation = yield* Effect.acquireRelease(
-        Effect.sync(() => startFlight(element, from, to)),
-        (running) => Effect.sync(() => running.cancel()),
-      )
-      yield* Effect.promise(() =>
-        animation.finished.then(
-          () => bump(target),
-          () => undefined,
-        ),
-      )
-    })
+  const flyTo = async (
+    tab: Tab,
+    from: DOMRect,
+    flier: Promise<HTMLImageElement>,
+    running: Animation[],
+    signal: AbortSignal,
+  ) => {
+    const element = await Promise.race([flier, delay(WAIT_LIMIT, {signal}).then(() => undefined)])
+    if (element === undefined) return
+    const target = targets.get(tab)
+    if (target === undefined || !hasSize(from) || !hasSize(element.getBoundingClientRect())) return
+    const to = target.getBoundingClientRect()
+    if (!hasSize(to)) return
+    signal.throwIfAborted()
+    const animation = startFlight(element, from, to)
+    running.push(animation)
+    signal.addEventListener('abort', () => animation.cancel(), {once: true})
+    await animation.finished.then(
+      () => bump(target),
+      () => undefined,
+    )
+    signal.throwIfAborted()
+  }
 
-  return (id: Devtool, tabs: readonly Tab[], from: DOMRect | undefined) =>
-    Effect.gen(function* () {
-      const landing = tabs.map((tab) => ({tab, element: Deferred.makeUnsafe<HTMLImageElement>()}))
-      yield* Effect.acquireRelease(
-        Effect.sync(() =>
-          setFliers(
-            id,
-            landing.map((flier) => ({
-              ref: (element: HTMLImageElement) => void Deferred.doneUnsafe(flier.element, Effect.succeed(element)),
-            })),
-          ),
-        ),
-        () => Effect.sync(() => setFliers(id, undefined)),
-      )
+  return async (id: Devtool, tabs: readonly Tab[], from: DOMRect | undefined, signal: AbortSignal) => {
+    const landing = tabs.map((tab) => ({tab, element: Promise.withResolvers<HTMLImageElement>()}))
+    const running: Animation[] = []
+    setFliers(
+      id,
+      landing.map((flier) => ({ref: (element: HTMLImageElement) => flier.element.resolve(element)})),
+    )
+    try {
       if (from !== undefined)
-        yield* Effect.forEach(landing, (flier) => flyTo(flier.tab, from, flier.element), {
-          concurrency: 'unbounded',
-          discard: true,
-        })
-    }).pipe(Effect.scoped)
+        await Promise.all(landing.map((flier) => flyTo(flier.tab, from, flier.element.promise, running, signal)))
+    } finally {
+      running.toReversed().forEach((animation) => animation.cancel())
+      setFliers(id, undefined)
+    }
+  }
 }

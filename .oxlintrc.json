@@ -69,8 +69,7 @@
           "packages/plugins/ios/src/builtins.ts",
           "packages/plugins/page/src/capture.ts",
           "packages/plugins/page/src/operations.ts",
-          "packages/plugins/tanstack/src/devtools-flight.ts",
-          "packages/plugins/tanstack/src/solid-runtime.ts"
+          "packages/plugins/tanstack/src/devtools-flight.ts"
         ],
         "outsideUnits": {
           "packages/backend-defaults/src/engine/config.ts#resolveConfig": "reads the config before any engine runtime exists",
@@ -365,21 +364,6 @@
                 "name": "evlog",
                 "importNames": ["initLogger", "createLogger", "createRequestLogger"],
                 "message": "Log with Log.* from @internal/log in Effect code and evlog's own `log` in plain code (a widget's `useLog()` in the browser), never initLogger, createLogger or createRequestLogger: they bypass the engine's level, redaction and units. evlog's error API (createError, defineErrorCatalog, EvlogError, the types) stays allowed."
-              },
-              {
-                "name": "effect",
-                "allowTypeImports": true,
-                "message": "@conciv/client runs in the browser without an Effect runtime: import only types from effect. Use plain promises, timers and listeners."
-              },
-              {
-                "name": "@orpc/effect",
-                "allowTypeImports": true,
-                "message": "@conciv/client runs in the browser without an Effect runtime: call oRPC's own client, never @orpc/effect."
-              },
-              {
-                "name": "@internal/log",
-                "allowTypeImports": true,
-                "message": "@conciv/client logs through an evlog `Log` its caller passes in (evlog's own `log` by default), never @internal/log's Effect Log."
               }
             ],
             "patterns": [
@@ -406,102 +390,6 @@
                   "@orpc/evlog/**"
                 ],
                 "message": "Only @internal/log may import evlog's logging subpaths and @orpc/evlog. Use @internal/log (shared), @internal/log/client (browser) or @internal/log/server (Node)."
-              },
-              {
-                "group": ["effect/*"],
-                "allowTypeImports": true,
-                "message": "@conciv/client runs in the browser without an Effect runtime: import only types from effect."
-              }
-            ]
-          }
-        ]
-      }
-    },
-    {
-      "files": ["packages/app/src/**", "packages/frontend-defaults/src/**", "packages/frontend-app-api/src/**"],
-      "rules": {
-        "no-restricted-imports": [
-          "error",
-          {
-            "paths": [
-              {
-                "name": "@hono/node-server",
-                "importNames": ["serve", "createAdaptorServer", "getRequestListener"],
-                "message": "Import serveHono from @conciv/serve, never @hono/node-server's serve \u2014 the wrapper bakes overrideGlobalObjects:false so a co-hosted engine never clobbers the host's global Response/Request (which breaks SSR realms, e.g. nitro rendering [object Response]). upgradeWebSocket may be imported directly."
-              },
-              {
-                "name": "@effect/platform-node",
-                "message": "Import @effect/platform-node by subpath (@effect/platform-node/NodeFileSystem and the like), never the bare barrel: it loads about 770 extra modules, a redis client among them, into every engine process."
-              },
-              {
-                "name": "@tanstack/solid-query",
-                "allowTypeImports": true,
-                "message": "Import TanStack Query from @conciv/client, never @tanstack/solid-query directly. @conciv/client bundles the one solid-query + query-core copy the widget and every plugin share, and that copy carries our TanStack/query#11230 patch; a direct import resolves a second, unpatched copy with its own QueryClient context and onlineManager."
-              },
-              {
-                "name": "@tanstack/query-core",
-                "allowTypeImports": true,
-                "message": "Import TanStack Query from @conciv/client, never @tanstack/query-core directly. @conciv/client bundles the one solid-query + query-core copy the widget and every plugin share, and that copy carries our TanStack/query#11230 patch; a direct import resolves a second, unpatched copy with its own QueryClient context and onlineManager."
-              },
-              {
-                "name": "@orpc/tanstack-query",
-                "message": "Import TanStack Query from @conciv/client, never @orpc/tanstack-query directly. @conciv/client bundles the one solid-query + query-core copy the widget and every plugin share, and that copy carries our TanStack/query#11230 patch; a direct import resolves a second, unpatched copy with its own QueryClient context and onlineManager."
-              },
-              {
-                "name": "@tanstack/solid-router",
-                "importNames": ["Link"],
-                "message": "Import the shell's Link from frontend-defaults src/lib/link.tsx (createLink over the kit Anchor), never @tanstack/solid-router's Link: the kit Anchor registers the link with the widget agent so it can press it."
-              },
-              {
-                "name": "evlog",
-                "importNames": ["initLogger", "createLogger", "createRequestLogger"],
-                "message": "Log with Log.* from @internal/log in Effect code and evlog's own `log` in plain code (a widget's `useLog()` in the browser), never initLogger, createLogger or createRequestLogger: they bypass the engine's level, redaction and units. evlog's error API (createError, defineErrorCatalog, EvlogError, the types) stays allowed."
-              },
-              {
-                "name": "effect",
-                "allowTypeImports": true,
-                "message": "The widget mounts without an Effect runtime: import only types from effect. Use plain promises, timers and listeners."
-              },
-              {
-                "name": "@orpc/effect",
-                "allowTypeImports": true,
-                "message": "The widget mounts without an Effect runtime: call oRPC's own client, never @orpc/effect."
-              },
-              {
-                "name": "@internal/log",
-                "allowTypeImports": true,
-                "message": "The widget logs through the evlog `Log` of `useLog()`, never @internal/log's Effect Log."
-              }
-            ],
-            "patterns": [
-              {
-                "group": ["@tanstack/ai", "@tanstack/ai-*", "@tanstack/ai/**", "@tanstack/ai-*/**"],
-                "message": "Only the chat engine (backend-defaults ai, the harness adapters, the client chat) and packages/types may import @tanstack/ai*; use @conciv/types and those entries."
-              },
-              {
-                "group": ["@ark-ui", "@ark-ui/**"],
-                "allowImportNames": ["useListCollection", "useFilter"],
-                "message": "Import Ark UI components from @conciv/ui-kit-system, never @ark-ui directly \u2014 only ui-kit-system may wrap Ark UI. The headless hooks useListCollection / useFilter are the ONLY @ark-ui imports allowed elsewhere."
-              },
-              {
-                "group": [
-                  "evlog/client",
-                  "evlog/pipeline",
-                  "evlog/http",
-                  "evlog/effect",
-                  "evlog/toolkit",
-                  "evlog/toolkit/**",
-                  "evlog/otlp",
-                  "evlog/browser",
-                  "@orpc/evlog",
-                  "@orpc/evlog/**"
-                ],
-                "message": "Only @internal/log may import evlog's logging subpaths and @orpc/evlog. Use @internal/log (shared), @internal/log/client (browser) or @internal/log/server (Node)."
-              },
-              {
-                "group": ["effect/*"],
-                "allowTypeImports": true,
-                "message": "The widget mounts without an Effect runtime: import only types from effect."
               }
             ]
           }
@@ -518,6 +406,8 @@
         "packages/harness/src/local-sandbox.ts",
         "packages/harness/test/it/gemini-acp.it.test.ts",
         "packages/harness/test/utils/fake-gemini.ts",
+        "packages/client/src/chat.ts",
+        "packages/client/src/chat/session.ts",
         "packages/test-utils/src/test-utils.ts",
         "packages/test-utils/src/fakes/fake-engine.ts",
         "packages/simulation/src/ai-testkit.ts",
@@ -577,88 +467,6 @@
                   "@orpc/evlog/**"
                 ],
                 "message": "Only @internal/log may import evlog's logging subpaths and @orpc/evlog. Use @internal/log (shared), @internal/log/client (browser) or @internal/log/server (Node)."
-              }
-            ]
-          }
-        ]
-      }
-    },
-    {
-      "files": ["packages/client/src/chat.ts", "packages/client/src/chat/session.ts"],
-      "rules": {
-        "no-restricted-imports": [
-          "error",
-          {
-            "paths": [
-              {
-                "name": "@hono/node-server",
-                "importNames": ["serve", "createAdaptorServer", "getRequestListener"],
-                "message": "Import serveHono from @conciv/serve, never @hono/node-server's serve \u2014 the wrapper bakes overrideGlobalObjects:false so a co-hosted engine never clobbers the host's global Response/Request (which breaks SSR realms, e.g. nitro rendering [object Response]). upgradeWebSocket may be imported directly."
-              },
-              {
-                "name": "@effect/platform-node",
-                "message": "Import @effect/platform-node by subpath (@effect/platform-node/NodeFileSystem and the like), never the bare barrel: it loads about 770 extra modules, a redis client among them, into every engine process."
-              },
-              {
-                "name": "@tanstack/solid-query",
-                "allowTypeImports": true,
-                "message": "Import TanStack Query from @conciv/client, never @tanstack/solid-query directly. @conciv/client bundles the one solid-query + query-core copy the widget and every plugin share, and that copy carries our TanStack/query#11230 patch; a direct import resolves a second, unpatched copy with its own QueryClient context and onlineManager."
-              },
-              {
-                "name": "@tanstack/query-core",
-                "allowTypeImports": true,
-                "message": "Import TanStack Query from @conciv/client, never @tanstack/query-core directly. @conciv/client bundles the one solid-query + query-core copy the widget and every plugin share, and that copy carries our TanStack/query#11230 patch; a direct import resolves a second, unpatched copy with its own QueryClient context and onlineManager."
-              },
-              {
-                "name": "@orpc/tanstack-query",
-                "message": "Import TanStack Query from @conciv/client, never @orpc/tanstack-query directly. @conciv/client bundles the one solid-query + query-core copy the widget and every plugin share, and that copy carries our TanStack/query#11230 patch; a direct import resolves a second, unpatched copy with its own QueryClient context and onlineManager."
-              },
-              {
-                "name": "evlog",
-                "importNames": ["initLogger", "createLogger", "createRequestLogger"],
-                "message": "Log with Log.* from @internal/log in Effect code and evlog's own `log` in plain code (a widget's `useLog()` in the browser), never initLogger, createLogger or createRequestLogger: they bypass the engine's level, redaction and units. evlog's error API (createError, defineErrorCatalog, EvlogError, the types) stays allowed."
-              },
-              {
-                "name": "effect",
-                "allowTypeImports": true,
-                "message": "@conciv/client runs in the browser without an Effect runtime: import only types from effect. Use plain promises, timers and listeners."
-              },
-              {
-                "name": "@orpc/effect",
-                "allowTypeImports": true,
-                "message": "@conciv/client runs in the browser without an Effect runtime: call oRPC's own client, never @orpc/effect."
-              },
-              {
-                "name": "@internal/log",
-                "allowTypeImports": true,
-                "message": "@conciv/client logs through an evlog `Log` its caller passes in (evlog's own `log` by default), never @internal/log's Effect Log."
-              }
-            ],
-            "patterns": [
-              {
-                "group": ["@ark-ui", "@ark-ui/**"],
-                "allowImportNames": ["useListCollection", "useFilter"],
-                "message": "Import Ark UI components from @conciv/ui-kit-system, never @ark-ui directly \u2014 only ui-kit-system may wrap Ark UI. The headless hooks useListCollection / useFilter are the ONLY @ark-ui imports allowed elsewhere."
-              },
-              {
-                "group": [
-                  "evlog/client",
-                  "evlog/pipeline",
-                  "evlog/http",
-                  "evlog/effect",
-                  "evlog/toolkit",
-                  "evlog/toolkit/**",
-                  "evlog/otlp",
-                  "evlog/browser",
-                  "@orpc/evlog",
-                  "@orpc/evlog/**"
-                ],
-                "message": "Only @internal/log may import evlog's logging subpaths and @orpc/evlog. Use @internal/log (shared), @internal/log/client (browser) or @internal/log/server (Node)."
-              },
-              {
-                "group": ["effect/*"],
-                "allowTypeImports": true,
-                "message": "@conciv/client runs in the browser without an Effect runtime: import only types from effect."
               }
             ]
           }
@@ -733,323 +541,28 @@
     },
     {
       "files": [
+        "packages/app/src/**",
+        "packages/client/src/**",
+        "packages/frontend-app-api/src/**",
+        "packages/frontend-defaults/src/**",
         "packages/frontend-plugin-api/src/**",
-        "packages/plugins/terminal/src/**",
-        "packages/plugins/try-it/src/**",
-        "packages/plugins/ios/src/builtins.ts",
-        "packages/plugins/ios/src/client.tsx",
-        "packages/plugins/ios/src/bridge.ts",
-        "packages/plugins/ios/src/bridge-machine.ts",
-        "packages/plugins/test-runner/src/plugin-experimental.tsx",
-        "packages/plugins/test-runner/src/follow.ts",
-        "packages/plugins/test-runner/src/follow-machine.ts",
-        "packages/plugins/test-runner/src/run-state.ts",
-        "packages/plugins/test-runner/src/tests-panel.tsx",
-        "packages/plugins/test-runner/src/view.ts",
-        "packages/plugins/page/src/**/*.tsx",
-        "packages/plugins/page/src/act.ts",
-        "packages/plugins/page/src/attachment.ts",
-        "packages/plugins/page/src/builtins.ts",
-        "packages/plugins/page/src/capture.ts",
-        "packages/plugins/page/src/client.ts",
-        "packages/plugins/page/src/conciv-ui.ts",
-        "packages/plugins/page/src/cursors.ts",
-        "packages/plugins/page/src/dehydrate.ts",
-        "packages/plugins/page/src/element-capture-sanitize.ts",
-        "packages/plugins/page/src/element-capture-types.ts",
-        "packages/plugins/page/src/elements.ts",
-        "packages/plugins/page/src/errors/errors.ts",
-        "packages/plugins/page/src/grab-note.ts",
-        "packages/plugins/page/src/grab-preview.ts",
-        "packages/plugins/page/src/grab.ts",
-        "packages/plugins/page/src/operations.ts",
-        "packages/plugins/page/src/page-helpers.ts",
-        "packages/plugins/page/src/page-introspect-types.ts",
-        "packages/plugins/page/src/page-root.ts",
-        "packages/plugins/page/src/page-session.ts",
-        "packages/plugins/page/src/page-types.ts",
-        "packages/plugins/page/src/react.ts",
-        "packages/plugins/page/src/redacted-url.ts",
-        "packages/plugins/page/src/simulator-machine.ts",
-        "packages/plugins/page/src/simulator.ts",
-        "packages/plugins/page/src/snapshot.ts",
-        "packages/plugins/page/src/test-utils.ts",
-        "packages/plugins/page/src/toast.ts",
-        "packages/plugins/recorder/src/boot.ts",
-        "packages/plugins/recorder/src/capture-session.ts",
-        "packages/plugins/recorder/src/capture.ts",
-        "packages/plugins/recorder/src/driver.ts",
-        "packages/plugins/recorder/src/flusher.ts",
-        "packages/plugins/recorder/src/notices.tsx",
-        "packages/plugins/recorder/src/page-capture.ts",
-        "packages/plugins/recorder/src/panel-view.tsx",
-        "packages/plugins/recorder/src/panel.ts",
-        "packages/plugins/recorder/src/player-kit.tsx",
-        "packages/plugins/recorder/src/player.ts",
-        "packages/plugins/recorder/src/plugin-experimental.tsx",
-        "packages/plugins/recorder/src/recording-card.tsx",
-        "packages/plugins/recorder/src/visibility-pause.ts",
-        "packages/plugins/whiteboard/src/canvas-machine.ts",
-        "packages/plugins/whiteboard/src/canvas-surface.tsx",
-        "packages/plugins/whiteboard/src/cards.tsx",
-        "packages/plugins/whiteboard/src/change-feed-machine.ts",
-        "packages/plugins/whiteboard/src/change-feed.ts",
-        "packages/plugins/whiteboard/src/comment-compose-machine.ts",
-        "packages/plugins/whiteboard/src/comment-compose.ts",
-        "packages/plugins/whiteboard/src/comment-writes.ts",
-        "packages/plugins/whiteboard/src/comments-model.ts",
-        "packages/plugins/whiteboard/src/comments-view-machine.ts",
-        "packages/plugins/whiteboard/src/comments.tsx",
-        "packages/plugins/whiteboard/src/compose-popover.tsx",
-        "packages/plugins/whiteboard/src/coords.ts",
-        "packages/plugins/whiteboard/src/db.tsx",
-        "packages/plugins/whiteboard/src/drain-machine.ts",
-        "packages/plugins/whiteboard/src/drain.ts",
-        "packages/plugins/whiteboard/src/inbox.tsx",
-        "packages/plugins/whiteboard/src/island-model.ts",
-        "packages/plugins/whiteboard/src/island.tsx",
-        "packages/plugins/whiteboard/src/lifetime.ts",
-        "packages/plugins/whiteboard/src/live-cursors.ts",
-        "packages/plugins/whiteboard/src/overlay.tsx",
-        "packages/plugins/whiteboard/src/pin-drag-machine.ts",
-        "packages/plugins/whiteboard/src/pin-drag.ts",
-        "packages/plugins/whiteboard/src/pins.tsx",
-        "packages/plugins/whiteboard/src/plugin-experimental.tsx",
-        "packages/plugins/whiteboard/src/stores.ts",
-        "packages/plugins/whiteboard/src/svg-caps.ts",
-        "packages/plugins/whiteboard/src/svg-convert.ts",
-        "packages/plugins/whiteboard/src/thread.tsx",
-        "packages/plugins/whiteboard/src/whiteboard-collection.ts",
-        "packages/plugins/whiteboard/src/whiteboard-db.ts"
+        "packages/log/src/client/**",
+        "packages/plugins/*/src/**/*.tsx",
+        "packages/plugins/*/src/**/*-machine.ts",
+        "packages/plugins/*/src/errors/**",
+        "packages/plugins/*/src/rpc.ts",
+        "packages/plugins/{terminal,try-it}/src/**",
+        "packages/plugins/design/src/{key,model,page}/**",
+        "packages/plugins/design/src/tolerances.ts",
+        "packages/plugins/insights/src/{details-deps,format,insights-data,logs-where,view-state}.ts",
+        "packages/plugins/ios/src/{bridge,builtins}.ts",
+        "packages/plugins/page/src/{act,attachment,builtins,capture,client,conciv-ui,cursors,dehydrate,element-capture-*,elements,grab,grab-*,operations,page-helpers,page-root,page-session,page-types,react,redacted-url,screenshot,simulator,snapshot,test-utils,toast}.ts",
+        "packages/plugins/recorder/src/{boot,capture,capture-session,driver,flusher,page-capture,panel,player,visibility-pause}.ts",
+        "packages/plugins/tanstack/src/{devtools-*,error-ring,operations,query-adapter,router-adapter,tanstack-logo,tool-labels}.ts",
+        "packages/plugins/test-runner/src/{events,follow,run-state,test-utils,view}.ts",
+        "packages/plugins/whiteboard/src/{change-feed,comment-*,comments-model,coords,drain,island-model,lifetime,live-cursors,pin-drag,rows,stores,svg-*,whiteboard-*}.ts"
       ],
-      "rules": {
-        "no-restricted-imports": [
-          "error",
-          {
-            "paths": [
-              {
-                "name": "@hono/node-server",
-                "importNames": ["serve", "createAdaptorServer", "getRequestListener"],
-                "message": "Import serveHono from @conciv/serve, never @hono/node-server's serve \u2014 the wrapper bakes overrideGlobalObjects:false so a co-hosted engine never clobbers the host's global Response/Request (which breaks SSR realms, e.g. nitro rendering [object Response]). upgradeWebSocket may be imported directly."
-              },
-              {
-                "name": "@effect/platform-node",
-                "message": "Import @effect/platform-node by subpath (@effect/platform-node/NodeFileSystem and the like), never the bare barrel: it loads about 770 extra modules, a redis client among them, into every engine process."
-              },
-              {
-                "name": "@tanstack/solid-query",
-                "allowTypeImports": true,
-                "message": "A plugin imports useQuery, useMutation and useQueryClient from @conciv/client, never @tanstack/solid-query. The widget provides @conciv/client to every plugin bundle with its one patched Query copy (TanStack/query#11230) and query cache; no plugin imports a @tanstack/* Query package."
-              },
-              {
-                "name": "@tanstack/query-core",
-                "allowTypeImports": true,
-                "message": "A plugin imports useQuery, useMutation and useQueryClient from @conciv/client, never @tanstack/query-core. The widget provides @conciv/client to every plugin bundle with its one patched Query copy (TanStack/query#11230) and query cache; no plugin imports a @tanstack/* Query package."
-              },
-              {
-                "name": "@orpc/tanstack-query",
-                "message": "A plugin imports useQuery, useMutation and useQueryClient from @conciv/client, never @orpc/tanstack-query. Read engine methods with useQuery(() => ctx.client.rpc(Definition).method.queryOptions({input})); no plugin imports a @tanstack/* Query package."
-              },
-              {
-                "name": "evlog",
-                "importNames": ["initLogger", "createLogger", "createRequestLogger"],
-                "message": "Log with Log.* from @internal/log in Effect code and evlog's own `log` in plain code (a widget's `useLog()` in the browser), never initLogger, createLogger or createRequestLogger: they bypass the engine's level, redaction and units. evlog's error API (createError, defineErrorCatalog, EvlogError, the types) stays allowed."
-              },
-              {
-                "name": "effect",
-                "allowTypeImports": true,
-                "message": "The widget mounts without an Effect runtime: import only types from effect. Use plain promises, timers and listeners."
-              },
-              {
-                "name": "@orpc/effect",
-                "allowTypeImports": true,
-                "message": "The widget mounts without an Effect runtime: call oRPC's own client, never @orpc/effect."
-              },
-              {
-                "name": "@internal/log",
-                "allowTypeImports": true,
-                "message": "The widget logs through the evlog `Log` of `useLog()`, never @internal/log's Effect Log."
-              }
-            ],
-            "patterns": [
-              {
-                "group": ["@tanstack/ai", "@tanstack/ai-*", "@tanstack/ai/**", "@tanstack/ai-*/**"],
-                "message": "Only the chat engine (backend-defaults ai, the harness adapters, the client chat) and packages/types may import @tanstack/ai*; use @conciv/types and those entries."
-              },
-              {
-                "group": ["@ark-ui", "@ark-ui/**"],
-                "allowImportNames": ["useListCollection", "useFilter"],
-                "message": "Import Ark UI components from @conciv/ui-kit-system, never @ark-ui directly \u2014 only ui-kit-system may wrap Ark UI. The headless hooks useListCollection / useFilter are the ONLY @ark-ui imports allowed elsewhere."
-              },
-              {
-                "group": [
-                  "evlog/client",
-                  "evlog/pipeline",
-                  "evlog/http",
-                  "evlog/effect",
-                  "evlog/toolkit",
-                  "evlog/toolkit/**",
-                  "evlog/otlp",
-                  "evlog/browser",
-                  "@orpc/evlog",
-                  "@orpc/evlog/**"
-                ],
-                "message": "Only @internal/log may import evlog's logging subpaths and @orpc/evlog. Use @internal/log (shared), @internal/log/client (browser) or @internal/log/server (Node)."
-              },
-              {
-                "group": ["effect/*"],
-                "allowTypeImports": true,
-                "message": "The widget mounts without an Effect runtime: import only types from effect."
-              }
-            ]
-          }
-        ]
-      }
-    },
-    {
-      "files": [
-        "packages/frontend-app-api/src/plugin/module.ts",
-        "packages/frontend-defaults/src/app/attention.ts",
-        "packages/frontend-defaults/src/runtime/persistence/widget-history.ts"
-      ],
-      "rules": {
-        "no-restricted-imports": [
-          "error",
-          {
-            "paths": [
-              {
-                "name": "@hono/node-server",
-                "importNames": ["serve", "createAdaptorServer", "getRequestListener"],
-                "message": "Import serveHono from @conciv/serve, never @hono/node-server's serve \u2014 the wrapper bakes overrideGlobalObjects:false so a co-hosted engine never clobbers the host's global Response/Request (which breaks SSR realms, e.g. nitro rendering [object Response]). upgradeWebSocket may be imported directly."
-              },
-              {
-                "name": "@effect/platform-node",
-                "message": "Import @effect/platform-node by subpath (@effect/platform-node/NodeFileSystem and the like), never the bare barrel: it loads about 770 extra modules, a redis client among them, into every engine process."
-              },
-              {
-                "name": "@tanstack/solid-query",
-                "allowTypeImports": true,
-                "message": "Import TanStack Query from @conciv/client, never @tanstack/solid-query directly. @conciv/client bundles the one solid-query + query-core copy the widget and every plugin share, and that copy carries our TanStack/query#11230 patch; a direct import resolves a second, unpatched copy with its own QueryClient context and onlineManager."
-              },
-              {
-                "name": "@tanstack/query-core",
-                "allowTypeImports": true,
-                "message": "Import TanStack Query from @conciv/client, never @tanstack/query-core directly. @conciv/client bundles the one solid-query + query-core copy the widget and every plugin share, and that copy carries our TanStack/query#11230 patch; a direct import resolves a second, unpatched copy with its own QueryClient context and onlineManager."
-              },
-              {
-                "name": "@orpc/tanstack-query",
-                "message": "Import TanStack Query from @conciv/client, never @orpc/tanstack-query directly. @conciv/client bundles the one solid-query + query-core copy the widget and every plugin share, and that copy carries our TanStack/query#11230 patch; a direct import resolves a second, unpatched copy with its own QueryClient context and onlineManager."
-              },
-              {
-                "name": "@tanstack/solid-router",
-                "importNames": ["Link"],
-                "message": "Import the shell's Link from frontend-defaults src/lib/link.tsx (createLink over the kit Anchor), never @tanstack/solid-router's Link: the kit Anchor registers the link with the widget agent so it can press it."
-              },
-              {
-                "name": "evlog",
-                "importNames": ["initLogger", "createLogger", "createRequestLogger"],
-                "message": "Log with Log.* from @internal/log in Effect code and evlog's own `log` in plain code (a widget's `useLog()` in the browser), never initLogger, createLogger or createRequestLogger: they bypass the engine's level, redaction and units. evlog's error API (createError, defineErrorCatalog, EvlogError, the types) stays allowed."
-              }
-            ],
-            "patterns": [
-              {
-                "group": ["@tanstack/ai", "@tanstack/ai-*", "@tanstack/ai/**", "@tanstack/ai-*/**"],
-                "message": "Only the chat engine (backend-defaults ai, the harness adapters, the client chat) and packages/types may import @tanstack/ai*; use @conciv/types and those entries."
-              },
-              {
-                "group": ["@ark-ui", "@ark-ui/**"],
-                "allowImportNames": ["useListCollection", "useFilter"],
-                "message": "Import Ark UI components from @conciv/ui-kit-system, never @ark-ui directly \u2014 only ui-kit-system may wrap Ark UI. The headless hooks useListCollection / useFilter are the ONLY @ark-ui imports allowed elsewhere."
-              },
-              {
-                "group": [
-                  "evlog/client",
-                  "evlog/pipeline",
-                  "evlog/http",
-                  "evlog/effect",
-                  "evlog/toolkit",
-                  "evlog/toolkit/**",
-                  "evlog/otlp",
-                  "evlog/browser",
-                  "@orpc/evlog",
-                  "@orpc/evlog/**"
-                ],
-                "message": "Only @internal/log may import evlog's logging subpaths and @orpc/evlog. Use @internal/log (shared), @internal/log/client (browser) or @internal/log/server (Node)."
-              }
-            ]
-          }
-        ]
-      }
-    },
-    {
-      "files": [
-        "packages/frontend-plugin-api/src/reactive.ts",
-        "packages/frontend-plugin-api/src/internal.ts",
-        "packages/frontend-plugin-api/src/frontend-plugin-api.ts"
-      ],
-      "rules": {
-        "no-restricted-imports": [
-          "error",
-          {
-            "paths": [
-              {
-                "name": "@hono/node-server",
-                "importNames": ["serve", "createAdaptorServer", "getRequestListener"],
-                "message": "Import serveHono from @conciv/serve, never @hono/node-server's serve \u2014 the wrapper bakes overrideGlobalObjects:false so a co-hosted engine never clobbers the host's global Response/Request (which breaks SSR realms, e.g. nitro rendering [object Response]). upgradeWebSocket may be imported directly."
-              },
-              {
-                "name": "@effect/platform-node",
-                "message": "Import @effect/platform-node by subpath (@effect/platform-node/NodeFileSystem and the like), never the bare barrel: it loads about 770 extra modules, a redis client among them, into every engine process."
-              },
-              {
-                "name": "@tanstack/solid-query",
-                "allowTypeImports": true,
-                "message": "A plugin imports useQuery, useMutation and useQueryClient from @conciv/client, never @tanstack/solid-query. The widget provides @conciv/client to every plugin bundle with its one patched Query copy (TanStack/query#11230) and query cache; no plugin imports a @tanstack/* Query package."
-              },
-              {
-                "name": "@tanstack/query-core",
-                "allowTypeImports": true,
-                "message": "A plugin imports useQuery, useMutation and useQueryClient from @conciv/client, never @tanstack/query-core. The widget provides @conciv/client to every plugin bundle with its one patched Query copy (TanStack/query#11230) and query cache; no plugin imports a @tanstack/* Query package."
-              },
-              {
-                "name": "@orpc/tanstack-query",
-                "message": "A plugin imports useQuery, useMutation and useQueryClient from @conciv/client, never @orpc/tanstack-query. Read engine methods with useQuery(() => ctx.client.rpc(Definition).method.queryOptions({input})); no plugin imports a @tanstack/* Query package."
-              },
-              {
-                "name": "evlog",
-                "importNames": ["initLogger", "createLogger", "createRequestLogger"],
-                "message": "Log with Log.* from @internal/log in Effect code and evlog's own `log` in plain code (a widget's `useLog()` in the browser), never initLogger, createLogger or createRequestLogger: they bypass the engine's level, redaction and units. evlog's error API (createError, defineErrorCatalog, EvlogError, the types) stays allowed."
-              }
-            ],
-            "patterns": [
-              {
-                "group": ["@tanstack/ai", "@tanstack/ai-*", "@tanstack/ai/**", "@tanstack/ai-*/**"],
-                "message": "Only the chat engine (backend-defaults ai, the harness adapters, the client chat) and packages/types may import @tanstack/ai*; use @conciv/types and those entries."
-              },
-              {
-                "group": ["@ark-ui", "@ark-ui/**"],
-                "allowImportNames": ["useListCollection", "useFilter"],
-                "message": "Import Ark UI components from @conciv/ui-kit-system, never @ark-ui directly \u2014 only ui-kit-system may wrap Ark UI. The headless hooks useListCollection / useFilter are the ONLY @ark-ui imports allowed elsewhere."
-              },
-              {
-                "group": [
-                  "evlog/client",
-                  "evlog/pipeline",
-                  "evlog/http",
-                  "evlog/effect",
-                  "evlog/toolkit",
-                  "evlog/toolkit/**",
-                  "evlog/otlp",
-                  "evlog/browser",
-                  "@orpc/evlog",
-                  "@orpc/evlog/**"
-                ],
-                "message": "Only @internal/log may import evlog's logging subpaths and @orpc/evlog. Use @internal/log (shared), @internal/log/client (browser) or @internal/log/server (Node)."
-              }
-            ]
-          }
-        ]
-      }
+      "rules": {"conciv/no-effect-runtime": "error"}
     },
     {
       "files": ["packages/plugins/*/src/**/*.tsx"],

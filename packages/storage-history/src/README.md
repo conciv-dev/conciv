@@ -6,7 +6,7 @@ The conciv widget's navigation history and its persistence: a pure reducer over 
 log of commands kept in the engine (`history-log.ts`), a TanStack `RouterHistory` over the in-memory stack
 (`storage-history.ts`), and the machine that keeps the stack in the engine (`history-persist-machine.ts`, run by
 `history-persist.ts` through an adapter from `adapter.ts`). TanStack's history callbacks are synchronous; only the
-adapter's read and appends are async (Effect).
+adapter's read and appends are async (promises).
 
 ## Interface
 
@@ -18,15 +18,15 @@ adapter's read and appends are async (Effect).
   `href` is in-page to the host page: a host router that prefetches anchors (as SvelteKit does)
   or an open in a new tab never asks the host for a widget route; navigation goes through the router as before. `settled` is a
   promise its owner resolves once with `settle()`. `history.destroy()` drops every listener.
-- `HistoryAdapter` (`adapter.ts`): `read(): Effect<readonly HistoryCommand[], EvlogError>`, `append({commands,
-  truncate}): Effect<'written' | 'taken' | 'gone' | 'full', EvlogError>`. `engineHistoryAdapter(rpc, {widget, tab})` makes its `writer` uuid when made and calls `history.read` (with the
-  read's abort signal, so an interrupted read cancels the call) / `history.append`; a failed call is `persistence.HISTORY_NOT_READ` / `HISTORY_NOT_STORED`. `memoryHistoryAdapter()`
+- `HistoryAdapter` (`adapter.ts`): `read(signal): Promise<readonly HistoryCommand[]>`, `append({commands,
+  truncate}): Promise<'written' | 'taken' | 'gone' | 'full'>`. `engineHistoryAdapter(rpc, {widget, tab})` makes its `writer` uuid when made and calls `history.read` (with the
+  read's abort signal, so a read stopped by the owner's signal cancels the call) / `history.append`; a failed call is `persistence.HISTORY_NOT_READ` / `HISTORY_NOT_STORED`. `memoryHistoryAdapter()`
   keeps the commands it was given (`truncate` replaces them), reads them back (none before any append), and always
   answers `written`.
-- `persistHistory({adapter, changes, restore, settled, trust})` (`history-persist.ts`, `Effect.fn('History.persist')`, needs a
-  `Scope`): feeds the machine the history's changes, the trust changes (`'trusted' | 'checking' | 'untrusted'`) and `left` (`pagehide`, `visibilitychange`
-  hidden), and runs its effects (`settled` for the machine's `settled`); closing the scope unsubscribes, sends `disposed` and
-  interrupts a pending read.
+- `persistHistory({adapter, changes, restore, settled, trust, log, signal})` (`history-persist.ts`, runs until `signal`
+  aborts): feeds the machine the history's changes, the trust changes (`'trusted' | 'checking' | 'untrusted'`) and `left` (`pagehide`, `visibilitychange`
+  hidden), and runs its effects (`settled` for the machine's `settled`); the aborted signal unsubscribes, sends `disposed` and
+  stops a pending read.
 - `transitionHistoryPersist(state, event)` (`history-persist-machine.ts`): states `waiting-trust`, `reading`, `idle`,
   `writing`, `stale`, `closing`, `closed`; events `trusted`, `checking`, `untrusted`, `read-done {stack}`, `read-failed`, `changed {stack,
   user}`, `write-done {outcome}`, `write-failed`, `left`, `disposed`; effects `read`, `restore`, `write {stack, base}`, `log`, `settled`.
@@ -63,9 +63,8 @@ adapter's read and appends are async (Effect).
   (after `restore` when it restores, after the write when it writes); `checking` does not. `disposed` closes: from `idle` it sends the pending write without waiting; from `writing` with a stack pending it
   goes to `closing`, which sends that stack once the write in flight lands `written`, `full` or fails (one last try, a rebuild after
   `full` or a failure) and sends nothing when it lands `taken` or `gone` (a disposed mount never reads again); from `writing` with nothing pending it closes at once.
-- The runtime forks reads into the caller's scope (`Effect.forkIn`), so closing it interrupts a pending read and that
-  read dispatches nothing; it runs writes with `Effect.runFork`, outside the scope, so the writes sent at and after
-  `disposed` are not interrupted when the scope closes and their results still reach the machine.
+- Reads get the caller's signal, so aborting it stops a pending read and that read dispatches nothing; writes do not get
+  it, so the writes sent at and after `disposed` keep running and their results still reach the machine.
 - `Stack` (`stack.ts`): one array of `{href, state}` entries and an index; never parallel arrays.
 - `step` push: drops the entries after `index`, appends, keeps the last `MAX_ENTRIES` (100) and renumbers every kept
   state's `__TSR_index` to its position, so the oldest kept entry cannot go back; replace changes the current entry and

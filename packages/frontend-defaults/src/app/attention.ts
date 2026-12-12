@@ -1,5 +1,4 @@
-import {Effect, Fiber, Stream, SubscriptionRef} from 'effect'
-import {from, type Accessor} from 'solid-js'
+import {createSignal, type Accessor} from 'solid-js'
 
 export type AttentionNotice = {
   readonly id: string
@@ -29,28 +28,17 @@ function seenOn(notice: AttentionNotice, sessionId: string | null): boolean {
 }
 
 export function createAttention(): Attention {
-  const ref = Effect.runSync(SubscriptionRef.make<readonly AttentionNotice[]>([]))
-  const notices = from<readonly AttentionNotice[]>((set) => {
-    const following = Effect.runFork(
-      Stream.runForEach(SubscriptionRef.changes(ref), (value) => Effect.sync(() => set(value))),
-    )
-    return () => void Effect.runFork(Fiber.interrupt(following))
-  }, [])
+  const [notices, setNotices] = createSignal<readonly AttentionNotice[]>([])
 
-  const notify = (notice: AttentionNotice) =>
-    Effect.runSync(
-      SubscriptionRef.update(ref, (current) =>
+  return {
+    notices,
+    notify: (notice) =>
+      setNotices((current) =>
         current.some((entry) => sameNotice(entry, notice))
           ? current
           : [...current.filter((entry) => entry.id !== notice.id), notice],
       ),
-    )
-
-  return {
-    notices,
-    notify,
-    clear: (id) => Effect.runSync(SubscriptionRef.update(ref, (current) => current.filter((entry) => entry.id !== id))),
-    seen: (sessionId) =>
-      Effect.runSync(SubscriptionRef.update(ref, (current) => current.filter((entry) => !seenOn(entry, sessionId)))),
+    clear: (id) => setNotices((current) => current.filter((entry) => entry.id !== id)),
+    seen: (sessionId) => setNotices((current) => current.filter((entry) => !seenOn(entry, sessionId))),
   }
 }

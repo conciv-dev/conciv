@@ -1,7 +1,6 @@
 import {createContext, useContext, type Accessor, type JSX} from 'solid-js'
 import type {Log} from 'evlog'
-import {evlogLog, evlogLoggerLayer} from '@internal/log'
-import type {WidgetLog} from '@internal/log/client'
+import {evlogLog} from '@internal/log/client'
 import type {Context} from './context.js'
 import type {Live} from './core.js'
 import type {PanelFrame} from './solid.js'
@@ -18,13 +17,10 @@ function writeWithoutWidget(level: string, fields: Readonly<Record<string, unkno
   console.error('conciv: no widget logger above this code, so this line reached the console', level, fields)
 }
 
-export const WidgetLogContext = createContext<WidgetLog>({
-  log: evlogLog(writeWithoutWidget),
-  layer: evlogLoggerLayer({}, writeWithoutWidget),
-})
+export const WidgetLogContext = createContext<Log>(evlogLog(writeWithoutWidget))
 
 export function useLog(): Log {
-  return useContext(WidgetLogContext).log
+  return useContext(WidgetLogContext)
 }
 
 export const DrawerContext = createContext<{

@@ -1,6 +1,5 @@
 export * as CascadeMachine from './cascade-machine.js'
 import {uniq} from 'es-toolkit'
-import {Result} from 'effect'
 import selectorParser from 'postcss-selector-parser'
 import {MEDIA_PROPERTIES} from '../tolerances.js'
 import type {Declarations, RawElement, RawRule, RawSheet, SheetInfo} from './raw.js'
@@ -199,15 +198,23 @@ export function plan(input: {entries: readonly Entry[]; layers: readonly string[
 }
 
 export function selectorParts(selector: string): string[] {
-  const parsed = Result.try(() => selectorParser().astSync(selector))
-  if (Result.isFailure(parsed)) return selector.split(',').map((part) => part.trim())
-  return parsed.success.nodes.map((node) => node.toString().trim()).filter((part) => part !== '')
+  const parsed = parseSelector(selector)
+  if (parsed === null) return selector.split(',').map((part) => part.trim())
+  return parsed.nodes.map((node) => node.toString().trim()).filter((part) => part !== '')
 }
 
 export function specificity(part: string): Specificity {
-  const parsed = Result.try(() => selectorParser().astSync(part))
-  if (Result.isFailure(parsed)) return ZERO
-  return parsed.success.nodes.map(selectorSpecificity).reduce(highest, ZERO)
+  const parsed = parseSelector(part)
+  if (parsed === null) return ZERO
+  return parsed.nodes.map(selectorSpecificity).reduce(highest, ZERO)
+}
+
+function parseSelector(selector: string): selectorParser.Root | null {
+  try {
+    return selectorParser().astSync(selector)
+  } catch {
+    return null
+  }
 }
 
 function selectorSpecificity(node: selectorParser.Node): Specificity {

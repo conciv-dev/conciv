@@ -1,3 +1,4 @@
+import {delay, noop} from 'es-toolkit'
 import {onCleanup, type Accessor} from 'solid-js'
 import {z} from 'zod'
 import type {Context} from '@conciv/frontend-plugin-api'
@@ -7,7 +8,6 @@ import type {RecorderBootMachine} from './boot-machine.js'
 import {runBoot} from './boot.js'
 import {loadCaptureLibrary, recordPage} from './capture.js'
 import {openCaptureSession} from './capture-session.js'
-import {sleep} from './driver.js'
 import {makeFlusher} from './flusher.js'
 import type {ReplayFollow} from './player.js'
 import {causeFrom, recorderErrors} from './errors/errors.js'
@@ -104,7 +104,7 @@ export function followClient(ctx: Context, clientId: string): ReplayFollow {
           action: 'recorder',
           error: recorderErrors.FOLLOW_FAILED(causeFrom(cause)),
         })
-        await sleep(Math.min(FOLLOW_RETRY_BASE_MS * 2 ** failures, FOLLOW_RETRY_MAX_MS), signal)
+        await delay(Math.min(FOLLOW_RETRY_BASE_MS * 2 ** failures, FOLLOW_RETRY_MAX_MS), {signal}).catch(noop)
       }
     }
   }

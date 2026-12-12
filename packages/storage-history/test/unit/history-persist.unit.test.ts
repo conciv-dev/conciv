@@ -1,4 +1,4 @@
-import {Effect, Exit, Scope} from 'effect'
+import {log} from 'evlog'
 import {describe, expect, test} from 'vitest'
 import {snapshotCommands} from '../../src/history-log.js'
 import {persistHistory, type HistoryChange} from '../../src/history-persist.js'
@@ -16,22 +16,22 @@ describe('a mounted widget keeps its history in the adapter', () => {
     const trust = listeners<'trusted' | 'checking' | 'untrusted'>()
     const restored = Promise.withResolvers<Stack>()
     const settled = Promise.withResolvers<'settled'>()
-    const scope = Effect.runSync(Scope.make())
-    Effect.runSync(
-      persistHistory({
-        adapter: gated.adapter,
-        changes: changes.watch,
-        trust: trust.watch,
-        restore: restored.resolve,
-        settled: () => settled.resolve('settled'),
-      }).pipe(Scope.provide(scope)),
-    )
-    return {changes, trust, restored: restored.promise, settled: settled.promise, scope}
+    const lifetime = new AbortController()
+    persistHistory({
+      adapter: gated.adapter,
+      changes: changes.watch,
+      trust: trust.watch,
+      restore: restored.resolve,
+      settled: () => settled.resolve('settled'),
+      log,
+      signal: lifetime.signal,
+    })
+    return {changes, trust, restored: restored.promise, settled: settled.promise, lifetime}
   }
 
   test('a saved row is restored once trusted and the history settles, one write is in flight with the latest change pending, a failed write is sent again, a mount another one superseded stops writing, and a mount closed while its read is pending reads nothing more', async () => {
     const gated = gatedHistoryAdapter(snapshotCommands(at('/saved')))
-    const {changes, trust, restored, settled, scope} = mount(gated)
+    const {changes, trust, restored, settled, lifetime} = mount(gated)
 
     trust.emit('trusted')
     const read = await gated.nextRead()
@@ -62,7 +62,7 @@ describe('a mounted widget keeps its history in the adapter', () => {
     changes.emit({stack: at('/fourth'), user: true})
     await (await gated.nextWrite()).answer('taken')
     changes.emit({stack: at('/fifth'), user: true})
-    await Effect.runPromise(Scope.close(scope, Exit.void))
+    lifetime.abort()
     expect(gated.queued()).toBe(0)
     expect([changes.count(), trust.count()]).toEqual([0, 0])
     expect(current(gated.saved())).toBe('/third')
@@ -72,7 +72,7 @@ describe('a mounted widget keeps its history in the adapter', () => {
     closing.trust.emit('trusted')
     const pending = await gated.nextRead()
     expect(gated.readsOpen()).toBe(1)
-    await Effect.runPromise(Scope.close(closing.scope, Exit.void))
+    closing.lifetime.abort()
     expect(gated.readsOpen()).toBe(0)
     pending.answer()
     expect(await Promise.race([outcome, Promise.resolve('nothing')])).toBe('nothing')

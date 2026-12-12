@@ -1,18 +1,17 @@
 import type {Mutation, Query, QueryClient} from '@tanstack/react-query'
 import type {ReactFiber, ReactTree} from '@conciv/frontend-plugin-api/page'
-import {Effect, Predicate} from 'effect'
-import type {EvlogError} from 'evlog'
+import {isFunction} from 'es-toolkit'
 import type {CacheEntry, CacheEntryState} from './rpc.js'
-import {callFailed, errorMessage, findInFibers} from './router-adapter.js'
+import {callFailed, errorMessage, findInFibers, isRecord} from './router-adapter.js'
 import {tanstackErrors} from './errors/errors.js'
 
 function isQueryClient(candidate: unknown): candidate is QueryClient {
-  return Predicate.isObject(candidate) && Predicate.isFunction(candidate.getQueryCache)
+  return isRecord(candidate) && isFunction(candidate.getQueryCache)
 }
 
 export function clientFromFiber(fiber: ReactFiber): QueryClient | null {
   const props: unknown = fiber.memoizedProps
-  if (!Predicate.isObject(props)) return null
+  if (!isRecord(props)) return null
   if (isQueryClient(props.client)) return props.client
   if (isQueryClient(props.value)) return props.value
   return null
@@ -22,9 +21,22 @@ function findQueryClient(tree: ReactTree): QueryClient | null {
   return findInFibers(tree, clientFromFiber)
 }
 
-function requireQueryClient(tree: ReactTree): Effect.Effect<QueryClient, EvlogError> {
+function requireQueryClient(tree: ReactTree): QueryClient {
   const client = findQueryClient(tree)
-  return client ? Effect.succeed(client) : Effect.fail(tanstackErrors.QUERY_CLIENT_NOT_FOUND())
+  if (!client) throw tanstackErrors.QUERY_CLIENT_NOT_FOUND()
+  return client
+}
+
+async function eachQuery(queries: readonly Query[], run: (query: Query) => Promise<unknown>): Promise<void> {
+  await Promise.all(
+    queries.map(async (query) => {
+      try {
+        await run(query)
+      } catch (cause) {
+        throw callFailed(cause)
+      }
+    }),
+  )
 }
 
 function queryState(query: Query): CacheEntryState {
@@ -73,8 +85,8 @@ function mutationToEntry(tree: ReactTree, mutation: Mutation): CacheEntry {
   }
 }
 
-export const readQueryCache = Effect.fn('tanstack.query.cache')(function* (tree: ReactTree) {
-  const client = yield* requireQueryClient(tree)
+export function readQueryCache(tree: ReactTree) {
+  const client = requireQueryClient(tree)
   return {
     queries: client
       .getQueryCache()
@@ -85,7 +97,7 @@ export const readQueryCache = Effect.fn('tanstack.query.cache')(function* (tree:
       .getAll()
       .map((mutation) => mutationToEntry(tree, mutation)),
   }
-})
+}
 
 function matchingQueries(tree: ReactTree, client: QueryClient, key: string): Query[] {
   return client
@@ -94,30 +106,18 @@ function matchingQueries(tree: ReactTree, client: QueryClient, key: string): Que
     .filter((query) => JSON.stringify(query.queryKey) === key || redactedKey(tree, query.queryKey) === key)
 }
 
-export const invalidateQuery = Effect.fn('tanstack.query.invalidate')(function* (tree: ReactTree, key: string) {
-  const client = yield* requireQueryClient(tree)
-  yield* Effect.forEach(
-    matchingQueries(tree, client, key),
-    (query) =>
-      Effect.tryPromise({
-        try: () => client.invalidateQueries({queryKey: query.queryKey, exact: true}),
-        catch: callFailed,
-      }),
-    {concurrency: 'unbounded', discard: true},
+export async function invalidateQuery(tree: ReactTree, key: string) {
+  const client = requireQueryClient(tree)
+  await eachQuery(matchingQueries(tree, client, key), (query) =>
+    client.invalidateQueries({queryKey: query.queryKey, exact: true}),
   )
   return {ok: true as const}
-})
+}
 
-export const refetchQuery = Effect.fn('tanstack.query.refetch')(function* (tree: ReactTree, key: string) {
-  const client = yield* requireQueryClient(tree)
-  yield* Effect.forEach(
-    matchingQueries(tree, client, key),
-    (query) =>
-      Effect.tryPromise({
-        try: () => client.refetchQueries({queryKey: query.queryKey, exact: true}),
-        catch: callFailed,
-      }),
-    {concurrency: 'unbounded', discard: true},
+export async function refetchQuery(tree: ReactTree, key: string) {
+  const client = requireQueryClient(tree)
+  await eachQuery(matchingQueries(tree, client, key), (query) =>
+    client.refetchQueries({queryKey: query.queryKey, exact: true}),
   )
   return {ok: true as const}
-})
+}

@@ -1,7 +1,8 @@
 import type {Log} from 'evlog'
 import type {RrwebEvent} from './rpc.js'
 import {RecorderFlusherMachine} from './flusher-machine.js'
-import {createDriver, sleep} from './driver.js'
+import {delay} from 'es-toolkit'
+import {createDriver} from './driver.js'
 
 export type Flusher = {
   readonly push: (event: RrwebEvent) => void
@@ -40,7 +41,7 @@ export function makeFlusher(options: {
       options.log.warn({message: 'recorder: a flush failed', action: 'recorder', error})
       if (retry === FLUSH_RETRIES || !stillDraining(command.attempt))
         return driver.dispatch({type: 'chunk.failed', attempt: command.attempt})
-      await sleep(FLUSH_RETRY_BASE_MS * 2 ** retry)
+      await delay(FLUSH_RETRY_BASE_MS * 2 ** retry)
       return send(command, retry + 1)
     }
     driver.dispatch({type: 'chunk.sent', attempt: command.attempt})

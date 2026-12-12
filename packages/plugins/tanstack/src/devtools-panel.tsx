@@ -1,5 +1,4 @@
-import {createMemo, ErrorBoundary, onCleanup, onMount, Show, type Accessor, type JSX} from 'solid-js'
-import {Effect, Queue, Stream, SubscriptionRef} from 'effect'
+import {createMemo, ErrorBoundary, from, onCleanup, onMount, Show, type Accessor, type JSX} from 'solid-js'
 import {z} from 'zod'
 import DatabaseIcon from 'lucide-solid/icons/database'
 import RouteIcon from 'lucide-solid/icons/route'
@@ -19,7 +18,6 @@ import {
   type QueryPanel,
   type RouterPanel,
 } from './devtools-channel.js'
-import {follow, runInOwnerScope} from './solid-runtime.js'
 
 type Announced = {readonly router?: RouterPanel; readonly query?: QueryPanel}
 
@@ -42,21 +40,14 @@ const PanelAnnounce = z.discriminatedUnion('devtool', [
   }),
 ]) satisfies z.ZodType<DevtoolsPanel>
 
-function listenForPanels(): Stream.Stream<DevtoolsPanel> {
-  return Stream.callback<DevtoolsPanel>((queue) =>
-    Effect.acquireRelease(
-      Effect.sync(() => {
-        const announce = (event: Event) => {
-          const detail = PanelAnnounce.safeParse(event instanceof CustomEvent ? event.detail : undefined)
-          if (detail.success) Queue.offerUnsafe(queue, detail.data)
-        }
-        window.addEventListener(DEVTOOLS_PANEL_EVENT, announce)
-        window.dispatchEvent(new CustomEvent(DEVTOOLS_ASK_EVENT))
-        return () => window.removeEventListener(DEVTOOLS_PANEL_EVENT, announce)
-      }),
-      (stop) => Effect.sync(stop),
-    ),
-  )
+function listenForPanels(found: (panel: DevtoolsPanel) => void): () => void {
+  const announce = (event: Event) => {
+    const detail = PanelAnnounce.safeParse(event instanceof CustomEvent ? event.detail : undefined)
+    if (detail.success) found(detail.data)
+  }
+  window.addEventListener(DEVTOOLS_PANEL_EVENT, announce)
+  window.dispatchEvent(new CustomEvent(DEVTOOLS_ASK_EVENT))
+  return () => window.removeEventListener(DEVTOOLS_PANEL_EVENT, announce)
 }
 
 function addPanel(current: Announced, panel: DevtoolsPanel): Announced {
@@ -65,13 +56,7 @@ function addPanel(current: Announced, panel: DevtoolsPanel): Announced {
 }
 
 function followPanels(): Accessor<Announced> {
-  const announced = Effect.runSync(SubscriptionRef.make<Announced>({}))
-  runInOwnerScope(
-    listenForPanels().pipe(
-      Stream.runForEach((panel) => SubscriptionRef.update(announced, (current) => addPanel(current, panel))),
-    ),
-  )
-  return follow(announced)
+  return from<Announced>((set) => listenForPanels((panel) => set((current) => addPanel(current, panel))), {})
 }
 
 function readShadowRoot(element: HTMLElement): ShadowRoot | undefined {

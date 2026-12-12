@@ -1,7 +1,6 @@
-import {createMemo, observable} from 'solid-js'
-import {Effect, FiberMap, Option, Queue, Ref, Stream, SubscriptionRef} from 'effect'
+import {createMemo, createSignal, onCleanup, type Accessor} from 'solid-js'
 import {z} from 'zod'
-import type {Context, IconName, PanelState} from '@conciv/frontend-plugin-api'
+import {createKeyed, type Context, type IconName, type PanelState} from '@conciv/frontend-plugin-api'
 import {REDUCED_MOTION_QUERY} from '@internal/uno-preset/media'
 import {
   DEVTOOLS_ANNOUNCE_EVENT,
@@ -16,8 +15,6 @@ import * as FlightMachine from './devtools-flight-machine.js'
 import {addFliers, TABS, type FlightTargets, type Tab} from './devtools-flight-animation.js'
 import {addWrapper, findWrapper, withoutWrapper, type Announced, type Wrapper} from './devtools-wrappers.js'
 import {showMovedToast} from './devtools-toast.js'
-import {observableStream, runInOwnerScope} from './solid-runtime.js'
-import {Log} from '@conciv/frontend-plugin-api'
 
 type Devtool = FlightMachine.Devtool
 
@@ -35,35 +32,24 @@ function readDetail(event: Event): unknown {
   return event instanceof CustomEvent ? event.detail : undefined
 }
 
-function listenForDevtools(): Stream.Stream<(announced: Announced) => Announced> {
-  return Stream.callback<(announced: Announced) => Announced>((queue) =>
-    Effect.acquireRelease(
-      Effect.sync(() => {
-        const announce = (event: Event) => {
-          const detail = Announce.safeParse(readDetail(event))
-          if (detail.success) Queue.offerUnsafe(queue, (announced) => addWrapper(announced, detail.data))
-        }
-        const gone = (event: Event) => {
-          const detail = Announce.safeParse(readDetail(event))
-          if (detail.success) Queue.offerUnsafe(queue, (announced) => withoutWrapper(announced, detail.data))
-        }
-        window.addEventListener(DEVTOOLS_ANNOUNCE_EVENT, announce)
-        window.addEventListener(DEVTOOLS_GONE_EVENT, gone)
-        window.dispatchEvent(new CustomEvent(DEVTOOLS_ASK_EVENT))
-        return () => {
-          window.removeEventListener(DEVTOOLS_ANNOUNCE_EVENT, announce)
-          window.removeEventListener(DEVTOOLS_GONE_EVENT, gone)
-        }
-      }),
-      (stop) => Effect.sync(stop),
-    ),
-  )
+function listenForDevtools(change: (update: (announced: Announced) => Announced) => void): () => void {
+  const listening = new AbortController()
+  const announce = (event: Event) => {
+    const detail = Announce.safeParse(readDetail(event))
+    if (detail.success) change((announced) => addWrapper(announced, detail.data))
+  }
+  const gone = (event: Event) => {
+    const detail = Announce.safeParse(readDetail(event))
+    if (detail.success) change((announced) => withoutWrapper(announced, detail.data))
+  }
+  window.addEventListener(DEVTOOLS_ANNOUNCE_EVENT, announce, {signal: listening.signal})
+  window.addEventListener(DEVTOOLS_GONE_EVENT, gone, {signal: listening.signal})
+  window.dispatchEvent(new CustomEvent(DEVTOOLS_ASK_EVENT))
+  return () => listening.abort()
 }
 
-function tellShown(devtool: Devtool, shown: boolean) {
-  return Effect.sync(() =>
-    window.dispatchEvent(new CustomEvent<DevtoolsShown>(DEVTOOLS_SHOWN_EVENT, {detail: {devtool, shown}})),
-  )
+function tellShown(devtool: Devtool, shown: boolean): void {
+  window.dispatchEvent(new CustomEvent<DevtoolsShown>(DEVTOOLS_SHOWN_EVENT, {detail: {devtool, shown}}))
 }
 
 const BUTTON_SIZE = 48
@@ -93,15 +79,18 @@ function readPageEvents(present: Announced, tabs: Readonly<Record<Tab, PanelStat
 }
 
 export type DevtoolsFlight = {
-  readonly state: SubscriptionRef.SubscriptionRef<FlightMachine.State>
-  readonly announced: SubscriptionRef.SubscriptionRef<Announced>
+  readonly state: Accessor<FlightMachine.State>
+  readonly announced: Accessor<Announced>
   readonly send: (event: FlightMachine.Event) => void
 }
 
 export function addDevtoolsFlight(ctx: Context, targets: FlightTargets, logo: IconName): DevtoolsFlight {
-  const state = Effect.runSync(SubscriptionRef.make(FlightMachine.initial))
-  const announced = Effect.runSync(SubscriptionRef.make<Announced>([]))
-  const inbox = Effect.runSync(Queue.unbounded<FlightMachine.Event>())
+  const [state, setState] = createSignal(FlightMachine.initial)
+  const [announced, setAnnounced] = createSignal<Announced>([])
+  const flights = new Map<Devtool, AbortController>()
+  const machine = {state: FlightMachine.initial}
+  const waiting: {inbox: FlightMachine.Event[] | null; page: readonly FlightMachine.Event[]} = {inbox: [], page: []}
+  const queue: {events: FlightMachine.Event[]; running: boolean} = {events: [], running: false}
   const tabState = (tab: Tab): PanelState => {
     const session = ctx.sessions.attached()
     return session === undefined ? 'closed' : ctx.layout.state(`${ctx.id}:${tab}-devtools`, session)
@@ -110,7 +99,6 @@ export function addDevtoolsFlight(ctx: Context, targets: FlightTargets, logo: Ic
     const listed = TABS[id].filter((tab) => isShown(tabState(tab)))
     return listed.length > 0 ? listed : TABS[id]
   }
-  const layout = observableStream(observable(() => ({router: tabState('router'), query: tabState('query')})))
   const fly = addFliers(ctx, targets)
   const saved = ctx.storage.store('devtools-buttons', {
     schema: SavedButtons,
@@ -118,108 +106,108 @@ export function addDevtoolsFlight(ctx: Context, targets: FlightTargets, logo: Ic
     scope: 'server',
   })
   const storedButtons = createMemo(() => (saved.ready() ? saved.value?.buttons : undefined))
-  const storedEvents = observableStream(observable(storedButtons)).pipe(
-    Stream.filter((buttons) => buttons !== undefined),
-    Stream.map((buttons): FlightMachine.Event => ({type: 'loaded', buttons})),
-  )
 
-  runInOwnerScope(
-    Effect.gen(function* () {
-      const flights = yield* FiberMap.make<Devtool>()
-      yield* Effect.addFinalizer(() =>
-        Effect.forEach(FlightMachine.DEVTOOLS, (id) => tellShown(id, true), {discard: true}),
-      )
-      yield* listenForDevtools().pipe(
-        Stream.runForEach((change) => SubscriptionRef.update(announced, change)),
-        Effect.forkScoped({startImmediately: true}),
-      )
+  const answerPresent = () => {
+    const current = machine.state
+    const present = announced()
+    FlightMachine.DEVTOOLS.filter(
+      (id) => findWrapper(present, id) !== undefined && current.buttons[id] !== 'animating',
+    ).forEach((id) => tellShown(id, !FlightMachine.isHiding(current.buttons[id])))
+  }
 
-      const answerPresent = Effect.gen(function* () {
-        const current = yield* SubscriptionRef.get(state)
-        const present = yield* SubscriptionRef.get(announced)
-        yield* Effect.forEach(
-          FlightMachine.DEVTOOLS.filter(
-            (id) => findWrapper(present, id) !== undefined && current.buttons[id] !== 'animating',
-          ),
-          (id) => tellShown(id, !FlightMachine.isHiding(current.buttons[id])),
-          {discard: true},
-        )
-      })
+  const startFlight = (id: Devtool) => {
+    flights.get(id)?.abort()
+    const flight = new AbortController()
+    flights.set(id, flight)
+    const wrapper = findWrapper(announced(), id)
+    const from = wrapper === undefined ? undefined : readStartRect(wrapper)
+    tellShown(id, false)
+    const ended = () => {
+      if (flights.get(id) === flight) flights.delete(id)
+    }
+    void fly(id, listedTabs(id), from, flight.signal).then(() => {
+      ended()
+      if (!flight.signal.aborted) dispatch({type: 'landed', id})
+    }, ended)
+  }
 
-      const perform = (action: FlightMachine.Action) => {
-        switch (action.type) {
-          case 'fly':
-            return FiberMap.run(
-              flights,
-              action.id,
-              Effect.gen(function* () {
-                const wrapper = findWrapper(yield* SubscriptionRef.get(announced), action.id)
-                const from = wrapper === undefined ? undefined : readStartRect(wrapper)
-                yield* tellShown(action.id, false)
-                yield* fly(action.id, listedTabs(action.id), from)
-                yield* Queue.offer(inbox, {type: 'landed', id: action.id})
-              }),
-            ).pipe(Effect.asVoid)
-          case 'cancel':
-            return FiberMap.remove(flights, action.id)
-          case 'hide':
-          case 'show':
-            return tellShown(action.id, action.type === 'show')
-          case 'toast':
-            return Effect.sync(() =>
-              showMovedToast(ctx, logo, action.id, listedTabs(action.id), () =>
-                Queue.offerUnsafe(inbox, {type: 'show', id: action.id}),
-              ),
-            )
-          case 'persist':
-            return Effect.sync(() =>
-              saved.update((draft) => {
-                draft.buttons[action.id] = action.saved
-              }),
-            )
-        }
+  const cancelFlight = (id: Devtool) => {
+    flights.get(id)?.abort()
+    flights.delete(id)
+  }
+
+  const perform = (action: FlightMachine.Action) => {
+    switch (action.type) {
+      case 'fly':
+        return startFlight(action.id)
+      case 'cancel':
+        return cancelFlight(action.id)
+      case 'hide':
+      case 'show':
+        return tellShown(action.id, action.type === 'show')
+      case 'toast':
+        return showMovedToast(ctx, logo, action.id, listedTabs(action.id), () => send({type: 'show', id: action.id}))
+      case 'persist':
+        return saved.update((draft) => {
+          draft.buttons[action.id] = action.saved
+        })
+    }
+  }
+
+  const step = (event: FlightMachine.Event) => {
+    const next = FlightMachine.transitionFlight(machine.state, event)
+    machine.state = next.state
+    setState(next.state)
+    for (const action of next.effects) {
+      try {
+        perform(action)
+      } catch (cause) {
+        ctx.log.error({message: 'tanstack: a devtools flight action failed', action: action.type, cause})
       }
+    }
+    if (event.type === 'loaded') answerPresent()
+  }
 
-      const dispatch = (event: FlightMachine.Event) =>
-        SubscriptionRef.modify(state, (current) => {
-          const step = FlightMachine.transitionFlight(current, event)
-          return [step, step.state]
-        }).pipe(
-          Effect.flatMap((step) =>
-            Effect.forEach(
-              step.effects,
-              (action) =>
-                perform(action).pipe(
-                  Effect.catchCause((cause) =>
-                    Log.error('tanstack: a devtools flight action failed', {action: action.type, cause}),
-                  ),
-                ),
-              {discard: true},
-            ),
-          ),
-          Effect.andThen(event.type === 'loaded' ? answerPresent : Effect.void),
-        )
+  const dispatch = (event: FlightMachine.Event) => {
+    queue.events.push(event)
+    if (queue.running) return
+    queue.running = true
+    try {
+      for (let next = queue.events.shift(); next !== undefined; next = queue.events.shift()) step(next)
+    } finally {
+      queue.running = false
+    }
+  }
 
-      const first = yield* Stream.runHead(storedEvents)
-      if (Option.isNone(first)) return
-      yield* dispatch(first.value)
-      const page = yield* Ref.make<readonly FlightMachine.Event[]>([])
-      const present = SubscriptionRef.changes(announced).pipe(Stream.tap(() => answerPresent))
-      yield* Stream.mergeAll(
-        [
-          storedEvents.pipe(
-            Stream.mapEffect((event) => Ref.get(page).pipe(Effect.map((events) => [event, ...events]))),
-            Stream.flattenIterable,
-          ),
-          Stream.zipLatestWith(present, layout, readPageEvents).pipe(
-            Stream.tap((events) => Ref.set(page, events)),
-            Stream.flattenIterable,
-          ),
-          Stream.fromQueue(inbox),
-        ],
-        {concurrency: 'unbounded'},
-      ).pipe(Stream.runForEach(dispatch))
-    }),
+  const send = (event: FlightMachine.Event) => {
+    if (waiting.inbox === null) dispatch(event)
+    else waiting.inbox.push(event)
+  }
+
+  const stopListening = listenForDevtools((change) => setAnnounced(change))
+  onCleanup(() => {
+    stopListening()
+    FlightMachine.DEVTOOLS.forEach((id) => tellShown(id, true))
+    flights.forEach((flight) => flight.abort())
+  })
+
+  const pageEvents = createMemo(() =>
+    readPageEvents(announced(), {router: tabState('router'), query: tabState('query')}),
   )
-  return {state, announced, send: (event) => void Queue.offerUnsafe(inbox, event)}
+  const started = createMemo((before: boolean) => before || storedButtons() !== undefined, false)
+  createKeyed(storedButtons, (buttons) => {
+    dispatch({type: 'loaded', buttons})
+    waiting.page.forEach(dispatch)
+  })
+  createKeyed(started, () => {
+    createKeyed(announced, answerPresent)
+    createKeyed(pageEvents, (events) => {
+      waiting.page = events
+      events.forEach(dispatch)
+    })
+    const inbox = waiting.inbox ?? []
+    waiting.inbox = null
+    inbox.forEach(dispatch)
+  })
+  return {state, announced, send}
 }

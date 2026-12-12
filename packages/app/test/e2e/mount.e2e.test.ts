@@ -3,9 +3,8 @@ import {cdp, page, userEvent} from 'vitest/browser'
 import {widgetErrors} from '@conciv/errors'
 import {mountWidget, openBrowserDraftStore} from '@internal/frontend-defaults'
 import {createFakeEngine, FakeLLM, type FakeEngine} from '@internal/test-utils'
-import {Layer} from 'effect'
 import {makeEngineRpcClient} from '@conciv/client'
-import {Command, createScopedRuntime, Log, Plugin} from '@conciv/frontend-plugin-api'
+import {Command, Plugin} from '@conciv/frontend-plugin-api'
 import {compose} from '@conciv/frontend-plugin-api/host'
 import {EngineDefinition, PanelDefinition, createConciv, mountConciv, type PluginEntry} from '../../src/mount.js'
 import {builtins} from '../../src/widget.js'
@@ -218,15 +217,15 @@ describe('the host page hands the widget an engine', () => {
     function notesPlugin(widget: string): PluginEntry[] {
       const setup: Plugin.Setup = (ctx) => {
         widgetLogs.set(widget, ctx.log)
-        const {runtime} = createScopedRuntime(Layer.empty)
         ctx.add(Command, {
           id: 'note',
           title: 'Note',
           description: 'Log a note',
           slash: {name: 'note'},
-          run: () => {
+          run: async () => {
             ctx.log.error({message: 'a note from the plugin', action: 'note', widget})
-            void runtime.runPromise(Log.error('a note from its runtime', {action: 'note', widget}))
+            await Promise.resolve()
+            if (!ctx.signal.aborted) ctx.log.error({message: 'a note from its runtime', action: 'note', widget})
           },
         })
       }

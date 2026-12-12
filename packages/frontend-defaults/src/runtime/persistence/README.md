@@ -10,7 +10,7 @@ engine binding (`widget-history.ts`) and session storage are here; `storage.ts`,
 ## Behaviour
 
 - `widget-history.ts:persistWidgetHistory(stored, connection, key)` starts `persistHistory` (`@internal/storage-history`)
-  in a scope of its own and answers the function that closes it. The adapter is bound to the one connection it was
+  with an abort signal of its own and answers the function that aborts it. The adapter is bound to the one connection it was
   given (its own rpc client), so after a rebind no write from the old runtime reaches the new engine; trust is that
   connection's `trust.status() === 'trusted'`. No key (an unnamed widget, or `persist` false) gets the memory adapter.
 

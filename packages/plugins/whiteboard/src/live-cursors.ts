@@ -1,10 +1,10 @@
+import {delay, noop} from 'es-toolkit'
 import {createSignal, type Accessor} from 'solid-js'
 import type {Context} from '@conciv/frontend-plugin-api'
 import type {Log} from 'evlog'
 import {z} from 'zod'
 import {Whiteboard} from './rpc.js'
 import {cursorEvent, type CursorEvent} from './rows.js'
-import {sleep} from './lifetime.js'
 
 const CURSOR_EVENT = 'rpc.whiteboard.cursor'
 const CURSOR_STALE_MS = 15_000
@@ -47,7 +47,7 @@ export function makeLiveCursors(client: Context['client'], room: string, log: Lo
       } catch (error) {
         if (signal.aborted) return
         log.warn({message: '[whiteboard] the cursor events stopped; following again', action: 'whiteboard', error})
-        await sleep(RESUBSCRIBE_MS, signal)
+        await delay(RESUBSCRIBE_MS, {signal}).catch(noop)
       }
     }
   }

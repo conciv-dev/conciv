@@ -1,8 +1,7 @@
 import type {AnyRoute, AnyRouteMatch, AnyRouter} from '@tanstack/react-router'
 import type {ReactFiber, ReactTree} from '@conciv/frontend-plugin-api/page'
-import {Effect, Predicate} from 'effect'
 import type {EvlogError} from 'evlog'
-import {isUndefined, mapValues, omitBy} from 'es-toolkit'
+import {isFunction, isString, isUndefined, mapValues, omitBy} from 'es-toolkit'
 import type {
   CacheEntry,
   CacheEntryState,
@@ -18,20 +17,24 @@ import {causeFrom, tanstackErrors} from './errors/errors.js'
 const MAX_FIBER_NODES = 50_000
 const MAX_TREE_DEPTH = 20
 
+export function isRecord(value: unknown): value is Record<PropertyKey, unknown> {
+  return (typeof value === 'object' && value !== null) || typeof value === 'function'
+}
+
 export function isTanstackRouter(candidate: unknown): candidate is AnyRouter {
-  if (!Predicate.isObject(candidate)) return false
+  if (!isRecord(candidate)) return false
   const state = candidate.state
   return (
-    Predicate.isObject(state) &&
+    isRecord(state) &&
     Array.isArray(state.matches) &&
-    Predicate.isFunction(candidate.navigate) &&
-    Predicate.isFunction(candidate.buildLocation)
+    isFunction(candidate.navigate) &&
+    isFunction(candidate.buildLocation)
   )
 }
 
 export function routerFromFiber(fiber: ReactFiber): AnyRouter | null {
   const props: unknown = fiber.memoizedProps
-  const candidate = Predicate.isObject(props) ? props.router : undefined
+  const candidate = isRecord(props) ? props.router : undefined
   return isTanstackRouter(candidate) ? candidate : null
 }
 
@@ -62,9 +65,10 @@ function findRouter(tree: ReactTree): AnyRouter | null {
   return findInFibers(tree, routerFromFiber)
 }
 
-function requireRouter(tree: ReactTree): Effect.Effect<AnyRouter, EvlogError> {
+function requireRouter(tree: ReactTree): AnyRouter {
   const router = findRouter(tree)
-  return router ? Effect.succeed(router) : Effect.fail(tanstackErrors.ROUTER_NOT_FOUND())
+  if (!router) throw tanstackErrors.ROUTER_NOT_FOUND()
+  return router
 }
 
 function stringValue(value: unknown): string {
@@ -72,12 +76,12 @@ function stringValue(value: unknown): string {
 }
 
 function stringRecord(value: unknown): Record<string, string> {
-  if (!Predicate.isObject(value)) return {}
+  if (!isRecord(value)) return {}
   return mapValues(value, (entry) => String(entry))
 }
 
 function unknownRecord(value: unknown): Record<string, unknown> {
-  return Predicate.isObject(value) ? value : {}
+  return isRecord(value) ? value : {}
 }
 
 export function failureMessage(cause: unknown): string {
@@ -93,7 +97,7 @@ export function callFailed(cause: unknown): EvlogError {
 
 export function errorMessage(value: unknown): string | null {
   if (!value) return null
-  if (Predicate.isObject(value) && Predicate.isString(value.message)) return value.message
+  if (isRecord(value) && isString(value.message)) return value.message
   return String(value)
 }
 
@@ -134,7 +138,7 @@ function mapMatch(tree: ReactTree, router: AnyRouter, match: AnyRouteMatch): Rou
 
 function redactedSearchString(tree: ReactTree, router: AnyRouter, search: unknown): string {
   const stringify = router.options?.stringifySearch
-  if (!Predicate.isFunction(stringify)) return ''
+  if (!isFunction(stringify)) return ''
   return stringify(unknownRecord(tree.dehydrate(search)))
 }
 
@@ -154,20 +158,20 @@ function readLocation(tree: ReactTree, router: AnyRouter): RouterLocation {
   }
 }
 
-export const readRouterState = Effect.fn('tanstack.router.state')(function* (tree: ReactTree) {
-  const router = yield* requireRouter(tree)
+export function readRouterState(tree: ReactTree) {
+  const router = requireRouter(tree)
   const current: RouterCurrent = {
     location: readLocation(tree, router),
     matches: router.state.matches.map((match) => mapMatch(tree, router, match)),
   }
   return current
-})
+}
 
-export const readDetect = Effect.fn('tanstack.router.detect')(function* (tree: ReactTree) {
-  yield* requireRouter(tree)
+export function readDetect(tree: ReactTree) {
+  requireRouter(tree)
   const detected: FrameworkInfo = {name: 'tanstack-start', version: null, router: 'file-based', dev: true}
   return detected
-})
+}
 
 function matchCacheState(match: AnyRouteMatch): CacheEntryState {
   if (match.isFetching) return 'fetching'
@@ -187,14 +191,14 @@ function matchToCacheEntry(tree: ReactTree, match: AnyRouteMatch): CacheEntry {
   }
 }
 
-export const readDataEntries = Effect.fn('tanstack.router.dataEntries')(function* (tree: ReactTree) {
-  const router = yield* requireRouter(tree)
+export function readDataEntries(tree: ReactTree) {
+  const router = requireRouter(tree)
   return {entries: router.state.matches.map((match) => matchToCacheEntry(tree, match))}
-})
+}
 
 function listChildren(children: AnyRoute['children']): AnyRoute[] {
   if (Array.isArray(children)) return children
-  if (Predicate.isObjectKeyword(children)) return Object.values(children)
+  if (typeof children === 'object' && children !== null) return Object.values(children)
   return []
 }
 
@@ -235,30 +239,28 @@ function findRootRoute(router: AnyRouter): AnyRoute | null {
   return router.routeTree ?? router.routesById?.['__root__'] ?? null
 }
 
-export const readRouteTree = Effect.fn('tanstack.router.routeTree')(function* (tree: ReactTree) {
-  const router = yield* requireRouter(tree)
+export function readRouteTree(tree: ReactTree) {
+  const router = requireRouter(tree)
   const root = findRootRoute(router)
-  if (!root) return yield* Effect.fail(tanstackErrors.ROUTER_NOT_FOUND())
+  if (!root) throw tanstackErrors.ROUTER_NOT_FOUND()
   return mapRoute(root, 0)
-})
-
-function pickMatch(matches: AnyRouteMatch[], routeId?: string): Effect.Effect<AnyRouteMatch, EvlogError> {
-  const match = routeId === undefined ? matches.at(-1) : matches.find((candidate) => candidate.routeId === routeId)
-  if (match) return Effect.succeed(match)
-  if (routeId === undefined) return Effect.fail(tanstackErrors.HANDLER_FAILED({detail: 'No route is matched yet.'}))
-  const known = matches.map((candidate) => candidate.routeId).join(', ')
-  return Effect.fail(
-    tanstackErrors.HANDLER_FAILED({
-      detail: `No matched route has the id "${routeId}"; the matched routes are ${known}.`,
-    }),
-  )
 }
 
-export const readLoaderData = Effect.fn('tanstack.router.loaderData')(function* (tree: ReactTree, routeId?: string) {
-  const router = yield* requireRouter(tree)
-  const match = yield* pickMatch(router.state.matches, routeId)
+function pickMatch(matches: AnyRouteMatch[], routeId?: string): AnyRouteMatch {
+  const match = routeId === undefined ? matches.at(-1) : matches.find((candidate) => candidate.routeId === routeId)
+  if (match) return match
+  if (routeId === undefined) throw tanstackErrors.HANDLER_FAILED({detail: 'No route is matched yet.'})
+  const known = matches.map((candidate) => candidate.routeId).join(', ')
+  throw tanstackErrors.HANDLER_FAILED({
+    detail: `No matched route has the id "${routeId}"; the matched routes are ${known}.`,
+  })
+}
+
+export function readLoaderData(tree: ReactTree, routeId?: string) {
+  const router = requireRouter(tree)
+  const match = pickMatch(router.state.matches, routeId)
   return {routeId: match.routeId, data: match.loaderData === undefined ? null : tree.dehydrate(match.loaderData)}
-})
+}
 
 type NavigateInput = {
   readonly to: string
@@ -267,46 +269,48 @@ type NavigateInput = {
   readonly replace?: boolean | undefined
 }
 
-export const navigateTo = Effect.fn('tanstack.router.navigate')(function* (tree: ReactTree, input: NavigateInput) {
-  const router = yield* requireRouter(tree)
+export async function navigateTo(tree: ReactTree, input: NavigateInput) {
+  const router = requireRouter(tree)
   const options: Record<string, unknown> = omitBy(
     {to: input.to, params: input.params, search: input.search, replace: input.replace},
     isUndefined,
   )
-  yield* Effect.tryPromise({try: () => router.navigate(options), catch: callFailed})
+  await attempt(() => router.navigate(options))
   return {ok: true as const, to: input.to}
-})
-
-function requireInvalidate(router: AnyRouter): Effect.Effect<AnyRouter['invalidate'], EvlogError> {
-  if (Predicate.isFunction(router.invalidate)) return Effect.succeed(router.invalidate.bind(router))
-  return Effect.fail(tanstackErrors.HANDLER_FAILED({detail: 'TanStack router invalidate is not available'}))
 }
 
-export const invalidateRouter = Effect.fn('tanstack.router.invalidate')(function* (tree: ReactTree) {
-  const router = yield* requireRouter(tree)
-  const invalidate = yield* requireInvalidate(router)
-  yield* Effect.tryPromise({try: () => invalidate(), catch: callFailed})
-  return {ok: true as const}
-})
+function requireInvalidate(router: AnyRouter): AnyRouter['invalidate'] {
+  if (isFunction(router.invalidate)) return router.invalidate.bind(router)
+  throw tanstackErrors.HANDLER_FAILED({detail: 'TanStack router invalidate is not available'})
+}
 
-export const invalidateRouterMatch = Effect.fn('tanstack.router.invalidateMatch')(function* (
-  tree: ReactTree,
-  routeId: string,
-) {
-  const router = yield* requireRouter(tree)
-  const invalidate = yield* requireInvalidate(router)
-  yield* Effect.tryPromise({
-    try: () => invalidate({filter: (match) => match.routeId === routeId}),
-    catch: callFailed,
-  })
-  return {ok: true as const}
-})
+async function attempt(run: () => unknown): Promise<void> {
+  try {
+    await run()
+  } catch (cause) {
+    throw callFailed(cause)
+  }
+}
 
-export const goBack = Effect.fn('tanstack.router.back')(function* (tree: ReactTree) {
-  const router = yield* requireRouter(tree)
+export async function invalidateRouter(tree: ReactTree) {
+  const router = requireRouter(tree)
+  const invalidate = requireInvalidate(router)
+  await attempt(() => invalidate())
+  return {ok: true as const}
+}
+
+export async function invalidateRouterMatch(tree: ReactTree, routeId: string) {
+  const router = requireRouter(tree)
+  const invalidate = requireInvalidate(router)
+  await attempt(() => invalidate({filter: (match) => match.routeId === routeId}))
+  return {ok: true as const}
+}
+
+export async function goBack(tree: ReactTree) {
+  const router = requireRouter(tree)
   const history = router.history
-  if (!Predicate.isFunction(history?.back))
-    return yield* Effect.fail(tanstackErrors.HANDLER_FAILED({detail: 'TanStack router history.back is not available'}))
-  yield* Effect.try({try: () => history.back(), catch: callFailed})
+  if (!isFunction(history?.back))
+    throw tanstackErrors.HANDLER_FAILED({detail: 'TanStack router history.back is not available'})
+  await attempt(() => history.back())
   return {ok: true as const}
-})
+}

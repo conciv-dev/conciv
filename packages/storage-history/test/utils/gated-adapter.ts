@@ -1,8 +1,6 @@
-import {Effect} from 'effect'
-import type {EvlogError} from 'evlog'
 import {persistenceErrors} from '@conciv/errors'
 import type {HistoryCommand, WidgetHistoryAppendOutcome, WidgetHistoryBatch} from '@conciv/protocol/schema/browser-tab'
-import {memoryHistoryAdapter, type HistoryAdapter} from '../../src/adapter.js'
+import type {HistoryAdapter} from '../../src/adapter.js'
 import {replay} from '../../src/history-log.js'
 import type {Stack} from '../../src/stack.js'
 
@@ -31,48 +29,52 @@ function gate<T>() {
 }
 
 export function gatedHistoryAdapter(seeded: readonly HistoryCommand[]) {
-  const memory = memoryHistoryAdapter()
-  Effect.runSync(memory.append({commands: [...seeded], truncate: true}))
-  const held = () => Effect.runSync(memory.read())
-  const landing = ({commands, truncate}: WidgetHistoryBatch) => replay(truncate ? commands : [...held(), ...commands])
+  const stored: {commands: readonly HistoryCommand[]} = {commands: [...seeded]}
+  const landing = ({commands, truncate}: WidgetHistoryBatch) =>
+    replay(truncate ? commands : [...stored.commands, ...commands])
   const writes = gate<GatedWrite>()
   const reads = gate<GatedRead>()
   const open = {reads: 0}
-  const answered = (
-    batch: WidgetHistoryBatch,
-    outcome: Outcome,
-  ): Effect.Effect<WidgetHistoryAppendOutcome, EvlogError> => {
-    if (outcome === 'failed') return Effect.fail(persistenceErrors.HISTORY_NOT_STORED({widget: 'docs'}))
-    if (outcome === 'taken') return Effect.succeed(outcome)
-    return memory.append(batch)
+  const answered = (batch: WidgetHistoryBatch, outcome: Outcome): WidgetHistoryAppendOutcome => {
+    if (outcome === 'failed') throw persistenceErrors.HISTORY_NOT_STORED({widget: 'docs'})
+    if (outcome === 'taken') return outcome
+    stored.commands = batch.truncate ? batch.commands : [...stored.commands, ...batch.commands]
+    return 'written'
   }
   const adapter: HistoryAdapter = {
-    read: () =>
-      Effect.callback<void>((resume) => {
+    read: (signal) =>
+      new Promise((resolve, reject) => {
         open.reads += 1
-        reads.deliver({answer: () => resume(Effect.void)})
-      }).pipe(
-        Effect.onExit(() =>
-          Effect.sync(() => {
+        const aborted = () => {
+          open.reads -= 1
+          reject(signal.reason)
+        }
+        signal.addEventListener('abort', aborted, {once: true})
+        reads.deliver({
+          answer: () => {
+            if (signal.aborted) return
+            signal.removeEventListener('abort', aborted)
             open.reads -= 1
-          }),
-        ),
-        Effect.flatMap(() => memory.read()),
-      ),
+            resolve(stored.commands)
+          },
+        })
+      }),
     append: (batch) => {
       const settled = Promise.withResolvers<void>()
-      return Effect.callback<Outcome>((resume) => {
+      const result = new Promise<Outcome>((resolve) =>
         writes.deliver({
           landing: landing(batch),
           answer: (outcome) => {
-            resume(Effect.succeed(outcome))
+            resolve(outcome)
             return settled.promise
           },
-        })
-      }).pipe(
-        Effect.flatMap((outcome) => answered(batch, outcome)),
-        Effect.onExit(() => Effect.sync(() => settled.resolve())),
+        }),
+      ).then((outcome) => answered(batch, outcome))
+      void result.then(
+        () => settled.resolve(),
+        () => settled.resolve(),
       )
+      return result
     },
   }
   return {
@@ -81,6 +83,6 @@ export function gatedHistoryAdapter(seeded: readonly HistoryCommand[]) {
     nextWrite: writes.next,
     queued: writes.queued,
     readsOpen: () => open.reads,
-    saved: () => replay(held()),
+    saved: () => replay(stored.commands),
   }
 }

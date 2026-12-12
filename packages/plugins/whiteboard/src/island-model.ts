@@ -1,6 +1,6 @@
 import type {ExcalidrawElement, OrderedExcalidrawElement} from '@excalidraw/excalidraw/element/types'
 import type {ExcalidrawElementSkeleton} from '@excalidraw/excalidraw/data/transform'
-import {isPlainObject, keyBy, pickBy} from 'es-toolkit'
+import {delay, isPlainObject, keyBy, noop, pickBy} from 'es-toolkit'
 import {z} from 'zod'
 import {EvlogError, type Log} from 'evlog'
 import {canvasErrors} from './errors/canvas-errors.js'
@@ -10,7 +10,6 @@ import {json, type ElementRow, type JsonValue, type PendingRow} from './rows.js'
 import {validateSvg} from './svg-caps.js'
 import {WhiteboardDrain} from './drain.js'
 import {causeFrom} from './errors/cause.js'
-import {sleep} from './lifetime.js'
 
 type ReplayStep<Result> = {elementId: string; write: () => Result}
 
@@ -22,7 +21,7 @@ export async function replayDraft<Result>(
   const perStep = Math.max(60, Math.min(3000 / Math.max(steps.length, 1), 400))
   const written: Result[] = []
   for (const [index, step] of steps.entries()) {
-    if (index > 0) await Promise.race([sleep(perStep, signal), skipped])
+    if (index > 0) await Promise.race([delay(perStep, {signal}).catch(noop), skipped])
     if (signal.aborted) return written
     written.push(step.write())
   }

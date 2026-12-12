@@ -1,5 +1,5 @@
-import {Effect, Scope} from 'effect'
-import {Log} from '@internal/log'
+import {delay, noop} from 'es-toolkit'
+import type {Log} from 'evlog'
 import type {HistoryAdapter} from './adapter.js'
 import {commandsBetween, replay, snapshotCommands} from './history-log.js'
 import {
@@ -20,28 +20,14 @@ type PersistHistoryInput = {
   readonly restore: (stack: Stack) => void
   readonly settled: () => void
   readonly trust: Watch<'trusted' | 'checking' | 'untrusted'>
+  readonly log: Log
+  readonly signal: AbortSignal
 }
 
-function readEvent(adapter: HistoryAdapter): Effect.Effect<HistoryPersistEvent> {
-  return adapter.read().pipe(
-    Effect.map((commands): HistoryPersistEvent => ({type: 'read-done', stack: replay(commands)})),
-    Effect.catch((error) => Effect.succeed<HistoryPersistEvent>({type: 'read-failed', error})),
-  )
-}
-
-function writeEvent(
-  adapter: HistoryAdapter,
-  stack: Stack,
-  base: Stack | undefined,
-): Effect.Effect<HistoryPersistEvent> {
-  const batch =
-    base === undefined
-      ? {commands: snapshotCommands(stack), truncate: true}
-      : {commands: commandsBetween(base, stack), truncate: false}
-  return adapter.append(batch).pipe(
-    Effect.map((outcome): HistoryPersistEvent => ({type: 'write-done', outcome})),
-    Effect.catch((error) => Effect.succeed<HistoryPersistEvent>({type: 'write-failed', error})),
-  )
+function writeBatch(stack: Stack, base: Stack | undefined) {
+  return base === undefined
+    ? {commands: snapshotCommands(stack), truncate: true}
+    : {commands: commandsBetween(base, stack), truncate: false}
 }
 
 function watchLeaving(left: () => void): () => void {
@@ -57,20 +43,32 @@ function watchLeaving(left: () => void): () => void {
   }
 }
 
-export const persistHistory = Effect.fn('History.persist')(function* (input: PersistHistoryInput) {
-  const scope = yield* Effect.scope
+export function persistHistory(input: PersistHistoryInput): void {
   const machine = {state: startHistoryPersist().state}
-  const runDetached = Effect.runForkWith(yield* Effect.context<never>())
   const run = (effect: HistoryPersistEffect, dispatch: (event: HistoryPersistEvent) => void): void => {
     if (effect.type === 'restore') return input.restore(effect.stack)
     if (effect.type === 'settled') return input.settled()
     if (effect.type === 'log')
-      return void runDetached(
-        Log.warn('the widget history did not reach the engine', {action: 'persistence', cause: effect.error}),
-      )
+      return input.log.warn({
+        message: 'the widget history did not reach the engine',
+        action: 'persistence',
+        error: effect.error,
+      })
     if (effect.type === 'read')
-      return void Effect.runFork(readEvent(input.adapter).pipe(Effect.map(dispatch), Effect.forkIn(scope)))
-    Effect.runFork(writeEvent(input.adapter, effect.stack, effect.base).pipe(Effect.map(dispatch)))
+      return void delay(0, {signal: input.signal}).then(
+        () =>
+          input.adapter.read(input.signal).then(
+            (commands) => input.signal.aborted || dispatch({type: 'read-done', stack: replay(commands)}),
+            (error: unknown) => input.signal.aborted || dispatch({type: 'read-failed', error}),
+          ),
+        noop,
+      )
+    void delay(0).then(() =>
+      input.adapter.append(writeBatch(effect.stack, effect.base)).then(
+        (outcome) => dispatch({type: 'write-done', outcome}),
+        (error: unknown) => dispatch({type: 'write-failed', error}),
+      ),
+    )
   }
   const dispatch = (event: HistoryPersistEvent): void => {
     const next = transitionHistoryPersist(machine.state, event)
@@ -82,11 +80,12 @@ export const persistHistory = Effect.fn('History.persist')(function* (input: Per
     input.trust((trust) => dispatch({type: trust})),
     watchLeaving(() => dispatch({type: 'left'})),
   ]
-  yield* Scope.addFinalizer(
-    scope,
-    Effect.sync(() => {
+  input.signal.addEventListener(
+    'abort',
+    () => {
       for (const stop of stops) stop()
       dispatch({type: 'disposed'})
-    }),
+    },
+    {once: true},
   )
-})
+}

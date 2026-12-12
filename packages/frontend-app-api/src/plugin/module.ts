@@ -1,5 +1,5 @@
 import {z} from 'zod'
-import * as effect from 'effect'
+import {Schema} from 'effect'
 import * as zod from 'zod'
 import * as solid from 'solid-js'
 import * as solidWeb from 'solid-js/web'
@@ -17,7 +17,7 @@ import type {BridgePluginExperimental} from './startup'
 import {widgetPluginErrors} from '@conciv/errors'
 
 const modules = {
-  effect,
+  effect: {Schema},
   '@conciv/frontend-plugin-api': pluginApi,
   '@conciv/protocol/schema/rpc': protocolRpc,
   zod,

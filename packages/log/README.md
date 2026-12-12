@@ -19,15 +19,14 @@ Three entries. Code that runs in a browser imports only the first two.
   `errorFromFailure` (`effect/cause.ts:18-23`), which `evlog/effect` does not export. There is no rest parameter, so data is fields. Also the Effect-to-evlog
   bridge `evlogLoggerLayer(fields?, write?)` (`effect-log.ts`): an Effect logger that writes each line as one evlog event
   with its annotations, its extra values (`readDetails`), its `Cause` as `error` (the rest in `suppressed`) and its span
-  ids; each widget installs it with its own drain, the engine with its own `LogSettings.log`, Node host code with the
-  default, evlog's `log`.
+  ids; the engine installs it with its own `LogSettings.log`, Node host code with the default, evlog's `log`.
 - `@internal/log/client` (`src/client/`, browser): `startWidgetLog(rpc, signal, options)` (`widget-log.ts`) returns one
-  widget's `{log, layer}`: evlog's `Log` type and an Effect logger layer that both push into that widget's own drain
+  widget's evlog `Log`, which pushes into that widget's own drain
   (`createDrainPipeline`, batches of 25 every 2 s, 2 attempts, a flush when the page turns hidden and when `signal`
   aborts) around `logs.write` on its client, stamped `service: 'conciv-widget'`, masked in the browser when `redact` is
   on. It sets no evlog page-wide config, so two widgets on a page each reach their own engine. The engine's
   `LogSettings.log` keeps each event at the engine's level. An event the engine cannot take is dropped with evlog's
-  one-line count.
+  one-line count. `evlogLog(write)` (the same as the shared entry's) builds the plugin API's console fallback.
 - `@internal/log/server` (`src/server/`, Node):
   - `LogSettings` (`log-settings.ts`): the engine's level, redaction and drains as an Effect service; `log` (the per-line
     write with the level rule `kept` and the redaction), `rpc` (the drain, enricher and `exclude` of the rpc events),

@@ -1,5 +1,4 @@
-import {For, onCleanup, Show, splitProps, type JSX} from 'solid-js'
-import {ManagedRuntime} from 'effect'
+import {For, Show, splitProps, type JSX} from 'solid-js'
 import {isPlainObject, keyBy, mapKeys, sumBy} from 'es-toolkit'
 import {z} from 'zod'
 import {
@@ -19,7 +18,7 @@ import {createFlightTargets} from './devtools-flight-animation.js'
 import {addDevtoolsFlight} from './devtools-flight.js'
 import {addDevtoolsPanels} from './devtools-panel.js'
 import {addDevtoolsSettings} from './devtools-settings.js'
-import {errorRingLayer} from './error-ring.js'
+import {createErrorRing} from './error-ring.js'
 import {tanstackErrors} from './errors/errors.js'
 import {execute} from './operations.js'
 import {
@@ -557,14 +556,12 @@ const tanstack: Plugin.Definition = Plugin.define({
   setup(ctx) {
     ctx.add(Style, pluginCss)
     const tree = ctx.use(ReactTree)
-    const runtime = ManagedRuntime.make(errorRingLayer)
-    runtime.runSync(runtime.contextEffect)
-    onCleanup(() => void runtime.dispose())
+    const ring = createErrorRing(ctx.signal)
 
     Operations.forEach((operation) =>
       ctx.add(PageOperation, {
         name: `tanstack.${operation.name}`,
-        run: (input, signal) => runtime.runPromise(execute(operation.name, input, tree()), {signal}),
+        run: (input) => execute(operation.name, input, tree(), ring),
       }),
     )
 
