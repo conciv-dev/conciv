@@ -379,7 +379,8 @@ jobs:
           key: site-docs-types-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml', 'apps/site/source.config.ts', 'apps/site/tsconfig.json', 'packages/**/src/**') }}-${{ hashFiles('apps/site/content/docs/**') }}
           restore-keys: site-docs-types-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml', 'apps/site/source.config.ts', 'apps/site/tsconfig.json', 'packages/**/src/**') }}-
       # Build the site too so bundle-size can measure the Cloudflare worker and gate it below.
-      - run: pnpm exec turbo run build --filter='./packages/**' --filter=site --filter='./apps/examples/*'
+      # publint and attw check every published package's tarball on each PR, not only at release.
+      - run: pnpm exec turbo run build publint attw --filter='./packages/**' --filter=site --filter='./apps/examples/*'
       - run: pnpm conciv-publish check-public-types
       # Token codegen drift: the base token sheet, every class-scoped skin block and both
       # generated contract docs come from the typed skin definitions and are committed.
