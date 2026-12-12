@@ -4,6 +4,7 @@ import {onTestFinished} from 'vitest'
 import {createMemoryHistory, type RouterHistory} from '@tanstack/solid-router'
 import {createFakeEngine, type FakeEngine} from '@internal/test-utils'
 import type {ConcivSettingsInit} from '@conciv/types/config-types'
+import {PANEL_TOGGLED_EVENT} from '@conciv/types/event-bus'
 import type {EngineConnectionTimings} from '@conciv/client'
 import type {Plugin, PluginOptions} from '@conciv/frontend-plugin-api'
 import type {Entry} from '@conciv/frontend-plugin-api/host'
@@ -134,7 +135,7 @@ function shellEntry(plugin: ShellPlugin): Entry {
   return {...declarations, id: plugin.id, windowEntry: setup && (async () => ({default: setup}))}
 }
 
-export function mountShell(options: MountShellOptions): HTMLElement {
+export function mountShell(options: MountShellOptions): Promise<HTMLElement> {
   forgetPlace()
   const container = document.createElement('div')
   const plugins = options.plugins ?? []
@@ -165,8 +166,11 @@ export function mountShell(options: MountShellOptions): HTMLElement {
   container.style.zIndex = String(WIDGET_LAYER)
   document.body.append(container)
   onTestFinished(() => container.remove())
+  const shown = new Promise<HTMLElement>((resolve) =>
+    container.addEventListener(PANEL_TOGGLED_EVENT, () => resolve(container), {once: true}),
+  )
   render(() => <ConcivApp platform={platform} />, {container})
-  return container
+  return shown
 }
 
 const QUICK_HEIGHT_KEY = 'conciv-qt-height'

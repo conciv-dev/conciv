@@ -7,14 +7,11 @@ describe('the built mount chunk shares one Solid, one Ark and one copy of each u
   test('the mount chunk and every chunk it loads import solid-js, @ark-ui/solid and the ui kits as externals, and no built chunk carries a copy of them', () => {
     const dist = fileURLToPath(new URL('../../dist/', import.meta.url))
     const files = readdirSync(dist)
-    const mountChunk =
-      /import\(\s*["']\.\/(mount-impl-[\w-]+\.js)["']\s*\)/.exec(readFileSync(join(dist, 'mount.js'), 'utf8'))?.[1] ??
-      'mount.js imports no mount-impl chunk'
     const specifiers = (chunk: string) =>
       [
         ...readFileSync(join(dist, chunk), 'utf8').matchAll(/\bfrom\s*"([^"]+)"|\bimport\(\s*["']([^"']+)["']\s*\)/g),
       ].flatMap((match) => [match[1] ?? match[2] ?? []].flat())
-    const loaded = new Set([mountChunk])
+    const loaded = new Set(['mount.js'])
     for (const chunk of loaded)
       for (const specifier of specifiers(chunk))
         if (specifier.startsWith('./') && specifier.endsWith('.js')) loaded.add(specifier.slice(2))

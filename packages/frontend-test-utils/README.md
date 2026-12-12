@@ -12,7 +12,7 @@ Private, never published: renders a plugin's browser part on the fake engine of 
   handler answers.
 - `renderTestApp({engine, plugins, initialEntries, settings})` from `./app` mounts the real shell
   (`@internal/frontend-defaults`) with the given plugins (`builtin: true` passes one as a built-in) on the given engine,
-  or with no engine (`engine: 'none'`). `servePluginBundle` from `./app` serves a plugin's built bundle as the engine
+  or with no engine (`engine: 'none'`), and resolves on the widget's first `conciv:panel-toggled`. `servePluginBundle` from `./app` serves a plugin's built bundle as the engine
   does, so the shell loads it through its real loader.
 
 Invariants: never depends on `@conciv/app`, the engine (`@conciv/backend`, `@conciv/backend-defaults`) or the

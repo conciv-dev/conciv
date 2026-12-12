@@ -358,7 +358,7 @@ describe('the general settings change the panel', () => {
     const user = userEvent.setup()
     const history = createMemoryHistory({initialEntries: ['/panel?open=true']})
     const engine = shellEngine()
-    const widget = mountShell({engine, history})
+    const widget = await mountShell({engine, history})
     const panel = await screen.findByRole('dialog', {name: 'conciv chat agent'})
     await pressSettings(user)
 

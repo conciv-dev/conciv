@@ -95,6 +95,6 @@ export async function nextWrite(engine: Engine, room: string, table: BoardTable)
   return {row: change.arrived.then(({data}) => readRow(engine, room, table, ChangeKey.parse(data).key))}
 }
 
-export function showBoard(engine: Engine, room: string = engine.session.id): void {
-  renderTestApp({engine, initialEntries: [`/panel/${room}?open=true`]})
+export function showBoard(engine: Engine, room: string = engine.session.id): Promise<void> {
+  return renderTestApp({engine, initialEntries: [`/panel/${room}?open=true`]})
 }

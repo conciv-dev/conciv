@@ -5,6 +5,7 @@ import {z} from 'zod'
 import type {PluginOptions} from '@conciv/frontend-plugin-api'
 import type {FakeBundle, FakeEngine, FakeEngineOptions} from '@internal/test-utils'
 import type {ConcivSettingsInit} from '@conciv/types/config-types'
+import {PANEL_TOGGLED_EVENT} from '@conciv/types/event-bus'
 import {
   ConcivApp,
   createBrowserEngine,
@@ -77,7 +78,7 @@ function shellEngine(engine: FakeEngine | RealEngine | undefined): Pick<Platform
   return {engine: browser.engine, connect: browser.connect}
 }
 
-export function renderTestApp(options: RenderTestAppOptions = {}): void {
+export function renderTestApp(options: RenderTestAppOptions = {}): Promise<void> {
   const engine = options.engine === 'none' ? undefined : (options.engine ?? useFakeEngine())
   const start = engine === undefined ? CONNECT_START : SHELL_START
   const container = document.createElement('div')
@@ -107,7 +108,11 @@ export function renderTestApp(options: RenderTestAppOptions = {}): void {
   container.style.zIndex = String(WIDGET_LAYER)
   document.body.append(container)
   onTestFinished(() => container.remove())
+  const shown = new Promise<void>((resolve) =>
+    container.addEventListener(PANEL_TOGGLED_EVENT, () => resolve(), {once: true}),
+  )
   render(() => <ConcivApp platform={platform} />, {container})
+  return shown
 }
 
 const SHELL_START = '/panel?open=true'

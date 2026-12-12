@@ -531,7 +531,7 @@ describe('where the app opens', () => {
     )
     const asked = Promise.withResolvers<void>()
     const secondToken = Promise.withResolvers<string>()
-    const widget = mountShell({
+    const widget = await mountShell({
       engine,
       rebinds: [second],
       engineToken: () => {
@@ -629,7 +629,7 @@ describe('a named widget across a remount', () => {
     const secondAsked = Promise.withResolvers<void>()
     const secondToken = Promise.withResolvers<string>()
     sessionStorage.setItem('conciv-tab-id:docs', browserTab)
-    const widget = mountShell({
+    const widget = await mountShell({
       engine,
       navigation: {widget: 'docs'},
       rebinds: [second, third],
