@@ -55,7 +55,7 @@ import {summaryLine, turnRollup, type TurnRollup} from '../store/turn-rollup.js'
 import {resolveRowMark} from '../tools/primitives/tool-row.js'
 import {activeCallInParts} from '../store/active-call.js'
 import {nowTitle} from '../tools/primitives/now-title.js'
-import {GLIDE_AREA, GlideArea, RowGlide} from './row-glide.js'
+import {GlideArea, RowGlide} from './row-glide.js'
 import {useViewportInternal} from '../primitives/thread/viewport-internal.js'
 import {useThreadViewport} from '../primitives/thread/viewport-context.js'
 import {TurnEstimateProvider} from '../primitives/thread/turn-estimate.js'
@@ -92,7 +92,7 @@ import {outsideTag} from '../tools/styled/tool-call-card.js'
 import {Trace, type TraceBranch, type TraceItem, type TraceJoin} from './trace/trace.js'
 import {TraceRunRow} from './trace/trace-row.js'
 import {TraceBodyFrame} from './trace/output-block.js'
-import {RAIL_CARD_ELBOW, RAIL_CARD_HEAD, RAIL_CARD_TEE} from './trace-classes.js'
+import {RAIL_CARD_ELBOW, RAIL_CARD_HEAD, RAIL_CARD_TEE} from './trace/rail-classes.js'
 import {AssistantActionBar} from './action-bar.js'
 
 export type ThreadComponents = {
@@ -689,7 +689,7 @@ function ThreadRoot(props: ThreadRootProps): JSX.Element {
   )
 }
 
-const THREAD_COLUMN_CONTENT = `${THREAD_COLUMN} relative ${GLIDE_AREA} flex grow shrink-0 flex-col gap-[var(--chat-turn-gap)]`
+const THREAD_COLUMN_CONTENT = `${THREAD_COLUMN} relative flex grow shrink-0 flex-col gap-[var(--chat-turn-gap)]`
 
 const LATEST_STRIP =
   'absolute inset-inline-0 bottom-1.5 flex justify-center pointer-events-none opacity-0 translate-y-1 transition-[opacity] duration-120 ease-out motion-reduce:transition-none data-[shown]:opacity-100 data-[shown]:translate-y-0'

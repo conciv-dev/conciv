@@ -3,16 +3,17 @@ import {z} from 'zod'
 import {Collapsible, TruncatedText} from '@conciv/ui-kit-system'
 import {
   BLOCK,
-  FOLD_ROW,
+  FOLD_LINE,
   FOLD_STACK,
   FoldIndicator,
   FoldSlot,
   PLAIN_ROW,
-  TRACE_HOVER_INDENT,
-  TRACE_LINE,
+  TRACE_META,
+  TRACE_TEXT,
   TraceLead,
   TraceTail,
 } from '../../styled/trace/trace-row.js'
+import {useRowHover} from '../../styled/row-glide.js'
 import {TraceBodyFrame} from '../../styled/trace/output-block.js'
 import {QUIET_TEXT, SHIMMER} from '../../styled/classes.js'
 import {formatDuration} from '../primitives/tool-util.js'
@@ -54,12 +55,10 @@ export interface BasicToolProps {
   action?: JSX.Element
 }
 
-const ROW = `${TRACE_LINE} ${TRACE_HOVER_INDENT} ${FOLD_ROW}`
-const TITLE = 'text-cap-box flex-initial min-w-0 max-w-full truncate text-xs leading-none font-mono'
+const TITLE = `${TRACE_TEXT} flex-initial max-w-full`
 const TITLE_TONE = 'color-base'
-const SUBTITLE = 'text-cap-box flex-1 min-w-0 truncate text-xs leading-none font-mono color-muted'
-const ARG = 'text-cap-box flex-initial min-w-0 max-w-1/3 truncate text-xs leading-none font-mono color-faint'
-const DURATION = 'text-cap-box min-w-0 truncate text-xs leading-none font-mono color-faint'
+const SUBTITLE = `${TRACE_TEXT} flex-1 color-muted`
+const ARG = `${TRACE_TEXT} flex-initial max-w-1/3 color-faint`
 const TAIL_TEXT = 'flex items-center gap-2 min-w-0'
 const ACTION = 'flex-none inline-flex items-center'
 
@@ -84,6 +83,7 @@ export function BasicTool(props: BasicToolProps): JSX.Element {
     return props.open ?? props.defaultOpen ?? false
   }
   const controlled = () => props.forceOpen === true || props.open !== undefined || !canToggle()
+  const hover = useRowHover()
   const duration = useToolCallDuration()
   const tag = useToolCallTag()
   const answer = useToolCallAnswer()
@@ -138,8 +138,8 @@ export function BasicTool(props: BasicToolProps): JSX.Element {
       <TraceTail tag={tag()}>
         <Show when={answer() || durationText()}>
           <span class={TAIL_TEXT}>
-            <Show when={answer()}>{(text) => <span class={DURATION}>{text()}</span>}</Show>
-            <Show when={durationText()}>{(text) => <span class={DURATION}>{text()}</span>}</Show>
+            <Show when={answer()}>{(text) => <span class={TRACE_META}>{text()}</span>}</Show>
+            <Show when={durationText()}>{(text) => <span class={TRACE_META}>{text()}</span>}</Show>
           </span>
         </Show>
       </TraceTail>
@@ -165,7 +165,7 @@ export function BasicTool(props: BasicToolProps): JSX.Element {
         }
       >
         <Collapsible.Trigger
-          class={ROW}
+          class={`${FOLD_LINE}  ${hover}`}
           data-rail-line=""
           onClick={props.onTriggerClick}
           onKeyDown={props.onTriggerKeyDown}

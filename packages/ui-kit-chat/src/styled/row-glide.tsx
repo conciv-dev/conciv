@@ -3,10 +3,11 @@ import {makeEventListener} from '@solid-primitives/event-listener'
 import {makeResizeObserver} from '@solid-primitives/resize-observer'
 import {transitionGlide, type GlideEffect, type GlideEvent, type GlideState} from './row-glide-machine.js'
 
-const ROW = 'button[data-rail-line]:not(:disabled)'
 const GLIDE =
-  'absolute top-0 left-0 rounded-sm bg-primary-soft opacity-0 pointer-events-none transition-[opacity] duration-200 ease-expo motion-safe:transition-[translate,width,height,opacity]'
-export const GLIDE_AREA = '[&_[data-rail-line]:hover]:bg-transparent'
+  'absolute top-0 left-0 rounded-sm bg-primary-soft opacity-0 data-[shown]:opacity-100 pointer-events-none transition-[opacity] duration-200 ease-expo motion-safe:data-[glide]:transition-[translate,width,height,opacity]'
+const ROW_HOVER = 'hover:bg-primary-soft disabled:hover:bg-transparent'
+
+const ROW = 'button[data-rail-line]:not(:disabled)'
 const NEAREST = `${ROW}, [data-row-body], [data-rail-line], [data-trace]`
 
 const GlideAreaContext = createContext(false)
@@ -56,7 +57,7 @@ function followRows(area: HTMLElement, block: HTMLElement): void {
     const box = readBox(row, area)
     if (isSameBox(placed, box)) return
     placed = box
-    block.style.transitionProperty = glide ? '' : 'opacity'
+    block.toggleAttribute('data-glide', glide)
     block.style.translate = `${box.left}px ${box.top}px`
     block.style.width = `${box.width}px`
     block.style.height = `${box.height}px`
@@ -72,7 +73,7 @@ function followRows(area: HTMLElement, block: HTMLElement): void {
   const apply = (effect: GlideEffect<Element>): void => {
     if (effect.type === 'place') return place(effect.row, effect.glide)
     if (effect.type === 'follow-layout') return followLayout(effect.on)
-    block.style.opacity = effect.type === 'show' ? '1' : '0'
+    block.toggleAttribute('data-shown', effect.type === 'show')
   }
   const send = (event: GlideEvent<Element>): void => {
     const next = transitionGlide(state, event)
@@ -112,4 +113,8 @@ export function GlideArea(props: ParentProps): JSX.Element {
 
 export function useInGlideArea(): boolean {
   return useContext(GlideAreaContext)
+}
+
+export function useRowHover(): string {
+  return useInGlideArea() ? '' : ROW_HOVER
 }

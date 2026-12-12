@@ -1,14 +1,8 @@
 import {createMemo, Show, type JSX} from 'solid-js'
 import OctagonAlert from 'lucide-solid/icons/octagon-alert'
 import {ClipboardCopyButton, Collapsible, TruncatedText} from '@conciv/ui-kit-system'
-import {
-  BLOCK,
-  FOLD_ROW,
-  FOLD_STACK,
-  FoldIndicator,
-  TRACE_HOVER_INDENT,
-  TRACE_LINE,
-} from '../../styled/trace/trace-row.js'
+import {BLOCK, FOLD_LINE, FOLD_STACK, FoldIndicator, TRACE_TEXT} from '../../styled/trace/trace-row.js'
+import {useRowHover} from '../../styled/row-glide.js'
 import {TraceBodyFrame} from '../../styled/trace/output-block.js'
 import {OUTCOME_TONE} from '../primitives/tool-presentation.js'
 import {toolErrorTitle} from '../primitives/tool-error-subtitle.js'
@@ -23,11 +17,10 @@ export interface ToolErrorCardProps {
   subtitle?: string
 }
 
-const ROW = `${TRACE_LINE} ${TRACE_HOVER_INDENT} ${FOLD_ROW}`
 const ICON = `flex-none inline-flex w-[var(--chat-mark)] justify-center ${OUTCOME_TONE.error.text}`
-const TITLE = 'text-cap-box flex-none min-w-0 truncate text-xs leading-none font-mono color-base'
-const SUBTITLE = 'text-cap-box flex-initial min-w-0 max-w-1/2 truncate text-xs leading-none font-mono color-muted'
-const SUMMARY = `text-cap-box flex-1 min-w-0 truncate text-xs leading-none font-mono ${OUTCOME_TONE.error.text}`
+const TITLE = `${TRACE_TEXT} flex-none color-base`
+const SUBTITLE = `${TRACE_TEXT} flex-initial max-w-1/2 color-muted`
+const SUMMARY = `${TRACE_TEXT} flex-1 ${OUTCOME_TONE.error.text}`
 const CONTENT = 'relative pe-8'
 const COPY =
   'absolute top-0 end-0 transition-opacity duration-150 ease-out motion-reduce:transition-none media-mouse:opacity-0 media-mouse:pointer-events-none media-mouse:group-hover/error:opacity-100 media-mouse:group-hover/error:pointer-events-auto media-mouse:group-focus-within/error:opacity-100 media-mouse:group-focus-within/error:pointer-events-auto'
@@ -37,6 +30,7 @@ const COPY_TOOLTIPS = {idle: 'Copy error'}
 
 export function ToolErrorCard(props: ToolErrorCardProps): JSX.Element {
   const name = () => props.title || toolErrorTitle(props.tool)
+  const hover = useRowHover()
   const cleaned = createMemo(() => props.error.replace(/^Error:\s*/, '').trim())
   const tail = createMemo(() => {
     const prefix = `${props.tool} `
@@ -54,7 +48,7 @@ export function ToolErrorCard(props: ToolErrorCardProps): JSX.Element {
       onOpenChange={(details) => props.onOpenChange?.(details.open)}
       class={`group/error ${FOLD_STACK}`}
     >
-      <Collapsible.Trigger class={ROW} data-rail-line="">
+      <Collapsible.Trigger class={`${FOLD_LINE}  ${hover}`} data-rail-line="">
         <span class={ICON} role="img" aria-label="error">
           <OctagonAlert class="size-3" aria-hidden="true" />
         </span>

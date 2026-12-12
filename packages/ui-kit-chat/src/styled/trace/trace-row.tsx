@@ -7,29 +7,32 @@ import {OUTCOME_TONE} from '../../tools/primitives/tool-presentation.js'
 import {createSettleFold} from '../../primitives/util/create-settle-fold.js'
 import {Chip} from '../../tools/styled/chip.js'
 import {Icon, type IconProps} from '../../icons/icon.js'
-import {RAIL_MARK, RAIL_RESET} from '../trace-classes.js'
+import {useRowHover} from '../row-glide.js'
+import {RAIL_MARK, RAIL_RESET} from './rail-classes.js'
 
+export const TRACE_TEXT = 'text-cap-box min-w-0 truncate text-xs leading-none font-mono'
 export const TRACE_MICROLABEL = 'text-cap-box uppercase text-xs leading-none tracking-widest font-mono flex-none'
 export const QUIET_MICROLABEL = `${TRACE_MICROLABEL} color-faint`
 export const TRACE_LINE = `relative flex items-center gap-2 min-w-0 py-1.5 ${RAIL_MARK}`
 export const TRACE_INDENT = 'ps-trace-gutter'
 const TRACE_END = 'pe-2'
-export const TRACE_HOVER_INDENT = `${TRACE_INDENT} ${TRACE_END}`
+const TRACE_HOVER_INDENT = `${TRACE_INDENT} ${TRACE_END}`
 export const TRACE_CONTENT_INDENT = `ps-[var(--chat-trace-content)] ${TRACE_END}`
 const TRACE_LABEL_COLUMN = 'min-w-[var(--chat-trace-label)]'
 
 const ROW = `${TRACE_LINE} ${TRACE_HOVER_INDENT}`
 export const PLAIN_ROW = `${ROW} w-full`
-export const FOLD_ROW = `group/row w-full text-start select-text cursor-pointer rounded-sm trans-colors motion-reduce:transition-none hover:bg-primary-soft disabled:cursor-default disabled:hover:bg-transparent ${FOCUS_INSET}`
+export const FOLD_ROW = `group/row w-full text-start select-text cursor-pointer rounded-sm trans-colors motion-reduce:transition-none disabled:cursor-default ${FOCUS_INSET}`
+export const FOLD_LINE = `${ROW} ${FOLD_ROW}`
 const MARK = 'text-cap-box select-none flex-none w-[var(--chat-mark)] text-center text-xs leading-none font-mono'
 export const TRACE_LABEL = `${QUIET_MICROLABEL} ${TRACE_LABEL_COLUMN}`
 const RUN_LABEL = `${TRACE_MICROLABEL} ${TRACE_LABEL_COLUMN} color-primary`
 const LEAD_ICON = 'flex-none color-faint'
-const TARGET = 'text-cap-box flex-1 min-w-0 truncate text-xs leading-none font-mono color-base'
+const TARGET = `${TRACE_TEXT} flex-1 color-base`
 const RUN_TEXT = 'text-cap-box flex-1 min-w-0 truncate text-sm leading-none font-sans color-muted'
 const TAIL = 'flex-none ms-auto flex items-center gap-2'
 const META_SLOT = 'flex-none flex justify-end min-w-20 max-w-1/2 empty:hidden'
-const META = 'text-cap-box min-w-0 truncate text-xs leading-none font-mono'
+export const TRACE_META = `${TRACE_TEXT} color-faint`
 export const BLOCK = `flex flex-col gap-1 min-w-0 ${TRACE_CONTENT_INDENT} ${RAIL_RESET}`
 export const ROW_ITEM = 'relative list-none min-w-0'
 export const FOLD_STACK =
@@ -131,6 +134,7 @@ export function TraceFoldableRow(props: {
   const body = createMemo(() => local.body)
   const fold = createSettleFold({revealed: () => local.defaultOpen ?? true})
   const open = () => !foldable() || fold.open()
+  const hover = useRowHover()
   return (
     <li class={ROW_ITEM} data-trace-live={local.ring ? '' : undefined}>
       <Collapsible.Root
@@ -149,7 +153,7 @@ export function TraceFoldableRow(props: {
             </div>
           }
         >
-          <Collapsible.Trigger class={`${ROW}  ${FOLD_ROW}`} data-rail-line="">
+          <Collapsible.Trigger class={`${FOLD_LINE}  ${hover}`} data-rail-line="">
             {local.line()}
             <FoldIndicator />
           </Collapsible.Trigger>
@@ -184,9 +188,7 @@ export function TraceRunRow(props: {
       <Icon name="sparkles" size="small" class={LEAD_ICON} />
       <span class={RUN_LABEL}>{local.label}</span>
       <TruncatedText class={RUN_TEXT} text={local.text} />
-      <TraceTail>
-        {local.meta ? <TruncatedText class={`${META} color-faint`} text={local.meta ?? ''} /> : undefined}
-      </TraceTail>
+      <TraceTail>{local.meta ? <TruncatedText class={TRACE_META} text={local.meta ?? ''} /> : undefined}</TraceTail>
     </>
   )
   return <TraceFoldableRow line={line} ring={local.ring} body={local.body} foldable={local.foldable} />
@@ -204,7 +206,7 @@ export function TraceToolRow(props: {
   const [local] = splitProps(props, ['projection', 'ring', 'body', 'foldable', 'defaultOpen', 'tag', 'icon'])
   const running = () => local.projection.mark === 'run' && (local.ring ?? true)
   const body = () => local.projection.block ?? local.body
-  const metaClass = () => `${META}  ${metaTone(local.projection.mark, local.projection.meta ?? '')}`
+  const metaClass = () => `${TRACE_TEXT} ${metaTone(local.projection.mark, local.projection.meta ?? '')}`
   const line = (): JSX.Element => (
     <>
       <TraceLead running={running()} mark={local.projection.mark} icon={local.icon} />

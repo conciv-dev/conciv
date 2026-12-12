@@ -2,10 +2,18 @@ import {createMemo, createSelector, createSignal, For, Show, splitProps, type JS
 import {Collapsible, TruncatedText} from '@conciv/ui-kit-system'
 import {AgentRegistryProvider, createRegistry} from '@conciv/ui-kit-system/agent'
 import {createSettleFold} from '../../primitives/util/create-settle-fold.js'
-import {FOLD_ROW, FOLD_STACK, FoldIndicator, TRACE_CONTENT_INDENT, TRACE_LABEL, TRACE_LINE} from './trace-row.js'
-import {GLIDE_AREA, GlideArea, RowGlide, useInGlideArea} from '../row-glide.js'
+import {GlideArea, RowGlide, useInGlideArea} from '../row-glide.js'
 import {TraceRail} from './rail.js'
-import {RAIL_END, RAIL_JOIN_ABOVE, RAIL_JOIN_ROW, RAIL_ROWS, RAIL_SPINE} from '../trace-classes.js'
+import {RAIL_END, RAIL_JOIN_ABOVE, RAIL_JOIN_ROW, RAIL_ROWS, RAIL_SPINE} from './rail-classes.js'
+import {
+  FOLD_ROW,
+  FOLD_STACK,
+  FoldIndicator,
+  TRACE_CONTENT_INDENT,
+  TRACE_LABEL,
+  TRACE_LINE,
+  TRACE_TEXT,
+} from './trace-row.js'
 
 export type TraceBranch = {readonly ring: boolean}
 
@@ -20,9 +28,8 @@ const HEADER_ROW = `${TRACE_LINE} ${TRACE_CONTENT_INDENT} ${FOLD_ROW}`
 const ARM =
   'absolute inset-y-0 start-0 box-content w-0 ps-[var(--chat-trace-content)] pointer-events-none before:content-empty before:absolute before:top-1/2 before:start-[var(--chat-trace-gutter)] before:end-0 before:h-0 before:border-t before:border-solid before:border-strong'
 const SUMMARY = 'text-cap-box flex-1 min-w-0 truncate text-sm leading-none font-sans color-base'
-const COMPACT_LINE = 'text-cap-box flex-1 min-w-0 truncate text-xs leading-none font-mono color-faint'
+const COMPACT_LINE = `${TRACE_TEXT} flex-1 color-faint`
 const ROOT = `relative ${FOLD_STACK}`
-const AREA_ROOT = `${ROOT} ${GLIDE_AREA}`
 const ROWS = `relative flex flex-col gap-1 min-w-0 p-0 list-none ${RAIL_ROWS}`
 
 export function Trace(props: {
@@ -73,7 +80,6 @@ export function Trace(props: {
   })
   const unreachable = createRegistry()
   const inArea = useInGlideArea()
-  const root = inArea ? ROOT : AREA_ROOT
   return (
     <AgentRegistryProvider registry={unreachable}>
       <GlideArea>
@@ -81,7 +87,7 @@ export function Trace(props: {
           open={open()}
           onOpenChange={(details) => change(details.open)}
           ref={setRootEl}
-          class={local.joinsAbove ? `${root} ${JOIN[local.joinsAbove]}` : root}
+          class={local.joinsAbove ? `${ROOT} ${JOIN[local.joinsAbove]}` : ROOT}
           data-agent-hidden=""
           data-trace=""
         >
