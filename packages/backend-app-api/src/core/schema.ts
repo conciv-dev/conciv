@@ -1,4 +1,4 @@
-import {optional, statics} from '@conciv/protocol/schema/schema'
+import {optional, statics} from '@conciv/protocol/schema'
 
 export {optional, statics}
 

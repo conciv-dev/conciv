@@ -18,7 +18,7 @@ const NOT_NODE_ENTRIES: readonly string[] = [
   '@conciv/plugin-whiteboard/plugin-experimental',
 ]
 
-const ENGINE_PROOF = `import {start} from '@conciv/backend/start'
+const ENGINE_PROOF = `import {start} from '@conciv/backend'
 import {makeRpcClient} from '@conciv/client'
 
 const [root, homeDir] = process.argv.slice(2)

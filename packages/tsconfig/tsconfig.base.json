@@ -22,5 +22,6 @@
     "tsBuildInfoFile": "${configDir}/.tsbuildinfo",
     "rootDir": "${configDir}"
   },
-  "include": ["${configDir}/src/**/*", "${configDir}/test/**/*", "${configDir}/scripts/**/*", "${configDir}/*.ts"]
+  "include": ["${configDir}/src/**/*", "${configDir}/test/**/*", "${configDir}/scripts/**/*", "${configDir}/*.ts"],
+  "exclude": ["${configDir}/test/**/__snapshots__"]
 }

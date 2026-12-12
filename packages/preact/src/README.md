@@ -2,7 +2,7 @@
 
 ## Overview
 
-Single entry `preact.ts`: a Preact component that renders an anchor `<div>` and mounts a `createConciv` handle from `@conciv/app` on it, unmounting on cleanup. It re-exports the `ConcivInit` and `ConcivSettingsInit` types.
+Single entry `index.ts`: a Preact component that renders an anchor `<div>` and mounts a `createConciv` handle from `@conciv/app` on it, unmounting on cleanup. It re-exports the `ConcivInit` and `ConcivSettingsInit` types.
 
 ## Invariants
 
@@ -12,7 +12,7 @@ Single entry `preact.ts`: a Preact component that renders an anchor `<div>` and 
 
 ## Side Effects
 
-- `handle.mount(host)` mounts the widget into the rendered div (`preact.ts`).
+- `handle.mount(host)` mounts the widget into the rendered div (`index.ts`).
 - Hands a failed mount to `reportError`, so the page console shows it.
 
 ## Verification

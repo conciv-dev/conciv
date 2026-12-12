@@ -1,7 +1,7 @@
 import {createEffect, onCleanup, onMount, untrack, type JSX} from 'solid-js'
 import type {Meta, StoryObj} from 'storybook-solidjs-vite'
-import {notesEffect} from './core/effects/notes.js'
-import {createMascot, robotLayers, type MascotConfig, type MascotState} from './core/core.js'
+import {notesEffect} from './effects/notes.js'
+import {createMascot, robotLayers, type MascotConfig, type MascotState} from './index.js'
 
 const STAGE_SIZE_PX = 120
 

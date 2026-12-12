@@ -23,34 +23,14 @@
   "type": "module",
   "sideEffects": false,
   "exports": {
-    "./test-llm": {
-      "types": "./dist/test-llm.d.ts",
-      "import": "./dist/test-llm.js"
-    },
-    "./scripted-harness": {
-      "types": "./dist/scripted-harness.d.ts",
-      "import": "./dist/scripted-harness.js"
-    },
-    "./ai-testkit": {
-      "types": "./dist/ai-testkit.d.ts",
-      "import": "./dist/ai-testkit.js"
-    },
-    "./backend": {
-      "types": "./dist/backend/backend.d.ts",
-      "import": "./dist/backend/backend.js"
-    },
-    "./driver": {
-      "types": "./dist/driver.d.ts",
-      "import": "./dist/driver.js"
-    },
-    "./frontend": {
-      "types": "./dist/frontend.d.ts",
-      "import": "./dist/frontend.js"
-    },
-    "./manifest": {
-      "types": "./dist/manifest.d.ts",
-      "import": "./dist/manifest.js"
-    }
+    "./ai-testkit": "./dist/ai-testkit.js",
+    "./backend": "./dist/backend.js",
+    "./driver": "./dist/driver.js",
+    "./frontend": "./dist/frontend.js",
+    "./manifest": "./dist/manifest.js",
+    "./scripted-harness": "./dist/scripted-harness.js",
+    "./test-llm": "./dist/test-llm.js",
+    "./package.json": "./package.json"
   },
   "publishConfig": {
     "access": "public"
@@ -91,6 +71,7 @@
     "@types/ws": "catalog:",
     "get-port": "catalog:",
     "tsdown": "catalog:",
+    "tsnapi": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:",
     "vitest": "catalog:"

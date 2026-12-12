@@ -4,7 +4,7 @@ import {describe, expect, it} from 'vitest'
 import {tempDir} from '@internal/vitest-config/temp-dir'
 import {HarnessSessionId, SessionId} from '@conciv/types/chat-types'
 import {hungClaudeOnPath, recordedClaudeOnPath} from '../utils/claude-sdk-env.js'
-import {claude, claudeTtyCommand} from '../../src/claude/claude.js'
+import {claude, claudeTtyCommand} from '../../src/claude.js'
 
 describe('claude', () => {
   it.each([

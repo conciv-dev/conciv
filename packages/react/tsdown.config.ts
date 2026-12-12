@@ -1,10 +1,11 @@
 import {defineConfig} from 'tsdown'
 
 export default defineConfig({
-  entry: ['src/react.ts'],
+  entry: ['src/index.ts'],
   platform: 'node',
   tsconfig: 'tsconfig.build.json',
   dts: true,
+  exports: true,
   fixedExtension: false,
   banner: "'use client';",
 })

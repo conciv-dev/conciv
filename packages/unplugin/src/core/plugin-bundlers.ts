@@ -1,5 +1,5 @@
 import {extname} from 'node:path'
-import type {Engine} from '@conciv/backend/start'
+import type {Engine} from '@conciv/backend'
 
 const SCRIPT_EXTENSIONS = ['', '.js', '.jsx', '.mjs', '.cjs', '.ts', '.tsx', '.mts', '.cts']
 

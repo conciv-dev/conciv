@@ -26,7 +26,7 @@ import {
   TextArea,
   TextField,
   TooltipIconButton,
-} from '../../src/ui-kit-system.js'
+} from '../../src/index.js'
 import {
   ClipboardToolbar,
   mountInFrame,

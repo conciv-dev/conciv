@@ -1,5 +1,5 @@
 import {Schema} from 'effect'
-import {NonNegativeInt, PositiveInt, RelativePath, optional} from '@conciv/protocol/schema/schema'
+import {NonNegativeInt, PositiveInt, RelativePath, optional} from '@conciv/protocol/schema'
 
 export interface Entry extends Schema.Schema.Type<typeof Entry> {}
 export const Entry = Schema.Struct({

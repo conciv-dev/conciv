@@ -2,7 +2,7 @@ import {defineConfig} from 'tsdown'
 
 export default defineConfig({
   entry: [
-    'src/unplugin.ts',
+    'src/index.ts',
     'src/vite.ts',
     'src/webpack.ts',
     'src/rspack.ts',
@@ -10,13 +10,20 @@ export default defineConfig({
     'src/esbuild.ts',
     'src/nextjs.ts',
     'src/nextjs-edge.ts',
-    'src/nextjs-widget.ts',
+    'src/nextjs/widget.ts',
     'src/core/boot.ts',
     'src/core/widget-start.ts',
-    'src/core/vite-bridge.ts',
+    'src/vite-bridge.ts',
   ],
   platform: 'node',
   tsconfig: 'tsconfig.build.json',
   dts: true,
+  exports: {
+    exclude: ['core/boot', 'core/widget-start', 'nextjs-edge'],
+    customExports: (exports) => ({
+      ...exports,
+      './nextjs': {'edge-light': './dist/nextjs-edge.js', default: exports['./nextjs']},
+    }),
+  },
   fixedExtension: false,
 })

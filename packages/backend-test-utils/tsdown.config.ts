@@ -1,6 +1,6 @@
 import {defineConfig} from 'tsdown'
 
-const entry = ['src/backend-test-utils.ts', 'src/browser.ts', 'src/vitest.ts']
+const entry = ['src/index.ts', 'src/browser.ts', 'src/vitest.ts']
 
 export default defineConfig([
   {
@@ -8,6 +8,10 @@ export default defineConfig([
     platform: 'node',
     tsconfig: 'tsconfig.build.json',
     dts: false,
+    exports: {
+      exclude: ['browser'],
+      customExports: (exports) => ({...exports, '.': {browser: './dist/browser.js', default: exports['.']}}),
+    },
     fixedExtension: false,
   },
   ...entry.map((file) => ({

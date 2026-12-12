@@ -29,7 +29,7 @@ import {
   type CodeTool,
   type ToolCatalog,
   type UnavailableTool,
-} from '../../backend-defaults.js'
+} from '../../index.js'
 import {
   handedOffReply,
   waitedReply,

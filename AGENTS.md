@@ -86,7 +86,7 @@ in a tool that does not.
 
 ## Code style lint does not catch
 
-- Functions, not classes (sole exception: `DelegatingTextAdapter` in `packages/harness/src/adapters/adapters.ts`).
+- Functions, not classes (sole exception: `DelegatingTextAdapter` in `packages/harness/src/adapters.ts`).
   No IIFEs unless explicitly required.
 - Avoid `any`, `as` and `@ts-ignore`.
 - Solid: no raw `createSignal`/`createEffect` in new code; use `createMemo`, `createResource`, solid-query or

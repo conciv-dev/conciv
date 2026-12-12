@@ -15,7 +15,7 @@ The antenna-tip effects. Each file exports one `EffectMount`; `effect.ts` define
 - `effect-support.ts:createTipEmitter` - appends the emitter element to the host and removes it on `rest`/`remove`; runs GSAP tweens (`enterFromTip`, `exitIntoTip`).
 - `effect-support.ts:runFrameLoop` - adds a callback to `gsap.ticker` and returns its removal.
 - `effect-support.ts:createSparkCanvas` - creates a `<canvas>` element and 2D context.
-- `spark-fountain.ts` - uses `Math.random`.
+- `../../effects/spark-fountain.ts` - uses `Math.random`.
 
 ## Verification
 

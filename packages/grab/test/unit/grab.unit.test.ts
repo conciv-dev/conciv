@@ -1,5 +1,7 @@
+import {fileURLToPath} from 'node:url'
+import {snapshotApiPerEntry} from 'tsnapi/vitest'
 import {describe, expect, test} from 'vitest'
-import {composeGrabText, sourceLabel} from '../../src/grab.js'
+import {composeGrabText, sourceLabel} from '../../src/index.js'
 
 describe('grab labels', () => {
   test.each([
@@ -23,4 +25,8 @@ describe('grab labels', () => {
   ])('the snippet %j with the source %o is told to the agent as %j', (snippet, source, text) => {
     expect(composeGrabText(snippet, source, 'Send button')).toBe(text)
   })
+})
+
+describe('the public API', () => {
+  snapshotApiPerEntry(fileURLToPath(new URL('../..', import.meta.url)))
 })

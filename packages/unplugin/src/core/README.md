@@ -2,7 +2,7 @@
 
 ## Overview
 
-The plugin internals: booting the engine process (`boot.ts`), the Vite hook (`vite.ts`: HTML tags, widget middleware, the widget module, dev-server telemetry), the Vite bundler bridge (`vite-bridge.ts`, the `./vite-bridge` export), the Next.js config wrapper and register hook (`nextjs.ts`), the browser starter the Next.js and webpack/rspack client entries share (`widget-start.ts`).
+The plugin internals: booting the engine process (`boot.ts`), the Vite hook (`vite.ts`: HTML tags, widget middleware, the widget module, dev-server telemetry), the Vite bundler bridge (`../vite-bridge.ts`, the `./vite-bridge` export), the Next.js config wrapper and register hook (`nextjs.ts`), the browser starter the Next.js and webpack/rspack client entries share (`widget-start.ts`).
 
 ## Invariants
 

@@ -1,5 +1,6 @@
 {
   "extends": ["../../.oxlintrc.json"],
+  "ignorePatterns": ["**/__snapshots__/**"],
   "rules": {
     "no-restricted-imports": [
       "error",

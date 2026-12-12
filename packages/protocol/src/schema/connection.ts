@@ -1,6 +1,6 @@
 import {Schema} from 'effect'
 import * as Credential from './credential.js'
-import {optional} from './schema.js'
+import {optional} from '../schema.js'
 
 export interface Status extends Schema.Schema.Type<typeof Status> {}
 export const Status = Schema.Struct({

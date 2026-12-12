@@ -1,4 +1,4 @@
-import {CodeModeCatalog, CodeModeInstructions} from '../../backend-defaults.js'
+import {CodeModeCatalog, CodeModeInstructions} from '../../index.js'
 import {DISCOVER_DESCRIPTION} from '../../ai.js'
 
 const EXECUTE_DESCRIPTION =

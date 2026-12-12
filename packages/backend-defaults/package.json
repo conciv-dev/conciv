@@ -33,22 +33,11 @@
     }
   },
   "exports": {
-    ".": {
-      "types": "./dist/backend-defaults.d.ts",
-      "import": "./dist/backend-defaults.js"
-    },
-    "./backend": {
-      "types": "./dist/backend.d.ts",
-      "import": "./dist/backend.js"
-    },
-    "./ai": {
-      "types": "./dist/ai.d.ts",
-      "import": "./dist/ai.js"
-    },
-    "./tools": {
-      "types": "./dist/tools.d.ts",
-      "import": "./dist/tools.js"
-    }
+    ".": "./dist/index.js",
+    "./ai": "./dist/ai.js",
+    "./backend": "./dist/backend.js",
+    "./tools": "./dist/tools.js",
+    "./package.json": "./package.json"
   },
   "publishConfig": {
     "access": "public"
@@ -129,6 +118,7 @@
     "@types/which": "catalog:",
     "drizzle-kit": "catalog:",
     "tsdown": "catalog:",
+    "tsnapi": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:",
     "vitest": "catalog:"

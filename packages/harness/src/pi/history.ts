@@ -20,7 +20,7 @@ import {containedPath} from '../_shared/contained-path.js'
 import {whenMissing} from '../_shared/when-missing.js'
 import {foldJsonlFile} from '../_shared/fold-jsonl-file.js'
 import {tailLines} from '../_shared/tail-lines.js'
-import {pageAfter} from '../_shared/page.js'
+import {pageAfter} from '../page.js'
 
 type TranscriptFile = {dir: string; name: string; id: HarnessSessionId; updatedAt: number; sizeBytes: number}
 

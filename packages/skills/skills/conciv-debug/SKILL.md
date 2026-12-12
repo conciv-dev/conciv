@@ -92,9 +92,9 @@ not hung.
 - **First-response hang with no tool call involved.** `guardedAdapter`
   (`packages/backend-defaults/src/ai/run-guard.ts:102-107`) bounds the wait with two limits. Until the
   harness's first `RUN_STARTED` the start limit runs, `FIRST_START_TIMEOUT_MS` (30s,
-  `packages/backend-defaults/src/backend-defaults.ts:40`), and fails the run with `the agent did not start within Ns`. From
+  `packages/backend-defaults/src/index.ts:40`), and fails the run with `the agent did not start within Ns`. From
   that `RUN_STARTED` to the first output the silence limit runs, `FIRST_OUTPUT_TIMEOUT_MS` (30s,
-  `packages/backend-defaults/src/backend-defaults.ts:39`), and fails the run with `the agent produced no output within Ns`
+  `packages/backend-defaults/src/index.ts:39`), and fails the run with `the agent produced no output within Ns`
   (both messages: `packages/backend-defaults/src/ai/chat-server.ts:886-887`). "Did not start" means the CLI never
   got going (wrong binary, missing install); "no output" means it started and went silent (stuck on
   its own prompt). Either is a harness/CLI problem, not an ask; see the conciv-harness skill if
@@ -127,7 +127,7 @@ The chat runtime deliberately has no single "settled" moment, and it is split ac
 rather than one subscribe call:
 
 - **The one-shot snapshot is `chat.hydrate`** (`packages/protocol/src/contract.ts:506-509`), served by
-  the chat plane's `hydrate` (`packages/backend-defaults/src/backend-defaults.ts:189-217`). It resolves once with messages, the
+  the chat plane's `hydrate` (`packages/backend-defaults/src/index.ts:189-217`). It resolves once with messages, the
   active run, the last run lifecycle, and the permission rows (a waiting ask is a pending `sandbox.approval` row); it never streams.
 - **The turn itself streams over the rpc socket**: `chat.send` starts a run and streams it, and
   `chat.join` streams a run again from a `lastEventId` (`ChatJoinInput`,
@@ -174,7 +174,7 @@ Two consequences:
 - `packages/backend-defaults/src/ai/run-guard.ts`
 - `packages/backend-defaults/src/ai/approval-denied.ts`
 - `packages/backend-defaults/src/ai/tool-bridge-server.ts`
-- `packages/backend-defaults/src/backend-defaults.ts`
+- `packages/backend-defaults/src/index.ts`
 - `packages/backend-defaults/src/code-mode.ts`
 - `packages/backend-defaults/src/engine/app.ts`
 - `packages/backend-defaults/src/engine/start.ts`
@@ -191,7 +191,7 @@ Two consequences:
 - `packages/app/src/mount.ts`
 - `packages/frontend-defaults/src/routes/__root.tsx`
 - `packages/unplugin/src/core/vite.ts`
-- `packages/unplugin/src/unplugin.ts`
+- `packages/unplugin/src/index.ts`
 - `apps/site/content/docs/reference/troubleshooting.mdx`
 - `apps/site/content/docs/usage/approvals.mdx`
 - `AGENTS.md`
