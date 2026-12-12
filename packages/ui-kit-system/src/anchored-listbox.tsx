@@ -10,10 +10,10 @@ import * as zagListbox from '@zag-js/listbox'
 import {useMachine} from './agent/use-machine.js'
 import {
   LIST_PANEL_GROUP_LABEL,
-  LIST_PANEL_ITEM,
   LIST_PANEL_ITEM_DESCRIPTION,
   LIST_PANEL_ITEM_LABEL,
   LIST_PANEL_MESSAGE,
+  LIST_ROW,
 } from './popup-classes.js'
 import {Popover} from './popover.js'
 
@@ -36,7 +36,7 @@ export type AnchoredListboxHandle = {
 
 const CONTENT = 'flex flex-col max-h-64 max-w-80 overflow-y-auto overscroll-contain outline-none'
 const LISTBOX = 'flex flex-col min-h-0'
-const ITEM = `${LIST_PANEL_ITEM} flex-col items-stretch justify-center gap-0.5 min-h-11 data-active:bg-active data-active:color-base`
+const ITEM = `${LIST_ROW} flex-col justify-center gap-0.5 min-h-11 color-muted data-active:bg-active data-active:color-base`
 const HIDDEN_INPUT = 'sr-only'
 
 function Root(props: {

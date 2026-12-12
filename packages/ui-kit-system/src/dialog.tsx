@@ -5,13 +5,16 @@ import X from 'lucide-solid/icons/x'
 import {useMachine, type ChangeDetails} from './agent/use-machine.js'
 import {Button} from './button.js'
 import {LayerPortal} from './layer-portal.js'
-import {MODAL_BODY, MODAL_HEADER, MODAL_TITLE} from './modal-classes.js'
+import {MODAL_BODY, MODAL_HEADER, MODAL_SURFACE, MODAL_TITLE} from './modal-classes.js'
 
 const LAYER = 'fixed z-modal-content'
-const BACKDROP =
-  'fixed inset-0 z-modal-backdrop bg-backdrop data-open:animate-fade-in data-open:animate-duration-180 data-open:animate-ease-out data-open:motion-reduce:animate-none data-closed:animate-fade-out data-closed:animate-duration-120 data-closed:animate-ease-out data-closed:animate-fill-mode-forwards data-closed:motion-reduce:animate-none'
+const OPEN_FADE =
+  'data-open:animate-fade-in data-open:animate-duration-180 data-open:animate-ease-out data-open:motion-reduce:animate-none'
+const CLOSE_FADE =
+  'data-closed:animate-fade-out data-closed:animate-duration-120 data-closed:animate-ease-out data-closed:animate-fill-mode-forwards data-closed:motion-reduce:animate-none'
+const BACKDROP = `fixed inset-0 z-modal-backdrop bg-backdrop ${OPEN_FADE} ${CLOSE_FADE}`
 const POSITIONER = 'fixed inset-0 z-modal-content flex items-start justify-center p-4 overflow-y-auto'
-const CONTENT_BASE = `my-auto max-w-viewport-inset rounded-xl bg-base color-base font-sans font-normal text-sm leading-normal border border-base shadow-lg overflow-hidden focus-visible:outline-none data-open:anim-presence-in data-closed:anim-presence-out`
+const CONTENT_BASE = `my-auto max-w-viewport-inset rounded-xl border ${MODAL_SURFACE} overflow-hidden data-open:anim-presence-in data-closed:anim-presence-out`
 const SHELL = 'flex flex-col min-h-0 max-h-[calc(100dvh-2rem)]'
 const FOOTER = 'shrink-0 px-4 pb-4'
 const CONTENT_SIZE = {

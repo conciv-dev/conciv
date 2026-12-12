@@ -8,10 +8,9 @@ import {useMachine} from './agent/use-machine.js'
 import * as input from './machines/input/input.js'
 import * as textarea from './machines/textarea/textarea.js'
 import {applyAutosize} from './autosize.js'
-import {BORDER_SHADOW_TRANSITION, EDITABLE_HOVER_BORDER, FIELD_SURFACE, INPUT_FRAME} from './input-classes.js'
+import {FIELD_LABEL, INPUT_FRAME, INPUT_SURFACE} from './input-classes.js'
 
 const ROOT = 'flex flex-col gap-1'
-const LABEL = 'text-xs color-muted font-sans'
 const INPUT =
   'flex-1 self-center w-full min-w-0 bg-transparent border-none color-inherit font-inherit-all focus-visible:outline-none placeholder:color-faint read-only:cursor-default disabled:cursor-not-allowed'
 const INPUT_SIZE = {md: `${INPUT} pad-optical-1.5`, lg: `${INPUT} pad-optical-2.25`}
@@ -89,7 +88,7 @@ export function TextField(props: TextFieldProps): JSX.Element {
       <Show when={local.label} fallback={<div class={`${ROOT}  ${local.class ?? ''}`}>{frame()}</div>}>
         {(label) => (
           <Field.Root class={`${ROOT}  ${local.class ?? ''}`} ids={{control: local.id ?? `input:${id}`}}>
-            <Field.Label class={LABEL}>{label()}</Field.Label>
+            <Field.Label class={FIELD_LABEL}>{label()}</Field.Label>
             {frame()}
           </Field.Root>
         )}
@@ -105,7 +104,7 @@ function valueText(value: string | number | string[] | undefined): string | unde
   return Array.isArray(value) ? value.join(',') : String(value)
 }
 
-const TEXTAREA = `w-full resize-none ${FIELD_SURFACE} leading-normal pad-optical-1.5 ${BORDER_SHADOW_TRANSITION} ${EDITABLE_HOVER_BORDER} focus-ring aria-invalid:border-error aria-invalid:ring-3 aria-invalid:ring-error-soft read-only:bg-hover read-only:color-muted disabled:opacity-50 disabled:cursor-not-allowed placeholder:color-faint`
+const TEXTAREA = `w-full resize-none ${INPUT_SURFACE} leading-normal pad-optical-1.5 focus-ring aria-invalid:border-error aria-invalid:ring-3 aria-invalid:ring-error-soft read-only:bg-hover read-only:color-muted disabled:opacity-50 disabled:cursor-not-allowed placeholder:color-faint`
 
 const TEXTAREA_BARE = 'w-full resize-none bg-transparent border-none font-inherit-all focus-visible:outline-none'
 

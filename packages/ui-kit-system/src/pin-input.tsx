@@ -2,10 +2,10 @@ import {createMemo, Index, onCleanup, onMount, type JSX} from 'solid-js'
 import {PinInput as Ark} from '@ark-ui/solid/pin-input'
 import * as pinInput from '@zag-js/pin-input'
 import {useMachine} from './agent/use-machine.js'
+import {FIELD_LABEL} from './input-classes.js'
 import {nativeFocusPart} from './native-focus.js'
 
 const ROOT = 'group flex flex-col gap-1'
-const LABEL = 'text-xs color-muted font-sans'
 const CONTROL =
   'flex gap-2 group-data-[invalid]:animate-pin-input-shake group-data-[invalid]:motion-reduce:animate-none'
 const INPUT =
@@ -59,7 +59,7 @@ export function PinInput(props: PinInputProps): JSX.Element {
   onCleanup(() => props.onReady?.(null))
   return (
     <Ark.RootProvider value={api} class={ROOT}>
-      <Ark.Label class={LABEL}>{props.label}</Ark.Label>
+      <Ark.Label class={FIELD_LABEL}>{props.label}</Ark.Label>
       <Ark.Control class={CONTROL}>
         <Index each={Array.from({length: props.length}, (_, index) => index)}>
           {(index) => <Input index={index()} class={INPUT} />}

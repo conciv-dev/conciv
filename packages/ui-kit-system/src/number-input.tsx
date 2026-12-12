@@ -6,13 +6,12 @@ import * as numberInput from '@zag-js/number-input'
 import ChevronDown from 'lucide-solid/icons/chevron-down'
 import ChevronUp from 'lucide-solid/icons/chevron-up'
 import {useMachine, type CommitDetails} from './agent/use-machine.js'
-import {INPUT_FRAME} from './input-classes.js'
+import {FRAMED_INPUT, INPUT_FRAME} from './input-classes.js'
 import {nativeFocusPart} from './native-focus.js'
 
 const ROOT = 'inline-flex min-w-0'
 const CONTROL = `${INPUT_FRAME} w-full data-[invalid]:border-error`
-const INPUT =
-  'flex-1 w-full min-w-0 bg-transparent border-none pad-optical-1.75 color-inherit font-mono text-xs leading-5 tabular-nums focus-visible:outline-none read-only:cursor-default'
+const INPUT = `${FRAMED_INPUT} tabular-nums`
 const UNIT = 'flex items-center pe-1.5 color-faint text-xs font-mono whitespace-nowrap'
 const STEPS = 'flex flex-col shrink-0 w-6 border-s border-base'
 const STEP =

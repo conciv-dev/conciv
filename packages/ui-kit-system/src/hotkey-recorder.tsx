@@ -17,6 +17,7 @@ import {
 import TriangleAlert from 'lucide-solid/icons/triangle-alert'
 import X from 'lucide-solid/icons/x'
 import {Button, ButtonLabel} from './button.js'
+import {MODAL_ACTIONS} from './modal-classes.js'
 import {TooltipIconButton} from './tooltip-icon-button.js'
 
 const ROW = 'flex items-center gap-2'
@@ -31,7 +32,6 @@ const MODIFIERS = 'flex items-center gap-1'
 const MODIFIER =
   'inline-grid place-items-center min-w-8 pad-optical-1.75 rounded-sm bg-transparent border border-strong font-mono text-xs color-muted cursor-pointer trans-colors focus-ring data-[state=on]:bg-primary data-[state=on]:border-primary data-[state=on]:color-inverted'
 const WARNING = 'flex items-start gap-1.5 text-xs leading-snug color-warning'
-const ACTIONS = 'flex items-center justify-end gap-1.5'
 
 const MODIFIER_ORDER: CanonicalModifier[] = ['Meta', 'Control', 'Alt', 'Shift']
 const MODIFIER_FLAG: Record<CanonicalModifier, 'meta' | 'ctrl' | 'alt' | 'shift'> = {
@@ -177,7 +177,7 @@ export function HotkeyRecorder(props: HotkeyRecorderProps): JSX.Element {
               </p>
             )}
           </Show>
-          <div class={ACTIONS}>
+          <div class={MODAL_ACTIONS}>
             <Button variant="ghost" size="sm" onClick={() => finish(undefined)}>
               Cancel
             </Button>

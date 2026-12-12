@@ -7,8 +7,9 @@ import {
 } from '@ark-ui/solid/segment-group'
 import * as radioGroup from '@zag-js/radio-group'
 import {useMachine, type ChangeDetails} from './agent/use-machine.js'
-import {nativeFocusPart} from './native-focus.js'
 import {CapText} from './cap-text.js'
+import {CONTROL_LABEL} from './input-classes.js'
+import {nativeFocusPart} from './native-focus.js'
 
 const ROOT =
   'relative inline-grid grid-flow-col auto-cols-fr items-center gap-0.5 p-0.5 rounded-sm bg-sunken border border-base data-vertical:grid-flow-row data-vertical:items-stretch data-disabled:opacity-50'
@@ -17,7 +18,6 @@ const INDICATOR =
 const ITEM =
   'relative inline-flex items-center justify-center pad-optical-2 svg:icon-line rounded-xs text-xs leading-inherit font-sans color-faint whitespace-nowrap cursor-pointer select-none trans-colors hover:color-muted data-checked:color-base data-focus-visible:outline-focus data-focus-visible:outline-offset-2 data-disabled:opacity-50 data-disabled:cursor-not-allowed'
 const ITEM_TEXT = 'inline-flex items-center gap-1.5'
-const LABEL = 'text-sm font-sans color-muted'
 
 const segmentGroup = {...radioGroup, anatomy: segmentGroupAnatomy}
 
@@ -58,7 +58,7 @@ function ItemText(props: ComponentProps<typeof Ark.ItemText>) {
 
 function Label(props: ComponentProps<typeof Ark.Label>) {
   const [local, rest] = splitProps(props, ['class'])
-  return <Ark.Label {...rest} class={`${LABEL}  ${local.class ?? ''}`} />
+  return <Ark.Label {...rest} class={`${CONTROL_LABEL}  ${local.class ?? ''}`} />
 }
 
 export const SegmentGroup = {

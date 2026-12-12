@@ -18,14 +18,14 @@ import type {EventObject} from '@zag-js/core'
 import {useMachine} from './agent/use-machine.js'
 import {nativeFocusPart} from './native-focus.js'
 import {prefersReducedMotion} from './motion.js'
+import {DROPDOWN_SURFACE} from './popup-classes.js'
 import {popIn, popOut, sideFromPlacement} from './tooltip-motion.js'
 
-const CONTENT =
-  'hidden data-open:block relative box-content z-dropdown rounded-lg overflow-hidden bg-base color-base border border-base shadow-lg text-xs font-sans focus-visible:outline-none'
+const GLIDE = 'data-[gliding]:duration-300 data-[gliding]:ease-[cubic-bezier(0.165,0.84,0.44,1)]'
+const POSITIONER = `data-[gliding]:transition-transform ${GLIDE}`
+const CONTENT = `hidden data-open:block data-[closing]:block data-[closing]:pointer-events-none relative box-content w-$card-width h-$card-height rounded-lg overflow-hidden text-xs font-sans ${DROPDOWN_SURFACE} data-[gliding]:transition-[width,height] ${GLIDE}`
 const BODY = 'absolute w-max'
 
-const GLIDE_MS = 300
-const GLIDE_EASING = 'cubic-bezier(0.165, 0.84, 0.44, 1)'
 const FADE_MS = 180
 const FADE_EASING = 'cubic-bezier(0.25, 0.46, 0.45, 0.94)'
 const FADE_FROM = 0.2
@@ -86,10 +86,6 @@ function useCardMotion(): CardMotionContextValue {
 
 function fadeIn(body: HTMLElement): void {
   body.animate([{opacity: FADE_FROM}, {opacity: 1}], {duration: FADE_MS, easing: FADE_EASING})
-}
-
-function glideTransition(properties: readonly string[]): string {
-  return properties.map((property) => `${property} ${GLIDE_MS}ms ${GLIDE_EASING}`).join(', ')
 }
 
 type RootProps = UseHoverCardProps & {readonly dir?: never; readonly getRootNode?: never; children: JSX.Element}
@@ -172,20 +168,23 @@ function Content(props: JSX.HTMLAttributes<HTMLDivElement> & {children: JSX.Elem
   const box = (): JSX.CSSProperties => ({
     '--card-width': size.width === undefined ? undefined : `${size.width}px`,
     '--card-height': size.height === undefined ? undefined : `${size.height}px`,
-    width: size.width === undefined ? undefined : 'var(--card-width)',
-    height: size.height === undefined ? undefined : 'var(--card-height)',
-    transition: card.motion.gliding ? glideTransition(['width', 'height']) : undefined,
-    display: exit.closing ? 'block' : undefined,
-    'pointer-events': exit.closing ? 'none' : undefined,
   })
   return (
     <Ark.Positioner
-      style={{transition: card.motion.gliding ? glideTransition(['transform']) : undefined}}
+      class={POSITIONER}
+      data-gliding={card.motion.gliding ? '' : undefined}
       onTransitionEnd={(event) => {
         if (event.target === event.currentTarget && event.propertyName === 'transform') card.settle()
       }}
     >
-      <Ark.Content {...rest} ref={bindContent} class={`${CONTENT}  ${local.class ?? ''}`} style={box()}>
+      <Ark.Content
+        {...rest}
+        ref={bindContent}
+        class={`${CONTENT}  ${local.class ?? ''}`}
+        style={box()}
+        data-closing={exit.closing ? '' : undefined}
+        data-gliding={card.motion.gliding ? '' : undefined}
+      >
         <div ref={card.bind} class={BODY}>
           {local.children}
         </div>

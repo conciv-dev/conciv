@@ -27,7 +27,7 @@ import X from 'lucide-solid/icons/x'
 import {useMachine, type ChangeDetails} from './agent/use-machine.js'
 import {Button} from './button.js'
 import {LayerPortal} from './layer-portal.js'
-import {MODAL_BODY, MODAL_HEADER, MODAL_TITLE} from './modal-classes.js'
+import {MODAL_BODY, MODAL_HEADER, MODAL_SURFACE, MODAL_TITLE} from './modal-classes.js'
 
 const DRAWER_CURVE = '[--drawer-curve:cubic-bezier(0.32,0.72,0,1)]'
 const PLACE = {page: 'fixed', contained: 'absolute'}
@@ -37,7 +37,7 @@ const CLOSE_MOTION =
   'data-closed:animate-duration-300 data-closed:animate-ease-in-out data-closed:animate-fill-mode-forwards data-closed:motion-reduce:animate-none'
 const BACKDROP = `inset-0 z-drawer-backdrop [&[hidden]]:hidden bg-backdrop ${DRAWER_CURVE} data-open:animate-fade-in data-closed:animate-fade-out ${OPEN_MOTION} ${CLOSE_MOTION}`
 const POSITIONER = `inset-0 z-drawer-content flex [&[hidden]]:hidden pointer-events-none items-end justify-center data-[swipe-direction=up]:items-start data-[swipe-direction=left]:items-stretch data-[swipe-direction=left]:justify-start data-[swipe-direction=right]:items-stretch data-[swipe-direction=right]:justify-end`
-const CONTENT = `relative flex [&[hidden]]:hidden pointer-events-auto flex-col min-h-0 min-w-0 bg-base color-base font-sans font-normal text-sm leading-normal border-base data-[pass-through]:border-strong data-[pass-through]:isolate data-[pass-through]:before:content-empty data-[pass-through]:before:absolute data-[pass-through]:before:inset-0 data-[pass-through]:before:z-drawer-pass-through-fill data-[pass-through]:before:rounded-inherit data-[pass-through]:before:bg-hover data-[pass-through]:before:pointer-events-none shadow-lg focus-visible:outline-none ${DRAWER_CURVE} data-open:animate-drawer-in data-closed:animate-drawer-out ${OPEN_MOTION} ${CLOSE_MOTION} transition-transform duration-500 ease-[var(--drawer-curve)] motion-reduce:transition-none after:content-empty after:absolute after:bg-inherit after:pointer-events-none`
+const CONTENT = `relative flex [&[hidden]]:hidden pointer-events-auto flex-col min-h-0 min-w-0 ${MODAL_SURFACE} data-[pass-through]:border-strong data-[pass-through]:isolate data-[pass-through]:before:content-empty data-[pass-through]:before:absolute data-[pass-through]:before:inset-0 data-[pass-through]:before:z-drawer-pass-through-fill data-[pass-through]:before:rounded-inherit data-[pass-through]:before:bg-hover data-[pass-through]:before:pointer-events-none ${DRAWER_CURVE} data-open:animate-drawer-in data-closed:animate-drawer-out ${OPEN_MOTION} ${CLOSE_MOTION} transition-transform duration-500 ease-[var(--drawer-curve)] motion-reduce:transition-none after:content-empty after:absolute after:bg-inherit after:pointer-events-none`
 const BOTTOM =
   'data-[swipe-direction=down]:w-full data-[swipe-direction=down]:h-full data-[swipe-direction=down]:max-h-96% data-[swipe-direction=down]:border-t data-[swipe-direction=down]:[padding-block-end:max(0px,var(--drawer-translate-y))] data-[swipe-direction=down]:rounded-t-xl data-[swipe-direction=down]:after:inset-x-0 data-[swipe-direction=down]:after:top-full data-[swipe-direction=down]:after:h-12 data-[swipe-direction=down]:[--drawer-away:translate3d(0,100%,0)]'
 const TOP =
@@ -52,7 +52,7 @@ const GRABBER_INDICATOR = 'w-10 h-1 rounded-pill bg-active color-faint trans-col
 const SWIPE_AREA =
   'z-drawer-backdrop data-[swipe-direction=up]:inset-x-0 data-[swipe-direction=up]:bottom-0 data-[swipe-direction=up]:h-6 data-[swipe-direction=down]:inset-x-0 data-[swipe-direction=down]:top-0 data-[swipe-direction=down]:h-6 data-[swipe-direction=left]:inset-y-0 data-[swipe-direction=left]:right-0 data-[swipe-direction=left]:w-6 data-[swipe-direction=right]:inset-y-0 data-[swipe-direction=right]:left-0 data-[swipe-direction=right]:w-6'
 const INDENT_BACKGROUND = 'absolute inset-0 bg-backdrop'
-const INDENT = `relative bg-base origin-top will-change-transform transition-[transform,border-radius] [--drawer-at-rest:calc(1-clamp(0,calc(var(--drawer-swipe-progress,0)*100000),1))] duration-[calc(400ms*var(--drawer-at-rest)),calc(250ms*var(--drawer-at-rest))] data-active:[transform:scale(calc(0.97+(0.03*var(--drawer-swipe-progress,0))))_translateY(calc(0.5rem*(1-var(--drawer-swipe-progress,0))))] data-active:[border-start-start-radius:calc(var(--radius-xl)*(1-var(--drawer-swipe-progress,0)))] data-active:[border-start-end-radius:calc(var(--radius-xl)*(1-var(--drawer-swipe-progress,0)))] ${DRAWER_CURVE} ease-[var(--drawer-curve)] motion-reduce:transition-none`
+const INDENT = `relative bg-base origin-top will-change-transform transition-[transform,border-radius] duration-[400ms,250ms] data-[swiping]:duration-0 [--drawer-rest:calc(1-var(--drawer-swipe-progress,0))] data-active:[transform:scale(calc(1-0.03*var(--drawer-rest)))_translateY(calc(0.5rem*var(--drawer-rest)))] data-active:rounded-ss-[calc(var(--radius-xl)*var(--drawer-rest))] data-active:rounded-se-[calc(var(--radius-xl)*var(--drawer-rest))] ${DRAWER_CURVE} ease-[var(--drawer-curve)] motion-reduce:transition-none`
 const HEADER = `${MODAL_HEADER} [[data-part=grabber]+&]:pt-2`
 const DESCRIPTION = 'color-muted text-xs m-0'
 const BODY = `${MODAL_BODY} [[data-part=grabber]+&]:pt-2 [[data-part=header]+&]:pt-2 overscroll-contain`
@@ -72,6 +72,7 @@ type RootProps = Omit<
 type StackContextValue = {
   readonly store: zagDrawer.DrawerStack
   readonly api: () => zagDrawer.DrawerStackApi
+  readonly isSwiping: () => boolean
 }
 
 const StackContext = createContext<StackContextValue>()
@@ -129,14 +130,17 @@ function Stack(props: {children?: JSX.Element}): JSX.Element {
   const store = drawer.createStack()
   const snapshot = from((set) => store.subscribe(() => set(store.getSnapshot())), store.getSnapshot())
   const api = createMemo(() => drawer.connectStack(snapshot(), normalizeProps))
-  return <StackContext.Provider value={{store, api}}>{props.children}</StackContext.Provider>
+  const isSwiping = () => snapshot().swipeProgress > 0
+  return <StackContext.Provider value={{store, api, isSwiping}}>{props.children}</StackContext.Provider>
 }
 
 function Indent(props: ComponentProps<'div'>): JSX.Element {
   const stack = useContext(StackContext)
   const [local, rest] = splitProps(props, ['class'])
   const merged = mergePartProps(() => stack?.api().getIndentProps() ?? {}, rest)
-  return <div {...merged} class={`${INDENT}  ${local.class ?? ''}`} />
+  return (
+    <div {...merged} data-swiping={stack?.isSwiping() ? '' : undefined} class={`${INDENT}  ${local.class ?? ''}`} />
+  )
 }
 
 function IndentBackground(props: ComponentProps<'div'>): JSX.Element {

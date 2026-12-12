@@ -4,7 +4,7 @@ import * as menu from '@zag-js/menu'
 import {useMachine, type ChangeDetails} from './agent/use-machine.js'
 import {nativeFocusPart} from './native-focus.js'
 import {CapText} from './cap-text.js'
-import {LIST_ITEM_STATES, LIST_PANEL_GROUP_LABEL, LIST_PANEL_ITEM, MENU_LIST} from './popup-classes.js'
+import {LIST_ITEM_STATES, LIST_PANEL_GROUP_LABEL, LIST_PANEL_ITEM, LIST_PANEL_POPUP} from './popup-classes.js'
 
 const POSITIONER = 'flex flex-col'
 const ITEM = `${LIST_PANEL_ITEM} ${LIST_ITEM_STATES}`
@@ -36,7 +36,7 @@ function Positioner(props: ComponentProps<typeof Ark.Positioner>) {
 
 function Content(props: ComponentProps<typeof Ark.Content>) {
   const [local, rest] = splitProps(props, ['class'])
-  return <Ark.Content {...rest} class={[MENU_LIST, local.class].filter(Boolean).join(' ')} />
+  return <Ark.Content {...rest} class={[LIST_PANEL_POPUP, local.class].filter(Boolean).join(' ')} />
 }
 
 function Item(props: ComponentProps<typeof Ark.Item>) {

@@ -8,7 +8,7 @@ import ChevronsUpDown from 'lucide-solid/icons/chevrons-up-down'
 import type {ChangeDetails} from './agent/use-machine.js'
 import {Combobox} from './combobox.js'
 import {INPUT_FRAME} from './input-classes.js'
-import {OPTION_ITEM, OPTION_LIST} from './popup-classes.js'
+import {LIST_OPTION, LIST_OPTIONS} from './popup-classes.js'
 
 const ROOT = 'min-w-0'
 const CONTROL = `${INPUT_FRAME} w-full min-w-48`
@@ -16,7 +16,7 @@ const INPUT =
   'flex-1 w-full min-w-0 bg-transparent border-none pad-optical-1.5 color-inherit font-inherit-all focus-visible:outline-none placeholder:color-faint read-only:cursor-default'
 const TRIGGER =
   'flex items-center justify-center shrink-0 pad-optical-1.5 svg:icon-line bg-transparent border-none color-faint cursor-pointer hover:color-base disabled:cursor-not-allowed'
-const ITEM = `${OPTION_ITEM} color-base`
+const ITEM = `${LIST_OPTION} color-base`
 const META = 'text-cap-box font-mono text-xs color-faint'
 const EMPTY = 'py-2 px-optical-inset text-xs color-faint'
 
@@ -81,7 +81,7 @@ export function ComboboxSelect(props: ComboboxSelectProps): JSX.Element {
         </Combobox.Trigger>
       </Combobox.Control>
       <Combobox.Positioner>
-        <Combobox.Content class={OPTION_LIST}>
+        <Combobox.Content class={LIST_OPTIONS}>
           <Combobox.Empty class={EMPTY}>{local.emptyText ?? 'No matches'}</Combobox.Empty>
           <For each={collection().items}>
             {(item) => (

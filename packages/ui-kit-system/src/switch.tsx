@@ -17,16 +17,15 @@ import {makeEventListener} from '@solid-primitives/event-listener'
 import * as zagSwitch from '@zag-js/switch'
 import {callHandler} from './call-handler.js'
 import {useMachine, type ChangeDetails} from './agent/use-machine.js'
+import {CONTROL_LABEL} from './input-classes.js'
 import {nativeFocusPart} from './native-focus.js'
 import {clamp, createFrameLoop, prefersReducedMotion, springSettled, springStep, type Spring} from './motion.js'
 
 const ROOT =
   'inline-flex items-center gap-2 cursor-pointer select-none data-disabled:opacity-50 data-disabled:cursor-not-allowed'
-const CONTROL =
-  'relative inline-flex items-center w-8 h-4.5 rounded-pill bg-active border border-control transition-[background-color,border-color] duration-320 ease-in-out motion-reduce:duration-1 touch-pan-y data-checked:bg-primary data-checked:border-primary data-focus-visible:outline-focus data-focus-visible:outline-offset-2'
-const THUMB =
-  'size-3.5 rounded-pill bg-current color-base translate-x-0.5 transition-[background-color] duration-320 ease-in-out motion-reduce:duration-1 data-checked:translate-x-3.5 data-checked:color-inverted'
-const LABEL = 'text-sm font-sans color-muted'
+const COLOR_TIMING = 'duration-320 ease-in-out motion-reduce:duration-1'
+const CONTROL = `relative inline-flex items-center w-8 h-4.5 rounded-pill bg-active border border-control transition-[background-color,border-color] ${COLOR_TIMING} touch-pan-y data-checked:bg-primary data-checked:border-primary data-focus-visible:outline-focus data-focus-visible:outline-offset-2`
+const THUMB = `size-3.5 rounded-pill bg-current color-base translate-x-0.5 transition-[background-color] ${COLOR_TIMING} data-checked:translate-x-3.5 data-checked:color-inverted`
 
 const THUMB_INSET = 2
 const POSITION_SPRING = {stiffness: 170, damping: 21.5, mass: 0.9}
@@ -349,7 +348,7 @@ function Thumb(props: ComponentProps<typeof Ark.Thumb>) {
 
 function Label(props: ComponentProps<typeof Ark.Label>) {
   const [local, rest] = splitProps(props, ['class'])
-  return <Ark.Label {...rest} class={`${LABEL}  ${local.class ?? ''}`} />
+  return <Ark.Label {...rest} class={`${CONTROL_LABEL}  ${local.class ?? ''}`} />
 }
 
 const NativeHiddenInput = nativeFocusPart(Ark.HiddenInput, 'input')

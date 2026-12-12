@@ -7,9 +7,9 @@ import {
 } from '@ark-ui/solid/popover'
 import * as popover from '@zag-js/popover'
 import {useMachine, type ChangeDetails} from './agent/use-machine.js'
-import {MENU_LIST, POPUP_OPEN_STATE, POPUP_SURFACE} from './popup-classes.js'
+import {DROPDOWN_SURFACE, LIST_PANEL_POPUP, POPUP_PRESENCE} from './popup-classes.js'
 
-const CONTENT = `${POPUP_OPEN_STATE} min-h-0 rounded-xl ${POPUP_SURFACE}`
+const CONTENT = `${POPUP_PRESENCE} min-h-0 rounded-xl ${DROPDOWN_SURFACE}`
 const POSITIONER = 'flex flex-col'
 const POSITIONING = {strategy: 'fixed', placement: 'top-end', gutter: 8, fitViewport: true} as const
 
@@ -51,7 +51,7 @@ function Content(props: ComponentProps<typeof Ark.Content>) {
 
 function ListContent(props: ComponentProps<typeof Ark.Content>) {
   const [local, rest] = splitProps(props, ['class'])
-  return <Ark.Content {...rest} class={[MENU_LIST, local.class].filter(Boolean).join(' ')} />
+  return <Ark.Content {...rest} class={[LIST_PANEL_POPUP, local.class].filter(Boolean).join(' ')} />
 }
 
 export const Popover = {...Ark, Root, Positioner, Content, ListContent}

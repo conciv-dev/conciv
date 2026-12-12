@@ -23,9 +23,9 @@ import {isDocument, isHTMLElement, isShadowRoot} from './realm.js'
 import {nativeFocusPart} from './native-focus.js'
 import {LayerPortal} from './layer-portal.js'
 import {CapText} from './cap-text.js'
+import {POPUP_SURFACE} from './popup-classes.js'
 
-const CONTENT =
-  'hidden data-open:flex items-center z-tooltip rounded-sm bg-base color-base border border-base shadow-lg pad-optical-1.5 text-xs leading-normal font-sans max-w-60 focus-visible:outline-none'
+const CONTENT = `hidden data-open:flex items-center z-tooltip rounded-sm pad-optical-1.5 text-xs leading-normal font-sans max-w-60 ${POPUP_SURFACE}`
 
 const LONG_PRESS = 500
 const HOLD_SLOP = 10

@@ -2,6 +2,7 @@ import {createMemo, splitProps, type ComponentProps} from 'solid-js'
 import {Slider as Ark, type SliderRootProps} from '@ark-ui/solid/slider'
 import * as slider from '@zag-js/slider'
 import {useMachine, type CommitDetails} from './agent/use-machine.js'
+import {CONTROL_LABEL} from './input-classes.js'
 import {nativeFocusPart} from './native-focus.js'
 
 const ROOT = 'flex flex-col gap-1.5 w-full data-disabled:opacity-50 data-disabled:cursor-not-allowed'
@@ -10,7 +11,6 @@ const TRACK = 'relative flex-1 h-1 rounded-pill bg-active overflow-hidden'
 const RANGE = 'absolute h-full bg-primary'
 const THUMB =
   'size-3.5 rounded-pill bg-current color-base border border-base transition-[background-color,border-color,color,transform] duration-[120ms,120ms,120ms,100ms] ease-out data-[dragging]:bg-primary data-focus-visible:outline-focus data-focus-visible:outline-offset-2'
-const LABEL = 'text-sm font-sans color-muted'
 
 const NativeThumb = nativeFocusPart(Ark.Thumb, 'div')
 
@@ -47,7 +47,7 @@ function Thumb(props: ComponentProps<typeof Ark.Thumb>) {
 
 function Label(props: ComponentProps<typeof Ark.Label>) {
   const [local, rest] = splitProps(props, ['class'])
-  return <Ark.Label {...rest} class={`${LABEL}  ${local.class ?? ''}`} />
+  return <Ark.Label {...rest} class={`${CONTROL_LABEL}  ${local.class ?? ''}`} />
 }
 
 export const Slider = {...Ark, Root, Control, Track, Range, Thumb, Label}

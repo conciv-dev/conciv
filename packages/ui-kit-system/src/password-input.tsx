@@ -6,11 +6,10 @@ import EyeOff from 'lucide-solid/icons/eye-off'
 import {useMachine} from './agent/use-machine.js'
 import * as passwordField from './machines/password-field/password-field.js'
 import {ClipboardCopyButton} from './clipboard-copy-button.js'
-import {INPUT_FRAME} from './input-classes.js'
+import {FRAMED_INPUT, INPUT_FRAME} from './input-classes.js'
 import {TooltipIconButton} from './tooltip-icon-button.js'
 
-const INPUT =
-  'flex-1 w-full min-w-0 bg-transparent border-none pad-optical-1.75 color-inherit font-mono text-xs leading-5 focus-visible:outline-none placeholder:color-faint read-only:cursor-default'
+const INPUT = `${FRAMED_INPUT} placeholder:color-faint`
 const ACTIONS = 'flex items-center gap-0.5 shrink-0 px-0.5'
 
 type PasswordInputProps = {

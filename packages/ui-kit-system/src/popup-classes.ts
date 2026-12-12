@@ -1,30 +1,34 @@
-export const POPUP_SURFACE = 'z-dropdown bg-base color-base border border-base shadow-lg focus-visible:outline-none'
+export const POPUP_SURFACE = 'bg-base color-base border border-base shadow-lg focus-visible:outline-none'
 
-export const POPUP_OPEN_STATE =
+export const DROPDOWN_SURFACE = `z-dropdown ${POPUP_SURFACE}`
+
+export const POPUP_PRESENCE =
   'hidden data-open:flex flex-col data-open:origin-[var(--transform-origin)] data-open:anim-presence-in'
 
-const LIST_SURFACE = `${POPUP_SURFACE} rounded-lg p-1 text-sm optical-inset-2 font-sans`
+const LIST_SURFACE = `${DROPDOWN_SURFACE} rounded-lg p-1 text-sm optical-inset-2 font-sans`
 
 export const LIST_PANEL = `${LIST_SURFACE} min-w-44`
 
-export const MENU_LIST = `${POPUP_OPEN_STATE} min-h-0 ${LIST_PANEL}`
+export const LIST_PANEL_POPUP = `${POPUP_PRESENCE} min-h-0 ${LIST_PANEL}`
 
-export const OPTION_LIST = `${POPUP_OPEN_STATE} gap-0.5 min-w-$reference-width max-h-60 overflow-y-auto ${LIST_SURFACE}`
+export const LIST_OPTIONS = `${POPUP_PRESENCE} gap-0.5 min-w-$reference-width max-h-60 overflow-y-auto ${LIST_SURFACE}`
 
-const LIST_ROW =
-  'flex items-center pad-optical-2 svg:icon-line rounded-sm text-sm cursor-pointer select-none outline-none'
+export const LIST_ROW = 'flex pad-optical-2 svg:icon-line rounded-sm text-sm cursor-pointer select-none outline-none'
 
 export const LIST_ITEM_STATES =
   'data-highlighted:bg-active data-highlighted:color-base data-disabled:opacity-50 data-disabled:cursor-not-allowed'
 
-export const LIST_PANEL_ITEM = `${LIST_ROW} color-muted`
+export const LIST_PANEL_ITEM = `${LIST_ROW} items-center color-muted`
 
-export const OPTION_ITEM = `${LIST_ROW} justify-between ${LIST_ITEM_STATES}`
+export const LIST_OPTION = `${LIST_ROW} items-center justify-between ${LIST_ITEM_STATES}`
 
-export const LIST_PANEL_GROUP_LABEL =
-  'py-1.5 px-optical-inset text-xs leading-normal font-sans color-faint uppercase tracking-wide'
+const LIST_NOTE_INSET = 'py-1.5 px-optical-inset'
 
-export const LIST_PANEL_MESSAGE = 'py-1.5 px-optical-inset text-sm color-faint'
+export const LIST_GROUP_LABEL = `${LIST_NOTE_INSET} text-xs font-sans color-faint uppercase tracking-wide`
+
+export const LIST_PANEL_GROUP_LABEL = `${LIST_GROUP_LABEL} leading-normal`
+
+export const LIST_PANEL_MESSAGE = `${LIST_NOTE_INSET} text-sm color-faint`
 
 export const LIST_PANEL_ITEM_LABEL = 'block w-full truncate text-cap-box text-sm color-base font-medium'
 

@@ -9,14 +9,12 @@ import {
 import * as select from '@zag-js/select'
 import {useMachine, type ChangeDetails} from './agent/use-machine.js'
 import {CapText} from './cap-text.js'
-import {FIELD_SURFACE} from './input-classes.js'
+import {FIELD_LABEL, FIELD_SURFACE} from './input-classes.js'
 import {nativeFocusPart} from './native-focus.js'
-import {OPTION_ITEM, OPTION_LIST} from './popup-classes.js'
+import {LIST_GROUP_LABEL, LIST_OPTION, LIST_OPTIONS} from './popup-classes.js'
 
 const TRIGGER = `flex items-center justify-between pad-optical-1.5 svg:icon-line ${FIELD_SURFACE} leading-5 border-solid cursor-pointer trans-colors focus-ring data-open:border-primary-edge data-[invalid]:border-error data-[invalid]:ring-3 data-[invalid]:ring-error-soft data-readonly:bg-hover data-readonly:color-muted data-readonly:cursor-default data-disabled:opacity-50 data-disabled:cursor-not-allowed`
-const ITEM = `${OPTION_ITEM} color-muted data-checked:color-primary`
-const ITEM_GROUP_LABEL = 'py-1.5 px-optical-inset text-xs font-sans color-faint uppercase tracking-wide'
-const LABEL = 'text-xs color-muted font-sans'
+const ITEM = `${LIST_OPTION} color-muted data-checked:color-primary`
 
 type RootProps<Item extends CollectionItem> = SelectRootComponentProps<
   Item,
@@ -51,7 +49,7 @@ function Trigger(props: ComponentProps<typeof Ark.Trigger>) {
 
 function Content(props: ComponentProps<typeof Ark.Content>) {
   const [local, rest] = splitProps(props, ['class'])
-  return <Ark.Content {...rest} class={`${OPTION_LIST}  ${local.class ?? ''}`} />
+  return <Ark.Content {...rest} class={`${LIST_OPTIONS}  ${local.class ?? ''}`} />
 }
 
 function Item(props: ComponentProps<typeof Ark.Item>) {
@@ -75,12 +73,12 @@ function ValueText(props: ComponentProps<typeof Ark.ValueText>) {
 
 function ItemGroupLabel(props: ComponentProps<typeof Ark.ItemGroupLabel>) {
   const [local, rest] = splitProps(props, ['class'])
-  return <Ark.ItemGroupLabel {...rest} class={`${ITEM_GROUP_LABEL}  ${local.class ?? ''}`} />
+  return <Ark.ItemGroupLabel {...rest} class={`${LIST_GROUP_LABEL}  ${local.class ?? ''}`} />
 }
 
 function Label(props: ComponentProps<typeof Ark.Label>) {
   const [local, rest] = splitProps(props, ['class'])
-  return <Ark.Label {...rest} class={`${LABEL}  ${local.class ?? ''}`} />
+  return <Ark.Label {...rest} class={`${FIELD_LABEL}  ${local.class ?? ''}`} />
 }
 
 export const Select = {...Ark, Root, Trigger, ValueText, Content, Item, ItemText, ItemGroupLabel, Label}

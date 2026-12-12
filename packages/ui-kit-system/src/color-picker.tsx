@@ -4,9 +4,9 @@ import {ColorPicker as Ark, parseColor} from '@ark-ui/solid/color-picker'
 import * as colorPicker from '@zag-js/color-picker'
 import Check from 'lucide-solid/icons/check'
 import {useMachine, type ChangeDetails, type CommitDetails} from './agent/use-machine.js'
-import {INPUT_FRAME} from './input-classes.js'
+import {FRAMED_INPUT, INPUT_FRAME} from './input-classes.js'
 import {nativeFocusPart} from './native-focus.js'
-import {POPUP_OPEN_STATE, POPUP_SURFACE} from './popup-classes.js'
+import {DROPDOWN_SURFACE, POPUP_PRESENCE} from './popup-classes.js'
 
 const Trigger = nativeFocusPart(Ark.Trigger, 'button')
 const AreaThumb = nativeFocusPart(Ark.AreaThumb, 'div')
@@ -19,19 +19,18 @@ const TRIGGER =
   'grid size-8 shrink-0 p-0 overflow-hidden rounded-lg bg-transparent border border-strong cursor-pointer focus-ring data-disabled:opacity-50 data-disabled:cursor-not-allowed data-readonly:cursor-default'
 const VALUE_SWATCH = 'size-full'
 const HEX_FRAME = `${INPUT_FRAME} w-28`
-const HEX_INPUT =
-  'flex-1 w-full min-w-0 bg-transparent border-none pad-optical-1.75 color-inherit font-mono text-xs leading-5 uppercase focus-visible:outline-none read-only:cursor-default'
+const HEX_INPUT = `${FRAMED_INPUT} uppercase`
 const PRESETS = 'flex flex-wrap items-center gap-1.5'
 const PRESET =
   'grid place-items-center size-6 p-0 rounded-pill bg-transparent border-2 border-transparent cursor-pointer trans-colors focus-ring data-checked:border-primary-edge data-disabled:opacity-50 data-disabled:cursor-not-allowed'
 const PRESET_SWATCH = 'grid place-items-center size-4.5 rounded-pill'
 const SWATCH_MARK_HALO = '[filter:drop-shadow(0_0_1px_var(--chat-surface))]'
 const PRESET_CHECK = `size-3 color-inverted ${SWATCH_MARK_HALO}`
-const CONTENT = `${POPUP_OPEN_STATE} gap-3 w-60 p-3 rounded-lg ${POPUP_SURFACE}`
+const CONTENT = `${POPUP_PRESENCE} gap-3 w-60 p-3 rounded-lg ${DROPDOWN_SURFACE}`
 const AREA = 'relative h-36 overflow-hidden rounded-sm touch-none'
 const THUMB = `size-3.5 rounded-pill border-2 border-current color-base ${SWATCH_MARK_HALO} -translate-x-1/2 -translate-y-1/2 focus-ring`
-const SLIDER = 'relative h-3 rounded-pill'
 const SLIDER_TRACK = 'h-3 rounded-pill'
+const SLIDER = `relative ${SLIDER_TRACK}`
 const SLIDER_THUMB = `${THUMB} top-1/2`
 
 const HEX = /^#[0-9a-f]{6}$/i

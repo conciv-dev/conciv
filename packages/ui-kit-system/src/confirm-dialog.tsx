@@ -1,9 +1,9 @@
 import {Show, splitProps, type JSX} from 'solid-js'
 import {Button, buttonClass} from './button.js'
 import {Dialog} from './dialog.js'
+import {MODAL_ACTIONS} from './modal-classes.js'
 
 const DESCRIPTION = 'm-0 text-sm leading-normal color-muted'
-const ACTIONS = 'flex items-center justify-end gap-1.5'
 
 type ConfirmDialogCancelProps = {class: string; ref: (element: HTMLElement) => void; children: string}
 
@@ -46,7 +46,7 @@ export function ConfirmDialog(props: ConfirmDialogProps): JSX.Element {
       dismissable
       initialFocus={() => cancel ?? null}
       footer={
-        <div class={ACTIONS}>
+        <div class={MODAL_ACTIONS}>
           <Show
             when={local.cancel}
             fallback={
