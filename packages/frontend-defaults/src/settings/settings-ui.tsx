@@ -8,7 +8,7 @@ import {SettingNote} from './setting-note.js'
 
 export const MICRO = `cap-text ${MICRO_LABEL} font-normal whitespace-nowrap`
 const BUTTON_SHAPE =
-  'inline-flex shrink-0 items-center pad-optical-1.5 rounded-sm border font-sans text-xs leading-inherit cursor-pointer focus-ring trans-colors disabled:opacity-50 disabled:cursor-not-allowed'
+  'inline-flex shrink-0 items-center pad-optical-1.5 rounded-sm border font-sans text-xs leading-inherit cursor-pointer focus-ring trans-colors disabled:dim-not-allowed'
 export const BUTTON_WARN = `${BUTTON_SHAPE} bg-transparent border-warning-edge color-warning hover:bg-warning-soft`
 export const BUTTON_DANGER_FILL = `${BUTTON_SHAPE} bg-error border-error color-inverted hover:bg-error-hover`
 export const NOTE_TEXT = 'font-mono text-xs leading-inherit color-faint'

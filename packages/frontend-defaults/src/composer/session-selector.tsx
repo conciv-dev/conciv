@@ -36,7 +36,7 @@ import {ACTION_ICON, HIGHLIGHT_MARKS, SKELETON} from '../lib/classes.js'
 import {createResumeCopy} from './resume-copy.js'
 import {SessionPreview} from './session-preview.js'
 
-const SEARCH_ACTION = 'size-7 shrink-0 rounded-sm aria-disabled:opacity-50 aria-disabled:cursor-not-allowed'
+const SEARCH_ACTION = 'size-7 shrink-0 rounded-sm aria-disabled:dim-not-allowed'
 const STATUS_ROW = 'text-xs leading-inherit color-faint px-optical-inset'
 const LIST_FAILED = `${STATUS_ROW} py-2.5 flex gap-2 items-center justify-between`
 const LIST_EMPTY = `${STATUS_ROW} py-2.5`

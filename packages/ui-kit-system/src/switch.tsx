@@ -21,8 +21,7 @@ import {CONTROL_LABEL} from './input-classes.js'
 import {nativeFocusPart} from './native-focus.js'
 import {clamp, createFrameLoop, prefersReducedMotion, springSettled, springStep, type Spring} from './motion.js'
 
-const ROOT =
-  'inline-flex items-center gap-2 cursor-pointer select-none data-disabled:opacity-50 data-disabled:cursor-not-allowed'
+const ROOT = 'inline-flex items-center gap-2 cursor-pointer select-none data-disabled:dim-not-allowed'
 const COLOR_TIMING = 'duration-320 ease-in-out motion-reduce:duration-1'
 const CONTROL = `relative inline-flex items-center w-8 h-4.5 rounded-pill bg-active border border-control transition-[background-color,border-color] ${COLOR_TIMING} touch-pan-y data-checked:bg-primary data-checked:border-primary data-focus-visible:outline-focus data-focus-visible:outline-offset-2`
 const THUMB = `size-3.5 rounded-pill bg-current color-base translate-x-0.5 transition-[background-color] ${COLOR_TIMING} data-checked:translate-x-3.5 data-checked:color-inverted`

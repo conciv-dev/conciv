@@ -13,7 +13,7 @@ import {FIELD_LABEL, FIELD_SURFACE} from './input-classes.js'
 import {nativeFocusPart} from './native-focus.js'
 import {LIST_GROUP_LABEL, LIST_OPTION, LIST_OPTIONS} from './popup-classes.js'
 
-const TRIGGER = `flex items-center justify-between pad-optical-1.5 svg:icon-line ${FIELD_SURFACE} leading-5 border-solid cursor-pointer trans-colors focus-ring data-open:border-primary-edge data-[invalid]:border-error data-[invalid]:ring-3 data-[invalid]:ring-error-soft data-readonly:bg-hover data-readonly:color-muted data-readonly:cursor-default data-disabled:opacity-50 data-disabled:cursor-not-allowed`
+const TRIGGER = `flex items-center justify-between pad-optical-1.5 svg:icon-line ${FIELD_SURFACE} leading-5 border-solid cursor-pointer trans-colors focus-ring data-open:border-primary-edge data-[invalid]:border-error data-[invalid]:ring-3 data-[invalid]:ring-error-soft data-readonly:bg-hover data-readonly:color-muted data-readonly:cursor-default data-disabled:dim-not-allowed`
 const ITEM = `${LIST_OPTION} color-muted data-checked:color-primary`
 
 type RootProps<Item extends CollectionItem> = SelectRootComponentProps<

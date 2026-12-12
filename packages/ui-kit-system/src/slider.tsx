@@ -5,7 +5,7 @@ import {useMachine, type CommitDetails} from './agent/use-machine.js'
 import {CONTROL_LABEL} from './input-classes.js'
 import {nativeFocusPart} from './native-focus.js'
 
-const ROOT = 'flex flex-col gap-1.5 w-full data-disabled:opacity-50 data-disabled:cursor-not-allowed'
+const ROOT = 'flex flex-col gap-1.5 w-full data-disabled:dim-not-allowed'
 const CONTROL = 'relative flex items-center h-4.5 cursor-pointer data-disabled:cursor-not-allowed'
 const TRACK = 'relative flex-1 h-1 rounded-pill bg-active overflow-hidden'
 const RANGE = 'absolute h-full bg-primary'

@@ -15,8 +15,7 @@ export const LIST_OPTIONS = `${POPUP_PRESENCE} gap-0.5 min-w-$reference-width ma
 
 export const LIST_ROW = 'flex pad-optical-2 svg:icon-line rounded-sm text-sm cursor-pointer select-none outline-none'
 
-export const LIST_ITEM_STATES =
-  'data-highlighted:bg-active data-highlighted:color-base data-disabled:opacity-50 data-disabled:cursor-not-allowed'
+export const LIST_ITEM_STATES = 'data-highlighted:bg-active data-highlighted:color-base data-disabled:dim-not-allowed'
 
 export const LIST_PANEL_ITEM = `${LIST_ROW} items-center color-muted`
 

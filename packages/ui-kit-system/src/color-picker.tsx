@@ -16,13 +16,13 @@ const ChannelInput = nativeFocusPart(Ark.ChannelInput, 'input')
 const ROOT = 'flex flex-wrap items-center gap-x-3 gap-y-2 min-w-0'
 const CONTROL = 'flex items-center gap-2'
 const TRIGGER =
-  'grid size-8 shrink-0 p-0 overflow-hidden rounded-lg bg-transparent border border-strong cursor-pointer focus-ring data-disabled:opacity-50 data-disabled:cursor-not-allowed data-readonly:cursor-default'
+  'grid size-8 shrink-0 p-0 overflow-hidden rounded-lg bg-transparent border border-strong cursor-pointer focus-ring data-disabled:dim-not-allowed data-readonly:cursor-default'
 const VALUE_SWATCH = 'size-full'
 const HEX_FRAME = `${INPUT_FRAME} w-28`
 const HEX_INPUT = `${FRAMED_INPUT} uppercase`
 const PRESETS = 'flex flex-wrap items-center gap-1.5'
 const PRESET =
-  'grid place-items-center size-6 p-0 rounded-pill bg-transparent border-2 border-transparent cursor-pointer trans-colors focus-ring data-checked:border-primary-edge data-disabled:opacity-50 data-disabled:cursor-not-allowed'
+  'grid place-items-center size-6 p-0 rounded-pill bg-transparent border-2 border-transparent cursor-pointer trans-colors focus-ring data-checked:border-primary-edge data-disabled:dim-not-allowed'
 const PRESET_SWATCH = 'grid place-items-center size-4.5 rounded-pill'
 const SWATCH_MARK_HALO = '[filter:drop-shadow(0_0_1px_var(--chat-surface))]'
 const PRESET_CHECK = `size-3 color-inverted ${SWATCH_MARK_HALO}`

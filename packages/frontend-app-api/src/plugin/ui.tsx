@@ -82,7 +82,7 @@ const dialogSize: Record<'fit' | 'normal' | 'large' | 'x-large', 'md' | 'lg' | '
   'x-large': 'xl',
 }
 
-const MENU_ITEM = `${LIST_PANEL_ITEM} data-highlighted:bg-active data-highlighted:color-base data-disabled:opacity-50 data-disabled:cursor-not-allowed`
+const MENU_ITEM = `${LIST_PANEL_ITEM} data-highlighted:bg-active data-highlighted:color-base data-disabled:dim-not-allowed`
 
 const MUTED_ICON = 'shrink-0 color-faint'
 

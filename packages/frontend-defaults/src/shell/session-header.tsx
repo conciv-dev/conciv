@@ -46,7 +46,7 @@ const RAIL_MENU_LABEL = `${MICRO_LABEL} block px-optical-inset py-0.5`
 const RAIL_MENU_SEPARATOR = 'w-full border-base'
 const RAIL_MENU_SEPARATOR_ROW = 'py-0.5'
 const RAIL_MENU_ROW =
-  'inline-flex items-center w-full pad-optical-2.25 rounded-sm border border-solid border-transparent bg-transparent text-sm leading-inherit text-start color-muted cursor-pointer focus-ring trans-press press-scale hover:bg-hover hover:color-base disabled:opacity-50 disabled:cursor-not-allowed'
+  'inline-flex items-center w-full pad-optical-2.25 rounded-sm border border-solid border-transparent bg-transparent text-sm leading-inherit text-start color-muted cursor-pointer focus-ring trans-press press-scale hover:bg-hover hover:color-base disabled:dim-not-allowed'
 
 const POP_OUT_LOST_KEY = 'pop-out-lost'
 

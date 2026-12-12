@@ -8,6 +8,7 @@ export const shortcuts = {
   'cap-text': 'block text-cap-box',
   'max-w-viewport-inset': 'max-w-[calc(100vw-2rem)]',
   'font-inherit-all': 'font-inherit text-size-inherit fw-inherit leading-inherit',
+  'dim-not-allowed': 'opacity-50 cursor-not-allowed',
   'press-scale': 'active:not-disabled:[transform:scale(0.97)]',
   'grid-icon-body': 'grid grid-cols-[auto_minmax(0,1fr)] [&>:not([data-part=icon])]:col-start-2',
 } satisfies StaticShortcutMap
