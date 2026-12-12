@@ -3,7 +3,7 @@ import {createStore} from 'solid-js/store'
 import {onTestFinished} from 'vitest'
 import {Deferred, Effect} from 'effect'
 import type {WidgetApi} from '@conciv/protocol/widget'
-import {BrowserTabId} from '@conciv/protocol/schema/browser-tab'
+import type {BrowserTabId} from '@conciv/protocol/schema/browser-tab'
 import {createMemoryHistory, type RouterHistory} from '@tanstack/solid-router'
 import {createFakeEngine, type FakeEngine} from '@internal/test-utils'
 import type {ConcivSettingsInit} from '@conciv/types/config-types'
@@ -14,6 +14,7 @@ import {
   ConcivApp,
   createBrowserEngine,
   createDraftStore,
+  freshId,
   WIDGET_LAYER,
   type DraftStore,
   type Platform,
@@ -144,7 +145,7 @@ export async function mountShell(options: MountShellOptions): Promise<WidgetApi>
   const widget = Deferred.makeUnsafe<WidgetApi>()
   const plugins = options.plugins ?? []
   const builtins = plugins.filter((plugin) => plugin.builtin === true)
-  const browserTab = options.browserTab ?? BrowserTabId.parse(`tab_${crypto.randomUUID()}`)
+  const browserTab = options.browserTab ?? freshId()
   const binding = shellBinding(options, browserTab)
   const platform: Platform = {
     engine: binding.engine,

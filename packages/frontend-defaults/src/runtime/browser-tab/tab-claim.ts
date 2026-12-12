@@ -110,7 +110,7 @@ function settle(
   )
 }
 
-function freshId(): BrowserTabId {
+export function freshId(): BrowserTabId {
   return BrowserTabId.parse(`tab_${crypto.randomUUID()}`)
 }
 

@@ -4,12 +4,13 @@ import {makeEventListener} from '@solid-primitives/event-listener'
 import {createMemoryHistory} from '@tanstack/solid-router'
 import {Effect, type Deferred, type Scope} from 'effect'
 import type {WidgetApi} from '@conciv/protocol/widget'
-import {BrowserTabId} from '@conciv/protocol/schema/browser-tab'
+import type {BrowserTabId} from '@conciv/protocol/schema/browser-tab'
 import {
   ConcivApp,
   WIDGET_LAYER,
   claimBrowserTab,
   createBrowserEngine,
+  freshId,
   openBrowserDraftStore,
   readSessionStorage,
   type ClaimedTab,
@@ -186,7 +187,7 @@ export function mountImpl(
 ): () => void {
   const hostRouter = window.__TSR_ROUTER__
   const settings = init.settings ?? metaSettings()
-  const browserTab = claimed?.tab ?? BrowserTabId.parse(`tab_${crypto.randomUUID()}`)
+  const browserTab = claimed?.tab ?? freshId()
   const engine = mountEngine(init, browserTab)
   const host = document.createElement('div')
   host.setAttribute('data-conciv-root', '')

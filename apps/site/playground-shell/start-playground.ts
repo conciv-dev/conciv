@@ -3,13 +3,12 @@ import {render} from 'solid-js/web'
 import {createMemoryHistory} from '@tanstack/solid-router'
 import {Deferred, Effect} from 'effect'
 import type {WidgetApi} from '@conciv/protocol/widget'
-import {BrowserTabId} from '@conciv/protocol/schema/browser-tab'
 import {compose, type Entry} from '@conciv/frontend-plugin-api/host'
 import type {Plugin} from '@conciv/frontend-plugin-api'
 import {WidgetDrive} from '@conciv/protocol/simulation'
 import {builtins as pageBuiltins} from '@internal/plugin-page/builtins'
 import {builtins as terminalBuiltins} from '@internal/plugin-terminal/builtins'
-import {ConcivApp, type BuiltinPlugins, type ComposedPlugin, type Platform} from '@internal/frontend-defaults'
+import {ConcivApp, freshId, type BuiltinPlugins, type ComposedPlugin, type Platform} from '@internal/frontend-defaults'
 import shell from '@internal/frontend-defaults/package.json' with {type: 'json'}
 import {playgroundScripts} from '../src/playground/playground-scripts'
 import type {PlaygroundPluginId, PlaygroundScript} from '../src/playground/script'
@@ -129,7 +128,7 @@ export const startPlayground: StartPlayground = (options) => {
   const platform: Platform = {
     engine: () => binding,
     navigation: {history: createMemoryHistory({initialEntries: [START[script.screen]]})},
-    browserTab: BrowserTabId.parse(`tab_${crypto.randomUUID()}`),
+    browserTab: freshId(),
     root,
     ...(script.screen === 'launcher' ? {} : {settings: DOCKED}),
     plugins: localPlugins(script),

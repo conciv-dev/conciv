@@ -1,13 +1,12 @@
 import {render} from 'solid-js/web'
 import {Deferred} from 'effect'
 import type {WidgetApi} from '@conciv/protocol/widget'
-import {BrowserTabId} from '@conciv/protocol/schema/browser-tab'
-import {ConcivApp, createBrowserEngine, openBrowserDraftStore} from './frontend-defaults.js'
+import {ConcivApp, createBrowserEngine, freshId, openBrowserDraftStore} from './frontend-defaults.js'
 import {readSettingsInit} from './data/settings.js'
 
 function start(root: HTMLElement): void {
   const params = new URLSearchParams(window.location.search)
-  const browserTab = BrowserTabId.parse(`tab_${crypto.randomUUID()}`)
+  const browserTab = freshId()
   const engine = createBrowserEngine({apiBase: params.get('core') ?? '', browserTab})
   render(
     () => (

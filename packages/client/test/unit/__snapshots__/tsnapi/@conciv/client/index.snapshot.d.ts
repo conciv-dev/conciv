@@ -34,6 +34,7 @@ export type BrowserEngineConnectionOptions = {
   readonly tokenSource?: EngineTokenSource;
   readonly timings?: Partial<EngineConnectionTimings>;
   readonly page?: PageSource;
+  readonly tab?: BrowserTabId;
 };
 export type ChatConnection = SubscribeConnectionAdapter & {
   joinRun: (_: string, _?: AbortSignal) => AsyncIterable<ChatEvent>;
