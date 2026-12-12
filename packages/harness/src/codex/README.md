@@ -2,11 +2,11 @@
 
 ## Overview
 
-Codex CLI harness, published as `./codex` (`codex.ts`). It chats through `codex` from `../adapters`, reads models and the default model from `CODEX_HOME` files, and reads session history from Codex's SQLite state DB and rollout JSONL files.
+Codex CLI harness, published as `./codex` (`../codex.ts`). It chats through `codex` from `../adapters`, reads models and the default model from `CODEX_HOME` files, and reads session history from Codex's SQLite state DB and rollout JSONL files.
 
 ## Invariants
 
-- Each model step gets a fresh Codex adapter built from that step's tools, with `sandboxMode: 'workspace-write'` and `approvalPolicy: 'never'` (Codex never asks); a step that offers tools adds `mcp_servers.tanstack.default_tools_approval_mode = "approve"` (`codexRunAdapter`, `codex.ts`).
+- Each model step gets a fresh Codex adapter built from that step's tools, with `sandboxMode: 'workspace-write'` and `approvalPolicy: 'never'` (Codex never asks); a step that offers tools adds `mcp_servers.tanstack.default_tools_approval_mode = "approve"` (`codexRunAdapter`, `../codex.ts`).
 - History reads the rollout's first `session_meta` line for its cwd and answers `[]` when that cwd is not the project; message ids are `${sessionId}:o<byte offset of the line that opened the message>`; a `tail` cursor is the boundary's byte offset as a decimal string (`history.ts`).
 - `codexModels` validates `models_cache.json` with `ModelsCacheSchema`, keeps `visibility === 'list'` entries sorted by `priority`, and falls back to `adapterCodexModels` on failure (`models.ts`).
 - `codexDefaultModel` reads top-level `model = "..."` only before the first `[table]` header of `config.toml`; fallbacks are the first cached model, then `adapterCodexModels[0]`.
@@ -17,7 +17,7 @@ Codex CLI harness, published as `./codex` (`codex.ts`). It chats through `codex`
 
 ## Side Effects
 
-- Reads `$CODEX_HOME` (default `~/.codex`) `models_cache.json` and `config.toml` without blocking, only when `models()`, `defaultModel()` or `login()` is called (`models.ts`, `codex.ts`); `codex(provider, logger)` reads no file. An unparsable `config.toml` is read as empty, and `ignoring an unparsable config` (with its `path` and the parse error as `cause`) is logged at `warn` through `logger`, the logger the registry's caller hands in. A turn without a chosen model reads its default from the home in the turn's harness env.
+- Reads `$CODEX_HOME` (default `~/.codex`) `models_cache.json` and `config.toml` without blocking, only when `models()`, `defaultModel()` or `login()` is called (`models.ts`, `../codex.ts`); `codex(provider, logger)` reads no file. An unparsable `config.toml` is read as empty, and `ignoring an unparsable config` (with its `path` and the parse error as `cause`) is logged at `warn` through `logger`, the logger the registry's caller hands in. A turn without a chosen model reads its default from the home in the turn's harness env.
 - Opens `$CODEX_HOME/state_5.sqlite` read-only with `node:sqlite` `DatabaseSync` (`queryRows`).
 - Reads rollout JSONL files and recursively scans `$CODEX_HOME/sessions` (`rolloutEntries`, `listSessions`); `withinProject` and `tail` read only the head (`readHead`, 64 KiB).
 - The chat adapter runs the codex CLI with the caller's env.

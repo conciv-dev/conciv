@@ -20,26 +20,12 @@
   "type": "module",
   "sideEffects": false,
   "exports": {
-    ".": {
-      "types": "./dist/home.d.ts",
-      "import": "./dist/home.js"
-    },
-    "./state-dir": {
-      "types": "./dist/state-dir.d.ts",
-      "import": "./dist/state-dir.js"
-    },
-    "./engine-trust": {
-      "types": "./dist/engine-trust.d.ts",
-      "import": "./dist/engine-trust.js"
-    },
-    "./migration-lock": {
-      "types": "./dist/migration-lock.d.ts",
-      "import": "./dist/migration-lock.js"
-    },
-    "./log-settings": {
-      "types": "./dist/log-settings.d.ts",
-      "import": "./dist/log-settings.js"
-    }
+    ".": "./dist/index.js",
+    "./engine-trust": "./dist/engine-trust.js",
+    "./log-settings": "./dist/log-settings.js",
+    "./migration-lock": "./dist/migration-lock.js",
+    "./state-dir": "./dist/state-dir.js",
+    "./package.json": "./package.json"
   },
   "publishConfig": {
     "access": "public"
@@ -67,6 +53,7 @@
     "@types/node": "catalog:",
     "drizzle-kit": "catalog:",
     "tsdown": "catalog:",
+    "tsnapi": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:",
     "vitest": "catalog:"

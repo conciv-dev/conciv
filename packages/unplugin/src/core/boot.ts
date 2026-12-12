@@ -1,4 +1,4 @@
-import type {Engine} from '@conciv/backend/start'
+import type {Engine} from '@conciv/backend'
 import type {ConcivConfig} from '@conciv/types/config-types'
 import {concivStateDir} from '@conciv/home/state-dir'
 import {installConcivBinShim} from './bin-shim.js'
@@ -18,7 +18,7 @@ export function makeEngineBooter(options: ConcivConfig, root: string, builtins: 
     booting = Promise.resolve()
       .then(() => installConcivBinShim(concivStateDir(stateRoot)))
       .then(async (agentPath) => {
-        const {start} = await import('@conciv/backend/start')
+        const {start} = await import('@conciv/backend')
         const engine = await start({
           options,
           root,

@@ -21,26 +21,11 @@
   "type": "module",
   "sideEffects": false,
   "exports": {
-    ".": {
-      "types": "./dist/frontend-plugin-api.d.ts",
-      "import": "./dist/frontend-plugin-api.js"
-    },
-    "./vite": {
-      "types": "./dist/vite.d.ts",
-      "import": "./dist/vite.js"
-    },
-    "./host": {
-      "types": "./dist/host.d.ts",
-      "import": "./dist/host.js"
-    },
-    "./grab": {
-      "types": "./dist/grab.d.ts",
-      "import": "./dist/grab.js"
-    },
-    "./page": {
-      "types": "./dist/page.d.ts",
-      "import": "./dist/page.js"
-    },
+    ".": "./dist/index.js",
+    "./grab": "./dist/grab.js",
+    "./host": "./dist/host.js",
+    "./page": "./dist/page.js",
+    "./vite": "./dist/vite.js",
     "./package.json": "./package.json"
   },
   "publishConfig": {
@@ -72,6 +57,7 @@
     "@types/node": "catalog:",
     "solid-js": "catalog:",
     "tsdown": "catalog:",
+    "tsnapi": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:",
     "vite-plugin-solid": "catalog:",

@@ -28,14 +28,9 @@
     "**/*.css"
   ],
   "exports": {
-    ".": {
-      "types": "./dist/ui-kit-system.d.ts",
-      "import": "./dist/ui-kit-system.js"
-    },
-    "./agent": {
-      "types": "./dist/agent.d.ts",
-      "import": "./dist/agent.js"
-    },
+    ".": "./dist/index.js",
+    "./agent": "./dist/agent.js",
+    "./package.json": "./package.json",
     "./tokens.css": "./src/tokens.css",
     "./host.css": "./src/host.css"
   },
@@ -117,6 +112,7 @@
     "storybook": "catalog:",
     "storybook-solidjs-vite": "catalog:",
     "tsdown": "catalog:",
+    "tsnapi": "catalog:",
     "typescript": "catalog:",
     "unocss": "catalog:",
     "unplugin-solid": "catalog:",

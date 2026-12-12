@@ -31,6 +31,11 @@ rulings the rewrite still carries are in `docs/specs/test-rewrite-after-port.md`
   the root `e2e/`.
 - Never add tests under `apps/examples/*` (demos). Exception: `apps/examples/tanstack-start` carries demo tests so the
   in-chat test runner has something to run.
+- Every published package snapshots its public API in `test/unit/api.unit.test.ts` (`grab`, with one source file,
+  folds it into its one test file): tsnapi's `snapshotApiPerEntry` writes each export's runtime surface and types, read
+  from the built `dist`, to `test/unit/__snapshots__/tsnapi/`. Any API change fails it. After an intended change,
+  rebuild, run that file with `-u` and commit the snapshot diff with the code; `-u` refuses a removed or narrowed
+  export unless `TSNAPI_ALLOW_BREAKING=1` is set.
 
 ## The test utilities
 

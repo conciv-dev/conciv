@@ -10,8 +10,8 @@ Part of [conciv](https://github.com/conciv-dev/conciv).
 
 ## Invariants
 
-- Exports `.` and `./start` (`package.json`), both `dist/start.js`; `src/start.ts` is the one build entry (`tsdown.config.ts`).
-- The plugin list lives in one place, `src/start.ts`; `@conciv/backend-test-utils` starts the same engine through
+- Exports `.` (`dist/index.js`) from `src/index.ts`, the one build entry; `tsdown` (`tsdown.config.ts`) writes `exports`.
+- The plugin list lives in one place, `src/index.ts`; `@conciv/backend-test-utils` starts the same engine through
   `createBackend` without this package.
 
 ## Side Effects

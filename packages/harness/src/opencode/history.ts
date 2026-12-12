@@ -13,9 +13,9 @@ import type {
   TranscriptPage,
   TranscriptTailOptions,
 } from '@conciv/types/harness-types'
-import {realpathOrSelf, sameCwd} from '../_shared/cwd.js'
+import {realpathOrSelf, sameCwd} from '../cwd.js'
 import {parseJsonOrNull} from '../init/json.js'
-import {pageAfter} from '../_shared/page.js'
+import {pageAfter} from '../page.js'
 import {withDatabase} from '../_shared/read-database.js'
 
 const MAX_TITLE = 80

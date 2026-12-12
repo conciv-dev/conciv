@@ -35,7 +35,7 @@ If your build also runs the `@conciv/it` plugin, set its `widget: false` option 
 
 ## Side Effects
 
-- `ConcivWidget` mounts the widget into its host div and unmounts it on cleanup (`src/preact.ts`).
+- `ConcivWidget` mounts the widget into its host div and unmounts it on cleanup (`src/index.ts`).
 
 ## Verification
 

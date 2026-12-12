@@ -7,7 +7,7 @@ import {z} from 'zod'
 import {CONCIV_SESSION_HEADER, isSessionId, SessionId} from '@conciv/types/chat-types'
 import {rpcHeader, type RpcContext} from '@conciv/types/rpc-types'
 import type {ChatTool} from '@conciv/types/chat-types'
-import type {ChatPlane} from '../../../backend-defaults.js'
+import type {ChatPlane} from '../../../index.js'
 import type {ConcivDb} from '../../../db/connection.js'
 import type {ConcivServerTool} from '../../../tools.js'
 import type {HarnessAdapter} from '@conciv/harness'
@@ -46,7 +46,7 @@ import type {
   Skill,
   Tool,
 } from '@conciv/backend-app-api'
-import type {FileSystem, SessionInbox, SkillInstructions} from '../../../backend-defaults.js'
+import type {FileSystem, SessionInbox, SkillInstructions} from '../../../index.js'
 import type {PermissionAnswer} from '../../runtime/permission-cards.js'
 import type * as EventFeed from '../../event-feed.js'
 import type {PersistentPtys} from '../../pty/persistent-ptys.js'

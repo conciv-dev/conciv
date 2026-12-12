@@ -1,5 +1,5 @@
 import {defineHarness, type HarnessChatConfig} from '../_shared/contract.js'
-import {acp} from '../adapters/adapters.js'
+import {acp} from '../adapters.js'
 import type {HarnessChatDeps, HarnessPermissionVerdict} from '@conciv/types/harness-types'
 
 type AcpPermissionOption = {optionId: string; name: string; kind: string}

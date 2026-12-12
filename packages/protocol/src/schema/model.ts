@@ -1,5 +1,5 @@
 import {Schema, Struct} from 'effect'
-import {optional, statics} from './schema.js'
+import {optional, statics} from '../schema.js'
 import * as Provider from './provider.js'
 import {Compatibility} from './model-compatibility.js'
 import * as Money from './money.js'

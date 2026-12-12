@@ -2,7 +2,7 @@ import {realpathSync, writeFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {describe, expect} from 'vitest'
 import type {Diagnostic} from '@conciv/protocol/schema/bundler'
-import {makeViteBridge} from '../../src/core/vite-bridge.js'
+import {makeViteBridge} from '../../src/vite-bridge.js'
 import {test} from '../utils/unplugin-test.js'
 
 describe('the vite bridge', () => {

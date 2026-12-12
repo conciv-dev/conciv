@@ -2,7 +2,7 @@ import {describe, expect, test} from 'vitest'
 import {page} from 'vitest/browser'
 import {render} from '@solidjs/testing-library'
 import {AgentRegistryProvider, createAgent, createRegistry} from '@conciv/ui-kit-system/agent'
-import {RichTextField} from '../../src/ui-kit-tap.js'
+import {RichTextField} from '../../src/index.js'
 
 describe('an agent reads a rich text field', () => {
   test('the agent writes in an editable field, and a disabled field reads as disabled with nothing to do', async () => {

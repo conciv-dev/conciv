@@ -3,7 +3,7 @@ import {Show, type JSX} from 'solid-js'
 import {createStore} from 'solid-js/store'
 import {describe, expect, onTestFinished, test} from 'vitest'
 import {cdp, page, userEvent} from 'vitest/browser'
-import {EnvironmentProvider, Tooltip, TruncatedText} from '../../src/ui-kit-system.js'
+import {EnvironmentProvider, Tooltip, TruncatedText} from '../../src/index.js'
 
 describe('the one tooltip waits when cold and not when warm', () => {
   async function preferMotion(value: 'reduce' | 'no-preference'): Promise<void> {

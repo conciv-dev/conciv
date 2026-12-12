@@ -23,48 +23,22 @@
   ],
   "type": "module",
   "sideEffects": [
-    "./dist/nextjs-widget.js"
+    "./dist/nextjs/widget.js"
   ],
   "exports": {
-    ".": {
-      "types": "./dist/unplugin.d.ts",
-      "import": "./dist/unplugin.js"
-    },
-    "./vite": {
-      "types": "./dist/vite.d.ts",
-      "import": "./dist/vite.js"
-    },
-    "./webpack": {
-      "types": "./dist/webpack.d.ts",
-      "import": "./dist/webpack.js"
-    },
-    "./rspack": {
-      "types": "./dist/rspack.d.ts",
-      "import": "./dist/rspack.js"
-    },
-    "./rollup": {
-      "types": "./dist/rollup.d.ts",
-      "import": "./dist/rollup.js"
-    },
-    "./esbuild": {
-      "types": "./dist/esbuild.d.ts",
-      "import": "./dist/esbuild.js"
-    },
+    ".": "./dist/index.js",
+    "./esbuild": "./dist/esbuild.js",
     "./nextjs": {
-      "types": "./dist/nextjs.d.ts",
       "edge-light": "./dist/nextjs-edge.js",
-      "import": "./dist/nextjs.js",
       "default": "./dist/nextjs.js"
     },
-    "./vite-bridge": {
-      "types": "./dist/core/vite-bridge.d.ts",
-      "import": "./dist/core/vite-bridge.js"
-    },
-    "./nextjs/widget": {
-      "types": "./dist/nextjs-widget.d.ts",
-      "import": "./dist/nextjs-widget.js",
-      "default": "./dist/nextjs-widget.js"
-    }
+    "./nextjs/widget": "./dist/nextjs/widget.js",
+    "./rollup": "./dist/rollup.js",
+    "./rspack": "./dist/rspack.js",
+    "./vite": "./dist/vite.js",
+    "./vite-bridge": "./dist/vite-bridge.js",
+    "./webpack": "./dist/webpack.js",
+    "./package.json": "./package.json"
   },
   "publishConfig": {
     "access": "public"
@@ -106,6 +80,7 @@
     "@types/node": "catalog:",
     "@vitejs/devtools": "catalog:",
     "tsdown": "catalog:",
+    "tsnapi": "catalog:",
     "typescript": "catalog:",
     "unplugin-solid": "catalog:",
     "vite": "catalog:",

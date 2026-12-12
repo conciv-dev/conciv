@@ -15,7 +15,7 @@ import {
 } from 'solid-js'
 import type {Composer, MountedSession, SessionScreen} from '@conciv/frontend-plugin-api'
 import type {DraftItem} from '@conciv/types/chat-types'
-import {AbsolutePath} from '@conciv/protocol/schema/schema'
+import {AbsolutePath} from '@conciv/protocol/schema'
 import {useQuery} from '@conciv/client'
 import {useAppData, useConnected, useLiveSessions} from '../../app/context'
 import {createSessionRun} from '../../app/live-sessions.js'

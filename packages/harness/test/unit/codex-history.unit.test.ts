@@ -7,7 +7,7 @@ import {describe, expect, it} from 'vitest'
 import {tempDir} from '@internal/vitest-config/temp-dir'
 import {HarnessSessionId} from '@conciv/types/chat-types'
 import {log} from 'evlog'
-import {codex} from '../../src/codex/codex.js'
+import {codex} from '../../src/codex.js'
 
 describe('history', () => {
   it('a session in the CLI store lists for its project with its title and preview through a symlinked home, archived ones and rollouts outside the home left out, and opening it reads back the whole conversation, tool calls and results included, with its context size', async () => {

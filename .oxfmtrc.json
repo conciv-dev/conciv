@@ -11,6 +11,7 @@
     ".turbo",
     "**/*.gen.ts",
     "**/test-results",
+    "**/__snapshots__",
     "packages/ui-kit-system/src/tokens.css",
     "packages/ui-kit-system/docs/**",
     "e2e/nextjs/packed/fixture-lock.yaml",

@@ -7,10 +7,11 @@ import solid from 'unplugin-solid/rolldown'
 {{#if browserPart}}
 export default defineConfig([
   {
-    entry: ['src/{{name}}.ts'],
+    entry: ['src/index.ts'],
     platform: 'node',
     tsconfig: 'tsconfig.build.json',
     dts: true,
+    exports: {customExports: (exports) => ({...exports, './plugin-experimental': {types: './dist/plugin-experimental.d.cts', default: './dist/plugin-experimental.cjs'}})},
     fixedExtension: false,
   },
   {
@@ -24,10 +25,11 @@ export default defineConfig([
 ])
 {{else}}
 export default defineConfig({
-  entry: ['src/{{name}}.ts'],
+  entry: ['src/index.ts'],
   platform: 'node',
   tsconfig: 'tsconfig.build.json',
   dts: true,
+  exports: true,
   fixedExtension: false,
 })
 {{/if}}

@@ -1,3 +1,4 @@
+import {existsSync} from 'node:fs'
 import {copyFile, mkdir, readFile, realpath, rm, writeFile} from 'node:fs/promises'
 import {join} from 'node:path'
 import {fileURLToPath} from 'node:url'
@@ -53,10 +54,23 @@ export interface PackageIndex {
 
 export type Harness = ReturnType<typeof readHarnesses>[number]
 
+const DECLARATION_EXTENSIONS: ReadonlyArray<readonly [RegExp, string]> = [
+  [/\.js$/, '.d.ts'],
+  [/\.cjs$/, '.d.cts'],
+  [/\.mjs$/, '.d.mts'],
+]
+
+function findDeclaration(target: string): string | undefined {
+  if (/\.d\.[cm]?ts$/.test(target)) return target
+  const extension = DECLARATION_EXTENSIONS.find(([pattern]) => pattern.test(target))
+  return extension === undefined ? undefined : target.replace(...extension)
+}
+
 function findTypes(value: unknown): string | undefined {
+  if (typeof value === 'string') return findDeclaration(value)
   const conditions = ConditionsSchema.safeParse(value).data ?? {}
-  const types = conditions['types']
-  return typeof types === 'string' ? types : Object.values(conditions).map(findTypes).find(Boolean)
+  const preferred = ['types', 'default', 'import'].flatMap((name) => (name in conditions ? [conditions[name]] : []))
+  return [...preferred, ...Object.values(conditions)].map(findTypes).find(Boolean)
 }
 
 async function readManifest(directory: string): Promise<z.infer<typeof ManifestSchema>> {
@@ -68,7 +82,8 @@ async function readWorkspace(name: string, packageDirectory: string): Promise<Wo
   const manifest = await readManifest(directory)
   const entries = Object.entries(manifest.exports ?? {}).flatMap(([subpath, value]) => {
     const types = findTypes(value)
-    return types === undefined ? [] : [{subpath, file: join(directory, types)}]
+    const file = types === undefined ? undefined : join(directory, types)
+    return file !== undefined && existsSync(file) ? [{subpath, file}] : []
   })
   return {name, directory, entries}
 }

@@ -1,5 +1,5 @@
 import {Skill} from '@conciv/backend-plugin-api/effect'
-import {AbsolutePath} from '@conciv/protocol/schema/schema'
+import {AbsolutePath} from '@conciv/protocol/schema'
 import {Operations} from './rpc.js'
 
 export const info: Skill.Info = {

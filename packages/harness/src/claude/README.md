@@ -2,7 +2,7 @@
 
 ## Overview
 
-Claude Code harness, published as `./claude` (`claude.ts`). It combines the model list, the TTY argv builder, the chat adapter config (on `claudeCode` from `../adapters`), slash-command probing through `@anthropic-ai/claude-agent-sdk`, and transcript parsing of `~/.claude/projects/*.jsonl`. Init behaviour comes from `claudeInit` in `../init/claude`.
+Claude Code harness, published as `./claude` (`../claude.ts`). It combines the model list, the TTY argv builder, the chat adapter config (on `claudeCode` from `../adapters`), slash-command probing through `@anthropic-ai/claude-agent-sdk`, and transcript parsing of `~/.claude/projects/*.jsonl`. Init behaviour comes from `claudeInit` in `../init/claude`.
 
 ## Invariants
 
@@ -11,7 +11,7 @@ Claude Code harness, published as `./claude` (`claude.ts`). It combines the mode
 - `claudeExecutable` throws when a `--plugin-dir` or `--settings` path contains whitespace, because `@tanstack/ai-claude-code` splits the executable string on spaces (`spaceFreePath`, `chat.ts`).
 - Chat always passes `--strict-mcp-config` and disallows `AskUserQuestion` (`claudeExecutable`, `claudeChatConfig`).
 - Connect always uses strict `claudeMcpArgs`; `--resume` when `ctx.resume`, else `--session-id` (`claudeConnectArgs`).
-- The Claude config dir is `CLAUDE_CONFIG_DIR` read under the provider (an empty value falls back), else `~/.claude` (`claudeConfigDir` from `../init/claude/install-state.ts`), the same rule the Agent SDK follows; it is resolved once in `claude(provider)` and handed to `claudeHistory`.
+- The Claude config dir is `CLAUDE_CONFIG_DIR` read under the provider (an empty value falls back), else `~/.claude` (`claudeConfigDir` from `../init/claude/state.ts`), the same rule the Agent SDK follows; it is resolved once in `claude(provider)` and handed to `claudeHistory`.
 - The Agent SDK reads `CLAUDE_CONFIG_DIR` from `process.env` itself: `listSessions` and `getSessionInfo` take only a project `dir`, with no config-dir option. The session listing and meta (`listSessions`, `sessionMeta`) therefore use the process env's config dir, while transcript reads (`transcriptRoot`, `transcriptMessages`, `transcriptTail`, `observeTranscript`) use the provider's. The two differ only when a provider sets a `CLAUDE_CONFIG_DIR` that the process env does not, as a test provider can; the CLI and the engine read the same env.
 - `listSessions(scope, page)` and `sessionMeta` go through the Agent SDK (`listSessions({dir: cwd, includeWorktrees: false})` for a `{cwd}` scope, `listSessions()` across every project for `{everywhere: true}`, then `pageAfter`; and `getSessionInfo`): the title is the SDK `summary`, `updatedAt` its `lastModified`, `sizeBytes` its `fileSize`, `cwd` its `cwd` (the transcript's recorded cwd; a session with none is left out of an `everywhere` listing). Sessions the SDK hides (no summary in the head or tail it reads, superseded by a `continued-in` record, non-UUID ids) are not listed and their `meta` is null.
 - `transcriptMessages` streams the transcript through `foldJsonlFile` with the same line fold as `observeTranscript`.
@@ -30,7 +30,7 @@ Claude Code harness, published as `./claude` (`claude.ts`). It combines the mode
 - Probes up to 6 `plugins/claude/.claude-plugin/plugin.json` paths each time `claudePluginDir()` runs: on every `claudeChatConfig` call and every slash-command probe, never at module load.
 - Starts an Agent SDK `query` with `permissionMode: 'acceptEdits'` to read `supportedCommands`, then interrupts it (`probeCommands`, `sdk.ts`).
 - Reads `<Claude config dir>/projects/<encoded cwd>/*.jsonl` (`transcriptMessages`, `transcriptTail`, `observeTranscript`) and, through the Agent SDK, the same directory's heads and tails (`listSessions`, `sessionMeta`); an `everywhere` listing reads every `projects/*` directory.
-- The TTY command unsets env vars with prefixes `CLAUDECODE`, `CLAUDE_CODE_`, `CLAUDE_EFFORT`, `AI_AGENT` (`NESTED_SESSION_MARKERS`, `claude.ts`).
+- The TTY command unsets env vars with prefixes `CLAUDECODE`, `CLAUDE_CODE_`, `CLAUDE_EFFORT`, `AI_AGENT` (`NESTED_SESSION_MARKERS`, `../claude.ts`).
 
 ## Verification
 

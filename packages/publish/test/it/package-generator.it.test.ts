@@ -11,8 +11,13 @@ describe('turbo gen package', () => {
   const FIXTURE = new URL('../fixtures/generator-root', import.meta.url).pathname
   const LINKED = ['node_modules', '.oxfmtrc.json']
   const TEST_FOLDERS = ['e2e', 'fixtures', 'it', 'unit', 'utils'].map((folder) => `test/${folder}/.gitkeep`)
-  const SOURCE_FILES = ['README.md', 'package.json', 'tsconfig.json', 'vitest.config.ts', ...TEST_FOLDERS]
-  const BUILT_FILES = [...SOURCE_FILES, 'tsconfig.build.json', 'tsdown.config.ts']
+  const BUILT_TEST_FILES = [
+    ...TEST_FOLDERS.filter((file) => file !== 'test/unit/.gitkeep'),
+    'test/unit/api.unit.test.ts',
+  ]
+  const CONFIG_FILES = ['README.md', 'package.json', 'tsconfig.json', 'vitest.config.ts']
+  const SOURCE_FILES = [...CONFIG_FILES, ...TEST_FOLDERS]
+  const BUILT_FILES = [...CONFIG_FILES, ...BUILT_TEST_FILES, 'tsconfig.build.json', 'tsdown.config.ts']
 
   const listFiles = Effect.fn('listFiles')(function* (folder: string) {
     const fs = yield* FileSystem.FileSystem
@@ -119,7 +124,7 @@ describe('turbo gen package', () => {
         ])
 
         expect(yield* listFiles(path.join(packages, 'gen-check-node'))).toEqual(
-          [...BUILT_FILES, 'src/gen-check-node.ts'].toSorted(),
+          [...BUILT_FILES, 'src/index.ts'].toSorted(),
         )
         expect(yield* listFiles(path.join(packages, 'gen-check-web'))).toEqual(
           [...SOURCE_FILES, 'src/gen-check-web.ts'].toSorted(),
@@ -137,15 +142,15 @@ describe('turbo gen package', () => {
             'vite.config.ts',
             'uno.config.ts',
             'scripts/build-css.ts',
-            'src/gen-check.ts',
+            'src/index.ts',
             'src/plugin-experimental.tsx',
-            ...TEST_FOLDERS,
+            ...BUILT_TEST_FILES,
           ].toSorted(),
         )
         expect(yield* readJson(path.join(packages, 'plugins/gen-check/package.json'))).toMatchObject({
           name: '@conciv/plugin-gen-check',
           exports: {
-            '.': {types: './dist/gen-check.d.ts', import: './dist/gen-check.js'},
+            '.': './dist/index.js',
             './plugin-experimental': {
               types: './dist/plugin-experimental.d.cts',
               default: './dist/plugin-experimental.cjs',
@@ -163,9 +168,9 @@ describe('turbo gen package', () => {
           name: '@conciv/gen-check-node',
           version: '0.0.23',
           publishConfig: {access: 'public'},
-          exports: {'.': {types: './dist/gen-check-node.d.ts', import: './dist/gen-check-node.js'}},
-          scripts: {build: expect.any(String), publint: 'publint', attw: expect.any(String)},
-          devDependencies: {'@types/node': 'catalog:', tsdown: 'catalog:'},
+          exports: {'.': './dist/index.js', './package.json': './package.json'},
+          scripts: {build: expect.any(String), test: 'vitest run', publint: 'publint', attw: expect.any(String)},
+          devDependencies: {'@types/node': 'catalog:', tsdown: 'catalog:', tsnapi: 'catalog:'},
         })
         expect(publishedManifest).not.toHaveProperty('private')
         const browserManifest = yield* readJson(path.join(packages, 'gen-check-web/package.json'))
@@ -190,10 +195,12 @@ describe('turbo gen package', () => {
             devDependencies: {'@internal/tsconfig': 'workspace:*', '@internal/vitest-config': 'workspace:*'},
           })
           expect(manifest).not.toHaveProperty('scripts.lint')
-          expect(manifest).not.toHaveProperty('scripts.test')
         }
+        expect(browserManifest).not.toHaveProperty('scripts.test')
+        expect(bothManifest).not.toHaveProperty('scripts.test')
+        expect(yield* read('packages/plugins/gen-check/test/unit/api.unit.test.ts')).toContain('snapshotApiPerEntry')
 
-        expect(yield* read('packages/gen-check-node/tsdown.config.ts')).toContain("entry: ['src/gen-check-node.ts']")
+        expect(yield* read('packages/gen-check-node/tsdown.config.ts')).toContain("entry: ['src/index.ts']")
         expect(yield* read('packages/gen-check-node/tsconfig.json')).toContain('@internal/tsconfig/tsconfig.base.json')
         expect(yield* read('packages/gen-check-web/tsconfig.json')).toContain('@internal/tsconfig/tsconfig.web.json')
         expect(yield* read('packages/gen-check-both/tsconfig.json')).toMatch(/tsconfig\.web\.json[\s\S]*"node"/)

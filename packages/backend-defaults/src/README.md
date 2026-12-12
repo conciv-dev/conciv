@@ -3,7 +3,7 @@
 ## Overview
 
 The package entries are `backend.ts` (`createBackend`, the engine, from `engine/`), `ai.ts` (the chat server in `ai/`)
-and `tools.ts` (the sandbox tools in `tools/`). `backend-defaults.ts` is the chat plane: `createChatPlane` builds on the
+and `tools.ts` (the sandbox tools in `tools/`). `index.ts` is the chat plane: `createChatPlane` builds on the
 chat server to run turns, hydrate and clear threads, import harness transcripts, and replay the permission service's
 pending asks as cards. The engine serves it over oRPC. `turn.ts`, `transcript.ts`, `code-mode.ts`, `approvals.ts` and
 `stores.ts` are its parts; `core/` holds the engine services (code mode, config, database, filesystem,

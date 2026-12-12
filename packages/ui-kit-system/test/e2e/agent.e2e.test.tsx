@@ -25,7 +25,7 @@ import {
   TagsInput,
   TextArea,
   TextField,
-} from '../../src/ui-kit-system.js'
+} from '../../src/index.js'
 import {
   ClipboardToolbar,
   CopyForm,

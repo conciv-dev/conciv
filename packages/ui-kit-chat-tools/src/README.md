@@ -2,7 +2,7 @@
 
 ## Overview
 
-The one entry `ui-kit-chat-tools.tsx` re-exports the tool primitives, the styled tool cards and the card lists: `builtinToolCards` (the harness tools), `concivToolCards` (`conciv-cards.tsx`: conciv's own `conciv_ui` and open-in-editor cards) and `coreToolCards` (`core-cards.tsx`: the `execute_typescript` card).
+The one entry `index.tsx` re-exports the tool primitives, the styled tool cards and the card lists: `builtinToolCards` (the harness tools), `concivToolCards` (`conciv-cards.tsx`: conciv's own `conciv_ui` and open-in-editor cards) and `coreToolCards` (`core-cards.tsx`: the `execute_typescript` card).
 
 Subdirectories:
 
@@ -13,7 +13,7 @@ Subdirectories:
 
 ## Invariants
 
-- `ui-kit-chat-tools.tsx`: `bashTool`, `applyPatchTool`, `toolLookupTool` and `ToolLookupCard` are reachable only through `builtinToolCards`
+- `index.tsx`: `bashTool`, `applyPatchTool`, `toolLookupTool` and `ToolLookupCard` are reachable only through `builtinToolCards`
 
 ## Side Effects
 

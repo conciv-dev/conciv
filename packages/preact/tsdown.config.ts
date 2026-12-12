@@ -1,9 +1,10 @@
 import {defineConfig} from 'tsdown'
 
 export default defineConfig({
-  entry: ['src/preact.ts'],
+  entry: ['src/index.ts'],
   platform: 'node',
   tsconfig: 'tsconfig.build.json',
   dts: true,
+  exports: true,
   fixedExtension: false,
 })
