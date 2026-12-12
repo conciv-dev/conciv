@@ -8,9 +8,9 @@ import {Button, Progress} from '@conciv/ui-kit-system'
 import {SKELETON_PULSE} from '../shell/skeleton-classes.js'
 
 const DIVIDER =
-  'self-stretch flex items-center gap-2.5 px-0.5 anim-msg before:content-empty before:flex-1 before:h-0 before:border-t before:border-solid before:border-base after:content-empty after:flex-1 after:h-0 after:border-t after:border-solid after:border-base'
+  'self-stretch flex items-center gap-2.5 px-0.5 anim-rise-quick before:content-empty before:flex-1 before:h-0 before:border-t before:border-solid before:border-base after:content-empty after:flex-1 after:h-0 after:border-t after:border-solid after:border-base'
 const DIVIDER_LABEL = 'inline-flex items-center gap-1.25 text-xs leading-inherit font-medium tracking-wider uppercase'
-const DEFERRED = 'anim-msg animate-delay-200 animate-fill-mode-backwards'
+const DEFERRED = 'anim-rise-quick animate-delay-200 animate-fill-mode-backwards'
 const SKELETON_BUBBLE = `rounded-lg bg-active ${SKELETON_PULSE} h-9`
 const EARLIER_OVERLAY = 'absolute inset-inline-0 top-0 z-earlier-messages flex flex-col gap-2 py-2.5'
 const EARLIER_FAILED = 'flex items-center gap-2 color-error text-xs leading-inherit'

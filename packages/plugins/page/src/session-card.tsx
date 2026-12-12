@@ -63,7 +63,7 @@ const RAIL_COLUMNS = {'grid-template-columns': 'auto minmax(5rem, max-content) 1
 const RAIL = 'p-0 list-none grid gap-x-2.5 w-full border border-base rounded-sm overflow-hidden'
 const ROW =
   'group pad-optical-1.75 grid grid-cols-subgrid col-span-4 items-center min-w-0 border-solid border-base not-last:border-b transition-background-color duration-140 ease-out hover:bg-primary-soft'
-const ROW_ENTRANCE = 'in-data-open:anim-msg animate-fill-backwards'
+const ROW_ENTRANCE = 'in-data-open:anim-rise-quick animate-fill-backwards'
 const ROW_DELAYS = [
   'animate-delay-0',
   'animate-delay-25',

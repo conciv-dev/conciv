@@ -8,7 +8,7 @@ import {TracePermissionBlock} from '@conciv/ui-kit-chat/tools'
 import {Presence, ScrollArea} from '@conciv/ui-kit-system'
 
 const HEIGHT_MOTION =
-  'grid grid-rows-1 motion-safe:data-open:anim-collapse-open motion-safe:data-closed:anim-collapse-closed'
+  'grid grid-rows-1 motion-safe:data-open:anim-collapse-open motion-safe:data-closed:anim-collapse-close'
 const ANCHOR = 'relative h-0 z-permission-strip'
 const STRIP_MOTION =
   'absolute bottom-0 inset-x-0 flex flex-col origin-bottom motion-safe:data-open:anim-presence-in motion-safe:data-closed:anim-presence-out'

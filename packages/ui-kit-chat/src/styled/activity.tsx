@@ -363,7 +363,7 @@ function AssistantTurnView(props: {turn: Turn}): JSX.Element {
     )
   }
   return (
-    <div data-conciv-msg class="flex flex-col gap-1.5 min-w-0 self-stretch anim-msg">
+    <div data-conciv-msg class="flex flex-col gap-1.5 min-w-0 self-stretch anim-rise-quick">
       <NodeListView nodes={nodes()} streaming={activity.live() && activity.isLastTurn(props.turn)} />
     </div>
   )
@@ -375,7 +375,7 @@ function UserTurnView(props: {turn: Turn}): JSX.Element {
       {(text) => (
         <div
           data-conciv-msg
-          class="pad-optical-2 text-xs color-inverted leading-normal rounded-sm bg-primary max-w-85% wrap-anywhere self-end anim-msg"
+          class="pad-optical-2 text-xs color-inverted leading-normal rounded-sm bg-primary max-w-85% wrap-anywhere self-end anim-rise-quick"
         >
           <span class="cap-text">{text()}</span>
         </div>

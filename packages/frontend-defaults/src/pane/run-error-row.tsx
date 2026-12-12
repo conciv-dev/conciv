@@ -3,7 +3,7 @@ import {CONTEXT_OVERFLOW_CODE, SESSION_DELETED_CODE} from '@conciv/types/chat-ev
 import {Button} from '@conciv/ui-kit-system'
 import {errorFix, rpcErrorCode} from '../shell/rpc-error-message.js'
 
-const ERROR = 'flex gap-2 items-center color-error text-xs leading-inherit anim-msg'
+const ERROR = 'flex gap-2 items-center color-error text-xs leading-inherit anim-rise-quick'
 const ACTION =
   'gap-1.5 pad-optical-1.75 rounded-sm color-error font-semibold text-xs leading-5 shrink-0 hover:bg-error-soft'
 const CONTEXT_OVERFLOW_MESSAGE = 'This conversation is too long for the model. Compact it to keep going.'

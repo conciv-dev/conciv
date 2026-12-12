@@ -1,7 +1,7 @@
 export const POPUP_SURFACE = 'z-dropdown bg-base color-base border border-base shadow-lg focus-visible:outline-none'
 
 export const POPUP_OPEN_STATE =
-  'hidden data-open:flex flex-col data-open:origin-[var(--transform-origin)] data-open:animate-presence-in data-open:animate-duration-150 data-open:animate-ease-out data-open:motion-reduce:animate-none'
+  'hidden data-open:flex flex-col data-open:origin-[var(--transform-origin)] data-open:anim-presence-in'
 
 const LIST_SURFACE = `${POPUP_SURFACE} rounded-lg p-1 text-sm optical-inset-2 font-sans`
 

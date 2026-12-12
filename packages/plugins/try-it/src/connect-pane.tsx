@@ -46,7 +46,7 @@ function StepMarker(props: {ui: InternalUi; index: number; state: StepState}): J
         </span>
       }
     >
-      <span class="pad-optical-0.25 text-xs color-inverted leading-inherit border border-primary rounded-pill bg-primary shrink-0 grid place-items-center anim-pop">
+      <span class="pad-optical-0.25 text-xs color-inverted leading-inherit border border-primary rounded-pill bg-primary shrink-0 grid place-items-center anim-rise-snap">
         <props.ui.Icon name="check" class="icon-line" />
       </span>
     </Show>
@@ -118,7 +118,7 @@ function Pane(props: ConnectPaneProps & {ui: InternalUi}): JSX.Element {
         </p>
       </div>
 
-      <ol class="p-0 list-none flex flex-1 flex-col gap-3.5 min-h-0 overflow-y-auto animate-rise animate-duration-320 animate-delay-[40ms] animate-fill-mode-backwards animate-ease-expo motion-reduce:animate-none">
+      <ol class="p-0 list-none flex flex-1 flex-col gap-3.5 min-h-0 overflow-y-auto anim-rise animate-delay-40">
         <Step ui={props.ui} index={1} state={states().copy} title={STEP_TITLES.copy}>
           <CopyRow ui={props.ui} label="Copy connect command" text={npxText()} onCopy={props.onCopied} />
           <props.ui.Collapsible trigger="or hand it to your coding agent">

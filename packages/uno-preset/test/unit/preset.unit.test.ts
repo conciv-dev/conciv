@@ -73,7 +73,7 @@ describe('presetConciv', () => {
     expect(await cssFor('animate-ease-[var(--drawer-curve)]')).toContain(
       'animation-timing-function:var(--drawer-curve)',
     )
-    expect(await cssFor('anim-pop')).toMatch(/animation:rise[^}]*animation-timing-function:var\(--ease-expo\)/)
+    expect(await cssFor('anim-rise-snap')).toMatch(/animation:rise[^}]*animation-timing-function:var\(--ease-expo\)/)
     const animationSheet = (
       await generator.generate(new Set(['animate-ease-out', 'animate-rise']), {preflights: false})
     ).css

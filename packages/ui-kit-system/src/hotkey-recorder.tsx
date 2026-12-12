@@ -24,7 +24,7 @@ const KEYS = 'flex items-center gap-1'
 const KBD =
   'inline-grid place-items-center min-w-5.5 pad-optical-0.5 rounded-sm bg-hover font-mono text-xs border border-strong border-b-2 leading-normal'
 const EMPTY = 'text-cap-box text-xs color-faint'
-const PANEL = 'flex flex-col gap-2.5 p-3 rounded-lg border border-transparent bg-primary-soft anim-pop'
+const PANEL = 'flex flex-col gap-2.5 p-3 rounded-lg border border-transparent bg-primary-soft anim-rise-snap'
 const CAPTURE =
   'grid place-items-center pad-optical-3.25 rounded-sm border border-dashed border-control font-mono text-xs color-base focus-ring'
 const MODIFIERS = 'flex items-center gap-1'

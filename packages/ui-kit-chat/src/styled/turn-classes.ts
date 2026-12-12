@@ -14,7 +14,7 @@ export const TURN_JOINED_FRAME = `${TURN_FRAME} [[data-thread-list]_&]:pt-1`
 
 export const USER_ROOT = `${TURN_FRAME} min-w-0 self-stretch`
 
-export const PROMPT_ROOT = `relative flex items-start gap-0 min-w-0 self-stretch anim-msg ${TURN_MEASURE}`
+export const PROMPT_ROOT = `relative flex items-start gap-0 min-w-0 self-stretch anim-rise-quick ${TURN_MEASURE}`
 
 export const PROMPT_NOTES_ROW = `${PROMPT_ROOT} ${TURN_INDENT}`
 
@@ -27,7 +27,7 @@ export const PROMPT_TEXT = 'min-w-0 whitespace-pre-wrap wrap-anywhere text-sm le
 
 export const PROMPT_TIME = 'flex-none self-start text-end tabular-nums text-xs leading-loose font-mono color-faint'
 
-export const ASSISTANT_ROOT = `${TURN_FRAME} min-w-0 color-base self-stretch relative anim-msg ${TURN_MEASURE}`
+export const ASSISTANT_ROOT = `${TURN_FRAME} min-w-0 color-base self-stretch relative anim-rise-quick ${TURN_MEASURE}`
 
 export const ANSWER_ROW = `flex min-w-0 w-full ${TURN_INDENT}`
 

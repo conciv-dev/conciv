@@ -62,7 +62,7 @@ const FAB_FOOT = `border-transparent bg-transparent ${FAB_HOVER_LIFT}`
 const UNAUTHORIZED_BADGE = 'Unauthorized'
 const FAB_ROBOT = 'conciv-fab-rig relative inline-flex'
 const FAB_COUNT =
-  'absolute -top-1 -end-1 min-w-6 pad-optical-2 inline-flex items-center justify-center rounded-pill bg-primary color-inverted text-xs leading-none font-semibold tabular-nums ring-2 ring-current pointer-events-none anim-pop'
+  'absolute -top-1 -end-1 min-w-6 pad-optical-2 inline-flex items-center justify-center rounded-pill bg-primary color-inverted text-xs leading-none font-semibold tabular-nums ring-2 ring-current pointer-events-none anim-rise-snap'
 
 function waitingSummary(notices: readonly AttentionNotice[]): string | null {
   const latest = notices.at(-1)
