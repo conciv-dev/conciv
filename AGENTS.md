@@ -92,7 +92,8 @@ in a tool that does not.
 - Solid: no raw `createSignal`/`createEffect` in new code; use `createMemo`, `createResource`, solid-query or
   `@solid-primitives/*`, and if none fits, say why in the PR and get maintainer sign-off. React (`apps/site`): no
   `useEffect`/`useLayoutEffect`.
-- Style with UnoCSS classes from the preset's tokens; no new `.css` files or rules.
+- Style with UnoCSS classes. Colors come from tokens and a value the theme has is its class; a one-off value is fine
+  as a bracket in its component. Add to the preset only what two packages share. No new `.css` files or rules.
 - Write no code comments (lint deletes them); name things so the code explains itself.
 
 ## Tests
