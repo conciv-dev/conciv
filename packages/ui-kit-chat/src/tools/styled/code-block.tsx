@@ -47,7 +47,7 @@ function PlainCode(props: {class: string; text: string}): JSX.Element {
 
 export const SUNKEN_SURFACE = 'bg-sunken border border-base rounded-sm'
 
-export const PAINTLESS_HIGHLIGHT = '[--shiki-background:transparent]'
+const PAINTLESS_HIGHLIGHT = '[--shiki-background:transparent]'
 
 const NO_GAPS = '[--diffs-gap-block:0rem] [--diffs-gap-inline:0rem]'
 const HEADED_GAP = '[--diffs-gap-block:0.5rem]'
