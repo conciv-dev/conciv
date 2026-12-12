@@ -1,5 +1,8 @@
 import {describe} from 'vitest'
+import {z} from 'zod'
 import {makeRpcClient} from '@conciv/client'
+import {aiErrors} from '@conciv/errors'
+import {CLOSED_TABS_LISTED} from '../../src/engine/api/tab-rows.js'
 import {test} from '../utils/engine-test.js'
 import {TestLLM} from '../utils/engine.js'
 
@@ -291,8 +294,9 @@ describe.concurrent('session.synthetic', () => {
     },
   )
 
-  test('a browser tab opens, a second joins, focus moves, the first reopens, the second closes and its held call is logged as an abort, the engine restarts, a deleted session takes its tabs, and a tab opened while its session is deleted is closed or refused and logged as a refusal', async ({
+  test('a browser tab opens, a second joins, focus moves, the first reopens, the second closes and its held call is logged as an abort, list_tabs lists the open tab, and the closed one only when asked, newest first and at most 10, and a call into it is told it closed, the engine restarts, a deleted session takes its tabs, and a tab opened while its session is deleted is closed or refused and logged as a refusal', async ({
     createEngine,
+    mcpAgent,
     expect,
   }) => {
     const engine = await createEngine(
@@ -377,6 +381,26 @@ describe.concurrent('session.synthetic', () => {
     await expect(
       widget.tabs.state({sessionId, connectionId: 'widget-2', tab: openTab(SECOND_TAB, true)}),
     ).rejects.toThrow(expect.objectContaining({code: 'UNAVAILABLE'}))
+    const callAgent = async (name: string, args: Record<string, unknown>) =>
+      (await mcpAgent(engine)).callTool({name, arguments: args})
+    const listedTabs = async (args: {tab?: string; closed?: boolean}) =>
+      z
+        .object({tabs: z.array(z.record(z.string(), z.unknown()))})
+        .parse((await callAgent('list_tabs', args)).structuredContent).tabs
+    const firstRow = expect.objectContaining({
+      tab: FIRST_TAB,
+      state: 'visible',
+      session: expect.objectContaining({id: sessionId, title: 'Plant shelf'}),
+    })
+    const secondRow = expect.objectContaining({tab: SECOND_TAB, state: 'closed'})
+    expect(await listedTabs({})).toEqual([firstRow])
+    expect(await listedTabs({closed: true})).toEqual([firstRow, secondRow])
+    expect(await listedTabs({tab: SECOND_TAB})).toEqual([secondRow])
+    expect(await callAgent('execute_typescript', {typescriptCode: 'return 1', tab: SECOND_TAB})).toEqual({
+      content: [{type: 'text', text: `${aiErrors.TAB_CLOSED.code}: ${aiErrors.TAB_CLOSED({tab: SECOND_TAB}).message}`}],
+      isError: true,
+    })
+    expect(await callAgent('wait_jobs', {tab: SECOND_TAB})).toEqual({content: [{type: 'text', text: '{"jobs":[]}'}]})
 
     const reopenEnded = Promise.allSettled([reopen])
     await engine.restart()
@@ -386,6 +410,27 @@ describe.concurrent('session.synthetic', () => {
 
     const restarted = (await widget.tabs.changes())[Symbol.asyncIterator]()
     await restarted.next()
+    expect(await listedTabs({closed: true})).toEqual([
+      expect.objectContaining({tab: FIRST_TAB, state: 'closed'}),
+      secondRow,
+    ])
+    const laterTabs = Array.from(
+      {length: CLOSED_TABS_LISTED},
+      (_, index) => `tab_00000000-0000-4000-8000-${String(index + 3).padStart(12, '0')}`,
+    )
+    for (const id of laterTabs) {
+      const gone = new AbortController()
+      const opened = widget.tabs.open({sessionId, connectionId: id, tab: openTab(id, false)}, {signal: gone.signal})
+      await restarted.next()
+      gone.abort()
+      await expect(opened).rejects.toThrow()
+      await restarted.next()
+    }
+    const closedRows = await listedTabs({closed: true})
+    expect(closedRows).toHaveLength(CLOSED_TABS_LISTED)
+    expect(closedRows).toEqual(
+      expect.arrayContaining(laterTabs.map((id) => expect.objectContaining({tab: id, state: 'closed'}))),
+    )
     const afterRestart = widget.tabs.open({sessionId, connectionId: 'widget-3', tab: openTab(FIRST_TAB, false)})
     await restarted.next()
     await expect(widget.tabs.sessions()).resolves.toEqual([sessionId])

@@ -39,6 +39,12 @@ export const aiErrors = /* @__PURE__ */ defineErrorCatalog('ai', {
     why: 'The page runs the conciv widget but has not paired with its dev server: the widget waits for the code the dev server printed.',
     fix: AUTHORIZE_PAGE,
   },
+  TAB_CLOSED: {
+    status: 410,
+    message: ({tab}: {tab: string}) => `tab ${tab} closed: its page was closed; call list_tabs`,
+    why: "The browser tab's page was closed.",
+    fix: 'Call list_tabs and pass the id of an open tab.',
+  },
   TAB_NOT_YOURS: {
     status: 403,
     message: ({tab}: {tab: string}) =>

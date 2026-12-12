@@ -10,9 +10,10 @@ import {
   CONCIV_SESSION_HEADER,
   isHarnessSessionId,
   isSessionId,
-  SessionId,
+  type SessionId,
   type HarnessSessionId,
 } from '@conciv/types/chat-types'
+import {BrowserTabId} from '@conciv/protocol/schema/browser-tab'
 import corePackage from '../../../package.json' with {type: 'json'}
 import {type CodeCapability, type ToolCatalog, type UnavailableTool} from '../../index.js'
 import {createMCPServer, nestedInput} from '../../ai.js'
@@ -57,7 +58,7 @@ const DISCOVER_TOOL_NAME = 'discover_tools'
 
 const LIST_TABS_TOOL_NAME = 'list_tabs'
 
-const TabSchema = SessionId.brand<'ConcivSessionId', 'inout'>().optional().describe(TAB_DESCRIPTION)
+const TabSchema = BrowserTabId.optional().describe(TAB_DESCRIPTION)
 
 const ExecuteToolSchema = ExecuteInputSchema.extend({tab: TabSchema})
 
@@ -65,14 +66,14 @@ const DiscoverToolSchema = z.object({toolNames: z.array(z.string()), tab: TabSch
 
 const WaitJobsToolSchema = WaitJobsInputSchema.extend({tab: TabSchema})
 
-const ListTabsToolSchema = z.object({tab: TabSchema})
+const ListTabsToolSchema = z.object({tab: TabSchema, closed: z.boolean().optional()})
 
 const DirectArgsSchema = z.object({tab: TabSchema, input: z.unknown()})
 
 export type McpVars = {mcp: CallDeps}
 
 type InSession = (
-  tab: SessionId | undefined,
+  tab: BrowserTabId | undefined,
   kind: CallKind,
   run: (code: CodeSession) => Promise<CodeReply>,
 ) => Promise<CodeReply>
@@ -104,7 +105,7 @@ function listTabsTool(deps: CallDeps, request: CallRequest) {
   }).server(async (args) => {
     const refusal = await admitCaller(deps, request)
     if (refusal !== null) return refusedReply(refusal)
-    const tabs = await deps.tabRows(args.tab)
+    const tabs = await deps.tabRows(args.tab, args.closed ?? false)
     return {content: [{type: 'text', text: safeStringify({tabs})}], structuredContent: {tabs}}
   })
 }

@@ -16,6 +16,7 @@ import {
 import {noop, omit} from 'es-toolkit'
 import {z} from 'zod'
 import type {SessionId} from '@conciv/types/chat-types'
+import type {BrowserTabId} from '@conciv/protocol/schema/browser-tab'
 import type {CodeModeProgram} from '@conciv/types/chat-event-types'
 import type {Maker} from '@conciv/protocol/schema/identifier'
 import * as Job from '@conciv/backend-app-api/core/job'
@@ -57,7 +58,7 @@ export type WaitedJob = {id: string; status: Job.Status; output?: string; error?
 export type ProgramEmit = (program: CodeModeProgram) => void
 
 export type CodeModeWait = (
-  sessionID: SessionId,
+  sessionID: SessionId | null,
   ids: readonly string[] | undefined,
   caller: Caller,
   emit: ProgramEmit | null,
@@ -82,15 +83,15 @@ export type CodeModeJobInput<Value> = {
 
 export type CodeModeJob = <Value>(input: CodeModeJobInput<Value>) => Promise<Value>
 
-function waitInput(id: string, tab: SessionId | null) {
+function waitInput(id: string, tab: BrowserTabId | null) {
   return {tool: WAIT_JOBS_TOOL_NAME, input: tab === null ? {jobs: [id]} : {jobs: [id], tab}}
 }
 
-export function handedOffReply(id: string, tab: SessionId | null = null) {
+export function handedOffReply(id: string, tab: BrowserTabId | null = null) {
   return {job: id, status: 'running', wait: waitInput(id, tab)}
 }
 
-export function waitedReply(waited: readonly WaitedJob[], tab: SessionId | null = null) {
+export function waitedReply(waited: readonly WaitedJob[], tab: BrowserTabId | null = null) {
   return {
     jobs: waited.map((job) =>
       job.status === 'running'
@@ -219,7 +220,7 @@ const waitFollowing = (
   )
 
 export const waitSessionJobs = Effect.fn('CodeModeJob.waitSession')(function* (
-  sessionID: SessionId,
+  sessionID: SessionId | null,
   ids: readonly string[] | undefined,
   waitMs: number,
   caller: Caller,
@@ -229,7 +230,7 @@ export const waitSessionJobs = Effect.fn('CodeModeJob.waitSession')(function* (
   const jobs = yield* Job.Service
   const owned = (yield* jobs.pendingBackground).flatMap((row) =>
     (row.recovery.kind === 'codemode' || row.recovery.kind === 'page-queue') &&
-    row.recovery.sessionID === sessionID &&
+    (sessionID === null || row.recovery.sessionID === sessionID) &&
     ownedBy(row.recovery, caller)
       ? [row.id]
       : [],

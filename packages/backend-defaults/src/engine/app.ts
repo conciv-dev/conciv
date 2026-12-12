@@ -87,7 +87,8 @@ import {createSettingsStorage, settingsOnDisk} from './settings/settings-storage
 import {savedLogs} from '@conciv/home/log-settings'
 import mcpApp, {type McpVars} from './api/mcp.js'
 import {makeOutsideCalls} from './runtime/outside-calls.js'
-import {readTabRows, tabOpen, type TabRowDeps} from './api/tab-rows.js'
+import {readTabRows, type TabRowDeps} from './api/tab-rows.js'
+import * as Tab from '@conciv/backend-app-api/core/tab'
 import {engineCatalog, outsideRunCapabilities} from './runtime/tool-catalog.js'
 import {makeHubInstaller} from './api/rpc/hub.js'
 import {readConcivHome, readProcessEnv, runWithProvider} from './lib/engine-env.js'
@@ -1059,8 +1060,12 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
     unavailable: reportUnavailable,
     sessionFor: async (header, nativeId) => runtime.forSession(await mcpSessionId(rows, header, nativeId)),
     forSession: (sessionId) => runtime.forSession(sessionId),
-    tabOpen: (sessionId) => tabOpen(tabRowDeps, sessionId),
-    tabRows: (only) => readTabRows(tabRowDeps, only),
+    tabOwner: (tab) =>
+      pluginHost.runUnit(
+        'tabs.list',
+        Tab.Service.use((tabs) => tabs.owner(tab)),
+      ),
+    tabRows: (only, closed) => readTabRows(tabRowDeps, only, closed),
     admitOutside,
     hubRefusal: hub.refusal,
     runtime: pluginHost,
