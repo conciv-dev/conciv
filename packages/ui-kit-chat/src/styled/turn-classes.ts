@@ -1,6 +1,8 @@
-export const THREAD_COLUMN_CLASS = 'chat-column px-chat-inset'
+export const THREAD_COLUMN_CLASS =
+  'w-full [[data-chat-width=wide]_&]:max-w-[62rem] [[data-chat-width=centered]_&]:max-w-[46rem] [[data-chat-width=focused]_&]:max-w-[30.5rem] px-chat-inset'
 
-export const TURN_MEASURE_CLASS = 'w-full chat-measure'
+export const TURN_MEASURE_CLASS =
+  'w-full max-w-[max(68ch,86cqi)] [[data-chat-width=wide]_&]:max-w-none [[data-chat-width=centered]_&]:max-w-none [[data-chat-width=focused]_&]:max-w-none'
 
 export const TURN_INDENT_CLASS = 'in-thread:ps-chat-gutter'
 
