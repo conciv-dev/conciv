@@ -34,6 +34,7 @@ export type BrowserEngineConnectionOptions = {
   readonly tokenSource?: EngineTokenSource;
   readonly timings?: Partial<EngineConnectionTimings>;
   readonly page?: PageSource;
+  readonly browserTab?: BrowserTabId;
 };
 export type ChatConnection = SubscribeConnectionAdapter & {
   joinRun: (_: string, _?: AbortSignal) => AsyncIterable<ChatEvent>;
@@ -160,7 +161,7 @@ export type EngineTrust = {
     storedOnly?: boolean;
   }) => Promise<boolean>;
   requestTrustWithToken: (_: string) => Promise<boolean>;
-  requestTrustWithCode: (_: string) => Promise<ExchangeResult>;
+  requestTrustWithCode: (_: LinkCode) => Promise<ExchangeResult>;
   requestAuthCode: (_?: {
     reissue?: boolean;
   }) => Promise<void>;

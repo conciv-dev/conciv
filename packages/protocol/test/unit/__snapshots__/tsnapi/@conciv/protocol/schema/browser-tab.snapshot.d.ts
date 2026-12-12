@@ -8,6 +8,7 @@ export type BrowserTabList = z.infer<typeof BrowserTabList>;
 export type BrowserTabOpen = z.infer<typeof BrowserTabOpen>;
 export type BrowserTabsChange = z.infer<typeof BrowserTabsChange>;
 export type HistoryCommand = z.infer<typeof HistoryCommand>;
+export type PageOpener = z.infer<typeof PageOpener>;
 export type WidgetHistoryAppend = z.infer<typeof WidgetHistoryAppend>;
 export type WidgetHistoryAppendOutcome = z.infer<typeof WidgetHistoryAppendOutcome>;
 export type WidgetHistoryBatch = z.infer<typeof WidgetHistoryBatch>;
@@ -23,6 +24,10 @@ export declare const BrowserTab: z.ZodObject<{
   title: z.ZodString;
   focused: z.ZodBoolean;
   visible: z.ZodBoolean;
+  opener: z.ZodEnum<{
+    agent: "agent";
+    user: "user";
+  }>;
 }, z.core.$strip>;
 export declare const BrowserTabId: z.ZodString;
 export declare const BrowserTabList: z.ZodObject<{
@@ -32,6 +37,10 @@ export declare const BrowserTabList: z.ZodObject<{
     title: z.ZodString;
     focused: z.ZodBoolean;
     visible: z.ZodBoolean;
+    opener: z.ZodEnum<{
+      agent: "agent";
+      user: "user";
+    }>;
   }, z.core.$strip>>;
   focusedTabId: z.ZodNullable<z.ZodString>;
 }, z.core.$strip>;
@@ -44,6 +53,10 @@ export declare const BrowserTabOpen: z.ZodObject<{
     title: z.ZodString;
     focused: z.ZodBoolean;
     visible: z.ZodBoolean;
+    opener: z.ZodEnum<{
+      agent: "agent";
+      user: "user";
+    }>;
   }, z.core.$strip>;
 }, z.core.$strip>;
 export declare const BrowserTabsChange: z.ZodObject<{
@@ -67,6 +80,10 @@ export declare const HistoryCommand: z.ZodDiscriminatedUnion<[z.ZodObject<{
   type: z.ZodLiteral<"drop">;
   count: z.ZodNumber;
 }, z.core.$strip>], "type">;
+export declare const PageOpener: z.ZodEnum<{
+  agent: "agent";
+  user: "user";
+}>;
 export declare const WIDGET_HISTORY_MAX_BYTES: number;
 export declare const WidgetHistoryAppend: z.ZodObject<{
   widget: z.ZodString;

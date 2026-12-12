@@ -15,10 +15,12 @@ export type RpcHeaders = Readonly<Record<string, string | string[] | undefined>>
 export type RpcSocketTrust = {
   allows: (_: readonly string[]) => boolean;
   admit: (_: string) => boolean;
+  openedByAgent: () => boolean;
 };
 // #endregion
 
 // #region Functions
+export declare function engineMcpUrl(_: string, _: string): string;
 export declare function rpcHeader(_: RpcContext, _: string): string | null;
 // #endregion
 

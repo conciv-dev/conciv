@@ -1239,6 +1239,7 @@ export declare const ServerDefinitions: readonly [Schema.Struct<{
       readonly title: Schema.String;
       readonly focused: Schema.Boolean;
       readonly visible: Schema.Boolean;
+      readonly opener: Schema.decodeTo<Schema.optional<Schema.toType<Schema.Literals<readonly ["user", "agent"]>>>, Schema.optionalKey<Schema.Literals<readonly ["user", "agent"]>>, never, never>;
     }>;
   }>;
 }> & {
@@ -1260,6 +1261,7 @@ export declare const ServerDefinitions: readonly [Schema.Struct<{
       readonly title: Schema.String;
       readonly focused: Schema.Boolean;
       readonly visible: Schema.Boolean;
+      readonly opener: Schema.decodeTo<Schema.optional<Schema.toType<Schema.Literals<readonly ["user", "agent"]>>>, Schema.optionalKey<Schema.Literals<readonly ["user", "agent"]>>, never, never>;
     }>;
   }>;
 }, Schema.Struct<{
@@ -1304,6 +1306,7 @@ export declare const ServerDefinitions: readonly [Schema.Struct<{
       readonly title: Schema.String;
       readonly focused: Schema.Boolean;
       readonly visible: Schema.Boolean;
+      readonly opener: Schema.decodeTo<Schema.optional<Schema.toType<Schema.Literals<readonly ["user", "agent"]>>>, Schema.optionalKey<Schema.Literals<readonly ["user", "agent"]>>, never, never>;
     }>;
   }>;
 }> & {
@@ -1324,6 +1327,7 @@ export declare const ServerDefinitions: readonly [Schema.Struct<{
       readonly title: Schema.String;
       readonly focused: Schema.Boolean;
       readonly visible: Schema.Boolean;
+      readonly opener: Schema.decodeTo<Schema.optional<Schema.toType<Schema.Literals<readonly ["user", "agent"]>>>, Schema.optionalKey<Schema.Literals<readonly ["user", "agent"]>>, never, never>;
     }>;
   }>;
 }, Schema.Struct<{

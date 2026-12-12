@@ -25,6 +25,7 @@ export type Outside = {
   call: (_: string, _?: unknown, _?: OutsideCallOptions) => Promise<OutsideReply>;
   execute: (_: string, _?: OutsideCallOptions) => Promise<OutsideReply>;
   wait: (_?: string[]) => Promise<OutsideReply>;
+  tabs: () => Promise<OutsideTab[]>;
 };
 export type OutsideAgent = {
   client?: string;
@@ -102,6 +103,11 @@ type HarnessEngineToolFailure = {
 };
 type OutsideCallOptions = {
   waitJob?: boolean;
+};
+type OutsideTab = {
+  tab: string;
+  state: string;
+  session?: string;
 };
 // #endregion
 
