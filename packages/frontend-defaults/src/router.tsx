@@ -1,23 +1,42 @@
-import {createRouter, useRouteContext, useRouter, type ErrorComponentProps} from '@tanstack/solid-router'
+import {
+  RouterProvider,
+  createBrowserHistory,
+  createRouter,
+  useRouter,
+  type ErrorComponentProps,
+  type RouterHistory,
+} from '@tanstack/solid-router'
+import {makeEventListener} from '@solid-primitives/event-listener'
 import {useLog} from '@conciv/frontend-plugin-api/host'
-import {createLocalPersistence, type LocalPersistence} from '@internal/frontend-app-api/persistence/storage'
 import {once, uniq} from 'es-toolkit'
 import {z} from 'zod'
-import type {RouterHistory} from '@tanstack/solid-router'
+import type {Log} from 'evlog'
 import type {IconName} from '@conciv/frontend-plugin-api'
-import {QueryClient, QueryClientProvider, setupEngineReachability} from '@conciv/client'
+import {normalizeApiBase, type EngineConnection, type EngineTrust, type TrustListener} from '@conciv/client'
 import {MIN_DELAY} from '@conciv/types/min-delay'
-import {createRoot, getOwner, onCleanup, runWithOwner, untrack, type JSX, createMemo, onMount} from 'solid-js'
-import type {EngineConnection, EngineTrust, EngineClient, TrustListener} from '@conciv/client'
+import {ENGINE_EVENT, WidgetEngineDetail} from '@conciv/types/event-bus'
+import {widgetErrors} from '@conciv/errors'
+import {createStoredHistory, SYSTEM_MOVE, type StoredHistory} from '@internal/storage-history'
+import {
+  Show,
+  createMemo,
+  createRenderEffect,
+  createResource,
+  on,
+  onCleanup,
+  onMount,
+  untrack,
+  type Accessor,
+  type JSX,
+} from 'solid-js'
 import {routeTree} from './routeTree.gen'
 import {quickSearchSchema} from './lib/quick-search-schemas.js'
-import {makeAppData, type AppData} from './data/app-data.js'
-import type {ConcivSettings} from './data/settings.js'
+import {styleRoot} from './lib/shadow.js'
 import {PendingPane} from './shell/pending.js'
-import {becameTrusted, engineLock, engineLocked, engineLoginQueryOptions, type EngineLogin} from './app/engine-login.js'
-import type {ConcivTimings, Platform} from './app/platform.js'
-import type {ComposedPlugin} from './runtime/plugin/root.js'
-import {withShellBuiltins, type BuiltinPlugins} from './runtime/plugin/builtins.js'
+import {becameTrusted, engineLock, engineLoginQueryOptions} from './app/engine-login.js'
+import type {Platform} from './app/platform.js'
+import {onCleanupLogged, useConciv, type ConcivContextValue} from './app/context.js'
+import {persistWidgetHistory, type WidgetHistoryKey} from './runtime/persistence/widget-history.js'
 import {ErrorScreen} from './shell/error-screen.js'
 import {loginSearchSchema} from './lib/login-search-schemas.js'
 import {classifyRpcError, rpcErrorCode, type RpcErrorClassification} from './shell/rpc-error-message.js'
@@ -27,14 +46,13 @@ const GENERIC_ERROR_MESSAGE = 'Something went wrong. Try again.'
 
 function defaultErrorComponent(props: ErrorComponentProps): JSX.Element {
   const router = useRouter()
-  const connection = useRouteContext({strict: false, select: (context) => context.connection})
-  const login = useRouteContext({strict: false, select: (context) => context.login})
+  const {connection, login} = useConciv()
   const classification = createMemo<RpcErrorClassification>(() =>
     classifyRpcError(props.error, ENGINE_UNREACHABLE_MESSAGE, GENERIC_ERROR_MESSAGE),
   )
   const retry = async (): Promise<void> => {
-    if (classification().transportFailure) connection()?.()?.reset()
-    await login()?.requestTrust()
+    if (classification().transportFailure) connection()?.reset()
+    await login?.requestTrust()
     await router.invalidate()
   }
   const onTrustChange: TrustListener = (status, previous) => {
@@ -44,7 +62,7 @@ function defaultErrorComponent(props: ErrorComponentProps): JSX.Element {
     if (reachable) void retry()
   }
   onMount(() => {
-    const engine = connection()?.()
+    const engine = connection()
     if (engine === undefined) return
     if (classification().transportFailure) onCleanup(engine.subscribeReachability(onReachable))
     if (engine.trust.isTrusted() && rpcErrorCode(props.error) === 'UNAUTHORIZED') void retry()
@@ -55,68 +73,12 @@ function defaultErrorComponent(props: ErrorComponentProps): JSX.Element {
 
 const PaneParamsSchema = z.object({sessionId: z.string()})
 
-export type ConcivEnvironment = {rootNode: ShadowRoot | Document; document: Document}
-
-export type PanelKeyStatus = 'listed' | 'unlisted' | 'pending'
-
-type PanelKeyLookup = (input: {readonly sessionId: string; readonly key: string}) => PanelKeyStatus
-
-export type ConcivRouterContext = {
-  rpc: EngineClient
-  environment: ConcivEnvironment
-  settings: ConcivSettings
-  queryClient: QueryClient
-  data: AppData
-  connected: () => boolean
-  plugins: readonly ComposedPlugin[]
-  builtins: BuiltinPlugins
-  servers: boolean
-  bindApiBase?: (apiBase: string, token: string | undefined) => void
-  rebind: (apiBase: string) => Promise<void>
-  platform: Platform
-  apiBase: () => string
-  connection: () => EngineConnection | undefined
-  connectionGeneration: () => number
-  bindActiveSession?: (read: () => string | null) => void
-  timings: ConcivTimings
-  dispose: () => void
-  login?: EngineLogin
-  pluginPanels: {
-    bind: (lookup: PanelKeyLookup) => () => void
-    status: PanelKeyLookup
-  }
-  localPersistence: LocalPersistence
-}
-
-export type ConcivRouterConfig = {
-  rpc: EngineClient
-  history: RouterHistory
-  historySettled: Promise<void>
-  environment: ConcivEnvironment
-  settings: ConcivSettings
-  connected?: () => boolean
-  plugins?: readonly ComposedPlugin[]
-  builtins?: BuiltinPlugins
-  servers?: boolean
-  bindApiBase?: (apiBase: string, token: string | undefined) => void
-  rebind: (apiBase: string) => Promise<void>
-  platform: Platform
-  apiBase: () => string
-  connection: () => EngineConnection | undefined
-  connectionGeneration?: () => number
-  bindActiveSession?: (read: () => string | null) => void
-  login?: EngineLogin
-}
+export type ConcivRouterContext = Pick<
+  ConcivContextValue,
+  'queryClient' | 'data' | 'login' | 'apiBase' | 'settings' | 'pluginPanels'
+>
 
 type TrustHandlers = {rerunRefused: () => void; trusted: () => void; revoked: () => void}
-
-type EngineWiring = {dispose: () => void; locked: () => boolean; watch: (handlers: TrustHandlers) => void}
-
-function holdEngine(connection: EngineConnection | undefined): EngineTrust | undefined {
-  if (connection === undefined) return undefined
-  onCleanup(setupEngineReachability(connection))
-  return connection.trust
-}
 
 function watchTrust(trust: EngineTrust | undefined, handlers: TrustHandlers): void {
   if (trust === undefined) return
@@ -134,96 +96,83 @@ function watchTrust(trust: EngineTrust | undefined, handlers: TrustHandlers): vo
   )
 }
 
-function createPluginPanels(): ConcivRouterContext['pluginPanels'] {
-  const bound: {lookup?: PanelKeyLookup} = {}
-
-  return {
-    bind(lookup) {
-      bound.lookup = lookup
-
-      return () => {
-        if (bound.lookup === lookup) bound.lookup = undefined
-      }
-    },
-    status: (input) => bound.lookup?.(input) ?? 'pending',
-  }
+type Navigation = {
+  readonly history: RouterHistory
+  readonly stored: StoredHistory | undefined
+  readonly settled: Promise<void>
 }
 
-function wireEngine(connection: () => EngineConnection | undefined): EngineWiring {
-  return createRoot((dispose) => {
-    const owner = getOwner()
-    const trust = createMemo(() => holdEngine(connection()))
-    return {
-      dispose,
-      locked: () => {
-        const current = untrack(trust)
-        return current !== undefined && engineLocked(current.status())
-      },
-      watch: (handlers) => runWithOwner(owner, () => createMemo(() => watchTrust(trust(), handlers))),
-    }
-  })
+function navigationHistory(navigation: Platform['navigation']): Navigation {
+  if (navigation === 'browser') return {history: createBrowserHistory(), stored: undefined, settled: Promise.resolve()}
+  if ('history' in navigation) return {history: navigation.history, stored: undefined, settled: Promise.resolve()}
+  const stored = createStoredHistory()
+  return {history: stored.history, stored, settled: stored.settled}
 }
 
-export function createConcivRouter(config: ConcivRouterConfig) {
-  const log = useLog()
-  const timings = config.platform.timings ?? {}
-  const retryDelay = timings.queryRetryDelayMs
-  const queryClient = new QueryClient({
-    defaultOptions: {
-      queries: {staleTime: Infinity, refetchOnWindowFocus: 'always', ...(retryDelay === undefined ? {} : {retryDelay})},
-    },
-  })
-  const apiBase = config.apiBase
-  const engine = wireEngine(config.connection)
-  const lockedOut = (): boolean => engine.locked()
-  const data = makeAppData(
-    config.rpc,
-    queryClient,
-    config.platform.draftStore?.(() => !lockedOut()) ?? null,
-    lockedOut,
-    apiBase,
+function widgetHistoryKey(platform: Platform): WidgetHistoryKey | undefined {
+  const navigation = platform.navigation
+  if (navigation === 'browser' || 'history' in navigation) return undefined
+  if (navigation.widget === undefined || !navigation.persist || platform.browserTab === undefined) return undefined
+  return {widget: navigation.widget, tab: platform.browserTab}
+}
+
+function followWidgetHistory(
+  stored: StoredHistory | undefined,
+  connection: Accessor<EngineConnection | undefined>,
+  key: WidgetHistoryKey | undefined,
+): () => void {
+  if (stored === undefined) return () => {}
+  const bound = {close: () => {}}
+  createRenderEffect(
+    on(connection, (current) => {
+      if (current === undefined) return
+      bound.close = persistWidgetHistory(stored, current, key)
+      onCleanup(bound.close)
+    }),
   )
-  const connected = config.connected ?? (() => true)
-  const dispose = once(() => {
-    engine.dispose()
-    data.dispose()
-  })
-  function ConcivRouterWrap(props: {children: JSX.Element}): JSX.Element {
-    onCleanup(dispose)
-    return <QueryClientProvider client={queryClient}>{props.children}</QueryClientProvider>
-  }
-  const router = createRouter({
+  return () => bound.close()
+}
+
+function createConcivRouter(history: RouterHistory, context: ConcivRouterContext) {
+  return createRouter({
     routeTree,
-    history: config.history,
+    history,
     scrollRestoration: () => false,
     defaultPendingComponent: PendingPane,
     defaultPendingMs: MIN_DELAY.ms,
     defaultPendingMinMs: MIN_DELAY.minMs,
     defaultErrorComponent,
-    Wrap: ConcivRouterWrap,
-    context: {
-      rpc: config.rpc,
-      environment: config.environment,
-      settings: config.settings,
-      queryClient,
-      data,
-      connected,
-      plugins: config.plugins ?? [],
-      builtins: config.builtins ?? withShellBuiltins(undefined),
-      servers: config.servers ?? false,
-      bindApiBase: config.bindApiBase,
-      rebind: config.rebind,
-      platform: config.platform,
-      apiBase,
-      connection: config.connection,
-      connectionGeneration: config.connectionGeneration ?? (() => 0),
-      bindActiveSession: config.bindActiveSession,
-      timings,
-      dispose,
-      login: config.login,
-      pluginPanels: createPluginPanels(),
-      localPersistence: createLocalPersistence(),
-    },
+    context,
+  })
+}
+
+function readRebindApiBase(apiBase: string, log: Log): string | undefined {
+  try {
+    return normalizeApiBase(apiBase)
+  } catch (error) {
+    log.error({message: 'the rebind names no engine base', action: 'rebind', apiBase, error})
+    return undefined
+  }
+}
+
+export function Shell(): JSX.Element {
+  const conciv = useConciv()
+  const {platform, queryClient, data, login, apiBase} = conciv
+  const log = useLog()
+  styleRoot(platform.root)
+  const navigation = navigationHistory(platform.navigation)
+  onCleanupLogged(() => navigation.stored?.history.destroy())
+  const settled = conciv.servers ? Promise.resolve() : navigation.settled
+  const leaveHistory = conciv.servers
+    ? () => {}
+    : followWidgetHistory(navigation.stored, conciv.connection, widgetHistoryKey(platform))
+  const router = createConcivRouter(navigation.history, {
+    queryClient,
+    data,
+    login,
+    apiBase,
+    settings: conciv.settings,
+    pluginPanels: conciv.pluginPanels,
   })
   const openRefusedLinkLogin = (): Promise<void> => {
     const location = router.latestLocation
@@ -236,9 +185,9 @@ export function createConcivRouter(config: ConcivRouterConfig) {
       replace: atLogin,
     })
   }
-  if (config.login !== undefined)
+  if (login !== undefined)
     void queryClient
-      .fetchQuery(engineLoginQueryOptions(apiBase(), config.login))
+      .fetchQuery(engineLoginQueryOptions(apiBase(), login))
       .then((outcome) => (outcome === 'linkRefused' ? openRefusedLinkLogin() : undefined))
       .catch((error: unknown) => log.error({message: 'the boot login failed', action: 'login', error}))
   const shownSessions = (): string[] =>
@@ -249,23 +198,76 @@ export function createConcivRouter(config: ConcivRouterConfig) {
         return opened === undefined ? shown : [opened, ...shown]
       }),
     )
-  engine.watch({
+  const handlers: TrustHandlers = {
     rerunRefused: () => {
       void queryClient.invalidateQueries({predicate: (query) => query.state.status === 'error'})
       void router.invalidate()
     },
     trusted: once(() => {
-      void config.historySettled.then(() => data.forgetGoneDrafts(shownSessions()))
+      void settled.then(() => data.forgetGoneDrafts(shownSessions()))
     }),
     revoked: () => {
       void data.forgetLocalDrafts()
     },
+  }
+  createRenderEffect(() => watchTrust(conciv.trust(), handlers))
+  async function rebind(asked: string): Promise<void> {
+    if (login === undefined) throw widgetErrors.NO_ENGINE_TO_REBIND()
+    if (asked === '') return
+    const nextApiBase = readRebindApiBase(asked, log)
+    if (nextApiBase === undefined || nextApiBase === apiBase()) return
+    if (platform.connect === undefined) throw widgetErrors.CANNOT_BIND()
+    const search = router.latestLocation.search
+    leaveHistory()
+    navigation.stored?.reset()
+    await router.navigate({to: '/panel', search, replace: true, state: SYSTEM_MOVE}).catch((error: unknown) => {
+      log.error({message: 'the widget did not leave this engine’s session before a rebind', action: 'rebind', error})
+    })
+    platform.connect(nextApiBase, undefined)
+    queryClient.resetQueries().catch((error: unknown) => {
+      log.error({message: 'the queries did not reset after a rebind', action: 'rebind', error})
+    })
+    const trusted = login.requestTrust().catch((error: unknown) => {
+      log.error({message: 'the trust check after a rebind failed', action: 'rebind', error})
+    })
+    const followed = router
+      .navigate({
+        to: '/',
+        search: search.core === undefined ? search : {...search, core: nextApiBase},
+        replace: true,
+        state: SYSTEM_MOVE,
+      })
+      .catch((error: unknown) => {
+        log.error({
+          message: 'the widget did not leave the other engine’s session after a rebind',
+          action: 'rebind',
+          error,
+        })
+      })
+    await Promise.all([trusted, followed])
+  }
+  makeEventListener(platform.host, ENGINE_EVENT, (event) => {
+    const asked = WidgetEngineDetail.safeParse(event instanceof CustomEvent ? event.detail : undefined)
+    if (!asked.success) return
+    rebind(asked.data.apiBase).catch((error: unknown) => {
+      log.error({message: 'the widget did not rebind', action: 'rebind', error})
+    })
   })
-  return router
-}
-
-export function disposeConcivRouter(router: ReturnType<typeof createConcivRouter>): void {
-  router.options.context.dispose()
+  const unmounted = new AbortController()
+  onCleanup(() => unmounted.abort())
+  const [known] = createResource(() =>
+    settled.then(() => {
+      if (unmounted.signal.aborted) return
+      router.load().catch((error: unknown) => {
+        log.error({message: 'the router did not load the widget’s first location', action: 'widget', error})
+      })
+    }),
+  )
+  return (
+    <Show when={known.state === 'ready'}>
+      <RouterProvider router={router} />
+    </Show>
+  )
 }
 
 declare module '@tanstack/solid-router' {

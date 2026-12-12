@@ -2,7 +2,7 @@ import {createLazyFileRoute, useRouter} from '@tanstack/solid-router'
 import {useMutation} from '@conciv/client'
 import {Match, Switch, type JSX} from 'solid-js'
 import {createKeyed} from '@conciv/frontend-plugin-api'
-import {useConnectBinding} from '../app/context.js'
+import {useConciv, useConnectBinding} from '../app/context.js'
 import {Icon} from '@conciv/ui-kit-chat'
 import {Empty} from '@conciv/ui-kit-system'
 import {ErrorScreen} from '../shell/error-screen.js'
@@ -18,7 +18,7 @@ export const Route = createLazyFileRoute('/panel/connect')({component: ConnectRo
 function ConnectRoute(): JSX.Element {
   const binding = useConnectBinding()
   const router = useRouter()
-  const connection = Route.useRouteContext({select: (context) => context.connection})
+  const {connection} = useConciv()
 
   const bind = useMutation(() => ({
     mutationFn: (server: ServerBinding) => binding.bind(server),
@@ -33,8 +33,7 @@ function ConnectRoute(): JSX.Element {
   })
 
   const retry = (server: ServerBinding): void => {
-    if (classifyRpcError(bind.error, BIND_FAILED_MESSAGE, GENERIC_ERROR_MESSAGE).transportFailure)
-      connection()()?.reset()
+    if (classifyRpcError(bind.error, BIND_FAILED_MESSAGE, GENERIC_ERROR_MESSAGE).transportFailure) connection()?.reset()
     bind.mutate(server)
   }
 

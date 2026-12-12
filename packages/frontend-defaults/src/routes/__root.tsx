@@ -20,22 +20,20 @@ import {SYSTEM_MOVE} from '@internal/storage-history'
 import {
   CONNECTION_CHANGED_EVENT,
   DOCK_REVEAL_EVENT,
-  ENGINE_EVENT,
   PANEL_EVENT,
   PANEL_TOGGLED_EVENT,
-  WidgetEngineDetail,
   WidgetPanelDetail,
 } from '@conciv/types/event-bus'
 import type {ConcivRouterContext} from '../router.js'
 import {
   AppContext,
+  useConciv,
   useConnected,
   useLayers,
   useLiveSessions,
   useHostTheme,
   useLocalPersistence,
   usePreferences,
-  useRpc,
   useSettings,
   useSuppressed,
   useWarmSession,
@@ -122,16 +120,15 @@ export const Route = createRootRouteWithContext<ConcivRouterContext>()({
 })
 
 function RootComponent() {
-  const app = Route.useRouteContext()
   return (
-    <NoticeContextProvider localPersistence={app().localPersistence}>
+    <NoticeContextProvider localPersistence={useLocalPersistence()}>
       <AppRoot />
     </NoticeContextProvider>
   )
 }
 
 function AppRoot() {
-  const app = Route.useRouteContext()()
+  const app = useConciv()
   const panelParams = getRouteApi('/panel/_authed/$sessionId').useParams({shouldThrow: false})
   const pipParams = getRouteApi('/pip/$sessionId').useParams({shouldThrow: false})
   const quickSearch = getRouteApi('/quick').useSearch({shouldThrow: false})
@@ -169,7 +166,7 @@ function AppRoot() {
     ),
   )
   const activeSession = (): string | null => sessionThisConnection()()
-  app.bindActiveSession?.(() => activeSession())
+  app.bindActiveSession(() => activeSession())
   const liveSessions = makeLiveSessions({
     active: activeSession,
     rpc: app.rpc,
@@ -179,7 +176,7 @@ function AppRoot() {
     queryClient: app.queryClient,
     announce,
     notify: notices.notify,
-    timings: app.timings,
+    timings: app.platform.timings,
   })
   const rootNode = app.environment.rootNode
   const followingSettings = new AbortController()
@@ -194,27 +191,17 @@ function AppRoot() {
   const theme = createHostTheme(rootNode instanceof ShadowRoot ? rootNode.host : undefined, preferences.stored)
 
   const value: AppContextValue = {
-    rpc: app.rpc,
-    settings: app.settings,
-    environment: app.environment,
-    data: app.data,
     liveSessions,
     warmSession: warm,
     activeSession,
     attention: createAttention(),
-    queryClient: app.queryClient,
     announce,
     layers,
     suppressed,
-    connected: app.connected,
     arrivedFromConnect,
     connectBind,
-    grabProvider: app.platform.grabProvider,
-    connectionGeneration: app.connectionGeneration,
-    apiBase: app.apiBase,
     theme,
     preferences,
-    localPersistence: app.localPersistence,
   }
 
   createEffect(() => {
@@ -231,7 +218,7 @@ function AppRoot() {
     )
   })
 
-  const reachability = makeEngineReachability(app.connection, app.timings.engine)
+  const reachability = makeEngineReachability(app.connection, app.platform.timings?.engine)
 
   return (
     <EnvironmentProvider value={() => app.environment.rootNode}>
@@ -263,8 +250,7 @@ function RootChrome(props: {
   politeMessage: () => string
   assertiveMessage: () => string
 }) {
-  const context = Route.useRouteContext()()
-  const login = context.login
+  const {login, platform, rpc, localPersistence} = useConciv()
   const settings = useSettings()
   const theme = useHostTheme()
   const layers = useLayers()
@@ -299,8 +285,6 @@ function RootChrome(props: {
   const panelOpen = () => (Boolean(panelMatch()) || Boolean(connectMatch())) && shutterOpen()
   const launcherShown = () => preferences.launcher() === 'mascot' && settings.modal.enabled
   const [panelElement, setPanelElement] = createSignal<HTMLElement>()
-  const rpc = useRpc()
-  const localPersistence = useLocalPersistence()
   const seed = seedPlace({position: settings.modal.position, viewport: layout.viewport()})
   const kept = createPlaceStores({rpc, local: localPersistence, seed})
   const dockAllowed = () => launcherShown() && settings.surface !== 'dock'
@@ -403,7 +387,7 @@ function RootChrome(props: {
   }
   const reportPanelState = () => {
     const open = panelOpen()
-    context.platform.host.dispatchEvent(
+    platform.host.dispatchEvent(
       new CustomEvent(PANEL_TOGGLED_EVENT, {
         detail: {open, connected: connected(), mascotRect: open ? null : mascotRect()},
         bubbles: true,
@@ -453,9 +437,7 @@ function RootChrome(props: {
   })
   const revealDock = (): boolean =>
     settings.surface === 'dock' &&
-    !context.platform.host.dispatchEvent(
-      new CustomEvent(DOCK_REVEAL_EVENT, {cancelable: true, bubbles: true, composed: true}),
-    )
+    !platform.host.dispatchEvent(new CustomEvent(DOCK_REVEAL_EVENT, {cancelable: true, bubbles: true, composed: true}))
   const panel = {
     open: () => {
       revealDock()
@@ -498,16 +480,9 @@ function RootChrome(props: {
       (settings.surface === 'dock' && panelMatch() && !shutterOpen()) || (settings.defaultOpen && closedMatch())
     if (opensOnLoad()) void showPanel(SYSTEM_MOVE)
     makeEventListener(window, 'resize', reportPanelState)
-    makeEventListener(context.platform.host, PANEL_EVENT, (event) => {
+    makeEventListener(platform.host, PANEL_EVENT, (event) => {
       const asked = WidgetPanelDetail.safeParse(event instanceof CustomEvent ? event.detail : undefined)
       if (asked.success) void panel[asked.data]()
-    })
-    makeEventListener(context.platform.host, ENGINE_EVENT, (event) => {
-      const asked = WidgetEngineDetail.safeParse(event instanceof CustomEvent ? event.detail : undefined)
-      if (!asked.success) return
-      context.rebind(asked.data.apiBase).catch((error: unknown) => {
-        context.data.log.error({message: 'the widget did not rebind', action: 'rebind', error})
-      })
     })
   })
 

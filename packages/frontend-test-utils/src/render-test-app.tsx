@@ -7,13 +7,14 @@ import type {FakeBundle, FakeEngine, FakeEngineOptions} from '@internal/test-uti
 import type {ConcivSettingsInit} from '@conciv/types/config-types'
 import {CONNECTION_CHANGED_EVENT} from '@conciv/types/event-bus'
 import {
-  ConcivApp,
+  ConcivProvider,
   createBrowserEngine,
   createDraftStore,
   WIDGET_LAYER,
   type DraftStore,
   type Platform,
 } from '@internal/frontend-defaults'
+import {Shell} from '@internal/frontend-defaults/shell'
 import {pluginIdAvailable} from '@internal/frontend-app-api/plugin/installed'
 import {engineToken, testEntry, useFakeEngine, type RealEngine, type TestPlugin} from './frontend-test-utils.js'
 import {testKitErrors} from '@conciv/errors'
@@ -109,7 +110,14 @@ export async function renderTestApp(options: RenderTestAppOptions = {}): Promise
   document.body.append(container)
   onTestFinished(() => container.remove())
   const ready = new Promise((resolve) => container.addEventListener(CONNECTION_CHANGED_EVENT, resolve, {once: true}))
-  render(() => <ConcivApp platform={platform} />, {container})
+  render(
+    () => (
+      <ConcivProvider {...platform}>
+        <Shell />
+      </ConcivProvider>
+    ),
+    {container},
+  )
   await ready
 }
 

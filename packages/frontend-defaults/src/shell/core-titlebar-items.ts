@@ -1,9 +1,9 @@
 import {createMemo, type Accessor} from 'solid-js'
-import {getRouteApi, linkOptions, useParams, useRouteContext, useRouter, type LinkOptions} from '@tanstack/solid-router'
+import {getRouteApi, linkOptions, useParams, useRouter, type LinkOptions} from '@tanstack/solid-router'
 import {useQuery} from '@conciv/client'
 import {widgetErrors} from '@conciv/errors'
 import type {TitlebarItem} from '@conciv/frontend-plugin-api'
-import {useApiBase, useAppData, useConnected, usePreferences} from '../app/context.js'
+import {useApiBase, useAppData, useConciv, useConnected, usePreferences} from '../app/context.js'
 import {useEngineReachability} from '../app/reachability.js'
 import {useSettingsReturnView} from '../lib/view-link.js'
 import {lockedMessage} from './engine-lock-messages.js'
@@ -34,10 +34,9 @@ export function useCoreTitlebarItems(): Accessor<readonly TitlebarItem[]> {
   const connected = useConnected()
   const sessionId = sessionRoute.useParams({select: (params) => params.sessionId})
   const view = useParams({strict: false, select: (params) => params.view})
-  const login = useRouteContext({strict: false, select: (context) => context.login})
-  const connection = useRouteContext({strict: false, select: (context) => context.connection})
+  const {login, connection} = useConciv()
   const returnView = useSettingsReturnView()
-  const engineVersion = useQuery(() => engineVersionQueryOptions(apiBase(), connection()?.(), connected()))
+  const engineVersion = useQuery(() => engineVersionQueryOptions(apiBase(), connection(), connected()))
   const session = useQuery(() => appData.utils.sessions.get.queryOptions({input: {sessionId: sessionId()}}))
 
   const inspect: TitlebarItem = {
@@ -53,7 +52,7 @@ export function useCoreTitlebarItems(): Accessor<readonly TitlebarItem[]> {
       }),
   }
   const inspectable = createMemo(() => preferences.stored().inspectable === true)
-  const lockedLabel = createMemo(() => (login() === undefined ? null : lockedMessage(reachability.locked())))
+  const lockedLabel = createMemo(() => (login === undefined ? null : lockedMessage(reachability.locked())))
   const locked = createMemo((): TitlebarItem | undefined => {
     const label = lockedLabel()
     if (label === null) return undefined

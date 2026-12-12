@@ -20,7 +20,7 @@ import {Markdown} from '@conciv/ui-kit-chat'
 import type {ConcivTimings} from '../app/platform.js'
 import {createDateNow} from '@solid-primitives/date'
 import {createDebouncer} from '@tanstack/solid-pacer'
-import {useLocation, useNavigate, useRouteContext, useSearch} from '@tanstack/solid-router'
+import {useLocation, useNavigate, useSearch} from '@tanstack/solid-router'
 import {keepPreviousData, useInfiniteQuery, useQuery} from '@conciv/client'
 import {groupBy, isEqual, uniqBy} from 'es-toolkit'
 import Check from 'lucide-solid/icons/check'
@@ -30,7 +30,7 @@ import Plus from 'lucide-solid/icons/plus'
 import X from 'lucide-solid/icons/x'
 import type {SessionHit, SessionMeta} from '@conciv/protocol'
 import type {HarnessListCursor} from '@conciv/types/harness-types'
-import {useAnnounce, useAppData} from '../app/context.js'
+import {useAnnounce, useAppData, useConciv} from '../app/context.js'
 import {useHarnesses} from '../data/harness-meta.js'
 import {createResumeCopy} from './resume-copy.js'
 import {SessionPreview} from './session-preview.js'
@@ -134,7 +134,7 @@ export function SessionSelector(props: {
   triggerId?: string
 }): JSX.Element {
   const appData = useAppData()
-  const waits = useRouteContext({strict: false, select: (context) => readPickerWaits(context.timings)})
+  const waits = readPickerWaits(useConciv().platform.timings)
   const announce = useAnnounce()
   const routeSearch = useSearch({strict: false})
   const navigate = useNavigate()
@@ -144,7 +144,7 @@ export function SessionSelector(props: {
     (sessionSearch: string) =>
       void navigate({to: '.', search: (previous) => ({...previous, sessionSearch}), replace: true}),
     {
-      wait: waits().searchWaitMs,
+      wait: waits.searchWaitMs,
     },
   )
   const typed = (details: {inputValue: string; reason?: string}) => {
@@ -275,7 +275,7 @@ export function SessionSelector(props: {
     {term: search(), text: search()},
   )
   const settle = createDebouncer((value: string) => setPicker({previewed: value, open: true}), {
-    wait: waits().previewWaitMs,
+    wait: waits.previewWaitMs,
   })
   const dismissPreview = () => {
     settle.cancel()

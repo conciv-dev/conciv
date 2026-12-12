@@ -1,10 +1,14 @@
-import {createContext, useContext, type Accessor} from 'solid-js'
-import type {QueryClient, ChatSession} from '@conciv/client'
+import {createContext, onCleanup, useContext, type Accessor} from 'solid-js'
+import type {QueryClient, ChatSession, EngineConnection, EngineTrust} from '@conciv/client'
 import type {EngineClient} from '@conciv/client'
 import type {GrabProvider} from '@conciv/grab'
+import {useLog} from '@conciv/frontend-plugin-api/host'
 import type {AppData} from '../data/app-data.js'
 import type {ConcivSettings} from '../data/settings.js'
-import type {ConcivEnvironment} from '../router.js'
+import type {Platform} from './platform.js'
+import type {EngineLogin} from './engine-login.js'
+import type {ComposedPlugin} from '../runtime/plugin/root.js'
+import type {BuiltinPlugins} from '../runtime/plugin/builtins.js'
 import type {LayerStack} from '@internal/frontend-app-api/lib/layers'
 import type {LiveSessions} from './live-sessions.js'
 import type {WarmSession} from './warm-session.js'
@@ -15,28 +19,70 @@ import type {ServerBinding} from '@internal/frontend-app-api/plugin/servers'
 import type {LocalPersistence} from '@internal/frontend-app-api/persistence/storage'
 import {widgetErrors} from '@conciv/errors'
 
-export type AppContextValue = {
-  rpc: EngineClient
+type ConcivEnvironment = {rootNode: ShadowRoot | Document; document: Document}
+
+type PanelKeyStatus = 'listed' | 'unlisted' | 'pending'
+
+type PanelKeyLookup = (input: {readonly sessionId: string; readonly key: string}) => PanelKeyStatus
+
+export type PluginPanels = {
+  bind: (lookup: PanelKeyLookup) => () => void
+  status: PanelKeyLookup
+}
+
+export type ConcivContextValue = {
+  platform: Platform
   settings: ConcivSettings
+  plugins: readonly ComposedPlugin[]
+  builtins: BuiltinPlugins
+  rpc: EngineClient
+  bindActiveSession: (read: () => string | null) => void
   environment: ConcivEnvironment
+  queryClient: QueryClient
   data: AppData
+  login: EngineLogin | undefined
+  servers: boolean
+  trust: Accessor<EngineTrust | undefined>
+  connected: () => boolean
+  apiBase: () => string
+  connection: () => EngineConnection | undefined
+  connectionGeneration: () => number
+  bindApiBase: ((apiBase: string, token: string | undefined) => void) | undefined
+  localPersistence: LocalPersistence
+  pluginPanels: PluginPanels
+}
+
+export const ConcivContext = createContext<ConcivContextValue>()
+
+export function useConciv(): ConcivContextValue {
+  const value = useContext(ConcivContext)
+  if (!value) throw widgetErrors.OUTSIDE_PROVIDER({hook: 'useConciv', provider: 'ConcivProvider'})
+  return value
+}
+
+export function onCleanupLogged(release: () => void): void {
+  const log = useLog()
+  onCleanup(() => {
+    try {
+      release()
+    } catch (error) {
+      log.error({message: 'teardown step failed', action: 'widget', error})
+    }
+  })
+}
+
+export type AppContextValue = {
   liveSessions: LiveSessions
   warmSession: WarmSession
   activeSession: Accessor<string | null>
   attention: Attention
-  queryClient: QueryClient
   announce: (message: string, assertive?: boolean) => void
   layers: LayerStack
   suppressed: () => '' | undefined
-  connected: () => boolean
   arrivedFromConnect: () => boolean
   connectBind: (server: ServerBinding) => Promise<string>
-  grabProvider?: GrabProvider
-  connectionGeneration: () => number
-  apiBase: () => string
   theme: Accessor<HostTheme>
   preferences: PreferencesApi
-  localPersistence: LocalPersistence
 }
 
 export const AppContext = createContext<AppContextValue>()
@@ -48,23 +94,23 @@ function useAppScope<Selected>(hook: string, select: (app: AppContextValue) => S
 }
 
 export function useRpc(): EngineClient {
-  return useAppScope('useRpc', (app) => app.rpc)
+  return useConciv().rpc
 }
 
 export function useLocalPersistence(): LocalPersistence {
-  return useAppScope('useLocalPersistence', (app) => app.localPersistence)
+  return useConciv().localPersistence
 }
 
 export function useSettings(): ConcivSettings {
-  return useAppScope('useSettings', (app) => app.settings)
+  return useConciv().settings
 }
 
 export function useAppData(): AppData {
-  return useAppScope('useAppData', (app) => app.data)
+  return useConciv().data
 }
 
 export function useEnvironment(): ConcivEnvironment {
-  return useAppScope('useEnvironment', (app) => app.environment)
+  return useConciv().environment
 }
 
 export function useLiveSessions(): LiveSessions {
@@ -88,7 +134,7 @@ export function useAttention(): Attention {
 }
 
 export function useAppQueryClient(): QueryClient {
-  return useAppScope('useAppQueryClient', (app) => app.queryClient)
+  return useConciv().queryClient
 }
 
 export function useAnnounce(): (message: string, assertive?: boolean) => void {
@@ -104,7 +150,7 @@ export function useSuppressed(): () => '' | undefined {
 }
 
 export function useConnected(): () => boolean {
-  return useAppScope('useConnected', (app) => app.connected)
+  return useConciv().connected
 }
 
 export function useArrivedFromConnect(): () => boolean {
@@ -116,15 +162,15 @@ export function useConnectBinding(): {bind: (server: ServerBinding) => Promise<s
 }
 
 export function useGrabProvider(): GrabProvider | undefined {
-  return useAppScope('useGrabProvider', (app) => app.grabProvider)
+  return useConciv().platform.grabProvider
 }
 
 export function useConnectionGeneration(): () => number {
-  return useAppScope('useConnectionGeneration', (app) => app.connectionGeneration)
+  return useConciv().connectionGeneration
 }
 
 export function useApiBase(): () => string {
-  return useAppScope('useApiBase', (app) => app.apiBase)
+  return useConciv().apiBase
 }
 
 export function useHostTheme(): Accessor<HostTheme> {

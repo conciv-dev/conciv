@@ -20,7 +20,7 @@ import {BrowserTabUrl} from '@conciv/frontend-plugin-api/page'
 import {openBrowserTab} from '../browser-tab/open-browser-tab'
 import type {StandardSchemaV1} from '@standard-schema/spec'
 import {createORPCClient} from '@orpc/client'
-import {useMatch, useParams, useRouteContext, useRouter, useRouterState, useSearch} from '@tanstack/solid-router'
+import {useMatch, useParams, useRouter, useRouterState, useSearch} from '@tanstack/solid-router'
 import {formatForDisplay} from '@tanstack/solid-hotkeys'
 import {useQuery} from '@conciv/client'
 import type {EngineClient} from '@conciv/client'
@@ -53,6 +53,7 @@ import {
   useAppData,
   useAttention,
   useAppQueryClient,
+  useConciv,
   useConnected,
   useGrabProvider,
   useHostTheme,
@@ -170,8 +171,8 @@ export function createHostApis() {
     },
   )
 
-  const connection = useRouteContext({strict: false, select: (context) => context.connection})
-  const engineVersion = useQuery(() => engineVersionQueryOptions(apiBase(), connection()?.(), connected()))
+  const {connection} = useConciv()
+  const engineVersion = useQuery(() => engineVersionQueryOptions(apiBase(), connection(), connected()))
   const engineStream = from<ClientConnectionStatus>((set) => {
     set(client.connection.status())
     return client.connection.on(set)
@@ -540,7 +541,7 @@ export function createPluginAttachment(apis: HostApis) {
   })
 
   const browserTab = Object.freeze({
-    id: router.options.context.platform.browserTab ?? BrowserTabId.parse(`tab_${crypto.randomUUID()}`),
+    id: useConciv().platform.browserTab ?? BrowserTabId.parse(`tab_${crypto.randomUUID()}`),
     connectionId: crypto.randomUUID(),
   })
   const notices = useNotices()

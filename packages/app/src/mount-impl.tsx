@@ -6,7 +6,7 @@ import {Effect, Exit, Scope} from 'effect'
 import {widgetErrors} from '@conciv/errors'
 import {WidgetId} from '@conciv/protocol/schema/browser-tab'
 import {
-  ConcivApp,
+  ConcivProvider,
   WIDGET_LAYER,
   claimBrowserTab,
   createBrowserEngine,
@@ -191,31 +191,34 @@ export function mountImpl(el: HTMLElement, init: ConcivInit): () => void {
     const tabScope = Effect.runSync(Scope.make())
     onCleanup(() => Effect.runFork(Scope.close(tabScope, Exit.void)))
     const [claim] = createResource(() => Effect.runPromise(claimWidgetTab(init.id).pipe(Scope.provide(tabScope))))
+    const [shell] = createResource(() => import('@internal/frontend-defaults/shell'))
     return (
-      <Show when={claim.state === 'ready'}>
-        {(_answered) => {
+      <Show when={claim.state === 'ready' && shell()}>
+        {(loaded) => {
+          const {Shell} = loaded()
           const claimed = claim()
+          const navigation: Platform['navigation'] = servers
+            ? {history: createMemoryHistory({initialEntries: [connectPath(settings)]})}
+            : {widget: init.id, persist: claimed?.persist === true}
           const app = (
-            <ConcivApp
-              platform={{
-                engine: engine.engine,
-                connect: engine.connect,
-                navigation: servers
-                  ? {history: createMemoryHistory({initialEntries: [connectPath(settings)]})}
-                  : {widget: init.id, persist: claimed?.persist === true},
-                browserTab: claimed?.tab,
-                root,
-                settings,
-                plugins: init.plugins,
-                builtins,
-                grabProvider: init.grabProvider,
-                loginCode: init.loginCode,
-                logRedact: init.logRedact,
-                host: el,
-                timings: init.timings,
-                draftStore: openBrowserDraftStore,
-              }}
-            />
+            <ConcivProvider
+              engine={engine.engine}
+              connect={engine.connect}
+              navigation={navigation}
+              browserTab={claimed?.tab}
+              root={root}
+              settings={settings}
+              plugins={init.plugins}
+              builtins={builtins}
+              grabProvider={init.grabProvider}
+              loginCode={init.loginCode}
+              logRedact={init.logRedact}
+              host={el}
+              timings={init.timings}
+              draftStore={openBrowserDraftStore}
+            >
+              <Shell />
+            </ConcivProvider>
           )
           window.__TSR_ROUTER__ = hostRouter
           return app

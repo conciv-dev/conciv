@@ -10,7 +10,7 @@ import type {EngineConnectionTimings} from '@conciv/client'
 import type {Plugin, PluginOptions} from '@conciv/frontend-plugin-api'
 import type {Entry} from '@conciv/frontend-plugin-api/host'
 import {
-  ConcivApp,
+  ConcivProvider,
   createBrowserEngine,
   createDraftStore,
   WIDGET_LAYER,
@@ -18,6 +18,7 @@ import {
   type Platform,
   type PlatformEngine,
 } from '../../src/frontend-defaults.js'
+import {Shell} from '../../src/router.js'
 
 const TIMINGS: NonNullable<Platform['timings']> = {
   engine: {offlineGraceMs: 10},
@@ -170,7 +171,14 @@ export async function mountShell(options: MountShellOptions): Promise<HTMLElemen
   document.body.append(container)
   onTestFinished(() => container.remove())
   const ready = new Promise((resolve) => container.addEventListener(CONNECTION_CHANGED_EVENT, resolve, {once: true}))
-  render(() => <ConcivApp platform={platform} />, {container})
+  render(
+    () => (
+      <ConcivProvider {...platform}>
+        <Shell />
+      </ConcivProvider>
+    ),
+    {container},
+  )
   await ready
   return container
 }

@@ -7,7 +7,8 @@ import type {Plugin} from '@conciv/frontend-plugin-api'
 import {WidgetDrive} from '@conciv/protocol/simulation'
 import {builtins as pageBuiltins} from '@internal/plugin-page/builtins'
 import {builtins as terminalBuiltins} from '@internal/plugin-terminal/builtins'
-import {ConcivApp, type BuiltinPlugins, type ComposedPlugin, type Platform} from '@internal/frontend-defaults'
+import {ConcivProvider, type BuiltinPlugins, type ComposedPlugin, type Platform} from '@internal/frontend-defaults'
+import {Shell} from '@internal/frontend-defaults/shell'
 import shell from '@internal/frontend-defaults/package.json' with {type: 'json'}
 import {playgroundScripts} from '../src/playground/playground-scripts'
 import type {PlaygroundPluginId, PlaygroundScript} from '../src/playground/script'
@@ -139,7 +140,16 @@ export const startPlayground: StartPlayground = (options) => {
     .then(() => options.onReady?.())
     .catch(reportError)
   const hostRouter = window.__TSR_ROUTER__
-  const dispose = render(() => createComponent(ConcivApp, {platform}), container)
+  const dispose = render(
+    () =>
+      createComponent(ConcivProvider, {
+        ...platform,
+        get children() {
+          return createComponent(Shell, {})
+        },
+      }),
+    container,
+  )
   window.__TSR_ROUTER__ = hostRouter
   return {
     stop: () => {
