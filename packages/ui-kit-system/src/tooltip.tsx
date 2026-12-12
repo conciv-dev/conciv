@@ -36,20 +36,7 @@ type MemberProps = {provider: TooltipProviderValue; rootProps: TooltipRootProps}
 
 type TriggerScope = MemberScope & {api: TooltipApi; shown: TooltipTrigger | undefined; value: string | undefined}
 
-const TEXT = 'flex shrink-0 items-center w-max max-w-56 text-center'
-
-const EMPTY_HANDLER_SLOTS = {
-  onClick: undefined,
-  onFocusIn: undefined,
-  onFocusOut: undefined,
-  onPointerDown: undefined,
-  onPointerMove: undefined,
-  onPointerOver: undefined,
-  onPointerLeave: undefined,
-  onPointerCancel: undefined,
-  onContextMenu: undefined,
-  onTouchEnd: undefined,
-} satisfies Partial<Record<keyof ZagTriggerProps, undefined>>
+const CONTENT_ROW = 'flex shrink-0 items-center w-max max-w-56 text-center'
 
 const MemberContext = createContext<MemberScope>()
 
@@ -104,7 +91,9 @@ function scopeApi(scope: MemberScope): TooltipApi {
       if (open) provider.machine.show.member(key)
       else if (ownTrigger !== undefined) api.setOpen(false)
     },
-    setTriggerValue: (value) => api.setTriggerValue(value === null ? null : encodeTrigger({key, value})),
+    setTriggerValue: (value) => {
+      if (shown !== undefined && value !== null) provider.machine.show.trigger({key, value})
+    },
     getTriggerProps: (trigger) => scopeTriggerProps({...scope, api, shown, value: trigger?.value}),
   }
 }
@@ -120,9 +109,14 @@ function scopeTriggerProps(scope: TriggerScope): ZagTriggerProps {
     'data-state': isShownHere ? 'open' : 'closed',
     'data-expanded': dataAttr(isShownHere),
   }
+  const triggerProps = mergeProps(ownProps, provider.gestures.handlersFor({key, value: scope.value}))
   const member = provider.machine.members.find(key)
-  if (member === undefined || member.props.disabled) return {...ownProps, ...EMPTY_HANDLER_SLOTS}
-  return mergeProps(ownProps, provider.gestures.handlersFor({key, value: scope.value}))
+  return member === undefined || member.props.disabled ? withHandlersEmptied(triggerProps) : triggerProps
+}
+
+function withHandlersEmptied(props: ZagTriggerProps): ZagTriggerProps {
+  const handlerKeys = Object.keys(props).filter((name) => /^on[A-Z]/.test(name))
+  return {...props, ...Object.fromEntries(handlerKeys.map((name) => [name, undefined]))}
 }
 
 function useMember(): MemberScope {
@@ -154,7 +148,7 @@ function Content(props: ComponentProps<typeof Ark.Content>): JSX.Element {
     <Show when={member.provider.layer(member.key)}>
       {(mount) => (
         <Portal mount={mount()}>
-          <ark.div {...rest} class={cx(TEXT, local.class)}>
+          <ark.div {...rest} class={cx(CONTENT_ROW, local.class)}>
             <CapText>{local.children}</CapText>
           </ark.div>
         </Portal>

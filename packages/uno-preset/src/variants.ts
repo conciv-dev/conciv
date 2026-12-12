@@ -82,6 +82,7 @@ export const dataStates = {
   dragging: 'dragging',
   recording: 'recording',
   shown: 'shown',
+  placed: 'placed',
   hover: 'hover',
   scrolling: 'scrolling',
   overlap: 'overlap',

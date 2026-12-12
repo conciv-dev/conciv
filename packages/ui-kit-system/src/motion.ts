@@ -9,7 +9,7 @@ export type SpringConfig = {stiffness: number; damping: number; mass: number}
 
 export type PlacementSide = 'top' | 'bottom' | 'left' | 'right'
 
-export type Offset = {x: number; y: number}
+export type Point = {x: number; y: number}
 
 export type FrameTick = 'next-frame' | 'done'
 
@@ -25,7 +25,7 @@ const POP_SCALE = 0.94
 const POP_BLUR = 4
 const POP_RISE = 4
 const SHOWN_POP: Keyframe = {opacity: 1, scale: '1', translate: '0px 0px', filter: 'blur(0px)'}
-const TOWARD_TRIGGER: Record<PlacementSide, Offset> = {
+const TOWARD_TRIGGER: Record<PlacementSide, Point> = {
   top: {x: 0, y: 1},
   bottom: {x: 0, y: -1},
   left: {x: 1, y: 0},

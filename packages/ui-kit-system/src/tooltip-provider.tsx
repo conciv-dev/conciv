@@ -97,26 +97,6 @@ export function TooltipProvider(props: TooltipProviderProps): JSX.Element {
   )
 }
 
-function tiltBox(stage: Stage, seconds: number): FrameTick {
-  const {positioner, box} = stage.parts
-  if (positioner === null || box === null) return restBox(stage)
-  const side = sideFromPlacement(box.dataset.side)
-  const position = readGlideOffset({positioner, side})
-  const isGliding = positioner.getAnimations().length > 0
-  const speed = isGliding && stage.lean.position !== undefined ? (position - stage.lean.position) / seconds : 0
-  stage.lean.spring = leanStep({spring: stage.lean.spring, speed, seconds})
-  stage.lean.position = position
-  if (!isGliding && isLeanSettled(stage.lean.spring)) return restBox(stage)
-  box.style.setProperty('--tooltip-lean', leanRotation({spring: stage.lean.spring, lean: stage.motion.lean, side}))
-  return 'next-frame'
-}
-
-function restBox(stage: Stage): FrameTick {
-  stage.lean = {spring: RESTING, position: undefined}
-  stage.parts.box?.style.removeProperty('--tooltip-lean')
-  return 'done'
-}
-
 function activeLayer(stage: Stage): HTMLElement | undefined {
   const key = stage.machine.active.trigger()?.key
   return key === undefined ? undefined : stage.parts.layers[key]
@@ -132,7 +112,7 @@ function OneTooltip(props: {stage: Stage}): JSX.Element {
   const {machine, motion} = stage
   const leanLoop = createFrameLoop((seconds) => tiltBox(stage, seconds))
   const layerKeys = createMemo(() => readLayerKeys(machine))
-  const arming = createMemo(() => (motion.fuse ? machine.arming() : undefined), undefined, {equals: isSameArmedTrigger})
+  const arming = createMemo(() => (motion.fuse ? machine.arming() : null), null, {equals: isSameArmedTrigger})
   return (
     <>
       <Ark.RootProvider value={machine.api} lazyMount unmountOnExit>
@@ -163,7 +143,7 @@ function readLayerKeys(machine: TooltipMachine): string[] {
   return [leaving, active].filter((key) => key !== undefined && key !== null)
 }
 
-function isSameArmedTrigger(previous: TooltipArming | undefined, next: TooltipArming | undefined): boolean {
+function isSameArmedTrigger(previous: TooltipArming | null, next: TooltipArming | null): boolean {
   return previous?.element === next?.element
 }
 
@@ -177,6 +157,26 @@ function startLean({stage, loop, event}: LeanStart): void {
   if (stage.motion.lean === 0 || !isOwnTransform(event)) return
   stage.lean.position = undefined
   loop.start()
+}
+
+function tiltBox(stage: Stage, seconds: number): FrameTick {
+  const {positioner, box} = stage.parts
+  if (positioner === null || box === null) return restBox(stage)
+  const side = sideFromPlacement(box.dataset.side)
+  const position = readGlideOffset({positioner, side})
+  const isGliding = positioner.getAnimations().length > 0
+  const speed = isGliding && stage.lean.position !== undefined ? (position - stage.lean.position) / seconds : 0
+  stage.lean.spring = leanStep({spring: stage.lean.spring, speed, seconds})
+  stage.lean.position = position
+  if (!isGliding && isLeanSettled(stage.lean.spring)) return restBox(stage)
+  box.style.setProperty('--tooltip-lean', leanRotation({spring: stage.lean.spring, lean: stage.motion.lean, side}))
+  return 'next-frame'
+}
+
+function restBox(stage: Stage): FrameTick {
+  stage.lean = {spring: RESTING, position: undefined}
+  stage.parts.box?.style.removeProperty('--tooltip-lean')
+  return 'done'
 }
 
 function settleGlide(stage: Stage, event: PositionerTransition): void {
@@ -214,7 +214,7 @@ function enterLayer(stage: Stage, layer: {key: string; element: HTMLElement}): v
 
 function swapLayers(stage: Stage, entering: HTMLElement): void {
   const glide = stage.machine.glide.current()
-  if (glide === undefined || glide.leavingKey === null) return
+  if (glide === null || glide.leavingKey === null) return
   const {leavingKey, travel} = glide
   const endSwap = () => stage.machine.glide.endSwap(leavingKey)
   const leaving = stage.parts.layers[leavingKey]
@@ -245,5 +245,9 @@ function Fuse(props: {arming: TooltipArming}): JSX.Element {
 function placeFuse(options: {fuse: HTMLElement; arming: TooltipArming}): void {
   const {fuse, arming} = options
   const placement = {placement: arming.side, strategy: 'fixed', gutter: FUSE_GAP, defer: true} as const
-  onCleanup(getPlacement(arming.element, fuse, placement))
+  onCleanup(getPlacement(arming.element, fuse, {...placement, onComplete: () => markPlaced(fuse)}))
+}
+
+function markPlaced(fuse: HTMLElement): void {
+  fuse.dataset.placed = ''
 }

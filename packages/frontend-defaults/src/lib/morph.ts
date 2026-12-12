@@ -1,5 +1,5 @@
 import {clamp} from 'es-toolkit'
-import {prefersReducedMotion, springEasing} from '@conciv/ui-kit-system'
+import {prefersReducedMotion, springEasing, type Point} from '@conciv/ui-kit-system'
 import type {PartBox} from '../shell/launcher/boxes.js'
 import type {Box} from '../shell/launcher/layout.js'
 
@@ -14,7 +14,6 @@ export type MorphPart = {
   to: PartBox
 }
 type Travel = {from: Box; to: Box; layout: Box; reveal: boolean}
-type Point = {x: number; y: number}
 
 const MORPH_ID = 'conciv-morph'
 const DURATION_TOKEN = '--chat-duration-slow'

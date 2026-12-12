@@ -4,8 +4,8 @@ import {
   readChatEase,
   springEasing,
   springStep,
-  type Offset,
   type PlacementSide,
+  type Point,
   type Spring,
 } from './motion.js'
 import {resolveView} from './realm.js'
@@ -16,12 +16,13 @@ export type SwapTravel = {direction: TravelDirection; orientation: Orientation}
 
 type TravelDirection = -1 | 0 | 1
 
+type SwapEdge = 'ahead' | 'behind'
+
 const SWAP_DURATION = 140
 const SWAP_SHIFT = 10
 const SWAP_BLUR = 3
 const SHOWN_SWAP: Keyframe = {opacity: 1, translate: '0px 0px', filter: 'blur(0px)'}
 const STILL: SwapTravel = {direction: 0, orientation: 'horizontal'}
-const REVERSED: Record<TravelDirection, TravelDirection> = {'-1': 1, '0': 0, '1': -1}
 const GLIDE_BOUNCE = 0.1
 const FULL_LEAN_SPEED = 1200
 const LEAN_SPRING = {stiffness: 260, damping: 22, mass: 0.4}
@@ -36,7 +37,7 @@ export function swapTravel(options: {from: Element | null; to: Element | null}):
   return {direction: directionBetween(from.x, to.x), orientation: 'horizontal'}
 }
 
-function centre(element: Element): Offset {
+function centre(element: Element): Point {
   const rect = element.getBoundingClientRect()
   return {x: rect.left + rect.width / 2, y: rect.top + rect.height / 2}
 }
@@ -49,22 +50,22 @@ function directionBetween(from: number, to: number): TravelDirection {
 
 export function swapIn(options: {element: HTMLElement; travel: SwapTravel}): void {
   const {element, travel} = options
-  element.animate([hiddenSwap(travel), SHOWN_SWAP], {duration: SWAP_DURATION, easing: readChatEase(element)})
+  element.animate([hiddenSwap(travel, 'ahead'), SHOWN_SWAP], {duration: SWAP_DURATION, easing: readChatEase(element)})
 }
 
 export function swapOut(options: {element: HTMLElement; travel: SwapTravel}): Animation {
   const {element, travel} = options
-  const away = {...travel, direction: REVERSED[travel.direction]}
   element.getAnimations().forEach((animation) => animation.cancel())
-  return element.animate([SHOWN_SWAP, hiddenSwap(away)], {
+  return element.animate([SHOWN_SWAP, hiddenSwap(travel, 'behind')], {
     duration: SWAP_DURATION,
     easing: readChatEase(element),
     fill: 'forwards',
   })
 }
 
-function hiddenSwap(travel: SwapTravel): Keyframe {
-  const distance = SWAP_SHIFT * travel.direction
+function hiddenSwap(travel: SwapTravel, edge: SwapEdge): Keyframe {
+  const shift = edge === 'ahead' ? SWAP_SHIFT : -SWAP_SHIFT
+  const distance = shift * travel.direction
   const translate = travel.orientation === 'vertical' ? `0px ${distance}px` : `${distance}px 0px`
   return {opacity: 0, translate, filter: `blur(${SWAP_BLUR}px)`}
 }

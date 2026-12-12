@@ -1,3 +1,4 @@
+import {createEventListenerMap} from '@solid-primitives/event-listener'
 import {cx} from 'class-variance-authority'
 import type {JSX} from 'solid-js'
 import {createStore} from 'solid-js/store'
@@ -11,7 +12,11 @@ export type TruncatedTextProps = {
   children?: JSX.Element
 }
 
-export type ClipCheck = {ref: (element: HTMLElement) => void; isClipped: () => boolean; measure: () => void}
+export type ClipCheck = {
+  trigger: (element: HTMLElement) => void
+  text: (element: HTMLElement) => void
+  isClipped: () => boolean
+}
 
 const ROUNDING_SLACK = 1
 
@@ -21,13 +26,7 @@ export function TruncatedText(props: TruncatedTextProps): JSX.Element {
     <Tooltip.Root disabled={!clip.isClipped()} positioning={{placement: props.side ?? 'top'}}>
       <Tooltip.Trigger
         asChild={(triggerProps) => (
-          <span
-            {...triggerProps()}
-            ref={clip.ref}
-            class={cx('truncate', props.class)}
-            on:pointerover={clip.measure}
-            onFocus={clip.measure}
-          >
+          <span {...triggerProps()} ref={clip.trigger} class={cx('truncate', props.class)}>
             {props.children ?? props.text}
           </span>
         )}
@@ -39,13 +38,16 @@ export function TruncatedText(props: TruncatedTextProps): JSX.Element {
 
 export function createClipCheck(): ClipCheck {
   const [clip, setClip] = createStore({isClipped: false})
-  const measured: {element?: HTMLElement} = {}
+  const measured: {text?: HTMLElement} = {}
   return {
-    ref: (element) => {
-      measured.element = element
+    trigger: (element) => {
+      const measure = () => setClip('isClipped', isOverflowing(measured.text ?? element))
+      createEventListenerMap(element, {pointerover: measure, focus: measure})
+    },
+    text: (element) => {
+      measured.text = element
     },
     isClipped: () => clip.isClipped,
-    measure: () => setClip('isClipped', measured.element !== undefined && isOverflowing(measured.element)),
   }
 }
 

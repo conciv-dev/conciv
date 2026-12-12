@@ -1,10 +1,12 @@
 import {cva} from 'class-variance-authority'
 import {Show, splitProps, type JSX} from 'solid-js'
-import {createClipCheck, Tooltip, type ClipCheck} from '@conciv/ui-kit-system'
+import {createClipCheck, Tooltip} from '@conciv/ui-kit-system'
 
 type ChipKind = 'field' | 'pill'
 
 type ChipText = {kind: ChipKind; name: string | undefined; value: string; valueRef: (node: HTMLElement) => void}
+
+type ChipTooltipTextProps = {isValueClipped: boolean; value: string; tooltip: string | undefined}
 
 type ChipProps = {
   name?: string
@@ -71,7 +73,7 @@ export function Chip(props: ChipProps): JSX.Element {
   const [local] = splitProps(props, ['name', 'value', 'kind', 'tone', 'compact', 'tooltip', 'class'])
   const clip = createClipCheck()
   const kind = (): ChipKind => local.kind ?? 'field'
-  const text = (): ChipText => ({kind: kind(), name: local.name, value: local.value, valueRef: clip.ref})
+  const text = (): ChipText => ({kind: kind(), name: local.name, value: local.value, valueRef: clip.text})
   const chipClass = (): string =>
     `${chip({kind: kind(), tone: local.tone ?? 'neutral', compact: local.compact ?? false})} ${local.class ?? ''}`
   return (
@@ -81,7 +83,7 @@ export function Chip(props: ChipProps): JSX.Element {
         fallback={
           <Tooltip.Trigger
             asChild={(triggerProps) => (
-              <div {...triggerProps()} class={chipClass()} on:pointerover={clip.measure} onFocus={clip.measure}>
+              <div {...triggerProps()} ref={clip.trigger} class={chipClass()}>
                 {termContent(text())}
               </div>
             )}
@@ -89,12 +91,12 @@ export function Chip(props: ChipProps): JSX.Element {
         }
       >
         <div class="contents">
-          <Tooltip.Trigger type="button" class={chipClass()} on:pointerover={clip.measure} onFocus={clip.measure}>
+          <Tooltip.Trigger type="button" ref={clip.trigger} class={chipClass()}>
             {buttonContent(text())}
           </Tooltip.Trigger>
         </div>
       </Show>
-      <ChipTooltipText clip={clip} value={local.value} tooltip={local.tooltip} />
+      <ChipTooltipText isValueClipped={clip.isClipped()} value={local.value} tooltip={local.tooltip} />
     </Tooltip.Root>
   )
 }
@@ -131,10 +133,10 @@ function pillValue(text: ChipText): JSX.Element {
   )
 }
 
-function ChipTooltipText(props: {clip: ClipCheck; value: string; tooltip: string | undefined}): JSX.Element {
+function ChipTooltipText(props: ChipTooltipTextProps): JSX.Element {
   return (
     <Tooltip.Content class="wrap-anywhere">
-      <Show when={props.clip.isClipped()}>
+      <Show when={props.isValueClipped}>
         <span class="text-cap-box block">{props.value}</span>
       </Show>
       <Show when={props.tooltip}>{(tooltip) => <span class="text-cap-box block">{tooltip()}</span>}</Show>

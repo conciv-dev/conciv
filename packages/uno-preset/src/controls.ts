@@ -78,7 +78,8 @@ export const controls = {
   'tooltip-size': 'box-content w-[var(--tooltip-width)] h-[var(--tooltip-height)]',
   'tooltip-lean': '[rotate:var(--tooltip-lean)]',
   'tooltip-fuse': [
-    'fixed top-0 left-0 [transform:translate3d(var(--x,0),var(--y,-100vh),0)] w-[var(--reference-width)] h-0.5 px-1',
+    'fixed top-0 left-0 invisible data-placed:visible [transform:translate3d(var(--x),var(--y),0)]',
+    'w-[var(--reference-width)] h-0.5 px-1',
     'data-vertical:(w-0.5 h-[var(--reference-height)] px-0 py-1)',
     '*:(block size-full rounded-full bg-primary origin-top-left)',
   ],
