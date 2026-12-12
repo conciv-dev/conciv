@@ -1,5 +1,4 @@
 import {z} from 'zod'
-import {keyBy, mapValues} from 'es-toolkit'
 import {
   GrabId,
   Operations,
@@ -35,22 +34,6 @@ export const PageChangeEntrySchema = z.object({
 export type PageChangeEntry = z.infer<typeof PageChangeEntrySchema>
 
 export type PageCommand = Omit<Command, 'action'> & {readonly action: Action}
-
-type CliEntry = {
-  readonly asks: ((input: unknown) => AskedPermission) | undefined
-}
-
-type AskedPermission = {readonly action: string; readonly resources: readonly string[]}
-
-export const CliTools: Readonly<Record<string, CliEntry>> = mapValues(
-  keyBy(Operations, (entry) => entry.name),
-  (entry): CliEntry => ({
-    asks:
-      entry.name === 'eval'
-        ? (input: unknown): AskedPermission => ({action: 'page_eval', resources: [entry.input.parse(input).code]})
-        : undefined,
-  }),
-)
 
 type NamedOperation<Name extends Method> = Extract<Operation, {readonly name: Name}>
 

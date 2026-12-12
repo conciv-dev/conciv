@@ -26,7 +26,7 @@ describe('the page plugin in the widget', () => {
     }) => {
       performance.clearResourceTimings()
       const user = userEvent.setup()
-      const engine = await openPage(createEngine, {config: {logLevel: 'debug', permission: {page_eval: 'allow'}}})
+      const engine = await openPage(createEngine, {config: {logLevel: 'debug'}})
       const rpc = widgetClient(engine)
       render(() => (
         <main>
