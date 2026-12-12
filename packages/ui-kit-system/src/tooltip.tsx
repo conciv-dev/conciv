@@ -149,7 +149,7 @@ function Content(props: ComponentProps<typeof Ark.Content>): JSX.Element {
   const [local, rest] = splitProps(props, ['class', 'children'])
   const member = useMember()
   return (
-    <Show when={member.provider.activeBox(member.key)}>
+    <Show when={member.provider.layer(member.key)}>
       {(mount) => (
         <Portal mount={mount()}>
           <ark.div {...rest} class={cx(TEXT, local.class)}>

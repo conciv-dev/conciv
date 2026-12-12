@@ -121,7 +121,7 @@ const FORMAT = [
   {name: 'Italic', tip: 'Italic text'},
 ]
 
-type OneTooltipDemo = {log: string[]; pinned: boolean; dismissable: boolean}
+type OneTooltipDemo = {log: string[]; pinned: boolean; dismissable: boolean; copied: boolean}
 
 function SimpleTooltip(props: {name: string; tip: string; onOpenChange?: (details: {open: boolean}) => void}) {
   return (
@@ -135,7 +135,7 @@ function SimpleTooltip(props: {name: string; tip: string; onOpenChange?: (detail
 }
 
 function OneTooltipDemo(): JSX.Element {
-  const [demo, setDemo] = createStore<OneTooltipDemo>({log: [], pinned: false, dismissable: true})
+  const [demo, setDemo] = createStore<OneTooltipDemo>({log: [], pinned: false, dismissable: true, copied: false})
   const record = (name: string) => (details: {open: boolean}) =>
     setDemo('log', (log) => [...log, `${name} ${details.open ? 'opened' : 'closed'}`])
   return (
@@ -171,6 +171,14 @@ function OneTooltipDemo(): JSX.Element {
               </Tooltip.Positioner>
             </Tooltip.Root>
           </Show>
+          <Tooltip.Root closeOnClick={false}>
+            <Tooltip.Trigger class={TRIGGER} onClick={() => setDemo('copied', true)}>
+              Link
+            </Tooltip.Trigger>
+            <Tooltip.Positioner>
+              <Tooltip.Content>{demo.copied ? 'Copied' : 'Copy link'}</Tooltip.Content>
+            </Tooltip.Positioner>
+          </Tooltip.Root>
         </div>
         <Tooltip.Provider warmWindow={0}>
           <div role="toolbar" aria-label="Format" class="flex gap-2">
@@ -270,5 +278,43 @@ export const OneTooltip: Story = {
     await waitFor(() => expect(top(button('Row'))).toBeLessThan(row))
     await waitFor(() => expect(gap()).toBeCloseTo(attached, 0))
     await shows('Follows its row')
+
+    await userEvent.hover(button('Copy'))
+    await expect(page.getByRole('tooltip')).toHaveTextContent('Copy the selection')
+    await expect(page.getAllByRole('tooltip')).toHaveLength(1)
+    await userEvent.hover(button('Paste'))
+    await expect(page.getByRole('tooltip')).toHaveTextContent('Paste the clipboard')
+    await expect(page.getAllByRole('tooltip')).toHaveLength(1)
+    await waitFor(() => expect(page.getByRole('tooltip')).not.toHaveTextContent('Copy the selection'))
+    await expect(button('Paste')).toHaveAccessibleDescription('Paste the clipboard')
+
+    await userEvent.hover(button('Link'))
+    await shows('Copy link')
+    await userEvent.click(button('Link'))
+    await shows('Copied')
+    await expect(button('Link')).toHaveAccessibleDescription('Copied')
+  },
+}
+
+export const LeanAndFuse: Story = {
+  render: () => (
+    <EnvironmentProvider>
+      <Tooltip.Provider lean={6} fuse>
+        <div role="toolbar" aria-label="Edit" class="pt-12 flex gap-2">
+          <For each={EDIT}>{(item) => <SimpleTooltip {...item} />}</For>
+        </div>
+      </Tooltip.Provider>
+    </EnvironmentProvider>
+  ),
+  play: async ({canvasElement}) => {
+    const c = within(canvasElement)
+    const page = within(canvasElement.ownerDocument.body)
+
+    await userEvent.hover(c.getByRole('button', {name: 'Copy'}))
+    await waitFor(() => expect(page.getByRole('tooltip')).toHaveTextContent('Copy the selection'))
+    await userEvent.hover(c.getByRole('button', {name: 'Cut'}))
+    await expect(page.getByRole('tooltip')).toHaveTextContent('Cut the selection')
+    await expect(page.getAllByRole('tooltip')).toHaveLength(1)
+    await waitFor(() => expect(page.getByRole('tooltip')).not.toHaveTextContent('Copy the selection'))
   },
 }

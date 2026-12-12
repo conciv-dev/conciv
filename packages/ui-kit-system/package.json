@@ -89,6 +89,7 @@
     "@zag-js/password-input": "1.47.0",
     "@zag-js/pin-input": "1.47.0",
     "@zag-js/popover": "1.47.0",
+    "@zag-js/popper": "1.47.0",
     "@zag-js/radio-group": "1.47.0",
     "@zag-js/select": "1.47.0",
     "@zag-js/slider": "1.47.0",

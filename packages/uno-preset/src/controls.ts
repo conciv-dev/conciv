@@ -63,6 +63,12 @@ export const controls = {
   'kbd-face': 'color-muted bg-active [box-shadow:inset_0_-1px_0_var(--chat-fill-strong)]',
   'shadow-tooltip': 'shadow-sm',
   'tooltip-arrow': '[--arrow-size:8px] [--arrow-background:var(--chat-surface)] *:rounded-xs',
+  'tooltip-glide':
+    '[transition:transform_320ms_var(--tooltip-glide-ease)] [&_[data-part=content]]:[transition:width_320ms_var(--tooltip-glide-ease),height_320ms_var(--tooltip-glide-ease)] [&_[data-part=arrow]]:[transition:left_320ms_var(--tooltip-glide-ease),top_320ms_var(--tooltip-glide-ease)]',
+  'tooltip-size': 'box-content w-[var(--tooltip-width)] h-[var(--tooltip-height)]',
+  'tooltip-lean': '[rotate:var(--tooltip-lean)]',
+  'tooltip-fuse':
+    'fixed top-0 left-0 [transform:translate3d(var(--x,0),var(--y,-100vh),0)] w-[var(--reference-width)] h-0.5 px-1 data-[side=left]:w-0.5 data-[side=left]:h-[var(--reference-height)] data-[side=left]:px-0 data-[side=left]:py-1 data-[side=right]:w-0.5 data-[side=right]:h-[var(--reference-height)] data-[side=right]:px-0 data-[side=right]:py-1 *:block *:size-full *:rounded-full *:bg-primary *:origin-left data-[side=left]:*:origin-top data-[side=right]:*:origin-top',
   'origin-trigger': 'origin-[var(--transform-origin)]',
   'max-w-viewport': 'max-w-[calc(100vw-2rem)]',
   'max-h-viewport': 'max-h-[calc(100dvh-2rem)]',
