@@ -16,13 +16,13 @@ export const rules: Rule[] = [
   ['ps-inset', {'padding-inline-start': INSET}],
   ['ps-trace-gutter', {'padding-inline-start': 'var(--chat-trace-gutter)'}],
   [
-    /^pad-optical-(\d+(?:\.\d+)?)$/,
-    ([, step]) => ({
+    /^pad-optical-(\d+(?:\.\d+)?)(?:\/(\d+(?:\.\d+)?))?$/,
+    ([, step, gap]) => ({
       '--optical-py': `calc(${EM_STEP} * ${step})`,
       '--optical-px': `calc(var(--optical-py) + ${LINE_SLACK})`,
       'padding-block': 'var(--optical-py)',
       'padding-inline': 'var(--optical-px)',
-      gap: 'var(--optical-px)',
+      gap: gap === undefined ? 'var(--optical-px)' : `calc(var(--spacing) * ${gap})`,
     }),
   ],
   [

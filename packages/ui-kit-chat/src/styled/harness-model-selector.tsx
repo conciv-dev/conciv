@@ -44,7 +44,7 @@ import {
 } from '../primitives/model-selector/model-menu.js'
 import {WORD_IN} from './classes.js'
 
-const PILL = 'text-xs font-sans leading-4 pad-optical-1 max-w-42 min-w-0 shrink gap-1.5 rounded-pill'
+const PILL = 'text-xs font-sans leading-4 pad-optical-1/1.5 max-w-42 min-w-0 shrink rounded-pill'
 
 const MODELS_UNAVAILABLE = 'Couldn’t load models'
 const MODELS_LOADING = 'Loading models'
@@ -104,7 +104,7 @@ const GROUP_TRIGGER =
   'group flex w-full items-center pad-optical-2 text-sm rounded-sm border-none bg-transparent text-start cursor-pointer select-none focus-ring trans-colors hover:bg-hover'
 const GROUP_CHEVRON =
   'icon-line block color-faint transition-transform duration-200 ease-expo group-data-open:rotate-90 motion-reduce:transition-none'
-const RETRY = 'w-full gap-1.5 pad-optical-2 rounded-sm text-sm color-base hover:bg-hover'
+const RETRY = 'w-full pad-optical-2/1.5 rounded-sm text-sm color-base hover:bg-hover'
 const RETRY_TEXT = 'text-cap-box flex-1 min-w-0 truncate text-start'
 const MESSAGE = 'py-2 px-2.5 text-xs color-muted'
 const ROW_BODY = 'flex flex-col flex-1 min-w-0'

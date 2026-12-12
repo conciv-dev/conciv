@@ -106,7 +106,7 @@ function FailureCard(props: {
 }): JSX.Element {
   const location = () => failureLocation(props.error, relativePath(props.error.file, props.directory))
   return (
-    <li class="pad-optical-2.25 text-xs rounded-lg bg-error-soft flex flex-col gap-2">
+    <li class="pad-optical-2.25/2 text-xs rounded-lg bg-error-soft flex flex-col">
       <div class="flex gap-2 min-w-0 items-center">
         <span class="color-error flex shrink-0">
           <props.ui.Icon name="circle-x" class="icon-line" />

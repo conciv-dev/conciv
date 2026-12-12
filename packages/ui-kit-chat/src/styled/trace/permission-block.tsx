@@ -15,13 +15,13 @@ const WARN_GLYPH = 'text-cap-box select-none flex-none text-xs leading-none colo
 const TARGET = 'min-w-0 break-all text-xs leading-normal font-mono color-base'
 const EXPLANATION = 'min-w-0 text-sm leading-snug font-sans color-muted'
 const ACTIONS = 'flex flex-wrap items-center gap-2'
-const BUTTON_SHAPE = 'pad-optical-2.75 rounded-sm text-xs font-medium leading-none font-sans'
-const BUTTON_BASE = `${BUTTON_SHAPE} gap-1.5`
+const BUTTON_SHAPE = 'rounded-sm text-xs font-medium leading-none font-sans'
+const BUTTON_BASE = `pad-optical-2.75/1.5 ${BUTTON_SHAPE}`
 const DENY = `${BUTTON_BASE} color-muted hover:bg-hover hover:border-base`
 const ALWAYS = `${BUTTON_BASE} hover:border-base`
 const HINT = 'text-cap-box select-none text-xs leading-none font-mono'
 
-const DECIDED = `${BUTTON_SHAPE} inline-flex items-center bg-transparent border border-transparent`
+const DECIDED = `pad-optical-2.75 ${BUTTON_SHAPE} inline-flex items-center bg-transparent border border-transparent`
 
 const DECISION_CHIP = {
   approved: {label: 'Allowed', class: `${DECIDED} color-muted`},
