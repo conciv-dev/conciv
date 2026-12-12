@@ -31,7 +31,7 @@ export const animation = {
     show: '{from{visibility:hidden}to{visibility:visible}}',
     throb: '{0%,100%{opacity:1;transform:scale(1)}50%{opacity:0.35;transform:scale(0.6)}}',
     'collapse-open': '{from{grid-template-rows:0fr}to{grid-template-rows:1fr}}',
-    'collapse-close': '{from{grid-template-rows:1fr}to{grid-template-rows:0fr}}',
+    'collapse-close': '{from{grid-template-rows:1fr;visibility:visible}to{grid-template-rows:0fr;visibility:hidden}}',
     shimmer: '{to{background-position:-200% 0}}',
     'presence-in': '{from{opacity:0;transform:scale(0.96)}to{opacity:1;transform:scale(1)}}',
     'presence-out': '{from{opacity:1;transform:scale(1)}to{opacity:0;transform:scale(0.96)}}',
