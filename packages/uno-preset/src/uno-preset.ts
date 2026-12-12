@@ -1,6 +1,6 @@
 import presetWind4, {type Theme} from '@unocss/preset-wind4'
 import {fileURLToPath} from 'node:url'
-import type {CSSEntry, Preset, UserConfig} from 'unocss'
+import type {CSSEntry, Preflight, Preset, UserConfig} from 'unocss'
 import {colors, colorShortcuts} from './colors.js'
 import {theme, variablePrefix} from './theme.js'
 import {shadows} from './shadow.js'
@@ -18,7 +18,6 @@ import {opticalRules} from './optical.js'
 import {columnRules} from './column.js'
 import {codeSurfaceRules} from './code-surface.js'
 import {trace} from './trace.js'
-import {titlebar, titlebarRules} from './titlebar.js'
 import {chat, chatRules} from './chat.js'
 import {loaderShortcuts, loaderRules, loaderPreflight} from './loader.js'
 import {blocklist} from './blocklist.js'
@@ -34,6 +33,10 @@ const animationEase: Preset<Theme> = {
         key && theme.ease?.[key] ? {'animation-timing-function': `var(--ease-${key})`} : undefined,
     ],
   ],
+}
+
+const foldProperty: Preflight = {
+  getCSS: () => "@property --fold {\n  syntax: '<number>';\n  inherits: true;\n  initial-value: 0;\n}",
 }
 
 function dropTokenVariable(entry: CSSEntry): void {
@@ -69,11 +72,10 @@ export function presetConciv(options: PresetConcivOptions = {}): Preset<Theme> {
       ...columnRules,
       ...codeSurfaceRules,
       ...chatRules,
-      ...titlebarRules,
       ...loaderRules,
     ],
     variants: [inThread, litRuler, ...controlVariants, ...deviceVariants],
-    preflights: plugin ? [] : [loaderPreflight],
+    preflights: plugin ? [] : [loaderPreflight, foldProperty],
     separators: [':'],
     postprocess: (util) => ({...util, noMerge: true}),
     blocklist: options.blocklist === false ? [] : blocklist,
@@ -95,7 +97,6 @@ export function presetConciv(options: PresetConcivOptions = {}): Preset<Theme> {
       ...effects,
       ...shadows,
       ...trace,
-      ...titlebar,
       ...chat,
       ...loaderShortcuts,
     },

@@ -10,7 +10,8 @@ import {TitleBar, useTitleBar} from './title-bar/title-bar.js'
 import {backOut, POWER2_OUT, POWER3_IN_OUT, POWER3_OUT} from '../lib/easing.js'
 import {TONE} from '../lib/tone.js'
 
-const FOOTPRINT = 'titlebar-status-slot relative z-1 h-7 shrink-0'
+const FOOTPRINT =
+  'w-[clamp(0px,calc((100cqi_-_400px)_*_1.15),46px)] [clip-path:inset(-100vh_min(0px,calc((46px_-_100%)_*_100000_-_100vw))_-100vh_-100vw)] leading-[clamp(14px,4cqi,16px)] relative z-1 h-7 shrink-0'
 const GROUP = 'absolute w-16 h-7 z-1'
 const BACKDROP = 'absolute -start-0.5 top-0 h-7 bg-base'
 const BACKDROP_FILL = 'block size-full bg-hover'

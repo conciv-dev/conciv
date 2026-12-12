@@ -23,6 +23,7 @@ import {useAnnounce, useAppData} from '../app/context.js'
 import {useHarnesses} from '../data/harness-meta.js'
 import {useFilter} from '@ark-ui/solid/locale'
 import type {AddressItem, AddressSource} from './address-item.js'
+import {TITLEBAR_BAR_ICON, TITLEBAR_DOT} from './title-bar/title-bar-classes.js'
 import {usePlaces} from './places.js'
 import type {StatusBarView} from '../pane/status-bar.js'
 import type {TitlebarItem} from '@conciv/frontend-plugin-api'
@@ -50,8 +51,7 @@ const SHOWN_HIDDEN = `${SHOWN} invisible`
 const SHOWN_TEXT = 'flex items-center min-w-0 overflow-hidden whitespace-nowrap leading-none'
 const PATH = 'shrink-0 color-faint'
 const HERE = 'min-w-0 truncate color-base font-medium'
-const SITE =
-  'inline-flex items-center justify-center titlebar-dot shrink-0 rounded-sm bg-transparent border border-transparent cursor-pointer trans-chip hover:bg-active aria-expanded:bg-active'
+const SITE = `inline-flex items-center justify-center ${TITLEBAR_DOT} shrink-0 rounded-sm bg-transparent border border-transparent cursor-pointer trans-chip hover:bg-active aria-expanded:bg-active`
 const INFO = 'p-1.5 w-80 flex flex-col'
 const INFO_ROW = 'flex items-baseline gap-3 px-2.5 py-2'
 const INFO_STACK = 'flex-1 min-w-0 flex flex-col gap-1'
@@ -61,7 +61,7 @@ const INFO_VALUE = 'flex-1 min-w-0 truncate text-sm color-base'
 const INFO_SUB = 'color-faint'
 const INFO_SEPARATOR = 'px-2.5 py-1'
 const INFO_RULE = 'w-full border-base'
-const BAR_ACTION = 'titlebar-bar-icon p-1 shrink-0'
+const BAR_ACTION = `${TITLEBAR_BAR_ICON} p-1 shrink-0`
 const BAR_ACTION_ICON = 'icon-line block'
 const SITE_HOLD = 'site'
 const CONTENT = `hidden data-open:flex flex-col max-h-90 overflow-y-auto data-open:anim-combo ${LIST_PANEL}`

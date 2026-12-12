@@ -17,6 +17,7 @@ import {createChatScrollSlot, threadScroll} from '../../app/pane-context.js'
 import {TitleBar, useTitleBar} from './title-bar.js'
 import {SiteCard} from './site-card.js'
 import type {TitleBarScroll} from './fold.types.js'
+import {TITLEBAR_BAR_ICON, TITLEBAR_BUTTON, TITLEBAR_DOT} from './title-bar-classes.js'
 
 const meta: Meta = {title: 'conciv/shell/TitleBar', parameters: {layout: 'fullscreen'}}
 export default meta
@@ -25,12 +26,12 @@ type Story = StoryObj
 const PAGE = 'page-explanation-request'
 const LIGHTS = 'flex items-center gap-2'
 const LIGHT = '!size-3.5 shrink-0 !p-0 border-0 !rounded-pill cursor-pointer focus-ring trans-color-bg hover:opacity-80'
-const ROW_BUTTON = 'titlebar-button'
+const ROW_BUTTON = TITLEBAR_BUTTON
 const ROW_ICON = 'icon-line block'
 const BAR_FRAME = 'flex flex-1 items-center gap-1 min-w-0 h-full ps-1 pe-1.5'
-const DOT = 'titlebar-dot shrink-0 rounded-lg'
+const DOT = `${TITLEBAR_DOT} shrink-0 rounded-lg`
 const NAME = 'flex-1 min-w-0 truncate text-center color-base font-medium'
-const BAR_ICON = 'titlebar-bar-icon shrink-0'
+const BAR_ICON = `${TITLEBAR_BAR_ICON} shrink-0`
 const CARD = 'p-3 text-sm color-base'
 const PANEL_WIDE = 'w-125 h-60 flex flex-col bg-base'
 const PANEL_NARROW = 'w-90 h-60 flex flex-col bg-base'
