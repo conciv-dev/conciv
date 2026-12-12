@@ -41,7 +41,7 @@ function noServerCodeInWidget(): Plugin {
 export default defineConfig({
   plugins: [UnoCSS(), solid(), classicScriptLoaders(), noServerCodeInWidget(), concivTest({browser: true})],
   define: {'define.amd': 'false'},
-  server: {warmup: {clientFiles: ['./src/mount-impl.tsx']}},
+  server: {warmup: {clientFiles: ['./src/widget.ts']}},
   builder: {},
   environments: {
     client: {

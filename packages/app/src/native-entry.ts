@@ -1,4 +1,3 @@
-import {Effect, Exit, Scope} from 'effect'
 import {builtins} from '@conciv/plugin-ios/builtins'
 import {CONCIV_AUTH_TOKEN_QUERY_PARAM} from '@conciv/types/rpc-types'
 import {createConciv, type PluginEntry} from './mount.js'
@@ -24,8 +23,7 @@ function composeNative(plugins: typeof native.builtins): PluginEntry[] {
   ])
 }
 
-const scope = Effect.runSync(Scope.make())
-const native = Effect.runSync(builtins((ref) => handle.rpc(ref)).pipe(Scope.provide(scope)))
+const native = builtins((ref) => handle.rpc(ref))
 
 const handle = createConciv({
   plugins: composeNative(native.builtins),
@@ -37,7 +35,7 @@ const handle = createConciv({
 window.addEventListener('pagehide', (event) => {
   if (event.persisted) return
   handle.unmount()
-  void Effect.runPromise(Scope.close(scope, Exit.void))
+  native.dispose()
 })
 
 handle.mount(root).catch(reportError)

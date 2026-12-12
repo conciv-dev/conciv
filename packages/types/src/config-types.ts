@@ -32,17 +32,6 @@ export const LogRedactSchema = z.stringbool({
   case: 'sensitive',
 })
 
-export function readLogRedact(sources: {
-  readonly flag?: boolean | undefined
-  readonly env?: string | undefined
-  readonly config?: boolean | undefined
-}): boolean {
-  if (sources.flag !== undefined) return sources.flag
-  const fromEnv = LogRedactSchema.safeParse(sources.env)
-  if (fromEnv.success) return fromEnv.data
-  return sources.config ?? false
-}
-
 export function readLogEnv(env: {
   readonly CONCIV_LOG_LEVEL?: string | undefined
   readonly CONCIV_LOG_REDACT?: string | undefined

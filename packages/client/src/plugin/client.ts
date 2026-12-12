@@ -3,12 +3,14 @@ import type {EngineClient} from '../connection/rpc-client.js'
 import {contract} from '@conciv/protocol'
 import * as SharedEvents from './shared-events.js'
 import type {ConcivEvent} from './events.js'
+import type {Log} from 'evlog'
 import {makeRpc, type RpcApi} from './rpc.js'
 
 export type ClientConnectionStatus = 'connected' | 'connecting' | 'reconnecting'
 
 export type ClientConnectionOptions = {
   readonly server: () => string
+  readonly log?: Log
 }
 
 type ClientConnection = {
@@ -50,7 +52,7 @@ export function make(
   } satisfies {readonly [Group in keyof typeof contract]: EngineClient[Group]}
   return {
     ...groups,
-    rpc: Object.assign(makeRpc(raw, events, options.server), {call: raw.plugin.invoke}),
+    rpc: Object.assign(makeRpc(raw, events, options.server, options.log), {call: raw.plugin.invoke}),
     event: events,
     connection: {status: connection.status, on: connection.on},
   }

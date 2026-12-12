@@ -65,6 +65,7 @@
           "packages/ui-kit-*/**",
           "packages/plugins/*/src/**/*.tsx",
           "packages/plugins/design/src/page/**",
+          "packages/plugins/ios/src/builtins.ts",
           "packages/plugins/page/src/capture.ts",
           "packages/plugins/page/src/operations.ts",
           "packages/plugins/recorder/src/solid-runtime.ts",
@@ -365,58 +366,6 @@
                 "name": "evlog",
                 "importNames": ["initLogger", "createLogger", "createRequestLogger"],
                 "message": "Log with Log.* from @internal/log in Effect code and evlog's own `log` in plain code (a widget's `useLog()` in the browser), never initLogger, createLogger or createRequestLogger: they bypass the engine's level, redaction and units. evlog's error API (createError, defineErrorCatalog, EvlogError, the types) stays allowed."
-              }
-            ],
-            "patterns": [
-              {
-                "group": ["@tanstack/ai", "@tanstack/ai-*", "@tanstack/ai/**", "@tanstack/ai-*/**"],
-                "message": "Only the chat engine (backend-defaults ai, the harness adapters, the client chat) and packages/types may import @tanstack/ai*; use @conciv/types and those entries."
-              },
-              {
-                "group": ["@ark-ui", "@ark-ui/**"],
-                "allowImportNames": ["useListCollection", "useFilter"],
-                "message": "Import Ark UI components from @conciv/ui-kit-system, never @ark-ui directly \u2014 only ui-kit-system may wrap Ark UI. The headless hooks useListCollection / useFilter are the ONLY @ark-ui imports allowed elsewhere."
-              },
-              {
-                "group": [
-                  "evlog/client",
-                  "evlog/pipeline",
-                  "evlog/http",
-                  "evlog/effect",
-                  "evlog/toolkit",
-                  "evlog/toolkit/**",
-                  "evlog/otlp",
-                  "evlog/browser",
-                  "@orpc/evlog",
-                  "@orpc/evlog/**"
-                ],
-                "message": "Only @internal/log may import evlog's logging subpaths and @orpc/evlog. Use @internal/log (shared), @internal/log/client (browser) or @internal/log/server (Node)."
-              }
-            ]
-          }
-        ]
-      }
-    },
-    {
-      "files": ["packages/client/src/**"],
-      "rules": {
-        "no-restricted-imports": [
-          "error",
-          {
-            "paths": [
-              {
-                "name": "@hono/node-server",
-                "importNames": ["serve", "createAdaptorServer", "getRequestListener"],
-                "message": "Import serveHono from @conciv/serve, never @hono/node-server's serve \u2014 the wrapper bakes overrideGlobalObjects:false so a co-hosted engine never clobbers the host's global Response/Request (which breaks SSR realms, e.g. nitro rendering [object Response]). upgradeWebSocket may be imported directly."
-              },
-              {
-                "name": "@effect/platform-node",
-                "message": "Import @effect/platform-node by subpath (@effect/platform-node/NodeFileSystem and the like), never the bare barrel: it loads about 770 extra modules, a redis client among them, into every engine process."
-              },
-              {
-                "name": "evlog",
-                "importNames": ["initLogger", "createLogger", "createRequestLogger"],
-                "message": "Log with Log.* from @internal/log in Effect code and evlog's own `log` in plain code (a widget's `useLog()` in the browser), never initLogger, createLogger or createRequestLogger: they bypass the engine's level, redaction and units. evlog's error API (createError, defineErrorCatalog, EvlogError, the types) stays allowed."
               },
               {
                 "name": "effect",
@@ -463,6 +412,92 @@
                 "group": ["effect/*"],
                 "allowTypeImports": true,
                 "message": "@conciv/client runs in the browser without an Effect runtime: import only types from effect."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "packages/app/src/**",
+        "packages/frontend-defaults/src/widget.tsx",
+        "packages/frontend-defaults/src/router.tsx",
+        "packages/frontend-defaults/src/routes/__root.tsx",
+        "packages/frontend-defaults/src/frontend-defaults.tsx",
+        "packages/frontend-defaults/src/entry-standalone.tsx",
+        "packages/frontend-defaults/src/app/context.ts",
+        "packages/frontend-defaults/src/app/engine-login.tsx",
+        "packages/frontend-defaults/src/shell/shell.tsx",
+        "packages/frontend-defaults/src/runtime/browser-tab/tab-claim.tsx",
+        "packages/frontend-defaults/src/lib/widget-styles.ts",
+        "packages/frontend-defaults/src/data/app-data.tsx",
+        "packages/frontend-defaults/src/settings/create-preferences.tsx"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "@hono/node-server",
+                "importNames": ["serve", "createAdaptorServer", "getRequestListener"],
+                "message": "Import serveHono from @conciv/serve, never @hono/node-server's serve \u2014 the wrapper bakes overrideGlobalObjects:false so a co-hosted engine never clobbers the host's global Response/Request (which breaks SSR realms, e.g. nitro rendering [object Response]). upgradeWebSocket may be imported directly."
+              },
+              {
+                "name": "@effect/platform-node",
+                "message": "Import @effect/platform-node by subpath (@effect/platform-node/NodeFileSystem and the like), never the bare barrel: it loads about 770 extra modules, a redis client among them, into every engine process."
+              },
+              {
+                "name": "evlog",
+                "importNames": ["initLogger", "createLogger", "createRequestLogger"],
+                "message": "Log with Log.* from @internal/log in Effect code and evlog's own `log` in plain code (a widget's `useLog()` in the browser), never initLogger, createLogger or createRequestLogger: they bypass the engine's level, redaction and units. evlog's error API (createError, defineErrorCatalog, EvlogError, the types) stays allowed."
+              },
+              {
+                "name": "effect",
+                "allowTypeImports": true,
+                "message": "The widget mounts without an Effect runtime: import only types from effect. Use plain promises, timers and listeners."
+              },
+              {
+                "name": "@orpc/effect",
+                "allowTypeImports": true,
+                "message": "The widget mounts without an Effect runtime: call oRPC's own client, never @orpc/effect."
+              },
+              {
+                "name": "@internal/log",
+                "allowTypeImports": true,
+                "message": "The widget logs through the evlog `Log` of `useLog()`, never @internal/log's Effect Log."
+              }
+            ],
+            "patterns": [
+              {
+                "group": ["@tanstack/ai", "@tanstack/ai-*", "@tanstack/ai/**", "@tanstack/ai-*/**"],
+                "message": "Only the chat engine (backend-defaults ai, the harness adapters, the client chat) and packages/types may import @tanstack/ai*; use @conciv/types and those entries."
+              },
+              {
+                "group": ["@ark-ui", "@ark-ui/**"],
+                "allowImportNames": ["useListCollection", "useFilter"],
+                "message": "Import Ark UI components from @conciv/ui-kit-system, never @ark-ui directly \u2014 only ui-kit-system may wrap Ark UI. The headless hooks useListCollection / useFilter are the ONLY @ark-ui imports allowed elsewhere."
+              },
+              {
+                "group": [
+                  "evlog/client",
+                  "evlog/pipeline",
+                  "evlog/http",
+                  "evlog/effect",
+                  "evlog/toolkit",
+                  "evlog/toolkit/**",
+                  "evlog/otlp",
+                  "evlog/browser",
+                  "@orpc/evlog",
+                  "@orpc/evlog/**"
+                ],
+                "message": "Only @internal/log may import evlog's logging subpaths and @orpc/evlog. Use @internal/log (shared), @internal/log/client (browser) or @internal/log/server (Node)."
+              },
+              {
+                "group": ["effect/*"],
+                "allowTypeImports": true,
+                "message": "The widget mounts without an Effect runtime: import only types from effect."
               }
             ]
           }

@@ -37,7 +37,7 @@ describe('withConciv', () => {
     expect(otherProject.env['NEXT_PUBLIC_CONCIV_PORT']).toBe(String(otherPort))
   })
 
-  test("with no port asked, each project prefers its own port, the same on every load, a recorded engine port first, and an asked port over both, and the widget's env carries the log level saved for that project", async ({
+  test('with no port asked, each project prefers its own port, the same on every load, a recorded engine port first, and an asked port over both', async ({
     nextConfigPort,
     nextEnv,
   }) => {
@@ -58,11 +58,7 @@ describe('withConciv', () => {
     expect(enginePort(await withConciv({}, {stateRoot: recordedProject}))).toBe(first)
 
     nextEnv.forget()
-    mkdirSync(join(concivStateDir(recordedProject), 'settings'))
-    writeFileSync(join(concivStateDir(recordedProject), 'settings', 'conciv.json'), JSON.stringify({logRedact: true}))
-    const asked = await withConciv({}, {stateRoot: recordedProject, port: second})
-    expect(enginePort(asked)).toBe(second)
-    expect(asked.env['NEXT_PUBLIC_CONCIV_LOG_REDACT']).toBe('true')
+    expect(enginePort(await withConciv({}, {stateRoot: recordedProject, port: second}))).toBe(second)
   })
 
   test.each([
@@ -73,7 +69,6 @@ describe('withConciv', () => {
       expected: (port: number) => ({
         env: {
           NEXT_PUBLIC_CONCIV_PORT: String(port),
-          NEXT_PUBLIC_CONCIV_LOG_REDACT: 'false',
           CONCIV_OPTIONS: `{"port":${port}}`,
         },
         serverExternalPackages: [
@@ -99,7 +94,6 @@ describe('withConciv', () => {
         env: {
           API_URL: 'https://api.example.test',
           NEXT_PUBLIC_CONCIV_PORT: String(port),
-          NEXT_PUBLIC_CONCIV_LOG_REDACT: 'false',
           CONCIV_OPTIONS: `{"port":${port}}`,
         },
         serverExternalPackages: [

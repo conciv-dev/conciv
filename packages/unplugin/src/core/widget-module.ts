@@ -24,20 +24,20 @@ const HOST_WIDGET_SETTINGS = [
   `}`,
 ]
 
-function pageMount(logRedact: boolean): string[] {
+function pageMount(): string[] {
   return [
     `if (typeof document !== 'undefined' && !document.querySelector(${JSON.stringify(DOCK_SCRIPT_SELECTOR)}))`,
-    `  mountConciv({logRedact: ${JSON.stringify(logRedact)}}).catch(logWidgetFailure)`,
+    `  mountConciv().catch(logWidgetFailure)`,
   ]
 }
 
-function dockRenderer(logRedact: boolean): string[] {
+function dockRenderer(): string[] {
   return [
     `export default function concivDockRenderer(context) {`,
     `  const entry = context.current`,
     `  const settings = {...hostWidgetSettings(), launcher: false, defaultOpen: true, surface: 'dock'}`,
     `  const engineToken = () => context.rpc.call('conciv:engine-token')`,
-    `  const conciv = createConciv({id: 'conciv', settings, engineToken, logRedact: ${JSON.stringify(logRedact)}})`,
+    `  const conciv = createConciv({id: 'conciv', settings, engineToken})`,
     `  const setInert = (inert) => {`,
     `    if (entry.domElements.panel) entry.domElements.panel.inert = inert`,
     `  }`,
@@ -61,7 +61,6 @@ function dockRenderer(logRedact: boolean): string[] {
 export type WidgetModuleOptions = {
   readonly apiBase: string | undefined
   readonly embedEntry: string
-  readonly logRedact: boolean
 }
 
 function widgetModuleSource(surface: 'page' | 'dock', options: WidgetModuleOptions): string {
@@ -73,9 +72,7 @@ function widgetModuleSource(surface: 'page' | 'dock', options: WidgetModuleOptio
     `import {${surface === 'dock' ? 'createConciv' : 'mountConciv'}} from ${JSON.stringify(options.embedEntry)}`,
     `import {logWidgetFailure} from ${JSON.stringify(WIDGET_START_SPECIFIER)}`,
     ...apiBaseLine,
-    ...(surface === 'dock'
-      ? [...HOST_WIDGET_SETTINGS, ...dockRenderer(options.logRedact)]
-      : pageMount(options.logRedact)),
+    ...(surface === 'dock' ? [...HOST_WIDGET_SETTINGS, ...dockRenderer()] : pageMount()),
     '',
   ].join('\n')
 }
@@ -98,8 +95,6 @@ export function resolveWidgetModule(id: string): string | null {
   if (bareId === WIDGET_DOCK_ROUTE) return WIDGET_DOCK_RESOLVED_ID
   return bareId === WIDGET_ROUTE ? WIDGET_RESOLVED_ID : null
 }
-
-export const WIDGET_RESOLVED_IDS: readonly string[] = [WIDGET_RESOLVED_ID, WIDGET_DOCK_RESOLVED_ID]
 
 export function isWidgetModule(id: string): boolean {
   return id === WIDGET_RESOLVED_ID || id === WIDGET_DOCK_RESOLVED_ID

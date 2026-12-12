@@ -1,5 +1,15 @@
-import {type QueryClient, useQuery} from '@conciv/client'
-import {createMemo} from 'solid-js'
+import {type QueryClient, createClientSettings, useQuery} from '@conciv/client'
+import {createEffect, createMemo, onCleanup, type JSX} from 'solid-js'
+import {useLog} from '@conciv/frontend-plugin-api/host'
+import {
+  PreferencesContext,
+  useAppData,
+  useAppQueryClient,
+  useEngine,
+  useEnvironment,
+  useSettings,
+} from '../app/context.js'
+import {applySchemeClass, applySkinClass, createHostTheme} from '../lib/color-scheme.js'
 import {isEqual, pickBy} from 'es-toolkit'
 import {type Settings, mergeSettings} from '@conciv/client'
 import {type SettingsScope} from '@conciv/protocol'
@@ -133,7 +143,7 @@ function launcherChoice(launcher: Launcher): LauncherChoice {
   return launcher
 }
 
-export function createPreferences(options: PreferencesOptions): PreferencesApi {
+function createPreferences(options: PreferencesOptions): PreferencesApi {
   const layers = createSettingsLayers({
     data: options.data,
     queryClient: options.queryClient,
@@ -197,4 +207,26 @@ function shortcutLockReason(host: ConcivSettings, hotkeys: string[] | null): str
   if (!host.quickTerminal.enabled) return 'The quick terminal is turned off in conciv({quickTerminal: false}).'
   if (hotkeys) return 'Set in conciv({quickTerminal: {hotkey}}) by this project.'
   return undefined
+}
+
+export function PreferencesProvider(props: {children: JSX.Element}): JSX.Element {
+  const engine = useEngine()
+  const following = new AbortController()
+  onCleanup(() => following.abort())
+  const preferences = createPreferences({
+    settings: createClientSettings(engine.rpc, 'conciv', following.signal, useLog()),
+    data: useAppData(),
+    queryClient: useAppQueryClient(),
+    connected: engine.connected,
+    host: useSettings(),
+  })
+  const rootNode = useEnvironment().rootNode
+  const host = rootNode instanceof ShadowRoot ? rootNode.host : undefined
+  const theme = createHostTheme(host, preferences.stored)
+  createEffect(() => {
+    if (host === undefined) return
+    applySchemeClass(host, theme().scheme)
+    applySkinClass(host, theme().skin)
+  })
+  return <PreferencesContext.Provider value={{preferences, theme}}>{props.children}</PreferencesContext.Provider>
 }

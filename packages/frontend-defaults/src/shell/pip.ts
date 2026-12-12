@@ -3,7 +3,7 @@ import {clearDelegatedEvents, delegateEvents} from 'solid-js/web'
 import {CHAT_FONTS} from '@conciv/ui-kit-chat/theme/fonts'
 import {createStyleSheet} from '@internal/frontend-app-api/lib/style-sheet'
 import {widgetStyles} from '../lib/widget-styles.js'
-import {registerFonts, registerWind4Properties} from '../lib/shadow.js'
+import {registerFonts, registerWind4Properties} from '../lib/widget-styles.js'
 import {applySchemeClass, applySkinClass, themeClasses, type HostTheme} from '../lib/color-scheme.js'
 
 const DELEGATED = [

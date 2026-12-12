@@ -4,7 +4,7 @@ import {useChildMatches, useRouteContext, useRouter} from '@tanstack/solid-route
 import lt from 'semver/functions/lt'
 import valid from 'semver/functions/valid'
 import {version as appVersion} from '../../package.json' with {type: 'json'}
-import {useEngineReachability} from '../app/reachability.js'
+import {useEngineReachability} from '../app/context.js'
 import {useNotices} from './notice-context.js'
 
 export const ENGINE_OUTDATED_MESSAGE = `This widget is version ${appVersion} but the conciv engine is older. Update your @conciv packages to ${appVersion}, then restart your dev server.`

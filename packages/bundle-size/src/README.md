@@ -12,7 +12,7 @@ CLI and library that gzip-measure every non-private package's dist JS/CSS (under
 
 - `publishedPackages` (`measure.ts`): skips dirs without package.json and manifests with private === true or a non-string name
 - `distFiles` (`measure.ts`): counts only .js/.mjs/.cjs/.css files under dist, recursively
-- `measureSizes` (`measure.ts`): drops packages with 0 dist files; the two widget rows are included only if `packages/app/dist/conciv-widget.global.js` and `packages/app/dist/widget` exist; the first-load row is the loader plus the static-import closure of its entry chunk and the `mount-impl` chunk, the lazy row every other `dist/widget` chunk
+- `measureSizes` (`measure.ts`): drops packages with 0 dist files; the two widget rows are included only if `packages/app/dist/conciv-widget.global.js` and `packages/app/dist/widget` exist; the first-load row is the loader plus the static-import closure of its entry chunk and the `widget` chunk `mount` loads, the lazy row every other `dist/widget` chunk
 - `parseSizes` (`measure.ts`): invalid JSON or a non-array gives []; entries without a string name are dropped; non-number raw/gzip/files default to 0
 - `parseWorkerSize` (`measure.ts`): throws unless exactly one wrangler size line matches, and on non-finite numbers
 - The worker budget is 64 MiB uncompressed (`WORKER_LIMIT_KIB`), checked against `Total Upload`, not gzip; `measureWorker` (`measure.ts`) throws if apps/site/dist/server/wrangler.json is missing, naming `pnpm exec turbo run build --filter=site`

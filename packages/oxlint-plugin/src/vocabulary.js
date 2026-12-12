@@ -197,7 +197,6 @@ const NATIVE_AND_REACT_BRIDGE_PATHS = [
   'packages/plugins/page/src/renderer.tsx',
   'packages/plugins/page/src/operations.ts',
   'packages/plugins/page/src/grab.ts',
-  'packages/app/src/mount-impl.tsx',
 ]
 
 const PRE_REWRITE_BRIDGE_PATHS = ['packages/harness/src/init/']

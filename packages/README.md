@@ -27,7 +27,7 @@ Widget (browser):
 - frontend-plugin-api: `@conciv/frontend-plugin-api`, what a plugin's browser part imports: `Plugin.define`, its slots, hooks and rpc client types.
 - frontend-app-api: [frontend-app-api/README.md](./frontend-app-api/README.md) - `@internal/frontend-app-api`, the opaque definitions, plugin loading and persistence behind the browser plugin API.
 - frontend-defaults: [frontend-defaults/README.md](./frontend-defaults/README.md) - `@internal/frontend-defaults`, the shell with no plugin in it: router, pane, composer, sessions and settings.
-- app: [app/README.md](./app/README.md) - `@conciv/app`, the shipped widget: the shell plus the page and terminal renderers (`app/src/builtins.ts`), built into `app/dist/conciv-widget.global.js`.
+- app: [app/README.md](./app/README.md) - `@conciv/app`, the shipped widget: the shell plus the page and terminal renderers (`app/src/widget.ts`), built into `app/dist/conciv-widget.global.js`.
 - client: [client/README.md](./client/README.md) - `@conciv/client`, the browser's engine connection and rpc client.
 - storage-history: [storage-history/README.md](./storage-history/README.md) - `@internal/storage-history`, the widget's navigation history: a reducer, a log of commands, a TanStack `RouterHistory` over the in-memory stack, and the machine that keeps it in the engine through an adapter.
 - ui-kit-system: [ui-kit-system/README.md](./ui-kit-system/README.md) - The Solid design system: Ark UI wrappers, custom primitives, skins and generated tokens.
@@ -59,7 +59,7 @@ Plugins (`plugins/*`, one plugin per package, each with its engine part and its 
 - plugins/try-it: [plugins/try-it/README.md](./plugins/try-it/README.md) - `@conciv/plugin-try-it`, the plugin conciv.dev composes into its widget.
 - plugins/whiteboard: [plugins/whiteboard/README.md](./plugins/whiteboard/README.md) - `@conciv/plugin-whiteboard`, a canvas the user and the agent share.
 
-The built-ins page and terminal draw with the UI kits directly; `app/src/builtins.ts` composes them. Every other plugin
+The built-ins page and terminal draw with the UI kits directly; `app/src/widget.ts` composes them. Every other plugin
 draws through `ctx.ui` and imports no `@conciv/ui-kit*` package (`conciv-publish check-plugin-ui-kit`).
 
 Install and host SDKs:

@@ -20,7 +20,7 @@ import {BrowserTabUrl} from '@conciv/frontend-plugin-api/page'
 import {openBrowserTab} from '../browser-tab/open-browser-tab'
 import type {StandardSchemaV1} from '@standard-schema/spec'
 import {createORPCClient} from '@orpc/client'
-import {useMatch, useParams, useRouteContext, useRouter, useRouterState, useSearch} from '@tanstack/solid-router'
+import {getRouteApi, rootRouteId, useMatch, useRouter, useRouterState, useSearch} from '@tanstack/solid-router'
 import {formatForDisplay} from '@tanstack/solid-hotkeys'
 import {useQuery} from '@conciv/client'
 import type {EngineClient} from '@conciv/client'
@@ -50,6 +50,8 @@ import {
   useActiveSession,
   useAnnounce,
   useApiBase,
+  useBrowserTab,
+  useEngine,
   useAppData,
   useAttention,
   useAppQueryClient,
@@ -170,8 +172,8 @@ export function createHostApis() {
     },
   )
 
-  const connection = useRouteContext({strict: false, select: (context) => context.connection})
-  const engineVersion = useQuery(() => engineVersionQueryOptions(apiBase(), connection()?.(), connected()))
+  const connection = useEngine().connection
+  const engineVersion = useQuery(() => engineVersionQueryOptions(apiBase(), connection(), connected()))
   const engineStream = from<ClientConnectionStatus>((set) => {
     set(client.connection.status())
     return client.connection.on(set)
@@ -460,18 +462,20 @@ export type HostApis = ReturnType<typeof createHostApis>
 export {PluginAttachmentProvider} from './attachment'
 
 function useRoutedSessions() {
-  const params = useParams({strict: false})
-  const search = useSearch({strict: false})
+  const panel = getRouteApi('/panel/_authed/$sessionId').useParams({shouldThrow: false})
+  const pip = getRouteApi('/pip/$sessionId').useParams({shouldThrow: false})
+  const view = getRouteApi('/panel/_authed/$sessionId/$view').useParams({shouldThrow: false})
+  const quick = getRouteApi('/quick').useSearch({shouldThrow: false})
 
   return createMemo(() => {
-    const id = params().sessionId
+    const id = panel()?.sessionId ?? pip()?.sessionId
 
-    if (id !== undefined) return {shown: [id], routed: id, view: params().view, quick: false}
-    const shown: string[] | undefined = search().panes
+    if (id !== undefined) return {shown: [id], routed: id, view: view()?.view, quick: false}
+    const shown: string[] | undefined = quick()?.panes
 
     if (shown === undefined) return {shown: [], routed: undefined, view: undefined, quick: false}
 
-    return {shown, routed: shown[search().focus ?? 0], view: undefined, quick: true}
+    return {shown, routed: shown[quick()?.focus ?? 0], view: undefined, quick: true}
   })
 }
 
@@ -540,7 +544,7 @@ export function createPluginAttachment(apis: HostApis) {
   })
 
   const browserTab = Object.freeze({
-    id: router.options.context.platform.browserTab ?? BrowserTabId.parse(`tab_${crypto.randomUUID()}`),
+    id: useBrowserTab()?.tab ?? BrowserTabId.parse(`tab_${crypto.randomUUID()}`),
     connectionId: crypto.randomUUID(),
   })
   const notices = useNotices()
@@ -612,7 +616,7 @@ export function createPluginAttachment(apis: HostApis) {
 
   const mountedRegion = (session: SessionRef) => (current()?.key === session.key ? region() : undefined)
 
-  const widgetOpen = useSearch({strict: false, select: (search) => search.open === true})
+  const widgetOpen = useSearch({from: rootRouteId, shouldThrow: false, select: (search) => search.open === true})
 
   const showsTab = (key: string, session: SessionRef) => {
     const mounted = mountedRegion(session)

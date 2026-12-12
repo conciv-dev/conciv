@@ -1,7 +1,6 @@
+import {onCleanup} from 'solid-js'
 import {render} from '@solidjs/testing-library'
-import {createStore} from 'solid-js/store'
 import {onTestFinished} from 'vitest'
-import {Deferred, Effect} from 'effect'
 import type {WidgetApi} from '@conciv/protocol/widget'
 import type {BrowserTabId} from '@conciv/protocol/schema/browser-tab'
 import {createMemoryHistory, type RouterHistory} from '@tanstack/solid-router'
@@ -11,16 +10,17 @@ import type {EngineConnectionTimings} from '@conciv/client'
 import type {Plugin, PluginOptions} from '@conciv/frontend-plugin-api'
 import type {Entry} from '@conciv/frontend-plugin-api/host'
 import {
-  ConcivApp,
-  createBrowserEngine,
   createDraftStore,
+  mountWidget,
   WIDGET_LAYER,
   type DraftStore,
-  type Platform,
-  type PlatformEngine,
+  type WidgetEngine,
+  type WidgetNavigation,
+  type WidgetOptions,
+  type WidgetTimings,
 } from '../../src/frontend-defaults.js'
 
-const TIMINGS: NonNullable<Platform['timings']> = {
+const TIMINGS: WidgetTimings = {
   engine: {offlineGraceMs: 10},
   queryRetryDelayMs: 10,
   picker: {searchWaitMs: 0, previewWaitMs: 0},
@@ -94,43 +94,36 @@ function noEngineAt(apiBase: string): never {
   throw new Error(`no fake engine answers at ${apiBase}`)
 }
 
-function shellBinding(options: MountShellOptions) {
+function widgetEngine(options: MountShellOptions): WidgetEngine {
   if ('address' in options.engine) {
-    const {address, timings} = options.engine
-    const browser = createBrowserEngine({
-      apiBase: address.apiBase,
-      tokenSource: () => Promise.resolve(address.token),
-      timings: {...TIMINGS.engine, ...timings},
-    })
-    onTestFinished(browser.dispose)
-    return {engine: browser.engine, connect: browser.connect}
+    const {address} = options.engine
+    return {kind: 'browser', apiBase: address.apiBase, tokenSource: () => Promise.resolve(address.token)}
   }
-  const bound = options.engine
-  const current: {engine: PlatformEngine} = {
-    engine: {kind: 'bound', apiBase: bound.apiBase, connection: bound.connection},
+  return {
+    kind: 'bound',
+    apiBase: options.engine.apiBase,
+    connection: options.engine.connection,
+    rebind: (apiBase, token) => {
+      const engine = options.rebinds?.find((candidate) => candidate.apiBase === apiBase) ?? noEngineAt(apiBase)
+      return engine.connect({token, tokenSource: token === undefined ? options.engineToken : undefined})
+    },
   }
-  const [changes, setChanges] = createStore({count: 0})
-  const connect = (apiBase: string, token: string | undefined): void => {
-    const engine = options.rebinds?.find((candidate) => candidate.apiBase === apiBase) ?? noEngineAt(apiBase)
-    const tokenSource = token === undefined ? options.engineToken : undefined
-    current.engine = {kind: 'bound', apiBase, connection: engine.connect({token, tokenSource})}
-    setChanges('count', (count) => count + 1)
-  }
-  const engine = (): PlatformEngine => {
-    void changes.count
-    return current.engine
-  }
-  return {engine, connect}
 }
 
-function shellNavigation(options: MountShellOptions): Platform['navigation'] {
+function shellTimings(options: MountShellOptions): WidgetTimings {
+  if (!('address' in options.engine)) return TIMINGS
+  return {...TIMINGS, engine: {...TIMINGS.engine, ...options.engine.timings}}
+}
+
+function shellNavigation(options: MountShellOptions): WidgetNavigation {
   const navigation = options.navigation
   if (navigation === undefined)
     return {
       history:
         options.history ?? createMemoryHistory({initialEntries: [...(options.initialEntries ?? ['/panel?open=true'])]}),
     }
-  return {widget: navigation.widget, persist: navigation.persist ?? true}
+  const tab = options.browserTab
+  return {widget: navigation.widget, tab: tab === undefined ? undefined : {tab, persist: navigation.persist ?? true}}
 }
 
 function shellEntry(plugin: ShellPlugin): Entry {
@@ -140,16 +133,11 @@ function shellEntry(plugin: ShellPlugin): Entry {
 
 export async function mountShell(options: MountShellOptions): Promise<WidgetApi> {
   forgetPlace()
-  const widget = Deferred.makeUnsafe<WidgetApi>()
   const plugins = options.plugins ?? []
   const builtins = plugins.filter((plugin) => plugin.builtin === true)
-  const binding = shellBinding(options)
-  const platform: Platform = {
-    engine: binding.engine,
-    connect: binding.connect,
+  const widgetOptions: WidgetOptions = {
+    engine: widgetEngine(options),
     navigation: shellNavigation(options),
-    browserTab: options.browserTab,
-    root: document,
     settings: options.settings,
     plugins: plugins
       .filter((plugin) => plugin.builtin !== true)
@@ -158,11 +146,14 @@ export async function mountShell(options: MountShellOptions): Promise<WidgetApi>
       entries: builtins.map(shellEntry),
       serverBuiltins: builtins.flatMap((plugin) => (plugin.server === true ? [plugin.id] : [])),
     },
-    timings: TIMINGS,
+    timings: shellTimings(options),
     draftStore: () => options.drafts ?? memoryDrafts(),
     loginCode: options.loginCode,
-    widget,
   }
+  return mountInTestContainer(widgetOptions)
+}
+
+function mountInTestContainer(options: WidgetOptions): Promise<WidgetApi> {
   const container = document.createElement('div')
   container.setAttribute('data-conciv-root', '')
   container.style.position = 'fixed'
@@ -170,9 +161,18 @@ export async function mountShell(options: MountShellOptions): Promise<WidgetApi>
   container.style.pointerEvents = 'none'
   container.style.zIndex = String(WIDGET_LAYER)
   document.body.append(container)
-  onTestFinished(() => container.remove())
-  render(() => <ConcivApp platform={platform} />, {container})
-  return Effect.runPromise(Deferred.await(widget))
+  const parts = Promise.withResolvers<WidgetApi>()
+  const {unmount} = render(() => {
+    const mounted = mountWidget({document: container}, options)
+    onCleanup(() => {
+      mounted.unmount()
+      container.remove()
+    })
+    mounted.parts.then(parts.resolve, parts.reject)
+    return undefined
+  })
+  onTestFinished(unmount)
+  return parts.promise
 }
 
 const QUICK_HEIGHT_KEY = 'conciv-qt-height'

@@ -50,7 +50,7 @@ engine binding (`widget-history.ts`) and session storage are here; `storage.ts`,
 - The draft store lists its document keys (`DraftStore.keys`, the driver's `keys`: `getAllKeys` on `documents`, in key
   order), used once per start to remove the local drafts of sessions the engine
   no longer has (`data/app-data.ts` `forgetGoneDrafts`).
-- The draft store takes a `writable` check (`openBrowserDraftStore(writable)`: `Platform.draftStore` is that factory,
+- The draft store takes a `writable` check (`openBrowserDraftStore(writable)`: `WidgetOptions.draftStore` is that factory,
   and the router calls it with `() => !lockedOut()`), asked right after the database opens and before each write
   transaction is made (the driver's `set`, `putBlob` and `remove`); a write it refuses
   rejects. Writes are refused while the engine does not trust this browser, so no

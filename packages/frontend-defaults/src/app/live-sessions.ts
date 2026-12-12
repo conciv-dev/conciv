@@ -18,7 +18,7 @@ import {
 } from '../pane/draft-storage.js'
 import {becameTrusted} from './engine-login.js'
 import type {Notify} from '../shell/notices.js'
-import type {ConcivTimings} from './platform.js'
+import type {WidgetTimings} from './context.js'
 import {widgetErrors} from '@conciv/errors'
 import type {SessionRun} from '@conciv/frontend-plugin-api'
 
@@ -65,7 +65,7 @@ type LiveSessionsDeps = {
   queryClient: QueryClient
   announce: (message: string) => void
   notify: Notify
-  timings?: ConcivTimings
+  timings?: WidgetTimings
 }
 
 const DRAFT_RETURN_FAILED = 'The queued message could not be put back in its draft.'

@@ -1,6 +1,7 @@
 import {useLog} from '@conciv/frontend-plugin-api/host'
 import {createContext, createEffect, useContext, type JSX} from 'solid-js'
-import {useEngineReachability, type EngineReachability} from '../app/reachability.js'
+import {useEngineReachability} from '../app/context.js'
+import type {EngineReachability} from '../app/engine-login.js'
 import type {LocalPersistence} from '@internal/frontend-app-api/persistence/storage'
 import {createNoticeStore, type NoticeStore} from './notices.js'
 import {errorFix} from './rpc-error-message.js'

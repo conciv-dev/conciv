@@ -1,25 +1,25 @@
+import {onCleanup} from 'solid-js'
 import {render} from '@solidjs/testing-library'
 import {onTestFinished} from 'vitest'
-import {Deferred, Effect} from 'effect'
-import type {WidgetApi} from '@conciv/protocol/widget'
 import {createMemoryHistory} from '@tanstack/solid-router'
 import {z} from 'zod'
 import type {PluginOptions} from '@conciv/frontend-plugin-api'
 import type {FakeBundle, FakeEngine, FakeEngineOptions} from '@internal/test-utils'
 import type {ConcivSettingsInit} from '@conciv/types/config-types'
 import {
-  ConcivApp,
-  createBrowserEngine,
   createDraftStore,
+  mountWidget,
   WIDGET_LAYER,
   type DraftStore,
-  type Platform,
+  type WidgetEngine,
+  type WidgetOptions,
+  type WidgetTimings,
 } from '@internal/frontend-defaults'
 import {pluginIdAvailable} from '@internal/frontend-app-api/plugin/installed'
 import {engineToken, testEntry, useFakeEngine, type RealEngine, type TestPlugin} from './frontend-test-utils.js'
 import {testKitErrors} from '@conciv/errors'
 
-const SHELL_TIMINGS: NonNullable<Platform['timings']> = {
+const SHELL_TIMINGS: WidgetTimings = {
   engine: {offlineGraceMs: 10},
   queryRetryDelayMs: 10,
   picker: {searchWaitMs: 0, previewWaitMs: 0},
@@ -62,33 +62,31 @@ function isBuiltin(plugin: TestPlugin): boolean {
   return plugin.builtin === true || !pluginIdAvailable(plugin.id, [])
 }
 
-function shellEngine(engine: FakeEngine | RealEngine | undefined): Pick<Platform, 'engine' | 'connect'> {
-  if (engine !== undefined && 'connection' in engine) {
-    const bound: ReturnType<Platform['engine']> = {
-      kind: 'bound',
-      apiBase: engine.apiBase,
-      connection: engine.connection,
-    }
-    return {engine: () => bound}
-  }
-  const browser = createBrowserEngine({
+function shellEngine(engine: FakeEngine | RealEngine | undefined): WidgetEngine {
+  if (engine !== undefined && 'connection' in engine)
+    return {kind: 'bound', apiBase: engine.apiBase, connection: engine.connection}
+  return {
+    kind: 'browser',
     apiBase: engine?.address.apiBase,
     tokenSource: engine === undefined ? undefined : engineToken(engine),
-  })
-  onTestFinished(browser.dispose)
-  return {engine: browser.engine, connect: browser.connect}
+  }
 }
 
 export async function renderTestApp(options: RenderTestAppOptions = {}): Promise<void> {
   const engine = options.engine === 'none' ? undefined : (options.engine ?? useFakeEngine())
   const start = engine === undefined ? CONNECT_START : SHELL_START
-  const widget = Deferred.makeUnsafe<WidgetApi>()
   const plugins = options.plugins ?? []
   const builtins = plugins.filter(isBuiltin)
-  const platform: Platform = {
-    ...shellEngine(engine),
+  const container = document.createElement('div')
+  container.setAttribute('data-conciv-root', '')
+  container.style.position = 'fixed'
+  container.style.inset = '0'
+  container.style.pointerEvents = 'none'
+  container.style.zIndex = String(WIDGET_LAYER)
+  document.body.append(container)
+  const widgetOptions: WidgetOptions = {
+    engine: shellEngine(engine),
     navigation: {history: createMemoryHistory({initialEntries: [...(options.initialEntries ?? [start])]})},
-    root: document,
     settings: options.settings,
     plugins: plugins
       .filter((plugin) => !isBuiltin(plugin))
@@ -100,18 +98,19 @@ export async function renderTestApp(options: RenderTestAppOptions = {}): Promise
     },
     timings: SHELL_TIMINGS,
     draftStore: memoryDraftStore,
-    widget,
   }
-  const container = document.createElement('div')
-  container.setAttribute('data-conciv-root', '')
-  container.style.position = 'fixed'
-  container.style.inset = '0'
-  container.style.pointerEvents = 'none'
-  container.style.zIndex = String(WIDGET_LAYER)
-  document.body.append(container)
-  onTestFinished(() => container.remove())
-  render(() => <ConcivApp platform={platform} />, {container})
-  await Effect.runPromise(Deferred.await(widget))
+  const ready = Promise.withResolvers<unknown>()
+  const {unmount} = render(() => {
+    const mounted = mountWidget({document: container}, widgetOptions)
+    onCleanup(() => {
+      mounted.unmount()
+      container.remove()
+    })
+    mounted.parts.then(ready.resolve, ready.reject)
+    return undefined
+  })
+  onTestFinished(unmount)
+  await ready.promise
 }
 
 const SHELL_START = '/panel?open=true'

@@ -15,8 +15,7 @@ import type {Entry} from '@conciv/frontend-plugin-api/host'
 import {pluginIdAvailable} from '@internal/frontend-app-api/plugin/installed'
 import type {PluginOptions} from '@conciv/frontend-plugin-api'
 import type {ConcivClient} from '@conciv/client'
-import {useRouteContext} from '@tanstack/solid-router'
-import {useApiBase, useAppData, useEnvironment} from '../../app/context'
+import {useApiBase, useAppData, useEngine, useEnvironment} from '../../app/context'
 import type {BuiltinPlugins} from './builtins'
 import {
   createBundleSource,
@@ -111,13 +110,12 @@ export function PluginRoot(
   const bound = createMemo(() => !props.servers || apiBase() !== '')
   const appData = useAppData()
   const environment = useEnvironment()
-  const login = useRouteContext({strict: false, select: (context) => context.login})
-  const connection = useRouteContext({strict: false, select: (context) => context.connection})
+  const {login, connection} = useEngine()
   const composed = untrack(() => props.composed)
   const builtins = untrack(() => props.builtins)
   const local = [...builtins.entries, ...composed.map(([plugin]) => plugin)]
   const trusted = createMemo(() => {
-    const engine = login()
+    const engine = login
 
     return engine === undefined || engine.status() === 'trusted'
   })
@@ -137,7 +135,7 @@ export function PluginRoot(
         apiBase,
         builtins: local,
         serverBuiltins: builtins.serverBuiltins,
-        connection: () => untrack(connection)?.(),
+        connection: () => untrack(connection),
       })
 
       first.resolve(created)
@@ -217,7 +215,7 @@ export function PluginRoot(
           reserved: () => loaded().reserved,
           builtin: (id) => builtins.entries.some((definition) => definition.id === id),
           reported: () => {
-            if ((login()?.status() ?? 'trusted') !== 'trusted') return undefined
+            if ((login?.status() ?? 'trusted') !== 'trusted') return undefined
 
             return loaded().settled ? loaded().plugins.map((plugin) => plugin.definition.id) : undefined
           },

@@ -18,7 +18,7 @@ import {
   TooltipIconButton,
   prefersReducedMotion,
 } from '@conciv/ui-kit-system'
-import {useEngineReachability} from '../app/reachability.js'
+import {useEngineReachability} from '../app/context.js'
 import {useAnnounce, useAppData} from '../app/context.js'
 import {useHarnesses} from '../data/harness-meta.js'
 import {useFilter} from '@ark-ui/solid/locale'

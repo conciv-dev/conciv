@@ -1,8 +1,3 @@
-/** @internal */
-export interface Engine {
-  readonly $$type: '@conciv/Engine'
-}
-
 export interface PanelDefinition {
   open(): Promise<void>
   close(): Promise<void>

@@ -5,14 +5,14 @@ import {join, relative} from 'node:path'
 import {gzipSync} from 'node:zlib'
 import {bundleSizeErrors} from './errors/errors.ts'
 
-export type PackageSize = {name: string; raw: number; gzip: number; files: number}
+type PackageSize = {name: string; raw: number; gzip: number; files: number}
 
 const PACKAGE_DIRECTORIES = ['packages', 'packages/plugins']
 const BUNDLED_EXTENSIONS = ['.js', '.mjs', '.cjs', '.css']
 const WIDGET_LOADER = 'packages/app/dist/conciv-widget.global.js'
 const WIDGET_CHUNKS = 'packages/app/dist/widget'
 const WIDGET_ENTRY = /["'`]widget\/([\w.-]+\.js)["'`]/
-const WIDGET_MOUNT_CHUNK = /^mount-impl-[\w.-]*\.js$/
+const WIDGET_MOUNT_CHUNK = /^widget-[\w.-]*\.js$/
 const STATIC_IMPORT = /(?:import|export)\s*(?:[\w${}\s,*]*?from\s*)?["'`]\.\/([\w.-]+\.js)["'`]/g
 
 const SITE_WORKER_CONFIG = 'dist/server/wrangler.json'
@@ -20,7 +20,7 @@ const SITE_WORKER_CONFIG_FROM_ROOT = `apps/site/${SITE_WORKER_CONFIG}`
 export const WORKER_NAME = 'conciv.dev worker (apps/site)'
 export const WORKER_LIMIT_KIB = 64 * 1024
 
-export type WorkerReport = {size: PackageSize; chunks: {file: string; raw: number}[]}
+type WorkerReport = {size: PackageSize; chunks: {file: string; raw: number}[]}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null

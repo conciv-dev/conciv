@@ -101,7 +101,7 @@ function packageDirectory(name: string, from: string): string | undefined {
 
 const TEST_UTILS = '@internal/frontend-test-utils'
 const WIDGET = '@conciv/app'
-const WIDGET_CHUNK = 'dist/mount-impl-*.js'
+const WIDGET_CHUNK = 'dist/widget-*.js'
 
 function widgetWarmup(): string[] {
   const widget = packageDirectory(WIDGET, process.cwd())

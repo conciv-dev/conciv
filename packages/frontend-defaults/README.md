@@ -14,8 +14,8 @@ uses browser history.
 
 ## Interface
 
-- `exports` (`package.json`): `.` (`src/frontend-defaults.tsx`: `ConcivApp`, `Platform`, `createBrowserEngine` and
-  what a host needs to build one) and `./drive` (`src/drive/drive.ts`, drive mode).
+- `exports` (`package.json`): `.` (`src/frontend-defaults.tsx`: `mountWidget`, `WidgetOptions` and
+  what a host needs to fill them) and `./drive` (`src/drive/drive.ts`, drive mode).
 - scripts (`package.json`): `dev` (vite, port 3000), `generate-routes` (`tsr generate`), `build`, `typecheck`, `test`
   (vitest), `test:perf`
 - `vite.config.ts`: `tanstackRouter({target: 'solid', autoCodeSplitting: false})`, `UnoCSS` (`unocss/vite`),
@@ -27,7 +27,7 @@ uses browser history.
 
 ## Invariants
 
-- Ships no plugin: the plugins are given by the host (`Platform.plugins`, `Platform.builtins`).
+- Ships no plugin: the plugins are given by the host (`WidgetOptions.plugins`, `WidgetOptions.builtins`).
 - The calm perf suite (`test/e2e/chat-pane.perf.e2e.test.tsx`) runs only in the `perf` project (`pnpm test:perf`).
 
 ## Side Effects

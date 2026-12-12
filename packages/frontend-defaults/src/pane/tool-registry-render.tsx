@@ -6,7 +6,7 @@ import {GenericTool, ToolErrorCard} from '@conciv/ui-kit-chat/tools'
 import {usePluginHost, type Item} from '@internal/frontend-app-api/plugin/host'
 import {Contribution} from '@internal/frontend-app-api/plugin/render'
 import {usePluginsKnown} from '../runtime/plugin/root'
-import {useEngineReachability} from '../app/reachability'
+import {useEngineReachability} from '../app/context'
 
 function contributed(item: Item<ToolRegistry>, render: ToolComponent, Fallback: ToolComponent): ToolComponent {
   return (props: ToolProps): JSX.Element => (
@@ -28,7 +28,7 @@ function FailedTool(props: ToolProps): JSX.Element {
   )
 }
 
-export type ToolRender = {
+type ToolRender = {
   pending: () => boolean
   render: (name: string) => ToolRegistry | undefined
 }

@@ -1,12 +1,30 @@
 import {useLog} from '@conciv/frontend-plugin-api/host'
 import type {Log} from 'evlog'
-import {createMemo, from, onCleanup, onMount, type Accessor, type JSX} from 'solid-js'
-import {useMutation, type EngineConnection, type EngineTrust, type QueryClient, type TrustStatus} from '@conciv/client'
+import {createMemo, from, on, onCleanup, onMount, untrack, type Accessor, type JSX} from 'solid-js'
+import {createStore} from 'solid-js/store'
+import {
+  engineOnline,
+  makeBrowserEngineConnection,
+  makeEngineRpcClient,
+  normalizeApiBase,
+  setupEngineReachability,
+  sustainedEngineOffline,
+  trustedAgain,
+  useMutation,
+  type EngineClient,
+  type EngineConnection,
+  type EngineConnectionTimings,
+  type EngineTokenSource,
+  type EngineTrust,
+  type QueryClient,
+  type TrustStatus,
+} from '@conciv/client'
+import {consumeMagicLinkCode} from '@conciv/client/magic-link'
 import {Button, ButtonLabel, Dialog, PinInput, buttonClass, type PinInputControls} from '@conciv/ui-kit-system'
 import {widgetErrors} from '@conciv/errors'
 import {redirect, useRouter, type LinkOptions} from '@tanstack/solid-router'
 import {SYSTEM_MOVE} from '@internal/storage-history'
-import {useLayers} from './context.js'
+import {EngineContext, useAppQueryClient, useLayers} from './context.js'
 import {Link} from '../lib/link.js'
 
 export type EngineLogin = {
@@ -41,11 +59,11 @@ const NOTICE_TEXT: Record<Exclude<LoginNotice, 'none'>, string> = {
   linkRefused: 'That sign-in link was already used or has expired. Enter the code your terminal prints.',
 }
 
-export function trustStatus(trust: EngineTrust): Accessor<TrustStatus> {
+function trustStatus(trust: EngineTrust): Accessor<TrustStatus> {
   return from<TrustStatus>((set) => trust.subscribe((status) => set(status)), trust.status())
 }
 
-export function createEngineLogin(connection: Accessor<EngineConnection>, linkCode?: string): EngineLogin {
+function createEngineLogin(connection: Accessor<EngineConnection>, linkCode?: string): EngineLogin {
   const trust = createMemo(() => connection().trust)
   const status = createMemo(() => trustStatus(trust()))
   const unspent = {code: linkCode}
@@ -62,7 +80,7 @@ export function createEngineLogin(connection: Accessor<EngineConnection>, linkCo
   }
 }
 
-export function engineConnected(status: TrustStatus): boolean {
+function engineConnected(status: TrustStatus): boolean {
   return status === 'trusted' || status === 'unreachable'
 }
 
@@ -95,7 +113,7 @@ async function exchangeMagicLink(
   return 'token' in exchanged ? 'trusted' : 'refused'
 }
 
-export function engineLoginQueryOptions(apiBase: string, login: EngineLogin) {
+function engineLoginQueryOptions(apiBase: string, login: EngineLogin) {
   return {
     queryKey: ['conciv', 'engine-login', apiBase] as const,
     queryFn: () => resolveEngineLogin(login),
@@ -249,4 +267,190 @@ export function EngineLoginDialog(props: {
       </Dialog>
     </div>
   )
+}
+
+export type EngineBinding = {readonly apiBase: string; readonly connection: EngineConnection}
+
+export type WidgetEngine =
+  | {readonly kind: 'browser'; readonly apiBase: string | undefined; readonly tokenSource?: EngineTokenSource}
+  | ({
+      readonly kind: 'bound'
+      readonly rebind?: (apiBase: string, token: string | undefined) => EngineConnection
+    } & EngineBinding)
+
+export type EngineReachability = ReturnType<typeof makeEngineReachability>
+
+export type EngineValue = {
+  rpc: EngineClient
+  servers: boolean
+  apiBase: () => string
+  connection: () => EngineConnection | undefined
+  connected: () => boolean
+  connectionGeneration: () => number
+  trust: Accessor<EngineTrust | undefined>
+  locked: () => boolean
+  reachability: EngineReachability
+  login: EngineLogin | undefined
+  booted: Promise<LoginOutcome | undefined>
+  connect: ((apiBase: string, token: string | undefined) => void) | undefined
+  bindApiBase: ((apiBase: string, token: string | undefined) => void) | undefined
+  bindActiveSession: (read: () => string | null) => void
+}
+
+type EngineProviderProps = {
+  engine: WidgetEngine
+  timings?: Partial<EngineConnectionTimings>
+  loginCode?: string
+  onClient: (client: EngineClient) => void
+  children: JSX.Element
+}
+
+type Asked = {apiBase: string; token: string | undefined}
+
+function firstAsk(engine: WidgetEngine): Asked | undefined {
+  if (engine.kind === 'bound' || engine.apiBase === undefined) return undefined
+  return {apiBase: engine.apiBase === '' ? '' : normalizeApiBase(engine.apiBase), token: undefined}
+}
+
+function openBinding(
+  engine: WidgetEngine,
+  asked: Asked | undefined,
+  options: {log: Log; timings: Partial<EngineConnectionTimings> | undefined},
+): EngineBinding | undefined {
+  if (engine.kind === 'bound') {
+    if (asked === undefined || engine.rebind === undefined) return engine
+    return {apiBase: asked.apiBase, connection: engine.rebind(asked.apiBase, asked.token)}
+  }
+  if (asked === undefined) return undefined
+  const connection = makeBrowserEngineConnection(asked.apiBase, {
+    token: asked.token,
+    tokenSource: asked.token === undefined ? engine.tokenSource : undefined,
+    timings: options.timings,
+    log: options.log,
+  })
+  onCleanup(() => connection.dispose())
+  return {apiBase: asked.apiBase, connection}
+}
+
+function callsOnceConnected(connection: () => EngineConnection): () => EngineConnection {
+  return () => {
+    const current = connection()
+    return {
+      ...current,
+      link: {
+        call: async (path, input, options) => {
+          if (path[0] !== 'auth') await trustedAgain(current.trust, options.signal, engineConnected)
+          options.signal?.throwIfAborted()
+          return current.link.call(path, input, options)
+        },
+      },
+    }
+  }
+}
+
+function holdEngine(connection: EngineConnection | undefined): EngineTrust | undefined {
+  if (connection === undefined) return undefined
+  onCleanup(setupEngineReachability(connection))
+  return connection.trust
+}
+
+function makeEngineReachability(
+  connection: Accessor<EngineConnection | undefined>,
+  timings: Partial<EngineConnectionTimings> | undefined,
+) {
+  const status = createMemo(() => {
+    const current = connection()
+    return current === undefined ? undefined : trustStatus(current.trust)
+  })
+  const locked = createMemo(() => {
+    const read = status()
+    return read === undefined ? null : engineLock(read())
+  })
+  return {online: engineOnline(), sustainedOffline: sustainedEngineOffline(timings?.offlineGraceMs), locked}
+}
+
+function connectionGenerations(apiBase: () => string): () => number {
+  return createMemo(
+    on(apiBase, (_apiBase, _previous, generation: number | undefined) =>
+      generation === undefined ? 0 : generation + 1,
+    ),
+  )
+}
+
+function openBindings(
+  engine: WidgetEngine,
+  options: {log: Log; timings: Partial<EngineConnectionTimings> | undefined},
+) {
+  const [asked, setAsked] = createStore<{current: Asked | undefined}>({current: firstAsk(engine)})
+  const binding = createMemo(() => {
+    const current = asked.current && {apiBase: asked.current.apiBase, token: asked.current.token}
+    return untrack(() => openBinding(engine, current, options))
+  })
+  const connect = (apiBase: string, token: string | undefined): void => {
+    setAsked({current: {apiBase, token}})
+  }
+  return {binding, connect, first: untrack(binding)}
+}
+
+export function EngineProvider(props: EngineProviderProps): JSX.Element {
+  const log = useLog()
+  const queryClient = useAppQueryClient()
+  const engine = untrack(() => props.engine)
+  const timings = untrack(() => props.timings)
+  const onClient = untrack(() => props.onClient)
+  const loginCode = untrack(() => props.loginCode)
+  const {binding, connect, first} = openBindings(engine, {log, timings})
+  const connection = (): EngineConnection | undefined => binding()?.connection
+  const apiBase = (): string => binding()?.apiBase ?? ''
+  const session = {read: (): string | null => null}
+  const canConnect = engine.kind === 'browser' || engine.rebind !== undefined
+  const trust = createMemo(() => holdEngine(connection()))
+  const rpc =
+    first === undefined
+      ? makeEngineRpcClient(connection, () => session.read())
+      : makeEngineRpcClient(
+          callsOnceConnected(() => (binding() ?? first).connection),
+          () => session.read(),
+        )
+  onClient(rpc)
+  const login =
+    first === undefined
+      ? undefined
+      : createEngineLogin(() => (binding() ?? first).connection, loginCode ?? consumeMagicLinkCode())
+  const booted =
+    login === undefined
+      ? Promise.resolve(undefined)
+      : queryClient.fetchQuery(engineLoginQueryOptions(apiBase(), login)).catch((error: unknown) => {
+          log.error({message: 'the boot login failed', action: 'login', error})
+          return undefined
+        })
+  const value: EngineValue = {
+    rpc,
+    servers: first === undefined,
+    apiBase,
+    connection,
+    connected: login === undefined ? () => binding() !== undefined : () => engineConnected(login.status()),
+    connectionGeneration: first === undefined ? () => 0 : connectionGenerations(apiBase),
+    trust,
+    locked: () => {
+      const current = untrack(trust)
+      return current !== undefined && engineLocked(current.status())
+    },
+    reachability: makeEngineReachability(connection, timings),
+    login,
+    booted,
+    connect: canConnect ? connect : undefined,
+    bindApiBase:
+      first === undefined
+        ? (nextApiBase, token) => {
+            if (!canConnect) throw widgetErrors.CANNOT_BIND()
+            if (binding() !== undefined) throw widgetErrors.ALREADY_BOUND()
+            connect(nextApiBase, token)
+          }
+        : undefined,
+    bindActiveSession: (read) => {
+      session.read = read
+    },
+  }
+  return <EngineContext.Provider value={value}>{props.children}</EngineContext.Provider>
 }

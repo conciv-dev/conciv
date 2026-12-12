@@ -1,6 +1,6 @@
 import type {EvlogError} from 'evlog'
 import {log} from 'evlog'
-import {drainHostLogToEngine, readHostLogs} from './host-log.js'
+import {drainHostLogToEngine} from './host-log.js'
 import {Effect, Exit, Scope} from 'effect'
 import {dirname, isAbsolute, join, posix, relative, resolve, sep} from 'node:path'
 import {access, readFile, writeFile} from 'node:fs/promises'
@@ -16,7 +16,6 @@ import {
   WIDGET_DOCK_ROUTE,
   WIDGET_ROUTE,
   isWidgetModule,
-  WIDGET_RESOLVED_IDS,
   loadWidgetModule,
   resolveWidgetModule,
 } from './widget-module.js'
@@ -311,14 +310,6 @@ async function followBundlerChange(server: ViteDevServer, engine: Engine): Promi
 
 type EngineScope = {scope: Scope.Closeable; close: () => Promise<void>}
 
-function invalidateWidgetModules(server: ViteDevServer): void {
-  const graph = server.environments.client.moduleGraph
-  for (const id of WIDGET_RESOLVED_IDS) {
-    const loaded = graph.getModuleById(id)
-    if (loaded !== undefined) graph.invalidateModule(loaded)
-  }
-}
-
 function makeEngineScope(): EngineScope {
   const scope = Scope.makeUnsafe()
   const closed = Effect.runSync(Effect.cached(Scope.close(scope, Exit.void)))
@@ -339,7 +330,6 @@ function acquireEngine(
           logClaimFailure,
         )
         engine.bundler.changes(() => void followBundlerChange(server, engine).catch(logClaimFailure))
-        engine.logs.changes(() => invalidateWidgetModules(server))
         const deadline = server.config.server.middlewareMode ? () => {} : installShutdownDeadline(shutdown)
         return {engine, deadline}
       },
@@ -391,7 +381,7 @@ const EMBED_SOLID_RUNTIME = ['solid-js', 'solid-js/web', 'solid-js/store']
 
 async function readMountChunk(embedEntry: string): Promise<string[]> {
   try {
-    const chunk = /import\(\s*["']\.\/(mount-impl-[\w-]+\.js)["']\s*\)/.exec(await readFile(embedEntry, 'utf8'))?.[1]
+    const chunk = /import\(\s*["']\.\/(widget-[\w-]+\.js)["']\s*\)/.exec(await readFile(embedEntry, 'utf8'))?.[1]
     return chunk === undefined ? [] : [join(dirname(embedEntry), chunk)]
   } catch {
     return []
@@ -542,11 +532,9 @@ export function makeViteHook(options: ConcivConfig = {}, builtins: Builtins = {}
     async load(id) {
       if (!isWidgetModule(id)) return null
       const engine = await runningEngine()
-      const logs = engine?.logs.current() ?? readHostLogs(options, projectRoot)
       return loadWidgetModule(id, {
         apiBase: engine === undefined ? undefined : engineApiBase(engine),
         embedEntry: builtins.embedEntry ?? '@conciv/app',
-        logRedact: logs.redact,
       })
     },
     transform: {

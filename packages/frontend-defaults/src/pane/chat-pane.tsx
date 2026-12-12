@@ -89,7 +89,7 @@ import {
 import {createToolRender} from './tool-registry-render.js'
 import {Contribution} from '@internal/frontend-app-api/plugin/render'
 import type {DeclaredToolGroup} from '../runtime/plugin/builtins.js'
-import {useEngineReachability} from '../app/reachability.js'
+import {useEngineReachability} from '../app/context.js'
 import {StandingNotice} from '../shell/notices.js'
 import {Button, Empty} from '@conciv/ui-kit-system'
 

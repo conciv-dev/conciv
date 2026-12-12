@@ -1,10 +1,9 @@
-import {createContext, useContext, type Accessor} from 'solid-js'
-import type {QueryClient, ChatSession} from '@conciv/client'
+import {createContext, useContext, type Accessor, type Context} from 'solid-js'
+import type {QueryClient, ChatSession, EngineConnectionTimings} from '@conciv/client'
 import type {EngineClient} from '@conciv/client'
 import type {GrabProvider} from '@conciv/grab'
 import type {AppData} from '../data/app-data.js'
 import type {ConcivSettings} from '../data/settings.js'
-import type {ConcivEnvironment} from '../router.js'
 import type {LayerStack} from '@internal/frontend-app-api/lib/layers'
 import type {LiveSessions} from './live-sessions.js'
 import type {WarmSession} from './warm-session.js'
@@ -13,62 +12,77 @@ import type {HostTheme} from '../lib/color-scheme.js'
 import type {PreferencesApi} from '../settings/preferences-schema.js'
 import type {ServerBinding} from '@internal/frontend-app-api/plugin/servers'
 import type {LocalPersistence} from '@internal/frontend-app-api/persistence/storage'
+import type {EngineReachability, EngineValue} from './engine-login.js'
+import type {Shell} from '../shell/shell.js'
+import type {ClaimedTab} from '../runtime/browser-tab/tab-claim-machine.js'
 import {widgetErrors} from '@conciv/errors'
 
-export type AppContextValue = {
-  rpc: EngineClient
-  settings: ConcivSettings
-  environment: ConcivEnvironment
-  data: AppData
-  liveSessions: LiveSessions
-  warmSession: WarmSession
-  activeSession: Accessor<string | null>
-  attention: Attention
-  queryClient: QueryClient
-  announce: (message: string, assertive?: boolean) => void
-  layers: LayerStack
-  suppressed: () => '' | undefined
-  connected: () => boolean
-  arrivedFromConnect: () => boolean
-  connectBind: (server: ServerBinding) => Promise<string>
-  grabProvider?: GrabProvider
-  connectionGeneration: () => number
-  apiBase: () => string
-  theme: Accessor<HostTheme>
-  preferences: PreferencesApi
-  localPersistence: LocalPersistence
+export type WidgetTimings = {
+  engine?: Partial<EngineConnectionTimings>
+  queryRetryDelayMs?: number
+  picker?: {searchWaitMs?: number; previewWaitMs?: number}
+  logBatchMs?: number
 }
 
-export const AppContext = createContext<AppContextValue>()
+export type WidgetHost = {
+  settings: ConcivSettings
+  environment: {rootNode: ShadowRoot | Document; document: Document}
+  grabProvider?: GrabProvider
+  timings: WidgetTimings
+}
 
-function useAppScope<Selected>(hook: string, select: (app: AppContextValue) => Selected): Selected {
-  const value = useContext(AppContext)
-  if (!value) throw widgetErrors.OUTSIDE_PROVIDER({hook, provider: 'the app provider'})
-  return select(value)
+export const WidgetHostContext = createContext<WidgetHost>()
+export const QueryContext = createContext<QueryClient>()
+export const EngineContext = createContext<EngineValue>()
+export const PersistenceContext = createContext<{data: AppData; localPersistence: LocalPersistence}>()
+export const PreferencesContext = createContext<{preferences: PreferencesApi; theme: Accessor<HostTheme>}>()
+export const ShellContext = createContext<Shell>()
+export const BrowserTabContext = createContext<ClaimedTab | undefined>()
+
+function readProvided<Value>(context: Context<Value | undefined>, hook: string, provider: string): Value {
+  const value = useContext(context)
+  if (!value) throw widgetErrors.OUTSIDE_PROVIDER({hook, provider})
+  return value
+}
+
+export function useEngine(hook = 'useEngine'): EngineValue {
+  return readProvided(EngineContext, hook, 'EngineProvider')
+}
+
+export function useBrowserTab(): ClaimedTab | undefined {
+  return useContext(BrowserTabContext)
 }
 
 export function useRpc(): EngineClient {
-  return useAppScope('useRpc', (app) => app.rpc)
+  return useEngine('useRpc').rpc
+}
+
+export function useEngineReachability(): EngineReachability {
+  return useEngine('useEngineReachability').reachability
 }
 
 export function useLocalPersistence(): LocalPersistence {
-  return useAppScope('useLocalPersistence', (app) => app.localPersistence)
+  return readProvided(PersistenceContext, 'useLocalPersistence', 'PersistenceProvider').localPersistence
 }
 
 export function useSettings(): ConcivSettings {
-  return useAppScope('useSettings', (app) => app.settings)
+  return readProvided(WidgetHostContext, 'useSettings', 'the widget').settings
 }
 
 export function useAppData(): AppData {
-  return useAppScope('useAppData', (app) => app.data)
+  return readProvided(PersistenceContext, 'useAppData', 'PersistenceProvider').data
 }
 
-export function useEnvironment(): ConcivEnvironment {
-  return useAppScope('useEnvironment', (app) => app.environment)
+export function useTimings(): WidgetTimings {
+  return readProvided(WidgetHostContext, 'useTimings', 'the widget').timings
+}
+
+export function useEnvironment(): WidgetHost['environment'] {
+  return readProvided(WidgetHostContext, 'useEnvironment', 'the widget').environment
 }
 
 export function useLiveSessions(): LiveSessions {
-  return useAppScope('useLiveSessions', (app) => app.liveSessions)
+  return readProvided(ShellContext, 'useLiveSessions', 'ShellProvider').liveSessions
 }
 
 export function usePaneChat(sessionId: Accessor<string>): Accessor<ChatSession> {
@@ -76,61 +90,65 @@ export function usePaneChat(sessionId: Accessor<string>): Accessor<ChatSession> 
 }
 
 export function useWarmSession(): WarmSession {
-  return useAppScope('useWarmSession', (app) => app.warmSession)
+  return readProvided(ShellContext, 'useWarmSession', 'ShellProvider').warmSession
 }
 
 export function useActiveSession(): Accessor<string | null> {
-  return useAppScope('useActiveSession', (app) => app.activeSession)
+  return readProvided(ShellContext, 'useActiveSession', 'ShellProvider').activeSession
 }
 
 export function useAttention(): Attention {
-  return useAppScope('useAttention', (app) => app.attention)
+  return readProvided(ShellContext, 'useAttention', 'ShellProvider').attention
 }
 
 export function useAppQueryClient(): QueryClient {
-  return useAppScope('useAppQueryClient', (app) => app.queryClient)
+  return readProvided(QueryContext, 'useAppQueryClient', 'QueryProvider')
+}
+
+export function useShell(): Shell {
+  return readProvided(ShellContext, 'useShell', 'ShellProvider')
 }
 
 export function useAnnounce(): (message: string, assertive?: boolean) => void {
-  return useAppScope('useAnnounce', (app) => app.announce)
+  return readProvided(ShellContext, 'useAnnounce', 'ShellProvider').announce
 }
 
 export function useLayers(): LayerStack {
-  return useAppScope('useLayers', (app) => app.layers)
+  return readProvided(ShellContext, 'useLayers', 'ShellProvider').layers
 }
 
 export function useSuppressed(): () => '' | undefined {
-  return useAppScope('useSuppressed', (app) => app.suppressed)
+  return readProvided(ShellContext, 'useSuppressed', 'ShellProvider').suppressed
 }
 
 export function useConnected(): () => boolean {
-  return useAppScope('useConnected', (app) => app.connected)
+  return useEngine('useConnected').connected
 }
 
 export function useArrivedFromConnect(): () => boolean {
-  return useAppScope('useArrivedFromConnect', (app) => app.arrivedFromConnect)
+  return readProvided(ShellContext, 'useArrivedFromConnect', 'ShellProvider').arrivedFromConnect
 }
 
 export function useConnectBinding(): {bind: (server: ServerBinding) => Promise<string>} {
-  return useAppScope('useConnectBinding', (app) => ({bind: app.connectBind}))
+  return {bind: readProvided(ShellContext, 'useConnectBinding', 'ShellProvider').connectBind}
 }
 
 export function useGrabProvider(): GrabProvider | undefined {
-  return useAppScope('useGrabProvider', (app) => app.grabProvider)
+  return readProvided(WidgetHostContext, 'useGrabProvider', 'the widget').grabProvider
 }
 
 export function useConnectionGeneration(): () => number {
-  return useAppScope('useConnectionGeneration', (app) => app.connectionGeneration)
+  return useEngine('useConnectionGeneration').connectionGeneration
 }
 
 export function useApiBase(): () => string {
-  return useAppScope('useApiBase', (app) => app.apiBase)
+  return useEngine('useApiBase').apiBase
 }
 
 export function useHostTheme(): Accessor<HostTheme> {
-  return useAppScope('useHostTheme', (app) => app.theme)
+  return readProvided(PreferencesContext, 'useHostTheme', 'PreferencesProvider').theme
 }
 
 export function usePreferences(): PreferencesApi {
-  return useAppScope('usePreferences', (app) => app.preferences)
+  return readProvided(PreferencesContext, 'usePreferences', 'PreferencesProvider').preferences
 }

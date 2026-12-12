@@ -39,3 +39,5 @@ if (import.meta.hot)
   import.meta.hot.accept('@internal/plugin-terminal/builtins', (module) => {
     if (module) window.dispatchEvent(new CustomEvent(BUILTINS_UPDATED, {detail: module.builtins.map(staticEntry)}))
   })
+
+export {mountWidget, openBrowserDraftStore, type WidgetOptions} from '@internal/frontend-defaults'

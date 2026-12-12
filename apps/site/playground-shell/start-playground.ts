@@ -1,14 +1,10 @@
-import {createComponent} from 'solid-js'
-import {render} from 'solid-js/web'
 import {createMemoryHistory} from '@tanstack/solid-router'
-import {Deferred, Effect} from 'effect'
-import type {WidgetApi} from '@conciv/protocol/widget'
 import {compose, type Entry} from '@conciv/frontend-plugin-api/host'
 import type {Plugin} from '@conciv/frontend-plugin-api'
 import {WidgetDrive} from '@conciv/protocol/simulation'
 import {builtins as pageBuiltins} from '@internal/plugin-page/builtins'
 import {builtins as terminalBuiltins} from '@internal/plugin-terminal/builtins'
-import {ConcivApp, type BuiltinPlugins, type ComposedPlugin, type Platform} from '@internal/frontend-defaults'
+import {mountWidget, type BuiltinPlugins, type ComposedPlugin} from '@internal/frontend-defaults'
 import shell from '@internal/frontend-defaults/package.json' with {type: 'json'}
 import {playgroundScripts} from '../src/playground/playground-scripts'
 import type {PlaygroundPluginId, PlaygroundScript} from '../src/playground/script'
@@ -118,36 +114,25 @@ export const startPlayground: StartPlayground = (options) => {
     driveStarted: driveStarted.promise,
     withFocus: options.withFocus ?? ((_signal, run) => run()),
   })
-  const container = document.createElement('div')
-  root.append(container)
-  const binding: ReturnType<Platform['engine']> = {
-    kind: 'bound',
-    apiBase: engine.apiBase,
-    connection: engine.connection,
-  }
-  const platform: Platform = {
-    engine: () => binding,
-    navigation: {history: createMemoryHistory({initialEntries: [START[script.screen]]})},
-    root,
-    ...(script.screen === 'launcher' ? {} : {settings: DOCKED}),
-    plugins: localPlugins(script),
-    builtins,
-    widget: Deferred.makeUnsafe<WidgetApi>(),
-  }
-  Effect.runPromise(Deferred.await(platform.widget))
+  const mounted = mountWidget(
+    {shadow: root},
+    {
+      engine: {kind: 'bound', apiBase: engine.apiBase, connection: engine.connection},
+      navigation: {history: createMemoryHistory({initialEntries: [START[script.screen]]})},
+      ...(script.screen === 'launcher' ? {} : {settings: DOCKED}),
+      plugins: localPlugins(script),
+      builtins,
+    },
+  )
+  mounted.parts
     .then(() => engine.ready)
     .then(() => settled(root))
     .then(() => options.onReady?.())
     .catch(reportError)
-  const hostRouter = window.__TSR_ROUTER__
-  const dispose = render(() => createComponent(ConcivApp, {platform}), container)
-  window.__TSR_ROUTER__ = hostRouter
   return {
     stop: () => {
       engine.dispose()
-      dispose()
-      container.remove()
-      window.__TSR_ROUTER__ = hostRouter
+      mounted.unmount()
     },
     hold: engine.hold,
     resume: engine.resume,

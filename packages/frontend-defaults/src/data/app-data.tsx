@@ -1,4 +1,6 @@
 import {useLog} from '@conciv/frontend-plugin-api/host'
+import {onCleanup, untrack, type JSX} from 'solid-js'
+import {createLocalPersistence} from '@internal/frontend-app-api/persistence/storage'
 import type {Log} from 'evlog'
 import {z} from 'zod'
 import {difference} from 'es-toolkit'
@@ -17,6 +19,7 @@ import {dropLeavingCopies} from '../runtime/persistence/leaving-copy.js'
 import {followEngineSessions} from './forget-deleted-sessions.js'
 import {DraftRowSchema, SessionMetaSchema, type DraftRow, type SessionMeta} from '@conciv/protocol'
 import type {EngineClient} from '@conciv/client'
+import {PersistenceContext, useAppQueryClient, useEngine} from '../app/context.js'
 
 const PendingAttachmentSchema = z.object({
   id: z.string(),
@@ -99,7 +102,7 @@ export type AppData = {
   dispose: () => void
 }
 
-export function makeAppData(
+function makeAppData(
   rpc: EngineClient,
   queryClient: QueryClient,
   drafts: DraftStore | null,
@@ -108,7 +111,7 @@ export function makeAppData(
 ): AppData {
   const log = useLog()
   const utils = makeQueryUtils(rpc)
-  const client = Conciv.make(rpc, {server})
+  const client = Conciv.make(rpc, {server, log})
   const listKeys = [utils.sessions.list.key(), utils.sessions.search.key()]
   for (const queryKey of [...listKeys, utils.sessions.get.key()]) {
     queryClient.setQueryDefaults(queryKey, {refetchOnWindowFocus: false})
@@ -300,4 +303,17 @@ export function makeAppData(
       stopFollowingSessions()
     },
   }
+}
+
+export function PersistenceProvider(props: {
+  draftStore?: (writable: () => boolean) => DraftStore | undefined
+  children: JSX.Element
+}): JSX.Element {
+  const engine = useEngine()
+  const lockedOut = (): boolean => engine.locked()
+  const drafts = untrack(() => props.draftStore)?.(() => !lockedOut()) ?? null
+  const data = makeAppData(engine.rpc, useAppQueryClient(), drafts, lockedOut, engine.apiBase)
+  onCleanup(data.dispose)
+  const value = {data, localPersistence: createLocalPersistence()}
+  return <PersistenceContext.Provider value={value}>{props.children}</PersistenceContext.Provider>
 }

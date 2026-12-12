@@ -4,11 +4,9 @@ import type {Engine} from '@conciv/backend/start'
 import {projectLogs} from '@conciv/home/log-settings'
 import type {ConcivConfig, EffectiveLogs} from '@conciv/types/config-types'
 
-export type HostLog = {readonly current: () => EffectiveLogs}
-
 const HOST_SERVICE = 'conciv-unplugin'
 
-export function readHostLogs(options: ConcivConfig, root: string): EffectiveLogs {
+function readHostLogs(options: ConcivConfig, root: string): EffectiveLogs {
   return projectLogs({
     root,
     stateRoot: options.stateRoot,
@@ -26,9 +24,8 @@ function applyHostLog(logs: EffectiveLogs, drain?: (context: DrainContext) => vo
   })
 }
 
-export function startHostLog(options: ConcivConfig, root: string): HostLog {
+export function startHostLog(options: ConcivConfig, root: string): void {
   applyHostLog(readHostLogs(options, root))
-  return {current: () => readHostLogs(options, root)}
 }
 
 export function drainHostLogToEngine(options: ConcivConfig, root: string, engine: Engine): Engine {

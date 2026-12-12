@@ -2,8 +2,6 @@ import type {ComponentProps, JSX} from 'solid-js'
 import {createOpaqueType, type OpaqueType} from '@internal/frontend-app-api/opaque'
 import type {GroupEntry, Grouper} from '@conciv/ui-kit-chat'
 import type {Drawer, Tabs} from '@conciv/ui-kit-system'
-import type {EngineConnection} from '@conciv/client'
-import type {Engine} from '@conciv/protocol/widget'
 import {
   Registry,
   type IconName,
@@ -118,16 +116,6 @@ export type InternalUi = OpaqueUiShape['public'] & OpaqueUiShape['versions']
 
 export const OpaqueUi: OpaqueType<OpaqueUiShape> = createOpaqueType<OpaqueUiShape>({
   type: '@conciv/Ui',
-  versions: ['v1'],
-})
-
-type OpaqueEngineShape = {
-  public: Engine
-  versions: {readonly version: 'v1'; readonly connection: EngineConnection; readonly apiBase: string}
-}
-
-export const OpaqueEngine: OpaqueType<OpaqueEngineShape> = createOpaqueType<OpaqueEngineShape>({
-  type: '@conciv/Engine',
   versions: ['v1'],
 })
 

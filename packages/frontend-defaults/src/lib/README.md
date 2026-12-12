@@ -26,7 +26,7 @@ DOM and browser helpers, and the small `Badge` label: shadow root styling with f
 - `widget-styles.ts:widgetSheet`: es-toolkit `once`, so the page's `document` gets one sheet, made on first call; every widget root in it (widget, plugin overlays) adopts the same object; the picture-in-picture window makes and holds its own (`shell/pip.ts`) and no root carries the CSS text in a `<style>`; `@property` and `@font-face` stay in `document.head` (`registerWind4Properties`, `registerFonts`)
 - `quick-search-schemas.ts:quickSearchSchema`: `panes` is a JSON array of `SessionId`s (the router's default search serializer); a malformed `panes` or `focus` falls back to `[]`/`0`
 - `quick-search-schemas.ts:quickSearchSchema`: `from` is kept only as a same-origin path (`/` not followed by `/` or `\`), so a crafted URL can never send closing to another origin
-- `../routes/__root.tsx:setShutter`: closed is represented by an absent `open` param, never `open=false`
+- `../shell/shell.tsx:setShutter`: closed is represented by an absent `open` param, never `open=false`
 - `morph.ts:playMorphBetween`: does nothing under reduced motion; its animations carry no fill, so a part rests on its own styles when they end, and a new travel cancels the part's running one (a part with no travel keeps it)
 
 ## Side Effects
@@ -34,7 +34,7 @@ DOM and browser helpers, and the small `Badge` label: shadow root styling with f
 - `morph.ts:playMorphBetween`: Web Animations on each part (`translate`, `scale`, `visibility` while it travels from or into its hidden box) and a counter-`scale` on its children, plus a `translate` that keeps each child at its spot inside the box (moved inside the box where it does not fit, centred where it is larger), so a child that keeps its size while its box changes shape (the mascot in the 500px foot bar) stays at the bar's start instead of the box's middle. A part's size changes geometrically and its position linearly, and the part and its children share one list of evenly spaced keyframes, enough of them (`stepCount`) that the linear blend between two keyframes moves a child's size and place by under a pixel
 - `shadow.ts:styleRoot`: adds the fonts to the document for any root; for a shadow root it also sets `adoptedStyleSheets` to the widget sheet and adds the CSS properties to the document
 - `color-scheme.ts:createHostTheme`: `MutationObserver` on `document.body` and `documentElement` class changes
-- `../routes/__root.tsx:setShutter`: router navigation that replaces the history entry
+- `../shell/shell.tsx:setShutter`: router navigation that replaces the history entry
 
 ## Verification
 
