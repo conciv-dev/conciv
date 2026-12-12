@@ -20,11 +20,11 @@ TanStack's history callbacks are synchronous; only the adapter's read and append
   `history.destroy()` aborts a pending read, sends the machine `disposed` (so the last pending stack is still
   written), then stops following trust and the page leaving.
 - `HistoryAdapter` (`adapter.ts`): `read(signal): Promise<readonly HistoryCommand[] | EvlogError>`,
-  `append({commands, truncate}): Promise<'written' | 'taken' | 'gone' | 'full' | EvlogError>`, and
+  `append({commands, truncate}, signal): Promise<'written' | 'taken' | 'gone' | 'full' | EvlogError>`, and
   `trust(listener)`, which calls `listener` with `'trusted' | 'checking' | 'untrusted'` now and on every change, and
   returns the unsubscribe. A failure is a value, never a rejection. `engineHistoryAdapter({rpc, key: {widget, tab}, trust})`
   makes its `writer` uuid when made and calls `history.read` (with the signal, so an aborted read cancels the call) /
-  `history.append`; a failed call is `persistence.HISTORY_NOT_READ` / `HISTORY_NOT_STORED`; its `trust` is given already in the machine's three words (the caller maps the engine's trust status). `memoryHistoryAdapter()` keeps the commands it was given (`truncate`
+  `history.append` (with the write's signal); a failed call is `persistence.HISTORY_NOT_READ` / `HISTORY_NOT_STORED`; its `trust` is given already in the machine's three words (the caller maps the engine's trust status). `memoryHistoryAdapter()` keeps the commands it was given (`truncate`
   replaces them), reads them back (none before any append), always answers `written` and is always trusted.
 - `transitionHistoryPersist(state, event)` (`history-persist-machine.ts`): states `waiting-trust`, `reading`, `idle`,
   `writing`, `stale`, `closing`, `closed`; events `trusted`, `checking`, `untrusted`, `read-done {stack}`, `read-failed`, `changed {stack,
@@ -62,7 +62,8 @@ TanStack's history callbacks are synchronous; only the adapter's read and append
   (after `restore` when it restores, after the write when it writes); `checking` does not. `disposed` closes: from `idle` it sends the pending write without waiting; from `writing` with a stack pending it
   goes to `closing`, which sends that stack once the write in flight lands `written`, `full` or fails (one last try, a rebuild after
   `full` or a failure) and sends nothing when it lands `taken` or `gone` (a disposed mount never reads again); from `writing` with nothing pending it closes at once.
-- `createStoredHistory` ignores a read that lands after `destroy`; the writes sent at and after `disposed` are not
+- `createStoredHistory` gives every write `AbortSignal.timeout(3000)`, so a write the engine never answers fails after 3 s
+  like any failed write, and after `destroy` nothing waits on a silent engine. It ignores a read that lands after `destroy`; the writes sent at and after `disposed` are not
   aborted, so their results still reach the machine and the closing write goes out.
 - `Stack` (`stack.ts`): one array of `{href, state}` entries and an index; never parallel arrays.
 - `step` push: drops the entries after `index`, appends, keeps the last `MAX_ENTRIES` (100) and renumbers every kept

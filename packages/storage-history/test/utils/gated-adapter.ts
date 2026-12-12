@@ -35,7 +35,7 @@ export function gatedHistoryAdapter(seeded: readonly HistoryCommand[]) {
   const trust = listeners<HistoryTrust>()
   const writes = gate<GatedWrite>()
   const reads = gate<GatedRead>()
-  const open = {reads: 0}
+  const open = {reads: 0, writes: 0}
   const adapter: HistoryAdapter = {
     read: (signal) =>
       new Promise<readonly HistoryCommand[] | EvlogError>((resolve) => {
@@ -54,12 +54,20 @@ export function gatedHistoryAdapter(seeded: readonly HistoryCommand[]) {
           },
         })
       }),
-    append: ({commands, truncate}: WidgetHistoryBatch) =>
+    append: ({commands, truncate}: WidgetHistoryBatch, signal: AbortSignal) =>
       new Promise<WidgetHistoryAppendOutcome | EvlogError>((resolve) => {
         const landing = truncate ? commands : [...held.commands, ...commands]
+        open.writes += 1
+        const timedOut = () => {
+          open.writes -= 1
+          resolve(persistenceErrors.HISTORY_NOT_STORED({widget: 'docs'}))
+        }
+        signal.addEventListener('abort', timedOut, {once: true})
         writes.deliver({
           landing: replay(landing),
           answer: async (outcome) => {
+            signal.removeEventListener('abort', timedOut)
+            open.writes -= 1
             if (outcome === 'failed') resolve(persistenceErrors.HISTORY_NOT_STORED({widget: 'docs'}))
             else if (outcome === 'taken') resolve('taken')
             else {
@@ -79,6 +87,7 @@ export function gatedHistoryAdapter(seeded: readonly HistoryCommand[]) {
     nextWrite: writes.next,
     queued: writes.queued,
     readsOpen: () => open.reads,
+    writesOpen: () => open.writes,
     saved: () => replay(held.commands),
   }
 }

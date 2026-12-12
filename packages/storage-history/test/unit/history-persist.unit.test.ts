@@ -9,7 +9,7 @@ describe('a mounted widget keeps its history in the adapter', () => {
   const at = (href: string): Stack => step(emptyStack(), push(href))
   const current = (stack: Stack | undefined) => stack?.entries[stack.index]?.href
 
-  test('a saved row is restored once trusted and the history is ready, one write is in flight with the latest move pending, a failed write is sent again, a system move keeps no marker, a mount another one superseded stops writing, and a mount destroyed while its read is pending reads nothing more', async () => {
+  test('a saved row is restored once trusted and the history is ready, one write is in flight with the latest move pending, a failed write is sent again, a system move keeps no marker, a mount another one superseded stops writing, a mount destroyed while its read is pending reads nothing more, and a last write the engine never answers is given up after its deadline', async () => {
     const gated = gatedHistoryAdapter(snapshotCommands(at('/saved')))
     const {history, ready} = createStoredHistory({adapter: gated.adapter, log: {warn: () => {}}})
 
@@ -61,5 +61,15 @@ describe('a mounted widget keeps its history in the adapter', () => {
     pending.answer()
     await Promise.resolve()
     expect(closing.history.location.pathname).toBe('/')
+
+    const silent = createStoredHistory({adapter: gated.adapter, log: {warn: () => {}}})
+    gated.trust.emit('trusted')
+    ;(await gated.nextRead()).answer()
+    await silent.ready
+    silent.history.push('/never-answered')
+    await gated.nextWrite()
+    silent.history.destroy()
+    expect(gated.writesOpen()).toBe(1)
+    await expect.poll(() => gated.writesOpen()).toBe(0)
   })
 })

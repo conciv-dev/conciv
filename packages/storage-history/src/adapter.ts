@@ -15,13 +15,16 @@ export type HistoryTrust = 'trusted' | 'checking' | 'untrusted'
 
 export type HistoryAdapter = {
   readonly read: (signal: AbortSignal) => Promise<readonly HistoryCommand[] | EvlogError>
-  readonly append: (batch: WidgetHistoryBatch) => Promise<WidgetHistoryAppendOutcome | EvlogError>
+  readonly append: (batch: WidgetHistoryBatch, signal: AbortSignal) => Promise<WidgetHistoryAppendOutcome | EvlogError>
   readonly trust: (listener: (trust: HistoryTrust) => void) => () => void
 }
 
 type HistoryRpc = {
   readonly read: (input: WidgetHistoryRead, options?: {readonly signal?: AbortSignal}) => Promise<WidgetHistoryLog>
-  readonly append: (input: WidgetHistoryAppend) => Promise<WidgetHistoryAppendOutcome>
+  readonly append: (
+    input: WidgetHistoryAppend,
+    options?: {readonly signal?: AbortSignal},
+  ) => Promise<WidgetHistoryAppendOutcome>
 }
 
 export function engineHistoryAdapter(options: {
@@ -39,9 +42,9 @@ export function engineHistoryAdapter(options: {
         return persistenceErrors.HISTORY_NOT_READ({widget: key.widget, ...causeFrom(cause)})
       }
     },
-    append: async (batch) => {
+    append: async (batch, signal) => {
       try {
-        return await rpc.append({...key, writer, ...batch})
+        return await rpc.append({...key, writer, ...batch}, {signal})
       } catch (cause) {
         return persistenceErrors.HISTORY_NOT_STORED({widget: key.widget, ...causeFrom(cause)})
       }
