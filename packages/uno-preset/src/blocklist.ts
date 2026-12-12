@@ -1,5 +1,6 @@
 import {colors as paletteColors} from '@unocss/preset-wind4/theme'
 import type {BlocklistRule} from 'unocss'
+import {colors} from './colors.js'
 
 const MARGIN = /^-?m[trblxyse]?-(?!(?:auto|0)$)/
 const PLAIN_Z_INDEX = /^-?z-(?:\d+|\[[^\]]+\])$/
@@ -8,6 +9,7 @@ const COLOR_UTILITY =
   '^(?:[\\w-]+:)*-?(?:bg|text|color|border(?:-[trblxyse])?|ring|outline|fill|stroke|from|via|to|decoration|divide|accent|caret|shadow|placeholder)-'
 const VARIABLE_SHORTHAND = new RegExp(`${COLOR_UTILITY}\\$`)
 const TRANSPARENCY = new RegExp(`${COLOR_UTILITY}[\\w-]+\\/[\\d.]+$`)
+const TEXT_COLOR = new RegExp(`^(?:[\\w-]+:)*text-(?:${Object.keys(colors).join('|')})(?:-[\\w]+)?$`)
 const PALETTE = new RegExp(`${COLOR_UTILITY}(?:${Object.keys(paletteColors).join('|')})(?:-\\d{2,3})?$`)
 
 export const blocklist: BlocklistRule[] = [
@@ -30,6 +32,10 @@ export const blocklist: BlocklistRule[] = [
       message:
         'no one-off transparency: use a -soft token from the closed set (packages/ui-kit-system/docs/plugin-tokens.md)',
     },
+  ],
+  [
+    (raw) => TEXT_COLOR.test(raw),
+    {message: 'text-* is a size: write a color as color-* (color-error, color-inherit …)'},
   ],
   [
     (raw) => PALETTE.test(raw),

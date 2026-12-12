@@ -41,7 +41,7 @@ const EMPTY = 'py-1.5 px-optical-inset text-sm color-faint'
 const FIELD = 'relative flex-1 min-w-0 h-full flex items-center'
 const INPUT =
   'w-full min-w-0 h-full bg-transparent border-none p-0 text-sm leading-inherit color-base focus:outline-none'
-const INPUT_IDLE = 'text-transparent caret-transparent'
+const INPUT_IDLE = 'color-transparent caret-transparent'
 const SHOWN =
   'absolute inset-y-0 left-0 flex items-center min-w-0 max-w-full pointer-events-none text-sm leading-inherit'
 const SHOWN_HIDDEN = `${SHOWN} invisible`

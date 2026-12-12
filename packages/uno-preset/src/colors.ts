@@ -15,17 +15,13 @@ export const neutralColors = {
   border: {base: 'chat-border', strong: 'chat-border-strong', control: 'chat-border-control'},
 } as const
 
-export const statusTextUtilities = ['color', 'text'] as const
-
 export const statusTextColors = mapStatuses((stem) => `chat-${stem}-text`)
 
 export const colorShortcuts = Object.fromEntries([
   ...Object.entries(neutralColors).flatMap(([utility, names]) =>
     Object.entries(names).map(([name, variable]) => [`${utility}-${name}`, `${utility}-$${variable}`]),
   ),
-  ...Object.entries(statusTextColors).flatMap(([name, variable]) =>
-    statusTextUtilities.map((utility) => [`${utility}-${name}`, `color-$${variable}`]),
-  ),
+  ...Object.entries(statusTextColors).map(([name, variable]) => [`color-${name}`, `color-$${variable}`]),
 ]) satisfies StaticShortcutMap
 
 export const statusColors = mapStatuses(statusColor)

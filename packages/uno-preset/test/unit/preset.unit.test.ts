@@ -12,7 +12,6 @@ describe('presetConciv', () => {
       'hover:bg-hover': 'var(--chat-fill)',
       'bg-error': 'var(--chat-danger)',
       'color-error': 'var(--chat-danger-text)',
-      'text-error': 'var(--chat-danger-text)',
       'bg-primary-hover': 'var(--chat-accent-hover)',
       'bg-warning-soft': 'var(--chat-warn-soft)',
       'border-primary-edge': 'var(--chat-accent-edge)',
@@ -48,7 +47,21 @@ describe('presetConciv', () => {
       'z-dropdown',
     ]
 
-    const blocked = ['mt-2', 'm-2', '!p-0', 'hover:!bg-active', '!size-5', 'p-0!', 'z-10', '-z-1', 'z-[5]']
+    const blocked = [
+      'text-error',
+      'hover:text-primary-hover',
+      'text-inherit',
+      'text-transparent',
+      'mt-2',
+      'm-2',
+      '!p-0',
+      'hover:!bg-active',
+      '!size-5',
+      'p-0!',
+      'z-10',
+      '-z-1',
+      'z-[5]',
+    ]
 
     const notInTheTypeScale = ['text-2xs', 'text-md']
 

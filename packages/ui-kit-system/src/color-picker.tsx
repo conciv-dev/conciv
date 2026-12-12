@@ -20,7 +20,7 @@ const TRIGGER =
 const VALUE_SWATCH = 'size-full'
 const HEX_FRAME = `${INPUT_FRAME} w-28`
 const HEX_INPUT =
-  'flex-1 w-full min-w-0 bg-transparent border-none pad-optical-1.75 text-inherit font-mono text-xs leading-5 uppercase focus-visible:outline-none read-only:cursor-default'
+  'flex-1 w-full min-w-0 bg-transparent border-none pad-optical-1.75 color-inherit font-mono text-xs leading-5 uppercase focus-visible:outline-none read-only:cursor-default'
 const PRESETS = 'flex flex-wrap items-center gap-1.5'
 const PRESET =
   'grid place-items-center size-6 p-0 rounded-pill bg-transparent border-2 border-transparent cursor-pointer trans-colors focus-ring data-checked:border-primary-edge data-disabled:opacity-50 data-disabled:cursor-not-allowed'

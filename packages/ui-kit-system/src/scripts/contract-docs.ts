@@ -1,4 +1,4 @@
-import {neutralColors, statusColors, statusTextColors, statusTextUtilities} from '@internal/uno-preset/colors'
+import {neutralColors, statusColors, statusTextColors} from '@internal/uno-preset/colors'
 import {theme} from '@internal/uno-preset/theme'
 import {
   SKIN_ANCHOR_DOCS,
@@ -124,9 +124,10 @@ function closedColorUtilities(): Record<string, string> {
   const neutrals = Object.entries(neutralColors).flatMap(([utility, names]) =>
     Object.entries(names).map(([name, variable]): [string, string] => [`${utility}-${name}`, `var(--${variable})`]),
   )
-  const statusText = Object.entries(statusTextColors).flatMap(([name, variable]) =>
-    statusTextUtilities.map((utility): [string, string] => [`${utility}-${name}`, `var(--${variable})`]),
-  )
+  const statusText = Object.entries(statusTextColors).map(([name, variable]): [string, string] => [
+    `color-${name}`,
+    `var(--${variable})`,
+  ])
   return Object.fromEntries([...statuses, ...neutrals, ...statusText])
 }
 

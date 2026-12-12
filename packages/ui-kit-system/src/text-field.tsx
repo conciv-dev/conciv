@@ -13,7 +13,7 @@ import {BORDER_SHADOW_TRANSITION, EDITABLE_HOVER_BORDER, FIELD_SURFACE, INPUT_FR
 const ROOT = 'flex flex-col gap-1'
 const LABEL = 'text-xs color-muted font-sans'
 const INPUT =
-  'flex-1 self-center w-full min-w-0 bg-transparent border-none text-inherit font-inherit-all focus-visible:outline-none placeholder:color-faint read-only:cursor-default disabled:cursor-not-allowed'
+  'flex-1 self-center w-full min-w-0 bg-transparent border-none color-inherit font-inherit-all focus-visible:outline-none placeholder:color-faint read-only:cursor-default disabled:cursor-not-allowed'
 const INPUT_SIZE = {md: `${INPUT} pad-optical-1.5`, lg: `${INPUT} pad-optical-2.25`}
 const MONO = 'font-mono text-xs'
 const ADDON = `flex items-center gap-1.5 shrink-0 px-2.5 color-faint ${MONO} whitespace-nowrap`

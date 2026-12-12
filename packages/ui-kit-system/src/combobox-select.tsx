@@ -13,7 +13,7 @@ import {OPTION_ITEM, OPTION_LIST} from './popup-classes.js'
 const ROOT = 'min-w-0'
 const CONTROL = `${INPUT_FRAME} w-full min-w-48`
 const INPUT =
-  'flex-1 w-full min-w-0 bg-transparent border-none pad-optical-1.5 text-inherit font-inherit-all focus-visible:outline-none placeholder:color-faint read-only:cursor-default'
+  'flex-1 w-full min-w-0 bg-transparent border-none pad-optical-1.5 color-inherit font-inherit-all focus-visible:outline-none placeholder:color-faint read-only:cursor-default'
 const TRIGGER =
   'flex items-center justify-center shrink-0 pad-optical-1.5 svg:icon-line bg-transparent border-none color-faint cursor-pointer hover:color-base disabled:cursor-not-allowed'
 const ITEM = `${OPTION_ITEM} color-base`

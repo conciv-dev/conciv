@@ -118,13 +118,9 @@ Used as written; a status color (`primary`, `error`, `success`, `warning`) also 
 | `border-strong` | `var(--chat-border-strong)` |
 | `border-control` | `var(--chat-border-control)` |
 | `color-primary` | `var(--chat-accent-text)` |
-| `text-primary` | `var(--chat-accent-text)` |
 | `color-error` | `var(--chat-danger-text)` |
-| `text-error` | `var(--chat-danger-text)` |
 | `color-success` | `var(--chat-success-text)` |
-| `text-success` | `var(--chat-success-text)` |
 | `color-warning` | `var(--chat-warn-text)` |
-| `text-warning` | `var(--chat-warn-text)` |
 
 ### radii
 

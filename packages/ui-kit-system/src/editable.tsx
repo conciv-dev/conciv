@@ -5,7 +5,7 @@ import {useMachine, type CommitDetails} from './agent/use-machine.js'
 
 const AREA = 'flex items-center min-w-0'
 const INPUT =
-  'min-w-0 w-full bg-transparent border-none p-0 font-inherit-all tracking-inherit text-inherit outline-none'
+  'min-w-0 w-full bg-transparent border-none p-0 font-inherit-all tracking-inherit color-inherit outline-none'
 
 type RootProps = Omit<EditableRootProps, 'onValueCommit'> & {
   onValueCommit?: (details: editable.ValueChangeDetails, commit: CommitDetails) => void

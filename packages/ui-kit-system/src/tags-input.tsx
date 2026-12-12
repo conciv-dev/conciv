@@ -15,7 +15,7 @@ const CONTROL = `${INPUT_FRAME} flex-wrap items-center gap-1 py-0.75 px-1.5 data
 const ITEM_PREVIEW =
   'inline-flex items-center leading-5 pad-optical-0.25 rounded-xs bg-active border border-strong font-mono text-xs color-base data-highlighted:border-primary-edge data-highlighted:bg-primary-soft'
 const INPUT =
-  'flex-1 min-w-24 py-0.5 bg-transparent border-none px-1 text-inherit text-sm focus-visible:outline-none placeholder:color-faint read-only:cursor-default'
+  'flex-1 min-w-24 py-0.5 bg-transparent border-none px-1 color-inherit text-sm focus-visible:outline-none placeholder:color-faint read-only:cursor-default'
 
 type TagsInputProps = {
   value: string[]
