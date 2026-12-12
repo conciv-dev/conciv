@@ -44,16 +44,14 @@ The group's look wins everywhere: 13px medium text, rounded, tooltip shadow, arr
 - **One zag tooltip machine per widget, using zag's multi-trigger support.** `@zag-js/tooltip` 1.47.0 has `triggerValue` (several triggers, one content, `triggerValue.set` while open). zag owns the state: open and close delays, switching triggers while open, focus, Escape, aria (`aria-describedby`) and positioning. Our code keeps only what zag does not ship: the glide and swap motion (`tooltip-motion.ts`), the warm window, the touch hold, press-keeps-closed, lean and fuse.
 - **Deleted:** `tooltip-group.tsx` (the coordinator), the per-trigger machines in `tooltip.tsx`, `TooltipIconButton`, `TruncatedTextGroup`, `useSharedTooltip`, `createClipReveal`/`revealTriggerProps`, and the four native `title=` tooltips.
 - **Kept and reshaped:** `TruncatedText` becomes a trigger of the one tooltip that opens only when clipped. `tooltip-motion.ts` stays.
-- **The kit's `Tooltip` exposes Ark's API unchanged, with our behaviour underneath (Omri, 2026-12-11).** Call sites write Ark's tooltip exactly: the same parts (`Root`, `Trigger`, `Positioner`, `Content`, `Arrow`, `ArrowTip`, `Context`), the same props (`positioning`, `openDelay`, `closeDelay`, `open`, `defaultOpen`, `onOpenChange`, `disabled`, `interactive`, `asChild`, ...), and Ark's several-triggers form (`Trigger value`):
+- **The kit's `Tooltip` exposes Ark's API unchanged, with our behaviour underneath (Omri, 2026-12-11).** Call sites write Ark's tooltip minus the parts the one box owns (Omri, 2026-12-12): `Root`, `Trigger`, `Content`, `Context` and `Provider`. `Positioner`, `Arrow` and `ArrowTip` are gone from the kit, because the one box holds the only positioner and arrow; a call-site copy would only drop its props silently. The rest is Ark's: the same props (`positioning`, `openDelay`, `closeDelay`, `open`, `defaultOpen`, `onOpenChange`, `disabled`, `interactive`, `asChild`, ...), and Ark's several-triggers form (`Trigger value`):
 
   ```tsx
   <Tooltip.Root positioning={{placement: 'bottom'}}>
     <Tooltip.Trigger asChild={(props) => <Button {...props()} variant="ghost" size="icon" aria-label="Copy" />} />
-    <Tooltip.Positioner>
-      <Tooltip.Content>
-        Copy <Kbd>⌘C</Kbd>
-      </Tooltip.Content>
-    </Tooltip.Positioner>
+    <Tooltip.Content>
+      Copy <Kbd>⌘C</Kbd>
+    </Tooltip.Content>
   </Tooltip.Root>
   ```
 
@@ -63,6 +61,7 @@ The group's look wins everywhere: 13px medium text, rounded, tooltip shadow, arr
 - **Plugin API unchanged (my call):** `ctx.ui.Tooltip`, `ctx.ui.TruncatedText` and `ctx.ui.Chip`'s `tooltip` keep their props and feed the widget's one tooltip.
 - **Several widgets on one page** each have their own tooltip.
 - **Placement per trigger:** each call site's `positioning` (today `bottom` in the header, `top` elsewhere) applies while its trigger is active. On a switch the one machine repositions to the new side through zag's positioning, and the glide animates from the old box to the new one.
+- **`closeOnScroll` defaults to `false` (Omri, 2026-12-12):** the one exception to Ark's defaults. An open tooltip stays on its trigger while anything under it scrolls, as `Tooltip.Group` did; Ark's default `true` would close it. A call site that passes `closeOnScroll` still gets its own value.
 - **Lean and fuse stay options of the one root (my call),** off by default as today; the Storybook journey turns them on to check them.
 
 ### Styling: no UnoCSS hacks (Omri, 2026-12-11)
