@@ -57,7 +57,7 @@ function ConnectionCard(props: {items: readonly TitlebarItem[]}): JSX.Element {
         asChild={(fadeProps) => (
           <Popover.Trigger
             asChild={(popoverProps) => (
-              <Tooltip.Root ids={{trigger: popoverProps().id}} positioning={{placement: 'bottom'}}>
+              <Tooltip.Root ids={{trigger: popoverProps().id}}>
                 <Tooltip.Trigger
                   {...popoverProps(fadeProps({class: DOT}))}
                   asChild={(triggerProps) => (
@@ -94,7 +94,7 @@ function Row(props: ParentProps<RowData>): JSX.Element {
           <TitleBar.Fade
             asChild={(fadeProps) => (
               <span {...fadeProps({class: LIGHTS})}>
-                <Tooltip.Root positioning={{placement: 'bottom'}}>
+                <Tooltip.Root>
                   <Tooltip.Trigger
                     asChild={(triggerProps) => (
                       <Button {...triggerProps()} variant="danger" size="none" class={LIGHT} aria-label="Close chat" />
@@ -102,7 +102,7 @@ function Row(props: ParentProps<RowData>): JSX.Element {
                   />
                   <Tooltip.Content>Close chat</Tooltip.Content>
                 </Tooltip.Root>
-                <Tooltip.Root positioning={{placement: 'bottom'}}>
+                <Tooltip.Root>
                   <Tooltip.Trigger
                     asChild={(triggerProps) => (
                       <Button {...triggerProps()} variant="warn" size="none" class={LIGHT} aria-label="Pop out" />
@@ -115,7 +115,7 @@ function Row(props: ParentProps<RowData>): JSX.Element {
           />
           <TitleBar.Fade
             asChild={(fadeProps) => (
-              <Tooltip.Root positioning={{placement: 'bottom'}}>
+              <Tooltip.Root>
                 <Tooltip.Trigger
                   {...fadeProps({class: ROW_BUTTON})}
                   asChild={(triggerProps) => (
@@ -135,7 +135,7 @@ function Row(props: ParentProps<RowData>): JSX.Element {
             <TitleBar.Keep asChild={(keepProps) => <span {...keepProps({class: NAME})}>{PAGE}</span>} />
             <TitleBar.Fade
               asChild={(fadeProps) => (
-                <Tooltip.Root positioning={{placement: 'bottom'}}>
+                <Tooltip.Root>
                   <Tooltip.Trigger
                     {...fadeProps({class: BAR_ICON})}
                     asChild={(triggerProps) => (
@@ -153,7 +153,7 @@ function Row(props: ParentProps<RowData>): JSX.Element {
         <TitleBar.End>
           <TitleBar.Fade
             asChild={(fadeProps) => (
-              <Tooltip.Root positioning={{placement: 'bottom'}}>
+              <Tooltip.Root>
                 <Tooltip.Trigger
                   {...fadeProps({class: ROW_BUTTON})}
                   asChild={(triggerProps) => (
@@ -168,7 +168,7 @@ function Row(props: ParentProps<RowData>): JSX.Element {
           />
           <TitleBar.Fade
             asChild={(fadeProps) => (
-              <Tooltip.Root positioning={{placement: 'bottom'}}>
+              <Tooltip.Root>
                 <Tooltip.Trigger
                   {...fadeProps({class: ROW_BUTTON})}
                   asChild={(triggerProps) => (

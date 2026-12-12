@@ -6,7 +6,7 @@ export function EnvironmentProvider(props: EnvironmentProviderProps): JSX.Elemen
   const [local, environment] = splitProps(props, ['children'])
   return (
     <ArkEnvironmentProvider {...environment}>
-      <TooltipProvider>{local.children}</TooltipProvider>
+      <TooltipProvider lean={6}>{local.children}</TooltipProvider>
     </ArkEnvironmentProvider>
   )
 }

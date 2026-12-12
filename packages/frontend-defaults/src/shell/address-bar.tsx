@@ -118,7 +118,7 @@ function SiteInfo(
         asChild={(fadeProps) => (
           <Popover.Trigger
             asChild={(popoverProps) => (
-              <Tooltip.Root ids={{trigger: popoverProps().id}} positioning={{placement: 'bottom'}}>
+              <Tooltip.Root ids={{trigger: popoverProps().id}}>
                 <Tooltip.Trigger
                   {...popoverProps(fadeProps({class: SITE}))}
                   asChild={(triggerProps) => (
@@ -549,7 +549,7 @@ export function AddressBar(
           fallback={
             <TitleBar.Fade
               asChild={(fadeProps) => (
-                <Tooltip.Root positioning={{placement: 'bottom'}}>
+                <Tooltip.Root>
                   <Tooltip.Trigger
                     {...fadeProps({class: BAR_ACTION})}
                     asChild={(triggerProps) => (
@@ -571,7 +571,7 @@ export function AddressBar(
         >
           <TitleBar.Fade
             asChild={(fadeProps) => (
-              <Tooltip.Root positioning={{placement: 'bottom'}}>
+              <Tooltip.Root>
                 <Tooltip.Trigger
                   {...fadeProps({class: BAR_ACTION})}
                   asChild={(triggerProps) => (

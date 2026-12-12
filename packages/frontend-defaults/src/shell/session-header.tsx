@@ -124,7 +124,7 @@ function TrafficLights(props: {popOut: ReturnType<typeof usePopOut>}): JSX.Eleme
             when={settings.surface !== 'dock'}
             fallback={<span class={`${LIGHT} trans-color-bg bg-error opacity-40`} aria-hidden="true" />}
           >
-            <Tooltip.Root positioning={{placement: 'bottom'}}>
+            <Tooltip.Root>
               <Tooltip.Trigger
                 asChild={(triggerProps) => (
                   <Button
@@ -139,7 +139,7 @@ function TrafficLights(props: {popOut: ReturnType<typeof usePopOut>}): JSX.Eleme
               <Tooltip.Content>Close chat</Tooltip.Content>
             </Tooltip.Root>
           </Show>
-          <Tooltip.Root positioning={{placement: 'bottom'}}>
+          <Tooltip.Root>
             <Tooltip.Trigger
               asChild={(triggerProps) => (
                 <Link
@@ -234,7 +234,7 @@ export function SessionHeader(props: {views: readonly StatusBarView[]}): JSX.Ele
         <TrafficLights popOut={popOut} />
         <TitleBar.Fade
           asChild={(fadeProps) => (
-            <Tooltip.Root positioning={{placement: 'bottom'}}>
+            <Tooltip.Root>
               <Tooltip.Trigger
                 {...fadeProps({class: ROW_BUTTON})}
                 asChild={(triggerProps) => (
@@ -275,7 +275,7 @@ export function SessionHeader(props: {views: readonly StatusBarView[]}): JSX.Ele
       <TitleBar.End>
         <TitleBar.Fade
           asChild={(fadeProps) => (
-            <Tooltip.Root positioning={{placement: 'bottom'}}>
+            <Tooltip.Root>
               <Tooltip.Trigger
                 {...fadeProps({class: ROW_BUTTON})}
                 asChild={(triggerProps) => (
@@ -305,7 +305,7 @@ export function SessionHeader(props: {views: readonly StatusBarView[]}): JSX.Ele
           </Show>
           <TitleBar.Fade
             asChild={(fadeProps) => (
-              <Tooltip.Root ids={{trigger: optionsId}} positioning={{placement: 'bottom'}}>
+              <Tooltip.Root ids={{trigger: optionsId}}>
                 <Tooltip.Trigger
                   class={OPTIONS_BUTTON}
                   aria-label="Session options"

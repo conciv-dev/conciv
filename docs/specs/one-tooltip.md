@@ -62,7 +62,8 @@ The group's look wins everywhere: 13px medium text, rounded, tooltip shadow, arr
 - **Several widgets on one page** each have their own tooltip.
 - **Placement per trigger:** each call site's `positioning` (today `bottom` in the header, `top` elsewhere) applies while its trigger is active. On a switch the one machine repositions to the new side through zag's positioning, and the glide animates from the old box to the new one.
 - **`closeOnScroll` defaults to `false` (Omri, 2026-12-12):** the one exception to Ark's defaults. An open tooltip stays on its trigger while anything under it scrolls, as `Tooltip.Group` did; Ark's default `true` would close it. A call site that passes `closeOnScroll` still gets its own value.
-- **Lean and fuse stay options of the one root (my call),** off by default as today; the Storybook journey turns them on to check them.
+- **Lean and fuse stay options of the one root (my call).** The widget turns lean on at 6° in the kit's `EnvironmentProvider` (Omri, 2026-12-13); fuse stays off; the Storybook journey turns both on to check them.
+- **Header tooltips show above their buttons (Omri, 2026-12-13):** the title bar and address bar tooltips take the default `top` placement, over the host page outside the panel; zag flips one below when the panel is docked against the top edge.
 
 ### Styling: no UnoCSS hacks (Omri, 2026-12-11)
 
