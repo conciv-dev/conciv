@@ -34,7 +34,9 @@ const LABEL_ROW = 'flex gap-2 items-start justify-between'
 
 const LABEL = 'flex flex-col gap-1 min-w-0'
 
-const NAME = 'color-base font-mono break-words'
+const CODE = 'color-base font-mono'
+
+const NAME = `${CODE} break-words`
 
 const VALUE = 'color-muted font-mono break-words'
 
@@ -108,12 +110,12 @@ function splitCodeSpans(text: string | undefined): {text: string; code: boolean}
   return (text ?? '').split('`').map((part, index) => ({text: part, code: index % 2 === 1}))
 }
 
+export function Code(props: {children: string}) {
+  return <code class={CODE}>{props.children}</code>
+}
+
 function Description(props: {text: string | undefined}) {
-  return (
-    <For each={splitCodeSpans(props.text)}>
-      {(part) => (part.code ? <code class="color-base font-mono">{part.text}</code> : part.text)}
-    </For>
-  )
+  return <For each={splitCodeSpans(props.text)}>{(part) => (part.code ? <Code>{part.text}</Code> : part.text)}</For>
 }
 
 function CopyClass(props: {name: string}) {
@@ -213,7 +215,7 @@ function TokenRowView(props: SampleProps & {described: boolean}) {
   return (
     <tr class="group">
       <td class={CELL}>{live.sample}</td>
-      <td class={`${CELL} color-base font-mono`}>{props.token.name}</td>
+      <td class={`${CELL}  ${CODE}`}>{props.token.name}</td>
       <td class={`${CELL}  ${VALUE}`}>{live.value()}</td>
       <Show when={props.described}>
         <td class={`${CELL} color-muted`}>

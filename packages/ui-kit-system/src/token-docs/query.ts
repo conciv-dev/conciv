@@ -24,9 +24,9 @@ function toRow(name: string, value: string): TokenRow {
   return {name, value, description: DOCS[variable]?.description, group: ANCHORS[variable]?.group}
 }
 
-function themeRows(anchor: 'radius' | 'font' | 'ease' | 'shadow', utility: string): TokenRow[] {
-  return Object.entries(theme[anchor]).map(([key, value]) => {
-    const doc = ANCHORS[`${anchor}-${key}`]
+function themeRows(scale: 'radius' | 'font' | 'ease' | 'shadow', utility: string): TokenRow[] {
+  return Object.entries(theme[scale]).map(([key, value]) => {
+    const doc = ANCHORS[`${scale}-${key}`]
     return {name: `${utility}-${key}`, value, description: doc?.description, group: doc?.group}
   })
 }

@@ -1,14 +1,7 @@
 import {fileURLToPath} from 'node:url'
 import {theme} from '@internal/uno-preset/theme'
 import {DERIVED_TOKENS} from '../derived-tokens.ts'
-import {
-  SKIN_THEME_ANCHORS,
-  anchorEntries,
-  renderRule,
-  skinSelectors,
-  type Skin,
-  type SkinThemeAnchorName,
-} from '../skin-contract.ts'
+import {anchorEntries, renderRule, skinSelectors, type Skin} from '../skin-contract.ts'
 import {renderPluginContractDoc, renderSkinContractDoc} from './contract-docs.ts'
 import {ALL_SKINS, BASE_SKIN, OVERLAY_SKINS} from './generated-skins.ts'
 import {textStepEntries} from './text-step.ts'
@@ -17,24 +10,16 @@ const ROOT_SELECTORS = [':host', ':root']
 
 const SCHEME_RULES = ['.light {\n  color-scheme: light;\n}', '.dark {\n  color-scheme: dark;\n}'].join('\n\n')
 
-const THEME_DEFAULTS: Record<SkinThemeAnchorName, string> = {
-  'font-sans': theme.font.sans,
-  'font-display': theme.font.display,
-  'font-mono': theme.font.mono,
-  'radius-xs': theme.radius.xs,
-  'radius-sm': theme.radius.sm,
-  'radius-lg': theme.radius.lg,
-  'radius-xl': theme.radius.xl,
-  'radius-pill': theme.radius.pill,
-  'ease-out': theme.ease.out,
-  'ease-expo': theme.ease.expo,
-  'ease-in-out': theme.ease['in-out'],
-  'shadow-sm': theme.shadow.sm,
-  'shadow-lg': theme.shadow.lg,
-}
+const SKINNED_SCALES = ['font', 'radius', 'ease', 'shadow'] as const
 
 function themeEntries(skin: Skin): [string, string][] {
-  return SKIN_THEME_ANCHORS.map((name): [string, string] => [name, skin.theme?.[name] ?? THEME_DEFAULTS[name]])
+  const overrides: Partial<Record<string, string>> = skin.theme ?? {}
+  return SKINNED_SCALES.flatMap((scale) =>
+    Object.entries(theme[scale]).map(([key, value]): [string, string] => {
+      const name = `${scale}-${key}`
+      return [name, overrides[name] ?? value]
+    }),
+  )
 }
 
 function sharedEntries(): [string, string][] {
