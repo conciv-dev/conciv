@@ -28,7 +28,7 @@ const SRC_SELECTOR = '[data-tsd-source]'
 const GLIDE = 'transition-transform duration-80 ease-out'
 const BOX = 'fixed left-0 top-0 pointer-events-none rounded-md bg-primary-soft outline-focus shadow-chat-pick'
 const LABEL =
-  'fixed left-0 -top-1 pointer-events-none inline-flex items-center pad-optical-1.5 max-w-80vw whitespace-nowrap text-chat-xs font-mono rounded-lg bg-base border border-base shadow-lg'
+  'fixed left-0 -top-1 pointer-events-none inline-flex items-center pad-optical-1.5 max-w-80vw whitespace-nowrap text-xs font-mono rounded-lg bg-base border border-base shadow-lg'
 const HINT =
   'fixed top-3 left-1/2 -translate-x-1/2 pointer-events-none inline-flex items-center pad-optical-1.5 rounded-pill bg-base color-muted border border-base shadow-lg text-xs'
 

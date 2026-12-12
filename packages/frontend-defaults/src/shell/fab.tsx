@@ -32,7 +32,7 @@ function FabRobot(props: {
 }
 
 const FAB_BASE =
-  'group relative w-max h-13 p-0.75 rounded-pill border border-base bg-base color-primary text-chat-xl leading-inherit cursor-pointer select-none touch-none pointer-events-auto shadow-lg inline-flex items-center font-sans trans-lift anim-fab focus-ring fab-press'
+  'group relative w-max h-13 p-0.75 rounded-pill border border-base bg-base color-primary text-xl leading-inherit cursor-pointer select-none touch-none pointer-events-auto shadow-lg inline-flex items-center font-sans trans-lift anim-fab focus-ring fab-press'
 const FAB_LIFT = 'fab-lift'
 const FAB_BUSY = 'conciv-fab-busy absolute -inset-0.75 rounded-pill pointer-events-none'
 const FAB_ATTN = 'border-2 border-primary anim-fab-ring'
@@ -54,7 +54,7 @@ const FAB_FOOT = '!shadow-none !border-transparent !bg-transparent'
 const UNAUTHORIZED_BADGE = 'Unauthorized'
 const FAB_ROBOT = 'conciv-fab-rig relative inline-flex'
 const FAB_COUNT =
-  'absolute -top-1 -end-1 min-w-4.5 pad-optical-2 inline-flex items-center justify-center rounded-pill bg-primary color-inverted text-chat-micro font-semibold tabular-nums ring-2 ring-current pointer-events-none anim-pop'
+  'absolute -top-1 -end-1 min-w-4.5 pad-optical-2 inline-flex items-center justify-center rounded-pill bg-primary color-inverted text-xs font-semibold tabular-nums ring-2 ring-current pointer-events-none anim-pop'
 
 function waitingSummary(notices: readonly AttentionNotice[]): string | null {
   const latest = notices.at(-1)

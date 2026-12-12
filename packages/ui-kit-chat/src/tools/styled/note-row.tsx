@@ -2,7 +2,7 @@ import type {JSX} from 'solid-js'
 
 export type NoteRowTone = 'link' | 'accent'
 
-const NOTE_ROW = 'text-chat-xs leading-normal flex gap-1.5 items-center'
+const NOTE_ROW = 'text-xs leading-normal flex gap-1.5 items-center'
 
 const NOTE_ROW_TONE: Record<NoteRowTone, string> = {
   link: `${NOTE_ROW} color-primary`,

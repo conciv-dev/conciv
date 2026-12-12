@@ -7,11 +7,11 @@ import {calloutIcon, type CalloutTone} from './callout.js'
 
 const ROOT =
   'relative w-80 max-w-viewport grid-icon-body gap-y-1 items-start py-3 pl-3.5 pr-9 rounded-lg bg-base color-base border border-base shadow-lg translate-x-$x translate-y-$y scale-$scale z-$z-index h-$height opacity-$opacity trans-toast'
-const ICON = 'col-start-1 row-start-1 flex pe-2 text-chat-md svg:icon-line svg:block'
-const TITLE = 'text-chat-md font-sans color-base'
-const DESCRIPTION = 'text-chat-sm color-muted'
+const ICON = 'col-start-1 row-start-1 flex pe-2 text-sm svg:icon-line svg:block'
+const TITLE = 'text-sm font-sans color-base'
+const DESCRIPTION = 'text-sm color-muted'
 const CLOSE =
-  'absolute top-1.5 right-1.5 inline-flex items-center justify-center text-chat-sm leading-5 pad-optical-1 svg:icon-line border border-transparent rounded-md color-faint cursor-pointer hover:color-base hover:bg-active focus-ring'
+  'absolute top-1.5 right-1.5 inline-flex items-center justify-center text-sm leading-5 pad-optical-1 svg:icon-line border border-transparent rounded-md color-faint cursor-pointer hover:color-base hover:bg-active focus-ring'
 
 type ToasterInstance = CreateToasterReturn
 

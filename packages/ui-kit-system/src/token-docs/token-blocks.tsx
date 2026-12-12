@@ -30,7 +30,7 @@ type ColorLooks = {card: Look; cell: Look}
 
 const CELL = 'py-2 pr-3 border-t border-base align-middle'
 
-const CARD = 'flex flex-col gap-3 p-3 rounded-lg border border-base text-chat-sm'
+const CARD = 'flex flex-col gap-3 p-3 rounded-lg border border-base text-sm'
 
 const MOTION_SAMPLE = 'size-6 rounded-sm bg-primary transition-transform motion-safe:group-hover:translate-x-12'
 
@@ -58,7 +58,7 @@ const COLOR_LOOKS: Record<string, ColorLooks> = {
   color: {
     card: {
       property: 'color',
-      class: 'h-16 grid overflow-hidden rounded-sm border border-base text-chat-xl',
+      class: 'h-16 grid overflow-hidden rounded-sm border border-base text-xl',
       content: (token) =>
         token.name === 'color-inverted' ? (
           <span class="bg-primary flex items-center justify-center">Aa</span>
@@ -67,7 +67,7 @@ const COLOR_LOOKS: Record<string, ColorLooks> = {
         ),
       format: toHex,
     },
-    cell: {property: 'color', class: 'text-chat-lg', content: () => 'Aa', format: toHex},
+    cell: {property: 'color', class: 'text-lg', content: () => 'Aa', format: toHex},
   },
   border: {
     card: {property: 'border-color', class: 'h-16 rounded-sm border-2', format: toHex},
@@ -145,7 +145,7 @@ function StatusCell(props: SampleProps) {
 
 function StatusMatrix() {
   return (
-    <table class="text-chat-sm color-base text-left w-full border-collapse table-fixed">
+    <table class="text-sm color-base text-left w-full border-collapse table-fixed">
       <thead>
         <tr class="color-muted">
           <th scope="col" class="font-medium py-2 pr-3 w-24">
@@ -198,7 +198,7 @@ function TokenRowView(props: SampleProps) {
 
 function TokenTable(props: {tokens: TokenRow[]; look: Look}) {
   return (
-    <table class="text-chat-sm color-base text-left w-full border-collapse table-fixed">
+    <table class="text-sm color-base text-left w-full border-collapse table-fixed">
       <colgroup>
         <col class="w-20" />
         <col class="w-56" />
@@ -236,7 +236,7 @@ export function Colors() {
           <Show when={COLOR_LOOKS[group.utility]}>
             {(looks) => (
               <div class="flex flex-col gap-2">
-                <h3 class="text-chat-sm color-base font-medium font-mono">{`${group.utility}-*`}</h3>
+                <h3 class="text-sm color-base font-medium font-mono">{`${group.utility}-*`}</h3>
                 <CardGrid tokens={group.rows} look={looks().card} />
               </div>
             )}
@@ -260,10 +260,7 @@ export function Shadows() {
 
 export function Fonts() {
   return (
-    <CardGrid
-      tokens={fontRows}
-      look={{property: 'font-family', class: 'text-chat-xl color-base', content: () => 'Ag'}}
-    />
+    <CardGrid tokens={fontRows} look={{property: 'font-family', class: 'text-xl color-base', content: () => 'Ag'}} />
   )
 }
 

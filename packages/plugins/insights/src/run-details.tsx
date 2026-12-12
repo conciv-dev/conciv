@@ -49,7 +49,7 @@ function ContextUsed(props: {ui: InternalUi; used: number; window: number}): JSX
   const share = () => Math.min(1, props.used / props.window)
   return (
     <div class="flex flex-col gap-1.5">
-      <div class="text-chat-sm flex gap-2 justify-between">
+      <div class="text-sm flex gap-2 justify-between">
         <span class="color-faint">Context used</span>
         <span class="color-base tabular-nums">
           <Count ui={props.ui} value={props.used} /> of <Count ui={props.ui} value={props.window} /> tokens

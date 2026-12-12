@@ -93,7 +93,7 @@ function Title(props: {ui: InternalUi; text: string; focus: boolean}): JSX.Eleme
       }}
       tabIndex={-1}
       data-autofocus
-      class="text-chat-lg color-base font-medium outline-none min-w-0 break-anywhere line-clamp-3"
+      class="text-lg color-base font-medium outline-none min-w-0 break-anywhere line-clamp-3"
     >
       <Show when={clamped()} fallback={props.text}>
         <props.ui.Tooltip value={props.text}>{props.text}</props.ui.Tooltip>
@@ -106,7 +106,7 @@ export function Details(props: DetailsProps): JSX.Element {
   return (
     <div class="flex flex-col gap-4 min-w-0">
       <div class="flex flex-col gap-1.5 min-w-0">
-        <p class="text-chat-sm color-muted flex flex-wrap gap-x-1.5 gap-y-0.5 min-w-0 items-center">
+        <p class="text-sm color-muted flex flex-wrap gap-x-1.5 gap-y-0.5 min-w-0 items-center">
           <props.ui.StatusDot tone={props.tone} />
           <For each={props.status}>
             {(part, index) => (
@@ -176,7 +176,7 @@ export function DetailsSection(props: {title: string; action?: JSX.Element; chil
   return (
     <section aria-labelledby={id} class="flex flex-col gap-2 min-w-0">
       <div class="flex gap-2 min-h-7 items-center justify-between">
-        <h4 id={id} class="text-chat-sm color-base font-medium">
+        <h4 id={id} class="text-sm color-base font-medium">
           {props.title}
         </h4>
         {props.action}

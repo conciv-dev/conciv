@@ -20,7 +20,7 @@ const FADE_BASE = 'pointer-events-none absolute inset-inline-0 h-7'
 const FADE_BOTTOM = `${FADE_BASE} bottom-0 clamp-fade-up`
 const FADE_TOP = `${FADE_BASE} top-0 clamp-fade-down`
 const FOOTER = 'flex min-w-0'
-const REVEAL = `inline-flex items-center min-h-5 cursor-pointer text-chat-xs leading-none font-mono color-muted hover:color-base trans-color-bg motion-reduce:transition-none ${FOCUS}`
+const REVEAL = `inline-flex items-center min-h-5 cursor-pointer text-xs leading-none font-mono color-muted hover:color-base trans-color-bg motion-reduce:transition-none ${FOCUS}`
 
 const FALLBACK_LINE_HEIGHT = 18
 

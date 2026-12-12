@@ -27,7 +27,7 @@ const EDGE_CHEVRON: Record<TriggerEdge, string> = {
 }
 const EDGE_SPINNER = 'size-3 anim-tool-spin'
 const EDGE_COUNT =
-  'inline-flex min-w-3.5 items-center justify-center rounded-pill bg-base color-primary pad-optical-1 font-sans text-chat-micro font-semibold tabular-nums'
+  'inline-flex min-w-3.5 items-center justify-center rounded-pill bg-base color-primary pad-optical-1 font-sans text-xs font-semibold tabular-nums'
 const EDGE_COUNT_DIGITS = 'block text-cap-box'
 const EDGE_LOCK_SHOWN = 'edge-lock-track edge-lock-shown'
 const EDGE_LOCK_GONE = 'edge-lock-track edge-lock-gone'
@@ -40,7 +40,7 @@ const EDGE_LOCK_GAP: Record<TriggerEdge, string> = {
   bottom: 'block pe-1',
 }
 const EDGE_LABEL =
-  'absolute inset-y-0 flex w-max min-w-full items-center justify-center font-sans text-chat-sm rounded-lg bg-primary pointer-events-none pointer-fine:group-hover:bg-primary-hover pointer-fine:group-hover:shadow-lg group-focus-visible:shadow-lg edge-label-ring'
+  'absolute inset-y-0 flex w-max min-w-full items-center justify-center font-sans text-sm rounded-lg bg-primary pointer-events-none pointer-fine:group-hover:bg-primary-hover pointer-fine:group-hover:shadow-lg group-focus-visible:shadow-lg edge-label-ring'
 const EDGE_LABEL_AT: Record<EdgeLabelGrowth, string> = {right: 'left-0', left: 'right-0'}
 const EDGE_LABEL_GLYPH = 'icon-line flex shrink-0 items-center justify-center'
 const EDGE_LABEL_CELL = 'min-w-0 overflow-hidden'

@@ -86,6 +86,7 @@ export function presetConciv(options: PresetConcivOptions = {}): Preset<Theme> {
       font: {...base.font, ...theme.font},
       ease: {...base.ease, ...theme.ease},
       shadow: {...base.shadow, ...theme.shadow},
+      text: {...base.text, ...theme.text},
     }),
     shortcuts: {
       ...colorShortcuts,

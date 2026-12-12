@@ -53,7 +53,7 @@ const FUSE_MS = 6_000
 const TOAST_TYPE: Record<NoticeTone, string> = {info: 'info', success: 'success', warn: 'warning', danger: 'error'}
 
 const NOTICE =
-  'w-full flex items-center text-chat-sm leading-snug font-medium font-sans pad-optical-2.5 border rounded-lg shadow-lg wrap-anywhere'
+  'w-full flex items-center text-sm leading-snug font-medium font-sans pad-optical-2.5 border rounded-lg shadow-lg wrap-anywhere'
 const STACKED = 'w-full overflow-hidden rounded-lg bg-base toast-stacked'
 const ICON_SLOT = 'shrink-0 flex'
 const ICON = 'icon-line block'

@@ -338,7 +338,10 @@
       }
     },
     {
-      "files": ["packages/frontend-defaults/src/shell/fab.tsx"],
+      "files": [
+        "packages/frontend-defaults/src/shell/fab.tsx",
+        "packages/ui-kit-system/src/token-docs/token-blocks.tsx"
+      ],
       "rules": {
         "conciv/optical-text-box": "off"
       }

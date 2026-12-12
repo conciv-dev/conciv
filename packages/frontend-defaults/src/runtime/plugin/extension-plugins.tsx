@@ -14,8 +14,8 @@ import {errorFix} from '../../shell/rpc-error-message'
 import {useBuiltinPlugin, usePluginManager, useReservedPlugins} from './root'
 import {widgetPluginErrors} from '@conciv/errors'
 
-const STATUS = 'text-chat-xs color-muted'
-const FAILURE = 'font-mono text-chat-xs color-error whitespace-pre-wrap break-words'
+const STATUS = 'text-xs color-muted'
+const FAILURE = 'font-mono text-xs color-error whitespace-pre-wrap break-words'
 
 type PluginRows = ReturnType<typeof createPluginRows>
 

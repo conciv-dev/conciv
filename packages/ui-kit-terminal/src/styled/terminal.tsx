@@ -6,11 +6,11 @@ import type {TerminalModel} from '../model.js'
 const ROOT = 'relative flex flex-col flex-1 min-h-0'
 const SCREEN_WRAP = 'flex flex-col flex-1 min-h-0 min-w-0 overflow-hidden transition-opacity duration-200 ease-out'
 const SCREEN = 'flex-1 min-h-0 ps-3.5 py-3'
-const CONNECTING = 'absolute inset-0 flex items-center justify-center text-chat-sm leading-inherit color-faint'
+const CONNECTING = 'absolute inset-0 flex items-center justify-center text-sm leading-inherit color-faint'
 const BANNER =
-  'pad-optical-3.5 flex items-center justify-between rounded-xl text-chat-sm leading-inherit bg-sunken border border-base color-muted'
+  'pad-optical-3.5 flex items-center justify-between rounded-xl text-sm leading-inherit bg-sunken border border-base color-muted'
 const BANNER_BUTTON =
-  'pad-optical-2 rounded-sm border-0 text-chat-xs leading-inherit font-semibold cursor-pointer bg-primary color-inverted'
+  'pad-optical-2 rounded-sm border-0 text-xs leading-inherit font-semibold cursor-pointer bg-primary color-inverted'
 const CAP = 'text-cap-box'
 
 function BackToChatButton(props: {onBackToChat: () => void}): JSX.Element {

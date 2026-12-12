@@ -15,7 +15,7 @@ const ROOT =
 const CONTROL =
   'grid place-items-center shrink-0 size-4 rounded-sm border border-control color-inverted trans-cbb data-checked:bg-primary data-checked:border-primary data-invalid:border-error data-focus-visible:outline-focus data-focus-visible:outline-offset-2'
 const INDICATOR = 'size-3 data-checked:anim-presence-in'
-const LABEL = 'block text-cap-box text-chat-md color-base'
+const LABEL = 'block text-cap-box text-sm color-base'
 
 const HiddenInput = nativeFocusPart(Ark.HiddenInput, 'input')
 

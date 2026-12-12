@@ -35,17 +35,17 @@ const ROOT = 'flex flex-1 min-w-0 h-full'
 const ADDRESS_FRAME = 'relative flex flex-1 items-center gap-1 min-w-0 h-full ps-1 pe-1.5 rounded-xl trans-chip'
 const ADDRESS = `${ADDRESS_FRAME} outline-2 outline-solid outline-transparent data-focus:bg-secondary data-focus:outline-primary-focus`
 const ADDRESS_RENAMING = `${ADDRESS_FRAME} bg-secondary outline-focus`
-const RENAME_ROW = 'absolute inset-0 flex items-center min-w-0 text-chat-md leading-inherit whitespace-nowrap'
+const RENAME_ROW = 'absolute inset-0 flex items-center min-w-0 text-sm leading-inherit whitespace-nowrap'
 const RENAME_ROOT = 'contents'
 const RENAME_INPUT =
-  'flex-1 min-w-0 h-full bg-transparent border-none p-0 text-chat-md leading-inherit color-base font-medium focus:outline-none shadow-none focus-visible:shadow-none'
+  'flex-1 min-w-0 h-full bg-transparent border-none p-0 text-sm leading-inherit color-base font-medium focus:outline-none shadow-none focus-visible:shadow-none'
 const RENAME_PATH = 'min-w-0 max-w-1/2 truncate color-faint'
-const EMPTY = 'py-1.5 px-optical-inset text-chat-md color-faint'
+const EMPTY = 'py-1.5 px-optical-inset text-sm color-faint'
 const FIELD = 'relative flex-1 min-w-0 h-full flex items-center overflow-hidden'
 const INPUT =
-  'w-full min-w-0 h-full bg-transparent border-none p-0 text-chat-md leading-inherit color-base focus:outline-none'
+  'w-full min-w-0 h-full bg-transparent border-none p-0 text-sm leading-inherit color-base focus:outline-none'
 const INPUT_IDLE = 'text-transparent caret-transparent'
-const SHOWN = 'absolute inset-y-0 left-0 flex items-center min-w-0 pointer-events-none text-chat-md leading-inherit'
+const SHOWN = 'absolute inset-y-0 left-0 flex items-center min-w-0 pointer-events-none text-sm leading-inherit'
 const SHOWN_HIDDEN = `${SHOWN} invisible`
 const SHOWN_TEXT = 'flex items-center min-w-0 overflow-hidden whitespace-nowrap leading-none'
 const PATH = 'shrink-0 color-faint'
@@ -55,9 +55,9 @@ const SITE =
 const INFO = 'p-1.5 w-80 flex flex-col'
 const INFO_ROW = 'flex items-baseline gap-3 px-2.5 py-2'
 const INFO_STACK = 'flex-1 min-w-0 flex flex-col gap-1'
-const INFO_LINE = 'min-w-0 truncate text-chat-sm color-faint'
-const INFO_KEY = 'w-20 shrink-0 text-chat-sm color-faint'
-const INFO_VALUE = 'flex-1 min-w-0 truncate text-chat-md color-base'
+const INFO_LINE = 'min-w-0 truncate text-sm color-faint'
+const INFO_KEY = 'w-20 shrink-0 text-sm color-faint'
+const INFO_VALUE = 'flex-1 min-w-0 truncate text-sm color-base'
 const INFO_SUB = 'color-faint'
 const INFO_SEPARATOR = 'px-2.5 py-1'
 const INFO_RULE = 'w-full border-base'
@@ -66,8 +66,8 @@ const BAR_ACTION_ICON = 'icon-line block'
 const SITE_HOLD = 'site'
 const CONTENT = `hidden data-open:flex flex-col max-h-90 overflow-y-auto data-open:anim-combo ${LIST_PANEL}`
 const ITEM = `${LIST_PANEL_ITEM} gap-3 data-highlighted:bg-active data-highlighted:color-base`
-const ITEM_HINT = 'flex-1 min-w-0 truncate text-chat-sm color-faint'
-const ITEM_LABEL = 'shrink-0 text-chat-md color-base'
+const ITEM_HINT = 'flex-1 min-w-0 truncate text-sm color-faint'
+const ITEM_LABEL = 'shrink-0 text-sm color-base'
 
 const SLIDE_OPEN = {duration: 340, easing: POWER3_OUT}
 const SLIDE_BACK = {duration: 380, easing: POWER3_IN_OUT}

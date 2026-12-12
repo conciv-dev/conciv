@@ -34,7 +34,7 @@ const BACKDROP =
   'inset-0 z-2147483646 is-hidden:hidden bg-backdrop data-open:anim-drawer-backdrop-in data-closed:anim-drawer-backdrop-out'
 const POSITIONER = `inset-0 ${TOP_LAYER} flex is-hidden:hidden pointer-events-none items-end justify-center data-swipe-up:items-start data-swipe-left:items-stretch data-swipe-left:justify-start data-swipe-right:items-stretch data-swipe-right:justify-end`
 const CONTENT =
-  'relative flex is-hidden:hidden pointer-events-auto flex-col min-h-0 min-w-0 bg-base color-base font-sans font-normal text-chat-body leading-chat border-base data-pass-through:border-strong data-pass-through:isolate data-pass-through:before:content-empty data-pass-through:before:absolute data-pass-through:before:inset-0 data-pass-through:before:-z-1 data-pass-through:before:rounded-inherit data-pass-through:before:bg-hover data-pass-through:before:pointer-events-none shadow-lg focus-visible:outline-none trans-drawer after:content-empty after:absolute after:bg-inherit after:pointer-events-none'
+  'relative flex is-hidden:hidden pointer-events-auto flex-col min-h-0 min-w-0 bg-base color-base font-sans font-normal text-base leading-chat border-base data-pass-through:border-strong data-pass-through:isolate data-pass-through:before:content-empty data-pass-through:before:absolute data-pass-through:before:inset-0 data-pass-through:before:-z-1 data-pass-through:before:rounded-inherit data-pass-through:before:bg-hover data-pass-through:before:pointer-events-none shadow-lg focus-visible:outline-none trans-drawer after:content-empty after:absolute after:bg-inherit after:pointer-events-none'
 const BOTTOM =
   'data-swipe-down:w-full data-swipe-down:h-full data-swipe-down:max-h-96% data-swipe-down:border-t data-swipe-down:pad-drawer-translate data-swipe-down:rounded-t-xl data-swipe-down:after:inset-x-0 data-swipe-down:after:top-full data-swipe-down:after:h-12 data-swipe-down:data-open:anim-drawer-in-bottom data-swipe-down:data-closed:anim-drawer-out-bottom'
 const TOP =
@@ -53,7 +53,7 @@ const INDENT =
   'relative z-0 bg-base origin-top will-change-transform drawer-indent ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none'
 const HEADER = 'shrink-0 px-4 pt-4 after-grabber:pt-2 flex items-center gap-2'
 const TITLE = 'color-base text-sm font-semibold margin-reset flex-1 min-w-0'
-const DESCRIPTION = 'color-muted text-chat-xs margin-reset'
+const DESCRIPTION = 'color-muted text-xs margin-reset'
 const BODY =
   'flex-1 min-h-0 min-w-0 p-4 after-grabber:pt-2 after-header:pt-2 overflow-x-auto overflow-y-auto overscroll-contain'
 const SWIPE_DIRECTION = {bottom: 'down', top: 'up', start: 'start', end: 'end'} as const

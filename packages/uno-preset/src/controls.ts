@@ -38,7 +38,7 @@ export const controlVariants: VariantObject[] = [
 
 export const controls = {
   'margin-reset': 'm-0',
-  'baseline-centre': "before:content-['\\200b'] before:w-0 before:self-center before:text-chat-md before:leading-snug",
+  'baseline-centre': "before:content-['\\200b'] before:w-0 before:self-center before:text-sm before:leading-snug",
   'font-inherit-all': 'font-inherit text-size-inherit fw-inherit leading-inherit',
   'press-scale': 'active:not-disabled:[transform:scale(0.97)]',
   'trans-press':

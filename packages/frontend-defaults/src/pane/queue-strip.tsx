@@ -9,16 +9,16 @@ const VISIBLE_LIMIT = 3
 const STRIP = 'flex flex-col gap-0.75 py-2 pe-chat-inset ps-chat-inset bg-sunken border-bs border-base'
 const HEADER = 'flex items-center gap-2.25'
 const CAP = 'block text-cap-box'
-const HEADER_LABEL = `${CAP} font-mono text-chat-micro leading-inherit uppercase tracking-chat-caps color-faint`
-const HEADER_META = `${CAP} font-mono text-chat-xs leading-inherit color-faint`
+const HEADER_LABEL = `${CAP} font-mono text-xs leading-inherit uppercase tracking-chat-caps color-faint`
+const HEADER_META = `${CAP} font-mono text-xs leading-inherit color-faint`
 const ROW = 'flex items-center gap-1.5 min-w-0'
-const BRANCH = `${CAP} flex-none font-mono text-chat-sm leading-inherit color-faint`
-const MARK = `${CAP} flex-none text-chat-xs leading-inherit color-faint`
-const TEXT = `${CAP} flex-1 min-w-0 truncate text-chat-base leading-inherit font-sans color-muted`
-const STATE_TYPE = 'font-mono text-chat-micro leading-inherit uppercase tracking-widest color-faint'
+const BRANCH = `${CAP} flex-none font-mono text-sm leading-inherit color-faint`
+const MARK = `${CAP} flex-none text-xs leading-inherit color-faint`
+const TEXT = `${CAP} flex-1 min-w-0 truncate text-sm leading-inherit font-sans color-muted`
+const STATE_TYPE = 'font-mono text-xs leading-inherit uppercase tracking-widest color-faint'
 const STATE = `${CAP} ${STATE_TYPE}`
 const ACTION =
-  'flex-none pad-optical-1 rounded-sm bg-transparent border-none cursor-pointer text-chat-2xs leading-inherit trans-color-bg hover:bg-hover focus-visible:outline-focus focus-visible:outline-offset-2'
+  'flex-none pad-optical-1 rounded-sm bg-transparent border-none cursor-pointer text-xs leading-inherit trans-color-bg hover:bg-hover focus-visible:outline-focus focus-visible:outline-offset-2'
 const REMOVE = `${ACTION} color-faint hover:color-error`
 const STEER = `${ACTION} color-primary`
 const MORE_ROW = `${ROW} ${STATE_TYPE}`

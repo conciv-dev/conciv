@@ -3,11 +3,11 @@ import ChevronDown from 'lucide-solid/icons/chevron-down'
 import {Collapsible} from '@conciv/ui-kit-system'
 import {FOCUS} from '../../styled/classes.js'
 
-const TRIGGER = `group w-full flex items-center pad-optical-0 text-start text-chat-sm color-muted rounded-sm cursor-pointer select-none bg-transparent transition-colors duration-120 ease-out hover:color-base ${FOCUS}`
+const TRIGGER = `group w-full flex items-center pad-optical-0 text-start text-sm color-muted rounded-sm cursor-pointer select-none bg-transparent transition-colors duration-120 ease-out hover:color-base ${FOCUS}`
 const CHEVRON =
   'icon-line shrink-0 color-faint transition-transform duration-150 ease-out group-data-closed:-rotate-90 group-data-open:rotate-0'
 const HEADER_SLOT = 'text-cap-box flex-1 min-w-0'
-const BODY = 'pt-2 text-chat-sm color-muted'
+const BODY = 'pt-2 text-sm color-muted'
 
 export function CollapsibleSection(props: {
   header: JSX.Element

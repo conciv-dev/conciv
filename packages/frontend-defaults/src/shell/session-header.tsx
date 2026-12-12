@@ -54,10 +54,10 @@ const RAIL_MENU_CONTENT_STYLE = {
   'border-radius': 'var(--radius-sm)',
 }
 const RAIL_MENU_LABEL =
-  'font-mono text-chat-micro leading-inherit uppercase tracking-widest color-faint block px-optical-inset py-0.5'
+  'font-mono text-xs leading-inherit uppercase tracking-widest color-faint block px-optical-inset py-0.5'
 const RAIL_MENU_SEPARATOR = 'w-full border-base'
 const RAIL_MENU_ROW =
-  '!justify-start !pad-optical-2.25 rounded-sm text-chat-base leading-inherit color-muted w-full text-start focus-ring trans-color-bg hover:bg-hover hover:color-base disabled:opacity-40 disabled:cursor-default'
+  '!justify-start !pad-optical-2.25 rounded-sm text-sm leading-inherit color-muted w-full text-start focus-ring trans-color-bg hover:bg-hover hover:color-base disabled:opacity-40 disabled:cursor-default'
 const SESSIONS_HOLD = 'sessions'
 
 const POP_OUT_LOST_KEY = 'pop-out-lost'

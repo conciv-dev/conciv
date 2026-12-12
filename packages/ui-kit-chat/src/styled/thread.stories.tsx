@@ -20,7 +20,7 @@ type Story = StoryObj
 const WIDE_ARGS = {command: `grep -rn "${'x'.repeat(160)}" packages/`}
 
 function Welcome(): JSX.Element {
-  return <div class="text-chat-md color-faint m-auto">Ask anything to begin.</div>
+  return <div class="text-sm color-faint m-auto">Ask anything to begin.</div>
 }
 
 function ThreadApp(props: {expose: (chat: Chat) => void}): JSX.Element {
@@ -100,7 +100,7 @@ export const Neutral: Story = play()
 
 function Divider(): JSX.Element {
   return (
-    <div class="text-chat-xs color-faint self-center" role="separator">
+    <div class="text-xs color-faint self-center" role="separator">
       New session
     </div>
   )
@@ -125,7 +125,7 @@ function SlotsApp(): JSX.Element {
             <NowLine title="Running pnpm test" onStop={() => chat.stop()} />
           </Thread.Viewport>
           <Thread.Composer>
-            <Composer busy={<span class="text-cap-box text-chat-xs color-faint">Compacting…</span>} />
+            <Composer busy={<span class="text-cap-box text-xs color-faint">Compacting…</span>} />
           </Thread.Composer>
         </Thread>
       </ChatProvider>

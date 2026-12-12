@@ -36,7 +36,7 @@ const HEADER_ICON_CLASS = 'color-faint inline-flex shrink-0 items-center'
 const HEADER_TITLE_CLASS = 'color-base flex-1 min-w-0 truncate'
 const HEADER_PATTERN_CLASS = 'font-mono'
 const HEADER_METRIC_CLASS =
-  'text-cap-box color-faint text-chat-xs leading-4.5 flex-none min-w-0 max-w-35% truncate font-mono tabular-nums'
+  'text-cap-box color-faint text-xs leading-4.5 flex-none min-w-0 max-w-35% truncate font-mono tabular-nums'
 
 function Icon(): JSX.Element {
   return <SearchIcon size={14} />

@@ -33,7 +33,7 @@ function FallbackRoot(props: {children: JSX.Element}): JSX.Element {
 
 const TOOL_NAME = 'color-base font-mono'
 const TRIGGER_SUBTITLE = 'text-cap-box color-faint min-w-0 truncate leading-none'
-const TRIGGER_ARGS = 'text-cap-box color-faint text-chat-xs min-w-0 truncate leading-none font-mono'
+const TRIGGER_ARGS = 'text-cap-box color-faint text-xs min-w-0 truncate leading-none font-mono'
 
 function Trigger(): JSX.Element {
   const tool = useToolFallback()
@@ -43,7 +43,7 @@ function Trigger(): JSX.Element {
   return (
     <Show when={!embedded()}>
       <Collapsible.Trigger
-        class={`group text-chat-md color-muted py-1.5 flex gap-2 max-w-full min-w-0 w-fit cursor-pointer transition-colors duration-120 ease-out items-center hover:color-base ${FOCUS}`}
+        class={`group text-sm color-muted py-1.5 flex gap-2 max-w-full min-w-0 w-fit cursor-pointer transition-colors duration-120 ease-out items-center hover:color-base ${FOCUS}`}
       >
         <StatusVisual status={tool.status()} form="icon" />
         <span class="text-cap-box leading-none text-start shrink-0 relative">
@@ -62,9 +62,7 @@ function Trigger(): JSX.Element {
         <Show when={headline().args.join(' ')}>{(args) => <TruncatedText class={TRIGGER_ARGS} text={args()} />}</Show>
         <Show when={tool.durationMs()}>
           {(ms) => (
-            <span class="text-cap-box text-chat-xs color-faint leading-normal tabular-nums">
-              {formatDuration(ms())}
-            </span>
+            <span class="text-cap-box text-xs color-faint leading-normal tabular-nums">{formatDuration(ms())}</span>
           )}
         </Show>
         <ChevronDown
@@ -77,7 +75,7 @@ function Trigger(): JSX.Element {
   )
 }
 
-const FALLBACK_BODY = 'text-chat-md flex flex-col gap-1.75 min-w-0'
+const FALLBACK_BODY = 'text-sm flex flex-col gap-1.75 min-w-0'
 const SECTION = 'min-w-0 flex flex-col gap-1.5'
 const SECTION_LABEL = `${TRACE_MICROLABEL} color-faint`
 const RESULT_BODY = 'min-w-0 rounded-e-sm ps-2 py-1 border-s-2 border-success'

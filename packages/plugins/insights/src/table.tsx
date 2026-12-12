@@ -98,7 +98,7 @@ export function Table<Row>(props: TableProps<Row>): JSX.Element {
       <table
         aria-label={props.label}
         aria-busy={props.busy === true ? 'true' : undefined}
-        class="text-chat-md color-base font-sans w-full border-collapse table-fixed aria-busy:opacity-60"
+        class="text-sm color-base font-sans w-full border-collapse table-fixed aria-busy:opacity-60"
       >
         <colgroup>
           <For each={props.columns}>

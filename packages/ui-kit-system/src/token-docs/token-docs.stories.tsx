@@ -9,7 +9,7 @@ type Story = StoryObj
 function Section(props: {title: string; children: JSX.Element}) {
   return (
     <section class="flex flex-col gap-2">
-      <h2 class="text-chat-lg color-base font-medium">{props.title}</h2>
+      <h2 class="text-lg color-base font-medium">{props.title}</h2>
       {props.children}
     </section>
   )
@@ -19,7 +19,7 @@ function Code(props: {children: string}) {
   return <code class="color-base font-mono">{props.children}</code>
 }
 
-const SENTENCE = 'text-chat-body color-muted'
+const SENTENCE = 'text-base color-muted'
 
 export const Page: Story = {
   decorators: [
@@ -32,7 +32,7 @@ export const Page: Story = {
   render: () => (
     <div class="flex flex-col gap-10">
       <header class="flex flex-col gap-2">
-        <h1 class="text-chat-xl color-base font-medium">Tokens</h1>
+        <h1 class="text-xl color-base font-medium">Tokens</h1>
         <p class={SENTENCE}>
           Every value below is read from the uno preset and shown in the theme picked in the toolbar. Each sample names
           the class you write; its copy button copies it.

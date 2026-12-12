@@ -43,10 +43,10 @@ const CHIP: Record<ChipKind, string> = {
   done: 'bg-success',
 }
 const CHIP_BASE =
-  'flex-none flex items-center gap-1.5 px-2.5 text-chat-micro font-bold uppercase tracking-chat-caps color-inverted'
+  'flex-none flex items-center gap-1.5 px-2.5 text-xs font-bold uppercase tracking-chat-caps color-inverted'
 const CAP = 'block text-cap-box'
 const CHIP_DOT = 'chat-statusbar-chip-dot flex-none size-1.5 rounded-pill bg-current color-inverted anim-run-ring'
-const CELL_BOX = 'flex-none items-center pad-optical-4.25 text-chat-xs color-muted'
+const CELL_BOX = 'flex-none items-center pad-optical-4.25 text-xs color-muted'
 const CELL = `flex ${CELL_BOX}`
 const DIFF = `hidden @sm:flex ${CELL_BOX} border-s border-s-solid border-base`
 const DIFF_FILES = `${CAP} color-faint`
@@ -58,14 +58,14 @@ const VIEW_VIEWPORT = 'flex min-w-0 scroll-px-6 scrollbar-hidden mask-scroll-fad
 const VIEW_CONTENT = 'flex'
 const VIEW_LIST = 'relative flex items-stretch'
 const VIEW_BTN =
-  'flex-none flex items-center pad-optical-4.25 text-chat-xs font-medium color-muted bg-transparent border-none border-s border-s-solid border-base cursor-pointer trans-color-bg motion-reduce:transition-none hover:bg-hover data-selected:color-base data-selected:bg-hover'
+  'flex-none flex items-center pad-optical-4.25 text-xs font-medium color-muted bg-transparent border-none border-s border-s-solid border-base cursor-pointer trans-color-bg motion-reduce:transition-none hover:bg-hover data-selected:color-base data-selected:bg-hover'
 const VIEW_LINE = 'flex items-center gap-1.5 min-w-0'
 const VIEW_ICON = 'flex-none icon-line'
 const VIEW_LABEL = 'hidden @sm:block text-cap-box font-sans truncate max-w-24'
 const PLUGIN_LABEL =
   'flex items-baseline gap-1.5 min-w-0 max-w-24 overflow-hidden whitespace-nowrap font-sans svg:flex-none svg:self-center svg:size-3'
 const VIEW_HINT = 'font-sans color-faint ps-1.5 border-s border-s-solid border-base'
-const VIEW_HINT_DIGIT = `${CAP} font-mono text-chat-micro`
+const VIEW_HINT_DIGIT = `${CAP} font-mono text-xs`
 const VIEW_INDICATOR = 'chat-view-indicator top-0 h-0.5 bg-primary w-$width left-$left indicator-motion'
 
 const REVEAL: ScrollIntoViewOptions = {block: 'nearest', inline: 'nearest'}

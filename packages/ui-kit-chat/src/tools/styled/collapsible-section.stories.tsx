@@ -15,7 +15,7 @@ export const NestedInsideCardBody: Story = {
   render: () =>
     frame(
       <>
-        <p class="m-0 mb-2 text-[length:var(--chat-text-md)] color-base">tool-card body content</p>
+        <p class="m-0 mb-2 text-[length:var(--text-sm-fontSize)] color-base">tool-card body content</p>
         <CollapsibleSection header={<span>src/utils/format.ts</span>}>
           <span>3 assertions failed</span>
         </CollapsibleSection>

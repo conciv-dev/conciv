@@ -8,8 +8,7 @@ import {Progress} from '@conciv/ui-kit-system'
 
 const DIVIDER =
   'self-stretch flex items-center gap-2.5 px-0.5 anim-msg before:content-empty before:flex-1 before:h-0 before:border-t before:border-solid before:border-base after:content-empty after:flex-1 after:h-0 after:border-t after:border-solid after:border-base'
-const DIVIDER_LABEL =
-  'inline-flex items-center gap-1.25 text-chat-xs leading-inherit font-medium tracking-wider uppercase'
+const DIVIDER_LABEL = 'inline-flex items-center gap-1.25 text-xs leading-inherit font-medium tracking-wider uppercase'
 
 type DividerKind = 'new' | 'compact' | 'stopped'
 

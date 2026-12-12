@@ -23,7 +23,7 @@ const SecondsInput = z.object({secondsBack: z.number()}).loose()
 
 const ACTION_LINE = /^\+(\d+(?:\.\d+)?)s \[(\w+)\] (.*)$/
 
-const QUIET_CLASS = 'text-chat-xs color-faint'
+const QUIET_CLASS = 'text-xs color-faint'
 
 const PLURAL_RULES = new Intl.PluralRules('en')
 
@@ -101,7 +101,7 @@ function ActionList(props: {ui: InternalUi; actions: RecordingAction[]}): JSX.El
       <div class="flex flex-col gap-0.5">
         <For each={props.actions}>
           {(action) => (
-            <div class="text-chat-xs leading-chat-gutter font-mono flex gap-2 min-w-0 items-center">
+            <div class="text-xs leading-chat-gutter font-mono flex gap-2 min-w-0 items-center">
               <span class="text-cap-box color-faint flex-none tabular-nums">{action.at}</span>
               <props.ui.Chip value={action.kind} compact />
               <props.ui.TruncatedText class="text-cap-box color-muted flex-1 min-w-0" text={action.detail} />

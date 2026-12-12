@@ -1,7 +1,7 @@
 import type {Theme} from '@unocss/preset-wind4'
+import {leading} from '@unocss/preset-wind4/theme'
 import {colors} from './colors.js'
 import {animation} from './animation.js'
-import {text, lineHeight, letterSpacing} from './type-scale.js'
 import {dataStates, ariaStates} from './variants.js'
 import {container} from './panel.js'
 
@@ -21,9 +21,14 @@ export const theme = {
   ease: tokenVariables('ease', ['out', 'in-out', 'expo']),
   shadow: tokenVariables('shadow', ['sm', 'lg']),
   animation,
-  text,
-  leading: lineHeight,
-  tracking: letterSpacing,
+  text: {
+    xs: {fontSize: '0.6875rem', lineHeight: leading.snug},
+    sm: {fontSize: '0.75rem', lineHeight: leading.normal},
+    base: {fontSize: '0.875rem', lineHeight: leading.relaxed},
+    lg: {fontSize: '1rem', lineHeight: leading.normal},
+  },
+  leading: {chat: '1.45', 'chat-gutter': 'var(--chat-trace-gutter)'},
+  tracking: {'chat-caps': '0.13em', 'chat-tight': '-0.012em'},
   data: dataStates,
   aria: ariaStates,
   container,

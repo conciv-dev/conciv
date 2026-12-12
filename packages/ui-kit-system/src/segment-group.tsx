@@ -15,9 +15,9 @@ const ROOT =
 const INDICATOR =
   'rounded-md bg-active border border-strong shadow-sm w-$width h-$height left-$left top-$top indicator-slide-fast'
 const ITEM =
-  'relative inline-flex items-center justify-center pad-optical-2 svg:icon-line rounded-md text-chat-md font-sans color-faint whitespace-nowrap cursor-pointer select-none trans-color-bg hover:color-muted data-checked:color-base data-focus-visible:outline-focus data-focus-visible:outline-offset-2 data-disabled:opacity-50 data-disabled:cursor-not-allowed'
+  'relative inline-flex items-center justify-center pad-optical-2 svg:icon-line rounded-md text-sm font-sans color-faint whitespace-nowrap cursor-pointer select-none trans-color-bg hover:color-muted data-checked:color-base data-focus-visible:outline-focus data-focus-visible:outline-offset-2 data-disabled:opacity-50 data-disabled:cursor-not-allowed'
 const ITEM_TEXT = 'inline-flex items-center gap-1.5'
-const LABEL = 'text-chat-md font-sans color-muted'
+const LABEL = 'text-sm font-sans color-muted'
 
 const segmentGroup = {...radioGroup, anatomy: segmentGroupAnatomy}
 

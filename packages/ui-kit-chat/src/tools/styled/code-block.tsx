@@ -66,11 +66,11 @@ const HEADER_ACTIONS = 'flex flex-none items-center gap-0.5'
 const ACTION_BUTTON = 'shrink-0'
 const EXPAND_BUTTON = '*:font-mono tabular-nums'
 const EXPAND_ICON = 'size-3.5'
-const HEADER_ROW_FOLD = 'peer box-border flex items-center min-w-0 pad-optical-1.5 text-chat-xs leading-4'
+const HEADER_ROW_FOLD = 'peer box-border flex items-center min-w-0 pad-optical-1.5 text-xs leading-4'
 const HEADER_ROW = `${HEADER_ROW_FOLD} border-b border-base`
 const HEADER_TEXT: Record<CodeBlockTone, string> = {
-  normal: 'text-cap-box flex-1 min-w-0 text-chat-xs leading-4 font-mono color-muted',
-  error: 'text-cap-box flex-1 min-w-0 text-chat-xs leading-4 font-mono color-error',
+  normal: 'text-cap-box flex-1 min-w-0 text-xs leading-4 font-mono color-muted',
+  error: 'text-cap-box flex-1 min-w-0 text-xs leading-4 font-mono color-error',
 }
 const TITLE_ROW = 'flex flex-1 min-w-0 items-center gap-1.5 color-faint'
 const TITLE_TRIGGER = `group/row ${TITLE_ROW} self-stretch text-start cursor-pointer select-none ${FOCUS_INSET}`
@@ -78,13 +78,13 @@ const CODE_CONTENT = `block w-full min-w-0 ${PAINTLESS_HIGHLIGHT} font-mono`
 const STANDALONE_LINE = `overflow-auto whitespace-nowrap ${NO_GAPS}`
 
 const TEXT_SIZE = {
-  xs: 'text-chat-xs leading-chat-gutter',
-  sm: 'text-chat-sm',
+  xs: 'text-xs leading-chat-gutter',
+  sm: 'text-sm',
 }
 
 const CODE_TEXT_SIZE = {
   xs: TEXT_SIZE.xs,
-  sm: 'text-chat-sm leading-5',
+  sm: 'text-sm leading-5',
 }
 
 const CAP: Record<'headed' | 'plain', Record<TraceClampSize, string>> = {

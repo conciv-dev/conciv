@@ -12,7 +12,7 @@ const JOIN_ABOVE =
 
 const RAIL_LINE = 'before:w-px before:[background-color:var(--chat-border-strong)] before:pointer-events-none'
 
-const RAIL_CARD = `relative [--rail-at:calc(var(--chat-trace-gutter)/2+var(--chat-text-md)*0.625*var(--optical-scale,1)+1px)] before:content-empty before:absolute before:start-[${HALF_GUTTER}] before:border-solid before:border-s before:border-strong before:pointer-events-none`
+const RAIL_CARD = `relative [--rail-at:calc(var(--chat-trace-gutter)/2+var(--text-sm-fontSize)*0.625*var(--optical-scale,1)+1px)] before:content-empty before:absolute before:start-[${HALF_GUTTER}] before:border-solid before:border-s before:border-strong before:pointer-events-none`
 
 const RAIL_CARD_JOINED = `${RAIL_CARD} before:top-[calc(-1*var(--chat-turn-gap))]`
 

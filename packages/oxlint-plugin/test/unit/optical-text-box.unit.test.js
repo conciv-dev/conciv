@@ -30,7 +30,7 @@ tester.run('optical-text-box', rule, {
     },
     {
       name: 'a fixed height beside a text size',
-      code: "const PILL = 'h-6 text-chat-xs'",
+      code: "const PILL = 'h-6 text-xs'",
       filename,
       errors: [{messageId: 'fixedHeight'}],
     },

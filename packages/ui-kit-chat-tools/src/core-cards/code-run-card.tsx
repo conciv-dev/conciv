@@ -73,7 +73,7 @@ function hasResult(output: ExecuteResult | null): boolean {
   return output?.success === true && output.result !== undefined
 }
 
-const SECTION_LABEL = 'text-chat-micro color-faint leading-none tracking-chat-caps uppercase font-mono'
+const SECTION_LABEL = 'text-xs color-faint leading-none tracking-chat-caps uppercase font-mono'
 
 function ConsoleLogs(props: {logs: string[]}): JSX.Element {
   const text = () => props.logs.join('\n')

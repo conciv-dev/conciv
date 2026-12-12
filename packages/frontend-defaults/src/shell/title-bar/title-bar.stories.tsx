@@ -31,7 +31,7 @@ const BAR_FRAME = 'flex flex-1 items-center gap-1 min-w-0 h-full ps-1 pe-1.5'
 const DOT = 'titlebar-dot shrink-0 rounded-lg'
 const NAME = 'flex-1 min-w-0 truncate text-center color-base font-medium'
 const BAR_ICON = 'titlebar-bar-icon shrink-0'
-const CARD = 'p-3 text-chat-sm color-base'
+const CARD = 'p-3 text-sm color-base'
 const PANEL_WIDE = 'w-125 h-60 flex flex-col bg-base'
 const PANEL_NARROW = 'w-90 h-60 flex flex-col bg-base'
 const PANEL_TALL = 'w-125 h-96 flex flex-col bg-base'
@@ -144,7 +144,7 @@ function Panel(props: ParentProps<RowData & {class: string}>): JSX.Element {
 }
 
 function Conversation(): JSX.Element {
-  return <p class="p-3 text-chat-sm color-muted">The conversation</p>
+  return <p class="p-3 text-sm color-muted">The conversation</p>
 }
 
 async function expectFullRow(canvasElement: HTMLElement): Promise<void> {
