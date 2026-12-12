@@ -8,7 +8,7 @@ type Story = StoryObj<typeof Collapsible.Root>
 
 const TRIGGER =
   'flex items-center justify-between gap-2 w-full bg-hover border border-base rounded-lg py-2 px-3 color-base font-sans cursor-pointer'
-const BODY = 'py-2 px-3 color-muted bg-sunken rounded-sm'
+const BODY = 'mt-1.75 py-2 px-3 color-muted bg-sunken rounded-sm'
 
 function Demo(props: {defaultOpen?: boolean}) {
   return (

@@ -3,10 +3,11 @@ import {Progress as Ark} from '@ark-ui/solid/progress'
 
 export type LoaderSize = 'sm' | 'md' | 'lg'
 
-const ROOT = 'group/loader flex flex-col items-center justify-center gap-8'
+const ROOT =
+  'group/loader flex flex-col items-center justify-center gap-8 [--loader-size:8rem] data-[size=sm]:[--loader-size:5rem] data-[size=lg]:[--loader-size:10rem]'
 const ROOT_PADDING = 'p-8'
 const PULSE_EASE = 'animate-ease-[cubic-bezier(0.4,0,0.6,1)]'
-const ORB = `relative size-[8rem] group-data-[size=sm]/loader:size-[5rem] group-data-[size=lg]/loader:size-[10rem] animate-loader-breathe animate-duration-4000 ${PULSE_EASE} animate-iteration-count-infinite motion-reduce:animate-none`
+const ORB = `relative size-$loader-size animate-loader-breathe animate-duration-4000 ${PULSE_EASE} animate-iteration-count-infinite motion-reduce:animate-none`
 const ARC = 'absolute inset-0 rounded-pill animate-iteration-count-infinite'
 const SWEEPING_ARC = `${ARC} motion-reduce:hidden`
 const ARC_A = `${SWEEPING_ARC} opacity-80 [background:conic-gradient(from_var(--loader-angle-a),transparent_0deg,currentColor_90deg,transparent_180deg)] [mask:radial-gradient(circle_at_50%_50%,transparent_calc(36.5%_-_2px),black_36.5%,black_38.5%,transparent_calc(38.5%_+_2px))] animate-loader-sweep-a animate-duration-3000 animate-ease-linear`

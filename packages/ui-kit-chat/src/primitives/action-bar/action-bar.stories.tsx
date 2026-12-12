@@ -7,7 +7,6 @@ import {ChatProvider} from '../../store/chat-context.js'
 import {storyConnection} from '@internal/test-utils'
 import {Thread} from '../thread/thread.js'
 import {Message} from '../message/message.js'
-import {STORY_USER_BUBBLE} from '../../story-classes.fixtures.js'
 import {ActionBar} from './action-bar.js'
 import {ActionHandlersProvider} from './action-handlers.js'
 
@@ -112,7 +111,7 @@ function FloatAssistant(): JSX.Element {
 
 function FloatUser(): JSX.Element {
   return (
-    <Message.Root class={STORY_USER_BUBBLE}>
+    <Message.Root class="color-inverted px-2 py-1 rounded-lg bg-primary self-end">
       <Message.Parts />
     </Message.Root>
   )
