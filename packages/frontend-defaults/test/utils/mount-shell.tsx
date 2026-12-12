@@ -5,7 +5,7 @@ import type {BrowserTabId} from '@conciv/protocol/schema/browser-tab'
 import {createMemoryHistory, type RouterHistory} from '@tanstack/solid-router'
 import {createFakeEngine, type FakeEngine} from '@internal/test-utils'
 import type {ConcivSettingsInit} from '@conciv/types/config-types'
-import {PANEL_TOGGLED_EVENT} from '@conciv/types/event-bus'
+import {CONNECTION_CHANGED_EVENT} from '@conciv/types/event-bus'
 import type {EngineConnectionTimings} from '@conciv/client'
 import type {Plugin, PluginOptions} from '@conciv/frontend-plugin-api'
 import type {Entry} from '@conciv/frontend-plugin-api/host'
@@ -169,7 +169,7 @@ export async function mountShell(options: MountShellOptions): Promise<HTMLElemen
   container.style.zIndex = String(WIDGET_LAYER)
   document.body.append(container)
   onTestFinished(() => container.remove())
-  const ready = new Promise((resolve) => container.addEventListener(PANEL_TOGGLED_EVENT, resolve, {once: true}))
+  const ready = new Promise((resolve) => container.addEventListener(CONNECTION_CHANGED_EVENT, resolve, {once: true}))
   render(() => <ConcivApp platform={platform} />, {container})
   await ready
   return container

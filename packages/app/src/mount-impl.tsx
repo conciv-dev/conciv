@@ -1,5 +1,5 @@
-import {Show, createResource, onCleanup, untrack} from 'solid-js'
-import {insert, render} from 'solid-js/web'
+import {Show, createResource, onCleanup} from 'solid-js'
+import {render} from 'solid-js/web'
 import {makeEventListener} from '@solid-primitives/event-listener'
 import {createMemoryHistory} from '@tanstack/solid-router'
 import {Effect, Exit, Scope} from 'effect'
@@ -124,10 +124,7 @@ function placeHost(host: HTMLElement, surface: ConcivSurface): void {
 function createShadowRoot(host: HTMLElement, surface: ConcivSurface): ShadowRoot {
   registerSelectionContainment()
   placeHost(host, surface)
-  const root = host.attachShadow({mode: 'open'})
-  keepEditableKeysOffTheHostPage(root)
-  keepSelectionInsideTheWidget(host, root)
-  return root
+  return host.attachShadow({mode: 'open'})
 }
 
 function initialApiBase(init: ConcivInit): string | undefined {
@@ -172,30 +169,32 @@ function claimWidgetTab(widget: string | undefined): Effect.Effect<ClaimedTab | 
 }
 
 export function mountImpl(el: HTMLElement, init: ConcivInit): () => void {
+  if (!WidgetId.optional().safeParse(init.id).success) throw widgetErrors.INVALID_ID()
+  const engine = mountEngine(init)
+  const servers = engine.engine().kind === 'servers'
+  const settings = init.settings ?? metaSettings()
   const host = document.createElement('div')
+  host.setAttribute('data-conciv-root', '')
+  const root = createShadowRoot(host, settings.surface === 'dock' ? 'dock' : 'page')
+  const container = document.createElement('div')
+  root.appendChild(container)
   return render(() => {
-    if (!WidgetId.optional().safeParse(init.id).success) throw widgetErrors.INVALID_ID()
-    const engine = mountEngine(init)
     onCleanup(engine.dispose)
     const hostRouter = window.__TSR_ROUTER__
     onCleanup(() => {
       window.__TSR_ROUTER__ = hostRouter
     })
-    const settings = init.settings ?? metaSettings()
-    host.setAttribute('data-conciv-root', '')
     el.appendChild(host)
     onCleanup(() => host.remove())
-    const root = createShadowRoot(host, settings.surface === 'dock' ? 'dock' : 'page')
-    const container = document.createElement('div')
-    root.appendChild(container)
+    keepEditableKeysOffTheHostPage(root)
+    keepSelectionInsideTheWidget(host, root)
     const tabScope = Effect.runSync(Scope.make())
     onCleanup(() => Effect.runFork(Scope.close(tabScope, Exit.void)))
     const [claim] = createResource(() => Effect.runPromise(claimWidgetTab(init.id).pipe(Scope.provide(tabScope))))
-    const servers = untrack(engine.engine).kind === 'servers'
-    insert(container, () => (
-      <Show when={claim.state === 'ready' && {claimed: claim()}}>
-        {(answered) => {
-          const claimed = answered().claimed
+    return (
+      <Show when={claim.state === 'ready'}>
+        {(_answered) => {
+          const claimed = claim()
           const app = (
             <ConcivApp
               platform={{
@@ -222,6 +221,6 @@ export function mountImpl(el: HTMLElement, init: ConcivInit): () => void {
           return app
         }}
       </Show>
-    ))
-  }, host)
+    )
+  }, container)
 }

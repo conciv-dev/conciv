@@ -3194,20 +3194,6 @@ export declare const widgetErrors: import("evlog").ErrorCatalog<"widget", {
     readonly message: "The message was not sent";
     readonly why: "The send was withdrawn, empty, or waited on another step.";
   };
-  readonly NOT_MOUNTED: {
-    readonly message: "the conciv widget is not mounted";
-    readonly why: "The handle was called before mount() or after unmount().";
-    readonly fix: "Call mount() on the handle first, then call it again.";
-  };
-  readonly UNMOUNTED: {
-    readonly message: "the conciv widget was unmounted before the call finished";
-    readonly why: "unmount() closed the widget while the call waited for it or ran.";
-    readonly fix: "Mount the widget again, then repeat the call.";
-  };
-  readonly MOUNT_FAILED: {
-    readonly message: "the conciv widget did not mount";
-    readonly fix: "Read the cause for the step that failed; the widget's logs carry it too.";
-  };
   readonly NO_ENGINE_TO_REBIND: {
     readonly message: "this widget is bound to no engine, so it cannot rebind";
     readonly why: "The widget runs in servers mode: it picks an engine from the servers list, not from a rebind.";

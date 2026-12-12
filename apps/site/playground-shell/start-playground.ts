@@ -1,7 +1,7 @@
 import {createComponent} from 'solid-js'
 import {render} from 'solid-js/web'
 import {createMemoryHistory} from '@tanstack/solid-router'
-import {PANEL_TOGGLED_EVENT} from '@conciv/types/event-bus'
+import {CONNECTION_CHANGED_EVENT} from '@conciv/types/event-bus'
 import {compose, type Entry} from '@conciv/frontend-plugin-api/host'
 import type {Plugin} from '@conciv/frontend-plugin-api'
 import {WidgetDrive} from '@conciv/protocol/simulation'
@@ -133,7 +133,7 @@ export const startPlayground: StartPlayground = (options) => {
     builtins,
     host: options.host,
   }
-  new Promise((resolve) => options.host.addEventListener(PANEL_TOGGLED_EVENT, resolve, {once: true}))
+  new Promise((resolve) => options.host.addEventListener(CONNECTION_CHANGED_EVENT, resolve, {once: true}))
     .then(() => engine.ready)
     .then(() => settled(root))
     .then(() => options.onReady?.())

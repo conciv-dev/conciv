@@ -5,22 +5,4 @@
 export interface Engine {
   readonly $$type: '@conciv/Engine';
 }
-export interface EngineDefinition {
-  rebind(_: {
-    apiBase: string;
-  }): Promise<void>;
-}
-export interface PanelDefinition {
-  open(): Promise<void>;
-  close(): Promise<void>;
-  toggle(): Promise<void>;
-}
-export interface WidgetApi {
-  panel: PanelDefinition;
-  engine: EngineDefinition;
-}
-// #endregion
-
-// #region Types
-export type WidgetRpc = <Ref extends keyof WidgetApi>(_: Ref) => WidgetApi[Ref];
 // #endregion

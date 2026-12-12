@@ -5,7 +5,7 @@ import {z} from 'zod'
 import type {PluginOptions} from '@conciv/frontend-plugin-api'
 import type {FakeBundle, FakeEngine, FakeEngineOptions} from '@internal/test-utils'
 import type {ConcivSettingsInit} from '@conciv/types/config-types'
-import {PANEL_TOGGLED_EVENT} from '@conciv/types/event-bus'
+import {CONNECTION_CHANGED_EVENT} from '@conciv/types/event-bus'
 import {
   ConcivApp,
   createBrowserEngine,
@@ -108,7 +108,7 @@ export async function renderTestApp(options: RenderTestAppOptions = {}): Promise
   container.style.zIndex = String(WIDGET_LAYER)
   document.body.append(container)
   onTestFinished(() => container.remove())
-  const ready = new Promise((resolve) => container.addEventListener(PANEL_TOGGLED_EVENT, resolve, {once: true}))
+  const ready = new Promise((resolve) => container.addEventListener(CONNECTION_CHANGED_EVENT, resolve, {once: true}))
   render(() => <ConcivApp platform={platform} />, {container})
   await ready
 }

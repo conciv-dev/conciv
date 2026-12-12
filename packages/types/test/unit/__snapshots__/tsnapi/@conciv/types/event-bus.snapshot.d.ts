@@ -5,6 +5,8 @@
 export type WidgetConnectionChangedDetail = {
   connected: boolean;
 };
+export type WidgetEngineDetail = z.infer<typeof WidgetEngineDetail>;
+export type WidgetPanelDetail = z.infer<typeof WidgetPanelDetail>;
 export type WidgetPanelToggledDetail = {
   open: boolean;
   connected: boolean;
@@ -20,5 +22,15 @@ export type WidgetPanelToggledDetail = {
 // #region Variables
 export declare const CONNECTION_CHANGED_EVENT: string;
 export declare const DOCK_REVEAL_EVENT: string;
+export declare const ENGINE_EVENT: string;
+export declare const PANEL_EVENT: string;
 export declare const PANEL_TOGGLED_EVENT: string;
+export declare const WidgetEngineDetail: z.ZodObject<{
+  apiBase: z.ZodString;
+}, z.core.$strip>;
+export declare const WidgetPanelDetail: z.ZodEnum<{
+  close: "close";
+  open: "open";
+  toggle: "toggle";
+}>;
 // #endregion
