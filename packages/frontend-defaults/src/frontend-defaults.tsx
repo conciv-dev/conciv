@@ -64,25 +64,25 @@ function runDisposers(disposers: ReadonlyArray<() => void>, log: Log): void {
 type Navigation = {
   readonly history: RouterHistory
   readonly settled: Promise<void>
-  readonly owned: boolean
+  readonly teardown: ReadonlyArray<() => void>
 }
 
 function navigationHistory(platform: Platform, connection: EngineConnection | undefined, log: Log): Navigation {
   const navigation = platform.navigation
-  if (navigation === 'browser') return {history: createBrowserHistory(), settled: Promise.resolve(), owned: false}
-  if ('history' in navigation) return {history: navigation.history, settled: Promise.resolve(), owned: false}
+  if (navigation === 'browser') return {history: createBrowserHistory(), settled: Promise.resolve(), teardown: []}
+  if ('history' in navigation) return {history: navigation.history, settled: Promise.resolve(), teardown: []}
   const {widget} = navigation
   const tab = platform.browserTab
   const adapter =
     widget !== undefined && tab !== undefined && navigation.persist && connection !== undefined
-      ? engineHistoryAdapter(makeEngineRpcClient(() => connection).history, {widget, tab}, connection.trust)
+      ? engineHistoryAdapter({
+          rpc: makeEngineRpcClient(() => connection).history,
+          key: {widget, tab},
+          trust: connection.trust,
+        })
       : memoryHistoryAdapter()
   const stored = createStoredHistory({adapter, log})
-  return {history: stored.history, settled: stored.ready, owned: true}
-}
-
-function ownedHistoryTeardown(navigation: Navigation): ReadonlyArray<() => void> {
-  return navigation.owned ? [() => navigation.history.destroy()] : []
+  return {history: stored.history, settled: stored.ready, teardown: [() => stored.history.destroy()]}
 }
 
 function routerConfig(
@@ -138,7 +138,7 @@ function renderRouter(router: ConcivRouter, navigation: Navigation): JSX.Element
     }
   }, getOwner())
   const teardown = [
-    ...ownedHistoryTeardown(navigation),
+    ...navigation.teardown,
     tree.disposeTree,
     () => disposeConcivRouter(router),
     () => router.options.context.queryClient.clear(),

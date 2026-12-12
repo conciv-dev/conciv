@@ -34,11 +34,12 @@ function historyTrust(status: string): HistoryTrust {
   return 'untrusted'
 }
 
-export function engineHistoryAdapter(
-  rpc: HistoryRpc,
-  key: {readonly widget: WidgetId; readonly tab: BrowserTabId},
-  trust: EngineTrust,
-): HistoryAdapter {
+export function engineHistoryAdapter(options: {
+  readonly rpc: HistoryRpc
+  readonly key: {readonly widget: WidgetId; readonly tab: BrowserTabId}
+  readonly trust: EngineTrust
+}): HistoryAdapter {
+  const {rpc, key, trust} = options
   const writer = crypto.randomUUID()
   return {
     read: async (signal) => {

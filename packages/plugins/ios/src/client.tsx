@@ -117,7 +117,6 @@ const startNativeService = Effect.fn('ios.native.start')(function* (rpc: WidgetR
   const client = yield* IosBridge.makeNativeClient({
     transport,
     clientId: `native-${crypto.randomUUID()}`,
-    apiBase: window.location.origin,
   })
   const run = yield* FiberSet.makeRuntime<never, unknown, unknown>()
   const runPromise = yield* FiberSet.makeRuntimePromise<never, unknown, unknown>()

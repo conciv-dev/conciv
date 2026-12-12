@@ -82,8 +82,10 @@ export function createStoredHistory(opts: {adapter: HistoryAdapter; log: Pick<Lo
         action: 'persistence',
         cause: effect.error,
       })
-    stack = effect.stack
-    history.notify({type: 'REPLACE'})
+    if (effect.type === 'restore') {
+      stack = effect.stack
+      history.notify({type: 'REPLACE'})
+    }
   }
 
   function dispatch(event: HistoryPersistEvent): void {
