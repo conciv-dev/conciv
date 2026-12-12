@@ -121,9 +121,9 @@ export function createStoredHistory(opts: {adapter: HistoryAdapter; log: Pick<Lo
       blockers = next
     },
     destroy: () => {
-      for (const stop of stops) stop()
       reading.abort()
       dispatch({type: 'disposed'})
+      for (const stop of stops) stop()
     },
   })
 

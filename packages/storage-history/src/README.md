@@ -17,8 +17,8 @@ TanStack's history callbacks are synchronous; only the adapter's read and append
   stack and notifies the router; its `settled` resolves `ready`; its `log` goes to `log.warn` (`persistence`).
   `createHref` returns `#` plus the widget path, so a Link's `href` is in-page to the host page: a host router that
   prefetches anchors (as SvelteKit does) or an open in a new tab never asks the host for a widget route.
-  `history.destroy()` stops following trust and the page leaving, aborts a pending read and sends the machine
-  `disposed`, so the last pending stack is still written.
+  `history.destroy()` aborts a pending read, sends the machine `disposed` (so the last pending stack is still
+  written), then stops following trust and the page leaving.
 - `HistoryAdapter` (`adapter.ts`): `read(signal): Promise<readonly HistoryCommand[] | EvlogError>`,
   `append({commands, truncate}): Promise<'written' | 'taken' | 'gone' | 'full' | EvlogError>`, and
   `trust(listener)`, which calls `listener` with `'trusted' | 'checking' | 'untrusted'` now and on every change, and
