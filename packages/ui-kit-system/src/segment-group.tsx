@@ -11,7 +11,7 @@ import {nativeFocusPart} from './native-focus.js'
 import {CapText} from './cap-text.js'
 
 const ROOT =
-  'relative inline-flex items-center gap-0.5 p-0.5 rounded-md bg-hover border border-control data-vertical:flex-col data-vertical:items-stretch data-disabled:opacity-50'
+  'relative inline-flex items-center gap-0.5 p-0.5 rounded-md bg-hover border border-control data-[orientation=vertical]:flex-col data-[orientation=vertical]:items-stretch data-disabled:opacity-50'
 const INDICATOR =
   'rounded-md bg-active border border-strong shadow-sm w-$width h-$height left-$left top-$top [--transition-timing-function:var(--ease-expo)] [--transition-duration:200ms] motion-reduce:[--transition-duration:0.01ms]'
 const ITEM =

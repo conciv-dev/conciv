@@ -14,8 +14,6 @@ export const dataStates = {
   open: 'state="open"',
   closed: 'state="closed"',
   checked: 'state="checked"',
-  vertical: 'orientation="vertical"',
-  horizontal: 'orientation="horizontal"',
   disabled: 'disabled',
   readonly: 'readonly',
   highlighted: 'highlighted',
