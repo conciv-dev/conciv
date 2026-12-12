@@ -207,7 +207,7 @@ export const Operations = [
 export type Operation = (typeof Operations)[number]
 export type Method = Operation['name']
 const [firstOperation, ...otherOperations] = Operations
-export const Action = z.discriminatedUnion('type', [
+export const Action: z.ZodDiscriminatedUnion<Operation['action'][], 'type'> = z.discriminatedUnion('type', [
   firstOperation.action,
   ...otherOperations.map((entry) => entry.action),
 ])

@@ -2,7 +2,7 @@ import {Schema} from 'effect'
 import * as Location from './location.js'
 import {ProjectId} from './project-id.js'
 import {Attachment, Prompt} from './prompt.js'
-import {DateTimeUtcFromMillis, optional, RelativePath} from './schema.js'
+import {DateTimeUtcFromMillis, optional, RelativePath} from '../schema.js'
 import {SessionId} from './session-id.js'
 import * as SessionMessage from './session-message.js'
 

@@ -27,10 +27,10 @@ runtime once it's live.
 
 ### conciv-setup (2 failure modes)
 
-| #   | Mistake                                                                               | Priority | Source                              | Cross-skill? |
-| --- | ------------------------------------------------------------------------------------- | -------- | ----------------------------------- | ------------ |
-| 1   | assuming Rollup/esbuild plugin entries boot the engine                                | HIGH     | `packages/it/README.md`             | none         |
-| 2   | a webpack/Rspack config with no `mode`, which counts as production and gets no widget | HIGH     | `packages/unplugin/src/unplugin.ts` | none         |
+| #   | Mistake                                                                               | Priority | Source                           | Cross-skill? |
+| --- | ------------------------------------------------------------------------------------- | -------- | -------------------------------- | ------------ |
+| 1   | assuming Rollup/esbuild plugin entries boot the engine                                | HIGH     | `packages/it/README.md`          | none         |
+| 2   | a webpack/Rspack config with no `mode`, which counts as production and gets no widget | HIGH     | `packages/unplugin/src/index.ts` | none         |
 
 ### conciv-develop (2 failure modes)
 

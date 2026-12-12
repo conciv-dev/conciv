@@ -7,7 +7,7 @@ Part of [conciv](https://github.com/conciv-dev/conciv).
 ## Interface
 
 - `package.json:exports` - `.` (`dist/solid-streamdown.js`) and `./styles.css` (`src/styles.css`).
-- `tsdown.config.ts` - library build of `src/solid-streamdown.tsx` to `solid-streamdown.js`, ES format; its dependencies and the `solid-js` peer stay external (tsdown's default).
+- `tsdown.config.ts` - library build of `src/index.tsx` to `solid-streamdown.js`, ES format; its dependencies and the `solid-js` peer stay external (tsdown's default).
 - `vitest.config.ts` - `vite-plugin-solid` and `concivTest()`.
 - Source: [src](./src/README.md).
 

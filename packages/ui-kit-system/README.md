@@ -16,7 +16,7 @@ npm install -D @conciv/it
 ## Interface
 
 - [src/README.md](./src/README.md): components, skins, tokens and helpers.
-- Exports (`package.json`): `.` -> `./dist/ui-kit-system.js` (from `src/ui-kit-system.tsx`), `./agent` -> `./dist/agent.js` (from `src/agent.ts`), `./tokens.css` -> `./src/tokens.css`, `./host.css` -> `./src/host.css`. No bin.
+- Exports (`package.json`): `.` -> `./dist/ui-kit-system.js` (from `src/index.tsx`), `./agent` -> `./dist/agent.js` (from `src/agent.ts`), `./tokens.css` -> `./src/tokens.css`, `./host.css` -> `./src/host.css`. No bin.
 - [src/agent/](./src/agent/): ui-sdk's agent layer, ported (registry, marks, agent, history, stage). Each zag-backed kit component passes its zag package to `useMachine({machine: select, props, agent: {actions: ['setValue'], closed: true}})` (`agent` is ui-sdk's agent key, left out when ui-sdk's component has none) and builds its api with `select.connect(service, normalizeProps)`; useMachine runs the machine, registers it and reports its changes with their source. A raw `<button>` uses `useMachine({machine: button, props})` with the `button` package from `@conciv/ui-kit-system/agent`. `createAgent` gives `snapshot`, `act({steps})`, `query` and `subscribe`; the shell's `UiAgentHost` (`@internal/frontend-defaults`) answers the engine's `agent_*` tools with them.
 - Scripts: `build` (`tsdown`), `typecheck`, `publint`, `attw`, `test` (vitest; the agent journey in `test/e2e`).
 - `uno.config.ts`: `presetConciv()` over `src`; `postcss.config.mjs`: `@unocss/postcss`.

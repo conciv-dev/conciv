@@ -59,7 +59,7 @@ import {
   type CodeCapability,
   type SessionPort,
   type UnavailableTool,
-} from '../backend-defaults.js'
+} from '../index.js'
 import {differenceBy, memoize} from 'es-toolkit'
 import {
   Cause,
@@ -78,7 +78,7 @@ import {
   Stream,
 } from 'effect'
 import {Bus, Database, Permission, PluginHooks, SessionEvent, SessionSchema} from '@conciv/backend-app-api'
-import {SessionInbox} from '../backend-defaults.js'
+import {SessionInbox} from '../index.js'
 import type {Plugin as EffectPlugin, Services} from '@conciv/backend-plugin-api/effect/plugin'
 import {makeCallContext, type ChatContext, type PluginHost, type RpcDeps} from './api/rpc/mount.js'
 import {readModel} from '../db/read-model.js'

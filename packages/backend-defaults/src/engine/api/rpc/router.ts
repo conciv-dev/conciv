@@ -9,7 +9,7 @@ import {drafts, markers} from '../../../db/schema.js'
 import {Cause, Effect, Exit, Option, Result, Stream, Queue} from 'effect'
 import type {TtySession} from '../../pty/pty-sessions.js'
 import {Agent, Event, Location, Permission, Plugin, Rpc, Skill, Tool} from '@conciv/backend-app-api'
-import {FileSystem} from '../../../backend-defaults.js'
+import {FileSystem} from '../../../index.js'
 import {approvalDenied} from '../../../ai.js'
 import * as EventFeed from '../../event-feed.js'
 import {

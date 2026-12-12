@@ -14,7 +14,7 @@ npm install -D @conciv/it
 ## Invariants
 
 - The grab data types are owned by `@conciv/frontend-plugin-api/grab`, this package's only runtime dependency; it
-  re-exports them and adds the picker shape (`GrabActions`, `GrabProvider`) and two label helpers (`src/grab.ts`).
+  re-exports them and adds the picker shape (`GrabActions`, `GrabProvider`) and two label helpers (`src/index.ts`).
 - `tsconfig.json` extends `@internal/tsconfig/tsconfig.web.json` (`lib: [ES2025, DOM, DOM.Iterable]`) with
   `types: []`.
 

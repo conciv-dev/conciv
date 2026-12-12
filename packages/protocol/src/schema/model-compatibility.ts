@@ -1,5 +1,5 @@
 import {Schema, Struct} from 'effect'
-import {optional} from './schema.js'
+import {optional} from '../schema.js'
 
 export type ReasoningField = 'reasoning' | 'reasoning_content' | 'reasoning_text' | (string & {})
 export const ReasoningField: Schema.Codec<ReasoningField> = Schema.Union([

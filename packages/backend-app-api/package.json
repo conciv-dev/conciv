@@ -21,14 +21,9 @@
   "type": "module",
   "sideEffects": false,
   "exports": {
-    ".": {
-      "types": "./dist/backend-app-api.d.ts",
-      "import": "./dist/backend-app-api.js"
-    },
-    "./*": {
-      "types": "./dist/*.d.ts",
-      "import": "./dist/*.js"
-    }
+    ".": "./dist/index.js",
+    "./*": "./dist/*.js",
+    "./package.json": "./package.json"
   },
   "publishConfig": {
     "access": "public"
@@ -51,10 +46,15 @@
     "@npmcli/arborist": "catalog:",
     "@npmcli/config": "catalog:",
     "@opentelemetry/api": "catalog:",
+    "@orpc/contract": "catalog:",
+    "@orpc/effect": "catalog:",
+    "@orpc/evlog": "catalog:",
+    "@orpc/server": "catalog:",
     "@standard-schema/spec": "catalog:",
     "detect-libc": "catalog:",
     "drizzle-orm": "catalog:",
     "effect": "catalog:",
+    "es-toolkit": "catalog:",
     "evlog": "catalog:",
     "glob": "catalog:",
     "npm-package-arg": "catalog:",
@@ -72,6 +72,7 @@
     "@types/pacote": "catalog:",
     "@types/which": "catalog:",
     "tsdown": "catalog:",
+    "tsnapi": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:",
     "vitest": "catalog:"

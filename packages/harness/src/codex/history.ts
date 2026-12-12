@@ -14,9 +14,9 @@ import type {
   TranscriptPage,
   TranscriptTailOptions,
 } from '@conciv/types/harness-types'
-import {sameCwd} from '../_shared/cwd.js'
+import {sameCwd} from '../cwd.js'
 import {containedPath, containedRealPath, resolveRealPath} from '../_shared/contained-path.js'
-import {pageAfter} from '../_shared/page.js'
+import {pageAfter} from '../page.js'
 import {withDatabase} from '../_shared/read-database.js'
 import {whenMissing} from '../_shared/when-missing.js'
 import {parseJsonOrNull} from '../init/json.js'

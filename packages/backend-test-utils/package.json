@@ -23,14 +23,11 @@
   "sideEffects": false,
   "exports": {
     ".": {
-      "types": "./dist/backend-test-utils.d.ts",
       "browser": "./dist/browser.js",
-      "import": "./dist/backend-test-utils.js"
+      "default": "./dist/index.js"
     },
-    "./vitest": {
-      "types": "./dist/vitest.d.ts",
-      "default": "./dist/vitest.js"
-    }
+    "./vitest": "./dist/vitest.js",
+    "./package.json": "./package.json"
   },
   "publishConfig": {
     "access": "public"
@@ -38,6 +35,7 @@
   "scripts": {
     "build": "tsdown",
     "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
     "publint": "publint",
     "attw": "attw --pack . --profile esm-only"
   },
@@ -53,6 +51,7 @@
     "@modelcontextprotocol/sdk": "catalog:",
     "effect": "catalog:",
     "es-toolkit": "catalog:",
+    "get-port": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {
@@ -61,6 +60,7 @@
     "@internal/vitest-config": "workspace:*",
     "@types/node": "catalog:",
     "tsdown": "catalog:",
+    "tsnapi": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:",
     "vitest": "catalog:"

@@ -1,4 +1,4 @@
-import type {ToolDomain} from '../../backend-defaults.js'
+import type {ToolDomain} from '../../index.js'
 import type {ConcivDb} from '../../db/connection.js'
 import type {HarnessPermissionAsk, HarnessPermissionVerdict} from '@conciv/types/harness-types'
 import {SessionId, type PermissionRule} from '@conciv/types/chat-types'
@@ -14,7 +14,7 @@ import {
   SessionSchema,
   Tool,
 } from '@conciv/backend-app-api'
-import {CodeModeCatalog, CodeModeInstructions, InstructionState, SkillInstructions} from '../../backend-defaults.js'
+import {CodeModeCatalog, CodeModeInstructions, InstructionState, SkillInstructions} from '../../index.js'
 import {Effect, Layer, Option, Schema} from 'effect'
 import * as Identifier from '@conciv/protocol/schema/identifier'
 import {instructionsErrors, permissionErrors} from '@conciv/errors'

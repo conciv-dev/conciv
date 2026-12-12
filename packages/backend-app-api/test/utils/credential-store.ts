@@ -15,7 +15,7 @@ import {
   FSUtil,
   Global,
   Identifier,
-} from '../../src/backend-app-api.js'
+} from '../../src/index.js'
 import * as IntegrationSchema from '@conciv/protocol/schema/integration'
 
 export const integrationId = IntegrationSchema.Id.make('figma')

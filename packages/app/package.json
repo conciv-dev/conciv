@@ -82,6 +82,7 @@
     "@unocss/reset": "catalog:",
     "publint": "catalog:",
     "tsdown": "catalog:",
+    "tsnapi": "catalog:",
     "typescript": "catalog:",
     "unocss": "catalog:",
     "unplugin-solid": "catalog:",

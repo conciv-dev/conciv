@@ -1,9 +1,9 @@
 import {Schema} from 'effect'
-import {optional} from './schema.js'
+import {optional} from '../schema.js'
 import {ephemeral, inventory} from './event.js'
 import type {Maker} from './identifier.js'
 import {SessionId} from './session-id.js'
-import {statics} from './schema.js'
+import {statics} from '../schema.js'
 
 export const Id = Schema.String.check(Schema.isStartingWith('per')).pipe(
   Schema.brand('Permission.ID'),

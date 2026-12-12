@@ -9,7 +9,7 @@ The `Streamdown` Solid component and its block splitter. Markdown is healed with
 - `streamdown.tsx`: the `Streamdown` component; a `highlightCode` hook may draw a fence as HAST or as its own Solid view (`FenceView`, `FencedView`).
 - `local-file-links.ts`: classifies links and inline code as local file paths (`localLinkPath`, `isInlineCodePath`, `localLinkTarget`).
 - `parse-blocks.ts`: splits markdown into block strings with the `marked` lexer.
-- `solid-streamdown.tsx`: the entry. `styles.css` is exported as `@conciv/solid-streamdown/styles.css`.
+- `index.tsx`: the entry. `styles.css` is exported as `@conciv/solid-streamdown/styles.css`.
 
 ## Invariants
 

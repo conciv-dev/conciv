@@ -25,22 +25,9 @@
   "type": "module",
   "sideEffects": false,
   "exports": {
-    ".": {
-      "types": "./dist/ios.d.ts",
-      "import": "./dist/ios.js"
-    },
-    "./server": {
-      "types": "./dist/ios.d.ts",
-      "import": "./dist/ios.js"
-    },
-    "./rpc": {
-      "types": "./dist/rpc.d.ts",
-      "import": "./dist/rpc.js"
-    },
-    "./builtins": {
-      "types": "./dist/builtins.d.ts",
-      "import": "./dist/builtins.js"
-    },
+    ".": "./dist/index.js",
+    "./builtins": "./dist/builtins.js",
+    "./rpc": "./dist/rpc.js",
     "./package.json": "./package.json"
   },
   "publishConfig": {
@@ -76,6 +63,7 @@
     "@types/node": "catalog:",
     "solid-js": "catalog:",
     "tsdown": "catalog:",
+    "tsnapi": "catalog:",
     "typescript": "catalog:",
     "unocss": "catalog:",
     "unplugin-solid": "catalog:",

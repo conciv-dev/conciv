@@ -1,20 +1,25 @@
 import {defineConfig} from 'tsdown'
 
+const workers = [
+  'engine/sessions/search-index-worker',
+  'ai/quickjs-worker',
+  'core/image/photon-worker',
+  'core/filesystem/fff.node',
+  'core/filesystem/fff.workerd',
+]
+
 export default defineConfig({
   entry: [
-    'src/backend-defaults.ts',
+    'src/index.ts',
     'src/backend.ts',
     'src/ai.ts',
     'src/tools.ts',
-    'src/engine/sessions/search-index-worker.ts',
-    'src/ai/quickjs-worker.ts',
-    'src/core/image/photon-worker.ts',
-    'src/core/filesystem/fff.node.ts',
-    'src/core/filesystem/fff.workerd.ts',
+    ...workers.map((worker) => `src/${worker}.ts`),
   ],
   platform: 'node',
   tsconfig: 'tsconfig.build.json',
   dts: true,
+  exports: {exclude: workers},
   unbundle: true,
   fixedExtension: false,
   loader: {'.md': 'text'},

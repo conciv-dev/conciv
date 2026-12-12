@@ -1,6 +1,6 @@
 import type {Tracer} from '../../ai.js'
 import {Global} from '@conciv/backend-app-api'
-import {Observability} from '../../backend-defaults.js'
+import {Observability} from '../../index.js'
 import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
 import {Config, ConfigProvider, Effect, Layer, ManagedRuntime, Option, type Context} from 'effect'
 import corePackage from '../../../package.json' with {type: 'json'}

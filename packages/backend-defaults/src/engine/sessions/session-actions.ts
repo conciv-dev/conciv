@@ -1,7 +1,7 @@
 import {eq} from 'drizzle-orm'
 import {Effect} from 'effect'
 import type {UnitRuntime} from '@internal/log/server'
-import type {ChatPlane} from '../../backend-defaults.js'
+import type {ChatPlane} from '../../index.js'
 import {drafts, SessionInboxTable} from '../../db/schema.js'
 import {sessions} from '@conciv/backend-app-api/core/session/sql'
 import type {RowStore} from '../../db/connection.js'

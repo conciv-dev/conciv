@@ -2,7 +2,7 @@ import {Schema} from 'effect'
 import {ephemeral, inventory} from './event.js'
 import type {Maker} from './identifier.js'
 import {IntegrationId, IntegrationMethodId} from './integration-id.js'
-import {NonNegativeInt, optional, statics} from './schema.js'
+import {NonNegativeInt, optional, statics} from '../schema.js'
 
 export const Secret = Schema.Redacted(Schema.String)
 

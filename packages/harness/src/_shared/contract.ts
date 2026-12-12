@@ -1,4 +1,4 @@
-import type {TextAdapter} from '../adapters/adapters.js'
+import type {TextAdapter} from '../adapters.js'
 import type {ModelMessage} from '@conciv/types/chat-message-types'
 import type {
   HarnessCapabilities,
