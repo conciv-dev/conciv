@@ -96,7 +96,7 @@ export function TagsInput(props: TagsInputProps): JSX.Element {
                               {...triggerProps()}
                               variant="ghost"
                               size="icon-custom"
-                              class="icon-line rounded-0.75"
+                              class="icon-line"
                               aria-label={`Remove ${tag}`}
                             >
                               <X class="size-3" aria-hidden="true" />

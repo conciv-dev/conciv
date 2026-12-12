@@ -157,6 +157,7 @@ function HeaderExpand(props: {clamp: Clamp; overflowLabel?: OverflowLabel}): JSX
 }
 
 function CornerExpand(props: {clamp: Clamp}): JSX.Element {
+  const label = () => expandLabel(props.clamp, undefined)
   return (
     <Tooltip.Root>
       <Tooltip.Trigger
@@ -167,7 +168,7 @@ function CornerExpand(props: {clamp: Clamp}): JSX.Element {
             variant="ghost"
             size="icon-xs"
             class={ACTION_BUTTON}
-            aria-label={expandLabel(props.clamp, undefined)}
+            aria-label={label()}
             aria-expanded={props.clamp.expanded()}
           >
             <Show when={props.clamp.expanded()} fallback={<ChevronsUpDown class={EXPAND_ICON} aria-hidden="true" />}>
@@ -176,7 +177,7 @@ function CornerExpand(props: {clamp: Clamp}): JSX.Element {
           </Button>
         )}
       />
-      <Tooltip.Content>{expandLabel(props.clamp, undefined)}</Tooltip.Content>
+      <Tooltip.Content>{label()}</Tooltip.Content>
     </Tooltip.Root>
   )
 }

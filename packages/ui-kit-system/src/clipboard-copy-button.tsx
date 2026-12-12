@@ -21,7 +21,7 @@ export type ClipboardCopyButtonProps = {
   resetMs?: number
   side?: PlacementSide
   variant?: Extract<ButtonVariant, 'ghost' | 'solid'>
-  size?: Extract<ButtonSize, 'icon-xs' | 'icon-sm' | 'icon' | 'icon-lg'>
+  size?: Extract<ButtonSize, 'icon-xs' | 'icon-sm' | 'icon' | 'icon-lg' | 'icon-custom'>
   class?: string
   disabled?: boolean
   writeText?: (text: string) => Promise<void>
@@ -64,7 +64,6 @@ export function ClipboardCopyButton(props: ClipboardCopyButtonProps): JSX.Elemen
     if (clipboard.copied()) return tooltips.copied
     return clipboard.failed() ? tooltips.failed : tooltips.idle
   }
-  const size = (): ButtonSize => local.size ?? (local.class === undefined ? 'icon-sm' : 'icon-custom')
   return (
     <>
       <Tooltip.Root positioning={{placement: local.side ?? 'top'}} closeOnClick={false} closeOnPointerDown={false}>
@@ -74,7 +73,7 @@ export function ClipboardCopyButton(props: ClipboardCopyButtonProps): JSX.Elemen
             <Button
               {...triggerProps()}
               variant={local.variant ?? 'ghost'}
-              size={size()}
+              size={local.size ?? 'icon-sm'}
               class={local.class}
               aria-label={tooltip()}
               disabled={local.disabled}

@@ -104,7 +104,6 @@ export function AssistantActionBar(props: {
         <Tooltip.Root ids={{trigger: refreshId}} disabled={props.refreshDisabled}>
           <Tooltip.Trigger
             class={ICON_BUTTON}
-            aria-label="Refresh"
             asChild={(triggerProps) => (
               <ActionBar.Reload
                 id={refreshId}

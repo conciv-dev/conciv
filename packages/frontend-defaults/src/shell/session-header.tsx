@@ -35,11 +35,12 @@ const sessionRoute = getRouteApi('/panel/_authed/$sessionId')
 const BAR_MOVABLE = 'touch-none cursor-grab active:cursor-grabbing'
 const LIGHTS = 'flex items-center gap-2'
 const LIGHT =
-  'relative before:content-empty before:absolute before:-inset-1.25 !size-3.5 shrink-0 !p-0 border-0 !rounded-chat-pill cursor-pointer focus-ring trans-color-bg hover:opacity-80'
+  'relative before:content-empty before:absolute before:-inset-1.25 size-3.5 shrink-0 p-0 border-0 rounded-chat-pill cursor-pointer focus-ring hover:opacity-80'
 const ROW_BUTTON = 'titlebar-button'
 const ROW_ICON = 'icon-line block'
 const PRESSED = 'aria-expanded:bg-active aria-expanded:color-base'
-const POP_OUT_LIGHT = buttonClass({variant: 'ghost', size: 'icon-custom', class: `${LIGHT} !bg-warning`})
+const CLOSE_LIGHT = `${LIGHT} trans-press press-scale bg-error`
+const POP_OUT_LIGHT = `${LIGHT} trans-press press-scale bg-warning`
 const OPTIONS_BUTTON = `focus-ring rounded-chat-surface-md titlebar-button ${PRESSED}`
 const CURRENT = 'aria-current:bg-active aria-current:color-base'
 const RAIL_MENU_CONTENT = 'p-2 w-72 optical-inset-1.25 cursor-auto'
@@ -122,21 +123,10 @@ function TrafficLights(props: {popOut: ReturnType<typeof usePopOut>}): JSX.Eleme
         <span {...fadeProps({class: LIGHTS})}>
           <Show
             when={settings.surface !== 'dock'}
-            fallback={<span class={`${LIGHT} !bg-error opacity-40`} aria-hidden="true" />}
+            fallback={<span class={`${LIGHT} trans-color-bg bg-error opacity-40`} aria-hidden="true" />}
           >
             <Tooltip.Root positioning={{placement: 'bottom'}}>
-              <Tooltip.Trigger
-                onClick={() => panelChrome.close()}
-                asChild={(triggerProps) => (
-                  <Button
-                    {...triggerProps()}
-                    variant="ghost"
-                    size="icon-custom"
-                    class={`${LIGHT} !bg-error`}
-                    aria-label="Close chat"
-                  />
-                )}
-              />
+              <Tooltip.Trigger class={CLOSE_LIGHT} aria-label="Close chat" onClick={() => panelChrome.close()} />
               <Tooltip.Content>Close chat</Tooltip.Content>
             </Tooltip.Root>
           </Show>

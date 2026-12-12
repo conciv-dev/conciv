@@ -2,8 +2,7 @@ import type {Accessor} from 'solid-js'
 import type {Service} from '@zag-js/core'
 import type {PropTypes} from '@zag-js/solid'
 import type {ReaderScroll} from '@conciv/ui-kit-chat'
-
-type Point = {x: number; y: number}
+import type {Point} from '@conciv/ui-kit-system'
 
 interface TitleBarScroll {
   reader: Accessor<ReaderScroll>

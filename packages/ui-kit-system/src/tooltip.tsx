@@ -123,20 +123,26 @@ function scopeTriggerProps(scope: TriggerScope): ZagTriggerProps {
   return member === undefined || member.props.disabled ? withHandlersEmptied(triggerProps) : triggerProps
 }
 
-function withLiveHandlers(snapshot: ZagTriggerProps, readLive: () => ZagTriggerProps): ZagTriggerProps {
-  const handlerNames = Object.keys(snapshot).filter((name) => HANDLER_NAME.test(name))
-  const live = handlerNames.map((name) => [name, (event: Event) => callLiveHandler({props: readLive(), name, event})])
+function withLiveHandlers<Props extends object>(snapshot: Props, readLive: () => Props): Props {
+  const live = readHandlerNames(snapshot).map((name) => [
+    name,
+    (event: Event) => callLiveHandler(readLive()[name], event),
+  ])
   return {...snapshot, ...Object.fromEntries(live)}
 }
 
-function callLiveHandler(call: {props: ZagTriggerProps; name: string; event: Event}): void {
-  const handler: unknown = Object.entries(call.props).find(([name]) => name === call.name)?.[1]
-  if (typeof handler === 'function') handler(call.event)
+function callLiveHandler<Handler>(handler: Handler, event: Event): void {
+  if (typeof handler === 'function') handler(event)
 }
 
-function withHandlersEmptied(props: ZagTriggerProps): ZagTriggerProps {
-  const handlerKeys = Object.keys(props).filter((name) => HANDLER_NAME.test(name))
-  return {...props, ...Object.fromEntries(handlerKeys.map((name) => [name, undefined]))}
+function withHandlersEmptied<Props extends object>(props: Props): Props {
+  return {...props, ...Object.fromEntries(readHandlerNames(props).map((name) => [name, undefined]))}
+}
+
+function readHandlerNames<Props extends object>(props: Props): Array<Extract<keyof Props, string>> {
+  const names: Array<Extract<keyof Props, string>> = []
+  for (const name in props) if (HANDLER_NAME.test(name)) names.push(name)
+  return names
 }
 
 function useMember(): MemberScope {

@@ -51,8 +51,7 @@ const SHOWN_HIDDEN = `${SHOWN} invisible`
 const SHOWN_TEXT = 'flex items-center min-w-0 overflow-hidden whitespace-nowrap leading-none'
 const PATH = 'shrink-0 color-faint'
 const HERE = 'min-w-0 truncate color-base font-medium'
-const SITE =
-  'focus-ring rounded-chat-surface-md inline-flex items-center justify-center titlebar-dot shrink-0 rounded-chat-sm bg-transparent border border-transparent cursor-pointer trans-chip hover:bg-active aria-expanded:bg-active'
+const SITE = 'focus-ring rounded-chat-surface-md titlebar-dot shrink-0 aria-expanded:bg-active'
 const INFO = 'p-1.5 w-80 flex flex-col'
 const INFO_ROW = 'flex items-baseline gap-3 px-2.5 py-2'
 const INFO_STACK = 'flex-1 min-w-0 flex flex-col gap-1'

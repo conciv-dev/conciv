@@ -78,6 +78,7 @@ export function TraceOutputBlock(props: {
   ])
   const tone = (): TraceOutputTone => local.tone ?? 'normal'
   const label = () => local.label ?? TONE_NAME[tone()]
+  const openLabel = () => local.openLabel ?? 'Open'
   const openAction = (): JSX.Element => (
     <Show when={local.onOpen}>
       {(onOpen) => (
@@ -85,18 +86,12 @@ export function TraceOutputBlock(props: {
           <Tooltip.Trigger
             onClick={() => onOpen()()}
             asChild={(triggerProps) => (
-              <Button
-                {...triggerProps()}
-                variant="ghost"
-                size="icon-xs"
-                class={ACTION_BUTTON}
-                aria-label={local.openLabel ?? 'Open'}
-              >
+              <Button {...triggerProps()} variant="ghost" size="icon-xs" class={ACTION_BUTTON} aria-label={openLabel()}>
                 <Maximize2 class="size-3.5" aria-hidden="true" />
               </Button>
             )}
           />
-          <Tooltip.Content>{local.openLabel ?? 'Open'}</Tooltip.Content>
+          <Tooltip.Content>{openLabel()}</Tooltip.Content>
         </Tooltip.Root>
       )}
     </Show>
