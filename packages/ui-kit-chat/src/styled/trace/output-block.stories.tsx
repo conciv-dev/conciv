@@ -1,6 +1,7 @@
 import {type JSX} from 'solid-js'
 import type {Meta, StoryObj} from 'storybook-solidjs-vite'
 import {expect, userEvent, waitFor, within} from 'storybook/test'
+import {STORY_FRAME} from '../../story-classes.fixtures.js'
 import {CodeBlock, CodeBlockContent} from '../../tools/styled/code-block.js'
 import {TraceOutputBlock} from './output-block.js'
 
@@ -24,7 +25,7 @@ const STDERR = [
 const DENIED = 'Denied by user'
 
 function frame(child: JSX.Element): JSX.Element {
-  return <div class="font-sans p-4 border border-base rounded-sm bg-base flex flex-col gap-3 w-[34rem]">{child}</div>
+  return <div class={`${STORY_FRAME} bg-base flex flex-col gap-3 w-[34rem]`}>{child}</div>
 }
 
 export const Normal: Story = {

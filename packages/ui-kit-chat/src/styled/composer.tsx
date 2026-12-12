@@ -10,7 +10,6 @@ import {useComposer} from '../store/chat-context.js'
 import type {AttachmentAdapter} from '../primitives/attachment/attachment-adapter.js'
 import {AttachmentUI, type RemoveAttachment} from './attachment-ui.js'
 import {QueueItem} from '../primitives/queue-item/queue-item.js'
-import {FOCUS} from './classes.js'
 
 function Slot(props: ParentProps<{fallback?: JSX.Element; class?: string}>): JSX.Element {
   const resolved = children(() => props.children)
@@ -47,7 +46,8 @@ const TRAILING_SEND_IDLE = 'color-faint'
 const TRAILING_STOP = 'color-muted'
 const TRAILING_HINT = 'text-cap-box font-mono text-xs leading-normal'
 const QUEUE_ROW = 'flex items-center pad-optical-2 text-xs color-muted not-first:border-t not-first:border-base'
-const QUEUE_ACTION = `${FOCUS} shrink-0 pad-optical-0.75 rounded-sm bg-transparent border-none cursor-pointer font-medium text-xs leading-normal transition-colors duration-120 ease-out hover:bg-active`
+const QUEUE_ACTION =
+  'focus-ring shrink-0 pad-optical-0.75 rounded-sm bg-transparent border-none cursor-pointer font-medium text-xs leading-normal transition-colors duration-120 ease-out hover:bg-active'
 
 function reportRemoveFailed(error: unknown): void {
   reportError(error)

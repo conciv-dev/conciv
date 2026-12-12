@@ -10,11 +10,14 @@ const meta: Meta = {title: 'ui-kit-chat/primitives/AssistantModal'}
 export default meta
 type Story = StoryObj
 
+const TRIGGER = 'color-inverted rounded-pill bg-primary size-10'
+const CONTENT = 'p-3 w-72'
+
 export const TriggerOpensPanel: Story = {
   render: () => (
     <AssistantModal.Root>
-      <AssistantModal.Trigger class="color-inverted rounded-pill bg-primary size-10">AI</AssistantModal.Trigger>
-      <AssistantModal.Content class="p-3 w-72" aria-label="Assistant">
+      <AssistantModal.Trigger class={TRIGGER}>AI</AssistantModal.Trigger>
+      <AssistantModal.Content class={CONTENT} aria-label="Assistant">
         <div class="text-sm color-base">The chat panel lives here.</div>
       </AssistantModal.Content>
     </AssistantModal.Root>
@@ -38,8 +41,8 @@ function RunStartFrame(): JSX.Element {
           start run
         </button>
         <AssistantModal.Root openOnRunStart>
-          <AssistantModal.Trigger class="color-inverted rounded-pill bg-primary size-10">AI</AssistantModal.Trigger>
-          <AssistantModal.Content class="p-3 w-72" aria-label="Assistant">
+          <AssistantModal.Trigger class={TRIGGER}>AI</AssistantModal.Trigger>
+          <AssistantModal.Content class={CONTENT} aria-label="Assistant">
             <div class="text-sm color-base">Panel opened by the run.</div>
           </AssistantModal.Content>
         </AssistantModal.Root>

@@ -190,7 +190,7 @@ export {AttachmentByMime, createDocumentAttachmentAdapter} from './styled/attach
 export type {AttachmentCardProps, AttachmentCardSlot} from './styled/attachment-dispatch.js'
 export {HarnessModelSelector, type HarnessModelSelectorProps} from './styled/harness-model-selector.js'
 export {NowLine} from './styled/now-line.js'
-export {TURN_MEASURE_CLASS} from './styled/turn-classes.js'
+export {TURN_MEASURE} from './styled/turn-classes.js'
 export {MorphLabel} from './styled/morph-label.js'
 export {VirtualLines, type VirtualLinesProps} from './styled/virtual-lines.js'
 export {isIconName} from './icons/catalog.js'

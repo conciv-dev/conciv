@@ -6,6 +6,7 @@ import {toolStatus, type ToolStatus} from '../primitives/tool-status.js'
 import {formatDuration} from '../primitives/tool-util.js'
 import {StatusVisual} from '../primitives/status-visual.js'
 import {createSettleFold} from '../../primitives/util/create-settle-fold.js'
+import {QUIET_MICROLABEL} from '../../styled/trace/trace-row.js'
 import {CardHeadline, CARD_HEADLINE_TEXT} from './card-headline.js'
 import {CollapsibleCard, type CardVariant} from './collapsible-card.js'
 import {publishCardHeader, useEmbeddedCard, useEmbeddedRowLine, useToolCallDuration} from './card-chrome.js'
@@ -15,7 +16,6 @@ const TITLE = `color-base flex-1 min-w-0 truncate ${CARD_HEADLINE_TEXT}`
 const SUBTITLE = `color-faint flex-none min-w-0 max-w-45% truncate ${CARD_HEADLINE_TEXT}`
 const METRIC = `color-faint text-xs flex-none min-w-0 max-w-35% truncate font-mono tabular-nums ${CARD_HEADLINE_TEXT}`
 const EMBEDDED_SUBTITLE = 'block text-cap-box color-faint text-xs min-w-0'
-const MICROLABEL = 'text-cap-box uppercase text-xs leading-none tracking-widest font-mono flex-none color-faint'
 const TERMINAL_TITLE = `min-w-0 flex-1 truncate text-sm color-muted font-medium ${CARD_HEADLINE_TEXT}`
 const TERMINAL_META = `flex-none min-w-0 max-w-45% truncate text-xs color-faint font-mono tabular-nums ${CARD_HEADLINE_TEXT}`
 
@@ -37,7 +37,7 @@ function TerminalHeaderContent(props: {
 }): JSX.Element {
   return (
     <>
-      <span class={MICROLABEL}>{props.label}</span>
+      <span class={QUIET_MICROLABEL}>{props.label}</span>
       <CardHeadline class="flex-1">
         <HeadlineText reveal={props.reveal} class={TERMINAL_TITLE} text={props.title} />
         <Show when={props.meta}>

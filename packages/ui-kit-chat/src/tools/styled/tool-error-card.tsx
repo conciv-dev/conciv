@@ -30,7 +30,7 @@ const SUBTITLE = 'text-cap-box flex-initial min-w-0 max-w-1/2 truncate text-xs l
 const SUMMARY = `text-cap-box flex-1 min-w-0 truncate text-xs leading-none font-mono ${OUTCOME_TONE.error.text}`
 const CONTENT = 'relative pe-8'
 const COPY =
-  'absolute top-0 end-0 transition-opacity duration-150 ease-out motion-reduce:transition-none [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:pointer-events-none [@media(hover:hover)]:group-hover/error:opacity-100 [@media(hover:hover)]:group-hover/error:pointer-events-auto [@media(hover:hover)]:group-focus-within/error:opacity-100 [@media(hover:hover)]:group-focus-within/error:pointer-events-auto'
+  'absolute top-0 end-0 transition-opacity duration-150 ease-out motion-reduce:transition-none media-mouse:opacity-0 media-mouse:pointer-events-none media-mouse:group-hover/error:opacity-100 media-mouse:group-hover/error:pointer-events-auto media-mouse:group-focus-within/error:opacity-100 media-mouse:group-focus-within/error:pointer-events-auto'
 const COPY_RESET_MS = 3000
 const COPY_LABELS = {copied: 'Copied the error', failed: 'Could not copy the error'}
 const COPY_TOOLTIPS = {idle: 'Copy error'}

@@ -9,12 +9,13 @@ import TriangleAlert from 'lucide-solid/icons/triangle-alert'
 import {Swap, Tooltip, TooltipIconButton, TooltipIconButtonSlot, type ClipboardCopyStatus} from '@conciv/ui-kit-system'
 import {ActionBar, useCopyStatus, useExportMarkdown} from '../primitives/action-bar/action-bar.js'
 import {ActionBarMore} from '../primitives/action-bar-more/action-bar-more.js'
-import {FOCUS, HIGHLIGHT} from './classes.js'
+import {HIGHLIGHT} from './classes.js'
 
 const ICON = 14
 const MORE_LABEL = 'More message actions'
 
-const TRIGGER = `inline-flex items-center justify-center pad-optical-1.5 text-xs leading-4 svg:icon-line rounded-sm color-muted cursor-pointer transition-colors duration-140 ease-out hover:color-base hover:bg-active data-open:bg-active ${FOCUS}`
+const TRIGGER =
+  'inline-flex items-center justify-center pad-optical-1.5 text-xs leading-4 svg:icon-line rounded-sm color-muted cursor-pointer transition-colors duration-140 ease-out hover:color-base hover:bg-active data-open:bg-active focus-ring'
 const MENU = 'min-w-32 p-1.5 rounded-sm border border-base bg-base shadow-lg anim-presence-in'
 const ITEM = `flex items-center pad-optical-2 text-xs rounded-sm cursor-pointer select-none color-muted hover:bg-active hover:color-base outline-none ${HIGHLIGHT}`
 

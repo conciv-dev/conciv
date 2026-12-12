@@ -95,7 +95,7 @@ const BAR =
 const BAR_STEP_MS = 45
 const BAR_ON = `${BAR} border-current color-faint`
 const BAR_OFF = `${BAR} border-strong`
-const CONTENT = 'w-80 [max-width:var(--available-width)] p-1 font-sans'
+const CONTENT = 'w-80 max-w-[var(--available-width)] p-1 font-sans'
 const SEARCH_ROW = 'flex items-center gap-2 px-2.5 pb-1 border-b border-base color-faint'
 const SEARCH_INPUT =
   'flex-1 min-w-0 pad-optical-2 bg-transparent border-none text-sm color-base placeholder:color-faint focus:outline-none'

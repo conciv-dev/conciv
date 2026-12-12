@@ -10,17 +10,17 @@ import {PromptPresentationSchema, type ChatPart} from '@conciv/types/chat-messag
 import {defaultGrouper, groupParts, type GroupNode, type Grouping, type Turn} from '../store/grouping.js'
 import type {TurnEstimate, TurnEstimator} from '../primitives/thread/turn-estimate.js'
 import {
-  ANSWER_ACTION_ROW_CLASS,
-  ANSWER_CONTENT_SETTLED_CLASS,
-  ANSWER_ROW_CLASS,
-  ASSISTANT_ROOT_CLASS,
-  PROMPT_BODY_CLASS,
-  PROMPT_GUTTER_CLASS,
-  PROMPT_ROOT_CLASS,
-  PROMPT_TEXT_CLASS,
-  PROMPT_TIME_CLASS,
-  THREAD_COLUMN_CLASS,
-  TURN_SPACED_FRAME_CLASS,
+  ANSWER_ACTION_ROW,
+  ANSWER_CONTENT_SETTLED,
+  ANSWER_ROW,
+  ASSISTANT_ROOT,
+  PROMPT_BODY,
+  PROMPT_GUTTER,
+  PROMPT_ROOT,
+  PROMPT_TEXT,
+  PROMPT_TIME,
+  THREAD_COLUMN,
+  TURN_SPACED_FRAME,
 } from './turn-classes.js'
 
 const WIDEST_PROMPT = 'Probe '.repeat(200)
@@ -104,20 +104,20 @@ function paragraphNode(): HTMLParagraphElement {
 
 function promptRow(text: string): {row: HTMLDivElement; bubble: HTMLSpanElement; text: HTMLSpanElement} {
   const row = document.createElement('div')
-  row.className = PROMPT_ROOT_CLASS
+  row.className = PROMPT_ROOT
   const gutter = document.createElement('span')
-  gutter.className = PROMPT_GUTTER_CLASS
+  gutter.className = PROMPT_GUTTER
   gutter.textContent = '❯'
   const body = document.createElement('div')
-  body.className = PROMPT_BODY_CLASS
+  body.className = PROMPT_BODY
   const bubble = document.createElement('span')
-  bubble.className = PROMPT_TEXT_CLASS
+  bubble.className = PROMPT_TEXT
   const inner = document.createElement('span')
   inner.textContent = text
   bubble.appendChild(inner)
   body.appendChild(bubble)
   const time = document.createElement('span')
-  time.className = PROMPT_TIME_CLASS
+  time.className = PROMPT_TIME
   time.textContent = '00:00'
   row.append(gutter, body, time)
   return {row, bubble, text: inner}
@@ -128,18 +128,18 @@ function resolveMetrics(viewport: HTMLElement): Metrics {
   probe.setAttribute('data-thread-list', '')
   probe.style.cssText = 'position:absolute;top:0;left:0;right:0;visibility:hidden;pointer-events:none;'
   const column = document.createElement('div')
-  column.className = THREAD_COLUMN_CLASS
+  column.className = THREAD_COLUMN
   probe.appendChild(column)
 
   const prompt = promptRow('Probe')
   const widestPrompt = promptRow(WIDEST_PROMPT)
 
   const assistantRoot = document.createElement('div')
-  assistantRoot.className = ASSISTANT_ROOT_CLASS
+  assistantRoot.className = ASSISTANT_ROOT
   const answerRow = document.createElement('div')
-  answerRow.className = ANSWER_ROW_CLASS
+  answerRow.className = ANSWER_ROW
   const answerContent = document.createElement('div')
-  answerContent.className = ANSWER_CONTENT_SETTLED_CLASS
+  answerContent.className = ANSWER_CONTENT_SETTLED
   const prose = document.createElement('div')
   prose.className = 'prose-chat'
   const firstParagraph = paragraphNode()
@@ -148,11 +148,11 @@ function resolveMetrics(viewport: HTMLElement): Metrics {
   answerContent.appendChild(prose)
   answerRow.appendChild(answerContent)
   const actionRow = document.createElement('div')
-  actionRow.className = ANSWER_ACTION_ROW_CLASS
+  actionRow.className = ANSWER_ACTION_ROW
   assistantRoot.append(answerRow, actionRow)
 
   const frame = document.createElement('div')
-  frame.className = TURN_SPACED_FRAME_CLASS
+  frame.className = TURN_SPACED_FRAME
 
   column.append(prompt.row, widestPrompt.row, assistantRoot, frame)
   viewport.appendChild(probe)

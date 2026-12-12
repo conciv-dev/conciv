@@ -14,13 +14,12 @@ import {
   TraceTail,
 } from '../../styled/trace/trace-row.js'
 import {TraceBodyFrame} from '../../styled/trace/output-block.js'
-import {SHIMMER} from '../../styled/shimmer.js'
+import {QUIET_TEXT_CLASS, SHIMMER} from '../../styled/classes.js'
 import {formatDuration} from '../primitives/tool-util.js'
 import type {ToolRowMark} from '../primitives/tool-row.js'
 import {useToolCallAnswer, useToolCallDuration, useToolCallTag} from './card-chrome.js'
 import type {IconProps} from '../../icons/icon.js'
 import {ShapedText} from './shaped-content.js'
-import {QUIET_TEXT_CLASS} from '../primitives/tool-presentation.js'
 import {stoppedMessage} from '../primitives/tool-util.js'
 
 export type TriggerTitle = {

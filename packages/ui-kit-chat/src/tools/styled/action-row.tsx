@@ -1,17 +1,8 @@
 import {splitProps, type JSX} from 'solid-js'
-import {cva} from 'class-variance-authority'
 import {Button} from '@conciv/ui-kit-system'
 
-const actionButton = cva('flex-none gap-1.5 rounded-sm pad-optical-1.25 font-semibold text-xs leading-none', {
-  variants: {
-    intent: {
-      neutral: '',
-      deny: 'hover:color-error',
-      allow: '',
-    },
-  },
-  defaultVariants: {intent: 'neutral'},
-})
+const ACTION_BUTTON = 'flex-none gap-1.5 rounded-sm pad-optical-1.25 font-semibold text-xs leading-none'
+const DENY = 'hover:color-error'
 
 export function ActionRow(props: {children: JSX.Element; class?: string}): JSX.Element {
   const [local] = splitProps(props, ['children', 'class'])
@@ -26,7 +17,7 @@ export function ActionButton(
     <Button
       variant={local.intent === 'allow' ? 'solid' : 'outline'}
       size="none"
-      class={`${actionButton({intent: local.intent ?? 'neutral'})}  ${local.class ?? ''}`}
+      class={`${ACTION_BUTTON}  ${local.intent === 'deny' ? DENY : ''}  ${local.class ?? ''}`}
       {...rest}
     />
   )

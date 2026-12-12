@@ -11,6 +11,7 @@ import {
   createToolCallChunks,
   type StoryConnectionOptions,
 } from '@internal/test-utils'
+import {STORY_USER_BUBBLE} from '../../story-classes.fixtures.js'
 import {Thread} from './thread.js'
 import {Message} from '../message/message.js'
 import {Suggestion, type SuggestionData} from '../suggestion/suggestion.js'
@@ -29,7 +30,7 @@ function FallbackTool(props: ToolCardProps): JSX.Element {
 
 function UserMessage(): JSX.Element {
   return (
-    <Message.Root class="color-inverted px-3 py-1.5 rounded-lg bg-primary max-w-[80%] self-end">
+    <Message.Root class={`${STORY_USER_BUBBLE} max-w-[80%]`}>
       <Message.Parts />
     </Message.Root>
   )

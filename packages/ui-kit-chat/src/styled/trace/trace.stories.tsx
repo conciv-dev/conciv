@@ -1,6 +1,7 @@
 import {type JSX} from 'solid-js'
 import type {Meta, StoryObj} from 'storybook-solidjs-vite'
 import {expect, within} from 'storybook/test'
+import {STORY_FRAME} from '../../story-classes.fixtures.js'
 import type {ToolRowProjection} from '../../tools/primitives/tool-row.js'
 import {Trace, type TraceItem} from './trace.js'
 import {TraceToolRow} from './trace-row.js'
@@ -22,7 +23,7 @@ const TEST_OUTPUT = [
 ].join('\n')
 
 function frame(child: JSX.Element): JSX.Element {
-  return <div class="font-sans p-4 border border-base rounded-sm bg-base w-[36rem]">{child}</div>
+  return <div class={`${STORY_FRAME} bg-base w-[36rem]`}>{child}</div>
 }
 
 function toolItem(key: string, projection: ToolRowProjection, live?: boolean): TraceItem {

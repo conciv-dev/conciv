@@ -19,7 +19,7 @@ import {CardChromeProvider, ToolPartProvider, type EmbeddedHeaderChannel} from '
 import {TraceToolRow} from '../../styled/trace/trace-row.js'
 import {toolStatus} from '../primitives/tool-status.js'
 import {stoppedMessage} from '../primitives/tool-util.js'
-import {QUIET_TEXT_CLASS} from '../primitives/tool-presentation.js'
+import {QUIET_TEXT_CLASS} from '../../styled/classes.js'
 import {TraceBodyFrame, type TraceOutputTone} from '../../styled/trace/output-block.js'
 
 export type ToolCallCardProps = Omit<ToolCardProps, 'addResult'> & {

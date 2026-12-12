@@ -29,10 +29,8 @@ export {GENERIC_TOOL_ICON} from './tools/styled/tool-icon.js'
 export {schemaFields, schemaParams, type SchemaField} from './tools/primitives/schema-params.js'
 export {humanToolName, nowTitle} from './tools/primitives/now-title.js'
 export {
-  DANGER_TEXT_CLASS,
   FILE_HEADER_CSS,
   MUTATING_BADGE,
-  QUIET_TEXT_CLASS,
   displayValue,
   clip,
   cardPhase,
@@ -89,7 +87,7 @@ export {CollapsibleSection} from './tools/styled/collapsible-section.js'
 export {JsonTree} from './tools/styled/json-tree.js'
 export {ShapedValue} from './tools/styled/shaped-content.js'
 export {NoteRow, type NoteRowTone} from './tools/styled/note-row.js'
-export {SHIMMER} from './styled/shimmer.js'
+export {DANGER_TEXT_CLASS, QUIET_TEXT_CLASS, SHIMMER} from './styled/classes.js'
 export {BasicTool, GenericTool, type BasicToolProps, type TriggerTitle} from './tools/styled/basic-tool.js'
 export {ToolErrorCard, type ToolErrorCardProps} from './tools/styled/tool-error-card.js'
 export {ToolDisplay, type ToolDisplayProps} from './tools/styled/tool-display.js'

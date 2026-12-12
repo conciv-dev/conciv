@@ -8,18 +8,19 @@ export type TraceClampSize = 'default' | 'tall'
 export const CLAMP_LINES: Record<TraceClampSize, number> = {default: 11, tall: 17}
 
 const MAX_HEIGHT: Record<TraceClampSize, string> = {
-  default: '[max-height:var(--chat-trace-clamp)]',
-  tall: '[max-height:var(--chat-trace-clamp-tall)]',
+  default: 'max-h-[var(--chat-trace-clamp)]',
+  tall: 'max-h-[var(--chat-trace-clamp-tall)]',
 }
 
 const VIEWPORT = 'relative min-w-0 overflow-hidden'
 const VIEWPORT_LIVE = 'flex flex-col justify-end'
 const YIELD_TO_CODE = 'has-data-[code-surface]:max-h-none'
-const FADE_BASE = 'pointer-events-none absolute inset-inline-0 h-7'
-const FADE_BOTTOM = `${FADE_BASE} bottom-0 [background:linear-gradient(to_top,var(--clamp-fade-from,var(--chat-sunken)),transparent)]`
-const FADE_TOP = `${FADE_BASE} top-0 [background:linear-gradient(to_bottom,var(--clamp-fade-from,var(--chat-sunken)),transparent)]`
+const FADE =
+  'pointer-events-none absolute inset-inline-0 h-7 from-[var(--clamp-fade-from,var(--chat-sunken))] to-transparent'
+const FADE_BOTTOM = `${FADE} bottom-0 bg-linear-to-t/srgb`
+const FADE_TOP = `${FADE} top-0 bg-linear-to-b/srgb`
 const FOOTER = 'flex min-w-0'
-const REVEAL = `gap-1.5 min-h-5 text-xs leading-none font-mono color-muted hover:color-base`
+const REVEAL = 'gap-1.5 min-h-5 text-xs leading-none font-mono color-muted hover:color-base'
 
 const FALLBACK_LINE_HEIGHT = 18
 

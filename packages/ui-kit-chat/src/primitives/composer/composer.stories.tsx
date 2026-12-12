@@ -10,6 +10,7 @@ import {Message} from '../message/message.js'
 import {QueueItem} from '../queue-item/queue-item.js'
 import {Attachment} from '../attachment/attachment.js'
 import {createSimpleImageAttachmentAdapter, type AttachmentAdapter} from '../attachment/attachment-adapter.js'
+import {STORY_USER_BUBBLE} from '../../story-classes.fixtures.js'
 import {ComposerHandlersProvider} from './composer-handlers.js'
 import type {ComposerDraft} from './composer-context.js'
 import {Composer} from './composer.js'
@@ -19,9 +20,12 @@ const meta: Meta = {title: 'ui-kit-chat/primitives/Composer'}
 export default meta
 type Story = StoryObj
 
+const SEND = 'text-sm color-inverted leading-5 px-3 py-1.5 rounded-lg bg-primary disabled:opacity-40'
+const CANCEL = 'text-sm color-base leading-5 px-3 py-1.5 rounded-lg bg-active'
+
 function UserMessage(): JSX.Element {
   return (
-    <Message.Root class="color-inverted px-3 py-1.5 rounded-lg bg-primary self-end">
+    <Message.Root class={STORY_USER_BUBBLE}>
       <Message.Parts />
     </Message.Root>
   )
@@ -32,6 +36,16 @@ function AssistantMessage(): JSX.Element {
     <Message.Root class="color-base self-start">
       <Message.Parts />
     </Message.Root>
+  )
+}
+
+function ComposerRow(): JSX.Element {
+  return (
+    <Composer.Root class="flex gap-2 items-end">
+      <Composer.Input placeholder="Message…" class="flex-1" aria-label="Message" />
+      <Composer.Send class={SEND}>Send</Composer.Send>
+      <Composer.Cancel class={CANCEL}>Stop</Composer.Cancel>
+    </Composer.Root>
   )
 }
 
@@ -46,13 +60,7 @@ function ComposerApp(): JSX.Element {
         <Thread.Viewport class="flex flex-col gap-2 min-h-20">
           <Thread.Messages components={{UserMessage, AssistantMessage}} />
         </Thread.Viewport>
-        <Composer.Root class="flex gap-2 items-end">
-          <Composer.Input placeholder="Message…" class="flex-1" aria-label="Message" />
-          <Composer.Send class="text-sm color-inverted leading-5 px-3 py-1.5 rounded-lg bg-primary disabled:opacity-40">
-            Send
-          </Composer.Send>
-          <Composer.Cancel class="text-sm color-base leading-5 px-3 py-1.5 rounded-lg bg-active">Stop</Composer.Cancel>
-        </Composer.Root>
+        <ComposerRow />
       </Thread.Root>
     </ChatProvider>
   )
@@ -89,13 +97,7 @@ function CancelApp(props: {onCancel: () => void}): JSX.Element {
   return (
     <ChatProvider chat={chat}>
       <ComposerHandlersProvider value={handlers}>
-        <Composer.Root class="flex gap-2 items-end">
-          <Composer.Input placeholder="Message…" class="flex-1" aria-label="Message" />
-          <Composer.Send class="text-sm color-inverted leading-5 px-3 py-1.5 rounded-lg bg-primary disabled:opacity-40">
-            Send
-          </Composer.Send>
-          <Composer.Cancel class="text-sm color-base leading-5 px-3 py-1.5 rounded-lg bg-active">Stop</Composer.Cancel>
-        </Composer.Root>
+        <ComposerRow />
       </ComposerHandlersProvider>
     </ChatProvider>
   )

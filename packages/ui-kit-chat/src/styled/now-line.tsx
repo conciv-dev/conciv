@@ -3,7 +3,6 @@ import {createTimer} from '@solid-primitives/timer'
 import {prefersReducedMotion} from '@conciv/ui-kit-system'
 import {button, useMachine} from '@conciv/ui-kit-system/agent'
 import {MorphLabel} from './morph-label.js'
-import {FOCUS} from './classes.js'
 
 const FRAMES = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏']
 const FROZEN_FRAME = '⠿'
@@ -14,7 +13,8 @@ const STOP_LABEL = 'Stop generating'
 const ROOT = 'flex items-baseline gap-2 min-w-0 w-full ps-chat-gutter anim-msg'
 const GLYPH = 'flex-none inline-block w-1ch text-xs leading-normal font-mono color-primary'
 const LABEL = 'text-xs leading-normal font-mono color-muted'
-const STOP = `flex-none self-stretch inline-flex items-center px-1.5 rounded-sm cursor-pointer bg-transparent border-none font-mono text-xs font-bold uppercase tracking-widest leading-none color-faint hover:color-error trans-color-bg ${FOCUS}`
+const STOP =
+  'flex-none self-stretch inline-flex items-center px-1.5 rounded-sm cursor-pointer bg-transparent border-none font-mono text-xs font-bold uppercase tracking-widest leading-none color-faint hover:color-error trans-color-bg focus-ring'
 
 function StopButton(props: {onStop: () => void}): JSX.Element {
   const service = useMachine({machine: button, props: {type: 'button', action: () => props.onStop()}})

@@ -1,8 +1,7 @@
 import {untrack, type JSX} from 'solid-js'
 import {CollapsibleCard} from '../tools/styled/collapsible-card.js'
 import {createSettleFold} from '../primitives/util/create-settle-fold.js'
-import {SHIMMER} from './shimmer.js'
-import {FOCUS_INSET} from './classes.js'
+import {FOCUS_INSET, SHIMMER} from './classes.js'
 
 export type ReasoningProps = {
   text: string

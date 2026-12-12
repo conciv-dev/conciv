@@ -31,10 +31,10 @@ type ActionPairing = {
 }
 
 const TRIGGER_TOOLTIP = 'More composer actions'
-const TRIGGER_CLASS = 'size-8 shrink-0 rounded-lg'
-const ACTION_CLASS = 'size-8'
-const REGION_CLASS = 'empty:hidden flex gap-1 items-center shrink-0'
-const CHILDREN_CLASS = 'empty:hidden flex flex-wrap gap-1 items-center min-w-0 overflow-x-clip'
+const ACTION = 'size-8 rounded-lg'
+const TRIGGER = `${ACTION} shrink-0`
+const REGION = 'empty:hidden flex gap-1 items-center shrink-0'
+const CHILDREN = 'empty:hidden flex flex-wrap gap-1 items-center min-w-0 overflow-x-clip'
 
 const NO_MENU_CONTENT: ActionMenuEntry[] = []
 
@@ -89,17 +89,14 @@ export function ComposerActionsHost(props: ComposerActionsHostProps): JSX.Elemen
               leadingElement = element
               observe(element)
             }}
-            class={REGION_CLASS}
+            class={REGION}
           >
             {coordinator.slotRender('leading')?.()}
           </div>
-          <div class={CHILDREN_CLASS}>{local.children}</div>
-          <Show
-            when={coordinator.anyCollapsed()}
-            fallback={<span aria-hidden="true" class={`${ACTION_CLASS} shrink-0 invisible`} />}
-          >
+          <div class={CHILDREN}>{local.children}</div>
+          <Show when={coordinator.anyCollapsed()} fallback={<span aria-hidden="true" class={`${TRIGGER} invisible`} />}>
             <Menu.Root ids={{trigger: triggerId}}>
-              <TooltipIconButtonSlot id={triggerId} tooltip={TRIGGER_TOOLTIP} size="none" class={TRIGGER_CLASS}>
+              <TooltipIconButtonSlot id={triggerId} tooltip={TRIGGER_TOOLTIP} size="none" class={TRIGGER}>
                 {(triggerProps) => (
                   <Menu.Trigger
                     asChild={(menuProps) => (
@@ -130,7 +127,7 @@ export function ComposerActionsHost(props: ComposerActionsHostProps): JSX.Elemen
               trailingElement = element
               observe(element)
             }}
-            class={`ml-auto ps-2 border-s border-base ${REGION_CLASS}`}
+            class={`ml-auto ps-2 border-s border-base ${REGION}`}
           >
             {coordinator.slotRender('trailing')?.()}
           </div>
@@ -251,7 +248,7 @@ function ActionButton(props: ComposerActionsActionButtonProps): JSX.Element {
         tooltip={local.tooltip}
         variant={local.variant}
         size="none"
-        class={local.class ?? `${ACTION_CLASS} rounded-lg`}
+        class={local.class ?? ACTION}
         disabled={disabled()}
         aria-busy={local.busy}
         onClick={() => local.onClick()}

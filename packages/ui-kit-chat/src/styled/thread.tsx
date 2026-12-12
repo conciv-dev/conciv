@@ -55,30 +55,30 @@ import {summaryLine, turnRollup, type TurnRollup} from '../store/turn-rollup.js'
 import {resolveRowMark} from '../tools/primitives/tool-row.js'
 import {activeCallInParts} from '../store/active-call.js'
 import {nowTitle} from '../tools/primitives/now-title.js'
-import {GlideArea, RowGlide} from './row-glide.js'
+import {GLIDE_AREA, GlideArea, RowGlide} from './row-glide.js'
 import {useViewportInternal} from '../primitives/thread/viewport-internal.js'
 import {useThreadViewport} from '../primitives/thread/viewport-context.js'
 import {TurnEstimateProvider} from '../primitives/thread/turn-estimate.js'
 import {createTurnEstimator} from './text-metrics.js'
 import {
-  ANSWER_ACTION_ROW_CLASS,
-  ANSWER_CONTENT_CLASS,
-  ANSWER_CONTENT_SETTLED_CLASS,
-  ANSWER_ROW_CLASS,
-  ASSISTANT_ROOT_CLASS,
-  GROUP_ROW_CLASS,
-  GROUP_ROW_JOINED_CLASS,
-  PROMPT_GUTTER_CLASS,
-  PROMPT_BODY_CLASS,
-  PROMPT_NOTES_ROW_CLASS,
-  PROMPT_ROOT_CLASS,
-  PROMPT_TEXT_CLASS,
-  PROMPT_TIME_CLASS,
-  TURN_FRAME_CLASS,
-  TURN_JOINED_FRAME_CLASS,
-  TURN_SPACED_FRAME_CLASS,
-  THREAD_COLUMN_CLASS,
-  USER_ROOT_CLASS,
+  ANSWER_ACTION_ROW,
+  ANSWER_CONTENT,
+  ANSWER_CONTENT_SETTLED,
+  ANSWER_ROW,
+  ASSISTANT_ROOT,
+  GROUP_ROW,
+  GROUP_ROW_JOINED,
+  PROMPT_GUTTER,
+  PROMPT_BODY,
+  PROMPT_NOTES_ROW,
+  PROMPT_ROOT,
+  PROMPT_TEXT,
+  PROMPT_TIME,
+  TURN_FRAME,
+  TURN_JOINED_FRAME,
+  TURN_SPACED_FRAME,
+  THREAD_COLUMN,
+  USER_ROOT,
 } from './turn-classes.js'
 import {AttachmentByMime, type AttachmentCardSlot} from './attachment-dispatch.js'
 import {partIsModelOnly} from '../primitives/message-part/part-visibility.js'
@@ -92,9 +92,8 @@ import {outsideTag} from '../tools/styled/tool-call-card.js'
 import {Trace, type TraceBranch, type TraceItem, type TraceJoin} from './trace/trace.js'
 import {TraceRunRow} from './trace/trace-row.js'
 import {TraceBodyFrame} from './trace/output-block.js'
-import {GLIDE_AREA, RAIL_CARD_ELBOW, RAIL_CARD_HEAD, RAIL_CARD_TEE} from './trace-classes.js'
+import {RAIL_CARD_ELBOW, RAIL_CARD_HEAD, RAIL_CARD_TEE} from './trace-classes.js'
 import {AssistantActionBar} from './action-bar.js'
-import {FOCUS} from './classes.js'
 
 export type ThreadComponents = {
   AssistantMessage?: Component
@@ -223,8 +222,8 @@ function firstToolCall(parts: readonly ChatPart[]): ToolCallPart | undefined {
 function TurnFrame(props: ParentProps<{railContinues?: boolean}>): JSX.Element {
   const message = useMessage()
   const frameClass = (): string => {
-    if (props.railContinues) return TURN_JOINED_FRAME_CLASS
-    return message.index() > 0 ? TURN_SPACED_FRAME_CLASS : TURN_FRAME_CLASS
+    if (props.railContinues) return TURN_JOINED_FRAME
+    return message.index() > 0 ? TURN_SPACED_FRAME : TURN_FRAME
   }
   return (
     <div class={frameClass()} data-trace={props.railContinues ? '' : undefined}>
@@ -401,13 +400,13 @@ function AssistantTurn(props: {
         <Match when={asText(leafPart())}>
           {(part) => (
             <>
-              <div class={ANSWER_ROW_CLASS}>
-                <div class={message.isLast() ? ANSWER_CONTENT_CLASS : ANSWER_CONTENT_SETTLED_CLASS}>
+              <div class={ANSWER_ROW}>
+                <div class={message.isLast() ? ANSWER_CONTENT : ANSWER_CONTENT_SETTLED}>
                   <Markdown content={part().content} streaming={liveAt(leafProps.node.index, part())} />
                 </div>
               </div>
               <Show when={leafProps.node.index === actionRowIndex()}>
-                <div class={ANSWER_ACTION_ROW_CLASS}>
+                <div class={ANSWER_ACTION_ROW}>
                   <AssistantActionBar
                     readOnly={config.readOnly()}
                     refreshDisabled={config.refreshDisabled()}
@@ -466,9 +465,7 @@ function AssistantTurn(props: {
               )
               return (
                 <Show when={group().key !== CHAIN_GROUP_KEY} fallback={rendered()}>
-                  <div class={railCard() ? `${GROUP_ROW_JOINED_CLASS} ${railCard()}` : GROUP_ROW_CLASS}>
-                    {rendered()}
-                  </div>
+                  <div class={railCard() ? `${GROUP_ROW_JOINED} ${railCard()}` : GROUP_ROW}>{rendered()}</div>
                 </Show>
               )
             }}
@@ -487,7 +484,7 @@ function AssistantTurn(props: {
     <TurnFrame railContinues={railContinues()}>
       <TurnPrefix />
       <Show when={nodes().length > 0}>
-        <Message.Root data-conciv-msg role="article" aria-label={label()} class={ASSISTANT_ROOT_CLASS}>
+        <Message.Root data-conciv-msg role="article" aria-label={label()} class={ASSISTANT_ROOT}>
           <NodeListView nodes={nodes()} />
         </Message.Root>
       </Show>
@@ -535,10 +532,10 @@ function UserTurn(): JSX.Element {
     <TurnFrame>
       <TurnPrefix />
       <Show when={shown()}>
-        <Message.Root role="article" aria-label={label()} class={USER_ROOT_CLASS}>
+        <Message.Root role="article" aria-label={label()} class={USER_ROOT}>
           <Show when={sentByAgent(message.message())}>
-            <div class={PROMPT_NOTES_ROW_CLASS}>
-              <span class={PROMPT_TIME_CLASS}>{SENT_BY_AGENT}</span>
+            <div class={PROMPT_NOTES_ROW}>
+              <span class={PROMPT_TIME}>{SENT_BY_AGENT}</span>
             </div>
           </Show>
           <Message.If hasAttachments>
@@ -548,25 +545,25 @@ function UserTurn(): JSX.Element {
           </Message.If>
           <Switch>
             <Match when={promptText()}>
-              <div data-conciv-msg class={PROMPT_ROOT_CLASS}>
-                <span class={PROMPT_GUTTER_CLASS} aria-hidden="true">
+              <div data-conciv-msg class={PROMPT_ROOT}>
+                <span class={PROMPT_GUTTER} aria-hidden="true">
                   ❯
                 </span>
-                <div class={PROMPT_BODY_CLASS}>
-                  <span class={PROMPT_TEXT_CLASS}>
+                <div class={PROMPT_BODY}>
+                  <span class={PROMPT_TEXT}>
                     <HighlightedText text={promptText()} />
                   </span>
                   <PromptSuffix />
                 </div>
-                <Show when={timeLabel()}>{(value) => <span class={PROMPT_TIME_CLASS}>{value()}</span>}</Show>
+                <Show when={timeLabel()}>{(value) => <span class={PROMPT_TIME}>{value()}</span>}</Show>
               </div>
             </Match>
             <Match when={noteCount() > 0}>
-              <div class={PROMPT_NOTES_ROW_CLASS}>
-                <div class={PROMPT_BODY_CLASS}>
+              <div class={PROMPT_NOTES_ROW}>
+                <div class={PROMPT_BODY}>
                   <PromptSuffix />
                 </div>
-                <Show when={timeLabel()}>{(value) => <span class={PROMPT_TIME_CLASS}>{value()}</span>}</Show>
+                <Show when={timeLabel()}>{(value) => <span class={PROMPT_TIME}>{value()}</span>}</Show>
               </div>
             </Match>
           </Switch>
@@ -692,12 +689,13 @@ function ThreadRoot(props: ThreadRootProps): JSX.Element {
   )
 }
 
-const THREAD_COLUMN_CONTENT = `${THREAD_COLUMN_CLASS} relative ${GLIDE_AREA} flex grow shrink-0 flex-col [gap:var(--chat-turn-gap)]`
+const THREAD_COLUMN_CONTENT = `${THREAD_COLUMN} relative ${GLIDE_AREA} flex grow shrink-0 flex-col gap-[var(--chat-turn-gap)]`
 
 const LATEST_STRIP =
   'absolute inset-inline-0 bottom-1.5 flex justify-center pointer-events-none opacity-0 translate-y-1 [transition:transform_200ms_var(--ease-out),opacity_120ms_var(--ease-out)] motion-reduce:transition-none data-[shown]:opacity-100 data-[shown]:translate-y-0'
 
-const LATEST_CHIP = `pointer-events-auto font-mono text-xs leading-none uppercase tracking-widest pad-optical-1.75 rounded-xs inline-flex cursor-pointer bg-base border border-base color-muted trans-colors motion-reduce:transition-none items-center hover:border-base hover:color-base ${FOCUS}`
+const LATEST_CHIP =
+  'pointer-events-auto font-mono text-xs leading-none uppercase tracking-widest pad-optical-1.75 rounded-xs inline-flex cursor-pointer bg-base border border-base color-muted trans-colors motion-reduce:transition-none items-center hover:color-base focus-ring'
 
 function LatestStrip(): JSX.Element {
   const viewport = useThreadViewport()

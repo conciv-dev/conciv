@@ -27,6 +27,7 @@ import {
   NoteRow,
   parseInput,
   parseResultPayload,
+  QUIET_TEXT_CLASS,
   StatusVisual,
   toolStatus,
 } from '@conciv/ui-kit-chat/tools'
@@ -43,7 +44,6 @@ const MICROLABEL = 'text-cap-box uppercase text-xs leading-none tracking-widest 
 const HEADER_TITLE = 'text-cap-box min-w-0 flex-1 truncate text-sm color-muted font-medium'
 const BODY = 'flex flex-col gap-2.5 px-3 py-2.5'
 const QUESTION = 'text-sm color-base font-semibold'
-const SENT = 'text-xs leading-normal color-faint'
 const CHOICE = 'min-h-11 flex-auto'
 const ACTION = 'min-h-11 flex-1'
 
@@ -373,11 +373,11 @@ export function UiCard(props: ToolCardProps): JSX.Element {
       <div class={BODY}>
         <Show when={question()}>{(text) => <p class={QUESTION}>{text()}</p>}</Show>
         <Show when={!settled()} fallback={<Answered answer={answer()} />}>
-          <Show when={input()} fallback={<p class={SENT}>waiting for the form</p>}>
+          <Show when={input()} fallback={<p class={QUIET_TEXT_CLASS}>waiting for the form</p>}>
             {(spec) => <Pending spec={spec()} disabled={sent()} onAnswer={answerWith} />}
           </Show>
           <Show when={sent()}>
-            <p role="status" class={SENT}>
+            <p role="status" class={QUIET_TEXT_CLASS}>
               Sending your answer…
             </p>
           </Show>

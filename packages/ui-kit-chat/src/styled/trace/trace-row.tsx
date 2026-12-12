@@ -10,18 +10,19 @@ import {Icon, type IconProps} from '../../icons/icon.js'
 import {RAIL_MARK, RAIL_RESET} from '../trace-classes.js'
 
 export const TRACE_MICROLABEL = 'text-cap-box uppercase text-xs leading-none tracking-widest font-mono flex-none'
+export const QUIET_MICROLABEL = `${TRACE_MICROLABEL} color-faint`
 export const TRACE_LINE = `relative flex items-center gap-2 min-w-0 py-1.5 ${RAIL_MARK}`
 export const TRACE_INDENT = 'ps-chat-gutter'
 const TRACE_END = 'pe-2'
-export const TRACE_HOVER_INDENT = `ps-chat-gutter ${TRACE_END}`
+export const TRACE_HOVER_INDENT = `${TRACE_INDENT} ${TRACE_END}`
 export const TRACE_CONTENT_INDENT = `ps-[var(--chat-trace-content)] ${TRACE_END}`
-export const TRACE_LABEL_COLUMN = '[min-width:var(--chat-trace-label)]'
+const TRACE_LABEL_COLUMN = 'min-w-[var(--chat-trace-label)]'
 
 const ROW = `${TRACE_LINE} ${TRACE_HOVER_INDENT}`
 export const PLAIN_ROW = `${ROW} w-full`
 export const FOLD_ROW = `group/row w-full text-start select-text cursor-pointer rounded-sm trans-bg motion-reduce:transition-none hover:bg-primary-soft disabled:cursor-default disabled:hover:bg-transparent ${FOCUS_INSET}`
 const MARK = 'text-cap-box select-none flex-none w-[var(--chat-mark)] text-center text-xs leading-none font-mono'
-const LABEL = `${TRACE_MICROLABEL} ${TRACE_LABEL_COLUMN} color-faint`
+export const TRACE_LABEL = `${QUIET_MICROLABEL} ${TRACE_LABEL_COLUMN}`
 const RUN_LABEL = `${TRACE_MICROLABEL} ${TRACE_LABEL_COLUMN} color-primary`
 const LEAD_ICON = 'flex-none color-faint'
 const TARGET = 'text-cap-box flex-1 min-w-0 truncate text-xs leading-none font-mono color-base'
@@ -32,7 +33,7 @@ const META = 'text-cap-box min-w-0 truncate text-xs leading-none font-mono'
 export const BLOCK = `flex flex-col gap-1 min-w-0 ${TRACE_CONTENT_INDENT} ${RAIL_RESET}`
 export const ROW_ITEM = 'relative list-none min-w-0'
 export const FOLD_STACK =
-  'flex flex-col [row-gap:0] [transition:row-gap_150ms_var(--ease-out)] data-open:[row-gap:var(--spacing)] data-open:[transition-duration:200ms] motion-reduce:transition-none min-w-0 w-full'
+  'flex flex-col gap-y-0 data-open:gap-y-1 [transition-property:row-gap] duration-150 ease-out data-open:duration-200 motion-reduce:transition-none min-w-0 w-full'
 const FOLD_SLOT = 'flex-none inline-flex w-3 justify-center'
 const FOLD_TURN = `${FOLD_SLOT} color-muted data-closed:-rotate-90 trans-op-rotate motion-reduce:transition-none`
 const FOLD = `${FOLD_TURN} opacity-0 group-hover/row:opacity-70 group-focus-visible/row:opacity-100 data-closed:opacity-70`
@@ -207,7 +208,7 @@ export function TraceToolRow(props: {
   const line = (): JSX.Element => (
     <>
       <TraceLead running={running()} mark={local.projection.mark} icon={local.icon} />
-      <span class={running() ? RUN_LABEL : LABEL}>{local.projection.label}</span>
+      <span class={running() ? RUN_LABEL : TRACE_LABEL}>{local.projection.label}</span>
       <TruncatedText class={TARGET} text={local.projection.target} />
       <TraceTail tag={local.tag}>
         {local.projection.meta ? <TruncatedText class={metaClass()} text={local.projection.meta ?? ''} /> : undefined}

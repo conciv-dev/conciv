@@ -7,12 +7,15 @@ import {ChatProvider} from '../../store/chat-context.js'
 import {storyConnection} from '@internal/test-utils'
 import {Thread} from '../thread/thread.js'
 import {Message} from '../message/message.js'
+import {STORY_USER_BUBBLE} from '../../story-classes.fixtures.js'
 import {ActionBar} from './action-bar.js'
 import {ActionHandlersProvider} from './action-handlers.js'
 
 const meta: Meta = {title: 'ui-kit-chat/primitives/ActionBar'}
 export default meta
 type Story = StoryObj
+
+const ACTION = 'text-xs color-muted px-1.5 py-0.5 border border-base rounded-sm'
 
 const REPLY: ChatMessage = {
   id: 'a1',
@@ -23,16 +26,12 @@ const REPLY: ChatMessage = {
 function Bar(): JSX.Element {
   return (
     <ActionBar.Root class="flex gap-1">
-      <ActionBar.Copy class="text-xs color-muted px-1.5 py-0.5 border border-base rounded-sm">Copy</ActionBar.Copy>
-      <ActionBar.Reload class="text-xs color-muted px-1.5 py-0.5 border border-base rounded-sm">Retry</ActionBar.Reload>
-      <ActionBar.ExportMarkdown class="text-xs color-muted px-1.5 py-0.5 border border-base rounded-sm">
-        Export
-      </ActionBar.ExportMarkdown>
-      <ActionBar.Edit class="text-xs color-muted px-1.5 py-0.5 border border-base rounded-sm">Edit</ActionBar.Edit>
-      <ActionBar.Speak class="text-xs color-muted px-1.5 py-0.5 border border-base rounded-sm">Speak</ActionBar.Speak>
-      <ActionBar.FeedbackPositive class="text-xs color-muted px-1.5 py-0.5 border border-base rounded-sm">
-        Good
-      </ActionBar.FeedbackPositive>
+      <ActionBar.Copy class={ACTION}>Copy</ActionBar.Copy>
+      <ActionBar.Reload class={ACTION}>Retry</ActionBar.Reload>
+      <ActionBar.ExportMarkdown class={ACTION}>Export</ActionBar.ExportMarkdown>
+      <ActionBar.Edit class={ACTION}>Edit</ActionBar.Edit>
+      <ActionBar.Speak class={ACTION}>Speak</ActionBar.Speak>
+      <ActionBar.FeedbackPositive class={ACTION}>Good</ActionBar.FeedbackPositive>
     </ActionBar.Root>
   )
 }
@@ -97,7 +96,7 @@ function FloatBar(): JSX.Element {
       autohideFloat="single-branch"
       class={`flex gap-1 ${FLOAT_VISIBILITY}`}
     >
-      <ActionBar.Copy class="text-xs color-muted px-1.5 py-0.5 border border-base rounded-sm">Copy</ActionBar.Copy>
+      <ActionBar.Copy class={ACTION}>Copy</ActionBar.Copy>
     </ActionBar.Root>
   )
 }
@@ -113,7 +112,7 @@ function FloatAssistant(): JSX.Element {
 
 function FloatUser(): JSX.Element {
   return (
-    <Message.Root class="color-inverted px-2 py-1 rounded-lg bg-primary self-end">
+    <Message.Root class={STORY_USER_BUBBLE}>
       <Message.Parts />
     </Message.Root>
   )

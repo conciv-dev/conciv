@@ -26,6 +26,9 @@ const OPEN_LABEL = 'Open in Claude Code'
 const COPY_LABEL = 'Copy command'
 const RETRY_LABEL = 'Launch options unavailable: retry'
 const LAUNCH_LABEL = 'Launch the session in a terminal'
+
+const FRAME = 'p-2 border border-base rounded-lg bg-base overflow-hidden'
+const RESIZABLE_FRAME = `${FRAME} resize-x min-w-40 max-w-180`
 const OVERFLOW_LABEL = 'More composer actions'
 const DISABLED_TOGGLE = 'Disable both actions'
 const UNAVAILABLE_TOGGLE = 'Launch options unavailable'
@@ -53,14 +56,7 @@ function ActionsFrame(props: {
   children: JSX.Element
 }): JSX.Element {
   return (
-    <div
-      class="p-2 border border-base rounded-lg bg-base overflow-hidden"
-      style={
-        props.resizable === true
-          ? {width: `${props.width}px`, resize: 'horizontal', 'min-inline-size': '160px', 'max-inline-size': '720px'}
-          : {width: `${props.width}px`}
-      }
-    >
+    <div class={props.resizable === true ? RESIZABLE_FRAME : FRAME} style={{width: `${props.width}px`}}>
       <ComposerActionsHost maxInlineAuto={props.maxInlineAuto}>
         <ComposerActions.Trigger>
           <Ellipsis class="size-5 block" aria-hidden="true" />

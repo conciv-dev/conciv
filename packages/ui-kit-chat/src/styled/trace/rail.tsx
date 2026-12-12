@@ -2,15 +2,14 @@ import {createEffect, onCleanup, onMount, type Accessor, type JSX} from 'solid-j
 import {createResizeObserver} from '@solid-primitives/resize-observer'
 
 const RUN_TRAVEL = '[transition:translate_var(--rail-travel,300ms)_var(--ease-out)] motion-reduce:transition-none'
-const RUN_WINDOW = 'absolute start-0 w-[var(--chat-trace-gutter)] h-[var(--rail-height,0px)] overflow-hidden'
-const SVG_CLASS =
-  'absolute top-0 start-0 w-[var(--chat-trace-gutter)] overflow-visible pointer-events-none rtl:-scale-x-100 origin-center'
-const RUN_FADE_CLASS =
-  'absolute top-0 start-0 w-[var(--chat-trace-gutter)] h-0 pointer-events-none [transition:opacity_300ms_var(--ease-out)] motion-reduce:transition-none'
-const RUN_BOTTOM_CLASS = `${RUN_WINDOW} bottom-0 [translate:0_var(--rail-bottom,0px)] ${RUN_TRAVEL}`
-const RUN_TOP_CLASS = `${RUN_WINDOW} top-full [translate:0_calc(var(--rail-top,0px)-var(--rail-bottom,0px))] ${RUN_TRAVEL}`
-const RUN_SHIFT_CLASS = `absolute top-0 start-0 [translate:0_calc(-1*var(--rail-top,0px))] ${RUN_TRAVEL}`
-const RUN_PATH_CLASS = 'stroke-primary stroke-1 fill-none'
+const GUTTER_COLUMN = 'absolute start-0 w-[var(--chat-trace-gutter)]'
+const RUN_WINDOW = `${GUTTER_COLUMN} h-[var(--rail-height,0px)] overflow-hidden`
+const RUN_SVG = `${GUTTER_COLUMN} top-0 overflow-visible pointer-events-none rtl:-scale-x-100 origin-center`
+const RUN_FADE = `${GUTTER_COLUMN} top-0 h-0 opacity-0 pointer-events-none [transition:opacity_300ms_var(--ease-out)] motion-reduce:transition-none`
+const RUN_BOTTOM = `${RUN_WINDOW} bottom-0 [translate:0_var(--rail-bottom,0px)] ${RUN_TRAVEL}`
+const RUN_TOP = `${RUN_WINDOW} top-full [translate:0_calc(var(--rail-top,0px)-var(--rail-bottom,0px))] ${RUN_TRAVEL}`
+const RUN_SHIFT = `absolute top-0 start-0 [translate:0_calc(-1*var(--rail-top,0px))] ${RUN_TRAVEL}`
+const RUN_PATH = 'stroke-primary stroke-1 fill-none'
 
 type RunGeometry = {
   gutter: number
@@ -156,12 +155,12 @@ export function TraceRail(props: {
   })
 
   return (
-    <div ref={(element) => (runFade = element)} aria-hidden="true" class={RUN_FADE_CLASS} style={{opacity: 0}}>
-      <div class={RUN_BOTTOM_CLASS}>
-        <div class={RUN_TOP_CLASS}>
-          <div class={RUN_SHIFT_CLASS}>
-            <svg ref={(element) => (runSvg = element)} class={SVG_CLASS}>
-              <path ref={(element) => (runLine = element)} d="" class={RUN_PATH_CLASS} />
+    <div ref={(element) => (runFade = element)} aria-hidden="true" class={RUN_FADE}>
+      <div class={RUN_BOTTOM}>
+        <div class={RUN_TOP}>
+          <div class={RUN_SHIFT}>
+            <svg ref={(element) => (runSvg = element)} class={RUN_SVG}>
+              <path ref={(element) => (runLine = element)} d="" class={RUN_PATH} />
             </svg>
           </div>
         </div>

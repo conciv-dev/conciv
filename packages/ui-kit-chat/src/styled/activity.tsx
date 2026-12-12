@@ -46,8 +46,7 @@ import {ToolCallCard} from '../tools/styled/tool-call-card.js'
 import {Group} from './group.js'
 import {toolFallbackCardView} from '../tools/styled/tool-fallback.js'
 import {Markdown} from './markdown.js'
-import {SHIMMER} from './shimmer.js'
-import {FOCUS_INSET, SPIN} from './classes.js'
+import {FOCUS_INSET, SHIMMER, SPIN} from './classes.js'
 
 type ActivityConfig = {
   tools: () => ToolCardEntry[]

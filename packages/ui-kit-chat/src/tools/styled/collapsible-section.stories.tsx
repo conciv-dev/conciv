@@ -1,6 +1,7 @@
 import {type JSX} from 'solid-js'
 import type {Meta, StoryObj} from 'storybook-solidjs-vite'
 import {expect, within, userEvent, waitFor} from 'storybook/test'
+import {STORY_FRAME} from '../../story-classes.fixtures.js'
 import {CollapsibleSection} from './collapsible-section.js'
 
 const meta: Meta = {title: 'ui-kit-chat/styled/tools/CollapsibleSection'}
@@ -8,14 +9,14 @@ export default meta
 type Story = StoryObj
 
 function frame(child: JSX.Element): JSX.Element {
-  return <div class="font-sans p-4 border border-base rounded-sm bg-hover w-[30rem]">{child}</div>
+  return <div class={`${STORY_FRAME} bg-hover flex flex-col gap-2 w-[30rem]`}>{child}</div>
 }
 
 export const NestedInsideCardBody: Story = {
   render: () =>
     frame(
       <>
-        <p class="mb-2 text-sm color-base m-0">tool-card body content</p>
+        <p class="text-sm color-base m-0">tool-card body content</p>
         <CollapsibleSection header={<span>src/utils/format.ts</span>}>
           <span>3 assertions failed</span>
         </CollapsibleSection>

@@ -8,10 +8,9 @@ import {fallbackErrorText, ToolFallback as ToolFallbackPrimitive, useToolFallbac
 import {Permission, usePermission} from '../primitives/permission.js'
 import {StatusVisual} from '../primitives/status-visual.js'
 import {formatDuration, resultText} from '../primitives/tool-util.js'
-import {OUTCOME_LABEL, OUTCOME_TONE, QUIET_TEXT_CLASS} from '../primitives/tool-presentation.js'
-import {SHIMMER} from '../../styled/shimmer.js'
-import {FOCUS} from '../../styled/classes.js'
-import {TRACE_MICROLABEL} from '../../styled/trace/trace-row.js'
+import {OUTCOME_LABEL, OUTCOME_TONE} from '../primitives/tool-presentation.js'
+import {QUIET_TEXT_CLASS, SHIMMER} from '../../styled/classes.js'
+import {QUIET_MICROLABEL, TRACE_MICROLABEL} from '../../styled/trace/trace-row.js'
 import {ActionRow, ActionButton} from './action-row.js'
 import {ShapedText} from './shaped-content.js'
 import {useEmbeddedCard} from './card-chrome.js'
@@ -42,9 +41,7 @@ function Trigger(): JSX.Element {
   const headline = createMemo(() => genericToolHeadline(tool.part()))
   return (
     <Show when={!embedded()}>
-      <Collapsible.Trigger
-        class={`group text-sm color-muted py-1.5 flex gap-2 max-w-full min-w-0 w-fit cursor-pointer transition-colors duration-120 ease-out items-center hover:color-base ${FOCUS}`}
-      >
+      <Collapsible.Trigger class="group text-sm color-muted py-1.5 focus-ring flex gap-2 max-w-full min-w-0 w-fit cursor-pointer transition-colors duration-120 ease-out items-center hover:color-base">
         <StatusVisual status={tool.status()} form="icon" />
         <span class="text-cap-box leading-none text-start shrink-0 relative">
           <span>
@@ -77,7 +74,6 @@ function Trigger(): JSX.Element {
 
 const FALLBACK_BODY = 'text-sm flex flex-col gap-1.75 min-w-0'
 const SECTION = 'min-w-0 flex flex-col gap-1.5'
-const SECTION_LABEL = `${TRACE_MICROLABEL} color-faint`
 const RESULT_BODY = 'min-w-0 rounded-e-sm ps-2 py-1 border-s-2 border-success'
 
 function Content(props: {children: JSX.Element}): JSX.Element {
@@ -85,7 +81,7 @@ function Content(props: {children: JSX.Element}): JSX.Element {
   return (
     <Show when={!embedded()} fallback={<div class={FALLBACK_BODY}>{props.children}</div>}>
       <Collapsible.Content>
-        <div class={`${FALLBACK_BODY} py-1.5 pl-6`}>{props.children}</div>
+        <div class={`${FALLBACK_BODY} py-1.5 ps-6`}>{props.children}</div>
       </Collapsible.Content>
     </Show>
   )
@@ -130,7 +126,7 @@ function Result(): JSX.Element {
   return (
     <Show when={tool.resultText()}>
       <div class={SECTION}>
-        <p class={SECTION_LABEL}>Result</p>
+        <p class={QUIET_MICROLABEL}>Result</p>
         <div class={RESULT_BODY}>
           <ShapedText name="result" text={tool.resultText()} />
         </div>
@@ -145,7 +141,7 @@ function ToolError(): JSX.Element {
     <Show when={tool.error()}>
       {(message) => (
         <div class={SECTION}>
-          <p class={`${SECTION_LABEL}  ${OUTCOME_TONE[tool.result()?.outcome ?? 'error'].text}`}>
+          <p class={`${TRACE_MICROLABEL}  ${OUTCOME_TONE[tool.result()?.outcome ?? 'error'].text}`}>
             {OUTCOME_LABEL[tool.result()?.outcome ?? 'error']}
           </p>
           <p class="color-muted wrap-anywhere">{message()}</p>

@@ -4,6 +4,8 @@ import ChevronRight from 'lucide-solid/icons/chevron-right'
 import {BranchPicker as BranchPickerPrimitive, useBranch} from '../primitives/branch-picker/branch-picker.js'
 import {TooltipIconButtonSlot} from '@conciv/ui-kit-system'
 
+const STEP = 'rounded-lg size-6'
+
 export function BranchPicker(props: {class?: string}): JSX.Element {
   const branch = useBranch()
   const previousId = createUniqueId()
@@ -13,13 +15,7 @@ export function BranchPicker(props: {class?: string}): JSX.Element {
       hideWhenSingleBranch
       class={`text-xs color-faint leading-normal inline-flex gap-0.5 items-center ${props.class ?? ''}`}
     >
-      <TooltipIconButtonSlot
-        id={previousId}
-        tooltip="Previous"
-        size="none"
-        class="rounded-lg size-6"
-        disabled={branch.index <= 0}
-      >
+      <TooltipIconButtonSlot id={previousId} tooltip="Previous" size="none" class={STEP} disabled={branch.index <= 0}>
         {(triggerProps) => (
           <BranchPickerPrimitive.Previous
             id={previousId}
@@ -38,7 +34,7 @@ export function BranchPicker(props: {class?: string}): JSX.Element {
         id={nextId}
         tooltip="Next"
         size="none"
-        class="rounded-lg size-6"
+        class={STEP}
         disabled={branch.index >= branch.count - 1}
       >
         {(triggerProps) => (
