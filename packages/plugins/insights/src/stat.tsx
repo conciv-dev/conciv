@@ -5,7 +5,7 @@ function Group(props: ComponentProps<'div'>): JSX.Element {
   return (
     <div
       {...rest}
-      class={`gap-x-6 gap-y-1 grid auto-cols-fr grid-flow-col grid-rows-label-value items-start ${local.class ?? ''}`}
+      class={`gap-x-6 gap-y-1 grid auto-cols-fr grid-flow-col grid-rows-[auto_auto] items-start ${local.class ?? ''}`}
     />
   )
 }

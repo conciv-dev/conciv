@@ -8,7 +8,7 @@ import {motion} from './motion.js'
 import {effects} from './effects.js'
 import {typography} from './typography.js'
 import {shortcuts} from './shortcuts.js'
-import {controls, controlVariants} from './controls.js'
+import {controls} from './controls.js'
 import {jsonTree} from './json-tree.js'
 import {densityRules} from './density.js'
 import {insetRules} from './inset.js'
@@ -65,7 +65,7 @@ export function presetConciv(options: PresetConcivOptions = {}): Preset<Theme> {
       animationEase,
     ],
     rules: [jsonTree, ...densityRules, ...insetRules, ...gutterRules, ...opticalRules],
-    variants: [inThread, litRuler, ...controlVariants, ...deviceVariants],
+    variants: [inThread, litRuler, ...deviceVariants],
     preflights: plugin ? [] : [registeredProperties],
     separators: [':'],
     postprocess: (util) => ({...util, noMerge: true}),

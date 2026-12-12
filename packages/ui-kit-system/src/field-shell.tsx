@@ -16,7 +16,7 @@ const HELP = 'text-sm leading-snug color-muted'
 const ERROR = 'flex items-start gap-1.5 text-sm leading-snug color-error'
 const ICON = 'icon-line shrink-0'
 const CONTROL = {
-  row: 'flex items-center shrink-0 justify-end baseline-centre',
+  row: String.raw`flex items-center shrink-0 justify-end before:content-['\200b'] before:w-0 before:self-center before:text-sm before:leading-snug`,
   stack: 'flex flex-col gap-1 min-w-0',
 }
 
