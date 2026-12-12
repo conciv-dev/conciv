@@ -27,6 +27,12 @@ export const animation = {
     'chat-shake':
       '{0%,100%{transform:translateX(0)}20%{transform:translateX(-6px)}40%{transform:translateX(5px)}60%{transform:translateX(-3px)}80%{transform:translateX(2px)}}',
 
+    'chat-loader-breathe': '{0%,100%{transform:scale(1)}50%{transform:scale(1.02)}}',
+    'chat-loader-sweep-a': '{to{--loader-angle-a:360deg}}',
+    'chat-loader-sweep-b': '{to{--loader-angle-b:360deg}}',
+    'chat-loader-sweep-c': '{to{--loader-angle-c:-180deg}}',
+    'chat-loader-sweep-d': '{to{--loader-angle-d:630deg}}',
+
     'chat-drawer-in-bottom':
       '{from{transform:translate3d(0,100%,0)}to{transform:translate3d(var(--drawer-translate-x,0),var(--drawer-translate-y,0),0)}}',
     'chat-drawer-out-bottom':
@@ -43,5 +49,24 @@ export const animation = {
       '{from{transform:translate3d(100%,0,0)}to{transform:translate3d(var(--drawer-translate-x,0),var(--drawer-translate-y,0),0)}}',
     'chat-drawer-out-right':
       '{from{transform:translate3d(var(--drawer-translate-x,0),var(--drawer-translate-y,0),0)}to{transform:translate3d(100%,0,0)}}',
+  },
+  durations: {
+    'chat-loader-breathe': '4s',
+    'chat-loader-sweep-a': '3s',
+    'chat-loader-sweep-b': '2.5s',
+    'chat-loader-sweep-c': '4s',
+    'chat-loader-sweep-d': '3.5s',
+  },
+  timingFns: {
+    'chat-loader-breathe': 'cubic-bezier(0.4,0,0.6,1)',
+    'chat-loader-sweep-b': 'cubic-bezier(0.4,0,0.6,1)',
+    'chat-loader-sweep-c': 'cubic-bezier(0.4,0,0.6,1)',
+  },
+  counts: {
+    'chat-loader-breathe': 'infinite',
+    'chat-loader-sweep-a': 'infinite',
+    'chat-loader-sweep-b': 'infinite',
+    'chat-loader-sweep-c': 'infinite',
+    'chat-loader-sweep-d': 'infinite',
   },
 } satisfies Theme['animation']

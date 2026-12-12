@@ -18,7 +18,6 @@ import {opticalRules} from './optical.js'
 import {columnRules} from './column.js'
 import {codeSurfaceRules} from './code-surface.js'
 import {chat, chatRules} from './chat.js'
-import {loaderShortcuts, loaderRules, loaderPreflight} from './loader.js'
 import {blocklist} from './blocklist.js'
 
 export {DENSITY_CLASS} from './density.js'
@@ -34,8 +33,14 @@ const animationEase: Preset<Theme> = {
   ],
 }
 
-const foldProperty: Preflight = {
-  getCSS: () => "@property --fold {\n  syntax: '<number>';\n  inherits: true;\n  initial-value: 0;\n}",
+const registeredProperties: Preflight = {
+  getCSS: () => `
+@property --fold {syntax: '<number>'; inherits: true; initial-value: 0;}
+@property --loader-angle-a {syntax: '<angle>'; inherits: false; initial-value: 0deg;}
+@property --loader-angle-b {syntax: '<angle>'; inherits: false; initial-value: 0deg;}
+@property --loader-angle-c {syntax: '<angle>'; inherits: false; initial-value: 180deg;}
+@property --loader-angle-d {syntax: '<angle>'; inherits: false; initial-value: 270deg;}
+`,
 }
 
 function dropTokenVariable(entry: CSSEntry): void {
@@ -71,10 +76,9 @@ export function presetConciv(options: PresetConcivOptions = {}): Preset<Theme> {
       ...columnRules,
       ...codeSurfaceRules,
       ...chatRules,
-      ...loaderRules,
     ],
     variants: [inThread, litRuler, ...controlVariants, ...deviceVariants],
-    preflights: plugin ? [] : [loaderPreflight, foldProperty],
+    preflights: plugin ? [] : [registeredProperties],
     separators: [':'],
     postprocess: (util) => ({...util, noMerge: true}),
     blocklist: options.blocklist === false ? [] : blocklist,
@@ -96,7 +100,6 @@ export function presetConciv(options: PresetConcivOptions = {}): Preset<Theme> {
       ...effects,
       ...shadows,
       ...chat,
-      ...loaderShortcuts,
     },
   }
 }
