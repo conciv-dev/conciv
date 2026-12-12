@@ -5,6 +5,7 @@ import TriangleAlert from 'lucide-solid/icons/triangle-alert'
 import {Tooltip} from '@conciv/ui-kit-system'
 import {Mascot, type EmitterRect} from '@conciv/mascot/solid'
 import type {AttentionNotice} from '../app/attention.js'
+import {COUNT_BADGE, COUNT_BADGE_DIGITS} from '../lib/badge.js'
 import {DraggableLauncher, activateOnClick} from './launcher/drag.js'
 import {LOCKED_LABEL} from './launcher/edge-tab.js'
 import type {LauncherLayout} from './launcher/layout.js'
@@ -61,8 +62,7 @@ const UNAUTHORIZED_BADGE = 'Unauthorized'
 const MOUSE_QUERY = '(hover) and (pointer: fine)'
 const TOUCH_QUERY = '(hover: none) and (pointer: coarse)'
 const FAB_ROBOT = 'conciv-fab-rig relative inline-flex'
-const FAB_COUNT =
-  'absolute -top-1 -end-1 min-w-4.5 pad-optical-2 inline-flex items-center justify-center rounded-pill bg-primary color-inverted text-xs leading-none font-semibold tabular-nums ring-2 ring-current pointer-events-none anim-pop'
+const FAB_COUNT = `${COUNT_BADGE} absolute -top-1 -end-1 bg-primary color-inverted ring-2 ring-current pointer-events-none anim-pop`
 
 function waitingSummary(notices: readonly AttentionNotice[]): string | null {
   const latest = notices.at(-1)
@@ -176,7 +176,7 @@ export function ShellFab(props: {
                 <FabRobot open={props.open} working={props.working} avoid={props.avoid} />
                 <Show when={!props.locked() && props.waiting().length > 0}>
                   <span class={FAB_COUNT} aria-hidden="true">
-                    <span class="block text-cap-box">{props.waiting().length}</span>
+                    <span class={COUNT_BADGE_DIGITS}>{props.waiting().length}</span>
                   </span>
                 </Show>
               </span>

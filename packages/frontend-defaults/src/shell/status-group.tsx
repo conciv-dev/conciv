@@ -8,6 +8,7 @@ import {HoverCard, prefersReducedMotion} from '@conciv/ui-kit-system'
 import {Icon} from '@conciv/ui-kit-chat'
 import {TitleBar, useTitleBar} from './title-bar/title-bar.js'
 import {backOut, POWER2_OUT, POWER3_IN_OUT, POWER3_OUT} from '../lib/easing.js'
+import {COUNT_BADGE, COUNT_BADGE_DIGITS} from '../lib/badge.js'
 import {TONE} from '../lib/tone.js'
 
 const FOOTPRINT =
@@ -24,8 +25,7 @@ const CHIP_REST = `${CHIP} bg-base`
 const GLYPH = 'block p-0.5 rounded-sm'
 const GLYPH_REST = `${GLYPH} bg-hover`
 const ICON = 'block icon-line'
-const COUNT =
-  'absolute start-6.5 top-0.5 z-10 min-w-3.25 px-0.75 rounded-pill bg-active color-base text-xs leading-3.25 font-semibold text-center pointer-events-none'
+const COUNT = `${COUNT_BADGE} absolute start-6.5 top-0.5 z-10 bg-active color-base pointer-events-none`
 const CARD = 'grid-icon-body gap-y-0.5 pad-optical-3.25 min-w-40 max-w-70'
 const CARD_ICON = 'col-start-1 row-start-1 flex svg:icon-line svg:block'
 const CARD_LABEL = 'font-medium text-cap-box color-base'
@@ -263,7 +263,7 @@ function Group(props: {items: readonly TitlebarItem[]}): JSX.Element {
         </For>
         <Show when={count() > 1}>
           <span ref={(element) => (badge = element)} class={COUNT} style={countFrame(card.spread)} aria-hidden="true">
-            {count()}
+            <span class={COUNT_BADGE_DIGITS}>{count()}</span>
           </span>
         </Show>
         <HoverCard.Content role="group">
