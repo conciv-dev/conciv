@@ -1,5 +1,5 @@
 import {Match, Show, Switch, splitProps, useContext, type JSX} from 'solid-js'
-import {Button, FieldPrimitive as Field, Loader, Tooltip} from '@conciv/ui-kit-system'
+import {Button, FieldPrimitive as Field, Loader, TruncatedText} from '@conciv/ui-kit-system'
 import Lock from 'lucide-solid/icons/lock'
 import {useFieldContext} from './form-context.js'
 import {SettingNote} from './setting-note.js'
@@ -14,7 +14,7 @@ export const BUTTON_DANGER_FILL = `${BUTTON_SHAPE} bg-error border-error color-i
 const STACK = 'flex flex-col gap-2.5 p-3'
 export const NOTE_TEXT = 'font-chat-mono text-chat-2xs leading-inherit color-faint'
 export const LOCK = `inline-flex items-center gap-1.25 ${NOTE_TEXT}`
-const NOTE = `flex-1 min-w-0 truncate ${NOTE_TEXT}`
+const NOTE = `flex-1 min-w-0 ${NOTE_TEXT}`
 const ERROR = 'text-chat-sm leading-snug color-error'
 
 type RowTextProps = {label: JSX.Element; hint?: JSX.Element; lock?: string; note?: string; error?: string}
@@ -24,20 +24,7 @@ function RowText(props: RowTextProps): JSX.Element {
     <span class={TEXT}>
       <span class={HEADLINE}>
         <Field.Label class={LABEL}>{props.label}</Field.Label>
-        <Show when={props.note}>
-          {(note) => (
-            <Tooltip.Root>
-              <Tooltip.Trigger
-                asChild={(triggerProps) => (
-                  <span {...triggerProps()} class={NOTE}>
-                    {note()}
-                  </span>
-                )}
-              />
-              <Tooltip.Content>{note()}</Tooltip.Content>
-            </Tooltip.Root>
-          )}
-        </Show>
+        <Show when={props.note}>{(note) => <TruncatedText class={NOTE} text={note()} />}</Show>
       </span>
       <Show when={props.hint}>
         <Field.HelperText class={HINT}>{props.hint}</Field.HelperText>

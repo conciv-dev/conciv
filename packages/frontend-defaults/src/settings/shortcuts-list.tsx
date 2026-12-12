@@ -6,7 +6,7 @@ import Lock from 'lucide-solid/icons/lock'
 import TriangleAlert from 'lucide-solid/icons/triangle-alert'
 import X from 'lucide-solid/icons/x'
 import type {SettingsScope} from '@conciv/protocol'
-import {Tooltip} from '@conciv/ui-kit-system'
+import {TruncatedText} from '@conciv/ui-kit-system'
 import {button, useMachine} from '@conciv/ui-kit-system/agent'
 import {usePreferences} from '../app/context.js'
 import type {Preferences, ShortcutCommand} from './preferences-schema.js'
@@ -70,7 +70,7 @@ const KBD =
 const NONE = 'block text-cap-box text-chat-sm leading-inherit color-faint whitespace-nowrap'
 const CLEAR =
   'grid place-items-center size-5.5 shrink-0 rounded-chat-sm bg-transparent border-none color-muted cursor-pointer focus-ring trans-bg hover:bg-active hover:color-base'
-const ROW_NOTE = `min-w-0 truncate text-cap-box ${NOTE_TEXT}`
+const ROW_NOTE = `min-w-0 text-cap-box ${NOTE_TEXT}`
 const FIXED_NAME =
   'flex min-w-0 flex-auto flex-col items-start gap-0.5 font-chat text-chat-md leading-inherit color-base'
 const FIXED_KEYS = `${KEYS} shrink-0`
@@ -202,20 +202,7 @@ function ShortcutRow(props: ShortcutRowProps): JSX.Element {
             )}
           </Show>
         </button>
-        <Show when={note()}>
-          {(text) => (
-            <Tooltip.Root>
-              <Tooltip.Trigger
-                asChild={(triggerProps) => (
-                  <span {...triggerProps()} class={ROW_NOTE}>
-                    {text()}
-                  </span>
-                )}
-              />
-              <Tooltip.Content>{text()}</Tooltip.Content>
-            </Tooltip.Root>
-          )}
-        </Show>
+        <Show when={note()}>{(text) => <TruncatedText class={ROW_NOTE} text={text()} />}</Show>
         <Show
           when={!recording()}
           fallback={
