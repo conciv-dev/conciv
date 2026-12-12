@@ -39,6 +39,7 @@ export default defineConfig([
     entry: ['src/solid.ts'],
     platform: 'browser',
     tsconfig: 'tsconfig.build.json',
+    dts: false,
     clean: false,
     unbundle: true,
     inputOptions: {transform: {jsx: 'preserve'}},
