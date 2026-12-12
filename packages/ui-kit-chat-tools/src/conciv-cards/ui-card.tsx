@@ -38,7 +38,8 @@ const LABEL: Record<UiInput['kind'], string> = {
   form: 'a form',
 }
 
-const BODY = 'flex flex-col gap-2.5 px-3 py-2.5'
+const FORM = 'flex flex-col gap-2.5'
+const BODY = `${FORM} px-3 py-2.5`
 const QUESTION = 'text-sm color-base font-semibold'
 const CHOICE = 'min-h-11 flex-auto'
 const ACTION = 'min-h-11 flex-1'
@@ -161,7 +162,7 @@ function Choices(props: {spec: UiInput; disabled: boolean; onAnswer: (value: UiA
         </ActionRow>
       }
     >
-      <form class="flex flex-col gap-2.5" onSubmit={submit}>
+      <form class={FORM} onSubmit={submit}>
         <ActionRow>
           <For each={options()}>
             {(option) => (
@@ -294,7 +295,7 @@ function Form(props: {spec: UiInput; disabled: boolean; onAnswer: (value: UiAnsw
     props.onAnswer(Object.fromEntries(fields().map((field) => [field.name, readFieldValue(field)])))
   }
   return (
-    <form class="flex flex-col gap-2.5" onSubmit={submit}>
+    <form class={FORM} onSubmit={submit}>
       <Index each={fields()}>
         {(field) => (
           <Show

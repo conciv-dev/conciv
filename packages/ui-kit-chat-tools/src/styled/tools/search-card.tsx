@@ -32,10 +32,10 @@ import {
   useToolCallDuration,
 } from '@conciv/ui-kit-chat/tools'
 
-const HEADER_ICON_CLASS = 'color-faint inline-flex shrink-0 items-center'
-const HEADER_TITLE_CLASS = 'color-base flex-1 min-w-0 truncate'
-const HEADER_PATTERN_CLASS = 'font-mono'
-const HEADER_METRIC_CLASS =
+const HEADER_ICON = 'color-faint inline-flex shrink-0 items-center'
+const HEADER_TITLE = 'color-base flex-1 min-w-0 truncate'
+const HEADER_PATTERN = 'font-mono'
+const HEADER_METRIC =
   'text-cap-box color-faint text-xs leading-4.5 flex-none min-w-0 max-w-35% truncate font-mono tabular-nums'
 
 function Icon(): JSX.Element {
@@ -58,10 +58,10 @@ function plainTitle(verb: string, pattern: string): string {
 
 function SearchTitle(props: {verb: string; pattern: string}): JSX.Element {
   return (
-    <Show when={props.pattern} fallback={<TruncatedText class={HEADER_TITLE_CLASS} text={`${props.verb} files`} />}>
+    <Show when={props.pattern} fallback={<TruncatedText class={HEADER_TITLE} text={`${props.verb} files`} />}>
       {(pattern) => (
-        <TruncatedText class={HEADER_TITLE_CLASS} text={`${props.verb} “${pattern()}”`}>
-          {props.verb} <span class={HEADER_PATTERN_CLASS}>“{pattern()}”</span>
+        <TruncatedText class={HEADER_TITLE} text={`${props.verb} “${pattern()}”`}>
+          {props.verb} <span class={HEADER_PATTERN}>“{pattern()}”</span>
         </TruncatedText>
       )}
     </Show>
@@ -75,12 +75,12 @@ function SearchHeader(): JSX.Element {
   const duration = () => formatDuration(ambientDuration())
   return (
     <>
-      <span class={HEADER_ICON_CLASS} aria-hidden="true">
+      <span class={HEADER_ICON} aria-hidden="true">
         <Icon />
       </span>
       <SearchTitle verb={search.verb()} pattern={search.pattern()} />
-      <Show when={search.meta()}>{(meta) => <TruncatedText class={HEADER_METRIC_CLASS} text={meta()} />}</Show>
-      <Show when={duration()}>{(value) => <TruncatedText class={HEADER_METRIC_CLASS} text={value()} />}</Show>
+      <Show when={search.meta()}>{(meta) => <TruncatedText class={HEADER_METRIC} text={meta()} />}</Show>
+      <Show when={duration()}>{(value) => <TruncatedText class={HEADER_METRIC} text={value()} />}</Show>
       <StatusVisual status={status()} form="dot" />
     </>
   )

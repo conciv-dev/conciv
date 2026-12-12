@@ -12,10 +12,10 @@ const RECORD = /^(.+?):(\d+):(.*)$/
 const MATCH_LINE = 'leading-trace-gutter'
 const FILE_ROW = 'flex items-baseline gap-2 min-w-0'
 const FILE_PATH = `min-w-0 truncate text-xs ${MATCH_LINE} font-mono color-base`
-const FILE_COUNT = `flex-none text-xs leading-none font-mono color-faint`
+const FILE_COUNT = 'flex-none text-xs leading-none font-mono color-faint'
 const MATCH_ROW = 'flex items-start gap-2 min-w-0'
 const LINE_NUMBER = `flex-none w-8 text-end tabular-nums text-xs ${MATCH_LINE} font-mono color-faint`
-const SNIPPET = `min-w-0 flex-1 overflow-hidden ${MATCH_LINE} [--diffs-line-height:1.125rem] [mask-image:linear-gradient(to_right,black_calc(100%_-_1.25rem),transparent)] [--diffs-overflow-override:clip]`
+const SNIPPET = `min-w-0 flex-1 overflow-hidden ${MATCH_LINE} [--diffs-line-height:var(--chat-trace-gutter)] [mask-image:linear-gradient(to_right,black_calc(100%_-_1.25rem),transparent)] [--diffs-overflow-override:clip]`
 const GROUPS = 'flex flex-col min-w-0'
 
 export function parseSearchMatches(text: string): SearchMatch[] {

@@ -58,7 +58,7 @@ function ListCard(props: {
       <div class="flex flex-col gap-3 min-w-0">
         <ChipCloud tools={tools()} />
         <Show when={tools().length === 0}>
-          <span class="text-xs color-faint leading-normal">no APIs returned</span>
+          <span class={QUIET_TEXT}>no APIs returned</span>
         </Show>
       </div>
     </ToolCard>
@@ -81,7 +81,7 @@ function ShellCard(props: {part: ToolCardProps['part']; result: ToolCardProps['r
   return (
     <ToolCard Icon={Icon} title="Capability catalog" part={props.part} result={props.result}>
       <Show when={props.result} fallback={<p class={QUIET_TEXT}>waiting for the catalog</p>}>
-        <span class="text-xs color-faint leading-normal">no APIs returned</span>
+        <span class={QUIET_TEXT}>no APIs returned</span>
       </Show>
     </ToolCard>
   )

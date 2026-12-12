@@ -12,6 +12,7 @@ import {
   CodeBlockHeader,
   CodeBlockTitle,
   ErrorBlock,
+  QUIET_TEXT,
   ToolCard,
 } from '@conciv/ui-kit-chat/tools'
 
@@ -59,10 +60,7 @@ function Body(): JSX.Element {
   const text = () => outputText(bash.output().stdout, bash.output().stderr)
   return (
     <Show when={bash.outcome() === undefined} fallback={<StoppedBody />}>
-      <Show
-        when={bash.hasOutput() && text()}
-        fallback={<span class="text-xs color-faint leading-normal font-mono">no output</span>}
-      >
+      <Show when={bash.hasOutput() && text()} fallback={<span class={`${QUIET_TEXT} font-mono`}>no output</span>}>
         {(value) => (
           <CodeBlock
             size="xs"
