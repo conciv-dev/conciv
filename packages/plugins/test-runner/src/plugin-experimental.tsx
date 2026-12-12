@@ -53,7 +53,7 @@ const SUMMARY =
   'w-full py-1 flex gap-1.5 items-center text-start text-xs color-muted cursor-pointer select-none trans-colors motion-reduce:transition-none hover:color-base focus-ring list-none [&::-webkit-details-marker]:hidden'
 const CHEVRON =
   'color-faint flex shrink-0 transition-transform duration-120 ease-out motion-reduce:transition-none -rotate-90'
-const WRAPPED_MONO = 'leading-normal font-mono whitespace-pre-wrap break-anywhere'
+const WRAPPED_MONO = `leading-normal ${MESSAGE_TEXT}`
 const FAILURE_MESSAGE = `color-error ${WRAPPED_MONO}`
 const FAILURE_STACK = `color-base ${WRAPPED_MONO} px-1.5 py-1 bg-sunken max-h-80 overflow-auto`
 const LEVEL = {
