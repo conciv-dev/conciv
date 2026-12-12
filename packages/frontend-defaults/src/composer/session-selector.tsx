@@ -34,6 +34,7 @@ import {useAnnounce, useAppData} from '../app/context.js'
 import {useHarnesses} from '../data/harness-meta.js'
 import {createResumeCopy} from './resume-copy.js'
 import {SessionPreview} from './session-preview.js'
+import {SKELETON_FILL} from '../shell/skeleton-classes.js'
 
 const ACT =
   'inline-flex items-center justify-center size-7 shrink-0 border-0 rounded-md bg-transparent color-muted cursor-pointer hover:bg-active hover:color-base aria-disabled:opacity-50 aria-disabled:cursor-not-allowed'
@@ -44,7 +45,7 @@ const SEARCHING_LABEL = 'Searching sessions'
 
 const PAGE_SIZE = 30
 
-const SKEL = 'h-8 rounded-md skel-bg anim-skel'
+const SKEL = `h-8 rounded-md ${SKELETON_FILL} anim-skel`
 
 const SEARCH_WAIT_MS = 250
 const PREVIEW_WAIT_MS = 600
