@@ -226,6 +226,10 @@ export function RichTextField(props: {
   const dismissMenu = (char: string): void => {
     if (editorView) dismissTrigger(editorView, suggestions, char)
   }
+  const openTriggerChars = (state: EditorState): string[] =>
+    suggestions.flatMap((suggestion) =>
+      suggestion.char && suggestion.pluginKey?.getState(state)?.active === true ? [suggestion.char] : [],
+    )
 
   onMount(() => {
     if (!host) return
@@ -291,7 +295,9 @@ export function RichTextField(props: {
       const value = props.value
       if (value === projectDocument(editor.state.doc)) return
       input.forget()
+      const openBefore = openTriggerChars(editor.state)
       applyExternalValue(editor, value)
+      for (const char of openTriggerChars(editor.state)) if (!openBefore.includes(char)) dismissMenu(char)
     })
 
     createEffect(() => {
