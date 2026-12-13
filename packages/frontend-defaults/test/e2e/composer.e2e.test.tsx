@@ -363,7 +363,7 @@ describe('the mention list', () => {
     await mountShell({engine, initialEntries: [`/quick?panes=${JSON.stringify(['ses_typing', 'ses_open'])}&focus=0`]})
 
     const pane = await screen.findByRole('region', {name: 'Session: Typing here'})
-    await user.type(within(pane).getByRole('textbox', {name: 'Message the conciv agent'}), '@')
+    await user.type(await within(pane).findByRole('textbox', {name: 'Message the conciv agent'}), '@')
     const context = await screen.findByRole('listbox', {name: 'Context'})
     expect(await within(context).findByRole('option', {name: 'Newer elsewhere'})).toBeVisible()
     const sessions = within(context).getAllByRole('option', {name: /^(Open beside|Newer elsewhere|Typing here)$/})
@@ -620,7 +620,7 @@ describe('a deleted session with a draft', () => {
     })
 
     const pane = await screen.findByRole('region', {name: 'Session: Doomed work'})
-    await user.type(within(pane).getByRole('textbox', {name: 'Message the conciv agent'}), 'Keep this thought')
+    await user.type(await within(pane).findByRole('textbox', {name: 'Message the conciv agent'}), 'Keep this thought')
     const clipboard = new DataTransfer()
     clipboard.items.add(new File(['Buy milk'], 'notes.txt', {type: 'text/plain'}))
     await user.paste(clipboard)
@@ -834,7 +834,7 @@ describe('the composer actions menu', () => {
     await user.click(await screen.findByRole('menuitem', {name: 'Start a new session'}))
     expect(await screen.findByText('Started a new session')).toBeVisible()
     expect(screen.queryByRole('article', {name: 'You: First task'})).not.toBeInTheDocument()
-    expect(screen.getByText('Ask a question…')).toBeVisible()
+    expect(await screen.findByText('Ask a question…')).toBeVisible()
 
     await user.click(screen.getByRole('button', {name: /^Model: /}))
     expect(await screen.findByRole('option', {name: /^Sonnet 5\.5/})).toBeVisible()
