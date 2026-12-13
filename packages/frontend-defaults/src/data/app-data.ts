@@ -1,3 +1,4 @@
+import {onCleanup} from 'solid-js'
 import {useLog} from '@conciv/frontend-plugin-api/host'
 import type {Log} from 'evlog'
 import {z} from 'zod'
@@ -96,7 +97,6 @@ export type AppData = {
   forgetLocalDrafts: () => Promise<void>
   lockedOut: () => boolean
   log: Log
-  dispose: () => void
 }
 
 export function makeAppData(
@@ -131,6 +131,7 @@ export function makeAppData(
         statuses.includes(save.status) && DraftSessionSchema.safeParse(save.variables).data?.sessionId === sessionId,
     )
   const reading = new AbortController()
+  onCleanup(() => reading.abort())
   queryClient.setMutationDefaults<unknown, Error, DraftSave>(utils.drafts.set.mutationKey(), {
     retry: retriableDraftSave,
     gcTime: Infinity,
@@ -272,9 +273,12 @@ export function makeAppData(
       (data) => withoutSessionInPages(data, sessionId),
     )
   }
-  const stopFollowingSessions = followEngineSessions({
+  followEngineSessions({
     client,
+    utils,
+    queryClient,
     server,
+    log,
     forget: forgetDeletedSession,
     refreshSearch: () => void queryClient.invalidateQueries({queryKey: utils.sessions.search.key()}),
   })
@@ -295,9 +299,5 @@ export function makeAppData(
     lockedOut,
     log,
     sessionDeleted: (sessionId) => queryClient.getQueryData(sessionKey(sessionId))?.hidden === true,
-    dispose: () => {
-      reading.abort()
-      stopFollowingSessions()
-    },
   }
 }
