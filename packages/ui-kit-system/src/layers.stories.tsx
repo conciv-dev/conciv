@@ -29,10 +29,9 @@ function hitsAtCentreWithPointerEvents(element: HTMLElement): boolean {
   sheet.replaceSync(
     '[data-scope="tooltip"][data-part="positioner"], [data-scope="tooltip"][data-part="positioner"] * { pointer-events: auto !important; }',
   )
-  const previous = document.adoptedStyleSheets
-  document.adoptedStyleSheets = [...previous, sheet]
+  document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet]
   const hit = hitsAtCentre(element)
-  document.adoptedStyleSheets = previous
+  document.adoptedStyleSheets = document.adoptedStyleSheets.filter((adopted) => adopted !== sheet)
   return hit
 }
 
