@@ -48,10 +48,13 @@ function directionBetween(from: number, to: number): TravelDirection {
   return 0
 }
 
-export function swapIn(options: {element: HTMLElement; travel: SwapTravel}): void {
+export function swapIn(options: {element: HTMLElement; travel: SwapTravel}): Animation {
   const {element, travel} = options
   element.getAnimations().forEach((animation) => animation.cancel())
-  element.animate([hiddenSwap(travel, 'ahead'), SHOWN_SWAP], {duration: SWAP_DURATION, easing: readEaseOut(element)})
+  return element.animate([hiddenSwap(travel, 'ahead'), SHOWN_SWAP], {
+    duration: SWAP_DURATION,
+    easing: readEaseOut(element),
+  })
 }
 
 export function swapOut(options: {element: HTMLElement; travel: SwapTravel}): Animation {

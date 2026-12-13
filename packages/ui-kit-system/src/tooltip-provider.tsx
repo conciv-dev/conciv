@@ -291,7 +291,12 @@ function swapLayers(stage: Stage, entering: HTMLElement): void {
   const leaving = stage.parts.layers[leavingKey]
   if (leaving === undefined) endSwap()
   else swapOut({element: leaving, travel}).finished.then(endSwap, yieldToNewerSwap)
-  swapIn({element: entering, travel})
+  swapIn({element: entering, travel}).finished.then(() => settleStillGlide(stage), yieldToNewerSwap)
+}
+
+function settleStillGlide(stage: Stage): void {
+  const {positioner} = stage.parts
+  if (positioner !== null && positioner.getAnimations().length === 0) stage.machine.glide.settle()
 }
 
 function yieldToNewerSwap(): void {}
