@@ -60,22 +60,10 @@ export function TraceOutputBlock(props: {
   tone?: TraceOutputTone
   label?: string
   openLabel?: string
-  lines?: number
-  overflowLabel?: (hiddenLines: number) => string
   onOpen?: () => void
   writeText?: (text: string) => Promise<void>
 }): JSX.Element {
-  const [local] = splitProps(props, [
-    'children',
-    'text',
-    'tone',
-    'label',
-    'openLabel',
-    'lines',
-    'overflowLabel',
-    'onOpen',
-    'writeText',
-  ])
+  const [local] = splitProps(props, ['children', 'text', 'tone', 'label', 'openLabel', 'onOpen', 'writeText'])
   const tone = (): TraceOutputTone => local.tone ?? 'normal'
   const label = () => local.label ?? TONE_NAME[tone()]
   const openAction = (): JSX.Element => (
@@ -93,14 +81,7 @@ export function TraceOutputBlock(props: {
     </Show>
   )
   return (
-    <CodeBlock
-      label={label()}
-      text={local.text}
-      lines={local.lines}
-      overflowLabel={local.overflowLabel}
-      maxHeight="result"
-      tone={tone()}
-    >
+    <CodeBlock label={label()} text={local.text} maxHeight="result" tone={tone()}>
       <CodeBlockHeader>
         <CodeBlockTitle>{label()}</CodeBlockTitle>
         <CodeBlockActions>
