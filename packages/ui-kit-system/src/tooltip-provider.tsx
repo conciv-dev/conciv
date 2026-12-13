@@ -140,11 +140,15 @@ function readBoxSize(element: HTMLElement | null): BoxSize | undefined {
   return Number.isFinite(width) && Number.isFinite(height) ? {width, height} : undefined
 }
 
-function glideBoxSize(box: HTMLElement, {from, entering}: {from: BoxSize; entering: HTMLElement}): void {
+function stopSizeGlide(box: HTMLElement | null): void {
   box
-    .getAnimations()
+    ?.getAnimations()
     .filter((animation) => animation.id === TOOLTIP_SIZE_GLIDE)
     .forEach((animation) => animation.cancel())
+}
+
+function glideBoxSize(box: HTMLElement, {from, entering}: {from: BoxSize; entering: HTMLElement}): void {
+  stopSizeGlide(box)
   const to = readBoxSize(entering)
   if (!to) return
   box.animate(
@@ -305,6 +309,7 @@ function placeLayer(
 ): void {
   const {layer, glide, previous} = change
   layer.element.toggleAttribute('data-leaving', glide?.leavingKey === layer.key)
+  if (glide === null) stopSizeGlide(stage.parts.box)
   if (previous !== undefined) swapWhenReentered(stage, layer)
 }
 
