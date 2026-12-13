@@ -20,6 +20,7 @@ import {
 } from 'solid-js'
 import {Portal} from 'solid-js/web'
 import {CapText} from './cap-text.js'
+import {LayerAreaContext} from './layer-portal.js'
 import {nativeFocusPart, type FocusArgument} from './native-focus.js'
 import type {TooltipApi, TooltipMember, TooltipRootProps, ZagTriggerProps} from './tooltip-machine.js'
 import {TooltipProvider, useTooltipProvider, type TooltipProviderValue} from './tooltip-provider.js'
@@ -144,11 +145,12 @@ function cameFromHiddenElement(event: FocusArgument): boolean {
 function Content(props: ComponentProps<typeof Ark.Content>): JSX.Element {
   const [local, rest] = splitProps(props, ['class', 'children'])
   const member = useMember()
+  const area = useContext(LayerAreaContext)
   return (
     <Show when={member.provider.layer(member.key)}>
       {(mount) => (
         <Portal mount={mount()}>
-          <ark.div {...rest} class={cx(CONTENT_ROW, local.class)}>
+          <ark.div {...area?.()} {...rest} class={cx(CONTENT_ROW, local.class)}>
             <CapText>{local.children}</CapText>
           </ark.div>
         </Portal>
