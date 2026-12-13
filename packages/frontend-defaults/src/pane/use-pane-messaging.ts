@@ -6,7 +6,6 @@ import type {QueuedMessage, SendContent} from '@conciv/types/chat-message-types'
 import type {UiAnswerValue} from '@conciv/types/ui-types'
 import {useLiveSessions} from '../app/context.js'
 import {useEngine} from '../app/engine-provider.js'
-import {useSessions} from '../app/sessions-provider.js'
 import type {EngineNotices} from '../shell/notice-context.js'
 import {checkSend, checkSendState, type SendState, type SendVerdict} from './send-checks.js'
 import {SESSION_DELETED_MESSAGE, sessionDeleted} from './run-error-row.js'
@@ -85,7 +84,6 @@ type PaneMessaging = {
 
 export function usePaneMessaging(deps: PaneMessagingDeps): PaneMessaging {
   const {utils} = useEngine()
-  const sessions = useSessions()
   const uiReply = useMutation(() =>
     utils.chat.uiReply.mutationOptions({
       onError: () =>
@@ -98,13 +96,12 @@ export function usePaneMessaging(deps: PaneMessagingDeps): PaneMessaging {
   const compact = useMutation(() =>
     utils.sessions.compact.mutationOptions({
       onMutate: (): CompactContext => ({resolving: runError()}),
-      onError: (error) =>
+      onSuccess: () => void deps.refetchMarkers(),
+      onError: (error) => {
+        void deps.refetchMarkers()
         notifyUnlessOffline(deps.reachability.sustainedOffline(), () =>
           deps.notices.notify(compactFailureMessage(error)),
-        ),
-      onSettled: () => {
-        void sessions.invalidateSession(deps.sessionId)
-        void deps.refetchMarkers()
+        )
       },
     }),
   )

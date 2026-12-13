@@ -1,6 +1,7 @@
 import {useLog} from '@conciv/frontend-plugin-api/host'
+import {useMutation} from '@conciv/client'
 import {useNotices} from '../shell/notice-context.js'
-import {useSessions} from './sessions-provider.js'
+import {useEngine} from './engine-provider.js'
 
 const START_FAILED = 'Could not start a new session. Check that the engine is running, then try again.'
 
@@ -14,11 +15,8 @@ export function useStartFailed(): (error: unknown) => void {
 }
 
 export function useStartSession(): () => Promise<{sessionId: string}> {
-  const sessions = useSessions()
+  const {utils} = useEngine()
   const startFailed = useStartFailed()
-  return () =>
-    sessions.createSession().catch((error: unknown) => {
-      startFailed(error)
-      throw error
-    })
+  const create = useMutation(() => utils.sessions.create.mutationOptions({onError: startFailed}))
+  return () => create.mutateAsync(undefined)
 }

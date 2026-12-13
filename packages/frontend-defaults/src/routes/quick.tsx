@@ -10,7 +10,7 @@ export const Route = createFileRoute('/quick')({
   beforeLoad: async (input) => {
     if (!input.context.conciv.settings.quickTerminal.enabled) throw redirect({state: SYSTEM_MOVE, to: '/'})
     await ensureLoggedIn(input)
-    if (input.search.panes.some((id) => !input.context.conciv.sessions.sessionDeleted(id))) return
+    if (input.search.panes.some((id) => !input.context.conciv.sessions.deleted(id))) return
     const sessionId = await newestSessionId(input.context.conciv.queryClient, input.context.conciv.rpc.utils)
     throw redirect({state: SYSTEM_MOVE, to: '/quick', search: (prev) => ({...prev, panes: [sessionId], focus: 0})})
   },

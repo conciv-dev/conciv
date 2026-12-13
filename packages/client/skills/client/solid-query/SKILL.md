@@ -67,7 +67,7 @@ Polling: `refetchInterval` accepts a function or `false`: gate it on visibility/
 
 ## Invalidation
 
-Use the app helper (`useSessions().invalidateSession(sessionId)` when one session changed, `useSessions().invalidateSessions()` only to refresh them all; `packages/frontend-defaults/src/app/sessions-provider.tsx:78-79,123`) or `queryClient.invalidateQueries({queryKey: utils.<x>.<y>.key()})` in mutation `onSuccess`. If you wrote a mutation and invalidated nothing, say why in the diff or it is a review finding.
+A session mutation's cache follow-up is already a mutation default in the sessions provider (`queryClient.setMutationDefaults(utils.sessions.<procedure>.mutationKey(), {onSettled})`, `packages/frontend-defaults/src/app/sessions-provider.tsx`); never set `onSettled` on a session mutation, it would replace that default. Outside a mutation, use `useSessions().refresh(sessionId)` when one session changed and `useSessions().refresh()` only to refresh them all. Other mutations invalidate with `queryClient.invalidateQueries({queryKey: utils.<x>.<y>.key()})` in `onSuccess`. If you wrote a mutation and invalidated nothing, say why in the diff or it is a review finding.
 
 ## Red flags: stop and fix
 

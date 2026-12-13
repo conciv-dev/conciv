@@ -45,7 +45,7 @@ export function usePaneDrafts(): PaneDrafts {
   return {
     ...useDrafts(),
     lockedOut: useEngine().locked,
-    sessionDeleted: useSessions().sessionDeleted,
+    sessionDeleted: useSessions().deleted,
     log: useLog(),
   }
 }

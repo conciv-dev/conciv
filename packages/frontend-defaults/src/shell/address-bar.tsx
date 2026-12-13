@@ -34,7 +34,6 @@ import {TitleBar, useTitleBar} from './title-bar/title-bar.js'
 import {SiteCard} from './title-bar/site-card.js'
 import {POWER1_OUT, POWER3_IN_OUT, POWER3_OUT} from '../lib/easing.js'
 import {useEngine} from '../app/engine-provider.js'
-import {useSessions} from '../app/sessions-provider.js'
 
 const ROOT = 'flex flex-1 min-w-0 h-full'
 const ADDRESS_FRAME = 'relative flex flex-1 items-center gap-1 min-w-0 h-full ps-1 pe-1.5 rounded-xl trans-chip'
@@ -196,7 +195,6 @@ function useSession(sessionId: () => string): {
   save: (name: string) => void
 } {
   const {utils} = useEngine()
-  const sessions = useSessions()
   const announce = useAnnounce()
   const harnesses = useHarnesses()
   const session = useQuery(() => utils.sessions.get.queryOptions({input: {sessionId: sessionId()}}))
@@ -204,7 +202,6 @@ function useSession(sessionId: () => string): {
     utils.sessions.rename.mutationOptions({
       onSuccess: (result) => announce(`Renamed to ${result.title}`),
       onError: () => announce('Rename failed', true),
-      onSettled: (_result, _error, input) => sessions.invalidateSession(input.sessionId),
     }),
   )
   const ready = () => session.data !== undefined

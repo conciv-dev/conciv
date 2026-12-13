@@ -19,14 +19,14 @@ import type {ConcivTimings} from '../app/platform.js'
 import {createDateNow} from '@solid-primitives/date'
 import {createDebouncer} from '@tanstack/solid-pacer'
 import {useLocation, useNavigate, useRouteContext, useSearch} from '@tanstack/solid-router'
-import {keepPreviousData, useInfiniteQuery, useQuery} from '@conciv/client'
+import {keepPreviousData, useInfiniteQuery, useQuery, useQueryClient} from '@conciv/client'
 import {groupBy, isEqual, uniqBy} from 'es-toolkit'
 import Check from 'lucide-solid/icons/check'
 import ChevronDown from 'lucide-solid/icons/chevron-down'
 import Sparkles from 'lucide-solid/icons/sparkles'
 import Plus from 'lucide-solid/icons/plus'
 import X from 'lucide-solid/icons/x'
-import type {SessionHit, SessionMeta} from '@conciv/protocol'
+import {SessionMetaSchema, type SessionHit, type SessionMeta} from '@conciv/protocol'
 import type {HarnessListCursor} from '@conciv/types/harness-types'
 import {useAnnounce} from '../app/context.js'
 import {useHarnesses} from '../data/harness-meta.js'
@@ -156,6 +156,22 @@ function useSessionPages(search: () => string, allProjects: () => boolean) {
   return () => (search() === '' ? list : found)
 }
 
+function usePickerSessions() {
+  const {utils} = useEngine()
+  const queryClient = useQueryClient()
+  const sessions = useSessions()
+  return {
+    seed: (row: PickerSession) => {
+      queryClient.setQueryData(
+        utils.sessions.get.queryKey({input: {sessionId: row.id}}),
+        (cached) => cached ?? SessionMetaSchema.parse(row),
+      )
+      void sessions.refresh(row.id)
+    },
+    refreshAll: () => void sessions.refresh(),
+  }
+}
+
 export function SessionSelector(props: {
   activeId: () => string | null
   onActivate: (id: string) => void
@@ -163,7 +179,7 @@ export function SessionSelector(props: {
   triggerId?: string
 }): JSX.Element {
   const {utils} = useEngine()
-  const sessions = useSessions()
+  const sessions = usePickerSessions()
   const waits = useRouteContext({strict: false, select: (context) => readPickerWaits(context.timings)})
   const announce = useAnnounce()
   const routeSearch = useSearch({strict: false})
@@ -246,7 +262,7 @@ export function SessionSelector(props: {
     const elsewhere = readElsewhere(session)
     if (elsewhere !== null) return openElsewhere(id, elsewhere)
     const switching = id !== activeId()
-    if (session) void sessions.seedSession(session)
+    if (session) sessions.seed(session)
     props.onActivate(id)
     if (switching) announce(`Switched to ${session?.title ?? id}`)
   }
@@ -311,7 +327,7 @@ export function SessionSelector(props: {
       onHighlightChange={(details) => highlighted(details.highlightedValue)}
       closeOnSelect={readElsewhere(findSession(picker.highlighted)) === null}
       onOpenChange={(details) => {
-        if (details.open) sessions.invalidateSessions()
+        if (details.open) sessions.refreshAll()
         if (!details.open) dismissPreview()
       }}
       openOnClick

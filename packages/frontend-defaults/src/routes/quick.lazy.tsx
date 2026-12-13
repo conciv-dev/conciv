@@ -151,7 +151,7 @@ function QuickLayer(): JSX.Element {
   const paneIds = createMemo(
     on(
       () => search().panes,
-      () => search().panes.filter((sessionId) => !sessions.sessionDeleted(sessionId)),
+      () => search().panes.filter((sessionId) => !sessions.deleted(sessionId)),
     ),
   )
   const focusedIndex = () => Math.min(search().focus, Math.max(0, paneIds().length - 1))
@@ -167,7 +167,7 @@ function QuickLayer(): JSX.Element {
   const openPane = (sessionId: string): void => {
     const ids = [...paneIds(), sessionId]
     setSearch(ids, ids.length - 1)
-    void sessions.invalidateSession(sessionId)
+    void sessions.refresh(sessionId)
     resetPaneFlex(rowEl)
   }
 
@@ -175,7 +175,6 @@ function QuickLayer(): JSX.Element {
   const createFreshPane = useMutation(() =>
     utils.sessions.create.mutationOptions({
       scope: PANE_SESSIONS_SCOPE,
-      onSuccess: sessions.sessionCreated,
       onError: startFailed,
     }),
   )
@@ -185,12 +184,7 @@ function QuickLayer(): JSX.Element {
     createFreshPane.mutate(undefined, {onSuccess: ({sessionId}) => openPane(sessionId)})
   }
 
-  const deletePaneSession = useMutation(() =>
-    utils.sessions.delete.mutationOptions({
-      scope: PANE_SESSIONS_SCOPE,
-      onSettled: (_outcome, _error, input) => sessions.invalidateSession(input.sessionId),
-    }),
-  )
+  const deletePaneSession = useMutation(() => utils.sessions.delete.mutationOptions({scope: PANE_SESSIONS_SCOPE}))
 
   const closePane = (index: number) => {
     const ids = paneIds()

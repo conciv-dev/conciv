@@ -3,12 +3,11 @@ import {useMutation, useQuery} from '@conciv/client'
 import {HarnessModelSelector, type ModelMenu, type ModelSwitchTarget} from '@conciv/ui-kit-chat'
 import {useAnnounce, useLayers} from '../app/context.js'
 import {usePane} from '../app/pane-context.js'
-import {useRefetchSessionHarness, useSessionModels} from '../data/harness-meta.js'
+import {useSessionModels} from '../data/harness-meta.js'
 import {useNotices} from '../shell/notice-context.js'
 import {rpcErrorCode, SESSION_NOT_FOUND_MESSAGE} from '../shell/rpc-error-message.js'
 import type {HarnessMenuEntry} from '@conciv/types/chat-types'
 import {useEngine} from '../app/engine-provider.js'
-import {useSessions} from '../app/sessions-provider.js'
 
 type SessionModelPromptProps = {
   sessionId: string
@@ -51,29 +50,21 @@ function pendingOr<Variables, Value>(
 
 function useSessionChoices(sessionId: () => string, harnesses: () => readonly HarnessMenuEntry[]) {
   const {utils} = useEngine()
-  const sessions = useSessions()
   const notices = useNotices()
   const pane = usePane()
-  const refetchSessionHarness = useRefetchSessionHarness()
-  const setModel = useMutation(() =>
-    utils.sessions.model.mutationOptions({
-      onSettled: (_result, _error, input) => sessions.invalidateSession(input.sessionId),
-    }),
-  )
-  const setEffort = useMutation(() =>
-    utils.sessions.effort.mutationOptions({
-      onSettled: (_result, _error, input) => sessions.invalidateSession(input.sessionId),
-    }),
-  )
+  const setModel = useMutation(() => utils.sessions.model.mutationOptions())
+  const setEffort = useMutation(() => utils.sessions.effort.mutationOptions())
   const switchHarness = useMutation(() =>
     utils.sessions.switchHarness.mutationOptions({
-      onSuccess: async () => {
-        const [, refreshed] = await Promise.allSettled([refetchSessionHarness(sessionId()), pane.chat().refresh()])
-        if (refreshed.status === 'rejected')
-          notices.notify('Couldn’t refresh the conversation. Refresh it to see which harness wrote each reply.', {
-            tone: 'warn',
-          })
-      },
+      onSuccess: () =>
+        pane
+          .chat()
+          .refresh()
+          .catch(() =>
+            notices.notify('Couldn’t refresh the conversation. Refresh it to see which harness wrote each reply.', {
+              tone: 'warn',
+            }),
+          ),
       onError: (error: unknown, input) => {
         notices.notify(switchFailure(error, readSwitchNames(harnesses(), input)), {tone: 'warn'})
       },

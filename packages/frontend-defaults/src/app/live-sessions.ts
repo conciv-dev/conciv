@@ -124,7 +124,7 @@ export function makeLiveSessions(deps: LiveSessionsDeps): LiveSessions {
     const run = readRun(sessionId)
     if (lifecycle.runId === run.settled || !(lifecycle.runId === run.live || sentHere)) return
     setState('runs', sessionId, {live: null, settled: lifecycle.runId})
-    void sessions.invalidateSession(sessionId)
+    void sessions.refresh(sessionId)
     void deps.queryClient.invalidateQueries({queryKey: utils.markers.list.key({input: {sessionId}})})
     if (lifecycle.phase === 'completed') deps.announce('conciv replied.')
   }
@@ -184,7 +184,7 @@ export function makeLiveSessions(deps: LiveSessionsDeps): LiveSessions {
       }) ?? (() => {})
     onCleanup(() => {
       stopTrust()
-      if (untrack(session.runInProgress)) void sessions.invalidateSession(sessionId)
+      if (untrack(session.runInProgress)) void sessions.refresh(sessionId)
     })
     return session
   }

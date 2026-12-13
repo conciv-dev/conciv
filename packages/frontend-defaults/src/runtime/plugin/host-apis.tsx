@@ -22,7 +22,7 @@ import type {StandardSchemaV1} from '@standard-schema/spec'
 import {createORPCClient} from '@orpc/client'
 import {useMatch, useParams, useRouteContext, useRouter, useRouterState, useSearch} from '@tanstack/solid-router'
 import {formatForDisplay} from '@tanstack/solid-hotkeys'
-import {useQuery} from '@conciv/client'
+import {useMutation, useQuery} from '@conciv/client'
 import type {EngineClient} from '@conciv/client'
 import {writeClipboardText} from '@conciv/ui-kit-system'
 import type {ComposerContextValue} from '@conciv/ui-kit-chat'
@@ -67,7 +67,6 @@ import {quickSearchFor} from '../../lib/quick-search'
 import type {ComposerInputHandle} from '../../pane/composer-input-adapter'
 import {appendDraft, settleKeptSave, usePaneDrafts} from '../../pane/draft-storage'
 import {useEngine} from '../../app/engine-provider.js'
-import {useSessions} from '../../app/sessions-provider.js'
 import {engineOlderThanWidget, engineVersionQueryOptions} from '../../shell/engine-notice'
 import {useNotices} from '../../shell/notice-context'
 import type {NoticeTone} from '../../shell/notices'
@@ -479,9 +478,8 @@ export function createPluginAttachment(apis: HostApis) {
   const log = useLog()
   const widgetLog = useContext(WidgetLogContext)
   const host = usePluginHost()
-  const rpc = useRpc()
   const {utils} = useEngine()
-  const {invalidateSession} = useSessions()
+  const createDraftSession = useMutation(() => utils.sessions.create.mutationOptions())
   const paneDrafts = usePaneDrafts()
   const liveSessions = useLiveSessions()
   const {keepDraft} = liveSessions
@@ -686,9 +684,8 @@ export function createPluginAttachment(apis: HostApis) {
   }
 
   const openDraft = async (prompt: string) => {
-    const {sessionId} = await rpc.sessions.create(undefined)
+    const {sessionId} = await createDraftSession.mutateAsync(undefined)
     settleKeptSave(paneDrafts, keepDraft, sessionId, await appendDraft(paneDrafts, keepDraft, sessionId, prompt))
-    void invalidateSession(sessionId)
     await router.navigate({to: '/panel/$sessionId', params: {sessionId}})
   }
 

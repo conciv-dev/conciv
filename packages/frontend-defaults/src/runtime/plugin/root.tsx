@@ -145,12 +145,7 @@ export function PluginRoot(
       onCleanup(created.manager.on((message) => listeners.forEach((listener) => listener(message))))
       onCleanup(created.on((message) => experimentalListeners.forEach((listener) => listener(message))))
       onCleanup(created.onPluginListChange(() => pluginListListeners.forEach((listener) => listener())))
-      onCleanup(
-        created.onSessionsChanged(
-          (sessionId) =>
-            void (sessionId === undefined ? sessions.invalidateSessions() : sessions.invalidateSession(sessionId)),
-        ),
-      )
+      onCleanup(created.onSessionsChanged((sessionId) => void sessions.refresh(sessionId)))
       onCleanup(created.dispose)
 
       return created
