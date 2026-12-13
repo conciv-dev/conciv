@@ -242,24 +242,18 @@ export const SocketPageSchema = z.object({
 
 export type SocketPage = z.infer<typeof SocketPageSchema>
 
+const TabRowFieldsSchema = z.object({
+  tab: BrowserTabId,
+  project: z.string().optional(),
+  branch: z.string().optional(),
+  root: z.string(),
+  href: z.string(),
+  pageTitle: z.string(),
+})
+
 export const TabRowSchema = z.discriminatedUnion('state', [
-  z.object({
-    tab: BrowserTabId,
-    project: z.string().optional(),
-    branch: z.string().optional(),
-    root: z.string(),
-    href: z.string(),
-    pageTitle: z.string(),
-    state: z.literal('unauthorized'),
-    authorize: z.string(),
-  }),
-  z.object({
-    tab: BrowserTabId,
-    project: z.string().optional(),
-    branch: z.string().optional(),
-    root: z.string(),
-    href: z.string(),
-    pageTitle: z.string(),
+  TabRowFieldsSchema.extend({state: z.literal('unauthorized'), authorize: z.string()}),
+  TabRowFieldsSchema.extend({
     state: z.enum(['visible', 'hidden', 'closed']),
     session: z.object({
       id: SessionId,
