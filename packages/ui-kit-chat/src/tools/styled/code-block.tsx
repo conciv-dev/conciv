@@ -266,7 +266,7 @@ export function CodeBlockViewport(props: {headed?: boolean; live?: boolean; chil
     let scroller: HTMLDivElement | undefined
     let content: HTMLDivElement | undefined
     onMount(() => {
-      if (props.live === undefined || scroller === undefined || content === undefined) return
+      if (props.live !== true || scroller === undefined || content === undefined) return
       followNewestLine({scroller, content, live: () => props.live === true})
     })
     return (
