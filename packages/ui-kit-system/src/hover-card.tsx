@@ -32,7 +32,7 @@ const FADE_FROM = 0.2
 
 const Trigger = nativeFocusPart(Ark.Trigger, 'button')
 
-const {closed} = hoverCard.machine.states
+const {closed, open} = hoverCard.machine.states
 
 const agentHoverCard = {
   ...hoverCard,
@@ -48,6 +48,13 @@ const agentHoverCard = {
             {guard: 'openedByAgent', actions: ['setTriggerValue', 'invokeOnOpen']},
             ...[closed.on?.OPEN ?? []].flat(),
           ],
+        },
+      },
+      open: {
+        ...open,
+        on: {
+          ...open.on,
+          'TRIGGER_VALUE.SET': {target: 'open' as const, reenter: true, actions: ['setTriggerValue', 'reposition']},
         },
       },
     },
