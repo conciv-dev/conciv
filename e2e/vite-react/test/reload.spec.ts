@@ -171,7 +171,9 @@ test.describe('a draft in two browsers', () => {
     await expect(async () => {
       const freshPage = await browser.newPage()
       try {
+        const freshFailures = collectFailures(freshPage)
         await loginWidget(freshPage)
+        await expectWidgetBoots(freshPage, freshFailures)
         await expect(freshPage.getByRole('textbox', {name: 'Message the conciv agent'})).toHaveText(
           'the draft typed in the other browser',
           {timeout: 1000},
