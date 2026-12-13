@@ -3,6 +3,7 @@ import {
   createMemo,
   createSignal,
   For,
+  onCleanup,
   onMount,
   Show,
   splitProps,
@@ -46,9 +47,6 @@ type FormProps = JSX.HTMLAttributes<HTMLFormElement> & {
 }
 
 type ComposerState = {
-  attachments: Attachment[]
-  quote: string | null
-  items: DraftItem[]
   editing: boolean
   dictating: boolean
   sendingAttachments: boolean
@@ -135,7 +133,7 @@ async function addAdapterAttachment(
   adapter: AttachmentAdapter,
   file: File,
   upsert: (attachment: PendingAttachment) => void,
-): Promise<string | undefined> {
+): Promise<PendingAttachment | undefined> {
   let latest: PendingAttachment | undefined
   const update = (attachment: PendingAttachment) => {
     latest = attachment
@@ -147,7 +145,7 @@ async function addAdapterAttachment(
     if (latest) upsert(failedAttachment(latest, error))
     throw error
   }
-  return latest?.id
+  return latest
 }
 
 function requireAttachment(attachments: Attachment[], id: string): Attachment {
@@ -199,9 +197,6 @@ function Root(props: FormProps): JSX.Element {
   const composer = useComposer()
   const handlers = useComposerHandlers()
   const [state, setState] = createStore<ComposerState>({
-    attachments: [],
-    quote: null,
-    items: [],
     editing: false,
     dictating: false,
     sendingAttachments: false,
@@ -209,25 +204,45 @@ function Root(props: FormProps): JSX.Element {
   const [local, rest] = splitProps(props, ['onSubmit', 'attachmentAdapter', 'draftStorage', 'draftWriter', 'draftKey'])
   const sendFromUser = useSendFromUser()
   const removedIds = new Set<string>()
+  let disposed = false
+  onCleanup(() => {
+    disposed = true
+  })
   const attachmentAdapter = () => local.attachmentAdapter
-  const attachments = () => state.attachments
+  const updateDraft = (change: (current: ComposerDraft) => ComposerDraft) => {
+    if (!disposed) chat.updateDraft(change)
+  }
+  const attachments = () => chat.draft().attachments
+  const quote = () => chat.draft().quote
+  const items = () => chat.draft().items
   const deliversItems = () => handlers.onSend !== undefined
-  const staged = createMemo(() => state.attachments.length + (deliversItems() ? state.items.length : 0))
+  const staged = createMemo(() => attachments().length + (deliversItems() ? items().length : 0))
   const draftKey = () => local.draftKey ?? DEFAULT_DRAFT_KEY
+  const snapshotDraft = (): ComposerDraft => ({
+    draft: chat.draft().draft,
+    attachments: [...attachments()],
+    quote: quote(),
+    items: [...items()],
+  })
   const upsertAttachment = (attachment: PendingAttachment) => {
     if (removedIds.has(attachment.id)) return
-    setState('attachments', (current) => {
-      const index = current.findIndex((value) => value.id === attachment.id)
-      if (index < 0) return [...current, attachment]
-      return current.toSpliced(index, 1, attachment)
+    updateDraft((current) => {
+      const index = current.attachments.findIndex((value) => value.id === attachment.id)
+      if (index < 0) return {...current, attachments: [...current.attachments, attachment]}
+      return {...current, attachments: current.attachments.toSpliced(index, 1, attachment)}
     })
   }
   const addAttachment = async (file: File): Promise<string | null> => {
     const adapter = requireAttachmentAdapter(attachmentAdapter())
     assertAcceptedFile(file, adapter)
-    const id = await addAdapterAttachment(adapter, file, upsertAttachment)
-    if (id) removedIds.delete(id)
-    return id ?? null
+    const added = await addAdapterAttachment(adapter, file, upsertAttachment)
+    if (!added) return null
+    if (disposed) {
+      await removeAdapterAttachment(adapter, added).catch(() => {})
+      return null
+    }
+    removedIds.delete(added.id)
+    return added.id
   }
   const hasAttachment = (id: string): boolean => attachments().some((entry) => entry.id === id)
   const replaceAttachment = async (id: string, file: File): Promise<string | null> => {
@@ -240,26 +255,25 @@ function Root(props: FormProps): JSX.Element {
       if (index < 0) staged.push(attachment)
       if (index >= 0) staged.splice(index, 1, attachment)
     }
-    const added = await addAdapterAttachment(adapter, file, collect).catch(async (error: unknown) => {
+    const replacement = await addAdapterAttachment(adapter, file, collect).catch(async (error: unknown) => {
       const orphan = staged.at(-1)
       if (orphan) await removeAdapterAttachment(adapter, orphan).catch(() => {})
       throw error
     })
-    const replacement = staged.find((entry) => entry.id === added)
-    if (!added || !replacement) return null
-    const displaced = attachments().find((entry) => entry.id === id)
+    if (!replacement) return null
+    const displaced = disposed ? undefined : attachments().find((entry) => entry.id === id)
     if (!displaced) {
       await removeAdapterAttachment(adapter, replacement).catch(() => {})
       return null
     }
-    setState('attachments', (current) => {
-      const position = current.findIndex((entry) => entry.id === id)
+    updateDraft((current) => {
+      const position = current.attachments.findIndex((entry) => entry.id === id)
       if (position < 0) return current
-      return current.toSpliced(position, 1, replacement)
+      return {...current, attachments: current.attachments.toSpliced(position, 1, replacement)}
     })
     removedIds.add(id)
     await removeAdapterAttachment(adapter, displaced).catch(() => {})
-    return added
+    return replacement.id
   }
   const removeAttachment = async (id: string) => {
     const attachment = requireAttachment(attachments(), id)
@@ -270,54 +284,57 @@ function Root(props: FormProps): JSX.Element {
       removedIds.delete(id)
       throw error
     }
-    setState('attachments', (current) => current.filter((value) => value.id !== id))
+    updateDraft((current) => ({...current, attachments: current.attachments.filter((value) => value.id !== id)}))
   }
-  const snapshotDraft = (): ComposerDraft => ({
-    draft: chat.view.draft,
-    attachments: [...state.attachments],
-    quote: state.quote,
-    items: [...state.items],
-  })
-  const mergeStaged = (original: ComposerDraft) => {
-    setState('attachments', (current) => {
-      const currentIds = new Set(current.map((value) => value.id))
-      return [...current, ...original.attachments.filter((value) => !currentIds.has(value.id))]
-    })
-    setState('items', (current) => uniqBy([...current, ...original.items], (item) => item.key))
+  const mergeStaged = (current: ComposerDraft, original: ComposerDraft): ComposerDraft => {
+    const currentIds = new Set(current.attachments.map((value) => value.id))
+    return {
+      ...current,
+      attachments: [...current.attachments, ...original.attachments.filter((value) => !currentIds.has(value.id))],
+      items: uniqBy([...current.items, ...original.items], (item) => item.key),
+    }
   }
   const restoreDraft = (original: ComposerDraft) => {
-    mergeStaged(original)
-    if (chat.view.draft !== '' || state.quote !== null) return
-    chat.setView('draft', original.draft)
-    setState({quote: original.quote})
+    updateDraft((current) => {
+      const merged = mergeStaged(current, original)
+      if (current.draft !== '' || current.quote !== null) return merged
+      return {...merged, draft: original.draft, quote: original.quote}
+    })
   }
   const putBackUnsentMessage = (original: ComposerDraft) => {
-    mergeStaged(original)
-    chat.setView('draft', [original.draft, chat.view.draft].filter((text) => text !== '').join('\n'))
-    setState('quote', (current) => current ?? original.quote)
+    updateDraft((current) => ({
+      ...mergeStaged(current, original),
+      draft: [original.draft, current.draft].filter((value) => value !== '').join('\n'),
+      quote: current.quote ?? original.quote,
+    }))
   }
   const clearSent = (sent: ComposerDraft) => {
-    chat.setView('draft', '')
-    setState({attachments: [], quote: null})
-    setState('items', (current) => differenceWith(current, sent.items, isEqual))
+    updateDraft((current) => ({
+      draft: '',
+      attachments: [],
+      quote: null,
+      items: differenceWith(current.items, sent.items, isEqual),
+    }))
   }
   const clearDraft = () => clearSent(snapshotDraft())
   const addItem = (item: DraftItem) => {
-    if (state.items.some((value) => value.key === item.key)) return
-    setState('items', (current) => [...current, item])
+    updateDraft((current) =>
+      current.items.some((value) => value.key === item.key) ? current : {...current, items: [...current.items, item]},
+    )
   }
   const removeItem = (key: string) => {
-    setState('items', (current) => current.filter((value) => value.key !== key))
+    updateDraft((current) => ({...current, items: current.items.filter((value) => value.key !== key)}))
   }
   const updateItem = (key: string, value: DraftItem['value']) => {
-    setState('items', (current) => current.map((item) => (item.key === key ? {key, value} : item)))
+    updateDraft((current) => ({
+      ...current,
+      items: current.items.map((item) => (item.key === key ? {key, value} : item)),
+    }))
   }
   onMount(() => {
     const storage = local.draftStorage
     const restored = storage ? readComposerDraft(storage, draftKey()) : null
-    if (!restored) return
-    chat.setView('draft', restored.draft)
-    setState({attachments: restored.attachments, quote: restored.quote, items: restored.items})
+    if (restored) updateDraft(() => restored)
   })
   const flushDraft = useComposerDraftPersistence({
     storage: () => local.draftStorage,
@@ -326,7 +343,7 @@ function Root(props: FormProps): JSX.Element {
     draft: snapshotDraft,
   })
   const markSendFailed = (error: unknown) => {
-    setState('attachments', (current) => restoredAttachments(current, error))
+    updateDraft((current) => ({...current, attachments: restoredAttachments(current.attachments, error)}))
   }
   const completedContent = async (
     original: ComposerDraft,
@@ -386,9 +403,9 @@ function Root(props: FormProps): JSX.Element {
         snapshotDraft,
         restoreDraft,
         clearDraft,
-        quote: () => state.quote,
-        setQuote: (value) => setState('quote', value),
-        items: () => state.items,
+        quote,
+        setQuote: (value) => updateDraft((current) => ({...current, quote: value})),
+        items,
         staged,
         addItem,
         removeItem,
