@@ -12,7 +12,7 @@ type Notice = {readonly description: string; readonly text: string; readonly met
 
 const CHAT: Caller = {origin: 'chat', client: null, clientSession: null, browserTabId: null}
 
-function readOwner(recovery: Recovery): Caller {
+export function readOwner(recovery: Recovery): Caller {
   return (recovery.kind === 'codemode' || recovery.kind === 'page-queue') && recovery.caller !== undefined
     ? recovery.caller
     : CHAT

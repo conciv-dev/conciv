@@ -20,7 +20,7 @@ import type {BrowserTabId} from '@conciv/protocol/schema/browser-tab'
 import type {CodeModeProgram} from '@conciv/types/chat-event-types'
 import type {Maker} from '@conciv/protocol/schema/identifier'
 import * as Job from '@conciv/backend-app-api/core/job'
-import {deliver, ownedBy} from '@conciv/backend-app-api/core/job/deliver'
+import {deliver, ownedBy, readOwner} from '@conciv/backend-app-api/core/job/deliver'
 import type {Caller} from '@conciv/protocol/schema/tool'
 import {
   isProgramEventName,
@@ -230,7 +230,9 @@ export const waitSessionJobs = Effect.fn('CodeModeJob.waitSession')(function* (
   const jobs = yield* Job.Service
   const owned = (yield* jobs.pendingBackground).flatMap((row) =>
     (row.recovery.kind === 'codemode' || row.recovery.kind === 'page-queue') &&
-    (sessionID === null || row.recovery.sessionID === sessionID) &&
+    (sessionID === null
+      ? readOwner(row.recovery).browserTabId === caller.browserTabId
+      : row.recovery.sessionID === sessionID) &&
     ownedBy(row.recovery, caller)
       ? [row.id]
       : [],
