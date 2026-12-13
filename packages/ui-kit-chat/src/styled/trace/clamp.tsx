@@ -6,7 +6,7 @@ import {FOCUS} from '../classes.js'
 
 export type TraceClampSize = 'default' | 'tall'
 
-export const CLAMP_LINES: Record<TraceClampSize, number> = {default: 11, tall: 17}
+const CLAMP_LINES: Record<TraceClampSize, number> = {default: 11, tall: 17}
 
 const MAX_HEIGHT: Record<TraceClampSize, string> = {
   default: 'max-h-[13rem]',
@@ -26,7 +26,7 @@ const FALLBACK_LINE_HEIGHT = 18
 
 type ClampMeasure = {viewportHeight: number; contentHeight: number; lineHeight: number}
 
-export type Clamp = {
+type Clamp = {
   expanded: Accessor<boolean>
   toggle: () => void
   hiddenLines: Accessor<number>
@@ -40,7 +40,7 @@ function measureLineHeight(element: Element): number {
   return Number.isFinite(parsed) && parsed > 0 ? parsed : FALLBACK_LINE_HEIGHT
 }
 
-export function createClamp(options: {lines: () => number | undefined; shownLines: () => number}): Clamp {
+function createClamp(options: {lines: () => number | undefined; shownLines: () => number}): Clamp {
   const [expanded, setExpanded] = createSignal(false)
   const [measured, setMeasured] = createStore<ClampMeasure>({
     viewportHeight: 0,
@@ -70,7 +70,7 @@ export function createClamp(options: {lines: () => number | undefined; shownLine
   }
 }
 
-export function ClampFade(props: {clamp: Clamp; live?: boolean}): JSX.Element {
+function ClampFade(props: {clamp: Clamp; live?: boolean}): JSX.Element {
   return (
     <>
       {props.clamp.overflowing() ? (

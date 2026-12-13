@@ -43,6 +43,7 @@ export const Complete: Story = {
     await userEvent.click(c.getByRole('button'))
     await waitFor(async () => expect(await codeText(canvasElement)).toContain('42 passed'), {timeout: 5000})
     await expect(within(c.getByRole('group', {name: 'Output'})).getByText('pnpm test')).toBeVisible()
+    await expect(c.getByRole('group', {name: 'Output'})).not.toHaveTextContent(/\d+ lines/)
   },
 }
 
@@ -97,5 +98,30 @@ export const AnsiOutput: Story = {
     await userEvent.click(c.getByRole('button'))
     await waitFor(async () => expect(await codeText(canvasElement)).toContain('passed'), {timeout: 5000})
     await waitFor(async () => expect(await codeText(canvasElement)).toContain('building'))
+  },
+}
+
+const LONG_STDOUT = Array.from({length: 60}, (_, index) => `line ${index + 1}`).join('\n')
+
+export const LongOutput: Story = {
+  render: () =>
+    frame(
+      <BashCard
+        part={part({command: 'seq 60', description: 'Print sixty lines'})}
+        result={result({stdout: LONG_STDOUT, exitCode: 0})}
+        ctx={INERT_TOOL_CTX}
+        addResult={INERT_ADD_RESULT}
+      />,
+    ),
+  play: async ({canvasElement}) => {
+    const c = within(canvasElement)
+    await userEvent.click(c.getByRole('button'))
+    await waitFor(async () => expect(await codeText(canvasElement)).toContain('line 60'), {timeout: 5000})
+    await expect(c.getByRole('group', {name: 'Output'})).toHaveTextContent('60 lines')
+    await expect(c.queryByRole('button', {name: /^\d+ more lines?$/})).not.toBeInTheDocument()
+    await expect(c.queryByRole('button', {name: 'Show less'})).not.toBeInTheDocument()
+    const viewport = c.getByRole('group', {name: 'Output code'})
+    await expect(viewport.scrollHeight).toBeGreaterThan(viewport.clientHeight)
+    await expect(viewport.scrollTop).toBe(0)
   },
 }
