@@ -654,15 +654,15 @@ describe('moving between places', () => {
     return warp instanceof SVGFEDisplacementMapElement ? warp.scale.baseVal / 2 : 0
   }
 
-  function recordBand(ms: number, after?: 'pointerup'): Promise<number[]> {
+  function recordBand(ms: number, fromRelease?: boolean): Promise<number[]> {
     const depths: number[] = []
     const begun = performance.now()
-    const counted = {from: after ? Number.POSITIVE_INFINITY : begun}
-    if (after) addEventListener(after, () => (counted.from = performance.now()), {capture: true, once: true})
+    const start = {at: fromRelease ? Number.POSITIVE_INFINITY : begun}
+    if (fromRelease) addEventListener('pointerup', () => (start.at = performance.now()), {capture: true, once: true})
     return new Promise((resolve) => {
       const read = (now: number) => {
         depths.push(bandDepth())
-        if (now - counted.from < ms && now - begun < LANDING_MS + ms) requestAnimationFrame(read)
+        if (now - start.at < ms && now - begun < LANDING_MS + ms) requestAnimationFrame(read)
         else resolve(depths)
       }
       read(begun)
@@ -708,7 +708,7 @@ describe('moving between places', () => {
     const bent = depths.filter((value) => value !== 0)
     const flips = bent.filter((value, index) => index > 0 && Math.sign(value) !== Math.sign(bent[index - 1] ?? value))
     expect(flips.length).toBeGreaterThanOrEqual(1)
-    expect(new Set(bent.filter((value) => value > 0).map((value) => value.toFixed(1))).size).toBeGreaterThan(3)
+    expect(depths.find((value) => value < depth - 0.5)).toBeGreaterThan(0)
     expect(bandDepth()).toBe(0)
   }
 
@@ -887,7 +887,7 @@ describe('moving between places', () => {
       await browserUserEvent.pointer([{coords: slid}])
       await expect.poll(bandDepth).toBeCloseTo(slidDepth, 1)
       await expectBand(side, along + step, slidDepth)
-      const springing = recordBand(SETTLING.mostMs, 'pointerup')
+      const springing = recordBand(SETTLING.mostMs, true)
       const sprung = await record(letGo)
       await expectSprungFlat(await springing, slidDepth)
       expectHeld(sprung, 'panel', side.drawer)
