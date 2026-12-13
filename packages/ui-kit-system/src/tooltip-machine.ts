@@ -109,7 +109,7 @@ export function createTooltipMachine(options: TooltipMachineOptions): TooltipMac
   createEventListener(
     () => core.environment().getWindow().matchMedia(REDUCED_MOTION_QUERY),
     'change',
-    (event) => stopGlideWhenReduced(machine, event),
+    (event) => stopMotionWhenReduced(machine, event),
   )
   return exposeMachine(machine)
 }
@@ -298,8 +298,8 @@ function readArming(machine: Machine): TooltipArming | null {
   return {element, delay, side: sideFromPlacement(placement)}
 }
 
-function stopGlideWhenReduced(machine: Machine, event: MediaQueryListEvent): void {
-  if (event.matches) machine.setState('glide', null)
+function stopMotionWhenReduced(machine: Machine, event: MediaQueryListEvent): void {
+  if (event.matches) machine.setState({glide: null, exiting: false})
 }
 
 function isOpening(machine: Machine): boolean {
