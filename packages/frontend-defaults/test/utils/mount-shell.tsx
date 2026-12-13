@@ -9,16 +9,7 @@ import type {ConcivSettingsInit} from '@conciv/types/config-types'
 import type {EngineConnectionTimings} from '@conciv/client'
 import type {Plugin, PluginOptions} from '@conciv/frontend-plugin-api'
 import type {Entry} from '@conciv/frontend-plugin-api/host'
-import {
-  ConcivApp,
-  createBrowserEngine,
-  createDraftStore,
-  freshId,
-  WIDGET_LAYER,
-  type DraftStore,
-  type Platform,
-  type PlatformEngine,
-} from '../../src/frontend-defaults.js'
+import {ConcivApp, createDraftStore, WIDGET_LAYER, type DraftStore, type Platform} from '../../src/frontend-defaults.js'
 
 const TIMINGS: NonNullable<Platform['timings']> = {
   engine: {offlineGraceMs: 10},
@@ -82,36 +73,32 @@ type MountShellOptions = {
   readonly initialEntries?: readonly string[]
   readonly settings?: ConcivSettingsInit
   readonly history?: RouterHistory
-  readonly navigation?: {readonly widget: string | undefined; readonly persist?: boolean}
+  readonly id?: string | null
   readonly browserTab?: BrowserTabId
   readonly drafts?: DraftStore
   readonly loginCode?: string
 }
 
-function shellBinding(options: MountShellOptions, browserTab: BrowserTabId) {
+function shellEngineSource(options: MountShellOptions): Pick<Platform, 'engine' | 'timings'> {
   if ('address' in options.engine) {
     const {address, timings} = options.engine
-    const browser = createBrowserEngine({
-      apiBase: address.apiBase,
-      browserTab,
-      tokenSource: () => Promise.resolve(address.token),
-      timings: {...TIMINGS.engine, ...timings},
-    })
-    onTestFinished(browser.dispose)
-    return {engine: browser.engine, connect: browser.connect}
+    return {
+      engine: {kind: 'address', apiBase: address.apiBase, tokenSource: () => Promise.resolve(address.token)},
+      timings: {...TIMINGS, engine: {...TIMINGS.engine, ...timings}},
+    }
   }
-  const bound: PlatformEngine = {kind: 'bound', apiBase: options.engine.apiBase, connection: options.engine.connection}
-  return {engine: () => bound, connect: undefined}
+  return {
+    engine: {kind: 'given', engine: {apiBase: options.engine.apiBase, connection: options.engine.connection}},
+    timings: TIMINGS,
+  }
 }
 
 function shellNavigation(options: MountShellOptions): Platform['navigation'] {
-  const navigation = options.navigation
-  if (navigation === undefined)
-    return {
-      history:
-        options.history ?? createMemoryHistory({initialEntries: [...(options.initialEntries ?? ['/panel?open=true'])]}),
-    }
-  return {widget: navigation.widget, persist: navigation.persist ?? true}
+  if (options.id !== undefined) return 'stored'
+  return {
+    history:
+      options.history ?? createMemoryHistory({initialEntries: [...(options.initialEntries ?? ['/panel?open=true'])]}),
+  }
 }
 
 function shellEntry(plugin: ShellPlugin): Entry {
@@ -119,18 +106,24 @@ function shellEntry(plugin: ShellPlugin): Entry {
   return {...declarations, id: plugin.id, windowEntry: setup && (async () => ({default: setup}))}
 }
 
+function seedBrowserTab(options: MountShellOptions): void {
+  if (typeof options.id !== 'string' || options.browserTab === undefined) return
+  const key = `conciv-tab-id:${options.id}`
+  onTestFinished(() => sessionStorage.removeItem(key))
+  sessionStorage.setItem(key, options.browserTab)
+}
+
 export async function mountShell(options: MountShellOptions): Promise<WidgetApi> {
   forgetPlace()
+  seedBrowserTab(options)
   const widget = Deferred.makeUnsafe<WidgetApi>()
   const plugins = options.plugins ?? []
   const builtins = plugins.filter((plugin) => plugin.builtin === true)
-  const browserTab = options.browserTab ?? freshId()
-  const binding = shellBinding(options, browserTab)
   const platform: Platform = {
-    engine: binding.engine,
-    connect: binding.connect,
+    ...shellEngineSource(options),
+    id: options.id ?? 'conciv',
+    tab: typeof options.id === 'string' ? 'claim' : 'fresh',
     navigation: shellNavigation(options),
-    browserTab,
     root: document,
     settings: options.settings,
     plugins: plugins
@@ -140,7 +133,6 @@ export async function mountShell(options: MountShellOptions): Promise<WidgetApi>
       entries: builtins.map(shellEntry),
       serverBuiltins: builtins.flatMap((plugin) => (plugin.server === true ? [plugin.id] : [])),
     },
-    timings: TIMINGS,
     draftStore: () => options.drafts ?? memoryDrafts(),
     loginCode: options.loginCode,
     widget,

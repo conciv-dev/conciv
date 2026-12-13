@@ -1,4 +1,5 @@
 import {createMemo, type Accessor} from 'solid-js'
+import {createStore} from 'solid-js/store'
 import {z} from 'zod'
 import {useFloatingPanel, type FloatingPanelAxis} from '@conciv/ui-kit-system'
 import {clamp} from 'es-toolkit'
@@ -22,6 +23,7 @@ const SHEET_KEY_STEP_LARGE = 64
 const HALF_PIXEL = 0.5
 
 export type Axis = FloatingPanelAxis
+export type LitBy = 'hover' | 'focus' | 'press'
 
 export function panelMinSize(rem: number): Size {
   return {width: PANEL_MIN.width * rem, height: PANEL_MIN.height * rem}
@@ -235,6 +237,12 @@ export function createPanelSize(options: {
     return triggers.filter((trigger) => trigger.moves).map((trigger) => trigger.axis)
   }, [])
 
+  const [lighting, setLighting] = createStore<Partial<Record<Axis, Partial<Record<LitBy, boolean>>>>>({})
+  const light = ({axis, by, on}: {axis: Axis; by: LitBy; on: boolean}): void =>
+    setLighting(axis, (kinds) => ({...kinds, [by]: on}))
+  const lit = (ruler: Axis): boolean =>
+    Object.entries(lighting).some(([axis, kinds]) => axis.includes(ruler) && Object.values(kinds).includes(true))
+
   function resizeByKey({axis, event}: {axis: Axis; event: KeyboardEvent}): void {
     if (!(axis === 'n' || axis === 's' || axis === 'e' || axis === 'w') || resizing()) return
     const keys = ARROWS[axis]
@@ -279,6 +287,8 @@ export function createPanelSize(options: {
     max,
     api,
     offered,
+    light,
+    lit,
     awayAxis,
     towardAxis,
     resizeByKey,

@@ -44,8 +44,7 @@
   },
   "scripts": {
     "build": "tsdown",
-    "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "vitest run"
+    "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
     "@unocss/preset-typography": "^66.13.0",
@@ -56,16 +55,12 @@
     "@types/node": "catalog:",
     "tsdown": "catalog:",
     "typescript": "catalog:",
-    "unocss": "catalog:",
-    "vitest": "catalog:"
+    "unocss": "catalog:"
   },
   "peerDependencies": {
     "unocss": "^66.7.2"
   },
   "engines": {
     "node": ">=22.19.0"
-  },
-  "conciv": {
-    "testBudget": 1
   }
 }

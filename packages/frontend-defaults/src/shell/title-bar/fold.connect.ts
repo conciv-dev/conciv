@@ -1,14 +1,15 @@
 import {contains, isLeftClick} from '@zag-js/dom-query'
 import type {normalizeProps} from '@zag-js/solid'
+import {prefersReducedMotion} from '@conciv/ui-kit-system'
 import {parts} from './fold.anatomy.js'
 import * as dom from './fold.dom.js'
 import type {FoldApi, FoldService} from './fold.types.js'
+import {TITLEBAR_FADE} from './title-bar-classes.js'
 
-const FOLD_MOTION = 'titlebar-fold-motion'
-const FADE = 'titlebar-fade'
-const FADED = 'titlebar-fade pointer-events-none'
+const FOLD_MOTION = '--fold 300ms var(--ease-expo)'
+const FADED = `${TITLEBAR_FADE} pointer-events-none`
 const FADED_AT = 0.5
-const LINE = 'titlebar-line'
+const LINE = '[&_*]:pointer-events-none'
 
 function connect(service: FoldService, normalize: typeof normalizeProps): FoldApi {
   const {context, prop, scope, send} = service
@@ -39,9 +40,8 @@ function connect(service: FoldService, normalize: typeof normalizeProps): FoldAp
       return normalize.element({
         ...parts.root.attrs,
         id: dom.getRootId(scope),
-        class: smooth ? FOLD_MOTION : undefined,
         'data-folded': folded ? '' : undefined,
-        style: {'--fold': String(fold)},
+        style: {'--fold': String(fold), transition: smooth && !prefersReducedMotion() ? FOLD_MOTION : undefined},
       })
     },
     getBarProps() {
@@ -77,7 +77,7 @@ function connect(service: FoldService, normalize: typeof normalizeProps): FoldAp
       return normalize.element({...parts.keep.attrs})
     },
     getFadeProps() {
-      return normalize.element({...parts.fade.attrs, class: fold >= FADED_AT ? FADED : FADE})
+      return normalize.element({...parts.fade.attrs, class: fold >= FADED_AT ? FADED : TITLEBAR_FADE})
     },
   }
 }

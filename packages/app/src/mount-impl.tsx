@@ -1,19 +1,14 @@
-import {untrack} from 'solid-js'
 import {render} from 'solid-js/web'
 import {makeEventListener} from '@solid-primitives/event-listener'
 import {createMemoryHistory} from '@tanstack/solid-router'
-import {Effect, type Deferred, type Scope} from 'effect'
+import type {Deferred} from 'effect'
 import type {WidgetApi} from '@conciv/protocol/widget'
-import type {BrowserTabId} from '@conciv/protocol/schema/browser-tab'
+import type {WidgetId} from '@conciv/protocol/schema/browser-tab'
 import {
   ConcivApp,
   WIDGET_LAYER,
-  claimBrowserTab,
-  createBrowserEngine,
-  freshId,
   openBrowserDraftStore,
-  readSessionStorage,
-  type ClaimedTab,
+  type EngineSource,
   type Platform,
 } from '@internal/frontend-defaults'
 import {OpaqueEngine} from '@internal/frontend-app-api'
@@ -143,64 +138,32 @@ function initialApiBase(init: ConcivInit): string | undefined {
   return apiBase
 }
 
-type MountEngine = Pick<Platform, 'engine' | 'connect'> & {readonly dispose: () => void}
-
-function givenEngine(ref: NonNullable<ConcivInit['engine']>): MountEngine {
-  const {apiBase, connection} = OpaqueEngine.toInternal(ref)
-  const bound: ReturnType<Platform['engine']> = {kind: 'bound', apiBase, connection}
-  return {engine: () => bound, dispose: () => undefined}
+function engineSource(init: ConcivInit): EngineSource {
+  if (init.engine === undefined) return {kind: 'address', apiBase: initialApiBase(init), tokenSource: init.engineToken}
+  const {apiBase, connection} = OpaqueEngine.toInternal(init.engine)
+  return {kind: 'given', engine: {apiBase, connection}}
 }
 
-function mountEngine(init: ConcivInit, browserTab: BrowserTabId): MountEngine {
-  if (init.engine !== undefined) return givenEngine(init.engine)
-  return createBrowserEngine({
-    apiBase: initialApiBase(init),
-    browserTab,
-    tokenSource: init.engineToken,
-    timings: init.timings?.engine,
-  })
-}
-
-function tabStorage(): Storage | undefined {
-  try {
-    return readSessionStorage()
-  } catch (error) {
-    reportError(error)
-    return undefined
-  }
-}
-
-export function claimWidgetTab(widget: string | undefined): Effect.Effect<ClaimedTab | undefined, never, Scope.Scope> {
-  if (widget === undefined) return Effect.succeed(undefined)
-  return claimBrowserTab({
-    widget,
-    storage: tabStorage(),
-    locks: typeof navigator === 'undefined' ? undefined : navigator.locks,
-  })
-}
+export type WidgetName = {readonly id: WidgetId; readonly named: boolean}
 
 export function mountImpl(
   init: ConcivInit,
+  name: WidgetName,
   el: HTMLElement,
   widget: Deferred.Deferred<WidgetApi>,
-  claimed: ClaimedTab | undefined,
 ): () => void {
-  const hostRouter = window.__TSR_ROUTER__
   const settings = init.settings ?? metaSettings()
-  const browserTab = claimed?.tab ?? freshId()
-  const engine = mountEngine(init, browserTab)
+  const engine = engineSource(init)
   const host = document.createElement('div')
   host.setAttribute('data-conciv-root', '')
   el.appendChild(host)
   const shadow = createShadowRoot(host, settings.surface === 'dock' ? 'dock' : 'page')
-  const servers = untrack(engine.engine).kind === 'servers'
+  const servers = engine.kind === 'address' && engine.apiBase === undefined
   const platform: Platform = {
-    engine: engine.engine,
-    connect: engine.connect,
-    navigation: servers
-      ? {history: createMemoryHistory({initialEntries: [connectPath(settings)]})}
-      : {widget: init.id, persist: claimed?.persist === true},
-    browserTab,
+    engine,
+    id: name.id,
+    tab: name.named ? 'claim' : 'fresh',
+    navigation: servers ? {history: createMemoryHistory({initialEntries: [connectPath(settings)]})} : 'stored',
     root: shadow.root,
     settings,
     plugins: init.plugins,
@@ -215,15 +178,12 @@ export function mountImpl(
   const container = document.createElement('div')
   shadow.root.appendChild(container)
   const disposeApp = render(() => <ConcivApp platform={platform} />, container)
-  window.__TSR_ROUTER__ = hostRouter
   return (): void => {
     shadow.dispose()
     try {
       disposeApp()
     } finally {
-      engine.dispose()
       host.remove()
-      window.__TSR_ROUTER__ = hostRouter
     }
   }
 }

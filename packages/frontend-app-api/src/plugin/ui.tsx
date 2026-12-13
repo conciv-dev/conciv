@@ -95,7 +95,7 @@ const MUTED_ICON = 'shrink-0 color-faint'
 const MENU_CONTENT = 'w-max max-w-viewport-inset'
 
 const COLLAPSIBLE_TRIGGER =
-  'text-chat-sm leading-inherit color-faint w-fit cursor-pointer focus-ring trans-color-bg hover:color-muted'
+  'text-sm leading-inherit color-faint w-fit cursor-pointer focus-ring trans-color-bg hover:color-muted'
 
 const subtitleTone = {
   default: '',
@@ -272,7 +272,7 @@ const publicUi: Ui = {
           <div class="flex min-w-0 flex-1 flex-col gap-1">
             <Dialog.Title>{props.title}</Dialog.Title>
             <Show when={props.description}>
-              <Dialog.Description class="text-chat-xs color-muted">{props.description}</Dialog.Description>
+              <Dialog.Description class="text-xs color-muted">{props.description}</Dialog.Description>
             </Show>
           </div>
           <Show when={props.closable !== false}>
@@ -329,7 +329,7 @@ const publicUi: Ui = {
       <span class="flex min-w-0 flex-col gap-0.5">
         <Switch.Label class={props.hideLabel ? 'sr-only' : ''}>{props.label}</Switch.Label>
         <Show when={props.description}>
-          <span class="text-chat-xs color-faint">{props.description}</span>
+          <span class="text-xs color-faint">{props.description}</span>
         </Show>
       </span>
       <Switch.Control>

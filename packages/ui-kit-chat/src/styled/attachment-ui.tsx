@@ -8,7 +8,7 @@ import {FOCUS_INSET} from './classes.js'
 import {CornerRemoveButton} from './corner-remove-button.js'
 
 const ROOT = 'group relative shrink-0 anim-presence-in'
-const TILE = 'size-14 overflow-hidden rounded-chat-md border border-base bg-hover cursor-default'
+const TILE = 'size-14 overflow-hidden rounded-sm border border-base bg-hover cursor-default'
 
 const IMAGE_TRIGGER = `size-full block !border-0 !cursor-zoom-in ${FOCUS_INSET}`
 

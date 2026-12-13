@@ -2,21 +2,12 @@ import {render} from '@solidjs/testing-library'
 import {onTestFinished} from 'vitest'
 import {Deferred, Effect} from 'effect'
 import type {WidgetApi} from '@conciv/protocol/widget'
-import type {BrowserTabId} from '@conciv/protocol/schema/browser-tab'
 import {createMemoryHistory} from '@tanstack/solid-router'
 import {z} from 'zod'
 import type {PluginOptions} from '@conciv/frontend-plugin-api'
 import type {FakeBundle, FakeEngine, FakeEngineOptions} from '@internal/test-utils'
 import type {ConcivSettingsInit} from '@conciv/types/config-types'
-import {
-  ConcivApp,
-  createBrowserEngine,
-  createDraftStore,
-  freshId,
-  WIDGET_LAYER,
-  type DraftStore,
-  type Platform,
-} from '@internal/frontend-defaults'
+import {ConcivApp, createDraftStore, WIDGET_LAYER, type DraftStore, type Platform} from '@internal/frontend-defaults'
 import {pluginIdAvailable} from '@internal/frontend-app-api/plugin/installed'
 import {engineToken, testEntry, useFakeEngine, type RealEngine, type TestPlugin} from './frontend-test-utils.js'
 import {testKitErrors} from '@conciv/errors'
@@ -64,25 +55,14 @@ function isBuiltin(plugin: TestPlugin): boolean {
   return plugin.builtin === true || !pluginIdAvailable(plugin.id, [])
 }
 
-function shellEngine(
-  engine: FakeEngine | RealEngine | undefined,
-  browserTab: BrowserTabId,
-): Pick<Platform, 'engine' | 'connect'> {
-  if (engine !== undefined && 'connection' in engine) {
-    const bound: ReturnType<Platform['engine']> = {
-      kind: 'bound',
-      apiBase: engine.apiBase,
-      connection: engine.connection,
-    }
-    return {engine: () => bound}
-  }
-  const browser = createBrowserEngine({
+function shellEngine(engine: FakeEngine | RealEngine | undefined): Platform['engine'] {
+  if (engine !== undefined && 'connection' in engine)
+    return {kind: 'given', engine: {apiBase: engine.apiBase, connection: engine.connection}}
+  return {
+    kind: 'address',
     apiBase: engine?.address.apiBase,
-    browserTab,
     tokenSource: engine === undefined ? undefined : engineToken(engine),
-  })
-  onTestFinished(browser.dispose)
-  return {engine: browser.engine, connect: browser.connect}
+  }
 }
 
 export async function renderTestApp(options: RenderTestAppOptions = {}): Promise<void> {
@@ -91,10 +71,10 @@ export async function renderTestApp(options: RenderTestAppOptions = {}): Promise
   const widget = Deferred.makeUnsafe<WidgetApi>()
   const plugins = options.plugins ?? []
   const builtins = plugins.filter(isBuiltin)
-  const browserTab = freshId()
   const platform: Platform = {
-    ...shellEngine(engine, browserTab),
-    browserTab,
+    engine: shellEngine(engine),
+    id: 'conciv',
+    tab: 'fresh',
     navigation: {history: createMemoryHistory({initialEntries: [...(options.initialEntries ?? [start])]})},
     root: document,
     settings: options.settings,

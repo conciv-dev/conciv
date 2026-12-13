@@ -63,7 +63,7 @@ export const Disabled: Story = {
 }
 
 const STACK = 'flex flex-col gap-5 w-120 max-w-full'
-const MARKER = 'font-chat-mono text-[0.625rem] color-faint -translate-x-1/2'
+const MARKER = 'font-mono text-[0.625rem] color-faint -translate-x-1/2'
 
 function SliderWithInput(props: {
   value: number

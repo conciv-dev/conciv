@@ -1,8 +1,16 @@
-import type {Skin} from './skin-contract.js'
-import {concivSkin} from './skin-conciv.js'
-import {terminalSkin} from './skin-terminal.js'
+export type Skin = {label: string; description: string}
 
-export const SKINS = {conciv: concivSkin, terminal: terminalSkin} as const
+export const SKINS = {
+  conciv: {
+    label: 'Conciv',
+    description: 'The default look: warm panels tinted toward the brand crimson, with a crimson accent.',
+  },
+  terminal: {
+    label: 'Terminal',
+    description:
+      'A monospace-forward look: warm paper on light, near-black on dark, phosphor-green accent, squared corners and flat elevation.',
+  },
+} satisfies Record<string, Skin>
 
 export type SkinName = keyof typeof SKINS
 

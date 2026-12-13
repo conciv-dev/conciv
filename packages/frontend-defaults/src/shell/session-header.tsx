@@ -18,6 +18,7 @@ import RefreshCw from 'lucide-solid/icons/refresh-cw'
 import {Show, Suspense, createEffect, createMemo, createUniqueId, on, onCleanup, type JSX} from 'solid-js'
 import {AddressBar} from './address-bar.js'
 import {SESSION_UNAVAILABLE, useCoreTitlebarItems} from './core-titlebar-items.js'
+import {TITLEBAR_BUTTON} from './title-bar/title-bar-classes.js'
 import {TitlebarItem} from '@conciv/frontend-plugin-api'
 import {usePluginHost} from '@internal/frontend-app-api/plugin/host'
 import type {StatusBarView} from '../pane/status-bar.js'
@@ -42,8 +43,8 @@ const sessionRoute = getRouteApi('/panel/_authed/$sessionId')
 const BAR_MOVABLE = 'touch-none cursor-grab active:cursor-grabbing'
 const LIGHTS = 'flex items-center gap-2'
 const LIGHT =
-  'relative before:content-empty before:absolute before:-inset-1.25 !size-3.5 shrink-0 !p-0 border-0 !rounded-chat-pill cursor-pointer focus-ring trans-color-bg hover:opacity-80'
-const ROW_BUTTON = 'titlebar-button'
+  'relative before:content-empty before:absolute before:-inset-1.25 !size-3.5 shrink-0 !p-0 border-0 !rounded-pill cursor-pointer focus-ring trans-color-bg hover:opacity-80'
+const ROW_BUTTON = TITLEBAR_BUTTON
 const ROW_ICON = 'icon-line block'
 const PRESSED = 'aria-expanded:bg-active aria-expanded:color-base'
 const CURRENT = 'aria-current:bg-active aria-current:color-base'
@@ -51,13 +52,13 @@ const RAIL_MENU_CONTENT = 'p-2 w-72 optical-inset-1.25 cursor-auto'
 const RAIL_MENU_CONTENT_STYLE = {
   background: 'var(--chat-canvas)',
   'border-color': 'var(--chat-border)',
-  'border-radius': 'var(--chat-radius-md)',
+  'border-radius': 'var(--radius-sm)',
 }
 const RAIL_MENU_LABEL =
-  'font-chat-mono text-chat-micro leading-inherit uppercase tracking-widest color-faint block px-optical-inset py-0.5'
+  'font-mono text-xs leading-inherit uppercase tracking-widest color-faint block px-optical-inset py-0.5'
 const RAIL_MENU_SEPARATOR = 'w-full border-base'
 const RAIL_MENU_ROW =
-  '!justify-start !pad-optical-2.25 rounded-chat-sm text-chat-base leading-inherit color-muted w-full text-start focus-ring trans-color-bg hover:bg-hover hover:color-base disabled:opacity-40 disabled:cursor-default'
+  '!justify-start !pad-optical-2.25 rounded-sm text-sm leading-inherit color-muted w-full text-start focus-ring trans-color-bg hover:bg-hover hover:color-base disabled:opacity-40 disabled:cursor-default'
 const SESSIONS_HOLD = 'sessions'
 
 const POP_OUT_LOST_KEY = 'pop-out-lost'

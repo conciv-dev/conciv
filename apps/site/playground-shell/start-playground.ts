@@ -8,7 +8,7 @@ import type {Plugin} from '@conciv/frontend-plugin-api'
 import {WidgetDrive} from '@conciv/protocol/simulation'
 import {builtins as pageBuiltins} from '@internal/plugin-page/builtins'
 import {builtins as terminalBuiltins} from '@internal/plugin-terminal/builtins'
-import {ConcivApp, freshId, type BuiltinPlugins, type ComposedPlugin, type Platform} from '@internal/frontend-defaults'
+import {ConcivApp, type BuiltinPlugins, type ComposedPlugin, type Platform} from '@internal/frontend-defaults'
 import shell from '@internal/frontend-defaults/package.json' with {type: 'json'}
 import {playgroundScripts} from '../src/playground/playground-scripts'
 import type {PlaygroundPluginId, PlaygroundScript} from '../src/playground/script'
@@ -120,15 +120,11 @@ export const startPlayground: StartPlayground = (options) => {
   })
   const container = document.createElement('div')
   root.append(container)
-  const binding: ReturnType<Platform['engine']> = {
-    kind: 'bound',
-    apiBase: engine.apiBase,
-    connection: engine.connection,
-  }
   const platform: Platform = {
-    engine: () => binding,
+    engine: {kind: 'given', engine: {apiBase: engine.apiBase, connection: engine.connection}},
+    id: 'conciv',
+    tab: 'fresh',
     navigation: {history: createMemoryHistory({initialEntries: [START[script.screen]]})},
-    browserTab: freshId(),
     root,
     ...(script.screen === 'launcher' ? {} : {settings: DOCKED}),
     plugins: localPlugins(script),

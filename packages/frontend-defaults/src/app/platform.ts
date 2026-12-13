@@ -1,14 +1,15 @@
-import type {Accessor} from 'solid-js'
+import {untrack} from 'solid-js'
 import type {RouterHistory} from '@tanstack/solid-router'
 import type {Deferred} from 'effect'
 import type {EngineConnection, EngineConnectionTimings} from '@conciv/client'
 import type {GrabProvider} from '@conciv/grab'
 import type {WidgetApi} from '@conciv/protocol/widget'
-import type {BrowserTabId, WidgetId} from '@conciv/protocol/schema/browser-tab'
+import type {WidgetId} from '@conciv/protocol/schema/browser-tab'
 import type {ConcivSettingsInit} from '@conciv/types/config-types'
 import type {ComposedPlugin} from '../runtime/plugin/root.js'
 import type {BuiltinPlugins} from '../runtime/plugin/builtins.js'
 import type {DraftStore} from '../runtime/persistence/drafts.js'
+import {createSimpleContext} from './simple-context.js'
 
 export type ConcivTimings = {
   engine?: Partial<EngineConnectionTimings>
@@ -17,15 +18,17 @@ export type ConcivTimings = {
   logBatchMs?: number
 }
 
-export type EngineBinding = {readonly apiBase: string; readonly connection: EngineConnection}
+export type ConnectedEngine = {readonly apiBase: string; readonly connection: EngineConnection}
 
-export type PlatformEngine = ({readonly kind: 'bound'} & EngineBinding) | {readonly kind: 'servers'}
+export type EngineSource =
+  | {readonly kind: 'address'; readonly apiBase: string | undefined; readonly tokenSource?: () => Promise<string>}
+  | {readonly kind: 'given'; readonly engine: ConnectedEngine}
 
 export type Platform = {
-  engine: Accessor<PlatformEngine>
-  connect?: (apiBase: string, token: string | undefined) => void
-  navigation: 'browser' | {widget: WidgetId | undefined; persist: boolean} | {history: RouterHistory}
-  browserTab: BrowserTabId
+  engine: EngineSource
+  id: WidgetId
+  tab: 'claim' | 'fresh'
+  navigation: 'browser' | 'stored' | {history: RouterHistory}
   root: ShadowRoot | Document
   settings?: ConcivSettingsInit
   plugins?: readonly ComposedPlugin[]
@@ -37,3 +40,8 @@ export type Platform = {
   timings?: ConcivTimings
   draftStore?: (writable: () => boolean) => DraftStore | undefined
 }
+
+export const {use: usePlatform, provider: PlatformProvider} = createSimpleContext({
+  name: 'Platform',
+  init: (props: {value: Platform}) => untrack(() => props.value),
+})
