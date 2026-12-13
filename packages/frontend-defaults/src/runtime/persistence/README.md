@@ -16,31 +16,30 @@ The files are split in two: the drafts (`drafts.ts`, `drafts-machine.ts`, `leavi
   `pagehide` flush issues would be lost on a reload in Chromium and in Firefox, and the reloaded page would read the
   write before it. A write whose blobs are looked up first still needs those lookups to answer before it commits.
 - `persistStore` takes a `writeLeaving` writer beside `write` (`persist.ts`): the flush when the page is left
-  (`flushWhenLeaving`, on `pagehide`) uses it; the flush when the page is hidden (on `visibilitychange` to hidden), the batch (none for the drafts, whose store takes a zero `delay`) and the flush when the owner is disposed use `write`, so while the
-  page lives on every write stays on the chain in order and an older chain step never lands after a newer direct
-  write. The draft writer queues each write on the
-  app's one draft write chain, and a write queued behind a write still in flight never opened its transaction before
-  the page was gone: the `pagehide` flush has to open its transaction in the `pagehide` task, so its writer skips the
-  chain (`pane/README.md`).
-- The draft writer for the flush when the page is left also keeps the draft in `sessionStorage` (`leaving-copy.ts`:
+  (`flushWhenLeaving`, on `pagehide`) uses it; the flush when the page is hidden (on `visibilitychange` to hidden),
+  the batch and the flush when the owner is disposed use `write`. A session draft (`app/session-draft.ts`) does not
+  use `persistStore`: each change is a save step on the session's queue (`app/drafts-provider.tsx`), one step after
+  another, so its last change is the last to land, and when the page is left with a change not yet in the store it
+  keeps the leaving copy first and then asks for a save. That write can wait behind one still in flight, and Chromium aborts it with the document when another tab's
+  transaction on the store is ahead of it, so it may never commit before the page is gone: the leaving copy covers
+  both (`pane/README.md`).
+- A session draft left with a change not yet in the store also keeps the draft in `sessionStorage` (`leaving-copy.ts`:
   `{stamp, draft}` under `conciv-draft-leaving:<session id>`, written synchronously in the `pagehide` task before the
   IndexedDB write opens). Chromium aborts that IndexedDB write with the document whenever another transaction on the
   store, such as another tab's, is ahead of it, so on a reload nothing held the text typed since the last committed
-  write. The reload reads the copy first and prefers it when it is newer than the IndexedDB copy; it is parsed with
+  write. The reload prefers the copy only when its stamp is newer than the stored document's `writtenAt`; it is parsed with
   zod, and an entry that fails is logged and dropped; it is removed once IndexedDB holds a write made after it
   (`pane/README.md`).
 - The persist machine knows the write it started and has not seen settle (`persist-machine.ts`, `writing` on the
   `clean` and `dirty` states, cleared by `write.settled` or `write.failed` for that same save). Every store listens for
   `visibilitychange` and `pagehide` for as long as it lives (`makeEventListener`). The flush when the page is left
   first sends the machine a `left` event, which starts that unsettled write again through `writeLeaving`, so a write
-  still in flight when the page goes is not lost; the draft write can wait on the draft write chain, or be committing
-  when the page goes, and would be lost on a reload right after typing.
+  still in flight when the page goes is not lost.
 - The draft database closes itself when another tab opens it at a newer version (`drafts.ts`, the `versionchange`
   listener), so one old tab never blocks a newer one. After the close,
   the old tab stays closed: each later write or blob put fails, is logged, and the composer keeps what is on screen.
-- An attached image is put in the draft database only when the composer accepted it (`pane/pane-attachments.ts`,
-  the check on the pending attachment's status). An image the composer refused, such as one over its send limit,
-  keeps its chip and gets no local copy.
+- An attached image is put in the draft database by the first save step that finds its file with no blob, before the
+  document that refers to it (`app/session-draft.ts` `keepImage`); its blob id is then written back into the draft.
 - The draft store lists its document keys (`DraftStore.keys`, the driver's `keys`: `getAllKeys` on `documents`, in key
   order), used once per start to remove the local drafts of sessions the engine
   no longer has (`app/drafts-provider.tsx` `forgetGoneDrafts`).
@@ -54,7 +53,7 @@ The files are split in two: the drafts (`drafts.ts`, `drafts-machine.ts`, `leavi
   this browser stops being trusted by the engine (`app/drafts-provider.tsx` `forgetLocalDrafts`).
 - A blob put or a document removal settles when its transaction aborts (`drafts.ts` `write`, the `abort` listener,
   which rejects): an abort without an error event, such as a quota failure at commit after the request succeeded,
-  would otherwise leave the attachment chip pending and the app's one draft write chain stalled. No test covers it: the store never exposes its transaction, so an abort at commit cannot be
+  would otherwise leave the attachment chip pending and that session draft's writes stalled. No test covers it: the store never exposes its transaction, so an abort at commit cannot be
   made in a test without a mock.
 - A draft database that does not open is logged once (`drafts.ts`, the catch on `db`), so the failure is never an
   unhandled rejection when nothing reads the store first.
@@ -62,7 +61,7 @@ The files are split in two: the drafts (`drafts.ts`, `drafts-machine.ts`, `leavi
   (`drafts.ts` `openBrowserDrafts`, the one entry both the standalone app and the widget use, returns `null`): the throw is logged
   as `[conciv] drafts stay engine-only` and the app runs with drafts kept by the engine only.
 - `openBrowserDrafts` gives `{store, close}`. `close` (run when the widget unmounts, `app/drafts-provider.tsx`) calls
-  `DraftStore.dispose`, then waits until every call of the browser store in flight (each `getItem`, `setItem`,
+  `DraftStore.dispose`, once every session's draft queue has drained, then waits until every call of the browser store in flight (each `getItem`, `setItem`,
   `setDocument`, `removeItem`, `keys`, `clear`, `putBlob` and `resolveBlobUrl`, from its call until its promise
   settles, including calls made while it waits) has settled, and only then closes the database connection once it has
   opened. A save still encoding (awaiting a blob hash, a data URL fetch, the database) lands; a store call made after

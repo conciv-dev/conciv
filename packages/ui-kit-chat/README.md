@@ -28,7 +28,7 @@ npm install -D @conciv/it
 
 ## Side Effects
 
-- See the child READMEs: draft persistence to caller-provided `WebStorage`, clipboard writes, `pele/lazy`, which loads each diagram type on first use, and DOM listeners and observers in the thread viewport.
+- See the child READMEs: clipboard writes, `pele/lazy`, which loads each diagram type on first use, and DOM listeners and observers in the thread viewport.
 
 ## Verification
 
