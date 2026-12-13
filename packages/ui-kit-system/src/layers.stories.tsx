@@ -83,7 +83,7 @@ async function checkPopups(layer: HTMLElement): Promise<void> {
   const page = within(layer.ownerDocument.body)
   await userEvent.hover(within(layer).getByRole('button', {name: 'Explain'}))
   await waitFor(() => expect(page.getByText('Layers sit by purpose')).toBeVisible())
-  await userEvent.unhover(within(layer).getByRole('button', {name: 'Explain'}))
+  await userEvent.hover(within(layer).getByRole('combobox', {name: 'Size'}))
   await userEvent.click(within(layer).getByRole('combobox', {name: 'Size'}))
   const listbox = await page.findByRole('listbox')
   await waitFor(() => expect(hitsAtCentre(listbox)).toBe(true))
