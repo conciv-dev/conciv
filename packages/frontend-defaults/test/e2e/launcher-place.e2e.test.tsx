@@ -461,6 +461,7 @@ describe('moving between places', () => {
   const SETTLING = {settleMs: 350, stillFrames: 6, mostMs: 1500}
   const RELOAD_MS = 1500
   const HOLD_MS = 100
+  const LANDING_MS = 5_000
   const SLOP = 2
   const PULL = 40
   const BREAK_PULL = 120
@@ -653,16 +654,18 @@ describe('moving between places', () => {
     return warp instanceof SVGFEDisplacementMapElement ? warp.scale.baseVal / 2 : 0
   }
 
-  function recordBand(ms: number): Promise<number[]> {
+  function recordBand(ms: number, after?: 'pointerup'): Promise<number[]> {
     const depths: number[] = []
-    const started = performance.now()
+    const begun = performance.now()
+    const counted = {from: after ? Number.POSITIVE_INFINITY : begun}
+    if (after) addEventListener(after, () => (counted.from = performance.now()), {capture: true, once: true})
     return new Promise((resolve) => {
       const read = (now: number) => {
         depths.push(bandDepth())
-        if (now - started < ms) requestAnimationFrame(read)
+        if (now - counted.from < ms && now - begun < LANDING_MS + ms) requestAnimationFrame(read)
         else resolve(depths)
       }
-      read(started)
+      read(begun)
     })
   }
 
@@ -884,7 +887,7 @@ describe('moving between places', () => {
       await browserUserEvent.pointer([{coords: slid}])
       await expect.poll(bandDepth).toBeCloseTo(slidDepth, 1)
       await expectBand(side, along + step, slidDepth)
-      const springing = recordBand(SETTLING.mostMs)
+      const springing = recordBand(SETTLING.mostMs, 'pointerup')
       const sprung = await record(letGo)
       await expectSprungFlat(await springing, slidDepth)
       expectHeld(sprung, 'panel', side.drawer)
