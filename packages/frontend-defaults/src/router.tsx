@@ -3,21 +3,22 @@ import {useLog} from '@conciv/frontend-plugin-api/host'
 import {createLocalPersistence, type LocalPersistence} from '@internal/frontend-app-api/persistence/storage'
 import {once, uniq} from 'es-toolkit'
 import {z} from 'zod'
-import type {RouterHistory} from '@tanstack/solid-router'
-import type {IconName} from '@conciv/frontend-plugin-api'
-import {QueryClient, QueryClientProvider} from '@conciv/client'
+import {createKeyed, type IconName} from '@conciv/frontend-plugin-api'
+import {useQueryClient, type QueryClient, type QueryUtils} from '@conciv/client'
+import type {Log} from 'evlog'
 import {MIN_DELAY} from '@conciv/types/min-delay'
 import {onCleanup, untrack, type JSX, createMemo, onMount} from 'solid-js'
 import type {EngineConnection, EngineTrust, EngineClient, TrustListener} from '@conciv/client'
 import {routeTree} from './routeTree.gen'
 import {quickSearchSchema} from './lib/quick-search-schemas.js'
-import {makeAppData, type AppData} from './data/app-data.js'
-import type {DraftStore} from './runtime/persistence/drafts.js'
 import type {ConcivSettings} from './data/settings.js'
 import {PendingPane} from './shell/pending.js'
 import {becameTrusted, engineLock, engineLoginQueryOptions, type EngineLogin} from './app/engine-login.js'
 import {useEngine} from './app/engine-provider.js'
-import type {ConcivTimings, Platform} from './app/platform.js'
+import {useSessions, type Sessions} from './app/sessions-provider.js'
+import {useDrafts, type Drafts} from './app/drafts-provider.js'
+import {useHistory} from './app/history-provider.js'
+import {usePlatform, type ConcivTimings, type Platform} from './app/platform.js'
 import type {ComposedPlugin} from './runtime/plugin/root.js'
 import {withShellBuiltins, type BuiltinPlugins} from './runtime/plugin/builtins.js'
 import {ErrorScreen} from './shell/error-screen.js'
@@ -63,12 +64,29 @@ export type PanelKeyStatus = 'listed' | 'unlisted' | 'pending'
 
 type PanelKeyLookup = (input: {readonly sessionId: string; readonly key: string}) => PanelKeyStatus
 
+type PluginPanels = {
+  bind: (lookup: PanelKeyLookup) => () => void
+  status: PanelKeyLookup
+}
+
+type ConcivApi = {
+  readonly queryClient: QueryClient
+  readonly rpc: {readonly client: EngineClient; readonly utils: QueryUtils}
+  readonly sessions: Sessions
+  readonly drafts: Drafts
+  readonly log: Log
+  readonly settings: ConcivSettings
+  readonly login?: EngineLogin
+  readonly apiBase: () => string
+  readonly pluginPanels: PluginPanels
+}
+
 export type ConcivRouterContext = {
+  conciv: ConcivApi
   rpc: EngineClient
   environment: ConcivEnvironment
   settings: ConcivSettings
   queryClient: QueryClient
-  data: AppData
   connected: () => boolean
   plugins: readonly ComposedPlugin[]
   builtins: BuiltinPlugins
@@ -80,39 +98,27 @@ export type ConcivRouterContext = {
   connectionGeneration: () => number
   bindActiveSession?: (read: () => string | null) => void
   timings: ConcivTimings
-  dispose: () => void
   login?: EngineLogin
-  pluginPanels: {
-    bind: (lookup: PanelKeyLookup) => () => void
-    status: PanelKeyLookup
-  }
+  pluginPanels: PluginPanels
   localPersistence: LocalPersistence
 }
 
 export type ConcivRouterConfig = {
-  rpc: EngineClient
-  history: RouterHistory
-  historySettled: Promise<void>
-  environment: ConcivEnvironment
   settings: ConcivSettings
   connected?: () => boolean
   plugins?: readonly ComposedPlugin[]
   builtins?: BuiltinPlugins
   servers?: boolean
   bindApiBase?: (apiBase: string, token: string | undefined) => void
-  platform: Platform
   apiBase: () => string
   connection: () => EngineConnection | undefined
   connectionGeneration?: () => number
-  bindActiveSession?: (read: () => string | null) => void
   login?: EngineLogin
-  drafts: DraftStore | null
 }
 
 type TrustHandlers = {rerunRefused: () => void; trusted: () => void; revoked: () => void}
 
-function watchTrust(trust: EngineTrust | undefined, handlers: TrustHandlers): void {
-  if (trust === undefined) return
+function watchTrust(trust: EngineTrust, handlers: TrustHandlers): void {
   untrack(() => {
     if (trust.isTrusted()) handlers.trusted()
     if (engineLock(trust.status()) === 'revoked') handlers.revoked()
@@ -127,11 +133,11 @@ function watchTrust(trust: EngineTrust | undefined, handlers: TrustHandlers): vo
   )
 }
 
-function watchEngineTrust(trust: () => EngineTrust | undefined, handlers: TrustHandlers) {
-  return createMemo(() => watchTrust(trust(), handlers))
+function watchEngineTrust(trust: () => EngineTrust | undefined, handlers: TrustHandlers): void {
+  createKeyed(trust, (current) => watchTrust(current, handlers))
 }
 
-function createPluginPanels(): ConcivRouterContext['pluginPanels'] {
+function createPluginPanels(): PluginPanels {
   const bound: {lookup?: PanelKeyLookup} = {}
 
   return {
@@ -148,52 +154,56 @@ function createPluginPanels(): ConcivRouterContext['pluginPanels'] {
 
 export function createConcivRouter(config: ConcivRouterConfig) {
   const log = useLog()
-  const timings = config.platform.timings ?? {}
-  const retryDelay = timings.queryRetryDelayMs
-  const queryClient = new QueryClient({
-    defaultOptions: {
-      queries: {staleTime: Infinity, refetchOnWindowFocus: 'always', ...(retryDelay === undefined ? {} : {retryDelay})},
-    },
-  })
+  const platform = usePlatform()
+  const timings = platform.timings ?? {}
+  const queryClient = useQueryClient()
+  const sessions = useSessions()
+  const drafts = useDrafts()
+  const navigation = useHistory()
   const apiBase = config.apiBase
-  const {trust, locked: lockedOut} = useEngine()
-  const data = makeAppData(config.rpc, queryClient, config.drafts, lockedOut, apiBase)
+  const {trust, client: rpc, utils, session} = useEngine()
+  const pluginPanels = createPluginPanels()
   const connected = config.connected ?? (() => true)
-  const dispose = once(() => data.dispose())
-  function ConcivRouterWrap(props: {children: JSX.Element}): JSX.Element {
-    onCleanup(dispose)
-    return <QueryClientProvider client={queryClient}>{props.children}</QueryClientProvider>
-  }
   const hostRouter = typeof window === 'undefined' ? undefined : window.__TSR_ROUTER__
   const router = createRouter({
     routeTree,
-    history: config.history,
+    history: navigation.history,
     scrollRestoration: () => false,
     defaultPendingComponent: PendingPane,
     defaultPendingMs: MIN_DELAY.ms,
     defaultPendingMinMs: MIN_DELAY.minMs,
     defaultErrorComponent,
-    Wrap: ConcivRouterWrap,
     context: {
-      rpc: config.rpc,
-      environment: config.environment,
+      conciv: {
+        queryClient,
+        rpc: {client: rpc, utils},
+        sessions,
+        drafts,
+        log,
+        settings: config.settings,
+        login: config.login,
+        apiBase,
+        pluginPanels,
+      },
+      rpc,
+      environment: {rootNode: platform.root, document},
       settings: config.settings,
       queryClient,
-      data,
       connected,
       plugins: config.plugins ?? [],
       builtins: config.builtins ?? withShellBuiltins(undefined),
       servers: config.servers ?? false,
       bindApiBase: config.bindApiBase,
-      platform: config.platform,
+      platform,
       apiBase,
       connection: config.connection,
       connectionGeneration: config.connectionGeneration ?? (() => 0),
-      bindActiveSession: config.bindActiveSession,
+      bindActiveSession: (read) => {
+        session.read = read
+      },
       timings,
-      dispose,
       login: config.login,
-      pluginPanels: createPluginPanels(),
+      pluginPanels,
       localPersistence: createLocalPersistence(),
     },
   })
@@ -228,17 +238,13 @@ export function createConcivRouter(config: ConcivRouterConfig) {
       void router.invalidate()
     },
     trusted: once(() => {
-      void config.historySettled.then(() => data.forgetGoneDrafts(shownSessions()))
+      void navigation.settled.then(() => drafts.forgetGoneDrafts(shownSessions()))
     }),
     revoked: () => {
-      void data.forgetLocalDrafts()
+      void drafts.forgetLocalDrafts()
     },
   })
   return router
-}
-
-export function disposeConcivRouter(router: ReturnType<typeof createConcivRouter>): void {
-  router.options.context.dispose()
 }
 
 declare module '@tanstack/solid-router' {

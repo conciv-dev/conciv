@@ -3,14 +3,21 @@ import {createResource, Show, type JSX} from 'solid-js'
 import {useMutation} from '@conciv/client'
 import {Icon} from '@conciv/ui-kit-chat'
 import {Button, Empty} from '@conciv/ui-kit-system'
-import {useAnnounce, useAppData, useLiveSessions} from '../app/context.js'
-import {carryMovedDraft, clearMovedDraft, movesNothing, readMovedDraft, type MovedDraft} from './draft-storage.js'
+import {useAnnounce, useLiveSessions} from '../app/context.js'
+import {
+  carryMovedDraft,
+  clearMovedDraft,
+  movesNothing,
+  readMovedDraft,
+  usePaneDrafts,
+  type MovedDraft,
+} from './draft-storage.js'
 import {useStartSession} from '../app/start-session.js'
 import {usePane} from '../app/pane-context.js'
 
 export function DeletedSessionPanel(props: {sessionId: string}): JSX.Element {
   const log = useLog()
-  const appData = useAppData()
+  const paneDrafts = usePaneDrafts()
   const announce = useAnnounce()
   const startSession = useStartSession()
   const pane = usePane()
@@ -18,7 +25,7 @@ export function DeletedSessionPanel(props: {sessionId: string}): JSX.Element {
   const [carried] = createResource(
     () => props.sessionId,
     (sessionId) =>
-      readMovedDraft(appData, keepDraft, sessionId).catch((error: unknown): MovedDraft | undefined => {
+      readMovedDraft(paneDrafts, keepDraft, sessionId).catch((error: unknown): MovedDraft | undefined => {
         log.error({message: 'could not read the deleted session draft', action: 'drafts', sessionId, error})
         return undefined
       }),
@@ -32,10 +39,10 @@ export function DeletedSessionPanel(props: {sessionId: string}): JSX.Element {
 
   const move = useMutation(() => ({
     mutationFn: async () => {
-      const moved = await logMoveFailure(readMovedDraft(appData, keepDraft, props.sessionId))
+      const moved = await logMoveFailure(readMovedDraft(paneDrafts, keepDraft, props.sessionId))
       const {sessionId} = await startSession()
-      if (!movesNothing(moved)) await logMoveFailure(carryMovedDraft(appData, keepDraft, sessionId, moved))
-      await clearMovedDraft(appData, keepDraft, props.sessionId)
+      if (!movesNothing(moved)) await logMoveFailure(carryMovedDraft(paneDrafts, keepDraft, sessionId, moved))
+      await clearMovedDraft(paneDrafts, keepDraft, props.sessionId)
       return sessionId
     },
     onSuccess: async (sessionId: string) => {

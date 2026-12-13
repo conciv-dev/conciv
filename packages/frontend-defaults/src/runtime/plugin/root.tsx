@@ -16,7 +16,7 @@ import {pluginIdAvailable} from '@internal/frontend-app-api/plugin/installed'
 import type {PluginOptions} from '@conciv/frontend-plugin-api'
 import type {ConcivClient} from '@conciv/client'
 import {useRouteContext} from '@tanstack/solid-router'
-import {useApiBase, useAppData, useEnvironment} from '../../app/context'
+import {useApiBase, useEnvironment} from '../../app/context'
 import type {BuiltinPlugins} from './builtins'
 import {
   createBundleSource,
@@ -37,6 +37,7 @@ import {PluginStyles} from '@internal/frontend-app-api/plugin/render'
 import {createContext, useContext} from 'solid-js'
 import {widgetPluginErrors} from '@conciv/errors'
 import {UiAgentHost, UiAgentTab} from '../../agent/ui-agent'
+import {useSessions} from '../../app/sessions-provider.js'
 
 const PluginsContext = createContext<{
   source: () => PluginExperimentalSource | undefined
@@ -109,7 +110,7 @@ export function PluginRoot(
   const apis = createHostApis()
   const apiBase = useApiBase()
   const bound = createMemo(() => !props.servers || apiBase() !== '')
-  const appData = useAppData()
+  const sessions = useSessions()
   const environment = useEnvironment()
   const login = useRouteContext({strict: false, select: (context) => context.login})
   const connection = useRouteContext({strict: false, select: (context) => context.connection})
@@ -144,12 +145,7 @@ export function PluginRoot(
       onCleanup(created.manager.on((message) => listeners.forEach((listener) => listener(message))))
       onCleanup(created.on((message) => experimentalListeners.forEach((listener) => listener(message))))
       onCleanup(created.onPluginListChange(() => pluginListListeners.forEach((listener) => listener())))
-      onCleanup(
-        created.onSessionsChanged(
-          (sessionId) =>
-            void (sessionId === undefined ? appData.invalidateSessions() : appData.invalidateSession(sessionId)),
-        ),
-      )
+      onCleanup(created.onSessionsChanged((sessionId) => void sessions.refresh(sessionId)))
       onCleanup(created.dispose)
 
       return created

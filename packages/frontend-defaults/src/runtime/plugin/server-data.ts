@@ -1,8 +1,7 @@
-import {useQuery} from '@conciv/client'
+import {useQuery, type QueryUtils} from '@conciv/client'
 import type {ServerData} from '@conciv/frontend-plugin-api'
-import type {AppData} from '../../data/app-data'
 
-export function createServerData(utils: AppData['utils']): ServerData {
+export function createServerData(utils: QueryUtils): ServerData {
   return {
     meta: {
       models: (sessionId) =>

@@ -43,7 +43,7 @@ The files are split in two: the drafts (`drafts.ts`, `drafts-machine.ts`, `leavi
   keeps its chip and gets no local copy.
 - The draft store lists its document keys (`DraftStore.keys`, the driver's `keys`: `getAllKeys` on `documents`, in key
   order), used once per start to remove the local drafts of sessions the engine
-  no longer has (`data/app-data.ts` `forgetGoneDrafts`).
+  no longer has (`app/drafts-provider.tsx` `forgetGoneDrafts`).
 - The draft store takes a `writable` check (`openBrowserDrafts(writable)`: `app/drafts-provider.tsx` calls it for
   `Platform.drafts: 'browser'` with `() => !useEngine().locked()`), asked right after the database opens and before each write
   transaction is made (the driver's `set`, `putBlob` and `remove`); a write it refuses
@@ -51,7 +51,7 @@ The files are split in two: the drafts (`drafts.ts`, `drafts-machine.ts`, `leavi
   write lands after `clear` empties the store (`pane/README.md`).
 - The draft store empties itself (`DraftStore.clear`, the driver's `clear`: one `readwrite` transaction that clears
   `documents` and `blobs`, then the in-memory text chunk caches), used when
-  this browser stops being trusted by the engine (`data/app-data.ts` `forgetLocalDrafts`).
+  this browser stops being trusted by the engine (`app/drafts-provider.tsx` `forgetLocalDrafts`).
 - A blob put or a document removal settles when its transaction aborts (`drafts.ts` `write`, the `abort` listener,
   which rejects): an abort without an error event, such as a quota failure at commit after the request succeeded,
   would otherwise leave the attachment chip pending and the app's one draft write chain stalled. No test covers it: the store never exposes its transaction, so an abort at commit cannot be

@@ -1,10 +1,9 @@
-import {type QueryClient, useQuery} from '@conciv/client'
+import {useQuery, type QueryUtils} from '@conciv/client'
 import {createMemo} from 'solid-js'
 import {isEqual, pickBy} from 'es-toolkit'
 import {type Settings, mergeSettings} from '@conciv/client'
 import {type SettingsScope} from '@conciv/protocol'
 import {effectiveLogs, type EffectiveLogs} from '@conciv/types/config-types'
-import type {AppData} from '../data/app-data.js'
 import type {ConcivSettings, Launcher} from '../data/settings.js'
 import {
   PreferencesSchema,
@@ -16,8 +15,7 @@ import {
 } from './preferences-schema.js'
 
 type SettingsLayersOptions = {
-  data: AppData
-  queryClient: QueryClient
+  utils: QueryUtils
   connected: () => boolean
   namespace: string
 }
@@ -26,15 +24,12 @@ const NOTES: Record<SettingsScope, string> = {project: 'From all projects', glob
 
 function createSettingsLayers(options: SettingsLayersOptions) {
   const follow = (scope: SettingsScope) =>
-    useQuery(
-      () => ({
-        ...options.data.utils.settings.changes.liveOptions({
-          input: {scope, namespace: options.namespace},
-        }),
-        enabled: options.connected(),
+    useQuery(() => ({
+      ...options.utils.settings.changes.liveOptions({
+        input: {scope, namespace: options.namespace},
       }),
-      () => options.queryClient,
-    )
+      enabled: options.connected(),
+    }))
   const snapshots = {project: follow('project'), global: follow('global')}
   const layer = (scope: SettingsScope): Record<string, unknown> => {
     const snapshot = snapshots[scope]
@@ -122,8 +117,7 @@ function withLogs(preferences: Preferences, logs: EffectiveLogs | undefined): Pr
 
 type PreferencesOptions = {
   settings: Settings
-  data: AppData
-  queryClient: QueryClient
+  utils: QueryUtils
   connected: () => boolean
   host: ConcivSettings
 }
@@ -135,15 +129,11 @@ function launcherChoice(launcher: Launcher): LauncherChoice {
 
 export function createPreferences(options: PreferencesOptions): PreferencesApi {
   const layers = createSettingsLayers({
-    data: options.data,
-    queryClient: options.queryClient,
+    utils: options.utils,
     connected: options.connected,
     namespace: 'conciv',
   })
-  const logs = useQuery(
-    () => ({...options.data.utils.logs.level.liveOptions(), enabled: options.connected()}),
-    () => options.queryClient,
-  )
+  const logs = useQuery(() => ({...options.utils.logs.level.liveOptions(), enabled: options.connected()}))
   const stored = createMemo(() => PreferencesSchema.parse(layers.applied()))
   const global = createMemo(() => PreferencesSchema.parse(layers.shown('global')))
   const own = (scope: SettingsScope) => (scope === 'project' ? stored() : global())

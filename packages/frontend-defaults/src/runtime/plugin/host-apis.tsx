@@ -22,7 +22,7 @@ import type {StandardSchemaV1} from '@standard-schema/spec'
 import {createORPCClient} from '@orpc/client'
 import {useMatch, useParams, useRouteContext, useRouter, useRouterState, useSearch} from '@tanstack/solid-router'
 import {formatForDisplay} from '@tanstack/solid-hotkeys'
-import {useQuery} from '@conciv/client'
+import {useMutation, useQuery} from '@conciv/client'
 import type {EngineClient} from '@conciv/client'
 import {writeClipboardText} from '@conciv/ui-kit-system'
 import type {ComposerContextValue} from '@conciv/ui-kit-chat'
@@ -50,7 +50,6 @@ import {
   useActiveSession,
   useAnnounce,
   useApiBase,
-  useAppData,
   useAttention,
   useAppQueryClient,
   useConnected,
@@ -66,7 +65,8 @@ import {createMediaQuery, createPrefersDark} from '@solid-primitives/media'
 import {PHONE_MEDIA_QUERY} from '@internal/frontend-app-api/lib/media-query'
 import {quickSearchFor} from '../../lib/quick-search'
 import type {ComposerInputHandle} from '../../pane/composer-input-adapter'
-import {appendDraft, settleKeptSave} from '../../pane/draft-storage'
+import {appendDraft, settleKeptSave, usePaneDrafts} from '../../pane/draft-storage'
+import {useEngine} from '../../app/engine-provider.js'
 import {engineOlderThanWidget, engineVersionQueryOptions} from '../../shell/engine-notice'
 import {useNotices} from '../../shell/notice-context'
 import type {NoticeTone} from '../../shell/notices'
@@ -160,9 +160,8 @@ export function createHostApis() {
   const memory = new Map<string, ReturnType<Storage['memory']>>()
   const current = () => attached()
   const located = createLocatedWrites()
-  const appData = useAppData()
-  const client = appData.client
-  const data = createServerData(appData.utils)
+  const {conciv: client, utils} = useEngine()
+  const data = createServerData(utils)
   const unavailable = Conciv.make(
     createORPCClient<EngineClient>({call: () => Promise.reject(widgetPluginErrors.SERVER_UNAVAILABLE())}),
     {
@@ -479,8 +478,9 @@ export function createPluginAttachment(apis: HostApis) {
   const log = useLog()
   const widgetLog = useContext(WidgetLogContext)
   const host = usePluginHost()
-  const rpc = useRpc()
-  const appData = useAppData()
+  const {utils} = useEngine()
+  const createDraftSession = useMutation(() => utils.sessions.create.mutationOptions())
+  const paneDrafts = usePaneDrafts()
   const liveSessions = useLiveSessions()
   const {keepDraft} = liveSessions
   const connection = useConnected()
@@ -495,7 +495,7 @@ export function createPluginAttachment(apis: HostApis) {
   const [composer, setComposer] = createSignal<ComposerBinder>()
   const refs = new Map<string, SessionRef>()
 
-  const project = useQuery(() => ({...appData.utils.meta.project.queryOptions(), enabled: connection()}))
+  const project = useQuery(() => ({...utils.meta.project.queryOptions(), enabled: connection()}))
 
   const sessionKey = (id: string) => `${engine.id}\n${id}`
 
@@ -684,9 +684,8 @@ export function createPluginAttachment(apis: HostApis) {
   }
 
   const openDraft = async (prompt: string) => {
-    const {sessionId} = await rpc.sessions.create(undefined)
-    settleKeptSave(appData, keepDraft, sessionId, await appendDraft(appData, keepDraft, sessionId, prompt))
-    void appData.invalidateSession(sessionId)
+    const {sessionId} = await createDraftSession.mutateAsync(undefined)
+    settleKeptSave(paneDrafts, keepDraft, sessionId, await appendDraft(paneDrafts, keepDraft, sessionId, prompt))
     await router.navigate({to: '/panel/$sessionId', params: {sessionId}})
   }
 

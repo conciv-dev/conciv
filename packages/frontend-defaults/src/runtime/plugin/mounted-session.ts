@@ -17,12 +17,13 @@ import type {Composer, MountedSession, SessionScreen} from '@conciv/frontend-plu
 import type {DraftItem} from '@conciv/types/chat-types'
 import {AbsolutePath} from '@conciv/protocol/schema'
 import {useQuery} from '@conciv/client'
-import {useAppData, useConnected, useLiveSessions} from '../../app/context'
+import {useConnected, useLiveSessions} from '../../app/context'
+import {useEngine} from '../../app/engine-provider.js'
 import {createSessionRun} from '../../app/live-sessions.js'
 import {usePluginAttachment} from './attachment'
 import {decodeNotes, NoteContextItem, noteItem, noteValue} from '../../composer/note-schema'
 import type {ComposerBinding} from './host-apis'
-import {editDraft, type SavedDraft} from '../../pane/draft-storage'
+import {editDraft, usePaneDrafts, type SavedDraft} from '../../pane/draft-storage'
 import {
   createComposerWriteState,
   transitionComposerWrite,
@@ -86,12 +87,13 @@ type ComposerSlot = {
 
 export function createMountedSession(session: {readonly id: Accessor<string>}) {
   const log = useLog()
-  const appData = useAppData()
+  const {utils} = useEngine()
+  const paneDrafts = usePaneDrafts()
   const connection = useConnected()
   const liveSessions = useLiveSessions()
   const attachment = usePluginAttachment()
   const engine = attachment.engine
-  const listed = useQuery(() => ({...appData.utils.meta.project.queryOptions(), enabled: connection()}))
+  const listed = useQuery(() => ({...utils.meta.project.queryOptions(), enabled: connection()}))
   const owner = getOwner()
   const [binding, setBinding] = createSignal<BoundComposer>()
   const bound = createMemo(() => binding() !== undefined)
@@ -180,7 +182,7 @@ export function createMountedSession(session: {readonly id: Accessor<string>}) {
 
     if (!untrack(binding) && untrack(composer).target.sessionId === target.sessionId) return write(change)
 
-    return editDraft(appData, liveSessions.keepDraft, target.sessionId, (saved) =>
+    return editDraft(paneDrafts, liveSessions.keepDraft, target.sessionId, (saved) =>
       editSavedDraft(saved, target.sessionId, change),
     )
   }
