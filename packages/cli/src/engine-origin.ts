@@ -111,6 +111,7 @@ function ownerAmong(tab: BrowserTabId, answers: TabAsk[], silent: Silent): Engin
     throw cliErrors.TAB_ON_MANY_ENGINES({tab, count: owners.length, roots})
   }
   if (answers.length === 0) throw cliErrors.TAB_NOT_FOUND({tab, silent: silence(silent)})
+  if (answers.some((answer) => answer.answer?.closed === true)) throw cliErrors.TAB_CLOSED({tab})
   const failed = [
     ...answers.flatMap((answer) =>
       answer.answer === null ? [{root: answer.row.root, error: failureText(answer.failure)}] : [],

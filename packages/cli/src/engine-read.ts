@@ -23,7 +23,7 @@ export type Checked = Awaited<ReturnType<typeof checkEngines>>
 
 export type Silent = Checked['unreachable']
 
-type TabOpen = {open: boolean; sessionId: SessionId | null; instructions: string | null}
+type TabOpen = {open: boolean; closed: boolean; sessionId: SessionId | null; instructions: string | null}
 
 export type TabAsk<Row = EngineRow> = {row: Row; answer: TabOpen | null; failure: unknown}
 
@@ -60,11 +60,13 @@ async function askTab(row: EngineRow, tab: BrowserTabId, timeoutMs: number): Pro
   const [unreached] = listing.unreachable
   if (unreached !== undefined) return {row, answer: null, failure: unreached.error}
   const [listed] = listing.tabs
-  if (listed === undefined) return {row, answer: {open: false, sessionId: null, instructions: null}, failure: null}
+  if (listed === undefined)
+    return {row, answer: {open: false, closed: false, sessionId: null, instructions: null}, failure: null}
   return {
     row,
     answer: {
       open: listed.state === 'visible' || listed.state === 'hidden',
+      closed: listed.state === 'closed',
       sessionId: 'session' in listed ? listed.session.id : null,
       instructions: 'instructions' in listed ? (listed.instructions ?? null) : null,
     },
