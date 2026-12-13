@@ -1,13 +1,7 @@
 import {createContext, lazy, Show, splitProps, Suspense, useContext, type JSX} from 'solid-js'
 import {PlainTextFallbackContext} from '../../styled/markdown-context.js'
 import {cva} from 'class-variance-authority'
-import {
-  ClipboardCopyButton,
-  Collapsible,
-  ScrollArea,
-  TruncatedText,
-  type ClipboardCopyLabels,
-} from '@conciv/ui-kit-system'
+import {ClipboardCopyButton, Collapsible, TruncatedText, type ClipboardCopyLabels} from '@conciv/ui-kit-system'
 import {chatKitErrors} from '@conciv/errors'
 import {FOCUS_INSET} from '../../styled/classes.js'
 import {FoldIndicator} from '../../styled/trace/trace-row.js'
@@ -226,20 +220,17 @@ export function CodeBlockViewport(props: {headed?: boolean; children: JSX.Elemen
   const block = useCodeBlock()
   const base = () => (block.collapsed() ? VIEWPORT_UNDER_HEADER : VIEWPORT)
   const scrollViewport = (cap: Exclude<HeightCap, 'none'>) => (
-    <ScrollArea.Root class={base()}>
-      <ScrollArea.Viewport
-        class={`${CAP[props.headed === true ? 'headed' : 'plain'][cap]} w-full scrollbar-hidden ${FOCUS_INSET}`}
+    <div class={base()}>
+      <div
+        class={`${CAP[props.headed === true ? 'headed' : 'plain'][cap]} w-full overflow-y-auto ${FOCUS_INSET}`}
         role="group"
         tabIndex={0}
         aria-label={`${block.label()} code`}
         data-code-viewport=""
       >
-        <ScrollArea.Content>{props.children}</ScrollArea.Content>
-      </ScrollArea.Viewport>
-      <ScrollArea.Scrollbar>
-        <ScrollArea.Thumb />
-      </ScrollArea.Scrollbar>
-    </ScrollArea.Root>
+        {props.children}
+      </div>
+    </div>
   )
   const viewport = () => {
     const cap = block.cap()
