@@ -1,35 +1,41 @@
-import {createContext, createMemo, Show, useContext, type JSX, type ParentProps} from 'solid-js'
+import {createContext, createMemo, Show, useContext, type ParentProps, type Accessor} from 'solid-js'
 import {widgetErrors} from '@conciv/errors'
 
-function readReady(value: unknown): boolean {
-  if (typeof value !== 'object' || value === null || !('ready' in value)) return true
-  const ready = value.ready
-  return typeof ready === 'function' ? ready() === true : ready === true
-}
-
-export function createSimpleContext<T, Props extends Record<string, unknown>>(
+export function createSimpleContext<T, Props extends Record<string, any>>(
   input: {
     name: string
-    init: ((props: Props) => T) | (() => T)
+    init: ((input: Props) => T) | (() => T)
   } & (T extends {ready: unknown} ? {gate: boolean} : {gate?: boolean}),
 ) {
   const ctx = createContext<T>()
 
   return {
     context: ctx,
-    provider: (props: ParentProps<Props>): JSX.Element => {
+    provider: (props: ParentProps<Props>) => {
       const init = input.init(props)
-      if (!(input.gate ?? true)) return <ctx.Provider value={init}>{props.children}</ctx.Provider>
-      const ready = createMemo(() => readReady(init))
+      const gate = input.gate ?? true
+
+      if (!gate) {
+        return <ctx.Provider value={init}>{props.children}</ctx.Provider>
+      }
+
+      const isReady = createMemo(() => {
+        const ready = (init as {ready?: Accessor<boolean> | boolean}).ready
+
+        return ready === undefined || (ready instanceof Function ? ready() : ready)
+      })
+
       return (
-        <Show when={ready()}>
+        <Show when={isReady()}>
           <ctx.Provider value={init}>{props.children}</ctx.Provider>
         </Show>
       )
     },
-    use(): T {
+    use() {
       const value = useContext(ctx)
-      if (value === undefined) throw widgetErrors.OUTSIDE_PROVIDER({hook: `use${input.name}`, provider: input.name})
+
+      if (!value) throw widgetErrors.OUTSIDE_PROVIDER({hook: `use${input.name}`, provider: input.name})
+
       return value
     },
   }
