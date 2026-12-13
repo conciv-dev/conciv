@@ -44,15 +44,19 @@ const RULER_AT: Record<RulerAxis, string> = {
   e: `right-0 ${RULER_Y}`,
 }
 const RESIZE = 'focus-visible:outline-none'
-const RESIZE_AT: Record<Axis, string> = {
-  n: '!-top-1.5 !h-3',
-  s: '!-bottom-1.5 !h-3',
-  e: '!-right-1.5 !w-3',
-  w: '!-left-1.5 !w-3',
-  ne: '!-top-2.5 !-right-2.5 !size-5',
-  nw: '!-top-2.5 !-left-2.5 !size-5',
-  se: '!-bottom-2.5 !-right-2.5 !size-5',
-  sw: '!-bottom-2.5 !-left-2.5 !size-5',
+const EDGE_OUT = 'calc(var(--spacing) * -1.5)'
+const EDGE_THICK = 'calc(var(--spacing) * 3)'
+const CORNER_OUT = 'calc(var(--spacing) * -2.5)'
+const CORNER_SIZE = 'calc(var(--spacing) * 5)'
+const RESIZE_AT: Record<Axis, JSX.CSSProperties> = {
+  n: {top: EDGE_OUT, height: EDGE_THICK},
+  s: {bottom: EDGE_OUT, height: EDGE_THICK},
+  e: {right: EDGE_OUT, width: EDGE_THICK},
+  w: {left: EDGE_OUT, width: EDGE_THICK},
+  ne: {top: CORNER_OUT, right: CORNER_OUT, width: CORNER_SIZE, height: CORNER_SIZE},
+  nw: {top: CORNER_OUT, left: CORNER_OUT, width: CORNER_SIZE, height: CORNER_SIZE},
+  se: {bottom: CORNER_OUT, right: CORNER_OUT, width: CORNER_SIZE, height: CORNER_SIZE},
+  sw: {bottom: CORNER_OUT, left: CORNER_OUT, width: CORNER_SIZE, height: CORNER_SIZE},
 }
 const HANDLE_LAYER = 'absolute z-panel-handles pointer-events-none'
 const HANDLE_LAYER_CARD = '-inset-px'
@@ -279,7 +283,8 @@ export function PanelHandles(props: {
           {(axis) => (
             <FloatingPanel.ResizeTrigger
               axis={axis}
-              class={`${RESIZE} ${RESIZE_AT[axis]}${props.open ? ' pointer-events-auto' : ''}${sheet() ? ` ${SHEET_GRABBER}` : ''}`}
+              class={`${RESIZE}${props.open ? ' pointer-events-auto' : ''}${sheet() ? ` ${SHEET_GRABBER}` : ''}`}
+              style={RESIZE_AT[axis]}
               {...lightProps({axis, size: props.place.size})}
               {...handleProps({
                 axis,

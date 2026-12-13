@@ -6,6 +6,8 @@ export const shortcuts = {
   'scrollbar-hidden': 'scrollbar-none [&::-webkit-scrollbar]:hidden',
   'outline-focus': 'outline-2 outline-solid outline-primary-focus',
   'max-w-viewport-inset': 'max-w-[calc(100vw-2rem)]',
+  'children-over-inline-styles':
+    '*:!static *:!inset-auto *:!w-full *:!h-full *:!max-h-none *:!transform-none *:!opacity-100 *:!visible *:!pointer-events-auto *:!border-none *:!rounded-none *:!shadow-none',
 } satisfies StaticShortcutMap
 
 export const controls = {
