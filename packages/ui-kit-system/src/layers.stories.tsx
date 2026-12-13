@@ -24,16 +24,15 @@ function hitsAtCentre(element: Element): boolean {
 }
 
 function hitsAtCentreWithPointerEvents(element: HTMLElement): boolean {
-  const chain: HTMLElement[] = []
-  for (let node: HTMLElement | null = element; node; node = node.parentElement) chain.push(node)
-  const previous = chain.map((node) => ({
-    node,
-    value: node.style.getPropertyValue('pointer-events'),
-    priority: node.style.getPropertyPriority('pointer-events'),
-  }))
-  chain.forEach((node) => node.style.setProperty('pointer-events', 'auto', 'important'))
+  const document = element.ownerDocument
+  const sheet = new CSSStyleSheet()
+  sheet.replaceSync(
+    '[data-scope="tooltip"][data-part="positioner"], [data-scope="tooltip"][data-part="positioner"] * { pointer-events: auto !important; }',
+  )
+  const previous = document.adoptedStyleSheets
+  document.adoptedStyleSheets = [...previous, sheet]
   const hit = hitsAtCentre(element)
-  previous.forEach(({node, value, priority}) => node.style.setProperty('pointer-events', value, priority))
+  document.adoptedStyleSheets = previous
   return hit
 }
 
@@ -97,7 +96,7 @@ async function checkPopups(layer: HTMLElement): Promise<void> {
   const page = within(layer.ownerDocument.body)
   await userEvent.hover(within(layer).getByRole('button', {name: 'Explain'}))
   await waitFor(() => expect(page.getByText('Layers sit by purpose')).toBeVisible())
-  expect(hitsAtCentreWithPointerEvents(page.getByText('Layers sit by purpose'))).toBe(true)
+  await waitFor(() => expect(hitsAtCentreWithPointerEvents(page.getByText('Layers sit by purpose'))).toBe(true))
   await userEvent.hover(within(layer).getByRole('combobox', {name: 'Size'}))
   await userEvent.click(within(layer).getByRole('combobox', {name: 'Size'}))
   const listbox = await page.findByRole('listbox')
