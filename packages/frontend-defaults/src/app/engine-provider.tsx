@@ -1,11 +1,15 @@
 import {createMemo, onCleanup, untrack, type Accessor} from 'solid-js'
 import {
+  Conciv,
   makeEngineRpcClient,
+  makeQueryUtils,
   setupEngineReachability,
   trustedAgain,
   type EngineClient,
   type EngineConnection,
   type EngineTrust,
+  type ConcivClient,
+  type QueryUtils,
 } from '@conciv/client'
 import {createBrowserEngine, type PlatformEngine} from './browser-engine.js'
 import {engineConnected, engineLocked} from './engine-login.js'
@@ -16,6 +20,8 @@ type EngineContext = {
   readonly engine: Accessor<ConnectedEngine | undefined>
   readonly connect: ((apiBase: string, token: string | undefined) => void) | undefined
   readonly client: EngineClient
+  readonly utils: QueryUtils
+  readonly conciv: ConcivClient
   readonly session: {read: () => string | null}
   readonly trust: Accessor<EngineTrust | undefined>
   readonly locked: () => boolean
@@ -83,6 +89,8 @@ export const {use: useEngine, provider: EngineProvider} = createSimpleContext({
       const current = untrack(trust)
       return current !== undefined && engineLocked(current.status())
     }
-    return {engine, connect: opened.connect, client, session, trust, locked}
+    const utils = makeQueryUtils(client)
+    const conciv = Conciv.make(client, {server: () => engine()?.apiBase ?? ''})
+    return {engine, connect: opened.connect, client, utils, conciv, session, trust, locked}
   },
 })

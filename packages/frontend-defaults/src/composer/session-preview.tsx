@@ -13,11 +13,12 @@ import {
 import {ChatProvider, Icon, MarkdownHighlightProvider, Thread, type Chat} from '@conciv/ui-kit-chat'
 import type {ChatMessage} from '@conciv/types/chat-message-types'
 import type {HarnessSessionId, SessionId} from '@conciv/types/chat-types'
-import {useAnnounce, useAppData} from '../app/context.js'
+import {useAnnounce} from '../app/context.js'
 import {ConversationSkeleton} from '../pane/indicators.js'
 import {createResumeCopy} from './resume-copy.js'
 import {widgetErrors} from '@conciv/errors'
 import {HIGHLIGHT_MARKS} from './highlight-classes.js'
+import {useEngine} from '../app/engine-provider.js'
 
 type PreviewTarget = {
   title: string
@@ -72,12 +73,12 @@ export function SessionPreview(props: {
 }
 
 function PreviewBody(props: {target: PreviewTarget; input: () => HTMLElement | null}): JSX.Element {
-  const appData = useAppData()
+  const {utils} = useEngine()
   const formatHotkey = useFormatHotkey()
   let viewport: HTMLElement | undefined
   const input = (before: string | null) => ({...props.target.read, before, limit: PAGE_LIMIT})
   const pages = useInfiniteQuery(() => ({
-    ...appData.utils.sessions.preview.infiniteOptions({
+    ...utils.sessions.preview.infiniteOptions({
       input,
       initialPageParam: null,
       getNextPageParam: (page) => page.earlier,

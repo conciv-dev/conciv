@@ -5,7 +5,7 @@ import {EngineLoginDialog, loggedIn} from '../app/engine-login.js'
 
 export const Route = createFileRoute('/panel/_authed/$sessionId/_chat/login')({
   beforeLoad: async ({context, params}) => {
-    if (await loggedIn(context)) throw redirect({state: SYSTEM_MOVE, to: '/panel/$sessionId', params})
+    if (await loggedIn(context.conciv)) throw redirect({state: SYSTEM_MOVE, to: '/panel/$sessionId', params})
   },
   component: ChatLoginRoute,
 })

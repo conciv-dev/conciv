@@ -3,11 +3,12 @@ import {getRouteApi, linkOptions, useParams, useRouteContext, useRouter, type Li
 import {useQuery} from '@conciv/client'
 import {widgetErrors} from '@conciv/errors'
 import type {TitlebarItem} from '@conciv/frontend-plugin-api'
-import {useApiBase, useAppData, useConnected, usePreferences} from '../app/context.js'
+import {useApiBase, useConnected, usePreferences} from '../app/context.js'
 import {useEngineReachability} from '../app/reachability.js'
 import {useSettingsReturnView} from '../lib/view-link.js'
 import {lockedMessage} from './engine-lock-messages.js'
 import {ENGINE_OUTDATED_MESSAGE, engineOlderThanWidget, engineVersionQueryOptions} from './engine-notice.js'
+import {useEngine} from '../app/engine-provider.js'
 
 const sessionRoute = getRouteApi('/panel/_authed/$sessionId')
 
@@ -27,7 +28,7 @@ function loginLink(sessionId: string, view: string | undefined): LinkOptions {
 
 export function useCoreTitlebarItems(): Accessor<readonly TitlebarItem[]> {
   const preferences = usePreferences()
-  const appData = useAppData()
+  const {utils} = useEngine()
   const router = useRouter()
   const reachability = useEngineReachability()
   const apiBase = useApiBase()
@@ -38,7 +39,7 @@ export function useCoreTitlebarItems(): Accessor<readonly TitlebarItem[]> {
   const connection = useRouteContext({strict: false, select: (context) => context.connection})
   const returnView = useSettingsReturnView()
   const engineVersion = useQuery(() => engineVersionQueryOptions(apiBase(), connection()?.(), connected()))
-  const session = useQuery(() => appData.utils.sessions.get.queryOptions({input: {sessionId: sessionId()}}))
+  const session = useQuery(() => utils.sessions.get.queryOptions({input: {sessionId: sessionId()}}))
 
   const inspect: TitlebarItem = {
     id: 'inspect',

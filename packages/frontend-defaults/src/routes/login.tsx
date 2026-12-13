@@ -7,7 +7,8 @@ import {loginSearchSchema} from '../lib/login-search-schemas.js'
 export const Route = createFileRoute('/login')({
   validateSearch: loginSearchSchema,
   beforeLoad: async ({context, search}) => {
-    if (await loggedIn(context)) throw redirect({state: SYSTEM_MOVE, href: search.redirect ?? '/panel?open=true'})
+    if (await loggedIn(context.conciv))
+      throw redirect({state: SYSTEM_MOVE, href: search.redirect ?? '/panel?open=true'})
   },
   component: LoginRoute,
 })

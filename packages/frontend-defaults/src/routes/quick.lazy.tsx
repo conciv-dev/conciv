@@ -8,7 +8,7 @@ import ChevronUp from 'lucide-solid/icons/chevron-up'
 import Columns2 from 'lucide-solid/icons/columns-2'
 import PictureInPicture2 from 'lucide-solid/icons/picture-in-picture-2'
 import X from 'lucide-solid/icons/x'
-import {useAppData, useConnectionGeneration, usePreferences, useSuppressed} from '../app/context.js'
+import {useConnectionGeneration, usePreferences, useSuppressed} from '../app/context.js'
 import {toRawHotkey} from '../lib/hotkey.js'
 import {PaneProvider} from '../app/pane-provider.js'
 import {useStartFailed} from '../app/start-session.js'
@@ -23,6 +23,8 @@ import {quickExitOptions, quickSearchFor} from '../lib/quick-search.js'
 import {usePopOut} from '../shell/pop-out.js'
 import {Link} from '../lib/link.js'
 import {PluginSession} from '../shell/plugin-surfaces.js'
+import {useEngine} from '../app/engine-provider.js'
+import {useSessions} from '../app/sessions-provider.js'
 
 const HEADER_LINK = buttonClass({variant: 'ghost', size: 'icon'})
 
@@ -132,13 +134,14 @@ function QuickTerminalHeader(props: {
 }
 
 function PaneUsage(props: {sessionId: string}): JSX.Element {
-  const appData = useAppData()
-  const session = useQuery(() => appData.utils.sessions.get.queryOptions({input: {sessionId: props.sessionId}}))
+  const {utils} = useEngine()
+  const session = useQuery(() => utils.sessions.get.queryOptions({input: {sessionId: props.sessionId}}))
   return <ContextTracker usage={session.data?.usage ?? null} />
 }
 
 function QuickLayer(): JSX.Element {
-  const appData = useAppData()
+  const {utils} = useEngine()
+  const sessions = useSessions()
   const suppressed = useSuppressed()
   const preferences = usePreferences()
   const router = useRouter()
@@ -148,7 +151,7 @@ function QuickLayer(): JSX.Element {
   const paneIds = createMemo(
     on(
       () => search().panes,
-      () => search().panes.filter((sessionId) => !appData.sessionDeleted(sessionId)),
+      () => search().panes.filter((sessionId) => !sessions.deleted(sessionId)),
     ),
   )
   const focusedIndex = () => Math.min(search().focus, Math.max(0, paneIds().length - 1))
@@ -164,15 +167,14 @@ function QuickLayer(): JSX.Element {
   const openPane = (sessionId: string): void => {
     const ids = [...paneIds(), sessionId]
     setSearch(ids, ids.length - 1)
-    void appData.invalidateSession(sessionId)
+    void sessions.refresh(sessionId)
     resetPaneFlex(rowEl)
   }
 
   const startFailed = useStartFailed()
   const createFreshPane = useMutation(() =>
-    appData.utils.sessions.create.mutationOptions({
+    utils.sessions.create.mutationOptions({
       scope: PANE_SESSIONS_SCOPE,
-      onSuccess: appData.sessionCreated,
       onError: startFailed,
     }),
   )
@@ -182,12 +184,7 @@ function QuickLayer(): JSX.Element {
     createFreshPane.mutate(undefined, {onSuccess: ({sessionId}) => openPane(sessionId)})
   }
 
-  const deletePaneSession = useMutation(() =>
-    appData.utils.sessions.delete.mutationOptions({
-      scope: PANE_SESSIONS_SCOPE,
-      onSettled: (_outcome, _error, input) => appData.invalidateSession(input.sessionId),
-    }),
-  )
+  const deletePaneSession = useMutation(() => utils.sessions.delete.mutationOptions({scope: PANE_SESSIONS_SCOPE}))
 
   const closePane = (index: number) => {
     const ids = paneIds()

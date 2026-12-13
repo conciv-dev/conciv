@@ -6,9 +6,9 @@ import {panelSessionSearchSchema} from '../lib/session-search-schemas.js'
 export const Route = createFileRoute('/panel/_authed/$sessionId')({
   validateSearch: panelSessionSearchSchema,
   beforeLoad: async ({context, params}) => {
-    const resolved = await context.queryClient
+    const resolved = await context.conciv.queryClient
       .ensureQueryData({
-        ...context.data.utils.sessions.resolve.queryOptions({input: {id: params.sessionId}}),
+        ...context.conciv.rpc.utils.sessions.resolve.queryOptions({input: {id: params.sessionId}}),
         networkMode: 'always',
         retry: false,
       })
@@ -21,13 +21,13 @@ export const Route = createFileRoute('/panel/_authed/$sessionId')({
     throw redirect({state: SYSTEM_MOVE, to: '/panel/$sessionId', params: {sessionId: resolved.sessionId}})
   },
   loader: async ({context, params}) => {
-    await context.queryClient
+    await context.conciv.queryClient
       .query({
-        ...context.data.utils.sessions.get.queryOptions({input: {sessionId: params.sessionId}}),
+        ...context.conciv.rpc.utils.sessions.get.queryOptions({input: {sessionId: params.sessionId}}),
         staleTime: 'static',
       })
       .catch((error: unknown) =>
-        context.data.log.error({
+        context.conciv.log.error({
           message: 'the session row did not load before the panel',
           action: 'sessions',
           sessionId: params.sessionId,

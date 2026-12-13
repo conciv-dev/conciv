@@ -7,13 +7,15 @@ import type {EngineConnection, EngineClient} from '@conciv/client'
 import {isRunPhaseTerminal, type RunLifecycle} from '@conciv/types/chat-event-types'
 import type {ApprovalAsk} from '@conciv/types/permission-rows'
 import type {QueuedMessage} from '@conciv/types/chat-message-types'
-import type {AppData} from '../data/app-data.js'
+import {useEngine} from './engine-provider.js'
+import {useSessions} from './sessions-provider.js'
 import {putBackInDraft, returnQueueToDraft, type DraftSink, type QueueOwner} from '../pane/pane-attachments.js'
 import {
   appendDraft,
   draftCacheSink,
   makeDraftWriteChain,
   prependDraft,
+  usePaneDrafts,
   type DraftWriteChain,
 } from '../pane/draft-storage.js'
 import {becameTrusted} from './engine-login.js'
@@ -61,7 +63,6 @@ type LiveSessionsDeps = {
   rpc: EngineClient
   connection: Accessor<EngineConnection | undefined>
   generation: Accessor<number>
-  appData: AppData
   queryClient: QueryClient
   announce: (message: string) => void
   notify: Notify
@@ -84,6 +85,9 @@ function clientWorking(chat: ChatSession): boolean {
 
 export function makeLiveSessions(deps: LiveSessionsDeps): LiveSessions {
   const log = useLog()
+  const {utils} = useEngine()
+  const sessions = useSessions()
+  const paneDrafts = usePaneDrafts()
   const keepDraft = makeDraftWriteChain()
   const notifyReturnFailed = () => deps.notify(DRAFT_RETURN_FAILED, {tone: 'danger'})
   const [state, setState] = createStore<{
@@ -120,8 +124,8 @@ export function makeLiveSessions(deps: LiveSessionsDeps): LiveSessions {
     const run = readRun(sessionId)
     if (lifecycle.runId === run.settled || !(lifecycle.runId === run.live || sentHere)) return
     setState('runs', sessionId, {live: null, settled: lifecycle.runId})
-    void deps.appData.invalidateSession(sessionId)
-    void deps.queryClient.invalidateQueries({queryKey: deps.appData.utils.markers.list.key({input: {sessionId}})})
+    void sessions.refresh(sessionId)
+    void deps.queryClient.invalidateQueries({queryKey: utils.markers.list.key({input: {sessionId}})})
     if (lifecycle.phase === 'completed') deps.announce('conciv replied.')
   }
 
@@ -135,7 +139,7 @@ export function makeLiveSessions(deps: LiveSessionsDeps): LiveSessions {
     returnQueueToDraft(
       session,
       state.paneDraftSinks[sessionId]?.queue ??
-        draftCacheSink(keepDraft, deps.appData, sessionId, appendDraft, notifyReturnFailed),
+        draftCacheSink(keepDraft, paneDrafts, sessionId, appendDraft, notifyReturnFailed),
     )
   }
 
@@ -180,7 +184,7 @@ export function makeLiveSessions(deps: LiveSessionsDeps): LiveSessions {
       }) ?? (() => {})
     onCleanup(() => {
       stopTrust()
-      if (untrack(session.runInProgress)) void deps.appData.invalidateSession(sessionId)
+      if (untrack(session.runInProgress)) void sessions.refresh(sessionId)
     })
     return session
   }
@@ -245,7 +249,7 @@ export function makeLiveSessions(deps: LiveSessionsDeps): LiveSessions {
       putBackInDraft(
         [item],
         state.paneDraftSinks[sessionId]?.steered ??
-          draftCacheSink(keepDraft, deps.appData, sessionId, prependDraft, notifyReturnFailed),
+          draftCacheSink(keepDraft, paneDrafts, sessionId, prependDraft, notifyReturnFailed),
       )
     },
   }

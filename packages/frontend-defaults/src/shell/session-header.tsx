@@ -15,7 +15,7 @@ import {TITLEBAR_BUTTON} from './title-bar/title-bar-classes.js'
 import {TitlebarItem} from '@conciv/frontend-plugin-api'
 import {usePluginHost} from '@internal/frontend-app-api/plugin/host'
 import type {StatusBarView} from '../pane/status-bar.js'
-import {useAnnounce, useAppData, useSettings} from '../app/context.js'
+import {useAnnounce, useSettings} from '../app/context.js'
 import {usePane} from '../app/pane-context.js'
 import {SessionSelector} from '../composer/session-selector.js'
 import {usePanelChrome} from '../app/panel-chrome.js'
@@ -30,6 +30,7 @@ import {PositionMenu} from './panel/position-menu.js'
 import type {PanelPlace} from './panel/place.js'
 import {TitleBar, useTitleBar} from './title-bar/title-bar.js'
 import {SiteCard} from './title-bar/site-card.js'
+import {useEngine} from '../app/engine-provider.js'
 
 const sessionRoute = getRouteApi('/panel/_authed/$sessionId')
 
@@ -186,7 +187,7 @@ function showPopOutLost(lostSession: () => string | undefined, popOut: ReturnTyp
 
 export function SessionHeader(props: {views: readonly StatusBarView[]}): JSX.Element {
   const params = sessionRoute.useParams()
-  const appData = useAppData()
+  const {utils} = useEngine()
   const router = useRouter()
   const canGoBack = useCanGoBack()
   const pane = usePane()
@@ -205,7 +206,7 @@ export function SessionHeader(props: {views: readonly StatusBarView[]}): JSX.Ele
   const popOut = usePopOut(() => params().sessionId)
   showPopOutLost(() => (search().popOut === 'lost' ? params().sessionId : undefined), popOut)
 
-  const session = useQuery(() => appData.utils.sessions.get.queryOptions({input: {sessionId: params().sessionId}}))
+  const session = useQuery(() => utils.sessions.get.queryOptions({input: {sessionId: params().sessionId}}))
   const row = () => (session.isPending ? undefined : session.data)
   const usage = () => row()?.usage ?? null
   const sessionName = () => {

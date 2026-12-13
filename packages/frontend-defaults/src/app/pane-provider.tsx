@@ -1,7 +1,8 @@
 import type {JSX} from 'solid-js'
 import {useRouter} from '@tanstack/solid-router'
 import {useQuery} from '@conciv/client'
-import {useAnnounce, useAppData, useAppQueryClient, useLiveSessions, usePaneChat} from './context.js'
+import {useAnnounce, useAppQueryClient, useLiveSessions, usePaneChat} from './context.js'
+import {useEngine} from './engine-provider.js'
 import {PaneContext, createChatScrollSlot, makePendingAttachmentQueue, type PaneContextValue} from './pane-context.js'
 import {makeRefreshCoordinator} from '../pane/refresh-coordinator.js'
 import {useStartSession} from './start-session.js'
@@ -13,7 +14,7 @@ export function PaneProvider(props: {
   onReplaceSession?: (sessionId: string) => Promise<void> | void
   children: JSX.Element
 }): JSX.Element {
-  const appData = useAppData()
+  const {utils} = useEngine()
   const queryClient = useAppQueryClient()
   const announce = useAnnounce()
   const router = useRouter()
@@ -26,13 +27,13 @@ export function PaneProvider(props: {
       .catch(() => undefined)
 
   const chat = usePaneChat(() => props.sessionId)
-  const session = useQuery(() => appData.utils.sessions.get.queryOptions({input: {sessionId: props.sessionId}}))
+  const session = useQuery(() => utils.sessions.get.queryOptions({input: {sessionId: props.sessionId}}))
   const {status} = createPaneStatus({chat, ranBefore: () => (session.data?.lastRunAt ?? null) !== null})
   const coordinator = makeRefreshCoordinator({
     chat,
     liveSessions: useLiveSessions(),
     sessionId: () => props.sessionId,
-    appData,
+    utils,
     queryClient,
     announce,
   })

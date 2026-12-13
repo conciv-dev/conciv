@@ -1,5 +1,5 @@
 import {describe, expect, test, it} from 'vitest'
-import {lazy, type Component} from 'solid-js'
+import {lazy, onCleanup, type Component} from 'solid-js'
 import {Panel, Plugin} from '@conciv/frontend-plugin-api'
 import {page, userEvent as browserUserEvent, userEvent as browserInput} from 'vitest/browser'
 import {cleanup, render, screen, within} from '@solidjs/testing-library'
@@ -740,7 +740,7 @@ describe('logging in', () => {
 })
 
 describe('a plugin tab, its dialogs and its overlay', () => {
-  test('a lazy plugin tab shows the shell loader only after a short wait and until its chunk loads, and a failed chunk crashes it, a plugin tab that crashes says so and comes back on Retry, while the page plugin the config turns off stays off in the engine and the page', async () => {
+  test('a lazy plugin tab shows the shell loader only after a short wait and until its chunk loads, and a failed chunk crashes it, a plugin tab that crashes says so and comes back on Retry, while the page plugin the config turns off stays off in the engine and the page, and a plugin tab whose cleanup throws still lets the widget unmount and close its browser tab on the engine', async () => {
     const user = userEvent.setup()
     const engine = boardEngine({crash: true})
     const shelfChunk = Promise.withResolvers<{default: Component}>()
@@ -763,7 +763,28 @@ describe('a plugin tab, its dialogs and its overlay', () => {
         })
       },
     })
-    await mountShell({engine, plugins: [{id: 'shelf', plugin: shelf}]})
+    const pantry = Plugin.define({
+      setup(ctx) {
+        ctx.add(Panel, {
+          id: 'pantry',
+          region: 'pane',
+          list: () => [{id: 'pantry', title: 'Pantry', pinned: true}],
+          render: () => {
+            onCleanup(() => {
+              throw new Error('the Pantry tab fails as it closes')
+            })
+            return <p>Two jars</p>
+          },
+        })
+      },
+    })
+    await mountShell({
+      engine,
+      plugins: [
+        {id: 'shelf', plugin: shelf},
+        {id: 'pantry', plugin: pantry},
+      ],
+    })
 
     await user.click(await screen.findByRole('tab', {name: 'Shelf'}))
     const shelfPanel = screen.getByRole('tabpanel', {name: 'Shelf'})
@@ -789,6 +810,13 @@ describe('a plugin tab, its dialogs and its overlay', () => {
     await user.keyboard('{Alt>}')
     expect(page.getByText('Inspecting · click to open source · Esc to exit', {exact: true}).query()).toBeNull()
     await user.keyboard('{/Alt}')
+
+    await user.click(screen.getByRole('tab', {name: 'Pantry'}))
+    expect(await within(screen.getByRole('tabpanel', {name: 'Pantry'})).findByText('Two jars')).toBeVisible()
+    await browserTabsOnceAnyShown(engine)
+    const [shownIn] = await createORPCClient<EngineClient>(engine.connect().link).tabs.sessions()
+    cleanup()
+    expect((await browserTabsOnceCounted(engine, SessionId.parse(shownIn), 0)).tabs).toEqual([])
   })
 
   it.each([

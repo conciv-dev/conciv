@@ -1,102 +1,64 @@
-import {observable, useContext, type Accessor} from 'solid-js'
-import {WidgetLogContext} from '@conciv/frontend-plugin-api/host'
-import {Cause, Effect, Fiber, Queue, Schema, Stream} from 'effect'
-import {Log} from '@internal/log'
-import type {ConcivClient} from '@conciv/client'
-
-type EngineEvent = ReturnType<ConcivClient['event']['subscribe']> extends AsyncIterable<infer Event> ? Event : never
-
-type SessionDeletedEvent = Extract<EngineEvent, {type: 'session.deleted'}>
-
-const SessionEventsFailed = Schema.TaggedStruct('SessionEventsFailed', {cause: Schema.Unknown})
+import {onCleanup, type Accessor} from 'solid-js'
+import {createKeyed} from '@conciv/frontend-plugin-api'
+import {useQuery, type ConcivClient, type QueryUtils} from '@conciv/client'
+import type {Log} from 'evlog'
+import type {ConnectedEngine} from '../app/platform.js'
 
 type EngineSessionsInput = {
   readonly client: ConcivClient
-  readonly server: Accessor<string>
+  readonly utils: QueryUtils
+  readonly engine: Accessor<ConnectedEngine | undefined>
   readonly forget: (sessionId: string) => void
   readonly refreshSearch: () => void
+  readonly log: Log
 }
 
-function followServer(server: Accessor<string>): Stream.Stream<string> {
-  return Stream.callback<string>((queue) =>
-    Effect.acquireRelease(
-      Effect.sync(() => observable(server).subscribe((apiBase) => Queue.offerUnsafe(queue, apiBase))),
-      (watching) => Effect.sync(() => watching.unsubscribe()),
-    ),
-  )
-}
-
-function isSessionDeleted(event: EngineEvent): event is SessionDeletedEvent {
-  return event.type === 'session.deleted'
-}
-
-const awaitEngineBound = Effect.fn('app.sessions.awaitEngineBound')(function* (server: Accessor<string>) {
-  yield* followServer(server).pipe(
-    Stream.filter((apiBase) => apiBase !== ''),
-    Stream.runHead,
-  )
-})
-
-const forgetDeletedSession = Effect.fn('app.sessions.forgetDeleted')(function* (
-  sessionId: string,
-  forget: (sessionId: string) => void,
-) {
-  yield* Effect.annotateCurrentSpan('sessionId', sessionId)
-  yield* Effect.sync(() => forget(sessionId))
-})
-
-const subscriptionSignal = Effect.acquireRelease(
-  Effect.sync(() => new AbortController()),
-  (subscription) => Effect.sync(() => subscription.abort()),
-)
-
-const readDeletedSessions = Effect.fn('app.sessions.readDeleted')(
-  function* (input: EngineSessionsInput) {
-    const subscription = yield* subscriptionSignal
-    yield* Stream.fromAsyncIterable(input.client.event.subscribe({signal: subscription.signal}), (cause) =>
-      SessionEventsFailed.make({cause}),
-    ).pipe(
-      Stream.filter(isSessionDeleted),
-      Stream.runForEach((event) => forgetDeletedSession(event.data.sessionID, input.forget)),
-    )
-  },
-  Effect.scoped,
-  Effect.catchCauseIf(
-    (cause) => !Cause.hasInterruptsOnly(cause),
-    (cause) => Log.error('[conciv] stopped reading session deletions', {cause}),
-  ),
-)
-
-const readIndexChanges = Effect.fn('app.sessions.readIndexChanges')(
-  function* (input: EngineSessionsInput) {
-    const subscription = yield* subscriptionSignal
-    const changes = yield* Effect.tryPromise({
-      try: () => input.client.sessions.changes(undefined, {signal: subscription.signal}),
-      catch: (cause) => SessionEventsFailed.make({cause}),
-    })
-    yield* Stream.fromAsyncIterable(changes, (cause) => SessionEventsFailed.make({cause})).pipe(
-      Stream.map((change) => change.version),
-      Stream.changes,
-      Stream.drop(1),
-      Stream.runForEach(() => Effect.sync(input.refreshSearch)),
-    )
-  },
-  Effect.scoped,
-  Effect.catchCauseIf(
-    (cause) => !Cause.hasInterruptsOnly(cause),
-    (cause) => Log.error('[conciv] stopped following the session search index', {cause}),
-  ),
-)
-
-const followSessions = Effect.fn('app.sessions.follow')(function* (input: EngineSessionsInput) {
-  yield* awaitEngineBound(input.server)
-  yield* Effect.all([readDeletedSessions(input), readIndexChanges(input)], {concurrency: 'unbounded', discard: true})
-})
-
-export function followEngineSessions(input: EngineSessionsInput): () => void {
-  const reader = Effect.runFork(followSessions(input).pipe(Effect.provide(useContext(WidgetLogContext).layer)))
-
-  return () => {
-    Effect.runFork(Fiber.interrupt(reader))
+async function forgetDeleted(input: EngineSessionsInput, signal: AbortSignal): Promise<void> {
+  try {
+    for await (const event of input.client.event.subscribe({signal})) {
+      if (signal.aborted) return
+      if (event.type === 'session.deleted') input.forget(event.data.sessionID)
+    }
+  } catch (error) {
+    if (!signal.aborted) input.log.error({message: 'stopped reading session deletions', action: 'sessions', error})
   }
+}
+
+function followIndexChanges(input: EngineSessionsInput): void {
+  const changes = useQuery(() => ({
+    ...input.utils.sessions.changes.liveOptions(),
+    enabled: input.engine() !== undefined,
+    networkMode: 'always',
+    retry: false,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+    gcTime: 0,
+  }))
+  createKeyed(
+    () => changes.error,
+    (error) => input.log.error({message: 'stopped following the session search index', action: 'sessions', error}),
+  )
+  createKeyed(input.engine, () => {
+    const baseline = {pending: true}
+    createKeyed(
+      () => changes.data?.version,
+      () => {
+        if (baseline.pending) baseline.pending = false
+        else input.refreshSearch()
+      },
+    )
+  })
+}
+
+function followDeletions(input: EngineSessionsInput): void {
+  createKeyed(input.engine, () => {
+    const subscription = new AbortController()
+    onCleanup(() => subscription.abort())
+    void forgetDeleted(input, subscription.signal)
+  })
+}
+
+export function followEngineSessions(input: EngineSessionsInput): void {
+  followIndexChanges(input)
+  followDeletions(input)
 }
