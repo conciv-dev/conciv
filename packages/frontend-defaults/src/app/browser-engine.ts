@@ -1,3 +1,4 @@
+import type {Accessor} from 'solid-js'
 import {createStore} from 'solid-js/store'
 import {
   makeBrowserEngineConnection,
@@ -5,11 +6,11 @@ import {
   type BrowserEngineConnection,
   type BrowserEngineConnectionOptions,
 } from '@conciv/client'
-import type {Platform, PlatformEngine} from './platform.js'
+import type {PlatformEngine} from './platform.js'
 
-export type BrowserEngine = {
-  readonly engine: Platform['engine']
-  readonly connect: NonNullable<Platform['connect']>
+type BrowserEngine = {
+  readonly engine: Accessor<PlatformEngine>
+  readonly connect: (apiBase: string, token: string | undefined) => void
   readonly dispose: () => void
 }
 

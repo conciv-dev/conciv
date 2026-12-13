@@ -1,15 +1,4 @@
-import {
-  Show,
-  createMemo,
-  createResource,
-  createRoot,
-  getOwner,
-  on,
-  onCleanup,
-  untrack,
-  type Accessor,
-  type JSX,
-} from 'solid-js'
+import {Show, createMemo, createResource, createRoot, getOwner, on, onCleanup, untrack, type JSX} from 'solid-js'
 import {RouterProvider, createBrowserHistory, type RouterHistory} from '@tanstack/solid-router'
 import {
   createStoredHistory,
@@ -17,13 +6,7 @@ import {
   memoryHistoryAdapter,
   type HistoryTrust,
 } from '@internal/storage-history'
-import {
-  makeEngineRpcClient,
-  trustedAgain,
-  type EngineConnection,
-  type EngineClient,
-  type TrustStatus,
-} from '@conciv/client'
+import {makeEngineRpcClient, type EngineConnection, type EngineClient, type TrustStatus} from '@conciv/client'
 import {createConcivRouter, disposeConcivRouter, type ConcivRouterConfig} from './router.js'
 import {parseConcivSettings, type ConcivSettings} from './data/settings.js'
 import {styleRoot} from './lib/shadow.js'
@@ -35,15 +18,15 @@ import {PlatformProvider, type EngineBinding, type Platform} from './app/platfor
 import {widgetErrors} from '@conciv/errors'
 import {useLog} from '@conciv/frontend-plugin-api/host'
 import {BrowserTabProvider, useBrowserTab} from './runtime/browser-tab/browser-tab-provider.js'
-import {WidgetLogProvider, useSendWidgetLogTo} from './app/widget-log-provider.js'
+import {WidgetLogProvider} from './app/widget-log-provider.js'
+import {EngineProvider, boundEngine, useEngine, type EngineContext} from './app/engine-provider.js'
 import type {Log} from 'evlog'
 
 export {createDraftStore, openBrowserDraftStore, type DraftStore} from './runtime/persistence/drafts.js'
 export {WIDGET_LAYER} from './lib/widget-layer.js'
-export {createBrowserEngine, type BrowserEngine} from './app/browser-engine.js'
 export type {BuiltinPlugins, DeclaredToolGroup} from './runtime/plugin/builtins.js'
 export type {ComposedPlugin} from './runtime/plugin/root.js'
-export type {EngineBinding, Platform, PlatformEngine} from './app/platform.js'
+export type {EngineBinding, EngineSource, Platform} from './app/platform.js'
 
 type ConcivRouter = ReturnType<typeof createConcivRouter>
 
@@ -52,12 +35,6 @@ type AppParts = {
   settings: ConcivSettings
   plugins: readonly ComposedPlugin[]
   builtins: BuiltinPlugins
-}
-
-type EngineRpc = {
-  client: EngineClient
-  session: {read: () => string | null}
-  engine: Accessor<EngineBinding | undefined>
 }
 
 function runDisposers(disposers: ReadonlyArray<() => void>, log: Log): void {
@@ -95,7 +72,7 @@ function navigationHistory(platform: Platform, connection: EngineConnection | un
   if (typeof navigation === 'object') return {history: navigation.history, settled: Promise.resolve(), teardown: []}
   const {tab, persist} = useBrowserTab()
   const adapter =
-    navigation === 'stored' && persist && connection !== undefined
+    persist && connection !== undefined
       ? engineHistoryAdapter({
           rpc: makeEngineRpcClient(() => connection).history,
           key: {widget: platform.id, tab},
@@ -169,39 +146,19 @@ function renderRouter(router: ConcivRouter, navigation: Navigation): JSX.Element
   return tree.view
 }
 
-function callsOnceConnected(connection: () => EngineConnection): () => EngineConnection {
-  return () => {
-    const current = connection()
-    return {
-      ...current,
-      link: {
-        call: async (path, input, options) => {
-          if (path[0] !== 'auth') await trustedAgain(current.trust, options.signal, engineConnected)
-          options.signal?.throwIfAborted()
-          return current.link.call(path, input, options)
-        },
-      },
-    }
-  }
+function firstBinding(engine: EngineContext): EngineBinding | undefined {
+  const first = untrack(engine.engine)
+  return first.kind === 'bound' ? first : undefined
 }
 
-function boundEngine(platform: Platform): Accessor<EngineBinding | undefined> {
-  return createMemo(() => {
-    const engine = platform.engine()
-    return engine.kind === 'bound' ? engine : undefined
-  })
-}
-
-function BoundApp(props: AppParts & EngineRpc & {binding: EngineBinding}): JSX.Element {
+function BoundApp(props: AppParts & {binding: EngineBinding}): JSX.Element {
   const platform = untrack(() => props.platform)
   const first = untrack(() => props.binding)
-  const engine = untrack(() => props.engine)
-  const binding = (): EngineBinding => engine() ?? first
+  const {engine, client, session} = useEngine()
+  const bound = boundEngine(engine)
+  const binding = (): EngineBinding => bound() ?? first
   const apiBase = (): string => binding().apiBase
   const connection = (): EngineConnection => binding().connection
-  const client = untrack(() => props.client)
-  const session = untrack(() => props.session)
-  useSendWidgetLogTo()({rpc: client, browserTab: useBrowserTab().tab, widget: platform.id})
   const log = useLog()
   const login = createEngineLogin(connection, platform.loginCode ?? consumeMagicLinkCode())
   const navigation = navigationHistory(platform, first.connection, log)
@@ -231,13 +188,11 @@ function BoundApp(props: AppParts & EngineRpc & {binding: EngineBinding}): JSX.E
   return renderRouter(router, navigation)
 }
 
-function ServersApp(props: AppParts & EngineRpc): JSX.Element {
+function ServersApp(props: AppParts): JSX.Element {
   const platform = untrack(() => props.platform)
-  const binding = untrack(() => props.engine)
+  const {engine, connect, client, session} = useEngine()
+  const binding = boundEngine(engine)
   const connection = (): EngineConnection | undefined => binding()?.connection
-  const client = untrack(() => props.client)
-  const session = untrack(() => props.session)
-  useSendWidgetLogTo()({rpc: client, browserTab: useBrowserTab().tab, widget: platform.id})
   const navigation = {...navigationHistory(platform, undefined, useLog()), settled: Promise.resolve()}
   const router = createConcivRouter({
     ...routerConfig(
@@ -256,9 +211,9 @@ function ServersApp(props: AppParts & EngineRpc): JSX.Element {
     apiBase: () => binding()?.apiBase ?? '',
     connection,
     bindApiBase: (nextApiBase, token) => {
-      if (platform.connect === undefined) throw widgetErrors.CANNOT_BIND()
+      if (connect === undefined) throw widgetErrors.CANNOT_BIND()
       if (binding() !== undefined) throw widgetErrors.ALREADY_BOUND()
-      platform.connect(nextApiBase, token)
+      connect(nextApiBase, token)
     },
   })
   return renderRouter(router, navigation)
@@ -270,23 +225,18 @@ export function ConcivApp(props: {platform: Platform}): JSX.Element {
   const plugins = reserveComposedPlugins(platform.plugins ?? [], builtins)
   styleRoot(platform.root)
   const settings = parseConcivSettings(JSON.stringify(platform.settings ?? {}))
-  const first = untrack(platform.engine)
-  const engine = boundEngine(platform)
-  const session = {read: (): string | null => null}
-  const client = makeEngineRpcClient(
-    first.kind === 'bound' ? callsOnceConnected(() => (engine() ?? first).connection) : () => engine()?.connection,
-    () => session.read(),
-  )
-  const parts = {platform, settings, plugins, builtins, client, session, engine}
+  const parts = {platform, settings, plugins, builtins}
   return (
     <PlatformProvider value={platform}>
-      <WidgetLogProvider>
-        <BrowserTabProvider>
-          <Show when={first.kind === 'bound' ? first : undefined} fallback={<ServersApp {...parts} />}>
-            {(binding) => <BoundApp {...parts} binding={binding()} />}
-          </Show>
-        </BrowserTabProvider>
-      </WidgetLogProvider>
+      <BrowserTabProvider>
+        <EngineProvider>
+          <WidgetLogProvider>
+            <Show when={firstBinding(useEngine())} fallback={<ServersApp {...parts} />}>
+              {(binding) => <BoundApp {...parts} binding={binding()} />}
+            </Show>
+          </WidgetLogProvider>
+        </EngineProvider>
+      </BrowserTabProvider>
     </PlatformProvider>
   )
 }

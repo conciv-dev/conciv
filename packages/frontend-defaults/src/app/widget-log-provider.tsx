@@ -1,28 +1,23 @@
-import {onCleanup, untrack, type JSX, type ParentProps} from 'solid-js'
-import {startWidgetLog, type WidgetLogTarget} from '@internal/log/client'
+import {onCleanup, type JSX, type ParentProps} from 'solid-js'
+import {startWidgetLog} from '@internal/log/client'
 import {readLogRedact} from '@conciv/types/config-types'
 import {WidgetLogContext} from '@conciv/frontend-plugin-api/host'
-import {createSimpleContext} from './simple-context.js'
+import {useBrowserTab} from '../runtime/browser-tab/browser-tab-provider.js'
+import {useEngine} from './engine-provider.js'
 import {usePlatform} from './platform.js'
-
-const {use: useSendWidgetLogTo, provider: SendWidgetLogToProvider} = createSimpleContext({
-  name: 'SendWidgetLogTo',
-  init: (props: {value: (target: WidgetLogTarget) => void}) => untrack(() => props.value),
-})
-
-export {useSendWidgetLogTo}
 
 export function WidgetLogProvider(props: ParentProps): JSX.Element {
   const platform = usePlatform()
+  const {client} = useEngine()
+  const {tab, problems} = useBrowserTab()
   const logs = new AbortController()
   onCleanup(() => logs.abort())
-  const started = startWidgetLog(logs.signal, {
+  const widgetLog = startWidgetLog(client, logs.signal, {
     batchIntervalMs: platform.timings?.logBatchMs,
     redact: readLogRedact({config: platform.logRedact}),
+    stamp: {browserTab: tab, widget: platform.id},
   })
-  return (
-    <SendWidgetLogToProvider value={started.sendTo}>
-      <WidgetLogContext.Provider value={started}>{props.children}</WidgetLogContext.Provider>
-    </SendWidgetLogToProvider>
-  )
+  for (const problem of problems)
+    widgetLog.log.warn({message: 'the browser tab claim met a problem', action: 'browser tab', cause: problem})
+  return <WidgetLogContext.Provider value={widgetLog}>{props.children}</WidgetLogContext.Provider>
 }

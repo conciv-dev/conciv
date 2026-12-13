@@ -16,10 +16,10 @@ const MAX_ATTEMPTS = 2
 
 const WRITE_TIMEOUT_MS = 5000
 
-function readEvents(batch: readonly DrainContext[], target: WidgetLogTarget) {
+function readEvents(batch: readonly DrainContext[], stamp: WidgetLogStamp | undefined) {
   return batch.map(({event}) => {
     const {level, timestamp, service, ...fields} = event
-    return {level, timestamp, service, fields: {...fields, browserTab: target.browserTab, widget: target.widget}}
+    return {level, timestamp, service, fields: {...fields, ...stamp}}
   })
 }
 
@@ -37,15 +37,12 @@ export type WidgetLogWriter = {
   }
 }
 
-export type WidgetLogTarget = {
-  readonly rpc: WidgetLogWriter
-  readonly browserTab: string
-  readonly widget: string
-}
+type WidgetLogStamp = {readonly browserTab: string; readonly widget: string}
 
 export type WidgetLogOptions = {
   readonly batchIntervalMs?: number | undefined
   readonly redact?: boolean | undefined
+  readonly stamp?: WidgetLogStamp | undefined
 }
 
 export type WidgetLog = {
@@ -53,22 +50,15 @@ export type WidgetLog = {
   readonly layer: Layer.Layer<never>
 }
 
-export function startWidgetLog(
-  signal: AbortSignal,
-  options: WidgetLogOptions = {},
-): WidgetLog & {readonly sendTo: (target: WidgetLogTarget) => void} {
-  const destination = Promise.withResolvers<WidgetLogTarget | undefined>()
-  signal.addEventListener('abort', () => destination.resolve(undefined), {once: true})
+export function startWidgetLog(rpc: WidgetLogWriter, signal: AbortSignal, options: WidgetLogOptions = {}): WidgetLog {
   const drain = createDrainPipeline<DrainContext>({
     batch: {size: BATCH_SIZE, intervalMs: options.batchIntervalMs ?? BATCH_INTERVAL_MS},
     retry: {maxAttempts: MAX_ATTEMPTS},
     onDropped: (dropped) => dropped.forEach(printWidgetEvent),
   })(async (batch) => {
-    const target = await destination.promise
-    if (target === undefined) throw undeliverable(signal.reason)
-    await target.rpc.logs
+    await rpc.logs
       .write(
-        {events: readEvents(batch, target)},
+        {events: readEvents(batch, options.stamp)},
         {signal: AbortSignal.any([signal, AbortSignal.timeout(WRITE_TIMEOUT_MS)])},
       )
       .catch((error: unknown) => {
@@ -102,9 +92,5 @@ export function startWidgetLog(
     if (signal.aborted) printWidgetEvent(built)
     else drain(built)
   }
-  return {
-    log: evlogLog(write),
-    layer: evlogLoggerLayer({}, write),
-    sendTo: (target) => destination.resolve(target),
-  }
+  return {log: evlogLog(write), layer: evlogLoggerLayer({}, write)}
 }

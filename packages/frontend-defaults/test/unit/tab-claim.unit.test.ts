@@ -6,9 +6,8 @@ import {claimBrowserTab} from '../../src/runtime/browser-tab/tab-claim.js'
 import {mapStorage, unreadableStorage} from '../utils/map-storage.js'
 
 describe('a named widget claims its browser tab id', () => {
-  const log = {warn: () => {}}
   const claim = (storage: WebStorage | undefined, signal: AbortSignal, locks: LockManager | undefined) =>
-    claimBrowserTab({widget: 'docs', storage, locks, signal, log})
+    claimBrowserTab({widget: 'docs', storage, locks, signal})
 
   it('a missing id is made and saved, a second claim while it is held gets a saved id derived from it, and the first id is claimed again once its signal aborts', async () => {
     const storage = mapStorage()
@@ -17,18 +16,19 @@ describe('a named widget claims its browser tab id', () => {
     const third = new AbortController()
 
     const made = await claim(storage, first.signal, navigator.locks)
-    expect(made).toEqual({tab: expect.stringMatching(/^tab_[a-f0-9-]{36}$/u), persist: true})
+    expect(made).toEqual({tab: expect.stringMatching(/^tab_[a-f0-9-]{36}$/u), persist: true, problems: []})
     expect(storage.values.get('conciv-tab-id:docs')).toBe(made.tab)
 
     const derived = await claim(mapStorage({'conciv-tab-id:docs': made.tab}), second.signal, navigator.locks)
     expect(derived).toEqual({
       tab: expect.stringMatching(new RegExp(`^${made.tab}\\.[a-f0-9-]{36}$`, 'u')),
       persist: true,
+      problems: [],
     })
 
     first.abort()
     await navigator.locks.request(`conciv-tab:${made.tab}`, () => undefined)
-    expect(await claim(storage, third.signal, navigator.locks)).toEqual({tab: made.tab, persist: true})
+    expect(await claim(storage, third.signal, navigator.locks)).toEqual({tab: made.tab, persist: true, problems: []})
     second.abort()
     third.abort()
   })

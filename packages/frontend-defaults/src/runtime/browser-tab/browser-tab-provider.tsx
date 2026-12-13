@@ -1,20 +1,32 @@
 import {Show, createResource, onCleanup, untrack, type JSX, type ParentProps} from 'solid-js'
-import type {Log} from 'evlog'
-import {useLog} from '@conciv/frontend-plugin-api/host'
+import type {EvlogError} from 'evlog'
+import {causeFrom, persistenceErrors} from '@conciv/errors'
+import type {WidgetId} from '@conciv/protocol/schema/browser-tab'
 import type {WebStorage} from '@internal/storage-history'
 import {createSimpleContext} from '../../app/simple-context.js'
 import {usePlatform} from '../../app/platform.js'
 import {readSessionStorage} from '../persistence/session-storage.js'
-import {claimBrowserTab, freshTabId} from './tab-claim.js'
-import type {ClaimedTab} from './tab-claim-machine.js'
+import {claimBrowserTab, freshTabId, tabIdKey, type ClaimedTab} from './tab-claim.js'
 
-function openTabStorage(log: Pick<Log, 'warn'>): WebStorage | undefined {
+type TabStorage = {readonly storage: WebStorage | undefined; readonly problems: readonly EvlogError[]}
+
+function openTabStorage(widget: WidgetId): TabStorage {
   try {
-    return readSessionStorage()
+    return {storage: readSessionStorage(), problems: []}
   } catch (cause) {
-    log.warn({message: 'the browser tab storage could not be opened', action: 'persistence', cause})
-    return undefined
+    return {storage: undefined, problems: [persistenceErrors.NOT_READ({key: tabIdKey(widget), ...causeFrom(cause)})]}
   }
+}
+
+async function claimTab(widget: WidgetId, signal: AbortSignal): Promise<ClaimedTab> {
+  const opened = openTabStorage(widget)
+  const claim = await claimBrowserTab({
+    widget,
+    storage: opened.storage,
+    locks: typeof navigator === 'undefined' ? undefined : navigator.locks,
+    signal,
+  })
+  return {...claim, problems: [...opened.problems, ...claim.problems]}
 }
 
 const {use: useBrowserTab, provider: ClaimedTabProvider} = createSimpleContext({
@@ -25,20 +37,13 @@ const {use: useBrowserTab, provider: ClaimedTabProvider} = createSimpleContext({
 export {useBrowserTab}
 
 export function BrowserTabProvider(props: ParentProps): JSX.Element {
-  const log = useLog()
   const platform = usePlatform()
   const claiming = new AbortController()
   onCleanup(() => claiming.abort())
   const [claimed] = createResource(() =>
-    platform.navigation === 'stored'
-      ? claimBrowserTab({
-          widget: platform.id,
-          storage: openTabStorage(log),
-          locks: typeof navigator === 'undefined' ? undefined : navigator.locks,
-          signal: claiming.signal,
-          log,
-        })
-      : {tab: freshTabId(), persist: false},
+    platform.tab === 'claim'
+      ? claimTab(platform.id, claiming.signal)
+      : {tab: freshTabId(), persist: false, problems: []},
   )
   return (
     <Show when={claimed()} keyed>

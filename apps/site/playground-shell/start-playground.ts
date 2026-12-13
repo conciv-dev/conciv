@@ -120,14 +120,10 @@ export const startPlayground: StartPlayground = (options) => {
   })
   const container = document.createElement('div')
   root.append(container)
-  const binding: ReturnType<Platform['engine']> = {
-    kind: 'bound',
-    apiBase: engine.apiBase,
-    connection: engine.connection,
-  }
   const platform: Platform = {
-    engine: () => binding,
+    engine: {kind: 'bound', binding: {apiBase: engine.apiBase, connection: engine.connection}},
     id: 'conciv',
+    tab: 'fresh',
     navigation: {history: createMemoryHistory({initialEntries: [START[script.screen]]})},
     root,
     ...(script.screen === 'launcher' ? {} : {settings: DOCKED}),

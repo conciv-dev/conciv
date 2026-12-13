@@ -21,16 +21,12 @@ Three entries. Code that runs in a browser imports only the first two.
   with its annotations, its extra values (`readDetails`), its `Cause` as `error` (the rest in `suppressed`) and its span
   ids; each widget installs it with its own drain, the engine with its own `LogSettings.log`, Node host code with the
   default, evlog's `log`.
-- `@internal/log/client` (`src/client/`, browser): `startWidgetLog(signal, options)` (`widget-log.ts`) returns one
-  widget's `{log, layer, sendTo}`: evlog's `Log` type and an Effect logger layer that both push into that widget's own
-  drain (`createDrainPipeline`, batches of 25 every 2 s, 2 attempts, a flush when the page turns hidden and when `signal`
-  aborts), stamped `service: 'conciv-widget'`, masked in the browser when `redact` is on. The log is made before the
-  engine: `sendTo({rpc, browserTab, widget})` (`WidgetLogTarget`) gives it the client whose `logs.write` it sends to,
-  later. Each batch send first waits for the target (the pipeline sends one batch at a time and holds up to 1000 lines
-  meanwhile, dropping the oldest to `onDropped`), then stamps every event with `browserTab` and `widget`, overwriting a
-  field of that name the line set, so a line logged before the tab was known carries it too; the write timeout starts
-  after that wait. A second `sendTo` is ignored. When `signal` aborts before `sendTo`, the waiting batches are
-  undeliverable and printed to the console. It sets no evlog page-wide config, so two widgets on a page each reach their own engine. The engine's
+- `@internal/log/client` (`src/client/`, browser): `startWidgetLog(rpc, signal, options)` (`widget-log.ts`) returns one
+  widget's `{log, layer}`: evlog's `Log` type and an Effect logger layer that both push into that widget's own drain
+  (`createDrainPipeline`, batches of 25 every 2 s, 2 attempts, a flush when the page turns hidden and when `signal`
+  aborts) around `logs.write` on its client, stamped `service: 'conciv-widget'`, masked in the browser when `redact` is
+  on. `options.stamp` (`{browserTab, widget}`) is added to every event's fields when its batch is sent, overwriting a
+  field of that name the line set itself. It sets no evlog page-wide config, so two widgets on a page each reach their own engine. The engine's
   `LogSettings.log` keeps each event at the engine's level. An event the engine cannot take is dropped with evlog's
   one-line count.
 - `@internal/log/server` (`src/server/`, Node):
