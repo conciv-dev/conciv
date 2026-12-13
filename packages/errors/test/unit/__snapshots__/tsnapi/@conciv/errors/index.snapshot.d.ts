@@ -927,6 +927,13 @@ export declare const cliErrors: import("evlog").ErrorCatalog<"cli", {
     }) => string;
     readonly fix: "conciv tools tabs lists the open tabs; open the page again if it was closed.";
   };
+  readonly TAB_CLOSED: {
+    readonly status: 410;
+    readonly message: ({ tab }: {
+      tab: string;
+    }) => string;
+    readonly fix: "conciv tools tabs lists the open tabs; open the page again to act in it.";
+  };
   readonly OFFLINE: {
     readonly status: 404;
     readonly message: ({ host }: {
