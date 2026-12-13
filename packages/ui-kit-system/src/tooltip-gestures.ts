@@ -3,18 +3,18 @@ import {createEventListenerMap} from '@solid-primitives/event-listener'
 import {createDebouncer, type SolidDebouncer} from '@tanstack/solid-pacer'
 import type {Accessor} from 'solid-js'
 import {isDocumentOrShadowRoot} from './realm.js'
-import type {TooltipMachine, TooltipTrigger, ZagTriggerProps} from './tooltip-machine.js'
+import type {TooltipMachine, ZagTriggerProps} from './tooltip-machine.js'
 
-export type TriggerGestures = {handlersFor: (trigger: TooltipTrigger) => TriggerHandlers}
+export type TriggerGestures = {handlersFor: (key: string) => TriggerHandlers}
 
 type TriggerHandlers = Pick<
   ZagTriggerProps,
   'onPointerDown' | 'onPointerMove' | 'onPointerOver' | 'onContextMenu' | 'onTouchEnd'
 >
 
-type TriggerPointer = {trigger: TooltipTrigger; event: PointerEvent & {currentTarget: Element}}
+type TriggerPointer = {key: string; event: PointerEvent & {currentTarget: Element}}
 
-type Press = {trigger: TooltipTrigger; element: Element; x: number; y: number; pointerId: number}
+type Press = {key: string; element: Element; x: number; y: number; pointerId: number}
 
 type Hold =
   | {phase: 'idle'}
@@ -49,7 +49,7 @@ export function createTriggerGestures(
     },
     {capture: true},
   )
-  return {handlersFor: (trigger) => triggerHandlers(gestures, trigger)}
+  return {handlersFor: (key) => triggerHandlers(gestures, key)}
 }
 
 function fireHold(gestures: Gestures): void {
@@ -60,11 +60,11 @@ function fireHold(gestures: Gestures): void {
     return
   }
   stepHold(gestures, {type: 'fire'})
-  gestures.machine.show.trigger(press.trigger)
+  gestures.machine.show.trigger(press.key)
 }
 
 function isStale(gestures: Gestures, press: Press): boolean {
-  const member = gestures.machine.members.find(press.trigger.key)
+  const member = gestures.machine.members.find(press.key)
   return member === undefined || member.props.disabled === true || !press.element.isConnected
 }
 
@@ -110,34 +110,34 @@ function isPastSlop(press: Press, event: PointerEvent): boolean {
   return Math.hypot(event.clientX - press.x, event.clientY - press.y) > HOLD_SLOP
 }
 
-function triggerHandlers(gestures: Gestures, trigger: TooltipTrigger): TriggerHandlers {
+function triggerHandlers(gestures: Gestures, key: string): TriggerHandlers {
   return {
-    onPointerDown: (event) => pressTrigger(gestures, {trigger, event}),
-    onPointerMove: (event) => preventZagOpenWhilePressed(gestures, {trigger, event}),
-    onPointerOver: (event) => preventZagOpenWhilePressed(gestures, {trigger, event}),
+    onPointerDown: (event) => pressTrigger(gestures, {key, event}),
+    onPointerMove: (event) => preventZagOpenWhilePressed(gestures, {key, event}),
+    onPointerOver: (event) => preventZagOpenWhilePressed(gestures, {key, event}),
     onContextMenu: (event) => suppressHoldMenu(gestures, event),
     onTouchEnd: (event) => endHeldTouch(gestures, event),
   }
 }
 
 function pressTrigger(gestures: Gestures, pointer: TriggerPointer): void {
-  if (isClosedByPress(gestures, pointer.trigger)) gestures.machine.show.cancel()
+  if (isClosedByPress(gestures, pointer.key)) gestures.machine.show.cancel()
   startHold(gestures, pointer)
 }
 
-function isClosedByPress(gestures: Gestures, trigger: TooltipTrigger): boolean {
-  const props = gestures.machine.members.find(trigger.key)?.props
+function isClosedByPress(gestures: Gestures, key: string): boolean {
+  const props = gestures.machine.members.find(key)?.props
   return props?.closeOnPointerDown ?? props?.closeOnClick ?? true
 }
 
-function startHold(gestures: Gestures, {trigger, event}: TriggerPointer): void {
+function startHold(gestures: Gestures, {key, event}: TriggerPointer): void {
   if (event.pointerType === 'mouse') return
-  const press = {trigger, element: event.currentTarget, x: event.clientX, y: event.clientY, pointerId: event.pointerId}
+  const press = {key, element: event.currentTarget, x: event.clientX, y: event.clientY, pointerId: event.pointerId}
   stepHold(gestures, {type: 'press', press})
 }
 
 function preventZagOpenWhilePressed(gestures: Gestures, pointer: TriggerPointer): void {
-  if (pointer.event.buttons !== 0 && isClosedByPress(gestures, pointer.trigger)) pointer.event.preventDefault()
+  if (pointer.event.buttons !== 0 && isClosedByPress(gestures, pointer.key)) pointer.event.preventDefault()
 }
 
 function suppressHoldMenu(gestures: Gestures, event: MouseEvent): void {

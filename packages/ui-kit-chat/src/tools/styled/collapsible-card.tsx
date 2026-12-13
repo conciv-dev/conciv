@@ -105,7 +105,7 @@ export function CollapsibleCard(
           }
         >
           {(tooltip) => (
-            <Tooltip.Root openDelay={400} unmountOnExit lazyMount>
+            <Tooltip.Root openDelay={400}>
               <Collapsible.Trigger
                 asChild={(triggerProps) => (
                   <Tooltip.Trigger {...triggerProps()} class={pickTriggerClass(variant(), flush())}>

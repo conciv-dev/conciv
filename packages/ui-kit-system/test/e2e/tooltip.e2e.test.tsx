@@ -18,16 +18,16 @@ describe('the one tooltip waits when cold and not when warm', () => {
     return new Promise((resolve) => requestAnimationFrame(resolve))
   }
 
-  function Tip(props: {name: string; onClick?: () => void; closeDelay?: number}): JSX.Element {
+  function Tip(props: {name: string; onClick?: () => void}): JSX.Element {
     return (
-      <Tooltip.Root closeOnClick={props.onClick === undefined} closeDelay={props.closeDelay}>
+      <Tooltip.Root closeOnClick={props.onClick === undefined}>
         <Tooltip.Trigger onClick={() => props.onClick?.()}>{props.name}</Tooltip.Trigger>
         <Tooltip.Content>{`${props.name} the selection`}</Tooltip.Content>
       </Tooltip.Root>
     )
   }
 
-  test('the person points at Copy and waits for its tooltip, moves on to Paste and it shows at once, and once the warm window is over Cut waits again, and closing a toolbar while one of its tooltips shows leaves the others working, and a mail toolbar open from the start shows its tooltip at its first trigger, follows the pointer to Archive, and closes when Archive is deleted under the pointer, and with lean and fuse on the tooltip still waits at Print, then moving on to Save swaps the text at once in the one tooltip, and moving from Rename to a clipped file name glides the one tooltip to its full name, and leaving Undo for the empty toolbar and reaching Redo while the tooltip fades out glides that same tooltip to Redo', async () => {
+  test('the person points at Copy and waits for its tooltip, moves on to Paste and it shows at once, and once the warm window is over Cut waits again, and closing a toolbar while one of its tooltips shows leaves the others working, and with lean and fuse on the tooltip still waits at Print, then moving on to Save swaps the text at once in the one tooltip, and moving from Rename to a clipped file name glides the one tooltip to its full name, and leaving Undo for the empty toolbar and reaching Redo while the tooltip fades out glides that same tooltip to Redo', async () => {
     onTestFinished(() => preferMotion('reduce'))
     await preferMotion('no-preference')
     const [toolbar, setToolbar] = createStore({open: true})
@@ -84,34 +84,6 @@ describe('the one tooltip waits when cold and not when warm', () => {
     await userEvent.hover(button('Copy'))
     await expect.element(tooltip).toHaveTextContent('Copy the selection')
 
-    const [mail, setMail] = createStore({archivable: true})
-    render(() => (
-      <EnvironmentProvider>
-        <div
-          role="toolbar"
-          aria-label="Mail"
-          onKeyDown={(event) => {
-            if (event.key === 'Delete') setMail('archivable', false)
-          }}
-        >
-          <Tooltip.Root defaultOpen closeOnClick={false}>
-            <Tooltip.Trigger value="report">Report</Tooltip.Trigger>
-            <Show when={mail.archivable}>
-              <Tooltip.Trigger value="archive">Archive</Tooltip.Trigger>
-            </Show>
-            <Tooltip.Content>Mail actions</Tooltip.Content>
-          </Tooltip.Root>
-        </div>
-      </EnvironmentProvider>
-    ))
-    await expect.element(button('Report')).toHaveAccessibleDescription('Mail actions')
-    await userEvent.click(button('Report'))
-    await userEvent.hover(button('Archive'))
-    await expect.element(button('Archive')).toHaveAccessibleDescription('Mail actions')
-    await userEvent.keyboard('{Delete}')
-    await expect.element(button('Archive')).not.toBeInTheDocument()
-    await expect.element(tooltip).not.toBeInTheDocument()
-
     render(() => (
       <EnvironmentProvider>
         <Tooltip.Provider lean={6} fuse>
@@ -153,8 +125,8 @@ describe('the one tooltip waits when cold and not when warm', () => {
     render(() => (
       <EnvironmentProvider>
         <div role="toolbar" aria-label="History" style={{display: 'flex', gap: '6rem'}}>
-          <Tip name="Undo" closeDelay={0} />
-          <Tip name="Redo" closeDelay={0} />
+          <Tip name="Undo" />
+          <Tip name="Redo" />
         </div>
       </EnvironmentProvider>
     ))

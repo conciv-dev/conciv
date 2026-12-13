@@ -21,34 +21,16 @@ import {
 import {Portal} from 'solid-js/web'
 import {CapText} from './cap-text.js'
 import {nativeFocusPart, type FocusArgument} from './native-focus.js'
-import {
-  encodeTrigger,
-  type TooltipApi,
-  type TooltipMember,
-  type TooltipRootProps,
-  type TooltipTrigger,
-  type ZagTriggerProps,
-} from './tooltip-machine.js'
+import type {TooltipApi, TooltipMember, TooltipRootProps, ZagTriggerProps} from './tooltip-machine.js'
 import {TooltipProvider, useTooltipProvider, type TooltipProviderValue} from './tooltip-provider.js'
 
 type MemberScope = {provider: TooltipProviderValue; key: string}
 
-type Selection = {value: string | undefined}
-
 type MemberProps = {provider: TooltipProviderValue; rootProps: TooltipRootProps}
 
-type HeldTrigger = MemberScope & {
-  heldValue: string | undefined
-  value: string | undefined
-  member: TooltipMember | undefined
-}
+type TriggerScope = MemberScope & {member: TooltipMember | undefined; isShown: boolean}
 
-type TriggerScope = MemberScope & {
-  member: TooltipMember | undefined
-  ownTrigger: TooltipTrigger | null
-  shown: TooltipTrigger | undefined
-  value: string | undefined
-}
+type TriggerProps = Omit<ComponentProps<typeof Ark.Trigger>, 'value'>
 
 const HANDLER_NAME = /^on[A-Z]/
 
@@ -83,10 +65,9 @@ function Member(props: MemberProps): JSX.Element {
   createRenderEffect(on(copySettings, (copy) => machine.members.join({key, props: copy})))
   onCleanup(() => machine.members.leave(key))
   onMount(() => {
-    if (rootProps.open ?? rootProps.defaultOpen) machine.show.member(key)
+    if (rootProps.open) machine.show.trigger(key)
   })
-  const selection: Selection = {value: undefined}
-  const memberApi = createMemo(() => scopeApi({provider, key}, selection))
+  const memberApi = createMemo(() => scopeApi({provider, key}))
   return (
     <Ark.RootProvider value={memberApi}>
       <MemberContext.Provider value={{provider, key}}>{rootProps.children}</MemberContext.Provider>
@@ -94,64 +75,25 @@ function Member(props: MemberProps): JSX.Element {
   )
 }
 
-function scopeApi(scope: MemberScope, selection: Selection): TooltipApi {
-  const {provider, key} = scope
-  const {machine} = provider
-  const ownTrigger = machine.active.isMember(key) ? machine.active.trigger() : null
-  const shown = ownTrigger !== null && machine.api().open ? ownTrigger : undefined
-  const member = machine.members.find(key)
-  return {
-    ...untrack(machine.api),
-    open: shown !== undefined,
-    triggerValue: ownTrigger?.value ?? null,
-    setOpen: (open) => {
-      if (open) machine.show.member(key, selection.value)
-      else if (ownTrigger !== null) machine.api().setOpen(false)
-      selection.value = undefined
-    },
-    setTriggerValue: (value) => {
-      if (value === null) return
-      if (typeof member?.props.triggerValue === 'string')
-        member.props.onTriggerValueChange?.({value, triggerElement: null})
-      else if (shown !== undefined) machine.show.trigger({key, value})
-      else selection.value = value
-    },
-    getTriggerProps: (trigger) => scopeTriggerProps({...scope, member, ownTrigger, shown, value: trigger?.value}),
-  }
+function scopeApi(scope: MemberScope): TooltipApi {
+  const {machine} = scope.provider
+  const isShown = machine.active.isMember(scope.key) && machine.api().open
+  const member = machine.members.find(scope.key)
+  return {...untrack(machine.api), getTriggerProps: () => scopeTriggerProps({...scope, member, isShown})}
 }
 
 function scopeTriggerProps(scope: TriggerScope): ZagTriggerProps {
-  const {provider, key, member, ownTrigger, shown, value} = scope
-  const isShownHere = shown !== undefined && shown.value === value
-  const heldValue = readHeldValue(member, value)
-  const readZagProps = () =>
-    provider.machine.api().getTriggerProps({value: encodeTrigger({key, value: heldValue ?? value})})
+  const {provider, key, member, isShown} = scope
+  const readZagProps = () => provider.machine.api().getTriggerProps({value: key})
   const zagProps = untrack(readZagProps)
   const ownProps = {
     ...withLiveHandlers(zagProps, readZagProps),
-    'data-value': value,
-    'data-current': dataAttr(ownTrigger !== null && ownTrigger.value === value),
-    'aria-describedby': isShownHere ? zagProps['aria-describedby'] : undefined,
-    'data-state': isShownHere ? 'open' : 'closed',
-    'data-expanded': dataAttr(isShownHere),
+    'aria-describedby': isShown ? zagProps['aria-describedby'] : undefined,
+    'data-state': isShown ? 'open' : 'closed',
+    'data-expanded': dataAttr(isShown),
   }
-  const held = heldTriggerProps({provider, key, heldValue, value, member})
-  const triggerProps = mergeProps(ownProps, provider.gestures.handlersFor({key, value}), held)
+  const triggerProps = mergeProps(ownProps, provider.gestures.handlersFor(key))
   return member === undefined || member.props.disabled ? withHandlersEmptied(triggerProps) : triggerProps
-}
-
-function readHeldValue(member: TooltipMember | undefined, value: string | undefined): string | undefined {
-  const held = member?.props.triggerValue
-  return typeof held === 'string' && held !== value ? held : undefined
-}
-
-function heldTriggerProps(held: HeldTrigger): Partial<Pick<ZagTriggerProps, 'id' | 'onPointerMove' | 'onFocus'>> {
-  const {provider, key, heldValue, value, member} = held
-  if (heldValue === undefined) return {}
-  const request = (event: {currentTarget: HTMLElement}) =>
-    member?.props.onTriggerValueChange?.({value: value ?? null, triggerElement: event.currentTarget})
-  const {id} = untrack(() => provider.machine.api().getTriggerProps({value: encodeTrigger({key, value})}))
-  return {id, onPointerMove: request, onFocus: request}
 }
 
 function withLiveHandlers<Props extends object>(snapshot: Props, readLive: () => Props): Props {
@@ -182,14 +124,9 @@ function useMember(): MemberScope {
   return member
 }
 
-function Trigger(props: ComponentProps<typeof Ark.Trigger>): JSX.Element {
-  const member = useMember()
-  createRenderEffect(
-    on(
-      () => props.value,
-      (value) => registerTrigger({member, value}),
-    ),
-  )
+function Trigger(props: TriggerProps): JSX.Element {
+  const {provider, key} = useMember()
+  onCleanup(() => provider.machine.triggers.remove(key))
   return <NativeTrigger {...props} />
 }
 
@@ -197,13 +134,6 @@ function cameFromHiddenElement(event: FocusArgument): boolean {
   const view = event.currentTarget.ownerDocument.defaultView
   const from = event.relatedTarget
   return view !== null && from instanceof view.Element && !from.checkVisibility()
-}
-
-function registerTrigger(options: {member: MemberScope; value: string | undefined}): void {
-  const {triggers} = options.member.provider.machine
-  const trigger = {key: options.member.key, value: options.value}
-  triggers.add(trigger)
-  onCleanup(() => triggers.remove(trigger))
 }
 
 function Content(props: ComponentProps<typeof Ark.Content>): JSX.Element {
@@ -222,4 +152,4 @@ function Content(props: ComponentProps<typeof Ark.Content>): JSX.Element {
   )
 }
 
-export const Tooltip = {Root, Trigger, Content, Context: Ark.Context, Provider: TooltipProvider}
+export const Tooltip = {Root, Trigger, Content, Provider: TooltipProvider}

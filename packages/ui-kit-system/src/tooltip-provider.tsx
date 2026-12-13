@@ -114,8 +114,8 @@ export function TooltipProvider(props: TooltipProviderProps): JSX.Element {
 }
 
 function activeLayer(stage: Stage): HTMLElement | undefined {
-  const key = stage.machine.active.trigger()?.key
-  return key === undefined ? undefined : stage.parts.layers[key]
+  const key = stage.machine.active.key()
+  return key === null ? undefined : stage.parts.layers[key]
 }
 
 function sizeBox(stage: Stage, size: {width: number; height: number}): void {
@@ -164,7 +164,7 @@ function keepShownWhileExiting(machine: TooltipMachine): TooltipApi {
 
 function readLayerKeys(machine: TooltipMachine): string[] {
   const leaving = machine.glide.current()?.leavingKey
-  const active = machine.active.trigger()?.key
+  const active = machine.active.key()
   return [leaving, active].filter((key) => key !== undefined && key !== null)
 }
 
@@ -264,7 +264,7 @@ function enterLayer(stage: Stage, layer: {key: string; element: HTMLElement}): v
 
 function swapWhenReentered(stage: Stage, layer: {key: string; element: HTMLElement}): void {
   const leavingKey = stage.machine.glide.current()?.leavingKey
-  const isEntering = stage.machine.active.trigger()?.key === layer.key
+  const isEntering = stage.machine.active.key() === layer.key
   if (isEntering && leavingKey !== undefined && leavingKey !== null) swapLayers(stage, layer.element)
 }
 

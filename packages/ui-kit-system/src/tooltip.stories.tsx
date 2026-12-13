@@ -25,7 +25,7 @@ export const Default: Story = {
     const [content, setContent] = createSignal<HTMLElement>()
     return (
       <>
-        <Tooltip.Root openDelay={0} closeDelay={0}>
+        <Tooltip.Root openDelay={0}>
           <Tooltip.Trigger class="color-primary underline cursor-pointer">Reload</Tooltip.Trigger>
           <Tooltip.Content ref={setContent}>Regenerate this response</Tooltip.Content>
         </Tooltip.Root>
@@ -130,40 +130,28 @@ const FORMAT = [
   {name: 'Italic', tip: 'Italic text'},
 ]
 
-type OneTooltipDemo = {log: string[]; pinned: boolean; dismissable: boolean; copied: boolean}
+type OneTooltipDemo = {dismissable: boolean; copied: boolean}
 
 function OneTooltipDemo(): JSX.Element {
-  const [demo, setDemo] = createStore<OneTooltipDemo>({log: [], pinned: false, dismissable: true, copied: false})
-  const record = (name: string) => (details: {open: boolean}) =>
-    setDemo('log', (log) => [...log, `${name} ${details.open ? 'opened' : 'closed'}`])
+  const [demo, setDemo] = createStore<OneTooltipDemo>({dismissable: true, copied: false})
   return (
     <EnvironmentProvider>
       <div class="pt-12 flex flex-col gap-4 items-start">
         <div role="toolbar" aria-label="Edit" class="flex gap-2">
           <For each={EDIT}>
             {(item) => (
-              <Tooltip.Root onOpenChange={record(item.name)}>
+              <Tooltip.Root>
                 <Tooltip.Trigger class={TRIGGER}>{item.name}</Tooltip.Trigger>
                 <Tooltip.Content>{item.tip}</Tooltip.Content>
               </Tooltip.Root>
             )}
           </For>
-          <Tooltip.Root disabled onOpenChange={record('Locked')}>
+          <Tooltip.Root disabled>
             <Tooltip.Trigger class={TRIGGER}>Locked</Tooltip.Trigger>
             <Tooltip.Content>Locked for editing</Tooltip.Content>
           </Tooltip.Root>
-          <Tooltip.Root
-            open={demo.pinned}
-            onOpenChange={(details) => {
-              record('Pinned')(details)
-              setDemo('pinned', details.open)
-            }}
-          >
-            <Tooltip.Trigger class={TRIGGER}>Pinned</Tooltip.Trigger>
-            <Tooltip.Content>Pinned by its owner</Tooltip.Content>
-          </Tooltip.Root>
           <Show when={demo.dismissable}>
-            <Tooltip.Root closeOnClick={false} onOpenChange={record('Dismiss')}>
+            <Tooltip.Root closeOnClick={false}>
               <Tooltip.Trigger class={TRIGGER} onClick={() => setDemo('dismissable', false)}>
                 Dismiss
               </Tooltip.Trigger>
@@ -197,7 +185,6 @@ function OneTooltipDemo(): JSX.Element {
             </Tooltip.Root>
           </div>
         </div>
-        <output aria-label="Open changes">{demo.log.join(', ')}</output>
       </div>
     </EnvironmentProvider>
   )
@@ -209,7 +196,6 @@ export const OneTooltip: Story = {
     const c = within(canvasElement)
     const page = within(canvasElement.ownerDocument.body)
     const button = (name: string) => c.getByRole('button', {name})
-    const log = c.getByRole('status', {name: 'Open changes'})
     const shows = async (text: string) => {
       await waitFor(() => expect(page.getByRole('tooltip')).toHaveTextContent(text))
       await expect(page.getAllByRole('tooltip')).toHaveLength(1)
@@ -253,9 +239,6 @@ export const OneTooltip: Story = {
     ])
     await userEvent.pointer({keys: '[TouchA>]', target: button('Cut')})
     await shows('Cut the selection')
-    await expect(log).toHaveTextContent(
-      /^Copy opened, Copy closed, Paste opened, Paste closed, Copy opened, Copy closed, Paste opened, Paste closed, Cut opened$/,
-    )
     await userEvent.pointer({keys: '[/TouchA]', target: button('Cut')})
     await userEvent.keyboard('{Escape}')
     await hidden()
@@ -263,9 +246,6 @@ export const OneTooltip: Story = {
 
     await userEvent.hover(button('Locked'))
     await expect(page.queryByRole('tooltip')).toBeNull()
-    await userEvent.hover(button('Pinned'))
-    await shows('Pinned by its owner')
-    await expect(log).toHaveTextContent(/Cut opened, Cut closed, Pinned opened$/)
 
     await userEvent.hover(button('Dismiss'))
     await shows('Removes this button')
