@@ -133,8 +133,8 @@ export function makeCodeStore(deps: {
       const current = live()
       if (!reissue && current !== null && state.announced) return {expiresAt: state.expiresAt}
       const issued = !reissue && current !== null ? {code: current, expiresAt: state.expiresAt} : fresh()
-      state.announced = true
       deps.announce({...issued, requester, banner: loginBanner(issued.code, issued.expiresAt, requester)})
+      state.announced = true
       deps.runtime.logInUnit(
         'login.request',
         Log.info('[core] a browser asked for a login code', {expiresAt: issued.expiresAt, requester}),
