@@ -276,7 +276,6 @@ export function makeAppData(
   followEngineSessions({
     client,
     utils,
-    queryClient,
     server,
     log,
     forget: forgetDeletedSession,

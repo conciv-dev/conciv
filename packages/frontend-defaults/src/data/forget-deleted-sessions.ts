@@ -1,11 +1,10 @@
 import {createMemo, on, onCleanup, type Accessor} from 'solid-js'
-import {useQuery, type ConcivClient, type QueryClient, type QueryUtils} from '@conciv/client'
+import {useQuery, type ConcivClient, type QueryUtils} from '@conciv/client'
 import type {Log} from 'evlog'
 
 type EngineSessionsInput = {
   readonly client: ConcivClient
   readonly utils: QueryUtils
-  readonly queryClient: QueryClient
   readonly server: Accessor<string>
   readonly forget: (sessionId: string) => void
   readonly refreshSearch: () => void
@@ -23,10 +22,7 @@ async function forgetDeleted(input: EngineSessionsInput, signal: AbortSignal): P
 }
 
 function followIndexChanges(input: EngineSessionsInput) {
-  const changes = useQuery(
-    () => ({...input.utils.sessions.changes.liveOptions(), enabled: input.server() !== ''}),
-    () => input.queryClient,
-  )
+  const changes = useQuery(() => ({...input.utils.sessions.changes.liveOptions(), enabled: input.server() !== ''}))
   return createMemo(
     on(
       () => changes.data?.version,

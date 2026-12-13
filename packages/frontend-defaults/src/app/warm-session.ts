@@ -14,16 +14,15 @@ function newestResolveQuery(data: AppData, id: string | undefined) {
   return {...data.utils.sessions.resolve.queryOptions({input: {id}}), networkMode: 'always' as const, retry: false}
 }
 
-export function createWarmSession(data: AppData, connected: () => boolean, queryClient: QueryClient): WarmSession {
-  const client = (): QueryClient => queryClient
-  const newest = useQuery(() => ({...newestListQuery(data), enabled: connected()}), client)
+export function createWarmSession(data: AppData, connected: () => boolean): WarmSession {
+  const newest = useQuery(() => ({...newestListQuery(data), enabled: connected()}))
   const warmInput = createMemo<{id: string | undefined} | undefined>((settled) =>
     newest.isSuccess ? (settled ?? {id: newest.data.sessions[0]?.id}) : undefined,
   )
-  const resolved = useQuery(
-    () => ({...newestResolveQuery(data, warmInput()?.id), enabled: connected() && warmInput() !== undefined}),
-    client,
-  )
+  const resolved = useQuery(() => ({
+    ...newestResolveQuery(data, warmInput()?.id),
+    enabled: connected() && warmInput() !== undefined,
+  }))
   return {sessionId: () => (connected() && resolved.isSuccess ? resolved.data.sessionId : undefined)}
 }
 

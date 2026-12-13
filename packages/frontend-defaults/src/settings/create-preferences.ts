@@ -1,4 +1,4 @@
-import {type QueryClient, useQuery} from '@conciv/client'
+import {useQuery} from '@conciv/client'
 import {createMemo} from 'solid-js'
 import {isEqual, pickBy} from 'es-toolkit'
 import {type Settings, mergeSettings} from '@conciv/client'
@@ -17,7 +17,6 @@ import {
 
 type SettingsLayersOptions = {
   data: AppData
-  queryClient: QueryClient
   connected: () => boolean
   namespace: string
 }
@@ -26,15 +25,12 @@ const NOTES: Record<SettingsScope, string> = {project: 'From all projects', glob
 
 function createSettingsLayers(options: SettingsLayersOptions) {
   const follow = (scope: SettingsScope) =>
-    useQuery(
-      () => ({
-        ...options.data.utils.settings.changes.liveOptions({
-          input: {scope, namespace: options.namespace},
-        }),
-        enabled: options.connected(),
+    useQuery(() => ({
+      ...options.data.utils.settings.changes.liveOptions({
+        input: {scope, namespace: options.namespace},
       }),
-      () => options.queryClient,
-    )
+      enabled: options.connected(),
+    }))
   const snapshots = {project: follow('project'), global: follow('global')}
   const layer = (scope: SettingsScope): Record<string, unknown> => {
     const snapshot = snapshots[scope]
@@ -123,7 +119,6 @@ function withLogs(preferences: Preferences, logs: EffectiveLogs | undefined): Pr
 type PreferencesOptions = {
   settings: Settings
   data: AppData
-  queryClient: QueryClient
   connected: () => boolean
   host: ConcivSettings
 }
@@ -136,14 +131,10 @@ function launcherChoice(launcher: Launcher): LauncherChoice {
 export function createPreferences(options: PreferencesOptions): PreferencesApi {
   const layers = createSettingsLayers({
     data: options.data,
-    queryClient: options.queryClient,
     connected: options.connected,
     namespace: 'conciv',
   })
-  const logs = useQuery(
-    () => ({...options.data.utils.logs.level.liveOptions(), enabled: options.connected()}),
-    () => options.queryClient,
-  )
+  const logs = useQuery(() => ({...options.data.utils.logs.level.liveOptions(), enabled: options.connected()}))
   const stored = createMemo(() => PreferencesSchema.parse(layers.applied()))
   const global = createMemo(() => PreferencesSchema.parse(layers.shown('global')))
   const own = (scope: SettingsScope) => (scope === 'project' ? stored() : global())

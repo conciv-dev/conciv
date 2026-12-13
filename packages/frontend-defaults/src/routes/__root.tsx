@@ -34,7 +34,6 @@ import {
   useSuppressed,
   useWarmSession,
   useAppData,
-  useAppQueryClient,
   type AppContextValue,
 } from '../app/context.js'
 import {makeLiveSessions} from '../app/live-sessions.js'
@@ -156,7 +155,7 @@ function AppRoot() {
     if (!quick) return null
     return quick.panes[Math.min(quick.focus, quick.panes.length - 1)] ?? null
   }
-  const warm = createWarmSession(app.data, app.connected, app.queryClient)
+  const warm = createWarmSession(app.data, app.connected)
   const sessionThisConnection = createMemo(
     on(app.connectionGeneration, () =>
       createMemo<string | null>((previous) => sessionFromRoute() ?? previous ?? warm.sessionId() ?? null, null),
@@ -181,7 +180,6 @@ function AppRoot() {
   const preferences = createPreferences({
     settings: createClientSettings(app.rpc, 'conciv', followingSettings.signal),
     data: app.data,
-    queryClient: app.queryClient,
     connected: app.connected,
     host: app.settings,
   })
@@ -602,16 +600,12 @@ function RootChrome(props: {
 
 function createStoredRunning(activeSession: () => string | null, connected: () => boolean): () => boolean {
   const appData = useAppData()
-  const queryClient = useAppQueryClient()
-  const activeRow = useQuery(
-    () => {
-      const sessionId = activeSession()
-      return {
-        ...appData.utils.sessions.get.queryOptions({input: {sessionId: sessionId ?? ''}}),
-        enabled: sessionId !== null && connected(),
-      }
-    },
-    () => queryClient,
-  )
+  const activeRow = useQuery(() => {
+    const sessionId = activeSession()
+    return {
+      ...appData.utils.sessions.get.queryOptions({input: {sessionId: sessionId ?? ''}}),
+      enabled: sessionId !== null && connected(),
+    }
+  })
   return () => (activeRow.isSuccess ? activeRow.data.running : false)
 }
