@@ -83,6 +83,8 @@ describe('the one tooltip waits when cold and not when warm', () => {
     await expect.element(tooltip).not.toBeInTheDocument()
     await userEvent.hover(button('Copy'))
     await expect.element(tooltip).toHaveTextContent('Copy the selection')
+    await userEvent.unhover(button('Copy'))
+    await expect.element(tooltip).not.toBeInTheDocument()
 
     render(() => (
       <EnvironmentProvider>

@@ -79,7 +79,11 @@ function scopeApi(scope: MemberScope): TooltipApi {
   const {machine} = scope.provider
   const isShown = machine.active.isMember(scope.key) && machine.api().open
   const member = machine.members.find(scope.key)
-  return {...untrack(machine.api), getTriggerProps: () => scopeTriggerProps({...scope, member, isShown})}
+  return {
+    ...untrack(machine.api),
+    open: isShown,
+    getTriggerProps: () => scopeTriggerProps({...scope, member, isShown}),
+  }
 }
 
 function scopeTriggerProps(scope: TriggerScope): ZagTriggerProps {
@@ -88,6 +92,7 @@ function scopeTriggerProps(scope: TriggerScope): ZagTriggerProps {
   const zagProps = untrack(readZagProps)
   const ownProps = {
     ...withLiveHandlers(zagProps, readZagProps),
+    'data-value': undefined,
     'aria-describedby': isShown ? zagProps['aria-describedby'] : undefined,
     'data-state': isShown ? 'open' : 'closed',
     'data-expanded': dataAttr(isShown),
