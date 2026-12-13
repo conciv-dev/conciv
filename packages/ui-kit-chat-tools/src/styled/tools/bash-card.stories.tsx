@@ -43,6 +43,7 @@ export const Complete: Story = {
     await userEvent.click(c.getByRole('button'))
     await waitFor(async () => expect(await codeText(canvasElement)).toContain('42 passed'), {timeout: 5000})
     await expect(within(c.getByRole('group', {name: 'Output'})).getByText('pnpm test')).toBeVisible()
+    await expect(c.getByRole('group', {name: 'Output'})).not.toHaveTextContent(/\d+ lines/)
   },
 }
 
@@ -116,6 +117,7 @@ export const LongOutput: Story = {
     const c = within(canvasElement)
     await userEvent.click(c.getByRole('button'))
     await waitFor(async () => expect(await codeText(canvasElement)).toContain('line 60'), {timeout: 5000})
+    await expect(c.getByRole('group', {name: 'Output'})).toHaveTextContent('60 lines')
     await expect(c.queryByRole('button', {name: /^\d+ more lines?$/})).not.toBeInTheDocument()
     await expect(c.queryByRole('button', {name: 'Show less'})).not.toBeInTheDocument()
     const viewport = c.getByRole('group', {name: 'Output code'})

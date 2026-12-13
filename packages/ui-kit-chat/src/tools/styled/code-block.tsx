@@ -77,6 +77,10 @@ const CAP: Record<'headed' | 'plain', Record<Exclude<HeightCap, 'none'>, string>
   plain: {result: 'max-h-11lh', log: 'max-h-17lh'},
 }
 
+const CAP_LINES: Record<Exclude<HeightCap, 'none'>, number> = {result: 11, log: 17}
+
+const LINE_COUNT = 'shrink-0 font-mono text-xs leading-4 tabular-nums'
+
 type CodeBlockTone = 'normal' | 'error'
 
 type CodeSize = 'xs' | 'sm'
@@ -170,6 +174,11 @@ export function CodeBlockHeader(props: {children: JSX.Element}): JSX.Element {
 
 export function CodeBlockTitle(props: {icon?: JSX.Element; children: string}): JSX.Element {
   const block = useCodeBlock()
+  const lines = () => block.text().replace(/\n$/, '').split('\n').length
+  const overCap = () => {
+    const cap = block.cap()
+    return cap !== 'none' && lines() > CAP_LINES[cap]
+  }
   return (
     <Show
       when={block.collapsed()}
@@ -177,6 +186,11 @@ export function CodeBlockTitle(props: {icon?: JSX.Element; children: string}): J
         <span class={TITLE_ROW}>
           {props.icon}
           <TruncatedText class={HEADER_TEXT[block.tone()]} text={props.children} />
+          <Show when={overCap()}>
+            <span class={LINE_COUNT}>
+              <span class="color-primary">{lines()}</span> lines
+            </span>
+          </Show>
         </span>
       }
     >
