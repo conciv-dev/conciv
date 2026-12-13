@@ -20,7 +20,7 @@ import {popIn, popOut, prefersReducedMotion, sideFromPlacement} from './motion.j
 import {resolveView} from './realm.js'
 
 const CONTENT =
-  'hidden data-open:block relative box-content z-2147483647 rounded-lg overflow-hidden bg-base color-base border border-base shadow-lg text-sm font-sans focus-visible:outline-none'
+  'hidden data-open:block relative box-content z-dropdown rounded-lg overflow-hidden bg-base color-base border border-base shadow-lg text-sm font-sans focus-visible:outline-none'
 const BODY = 'w-max'
 
 const GLIDE_ID = 'hover-card-glide'

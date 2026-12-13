@@ -996,6 +996,11 @@
               {
                 "file": "packages/frontend-defaults/src/shell/panel/bend.ts",
                 "reason": "a displacement map: its color channels encode offsets, not colors"
+              },
+              {
+                "file": "packages/frontend-defaults/src/shell/title-bar/title-bar.tsx",
+                "reason": "the title pill fades the hover token toward transparent as the bar folds (FIR-136)",
+                "text": "bg-[color-mix(in_srgb,var(--chat-fill)_calc((1_-_var(--fold,0))_*_100%),transparent)]"
               }
             ]
           }

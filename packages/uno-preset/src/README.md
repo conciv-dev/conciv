@@ -12,7 +12,7 @@ class; this file maps the source.
 | `uno-preset.ts`       | `presetConciv`, `animate-ease-<key>`, the `@property` preflight, `pluginSheetConfig`                                |
 | `theme.ts`            | the theme, the closed color set (`neutralColors`, `statusTextColors`, `colorShortcuts`, `colors`), `variablePrefix` |
 | `motion.ts`           | `animation` (keyframes, durations, counts, fill modes) and the `anim-*` / `trans-*` shortcuts                       |
-| `shortcuts.ts`        | the shared shortcuts, `controls`, `effects` and `shadows`                                                           |
+| `shortcuts.ts`        | the shared shortcuts, `controls`, `effects`, `shadows` and `layers` (the z ladder)                                  |
 | `rules.ts`            | `insetRules`, `gutterRules`, `opticalRules`                                                                         |
 | `variants.ts`         | `svgVariant`, and `dataStates` / `ariaStates` for the theme's `data` and `aria` maps                                |
 | `typography.ts`       | presetTypography with every prose color on a closed-set variable                                                    |

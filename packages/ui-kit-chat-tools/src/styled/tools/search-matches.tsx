@@ -36,35 +36,6 @@ export function groupSearchMatches(matches: readonly SearchMatch[]): SearchFileG
   return Object.entries(byFile).map(([file, entries]) => ({file, matches: entries}))
 }
 
-const HEADER_UNITS = 1
-const MATCH_UNITS = 1
-
-export function searchLineCount(groups: readonly SearchFileGroup[]): number {
-  return groups.reduce((total, group) => total + HEADER_UNITS + group.matches.length * MATCH_UNITS, 0)
-}
-
-export function hiddenMatchSummary(
-  groups: readonly SearchFileGroup[],
-  hiddenLines: number,
-): {matches: number; files: number} {
-  const visibleUnits = Math.max(0, searchLineCount(groups) - hiddenLines)
-  const seen = groups.reduce(
-    (state, group) => {
-      const headerUnits = Math.min(HEADER_UNITS, Math.max(0, visibleUnits - state.units))
-      const room = Math.max(0, visibleUnits - state.units - headerUnits)
-      const matchLines = Math.min(group.matches.length, Math.floor(room / MATCH_UNITS))
-      return {
-        units: state.units + HEADER_UNITS + group.matches.length * MATCH_UNITS,
-        matches: state.matches + matchLines,
-        files: state.files + (group.matches.length - matchLines > 0 ? 1 : 0),
-      }
-    },
-    {units: 0, matches: 0, files: 0},
-  )
-  const total = groups.reduce((count, group) => count + group.matches.length, 0)
-  return {matches: total - seen.matches, files: seen.files}
-}
-
 export function shortenPath(path: string): string {
   const segments = path.split('/').filter(Boolean)
   if (segments.length <= 3) return path

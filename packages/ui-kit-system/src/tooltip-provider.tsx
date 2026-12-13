@@ -78,7 +78,7 @@ const DEFAULT_MOTION: TooltipMotion = {lean: 0, fuse: false}
 const RESTING: Spring = {value: 0, velocity: 0}
 const FUSE_GAP = 2
 
-const POSITIONER = 'z-2147483647 pointer-events-none'
+const POSITIONER = 'z-tooltip pointer-events-none'
 
 const GLIDE =
   '[transition:transform_320ms_var(--tooltip-glide-ease)] [&_[data-part=content]]:[transition:width_320ms_var(--tooltip-glide-ease),height_320ms_var(--tooltip-glide-ease)] [&_[data-part=arrow]]:[transition:left_320ms_var(--tooltip-glide-ease),top_320ms_var(--tooltip-glide-ease)]'

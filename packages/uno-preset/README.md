@@ -44,16 +44,38 @@ The neutral colors are shortcuts over the skin's variables: `bg-base`, `bg-secon
 - `motion.ts`: `anim-*` (each with its reduced-motion fallback) and `trans-*`.
 - `shortcuts.ts`: `prose-chat`, `scrollbar-hidden`, `outline-focus`, `focus-ring`, `max-w-viewport-inset`,
   `margin-reset`, `font-inherit-all`, `press-scale`, `trans-press`, `grid-icon-body`, `shadow-tooltip`, and the
-  `shadow-chat-*` shadows.
+  `shadow-chat-*` shadows and `layers`, the z ladder below.
 - `rules.ts`: optical spacing (`pad-optical-<n>`, `optical-inset-<n>`, `px-optical-inset`, `icon-line`,
   `text-cap-box`), the panel inset (`px-chat-inset`, `ps-chat-inset`) and `ps-chat-gutter`.
 - `variants.ts`: `svg:`, any svg inside.
+
+## The z ladder
+
+Every z-index is a named layer, one map in `shortcuts.ts`, ascending, no ties. A popup sits above what opens it: a
+dropdown or tooltip inside a dialog or drawer shows on top.
+
+| Layer                | Value | Layer               | Value |
+| -------------------- | ----- | ------------------- | ----- |
+| `z-whiteboard`       | -30   | `z-floating-panel`  | 110   |
+| `z-panel-ruler`      | -20   | `z-toast`           | 120   |
+| `z-earlier-messages` | 10    | `z-modal-backdrop`  | 140   |
+| `z-status-group`     | 20    | `z-modal-content`   | 150   |
+| `z-quick-grabber`    | 30    | `z-drawer-backdrop` | 160   |
+| `z-code-actions`     | 40    | `z-drawer-content`  | 170   |
+| `z-panel-handles`    | 50    | `z-dropdown`        | 180   |
+| `z-permission-strip` | 60    | `z-tooltip`         | 190   |
+| `z-status-count`     | 70    | `z-drag-preview`    | 200   |
+| `z-nav`              | 80    | `z-edge-tab`        | 210   |
+| `z-error-banner`     | 90    |                     |       |
 
 ## The blocklist
 
 `blocklist.ts`, carried by `presetConciv`, so every config generates nothing for:
 
+- a plain z-index (`z-50`, `z-[70]`, `-z-1`, `z-0`, behind any variant): use a layer from the ladder; `z-auto` is
+  allowed, and a shortcut's expansion is never re-checked;
 - a margin, except `m*-auto`: space boxes with the parent's `gap` or padding;
+- an old chat color (`bg-chat-…`, `color-chat-…`, `border-chat-…`); the `shadow-chat-*` shortcuts are not colors;
 - on a color utility, a CSS variable shorthand (`bg-$chat-surface`), a one-off transparency (`bg-primary/10`) or a
   Wind4 palette color (`bg-white`, `text-red-500`).
 
@@ -76,4 +98,4 @@ passes `presetConciv({blocklist: false})`.
 
 ## Verification
 
-- `pnpm exec turbo run typecheck build --filter=@internal/uno-preset` from the repo root.
+- `pnpm exec turbo run typecheck build test --filter=@internal/uno-preset` from the repo root.
