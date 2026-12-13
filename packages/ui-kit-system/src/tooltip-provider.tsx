@@ -139,12 +139,12 @@ function readBoxSize(element: HTMLElement | null): BoxSize | undefined {
   return Number.isFinite(width) && Number.isFinite(height) ? {width, height} : undefined
 }
 
-function glideBoxSize(box: HTMLElement, from: BoxSize): void {
+function glideBoxSize(box: HTMLElement, {from, entering}: {from: BoxSize; entering: HTMLElement}): void {
   box
     .getAnimations()
     .filter((animation) => animation.id === TOOLTIP_SIZE_GLIDE)
     .forEach((animation) => animation.cancel())
-  const to = readBoxSize(box)
+  const to = readBoxSize(entering)
   if (!to) return
   box.animate(
     [
@@ -305,7 +305,7 @@ function swapLayers(stage: Stage, entering: HTMLElement): void {
   if (glide === null || glide.leavingKey === null) return
   const {leavingKey, travel} = glide
   const from = stage.sizeBeforeSwap().size
-  if (from !== undefined && stage.parts.box !== null) glideBoxSize(stage.parts.box, from)
+  if (from !== undefined && stage.parts.box !== null) glideBoxSize(stage.parts.box, {from, entering})
   const endSwap = () => stage.machine.glide.endSwap(leavingKey)
   const leaving = stage.parts.layers[leavingKey]
   if (leaving === undefined) endSwap()
