@@ -57,7 +57,7 @@ export type CallDeps = {
   forSession: (sessionId: SessionId) => SessionScope
   tabOpen: (sessionId: SessionId) => Promise<boolean>
   tabRows: (only: SessionId | undefined) => Promise<TabRow[]>
-  signInLink: (pageUrl: string) => {link: string; expiresAt: number}
+  signInLink: (pageUrl: string) => {link: string; expiresAt: number} | null
   engineCaller: (url: string) => boolean
   pageUrl: () => string | undefined
   admitOutside: (scope: SessionScope, client: string | null, signal: AbortSignal) => Promise<string | null>
@@ -150,7 +150,7 @@ async function tabRefusal(
       aiErrors.TAB_NOT_AUTHORIZED({
         tab,
         href: row.href,
-        signInLink: engineCaller ? deps.signInLink(row.href).link : undefined,
+        signInLink: engineCaller ? deps.signInLink(row.href)?.link : undefined,
       }),
     )
   if (kind === 'read' && row !== undefined) return null

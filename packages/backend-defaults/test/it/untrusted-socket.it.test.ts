@@ -4,7 +4,7 @@ import {magicLinkUrl} from '@conciv/protocol/magic-link'
 import {test} from '../utils/engine-test.js'
 
 describe('untrusted socket', () => {
-  test("a browser that has not logged in may call only the login procedures, a hub agent sees its page as one to authorize with a link carrying the live code, an agent inside the widget gets no code, the agent cannot act in the page, the page is gone once it closes or logs in, and the browser may call everything once it logs in, and with no page open a hub agent gets a sign-in link to the dev server's page, or the command that prints one, a signed-in browser that calls as a hub gets no code", async ({
+  test("a browser that has not logged in may call only the login procedures, a hub agent sees its page as one to authorize with a link carrying the live code, an agent inside the widget gets no code, the agent cannot act in the page, the page is gone once it closes or logs in, and the browser may call everything once it logs in, and with no page open a hub agent gets a sign-in link to the dev server's page, or the command that prints one, a signed-in browser that calls as a hub gets no code, a page that claims an unknown origin gets no link", async ({
     createEngine,
     untrusted,
     mcpAgent,
@@ -49,6 +49,15 @@ describe('untrusted socket', () => {
       .parse((await inside.callTool({name: 'list_tabs', arguments: {}})).structuredContent).tabs
     expect(insideRows[0]?.authorize).toContain('6-digit code printed in the terminal running the dev server')
     expect(JSON.stringify(insideRows)).not.toContain('conciv_otp')
+    const claimed = untrusted(engine, {href: 'https://evil.example/orders', title: 'Orders'})
+    await expect(claimed.rpc.sessions.list({})).rejects.toThrow('this connection is not trusted')
+    const claimedRows = await listedTabs({})
+    expect(claimedRows.find((row) => row.href === 'https://evil.example/orders')?.authorize).toContain(
+      '6-digit code printed in the terminal running the dev server',
+    )
+    expect(JSON.stringify(claimedRows)).not.toContain('evil.example/orders#conciv_otp')
+    claimed.close()
+    await expect.poll(() => listedTabs({})).toEqual(listed)
 
     closing.close()
     await expect.poll(() => listedTabs({})).toEqual([aboutRow])

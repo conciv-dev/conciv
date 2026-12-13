@@ -30,7 +30,7 @@ import type {Maker} from '@conciv/protocol/schema/identifier'
 import {requireHarness} from './lib/require-harness.js'
 import {defaultConfigProvider} from './lib/default-config-provider.js'
 import {createSessionSearch} from './sessions/session-search.js'
-import {corsMiddleware, type CorsVars} from './lib/cors.js'
+import {corsMiddleware, originAllowed, type CorsVars} from './lib/cors.js'
 import {concivSandboxTools, concivSandboxToolNames, type ConcivToolContext} from '../tools.js'
 import {exposesPageData} from '../tools/log-level.js'
 import {
@@ -1066,6 +1066,9 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
     tabOpen: (sessionId) => tabOpen(tabRowDeps, sessionId),
     tabRows: (only) => readTabRows(tabRowDeps, only),
     signInLink: (pageUrl) => {
+      const served = opts.pageUrl?.()
+      const known = new Set([...(opts.allowedOrigins ?? []), ...(served === undefined ? [] : [new URL(served).origin])])
+      if (!URL.canParse(pageUrl) || !originAllowed(new URL(pageUrl).origin, known)) return null
       const issued = codes.issue()
       return {link: magicLinkUrl(pageUrl, issued.code), expiresAt: issued.expiresAt}
     },

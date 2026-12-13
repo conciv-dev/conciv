@@ -108,7 +108,7 @@ function listTabsTool(deps: CallDeps, request: CallRequest) {
     const linked = request.trace.hub !== null && request.engineCaller
     if (linked && args.tab === undefined && rows.length === 0) {
       const url = deps.pageUrl()
-      const signIn = url === undefined ? {command: 'conciv auth link <page URL>'} : deps.signInLink(url)
+      const signIn = (url === undefined ? null : deps.signInLink(url)) ?? {command: 'conciv auth link <page URL>'}
       return {
         content: [{type: 'text', text: safeStringify({tabs: rows, signIn})}],
         structuredContent: {tabs: rows, signIn},
@@ -122,7 +122,7 @@ function listTabsTool(deps: CallDeps, request: CallRequest) {
                 authorize: aiErrors.TAB_NOT_AUTHORIZED({
                   tab: row.tab,
                   href: row.href,
-                  signInLink: deps.signInLink(row.href).link,
+                  signInLink: deps.signInLink(row.href)?.link,
                 }).message,
               }
             : row,
