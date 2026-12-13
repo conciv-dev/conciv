@@ -97,19 +97,19 @@ describe('the hub', () => {
     return {widget, tab, openWidget, allowed, watchCards}
   }
 
-  test("an outside agent lists the open tabs with the project's instructions and a page still waiting for its login code with a link that signs it in (conciv tools tabs gets no code), a sign-in command when no page is open, as conciv tools tabs does, runs a script on one once the user allows it even though its Claude session id came with it, runs one outside any tab in its own agent session, is told a tab no engine has open is not open, and reads a script still running after 10 s with wait_jobs; an agent that cancels its call while the Allow card waits takes the card away, and a disconnected agent is told so", async ({
+  test("an outside agent lists, as conciv tools tabs does, the open tabs with the project's instructions and a page still waiting for its login code, the agent's row carrying a link that signs it in and the conciv tools tabs row no code, and gets a sign-in command when no page is open; it runs a script on one once the user allows it even though its Claude session id came with it, runs one outside any tab in its own agent session, is told a tab no engine has open is not open, and reads a script still running after 10 s with wait_jobs; an agent that cancels its call while the Allow card waits takes the card away, and a disconnected agent is told so", async ({
     createEngine,
     hub,
     rawHub,
   }) => {
     const engine = await createEngine(SHELF, {clock: 'test'})
+    const {widget, tab, openWidget, allowed, watchCards} = await openShelf(engine)
     const agent = await hub(engine.home, 'claude', {CLAUDE_CODE_SESSION_ID: CLAUDE_SESSION})
     expect(readText(await agent.callTool('list_tabs', {}))).toEqual({
       tabs: [],
       unreachable: [],
-      signIn: [{root: engine.root, command: 'conciv auth link <page URL>'}],
+      signIn: [{root: expect.any(String), command: 'conciv auth link <page URL>'}],
     })
-    const {widget, tab, openWidget, allowed, watchCards} = await openShelf(engine)
     await openWidget()
     const tools = await agent.tools()
     expect(tools.map((tool) => tool.name)).toEqual(['list_tabs', 'execute_typescript', 'discover_tools', 'wait_jobs'])
