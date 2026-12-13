@@ -170,7 +170,7 @@ function triggerId(core: Core, key: string | undefined): string {
 }
 
 function onOpenChange(machine: Machine, {details, cancelable}: OpenRequest): void {
-  const member = activeMember(machine)
+  const member = causingMember(machine)
   if (isRefused(member, details.open)) {
     cancelable?.cancel()
     return
@@ -178,6 +178,11 @@ function onOpenChange(machine: Machine, {details, cancelable}: OpenRequest): voi
   if (details.open) onOpened(machine)
   else onClosed(machine)
   machine.setState('openKey', details.open ? (member?.key ?? null) : null)
+}
+
+function causingMember(machine: Machine): TooltipMember | undefined {
+  const {value} = readCause(machine)
+  return (typeof value === 'string' ? machine.members.get(value) : undefined) ?? activeMember(machine)
 }
 
 function isRefused(member: TooltipMember | undefined, open: boolean): boolean {
