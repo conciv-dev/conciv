@@ -3278,6 +3278,9 @@ importers:
       '@ark-ui/solid':
         specifier: 'catalog:'
         version: 5.40.0(solid-js@1.9.20)
+      '@chenglou/pretext':
+        specifier: 1.0.0
+        version: 1.0.0
       '@conciv/client':
         specifier: workspace:^
         version: link:../client
