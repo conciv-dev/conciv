@@ -5,7 +5,7 @@ import {makeRpcClient} from '@conciv/client'
 import {cli} from '../utils/cli.js'
 
 describe('auth', () => {
-  it('link prints a one-time login link, revoke lists and revokes, and an unknown id is a user error', async ({
+  it('link prints a one-time login link, the same live code twice in a row, into the query of a hash route, revoke lists and revokes, and an unknown id is a user error', async ({
     createEngine,
   }) => {
     const engine = await createEngine()
@@ -18,6 +18,14 @@ describe('auth', () => {
         link: expect.stringMatching(/^http:\/\/localhost:3001\/shop#tab=cart&conciv_otp=[^&]+$/),
         expiresAt: expect.any(Number),
       },
+    })
+    const code = /conciv_otp=(\d{6})$/.exec(
+      z.object({data: z.object({link: z.string()})}).parse(JSON.parse(linked.stdout)).data.link,
+    )?.[1]
+    const routed = await cli(['auth', 'link', 'http://localhost:3001/#/orders'], {cwd: engine.root})
+    expect(JSON.parse(routed.stdout)).toEqual({
+      ok: true,
+      data: {link: `http://localhost:3001/#/orders?conciv_otp=${code}`, expiresAt: expect.any(Number)},
     })
 
     const client = makeRpcClient(engine.address.apiBase)

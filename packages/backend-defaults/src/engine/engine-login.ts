@@ -116,7 +116,7 @@ export function makeCodeStore(deps: {
     state.code = null
     state.failures = 0
   }
-  const issue = (): IssuedCode => {
+  const fresh = (): IssuedCode => {
     const code = freshCode()
     state.code = code
     state.expiresAt = deps.now() + CODE_LIFETIME_MS
@@ -124,10 +124,13 @@ export function makeCodeStore(deps: {
     return {code, expiresAt: state.expiresAt}
   }
   return {
-    issue,
+    issue: () => {
+      const code = live()
+      return code === null ? fresh() : {code, expiresAt: state.expiresAt}
+    },
     request: (requester, reissue) => {
       if (!reissue && live() !== null) return {expiresAt: state.expiresAt}
-      const issued = issue()
+      const issued = fresh()
       deps.announce({...issued, requester, banner: loginBanner(issued.code, issued.expiresAt, requester)})
       deps.runtime.logInUnit(
         'login.request',
