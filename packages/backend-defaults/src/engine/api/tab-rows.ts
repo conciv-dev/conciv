@@ -39,10 +39,13 @@ export async function readTabRows(
   if (listed.length === 0 && unauthorized.length === 0) return []
   const project = await readProject(deps.project)
   const rows = (await Promise.all(listed.map((row) => sessionRow(deps, project, row)))).flat()
+  const open = rows.filter((row) => row.state !== 'closed')
   return [
-    ...rows.filter((row) => row.state !== 'closed'),
-    ...unauthorized.map((page) => unauthorizedRow(project, page)),
-    ...rows.filter((row) => row.state === 'closed'),
+    ...open,
+    ...unauthorized
+      .filter((page) => !open.some((row) => row.tab === page.tab))
+      .map((page) => unauthorizedRow(project, page)),
+    ...rows.filter((row) => row.state === 'closed' && !unauthorized.some((page) => page.tab === row.tab)),
   ]
 }
 

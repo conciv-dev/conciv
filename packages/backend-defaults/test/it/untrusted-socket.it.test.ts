@@ -3,7 +3,7 @@ import {z} from 'zod'
 import {test} from '../utils/engine-test.js'
 
 describe('untrusted socket', () => {
-  test('a browser that has not logged in may call only the login procedures, an agent sees its page under the browser tab id it sent as one to authorize and cannot act in it, the page is gone once it closes or logs in, the browser may call everything once it logs in, and its tab is listed under the same id, signed in; a reload that has not logged in yet is told to authorize, not that the tab closed', async ({
+  test('a browser that has not logged in may call only the login procedures, an agent sees its page under the browser tab id it sent as one to authorize and cannot act in it, the page is gone once it closes or logs in, the browser may call everything once it logs in, and its tab is listed under the same id, signed in; a reload that has not logged in yet is listed once, as the open tab while it is open and then as the page to authorize, and is told to authorize, not that the tab closed', async ({
     createEngine,
     untrusted,
     mcpAgent,
@@ -20,7 +20,7 @@ describe('untrusted socket', () => {
     }
     const engine = await createEngine()
     const agent = await mcpAgent(engine)
-    const listedTabs = async (args: {tab?: unknown}) =>
+    const listedTabs = async (args: {tab?: unknown; closed?: boolean}) =>
       z
         .object({tabs: z.array(z.record(z.string(), z.unknown()))})
         .parse((await agent.callTool({name: 'list_tabs', arguments: args})).structuredContent).tabs
@@ -81,8 +81,14 @@ describe('untrusted socket', () => {
     ])
     const reloaded = untrusted(engine, about)
     await expect(reloaded.rpc.sessions.list({})).rejects.toThrow('this connection is not trusted')
+    expect(await listedTabs({})).toEqual([
+      expect.objectContaining({tab: about.tab, state: 'visible', session: expect.objectContaining({id: sessionId})}),
+    ])
     gone.abort()
     await expect(opened).rejects.toThrow()
+    expect(await listedTabs({closed: true})).toEqual([
+      expect.objectContaining({tab: about.tab, href: about.href, state: 'unauthorized'}),
+    ])
     const actedAfterReload = await agent.callTool({
       name: 'execute_typescript',
       arguments: {typescriptCode: 'return 1', tab: about.tab},
