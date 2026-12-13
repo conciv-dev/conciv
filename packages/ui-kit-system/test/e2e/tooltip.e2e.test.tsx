@@ -104,6 +104,8 @@ describe('the one tooltip waits when cold and not when warm', () => {
     expect(tooltip.all()).toHaveLength(1)
     await expect.element(tooltip).not.toHaveTextContent('Print the selection')
     await expect.element(button('Save')).toHaveAccessibleDescription('Save the selection')
+    await userEvent.unhover(button('Save'))
+    await expect.element(tooltip).not.toBeInTheDocument()
 
     const fileName = 'quarterly-report-final-reviewed-by-legal-and-finance.pdf'
     render(() => (
