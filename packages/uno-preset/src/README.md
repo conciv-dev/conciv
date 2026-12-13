@@ -9,11 +9,13 @@ class; this file maps the source.
 
 | File                  | Holds                                                                                                               |
 | --------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| `uno-preset.ts`       | `presetConciv`, `animate-ease-<key>`, the `@property` preflight, `pluginSheetConfig`                                |
+| `uno-preset.ts`       | `presetConciv`, `rules` (the UnoCSS rules), the `@property` preflight, `pluginSheetConfig`                          |
 | `theme.ts`            | the theme, the closed color set (`neutralColors`, `statusTextColors`, `colorShortcuts`, `colors`), `variablePrefix` |
 | `motion.ts`           | `animation` (keyframes, durations, counts, fill modes) and the `anim-*` / `trans-*` shortcuts                       |
 | `shortcuts.ts`        | the shared shortcuts, `controls`, `effects`, `shadows` and `layers` (the z ladder)                                  |
-| `rules.ts`            | `insetRules`, `gutterRules`, `opticalRules`                                                                         |
+| `rules.ts`            | `ruleDefinitions`: the inset, gutter and optical rules                                                              |
+| `define-rule.ts`      | `defineRule`, which checks a rule's shape and returns it                                                            |
+| `merge.ts`            | `mergeConfig`, the tailwind-merge extension, and the Wind4 aliases                                                  |
 | `variants.ts`         | `svgVariant`, and `dataStates` / `ariaStates` for the theme's `data` and `aria` maps                                |
 | `typography.ts`       | presetTypography with every prose color on a closed-set variable                                                    |
 | `blocklist.ts`        | the blocklist and the message the lint shows for each rule                                                          |
@@ -35,7 +37,7 @@ class; this file maps the source.
   postprocess renames the variables the typography rules read. `kbd` has no shadow, since its shadow needs an `rgb()`
   channel triple no token is. `prose-chat` uses `prose-default`, because `prose` adds `prose-gray`, which reads the
   palette.
-- `opticalRules`, optical spacing from the font: a line is `1lh` tall and its capitals `1cap`, so `(1lh - 1cap) / 2`
+- The optical rules, optical spacing from the font: a line is `1lh` tall and its capitals `1cap`, so `(1lh - 1cap) / 2`
   is the slack above and below the capitals.
   - `pad-optical-<n>`: `--optical-py` is `<n>` steps of `0.25em`, scaled by `--optical-scale` (default 1);
     `--optical-px` adds the slack. Padding-block is `--optical-py`; padding-inline and the gap are `--optical-px`.
