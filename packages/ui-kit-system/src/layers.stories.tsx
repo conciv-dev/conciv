@@ -23,6 +23,20 @@ function hitsAtCentre(element: Element): boolean {
   return element.contains(element.ownerDocument.elementFromPoint(left + width / 2, top + height / 2))
 }
 
+function hitsAtCentreWithPointerEvents(element: HTMLElement): boolean {
+  const chain: HTMLElement[] = []
+  for (let node: HTMLElement | null = element; node; node = node.parentElement) chain.push(node)
+  const previous = chain.map((node) => ({
+    node,
+    value: node.style.getPropertyValue('pointer-events'),
+    priority: node.style.getPropertyPriority('pointer-events'),
+  }))
+  chain.forEach((node) => node.style.setProperty('pointer-events', 'auto', 'important'))
+  const hit = hitsAtCentre(element)
+  previous.forEach(({node, value, priority}) => node.style.setProperty('pointer-events', value, priority))
+  return hit
+}
+
 function Popups(): JSX.Element {
   return (
     <div class="flex gap-2 items-center">
@@ -83,6 +97,7 @@ async function checkPopups(layer: HTMLElement): Promise<void> {
   const page = within(layer.ownerDocument.body)
   await userEvent.hover(within(layer).getByRole('button', {name: 'Explain'}))
   await waitFor(() => expect(page.getByText('Layers sit by purpose')).toBeVisible())
+  await waitFor(() => expect(hitsAtCentreWithPointerEvents(page.getByText('Layers sit by purpose'))).toBe(true))
   await userEvent.hover(within(layer).getByRole('combobox', {name: 'Size'}))
   await userEvent.click(within(layer).getByRole('combobox', {name: 'Size'}))
   const listbox = await page.findByRole('listbox')
