@@ -192,8 +192,8 @@ describe('the host page hands the widget an engine', () => {
           description: 'Log a note',
           slash: {name: 'note'},
           run: () => {
-            ctx.log.error({message: 'a note from the plugin', action: 'note', widget})
-            void runtime.runPromise(Log.error('a note from its runtime', {action: 'note', widget}))
+            ctx.log.error({message: 'a note from the plugin', action: 'note', from: widget})
+            void runtime.runPromise(Log.error('a note from its runtime', {action: 'note', from: widget}))
           },
         })
       }
@@ -212,10 +212,11 @@ describe('the host page hands the widget an engine', () => {
       return [first.value, second.value]
     }
 
-    function matchNotes(widget: string) {
+    function matchNotes(from: string) {
+      const stamped = {from, widget: expect.stringMatching(/^widget_/), browserTab: expect.stringMatching(/^tab_/)}
       return expect.arrayContaining([
-        expect.objectContaining({message: 'a note from the plugin', data: expect.objectContaining({widget})}),
-        expect.objectContaining({message: 'a note from its runtime', data: expect.objectContaining({widget})}),
+        expect.objectContaining({message: 'a note from the plugin', data: expect.objectContaining(stamped)}),
+        expect.objectContaining({message: 'a note from its runtime', data: expect.objectContaining(stamped)}),
       ])
     }
 
@@ -264,10 +265,10 @@ describe('the host page hands the widget an engine', () => {
       printed.mock.calls.some((args) =>
         args.some((arg) => typeof arg === 'object' && arg !== null && 'message' in arg && arg.message === message),
       )
-    widgetLogs.get('second')?.error({message: 'a note its engine never took', action: 'note', widget: 'second'})
+    widgetLogs.get('second')?.error({message: 'a note its engine never took', action: 'note', from: 'second'})
     other.unmount()
     await expect.poll(() => printedNote('a note its engine never took')).toBe(true)
-    widgetLogs.get('second')?.error({message: 'a note after its widget unmounted', action: 'note', widget: 'second'})
+    widgetLogs.get('second')?.error({message: 'a note after its widget unmounted', action: 'note', from: 'second'})
     expect(printedNote('a note after its widget unmounted')).toBe(true)
     await runNote(element)
     expect(await nextNotes(firstNotes)).toEqual(matchNotes('first'))

@@ -431,6 +431,8 @@ async function renderPlugins(options: RenderInTestAppOptions & AppElement): Prom
   const queryClient = new QueryClient()
   const logs = new AbortController()
   onTestFinished(() => logs.abort())
+  const widgetLog = startWidgetLog(logs.signal)
+  widgetLog.sendTo({rpc, browserTab: app.session.browserTab.id, widget: 'conciv'})
   const started = Promise.withResolvers<void>()
   const plugin = (id: string) => {
     const found = plugins.find((item) => item.id === id)
@@ -442,7 +444,7 @@ async function renderPlugins(options: RenderInTestAppOptions & AppElement): Prom
   onTestFinished(() => container.remove())
   render(
     () => (
-      <WidgetLogContext.Provider value={startWidgetLog(rpc, logs.signal)}>
+      <WidgetLogContext.Provider value={widgetLog}>
         <QueryClientProvider client={queryClient}>
           <DialogProvider>
             <IconRegistryProvider>

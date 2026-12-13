@@ -1,1 +1,1 @@
-export {startWidgetLog, type WidgetLog, type WidgetLogOptions} from './widget-log.js'
+export {startWidgetLog, type WidgetLog, type WidgetLogOptions, type WidgetLogTarget} from './widget-log.js'

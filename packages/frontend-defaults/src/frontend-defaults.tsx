@@ -28,15 +28,14 @@ import {createConcivRouter, disposeConcivRouter, type ConcivRouterConfig} from '
 import {parseConcivSettings, type ConcivSettings} from './data/settings.js'
 import {styleRoot} from './lib/shadow.js'
 import {consumeMagicLinkCode} from '@conciv/client/magic-link'
-import {startWidgetLog, type WidgetLog} from '@internal/log/client'
 import {createEngineLogin, engineConnected} from './app/engine-login.js'
 import {reserveComposedPlugins, type ComposedPlugin} from './runtime/plugin/root.js'
 import {withShellBuiltins, type BuiltinPlugins} from './runtime/plugin/builtins.js'
 import {PlatformProvider, type EngineBinding, type Platform} from './app/platform.js'
-import {readLogRedact} from '@conciv/types/config-types'
 import {widgetErrors} from '@conciv/errors'
-import {useLog, WidgetLogContext} from '@conciv/frontend-plugin-api/host'
+import {useLog} from '@conciv/frontend-plugin-api/host'
 import {BrowserTabProvider, useBrowserTab} from './runtime/browser-tab/browser-tab-provider.js'
+import {WidgetLogProvider, useSendWidgetLogTo} from './app/widget-log-provider.js'
 import type {Log} from 'evlog'
 
 export {createDraftStore, openBrowserDraftStore, type DraftStore} from './runtime/persistence/drafts.js'
@@ -170,15 +169,6 @@ function renderRouter(router: ConcivRouter, navigation: Navigation): JSX.Element
   return tree.view
 }
 
-function followWidgetLog(client: EngineClient, platform: Pick<Platform, 'timings' | 'logRedact'>): WidgetLog {
-  const logs = new AbortController()
-  onCleanup(() => logs.abort())
-  return startWidgetLog(client, logs.signal, {
-    batchIntervalMs: platform.timings?.logBatchMs,
-    redact: readLogRedact({config: platform.logRedact}),
-  })
-}
-
 function callsOnceConnected(connection: () => EngineConnection): () => EngineConnection {
   return () => {
     const current = connection()
@@ -211,6 +201,7 @@ function BoundApp(props: AppParts & EngineRpc & {binding: EngineBinding}): JSX.E
   const connection = (): EngineConnection => binding().connection
   const client = untrack(() => props.client)
   const session = untrack(() => props.session)
+  useSendWidgetLogTo()({rpc: client, browserTab: useBrowserTab().tab, widget: platform.id})
   const log = useLog()
   const login = createEngineLogin(connection, platform.loginCode ?? consumeMagicLinkCode())
   const navigation = navigationHistory(platform, first.connection, log)
@@ -246,6 +237,7 @@ function ServersApp(props: AppParts & EngineRpc): JSX.Element {
   const connection = (): EngineConnection | undefined => binding()?.connection
   const client = untrack(() => props.client)
   const session = untrack(() => props.session)
+  useSendWidgetLogTo()({rpc: client, browserTab: useBrowserTab().tab, widget: platform.id})
   const navigation = {...navigationHistory(platform, undefined, useLog()), settled: Promise.resolve()}
   const router = createConcivRouter({
     ...routerConfig(
@@ -288,13 +280,13 @@ export function ConcivApp(props: {platform: Platform}): JSX.Element {
   const parts = {platform, settings, plugins, builtins, client, session, engine}
   return (
     <PlatformProvider value={platform}>
-      <WidgetLogContext.Provider value={followWidgetLog(client, platform)}>
+      <WidgetLogProvider>
         <BrowserTabProvider>
           <Show when={first.kind === 'bound' ? first : undefined} fallback={<ServersApp {...parts} />}>
             {(binding) => <BoundApp {...parts} binding={binding()} />}
           </Show>
         </BrowserTabProvider>
-      </WidgetLogContext.Provider>
+      </WidgetLogProvider>
     </PlatformProvider>
   )
 }
