@@ -3,7 +3,7 @@ import {Editor, type CommandProps} from '@tiptap/core'
 import {focusEditor} from './focus-editor.js'
 import type {EditorView} from '@tiptap/pm/view'
 import {UndoRedo} from '@tiptap/extensions'
-import {Selection, TextSelection, type EditorState} from '@tiptap/pm/state'
+import {EditorState, Selection, TextSelection} from '@tiptap/pm/state'
 import {Slice, type Schema} from '@tiptap/pm/model'
 import {ScrollArea} from '@conciv/ui-kit-system'
 import {useEditorAgent} from './machines/editor/editor.agent.js'
@@ -110,14 +110,16 @@ function externalValueCommand(next: string) {
     const suffix = commonSuffixLength(current, next, prefix)
     const from = offsetToPosition(state.doc, prefix)
     const to = offsetToPosition(state.doc, current.length - suffix)
-    tr.delete(from, to).replace(from, from, plainTextSlice(state.schema, next.slice(prefix, next.length - suffix)))
-    tr.setSelection(Selection.near(tr.doc.resolve(tr.mapping.map(to, 1))))
+    tr.replace(from, to, plainTextSlice(state.schema, next.slice(prefix, next.length - suffix)))
+    if (current === '') tr.setSelection(Selection.atEnd(tr.doc))
     return true
   }
 }
 
 function applyExternalValue(editor: Editor, value: string): void {
-  editor.chain().setMeta('addToHistory', false).command(externalValueCommand(value)).run()
+  editor.chain().command(externalValueCommand(value)).run()
+  const {doc, selection, plugins} = editor.state
+  editor.view.updateState(EditorState.create({doc, selection, plugins}))
 }
 
 function openingSelectionCommand(selection: RichTextFieldSelection | undefined) {
@@ -226,10 +228,6 @@ export function RichTextField(props: {
   const dismissMenu = (char: string): void => {
     if (editorView) dismissTrigger(editorView, suggestions, char)
   }
-  const openTriggerChars = (state: EditorState): string[] =>
-    suggestions.flatMap((suggestion) =>
-      suggestion.char && suggestion.pluginKey?.getState(state)?.active === true ? [suggestion.char] : [],
-    )
 
   onMount(() => {
     if (!host) return
@@ -295,9 +293,7 @@ export function RichTextField(props: {
       const value = props.value
       if (value === projectDocument(editor.state.doc)) return
       input.forget()
-      const openBefore = openTriggerChars(editor.state)
       applyExternalValue(editor, value)
-      for (const char of openTriggerChars(editor.state)) if (!openBefore.includes(char)) dismissMenu(char)
     })
 
     createEffect(() => {

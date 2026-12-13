@@ -490,11 +490,6 @@ export const ExternalReplaceFlattensChips: Story = {
     await waitFor(() => expect(textbox(canvas)).toHaveFocus())
     await userEvent.keyboard(`{${modifier}>}z{/${modifier}}`)
     await expectValue(canvas, '"@ai:opus"')
-    await userEvent.pointer({
-      keys: '[MouseLeft]',
-      target: within(editor).getByText('@ai:opus'),
-      offset: '@ai:opus'.length,
-    })
     await userEvent.keyboard('{Backspace}')
     await expectValue(canvas, '"@ai:opu"')
   },
