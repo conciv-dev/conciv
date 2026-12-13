@@ -120,14 +120,6 @@ test.describe('a reload', () => {
     await expect(page.getByRole('dialog', {name: 'conciv quick terminal'})).not.toBeVisible()
     await expect(composer).toBeVisible()
     await committedAfterReload((href) => href.includes('/panel/') && !href.includes('/settings'))
-    await composer.click()
-    await expect(composer).toBeFocused()
-    await page.keyboard.press(process.platform === 'darwin' ? 'Meta+ArrowDown' : 'Control+End')
-    await page.keyboard.type(' and the words typed right before the next reload')
-    await page.reload()
-    await expect(composer).toHaveText(
-      'a draft that outlives the reload and the words typed right before the next reload',
-    )
 
     const app = join(import.meta.dirname, '..')
     const enginePort = async () =>
@@ -144,6 +136,14 @@ test.describe('a reload', () => {
     await expect(page.getByText('this connection is not trusted')).not.toBeVisible()
     expect(await enginePort()).toBe(before)
     await expectWidgetBoots(page, failures)
+    await composer.click()
+    await expect(composer).toBeFocused()
+    await page.keyboard.press(process.platform === 'darwin' ? 'Meta+ArrowDown' : 'Control+End')
+    await page.keyboard.type(' and the words typed right before the next reload')
+    await page.reload()
+    await expect(composer).toHaveText(
+      'a draft that outlives the reload and the words typed right before the next reload',
+    )
   })
 })
 
