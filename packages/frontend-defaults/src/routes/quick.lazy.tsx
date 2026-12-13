@@ -303,7 +303,7 @@ function QuickLayer(): JSX.Element {
                         <PaneUsage sessionId={id} />
                       </Suspense>
                       <span class="flex-1" />
-                      <RefreshButton size="icon-xs" class="color-faint" />
+                      <RefreshButton size="icon-xs" />
                       <Tooltip.Root>
                         <Tooltip.Trigger
                           asChild={(triggerProps) => (
@@ -316,7 +316,6 @@ function QuickLayer(): JSX.Element {
                               })}
                               variant="ghost"
                               size="icon-xs"
-                              class="color-faint"
                               aria-label="Close pane"
                             >
                               <X class="size-3.5" aria-hidden="true" />

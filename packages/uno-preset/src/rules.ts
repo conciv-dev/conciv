@@ -26,7 +26,7 @@ export const ruleDefinitions: readonly RuleDefinition[] = [
       'padding-inline': 'var(--optical-px)',
       gap: 'var(--optical-px)',
     }),
-    replaces: ['p', ...INLINE_PADDING, ...BLOCK_PADDING, 'gap', 'gap-x', 'gap-y'],
+    replaces: ['p', ...INLINE_PADDING, ...BLOCK_PADDING],
   }),
   defineRule({
     name: 'optical-inset',
