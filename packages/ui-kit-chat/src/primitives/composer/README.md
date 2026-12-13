@@ -2,7 +2,7 @@
 
 ## Overview
 
-Headless `Composer` compound: input, send/cancel, attachments with adapters, quote, dictation, queue, plus draft persistence and a width-fitted actions toolbar.
+Headless `Composer` compound: input, send/cancel, attachments with adapters, quote, dictation, queue, plus draft persistence and a width-fitted actions toolbar. `Composer.Root` is uncontrolled by default and controlled when given `draft`.
 
 ## Interface
 
@@ -10,6 +10,8 @@ Headless `Composer` compound: input, send/cancel, attachments with adapters, quo
 
 ## Invariants
 
+- Controlled: with `draft` given, `Composer.Root` renders text, attachments, quote and items from it and keeps no copy. Every change (typing, attachment upsert/replace/remove, the send-failed mark, quote, item add/remove/update, `restoreDraft`, the put-back of a failed send, the clear after send, the storage restore on mount) goes through one `updateDraft` and leaves as the next draft through `onDraftChange` (`composer.tsx:updateDraft`). A text write equal to the shown text writes nothing, so the field's echo of an incoming draft never calls `onDraftChange`. The parent must store what it gets synchronously: an async or debounced parent lets the field re-apply a stale value mid-typing. Uncontrolled (no `draft`): text lives in the chat view (`chat.view.draft`) and the rest in the Root's own store, as before.
+- The chat-level `useComposer()` facade (`store/chat-context.tsx`) reads and writes the mounted composer's text: `Composer.Root` registers its text getter and setter with the chat context on mount and unregisters on cleanup. Writers outside the Root (`Suggestion.Trigger`, `Thread.Suggestion`, `SelectionToolbar.Quote`, the styled composer) go through it, so their text lands in a controlled draft. With no composer mounted the facade reads and writes `chat.view.draft`.
 - Submit requires no unavailable state and either non-empty text or at least one attachment (`composer.tsx:canSubmit`).
 - Enter handling ignores IME composition (`event.isComposing`); `submitMode: 'enter'` submits on Enter without Shift, `ctrlEnter` on Ctrl/Meta+Enter; Escape cancels a run when `cancelOnEscape` (default `true`) and cancel is possible.
 - A file not matching the adapter `accept` throws `File type ... is not accepted`; adding attachments without an adapter throws `Attachments are not supported`.
