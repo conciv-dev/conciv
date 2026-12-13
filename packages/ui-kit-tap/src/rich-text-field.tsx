@@ -110,7 +110,7 @@ function externalValueCommand(next: string) {
     const suffix = commonSuffixLength(current, next, prefix)
     const from = offsetToPosition(state.doc, prefix)
     const to = offsetToPosition(state.doc, current.length - suffix)
-    tr.replace(from, to, plainTextSlice(state.schema, next.slice(prefix, next.length - suffix)))
+    tr.delete(from, to).replace(from, from, plainTextSlice(state.schema, next.slice(prefix, next.length - suffix)))
     tr.setSelection(Selection.near(tr.doc.resolve(tr.mapping.map(to, 1))))
     return true
   }
