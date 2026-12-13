@@ -237,6 +237,8 @@ export type MakeAppOpts = {
 
   allowedOrigins?: string[]
 
+  pageUrl?: () => string | undefined
+
   harness?: HarnessAdapter
 
   harnesses?: readonly HarnessAdapter[]
@@ -1067,6 +1069,7 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
       const issued = codes.issue()
       return {link: magicLinkUrl(pageUrl, issued.code), expiresAt: issued.expiresAt}
     },
+    pageUrl: opts.pageUrl ?? (() => undefined),
     admitOutside,
     hubRefusal: hub.refusal,
     runtime: pluginHost,

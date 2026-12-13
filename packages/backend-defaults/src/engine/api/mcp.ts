@@ -105,6 +105,14 @@ function listTabsTool(deps: CallDeps, request: CallRequest) {
     const refusal = await admitCaller(deps, request)
     if (refusal !== null) return refusedReply(refusal)
     const rows = await deps.tabRows(args.tab)
+    if (request.trace.hub !== null && args.tab === undefined && rows.length === 0) {
+      const url = deps.pageUrl()
+      const signIn = url === undefined ? {command: 'conciv auth link <page URL>'} : deps.signInLink(url)
+      return {
+        content: [{type: 'text', text: safeStringify({tabs: rows, signIn})}],
+        structuredContent: {tabs: rows, signIn},
+      }
+    }
     const tabs =
       request.trace.hub === null
         ? rows

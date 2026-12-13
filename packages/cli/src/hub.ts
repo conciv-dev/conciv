@@ -30,7 +30,7 @@ const HUB_TOOLS: readonly Tool[] = [
   {
     name: 'list_tabs',
     description:
-      "List the conciv browser tabs of the running app: the live pages running the conciv widget, on every conciv dev server on this machine, each with its project's instructions, and the servers this hub cannot reach with why. A page whose widget is not authorized on its dev server yet is listed with state unauthorized and authorize, what to ask the user to do; nothing can act in it until the user does.",
+      "List the conciv browser tabs of the running app: the live pages running the conciv widget, on every conciv dev server on this machine, each with its project's instructions, and the servers this hub cannot reach with why. A page whose widget is not authorized on its dev server yet is listed with state unauthorized and authorize, what to ask the user to do; nothing can act in it until the user does. When no tab is open, the answer may carry signIn, one entry per dev server with its root: link is a page of the app that signs a browser in when opened; open it in a browser of your own that stays open between calls (a Playwright MCP server or playwright-cli), or, with none, give it to the user to open as a new tab; then call list_tabs again. When an entry holds command instead, that dev server does not know its page URL: run that command with the page URL to get the link.",
     inputSchema: {type: 'object', properties: {tab: {type: 'string', description: 'List only this tab.'}}},
   },
   {
@@ -156,16 +156,19 @@ export async function runHub(env: NodeJS.ProcessEnv, agent: InitHarnessId): Prom
         readTabs(engine, {}, context).then(
           (answer) => {
             const read = readTabsAnswer(answer)
-            if (read.tabs === null) return {tabs: [], failure: {root: engine.row.root, error: read.failure}}
-            return {tabs: read.tabs, failure: null}
+            if (read.tabs === null) return {tabs: [], signIn: [], failure: {root: engine.row.root, error: read.failure}}
+            const signIn = read.signIn === undefined ? [] : [{root: engine.row.root, ...read.signIn}]
+            return {tabs: read.tabs, signIn, failure: null}
           },
-          (error: unknown) => ({tabs: [], failure: {root: engine.row.root, error: errorText(error)}}),
+          (error: unknown) => ({tabs: [], signIn: [], failure: {root: engine.row.root, error: errorText(error)}}),
         ),
       ),
     )
+    const signIn = answers.flatMap((answer) => answer.signIn)
     const listing = {
       tabs: answers.flatMap((answer) => answer.tabs),
       unreachable: [...engines.unreachable, ...answers.flatMap((answer) => answer.failure ?? [])],
+      ...(signIn.length === 0 ? {} : {signIn}),
     }
     return {content: [{type: 'text' as const, text: JSON.stringify(listing)}], structuredContent: listing}
   }

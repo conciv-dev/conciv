@@ -239,6 +239,7 @@ async function bootEngine(
     bridge: await makeViteBridge(server),
     launchEditor: makeOpenInEditor(server.config.root),
     allowedOrigins: devOrigins(server),
+    pageUrl: () => server.resolvedUrls?.local[0],
     widgetPageDir,
     devEndpointDir: options.devEndpointDir,
     homeDir: options.homeDir,

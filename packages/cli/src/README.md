@@ -48,7 +48,8 @@ envelope with a suggested fix.
   `list_tabs` with no `tab` asks every usable engine and concatenates their `structuredContent.tabs` (each row as the
   engine wrote it, the project's `instructions` included), plus under `unreachable` the engines it cannot use and
   each engine whose answer was not a tab list, with that answer's text (an agent the engine refuses, such as a
-  disconnected one). The hub validates only `tab`.
+  disconnected one). When at least one engine answered `signIn` (it has no tab open), the listing adds `signIn`, one
+  entry per such engine, `{root, ...signIn}` (`readTabsAnswer` reads it). The hub validates only `tab`.
 - An engine is usable when `/health` answers its row id (`checkEngines`), its row records a loopback `mcpUrl` and its
   `hubProtocol` is not above the hub's (`HUB_PROTOCOL`, `@conciv/home`); otherwise it is listed as unreachable with the
   reason (`NO_MCP_URL`, `MCP_NOT_LOOPBACK`, `HUB_PROTOCOL_NEWER` naming both numbers and the update command), and a

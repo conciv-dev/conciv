@@ -107,6 +107,7 @@ export type BackendOptions = {
   port?: PortRequest
 
   allowedOrigins?: string[]
+  pageUrl?: () => string | undefined
   accessToken?: string
   onClientRequest?: () => void
   onShutdown?: () => void
@@ -439,6 +440,7 @@ async function startEngine(engine: EngineStart): Promise<Engine> {
     harness: simulation?.harness ?? opts.harness,
     harnessEnv,
     allowedOrigins: opts.allowedOrigins,
+    pageUrl: opts.pageUrl,
     onShutdown: opts.onShutdown,
     widgetPageDir: opts.widgetPageDir,
     boundOrigin,

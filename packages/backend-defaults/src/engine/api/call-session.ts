@@ -58,6 +58,7 @@ export type CallDeps = {
   tabOpen: (sessionId: SessionId) => Promise<boolean>
   tabRows: (only: SessionId | undefined) => Promise<TabRow[]>
   signInLink: (pageUrl: string) => {link: string; expiresAt: number}
+  pageUrl: () => string | undefined
   admitOutside: (scope: SessionScope, client: string | null, signal: AbortSignal) => Promise<string | null>
   hubRefusal: (client: string | null) => Promise<string | null>
   runtime: EngineRuntime

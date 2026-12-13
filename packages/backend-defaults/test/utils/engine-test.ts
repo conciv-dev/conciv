@@ -44,6 +44,7 @@ type Fixtures = EngineFixtures & {
     config?: ConcivConfig,
     logDrain?: (context: DrainContext) => void,
   ) => Promise<Engine>
+  engineAt: (pageUrl: string) => Promise<Engine>
   connect: (engine: Engine) => EngineClient
   untrusted: (engine: Engine, page?: SocketPage) => BrowserClient
   agentPath: (bins: string[]) => string
@@ -63,6 +64,15 @@ export const test: TestAPI<Fixtures> = base.extend<Fixtures>({
     const started: StartedEngine[] = []
     await use(async (announce, config, logDrain) => {
       const engine = await createEngine((start) => createBackend({...start, announce, logDrain}), config)
+      started.push(engine)
+      return engine
+    })
+    await Promise.all(started.map((engine) => engine.stop()))
+  },
+  engineAt: async ({task: _task}, use) => {
+    const started: StartedEngine[] = []
+    await use(async (pageUrl) => {
+      const engine = await createEngine((start) => createBackend({...start, pageUrl: () => pageUrl}))
       started.push(engine)
       return engine
     })

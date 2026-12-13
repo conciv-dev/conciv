@@ -13,7 +13,9 @@ export const PROBE_MS = 300
 
 const LOOPBACK_HOSTS: readonly string[] = ['127.0.0.1', '[::1]', 'localhost']
 
-const TabsAnswerSchema = z.object({structuredContent: z.object({tabs: z.array(z.unknown())})})
+const TabsAnswerSchema = z.object({
+  structuredContent: z.object({tabs: z.array(z.unknown()), signIn: z.record(z.string(), z.unknown()).optional()}),
+})
 
 const AnswerTextSchema = z.object({content: z.array(z.unknown())})
 
@@ -140,10 +142,12 @@ function fetchUntil(signal: AbortSignal): typeof fetch {
     fetch(input, {...init, signal: AbortSignal.any(init?.signal ? [signal, init.signal] : [signal])})
 }
 
-export function readTabsAnswer(answer: unknown): {tabs: unknown[]; failure: null} | {tabs: null; failure: string} {
+export function readTabsAnswer(
+  answer: unknown,
+): {tabs: unknown[]; signIn: Record<string, unknown> | undefined; failure: null} | {tabs: null; failure: string} {
   const tabs = TabsAnswerSchema.safeParse(answer)
   return tabs.success
-    ? {tabs: tabs.data.structuredContent.tabs, failure: null}
+    ? {tabs: tabs.data.structuredContent.tabs, signIn: tabs.data.structuredContent.signIn, failure: null}
     : {tabs: null, failure: answerText(answer)}
 }
 

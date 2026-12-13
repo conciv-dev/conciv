@@ -97,15 +97,20 @@ describe('the hub', () => {
     return {widget, tab, openWidget, allowed, watchCards}
   }
 
-  test("an outside agent lists the open tabs with the project's instructions and a page still waiting for its login code, as conciv tools tabs does, runs a script on one once the user allows it even though its Claude session id came with it, runs one outside any tab in its own agent session, is told a tab no engine has open is not open, and reads a script still running after 10 s with wait_jobs; an agent that cancels its call while the Allow card waits takes the card away, and a disconnected agent is told so", async ({
+  test("an outside agent lists the open tabs with the project's instructions and a page still waiting for its login code with a link that signs it in (conciv tools tabs gets no code), a sign-in command when no page is open, as conciv tools tabs does, runs a script on one once the user allows it even though its Claude session id came with it, runs one outside any tab in its own agent session, is told a tab no engine has open is not open, and reads a script still running after 10 s with wait_jobs; an agent that cancels its call while the Allow card waits takes the card away, and a disconnected agent is told so", async ({
     createEngine,
     hub,
     rawHub,
   }) => {
     const engine = await createEngine(SHELF, {clock: 'test'})
+    const agent = await hub(engine.home, 'claude', {CLAUDE_CODE_SESSION_ID: CLAUDE_SESSION})
+    expect(readText(await agent.callTool('list_tabs', {}))).toEqual({
+      tabs: [],
+      unreachable: [],
+      signIn: [{root: engine.root, command: 'conciv auth link <page URL>'}],
+    })
     const {widget, tab, openWidget, allowed, watchCards} = await openShelf(engine)
     await openWidget()
-    const agent = await hub(engine.home, 'claude', {CLAUDE_CODE_SESSION_ID: CLAUDE_SESSION})
     const tools = await agent.tools()
     expect(tools.map((tool) => tool.name)).toEqual(['list_tabs', 'execute_typescript', 'discover_tools', 'wait_jobs'])
     expect(tools.find((tool) => tool.name === 'execute_typescript')?.description).toContain('call discover_tools first')
@@ -135,20 +140,34 @@ describe('the hub', () => {
     await expect(makeEngineRpcClient(() => unpaired).sessions.list({})).rejects.toThrow(
       'this connection is not trusted',
     )
-    const unauthorized = expect.objectContaining({
+    const unauthorized = {
       href: 'http://localhost:5173/pricing',
       pageTitle: 'Pricing',
       state: 'unauthorized',
-      authorize: expect.stringContaining('the 6-digit code printed in the terminal running the dev server'),
-    })
+    }
     expect(readText(await agent.callTool('list_tabs', {}))).toEqual({
-      tabs: [expect.objectContaining({tab, state: 'visible'}), unauthorized],
+      tabs: [
+        expect.objectContaining({tab, state: 'visible'}),
+        expect.objectContaining({
+          ...unauthorized,
+          authorize: expect.stringContaining('open this link in a new browser tab'),
+        }),
+      ],
       unreachable: [],
     })
     const toolsTabs = await cli(['tools', 'tabs'], {engine})
     expect(JSON.parse(toolsTabs.stdout)).toEqual({
       ok: true,
-      data: {tabs: [expect.objectContaining({tab, state: 'visible'}), unauthorized], unreachable: []},
+      data: {
+        tabs: [
+          expect.objectContaining({tab, state: 'visible'}),
+          expect.objectContaining({
+            ...unauthorized,
+            authorize: expect.stringContaining('the 6-digit code printed in the terminal running the dev server'),
+          }),
+        ],
+        unreachable: [],
+      },
     })
     unpaired.dispose()
 
