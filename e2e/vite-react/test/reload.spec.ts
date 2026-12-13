@@ -120,6 +120,14 @@ test.describe('a reload', () => {
     await expect(page.getByRole('dialog', {name: 'conciv quick terminal'})).not.toBeVisible()
     await expect(composer).toBeVisible()
     await committedAfterReload((href) => href.includes('/panel/') && !href.includes('/settings'))
+    await composer.click()
+    await expect(composer).toBeFocused()
+    await page.keyboard.press(process.platform === 'darwin' ? 'Meta+ArrowDown' : 'Control+End')
+    await page.keyboard.type(' and the words typed right before the next reload')
+    await page.reload()
+    await expect(composer).toHaveText(
+      'a draft that outlives the reload and the words typed right before the next reload',
+    )
 
     const app = join(import.meta.dirname, '..')
     const enginePort = async () =>
@@ -139,12 +147,13 @@ test.describe('a reload', () => {
   })
 })
 
-test.describe('a draft typed in another browser', () => {
+test.describe('a draft in two browsers', () => {
   test.use({signedIn: false})
 
-  test('the draft the engine saved from another browser replaces the copy this browser kept, after a reload', async ({
+  test('a browser with no local copy shows the draft the engine holds, and a browser that kept its own copy keeps it after a reload while the engine holds another', async ({
     page,
     secondPage,
+    browser,
   }) => {
     const failures = collectFailures(page)
     await loginWidget(page)
@@ -159,8 +168,21 @@ test.describe('a draft typed in another browser', () => {
     await expect(otherComposer).toHaveText('the copy this browser kept')
     await otherComposer.fill('the draft typed in the other browser')
 
+    await expect(async () => {
+      const freshPage = await browser.newPage()
+      try {
+        await loginWidget(freshPage)
+        await expect(freshPage.getByRole('textbox', {name: 'Message the conciv agent'})).toHaveText(
+          'the draft typed in the other browser',
+          {timeout: 1000},
+        )
+      } finally {
+        await freshPage.close()
+      }
+    }).toPass()
+
     await page.reload()
 
-    await expect(composer).toHaveText('the draft typed in the other browser')
+    await expect(composer).toHaveText('the copy this browser kept')
   })
 })

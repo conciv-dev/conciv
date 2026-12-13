@@ -568,9 +568,10 @@ describe('the launcher while something waits for the user', () => {
 })
 
 describe('a run fails with a message queued', () => {
-  test('the queued message goes back to the composer when the reply fails', async () => {
+  test('the queued message goes back to the composer when the reply fails, also while another session is open', async () => {
     const user = userEvent.setup()
     const engine = shellEngine()
+    const queued = await addSession(engine, 'Queued work')
     const gate = engine.gate()
     engine.reply(FakeLLM.failAfter(new Error('The model is unavailable')))
     await mountShell({engine})
@@ -589,6 +590,33 @@ describe('a run fails with a message queued', () => {
     expect(await screen.findByRole('alert', {name: 'The model is unavailable'})).toBeVisible()
     expect(await within(input).findByText('Second task')).toBeVisible()
     expect(screen.queryByText('1 waiting · runs in order')).not.toBeInTheDocument()
+
+    const closedGate = engine.gate()
+    engine.reply(FakeLLM.failAfter(new Error('The model is still unavailable')))
+    await user.click(input)
+    await user.keyboard('{Enter}')
+    await closedGate.started
+    await user.type(input, 'Third task')
+    await user.keyboard('{Enter}')
+    expect(await screen.findByText('1 waiting · runs in order')).toBeVisible()
+    await user.click(screen.getByRole('button', {name: 'Session options', description: 'Queued work'}))
+    await user.click(await screen.findByRole('button', {name: 'Session: Queued work'}))
+    await user.click(
+      within(await screen.findByRole('dialog', {name: 'Session options'})).getByRole('button', {name: 'New session'}),
+    )
+    expect(await screen.findByText('Started a new session')).toBeVisible()
+    await expect.element(page.getByText('1 waiting · runs in order')).not.toBeInTheDocument()
+    closedGate.release()
+    await expect
+      .poll(() => engine.drafts())
+      .toContainEqual(expect.objectContaining({sessionId: queued, text: 'Third task'}))
+
+    await user.click(await screen.findByRole('button', {name: 'Session options', description: 'New session'}))
+    await user.click(await screen.findByRole('button', {name: 'Session: New session'}))
+    await user.click(await screen.findByRole('option', {name: /^Queued work, Edited/}))
+    expect(await screen.findByText('Switched to Queued work')).toBeVisible()
+    const reopened = await screen.findByRole('textbox', {name: 'Message the conciv agent'})
+    expect(await within(reopened).findByText('Third task')).toBeVisible()
   })
 })
 

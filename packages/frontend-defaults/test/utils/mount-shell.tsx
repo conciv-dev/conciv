@@ -75,7 +75,7 @@ type MountShellOptions = {
   readonly history?: RouterHistory
   readonly id?: string | null
   readonly browserTab?: BrowserTabId
-  readonly drafts?: DraftStore
+  readonly drafts?: DraftStore | 'browser'
   readonly loginCode?: string
 }
 
@@ -89,7 +89,7 @@ function shellEngineSource(options: MountShellOptions): Pick<Platform, 'engine' 
   }
   return {
     engine: {kind: 'given', engine: {apiBase: options.engine.apiBase, connection: options.engine.connection}},
-    timings: TIMINGS,
+    timings: {...TIMINGS, engine: {...TIMINGS.engine, callDeadlineMs: 300}},
   }
 }
 
@@ -99,6 +99,14 @@ function shellNavigation(options: MountShellOptions): Platform['navigation'] {
     history:
       options.history ?? createMemoryHistory({initialEntries: [...(options.initialEntries ?? ['/panel?open=true'])]}),
   }
+}
+
+function shellDrafts(drafts: MountShellOptions['drafts']): Platform['drafts'] {
+  if (drafts !== 'browser') return {kind: 'given', store: drafts ?? memoryDrafts()}
+  onTestFinished(() => {
+    indexedDB.deleteDatabase('conciv-drafts')
+  })
+  return 'browser'
 }
 
 function shellEntry(plugin: ShellPlugin): Entry {
@@ -133,7 +141,7 @@ export async function mountShell(options: MountShellOptions): Promise<WidgetApi>
       entries: builtins.map(shellEntry),
       serverBuiltins: builtins.flatMap((plugin) => (plugin.server === true ? [plugin.id] : [])),
     },
-    drafts: {kind: 'given', store: options.drafts ?? memoryDrafts()},
+    drafts: shellDrafts(options.drafts),
     loginCode: options.loginCode,
     widget,
   }

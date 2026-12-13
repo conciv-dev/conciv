@@ -1,6 +1,6 @@
 import {describe, expect, it, test} from 'vitest'
 import {page, userEvent as browserInput} from 'vitest/browser'
-import {fireEvent, screen, within} from '@solidjs/testing-library'
+import {cleanup, fireEvent, screen, within} from '@solidjs/testing-library'
 import userEvent from '@testing-library/user-event'
 import {makeRpcClient} from '@conciv/client'
 import {FakeLLM, type FakeEngine} from '@internal/test-utils'
@@ -536,7 +536,7 @@ describe('a harness with no models', () => {
 })
 
 describe('a draft per session', () => {
-  test('each session keeps its own typed draft across switches in the session picker, and a sent draft does not come back', async () => {
+  test('each session keeps its own typed draft across switches in the session picker, a session whose saved draft the engine does not answer for still shows its composer, a sent draft does not come back, and text typed as the widget unmounts is there when it mounts again', async () => {
     const user = userEvent.setup()
     const engine = composerEngine({
       sessions: [
@@ -545,17 +545,20 @@ describe('a draft per session', () => {
       ],
     })
     engine.reply(FakeLLM.text('Shipped'))
-    await mountShell({engine, initialEntries: ['/panel/ses_alpha?open=true']})
+    await mountShell({engine, drafts: 'browser', initialEntries: ['/panel/ses_alpha?open=true']})
 
     const alphaInput = await screen.findByRole('textbox', {name: 'Message the conciv agent'})
     await user.type(alphaInput, 'Half-written idea')
 
+    const unanswered = engine.hold('drafts.get')
     await user.click(screen.getByRole('button', {name: 'Session options', description: 'Alpha'}))
     await user.click(await screen.findByRole('button', {name: 'Session: Alpha'}))
     await user.click(await screen.findByRole('option', {name: /Beta/}))
     expect(await screen.findByRole('button', {name: 'Session options', description: 'Beta'})).toBeVisible()
+    await unanswered.started
     const betaInput = await screen.findByRole('textbox', {name: 'Message the conciv agent'})
     expect(await screen.findByText('Ask a question…')).toBeVisible()
+    unanswered.release()
     await user.type(betaInput, 'Beta notes')
 
     await user.click(screen.getByRole('button', {name: 'Session options', description: 'Beta'}))
@@ -596,11 +599,17 @@ describe('a draft per session', () => {
     expect(await screen.findByText('Add an instruction…')).toBeVisible()
     const sentInAlpha = screen.getByRole('textbox', {name: 'Message the conciv agent'})
     expect(within(sentInAlpha).queryByText('Half-written idea')).not.toBeInTheDocument()
+
+    await userEvent.setup({delay: null}).type(sentInAlpha, 'Typed as the widget unmounts')
+    cleanup()
+    await mountShell({engine, drafts: 'browser', initialEntries: ['/panel/ses_alpha?open=true']})
+    const remounted = await screen.findByRole('textbox', {name: 'Message the conciv agent'})
+    expect(await within(remounted).findByText('Typed as the widget unmounts')).toBeVisible()
   })
 })
 
 describe('a deleted session with a draft', () => {
-  test('closing the quick pane of a session deletes it, and New session on its panel carries the typed draft over, announced once the new session shows', async () => {
+  test('closing the quick pane of a session deletes it, and New session on its panel carries the typed draft and its attached file over, announced once the new session shows', async () => {
     const user = userEvent.setup()
     const engine = composerEngine({sessions: [{id: 'ses_doomed', title: 'Doomed work'}]})
     await mountShell({
@@ -612,6 +621,10 @@ describe('a deleted session with a draft', () => {
 
     const pane = await screen.findByRole('region', {name: 'Session: Doomed work'})
     await user.type(within(pane).getByRole('textbox', {name: 'Message the conciv agent'}), 'Keep this thought')
+    const clipboard = new DataTransfer()
+    clipboard.items.add(new File(['Buy milk'], 'notes.txt', {type: 'text/plain'}))
+    await user.paste(clipboard)
+    expect(await within(pane).findByRole('button', {name: 'notes.txt'})).toBeVisible()
     await user.click(within(pane).getByRole('button', {name: 'Close pane'}))
 
     expect(await screen.findByText('This session was deleted')).toBeVisible()
@@ -623,6 +636,7 @@ describe('a deleted session with a draft', () => {
     expect(screen.queryByText('This session was deleted')).not.toBeInTheDocument()
     const moved = await screen.findByRole('textbox', {name: 'Message the conciv agent'})
     expect(await within(moved).findByText('Keep this thought')).toBeVisible()
+    expect(await screen.findByRole('button', {name: 'notes.txt'})).toBeVisible()
   })
 })
 
@@ -774,7 +788,7 @@ describe('notes from a plugin', () => {
 })
 
 describe('plugin pills', () => {
-  test('pills sit in their order, a row runs, a menu pill shows its content, and a pill shows only while its plugin says so', async () => {
+  test('pills sit in their order, a row runs, a menu pill shows its content, a pill shows only while its plugin says so, and a second plugin write keeps the first', async () => {
     const user = userEvent.setup()
     const engine = composerEngine()
     await mountShell({engine, plugins: [reviewNotesPlugin]})
@@ -796,6 +810,10 @@ describe('plugin pills', () => {
     await user.click(await screen.findByRole('menuitem', {name: 'Lint failed'}))
     await expect.element(input).toHaveTextContent('Fix lint')
     await expect.element(page.getByRole('button', {name: 'Checks', exact: true})).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', {name: 'Review'}))
+    expect(within(await screen.findByRole('list', {name: 'Notes'})).getByText('Make the header sticky')).toBeVisible()
+    expect(input).toHaveTextContent('Fix lint')
   })
 })
 
