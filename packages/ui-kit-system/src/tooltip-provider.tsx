@@ -1,6 +1,5 @@
 import {useEnvironmentContext} from '@ark-ui/solid/environment'
 import {Tooltip as Ark} from '@ark-ui/solid/tooltip'
-import {createResizeObserver} from '@solid-primitives/resize-observer'
 import {getPlacement} from '@zag-js/popper'
 import {cx} from 'class-variance-authority'
 import {
@@ -16,6 +15,7 @@ import {
   splitProps,
   untrack,
   useContext,
+  type Accessor,
   type JSX,
 } from 'solid-js'
 import {createStore, type SetStoreFunction} from 'solid-js/store'
@@ -29,6 +29,7 @@ import {
   type FrameTick,
   type Spring,
 } from './motion.js'
+import {resolveView} from './realm.js'
 import {createTriggerGestures, type TriggerGestures} from './tooltip-gestures.js'
 import {
   createTooltipMachine,
@@ -63,12 +64,15 @@ type Parts = {
   positioner: HTMLDivElement | null
   layers: Partial<Record<string, HTMLElement>>
 }
+type BoxSize = {width: number; height: number}
+type SizeBeforeSwap = {key: string | null; size: BoxSize | undefined}
 type Stage = {
   machine: TooltipMachine
   motion: TooltipMotion
   parts: Parts
   setParts: SetStoreFunction<Parts>
   lean: {spring: Spring; position: number | undefined}
+  sizeBeforeSwap: Accessor<SizeBeforeSwap>
 }
 type PositionerTransition = TransitionEvent & {currentTarget: HTMLDivElement}
 type LeanStart = {stage: Stage; loop: FrameLoop; event: PositionerTransition}
@@ -77,16 +81,18 @@ const DEFAULT_TIMINGS: TooltipTimings = {openDelay: 400, warmWindow: 300}
 const DEFAULT_MOTION: TooltipMotion = {lean: 0, fuse: false}
 const RESTING: Spring = {value: 0, velocity: 0}
 const FUSE_GAP = 2
+const GLIDE_MS = 320
+const TOOLTIP_SIZE_GLIDE = 'tooltip-size-glide'
 
 const POSITIONER = 'z-tooltip pointer-events-none'
 
 const GLIDE =
-  '[transition:transform_320ms_var(--tooltip-glide-ease)] [&_[data-part=content]]:[transition:width_320ms_var(--tooltip-glide-ease),height_320ms_var(--tooltip-glide-ease)] [&_[data-part=arrow]]:[transition:left_320ms_var(--tooltip-glide-ease),top_320ms_var(--tooltip-glide-ease)]'
+  '[transition:transform_320ms_var(--tooltip-glide-ease)] [&_[data-part=arrow]]:[transition:left_320ms_var(--tooltip-glide-ease),top_320ms_var(--tooltip-glide-ease)]'
 
 const BOX =
   'relative flex items-center rounded-lg bg-base color-base pad-optical-2 shadow-tooltip origin-[var(--transform-origin)] text-sm font-sans font-medium leading-tight tracking-chat-tight [rotate:var(--tooltip-lean)] focus-visible:outline-none'
 
-const SIZE = 'box-content w-[var(--tooltip-width)] h-[var(--tooltip-height)]'
+const SIZE = 'box-content'
 
 const ARROW = '[--arrow-size:8px] [--arrow-background:var(--chat-surface)] *:rounded-xs'
 
@@ -108,11 +114,8 @@ export function TooltipProvider(props: TooltipProviderProps): JSX.Element {
   const environment = useEnvironmentContext()
   const machine = createTooltipMachine({timings, environment})
   const [parts, setParts] = createStore<Parts>({box: null, positioner: null, layers: {}})
-  const stage: Stage = {machine, motion, parts, setParts, lean: {spring: RESTING, position: undefined}}
-  createResizeObserver(
-    () => activeLayer(stage),
-    (size) => sizeBox(stage, size),
-  )
+  const sizeBeforeSwap = createMemo(() => ({key: machine.active.key(), size: readBoxSize(parts.box)}))
+  const stage: Stage = {machine, motion, parts, setParts, lean: {spring: RESTING, position: undefined}, sizeBeforeSwap}
   const value: TooltipProviderValue = {
     machine,
     gestures: createTriggerGestures(machine, environment),
@@ -128,14 +131,28 @@ export function TooltipProvider(props: TooltipProviderProps): JSX.Element {
   )
 }
 
-function activeLayer(stage: Stage): HTMLElement | undefined {
-  const key = stage.machine.active.key()
-  return key === null ? undefined : stage.parts.layers[key]
+function readBoxSize(element: HTMLElement | null): BoxSize | undefined {
+  if (!element?.isConnected) return undefined
+  const style = resolveView(element).getComputedStyle(element)
+  const width = Number.parseFloat(style.width)
+  const height = Number.parseFloat(style.height)
+  return Number.isFinite(width) && Number.isFinite(height) ? {width, height} : undefined
 }
 
-function sizeBox(stage: Stage, size: {width: number; height: number}): void {
-  stage.parts.box?.style.setProperty('--tooltip-width', `${size.width}px`)
-  stage.parts.box?.style.setProperty('--tooltip-height', `${size.height}px`)
+function glideBoxSize(box: HTMLElement, from: BoxSize): void {
+  box
+    .getAnimations()
+    .filter((animation) => animation.id === TOOLTIP_SIZE_GLIDE)
+    .forEach((animation) => animation.cancel())
+  const to = readBoxSize(box)
+  if (!to) return
+  box.animate(
+    [
+      {width: `${from.width}px`, height: `${from.height}px`},
+      {width: `${to.width}px`, height: `${to.height}px`},
+    ],
+    {id: TOOLTIP_SIZE_GLIDE, duration: GLIDE_MS, easing: glideEasing()},
+  )
 }
 
 function OneTooltip(props: {stage: Stage}): JSX.Element {
@@ -287,6 +304,8 @@ function swapLayers(stage: Stage, entering: HTMLElement): void {
   const glide = stage.machine.glide.current()
   if (glide === null || glide.leavingKey === null) return
   const {leavingKey, travel} = glide
+  const from = stage.sizeBeforeSwap().size
+  if (from !== undefined && stage.parts.box !== null) glideBoxSize(stage.parts.box, from)
   const endSwap = () => stage.machine.glide.endSwap(leavingKey)
   const leaving = stage.parts.layers[leavingKey]
   if (leaving === undefined) endSwap()

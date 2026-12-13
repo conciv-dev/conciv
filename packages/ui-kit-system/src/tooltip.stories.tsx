@@ -268,6 +268,12 @@ export const OneTooltip: Story = {
     await expect(page.getByRole('tooltip')).toHaveTextContent('Paste the clipboard')
     await expect(page.getAllByRole('tooltip')).toHaveLength(1)
     await waitFor(() => expect(page.getByRole('tooltip')).not.toHaveTextContent('Copy the selection'))
+    await waitFor(() => {
+      const box = page.getByRole('tooltip')
+      const label = box.querySelector(':scope > span:not([aria-hidden])')
+      const boxWidth = Number.parseFloat(getComputedStyle(box).width)
+      expect(Math.abs(boxWidth - (label?.getBoundingClientRect().width ?? 0))).toBeLessThanOrEqual(1)
+    })
     await expect(button('Paste')).toHaveAccessibleDescription('Paste the clipboard')
 
     await userEvent.hover(button('Link'))
