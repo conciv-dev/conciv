@@ -161,9 +161,7 @@ export function FenceCard(props: {language: string; code: string; title?: string
           <CodeBlockCopyButton />
         </CodeBlockActions>
       </CodeBlockHeader>
-      <Show when={streaming()} fallback={<CodeBlockContent file={file()} />}>
-        <CodeBlockStream file={file()} />
-      </Show>
+      <CodeBlockStream file={file()} streaming={streaming()} />
     </CodeBlock>
   )
 }

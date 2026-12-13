@@ -1,4 +1,6 @@
-import {createContext, lazy, Show, splitProps, Suspense, useContext, type JSX} from 'solid-js'
+import {createContext, lazy, onMount, Show, splitProps, Suspense, useContext, type JSX} from 'solid-js'
+import {createResizeObserver} from '@solid-primitives/resize-observer'
+import {makeEventListener} from '@solid-primitives/event-listener'
 import {PlainTextFallbackContext} from '../../styled/markdown-context.js'
 import {cva} from 'class-variance-authority'
 import {ClipboardCopyButton, Collapsible, TruncatedText, type ClipboardCopyLabels} from '@conciv/ui-kit-system'
@@ -230,22 +232,58 @@ export function CodeBlockCopyButton(props: {
   )
 }
 
-export function CodeBlockViewport(props: {headed?: boolean; children: JSX.Element}): JSX.Element {
+function followNewestLine(view: {scroller: HTMLElement; content: HTMLElement; live: () => boolean}): void {
+  const {scroller, content} = view
+  let pinned = true
+  let lastTop = 0
+  let lastHeight = 0
+  const atEnd = () =>
+    scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight <= 1 ||
+    scroller.scrollHeight <= scroller.clientHeight
+  createResizeObserver(
+    () => (view.live() ? content : []),
+    () => {
+      if (pinned) scroller.scrollTop = scroller.scrollHeight
+    },
+  )
+  makeEventListener(
+    scroller,
+    'scroll',
+    () => {
+      if (atEnd()) pinned = true
+      else if (scroller.scrollTop < lastTop && scroller.scrollHeight === lastHeight) pinned = false
+      lastTop = scroller.scrollTop
+      lastHeight = scroller.scrollHeight
+    },
+    {passive: true},
+  )
+}
+
+export function CodeBlockViewport(props: {headed?: boolean; live?: boolean; children: JSX.Element}): JSX.Element {
   const block = useCodeBlock()
   const base = () => (block.collapsed() ? VIEWPORT_UNDER_HEADER : VIEWPORT)
-  const scrollViewport = (cap: Exclude<HeightCap, 'none'>) => (
-    <div class={base()}>
-      <div
-        class={`${CAP[props.headed === true ? 'headed' : 'plain'][cap]} w-full overflow-y-auto ${FOCUS_INSET}`}
-        role="group"
-        tabIndex={0}
-        aria-label={`${block.label()} code`}
-        data-code-viewport=""
-      >
-        {props.children}
+  const scrollViewport = (cap: Exclude<HeightCap, 'none'>) => {
+    let scroller: HTMLDivElement | undefined
+    let content: HTMLDivElement | undefined
+    onMount(() => {
+      if (props.live === undefined || scroller === undefined || content === undefined) return
+      followNewestLine({scroller, content, live: () => props.live === true})
+    })
+    return (
+      <div class={base()}>
+        <div
+          ref={(element) => (scroller = element)}
+          class={`${CAP[props.headed === true ? 'headed' : 'plain'][cap]} w-full overflow-y-auto ${FOCUS_INSET}`}
+          role="group"
+          tabIndex={0}
+          aria-label={`${block.label()} code`}
+          data-code-viewport=""
+        >
+          <div ref={(element) => (content = element)}>{props.children}</div>
+        </div>
       </div>
-    </div>
-  )
+    )
+  }
   const viewport = () => {
     const cap = block.cap()
     return cap === 'none' ? (
@@ -263,35 +301,55 @@ export function CodeBlockViewport(props: {headed?: boolean; children: JSX.Elemen
   )
 }
 
-export function CodeBlockContent(props: {file: CodeFile; wrap?: boolean; lineNumbers?: boolean}): JSX.Element {
-  const block = useContext(CodeBlockContext)
-  const view = (contentClass: string) => (
-    <Suspense fallback={<PlainCode class={contentClass} text={props.file.contents} />}>
-      <CodeView
-        class={contentClass}
-        file={props.file}
-        wrap={props.wrap ?? true}
-        lineNumbers={props.lineNumbers ?? false}
-      />
+function HighlightedCode(props: {class: string; file: CodeFile; wrap: boolean; lineNumbers: boolean}): JSX.Element {
+  return (
+    <Suspense fallback={<PlainCode class={props.class} text={props.file.contents} />}>
+      <CodeView class={props.class} file={props.file} wrap={props.wrap} lineNumbers={props.lineNumbers} />
     </Suspense>
   )
+}
+
+export function CodeBlockContent(props: {file: CodeFile; wrap?: boolean; lineNumbers?: boolean}): JSX.Element {
+  const block = useContext(CodeBlockContext)
   return (
-    <Show when={block} fallback={view(`${CODE_CONTENT} ${CODE_TEXT_SIZE.xs} ${STANDALONE_LINE}`)}>
+    <Show
+      when={block}
+      fallback={
+        <HighlightedCode
+          class={`${CODE_CONTENT}  ${CODE_TEXT_SIZE.xs}  ${STANDALONE_LINE}`}
+          file={props.file}
+          wrap={props.wrap ?? true}
+          lineNumbers={props.lineNumbers ?? false}
+        />
+      }
+    >
       {(current) => (
-        <CodeBlockViewport>{view(`${CODE_CONTENT} ${CODE_TEXT_SIZE[current().size()]}`)}</CodeBlockViewport>
+        <CodeBlockViewport>
+          <HighlightedCode
+            class={`${CODE_CONTENT}  ${CODE_TEXT_SIZE[current().size()]}`}
+            file={props.file}
+            wrap={props.wrap ?? true}
+            lineNumbers={props.lineNumbers ?? false}
+          />
+        </CodeBlockViewport>
       )}
     </Show>
   )
 }
 
-export function CodeBlockStream(props: {file: CodeFile}): JSX.Element {
+export function CodeBlockStream(props: {file: CodeFile; streaming: boolean}): JSX.Element {
   const block = useCodeBlock()
   const contentClass = () => `${CODE_CONTENT} ${CODE_TEXT_SIZE[block.size()]}`
   return (
-    <CodeBlockViewport>
-      <Suspense fallback={<PlainCode class={contentClass()} text={props.file.contents} />}>
-        <CodeStreamView class={contentClass()} file={props.file} />
-      </Suspense>
+    <CodeBlockViewport live={props.streaming}>
+      <Show
+        when={props.streaming}
+        fallback={<HighlightedCode class={contentClass()} file={props.file} wrap lineNumbers={false} />}
+      >
+        <Suspense fallback={<PlainCode class={contentClass()} text={props.file.contents} />}>
+          <CodeStreamView class={contentClass()} file={props.file} />
+        </Suspense>
+      </Show>
     </CodeBlockViewport>
   )
 }
