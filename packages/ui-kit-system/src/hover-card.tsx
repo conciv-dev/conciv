@@ -34,10 +34,16 @@ const Trigger = nativeFocusPart(Ark.Trigger, 'button')
 
 const {closed, open} = hoverCard.machine.states
 
+type HoverCardParams = Parameters<NonNullable<hoverCard.Machine['watch']>>[0]
+
 const agentHoverCard = {
   ...hoverCard,
   machine: {
     ...hoverCard.machine,
+    watch: (params: HoverCardParams) => {
+      hoverCard.machine.watch?.(params)
+      params.track([() => params.prop('triggerValue')], () => params.send({type: 'CONTROLLED.TRIGGER_VALUE'}))
+    },
     states: {
       ...hoverCard.machine.states,
       closed: {
@@ -55,6 +61,7 @@ const agentHoverCard = {
         on: {
           ...open.on,
           'TRIGGER_VALUE.SET': {target: 'open' as const, reenter: true, actions: ['setTriggerValue', 'reposition']},
+          'CONTROLLED.TRIGGER_VALUE': {target: 'open' as const, reenter: true, actions: ['reposition']},
         },
       },
     },
