@@ -14,20 +14,20 @@ import {consumeMagicLinkCode} from '@conciv/client/magic-link'
 import {createEngineLogin, engineConnected} from './app/engine-login.js'
 import {reserveComposedPlugins, type ComposedPlugin} from './runtime/plugin/root.js'
 import {withShellBuiltins, type BuiltinPlugins} from './runtime/plugin/builtins.js'
-import {PlatformProvider, type EngineBinding, type Platform} from './app/platform.js'
+import {PlatformProvider, type ConnectedEngine, type Platform} from './app/platform.js'
 import {widgetErrors} from '@conciv/errors'
 import {useLog} from '@conciv/frontend-plugin-api/host'
 import {BrowserTabProvider, useBrowserTab} from './runtime/browser-tab/browser-tab-provider.js'
 import {WidgetLogProvider} from './app/widget-log-provider.js'
 import {SetupErrorsProvider} from './app/setup-errors.js'
-import {EngineProvider, boundEngine, useEngine, type EngineContext} from './app/engine-provider.js'
+import {EngineProvider, useEngine} from './app/engine-provider.js'
 import type {Log} from 'evlog'
 
 export {createDraftStore, openBrowserDraftStore, type DraftStore} from './runtime/persistence/drafts.js'
 export {WIDGET_LAYER} from './lib/widget-layer.js'
 export type {BuiltinPlugins, DeclaredToolGroup} from './runtime/plugin/builtins.js'
 export type {ComposedPlugin} from './runtime/plugin/root.js'
-export type {EngineBinding, EngineSource, Platform} from './app/platform.js'
+export type {ConnectedEngine, EngineSource, Platform} from './app/platform.js'
 
 type ConcivRouter = ReturnType<typeof createConcivRouter>
 
@@ -147,22 +147,16 @@ function renderRouter(router: ConcivRouter, navigation: Navigation): JSX.Element
   return tree.view
 }
 
-function firstBinding(engine: EngineContext): EngineBinding | undefined {
-  const first = untrack(engine.engine)
-  return first.kind === 'bound' ? first : undefined
-}
-
-function BoundApp(props: AppParts & {binding: EngineBinding}): JSX.Element {
+function BoundApp(props: AppParts & {firstEngine: ConnectedEngine}): JSX.Element {
   const platform = untrack(() => props.platform)
-  const first = untrack(() => props.binding)
-  const {engine, client, session} = useEngine()
-  const bound = boundEngine(engine)
-  const binding = (): EngineBinding => bound() ?? first
-  const apiBase = (): string => binding().apiBase
-  const connection = (): EngineConnection => binding().connection
+  const firstEngine = untrack(() => props.firstEngine)
+  const {engine: connected, client, session} = useEngine()
+  const engine = (): ConnectedEngine => connected() ?? firstEngine
+  const apiBase = (): string => engine().apiBase
+  const connection = (): EngineConnection => engine().connection
   const log = useLog()
   const login = createEngineLogin(connection, platform.loginCode ?? consumeMagicLinkCode())
-  const navigation = navigationHistory(platform, first.connection, log)
+  const navigation = navigationHistory(platform, firstEngine.connection, log)
   const connectionGeneration = createMemo(
     on(apiBase, (_apiBase, _previous, generation: number | undefined) =>
       generation === undefined ? 0 : generation + 1,
@@ -192,8 +186,7 @@ function BoundApp(props: AppParts & {binding: EngineBinding}): JSX.Element {
 function ServersApp(props: AppParts): JSX.Element {
   const platform = untrack(() => props.platform)
   const {engine, connect, client, session} = useEngine()
-  const binding = boundEngine(engine)
-  const connection = (): EngineConnection | undefined => binding()?.connection
+  const connection = (): EngineConnection | undefined => engine()?.connection
   const navigation = {...navigationHistory(platform, undefined, useLog()), settled: Promise.resolve()}
   const router = createConcivRouter({
     ...routerConfig(
@@ -208,12 +201,12 @@ function ServersApp(props: AppParts): JSX.Element {
       session,
     ),
     servers: true,
-    connected: () => binding() !== undefined,
-    apiBase: () => binding()?.apiBase ?? '',
+    connected: () => engine() !== undefined,
+    apiBase: () => engine()?.apiBase ?? '',
     connection,
     bindApiBase: (nextApiBase, token) => {
       if (connect === undefined) throw widgetErrors.CANNOT_BIND()
-      if (binding() !== undefined) throw widgetErrors.ALREADY_BOUND()
+      if (engine() !== undefined) throw widgetErrors.ALREADY_BOUND()
       connect(nextApiBase, token)
     },
   })
@@ -233,8 +226,8 @@ export function ConcivApp(props: {platform: Platform}): JSX.Element {
         <BrowserTabProvider>
           <EngineProvider>
             <WidgetLogProvider>
-              <Show when={firstBinding(useEngine())} fallback={<ServersApp {...parts} />}>
-                {(binding) => <BoundApp {...parts} binding={binding()} />}
+              <Show when={untrack(useEngine().engine)} fallback={<ServersApp {...parts} />}>
+                {(engine) => <BoundApp {...parts} firstEngine={engine()} />}
               </Show>
             </WidgetLogProvider>
           </EngineProvider>

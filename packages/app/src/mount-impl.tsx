@@ -141,7 +141,7 @@ function initialApiBase(init: ConcivInit): string | undefined {
 function engineSource(init: ConcivInit): EngineSource {
   if (init.engine === undefined) return {kind: 'address', apiBase: initialApiBase(init), tokenSource: init.engineToken}
   const {apiBase, connection} = OpaqueEngine.toInternal(init.engine)
-  return {kind: 'bound', binding: {apiBase, connection}}
+  return {kind: 'given', engine: {apiBase, connection}}
 }
 
 export type WidgetName = {readonly id: WidgetId; readonly named: boolean}

@@ -88,7 +88,7 @@ function shellEngineSource(options: MountShellOptions): Pick<Platform, 'engine' 
     }
   }
   return {
-    engine: {kind: 'bound', binding: {apiBase: options.engine.apiBase, connection: options.engine.connection}},
+    engine: {kind: 'given', engine: {apiBase: options.engine.apiBase, connection: options.engine.connection}},
     timings: TIMINGS,
   }
 }

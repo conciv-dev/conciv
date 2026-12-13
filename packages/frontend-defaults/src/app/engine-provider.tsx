@@ -1,18 +1,12 @@
 import {createMemo, onCleanup, untrack, type Accessor} from 'solid-js'
 import {makeEngineRpcClient, trustedAgain, type EngineClient, type EngineConnection} from '@conciv/client'
-import {createBrowserEngine} from './browser-engine.js'
+import {createBrowserEngine, type PlatformEngine} from './browser-engine.js'
 import {engineConnected} from './engine-login.js'
 import {createSimpleContext} from './simple-context.js'
-import {
-  usePlatform,
-  type ConcivTimings,
-  type EngineBinding,
-  type EngineSource,
-  type PlatformEngine,
-} from './platform.js'
+import {usePlatform, type ConcivTimings, type ConnectedEngine, type EngineSource} from './platform.js'
 
-export type EngineContext = {
-  readonly engine: Accessor<PlatformEngine>
+type EngineContext = {
+  readonly engine: Accessor<ConnectedEngine | undefined>
   readonly connect: ((apiBase: string, token: string | undefined) => void) | undefined
   readonly client: EngineClient
   readonly session: {read: () => string | null}
@@ -34,21 +28,20 @@ function callsOnceConnected(connection: () => EngineConnection): () => EngineCon
   }
 }
 
-export function boundEngine(engine: Accessor<PlatformEngine>): Accessor<EngineBinding | undefined> {
+function connectedEngine(engine: Accessor<PlatformEngine>): Accessor<ConnectedEngine | undefined> {
   return createMemo(() => {
     const current = engine()
     return current.kind === 'bound' ? current : undefined
   })
 }
 
-function openEngine(source: EngineSource, timings: ConcivTimings['engine']): Pick<EngineContext, 'engine' | 'connect'> {
-  if (source.kind === 'bound') {
-    const bound: PlatformEngine = {
-      kind: 'bound',
-      apiBase: source.binding.apiBase,
-      connection: source.binding.connection,
-    }
-    return {engine: () => bound, connect: undefined}
+function openEngine(
+  source: EngineSource,
+  timings: ConcivTimings['engine'],
+): {readonly engine: Accessor<PlatformEngine>; readonly connect: EngineContext['connect']} {
+  if (source.kind === 'given') {
+    const given: PlatformEngine = {kind: 'bound', apiBase: source.engine.apiBase, connection: source.engine.connection}
+    return {engine: () => given, connect: undefined}
   }
   const browser = createBrowserEngine({apiBase: source.apiBase, tokenSource: source.tokenSource, timings})
   onCleanup(browser.dispose)
@@ -60,14 +53,16 @@ export const {use: useEngine, provider: EngineProvider} = createSimpleContext({
   gate: false,
   init: (): EngineContext => {
     const platform = usePlatform()
-    const {engine, connect} = openEngine(platform.engine, platform.timings?.engine)
-    const first = untrack(engine)
-    const bound = boundEngine(engine)
+    const opened = openEngine(platform.engine, platform.timings?.engine)
+    const engine = connectedEngine(opened.engine)
+    const firstEngine = untrack(engine)
     const session = {read: (): string | null => null}
     const client = makeEngineRpcClient(
-      first.kind === 'bound' ? callsOnceConnected(() => (bound() ?? first).connection) : () => bound()?.connection,
+      firstEngine === undefined
+        ? () => engine()?.connection
+        : callsOnceConnected(() => (engine() ?? firstEngine).connection),
       () => session.read(),
     )
-    return {engine, connect, client, session}
+    return {engine, connect: opened.connect, client, session}
   },
 })

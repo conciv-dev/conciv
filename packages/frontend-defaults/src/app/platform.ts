@@ -18,13 +18,11 @@ export type ConcivTimings = {
   logBatchMs?: number
 }
 
-export type EngineBinding = {readonly apiBase: string; readonly connection: EngineConnection}
-
-export type PlatformEngine = ({readonly kind: 'bound'} & EngineBinding) | {readonly kind: 'servers'}
+export type ConnectedEngine = {readonly apiBase: string; readonly connection: EngineConnection}
 
 export type EngineSource =
   | {readonly kind: 'address'; readonly apiBase: string | undefined; readonly tokenSource?: () => Promise<string>}
-  | {readonly kind: 'bound'; readonly binding: EngineBinding}
+  | {readonly kind: 'given'; readonly engine: ConnectedEngine}
 
 export type Platform = {
   engine: EngineSource

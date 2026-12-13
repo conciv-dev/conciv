@@ -6,7 +6,9 @@ import {
   type BrowserEngineConnection,
   type BrowserEngineConnectionOptions,
 } from '@conciv/client'
-import type {PlatformEngine} from './platform.js'
+import type {ConnectedEngine} from './platform.js'
+
+export type PlatformEngine = ({readonly kind: 'bound'} & ConnectedEngine) | {readonly kind: 'servers'}
 
 type BrowserEngine = {
   readonly engine: Accessor<PlatformEngine>
