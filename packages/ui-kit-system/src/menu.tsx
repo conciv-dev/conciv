@@ -8,7 +8,7 @@ import {LIST_PANEL, LIST_PANEL_GROUP_LABEL, LIST_PANEL_ITEM} from './list-panel.
 import {POPUP_IN} from './popup-classes.js'
 
 const POSITIONER = 'flex flex-col'
-const CONTENT = `hidden data-open:flex flex-col min-h-0 ${POPUP_IN} ${LIST_PANEL}`
+const CONTENT = `hidden data-open:flex flex-col min-h-0 max-h-[calc(50dvh-2rem)] overflow-y-auto ${POPUP_IN} ${LIST_PANEL}`
 const ITEM = `${LIST_PANEL_ITEM} data-highlighted:bg-active data-highlighted:color-base data-disabled:opacity-50 data-disabled:cursor-not-allowed`
 const ITEM_INDICATOR = 'ms-auto hidden data-checked:inline-flex color-primary'
 const ITEM_GROUP_LABEL = LIST_PANEL_GROUP_LABEL
@@ -24,7 +24,7 @@ function Root(props: RootProps & {readonly dir?: never; readonly getRootNode?: n
   const [machine, rest] = splitProps(props, menu.props)
   const machineProps = mergeProps(machine, {
     get positioning(): menu.PositioningOptions {
-      return {strategy: 'fixed', placement: 'bottom-start', gutter: 4, fitViewport: true, ...machine.positioning}
+      return {strategy: 'fixed', placement: 'bottom-start', gutter: 4, ...machine.positioning}
     },
   })
   const service = useMachine({machine: menu, props: machineProps, agent: {actions: ['setOpen']}})
