@@ -8,19 +8,20 @@ import {LayerPortal} from './layer-portal.js'
 
 const TOP_LAYER = 'z-2147483647'
 const LAYER = `fixed ${TOP_LAYER}`
-const BACKDROP = 'fixed inset-0 z-2147483646 bg-backdrop data-open:anim-backdrop-in data-closed:anim-backdrop-out'
+const BACKDROP =
+  'fixed inset-0 z-2147483646 bg-backdrop data-open:animate-chat-backdrop-in data-open:motion-reduce:animate-none data-closed:animate-chat-backdrop-out data-closed:motion-reduce:animate-none'
 const POSITIONER = `fixed inset-0 ${TOP_LAYER} flex items-start justify-center p-4 overflow-y-auto`
 const CONTENT_BASE =
-  'my-auto max-w-viewport rounded-chat-surface-lg bg-base color-base font-chat font-normal text-chat-body leading-chat border border-base shadow-lg overflow-hidden focus-visible:outline-none data-open:anim-presence-in data-closed:anim-presence-out'
-const SHELL = 'flex flex-col min-h-0 max-h-viewport'
+  'my-auto max-w-[calc(100vw-2rem)] rounded-xl bg-base color-base font-sans font-normal text-base leading-chat border border-base shadow-lg overflow-hidden focus-visible:outline-none data-open:anim-presence-in data-closed:anim-presence-out'
+const SHELL = 'flex flex-col min-h-0 max-h-[calc(100dvh-2rem)]'
 const HEADER = 'shrink-0 px-4 pt-4 flex items-center gap-2'
-const TITLE = 'color-base text-sm font-semibold margin-reset flex-1 min-w-0'
+const TITLE = 'color-base text-base font-semibold margin-reset flex-1 min-w-0'
 const BODY = 'flex-1 min-h-0 min-w-0 p-4 overflow-x-auto overflow-y-auto'
 const FOOTER = 'shrink-0 px-4 pb-4'
 const CONTENT_SIZE = {
   md: 'w-90',
-  lg: 'w-dialog-lg',
-  xl: 'w-dialog-xl',
+  lg: 'w-[min(34rem,calc(100vw-2rem))]',
+  xl: 'w-[min(75rem,calc(100vw-2rem))]',
 }
 
 type RootProps = Omit<ComponentProps<typeof Ark.Root>, 'onOpenChange'> & {

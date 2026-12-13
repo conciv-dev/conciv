@@ -2,7 +2,7 @@ import {splitProps, type ComponentProps} from 'solid-js'
 import {Avatar as Ark} from '@ark-ui/solid/avatar'
 
 const ROOT =
-  'inline-flex items-center justify-center size-7 rounded-chat-pill overflow-hidden bg-active color-muted text-chat-xs font-chat select-none shrink-0'
+  'inline-flex items-center justify-center size-7 rounded-pill overflow-hidden bg-active color-muted text-xs font-sans select-none shrink-0'
 const IMAGE = 'size-full object-cover'
 const FALLBACK = 'inline-flex items-center justify-center size-full uppercase'
 

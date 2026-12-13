@@ -45,7 +45,7 @@ export function runColumns(ui: InternalUi): Column<Run>[] {
         </span>
       ),
     },
-    {id: 'model', header: 'Model', cell: (run) => <span class="font-chat-mono">{run.model ?? ''}</span>},
+    {id: 'model', header: 'Model', cell: (run) => <span class="font-mono">{run.model ?? ''}</span>},
     {
       id: 'cost',
       header: 'Cost',

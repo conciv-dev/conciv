@@ -14,9 +14,6 @@
   --chat-inset-step-narrow: 2;
   --chat-trace-gutter: 18px;
   --chat-trace-gutter-narrow: 14px;
-  --chat-trace-label: calc(5 * (1ch + 0.1em));
-  --chat-trace-clamp: 13rem;
-  --chat-trace-clamp-tall: 20rem;
 
   --shiki-foreground: var(--chat-text);
   --shiki-background: var(--chat-sunken);
@@ -58,12 +55,6 @@
   --diffs-bg-addition-emphasis-override: var(--chat-success-soft);
   --diffs-bg-deletion-emphasis-override: var(--chat-danger-soft);
 
-  --chat-text-xs: 0.6875rem;
-  --chat-text-sm: 0.75rem;
-  --chat-text-md: 0.8125rem;
-  --chat-text-body: 0.875rem;
-  --chat-text-lg: 1rem;
-  --chat-text-micro: 0.59375rem;
   --chat-focus: 0.125rem solid var(--chat-accent);
 }
 
@@ -96,7 +87,7 @@
    pointer, the path underlines on hover and shows the kit's focus ring on keyboard focus; a path inside a link reads as that link's label. */
 .prose-chat :not(pre) > code[data-inline-code-kind='path'] {
   color: var(--chat-accent-text);
-  transition: color var(--chat-duration-fast) var(--chat-ease);
+  transition: color 120ms var(--ease-out);
 }
 
 .prose-chat a[data-local-link],
@@ -141,9 +132,9 @@
   --pele-accent: var(--chat-accent);
   --pele-error: var(--chat-danger);
   --pele-critical: var(--chat-danger);
-  --pele-font: var(--chat-font);
-  --pele-font-mono: var(--chat-mono);
-  --pele-radius: var(--chat-radius-sm);
+  --pele-font: var(--font-sans);
+  --pele-font-mono: var(--font-mono);
+  --pele-radius: var(--radius-sm);
 }
 
 .prose-chat .chat-diagram > svg {
@@ -174,7 +165,7 @@
 }
 
 .chat-markdown-compact code {
-  font-family: var(--chat-mono);
+  font-family: var(--font-mono);
   color: var(--chat-text);
 }
 

@@ -7,8 +7,7 @@ import TriangleAlert from 'lucide-solid/icons/triangle-alert'
 
 export type CalloutTone = 'info' | 'success' | 'warn' | 'danger'
 
-const ROOT =
-  'grid-icon-body gap-y-0.5 pad-optical-3.25 border rounded-chat-surface-md font-chat text-chat-sm color-base wrap-anywhere'
+const ROOT = 'grid-icon-body gap-y-0.5 pad-optical-3.25 border rounded-lg font-sans text-sm color-base wrap-anywhere'
 const ICON = 'col-start-1 row-start-1 flex svg:icon-line svg:block'
 const TITLE = 'font-medium text-cap-box'
 const DESCRIPTION = 'color-muted'

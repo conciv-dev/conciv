@@ -21,7 +21,7 @@ import {prefersReducedMotion} from './motion.js'
 import {popIn, popOut, sideFromPlacement} from './tooltip-motion.js'
 
 const CONTENT =
-  'hidden data-open:block relative box-content z-2147483647 rounded-chat-surface-md overflow-hidden bg-base color-base border border-base shadow-lg text-chat-sm font-chat focus-visible:outline-none'
+  'hidden data-open:block relative box-content z-2147483647 rounded-lg overflow-hidden bg-base color-base border border-base shadow-lg text-sm font-sans focus-visible:outline-none'
 const BODY = 'absolute w-max'
 
 const GLIDE_MS = 300

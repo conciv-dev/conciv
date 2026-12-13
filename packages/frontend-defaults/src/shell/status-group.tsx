@@ -8,23 +8,24 @@ import {HoverCard, prefersReducedMotion} from '@conciv/ui-kit-system'
 import {Icon} from '@conciv/ui-kit-chat'
 import {TitleBar, useTitleBar} from './title-bar/title-bar.js'
 import {backOut, POWER2_OUT, POWER3_IN_OUT, POWER3_OUT} from '../lib/easing.js'
+import {COUNT_BADGE, COUNT_BADGE_DIGITS} from '../lib/badge.js'
 import {TONE} from '../lib/tone.js'
 
-const FOOTPRINT = 'titlebar-status-slot relative z-1 h-7 shrink-0'
+const FOOTPRINT =
+  'w-[clamp(0px,calc((100cqi_-_400px)_*_1.15),46px)] [clip-path:inset(-100vh_min(0px,calc((46px_-_100%)_*_100000_-_100vw))_-100vh_-100vw)] leading-[clamp(14px,4cqi,16px)] relative z-1 h-7 shrink-0'
 const GROUP = 'absolute w-16 h-7 z-1'
 const BACKDROP = 'absolute -start-0.5 top-0 h-7 bg-base'
 const BACKDROP_FILL = 'block size-full bg-hover'
 const ITEM_BASE =
-  'absolute start-0 top-0 inline-flex items-center justify-center size-7 p-0 rounded-chat-sm border-none cursor-pointer trans-chip focus-ring'
+  'absolute start-0 top-0 inline-flex items-center justify-center size-7 p-0 rounded-sm border-none cursor-pointer trans-chip focus-ring'
 const ITEM = `${ITEM_BASE} bg-transparent hover:bg-active`
 const ITEM_CURRENT = `${ITEM_BASE} bg-active`
-const CHIP = 'block rounded-chat-sm'
+const CHIP = 'block rounded-sm'
 const CHIP_REST = `${CHIP} bg-base`
-const GLYPH = 'block p-0.5 rounded-chat-sm'
+const GLYPH = 'block p-0.5 rounded-sm'
 const GLYPH_REST = `${GLYPH} bg-hover`
 const ICON = 'block icon-line'
-const COUNT =
-  'absolute start-6.5 top-0.5 z-10 min-w-3.25 px-0.75 rounded-chat-pill bg-active color-base text-chat-micro leading-3.25 font-semibold text-center pointer-events-none'
+const COUNT = `${COUNT_BADGE} absolute start-6.5 top-0.5 z-10 bg-active color-base pointer-events-none`
 const CARD = 'grid-icon-body gap-y-0.5 pad-optical-3.25 min-w-40 max-w-70'
 const CARD_ICON = 'col-start-1 row-start-1 flex svg:icon-line svg:block'
 const CARD_LABEL = 'font-medium text-cap-box color-base'
@@ -262,7 +263,7 @@ function Group(props: {items: readonly TitlebarItem[]}): JSX.Element {
         </For>
         <Show when={count() > 1}>
           <span ref={(element) => (badge = element)} class={COUNT} style={countFrame(card.spread)} aria-hidden="true">
-            {count()}
+            <span class={COUNT_BADGE_DIGITS}>{count()}</span>
           </span>
         </Show>
         <HoverCard.Content role="group">

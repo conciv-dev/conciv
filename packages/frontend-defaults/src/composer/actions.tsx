@@ -66,7 +66,7 @@ function ConnectAgentsMenu(props: {class: string}): JSX.Element {
 }
 
 const ACT =
-  'size-8 rounded-chat-pill border-none bg-transparent color-muted cursor-pointer shrink-0 inline-flex items-center justify-center trans-color-bg hover:color-base hover:bg-active'
+  'size-8 rounded-pill border-none bg-transparent color-muted cursor-pointer shrink-0 inline-flex items-center justify-center trans-color-bg hover:color-base hover:bg-active'
 
 function busyClass(busy: boolean): string {
   return busy ? `${ACT} opacity-60 cursor-progress` : ACT

@@ -9,6 +9,7 @@ import ChevronsUpDown from 'lucide-solid/icons/chevrons-up-down'
 import {INPUT_FRAME} from './input-frame.js'
 import type {ChangeDetails} from './agent/use-machine.js'
 import {CAP_TEXT} from './cap-text.js'
+import {POPUP_IN} from './popup-classes.js'
 
 const ROOT = 'min-w-0'
 const CONTROL = `${INPUT_FRAME} w-full min-w-48`
@@ -16,12 +17,11 @@ const INPUT =
   'flex-1 w-full min-w-0 bg-transparent border-none pad-optical-1.5 text-inherit font-inherit-all focus-visible:outline-none placeholder:color-faint read-only:cursor-default'
 const TRIGGER =
   'flex items-center justify-center shrink-0 pad-optical-1.5 svg:icon-line bg-transparent border-none color-faint cursor-pointer hover:color-base disabled:cursor-not-allowed'
-const CONTENT =
-  'hidden data-open:flex data-open:anim-popup-in flex-col gap-0.5 z-2147483647 min-w-$reference-width max-h-60 overflow-y-auto rounded-chat-surface-md bg-base color-base border border-base shadow-lg p-1 text-chat-md optical-inset-2 font-chat focus-visible:outline-none'
+const CONTENT = `hidden data-open:flex ${POPUP_IN} flex-col gap-0.5 z-2147483647 min-w-$reference-width max-h-60 overflow-y-auto rounded-lg bg-base color-base border border-base shadow-lg p-1 text-sm optical-inset-2 font-sans focus-visible:outline-none`
 const ITEM =
-  'flex items-center justify-between pad-optical-2 svg:icon-line rounded-chat-surface-sm text-chat-md color-base cursor-pointer select-none data-highlighted:bg-active data-highlighted:color-base data-disabled:opacity-50 data-disabled:cursor-not-allowed'
-const META = 'text-cap-box font-chat-mono text-chat-xs color-faint'
-const EMPTY = 'py-2 px-optical-inset text-chat-sm color-faint'
+  'flex items-center justify-between pad-optical-2 svg:icon-line rounded-md text-sm color-base cursor-pointer select-none data-highlighted:bg-active data-highlighted:color-base data-disabled:opacity-50 data-disabled:cursor-not-allowed'
+const META = 'text-cap-box font-mono text-xs color-faint'
+const EMPTY = 'py-2 px-optical-inset text-sm color-faint'
 
 type ComboboxOption = {value: string; label: string; meta?: string}
 

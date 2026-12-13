@@ -4,7 +4,7 @@ import {CHAT_FONTS} from '@conciv/ui-kit-chat/theme/fonts'
 import {createStyleSheet} from '@internal/frontend-app-api/lib/style-sheet'
 import {widgetStyles} from '../lib/widget-styles.js'
 import {registerFonts, registerWind4Properties} from '../lib/shadow.js'
-import {applySchemeClass, applySkinClass, themeClasses, type HostTheme} from '../lib/color-scheme.js'
+import {applySchemeClass, applySkin, type HostTheme} from '../lib/color-scheme.js'
 
 const DELEGATED = [
   'focusin',
@@ -19,7 +19,7 @@ const DELEGATED = [
 ]
 
 const PIP_WRAP =
-  'fixed inset-0 flex *:!static *:!inset-auto *:!w-full *:!h-full *:!max-h-none *:!transform-none *:!opacity-100 *:!visible *:!pointer-events-auto *:!border-none *:!rounded-none *:!shadow-none hide-separators'
+  'fixed inset-0 flex *:!static *:!inset-auto *:!w-full *:!h-full *:!max-h-none *:!transform-none *:!opacity-100 *:!visible *:!pointer-events-auto *:!border-none *:!rounded-none *:!shadow-none [&_[role=separator]]:hidden'
 
 const FALLBACK_THEME: HostTheme = {scheme: 'dark', skin: 'conciv', skinFromPage: false}
 
@@ -53,11 +53,12 @@ export function openPipWindow(opts: {title?: string; theme?: () => HostTheme} = 
   root.appendChild(wrap)
   createEffect(() => {
     const theme = opts.theme?.() ?? FALLBACK_THEME
-    wrap.className = `${PIP_WRAP} ${themeClasses(theme)}`
+    wrap.className = `${PIP_WRAP} ${theme.scheme}`
+    applySkin(wrap, theme.skin)
     applySchemeClass(host, theme.scheme)
-    applySkinClass(host, theme.skin)
+    applySkin(host, theme.skin)
     applySchemeClass(win.document.documentElement, theme.scheme)
-    applySkinClass(win.document.documentElement, theme.skin)
+    applySkin(win.document.documentElement, theme.skin)
     win.document.documentElement.style.colorScheme = theme.scheme
   })
 

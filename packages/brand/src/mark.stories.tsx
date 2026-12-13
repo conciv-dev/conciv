@@ -9,7 +9,7 @@ const meta: Meta<typeof ConcivMark> = {title: 'brand/Mark', component: ConcivMar
 export default meta
 type Story = StoryObj<typeof ConcivMark>
 
-const CAPTION = 'text-xs color-faint'
+const CAPTION = 'text-sm color-faint'
 
 export const Tones: Story = {
   render: () => (

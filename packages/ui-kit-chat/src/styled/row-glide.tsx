@@ -94,13 +94,17 @@ function followRows(area: HTMLElement, block: HTMLElement): void {
   })
 }
 
+export const GLIDE_AREA = '[&_[data-rail-line]:hover]:bg-transparent'
+const GLIDE =
+  'absolute top-0 left-0 rounded-sm bg-primary-soft opacity-0 pointer-events-none [transition-property:opacity] [transition-duration:200ms] ease-expo motion-safe:[transition-property:translate,width,height,opacity]'
+
 export function RowGlide(): JSX.Element {
   let block: HTMLDivElement | undefined
   onMount(() => {
     const area = block?.parentElement
     if (area && block) followRows(area, block)
   })
-  return <div ref={(element) => (block = element)} aria-hidden="true" class="trace-glide" />
+  return <div ref={(element) => (block = element)} aria-hidden="true" class={GLIDE} />
 }
 
 export function GlideArea(props: ParentProps): JSX.Element {
