@@ -10,7 +10,7 @@ import {
   type JSX,
   type ParentProps,
 } from 'solid-js'
-import {createStore, unwrap, type SetStoreFunction} from 'solid-js/store'
+import {createStore, type SetStoreFunction} from 'solid-js/store'
 import {keyArray} from '@solid-primitives/keyed'
 import type {ChatMessage, QueuedMessage, SendContent} from '@conciv/types/chat-message-types'
 import {chatBusy, type ChatBusySource} from '@conciv/types/chat-busy'
@@ -51,10 +51,11 @@ type DraftProps = {draft?: ComposerDraft; onDraftChange?: (draft: ComposerDraft)
 const ChatContext = createContext<ChatContextValue>()
 
 export function ChatProvider(props: ParentProps<{chat: StoppableChat} & DraftProps>): JSX.Element {
+  const liveChat = createMemo(() => props.chat)
   return (
-    <Show when={props.chat} keyed>
+    <Show when={liveChat()} keyed>
       {(chat) => (
-        <ChatScope chat={chat} draft={props.draft} onDraftChange={props.onDraftChange}>
+        <ChatScope chat={chat} liveChat={liveChat} draft={props.draft} onDraftChange={props.onDraftChange}>
           {props.children}
         </ChatScope>
       )}
@@ -62,16 +63,18 @@ export function ChatProvider(props: ParentProps<{chat: StoppableChat} & DraftPro
   )
 }
 
-function ChatScope(props: ParentProps<{chat: StoppableChat} & DraftProps>): JSX.Element {
+function ChatScope(
+  props: ParentProps<{chat: StoppableChat; liveChat: Accessor<StoppableChat>} & DraftProps>,
+): JSX.Element {
   const [view, setView] = createStore<ViewState>({hovering: null})
   const [ownDraft, setOwnDraft] = createStore<ComposerDraft>({draft: '', attachments: [], quote: null, items: []})
   const draft = (): ComposerDraft => props.draft ?? ownDraft
   const writeOwnDraft = (current: ComposerDraft, next: ComposerDraft) => {
     batch(() => {
       if (next.draft !== current.draft) setOwnDraft('draft', next.draft)
-      if (next.attachments !== current.attachments) setOwnDraft('attachments', next.attachments)
+      if (!sameElements(current.attachments, next.attachments)) setOwnDraft('attachments', next.attachments)
       if (next.quote !== current.quote) setOwnDraft('quote', next.quote)
-      if (next.items !== current.items) setOwnDraft('items', next.items)
+      if (!sameElements(current.items, next.items)) setOwnDraft('items', next.items)
     })
   }
   let disposed = false
@@ -79,12 +82,12 @@ function ChatScope(props: ParentProps<{chat: StoppableChat} & DraftProps>): JSX.
     disposed = true
   })
   const updateDraft = (change: (current: ComposerDraft) => ComposerDraft) => {
-    if (disposed) return
-    const current = unwrap(draft())
-    const next = change(current)
-    if (sameDraft(current, next)) return
-    if (props.draft) props.onDraftChange?.(unwrap(next))
-    else writeOwnDraft(current, next)
+    if (disposed || props.liveChat() !== props.chat) return
+    const shown = draft()
+    const next = change(copyDraft(shown))
+    if (sameDraft(shown, next)) return
+    if (props.draft) props.onDraftChange?.(copyDraft(next))
+    else writeOwnDraft(shown, next)
   }
   const grouped = createMemo<{messages: ReadonlyArray<ChatMessage>; turns: Turn[]}>(
     (prev) => {
@@ -119,6 +122,10 @@ function ChatScope(props: ParentProps<{chat: StoppableChat} & DraftProps>): JSX.
 
 function sameElements<T>(previous: readonly T[], next: readonly T[]): boolean {
   return previous.length === next.length && next.every((item, index) => item === previous[index])
+}
+
+function copyDraft(draft: ComposerDraft): ComposerDraft {
+  return {draft: draft.draft, attachments: [...draft.attachments], quote: draft.quote, items: [...draft.items]}
 }
 
 function sameDraft(current: ComposerDraft, next: ComposerDraft): boolean {

@@ -133,7 +133,7 @@ async function addAdapterAttachment(
   adapter: AttachmentAdapter,
   file: File,
   upsert: (attachment: PendingAttachment) => void,
-): Promise<string | undefined> {
+): Promise<PendingAttachment | undefined> {
   let latest: PendingAttachment | undefined
   const update = (attachment: PendingAttachment) => {
     latest = attachment
@@ -145,7 +145,7 @@ async function addAdapterAttachment(
     if (latest) upsert(failedAttachment(latest, error))
     throw error
   }
-  return latest?.id
+  return latest
 }
 
 function requireAttachment(attachments: Attachment[], id: string): Attachment {
@@ -209,7 +209,9 @@ function Root(props: FormProps): JSX.Element {
     disposed = true
   })
   const attachmentAdapter = () => local.attachmentAdapter
-  const updateDraft = chat.updateDraft
+  const updateDraft = (change: (current: ComposerDraft) => ComposerDraft) => {
+    if (!disposed) chat.updateDraft(change)
+  }
   const attachments = () => chat.draft().attachments
   const quote = () => chat.draft().quote
   const items = () => chat.draft().items
@@ -223,7 +225,7 @@ function Root(props: FormProps): JSX.Element {
     items: [...items()],
   })
   const upsertAttachment = (attachment: PendingAttachment) => {
-    if (disposed || removedIds.has(attachment.id)) return
+    if (removedIds.has(attachment.id)) return
     updateDraft((current) => {
       const index = current.attachments.findIndex((value) => value.id === attachment.id)
       if (index < 0) return {...current, attachments: [...current.attachments, attachment]}
@@ -233,9 +235,14 @@ function Root(props: FormProps): JSX.Element {
   const addAttachment = async (file: File): Promise<string | null> => {
     const adapter = requireAttachmentAdapter(attachmentAdapter())
     assertAcceptedFile(file, adapter)
-    const id = await addAdapterAttachment(adapter, file, upsertAttachment)
-    if (id) removedIds.delete(id)
-    return id ?? null
+    const added = await addAdapterAttachment(adapter, file, upsertAttachment)
+    if (!added) return null
+    if (disposed) {
+      await removeAdapterAttachment(adapter, added).catch(() => {})
+      return null
+    }
+    removedIds.delete(added.id)
+    return added.id
   }
   const hasAttachment = (id: string): boolean => attachments().some((entry) => entry.id === id)
   const replaceAttachment = async (id: string, file: File): Promise<string | null> => {
@@ -248,13 +255,12 @@ function Root(props: FormProps): JSX.Element {
       if (index < 0) staged.push(attachment)
       if (index >= 0) staged.splice(index, 1, attachment)
     }
-    const added = await addAdapterAttachment(adapter, file, collect).catch(async (error: unknown) => {
+    const replacement = await addAdapterAttachment(adapter, file, collect).catch(async (error: unknown) => {
       const orphan = staged.at(-1)
       if (orphan) await removeAdapterAttachment(adapter, orphan).catch(() => {})
       throw error
     })
-    const replacement = staged.find((entry) => entry.id === added)
-    if (!added || !replacement) return null
+    if (!replacement) return null
     const displaced = disposed ? undefined : attachments().find((entry) => entry.id === id)
     if (!displaced) {
       await removeAdapterAttachment(adapter, replacement).catch(() => {})
@@ -267,7 +273,7 @@ function Root(props: FormProps): JSX.Element {
     })
     removedIds.add(id)
     await removeAdapterAttachment(adapter, displaced).catch(() => {})
-    return added
+    return replacement.id
   }
   const removeAttachment = async (id: string) => {
     const attachment = requireAttachment(attachments(), id)
