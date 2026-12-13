@@ -12,6 +12,6 @@ export default defineConfig(
   {
     testDir: '../vite-react/test',
     testMatch: 'widget.spec.ts',
-    grep: /the user opens a magic link and the widget opens with no error/,
+    grep: /the user opens a magic link to a hash route and the widget opens with no error on that route/,
   },
 )
