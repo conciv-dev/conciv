@@ -44,8 +44,8 @@ export function createTriggerGestures(
     {
       pointerdown: (event: PointerEvent) => pressAnywhere(gestures, event),
       pointermove: (event: PointerEvent) => cancelHoldPastSlop(gestures, event),
-      pointerup: () => stepHold(gestures, {type: 'cancel'}),
-      pointercancel: () => stepHold(gestures, {type: 'cancel'}),
+      pointerup: (event: PointerEvent) => cancelOwnHold(gestures, event),
+      pointercancel: (event: PointerEvent) => cancelOwnHold(gestures, event),
     },
     {capture: true},
   )
@@ -99,11 +99,17 @@ function closeWhenPressedAwayFromHold(gestures: Gestures, event: PointerEvent): 
   if (isShownByHold && !event.composedPath().includes(hold.press.element)) gestures.machine.api().setOpen(false)
 }
 
+function cancelOwnHold(gestures: Gestures, event: PointerEvent): void {
+  if (isHoldingPointer(gestures.hold, event)) stepHold(gestures, {type: 'cancel'})
+}
+
 function cancelHoldPastSlop(gestures: Gestures, event: PointerEvent): void {
   const {hold} = gestures
-  if (hold.phase === 'holding' && hold.press.pointerId === event.pointerId && isPastSlop(hold.press, event)) {
-    stepHold(gestures, {type: 'cancel'})
-  }
+  if (isHoldingPointer(hold, event) && isPastSlop(hold.press, event)) stepHold(gestures, {type: 'cancel'})
+}
+
+function isHoldingPointer(hold: Hold, event: PointerEvent): hold is Extract<Hold, {phase: 'holding'}> {
+  return hold.phase === 'holding' && hold.press.pointerId === event.pointerId
 }
 
 function isPastSlop(press: Press, event: PointerEvent): boolean {
