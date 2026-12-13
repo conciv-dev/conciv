@@ -21,9 +21,10 @@ import {BrowserTabProvider, useBrowserTab} from './runtime/browser-tab/browser-t
 import {WidgetLogProvider} from './app/widget-log-provider.js'
 import {SetupErrorsProvider} from './app/setup-errors.js'
 import {EngineProvider, useEngine} from './app/engine-provider.js'
+import {DraftsProvider, useDrafts} from './app/drafts-provider.js'
 import type {Log} from 'evlog'
 
-export {createDraftStore, openBrowserDraftStore, type DraftStore} from './runtime/persistence/drafts.js'
+export {createDraftStore, type DraftStore} from './runtime/persistence/drafts.js'
 export {WIDGET_LAYER} from './lib/widget-layer.js'
 export type {BuiltinPlugins, DeclaredToolGroup} from './runtime/plugin/builtins.js'
 export type {ComposedPlugin} from './runtime/plugin/root.js'
@@ -179,6 +180,7 @@ function BoundApp(props: AppParts & {firstEngine: ConnectedEngine}): JSX.Element
     connection,
     connectionGeneration,
     login,
+    drafts: useDrafts(),
   })
   return renderRouter(router, navigation)
 }
@@ -209,6 +211,7 @@ function ServersApp(props: AppParts): JSX.Element {
       if (engine() !== undefined) throw widgetErrors.ALREADY_BOUND()
       connect(nextApiBase, token)
     },
+    drafts: useDrafts(),
   })
   return renderRouter(router, navigation)
 }
@@ -226,9 +229,11 @@ export function ConcivApp(props: {platform: Platform}): JSX.Element {
         <BrowserTabProvider>
           <EngineProvider>
             <WidgetLogProvider>
-              <Show when={untrack(useEngine().engine)} fallback={<ServersApp {...parts} />}>
-                {(engine) => <BoundApp {...parts} firstEngine={engine()} />}
-              </Show>
+              <DraftsProvider>
+                <Show when={untrack(useEngine().engine)} fallback={<ServersApp {...parts} />}>
+                  {(engine) => <BoundApp {...parts} firstEngine={engine()} />}
+                </Show>
+              </DraftsProvider>
             </WidgetLogProvider>
           </EngineProvider>
         </BrowserTabProvider>

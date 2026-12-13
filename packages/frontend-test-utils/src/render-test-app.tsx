@@ -87,7 +87,7 @@ export async function renderTestApp(options: RenderTestAppOptions = {}): Promise
       toolGroups: builtins.flatMap((plugin) => (plugin.toolGroup ? [{...plugin.toolGroup, plugin: plugin.id}] : [])),
     },
     timings: SHELL_TIMINGS,
-    draftStore: memoryDraftStore,
+    drafts: {kind: 'given', store: memoryDraftStore()},
     widget,
   }
   const container = document.createElement('div')

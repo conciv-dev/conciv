@@ -1,11 +1,11 @@
 export const RETAINED_BLOB_GRACE_MS = 30_000
 
-export type DraftBlobSlot =
+type DraftBlobSlot =
   | {readonly status: 'permanent'; readonly blob: Blob; readonly url: string}
   | {readonly status: 'pinned'; readonly blob: Blob; readonly url: string}
   | {readonly status: 'grace'; readonly blob: Blob; readonly url: string; readonly attempt: number}
 
-export type DraftDocumentSlot = {
+type DraftDocumentSlot = {
   readonly storeId: number
   readonly latestMutation: number
   readonly revision: number
@@ -13,7 +13,7 @@ export type DraftDocumentSlot = {
   readonly saves: ReadonlyMap<number, ReadonlySet<string>>
 }
 
-export type DraftRetentionState = {
+type DraftRetentionState = {
   readonly nextAttempt: number
   readonly nextStoreId: number
   readonly latestStoreId: number | undefined
@@ -58,13 +58,14 @@ export type DraftRetentionEvent =
   | (DocumentRef & {readonly type: 'remove.started'})
   | (DocumentRef & {readonly type: 'remove.committed'; readonly attempt: number; readonly graceMs: number})
   | {readonly type: 'grace.expired'; readonly id: string; readonly attempt: number}
+  | {readonly type: 'store.disposed'}
 
-export type DraftRetentionEffect =
+type DraftRetentionEffect =
   | {readonly type: 'timer.arm'; readonly id: string; readonly attempt: number; readonly delayMs: number}
   | {readonly type: 'timer.cancel'; readonly id: string}
   | {readonly type: 'url.revoke'; readonly url: string}
 
-export type DraftRetentionTransition = {
+type DraftRetentionTransition = {
   readonly state: DraftRetentionState
   readonly effects: readonly DraftRetentionEffect[]
 }
@@ -96,6 +97,8 @@ export function transitionDraftRetention(
   if (event.type === 'alias.recorded') return aliased(state, event.from, event.to)
 
   if (event.type === 'grace.expired') return expired(state, event.id, event.attempt)
+
+  if (event.type === 'store.disposed') return disposed(state)
 
   const name = documentName(event)
 
@@ -272,6 +275,16 @@ function expired(state: DraftRetentionState, id: string, attempt: number): Draft
     state: {...state, blobs, aliases: new Map([...state.aliases].filter(([, value]) => value !== id))},
     effects: [{type: 'url.revoke', url: slot.url}],
   }
+}
+
+function disposed(state: DraftRetentionState): DraftRetentionTransition {
+  const slots = [...state.blobs]
+  const cancels = slots.flatMap(([id, slot]): DraftRetentionEffect[] =>
+    slot.status === 'grace' ? [{type: 'timer.cancel', id}] : [],
+  )
+  const revokes = slots.map(([, slot]): DraftRetentionEffect => ({type: 'url.revoke', url: slot.url}))
+
+  return {state: createDraftRetentionState(), effects: [...cancels, ...revokes]}
 }
 
 function reconcile(

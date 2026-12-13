@@ -44,8 +44,8 @@ The files are split in two: the drafts (`drafts.ts`, `drafts-machine.ts`, `leavi
 - The draft store lists its document keys (`DraftStore.keys`, the driver's `keys`: `getAllKeys` on `documents`, in key
   order), used once per start to remove the local drafts of sessions the engine
   no longer has (`data/app-data.ts` `forgetGoneDrafts`).
-- The draft store takes a `writable` check (`openBrowserDraftStore(writable)`: `Platform.draftStore` is that factory,
-  and the router calls it with `() => !lockedOut()`), asked right after the database opens and before each write
+- The draft store takes a `writable` check (`openBrowserDrafts(writable)`: `app/drafts-provider.tsx` calls it for
+  `Platform.drafts: 'browser'` with `() => !useEngine().locked()`), asked right after the database opens and before each write
   transaction is made (the driver's `set`, `putBlob` and `remove`); a write it refuses
   rejects. Writes are refused while the engine does not trust this browser, so no
   write lands after `clear` empties the store (`pane/README.md`).
@@ -59,8 +59,12 @@ The files are split in two: the drafts (`drafts.ts`, `drafts-machine.ts`, `leavi
 - A draft database that does not open is logged once (`drafts.ts`, the catch on `db`), so the failure is never an
   unhandled rejection when nothing reads the store first.
 - A browser where IndexedDB cannot be opened at all (no `indexedDB`, or `indexedDB.open` throws) gets no draft store
-  (`drafts.ts` `openBrowserDraftStore`, the one entry both the standalone app and the widget use): the throw is logged
+  (`drafts.ts` `openBrowserDrafts`, the one entry both the standalone app and the widget use, returns `null`): the throw is logged
   as `[conciv] drafts stay engine-only` and the app runs with drafts kept by the engine only.
+- `openBrowserDrafts` gives `{store, close}`. `close` (run when the widget unmounts, `app/drafts-provider.tsx`) calls
+  `DraftStore.dispose`, which dispatches `store.disposed` to `drafts-machine.ts`: every grace timer is cancelled, every
+  image URL the store made is revoked, and the retention state starts afresh; then the database connection closes
+  once it has opened, so another widget or a `deleteDatabase` is never blocked by an unmounted one.
 - A stored draft document is checked with zod, not Effect Schema, because the app checks untrusted input with zod. A document that fails the check is logged and read as absent.
 - `drafts.ts` has no `media:` blobs (no media loaders, `setMediaBlobLoader`, `pinMediaBlob`,
   `createLegacyBlobReference`, or media branches in `resolveBlobUrl`, `encode` and `blobDataUrl`): conciv has no server
