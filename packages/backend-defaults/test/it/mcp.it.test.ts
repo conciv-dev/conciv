@@ -28,7 +28,7 @@ describe.concurrent('agent tools', () => {
     expect(await engine.session.tool('shelf_reset').call({})).toEqual({reset: true})
   })
 
-  test('the outside agent lists the tools of the engine without a session row being written, reads the tool description and catalog, lists every capability and discovers one, and a call with no tab fails with its declared code; a direct tool acts in the tab it names, and only an open one, and its input is checked against its schema; a tool whose definition is invalid is left out of the list, and discover_tools and a call by its name answer its declared error; a caller bound to the session that names its second tab runs an in-tab tool in that tab', async ({
+  test('the outside agent lists the tools of the engine without a session row being written, reads the tool description and catalog, lists every capability and discovers one, and a call with no tab fails with its declared code; a direct tool acts in the tab it names, and only an open one, and its input is checked against its schema; a tool whose definition is invalid is left out of the list, and discover_tools and a call by its name answer its declared error; a caller bound to the session that names its second tab runs an in-tab tool in that tab, and once that tab closes is told it closed but still reads its jobs', async ({
     createEngine,
     connect,
     openTab,
@@ -165,6 +165,15 @@ describe.concurrent('agent tools', () => {
     ).toEqual({content: [{type: 'text', text: JSON.stringify({tab: SECOND_TAB, input: {length: 1}})}]})
     behind.abort()
     await expect(second).rejects.toThrow()
+    expect(
+      await bound.callTool({name: 'measure_in_tab_direct', arguments: {tab: SECOND_TAB, input: {length: 1}}}),
+    ).toEqual({
+      content: [{type: 'text', text: `${aiErrors.TAB_CLOSED.code}: ${aiErrors.TAB_CLOSED({tab: SECOND_TAB}).message}`}],
+      isError: true,
+    })
+    expect(await bound.callTool({name: 'wait_jobs', arguments: {tab: SECOND_TAB}})).toMatchObject({
+      content: [{type: 'text', text: JSON.stringify({jobs: []})}],
+    })
   })
 
   test('a malformed session header is refused', async ({createEngine, expect}) => {

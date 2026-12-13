@@ -127,8 +127,9 @@ export async function admit(
   if (hub !== null) return admitHub(deps, hub.client, request.nativeId, tab, kind)
   if (request.header !== null || request.nativeId !== null) {
     const scope = await deps.sessionFor(request.header, request.nativeId)
-    if (tab !== undefined && (await deps.tabOwner(tab))?.sessionId !== scope.id)
-      return declaredText(aiErrors.TAB_NOT_YOURS({tab}))
+    const owner = tab === undefined ? undefined : await deps.tabOwner(tab)
+    if (tab !== undefined && owner?.sessionId !== scope.id) return declaredText(aiErrors.TAB_NOT_YOURS({tab}))
+    if (tab !== undefined && owner?.open === false && kind === 'act') return declaredText(aiErrors.TAB_CLOSED({tab}))
     return {scope, tab: tab ?? null, outside: false, allow: allowed}
   }
   if (tab !== undefined) return declaredText(aiErrors.TAB_NOT_YOURS({tab}))
