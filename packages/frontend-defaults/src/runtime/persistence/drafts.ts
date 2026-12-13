@@ -56,6 +56,7 @@ export type DraftStore = AsyncStorage & {
   setDocument(key: string, document: unknown): Promise<void>
   keys(): Promise<string[]>
   clear(): Promise<void>
+  dispose(): void
   log: Log
 }
 const draftTextThreshold = 16 * 1024
@@ -433,6 +434,7 @@ export function createDraftStore(driver: Driver, options: {grace?: number} = {})
     },
     putBlob,
     resolveBlobUrl,
+    dispose: () => dispatch({type: 'store.disposed'}),
   }
 }
 function split(text: string) {
@@ -449,17 +451,17 @@ function split(text: string) {
   return pieces
 }
 
-export function openBrowserDraftStore(writable: () => boolean): DraftStore | undefined {
+export function openBrowserDrafts(writable: () => boolean): {store: DraftStore; close: () => void} | null {
   const log = useLog()
   try {
-    return createBrowserDraftStore(writable)
+    return createBrowserDrafts(writable)
   } catch (error) {
     log.error({message: 'drafts stay engine-only', action: 'persistence', error})
-    return undefined
+    return null
   }
 }
 
-function createBrowserDraftStore(writable: () => boolean): DraftStore {
+function createBrowserDrafts(writable: () => boolean): {store: DraftStore; close: () => void} {
   const log = useLog()
   const request = indexedDB.open('conciv-drafts', 1)
   request.addEventListener('upgradeneeded', () => {
@@ -528,7 +530,17 @@ function createBrowserDraftStore(writable: () => boolean): DraftStore {
     return committed(transaction)
   }
 
-  return createDraftStore({
+  const pending = new Set<Promise<unknown>>()
+  const track = <T>(operation: Promise<T>): Promise<T> => {
+    pending.add(operation)
+    const settle = () => pending.delete(operation)
+    void operation.then(settle, settle)
+    return operation
+  }
+  const settled = (): Promise<void> =>
+    pending.size === 0 ? Promise.resolve() : Promise.allSettled(pending).then(settled)
+
+  const store = createDraftStore({
     get: async (key) => StoredTextSchema.safeParse(await get('documents', key)).data ?? null,
     set: async (key, value, strict) => {
       const ids = [...referenced(value)]
@@ -582,6 +594,29 @@ function createBrowserDraftStore(writable: () => boolean): DraftStore {
     },
     getBlob: async (id) => StoredBlobSchema.safeParse(await get('blobs', id)).data ?? null,
   })
+
+  return {
+    store: {
+      ...store,
+      getItem: (key) => track(store.getItem(key)),
+      setItem: (key, value) => track(store.setItem(key, value)),
+      setDocument: (key, document) => track(store.setDocument(key, document)),
+      removeItem: (key) => track(store.removeItem(key)),
+      keys: () => track(store.keys()),
+      clear: () => track(store.clear()),
+      putBlob: (blob) => track(store.putBlob(blob)),
+      resolveBlobUrl: (blob) => track(store.resolveBlobUrl(blob)),
+    },
+    close: () => {
+      store.dispose()
+      void settled()
+        .then(() => db)
+        .then(
+          (database) => database.close(),
+          () => undefined,
+        )
+    },
+  }
 }
 function referenced(json: string) {
   const ids = new Set<string>()

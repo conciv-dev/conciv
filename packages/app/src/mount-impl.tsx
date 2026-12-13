@@ -4,13 +4,7 @@ import {createMemoryHistory} from '@tanstack/solid-router'
 import type {Deferred} from 'effect'
 import type {WidgetApi} from '@conciv/protocol/widget'
 import type {WidgetId} from '@conciv/protocol/schema/browser-tab'
-import {
-  ConcivApp,
-  WIDGET_LAYER,
-  openBrowserDraftStore,
-  type EngineSource,
-  type Platform,
-} from '@internal/frontend-defaults'
+import {ConcivApp, WIDGET_LAYER, type EngineSource, type Platform} from '@internal/frontend-defaults'
 import {OpaqueEngine} from '@internal/frontend-app-api'
 import type {ConcivSettingsInit, ConcivSurface} from '@conciv/types/config-types'
 import type {ConcivInit} from './mount.js'
@@ -173,7 +167,7 @@ export function mountImpl(
     logRedact: init.logRedact,
     widget,
     timings: init.timings,
-    draftStore: openBrowserDraftStore,
+    drafts: 'browser',
   }
   const container = document.createElement('div')
   shadow.root.appendChild(container)

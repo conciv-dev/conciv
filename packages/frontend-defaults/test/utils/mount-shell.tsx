@@ -133,7 +133,7 @@ export async function mountShell(options: MountShellOptions): Promise<WidgetApi>
       entries: builtins.map(shellEntry),
       serverBuiltins: builtins.flatMap((plugin) => (plugin.server === true ? [plugin.id] : [])),
     },
-    draftStore: () => options.drafts ?? memoryDrafts(),
+    drafts: {kind: 'given', store: options.drafts ?? memoryDrafts()},
     loginCode: options.loginCode,
     widget,
   }

@@ -1,7 +1,14 @@
 import {createMemo, onCleanup, untrack, type Accessor} from 'solid-js'
-import {makeEngineRpcClient, trustedAgain, type EngineClient, type EngineConnection} from '@conciv/client'
+import {
+  makeEngineRpcClient,
+  setupEngineReachability,
+  trustedAgain,
+  type EngineClient,
+  type EngineConnection,
+  type EngineTrust,
+} from '@conciv/client'
 import {createBrowserEngine, type PlatformEngine} from './browser-engine.js'
-import {engineConnected} from './engine-login.js'
+import {engineConnected, engineLocked} from './engine-login.js'
 import {createSimpleContext} from './simple-context.js'
 import {usePlatform, type ConcivTimings, type ConnectedEngine, type EngineSource} from './platform.js'
 
@@ -10,6 +17,14 @@ type EngineContext = {
   readonly connect: ((apiBase: string, token: string | undefined) => void) | undefined
   readonly client: EngineClient
   readonly session: {read: () => string | null}
+  readonly trust: Accessor<EngineTrust | undefined>
+  readonly locked: () => boolean
+}
+
+function holdEngine(connection: EngineConnection | undefined): EngineTrust | undefined {
+  if (connection === undefined) return undefined
+  onCleanup(setupEngineReachability(connection))
+  return connection.trust
 }
 
 function callsOnceConnected(connection: () => EngineConnection): () => EngineConnection {
@@ -63,6 +78,11 @@ export const {use: useEngine, provider: EngineProvider} = createSimpleContext({
         : callsOnceConnected(() => (engine() ?? firstEngine).connection),
       () => session.read(),
     )
-    return {engine, connect: opened.connect, client, session}
+    const trust = createMemo(() => holdEngine(engine()?.connection))
+    const locked = (): boolean => {
+      const current = untrack(trust)
+      return current !== undefined && engineLocked(current.status())
+    }
+    return {engine, connect: opened.connect, client, session, trust, locked}
   },
 })
