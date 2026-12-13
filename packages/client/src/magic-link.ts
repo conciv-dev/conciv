@@ -1,4 +1,4 @@
-import {MAGIC_LINK_PARAM, linkHash} from '@conciv/protocol/magic-link'
+import {linkHash} from '@conciv/protocol/magic-link'
 
 function stateForNextRouterSync(state: unknown): unknown {
   if (typeof state !== 'object' || state === null || !('__NA' in state)) return state
@@ -8,7 +8,7 @@ function stateForNextRouterSync(state: unknown): unknown {
 
 function readMagicLinkCode(): string | undefined {
   try {
-    return linkHash(new URL(location.href).hash.replace(/^#/, '')).params.get(MAGIC_LINK_PARAM) || undefined
+    return linkHash(new URL(location.href).hash.replace(/^#/, '')).code || undefined
   } catch {
     return undefined
   }
@@ -17,9 +17,7 @@ function readMagicLinkCode(): string | undefined {
 function stripMagicLinkCode(): void {
   try {
     const url = new URL(location.href)
-    const fragment = linkHash(url.hash.replace(/^#/, ''))
-    fragment.params.delete(MAGIC_LINK_PARAM)
-    url.hash = fragment.hash()
+    url.hash = linkHash(url.hash.replace(/^#/, '')).hash(null)
     history.replaceState(stateForNextRouterSync(history.state), '', url.href)
   } catch {}
 }

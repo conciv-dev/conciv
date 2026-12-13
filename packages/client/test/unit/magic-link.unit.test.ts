@@ -3,7 +3,7 @@ import {describe, expect, it} from 'vitest'
 import {consumeMagicLinkCode} from '../../src/magic-link.js'
 
 describe('taking the magic-link code from the page URL', () => {
-  it('returns the code once and removes only it, from the fragment or from the query of a fragment that is a route, drops only the Next router mark from the history state, and ignores a page with no code or an empty one', () => {
+  it('returns the code once and removes only it, from the fragment or from the query of a fragment that is a route, drops only the Next router mark from the history state, and ignores a page with no code or an empty one, keeping every other param as written', () => {
     history.replaceState(null, '', '/shop#tab=cart')
     expect(consumeMagicLinkCode()).toBeUndefined()
     expect(location.href).toBe('http://localhost:3000/shop#tab=cart')
@@ -29,5 +29,9 @@ describe('taking the magic-link code from the page URL', () => {
     expect(consumeMagicLinkCode()).toBe('482913')
     expect(location.href).toBe('http://localhost:3000/#/orders?tab=2')
     expect(consumeMagicLinkCode()).toBeUndefined()
+
+    history.replaceState(null, '', '/#/orders?q=red%20blue&flag&conciv_otp=482913')
+    expect(consumeMagicLinkCode()).toBe('482913')
+    expect(location.href).toBe('http://localhost:3000/#/orders?q=red%20blue&flag')
   })
 })
