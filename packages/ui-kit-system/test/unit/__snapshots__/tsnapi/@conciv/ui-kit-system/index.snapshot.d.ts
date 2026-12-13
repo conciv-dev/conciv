@@ -27,6 +27,7 @@ export { ClipboardCopyOptions }
 export { ClipboardCopyStatus }
 export { ClipboardCopyTooltips }
 export { ClipCheck }
+export { cn }
 export { Collapsible }
 export { ColorPicker }
 export { Combobox }
