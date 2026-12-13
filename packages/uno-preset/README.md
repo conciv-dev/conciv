@@ -76,4 +76,4 @@ passes `presetConciv({blocklist: false})`.
 
 ## Verification
 
-- `pnpm exec turbo run typecheck test --filter=@internal/uno-preset` from the repo root.
+- `pnpm exec turbo run typecheck build --filter=@internal/uno-preset` from the repo root.
