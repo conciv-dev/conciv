@@ -23,7 +23,7 @@
   },
   "dependencies": {
     "@ark-ui/solid": "catalog:",
-    "@chenglou/pretext": "1.0.0",
+    "@chenglou/pretext": "catalog:",
     "@conciv/client": "workspace:^",
     "@conciv/errors": "workspace:*",
     "@conciv/frontend-plugin-api": "workspace:^",
