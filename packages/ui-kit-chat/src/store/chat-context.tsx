@@ -1,17 +1,25 @@
-import {createContext, createMemo, Show, untrack, useContext, type Accessor, type JSX, type ParentProps} from 'solid-js'
-import {createStore, unwrap, type SetStoreFunction} from 'solid-js/store'
+import {
+  batch,
+  createContext,
+  createMemo,
+  Show,
+  untrack,
+  useContext,
+  type Accessor,
+  type JSX,
+  type ParentProps,
+} from 'solid-js'
+import {createStore, type SetStoreFunction} from 'solid-js/store'
 import {keyArray} from '@solid-primitives/keyed'
 import type {ChatMessage, QueuedMessage, SendContent} from '@conciv/types/chat-message-types'
 import {chatBusy, type ChatBusySource} from '@conciv/types/chat-busy'
 import {diffTurns, type Turn} from './grouping.js'
+import type {ComposerDraft} from '../primitives/composer/composer-context.js'
 import {chatKitErrors} from '@conciv/errors'
 
 export type ViewState = {
-  draft: string
   hovering: string | null
 }
-
-export type ComposerTextSource = {text: Accessor<string>; setText: (value: string) => void}
 
 export type TurnItem = {key: string; role: Turn['role']; turn: Accessor<Turn>; index: Accessor<number>}
 
@@ -33,28 +41,44 @@ export type ChatContextValue = Chat & {
   stopping: Accessor<boolean>
   turns: Accessor<readonly TurnItem[]>
   busy: Accessor<boolean>
-  composerSource: Accessor<ComposerTextSource | undefined>
-  registerComposer: (source: ComposerTextSource) => () => void
+  draft: Accessor<ComposerDraft>
+  updateDraft: (change: (current: ComposerDraft) => ComposerDraft) => void
 }
+
+type DraftProps = {draft?: ComposerDraft; onDraftChange?: (draft: ComposerDraft) => void}
 
 const ChatContext = createContext<ChatContextValue>()
 
-export function ChatProvider(props: ParentProps<{chat: StoppableChat}>): JSX.Element {
+export function ChatProvider(props: ParentProps<{chat: StoppableChat} & DraftProps>): JSX.Element {
   return (
     <Show when={props.chat} keyed>
-      {(chat) => <ChatScope chat={chat}>{props.children}</ChatScope>}
+      {(chat) => (
+        <ChatScope chat={chat} draft={props.draft} onDraftChange={props.onDraftChange}>
+          {props.children}
+        </ChatScope>
+      )}
     </Show>
   )
 }
 
-function ChatScope(props: ParentProps<{chat: StoppableChat}>): JSX.Element {
-  const [view, setView] = createStore<ViewState>({draft: '', hovering: null})
-  const [mounted, setMounted] = createStore<{composer?: ComposerTextSource}>({})
-  const registerComposer = (source: ComposerTextSource) => {
-    setMounted('composer', source)
-    return () => {
-      if (unwrap(mounted).composer === source) setMounted('composer', undefined)
-    }
+function ChatScope(props: ParentProps<{chat: StoppableChat} & DraftProps>): JSX.Element {
+  const [view, setView] = createStore<ViewState>({hovering: null})
+  const [ownDraft, setOwnDraft] = createStore<ComposerDraft>({draft: '', attachments: [], quote: null, items: []})
+  const draft = (): ComposerDraft => props.draft ?? ownDraft
+  const writeOwnDraft = (current: ComposerDraft, next: ComposerDraft) => {
+    batch(() => {
+      if (next.draft !== current.draft) setOwnDraft('draft', next.draft)
+      if (next.attachments !== current.attachments) setOwnDraft('attachments', next.attachments)
+      if (next.quote !== current.quote) setOwnDraft('quote', next.quote)
+      if (next.items !== current.items) setOwnDraft('items', next.items)
+    })
+  }
+  const updateDraft = (change: (current: ComposerDraft) => ComposerDraft) => {
+    const current = draft()
+    const next = change(current)
+    if (next === current) return
+    if (props.draft) props.onDraftChange?.(next)
+    else writeOwnDraft(current, next)
   }
   const grouped = createMemo<{messages: ReadonlyArray<ChatMessage>; turns: Turn[]}>(
     (prev) => {
@@ -80,8 +104,8 @@ function ChatScope(props: ParentProps<{chat: StoppableChat}>): JSX.Element {
       stopping: props.chat.stopping ?? ((): boolean => false),
       turns,
       busy,
-      composerSource: () => mounted.composer,
-      registerComposer,
+      draft,
+      updateDraft,
     }),
   )
   return <ChatContext.Provider value={value}>{props.children}</ChatContext.Provider>
@@ -139,11 +163,9 @@ export function useComposer(): {
 } {
   const chat = useChatContext()
   const isRunning = chat.busy
-  const text = () => chat.composerSource()?.text() ?? chat.view.draft
+  const text = () => chat.draft().draft
   const setText = (value: string) => {
-    const source = chat.composerSource()
-    if (source) source.setText(value)
-    else chat.setView('draft', value)
+    if (value !== text()) chat.updateDraft((current) => ({...current, draft: value}))
   }
   const isEmpty = () => text().trim().length === 0
   const isStopping = createMemo(() => chat.stopping())

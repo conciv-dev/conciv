@@ -1,10 +1,8 @@
 import {
-  batch,
   createEffect,
   createMemo,
   createSignal,
   For,
-  onCleanup,
   onMount,
   Show,
   splitProps,
@@ -45,14 +43,9 @@ type FormProps = JSX.HTMLAttributes<HTMLFormElement> & {
   draftStorage?: DraftStorage
   draftWriter?: ComposerDraftWriter
   draftKey?: string
-  draft?: ComposerDraft
-  onDraftChange?: (draft: ComposerDraft) => void
 }
 
 type ComposerState = {
-  attachments: Attachment[]
-  quote: string | null
-  items: DraftItem[]
   editing: boolean
   dictating: boolean
   sendingAttachments: boolean
@@ -203,57 +196,27 @@ function Root(props: FormProps): JSX.Element {
   const composer = useComposer()
   const handlers = useComposerHandlers()
   const [state, setState] = createStore<ComposerState>({
-    attachments: [],
-    quote: null,
-    items: [],
     editing: false,
     dictating: false,
     sendingAttachments: false,
   })
-  const [local, rest] = splitProps(props, [
-    'onSubmit',
-    'attachmentAdapter',
-    'draftStorage',
-    'draftWriter',
-    'draftKey',
-    'draft',
-    'onDraftChange',
-  ])
+  const [local, rest] = splitProps(props, ['onSubmit', 'attachmentAdapter', 'draftStorage', 'draftWriter', 'draftKey'])
   const sendFromUser = useSendFromUser()
   const removedIds = new Set<string>()
   const attachmentAdapter = () => local.attachmentAdapter
-  const text = () => local.draft?.draft ?? chat.view.draft
-  const attachments = () => local.draft?.attachments ?? state.attachments
-  const quote = () => (local.draft ? local.draft.quote : state.quote)
-  const items = () => local.draft?.items ?? state.items
+  const updateDraft = chat.updateDraft
+  const attachments = () => chat.draft().attachments
+  const quote = () => chat.draft().quote
+  const items = () => chat.draft().items
   const deliversItems = () => handlers.onSend !== undefined
   const staged = createMemo(() => attachments().length + (deliversItems() ? items().length : 0))
   const draftKey = () => local.draftKey ?? DEFAULT_DRAFT_KEY
   const snapshotDraft = (): ComposerDraft => ({
-    draft: text(),
+    draft: chat.draft().draft,
     attachments: [...attachments()],
     quote: quote(),
     items: [...items()],
   })
-  const writeOwnDraft = (current: ComposerDraft, next: ComposerDraft) => {
-    batch(() => {
-      if (next.draft !== current.draft) chat.setView('draft', next.draft)
-      if (next.attachments !== current.attachments) setState('attachments', next.attachments)
-      if (next.quote !== current.quote) setState('quote', next.quote)
-      if (next.items !== current.items) setState('items', next.items)
-    })
-  }
-  const updateDraft = (change: (current: ComposerDraft) => ComposerDraft) => {
-    const current = snapshotDraft()
-    const next = change(current)
-    if (next === current) return
-    if (local.draft) local.onDraftChange?.(next)
-    else writeOwnDraft(current, next)
-  }
-  const setText = (value: string) => {
-    if (value !== text()) updateDraft((current) => ({...current, draft: value}))
-  }
-  onCleanup(chat.registerComposer({text, setText}))
   const upsertAttachment = (attachment: PendingAttachment) => {
     if (removedIds.has(attachment.id)) return
     updateDraft((current) => {

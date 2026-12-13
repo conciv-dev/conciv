@@ -51,9 +51,9 @@ function ControlledComposer(): JSX.Element {
   const [draft, setDraft] = createSignal<ComposerDraft>(EMPTY_DRAFT)
   const keepEditorFocus = (event: MouseEvent) => event.preventDefault()
   return (
-    <ChatProvider chat={createIdleChat()}>
+    <ChatProvider chat={createIdleChat()} draft={draft()} onDraftChange={setDraft}>
       <div class="p-4 flex flex-col gap-3 max-w-100">
-        <ComposerPrimitive.Root class="flex gap-2 items-end" draft={draft()} onDraftChange={setDraft}>
+        <ComposerPrimitive.Root class="flex gap-2 items-end">
           <DraftField />
         </ComposerPrimitive.Root>
         <div class="flex gap-2">
