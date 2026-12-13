@@ -6431,6 +6431,9 @@ importers:
       '@tanstack/solid-hotkeys':
         specifier: 'catalog:'
         version: 0.17.0(solid-js@1.9.20)
+      '@tanstack/solid-pacer':
+        specifier: 'catalog:'
+        version: 0.24.0(solid-js@1.9.20)
       '@tanstack/solid-virtual':
         specifier: 'catalog:'
         version: 3.13.51(solid-js@1.9.20)
@@ -6497,6 +6500,9 @@ importers:
       '@zag-js/popover':
         specifier: 1.47.0
         version: 1.47.0
+      '@zag-js/popper':
+        specifier: 1.47.0
+        version: 1.47.0
       '@zag-js/radio-group':
         specifier: 1.47.0
         version: 1.47.0
@@ -6519,6 +6525,9 @@ importers:
         specifier: 1.47.0
         version: 1.47.0
       '@zag-js/tags-input':
+        specifier: 1.47.0
+        version: 1.47.0
+      '@zag-js/tooltip':
         specifier: 1.47.0
         version: 1.47.0
       '@zag-js/types':

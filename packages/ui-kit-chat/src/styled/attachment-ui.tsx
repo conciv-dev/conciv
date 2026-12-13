@@ -97,9 +97,7 @@ export function AttachmentUI(props: {onRemove?: RemoveAttachment; failure?: stri
           {(remove) => <CornerRemoveButton label={`Remove ${draft.name}`} onRemove={() => remove()(draft.id)} />}
         </Show>
       </Attachment.Root>
-      <Tooltip.Positioner>
-        <Tooltip.Content>{label()}</Tooltip.Content>
-      </Tooltip.Positioner>
+      <Tooltip.Content>{label()}</Tooltip.Content>
     </Tooltip.Root>
   )
 }

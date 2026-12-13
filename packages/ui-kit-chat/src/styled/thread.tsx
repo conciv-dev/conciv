@@ -19,7 +19,6 @@ import {createStore} from 'solid-js/store'
 import {Key} from '@solid-primitives/keyed'
 import {isEqual, sumBy} from 'es-toolkit'
 import ArrowDown from 'lucide-solid/icons/arrow-down'
-import {TruncatedTextGroup} from '@conciv/ui-kit-system'
 import {
   PromptPresentationSchema,
   type ChatMessage,
@@ -767,9 +766,7 @@ function ThreadMessages(props: ThreadMessagesProps): JSX.Element {
       }}
     >
       <TurnEstimateProvider value={estimator}>
-        <TruncatedTextGroup>
-          <ThreadPrimitive.Messages components={MESSAGES_COMPONENTS} />
-        </TruncatedTextGroup>
+        <ThreadPrimitive.Messages components={MESSAGES_COMPONENTS} />
       </TurnEstimateProvider>
     </ThreadConfigContext.Provider>
   )
