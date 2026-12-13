@@ -41,12 +41,10 @@ export const {use: useSessions, provider: SessionsProvider} = createSimpleContex
       utils.sessions.model.mutationKey(),
       utils.sessions.effort.mutationKey(),
       utils.sessions.delete.mutationKey(),
+      utils.sessions.compact.mutationKey(),
     ]) {
       queryClient.setMutationDefaults<unknown, Error, SessionInput>(mutationKey, {onSettled: refreshInput})
     }
-    queryClient.setMutationDefaults<unknown, Error, SessionInput>(utils.sessions.compact.mutationKey(), {
-      onSettled: (_data, _error, input) => void refresh(input.sessionId),
-    })
     queryClient.setMutationDefaults<CreatedSession, Error, void>(utils.sessions.create.mutationKey(), {
       onSettled: (created) => (created ? refresh(created.sessionId) : undefined),
     })

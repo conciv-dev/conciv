@@ -118,7 +118,7 @@ export function usePaneMessaging(deps: PaneMessagingDeps): PaneMessaging {
 
   const visibleError = (): Error | undefined => {
     const error = deps.reachability.sustainedOffline() ? undefined : runError()
-    if (compact.isSuccess && compact.context?.resolving === error) return undefined
+    if (!compact.isError && compact.context?.resolving === error) return undefined
     return error
   }
 
