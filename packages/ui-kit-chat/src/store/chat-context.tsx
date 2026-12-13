@@ -48,9 +48,13 @@ export type ChatContextValue = Chat & {
 
 type DraftProps = {draft?: ComposerDraft; onDraftChange?: (draft: ComposerDraft) => void}
 
+type ControlledDraftProps =
+  | {draft: ComposerDraft; onDraftChange: (draft: ComposerDraft) => void}
+  | {draft?: undefined; onDraftChange?: undefined}
+
 const ChatContext = createContext<ChatContextValue>()
 
-export function ChatProvider(props: ParentProps<{chat: StoppableChat} & DraftProps>): JSX.Element {
+export function ChatProvider(props: ParentProps<{chat: StoppableChat} & ControlledDraftProps>): JSX.Element {
   const liveChat = createMemo(() => props.chat)
   return (
     <Show when={liveChat()} keyed>

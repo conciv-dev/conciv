@@ -7,6 +7,7 @@ import {
   Suggestion,
   SuggestionProvider,
   useComposer,
+  useComposerContext,
   type Chat,
   type ComposerDraft,
 } from '@conciv/ui-kit-chat'
@@ -47,6 +48,11 @@ function DraftField(): JSX.Element {
   )
 }
 
+function QuoteLine(): JSX.Element {
+  const composer = useComposerContext()
+  return <Button onClick={() => composer.setQuote('line 3')}>Quote line 3</Button>
+}
+
 function ControlledComposer(): JSX.Element {
   const [draft, setDraft] = createSignal<ComposerDraft>(EMPTY_DRAFT)
   const keepEditorFocus = (event: MouseEvent) => event.preventDefault()
@@ -55,6 +61,8 @@ function ControlledComposer(): JSX.Element {
       <div class="p-4 flex flex-col gap-3 max-w-100">
         <ComposerPrimitive.Root class="flex gap-2 items-end">
           <DraftField />
+          <QuoteLine />
+          <ComposerPrimitive.QuoteDismiss />
         </ComposerPrimitive.Root>
         <div class="flex gap-2">
           <Button
@@ -71,6 +79,7 @@ function ControlledComposer(): JSX.Element {
           </SuggestionProvider>
         </div>
         <output aria-label="Draft">{JSON.stringify(draft().draft)}</output>
+        <output aria-label="Quote">{JSON.stringify(draft().quote)}</output>
       </div>
     </ChatProvider>
   )
@@ -84,6 +93,7 @@ export const ParentOwnsTheDraft: Story = {
     const canvas = within(canvasElement)
     const editor = await waitFor(() => canvas.getByRole('textbox', {name: 'Message'}))
     const draftText = () => canvas.getByRole('status', {name: 'Draft'}).textContent
+    const quoteText = () => canvas.getByRole('status', {name: 'Quote'}).textContent
     const undo = `{${undoModifier()}>}z{/${undoModifier()}}`
     await userEvent.type(editor, 'hello wor')
     await userEvent.keyboard('{ArrowLeft}{ArrowLeft}{ArrowLeft}X')
@@ -95,6 +105,12 @@ export const ParentOwnsTheDraft: Story = {
     await waitFor(() => expect(draftText()).toBe('"hello X!wor\\nreturned"'))
     await userEvent.keyboard(undo)
     await waitFor(() => expect(draftText()).toBe('"hello Xwor\\nreturned"'))
+    await userEvent.click(canvas.getByRole('button', {name: 'Quote line 3'}))
+    await waitFor(() => expect(quoteText()).toBe('"line 3"'))
+    await expect(draftText()).toBe('"hello Xwor\\nreturned"')
+    await userEvent.click(canvas.getByRole('button', {name: 'Dismiss quote'}))
+    await waitFor(() => expect(quoteText()).toBe('null'))
+    await expect(draftText()).toBe('"hello Xwor\\nreturned"')
     await userEvent.click(canvas.getByRole('button', {name: 'Explain this code'}))
     await waitFor(() => expect(draftText()).toBe('"Explain this code"'))
     await expect(within(editor).getByText('Explain this code')).toBeVisible()
