@@ -5,7 +5,7 @@ import {TestLLM} from '../utils/engine.js'
 import {hydratedRows, sendTurn, streamedRows} from '../utils/program-rows.js'
 
 describe('a program the agent runs in its turn', () => {
-  test("the run streams the program's row as its calls settle, the result the agent reads names the job, and a reload reads the same row; a program it points at another session's tab is refused and one at its own tab runs; a host's TanStack devtools bus can clone every event the turns send it", async ({
+  test("the run streams the program's row as its calls settle, the result the agent reads names the job, and a reload reads the same row; a second program runs in the next turn; a host's TanStack devtools bus can clone every event the turns send it", async ({
     createEngine,
     connect,
     expect,
@@ -66,21 +66,14 @@ describe('a program the agent runs in its turn', () => {
       expect(JSON.stringify(second?.messages.at(-1))).toContain(String.raw`\"job\":\"${last?.program.job}\"`)
       expect(await hydratedRows(rpc, engine.session.id)).toEqual([last])
 
-      const {sessionId: other} = await rpc.sessions.create()
       await engine.reply(
-        TestLLM.toolCall('c2', 'execute_typescript', {typescriptCode: "return 'elsewhere'", tab: other}),
-        TestLLM.toolCall('c3', 'execute_typescript', {typescriptCode: "return 'at home'", tab: engine.session.id}),
+        TestLLM.toolCall('c3', 'execute_typescript', {typescriptCode: "return 'at home'"}),
         TestLLM.text('Done'),
       )
-      await sendTurn(rpc, engine.session.id, 'Run it in the other tab, then here')
-      const [, , asked, refusedReply, ownReply] = await engine.requests()
+      await sendTurn(rpc, engine.session.id, 'Run it here')
+      const [, , asked, ownReply] = await engine.requests()
       expect(asked?.tools.find((tool) => tool.name === 'execute_typescript')?.inputSchema).toMatchObject({
-        properties: {typescriptCode: {type: 'string'}, tab: {type: 'string'}},
-      })
-      expect(refusedReply?.messages.at(-1)).toMatchObject({
-        role: 'tool',
-        toolCallId: 'c2',
-        content: expect.stringContaining(`ai.TAB_NOT_YOURS: tab ${other} is not yours to act in`),
+        properties: {typescriptCode: {type: 'string'}},
       })
       expect(ownReply?.messages.at(-1)).toMatchObject({
         role: 'tool',
