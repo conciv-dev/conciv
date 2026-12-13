@@ -24,7 +24,7 @@ Mounts the conciv widget into a shadow root on the host page. `createConciv` (`m
 
 ## Side Effects
 
-- `mount-impl.tsx:mountImpl` - restores the host's `window.__TSR_ROUTER__` after the render and on teardown. It installs no plugin bridge: the page plugin installs its React bridge from its own `beforeRegister` (`packages/plugins/page/src/renderer.tsx:33`).
+- `mount-impl.tsx:mountImpl` - leaves `window.__TSR_ROUTER__` alone: `createConcivRouter` (`@internal/frontend-defaults`) puts the host's back itself. It installs no plugin bridge: the page plugin installs its React bridge from its own `beforeRegister` (`packages/plugins/page/src/renderer.tsx:33`).
 - `mount-impl.tsx:createShadowRoot` - attaches the open shadow root; while a selection starts inside the widget it sets a selection attribute on `document.documentElement` (styled by one `style[data-conciv-selection]` in `document.head`), and it stops editable-key events inside the widget from reaching the host page.
 - `mount-impl.tsx:metaContent` - reads the `conciv-widget` meta tag when no `settings` are passed.
 

@@ -164,7 +164,6 @@ export function mountImpl(
   el: HTMLElement,
   widget: Deferred.Deferred<WidgetApi>,
 ): () => void {
-  const hostRouter = window.__TSR_ROUTER__
   const settings = init.settings ?? metaSettings()
   const engine = mountEngine(init)
   const host = document.createElement('div')
@@ -195,7 +194,6 @@ export function mountImpl(
   const container = document.createElement('div')
   shadow.root.appendChild(container)
   const disposeApp = render(() => <ConcivApp platform={platform} />, container)
-  window.__TSR_ROUTER__ = hostRouter
   return (): void => {
     shadow.dispose()
     try {
@@ -203,7 +201,6 @@ export function mountImpl(
     } finally {
       engine.dispose()
       host.remove()
-      window.__TSR_ROUTER__ = hostRouter
     }
   }
 }

@@ -43,6 +43,7 @@ describe('a named widget claims its browser tab id', () => {
       saved: 'the stored id',
     },
     {name: 'a storage that cannot be read', storage: unreadableStorage(), locks: true, saved: 'nothing'},
+    {name: 'no storage', storage: undefined, locks: true, saved: 'nothing'},
   ])('$name still gives a valid id that is not persisted, and saves $saved', async ({storage, locks, saved}) => {
     const held = new AbortController()
     const {tab: id, persist} = await claim(storage, held.signal, locks ? navigator.locks : undefined)
@@ -50,14 +51,7 @@ describe('a named widget claims its browser tab id', () => {
     expect(BrowserTabId.safeParse(id).success).toBe(true)
     expect(persist).toBe(saved === 'the id')
     const expected = {'the id': id, 'the stored id': stored, nothing: undefined}[saved]
-    expect(storage.values.get('conciv-tab-id:docs')).toBe(expected)
+    expect(storage?.values.get('conciv-tab-id:docs')).toBe(expected)
     if (saved === 'the stored id') expect(id).toBe(stored)
-  })
-
-  it('no storage gives a fresh id that is not persisted', async () => {
-    const held = new AbortController()
-    const unstored = await claim(undefined, held.signal, navigator.locks)
-    expect(unstored).toEqual({tab: expect.stringMatching(/^tab_[a-f0-9-]{36}$/u), persist: false})
-    held.abort()
   })
 })
