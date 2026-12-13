@@ -1666,19 +1666,19 @@ Totals: story 4, DELETE-DUP 2. File is deleted (its last behaviours move into th
 
 ### packages/ui-kit-tap/src/rich-text-field.stories.tsx (11 plays)
 
-| test                               | destination | target                                              | merge-id | why                                                                                                        |
-| ---------------------------------- | ----------- | --------------------------------------------------- | -------- | ---------------------------------------------------------------------------------------------------------- |
-| :68 Empty                          | story       | stays                                               | -        | placeholder state                                                                                          |
-| :77 TypingAndSubmit                | story       | stays                                               | -        | type, selection, Enter submits and clears                                                                  |
-| :93 ShiftEnterMultiline            | story       | stays                                               | -        | Shift+Enter line break                                                                                     |
-| :107 Disabled                      | story       | stays                                               | -        | disabled state ignores input                                                                               |
-| :122 PasteLowersToPlainText        | story       | stays                                               | -        | paste lowers html to text; needs real clipboard events                                                     |
-| :137 PasteFilesConsumedByHook      | story       | stays                                               | -        | file paste goes to the hook                                                                                |
-| :151 UndoRedoTyping                | story       | stays                                               | -        | undo/redo of typing                                                                                        |
-| :166 ExternalReplacementResetsUndo | story       | merge with rich-text-field-triggers.stories.tsx:480 | TAP-3    | same rule (undo never reverts an external write); 480 adds the chip                                        |
-| :184 HandleInsertAppendClear       | story       | stays                                               | -        | handle API; carries a 600 ms sleep (settleHistoryGroup) to replace                                         |
-| :206 CompositionGuardedSubmit      | story       | stays                                               | -        | IME composition never submits                                                                              |
-| :224 CapAndInternalScroll          | story       | stays, rewrite                                      | -        | title promises a height cap and scroll but asserts only text; assert the last line is visible after typing |
+| test                                                    | destination | target                                              | merge-id | why                                                                                                        |
+| ------------------------------------------------------- | ----------- | --------------------------------------------------- | -------- | ---------------------------------------------------------------------------------------------------------- |
+| :68 Empty                                               | story       | stays                                               | -        | placeholder state                                                                                          |
+| :77 TypingAndSubmit                                     | story       | stays                                               | -        | type, selection, Enter submits and clears                                                                  |
+| :93 ShiftEnterMultiline                                 | story       | stays                                               | -        | Shift+Enter line break                                                                                     |
+| :107 Disabled                                           | story       | stays                                               | -        | disabled state ignores input                                                                               |
+| :122 PasteLowersToPlainText                             | story       | stays                                               | -        | paste lowers html to text; needs real clipboard events                                                     |
+| :137 PasteFilesConsumedByHook                           | story       | stays                                               | -        | file paste goes to the hook                                                                                |
+| :151 UndoRedoTyping                                     | story       | stays                                               | -        | undo/redo of typing                                                                                        |
+| :166 UndoAfterExternalReplacementRemovesOnlyLaterTyping | story       | merge with rich-text-field-triggers.stories.tsx:480 | TAP-3    | same rule (undo never reverts an external write); 480 adds the chip                                        |
+| :184 HandleInsertAppendClear                            | story       | stays                                               | -        | handle API; carries a 600 ms sleep (settleHistoryGroup) to replace                                         |
+| :206 CompositionGuardedSubmit                           | story       | stays                                               | -        | IME composition never submits                                                                              |
+| :224 CapAndInternalScroll                               | story       | stays, rewrite                                      | -        | title promises a height cap and scroll but asserts only text; assert the last line is visible after typing |
 
 Totals: story 11 (1 merged). File grows by the TAP-1 play.
 
@@ -1869,7 +1869,7 @@ Totals: story 3.
 ## Cross-file duplicates (small kits)
 
 - ui-kit-tap.browser.test.tsx:120 and :130 <-> rich-text-field-triggers.stories.tsx:480 ExternalReplaceFlattensChips (same steps, same values).
-- rich-text-field.stories.tsx:166 ExternalReplacementResetsUndo <-> rich-text-field-triggers.stories.tsx:480 (undo never reverts an external write).
+- rich-text-field.stories.tsx:166 UndoAfterExternalReplacementRemovesOnlyLaterTyping <-> rich-text-field-triggers.stories.tsx:480 (undo never reverts an external write).
 - rich-text-field-triggers.stories.tsx:310 <-> :747 (wrap), :402 <-> :463 (atomic backspace), :710 <-> :730 (scroll into view).
 - mention-field.stories.tsx:78 <-> :129 (same mention commit and sent segments).
 - solid-streamdown.browser.test.tsx:199 <-> streamdown.stories.tsx:361 LocalFileLinks (play is a subset).

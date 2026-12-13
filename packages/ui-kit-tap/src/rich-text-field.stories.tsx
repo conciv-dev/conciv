@@ -163,7 +163,7 @@ export const UndoRedoTyping: Story = {
   },
 }
 
-export const ExternalReplacementResetsUndo: Story = {
+export const UndoAfterExternalReplacementRemovesOnlyLaterTyping: Story = {
   play: async ({canvasElement}) => {
     const canvas = within(canvasElement)
     const editor = await waitFor(() => textbox(canvas))
@@ -174,9 +174,12 @@ export const ExternalReplacementResetsUndo: Story = {
     await userEvent.click(canvas.getByRole('button', {name: 'Replace value'}))
     await waitFor(() => expect(valueOutput(canvas)).toHaveTextContent('"replaced text"'))
     await expect(within(editor).getByText('replaced text')).toBeVisible()
-    await userEvent.click(editor)
+    await userEvent.click(canvas.getByRole('button', {name: 'Focus end'}))
+    await waitFor(() => expect(editor).toHaveFocus())
+    await userEvent.keyboard(' later')
+    await waitFor(() => expect(valueOutput(canvas).textContent).toBe('"replaced text later"'))
     await userEvent.keyboard(`{${modifier}>}z{/${modifier}}`)
-    await expect(valueOutput(canvas)).toHaveTextContent('"replaced text"')
+    await waitFor(() => expect(valueOutput(canvas).textContent).toBe('"replaced text"'))
     await expect(valueOutput(canvas)).not.toHaveTextContent('draft before replace')
   },
 }

@@ -3,7 +3,7 @@ import {Editor, type CommandProps} from '@tiptap/core'
 import {focusEditor} from './focus-editor.js'
 import type {EditorView} from '@tiptap/pm/view'
 import {UndoRedo} from '@tiptap/extensions'
-import {EditorState, Selection, TextSelection} from '@tiptap/pm/state'
+import {Selection, TextSelection, type EditorState} from '@tiptap/pm/state'
 import {Slice, type Schema} from '@tiptap/pm/model'
 import {ScrollArea} from '@conciv/ui-kit-system'
 import {useEditorAgent} from './machines/editor/editor.agent.js'
@@ -111,15 +111,13 @@ function externalValueCommand(next: string) {
     const from = offsetToPosition(state.doc, prefix)
     const to = offsetToPosition(state.doc, current.length - suffix)
     tr.replace(from, to, plainTextSlice(state.schema, next.slice(prefix, next.length - suffix)))
-    if (current === '') tr.setSelection(Selection.atEnd(tr.doc))
+    tr.setSelection(Selection.near(tr.doc.resolve(tr.mapping.map(to, 1))))
     return true
   }
 }
 
 function applyExternalValue(editor: Editor, value: string): void {
-  editor.chain().command(externalValueCommand(value)).run()
-  const {doc, selection, plugins} = editor.state
-  editor.view.updateState(EditorState.create({doc, selection, plugins}))
+  editor.chain().setMeta('addToHistory', false).command(externalValueCommand(value)).run()
 }
 
 function openingSelectionCommand(selection: RichTextFieldSelection | undefined) {
