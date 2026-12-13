@@ -247,6 +247,7 @@ catalog:
   storybook: '^10.6.5'
   storybook-solidjs-vite: '^10.7.4'
   string-width: '^8.3.0'
+  tailwind-merge: '^3.7.3'
   tailwindcss: '^4.3.3'
   tsdown: 0.23.7
   tsnapi: '^1.6.1'

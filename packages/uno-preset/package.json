@@ -36,6 +36,11 @@
       "import": "./dist/media.js",
       "default": "./dist/media.js"
     },
+    "./merge": {
+      "types": "./src/merge.ts",
+      "import": "./dist/merge.js",
+      "default": "./dist/merge.js"
+    },
     "./build-shadow-css": {
       "types": "./src/build-shadow-css.ts",
       "import": "./dist/build-shadow-css.js",
@@ -54,6 +59,7 @@
   "devDependencies": {
     "@internal/tsconfig": "workspace:*",
     "@types/node": "catalog:",
+    "tailwind-merge": "catalog:",
     "tsdown": "catalog:",
     "typescript": "catalog:",
     "unocss": "catalog:",
