@@ -38,7 +38,7 @@ export type Platform = {
   logRedact?: boolean
   widget: Deferred.Deferred<WidgetApi>
   timings?: ConcivTimings
-  draftStore?: (writable: () => boolean) => DraftStore | undefined
+  drafts?: 'browser' | {readonly kind: 'given'; readonly store: DraftStore}
 }
 
 export const {use: usePlatform, provider: PlatformProvider} = createSimpleContext({

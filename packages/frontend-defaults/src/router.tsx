@@ -5,16 +5,18 @@ import {once, uniq} from 'es-toolkit'
 import {z} from 'zod'
 import type {RouterHistory} from '@tanstack/solid-router'
 import type {IconName} from '@conciv/frontend-plugin-api'
-import {QueryClient, QueryClientProvider, setupEngineReachability} from '@conciv/client'
+import {QueryClient, QueryClientProvider} from '@conciv/client'
 import {MIN_DELAY} from '@conciv/types/min-delay'
-import {createRoot, getOwner, onCleanup, runWithOwner, untrack, type JSX, createMemo, onMount} from 'solid-js'
+import {onCleanup, untrack, type JSX, createMemo, onMount} from 'solid-js'
 import type {EngineConnection, EngineTrust, EngineClient, TrustListener} from '@conciv/client'
 import {routeTree} from './routeTree.gen'
 import {quickSearchSchema} from './lib/quick-search-schemas.js'
 import {makeAppData, type AppData} from './data/app-data.js'
+import type {DraftStore} from './runtime/persistence/drafts.js'
 import type {ConcivSettings} from './data/settings.js'
 import {PendingPane} from './shell/pending.js'
-import {becameTrusted, engineLock, engineLocked, engineLoginQueryOptions, type EngineLogin} from './app/engine-login.js'
+import {becameTrusted, engineLock, engineLoginQueryOptions, type EngineLogin} from './app/engine-login.js'
+import {useEngine} from './app/engine-provider.js'
 import type {ConcivTimings, Platform} from './app/platform.js'
 import type {ComposedPlugin} from './runtime/plugin/root.js'
 import {withShellBuiltins, type BuiltinPlugins} from './runtime/plugin/builtins.js'
@@ -104,17 +106,10 @@ export type ConcivRouterConfig = {
   connectionGeneration?: () => number
   bindActiveSession?: (read: () => string | null) => void
   login?: EngineLogin
+  drafts: DraftStore | null
 }
 
 type TrustHandlers = {rerunRefused: () => void; trusted: () => void; revoked: () => void}
-
-type EngineWiring = {dispose: () => void; locked: () => boolean; watch: (handlers: TrustHandlers) => void}
-
-function holdEngine(connection: EngineConnection | undefined): EngineTrust | undefined {
-  if (connection === undefined) return undefined
-  onCleanup(setupEngineReachability(connection))
-  return connection.trust
-}
 
 function watchTrust(trust: EngineTrust | undefined, handlers: TrustHandlers): void {
   if (trust === undefined) return
@@ -132,6 +127,10 @@ function watchTrust(trust: EngineTrust | undefined, handlers: TrustHandlers): vo
   )
 }
 
+function watchEngineTrust(trust: () => EngineTrust | undefined, handlers: TrustHandlers) {
+  return createMemo(() => watchTrust(trust(), handlers))
+}
+
 function createPluginPanels(): ConcivRouterContext['pluginPanels'] {
   const bound: {lookup?: PanelKeyLookup} = {}
 
@@ -147,21 +146,6 @@ function createPluginPanels(): ConcivRouterContext['pluginPanels'] {
   }
 }
 
-function wireEngine(connection: () => EngineConnection | undefined): EngineWiring {
-  return createRoot((dispose) => {
-    const owner = getOwner()
-    const trust = createMemo(() => holdEngine(connection()))
-    return {
-      dispose,
-      locked: () => {
-        const current = untrack(trust)
-        return current !== undefined && engineLocked(current.status())
-      },
-      watch: (handlers) => runWithOwner(owner, () => createMemo(() => watchTrust(trust(), handlers))),
-    }
-  })
-}
-
 export function createConcivRouter(config: ConcivRouterConfig) {
   const log = useLog()
   const timings = config.platform.timings ?? {}
@@ -172,20 +156,10 @@ export function createConcivRouter(config: ConcivRouterConfig) {
     },
   })
   const apiBase = config.apiBase
-  const engine = wireEngine(config.connection)
-  const lockedOut = (): boolean => engine.locked()
-  const data = makeAppData(
-    config.rpc,
-    queryClient,
-    config.platform.draftStore?.(() => !lockedOut()) ?? null,
-    lockedOut,
-    apiBase,
-  )
+  const {trust, locked: lockedOut} = useEngine()
+  const data = makeAppData(config.rpc, queryClient, config.drafts, lockedOut, apiBase)
   const connected = config.connected ?? (() => true)
-  const dispose = once(() => {
-    engine.dispose()
-    data.dispose()
-  })
+  const dispose = once(() => data.dispose())
   function ConcivRouterWrap(props: {children: JSX.Element}): JSX.Element {
     onCleanup(dispose)
     return <QueryClientProvider client={queryClient}>{props.children}</QueryClientProvider>
@@ -248,7 +222,7 @@ export function createConcivRouter(config: ConcivRouterConfig) {
         return opened === undefined ? shown : [opened, ...shown]
       }),
     )
-  engine.watch({
+  watchEngineTrust(trust, {
     rerunRefused: () => {
       void queryClient.invalidateQueries({predicate: (query) => query.state.status === 'error'})
       void router.invalidate()

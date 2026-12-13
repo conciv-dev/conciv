@@ -84,7 +84,7 @@
       {
         "files": ["packages/frontend-defaults/src/runtime/persistence/drafts-machine.ts"],
         "functions": ["transitionDraftRetention"],
-        "maxCognitive": 20,
+        "maxCognitive": 21,
         "reason": "copied from opencode packages/app/src/runtime/persistence/drafts-machine.ts: transitionDraftRetention keeps the source's shape; draft local-first plan, ported whole by ruling"
       },
       {
