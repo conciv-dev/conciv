@@ -67,9 +67,8 @@ describe('untrusted socket', () => {
     expect(renewed).not.toBe(code)
     expect((await listedTabs({tab: aboutRow?.tab}))[0]?.authorize).toContain(magicLinkUrl(about.href, renewed))
 
-    const {token: browserToken} = z
-      .object({token: z.string()})
-      .parse(await browser.rpc.auth.exchange({code: await engine.loginCode()}))
+    expect(await browser.rpc.auth.exchange({code})).toEqual({refused: 'mismatch'})
+    const {token: browserToken} = z.object({token: z.string()}).parse(await browser.rpc.auth.exchange({code: renewed}))
     expect(await listedTabs({})).toEqual([])
     const another = untrusted(engine, {href: 'http://localhost:5173/contact', title: 'Contact'})
     await expect(another.rpc.sessions.list({})).rejects.toThrow('this connection is not trusted')

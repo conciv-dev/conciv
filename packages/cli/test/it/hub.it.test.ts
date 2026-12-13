@@ -150,12 +150,15 @@ describe('the hub', () => {
         expect.objectContaining({tab, state: 'visible'}),
         expect.objectContaining({
           ...unauthorized,
-          authorize: expect.stringContaining('open this link in a new browser tab'),
+          authorize: expect.stringMatching(
+            /open this link in a new browser tab, which signs this page in too, then call list_tabs again: http:\/\/localhost:5173\/pricing#conciv_otp=\d{6}$/,
+          ),
         }),
       ],
       unreachable: [],
     })
     const toolsTabs = await cli(['tools', 'tabs'], {engine})
+    expect(toolsTabs.stdout).not.toContain('conciv_otp')
     expect(JSON.parse(toolsTabs.stdout)).toEqual({
       ok: true,
       data: {

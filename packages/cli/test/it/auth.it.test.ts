@@ -29,7 +29,8 @@ describe('auth', () => {
     })
 
     const client = makeRpcClient(engine.address.apiBase)
-    const exchanged = z.object({token: z.string()}).parse(await client.auth.exchange({code: await engine.loginCode()}))
+    const exchanged = z.object({token: z.string()}).parse(await client.auth.exchange({code: code ?? ''}))
+    expect(await client.auth.exchange({code: code ?? ''})).toEqual({refused: 'expired'})
     expect(await client.auth.exchange({code: await engine.loginCode()})).toEqual({token: expect.any(String)})
     await expect(
       makeRpcClient(engine.address.apiBase, {token: exchanged.token}).auth.issueCode(),
