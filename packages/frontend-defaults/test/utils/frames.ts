@@ -53,19 +53,21 @@ export async function recordSettling(
   timing: Settling,
 ): Promise<Frame[]> {
   const ended = {at: Number.POSITIVE_INFINITY}
-  const started = performance.now()
   const frames: Frame[] = []
   const settled = new Promise<Frame[]>((resolve) => {
     const read = (now: number) => {
       frames.push(capture(names))
       const recent = frames.slice(-timing.stillFrames).map((frame) => JSON.stringify(frame))
       const still = recent.length === timing.stillFrames && new Set(recent).size === 1
-      if ((still && now - ended.at >= timing.settleMs) || now - started >= timing.mostMs) resolve(frames)
+      if ((still && now - ended.at >= timing.settleMs) || now - ended.at >= timing.mostMs) resolve(frames)
       else requestAnimationFrame(read)
     }
-    read(started)
+    read(performance.now())
   })
-  await action()
-  ended.at = performance.now()
+  try {
+    await action()
+  } finally {
+    ended.at = performance.now()
+  }
   return settled
 }
