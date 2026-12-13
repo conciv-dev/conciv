@@ -40,7 +40,7 @@ export type DraftQueue = {tail: Promise<void>; pushed: RowContent | undefined; h
 type DraftQueueDeps = {
   store: DraftStore | null
   rpc: EngineClient
-  readDeadlineMs: number
+  callDeadlineMs: number
   locked: Accessor<boolean>
   deleted: (sessionId: string) => boolean
   log: Log
@@ -286,21 +286,27 @@ type LoadedDraft = {draft: Draft; save: boolean}
 
 const ENGINE_READ_FAILED = 'failed'
 
-function readEngineRow(input: {sessionId: string; deps: DraftQueueDeps}): Promise<DraftRow | null | 'failed'> {
-  const {sessionId, deps} = input
-  const signal = AbortSignal.timeout(deps.readDeadlineMs)
+function answeredWithin<T>(deadlineMs: number, call: (signal: AbortSignal) => Promise<T>): Promise<T> {
+  const signal = AbortSignal.timeout(deadlineMs)
   const unanswered = new Promise<never>((_, reject) =>
     signal.addEventListener('abort', () => reject(signal.reason), {once: true}),
   )
-  return Promise.race([deps.rpc.drafts.get({sessionId}, {signal}), unanswered]).catch((error: unknown) => {
-    deps.log.error({
-      message: 'could not read the saved draft, the draft starts empty',
-      action: 'drafts',
-      sessionId,
-      error,
-    })
-    return ENGINE_READ_FAILED
-  })
+  return Promise.race([call(signal), unanswered])
+}
+
+function readEngineRow(input: {sessionId: string; deps: DraftQueueDeps}): Promise<DraftRow | null | 'failed'> {
+  const {sessionId, deps} = input
+  return answeredWithin(deps.callDeadlineMs, (signal) => deps.rpc.drafts.get({sessionId}, {signal})).catch(
+    (error: unknown) => {
+      deps.log.error({
+        message: 'could not read the saved draft, the draft starts empty',
+        action: 'drafts',
+        sessionId,
+        error,
+      })
+      return ENGINE_READ_FAILED
+    },
+  )
 }
 
 async function readLocal(drafts: DraftStore, sessionId: string): Promise<LoadedDraft | null> {
@@ -365,7 +371,8 @@ export function createSessionDraft(input: {sessionId: string; queue: DraftQueue;
       await encodeAttachments(draft.attachments.filter((attachment) => attachment.file)),
     )
     if (sameRowContent(content, queue.pushed)) return true
-    return deps.rpc.drafts.set({...content, sessionId, updatedAt: Date.now()}).then(
+    const row = {...content, sessionId, updatedAt: Date.now()}
+    return answeredWithin(deps.callDeadlineMs, (signal) => deps.rpc.drafts.set(row, {signal})).then(
       () => {
         queue.pushed = content
         return true

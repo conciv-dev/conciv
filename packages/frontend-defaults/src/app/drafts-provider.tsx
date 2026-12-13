@@ -51,7 +51,7 @@ export const {use: useDrafts, provider: DraftsProvider} = createSimpleContext({
     const log = useLog()
     const sessions = useSessions()
     const {client: rpc, locked, trust} = useEngine()
-    const readDeadlineMs =
+    const callDeadlineMs =
       usePlatform().timings?.engine?.callDeadlineMs ?? defaultEngineConnectionTimings.callDeadlineMs
     const owner = getOwner()
     const queues = new Map<string, DraftQueue>()
@@ -72,7 +72,7 @@ export const {use: useDrafts, provider: DraftsProvider} = createSimpleContext({
       queues.set(sessionId, queue)
       return queue
     }
-    const deps = {store, rpc, readDeadlineMs, locked, deleted: sessions.deleted, log, enqueue}
+    const deps = {store, rpc, callDeadlineMs, locked, deleted: sessions.deleted, log, enqueue}
     const openDraft = (sessionId: string): OpenDraft =>
       createRoot(
         (dispose) => ({...createSessionDraft({sessionId, queue: readQueue(sessionId), deps}), dispose, pins: 0}),
