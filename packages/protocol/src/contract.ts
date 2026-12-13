@@ -242,6 +242,38 @@ export const SocketPageSchema = z.object({
 
 export type SocketPage = z.infer<typeof SocketPageSchema>
 
+export const TabRowSchema = z.discriminatedUnion('state', [
+  z.object({
+    tab: BrowserTabId,
+    project: z.string().optional(),
+    branch: z.string().optional(),
+    root: z.string(),
+    href: z.string(),
+    pageTitle: z.string(),
+    state: z.literal('unauthorized'),
+    authorize: z.string(),
+  }),
+  z.object({
+    tab: BrowserTabId,
+    project: z.string().optional(),
+    branch: z.string().optional(),
+    root: z.string(),
+    href: z.string(),
+    pageTitle: z.string(),
+    state: z.enum(['visible', 'hidden', 'closed']),
+    session: z.object({
+      id: SessionId,
+      title: z.string(),
+      running: z.boolean(),
+      harness: z.string(),
+      lastActive: z.string(),
+    }),
+    instructions: z.string().optional(),
+  }),
+])
+
+export type TabRow = z.infer<typeof TabRowSchema>
+
 export const SocketTrustFrameSchema = z.object({
   type: z.literal(SOCKET_TRUST_FRAME),
   token: z.string().max(ENGINE_TOKEN_MAX_LENGTH),

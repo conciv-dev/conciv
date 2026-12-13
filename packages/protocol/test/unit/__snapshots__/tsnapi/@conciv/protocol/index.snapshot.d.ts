@@ -95,6 +95,8 @@ export { SocketTrustFrame }
 export { SocketTrustFrameSchema }
 export { SourceLoc }
 export { SourceLocSchema }
+export { TabRow }
+export { TabRowSchema }
 export { ToolCommandSignature }
 export { ToolCommandSignatureSchema }
 export { toolValueReply }

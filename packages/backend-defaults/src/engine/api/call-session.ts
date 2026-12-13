@@ -12,6 +12,7 @@ import {
   toolValueReply,
   type CodeExecuteResult,
   type CodeReply,
+  type TabRow,
 } from '@conciv/protocol'
 import type {HarnessSessionId, SessionId} from '@conciv/types/chat-types'
 import type {BrowserTabId} from '@conciv/protocol/schema/browser-tab'
@@ -41,7 +42,6 @@ import {
 } from '../../code-mode-job.js'
 import type {callTrace, CallEnd} from './call-trace.js'
 import {runOutsideCall, type OutsideCalls} from '../runtime/outside-calls.js'
-import type {TabRow} from './tab-rows.js'
 
 export type CallDeps = {
   codeRunner: (

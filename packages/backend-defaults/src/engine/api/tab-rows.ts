@@ -1,5 +1,5 @@
 import * as Tab from '@conciv/backend-app-api/core/tab'
-import type {Project, SocketPage} from '@conciv/protocol'
+import type {Project, SocketPage, TabRow} from '@conciv/protocol'
 import type {BrowserTab, BrowserTabId} from '@conciv/protocol/schema/browser-tab'
 import type {SessionId} from '@conciv/types/chat-types'
 import {aiErrors} from '@conciv/errors'
@@ -15,20 +15,6 @@ export type TabRowDeps = {
   pluginHost: PluginHost
   unauthorized: () => SocketPage[]
 }
-
-type ProjectFields = {tab: BrowserTabId; project?: string; branch?: string; root: string}
-
-type UnauthorizedRow = ProjectFields & {href: string; pageTitle: string; state: 'unauthorized'; authorize: string}
-
-type BrowserTabRow = ProjectFields & {
-  href: string
-  pageTitle: string
-  state: 'visible' | 'hidden' | 'closed'
-  session: {id: SessionId; title: string; running: boolean; harness: string; lastActive: string}
-  instructions?: string
-}
-
-export type TabRow = UnauthorizedRow | BrowserTabRow
 
 export async function readTabRows(
   deps: TabRowDeps,
@@ -60,7 +46,7 @@ export async function readTabRows(
   ]
 }
 
-function projectFields(project: Project, tab: BrowserTabId): ProjectFields {
+function projectFields(project: Project, tab: BrowserTabId): Pick<TabRow, 'tab' | 'project' | 'branch' | 'root'> {
   return {
     tab,
     ...(project.name === null ? {} : {project: project.name}),
@@ -69,7 +55,7 @@ function projectFields(project: Project, tab: BrowserTabId): ProjectFields {
   }
 }
 
-function unauthorizedRow(project: Project, page: SocketPage): UnauthorizedRow {
+function unauthorizedRow(project: Project, page: SocketPage): Extract<TabRow, {state: 'unauthorized'}> {
   return {
     ...projectFields(project, page.tab),
     href: page.href,
@@ -83,7 +69,7 @@ async function sessionRow(
   deps: TabRowDeps,
   project: Project,
   row: {sessionId: SessionId; open: boolean; tab: BrowserTab},
-): Promise<BrowserTabRow[]> {
+): Promise<Extract<TabRow, {state: 'visible' | 'hidden' | 'closed'}>[]> {
   const meta = await rpcSessionMeta(deps.chat, row.sessionId)
   if (meta === null || meta.hidden) return []
   return [

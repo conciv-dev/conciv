@@ -49,6 +49,7 @@ export var SOCKET_TRUST_FRAME /* const */
 export var SocketPageSchema /* const */
 export var SocketTrustFrameSchema /* const */
 export var SourceLocSchema /* const */
+export var TabRowSchema /* const */
 export var ToolCommandSignatureSchema /* const */
 export var WherePositionSchema /* const */
 // #endregion

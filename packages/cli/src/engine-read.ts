@@ -3,7 +3,8 @@ import {checkEngines, type EngineRow} from '@conciv/home'
 import {z} from 'zod'
 import {createMCPClient, type MCPClient} from '@tanstack/ai-mcp'
 import type {BrowserTabId} from '@conciv/protocol/schema/browser-tab'
-import {SessionId} from '@conciv/types/chat-types'
+import type {SessionId} from '@conciv/types/chat-types'
+import {TabRowSchema, type TabRow} from '@conciv/protocol'
 import {causeFrom, cliErrors} from '@conciv/errors'
 
 export const ENGINE_READ_MS = 2_000
@@ -12,7 +13,7 @@ export const PROBE_MS = 300
 
 const LOOPBACK_HOSTS: readonly string[] = ['127.0.0.1', '[::1]', 'localhost']
 
-const TabsAnswerSchema = z.object({structuredContent: z.object({tabs: z.array(z.unknown())})})
+const TabsAnswerSchema = z.object({structuredContent: z.object({tabs: z.array(TabRowSchema)})})
 
 const AnswerTextSchema = z.object({content: z.array(z.unknown())})
 
@@ -28,7 +29,7 @@ export type TabAsk<Row = EngineRow> = {row: Row; answer: TabOpen | null; failure
 
 type Unreachable = {root: string; error: string}
 
-export type TabsListing = {tabs: unknown[]; unreachable: Unreachable[]}
+export type TabsListing = {tabs: TabRow[]; unreachable: Unreachable[]}
 
 export function askAgain(home: string, silent: Silent): Promise<Checked> {
   return checkEngines(home, {timeoutMs: ENGINE_READ_MS, roots: silent.map((entry) => entry.root)})
@@ -58,23 +59,17 @@ async function askTab(row: EngineRow, tab: BrowserTabId, timeoutMs: number): Pro
   const listing = await engineTabs(row, {tab}, timeoutMs)
   const [unreached] = listing.unreachable
   if (unreached !== undefined) return {row, answer: null, failure: unreached.error}
-  const rows = z
-    .array(
-      z
-        .object({
-          state: z.string(),
-          session: z.object({id: SessionId}).optional(),
-          instructions: z.string().optional(),
-        })
-        .transform((listed): TabOpen => ({
-          open: listed.state === 'visible' || listed.state === 'hidden',
-          sessionId: listed.session?.id ?? null,
-          instructions: listed.instructions ?? null,
-        })),
-    )
-    .safeParse(listing.tabs)
-  if (!rows.success) return {row, answer: null, failure: rows.error}
-  return {row, answer: rows.data[0] ?? {open: false, sessionId: null, instructions: null}, failure: null}
+  const [listed] = listing.tabs
+  if (listed === undefined) return {row, answer: {open: false, sessionId: null, instructions: null}, failure: null}
+  return {
+    row,
+    answer: {
+      open: listed.state === 'visible' || listed.state === 'hidden',
+      sessionId: 'session' in listed ? listed.session.id : null,
+      instructions: 'instructions' in listed ? (listed.instructions ?? null) : null,
+    },
+    failure: null,
+  }
 }
 
 export function askTabs(rows: EngineRow[], tab: BrowserTabId, timeoutMs: number): Promise<TabAsk[]> {
@@ -139,7 +134,7 @@ function fetchUntil(signal: AbortSignal): typeof fetch {
     fetch(input, {...init, signal: AbortSignal.any(init?.signal ? [signal, init.signal] : [signal])})
 }
 
-export function readTabsAnswer(answer: unknown): {tabs: unknown[]; failure: null} | {tabs: null; failure: string} {
+export function readTabsAnswer(answer: unknown): {tabs: TabRow[]; failure: null} | {tabs: null; failure: string} {
   const tabs = TabsAnswerSchema.safeParse(answer)
   return tabs.success
     ? {tabs: tabs.data.structuredContent.tabs, failure: null}
