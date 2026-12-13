@@ -60,13 +60,12 @@ export function mountRender<P extends object>(mount: Mount<P>): (props: P) => JS
     const log = useLog()
     onMount(() => {
       const unmount = mount(element, {current, subscribe})
-      onCleanup(() => {
-        try {
-          unmount()
-        } catch (error) {
-          log.error({message: 'a plugin mount failed to clean up', action: 'plugin', error})
-        }
-      })
+      onCleanup(
+        () =>
+          void Promise.try(unmount).catch((error: unknown) =>
+            log.error({message: 'a plugin mount failed to clean up', action: 'plugin', error}),
+          ),
+      )
     })
     return element
   }

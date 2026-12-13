@@ -30,6 +30,9 @@ function followIndexChanges(input: EngineSessionsInput): void {
     enabled: input.engine() !== undefined,
     networkMode: 'always',
     retry: false,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+    gcTime: 0,
   }))
   createKeyed(
     () => changes.error,
