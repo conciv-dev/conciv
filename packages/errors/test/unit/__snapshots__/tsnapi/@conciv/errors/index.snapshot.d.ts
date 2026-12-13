@@ -517,12 +517,13 @@ export declare const aiErrors: import("evlog").ErrorCatalog<"ai", {
   };
   readonly TAB_NOT_AUTHORIZED: {
     readonly status: 403;
-    readonly message: ({ tab, href }: {
+    readonly message: ({ tab, href, signInLink }: {
       tab: string;
       href: string;
+      signInLink?: string;
     }) => string;
     readonly why: "The page runs the conciv widget but has not paired with its dev server: the widget waits for the code the dev server printed.";
-    readonly fix: "ask the user to enter, in that page, the 6-digit code printed in the terminal running the dev server, or to open the Link line printed there; then call list_tabs again";
+    readonly fix: string;
   };
   readonly TAB_NOT_YOURS: {
     readonly status: 403;
