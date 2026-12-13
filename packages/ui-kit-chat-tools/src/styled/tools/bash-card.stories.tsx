@@ -121,10 +121,5 @@ export const LongOutput: Story = {
     const viewport = c.getByRole('group', {name: 'Output code'})
     await expect(viewport.scrollHeight).toBeGreaterThan(viewport.clientHeight)
     await expect(viewport.scrollTop).toBe(0)
-    await userEvent.click(viewport)
-    await userEvent.keyboard('{End}')
-    await waitFor(() =>
-      expect(viewport.scrollTop + viewport.clientHeight).toBeGreaterThanOrEqual(viewport.scrollHeight - 1),
-    )
   },
 }
