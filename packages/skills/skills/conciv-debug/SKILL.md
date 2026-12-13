@@ -49,10 +49,8 @@ running engine, or the engine rejects the origin.
   (`devOrigins`, `packages/unplugin/src/core/vite.ts:158-161`); there is no config option for it. A page
   served from any other host (a tunnel, a container hostname) fails CORS in the browser console before
   the widget renders a chat: open the app on a loopback URL or a URL the dev server prints.
-- **Manual mount pointed at the wrong `apiBase`.** `createConciv({apiBase})` sets the first engine;
-  `rpc(EngineDefinition).rebind({apiBase})` moves a mounted widget to another one. A rebind sent while the widget
-  mounts waits for it; one sent before `mount()` or after `unmount()` rejects `widget.NOT_MOUNTED`, and
-  one sent to a widget in servers mode rejects `widget.NO_ENGINE_TO_REBIND` (`packages/app/src/mount.ts:102-117`).
+- **Manual mount pointed at the wrong `apiBase`.** `createConciv({apiBase})` sets the engine for the widget's life;
+  to move to another engine, unmount it and mount a new one with the other `apiBase`.
 
 ## Failure scenario 3: a tool call waits on a card, or is refused
 

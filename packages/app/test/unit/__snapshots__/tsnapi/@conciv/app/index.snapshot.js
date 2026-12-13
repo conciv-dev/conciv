@@ -7,6 +7,5 @@ export function mountConciv(_) {}
 // #endregion
 
 // #region Variables
-export var EngineDefinition
 export var PanelDefinition
 // #endregion

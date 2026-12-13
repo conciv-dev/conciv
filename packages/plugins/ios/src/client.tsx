@@ -91,8 +91,7 @@ function warnOnFailure<A>(step: Effect.Effect<A, Error>): Effect.Effect<void> {
 
 function followSignal(rpc: WidgetRpc, signal: IosBridgeMachine.NativeSignal) {
   if (signal.type === 'open') return widgetCommand('open', () => rpc('panel').open())
-  if (signal.type === 'close') return widgetCommand('close', () => rpc('panel').close())
-  return widgetCommand('rebind', () => rpc('engine').rebind({apiBase: signal.apiBase}))
+  return widgetCommand('close', () => rpc('panel').close())
 }
 
 function IncompatibleBridgeAlert(props: {view: BridgeView}): JSX.Element {
@@ -118,7 +117,6 @@ const startNativeService = Effect.fn('ios.native.start')(function* (rpc: WidgetR
   const client = yield* IosBridge.makeNativeClient({
     transport,
     clientId: `native-${crypto.randomUUID()}`,
-    apiBase: window.location.origin,
   })
   const run = yield* FiberSet.makeRuntime<never, unknown, unknown>()
   const runPromise = yield* FiberSet.makeRuntimePromise<never, unknown, unknown>()

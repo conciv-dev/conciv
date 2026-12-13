@@ -47,7 +47,6 @@ function settleOutcome(outcome: IosBridgeMachine.PickOutcome): Effect.Effect<Gra
 export const makeNativeClient = Effect.fn('ios.bridge.makeClient')(function* (options: {
   readonly transport: NativeTransport
   readonly clientId: string
-  readonly apiBase: string
 }) {
   const state = yield* SubscriptionRef.make(IosBridgeMachine.createNativeState(options))
   const signals = yield* PubSub.unbounded<IosBridgeMachine.NativeSignal>()

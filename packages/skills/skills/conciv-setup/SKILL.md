@@ -127,11 +127,10 @@ the Next.js component host does (`e2e/nextjs-component/app/conciv-widget-client.
 `createConciv(init)` returns a handle: `mount(el)`, `unmount()` and `rpc(ref)`
 (`packages/app/src/mount.ts:34-38`, `packages/app/src/mount.ts:70-137`). `mount` does nothing while a
 widget is mounted or mounting, and a failed mount tears down and rejects with `widget.MOUNT_FAILED`.
-`rpc(PanelDefinition)` (`PanelDefinition` and `EngineDefinition` are exported from `@conciv/app`) gives `open()`, `close()` and
-`toggle()`; `rpc(EngineDefinition)` gives `rebind({apiBase})`. Every call goes to this handle's own widget and
+`rpc(PanelDefinition)` (`PanelDefinition` is exported from `@conciv/app`) gives `open()`, `close()` and
+`toggle()`. Every call goes to this handle's own widget and
 returns a promise: before `mount()` it rejects `widget.NOT_MOUNTED`, while the widget mounts it waits
-until the widget is ready, and a call waiting or running at `unmount()` rejects `widget.UNMOUNTED`. A
-widget bound to no engine (servers mode) rejects `rebind` with `widget.NO_ENGINE_TO_REBIND`. `ConcivInit`
+until the widget is ready, and a call waiting or running at `unmount()` rejects `widget.UNMOUNTED`. `ConcivInit`
 is `packages/app/src/mount.ts:21-32`.
 
 `mountConciv({plugins?, logRedact?, loginCode?})` is the one-shot form: it appends a `[data-conciv-script-root]` div to

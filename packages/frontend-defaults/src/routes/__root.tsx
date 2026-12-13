@@ -18,7 +18,7 @@ import {Show, createEffect, createMemo, createReaction, createSignal, on, onClea
 import {createEventListener, makeEventListener} from '@solid-primitives/event-listener'
 import {Deferred, Effect} from 'effect'
 import {SYSTEM_MOVE} from '@internal/storage-history'
-import type {EngineDefinition, PanelDefinition} from '@conciv/protocol/widget'
+import type {PanelDefinition} from '@conciv/protocol/widget'
 import {CONNECTION_CHANGED_EVENT, DOCK_REVEAL_EVENT, PANEL_TOGGLED_EVENT} from '@conciv/types/event-bus'
 import type {ConcivRouterContext} from '../router.js'
 import {
@@ -454,7 +454,6 @@ function RootChrome(props: {
     },
     toggle: () => (revealDock() || !panelOpen() ? showPanel() : closePanel()),
   }
-  const engine: EngineDefinition = {rebind: ({apiBase}) => context.rebind(apiBase)}
 
   createEffect(() => {
     panelOpen()
@@ -486,7 +485,7 @@ function RootChrome(props: {
       (settings.surface === 'dock' && panelMatch() && !shutterOpen()) || (settings.defaultOpen && closedMatch())
     if (opensOnLoad()) void showPanel(SYSTEM_MOVE)
     makeEventListener(window, 'resize', reportPanelState)
-    Effect.runSync(Deferred.succeed(context.platform.widget, {panel, engine}))
+    Effect.runSync(Deferred.succeed(context.platform.widget, {panel}))
   })
 
   let layerTookEscape = false

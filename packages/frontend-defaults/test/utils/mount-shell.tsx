@@ -1,5 +1,4 @@
 import {render} from '@solidjs/testing-library'
-import {createStore} from 'solid-js/store'
 import {onTestFinished} from 'vitest'
 import {Deferred, Effect} from 'effect'
 import type {WidgetApi} from '@conciv/protocol/widget'
@@ -85,14 +84,8 @@ type MountShellOptions = {
   readonly history?: RouterHistory
   readonly navigation?: {readonly widget: string | undefined; readonly persist?: boolean}
   readonly browserTab?: BrowserTabId
-  readonly rebinds?: readonly FakeEngine[]
-  readonly engineToken?: () => Promise<string>
   readonly drafts?: DraftStore
   readonly loginCode?: string
-}
-
-function noEngineAt(apiBase: string): never {
-  throw new Error(`no fake engine answers at ${apiBase}`)
 }
 
 function shellBinding(options: MountShellOptions, browserTab: BrowserTabId) {
@@ -107,22 +100,8 @@ function shellBinding(options: MountShellOptions, browserTab: BrowserTabId) {
     onTestFinished(browser.dispose)
     return {engine: browser.engine, connect: browser.connect}
   }
-  const bound = options.engine
-  const current: {engine: PlatformEngine} = {
-    engine: {kind: 'bound', apiBase: bound.apiBase, connection: bound.connection},
-  }
-  const [changes, setChanges] = createStore({count: 0})
-  const connect = (apiBase: string, token: string | undefined): void => {
-    const engine = options.rebinds?.find((candidate) => candidate.apiBase === apiBase) ?? noEngineAt(apiBase)
-    const tokenSource = token === undefined ? options.engineToken : undefined
-    current.engine = {kind: 'bound', apiBase, connection: engine.connect({token, tokenSource})}
-    setChanges('count', (count) => count + 1)
-  }
-  const engine = (): PlatformEngine => {
-    void changes.count
-    return current.engine
-  }
-  return {engine, connect}
+  const bound: PlatformEngine = {kind: 'bound', apiBase: options.engine.apiBase, connection: options.engine.connection}
+  return {engine: () => bound, connect: undefined}
 }
 
 function shellNavigation(options: MountShellOptions): Platform['navigation'] {
