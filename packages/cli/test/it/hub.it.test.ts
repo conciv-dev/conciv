@@ -216,7 +216,7 @@ describe('the hub', () => {
     })
   })
 
-  test('a background job an outside agent starts is its own: wait_jobs returns it to that agent alone and never to the chat, even after the widget tab closed, and still answers it after the engine restarts; a spec 2025 agent with no session still gets its answers (nothing can expire while it idles); one browser tab id names the tab across a reload and a session switch, where a page tool with no tabId runs in that tab though its session has two and wait_jobs still finds a job started before the switch, and once the page closes a call is told it closed and list_tabs and conciv tools tabs --closed list it only when asked for it; and a call with no tab is refused once two dev servers run', async ({
+  test('a background job an outside agent starts is its own: wait_jobs returns it to that agent alone and never to the chat, even after the widget tab closed, and still answers it after the engine restarts; a spec 2025 agent with no session still gets its answers (nothing can expire while it idles); one browser tab id names the tab across a reload and a session switch, where a page tool with no tabId runs in that tab though its session has two, as does conciv tools with --tab naming either, and wait_jobs still finds a job started before the switch, and once the page closes a call is told it closed and list_tabs and conciv tools tabs --closed list it only when asked for it; and a call with no tab is refused once two dev servers run', async ({
     createEngine,
     hub,
     rawHub,
@@ -362,6 +362,10 @@ describe('the hub', () => {
       ],
       unreachable: [],
     })
+    const inSecond = await cli(['tools', 'shelf', 'tab', '--tab', SECOND_TAB], {engine})
+    expect(JSON.parse(inSecond.stdout)).toEqual({ok: true, data: {tab: SECOND_TAB}})
+    const inHidden = await cli(['tools', 'shelf', 'tab', '--tab', tab], {engine})
+    expect(JSON.parse(inHidden.stdout)).toEqual({ok: true, data: {tab}})
     expect(readText(await inTab())).toEqual({result: {tab}, logs: []})
     await expect(engine.rpc.call('plant-shelf', 'watered', {plant: 'fern'})).resolves.toEqual({plant: 'fern', told: 1})
     expect(readText(await agent.callTool('wait_jobs', {tab}))).toEqual({

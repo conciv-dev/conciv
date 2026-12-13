@@ -79,7 +79,10 @@ function readGroup(signature: ToolCommandSignature): string {
 }
 
 function callRegistry(signature: ToolCommandSignature, input: Record<string, unknown>, target: CliTarget) {
+  const declared = z.object({properties: z.record(z.string(), z.unknown())}).safeParse(signature.inputSchema)
+  const inTab = target.tab !== null && declared.success && 'tabId' in declared.data.properties
+  const sent = inTab && input.tabId === undefined ? {...input, tabId: target.tab} : input
   return runRpc(target, (rpc) =>
-    rpc.registry.invoke({name: signature.name, input, agentSession: declaredSessionId() ?? undefined}),
+    rpc.registry.invoke({name: signature.name, input: sent, agentSession: declaredSessionId() ?? undefined}),
   )
 }
