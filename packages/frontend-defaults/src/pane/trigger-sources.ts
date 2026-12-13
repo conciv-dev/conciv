@@ -16,10 +16,11 @@ import type {EngineClient} from '@conciv/client'
 import {isCancelledError} from '@conciv/client'
 import type {InferClientOutputs} from '@orpc/client'
 import type {RichTextFieldTriggerItem} from '@conciv/ui-kit-tap'
-import {useAppData, useAppQueryClient} from '../app/context.js'
+import {useAppQueryClient} from '../app/context.js'
 import {usePluginHost, type Item} from '@internal/frontend-app-api/plugin/host'
 import type {ComposerTriggerSources} from './composer-input-adapter.js'
 import {rankSessionTitle} from './session-title-rank.js'
+import {useEngine} from '../app/engine-provider.js'
 
 type PaneCommandProps = {sessionId: string; openModelMenu: () => void}
 
@@ -246,7 +247,7 @@ export function useComposerTriggerSources(props: PaneCommandProps): PaneCommandS
     command.run(command.arguments ? typed.input : undefined)
     return true
   }
-  const appData = useAppData()
+  const {utils} = useEngine()
   const queryClient = useAppQueryClient()
   const search = useSearch({strict: false})
   const openIds = (): string[] => search().panes ?? []
@@ -254,14 +255,14 @@ export function useComposerTriggerSources(props: PaneCommandProps): PaneCommandS
     return query
       ? queryClient
           .fetchQuery({
-            ...appData.utils.sessions.search.queryOptions({
+            ...utils.sessions.search.queryOptions({
               input: {term: query, everywhere: true, limit: SESSION_READ_LIMIT},
             }),
             staleTime: 0,
           })
           .then((page) => page.sessions.map((session) => ({session, local: session.cwd === null})))
       : queryClient
-          .fetchQuery({...appData.utils.sessions.list.queryOptions({input: {limit: SESSION_READ_LIMIT}}), staleTime: 0})
+          .fetchQuery({...utils.sessions.list.queryOptions({input: {limit: SESSION_READ_LIMIT}}), staleTime: 0})
           .then((page) => page.sessions.map((session) => ({session, local: true})))
   }
   const filter = useFilter({sensitivity: 'base'})
@@ -273,7 +274,7 @@ export function useComposerTriggerSources(props: PaneCommandProps): PaneCommandS
   const fileSearch = createAsyncDebouncer(
     (query: string) =>
       queryClient
-        .fetchQuery({...appData.utils.fs.find.queryOptions({input: {query}}), staleTime: 0})
+        .fetchQuery({...utils.fs.find.queryOptions({input: {query}}), staleTime: 0})
         .then((found) => found.data.map(fileEntry)),
     {wait: MENTION_FILE_DEBOUNCE_MS},
   )
@@ -286,7 +287,7 @@ export function useComposerTriggerSources(props: PaneCommandProps): PaneCommandS
       label: 'Commands',
       items: async (query) => {
         const harnessCommands = await queryClient
-          .ensureQueryData(appData.utils.meta.commands.queryOptions({input: {sessionId: props.sessionId}}))
+          .ensureQueryData(utils.meta.commands.queryOptions({input: {sessionId: props.sessionId}}))
           .then((data) => data.commands)
           .catch(() => [])
         const widget = widgetCommands()
@@ -300,10 +301,10 @@ export function useComposerTriggerSources(props: PaneCommandProps): PaneCommandS
       label: 'Context',
       items: async (query) => {
         const [skills, agents, tools, sessions, files] = await Promise.allSettled([
-          queryClient.fetchQuery({...appData.utils.skill.list.queryOptions(), staleTime: 0}),
-          queryClient.fetchQuery({...appData.utils.agent.list.queryOptions(), staleTime: 0}),
+          queryClient.fetchQuery({...utils.skill.list.queryOptions(), staleTime: 0}),
+          queryClient.fetchQuery({...utils.agent.list.queryOptions(), staleTime: 0}),
           queryClient.fetchQuery({
-            ...appData.utils.meta.tools.queryOptions({input: {sessionId: props.sessionId}}),
+            ...utils.meta.tools.queryOptions({input: {sessionId: props.sessionId}}),
             staleTime: 0,
           }),
           sessionCandidates(query),

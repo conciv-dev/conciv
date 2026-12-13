@@ -114,11 +114,11 @@ async function bootLogin(context: LoginRouteContext): Promise<TrustStatus | unde
 }
 
 export async function ensureLoggedIn(input: {
-  context: LoginRouteContext
+  context: {conciv: LoginRouteContext}
   location: {href: string}
   cause: 'preload' | 'enter' | 'stay'
 }): Promise<void> {
-  const status = await bootLogin(input.context)
+  const status = await bootLogin(input.context.conciv)
   if (status === undefined || input.cause !== 'enter' || !engineLocked(status)) return
   throw redirect({state: SYSTEM_MOVE, to: '/login', search: {redirect: input.location.href}})
 }

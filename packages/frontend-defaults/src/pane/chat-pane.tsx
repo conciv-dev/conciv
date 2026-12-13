@@ -53,7 +53,8 @@ import {
   UiAgentOriginMetadataSchema,
 } from '@conciv/types/chat-message-types'
 import {composerDraftSink, paneAttachments, returnQueueToDraft} from './pane-attachments.js'
-import {useAnnounce, useAppData, useConnected, useLiveSessions, useArrivedFromConnect} from '../app/context.js'
+import {useAnnounce, useConnected, useLiveSessions, useArrivedFromConnect} from '../app/context.js'
+import {useEngine} from '../app/engine-provider.js'
 import {useHarnesses, useSessionHarness} from '../data/harness-meta.js'
 import {usePanelComposerFocus} from '../app/panel-focus.js'
 import type {PaneDraftSinks} from '../app/live-sessions.js'
@@ -67,7 +68,13 @@ import {ComposerNotes, SentNotes} from '../composer/note-card.js'
 import {ConnectedAgents, type AgentActivity} from '../composer/connected-agents.js'
 import {SessionModelPrompt} from '../composer/session-model-prompt.js'
 import {useEngineNotices} from '../shell/notice-context.js'
-import {makeDraftStorage, type PaneDraftStorage, sameContent, type DraftContent} from './draft-storage.js'
+import {
+  makeDraftStorage,
+  usePaneDrafts,
+  type PaneDraftStorage,
+  sameContent,
+  type DraftContent,
+} from './draft-storage.js'
 import type {ComposerInputHandle} from './composer-input-adapter.js'
 import {PaneComposer} from './pane-composer.js'
 import {usePaneMessaging} from './use-pane-messaging.js'
@@ -203,11 +210,11 @@ function DraftUnsavedNotice(props: {
   retry: () => void
   keptHere: (draft: DraftContent) => boolean
 }): JSX.Element {
-  const appData = useAppData()
+  const {utils} = useEngine()
   const reachability = useEngineReachability()
   const saves = useMutationState(() => ({
     filters: {
-      mutationKey: appData.utils.drafts.set.mutationKey(),
+      mutationKey: utils.drafts.set.mutationKey(),
       predicate: (mutation) => DraftRowSchema.safeParse(mutation.state.variables).data?.sessionId === props.sessionId,
     },
     select: (mutation) => ({
@@ -429,8 +436,8 @@ type OpenedChat = {chat: ChatSession; reopened: boolean}
 
 export function ChatPane(props: {sessionId: string; viewTab?: string}): JSX.Element {
   const pane = usePane()
-  const appData = useAppData()
-  const session = useQuery(() => appData.utils.sessions.get.queryOptions({input: {sessionId: props.sessionId}}))
+  const {utils} = useEngine()
+  const session = useQuery(() => utils.sessions.get.queryOptions({input: {sessionId: props.sessionId}}))
   const deleted = () => session.isSuccess && session.data.hidden
   const opened = createMemo<OpenedChat | undefined>(
     (previous) => ({chat: pane.chat(), reopened: previous !== undefined}),
@@ -447,7 +454,8 @@ export function ChatPane(props: {sessionId: string; viewTab?: string}): JSX.Elem
 }
 
 function OpenedChatPane(props: {opened: OpenedChat; sessionId: string; viewTab?: string}): JSX.Element {
-  const appData = useAppData()
+  const {utils} = useEngine()
+  const paneDrafts = usePaneDrafts()
   const announce = useAnnounce()
   const {reachability, notices} = useEngineNotices()
   const pane = usePane()
@@ -476,14 +484,13 @@ function OpenedChatPane(props: {opened: OpenedChat; sessionId: string; viewTab?:
   const restored = Promise.withResolvers<unknown>()
   restored.promise.catch(() => undefined)
 
-  const markers = useQuery(() => appData.utils.markers.list.queryOptions({input: {sessionId}}))
+  const markers = useQuery(() => utils.markers.list.queryOptions({input: {sessionId}}))
   const catalog = useToolCatalog()
-  const draftStorage = makeDraftStorage(appData, liveSessions.keepDraft, sessionId)
+  const draftStorage = makeDraftStorage(paneDrafts, liveSessions.keepDraft, sessionId)
 
   const messaging = usePaneMessaging({
     sessionId,
     chat,
-    appData,
     reachability,
     notices,
     refetchMarkers: () => markers.refetch(),
@@ -535,7 +542,7 @@ function OpenedChatPane(props: {opened: OpenedChat; sessionId: string; viewTab?:
     inputHandle()?.focus()
   }
   const imageInput = () => harness()?.imageInput
-  const attachmentAdapter = createMemo(() => paneAttachments(imageInput(), appData.drafts))
+  const attachmentAdapter = createMemo(() => paneAttachments(imageInput(), paneDrafts.store))
 
   const renderDivider = (row: MarkerRow): JSX.Element => <Divider kind={row.kind} />
   const markerRowsAfter = markersAfter(chat, () => (markers.isPending ? [] : (markers.data ?? [])))
@@ -793,9 +800,9 @@ function ConversationLoading(props: {reopened: boolean; sessionId: string}): JSX
 }
 
 function useToolCatalog(): ToolCatalogView {
-  const appData = useAppData()
+  const {utils} = useEngine()
   const connected = useConnected()
-  const registryCatalog = useQuery(() => ({...appData.utils.registry.catalog.queryOptions(), enabled: connected()}))
+  const registryCatalog = useQuery(() => ({...utils.registry.catalog.queryOptions(), enabled: connected()}))
   return {
     loaded: () => registryCatalog.data !== undefined,
     meta: (name) => registryCatalog.data?.find((signature) => signature.name === name),

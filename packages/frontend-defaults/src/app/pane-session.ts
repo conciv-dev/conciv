@@ -2,27 +2,28 @@ import {createMemo, type Accessor} from 'solid-js'
 import {useRouter} from '@tanstack/solid-router'
 import {useQuery} from '@conciv/client'
 import {createRunClock, formatElapsed, createSessionTotals} from '@conciv/ui-kit-chat'
-import {useAnnounce, useAppData, useAppQueryClient, useLiveSessions, usePaneChat} from './context.js'
+import {useAnnounce, useAppQueryClient, useLiveSessions, usePaneChat} from './context.js'
+import {useEngine} from './engine-provider.js'
 import {createChatScrollSlot, makePendingAttachmentQueue, type PaneContextValue} from './pane-context.js'
 import {createPaneStatus} from './pane-status.js'
 import {useStartSession} from './start-session.js'
 import {makeRefreshCoordinator} from '../pane/refresh-coordinator.js'
 
 export function createPaneSession(input: {sessionId: Accessor<string>; activeView: Accessor<string | null>}) {
-  const appData = useAppData()
+  const {utils} = useEngine()
   const queryClient = useAppQueryClient()
   const announce = useAnnounce()
   const router = useRouter()
   const startSession = useStartSession()
 
   const chat = usePaneChat(input.sessionId)
-  const session = useQuery(() => appData.utils.sessions.get.queryOptions({input: {sessionId: input.sessionId()}}))
+  const session = useQuery(() => utils.sessions.get.queryOptions({input: {sessionId: input.sessionId()}}))
 
   const coordinator = makeRefreshCoordinator({
     chat,
     liveSessions: useLiveSessions(),
     sessionId: input.sessionId,
-    appData,
+    utils,
     queryClient,
     announce,
   })

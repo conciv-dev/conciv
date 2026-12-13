@@ -607,7 +607,7 @@ function createHost(input: HostInput, iconRegistry: IconRegistry) {
       const cleanup = own(fn)
       const scope = getOwner()
 
-      if (scope && scope !== root) onCleanup(() => void cleanup())
+      if (scope && scope !== root) onCleanup(() => release(cleanup))
 
       return cleanup
     }

@@ -4,8 +4,8 @@ import {EvlogError} from 'evlog'
 import {useMutation, type CreateMutationResult, type ChatSession} from '@conciv/client'
 import type {QueuedMessage, SendContent} from '@conciv/types/chat-message-types'
 import type {UiAnswerValue} from '@conciv/types/ui-types'
-import type {AppData} from '../data/app-data.js'
 import {useLiveSessions} from '../app/context.js'
+import {useEngine} from '../app/engine-provider.js'
 import type {EngineNotices} from '../shell/notice-context.js'
 import {checkSend, checkSendState, type SendState, type SendVerdict} from './send-checks.js'
 import {SESSION_DELETED_MESSAGE, sessionDeleted} from './run-error-row.js'
@@ -64,7 +64,6 @@ function recordedFailure(chat: ChatSession): RecordedFailure | undefined {
 type PaneMessagingDeps = {
   sessionId: string
   chat: ChatSession
-  appData: AppData
   reachability: EngineNotices['reachability']
   notices: EngineNotices['notices']
   refetchMarkers: () => Promise<unknown>
@@ -84,8 +83,9 @@ type PaneMessaging = {
 }
 
 export function usePaneMessaging(deps: PaneMessagingDeps): PaneMessaging {
+  const {utils} = useEngine()
   const uiReply = useMutation(() =>
-    deps.appData.utils.chat.uiReply.mutationOptions({
+    utils.chat.uiReply.mutationOptions({
       onError: () =>
         notifyUnlessOffline(deps.reachability.sustainedOffline(), () =>
           deps.notices.notify('That question is no longer waiting for an answer.'),
@@ -94,15 +94,14 @@ export function usePaneMessaging(deps: PaneMessagingDeps): PaneMessaging {
   )
 
   const compact = useMutation(() =>
-    deps.appData.utils.sessions.compact.mutationOptions({
+    utils.sessions.compact.mutationOptions({
       onMutate: (): CompactContext => ({resolving: runError()}),
-      onError: (error) =>
+      onSuccess: () => void deps.refetchMarkers(),
+      onError: (error) => {
+        void deps.refetchMarkers()
         notifyUnlessOffline(deps.reachability.sustainedOffline(), () =>
           deps.notices.notify(compactFailureMessage(error)),
-        ),
-      onSettled: () => {
-        void deps.appData.invalidateSession(deps.sessionId)
-        void deps.refetchMarkers()
+        )
       },
     }),
   )
@@ -119,7 +118,7 @@ export function usePaneMessaging(deps: PaneMessagingDeps): PaneMessaging {
 
   const visibleError = (): Error | undefined => {
     const error = deps.reachability.sustainedOffline() ? undefined : runError()
-    if (compact.isSuccess && compact.context?.resolving === error) return undefined
+    if (!compact.isError && compact.context?.resolving === error) return undefined
     return error
   }
 

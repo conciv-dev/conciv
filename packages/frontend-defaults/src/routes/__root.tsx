@@ -33,11 +33,10 @@ import {
   useSettings,
   useSuppressed,
   useWarmSession,
-  useAppData,
-  useAppQueryClient,
   type AppContextValue,
 } from '../app/context.js'
 import {makeLiveSessions} from '../app/live-sessions.js'
+import {useEngine} from '../app/engine-provider.js'
 import {createWarmSession, newestSessionId} from '../app/warm-session.js'
 import {createAttention} from '../app/attention.js'
 import {followCoreAttention} from '../app/attention-sources.js'
@@ -130,6 +129,7 @@ function AppRoot() {
   const pipParams = getRouteApi('/pip/$sessionId').useParams({shouldThrow: false})
   const quickSearch = getRouteApi('/quick').useSearch({shouldThrow: false})
   const notices = useNotices()
+  const {utils} = useEngine()
 
   const [politeMessage, setPoliteMessage] = createSignal('')
   const [assertiveMessage, setAssertiveMessage] = createSignal('')
@@ -142,7 +142,7 @@ function AppRoot() {
   const [arrivedFromConnect, setArrivedFromConnect] = createSignal(false)
   const connectBind = async (server: ServerBinding): Promise<string> => {
     if (app.apiBase() !== server.apiBase) app.bindApiBase?.(server.apiBase, server.token)
-    const sessionId = await newestSessionId(app.queryClient, app.data)
+    const sessionId = await newestSessionId(app.queryClient, utils)
     setArrivedFromConnect(true)
     return sessionId
   }
@@ -156,7 +156,7 @@ function AppRoot() {
     if (!quick) return null
     return quick.panes[Math.min(quick.focus, quick.panes.length - 1)] ?? null
   }
-  const warm = createWarmSession(app.data, app.connected, app.queryClient)
+  const warm = createWarmSession(utils, app.connected)
   const sessionThisConnection = createMemo(
     on(app.connectionGeneration, () =>
       createMemo<string | null>((previous) => sessionFromRoute() ?? previous ?? warm.sessionId() ?? null, null),
@@ -169,7 +169,6 @@ function AppRoot() {
     rpc: app.rpc,
     connection: app.connection,
     generation: app.connectionGeneration,
-    appData: app.data,
     queryClient: app.queryClient,
     announce,
     notify: notices.notify,
@@ -180,8 +179,7 @@ function AppRoot() {
   onCleanup(() => followingSettings.abort())
   const preferences = createPreferences({
     settings: createClientSettings(app.rpc, 'conciv', followingSettings.signal),
-    data: app.data,
-    queryClient: app.queryClient,
+    utils,
     connected: app.connected,
     host: app.settings,
   })
@@ -191,7 +189,6 @@ function AppRoot() {
     rpc: app.rpc,
     settings: app.settings,
     environment: app.environment,
-    data: app.data,
     liveSessions,
     warmSession: warm,
     activeSession,
@@ -601,17 +598,13 @@ function RootChrome(props: {
 }
 
 function createStoredRunning(activeSession: () => string | null, connected: () => boolean): () => boolean {
-  const appData = useAppData()
-  const queryClient = useAppQueryClient()
-  const activeRow = useQuery(
-    () => {
-      const sessionId = activeSession()
-      return {
-        ...appData.utils.sessions.get.queryOptions({input: {sessionId: sessionId ?? ''}}),
-        enabled: sessionId !== null && connected(),
-      }
-    },
-    () => queryClient,
-  )
+  const {utils} = useEngine()
+  const activeRow = useQuery(() => {
+    const sessionId = activeSession()
+    return {
+      ...utils.sessions.get.queryOptions({input: {sessionId: sessionId ?? ''}}),
+      enabled: sessionId !== null && connected(),
+    }
+  })
   return () => (activeRow.isSuccess ? activeRow.data.running : false)
 }

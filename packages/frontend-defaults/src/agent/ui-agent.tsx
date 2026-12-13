@@ -15,8 +15,8 @@ import {
   type ObservedChange,
 } from '@conciv/ui-kit-system/agent'
 import {AgentActionSchema, UiAgent, type AgentOutcome, type AgentRequest} from '@conciv/protocol/ui-agent'
-import {useAppData} from '../app/context.js'
 import {usePluginAttachment} from '../runtime/plugin/attachment.js'
+import {useEngine} from '../app/engine-provider.js'
 
 type HistoryRequest = Extract<AgentRequest, {type: 'history'}>
 
@@ -85,7 +85,7 @@ function logAct({steps, result}: {steps: readonly {ref: string; action: string}[
 
 export function UiAgentHost(props: ParentProps) {
   const log = useLog()
-  const rpc = useAppData().client.rpc(UiAgent)
+  const rpc = useEngine().conciv.rpc(UiAgent)
   const calls = new Map<string, OpenCall>()
   const registry = createRegistry()
   const composers = new Set<Element>()
