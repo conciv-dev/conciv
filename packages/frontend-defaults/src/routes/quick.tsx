@@ -8,10 +8,10 @@ export const Route = createFileRoute('/quick')({
   validateSearch: quickSearchSchema,
   search: {middlewares: [retainSearchParams(['from'])]},
   beforeLoad: async (input) => {
-    if (!input.context.settings.quickTerminal.enabled) throw redirect({state: SYSTEM_MOVE, to: '/'})
+    if (!input.context.conciv.settings.quickTerminal.enabled) throw redirect({state: SYSTEM_MOVE, to: '/'})
     await ensureLoggedIn(input)
-    if (input.search.panes.some((id) => !input.context.data.sessionDeleted(id))) return
-    const sessionId = await newestSessionId(input.context.queryClient, input.context.data)
+    if (input.search.panes.some((id) => !input.context.conciv.sessions.sessionDeleted(id))) return
+    const sessionId = await newestSessionId(input.context.conciv.queryClient, input.context.conciv.rpc.utils)
     throw redirect({state: SYSTEM_MOVE, to: '/quick', search: (prev) => ({...prev, panes: [sessionId], focus: 0})})
   },
 })

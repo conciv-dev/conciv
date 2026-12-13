@@ -1,8 +1,8 @@
 import {useMutation, useMutationState, useQuery} from '@conciv/client'
 import {z} from 'zod'
 import type {HubAgents} from '@conciv/types/chat-types'
-import {useAppData} from '../app/context.js'
 import {useNotices} from '../shell/notice-context.js'
+import {useEngine} from '../app/engine-provider.js'
 
 type HubInstall = HubAgents['installs'][number]
 type HubConnection = HubAgents['connections'][number]
@@ -12,13 +12,13 @@ const HubInputSchema = z.object({harness: z.string()})
 type PendingAgent = {harnessId: string; name: string}
 
 export function useHubConnections() {
-  const appData = useAppData()
+  const {utils} = useEngine()
   const notices = useNotices()
-  const agents = useQuery(() => appData.utils.meta.hubAgents.liveOptions())
+  const agents = useQuery(() => utils.meta.hubAgents.liveOptions())
   const installs = (): HubInstall[] => (agents.isSuccess ? agents.data.installs : [])
   const connections = (): HubConnection[] => (agents.isSuccess ? agents.data.connections : [])
-  const connectKey = appData.utils.meta.connectHub.mutationKey()
-  const disconnectKey = appData.utils.meta.disconnectHub.mutationKey()
+  const connectKey = utils.meta.connectHub.mutationKey()
+  const disconnectKey = utils.meta.disconnectHub.mutationKey()
   const pendingConnects = useMutationState(() => ({
     filters: {mutationKey: connectKey, status: 'pending'},
     select: (mutation) => mutation.state.variables,
@@ -30,7 +30,7 @@ export function useHubConnections() {
   const readAgentName = (harness: string): string =>
     [...installs(), ...connections()].find((agent) => agent.harnessId === harness)?.name ?? harness
   const connect = useMutation(() =>
-    appData.utils.meta.connectHub.mutationOptions({
+    utils.meta.connectHub.mutationOptions({
       onSuccess: (outcome, input) => {
         if (!outcome.ok) {
           notices.notify(outcome.message, {tone: 'warn'})
@@ -44,7 +44,7 @@ export function useHubConnections() {
     }),
   )
   const disconnect = useMutation(() =>
-    appData.utils.meta.disconnectHub.mutationOptions({
+    utils.meta.disconnectHub.mutationOptions({
       onSuccess: (outcome, input) => {
         if (!outcome.ok) {
           notices.notify(outcome.message, {tone: 'warn'})

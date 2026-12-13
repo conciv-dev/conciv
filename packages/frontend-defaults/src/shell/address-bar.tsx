@@ -21,7 +21,7 @@ import {
   prefersReducedMotion,
 } from '@conciv/ui-kit-system'
 import {useEngineReachability} from '../app/reachability.js'
-import {useAnnounce, useAppData} from '../app/context.js'
+import {useAnnounce} from '../app/context.js'
 import {useHarnesses} from '../data/harness-meta.js'
 import {useFilter} from '@ark-ui/solid/locale'
 import type {AddressItem, AddressSource} from './address-item.js'
@@ -33,6 +33,8 @@ import {StatusGroup} from './status-group.js'
 import {TitleBar, useTitleBar} from './title-bar/title-bar.js'
 import {SiteCard} from './title-bar/site-card.js'
 import {POWER1_OUT, POWER3_IN_OUT, POWER3_OUT} from '../lib/easing.js'
+import {useEngine} from '../app/engine-provider.js'
+import {useSessions} from '../app/sessions-provider.js'
 
 const ROOT = 'flex flex-1 min-w-0 h-full'
 const ADDRESS_FRAME = 'relative flex flex-1 items-center gap-1 min-w-0 h-full ps-1 pe-1.5 rounded-xl trans-chip'
@@ -193,15 +195,16 @@ function useSession(sessionId: () => string): {
   model: () => string | null | undefined
   save: (name: string) => void
 } {
-  const appData = useAppData()
+  const {utils} = useEngine()
+  const sessions = useSessions()
   const announce = useAnnounce()
   const harnesses = useHarnesses()
-  const session = useQuery(() => appData.utils.sessions.get.queryOptions({input: {sessionId: sessionId()}}))
+  const session = useQuery(() => utils.sessions.get.queryOptions({input: {sessionId: sessionId()}}))
   const rename = useMutation(() =>
-    appData.utils.sessions.rename.mutationOptions({
+    utils.sessions.rename.mutationOptions({
       onSuccess: (result) => announce(`Renamed to ${result.title}`),
       onError: () => announce('Rename failed', true),
-      onSettled: (_result, _error, input) => appData.invalidateSession(input.sessionId),
+      onSettled: (_result, _error, input) => sessions.invalidateSession(input.sessionId),
     }),
   )
   const ready = () => session.data !== undefined
@@ -349,8 +352,8 @@ function ItemList(props: {groups: readonly (readonly [string, AddressItem[]])[];
 }
 
 function useProject(): {name: () => string; root: () => string; branch: () => string | null} {
-  const appData = useAppData()
-  const project = useQuery(() => appData.utils.meta.project.queryOptions())
+  const {utils} = useEngine()
+  const project = useQuery(() => utils.meta.project.queryOptions())
   return {
     name: () => project.data?.name ?? project.data?.root.split('/').at(-1) ?? 'conciv',
     root: () => project.data?.root ?? '',

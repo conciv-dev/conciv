@@ -2,7 +2,6 @@ import {createContext, useContext, type Accessor} from 'solid-js'
 import type {QueryClient, ChatSession} from '@conciv/client'
 import type {EngineClient} from '@conciv/client'
 import type {GrabProvider} from '@conciv/grab'
-import type {AppData} from '../data/app-data.js'
 import type {ConcivSettings} from '../data/settings.js'
 import type {ConcivEnvironment} from '../router.js'
 import type {LayerStack} from '@internal/frontend-app-api/lib/layers'
@@ -19,7 +18,6 @@ export type AppContextValue = {
   rpc: EngineClient
   settings: ConcivSettings
   environment: ConcivEnvironment
-  data: AppData
   liveSessions: LiveSessions
   warmSession: WarmSession
   activeSession: Accessor<string | null>
@@ -57,10 +55,6 @@ export function useLocalPersistence(): LocalPersistence {
 
 export function useSettings(): ConcivSettings {
   return useAppScope('useSettings', (app) => app.settings)
-}
-
-export function useAppData(): AppData {
-  return useAppScope('useAppData', (app) => app.data)
 }
 
 export function useEnvironment(): ConcivEnvironment {

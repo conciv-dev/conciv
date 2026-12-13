@@ -28,12 +28,14 @@ import Plus from 'lucide-solid/icons/plus'
 import X from 'lucide-solid/icons/x'
 import type {SessionHit, SessionMeta} from '@conciv/protocol'
 import type {HarnessListCursor} from '@conciv/types/harness-types'
-import {useAnnounce, useAppData} from '../app/context.js'
+import {useAnnounce} from '../app/context.js'
 import {useHarnesses} from '../data/harness-meta.js'
 import {createResumeCopy} from './resume-copy.js'
 import {SessionPreview} from './session-preview.js'
 import {SKELETON_FILL, SKELETON_PULSE} from '../shell/skeleton-classes.js'
 import {HIGHLIGHT_MARKS} from './highlight-classes.js'
+import {useEngine} from '../app/engine-provider.js'
+import {useSessions} from '../app/sessions-provider.js'
 
 const RUNNING_LABEL = 'running'
 
@@ -124,13 +126,44 @@ function readPickerWaits(timings: ConcivTimings | undefined): {searchWaitMs: num
   }
 }
 
+function useSessionPages(search: () => string, allProjects: () => boolean) {
+  const {utils} = useEngine()
+  const pageInput = (cursor: HarnessListCursor | null) => ({cursor, limit: PAGE_SIZE})
+  const searchInput = (term: string) => (cursor: HarnessListCursor | null) => ({
+    term,
+    cursor,
+    limit: PAGE_SIZE,
+    everywhere: allProjects(),
+  })
+  const list = useInfiniteQuery(() => ({
+    ...utils.sessions.list.infiniteOptions({
+      input: pageInput,
+      initialPageParam: null,
+      getNextPageParam: (page) => page.next,
+    }),
+    reconcile: (previous, next) => reconcile(structuredClone(next), {key: 'id'})(previous),
+  }))
+  const found = useInfiniteQuery(() => ({
+    ...utils.sessions.search.infiniteOptions({
+      input: searchInput(search()),
+      initialPageParam: null,
+      getNextPageParam: (page) => page.next,
+    }),
+    enabled: search() !== '',
+    placeholderData: keepPreviousData,
+    reconcile: (previous, next) => reconcile(structuredClone(next), {key: 'id'})(previous),
+  }))
+  return () => (search() === '' ? list : found)
+}
+
 export function SessionSelector(props: {
   activeId: () => string | null
   onActivate: (id: string) => void
   onNewSession: () => void
   triggerId?: string
 }): JSX.Element {
-  const appData = useAppData()
+  const {utils} = useEngine()
+  const sessions = useSessions()
   const waits = useRouteContext({strict: false, select: (context) => readPickerWaits(context.timings)})
   const announce = useAnnounce()
   const routeSearch = useSearch({strict: false})
@@ -151,36 +184,11 @@ export function SessionSelector(props: {
     searchWriter.maybeExecute(details.inputValue.trim())
     if (details.inputValue.trim() === '') searchWriter.flush()
   }
-  const pageInput = (cursor: HarnessListCursor | null) => ({cursor, limit: PAGE_SIZE})
-  const searchInput = (term: string) => (cursor: HarnessListCursor | null) => ({
-    term,
-    cursor,
-    limit: PAGE_SIZE,
-    everywhere: allProjects(),
-  })
-  const list = useInfiniteQuery(() => ({
-    ...appData.utils.sessions.list.infiniteOptions({
-      input: pageInput,
-      initialPageParam: null,
-      getNextPageParam: (page) => page.next,
-    }),
-    reconcile: (previous, next) => reconcile(structuredClone(next), {key: 'id'})(previous),
-  }))
-  const found = useInfiniteQuery(() => ({
-    ...appData.utils.sessions.search.infiniteOptions({
-      input: searchInput(search()),
-      initialPageParam: null,
-      getNextPageParam: (page) => page.next,
-    }),
-    enabled: search() !== '',
-    placeholderData: keepPreviousData,
-    reconcile: (previous, next) => reconcile(structuredClone(next), {key: 'id'})(previous),
-  }))
-  const shown = () => (search() === '' ? list : found)
+  const shown = useSessionPages(search, allProjects)
   const active = useQuery(() => {
     const sessionId = props.activeId()
     return {
-      ...appData.utils.sessions.get.queryOptions({input: {sessionId: sessionId ?? ''}}),
+      ...utils.sessions.get.queryOptions({input: {sessionId: sessionId ?? ''}}),
       enabled: sessionId !== null,
     }
   })
@@ -238,7 +246,7 @@ export function SessionSelector(props: {
     const elsewhere = readElsewhere(session)
     if (elsewhere !== null) return openElsewhere(id, elsewhere)
     const switching = id !== activeId()
-    if (session) void appData.seedSession(session)
+    if (session) void sessions.seedSession(session)
     props.onActivate(id)
     if (switching) announce(`Switched to ${session?.title ?? id}`)
   }
@@ -303,7 +311,7 @@ export function SessionSelector(props: {
       onHighlightChange={(details) => highlighted(details.highlightedValue)}
       closeOnSelect={readElsewhere(findSession(picker.highlighted)) === null}
       onOpenChange={(details) => {
-        if (details.open) appData.invalidateSessions()
+        if (details.open) sessions.invalidateSessions()
         if (!details.open) dismissPreview()
       }}
       openOnClick

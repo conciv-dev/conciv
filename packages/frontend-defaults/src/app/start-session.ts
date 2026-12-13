@@ -1,6 +1,6 @@
 import {useLog} from '@conciv/frontend-plugin-api/host'
-import {useAppData} from './context.js'
 import {useNotices} from '../shell/notice-context.js'
+import {useSessions} from './sessions-provider.js'
 
 const START_FAILED = 'Could not start a new session. Check that the engine is running, then try again.'
 
@@ -14,10 +14,10 @@ export function useStartFailed(): (error: unknown) => void {
 }
 
 export function useStartSession(): () => Promise<{sessionId: string}> {
-  const appData = useAppData()
+  const sessions = useSessions()
   const startFailed = useStartFailed()
   return () =>
-    appData.createSession().catch((error: unknown) => {
+    sessions.createSession().catch((error: unknown) => {
       startFailed(error)
       throw error
     })

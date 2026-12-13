@@ -4,18 +4,19 @@ import {createLocalPersistence, type LocalPersistence} from '@internal/frontend-
 import {once, uniq} from 'es-toolkit'
 import {z} from 'zod'
 import {createKeyed, type IconName} from '@conciv/frontend-plugin-api'
-import {useQueryClient, type QueryClient} from '@conciv/client'
+import {useQueryClient, type QueryClient, type QueryUtils} from '@conciv/client'
+import type {Log} from 'evlog'
 import {MIN_DELAY} from '@conciv/types/min-delay'
 import {onCleanup, untrack, type JSX, createMemo, onMount} from 'solid-js'
 import type {EngineConnection, EngineTrust, EngineClient, TrustListener} from '@conciv/client'
 import {routeTree} from './routeTree.gen'
 import {quickSearchSchema} from './lib/quick-search-schemas.js'
-import type {AppData} from './data/app-data.js'
 import type {ConcivSettings} from './data/settings.js'
 import {PendingPane} from './shell/pending.js'
 import {becameTrusted, engineLock, engineLoginQueryOptions, type EngineLogin} from './app/engine-login.js'
 import {useEngine} from './app/engine-provider.js'
-import {useAppData} from './app/app-data-provider.js'
+import {useSessions, type Sessions} from './app/sessions-provider.js'
+import {useDrafts, type Drafts} from './app/drafts-provider.js'
 import {useHistory} from './app/history-provider.js'
 import {usePlatform, type ConcivTimings, type Platform} from './app/platform.js'
 import type {ComposedPlugin} from './runtime/plugin/root.js'
@@ -63,12 +64,29 @@ export type PanelKeyStatus = 'listed' | 'unlisted' | 'pending'
 
 type PanelKeyLookup = (input: {readonly sessionId: string; readonly key: string}) => PanelKeyStatus
 
+type PluginPanels = {
+  bind: (lookup: PanelKeyLookup) => () => void
+  status: PanelKeyLookup
+}
+
+type ConcivApi = {
+  readonly queryClient: QueryClient
+  readonly rpc: {readonly client: EngineClient; readonly utils: QueryUtils}
+  readonly sessions: Sessions
+  readonly drafts: Drafts
+  readonly log: Log
+  readonly settings: ConcivSettings
+  readonly login?: EngineLogin
+  readonly apiBase: () => string
+  readonly pluginPanels: PluginPanels
+}
+
 export type ConcivRouterContext = {
+  conciv: ConcivApi
   rpc: EngineClient
   environment: ConcivEnvironment
   settings: ConcivSettings
   queryClient: QueryClient
-  data: AppData
   connected: () => boolean
   plugins: readonly ComposedPlugin[]
   builtins: BuiltinPlugins
@@ -81,10 +99,7 @@ export type ConcivRouterContext = {
   bindActiveSession?: (read: () => string | null) => void
   timings: ConcivTimings
   login?: EngineLogin
-  pluginPanels: {
-    bind: (lookup: PanelKeyLookup) => () => void
-    status: PanelKeyLookup
-  }
+  pluginPanels: PluginPanels
   localPersistence: LocalPersistence
 }
 
@@ -122,7 +137,7 @@ function watchEngineTrust(trust: () => EngineTrust | undefined, handlers: TrustH
   createKeyed(trust, (current) => watchTrust(current, handlers))
 }
 
-function createPluginPanels(): ConcivRouterContext['pluginPanels'] {
+function createPluginPanels(): PluginPanels {
   const bound: {lookup?: PanelKeyLookup} = {}
 
   return {
@@ -142,10 +157,12 @@ export function createConcivRouter(config: ConcivRouterConfig) {
   const platform = usePlatform()
   const timings = platform.timings ?? {}
   const queryClient = useQueryClient()
-  const data = useAppData()
+  const sessions = useSessions()
+  const drafts = useDrafts()
   const navigation = useHistory()
   const apiBase = config.apiBase
-  const {trust, client: rpc, session} = useEngine()
+  const {trust, client: rpc, utils, session} = useEngine()
+  const pluginPanels = createPluginPanels()
   const connected = config.connected ?? (() => true)
   const hostRouter = typeof window === 'undefined' ? undefined : window.__TSR_ROUTER__
   const router = createRouter({
@@ -157,11 +174,21 @@ export function createConcivRouter(config: ConcivRouterConfig) {
     defaultPendingMinMs: MIN_DELAY.minMs,
     defaultErrorComponent,
     context: {
+      conciv: {
+        queryClient,
+        rpc: {client: rpc, utils},
+        sessions,
+        drafts,
+        log,
+        settings: config.settings,
+        login: config.login,
+        apiBase,
+        pluginPanels,
+      },
       rpc,
       environment: {rootNode: platform.root, document},
       settings: config.settings,
       queryClient,
-      data,
       connected,
       plugins: config.plugins ?? [],
       builtins: config.builtins ?? withShellBuiltins(undefined),
@@ -176,7 +203,7 @@ export function createConcivRouter(config: ConcivRouterConfig) {
       },
       timings,
       login: config.login,
-      pluginPanels: createPluginPanels(),
+      pluginPanels,
       localPersistence: createLocalPersistence(),
     },
   })
@@ -211,10 +238,10 @@ export function createConcivRouter(config: ConcivRouterConfig) {
       void router.invalidate()
     },
     trusted: once(() => {
-      void navigation.settled.then(() => data.forgetGoneDrafts(shownSessions()))
+      void navigation.settled.then(() => drafts.forgetGoneDrafts(shownSessions()))
     }),
     revoked: () => {
-      void data.forgetLocalDrafts()
+      void drafts.forgetLocalDrafts()
     },
   })
   return router

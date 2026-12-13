@@ -18,11 +18,37 @@ import {
   settleLeavingCopy,
 } from '../runtime/persistence/leaving-copy.js'
 import type {WebStorage} from '@internal/storage-history'
-import type {AppData, PendingDraftAttachment} from '../data/app-data.js'
+import {useDrafts, type Drafts} from '../app/drafts-provider.js'
+import {useEngine} from '../app/engine-provider.js'
+import {useSessions} from '../app/sessions-provider.js'
 import type {SelectionOffsets} from './composer-input-adapter.js'
 import type {DraftSink} from './pane-attachments.js'
 import {decodeNotes, durableNote, noteValue} from '../composer/note-schema.js'
 import {widgetErrors} from '@conciv/errors'
+
+const PendingAttachmentSchema = z.object({
+  id: z.string(),
+  type: z.string(),
+  name: z.string(),
+  file: z.instanceof(File),
+})
+
+type PendingDraftAttachment = z.infer<typeof PendingAttachmentSchema>
+
+type PaneDrafts = Drafts & {
+  readonly lockedOut: () => boolean
+  readonly sessionDeleted: (sessionId: string) => boolean
+  readonly log: Log
+}
+
+export function usePaneDrafts(): PaneDrafts {
+  return {
+    ...useDrafts(),
+    lockedOut: useEngine().locked,
+    sessionDeleted: useSessions().sessionDeleted,
+    log: useLog(),
+  }
+}
 
 type DraftReconcile = {kind: 'local'; saveToEngine: boolean} | {kind: 'engine'} | {kind: 'cleared'} | {kind: 'empty'}
 
@@ -243,7 +269,7 @@ type LocalDraftWriter = {
 }
 
 function makeLocalDraftWriter(
-  appData: AppData,
+  paneDrafts: PaneDrafts,
   drafts: DraftStore,
   keep: DraftWriteChain,
   sessionId: string,
@@ -266,23 +292,23 @@ function makeLocalDraftWriter(
   })
   const writeDocument = () =>
     storedRead.then(() => {
-      if (appData.lockedOut()) return
+      if (paneDrafts.lockedOut()) return
       const writtenAt = Date.now()
       return drafts
         .setDocument(sessionId, structuredClone(unwrap(document.draft)))
         .then(() => settleLeavingCopy(sessionId, writtenAt, drafts.log))
     })
   const writeLeaving = () => {
-    if (document.draft && !appData.lockedOut()) keepLeavingCopy(sessionId, unwrap(document.draft), drafts.log)
+    if (document.draft && !paneDrafts.lockedOut()) keepLeavingCopy(sessionId, unwrap(document.draft), drafts.log)
     return writeDocument()
   }
   const send = (recorded: LocalDraft, attachments: DraftRow['attachments'], kind: DraftSendKind) => {
     const current = document.draft
-    if (!current || !sameContent(current, recorded) || appData.sessionDeleted(sessionId)) return
-    if (kind === 'feed' && sameAsRow({...recorded, attachments}, appData.cachedDraft(sessionId))) return
+    if (!current || !sameContent(current, recorded) || paneDrafts.sessionDeleted(sessionId)) return
+    if (kind === 'feed' && sameAsRow({...recorded, attachments}, paneDrafts.cachedDraft(sessionId))) return
     const updatedAt = Date.now()
     persisted.setStore('draft', 'sent', (sent) => [...sent, updatedAt])
-    const saving = appData.saveDraft({
+    const saving = paneDrafts.saveDraft({
       sessionId,
       text: recorded.text,
       selectionStart: recorded.selectionStart,
@@ -318,11 +344,11 @@ function makeLocalDraftWriter(
     then: (recorded: LocalDraft, attachments: DraftRow['attachments'], row: DraftRow | null | undefined) => void,
   ) => {
     const draft = document.draft
-    if (!draft || appData.sessionDeleted(sessionId) || appData.lockedOut()) return
+    if (!draft || paneDrafts.sessionDeleted(sessionId) || paneDrafts.lockedOut()) return
     const recorded = structuredClone(unwrap(draft))
     const files = [...unwrap(document.files)]
     void encodeAttachments(files).then((encodedFiles) => {
-      const row = appData.cachedDraft(sessionId)
+      const row = paneDrafts.cachedDraft(sessionId)
       then(recorded, sendableAttachments(recorded, files, encodedFiles, row), row)
     })
   }
@@ -538,25 +564,25 @@ async function readLocalOnlyEncoded(
   return sendableAttachments(stored, files, await encodeAttachments(files), undefined)
 }
 
-type ReadRow = (appData: AppData, sessionId: string) => Promise<DraftRow | null>
+type ReadRow = (paneDrafts: PaneDrafts, sessionId: string) => Promise<DraftRow | null>
 
-const readRowOrNone: ReadRow = (appData, sessionId) =>
-  appData.readDraft(sessionId).catch((error: unknown) => {
+const readRowOrNone: ReadRow = (paneDrafts, sessionId) =>
+  paneDrafts.readDraft(sessionId).catch((error: unknown) => {
     if (!isCancelledError(error))
-      appData.log.error({message: 'could not read the saved draft', action: 'drafts', sessionId, error})
+      paneDrafts.log.error({message: 'could not read the saved draft', action: 'drafts', sessionId, error})
     return null
   })
 
-const readRowOrFail: ReadRow = (appData, sessionId) => appData.readDraft(sessionId)
+const readRowOrFail: ReadRow = (paneDrafts, sessionId) => paneDrafts.readDraft(sessionId)
 
-async function readKeptBase(appData: AppData, sessionId: string, readRow: ReadRow): Promise<KeptBase> {
-  const drafts = appData.drafts
+async function readKeptBase(paneDrafts: PaneDrafts, sessionId: string, readRow: ReadRow): Promise<KeptBase> {
+  const drafts = paneDrafts.store
   const stored = drafts ? await readLocalDraft(drafts, sessionId) : null
   if (!drafts || !stored) {
-    const row = await readRow(appData, sessionId)
+    const row = await readRow(paneDrafts, sessionId)
     return row ? {base: rowLocalDraft(row), encoded: row.attachments} : {base: EMPTY_LOCAL_DRAFT, encoded: []}
   }
-  const row = appData.cachedDraft(sessionId)
+  const row = paneDrafts.cachedDraft(sessionId)
   if (row === undefined) return {base: stored, encoded: await readLocalOnlyEncoded(drafts, stored)}
   if (stored.syncedAt !== undefined && row === null) return {base: EMPTY_LOCAL_DRAFT, encoded: []}
   return {base: stored, encoded: row?.attachments ?? []}
@@ -610,15 +636,15 @@ type KeptSave = {updatedAt: number; keptLocally: boolean; saving: Promise<boolea
 type DraftChange = {draft: LocalDraft; added: DraftRow['attachments']}
 
 function keepChangedDraft(
-  appData: AppData,
+  paneDrafts: PaneDrafts,
   keep: DraftWriteChain,
   sessionId: string,
   readRow: ReadRow,
   change: (base: LocalDraft) => Promise<DraftChange>,
 ): Promise<KeptSave> {
   return keep(async () => {
-    const drafts = appData.drafts
-    const {base, encoded} = await readKeptBase(appData, sessionId, readRow)
+    const drafts = paneDrafts.store
+    const {base, encoded} = await readKeptBase(paneDrafts, sessionId, readRow)
     const {draft, added} = await change(base)
     const updatedAt = Date.now()
     if (encoded === undefined) {
@@ -626,7 +652,7 @@ function keepChangedDraft(
       return {updatedAt, keptLocally, saving: UNSENT}
     }
     const keptLocally = drafts ? await keepLocally(drafts, sessionId, withSent(draft, updatedAt)) : false
-    const saving = appData.saveDraft({
+    const saving = paneDrafts.saveDraft({
       sessionId,
       text: draft.text,
       selectionStart: draft.selectionStart,
@@ -641,13 +667,13 @@ function keepChangedDraft(
 }
 
 function keepInDraft(
-  appData: AppData,
+  paneDrafts: PaneDrafts,
   keep: DraftWriteChain,
   sessionId: string,
   place: DraftPlace,
   readAdded: () => Promise<MovedDraft>,
 ): Promise<KeptSave> {
-  return keepChangedDraft(appData, keep, sessionId, readRowOrNone, async (base) => {
+  return keepChangedDraft(paneDrafts, keep, sessionId, readRowOrNone, async (base) => {
     const added = await readAdded()
     return {draft: addToDraft(base, added, place), added: added.encoded}
   })
@@ -660,12 +686,12 @@ export type SavedDraft = {
 }
 
 export async function editDraft(
-  appData: AppData,
+  paneDrafts: PaneDrafts,
   keep: DraftWriteChain,
   sessionId: string,
   edit: (draft: SavedDraft) => SavedDraft,
 ): Promise<void> {
-  const kept = await keepChangedDraft(appData, keep, sessionId, readRowOrFail, async (base) => {
+  const kept = await keepChangedDraft(paneDrafts, keep, sessionId, readRowOrFail, async (base) => {
     const edited = edit({
       text: base.text,
       selection: clampSelection({start: base.selectionStart, end: base.selectionEnd}, base.text),
@@ -680,7 +706,7 @@ export async function editDraft(
     }
     return {draft, added: []}
   })
-  settleKeptSave(appData, keep, sessionId, kept)
+  settleKeptSave(paneDrafts, keep, sessionId, kept)
   if (kept.keptLocally || (await kept.saving)) return
   throw widgetErrors.DRAFT_NOT_KEPT({change: 'edited'})
 }
@@ -691,8 +717,8 @@ async function settleKept(drafts: DraftStore, sessionId: string, updatedAt: numb
   await keepLocally(drafts, sessionId, settledDraft(stored, updatedAt, saved))
 }
 
-export function settleKeptSave(appData: AppData, keep: DraftWriteChain, sessionId: string, kept: KeptSave): void {
-  const drafts = appData.drafts
+export function settleKeptSave(paneDrafts: PaneDrafts, keep: DraftWriteChain, sessionId: string, kept: KeptSave): void {
+  const drafts = paneDrafts.store
   if (!drafts) return
   void kept.saving.then((saved) => keep(() => settleKept(drafts, sessionId, kept.updatedAt, saved)))
 }
@@ -730,8 +756,13 @@ async function readAddedImage(drafts: DraftStore | null, file: File): Promise<Mo
   }
 }
 
-function keepImageInDraft(appData: AppData, keep: DraftWriteChain, sessionId: string, file: File): Promise<KeptSave> {
-  return keepInDraft(appData, keep, sessionId, 'last', () => readAddedImage(appData.drafts, file))
+function keepImageInDraft(
+  paneDrafts: PaneDrafts,
+  keep: DraftWriteChain,
+  sessionId: string,
+  file: File,
+): Promise<KeptSave> {
+  return keepInDraft(paneDrafts, keep, sessionId, 'last', () => readAddedImage(paneDrafts.store, file))
 }
 
 function readRowMoved(row: DraftRow | null): MovedDraft {
@@ -739,17 +770,17 @@ function readRowMoved(row: DraftRow | null): MovedDraft {
   return {text: row.text, attachments: rowLocalDraft(row).attachments, encoded: row.attachments, items: row.items}
 }
 
-async function readStoredMoved(appData: AppData, sessionId: string, stored: LocalDraft): Promise<MovedDraft> {
-  const files = (await readKeptFiles(appData.drafts, stored)).flatMap(({id, type, name, file}) =>
+async function readStoredMoved(paneDrafts: PaneDrafts, sessionId: string, stored: LocalDraft): Promise<MovedDraft> {
+  const files = (await readKeptFiles(paneDrafts.store, stored)).flatMap(({id, type, name, file}) =>
     file ? [{id, type, name, file}] : [],
   )
   const unfiled = differenceBy(stored.attachments, files, (attachment) => attachment.id)
   const row =
     unfiled.length === 0
       ? null
-      : await appData.readDraft(sessionId).catch((error: unknown) => {
+      : await paneDrafts.readDraft(sessionId).catch((error: unknown) => {
           if (!isCancelledError(error))
-            appData.log.error({
+            paneDrafts.log.error({
               message: 'could not read the saved images of the deleted session draft',
               action: 'drafts',
               sessionId,
@@ -761,19 +792,23 @@ async function readStoredMoved(appData: AppData, sessionId: string, stored: Loca
   return {text: stored.text, attachments: stored.attachments, encoded, items: stored.items}
 }
 
-export async function readMovedDraft(appData: AppData, keep: DraftWriteChain, sessionId: string): Promise<MovedDraft> {
-  const {drafts} = appData
+export async function readMovedDraft(
+  paneDrafts: PaneDrafts,
+  keep: DraftWriteChain,
+  sessionId: string,
+): Promise<MovedDraft> {
+  const {store: drafts} = paneDrafts
   const stored = drafts ? await keep(() => readLocalDraft(drafts, sessionId)) : null
-  if (stored) return readStoredMoved(appData, sessionId, stored)
-  return readRowMoved(await appData.readDraft(sessionId))
+  if (stored) return readStoredMoved(paneDrafts, sessionId, stored)
+  return readRowMoved(await paneDrafts.readDraft(sessionId))
 }
 
-export async function clearMovedDraft(appData: AppData, keep: DraftWriteChain, sessionId: string): Promise<void> {
-  const {drafts} = appData
+export async function clearMovedDraft(paneDrafts: PaneDrafts, keep: DraftWriteChain, sessionId: string): Promise<void> {
+  const {store: drafts} = paneDrafts
   if (drafts)
     await keep(() =>
       drafts.removeItem(sessionId).catch((error: unknown) => {
-        appData.log.error({
+        paneDrafts.log.error({
           message: 'could not remove the local draft of the deleted session',
           action: 'drafts',
           sessionId,
@@ -781,7 +816,7 @@ export async function clearMovedDraft(appData: AppData, keep: DraftWriteChain, s
         })
       }),
     )
-  void appData.saveDraft({
+  void paneDrafts.saveDraft({
     sessionId,
     text: '',
     selectionStart: 0,
@@ -793,13 +828,13 @@ export async function clearMovedDraft(appData: AppData, keep: DraftWriteChain, s
 }
 
 export async function carryMovedDraft(
-  appData: AppData,
+  paneDrafts: PaneDrafts,
   keep: DraftWriteChain,
   sessionId: string,
   moved: MovedDraft,
 ): Promise<void> {
-  const kept = await keepInDraft(appData, keep, sessionId, 'first', () => Promise.resolve(moved))
-  settleKeptSave(appData, keep, sessionId, kept)
+  const kept = await keepInDraft(paneDrafts, keep, sessionId, 'first', () => Promise.resolve(moved))
+  settleKeptSave(paneDrafts, keep, sessionId, kept)
   if (kept.keptLocally || (await kept.saving)) return
   throw widgetErrors.DRAFT_NOT_KEPT({change: 'moved'})
 }
@@ -808,27 +843,27 @@ const textAdded = (text: string, items: readonly DraftItem[]) => (): Promise<Mov
   Promise.resolve({...NOTHING_MOVED, text, items})
 
 export function appendDraft(
-  appData: AppData,
+  paneDrafts: PaneDrafts,
   keep: DraftWriteChain,
   sessionId: string,
   text: string,
   items: readonly DraftItem[] = [],
 ): Promise<KeptSave> {
-  return keepInDraft(appData, keep, sessionId, 'last', textAdded(text, items))
+  return keepInDraft(paneDrafts, keep, sessionId, 'last', textAdded(text, items))
 }
 
 export function prependDraft(
-  appData: AppData,
+  paneDrafts: PaneDrafts,
   keep: DraftWriteChain,
   sessionId: string,
   text: string,
   items: readonly DraftItem[] = [],
 ): Promise<KeptSave> {
-  return keepInDraft(appData, keep, sessionId, 'first', textAdded(text, items))
+  return keepInDraft(paneDrafts, keep, sessionId, 'first', textAdded(text, items))
 }
 
 type DraftWrite = (
-  appData: AppData,
+  paneDrafts: PaneDrafts,
   keep: DraftWriteChain,
   sessionId: string,
   text: string,
@@ -851,29 +886,29 @@ export function makeDraftWriteChain(): DraftWriteChain {
 
 export function draftCacheSink(
   keep: DraftWriteChain,
-  appData: AppData,
+  paneDrafts: PaneDrafts,
   sessionId: string,
   write: DraftWrite,
   onFailure: () => void,
 ): DraftSink {
   const logKeepFailure = (error: unknown) => {
-    appData.log.error({message: 'could not keep the queued message as a draft', action: 'drafts', sessionId, error})
+    paneDrafts.log.error({message: 'could not keep the queued message as a draft', action: 'drafts', sessionId, error})
     onFailure()
   }
   const settleLater = async (kept: KeptSave): Promise<void> => {
-    settleKeptSave(appData, keep, sessionId, kept)
+    settleKeptSave(paneDrafts, keep, sessionId, kept)
     if (kept.keptLocally || (await kept.saving)) return
     onFailure()
   }
   return (returned) => {
     if (returned.text !== '' || returned.items.length > 0)
-      void write(appData, keep, sessionId, returned.text, returned.items).then(settleLater).catch(logKeepFailure)
+      void write(paneDrafts, keep, sessionId, returned.text, returned.items).then(settleLater).catch(logKeepFailure)
     for (const file of returned.files)
-      void keepImageInDraft(appData, keep, sessionId, file).then(settleLater).catch(logKeepFailure)
+      void keepImageInDraft(paneDrafts, keep, sessionId, file).then(settleLater).catch(logKeepFailure)
   }
 }
 
-export function makeDraftStorage(appData: AppData, keep: DraftWriteChain, sessionId: string): PaneDraftStorage {
+export function makeDraftStorage(paneDrafts: PaneDrafts, keep: DraftWriteChain, sessionId: string): PaneDraftStorage {
   let cache: string | null = null
   let selection: SelectionOffsets | null = null
   let phase: RestorePhase = {kind: 'reading'}
@@ -889,7 +924,7 @@ export function makeDraftStorage(appData: AppData, keep: DraftWriteChain, sessio
     }
   }
   const persist = (draft: PersistedDraft) => {
-    void appData.saveDraft({...draftRow(draft), updatedAt: Date.now()})
+    void paneDrafts.saveDraft({...draftRow(draft), updatedAt: Date.now()})
   }
   const persistTyped = () => {
     if (local) return local.feed()
@@ -897,16 +932,16 @@ export function makeDraftStorage(appData: AppData, keep: DraftWriteChain, sessio
     if (typed) persist(typed)
   }
   const savedAlready = (draft: PersistedDraft): boolean => {
-    const saved = appData.cachedDraft(sessionId)
+    const saved = paneDrafts.cachedDraft(sessionId)
     if (!saved) return false
     const {updatedAt: _updatedAt, ...savedRow} = saved
     return isEqual(savedRow, draftRow(draft))
   }
   const cached = () => (cache === null ? null : parseDraft(cache))
-  const local = appData.drafts
+  const local = paneDrafts.store
     ? makeLocalDraftWriter(
-        appData,
-        appData.drafts,
+        paneDrafts,
+        paneDrafts.store,
         keep,
         sessionId,
         () => selection,
@@ -949,11 +984,11 @@ export function makeDraftStorage(appData: AppData, keep: DraftWriteChain, sessio
     }
   }
   const readRow = (signal: AbortSignal): Promise<{row: DraftRow | null} | undefined> =>
-    appData.readDraft(sessionId).then(
+    paneDrafts.readDraft(sessionId).then(
       (row) => ({row}),
       (error: unknown) => {
         if (!signal.aborted && !isCancelledError(error))
-          appData.log.error({
+          paneDrafts.log.error({
             message: 'could not read the saved draft, the local draft stays',
             action: 'drafts',
             sessionId,
@@ -964,8 +999,8 @@ export function makeDraftStorage(appData: AppData, keep: DraftWriteChain, sessio
     )
   const retry = () => {
     if (local) return local.resend()
-    const row = appData.cachedDraft(sessionId)
-    if (row) void appData.saveDraft({...row, updatedAt: Date.now()})
+    const row = paneDrafts.cachedDraft(sessionId)
+    if (row) void paneDrafts.saveDraft({...row, updatedAt: Date.now()})
   }
   return {
     writer: local?.writer,
@@ -973,7 +1008,7 @@ export function makeDraftStorage(appData: AppData, keep: DraftWriteChain, sessio
     keptHere: (draft) => holdsDraft(local?.kept(), draft),
     storage: {
       getItem: () => {
-        const row = appData.cachedDraft(sessionId)
+        const row = paneDrafts.cachedDraft(sessionId)
         return row ? serializeRow(row) : cache
       },
       setItem: (_key, value) => {
@@ -992,7 +1027,7 @@ export function makeDraftStorage(appData: AppData, keep: DraftWriteChain, sessio
     restore: async (apply, signal) => {
       const reading = readRow(signal)
       const stored = await readStored()
-      const kept = await readKeptFiles(appData.drafts, stored)
+      const kept = await readKeptFiles(paneDrafts.store, stored)
       if (signal.aborted) return
       const shown = show(stored, kept, apply)
       const read = await reading

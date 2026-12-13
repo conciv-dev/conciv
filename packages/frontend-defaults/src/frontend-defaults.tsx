@@ -1,5 +1,7 @@
 import {Show, createMemo, createResource, on, onCleanup, untrack, type JSX} from 'solid-js'
 import {RouterProvider} from '@tanstack/solid-router'
+import {useLog} from '@conciv/frontend-plugin-api/host'
+import type {Log} from 'evlog'
 import type {EngineConnection} from '@conciv/client'
 import {createConcivRouter} from './router.js'
 import {parseConcivSettings, type ConcivSettings} from './data/settings.js'
@@ -17,7 +19,7 @@ import {EngineProvider, useEngine} from './app/engine-provider.js'
 import {DraftsProvider} from './app/drafts-provider.js'
 import {QueryProvider} from './app/query-provider.js'
 import {HistoryProvider, useHistory} from './app/history-provider.js'
-import {AppDataProvider} from './app/app-data-provider.js'
+import {SessionsProvider} from './app/sessions-provider.js'
 
 export {createDraftStore, type DraftStore} from './runtime/persistence/drafts.js'
 export {WIDGET_LAYER} from './lib/widget-layer.js'
@@ -33,11 +35,16 @@ type AppParts = {
   builtins: BuiltinPlugins
 }
 
-function loadKnownLocation(router: ConcivRouter, settled: Promise<void>, unmounted: AbortSignal): Promise<void> {
+function loadKnownLocation(
+  router: ConcivRouter,
+  settled: Promise<void>,
+  unmounted: AbortSignal,
+  log: Log,
+): Promise<void> {
   return settled.then(() => {
     if (unmounted.aborted) return
     router.load().catch((error: unknown) => {
-      router.options.context.data.log.error({
+      log.error({
         message: 'the router did not load the widget’s first location',
         action: 'widget',
         error,
@@ -49,9 +56,10 @@ function loadKnownLocation(router: ConcivRouter, settled: Promise<void>, unmount
 function RouterView(props: {router: ConcivRouter}): JSX.Element {
   const router = untrack(() => props.router)
   const {settled} = useHistory()
+  const log = useLog()
   const unmounted = new AbortController()
   onCleanup(() => unmounted.abort())
-  const [known] = createResource(() => loadKnownLocation(router, settled, unmounted.signal))
+  const [known] = createResource(() => loadKnownLocation(router, settled, unmounted.signal, log))
   return (
     <Show when={known.state === 'ready'}>
       <RouterProvider router={router} />
@@ -116,17 +124,17 @@ export function ConcivApp(props: {platform: Platform}): JSX.Element {
         <BrowserTabProvider>
           <EngineProvider>
             <WidgetLogProvider>
-              <DraftsProvider>
-                <QueryProvider>
-                  <HistoryProvider>
-                    <AppDataProvider>
+              <QueryProvider>
+                <DraftsProvider>
+                  <SessionsProvider>
+                    <HistoryProvider>
                       <Show when={untrack(useEngine().engine)} fallback={<ServersApp {...parts} />}>
                         {(engine) => <BoundApp {...parts} firstEngine={engine()} />}
                       </Show>
-                    </AppDataProvider>
-                  </HistoryProvider>
-                </QueryProvider>
-              </DraftsProvider>
+                    </HistoryProvider>
+                  </SessionsProvider>
+                </DraftsProvider>
+              </QueryProvider>
             </WidgetLogProvider>
           </EngineProvider>
         </BrowserTabProvider>
