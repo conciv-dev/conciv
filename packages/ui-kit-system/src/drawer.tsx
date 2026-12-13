@@ -28,13 +28,13 @@ import X from 'lucide-solid/icons/x'
 import {Button} from './button.js'
 import {LayerPortal} from './layer-portal.js'
 
-const TOP_LAYER = 'z-2147483647'
+const TOP_LAYER = 'z-drawer-content'
 const DRAWER_EASE = 'ease-[cubic-bezier(0.32,0.72,0,1)]'
 const PLACE = {page: 'fixed', contained: 'absolute'}
 const BACKDROP =
-  'inset-0 z-2147483646 [&[hidden]]:hidden bg-backdrop data-open:animate-chat-drawer-backdrop-in data-open:motion-reduce:animate-none data-closed:animate-chat-drawer-backdrop-out data-closed:motion-reduce:animate-none'
+  'inset-0 z-drawer-backdrop [&[hidden]]:hidden bg-backdrop data-open:animate-chat-drawer-backdrop-in data-open:motion-reduce:animate-none data-closed:animate-chat-drawer-backdrop-out data-closed:motion-reduce:animate-none'
 const POSITIONER = `inset-0 ${TOP_LAYER} flex [&[hidden]]:hidden pointer-events-none items-end justify-center data-[swipe-direction=up]:items-start data-[swipe-direction=left]:items-stretch data-[swipe-direction=left]:justify-start data-[swipe-direction=right]:items-stretch data-[swipe-direction=right]:justify-end`
-const CONTENT = `relative flex [&[hidden]]:hidden pointer-events-auto flex-col min-h-0 min-w-0 bg-base color-base font-sans font-normal text-base leading-chat border-base data-[pass-through]:border-strong data-[pass-through]:isolate data-[pass-through]:before:content-empty data-[pass-through]:before:absolute data-[pass-through]:before:inset-0 data-[pass-through]:before:-z-1 data-[pass-through]:before:rounded-inherit data-[pass-through]:before:bg-hover data-[pass-through]:before:pointer-events-none shadow-lg focus-visible:outline-none transition-transform duration-[500ms] ${DRAWER_EASE} motion-reduce:transition-none after:content-empty after:absolute after:bg-inherit after:pointer-events-none`
+const CONTENT = `relative flex [&[hidden]]:hidden pointer-events-auto flex-col min-h-0 min-w-0 bg-base color-base font-sans font-normal text-base leading-chat border-base data-[pass-through]:border-strong data-[pass-through]:[background-image:linear-gradient(var(--chat-fill),var(--chat-fill))] data-[pass-through]:bg-no-repeat shadow-lg focus-visible:outline-none transition-transform duration-[500ms] ${DRAWER_EASE} motion-reduce:transition-none after:content-empty after:absolute after:bg-inherit after:pointer-events-none`
 const BOTTOM =
   'data-[swipe-direction=down]:w-full data-[swipe-direction=down]:h-full data-[swipe-direction=down]:max-h-96% data-[swipe-direction=down]:border-t data-[swipe-direction=down]:[padding-block-end:max(0px,var(--drawer-translate-y))] data-[swipe-direction=down]:rounded-t-xl data-[swipe-direction=down]:after:inset-x-0 data-[swipe-direction=down]:after:top-full data-[swipe-direction=down]:after:h-12 data-[swipe-direction=down]:data-open:animate-chat-drawer-in-bottom data-[swipe-direction=down]:data-open:motion-reduce:animate-none data-[swipe-direction=down]:data-closed:animate-chat-drawer-out-bottom data-[swipe-direction=down]:data-closed:motion-reduce:animate-none'
 const TOP =
@@ -47,9 +47,9 @@ const GRABBER =
   'group shrink-0 flex justify-center items-end h-3 cursor-grab active:cursor-grabbing touch-none select-none'
 const GRABBER_INDICATOR = 'w-10 h-1 rounded-pill bg-active color-faint trans-bg group-hover:bg-current'
 const SWIPE_AREA =
-  'z-2147483646 data-[swipe-direction=up]:inset-x-0 data-[swipe-direction=up]:bottom-0 data-[swipe-direction=up]:h-6 data-[swipe-direction=down]:inset-x-0 data-[swipe-direction=down]:top-0 data-[swipe-direction=down]:h-6 data-[swipe-direction=left]:inset-y-0 data-[swipe-direction=left]:right-0 data-[swipe-direction=left]:w-6 data-[swipe-direction=right]:inset-y-0 data-[swipe-direction=right]:left-0 data-[swipe-direction=right]:w-6'
+  'z-drawer-backdrop data-[swipe-direction=up]:inset-x-0 data-[swipe-direction=up]:bottom-0 data-[swipe-direction=up]:h-6 data-[swipe-direction=down]:inset-x-0 data-[swipe-direction=down]:top-0 data-[swipe-direction=down]:h-6 data-[swipe-direction=left]:inset-y-0 data-[swipe-direction=left]:right-0 data-[swipe-direction=left]:w-6 data-[swipe-direction=right]:inset-y-0 data-[swipe-direction=right]:left-0 data-[swipe-direction=right]:w-6'
 const INDENT_BACKGROUND = 'absolute inset-0 bg-backdrop'
-const INDENT = `relative z-0 bg-base origin-top will-change-transform transition-[transform,border-radius] [transition-duration:calc(400ms*(1-clamp(0,calc(var(--drawer-swipe-progress,0)*100000),1))),calc(250ms*(1-clamp(0,calc(var(--drawer-swipe-progress,0)*100000),1)))] data-[active]:[transform:scale(calc(0.97+(0.03*var(--drawer-swipe-progress,0))))_translateY(calc(0.5rem*(1-var(--drawer-swipe-progress,0))))] data-[active]:[border-start-start-radius:calc(var(--radius-xl)*(1-var(--drawer-swipe-progress,0)))] data-[active]:[border-start-end-radius:calc(var(--radius-xl)*(1-var(--drawer-swipe-progress,0)))] ${DRAWER_EASE} motion-reduce:transition-none`
+const INDENT = `relative isolate bg-base origin-top will-change-transform transition-[transform,border-radius] [transition-duration:calc(400ms*(1-clamp(0,calc(var(--drawer-swipe-progress,0)*100000),1))),calc(250ms*(1-clamp(0,calc(var(--drawer-swipe-progress,0)*100000),1)))] data-[active]:[transform:scale(calc(0.97+(0.03*var(--drawer-swipe-progress,0))))_translateY(calc(0.5rem*(1-var(--drawer-swipe-progress,0))))] data-[active]:[border-start-start-radius:calc(var(--radius-xl)*(1-var(--drawer-swipe-progress,0)))] data-[active]:[border-start-end-radius:calc(var(--radius-xl)*(1-var(--drawer-swipe-progress,0)))] ${DRAWER_EASE} motion-reduce:transition-none`
 const HEADER = 'shrink-0 px-4 pt-4 [[data-part=grabber]+&]:pt-2 flex items-center gap-2'
 const TITLE = 'color-base text-base font-semibold margin-reset flex-1 min-w-0'
 const DESCRIPTION = 'color-muted text-xs margin-reset'

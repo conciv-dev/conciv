@@ -12,6 +12,14 @@ const filename = '/repo/packages/ui-kit-system/src/chip.tsx'
 const tokens = ['test/fixtures/no-color-literal/tokens.css', 'test/fixtures/no-color-literal/chat-tokens.css']
 const options = [{tokens, allow: []}]
 const allowed = [{tokens, allow: [{file: 'packages/ui-kit-system/src/chip.tsx', reason: 'draws on the host page'}]}]
+const allowedText = [
+  {
+    tokens,
+    allow: [
+      {file: 'packages/ui-kit-system/src/chip.tsx', reason: 'fades the chip', text: 'bg-[color-mix(in_srgb,red,blue)]'},
+    ],
+  },
+]
 
 tester.run('no-color-literal', rule, {
   valid: [
@@ -23,8 +31,21 @@ tester.run('no-color-literal', rule, {
     {name: 'an issue reference, not a color', code: "const G = 'see conciv-dev/conciv#177'", options, filename},
     {name: 'a module source, not a color', code: "import * as Fff from '#fff'", options, filename},
     {name: 'a hex literal in an allowed file', code: "const E = '#d7263d'", options: allowed, filename},
+    {
+      name: 'the allowed text in a class string',
+      code: "const H = 'flex bg-[color-mix(in_srgb,red,blue)]'",
+      options: allowedText,
+      filename,
+    },
   ],
   invalid: [
+    {
+      name: 'another color literal in a file with an allowed text',
+      code: "const A = 'bg-[color-mix(in_srgb,red,blue)]'; const B = '#d7263d'",
+      options: allowedText,
+      filename,
+      errors: [{messageId: 'colorLiteral'}],
+    },
     {name: 'a hex literal', code: "const A = '#d7263d'", options, filename, errors: [{messageId: 'colorLiteral'}]},
     {name: 'rgb()', code: "const B = 'rgb(0, 0, 0)'", options, filename, errors: [{messageId: 'colorLiteral'}]},
     {name: 'hsl()', code: "const B = 'hsl(0 0% 0%)'", options, filename, errors: [{messageId: 'colorLiteral'}]},

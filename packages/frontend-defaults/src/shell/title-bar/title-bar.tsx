@@ -20,13 +20,13 @@ const FRAME =
   '@container grid [--titlebar-height:clamp(44px,calc(10.57px_+_9.29cqi),57px)] [--titlebar-reach:calc(var(--titlebar-height)_-_30px)] [--titlebar-edge:calc(var(--titlebar-height)_-_var(--fold,0)_*_var(--titlebar-reach))]'
 const ROOT = `${FRAME} flex-1 min-h-0`
 const ROW =
-  '[grid-area:1/1] z-1 self-start h-[var(--titlebar-height)] grid [--titlebar-side:calc(14px_+_8px_+_14px_+_clamp(4px,1.6cqi,8px)_+_clamp(24px,6.5cqi,32px))] grid-cols-[var(--titlebar-side)_minmax(0,1fr)_var(--titlebar-side)] items-center px-[clamp(8px,2.6cqi,14px)] gap-x-[clamp(4px,1.6cqi,8px)] bg-base data-[folded]:cursor-pointer'
+  '[grid-area:1/1] z-nav self-start h-[var(--titlebar-height)] grid [--titlebar-side:calc(14px_+_8px_+_14px_+_clamp(4px,1.6cqi,8px)_+_clamp(24px,6.5cqi,32px))] grid-cols-[var(--titlebar-side)_minmax(0,1fr)_var(--titlebar-side)] items-center px-[clamp(8px,2.6cqi,14px)] gap-x-[clamp(4px,1.6cqi,8px)] bg-base data-[folded]:cursor-pointer'
 const FOLD =
   '[clip-path:inset(-100vh_-100vw_calc(var(--fold,0)_*_var(--titlebar-reach)_-_(1_-_min(1,var(--fold,0)_*_100000))_*_100vh)_-100vw)] [background-image:linear-gradient(to_bottom,transparent_calc(var(--titlebar-edge)_-_clamp(0px,var(--fold,0)*100000px,1px)),var(--chat-border)_calc(var(--titlebar-edge)_-_clamp(0px,var(--fold,0)*100000px,1px)),var(--chat-border)_var(--titlebar-edge),transparent_var(--titlebar-edge))]'
 const BAR = `${ROW} ${FOLD}`
 const START = 'flex items-center justify-end gap-x-inherit min-w-0'
 const CENTER =
-  'relative isolate justify-self-center w-full max-w-[680px] h-[clamp(30px,9cqi,40px)] text-[length:clamp(12px,3.6cqi,14px)] [translate:0_calc(var(--fold,0)_*_-1_*_var(--titlebar-reach)_/_2)] before:content-empty before:absolute before:inset-0 before:rounded-inherit before:-z-1 before:bg-hover before:opacity-[calc(1_-_var(--fold,0))] flex items-center min-w-0 rounded-xl'
+  'relative justify-self-center w-full max-w-[680px] h-[clamp(30px,9cqi,40px)] text-[length:clamp(12px,3.6cqi,14px)] [translate:0_calc(var(--fold,0)_*_-1_*_var(--titlebar-reach)_/_2)] bg-[color-mix(in_srgb,var(--chat-fill)_calc((1_-_var(--fold,0))_*_100%),transparent)] flex items-center min-w-0 rounded-xl'
 const END = 'flex items-center justify-start gap-x-inherit min-w-0'
 const CONTENT =
   '[grid-area:1/1] min-h-0 pt-[var(--titlebar-height)] data-[overlay]:pt-0 [&[data-overlay]_[data-thread-viewport]]:pt-[calc(var(--titlebar-height)_+_12px)] data-[overlay]:[mask-image:linear-gradient(to_bottom,transparent_var(--titlebar-edge),#000_calc(var(--titlebar-edge)_+_20px))] flex flex-col min-w-0'
