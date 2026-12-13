@@ -530,7 +530,17 @@ function createBrowserDrafts(writable: () => boolean): {store: DraftStore; close
     return committed(transaction)
   }
 
-  const store = createDraftStore({
+  const pending = new Set<Promise<unknown>>()
+  const track = <T>(operation: Promise<T>): Promise<T> => {
+    pending.add(operation)
+    const settle = () => pending.delete(operation)
+    void operation.then(settle, settle)
+    return operation
+  }
+  const settled = (): Promise<void> =>
+    pending.size === 0 ? Promise.resolve() : Promise.allSettled(pending).then(settled)
+
+  const driver: Driver = {
     get: async (key) => StoredTextSchema.safeParse(await get('documents', key)).data ?? null,
     set: async (key, value, strict) => {
       const ids = [...referenced(value)]
@@ -583,16 +593,28 @@ function createBrowserDrafts(writable: () => boolean): {store: DraftStore; close
       return id
     },
     getBlob: async (id) => StoredBlobSchema.safeParse(await get('blobs', id)).data ?? null,
+  }
+
+  const store = createDraftStore({
+    get: (key) => track(driver.get(key)),
+    set: (key, value, strict) => track(driver.set(key, value, strict)),
+    remove: (key) => track(driver.remove(key)),
+    keys: () => track(driver.keys()),
+    clear: () => track(driver.clear()),
+    putBlob: (blob) => track(driver.putBlob(blob)),
+    getBlob: (id) => track(driver.getBlob(id)),
   })
 
   return {
     store,
     close: () => {
       store.dispose()
-      void db.then(
-        (database) => database.close(),
-        () => undefined,
-      )
+      void settled()
+        .then(() => db)
+        .then(
+          (database) => database.close(),
+          () => undefined,
+        )
     },
   }
 }

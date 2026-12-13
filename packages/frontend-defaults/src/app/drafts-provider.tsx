@@ -7,14 +7,14 @@ import {createSimpleContext} from './simple-context.js'
 export const {use: useDrafts, provider: DraftsProvider} = createSimpleContext({
   name: 'Drafts',
   gate: false,
-  init: (): DraftStore | null => {
+  init: (): {readonly store: DraftStore | null} => {
     const drafts = usePlatform().drafts
-    if (drafts === undefined) return null
-    if (drafts !== 'browser') return drafts.store
+    if (drafts === undefined) return {store: null}
+    if (drafts !== 'browser') return {store: drafts.store}
     const {locked} = useEngine()
     const browser = openBrowserDrafts(() => !locked())
-    if (browser === null) return null
+    if (browser === null) return {store: null}
     onCleanup(browser.close)
-    return browser.store
+    return {store: browser.store}
   },
 })

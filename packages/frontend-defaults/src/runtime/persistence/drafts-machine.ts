@@ -14,6 +14,7 @@ type DraftDocumentSlot = {
 }
 
 type DraftRetentionState = {
+  readonly disposed: boolean
   readonly nextAttempt: number
   readonly nextStoreId: number
   readonly latestStoreId: number | undefined
@@ -74,6 +75,7 @@ const none: readonly DraftRetentionEffect[] = []
 
 export function createDraftRetentionState(): DraftRetentionState {
   return {
+    disposed: false,
     nextAttempt: 1,
     nextStoreId: 1,
     latestStoreId: undefined,
@@ -205,6 +207,8 @@ function materialized(
   state: DraftRetentionState,
   event: Extract<DraftRetentionEvent, {type: 'blob.materialized'}>,
 ): DraftRetentionTransition {
+  if (state.disposed) return {state, effects: [{type: 'url.revoke', url: event.url}]}
+
   const existing = state.blobs.get(event.id)
   if (existing) {
     const touch = touched(state, event.id, event.graceMs)
@@ -284,7 +288,7 @@ function disposed(state: DraftRetentionState): DraftRetentionTransition {
   )
   const revokes = slots.map(([, slot]): DraftRetentionEffect => ({type: 'url.revoke', url: slot.url}))
 
-  return {state: createDraftRetentionState(), effects: [...cancels, ...revokes]}
+  return {state: {...state, disposed: true, blobs: new Map()}, effects: [...cancels, ...revokes]}
 }
 
 function reconcile(

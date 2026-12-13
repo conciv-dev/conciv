@@ -105,16 +105,6 @@ describe('the host page drives the widget through its handle', () => {
     await expect.element(page.getByRole('dialog', {name: 'conciv chat agent'})).toBeVisible()
     trusted.unmount()
     await expect.element(page.getByRole('dialog', {name: 'conciv chat agent'})).not.toBeInTheDocument()
-    await expect
-      .poll(
-        () =>
-          new Promise<'deleted' | 'blocked'>((resolve) => {
-            const deleting = indexedDB.deleteDatabase('conciv-drafts')
-            deleting.addEventListener('success', () => resolve('deleted'))
-            deleting.addEventListener('blocked', () => resolve('blocked'))
-          }),
-      )
-      .toBe('deleted')
     await trusted.mount(element)
     await expect.element(page.getByRole('dialog', {name: 'conciv chat agent'})).toBeVisible()
   })

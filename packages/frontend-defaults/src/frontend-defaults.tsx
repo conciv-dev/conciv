@@ -180,7 +180,7 @@ function BoundApp(props: AppParts & {firstEngine: ConnectedEngine}): JSX.Element
     connection,
     connectionGeneration,
     login,
-    drafts: useDrafts(),
+    drafts: useDrafts().store,
   })
   return renderRouter(router, navigation)
 }
@@ -211,7 +211,7 @@ function ServersApp(props: AppParts): JSX.Element {
       if (engine() !== undefined) throw widgetErrors.ALREADY_BOUND()
       connect(nextApiBase, token)
     },
-    drafts: useDrafts(),
+    drafts: useDrafts().store,
   })
   return renderRouter(router, navigation)
 }

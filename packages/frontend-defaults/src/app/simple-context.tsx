@@ -34,7 +34,7 @@ export function createSimpleContext<T, Props extends Record<string, any>>(
     use() {
       const value = useContext(ctx)
 
-      if (value === undefined) throw widgetErrors.OUTSIDE_PROVIDER({hook: `use${input.name}`, provider: input.name})
+      if (!value) throw widgetErrors.OUTSIDE_PROVIDER({hook: `use${input.name}`, provider: input.name})
 
       return value
     },
