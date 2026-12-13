@@ -4,7 +4,7 @@ import {CODE_LIFETIME_MS, makeCodeStore} from '../../src/engine/engine-login.js'
 import {linesRuntime} from '../utils/runtime.js'
 
 describe('login code', () => {
-  test('the engine prints the code with logs off, the fifth wrong code voids the code and is refused as expired, the engine prints a new code at once that no log row holds even at debug, the log drain the host passes gets nothing at off, not even a refused call, then the engine events only at the level and never the code, and that code is trusted', async ({
+  test('the engine prints the code with logs off, the fifth wrong code voids the code and is refused as expired, the engine prints a new code at once that no log row holds even at debug, the log drain the host passes gets nothing at off, not even a refused call, then the engine events only at the level and never the code, and that code is trusted, and a code handed out without printing is printed once, the first time a browser asks for one', async ({
     announced,
     connect,
     untrusted,
@@ -44,6 +44,11 @@ describe('login code', () => {
     expect(drained).toContainEqual(expect.objectContaining({message: 'rpc auth.exchange'}))
     expect(JSON.stringify(drained)).not.toContain(printed[1])
     expect(await browser.rpc.auth.exchange({code: printed[1] ?? ''})).toEqual({token: expect.any(String)})
+    const handedOut = await engine.loginCode()
+    const asking = untrusted(engine)
+    await asking.rpc.auth.requestCode({})
+    await asking.rpc.auth.requestCode({})
+    expect(printed).toEqual([first, printed[1], handedOut])
   })
 
   test('a code is trusted once inside its lifetime and refused after it', () => {

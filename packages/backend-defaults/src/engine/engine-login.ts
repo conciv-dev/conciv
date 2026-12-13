@@ -68,7 +68,7 @@ export type CodeStore = {
   exchange: (code: string) => ExchangeOutcome
 }
 
-type CodeState = {code: string | null; expiresAt: number; failures: number}
+type CodeState = {code: string | null; expiresAt: number; failures: number; announced: boolean}
 
 function sameCode(left: string, right: string): boolean {
   const a = Buffer.from(left)
@@ -110,7 +110,7 @@ export function makeCodeStore(deps: {
   runtime: EngineRuntime
   announce: (announcement: LoginAnnouncement) => void
 }): CodeStore {
-  const state: CodeState = {code: null, expiresAt: 0, failures: 0}
+  const state: CodeState = {code: null, expiresAt: 0, failures: 0, announced: false}
   const live = (): string | null => (state.code !== null && deps.now() < state.expiresAt ? state.code : null)
   const discard = (): void => {
     state.code = null
@@ -121,6 +121,7 @@ export function makeCodeStore(deps: {
     state.code = code
     state.expiresAt = deps.now() + CODE_LIFETIME_MS
     state.failures = 0
+    state.announced = false
     return {code, expiresAt: state.expiresAt}
   }
   return {
@@ -129,8 +130,10 @@ export function makeCodeStore(deps: {
       return code === null ? fresh() : {code, expiresAt: state.expiresAt}
     },
     request: (requester, reissue) => {
-      if (!reissue && live() !== null) return {expiresAt: state.expiresAt}
-      const issued = fresh()
+      const current = live()
+      if (!reissue && current !== null && state.announced) return {expiresAt: state.expiresAt}
+      const issued = !reissue && current !== null ? {code: current, expiresAt: state.expiresAt} : fresh()
+      state.announced = true
       deps.announce({...issued, requester, banner: loginBanner(issued.code, issued.expiresAt, requester)})
       deps.runtime.logInUnit(
         'login.request',
