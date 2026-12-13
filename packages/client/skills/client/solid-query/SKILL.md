@@ -16,41 +16,40 @@ Import every TanStack Query hook, `QueryClient` and `QueryClientProvider` from `
 ## The two rules that are never negotiated
 
 1. **Reads = `useQuery`. Writes = `useMutation`.** "I only need it once when the dialog opens" is a read. "It returns data I then display" is a read. A mutation that calls a list/get procedure is wrong in review, no exceptions.
-2. **Keys come from `appData.utils.<router>.<procedure>.queryOptions({input})`** (`makeRouterUtils` wraps oRPC's `createTanstackQueryUtils`, `packages/client/src/index.ts`). Never write a key array by hand; hand-rolled keys silently miss every invalidation.
+2. **Keys come from `useEngine().utils.<router>.<procedure>.queryOptions({input})`** (`makeRouterUtils` wraps oRPC's `createTanstackQueryUtils`, `packages/client/src/index.ts`). Never write a key array by hand; hand-rolled keys silently miss every invalidation.
 
 ## Canonical call sites (copy these)
 
-From `packages/frontend-defaults/src/pane/chat-pane.tsx:456`:
+Components read the query utils with `useEngine().utils` (`packages/frontend-defaults/src/app/engine-provider.tsx`). From `packages/frontend-defaults/src/pane/chat-pane.tsx:487`:
 
 ```ts
-const markers = useQuery(() => appData.utils.markers.list.queryOptions({input: {sessionId}}))
+const markers = useQuery(() => utils.markers.list.queryOptions({input: {sessionId}}))
 ```
 
-A query `enabled` only while `connected()`, from `packages/frontend-defaults/src/app/warm-session.ts:11-14`:
+A query `enabled` only while `connected()`, from `packages/frontend-defaults/src/app/warm-session.ts:17`:
 
 ```ts
-const newest = useQuery(
-  () => ({...data.utils.sessions.list.queryOptions({input: {limit: 1}}), enabled: connected()}),
-  client,
-)
+const newest = useQuery(() => ({...newestListQuery(utils), enabled: connected()}))
 ```
 
-From `packages/frontend-defaults/src/routes/panel.$sessionId.tsx:93-94` (a prefetch in a route's `beforeLoad`):
+From `packages/frontend-defaults/src/routes/panel._authed.$sessionId.tsx:9-14` (a prefetch in a route's `beforeLoad`; code that cannot call hooks reads `context.conciv`):
 
 ```ts
-const resolved = await context.queryClient.ensureQueryData(
-  context.data.utils.sessions.resolve.queryOptions({input: {id: params.sessionId}}),
-)
+const resolved = await context.conciv.queryClient.ensureQueryData({
+  ...context.conciv.rpc.utils.sessions.resolve.queryOptions({input: {id: params.sessionId}}),
+  networkMode: 'always',
+  retry: false,
+})
 ```
 
-A live read is a query too: `useQuery(() => appData.utils.sessions.changes.liveOptions())`
-(`packages/frontend-defaults/src/composer/session-selector.tsx:157`).
+A live read is a query too: `useQuery(() => utils.meta.harnesses.liveOptions())`
+(`packages/frontend-defaults/src/data/harness-meta.ts:27`).
 
 ## Solid-specific mechanics (from @tanstack/solid-query source)
 
 - `useQuery` takes a FUNCTION returning options; it is wrapped in `createMemo` (`useQuery.ts`). Reactivity comes from reading signals INSIDE that function (`enabled: open()`, input from a signal). A plain object argument is a type error; reading signals outside the function loses reactivity.
 - The result is a Solid store updated via `reconcile` (`useBaseQuery.ts`). Access fields in JSX (`list.data`, `list.isPending`) for fine-grained updates. NEVER destructure the result: destructuring snapshots it dead.
-- This app's `QueryClient` defaults every query to `staleTime: Infinity` and `refetchOnWindowFocus: 'always'` (`packages/frontend-defaults/src/router.tsx:173`). Data changes only three ways: a server push (`liveOptions`), an invalidation at the action of ours that changed it, or a window refocus. Never add a per-query `staleTime` to make data refresh; invalidate it where we change it, or poll with `refetchInterval` where the server changes it with no push. An explicit `refetchOnWindowFocus: true` turns the refocus refetch OFF under an infinite staleTime; use `'always'` or leave the default.
+- This app's `QueryClient` defaults every query to `staleTime: Infinity` and `refetchOnWindowFocus: 'always'` (`packages/frontend-defaults/src/app/query-provider.tsx:10-11`). Data changes only three ways: a server push (`liveOptions`), an invalidation at the action of ours that changed it, or a window refocus. Never add a per-query `staleTime` to make data refresh; invalidate it where we change it, or poll with `refetchInterval` where the server changes it with no push. An explicit `refetchOnWindowFocus: true` turns the refocus refetch OFF under an infinite staleTime; use `'always'` or leave the default.
 
 ## State vocabulary (drives the UI async matrix)
 
@@ -62,13 +61,13 @@ A live read is a query too: `useQuery(() => appData.utils.sessions.changes.liveO
 | `isError && data`                        | refetch failed over good data | stale banner; freeze liveness affordances |
 | `dataUpdatedAt`                          | freshness                     | "Checked Ns ago" honesty copy             |
 
-For enabled-gated queries use `isLoading`, never bare `isPending`: a disabled query is pending forever, so an `isPending` skeleton flashes on every open even with cached data (in-repo precedent: `packages/frontend-defaults/src/composer/session-selector.tsx:390`).
+For enabled-gated queries use `isLoading`, never bare `isPending`: a disabled query is pending forever, so an `isPending` skeleton flashes on every open even with cached data (in-repo precedent: `packages/frontend-defaults/src/composer/session-selector.tsx:422`).
 
 Polling: `refetchInterval` accepts a function or `false`: gate it on visibility/step signals (`open() ? 4_000 : false`); add `refetchIntervalInBackground: false`.
 
 ## Invalidation
 
-Use the app helper (`appData.invalidateSession(sessionId)` when one session changed, `appData.invalidateSessions()` only to refresh them all; `packages/frontend-defaults/src/data/app-data.ts:82-83`) or `queryClient.invalidateQueries(appData.utils.<x>.<y>.key())` in mutation `onSuccess`. If you wrote a mutation and invalidated nothing, say why in the diff or it is a review finding.
+Use the app helper (`useSessions().invalidateSession(sessionId)` when one session changed, `useSessions().invalidateSessions()` only to refresh them all; `packages/frontend-defaults/src/app/sessions-provider.tsx:78-79,123`) or `queryClient.invalidateQueries({queryKey: utils.<x>.<y>.key()})` in mutation `onSuccess`. If you wrote a mutation and invalidated nothing, say why in the diff or it is a review finding.
 
 ## Red flags: stop and fix
 
