@@ -130,7 +130,12 @@ export function StatusBar(props: StatusBarProps): JSX.Element {
           <Tooltip.Root disabled={chip().reason === undefined}>
             <Tooltip.Trigger
               asChild={(triggerProps) => (
-                <span {...triggerProps()} class={`${CHIP_BASE} ${CHIP[chip().kind]}`} role="status">
+                <span
+                  {...triggerProps()}
+                  class={`${CHIP_BASE} ${CHIP[chip().kind]}`}
+                  role="status"
+                  aria-description={chip().reason}
+                >
                   <Show when={chip().kind === 'running'}>
                     <span class={CHIP_DOT} aria-hidden="true" />
                   </Show>
