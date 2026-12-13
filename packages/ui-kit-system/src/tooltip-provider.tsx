@@ -35,6 +35,7 @@ import {
   createTooltipMachine,
   type TooltipApi,
   type TooltipArming,
+  type TooltipGlide,
   type TooltipMachine,
   type TooltipTimings,
 } from './tooltip-machine.js'
@@ -96,7 +97,7 @@ const SIZE = 'box-content'
 
 const ARROW = '[--arrow-size:8px] [--arrow-background:var(--chat-surface)] *:rounded-xs'
 
-const LAYER = 'flex shrink-0 items-center justify-center'
+const LAYER = 'flex shrink-0 items-center justify-center data-[leaving]:absolute data-[leaving]:inset-0'
 
 const FUSE =
   'fixed top-0 left-0 invisible data-[placed]:visible [transform:translate3d(var(--x),var(--y),0)] w-[var(--reference-width)] h-0.5 px-1 data-[orientation=vertical]:w-0.5 data-[orientation=vertical]:h-[var(--reference-height)] data-[orientation=vertical]:px-0 data-[orientation=vertical]:py-1 *:block *:size-full *:rounded-full *:bg-primary *:origin-top-left'
@@ -280,7 +281,7 @@ function Layer(props: {stage: Stage; memberKey: string}): JSX.Element {
   const isLeaving = () => props.stage.machine.glide.current()?.leavingKey === props.memberKey
   return (
     <span
-      class={cx(LAYER, isLeaving() && 'absolute inset-0')}
+      class={LAYER}
       aria-hidden={isLeaving() ? 'true' : undefined}
       ref={(element) => enterLayer(props.stage, {key: props.memberKey, element})}
     />
@@ -291,7 +292,20 @@ function enterLayer(stage: Stage, layer: {key: string; element: HTMLElement}): v
   stage.setParts('layers', layer.key, layer.element)
   onCleanup(() => stage.setParts('layers', layer.key, undefined))
   onMount(() => swapLayers(stage, layer.element))
-  createRenderEffect(on(stage.machine.glide.current, () => swapWhenReentered(stage, layer), {defer: true}))
+  createRenderEffect(on(stage.machine.glide.current, (glide, previous) => placeLayer(stage, {layer, glide, previous})))
+}
+
+function placeLayer(
+  stage: Stage,
+  change: {
+    layer: {key: string; element: HTMLElement}
+    glide: TooltipGlide | null
+    previous: TooltipGlide | null | undefined
+  },
+): void {
+  const {layer, glide, previous} = change
+  layer.element.toggleAttribute('data-leaving', glide?.leavingKey === layer.key)
+  if (previous !== undefined) swapWhenReentered(stage, layer)
 }
 
 function swapWhenReentered(stage: Stage, layer: {key: string; element: HTMLElement}): void {
