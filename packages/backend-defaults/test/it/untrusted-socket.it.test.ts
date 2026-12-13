@@ -3,7 +3,7 @@ import {z} from 'zod'
 import {test} from '../utils/engine-test.js'
 
 describe('untrusted socket', () => {
-  test('a browser that has not logged in may call only the login procedures, an agent sees its page under the browser tab id it sent as one to authorize and cannot act in it, the page is gone once it closes or logs in, the browser may call everything once it logs in, and its tab is listed under the same id, signed in', async ({
+  test('a browser that has not logged in may call only the login procedures, an agent sees its page under the browser tab id it sent as one to authorize and cannot act in it, the page is gone once it closes or logs in, the browser may call everything once it logs in, and its tab is listed under the same id, signed in; a reload that has not logged in yet is told to authorize, not that the tab closed', async ({
     createEngine,
     untrusted,
     mcpAgent,
@@ -79,7 +79,17 @@ describe('untrusted socket', () => {
         session: expect.objectContaining({id: sessionId}),
       }),
     ])
+    const reloaded = untrusted(engine, about)
+    await expect(reloaded.rpc.sessions.list({})).rejects.toThrow('this connection is not trusted')
     gone.abort()
     await expect(opened).rejects.toThrow()
+    const actedAfterReload = await agent.callTool({
+      name: 'execute_typescript',
+      arguments: {typescriptCode: 'return 1', tab: about.tab},
+    })
+    expect(actedAfterReload).toMatchObject({isError: true})
+    expect(JSON.stringify(actedAfterReload.content)).toContain(
+      `ai.TAB_NOT_AUTHORIZED: tab ${about.tab} (${about.href}) is not authorized on this engine yet`,
+    )
   })
 })

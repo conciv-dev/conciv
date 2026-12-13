@@ -145,11 +145,11 @@ async function admitHub(
 ): Promise<Admitted | string> {
   if (tab === undefined) return {scope: await deps.sessionFor(null, nativeId), tab: null, outside: true, allow: allowed}
   const owner = await deps.tabOwner(tab)
-  if (owner === undefined) {
-    const [row] = await deps.tabRows(tab, false)
-    if (row?.state === 'unauthorized') return declaredText(aiErrors.TAB_NOT_AUTHORIZED({tab, href: row.href}))
-    return declaredText(aiErrors.TAB_NOT_OPEN({tab}))
+  if (owner === undefined || !owner.open) {
+    const page = (await deps.tabRows(tab, false)).find((row) => row.state === 'unauthorized')
+    if (page !== undefined) return declaredText(aiErrors.TAB_NOT_AUTHORIZED({tab, href: page.href}))
   }
+  if (owner === undefined) return declaredText(aiErrors.TAB_NOT_OPEN({tab}))
   if (!owner.open && kind === 'act') return declaredText(aiErrors.TAB_CLOSED({tab}))
   const scope = deps.forSession(owner.sessionId)
   const allow = async (signal: AbortSignal) =>
