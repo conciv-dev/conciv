@@ -2,7 +2,7 @@ import {BrowserTabId} from '@conciv/protocol/schema/browser-tab'
 
 const MAX_TAB_SEGMENTS = 8
 
-export type TabClaim = {readonly tab: BrowserTabId; readonly persist: boolean}
+export type ClaimedTab = {readonly tab: BrowserTabId; readonly persist: boolean}
 
 type TabClaimState =
   | {readonly type: 'reading'}
@@ -14,7 +14,7 @@ type TabClaimState =
     }
   | {readonly type: 'saving'; readonly tab: BrowserTabId; readonly refusals: number}
   | {readonly type: 'locking'; readonly tab: BrowserTabId; readonly refusals: number}
-  | ({readonly type: 'claimed'} & TabClaim)
+  | ({readonly type: 'claimed'} & ClaimedTab)
 
 export type TabClaimEvent =
   | {readonly type: 'id-read'; readonly read: 'missing' | 'unreadable'}

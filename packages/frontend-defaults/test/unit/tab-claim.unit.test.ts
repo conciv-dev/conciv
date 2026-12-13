@@ -1,34 +1,49 @@
 // @vitest-environment node
 import {describe, expect, it} from 'vitest'
+import type {EvlogError} from 'evlog'
 import {BrowserTabId} from '@conciv/protocol/schema/browser-tab'
 import type {WebStorage} from '@internal/storage-history'
 import {claimBrowserTab} from '../../src/runtime/browser-tab/tab-claim.js'
 import {mapStorage, unreadableStorage} from '../utils/map-storage.js'
 
 describe('a named widget claims its browser tab id', () => {
-  const claim = (storage: WebStorage | undefined, signal: AbortSignal, locks: LockManager | undefined) =>
-    claimBrowserTab({widget: 'docs', storage, locks, signal})
+  const claim = (
+    storage: WebStorage | undefined,
+    signal: AbortSignal,
+    locks: LockManager | undefined,
+    reported: EvlogError[] = [],
+  ) =>
+    claimBrowserTab({
+      widget: 'docs',
+      storage,
+      locks,
+      signal,
+      report: (error) => {
+        reported.push(error)
+      },
+    })
 
   it('a missing id is made and saved, a second claim while it is held gets a saved id derived from it, and the first id is claimed again once its signal aborts', async () => {
     const storage = mapStorage()
     const first = new AbortController()
     const second = new AbortController()
     const third = new AbortController()
+    const reported: EvlogError[] = []
 
-    const made = await claim(storage, first.signal, navigator.locks)
-    expect(made).toEqual({tab: expect.stringMatching(/^tab_[a-f0-9-]{36}$/u), persist: true, problems: []})
+    const made = await claim(storage, first.signal, navigator.locks, reported)
+    expect(made).toEqual({tab: expect.stringMatching(/^tab_[a-f0-9-]{36}$/u), persist: true})
     expect(storage.values.get('conciv-tab-id:docs')).toBe(made.tab)
 
-    const derived = await claim(mapStorage({'conciv-tab-id:docs': made.tab}), second.signal, navigator.locks)
+    const derived = await claim(mapStorage({'conciv-tab-id:docs': made.tab}), second.signal, navigator.locks, reported)
     expect(derived).toEqual({
       tab: expect.stringMatching(new RegExp(`^${made.tab}\\.[a-f0-9-]{36}$`, 'u')),
       persist: true,
-      problems: [],
     })
 
     first.abort()
     await navigator.locks.request(`conciv-tab:${made.tab}`, () => undefined)
-    expect(await claim(storage, third.signal, navigator.locks)).toEqual({tab: made.tab, persist: true, problems: []})
+    expect(await claim(storage, third.signal, navigator.locks, reported)).toEqual({tab: made.tab, persist: true})
+    expect(reported).toEqual([])
     second.abort()
     third.abort()
   })

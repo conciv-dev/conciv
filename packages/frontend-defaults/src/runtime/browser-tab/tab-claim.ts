@@ -5,7 +5,7 @@ import type {WebStorage} from '@internal/storage-history'
 import {
   startTabClaim,
   transitionTabClaim,
-  type TabClaim,
+  type ClaimedTab,
   type TabClaimEffect,
   type TabClaimEvent,
   type TabClaimTransition,
@@ -16,11 +16,8 @@ type ClaimBrowserTabInput = {
   readonly storage: WebStorage | undefined
   readonly locks: LockManager | undefined
   readonly signal: AbortSignal
+  readonly report: (error: EvlogError) => void
 }
-
-type Claiming = ClaimBrowserTabInput & {readonly problems: EvlogError[]}
-
-export type ClaimedTab = TabClaim & {readonly problems: readonly EvlogError[]}
 
 type LockAnswer = Extract<TabClaimEvent, {type: 'lock-answered'}>['answer']
 
@@ -28,24 +25,24 @@ export function freshTabId(): BrowserTabId {
   return BrowserTabId.parse(`tab_${crypto.randomUUID()}`)
 }
 
-function readId(input: Claiming, key: string): TabClaimEvent {
+function readId(input: ClaimBrowserTabInput, key: string): TabClaimEvent {
   if (input.storage === undefined) return {type: 'id-read', read: 'unreadable'}
   try {
     const stored = BrowserTabId.safeParse(input.storage.getItem(key))
     return stored.success ? {type: 'id-read', read: 'value', tab: stored.data} : {type: 'id-read', read: 'missing'}
   } catch {
-    input.problems.push(persistenceErrors.NOT_READ({key}))
+    input.report(persistenceErrors.NOT_READ({key}))
     return {type: 'id-read', read: 'unreadable'}
   }
 }
 
-function saveId(input: Claiming, key: string, tab: BrowserTabId): TabClaimEvent {
+function saveId(input: ClaimBrowserTabInput, key: string, tab: BrowserTabId): TabClaimEvent {
   if (input.storage === undefined) return {type: 'id-saved', saved: 'failed'}
   try {
     input.storage.setItem(key, tab)
     return {type: 'id-saved', saved: 'ok'}
   } catch {
-    input.problems.push(persistenceErrors.NOT_STORED({key}))
+    input.report(persistenceErrors.NOT_STORED({key}))
     return {type: 'id-saved', saved: 'failed'}
   }
 }
@@ -57,7 +54,7 @@ function untilAborted(signal: AbortSignal): Promise<void> {
   })
 }
 
-async function holdLock(locks: LockManager, name: string, input: Claiming): Promise<LockAnswer> {
+async function holdLock(locks: LockManager, name: string, input: ClaimBrowserTabInput): Promise<LockAnswer> {
   const answered = Promise.withResolvers<LockAnswer>()
   try {
     locks
@@ -68,12 +65,12 @@ async function holdLock(locks: LockManager, name: string, input: Claiming): Prom
       .catch(answered.reject)
     return await answered.promise
   } catch {
-    input.problems.push(tabErrors.NOT_CLAIMED({name}))
+    input.report(tabErrors.NOT_CLAIMED({name}))
     return 'failed'
   }
 }
 
-async function perform(input: Claiming, key: string, effect: TabClaimEffect): Promise<TabClaimEvent> {
+async function perform(input: ClaimBrowserTabInput, key: string, effect: TabClaimEffect): Promise<TabClaimEvent> {
   if (effect.type === 'read-id') return readId(input, key)
   if (effect.type === 'save-id') return saveId(input, key, effect.tab)
   if (effect.type === 'make-uuid') return {type: 'uuid-made', uuid: crypto.randomUUID()}
@@ -81,10 +78,10 @@ async function perform(input: Claiming, key: string, effect: TabClaimEffect): Pr
   return {type: 'lock-answered', answer: await holdLock(input.locks, `conciv-tab:${effect.tab}`, input)}
 }
 
-async function settle(input: Claiming, key: string, step: TabClaimTransition): Promise<ClaimedTab> {
-  if (step.state.type === 'claimed') return {tab: step.state.tab, persist: step.state.persist, problems: input.problems}
+async function settle(input: ClaimBrowserTabInput, key: string, step: TabClaimTransition): Promise<ClaimedTab> {
+  if (step.state.type === 'claimed') return {tab: step.state.tab, persist: step.state.persist}
   const [effect] = step.effects
-  if (effect === undefined) return {tab: freshTabId(), persist: false, problems: input.problems}
+  if (effect === undefined) return {tab: freshTabId(), persist: false}
   return settle(input, key, transitionTabClaim(step.state, await perform(input, key, effect)))
 }
 
@@ -93,5 +90,5 @@ export function tabIdKey(widget: WidgetId): string {
 }
 
 export async function claimBrowserTab(input: ClaimBrowserTabInput): Promise<ClaimedTab> {
-  return settle({...input, problems: []}, tabIdKey(input.widget), startTabClaim())
+  return settle(input, tabIdKey(input.widget), startTabClaim())
 }

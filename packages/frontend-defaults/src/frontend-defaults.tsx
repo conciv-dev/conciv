@@ -19,6 +19,7 @@ import {widgetErrors} from '@conciv/errors'
 import {useLog} from '@conciv/frontend-plugin-api/host'
 import {BrowserTabProvider, useBrowserTab} from './runtime/browser-tab/browser-tab-provider.js'
 import {WidgetLogProvider} from './app/widget-log-provider.js'
+import {SetupErrorsProvider} from './app/setup-errors.js'
 import {EngineProvider, boundEngine, useEngine, type EngineContext} from './app/engine-provider.js'
 import type {Log} from 'evlog'
 
@@ -228,15 +229,17 @@ export function ConcivApp(props: {platform: Platform}): JSX.Element {
   const parts = {platform, settings, plugins, builtins}
   return (
     <PlatformProvider value={platform}>
-      <BrowserTabProvider>
-        <EngineProvider>
-          <WidgetLogProvider>
-            <Show when={firstBinding(useEngine())} fallback={<ServersApp {...parts} />}>
-              {(binding) => <BoundApp {...parts} binding={binding()} />}
-            </Show>
-          </WidgetLogProvider>
-        </EngineProvider>
-      </BrowserTabProvider>
+      <SetupErrorsProvider>
+        <BrowserTabProvider>
+          <EngineProvider>
+            <WidgetLogProvider>
+              <Show when={firstBinding(useEngine())} fallback={<ServersApp {...parts} />}>
+                {(binding) => <BoundApp {...parts} binding={binding()} />}
+              </Show>
+            </WidgetLogProvider>
+          </EngineProvider>
+        </BrowserTabProvider>
+      </SetupErrorsProvider>
     </PlatformProvider>
   )
 }
