@@ -8,7 +8,7 @@ import {useComments} from './comments.js'
 const PANEL =
   'flex-1 min-h-0 w-96 max-w-full pointer-events-auto flex flex-col bg-base color-base border border-base rounded-xl shadow-lg overflow-hidden anim-presence-in'
 const TOGGLE = 'pointer-events-auto shadow-lg'
-const FEED_ITEM = 'w-full h-auto justify-start text-start !text-sm !leading-normal !pad-optical-2.5 rounded-none'
+const FEED_ITEM = 'w-full h-auto justify-start text-start text-sm leading-normal pad-optical-2.5 rounded-none'
 
 const TextPart = z.object({text: z.string()})
 const MentionPart = z.object({label: z.string()})
