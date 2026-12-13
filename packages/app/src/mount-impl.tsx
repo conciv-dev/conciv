@@ -4,6 +4,7 @@ import {makeEventListener} from '@solid-primitives/event-listener'
 import {createMemoryHistory} from '@tanstack/solid-router'
 import type {Deferred} from 'effect'
 import type {WidgetApi} from '@conciv/protocol/widget'
+import type {WidgetId} from '@conciv/protocol/schema/browser-tab'
 import {
   ConcivApp,
   WIDGET_LAYER,
@@ -155,7 +156,14 @@ function mountEngine(init: ConcivInit): MountEngine {
   })
 }
 
-export function mountImpl(init: ConcivInit, el: HTMLElement, widget: Deferred.Deferred<WidgetApi>): () => void {
+export type WidgetName = {readonly id: WidgetId; readonly named: boolean}
+
+export function mountImpl(
+  init: ConcivInit,
+  name: WidgetName,
+  el: HTMLElement,
+  widget: Deferred.Deferred<WidgetApi>,
+): () => void {
   const hostRouter = window.__TSR_ROUTER__
   const settings = init.settings ?? metaSettings()
   const engine = mountEngine(init)
@@ -167,7 +175,12 @@ export function mountImpl(init: ConcivInit, el: HTMLElement, widget: Deferred.De
   const platform: Platform = {
     engine: engine.engine,
     connect: engine.connect,
-    navigation: servers ? {history: createMemoryHistory({initialEntries: [connectPath(settings)]})} : {widget: init.id},
+    id: name.id,
+    navigation: servers
+      ? {history: createMemoryHistory({initialEntries: [connectPath(settings)]})}
+      : name.named
+        ? 'stored'
+        : 'memory',
     root: shadow.root,
     settings,
     plugins: init.plugins,

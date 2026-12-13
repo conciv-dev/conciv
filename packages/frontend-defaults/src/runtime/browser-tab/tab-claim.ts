@@ -12,7 +12,7 @@ import {
 } from './tab-claim-machine.js'
 
 type ClaimBrowserTabInput = {
-  readonly widget: WidgetId | undefined
+  readonly widget: WidgetId
   readonly storage: WebStorage | undefined
   readonly locks: LockManager | undefined
   readonly signal: AbortSignal
@@ -21,7 +21,7 @@ type ClaimBrowserTabInput = {
 
 type LockAnswer = Extract<TabClaimEvent, {type: 'lock-answered'}>['answer']
 
-function freshId(): BrowserTabId {
+export function freshTabId(): BrowserTabId {
   return BrowserTabId.parse(`tab_${crypto.randomUUID()}`)
 }
 
@@ -93,11 +93,10 @@ async function perform(input: ClaimBrowserTabInput, key: string, effect: TabClai
 async function settle(input: ClaimBrowserTabInput, key: string, step: TabClaimTransition): Promise<ClaimedTab> {
   if (step.state.type === 'claimed') return {tab: step.state.tab, persist: step.state.persist}
   const [effect] = step.effects
-  if (effect === undefined) return {tab: freshId(), persist: false}
+  if (effect === undefined) return {tab: freshTabId(), persist: false}
   return settle(input, key, transitionTabClaim(step.state, await perform(input, key, effect)))
 }
 
 export async function claimBrowserTab(input: ClaimBrowserTabInput): Promise<ClaimedTab> {
-  if (input.widget === undefined) return {tab: freshId(), persist: false}
   return settle(input, `conciv-tab-id:${input.widget}`, startTabClaim())
 }

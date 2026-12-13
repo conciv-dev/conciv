@@ -5,7 +5,7 @@ import type {WebStorage} from '@internal/storage-history'
 import {createSimpleContext} from '../../app/simple-context.js'
 import {usePlatform} from '../../app/platform.js'
 import {readSessionStorage} from '../persistence/session-storage.js'
-import {claimBrowserTab} from './tab-claim.js'
+import {claimBrowserTab, freshTabId} from './tab-claim.js'
 
 function openTabStorage(log: Pick<Log, 'warn'>): WebStorage | undefined {
   try {
@@ -21,18 +21,19 @@ export const {provider: BrowserTabProvider, use: useBrowserTab} = createSimpleCo
   gate: true,
   init: () => {
     const log = useLog()
-    const navigation = usePlatform().navigation
-    const widget = typeof navigation === 'object' && 'widget' in navigation ? navigation.widget : undefined
+    const platform = usePlatform()
     const claiming = new AbortController()
     onCleanup(() => claiming.abort())
     const [claimed] = createResource(() =>
-      claimBrowserTab({
-        widget,
-        storage: openTabStorage(log),
-        locks: typeof navigator === 'undefined' ? undefined : navigator.locks,
-        signal: claiming.signal,
-        log,
-      }),
+      platform.navigation === 'stored'
+        ? claimBrowserTab({
+            widget: platform.id,
+            storage: openTabStorage(log),
+            locks: typeof navigator === 'undefined' ? undefined : navigator.locks,
+            signal: claiming.signal,
+            log,
+          })
+        : {tab: freshTabId(), persist: false},
     )
     return {
       ready: () => claimed.state === 'ready',

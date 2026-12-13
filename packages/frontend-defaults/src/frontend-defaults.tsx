@@ -93,14 +93,13 @@ function watchHistoryTrust(trust: EngineConnection['trust']) {
 function navigationHistory(platform: Platform, connection: EngineConnection | undefined, log: Log): Navigation {
   const navigation = platform.navigation
   if (navigation === 'browser') return {history: createBrowserHistory(), settled: Promise.resolve(), teardown: []}
-  if ('history' in navigation) return {history: navigation.history, settled: Promise.resolve(), teardown: []}
-  const {widget} = navigation
+  if (typeof navigation === 'object') return {history: navigation.history, settled: Promise.resolve(), teardown: []}
   const {tab, persist} = useBrowserTab()
   const adapter =
-    widget !== undefined && persist && connection !== undefined
+    navigation === 'stored' && persist && connection !== undefined
       ? engineHistoryAdapter({
           rpc: makeEngineRpcClient(() => connection).history,
-          key: {widget, tab},
+          key: {widget: platform.id, tab},
           trust: watchHistoryTrust(connection.trust),
         })
       : memoryHistoryAdapter()
