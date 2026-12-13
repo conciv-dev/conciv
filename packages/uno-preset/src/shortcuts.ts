@@ -29,3 +29,27 @@ export const shadows = {
   'shadow-chat-hairline-top': '[box-shadow:inset_0_1px_0_var(--chat-border)]',
   'shadow-chat-pick': '[box-shadow:0_0_0_1px_var(--chat-accent),0_0_16px_var(--chat-accent-soft)]',
 } satisfies StaticShortcutMap
+
+export const layers = {
+  'z-whiteboard': '-z-30',
+  'z-panel-ruler': '-z-20',
+  'z-earlier-messages': 'z-10',
+  'z-status-group': 'z-20',
+  'z-quick-grabber': 'z-30',
+  'z-code-actions': 'z-40',
+  'z-panel-handles': 'z-50',
+  'z-permission-strip': 'z-60',
+  'z-status-count': 'z-70',
+  'z-nav': 'z-80',
+  'z-error-banner': 'z-90',
+  'z-floating-panel': 'z-110',
+  'z-toast': 'z-120',
+  'z-modal-backdrop': 'z-140',
+  'z-modal-content': 'z-150',
+  'z-drawer-backdrop': 'z-160',
+  'z-drawer-content': 'z-170',
+  'z-dropdown': 'z-180',
+  'z-tooltip': 'z-190',
+  'z-drag-preview': 'z-200',
+  'z-edge-tab': 'z-210',
+} satisfies StaticShortcutMap

@@ -4,7 +4,7 @@ import type {CSSEntry, Preflight, Preset, UserConfig} from 'unocss'
 import {colors, colorShortcuts, theme, variablePrefix} from './theme.js'
 import {motion} from './motion.js'
 import {typography} from './typography.js'
-import {controls, effects, shadows, shortcuts} from './shortcuts.js'
+import {controls, effects, layers, shadows, shortcuts} from './shortcuts.js'
 import {gutterRules, insetRules, opticalRules} from './rules.js'
 import {svgVariant} from './variants.js'
 import {blocklist} from './blocklist.js'
@@ -77,6 +77,7 @@ export function presetConciv(options: PresetConcivOptions = {}): Preset<Theme> {
       ...motion,
       ...effects,
       ...shadows,
+      ...layers,
     },
   }
 }
