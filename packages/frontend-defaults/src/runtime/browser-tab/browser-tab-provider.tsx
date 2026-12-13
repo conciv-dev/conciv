@@ -1,12 +1,11 @@
 import {createResource, onCleanup} from 'solid-js'
 import type {Log} from 'evlog'
-import {widgetErrors} from '@conciv/errors'
 import type {WidgetId} from '@conciv/protocol/schema/browser-tab'
 import {useLog} from '@conciv/frontend-plugin-api/host'
 import type {WebStorage} from '@internal/storage-history'
 import {createSimpleContext} from '../../app/simple-context.js'
 import {readSessionStorage} from '../persistence/session-storage.js'
-import {claimBrowserTab, type ClaimedTab} from './tab-claim.js'
+import {claimBrowserTab} from './tab-claim.js'
 
 function openTabStorage(log: Pick<Log, 'warn'>): WebStorage | undefined {
   try {
@@ -33,18 +32,13 @@ export const {provider: BrowserTabProvider, use: useBrowserTab} = createSimpleCo
         log,
       }),
     )
-    const read = (): ClaimedTab => {
-      const value = claimed()
-      if (value === undefined) throw widgetErrors.OUTSIDE_PROVIDER({hook: 'useBrowserTab', provider: 'a claimed tab'})
-      return value
-    }
     return {
       ready: () => claimed.state === 'ready',
       get tab() {
-        return read().tab
+        return claimed()!.tab
       },
       get persist() {
-        return read().persist
+        return claimed()!.persist
       },
     }
   },

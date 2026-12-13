@@ -11,8 +11,6 @@ import {
   type TabClaimTransition,
 } from './tab-claim-machine.js'
 
-export type {ClaimedTab} from './tab-claim-machine.js'
-
 type ClaimBrowserTabInput = {
   readonly widget: WidgetId | undefined
   readonly storage: WebStorage | undefined
