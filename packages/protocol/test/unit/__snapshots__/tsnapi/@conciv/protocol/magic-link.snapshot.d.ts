@@ -3,8 +3,8 @@
  */
 // #region Functions
 export declare function linkHash(_: string): {
-  params: URLSearchParams;
-  hash: () => string;
+  code: string | null;
+  hash: (_: string | null) => string;
 };
 export declare function magicLinkUrl(_: string, _: string): string;
 // #endregion
