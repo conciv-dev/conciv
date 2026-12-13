@@ -105,7 +105,8 @@ function listTabsTool(deps: CallDeps, request: CallRequest) {
     const refusal = await admitCaller(deps, request)
     if (refusal !== null) return refusedReply(refusal)
     const rows = await deps.tabRows(args.tab)
-    if (request.trace.hub !== null && args.tab === undefined && rows.length === 0) {
+    const linked = request.trace.hub !== null && request.engineCaller
+    if (linked && args.tab === undefined && rows.length === 0) {
       const url = deps.pageUrl()
       const signIn = url === undefined ? {command: 'conciv auth link <page URL>'} : deps.signInLink(url)
       return {
@@ -113,21 +114,20 @@ function listTabsTool(deps: CallDeps, request: CallRequest) {
         structuredContent: {tabs: rows, signIn},
       }
     }
-    const tabs =
-      request.trace.hub === null
-        ? rows
-        : rows.map((row) =>
-            row.state === 'unauthorized'
-              ? {
-                  ...row,
-                  authorize: aiErrors.TAB_NOT_AUTHORIZED({
-                    tab: row.tab,
-                    href: row.href,
-                    signInLink: deps.signInLink(row.href).link,
-                  }).message,
-                }
-              : row,
-          )
+    const tabs = linked
+      ? rows.map((row) =>
+          row.state === 'unauthorized'
+            ? {
+                ...row,
+                authorize: aiErrors.TAB_NOT_AUTHORIZED({
+                  tab: row.tab,
+                  href: row.href,
+                  signInLink: deps.signInLink(row.href).link,
+                }).message,
+              }
+            : row,
+        )
+      : rows
     return {content: [{type: 'text', text: safeStringify({tabs})}], structuredContent: {tabs}}
   })
 }
@@ -204,6 +204,7 @@ async function handleMcp(deps: McpVars['mcp'], raw: Request): Promise<Response> 
     nativeId: nativeIdFromHeaders(raw.headers),
     trace: callTrace((name) => raw.headers.get(name), deps.ids),
     signal: raw.signal,
+    engineCaller: deps.engineCaller(raw.url),
   }
   const catalog = await deps.catalog()
   const {tools, unavailable} = await engineTools(deps, catalog, request)

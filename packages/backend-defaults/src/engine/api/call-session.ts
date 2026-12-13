@@ -58,6 +58,7 @@ export type CallDeps = {
   tabOpen: (sessionId: SessionId) => Promise<boolean>
   tabRows: (only: SessionId | undefined) => Promise<TabRow[]>
   signInLink: (pageUrl: string) => {link: string; expiresAt: number}
+  engineCaller: (url: string) => boolean
   pageUrl: () => string | undefined
   admitOutside: (scope: SessionScope, client: string | null, signal: AbortSignal) => Promise<string | null>
   hubRefusal: (client: string | null) => Promise<string | null>
@@ -76,6 +77,7 @@ export type CallRequest = {
   nativeId: HarnessSessionId | null
   trace: CallTrace
   signal: AbortSignal
+  engineCaller: boolean
 }
 
 export type CallKind = 'act' | 'read'
@@ -125,7 +127,7 @@ export async function admit(
   const refused = await admitCaller(deps, request)
   if (refused !== null) return refused
   const hub = request.trace.hub
-  if (hub !== null) return admitHub(deps, hub.client, request.nativeId, tab, kind)
+  if (hub !== null) return admitHub(deps, hub.client, request.nativeId, tab, kind, request.engineCaller)
   if (request.header !== null || request.nativeId !== null) {
     const scope = await deps.sessionFor(request.header, request.nativeId)
     if (tab !== undefined && tab !== scope.id) return declaredText(aiErrors.TAB_NOT_YOURS({tab}))
@@ -135,11 +137,22 @@ export async function admit(
   return {scope: await deps.sessionFor(null, null), tab: null, outside: false, allow: allowed}
 }
 
-async function tabRefusal(deps: CallDeps, tab: SessionId, kind: CallKind): Promise<string | null> {
+async function tabRefusal(
+  deps: CallDeps,
+  tab: SessionId,
+  kind: CallKind,
+  engineCaller: boolean,
+): Promise<string | null> {
   if (await deps.tabOpen(tab)) return null
   const [row] = await deps.tabRows(tab)
   if (row?.state === 'unauthorized')
-    return declaredText(aiErrors.TAB_NOT_AUTHORIZED({tab, href: row.href, signInLink: deps.signInLink(row.href).link}))
+    return declaredText(
+      aiErrors.TAB_NOT_AUTHORIZED({
+        tab,
+        href: row.href,
+        signInLink: engineCaller ? deps.signInLink(row.href).link : undefined,
+      }),
+    )
   if (kind === 'read' && row !== undefined) return null
   return declaredText(aiErrors.TAB_NOT_OPEN({tab}))
 }
@@ -150,9 +163,10 @@ async function admitHub(
   nativeId: HarnessSessionId | null,
   tab: SessionId | undefined,
   kind: CallKind,
+  engineCaller: boolean,
 ): Promise<Admitted | string> {
   if (tab === undefined) return {scope: await deps.sessionFor(null, nativeId), tab: null, outside: true, allow: allowed}
-  const refused = await tabRefusal(deps, tab, kind)
+  const refused = await tabRefusal(deps, tab, kind, engineCaller)
   if (refused !== null) return refused
   const scope = deps.forSession(tab)
   const allow = async (signal: AbortSignal) =>

@@ -4,7 +4,7 @@ import {magicLinkUrl} from '@conciv/protocol/magic-link'
 import {test} from '../utils/engine-test.js'
 
 describe('untrusted socket', () => {
-  test("a browser that has not logged in may call only the login procedures, a hub agent sees its page as one to authorize with a link carrying the live code, an agent inside the widget gets no code, the agent cannot act in the page, the page is gone once it closes or logs in, and the browser may call everything once it logs in, and with no page open a hub agent gets a sign-in link to the dev server's page, or the command that prints one", async ({
+  test("a browser that has not logged in may call only the login procedures, a hub agent sees its page as one to authorize with a link carrying the live code, an agent inside the widget gets no code, the agent cannot act in the page, the page is gone once it closes or logs in, and the browser may call everything once it logs in, and with no page open a hub agent gets a sign-in link to the dev server's page, or the command that prints one, a signed-in browser that calls as a hub gets no code", async ({
     createEngine,
     untrusted,
     mcpAgent,
@@ -58,10 +58,18 @@ describe('untrusted socket', () => {
     expect(renewed).not.toBe(code)
     expect((await listedTabs({tab: aboutRow?.tab}))[0]?.authorize).toContain(magicLinkUrl(about.href, renewed))
 
-    await expect(browser.rpc.auth.exchange({code: await engine.loginCode()})).resolves.toEqual({
-      token: expect.any(String),
-    })
+    const {token: browserToken} = z
+      .object({token: z.string()})
+      .parse(await browser.rpc.auth.exchange({code: await engine.loginCode()}))
     expect(await listedTabs({})).toEqual([])
+    const another = untrusted(engine, {href: 'http://localhost:5173/contact', title: 'Contact'})
+    await expect(another.rpc.sessions.list({})).rejects.toThrow('this connection is not trusted')
+    const asBrowser = await mcpAgent({...engine, address: {...engine.address, token: browserToken}})
+    const browserListing = (await asBrowser.callTool({name: 'list_tabs', arguments: {}})).structuredContent
+    expect(JSON.stringify(browserListing)).toContain('6-digit code printed in the terminal running the dev server')
+    expect(JSON.stringify(browserListing)).not.toContain('conciv_otp')
+    another.close()
+    await expect.poll(() => listedTabs({})).toEqual([])
     expect((await agent.callTool({name: 'list_tabs', arguments: {}})).structuredContent).toEqual({
       tabs: [],
       signIn: {command: 'conciv auth link <page URL>'},

@@ -1069,6 +1069,7 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
       const issued = codes.issue()
       return {link: magicLinkUrl(pageUrl, issued.code), expiresAt: issued.expiresAt}
     },
+    engineCaller: (url) => trust.isEngine(connectToken(url)),
     pageUrl: opts.pageUrl ?? (() => undefined),
     admitOutside,
     hubRefusal: hub.refusal,
