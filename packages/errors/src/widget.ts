@@ -47,11 +47,6 @@ export const widgetErrors = /* @__PURE__ */ defineErrorCatalog('widget', {
     message: 'conciv rpc client already bound',
     why: 'The widget is already connected to an engine.',
   },
-  DRAFT_NOT_KEPT: {
-    message: ({change}: {change: string}) => `neither this browser nor the engine holds the ${change} draft`,
-    why: 'The browser storage and the engine both refused the draft.',
-    fix: 'Copy the draft text somewhere safe, then reconnect and try again.',
-  },
   RUN_FAILED: {
     message: 'The run failed',
   },

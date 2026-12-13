@@ -16,7 +16,6 @@ import {BrowserTabProvider} from './runtime/browser-tab/browser-tab-provider.js'
 import {WidgetLogProvider} from './app/widget-log-provider.js'
 import {SetupErrorsProvider} from './app/setup-errors.js'
 import {EngineProvider, useEngine} from './app/engine-provider.js'
-import {DraftsProvider} from './app/drafts-provider.js'
 import {QueryProvider} from './app/query-provider.js'
 import {HistoryProvider, useHistory} from './app/history-provider.js'
 import {SessionsProvider} from './app/sessions-provider.js'
@@ -125,15 +124,13 @@ export function ConcivApp(props: {platform: Platform}): JSX.Element {
           <EngineProvider>
             <WidgetLogProvider>
               <QueryProvider>
-                <DraftsProvider>
-                  <SessionsProvider>
-                    <HistoryProvider>
-                      <Show when={untrack(useEngine().engine)} fallback={<ServersApp {...parts} />}>
-                        {(engine) => <BoundApp {...parts} firstEngine={engine()} />}
-                      </Show>
-                    </HistoryProvider>
-                  </SessionsProvider>
-                </DraftsProvider>
+                <SessionsProvider>
+                  <HistoryProvider>
+                    <Show when={untrack(useEngine().engine)} fallback={<ServersApp {...parts} />}>
+                      {(engine) => <BoundApp {...parts} firstEngine={engine()} />}
+                    </Show>
+                  </HistoryProvider>
+                </SessionsProvider>
               </QueryProvider>
             </WidgetLogProvider>
           </EngineProvider>

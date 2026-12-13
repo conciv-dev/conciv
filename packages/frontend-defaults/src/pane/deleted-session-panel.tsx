@@ -1,50 +1,32 @@
 import {useLog} from '@conciv/frontend-plugin-api/host'
-import {createResource, Show, type JSX} from 'solid-js'
+import {createMemo, Show, type JSX} from 'solid-js'
 import {useMutation} from '@conciv/client'
 import {Icon} from '@conciv/ui-kit-chat'
 import {Button, Empty} from '@conciv/ui-kit-system'
-import {useAnnounce, useLiveSessions} from '../app/context.js'
-import {
-  carryMovedDraft,
-  clearMovedDraft,
-  movesNothing,
-  readMovedDraft,
-  usePaneDrafts,
-  type MovedDraft,
-} from './draft-storage.js'
+import {useAnnounce} from '../app/context.js'
+import {useDrafts} from '../app/drafts-provider.js'
+import {isEmptyDraft} from '../app/draft-edits.js'
 import {useStartSession} from '../app/start-session.js'
 import {usePane} from '../app/pane-context.js'
 
 export function DeletedSessionPanel(props: {sessionId: string}): JSX.Element {
   const log = useLog()
-  const paneDrafts = usePaneDrafts()
+  const drafts = useDrafts()
   const announce = useAnnounce()
   const startSession = useStartSession()
   const pane = usePane()
-  const {keepDraft} = useLiveSessions()
-  const [carried] = createResource(
-    () => props.sessionId,
-    (sessionId) =>
-      readMovedDraft(paneDrafts, keepDraft, sessionId).catch((error: unknown): MovedDraft | undefined => {
-        log.error({message: 'could not read the deleted session draft', action: 'drafts', sessionId, error})
-        return undefined
-      }),
-  )
-
-  const logMoveFailure = <T,>(work: Promise<T>): Promise<T> =>
-    work.catch((error: unknown) => {
-      log.error({message: 'could not move to a new session', action: 'sessions', sessionId: props.sessionId, error})
-      throw error
-    })
+  const deleted = createMemo(() => drafts.of(props.sessionId))
+  const carries = () => deleted().ready() && !isEmptyDraft(deleted().value())
 
   const move = useMutation(() => ({
     mutationFn: async () => {
-      const moved = await logMoveFailure(readMovedDraft(paneDrafts, keepDraft, props.sessionId))
       const {sessionId} = await startSession()
-      if (!movesNothing(moved)) await logMoveFailure(carryMovedDraft(paneDrafts, keepDraft, sessionId, moved))
-      await clearMovedDraft(paneDrafts, keepDraft, props.sessionId)
+      if (!(await drafts.move(props.sessionId, sessionId)))
+        throw new Error('the new session could not keep the moved draft')
       return sessionId
     },
+    onError: (error: Error) =>
+      log.error({message: 'could not move to a new session', action: 'sessions', sessionId: props.sessionId, error}),
     onSuccess: async (sessionId: string) => {
       await pane.replaceSession(sessionId)
       announce('Started a new session')
@@ -58,7 +40,7 @@ export function DeletedSessionPanel(props: {sessionId: string}): JSX.Element {
           <Icon name="trash" />
         </Empty.Media>
         <Empty.Title role="status">This session was deleted</Empty.Title>
-        <Show when={carried.state === 'ready' && !movesNothing(carried())}>
+        <Show when={carries()}>
           <Empty.Description>Your draft moves to the new session.</Empty.Description>
         </Show>
       </Empty.Header>
@@ -66,7 +48,7 @@ export function DeletedSessionPanel(props: {sessionId: string}): JSX.Element {
         <Button
           variant="outline"
           class="min-h-11"
-          disabled={move.isPending}
+          disabled={move.isPending || !deleted().ready()}
           aria-busy={move.isPending}
           onClick={() => move.mutate()}
         >

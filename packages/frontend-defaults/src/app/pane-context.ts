@@ -5,14 +5,8 @@ import {widgetErrors} from '@conciv/errors'
 import type {SessionStatus, ViewportContextValue} from '@conciv/ui-kit-chat'
 import type {TitleBarScroll} from '../shell/title-bar/fold.types.js'
 
-type PendingAttachmentQueue = {
-  enqueue: (file: File) => void
-  drain: () => File[]
-}
-
 export type PaneContextValue = {
   chatEntrance: Accessor<string>
-  attachments: PendingAttachmentQueue
   newSession: () => void
   replaceSession: (sessionId: string) => Promise<void>
   chat: Accessor<ChatSession>
@@ -21,16 +15,6 @@ export type PaneContextValue = {
   status: Accessor<SessionStatus>
   chatScroll: Accessor<TitleBarScroll | undefined>
   showChatScroll: (scroll: TitleBarScroll) => void
-}
-
-export function makePendingAttachmentQueue(): PendingAttachmentQueue {
-  const files: File[] = []
-  return {
-    enqueue: (file) => {
-      files.push(file)
-    },
-    drain: () => files.splice(0),
-  }
 }
 
 export function threadScroll(viewport: ViewportContextValue): TitleBarScroll {

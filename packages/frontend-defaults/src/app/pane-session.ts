@@ -4,7 +4,7 @@ import {useQuery} from '@conciv/client'
 import {createRunClock, formatElapsed, createSessionTotals} from '@conciv/ui-kit-chat'
 import {useAnnounce, useAppQueryClient, useLiveSessions, usePaneChat} from './context.js'
 import {useEngine} from './engine-provider.js'
-import {createChatScrollSlot, makePendingAttachmentQueue, type PaneContextValue} from './pane-context.js'
+import {createChatScrollSlot, type PaneContextValue} from './pane-context.js'
 import {createPaneStatus} from './pane-status.js'
 import {useStartSession} from './start-session.js'
 import {makeRefreshCoordinator} from '../pane/refresh-coordinator.js'
@@ -58,7 +58,6 @@ export function createPaneSession(input: {sessionId: Accessor<string>; activeVie
 
   const pane: PaneContextValue = {
     chatEntrance: () => chatEntrance().cls,
-    attachments: makePendingAttachmentQueue(),
     newSession: () => void newSession(),
     replaceSession: (sessionId) => router.navigate({to: '/panel/$sessionId', params: {sessionId}}),
     chat,

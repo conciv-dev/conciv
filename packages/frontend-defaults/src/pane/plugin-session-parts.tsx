@@ -1,12 +1,10 @@
 import {createMemo, onCleanup, Show, type Accessor, type JSX, type ParentProps} from 'solid-js'
-import {useComposer, useComposerContext} from '@conciv/ui-kit-chat'
 import type {MountedSession, SessionScreen} from '@conciv/frontend-plugin-api'
 import {createMediaQuery} from '@solid-primitives/media'
 import {PHONE_MEDIA_QUERY} from '@internal/frontend-app-api/lib/media-query'
 import {usePluginAttachment} from '../runtime/plugin/attachment'
 import {usePluginHost} from '@internal/frontend-app-api/plugin/host'
 import {PluginLinks, PluginSlot} from '@internal/frontend-app-api/plugin/render'
-import type {ComposerInputHandle} from './composer-input-adapter'
 import {PluginComposerPills} from './plugin-composer-pills'
 
 type PaneSession = ReturnType<typeof createPaneSession>
@@ -107,33 +105,11 @@ export function SessionLinks(props: ParentProps<{pane: PaneSession}>) {
   return <PluginLinks session={props.pane.view()}>{props.children}</PluginLinks>
 }
 
-export function SessionComposerBinding(props: {
-  pane: PaneSession
-  input: Accessor<ComposerInputHandle | undefined>
-  focus: () => void
-  restored: Promise<unknown>
-}) {
+export function SessionComposerBinding(props: {pane: PaneSession; focus: () => void}) {
   return (
     <Show when={props.pane.binder()} keyed>
       {(binder) => {
-        const composer = useComposer()
-        const context = useComposerContext()
-
-        onCleanup(
-          binder.bind({
-            composer: {
-              text: composer.text,
-              setText: composer.setText,
-              items: context.items,
-              addItem: context.addItem,
-              updateItem: context.updateItem,
-              removeItem: context.removeItem,
-            },
-            input: props.input,
-            prompt: {quotable: () => false, focus: props.focus, focused: () => false},
-          }),
-        )
-        binder.bindDraft(props.restored)
+        onCleanup(binder.bind({prompt: {quotable: () => false, focus: props.focus, focused: () => false}}))
 
         return null
       }}

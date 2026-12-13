@@ -4,7 +4,6 @@ import {
   createEffect,
   createMemo,
   createRenderEffect,
-  createResource,
   createRoot,
   createSignal,
   getOwner,
@@ -23,19 +22,12 @@ import {createSessionRun} from '../../app/live-sessions.js'
 import {usePluginAttachment} from './attachment'
 import {decodeNotes, NoteContextItem, noteItem, noteValue} from '../../composer/note-schema'
 import type {ComposerBinding} from './host-apis'
-import {editDraft, usePaneDrafts, type SavedDraft} from '../../pane/draft-storage'
-import {
-  createComposerWriteState,
-  transitionComposerWrite,
-  type ComposerWriteEffect,
-  type ComposerWriteEvent,
-} from './composer-write-machine'
-import {widgetPluginErrors} from '@conciv/errors'
+import {useDrafts} from '../../app/drafts-provider.js'
+import type {Draft} from '../../app/session-draft.js'
 
 type ObjectRoot = {dispose?: () => void}
 
 type ComposerTarget = {
-  readonly sessionId: string
   readonly text: Accessor<string>
   readonly setText: (value: string) => void
   readonly insert: (text: string) => void
@@ -50,23 +42,22 @@ const commentNotes = (items: readonly DraftItem[], commentId: string) =>
 
 type BoundComposer = {readonly sessionId: string; readonly binding: ComposerBinding}
 
-function editSavedDraft(saved: SavedDraft, sessionId: string, change: (draft: ComposerTarget) => void): SavedDraft {
-  const edited = {draft: saved}
+function withComposerChange(draft: Draft, change: (target: ComposerTarget) => void): Draft {
+  const edited = {draft}
   const place = (text: string, caret: number) => {
-    edited.draft = {...edited.draft, text, selection: {start: caret, end: caret}}
+    edited.draft = {...edited.draft, draft: text, selection: {start: caret, end: caret}}
   }
-  const setItems = (items: readonly DraftItem[]) => {
+  const setItems = (items: DraftItem[]) => {
     edited.draft = {...edited.draft, items}
   }
 
   change({
-    sessionId,
-    text: () => edited.draft.text,
+    text: () => edited.draft.draft,
     setText: (value) => place(value, value.length),
     insert(text) {
       const {start, end} = edited.draft.selection
 
-      place(edited.draft.text.slice(0, start) + text + edited.draft.text.slice(end), start + text.length)
+      place(edited.draft.draft.slice(0, start) + text + edited.draft.draft.slice(end), start + text.length)
     },
     items: () => [...edited.draft.items],
     addItem(item) {
@@ -79,16 +70,10 @@ function editSavedDraft(saved: SavedDraft, sessionId: string, change: (draft: Co
   return edited.draft
 }
 
-type ComposerSlot = {
-  readonly target: ComposerTarget
-  readonly draft: PromiseWithResolvers<unknown>
-  readonly ready: Accessor<boolean>
-}
-
 export function createMountedSession(session: {readonly id: Accessor<string>}) {
   const log = useLog()
   const {utils} = useEngine()
-  const paneDrafts = usePaneDrafts()
+  const drafts = useDrafts()
   const connection = useConnected()
   const liveSessions = useLiveSessions()
   const attachment = usePluginAttachment()
@@ -96,126 +81,14 @@ export function createMountedSession(session: {readonly id: Accessor<string>}) {
   const listed = useQuery(() => ({...utils.meta.project.queryOptions(), enabled: connection()}))
   const owner = getOwner()
   const [binding, setBinding] = createSignal<BoundComposer>()
-  const bound = createMemo(() => binding() !== undefined)
+  const draft = createMemo(() => drafts.of(session.id()))
 
-  const shown = (sessionId: string) => {
-    const value = binding()
-
-    return value?.sessionId === sessionId ? value.binding : undefined
-  }
-
-  const shownFor = (sessionId: string) => {
-    const value = untrack(() => shown(sessionId))
-
-    if (!value) throw widgetPluginErrors.COMPOSER_NOT_SHOWN()
-
-    return value
-  }
-
-  const createSlot = (sessionId: string): ComposerSlot => {
-    const draft = Promise.withResolvers<unknown>()
-    const [loaded] = createResource(() => draft.promise)
-
-    return {
-      target: {
-        sessionId,
-        text: () => shown(sessionId)?.composer.text() ?? '',
-        setText: (value) => shownFor(sessionId).composer.setText(value),
-        insert(text) {
-          const handle = shownFor(sessionId).input()
-
-          if (!handle) throw widgetPluginErrors.COMPOSER_INPUT_NOT_READY()
-          handle.insert(text)
-        },
-        items: () => shown(sessionId)?.composer.items() ?? [],
-        addItem: (item) => shownFor(sessionId).composer.addItem(item),
-        updateItem: (key, value) => shownFor(sessionId).composer.updateItem(key, value),
-        removeItem: (key) => shownFor(sessionId).composer.removeItem(key),
-      },
-      draft,
-      ready: () => loaded.state === 'ready',
-    }
-  }
-
-  const composer = createMemo(
-    on([session.id, bound], ([sessionId, isBound], _, previous?: ComposerSlot) => {
-      if (previous && isBound && previous.target.sessionId === sessionId) return previous
-
-      previous?.draft.resolve(undefined)
-
-      return createRoot(() => createSlot(sessionId), owner)
-    }),
-  )
-
-  const writes = {state: createComposerWriteState<ComposerTarget>()}
-  const queue: ComposerWriteEvent<ComposerTarget>[] = []
-
-  const dispatchWrite = (event: ComposerWriteEvent<ComposerTarget>) => {
-    queue.push(event)
-
-    if (queue.length === 1) untrack(drainWrites)
-  }
-
-  const drainWrites = () => {
-    const event = queue[0]
-
-    if (!event) return
-
-    try {
-      const next = transitionComposerWrite(writes.state, event)
-
-      writes.state = next.state
-      next.effects.forEach((effect) =>
-        Promise.try(() => runWrite(effect)).catch((cause: unknown) =>
-          log.error({message: 'Composer write failed', action: 'plugin', sessionId: session.id(), error: cause}),
-        ),
-      )
-    } finally {
-      queue.shift()
-    }
-
-    drainWrites()
-  }
-
-  const apply = (target: ComposerTarget, change: (draft: ComposerTarget) => void) => {
-    if (untrack(() => shown(target.sessionId))) return change(target)
-
-    if (!untrack(binding) && untrack(composer).target.sessionId === target.sessionId) return write(change)
-
-    return editDraft(paneDrafts, liveSessions.keepDraft, target.sessionId, (saved) =>
-      editSavedDraft(saved, target.sessionId, change),
-    )
-  }
-
-  const runWrite = (effect: ComposerWriteEffect<ComposerTarget>) => {
-    if (effect.type === 'apply') return apply(effect.target, effect.write)
-
-    if (effect.type === 'drain') return dispatchWrite({type: 'drain.next', target: effect.target})
-
-    if (effect.type === 'observe')
-      return void effect.load.then(
-        () => batch(() => dispatchWrite({type: 'loaded', target: effect.target})),
-        (cause: unknown) => dispatchWrite({type: 'failed', target: effect.target, cause}),
-      )
-
-    log.error({message: 'Composer draft load failed', action: 'plugin', sessionId: session.id(), error: effect.cause})
-  }
-
-  onCleanup(() => dispatchWrite({type: 'disposed'}))
-
-  const write = (apply: (draft: ComposerTarget) => void) => {
-    const current = untrack(composer)
-
-    dispatchWrite({
-      type: 'write',
-      target: current.target,
-      load: current.ready() ? undefined : current.draft.promise,
-      write: apply,
-    })
+  const write = (change: (target: ComposerTarget) => void) => {
+    drafts.of(untrack(session.id)).set((current) => withComposerChange(current, change))
   }
 
   const composerRef: Composer = {
-    text: () => composer().target.text(),
+    text: () => draft().value().draft,
     insert(text) {
       const value = text.replace(/\r\n?/g, '\n')
 
@@ -323,7 +196,6 @@ export function createMountedSession(session: {readonly id: Accessor<string>}) {
         if (untrack(binding) === entry) setBinding(undefined)
       }
     },
-    bindDraft: (ready: Promise<unknown>) => untrack(composer).draft.resolve(ready),
   }
 
   createEffect(() =>

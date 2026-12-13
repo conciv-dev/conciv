@@ -1,183 +1,189 @@
-import {onCleanup} from 'solid-js'
+import {createRoot, getOwner, onCleanup} from 'solid-js'
+import {unwrap} from 'solid-js/store'
 import {z} from 'zod'
-import {difference} from 'es-toolkit'
-import {ORPCError} from '@orpc/client'
+import {noop, once, uniq} from 'es-toolkit'
+import {useRouter} from '@tanstack/solid-router'
 import {useLog} from '@conciv/frontend-plugin-api/host'
-import {QueryMutationObserver, isReachabilityError, useQueryClient} from '@conciv/client'
-import {DraftRowSchema, type DraftRow} from '@conciv/protocol'
+import {defaultEngineConnectionTimings} from '@conciv/client'
 import {openBrowserDrafts, type DraftStore} from '../runtime/persistence/drafts.js'
 import {dropLeavingCopies} from '../runtime/persistence/leaving-copy.js'
+import {watchEngineTrust} from './engine-login.js'
 import {useEngine} from './engine-provider.js'
 import {usePlatform} from './platform.js'
+import {useSessions} from './sessions-provider.js'
+import {isEmptyDraft, withMoved} from './draft-edits.js'
+import {createSessionDraft, emptyDraft, type DraftQueue, type OpenedDraft, type SessionDraft} from './session-draft.js'
 import {createSimpleContext} from './simple-context.js'
+import {quickSearchSchema} from '../lib/quick-search-schemas.js'
 
-type DraftSave = z.input<typeof DraftRowSchema>
-
-export type Drafts = {
-  readonly store: DraftStore | null
-  readonly readDraft: (sessionId: string) => Promise<DraftRow | null>
-  readonly cachedDraft: (sessionId: string) => DraftRow | null | undefined
-  readonly saveDraft: (save: DraftSave) => Promise<boolean>
-  readonly endDraftSaves: (sessionId: string) => void
-  readonly forgetGoneDrafts: (shown: readonly string[]) => Promise<void>
-  readonly forgetLocalDrafts: () => Promise<void>
+type Drafts = {
+  readonly of: (sessionId: string) => SessionDraft
+  readonly move: (from: string, to: string) => Promise<boolean>
 }
 
-const DraftSessionSchema = z.object({sessionId: z.string()})
+type OpenDraft = OpenedDraft & {dispose: () => void; pins: number}
 
-const DRAFT_SAVE_RETRIES = 3
+const OPEN_DRAFTS_CAP = 20
 
-const SETTLED: readonly string[] = ['error', 'success']
+const PaneParamsSchema = z.object({sessionId: z.string()})
 
-function retriableDraftSave(failureCount: number, error: unknown): boolean {
-  if (failureCount >= DRAFT_SAVE_RETRIES) return false
-  return isReachabilityError(error) || (error instanceof ORPCError && error.code === 'INTERNAL_SERVER_ERROR')
+type ShownMatch = {routeId: string; params: unknown; search: unknown}
+
+function shownSessions(match: ShownMatch): string[] {
+  const panes = match.routeId === '/quick' ? (quickSearchSchema.safeParse(match.search).data?.panes ?? []) : []
+  const opened = PaneParamsSchema.safeParse(match.params).data?.sessionId
+  return opened === undefined ? panes : [opened, ...panes]
 }
 
-function refusedByEngine(error: unknown): boolean {
-  return error instanceof ORPCError && error.code === 'UNAUTHORIZED'
-}
-
-function openDraftStore(): DraftStore | null {
+function openDraftStore(): {store: DraftStore | null; close: () => void} {
   const drafts = usePlatform().drafts
-  if (drafts === undefined) return null
-  if (drafts !== 'browser') return drafts.store
+  if (drafts === undefined) return {store: null, close: noop}
+  if (drafts !== 'browser') return {store: drafts.store, close: noop}
   const {locked} = useEngine()
-  const browser = openBrowserDrafts(() => !locked())
-  if (browser === null) return null
-  onCleanup(browser.close)
-  return browser.store
+  return openBrowserDrafts(() => !locked()) ?? {store: null, close: noop}
 }
 
 export const {use: useDrafts, provider: DraftsProvider} = createSimpleContext({
   name: 'Drafts',
   gate: false,
   init: (): Drafts => {
-    const store = openDraftStore()
+    const {store, close} = openDraftStore()
     const log = useLog()
-    const queryClient = useQueryClient()
-    const {client: rpc, utils, locked: lockedOut} = useEngine()
-    queryClient.setQueryDefaults(utils.drafts.get.key(), {staleTime: Infinity, gcTime: Infinity, retry: false})
-    const draftQuery = (sessionId: string) => utils.drafts.get.queryOptions({input: {sessionId}})
-    const removeDraftSaves = (
-      forget: (save: {status: string; isPaused: boolean; variables: unknown}) => boolean,
-    ): void => {
-      const mutationCache = queryClient.getMutationCache()
-      const forgotten = mutationCache.findAll({
-        mutationKey: utils.drafts.set.mutationKey(),
-        predicate: (mutation) => forget(mutation.state),
-      })
-      for (const mutation of forgotten) mutationCache.remove(mutation)
+    const sessions = useSessions()
+    const {client: rpc, locked, trust} = useEngine()
+    const readDeadlineMs =
+      usePlatform().timings?.engine?.callDeadlineMs ?? defaultEngineConnectionTimings.callDeadlineMs
+    const owner = getOwner()
+    const queues = new Map<string, DraftQueue>()
+    const open = new Map<string, OpenDraft>()
+    const order = {generation: 0, closed: false, cleared: Promise.resolve()}
+    const enqueue = (queue: DraftQueue, step: () => Promise<void>): Promise<void> => {
+      if (order.closed) return Promise.resolve()
+      const asked = order.generation
+      queue.tail = queue.tail
+        .then(() => (asked === order.generation ? step() : undefined))
+        .catch((error: unknown) => log.error({message: 'a draft step failed', action: 'drafts', error}))
+      return queue.tail
     }
-    const forgetDraftSaves = (sessionId: string, statuses: readonly string[]): void =>
-      removeDraftSaves(
-        (save) =>
-          statuses.includes(save.status) && DraftSessionSchema.safeParse(save.variables).data?.sessionId === sessionId,
+    const readQueue = (sessionId: string): DraftQueue => {
+      const held = queues.get(sessionId)
+      if (held) return held
+      const queue: DraftQueue = {tail: order.cleared, pushed: undefined, held: false}
+      queues.set(sessionId, queue)
+      return queue
+    }
+    const deps = {store, rpc, readDeadlineMs, locked, deleted: sessions.deleted, log, enqueue}
+    const openDraft = (sessionId: string): OpenDraft =>
+      createRoot(
+        (dispose) => ({...createSessionDraft({sessionId, queue: readQueue(sessionId), deps}), dispose, pins: 0}),
+        owner,
       )
-    const reading = new AbortController()
-    onCleanup(() => reading.abort())
-    queryClient.setMutationDefaults<unknown, Error, DraftSave>(utils.drafts.set.mutationKey(), {
-      retry: retriableDraftSave,
-      gcTime: Infinity,
-      mutationFn: async (input) => {
-        if (lockedOut() || reading.signal.aborted) return null
-        const row = DraftRowSchema.parse(input)
-        const held = queryClient.getQueryData(draftQuery(row.sessionId).queryKey)
-        if (!held || held.updatedAt !== row.updatedAt) return null
-        queryClient.setQueryData(draftQuery(row.sessionId).queryKey, row)
-        return rpc.drafts.set(row)
-      },
-      onMutate: async (input) => {
-        if (lockedOut()) return
-        const row = DraftRowSchema.parse(input)
-        forgetDraftSaves(row.sessionId, ['error'])
-        const {queryKey} = draftQuery(row.sessionId)
-        await queryClient.cancelQueries({queryKey})
-        queryClient.setQueryData(queryKey, row)
-      },
-      onError: (error, input) => {
-        if (!refusedByEngine(error))
-          log.error({message: 'could not save the draft', action: 'drafts', sessionId: input.sessionId, error})
-        forgetDraftSaves(input.sessionId, ['error'])
-      },
-      onSuccess: (answer, input) => {
-        forgetDraftSaves(input.sessionId, answer === null ? ['error'] : SETTLED)
-      },
-      onSettled: (_data, _error, input) =>
-        queryClient.invalidateQueries({queryKey: draftQuery(input.sessionId).queryKey}),
-    })
-    const saveDraft = (save: DraftSave): Promise<boolean> => {
-      if (reading.signal.aborted) return Promise.resolve(false)
-      const observer = new QueryMutationObserver<unknown, Error, DraftSave>(queryClient, {
-        mutationKey: utils.drafts.set.mutationKey(),
-        scope: {id: save.sessionId},
-      })
-      return observer
-        .mutate(save)
-        .then(
-          (answer) => answer !== null,
-          () => false,
-        )
-        .finally(() => observer.reset())
+    const evict = (): void => {
+      for (const [sessionId, entry] of open) {
+        if (open.size <= OPEN_DRAFTS_CAP) return
+        if (entry.pins > 0) continue
+        open.delete(sessionId)
+        entry.dispose()
+      }
     }
-    const endDraftSaves = (sessionId: string): void => {
-      queryClient.setQueryData(draftQuery(sessionId).queryKey, null)
-      forgetDraftSaves(sessionId, SETTLED)
+    const openEntry = (sessionId: string): OpenDraft => {
+      const entry = open.get(sessionId) ?? openDraft(sessionId)
+      open.delete(sessionId)
+      open.set(sessionId, entry)
+      return entry
     }
-    const sessionGone = (sessionId: string): Promise<boolean> =>
-      queryClient
-        .fetchQuery({
-          ...utils.sessions.get.queryOptions({input: {sessionId}}),
-          staleTime: 0,
-          networkMode: 'always',
-          retry: false,
+    const of = (sessionId: string): SessionDraft => {
+      const entry = openEntry(sessionId)
+      if (getOwner()) {
+        entry.pins += 1
+        onCleanup(() => {
+          entry.pins -= 1
+          evict()
         })
-        .then(
-          (meta) => meta.hidden,
-          (error: unknown) => {
-            log.error({
-              message: 'could not check the session, so its local draft stays',
-              action: 'drafts',
-              sessionId,
-              error,
-            })
-            return false
-          },
-        )
-    const forgetGoneDraft = async (sessionId: string): Promise<void> => {
-      if (!store || !(await sessionGone(sessionId))) return
-      await store.removeItem(sessionId).catch((error: unknown) => {
+      }
+      evict()
+      return entry.state
+    }
+    const move = async (from: string, to: string): Promise<boolean> => {
+      const source = openEntry(from).state
+      const moved = {draft: emptyDraft()}
+      await enqueue(readQueue(from), async () => {
+        moved.draft = {...unwrap(source.value())}
+      })
+      if (isEmptyDraft(moved.draft)) return true
+      if (!(await openEntry(to).keep((draft) => withMoved(draft, moved.draft)))) return false
+      source.set(emptyDraft())
+      return true
+    }
+    onCleanup(() => {
+      order.closed = true
+      for (const entry of open.values()) entry.dispose()
+      open.clear()
+      void Promise.allSettled([...queues.values()].map((queue) => queue.tail)).then(close)
+    })
+    const sessionGone = (sessionId: string): Promise<boolean> =>
+      rpc.sessions.get({sessionId}).then(
+        (meta) => meta.hidden,
+        (error: unknown) => {
+          log.error({
+            message: 'could not check the session, so its local draft stays',
+            action: 'drafts',
+            sessionId,
+            error,
+          })
+          return false
+        },
+      )
+    const router = useRouter()
+    const shown = (): string[] =>
+      uniq(router.matchRoutes(router.parseLocation(router.history.location)).flatMap(shownSessions))
+    const firstLoad = new Promise<void>((resolve) => {
+      if (router.state.resolvedLocation) return resolve()
+      const stop = router.subscribe('onResolved', () => {
+        stop()
+        resolve()
+      })
+      onCleanup(stop)
+    })
+    const keepsDraft = (sessionId: string): boolean =>
+      queues.has(sessionId) || shown().includes(sessionId) || order.closed
+    const forgetGoneDraft = async (sessionId: string, drafts: DraftStore): Promise<void> => {
+      if (keepsDraft(sessionId) || !(await sessionGone(sessionId)) || keepsDraft(sessionId)) return
+      await drafts.removeItem(sessionId).catch((error: unknown) => {
         log.error({message: 'could not remove the local draft of a gone session', action: 'drafts', sessionId, error})
       })
     }
-    const forgetGoneDrafts = async (shown: readonly string[]): Promise<void> => {
+    const forgetGoneDrafts = async (): Promise<void> => {
       if (!store) return
       const kept = await store.keys().catch((error: unknown) => {
         log.error({message: 'could not list the local drafts', action: 'drafts', error})
         return []
       })
-      await difference(kept, shown).reduce(
-        (checked, sessionId) => checked.then(() => forgetGoneDraft(sessionId)),
+      await kept.reduce(
+        (checked, sessionId) => checked.then(() => forgetGoneDraft(sessionId, store)),
         Promise.resolve(),
       )
     }
-    const forgetLocalDrafts = async (): Promise<void> => {
-      queryClient.removeQueries({queryKey: utils.drafts.get.key()})
-      removeDraftSaves((save) => !save.isPaused)
+    const forgetLocalDrafts = (): void => {
+      order.generation += 1
       dropLeavingCopies(log)
+      for (const queue of queues.values()) {
+        queue.pushed = undefined
+        queue.held = false
+      }
+      for (const entry of open.values()) entry.reset()
       if (!store) return
-      await store.clear().catch((error: unknown) => {
-        log.error({message: 'could not empty the local draft store', action: 'drafts', error})
-      })
+      order.cleared = Promise.allSettled([...queues.values()].map((queue) => queue.tail))
+        .then(() => store.clear())
+        .catch((error: unknown) => {
+          log.error({message: 'could not empty the local draft store', action: 'drafts', error})
+        })
+      for (const queue of queues.values()) queue.tail = order.cleared
     }
-    return {
-      store,
-      readDraft: (sessionId) => queryClient.ensureQueryData(draftQuery(sessionId)),
-      cachedDraft: (sessionId) => queryClient.getQueryData(draftQuery(sessionId).queryKey),
-      saveDraft,
-      endDraftSaves,
-      forgetGoneDrafts,
-      forgetLocalDrafts,
-    }
+    watchEngineTrust(trust, {
+      trusted: once(() => void firstLoad.then(forgetGoneDrafts)),
+      revoked: forgetLocalDrafts,
+    })
+    return {of, move}
   },
 })

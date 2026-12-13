@@ -25,7 +25,6 @@ import {formatForDisplay} from '@tanstack/solid-hotkeys'
 import {useMutation, useQuery} from '@conciv/client'
 import type {EngineClient} from '@conciv/client'
 import {writeClipboardText} from '@conciv/ui-kit-system'
-import type {ComposerContextValue} from '@conciv/ui-kit-chat'
 import {Conciv, type ClientConnectionStatus, type ConcivClient} from '@conciv/client'
 import {AbsolutePath} from '@conciv/protocol/schema'
 import type {
@@ -64,8 +63,8 @@ import {createSessionRun} from '../../app/live-sessions.js'
 import {createMediaQuery, createPrefersDark} from '@solid-primitives/media'
 import {PHONE_MEDIA_QUERY} from '@internal/frontend-app-api/lib/media-query'
 import {quickSearchFor} from '../../lib/quick-search'
-import type {ComposerInputHandle} from '../../pane/composer-input-adapter'
-import {appendDraft, settleKeptSave, usePaneDrafts} from '../../pane/draft-storage'
+import {useDrafts} from '../../app/drafts-provider.js'
+import {withReturned} from '../../app/draft-edits.js'
 import {useEngine} from '../../app/engine-provider.js'
 import {engineOlderThanWidget, engineVersionQueryOptions} from '../../shell/engine-notice'
 import {useNotices} from '../../shell/notice-context'
@@ -115,18 +114,12 @@ type Attached = {
 }
 
 export type ComposerBinding = {
-  readonly composer: {readonly text: Accessor<string>; readonly setText: (value: string) => void} & Pick<
-    ComposerContextValue,
-    'items' | 'addItem' | 'updateItem' | 'removeItem'
-  >
-  readonly input: Accessor<ComposerInputHandle | undefined>
   readonly prompt: {readonly quotable: Accessor<boolean>; readonly focus: () => void; readonly focused: () => boolean}
 }
 
 type ComposerBinder = {
   readonly sessionId: Accessor<string>
   readonly bind: (binding: ComposerBinding) => () => void
-  readonly bindDraft: (ready: Promise<unknown>) => void
 }
 
 const TOAST_TONE: Record<NonNullable<ToastOptions['variant']>, NoticeTone> = {
@@ -480,9 +473,8 @@ export function createPluginAttachment(apis: HostApis) {
   const host = usePluginHost()
   const {utils} = useEngine()
   const createDraftSession = useMutation(() => utils.sessions.create.mutationOptions())
-  const paneDrafts = usePaneDrafts()
+  const drafts = useDrafts()
   const liveSessions = useLiveSessions()
-  const {keepDraft} = liveSessions
   const connection = useConnected()
   const theme = useHostTheme()
   const router = useRouter()
@@ -685,7 +677,7 @@ export function createPluginAttachment(apis: HostApis) {
 
   const openDraft = async (prompt: string) => {
     const {sessionId} = await createDraftSession.mutateAsync(undefined)
-    settleKeptSave(paneDrafts, keepDraft, sessionId, await appendDraft(paneDrafts, keepDraft, sessionId, prompt))
+    drafts.of(sessionId).set((draft) => withReturned(draft, {text: prompt, attachments: [], items: []}, 'last'))
     await router.navigate({to: '/panel/$sessionId', params: {sessionId}})
   }
 

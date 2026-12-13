@@ -2,24 +2,17 @@ import {useLog} from '@conciv/frontend-plugin-api/host'
 import {createMemo, createRoot, on, onCleanup, untrack, type Accessor} from 'solid-js'
 import {difference, partition, uniq} from 'es-toolkit'
 import {type QueryClient, useChatSession, type ChatSession} from '@conciv/client'
-import {createStore, unwrap} from 'solid-js/store'
+import {createStore} from 'solid-js/store'
 import type {EngineConnection, EngineClient} from '@conciv/client'
 import {isRunPhaseTerminal, type RunLifecycle} from '@conciv/types/chat-event-types'
 import type {ApprovalAsk} from '@conciv/types/permission-rows'
 import type {QueuedMessage} from '@conciv/types/chat-message-types'
 import {useEngine} from './engine-provider.js'
 import {useSessions} from './sessions-provider.js'
-import {putBackInDraft, returnQueueToDraft, type DraftSink, type QueueOwner} from '../pane/pane-attachments.js'
-import {
-  appendDraft,
-  draftCacheSink,
-  makeDraftWriteChain,
-  prependDraft,
-  usePaneDrafts,
-  type DraftWriteChain,
-} from '../pane/draft-storage.js'
+import {putBackInDraft, returnQueueToDraft, type QueueOwner} from '../pane/pane-attachments.js'
+import {useDrafts} from './drafts-provider.js'
+import {withReturned, type ReturnedDraft} from './draft-edits.js'
 import {becameTrusted} from './engine-login.js'
-import type {Notify} from '../shell/notices.js'
 import type {ConcivTimings} from './platform.js'
 import {widgetErrors} from '@conciv/errors'
 import type {SessionRun} from '@conciv/frontend-plugin-api'
@@ -43,8 +36,6 @@ export function createSessionRun(
   })
 }
 
-export type PaneDraftSinks = {queue: DraftSink; steered: DraftSink}
-
 export type LiveSessions = {
   activityIn: (sessionId: string | null) => PaneActivity
   runLive: (sessionId: string) => boolean
@@ -53,9 +44,8 @@ export type LiveSessions = {
   open: (sessionId: Accessor<string>) => Accessor<ChatSession>
   reopen: (sessionId: string) => void
   stop: (sessionId: string) => void
-  receiveDraftReturns: (sessionId: string, sinks: PaneDraftSinks) => void
+  returnQueue: (sessionId: string, owner: QueueOwner) => void
   returnSteered: (sessionId: string, owner: QueueOwner, item: QueuedMessage) => void
-  keepDraft: DraftWriteChain
 }
 
 type LiveSessionsDeps = {
@@ -65,11 +55,8 @@ type LiveSessionsDeps = {
   generation: Accessor<number>
   queryClient: QueryClient
   announce: (message: string) => void
-  notify: Notify
   timings?: ConcivTimings
 }
-
-const DRAFT_RETURN_FAILED = 'The queued message could not be put back in its draft.'
 
 type LiveChat = {sessionId: string; chat: Accessor<ChatSession>; dispose: () => void}
 
@@ -87,19 +74,19 @@ export function makeLiveSessions(deps: LiveSessionsDeps): LiveSessions {
   const log = useLog()
   const {utils} = useEngine()
   const sessions = useSessions()
-  const paneDrafts = usePaneDrafts()
-  const keepDraft = makeDraftWriteChain()
-  const notifyReturnFailed = () => deps.notify(DRAFT_RETURN_FAILED, {tone: 'danger'})
+  const drafts = useDrafts()
+  const returnTo =
+    (sessionId: string, place: 'first' | 'last') =>
+    (returned: ReturnedDraft): void =>
+      drafts.of(sessionId).set((draft) => withReturned(draft, returned, place))
   const [state, setState] = createStore<{
     openers: Accessor<string>[]
     runs: Record<string, RunWatch>
     retired: Record<string, ChatSession>
-    paneDraftSinks: Partial<Record<string, PaneDraftSinks>>
   }>({
     openers: [],
     runs: {},
     retired: {},
-    paneDraftSinks: {},
   })
   const opened = createMemo(() => state.openers.map((sessionId) => sessionId()))
   const watched = createMemo(() =>
@@ -135,13 +122,8 @@ export function makeLiveSessions(deps: LiveSessionsDeps): LiveSessions {
     if (lastRun.runId === readRun(sessionId).live) finish(sessionId, lastRun, false)
   }
 
-  const returnLostQueue = (sessionId: string, session: ChatSession): void => {
-    returnQueueToDraft(
-      session,
-      state.paneDraftSinks[sessionId]?.queue ??
-        draftCacheSink(keepDraft, paneDrafts, sessionId, appendDraft, notifyReturnFailed),
-    )
-  }
+  const returnQueue = (sessionId: string, owner: QueueOwner): void =>
+    returnQueueToDraft(owner, returnTo(sessionId, 'last'))
 
   const liveChat = (sessionId: string, dispose: () => void): LiveChat => {
     const chat = createMemo(
@@ -158,7 +140,7 @@ export function makeLiveSessions(deps: LiveSessionsDeps): LiveSessions {
       sessionId,
       onError: () => {
         if (reopened && session.loadFailed()) deps.announce('conciv could not load this conversation. Try again.')
-        returnLostQueue(sessionId, session)
+        returnQueue(sessionId, session)
       },
       connection: {
         onHydrated: (hydration) => hydrated(sessionId, hydration.lastRun),
@@ -205,7 +187,7 @@ export function makeLiveSessions(deps: LiveSessionsDeps): LiveSessions {
   const findChat = (sessionId: string | null) => chats().find((entry) => entry.sessionId === sessionId)
 
   return {
-    keepDraft,
+    returnQueue,
     runLive: (sessionId) => readRun(sessionId).live !== null,
     outsideLive: (sessionId) =>
       findChat(sessionId)
@@ -236,21 +218,9 @@ export function makeLiveSessions(deps: LiveSessionsDeps): LiveSessions {
     stop(sessionId) {
       void findChat(sessionId)?.chat().stop()
     },
-    receiveDraftReturns(sessionId, sinks) {
-      setState('paneDraftSinks', sessionId, () => sinks)
-      onCleanup(() =>
-        setState('paneDraftSinks', sessionId, (current: PaneDraftSinks | undefined) =>
-          current !== undefined && unwrap(current) === sinks ? undefined : current,
-        ),
-      )
-    },
     returnSteered(sessionId, owner, item) {
       if (owner.queue().some((queued) => queued.id === item.id)) return
-      putBackInDraft(
-        [item],
-        state.paneDraftSinks[sessionId]?.steered ??
-          draftCacheSink(keepDraft, paneDrafts, sessionId, prependDraft, notifyReturnFailed),
-      )
+      putBackInDraft([item], returnTo(sessionId, 'first'))
     },
   }
 }

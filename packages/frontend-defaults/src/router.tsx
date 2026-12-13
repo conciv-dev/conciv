@@ -1,22 +1,18 @@
 import {createRouter, useRouteContext, useRouter, type ErrorComponentProps} from '@tanstack/solid-router'
 import {useLog} from '@conciv/frontend-plugin-api/host'
 import {createLocalPersistence, type LocalPersistence} from '@internal/frontend-app-api/persistence/storage'
-import {once, uniq} from 'es-toolkit'
-import {z} from 'zod'
-import {createKeyed, type IconName} from '@conciv/frontend-plugin-api'
+import type {IconName} from '@conciv/frontend-plugin-api'
 import {useQueryClient, type QueryClient, type QueryUtils} from '@conciv/client'
 import type {Log} from 'evlog'
 import {MIN_DELAY} from '@conciv/types/min-delay'
-import {onCleanup, untrack, type JSX, createMemo, onMount} from 'solid-js'
-import type {EngineConnection, EngineTrust, EngineClient, TrustListener} from '@conciv/client'
+import {onCleanup, type JSX, createMemo, onMount} from 'solid-js'
+import type {EngineConnection, EngineClient, TrustListener} from '@conciv/client'
 import {routeTree} from './routeTree.gen'
-import {quickSearchSchema} from './lib/quick-search-schemas.js'
 import type {ConcivSettings} from './data/settings.js'
 import {PendingPane} from './shell/pending.js'
-import {becameTrusted, engineLock, engineLoginQueryOptions, type EngineLogin} from './app/engine-login.js'
+import {becameTrusted, engineLoginQueryOptions, watchEngineTrust, type EngineLogin} from './app/engine-login.js'
 import {useEngine} from './app/engine-provider.js'
 import {useSessions, type Sessions} from './app/sessions-provider.js'
-import {useDrafts, type Drafts} from './app/drafts-provider.js'
 import {useHistory} from './app/history-provider.js'
 import {usePlatform, type ConcivTimings, type Platform} from './app/platform.js'
 import type {ComposedPlugin} from './runtime/plugin/root.js'
@@ -56,8 +52,6 @@ function defaultErrorComponent(props: ErrorComponentProps): JSX.Element {
   return <ErrorScreen message={classification().message} detail={classification().fix} onRetry={() => void retry()} />
 }
 
-const PaneParamsSchema = z.object({sessionId: z.string()})
-
 export type ConcivEnvironment = {rootNode: ShadowRoot | Document; document: Document}
 
 export type PanelKeyStatus = 'listed' | 'unlisted' | 'pending'
@@ -73,7 +67,6 @@ type ConcivApi = {
   readonly queryClient: QueryClient
   readonly rpc: {readonly client: EngineClient; readonly utils: QueryUtils}
   readonly sessions: Sessions
-  readonly drafts: Drafts
   readonly log: Log
   readonly settings: ConcivSettings
   readonly login?: EngineLogin
@@ -116,27 +109,6 @@ export type ConcivRouterConfig = {
   login?: EngineLogin
 }
 
-type TrustHandlers = {rerunRefused: () => void; trusted: () => void; revoked: () => void}
-
-function watchTrust(trust: EngineTrust, handlers: TrustHandlers): void {
-  untrack(() => {
-    if (trust.isTrusted()) handlers.trusted()
-    if (engineLock(trust.status()) === 'revoked') handlers.revoked()
-  })
-  onCleanup(
-    trust.subscribe((status, previous) => {
-      if (engineLock(status) === 'revoked') handlers.revoked()
-      if (!becameTrusted(status, previous)) return
-      handlers.rerunRefused()
-      handlers.trusted()
-    }),
-  )
-}
-
-function watchEngineTrust(trust: () => EngineTrust | undefined, handlers: TrustHandlers): void {
-  createKeyed(trust, (current) => watchTrust(current, handlers))
-}
-
 function createPluginPanels(): PluginPanels {
   const bound: {lookup?: PanelKeyLookup} = {}
 
@@ -158,7 +130,6 @@ export function createConcivRouter(config: ConcivRouterConfig) {
   const timings = platform.timings ?? {}
   const queryClient = useQueryClient()
   const sessions = useSessions()
-  const drafts = useDrafts()
   const navigation = useHistory()
   const apiBase = config.apiBase
   const {trust, client: rpc, utils, session} = useEngine()
@@ -178,7 +149,6 @@ export function createConcivRouter(config: ConcivRouterConfig) {
         queryClient,
         rpc: {client: rpc, utils},
         sessions,
-        drafts,
         log,
         settings: config.settings,
         login: config.login,
@@ -224,24 +194,10 @@ export function createConcivRouter(config: ConcivRouterConfig) {
       .fetchQuery(engineLoginQueryOptions(apiBase(), config.login))
       .then((outcome) => (outcome === 'linkRefused' ? openRefusedLinkLogin() : undefined))
       .catch((error: unknown) => log.error({message: 'the boot login failed', action: 'login', error}))
-  const shownSessions = (): string[] =>
-    uniq(
-      router.matchRoutes(router.parseLocation(router.history.location)).flatMap((match) => {
-        const shown = match.routeId === '/quick' ? quickSearchSchema.parse(match.search).panes : []
-        const opened = PaneParamsSchema.safeParse(match.params).data?.sessionId
-        return opened === undefined ? shown : [opened, ...shown]
-      }),
-    )
   watchEngineTrust(trust, {
     rerunRefused: () => {
       void queryClient.invalidateQueries({predicate: (query) => query.state.status === 'error'})
       void router.invalidate()
-    },
-    trusted: once(() => {
-      void navigation.settled.then(() => drafts.forgetGoneDrafts(shownSessions()))
-    }),
-    revoked: () => {
-      void drafts.forgetLocalDrafts()
     },
   })
   return router

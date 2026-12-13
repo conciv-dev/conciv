@@ -10,10 +10,8 @@ import {
   useComposer,
   useComposerContext,
   type AttachmentAdapter,
-  type ComposerDraftWriter,
 } from '@conciv/ui-kit-chat'
 import {Tooltip} from '@conciv/ui-kit-system'
-import type {WebStorage} from '@internal/storage-history'
 import {useEngineReachability} from '../app/reachability.js'
 import {
   ComposerInputAdapter,
@@ -26,9 +24,6 @@ import {useReportFailure} from '../shell/notice-context.js'
 import {SENDS_AS_YOU} from '../agent/ui-agent.js'
 
 type PaneComposerProps = {
-  draftStorage: WebStorage
-  draftWriter?: ComposerDraftWriter
-  draftKey: string
   placeholder: string
   inputLabel: string
   children?: JSX.Element
@@ -139,9 +134,6 @@ export function PaneComposer(props: PaneComposerProps): JSX.Element {
     <ComposerPrimitive.Root
       onSubmit={() => props.onSubmitted?.(composer.text())}
       attachmentAdapter={props.attachmentAdapter}
-      draftStorage={props.draftStorage}
-      draftWriter={props.draftWriter}
-      draftKey={props.draftKey}
       class="flex flex-col relative shrink-0 bg-base border-bs border-base"
     >
       <div class="flex flex-nowrap gap-2 overflow-x-auto scrollbar-hidden px-2 py-1.5 shrink-0 empty:hidden">

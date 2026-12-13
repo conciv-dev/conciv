@@ -44,7 +44,8 @@ import {EngineReachabilityContext, makeEngineReachability} from '../app/reachabi
 import {LayersContext, makeLayerStack} from '@internal/frontend-app-api/lib/layers'
 import {ShellFab} from '../shell/fab.js'
 import {engineLocked} from '../app/engine-login.js'
-import {NoticeContextProvider, useNotices} from '../shell/notice-context.js'
+import {NoticeContextProvider} from '../shell/notice-context.js'
+import {DraftsProvider} from '../app/drafts-provider.js'
 import type {EmitterRect} from '@conciv/mascot/solid'
 import {createLauncherLayout} from '../shell/launcher/layout.js'
 import {seedPlace} from '../shell/launcher/place.js'
@@ -117,9 +118,11 @@ export const Route = createRootRouteWithContext<ConcivRouterContext>()({
 function RootComponent() {
   const app = Route.useRouteContext()
   return (
-    <NoticeContextProvider localPersistence={app().localPersistence}>
-      <AppRoot />
-    </NoticeContextProvider>
+    <DraftsProvider>
+      <NoticeContextProvider localPersistence={app().localPersistence}>
+        <AppRoot />
+      </NoticeContextProvider>
+    </DraftsProvider>
   )
 }
 
@@ -128,7 +131,6 @@ function AppRoot() {
   const panelParams = getRouteApi('/panel/_authed/$sessionId').useParams({shouldThrow: false})
   const pipParams = getRouteApi('/pip/$sessionId').useParams({shouldThrow: false})
   const quickSearch = getRouteApi('/quick').useSearch({shouldThrow: false})
-  const notices = useNotices()
   const {utils} = useEngine()
 
   const [politeMessage, setPoliteMessage] = createSignal('')
@@ -171,7 +173,6 @@ function AppRoot() {
     generation: app.connectionGeneration,
     queryClient: app.queryClient,
     announce,
-    notify: notices.notify,
     timings: app.timings,
   })
   const rootNode = app.environment.rootNode

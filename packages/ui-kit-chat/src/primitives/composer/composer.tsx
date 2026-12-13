@@ -19,8 +19,6 @@ import {TextArea, type TextAreaProps} from '@conciv/ui-kit-system'
 import {button, useMachine} from '@conciv/ui-kit-system/agent'
 import {runClick} from '../util/run-click.js'
 import {useChatContext, useComposer} from '../../store/chat-context.js'
-import {readComposerDraft, type DraftStorage} from '../../behaviors/composer-draft-storage.js'
-import {useComposerDraftPersistence, type ComposerDraftWriter} from '../../behaviors/use-composer-draft.js'
 import {Primitive} from '../util/primitive.js'
 import type {DraftItem} from '@conciv/types/chat-types'
 import {ComposerProvider, useComposerContext, type ComposerDraft} from './composer-context.js'
@@ -41,9 +39,6 @@ import {causeFrom, chatKitErrors} from '@conciv/errors'
 
 type FormProps = JSX.HTMLAttributes<HTMLFormElement> & {
   attachmentAdapter?: AttachmentAdapter
-  draftStorage?: DraftStorage
-  draftWriter?: ComposerDraftWriter
-  draftKey?: string
 }
 
 type ComposerState = {
@@ -51,8 +46,6 @@ type ComposerState = {
   dictating: boolean
   sendingAttachments: boolean
 }
-
-const DEFAULT_DRAFT_KEY = 'conciv-composer-draft'
 
 type SubmitEvent = globalThis.SubmitEvent & {currentTarget: HTMLFormElement; target: Element}
 
@@ -201,7 +194,7 @@ function Root(props: FormProps): JSX.Element {
     dictating: false,
     sendingAttachments: false,
   })
-  const [local, rest] = splitProps(props, ['onSubmit', 'attachmentAdapter', 'draftStorage', 'draftWriter', 'draftKey'])
+  const [local, rest] = splitProps(props, ['onSubmit', 'attachmentAdapter'])
   const sendFromUser = useSendFromUser()
   const removedIds = new Set<string>()
   let disposed = false
@@ -217,7 +210,6 @@ function Root(props: FormProps): JSX.Element {
   const items = () => chat.draft().items
   const deliversItems = () => handlers.onSend !== undefined
   const staged = createMemo(() => attachments().length + (deliversItems() ? items().length : 0))
-  const draftKey = () => local.draftKey ?? DEFAULT_DRAFT_KEY
   const snapshotDraft = (): ComposerDraft => ({
     draft: chat.draft().draft,
     attachments: [...attachments()],
@@ -331,17 +323,6 @@ function Root(props: FormProps): JSX.Element {
       items: current.items.map((item) => (item.key === key ? {key, value} : item)),
     }))
   }
-  onMount(() => {
-    const storage = local.draftStorage
-    const restored = storage ? readComposerDraft(storage, draftKey()) : null
-    if (restored) updateDraft(() => restored)
-  })
-  const flushDraft = useComposerDraftPersistence({
-    storage: () => local.draftStorage,
-    writer: () => local.draftWriter,
-    key: draftKey,
-    draft: snapshotDraft,
-  })
   const markSendFailed = (error: unknown) => {
     updateDraft((current) => ({...current, attachments: restoredAttachments(current.attachments, error)}))
   }
@@ -417,7 +398,7 @@ function Root(props: FormProps): JSX.Element {
         submit: send,
       }}
     >
-      <Primitive.form onSubmit={(event) => void submit(event)} {...rest} on:focusout={flushDraft} />
+      <Primitive.form onSubmit={(event) => void submit(event)} {...rest} />
     </ComposerProvider>
   )
 }

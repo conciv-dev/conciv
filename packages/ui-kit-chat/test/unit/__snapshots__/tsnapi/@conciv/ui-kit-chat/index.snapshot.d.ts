@@ -52,8 +52,6 @@ export { ComposerActionsSlotProps }
 export { ComposerAttachment }
 export { ComposerContextValue }
 export { ComposerDraft }
-export { ComposerDraftPersistenceOptions }
-export { ComposerDraftWriter }
 export { ComposerHandlers }
 export { ComposerHandlersProvider }
 export { Composer$1 as ComposerPrimitive }
@@ -127,12 +125,10 @@ export { PartsComponents }
 export { PartTypePaths }
 export { PendingAttachment }
 export { PendingAttachmentStatus }
-export { PersistedComposerDraft }
 export { Primitive }
 export { QueuedMessage }
 export { QueueItem }
 export { QueueItemProvider }
-export { readComposerDraft }
 export { ReaderScroll }
 export { readOutsideRun }
 export { readParentToolCallId }
@@ -181,7 +177,6 @@ export { useBranch }
 export { useChatContext }
 export { useComposer }
 export { useComposerContext }
-export { useComposerDraftPersistence }
 export { useComposerHandlers }
 export { useCopyStatus }
 export { useIconRegistry }
@@ -210,5 +205,4 @@ export { ViewState }
 export { VIRTUALIZE_THRESHOLD }
 export { VirtualLines }
 export { VirtualLinesProps }
-export { writeComposerDraft }
 // #endregion

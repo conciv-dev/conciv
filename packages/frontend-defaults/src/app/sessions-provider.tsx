@@ -1,7 +1,6 @@
 import {useLog} from '@conciv/frontend-plugin-api/host'
 import {useQueryClient, type EngineClient} from '@conciv/client'
 import {followEngineSessions} from '../data/forget-deleted-sessions.js'
-import {useDrafts} from './drafts-provider.js'
 import {useEngine} from './engine-provider.js'
 import {createSimpleContext} from './simple-context.js'
 
@@ -21,11 +20,11 @@ export const {use: useSessions, provider: SessionsProvider} = createSimpleContex
     const log = useLog()
     const queryClient = useQueryClient()
     const {utils, conciv, engine} = useEngine()
-    const {endDraftSaves} = useDrafts()
     queryClient.setQueryDefaults(utils.sessions.list.key(), {refetchOnWindowFocus: false})
     queryClient.setQueryDefaults(utils.sessions.search.key(), {refetchOnWindowFocus: false})
     queryClient.setQueryDefaults(utils.sessions.get.key(), {refetchOnWindowFocus: false})
     const sessionKey = (sessionId: string) => utils.sessions.get.queryKey({input: {sessionId}})
+    const deletedHere = new Set<string>()
     const refresh = async (sessionId?: string): Promise<void> => {
       const sessionKeys =
         sessionId === undefined ? utils.sessions.get.key() : utils.sessions.get.key({input: {sessionId}})
@@ -64,15 +63,16 @@ export const {use: useSessions, provider: SessionsProvider} = createSimpleContex
       engine,
       log,
       forget: (sessionId) => {
+        deletedHere.add(sessionId)
         queryClient.setQueryData(sessionKey(sessionId), (meta) => meta && {...meta, hidden: true})
-        endDraftSaves(sessionId)
         void refresh(sessionId)
       },
       refreshSearch: () => void queryClient.invalidateQueries({queryKey: utils.sessions.search.key()}),
     })
     return {
       refresh,
-      deleted: (sessionId) => queryClient.getQueryData(sessionKey(sessionId))?.hidden === true,
+      deleted: (sessionId) =>
+        deletedHere.has(sessionId) || queryClient.getQueryData(sessionKey(sessionId))?.hidden === true,
     }
   },
 })

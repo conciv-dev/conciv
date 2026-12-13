@@ -3,7 +3,7 @@ import {useRouter} from '@tanstack/solid-router'
 import {useQuery} from '@conciv/client'
 import {useAnnounce, useAppQueryClient, useLiveSessions, usePaneChat} from './context.js'
 import {useEngine} from './engine-provider.js'
-import {PaneContext, createChatScrollSlot, makePendingAttachmentQueue, type PaneContextValue} from './pane-context.js'
+import {PaneContext, createChatScrollSlot, type PaneContextValue} from './pane-context.js'
 import {makeRefreshCoordinator} from '../pane/refresh-coordinator.js'
 import {useStartSession} from './start-session.js'
 import {createPaneStatus} from './pane-status.js'
@@ -40,7 +40,6 @@ export function PaneProvider(props: {
 
   const value: PaneContextValue = {
     chatEntrance: () => '',
-    attachments: makePendingAttachmentQueue(),
     newSession: () => {
       if (props.onNewSession) {
         props.onNewSession()

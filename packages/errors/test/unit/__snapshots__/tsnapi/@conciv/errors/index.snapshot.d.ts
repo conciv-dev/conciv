@@ -3176,13 +3176,6 @@ export declare const widgetErrors: import("evlog").ErrorCatalog<"widget", {
     readonly message: "conciv rpc client already bound";
     readonly why: "The widget is already connected to an engine.";
   };
-  readonly DRAFT_NOT_KEPT: {
-    readonly message: ({ change }: {
-      change: string;
-    }) => string;
-    readonly why: "The browser storage and the engine both refused the draft.";
-    readonly fix: "Copy the draft text somewhere safe, then reconnect and try again.";
-  };
   readonly RUN_FAILED: {
     readonly message: "The run failed";
   };
@@ -3369,16 +3362,6 @@ export declare const widgetPluginErrors: import("evlog").ErrorCatalog<"widget-pl
   readonly ATTACHMENT_UNAVAILABLE: {
     readonly message: "Plugin attachment is unavailable";
     readonly fix: "Render this inside the plugin attachment provider.";
-  };
-  readonly COMPOSER_NOT_SHOWN: {
-    readonly status: 409;
-    readonly message: "The composer is not shown";
-    readonly fix: "Open the session panel before writing to its composer.";
-  };
-  readonly COMPOSER_INPUT_NOT_READY: {
-    readonly status: 409;
-    readonly message: "The composer input is not ready";
-    readonly fix: "Wait for the composer to mount and try again.";
   };
   readonly SERVER_UNAVAILABLE: {
     readonly status: 503;

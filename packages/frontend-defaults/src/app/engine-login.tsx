@@ -1,6 +1,7 @@
 import {useLog} from '@conciv/frontend-plugin-api/host'
 import type {Log} from 'evlog'
-import {createMemo, from, onCleanup, onMount, type Accessor, type JSX} from 'solid-js'
+import {createMemo, from, onCleanup, onMount, untrack, type Accessor, type JSX} from 'solid-js'
+import {createKeyed} from '@conciv/frontend-plugin-api'
 import {useMutation, type EngineConnection, type EngineTrust, type QueryClient, type TrustStatus} from '@conciv/client'
 import {Button, ButtonLabel, Dialog, PinInput, buttonClass, type PinInputControls} from '@conciv/ui-kit-system'
 import {widgetErrors} from '@conciv/errors'
@@ -80,6 +81,27 @@ export function engineLock(status: TrustStatus): EngineLock {
 
 export function engineLocked(status: TrustStatus): boolean {
   return engineLock(status) !== null
+}
+
+type TrustHandlers = {rerunRefused?: () => void; trusted?: () => void; revoked?: () => void}
+
+function watchTrust(trust: EngineTrust, handlers: TrustHandlers): void {
+  untrack(() => {
+    if (trust.isTrusted()) handlers.trusted?.()
+    if (engineLock(trust.status()) === 'revoked') handlers.revoked?.()
+  })
+  onCleanup(
+    trust.subscribe((status, previous) => {
+      if (engineLock(status) === 'revoked') handlers.revoked?.()
+      if (!becameTrusted(status, previous)) return
+      handlers.rerunRefused?.()
+      handlers.trusted?.()
+    }),
+  )
+}
+
+export function watchEngineTrust(trust: () => EngineTrust | undefined, handlers: TrustHandlers): void {
+  createKeyed(trust, (current) => watchTrust(current, handlers))
 }
 
 async function exchangeMagicLink(

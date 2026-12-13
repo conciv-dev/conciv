@@ -1,4 +1,3 @@
-import {useLog} from '@conciv/frontend-plugin-api/host'
 import {
   createEffect,
   createMemo,
@@ -11,7 +10,7 @@ import {
   untrack,
   type JSX,
 } from 'solid-js'
-import {useMutation, useQuery, type ChatSession, type CreateMutationResult, useMutationState} from '@conciv/client'
+import {useMutation, useQuery, type ChatSession, type CreateMutationResult} from '@conciv/client'
 import {z} from 'zod'
 import {useRouteContext} from '@tanstack/solid-router'
 import {compact, uniq} from 'es-toolkit'
@@ -20,7 +19,6 @@ import {
   ChatProvider,
   ComposerHandlersProvider,
   NowLine,
-  readComposerDraft,
   readOutsideRun,
   Thread,
   ToolProvider,
@@ -45,19 +43,18 @@ import {concivToolCards} from '@conciv/ui-kit-chat-tools'
 import {coreToolCards} from '@conciv/ui-kit-chat-tools'
 import type {ToolCatalogView, ToolViewCtx} from '@conciv/types/tool-view-types'
 import type {ToolCardEntry} from '@conciv/ui-kit-chat/tools'
-import {type MarkerRow, DraftRowSchema} from '@conciv/protocol'
+import type {MarkerRow} from '@conciv/protocol'
 import {
   SyntheticMetadataSchema,
   type ChatMessage,
   type SendContent,
   UiAgentOriginMetadataSchema,
 } from '@conciv/types/chat-message-types'
-import {composerDraftSink, paneAttachments, returnQueueToDraft} from './pane-attachments.js'
+import {paneAttachments} from './pane-attachments.js'
 import {useAnnounce, useConnected, useLiveSessions, useArrivedFromConnect} from '../app/context.js'
 import {useEngine} from '../app/engine-provider.js'
 import {useHarnesses, useSessionHarness} from '../data/harness-meta.js'
 import {usePanelComposerFocus} from '../app/panel-focus.js'
-import type {PaneDraftSinks} from '../app/live-sessions.js'
 import {threadScroll, usePane} from '../app/pane-context.js'
 import {useComposerTriggerSources} from './trigger-sources.js'
 import {CompactSpinner, ConversationSkeleton, Divider, Notice} from './indicators.js'
@@ -68,14 +65,9 @@ import {ComposerNotes, SentNotes} from '../composer/note-card.js'
 import {ConnectedAgents, type AgentActivity} from '../composer/connected-agents.js'
 import {SessionModelPrompt} from '../composer/session-model-prompt.js'
 import {useEngineNotices} from '../shell/notice-context.js'
-import {
-  makeDraftStorage,
-  usePaneDrafts,
-  type PaneDraftStorage,
-  sameContent,
-  type DraftContent,
-} from './draft-storage.js'
-import type {ComposerInputHandle} from './composer-input-adapter.js'
+import {useDrafts} from '../app/drafts-provider.js'
+import {clampSelection, type SessionDraft} from '../app/session-draft.js'
+import type {ComposerInputHandle, SelectionOffsets} from './composer-input-adapter.js'
 import {PaneComposer} from './pane-composer.js'
 import {usePaneMessaging} from './use-pane-messaging.js'
 import {SENDS_AS_YOU, useAgentSending, useOwnComposer} from '../agent/ui-agent.js'
@@ -201,41 +193,16 @@ function OlderMessages(props: {load: CreateMutationResult<void, Error, void>}): 
   )
 }
 
-const KEPT_HERE_MESSAGE =
-  'conciv could not save your draft. It is kept in this browser, but the engine copy failed, so it is not on your other devices or in other browsers.'
+const KEPT_HERE_MESSAGE = 'Your draft is kept in this browser, but conciv could not save it to the engine.'
 const ENGINE_ONLY_MESSAGE = 'conciv could not save your draft. It is still in the composer, but a reload would lose it.'
 
-function DraftUnsavedNotice(props: {
-  sessionId: string
-  retry: () => void
-  keptHere: (draft: DraftContent) => boolean
-}): JSX.Element {
-  const {utils} = useEngine()
+function DraftUnsavedNotice(props: {draft: SessionDraft}): JSX.Element {
   const reachability = useEngineReachability()
-  const saves = useMutationState(() => ({
-    filters: {
-      mutationKey: utils.drafts.set.mutationKey(),
-      predicate: (mutation) => DraftRowSchema.safeParse(mutation.state.variables).data?.sessionId === props.sessionId,
-    },
-    select: (mutation) => ({
-      failed: mutation.state.status === 'error',
-      taken: mutation.state.status === 'success' && mutation.state.data !== null,
-      draft: DraftRowSchema.parse(mutation.state.variables),
-    }),
-  }))
-  const unsavedDraft = createMemo(() => {
-    const failed = saves().findLast((save) => save.failed)
-    if (!failed) return null
-    const held = saves().findLast((save) => save.taken)
-    return !held || !sameContent(failed.draft, held.draft) ? failed.draft : null
-  })
-  const message = createMemo(() => {
-    const draft = unsavedDraft()
-    return draft && props.keptHere(draft) ? KEPT_HERE_MESSAGE : ENGINE_ONLY_MESSAGE
-  })
+  const unsaved = () => props.draft.status() === 'failed' || props.draft.status() === 'local-only'
+  const message = () => (props.draft.status() === 'local-only' ? KEPT_HERE_MESSAGE : ENGINE_ONLY_MESSAGE)
   return (
-    <Show when={unsavedDraft() !== null && reachability.locked() === null}>
-      <StandingNotice tone="warn" message={message()} action={{label: 'Retry', run: () => props.retry()}} />
+    <Show when={unsaved() && reachability.locked() === null}>
+      <StandingNotice tone="warn" message={message()} action={{label: 'Retry', run: () => props.draft.retry()}} />
     </Show>
   )
 }
@@ -342,7 +309,6 @@ const HARNESS_LABEL = 'self-start ps-chat-gutter text-xs leading-loose font-mono
 const LOAD_FAILED = 'Couldn’t load this conversation'
 
 type ComposerApi = {
-  addAttachment: (file: File) => Promise<string | null>
   addItem: (item: DraftItem) => void
 }
 
@@ -354,41 +320,8 @@ function ChatThreadInPane(): JSX.Element {
 }
 
 function ComposerWiring(props: {onReady: (api: ComposerApi) => void}): JSX.Element {
-  const pane = usePane()
   const context = useComposerContext()
-  onMount(() => {
-    props.onReady({addAttachment: context.addAttachment, addItem: context.addItem})
-    for (const file of pane.attachments.drain()) void context.addAttachment(file)
-  })
-  return <></>
-}
-
-function DraftRestore(props: {
-  storage: PaneDraftStorage
-  draftKey: string
-  input: () => ComposerInputHandle | undefined
-  onRestore: (restoring: Promise<void>) => void
-}): JSX.Element {
-  const log = useLog()
-  const context = useComposerContext()
-  const controller = new AbortController()
-  onCleanup(() => controller.abort())
-  onMount(() => {
-    const input = props.input
-    const draftKey = props.draftKey
-    const restoring = props.storage.restore((restored, mode) => {
-      const draft = readComposerDraft(restored.snapshot, draftKey)
-      if (!draft) return
-      if (mode === 'replace') context.clearDraft()
-      const untouched = mode !== 'merge' && context.snapshotDraft().draft === ''
-      context.restoreDraft({...draft, attachments: [...restored.attachments, ...draft.attachments]})
-      if (untouched) input()?.select(restored.selection)
-    }, controller.signal)
-    props.onRestore(restoring)
-    restoring.catch((error: unknown) => {
-      log.error({message: 'could not restore the draft', action: 'drafts', error})
-    })
-  })
+  onMount(() => props.onReady({addItem: context.addItem}))
   return <></>
 }
 
@@ -455,11 +388,11 @@ export function ChatPane(props: {sessionId: string; viewTab?: string}): JSX.Elem
 
 function OpenedChatPane(props: {opened: OpenedChat; sessionId: string; viewTab?: string}): JSX.Element {
   const {utils} = useEngine()
-  const paneDrafts = usePaneDrafts()
+  const drafts = useDrafts()
+  const liveSessions = useLiveSessions()
   const announce = useAnnounce()
   const {reachability, notices} = useEngineNotices()
   const pane = usePane()
-  const liveSessions = useLiveSessions()
   const sessionId = untrack(() => props.sessionId)
   const harness = useSessionHarness(() => sessionId)
   const chat = pane.chat()
@@ -481,12 +414,15 @@ function OpenedChatPane(props: {opened: OpenedChat; sessionId: string; viewTab?:
   })
   const composerApi = {current: null as ComposerApi | null}
   const pluginSession = createPaneSession(sessionId)
-  const restored = Promise.withResolvers<unknown>()
-  restored.promise.catch(() => undefined)
+  const draft = drafts.of(sessionId)
+  let selection: SelectionOffsets | null = null
+  const receiveInput = (handle: ComposerInputHandle): void => {
+    handle.select(untrack(draft.value).selection)
+    setInputHandle(handle)
+  }
 
   const markers = useQuery(() => utils.markers.list.queryOptions({input: {sessionId}}))
   const catalog = useToolCatalog()
-  const draftStorage = makeDraftStorage(paneDrafts, liveSessions.keepDraft, sessionId)
 
   const messaging = usePaneMessaging({
     sessionId,
@@ -523,26 +459,8 @@ function OpenedChatPane(props: {opened: OpenedChat; sessionId: string; viewTab?:
   })
   const addItem = (item: DraftItem) => composerApi.current?.addItem(item)
   const sendOrRunCommand = createSendOrRunCommand(commandSources, addItem, messaging, agentDrafts)
-  const insert = (text: string) => {
-    inputHandle()?.append(text)
-    inputHandle()?.focus()
-  }
-  const insertFirst = (text: string) => {
-    inputHandle()?.select({start: 0, end: 0})
-    inputHandle()?.insert(`${text}\n`)
-    inputHandle()?.focus()
-  }
-  const attach = (file: File) => {
-    const api = composerApi.current
-    if (!api) {
-      pane.attachments.enqueue(file)
-      return
-    }
-    void api.addAttachment(file)
-    inputHandle()?.focus()
-  }
   const imageInput = () => harness()?.imageInput
-  const attachmentAdapter = createMemo(() => paneAttachments(imageInput(), paneDrafts.store))
+  const attachmentAdapter = createMemo(() => paneAttachments(imageInput()))
 
   const renderDivider = (row: MarkerRow): JSX.Element => <Divider kind={row.kind} />
   const markerRowsAfter = markersAfter(chat, () => (markers.isPending ? [] : (markers.data ?? [])))
@@ -709,58 +627,41 @@ function OpenedChatPane(props: {opened: OpenedChat; sessionId: string; viewTab?:
                 </div>
                 <PermissionStrip asks={asks()} ctx={toolCtx} />
                 <QueueStrip queue={chat.queue()} />
-                <DraftUnsavedNotice sessionId={sessionId} retry={draftStorage.retry} keptHere={draftStorage.keptHere} />
-                <Suspense>
-                  <PaneComposer
-                    draftStorage={draftStorage.storage}
-                    draftWriter={draftStorage.writer}
-                    draftKey={sessionId}
-                    placeholder={composerPlaceholder()}
-                    inputLabel="Message the conciv agent"
-                    onSubmitted={agentDrafts.record}
-                    attachmentAdapter={attachmentAdapter()}
-                    notes={<ComposerNotes session={pluginSession.view} onRemoved={() => inputHandle()?.focus()} />}
-                    onInputReady={setInputHandle}
-                    onSelectionChange={draftStorage.noteSelection}
-                    busy={compactingIndicator(compacting())}
-                    triggers={commandSources.triggers}
-                    menuBoundary={() => paneBody}
-                    prompt={<SessionModelPrompt sessionId={sessionId} menu={modelMenu} running={narrating()} />}
-                  >
-                    <SessionComposerBinding
-                      pane={pluginSession}
-                      input={inputHandle}
-                      focus={() => inputHandle()?.focus()}
-                      restored={restored.promise}
-                    />
-                    <DraftRestore
-                      storage={draftStorage}
-                      draftKey={sessionId}
-                      input={inputHandle}
-                      onRestore={restored.resolve}
-                    />
-                    <DraftReturnReceiver
-                      sessionId={sessionId}
-                      sinks={{
-                        queue: composerDraftSink({insert, addFile: attach, addItem}),
-                        steered: composerDraftSink({insert: insertFirst, addFile: attach, addItem}),
+                <DraftUnsavedNotice draft={draft} />
+                <Show when={draft.ready()}>
+                  <Suspense>
+                    <PaneComposer
+                      placeholder={composerPlaceholder()}
+                      inputLabel="Message the conciv agent"
+                      onSubmitted={agentDrafts.record}
+                      attachmentAdapter={attachmentAdapter()}
+                      notes={<ComposerNotes session={pluginSession.view} onRemoved={() => inputHandle()?.focus()} />}
+                      onInputReady={receiveInput}
+                      onSelectionChange={(offsets) => {
+                        selection = offsets
                       }}
-                    />
-                    <Suspense fallback={<ComposerActionsPending />}>
-                      <ComposerActions
-                        compacting={compacting()}
-                        onCompact={() => messaging.compact.mutate({sessionId})}
-                        onNewSession={() => pane.newSession()}
-                        onGrabbed={() => inputHandle()?.focus()}
-                      />
-                      <ComposerWiring
-                        onReady={(api) => {
-                          composerApi.current = api
-                        }}
-                      />
-                    </Suspense>
-                  </PaneComposer>
-                </Suspense>
+                      busy={compactingIndicator(compacting())}
+                      triggers={commandSources.triggers}
+                      menuBoundary={() => paneBody}
+                      prompt={<SessionModelPrompt sessionId={sessionId} menu={modelMenu} running={narrating()} />}
+                    >
+                      <SessionComposerBinding pane={pluginSession} focus={() => inputHandle()?.focus()} />
+                      <Suspense fallback={<ComposerActionsPending />}>
+                        <ComposerActions
+                          compacting={compacting()}
+                          onCompact={() => messaging.compact.mutate({sessionId})}
+                          onNewSession={() => pane.newSession()}
+                          onGrabbed={() => inputHandle()?.focus()}
+                        />
+                        <ComposerWiring
+                          onReady={(api) => {
+                            composerApi.current = api
+                          }}
+                        />
+                      </Suspense>
+                    </PaneComposer>
+                  </Suspense>
+                </Show>
               </Thread.Composer>
             </Thread>
           </SessionLinks>
@@ -770,7 +671,11 @@ function OpenedChatPane(props: {opened: OpenedChat; sessionId: string; viewTab?:
   }
 
   return (
-    <ChatProvider chat={chat}>
+    <ChatProvider
+      chat={chat}
+      draft={draft.value()}
+      onDraftChange={(next) => draft.set({...next, selection: clampSelection(selection, next.draft)})}
+    >
       <ToolProvider value={toolCtx}>
         <ComposerHandlersProvider
           value={{
@@ -779,7 +684,8 @@ function OpenedChatPane(props: {opened: OpenedChat; sessionId: string; viewTab?:
             onSteer: messaging.onSteer,
             onSteerError: messaging.onSteerError,
             onCancel: () => {
-              returnQueueToDraft(chat, composerDraftSink({insert, addFile: attach, addItem}))
+              liveSessions.returnQueue(sessionId, chat)
+              inputHandle()?.focus()
               void chat.stop()
             },
           }}
@@ -807,12 +713,6 @@ function useToolCatalog(): ToolCatalogView {
     loaded: () => registryCatalog.data !== undefined,
     meta: (name) => registryCatalog.data?.find((signature) => signature.name === name),
   }
-}
-
-function DraftReturnReceiver(props: {sessionId: string; sinks: PaneDraftSinks}): JSX.Element {
-  const liveSessions = useLiveSessions()
-  onMount(() => liveSessions.receiveDraftReturns(props.sessionId, props.sinks))
-  return <></>
 }
 
 function LoadFailedAlert(props: {busy: boolean; sessionId: string}): JSX.Element {

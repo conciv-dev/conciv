@@ -122,16 +122,6 @@ export const widgetPluginErrors = /* @__PURE__ */ defineErrorCatalog('widget-plu
     message: 'Plugin attachment is unavailable',
     fix: 'Render this inside the plugin attachment provider.',
   },
-  COMPOSER_NOT_SHOWN: {
-    status: 409,
-    message: 'The composer is not shown',
-    fix: 'Open the session panel before writing to its composer.',
-  },
-  COMPOSER_INPUT_NOT_READY: {
-    status: 409,
-    message: 'The composer input is not ready',
-    fix: 'Wait for the composer to mount and try again.',
-  },
   SERVER_UNAVAILABLE: {
     status: 503,
     message: 'The server that runs this plugin is unavailable',
