@@ -32,7 +32,7 @@ import {startWidgetLog, type WidgetLog} from '@internal/log/client'
 import {createEngineLogin, engineConnected} from './app/engine-login.js'
 import {reserveComposedPlugins, type ComposedPlugin} from './runtime/plugin/root.js'
 import {withShellBuiltins, type BuiltinPlugins} from './runtime/plugin/builtins.js'
-import type {EngineBinding, Platform} from './app/platform.js'
+import {PlatformProvider, type EngineBinding, type Platform} from './app/platform.js'
 import {readLogRedact} from '@conciv/types/config-types'
 import {widgetErrors} from '@conciv/errors'
 import {useLog, WidgetLogContext} from '@conciv/frontend-plugin-api/host'
@@ -287,15 +287,15 @@ export function ConcivApp(props: {platform: Platform}): JSX.Element {
     () => session.read(),
   )
   const parts = {platform, settings, plugins, builtins, client, session, engine}
-  const navigation = platform.navigation
-  const widget = typeof navigation === 'object' && 'widget' in navigation ? navigation.widget : undefined
   return (
-    <WidgetLogContext.Provider value={followWidgetLog(client, platform)}>
-      <BrowserTabProvider widget={widget}>
-        <Show when={first.kind === 'bound' ? first : undefined} fallback={<ServersApp {...parts} />}>
-          {(binding) => <BoundApp {...parts} binding={binding()} />}
-        </Show>
-      </BrowserTabProvider>
-    </WidgetLogContext.Provider>
+    <PlatformProvider value={platform}>
+      <WidgetLogContext.Provider value={followWidgetLog(client, platform)}>
+        <BrowserTabProvider>
+          <Show when={first.kind === 'bound' ? first : undefined} fallback={<ServersApp {...parts} />}>
+            {(binding) => <BoundApp {...parts} binding={binding()} />}
+          </Show>
+        </BrowserTabProvider>
+      </WidgetLogContext.Provider>
+    </PlatformProvider>
   )
 }
