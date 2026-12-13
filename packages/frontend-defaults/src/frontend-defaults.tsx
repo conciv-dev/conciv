@@ -32,17 +32,16 @@ import {startWidgetLog, type WidgetLog} from '@internal/log/client'
 import {createEngineLogin, engineConnected} from './app/engine-login.js'
 import {reserveComposedPlugins, type ComposedPlugin} from './runtime/plugin/root.js'
 import {withShellBuiltins, type BuiltinPlugins} from './runtime/plugin/builtins.js'
-import type {EngineBinding, Platform} from './app/platform.js'
+import {PlatformProvider, type EngineBinding, type Platform} from './app/platform.js'
 import {readLogRedact} from '@conciv/types/config-types'
 import {widgetErrors} from '@conciv/errors'
 import {useLog, WidgetLogContext} from '@conciv/frontend-plugin-api/host'
+import {BrowserTabProvider, useBrowserTab} from './runtime/browser-tab/browser-tab-provider.js'
 import type {Log} from 'evlog'
 
 export {createDraftStore, openBrowserDraftStore, type DraftStore} from './runtime/persistence/drafts.js'
 export {WIDGET_LAYER} from './lib/widget-layer.js'
 export {createBrowserEngine, type BrowserEngine} from './app/browser-engine.js'
-export {claimBrowserTab, type ClaimedTab} from './runtime/browser-tab/tab-claim.js'
-export {readSessionStorage} from './runtime/persistence/session-storage.js'
 export type {BuiltinPlugins, DeclaredToolGroup} from './runtime/plugin/builtins.js'
 export type {ComposedPlugin} from './runtime/plugin/root.js'
 export type {EngineBinding, Platform, PlatformEngine} from './app/platform.js'
@@ -94,14 +93,13 @@ function watchHistoryTrust(trust: EngineConnection['trust']) {
 function navigationHistory(platform: Platform, connection: EngineConnection | undefined, log: Log): Navigation {
   const navigation = platform.navigation
   if (navigation === 'browser') return {history: createBrowserHistory(), settled: Promise.resolve(), teardown: []}
-  if ('history' in navigation) return {history: navigation.history, settled: Promise.resolve(), teardown: []}
-  const {widget} = navigation
-  const tab = platform.browserTab
+  if (typeof navigation === 'object') return {history: navigation.history, settled: Promise.resolve(), teardown: []}
+  const {tab, persist} = useBrowserTab()
   const adapter =
-    widget !== undefined && tab !== undefined && navigation.persist && connection !== undefined
+    navigation === 'stored' && persist && connection !== undefined
       ? engineHistoryAdapter({
           rpc: makeEngineRpcClient(() => connection).history,
-          key: {widget, tab},
+          key: {widget: platform.id, tab},
           trust: watchHistoryTrust(connection.trust),
         })
       : memoryHistoryAdapter()
@@ -289,10 +287,14 @@ export function ConcivApp(props: {platform: Platform}): JSX.Element {
   )
   const parts = {platform, settings, plugins, builtins, client, session, engine}
   return (
-    <WidgetLogContext.Provider value={followWidgetLog(client, platform)}>
-      <Show when={first.kind === 'bound' ? first : undefined} fallback={<ServersApp {...parts} />}>
-        {(binding) => <BoundApp {...parts} binding={binding()} />}
-      </Show>
-    </WidgetLogContext.Provider>
+    <PlatformProvider value={platform}>
+      <WidgetLogContext.Provider value={followWidgetLog(client, platform)}>
+        <BrowserTabProvider>
+          <Show when={first.kind === 'bound' ? first : undefined} fallback={<ServersApp {...parts} />}>
+            {(binding) => <BoundApp {...parts} binding={binding()} />}
+          </Show>
+        </BrowserTabProvider>
+      </WidgetLogContext.Provider>
+    </PlatformProvider>
   )
 }

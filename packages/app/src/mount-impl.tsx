@@ -2,16 +2,14 @@ import {untrack} from 'solid-js'
 import {render} from 'solid-js/web'
 import {makeEventListener} from '@solid-primitives/event-listener'
 import {createMemoryHistory} from '@tanstack/solid-router'
-import {Effect, type Deferred, type Scope} from 'effect'
+import type {Deferred} from 'effect'
 import type {WidgetApi} from '@conciv/protocol/widget'
+import type {WidgetId} from '@conciv/protocol/schema/browser-tab'
 import {
   ConcivApp,
   WIDGET_LAYER,
-  claimBrowserTab,
   createBrowserEngine,
   openBrowserDraftStore,
-  readSessionStorage,
-  type ClaimedTab,
   type Platform,
 } from '@internal/frontend-defaults'
 import {OpaqueEngine} from '@internal/frontend-app-api'
@@ -158,31 +156,14 @@ function mountEngine(init: ConcivInit): MountEngine {
   })
 }
 
-function tabStorage(): Storage | undefined {
-  try {
-    return readSessionStorage()
-  } catch (error) {
-    reportError(error)
-    return undefined
-  }
-}
-
-export function claimWidgetTab(widget: string | undefined): Effect.Effect<ClaimedTab | undefined, never, Scope.Scope> {
-  if (widget === undefined) return Effect.succeed(undefined)
-  return claimBrowserTab({
-    widget,
-    storage: tabStorage(),
-    locks: typeof navigator === 'undefined' ? undefined : navigator.locks,
-  })
-}
+export type WidgetName = {readonly id: WidgetId; readonly named: boolean}
 
 export function mountImpl(
   init: ConcivInit,
+  name: WidgetName,
   el: HTMLElement,
   widget: Deferred.Deferred<WidgetApi>,
-  claimed: ClaimedTab | undefined,
 ): () => void {
-  const hostRouter = window.__TSR_ROUTER__
   const settings = init.settings ?? metaSettings()
   const engine = mountEngine(init)
   const host = document.createElement('div')
@@ -193,10 +174,12 @@ export function mountImpl(
   const platform: Platform = {
     engine: engine.engine,
     connect: engine.connect,
+    id: name.id,
     navigation: servers
       ? {history: createMemoryHistory({initialEntries: [connectPath(settings)]})}
-      : {widget: init.id, persist: claimed?.persist === true},
-    browserTab: claimed?.tab,
+      : name.named
+        ? 'stored'
+        : 'memory',
     root: shadow.root,
     settings,
     plugins: init.plugins,
@@ -211,7 +194,6 @@ export function mountImpl(
   const container = document.createElement('div')
   shadow.root.appendChild(container)
   const disposeApp = render(() => <ConcivApp platform={platform} />, container)
-  window.__TSR_ROUTER__ = hostRouter
   return (): void => {
     shadow.dispose()
     try {
@@ -219,7 +201,6 @@ export function mountImpl(
     } finally {
       engine.dispose()
       host.remove()
-      window.__TSR_ROUTER__ = hostRouter
     }
   }
 }

@@ -7,6 +7,7 @@ import type {Entry} from '@conciv/frontend-plugin-api/host'
 import type {Engine, PanelDefinition as PanelDefinitionApi, WidgetApi, WidgetRpc} from '@conciv/protocol/widget'
 import type {ConcivSettingsInit} from '@conciv/types/config-types'
 import {WidgetId} from '@conciv/protocol/schema/browser-tab'
+import type {WidgetName} from './mount-impl.js'
 
 export type {ConcivSettingsInit} from '@conciv/types/config-types'
 export type {Engine, WidgetRpc} from '@conciv/protocol/widget'
@@ -45,28 +46,26 @@ function failUnlessInterrupted<E>(cause: Cause.Cause<E>, interrupted: Effect.Eff
   return Cause.hasInterruptsOnly(cause) ? interrupted : Effect.failCause(cause)
 }
 
-function renderWidget(init: ConcivInit, el: HTMLElement, widget: Deferred.Deferred<WidgetApi>) {
+function renderWidget(init: ConcivInit, name: WidgetName, el: HTMLElement, widget: Deferred.Deferred<WidgetApi>) {
   return Effect.tryPromise({
     try: () => import('./mount-impl.js'),
     catch: (cause) => widgetErrors.MOUNT_FAILED(causeFrom(cause)),
   }).pipe(
-    Effect.flatMap(({mountImpl, claimWidgetTab}) =>
-      claimWidgetTab(init.id).pipe(
-        Effect.flatMap((claimed) =>
-          Effect.acquireRelease(
-            Effect.try({
-              try: () => mountImpl(init, el, widget, claimed),
-              catch: (cause) => widgetErrors.MOUNT_FAILED(causeFrom(cause)),
-            }),
-            (teardown) => Effect.sync(teardown),
-          ),
-        ),
+    Effect.flatMap(({mountImpl}) =>
+      Effect.acquireRelease(
+        Effect.try({
+          try: () => mountImpl(init, name, el, widget),
+          catch: (cause) => widgetErrors.MOUNT_FAILED(causeFrom(cause)),
+        }),
+        (teardown) => Effect.sync(teardown),
       ),
     ),
   )
 }
 
 export function createConciv(init: ConcivInit = {}): ConcivHandle {
+  const named = init.id !== undefined
+  const id = init.id ?? `widget_${crypto.randomUUID()}`
   const mounted = Ref.makeUnsafe(Option.none<Mounted>())
 
   const release = (scope?: Scope.Closeable) =>
@@ -79,14 +78,15 @@ export function createConciv(init: ConcivInit = {}): ConcivHandle {
     )
 
   const mountWidget = Effect.fn('conciv.mount')(function* (el: HTMLElement) {
-    yield* Effect.annotateCurrentSpan('widget', init.id)
-    if (!WidgetId.optional().safeParse(init.id).success) return yield* Effect.fail(widgetErrors.INVALID_ID())
+    yield* Effect.annotateCurrentSpan('widget', id)
+    const widgetId = WidgetId.safeParse(id)
+    if (!widgetId.success) return yield* Effect.fail(widgetErrors.INVALID_ID())
     if (Option.isSome(yield* Ref.get(mounted))) return
     const scope = yield* Scope.make()
     const widget = yield* Deferred.make<WidgetApi>()
     yield* Ref.set(mounted, Option.some({scope, widget}))
     yield* Scope.addFinalizer(scope, Deferred.interrupt(widget))
-    const rendering = yield* renderWidget(init, el, widget).pipe(
+    const rendering = yield* renderWidget(init, {id: widgetId.data, named}, el, widget).pipe(
       Effect.andThen(Deferred.await(widget)),
       Scope.provide(scope),
       Effect.forkIn(scope),

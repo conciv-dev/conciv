@@ -13,6 +13,7 @@ function start(root: HTMLElement): void {
         platform={{
           engine: engine.engine,
           connect: engine.connect,
+          id: 'conciv',
           navigation: 'browser',
           root: document,
           settings: readSettingsInit(params.get('settings') ?? ''),

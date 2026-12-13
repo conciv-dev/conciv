@@ -127,6 +127,7 @@ export const startPlayground: StartPlayground = (options) => {
   }
   const platform: Platform = {
     engine: () => binding,
+    id: 'conciv',
     navigation: {history: createMemoryHistory({initialEntries: [START[script.screen]]})},
     root,
     ...(script.screen === 'launcher' ? {} : {settings: DOCKED}),

@@ -544,7 +544,7 @@ describe('a named widget across a remount', () => {
     const user = userEvent.setup()
     const engine = boardEngine()
     const browserTab = BrowserTabId.parse('tab_00000000-0000-4000-8000-000000000001')
-    await mountShell({engine, browserTab, navigation: {widget: 'docs'}})
+    await mountShell({engine, browserTab, id: 'docs'})
     await user.click(await screen.findByRole('button', {name: 'Open conciv chat'}))
     await user.click(await screen.findByRole('tab', {name: 'Board'}))
     await pressSettings(user)
@@ -553,11 +553,11 @@ describe('a named widget across a remount', () => {
     cleanup()
 
     const opened = BrowserTabId.parse(`${browserTab}.00000000-0000-4000-8000-000000000002`)
-    await mountShell({engine, browserTab: opened, navigation: {widget: 'docs'}})
+    await mountShell({engine, browserTab: opened, id: 'docs'})
     expect(await screen.findByRole('tab', {name: 'Shortcuts', selected: true})).toBeVisible()
     cleanup()
 
-    await mountShell({engine, browserTab, navigation: {widget: 'docs'}, settings: {defaultOpen: true}})
+    await mountShell({engine, browserTab, id: 'docs', settings: {defaultOpen: true}})
     expect(await screen.findByRole('tab', {name: 'Shortcuts', selected: true})).toBeVisible()
     const {sessionId} = await createORPCClient<EngineClient>(engine.connect().link).sessions.resolve({})
     expect((await browserTabsOnceCounted(engine, sessionId, 1)).tabs[0]?.id).toBe(browserTab)
@@ -565,7 +565,7 @@ describe('a named widget across a remount', () => {
     expect(await screen.findByRole('tab', {name: 'Board', selected: true})).toBeVisible()
     cleanup()
 
-    await mountShell({engine, browserTab, navigation: {widget: 'docs'}})
+    await mountShell({engine, browserTab, id: 'docs'})
     expect(await screen.findByRole('tab', {name: 'Board', selected: true})).toBeVisible()
     cleanup()
 
@@ -585,7 +585,7 @@ describe('a named widget across a remount', () => {
         },
       }),
     )
-    const mounted = mountShell({engine: slow, browserTab, navigation: {widget: 'docs'}})
+    const mounted = mountShell({engine: slow, browserTab, id: 'docs'})
     await asked.promise
     expect(screen.queryByRole('button', {name: /conciv chat$/})).not.toBeInTheDocument()
     answer.resolve()
@@ -616,14 +616,14 @@ describe('a named widget across a remount', () => {
     )
     await createORPCClient<EngineClient>(away.connect().link).sessions.delete({sessionId: 'ses_away'})
     await away.connection.trust.requestTrust()
-    await mountShell({engine: away, drafts, browserTab, navigation: {widget: 'docs'}})
+    await mountShell({engine: away, drafts, browserTab, id: 'docs'})
     expect(await screen.findByText('This session was deleted')).toBeVisible()
     await user.click(screen.getByRole('button', {name: 'New session'}))
     const carried = await screen.findByRole('textbox', {name: 'Message the conciv agent'})
     expect(await within(carried).findByText('Finish this later')).toBeVisible()
     cleanup()
 
-    await mountShell({engine, navigation: {widget: undefined}})
+    await mountShell({engine, id: null})
     expect(await screen.findByRole('button', {name: 'Open conciv chat'})).toBeVisible()
     expect(screen.queryByRole('tablist', {name: 'Settings sections'})).not.toBeInTheDocument()
   })

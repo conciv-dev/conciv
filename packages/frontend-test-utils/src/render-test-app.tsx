@@ -87,6 +87,7 @@ export async function renderTestApp(options: RenderTestAppOptions = {}): Promise
   const builtins = plugins.filter(isBuiltin)
   const platform: Platform = {
     ...shellEngine(engine),
+    id: 'conciv',
     navigation: {history: createMemoryHistory({initialEntries: [...(options.initialEntries ?? [start])]})},
     root: document,
     settings: options.settings,

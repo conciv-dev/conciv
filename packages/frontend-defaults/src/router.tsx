@@ -190,6 +190,7 @@ export function createConcivRouter(config: ConcivRouterConfig) {
     onCleanup(dispose)
     return <QueryClientProvider client={queryClient}>{props.children}</QueryClientProvider>
   }
+  const hostRouter = typeof window === 'undefined' ? undefined : window.__TSR_ROUTER__
   const router = createRouter({
     routeTree,
     history: config.history,
@@ -222,6 +223,7 @@ export function createConcivRouter(config: ConcivRouterConfig) {
       localPersistence: createLocalPersistence(),
     },
   })
+  if (typeof window !== 'undefined') window.__TSR_ROUTER__ = hostRouter
   const openRefusedLinkLogin = (): Promise<void> => {
     const location = router.latestLocation
     const leaf = router.matchRoutes(location).at(-1)

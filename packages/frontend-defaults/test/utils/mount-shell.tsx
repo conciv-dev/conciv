@@ -81,7 +81,7 @@ type MountShellOptions = {
   readonly initialEntries?: readonly string[]
   readonly settings?: ConcivSettingsInit
   readonly history?: RouterHistory
-  readonly navigation?: {readonly widget: string | undefined; readonly persist?: boolean}
+  readonly id?: string | null
   readonly browserTab?: BrowserTabId
   readonly drafts?: DraftStore
   readonly loginCode?: string
@@ -103,13 +103,12 @@ function shellBinding(options: MountShellOptions) {
 }
 
 function shellNavigation(options: MountShellOptions): Platform['navigation'] {
-  const navigation = options.navigation
-  if (navigation === undefined)
-    return {
-      history:
-        options.history ?? createMemoryHistory({initialEntries: [...(options.initialEntries ?? ['/panel?open=true'])]}),
-    }
-  return {widget: navigation.widget, persist: navigation.persist ?? true}
+  if (options.id === null) return 'memory'
+  if (options.id !== undefined) return 'stored'
+  return {
+    history:
+      options.history ?? createMemoryHistory({initialEntries: [...(options.initialEntries ?? ['/panel?open=true'])]}),
+  }
 }
 
 function shellEntry(plugin: ShellPlugin): Entry {
@@ -117,8 +116,16 @@ function shellEntry(plugin: ShellPlugin): Entry {
   return {...declarations, id: plugin.id, windowEntry: setup && (async () => ({default: setup}))}
 }
 
+function seedBrowserTab(options: MountShellOptions): void {
+  if (typeof options.id !== 'string' || options.browserTab === undefined) return
+  const key = `conciv-tab-id:${options.id}`
+  onTestFinished(() => sessionStorage.removeItem(key))
+  sessionStorage.setItem(key, options.browserTab)
+}
+
 export async function mountShell(options: MountShellOptions): Promise<WidgetApi> {
   forgetPlace()
+  seedBrowserTab(options)
   const widget = Deferred.makeUnsafe<WidgetApi>()
   const plugins = options.plugins ?? []
   const builtins = plugins.filter((plugin) => plugin.builtin === true)
@@ -126,8 +133,8 @@ export async function mountShell(options: MountShellOptions): Promise<WidgetApi>
   const platform: Platform = {
     engine: binding.engine,
     connect: binding.connect,
+    id: options.id ?? 'conciv',
     navigation: shellNavigation(options),
-    browserTab: options.browserTab,
     root: document,
     settings: options.settings,
     plugins: plugins
