@@ -80,6 +80,21 @@ const FUSE_GAP = 2
 
 const POSITIONER = 'z-2147483647 pointer-events-none'
 
+const GLIDE =
+  '[transition:transform_320ms_var(--tooltip-glide-ease)] [&_[data-part=content]]:[transition:width_320ms_var(--tooltip-glide-ease),height_320ms_var(--tooltip-glide-ease)] [&_[data-part=arrow]]:[transition:left_320ms_var(--tooltip-glide-ease),top_320ms_var(--tooltip-glide-ease)]'
+
+const BOX =
+  'relative flex items-center rounded-lg bg-base color-base pad-optical-2 shadow-tooltip origin-[var(--transform-origin)] text-sm font-sans font-medium leading-tight tracking-chat-tight [rotate:var(--tooltip-lean)] focus-visible:outline-none'
+
+const SIZE = 'box-content w-[var(--tooltip-width)] h-[var(--tooltip-height)]'
+
+const ARROW = '[--arrow-size:8px] [--arrow-background:var(--chat-surface)] *:rounded-xs'
+
+const LAYER = 'flex shrink-0 items-center justify-center'
+
+const FUSE =
+  'fixed top-0 left-0 invisible data-[placed]:visible [transform:translate3d(var(--x),var(--y),0)] w-[var(--reference-width)] h-0.5 px-1 data-[orientation=vertical]:w-0.5 data-[orientation=vertical]:h-[var(--reference-height)] data-[orientation=vertical]:px-0 data-[orientation=vertical]:py-1 *:block *:size-full *:rounded-full *:bg-primary *:origin-top-left'
+
 const ProviderContext = createContext<TooltipProviderValue>()
 
 export function useTooltipProvider(): TooltipProviderValue | undefined {
@@ -134,13 +149,13 @@ function OneTooltip(props: {stage: Stage}): JSX.Element {
     <>
       <Ark.RootProvider value={boxApi} lazyMount unmountOnExit>
         <Ark.Positioner
-          class={cx(POSITIONER, machine.glide.current() && 'tooltip-glide')}
+          class={cx(POSITIONER, machine.glide.current() && GLIDE)}
           ref={(element) => mountPositioner(stage, element)}
           onTransitionRun={(event) => startLean({stage, loop: leanLoop, event})}
           onTransitionEnd={(event) => settleGlide(stage, event)}
         >
-          <Ark.Content class="tooltip-box" ref={(element) => mountBox(stage, element)}>
-            <Ark.Arrow class="tooltip-arrow">
+          <Ark.Content class={cx(BOX, SIZE)} ref={(element) => mountBox(stage, element)}>
+            <Ark.Arrow class={ARROW}>
               <Ark.ArrowTip />
             </Ark.Arrow>
             <For each={layerKeys()}>{(key) => <Layer stage={stage} memberKey={key} />}</For>
@@ -248,7 +263,7 @@ function Layer(props: {stage: Stage; memberKey: string}): JSX.Element {
   const isLeaving = () => props.stage.machine.glide.current()?.leavingKey === props.memberKey
   return (
     <span
-      class={cx('tooltip-layer', isLeaving() && 'absolute inset-0')}
+      class={cx(LAYER, isLeaving() && 'absolute inset-0')}
       aria-hidden={isLeaving() ? 'true' : undefined}
       ref={(element) => enterLayer(props.stage, {key: props.memberKey, element})}
     />
@@ -288,7 +303,7 @@ function Fuse(props: {arming: TooltipArming}): JSX.Element {
       data-part="fuse"
       data-orientation={orientation()}
       aria-hidden="true"
-      class={cx(POSITIONER, 'tooltip-fuse')}
+      class={cx(POSITIONER, FUSE)}
       ref={(fuse) => placeFuse({fuse, arming: props.arming})}
     >
       <span

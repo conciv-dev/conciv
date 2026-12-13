@@ -179,7 +179,7 @@ function RequestSection(props: {deps: DetailsDeps; row: LogRow}): JSX.Element {
         <Show when={url()}>
           {(value) => (
             <Fact label="URL">
-              <span class="font-chat-mono min-w-0 break-anywhere">{value()}</span>
+              <span class="font-mono min-w-0 break-anywhere">{value()}</span>
             </Fact>
           )}
         </Show>
@@ -239,7 +239,7 @@ function VitalSection(props: {deps: DetailsDeps; row: LogRow}): JSX.Element {
         <Show when={readText(data(), 'url')}>
           {(value) => (
             <Fact label="Page">
-              <span class="font-chat-mono min-w-0 break-anywhere">{value()}</span>
+              <span class="font-mono min-w-0 break-anywhere">{value()}</span>
             </Fact>
           )}
         </Show>

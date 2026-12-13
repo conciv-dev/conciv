@@ -12,8 +12,8 @@ import {ShapedValue} from './shaped-content.js'
 import {CodeBlock, CodeBlockActions, CodeBlockContent, CodeBlockCopyButton} from './code-block.js'
 import {ErrorBlock} from './error-block.js'
 
-const SUMMARY = 'color-muted text-chat-sm'
-const HINT = 'color-faint text-chat-xs leading-normal'
+const SUMMARY = 'color-muted text-sm'
+const HINT = 'color-faint text-xs leading-normal'
 
 const CATEGORY_ACCENT: Record<string, string> = {
   act: 'inline-flex color-primary',

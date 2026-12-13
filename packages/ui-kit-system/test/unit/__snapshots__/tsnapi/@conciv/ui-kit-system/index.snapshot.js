@@ -32,7 +32,6 @@ export function Presence(_) {}
 export function RadioCards(_) {}
 export function readStorage(_, _, _) {}
 export function RelativeTime(_) {}
-export function skinClassName(_) {}
 export function skinDefinition(_) {}
 export function springEasing(_) {}
 export function StatusDot(_) {}
@@ -59,7 +58,6 @@ export var CheckboxPrimitive /* const */
 export var Collapsible /* const */
 export var Combobox /* const */
 export var DEFAULT_SKIN_NAME /* const */
-export var DERIVED_TOKENS /* const */
 export var Dialog /* const */
 export var Drawer /* const */
 export var Editable /* const */
@@ -82,8 +80,6 @@ export var RadioGroupPrimitive /* const */
 export var ScrollArea /* const */
 export var SegmentGroup /* const */
 export var Select /* const */
-export var SKIN_ANCHOR_DOCS /* const */
-export var SKIN_CLASS_PREFIX /* const */
 export var SKIN_NAMES /* const */
 export var SKINS /* const */
 export var Slider /* const */
@@ -94,7 +90,6 @@ export var Tabs /* const */
 export var TabsPrimitive /* const */
 export var Toast /* const */
 export var ToastGroup /* const */
-export var TOKENS /* const */
 export var Tooltip /* const */
 // #endregion
 

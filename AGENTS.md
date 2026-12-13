@@ -80,7 +80,7 @@ in a tool that does not.
   label. Check with `pnpm conciv-publish check-changesets --require-coverage --base origin/main`.
 - CI publishes to npm. Add a changeset and leave `pnpm release` and `release:version` to CI.
 - The color token set is closed. Use only the tokens in the token table
-  (`packages/ui-kit-system/docs/plugin-tokens.md`). Do not add, rename, split or remove a token, or define a local
+  (`packages/ui-kit-system/src/tokens.css`). Do not add, rename, split or remove a token, or define a local
   color (`--my-color`, `color-mix()` of your own, a hex value, a `/NN` transparency) without the maintainer's explicit
   OK in the conversation. If no token fits, stop and ask; never invent one.
 
@@ -92,7 +92,8 @@ in a tool that does not.
 - Solid: no raw `createSignal`/`createEffect` in new code; use `createMemo`, `createResource`, solid-query or
   `@solid-primitives/*`, and if none fits, say why in the PR and get maintainer sign-off. React (`apps/site`): no
   `useEffect`/`useLayoutEffect`.
-- Style with UnoCSS classes from the preset's tokens; no new `.css` files or rules.
+- Style with UnoCSS classes. Colors come from tokens and a value the theme has is its class; a one-off value is fine
+  as a bracket in its component. Add to the preset only what two packages share. No new `.css` files or rules.
 - Write no code comments (lint deletes them); name things so the code explains itself.
 
 ## Tests

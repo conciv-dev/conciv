@@ -128,7 +128,7 @@ function Header(props: {
             ›
           </span>
         </Show>
-        <span class="text-sm color-base font-semibold min-w-0 truncate">{props.name}</span>
+        <span class="text-base color-base font-semibold min-w-0 truncate">{props.name}</span>
       </span>
       <props.deps.ui.Tooltip value="Previous">
         <props.deps.ui.IconButton

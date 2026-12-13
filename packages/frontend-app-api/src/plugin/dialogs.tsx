@@ -21,7 +21,7 @@ function TitleGroup(props: {title: string; description?: string}) {
       <div class="flex min-w-0 flex-1 flex-col gap-1">
         <Dialog.Title>{props.title}</Dialog.Title>
         <Show when={props.description}>
-          <Dialog.Description class="text-chat-xs color-muted">{props.description}</Dialog.Description>
+          <Dialog.Description class="text-xs color-muted">{props.description}</Dialog.Description>
         </Show>
       </div>
     </Dialog.Header>
@@ -186,7 +186,7 @@ export function PluginSelectDialog<T>(props: {options: SelectOptions<T>; done: (
                                 </Listbox.ItemText>
                                 <Show when={row.description}>
                                   {(description) => (
-                                    <span class="truncate text-chat-xs color-muted" dir="auto">
+                                    <span class="truncate text-xs color-muted" dir="auto">
                                       <Highlight text={description()} query={store.query.trim()} ignoreCase />
                                     </span>
                                   )}

@@ -77,11 +77,6 @@ export const widgetErrors = /* @__PURE__ */ defineErrorCatalog('widget', {
     message: 'the conciv widget did not mount',
     fix: "Read the cause for the step that failed; the widget's logs carry it too.",
   },
-  NO_ENGINE_TO_REBIND: {
-    message: 'this widget is bound to no engine, so it cannot rebind',
-    why: 'The widget runs in servers mode: it picks an engine from the servers list, not from a rebind.',
-    fix: 'Mount the widget with an apiBase, then rebind it.',
-  },
   LOGIN_CODE_MISMATCH: {
     status: 401,
     message: "That code didn't match. Check your terminal and try again.",

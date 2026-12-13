@@ -45,7 +45,7 @@ function row(part: ToolCallPart, toolResult: ToolResultPart | undefined, ctx: To
 
 function gallery(summary: string, items: TraceItem[]): JSX.Element {
   return (
-    <div class="max-w-[34rem] [font-family:var(--chat-font)] p-4 bg-base w-full">
+    <div class="font-sans p-4 bg-base max-w-[34rem] w-full">
       <Trace summary={summary} compactLine={summary} items={items} defaultOpen />
     </div>
   )

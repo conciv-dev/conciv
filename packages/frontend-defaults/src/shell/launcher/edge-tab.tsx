@@ -2,6 +2,7 @@ import {Match, Show, Switch, type JSX} from 'solid-js'
 import ChevronRight from 'lucide-solid/icons/chevron-right'
 import LoaderCircle from 'lucide-solid/icons/loader-circle'
 import TriangleAlert from 'lucide-solid/icons/triangle-alert'
+import {COUNT_BADGE, COUNT_BADGE_DIGITS} from '../../lib/badge.js'
 import type {TriggerEdge} from './geometry.js'
 
 export const LOCKED_LABEL = 'Unauthorized. Authorize conciv'
@@ -17,7 +18,7 @@ const NEEDS_YOU: Record<Intl.LDMLPluralRule, string> = {
 }
 
 export const EDGE_TAB_BUTTON =
-  'group inline-flex items-center justify-center svg:block svg:shrink-0 cursor-pointer trans-press press-scale rounded-chat-surface-md bg-primary color-inverted hover:bg-primary-hover'
+  'group inline-flex items-center justify-center svg:block svg:shrink-0 cursor-pointer trans-press press-scale rounded-lg bg-primary color-inverted hover:bg-primary-hover'
 export const EDGE_TAB_RING = {own: 'focus-ring', onLabel: 'focus-visible:outline-none'}
 const EDGE_CHEVRON: Record<TriggerEdge, string> = {
   left: 'size-3',
@@ -26,13 +27,13 @@ const EDGE_CHEVRON: Record<TriggerEdge, string> = {
   bottom: 'size-3 -rotate-90',
 }
 const EDGE_SPINNER = 'size-3 anim-tool-spin'
-const EDGE_COUNT =
-  'inline-flex min-w-3.5 items-center justify-center rounded-chat-pill bg-base color-primary pad-optical-1 font-chat text-chat-micro font-semibold tabular-nums'
-const EDGE_COUNT_DIGITS = 'block text-cap-box'
-const EDGE_LOCK_SHOWN = 'edge-lock-track edge-lock-shown'
-const EDGE_LOCK_GONE = 'edge-lock-track edge-lock-gone'
+const EDGE_COUNT = `${COUNT_BADGE} bg-base color-primary`
+const EDGE_LOCK_TRACK =
+  'grid place-items-center [transition:grid-template-rows_240ms_var(--ease-expo),grid-template-columns_240ms_var(--ease-expo),opacity_120ms_var(--ease-out)] motion-reduce:transition-none'
+const EDGE_LOCK_SHOWN = `${EDGE_LOCK_TRACK} grid-rows-[1fr] grid-cols-[1fr] opacity-100`
+const EDGE_LOCK_GONE = `${EDGE_LOCK_TRACK} grid-rows-[0fr] grid-cols-[0fr] opacity-0`
 const EDGE_LOCK_CELL = 'min-h-0 min-w-0 overflow-hidden'
-const EDGE_LOCK_BADGE = 'flex size-4 items-center justify-center rounded-chat-pill bg-base color-warning'
+const EDGE_LOCK_BADGE = 'flex size-4 items-center justify-center rounded-pill bg-base color-warning'
 const EDGE_LOCK_GAP: Record<TriggerEdge, string> = {
   left: 'block pb-1',
   right: 'block pb-1',
@@ -40,9 +41,11 @@ const EDGE_LOCK_GAP: Record<TriggerEdge, string> = {
   bottom: 'block pe-1',
 }
 const EDGE_LABEL =
-  'absolute inset-y-0 flex w-max min-w-full items-center justify-center font-chat text-chat-sm rounded-chat-surface-md bg-primary pointer-events-none pointer-fine:group-hover:bg-primary-hover pointer-fine:group-hover:shadow-lg group-focus-visible:shadow-lg edge-label-ring'
+  'absolute inset-y-0 flex w-max min-w-full items-center justify-center font-sans text-sm rounded-lg bg-primary pointer-events-none media-mouse:group-hover:bg-primary-hover media-mouse:group-hover:shadow-lg group-focus-visible:shadow-lg group-focus-visible:outline-focus group-focus-visible:outline-offset-2'
 const EDGE_LABEL_AT: Record<EdgeLabelGrowth, string> = {right: 'left-0', left: 'right-0'}
 const EDGE_LABEL_GLYPH = 'icon-line flex shrink-0 items-center justify-center'
+const EDGE_LABEL_TRACK =
+  'grid grid-cols-[0fr] transition-[grid-template-columns] duration-240 ease-expo media-mouse:group-hover:grid-cols-[1fr] group-focus-visible:grid-cols-[1fr] motion-reduce:transition-none'
 const EDGE_LABEL_CELL = 'min-w-0 overflow-hidden'
 const EDGE_LABEL_PAD = 'block pad-optical-0 font-medium'
 const EDGE_LABEL_TEXT = 'block text-cap-box whitespace-nowrap'
@@ -85,7 +88,7 @@ function EdgeSignal(props: {edge: TriggerEdge; state: EdgeTabState}): JSX.Elemen
       </Match>
       <Match when={edgeTabSignal(props.state) === 'waiting'}>
         <span class={EDGE_COUNT} aria-hidden="true">
-          <span class={EDGE_COUNT_DIGITS}>{props.state.waiting}</span>
+          <span class={COUNT_BADGE_DIGITS}>{props.state.waiting}</span>
         </span>
       </Match>
     </Switch>
@@ -110,7 +113,7 @@ export function EdgeTabFace(props: {edge: TriggerEdge; grows: EdgeLabelGrowth; s
           <span class={EDGE_LABEL_GLYPH}>
             <EdgeSignal edge={props.edge} state={props.state} />
           </span>
-          <span class="edge-label-motion">
+          <span class={EDGE_LABEL_TRACK}>
             <span class={EDGE_LABEL_CELL}>
               <span class={EDGE_LABEL_PAD}>
                 <span class={EDGE_LABEL_TEXT}>

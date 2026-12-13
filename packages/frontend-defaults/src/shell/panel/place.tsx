@@ -7,29 +7,36 @@ import type {DockHost} from './dock.js'
 import {GUTTER, footPad, type Boxes} from '../launcher/boxes.js'
 import type {Side} from '../launcher/place.js'
 import type {PlaceApi} from '../launcher/place/place.types.js'
-import type {Axis, PanelSize} from './size.js'
+import type {Axis, LitBy, PanelSize} from './size.js'
 import {BandFilter, bandFilter, type Band} from './band.js'
 import {shadowReach} from './bend.js'
 
-const PANEL_BASE = 'fixed flex flex-col color-base font-normal text-chat-body leading-chat font-chat container-size'
-const PANEL_CARD = 'bg-secondary border border-base rounded-chat-lg shadow-lg'
+const PANEL_BASE = 'fixed flex flex-col color-base font-normal text-base leading-chat font-sans [container-type:size]'
+const PANEL_CARD = 'bg-secondary border border-base rounded-xl shadow-lg'
 const PANEL_DOCKED: Record<TriggerEdge, string> = {
   left: 'bg-secondary border-e border-base shadow-lg rounded-none',
   right: 'bg-secondary border-s border-base shadow-lg rounded-none',
   top: 'bg-secondary border-b border-base shadow-lg rounded-none',
   bottom: 'bg-secondary border-t border-base shadow-lg rounded-none',
 }
-const PANEL_FILL = 'bg-secondary inset-0 w-full h-full rounded-none pad-safe'
-const PANEL_SHEET = 'bg-secondary border-t border-base shadow-lg rounded-t-chat-lg rounded-b-none pad-safe'
+const SAFE_AREA_PADDING =
+  '[padding:env(safe-area-inset-top)_env(safe-area-inset-right)_env(safe-area-inset-bottom)_env(safe-area-inset-left)]'
+const PANEL_FILL = `bg-secondary inset-0 w-full h-full rounded-none ${SAFE_AREA_PADDING}`
+const PANEL_SHEET = `bg-secondary border-t border-base shadow-lg rounded-t-xl rounded-b-none ${SAFE_AREA_PADDING}`
 const PANEL_OPEN =
-  'pointer-events-auto visible trans-pop-in opacity-100 transform-none starting:opacity-0 starting:transform-pop-from'
-const PANEL_CLOSING = 'pointer-events-none invisible trans-pop-out opacity-0 transform-pop-from'
+  'pointer-events-auto visible [transition:opacity_200ms_var(--ease-out),transform_240ms_var(--ease-expo),visibility_0s] opacity-100 transform-none starting:opacity-0'
+const PANEL_CLOSING =
+  'pointer-events-none invisible [transition:opacity_200ms_var(--ease-out),transform_240ms_var(--ease-expo),visibility_0s_linear_240ms] opacity-0 [transform:translateY(8px)_scale(0.98)]'
 const PANEL_DOCKED_OPEN = 'pointer-events-auto visible'
 const PANEL_DOCKED_CLOSED = 'pointer-events-none invisible'
 
-const RULER = 'absolute pointer-events-none bg-active color-base lit:bg-current trans-ruler'
-const RULER_X = 'inset-inline-0 h-1.25 mask-perforation-x lit:h-2.5'
-const RULER_Y = 'inset-block-0 w-1 -z-1 mask-perforation-y lit:w-2.5'
+const RULER = `absolute pointer-events-none bg-active color-base data-[lit]:bg-current [transition:width_200ms_var(--ease-out),height_200ms_var(--ease-out),background-color_200ms_var(--ease-out)] motion-reduce:[transition:none]`
+const PERFORATION_X =
+  '[mask-image:repeating-linear-gradient(90deg,#000_0_1px,transparent_1px_60px),repeating-linear-gradient(90deg,#000_0_1px,transparent_1px_12px)] [mask-size:100%_100%,100%_50%] [mask-repeat:no-repeat] [mask-position:0_0] [&[data-axis=s]]:[mask-position:0_0,0_100%]'
+const PERFORATION_Y =
+  '[mask-image:repeating-linear-gradient(180deg,#000_0_1px,transparent_1px_60px),repeating-linear-gradient(180deg,#000_0_1px,transparent_1px_12px)] [mask-size:100%_100%,50%_100%] [mask-repeat:no-repeat] [mask-position:0_0] [&[data-axis=e]]:[mask-position:0_0,100%_0]'
+const RULER_X = `inset-inline-0 h-1.25 ${PERFORATION_X} data-[lit]:h-2.5`
+const RULER_Y = `inset-block-0 w-1 -z-1 ${PERFORATION_Y} data-[lit]:w-2.5`
 const RULER_AT: Record<RulerAxis, string> = {
   n: `top-0 ${RULER_X}`,
   s: `bottom-0 ${RULER_X}`,
@@ -57,7 +64,7 @@ const HANDLE_LAYER_DRAWER: Record<TriggerEdge, string> = {
   bottom: 'inset-x-0 -top-px bottom-0',
 }
 const SHEET_GRABBER = 'grid place-items-center select-none'
-const SHEET_GRABBER_BAR = 'w-10 h-1 rounded-chat-pill bg-active'
+const SHEET_GRABBER_BAR = 'w-10 h-1 rounded-pill bg-active'
 
 export type PanelLook = 'fill' | 'sheet' | 'float'
 type RulerAxis = 'n' | 's' | 'e' | 'w'
@@ -168,11 +175,19 @@ export function PanelBend(props: {place: PanelPlace; panel: () => HTMLElement | 
   )
 }
 
-export function PanelClip(props: ParentProps<{rulers: RulerAxis[]}>): JSX.Element {
+export function PanelClip(props: ParentProps<{rulers: RulerAxis[]; lit: (axis: RulerAxis) => boolean}>): JSX.Element {
   return (
     <div class="relative isolate flex flex-col flex-1 min-h-0 min-w-0 overflow-clip rounded-inherit">
       <For each={props.rulers}>
-        {(axis) => <div class={`${RULER} ${RULER_AT[axis]}`} data-part="ruler" data-axis={axis} aria-hidden="true" />}
+        {(axis) => (
+          <div
+            class={`${RULER} ${RULER_AT[axis]}`}
+            data-part="ruler"
+            data-axis={axis}
+            data-lit={props.lit(axis) ? '' : undefined}
+            aria-hidden="true"
+          />
+        )}
       </For>
       {props.children}
     </div>
@@ -217,8 +232,20 @@ function handleProps({
   }
 }
 
-function startsNoNativeDrag(event: PointerEvent): void {
-  event.preventDefault()
+function lightProps({axis, size}: {axis: Axis; size: PanelSize}): HandleProps {
+  const light = (by: LitBy, on: boolean) => size.light({axis, by, on})
+  return {
+    onPointerEnter: () => light('hover', true),
+    onPointerLeave: () => light('hover', false),
+    onPointerDown: (event) => {
+      event.preventDefault()
+      light('press', true)
+    },
+    onPointerUp: () => light('press', false),
+    onPointerCancel: () => light('press', false),
+    onFocus: (event) => light('focus', event.currentTarget.matches(':focus-visible')),
+    onBlur: () => light('focus', false),
+  }
 }
 
 function ResizeSelectionLock(props: {panel: () => HTMLElement | undefined}): undefined {
@@ -252,8 +279,8 @@ export function PanelHandles(props: {
           {(axis) => (
             <FloatingPanel.ResizeTrigger
               axis={axis}
-              onPointerDown={startsNoNativeDrag}
               class={`${RESIZE} ${RESIZE_AT[axis]}${props.open ? ' pointer-events-auto' : ''}${sheet() ? ` ${SHEET_GRABBER}` : ''}`}
+              {...lightProps({axis, size: props.place.size})}
               {...handleProps({
                 axis,
                 size: props.place.size,

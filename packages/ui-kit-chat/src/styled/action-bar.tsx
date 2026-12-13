@@ -14,10 +14,10 @@ import {FOCUS, HIGHLIGHT} from './classes.js'
 const ICON = 14
 const MORE_LABEL = 'More message actions'
 
-const TRIGGER = `inline-flex items-center justify-center pad-optical-1.5 text-chat-xs leading-4 svg:icon-line rounded-chat-sm color-muted cursor-pointer transition-colors duration-140 ease-chat hover:color-base hover:bg-active data-open:bg-active ${FOCUS}`
+const TRIGGER = `inline-flex items-center justify-center pad-optical-1.5 text-xs leading-4 svg:icon-line rounded-sm color-muted cursor-pointer transition-colors duration-140 ease-out hover:color-base hover:bg-active data-open:bg-active ${FOCUS}`
 const ICON_BUTTON = buttonClass({variant: 'ghost', size: 'icon-xs'})
-const MENU = 'min-w-32 p-1.5 rounded-chat-md border border-base bg-base shadow-chat-lg anim-presence-in'
-const ITEM = `flex items-center pad-optical-2 text-chat-sm rounded-chat-sm cursor-pointer select-none color-muted hover:bg-active hover:color-base outline-none ${HIGHLIGHT}`
+const MENU = 'min-w-32 p-1.5 rounded-lg border border-base bg-base shadow-lg anim-presence-in'
+const ITEM = `flex items-center pad-optical-2 text-sm rounded-md cursor-pointer select-none color-muted hover:bg-active hover:color-base outline-none ${HIGHLIGHT}`
 
 function ExportMarkdownItem(): JSX.Element {
   const exportMarkdown = useExportMarkdown()
@@ -53,7 +53,7 @@ function CopySwap(): JSX.Element {
 }
 
 const AUTOHIDE_VISIBILITY =
-  'transition-opacity duration-110 ease-chat motion-reduce:transition-none data-autohide:opacity-0 data-autohide:pointer-events-none data-autohide:data-active-true:opacity-100 data-autohide:data-active-true:pointer-events-auto data-autohide:focus-within:opacity-100 data-autohide:focus-within:pointer-events-auto'
+  'transition-opacity duration-110 ease-out motion-reduce:transition-none data-[autohide=true]:opacity-0 data-[autohide=true]:pointer-events-none data-[autohide=true]:data-[active=true]:opacity-100 data-[autohide=true]:data-[active=true]:pointer-events-auto data-[autohide=true]:focus-within:opacity-100 data-[autohide=true]:focus-within:pointer-events-auto'
 
 const ASSISTANT_BAR_CLASS = `flex gap-0.5 pointer-events-auto ${AUTOHIDE_VISIBILITY}`
 
@@ -153,7 +153,7 @@ export function UserActionBar(): JSX.Element {
       autohideFloat="always"
       role="toolbar"
       aria-label="Message actions"
-      class={`flex flex-col pointer-events-auto items-end data-floating:bottom-0 data-floating:right-0 data-floating:absolute ${AUTOHIDE_VISIBILITY}`}
+      class={`flex flex-col pointer-events-auto items-end data-[floating=true]:bottom-0 data-[floating=true]:right-0 data-[floating=true]:absolute ${AUTOHIDE_VISIBILITY}`}
     >
       <Tooltip.Root ids={{trigger: editId}}>
         <Tooltip.Trigger

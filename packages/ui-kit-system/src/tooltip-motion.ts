@@ -1,7 +1,7 @@
 import {
   clamp,
   isSpringSettled,
-  readChatEase,
+  readEaseOut,
   springEasing,
   springStep,
   type PlacementSide,
@@ -51,7 +51,7 @@ function directionBetween(from: number, to: number): TravelDirection {
 export function swapIn(options: {element: HTMLElement; travel: SwapTravel}): void {
   const {element, travel} = options
   element.getAnimations().forEach((animation) => animation.cancel())
-  element.animate([hiddenSwap(travel, 'ahead'), SHOWN_SWAP], {duration: SWAP_DURATION, easing: readChatEase(element)})
+  element.animate([hiddenSwap(travel, 'ahead'), SHOWN_SWAP], {duration: SWAP_DURATION, easing: readEaseOut(element)})
 }
 
 export function swapOut(options: {element: HTMLElement; travel: SwapTravel}): Animation {
@@ -59,7 +59,7 @@ export function swapOut(options: {element: HTMLElement; travel: SwapTravel}): An
   element.getAnimations().forEach((animation) => animation.cancel())
   return element.animate([SHOWN_SWAP, hiddenSwap(travel, 'behind')], {
     duration: SWAP_DURATION,
-    easing: readChatEase(element),
+    easing: readEaseOut(element),
     fill: 'forwards',
   })
 }

@@ -13,7 +13,7 @@ export function BranchPicker(props: {class?: string}): JSX.Element {
   return (
     <BranchPickerPrimitive.Root
       hideWhenSingleBranch
-      class={`text-chat-xs color-faint leading-normal inline-flex gap-0.5 items-center ${props.class ?? ''}`}
+      class={`text-xs color-faint leading-normal inline-flex gap-0.5 items-center ${props.class ?? ''}`}
     >
       <Tooltip.Root ids={{trigger: previousId}} disabled={branch.index <= 0}>
         <Tooltip.Trigger

@@ -4,13 +4,7 @@ import type {EngineConnectionTimings} from '@conciv/client'
 import type {GrabProvider} from '@conciv/grab'
 import type {PluginOptions} from '@conciv/frontend-plugin-api'
 import type {Entry} from '@conciv/frontend-plugin-api/host'
-import type {
-  Engine,
-  EngineDefinition as EngineDefinitionApi,
-  PanelDefinition as PanelDefinitionApi,
-  WidgetApi,
-  WidgetRpc,
-} from '@conciv/protocol/widget'
+import type {Engine, PanelDefinition as PanelDefinitionApi, WidgetApi, WidgetRpc} from '@conciv/protocol/widget'
 import type {ConcivSettingsInit} from '@conciv/types/config-types'
 import {WidgetId} from '@conciv/protocol/schema/browser-tab'
 
@@ -19,9 +13,6 @@ export type {Engine, WidgetRpc} from '@conciv/protocol/widget'
 
 export const PanelDefinition = 'panel' satisfies keyof WidgetApi
 export type PanelDefinition = PanelDefinitionApi
-
-export const EngineDefinition = 'engine' satisfies keyof WidgetApi
-export type EngineDefinition = EngineDefinitionApi
 
 export type PluginEntry = readonly [plugin: Entry, options: PluginOptions]
 
@@ -132,9 +123,6 @@ export function createConciv(init: ConcivInit = {}): ConcivHandle {
       open: () => call((widget) => widget.panel.open()),
       close: () => call((widget) => widget.panel.close()),
       toggle: () => call((widget) => widget.panel.toggle()),
-    },
-    engine: {
-      rebind: (input) => call((widget) => widget.engine.rebind(input)),
     },
   }
 

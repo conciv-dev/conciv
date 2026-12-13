@@ -29,7 +29,7 @@ const HEADER_LINK = buttonClass({variant: 'ghost', size: 'icon'})
 export const Route = createLazyFileRoute('/quick')({component: QuickLayer})
 
 function qtShellClass(): string {
-  return 'text-sm color-base leading-chat font-normal font-chat border-b border-base rounded-b-chat-surface-lg bg-raised flex flex-col pointer-events-auto transition-transform duration-300 ease-chat-expo shadow-lg left-0 right-0 top-0 fixed backdrop-blur-20 backdrop-saturate-140 after:accent-sweep after:opacity-55 after:h-px after:content-empty after:inset-x-0 after:absolute after:-bottom-px translate-y-0 starting:-translate-y-full'
+  return 'text-base color-base leading-chat font-normal font-sans border-b border-base rounded-b-xl bg-raised flex flex-col pointer-events-auto transition-transform duration-300 ease-expo shadow-lg left-0 right-0 top-0 fixed backdrop-blur-20 backdrop-saturate-140 after:bg-[linear-gradient(90deg,transparent,var(--chat-accent),transparent)] after:opacity-55 after:h-px after:content-empty after:inset-x-0 after:absolute after:-bottom-px translate-y-0 starting:-translate-y-full'
 }
 
 function resetPaneFlex(row: HTMLDivElement | undefined): void {
@@ -73,12 +73,12 @@ function QuickTerminalHeader(props: {
   return (
     <header class="pad-optical-3.5 border-b border-base flex shrink-0 items-center">
       <span class="tracking-chat-tight font-semibold flex gap-2 items-center">
-        <span class="text-base color-primary" aria-hidden="true">
+        <span class="text-lg color-primary" aria-hidden="true">
           ✦
         </span>
         <span class="block text-cap-box">conciv</span>
       </span>
-      <span class="text-chat-xs color-faint leading-4 tracking-widest font-medium font-chat-mono pad-optical-1 border border-strong rounded-chat-pill uppercase">
+      <span class="text-xs color-faint leading-4 tracking-widest font-medium font-mono pad-optical-1 border border-strong rounded-pill uppercase">
         <span class="block text-cap-box">quick terminal</span>
       </span>
       <span class="flex-1" />
@@ -270,7 +270,7 @@ function QuickLayer(): JSX.Element {
               <>
                 <Show when={index() > 0}>
                   <div
-                    class="shrink-0 grow-0 basis-1.75 cursor-col-resize relative before:bg-active before:content-empty before:transition-colors before:duration-120 before:ease-chat before:inset-x-0.75 before:inset-y-0 before:absolute hover:before:bg-primary"
+                    class="shrink-0 grow-0 basis-1.75 cursor-col-resize relative before:bg-active before:content-empty before:transition-colors before:duration-120 before:ease-out before:inset-x-0.75 before:inset-y-0 before:absolute hover:before:bg-primary"
                     aria-hidden="true"
                     onPointerDown={onGutterDown}
                   />
@@ -287,13 +287,13 @@ function QuickLayer(): JSX.Element {
                     aria-labelledby={sessionPillId}
                     data-conciv-qt-pane
                     data-agent-hidden={focusedIndex() === index() ? undefined : ''}
-                    class={`flex flex-1 flex-col min-h-0 min-w-55 transition-opacity duration-160 ease-chat relative ${focusedIndex() === index() ? 'before:content-empty before:absolute before:inset-x-0 before:top-0 before:h-0.5 before:bg-primary before:opacity-90' : 'opacity-62'}`}
+                    class={`flex flex-1 flex-col min-h-0 min-w-55 transition-opacity duration-160 ease-out relative ${focusedIndex() === index() ? 'before:content-empty before:absolute before:inset-x-0 before:top-0 before:h-0.5 before:bg-primary before:opacity-90' : 'opacity-62'}`}
                     onPointerDown={() => focusPane(index())}
                     on:focusin={() => {
                       if (focusedIndex() !== index()) focusPane(index())
                     }}
                   >
-                    <div class="text-xs color-faint font-chat-mono pad-optical-2.25 border-b border-base flex shrink-0 items-center">
+                    <div class="text-sm color-faint font-mono pad-optical-2.25 border-b border-base flex shrink-0 items-center">
                       <Suspense fallback={<SessionPillPending />}>
                         <SessionSelector
                           activeId={() => id}

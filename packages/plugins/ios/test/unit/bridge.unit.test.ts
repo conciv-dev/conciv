@@ -11,7 +11,7 @@ describe('the native app talks to the widget', () => {
     () =>
       Effect.gen(function* () {
         const apiBase = 'http://127.0.0.1:4111'
-        const peer = yield* connectPeer({clientId: 'page', apiBase})
+        const peer = yield* connectPeer({clientId: 'page'})
 
         expect(yield* peer.receive('bridge.ready')).toEqual({v: 1, type: 'bridge.ready'})
         expect(yield* peer.receive('handshake.hello')).toEqual({
@@ -85,7 +85,7 @@ describe('the native app talks to the widget', () => {
           mascotRect: rect,
         })
 
-        const newer = yield* connectPeer({clientId: 'newer', apiBase})
+        const newer = yield* connectPeer({clientId: 'newer'})
         expect(yield* newer.receive('handshake.hello')).toEqual({
           v: 1,
           type: 'handshake.hello',
@@ -98,7 +98,7 @@ describe('the native app talks to the widget', () => {
         expect(yield* newer.receive('bridge.ack')).toEqual({v: 1, type: 'bridge.ack', seq: 1})
         expect(IosBridgeMachine.readIncompatible(yield* newer.state)).toEqual({nativeMinV: 2, nativeMaxV: 2})
 
-        const older = yield* connectPeer({clientId: 'older', apiBase})
+        const older = yield* connectPeer({clientId: 'older'})
         yield* older.send({v: 0, seq: 1, type: 'handshake', apiBase, token: null})
         expect(yield* older.receive('bridge.ack')).toEqual({v: 1, type: 'bridge.ack', seq: 1})
         expect(IosBridgeMachine.readIncompatible(yield* older.state)).toEqual({nativeMinV: 0, nativeMaxV: 0})

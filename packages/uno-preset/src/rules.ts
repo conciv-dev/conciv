@@ -1,5 +1,15 @@
 import {toEscapedSelector, type Rule} from 'unocss'
-import {variablePrefix} from './theme.js'
+
+const CHAT_INSET = 'calc(var(--spacing) * var(--chat-inset-step))'
+
+const SIDES = [
+  ['px', 'padding-inline'],
+  ['ps', 'padding-inline-start'],
+] as const
+
+export const insetRules: Rule[] = SIDES.map(([prefix, property]) => [`${prefix}-chat-inset`, {[property]: CHAT_INSET}])
+
+export const gutterRules: Rule[] = [['ps-chat-gutter', {'padding-inline-start': 'var(--chat-trace-gutter)'}]]
 
 const LINE_SLACK = '(1lh - 1cap) / 2'
 
@@ -25,7 +35,6 @@ export const opticalRules: Rule[] = [
       ].join('\n'),
   ],
   ['px-optical-inset', {'padding-inline': 'var(--optical-inset)'}],
-  ['tracking-trim', {'margin-inline-end': `calc(var(--${variablePrefix}tracking, 0em) * -1)`}],
   [
     'icon-line',
     {width: '1lh', height: '1lh', 'margin-inline': 'calc(var(--optical-py, 0px) - var(--optical-px, 0px))'},

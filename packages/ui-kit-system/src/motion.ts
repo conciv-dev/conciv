@@ -115,18 +115,18 @@ export function sideFromPlacement(placement: string | undefined): PlacementSide 
   return 'top'
 }
 
-export function readChatEase(element: Element): string | undefined {
-  return resolveView(element).getComputedStyle(element).getPropertyValue('--chat-ease').trim() || undefined
+export function readEaseOut(element: Element): string | undefined {
+  return resolveView(element).getComputedStyle(element).getPropertyValue('--ease-out').trim() || undefined
 }
 
 export function popIn(options: {element: HTMLElement; side: PlacementSide}): void {
   const {element, side} = options
-  element.animate([hiddenPop(side), SHOWN_POP], {duration: POP_IN_DURATION, easing: readChatEase(element)})
+  element.animate([hiddenPop(side), SHOWN_POP], {duration: POP_IN_DURATION, easing: readEaseOut(element)})
 }
 
 export function popOut(options: {element: HTMLElement; side: PlacementSide}): Animation {
   const {element, side} = options
-  return element.animate([SHOWN_POP, hiddenPop(side)], {duration: POP_OUT_DURATION, easing: readChatEase(element)})
+  return element.animate([SHOWN_POP, hiddenPop(side)], {duration: POP_OUT_DURATION, easing: readEaseOut(element)})
 }
 
 function hiddenPop(side: PlacementSide): Keyframe {

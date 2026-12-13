@@ -1,8 +1,11 @@
 import {Show, Suspense, createMemo, createUniqueId, untrack, type Accessor, type JSX} from 'solid-js'
+import {createStore} from 'solid-js/store'
+import {createMediaQuery} from '@solid-primitives/media'
 import TriangleAlert from 'lucide-solid/icons/triangle-alert'
 import {Tooltip} from '@conciv/ui-kit-system'
 import {Mascot, type EmitterRect} from '@conciv/mascot/solid'
 import type {AttentionNotice} from '../app/attention.js'
+import {COUNT_BADGE, COUNT_BADGE_DIGITS} from '../lib/badge.js'
 import {DraggableLauncher, activateOnClick} from './launcher/drag.js'
 import {LOCKED_LABEL} from './launcher/edge-tab.js'
 import type {LauncherLayout} from './launcher/layout.js'
@@ -31,20 +34,24 @@ function FabRobot(props: {
   )
 }
 
-const FAB_BASE =
-  'group relative w-max h-13 p-0.75 rounded-chat-pill border border-base bg-base color-primary text-chat-xl leading-inherit cursor-pointer select-none touch-none pointer-events-auto shadow-lg inline-flex items-center font-chat trans-lift anim-fab focus-ring fab-press'
-const FAB_LIFT = 'fab-lift'
-const FAB_BUSY = 'conciv-fab-busy absolute -inset-0.75 rounded-chat-pill pointer-events-none'
+const FAB_LIFT_MOTION = 'transition-[transform,box-shadow] duration-140 ease-out'
+const FAB_PRESS = 'active:translate-y-0 active:scale-94'
+const FAB_ENTER = 'animate-chat-zoom-in animate-duration-[360ms] animate-ease-expo motion-reduce:animate-none'
+const FAB_BASE = `group relative w-max h-13 p-0.75 rounded-pill border border-base bg-base color-primary text-xl leading-inherit cursor-pointer select-none touch-none pointer-events-auto shadow-lg inline-flex items-center font-sans ${FAB_LIFT_MOTION} ${FAB_ENTER} focus-ring ${FAB_PRESS}`
+const FAB_LIFT = 'media-mouse:hover:-translate-y-0.5 media-mouse:hover:scale-100 media-mouse:hover:shadow-lg'
+const FAB_BUSY = 'conciv-fab-busy absolute -inset-0.75 rounded-pill pointer-events-none'
 const FAB_ATTN = 'border-2 border-primary anim-fab-ring'
-const FAB_LOCK =
-  'absolute -bottom-px size-5 inline-flex items-center justify-center color-warning pointer-events-none fab-lock-motion'
-const FAB_LOCK_TOWARD_END = 'left-8 fab-lock-shift-end'
-const FAB_LOCK_TOWARD_START = '-left-0.5 fab-lock-shift-start'
-const FAB_LOCK_CHROME = 'absolute inset-0 rounded-chat-pill border border-base bg-base fab-lock-chrome-motion'
-const FAB_LOCK_ICON = 'relative size-4 fab-lock-icon-motion'
-const FAB_UNAUTHORIZED_TRACK = 'grid fab-unauthorized-track-motion'
-const FAB_UNAUTHORIZED = 'min-w-0 overflow-hidden fab-unauthorized-motion'
-const FAB_LABEL = 'block text-cap-box w-max max-w-64 truncate text-sm leading-5 font-medium whitespace-nowrap'
+const REVEAL_DELAY = 'delay-120 group-data-[revealed]:delay-0'
+const FAB_LOCK_MOTION = `transition-transform duration-240 ease-expo ${REVEAL_DELAY}`
+const FAB_LOCK = `absolute -bottom-px size-5 inline-flex items-center justify-center color-warning pointer-events-none ${FAB_LOCK_MOTION}`
+const FAB_LOCK_TOWARD_END = 'left-8 group-data-[revealed]:translate-x-4.25 group-data-[revealed]:-translate-y-4'
+const FAB_LOCK_TOWARD_START = '-left-0.5 group-data-[revealed]:translate-x-2.75 group-data-[revealed]:-translate-y-4'
+const FAB_LOCK_CHROME = `absolute inset-0 rounded-pill border border-base bg-base transition-opacity duration-120 ease-out ${REVEAL_DELAY} group-data-[revealed]:opacity-0`
+const FAB_LOCK_ICON = `relative size-4 scale-75 ${FAB_LOCK_MOTION} group-data-[revealed]:scale-100`
+const FAB_UNAUTHORIZED_TRACK = `grid grid-cols-[0fr] transition-[grid-template-columns] duration-240 ease-expo ${REVEAL_DELAY} group-data-[revealed]:grid-cols-[1fr]`
+const FAB_UNAUTHORIZED =
+  'min-w-0 overflow-hidden invisible opacity-0 [transition:opacity_120ms_var(--ease-out),visibility_0s_linear_120ms] group-data-[revealed]:visible group-data-[revealed]:opacity-100 group-data-[revealed]:[transition:opacity_200ms_var(--ease-out)_120ms,visibility_0s]'
+const FAB_LABEL = 'block text-cap-box w-max max-w-64 truncate text-base leading-5 font-medium whitespace-nowrap'
 const FAB_UNAUTHORIZED_TOWARD_END = 'ps-6.5 pe-2 color-warning'
 const FAB_UNAUTHORIZED_TOWARD_START = 'ps-7.5 pe-1 color-warning'
 const FAB_NOTICE_TOWARD_END = 'ps-2 pe-3 color-base'
@@ -52,9 +59,10 @@ const FAB_NOTICE_TOWARD_START = 'ps-3 pe-2 color-base'
 const FAB_FOOT = '!shadow-none !border-transparent !bg-transparent'
 
 const UNAUTHORIZED_BADGE = 'Unauthorized'
+const MOUSE_QUERY = '(hover) and (pointer: fine)'
+const TOUCH_QUERY = '(hover: none) and (pointer: coarse)'
 const FAB_ROBOT = 'conciv-fab-rig relative inline-flex'
-const FAB_COUNT =
-  'absolute -top-1 -end-1 min-w-4.5 pad-optical-2 inline-flex items-center justify-center rounded-chat-pill bg-primary color-inverted text-chat-micro font-semibold tabular-nums ring-2 ring-current pointer-events-none anim-pop'
+const FAB_COUNT = `${COUNT_BADGE} absolute -top-1 -end-1 bg-primary color-inverted ring-2 ring-current pointer-events-none anim-pop`
 
 function waitingSummary(notices: readonly AttentionNotice[]): string | null {
   const latest = notices.at(-1)
@@ -111,6 +119,10 @@ export function ShellFab(props: {
   const badge = (): string | null => (props.locked() ? UNAUTHORIZED_BADGE : heldWaiting())
   const attending = () => props.working() || (!props.locked() && waitingLabel() !== null)
   const rightHalf = () => props.boxes().launcher.labelLeft
+  const mouse = createMediaQuery(MOUSE_QUERY)
+  const touch = createMediaQuery(TOUCH_QUERY)
+  const [reveal, setReveal] = createStore({hovered: false, focusVisible: false})
+  const revealed = () => touch() || reveal.focusVisible || (mouse() && reveal.hovered)
   return (
     <DraggableLauncher
       api={props.api}
@@ -142,6 +154,11 @@ export function ShellFab(props: {
               class={fabClass({towardStart: towardStart(), footer: place.footer()})}
               data-conciv-fab
               data-conciv-suppressed={props.suppressed()}
+              data-revealed={revealed() ? '' : undefined}
+              onPointerEnter={() => setReveal('hovered', true)}
+              onPointerLeave={() => setReveal('hovered', false)}
+              onFocus={(event) => setReveal('focusVisible', event.currentTarget.matches(':focus-visible'))}
+              onBlur={() => setReveal('focusVisible', false)}
               inert={props.suppressed() !== undefined}
               aria-hidden={props.suppressed() === undefined ? undefined : true}
               aria-label={fabLabel(props.open(), badge())}
@@ -159,7 +176,7 @@ export function ShellFab(props: {
                 <FabRobot open={props.open} working={props.working} avoid={props.avoid} />
                 <Show when={!props.locked() && props.waiting().length > 0}>
                   <span class={FAB_COUNT} aria-hidden="true">
-                    <span class="block text-cap-box">{props.waiting().length}</span>
+                    <span class={COUNT_BADGE_DIGITS}>{props.waiting().length}</span>
                   </span>
                 </Show>
               </span>

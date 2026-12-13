@@ -16,10 +16,9 @@ export type MorphPart = {
 type Travel = {from: Box; to: Box; layout: Box; reveal: boolean}
 
 const MORPH_ID = 'conciv-morph'
-const DURATION_TOKEN = '--chat-duration-slow'
-const EASE_TOKEN = '--chat-ease'
-const REVEAL_EASE_TOKEN = '--chat-ease-in-out'
-const FALLBACK_MS = 300
+const EASE_TOKEN = '--ease-out'
+const REVEAL_EASE_TOKEN = '--ease-in-out'
+const DURATION_MS = 300
 const FALLBACK_EASE = 'ease-out'
 const DRIFT_BUDGET_PX = 0.25
 const NO_BOUNCE = 0
@@ -35,13 +34,6 @@ function isEmpty(box: Box): boolean {
 
 function readToken(options: {element: HTMLElement; name: string}): string {
   return getComputedStyle(options.element).getPropertyValue(options.name).trim()
-}
-
-function readMs(element: HTMLElement): number {
-  const raw = readToken({element, name: DURATION_TOKEN})
-  const value = Number.parseFloat(raw)
-  if (!Number.isFinite(value)) return FALLBACK_MS
-  return raw.endsWith('ms') ? value : value * 1000
 }
 
 function readEasing(options: {element: HTMLElement; travel: Travel; motion: MorphMotion}): string {
@@ -179,7 +171,7 @@ function play(options: {part: MorphPart; travel: Travel; motion: MorphMotion}): 
   const {part, travel, motion} = options
   const effect = {
     id: MORPH_ID,
-    duration: readMs(part.element),
+    duration: DURATION_MS,
     easing: readEasing({element: part.element, travel, motion}),
   }
   const contents = part.contents.map((content) => ({content, box: contentBox({element: part.element, content})}))

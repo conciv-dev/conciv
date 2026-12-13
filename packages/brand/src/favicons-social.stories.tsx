@@ -17,7 +17,7 @@ function Tile(props: {label: string; src: string; size: string}) {
   return (
     <figure class="flex flex-col gap-2 items-center">
       <img src={props.src} alt={props.label} style={{width: props.size, height: props.size, 'object-fit': 'contain'}} />
-      <figcaption class="text-xs">{props.label}</figcaption>
+      <figcaption class="text-sm">{props.label}</figcaption>
     </figure>
   )
 }
@@ -47,15 +47,15 @@ export const SocialBanners: Story = {
     <div class="flex flex-col gap-4">
       <figure class="flex flex-col gap-2">
         <img src={ogDefault} alt="og-default 1200x630" class="max-w-md w-full" />
-        <figcaption class="text-xs">og-default-1200x630</figcaption>
+        <figcaption class="text-sm">og-default-1200x630</figcaption>
       </figure>
       <figure class="flex flex-col gap-2">
         <img src={twitterCard} alt="twitter card 1200x600" class="max-w-md w-full" />
-        <figcaption class="text-xs">twitter-1200x600</figcaption>
+        <figcaption class="text-sm">twitter-1200x600</figcaption>
       </figure>
       <figure class="flex flex-col gap-2">
         <img src={readmeBanner} alt="readme banner 1280x320" class="max-w-md w-full" />
-        <figcaption class="text-xs">readme-banner-1280x320</figcaption>
+        <figcaption class="text-sm">readme-banner-1280x320</figcaption>
       </figure>
     </div>
   ),

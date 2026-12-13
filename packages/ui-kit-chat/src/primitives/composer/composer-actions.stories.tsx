@@ -43,7 +43,7 @@ function StoryToggle(props: {label: string; checked: boolean; onChange: (checked
 }
 
 function SlotPlaceholder(): JSX.Element {
-  return <span aria-hidden="true" class="rounded-chat-surface-sm bg-hover shrink-0 size-8.5 block" />
+  return <span aria-hidden="true" class="rounded-md bg-hover shrink-0 size-8.5 block" />
 }
 
 function ActionsFrame(props: {
@@ -54,7 +54,7 @@ function ActionsFrame(props: {
 }): JSX.Element {
   return (
     <div
-      class="p-2 border border-base rounded-chat-surface-md bg-base overflow-hidden"
+      class="p-2 border border-base rounded-lg bg-base overflow-hidden"
       style={
         props.resizable === true
           ? {width: `${props.width}px`, resize: 'horizontal', 'min-inline-size': '160px', 'max-inline-size': '720px'}
@@ -162,7 +162,7 @@ function LaunchAction(props: {onAction: (label: string) => void; optionsUnavaila
                 {...triggerProps({onClick: () => props.onAction(LAUNCH_LABEL)})}
                 variant="ghost"
                 size="none"
-                class="focus-ring rounded-chat-surface-md size-8.5"
+                class="focus-ring rounded-lg size-8.5"
                 aria-label={LAUNCH_LABEL}
               >
                 <SquareTerminal class="size-5 block" aria-hidden="true" />

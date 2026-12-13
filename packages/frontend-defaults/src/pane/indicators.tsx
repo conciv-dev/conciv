@@ -5,11 +5,11 @@ import FoldVertical from 'lucide-solid/icons/fold-vertical'
 import Square from 'lucide-solid/icons/square'
 import Info from 'lucide-solid/icons/info'
 import {Progress} from '@conciv/ui-kit-system'
+import {SKELETON_PULSE} from '../shell/skeleton-classes.js'
 
 const DIVIDER =
   'self-stretch flex items-center gap-2.5 px-0.5 anim-msg before:content-empty before:flex-1 before:h-0 before:border-t before:border-solid before:border-base after:content-empty after:flex-1 after:h-0 after:border-t after:border-solid after:border-base'
-const DIVIDER_LABEL =
-  'inline-flex items-center gap-1.25 text-chat-xs leading-inherit font-medium tracking-wider uppercase'
+const DIVIDER_LABEL = 'inline-flex items-center gap-1.25 text-xs leading-inherit font-medium tracking-wider uppercase'
 
 type DividerKind = 'new' | 'compact' | 'stopped'
 
@@ -57,7 +57,7 @@ export function CompactSpinner(): JSX.Element {
       role="status"
       aria-label="Compacting context…"
     >
-      <Progress.Root value={25} class="block progress-circle-md" aria-hidden="true">
+      <Progress.Root value={25} class="block [--size:1.375rem] [--thickness:0.15625rem]" aria-hidden="true">
         <Progress.Circle class="origin-center anim-compact">
           <Progress.CircleTrack class="stroke-current color-faint" />
           <Progress.CircleRange class="stroke-cap-round stroke-primary" />
@@ -67,7 +67,7 @@ export function CompactSpinner(): JSX.Element {
   )
 }
 
-const SKELETON_BUBBLE = 'rounded-chat-surface-md bg-active anim-switching h-9'
+const SKELETON_BUBBLE = `rounded-lg bg-active ${SKELETON_PULSE} h-9`
 
 export function ConversationSkeleton(props: {label?: string}): JSX.Element {
   return (

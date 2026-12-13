@@ -1,22 +1,37 @@
 import {createEffect, onCleanup, onMount, type Accessor, type JSX} from 'solid-js'
 import {createResizeObserver} from '@solid-primitives/resize-observer'
 
-export const RAIL_SPINE = 'rail-spine'
-export const RAIL_ROWS = 'rail-rows'
-export const RAIL_END = 'rail-end'
-export const RAIL_MARK = 'rail-mark'
-export const RAIL_RESET = 'rail-reset'
-export const RAIL_JOIN_ABOVE = 'rail-join-above'
-export const RAIL_JOIN_ROW = 'rail-join-row'
-export const RAIL_CARD_ELBOW = 'rail-card-elbow'
-export const RAIL_CARD_TEE = 'rail-card-tee'
-export const RAIL_CARD_HEAD = 'rail-card-head'
+const RAIL_LINE = 'before:w-px before:[background-color:var(--chat-border-strong)] before:pointer-events-none'
+const JOIN_ABOVE = `before:content-empty before:absolute before:bottom-full before:start-[var(--chat-mark)] ${RAIL_LINE}`
+const RAIL_CARD =
+  'relative [--rail-at:calc(var(--chat-trace-gutter)/2+var(--text-sm-fontSize)*0.625*var(--optical-scale,1)+1px)] before:content-empty before:absolute before:start-[calc(var(--chat-trace-gutter)/2)] before:border-solid before:border-s before:border-strong before:pointer-events-none'
+const RAIL_CARD_JOINED = `${RAIL_CARD} before:top-[calc(-1*var(--chat-turn-gap))]`
+const RAIL_CARD_TICK =
+  'after:content-empty after:absolute after:top-[var(--rail-at)] after:start-[calc(var(--chat-trace-gutter)/2+1px)] after:w-[calc(var(--chat-trace-content)-var(--chat-trace-gutter)/2-1px)] after:h-px after:[background-color:var(--chat-border-strong)] after:pointer-events-none'
+const RUN_TRAVEL = '[transition:translate_var(--rail-travel,300ms)_var(--ease-out)] motion-reduce:transition-none'
+const RUN_WINDOW = 'absolute start-0 w-[var(--chat-trace-gutter)] h-[var(--rail-height,0px)] overflow-hidden'
 
-const SVG_CLASS = 'rail-run-svg'
-const RUN_FADE_CLASS = 'rail-run-fade'
-const RUN_BOTTOM_CLASS = 'rail-run-bottom'
-const RUN_TOP_CLASS = 'rail-run-top'
-const RUN_SHIFT_CLASS = 'rail-run-shift'
+export const RAIL_SPINE = `relative [--rail-tick:block] [--rail-elbow:none] before:content-empty before:absolute before:top-0 before:bottom-[calc(-1*var(--spacing))] before:start-[calc(var(--chat-trace-gutter)/2)] ${RAIL_LINE}`
+export const RAIL_ROWS =
+  '[&>li]:relative [&>li]:[--rail-tick:block] [&>li]:[--rail-elbow:none] [&>li]:before:content-empty [&>li]:before:absolute [&>li]:before:top-0 [&>li]:before:bottom-[calc(-1*var(--spacing))] [&>li]:before:start-[calc(var(--chat-trace-gutter)/2)] [&>li]:before:w-px [&>li]:before:[background-color:var(--chat-border-strong)] [&>li]:before:pointer-events-none'
+export const RAIL_END =
+  '[&>li:last-child]:before:hidden [&>li:last-child]:[--rail-tick:none] [&>li:last-child]:[--rail-elbow:block]'
+export const RAIL_MARK =
+  'before:content-empty before:absolute before:top-[var(--rail-at,50%)] before:start-[calc(var(--chat-trace-gutter)/2+1px)] before:w-[calc(var(--chat-trace-gutter)/2-1px)] before:h-px before:[background-color:var(--chat-border-strong)] before:pointer-events-none before:[display:var(--rail-tick,none)] after:content-empty after:absolute after:top-0 after:start-[calc(var(--chat-trace-gutter)/2)] after:w-[calc(var(--chat-trace-gutter)/2)] after:h-[calc(var(--rail-at,50%)+1px)] after:border-solid after:border-s after:border-b after:border-strong after:rounded-es-xs after:pointer-events-none after:[display:var(--rail-elbow,none)]'
+export const RAIL_RESET = '[--rail-tick:none] [--rail-elbow:none]'
+export const RAIL_JOIN_ABOVE = `${JOIN_ABOVE} before:h-[var(--chat-turn-gap)]`
+export const RAIL_JOIN_ROW = `${JOIN_ABOVE} before:h-[var(--spacing)]`
+export const RAIL_CARD_ELBOW = `${RAIL_CARD_JOINED} before:w-[calc(var(--chat-trace-content)-var(--chat-trace-gutter)/2)] before:h-[calc(var(--chat-turn-gap)+var(--rail-at)+1px)] before:border-b before:rounded-es-xs`
+export const RAIL_CARD_TEE = `${RAIL_CARD_JOINED} before:bottom-0 ${RAIL_CARD_TICK}`
+export const RAIL_CARD_HEAD = `${RAIL_CARD} before:inset-y-0 ${RAIL_CARD_TICK}`
+
+const SVG_CLASS =
+  'absolute top-0 start-0 w-[var(--chat-trace-gutter)] overflow-visible pointer-events-none rtl:-scale-x-100 origin-center'
+const RUN_FADE_CLASS =
+  'absolute top-0 start-0 w-[var(--chat-trace-gutter)] h-0 pointer-events-none [transition:opacity_300ms_var(--ease-out)] motion-reduce:transition-none'
+const RUN_BOTTOM_CLASS = `${RUN_WINDOW} bottom-0 [translate:0_var(--rail-bottom,0px)] ${RUN_TRAVEL}`
+const RUN_TOP_CLASS = `${RUN_WINDOW} top-full [translate:0_calc(var(--rail-top,0px)-var(--rail-bottom,0px))] ${RUN_TRAVEL}`
+const RUN_SHIFT_CLASS = `absolute top-0 start-0 [translate:0_calc(-1*var(--rail-top,0px))] ${RUN_TRAVEL}`
 const RUN_PATH_CLASS = 'stroke-primary stroke-1 fill-none'
 
 type RunGeometry = {

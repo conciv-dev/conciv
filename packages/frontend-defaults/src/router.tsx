@@ -72,7 +72,6 @@ export type ConcivRouterContext = {
   builtins: BuiltinPlugins
   servers: boolean
   bindApiBase?: (apiBase: string, token: string | undefined) => void
-  rebind: (apiBase: string) => Promise<void>
   platform: Platform
   apiBase: () => string
   connection: () => EngineConnection | undefined
@@ -99,7 +98,6 @@ export type ConcivRouterConfig = {
   builtins?: BuiltinPlugins
   servers?: boolean
   bindApiBase?: (apiBase: string, token: string | undefined) => void
-  rebind: (apiBase: string) => Promise<void>
   platform: Platform
   apiBase: () => string
   connection: () => EngineConnection | undefined
@@ -212,7 +210,6 @@ export function createConcivRouter(config: ConcivRouterConfig) {
       builtins: config.builtins ?? withShellBuiltins(undefined),
       servers: config.servers ?? false,
       bindApiBase: config.bindApiBase,
-      rebind: config.rebind,
       platform: config.platform,
       apiBase,
       connection: config.connection,

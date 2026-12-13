@@ -2,7 +2,7 @@ import {Show, splitProps, type JSX} from 'solid-js'
 import {Button, buttonClass} from './button.js'
 import {Dialog} from './dialog.js'
 
-const DESCRIPTION = 'margin-reset text-chat-md leading-chat color-muted'
+const DESCRIPTION = 'margin-reset text-sm leading-chat color-muted'
 const ACTIONS = 'flex items-center justify-end gap-1.5'
 
 type ConfirmDialogCancelProps = {class: string; ref: (element: HTMLElement) => void; children: string}

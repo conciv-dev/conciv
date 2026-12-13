@@ -1,4 +1,3 @@
-import {Effect} from 'effect'
 import type {EvlogError} from 'evlog'
 import {causeFrom, persistenceErrors} from '@conciv/errors'
 import type {
@@ -12,43 +11,59 @@ import type {
   WidgetId,
 } from '@conciv/protocol/schema/browser-tab'
 
+export type HistoryTrust = 'trusted' | 'checking' | 'untrusted'
+
 export type HistoryAdapter = {
-  readonly read: () => Effect.Effect<readonly HistoryCommand[], EvlogError>
-  readonly append: (batch: WidgetHistoryBatch) => Effect.Effect<WidgetHistoryAppendOutcome, EvlogError>
+  readonly read: (signal: AbortSignal) => Promise<readonly HistoryCommand[] | EvlogError>
+  readonly append: (batch: WidgetHistoryBatch, signal: AbortSignal) => Promise<WidgetHistoryAppendOutcome | EvlogError>
+  readonly trust: (listener: (trust: HistoryTrust) => void) => () => void
 }
 
 type HistoryRpc = {
   readonly read: (input: WidgetHistoryRead, options?: {readonly signal?: AbortSignal}) => Promise<WidgetHistoryLog>
-  readonly append: (input: WidgetHistoryAppend) => Promise<WidgetHistoryAppendOutcome>
+  readonly append: (
+    input: WidgetHistoryAppend,
+    options?: {readonly signal?: AbortSignal},
+  ) => Promise<WidgetHistoryAppendOutcome>
 }
 
-export function engineHistoryAdapter(
-  rpc: HistoryRpc,
-  key: {readonly widget: WidgetId; readonly tab: BrowserTabId},
-): HistoryAdapter {
+export function engineHistoryAdapter(options: {
+  readonly rpc: HistoryRpc
+  readonly key: {readonly widget: WidgetId; readonly tab: BrowserTabId}
+  readonly trust: HistoryAdapter['trust']
+}): HistoryAdapter {
+  const {rpc, key, trust} = options
   const writer = crypto.randomUUID()
   return {
-    read: () =>
-      Effect.tryPromise({
-        try: (signal) => rpc.read({...key, writer}, {signal}),
-        catch: (cause) => persistenceErrors.HISTORY_NOT_READ({widget: key.widget, ...causeFrom(cause)}),
-      }).pipe(Effect.map(({commands}) => commands)),
-    append: (batch) =>
-      Effect.tryPromise({
-        try: () => rpc.append({...key, writer, ...batch}),
-        catch: (cause) => persistenceErrors.HISTORY_NOT_STORED({widget: key.widget, ...causeFrom(cause)}),
-      }),
+    read: async (signal) => {
+      try {
+        return (await rpc.read({...key, writer}, {signal})).commands
+      } catch (cause) {
+        return persistenceErrors.HISTORY_NOT_READ({widget: key.widget, ...causeFrom(cause)})
+      }
+    },
+    append: async (batch, signal) => {
+      try {
+        return await rpc.append({...key, writer, ...batch}, {signal})
+      } catch (cause) {
+        return persistenceErrors.HISTORY_NOT_STORED({widget: key.widget, ...causeFrom(cause)})
+      }
+    },
+    trust,
   }
 }
 
 export function memoryHistoryAdapter(): HistoryAdapter {
   const saved: {commands: readonly HistoryCommand[]} = {commands: []}
   return {
-    read: () => Effect.sync(() => saved.commands),
-    append: ({commands, truncate}) =>
-      Effect.sync(() => {
-        saved.commands = truncate ? commands : [...saved.commands, ...commands]
-        return 'written'
-      }),
+    read: async () => saved.commands,
+    append: async ({commands, truncate}) => {
+      saved.commands = truncate ? commands : [...saved.commands, ...commands]
+      return 'written'
+    },
+    trust: (listener) => {
+      listener('trusted')
+      return () => {}
+    },
   }
 }
