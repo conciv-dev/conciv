@@ -81,7 +81,7 @@ type MountShellOptions = {
   readonly initialEntries?: readonly string[]
   readonly settings?: ConcivSettingsInit
   readonly history?: RouterHistory
-  readonly navigation?: {readonly widget: string | undefined; readonly persist?: boolean}
+  readonly navigation?: {readonly widget: string | undefined}
   readonly browserTab?: BrowserTabId
   readonly drafts?: DraftStore
   readonly loginCode?: string
@@ -109,7 +109,7 @@ function shellNavigation(options: MountShellOptions): Platform['navigation'] {
       history:
         options.history ?? createMemoryHistory({initialEntries: [...(options.initialEntries ?? ['/panel?open=true'])]}),
     }
-  return {widget: navigation.widget, persist: navigation.persist ?? true}
+  return {widget: navigation.widget}
 }
 
 function shellEntry(plugin: ShellPlugin): Entry {
@@ -117,8 +117,17 @@ function shellEntry(plugin: ShellPlugin): Entry {
   return {...declarations, id: plugin.id, windowEntry: setup && (async () => ({default: setup}))}
 }
 
+function seedBrowserTab(options: MountShellOptions): void {
+  const named = options.navigation?.widget
+  if (named === undefined || options.browserTab === undefined) return
+  const key = `conciv-tab-id:${named}`
+  onTestFinished(() => sessionStorage.removeItem(key))
+  sessionStorage.setItem(key, options.browserTab)
+}
+
 export async function mountShell(options: MountShellOptions): Promise<WidgetApi> {
   forgetPlace()
+  seedBrowserTab(options)
   const widget = Deferred.makeUnsafe<WidgetApi>()
   const plugins = options.plugins ?? []
   const builtins = plugins.filter((plugin) => plugin.builtin === true)
@@ -127,7 +136,6 @@ export async function mountShell(options: MountShellOptions): Promise<WidgetApi>
     engine: binding.engine,
     connect: binding.connect,
     navigation: shellNavigation(options),
-    browserTab: options.browserTab,
     root: document,
     settings: options.settings,
     plugins: plugins

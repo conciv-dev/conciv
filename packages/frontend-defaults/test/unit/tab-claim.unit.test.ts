@@ -1,31 +1,36 @@
 // @vitest-environment node
 import {describe, expect, it} from 'vitest'
-import {Effect, Exit, Scope} from 'effect'
 import {BrowserTabId} from '@conciv/protocol/schema/browser-tab'
+import type {WebStorage} from '@internal/storage-history'
 import {claimBrowserTab} from '../../src/runtime/browser-tab/tab-claim.js'
 import {mapStorage, unreadableStorage} from '../utils/map-storage.js'
 
 describe('a named widget claims its browser tab id', () => {
-  it('a stored id is claimed, a second claim of it gets a saved id derived from it, and the first id is claimed again once its scope closes', async () => {
-    const first = BrowserTabId.parse(`tab_${crypto.randomUUID()}`)
-    const storage = mapStorage({'conciv-tab-id:docs': first})
-    const firstScope = Scope.makeUnsafe()
-    const secondScope = Scope.makeUnsafe()
-    const thirdScope = Scope.makeUnsafe()
-    const claim = (scope: Scope.Closeable, from = storage) =>
-      Effect.runPromise(
-        claimBrowserTab({widget: 'docs', storage: from, locks: navigator.locks}).pipe(Scope.provide(scope)),
-      )
+  const log = {warn: () => {}}
+  const claim = (storage: WebStorage | undefined, signal: AbortSignal, locks: LockManager | undefined) =>
+    claimBrowserTab({widget: 'docs', storage, locks, signal, log})
 
-    expect(await claim(firstScope)).toEqual({tab: first, persist: true})
-    const second = await claim(secondScope)
-    expect(second).toEqual({tab: expect.stringMatching(new RegExp(`^${first}\\.[a-f0-9-]{36}$`, 'u')), persist: true})
-    expect(storage.values.get('conciv-tab-id:docs')).toBe(second.tab)
+  it('a missing id is made and saved, a second claim while it is held gets a saved id derived from it, and the first id is claimed again once its signal aborts', async () => {
+    const storage = mapStorage()
+    const first = new AbortController()
+    const second = new AbortController()
+    const third = new AbortController()
 
-    await Effect.runPromise(Scope.close(firstScope, Exit.void))
-    await navigator.locks.request(`conciv-tab:${first}`, () => undefined)
-    expect(await claim(thirdScope, mapStorage({'conciv-tab-id:docs': first}))).toEqual({tab: first, persist: true})
-    await Effect.runPromise(Effect.all([Scope.close(secondScope, Exit.void), Scope.close(thirdScope, Exit.void)]))
+    const made = await claim(storage, first.signal, navigator.locks)
+    expect(made).toEqual({tab: expect.stringMatching(/^tab_[a-f0-9-]{36}$/u), persist: true})
+    expect(storage.values.get('conciv-tab-id:docs')).toBe(made.tab)
+
+    const derived = await claim(mapStorage({'conciv-tab-id:docs': made.tab}), second.signal, navigator.locks)
+    expect(derived).toEqual({
+      tab: expect.stringMatching(new RegExp(`^${made.tab}\\.[a-f0-9-]{36}$`, 'u')),
+      persist: true,
+    })
+
+    first.abort()
+    await navigator.locks.request(`conciv-tab:${made.tab}`, () => undefined)
+    expect(await claim(storage, third.signal, navigator.locks)).toEqual({tab: made.tab, persist: true})
+    second.abort()
+    third.abort()
   })
 
   const stored = BrowserTabId.parse(`tab_${crypto.randomUUID()}`)
@@ -39,15 +44,32 @@ describe('a named widget claims its browser tab id', () => {
     },
     {name: 'a storage that cannot be read', storage: unreadableStorage(), locks: true, saved: 'nothing'},
   ])('$name still gives a valid id that is not persisted, and saves $saved', async ({storage, locks, saved}) => {
-    const scope = Scope.makeUnsafe()
-    const {tab: id, persist} = await Effect.runPromise(
-      claimBrowserTab({widget: 'docs', storage, locks: locks ? navigator.locks : undefined}).pipe(Scope.provide(scope)),
-    )
-    await Effect.runPromise(Scope.close(scope, Exit.void))
+    const held = new AbortController()
+    const {tab: id, persist} = await claim(storage, held.signal, locks ? navigator.locks : undefined)
+    held.abort()
     expect(BrowserTabId.safeParse(id).success).toBe(true)
     expect(persist).toBe(saved === 'the id')
     const expected = {'the id': id, 'the stored id': stored, nothing: undefined}[saved]
     expect(storage.values.get('conciv-tab-id:docs')).toBe(expected)
     if (saved === 'the stored id') expect(id).toBe(stored)
+  })
+
+  it('no storage gives a fresh id that is not persisted, and no widget gives one without touching storage', async () => {
+    const held = new AbortController()
+    const unstored = await claim(undefined, held.signal, navigator.locks)
+    expect(unstored).toEqual({tab: expect.stringMatching(/^tab_[a-f0-9-]{36}$/u), persist: false})
+
+    const warned: unknown[] = []
+    const unnamed = await claimBrowserTab({
+      widget: undefined,
+      storage: unreadableStorage(),
+      locks: navigator.locks,
+      signal: held.signal,
+      log: {warn: (entry) => void warned.push(entry)},
+    })
+    expect(unnamed).toEqual({tab: expect.stringMatching(/^tab_[a-f0-9-]{36}$/u), persist: false})
+    expect(unnamed.tab).not.toBe(unstored.tab)
+    expect(warned).toEqual([])
+    held.abort()
   })
 })

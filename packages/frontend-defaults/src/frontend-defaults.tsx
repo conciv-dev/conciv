@@ -36,13 +36,12 @@ import type {EngineBinding, Platform} from './app/platform.js'
 import {readLogRedact} from '@conciv/types/config-types'
 import {widgetErrors} from '@conciv/errors'
 import {useLog, WidgetLogContext} from '@conciv/frontend-plugin-api/host'
+import {BrowserTabProvider, useBrowserTab} from './runtime/browser-tab/browser-tab-provider.js'
 import type {Log} from 'evlog'
 
 export {createDraftStore, openBrowserDraftStore, type DraftStore} from './runtime/persistence/drafts.js'
 export {WIDGET_LAYER} from './lib/widget-layer.js'
 export {createBrowserEngine, type BrowserEngine} from './app/browser-engine.js'
-export {claimBrowserTab, type ClaimedTab} from './runtime/browser-tab/tab-claim.js'
-export {readSessionStorage} from './runtime/persistence/session-storage.js'
 export type {BuiltinPlugins, DeclaredToolGroup} from './runtime/plugin/builtins.js'
 export type {ComposedPlugin} from './runtime/plugin/root.js'
 export type {EngineBinding, Platform, PlatformEngine} from './app/platform.js'
@@ -96,9 +95,9 @@ function navigationHistory(platform: Platform, connection: EngineConnection | un
   if (navigation === 'browser') return {history: createBrowserHistory(), settled: Promise.resolve(), teardown: []}
   if ('history' in navigation) return {history: navigation.history, settled: Promise.resolve(), teardown: []}
   const {widget} = navigation
-  const tab = platform.browserTab
+  const {tab, persist} = useBrowserTab()
   const adapter =
-    widget !== undefined && tab !== undefined && navigation.persist && connection !== undefined
+    widget !== undefined && persist && connection !== undefined
       ? engineHistoryAdapter({
           rpc: makeEngineRpcClient(() => connection).history,
           key: {widget, tab},
@@ -288,11 +287,15 @@ export function ConcivApp(props: {platform: Platform}): JSX.Element {
     () => session.read(),
   )
   const parts = {platform, settings, plugins, builtins, client, session, engine}
+  const navigation = platform.navigation
+  const widget = typeof navigation === 'object' && 'widget' in navigation ? navigation.widget : undefined
   return (
     <WidgetLogContext.Provider value={followWidgetLog(client, platform)}>
-      <Show when={first.kind === 'bound' ? first : undefined} fallback={<ServersApp {...parts} />}>
-        {(binding) => <BoundApp {...parts} binding={binding()} />}
-      </Show>
+      <BrowserTabProvider widget={widget}>
+        <Show when={first.kind === 'bound' ? first : undefined} fallback={<ServersApp {...parts} />}>
+          {(binding) => <BoundApp {...parts} binding={binding()} />}
+        </Show>
+      </BrowserTabProvider>
     </WidgetLogContext.Provider>
   )
 }

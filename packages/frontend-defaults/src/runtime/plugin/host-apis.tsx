@@ -15,9 +15,9 @@ import {
 } from 'solid-js'
 import {createStore, produce, type Store} from 'solid-js/store'
 import {Effect, Fiber, Stream, SubscriptionRef} from 'effect'
-import {BrowserTabId} from '@conciv/protocol/schema/browser-tab'
 import {BrowserTabUrl} from '@conciv/frontend-plugin-api/page'
 import {openBrowserTab} from '../browser-tab/open-browser-tab'
+import {useBrowserTab} from '../browser-tab/browser-tab-provider'
 import type {StandardSchemaV1} from '@standard-schema/spec'
 import {createORPCClient} from '@orpc/client'
 import {useMatch, useParams, useRouteContext, useRouter, useRouterState, useSearch} from '@tanstack/solid-router'
@@ -540,7 +540,7 @@ export function createPluginAttachment(apis: HostApis) {
   })
 
   const browserTab = Object.freeze({
-    id: router.options.context.platform.browserTab ?? BrowserTabId.parse(`tab_${crypto.randomUUID()}`),
+    id: useBrowserTab().tab,
     connectionId: crypto.randomUUID(),
   })
   const notices = useNotices()
