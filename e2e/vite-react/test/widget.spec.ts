@@ -8,12 +8,14 @@ import {collectFailures, expectWidgetBoots, loginWidget, openLoginFromLockedLaun
 test.describe('signing in to the widget on a vite react page', () => {
   test.use({signedIn: false})
 
-  test('the user opens a magic link and the widget opens with no error', async ({page}) => {
+  test('the user opens a magic link to a hash route and the widget opens with no error on that route', async ({
+    page,
+  }) => {
     const failures = collectFailures(page)
 
-    await loginWidget(page)
+    await loginWidget(page, '/#/orders')
 
-    await expect(page).not.toHaveURL(/conciv_otp/)
+    await expect(page).toHaveURL(/\/#\/orders$/)
     await expectWidgetBoots(page, failures)
   })
 

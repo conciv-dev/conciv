@@ -2,6 +2,8 @@
 import {readLogRedact} from '@conciv/types/config-types'
 import {consumeMagicLinkCode} from '@conciv/client/magic-link'
 
+export {consumeMagicLinkCode}
+
 export function logWidgetFailure(error: unknown): void {
   reportError(error)
 }
