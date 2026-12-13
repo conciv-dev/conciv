@@ -540,7 +540,7 @@ function createBrowserDrafts(writable: () => boolean): {store: DraftStore; close
   const settled = (): Promise<void> =>
     pending.size === 0 ? Promise.resolve() : Promise.allSettled(pending).then(settled)
 
-  const driver: Driver = {
+  const store = createDraftStore({
     get: async (key) => StoredTextSchema.safeParse(await get('documents', key)).data ?? null,
     set: async (key, value, strict) => {
       const ids = [...referenced(value)]
@@ -593,20 +593,20 @@ function createBrowserDrafts(writable: () => boolean): {store: DraftStore; close
       return id
     },
     getBlob: async (id) => StoredBlobSchema.safeParse(await get('blobs', id)).data ?? null,
-  }
-
-  const store = createDraftStore({
-    get: (key) => track(driver.get(key)),
-    set: (key, value, strict) => track(driver.set(key, value, strict)),
-    remove: (key) => track(driver.remove(key)),
-    keys: () => track(driver.keys()),
-    clear: () => track(driver.clear()),
-    putBlob: (blob) => track(driver.putBlob(blob)),
-    getBlob: (id) => track(driver.getBlob(id)),
   })
 
   return {
-    store,
+    store: {
+      ...store,
+      getItem: (key) => track(store.getItem(key)),
+      setItem: (key, value) => track(store.setItem(key, value)),
+      setDocument: (key, document) => track(store.setDocument(key, document)),
+      removeItem: (key) => track(store.removeItem(key)),
+      keys: () => track(store.keys()),
+      clear: () => track(store.clear()),
+      putBlob: (blob) => track(store.putBlob(blob)),
+      resolveBlobUrl: (blob) => track(store.resolveBlobUrl(blob)),
+    },
     close: () => {
       store.dispose()
       void settled()

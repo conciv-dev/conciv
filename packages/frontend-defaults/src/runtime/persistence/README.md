@@ -62,11 +62,11 @@ The files are split in two: the drafts (`drafts.ts`, `drafts-machine.ts`, `leavi
   (`drafts.ts` `openBrowserDrafts`, the one entry both the standalone app and the widget use, returns `null`): the throw is logged
   as `[conciv] drafts stay engine-only` and the app runs with drafts kept by the engine only.
 - `openBrowserDrafts` gives `{store, close}`. `close` (run when the widget unmounts, `app/drafts-provider.tsx`) calls
-  `DraftStore.dispose`, then waits until every driver operation in flight (each `get`, `set`, `remove`, `keys`,
-  `clear`, `putBlob` and `getBlob`, from its call until its promise settles, including ones that start while it
-  waits) has settled, and only then closes the database connection once it has opened. A write already on its way to
-  its transaction (awaiting the database, a blob hash) lands; one whose driver call starts after the close fails and
-  is logged, and the composer's leaving copy keeps its text.
+  `DraftStore.dispose`, then waits until every call of the browser store in flight (each `getItem`, `setItem`,
+  `setDocument`, `removeItem`, `keys`, `clear`, `putBlob` and `resolveBlobUrl`, from its call until its promise
+  settles, including calls made while it waits) has settled, and only then closes the database connection once it has
+  opened. A save still encoding (awaiting a blob hash, a data URL fetch, the database) lands; a store call made after
+  the close fails and is logged, and the composer's leaving copy keeps its text.
 - `store.disposed` (`drafts-machine.ts`) is one-way: it cancels every grace timer, revokes every image URL the store
   made, empties the retained blobs and sets `disposed`. The documents and their saves are kept, so a write in flight
   still counts as the current save and lands. While `disposed`, `blob.materialized` revokes its URL at once and keeps
