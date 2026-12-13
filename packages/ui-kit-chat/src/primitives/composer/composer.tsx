@@ -3,6 +3,7 @@ import {
   createMemo,
   createSignal,
   For,
+  onCleanup,
   onMount,
   Show,
   splitProps,
@@ -203,6 +204,10 @@ function Root(props: FormProps): JSX.Element {
   const [local, rest] = splitProps(props, ['onSubmit', 'attachmentAdapter', 'draftStorage', 'draftWriter', 'draftKey'])
   const sendFromUser = useSendFromUser()
   const removedIds = new Set<string>()
+  let disposed = false
+  onCleanup(() => {
+    disposed = true
+  })
   const attachmentAdapter = () => local.attachmentAdapter
   const updateDraft = chat.updateDraft
   const attachments = () => chat.draft().attachments
@@ -218,7 +223,7 @@ function Root(props: FormProps): JSX.Element {
     items: [...items()],
   })
   const upsertAttachment = (attachment: PendingAttachment) => {
-    if (removedIds.has(attachment.id)) return
+    if (disposed || removedIds.has(attachment.id)) return
     updateDraft((current) => {
       const index = current.attachments.findIndex((value) => value.id === attachment.id)
       if (index < 0) return {...current, attachments: [...current.attachments, attachment]}
@@ -250,7 +255,7 @@ function Root(props: FormProps): JSX.Element {
     })
     const replacement = staged.find((entry) => entry.id === added)
     if (!added || !replacement) return null
-    const displaced = attachments().find((entry) => entry.id === id)
+    const displaced = disposed ? undefined : attachments().find((entry) => entry.id === id)
     if (!displaced) {
       await removeAdapterAttachment(adapter, replacement).catch(() => {})
       return null

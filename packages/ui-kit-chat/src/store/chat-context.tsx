@@ -2,6 +2,7 @@ import {
   batch,
   createContext,
   createMemo,
+  onCleanup,
   Show,
   untrack,
   useContext,
@@ -9,7 +10,7 @@ import {
   type JSX,
   type ParentProps,
 } from 'solid-js'
-import {createStore, type SetStoreFunction} from 'solid-js/store'
+import {createStore, unwrap, type SetStoreFunction} from 'solid-js/store'
 import {keyArray} from '@solid-primitives/keyed'
 import type {ChatMessage, QueuedMessage, SendContent} from '@conciv/types/chat-message-types'
 import {chatBusy, type ChatBusySource} from '@conciv/types/chat-busy'
@@ -73,11 +74,16 @@ function ChatScope(props: ParentProps<{chat: StoppableChat} & DraftProps>): JSX.
       if (next.items !== current.items) setOwnDraft('items', next.items)
     })
   }
+  let disposed = false
+  onCleanup(() => {
+    disposed = true
+  })
   const updateDraft = (change: (current: ComposerDraft) => ComposerDraft) => {
-    const current = draft()
+    if (disposed) return
+    const current = unwrap(draft())
     const next = change(current)
-    if (next === current) return
-    if (props.draft) props.onDraftChange?.(next)
+    if (sameDraft(current, next)) return
+    if (props.draft) props.onDraftChange?.(unwrap(next))
     else writeOwnDraft(current, next)
   }
   const grouped = createMemo<{messages: ReadonlyArray<ChatMessage>; turns: Turn[]}>(
@@ -94,7 +100,7 @@ function ChatScope(props: ParentProps<{chat: StoppableChat} & DraftProps>): JSX.
       (turn, index): TurnItem => untrack(() => ({key: turn().key, role: turn().role, turn, index})),
     ),
     [],
-    {equals: sameTurnItems},
+    {equals: sameElements},
   )
   const busy = createMemo(() => chatBusy(props.chat))
   const value: ChatContextValue = untrack(() =>
@@ -111,8 +117,17 @@ function ChatScope(props: ParentProps<{chat: StoppableChat} & DraftProps>): JSX.
   return <ChatContext.Provider value={value}>{props.children}</ChatContext.Provider>
 }
 
-function sameTurnItems(previous: readonly TurnItem[], next: readonly TurnItem[]): boolean {
+function sameElements<T>(previous: readonly T[], next: readonly T[]): boolean {
   return previous.length === next.length && next.every((item, index) => item === previous[index])
+}
+
+function sameDraft(current: ComposerDraft, next: ComposerDraft): boolean {
+  return (
+    current.draft === next.draft &&
+    current.quote === next.quote &&
+    sameElements(current.attachments, next.attachments) &&
+    sameElements(current.items, next.items)
+  )
 }
 
 export function useChatContext(): ChatContextValue {
@@ -164,9 +179,7 @@ export function useComposer(): {
   const chat = useChatContext()
   const isRunning = chat.busy
   const text = () => chat.draft().draft
-  const setText = (value: string) => {
-    if (value !== text()) chat.updateDraft((current) => ({...current, draft: value}))
-  }
+  const setText = (value: string) => chat.updateDraft((current) => ({...current, draft: value}))
   const isEmpty = () => text().trim().length === 0
   const isStopping = createMemo(() => chat.stopping())
   const canSend = () => !isEmpty() && !isStopping()
