@@ -442,7 +442,9 @@ async function renderPlugins(options: RenderInTestAppOptions & AppElement): Prom
   onTestFinished(() => container.remove())
   render(
     () => (
-      <WidgetLogContext.Provider value={startWidgetLog(rpc, logs.signal)}>
+      <WidgetLogContext.Provider
+        value={startWidgetLog(rpc, logs.signal, {stamp: {browserTab: app.session.browserTab.id, widget: 'conciv'}})}
+      >
         <QueryClientProvider client={queryClient}>
           <DialogProvider>
             <IconRegistryProvider>

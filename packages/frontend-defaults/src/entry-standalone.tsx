@@ -1,19 +1,18 @@
 import {render} from 'solid-js/web'
 import {Deferred} from 'effect'
 import type {WidgetApi} from '@conciv/protocol/widget'
-import {ConcivApp, createBrowserEngine, openBrowserDraftStore} from './frontend-defaults.js'
+import {ConcivApp, openBrowserDraftStore} from './frontend-defaults.js'
 import {readSettingsInit} from './data/settings.js'
 
 function start(root: HTMLElement): void {
   const params = new URLSearchParams(window.location.search)
-  const engine = createBrowserEngine({apiBase: params.get('core') ?? ''})
   render(
     () => (
       <ConcivApp
         platform={{
-          engine: engine.engine,
-          connect: engine.connect,
+          engine: {kind: 'address', apiBase: params.get('core') ?? ''},
           id: 'conciv',
+          tab: 'claim',
           navigation: 'browser',
           root: document,
           settings: readSettingsInit(params.get('settings') ?? ''),
