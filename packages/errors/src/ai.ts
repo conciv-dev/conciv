@@ -2,8 +2,11 @@ import {defineErrorCatalog} from 'evlog'
 
 export const SECRET_REFUSAL = 'looks like a secret, so code mode refuses to run it'
 
-const AUTHORIZE_PAGE =
-  'ask the user to enter, in that page, the 6-digit code printed in the terminal running the dev server, or to open the Link line printed there; then call list_tabs again'
+function authorizePage(link: string | undefined): string {
+  if (link === undefined)
+    return 'ask the user to enter, in that page, the 6-digit code printed in the terminal running the dev server, or to open the Link line printed there; then call list_tabs again'
+  return `ask the user to open this link in a new browser tab, which signs this page in too, then call list_tabs again: ${link}`
+}
 
 export const aiErrors = /* @__PURE__ */ defineErrorCatalog('ai', {
   APPROVAL_DENIED: {
@@ -34,10 +37,10 @@ export const aiErrors = /* @__PURE__ */ defineErrorCatalog('ai', {
   },
   TAB_NOT_AUTHORIZED: {
     status: 403,
-    message: ({tab, href}: {tab: string; href: string}) =>
-      `tab ${tab} (${href}) is not authorized on this engine yet, so nothing can act in it: ${AUTHORIZE_PAGE}`,
+    message: ({tab, href, signInLink}: {tab: string; href: string; signInLink?: string}) =>
+      `tab ${tab} (${href}) is not authorized on this engine yet, so nothing can act in it: ${authorizePage(signInLink)}`,
     why: 'The page runs the conciv widget but has not paired with its dev server: the widget waits for the code the dev server printed.',
-    fix: AUTHORIZE_PAGE,
+    fix: authorizePage(undefined),
   },
   TAB_NOT_YOURS: {
     status: 403,

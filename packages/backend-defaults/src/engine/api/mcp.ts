@@ -104,7 +104,22 @@ function listTabsTool(deps: CallDeps, request: CallRequest) {
   }).server(async (args) => {
     const refusal = await admitCaller(deps, request)
     if (refusal !== null) return refusedReply(refusal)
-    const tabs = await deps.tabRows(args.tab)
+    const rows = await deps.tabRows(args.tab)
+    const tabs =
+      request.trace.hub === null
+        ? rows
+        : rows.map((row) =>
+            row.state === 'unauthorized'
+              ? {
+                  ...row,
+                  authorize: aiErrors.TAB_NOT_AUTHORIZED({
+                    tab: row.tab,
+                    href: row.href,
+                    signInLink: deps.signInLink(row.href).link,
+                  }).message,
+                }
+              : row,
+          )
     return {content: [{type: 'text', text: safeStringify({tabs})}], structuredContent: {tabs}}
   })
 }

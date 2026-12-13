@@ -5,6 +5,7 @@ import {join} from 'node:path'
 import {Hono, type MiddlewareHandler} from 'hono'
 import {z} from 'zod'
 import {LogsQueryInput} from '@conciv/protocol'
+import {magicLinkUrl} from '@conciv/protocol/magic-link'
 import {parseInput} from './runtime/plugin-sessions.js'
 import {upgradeWebSocket, type ServeFetch} from '@conciv/serve'
 import {HTTPException} from 'hono/http-exception'
@@ -1048,6 +1049,7 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
     root: opts.cwd,
     instructions: systemPromptText === undefined || systemPromptText === '' ? null : systemPromptText,
   }
+  const codes = makeCodeStore({now: Date.now, runtime: pluginHost, announce: opts.announce ?? printBanner})
   const tabRowDeps: TabRowDeps = {chat: chatDeps, project, pluginHost, unauthorized: trust.unauthorized.list}
   const mcp: McpVars['mcp'] = {
     codeRunner: (sessionId, publish, caller, capabilities) =>
@@ -1061,6 +1063,10 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
     forSession: (sessionId) => runtime.forSession(sessionId),
     tabOpen: (sessionId) => tabOpen(tabRowDeps, sessionId),
     tabRows: (only) => readTabRows(tabRowDeps, only),
+    signInLink: (pageUrl) => {
+      const issued = codes.issue()
+      return {link: magicLinkUrl(pageUrl, issued.code), expiresAt: issued.expiresAt}
+    },
     admitOutside,
     hubRefusal: hub.refusal,
     runtime: pluginHost,
@@ -1100,7 +1106,7 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
     answerPermission: (sessionId, requestId, reply) =>
       pluginHost.runUnit('permission.answer', answerPermission(sessionId, requestId, reply)),
     auth: makeAuthRouter({
-      codes: makeCodeStore({now: Date.now, runtime: pluginHost, announce: opts.announce ?? printBanner}),
+      codes,
       trust,
       browsers,
       now: Date.now,

@@ -57,6 +57,7 @@ export type CallDeps = {
   forSession: (sessionId: SessionId) => SessionScope
   tabOpen: (sessionId: SessionId) => Promise<boolean>
   tabRows: (only: SessionId | undefined) => Promise<TabRow[]>
+  signInLink: (pageUrl: string) => {link: string; expiresAt: number}
   admitOutside: (scope: SessionScope, client: string | null, signal: AbortSignal) => Promise<string | null>
   hubRefusal: (client: string | null) => Promise<string | null>
   runtime: EngineRuntime
@@ -136,7 +137,8 @@ export async function admit(
 async function tabRefusal(deps: CallDeps, tab: SessionId, kind: CallKind): Promise<string | null> {
   if (await deps.tabOpen(tab)) return null
   const [row] = await deps.tabRows(tab)
-  if (row?.state === 'unauthorized') return declaredText(aiErrors.TAB_NOT_AUTHORIZED({tab, href: row.href}))
+  if (row?.state === 'unauthorized')
+    return declaredText(aiErrors.TAB_NOT_AUTHORIZED({tab, href: row.href, signInLink: deps.signInLink(row.href).link}))
   if (kind === 'read' && row !== undefined) return null
   return declaredText(aiErrors.TAB_NOT_OPEN({tab}))
 }

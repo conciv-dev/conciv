@@ -1,9 +1,10 @@
 import {describe, expect} from 'vitest'
 import {z} from 'zod'
+import {magicLinkUrl} from '@conciv/protocol/magic-link'
 import {test} from '../utils/engine-test.js'
 
 describe('untrusted socket', () => {
-  test('a browser that has not logged in may call only the login procedures, an agent sees its page as one to authorize and cannot act in it, the page is gone once it closes or logs in, and the browser may call everything once it logs in', async ({
+  test('a browser that has not logged in may call only the login procedures, a hub agent sees its page as one to authorize with a link carrying the live code, an agent inside the widget gets no code, the agent cannot act in the page, the page is gone once it closes or logs in, and the browser may call everything once it logs in', async ({
     createEngine,
     untrusted,
     mcpAgent,
@@ -27,7 +28,10 @@ describe('untrusted socket', () => {
       expect.objectContaining({href: pricing.href, pageTitle: pricing.title, state: 'unauthorized'}),
     ])
     const [aboutRow] = listed
-    expect(aboutRow?.authorize).toContain('6-digit code printed in the terminal running the dev server')
+    const code = await engine.loginCode()
+    expect(aboutRow?.authorize).toContain(
+      `open this link in a new browser tab, which signs this page in too, then call list_tabs again: ${magicLinkUrl(about.href, code)}`,
+    )
     expect(await listedTabs({tab: aboutRow?.tab})).toEqual([aboutRow])
     const acted = await agent.callTool({
       name: 'execute_typescript',
@@ -37,9 +41,21 @@ describe('untrusted socket', () => {
     expect(JSON.stringify(acted.content)).toContain(
       `ai.TAB_NOT_AUTHORIZED: tab ${String(aboutRow?.tab)} (${about.href}) is not authorized on this engine yet`,
     )
+    expect(JSON.stringify(acted.content)).toContain(magicLinkUrl(about.href, code))
+    const inside = await mcpAgent(engine, {})
+    const insideRows = z
+      .object({tabs: z.array(z.record(z.string(), z.unknown()))})
+      .parse((await inside.callTool({name: 'list_tabs', arguments: {}})).structuredContent).tabs
+    expect(insideRows[0]?.authorize).toContain('6-digit code printed in the terminal running the dev server')
+    expect(JSON.stringify(insideRows)).not.toContain('conciv_otp')
 
     closing.close()
     await expect.poll(() => listedTabs({})).toEqual([aboutRow])
+
+    await browser.rpc.auth.requestCode({reissue: true})
+    const renewed = await engine.loginCode()
+    expect(renewed).not.toBe(code)
+    expect((await listedTabs({tab: aboutRow?.tab}))[0]?.authorize).toContain(magicLinkUrl(about.href, renewed))
 
     await expect(browser.rpc.auth.exchange({code: await engine.loginCode()})).resolves.toEqual({
       token: expect.any(String),
