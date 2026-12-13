@@ -1,4 +1,5 @@
 import {createEventListenerMap} from '@solid-primitives/event-listener'
+import {createMutationObserver} from '@solid-primitives/mutation-observer'
 import {cx} from 'class-variance-authority'
 import type {JSX} from 'solid-js'
 import {createStore} from 'solid-js/store'
@@ -19,6 +20,7 @@ export type ClipCheck = {
 }
 
 const ROUNDING_SLACK = 1
+const LABEL_CHANGES: MutationObserverInit = {characterData: true, childList: true, subtree: true}
 
 export function TruncatedText(props: TruncatedTextProps): JSX.Element {
   const clip = createClipCheck()
@@ -43,6 +45,7 @@ export function createClipCheck(): ClipCheck {
     trigger: (element) => {
       const measure = () => setClip('isClipped', isOverflowing(measured.text ?? element))
       createEventListenerMap(element, {pointerover: measure, pointermove: measure, focus: measure})
+      createMutationObserver(element, LABEL_CHANGES, measure)
     },
     text: (element) => {
       measured.text = element
