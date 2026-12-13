@@ -21,8 +21,8 @@ function isModuleSource(node) {
   return MODULE_SOURCE_PARENTS.includes(node.parent?.type) && node.parent.source === node
 }
 
-function isAllowed(filename, allow) {
-  return allow.some((entry) => matchesGlob(filename, `**/${entry.file}`))
+function allowEntries(filename, allow) {
+  return allow.filter((entry) => matchesGlob(filename, `**/${entry.file}`))
 }
 
 function readSettings(context, knownByTokenFiles) {
@@ -30,11 +30,12 @@ function readSettings(context, knownByTokenFiles) {
   const paths = options.tokens.map((token) => join(context.cwd, token))
   const key = paths.join('\n')
   if (!knownByTokenFiles.has(key)) knownByTokenFiles.set(key, readDeclaredNames(paths))
-  return {known: knownByTokenFiles.get(key), allowed: isAllowed(context.filename, options.allow ?? [])}
+  return {known: knownByTokenFiles.get(key), allow: allowEntries(context.filename, options.allow ?? [])}
 }
 
 function check(context, node, text, settings) {
-  const literal = settings.allowed ? null : COLOR_LITERAL.exec(text)
+  const allowed = settings.allow.some((entry) => entry.text === undefined || text.includes(entry.text))
+  const literal = allowed ? null : COLOR_LITERAL.exec(text)
   if (literal) context.report({node, messageId: 'colorLiteral', data: {literal: literal[0]}})
   for (const match of text.matchAll(TOKEN_NAME)) {
     if (!settings.known.has(match[1])) context.report({node, messageId: 'unknownToken', data: {name: match[1]}})
@@ -57,7 +58,7 @@ export default {
             type: 'array',
             items: {
               type: 'object',
-              properties: {file: {type: 'string'}, reason: {type: 'string'}},
+              properties: {file: {type: 'string'}, reason: {type: 'string'}, text: {type: 'string'}},
               required: ['file', 'reason'],
               additionalProperties: false,
             },
