@@ -132,10 +132,12 @@ export const LongMenu: Story = {
     const trigger = c.getByRole('button', {name: 'Many'})
     await userEvent.click(trigger)
     await waitFor(() => expect(c.getByText('Item 1')).toBeVisible())
-    const content = c.getByRole('menu').getBoundingClientRect()
-    await expect(content.top).toBeGreaterThanOrEqual(0)
-    await expect(content.bottom).toBeLessThanOrEqual(window.innerHeight)
-    await expect(content.bottom).toBeLessThanOrEqual(trigger.getBoundingClientRect().top)
+    await waitFor(() => {
+      const content = c.getByRole('menu').getBoundingClientRect()
+      expect(content.top).toBeGreaterThanOrEqual(0)
+      expect(content.bottom).toBeLessThanOrEqual(window.innerHeight)
+      expect(content.bottom).toBeLessThanOrEqual(trigger.getBoundingClientRect().top)
+    })
     await userEvent.keyboard('{End}')
     await waitFor(() => {
       const last = c.getByText('Item 40')
