@@ -1,18 +1,20 @@
 import {Show, createResource, onCleanup, untrack, type JSX, type ParentProps} from 'solid-js'
-import type {Log} from 'evlog'
-import {useLog} from '@conciv/frontend-plugin-api/host'
+import type {EvlogError} from 'evlog'
+import {causeFrom, persistenceErrors} from '@conciv/errors'
+import type {WidgetId} from '@conciv/protocol/schema/browser-tab'
 import type {WebStorage} from '@internal/storage-history'
 import {createSimpleContext} from '../../app/simple-context.js'
 import {usePlatform} from '../../app/platform.js'
+import {useSetupErrors} from '../../app/setup-errors.js'
 import {readSessionStorage} from '../persistence/session-storage.js'
-import {claimBrowserTab, freshTabId} from './tab-claim.js'
+import {claimBrowserTab, freshTabId, tabIdKey} from './tab-claim.js'
 import type {ClaimedTab} from './tab-claim-machine.js'
 
-function openTabStorage(log: Pick<Log, 'warn'>): WebStorage | undefined {
+function openTabStorage(widget: WidgetId, report: (error: EvlogError) => void): WebStorage | undefined {
   try {
     return readSessionStorage()
   } catch (cause) {
-    log.warn({message: 'the browser tab storage could not be opened', action: 'persistence', cause})
+    report(persistenceErrors.NOT_READ({key: tabIdKey(widget), ...causeFrom(cause)}))
     return undefined
   }
 }
@@ -25,18 +27,18 @@ const {use: useBrowserTab, provider: ClaimedTabProvider} = createSimpleContext({
 export {useBrowserTab}
 
 export function BrowserTabProvider(props: ParentProps): JSX.Element {
-  const log = useLog()
   const platform = usePlatform()
+  const {report} = useSetupErrors()
   const claiming = new AbortController()
   onCleanup(() => claiming.abort())
   const [claimed] = createResource(() =>
-    platform.navigation === 'stored'
+    platform.tab === 'claim'
       ? claimBrowserTab({
           widget: platform.id,
-          storage: openTabStorage(log),
+          storage: openTabStorage(platform.id, report),
           locks: typeof navigator === 'undefined' ? undefined : navigator.locks,
           signal: claiming.signal,
-          log,
+          report,
         })
       : {tab: freshTabId(), persist: false},
   )

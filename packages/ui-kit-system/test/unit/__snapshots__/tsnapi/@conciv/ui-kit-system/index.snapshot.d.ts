@@ -19,7 +19,6 @@ export { CalloutTone }
 export { Checkbox }
 export { CheckboxGroup }
 export { CheckboxPrimitive }
-export { CLIP_REVEAL }
 export { ClipboardCopy }
 export { ClipboardCopyButton }
 export { ClipboardCopyButtonProps }
@@ -27,14 +26,14 @@ export { ClipboardCopyLabels }
 export { ClipboardCopyOptions }
 export { ClipboardCopyStatus }
 export { ClipboardCopyTooltips }
-export { ClipReveal }
+export { ClipCheck }
 export { Collapsible }
 export { ColorPicker }
 export { Combobox }
 export { ComboboxSelect }
 export { ConfirmDialog }
 export { createClipboardCopy }
-export { createClipReveal }
+export { createClipCheck }
 export { createListCollection }
 export { createResizable }
 export { createToaster }
@@ -76,6 +75,7 @@ export { PasswordInput }
 export { PinInput }
 export { PinInputControls }
 export { PinInputProps }
+export { Point }
 export { Popover }
 export { PopoverApi }
 export { PopoverMachine }
@@ -86,7 +86,6 @@ export { RadioCards }
 export { RadioGroupPrimitive }
 export { readStorage }
 export { RelativeTime }
-export { revealTriggerProps }
 export { ScrollArea }
 export { SegmentGroup }
 export { Select }
@@ -97,6 +96,7 @@ export { SkinName }
 export { SKINS }
 export { Slider }
 export { Splitter }
+export { springEasing }
 export { StatusDot }
 export { StatusDotTone }
 export { Swap }
@@ -111,17 +111,8 @@ export { Toast }
 export { ToasterInstance }
 export { ToastGroup }
 export { Tooltip }
-export { TooltipGroup }
-export { TooltipGroupProps }
-export { TooltipIconButton }
-export { TooltipIconButtonProps }
-export { TooltipIconButtonSlot }
-export { TooltipIconButtonSlotProps }
 export { TruncatedText }
-export { TruncatedTextGroup }
-export { TruncatedTextGroupProps }
 export { TruncatedTextProps }
-export { TruncatedTextSide }
 export { useDrawer }
 export { useFloatingPanel }
 export { useFormatHotkey }

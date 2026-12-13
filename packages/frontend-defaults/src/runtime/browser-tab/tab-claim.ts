@@ -1,4 +1,4 @@
-import type {Log} from 'evlog'
+import type {EvlogError} from 'evlog'
 import {persistenceErrors, tabErrors} from '@conciv/errors'
 import {BrowserTabId, type WidgetId} from '@conciv/protocol/schema/browser-tab'
 import type {WebStorage} from '@internal/storage-history'
@@ -16,7 +16,7 @@ type ClaimBrowserTabInput = {
   readonly storage: WebStorage | undefined
   readonly locks: LockManager | undefined
   readonly signal: AbortSignal
-  readonly log: Pick<Log, 'warn'>
+  readonly report: (error: EvlogError) => void
 }
 
 type LockAnswer = Extract<TabClaimEvent, {type: 'lock-answered'}>['answer']
@@ -31,11 +31,7 @@ function readId(input: ClaimBrowserTabInput, key: string): TabClaimEvent {
     const stored = BrowserTabId.safeParse(input.storage.getItem(key))
     return stored.success ? {type: 'id-read', read: 'value', tab: stored.data} : {type: 'id-read', read: 'missing'}
   } catch {
-    input.log.warn({
-      message: 'the browser tab id could not be read',
-      action: 'persistence',
-      cause: persistenceErrors.NOT_READ({key}),
-    })
+    input.report(persistenceErrors.NOT_READ({key}))
     return {type: 'id-read', read: 'unreadable'}
   }
 }
@@ -46,11 +42,7 @@ function saveId(input: ClaimBrowserTabInput, key: string, tab: BrowserTabId): Ta
     input.storage.setItem(key, tab)
     return {type: 'id-saved', saved: 'ok'}
   } catch {
-    input.log.warn({
-      message: 'the browser tab id could not be saved',
-      action: 'persistence',
-      cause: persistenceErrors.NOT_STORED({key}),
-    })
+    input.report(persistenceErrors.NOT_STORED({key}))
     return {type: 'id-saved', saved: 'failed'}
   }
 }
@@ -73,11 +65,7 @@ async function holdLock(locks: LockManager, name: string, input: ClaimBrowserTab
       .catch(answered.reject)
     return await answered.promise
   } catch {
-    input.log.warn({
-      message: 'the browser tab id could not be claimed',
-      action: 'browser tab',
-      cause: tabErrors.NOT_CLAIMED({name}),
-    })
+    input.report(tabErrors.NOT_CLAIMED({name}))
     return 'failed'
   }
 }
@@ -97,6 +85,10 @@ async function settle(input: ClaimBrowserTabInput, key: string, step: TabClaimTr
   return settle(input, key, transitionTabClaim(step.state, await perform(input, key, effect)))
 }
 
+export function tabIdKey(widget: WidgetId): string {
+  return `conciv-tab-id:${widget}`
+}
+
 export async function claimBrowserTab(input: ClaimBrowserTabInput): Promise<ClaimedTab> {
-  return settle(input, `conciv-tab-id:${input.widget}`, startTabClaim())
+  return settle(input, tabIdKey(input.widget), startTabClaim())
 }

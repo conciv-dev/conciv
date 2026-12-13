@@ -57,6 +57,7 @@
     "@solid-primitives/resize-observer": "catalog:",
     "@solid-primitives/timer": "catalog:",
     "@tanstack/solid-hotkeys": "catalog:",
+    "@tanstack/solid-pacer": "catalog:",
     "@tanstack/solid-virtual": "catalog:",
     "@zag-js/anatomy": "catalog:",
     "@zag-js/checkbox": "1.47.0",
@@ -79,6 +80,7 @@
     "@zag-js/password-input": "1.47.0",
     "@zag-js/pin-input": "1.47.0",
     "@zag-js/popover": "1.47.0",
+    "@zag-js/popper": "1.47.0",
     "@zag-js/radio-group": "1.47.0",
     "@zag-js/select": "1.47.0",
     "@zag-js/slider": "1.47.0",
@@ -87,6 +89,7 @@
     "@zag-js/switch": "1.47.0",
     "@zag-js/tabs": "1.47.0",
     "@zag-js/tags-input": "1.47.0",
+    "@zag-js/tooltip": "1.47.0",
     "@zag-js/types": "1.47.0",
     "class-variance-authority": "catalog:",
     "evlog": "catalog:",
@@ -116,6 +119,6 @@
     "solid-js": "^1.9.13"
   },
   "conciv": {
-    "testBudget": 17
+    "testBudget": 18
   }
 }

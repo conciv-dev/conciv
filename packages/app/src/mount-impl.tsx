@@ -1,17 +1,10 @@
-import {untrack} from 'solid-js'
 import {render} from 'solid-js/web'
 import {makeEventListener} from '@solid-primitives/event-listener'
 import {createMemoryHistory} from '@tanstack/solid-router'
 import type {Deferred} from 'effect'
 import type {WidgetApi} from '@conciv/protocol/widget'
 import type {WidgetId} from '@conciv/protocol/schema/browser-tab'
-import {
-  ConcivApp,
-  WIDGET_LAYER,
-  createBrowserEngine,
-  openBrowserDraftStore,
-  type Platform,
-} from '@internal/frontend-defaults'
+import {ConcivApp, WIDGET_LAYER, type EngineSource, type Platform} from '@internal/frontend-defaults'
 import {OpaqueEngine} from '@internal/frontend-app-api'
 import type {ConcivSettingsInit, ConcivSurface} from '@conciv/types/config-types'
 import type {ConcivInit} from './mount.js'
@@ -139,21 +132,10 @@ function initialApiBase(init: ConcivInit): string | undefined {
   return apiBase
 }
 
-type MountEngine = Pick<Platform, 'engine' | 'connect'> & {readonly dispose: () => void}
-
-function givenEngine(ref: NonNullable<ConcivInit['engine']>): MountEngine {
-  const {apiBase, connection} = OpaqueEngine.toInternal(ref)
-  const bound: ReturnType<Platform['engine']> = {kind: 'bound', apiBase, connection}
-  return {engine: () => bound, dispose: () => undefined}
-}
-
-function mountEngine(init: ConcivInit): MountEngine {
-  if (init.engine !== undefined) return givenEngine(init.engine)
-  return createBrowserEngine({
-    apiBase: initialApiBase(init),
-    tokenSource: init.engineToken,
-    timings: init.timings?.engine,
-  })
+function engineSource(init: ConcivInit): EngineSource {
+  if (init.engine === undefined) return {kind: 'address', apiBase: initialApiBase(init), tokenSource: init.engineToken}
+  const {apiBase, connection} = OpaqueEngine.toInternal(init.engine)
+  return {kind: 'given', engine: {apiBase, connection}}
 }
 
 export type WidgetName = {readonly id: WidgetId; readonly named: boolean}
@@ -165,21 +147,17 @@ export function mountImpl(
   widget: Deferred.Deferred<WidgetApi>,
 ): () => void {
   const settings = init.settings ?? metaSettings()
-  const engine = mountEngine(init)
+  const engine = engineSource(init)
   const host = document.createElement('div')
   host.setAttribute('data-conciv-root', '')
   el.appendChild(host)
   const shadow = createShadowRoot(host, settings.surface === 'dock' ? 'dock' : 'page')
-  const servers = untrack(engine.engine).kind === 'servers'
+  const servers = engine.kind === 'address' && engine.apiBase === undefined
   const platform: Platform = {
-    engine: engine.engine,
-    connect: engine.connect,
+    engine,
     id: name.id,
-    navigation: servers
-      ? {history: createMemoryHistory({initialEntries: [connectPath(settings)]})}
-      : name.named
-        ? 'stored'
-        : 'memory',
+    tab: name.named ? 'claim' : 'fresh',
+    navigation: servers ? {history: createMemoryHistory({initialEntries: [connectPath(settings)]})} : 'stored',
     root: shadow.root,
     settings,
     plugins: init.plugins,
@@ -189,7 +167,7 @@ export function mountImpl(
     logRedact: init.logRedact,
     widget,
     timings: init.timings,
-    draftStore: openBrowserDraftStore,
+    drafts: 'browser',
   }
   const container = document.createElement('div')
   shadow.root.appendChild(container)
@@ -199,7 +177,6 @@ export function mountImpl(
     try {
       disposeApp()
     } finally {
-      engine.dispose()
       host.remove()
     }
   }

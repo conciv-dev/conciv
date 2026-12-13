@@ -9,15 +9,7 @@ import type {ConcivSettingsInit} from '@conciv/types/config-types'
 import type {EngineConnectionTimings} from '@conciv/client'
 import type {Plugin, PluginOptions} from '@conciv/frontend-plugin-api'
 import type {Entry} from '@conciv/frontend-plugin-api/host'
-import {
-  ConcivApp,
-  createBrowserEngine,
-  createDraftStore,
-  WIDGET_LAYER,
-  type DraftStore,
-  type Platform,
-  type PlatformEngine,
-} from '../../src/frontend-defaults.js'
+import {ConcivApp, createDraftStore, WIDGET_LAYER, type DraftStore, type Platform} from '../../src/frontend-defaults.js'
 
 const TIMINGS: NonNullable<Platform['timings']> = {
   engine: {offlineGraceMs: 10},
@@ -87,23 +79,21 @@ type MountShellOptions = {
   readonly loginCode?: string
 }
 
-function shellBinding(options: MountShellOptions) {
+function shellEngineSource(options: MountShellOptions): Pick<Platform, 'engine' | 'timings'> {
   if ('address' in options.engine) {
     const {address, timings} = options.engine
-    const browser = createBrowserEngine({
-      apiBase: address.apiBase,
-      tokenSource: () => Promise.resolve(address.token),
-      timings: {...TIMINGS.engine, ...timings},
-    })
-    onTestFinished(browser.dispose)
-    return {engine: browser.engine, connect: browser.connect}
+    return {
+      engine: {kind: 'address', apiBase: address.apiBase, tokenSource: () => Promise.resolve(address.token)},
+      timings: {...TIMINGS, engine: {...TIMINGS.engine, ...timings}},
+    }
   }
-  const bound: PlatformEngine = {kind: 'bound', apiBase: options.engine.apiBase, connection: options.engine.connection}
-  return {engine: () => bound, connect: undefined}
+  return {
+    engine: {kind: 'given', engine: {apiBase: options.engine.apiBase, connection: options.engine.connection}},
+    timings: TIMINGS,
+  }
 }
 
 function shellNavigation(options: MountShellOptions): Platform['navigation'] {
-  if (options.id === null) return 'memory'
   if (options.id !== undefined) return 'stored'
   return {
     history:
@@ -129,11 +119,10 @@ export async function mountShell(options: MountShellOptions): Promise<WidgetApi>
   const widget = Deferred.makeUnsafe<WidgetApi>()
   const plugins = options.plugins ?? []
   const builtins = plugins.filter((plugin) => plugin.builtin === true)
-  const binding = shellBinding(options)
   const platform: Platform = {
-    engine: binding.engine,
-    connect: binding.connect,
+    ...shellEngineSource(options),
     id: options.id ?? 'conciv',
+    tab: typeof options.id === 'string' ? 'claim' : 'fresh',
     navigation: shellNavigation(options),
     root: document,
     settings: options.settings,
@@ -144,8 +133,7 @@ export async function mountShell(options: MountShellOptions): Promise<WidgetApi>
       entries: builtins.map(shellEntry),
       serverBuiltins: builtins.flatMap((plugin) => (plugin.server === true ? [plugin.id] : [])),
     },
-    timings: TIMINGS,
-    draftStore: () => options.drafts ?? memoryDrafts(),
+    drafts: {kind: 'given', store: options.drafts ?? memoryDrafts()},
     loginCode: options.loginCode,
     widget,
   }

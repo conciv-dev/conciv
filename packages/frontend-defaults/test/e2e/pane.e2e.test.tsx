@@ -548,6 +548,8 @@ describe('the session status chip', () => {
     const failed = page.getByRole('toolbar', {name: 'Session status', exact: true}).getByRole('status')
     await expect.element(failed).toHaveTextContent('FAILED')
     await expect.element(failed).toHaveAccessibleDescription('The model is unavailable')
+    await user.hover(within(bar).getByRole('status'))
+    await expect.element(page.getByRole('tooltip')).toHaveTextContent('The model is unavailable')
   })
 
   test('an edit that failed changed no file, so the status bar counts no files or lines', async () => {

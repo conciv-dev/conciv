@@ -159,16 +159,14 @@ const publicUi: Ui = {
     <span class="contents">
       <Tooltip.Root positioning={{placement: props.placement ?? 'top'}}>
         <Tooltip.Trigger asChild={(triggerProps) => <span {...triggerProps()}>{props.children}</span>} />
-        <Tooltip.Positioner>
-          <Tooltip.Content>
-            <span class="flex items-center gap-2">
-              <span>{props.value}</span>
-              <Show when={props.keys?.length}>
-                <Keys keys={props.keys ?? []} />
-              </Show>
-            </span>
-          </Tooltip.Content>
-        </Tooltip.Positioner>
+        <Tooltip.Content>
+          <span class="flex items-center gap-2">
+            <span>{props.value}</span>
+            <Show when={props.keys?.length}>
+              <Keys keys={props.keys ?? []} />
+            </Show>
+          </span>
+        </Tooltip.Content>
       </Tooltip.Root>
     </span>
   ),

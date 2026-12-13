@@ -129,9 +129,7 @@ export function DraggableLauncher(props: {
                 state={tabState()}
               />
             </Tooltip.Trigger>
-            <Tooltip.Positioner>
-              <Tooltip.Content>{edgeTabName(tabState())}</Tooltip.Content>
-            </Tooltip.Positioner>
+            <Tooltip.Content>{edgeTabName(tabState())}</Tooltip.Content>
           </Tooltip.Root>
         )}
       </Show>

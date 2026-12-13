@@ -1,4 +1,4 @@
-import {untrack, type Accessor} from 'solid-js'
+import {untrack} from 'solid-js'
 import type {RouterHistory} from '@tanstack/solid-router'
 import type {Deferred} from 'effect'
 import type {EngineConnection, EngineConnectionTimings} from '@conciv/client'
@@ -18,15 +18,17 @@ export type ConcivTimings = {
   logBatchMs?: number
 }
 
-export type EngineBinding = {readonly apiBase: string; readonly connection: EngineConnection}
+export type ConnectedEngine = {readonly apiBase: string; readonly connection: EngineConnection}
 
-export type PlatformEngine = ({readonly kind: 'bound'} & EngineBinding) | {readonly kind: 'servers'}
+export type EngineSource =
+  | {readonly kind: 'address'; readonly apiBase: string | undefined; readonly tokenSource?: () => Promise<string>}
+  | {readonly kind: 'given'; readonly engine: ConnectedEngine}
 
 export type Platform = {
-  engine: Accessor<PlatformEngine>
-  connect?: (apiBase: string, token: string | undefined) => void
+  engine: EngineSource
   id: WidgetId
-  navigation: 'browser' | 'stored' | 'memory' | {history: RouterHistory}
+  tab: 'claim' | 'fresh'
+  navigation: 'browser' | 'stored' | {history: RouterHistory}
   root: ShadowRoot | Document
   settings?: ConcivSettingsInit
   plugins?: readonly ComposedPlugin[]
@@ -36,7 +38,7 @@ export type Platform = {
   logRedact?: boolean
   widget: Deferred.Deferred<WidgetApi>
   timings?: ConcivTimings
-  draftStore?: (writable: () => boolean) => DraftStore | undefined
+  drafts?: 'browser' | {readonly kind: 'given'; readonly store: DraftStore}
 }
 
 export const {use: usePlatform, provider: PlatformProvider} = createSimpleContext({
