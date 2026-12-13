@@ -4,10 +4,11 @@ import CircleCheck from 'lucide-solid/icons/circle-check'
 import CircleX from 'lucide-solid/icons/circle-x'
 import Info from 'lucide-solid/icons/info'
 import TriangleAlert from 'lucide-solid/icons/triangle-alert'
+import {cn} from './cn.js'
 
 export type CalloutTone = 'info' | 'success' | 'warn' | 'danger'
 
-const ROOT = 'grid-icon-body gap-y-0.5 pad-optical-3.25 border rounded-lg font-sans text-sm color-base wrap-anywhere'
+const ROOT = 'grid-icon-body pad-optical-3.25 gap-y-0.5 border rounded-lg font-sans text-sm color-base wrap-anywhere'
 const ICON = 'col-start-1 row-start-1 flex svg:icon-line svg:block'
 const TITLE = 'font-medium text-cap-box'
 const DESCRIPTION = 'color-muted'
@@ -52,7 +53,7 @@ function Root(props: ComponentProps<'div'> & {tone?: CalloutTone}): JSX.Element 
         data-scope="callout"
         data-part="root"
         data-tone={tone()}
-        class={`${ROOT}  ${TONE[tone()].surface}  ${local.class ?? ''}`}
+        class={cn(ROOT, TONE[tone()].surface, local.class)}
       />
     </ToneContext.Provider>
   )
@@ -67,7 +68,7 @@ function Icon(props: ComponentProps<'span'>): JSX.Element {
       {...rest}
       data-scope="callout"
       data-part="icon"
-      class={`${ICON}  ${TONE[tone()].icon}  ${local.class ?? ''}`}
+      class={cn(ICON, TONE[tone()].icon, local.class)}
     >
       <Show when={local.children !== undefined} fallback={<Dynamic component={TONE[tone()].glyph} />}>
         {local.children}
@@ -78,12 +79,12 @@ function Icon(props: ComponentProps<'span'>): JSX.Element {
 
 function Title(props: ComponentProps<'p'>): JSX.Element {
   const [local, rest] = splitProps(props, ['class'])
-  return <p {...rest} data-scope="callout" data-part="title" class={`${TITLE}  ${local.class ?? ''}`} />
+  return <p {...rest} data-scope="callout" data-part="title" class={cn(TITLE, local.class)} />
 }
 
 function Description(props: ComponentProps<'div'>): JSX.Element {
   const [local, rest] = splitProps(props, ['class'])
-  return <div {...rest} data-scope="callout" data-part="description" class={`${DESCRIPTION}  ${local.class ?? ''}`} />
+  return <div {...rest} data-scope="callout" data-part="description" class={cn(DESCRIPTION, local.class)} />
 }
 
 export const Callout = {Root, Icon, Title, Description}

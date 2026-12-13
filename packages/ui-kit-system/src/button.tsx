@@ -4,6 +4,7 @@ import {useMachine} from './agent/use-machine.js'
 import {callHandler} from './call-handler.js'
 import {CAP_TEXT, CapText} from './cap-text.js'
 import * as zagButton from './machines/button/button.js'
+import {cn} from './cn.js'
 
 export type ButtonVariant =
   | 'solid'
@@ -78,7 +79,7 @@ export function Button(
   return (
     <button
       {...api().getRootProps()}
-      class={buttonClass({variant: local.variant, size: local.size, class: local.class})}
+      class={cn(buttonClass({variant: local.variant, size: local.size}), local.class)}
       {...rest}
     >
       <CapText>{local.children}</CapText>
@@ -88,5 +89,5 @@ export function Button(
 
 export function ButtonLabel(props: ComponentProps<'span'>): JSX.Element {
   const [local, rest] = splitProps(props, ['class'])
-  return <span {...rest} class={`${CAP_TEXT}  ${local.class ?? ''}`} />
+  return <span {...rest} class={cn(CAP_TEXT, local.class)} />
 }

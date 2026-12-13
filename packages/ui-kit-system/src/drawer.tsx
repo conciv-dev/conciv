@@ -27,6 +27,7 @@ import {useMachine, type ChangeDetails} from './agent/use-machine.js'
 import X from 'lucide-solid/icons/x'
 import {Button} from './button.js'
 import {LayerPortal} from './layer-portal.js'
+import {cn} from './cn.js'
 
 const TOP_LAYER = 'z-drawer-content'
 const DRAWER_EASE = 'ease-[cubic-bezier(0.32,0.72,0,1)]'
@@ -135,79 +136,66 @@ function Indent(props: ComponentProps<'div'>): JSX.Element {
   const stack = useContext(StackContext)
   const [local, rest] = splitProps(props, ['class'])
   const merged = mergePartProps(() => stack?.api().getIndentProps() ?? {}, rest)
-  return <div {...merged} class={`${INDENT}  ${local.class ?? ''}`} />
+  return <div {...merged} class={cn(INDENT, local.class)} />
 }
 
 function IndentBackground(props: ComponentProps<'div'>): JSX.Element {
   const stack = useContext(StackContext)
   const [local, rest] = splitProps(props, ['class'])
   const merged = mergePartProps(() => stack?.api().getIndentBackgroundProps() ?? {}, rest)
-  return <div {...merged} class={`${INDENT_BACKGROUND}  ${local.class ?? ''}`} />
+  return <div {...merged} class={cn(INDENT_BACKGROUND, local.class)} />
 }
 
 function SwipeArea(props: ComponentProps<typeof Ark.SwipeArea> & {contained?: boolean}): JSX.Element {
   const [local, rest] = splitProps(props, ['class', 'contained'])
-  return (
-    <Ark.SwipeArea
-      {...rest}
-      class={`${local.contained ? PLACE.contained : PLACE.page}  ${SWIPE_AREA}  ${local.class ?? ''}`}
-    />
-  )
+  return <Ark.SwipeArea {...rest} class={cn(local.contained ? PLACE.contained : PLACE.page, SWIPE_AREA, local.class)} />
 }
 
 function Backdrop(props: ComponentProps<typeof Ark.Backdrop> & {contained?: boolean}): JSX.Element {
   const [local, rest] = splitProps(props, ['class', 'contained'])
-  return (
-    <Ark.Backdrop
-      {...rest}
-      class={`${local.contained ? PLACE.contained : PLACE.page}  ${BACKDROP}  ${local.class ?? ''}`}
-    />
-  )
+  return <Ark.Backdrop {...rest} class={cn(local.contained ? PLACE.contained : PLACE.page, BACKDROP, local.class)} />
 }
 
 function Positioner(props: ComponentProps<typeof Ark.Positioner> & {contained?: boolean}): JSX.Element {
   const [local, rest] = splitProps(props, ['class', 'contained'])
   return (
-    <Ark.Positioner
-      {...rest}
-      class={`${local.contained ? PLACE.contained : PLACE.page}  ${POSITIONER}  ${local.class ?? ''}`}
-    />
+    <Ark.Positioner {...rest} class={cn(local.contained ? PLACE.contained : PLACE.page, POSITIONER, local.class)} />
   )
 }
 
 function Content(props: ComponentProps<typeof Ark.Content>): JSX.Element {
   const [local, rest] = splitProps(props, ['class'])
-  return <Ark.Content {...rest} class={`${CONTENT}  ${BOTTOM}  ${TOP}  ${LEFT}  ${RIGHT}  ${local.class ?? ''}`} />
+  return <Ark.Content {...rest} class={cn(CONTENT, BOTTOM, TOP, LEFT, RIGHT, local.class)} />
 }
 
 function Grabber(props: ComponentProps<typeof Ark.Grabber>): JSX.Element {
   const [local, rest] = splitProps(props, ['class'])
-  return <Ark.Grabber {...rest} class={`${GRABBER}  ${local.class ?? ''}`} />
+  return <Ark.Grabber {...rest} class={cn(GRABBER, local.class)} />
 }
 
 function GrabberIndicator(props: ComponentProps<typeof Ark.GrabberIndicator>): JSX.Element {
   const [local, rest] = splitProps(props, ['class'])
-  return <Ark.GrabberIndicator {...rest} class={`${GRABBER_INDICATOR}  ${local.class ?? ''}`} />
+  return <Ark.GrabberIndicator {...rest} class={cn(GRABBER_INDICATOR, local.class)} />
 }
 
 function Header(props: ComponentProps<'div'>): JSX.Element {
   const [local, rest] = splitProps(props, ['class'])
-  return <div data-part="header" {...rest} class={`${HEADER}  ${local.class ?? ''}`} />
+  return <div data-part="header" {...rest} class={cn(HEADER, local.class)} />
 }
 
 function Title(props: ComponentProps<typeof Ark.Title>): JSX.Element {
   const [local, rest] = splitProps(props, ['class'])
-  return <Ark.Title {...rest} class={`${TITLE}  ${local.class ?? ''}`} />
+  return <Ark.Title {...rest} class={cn(TITLE, local.class)} />
 }
 
 function Description(props: ComponentProps<typeof Ark.Description>): JSX.Element {
   const [local, rest] = splitProps(props, ['class'])
-  return <Ark.Description {...rest} class={`${DESCRIPTION}  ${local.class ?? ''}`} />
+  return <Ark.Description {...rest} class={cn(DESCRIPTION, local.class)} />
 }
 
 function Body(props: ComponentProps<'div'>): JSX.Element {
   const [local, rest] = splitProps(props, ['class'])
-  return <div {...rest} class={`${BODY}  ${local.class ?? ''}`} />
+  return <div {...rest} class={cn(BODY, local.class)} />
 }
 
 function CloseTrigger(props: Omit<ComponentProps<typeof Ark.CloseTrigger>, 'asChild' | 'children'>): JSX.Element {
@@ -217,7 +205,7 @@ function CloseTrigger(props: Omit<ComponentProps<typeof Ark.CloseTrigger>, 'asCh
       {...rest}
       aria-label={local['aria-label'] ?? 'Close'}
       asChild={(triggerProps) => (
-        <Button {...triggerProps()} variant="ghost" size="icon" class={`shrink-0 ${local.class ?? ''}`}>
+        <Button {...triggerProps()} variant="ghost" size="icon" class={cn('shrink-0', local.class)}>
           <X size={16} aria-hidden="true" />
         </Button>
       )}

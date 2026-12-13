@@ -9,10 +9,11 @@ import * as listbox from '@zag-js/listbox'
 import {useMachine, type ChangeDetails} from './agent/use-machine.js'
 import {nativeFocusPart} from './native-focus.js'
 import {CAP_TEXT, CapText} from './cap-text.js'
+import {cn} from './cn.js'
 
 const CONTENT = 'flex flex-col outline-none rounded-md focus-ring'
 const ITEM =
-  'flex items-center gap-3 pad-optical-2 rounded-md cursor-pointer select-none outline-none trans-bg hover:bg-hover data-highlighted:bg-hover data-disabled:opacity-50 data-disabled:cursor-not-allowed'
+  'flex items-center pad-optical-2 gap-3 rounded-md cursor-pointer select-none outline-none trans-bg hover:bg-hover data-highlighted:bg-hover data-disabled:opacity-50 data-disabled:cursor-not-allowed'
 
 type RootProps<Item extends CollectionItem> = ListboxRootComponentProps<
   Item,
@@ -32,13 +33,13 @@ function Root<Item extends CollectionItem>(props: RootProps<Item> & {readonly ge
 
 function Content(props: ComponentProps<typeof Ark.Content>) {
   const [local, rest] = splitProps(props, ['class'])
-  return <Ark.Content {...rest} class={`${CONTENT}  ${local.class ?? ''}`} />
+  return <Ark.Content {...rest} class={cn(CONTENT, local.class)} />
 }
 
 function Item(props: ComponentProps<typeof Ark.Item>) {
   const [local, rest] = splitProps(props, ['class', 'children'])
   return (
-    <Ark.Item {...rest} class={`${ITEM}  ${local.class ?? ''}`}>
+    <Ark.Item {...rest} class={cn(ITEM, local.class)}>
       <CapText>{local.children}</CapText>
     </Ark.Item>
   )
@@ -46,7 +47,7 @@ function Item(props: ComponentProps<typeof Ark.Item>) {
 
 function ItemText(props: ComponentProps<typeof Ark.ItemText>) {
   const [local, rest] = splitProps(props, ['class'])
-  return <Ark.ItemText {...rest} class={`${CAP_TEXT}  ${local.class ?? ''}`} />
+  return <Ark.ItemText {...rest} class={cn(CAP_TEXT, local.class)} />
 }
 
 export const Listbox = {

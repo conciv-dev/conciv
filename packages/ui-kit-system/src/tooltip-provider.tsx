@@ -2,7 +2,6 @@ import {useEnvironmentContext} from '@ark-ui/solid/environment'
 import {Tooltip as Ark} from '@ark-ui/solid/tooltip'
 import {createResizeObserver} from '@solid-primitives/resize-observer'
 import {getPlacement} from '@zag-js/popper'
-import {cx} from 'class-variance-authority'
 import {
   createContext,
   createMemo,
@@ -48,6 +47,7 @@ import {
   swapIn,
   swapOut,
 } from './tooltip-motion.js'
+import {cn} from './cn.js'
 
 export type TooltipProviderProps = Partial<TooltipTimings & TooltipMotion> & {children: JSX.Element}
 
@@ -149,12 +149,12 @@ function OneTooltip(props: {stage: Stage}): JSX.Element {
     <>
       <Ark.RootProvider value={boxApi} lazyMount unmountOnExit>
         <Ark.Positioner
-          class={cx(POSITIONER, machine.glide.current() && GLIDE)}
+          class={cn(POSITIONER, machine.glide.current() && GLIDE)}
           ref={(element) => mountPositioner(stage, element)}
           onTransitionRun={(event) => startLean({stage, loop: leanLoop, event})}
           onTransitionEnd={(event) => settleGlide(stage, event)}
         >
-          <Ark.Content class={cx(BOX, SIZE)} ref={(element) => mountBox(stage, element)}>
+          <Ark.Content class={cn(BOX, SIZE)} ref={(element) => mountBox(stage, element)}>
             <Ark.Arrow class={ARROW}>
               <Ark.ArrowTip />
             </Ark.Arrow>
@@ -263,7 +263,7 @@ function Layer(props: {stage: Stage; memberKey: string}): JSX.Element {
   const isLeaving = () => props.stage.machine.glide.current()?.leavingKey === props.memberKey
   return (
     <span
-      class={cx(LAYER, isLeaving() && 'absolute inset-0')}
+      class={cn(LAYER, isLeaving() && 'absolute inset-0')}
       aria-hidden={isLeaving() ? 'true' : undefined}
       ref={(element) => enterLayer(props.stage, {key: props.memberKey, element})}
     />
@@ -308,7 +308,7 @@ function Fuse(props: {arming: TooltipArming}): JSX.Element {
       data-part="fuse"
       data-orientation={orientation()}
       aria-hidden="true"
-      class={cx(POSITIONER, FUSE)}
+      class={cn(POSITIONER, FUSE)}
       ref={(fuse) => placeFuse({fuse, arming: props.arming})}
     >
       <span

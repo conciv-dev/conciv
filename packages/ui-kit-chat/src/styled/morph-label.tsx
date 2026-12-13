@@ -1,5 +1,5 @@
 import {createEffect, createSignal, For, on, splitProps, untrack, type JSX} from 'solid-js'
-import {Presence, prefersReducedMotion} from '@conciv/ui-kit-system'
+import {cn, Presence, prefersReducedMotion} from '@conciv/ui-kit-system'
 
 const BOX = 'relative grid overflow-hidden'
 const CELL = 'row-start-1 col-start-1 block min-w-0 truncate tabular-nums'
@@ -35,7 +35,7 @@ export function MorphLabel(props: {text: string; class?: string; boxClass?: stri
             lazyMount
             unmountOnExit
             motion={CELL_MOTION}
-            class={`${CELL}  ${local.class ?? ''}`}
+            class={cn(CELL, local.class)}
             onExitComplete={() => drop(entry.id)}
           >
             {entry.text}

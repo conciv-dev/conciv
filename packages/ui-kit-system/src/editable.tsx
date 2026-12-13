@@ -2,6 +2,7 @@ import {createMemo, splitProps, type ComponentProps} from 'solid-js'
 import {Editable as Ark, type EditableRootProps} from '@ark-ui/solid/editable'
 import * as editable from '@zag-js/editable'
 import {useMachine, type CommitDetails} from './agent/use-machine.js'
+import {cn} from './cn.js'
 
 const AREA = 'flex items-center min-w-0'
 const INPUT =
@@ -20,7 +21,7 @@ function Root(props: RootProps & {readonly getRootNode?: never}) {
 
 function Area(props: ComponentProps<typeof Ark.Area>) {
   const [local, rest] = splitProps(props, ['class'])
-  return <Ark.Area {...rest} class={`${AREA}  ${local.class ?? ''}`} />
+  return <Ark.Area {...rest} class={cn(AREA, local.class)} />
 }
 
 function Input(props: Omit<ComponentProps<typeof Ark.Input>, 'onKeyDown'>) {
@@ -28,7 +29,7 @@ function Input(props: Omit<ComponentProps<typeof Ark.Input>, 'onKeyDown'>) {
   return (
     <Ark.Input
       {...rest}
-      class={`${INPUT}  ${local.class ?? ''}`}
+      class={cn(INPUT, local.class)}
       onKeyDown={(event) => event.key === 'Escape' && event.stopPropagation()}
     />
   )

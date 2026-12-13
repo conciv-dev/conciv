@@ -18,6 +18,7 @@ import type {EventObject} from '@zag-js/core'
 import {useMachine} from './agent/use-machine.js'
 import {nativeFocusPart} from './native-focus.js'
 import {popIn, popOut, prefersReducedMotion, sideFromPlacement} from './motion.js'
+import {cn} from './cn.js'
 
 const CONTENT =
   'hidden data-open:block relative box-content z-dropdown rounded-lg overflow-hidden bg-base color-base border border-base shadow-lg text-sm font-sans focus-visible:outline-none'
@@ -184,7 +185,7 @@ function Content(props: JSX.HTMLAttributes<HTMLDivElement> & {children: JSX.Elem
         if (event.target === event.currentTarget && event.propertyName === 'transform') card.settle()
       }}
     >
-      <Ark.Content {...rest} ref={bindContent} class={`${CONTENT}  ${local.class ?? ''}`} style={box()}>
+      <Ark.Content {...rest} ref={bindContent} class={cn(CONTENT, local.class)} style={box()}>
         <div ref={card.bind} class={BODY}>
           {local.children}
         </div>

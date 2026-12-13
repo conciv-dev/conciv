@@ -9,6 +9,7 @@ import * as popover from '@zag-js/popover'
 import {useMachine, type ChangeDetails} from './agent/use-machine.js'
 import {LIST_PANEL} from './list-panel.js'
 import {POPUP_IN} from './popup-classes.js'
+import {cn} from './cn.js'
 
 const CONTENT = `hidden data-open:flex flex-col min-h-0 ${POPUP_IN} z-dropdown rounded-xl bg-base color-base border border-base shadow-lg focus-visible:outline-none`
 const LIST_CONTENT = `hidden data-open:flex flex-col min-h-0 ${POPUP_IN} ${LIST_PANEL}`
@@ -43,17 +44,17 @@ export function usePopover(props: UsePopoverProps = {}): PopoverMachine {
 
 function Positioner(props: ComponentProps<typeof Ark.Positioner>) {
   const [local, rest] = splitProps(props, ['class'])
-  return <Ark.Positioner {...rest} class={[POSITIONER, local.class].filter(Boolean).join(' ')} />
+  return <Ark.Positioner {...rest} class={cn(POSITIONER, local.class)} />
 }
 
 function Content(props: ComponentProps<typeof Ark.Content>) {
   const [local, rest] = splitProps(props, ['class'])
-  return <Ark.Content {...rest} class={[CONTENT, local.class].filter(Boolean).join(' ')} />
+  return <Ark.Content {...rest} class={cn(CONTENT, local.class)} />
 }
 
 function ListContent(props: ComponentProps<typeof Ark.Content>) {
   const [local, rest] = splitProps(props, ['class'])
-  return <Ark.Content {...rest} class={[LIST_CONTENT, local.class].filter(Boolean).join(' ')} />
+  return <Ark.Content {...rest} class={cn(LIST_CONTENT, local.class)} />
 }
 
 export const Popover = {...Ark, Root, Positioner, Content, ListContent}

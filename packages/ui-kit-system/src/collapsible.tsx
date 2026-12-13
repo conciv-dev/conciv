@@ -6,6 +6,7 @@ import {
 } from '@ark-ui/solid/collapsible'
 import * as collapsible from '@zag-js/collapsible'
 import {useMachine, type ChangeDetails} from './agent/use-machine.js'
+import {cn} from './cn.js'
 
 const CONTENT =
   'grid grid-rows-1 data-open:anim-collapse-open data-closed:anim-collapse-closed data-closed:invisible data-closed:[transition:visibility_0s_linear_150ms]'
@@ -35,7 +36,7 @@ function Root(props: RootProps & {readonly getRootNode?: never}) {
 function Content(props: ComponentProps<typeof Ark.Content>) {
   const [local, rest] = splitProps(props, ['class', 'children'])
   return (
-    <Ark.Content {...rest} class={`${CONTENT}  ${local.class ?? ''}`}>
+    <Ark.Content {...rest} class={cn(CONTENT, local.class)}>
       <div class="min-h-0 overflow-hidden">{local.children}</div>
     </Ark.Content>
   )

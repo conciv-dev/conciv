@@ -42,7 +42,7 @@ const ADDRESS_RENAMING = `${ADDRESS_FRAME} bg-secondary outline-focus`
 const RENAME_ROW = 'absolute inset-0 flex items-center min-w-0 text-sm leading-inherit whitespace-nowrap'
 const RENAME_ROOT = 'contents'
 const RENAME_INPUT =
-  'flex-1 min-w-0 h-full bg-transparent border-none p-0 text-sm leading-inherit color-base font-medium focus:outline-none shadow-none focus-visible:shadow-none'
+  'flex-1 min-w-0 h-full bg-transparent border-none p-0 text-sm leading-inherit font-medium focus:outline-none shadow-none focus-visible:shadow-none'
 const RENAME_PATH = 'min-w-0 max-w-1/2 truncate color-faint'
 const EMPTY = 'py-1.5 px-optical-inset text-sm color-faint'
 const FIELD = 'relative flex-1 min-w-0 h-full flex items-center overflow-hidden'
@@ -55,7 +55,7 @@ const SHOWN_TEXT = 'flex items-center min-w-0 overflow-hidden whitespace-nowrap 
 const PATH = 'shrink-0 color-faint'
 const HERE = 'min-w-0 truncate color-base font-medium'
 const SITE = `focus-ring rounded-lg ${TITLEBAR_DOT} shrink-0 aria-expanded:bg-active`
-const INFO = 'p-1.5 w-80 flex flex-col'
+const INFO = 'p-1.5 w-80'
 const INFO_ROW = 'flex items-baseline gap-3 px-2.5 py-2'
 const INFO_STACK = 'flex-1 min-w-0 flex flex-col gap-1'
 const INFO_LINE = 'min-w-0 text-sm color-faint'

@@ -1,6 +1,6 @@
 import {Show, splitProps, type JSX, type Ref} from 'solid-js'
 import ChevronDown from 'lucide-solid/icons/chevron-down'
-import {Collapsible, Tooltip} from '@conciv/ui-kit-system'
+import {cn, Collapsible, Tooltip} from '@conciv/ui-kit-system'
 import {useScrollLock} from '../../behaviors/use-scroll-lock.js'
 
 const ANIMATION_DURATION_MS = 200
@@ -51,7 +51,7 @@ function CardFrame(props: {
   children: JSX.Element
 }): JSX.Element {
   return (
-    <div ref={props.ref} class={`${CARD_BY_VARIANT[props.variant]}  ${props.class ?? ''}`}>
+    <div ref={props.ref} class={cn(CARD_BY_VARIANT[props.variant], props.class)}>
       {props.children}
     </div>
   )

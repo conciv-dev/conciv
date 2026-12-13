@@ -10,6 +10,7 @@ import {INPUT_FRAME} from './input-frame.js'
 import type {ChangeDetails} from './agent/use-machine.js'
 import {CAP_TEXT} from './cap-text.js'
 import {POPUP_IN} from './popup-classes.js'
+import {cn} from './cn.js'
 
 const ROOT = 'min-w-0'
 const CONTROL = `${INPUT_FRAME} w-full min-w-48`
@@ -59,7 +60,7 @@ export function ComboboxSelect(props: ComboboxSelectProps): JSX.Element {
   )
   return (
     <Combobox.Root
-      class={`${ROOT}  ${local.class ?? ''}`}
+      class={cn(ROOT, local.class)}
       collection={collection()}
       value={local.value === undefined ? [] : [local.value]}
       onValueChange={(details, change) => {

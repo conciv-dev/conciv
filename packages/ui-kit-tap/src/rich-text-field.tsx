@@ -5,7 +5,7 @@ import type {EditorView} from '@tiptap/pm/view'
 import {UndoRedo} from '@tiptap/extensions'
 import {EditorState, Selection, TextSelection} from '@tiptap/pm/state'
 import {Slice, type Schema} from '@tiptap/pm/model'
-import {ScrollArea} from '@conciv/ui-kit-system'
+import {cn, ScrollArea} from '@conciv/ui-kit-system'
 import {useEditorAgent} from './machines/editor/editor.agent.js'
 import {createEditorInput} from './editor-input.js'
 import {chipExtension, documentExtensions} from './field-schema.js'
@@ -332,7 +332,7 @@ export function RichTextField(props: {
 
   return (
     <div
-      class={`w-full relative ${props.class ?? ''}`}
+      class={cn('w-full relative', props.class)}
       data-disabled={props.disabled ? '' : undefined}
       aria-disabled={props.disabled ? 'true' : undefined}
     >

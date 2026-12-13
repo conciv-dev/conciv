@@ -1,7 +1,7 @@
 import {createUniqueId, type JSX} from 'solid-js'
 import ChevronLeft from 'lucide-solid/icons/chevron-left'
 import ChevronRight from 'lucide-solid/icons/chevron-right'
-import {buttonClass, Tooltip} from '@conciv/ui-kit-system'
+import {cn, buttonClass, Tooltip} from '@conciv/ui-kit-system'
 import {BranchPicker as BranchPickerPrimitive, useBranch} from '../primitives/branch-picker/branch-picker.js'
 
 const STEP = buttonClass({variant: 'ghost', size: 'icon-xs'})
@@ -13,7 +13,7 @@ export function BranchPicker(props: {class?: string}): JSX.Element {
   return (
     <BranchPickerPrimitive.Root
       hideWhenSingleBranch
-      class={`text-xs color-faint leading-normal inline-flex gap-0.5 items-center ${props.class ?? ''}`}
+      class={cn('text-xs color-faint leading-normal inline-flex gap-0.5 items-center', props.class)}
     >
       <Tooltip.Root ids={{trigger: previousId}} disabled={branch.index <= 0}>
         <Tooltip.Trigger

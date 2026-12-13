@@ -6,7 +6,7 @@ import {Paragraph} from '@tiptap/extension-paragraph'
 import {Text} from '@tiptap/extension-text'
 import {HardBreak} from '@tiptap/extension-hard-break'
 import {Mention} from '@tiptap/extension-mention'
-import {AnchoredListbox, Avatar} from '@conciv/ui-kit-system'
+import {cn, AnchoredListbox, Avatar} from '@conciv/ui-kit-system'
 import {useEditorAgent} from './machines/editor/editor.agent.js'
 import {createEditorInput} from './editor-input.js'
 import {projectDocument} from './lowering.js'
@@ -92,7 +92,7 @@ export function MentionField(props: {
   const editorMachine = useEditorAgent({props: {getEditor: () => editor, onSubmit: () => submit()}})
 
   const placeholderText = () => empty() && props.placeholder
-  const rootClass = () => `w-full relative ${props.class ?? ''}`
+  const rootClass = () => cn('w-full relative', props.class)
   const source = (): RichTextFieldTriggerSource => ({
     label: 'Mention a participant',
     items: (query) => props.items(query),

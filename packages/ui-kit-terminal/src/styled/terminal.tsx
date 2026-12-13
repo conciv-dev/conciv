@@ -2,6 +2,7 @@ import {createMemo, Show, type JSX} from 'solid-js'
 import {button, useMachine} from '@conciv/ui-kit-system/agent'
 import {TerminalPrimitive} from '../primitives/terminal.js'
 import type {TerminalModel} from '../model.js'
+import {cn} from '@conciv/ui-kit-system'
 
 const ROOT = 'relative flex flex-col flex-1 min-h-0'
 const SCREEN_WRAP = 'flex flex-col flex-1 min-h-0 min-w-0 overflow-hidden transition-opacity duration-200 ease-out'
@@ -26,7 +27,7 @@ function BackToChatButton(props: {onBackToChat: () => void}): JSX.Element {
 export function Terminal(props: {model: TerminalModel; onBackToChat?: () => void; class?: string}): JSX.Element {
   const settled = () => props.model.status() === 'exited' || props.model.status() === 'error'
   return (
-    <TerminalPrimitive.Root model={props.model} class={`${ROOT}  ${props.class ?? ''}`}>
+    <TerminalPrimitive.Root model={props.model} class={cn(ROOT, props.class)}>
       <div class="flex flex-1 flex-row min-h-0">
         <div class={SCREEN_WRAP} style={{opacity: settled() ? '0.45' : '1'}}>
           <TerminalPrimitive.Screen class={SCREEN} />

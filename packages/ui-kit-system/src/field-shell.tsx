@@ -4,6 +4,7 @@ import {Fieldset} from '@ark-ui/solid/fieldset'
 import CircleAlert from 'lucide-solid/icons/circle-alert'
 import {useMachine} from './agent/use-machine.js'
 import * as field from './machines/field/field.js'
+import {cn} from './cn.js'
 
 const ROOT = 'flex min-w-0 margin-reset p-0 border-none font-sans'
 const LAYOUT = {
@@ -91,7 +92,7 @@ export function FieldShell(props: FieldShellProps): JSX.Element {
     'children',
   ])
   const layout = () => local.layout ?? 'stack'
-  const rootClass = () => `${ROOT}  ${LAYOUT[layout()]}  ${local.class ?? ''}`
+  const rootClass = () => cn(ROOT, LAYOUT[layout()], local.class)
   const errorBody = (): JSX.Element => (
     <>
       <CircleAlert class={ICON} aria-hidden="true" />

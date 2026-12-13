@@ -10,6 +10,7 @@ import {
 import * as floatingPanel from '@zag-js/floating-panel'
 import {useMachine, type ChangeDetails, type CommitDetails} from './agent/use-machine.js'
 import {nativeFocusPart} from './native-focus.js'
+import {cn} from './cn.js'
 
 const TRIGGER =
   'inline-flex items-center justify-center px-4 py-2 text-sm font-medium color-base rounded-sm border border-base bg-transparent cursor-pointer hover:bg-hover'
@@ -57,47 +58,47 @@ const FocusContent = nativeFocusPart(Ark.Content, 'div')
 
 function Trigger(props: ComponentProps<typeof Ark.Trigger>): JSX.Element {
   const [local, rest] = splitProps(props, ['class'])
-  return <Ark.Trigger {...rest} class={`${TRIGGER}  ${local.class ?? ''}`} />
+  return <Ark.Trigger {...rest} class={cn(TRIGGER, local.class)} />
 }
 
 function Content(props: ComponentProps<typeof Ark.Content>): JSX.Element {
   const [local, rest] = splitProps(props, ['class'])
-  return <FocusContent {...rest} class={`${CONTENT}  ${local.class ?? ''}`} />
+  return <FocusContent {...rest} class={cn(CONTENT, local.class)} />
 }
 
 function Header(props: ComponentProps<typeof Ark.Header>): JSX.Element {
   const [local, rest] = splitProps(props, ['class'])
-  return <Ark.Header {...rest} class={`${HEADER}  ${local.class ?? ''}`} />
+  return <Ark.Header {...rest} class={cn(HEADER, local.class)} />
 }
 
 function Title(props: ComponentProps<typeof Ark.Title>): JSX.Element {
   const [local, rest] = splitProps(props, ['class'])
-  return <Ark.Title {...rest} class={`${TITLE}  ${local.class ?? ''}`} />
+  return <Ark.Title {...rest} class={cn(TITLE, local.class)} />
 }
 
 function Control(props: ComponentProps<typeof Ark.Control>): JSX.Element {
   const [local, rest] = splitProps(props, ['class'])
-  return <Ark.Control {...rest} class={`${CONTROL}  ${local.class ?? ''}`} />
+  return <Ark.Control {...rest} class={cn(CONTROL, local.class)} />
 }
 
 function StageTrigger(props: ComponentProps<typeof Ark.StageTrigger>): JSX.Element {
   const [local, rest] = splitProps(props, ['class'])
-  return <Ark.StageTrigger {...rest} class={`${CONTROL_BUTTON}  ${local.class ?? ''}`} />
+  return <Ark.StageTrigger {...rest} class={cn(CONTROL_BUTTON, local.class)} />
 }
 
 function CloseTrigger(props: ComponentProps<typeof Ark.CloseTrigger>): JSX.Element {
   const [local, rest] = splitProps(props, ['class'])
-  return <Ark.CloseTrigger {...rest} class={`${CONTROL_BUTTON}  ${local.class ?? ''}`} />
+  return <Ark.CloseTrigger {...rest} class={cn(CONTROL_BUTTON, local.class)} />
 }
 
 function Body(props: ComponentProps<typeof Ark.Body>): JSX.Element {
   const [local, rest] = splitProps(props, ['class'])
-  return <Ark.Body {...rest} class={`${BODY}  ${local.class ?? ''}`} />
+  return <Ark.Body {...rest} class={cn(BODY, local.class)} />
 }
 
 function ResizeTrigger(props: ComponentProps<typeof Ark.ResizeTrigger>): JSX.Element {
   const [local, rest] = splitProps(props, ['class'])
-  return <Ark.ResizeTrigger {...rest} class={`${RESIZE_TRIGGER}  ${local.class ?? ''}`} />
+  return <Ark.ResizeTrigger {...rest} class={cn(RESIZE_TRIGGER, local.class)} />
 }
 
 export const FloatingPanel = {

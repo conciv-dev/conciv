@@ -6,6 +6,7 @@ import {nativeFocusPart} from './native-focus.js'
 import {CAP_TEXT, CapText} from './cap-text.js'
 import {LIST_PANEL, LIST_PANEL_GROUP_LABEL, LIST_PANEL_ITEM} from './list-panel.js'
 import {POPUP_IN} from './popup-classes.js'
+import {cn} from './cn.js'
 
 const POSITIONER = 'flex flex-col'
 const CONTENT = `hidden data-open:flex flex-col min-h-0 ${POPUP_IN} ${LIST_PANEL}`
@@ -34,18 +35,18 @@ function Root(props: RootProps & {readonly dir?: never; readonly getRootNode?: n
 
 function Positioner(props: ComponentProps<typeof Ark.Positioner>) {
   const [local, rest] = splitProps(props, ['class'])
-  return <Ark.Positioner {...rest} class={[POSITIONER, local.class].filter(Boolean).join(' ')} />
+  return <Ark.Positioner {...rest} class={cn(POSITIONER, local.class)} />
 }
 
 function Content(props: ComponentProps<typeof Ark.Content>) {
   const [local, rest] = splitProps(props, ['class'])
-  return <Ark.Content {...rest} class={[CONTENT, local.class].filter(Boolean).join(' ')} />
+  return <Ark.Content {...rest} class={cn(CONTENT, local.class)} />
 }
 
 function Item(props: ComponentProps<typeof Ark.Item>) {
   const [local, rest] = splitProps(props, ['class', 'children'])
   return (
-    <Ark.Item {...rest} class={[ITEM, local.class].filter(Boolean).join(' ')}>
+    <Ark.Item {...rest} class={cn(ITEM, local.class)}>
       <CapText>{local.children}</CapText>
     </Ark.Item>
   )
@@ -53,32 +54,32 @@ function Item(props: ComponentProps<typeof Ark.Item>) {
 
 function ItemText(props: ComponentProps<typeof Ark.ItemText>) {
   const [local, rest] = splitProps(props, ['class'])
-  return <Ark.ItemText {...rest} class={[CAP_TEXT, local.class].filter(Boolean).join(' ')} />
+  return <Ark.ItemText {...rest} class={cn(CAP_TEXT, local.class)} />
 }
 
 function RadioItem(props: ComponentProps<typeof Ark.RadioItem>) {
   const [local, rest] = splitProps(props, ['class'])
-  return <Ark.RadioItem {...rest} class={[ITEM, local.class].filter(Boolean).join(' ')} />
+  return <Ark.RadioItem {...rest} class={cn(ITEM, local.class)} />
 }
 
 function CheckboxItem(props: ComponentProps<typeof Ark.CheckboxItem>) {
   const [local, rest] = splitProps(props, ['class'])
-  return <Ark.CheckboxItem {...rest} class={[ITEM, local.class].filter(Boolean).join(' ')} />
+  return <Ark.CheckboxItem {...rest} class={cn(ITEM, local.class)} />
 }
 
 function ItemIndicator(props: ComponentProps<typeof Ark.ItemIndicator>) {
   const [local, rest] = splitProps(props, ['class'])
-  return <Ark.ItemIndicator {...rest} class={[ITEM_INDICATOR, local.class].filter(Boolean).join(' ')} />
+  return <Ark.ItemIndicator {...rest} class={cn(ITEM_INDICATOR, local.class)} />
 }
 
 function ItemGroupLabel(props: ComponentProps<typeof Ark.ItemGroupLabel>) {
   const [local, rest] = splitProps(props, ['class'])
-  return <Ark.ItemGroupLabel {...rest} class={[ITEM_GROUP_LABEL, local.class].filter(Boolean).join(' ')} />
+  return <Ark.ItemGroupLabel {...rest} class={cn(ITEM_GROUP_LABEL, local.class)} />
 }
 
 function Separator(props: ComponentProps<typeof Ark.Separator>) {
   const [local, rest] = splitProps(props, ['class'])
-  return <Ark.Separator {...rest} class={[SEPARATOR, local.class].filter(Boolean).join(' ')} />
+  return <Ark.Separator {...rest} class={cn(SEPARATOR, local.class)} />
 }
 
 export const Menu = {

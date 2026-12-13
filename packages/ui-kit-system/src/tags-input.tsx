@@ -8,6 +8,7 @@ import X from 'lucide-solid/icons/x'
 import {INPUT_FRAME} from './input-frame.js'
 import {Button} from './button.js'
 import {Tooltip} from './tooltip.js'
+import {cn} from './cn.js'
 
 const Input = nativeFocusPart(Ark.Input, 'input')
 const ItemInput = nativeFocusPart(Ark.ItemInput, 'input')
@@ -74,11 +75,7 @@ export function TagsInput(props: TagsInputProps): JSX.Element {
   })
   const api = createMemo(() => tagsInput.connect(service, service.normalize))
   return (
-    <Ark.RootProvider
-      value={api}
-      class={`min-w-0 ${local.class ?? ''}`}
-      aria-disabled={disabled() ? 'true' : undefined}
-    >
+    <Ark.RootProvider value={api} class={cn('min-w-0', local.class)} aria-disabled={disabled() ? 'true' : undefined}>
       <Ark.Control class={CONTROL}>
         <For each={local.value}>
           {(tag, index) => (

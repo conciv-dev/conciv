@@ -6,6 +6,7 @@ import {JsonTreeView, useJsonTreeView} from '@ark-ui/solid/json-tree-view'
 import {createVirtualizer} from '@tanstack/solid-virtual'
 import {getAccessibleDescription, jsonNodeToElement, keyPathToKey} from '@zag-js/json-tree-utils'
 import type {JsonNode, JsonNodeHastElement, JsonNodePreviewOptions} from '@zag-js/json-tree-utils'
+import {cn} from './cn.js'
 
 const TreeItem = nativeFocusPart(TreeView.Item, 'div')
 const TreeBranchControl = nativeFocusPart(TreeView.BranchControl, 'div')
@@ -148,7 +149,7 @@ export function VirtualJsonTree(props: VirtualJsonTreeProps): JSX.Element {
         ref={(element: HTMLDivElement) => {
           scrollBox = element
         }}
-        class={`${TREE}  ${local.class ?? ''}`}
+        class={cn(TREE, local.class)}
         data-agent-hidden=""
       >
         <div role="presentation" style={{position: 'relative', 'min-block-size': `${virtualizer.getTotalSize()}px`}}>

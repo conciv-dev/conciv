@@ -7,6 +7,7 @@ import {nativeFocusPart} from './native-focus.js'
 import Check from 'lucide-solid/icons/check'
 import {INPUT_FRAME} from './input-frame.js'
 import {POPUP_IN} from './popup-classes.js'
+import {cn} from './cn.js'
 
 const Trigger = nativeFocusPart(Ark.Trigger, 'button')
 const AreaThumb = nativeFocusPart(Ark.AreaThumb, 'div')
@@ -97,7 +98,7 @@ export function ColorPicker(props: ColorPickerProps): JSX.Element {
   })
   const api = createMemo(() => colorPicker.connect(service, service.normalize))
   return (
-    <Ark.RootProvider value={api} class={`${ROOT}  ${local.class ?? ''}`}>
+    <Ark.RootProvider value={api} class={cn(ROOT, local.class)}>
       <Ark.Control class={CONTROL}>
         <Trigger class={TRIGGER}>
           <Ark.ValueSwatch class={VALUE_SWATCH} />

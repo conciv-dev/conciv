@@ -1,6 +1,6 @@
 import {splitProps, type JSX} from 'solid-js'
 import {cva} from 'class-variance-authority'
-import {Button} from '@conciv/ui-kit-system'
+import {cn, Button} from '@conciv/ui-kit-system'
 import {FOCUS} from '../../styled/classes.js'
 
 const actionButton = cva(
@@ -19,7 +19,7 @@ const actionButton = cva(
 
 export function ActionRow(props: {children: JSX.Element; class?: string}): JSX.Element {
   const [local] = splitProps(props, ['children', 'class'])
-  return <div class={`flex flex-wrap gap-2 items-center ${local.class ?? ''}`}>{local.children}</div>
+  return <div class={cn('flex flex-wrap gap-2 items-center', local.class)}>{local.children}</div>
 }
 
 export function ActionButton(
@@ -30,7 +30,7 @@ export function ActionButton(
     <Button
       variant={local.intent === 'allow' ? 'solid' : 'outline'}
       size="none"
-      class={`${actionButton({intent: local.intent ?? 'neutral'})}  ${local.class ?? ''}`}
+      class={cn(actionButton({intent: local.intent ?? 'neutral'}), local.class)}
       {...rest}
     />
   )
