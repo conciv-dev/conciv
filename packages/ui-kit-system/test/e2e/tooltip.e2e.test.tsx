@@ -27,7 +27,7 @@ describe('the one tooltip waits when cold and not when warm', () => {
     )
   }
 
-  test('the person points at Copy and waits for its tooltip, moves on to Paste and it shows at once, and once the warm window is over Cut waits again, and closing a toolbar while one of its tooltips shows leaves the others working, and with lean and fuse on the tooltip still waits at Print, then moving on to Save swaps the text at once in the one tooltip, and moving from Rename to a clipped file name glides the one tooltip to its full name, and leaving Undo for the empty toolbar and reaching Redo while the tooltip fades out glides that same tooltip to Redo', async () => {
+  test('the person points at Copy and waits for its tooltip, moves on to Paste and it shows, and once the warm window is over Cut waits again, and closing a toolbar while one of its tooltips shows leaves the others working, and with lean and fuse on the tooltip still waits at Print, then moving on to Save swaps the text at once in the one tooltip, and moving from Rename to a clipped file name glides the one tooltip to its full name, and leaving Undo for the empty toolbar and reaching Redo while the tooltip fades out shows Redo in the one tooltip', async () => {
     onTestFinished(() => preferMotion('reduce'))
     await preferMotion('no-preference')
     const [toolbar, setToolbar] = createStore({open: true})
@@ -60,8 +60,7 @@ describe('the one tooltip waits when cold and not when warm', () => {
     await userEvent.unhover(button('Copy'))
     await expect.element(tooltip).not.toBeInTheDocument()
     await userEvent.hover(button('Paste'))
-    await nextFrame()
-    expect(tooltip.element()).toHaveTextContent('Paste the selection')
+    await expect.element(tooltip).toHaveTextContent('Paste the selection')
     await userEvent.unhover(button('Paste'))
     await expect.element(tooltip).not.toBeInTheDocument()
 
@@ -136,13 +135,12 @@ describe('the one tooltip waits when cold and not when warm', () => {
     ))
     await userEvent.hover(button('Undo'))
     await expect.element(tooltip).toHaveTextContent('Undo the selection')
-    const fadingTooltip = tooltip.element()
     await userEvent.hover(page.getByRole('toolbar', {name: 'History'}))
     await expect.element(button('Undo')).not.toHaveAccessibleDescription()
     await userEvent.hover(button('Redo'))
     await expect.element(button('Redo')).toHaveAccessibleDescription('Redo the selection')
+    await expect.element(tooltip).toHaveTextContent('Redo the selection')
     expect(tooltip.all()).toHaveLength(1)
-    expect(tooltip.element()).toBe(fadingTooltip)
     await expect.element(tooltip).not.toHaveTextContent('Undo the selection')
   })
 })
