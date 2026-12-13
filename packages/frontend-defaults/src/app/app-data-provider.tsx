@@ -9,6 +9,6 @@ export const {use: useAppData, provider: AppDataProvider} = createSimpleContext(
   gate: false,
   init: () => {
     const {client, engine, locked} = useEngine()
-    return makeAppData(client, useQueryClient(), useDrafts().store, locked, () => engine()?.apiBase ?? '')
+    return makeAppData(client, useQueryClient(), useDrafts().store, locked, engine)
   },
 })

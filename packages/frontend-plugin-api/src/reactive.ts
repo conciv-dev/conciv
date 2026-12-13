@@ -13,7 +13,7 @@ import {
 } from 'solid-js'
 import {Exit, Layer, ManagedRuntime, Scope} from 'effect'
 import type {Live} from './core.js'
-import {isLiveAccessor, LifetimeContext, WidgetLogContext} from './internal.js'
+import {isLiveAccessor, LifetimeContext, useLog, WidgetLogContext} from './internal.js'
 import {usePlugin} from './solid.js'
 
 type Falsy = undefined | null | false
@@ -104,6 +104,7 @@ export function createVisitState<T>(initial: T) {
 
 function keyed(read: KeyedSource, callbacks: KeyedCallbacks) {
   const active = activeRun(read, callbacks)
+  const log = useLog()
 
   createRenderEffect(
     on(active, (current) => {
@@ -116,7 +117,11 @@ function keyed(read: KeyedSource, callbacks: KeyedCallbacks) {
 
       onCleanup(() => {
         lifetime.ended = true
-        scope.dispose()
+        try {
+          scope.dispose()
+        } catch (error) {
+          log.error({message: 'a keyed run failed to clean up', action: 'plugin', error})
+        }
       })
 
       if (scope.owner) scope.owner.context = {...scope.owner.context, [LifetimeContext.id]: lifetime}

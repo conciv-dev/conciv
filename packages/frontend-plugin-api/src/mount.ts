@@ -1,6 +1,7 @@
 import {createMemo, observable, onCleanup, onMount, type JSX} from 'solid-js'
 import type {Cleanup} from './core.js'
 import {widgetPluginErrors} from '@conciv/errors'
+import {useLog} from './internal.js'
 
 /**
  * A contribution's props as a mount reads them. `current()` returns the props as they are now, the same object until a
@@ -56,7 +57,17 @@ export function mountRender<P extends object>(mount: Mount<P>): (props: P) => JS
       const subscription = changes.subscribe(() => listener())
       return () => subscription.unsubscribe()
     }
-    onMount(() => onCleanup(mount(element, {current, subscribe})))
+    const log = useLog()
+    onMount(() => {
+      const unmount = mount(element, {current, subscribe})
+      onCleanup(() => {
+        try {
+          unmount()
+        } catch (error) {
+          log.error({message: 'a plugin mount failed to clean up', action: 'plugin', error})
+        }
+      })
+    })
     return element
   }
 }

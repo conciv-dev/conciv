@@ -1,11 +1,13 @@
-import {createMemo, on, onCleanup, type Accessor} from 'solid-js'
+import {onCleanup, type Accessor} from 'solid-js'
+import {createKeyed} from '@conciv/frontend-plugin-api'
 import {useQuery, type ConcivClient, type QueryUtils} from '@conciv/client'
 import type {Log} from 'evlog'
+import type {ConnectedEngine} from '../app/platform.js'
 
 type EngineSessionsInput = {
   readonly client: ConcivClient
   readonly utils: QueryUtils
-  readonly server: Accessor<string>
+  readonly engine: Accessor<ConnectedEngine | undefined>
   readonly forget: (sessionId: string) => void
   readonly refreshSearch: () => void
   readonly log: Log
@@ -14,6 +16,7 @@ type EngineSessionsInput = {
 async function forgetDeleted(input: EngineSessionsInput, signal: AbortSignal): Promise<void> {
   try {
     for await (const event of input.client.event.subscribe({signal})) {
+      if (signal.aborted) return
       if (event.type === 'session.deleted') input.forget(event.data.sessionID)
     }
   } catch (error) {
@@ -21,27 +24,35 @@ async function forgetDeleted(input: EngineSessionsInput, signal: AbortSignal): P
   }
 }
 
-function followIndexChanges(input: EngineSessionsInput) {
-  const changes = useQuery(() => ({...input.utils.sessions.changes.liveOptions(), enabled: input.server() !== ''}))
-  return createMemo(
-    on(
-      () => changes.data?.version,
-      (version, previous) => {
-        if (previous !== undefined && version !== undefined && version !== previous) input.refreshSearch()
-      },
-    ),
+function followIndexChanges(input: EngineSessionsInput): void {
+  const changes = useQuery(() => ({
+    ...input.utils.sessions.changes.liveOptions(),
+    enabled: input.engine() !== undefined,
+    networkMode: 'always',
+    retry: false,
+  }))
+  createKeyed(
+    () => changes.error,
+    (error) => input.log.error({message: 'stopped following the session search index', action: 'sessions', error}),
   )
+  createKeyed(input.engine, () => {
+    const baseline = {pending: true}
+    createKeyed(
+      () => changes.data?.version,
+      () => {
+        if (baseline.pending) baseline.pending = false
+        else input.refreshSearch()
+      },
+    )
+  })
 }
 
-function followDeletions(input: EngineSessionsInput) {
-  return createMemo(
-    on(input.server, (server) => {
-      if (server === '') return
-      const subscription = new AbortController()
-      onCleanup(() => subscription.abort())
-      void forgetDeleted(input, subscription.signal)
-    }),
-  )
+function followDeletions(input: EngineSessionsInput): void {
+  createKeyed(input.engine, () => {
+    const subscription = new AbortController()
+    onCleanup(() => subscription.abort())
+    void forgetDeleted(input, subscription.signal)
+  })
 }
 
 export function followEngineSessions(input: EngineSessionsInput): void {

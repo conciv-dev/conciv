@@ -34,7 +34,11 @@ function watchHistoryTrust(trust: EngineConnection['trust']) {
 function navigationHistory(): Navigation {
   const platform = usePlatform()
   const navigation = platform.navigation
-  if (navigation === 'browser') return {history: createBrowserHistory(), settled: Promise.resolve()}
+  if (navigation === 'browser') {
+    const history = createBrowserHistory()
+    onCleanup(() => history.destroy())
+    return {history, settled: Promise.resolve()}
+  }
   if (typeof navigation === 'object') return {history: navigation.history, settled: Promise.resolve()}
   const {tab, persist} = useBrowserTab()
   const connection = untrack(useEngine().engine)?.connection

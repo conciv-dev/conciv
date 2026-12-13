@@ -1,4 +1,4 @@
-import {onCleanup} from 'solid-js'
+import {onCleanup, type Accessor} from 'solid-js'
 import {useLog} from '@conciv/frontend-plugin-api/host'
 import type {Log} from 'evlog'
 import {z} from 'zod'
@@ -16,6 +16,7 @@ import {Conciv, type ConcivClient} from '@conciv/client'
 import type {DraftStore} from '../runtime/persistence/drafts.js'
 import {dropLeavingCopies} from '../runtime/persistence/leaving-copy.js'
 import {followEngineSessions} from './forget-deleted-sessions.js'
+import type {ConnectedEngine} from '../app/platform.js'
 import {DraftRowSchema, SessionMetaSchema, type DraftRow, type SessionMeta} from '@conciv/protocol'
 import type {EngineClient} from '@conciv/client'
 
@@ -104,9 +105,10 @@ export function makeAppData(
   queryClient: QueryClient,
   drafts: DraftStore | null,
   lockedOut: () => boolean,
-  server: () => string,
+  engine: Accessor<ConnectedEngine | undefined>,
 ): AppData {
   const log = useLog()
+  const server = (): string => engine()?.apiBase ?? ''
   const utils = makeQueryUtils(rpc)
   const client = Conciv.make(rpc, {server})
   const listKeys = [utils.sessions.list.key(), utils.sessions.search.key()]
@@ -276,7 +278,7 @@ export function makeAppData(
   followEngineSessions({
     client,
     utils,
-    server,
+    engine,
     log,
     forget: forgetDeletedSession,
     refreshSearch: () => void queryClient.invalidateQueries({queryKey: utils.sessions.search.key()}),

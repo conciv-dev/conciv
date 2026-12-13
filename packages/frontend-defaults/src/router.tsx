@@ -3,7 +3,7 @@ import {useLog} from '@conciv/frontend-plugin-api/host'
 import {createLocalPersistence, type LocalPersistence} from '@internal/frontend-app-api/persistence/storage'
 import {once, uniq} from 'es-toolkit'
 import {z} from 'zod'
-import type {IconName} from '@conciv/frontend-plugin-api'
+import {createKeyed, type IconName} from '@conciv/frontend-plugin-api'
 import {useQueryClient, type QueryClient} from '@conciv/client'
 import {MIN_DELAY} from '@conciv/types/min-delay'
 import {onCleanup, untrack, type JSX, createMemo, onMount} from 'solid-js'
@@ -103,8 +103,7 @@ export type ConcivRouterConfig = {
 
 type TrustHandlers = {rerunRefused: () => void; trusted: () => void; revoked: () => void}
 
-function watchTrust(trust: EngineTrust | undefined, handlers: TrustHandlers): void {
-  if (trust === undefined) return
+function watchTrust(trust: EngineTrust, handlers: TrustHandlers): void {
   untrack(() => {
     if (trust.isTrusted()) handlers.trusted()
     if (engineLock(trust.status()) === 'revoked') handlers.revoked()
@@ -119,8 +118,8 @@ function watchTrust(trust: EngineTrust | undefined, handlers: TrustHandlers): vo
   )
 }
 
-function watchEngineTrust(trust: () => EngineTrust | undefined, handlers: TrustHandlers) {
-  return createMemo(() => watchTrust(trust(), handlers))
+function watchEngineTrust(trust: () => EngineTrust | undefined, handlers: TrustHandlers): void {
+  createKeyed(trust, (current) => watchTrust(current, handlers))
 }
 
 function createPluginPanels(): ConcivRouterContext['pluginPanels'] {
