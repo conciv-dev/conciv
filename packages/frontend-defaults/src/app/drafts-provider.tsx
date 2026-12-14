@@ -12,7 +12,14 @@ import {useEngine} from './engine-provider.js'
 import {usePlatform} from './platform.js'
 import {useSessions} from './sessions-provider.js'
 import {isEmptyDraft, withMoved} from './draft-edits.js'
-import {createSessionDraft, emptyDraft, type DraftQueue, type OpenedDraft, type SessionDraft} from './session-draft.js'
+import {
+  createSessionDraft,
+  sameDraft,
+  emptyDraft,
+  type DraftQueue,
+  type OpenedDraft,
+  type SessionDraft,
+} from './session-draft.js'
 import {createSimpleContext} from './simple-context.js'
 import {quickSearchSchema} from '../lib/quick-search-schemas.js'
 
@@ -57,18 +64,19 @@ export const {use: useDrafts, provider: DraftsProvider} = createSimpleContext({
     const queues = new Map<string, DraftQueue>()
     const open = new Map<string, OpenDraft>()
     const order = {generation: 0, closed: false, cleared: Promise.resolve()}
-    const enqueue = (queue: DraftQueue, step: () => Promise<void>): Promise<void> => {
+    const enqueue = (queue: DraftQueue, step: (stale: () => boolean) => Promise<void>): Promise<void> => {
       if (order.closed) return Promise.resolve()
       const asked = order.generation
+      const stale = () => asked !== order.generation
       queue.tail = queue.tail
-        .then(() => (asked === order.generation ? step() : undefined))
+        .then(() => (stale() ? undefined : step(stale)))
         .catch((error: unknown) => log.error({message: 'a draft step failed', action: 'drafts', error}))
       return queue.tail
     }
     const readQueue = (sessionId: string): DraftQueue => {
       const held = queues.get(sessionId)
       if (held) return held
-      const queue: DraftQueue = {tail: order.cleared, pushed: undefined, held: false}
+      const queue: DraftQueue = {tail: order.cleared, pushed: undefined, held: false, stamp: 0}
       queues.set(sessionId, queue)
       return queue
     }
@@ -89,7 +97,8 @@ export const {use: useDrafts, provider: DraftsProvider} = createSimpleContext({
     const openEntry = (sessionId: string): OpenDraft => {
       const entry = open.get(sessionId) ?? openDraft(sessionId)
       open.delete(sessionId)
-      open.set(sessionId, entry)
+      if (order.closed) entry.dispose()
+      else open.set(sessionId, entry)
       return entry
     }
     const of = (sessionId: string): SessionDraft => {
@@ -105,15 +114,14 @@ export const {use: useDrafts, provider: DraftsProvider} = createSimpleContext({
       return entry.state
     }
     const move = async (from: string, to: string): Promise<boolean> => {
-      const source = openEntry(from).state
+      const source = openEntry(from)
       const moved = {draft: emptyDraft()}
       await enqueue(readQueue(from), async () => {
-        moved.draft = {...unwrap(source.value())}
+        moved.draft = {...unwrap(source.state.value())}
       })
       if (isEmptyDraft(moved.draft)) return true
       if (!(await openEntry(to).keep((draft) => withMoved(draft, moved.draft)))) return false
-      source.set(emptyDraft())
-      return true
+      return source.keep((current) => (sameDraft(current, moved.draft) ? emptyDraft() : current))
     }
     onCleanup(() => {
       order.closed = true
@@ -145,12 +153,14 @@ export const {use: useDrafts, provider: DraftsProvider} = createSimpleContext({
       })
       onCleanup(stop)
     })
-    const keepsDraft = (sessionId: string): boolean =>
-      queues.has(sessionId) || shown().includes(sessionId) || order.closed
+    const keepsDraft = (sessionId: string): boolean => open.has(sessionId) || shown().includes(sessionId)
     const forgetGoneDraft = async (sessionId: string, drafts: DraftStore): Promise<void> => {
-      if (keepsDraft(sessionId) || !(await sessionGone(sessionId)) || keepsDraft(sessionId)) return
-      await drafts.removeItem(sessionId).catch((error: unknown) => {
-        log.error({message: 'could not remove the local draft of a gone session', action: 'drafts', sessionId, error})
+      if (keepsDraft(sessionId) || !(await sessionGone(sessionId))) return
+      await enqueue(readQueue(sessionId), async () => {
+        if (keepsDraft(sessionId)) return
+        await drafts.removeItem(sessionId).catch((error: unknown) => {
+          log.error({message: 'could not remove the local draft of a gone session', action: 'drafts', sessionId, error})
+        })
       })
     }
     const forgetGoneDrafts = async (): Promise<void> => {

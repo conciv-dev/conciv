@@ -22,9 +22,9 @@ function leavingKey(name: string): string {
   return `${LEAVING_COPY_PREFIX}${name}`
 }
 
-export function keepLeavingCopy(name: string, draft: unknown, log: Log): void {
+export function keepLeavingCopy(name: string, copy: LeavingCopy<unknown>, log: Log): void {
   try {
-    readSessionStorage()?.setItem(leavingKey(name), JSON.stringify({stamp: Date.now(), draft}))
+    readSessionStorage()?.setItem(leavingKey(name), JSON.stringify(copy))
   } catch (error) {
     log.error({message: 'could not keep the leaving copy of a draft', action: 'persistence', name, error})
   }

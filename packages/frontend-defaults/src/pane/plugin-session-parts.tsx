@@ -6,6 +6,7 @@ import {usePluginAttachment} from '../runtime/plugin/attachment'
 import {usePluginHost} from '@internal/frontend-app-api/plugin/host'
 import {PluginLinks, PluginSlot} from '@internal/frontend-app-api/plugin/render'
 import {PluginComposerPills} from './plugin-composer-pills'
+import type {ComposerInputHandle} from './composer-input-adapter'
 
 type PaneSession = ReturnType<typeof createPaneSession>
 
@@ -105,11 +106,12 @@ export function SessionLinks(props: ParentProps<{pane: PaneSession}>) {
   return <PluginLinks session={props.pane.view()}>{props.children}</PluginLinks>
 }
 
-export function SessionComposerBinding(props: {pane: PaneSession; focus: () => void}) {
+export function SessionComposerBinding(props: {pane: PaneSession; input: () => ComposerInputHandle | undefined}) {
   return (
     <Show when={props.pane.binder()} keyed>
       {(binder) => {
-        onCleanup(binder.bind({prompt: {quotable: () => false, focus: props.focus, focused: () => false}}))
+        const focus = () => props.input()?.focus()
+        onCleanup(binder.bind({prompt: {quotable: () => false, focus, focused: () => false}, input: props.input}))
 
         return null
       }}

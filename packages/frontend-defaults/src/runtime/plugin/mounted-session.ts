@@ -83,6 +83,12 @@ export function createMountedSession(session: {readonly id: Accessor<string>}) {
   const [binding, setBinding] = createSignal<BoundComposer>()
   const draft = createMemo(() => drafts.of(session.id()))
 
+  const shownInput = () =>
+    untrack(() => {
+      const bound = binding()
+      return bound?.sessionId === session.id() ? bound.binding.input() : undefined
+    })
+
   const write = (change: (target: ComposerTarget) => void) => {
     drafts.of(untrack(session.id)).set((current) => withComposerChange(current, change))
   }
@@ -92,7 +98,10 @@ export function createMountedSession(session: {readonly id: Accessor<string>}) {
     insert(text) {
       const value = text.replace(/\r\n?/g, '\n')
 
-      if (value) write((draft) => draft.insert(value))
+      if (!value) return
+      const input = shownInput()
+      if (input) return input.insert(value)
+      write((draft) => draft.insert(value))
     },
     setText: (value) => write((draft) => draft.setText(value.replace(/\r\n?/g, '\n'))),
     model: () => undefined,

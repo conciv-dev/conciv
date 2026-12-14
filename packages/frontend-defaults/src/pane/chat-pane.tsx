@@ -645,7 +645,7 @@ function OpenedChatPane(props: {opened: OpenedChat; sessionId: string; viewTab?:
                       menuBoundary={() => paneBody}
                       prompt={<SessionModelPrompt sessionId={sessionId} menu={modelMenu} running={narrating()} />}
                     >
-                      <SessionComposerBinding pane={pluginSession} focus={() => inputHandle()?.focus()} />
+                      <SessionComposerBinding pane={pluginSession} input={inputHandle} />
                       <Suspense fallback={<ComposerActionsPending />}>
                         <ComposerActions
                           compacting={compacting()}

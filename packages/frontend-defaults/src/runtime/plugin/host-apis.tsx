@@ -115,6 +115,7 @@ type Attached = {
 
 export type ComposerBinding = {
   readonly prompt: {readonly quotable: Accessor<boolean>; readonly focus: () => void; readonly focused: () => boolean}
+  readonly input: () => {readonly insert: (text: string) => void} | undefined
 }
 
 type ComposerBinder = {

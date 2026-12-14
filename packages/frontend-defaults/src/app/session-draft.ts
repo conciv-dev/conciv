@@ -1,6 +1,6 @@
 import type {Log} from 'evlog'
 import {z} from 'zod'
-import {isEqual} from 'es-toolkit'
+import {attempt, isEqual} from 'es-toolkit'
 import type {Accessor} from 'solid-js'
 import {createStore, unwrap} from 'solid-js/store'
 import {makeEventListener} from '@solid-primitives/event-listener'
@@ -35,7 +35,7 @@ export type SessionDraft = {
   retry: () => void
 }
 
-export type DraftQueue = {tail: Promise<void>; pushed: RowContent | undefined; held: boolean}
+export type DraftQueue = {tail: Promise<void>; pushed: string | undefined; held: boolean; stamp: number}
 
 type DraftQueueDeps = {
   store: DraftStore | null
@@ -44,7 +44,7 @@ type DraftQueueDeps = {
   locked: Accessor<boolean>
   deleted: (sessionId: string) => boolean
   log: Log
-  enqueue: (queue: DraftQueue, step: () => Promise<void>) => Promise<void>
+  enqueue: (queue: DraftQueue, step: (stale: () => boolean) => Promise<void>) => Promise<void>
 }
 
 export type OpenedDraft = {
@@ -81,7 +81,8 @@ type LocalDraft = z.infer<typeof LocalDraftSchema>
 
 function parseLocalDraft(raw: string | null, log: Log): LocalDraft | null {
   if (raw === null) return null
-  const parsed = LocalDraftSchema.safeParse(JSON.parse(raw))
+  const [, json] = attempt((): unknown => JSON.parse(raw))
+  const parsed = LocalDraftSchema.safeParse(json)
   if (parsed.success) return parsed.data
   log.error({message: 'the local draft is not a draft, read as absent', action: 'drafts', error: parsed.error})
   return null
@@ -181,18 +182,9 @@ function localAttachment(attachment: AttachmentState): LocalAttachment {
 
 type RowContent = Omit<DraftRow, 'sessionId' | 'updatedAt'>
 
-function sameRowContent(content: RowContent, other: RowContent | undefined): boolean {
-  if (!other) return false
-  return (
-    other.text === content.text &&
-    other.selectionStart === content.selectionStart &&
-    other.selectionEnd === content.selectionEnd &&
-    isEqual(other.items, content.items) &&
-    isEqual(
-      other.attachments.map((attachment) => attachment.id),
-      content.attachments.map((attachment) => attachment.id),
-    )
-  )
+function pushedKey(content: RowContent): string {
+  const {text, selectionStart, selectionEnd, items, attachments} = content
+  return JSON.stringify([text, selectionStart, selectionEnd, items, attachments.map((attachment) => attachment.id)])
 }
 
 const ClaimsNoteSchema = z.object({type: z.literal('note')})
@@ -209,7 +201,7 @@ function durableItems(items: readonly DraftItem[]): DraftItem[] {
   })
 }
 
-function sameDraft(draft: Draft, other: Draft): boolean {
+export function sameDraft(draft: Draft, other: Draft): boolean {
   return (
     draft.draft === other.draft &&
     draft.quote === other.quote &&
@@ -244,7 +236,7 @@ function localDocument(draft: Draft, writtenAt: number): LocalDraft {
   }
 }
 
-function rowAttachment(attachment: DraftRow['attachments'][number]): AttachmentState[] {
+function rowAttachment(attachment: DraftRow['attachments'][number], log: Log): AttachmentState[] {
   try {
     const bytes = Uint8Array.from(atob(attachment.data), (character) => character.charCodeAt(0))
     return [
@@ -257,15 +249,21 @@ function rowAttachment(attachment: DraftRow['attachments'][number]): AttachmentS
         status: {type: 'requires-action', reason: 'composer-send'},
       },
     ]
-  } catch {
+  } catch (error) {
+    log.error({
+      message: 'the saved draft has an attachment that is not base64, dropped',
+      action: 'drafts',
+      name: attachment.name,
+      error,
+    })
     return []
   }
 }
 
-function rowDraft(row: DraftRow): Draft {
+function rowDraft(row: DraftRow, log: Log): Draft {
   return {
     draft: row.text,
-    attachments: row.attachments.flatMap(rowAttachment),
+    attachments: row.attachments.flatMap((attachment) => rowAttachment(attachment, log)),
     quote: null,
     items: durableItems(row.items),
     selection: clampSelection({start: row.selectionStart, end: row.selectionEnd}, row.text),
@@ -323,8 +321,9 @@ async function loadDraft(input: {sessionId: string; queue: DraftQueue; deps: Dra
   queue.held = row === ENGINE_READ_FAILED ? queue.held || !local : false
   if (local) return local
   if (row === ENGINE_READ_FAILED || row === null) return {draft: emptyDraft(), save: false}
-  queue.pushed = rowContent(rowDraft(row), row.attachments)
-  return {draft: rowDraft(row), save: deps.store !== null}
+  const draft = rowDraft(row, deps.log)
+  queue.pushed = pushedKey(rowContent(draft, row.attachments))
+  return {draft, save: deps.store !== null}
 }
 
 function refusedByEngine(error: unknown): boolean {
@@ -341,9 +340,11 @@ export function createSessionDraft(input: {sessionId: string; queue: DraftQueue;
   })
   const edits = {asked: false, changed: 0, landed: 0, resets: 0}
   const snapshot = (): Draft => ({...unwrap(view).draft})
-  const step = (run: () => Promise<void>) => deps.enqueue(queue, run)
-  const writeLocal = async (draft: Draft, drafts: DraftStore): Promise<boolean> => {
-    const attachments = await Promise.all(draft.attachments.map((attachment) => keepImage(drafts, attachment)))
+  const step = (run: (stale: () => boolean) => Promise<void>) => deps.enqueue(queue, run)
+  const nextStamp = (): number => (queue.stamp = Math.max(Date.now(), queue.stamp + 1))
+  const writeLocal = async (draft: Draft, writtenAt: number): Promise<boolean> => {
+    if (!store) return false
+    const attachments = await Promise.all(draft.attachments.map((attachment) => keepImage(store, attachment)))
     const kept = new Map(attachments.filter((attachment) => attachment.blob).map((held) => [held.id, held.blob]))
     setView('draft', 'attachments', (current) =>
       current.map((held) => {
@@ -351,8 +352,8 @@ export function createSessionDraft(input: {sessionId: string; queue: DraftQueue;
         return blob ? {...held, blob} : held
       }),
     )
-    const writtenAt = Date.now()
-    return drafts.setDocument(sessionId, localDocument({...draft, attachments}, writtenAt)).then(
+    const lost = attachments.some(({file, blob}) => file && !blob && file.size <= MAX_INLINE_BYTES)
+    const written = await store.setDocument(sessionId, localDocument({...draft, attachments}, writtenAt)).then(
       () => {
         settleLeavingCopy(sessionId, writtenAt, log)
         return true
@@ -362,19 +363,21 @@ export function createSessionDraft(input: {sessionId: string; queue: DraftQueue;
         return false
       },
     )
+    return written && !lost
   }
-  const push = async (draft: Draft): Promise<boolean> => {
+  const push = async (draft: Draft, stale: () => boolean): Promise<boolean> => {
     if (queue.held) return false
-    if (locked() || deps.deleted(sessionId)) return true
+    if (locked()) return true
     const content = rowContent(
       draft,
       await encodeAttachments(draft.attachments.filter((attachment) => attachment.file)),
     )
-    if (sameRowContent(content, queue.pushed)) return true
+    const key = pushedKey(content)
+    if (stale() || deps.deleted(sessionId) || key === queue.pushed) return true
     const row = {...content, sessionId, updatedAt: Date.now()}
     return answeredWithin(deps.callDeadlineMs, (signal) => deps.rpc.drafts.set(row, {signal})).then(
       () => {
-        queue.pushed = content
+        queue.pushed = key
         return true
       },
       (error: unknown) => {
@@ -385,21 +388,21 @@ export function createSessionDraft(input: {sessionId: string; queue: DraftQueue;
       },
     )
   }
-  const save = async (): Promise<boolean> => {
+  const save = async (stale: () => boolean): Promise<boolean> => {
     edits.asked = false
     if (locked()) return false
     const changed = edits.changed
     const draft = snapshot()
-    const landed = store ? await writeLocal(draft, store) : false
+    const landed = await writeLocal(draft, nextStamp())
     if (landed) edits.landed = changed
-    const pushed = landed || !store ? await push(draft) : false
+    const pushed = landed || !store ? await push(draft, stale) : false
     setView('status', pushed ? 'saved' : landed ? 'local-only' : 'failed')
     return store ? landed : pushed
   }
   const askSave = (): void => {
     if (edits.asked) return
     edits.asked = true
-    void step(async () => void (await save()))
+    void step(async (stale) => void (await save(stale)))
   }
   const change = (next: Draft): boolean => {
     if (sameDraft(snapshot(), next)) return false
@@ -407,22 +410,28 @@ export function createSessionDraft(input: {sessionId: string; queue: DraftQueue;
     edits.changed += 1
     return true
   }
-  const update = (apply: DraftUpdate): void => {
-    if (!locked() && change(apply(snapshot()))) askSave()
+  const keep = async (apply: DraftUpdate): Promise<boolean> => {
+    const kept = {landed: false}
+    await step(async (stale) => {
+      if (locked()) return
+      change(apply(snapshot()))
+      kept.landed = await save(stale)
+    })
+    return kept.landed
   }
-  void step(async () => {
+  void step(async (stale) => {
     const resets = edits.resets
     const loaded = await loadDraft(input)
-    setView('ready', true)
     if (resets !== edits.resets) return
-    setView('draft', loaded.draft)
+    setView({draft: loaded.draft, ready: true})
     if (!loaded.save) return
     edits.changed += 1
-    askSave()
+    await save(stale)
   })
   makeEventListener(window, 'pagehide', () => {
     if (!store || locked() || edits.landed === edits.changed) return
-    keepLeavingCopy(sessionId, localDocument(snapshot(), Date.now()), log)
+    const stamp = nextStamp()
+    keepLeavingCopy(sessionId, {stamp, draft: localDocument(snapshot(), stamp)}, log)
     askSave()
   })
   return {
@@ -430,31 +439,28 @@ export function createSessionDraft(input: {sessionId: string; queue: DraftQueue;
       value: () => view.draft,
       ready: () => view.ready,
       set: (next) => {
+        if (!unwrap(view).ready) return void keep(typeof next === 'function' ? next : () => next)
         if (typeof next === 'function') {
-          if (unwrap(view).ready) return update(next)
-          return void step(async () => update(next))
+          if (!locked() && change(next(snapshot()))) askSave()
+          return
         }
-        if (!unwrap(view).ready) return void step(async () => update(() => next))
         queue.held = false
         if (change(next)) askSave()
       },
       status: () => view.status,
       retry: () => {
         queue.pushed = undefined
-        askSave()
+        if (!queue.held) return askSave()
+        void step(async (stale) => {
+          if ((await readEngineRow(input)) === ENGINE_READ_FAILED) return
+          queue.held = false
+          await save(stale)
+        })
       },
     },
-    keep: async (apply) => {
-      const kept = {landed: false}
-      await step(async () => {
-        if (locked()) return
-        change(apply(snapshot()))
-        kept.landed = await save()
-      })
-      return kept.landed
-    },
+    keep,
     reset: () => {
-      setView({draft: emptyDraft(), status: 'saved'})
+      setView({draft: emptyDraft(), ready: true, status: 'saved'})
       edits.asked = false
       edits.landed = edits.changed
       edits.resets += 1
