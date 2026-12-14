@@ -119,13 +119,12 @@ export const startPlayground: StartPlayground = (options) => {
     withFocus: options.withFocus ?? ((_signal, run) => run()),
   })
   const container = document.createElement('div')
-  root.append(container)
   const platform: Platform = {
     engine: {kind: 'given', engine: {apiBase: engine.apiBase, connection: engine.connection}},
     id: 'conciv',
     tab: 'fresh',
     navigation: {history: createMemoryHistory({initialEntries: [START[script.screen]]})},
-    root,
+    host: {kind: 'shadow', root},
     ...(script.screen === 'launcher' ? {} : {settings: DOCKED}),
     plugins: localPlugins(script),
     builtins,
@@ -143,7 +142,7 @@ export const startPlayground: StartPlayground = (options) => {
     stop: () => {
       engine.dispose()
       dispose()
-      container.remove()
+      root.replaceChildren()
       window.__TSR_ROUTER__ = hostRouter
     },
     hold: engine.hold,

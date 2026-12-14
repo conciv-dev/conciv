@@ -32,7 +32,7 @@ DOM and browser helpers, and the small `Badge` label: shadow root styling with f
 ## Side Effects
 
 - `morph.ts:playMorphBetween`: Web Animations on each part (`translate`, `scale`, `visibility` while it travels from or into its hidden box) and a counter-`scale` on its children, plus a `translate` that keeps each child at its spot inside the box (moved inside the box where it does not fit, centred where it is larger), so a child that keeps its size while its box changes shape (the mascot in the 500px foot bar) stays at the bar's start instead of the box's middle. A part's size changes geometrically and its position linearly, and the part and its children share one list of evenly spaced keyframes, enough of them (`stepCount`) that the linear blend between two keyframes moves a child's size and place by under a pixel
-- `shadow.ts:styleRoot`: adds the fonts to the document for any root; for a shadow root it also sets `adoptedStyleSheets` to the widget sheet and adds the CSS properties to the document
+- `shadow.ts:registerFonts`, `registerWind4Properties`: add `style[data-conciv-fonts]` and `style[data-conciv-properties]` to a document's head when missing (`app/page-host-provider.tsx` for the page, `shell/pip.ts` for the picture-in-picture window)
 - `color-scheme.ts:createHostTheme`: `MutationObserver` on `document.body` and `documentElement` class changes
 - `../routes/__root.tsx:setShutter`: router navigation that replaces the history entry
 

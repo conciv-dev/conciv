@@ -124,7 +124,7 @@ export async function mountShell(options: MountShellOptions): Promise<WidgetApi>
     id: options.id ?? 'conciv',
     tab: typeof options.id === 'string' ? 'claim' : 'fresh',
     navigation: shellNavigation(options),
-    root: document,
+    host: {kind: 'document'},
     settings: options.settings,
     plugins: plugins
       .filter((plugin) => plugin.builtin !== true)

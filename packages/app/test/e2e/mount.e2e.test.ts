@@ -173,7 +173,7 @@ describe('the host page hands the widget an engine', () => {
     },
   })
 
-  test("the widget answers through the engine it was given and opens no socket, and two widgets on the page each send their plugin's lines, plain and from its runtime, to their own engine only, also after the other one unmounts, and a line its engine never took or logged after its widget unmounted reaches the page console", async ({
+  test("the widget answers through the engine it was given and opens no socket, and two widgets on the page each send their plugin's lines, plain and from its runtime, to their own engine only, also after the other one unmounts, a line its engine never took or logged after its widget unmounted reaches the page console, and the page's style tags stay until the last widget unmounts", async ({
     element,
     otherElement,
     engine,
@@ -200,6 +200,10 @@ describe('the host page hands the widget an engine', () => {
       return compose({notes: {...Plugin.define({setup}), windowEntry: async () => ({default: setup})}}).map(
         (entry): PluginEntry => [entry, {}],
       )
+    }
+
+    function pageStyleTags() {
+      return ['selection', 'fonts', 'properties'].filter((tag) => document.querySelector(`style[data-conciv-${tag}]`))
     }
 
     function noteTail(engine: FakeEngine) {
@@ -267,12 +271,16 @@ describe('the host page hands the widget an engine', () => {
       )
     widgetLogs.get('second')?.error({message: 'a note its engine never took', action: 'note', from: 'second'})
     other.unmount()
+    expect(pageStyleTags()).toEqual(['selection', 'fonts', 'properties'])
     await expect.poll(() => printedNote('a note its engine never took')).toBe(true)
     widgetLogs.get('second')?.error({message: 'a note after its widget unmounted', action: 'note', from: 'second'})
     expect(printedNote('a note after its widget unmounted')).toBe(true)
     await runNote(element)
     expect(await nextNotes(firstNotes)).toEqual(matchNotes('first'))
     handle.unmount()
+    expect(pageStyleTags()).toEqual([])
+    expect(document.querySelector('[data-conciv-root]')).toBeNull()
+    expect(document.documentElement.hasAttribute('data-conciv-selecting')).toBe(false)
   })
 
   test('an engine a host builds itself, copying the public shape, is refused and mounts nothing', async ({element}) => {

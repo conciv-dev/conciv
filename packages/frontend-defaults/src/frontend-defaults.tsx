@@ -5,7 +5,6 @@ import type {Log} from 'evlog'
 import type {EngineConnection} from '@conciv/client'
 import {createConcivRouter} from './router.js'
 import {parseConcivSettings, type ConcivSettings} from './data/settings.js'
-import {styleRoot} from './lib/shadow.js'
 import {consumeMagicLinkCode} from '@conciv/client/magic-link'
 import {createEngineLogin, engineConnected} from './app/engine-login.js'
 import {reserveComposedPlugins, type ComposedPlugin} from './runtime/plugin/root.js'
@@ -15,6 +14,7 @@ import {widgetErrors} from '@conciv/errors'
 import {BrowserTabProvider} from './runtime/browser-tab/browser-tab-provider.js'
 import {WidgetLogProvider} from './app/widget-log-provider.js'
 import {SetupErrorsProvider} from './app/setup-errors.js'
+import {PageHostProvider} from './app/page-host-provider.js'
 import {EngineProvider, useEngine} from './app/engine-provider.js'
 import {DraftsProvider} from './app/drafts-provider.js'
 import {QueryProvider} from './app/query-provider.js'
@@ -115,30 +115,31 @@ export function ConcivApp(props: {platform: Platform}): JSX.Element {
   const platform = untrack(() => props.platform)
   const builtins = withShellBuiltins(platform.builtins)
   const plugins = reserveComposedPlugins(platform.plugins ?? [], builtins)
-  styleRoot(platform.root)
   const settings = parseConcivSettings(JSON.stringify(platform.settings ?? {}))
   const parts = {settings, plugins, builtins}
   return (
     <PlatformProvider value={platform}>
-      <SetupErrorsProvider>
-        <BrowserTabProvider>
-          <EngineProvider>
-            <WidgetLogProvider>
-              <QueryProvider>
-                <DraftsProvider>
-                  <SessionsProvider>
-                    <HistoryProvider>
-                      <Show when={untrack(useEngine().engine)} fallback={<ServersApp {...parts} />}>
-                        {(engine) => <BoundApp {...parts} firstEngine={engine()} />}
-                      </Show>
-                    </HistoryProvider>
-                  </SessionsProvider>
-                </DraftsProvider>
-              </QueryProvider>
-            </WidgetLogProvider>
-          </EngineProvider>
-        </BrowserTabProvider>
-      </SetupErrorsProvider>
+      <PageHostProvider>
+        <SetupErrorsProvider>
+          <BrowserTabProvider>
+            <EngineProvider>
+              <WidgetLogProvider>
+                <QueryProvider>
+                  <DraftsProvider>
+                    <SessionsProvider>
+                      <HistoryProvider>
+                        <Show when={untrack(useEngine().engine)} fallback={<ServersApp {...parts} />}>
+                          {(engine) => <BoundApp {...parts} firstEngine={engine()} />}
+                        </Show>
+                      </HistoryProvider>
+                    </SessionsProvider>
+                  </DraftsProvider>
+                </QueryProvider>
+              </WidgetLogProvider>
+            </EngineProvider>
+          </BrowserTabProvider>
+        </SetupErrorsProvider>
+      </PageHostProvider>
     </PlatformProvider>
   )
 }

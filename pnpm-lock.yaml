@@ -2187,9 +2187,6 @@ importers:
       '@conciv/ui-kit-terminal':
         specifier: workspace:^
         version: link:../ui-kit-terminal
-      '@solid-primitives/event-listener':
-        specifier: 'catalog:'
-        version: 2.4.6(solid-js@1.9.20)
       '@tanstack/solid-router':
         specifier: 'catalog:'
         version: 1.170.43(solid-js@1.9.20)
