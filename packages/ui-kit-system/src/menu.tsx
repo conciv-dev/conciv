@@ -9,9 +9,9 @@ import {POPUP_IN} from './popup-classes.js'
 import {cn} from './cn.js'
 
 const POSITIONER = 'flex flex-col'
-const CONTENT = `hidden data-open:flex flex-col min-h-0 ${POPUP_IN} ${LIST_PANEL}`
+const CONTENT = `not-data-open:hidden data-open:flex flex-col min-h-0 ${POPUP_IN} ${LIST_PANEL}`
 const ITEM = `${LIST_PANEL_ITEM} data-highlighted:bg-active data-highlighted:color-base data-disabled:opacity-50 data-disabled:cursor-not-allowed`
-const ITEM_INDICATOR = 'ms-auto hidden data-checked:inline-flex color-primary'
+const ITEM_INDICATOR = 'ms-auto not-data-checked:hidden data-checked:inline-flex color-primary'
 const ITEM_GROUP_LABEL = LIST_PANEL_GROUP_LABEL
 const SEPARATOR = 'box-content h-px py-1 margin-reset border-0 bg-clip-content bg-active'
 

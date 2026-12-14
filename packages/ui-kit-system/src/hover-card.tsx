@@ -21,7 +21,7 @@ import {popIn, popOut, prefersReducedMotion, sideFromPlacement} from './motion.j
 import {cn} from './cn.js'
 
 const CONTENT =
-  'hidden data-open:block relative box-content z-dropdown rounded-lg overflow-hidden bg-base color-base border border-base shadow-lg text-sm font-sans focus-visible:outline-none'
+  'not-data-open:hidden data-open:block relative box-content z-dropdown rounded-lg overflow-hidden bg-base color-base border border-base shadow-lg text-sm font-sans focus-visible:outline-none'
 const BODY = 'absolute w-max'
 
 const GLIDE_MS = 300
