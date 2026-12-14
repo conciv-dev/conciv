@@ -1,7 +1,7 @@
 import {createElement, Fragment, type ComponentChild, type JSX} from 'preact'
 import {createPortal} from 'preact/compat'
 import {useEffect, useRef, useState} from 'preact/hooks'
-import {createConciv, type ConcivInit} from '@conciv/app'
+import {mountConciv, type ConcivInit} from '@conciv/app'
 import {listenForPortals} from '@conciv/frontend-plugin-api'
 import {PORTAL_EVENT} from './portals.js'
 
@@ -47,16 +47,15 @@ export function ConcivWidget(props: ConcivWidgetProps): JSX.Element {
     setConfig({key: configKey, init})
   useEffect(() => {
     if (!host) return
+    const {unmount} = mountConciv(host, config.init)
     const stopListening = listenForPortals<ComponentChild>(host, PORTAL_EVENT, (element, node) => {
       nextKey.current += 1
       const portal: Portal = {key: nextKey.current, element, node}
       setPortals((current) => [...current, portal])
       return () => setPortals((current) => current.filter((entry) => entry !== portal))
     })
-    const handle = createConciv(config.init)
-    handle.mount(host).catch(reportError)
     return () => {
-      handle.unmount()
+      unmount()
       stopListening()
     }
   }, [host, config])

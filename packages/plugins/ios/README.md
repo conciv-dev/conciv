@@ -111,7 +111,7 @@ SDK reads that file to discover the engine deterministically, validates it with
 the engine token. The engine serves `/widget` without a token and reads the token only
 as the `?conciv_auth_token=<token>` query on each URL, so the WebView loads
 `<apiBase>/widget?conciv_auth_token=<token>` and the native page hands that token to its
-engine connection, as the web widget hands its token to `createConciv`. The origin pin
+engine connection, as the web widget hands its token to `mountConciv`. The origin pin
 stays `scheme://host:port`.
 
 The port probe runs whenever the pairing file does not yield a live engine: the file is
