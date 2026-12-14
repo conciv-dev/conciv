@@ -14,7 +14,7 @@ import {
   type Accessor,
 } from 'solid-js'
 import {createStore, produce, type Store} from 'solid-js/store'
-import {Effect, Fiber, Stream, SubscriptionRef} from 'effect'
+import {Effect, Fiber} from 'effect'
 import {BrowserTabUrl} from '@conciv/frontend-plugin-api/page'
 import {openBrowserTab} from '../browser-tab/open-browser-tab'
 import {useBrowserTab} from '../browser-tab/browser-tab-provider'
@@ -598,15 +598,7 @@ export function createPluginAttachment(apis: HostApis) {
 
   const [region, setRegion] = createSignal<Region>()
 
-  const motionRef = Effect.runSync(SubscriptionRef.make<Accessor<boolean> | undefined>(undefined))
-
-  const motion = from<Accessor<boolean> | undefined>((set) => {
-    const following = Effect.runFork(
-      Stream.runForEach(SubscriptionRef.changes(motionRef), (value) => Effect.sync(() => set(() => value))),
-    )
-
-    return () => void Effect.runFork(Fiber.interrupt(following))
-  }, undefined)
+  const [motion, setMotion] = createSignal<Accessor<boolean>>()
 
   const mountedRegion = (session: SessionRef) => (current()?.key === session.key ? region() : undefined)
 
@@ -782,10 +774,11 @@ export function createPluginAttachment(apis: HostApis) {
       }
     },
     motion(value: Accessor<boolean>) {
-      Effect.runSync(SubscriptionRef.set(motionRef, value))
+      setMotion(() => value)
 
-      return () =>
-        Effect.runSync(SubscriptionRef.update(motionRef, (current) => (current === value ? undefined : current)))
+      return () => {
+        if (motion() === value) setMotion(undefined)
+      }
     },
     region(value: Region) {
       setRegion(() => value)
