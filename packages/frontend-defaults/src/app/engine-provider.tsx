@@ -37,9 +37,7 @@ const engineContext = createSimpleContext({
     const servers = firstEngine === undefined
     const session = {read: (): string | null => null}
     const client = makeEngineRpcClient(
-      firstEngine === undefined
-        ? () => engine()?.connection
-        : callsOnceConnected(() => (engine() ?? firstEngine).connection),
+      servers ? () => engine()?.connection : callsOnceConnected(() => (engine() ?? firstEngine).connection),
       () => session.read(),
     )
     const bind = (apiBase: string, token: string | undefined): void => {
