@@ -1,6 +1,5 @@
 import {createRouter} from '@tanstack/solid-router'
 import {useLog} from '@conciv/frontend-plugin-api/host'
-import {createLocalPersistence, type LocalPersistence} from '@internal/frontend-app-api/persistence/storage'
 import {once, uniq} from 'es-toolkit'
 import {z} from 'zod'
 import {createKeyed, type IconName} from '@conciv/frontend-plugin-api'
@@ -48,14 +47,7 @@ type ConcivApi = {
   readonly pluginPanels: PluginPanels
 }
 
-export type ConcivRouterContext = {
-  conciv: ConcivApi
-  rpc: EngineClient
-  settings: ConcivSettings
-  queryClient: QueryClient
-  pluginPanels: PluginPanels
-  localPersistence: LocalPersistence
-}
+export type ConcivRouterContext = {conciv: ConcivApi}
 
 type TrustHandlers = {rerunRefused: () => void; trusted: () => void; revoked: () => void}
 
@@ -127,11 +119,6 @@ export function createConcivRouter() {
         apiBase,
         pluginPanels,
       },
-      rpc,
-      settings,
-      queryClient,
-      pluginPanels,
-      localPersistence: createLocalPersistence(),
     },
   })
   if (typeof window !== 'undefined') window.__TSR_ROUTER__ = hostRouter

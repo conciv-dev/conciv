@@ -10,7 +10,7 @@ import {
   useRouter,
   type AnyRouter,
 } from '@tanstack/solid-router'
-import {useQuery} from '@conciv/client'
+import {useQuery, useQueryClient} from '@conciv/client'
 import {EnvironmentProvider} from '@conciv/ui-kit-system'
 import {createClientSettings} from '@conciv/client'
 import {createHotkeys} from '@tanstack/solid-hotkeys'
@@ -52,6 +52,7 @@ import {LayersContext, makeLayerStack} from '@internal/frontend-app-api/lib/laye
 import {ShellFab} from '../shell/fab.js'
 import {engineLocked} from '../app/engine-login.js'
 import {NoticeContextProvider, useNotices} from '../shell/notice-context.js'
+import type {NoticeStore} from '../shell/notices.js'
 import type {EmitterRect} from '@conciv/mascot/solid'
 import {createLauncherLayout} from '../shell/launcher/layout.js'
 import {seedPlace, type Place} from '../shell/launcher/place.js'
@@ -74,6 +75,7 @@ import {DialogProvider} from '@internal/frontend-app-api/plugin/dialog-stack'
 import {PluginAttachment, PluginRoot} from '../runtime/plugin/root.js'
 import {withShellBuiltins} from '../runtime/plugin/builtins.js'
 import type {ServerBinding} from '@internal/frontend-app-api/plugin/servers'
+import {createLocalPersistence, type LocalPersistence} from '@internal/frontend-app-api/persistence/storage'
 import {PluginOverlay, PluginPanelKeys} from '../shell/plugin-surfaces.js'
 import '../styles.css'
 import 'virtual:uno.css'
@@ -127,21 +129,34 @@ export const Route = createRootRouteWithContext<ConcivRouterContext>()({
 })
 
 function RootComponent() {
-  const app = Route.useRouteContext()
   return (
-    <NoticeContextProvider localPersistence={app().localPersistence}>
+    <NoticeContextProvider>
       <AppRoot />
     </NoticeContextProvider>
   )
 }
 
+function watchStorageFull(persistence: LocalPersistence, notices: NoticeStore): void {
+  createEffect(() => {
+    if (!persistence.noticePending()) return
+    persistence.acknowledgeNotice()
+    notices.notify('Some changes are not being saved', {
+      tone: 'danger',
+      description: "This browser's storage is full or unavailable, so plugin settings may be lost when you reload.",
+    })
+  })
+}
+
 function AppRoot() {
-  const app = Route.useRouteContext()()
+  const settings = Route.useRouteContext()().conciv.settings
+  const queryClient = useQueryClient()
   const panelParams = getRouteApi('/panel/_authed/$sessionId').useParams({shouldThrow: false})
   const pipParams = getRouteApi('/pip/$sessionId').useParams({shouldThrow: false})
   const quickSearch = getRouteApi('/quick').useSearch({shouldThrow: false})
   const notices = useNotices()
-  const {utils, session, engine, servers, bind} = useEngine()
+  const localPersistence = createLocalPersistence()
+  watchStorageFull(localPersistence, notices)
+  const {client: rpc, utils, session, engine, servers, bind} = useEngine()
   const apiBase = (): string => engine()?.apiBase ?? ''
   const connection = () => engine()?.connection
   const connected = useConnected()
@@ -160,7 +175,7 @@ function AppRoot() {
   const [arrivedFromConnect, setArrivedFromConnect] = createSignal(false)
   const connectBind = async (server: ServerBinding): Promise<string> => {
     if (servers && apiBase() !== server.apiBase) bind(server.apiBase, server.token)
-    const sessionId = await newestSessionId(app.queryClient, utils)
+    const sessionId = await newestSessionId(queryClient, utils)
     setArrivedFromConnect(true)
     return sessionId
   }
@@ -182,9 +197,9 @@ function AppRoot() {
   session.read = activeSession
   const liveSessions = makeLiveSessions({
     active: activeSession,
-    rpc: app.rpc,
+    rpc,
     connection,
-    queryClient: app.queryClient,
+    queryClient,
     announce,
     notify: notices.notify,
     timings,
@@ -192,22 +207,22 @@ function AppRoot() {
   const followingSettings = new AbortController()
   onCleanup(() => followingSettings.abort())
   const preferences = createPreferences({
-    settings: createClientSettings(app.rpc, 'conciv', followingSettings.signal),
+    settings: createClientSettings(rpc, 'conciv', followingSettings.signal),
     utils,
     connected,
-    host: app.settings,
+    host: settings,
   })
   const theme = createHostTheme(rootNode instanceof ShadowRoot ? rootNode.host : undefined, preferences.stored)
 
   const value: AppContextValue = {
-    rpc: app.rpc,
-    settings: app.settings,
+    rpc,
+    settings,
     environment: {rootNode, document},
     liveSessions,
     warmSession: warm,
     activeSession,
     attention: createAttention(),
-    queryClient: app.queryClient,
+    queryClient,
     announce,
     layers,
     suppressed,
@@ -217,7 +232,7 @@ function AppRoot() {
     apiBase,
     theme,
     preferences,
-    localPersistence: app.localPersistence,
+    localPersistence,
   }
 
   createEffect(() => {
