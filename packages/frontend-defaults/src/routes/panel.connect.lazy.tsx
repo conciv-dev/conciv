@@ -1,9 +1,9 @@
 import {createLazyFileRoute, useRouter} from '@tanstack/solid-router'
-import {useMutation} from '@conciv/client'
+import {useMutation, useQueryClient} from '@conciv/client'
 import {Match, Switch, type JSX} from 'solid-js'
 import {createKeyed} from '@conciv/frontend-plugin-api'
 import {useEngine} from '../app/engine-provider.js'
-import {useWarmSession} from '../app/sessions-provider.js'
+import {newestSessionId} from '../app/warm-session.js'
 import {Icon} from '@conciv/ui-kit-chat'
 import {Empty} from '@conciv/ui-kit-system'
 import {ErrorScreen} from '../shell/error-screen.js'
@@ -18,20 +18,17 @@ export const Route = createLazyFileRoute('/panel/connect')({component: ConnectRo
 
 function ConnectRoute(): JSX.Element {
   const router = useRouter()
-  const {engine, servers: serversMode, bind: bindEngine} = useEngine()
-  const warm = useWarmSession()
+  const queryClient = useQueryClient()
+  const {engine, utils, servers: serversMode, bind: bindEngine} = useEngine()
 
   const bind = useMutation(() => ({
     mutationFn: async (server: ServerBinding) => {
       if (serversMode && engine()?.apiBase !== server.apiBase) bindEngine(server.apiBase, server.token)
+      return newestSessionId(queryClient, utils)
     },
+    onSuccess: (sessionId) =>
+      router.navigate({to: '/panel/$sessionId', params: {sessionId}, search: {open: true}, replace: true}),
   }))
-
-  createKeyed(
-    () => (bind.isSuccess ? warm.sessionId() : undefined),
-    (sessionId) =>
-      void router.navigate({to: '/panel/$sessionId', params: {sessionId}, search: {open: true}, replace: true}),
-  )
 
   const servers = usePluginServers()
 
@@ -39,17 +36,19 @@ function ConnectRoute(): JSX.Element {
     equals: (previous, next) => previous.apiBase === next.apiBase && previous.token === next.token,
   })
 
+  const retry = (server: ServerBinding): void => {
+    if (classifyRpcError(bind.error, BIND_FAILED_MESSAGE, GENERIC_ERROR_MESSAGE).transportFailure)
+      engine()?.connection.reset()
+    bind.mutate(server)
+  }
+
   const classification = () => classifyRpcError(bind.error, BIND_FAILED_MESSAGE, GENERIC_ERROR_MESSAGE)
 
   return (
     <Switch fallback={<LoadingState title="Connecting to conciv" />}>
       <Match when={bind.isError ? bind.variables : undefined} keyed>
         {(server) => (
-          <ErrorScreen
-            message={classification().message}
-            detail={classification().fix}
-            onRetry={() => bind.mutate(server)}
-          />
+          <ErrorScreen message={classification().message} detail={classification().fix} onRetry={() => retry(server)} />
         )}
       </Match>
       <Match when={servers.ready() && servers.routed() === undefined}>
