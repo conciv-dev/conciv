@@ -2,7 +2,7 @@ import {useLog} from '@conciv/frontend-plugin-api/host'
 import {useQueryClient, type EngineClient} from '@conciv/client'
 import {followEngineSessions} from '../data/forget-deleted-sessions.js'
 import {useDrafts} from './drafts-provider.js'
-import {useEngine} from './engine-provider.js'
+import {useEngine, usePluginClient, useRpc} from './engine-provider.js'
 import {createSimpleContext} from './simple-context.js'
 
 type SessionInput = {sessionId: string}
@@ -20,10 +20,9 @@ export const {use: useSessions, provider: SessionsProvider} = createSimpleContex
   init: (): Sessions => {
     const log = useLog()
     const queryClient = useQueryClient()
-    const {
-      engine,
-      rpc: {utils, conciv},
-    } = useEngine()
+    const {engine} = useEngine()
+    const {utils} = useRpc()
+    const conciv = usePluginClient()
     const {endDraftSaves} = useDrafts()
     queryClient.setQueryDefaults(utils.sessions.list.key(), {refetchOnWindowFocus: false})
     queryClient.setQueryDefaults(utils.sessions.search.key(), {refetchOnWindowFocus: false})

@@ -7,7 +7,7 @@ import type {EngineConnection, EngineClient} from '@conciv/client'
 import {isRunPhaseTerminal, type RunLifecycle} from '@conciv/types/chat-event-types'
 import type {ApprovalAsk} from '@conciv/types/permission-rows'
 import type {QueuedMessage} from '@conciv/types/chat-message-types'
-import {useEngine} from './engine-provider.js'
+import {useRpc} from './engine-provider.js'
 import {useSessions} from './sessions-provider.js'
 import {putBackInDraft, returnQueueToDraft, type DraftSink, type QueueOwner} from '../pane/pane-attachments.js'
 import {
@@ -83,7 +83,7 @@ function clientWorking(chat: ChatSession): boolean {
 
 export function makeLiveSessions(deps: LiveSessionsDeps): LiveSessions {
   const log = useLog()
-  const {utils} = useEngine().rpc
+  const {utils} = useRpc()
   const sessions = useSessions()
   const paneDrafts = usePaneDrafts()
   const keepDraft = makeDraftWriteChain()

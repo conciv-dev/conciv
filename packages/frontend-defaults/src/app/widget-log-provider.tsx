@@ -3,13 +3,13 @@ import {startWidgetLog} from '@internal/log/client'
 import {readLogRedact} from '@conciv/types/config-types'
 import {WidgetLogContext} from '@conciv/frontend-plugin-api/host'
 import {useBrowserTab} from '../runtime/browser-tab/browser-tab-provider.js'
-import {useEngine} from './engine-provider.js'
+import {useRpc} from './engine-provider.js'
 import {usePlatform} from './platform.js'
 import {useSetupErrors} from './setup-errors.js'
 
 export function WidgetLogProvider(props: ParentProps): JSX.Element {
   const platform = usePlatform()
-  const {client} = useEngine().rpc
+  const {client} = useRpc()
   const {tab} = useBrowserTab()
   const setupErrors = useSetupErrors()
   const logs = new AbortController()

@@ -16,11 +16,11 @@ Import every TanStack Query hook, `QueryClient` and `QueryClientProvider` from `
 ## The two rules that are never negotiated
 
 1. **Reads = `useQuery`. Writes = `useMutation`.** "I only need it once when the dialog opens" is a read. "It returns data I then display" is a read. A mutation that calls a list/get procedure is wrong in review, no exceptions.
-2. **Keys come from `useEngine().rpc.utils.<router>.<procedure>.queryOptions({input})`** (`makeRouterUtils` wraps oRPC's `createTanstackQueryUtils`, `packages/client/src/index.ts`). Never write a key array by hand; hand-rolled keys silently miss every invalidation.
+2. **Keys come from `useRpc().utils.<router>.<procedure>.queryOptions({input})`** (`makeRouterUtils` wraps oRPC's `createTanstackQueryUtils`, `packages/client/src/index.ts`). Never write a key array by hand; hand-rolled keys silently miss every invalidation.
 
 ## Canonical call sites (copy these)
 
-Components read the query utils with `useEngine().rpc.utils` (`packages/frontend-defaults/src/app/engine-provider.tsx`). From `packages/frontend-defaults/src/pane/chat-pane.tsx:487`:
+Components read the query utils with `useRpc().utils` (`packages/frontend-defaults/src/app/engine-provider.tsx`). From `packages/frontend-defaults/src/pane/chat-pane.tsx:487`:
 
 ```ts
 const markers = useQuery(() => utils.markers.list.queryOptions({input: {sessionId}}))

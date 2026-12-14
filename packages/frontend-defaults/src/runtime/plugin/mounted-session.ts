@@ -18,7 +18,7 @@ import type {DraftItem} from '@conciv/types/chat-types'
 import {AbsolutePath} from '@conciv/protocol/schema'
 import {useQuery} from '@conciv/client'
 import {useLiveSessions} from '../../app/context'
-import {useEngine, useConnected} from '../../app/engine-provider.js'
+import {useConnected, useRpc} from '../../app/engine-provider.js'
 import {createSessionRun} from '../../app/live-sessions.js'
 import {usePluginAttachment} from './attachment'
 import {decodeNotes, NoteContextItem, noteItem, noteValue} from '../../composer/note-schema'
@@ -87,7 +87,7 @@ type ComposerSlot = {
 
 export function createMountedSession(session: {readonly id: Accessor<string>}) {
   const log = useLog()
-  const {utils} = useEngine().rpc
+  const {utils} = useRpc()
   const paneDrafts = usePaneDrafts()
   const connection = useConnected()
   const liveSessions = useLiveSessions()

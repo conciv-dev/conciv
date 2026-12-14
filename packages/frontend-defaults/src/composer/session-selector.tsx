@@ -34,7 +34,7 @@ import {createResumeCopy} from './resume-copy.js'
 import {SessionPreview} from './session-preview.js'
 import {SKELETON_FILL, SKELETON_PULSE} from '../shell/skeleton-classes.js'
 import {HIGHLIGHT_MARKS} from './highlight-classes.js'
-import {useEngine} from '../app/engine-provider.js'
+import {useRpc} from '../app/engine-provider.js'
 import {useSessions} from '../app/sessions-provider.js'
 
 const RUNNING_LABEL = 'running'
@@ -127,7 +127,7 @@ function readPickerWaits(timings: ConcivTimings | undefined): {searchWaitMs: num
 }
 
 function useSessionPages(search: () => string, allProjects: () => boolean) {
-  const {utils} = useEngine().rpc
+  const {utils} = useRpc()
   const pageInput = (cursor: HarnessListCursor | null) => ({cursor, limit: PAGE_SIZE})
   const searchInput = (term: string) => (cursor: HarnessListCursor | null) => ({
     term,
@@ -157,7 +157,7 @@ function useSessionPages(search: () => string, allProjects: () => boolean) {
 }
 
 function usePickerSessions() {
-  const {utils} = useEngine().rpc
+  const {utils} = useRpc()
   const queryClient = useQueryClient()
   const sessions = useSessions()
   return {
@@ -178,7 +178,7 @@ export function SessionSelector(props: {
   onNewSession: () => void
   triggerId?: string
 }): JSX.Element {
-  const {utils} = useEngine().rpc
+  const {utils} = useRpc()
   const sessions = usePickerSessions()
   const waits = readPickerWaits(usePlatform().timings)
   const announce = useAnnounce()

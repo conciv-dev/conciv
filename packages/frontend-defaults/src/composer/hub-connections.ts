@@ -2,7 +2,7 @@ import {useMutation, useMutationState, useQuery} from '@conciv/client'
 import {z} from 'zod'
 import type {HubAgents} from '@conciv/types/chat-types'
 import {useNotices} from '../shell/notice-context.js'
-import {useEngine} from '../app/engine-provider.js'
+import {useRpc} from '../app/engine-provider.js'
 
 type HubInstall = HubAgents['installs'][number]
 type HubConnection = HubAgents['connections'][number]
@@ -12,7 +12,7 @@ const HubInputSchema = z.object({harness: z.string()})
 type PendingAgent = {harnessId: string; name: string}
 
 export function useHubConnections() {
-  const {utils} = useEngine().rpc
+  const {utils} = useRpc()
   const notices = useNotices()
   const agents = useQuery(() => utils.meta.hubAgents.liveOptions())
   const installs = (): HubInstall[] => (agents.isSuccess ? agents.data.installs : [])

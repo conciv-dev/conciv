@@ -7,7 +7,7 @@ import {QueryMutationObserver, isReachabilityError, useQueryClient} from '@conci
 import {DraftRowSchema, type DraftRow} from '@conciv/protocol'
 import {openBrowserDrafts, type DraftStore} from '../runtime/persistence/drafts.js'
 import {dropLeavingCopies} from '../runtime/persistence/leaving-copy.js'
-import {useEngine} from './engine-provider.js'
+import {useEngine, useRpc} from './engine-provider.js'
 import {usePlatform} from './platform.js'
 import {createSimpleContext} from './simple-context.js'
 
@@ -56,10 +56,8 @@ export const {use: useDrafts, provider: DraftsProvider} = createSimpleContext({
     const store = openDraftStore()
     const log = useLog()
     const queryClient = useQueryClient()
-    const {
-      rpc: {client: rpc, utils},
-      connection: {locked: lockedOut},
-    } = useEngine()
+    const {client: rpc, utils} = useRpc()
+    const {locked: lockedOut} = useEngine().connection
     queryClient.setQueryDefaults(utils.drafts.get.key(), {staleTime: Infinity, gcTime: Infinity, retry: false})
     const draftQuery = (sessionId: string) => utils.drafts.get.queryOptions({input: {sessionId}})
     const removeDraftSaves = (

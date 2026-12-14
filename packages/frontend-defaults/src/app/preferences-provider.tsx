@@ -5,14 +5,14 @@ import {parseConcivSettings} from '../data/settings.js'
 import {applySchemeClass, applySkin, createHostTheme} from '../lib/color-scheme.js'
 import {createPreferences} from '../settings/create-preferences.js'
 import {useNotices} from '../shell/notice-context.js'
-import {useEngine, useConnected} from './engine-provider.js'
+import {useConnected, useRpc} from './engine-provider.js'
 import {usePageHost} from './page-host-provider.js'
 import {usePlatform} from './platform.js'
 import {createSimpleContext} from './simple-context.js'
 
 function createPreferencesScope() {
   const notices = useNotices()
-  const {client, utils} = useEngine().rpc
+  const {client, utils} = useRpc()
   const rootNode = usePageHost().root
   const settings = parseConcivSettings(usePlatform().settings ?? {})
   const followingSettings = new AbortController()

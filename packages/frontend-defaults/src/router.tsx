@@ -13,7 +13,7 @@ import {quickSearchSchema} from './lib/quick-search-schemas.js'
 import type {ConcivSettings} from './data/settings.js'
 import {useSettings} from './app/preferences-provider.js'
 import {PendingPane} from './shell/pending.js'
-import {useEngine} from './app/engine-provider.js'
+import {useEngine, useRpc} from './app/engine-provider.js'
 import {useLogin, type Login} from './app/login-provider.js'
 import {useSessions, type Sessions} from './app/sessions-provider.js'
 import {useDrafts, type Drafts} from './app/drafts-provider.js'
@@ -65,10 +65,8 @@ export function createConcivRouter() {
   const sessions = useSessions()
   const drafts = useDrafts()
   const navigation = useHistory()
-  const {
-    engine,
-    rpc: {client: rpc, utils},
-  } = useEngine()
+  const {engine} = useEngine()
+  const {client: rpc, utils} = useRpc()
   const settings = useSettings()
   const pluginPanels = createPluginPanels()
   const hostRouter = typeof window === 'undefined' ? undefined : window.__TSR_ROUTER__

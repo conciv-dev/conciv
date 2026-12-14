@@ -5,7 +5,7 @@ import {useMutation, type CreateMutationResult, type ChatSession} from '@conciv/
 import type {QueuedMessage, SendContent} from '@conciv/types/chat-message-types'
 import type {UiAnswerValue} from '@conciv/types/ui-types'
 import {useLiveSessions} from '../app/context.js'
-import {useEngine} from '../app/engine-provider.js'
+import {useRpc} from '../app/engine-provider.js'
 import type {EngineNotices} from '../shell/notice-context.js'
 import {checkSend, checkSendState, type SendState, type SendVerdict} from './send-checks.js'
 import {SESSION_DELETED_MESSAGE, sessionDeleted} from './run-error-row.js'
@@ -83,7 +83,7 @@ type PaneMessaging = {
 }
 
 export function usePaneMessaging(deps: PaneMessagingDeps): PaneMessaging {
-  const {utils} = useEngine().rpc
+  const {utils} = useRpc()
   const uiReply = useMutation(() =>
     utils.chat.uiReply.mutationOptions({
       onError: () =>

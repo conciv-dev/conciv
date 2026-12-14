@@ -5,7 +5,7 @@ import {mutationOptions, QueryMutationObserver, useQueryClient} from '@conciv/cl
 import {redirect, type ParsedLocation} from '@tanstack/solid-router'
 import {SYSTEM_MOVE} from '@internal/storage-history'
 import type {ConcivRouterContext} from '../router.js'
-import {useEngine} from './engine-provider.js'
+import {useEngine, useRpc} from './engine-provider.js'
 import {usePlatform} from './platform.js'
 import {engineLock} from './reachability.js'
 import {createSimpleContext} from './simple-context.js'
@@ -15,9 +15,9 @@ const loginContext = createSimpleContext({
   init: () => {
     const {
       engine,
-      rpc: {utils},
       connection: {status},
     } = useEngine()
+    const {utils} = useRpc()
     const first = untrack(engine)
     if (first === undefined) return {login: undefined}
     const log = useLog()

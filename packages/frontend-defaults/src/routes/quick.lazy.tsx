@@ -24,7 +24,7 @@ import {quickExitOptions, quickSearchFor} from '../lib/quick-search.js'
 import {usePopOut} from '../shell/pop-out.js'
 import {Link} from '../lib/link.js'
 import {PluginSession} from '../shell/plugin-surfaces.js'
-import {useEngine} from '../app/engine-provider.js'
+import {useRpc} from '../app/engine-provider.js'
 import {useSessions} from '../app/sessions-provider.js'
 
 const HEADER_LINK = buttonClass({variant: 'ghost', size: 'icon'})
@@ -135,13 +135,13 @@ function QuickTerminalHeader(props: {
 }
 
 function PaneUsage(props: {sessionId: string}): JSX.Element {
-  const {utils} = useEngine().rpc
+  const {utils} = useRpc()
   const session = useQuery(() => utils.sessions.get.queryOptions({input: {sessionId: props.sessionId}}))
   return <ContextTracker usage={session.data?.usage ?? null} />
 }
 
 function QuickLayer(): JSX.Element {
-  const {utils} = useEngine().rpc
+  const {utils} = useRpc()
   const sessions = useSessions()
   const layers = useLayers()
   const preferences = usePreferences()

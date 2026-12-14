@@ -18,7 +18,7 @@ import {ConversationSkeleton} from '../pane/indicators.js'
 import {createResumeCopy} from './resume-copy.js'
 import {widgetErrors} from '@conciv/errors'
 import {HIGHLIGHT_MARKS} from './highlight-classes.js'
-import {useEngine} from '../app/engine-provider.js'
+import {useRpc} from '../app/engine-provider.js'
 
 type PreviewTarget = {
   title: string
@@ -73,7 +73,7 @@ export function SessionPreview(props: {
 }
 
 function PreviewBody(props: {target: PreviewTarget; input: () => HTMLElement | null}): JSX.Element {
-  const {utils} = useEngine().rpc
+  const {utils} = useRpc()
   const formatHotkey = useFormatHotkey()
   let viewport: HTMLElement | undefined
   const input = (before: string | null) => ({...props.target.read, before, limit: PAGE_LIMIT})

@@ -19,7 +19,7 @@ import type {RichTextFieldTriggerItem} from '@conciv/ui-kit-tap'
 import {usePluginHost, type Item} from '@internal/frontend-app-api/plugin/host'
 import type {ComposerTriggerSources} from './composer-input-adapter.js'
 import {rankSessionTitle} from './session-title-rank.js'
-import {useEngine} from '../app/engine-provider.js'
+import {useRpc} from '../app/engine-provider.js'
 
 type PaneCommandProps = {sessionId: string; openModelMenu: () => void}
 
@@ -246,7 +246,7 @@ export function useComposerTriggerSources(props: PaneCommandProps): PaneCommandS
     command.run(command.arguments ? typed.input : undefined)
     return true
   }
-  const {utils} = useEngine().rpc
+  const {utils} = useRpc()
   const queryClient = useQueryClient()
   const search = useSearch({strict: false})
   const openIds = (): string[] => search().panes ?? []

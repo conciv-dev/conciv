@@ -22,7 +22,8 @@ type EngineContext = {
   readonly servers: boolean
   readonly bind: (apiBase: string, token: string | undefined) => void
   readonly session: {read: () => string | null}
-  readonly rpc: {readonly client: EngineClient; readonly utils: QueryUtils; readonly conciv: ConcivClient}
+  readonly rpc: {readonly client: EngineClient; readonly utils: QueryUtils}
+  readonly pluginClient: ConcivClient
   readonly connection: ReturnType<typeof createConnectionStatus>
 }
 
@@ -50,11 +51,8 @@ const engineContext = createSimpleContext({
       servers,
       bind,
       session,
-      rpc: {
-        client,
-        utils: makeQueryUtils(client),
-        conciv: Conciv.make(client, {server: () => engine()?.apiBase ?? ''}),
-      },
+      rpc: {client, utils: makeQueryUtils(client)},
+      pluginClient: Conciv.make(client, {server: () => engine()?.apiBase ?? ''}),
       connection: createConnectionStatus({engine, servers, platform}),
     }
   },
@@ -64,6 +62,8 @@ export const EngineProvider = engineContext.provider
 export const useEngine = engineContext.use
 export const useEngineReachability = () => engineContext.use().connection.reachability
 export const useConnected = () => engineContext.use().connection.connected
+export const useRpc = (): EngineContext['rpc'] => engineContext.use().rpc
+export const usePluginClient = (): ConcivClient => engineContext.use().pluginClient
 
 function openEngine(
   source: EngineSource,

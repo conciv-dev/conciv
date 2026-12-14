@@ -29,7 +29,7 @@ import {usePageHost} from '../app/page-host-provider.js'
 import {AppContext, useLiveSessions, useWarmSession, type AppContextValue} from '../app/context.js'
 import {useHostTheme, useLocalPersistence, usePreferences, useSettings} from '../app/preferences-provider.js'
 import {makeLiveSessions} from '../app/live-sessions.js'
-import {useConnected, useEngine} from '../app/engine-provider.js'
+import {useConnected, useEngine, useRpc} from '../app/engine-provider.js'
 import {useLogin} from '../app/login-provider.js'
 import {createWarmSession} from '../app/warm-session.js'
 import {followCoreAttention} from '../app/attention-sources.js'
@@ -110,12 +110,8 @@ function AppRoot() {
   const pipParams = getRouteApi('/pip/$sessionId').useParams({shouldThrow: false})
   const quickSearch = getRouteApi('/quick').useSearch({shouldThrow: false})
   const notices = useNotices()
-  const {
-    engine,
-    servers,
-    session,
-    rpc: {client: rpc, utils},
-  } = useEngine()
+  const {engine, servers, session} = useEngine()
+  const {client: rpc, utils} = useRpc()
   const connection = () => engine()?.connection
   const platform = usePlatform()
   const rootNode = usePageHost().root
@@ -537,11 +533,11 @@ function createLoginLocked(): () => boolean {
 }
 
 function createKeptPlace(seed: Place) {
-  return createPlaceStores({rpc: useEngine().rpc.client, local: useLocalPersistence(), seed})
+  return createPlaceStores({rpc: useRpc().client, local: useLocalPersistence(), seed})
 }
 
 function createStoredRunning(activeSession: () => string | null, connected: () => boolean): () => boolean {
-  const {utils} = useEngine().rpc
+  const {utils} = useRpc()
   const activeRow = useQuery(() => {
     const sessionId = activeSession()
     return {

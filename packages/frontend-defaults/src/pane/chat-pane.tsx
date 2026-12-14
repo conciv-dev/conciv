@@ -53,7 +53,7 @@ import {
 } from '@conciv/types/chat-message-types'
 import {composerDraftSink, paneAttachments, returnQueueToDraft} from './pane-attachments.js'
 import {useLiveSessions} from '../app/context.js'
-import {useEngine, useConnected, useEngineReachability} from '../app/engine-provider.js'
+import {useConnected, useEngine, useEngineReachability, useRpc} from '../app/engine-provider.js'
 import {usePlatform} from '../app/platform.js'
 import {useHarnesses, useSessionHarness} from '../data/harness-meta.js'
 import {usePanelComposerFocus} from '../app/panel-focus.js'
@@ -209,7 +209,7 @@ function DraftUnsavedNotice(props: {
   retry: () => void
   keptHere: (draft: DraftContent) => boolean
 }): JSX.Element {
-  const {utils} = useEngine().rpc
+  const {utils} = useRpc()
   const reachability = useEngineReachability()
   const saves = useMutationState(() => ({
     filters: {
@@ -435,7 +435,7 @@ type OpenedChat = {chat: ChatSession; reopened: boolean}
 
 export function ChatPane(props: {sessionId: string; viewTab?: string}): JSX.Element {
   const pane = usePane()
-  const {utils} = useEngine().rpc
+  const {utils} = useRpc()
   const session = useQuery(() => utils.sessions.get.queryOptions({input: {sessionId: props.sessionId}}))
   const deleted = () => session.isSuccess && session.data.hidden
   const opened = createMemo<OpenedChat | undefined>(
@@ -453,7 +453,7 @@ export function ChatPane(props: {sessionId: string; viewTab?: string}): JSX.Elem
 }
 
 function OpenedChatPane(props: {opened: OpenedChat; sessionId: string; viewTab?: string}): JSX.Element {
-  const {utils} = useEngine().rpc
+  const {utils} = useRpc()
   const paneDrafts = usePaneDrafts()
   const announce = useAnnounce()
   const {reachability, notices} = useEngineNotices()
@@ -798,7 +798,7 @@ function ConversationLoading(props: {reopened: boolean; sessionId: string}): JSX
 }
 
 function useToolCatalog(): ToolCatalogView {
-  const {utils} = useEngine().rpc
+  const {utils} = useRpc()
   const connected = useConnected()
   const registryCatalog = useQuery(() => ({...utils.registry.catalog.queryOptions(), enabled: connected()}))
   return {
