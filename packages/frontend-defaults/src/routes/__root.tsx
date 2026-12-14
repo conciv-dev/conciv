@@ -52,7 +52,6 @@ import {LayersContext, makeLayerStack} from '@internal/frontend-app-api/lib/laye
 import {ShellFab} from '../shell/fab.js'
 import {engineLocked} from '../app/engine-login.js'
 import {NoticeContextProvider, useNotices} from '../shell/notice-context.js'
-import type {NoticeStore} from '../shell/notices.js'
 import type {EmitterRect} from '@conciv/mascot/solid'
 import {createLauncherLayout} from '../shell/launcher/layout.js'
 import {seedPlace, type Place} from '../shell/launcher/place.js'
@@ -75,7 +74,7 @@ import {DialogProvider} from '@internal/frontend-app-api/plugin/dialog-stack'
 import {PluginAttachment, PluginRoot} from '../runtime/plugin/root.js'
 import {withShellBuiltins} from '../runtime/plugin/builtins.js'
 import type {ServerBinding} from '@internal/frontend-app-api/plugin/servers'
-import {createLocalPersistence, type LocalPersistence} from '@internal/frontend-app-api/persistence/storage'
+import {createLocalPersistence} from '@internal/frontend-app-api/persistence/storage'
 import {PluginOverlay, PluginPanelKeys} from '../shell/plugin-surfaces.js'
 import '../styles.css'
 import 'virtual:uno.css'
@@ -136,17 +135,6 @@ function RootComponent() {
   )
 }
 
-function watchStorageFull(persistence: LocalPersistence, notices: NoticeStore): void {
-  createEffect(() => {
-    if (!persistence.noticePending()) return
-    persistence.acknowledgeNotice()
-    notices.notify('Some changes are not being saved', {
-      tone: 'danger',
-      description: "This browser's storage is full or unavailable, so plugin settings may be lost when you reload.",
-    })
-  })
-}
-
 function AppRoot() {
   const settings = Route.useRouteContext()().conciv.settings
   const queryClient = useQueryClient()
@@ -154,8 +142,13 @@ function AppRoot() {
   const pipParams = getRouteApi('/pip/$sessionId').useParams({shouldThrow: false})
   const quickSearch = getRouteApi('/quick').useSearch({shouldThrow: false})
   const notices = useNotices()
-  const localPersistence = createLocalPersistence()
-  watchStorageFull(localPersistence, notices)
+  const localPersistence = createLocalPersistence({
+    onStorageFull: () =>
+      notices.notify('Some changes are not being saved', {
+        tone: 'danger',
+        description: "This browser's storage is full or unavailable, so plugin settings may be lost when you reload.",
+      }),
+  })
   const {client: rpc, utils, session, engine, servers, bind} = useEngine()
   const apiBase = (): string => engine()?.apiBase ?? ''
   const connection = () => engine()?.connection
