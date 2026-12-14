@@ -1,6 +1,6 @@
 import {Outlet, createFileRoute} from '@tanstack/solid-router'
 import {Show, createMemo, type JSX, type ParentProps} from 'solid-js'
-import {useSettings} from '../app/context.js'
+import {useSettings} from '../app/preferences-provider.js'
 import {useLayers} from '@internal/frontend-app-api/lib/layers'
 import {usePanelChrome} from '../app/panel-chrome.js'
 import {Contribution} from '@internal/frontend-app-api/plugin/render'
