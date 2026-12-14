@@ -1,6 +1,6 @@
 import {splitProps, type JSX} from 'solid-js'
 import ChevronDown from 'lucide-solid/icons/chevron-down'
-import {Collapsible} from '@conciv/ui-kit-system'
+import {cn, Collapsible} from '@conciv/ui-kit-system'
 import {FOCUS} from '../../styled/classes.js'
 
 const TRIGGER = `group w-full flex items-center pad-optical-0 text-start text-sm color-muted rounded-sm cursor-pointer select-none bg-transparent transition-colors duration-120 ease-out hover:color-base ${FOCUS}`
@@ -23,7 +23,7 @@ export function CollapsibleSection(props: {
       defaultOpen={local.defaultOpen}
       open={local.open}
       onOpenChange={(details) => local.onOpenChange?.(details.open)}
-      class={`min-w-0 w-full ${local.class ?? ''}`}
+      class={cn('min-w-0 w-full', local.class)}
     >
       <Collapsible.Trigger class={TRIGGER}>
         <span class={HEADER_SLOT}>{local.header}</span>

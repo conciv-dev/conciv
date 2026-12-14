@@ -9,6 +9,7 @@ import * as radioGroup from '@zag-js/radio-group'
 import {useMachine, type ChangeDetails} from './agent/use-machine.js'
 import {nativeFocusPart} from './native-focus.js'
 import {CapText} from './cap-text.js'
+import {cn} from './utils/cn.js'
 
 const ROOT =
   'relative inline-flex items-center gap-0.5 p-0.5 rounded-md bg-hover border border-control data-[orientation=vertical]:flex-col data-[orientation=vertical]:items-stretch data-disabled:opacity-50'
@@ -34,23 +35,23 @@ function Root(props: RootProps & {readonly getRootNode?: never}) {
   })
   const service = useMachine({machine: segmentGroup, props: machineProps, agent: {actions: ['setValue'], closed: true}})
   const api = createMemo(() => radioGroup.connect(service, service.normalize))
-  return <Ark.RootProvider value={api} {...rest} class={`${ROOT}  ${local.class ?? ''}`} />
+  return <Ark.RootProvider value={api} {...rest} class={cn(ROOT, local.class)} />
 }
 
 function Indicator(props: ComponentProps<typeof Ark.Indicator>) {
   const [local, rest] = splitProps(props, ['class'])
-  return <Ark.Indicator {...rest} class={`${INDICATOR}  ${local.class ?? ''}`} />
+  return <Ark.Indicator {...rest} class={cn(INDICATOR, local.class)} />
 }
 
 function Item(props: ComponentProps<typeof Ark.Item>) {
   const [local, rest] = splitProps(props, ['class'])
-  return <Ark.Item {...rest} class={`${ITEM}  ${local.class ?? ''}`} />
+  return <Ark.Item {...rest} class={cn(ITEM, local.class)} />
 }
 
 function ItemText(props: ComponentProps<typeof Ark.ItemText>) {
   const [local, rest] = splitProps(props, ['class', 'children'])
   return (
-    <Ark.ItemText {...rest} class={`${ITEM_TEXT}  ${local.class ?? ''}`}>
+    <Ark.ItemText {...rest} class={cn(ITEM_TEXT, local.class)}>
       <CapText>{local.children}</CapText>
     </Ark.ItemText>
   )
@@ -58,7 +59,7 @@ function ItemText(props: ComponentProps<typeof Ark.ItemText>) {
 
 function Label(props: ComponentProps<typeof Ark.Label>) {
   const [local, rest] = splitProps(props, ['class'])
-  return <Ark.Label {...rest} class={`${LABEL}  ${local.class ?? ''}`} />
+  return <Ark.Label {...rest} class={cn(LABEL, local.class)} />
 }
 
 export const SegmentGroup = {

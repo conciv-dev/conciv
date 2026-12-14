@@ -93,7 +93,8 @@
     "@zag-js/types": "1.47.0",
     "class-variance-authority": "catalog:",
     "evlog": "catalog:",
-    "lucide-solid": "catalog:"
+    "lucide-solid": "catalog:",
+    "tailwind-merge": "catalog:"
   },
   "devDependencies": {
     "@internal/tsconfig": "workspace:*",

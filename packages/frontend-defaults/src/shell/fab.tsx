@@ -2,7 +2,7 @@ import {Show, Suspense, createMemo, createUniqueId, untrack, type Accessor, type
 import {createStore} from 'solid-js/store'
 import {createMediaQuery} from '@solid-primitives/media'
 import TriangleAlert from 'lucide-solid/icons/triangle-alert'
-import {Tooltip} from '@conciv/ui-kit-system'
+import {Tooltip, cn} from '@conciv/ui-kit-system'
 import {Mascot, type EmitterRect} from '@conciv/mascot/solid'
 import type {AttentionNotice} from '../app/attention.js'
 import {COUNT_BADGE, COUNT_BADGE_DIGITS} from '../lib/badge.js'
@@ -56,7 +56,7 @@ const FAB_UNAUTHORIZED_TOWARD_END = 'ps-6.5 pe-2 color-warning'
 const FAB_UNAUTHORIZED_TOWARD_START = 'ps-7.5 pe-1 color-warning'
 const FAB_NOTICE_TOWARD_END = 'ps-2 pe-3 color-base'
 const FAB_NOTICE_TOWARD_START = 'ps-3 pe-2 color-base'
-const FAB_FOOT = '!shadow-none !border-transparent !bg-transparent'
+const FAB_FOOT = 'shadow-none border-transparent bg-transparent media-mouse:hover:shadow-none'
 
 const UNAUTHORIZED_BADGE = 'Unauthorized'
 const MOUSE_QUERY = '(hover) and (pointer: fine)'
@@ -88,9 +88,7 @@ function footPlacement(footer: boolean, rightHalf: boolean): 'top-start' | 'left
 }
 
 function fabClass(options: {towardStart: boolean; footer: boolean}): string {
-  const direction = options.towardStart ? ' flex-row-reverse' : ''
-  const foot = options.footer ? ` ${FAB_FOOT}` : ''
-  return `${FAB_BASE}${direction} ${FAB_LIFT}${foot}`
+  return cn(FAB_BASE, options.towardStart && 'flex-row-reverse', FAB_LIFT, options.footer && FAB_FOOT)
 }
 
 export function ShellFab(props: {

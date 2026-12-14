@@ -1,6 +1,7 @@
 import {splitProps, type JSX} from 'solid-js'
 import {ark, type HTMLArkProps} from '@ark-ui/solid/factory'
 import {cva} from 'class-variance-authority'
+import {cn} from './utils/cn.js'
 
 type EmptyMediaVariant = 'icon' | 'default'
 
@@ -26,7 +27,7 @@ const content = cva('flex flex-col items-center gap-4 w-full max-w-sm min-w-0 te
 function Root(props: HTMLArkProps<'div'>): JSX.Element {
   const [local, rest] = splitProps(props, ['class', 'children'])
   return (
-    <ark.div data-slot="empty" {...rest} class={root({class: local.class})}>
+    <ark.div data-slot="empty" {...rest} class={cn(root(), local.class)}>
       <div class={LAYOUT}>{local.children}</div>
     </ark.div>
   )
@@ -34,31 +35,31 @@ function Root(props: HTMLArkProps<'div'>): JSX.Element {
 
 function Header(props: HTMLArkProps<'div'>): JSX.Element {
   const [local, rest] = splitProps(props, ['class'])
-  return <ark.div data-slot="empty-header" {...rest} class={header({class: local.class})} />
+  return <ark.div data-slot="empty-header" {...rest} class={cn(header(), local.class)} />
 }
 
 function Media(props: HTMLArkProps<'div'> & {variant?: EmptyMediaVariant}): JSX.Element {
   const [local, rest] = splitProps(props, ['class', 'variant', 'children'])
   return (
     <ark.div data-slot="empty-icon" data-variant={local.variant ?? 'default'} {...rest} class={MEDIA_SLOT}>
-      <div class={media({variant: local.variant, class: local.class})}>{local.children}</div>
+      <div class={cn(media({variant: local.variant}), local.class)}>{local.children}</div>
     </ark.div>
   )
 }
 
 function Title(props: HTMLArkProps<'div'>): JSX.Element {
   const [local, rest] = splitProps(props, ['class'])
-  return <ark.div data-slot="empty-title" {...rest} class={title({class: local.class})} />
+  return <ark.div data-slot="empty-title" {...rest} class={cn(title(), local.class)} />
 }
 
 function Description(props: HTMLArkProps<'div'>): JSX.Element {
   const [local, rest] = splitProps(props, ['class'])
-  return <ark.div data-slot="empty-description" {...rest} class={description({class: local.class})} />
+  return <ark.div data-slot="empty-description" {...rest} class={cn(description(), local.class)} />
 }
 
 function Content(props: HTMLArkProps<'div'>): JSX.Element {
   const [local, rest] = splitProps(props, ['class'])
-  return <ark.div data-slot="empty-content" {...rest} class={content({class: local.class})} />
+  return <ark.div data-slot="empty-content" {...rest} class={cn(content(), local.class)} />
 }
 
 export const Empty = {Root, Header, Media, Title, Description, Content}

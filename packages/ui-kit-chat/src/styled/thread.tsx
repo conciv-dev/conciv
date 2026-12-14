@@ -94,6 +94,7 @@ import {TraceBodyFrame} from './trace/output-block.js'
 import {RAIL_CARD_ELBOW, RAIL_CARD_HEAD, RAIL_CARD_TEE} from './trace/rail.js'
 import {AssistantActionBar} from './action-bar.js'
 import {FOCUS} from './classes.js'
+import {cn} from '@conciv/ui-kit-system'
 
 export type ThreadComponents = {
   AssistantMessage?: Component
@@ -683,7 +684,7 @@ function ThreadRoot(props: ThreadRootProps): JSX.Element {
   onMount(warmCodeHighlighterWhenIdle)
   return (
     <ThreadPrimitive.Root
-      class={`color-base font-sans flex flex-col h-full min-h-0 ${props.class ?? ''}`}
+      class={cn('color-base font-sans flex flex-col h-full min-h-0', props.class)}
       onNearStart={props.onNearStart}
     >
       <PlainTextFallbackContext.Provider value={false}>{props.children}</PlainTextFallbackContext.Provider>

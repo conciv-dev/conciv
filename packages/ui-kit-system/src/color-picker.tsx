@@ -7,6 +7,7 @@ import {nativeFocusPart} from './native-focus.js'
 import Check from 'lucide-solid/icons/check'
 import {INPUT_FRAME} from './input-frame.js'
 import {POPUP_IN} from './popup-classes.js'
+import {cn} from './utils/cn.js'
 
 const Trigger = nativeFocusPart(Ark.Trigger, 'button')
 const AreaThumb = nativeFocusPart(Ark.AreaThumb, 'div')
@@ -27,7 +28,7 @@ const PRESET =
 const PRESET_SWATCH = 'grid place-items-center size-4.5 rounded-pill'
 const PANEL_EDGE = '[filter:drop-shadow(0_0_1px_var(--chat-surface))]'
 const PRESET_CHECK = `size-3 color-inverted ${PANEL_EDGE}`
-const CONTENT = `hidden data-open:flex ${POPUP_IN} flex-col gap-3 w-60 p-3 z-dropdown rounded-lg bg-base border border-base shadow-lg focus-visible:outline-none`
+const CONTENT = `not-data-open:hidden data-open:flex ${POPUP_IN} flex-col gap-3 w-60 p-3 z-dropdown rounded-lg bg-base border border-base shadow-lg focus-visible:outline-none`
 const AREA = 'relative h-36 overflow-hidden rounded-md touch-none'
 const THUMB = `size-3.5 rounded-pill border-2 border-current color-base ${PANEL_EDGE} -translate-x-1/2 -translate-y-1/2 focus-ring`
 const SLIDER = 'relative h-3 rounded-pill'
@@ -97,7 +98,7 @@ export function ColorPicker(props: ColorPickerProps): JSX.Element {
   })
   const api = createMemo(() => colorPicker.connect(service, service.normalize))
   return (
-    <Ark.RootProvider value={api} class={`${ROOT}  ${local.class ?? ''}`}>
+    <Ark.RootProvider value={api} class={cn(ROOT, local.class)}>
       <Ark.Control class={CONTROL}>
         <Trigger class={TRIGGER}>
           <Ark.ValueSwatch class={VALUE_SWATCH} />

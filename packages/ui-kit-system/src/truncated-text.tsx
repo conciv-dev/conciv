@@ -1,10 +1,10 @@
 import {createEventListenerMap} from '@solid-primitives/event-listener'
 import {createMutationObserver} from '@solid-primitives/mutation-observer'
-import {cx} from 'class-variance-authority'
 import type {JSX} from 'solid-js'
 import {createStore} from 'solid-js/store'
 import type {PlacementSide} from './motion.js'
 import {Tooltip} from './tooltip.js'
+import {cn} from './utils/cn.js'
 
 export type TruncatedTextProps = {
   text: string
@@ -28,7 +28,7 @@ export function TruncatedText(props: TruncatedTextProps): JSX.Element {
     <Tooltip.Root disabled={!clip.isClipped()} positioning={{placement: props.side ?? 'top'}}>
       <Tooltip.Trigger
         asChild={(triggerProps) => (
-          <span {...triggerProps()} ref={clip.trigger} class={cx('truncate', props.class)}>
+          <span {...triggerProps()} ref={clip.trigger} class={cn('truncate', props.class)}>
             {props.children ?? props.text}
           </span>
         )}

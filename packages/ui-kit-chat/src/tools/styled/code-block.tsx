@@ -3,7 +3,7 @@ import {createResizeObserver} from '@solid-primitives/resize-observer'
 import {makeEventListener} from '@solid-primitives/event-listener'
 import {PlainTextFallbackContext} from '../../styled/markdown-context.js'
 import {cva} from 'class-variance-authority'
-import {ClipboardCopyButton, Collapsible, TruncatedText, type ClipboardCopyLabels} from '@conciv/ui-kit-system'
+import {cn, ClipboardCopyButton, Collapsible, TruncatedText, type ClipboardCopyLabels} from '@conciv/ui-kit-system'
 import {chatKitErrors} from '@conciv/errors'
 import {FOCUS_INSET} from '../../styled/classes.js'
 import {FoldIndicator} from '../../styled/trace/trace-row.js'
@@ -28,7 +28,7 @@ function PlainCode(props: {class: string; text: string}): JSX.Element {
   const plainText = useContext(PlainTextFallbackContext)
   return (
     <Show when={plainText}>
-      <pre class={`${props.class} whitespace-pre-wrap`}>{props.text}</pre>
+      <pre class={cn(props.class, 'whitespace-pre-wrap')}>{props.text}</pre>
     </Show>
   )
 }
@@ -138,7 +138,7 @@ export function CodeBlock(props: CodeBlockProps): JSX.Element {
     collapsed: () => local.collapsed === true,
   }
   const boxClass = () =>
-    `${block.collapsed() ? BOX_FOLD : BOX}  ${BOX_TONE[block.tone()]}  ${TEXT_SIZE[block.size()]}  ${local.class ?? ''}`
+    cn(block.collapsed() ? BOX_FOLD : BOX, BOX_TONE[block.tone()], TEXT_SIZE[block.size()], local.class)
   return (
     <CodeBlockContext.Provider value={block}>
       <Show

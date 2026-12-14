@@ -94,6 +94,7 @@ export var Tooltip /* const */
 // #endregion
 
 // #region Other
+export { cn }
 export { createListCollection }
 export { createToaster }
 export { FocusTrap }

@@ -3,6 +3,7 @@ import {RadioGroup as Ark, type RadioGroupRootProps, type RadioGroupValueChangeD
 import * as radioGroup from '@zag-js/radio-group'
 import {useMachine, type ChangeDetails} from './agent/use-machine.js'
 import {nativeFocusPart} from './native-focus.js'
+import {cn} from './utils/cn.js'
 
 const ROOT = 'flex flex-col gap-1.5 min-w-0'
 const ITEM =
@@ -55,7 +56,7 @@ export function RadioCards(props: RadioCardsProps): JSX.Element {
   ])
   return (
     <RadioGroup.Root
-      class={`${ROOT}  ${local.class ?? ''}`}
+      class={cn(ROOT, local.class)}
       value={local.value ?? null}
       onValueChange={(details, change) => {
         if (details.value !== null) local.onValueChange?.(details.value, change)

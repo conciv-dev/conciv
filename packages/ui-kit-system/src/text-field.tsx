@@ -9,6 +9,7 @@ import * as input from './machines/input/input.js'
 import * as textarea from './machines/textarea/textarea.js'
 import {applyAutosize} from './autosize.js'
 import {EDITABLE_HOVER, FIELD_MOTION, INPUT_FRAME} from './input-frame.js'
+import {cn} from './utils/cn.js'
 
 const ROOT = 'flex flex-col gap-1'
 const LABEL = 'text-sm color-muted font-sans'
@@ -86,10 +87,10 @@ export function TextField(props: TextFieldProps): JSX.Element {
     </div>
   )
   return (
-    <Show when={!field} fallback={<div class={`min-w-0 ${local.class ?? ''}`}>{frame()}</div>}>
-      <Show when={local.label} fallback={<div class={`${ROOT}  ${local.class ?? ''}`}>{frame()}</div>}>
+    <Show when={!field} fallback={<div class={cn('min-w-0', local.class)}>{frame()}</div>}>
+      <Show when={local.label} fallback={<div class={cn(ROOT, local.class)}>{frame()}</div>}>
         {(label) => (
-          <Field.Root class={`${ROOT}  ${local.class ?? ''}`} ids={{control: local.id ?? `input:${id}`}}>
+          <Field.Root class={cn(ROOT, local.class)} ids={{control: local.id ?? `input:${id}`}}>
             <Field.Label class={LABEL}>{label()}</Field.Label>
             {frame()}
           </Field.Root>
@@ -184,7 +185,7 @@ export function TextArea(props: TextAreaProps): JSX.Element {
         if (typeof forwardRef === 'function') forwardRef(node)
       }}
       rows={local.minRows}
-      class={`${local.unstyled ? TEXTAREA_BARE : TEXTAREA}  ${local.class ?? ''}`}
+      class={cn(local.unstyled ? TEXTAREA_BARE : TEXTAREA, local.class)}
       {...mergeHandlers(() => api().getTextareaProps(), {
         onInput: (event: InputEvent & {currentTarget: HTMLTextAreaElement; target: HTMLTextAreaElement}) => {
           grow()

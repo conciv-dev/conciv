@@ -1,6 +1,6 @@
 import {cva} from 'class-variance-authority'
 import {Show, splitProps, type JSX} from 'solid-js'
-import {createClipCheck, Tooltip} from '@conciv/ui-kit-system'
+import {cn, createClipCheck, Tooltip} from '@conciv/ui-kit-system'
 
 type ChipKind = 'field' | 'pill'
 
@@ -73,7 +73,7 @@ export function Chip(props: ChipProps): JSX.Element {
   const kind = (): ChipKind => local.kind ?? 'field'
   const text = (): ChipText => ({kind: kind(), name: local.name, value: local.value, valueRef: clip.text})
   const chipClass = (): string =>
-    `${chip({kind: kind(), tone: local.tone ?? 'neutral', compact: local.compact ?? false})} ${local.class ?? ''}`
+    cn(chip({kind: kind(), tone: local.tone ?? 'neutral', compact: local.compact ?? false}), local.class)
   return (
     <Tooltip.Root disabled={local.tooltip === undefined && !clip.isClipped()}>
       <Show
@@ -138,12 +138,12 @@ function pillValue(text: ChipText): JSX.Element {
 
 export function ChipRow(props: {class?: string; children: JSX.Element}): JSX.Element {
   const [local] = splitProps(props, ['class', 'children'])
-  const rowClass = (): string => `${ROW} ${local.class ?? ''}`
+  const rowClass = (): string => cn(ROW, local.class)
   return <dl class={rowClass()}>{local.children}</dl>
 }
 
 export function ChipGroup(props: {class?: string; children: JSX.Element}): JSX.Element {
   const [local] = splitProps(props, ['class', 'children'])
-  const rowClass = (): string => `${ROW} ${local.class ?? ''}`
+  const rowClass = (): string => cn(ROW, local.class)
   return <div class={rowClass()}>{local.children}</div>
 }

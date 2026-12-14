@@ -20,7 +20,7 @@ import type {ChatPart, ToolCallPart, ChatMessage} from '@conciv/types/chat-messa
 import type {ToolViewCtx} from '@conciv/types/tool-view-types'
 import type {ToolCardEntry, ToolCardView} from '../tools/primitives/define-toolkit.js'
 import {Key} from '@solid-primitives/keyed'
-import {Collapsible, TruncatedText} from '@conciv/ui-kit-system'
+import {cn, Collapsible, TruncatedText} from '@conciv/ui-kit-system'
 import {INERT_TOOL_CTX} from '../store/tool-context.js'
 import {Activity as ActivityPrimitive, useActivity, type ActivityLabeler} from '../primitives/activity/activity.js'
 import {
@@ -90,7 +90,7 @@ function Root(props: ActivityProps): JSX.Element {
           groupEntries: () => props.groupEntries ?? parent.groupEntries(),
         }}
       >
-        <div class={`color-base font-sans flex flex-col min-h-0 min-w-0 ${props.class ?? ''}`}>{props.children}</div>
+        <div class={cn('color-base font-sans flex flex-col min-h-0 min-w-0', props.class)}>{props.children}</div>
       </ActivityConfigContext.Provider>
     </ActivityPrimitive.Root>
   )
@@ -391,7 +391,7 @@ function Timeline(props: {id?: string; 'aria-label'?: string; class?: string; ch
     <div
       id={props.id}
       aria-label={props['aria-label']}
-      class={`px-2.5 py-2.5 flex flex-1 flex-col-reverse min-h-0 min-w-0 overflow-y-auto ${props.class ?? ''}`}
+      class={cn('px-2.5 py-2.5 flex flex-1 flex-col-reverse min-h-0 min-w-0 overflow-y-auto', props.class)}
       role="log"
       aria-live="polite"
     >

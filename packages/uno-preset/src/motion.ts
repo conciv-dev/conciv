@@ -1,5 +1,6 @@
 import type {Theme} from '@unocss/preset-wind4'
 import type {StaticShortcutMap} from 'unocss'
+import {controls} from './shortcuts.js'
 
 const SCALE_IN = '{from{opacity:0;transform:scale(0.96)}to{opacity:1;transform:scale(1)}}'
 const FADE_IN = '{from{opacity:0}to{opacity:1}}'
@@ -159,3 +160,5 @@ export const motion = {
     '[transition:color_120ms_var(--ease-out),border-color_120ms_var(--ease-out),background-color_120ms_var(--ease-out)]',
   'trans-op-rotate': '[transition:opacity_120ms_var(--ease-out),rotate_120ms_var(--ease-out)]',
 } satisfies StaticShortcutMap
+
+export const transitionShortcuts = Object.keys({...controls, ...motion}).filter((name) => name.startsWith('trans-'))

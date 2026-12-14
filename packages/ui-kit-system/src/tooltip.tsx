@@ -2,7 +2,6 @@ import {ark} from '@ark-ui/solid/factory'
 import {Tooltip as Ark} from '@ark-ui/solid/tooltip'
 import {dataAttr} from '@zag-js/dom-query'
 import {mergeProps} from '@zag-js/solid'
-import {cx} from 'class-variance-authority'
 import {
   createContext,
   createMemo,
@@ -24,6 +23,7 @@ import {LayerAreaContext} from './layer-portal.js'
 import {nativeFocusPart, type FocusArgument} from './native-focus.js'
 import type {TooltipApi, TooltipMember, TooltipRootProps, ZagTriggerProps} from './tooltip-machine.js'
 import {TooltipProvider, useTooltipProvider, type TooltipProviderValue} from './tooltip-provider.js'
+import {cn} from './utils/cn.js'
 
 type MemberScope = {provider: TooltipProviderValue; key: string}
 
@@ -150,7 +150,7 @@ function Content(props: ComponentProps<typeof Ark.Content>): JSX.Element {
     <Show when={member.provider.layer(member.key)}>
       {(mount) => (
         <Portal mount={mount()}>
-          <ark.div {...area?.()} {...rest} class={cx(CONTENT_ROW, local.class)}>
+          <ark.div {...area?.()} {...rest} class={cn(CONTENT_ROW, local.class)}>
             <CapText>{local.children}</CapText>
           </ark.div>
         </Portal>

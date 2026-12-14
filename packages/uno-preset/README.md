@@ -44,10 +44,28 @@ The neutral colors are shortcuts over the skin's variables: `bg-base`, `bg-secon
 - `motion.ts`: `anim-*` (each with its reduced-motion fallback) and `trans-*`.
 - `shortcuts.ts`: `prose-chat`, `scrollbar-hidden`, `outline-focus`, `focus-ring`, `max-w-viewport-inset`,
   `margin-reset`, `font-inherit-all`, `press-scale`, `trans-press`, `grid-icon-body`, `shadow-tooltip`, and the
-  `shadow-chat-*` shadows and `layers`, the z ladder below.
+  `shadow-chat-*` shadows and `layers`, the z ladder below; `children-over-inline-styles` puts `!important` on its
+  children's position, inset, size, transform, opacity, visibility, border, radius and shadow, to beat zag's inline
+  styles in the PiP window.
 - `rules.ts`: optical spacing (`pad-optical-<n>`, `optical-inset-<n>`, `px-optical-inset`, `icon-line`,
-  `text-cap-box`), the panel inset (`px-chat-inset`, `ps-chat-inset`) and `ps-chat-gutter`.
+  `text-cap-box`), the panel inset (`px-chat-inset`, `ps-chat-inset`) and `ps-chat-gutter`. Each is made by
+  `defineRule` (`define-rule.ts`): its name once, its CSS (an object, or a function of the value and the escaped
+  selector), and `replaces`, the tailwind-merge group ids of the utilities it overrides.
 - `variants.ts`: `svg:`, any svg inside.
+
+## Merging a caller's class
+
+`mergeConfig` (`./merge`) is the tailwind-merge extension `cn` in `@conciv/ui-kit-system` is built from. It holds:
+
+- one class group per rule, conflicting with the groups its `replaces` names, from the same list as the UnoCSS rules;
+- the Wind4 names kit callers pass that tailwind-merge does not group: `color-*`, `leading-inherit|chat|chat-gutter`,
+  `tracking-chat-caps`, `rounded-pill|<n>`, `content-empty`, `h-<n><unit>`, `w-$…`, `max-h-<n><unit>`,
+  `max-w-<n><unit>|$…`, `min-w-$…`, `top-$…`, `left-$…`, `stroke-cap-round`, `border-s-solid`;
+- the `trans-*` shortcuts as one group, since a caller's `trans-color-bg` replaces Button's `trans-press`;
+- no `font-size` to `leading` conflict: a Wind4 `text-<size>` reads `--unx-leading`, so a `leading-*` always wins.
+
+A kit part merges with `cn(base, props.class)`, the caller last. tailwind-merge only removes whole classes, so a
+caller's longhand (`px-3`) over a kit's rule (`pad-optical-2`) keeps both, and the sheet order decides, as before.
 
 ## The z ladder
 
@@ -72,6 +90,8 @@ tooltip inside a dialog or drawer shows on top.
 
 `blocklist.ts`, carried by `presetConciv`, so every config generates nothing for:
 
+- `!important` on any utility (`!p-2`, `p-2!`, `hover:!bg-hover`): a kit part merges your class over its own with
+  `cn`; beat an inline style with the `style` prop;
 - a plain z-index (`z-50`, `z-[70]`, `-z-1`, `z-0`, behind any variant): use a layer from the ladder; `z-auto` is
   allowed, and a shortcut's expansion is never re-checked;
 - a margin, except `m*-auto`: space boxes with the parent's `gap` or padding;
@@ -92,9 +112,12 @@ passes `presetConciv({blocklist: false})`.
 
 ## Invariants
 
-- `exports` (`package.json`): `.`, `./build-shadow-css`, `./theme`, `./panel` and `./media`, each `types` from
+- `exports` (`package.json`): `.`, `./build-shadow-css`, `./theme`, `./panel`, `./media` and `./merge`, each `types` from
   `./src/<name>.ts` and `import` from `./dist/<name>.js`; private; peer `unocss`. `./panel` and `./media` have no
-  dependencies and are safe in the browser bundle.
+  dependencies and are safe in the browser bundle; `./merge` imports only types from tailwind-merge and nothing from
+  unocss, so the kit's build inlines it.
+- Every rule is made by `defineRule`; `presetConciv` adds no rule of its own and no sub-preset but Wind4 and
+  typography.
 
 ## Verification
 

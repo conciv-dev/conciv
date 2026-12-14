@@ -16,9 +16,9 @@ type Option = {value: string; label: string}
 
 type FieldProps = {label: string; hint?: string; lock?: string}
 
-const SEGMENT_ROOT = '!grid w-full !gap-0.5 !p-0.5 !bg-sunken !border-base !rounded-sm'
-const SEGMENT_ITEM = '!text-sm !leading-inherit !rounded-xs'
-const SEGMENT_INDICATOR = '!rounded-xs !bg-active !border-strong !shadow-none'
+const SEGMENT_ROOT = 'grid w-full gap-0.5 p-0.5 bg-sunken border-base rounded-sm'
+const SEGMENT_ITEM = 'text-sm leading-inherit rounded-xs'
+const SEGMENT_INDICATOR = 'rounded-xs bg-active border-strong shadow-none'
 
 export function SegmentField(props: FieldProps & {options: readonly Option[]}): JSX.Element {
   const [local] = splitProps(props, ['label', 'hint', 'lock', 'options'])
@@ -104,7 +104,7 @@ export function SkinField(props: FieldProps & {skins: readonly SkinName[]; shown
   )
 }
 
-const SELECT_TRIGGER = '!w-37.5'
+const SELECT_TRIGGER = 'w-37.5'
 
 export function SelectRow(
   props: FieldProps & {

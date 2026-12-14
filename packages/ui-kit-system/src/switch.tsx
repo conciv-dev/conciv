@@ -27,6 +27,7 @@ import {
   type FrameTick,
   type Spring,
 } from './motion.js'
+import {cn} from './utils/cn.js'
 
 const ROOT =
   'inline-flex items-center gap-2 cursor-pointer select-none data-disabled:opacity-50 data-disabled:cursor-not-allowed'
@@ -204,7 +205,7 @@ function Root(props: RootProps & {readonly getRootNode?: never}) {
   const api = createMemo(() => zagSwitch.connect(service, service.normalize))
   return (
     <SwitchMotionContext.Provider value={motion}>
-      <Ark.RootProvider value={api} {...rest} class={`${ROOT}  ${local.class ?? ''}`} />
+      <Ark.RootProvider value={api} {...rest} class={cn(ROOT, local.class)} />
     </SwitchMotionContext.Provider>
   )
 }
@@ -306,7 +307,7 @@ function Control(props: ComponentProps<typeof Ark.Control>) {
         motion?.setControl(element)
         if (typeof local.ref === 'function') local.ref(element)
       }}
-      class={`${CONTROL}  ${local.class ?? ''}`}
+      class={cn(CONTROL, local.class)}
       onPointerDown={(event) => {
         const prevented = event.defaultPrevented
         callHandler({handler: handlers.onPointerDown, event})
@@ -350,14 +351,14 @@ function Thumb(props: ComponentProps<typeof Ark.Thumb>) {
         motion?.setThumb(element)
         if (typeof local.ref === 'function') local.ref(element)
       }}
-      class={`${THUMB}  ${local.class ?? ''}`}
+      class={cn(THUMB, local.class)}
     />
   )
 }
 
 function Label(props: ComponentProps<typeof Ark.Label>) {
   const [local, rest] = splitProps(props, ['class'])
-  return <Ark.Label {...rest} class={`${LABEL}  ${local.class ?? ''}`} />
+  return <Ark.Label {...rest} class={cn(LABEL, local.class)} />
 }
 
 const NativeHiddenInput = nativeFocusPart(Ark.HiddenInput, 'input')

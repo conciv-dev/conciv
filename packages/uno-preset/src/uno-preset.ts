@@ -1,24 +1,28 @@
 import presetWind4, {type Theme} from '@unocss/preset-wind4'
 import {fileURLToPath} from 'node:url'
-import type {CSSEntry, Preflight, Preset, UserConfig} from 'unocss'
+import {toEscapedSelector, type CSSEntry, type Preflight, type Preset, type Rule, type UserConfig} from 'unocss'
 import {colors, colorShortcuts, theme, variablePrefix} from './theme.js'
 import {motion} from './motion.js'
 import {typography} from './typography.js'
 import {controls, effects, layers, shadows, shortcuts} from './shortcuts.js'
-import {gutterRules, insetRules, opticalRules} from './rules.js'
+import {ruleDefinitions} from './rules.js'
+import {isValueRule, type RuleDefinition} from './define-rule.js'
 import {svgVariant} from './variants.js'
 import {blocklist} from './blocklist.js'
 
-const animationEase: Preset<Theme> = {
-  name: '@internal/uno-preset/animation-ease',
-  rules: [
-    [
-      /^animate-ease-(.+)$/,
-      ([, key], {theme}) =>
-        key && theme.ease?.[key] ? {'animation-timing-function': `var(--ease-${key})`} : undefined,
-    ],
-  ],
+function toUnoRule(rule: RuleDefinition): Rule<Theme> {
+  if (isValueRule(rule)) {
+    return [
+      new RegExp(`^${rule.name}-(${rule.value})$`),
+      ([, value = ''], {rawSelector}) => rule.css(value, toEscapedSelector(rawSelector)),
+    ]
+  }
+  const css = rule.css
+  if (typeof css !== 'function') return [rule.name, css]
+  return [new RegExp(`^${rule.name}$`), (_match, {rawSelector}) => css(toEscapedSelector(rawSelector))]
 }
+
+export const rules = ruleDefinitions.map(toUnoRule)
 
 const registeredProperties: Preflight = {
   getCSS: () => `
@@ -52,9 +56,8 @@ export function presetConciv(options: PresetConcivOptions = {}): Preset<Theme> {
         dark: 'class',
       }),
       typography,
-      animationEase,
     ],
-    rules: [...insetRules, ...gutterRules, ...opticalRules],
+    rules,
     variants: [svgVariant],
     preflights: plugin ? [] : [registeredProperties],
     separators: [':'],

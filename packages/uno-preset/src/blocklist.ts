@@ -3,6 +3,7 @@ import type {BlocklistRule} from 'unocss'
 
 const MARGIN = /^-?m[trblxyse]?-(?!auto$)/
 const PLAIN_Z_INDEX = /^-?z-(?:\d+|\[[^\]]+\])$/
+const IMPORTANT = /(?:^|:)(?:!|important:)|!$/
 const VARIANTS = '^(?:[\\w-]+:)*-?'
 const COLOR_PREFIX =
   'bg|text|color|border(?:-[trblxyse])?|ring|outline|fill|stroke|from|via|to|decoration|divide|accent|caret|placeholder'
@@ -13,6 +14,13 @@ const TRANSPARENCY = new RegExp(`${COLOR_UTILITY}[\\w-]+\\/[\\d.]+$`)
 const PALETTE = new RegExp(`${COLOR_UTILITY}(?:${Object.keys(paletteColors).join('|')})(?:-\\d{2,3})?$`)
 
 export const blocklist: BlocklistRule[] = [
+  [
+    (raw) => IMPORTANT.test(raw),
+    {
+      message:
+        'no !important: kit parts merge your class over theirs with cn(); beat an inline style with the style prop (packages/uno-preset/README.md)',
+    },
+  ],
   [
     PLAIN_Z_INDEX,
     {message: 'no plain z-index: use a layer from the ladder (z-dropdown, z-tooltip …, packages/uno-preset/README.md)'},

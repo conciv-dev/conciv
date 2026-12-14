@@ -1,52 +1,56 @@
-import {toEscapedSelector, type Rule} from 'unocss'
+import {defineRule, type RuleDefinition} from './define-rule.js'
 
 const CHAT_INSET = 'calc(var(--spacing) * var(--chat-inset-step))'
-
-const SIDES = [
-  ['px', 'padding-inline'],
-  ['ps', 'padding-inline-start'],
-] as const
-
-export const insetRules: Rule[] = SIDES.map(([prefix, property]) => [`${prefix}-chat-inset`, {[property]: CHAT_INSET}])
-
-export const gutterRules: Rule[] = [['ps-chat-gutter', {'padding-inline-start': 'var(--chat-trace-gutter)'}]]
 
 const LINE_SLACK = '(1lh - 1cap) / 2'
 
 const EM_STEP = 'calc(var(--optical-scale, 1) * 0.25em)'
 
-export const opticalRules: Rule[] = [
-  [
-    /^pad-optical-(\d+(?:\.\d+)?)$/,
-    ([, step]) => ({
+const STEP = String.raw`\d+(?:\.\d+)?`
+
+const INLINE_PADDING = ['px', 'ps', 'pe', 'pr', 'pl'] as const
+
+const BLOCK_PADDING = ['py', 'pbs', 'pbe', 'pt', 'pb'] as const
+
+export const ruleDefinitions: readonly RuleDefinition[] = [
+  defineRule({name: 'px-chat-inset', css: {'padding-inline': CHAT_INSET}, replaces: INLINE_PADDING}),
+  defineRule({name: 'ps-chat-inset', css: {'padding-inline-start': CHAT_INSET}, replaces: ['ps']}),
+  defineRule({name: 'ps-chat-gutter', css: {'padding-inline-start': 'var(--chat-trace-gutter)'}, replaces: ['ps']}),
+  defineRule({
+    name: 'pad-optical',
+    value: STEP,
+    css: (step) => ({
       '--optical-py': `calc(${EM_STEP} * ${step})`,
       '--optical-px': `calc(var(--optical-py) + ${LINE_SLACK})`,
       'padding-block': 'var(--optical-py)',
       'padding-inline': 'var(--optical-px)',
       gap: 'var(--optical-px)',
     }),
-  ],
-  [
-    /^optical-inset-(\d+(?:\.\d+)?)$/,
-    ([, step], {rawSelector}) =>
+    replaces: ['p', ...INLINE_PADDING, ...BLOCK_PADDING],
+  }),
+  defineRule({
+    name: 'optical-inset',
+    value: STEP,
+    css: (step, selector) =>
       [
         `@property --optical-inset {\n  syntax: '<length>';\n  inherits: true;\n  initial-value: 0px;\n}`,
-        `${toEscapedSelector(rawSelector)} {\n  --optical-inset: calc(${EM_STEP} * ${step} + ${LINE_SLACK});\n}`,
+        `${selector} {\n  --optical-inset: calc(${EM_STEP} * ${step} + ${LINE_SLACK});\n}`,
       ].join('\n'),
-  ],
-  ['px-optical-inset', {'padding-inline': 'var(--optical-inset)'}],
-  [
-    'icon-line',
-    {width: '1lh', height: '1lh', 'margin-inline': 'calc(var(--optical-py, 0px) - var(--optical-px, 0px))'},
-  ],
-  [
-    /^text-cap-box$/,
-    (_match, {rawSelector}) => {
-      const selector = toEscapedSelector(rawSelector)
-      return [
+    replaces: [],
+  }),
+  defineRule({name: 'px-optical-inset', css: {'padding-inline': 'var(--optical-inset)'}, replaces: INLINE_PADDING}),
+  defineRule({
+    name: 'icon-line',
+    css: {width: '1lh', height: '1lh', 'margin-inline': 'calc(var(--optical-py, 0px) - var(--optical-px, 0px))'},
+    replaces: ['size', 'w', 'h', 'mx', 'ms', 'me', 'mr', 'ml'],
+  }),
+  defineRule({
+    name: 'text-cap-box',
+    css: (selector) =>
+      [
         `${selector} {\n  text-box: trim-both cap alphabetic;\n  min-height: 1lh;\n}`,
         `@supports (text-box: cap alphabetic) {\n  ${selector} {\n    padding-block: calc(${LINE_SLACK});\n  }\n}`,
-      ].join('\n')
-    },
-  ],
+      ].join('\n'),
+    replaces: ['min-h', ...BLOCK_PADDING],
+  }),
 ]

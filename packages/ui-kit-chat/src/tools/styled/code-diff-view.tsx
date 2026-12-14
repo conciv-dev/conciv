@@ -8,6 +8,7 @@ import {
 } from '@conciv/solid-diffs'
 import {FILE_HEADER_CSS} from '../primitives/tool-presentation.js'
 import {codeTheme} from '../../theme/code-theme.js'
+import {cn} from '@conciv/ui-kit-system'
 
 type CodeFile = {name: string; lang?: string; contents: string}
 
@@ -48,8 +49,8 @@ export function CodeView(props: {class: string; file: CodeFile; wrap: boolean; l
 export function CodeStreamView(props: {class: string; file: CodeFile}): JSX.Element {
   return (
     <SolidCodeStream
-      class={`${props.class}  ${STREAM_HOST_FONT}`}
-      plainClass={`${props.class} ${STREAM_PLAIN_TEXT}`}
+      class={cn(STREAM_HOST_FONT, props.class)}
+      plainClass={cn(STREAM_PLAIN_TEXT, props.class)}
       options={codeOptions({wrap: true, lineNumbers: false})}
       file={props.file}
     />

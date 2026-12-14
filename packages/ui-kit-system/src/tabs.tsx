@@ -4,6 +4,7 @@ import * as tabs from '@zag-js/tabs'
 import {useMachine, type ChangeDetails} from './agent/use-machine.js'
 import {nativeFocusPart} from './native-focus.js'
 import {CapText} from './cap-text.js'
+import {cn} from './utils/cn.js'
 
 const LIST = 'relative flex items-center gap-1 border-b border-base'
 const TRIGGER =
@@ -25,20 +26,20 @@ function Root(props: RootProps & {readonly getRootNode?: never}) {
     agent: {actions: ['setValue'], closed: true, reveals: true},
   })
   const api = createMemo(() => tabs.connect(service, service.normalize))
-  return <Ark.RootProvider value={api} {...rest} class={`${ROOT}  ${local.class ?? ''}`} />
+  return <Ark.RootProvider value={api} {...rest} class={cn(ROOT, local.class)} />
 }
 
 const NativeTrigger = nativeFocusPart(Ark.Trigger, 'button')
 
 function List(props: ComponentProps<typeof Ark.List>) {
   const [local, rest] = splitProps(props, ['class'])
-  return <Ark.List {...rest} class={`${LIST}  ${local.class ?? ''}`} />
+  return <Ark.List {...rest} class={cn(LIST, local.class)} />
 }
 
 function Trigger(props: ComponentProps<typeof Ark.Trigger>) {
   const [local, rest] = splitProps(props, ['class', 'children'])
   return (
-    <NativeTrigger {...rest} class={`${TRIGGER}  ${local.class ?? ''}`}>
+    <NativeTrigger {...rest} class={cn(TRIGGER, local.class)}>
       <CapText>{local.children}</CapText>
     </NativeTrigger>
   )
@@ -46,12 +47,12 @@ function Trigger(props: ComponentProps<typeof Ark.Trigger>) {
 
 function Content(props: ComponentProps<typeof Ark.Content>) {
   const [local, rest] = splitProps(props, ['class'])
-  return <Ark.Content {...rest} class={`${CONTENT}  ${local.class ?? ''}`} />
+  return <Ark.Content {...rest} class={cn(CONTENT, local.class)} />
 }
 
 function Indicator(props: ComponentProps<typeof Ark.Indicator>) {
   const [local, rest] = splitProps(props, ['class'])
-  return <Ark.Indicator {...rest} class={`${INDICATOR}  ${local.class ?? ''}`} />
+  return <Ark.Indicator {...rest} class={cn(INDICATOR, local.class)} />
 }
 
 export const Tabs = {...Ark, Root, List, Trigger, Content, Indicator}
