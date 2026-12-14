@@ -63,16 +63,14 @@ function engineSource(init: ConcivInit): EngineSource {
   return {kind: 'given', engine: {apiBase, connection}}
 }
 
-export type WidgetName = {readonly id: WidgetId; readonly named: boolean}
-
 export function mountImpl({
   init,
-  name,
+  id,
   el,
   panel,
 }: {
   init: ConcivInit
-  name: WidgetName
+  id: WidgetId
   el: HTMLElement
   panel: PanelProxy
 }): () => void {
@@ -81,8 +79,8 @@ export function mountImpl({
   const servers = engine.kind === 'address' && engine.apiBase === undefined
   const platform: Platform = {
     engine,
-    id: name.id,
-    tab: name.named ? 'claim' : 'fresh',
+    id,
+    tab: init.id === undefined ? 'fresh' : 'claim',
     navigation: servers ? {history: createMemoryHistory({initialEntries: [connectPath(settings)]})} : 'stored',
     host: {kind: 'element', el, surface: settings.surface === 'dock' ? 'dock' : 'page'},
     settings,
@@ -96,7 +94,12 @@ export function mountImpl({
     drafts: 'browser',
   }
   return createRoot((dispose) => {
-    createComponent(ConcivApp, {platform})
+    try {
+      createComponent(ConcivApp, {platform})
+    } catch (cause) {
+      dispose()
+      throw cause
+    }
     return dispose
   })
 }

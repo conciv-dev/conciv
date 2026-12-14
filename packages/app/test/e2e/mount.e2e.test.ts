@@ -104,31 +104,6 @@ describe('the host page drives the widget through its handle', () => {
   })
 })
 
-describe('the script tag mounts one widget', () => {
-  const test = baseTest.extend<{apiBaseTag: HTMLMetaElement; mounts: MountedConciv[]}>({
-    apiBaseTag: async ({task: _task}, use) => {
-      const tag = Object.assign(document.createElement('meta'), {name: 'conciv-api-base'})
-      document.head.append(tag)
-      await use(tag)
-      tag.remove()
-    },
-    mounts: async ({task: _task}, use) => {
-      const mounts: MountedConciv[] = []
-      await use(mounts)
-      for (const mounted of mounts) mounted.unmount()
-    },
-  })
-
-  test('a second mountConciv call keeps the one widget the first call mounted', async ({apiBaseTag, mounts}) => {
-    apiBaseTag.content = 'http://127.0.0.1:9'
-
-    mounts.push(mountConciv(document.body, {id: 'conciv'}))
-    mounts.push(mountConciv(document.body, {id: 'conciv'}))
-
-    await expect.element(page.getByRole('button', {name: 'Open conciv chat'})).toBeVisible()
-  })
-})
-
 describe('the host page hands the widget an engine', () => {
   const test = baseTest.extend<{
     element: HTMLElement
@@ -281,7 +256,7 @@ describe('the host page hands the widget an engine', () => {
     expect(document.documentElement.hasAttribute('data-conciv-selecting')).toBe(false)
   })
 
-  test('an engine a host builds itself, copying the public shape, is refused, reported and mounts nothing', async ({
+  test('an engine a host builds itself, copying the public shape, is refused, reported and mounts nothing, and leaves nothing listening on the element', async ({
     element,
   }) => {
     const reported: unknown[] = []
@@ -301,6 +276,9 @@ describe('the host page hands the widget an engine', () => {
     await expect
       .element(page.elementLocator(element).getByRole('button', {name: 'Open conciv chat'}))
       .not.toBeInTheDocument()
+    await expect.element(page.elementLocator(element)).toBeEmptyDOMElement()
+    element.dispatchEvent(new CustomEvent(PANEL_EVENT, {detail: 'open'}))
+    await expect.element(page.elementLocator(element).getByRole('dialog')).not.toBeInTheDocument()
     forged.unmount()
   })
 })

@@ -50,45 +50,28 @@ function insideCaptureFrame(): boolean {
   }
 }
 
-function mountedIds(el: HTMLElement): string[] {
-  return (el.getAttribute('data-conciv-widgets') ?? '').split(/\s+/u).filter((id) => id !== '')
-}
-
-function markMounted(el: HTMLElement, ids: string[]): void {
-  if (ids.length === 0) el.removeAttribute('data-conciv-widgets')
-  else el.setAttribute('data-conciv-widgets', ids.join(' '))
-}
-
 export function mountConciv(el: HTMLElement, init: ConcivInit = {}): MountedConciv {
   const id = WidgetId.safeParse(init.id ?? `widget_${crypto.randomUUID()}`)
   if (!id.success) throw widgetErrors.INVALID_ID()
-  if (insideCaptureFrame() || document.querySelector(`[data-conciv-widgets~="${CSS.escape(id.data)}"]`))
-    return {unmount: () => undefined}
-  markMounted(el, [...mountedIds(el), id.data])
+  if (insideCaptureFrame()) return {unmount: () => undefined}
   const panel = createPanelProxy()
   const unlisten = listenForPanel(el, panel)
-  const state: {unmounted: boolean; dispose: (() => void) | undefined} = {unmounted: false, dispose: undefined}
-  import('./mount-impl.js').then(
-    ({mountImpl}) => {
-      if (state.unmounted) return
-      try {
-        state.dispose = mountImpl({init, name: {id: id.data, named: init.id !== undefined}, el, panel})
-      } catch (cause) {
-        reportError(widgetErrors.MOUNT_FAILED(causeFrom(cause)))
-      }
-    },
-    (cause: unknown) => reportError(widgetErrors.MOUNT_FAILED(causeFrom(cause))),
-  )
+  const mounting = new AbortController()
+  let dispose: (() => void) | undefined
+  import('./mount-impl.js')
+    .then(({mountImpl}) => {
+      if (!mounting.signal.aborted) dispose = mountImpl({init, id: id.data, el, panel})
+    })
+    .catch((cause: unknown) => {
+      unlisten()
+      reportError(widgetErrors.MOUNT_FAILED(causeFrom(cause)))
+    })
   return {
     unmount: () => {
-      if (state.unmounted) return
-      state.unmounted = true
-      markMounted(
-        el,
-        mountedIds(el).filter((mounted) => mounted !== id.data),
-      )
+      if (mounting.signal.aborted) return
+      mounting.abort()
       unlisten()
-      state.dispose?.()
+      dispose?.()
     },
   }
 }

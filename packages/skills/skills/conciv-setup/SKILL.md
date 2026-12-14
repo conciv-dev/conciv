@@ -125,7 +125,7 @@ the Next.js component host does (`e2e/nextjs-component/app/conciv-widget-client.
 ## Manual mount: `@conciv/app`
 
 `mountConciv(el, init)` mounts the widget on `el` and returns `{unmount}`
-(`packages/app/src/mount.ts:33`, `packages/app/src/mount.ts:61-93`). An invalid `init.id` throws
+(`packages/app/src/mount.ts:33`, `packages/app/src/mount.ts:53-77`). An invalid `init.id` throws
 `widget.INVALID_ID` at the call; a failed mount is reported once as `widget.MOUNT_FAILED` through `reportError`; an
 `unmount()` before the widget loaded means it never renders.
 To open, close or toggle the panel, dispatch `conciv:panel` on the element you mounted:
@@ -133,8 +133,7 @@ To open, close or toggle the panel, dispatch `conciv:panel` on the element you m
 widget mounted on that element; commands sent while the widget mounts run in order once the panel is ready. `ConcivInit`
 is `packages/app/src/mount.ts:18-33`.
 
-`mountConciv` mounts nothing, and returns an `unmount` that does nothing, inside a capture frame or when a widget with
-the same id is already mounted on the page (`packages/app/src/mount.ts:61-93`). The script tag and the bundler plugins
+`mountConciv` mounts nothing, and returns an `unmount` that does nothing, inside a capture frame. The script tag and the bundler plugins
 call `mountConciv(document.body, {id: 'conciv'})`, so a host sends `conciv:panel` to that widget on `document.body`.
 conciv.dev mounts its own widget the same way on its own element (`apps/site/src/lib/mount-live-widget.ts`).
 
