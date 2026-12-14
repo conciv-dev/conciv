@@ -7,7 +7,7 @@ import {nativeFocusPart} from './native-focus.js'
 import Check from 'lucide-solid/icons/check'
 import {INPUT_FRAME} from './input-frame.js'
 import {POPUP_IN} from './popup-classes.js'
-import {cn} from './cn.js'
+import {cn} from './utils/cn.js'
 
 const Trigger = nativeFocusPart(Ark.Trigger, 'button')
 const AreaThumb = nativeFocusPart(Ark.AreaThumb, 'div')

@@ -4,7 +4,7 @@ import CircleCheck from 'lucide-solid/icons/circle-check'
 import CircleX from 'lucide-solid/icons/circle-x'
 import Info from 'lucide-solid/icons/info'
 import TriangleAlert from 'lucide-solid/icons/triangle-alert'
-import {cn} from './cn.js'
+import {cn} from './utils/cn.js'
 
 export type CalloutTone = 'info' | 'success' | 'warn' | 'danger'
 

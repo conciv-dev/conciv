@@ -1,6 +1,6 @@
 import {splitProps, type ComponentProps} from 'solid-js'
 import {Avatar as Ark} from '@ark-ui/solid/avatar'
-import {cn} from './cn.js'
+import {cn} from './utils/cn.js'
 
 const ROOT =
   'inline-flex items-center justify-center size-7 rounded-pill overflow-hidden bg-active color-muted text-xs font-sans select-none shrink-0'

@@ -18,7 +18,7 @@ import type {EventObject} from '@zag-js/core'
 import {useMachine} from './agent/use-machine.js'
 import {nativeFocusPart} from './native-focus.js'
 import {popIn, popOut, prefersReducedMotion, sideFromPlacement} from './motion.js'
-import {cn} from './cn.js'
+import {cn} from './utils/cn.js'
 
 const CONTENT =
   'not-data-open:hidden data-open:block relative box-content z-dropdown rounded-lg overflow-hidden bg-base color-base border border-base shadow-lg text-sm font-sans focus-visible:outline-none'

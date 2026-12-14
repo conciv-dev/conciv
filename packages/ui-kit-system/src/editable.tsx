@@ -2,7 +2,7 @@ import {createMemo, splitProps, type ComponentProps} from 'solid-js'
 import {Editable as Ark, type EditableRootProps} from '@ark-ui/solid/editable'
 import * as editable from '@zag-js/editable'
 import {useMachine, type CommitDetails} from './agent/use-machine.js'
-import {cn} from './cn.js'
+import {cn} from './utils/cn.js'
 
 const AREA = 'flex items-center min-w-0'
 const INPUT =

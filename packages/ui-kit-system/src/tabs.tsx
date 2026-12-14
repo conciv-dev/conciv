@@ -4,7 +4,7 @@ import * as tabs from '@zag-js/tabs'
 import {useMachine, type ChangeDetails} from './agent/use-machine.js'
 import {nativeFocusPart} from './native-focus.js'
 import {CapText} from './cap-text.js'
-import {cn} from './cn.js'
+import {cn} from './utils/cn.js'
 
 const LIST = 'relative flex items-center gap-1 border-b border-base'
 const TRIGGER =

@@ -1,6 +1,6 @@
 import {splitProps, type ComponentProps, type JSX} from 'solid-js'
 import {Swap as Ark} from '@ark-ui/solid/swap'
-import {cn} from './cn.js'
+import {cn} from './utils/cn.js'
 
 const ROOT = 'inline-grid place-items-center'
 

@@ -4,7 +4,7 @@ import {Fieldset} from '@ark-ui/solid/fieldset'
 import CircleAlert from 'lucide-solid/icons/circle-alert'
 import {useMachine} from './agent/use-machine.js'
 import * as field from './machines/field/field.js'
-import {cn} from './cn.js'
+import {cn} from './utils/cn.js'
 
 const ROOT = 'flex min-w-0 margin-reset p-0 border-none font-sans'
 const LAYOUT = {

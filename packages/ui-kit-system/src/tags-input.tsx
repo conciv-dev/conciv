@@ -8,7 +8,7 @@ import X from 'lucide-solid/icons/x'
 import {INPUT_FRAME} from './input-frame.js'
 import {Button} from './button.js'
 import {Tooltip} from './tooltip.js'
-import {cn} from './cn.js'
+import {cn} from './utils/cn.js'
 
 const Input = nativeFocusPart(Ark.Input, 'input')
 const ItemInput = nativeFocusPart(Ark.ItemInput, 'input')

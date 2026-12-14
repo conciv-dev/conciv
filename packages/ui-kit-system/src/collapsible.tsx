@@ -6,7 +6,7 @@ import {
 } from '@ark-ui/solid/collapsible'
 import * as collapsible from '@zag-js/collapsible'
 import {useMachine, type ChangeDetails} from './agent/use-machine.js'
-import {cn} from './cn.js'
+import {cn} from './utils/cn.js'
 
 const CONTENT =
   'grid grid-rows-1 data-open:anim-collapse-open data-closed:anim-collapse-closed data-closed:invisible data-closed:[transition:visibility_0s_linear_150ms]'

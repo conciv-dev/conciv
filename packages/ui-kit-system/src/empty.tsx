@@ -1,7 +1,7 @@
 import {splitProps, type JSX} from 'solid-js'
 import {ark, type HTMLArkProps} from '@ark-ui/solid/factory'
 import {cva} from 'class-variance-authority'
-import {cn} from './cn.js'
+import {cn} from './utils/cn.js'
 
 type EmptyMediaVariant = 'icon' | 'default'
 

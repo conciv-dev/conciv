@@ -9,7 +9,7 @@ import * as listbox from '@zag-js/listbox'
 import {useMachine, type ChangeDetails} from './agent/use-machine.js'
 import {nativeFocusPart} from './native-focus.js'
 import {CAP_TEXT, CapText} from './cap-text.js'
-import {cn} from './cn.js'
+import {cn} from './utils/cn.js'
 
 const CONTENT = 'flex flex-col outline-none rounded-md focus-ring'
 const ITEM =

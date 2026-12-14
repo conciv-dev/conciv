@@ -8,7 +8,7 @@ import ChevronUp from 'lucide-solid/icons/chevron-up'
 import {useMachine, type CommitDetails} from './agent/use-machine.js'
 import {INPUT_FRAME} from './input-frame.js'
 import {nativeFocusPart} from './native-focus.js'
-import {cn} from './cn.js'
+import {cn} from './utils/cn.js'
 
 const ROOT = 'inline-flex min-w-0'
 const CONTROL = `${INPUT_FRAME} w-full data-invalid:border-error`

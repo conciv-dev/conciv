@@ -5,7 +5,7 @@ import {useMachine, type ChangeDetails} from './agent/use-machine.js'
 import X from 'lucide-solid/icons/x'
 import {Button} from './button.js'
 import {LayerPortal} from './layer-portal.js'
-import {cn} from './cn.js'
+import {cn} from './utils/cn.js'
 
 const TOP_LAYER = 'z-modal-content'
 const LAYER = `fixed ${TOP_LAYER}`

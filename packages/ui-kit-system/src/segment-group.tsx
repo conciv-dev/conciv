@@ -9,7 +9,7 @@ import * as radioGroup from '@zag-js/radio-group'
 import {useMachine, type ChangeDetails} from './agent/use-machine.js'
 import {nativeFocusPart} from './native-focus.js'
 import {CapText} from './cap-text.js'
-import {cn} from './cn.js'
+import {cn} from './utils/cn.js'
 
 const ROOT =
   'relative inline-flex items-center gap-0.5 p-0.5 rounded-md bg-hover border border-control data-[orientation=vertical]:flex-col data-[orientation=vertical]:items-stretch data-disabled:opacity-50'

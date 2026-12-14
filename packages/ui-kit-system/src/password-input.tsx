@@ -9,7 +9,7 @@ import * as passwordField from './machines/password-field/password-field.js'
 import {ClipboardCopyButton} from './clipboard-copy-button.js'
 import {INPUT_FRAME} from './input-frame.js'
 import {Tooltip} from './tooltip.js'
-import {cn} from './cn.js'
+import {cn} from './utils/cn.js'
 
 const INPUT =
   'flex-1 w-full min-w-0 bg-transparent border-none pad-optical-1.75 text-inherit font-mono text-sm leading-5 focus-visible:outline-none placeholder:color-faint read-only:cursor-default'

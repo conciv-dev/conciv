@@ -9,7 +9,7 @@ import * as input from './machines/input/input.js'
 import * as textarea from './machines/textarea/textarea.js'
 import {applyAutosize} from './autosize.js'
 import {EDITABLE_HOVER, FIELD_MOTION, INPUT_FRAME} from './input-frame.js'
-import {cn} from './cn.js'
+import {cn} from './utils/cn.js'
 
 const ROOT = 'flex flex-col gap-1'
 const LABEL = 'text-sm color-muted font-sans'

@@ -3,7 +3,7 @@ import {Slider as Ark, type SliderRootProps} from '@ark-ui/solid/slider'
 import * as slider from '@zag-js/slider'
 import {useMachine, type CommitDetails} from './agent/use-machine.js'
 import {nativeFocusPart} from './native-focus.js'
-import {cn} from './cn.js'
+import {cn} from './utils/cn.js'
 
 const ROOT = 'flex flex-col gap-1.5 w-full data-disabled:opacity-50 data-disabled:cursor-not-allowed'
 const CONTROL = 'relative flex items-center h-4.5 cursor-pointer data-disabled:cursor-not-allowed'

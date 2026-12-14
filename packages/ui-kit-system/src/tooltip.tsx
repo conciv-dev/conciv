@@ -23,7 +23,7 @@ import {LayerAreaContext} from './layer-portal.js'
 import {nativeFocusPart, type FocusArgument} from './native-focus.js'
 import type {TooltipApi, TooltipMember, TooltipRootProps, ZagTriggerProps} from './tooltip-machine.js'
 import {TooltipProvider, useTooltipProvider, type TooltipProviderValue} from './tooltip-provider.js'
-import {cn} from './cn.js'
+import {cn} from './utils/cn.js'
 
 type MemberScope = {provider: TooltipProviderValue; key: string}
 

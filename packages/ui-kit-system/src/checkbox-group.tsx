@@ -3,7 +3,7 @@ import {Checkbox as Ark} from '@ark-ui/solid/checkbox'
 import {useMachine} from './agent/use-machine.js'
 import {Checkbox} from './checkbox.js'
 import * as checkboxGroup from './machines/checkbox-group/checkbox-group.js'
-import {cn} from './cn.js'
+import {cn} from './utils/cn.js'
 
 const ROOT = 'flex flex-wrap gap-x-6 gap-y-0.5 min-w-0'
 

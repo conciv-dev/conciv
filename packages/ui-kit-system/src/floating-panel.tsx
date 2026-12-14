@@ -10,7 +10,7 @@ import {
 import * as floatingPanel from '@zag-js/floating-panel'
 import {useMachine, type ChangeDetails, type CommitDetails} from './agent/use-machine.js'
 import {nativeFocusPart} from './native-focus.js'
-import {cn} from './cn.js'
+import {cn} from './utils/cn.js'
 
 const TRIGGER =
   'inline-flex items-center justify-center px-4 py-2 text-sm font-medium color-base rounded-sm border border-base bg-transparent cursor-pointer hover:bg-hover'

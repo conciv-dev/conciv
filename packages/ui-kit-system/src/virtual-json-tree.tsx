@@ -6,7 +6,7 @@ import {JsonTreeView, useJsonTreeView} from '@ark-ui/solid/json-tree-view'
 import {createVirtualizer} from '@tanstack/solid-virtual'
 import {getAccessibleDescription, jsonNodeToElement, keyPathToKey} from '@zag-js/json-tree-utils'
 import type {JsonNode, JsonNodeHastElement, JsonNodePreviewOptions} from '@zag-js/json-tree-utils'
-import {cn} from './cn.js'
+import {cn} from './utils/cn.js'
 
 const TreeItem = nativeFocusPart(TreeView.Item, 'div')
 const TreeBranchControl = nativeFocusPart(TreeView.BranchControl, 'div')

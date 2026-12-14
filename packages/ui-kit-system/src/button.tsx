@@ -4,7 +4,7 @@ import {useMachine} from './agent/use-machine.js'
 import {callHandler} from './call-handler.js'
 import {CAP_TEXT, CapText} from './cap-text.js'
 import * as zagButton from './machines/button/button.js'
-import {cn} from './cn.js'
+import {cn} from './utils/cn.js'
 
 export type ButtonVariant =
   | 'solid'

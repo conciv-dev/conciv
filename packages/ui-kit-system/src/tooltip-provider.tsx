@@ -47,7 +47,7 @@ import {
   swapIn,
   swapOut,
 } from './tooltip-motion.js'
-import {cn} from './cn.js'
+import {cn} from './utils/cn.js'
 
 export type TooltipProviderProps = Partial<TooltipTimings & TooltipMotion> & {children: JSX.Element}
 

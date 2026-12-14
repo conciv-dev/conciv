@@ -1,6 +1,6 @@
 import {splitProps, type ComponentProps} from 'solid-js'
 import {Presence as Ark} from '@ark-ui/solid/presence'
-import {cn} from './cn.js'
+import {cn} from './utils/cn.js'
 
 const PRESENCE = 'data-open:anim-presence-in data-closed:anim-presence-out'
 

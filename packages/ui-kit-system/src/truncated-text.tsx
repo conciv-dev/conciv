@@ -4,7 +4,7 @@ import type {JSX} from 'solid-js'
 import {createStore} from 'solid-js/store'
 import type {PlacementSide} from './motion.js'
 import {Tooltip} from './tooltip.js'
-import {cn} from './cn.js'
+import {cn} from './utils/cn.js'
 
 export type TruncatedTextProps = {
   text: string

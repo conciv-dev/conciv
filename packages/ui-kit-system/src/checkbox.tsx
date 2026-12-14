@@ -9,7 +9,7 @@ import * as checkbox from '@zag-js/checkbox'
 import Check from 'lucide-solid/icons/check'
 import {useMachine, type ChangeDetails} from './agent/use-machine.js'
 import {nativeFocusPart} from './native-focus.js'
-import {cn} from './cn.js'
+import {cn} from './utils/cn.js'
 
 const ROOT =
   'inline-flex items-center gap-2 min-h-8 cursor-pointer select-none font-sans data-disabled:opacity-50 data-disabled:cursor-not-allowed data-readonly:cursor-default'

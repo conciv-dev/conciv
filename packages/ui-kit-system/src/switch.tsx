@@ -27,7 +27,7 @@ import {
   type FrameTick,
   type Spring,
 } from './motion.js'
-import {cn} from './cn.js'
+import {cn} from './utils/cn.js'
 
 const ROOT =
   'inline-flex items-center gap-2 cursor-pointer select-none data-disabled:opacity-50 data-disabled:cursor-not-allowed'
