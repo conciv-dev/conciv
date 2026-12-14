@@ -3,17 +3,20 @@
 ## Overview
 
 `presetConciv()` (`uno-preset.ts`) is presetWind4 (reset preflight off, variable prefix `unx-`, class-based dark mode)
-with the theme, the typography preset, the shortcuts, rules and variant below, the blocklist, and a preflight that
-registers `@property --fold` and `--loader-angle-a..d`. The package README says what belongs here and lists every
-class; this file maps the source.
+with the theme, the typography preset, the shortcuts, rules and variant below, the blocklist, and two preflights: one
+registers `@property --fold` and `--loader-angle-a..d`, the other sizes every Lucide icon
+`var(--icon-size, 1em)` square and centers it on a one-line box (`margin-block: calc((1lh - var(--icon-size, 1em)) /
+2)`, `vertical-align: top`; under `:where`, no specificity, so any class on the icon wins). The `icon-<step>` rules set
+`--icon-size`. The package README says what belongs here and
+lists every class; this file maps the source.
 
 | File                  | Holds                                                                                                               |
 | --------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| `uno-preset.ts`       | `presetConciv`, `rules` (the UnoCSS rules), the `@property` preflight, `pluginSheetConfig`                          |
+| `uno-preset.ts`       | `presetConciv`, `rules` (the UnoCSS rules), the `@property` and icon preflights, `pluginSheetConfig`                |
 | `theme.ts`            | the theme, the closed color set (`neutralColors`, `statusTextColors`, `colorShortcuts`, `colors`), `variablePrefix` |
 | `motion.ts`           | `animation` (keyframes, durations, counts, fill modes) and the `anim-*` / `trans-*` shortcuts                       |
 | `shortcuts.ts`        | the shared shortcuts, `controls`, `effects`, `shadows` and `layers` (the z ladder)                                  |
-| `rules.ts`            | `ruleDefinitions`: the inset, gutter and optical rules                                                              |
+| `rules.ts`            | `ruleDefinitions`: the inset, gutter, optical and icon-step rules                                                   |
 | `define-rule.ts`      | `defineRule`, which checks a rule's shape and returns it                                                            |
 | `merge.ts`            | `mergeConfig`, the tailwind-merge extension, and the Wind4 aliases                                                  |
 | `variants.ts`         | `svgVariant`, and `dataStates` / `ariaStates` for the theme's `data` and `aria` maps                                |
@@ -44,11 +47,10 @@ class; this file maps the source.
   - `optical-inset-<n>` sets `--optical-inset`, registered with `@property` as a `<length>`, so rows inherit pixels;
     `px-optical-inset` pads a row's sides with it. Inside a shadow root `@property` is ignored; the widget hoists every
     `@property` of its sheet into `document.head`.
-  - `icon-line`: `1lh` square, with `margin-inline: calc(var(--optical-py) - var(--optical-px))`.
   - `text-cap-box`: trims the text to cap height and baseline, and where `text-box` is supported gives the line height
     back as even padding, so the capitals sit in the box's middle. It needs a block or flex-item box.
 - `panel.ts` and `media.ts` have no dependencies and are safe in the browser bundle. Their consumers list uno-preset
   under `devDependencies`, so a published package's build inlines them and never depends on the private package.
-- `presetConciv({sheet: 'plugin'})` emits no theme variables and no `@property` preflight; `buildPluginSheet` runs
-  `pluginSheetConfig` over a plugin's `src` (tests, specs, stories and `.generated` left out) and writes
-  `src/.generated/css.ts`.
+- `presetConciv({sheet: 'plugin'})` emits no theme variables and neither preflight: a plugin renders inside the widget,
+  whose sheet has them. `buildPluginSheet` runs `pluginSheetConfig` over a plugin's `src` (tests, specs, stories and
+  `.generated` left out) and writes `src/.generated/css.ts`.

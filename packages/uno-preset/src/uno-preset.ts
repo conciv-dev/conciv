@@ -59,7 +59,15 @@ export function presetConciv(options: PresetConcivOptions = {}): Preset<Theme> {
     ],
     rules,
     variants: [svgVariant],
-    preflights: plugin ? [] : [registeredProperties],
+    preflights: plugin
+      ? []
+      : [
+          registeredProperties,
+          {
+            getCSS: () =>
+              ':where(svg.lucide){width:var(--icon-size,1em);height:var(--icon-size,1em);margin-block:calc((1lh - var(--icon-size,1em)) / 2);vertical-align:top;}',
+          },
+        ],
     separators: [':'],
     postprocess: (util) => ({...util, noMerge: true}),
     blocklist: options.blocklist === false ? [] : blocklist,

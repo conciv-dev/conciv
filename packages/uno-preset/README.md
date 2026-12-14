@@ -16,6 +16,13 @@ needs no build. Source map: [src/README.md](./src/README.md).
   bracket: write the theme key (`text-sm`, `rounded-lg`, `ease-out`).
 - **Skins** are hand-written CSS variables in `packages/ui-kit-system/src/tokens.css`, switched by `data-theme`. The
   theme here names those variables; its only own values are the type scale, `leading`, `tracking` and the keyframes.
+- **Icons** are sized by one variable, as Ariakit's slots are: a preflight sizes every svg with the class `lucide` to
+  `var(--icon-size, 1em)` square and gives it a block margin of `(1lh - var(--icon-size, 1em)) / 2`, so its box is one
+  line tall and the icon sits centered on its line (`:where(svg.lucide)`, so any class wins). The size is a step
+  relative to the text, set on the icon or on its control (the variable inherits): `icon-xs` (`1ex`), `icon-sm`
+  (`1cap`), `icon-md` (`1em`, the default), `icon-lg` (`0.875lh`), `icon-xl` (`1lh`). No icon carries a `size-*`;
+  a row whose texts set `leading-none` owns its line height, and so does a fixed control smaller than a line. Only a
+  picture (an empty state, an error screen, an attachment tile) keeps a `size-*`.
 
 ## The theme
 
@@ -47,8 +54,9 @@ The neutral colors are shortcuts over the skin's variables: `bg-base`, `bg-secon
   `shadow-chat-*` shadows and `layers`, the z ladder below; `children-over-inline-styles` puts `!important` on its
   children's position, inset, size, transform, opacity, visibility, border, radius and shadow, to beat zag's inline
   styles in the PiP window.
-- `rules.ts`: optical spacing (`pad-optical-<n>`, `optical-inset-<n>`, `px-optical-inset`, `icon-line`,
-  `text-cap-box`), the panel inset (`px-chat-inset`, `ps-chat-inset`) and `ps-chat-gutter`. Each is made by
+- `rules.ts`: optical spacing (`pad-optical-<n>`, `optical-inset-<n>`, `px-optical-inset`,
+  `text-cap-box`), the icon steps (`icon-xs`, `icon-sm`, `icon-md`, `icon-lg`, `icon-xl`, each setting only
+  `--icon-size`), the panel inset (`px-chat-inset`, `ps-chat-inset`) and `ps-chat-gutter`. Each is made by
   `defineRule` (`define-rule.ts`): its name once, its CSS (an object, or a function of the value and the escaped
   selector), and `replaces`, the tailwind-merge group ids of the utilities it overrides.
 - `variants.ts`: `svg:`, any svg inside.
@@ -105,9 +113,10 @@ passes `presetConciv({blocklist: false})`.
 
 ## Options
 
-- `presetConciv({sheet: 'plugin'})`: utilities and Wind4's properties layer only, with no theme variables and no
-  `@property` preflight, so a plugin's sheet adds nothing the app's sheet owns. `pluginSheetConfig(packageUrl)` is a
-  plugin's whole config, and `buildPluginSheet` (`./build-shadow-css`) writes its `src/.generated/css.ts`.
+- `presetConciv({sheet: 'plugin'})`: utilities and Wind4's properties layer only, with no theme variables, no
+  `@property` preflight and no icon preflight, so a plugin's sheet adds nothing the app's sheet owns.
+  `pluginSheetConfig(packageUrl)` is a plugin's whole config, and `buildPluginSheet` (`./build-shadow-css`) writes its
+  `src/.generated/css.ts`.
 - `presetConciv({blocklist: false})`: no blocklist.
 
 ## Invariants
