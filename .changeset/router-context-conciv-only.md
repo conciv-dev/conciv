@@ -2,4 +2,4 @@
 '@conciv/app': patch
 ---
 
-The widget router's context is `{conciv}` only; the root reads the rpc, query client, settings and local persistence from hooks.
+The widget's router context holds only `conciv`; its screens read the engine, login, platform and page host from hooks.
