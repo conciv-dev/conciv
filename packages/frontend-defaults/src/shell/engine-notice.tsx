@@ -5,7 +5,8 @@ import lt from 'semver/functions/lt'
 import valid from 'semver/functions/valid'
 import {version as appVersion} from '../../package.json' with {type: 'json'}
 import {useEngineReachability} from '../app/reachability.js'
-import {useEngine, useLogin} from '../app/engine-provider.js'
+import {useEngine} from '../app/engine-provider.js'
+import {useLogin} from '../app/login-provider.js'
 import {useNotices} from './notice-context.js'
 
 export const ENGINE_OUTDATED_MESSAGE = `This widget is version ${appVersion} but the conciv engine is older. Update your @conciv packages to ${appVersion}, then restart your dev server.`

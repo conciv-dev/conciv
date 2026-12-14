@@ -1,6 +1,7 @@
 import {useLog} from '@conciv/frontend-plugin-api/host'
 import type {Log} from 'evlog'
-import {createMemo, from, onCleanup, onMount, type Accessor, type JSX} from 'solid-js'
+import {createMemo, from, onCleanup, onMount, untrack, type Accessor, type JSX} from 'solid-js'
+import {createKeyed} from '@conciv/frontend-plugin-api'
 import {useMutation, type EngineTrust, type QueryClient, type TrustStatus} from '@conciv/client'
 import {Button, ButtonLabel, Dialog, PinInput, buttonClass, type PinInputControls} from '@conciv/ui-kit-system'
 import {widgetErrors} from '@conciv/errors'
@@ -13,6 +14,8 @@ export type EngineLogin = {
   trust: Accessor<EngineTrust>
   status: Accessor<TrustStatus>
   requestTrust: () => Promise<boolean>
+  outcome: () => Promise<LoginOutcome>
+  linkRefused: () => boolean
 }
 
 type LoginOutcome = 'trusted' | 'locked' | 'linkRefused'
@@ -51,6 +54,25 @@ export function becameTrusted(status: TrustStatus, previous: TrustStatus): boole
   return status === 'trusted' && previous !== 'trusted'
 }
 
+type TrustHandlers = {rerunRefused: () => void; trusted?: () => void; revoked?: () => void}
+
+export function watchTrust(trust: () => EngineTrust | undefined, handlers: TrustHandlers): void {
+  createKeyed(trust, (current) => {
+    untrack(() => {
+      if (current.isTrusted()) handlers.trusted?.()
+      if (engineLock(current.status()) === 'revoked') handlers.revoked?.()
+    })
+    onCleanup(
+      current.subscribe((status, previous) => {
+        if (engineLock(status) === 'revoked') handlers.revoked?.()
+        if (!becameTrusted(status, previous)) return
+        handlers.rerunRefused()
+        handlers.trusted?.()
+      }),
+    )
+  })
+}
+
 export type EngineLock = 'logged-out' | 'revoked' | null
 
 export function engineLock(status: TrustStatus): EngineLock {
@@ -76,68 +98,78 @@ async function exchangeMagicLink(
   return 'token' in exchanged ? 'trusted' : 'refused'
 }
 
-type LoginQueryInput = {apiBase: string; login: EngineLogin; log: Log; linkCode?: string | undefined}
+type LoginQueryInput = {apiBase: string; trust: () => EngineTrust; log: Log; linkCode: string | undefined}
 
-export function engineLoginQueryOptions(input: LoginQueryInput) {
+export const ENGINE_LOGIN_KEY = ['conciv', 'engine-login'] as const
+
+function engineLoginQueryOptions(input: LoginQueryInput) {
   return {
-    queryKey: ['conciv', 'engine-login', input.apiBase] as const,
+    queryKey: [...ENGINE_LOGIN_KEY, input.apiBase] as const,
     queryFn: () => resolveEngineLogin(input),
     networkMode: 'always' as const,
     gcTime: Infinity,
   }
 }
 
-type LoginRouteContext = {queryClient: QueryClient; apiBase: () => string; login?: EngineLogin; log: Log}
-
-async function bootLogin(context: LoginRouteContext): Promise<TrustStatus | undefined> {
-  const {login, log} = context
-  if (login === undefined) return undefined
-  await context.queryClient.ensureQueryData(engineLoginQueryOptions({apiBase: context.apiBase(), login, log}))
-  return login.status()
+export function createEngineLogin(input: LoginQueryInput, queryClient: QueryClient): EngineLogin {
+  const query = engineLoginQueryOptions(input)
+  void queryClient
+    .fetchQuery(query)
+    .catch((error: unknown) => input.log.error({message: 'the boot login failed', action: 'login', error}))
+  const status = createMemo(() => trustStatus(input.trust()))
+  return {
+    trust: input.trust,
+    status: () => status()(),
+    requestTrust: () => input.trust().requestTrust(),
+    outcome: () => queryClient.ensureQueryData(query),
+    linkRefused: () => {
+      const state = queryClient.getQueryState(query.queryKey)
+      return state?.isInvalidated === false && state.data === 'linkRefused'
+    },
+  }
 }
+
+type LoginRouteContext = {login?: EngineLogin}
 
 export async function ensureLoggedIn(input: {
   context: {conciv: LoginRouteContext}
   location: {href: string}
   cause: 'preload' | 'enter' | 'stay'
 }): Promise<void> {
-  const status = await bootLogin(input.context.conciv)
-  if (status === undefined || input.cause !== 'enter' || !engineLocked(status)) return
+  const {login} = input.context.conciv
+  await login?.outcome()
+  if (login === undefined || input.cause !== 'enter' || !engineLocked(login.status())) return
   throw redirect({state: SYSTEM_MOVE, to: '/login', search: {redirect: input.location.href}})
 }
 
-export async function loggedIn(context: LoginRouteContext): Promise<boolean> {
-  const status = await bootLogin(context)
-  return status === undefined || status === 'trusted'
+export async function loggedIn({login}: LoginRouteContext): Promise<boolean> {
+  await login?.outcome()
+  return login === undefined || login.status() === 'trusted'
 }
 
-async function resolveEngineLogin({login, log, linkCode: code}: LoginQueryInput): Promise<LoginOutcome> {
-  const trust = login.trust()
+async function resolveEngineLogin({trust: engineTrust, log, linkCode: code}: LoginQueryInput): Promise<LoginOutcome> {
+  const trust = engineTrust()
   if (await trust.requestTrust({storedOnly: true})) return 'trusted'
   if (trust.status() === 'unreachable') return 'locked'
   const exchanged = code === undefined ? 'failed' : await exchangeMagicLink(trust, code, log)
   if (exchanged === 'trusted') return 'trusted'
-  if (await login.requestTrust()) return 'trusted'
+  if (await trust.requestTrust()) return 'trusted'
   return exchanged === 'refused' ? 'linkRefused' : 'locked'
 }
 
-export function EngineLoginDialog(props: {
-  trust: EngineTrust
-  close: LinkOptions
-  notice?: 'linkRefused' | undefined
-}): JSX.Element {
+export function EngineLoginDialog(props: {login: EngineLogin; close: LinkOptions}): JSX.Element {
   const log = useLog()
   const router = useRouter()
   onCleanup(useLayers().register(() => true, false))
   const ask = useMutation(() => ({
     networkMode: 'always',
-    mutationFn: (reissue: boolean) => props.trust.requestAuthCode({reissue}),
+    mutationFn: (reissue: boolean) => props.login.trust().requestAuthCode({reissue}),
     onError: (error: unknown) =>
       log.error({message: 'could not ask the dev server for a login code', action: 'login', error}),
   }))
   const exchange = useMutation(() => ({
     networkMode: 'always',
-    mutationFn: (code: string) => props.trust.requestTrustWithCode(code),
+    mutationFn: (code: string) => props.login.trust().requestTrustWithCode(code),
     onSuccess: (result) => {
       if ('refused' in result)
         log.info({message: 'the dev server refused the login code', action: 'login', refused: result.refused})
@@ -158,7 +190,7 @@ export function EngineLoginDialog(props: {
     if (exchange.isPending) return 'authorizing'
     const latest = exchange.submittedAt > ask.submittedAt ? exchangeNotice() : askNotice()
     const untouched = exchange.isIdle && ask.variables === false
-    return latest ?? (untouched ? props.notice : undefined) ?? 'none'
+    return latest ?? (untouched && props.login.linkRefused() ? 'linkRefused' : 'none')
   })
   const notice = (): string => {
     const shown = current()

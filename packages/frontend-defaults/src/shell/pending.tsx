@@ -1,7 +1,7 @@
 import {Show, type JSX} from 'solid-js'
 import {Loader} from '@conciv/ui-kit-system'
 import {SKELETON_FILL, SKELETON_PULSE} from './skeleton-classes.js'
-import {useConnected} from '../app/engine-provider.js'
+import {useConnected} from '../app/login-provider.js'
 
 const SKEL = `${SKELETON_FILL} ${SKELETON_PULSE}`
 

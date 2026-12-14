@@ -2,20 +2,18 @@ import {createRouter} from '@tanstack/solid-router'
 import {useLog} from '@conciv/frontend-plugin-api/host'
 import {once, uniq} from 'es-toolkit'
 import {z} from 'zod'
-import {createKeyed, type IconName} from '@conciv/frontend-plugin-api'
+import type {IconName} from '@conciv/frontend-plugin-api'
 import {useQueryClient, type QueryClient, type QueryUtils} from '@conciv/client'
 import type {Log} from 'evlog'
 import {MIN_DELAY} from '@conciv/types/min-delay'
-import {onCleanup, untrack} from 'solid-js'
-import type {EngineTrust, EngineClient} from '@conciv/client'
+import type {EngineClient} from '@conciv/client'
 import {routeTree} from './routeTree.gen'
 import {quickSearchSchema} from './lib/quick-search-schemas.js'
 import {parseConcivSettings, type ConcivSettings} from './data/settings.js'
 import {PendingPane} from './shell/pending.js'
-import {becameTrusted, engineLock, type EngineLogin} from './app/engine-login.js'
-import {startBootLogin} from './app/boot-login.js'
-import {consumeMagicLinkCode} from '@conciv/client/magic-link'
-import {useEngine, useLogin} from './app/engine-provider.js'
+import {watchTrust, type EngineLogin} from './app/engine-login.js'
+import {useEngine} from './app/engine-provider.js'
+import {useLogin} from './app/login-provider.js'
 import {useSessions, type Sessions} from './app/sessions-provider.js'
 import {useDrafts, type Drafts} from './app/drafts-provider.js'
 import {useHistory} from './app/history-provider.js'
@@ -43,32 +41,10 @@ type ConcivApi = {
   readonly log: Log
   readonly settings: ConcivSettings
   readonly login?: EngineLogin
-  readonly apiBase: () => string
   readonly pluginPanels: PluginPanels
 }
 
 export type ConcivRouterContext = {conciv: ConcivApi}
-
-type TrustHandlers = {rerunRefused: () => void; trusted: () => void; revoked: () => void}
-
-function watchTrust(trust: EngineTrust, handlers: TrustHandlers): void {
-  untrack(() => {
-    if (trust.isTrusted()) handlers.trusted()
-    if (engineLock(trust.status()) === 'revoked') handlers.revoked()
-  })
-  onCleanup(
-    trust.subscribe((status, previous) => {
-      if (engineLock(status) === 'revoked') handlers.revoked()
-      if (!becameTrusted(status, previous)) return
-      handlers.rerunRefused()
-      handlers.trusted()
-    }),
-  )
-}
-
-function watchEngineTrust(trust: () => EngineTrust | undefined, handlers: TrustHandlers): void {
-  createKeyed(trust, (current) => watchTrust(current, handlers))
-}
 
 function createPluginPanels(): PluginPanels {
   const bound: {lookup?: PanelKeyLookup} = {}
@@ -92,10 +68,7 @@ export function createConcivRouter() {
   const sessions = useSessions()
   const drafts = useDrafts()
   const navigation = useHistory()
-  const {engine, trust, client: rpc, utils} = useEngine()
-  const login = useLogin()
-  const linkCode = login === undefined ? undefined : (platform.loginCode ?? consumeMagicLinkCode())
-  const apiBase = (): string => engine()?.apiBase ?? ''
+  const {trust, client: rpc, utils} = useEngine()
   const settings = parseConcivSettings(platform.settings ?? {})
   const pluginPanels = createPluginPanels()
   const hostRouter = typeof window === 'undefined' ? undefined : window.__TSR_ROUTER__
@@ -115,14 +88,12 @@ export function createConcivRouter() {
         drafts,
         log,
         settings,
-        login,
-        apiBase,
+        login: useLogin(),
         pluginPanels,
       },
     },
   })
   if (typeof window !== 'undefined') window.__TSR_ROUTER__ = hostRouter
-  startBootLogin(router, linkCode)
   const shownSessions = (): string[] =>
     uniq(
       router.matchRoutes(router.parseLocation(router.history.location)).flatMap((match) => {
@@ -131,11 +102,8 @@ export function createConcivRouter() {
         return opened === undefined ? shown : [opened, ...shown]
       }),
     )
-  watchEngineTrust(trust, {
-    rerunRefused: () => {
-      void queryClient.invalidateQueries({predicate: (query) => query.state.status === 'error'})
-      void router.invalidate()
-    },
+  watchTrust(trust, {
+    rerunRefused: () => void router.invalidate(),
     trusted: once(() => {
       void navigation.settled.then(() => drafts.forgetGoneDrafts(shownSessions()))
     }),

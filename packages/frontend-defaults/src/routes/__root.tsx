@@ -43,7 +43,8 @@ import {
   type AppContextValue,
 } from '../app/context.js'
 import {makeLiveSessions} from '../app/live-sessions.js'
-import {useConnected, useEngine, useLogin} from '../app/engine-provider.js'
+import {useEngine} from '../app/engine-provider.js'
+import {useConnected, useLogin} from '../app/login-provider.js'
 import {createWarmSession, newestSessionId} from '../app/warm-session.js'
 import {createAttention} from '../app/attention.js'
 import {followCoreAttention} from '../app/attention-sources.js'

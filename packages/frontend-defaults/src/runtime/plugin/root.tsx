@@ -37,7 +37,8 @@ import {createContext, useContext} from 'solid-js'
 import {widgetPluginErrors} from '@conciv/errors'
 import {UiAgentHost, UiAgentTab} from '../../agent/ui-agent'
 import {useSessions} from '../../app/sessions-provider.js'
-import {useEngine, useLogin} from '../../app/engine-provider.js'
+import {useEngine} from '../../app/engine-provider.js'
+import {useLogin} from '../../app/login-provider.js'
 
 const PluginsContext = createContext<{
   source: () => PluginExperimentalSource | undefined

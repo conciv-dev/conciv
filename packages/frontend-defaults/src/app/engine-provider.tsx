@@ -13,7 +13,7 @@ import {
 } from '@conciv/client'
 import {widgetErrors} from '@conciv/errors'
 import {createBrowserEngine, type PlatformEngine} from './browser-engine.js'
-import {engineConnected, engineLocked, trustStatus, type EngineLogin} from './engine-login.js'
+import {engineConnected, engineLocked} from './engine-login.js'
 import {createSimpleContext} from './simple-context.js'
 import {usePlatform, type ConcivTimings, type ConnectedEngine, type EngineSource} from './platform.js'
 
@@ -27,7 +27,6 @@ type EngineContext = {
   readonly session: {read: () => string | null}
   readonly trust: Accessor<EngineTrust | undefined>
   readonly locked: () => boolean
-  readonly login: EngineLogin | undefined
 }
 
 function holdEngine(connection: EngineConnection | undefined): EngineTrust | undefined {
@@ -50,11 +49,6 @@ function callsOnceConnected(connection: () => EngineConnection): () => EngineCon
       },
     }
   }
-}
-
-function createLogin(trust: () => EngineTrust): EngineLogin {
-  const status = createMemo(() => trustStatus(trust()))
-  return {trust, status: () => status()(), requestTrust: () => trust().requestTrust()}
 }
 
 function connectedEngine(engine: Accessor<PlatformEngine>): Accessor<ConnectedEngine | undefined> {
@@ -104,16 +98,6 @@ export const {use: useEngine, provider: EngineProvider} = createSimpleContext({
     }
     const utils = makeQueryUtils(client)
     const conciv = Conciv.make(client, {server: () => engine()?.apiBase ?? ''})
-    const login = firstEngine && createLogin(() => trust() ?? firstEngine.connection.trust)
-    return {engine, servers: firstEngine === undefined, bind, client, utils, conciv, session, trust, locked, login}
+    return {engine, servers: firstEngine === undefined, bind, client, utils, conciv, session, trust, locked}
   },
 })
-
-export function useLogin(): EngineLogin | undefined {
-  return useEngine().login
-}
-
-export function useConnected(): () => boolean {
-  const {engine, login} = useEngine()
-  return () => (login === undefined ? engine() !== undefined : engineConnected(login.status()))
-}

@@ -3,7 +3,8 @@ import {Show, type JSX} from 'solid-js'
 import {useQuery} from '@conciv/client'
 import {ExtensionPlugins} from '../runtime/plugin/extension-plugins.js'
 import {LoadingState} from '@internal/frontend-app-api/plugin/plugin-loader'
-import {useConnected, useEngine} from '../app/engine-provider.js'
+import {useEngine} from '../app/engine-provider.js'
+import {useConnected} from '../app/login-provider.js'
 
 export const Route = createLazyFileRoute('/panel/_authed/$sessionId/settings/plugins/')({component: InstalledPlugins})
 
