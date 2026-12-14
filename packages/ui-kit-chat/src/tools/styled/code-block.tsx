@@ -28,7 +28,7 @@ function PlainCode(props: {class: string; text: string}): JSX.Element {
   const plainText = useContext(PlainTextFallbackContext)
   return (
     <Show when={plainText}>
-      <pre class={cn('whitespace-pre-wrap', props.class)}>{props.text}</pre>
+      <pre class={cn(props.class, 'whitespace-pre-wrap')}>{props.text}</pre>
     </Show>
   )
 }
