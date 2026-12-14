@@ -86,14 +86,14 @@ export function engineLocked(status: TrustStatus): boolean {
 
 type LoginInput = {utils: QueryUtils; trust: () => EngineTrust; log: Log; linkCode: string | undefined}
 
-async function bootLogin(input: LoginInput, exchange: (code: string) => Promise<unknown>): Promise<void> {
+async function bootLogin(input: LoginInput, exchange: (code: string) => Promise<unknown>, signal: AbortSignal) {
   const trust = input.trust()
-  if ((await trust.requestTrust({storedOnly: true})) || trust.status() === 'unreachable') return
+  if ((await trust.requestTrust({storedOnly: true})) || trust.status() === 'unreachable' || signal.aborted) return
   if (input.linkCode !== undefined)
     await exchange(input.linkCode).catch((error: unknown) => {
-      input.log.error({message: 'the magic link code exchange failed', action: 'login', error})
+      if (!signal.aborted) input.log.error({message: 'the magic link code exchange failed', action: 'login', error})
     })
-  await trust.requestTrust()
+  if (!signal.aborted) await trust.requestTrust()
 }
 
 export function createEngineLogin(input: LoginInput, queryClient: QueryClient) {
@@ -103,17 +103,19 @@ export function createEngineLogin(input: LoginInput, queryClient: QueryClient) {
   }
   const observer = new QueryMutationObserver(queryClient, {...exchange, networkMode: 'always'})
   const result = from((set) => observer.subscribe(set), observer.getCurrentResult())
-  watchTrust(input.trust, {rerunRefused: () => observer.reset()})
+  const unmounted = new AbortController()
+  onCleanup(() => unmounted.abort())
   onCleanup(() => observer.reset())
-  const booted = bootLogin(input, (code) => observer.mutate(code)).catch((error: unknown) => {
-    input.log.error({message: 'the boot login failed', action: 'login', error})
+  const booted = bootLogin(input, (code) => observer.mutate(code), unmounted.signal).catch((error: unknown) => {
+    if (!unmounted.signal.aborted) input.log.error({message: 'the boot login failed', action: 'login', error})
   })
-  const status = createMemo(() => trustStatus(input.trust()))
+  const statuses = createMemo(() => trustStatus(input.trust()))
+  const spent = createMemo((was: boolean) => was || statuses()() === 'trusted', false)
   return {
-    status: () => status()(),
+    status: () => statuses()(),
     requestTrust: () => input.trust().requestTrust(),
     booted,
-    linkRefused: () => 'refused' in (result().data ?? {}),
+    linkRefused: () => !spent() && 'refused' in (result().data ?? {}),
     exchange,
     requestCode: {
       mutationKey: input.utils.auth.requestCode.mutationKey(),

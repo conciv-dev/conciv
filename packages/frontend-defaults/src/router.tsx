@@ -1,4 +1,5 @@
 import {createRouter} from '@tanstack/solid-router'
+import {onCleanup} from 'solid-js'
 import {useLog} from '@conciv/frontend-plugin-api/host'
 import {once, uniq} from 'es-toolkit'
 import {z} from 'zod'
@@ -102,14 +103,17 @@ export function createConcivRouter() {
         return opened === undefined ? shown : [opened, ...shown]
       }),
     )
+  const closed = new AbortController()
+  onCleanup(() => closed.abort())
   watchTrust(trust, {
-    rerunRefused: () => void router.invalidate(),
-    trusted: once(() => {
-      void navigation.settled.then(() => drafts.forgetGoneDrafts(shownSessions()))
-    }),
-    revoked: () => {
-      void drafts.forgetLocalDrafts()
+    rerunRefused: () => {
+      void queryClient.invalidateQueries({predicate: (query) => query.state.status === 'error'})
+      void router.invalidate()
     },
+    trusted: once(() => {
+      void navigation.settled.then(() => (closed.signal.aborted ? undefined : drafts.forgetGoneDrafts(shownSessions())))
+    }),
+    revoked: () => void drafts.forgetLocalDrafts(),
   })
   return router
 }
