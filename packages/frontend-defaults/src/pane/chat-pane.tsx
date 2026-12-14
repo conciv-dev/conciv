@@ -13,7 +13,6 @@ import {
 } from 'solid-js'
 import {useMutation, useQuery, type ChatSession, type CreateMutationResult, useMutationState} from '@conciv/client'
 import {z} from 'zod'
-import {useRouteContext} from '@tanstack/solid-router'
 import {compact, uniq} from 'es-toolkit'
 import {
   activeToolCall,
@@ -55,6 +54,7 @@ import {
 import {composerDraftSink, paneAttachments, returnQueueToDraft} from './pane-attachments.js'
 import {useAnnounce, useLiveSessions, useArrivedFromConnect} from '../app/context.js'
 import {useConnected, useEngine} from '../app/engine-provider.js'
+import {usePlatform} from '../app/platform.js'
 import {useHarnesses, useSessionHarness} from '../data/harness-meta.js'
 import {usePanelComposerFocus} from '../app/panel-focus.js'
 import type {PaneDraftSinks} from '../app/live-sessions.js'
@@ -510,8 +510,7 @@ function OpenedChatPane(props: {opened: OpenedChat; sessionId: string; viewTab?:
 
   const toolRender = createToolRender()
   const tools = (): ToolCardEntry[] => [...concivToolCards, ...coreToolCards, ...builtinToolCards]
-  const builtinPlugins = useRouteContext({strict: false, select: (context) => context.builtins})
-  const toolGroups = createToolGroups(untrack(builtinPlugins)?.toolGroups ?? [])
+  const toolGroups = createToolGroups(usePlatform().builtins?.toolGroups ?? [])
   const grouping = (): Grouping => ({grouper: toolGroups.grouper, context: {toolEntries: tools()}})
 
   const compacting = messaging.compacting

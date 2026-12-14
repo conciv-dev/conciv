@@ -27,7 +27,8 @@ import {
   type WidgetPanelToggledDetail,
 } from '@conciv/types/event-bus'
 import type {ConcivRouterContext} from '../router.js'
-import type {Platform} from '../app/platform.js'
+import {usePlatform, type Platform} from '../app/platform.js'
+import {usePageHost} from '../app/page-host-provider.js'
 import {
   AppContext,
   useLayers,
@@ -53,7 +54,7 @@ import {engineLocked} from '../app/engine-login.js'
 import {NoticeContextProvider, useNotices} from '../shell/notice-context.js'
 import type {EmitterRect} from '@conciv/mascot/solid'
 import {createLauncherLayout} from '../shell/launcher/layout.js'
-import {seedPlace} from '../shell/launcher/place.js'
+import {seedPlace, type Place} from '../shell/launcher/place.js'
 import {createPlace} from '../shell/launcher/place-runner.js'
 import {createPlaceStores} from '../shell/place-stores.js'
 import {createDock} from '../shell/panel/dock.js'
@@ -71,6 +72,7 @@ import {applySchemeClass, applySkin, createHostTheme} from '../lib/color-scheme.
 import {createPreferences} from '../settings/create-preferences.js'
 import {DialogProvider} from '@internal/frontend-app-api/plugin/dialog-stack'
 import {PluginAttachment, PluginRoot} from '../runtime/plugin/root.js'
+import {withShellBuiltins} from '../runtime/plugin/builtins.js'
 import type {ServerBinding} from '@internal/frontend-app-api/plugin/servers'
 import {PluginOverlay, PluginPanelKeys} from '../shell/plugin-surfaces.js'
 import '../styles.css'
@@ -143,6 +145,9 @@ function AppRoot() {
   const apiBase = (): string => engine()?.apiBase ?? ''
   const connection = () => engine()?.connection
   const connected = useConnected()
+  const platform = usePlatform()
+  const rootNode = usePageHost().root
+  const timings = platform.timings ?? {}
 
   const [politeMessage, setPoliteMessage] = createSignal('')
   const [assertiveMessage, setAssertiveMessage] = createSignal('')
@@ -182,9 +187,8 @@ function AppRoot() {
     queryClient: app.queryClient,
     announce,
     notify: notices.notify,
-    timings: app.timings,
+    timings,
   })
-  const rootNode = app.environment.rootNode
   const followingSettings = new AbortController()
   onCleanup(() => followingSettings.abort())
   const preferences = createPreferences({
@@ -198,7 +202,7 @@ function AppRoot() {
   const value: AppContextValue = {
     rpc: app.rpc,
     settings: app.settings,
-    environment: app.environment,
+    environment: {rootNode, document},
     liveSessions,
     warmSession: warm,
     activeSession,
@@ -209,7 +213,7 @@ function AppRoot() {
     suppressed,
     arrivedFromConnect,
     connectBind,
-    grabProvider: app.platform.grabProvider,
+    grabProvider: platform.grabProvider,
     apiBase,
     theme,
     preferences,
@@ -217,30 +221,33 @@ function AppRoot() {
   }
 
   createEffect(() => {
-    const node = app.environment.rootNode
-    if (!(node instanceof ShadowRoot)) return
-    applySchemeClass(node.host, theme().scheme)
-    applySkin(node.host, theme().skin)
+    if (!(rootNode instanceof ShadowRoot)) return
+    applySchemeClass(rootNode.host, theme().scheme)
+    applySkin(rootNode.host, theme().skin)
   })
 
   createEffect(() => {
     const changed = new CustomEvent(CONNECTION_CHANGED_EVENT, {
-      detail: {widget: app.platform.id, connected: connected()} satisfies WidgetConnectionChangedDetail,
+      detail: {widget: platform.id, connected: connected()} satisfies WidgetConnectionChangedDetail,
       bubbles: true,
       composed: true,
     })
-    hostEvents(app.platform.host).dispatchEvent(changed)
+    hostEvents(platform.host).dispatchEvent(changed)
   })
 
-  const reachability = makeEngineReachability(connection, app.timings.engine)
+  const reachability = makeEngineReachability(connection, timings.engine)
 
   return (
-    <EnvironmentProvider value={() => app.environment.rootNode}>
+    <EnvironmentProvider value={() => rootNode}>
       <AppContext.Provider value={value}>
         <LayersContext.Provider value={value.layers}>
           <EngineReachabilityContext.Provider value={reachability}>
             <DialogProvider>
-              <PluginRoot composed={app.plugins} builtins={app.builtins} servers={servers}>
+              <PluginRoot
+                composed={platform.plugins ?? []}
+                builtins={withShellBuiltins(platform.builtins)}
+                servers={servers}
+              >
                 <PluginAttachment>
                   <PluginPanelKeys />
                   <RootChrome
@@ -264,8 +271,7 @@ function RootChrome(props: {
   politeMessage: () => string
   assertiveMessage: () => string
 }) {
-  const context = Route.useRouteContext()()
-  const platform = context.platform
+  const platform = usePlatform()
   const events = hostEvents(platform.host)
   const settings = useSettings()
   const theme = useHostTheme()
@@ -301,10 +307,8 @@ function RootChrome(props: {
   const panelOpen = () => (Boolean(panelMatch()) || Boolean(connectMatch())) && shutterOpen()
   const launcherShown = () => preferences.launcher() === 'mascot' && settings.modal.enabled
   const [panelElement, setPanelElement] = createSignal<HTMLElement>()
-  const rpc = useRpc()
-  const localPersistence = useLocalPersistence()
   const seed = seedPlace({position: settings.modal.position, viewport: layout.viewport()})
-  const kept = createPlaceStores({rpc, local: localPersistence, seed})
+  const kept = createKeptPlace(seed)
   const dockAllowed = () => launcherShown() && settings.surface !== 'dock'
   const drawer = (): TriggerEdge | null => {
     const {drag, value} = launcherPlace.api()
@@ -628,6 +632,10 @@ function RootChrome(props: {
 function createLoginLocked(): () => boolean {
   const login = useLogin()
   return () => login !== undefined && engineLocked(login.status())
+}
+
+function createKeptPlace(seed: Place) {
+  return createPlaceStores({rpc: useRpc(), local: useLocalPersistence(), seed})
 }
 
 function createStoredRunning(activeSession: () => string | null, connected: () => boolean): () => boolean {

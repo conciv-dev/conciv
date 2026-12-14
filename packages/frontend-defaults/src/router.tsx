@@ -20,10 +20,7 @@ import {useEngine, useLogin} from './app/engine-provider.js'
 import {useSessions, type Sessions} from './app/sessions-provider.js'
 import {useDrafts, type Drafts} from './app/drafts-provider.js'
 import {useHistory} from './app/history-provider.js'
-import {usePlatform, type ConcivTimings, type Platform} from './app/platform.js'
-import {usePageHost} from './app/page-host-provider.js'
-import type {ComposedPlugin} from './runtime/plugin/root.js'
-import {withShellBuiltins, type BuiltinPlugins} from './runtime/plugin/builtins.js'
+import {usePlatform} from './app/platform.js'
 import {RouteError} from './shell/route-error.js'
 
 const PaneParamsSchema = z.object({sessionId: z.string()})
@@ -54,13 +51,8 @@ type ConcivApi = {
 export type ConcivRouterContext = {
   conciv: ConcivApi
   rpc: EngineClient
-  environment: ConcivEnvironment
   settings: ConcivSettings
   queryClient: QueryClient
-  plugins: readonly ComposedPlugin[]
-  builtins: BuiltinPlugins
-  platform: Platform
-  timings: ConcivTimings
   pluginPanels: PluginPanels
   localPersistence: LocalPersistence
 }
@@ -104,8 +96,6 @@ function createPluginPanels(): PluginPanels {
 export function createConcivRouter() {
   const log = useLog()
   const platform = usePlatform()
-  const pageHost = usePageHost()
-  const timings = platform.timings ?? {}
   const queryClient = useQueryClient()
   const sessions = useSessions()
   const drafts = useDrafts()
@@ -115,7 +105,6 @@ export function createConcivRouter() {
   const linkCode = login === undefined ? undefined : (platform.loginCode ?? consumeMagicLinkCode())
   const apiBase = (): string => engine()?.apiBase ?? ''
   const settings = parseConcivSettings(platform.settings ?? {})
-  const builtins = withShellBuiltins(platform.builtins)
   const pluginPanels = createPluginPanels()
   const hostRouter = typeof window === 'undefined' ? undefined : window.__TSR_ROUTER__
   const router = createRouter({
@@ -139,13 +128,8 @@ export function createConcivRouter() {
         pluginPanels,
       },
       rpc,
-      environment: {rootNode: pageHost.root, document},
       settings,
       queryClient,
-      plugins: platform.plugins ?? [],
-      builtins,
-      platform,
-      timings,
       pluginPanels,
       localPersistence: createLocalPersistence(),
     },
