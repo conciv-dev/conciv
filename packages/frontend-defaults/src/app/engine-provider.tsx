@@ -28,6 +28,7 @@ type EngineContext = {
   readonly conciv: ConcivClient
   readonly session: {read: () => string | null}
   readonly trust: Accessor<EngineTrust | undefined>
+  readonly status: () => TrustStatus | undefined
   readonly locked: () => boolean
   readonly reachability: EngineReachability
   readonly connected: () => boolean
@@ -96,10 +97,6 @@ const engineContext = createSimpleContext({
       () => session.read(),
     )
     const trust = createMemo(() => holdEngine(engine()?.connection))
-    const locked = (): boolean => {
-      const current = untrack(trust)
-      return current !== undefined && engineLock(current.status()) !== null
-    }
     const bind = (apiBase: string, token: string | undefined): void => {
       if (opened.connect === undefined) throw widgetErrors.CANNOT_BIND()
       if (engine() !== undefined) throw widgetErrors.ALREADY_BOUND()
@@ -107,16 +104,21 @@ const engineContext = createSimpleContext({
     }
     const utils = makeQueryUtils(client)
     const conciv = Conciv.make(client, {server: () => engine()?.apiBase ?? ''})
-    const status = createMemo(() => {
+    const followed = createMemo(() => {
       const current = trust()
       return current === undefined
         ? undefined
         : from<TrustStatus>((set) => current.subscribe((next) => set(next)), current.status())
     })
+    const status = (): TrustStatus | undefined => followed()?.()
+    const locked = (): boolean => {
+      const current = untrack(status)
+      return current !== undefined && engineLock(current) !== null
+    }
     const servers = firstEngine === undefined
     const connected = (): boolean => {
       if (servers) return engine() !== undefined
-      const current = status()?.()
+      const current = status()
       return current === 'trusted' || current === 'unreachable'
     }
     createEffect(() => {
@@ -125,8 +127,8 @@ const engineContext = createSimpleContext({
         new CustomEvent(CONNECTION_CHANGED_EVENT, {detail, bubbles: true, composed: true}),
       )
     })
-    const reachability = makeEngineReachability(() => status()?.(), platform.timings?.engine)
-    return {engine, servers, bind, client, utils, conciv, session, trust, locked, reachability, connected}
+    const reachability = makeEngineReachability(() => status(), platform.timings?.engine)
+    return {engine, servers, bind, client, utils, conciv, session, trust, status, locked, reachability, connected}
   },
 })
 

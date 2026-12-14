@@ -13,7 +13,7 @@ import {createSimpleContext} from './simple-context.js'
 const loginContext = createSimpleContext({
   name: 'Login',
   init: () => {
-    const {engine, utils} = useEngine()
+    const {engine, utils, status: engineStatus} = useEngine()
     const first = untrack(engine)
     if (first === undefined) return {login: undefined}
     const log = useLog()
@@ -43,7 +43,7 @@ const loginContext = createSimpleContext({
     const observer = new QueryMutationObserver(useQueryClient(), exchange)
     onCleanup(() => observer.reset())
     const result = from((set) => observer.subscribe(set), observer.getCurrentResult())
-    const status = from<TrustStatus>((set) => trust.subscribe((next) => set(next)), trust.status())
+    const status = (): TrustStatus => engineStatus() ?? trust.status()
     const spent = createMemo((was: boolean) => was || status() === 'trusted', false)
     const boot = async (): Promise<void> => {
       if ((await trust.requestTrust({storedOnly: true})) || trust.status() === 'unreachable') return
