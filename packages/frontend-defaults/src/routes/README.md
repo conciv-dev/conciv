@@ -55,7 +55,7 @@ A route file holds the route's config (search, `beforeLoad`, loader, `onEnter`).
 ## Side Effects
 
 - `panel._authed.index.tsx`, `quick.tsx`, `panel._authed.$sessionId.tsx`: `sessions.list`/`sessions.resolve` reads through the query cache in `beforeLoad`
-- `__root.tsx:RootComponent`: registers quick-terminal hotkeys (`createHotkey` per `settings.quickTerminal.hotkeys`), `window` `resize` and capture `keydown` (Escape) listeners, and navigates with `setShutter`
+- `__root.tsx:RootChrome`: registers quick-terminal hotkeys (`createHotkey` per `settings.quickTerminal.hotkeys`), `window` `resize` and capture `keydown` (Escape) listeners, and navigates with `setShutter`
 - `quick.tsx`: `Mod+D` adds a pane; `window` `pointermove`/`pointerup` listeners during resize; navigation to `/pip/$sessionId`
 - `pip.$sessionId.tsx:PipSession`: opens a popup through `openPipWindow`
 - `panel.connect.tsx:ConnectRoute`: `binding.bind(apiBase)` mutation, then navigation to the session

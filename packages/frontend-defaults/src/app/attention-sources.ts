@@ -2,7 +2,7 @@ import {createMemo, onCleanup, untrack, type Accessor} from 'solid-js'
 import {createKeyed} from '@conciv/frontend-plugin-api'
 import type {ApprovalAsk} from '@conciv/types/permission-rows'
 import type {AttentionNotice} from './attention.js'
-import {useAttention} from './context.js'
+import {useAttention} from '../shell/notice-context.js'
 import type {LiveSessions} from './live-sessions.js'
 
 type CoreAttention = {

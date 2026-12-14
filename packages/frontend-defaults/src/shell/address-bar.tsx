@@ -25,7 +25,7 @@ import {
 } from '@conciv/ui-kit-system'
 import {useEngineReachability} from '../app/reachability.js'
 import {SKIN_ATTRIBUTE} from '../lib/color-scheme.js'
-import {useAnnounce} from '../app/context.js'
+import {useAnnounce} from './notice-context.js'
 import {useHarnesses} from '../data/harness-meta.js'
 import {useFilter} from '@ark-ui/solid/locale'
 import type {AddressItem, AddressSource} from './address-item.js'

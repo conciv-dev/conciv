@@ -1,7 +1,6 @@
 import {Outlet, createLazyFileRoute, useMatch} from '@tanstack/solid-router'
 import {Show, createMemo, type JSX} from 'solid-js'
 import {Key} from '@solid-primitives/keyed'
-import {useAnnounce} from '../app/context.js'
 import {PaneContext} from '../app/pane-context.js'
 import {createPaneSession} from '../app/pane-session.js'
 import {StatusBar, StatusBarTab, type StatusBarView} from '../pane/status-bar.js'
@@ -10,7 +9,7 @@ import {viewLinkOptions} from '../lib/view-link.js'
 import {createMountedSession} from '../runtime/plugin/mounted-session.js'
 import {createPluginTabs, PluginRegion, PluginWindowBottom} from '../shell/plugin-surfaces.js'
 import {SessionHeader} from '../shell/session-header.js'
-import {NoticeSurface} from '../shell/notice-context.js'
+import {NoticeSurface, useAnnounce} from '../shell/notice-context.js'
 import {TitleBar} from '../shell/title-bar/title-bar.js'
 
 export const Route = createLazyFileRoute('/panel/_authed/$sessionId')({component: PanelSession})

@@ -52,7 +52,7 @@ import {
   UiAgentOriginMetadataSchema,
 } from '@conciv/types/chat-message-types'
 import {composerDraftSink, paneAttachments, returnQueueToDraft} from './pane-attachments.js'
-import {useAnnounce, useLiveSessions, useArrivedFromConnect} from '../app/context.js'
+import {useLiveSessions, useArrivedFromConnect} from '../app/context.js'
 import {useEngine} from '../app/engine-provider.js'
 import {useConnected} from '../app/login-provider.js'
 import {usePlatform} from '../app/platform.js'
@@ -68,7 +68,7 @@ import {promptWithNotes} from '../composer/comment-note.js'
 import {ComposerNotes, SentNotes} from '../composer/note-card.js'
 import {ConnectedAgents, type AgentActivity} from '../composer/connected-agents.js'
 import {SessionModelPrompt} from '../composer/session-model-prompt.js'
-import {useEngineNotices} from '../shell/notice-context.js'
+import {useEngineNotices, useAnnounce} from '../shell/notice-context.js'
 import {
   makeDraftStorage,
   usePaneDrafts,

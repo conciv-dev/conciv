@@ -3,7 +3,8 @@ import {createResource, Show, type JSX} from 'solid-js'
 import {useMutation} from '@conciv/client'
 import {Icon} from '@conciv/ui-kit-chat'
 import {Button, Empty} from '@conciv/ui-kit-system'
-import {useAnnounce, useLiveSessions} from '../app/context.js'
+import {useAnnounce} from '../shell/notice-context.js'
+import {useLiveSessions} from '../app/context.js'
 import {
   carryMovedDraft,
   clearMovedDraft,

@@ -13,7 +13,7 @@ import {
 import {ChatProvider, Icon, MarkdownHighlightProvider, Thread, type Chat} from '@conciv/ui-kit-chat'
 import type {ChatMessage} from '@conciv/types/chat-message-types'
 import type {HarnessSessionId, SessionId} from '@conciv/types/chat-types'
-import {useAnnounce} from '../app/context.js'
+import {useAnnounce} from '../shell/notice-context.js'
 import {ConversationSkeleton} from '../pane/indicators.js'
 import {createResumeCopy} from './resume-copy.js'
 import {widgetErrors} from '@conciv/errors'
