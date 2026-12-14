@@ -1,13 +1,15 @@
 import {useLog} from '@conciv/frontend-plugin-api/host'
 import type {Log} from 'evlog'
 import {createMemo, from, onCleanup, onMount, type Accessor, type JSX} from 'solid-js'
-import {useMutation, type EngineTrust, type QueryClient, type TrustStatus} from '@conciv/client'
+import {useMutation, useQueryClient, type EngineTrust, type QueryClient, type TrustStatus} from '@conciv/client'
 import {Button, ButtonLabel, Dialog, PinInput, buttonClass, type PinInputControls} from '@conciv/ui-kit-system'
 import {widgetErrors} from '@conciv/errors'
-import {redirect, useRouter, type LinkOptions} from '@tanstack/solid-router'
+import {redirect, useRouter, type LinkOptions, type RegisteredRouter} from '@tanstack/solid-router'
 import {SYSTEM_MOVE} from '@internal/storage-history'
 import {useLayers} from './context.js'
 import {Link} from '../lib/link.js'
+import {loginSearchSchema} from '../lib/login-search-schemas.js'
+import {useEngine, useLogin} from './engine-provider.js'
 
 export type EngineLogin = {
   trust: Accessor<EngineTrust>
@@ -77,13 +79,36 @@ async function exchangeMagicLink(
   return 'token' in exchanged ? 'trusted' : 'refused'
 }
 
-export function engineLoginQueryOptions(input: {apiBase: string; login: EngineLogin; linkCode?: string | undefined}) {
+function engineLoginQueryOptions(input: {apiBase: string; login: EngineLogin; linkCode?: string | undefined}) {
   return {
     queryKey: ['conciv', 'engine-login', input.apiBase] as const,
     queryFn: () => resolveEngineLogin(input.login, input.linkCode),
     networkMode: 'always' as const,
     gcTime: Infinity,
   }
+}
+
+export function startBootLogin(router: RegisteredRouter, linkCode: string | undefined): void {
+  const log = useLog()
+  const queryClient = useQueryClient()
+  const {engine} = useEngine()
+  const login = useLogin()
+  const openRefusedLinkLogin = (): Promise<void> => {
+    const location = router.latestLocation
+    const leaf = router.matchRoutes(location).at(-1)
+    const atLogin = leaf?.routeId === '/login'
+    const redirectTo = atLogin ? loginSearchSchema.parse(leaf.search).redirect : location.href
+    return router.navigate({
+      to: '/login',
+      search: {redirect: leaf?.routeId === '/' ? undefined : redirectTo, notice: 'linkRefused'},
+      replace: atLogin,
+    })
+  }
+  if (login !== undefined)
+    void queryClient
+      .fetchQuery(engineLoginQueryOptions({apiBase: engine()?.apiBase ?? '', login, linkCode}))
+      .then((outcome) => (outcome === 'linkRefused' ? openRefusedLinkLogin() : undefined))
+      .catch((error: unknown) => log.error({message: 'the boot login failed', action: 'login', error}))
 }
 
 type LoginRouteContext = {queryClient: QueryClient; apiBase: () => string; login?: EngineLogin}

@@ -13,13 +13,7 @@ import {routeTree} from './routeTree.gen'
 import {quickSearchSchema} from './lib/quick-search-schemas.js'
 import {parseConcivSettings, type ConcivSettings} from './data/settings.js'
 import {PendingPane} from './shell/pending.js'
-import {
-  becameTrusted,
-  engineConnected,
-  engineLock,
-  engineLoginQueryOptions,
-  type EngineLogin,
-} from './app/engine-login.js'
+import {becameTrusted, engineConnected, engineLock, startBootLogin, type EngineLogin} from './app/engine-login.js'
 import {consumeMagicLinkCode} from '@conciv/client/magic-link'
 import {useEngine, useLogin} from './app/engine-provider.js'
 import {useSessions, type Sessions} from './app/sessions-provider.js'
@@ -30,7 +24,6 @@ import {usePageHost} from './app/page-host-provider.js'
 import type {ComposedPlugin} from './runtime/plugin/root.js'
 import {withShellBuiltins, type BuiltinPlugins} from './runtime/plugin/builtins.js'
 import {RouteError} from './shell/route-error.js'
-import {loginSearchSchema} from './lib/login-search-schemas.js'
 
 const PaneParamsSchema = z.object({sessionId: z.string()})
 
@@ -177,22 +170,7 @@ export function createConcivRouter() {
     },
   })
   if (typeof window !== 'undefined') window.__TSR_ROUTER__ = hostRouter
-  const openRefusedLinkLogin = (): Promise<void> => {
-    const location = router.latestLocation
-    const leaf = router.matchRoutes(location).at(-1)
-    const atLogin = leaf?.routeId === '/login'
-    const redirect = atLogin ? loginSearchSchema.parse(leaf.search).redirect : location.href
-    return router.navigate({
-      to: '/login',
-      search: {redirect: leaf?.routeId === '/' ? undefined : redirect, notice: 'linkRefused'},
-      replace: atLogin,
-    })
-  }
-  if (login !== undefined)
-    void queryClient
-      .fetchQuery(engineLoginQueryOptions({apiBase: apiBase(), login, linkCode}))
-      .then((outcome) => (outcome === 'linkRefused' ? openRefusedLinkLogin() : undefined))
-      .catch((error: unknown) => log.error({message: 'the boot login failed', action: 'login', error}))
+  startBootLogin(router, linkCode)
   const shownSessions = (): string[] =>
     uniq(
       router.matchRoutes(router.parseLocation(router.history.location)).flatMap((match) => {
