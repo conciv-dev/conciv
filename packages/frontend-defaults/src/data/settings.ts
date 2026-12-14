@@ -52,8 +52,7 @@ export function readSettingsInit(raw: string): ConcivSettingsInit {
   return parseConfig(raw)
 }
 
-export function parseConcivSettings(raw: string): ConcivSettings {
-  const cfg = parseConfig(raw)
+export function parseConcivSettings(cfg: ConcivSettingsInit): ConcivSettings {
   const modal = cfg.modal
   const quickTerminal = cfg.quickTerminal
   return {

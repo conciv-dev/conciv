@@ -6,13 +6,13 @@ Widget settings parsing, the query-utils wrapper over the rpc client, and the pe
 
 ## Interface
 
-- `settings.ts`: parses the widget settings JSON into `ConcivSettings`.
+- `settings.ts`: parses the widget settings (`Platform.settings`) into `ConcivSettings`, and reads a settings JSON string into a `ConcivSettingsInit` (`readSettingsInit`).
 - `forget-deleted-sessions.ts`: follows `session.deleted` on the engine's event stream and the session index version on `sessions.changes`.
 - `harness-meta.ts`: the per-session model and harness queries.
 
 ## Invariants
 
-- `settings.ts:parseConcivSettings`: invalid or empty JSON yields defaults; `modal` and `quickTerminal` are enabled unless set to `false`; `defaultOpen` only when exactly `true`
+- `settings.ts:parseConcivSettings`: empty settings yield defaults; `modal` and `quickTerminal` are enabled unless set to `false`; `defaultOpen` only when exactly `true`
 - `settings.ts:parsePosition`: position must be one of six `PositionSchema` values, default `bottom-right`
 - `settings.ts:parseLauncher`: `false` and `'native'` are kept, anything else becomes `'mascot'`
 - `settings.ts:parseHotkeys`: no `quickTerminal.hotkey` gives `null`, a list is kept, one value becomes a list of one

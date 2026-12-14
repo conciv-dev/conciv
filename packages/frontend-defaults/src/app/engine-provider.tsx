@@ -11,14 +11,17 @@ import {
   type ConcivClient,
   type QueryUtils,
 } from '@conciv/client'
+import {widgetErrors} from '@conciv/errors'
 import {createBrowserEngine, type PlatformEngine} from './browser-engine.js'
-import {engineConnected, engineLocked} from './engine-login.js'
+import {useLog} from '@conciv/frontend-plugin-api/host'
+import {engineConnected, engineLocked, trustStatus, type EngineLogin} from './engine-login.js'
 import {createSimpleContext} from './simple-context.js'
 import {usePlatform, type ConcivTimings, type ConnectedEngine, type EngineSource} from './platform.js'
 
 type EngineContext = {
   readonly engine: Accessor<ConnectedEngine | undefined>
-  readonly connect: ((apiBase: string, token: string | undefined) => void) | undefined
+  readonly servers: boolean
+  readonly bind: (apiBase: string, token: string | undefined) => void
   readonly client: EngineClient
   readonly utils: QueryUtils
   readonly conciv: ConcivClient
@@ -59,7 +62,7 @@ function connectedEngine(engine: Accessor<PlatformEngine>): Accessor<ConnectedEn
 function openEngine(
   source: EngineSource,
   timings: ConcivTimings['engine'],
-): {readonly engine: Accessor<PlatformEngine>; readonly connect: EngineContext['connect']} {
+): {readonly engine: Accessor<PlatformEngine>; readonly connect: EngineContext['bind'] | undefined} {
   if (source.kind === 'given') {
     const given: PlatformEngine = {kind: 'bound', apiBase: source.engine.apiBase, connection: source.engine.connection}
     return {engine: () => given, connect: undefined}
@@ -89,8 +92,27 @@ export const {use: useEngine, provider: EngineProvider} = createSimpleContext({
       const current = untrack(trust)
       return current !== undefined && engineLocked(current.status())
     }
+    const bind = (apiBase: string, token: string | undefined): void => {
+      if (opened.connect === undefined) throw widgetErrors.CANNOT_BIND()
+      if (engine() !== undefined) throw widgetErrors.ALREADY_BOUND()
+      opened.connect(apiBase, token)
+    }
     const utils = makeQueryUtils(client)
     const conciv = Conciv.make(client, {server: () => engine()?.apiBase ?? ''})
-    return {engine, connect: opened.connect, client, utils, conciv, session, trust, locked}
+    return {engine, servers: firstEngine === undefined, bind, client, utils, conciv, session, trust, locked}
   },
 })
+
+export function useLogin(): EngineLogin | undefined {
+  const {engine, servers, trust: engineTrust} = useEngine()
+  const firstEngine = untrack(engine)
+  if (servers || firstEngine === undefined) return undefined
+  const trust = (): EngineTrust => engineTrust() ?? firstEngine.connection.trust
+  const status = createMemo(() => trustStatus(trust()))
+  return {
+    trust,
+    status: () => status()(),
+    requestTrust: () => trust().requestTrust(),
+    log: useLog(),
+  }
+}

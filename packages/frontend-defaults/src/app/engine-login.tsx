@@ -1,7 +1,7 @@
 import {useLog} from '@conciv/frontend-plugin-api/host'
 import type {Log} from 'evlog'
 import {createMemo, from, onCleanup, onMount, type Accessor, type JSX} from 'solid-js'
-import {useMutation, type EngineConnection, type EngineTrust, type QueryClient, type TrustStatus} from '@conciv/client'
+import {useMutation, type EngineTrust, type QueryClient, type TrustStatus} from '@conciv/client'
 import {Button, ButtonLabel, Dialog, PinInput, buttonClass, type PinInputControls} from '@conciv/ui-kit-system'
 import {widgetErrors} from '@conciv/errors'
 import {redirect, useRouter, type LinkOptions} from '@tanstack/solid-router'
@@ -13,7 +13,6 @@ export type EngineLogin = {
   trust: Accessor<EngineTrust>
   status: Accessor<TrustStatus>
   requestTrust: () => Promise<boolean>
-  takeLinkCode: () => string | undefined
   log: Log
 }
 
@@ -43,23 +42,6 @@ const NOTICE_TEXT: Record<Exclude<LoginNotice, 'none'>, string> = {
 
 export function trustStatus(trust: EngineTrust): Accessor<TrustStatus> {
   return from<TrustStatus>((set) => trust.subscribe((status) => set(status)), trust.status())
-}
-
-export function createEngineLogin(connection: Accessor<EngineConnection>, linkCode?: string): EngineLogin {
-  const trust = createMemo(() => connection().trust)
-  const status = createMemo(() => trustStatus(trust()))
-  const unspent = {code: linkCode}
-  return {
-    trust,
-    status: () => status()(),
-    requestTrust: () => trust().requestTrust(),
-    takeLinkCode: () => {
-      const code = unspent.code
-      unspent.code = undefined
-      return code
-    },
-    log: useLog(),
-  }
 }
 
 export function engineConnected(status: TrustStatus): boolean {
@@ -95,10 +77,10 @@ async function exchangeMagicLink(
   return 'token' in exchanged ? 'trusted' : 'refused'
 }
 
-export function engineLoginQueryOptions(apiBase: string, login: EngineLogin) {
+export function engineLoginQueryOptions(input: {apiBase: string; login: EngineLogin; linkCode?: string | undefined}) {
   return {
-    queryKey: ['conciv', 'engine-login', apiBase] as const,
-    queryFn: () => resolveEngineLogin(login),
+    queryKey: ['conciv', 'engine-login', input.apiBase] as const,
+    queryFn: () => resolveEngineLogin(input.login, input.linkCode),
     networkMode: 'always' as const,
     gcTime: Infinity,
   }
@@ -109,7 +91,7 @@ type LoginRouteContext = {queryClient: QueryClient; apiBase: () => string; login
 async function bootLogin(context: LoginRouteContext): Promise<TrustStatus | undefined> {
   const login = context.login
   if (login === undefined) return undefined
-  await context.queryClient.ensureQueryData(engineLoginQueryOptions(context.apiBase(), login))
+  await context.queryClient.ensureQueryData(engineLoginQueryOptions({apiBase: context.apiBase(), login}))
   return login.status()
 }
 
@@ -128,8 +110,7 @@ export async function loggedIn(context: LoginRouteContext): Promise<boolean> {
   return status === undefined || status === 'trusted'
 }
 
-async function resolveEngineLogin(login: EngineLogin): Promise<LoginOutcome> {
-  const code = login.takeLinkCode()
+async function resolveEngineLogin(login: EngineLogin, code: string | undefined): Promise<LoginOutcome> {
   const trust = login.trust()
   if (await trust.requestTrust({storedOnly: true})) return 'trusted'
   if (trust.status() === 'unreachable') return 'locked'

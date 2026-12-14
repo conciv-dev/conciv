@@ -2,6 +2,7 @@ import {createFileRoute, linkOptions, redirect} from '@tanstack/solid-router'
 import {SYSTEM_MOVE} from '@internal/storage-history'
 import {Show, type JSX} from 'solid-js'
 import {EngineLoginDialog, loggedIn} from '../app/engine-login.js'
+import {useLogin} from '../app/engine-provider.js'
 
 export const Route = createFileRoute('/panel/_authed/$sessionId/$view/login')({
   beforeLoad: async ({context, params}) => {
@@ -11,10 +12,10 @@ export const Route = createFileRoute('/panel/_authed/$sessionId/$view/login')({
 })
 
 function ViewLoginRoute(): JSX.Element {
-  const login = Route.useRouteContext({select: (context) => context.login})
+  const login = useLogin()
   const params = Route.useParams()
   return (
-    <Show when={login()}>
+    <Show when={login}>
       {(current) => (
         <EngineLoginDialog
           trust={current().trust()}
