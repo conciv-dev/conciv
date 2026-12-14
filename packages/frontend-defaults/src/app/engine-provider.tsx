@@ -1,23 +1,20 @@
-import {createEffect, createMemo, from, onCleanup, untrack, type Accessor} from 'solid-js'
+import {onCleanup, untrack, type Accessor} from 'solid-js'
 import {
   Conciv,
   makeEngineRpcClient,
   makeQueryUtils,
-  setupEngineReachability,
   trustedAgain,
   type EngineClient,
   type EngineConnection,
   type EngineTrust,
   type ConcivClient,
   type QueryUtils,
-  type TrustStatus,
 } from '@conciv/client'
-import {CONNECTION_CHANGED_EVENT, type WidgetConnectionChangedDetail} from '@conciv/types/event-bus'
 import {widgetErrors} from '@conciv/errors'
-import {createBrowserEngine, type PlatformEngine} from './browser-engine.js'
-import {engineLock, createEngineReachability, type EngineReachability} from './reachability.js'
+import {createBrowserEngine} from './browser-engine.js'
+import {createConnectionStatus} from './connection-status.js'
 import {createSimpleContext} from './simple-context.js'
-import {hostEvents, usePlatform, type ConcivTimings, type ConnectedEngine, type EngineSource} from './platform.js'
+import {usePlatform, type ConcivTimings, type ConnectedEngine, type EngineSource} from './platform.js'
 
 type EngineContext = {
   readonly engine: Accessor<ConnectedEngine | undefined>
@@ -28,17 +25,7 @@ type EngineContext = {
   readonly conciv: ConcivClient
   readonly session: {read: () => string | null}
   readonly trust: Accessor<EngineTrust | undefined>
-  readonly status: () => TrustStatus | undefined
-  readonly locked: () => boolean
-  readonly reachability: EngineReachability
-  readonly connected: () => boolean
-}
-
-function holdEngine(connection: EngineConnection | undefined): EngineTrust | undefined {
-  if (connection === undefined) return undefined
-  onCleanup(setupEngineReachability(connection))
-  return connection.trust
-}
+} & ReturnType<typeof createConnectionStatus>
 
 function callsOnceConnected(connection: () => EngineConnection): () => EngineConnection {
   return () => {
@@ -61,21 +48,11 @@ function callsOnceConnected(connection: () => EngineConnection): () => EngineCon
   }
 }
 
-function connectedEngine(engine: Accessor<PlatformEngine>): Accessor<ConnectedEngine | undefined> {
-  return createMemo(() => {
-    const current = engine()
-    return current.kind === 'bound' ? current : undefined
-  })
-}
-
 function openEngine(
   source: EngineSource,
   timings: ConcivTimings['engine'],
-): {readonly engine: Accessor<PlatformEngine>; readonly connect: EngineContext['bind'] | undefined} {
-  if (source.kind === 'given') {
-    const given: PlatformEngine = {kind: 'bound', apiBase: source.engine.apiBase, connection: source.engine.connection}
-    return {engine: () => given, connect: undefined}
-  }
+): {readonly engine: Accessor<ConnectedEngine | undefined>; readonly connect: EngineContext['bind'] | undefined} {
+  if (source.kind === 'given') return {engine: () => source.engine, connect: undefined}
   const browser = createBrowserEngine({apiBase: source.apiBase, tokenSource: source.tokenSource, timings})
   onCleanup(browser.dispose)
   return {engine: browser.engine, connect: browser.connect}
@@ -87,7 +64,7 @@ const engineContext = createSimpleContext({
   init: (): EngineContext => {
     const platform = usePlatform()
     const opened = openEngine(platform.engine, platform.timings?.engine)
-    const engine = connectedEngine(opened.engine)
+    const engine = opened.engine
     const firstEngine = untrack(engine)
     const session = {read: (): string | null => null}
     const client = makeEngineRpcClient(
@@ -96,7 +73,6 @@ const engineContext = createSimpleContext({
         : callsOnceConnected(() => (engine() ?? firstEngine).connection),
       () => session.read(),
     )
-    const trust = createMemo(() => holdEngine(engine()?.connection))
     const bind = (apiBase: string, token: string | undefined): void => {
       if (opened.connect === undefined) throw widgetErrors.CANNOT_BIND()
       if (engine() !== undefined) throw widgetErrors.ALREADY_BOUND()
@@ -104,28 +80,18 @@ const engineContext = createSimpleContext({
     }
     const utils = makeQueryUtils(client)
     const conciv = Conciv.make(client, {server: () => engine()?.apiBase ?? ''})
-    const followed = createMemo(() => {
-      const current = trust()
-      return current === undefined
-        ? undefined
-        : from<TrustStatus>((set) => current.subscribe((next) => set(next)), current.status())
-    })
-    const status = (): TrustStatus | undefined => followed()?.()
-    const locked = (): boolean => engineLock(untrack(status)) !== null
     const servers = firstEngine === undefined
-    const connected = (): boolean => {
-      if (servers) return engine() !== undefined
-      const current = status()
-      return current === 'trusted' || current === 'unreachable'
+    return {
+      engine,
+      servers,
+      bind,
+      client,
+      utils,
+      conciv,
+      session,
+      trust: () => engine()?.connection.trust,
+      ...createConnectionStatus(engine, servers, platform),
     }
-    createEffect(() => {
-      const detail: WidgetConnectionChangedDetail = {widget: platform.id, connected: connected()}
-      hostEvents(platform.host).dispatchEvent(
-        new CustomEvent(CONNECTION_CHANGED_EVENT, {detail, bubbles: true, composed: true}),
-      )
-    })
-    const reachability = createEngineReachability(status, platform.timings?.engine)
-    return {engine, servers, bind, client, utils, conciv, session, trust, status, locked, reachability, connected}
   },
 })
 
