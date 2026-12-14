@@ -108,7 +108,7 @@ export function Inbox(): JSX.Element {
       <aside class={PANEL} aria-label="Comments inbox">
         <header class="pad-optical-4.25 text-sm border-b border-base flex items-center justify-between">
           <span class="text-cap-box color-base font-medium">Comments</span>
-          <span class="icon-line flex items-center justify-center">
+          <span class="flex size-1lh items-center justify-center">
             <ui.Tooltip value="Close inbox" placement="bottom">
               <ui.IconButton
                 icon="x"

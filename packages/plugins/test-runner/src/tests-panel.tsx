@@ -46,7 +46,7 @@ function TestLine(props: {ui: Ui; test: TestRow}): JSX.Element {
   return (
     <li class="text-sm py-1 flex gap-2 min-w-0 items-center">
       <span class={`flex shrink-0 ${STATE_TONE[props.test.state]}`}>
-        <props.ui.Icon name={STATE_ICON[props.test.state]} class="icon-line" />
+        <props.ui.Icon name={STATE_ICON[props.test.state]} />
       </span>
       <span class="sr-only">{STATE_LABEL[props.test.state]}: </span>
       <span class="text-cap-box text-sm color-muted font-mono flex-1 min-w-0 truncate">{props.test.name}</span>
@@ -71,7 +71,7 @@ function FileRow(props: {ui: Ui; group: FileGroup; directory: string; running: b
     <li class="flex flex-col gap-1">
       <div class="text-sm flex gap-2 min-w-0 items-center">
         <span class={`flex shrink-0 ${tone()}`}>
-          <props.ui.Icon name={icon()} class="icon-line" />
+          <props.ui.Icon name={icon()} />
         </span>
         <span class="text-cap-box text-sm color-base font-mono font-semibold flex-1 min-w-0 truncate">
           <span class="sr-only">{props.running ? 'Running' : 'Finished'}: </span>
@@ -103,7 +103,7 @@ function FailureCard(props: {
     <li class="pad-optical-2.25 text-sm rounded-lg bg-error-soft flex flex-col gap-2">
       <div class="flex gap-2 min-w-0 items-center">
         <span class="color-error flex shrink-0">
-          <props.ui.Icon name="circle-x" class="icon-line" />
+          <props.ui.Icon name="circle-x" />
         </span>
         <span class="text-cap-box text-sm color-base font-semibold flex-1 min-w-0 truncate">{props.error.name}</span>
       </div>

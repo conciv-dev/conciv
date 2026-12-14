@@ -77,7 +77,7 @@ function Disclosure(props: {
       <summary class={SUMMARY}>
         <span class="flex flex-1 gap-1.5 min-w-0 items-center">{props.header(labelId)}</span>
         <span class={LEVEL[props.level].chevron}>
-          <props.ui.Icon name="chevron-down" class="icon-line" />
+          <props.ui.Icon name="chevron-down" />
         </span>
       </summary>
       <div class="text-sm color-muted py-1.25 ps-4">{props.children}</div>
@@ -346,7 +346,7 @@ const runner: Plugin.Definition = Plugin.define({
       pinned: true,
       label: () => (
         <>
-          <ctx.ui.Icon name="flask-conical" size="small" />
+          <ctx.ui.Icon name="flask-conical" />
           Tests
         </>
       ),

@@ -14,7 +14,7 @@ const CARD = 'text-xs leading-inherit font-mono flex flex-col gap-2.5 items-star
 const PREVIEW_SLOT = 'relative max-w-full'
 const OPEN_BUTTON = 'absolute inset-0 cursor-pointer focus-visible:outline-focus focus-visible:-outline-offset-2'
 const SOURCE_LINE = 'color-muted flex gap-1.5 break-all items-start'
-const SOURCE_ICON = 'icon-line flex-none inline-flex items-center justify-center color-primary'
+const SOURCE_ICON = 'size-1lh flex-none inline-flex items-center justify-center color-primary'
 const AGENT_TEXT = 'color-muted font-mono text-sm whitespace-pre-wrap break-all'
 const CARD_SNAPSHOT = 'block w-auto h-auto max-w-full max-h-40cqh'
 
@@ -83,7 +83,7 @@ function GrabBody(props: {payload: StoredGrab; staged: boolean}): JSX.Element {
             {(label) => (
               <span class={SOURCE_LINE}>
                 <span class={SOURCE_ICON}>
-                  <CornerDownRight size={12} aria-hidden="true" />
+                  <CornerDownRight aria-hidden="true" />
                 </span>
                 <span class="text-cap-box">in {label()}</span>
               </span>

@@ -27,7 +27,7 @@ import {Operations, type Method} from '@conciv/protocol/page'
 import {PAGE_TOOL_PREFIX, pageVerbOfTool} from './page-helpers.js'
 
 type StepView = {
-  readonly icon: (props: {size: number}) => JSX.Element
+  readonly icon: (props: {class?: string}) => JSX.Element
   readonly label: {readonly running: string; readonly done: string}
 }
 

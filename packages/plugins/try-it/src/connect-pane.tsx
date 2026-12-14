@@ -24,7 +24,7 @@ function CopyRow(props: {ui: InternalUi; label: string; text: string; onCopy: ()
   return (
     <div class="pad-optical-3.75 text-sm leading-inherit font-mono border border-base rounded-lg bg-hover flex items-center">
       <props.ui.TruncatedText class="text-cap-box color-muted text-start flex-1 min-w-0" text={props.text} />
-      <span class="icon-line flex items-center justify-center">
+      <span class="flex size-1lh items-center justify-center">
         <props.ui.CopyButton text={props.text} label={props.label} onCopied={() => props.onCopy()} />
       </span>
     </div>
@@ -40,14 +40,14 @@ function StepMarker(props: {ui: InternalUi; index: number; state: StepState}): J
           data-state={props.state}
           class="pad-optical-0.25 text-xs color-faint leading-inherit border border-base rounded-pill shrink-0 grid trans-cbb place-items-center data-[state=active]:color-primary data-[state=active]:border-primary-edge"
         >
-          <span class="icon-line grid place-items-center">
+          <span class="grid size-1lh place-items-center">
             <span class="text-cap-box">{props.index}</span>
           </span>
         </span>
       }
     >
       <span class="pad-optical-0.25 text-xs color-inverted leading-inherit border border-primary rounded-pill bg-primary shrink-0 grid place-items-center anim-pop">
-        <props.ui.Icon name="check" class="icon-line" />
+        <props.ui.Icon name="check" />
       </span>
     </Show>
   )

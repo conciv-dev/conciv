@@ -187,7 +187,7 @@ export default Plugin.define({
         //                                        ^?
         return (
           <p>
-            <ctx.ui.Icon name="box" size="small" />
+            <ctx.ui.Icon name="box" />
             {manifest()
               ? `${manifest()?.name} ${manifest()?.version}`
               : props.output === undefined
