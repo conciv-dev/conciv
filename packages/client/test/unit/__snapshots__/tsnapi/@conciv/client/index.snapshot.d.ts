@@ -348,6 +348,7 @@ type SocketPhase = 'closed' | 'waiting' | 'probing' | 'connecting' | 'open' | 'd
 export { CreateMutationResult }
 export { isCancelledError }
 export { keepPreviousData }
+export { mutationOptions }
 export { QueryClient }
 export { QueryClientProvider }
 export { QueryKey }

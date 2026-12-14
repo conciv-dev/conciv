@@ -1,7 +1,6 @@
 import {useRouter, type ErrorComponentProps} from '@tanstack/solid-router'
 import {createMemo, onCleanup, onMount, type JSX} from 'solid-js'
 import type {TrustListener} from '@conciv/client'
-import {becameTrusted} from '../app/engine-login.js'
 import {useEngine} from '../app/engine-provider.js'
 import {useLogin} from '../app/login-provider.js'
 import {ErrorScreen} from './error-screen.js'
@@ -23,7 +22,7 @@ export function RouteError(props: ErrorComponentProps): JSX.Element {
     await router.invalidate()
   }
   const onTrustChange: TrustListener = (status, previous) => {
-    if (becameTrusted(status, previous)) void retry()
+    if (status === 'trusted' && previous !== 'trusted') void retry()
   }
   const onReachable = (reachable: boolean): void => {
     if (reachable) void retry()

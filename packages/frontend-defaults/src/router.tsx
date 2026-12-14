@@ -1,9 +1,9 @@
 import {createRouter} from '@tanstack/solid-router'
-import {onCleanup} from 'solid-js'
+import {onCleanup, untrack} from 'solid-js'
 import {useLog} from '@conciv/frontend-plugin-api/host'
 import {once, uniq} from 'es-toolkit'
 import {z} from 'zod'
-import type {IconName} from '@conciv/frontend-plugin-api'
+import {createKeyed, type IconName} from '@conciv/frontend-plugin-api'
 import {useQueryClient, type QueryClient, type QueryUtils} from '@conciv/client'
 import type {Log} from 'evlog'
 import {MIN_DELAY} from '@conciv/types/min-delay'
@@ -12,9 +12,8 @@ import {routeTree} from './routeTree.gen'
 import {quickSearchSchema} from './lib/quick-search-schemas.js'
 import {parseConcivSettings, type ConcivSettings} from './data/settings.js'
 import {PendingPane} from './shell/pending.js'
-import {watchTrust, type EngineLogin} from './app/engine-login.js'
 import {useEngine} from './app/engine-provider.js'
-import {useLogin} from './app/login-provider.js'
+import {useLogin, type Login} from './app/login-provider.js'
 import {useSessions, type Sessions} from './app/sessions-provider.js'
 import {useDrafts, type Drafts} from './app/drafts-provider.js'
 import {useHistory} from './app/history-provider.js'
@@ -41,7 +40,7 @@ type ConcivApi = {
   readonly drafts: Drafts
   readonly log: Log
   readonly settings: ConcivSettings
-  readonly login?: EngineLogin
+  readonly login?: Login
   readonly pluginPanels: PluginPanels
 }
 
@@ -105,15 +104,23 @@ export function createConcivRouter() {
     )
   const closed = new AbortController()
   onCleanup(() => closed.abort())
-  watchTrust(trust, {
-    rerunRefused: () => {
-      void queryClient.invalidateQueries({predicate: (query) => query.state.status === 'error'})
-      void router.invalidate()
-    },
-    trusted: once(() => {
-      void navigation.settled.then(() => (closed.signal.aborted ? undefined : drafts.forgetGoneDrafts(shownSessions())))
-    }),
-    revoked: () => void drafts.forgetLocalDrafts(),
+  const sweepGoneDrafts = once(() => {
+    void navigation.settled.then(() => (closed.signal.aborted ? undefined : drafts.forgetGoneDrafts(shownSessions())))
+  })
+  createKeyed(trust, (current) => {
+    untrack(() => {
+      if (current.isTrusted()) sweepGoneDrafts()
+      if (current.status() === 'revoked') void drafts.forgetLocalDrafts()
+    })
+    onCleanup(
+      current.subscribe((status, previous) => {
+        if (status === 'revoked') void drafts.forgetLocalDrafts()
+        if (status !== 'trusted' || previous === 'trusted') return
+        void queryClient.invalidateQueries({predicate: (query) => query.state.status === 'error'})
+        void router.invalidate()
+        sweepGoneDrafts()
+      }),
+    )
   })
   return router
 }

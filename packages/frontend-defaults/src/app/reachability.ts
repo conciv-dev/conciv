@@ -1,8 +1,15 @@
-import {createContext, createMemo, useContext, type Accessor} from 'solid-js'
+import {createContext, createMemo, from, useContext, type Accessor} from 'solid-js'
 import {engineOnline, sustainedEngineOffline} from '@conciv/client'
-import type {EngineConnection, EngineConnectionTimings} from '@conciv/client'
-import {engineLock, trustStatus, type EngineLock} from './engine-login.js'
+import type {EngineConnection, EngineConnectionTimings, TrustStatus} from '@conciv/client'
 import {widgetErrors} from '@conciv/errors'
+
+export type EngineLock = 'logged-out' | 'revoked' | null
+
+export function engineLock(status: TrustStatus): EngineLock {
+  if (status === 'revoked') return 'revoked'
+  if (status === 'untrusted') return 'logged-out'
+  return null
+}
 
 export type EngineReachability = {
   online: Accessor<boolean>
@@ -18,7 +25,9 @@ export function makeEngineReachability(
 ): EngineReachability {
   const status = createMemo(() => {
     const current = connection()
-    return current === undefined ? undefined : trustStatus(current.trust)
+    return current === undefined
+      ? undefined
+      : from<TrustStatus>((set) => current.trust.subscribe((next) => set(next)), current.trust.status())
   })
   const locked = createMemo(() => {
     const read = status()

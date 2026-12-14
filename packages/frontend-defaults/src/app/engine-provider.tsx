@@ -13,7 +13,7 @@ import {
 } from '@conciv/client'
 import {widgetErrors} from '@conciv/errors'
 import {createBrowserEngine, type PlatformEngine} from './browser-engine.js'
-import {engineConnected, engineLocked} from './engine-login.js'
+import {engineLock} from './reachability.js'
 import {createSimpleContext} from './simple-context.js'
 import {usePlatform, type ConcivTimings, type ConnectedEngine, type EngineSource} from './platform.js'
 
@@ -42,7 +42,12 @@ function callsOnceConnected(connection: () => EngineConnection): () => EngineCon
       ...current,
       link: {
         call: async (path, input, options) => {
-          if (path[0] !== 'auth') await trustedAgain(current.trust, options.signal, engineConnected)
+          if (path[0] !== 'auth')
+            await trustedAgain(
+              current.trust,
+              options.signal,
+              (status) => status === 'trusted' || status === 'unreachable',
+            )
           options.signal?.throwIfAborted()
           return current.link.call(path, input, options)
         },
@@ -89,7 +94,7 @@ export const {use: useEngine, provider: EngineProvider} = createSimpleContext({
     const trust = createMemo(() => holdEngine(engine()?.connection))
     const locked = (): boolean => {
       const current = untrack(trust)
-      return current !== undefined && engineLocked(current.status())
+      return current !== undefined && engineLock(current.status()) !== null
     }
     const bind = (apiBase: string, token: string | undefined): void => {
       if (opened.connect === undefined) throw widgetErrors.CANNOT_BIND()

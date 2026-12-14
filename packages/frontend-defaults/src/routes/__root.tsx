@@ -51,7 +51,7 @@ import {followCoreAttention} from '../app/attention-sources.js'
 import {EngineReachabilityContext, makeEngineReachability} from '../app/reachability.js'
 import {LayersContext, makeLayerStack} from '@internal/frontend-app-api/lib/layers'
 import {ShellFab} from '../shell/fab.js'
-import {engineLocked} from '../app/engine-login.js'
+import {engineLock} from '../app/reachability.js'
 import {NoticeContextProvider, useNotices} from '../shell/notice-context.js'
 import type {EmitterRect} from '@conciv/mascot/solid'
 import {createLauncherLayout} from '../shell/launcher/layout.js'
@@ -640,7 +640,7 @@ function RootChrome(props: {
 
 function createLoginLocked(): () => boolean {
   const login = useLogin()
-  return () => login !== undefined && engineLocked(login.status())
+  return () => login !== undefined && engineLock(login.status()) !== null
 }
 
 function createKeptPlace(seed: Place) {

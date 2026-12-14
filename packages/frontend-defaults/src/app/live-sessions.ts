@@ -18,7 +18,6 @@ import {
   usePaneDrafts,
   type DraftWriteChain,
 } from '../pane/draft-storage.js'
-import {becameTrusted} from './engine-login.js'
 import type {Notify} from '../shell/notices.js'
 import type {ConcivTimings} from './platform.js'
 import {widgetErrors} from '@conciv/errors'
@@ -173,7 +172,7 @@ export function makeLiveSessions(deps: LiveSessionsDeps): LiveSessions {
     })
     const stopTrust =
       connection?.trust.subscribe((status, previous) => {
-        if (!becameTrusted(status, previous)) return
+        if (status !== 'trusted' || previous === 'trusted') return
         if (session.loadFailed()) return retire(sessionId, session)
         session
           .refresh()
