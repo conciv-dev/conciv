@@ -2,6 +2,7 @@ import {createFileRoute, linkOptions, redirect} from '@tanstack/solid-router'
 import {SYSTEM_MOVE} from '@internal/storage-history'
 import {Show, type JSX} from 'solid-js'
 import {EngineLoginDialog, loggedIn} from '../app/engine-login.js'
+import {useLogin} from '../app/login-provider.js'
 import {loginSearchSchema} from '../lib/login-search-schemas.js'
 
 export const Route = createFileRoute('/login')({
@@ -14,10 +15,10 @@ export const Route = createFileRoute('/login')({
 })
 
 function LoginRoute(): JSX.Element {
-  const login = Route.useRouteContext({select: (context) => context.login})
+  const {login} = useLogin()
   const notice = Route.useSearch({select: (search) => search.notice})
   return (
-    <Show when={login()}>
+    <Show when={login}>
       {(current) => (
         <EngineLoginDialog
           trust={current().trust()}
