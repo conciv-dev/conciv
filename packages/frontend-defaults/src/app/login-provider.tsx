@@ -2,7 +2,7 @@ import {useLog} from '@conciv/frontend-plugin-api/host'
 import {consumeMagicLinkCode} from '@conciv/client/magic-link'
 import {untrack} from 'solid-js'
 import {useQueryClient} from '@conciv/client'
-import {ENGINE_LOGIN_KEY, createEngineLogin, engineConnected, watchTrust, type EngineLogin} from './engine-login.js'
+import {createEngineLogin, engineConnected, watchTrust, type EngineLogin} from './engine-login.js'
 import {useEngine} from './engine-provider.js'
 import {usePlatform} from './platform.js'
 import {createSimpleContext} from './simple-context.js'
@@ -13,10 +13,7 @@ const loginContext = createSimpleContext({
     const {engine, trust} = useEngine()
     const queryClient = useQueryClient()
     watchTrust(trust, {
-      rerunRefused: () => {
-        void queryClient.invalidateQueries({predicate: (query) => query.state.status === 'error'})
-        void queryClient.invalidateQueries({queryKey: ENGINE_LOGIN_KEY})
-      },
+      rerunRefused: () => void queryClient.invalidateQueries({predicate: (query) => query.state.status === 'error'}),
     })
     const firstEngine = untrack(engine)
     if (firstEngine === undefined) return {login: undefined}

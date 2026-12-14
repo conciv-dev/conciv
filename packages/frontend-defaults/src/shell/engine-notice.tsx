@@ -1,5 +1,5 @@
 import {createEffect, onCleanup, type JSX} from 'solid-js'
-import {isReachabilityError, type EngineConnection} from '@conciv/client'
+import {isReachabilityError, queryOptions, type EngineConnection} from '@conciv/client'
 import {useChildMatches, useRouter} from '@tanstack/solid-router'
 import lt from 'semver/functions/lt'
 import valid from 'semver/functions/valid'
@@ -19,11 +19,11 @@ export function engineVersionQueryOptions(
   connection: EngineConnection | undefined,
   connected: boolean,
 ) {
-  return {
+  return queryOptions({
     queryKey: ['conciv', 'engine-version', apiBase],
     enabled: connected && connection !== undefined,
     queryFn: () => connection?.version() ?? Promise.resolve(null),
-  }
+  })
 }
 
 export function engineOlderThanWidget(version: string | null): boolean {

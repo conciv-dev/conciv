@@ -2,7 +2,7 @@ import {useLog} from '@conciv/frontend-plugin-api/host'
 import type {Log} from 'evlog'
 import {createMemo, from, onCleanup, onMount, untrack, type Accessor, type JSX} from 'solid-js'
 import {createKeyed} from '@conciv/frontend-plugin-api'
-import {useMutation, type EngineTrust, type QueryClient, type TrustStatus} from '@conciv/client'
+import {queryOptions, useMutation, type EngineTrust, type QueryClient, type TrustStatus} from '@conciv/client'
 import {Button, ButtonLabel, Dialog, PinInput, buttonClass, type PinInputControls} from '@conciv/ui-kit-system'
 import {widgetErrors} from '@conciv/errors'
 import {redirect, useRouter, type LinkOptions} from '@tanstack/solid-router'
@@ -100,19 +100,18 @@ async function exchangeMagicLink(
 
 type LoginQueryInput = {apiBase: string; trust: () => EngineTrust; log: Log; linkCode: string | undefined}
 
-export const ENGINE_LOGIN_KEY = ['conciv', 'engine-login'] as const
-
 function engineLoginQueryOptions(input: LoginQueryInput) {
-  return {
-    queryKey: [...ENGINE_LOGIN_KEY, input.apiBase] as const,
+  return queryOptions({
+    queryKey: ['conciv', 'engine-login', input.apiBase],
     queryFn: () => resolveEngineLogin(input),
-    networkMode: 'always' as const,
+    networkMode: 'always',
     gcTime: Infinity,
-  }
+  })
 }
 
 export function createEngineLogin(input: LoginQueryInput, queryClient: QueryClient): EngineLogin {
   const query = engineLoginQueryOptions(input)
+  watchTrust(input.trust, {rerunRefused: () => void queryClient.invalidateQueries({queryKey: query.queryKey})})
   void queryClient
     .fetchQuery(query)
     .catch((error: unknown) => input.log.error({message: 'the boot login failed', action: 'login', error}))
