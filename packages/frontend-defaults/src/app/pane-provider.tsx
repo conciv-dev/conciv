@@ -1,7 +1,7 @@
 import type {JSX} from 'solid-js'
 import {useRouter} from '@tanstack/solid-router'
-import {useQuery} from '@conciv/client'
-import {useAnnounce, useAppQueryClient, useLiveSessions, usePaneChat} from './context.js'
+import {useQuery, useQueryClient} from '@conciv/client'
+import {useAnnounce, useLiveSessions, usePaneChat} from './context.js'
 import {useEngine} from './engine-provider.js'
 import {PaneContext, createChatScrollSlot, makePendingAttachmentQueue, type PaneContextValue} from './pane-context.js'
 import {makeRefreshCoordinator} from '../pane/refresh-coordinator.js'
@@ -15,7 +15,7 @@ export function PaneProvider(props: {
   children: JSX.Element
 }): JSX.Element {
   const {utils} = useEngine()
-  const queryClient = useAppQueryClient()
+  const queryClient = useQueryClient()
   const announce = useAnnounce()
   const router = useRouter()
 

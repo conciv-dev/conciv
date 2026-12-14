@@ -8,7 +8,8 @@ import ChevronUp from 'lucide-solid/icons/chevron-up'
 import Columns2 from 'lucide-solid/icons/columns-2'
 import PictureInPicture2 from 'lucide-solid/icons/picture-in-picture-2'
 import X from 'lucide-solid/icons/x'
-import {usePreferences, useSuppressed} from '../app/context.js'
+import {usePreferences} from '../app/context.js'
+import {useLayers} from '@internal/frontend-app-api/lib/layers'
 import {toRawHotkey} from '../lib/hotkey.js'
 import {PaneProvider} from '../app/pane-provider.js'
 import {useStartFailed} from '../app/start-session.js'
@@ -142,7 +143,7 @@ function PaneUsage(props: {sessionId: string}): JSX.Element {
 function QuickLayer(): JSX.Element {
   const {utils} = useEngine()
   const sessions = useSessions()
-  const suppressed = useSuppressed()
+  const layers = useLayers()
   const preferences = usePreferences()
   const router = useRouter()
   const search = Route.useSearch()
@@ -238,9 +239,9 @@ function QuickLayer(): JSX.Element {
     <section
       class={qtShellClass()}
       data-conciv-qt
-      data-conciv-suppressed={suppressed()}
-      inert={suppressed() !== undefined}
-      aria-hidden={suppressed() === undefined ? undefined : true}
+      data-conciv-suppressed={layers.anyHiding() ? '' : undefined}
+      inert={layers.anyHiding()}
+      aria-hidden={layers.anyHiding() || undefined}
       style={{height: `${resize.size()}px`}}
       role="dialog"
       aria-label="conciv quick terminal"

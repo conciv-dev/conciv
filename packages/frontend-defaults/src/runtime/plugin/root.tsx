@@ -15,7 +15,7 @@ import {useLog, type Entry} from '@conciv/frontend-plugin-api/host'
 import {pluginIdAvailable} from '@internal/frontend-app-api/plugin/installed'
 import type {PluginOptions} from '@conciv/frontend-plugin-api'
 import type {ConcivClient} from '@conciv/client'
-import {useApiBase, useEnvironment} from '../../app/context'
+import {usePageHost} from '../../app/page-host-provider.js'
 import type {BuiltinPlugins} from './builtins'
 import {
   createBundleSource,
@@ -117,12 +117,12 @@ export function PluginRoot(
   props: ParentProps<{composed: readonly ComposedPlugin[]; builtins: BuiltinPlugins; servers: boolean}>,
 ) {
   const apis = createHostApis()
-  const apiBase = useApiBase()
+  const {engine} = useEngine()
+  const apiBase = (): string => engine()?.apiBase ?? ''
+  const rootNode = usePageHost().root
   const bound = createMemo(() => !props.servers || apiBase() !== '')
   const sessions = useSessions()
-  const environment = useEnvironment()
   const login = useLogin()
-  const {engine} = useEngine()
   const builtins = untrack(() => props.builtins)
   const hostPlugins = splitHostPlugins(
     untrack(() => props.composed),
@@ -255,7 +255,7 @@ export function PluginRoot(
               unavailableClient={apis.unavailableClient}
               queryClient={apis.queryClient}
             >
-              <PluginStyles root={environment.rootNode} />
+              <PluginStyles root={rootNode} />
               {PluginHotReload && (
                 <Suspense>
                   <PluginHotReload />

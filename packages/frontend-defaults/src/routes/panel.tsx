@@ -1,6 +1,7 @@
 import {Outlet, createFileRoute} from '@tanstack/solid-router'
 import {Show, createMemo, type JSX, type ParentProps} from 'solid-js'
-import {useSettings, useSuppressed} from '../app/context.js'
+import {useSettings} from '../app/context.js'
+import {useLayers} from '@internal/frontend-app-api/lib/layers'
 import {usePanelChrome} from '../app/panel-chrome.js'
 import {Contribution} from '@internal/frontend-app-api/plugin/render'
 import {usePluginServers} from '@internal/frontend-app-api/plugin/servers'
@@ -59,7 +60,7 @@ function PluginServerCover(props: ParentProps) {
 export const Route = createFileRoute('/panel')({component: PanelLayout})
 
 function PanelLayout(): JSX.Element {
-  const suppressed = useSuppressed()
+  const layers = useLayers()
   const panelChrome = usePanelChrome()
   const place = panelChrome.place
   const open = Route.useSearch({select: (search) => search.open ?? false})
@@ -78,9 +79,9 @@ function PanelLayout(): JSX.Element {
         <section
           class={panelClass({look: look(), open: open(), docked: place.dock.drawer()})}
           data-conciv-panel
-          data-conciv-suppressed={suppressed()}
-          inert={suppressed() !== undefined}
-          aria-hidden={suppressed() === undefined ? undefined : true}
+          data-conciv-suppressed={layers.anyHiding() ? '' : undefined}
+          inert={layers.anyHiding()}
+          aria-hidden={layers.anyHiding() || undefined}
           style={panelStyle({place, look: look()})}
           ref={panelChrome.frame}
           role="dialog"

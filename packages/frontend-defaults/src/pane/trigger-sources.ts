@@ -13,10 +13,9 @@ import MessageCircle from 'lucide-solid/icons/message-circle'
 import {Command} from '@conciv/frontend-plugin-api'
 import type {ChatCommand, ChatTool} from '@conciv/types/chat-types'
 import type {EngineClient} from '@conciv/client'
-import {isCancelledError} from '@conciv/client'
+import {isCancelledError, useQueryClient} from '@conciv/client'
 import type {InferClientOutputs} from '@orpc/client'
 import type {RichTextFieldTriggerItem} from '@conciv/ui-kit-tap'
-import {useAppQueryClient} from '../app/context.js'
 import {usePluginHost, type Item} from '@internal/frontend-app-api/plugin/host'
 import type {ComposerTriggerSources} from './composer-input-adapter.js'
 import {rankSessionTitle} from './session-title-rank.js'
@@ -248,7 +247,7 @@ export function useComposerTriggerSources(props: PaneCommandProps): PaneCommandS
     return true
   }
   const {utils} = useEngine()
-  const queryClient = useAppQueryClient()
+  const queryClient = useQueryClient()
   const search = useSearch({strict: false})
   const openIds = (): string[] => search().panes ?? []
   const sessionCandidates = (query: string): Promise<SessionCandidate[]> => {

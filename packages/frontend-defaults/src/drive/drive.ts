@@ -1,7 +1,7 @@
 import {z} from 'zod'
 import type {Plugin} from '@conciv/frontend-plugin-api'
 import {WidgetDrive, WidgetRequestSchema, type WidgetOutcome, type WidgetRequest} from '@conciv/protocol/simulation'
-import {useEnvironment} from '../app/context.js'
+import {usePageHost} from '../app/page-host-provider.js'
 import {createWidgetDom, type WidgetDom} from './widget-dom.js'
 import {useEngine} from '../app/engine-provider.js'
 
@@ -42,7 +42,7 @@ async function answer(dom: WidgetDom, request: WidgetRequest): Promise<WidgetOut
 }
 
 const drive: Plugin.Setup = (ctx) => {
-  const dom = createWidgetDom(useEnvironment().rootNode)
+  const dom = createWidgetDom(usePageHost().root)
   const client = useEngine().conciv
   const result = client.rpc(WidgetDrive).result
   const serve = async (): Promise<void> => {

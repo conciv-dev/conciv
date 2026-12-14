@@ -4,7 +4,7 @@ import {createMemo, For, onCleanup, Show, untrack, type Accessor} from 'solid-js
 import {Navigate, getRouteApi, useRouter, useSearch} from '@tanstack/solid-router'
 import {Panel, Slot, type MountedSession, type SessionScreen} from '@conciv/frontend-plugin-api'
 import {FocusTrap} from '@conciv/ui-kit-system'
-import {useLayers} from '../app/context'
+import {useLayers} from '@internal/frontend-app-api/lib/layers'
 import {createMediaQuery} from '@solid-primitives/media'
 import {PHONE_MEDIA_QUERY} from '@internal/frontend-app-api/lib/media-query'
 import {usePluginAttachment} from '../runtime/plugin/attachment'
