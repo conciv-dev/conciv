@@ -55,7 +55,6 @@ export var Avatar /* const */
 export var buttonClass /* const */
 export var Callout /* const */
 export var CheckboxPrimitive /* const */
-export var cn /* const */
 export var Collapsible /* const */
 export var Combobox /* const */
 export var DEFAULT_SKIN_NAME /* const */
@@ -95,6 +94,7 @@ export var Tooltip /* const */
 // #endregion
 
 // #region Other
+export { cn }
 export { createListCollection }
 export { createToaster }
 export { FocusTrap }
