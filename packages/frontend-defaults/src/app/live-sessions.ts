@@ -62,7 +62,6 @@ type LiveSessionsDeps = {
   active: Accessor<string | null>
   rpc: EngineClient
   connection: Accessor<EngineConnection | undefined>
-  generation: Accessor<number>
   queryClient: QueryClient
   announce: (message: string) => void
   notify: Notify
@@ -145,7 +144,7 @@ export function makeLiveSessions(deps: LiveSessionsDeps): LiveSessions {
 
   const liveChat = (sessionId: string, dispose: () => void): LiveChat => {
     const chat = createMemo(
-      on([deps.generation, deps.connection, () => state.retired[sessionId]], ([, connection, retired]) =>
+      on([deps.connection, () => state.retired[sessionId]], ([connection, retired]) =>
         openChat(sessionId, connection, retired !== undefined),
       ),
     )

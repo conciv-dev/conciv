@@ -30,7 +30,6 @@ export type AppContextValue = {
   arrivedFromConnect: () => boolean
   connectBind: (server: ServerBinding) => Promise<string>
   grabProvider?: GrabProvider
-  connectionGeneration: () => number
   apiBase: () => string
   theme: Accessor<HostTheme>
   preferences: PreferencesApi
@@ -111,10 +110,6 @@ export function useConnectBinding(): {bind: (server: ServerBinding) => Promise<s
 
 export function useGrabProvider(): GrabProvider | undefined {
   return useAppScope('useGrabProvider', (app) => app.grabProvider)
-}
-
-export function useConnectionGeneration(): () => number {
-  return useAppScope('useConnectionGeneration', (app) => app.connectionGeneration)
 }
 
 export function useApiBase(): () => string {

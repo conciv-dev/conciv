@@ -65,7 +65,6 @@ export type ConcivRouterContext = {
   platform: Platform
   apiBase: () => string
   connection: () => EngineConnection | undefined
-  connectionGeneration: () => number
   bindActiveSession?: (read: () => string | null) => void
   timings: ConcivTimings
   login?: EngineLogin
@@ -160,7 +159,6 @@ export function createConcivRouter() {
       platform,
       apiBase,
       connection,
-      connectionGeneration: () => 0,
       bindActiveSession: (read) => {
         session.read = read
       },

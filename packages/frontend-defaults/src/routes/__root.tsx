@@ -14,7 +14,7 @@ import {useQuery} from '@conciv/client'
 import {EnvironmentProvider} from '@conciv/ui-kit-system'
 import {createClientSettings} from '@conciv/client'
 import {createHotkeys} from '@tanstack/solid-hotkeys'
-import {Show, createEffect, createMemo, createReaction, createSignal, on, onCleanup, onMount} from 'solid-js'
+import {Show, createEffect, createMemo, createReaction, createSignal, onCleanup, onMount} from 'solid-js'
 import {createEventListener, makeEventListener} from '@solid-primitives/event-listener'
 import {SYSTEM_MOVE} from '@internal/storage-history'
 import type {PanelDefinition} from '@conciv/protocol/widget'
@@ -168,18 +168,15 @@ function AppRoot() {
     return quick.panes[Math.min(quick.focus, quick.panes.length - 1)] ?? null
   }
   const warm = createWarmSession(utils, app.connected)
-  const sessionThisConnection = createMemo(
-    on(app.connectionGeneration, () =>
-      createMemo<string | null>((previous) => sessionFromRoute() ?? previous ?? warm.sessionId() ?? null, null),
-    ),
+  const activeSession = createMemo<string | null>(
+    (previous) => sessionFromRoute() ?? previous ?? warm.sessionId() ?? null,
+    null,
   )
-  const activeSession = (): string | null => sessionThisConnection()()
   app.bindActiveSession?.(() => activeSession())
   const liveSessions = makeLiveSessions({
     active: activeSession,
     rpc: app.rpc,
     connection: app.connection,
-    generation: app.connectionGeneration,
     queryClient: app.queryClient,
     announce,
     notify: notices.notify,
@@ -212,7 +209,6 @@ function AppRoot() {
     arrivedFromConnect,
     connectBind,
     grabProvider: app.platform.grabProvider,
-    connectionGeneration: app.connectionGeneration,
     apiBase: app.apiBase,
     theme,
     preferences,

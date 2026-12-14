@@ -8,7 +8,7 @@ Solid contexts and hooks for app-wide and per-pane state: app context accessors,
 
 - `context.ts`: the app context and its accessor hooks.
 - `simple-context.tsx:createSimpleContext({name, init, gate})`: a context with its provider and `use` hook; the provider runs `init(props)` once and, gated, renders its children only while the value's `ready` is true; `use` throws `use<name> called outside <name>` outside it.
-- `live-sessions.ts`: owns one chat client per session (`useChatSession` keyed on session id and connection generation) and the activity each session shows; a pane is handed the client of its session, never builds one.
+- `live-sessions.ts`: owns one chat client per session (`useChatSession` keyed on session id) and the activity each session shows; a pane is handed the client of its session, never builds one.
 - `pane-context.ts`, `pane-provider.tsx`, `pane-status.ts`: the per-session pane context (chat, refresh, attachments, `newSession`, `replaceSession`, `chatEntrance`, and the session `status` that `createPaneStatus` derives from the chat and the row's `lastRunAt`).
 - `pane-session.ts:createPaneSession`: the panel session route's pane context and status bar data: the chat, the `sessions.get` query, the refresh coordinator, the session `status`, the run clock's elapsed label, the session's diff totals, attachments, `newSession`, `replaceSession` and `chatEntrance`.
 - `start-session.ts`: the one new-session action every caller uses; on a failure it logs, shows the danger notice `Could not start a new session. Check that the engine is running, then try again.` and rejects, so each caller only handles success.
