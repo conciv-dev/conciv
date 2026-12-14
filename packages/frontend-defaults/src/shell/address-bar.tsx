@@ -42,7 +42,7 @@ const ADDRESS_RENAMING = `${ADDRESS_FRAME} bg-secondary outline-focus`
 const RENAME_ROW = 'absolute inset-0 flex items-center min-w-0 text-sm leading-inherit whitespace-nowrap'
 const RENAME_ROOT = 'contents'
 const RENAME_INPUT =
-  'flex-1 min-w-0 h-full bg-transparent border-none p-0 text-sm leading-inherit font-medium focus:outline-none shadow-none focus-visible:shadow-none'
+  'flex-1 min-w-0 h-full bg-transparent border-none p-0 text-sm leading-inherit color-base font-medium focus:outline-none shadow-none focus-visible:shadow-none'
 const RENAME_PATH = 'min-w-0 max-w-1/2 truncate color-faint'
 const EMPTY = 'py-1.5 px-optical-inset text-sm color-faint'
 const FIELD = 'relative flex-1 min-w-0 h-full flex items-center overflow-hidden'
@@ -64,7 +64,7 @@ const INFO_VALUE = 'flex-1 min-w-0 truncate text-sm color-base'
 const INFO_SUB = 'color-faint'
 const INFO_SEPARATOR = 'px-2.5 py-1'
 const INFO_RULE = 'w-full border-base'
-const BAR_ACTION = `border-0 focus-ring rounded-lg ${TITLEBAR_BAR_ICON} p-1 shrink-0`
+const BAR_ACTION = `focus-ring rounded-lg ${TITLEBAR_BAR_ICON} p-1 shrink-0`
 const BAR_ACTION_ICON = 'icon-line block'
 const SITE_HOLD = 'site'
 const CONTENT = `hidden data-open:flex flex-col max-h-90 overflow-y-auto data-open:anim-combo ${LIST_PANEL}`

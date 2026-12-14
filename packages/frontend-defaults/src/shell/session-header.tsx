@@ -37,7 +37,7 @@ const sessionRoute = getRouteApi('/panel/_authed/$sessionId')
 const BAR_MOVABLE = 'touch-none cursor-grab active:cursor-grabbing'
 const LIGHTS = 'flex items-center gap-2'
 const LIGHT =
-  'relative before:content-empty before:absolute before:-inset-1.25 size-3.5 shrink-0 p-0 border-0 rounded-pill cursor-pointer focus-ring hover:opacity-80'
+  'relative before:content-empty before:absolute before:-inset-1.25 size-3.5 shrink-0 p-0 rounded-pill cursor-pointer focus-ring hover:opacity-80'
 const ROW_BUTTON = `focus-ring rounded-lg ${TITLEBAR_BUTTON}`
 const ROW_ICON = 'icon-line block'
 const PRESSED = 'aria-expanded:bg-active aria-expanded:color-base'
@@ -54,7 +54,7 @@ const RAIL_MENU_LABEL =
   'font-mono text-xs leading-inherit uppercase tracking-widest color-faint block px-optical-inset py-0.5'
 const RAIL_MENU_SEPARATOR = 'w-full border-base'
 const RAIL_MENU_ROW =
-  'justify-start pad-optical-2.25 rounded-sm text-sm leading-inherit color-muted w-full text-start focus-ring trans-color-bg hover:bg-hover hover:color-base'
+  'justify-start pad-optical-2.25 gap-[var(--optical-px)] rounded-sm text-sm leading-inherit color-muted w-full text-start focus-ring trans-color-bg hover:bg-hover hover:color-base'
 const SESSIONS_HOLD = 'sessions'
 
 const POP_OUT_LOST_KEY = 'pop-out-lost'

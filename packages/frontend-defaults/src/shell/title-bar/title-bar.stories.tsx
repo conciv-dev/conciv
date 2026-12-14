@@ -25,13 +25,13 @@ type Story = StoryObj
 
 const PAGE = 'page-explanation-request'
 const LIGHTS = 'flex items-center gap-2'
-const LIGHT = 'size-3.5 shrink-0 p-0 border-0 rounded-pill cursor-pointer focus-ring trans-color-bg hover:opacity-80'
+const LIGHT = 'size-3.5 shrink-0 p-0 rounded-pill cursor-pointer focus-ring trans-color-bg hover:opacity-80'
 const ROW_BUTTON = `focus-ring rounded-lg ${TITLEBAR_BUTTON}`
 const ROW_ICON = 'icon-line block'
 const BAR_FRAME = 'flex flex-1 items-center gap-1 min-w-0 h-full ps-1 pe-1.5'
 const DOT = `focus-ring ${TITLEBAR_DOT} shrink-0 rounded-lg`
 const NAME = 'flex-1 min-w-0 truncate text-center color-base font-medium'
-const BAR_ICON = `border-0 focus-ring rounded-lg ${TITLEBAR_BAR_ICON} shrink-0`
+const BAR_ICON = `focus-ring rounded-lg ${TITLEBAR_BAR_ICON} shrink-0`
 const CARD = 'p-3 text-sm color-base'
 const PANEL_WIDE = 'w-125 h-60 flex flex-col bg-base'
 const PANEL_NARROW = 'w-90 h-60 flex flex-col bg-base'
