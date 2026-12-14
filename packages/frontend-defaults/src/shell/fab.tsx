@@ -43,11 +43,11 @@ const FAB_BUSY = 'conciv-fab-busy absolute -inset-0.75 rounded-pill pointer-even
 const FAB_ATTN = 'border-2 border-primary anim-fab-ring'
 const REVEAL_DELAY = 'delay-120 group-data-[revealed]:delay-0'
 const FAB_LOCK_MOTION = `transition-transform duration-240 ease-expo ${REVEAL_DELAY}`
-const FAB_LOCK = `absolute -bottom-px size-5 inline-flex items-center justify-center color-warning pointer-events-none ${FAB_LOCK_MOTION}`
+const FAB_LOCK = `absolute -bottom-px size-5 icon-sm inline-flex items-center justify-center color-warning pointer-events-none ${FAB_LOCK_MOTION}`
 const FAB_LOCK_TOWARD_END = 'left-8 group-data-[revealed]:translate-x-4.25 group-data-[revealed]:-translate-y-4'
 const FAB_LOCK_TOWARD_START = '-left-0.5 group-data-[revealed]:translate-x-2.75 group-data-[revealed]:-translate-y-4'
 const FAB_LOCK_CHROME = `absolute inset-0 rounded-pill border border-base bg-base transition-opacity duration-120 ease-out ${REVEAL_DELAY} group-data-[revealed]:opacity-0`
-const FAB_LOCK_ICON = `relative size-4 scale-75 ${FAB_LOCK_MOTION} group-data-[revealed]:scale-100`
+const FAB_LOCK_ICON = `relative scale-75 ${FAB_LOCK_MOTION} group-data-[revealed]:scale-100`
 const FAB_UNAUTHORIZED_TRACK = `grid grid-cols-[0fr] transition-[grid-template-columns] duration-240 ease-expo ${REVEAL_DELAY} group-data-[revealed]:grid-cols-[1fr]`
 const FAB_UNAUTHORIZED =
   'min-w-0 overflow-hidden invisible opacity-0 [transition:opacity_120ms_var(--ease-out),visibility_0s_linear_120ms] group-data-[revealed]:visible group-data-[revealed]:opacity-100 group-data-[revealed]:[transition:opacity_200ms_var(--ease-out)_120ms,visibility_0s]'

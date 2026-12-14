@@ -7,7 +7,7 @@ import {useHubConnections} from './hub-connections.js'
 const ROW = 'contents'
 const CHIP = 'inline-flex items-center pad-optical-1.5 select-none rounded-pill bg-hover color-muted'
 const AGENT = 'inline-flex items-center gap-$optical-py rounded-pill focus-visible:outline-focus'
-const ICON = 'inline-flex items-center justify-center icon-line'
+const ICON = 'inline-flex items-center justify-center size-1lh'
 const AGENT_ICON = 'inline-flex items-center justify-center'
 const ACTING_ICON = `${AGENT_ICON} anim-pulse`
 const BAR =
@@ -18,7 +18,7 @@ const CARD = 'flex flex-col w-full p-[var(--chat-trace-gutter)]'
 const CARD_CONTENT = 'w-80 max-w-$available-width'
 const NOTE = 'max-w-60 p-2 text-xs color-muted'
 const DISCONNECT =
-  'focus-ring icon-line rounded-pill relative after:content-empty after:absolute after:-inset-3 hover:color-base'
+  'focus-ring size-1lh rounded-pill relative after:content-empty after:absolute after:-inset-3 hover:color-base'
 
 export type AgentActivity = {
   readonly harnessId: string

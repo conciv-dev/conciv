@@ -318,12 +318,12 @@ export function SessionSelector(props: {
           data-empty={canRename() ? undefined : ''}
           aria-label={`Session: ${triggerLabel()}`}
         >
-          <Show when={canRename()} fallback={<Sparkles class="color-primary shrink-0 icon-line" aria-hidden="true" />}>
+          <Show when={canRename()} fallback={<Sparkles class="color-primary shrink-0" aria-hidden="true" />}>
             <span class="rounded-pill bg-primary shrink-0 size-1.75" aria-hidden="true" />
           </Show>
           <TruncatedText class="text-cap-box min-w-0 group-data-[empty]:color-muted" text={triggerLabel()} />
           <ChevronDown
-            class="opacity-45 shrink-0 icon-line trans-op-rotate group-data-open:opacity-90 group-hover:opacity-90 group-data-open:rotate-180"
+            class="opacity-45 shrink-0 trans-op-rotate group-data-open:opacity-90 group-hover:opacity-90 group-data-open:rotate-180"
             aria-hidden="true"
           />
         </Combobox.Trigger>
@@ -373,7 +373,7 @@ export function SessionSelector(props: {
                             size="icon-sm"
                             aria-label="Clear search"
                           >
-                            <X class="size-5 block" aria-hidden="true" />
+                            <X class="block" aria-hidden="true" />
                           </Button>
                         )}
                       />
@@ -391,7 +391,7 @@ export function SessionSelector(props: {
                       size="icon-sm"
                       aria-label="New session"
                     >
-                      <Plus class="size-5 block" aria-hidden="true" />
+                      <Plus class="block" aria-hidden="true" />
                     </Button>
                   )}
                 />
@@ -593,13 +593,13 @@ function SessionOption(props: {session: PickerSession; suffix: string; copied: s
         </span>
       </div>
       <Show when={props.session.origin === 'conciv'}>
-        <Sparkles class="color-primary opacity-80 shrink-0 icon-line" aria-hidden="true" />
+        <Sparkles class="color-primary opacity-80 shrink-0" aria-hidden="true" />
       </Show>
       <Show when={props.session.running}>
         <span class="rounded-pill bg-success shrink-0 size-1.75 anim-pulse" aria-hidden="true" />
       </Show>
       <Combobox.ItemIndicator class="color-primary ml-auto hidden data-checked:inline-flex">
-        <Check class="icon-line block" aria-hidden="true" />
+        <Check class="block" aria-hidden="true" />
       </Combobox.ItemIndicator>
     </Combobox.Item>
   )

@@ -69,7 +69,7 @@ const KBD =
   'inline-grid place-items-center min-w-4.5 pad-optical-0.5 rounded-xs border border-strong border-be-2 bg-hover font-mono text-xs leading-inherit color-base'
 const NONE = 'block text-cap-box text-sm leading-inherit color-faint whitespace-nowrap'
 const CLEAR =
-  'grid place-items-center size-5.5 shrink-0 rounded-sm bg-transparent border-none color-muted cursor-pointer focus-ring trans-bg hover:bg-active hover:color-base'
+  'grid place-items-center size-5.5 leading-3 icon-xl shrink-0 rounded-sm bg-transparent border-none color-muted cursor-pointer focus-ring trans-bg hover:bg-active hover:color-base'
 const ROW_NOTE = `min-w-0 text-cap-box ${NOTE_TEXT}`
 const FIXED_NAME = 'flex min-w-0 flex-auto flex-col items-start gap-0.5 font-sans text-sm leading-inherit color-base'
 const FIXED_KEYS = `${KEYS} shrink-0`
@@ -110,7 +110,7 @@ function ClearButton(props: {label: string; onClear: () => void}): JSX.Element {
   const api = createMemo(() => button.connect(service, service.normalize))
   return (
     <button {...api().getRootProps()} class={CLEAR} aria-label={`Clear ${props.label}`}>
-      <X class="size-3" aria-hidden="true" />
+      <X aria-hidden="true" />
     </button>
   )
 }
@@ -195,7 +195,7 @@ function ShortcutRow(props: ShortcutRowProps): JSX.Element {
           <Show when={lock()}>
             {(reason) => (
               <span class={LOCK}>
-                <Lock class="size-2.75 shrink-0" aria-hidden="true" />
+                <Lock class="shrink-0" aria-hidden="true" />
                 {reason()}
               </span>
             )}
@@ -225,7 +225,7 @@ function ShortcutRow(props: ShortcutRowProps): JSX.Element {
       <Show when={clash()}>
         {(other) => (
           <div class={WARN} role="status" onKeyDown={onKeyDown}>
-            <TriangleAlert class="icon-line shrink-0" aria-hidden="true" />
+            <TriangleAlert class="shrink-0" aria-hidden="true" />
             <span class="flex-1">
               {formatForDisplay(state.draft ?? '')} is also <b class="font-medium color-base">{other().label}</b>
               <Show

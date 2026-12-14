@@ -32,7 +32,7 @@ function RowText(props: RowTextProps): JSX.Element {
       <Show when={props.lock}>
         {(reason) => (
           <span class={LOCK}>
-            <Lock class="size-2.75 shrink-0" aria-hidden="true" />
+            <Lock class="shrink-0" aria-hidden="true" />
             {reason()}
           </span>
         )}

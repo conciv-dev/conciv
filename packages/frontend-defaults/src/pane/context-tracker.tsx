@@ -14,14 +14,7 @@ const ICON_SW = 2
 function Ring(props: {percent: number}): JSX.Element {
   const circ = 2 * Math.PI * ICON_R
   return (
-    <svg
-      class="block icon-line"
-      width="16"
-      height="16"
-      viewBox={`0 0 ${ICON_VB} ${ICON_VB}`}
-      role="img"
-      aria-label="Model context usage"
-    >
+    <svg class="lucide block" viewBox={`0 0 ${ICON_VB} ${ICON_VB}`} role="img" aria-label="Model context usage">
       <circle
         cx={ICON_CENTER}
         cy={ICON_CENTER}

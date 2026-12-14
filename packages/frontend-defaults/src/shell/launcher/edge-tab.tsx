@@ -21,19 +21,19 @@ export const EDGE_TAB_BUTTON =
   'group inline-flex items-center justify-center svg:block svg:shrink-0 cursor-pointer trans-press press-scale rounded-lg bg-primary color-inverted hover:bg-primary-hover'
 export const EDGE_TAB_RING = {own: 'focus-ring', onLabel: 'focus-visible:outline-none'}
 const EDGE_CHEVRON: Record<TriggerEdge, string> = {
-  left: 'size-3',
-  top: 'size-3 rotate-90',
-  right: 'size-3 rotate-180',
-  bottom: 'size-3 -rotate-90',
+  left: 'icon-sm',
+  top: 'icon-sm rotate-90',
+  right: 'icon-sm rotate-180',
+  bottom: 'icon-sm -rotate-90',
 }
-const EDGE_SPINNER = 'size-3 anim-tool-spin'
+const EDGE_SPINNER = 'icon-sm anim-tool-spin'
 const EDGE_COUNT = `${COUNT_BADGE} bg-base color-primary`
 const EDGE_LOCK_TRACK =
   'grid place-items-center [transition:grid-template-rows_240ms_var(--ease-expo),grid-template-columns_240ms_var(--ease-expo),opacity_120ms_var(--ease-out)] motion-reduce:transition-none'
 const EDGE_LOCK_SHOWN = `${EDGE_LOCK_TRACK} grid-rows-[1fr] grid-cols-[1fr] opacity-100`
 const EDGE_LOCK_GONE = `${EDGE_LOCK_TRACK} grid-rows-[0fr] grid-cols-[0fr] opacity-0`
 const EDGE_LOCK_CELL = 'min-h-0 min-w-0 overflow-hidden'
-const EDGE_LOCK_BADGE = 'flex size-4 items-center justify-center rounded-pill bg-base color-warning'
+const EDGE_LOCK_BADGE = 'flex size-4 icon-sm items-center justify-center rounded-pill bg-base color-warning'
 const EDGE_LOCK_GAP: Record<TriggerEdge, string> = {
   left: 'block pb-1',
   right: 'block pb-1',
@@ -43,7 +43,7 @@ const EDGE_LOCK_GAP: Record<TriggerEdge, string> = {
 const EDGE_LABEL =
   'absolute inset-y-0 flex w-max min-w-full items-center justify-center font-sans text-sm rounded-lg bg-primary pointer-events-none media-mouse:group-hover:bg-primary-hover media-mouse:group-hover:shadow-lg group-focus-visible:shadow-lg group-focus-visible:outline-focus group-focus-visible:outline-offset-2'
 const EDGE_LABEL_AT: Record<EdgeLabelGrowth, string> = {right: 'left-0', left: 'right-0'}
-const EDGE_LABEL_GLYPH = 'icon-line flex shrink-0 items-center justify-center'
+const EDGE_LABEL_GLYPH = 'size-1lh flex shrink-0 items-center justify-center'
 const EDGE_LABEL_TRACK =
   'grid grid-cols-[0fr] transition-[grid-template-columns] duration-240 ease-expo media-mouse:group-hover:grid-cols-[1fr] group-focus-visible:grid-cols-[1fr] motion-reduce:transition-none'
 const EDGE_LABEL_CELL = 'min-w-0 overflow-hidden'
@@ -103,7 +103,7 @@ export function EdgeTabFace(props: {edge: TriggerEdge; grows: EdgeLabelGrowth; s
         <span class={EDGE_LOCK_CELL}>
           <span class={EDGE_LOCK_GAP[props.edge]}>
             <span class={EDGE_LOCK_BADGE}>
-              <TriangleAlert class="size-3" />
+              <TriangleAlert />
             </span>
           </span>
         </span>

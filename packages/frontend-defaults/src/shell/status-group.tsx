@@ -24,10 +24,10 @@ const CHIP = 'block rounded-sm'
 const CHIP_REST = `${CHIP} bg-base`
 const GLYPH = 'block p-0.5 rounded-sm'
 const GLYPH_REST = `${GLYPH} bg-hover`
-const ICON = 'block icon-line'
+const ICON = 'block'
 const COUNT = `${COUNT_BADGE} absolute start-6.5 top-0.5 bg-active color-base pointer-events-none`
 const CARD = 'grid-icon-body gap-y-0.5 pad-optical-3.25 min-w-40 max-w-70'
-const CARD_ICON = 'col-start-1 row-start-1 flex svg:icon-line svg:block'
+const CARD_ICON = 'col-start-1 row-start-1 flex svg:block'
 const CARD_LABEL = 'font-medium text-cap-box color-base'
 const CARD_DESCRIPTION = 'color-faint'
 

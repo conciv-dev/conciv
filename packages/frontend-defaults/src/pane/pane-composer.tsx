@@ -45,7 +45,7 @@ type PaneComposerProps = {
 }
 
 const GHOST =
-  'size-7 rounded-sm border-none cursor-pointer shrink-0 inline-flex items-center justify-center color-muted bg-transparent trans-color-bg enabled:hover:bg-active enabled:hover:color-base disabled:opacity-40 disabled:cursor-default'
+  'size-7 icon-lg rounded-sm border-none cursor-pointer shrink-0 inline-flex items-center justify-center color-muted bg-transparent trans-color-bg enabled:hover:bg-active enabled:hover:color-base disabled:opacity-40 disabled:cursor-default'
 const INPUT = 'font-sans color-base text-sm leading-chat placeholder:color-faint'
 const GUTTER = 'flex-none ps-1.5 select-none text-cap-box font-mono text-sm leading-chat color-primary'
 const TRAILING_BTN =
@@ -181,7 +181,7 @@ export function PaneComposer(props: PaneComposerProps): JSX.Element {
         <div class="shrink-0">
           <ComposerActionsHost maxInlineAuto={MAX_INLINE_AUTO_ACTIONS} onOverflowDismissed={() => inputHandle?.focus()}>
             <ComposerActions.Trigger>
-              <Ellipsis class="size-4 block" aria-hidden="true" />
+              <Ellipsis class="icon-lg block" aria-hidden="true" />
             </ComposerActions.Trigger>
             <ComposerActions.Leading>
               <Show when={props.attachmentAdapter}>
@@ -190,7 +190,7 @@ export function PaneComposer(props: PaneComposerProps): JSX.Element {
                     aria-label={ATTACHMENT_LABEL}
                     asChild={(triggerProps) => (
                       <ComposerPrimitive.AddAttachment {...triggerProps()} class={GHOST} disabled={locked()}>
-                        <Plus size={16} aria-hidden="true" />
+                        <Plus aria-hidden="true" />
                       </ComposerPrimitive.AddAttachment>
                     )}
                   />

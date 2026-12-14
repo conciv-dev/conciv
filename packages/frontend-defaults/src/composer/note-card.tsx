@@ -34,7 +34,7 @@ function NoteChip(props: {note: NoteComment}): JSX.Element {
     <>
       <TruncatedText class={HEADING} text={noteHeading(props.note)} />
       <span class={META}>
-        <Icon name={props.note.icon} class="shrink-0 size-3" />
+        <Icon name={props.note.icon} class="shrink-0" />
         <TruncatedText class="block truncate" text={noteSubtitle(props.note)} />
       </span>
     </>

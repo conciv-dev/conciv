@@ -28,7 +28,7 @@ function ConnectAgentsMenu(): JSX.Element {
                   <Menu.Trigger
                     asChild={(menuProps) => (
                       <button {...triggerProps(menuProps())} aria-busy={hub.connecting().length > 0}>
-                        <Plug class="size-5 block" aria-hidden="true" />
+                        <Plug class="block" aria-hidden="true" />
                       </button>
                     )}
                   />
@@ -45,7 +45,7 @@ function ConnectAgentsMenu(): JSX.Element {
                       disabled={hub.busy(install.harnessId)}
                       onSelect={() => hub.connect(install)}
                     >
-                      <Plug class="size-4 block" aria-hidden="true" />
+                      <Plug class="block" aria-hidden="true" />
                       Connect {install.name}
                     </Menu.Item>
                   )}
@@ -61,7 +61,7 @@ function ConnectAgentsMenu(): JSX.Element {
               disabled={hub.busy(install.harnessId)}
               onSelect={() => hub.connect(install)}
             >
-              <Plug class="size-4 block" aria-hidden="true" />
+              <Plug class="block" aria-hidden="true" />
             </Action.ActionMenuItem>
           )}
         </For>
@@ -111,10 +111,10 @@ export function ComposerActions(props: {
         class={busyClass(picking())}
         onClick={() => void pick()}
       >
-        <Crosshair class="size-5 block" />
+        <Crosshair class="block" />
       </Action.ActionButton>
       <Action.ActionButton priority={30} tooltip="Start a new session" onClick={() => props.onNewSession()}>
-        <SquarePen class="size-5 block" />
+        <SquarePen class="block" />
       </Action.ActionButton>
       <Action.ActionButton
         priority={20}
@@ -123,7 +123,7 @@ export function ComposerActions(props: {
         class={busyClass(props.compacting)}
         onClick={() => props.onCompact()}
       >
-        <FoldVertical class="size-5 block" />
+        <FoldVertical class="block" />
       </Action.ActionButton>
       <ConnectAgentsMenu />
     </>

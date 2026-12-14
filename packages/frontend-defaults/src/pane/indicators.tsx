@@ -28,11 +28,7 @@ export function Divider(props: {kind: DividerKind; pending?: boolean}): JSX.Elem
       aria-label={label()}
     >
       <span class={DIVIDER_LABEL}>
-        <Dynamic
-          component={icon()}
-          class={`size-3 ${props.pending ? 'origin-center anim-compact' : ''}`}
-          aria-hidden="true"
-        />
+        <Dynamic component={icon()} class={props.pending ? 'origin-center anim-compact' : ''} aria-hidden="true" />
         {label()}
       </span>
     </div>
@@ -43,7 +39,7 @@ export function Notice(props: {label: string}): JSX.Element {
   return (
     <div class={`${DIVIDER} color-faint`} role="note" aria-label={props.label}>
       <span class={DIVIDER_LABEL}>
-        <Info class="size-3" aria-hidden="true" />
+        <Info aria-hidden="true" />
         {props.label}
       </span>
     </div>

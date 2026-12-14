@@ -99,7 +99,7 @@ function QuickTerminalHeader(props: {
                     class={HEADER_LINK}
                     aria-label="Pop out to a window"
                   >
-                    <PictureInPicture2 class="size-5 block" aria-hidden="true" />
+                    <PictureInPicture2 class="block" aria-hidden="true" />
                   </Link>
                 )}
               />
@@ -112,7 +112,7 @@ function QuickTerminalHeader(props: {
         <Tooltip.Trigger
           asChild={(triggerProps) => (
             <Button {...triggerProps({onClick: props.onSplit})} variant="ghost" size="icon" aria-label="Split pane">
-              <Columns2 class="size-5 block" aria-hidden="true" />
+              <Columns2 class="block" aria-hidden="true" />
             </Button>
           )}
         />
@@ -125,7 +125,7 @@ function QuickTerminalHeader(props: {
         <Tooltip.Trigger
           asChild={(triggerProps) => (
             <Link {...props.exit} {...triggerProps()} class={HEADER_LINK} aria-label="Close quick terminal">
-              <ChevronUp class="size-5.5 block" aria-hidden="true" />
+              <ChevronUp class="block" aria-hidden="true" />
             </Link>
           )}
         />
@@ -309,7 +309,7 @@ function QuickLayer(): JSX.Element {
                               size="icon-xs"
                               aria-label="Close pane"
                             >
-                              <X class="size-3.5" aria-hidden="true" />
+                              <X aria-hidden="true" />
                             </Button>
                           )}
                         />

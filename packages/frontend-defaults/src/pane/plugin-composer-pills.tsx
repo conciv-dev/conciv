@@ -191,7 +191,7 @@ function PillContent(props: {view: ComposerPillView}): JSX.Element {
 function PillIcon(props: {name?: IconName; tone?: ComposerPillTone}): JSX.Element {
   return (
     <Show when={props.name}>
-      {(name) => <Icon name={name()} class={`shrink-0 icon-line ${props.tone ? TONE[props.tone] : 'color-faint'}`} />}
+      {(name) => <Icon name={name()} class={`shrink-0 ${props.tone ? TONE[props.tone] : 'color-faint'}`} />}
     </Show>
   )
 }

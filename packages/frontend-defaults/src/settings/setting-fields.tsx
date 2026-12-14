@@ -144,7 +144,7 @@ export function SelectRow(
           <Select.Trigger class={SELECT_TRIGGER}>
             <Select.ValueText />
             <Select.Indicator>
-              <ChevronDown class="size-3 color-faint" aria-hidden="true" />
+              <ChevronDown class="color-faint" aria-hidden="true" />
             </Select.Indicator>
           </Select.Trigger>
         </Select.Control>
