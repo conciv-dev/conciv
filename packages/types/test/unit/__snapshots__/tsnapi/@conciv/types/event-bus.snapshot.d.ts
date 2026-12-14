@@ -3,10 +3,15 @@
  */
 // #region Types
 export type WidgetConnectionChangedDetail = {
+  widget: string;
   connected: boolean;
+};
+export type WidgetDockRevealDetail = {
+  widget: string;
 };
 export type WidgetPanelCommand = 'open' | 'close' | 'toggle';
 export type WidgetPanelToggledDetail = {
+  widget: string;
   open: boolean;
   connected: boolean;
   mascotRect: {

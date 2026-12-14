@@ -18,7 +18,14 @@ import {Show, createEffect, createMemo, createReaction, createSignal, on, onClea
 import {createEventListener, makeEventListener} from '@solid-primitives/event-listener'
 import {SYSTEM_MOVE} from '@internal/storage-history'
 import type {PanelDefinition} from '@conciv/protocol/widget'
-import {CONNECTION_CHANGED_EVENT, DOCK_REVEAL_EVENT, PANEL_TOGGLED_EVENT} from '@conciv/types/event-bus'
+import {
+  CONNECTION_CHANGED_EVENT,
+  DOCK_REVEAL_EVENT,
+  PANEL_TOGGLED_EVENT,
+  type WidgetConnectionChangedDetail,
+  type WidgetDockRevealDetail,
+  type WidgetPanelToggledDetail,
+} from '@conciv/types/event-bus'
 import type {ConcivRouterContext} from '../router.js'
 import type {Platform} from '../app/platform.js'
 import {
@@ -221,7 +228,7 @@ function AppRoot() {
 
   createEffect(() => {
     const changed = new CustomEvent(CONNECTION_CHANGED_EVENT, {
-      detail: {connected: app.connected()},
+      detail: {widget: app.platform.id, connected: app.connected()} satisfies WidgetConnectionChangedDetail,
       bubbles: true,
       composed: true,
     })
@@ -262,7 +269,8 @@ function RootChrome(props: {
 }) {
   const context = Route.useRouteContext()()
   const login = context.login
-  const events = hostEvents(context.platform.host)
+  const platform = context.platform
+  const events = hostEvents(platform.host)
   const settings = useSettings()
   const theme = useHostTheme()
   const layers = useLayers()
@@ -403,7 +411,12 @@ function RootChrome(props: {
     const open = panelOpen()
     events.dispatchEvent(
       new CustomEvent(PANEL_TOGGLED_EVENT, {
-        detail: {open, connected: connected(), mascotRect: open ? null : mascotRect()},
+        detail: {
+          widget: platform.id,
+          open,
+          connected: connected(),
+          mascotRect: open ? null : mascotRect(),
+        } satisfies WidgetPanelToggledDetail,
         bubbles: true,
         composed: true,
       }),
@@ -451,7 +464,14 @@ function RootChrome(props: {
   })
   const revealDock = (): boolean =>
     settings.surface === 'dock' &&
-    !events.dispatchEvent(new CustomEvent(DOCK_REVEAL_EVENT, {bubbles: true, composed: true, cancelable: true}))
+    !events.dispatchEvent(
+      new CustomEvent(DOCK_REVEAL_EVENT, {
+        detail: {widget: platform.id} satisfies WidgetDockRevealDetail,
+        bubbles: true,
+        composed: true,
+        cancelable: true,
+      }),
+    )
   const panel: PanelDefinition = {
     open: () => {
       revealDock()
@@ -494,7 +514,7 @@ function RootChrome(props: {
       (settings.surface === 'dock' && panelMatch() && !shutterOpen()) || (settings.defaultOpen && closedMatch())
     if (opensOnLoad()) void showPanel(SYSTEM_MOVE)
     makeEventListener(window, 'resize', reportPanelState)
-    onCleanup(context.platform.panel.setTarget(panel))
+    onCleanup(platform.panel.setTarget(panel))
   })
 
   let layerTookEscape = false
