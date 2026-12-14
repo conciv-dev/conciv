@@ -10,14 +10,14 @@ import {MIN_DELAY} from '@conciv/types/min-delay'
 import type {EngineClient} from '@conciv/client'
 import {routeTree} from './routeTree.gen'
 import {quickSearchSchema} from './lib/quick-search-schemas.js'
-import {parseConcivSettings, type ConcivSettings} from './data/settings.js'
+import type {ConcivSettings} from './data/settings.js'
+import {useSettings} from './app/preferences-provider.js'
 import {PendingPane} from './shell/pending.js'
 import {useEngine} from './app/engine-provider.js'
 import {useLogin, type Login} from './app/login-provider.js'
 import {useSessions, type Sessions} from './app/sessions-provider.js'
 import {useDrafts, type Drafts} from './app/drafts-provider.js'
 import {useHistory} from './app/history-provider.js'
-import {usePlatform} from './app/platform.js'
 import {RouteError} from './shell/route-error.js'
 
 const PaneParamsSchema = z.object({sessionId: z.string()})
@@ -61,13 +61,12 @@ function createPluginPanels(): PluginPanels {
 
 export function createConcivRouter() {
   const log = useLog()
-  const platform = usePlatform()
   const queryClient = useQueryClient()
   const sessions = useSessions()
   const drafts = useDrafts()
   const navigation = useHistory()
   const {trust, client: rpc, utils} = useEngine()
-  const settings = parseConcivSettings(platform.settings ?? {})
+  const settings = useSettings()
   const pluginPanels = createPluginPanels()
   const hostRouter = typeof window === 'undefined' ? undefined : window.__TSR_ROUTER__
   const router = createRouter({

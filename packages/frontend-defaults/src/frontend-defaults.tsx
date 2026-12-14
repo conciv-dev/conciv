@@ -11,6 +11,7 @@ import {PageHostProvider} from './app/page-host-provider.js'
 import {EngineProvider} from './app/engine-provider.js'
 import {LoginProvider} from './app/login-provider.js'
 import {NoticesProvider} from './shell/notice-context.js'
+import {PreferencesProvider} from './app/preferences-provider.js'
 import {DraftsProvider} from './app/drafts-provider.js'
 import {QueryProvider} from './app/query-provider.js'
 import {HistoryProvider, useHistory} from './app/history-provider.js'
@@ -72,13 +73,15 @@ export function ConcivApp(props: {platform: Platform}): JSX.Element {
                 <WidgetLogProvider>
                   <LoginProvider>
                     <NoticesProvider>
-                      <DraftsProvider>
-                        <SessionsProvider>
-                          <HistoryProvider>
-                            <WidgetApp />
-                          </HistoryProvider>
-                        </SessionsProvider>
-                      </DraftsProvider>
+                      <PreferencesProvider>
+                        <DraftsProvider>
+                          <SessionsProvider>
+                            <HistoryProvider>
+                              <WidgetApp />
+                            </HistoryProvider>
+                          </SessionsProvider>
+                        </DraftsProvider>
+                      </PreferencesProvider>
                     </NoticesProvider>
                   </LoginProvider>
                 </WidgetLogProvider>

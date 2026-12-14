@@ -46,7 +46,8 @@ import type {
 } from '@conciv/frontend-plugin-api'
 import {Style} from '@conciv/frontend-plugin-api'
 import {version as appVersion} from '../../../package.json' with {type: 'json'}
-import {useActiveSession, useHostTheme, useLiveSessions, useLocalPersistence, usePreferences} from '../../app/context'
+import {useActiveSession, useLiveSessions} from '../../app/context'
+import {useHostTheme, useLocalPersistence, usePreferences} from '../../app/preferences-provider'
 import {createSessionRun} from '../../app/live-sessions.js'
 import {createMediaQuery, createPrefersDark} from '@solid-primitives/media'
 import {PHONE_MEDIA_QUERY} from '@internal/frontend-app-api/lib/media-query'

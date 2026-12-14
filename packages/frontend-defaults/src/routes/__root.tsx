@@ -12,7 +12,6 @@ import {
 } from '@tanstack/solid-router'
 import {useQuery, useQueryClient} from '@conciv/client'
 import {EnvironmentProvider} from '@conciv/ui-kit-system'
-import {createClientSettings} from '@conciv/client'
 import {createHotkeys} from '@tanstack/solid-hotkeys'
 import {Show, createEffect, createMemo, createReaction, createSignal, onCleanup, onMount} from 'solid-js'
 import {createEventListener, makeEventListener} from '@solid-primitives/event-listener'
@@ -29,16 +28,8 @@ import {
 import type {ConcivRouterContext} from '../router.js'
 import {usePlatform, type Platform} from '../app/platform.js'
 import {usePageHost} from '../app/page-host-provider.js'
-import {
-  AppContext,
-  useLiveSessions,
-  useHostTheme,
-  useLocalPersistence,
-  usePreferences,
-  useSettings,
-  useWarmSession,
-  type AppContextValue,
-} from '../app/context.js'
+import {AppContext, useLiveSessions, useWarmSession, type AppContextValue} from '../app/context.js'
+import {useHostTheme, useLocalPersistence, usePreferences, useSettings} from '../app/preferences-provider.js'
 import {makeLiveSessions} from '../app/live-sessions.js'
 import {useEngine} from '../app/engine-provider.js'
 import {useConnected, useLogin} from '../app/login-provider.js'
@@ -65,13 +56,10 @@ import {leaveScreen} from '../lib/leave-screen.js'
 import {latestSettingsExitLink} from '../lib/view-link.js'
 import {sessionPickerSearchSchema} from '../lib/session-search-schemas.js'
 import {PanelChromeContext} from '../app/panel-chrome.js'
-import {applySchemeClass, applySkin, createHostTheme} from '../lib/color-scheme.js'
-import {createPreferences} from '../settings/create-preferences.js'
 import {DialogProvider} from '@internal/frontend-app-api/plugin/dialog-stack'
 import {PluginAttachment, PluginRoot} from '../runtime/plugin/root.js'
 import {withShellBuiltins} from '../runtime/plugin/builtins.js'
 import type {ServerBinding} from '@internal/frontend-app-api/plugin/servers'
-import {createLocalPersistence} from '@internal/frontend-app-api/persistence/storage'
 import {PluginOverlay, PluginPanelKeys} from '../shell/plugin-surfaces.js'
 import '../styles.css'
 import 'virtual:uno.css'
@@ -125,19 +113,11 @@ export const Route = createRootRouteWithContext<ConcivRouterContext>()({
 })
 
 function AppRoot() {
-  const settings = Route.useRouteContext()().conciv.settings
   const queryClient = useQueryClient()
   const panelParams = getRouteApi('/panel/_authed/$sessionId').useParams({shouldThrow: false})
   const pipParams = getRouteApi('/pip/$sessionId').useParams({shouldThrow: false})
   const quickSearch = getRouteApi('/quick').useSearch({shouldThrow: false})
   const notices = useNotices()
-  const localPersistence = createLocalPersistence({
-    onStorageFull: () =>
-      notices.notify('Some changes are not being saved', {
-        tone: 'danger',
-        description: "This browser's storage is full or unavailable, so plugin settings may be lost when you reload.",
-      }),
-  })
   const {client: rpc, utils, session, engine, servers, bind} = useEngine()
   const connection = () => engine()?.connection
   const connected = useConnected()
@@ -181,33 +161,14 @@ function AppRoot() {
     notify: notices.notify,
     timings,
   })
-  const followingSettings = new AbortController()
-  onCleanup(() => followingSettings.abort())
-  const preferences = createPreferences({
-    settings: createClientSettings(rpc, 'conciv', followingSettings.signal),
-    utils,
-    connected,
-    host: settings,
-  })
-  const theme = createHostTheme(rootNode instanceof ShadowRoot ? rootNode.host : undefined, preferences.stored)
 
   const value: AppContextValue = {
-    settings,
     liveSessions,
     warmSession: warm,
     activeSession,
     arrivedFromConnect,
     connectBind,
-    theme,
-    preferences,
-    localPersistence,
   }
-
-  createEffect(() => {
-    if (!(rootNode instanceof ShadowRoot)) return
-    applySchemeClass(rootNode.host, theme().scheme)
-    applySkin(rootNode.host, theme().skin)
-  })
 
   createEffect(() => {
     const changed = new CustomEvent(CONNECTION_CHANGED_EVENT, {
