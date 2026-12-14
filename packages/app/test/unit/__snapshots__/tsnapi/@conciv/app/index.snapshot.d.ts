@@ -5,7 +5,6 @@
 export type ConcivHandle = {
   mount: (_: HTMLElement) => Promise<void>;
   unmount: () => void;
-  rpc: WidgetRpc$1;
 };
 export type ConcivInit = {
   id?: string;
@@ -22,7 +21,6 @@ export type ConcivInit = {
   };
   logRedact?: boolean;
 };
-export type PanelDefinition = PanelDefinition$1;
 export type PluginEntry = readonly [plugin: Entry, options: PluginOptions];
 // #endregion
 
@@ -31,12 +29,7 @@ export declare function createConciv(_?: ConcivInit): ConcivHandle;
 export declare function mountConciv(_?: Pick<ConcivInit, 'plugins' | 'logRedact' | 'loginCode'>): Promise<void>;
 // #endregion
 
-// #region Variables
-export declare const PanelDefinition: string;
-// #endregion
-
 // #region Other
 export { ConcivSettingsInit }
 export { Engine }
-export { WidgetRpc }
 // #endregion

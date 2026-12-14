@@ -16,11 +16,18 @@ import {createClientSettings} from '@conciv/client'
 import {createHotkeys} from '@tanstack/solid-hotkeys'
 import {Show, createEffect, createMemo, createReaction, createSignal, on, onCleanup, onMount} from 'solid-js'
 import {createEventListener, makeEventListener} from '@solid-primitives/event-listener'
-import {Deferred, Effect} from 'effect'
 import {SYSTEM_MOVE} from '@internal/storage-history'
 import type {PanelDefinition} from '@conciv/protocol/widget'
-import {CONNECTION_CHANGED_EVENT, DOCK_REVEAL_EVENT, PANEL_TOGGLED_EVENT} from '@conciv/types/event-bus'
+import {
+  CONNECTION_CHANGED_EVENT,
+  DOCK_REVEAL_EVENT,
+  PANEL_TOGGLED_EVENT,
+  type WidgetConnectionChangedDetail,
+  type WidgetDockRevealDetail,
+  type WidgetPanelToggledDetail,
+} from '@conciv/types/event-bus'
 import type {ConcivRouterContext} from '../router.js'
+import type {Platform} from '../app/platform.js'
 import {
   AppContext,
   useConnected,
@@ -71,6 +78,10 @@ import '../styles.css'
 import 'virtual:uno.css'
 
 type MoveState = typeof SYSTEM_MOVE | undefined
+
+function hostEvents(host: Platform['host']): EventTarget {
+  return host.kind === 'element' ? host.el : window
+}
 
 function setShutter(router: AnyRouter, open: boolean, state?: MoveState): Promise<void> {
   const value: true | undefined = open ? true : undefined
@@ -216,8 +227,12 @@ function AppRoot() {
   })
 
   createEffect(() => {
-    const isConnected = app.connected()
-    window.dispatchEvent(new CustomEvent(CONNECTION_CHANGED_EVENT, {detail: {connected: isConnected}}))
+    const changed = new CustomEvent(CONNECTION_CHANGED_EVENT, {
+      detail: {widget: app.platform.id, connected: app.connected()} satisfies WidgetConnectionChangedDetail,
+      bubbles: true,
+      composed: true,
+    })
+    hostEvents(app.platform.host).dispatchEvent(changed)
   })
 
   const reachability = makeEngineReachability(app.connection, app.timings.engine)
@@ -254,6 +269,8 @@ function RootChrome(props: {
 }) {
   const context = Route.useRouteContext()()
   const login = context.login
+  const platform = context.platform
+  const events = hostEvents(platform.host)
   const settings = useSettings()
   const theme = useHostTheme()
   const layers = useLayers()
@@ -392,9 +409,16 @@ function RootChrome(props: {
   }
   const reportPanelState = () => {
     const open = panelOpen()
-    window.dispatchEvent(
+    events.dispatchEvent(
       new CustomEvent(PANEL_TOGGLED_EVENT, {
-        detail: {open, connected: connected(), mascotRect: open ? null : mascotRect()},
+        detail: {
+          widget: platform.id,
+          open,
+          connected: connected(),
+          mascotRect: open ? null : mascotRect(),
+        } satisfies WidgetPanelToggledDetail,
+        bubbles: true,
+        composed: true,
       }),
     )
   }
@@ -439,7 +463,15 @@ function RootChrome(props: {
     if (widget && !event.composedPath().includes(widget)) void closePanel(false)
   })
   const revealDock = (): boolean =>
-    settings.surface === 'dock' && !window.dispatchEvent(new CustomEvent(DOCK_REVEAL_EVENT, {cancelable: true}))
+    settings.surface === 'dock' &&
+    !events.dispatchEvent(
+      new CustomEvent(DOCK_REVEAL_EVENT, {
+        detail: {widget: platform.id} satisfies WidgetDockRevealDetail,
+        bubbles: true,
+        composed: true,
+        cancelable: true,
+      }),
+    )
   const panel: PanelDefinition = {
     open: () => {
       revealDock()
@@ -482,7 +514,7 @@ function RootChrome(props: {
       (settings.surface === 'dock' && panelMatch() && !shutterOpen()) || (settings.defaultOpen && closedMatch())
     if (opensOnLoad()) void showPanel(SYSTEM_MOVE)
     makeEventListener(window, 'resize', reportPanelState)
-    Effect.runSync(Deferred.succeed(context.platform.widget, {panel}))
+    onCleanup(platform.panel.setTarget(panel))
   })
 
   let layerTookEscape = false

@@ -16,5 +16,22 @@ export interface WidgetApi {
 // #endregion
 
 // #region Types
+export type PanelProxy = ReturnType<typeof createPanelProxy>;
 export type WidgetRpc = <Ref extends keyof WidgetApi>(_: Ref) => WidgetApi[Ref];
+// #endregion
+
+// #region Functions
+export declare function createPanelProxy(): {
+  run: (_: WidgetPanelCommand) => Promise<void>;
+  setTarget: (_: PanelDefinition) => () => void;
+  ready: Promise<void>;
+};
+// #endregion
+
+// #region Variables
+export declare const WidgetPanelCommandSchema: z.ZodEnum<{
+  close: "close";
+  open: "open";
+  toggle: "toggle";
+}>;
 // #endregion

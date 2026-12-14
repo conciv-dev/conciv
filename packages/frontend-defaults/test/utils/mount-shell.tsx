@@ -1,7 +1,6 @@
 import {render} from '@solidjs/testing-library'
 import {onTestFinished} from 'vitest'
-import {Deferred, Effect} from 'effect'
-import type {WidgetApi} from '@conciv/protocol/widget'
+import {createPanelProxy, type PanelProxy} from '@conciv/protocol/widget'
 import type {BrowserTabId} from '@conciv/protocol/schema/browser-tab'
 import {createMemoryHistory, type RouterHistory} from '@tanstack/solid-router'
 import {createFakeEngine, type FakeEngine} from '@internal/test-utils'
@@ -113,10 +112,10 @@ function seedBrowserTab(options: MountShellOptions): void {
   sessionStorage.setItem(key, options.browserTab)
 }
 
-export async function mountShell(options: MountShellOptions): Promise<WidgetApi> {
+export async function mountShell(options: MountShellOptions): Promise<PanelProxy> {
   forgetPlace()
   seedBrowserTab(options)
-  const widget = Deferred.makeUnsafe<WidgetApi>()
+  const panel = createPanelProxy()
   const plugins = options.plugins ?? []
   const builtins = plugins.filter((plugin) => plugin.builtin === true)
   const platform: Platform = {
@@ -135,7 +134,7 @@ export async function mountShell(options: MountShellOptions): Promise<WidgetApi>
     },
     drafts: {kind: 'given', store: options.drafts ?? memoryDrafts()},
     loginCode: options.loginCode,
-    widget,
+    panel,
   }
   const container = document.createElement('div')
   container.setAttribute('data-conciv-root', '')
@@ -146,7 +145,8 @@ export async function mountShell(options: MountShellOptions): Promise<WidgetApi>
   document.body.append(container)
   onTestFinished(() => container.remove())
   render(() => <ConcivApp platform={platform} />, {container})
-  return Effect.runPromise(Deferred.await(widget))
+  await panel.ready
+  return panel
 }
 
 const QUICK_HEIGHT_KEY = 'conciv-qt-height'

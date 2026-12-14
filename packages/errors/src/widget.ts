@@ -63,16 +63,6 @@ export const widgetErrors = /* @__PURE__ */ defineErrorCatalog('widget', {
     message: 'The message was not sent',
     why: 'The send was withdrawn, empty, or waited on another step.',
   },
-  NOT_MOUNTED: {
-    message: 'the conciv widget is not mounted',
-    why: 'The handle was called before mount() or after unmount().',
-    fix: 'Call mount() on the handle first, then call it again.',
-  },
-  UNMOUNTED: {
-    message: 'the conciv widget was unmounted before the call finished',
-    why: 'unmount() closed the widget while the call waited for it or ran.',
-    fix: 'Mount the widget again, then repeat the call.',
-  },
   MOUNT_FAILED: {
     message: 'the conciv widget did not mount',
     fix: "Read the cause for the step that failed; the widget's logs carry it too.",

@@ -3,9 +3,15 @@
  */
 // #region Types
 export type WidgetConnectionChangedDetail = {
+  widget: string;
   connected: boolean;
 };
+export type WidgetDockRevealDetail = {
+  widget: string;
+};
+export type WidgetPanelCommand = 'open' | 'close' | 'toggle';
 export type WidgetPanelToggledDetail = {
+  widget: string;
   open: boolean;
   connected: boolean;
   mascotRect: {
@@ -20,5 +26,6 @@ export type WidgetPanelToggledDetail = {
 // #region Variables
 export declare const CONNECTION_CHANGED_EVENT: string;
 export declare const DOCK_REVEAL_EVENT: string;
+export declare const PANEL_EVENT: string;
 export declare const PANEL_TOGGLED_EVENT: string;
 // #endregion

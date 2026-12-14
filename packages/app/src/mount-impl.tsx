@@ -1,7 +1,6 @@
 import {createComponent, createRoot} from 'solid-js'
 import {createMemoryHistory} from '@tanstack/solid-router'
-import type {Deferred} from 'effect'
-import type {WidgetApi} from '@conciv/protocol/widget'
+import type {PanelProxy} from '@conciv/protocol/widget'
 import type {WidgetId} from '@conciv/protocol/schema/browser-tab'
 import {ConcivApp, type EngineSource, type Platform} from '@internal/frontend-defaults'
 import {OpaqueEngine} from '@internal/frontend-app-api'
@@ -66,12 +65,7 @@ function engineSource(init: ConcivInit): EngineSource {
 
 export type WidgetName = {readonly id: WidgetId; readonly named: boolean}
 
-export function mountImpl(
-  init: ConcivInit,
-  name: WidgetName,
-  el: HTMLElement,
-  widget: Deferred.Deferred<WidgetApi>,
-): () => void {
+export function mountImpl(init: ConcivInit, name: WidgetName, el: HTMLElement, panel: PanelProxy): () => void {
   const settings = init.settings ?? metaSettings()
   const engine = engineSource(init)
   const servers = engine.kind === 'address' && engine.apiBase === undefined
@@ -87,7 +81,7 @@ export function mountImpl(
     grabProvider: init.grabProvider,
     loginCode: init.loginCode,
     logRedact: init.logRedact,
-    widget,
+    panel,
     timings: init.timings,
     drafts: 'browser',
   }

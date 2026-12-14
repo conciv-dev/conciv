@@ -4,5 +4,6 @@
 // #region Variables
 export var CONNECTION_CHANGED_EVENT /* const */
 export var DOCK_REVEAL_EVENT /* const */
+export var PANEL_EVENT /* const */
 export var PANEL_TOGGLED_EVENT /* const */
 // #endregion
