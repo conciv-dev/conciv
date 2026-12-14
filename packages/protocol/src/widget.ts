@@ -34,7 +34,7 @@ export function createPanelProxy() {
     },
     setTarget: (controls: PanelDefinition) => {
       target = controls
-      if (kept) void controls[kept]()
+      if (kept) controls[kept]().catch(reportError)
       kept = undefined
       ready.resolve()
       return () => {
