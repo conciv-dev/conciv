@@ -1,6 +1,6 @@
 ---
 name: conciv-setup
-description: 'Use when installing or mounting the conciv dev-agent widget in an app: adding @conciv/it to a Vite/webpack/Rspack/Next.js build, rendering <ConcivWidget /> from @conciv/react, @conciv/preact or @conciv/solid, mounting it by hand with createConciv/mountConciv from @conciv/app, choosing a harness (claude/codex/opencode/gemini-cli), or setting the conciv() / ConcivSettingsInit config. Covers first install through a working chat button in dev.'
+description: 'Use when installing or mounting the conciv dev-agent widget in an app: adding @conciv/it to a Vite/webpack/Rspack/Next.js build, rendering <ConcivWidget /> from @conciv/react, @conciv/preact or @conciv/solid, mounting it by hand with mountConciv(el, init) from @conciv/app (it returns {unmount}), choosing a harness (claude/codex/opencode/gemini-cli), or setting the conciv() / ConcivSettingsInit config. Covers first install through a working chat button in dev.'
 metadata:
   package: '@conciv/skills'
 ---

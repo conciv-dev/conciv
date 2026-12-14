@@ -46,13 +46,13 @@ export function ConcivWidget(props: ConcivWidgetProps): ReactElement {
     setConfig({key: configKey, init})
   useEffect(() => {
     if (!host) return
+    const {unmount} = mountConciv(host, config.init)
     const stopListening = listenForPortals<ReactNode>(host, PORTAL_EVENT, (element, node) => {
       nextKey.current += 1
       const portal: Portal = {key: nextKey.current, element, node}
       setPortals((current) => [...current, portal])
       return () => setPortals((current) => current.filter((entry) => entry !== portal))
     })
-    const {unmount} = mountConciv(host, config.init)
     return () => {
       unmount()
       stopListening()
