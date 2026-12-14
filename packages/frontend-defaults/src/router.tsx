@@ -65,7 +65,6 @@ export type ConcivRouterContext = {
   platform: Platform
   apiBase: () => string
   connection: () => EngineConnection | undefined
-  bindActiveSession?: (read: () => string | null) => void
   timings: ConcivTimings
   login?: EngineLogin
   pluginPanels: PluginPanels
@@ -117,7 +116,7 @@ export function createConcivRouter() {
   const sessions = useSessions()
   const drafts = useDrafts()
   const navigation = useHistory()
-  const {engine, servers, bind, trust, client: rpc, utils, session} = useEngine()
+  const {engine, servers, bind, trust, client: rpc, utils} = useEngine()
   const login = useLogin()
   const linkCode = login === undefined ? undefined : (platform.loginCode ?? consumeMagicLinkCode())
   const apiBase = (): string => engine()?.apiBase ?? ''
@@ -159,9 +158,6 @@ export function createConcivRouter() {
       platform,
       apiBase,
       connection,
-      bindActiveSession: (read) => {
-        session.read = read
-      },
       timings,
       login,
       pluginPanels,

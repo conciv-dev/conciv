@@ -140,7 +140,7 @@ function AppRoot() {
   const pipParams = getRouteApi('/pip/$sessionId').useParams({shouldThrow: false})
   const quickSearch = getRouteApi('/quick').useSearch({shouldThrow: false})
   const notices = useNotices()
-  const {utils} = useEngine()
+  const {utils, session} = useEngine()
 
   const [politeMessage, setPoliteMessage] = createSignal('')
   const [assertiveMessage, setAssertiveMessage] = createSignal('')
@@ -172,7 +172,7 @@ function AppRoot() {
     (previous) => sessionFromRoute() ?? previous ?? warm.sessionId() ?? null,
     null,
   )
-  app.bindActiveSession?.(() => activeSession())
+  session.read = activeSession
   const liveSessions = makeLiveSessions({
     active: activeSession,
     rpc: app.rpc,
