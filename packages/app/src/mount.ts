@@ -50,12 +50,21 @@ function insideCaptureFrame(): boolean {
   }
 }
 
+function mountedIds(el: HTMLElement): string[] {
+  return (el.getAttribute('data-conciv-widgets') ?? '').split(/\s+/u).filter((id) => id !== '')
+}
+
+function markMounted(el: HTMLElement, ids: string[]): void {
+  if (ids.length === 0) el.removeAttribute('data-conciv-widgets')
+  else el.setAttribute('data-conciv-widgets', ids.join(' '))
+}
+
 export function mountConciv(el: HTMLElement, init: ConcivInit = {}): MountedConciv {
   const id = WidgetId.safeParse(init.id ?? `widget_${crypto.randomUUID()}`)
   if (!id.success) throw widgetErrors.INVALID_ID()
-  const marker = `data-conciv-widget-${id.data}`
-  if (insideCaptureFrame() || document.querySelector(`[${marker}]`)) return {unmount: () => undefined}
-  el.setAttribute(marker, '')
+  if (insideCaptureFrame() || document.querySelector(`[data-conciv-widgets~="${CSS.escape(id.data)}"]`))
+    return {unmount: () => undefined}
+  markMounted(el, [...mountedIds(el), id.data])
   const panel = createPanelProxy()
   const unlisten = listenForPanel(el, panel)
   const state: {unmounted: boolean; dispose: (() => void) | undefined} = {unmounted: false, dispose: undefined}
@@ -74,7 +83,10 @@ export function mountConciv(el: HTMLElement, init: ConcivInit = {}): MountedConc
     unmount: () => {
       if (state.unmounted) return
       state.unmounted = true
-      el.removeAttribute(marker)
+      markMounted(
+        el,
+        mountedIds(el).filter((mounted) => mounted !== id.data),
+      )
       unlisten()
       state.dispose?.()
     },

@@ -40,7 +40,7 @@ describe('the host page drives the widget through its handle', () => {
     },
   })
 
-  test('an invalid id throws at the call, a widget unmounted before it loads never renders, an open sent while the widget mounts opens it once it is ready, the panel closes and toggles, a second widget on the page, bound to no engine, stays closed, and a remount in the same tab reopens its last screen', async ({
+  test('an invalid id throws at the call, a widget unmounted before it loads never renders, an open sent while the widget mounts opens it once it is ready, the panel closes and toggles, a second widget on the page, named like the first but for case and bound to no engine, stays closed, and a remount in the same tab reopens its last screen', async ({
     element,
     otherElement,
     engine,
@@ -72,7 +72,7 @@ describe('the host page drives the widget through its handle', () => {
     sendPanel(element, 'toggle')
     await expect.element(dialog).not.toBeVisible()
 
-    const other = mountConciv(otherElement, {plugins: [[{id: 'servers-mode-host'}, {}]]})
+    const other = mountConciv(otherElement, {id: 'Host', plugins: [[{id: 'servers-mode-host'}, {}]]})
     mounts.push(other)
     sendPanel(element, 'open')
     await expect.element(dialog).toBeVisible()
