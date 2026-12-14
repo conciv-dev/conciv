@@ -5,17 +5,11 @@ import type {SettingsScope} from '@conciv/protocol'
 import type {AsyncStorage, SyncStorage} from '@solid-primitives/storage'
 import type {StoreType} from '@conciv/frontend-plugin-api'
 import type {StandardSchemaV1} from '@standard-schema/spec'
-import {createSignal, getOwner, onCleanup, untrack, type Accessor} from 'solid-js'
+import {getOwner, onCleanup, type Accessor} from 'solid-js'
 import {createStore, type SetStoreFunction, type Store} from 'solid-js/store'
 import {persistStore} from './persist'
 import {canWriteBackHydration} from './persist-machine'
-import {
-  canEvict,
-  INITIAL_LOCAL_STORAGE_STATE,
-  isStorageNoticePending,
-  transitionLocalStorage,
-  type LocalStorageEvent,
-} from './storage-machine'
+import {canEvict, INITIAL_LOCAL_STORAGE_STATE, transitionLocalStorage, type LocalStorageEvent} from './storage-machine'
 import {assertStoreDefinition, assertStoreWrite, withInitial, type Encode} from './schema'
 import {settingsStorage} from './settings-storage'
 import {persistenceErrors} from '@conciv/errors'
@@ -73,25 +67,18 @@ const LOCAL_PREFIXES = [`${GLOBAL_STORAGE}:`, `${PROJECT_STORAGE}.`]
 
 export type LocalPersistence = {
   view: (prefix: string) => LocalStorageView
-  noticePending: () => boolean
-  acknowledgeNotice: () => void
   log: Log
 }
 
-export function createLocalPersistence(): LocalPersistence {
+export function createLocalPersistence(options: {onStorageFull: () => void}): LocalPersistence {
   const log = useLog()
-  const [localStorageState, setLocalStorageState] = createSignal(INITIAL_LOCAL_STORAGE_STATE)
+  let localStorageState = INITIAL_LOCAL_STORAGE_STATE
 
   function dispatchLocalStorage(event: LocalStorageEvent) {
-    setLocalStorageState((state) => transitionLocalStorage(state, event))
-  }
-
-  function noticePending() {
-    return isStorageNoticePending(localStorageState())
-  }
-
-  function acknowledgeNotice() {
-    dispatchLocalStorage({type: 'notice.shown'})
+    const next = transitionLocalStorage(localStorageState, event)
+    const firstFailure = next.noticed && !localStorageState.noticed
+    localStorageState = next
+    if (firstFailure) options.onStorageFull()
   }
 
   const CACHE_MAX_ENTRIES = 500
@@ -168,7 +155,7 @@ export function createLocalPersistence(): LocalPersistence {
 
       return true
     } catch (error) {
-      if (!quota(error) || !canEvict(untrack(localStorageState), Date.now())) {
+      if (!quota(error) || !canEvict(localStorageState, Date.now())) {
         log.error({message: 'write failed', action: 'persistence', key, error})
         dispatchLocalStorage({type: 'write.failed'})
 
@@ -273,7 +260,7 @@ export function createLocalPersistence(): LocalPersistence {
     }
   }
 
-  return {view: localStorageView, noticePending, acknowledgeNotice, log}
+  return {view: localStorageView, log}
 }
 
 function checksum(content: string): string | undefined {

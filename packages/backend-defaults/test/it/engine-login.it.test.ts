@@ -22,10 +22,10 @@ describe('login code', () => {
     const wrong = String((Number(first) + 1) % 1_000_000).padStart(6, '0')
 
     const tryWrong = () => browser.rpc.auth.exchange({code: wrong})
-    expect(await tryWrong()).toEqual({refused: 'mismatch'})
-    expect(await tryWrong()).toEqual({refused: 'mismatch'})
-    expect(await tryWrong()).toEqual({refused: 'mismatch'})
-    expect(await tryWrong()).toEqual({refused: 'mismatch'})
+    expect(await tryWrong()).toEqual({type: 'refused', reason: 'mismatch'})
+    expect(await tryWrong()).toEqual({type: 'refused', reason: 'mismatch'})
+    expect(await tryWrong()).toEqual({type: 'refused', reason: 'mismatch'})
+    expect(await tryWrong()).toEqual({type: 'refused', reason: 'mismatch'})
     await expect(browser.rpc.auth.exchange({code: 'not a code'})).rejects.toMatchObject({code: 'BAD_REQUEST'})
     expect(printed).toHaveLength(1)
     expect(drained).toEqual([])
@@ -35,7 +35,7 @@ describe('login code', () => {
     for await (const {level} of levels) if (level === 'debug') break
     const exchanges = await trusted.logs.tail({where: 'message == "rpc auth.exchange"'})
     const exchanged = exchanges.next()
-    expect(await tryWrong()).toEqual({refused: 'expired'})
+    expect(await tryWrong()).toEqual({type: 'refused', reason: 'expired'})
     expect((await exchanged).value).toEqual(expect.objectContaining({message: 'rpc auth.exchange'}))
     await exchanges.return()
     expect(printed).toHaveLength(2)
@@ -43,7 +43,10 @@ describe('login code', () => {
     expect((await trusted.logs.query({text: printed[1] ?? '', limit: 10})).events).toEqual([])
     expect(drained).toContainEqual(expect.objectContaining({message: 'rpc auth.exchange'}))
     expect(JSON.stringify(drained)).not.toContain(printed[1])
-    expect(await browser.rpc.auth.exchange({code: printed[1] ?? ''})).toEqual({token: expect.any(String)})
+    expect(await browser.rpc.auth.exchange({code: printed[1] ?? ''})).toEqual({
+      type: 'trusted',
+      token: expect.any(String),
+    })
   })
 
   test('a code is trusted once inside its lifetime and refused after it', () => {

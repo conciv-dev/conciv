@@ -4,7 +4,7 @@ import {makeEventListener} from '@solid-primitives/event-listener'
 import {Portal} from 'solid-js/web'
 import {Icon} from '@conciv/ui-kit-chat'
 import {ButtonLabel, Empty, EnvironmentProvider, buttonClass} from '@conciv/ui-kit-system'
-import {useConnectionGeneration, useHostTheme, useSettings} from '../app/context.js'
+import {useHostTheme, useSettings} from '../app/context.js'
 import {PaneProvider} from '../app/pane-provider.js'
 import {ChatPane} from '../pane/chat-pane.js'
 import {RefreshButton} from '../shell/refresh-button.js'
@@ -23,13 +23,8 @@ function PipSession(): JSX.Element {
   const params = Route.useParams()
   const navigate = Route.useNavigate()
   const settings = useSettings()
-  const generation = useConnectionGeneration()
   const theme = useHostTheme()
   const [pip, setPip] = createSignal<PipWindow | null>(null)
-  const paneKey = () => {
-    const sessionId = params().sessionId
-    return sessionId ? {sessionId, generation: generation()} : undefined
-  }
   const inline = (search: {popOut?: 'lost'}) =>
     linkOptions({
       to: '/panel/$sessionId',
@@ -78,17 +73,17 @@ function PipSession(): JSX.Element {
           <Portal mount={target.wrap}>
             <EnvironmentProvider value={() => target.root}>
               <PluginStyles root={target.root} />
-              <Show when={paneKey()} keyed>
-                {(key) => (
-                  <PaneProvider sessionId={key.sessionId}>
-                    <PluginSession sessionId={key.sessionId} />
+              <Show when={params().sessionId} keyed>
+                {(sessionId) => (
+                  <PaneProvider sessionId={sessionId}>
+                    <PluginSession sessionId={sessionId} />
                     <div class="[container-type:size] flex flex-col h-full min-h-0 bg-base color-base font-sans text-base leading-chat">
                       <EngineUnreachableNotice />
                       <div class="flex justify-end px-2 py-1">
                         <RefreshButton size="icon" />
                       </div>
                       <NoticeSurface />
-                      <ChatPane sessionId={key.sessionId} />
+                      <ChatPane sessionId={sessionId} />
                     </div>
                   </PaneProvider>
                 )}

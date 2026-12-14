@@ -218,9 +218,9 @@ export const ExchangeRefusalSchema = z.enum(['mismatch', 'expired'])
 
 export type ExchangeRefusal = z.infer<typeof ExchangeRefusalSchema>
 
-export const ExchangeResultSchema = z.union([
-  z.object({token: z.string().min(1)}),
-  z.object({refused: ExchangeRefusalSchema}),
+export const ExchangeResultSchema = z.discriminatedUnion('type', [
+  z.object({type: z.literal('trusted'), token: z.string().min(1)}),
+  z.object({type: z.literal('refused'), reason: ExchangeRefusalSchema}),
 ])
 
 export type ExchangeResult = z.infer<typeof ExchangeResultSchema>

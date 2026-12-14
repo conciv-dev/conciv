@@ -26,6 +26,8 @@ export {
   QueryClientProvider,
   isCancelledError,
   keepPreviousData,
+  mutationOptions,
+  queryOptions,
   MutationObserver as QueryMutationObserver,
   useInfiniteQuery,
   useIsFetching,

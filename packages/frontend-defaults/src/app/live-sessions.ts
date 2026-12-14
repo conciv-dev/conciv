@@ -18,7 +18,6 @@ import {
   usePaneDrafts,
   type DraftWriteChain,
 } from '../pane/draft-storage.js'
-import {becameTrusted} from './engine-login.js'
 import type {Notify} from '../shell/notices.js'
 import type {ConcivTimings} from './platform.js'
 import {widgetErrors} from '@conciv/errors'
@@ -62,7 +61,6 @@ type LiveSessionsDeps = {
   active: Accessor<string | null>
   rpc: EngineClient
   connection: Accessor<EngineConnection | undefined>
-  generation: Accessor<number>
   queryClient: QueryClient
   announce: (message: string) => void
   notify: Notify
@@ -145,7 +143,7 @@ export function makeLiveSessions(deps: LiveSessionsDeps): LiveSessions {
 
   const liveChat = (sessionId: string, dispose: () => void): LiveChat => {
     const chat = createMemo(
-      on([deps.generation, deps.connection, () => state.retired[sessionId]], ([, connection, retired]) =>
+      on([deps.connection, () => state.retired[sessionId]], ([connection, retired]) =>
         openChat(sessionId, connection, retired !== undefined),
       ),
     )
@@ -174,7 +172,7 @@ export function makeLiveSessions(deps: LiveSessionsDeps): LiveSessions {
     })
     const stopTrust =
       connection?.trust.subscribe((status, previous) => {
-        if (!becameTrusted(status, previous)) return
+        if (status !== 'trusted' || previous === 'trusted') return
         if (session.loadFailed()) return retire(sessionId, session)
         session
           .refresh()

@@ -15,10 +15,10 @@ import {
   VirtualList,
 } from '@conciv/ui-kit-system'
 import {Markdown} from '@conciv/ui-kit-chat'
-import type {ConcivTimings} from '../app/platform.js'
+import {usePlatform, type ConcivTimings} from '../app/platform.js'
 import {createDateNow} from '@solid-primitives/date'
 import {createDebouncer} from '@tanstack/solid-pacer'
-import {useLocation, useNavigate, useRouteContext, useSearch} from '@tanstack/solid-router'
+import {useLocation, useNavigate, useSearch} from '@tanstack/solid-router'
 import {keepPreviousData, useInfiniteQuery, useQuery, useQueryClient} from '@conciv/client'
 import {groupBy, isEqual, uniqBy} from 'es-toolkit'
 import Check from 'lucide-solid/icons/check'
@@ -180,7 +180,7 @@ export function SessionSelector(props: {
 }): JSX.Element {
   const {utils} = useEngine()
   const sessions = usePickerSessions()
-  const waits = useRouteContext({strict: false, select: (context) => readPickerWaits(context.timings)})
+  const waits = readPickerWaits(usePlatform().timings)
   const announce = useAnnounce()
   const routeSearch = useSearch({strict: false})
   const navigate = useNavigate()
@@ -190,7 +190,7 @@ export function SessionSelector(props: {
     (sessionSearch: string) =>
       void navigate({to: '.', search: (previous) => ({...previous, sessionSearch}), replace: true}),
     {
-      wait: waits().searchWaitMs,
+      wait: waits.searchWaitMs,
     },
   )
   const typed = (details: {inputValue: string; reason?: string}) => {
@@ -296,7 +296,7 @@ export function SessionSelector(props: {
     {term: search(), text: search()},
   )
   const settle = createDebouncer((value: string) => setPicker({previewed: value, open: true}), {
-    wait: waits().previewWaitMs,
+    wait: waits.previewWaitMs,
   })
   const dismissPreview = () => {
     settle.cancel()

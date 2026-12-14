@@ -9,6 +9,7 @@ import {WidgetLogProvider} from './app/widget-log-provider.js'
 import {SetupErrorsProvider} from './app/setup-errors.js'
 import {PageHostProvider} from './app/page-host-provider.js'
 import {EngineProvider} from './app/engine-provider.js'
+import {LoginProvider} from './app/login-provider.js'
 import {DraftsProvider} from './app/drafts-provider.js'
 import {QueryProvider} from './app/query-provider.js'
 import {HistoryProvider, useHistory} from './app/history-provider.js'
@@ -62,25 +63,27 @@ function WidgetApp(): JSX.Element {
 export function ConcivApp(props: {platform: Platform}): JSX.Element {
   return (
     <PlatformProvider value={untrack(() => props.platform)}>
-      <PageHostProvider>
-        <SetupErrorsProvider>
-          <BrowserTabProvider>
-            <EngineProvider>
-              <WidgetLogProvider>
-                <QueryProvider>
-                  <DraftsProvider>
-                    <SessionsProvider>
-                      <HistoryProvider>
-                        <WidgetApp />
-                      </HistoryProvider>
-                    </SessionsProvider>
-                  </DraftsProvider>
-                </QueryProvider>
-              </WidgetLogProvider>
-            </EngineProvider>
-          </BrowserTabProvider>
-        </SetupErrorsProvider>
-      </PageHostProvider>
+      <QueryProvider>
+        <PageHostProvider>
+          <SetupErrorsProvider>
+            <BrowserTabProvider>
+              <EngineProvider>
+                <WidgetLogProvider>
+                  <LoginProvider>
+                    <DraftsProvider>
+                      <SessionsProvider>
+                        <HistoryProvider>
+                          <WidgetApp />
+                        </HistoryProvider>
+                      </SessionsProvider>
+                    </DraftsProvider>
+                  </LoginProvider>
+                </WidgetLogProvider>
+              </EngineProvider>
+            </BrowserTabProvider>
+          </SetupErrorsProvider>
+        </PageHostProvider>
+      </QueryProvider>
     </PlatformProvider>
   )
 }
