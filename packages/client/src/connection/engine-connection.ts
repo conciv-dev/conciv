@@ -733,7 +733,7 @@ export const makeEngineConnection = Effect.fn('EngineConnection.make')(function*
     requestTrustWithCode: (code) =>
       run(
         answered(auth.exchange({code})).pipe(
-          Effect.tap((result) => ('token' in result ? dispatch({type: 'trusted', token: result.token}) : Effect.void)),
+          Effect.tap((result) => (result.type === 'trusted' ? dispatch(result) : Effect.void)),
         ),
       ),
     requestAuthCode: (options = {}) =>

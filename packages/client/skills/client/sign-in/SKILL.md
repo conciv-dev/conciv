@@ -27,12 +27,12 @@ token must win over a link, and a spent link must fall through to code entry, ne
 
 `EngineTrust` (`packages/client/src/connection/engine-connection.ts:80`), on `connection.trust`:
 
-| Call                               | Answers                                                                                                              |
-| ---------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| `requestTrust({storedOnly?})`      | `true` when trusted; `false` (never throws) when refused or the engine is unreachable                                |
-| `requestTrustWithCode(code)`       | `{token}` (now trusted, token stored) or `{refused: 'mismatch' \| 'expired'}`; throws when the engine is unreachable |
-| `requestAuthCode({reissue?})`      | resolves once the engine printed a code; `reissue: true` replaces the live one                                       |
-| `status()` / `subscribe(listener)` | `'checking' \| 'trusted' \| 'untrusted' \| 'revoked' \| 'unreachable'`                                               |
+| Call                               | Answers                                                                                                                                  |
+| ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `requestTrust({storedOnly?})`      | `true` when trusted; `false` (never throws) when refused or the engine is unreachable                                                    |
+| `requestTrustWithCode(code)`       | `{type: 'trusted', token}` (token stored) or `{type: 'refused', reason: 'mismatch' \| 'expired'}`; throws when the engine is unreachable |
+| `requestAuthCode({reissue?})`      | resolves once the engine printed a code; `reissue: true` replaces the live one                                                           |
+| `status()` / `subscribe(listener)` | `'checking' \| 'trusted' \| 'untrusted' \| 'revoked' \| 'unreachable'`                                                                   |
 
 Calls go through `answered(...)` (`packages/client/src/connection/engine-connection.ts:623`), which fails after `authTimeoutMs`, 3 s by default
 (`packages/client/src/connection/engine-connection-machine.ts:28`).

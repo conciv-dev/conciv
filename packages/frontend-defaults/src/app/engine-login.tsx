@@ -115,7 +115,7 @@ export function createEngineLogin(input: LoginInput, queryClient: QueryClient) {
     status: () => statuses()(),
     requestTrust: () => input.trust().requestTrust(),
     booted,
-    linkRefused: () => !spent() && 'refused' in (result().data ?? {}),
+    linkRefused: () => !spent() && result().data?.type === 'refused',
     exchange,
     requestCode: {
       mutationKey: input.utils.auth.requestCode.mutationKey(),
@@ -156,8 +156,8 @@ export function EngineLoginDialog(props: {login: EngineLogin; close: LinkOptions
     ...props.login.exchange,
     networkMode: 'always',
     onSuccess: (result) => {
-      if ('refused' in result)
-        log.info({message: 'the dev server refused the login code', action: 'login', refused: result.refused})
+      if (result.type === 'refused')
+        log.info({message: 'the dev server refused the login code', action: 'login', refused: result.reason})
     },
     onError: (error: unknown) => log.error({message: 'the code exchange failed', action: 'login', error}),
   }))
@@ -165,7 +165,7 @@ export function EngineLoginDialog(props: {login: EngineLogin; close: LinkOptions
   const pin: {controls: PinInputControls | null} = {controls: null}
   const exchangeNotice = (): LoginNotice | undefined => {
     if (exchange.isError) return 'failed'
-    return exchange.data && 'refused' in exchange.data ? exchange.data.refused : undefined
+    return exchange.data?.type === 'refused' ? exchange.data.reason : undefined
   }
   const askNotice = (): LoginNotice | undefined => {
     if (ask.isError) return 'requestFailed'
@@ -230,7 +230,7 @@ export function EngineLoginDialog(props: {login: EngineLogin; close: LinkOptions
             onValueComplete={(code, controls) =>
               exchange.mutate(code, {
                 onSettled: (result) => {
-                  if (result !== undefined && !('refused' in result)) return
+                  if (result?.type === 'trusted') return
                   controls.clear()
                 },
               })
