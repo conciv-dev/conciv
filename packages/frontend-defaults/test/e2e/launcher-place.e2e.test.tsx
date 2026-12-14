@@ -4,7 +4,15 @@ import {cleanup, render, screen, within} from '@solidjs/testing-library'
 import userEvent, {type UserEvent} from '@testing-library/user-event'
 import {expectConnectionClosed} from '../utils/connection-card.js'
 import {mountShell} from '../utils/mount-shell.js'
-import {probesIn, recordFrames, recordSettling, type Frame, type FrameBox, type FrameSample} from '../utils/frames.js'
+import {
+  probesIn,
+  recordFrames,
+  recordReadings,
+  recordSettling,
+  type Frame,
+  type FrameBox,
+  type FrameSample,
+} from '../utils/frames.js'
 import {PLACED_SIZE as SIZE, returningUser} from '../utils/returning-user.js'
 import {
   DOCKED_LEFT,
@@ -653,19 +661,6 @@ describe('moving between places', () => {
     return warp instanceof SVGFEDisplacementMapElement ? warp.scale.baseVal / 2 : 0
   }
 
-  function recordBand(ms: number): Promise<number[]> {
-    const depths: number[] = []
-    const started = performance.now()
-    return new Promise((resolve) => {
-      const read = (now: number) => {
-        depths.push(bandDepth())
-        if (now - started < ms) requestAnimationFrame(read)
-        else resolve(depths)
-      }
-      read(started)
-    })
-  }
-
   async function pageShowsAt(points: Point[]): Promise<boolean[]> {
     const shot = await page.screenshot({save: false})
     const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${shot}`)).blob())
@@ -705,7 +700,7 @@ describe('moving between places', () => {
     const bent = depths.filter((value) => value !== 0)
     const flips = bent.filter((value, index) => index > 0 && Math.sign(value) !== Math.sign(bent[index - 1] ?? value))
     expect(flips.length).toBeGreaterThanOrEqual(1)
-    expect(new Set(bent.filter((value) => value > 0).map((value) => value.toFixed(1))).size).toBeGreaterThan(3)
+    expect(depths.find((value) => value < depth - 0.5)).toBeGreaterThan(0)
     expect(bandDepth()).toBe(0)
   }
 
@@ -874,7 +869,7 @@ describe('moving between places', () => {
       const pulled = pointAt(grip, side.away, PULL)
       const target = document.elementFromPoint(grip.x, grip.y)
       await browserUserEvent.pointer([{coords: grip, keys: '[MouseLeft>]'}, {coords: pulled}])
-      const holding = recordBand(HOLD_MS)
+      const holding = recordReadings(bandDepth, {ms: HOLD_MS})
       expectHeld(await recordFrames(NAMES, HOLD_MS), 'panel', side.drawer)
       expect((await holding).filter((depth) => Math.abs(depth - STRETCH) >= 0.5)).toEqual([])
       const along = alongOn(side, pulled)
@@ -884,7 +879,7 @@ describe('moving between places', () => {
       await browserUserEvent.pointer([{coords: slid}])
       await expect.poll(bandDepth).toBeCloseTo(slidDepth, 1)
       await expectBand(side, along + step, slidDepth)
-      const springing = recordBand(SETTLING.mostMs)
+      const springing = recordReadings(bandDepth, {ms: SETTLING.mostMs, fromRelease: true})
       const sprung = await record(letGo)
       await expectSprungFlat(await springing, slidDepth)
       expectHeld(sprung, 'panel', side.drawer)
