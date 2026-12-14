@@ -25,6 +25,7 @@ const config: StorybookConfig = {
     '@storybook/addon-themes',
   ],
   framework: process.env.VITEST ? {name: 'storybook-solidjs-vite', options: {docgen: false}} : 'storybook-solidjs-vite',
+  features: {highlight: !process.env.VITEST},
   async viteFinal(storybookViteConfig) {
     const {mergeConfig} = await import('vite')
     const {default: UnoCSS} = await import('unocss/vite')

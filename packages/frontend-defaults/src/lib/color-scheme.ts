@@ -74,8 +74,10 @@ export function applySchemeClass(element: Element, scheme: ColorScheme): void {
   element.classList.toggle('light', scheme === 'light')
 }
 
+export const SKIN_ATTRIBUTE = 'data-theme'
+
 export function applySkin(element: Element, skin: SkinName): void {
-  element.setAttribute('data-theme', skin)
+  element.setAttribute(SKIN_ATTRIBUTE, skin)
 }
 
 export function createHostTheme(mountHost: Element | undefined, choice: Accessor<ThemeChoice>): Accessor<HostTheme> {

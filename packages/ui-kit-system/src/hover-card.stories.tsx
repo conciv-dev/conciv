@@ -1,3 +1,4 @@
+import {createStore} from 'solid-js/store'
 import type {Meta, StoryObj} from 'storybook-solidjs-vite'
 import {expect, within, userEvent, waitFor} from 'storybook/test'
 import {HoverCard} from './hover-card.js'
@@ -58,4 +59,62 @@ export const Triggers: Story = {
       </HoverCard.Content>
     </HoverCard.Root>
   ),
+}
+
+function centreX(element: Element): number {
+  const box = element.getBoundingClientRect()
+  return box.left + box.width / 2
+}
+
+export const ControlledTrigger: Story = {
+  render: () => {
+    const [card, setCard] = createStore<{value: string | null}>({value: null})
+    return (
+      <div class="flex flex-col gap-4">
+        <div class="flex gap-2">
+          <button type="button" class={TRIGGER} onClick={() => setCard('value', 'tests')}>
+            Show Tests
+          </button>
+          <button type="button" class={TRIGGER} onClick={() => setCard('value', 'record')}>
+            Show Recording
+          </button>
+          <button type="button" class={TRIGGER} onClick={() => setCard('value', 'inspect')}>
+            Show Inspect
+          </button>
+        </div>
+        <HoverCard.Root open triggerValue={card.value} positioning={{placement: 'bottom'}}>
+          <div class="ps-4 flex gap-2">
+            <HoverCard.Trigger value="tests" class={TRIGGER}>
+              Tests
+            </HoverCard.Trigger>
+            <HoverCard.Trigger value="record" class={TRIGGER}>
+              Recording
+            </HoverCard.Trigger>
+            <HoverCard.Trigger value="inspect" class={TRIGGER}>
+              Inspect
+            </HoverCard.Trigger>
+          </div>
+          <HoverCard.Content aria-label="Status" role="group">
+            <HoverCard.Context>
+              {(api) => <p class="p-3 max-w-64">{CARDS[api().triggerValue ?? '']}</p>}
+            </HoverCard.Context>
+          </HoverCard.Content>
+        </HoverCard.Root>
+      </div>
+    )
+  },
+  play: async ({canvasElement}) => {
+    const c = within(canvasElement)
+    const card = c.getByRole('group', {name: 'Status'})
+    await userEvent.click(c.getByRole('button', {name: 'Show Tests'}))
+    await waitFor(() => {
+      expect(card).toHaveTextContent('Tests pass')
+      expect(Math.abs(centreX(card) - centreX(c.getByRole('button', {name: 'Tests'})))).toBeLessThanOrEqual(2)
+    })
+    await userEvent.click(c.getByRole('button', {name: 'Show Inspect'}))
+    await waitFor(() => {
+      expect(card).toHaveTextContent('The agent can inspect conciv')
+      expect(Math.abs(centreX(card) - centreX(c.getByRole('button', {name: 'Inspect'})))).toBeLessThanOrEqual(2)
+    })
+  },
 }

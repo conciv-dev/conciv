@@ -1,9 +1,12 @@
-import {createMemo, For, Show, type Accessor, type JSX, type ParentProps} from 'solid-js'
+import {createMemo, For, onMount, Show, type Accessor, type JSX, type ParentProps} from 'solid-js'
 import {createStore} from 'solid-js/store'
 import Pencil from 'lucide-solid/icons/pencil'
 import RotateCw from 'lucide-solid/icons/rotate-cw'
 import Square from 'lucide-solid/icons/square'
 import {createElementSize} from '@solid-primitives/resize-observer'
+import {createEventSignal, makeEventListener} from '@solid-primitives/event-listener'
+import {createMutationObserver} from '@solid-primitives/mutation-observer'
+import {clearCache, measureNaturalWidth, prepare} from '@chenglou/pretext'
 import {useMutation, useQuery} from '@conciv/client'
 import {
   Combobox,
@@ -21,6 +24,7 @@ import {
   prefersReducedMotion,
 } from '@conciv/ui-kit-system'
 import {useEngineReachability} from '../app/reachability.js'
+import {SKIN_ATTRIBUTE} from '../lib/color-scheme.js'
 import {useAnnounce} from '../app/context.js'
 import {useHarnesses} from '../data/harness-meta.js'
 import {useFilter} from '@ark-ui/solid/locale'
@@ -85,10 +89,15 @@ type BarSizes = {
   readonly fieldWidth: number
   readonly text: number
 }
-type BarParts = {bar?: HTMLElement; field?: HTMLElement; text?: HTMLElement}
+type BarParts = {bar?: HTMLElement; field?: HTMLElement; text?: HTMLElement; here?: HTMLElement}
+type HereFont = {readonly font: string; readonly letterSpacing: number}
 
 function readAddress(project: string, tail: string): string {
   return tail === '/' ? project : `${project}${tail}`
+}
+
+function readHere(project: string, tail: string): string {
+  return tail === '/' ? project : tail.slice(tail.lastIndexOf('/') + 1)
 }
 
 function readDotTone(online: boolean, working: boolean): StatusDotTone {
@@ -231,16 +240,46 @@ function afterFocusFrame(run: () => void): void {
   requestAnimationFrame(() => requestAnimationFrame(run))
 }
 
-function useRest(parts: BarParts): Accessor<Rest> {
+function readHereFont(element: HTMLElement): HereFont {
+  const style = getComputedStyle(element)
+  const fontStyle = style.fontStyle === 'normal' ? '' : `${style.fontStyle} `
+  return {
+    font: `${fontStyle}${style.fontWeight} ${style.fontSize} ${style.fontFamily}`,
+    letterSpacing: style.letterSpacing === 'normal' ? 0 : Number.parseFloat(style.letterSpacing),
+  }
+}
+
+function readSkinHosts(element: HTMLElement | undefined): Element[] {
+  const root = element?.getRootNode()
+  return root instanceof ShadowRoot ? [root.host] : []
+}
+
+function useRest(parts: BarParts, here: Accessor<string>): Accessor<Rest> {
   const bar = createElementSize(() => parts.bar)
   const field = createElementSize(() => parts.field)
-  const text = createElementSize(() => parts.text)
+  const [hereStyle, setHereStyle] = createStore<{font?: HereFont}>({})
+  const readFont = () => {
+    if (parts.here) setHereStyle('font', readHereFont(parts.here))
+  }
+  onMount(readFont)
+  createMutationObserver(
+    () => readSkinHosts(parts.here),
+    {attributes: true, attributeFilter: [SKIN_ATTRIBUTE]},
+    readFont,
+  )
+  makeEventListener(document.fonts, 'loadingdone', clearCache)
+  const fontsLoaded = createEventSignal(document.fonts, 'loadingdone')
+  const hereWidth = createMemo(() => {
+    void fontsLoaded()
+    const font = hereStyle.font
+    return font ? measureNaturalWidth(prepare(here(), font.font, {letterSpacing: font.letterSpacing})) : 0
+  })
   return createMemo(() =>
     readRest({
       width: bar.width ?? 0,
       fieldLeft: parts.field?.offsetLeft ?? 0,
       fieldWidth: field.width ?? 0,
-      text: text.width ?? 0,
+      text: hereWidth(),
     }),
   )
 }
@@ -269,6 +308,7 @@ function AddressText(props: {
   shown: boolean
   rest: Rest
   ref: (element: HTMLSpanElement) => void
+  hereRef: (element: HTMLSpanElement) => void
 }): JSX.Element {
   return (
     <span
@@ -282,12 +322,12 @@ function AddressText(props: {
       aria-hidden="true"
     >
       <span class={SHOWN_TEXT}>
-        <Show when={props.tail !== '/'} fallback={<span class={HERE}>{props.project}</span>}>
-          <Show when={props.full}>
-            <span class={PATH}>{readParent(props.project, props.tail)}</span>
-          </Show>
-          <span class={HERE}>{props.tail.slice(props.tail.lastIndexOf('/') + 1)}</span>
+        <Show when={props.full && props.tail !== '/'}>
+          <span class={PATH}>{readParent(props.project, props.tail)}</span>
         </Show>
+        <span ref={props.hereRef} class={HERE}>
+          {readHere(props.project, props.tail)}
+        </span>
       </span>
     </span>
   )
@@ -426,13 +466,13 @@ export function AddressBar(
     sliding: false,
   })
   const [parts, setParts] = createStore<BarParts>({})
-  const rest = useRest(parts)
   const places = usePlaces({
     sessionId: () => props.sessionId,
     views: () => props.views,
     sessionName: session.shown,
   })
   const tail = () => places.current()?.hint ?? '/'
+  const rest = useRest(parts, () => readHere(projectName(), tail()))
   const address = () => readAddress(projectName(), tail())
   const filter = useFilter({sensitivity: 'base'})
   const items = () => [...places.items(), ...(props.sources ?? []).flatMap((source) => source())]
@@ -539,6 +579,7 @@ export function AddressBar(
                   shown={!field.naming && idle()}
                   rest={rest()}
                   ref={(element) => setParts('text', element)}
+                  hereRef={(element) => setParts('here', element)}
                 />
                 <NameField parent={readParent(projectName(), tail())} shown={field.naming} />
               </span>
