@@ -1,4 +1,4 @@
-import {createRouter, useRouteContext, useRouter, type ErrorComponentProps} from '@tanstack/solid-router'
+import {createRouter} from '@tanstack/solid-router'
 import {useLog} from '@conciv/frontend-plugin-api/host'
 import {createLocalPersistence, type LocalPersistence} from '@internal/frontend-app-api/persistence/storage'
 import {once, uniq} from 'es-toolkit'
@@ -7,8 +7,8 @@ import {createKeyed, type IconName} from '@conciv/frontend-plugin-api'
 import {useQueryClient, type QueryClient, type QueryUtils} from '@conciv/client'
 import type {Log} from 'evlog'
 import {MIN_DELAY} from '@conciv/types/min-delay'
-import {onCleanup, untrack, type JSX, createMemo, onMount} from 'solid-js'
-import type {EngineConnection, EngineTrust, EngineClient, TrustListener} from '@conciv/client'
+import {onCleanup, untrack} from 'solid-js'
+import type {EngineConnection, EngineTrust, EngineClient} from '@conciv/client'
 import {routeTree} from './routeTree.gen'
 import {quickSearchSchema} from './lib/quick-search-schemas.js'
 import {parseConcivSettings, type ConcivSettings} from './data/settings.js'
@@ -29,40 +29,8 @@ import {usePlatform, type ConcivTimings, type Platform} from './app/platform.js'
 import {usePageHost} from './app/page-host-provider.js'
 import type {ComposedPlugin} from './runtime/plugin/root.js'
 import {withShellBuiltins, type BuiltinPlugins} from './runtime/plugin/builtins.js'
-import {ErrorScreen} from './shell/error-screen.js'
+import {RouteError} from './shell/route-error.js'
 import {loginSearchSchema} from './lib/login-search-schemas.js'
-import {classifyRpcError, rpcErrorCode, type RpcErrorClassification} from './shell/rpc-error-message.js'
-
-const ENGINE_UNREACHABLE_MESSAGE = "conciv couldn't reach the engine. Check that the dev server is still running."
-const GENERIC_ERROR_MESSAGE = 'Something went wrong. Try again.'
-
-function defaultErrorComponent(props: ErrorComponentProps): JSX.Element {
-  const router = useRouter()
-  const connection = useRouteContext({strict: false, select: (context) => context.connection})
-  const login = useRouteContext({strict: false, select: (context) => context.login})
-  const classification = createMemo<RpcErrorClassification>(() =>
-    classifyRpcError(props.error, ENGINE_UNREACHABLE_MESSAGE, GENERIC_ERROR_MESSAGE),
-  )
-  const retry = async (): Promise<void> => {
-    if (classification().transportFailure) connection()?.()?.reset()
-    await login()?.requestTrust()
-    await router.invalidate()
-  }
-  const onTrustChange: TrustListener = (status, previous) => {
-    if (becameTrusted(status, previous)) void retry()
-  }
-  const onReachable = (reachable: boolean): void => {
-    if (reachable) void retry()
-  }
-  onMount(() => {
-    const engine = connection()?.()
-    if (engine === undefined) return
-    if (classification().transportFailure) onCleanup(engine.subscribeReachability(onReachable))
-    if (engine.trust.isTrusted() && rpcErrorCode(props.error) === 'UNAUTHORIZED') void retry()
-    onCleanup(engine.trust.subscribe(onTrustChange))
-  })
-  return <ErrorScreen message={classification().message} detail={classification().fix} onRetry={() => void retry()} />
-}
 
 const PaneParamsSchema = z.object({sessionId: z.string()})
 
@@ -173,7 +141,7 @@ export function createConcivRouter() {
     defaultPendingComponent: PendingPane,
     defaultPendingMs: MIN_DELAY.ms,
     defaultPendingMinMs: MIN_DELAY.minMs,
-    defaultErrorComponent,
+    defaultErrorComponent: RouteError,
     context: {
       conciv: {
         queryClient,
