@@ -46,6 +46,7 @@ export function makeRpcClient(_, _) {}
 export function mergeSettings(_, _) {}
 export async function minDelay(_, _) {}
 export function normalizeApiBase(_) {}
+export function queryOptions(_) {}
 export async function* readingValues(_) {}
 export function rpcMethod(_, _, _, _) {}
 export function setupEngineReachability(_) {}

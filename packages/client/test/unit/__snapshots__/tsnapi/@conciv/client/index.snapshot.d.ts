@@ -352,6 +352,7 @@ export { QueryClient }
 export { QueryClientProvider }
 export { QueryKey }
 export { QueryMutationObserver }
+export { queryOptions }
 export { useInfiniteQuery }
 export { useIsFetching }
 export { useMutation }
