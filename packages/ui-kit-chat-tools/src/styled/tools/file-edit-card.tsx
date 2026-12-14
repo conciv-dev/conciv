@@ -6,7 +6,7 @@ import {FileEdit, useFileEdit} from '../../primitives/tools/file-edit.js'
 import {DiffBlock, ToolCard} from '@conciv/ui-kit-chat/tools'
 
 function Icon(): JSX.Element {
-  return <FilePen size={14} />
+  return <FilePen />
 }
 
 function Body(): JSX.Element {

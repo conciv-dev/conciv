@@ -23,7 +23,7 @@ function outputLanguage(text: string): string {
 
 function Icon(): JSX.Element {
   const bash = useBash()
-  return <Terminal size={14} class={bash.isError() ? 'color-error' : undefined} aria-hidden="true" />
+  return <Terminal class={bash.isError() ? 'color-error' : undefined} aria-hidden="true" />
 }
 
 function outputText(stdout: string | undefined, stderr: string | undefined): string {

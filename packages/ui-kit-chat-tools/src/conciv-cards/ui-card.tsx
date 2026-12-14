@@ -48,7 +48,7 @@ const CHOICE = 'min-h-11 flex-auto'
 const ACTION = 'min-h-11 flex-1'
 
 function Icon(): JSX.Element {
-  return <LayoutTemplate size={14} aria-hidden="true" />
+  return <LayoutTemplate aria-hidden="true" />
 }
 
 function title(kind: UiInput['kind'] | undefined): string {
@@ -102,7 +102,7 @@ function Answered(props: {answer: UiAnswer | null}): JSX.Element {
     <div role="status" class="flex flex-col gap-1.5">
       <For each={chosen()}>
         {(value) => (
-          <NoteRow icon={<Check size={12} aria-hidden="true" />} tone="accent">
+          <NoteRow icon={<Check aria-hidden="true" />} tone="accent">
             {value}
           </NoteRow>
         )}
@@ -114,7 +114,7 @@ function Answered(props: {answer: UiAnswer | null}): JSX.Element {
       </Show>
       <Show when={note()}>
         {(text) => (
-          <NoteRow icon={<MessageCircleOff size={12} aria-hidden="true" />} tone="link">
+          <NoteRow icon={<MessageCircleOff aria-hidden="true" />} tone="link">
             {text()}
           </NoteRow>
         )}
@@ -275,7 +275,7 @@ function SelectField(props: {
       <Select.Control>
         <Select.Trigger class="min-h-11">
           <Select.ValueText placeholder="Choose one" />
-          <ChevronDown size={14} aria-hidden="true" />
+          <ChevronDown aria-hidden="true" />
         </Select.Trigger>
       </Select.Control>
       <Select.Positioner>
