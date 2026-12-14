@@ -22,7 +22,7 @@ import type {StandardSchemaV1} from '@standard-schema/spec'
 import {createORPCClient} from '@orpc/client'
 import {useMatch, useParams, useRouter, useRouterState, useSearch} from '@tanstack/solid-router'
 import {formatForDisplay} from '@tanstack/solid-hotkeys'
-import {useMutation, useQuery} from '@conciv/client'
+import {useMutation, useQuery, useQueryClient} from '@conciv/client'
 import type {EngineClient} from '@conciv/client'
 import {writeClipboardText} from '@conciv/ui-kit-system'
 import type {ComposerContextValue} from '@conciv/ui-kit-chat'
@@ -49,15 +49,11 @@ import {version as appVersion} from '../../../package.json' with {type: 'json'}
 import {
   useActiveSession,
   useAnnounce,
-  useApiBase,
   useAttention,
-  useAppQueryClient,
-  useGrabProvider,
   useHostTheme,
   useLiveSessions,
   useLocalPersistence,
   usePreferences,
-  useRpc,
 } from '../../app/context'
 import {createSessionRun} from '../../app/live-sessions.js'
 import {createMediaQuery, createPrefersDark} from '@solid-primitives/media'
@@ -66,6 +62,7 @@ import {quickSearchFor} from '../../lib/quick-search'
 import type {ComposerInputHandle} from '../../pane/composer-input-adapter'
 import {appendDraft, settleKeptSave, usePaneDrafts} from '../../pane/draft-storage'
 import {useEngine} from '../../app/engine-provider.js'
+import {usePlatform} from '../../app/platform.js'
 import {useConnected} from '../../app/login-provider.js'
 import {engineOlderThanWidget, engineVersionQueryOptions} from '../../shell/engine-notice'
 import {useNotices} from '../../shell/notice-context'
@@ -144,10 +141,8 @@ function openInput(file: string, position: {line: number; column?: number} | und
 
 export function createHostApis() {
   const log = useLog()
-  const rpc = useRpc()
   const storeLoads: StoreLoads = new WeakMap()
   const localPersistence = useLocalPersistence()
-  const apiBase = useApiBase()
   const connected = useConnected()
   const notices = useNotices()
   const attention = useAttention()
@@ -160,7 +155,7 @@ export function createHostApis() {
   const memory = new Map<string, ReturnType<Storage['memory']>>()
   const current = () => attached()
   const located = createLocatedWrites()
-  const {conciv: client, utils, engine: connectedEngine} = useEngine()
+  const {conciv: client, client: rpc, utils, engine: connectedEngine} = useEngine()
   const data = createServerData(utils)
   const unavailable = Conciv.make(
     createORPCClient<EngineClient>({call: () => Promise.reject(widgetPluginErrors.SERVER_UNAVAILABLE())}),
@@ -169,7 +164,9 @@ export function createHostApis() {
     },
   )
 
-  const engineVersion = useQuery(() => engineVersionQueryOptions(apiBase(), connectedEngine()?.connection, connected()))
+  const engineVersion = useQuery(() =>
+    engineVersionQueryOptions(connectedEngine()?.apiBase ?? '', connectedEngine()?.connection, connected()),
+  )
   const engineStream = from<ClientConnectionStatus>((set) => {
     set(client.connection.status())
     return client.connection.on(set)
@@ -179,7 +176,7 @@ export function createHostApis() {
     id: 'engine',
     name: 'conciv',
     get url() {
-      return apiBase()
+      return connectedEngine()?.apiBase ?? ''
     },
     client,
     data,
@@ -328,7 +325,9 @@ export function createHostApis() {
     }),
     desktop: () => ({
       launch: (path, position) =>
-        rpc.plugin.invoke({rpcId: 'server', method: 'open', input: openInput(path, position)}).then(() => undefined),
+        utils.plugin.invoke
+          .call({rpcId: 'server', method: 'open', input: openInput(path, position)})
+          .then(() => undefined),
       reveal: undefined,
       installed: undefined,
       pick: undefined,
@@ -440,9 +439,9 @@ export function createHostApis() {
     apis,
     storeLoads,
     engine,
-    grabProvider: useGrabProvider(),
+    grabProvider: usePlatform().grabProvider,
     unavailableClient: (): ConcivClient => unavailable,
-    queryClient: useAppQueryClient(),
+    queryClient: useQueryClient(),
     whenMounted: (run: () => void) => write(() => run()),
     attach(value: Attached) {
       dispatchAttach({type: 'attach', attached: value})

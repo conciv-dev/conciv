@@ -22,8 +22,6 @@ import {RouteError} from './shell/route-error.js'
 
 const PaneParamsSchema = z.object({sessionId: z.string()})
 
-export type ConcivEnvironment = {rootNode: ShadowRoot | Document; document: Document}
-
 export type PanelKeyStatus = 'listed' | 'unlisted' | 'pending'
 
 type PanelKeyLookup = (input: {readonly sessionId: string; readonly key: string}) => PanelKeyStatus

@@ -31,14 +31,11 @@ import {usePlatform, type Platform} from '../app/platform.js'
 import {usePageHost} from '../app/page-host-provider.js'
 import {
   AppContext,
-  useLayers,
   useLiveSessions,
   useHostTheme,
   useLocalPersistence,
   usePreferences,
-  useRpc,
   useSettings,
-  useSuppressed,
   useWarmSession,
   type AppContextValue,
 } from '../app/context.js'
@@ -49,7 +46,7 @@ import {createWarmSession, newestSessionId} from '../app/warm-session.js'
 import {createAttention} from '../app/attention.js'
 import {followCoreAttention} from '../app/attention-sources.js'
 import {EngineReachabilityContext, makeEngineReachability} from '../app/reachability.js'
-import {LayersContext, makeLayerStack} from '@internal/frontend-app-api/lib/layers'
+import {LayersContext, makeLayerStack, useLayers} from '@internal/frontend-app-api/lib/layers'
 import {ShellFab} from '../shell/fab.js'
 import {engineLock} from '../app/reachability.js'
 import {NoticeContextProvider, useNotices} from '../shell/notice-context.js'
@@ -151,7 +148,6 @@ function AppRoot() {
       }),
   })
   const {client: rpc, utils, session, engine, servers, bind} = useEngine()
-  const apiBase = (): string => engine()?.apiBase ?? ''
   const connection = () => engine()?.connection
   const connected = useConnected()
   const platform = usePlatform()
@@ -164,11 +160,10 @@ function AppRoot() {
     assertive ? setAssertiveMessage(message) : setPoliteMessage(message)
 
   const layers = makeLayerStack()
-  const suppressed = (): '' | undefined => (layers.anyHiding() ? '' : undefined)
 
   const [arrivedFromConnect, setArrivedFromConnect] = createSignal(false)
   const connectBind = async (server: ServerBinding): Promise<string> => {
-    if (servers && apiBase() !== server.apiBase) bind(server.apiBase, server.token)
+    if (servers && engine()?.apiBase !== server.apiBase) bind(server.apiBase, server.token)
     const sessionId = await newestSessionId(queryClient, utils)
     setArrivedFromConnect(true)
     return sessionId
@@ -209,21 +204,14 @@ function AppRoot() {
   const theme = createHostTheme(rootNode instanceof ShadowRoot ? rootNode.host : undefined, preferences.stored)
 
   const value: AppContextValue = {
-    rpc,
     settings,
-    environment: {rootNode, document},
     liveSessions,
     warmSession: warm,
     activeSession,
     attention: createAttention(),
-    queryClient,
     announce,
-    layers,
-    suppressed,
     arrivedFromConnect,
     connectBind,
-    grabProvider: platform.grabProvider,
-    apiBase,
     theme,
     preferences,
     localPersistence,
@@ -249,7 +237,7 @@ function AppRoot() {
   return (
     <EnvironmentProvider value={() => rootNode}>
       <AppContext.Provider value={value}>
-        <LayersContext.Provider value={value.layers}>
+        <LayersContext.Provider value={layers}>
           <EngineReachabilityContext.Provider value={reachability}>
             <DialogProvider>
               <PluginRoot
@@ -285,7 +273,6 @@ function RootChrome(props: {
   const settings = useSettings()
   const theme = useHostTheme()
   const layers = useLayers()
-  const suppressed = useSuppressed()
   const connected = useConnected()
   const liveSessions = useLiveSessions()
   const preferences = usePreferences()
@@ -616,7 +603,7 @@ function RootChrome(props: {
           open={panelOpen}
           working={working}
           avoid={digitObstacle}
-          suppressed={suppressed}
+          suppressed={() => (layers.anyHiding() ? '' : undefined)}
           locked={() => locked() && !panelOpen()}
           waiting={waiting}
           onToggle={() => void panel.toggle()}
@@ -644,7 +631,7 @@ function createLoginLocked(): () => boolean {
 }
 
 function createKeptPlace(seed: Place) {
-  return createPlaceStores({rpc: useRpc(), local: useLocalPersistence(), seed})
+  return createPlaceStores({rpc: useEngine().client, local: useLocalPersistence(), seed})
 }
 
 function createStoredRunning(activeSession: () => string | null, connected: () => boolean): () => boolean {

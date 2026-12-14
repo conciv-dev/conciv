@@ -3,7 +3,7 @@ import {useMutation} from '@conciv/client'
 import {Button, ButtonLabel, Dialog, PinInput, buttonClass, type PinInputControls} from '@conciv/ui-kit-system'
 import {widgetErrors} from '@conciv/errors'
 import {useRouter, type LinkOptions} from '@tanstack/solid-router'
-import {useLayers} from './context.js'
+import {useLayers} from '@internal/frontend-app-api/lib/layers'
 import type {Login} from './login-provider.js'
 import {Link} from '../lib/link.js'
 

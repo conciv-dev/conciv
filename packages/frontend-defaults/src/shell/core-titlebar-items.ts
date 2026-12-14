@@ -3,7 +3,7 @@ import {getRouteApi, linkOptions, useParams, useRouter, type LinkOptions} from '
 import {useQuery} from '@conciv/client'
 import {widgetErrors} from '@conciv/errors'
 import type {TitlebarItem} from '@conciv/frontend-plugin-api'
-import {useApiBase, usePreferences} from '../app/context.js'
+import {usePreferences} from '../app/context.js'
 import {useEngineReachability} from '../app/reachability.js'
 import {useSettingsReturnView} from '../lib/view-link.js'
 import {lockedMessage} from './engine-lock-messages.js'
@@ -32,13 +32,14 @@ export function useCoreTitlebarItems(): Accessor<readonly TitlebarItem[]> {
   const {utils, engine} = useEngine()
   const router = useRouter()
   const reachability = useEngineReachability()
-  const apiBase = useApiBase()
   const connected = useConnected()
   const sessionId = sessionRoute.useParams({select: (params) => params.sessionId})
   const view = useParams({strict: false, select: (params) => params.view})
   const login = useLogin()
   const returnView = useSettingsReturnView()
-  const engineVersion = useQuery(() => engineVersionQueryOptions(apiBase(), engine()?.connection, connected()))
+  const engineVersion = useQuery(() =>
+    engineVersionQueryOptions(engine()?.apiBase ?? '', engine()?.connection, connected()),
+  )
   const session = useQuery(() => utils.sessions.get.queryOptions({input: {sessionId: sessionId()}}))
 
   const inspect: TitlebarItem = {

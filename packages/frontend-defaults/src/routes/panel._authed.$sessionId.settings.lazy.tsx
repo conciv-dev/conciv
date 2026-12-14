@@ -8,12 +8,12 @@ import {
   useRouter,
 } from '@tanstack/solid-router'
 import {Link} from '../lib/link.js'
+import {useQueryClient} from '@conciv/client'
 import {For, Show, createMemo, type JSX} from 'solid-js'
 import {Switch, TabsPrimitive as Tabs} from '@conciv/ui-kit-system'
 import {SettingsHeader} from '@internal/frontend-app-api/plugin/settings-layout'
 import {MICRO} from '../settings/settings-ui.js'
 import type {SettingsScope} from '@conciv/protocol'
-import {useAppQueryClient} from '../app/context.js'
 import {usePluginListChange} from '../runtime/plugin/root.js'
 import {createSettingsPages} from '@internal/frontend-app-api/plugin/settings-pages'
 import {panelKey} from '@internal/frontend-app-api/plugin/panel-keys'
@@ -89,7 +89,7 @@ function SettingsLayout(): JSX.Element {
       }),
   )
   const {utils} = useEngine()
-  const queryClient = useAppQueryClient()
+  const queryClient = useQueryClient()
   usePluginListChange(() => void queryClient.invalidateQueries({queryKey: utils.plugin.list.key()}))
   const settingsPages = createSettingsPages()
   const pageTabs = createMemo(() =>
