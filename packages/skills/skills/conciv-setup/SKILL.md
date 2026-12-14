@@ -129,7 +129,7 @@ the Next.js component host does (`e2e/nextjs-component/app/conciv-widget-client.
 widget is mounted or mounting, and a failed mount tears down and rejects with `widget.MOUNT_FAILED`.
 To open, close or toggle the panel, dispatch `conciv:panel` on the element you mounted:
 `el.dispatchEvent(new CustomEvent('conciv:panel', {detail: 'open'}))` (`'close'`, `'toggle'`). It reaches only the
-widget mounted on that element; one sent while the widget mounts runs once it is ready. `ConcivInit`
+widget mounted on that element; commands sent while the widget mounts run in order once the panel is ready. `ConcivInit`
 is `packages/app/src/mount.ts:18-33`.
 
 `mountConciv({plugins?, logRedact?, loginCode?})` is the one-shot form: it appends a `[data-conciv-script-root]` div to

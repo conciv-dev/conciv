@@ -77,6 +77,7 @@ export function createConciv(init: ConcivInit = {}): ConcivHandle {
     yield* Ref.set(mounted, Option.some(scope))
     const panel = createPanelProxy()
     const listen = (event: Event) => {
+      if (event.target !== el) return
       const command = WidgetPanelCommandSchema.safeParse(event instanceof CustomEvent ? event.detail : undefined)
       if (command.success) panel.run(command.data).catch(reportError)
     }

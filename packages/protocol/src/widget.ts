@@ -24,18 +24,21 @@ export type PanelProxy = ReturnType<typeof createPanelProxy>
 
 export function createPanelProxy() {
   let target: PanelDefinition | undefined
-  let kept: WidgetPanelCommand | undefined
+  const kept: WidgetPanelCommand[] = []
   const ready = Promise.withResolvers<void>()
+  async function runKept(controls: PanelDefinition): Promise<void> {
+    for (const command of kept) await controls[command]().catch(reportError)
+    kept.length = 0
+  }
   return {
     run: (command: WidgetPanelCommand): Promise<void> => {
       if (target) return target[command]()
-      kept = command
+      kept.push(command)
       return Promise.resolve()
     },
     setTarget: (controls: PanelDefinition) => {
       target = controls
-      if (kept) controls[kept]().catch(reportError)
-      kept = undefined
+      void runKept(controls)
       ready.resolve()
       return () => {
         if (target === controls) target = undefined

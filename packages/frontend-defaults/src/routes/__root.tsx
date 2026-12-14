@@ -220,7 +220,11 @@ function AppRoot() {
   })
 
   createEffect(() => {
-    const changed = new CustomEvent(CONNECTION_CHANGED_EVENT, {detail: {connected: app.connected()}, bubbles: true})
+    const changed = new CustomEvent(CONNECTION_CHANGED_EVENT, {
+      detail: {connected: app.connected()},
+      bubbles: true,
+      composed: true,
+    })
     hostEvents(app.platform.host).dispatchEvent(changed)
   })
 
@@ -401,6 +405,7 @@ function RootChrome(props: {
       new CustomEvent(PANEL_TOGGLED_EVENT, {
         detail: {open, connected: connected(), mascotRect: open ? null : mascotRect()},
         bubbles: true,
+        composed: true,
       }),
     )
   }
@@ -446,7 +451,7 @@ function RootChrome(props: {
   })
   const revealDock = (): boolean =>
     settings.surface === 'dock' &&
-    !events.dispatchEvent(new CustomEvent(DOCK_REVEAL_EVENT, {bubbles: true, cancelable: true}))
+    !events.dispatchEvent(new CustomEvent(DOCK_REVEAL_EVENT, {bubbles: true, composed: true, cancelable: true}))
   const panel: PanelDefinition = {
     open: () => {
       revealDock()
