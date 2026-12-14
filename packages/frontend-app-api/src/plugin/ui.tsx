@@ -56,7 +56,7 @@ import {ActionRow, Group, SettingsHeader} from './settings-layout'
 import {LoadingState} from './plugin-loader'
 import {useLayers} from '../lib/layers'
 
-const iconSize = {small: 'size-3.5', normal: 'size-4', large: 'size-5'}
+const loaderIndicatorSize = {small: 'size-3.5', normal: 'size-4', large: 'size-5'}
 
 const loaderSize: Record<'small' | 'normal' | 'large', LoaderSize> = {small: 'sm', normal: 'md', large: 'lg'}
 
@@ -125,14 +125,7 @@ const publicUi: Ui = {
       class={`${buttonVariant[props.variant ?? 'neutral'].class} ${props.class ?? ''}`}
       onClick={(event: MouseEvent) => props.onClick?.(event)}
     >
-      <Show
-        when={props.busy}
-        fallback={
-          <Show when={props.icon}>
-            {(icon) => <Icon name={icon()} size={props.size === 'small' ? 'small' : 'normal'} />}
-          </Show>
-        }
-      >
+      <Show when={props.busy} fallback={<Show when={props.icon}>{(icon) => <Icon name={icon()} />}</Show>}>
         <Busy />
       </Show>
       {props.children}
@@ -258,7 +251,7 @@ const publicUi: Ui = {
   ),
   Loader: (props) => (
     <Loader.Root size={loaderSize[props.size ?? 'normal']} bare class={props.class}>
-      <Loader.Indicator class={iconSize[props.size ?? 'normal']} />
+      <Loader.Indicator class={loaderIndicatorSize[props.size ?? 'normal']} />
     </Loader.Root>
   ),
   Dialog: (props) => {
@@ -372,7 +365,7 @@ const publicUi: Ui = {
         <Select.Trigger aria-label={props.label}>
           <Select.ValueText placeholder={props.options.length === 0 ? 'No options' : props.placeholder} />
           <Select.Indicator>
-            <Icon name="chevron-down" size="small" class={MUTED_ICON} />
+            <Icon name="chevron-down" class={MUTED_ICON} />
           </Select.Indicator>
         </Select.Trigger>
       </Select.Control>
@@ -383,7 +376,7 @@ const publicUi: Ui = {
               <Select.Item item={option}>
                 <Select.ItemText>{option.label}</Select.ItemText>
                 <Select.ItemIndicator>
-                  <Icon name="check" size="small" />
+                  <Icon name="check" />
                 </Select.ItemIndicator>
               </Select.Item>
             )}
@@ -568,7 +561,7 @@ function treeable(value: unknown): object | undefined {
 }
 
 function Icon(props: UiIconProps): JSX.Element {
-  return <KitIcon name={props.name} size={props.size} class={`shrink-0 ${props.class ?? ''}`} />
+  return <KitIcon name={props.name} class={`shrink-0 ${props.class ?? ''}`} />
 }
 
 function initials(name: string): string {
@@ -590,7 +583,7 @@ function OpenLayer(): JSX.Element {
 function Busy(): JSX.Element {
   return (
     <Loader.Root size="sm" bare>
-      <Loader.Indicator class={iconSize.small} />
+      <Loader.Indicator class={loaderIndicatorSize.small} />
     </Loader.Root>
   )
 }
@@ -608,7 +601,7 @@ function MenuItem(props: UiMenuItem) {
 
   return (
     <Menu.Item value={value} valueText={props.label} disabled={props.disabled} onSelect={() => props.onSelect()}>
-      <Show when={props.icon}>{(icon) => <Icon name={icon()} size="small" class={MUTED_ICON} />}</Show>
+      <Show when={props.icon}>{(icon) => <Icon name={icon()} class={MUTED_ICON} />}</Show>
       <span class="min-w-0 truncate">{props.label}</span>
       <Show when={props.keys?.length}>
         <Keys keys={props.keys ?? []} class="ms-auto" />
@@ -664,9 +657,9 @@ function MenuCheckbox(props: UiMenuCheckbox): JSX.Element {
 function SubTriggerBody(props: Pick<UiMenuSubProps, 'icon' | 'label'>): JSX.Element {
   return (
     <>
-      <Show when={props.icon}>{(icon) => <Icon name={icon()} size="small" class={MUTED_ICON} />}</Show>
+      <Show when={props.icon}>{(icon) => <Icon name={icon()} class={MUTED_ICON} />}</Show>
       <span class="min-w-0 truncate">{props.label}</span>
-      <Icon name="chevron-right" size="small" class={`ms-auto ${MUTED_ICON}`} />
+      <Icon name="chevron-right" class={`ms-auto ${MUTED_ICON}`} />
     </>
   )
 }
