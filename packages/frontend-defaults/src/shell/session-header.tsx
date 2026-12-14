@@ -30,7 +30,7 @@ import {PositionMenu} from './panel/position-menu.js'
 import type {PanelPlace} from './panel/place.js'
 import {TitleBar, useTitleBar} from './title-bar/title-bar.js'
 import {SiteCard} from './title-bar/site-card.js'
-import {useEngine} from '../app/engine-provider.js'
+import {useRpc} from '../app/engine-provider.js'
 
 const sessionRoute = getRouteApi('/panel/_authed/$sessionId')
 
@@ -187,7 +187,7 @@ function showPopOutLost(lostSession: () => string | undefined, popOut: ReturnTyp
 
 export function SessionHeader(props: {views: readonly StatusBarView[]}): JSX.Element {
   const params = sessionRoute.useParams()
-  const {utils} = useEngine()
+  const {utils} = useRpc()
   const router = useRouter()
   const canGoBack = useCanGoBack()
   const pane = usePane()

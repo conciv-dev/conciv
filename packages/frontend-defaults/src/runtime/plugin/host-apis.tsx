@@ -54,9 +54,8 @@ import {PHONE_MEDIA_QUERY} from '@internal/frontend-app-api/lib/media-query'
 import {quickSearchFor} from '../../lib/quick-search'
 import type {ComposerInputHandle} from '../../pane/composer-input-adapter'
 import {appendDraft, settleKeptSave, usePaneDrafts} from '../../pane/draft-storage'
-import {useEngine} from '../../app/engine-provider.js'
+import {useConnected, useEngine, usePluginClient, useRpc} from '../../app/engine-provider.js'
 import {usePlatform} from '../../app/platform.js'
-import {useConnected} from '../../app/login-provider.js'
 import {engineOlderThanWidget, engineVersionQueryOptions} from '../../shell/engine-notice'
 import {useNotices, useAnnounce, useAttention} from '../../shell/notice-context'
 import type {NoticeTone} from '../../shell/notices'
@@ -148,7 +147,9 @@ export function createHostApis() {
   const memory = new Map<string, ReturnType<Storage['memory']>>()
   const current = () => attached()
   const located = createLocatedWrites()
-  const {conciv: client, client: rpc, utils, engine: connectedEngine} = useEngine()
+  const {engine: connectedEngine} = useEngine()
+  const {client: rpc, utils} = useRpc()
+  const client = usePluginClient()
   const data = createServerData(utils)
   const unavailable = Conciv.make(
     createORPCClient<EngineClient>({call: () => Promise.reject(widgetPluginErrors.SERVER_UNAVAILABLE())}),
@@ -469,7 +470,7 @@ export function createPluginAttachment(apis: HostApis) {
   const log = useLog()
   const widgetLog = useContext(WidgetLogContext)
   const host = usePluginHost()
-  const {utils} = useEngine()
+  const {utils} = useRpc()
   const createDraftSession = useMutation(() => utils.sessions.create.mutationOptions())
   const paneDrafts = usePaneDrafts()
   const liveSessions = useLiveSessions()

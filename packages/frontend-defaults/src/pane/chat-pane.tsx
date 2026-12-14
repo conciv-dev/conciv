@@ -52,9 +52,8 @@ import {
   UiAgentOriginMetadataSchema,
 } from '@conciv/types/chat-message-types'
 import {composerDraftSink, paneAttachments, returnQueueToDraft} from './pane-attachments.js'
-import {useLiveSessions, useArrivedFromConnect} from '../app/context.js'
-import {useEngine} from '../app/engine-provider.js'
-import {useConnected} from '../app/login-provider.js'
+import {useLiveSessions} from '../app/context.js'
+import {useConnected, useEngine, useEngineReachability, useRpc} from '../app/engine-provider.js'
 import {usePlatform} from '../app/platform.js'
 import {useHarnesses, useSessionHarness} from '../data/harness-meta.js'
 import {usePanelComposerFocus} from '../app/panel-focus.js'
@@ -97,7 +96,6 @@ import {
 import {createToolRender} from './tool-registry-render.js'
 import {Contribution} from '@internal/frontend-app-api/plugin/render'
 import type {DeclaredToolGroup} from '../runtime/plugin/builtins.js'
-import {useEngineReachability} from '../app/reachability.js'
 import {StandingNotice} from '../shell/notices.js'
 import {Button, Empty} from '@conciv/ui-kit-system'
 import {CHAT_INSET_END} from './inset-classes.js'
@@ -112,12 +110,12 @@ const DEFAULT_HEADLINE = 'How can I help you today?'
 const STARTER = 'rounded-pill anim-rise'
 
 function EmptyState(props: {onStarter: (text: string) => void}): JSX.Element {
-  const arrivedFromConnect = useArrivedFromConnect()
+  const {servers, engine} = useEngine()
   const ownComposer = useOwnComposer()
   return (
     <Empty.Root>
       <Empty.Header>
-        <Empty.Title>{arrivedFromConnect() ? CONNECT_HEADLINE : DEFAULT_HEADLINE}</Empty.Title>
+        <Empty.Title>{servers && engine() !== undefined ? CONNECT_HEADLINE : DEFAULT_HEADLINE}</Empty.Title>
       </Empty.Header>
       <Empty.Content ref={(element) => ownComposer({element})} data-agent-confirm={SENDS_AS_YOU}>
         <div class="flex flex-col gap-2">
@@ -211,7 +209,7 @@ function DraftUnsavedNotice(props: {
   retry: () => void
   keptHere: (draft: DraftContent) => boolean
 }): JSX.Element {
-  const {utils} = useEngine()
+  const {utils} = useRpc()
   const reachability = useEngineReachability()
   const saves = useMutationState(() => ({
     filters: {
@@ -437,7 +435,7 @@ type OpenedChat = {chat: ChatSession; reopened: boolean}
 
 export function ChatPane(props: {sessionId: string; viewTab?: string}): JSX.Element {
   const pane = usePane()
-  const {utils} = useEngine()
+  const {utils} = useRpc()
   const session = useQuery(() => utils.sessions.get.queryOptions({input: {sessionId: props.sessionId}}))
   const deleted = () => session.isSuccess && session.data.hidden
   const opened = createMemo<OpenedChat | undefined>(
@@ -455,7 +453,7 @@ export function ChatPane(props: {sessionId: string; viewTab?: string}): JSX.Elem
 }
 
 function OpenedChatPane(props: {opened: OpenedChat; sessionId: string; viewTab?: string}): JSX.Element {
-  const {utils} = useEngine()
+  const {utils} = useRpc()
   const paneDrafts = usePaneDrafts()
   const announce = useAnnounce()
   const {reachability, notices} = useEngineNotices()
@@ -800,7 +798,7 @@ function ConversationLoading(props: {reopened: boolean; sessionId: string}): JSX
 }
 
 function useToolCatalog(): ToolCatalogView {
-  const {utils} = useEngine()
+  const {utils} = useRpc()
   const connected = useConnected()
   const registryCatalog = useQuery(() => ({...utils.registry.catalog.queryOptions(), enabled: connected()}))
   return {

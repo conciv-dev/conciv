@@ -3,7 +3,7 @@ import {useRouter} from '@tanstack/solid-router'
 import {useQuery, useQueryClient} from '@conciv/client'
 import {useAnnounce} from '../shell/notice-context.js'
 import {useLiveSessions, usePaneChat} from './context.js'
-import {useEngine} from './engine-provider.js'
+import {useRpc} from './engine-provider.js'
 import {PaneContext, createChatScrollSlot, makePendingAttachmentQueue, type PaneContextValue} from './pane-context.js'
 import {makeRefreshCoordinator} from '../pane/refresh-coordinator.js'
 import {useStartSession} from './start-session.js'
@@ -15,7 +15,7 @@ export function PaneProvider(props: {
   onReplaceSession?: (sessionId: string) => Promise<void> | void
   children: JSX.Element
 }): JSX.Element {
-  const {utils} = useEngine()
+  const {utils} = useRpc()
   const queryClient = useQueryClient()
   const announce = useAnnounce()
   const router = useRouter()

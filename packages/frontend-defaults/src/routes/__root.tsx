@@ -18,24 +18,21 @@ import {createEventListener, makeEventListener} from '@solid-primitives/event-li
 import {SYSTEM_MOVE} from '@internal/storage-history'
 import type {PanelDefinition} from '@conciv/protocol/widget'
 import {
-  CONNECTION_CHANGED_EVENT,
   DOCK_REVEAL_EVENT,
   PANEL_TOGGLED_EVENT,
-  type WidgetConnectionChangedDetail,
   type WidgetDockRevealDetail,
   type WidgetPanelToggledDetail,
 } from '@conciv/types/event-bus'
 import type {ConcivRouterContext} from '../router.js'
-import {usePlatform, type Platform} from '../app/platform.js'
+import {hostEvents, usePlatform} from '../app/platform.js'
 import {usePageHost} from '../app/page-host-provider.js'
 import {AppContext, useLiveSessions, useWarmSession, type AppContextValue} from '../app/context.js'
 import {useHostTheme, useLocalPersistence, usePreferences, useSettings} from '../app/preferences-provider.js'
 import {makeLiveSessions} from '../app/live-sessions.js'
-import {useEngine} from '../app/engine-provider.js'
-import {useConnected, useLogin} from '../app/login-provider.js'
-import {createWarmSession, newestSessionId} from '../app/warm-session.js'
+import {useConnected, useEngine, useRpc} from '../app/engine-provider.js'
+import {useLogin} from '../app/login-provider.js'
+import {createWarmSession} from '../app/warm-session.js'
 import {followCoreAttention} from '../app/attention-sources.js'
-import {EngineReachabilityContext, makeEngineReachability} from '../app/reachability.js'
 import {LayersContext, makeLayerStack, useLayers} from '@internal/frontend-app-api/lib/layers'
 import {ShellFab} from '../shell/fab.js'
 import {engineLock} from '../app/reachability.js'
@@ -59,16 +56,11 @@ import {PanelChromeContext} from '../app/panel-chrome.js'
 import {DialogProvider} from '@internal/frontend-app-api/plugin/dialog-stack'
 import {PluginAttachment, PluginRoot} from '../runtime/plugin/root.js'
 import {withShellBuiltins} from '../runtime/plugin/builtins.js'
-import type {ServerBinding} from '@internal/frontend-app-api/plugin/servers'
 import {PluginOverlay, PluginPanelKeys} from '../shell/plugin-surfaces.js'
 import '../styles.css'
 import 'virtual:uno.css'
 
 type MoveState = typeof SYSTEM_MOVE | undefined
-
-function hostEvents(host: Platform['host']): EventTarget {
-  return host.kind === 'element' ? host.el : window
-}
 
 function setShutter(router: AnyRouter, open: boolean, state?: MoveState): Promise<void> {
   const value: true | undefined = open ? true : undefined
@@ -118,9 +110,9 @@ function AppRoot() {
   const pipParams = getRouteApi('/pip/$sessionId').useParams({shouldThrow: false})
   const quickSearch = getRouteApi('/quick').useSearch({shouldThrow: false})
   const notices = useNotices()
-  const {client: rpc, utils, session, engine, servers, bind} = useEngine()
+  const {engine, servers, session} = useEngine()
+  const {client: rpc, utils} = useRpc()
   const connection = () => engine()?.connection
-  const connected = useConnected()
   const platform = usePlatform()
   const rootNode = usePageHost().root
   const timings = platform.timings ?? {}
@@ -128,14 +120,6 @@ function AppRoot() {
   const announce = useAnnounce()
 
   const layers = makeLayerStack()
-
-  const [arrivedFromConnect, setArrivedFromConnect] = createSignal(false)
-  const connectBind = async (server: ServerBinding): Promise<string> => {
-    if (servers && engine()?.apiBase !== server.apiBase) bind(server.apiBase, server.token)
-    const sessionId = await newestSessionId(queryClient, utils)
-    setArrivedFromConnect(true)
-    return sessionId
-  }
 
   const sessionFromRoute = (): string | null => {
     const panel = panelParams()
@@ -146,7 +130,7 @@ function AppRoot() {
     if (!quick) return null
     return quick.panes[Math.min(quick.focus, quick.panes.length - 1)] ?? null
   }
-  const warm = createWarmSession(utils, connected)
+  const warm = createWarmSession(utils, useConnected())
   const activeSession = createMemo<string | null>(
     (previous) => sessionFromRoute() ?? previous ?? warm.sessionId() ?? null,
     null,
@@ -166,40 +150,25 @@ function AppRoot() {
     liveSessions,
     warmSession: warm,
     activeSession,
-    arrivedFromConnect,
-    connectBind,
   }
-
-  createEffect(() => {
-    const changed = new CustomEvent(CONNECTION_CHANGED_EVENT, {
-      detail: {widget: platform.id, connected: connected()} satisfies WidgetConnectionChangedDetail,
-      bubbles: true,
-      composed: true,
-    })
-    hostEvents(platform.host).dispatchEvent(changed)
-  })
-
-  const reachability = makeEngineReachability(connection, timings.engine)
 
   return (
     <EnvironmentProvider value={() => rootNode}>
       <AppContext.Provider value={value}>
         <LayersContext.Provider value={layers}>
-          <EngineReachabilityContext.Provider value={reachability}>
-            <DialogProvider>
-              <PluginRoot
-                composed={platform.plugins ?? []}
-                builtins={withShellBuiltins(platform.builtins)}
-                servers={servers}
-              >
-                <PluginAttachment>
-                  <PluginPanelKeys />
-                  <RootChrome activeSession={activeSession} />
-                  <PluginOverlay />
-                </PluginAttachment>
-              </PluginRoot>
-            </DialogProvider>
-          </EngineReachabilityContext.Provider>
+          <DialogProvider>
+            <PluginRoot
+              composed={platform.plugins ?? []}
+              builtins={withShellBuiltins(platform.builtins)}
+              servers={servers}
+            >
+              <PluginAttachment>
+                <PluginPanelKeys />
+                <RootChrome activeSession={activeSession} />
+                <PluginOverlay />
+              </PluginAttachment>
+            </PluginRoot>
+          </DialogProvider>
         </LayersContext.Provider>
       </AppContext.Provider>
     </EnvironmentProvider>
@@ -564,11 +533,11 @@ function createLoginLocked(): () => boolean {
 }
 
 function createKeptPlace(seed: Place) {
-  return createPlaceStores({rpc: useEngine().client, local: useLocalPersistence(), seed})
+  return createPlaceStores({rpc: useRpc().client, local: useLocalPersistence(), seed})
 }
 
 function createStoredRunning(activeSession: () => string | null, connected: () => boolean): () => boolean {
-  const {utils} = useEngine()
+  const {utils} = useRpc()
   const activeRow = useQuery(() => {
     const sessionId = activeSession()
     return {

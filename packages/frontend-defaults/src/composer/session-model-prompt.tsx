@@ -7,7 +7,7 @@ import {useSessionModels} from '../data/harness-meta.js'
 import {useNotices, useAnnounce} from '../shell/notice-context.js'
 import {rpcErrorCode, SESSION_NOT_FOUND_MESSAGE} from '../shell/rpc-error-message.js'
 import type {HarnessMenuEntry} from '@conciv/types/chat-types'
-import {useEngine} from '../app/engine-provider.js'
+import {useRpc} from '../app/engine-provider.js'
 
 type SessionModelPromptProps = {
   sessionId: string
@@ -49,7 +49,7 @@ function pendingOr<Variables, Value>(
 }
 
 function useSessionChoices(sessionId: () => string, harnesses: () => readonly HarnessMenuEntry[]) {
-  const {utils} = useEngine()
+  const {utils} = useRpc()
   const notices = useNotices()
   const pane = usePane()
   const setModel = useMutation(() => utils.sessions.model.mutationOptions())
@@ -76,7 +76,7 @@ function useSessionChoices(sessionId: () => string, harnesses: () => readonly Ha
 }
 
 function SessionModelSelector(props: SessionModelPromptProps): JSX.Element {
-  const {utils} = useEngine()
+  const {utils} = useRpc()
   const announce = useAnnounce()
   const layers = useLayers()
   const pane = usePane()

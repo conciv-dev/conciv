@@ -3,6 +3,8 @@ import {createMemo} from 'solid-js'
 
 export type WarmSession = {
   sessionId: () => string | undefined
+  error: () => Error | null
+  retry: () => void
 }
 
 function newestListQuery(utils: QueryUtils) {
@@ -22,7 +24,11 @@ export function createWarmSession(utils: QueryUtils, connected: () => boolean): 
     ...newestResolveQuery(utils, warmInput()?.id),
     enabled: connected() && warmInput() !== undefined,
   }))
-  return {sessionId: () => (connected() && resolved.isSuccess ? resolved.data.sessionId : undefined)}
+  return {
+    sessionId: () => (connected() && resolved.isSuccess ? resolved.data.sessionId : undefined),
+    error: () => newest.error ?? resolved.error,
+    retry: () => void (newest.isError ? newest.refetch() : resolved.refetch()),
+  }
 }
 
 export async function newestSessionId(queryClient: QueryClient, utils: QueryUtils): Promise<string> {

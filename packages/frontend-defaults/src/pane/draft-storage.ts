@@ -44,7 +44,7 @@ type PaneDrafts = Drafts & {
 export function usePaneDrafts(): PaneDrafts {
   return {
     ...useDrafts(),
-    lockedOut: useEngine().locked,
+    lockedOut: useEngine().connection.locked,
     sessionDeleted: useSessions().deleted,
     log: useLog(),
   }

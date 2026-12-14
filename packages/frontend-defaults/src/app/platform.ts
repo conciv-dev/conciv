@@ -10,6 +10,10 @@ import type {BuiltinPlugins} from '../runtime/plugin/builtins.js'
 import type {DraftStore} from '../runtime/persistence/drafts.js'
 import {createSimpleContext} from './simple-context.js'
 
+export function hostEvents(host: Platform['host']): EventTarget {
+  return host.kind === 'element' ? host.el : window
+}
+
 export type ConcivTimings = {
   engine?: Partial<EngineConnectionTimings>
   queryRetryDelayMs?: number

@@ -8,10 +8,8 @@ import {
 } from '@conciv/client'
 import type {ConnectedEngine} from './platform.js'
 
-export type PlatformEngine = ({readonly kind: 'bound'} & ConnectedEngine) | {readonly kind: 'servers'}
-
 type BrowserEngine = {
-  readonly engine: Accessor<PlatformEngine>
+  readonly engine: Accessor<ConnectedEngine | undefined>
   readonly connect: (apiBase: string, token: string | undefined) => void
   readonly dispose: () => void
 }
@@ -26,15 +24,15 @@ function enteredApiBase(apiBase: string): string {
 
 export function createBrowserEngine(options: BrowserEngineOptions): BrowserEngine {
   const held: {connection: BrowserEngineConnection | undefined} = {connection: undefined}
-  const open = (apiBase: string, token: string | undefined): PlatformEngine => {
+  const open = (apiBase: string, token: string | undefined): ConnectedEngine => {
     held.connection?.dispose()
     const tokenSource = token === undefined ? options.tokenSource : undefined
     const connection = makeBrowserEngineConnection(apiBase, {token, tokenSource, timings: options.timings})
     held.connection = connection
-    return {kind: 'bound', apiBase, connection}
+    return {apiBase, connection}
   }
-  const current: {engine: PlatformEngine} = {
-    engine: options.apiBase === undefined ? {kind: 'servers'} : open(enteredApiBase(options.apiBase), undefined),
+  const current: {engine: ConnectedEngine | undefined} = {
+    engine: options.apiBase === undefined ? undefined : open(enteredApiBase(options.apiBase), undefined),
   }
   const [changes, setChanges] = createStore({count: 0})
   return {

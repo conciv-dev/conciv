@@ -21,7 +21,7 @@ import type {IconName} from '@conciv/frontend-plugin-api'
 import {Icon} from '@conciv/ui-kit-chat'
 import {Route as SettingsRoute} from './panel._authed.$sessionId.settings'
 import {CHAT_INSET_END} from '../pane/inset-classes.js'
-import {useEngine} from '../app/engine-provider.js'
+import {useRpc} from '../app/engine-provider.js'
 
 const PAGE = 'flex flex-1 flex-col min-h-0'
 const SCOPE = 'min-h-11 px-1.5'
@@ -88,7 +88,7 @@ function SettingsLayout(): JSX.Element {
         return {id: section.path, ...face, link, selected}
       }),
   )
-  const {utils} = useEngine()
+  const {utils} = useRpc()
   const queryClient = useQueryClient()
   usePluginListChange(() => void queryClient.invalidateQueries({queryKey: utils.plugin.list.key()}))
   const settingsPages = createSettingsPages()

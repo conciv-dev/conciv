@@ -1,12 +1,12 @@
 import {createMemo, type Accessor} from 'solid-js'
 import {useQuery} from '@conciv/client'
 import type {ChatModels} from '@conciv/types/chat-types'
-import {useEngine} from '../app/engine-provider.js'
+import {useRpc} from '../app/engine-provider.js'
 
 type HarnessMeta = ChatModels['harness']
 
 export function useSessionModels(sessionId: Accessor<string>) {
-  const {utils} = useEngine()
+  const {utils} = useRpc()
   return useQuery(() => utils.meta.models.queryOptions({input: {sessionId: sessionId()}}))
 }
 
@@ -22,7 +22,7 @@ type Harnesses = {
 }
 
 export function useHarnesses(): Harnesses {
-  const {utils} = useEngine()
+  const {utils} = useRpc()
   const harnesses = useQuery(() => utils.meta.harnesses.liveOptions())
   const list = () => (harnesses.isSuccess ? harnesses.data.harnesses : [])
   return {

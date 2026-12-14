@@ -1,11 +1,11 @@
 import {useLog} from '@conciv/frontend-plugin-api/host'
 import {consumeMagicLinkCode} from '@conciv/client/magic-link'
 import {createMemo, from, onCleanup, untrack} from 'solid-js'
-import {mutationOptions, QueryMutationObserver, useQueryClient, type TrustStatus} from '@conciv/client'
+import {mutationOptions, QueryMutationObserver, useQueryClient} from '@conciv/client'
 import {redirect, type ParsedLocation} from '@tanstack/solid-router'
 import {SYSTEM_MOVE} from '@internal/storage-history'
 import type {ConcivRouterContext} from '../router.js'
-import {useEngine} from './engine-provider.js'
+import {useEngine, useRpc} from './engine-provider.js'
 import {usePlatform} from './platform.js'
 import {engineLock} from './reachability.js'
 import {createSimpleContext} from './simple-context.js'
@@ -13,7 +13,11 @@ import {createSimpleContext} from './simple-context.js'
 const loginContext = createSimpleContext({
   name: 'Login',
   init: () => {
-    const {engine, utils} = useEngine()
+    const {
+      engine,
+      connection: {status},
+    } = useEngine()
+    const {utils} = useRpc()
     const first = untrack(engine)
     if (first === undefined) return {login: undefined}
     const log = useLog()
@@ -43,7 +47,6 @@ const loginContext = createSimpleContext({
     const observer = new QueryMutationObserver(useQueryClient(), exchange)
     onCleanup(() => observer.reset())
     const result = from((set) => observer.subscribe(set), observer.getCurrentResult())
-    const status = from<TrustStatus>((set) => trust.subscribe((next) => set(next)), trust.status())
     const spent = createMemo((was: boolean) => was || status() === 'trusted', false)
     const boot = async (): Promise<void> => {
       if ((await trust.requestTrust({storedOnly: true})) || trust.status() === 'unreachable') return
@@ -70,15 +73,6 @@ export function useLogin() {
 }
 
 export type Login = NonNullable<ReturnType<typeof useLogin>>
-
-export function useConnected(): () => boolean {
-  const {engine} = useEngine()
-  const login = useLogin()
-  return () => {
-    if (login === undefined) return engine() !== undefined
-    return login.status() === 'trusted' || login.status() === 'unreachable'
-  }
-}
 
 type GuardInput = {context: ConcivRouterContext; location: ParsedLocation; cause: 'preload' | 'enter' | 'stay'}
 
