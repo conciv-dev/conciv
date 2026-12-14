@@ -31,6 +31,7 @@ export type Platform = {
   navigation: 'browser' | 'stored' | {history: RouterHistory}
   host:
     | {readonly kind: 'element'; readonly el: HTMLElement; readonly surface: ConcivSurface}
+    | {readonly kind: 'shadow'; readonly root: ShadowRoot}
     | {readonly kind: 'document'}
   settings?: ConcivSettingsInit
   plugins?: readonly ComposedPlugin[]

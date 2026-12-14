@@ -7,7 +7,7 @@ import {CHAT_FONTS} from '@conciv/ui-kit-chat/theme/fonts'
 import {registerFonts, registerWind4Properties} from '../lib/shadow.js'
 import {widgetSheet} from '../lib/widget-styles.js'
 import {WIDGET_LAYER} from '../lib/widget-layer.js'
-import {usePlatform} from './platform.js'
+import {usePlatform, type Platform} from './platform.js'
 
 const PageHostContext = createContext<{readonly root: ShadowRoot | Document}>()
 
@@ -70,30 +70,38 @@ function registerSelectionContainment(): void {
   document.head.appendChild(style)
 }
 
-export function PageHostProvider(props: ParentProps): JSX.Element {
-  const host = usePlatform().host
-  if (host.kind === 'document') {
-    registerFonts(CHAT_FONTS)
-    return <PageHostContext.Provider value={{root: document}}>{props.children}</PageHostContext.Provider>
-  }
+function removePageTagsOnceNoWidgetIsLeft(): void {
+  if (document.querySelector('[data-conciv-root]')) return
+  for (const tag of PAGE_TAGS) document.querySelector(`style[${tag}]`)?.remove()
+}
+
+function openHostElement(host: Extract<Platform['host'], {kind: 'element'}>): ShadowRoot {
   const element = document.createElement('div')
   element.setAttribute('data-conciv-root', '')
   host.el.appendChild(element)
   placeHost(element, host.surface)
   const root = element.attachShadow({mode: 'open'})
-  root.adoptedStyleSheets = [widgetSheet()]
   keepEditableKeysOffTheHostPage(root)
   keepSelectionInsideTheWidget(element, root)
   registerSelectionContainment()
-  registerFonts(CHAT_FONTS)
-  registerWind4Properties()
-  insert(root, () => <PageHostContext.Provider value={{root}}>{props.children}</PageHostContext.Provider>)
   onCleanup(() => {
     element.remove()
     document.documentElement.removeAttribute(SELECTING_ATTRIBUTE)
-    if (document.querySelector('[data-conciv-root]')) return
-    for (const tag of PAGE_TAGS) document.querySelector(`style[${tag}]`)?.remove()
   })
+  return root
+}
+
+export function PageHostProvider(props: ParentProps): JSX.Element {
+  const host = usePlatform().host
+  registerFonts(CHAT_FONTS)
+  if (host.kind === 'document') {
+    return <PageHostContext.Provider value={{root: document}}>{props.children}</PageHostContext.Provider>
+  }
+  onCleanup(removePageTagsOnceNoWidgetIsLeft)
+  const root = host.kind === 'shadow' ? host.root : openHostElement(host)
+  root.adoptedStyleSheets = [widgetSheet()]
+  registerWind4Properties()
+  insert(root, () => <PageHostContext.Provider value={{root}}>{props.children}</PageHostContext.Provider>)
   return undefined
 }
 
