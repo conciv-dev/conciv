@@ -1,4 +1,4 @@
-import {createMemo, onCleanup, untrack, type Accessor} from 'solid-js'
+import {createEffect, createMemo, from, onCleanup, untrack, type Accessor} from 'solid-js'
 import {
   Conciv,
   makeEngineRpcClient,
@@ -10,12 +10,14 @@ import {
   type EngineTrust,
   type ConcivClient,
   type QueryUtils,
+  type TrustStatus,
 } from '@conciv/client'
+import {CONNECTION_CHANGED_EVENT, type WidgetConnectionChangedDetail} from '@conciv/types/event-bus'
 import {widgetErrors} from '@conciv/errors'
 import {createBrowserEngine, type PlatformEngine} from './browser-engine.js'
-import {engineLock} from './reachability.js'
+import {engineLock, makeEngineReachability, type EngineReachability} from './reachability.js'
 import {createSimpleContext} from './simple-context.js'
-import {usePlatform, type ConcivTimings, type ConnectedEngine, type EngineSource} from './platform.js'
+import {hostEvents, usePlatform, type ConcivTimings, type ConnectedEngine, type EngineSource} from './platform.js'
 
 type EngineContext = {
   readonly engine: Accessor<ConnectedEngine | undefined>
@@ -27,6 +29,8 @@ type EngineContext = {
   readonly session: {read: () => string | null}
   readonly trust: Accessor<EngineTrust | undefined>
   readonly locked: () => boolean
+  readonly reachability: EngineReachability
+  readonly connected: () => boolean
 }
 
 function holdEngine(connection: EngineConnection | undefined): EngineTrust | undefined {
@@ -76,7 +80,7 @@ function openEngine(
   return {engine: browser.engine, connect: browser.connect}
 }
 
-export const {use: useEngine, provider: EngineProvider} = createSimpleContext({
+const engineContext = createSimpleContext({
   name: 'Engine',
   gate: false,
   init: (): EngineContext => {
@@ -103,6 +107,30 @@ export const {use: useEngine, provider: EngineProvider} = createSimpleContext({
     }
     const utils = makeQueryUtils(client)
     const conciv = Conciv.make(client, {server: () => engine()?.apiBase ?? ''})
-    return {engine, servers: firstEngine === undefined, bind, client, utils, conciv, session, trust, locked}
+    const status = createMemo(() => {
+      const current = trust()
+      return current === undefined
+        ? undefined
+        : from<TrustStatus>((set) => current.subscribe((next) => set(next)), current.status())
+    })
+    const servers = firstEngine === undefined
+    const connected = (): boolean => {
+      if (servers) return engine() !== undefined
+      const current = status()?.()
+      return current === 'trusted' || current === 'unreachable'
+    }
+    createEffect(() => {
+      const detail: WidgetConnectionChangedDetail = {widget: platform.id, connected: connected()}
+      hostEvents(platform.host).dispatchEvent(
+        new CustomEvent(CONNECTION_CHANGED_EVENT, {detail, bubbles: true, composed: true}),
+      )
+    })
+    const reachability = makeEngineReachability(() => status()?.(), platform.timings?.engine)
+    return {engine, servers, bind, client, utils, conciv, session, trust, locked, reachability, connected}
   },
 })
+
+export const EngineProvider = engineContext.provider
+export const useEngine = engineContext.use
+export const useEngineReachability = () => engineContext.use().reachability
+export const useConnected = () => engineContext.use().connected

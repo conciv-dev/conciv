@@ -1,7 +1,6 @@
-import {createContext, createMemo, from, useContext, type Accessor} from 'solid-js'
+import {createMemo, type Accessor} from 'solid-js'
 import {engineOnline, sustainedEngineOffline} from '@conciv/client'
-import type {EngineConnection, EngineConnectionTimings, TrustStatus} from '@conciv/client'
-import {widgetErrors} from '@conciv/errors'
+import type {EngineConnectionTimings, TrustStatus} from '@conciv/client'
 
 export type EngineLock = 'logged-out' | 'revoked' | null
 
@@ -17,28 +16,13 @@ export type EngineReachability = {
   locked: Accessor<EngineLock>
 }
 
-export const EngineReachabilityContext = createContext<EngineReachability>()
-
 export function makeEngineReachability(
-  connection: Accessor<EngineConnection | undefined>,
+  status: Accessor<TrustStatus | undefined>,
   timings?: Partial<EngineConnectionTimings>,
 ): EngineReachability {
-  const status = createMemo(() => {
-    const current = connection()
-    return current === undefined
-      ? undefined
-      : from<TrustStatus>((set) => current.trust.subscribe((next) => set(next)), current.trust.status())
-  })
   const locked = createMemo(() => {
-    const read = status()
-    return read === undefined ? null : engineLock(read())
+    const current = status()
+    return current === undefined ? null : engineLock(current)
   })
   return {online: engineOnline(), sustainedOffline: sustainedEngineOffline(timings?.offlineGraceMs), locked}
-}
-
-export function useEngineReachability(): EngineReachability {
-  const value = useContext(EngineReachabilityContext)
-  if (!value)
-    throw widgetErrors.OUTSIDE_PROVIDER({hook: 'useEngineReachability', provider: 'EngineReachabilityContext.Provider'})
-  return value
 }

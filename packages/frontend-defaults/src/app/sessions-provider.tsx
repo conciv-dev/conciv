@@ -2,7 +2,8 @@ import {useLog} from '@conciv/frontend-plugin-api/host'
 import {useQueryClient, type EngineClient} from '@conciv/client'
 import {followEngineSessions} from '../data/forget-deleted-sessions.js'
 import {useDrafts} from './drafts-provider.js'
-import {useEngine} from './engine-provider.js'
+import {useConnected, useEngine} from './engine-provider.js'
+import {createWarmSession, type WarmSession} from './warm-session.js'
 import {createSimpleContext} from './simple-context.js'
 
 type SessionInput = {sessionId: string}
@@ -12,9 +13,10 @@ type CreatedSession = Awaited<ReturnType<EngineClient['sessions']['create']>>
 export type Sessions = {
   readonly refresh: (sessionId?: string) => Promise<void>
   readonly deleted: (sessionId: string) => boolean
+  readonly warm: WarmSession
 }
 
-export const {use: useSessions, provider: SessionsProvider} = createSimpleContext({
+const sessionsContext = createSimpleContext({
   name: 'Sessions',
   gate: false,
   init: (): Sessions => {
@@ -73,6 +75,11 @@ export const {use: useSessions, provider: SessionsProvider} = createSimpleContex
     return {
       refresh,
       deleted: (sessionId) => queryClient.getQueryData(sessionKey(sessionId))?.hidden === true,
+      warm: createWarmSession(utils, useConnected()),
     }
   },
 })
+
+export const SessionsProvider = sessionsContext.provider
+export const useSessions = sessionsContext.use
+export const useWarmSession = () => sessionsContext.use().warm

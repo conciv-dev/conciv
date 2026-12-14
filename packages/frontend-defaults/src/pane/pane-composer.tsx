@@ -14,7 +14,7 @@ import {
 } from '@conciv/ui-kit-chat'
 import {Tooltip} from '@conciv/ui-kit-system'
 import type {WebStorage} from '@internal/storage-history'
-import {useEngineReachability} from '../app/reachability.js'
+import {useEngineReachability} from '../app/engine-provider.js'
 import {
   ComposerInputAdapter,
   type ComposerInputHandle,

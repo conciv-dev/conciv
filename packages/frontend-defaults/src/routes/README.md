@@ -58,7 +58,7 @@ A route file holds the route's config (search, `beforeLoad`, loader, `onEnter`).
 - `__root.tsx:RootChrome`: registers quick-terminal hotkeys (`createHotkey` per `settings.quickTerminal.hotkeys`), `window` `resize` and capture `keydown` (Escape) listeners, and navigates with `setShutter`
 - `quick.tsx`: `Mod+D` adds a pane; `window` `pointermove`/`pointerup` listeners during resize; navigation to `/pip/$sessionId`
 - `pip.$sessionId.tsx:PipSession`: opens a popup through `openPipWindow`
-- `panel.connect.tsx:ConnectRoute`: `binding.bind(apiBase)` mutation, then navigation to the session
+- `panel.connect.tsx:ConnectRoute`: a mutation that calls `useEngine().bind(apiBase, token)` in servers mode when the bound engine has another `apiBase`, then, once it succeeded, navigation to `useWarmSession().sessionId()` as soon as the warm session has one
 
 ## Verification
 

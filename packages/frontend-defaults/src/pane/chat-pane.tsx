@@ -52,9 +52,8 @@ import {
   UiAgentOriginMetadataSchema,
 } from '@conciv/types/chat-message-types'
 import {composerDraftSink, paneAttachments, returnQueueToDraft} from './pane-attachments.js'
-import {useLiveSessions, useArrivedFromConnect} from '../app/context.js'
-import {useEngine} from '../app/engine-provider.js'
-import {useConnected} from '../app/login-provider.js'
+import {useLiveSessions} from '../app/context.js'
+import {useEngine, useConnected, useEngineReachability} from '../app/engine-provider.js'
 import {usePlatform} from '../app/platform.js'
 import {useHarnesses, useSessionHarness} from '../data/harness-meta.js'
 import {usePanelComposerFocus} from '../app/panel-focus.js'
@@ -97,7 +96,6 @@ import {
 import {createToolRender} from './tool-registry-render.js'
 import {Contribution} from '@internal/frontend-app-api/plugin/render'
 import type {DeclaredToolGroup} from '../runtime/plugin/builtins.js'
-import {useEngineReachability} from '../app/reachability.js'
 import {StandingNotice} from '../shell/notices.js'
 import {Button, Empty} from '@conciv/ui-kit-system'
 import {CHAT_INSET_END} from './inset-classes.js'
@@ -112,12 +110,12 @@ const DEFAULT_HEADLINE = 'How can I help you today?'
 const STARTER = 'rounded-pill anim-rise'
 
 function EmptyState(props: {onStarter: (text: string) => void}): JSX.Element {
-  const arrivedFromConnect = useArrivedFromConnect()
+  const {servers, engine} = useEngine()
   const ownComposer = useOwnComposer()
   return (
     <Empty.Root>
       <Empty.Header>
-        <Empty.Title>{arrivedFromConnect() ? CONNECT_HEADLINE : DEFAULT_HEADLINE}</Empty.Title>
+        <Empty.Title>{servers && engine() !== undefined ? CONNECT_HEADLINE : DEFAULT_HEADLINE}</Empty.Title>
       </Empty.Header>
       <Empty.Content ref={(element) => ownComposer({element})} data-agent-confirm={SENDS_AS_YOU}>
         <div class="flex flex-col gap-2">

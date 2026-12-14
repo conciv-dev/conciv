@@ -71,15 +71,6 @@ export function useLogin() {
 
 export type Login = NonNullable<ReturnType<typeof useLogin>>
 
-export function useConnected(): () => boolean {
-  const {engine} = useEngine()
-  const login = useLogin()
-  return () => {
-    if (login === undefined) return engine() !== undefined
-    return login.status() === 'trusted' || login.status() === 'unreachable'
-  }
-}
-
 type GuardInput = {context: ConcivRouterContext; location: ParsedLocation; cause: 'preload' | 'enter' | 'stay'}
 
 export async function ensureLoggedIn({context, location, cause}: GuardInput): Promise<void> {

@@ -4,12 +4,11 @@ import {useQuery} from '@conciv/client'
 import {widgetErrors} from '@conciv/errors'
 import type {TitlebarItem} from '@conciv/frontend-plugin-api'
 import {usePreferences} from '../app/preferences-provider.js'
-import {useEngineReachability} from '../app/reachability.js'
 import {useSettingsReturnView} from '../lib/view-link.js'
 import {lockedMessage} from './engine-lock-messages.js'
 import {ENGINE_OUTDATED_MESSAGE, engineOlderThanWidget, engineVersionQueryOptions} from './engine-notice.js'
-import {useEngine} from '../app/engine-provider.js'
-import {useConnected, useLogin} from '../app/login-provider.js'
+import {useEngine, useConnected, useEngineReachability} from '../app/engine-provider.js'
+import {useLogin} from '../app/login-provider.js'
 
 const sessionRoute = getRouteApi('/panel/_authed/$sessionId')
 

@@ -23,7 +23,6 @@ import {
   TruncatedText,
   prefersReducedMotion,
 } from '@conciv/ui-kit-system'
-import {useEngineReachability} from '../app/reachability.js'
 import {SKIN_ATTRIBUTE} from '../lib/color-scheme.js'
 import {useAnnounce} from './notice-context.js'
 import {useHarnesses} from '../data/harness-meta.js'
@@ -37,7 +36,7 @@ import {StatusGroup} from './status-group.js'
 import {TitleBar, useTitleBar} from './title-bar/title-bar.js'
 import {SiteCard} from './title-bar/site-card.js'
 import {POWER1_OUT, POWER3_IN_OUT, POWER3_OUT} from '../lib/easing.js'
-import {useEngine} from '../app/engine-provider.js'
+import {useEngine, useEngineReachability} from '../app/engine-provider.js'
 
 const ROOT = 'flex flex-1 min-w-0 h-full'
 const ADDRESS_FRAME = 'relative flex flex-1 items-center gap-1 min-w-0 h-full ps-1 pe-1.5 rounded-xl trans-chip'
