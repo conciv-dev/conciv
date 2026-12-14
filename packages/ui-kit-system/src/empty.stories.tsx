@@ -47,7 +47,7 @@ export const DefaultMedia: Story = {
       <Empty.Root>
         <Empty.Header>
           <Empty.Media variant="default">
-            <Inbox class="color-faint size-12" />
+            <Inbox class="color-faint leading-none size-12" />
           </Empty.Media>
           <Empty.Title>Your inbox is empty</Empty.Title>
           <Empty.Description>Comments the agent leaves on the page land here.</Empty.Description>

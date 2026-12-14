@@ -68,7 +68,7 @@ export const Scheme: Story = {
             {(option) => (
               <SegmentGroup.Item value={option.value}>
                 <SegmentGroup.ItemText>
-                  <option.icon size={14} aria-hidden="true" />
+                  <option.icon aria-hidden="true" />
                   {option.label}
                 </SegmentGroup.ItemText>
                 <SegmentGroup.ItemHiddenInput />
@@ -162,7 +162,7 @@ function Segments(props: {
               <Show when={option.icon}>
                 {(icon) => {
                   const Icon = icon()
-                  return <Icon class="size-3.5" aria-hidden="true" />
+                  return <Icon class="icon-lg" aria-hidden="true" />
                 }}
               </Show>
               {option.label}

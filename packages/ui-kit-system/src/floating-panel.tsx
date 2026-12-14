@@ -18,10 +18,10 @@ const CONTENT =
   'flex [&[hidden]]:hidden flex-col w-full bg-base color-base rounded-xl border border-base shadow-lg outline-none data-[topmost]:z-floating data-[behind]:opacity-40 data-[dragging]:cursor-grabbing'
 const HEADER =
   'flex items-center justify-between py-2 px-4 bg-hover border-b border-base rounded-t-xl cursor-grab active:cursor-grabbing'
-const TITLE = 'flex items-center gap-2 text-sm font-medium color-base svg:size-4 svg:color-faint'
+const TITLE = 'flex items-center gap-2 text-sm font-medium color-base svg:color-faint'
 const CONTROL = 'flex items-center gap-1'
 const CONTROL_BUTTON =
-  'inline-flex [&[hidden]]:hidden items-center justify-center size-6 p-0 color-base rounded-sm border border-base bg-base cursor-pointer hover:bg-hover svg:size-3.5'
+  'inline-flex [&[hidden]]:hidden items-center justify-center size-6 p-0 color-base rounded-sm border border-base bg-base cursor-pointer hover:bg-hover'
 const BODY = 'flex [&[hidden]]:hidden flex-col flex-auto gap-4 p-4 overflow-auto text-sm color-base'
 const RESIZE_TRIGGER =
   'z-raised data-[axis=n]:h-2 data-[axis=s]:h-2 data-[axis=e]:w-2 data-[axis=w]:w-2 data-[axis=ne]:size-3.5 data-[axis=nw]:size-3.5 data-[axis=se]:size-3.5 data-[axis=sw]:size-3.5'

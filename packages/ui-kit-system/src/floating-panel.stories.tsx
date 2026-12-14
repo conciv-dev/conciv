@@ -27,7 +27,7 @@ function Panel(props: {children?: JSX.Element}) {
           <FloatingPanel.DragTrigger>
             <FloatingPanel.Header>
               <FloatingPanel.Title>
-                <GripVertical aria-hidden="true" />
+                <GripVertical class="icon-lg" aria-hidden="true" />
                 Floating Panel
               </FloatingPanel.Title>
               <FloatingPanel.Control>

@@ -40,7 +40,7 @@ function Demo() {
         maxPreviewItems={5}
         groupArraysAfterLength={20}
         class={SHELL}
-        arrow={<ChevronRight size={12} aria-hidden="true" />}
+        arrow={<ChevronRight aria-hidden="true" />}
       />
     </div>
   )

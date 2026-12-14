@@ -185,7 +185,7 @@ export function HotkeyRecorder(props: HotkeyRecorderProps): JSX.Element {
           <Show when={warning()}>
             {(message) => (
               <p class={WARNING} role="status">
-                <TriangleAlert class="icon-line shrink-0" aria-hidden="true" />
+                <TriangleAlert class="shrink-0" aria-hidden="true" />
                 <span>{message()}</span>
               </p>
             )}

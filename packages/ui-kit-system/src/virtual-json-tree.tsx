@@ -26,7 +26,7 @@ const INDICATOR =
   '[&_[data-part=branch-indicator]]:inline-flex [&_[data-part=branch-indicator]]:items-center [&_[data-part=branch-indicator]]:justify-center [&_[data-part=branch-indicator]]:shrink-0 [&_[data-part=branch-indicator]]:[transition:rotate_150ms_var(--ease-out)] [&_[data-part=branch-indicator][data-state=open]]:rotate-90'
 const VALUE_COLORS =
   '[&_:is([data-kind=key],[data-kind=colon],[data-kind=preview-text])]:color-faint [&_[data-type=string]]:color-primary [&_:is([data-type=number],[data-type=boolean])]:color-success'
-const ICON = 'svg:size-3 svg:shrink-0'
+const ICON = 'svg:shrink-0'
 const TREE = `${TREE_BOX} ${ROW_BOX} ${ROW_STATES} ${ROW_TEXT} ${INDICATOR} ${VALUE_COLORS} ${ICON}`
 
 type JsonTreeOptions = Partial<JsonNodePreviewOptions>

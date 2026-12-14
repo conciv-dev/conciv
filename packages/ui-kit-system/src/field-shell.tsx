@@ -15,7 +15,7 @@ const HEAD = 'flex flex-col gap-0.5 flex-1 min-w-0'
 const LABEL = 'inline-flex items-center gap-2 p-0 text-sm leading-snug font-medium color-base data-disabled:color-muted'
 const HELP = 'text-sm leading-snug color-muted'
 const ERROR = 'flex items-start gap-1.5 text-sm leading-snug color-error'
-const ICON = 'icon-line shrink-0'
+const ICON = 'shrink-0'
 const CONTROL = {
   row: String.raw`flex items-center shrink-0 justify-end before:content-['\200b'] before:w-0 before:self-center before:text-sm before:leading-snug`,
   stack: 'flex flex-col gap-1 min-w-0',

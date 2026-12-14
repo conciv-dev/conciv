@@ -15,7 +15,7 @@ const CONTROL = `${INPUT_FRAME} w-full data-invalid:border-error`
 const INPUT =
   'flex-1 w-full min-w-0 bg-transparent border-none pad-optical-1.75 text-inherit font-mono text-sm leading-5 tabular-nums focus-visible:outline-none read-only:cursor-default'
 const UNIT = 'flex items-center pe-1.5 color-faint text-xs font-mono whitespace-nowrap'
-const STEPS = 'flex flex-col shrink-0 w-6 border-s border-base'
+const STEPS = 'flex flex-col shrink-0 w-6 leading-none border-s border-base'
 const STEP =
   'flex flex-1 items-center justify-center bg-transparent border-none p-0 color-muted cursor-pointer trans-color-bg hover:not-disabled:bg-active hover:not-disabled:color-base disabled:opacity-40 disabled:cursor-not-allowed'
 
@@ -134,10 +134,10 @@ export function NumberInput(props: NumberInputProps): JSX.Element {
         <Show when={steppable()}>
           <span class={STEPS}>
             <Ark.IncrementTrigger class={`${STEP} border-b border-base`}>
-              <ChevronUp class="size-3" aria-hidden="true" />
+              <ChevronUp aria-hidden="true" />
             </Ark.IncrementTrigger>
             <Ark.DecrementTrigger class={STEP}>
-              <ChevronDown class="size-3" aria-hidden="true" />
+              <ChevronDown aria-hidden="true" />
             </Ark.DecrementTrigger>
           </span>
         </Show>

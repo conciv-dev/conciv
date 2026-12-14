@@ -23,7 +23,7 @@ function Demo() {
         <Editable.Preview class="truncate" />
       </Editable.Area>
       <Editable.EditTrigger class={TRIGGER}>
-        <Pencil class="size-3.5 block" aria-hidden="true" />
+        <Pencil class="block" aria-hidden="true" />
       </Editable.EditTrigger>
     </Editable.Root>
   )
