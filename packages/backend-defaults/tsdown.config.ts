@@ -23,5 +23,6 @@ export default defineConfig({
   unbundle: true,
   fixedExtension: false,
   loader: {'.md': 'text'},
+  copy: {from: 'src/ai/quickjs-task.cjs', to: 'dist/ai'},
   deps: {neverBundle: ['#fff']},
 })

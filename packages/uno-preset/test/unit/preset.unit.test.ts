@@ -12,9 +12,9 @@ describe('presetConciv layers and blocklist', () => {
       expect(await generate(className), className).toBe('')
     }
 
-    const css = await generate('z-tooltip z-whiteboard z-auto shadow-chat-pick prose-chat')
-    expect(css).toContain('.z-tooltip{z-index:190;}')
-    expect(css).toContain('.z-whiteboard{z-index:-30;}')
+    const css = await generate('z-tooltip z-under z-auto shadow-chat-pick prose-chat')
+    expect(css).toContain('.z-tooltip{z-index:80;}')
+    expect(css).toContain('.z-under{z-index:-10;}')
     expect(css).toContain('.z-auto{z-index:auto;}')
     expect(css).toContain('.shadow-chat-pick{box-shadow:')
     expect(css).toContain('.prose-chat{')
